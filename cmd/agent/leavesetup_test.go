@@ -121,3 +121,31 @@ func TestLeaveSetupLeavesAnAskedSetupAlone(t *testing.T) {
 		}
 	}
 }
+
+// The firmware's own setup fallback on a speaker with no network is left open;
+// a stuck source and a setup raised on a networked speaker are still cleared.
+// Field case: a Series-I ST20 that could not join after its owner used Bose's
+// setup page raised SETUP_AP_OOB with no lease and gateway 0.0.0.0, and the
+// watcher closed the only way back onto a network.
+func TestLeaveSetupKeepsTheFirmwaresOwnFallbackOpen(t *testing.T) {
+	cases := []struct {
+		name       string
+		setupState string
+		gateway    string
+		want       bool
+	}{
+		{"setup access point, no default route", setupStateAPOOB, "", true},
+		{"setup access point, gateway 0.0.0.0", setupStateAPOOB, "0.0.0.0", true},
+		// A Portable that raised its access point after it had joined.
+		{"setup access point on a networked speaker", setupStateAPOOB, "192.0.2.1", false},
+		// #367: the source is stuck, the firmware's setup is not running.
+		{"stuck source, no network", "SETUP_INACTIVE", "", false},
+		{"stuck source on a networked speaker", "SETUP_INACTIVE", "192.0.2.1", false},
+		{"/setup unreadable", "unreadable", "", false},
+	}
+	for _, c := range cases {
+		if got := leaveSetupKeepsOOBOpen(c.setupState, c.gateway); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}

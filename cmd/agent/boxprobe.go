@@ -232,6 +232,30 @@ func setupWasAsked(now time.Time, askedAt int64) bool {
 	return d >= -time.Second && d <= leaveSetupAskedWindow
 }
 
+// leaveSetupKeepsOOBOpen reports whether a SETUP episode is the firmware's own
+// setup fallback, which STR must leave open: /setup says SETUP_AP_OOB (the
+// speaker really is raising its access point) AND the speaker has no network
+// (gateway is the IPv4 default route's gateway, "" or "0.0.0.0" when there is
+// none).
+//
+// Field case (Series-I ST20, BCO chassis, 2026-10-28): the owner re-provisioned
+// Wi-Fi through Bose's own setup page, and on a later boot the speaker could
+// not join, had no lease and no gateway, and the firmware raised its setup
+// access point by itself. That access point is the only way back onto a
+// network for a speaker in that state, and the watcher closed it with
+// SETUP_LEAVE ("cleared the box's stuck out-of-box SETUP source ...
+// setupState=SETUP_AP_OOB").
+//
+// The two cases the watcher exists for keep being cleared: #367's stuck source
+// reports SETUP_INACTIVE, and a Portable that raised SETUP_AP_OOB after it had
+// joined has a gateway.
+func leaveSetupKeepsOOBOpen(setupState, gateway string) bool {
+	if setupState != setupStateAPOOB {
+		return false
+	}
+	return gateway == "" || gateway == "0.0.0.0"
+}
+
 // leaveSetupSourceWatcher clears a stuck out-of-box SETUP source so the box can
 // play. A POST /setup SETUP_LEAVE is harmless when the box is not in setup, so
 // a stray check costs nothing. See boxapi.LeaveSetup.
@@ -261,6 +285,10 @@ func leaveSetupSourceWatcher(ctx context.Context, boxHost string, logger *slog.L
 		// asked marks an episode a person started with a key combination,
 		// which STR leaves alone until it ends. See setupWasAsked.
 		asked bool
+		// leftOpen marks an episode that is the firmware's own setup fallback
+		// on a speaker with no network, which STR leaves open while it lasts.
+		// See leaveSetupKeepsOOBOpen.
+		leftOpen bool
 		// warnedFailure keeps a box whose POST /setup always fails from
 		// writing the same Warn line into the NAND-mirrored agent log on every
 		// pass. Edge-triggered, like run.sh's fw_sig line: said on the first
@@ -268,7 +296,10 @@ func leaveSetupSourceWatcher(ctx context.Context, boxHost string, logger *slog.L
 		warnedFailure bool
 	)
 	for {
-		backingOff := inSetup && leaveSetupBudgetSpent(attempts)
+		// A setup fallback STR leaves open is watched at the backoff cadence:
+		// it can stand for hours on a speaker whose owner is away, and the
+		// only thing STR looks for is the network coming back.
+		backingOff := inSetup && (leaveSetupBudgetSpent(attempts) || leftOpen)
 		delay := leaveSetupCadence(time.Now(), fastUntil, inSetup, backingOff)
 		// The gabbo setupAPUpdated frame can cut the wait short, but only while
 		// the budget still allows a clear: once STR is backing off, a nil
@@ -296,6 +327,11 @@ func leaveSetupSourceWatcher(ctx context.Context, boxHost string, logger *slog.L
 			continue
 		}
 		if src != "SETUP" {
+			if leftOpen {
+				leftOpen = false
+				logger.Info("leave-setup: the speaker left the setup it raised by itself",
+					"source", src, "episode", episodes)
+			}
 			inSetup = false
 			continue
 		}
@@ -315,6 +351,7 @@ func leaveSetupSourceWatcher(ctx context.Context, boxHost string, logger *slog.L
 			episodes++
 			attempts = 0
 			asked = false
+			leftOpen = false
 			warnedFailure = false
 			fastUntil = now.Add(leaveSetupFastWindow)
 		}
@@ -352,6 +389,25 @@ func leaveSetupSourceWatcher(ctx context.Context, boxHost string, logger *slog.L
 			// The language gate is what keeps raising this; let the gate
 			// check run now rather than after its first delay.
 			nudgeBoxLanguage()
+		}
+		gateway, gatewayIface := defaultRouteV4()
+		if leaveSetupKeepsOOBOpen(setupState, gateway) {
+			// Said once per stretch, not per pass: the fallback can stand for
+			// hours and every line lands in the NAND-mirrored agent log.
+			if !leftOpen {
+				leftOpen = true
+				logger.Info("leave-setup: the speaker raised its own setup access point and has no network, leaving it open so it can be set up again",
+					"setupState", setupState, "systemState", systemState,
+					"gateway", gateway, "gatewayIface", gatewayIface,
+					"episode", episodes, "attempts", attempts)
+			}
+			continue
+		}
+		if leftOpen {
+			leftOpen = false
+			logger.Info("leave-setup: the speaker has a network again while its setup is still raised, clearing it",
+				"setupState", setupState, "systemState", systemState,
+				"gatewayIface", gatewayIface, "episode", episodes)
 		}
 		attempts++
 		lctx, cancel := context.WithTimeout(ctx, 20*time.Second)
