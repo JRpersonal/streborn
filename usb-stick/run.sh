@@ -1702,6 +1702,9 @@ fi
 # this every reboot drops the box back to yellow because NetManager
 # does not persist a wpa_cli-added network into its own DB.
 WLAN_CREDS_NAND="$PERSIST/wlan-creds"
+# Set by the agent while a setup the owner opened at the speaker (key
+# combination) is running or has not been seen to end; see str_creds_current.
+WLAN_OWNER_SETUP_MARK="$PERSIST/wlan-owner-setup"
 WLAN_CONF="$STICK/wlan.conf"
 SSID=""
 PASS=""
@@ -1808,6 +1811,13 @@ persist_wlan_creds() {
         mv "$WLAN_CREDS_NAND.new" "$WLAN_CREDS_NAND" 2>/dev/null
         chmod 600 "$WLAN_CREDS_NAND" 2>/dev/null
         setup_log "wlan-creds persisted to NAND for next-boot replay"
+        # These credentials were provisioned just now, so they are newer than
+        # any setup the owner did at the speaker before: that setup no longer
+        # vetoes pushing them.
+        if [ -f "$WLAN_OWNER_SETUP_MARK" ]; then
+            rm -f "$WLAN_OWNER_SETUP_MARK" 2>/dev/null
+            setup_log "wlan-creds: newly provisioned, cleared the owner-setup mark"
+        fi
     fi
 }
 if [ -f "$STICK/wlan.ssid" ] && [ -f "$STICK/wlan.pass" ]; then
@@ -2194,6 +2204,32 @@ box_in_setup() {
     fi
     return 1
 }
+str_creds_current() {
+    # $1 = SSID, $2 = PASS a goform push loop was started with. True while
+    # STR's NAND wlan-creds still hold exactly that set and the owner has not
+    # set the speaker up through Bose's own page since.
+    #
+    # goform is the call that SWITCHES the Wi-Fi chip's network, so every push
+    # loop asks this before every push: the agent may have retired or replaced
+    # the credentials after the loop began. Two ways it does that:
+    #   - the owner moved the speaker to another network outside STR
+    #     (internal/webui/wlansupersede.go, wlan-creds -> .superseded);
+    #   - the owner opened the speaker's setup with its key combination and
+    #     provisioned it with Bose's page. The agent marks that in
+    #     wlan-owner-setup when the setup starts and retires wlan-creds when it
+    #     ends. Field case, Series-I ST20 2026-10-28: the stored password was
+    #     one the owner said was wrong, and both loops would have pushed it.
+    #
+    # SSID AND password: an SSID-only compare let a password STR no longer
+    # holds be pushed for a network whose name had not changed.
+    _scc_creds=${WLAN_CREDS_NAND:-$PERSIST/wlan-creds}
+    _scc_mark=${WLAN_OWNER_SETUP_MARK:-$PERSIST/wlan-owner-setup}
+    [ -f "$_scc_mark" ] && return 1
+    [ -r "$_scc_creds" ] || return 1
+    [ "$(sed -n 's/^SSID=\(.*\)$/\1/p' "$_scc_creds" 2>/dev/null | head -1)" = "${1:-}" ] || return 1
+    [ "$(sed -n 's/^PASS=\(.*\)$/\1/p' "$_scc_creds" 2>/dev/null | head -1)" = "${2:-}" ] || return 1
+    return 0
+}
 wpa_globals_only() {
     # $1 = a wpa_supplicant.conf. Prints every line OUTSIDE a network block,
     # verbatim, and drops the network blocks.
@@ -2397,13 +2433,19 @@ if [ -n "$SSID" ] && [ -n "$PASS" ]; then
                         fi
                         # The agent sets the credentials aside once the owner has
                         # moved the speaker to a network of their own outside STR
-                        # (internal/webui/wlansupersede.go). goform is the call that
-                        # SWITCHES the chip's network, so pushing the old set now
-                        # would drag the speaker back to a network the owner left,
-                        # quite possibly one that is switched off. Re-read before
-                        # every push: the agent may decide this after the loop began.
-                        if [ "$(sed -n 's/^SSID=\(.*\)$/\1/p' "$WLAN_CREDS_NAND" 2>/dev/null | head -1)" != "$SSID" ]; then
-                            setup_log "hands-off rescue: STR's stored network was retired or replaced since boot; not pushing it"
+                        # (internal/webui/wlansupersede.go), or set it up again
+                        # with Bose's own page. goform is the call that SWITCHES
+                        # the chip's network, so pushing the old set now would
+                        # drag the speaker back to a network the owner left, or
+                        # push a password the owner replaced. Re-read before
+                        # every push: the agent may decide this after the loop
+                        # began. See str_creds_current.
+                        if ! str_creds_current "$SSID" "$PASS"; then
+                            if [ -f "$WLAN_OWNER_SETUP_MARK" ]; then
+                                setup_log "hands-off rescue: the owner set the speaker up with Bose's own page; not pushing STR's stored network"
+                            else
+                                setup_log "hands-off rescue: STR's stored network was retired or replaced since boot; not pushing it"
+                            fi
                             break
                         fi
                         setup_log "hands-off rescue: still no lease at +${_rw}s, non-destructive goform re-push"
@@ -3811,6 +3853,15 @@ WPAEOF
         (
             _rw=0
             _rw_said_setup=""
+            # Credentials replayed from NAND get the hands-off rescue's full
+            # veto (str_creds_current). A stick's credentials are not in NAND
+            # until a stage wins, so for them only the owner's own setup at
+            # the speaker vetoes: somebody put the stick there, but the person
+            # who set the speaker up with Bose's page did so later.
+            case "$WLAN_SOURCE" in
+                NAND*) _rw_from_nand=1 ;;
+                *) _rw_from_nand="" ;;
+            esac
             while [ "$_rw" -lt 720 ]; do
                 sleep 60
                 _rw=$(( _rw + 60 ))
@@ -3835,6 +3886,14 @@ WPAEOF
                         setup_log "reassoc-watchdog: the speaker is in SETUP, the user is provisioning it; not pushing anything at it"
                     fi
                     continue
+                fi
+                if [ -f "$WLAN_OWNER_SETUP_MARK" ]; then
+                    setup_log "reassoc-watchdog: the owner set the speaker up with Bose's own page; not pushing STR's stored network"
+                    break
+                fi
+                if [ -n "$_rw_from_nand" ] && ! str_creds_current "$SSID" "$PASS"; then
+                    setup_log "reassoc-watchdog: STR's stored network was retired or replaced since boot; not pushing it"
+                    break
                 fi
                 setup_log "reassoc-watchdog: no lease at +${_rw}s, non-destructive goform re-push"
                 goform_wlan_push "$SSID" "$PASS"
@@ -4903,7 +4962,7 @@ iptables_install_redirect_series_one() {
 # of silently bailing inside the backgrounded subshell where the error
 # is swallowed by 2>/dev/null — that silence is exactly what hid the
 # original current_sta_lease subshell-scope bug for months.
-for _need in setup_log redirect_lan_ip setup_gateway_is_lan_addr current_sta_lease current_sta_ssid forget_sta_lease lease_is_on_ssid wpa_globals_only pid_is_our_agent box_in_setup iptables_install_redirect_series_one iptables_nat_probe_and_modprobe; do
+for _need in setup_log redirect_lan_ip setup_gateway_is_lan_addr current_sta_lease current_sta_ssid forget_sta_lease lease_is_on_ssid wpa_globals_only pid_is_our_agent box_in_setup str_creds_current iptables_install_redirect_series_one iptables_nat_probe_and_modprobe; do
     command -v "$_need" >/dev/null 2>&1 || \
         setup_log "FATAL scope-guard: '$_need' is not defined at top level before the REDIRECT subshell; it will be unavailable inside the backgrounded subshell. Define it at top level (see the current_sta_lease subshell-scope bug, 2026-06-01)."
 done

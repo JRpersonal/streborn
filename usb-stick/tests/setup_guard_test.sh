@@ -203,6 +203,41 @@ else
     fail "there are now $PUSHES goform_wlan_push call sites; a new one may need the same guard"
 fi
 
+# ---- str_creds_current: is STR's stored set still the one to push? ----------
+#
+# Series-I ST20, 2026-10-28: the owner set the speaker up with Bose's own page
+# because the password STR held was wrong. The rescue's only veto compared the
+# SSID, so the same network name with the stale password would have been pushed
+# through goform the next time the speaker booted without a lease.
+
+eval "$(extract str_creds_current)"
+SCC_DIR=$(mktemp -d)
+WLAN_CREDS_NAND="$SCC_DIR/wlan-creds"
+WLAN_OWNER_SETUP_MARK="$SCC_DIR/wlan-owner-setup"
+printf 'SSID=HomeNet\nPASS=pw1\n' > "$WLAN_CREDS_NAND"
+
+str_creds_current HomeNet pw1; check "the set the loop started with is current" 0 $?
+str_creds_current HomeNet stale; check "the same name with another password is not" 1 $?
+str_creds_current OtherNet pw1; check "another name is not" 1 $?
+: > "$WLAN_OWNER_SETUP_MARK"
+str_creds_current HomeNet pw1; check "the owner's own setup at the speaker vetoes the push" 1 $?
+rm -f "$WLAN_OWNER_SETUP_MARK"
+mv "$WLAN_CREDS_NAND" "$WLAN_CREDS_NAND.superseded"
+str_creds_current HomeNet pw1; check "retired credentials are not pushed" 1 $?
+rm -rf "$SCC_DIR"
+
+# Both loops must ask it, in code, before their push.
+for block in "hands-off: no lease after 90s" "BCO cold-boot re-association watchdog"; do
+    CODE=$(awk -v start="$block" 'index($0, start) { on = 1 } on { print } on && /^    fi$/ { exit }' "$RUNSH" | grep -v "^[[:space:]]*#")
+    G=$(printf '%s' "$CODE" | grep -n "str_creds_current" | head -1 | cut -d: -f1)
+    P=$(printf '%s' "$CODE" | grep -n "goform_wlan_push" | head -1 | cut -d: -f1)
+    if [ -n "$G" ] && [ -n "$P" ] && [ "$G" -lt "$P" ]; then
+        ok
+    else
+        fail "'$block' does not re-read STR's stored credentials before it pushes (veto=$G push=$P)"
+    fi
+done
+
 
 if [ "$FAILED" -eq 0 ]; then
     echo "setup guard: $CASES checks, all passed"

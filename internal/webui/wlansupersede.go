@@ -42,6 +42,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
 )
@@ -57,6 +58,12 @@ var (
 	wlanCredsRetiredPath = "/mnt/nv/streborn/wlan-creds.superseded"
 	// wlanCredsLivePath is wlanCredsPath as a var, for the same reason.
 	wlanCredsLivePath = wlanCredsPath
+	// wlanOwnerSetupPath marks a setup the owner opened at the speaker with
+	// its key combination and that has not been seen to end yet. On NAND, not
+	// in memory: the speaker can reboot out of Bose's setup page, and the
+	// agent that sees the setup end is then a different process from the one
+	// that saw it start. run.sh's goform pushes honour it too.
+	wlanOwnerSetupPath = "/mnt/nv/streborn/wlan-owner-setup"
 )
 
 // wlanKnown is the baseline record.
@@ -244,7 +251,19 @@ func reconcileWlanIntentAt(p wlanIntentPaths, stored []storedNet, live string, l
 	if newNet == "" {
 		return ""
 	}
-	if credsSSID != "" {
+	retireWlanRecordsAt(p, credsSSID != "", logger)
+	if logger != nil {
+		logger.Warn("wlan intent: the speaker was moved to another network outside STR; STR stops replaying, re-pushing or steering back to the network it set",
+			"strTag", ssidTag(strSSID), "newTag", ssidTag(newNet), "liveKnown", live != "")
+	}
+	return newNet
+}
+
+// retireWlanRecordsAt sets STR's Wi-Fi records aside: the credentials move to
+// p.retired (kept, never deleted), the target and the baseline go. Shared by
+// the supersede check and the end of an owner's own setup.
+func retireWlanRecordsAt(p wlanIntentPaths, haveCreds bool, logger *slog.Logger) {
+	if haveCreds {
 		if err := os.Rename(p.creds, p.retired); err != nil && logger != nil {
 			logger.Warn("wlan intent: could not set the old credentials aside", "err", err)
 		}
@@ -253,11 +272,82 @@ func reconcileWlanIntentAt(p wlanIntentPaths, stored []storedNet, live string, l
 		logger.Warn("wlan intent: could not clear the old target", "err", err)
 	}
 	_ = os.Remove(p.known)
-	if logger != nil {
-		logger.Warn("wlan intent: the speaker was moved to another network outside STR; STR stops replaying, re-pushing or steering back to the network it set",
-			"strTag", ssidTag(strSSID), "newTag", ssidTag(newNet), "liveKnown", live != "")
+}
+
+// markOwnerSetupAt records that the owner opened the speaker's setup with its
+// key combination. Idempotent; the content is only for a support case.
+func markOwnerSetupAt(path string, now time.Time) error {
+	tmp := path + ".new"
+	if err := os.WriteFile(tmp, []byte(now.UTC().Format(time.RFC3339)+"\n"), 0o600); err != nil {
+		return err
 	}
-	return newNet
+	return os.Rename(tmp, path)
+}
+
+// endOwnerSetupAt is the end of a setup the owner opened at the speaker. The
+// person standing at it just provisioned Wi-Fi through Bose's own setup page,
+// so whatever STR holds is no longer the authority on this speaker's network.
+// Field case, Series-I ST20 2026-10-28: its wlan-creds held a password the
+// owner said was wrong, and run.sh's offline rescue and BCO reassoc watchdog
+// would have pushed it through goform the next time the speaker booted
+// without a lease. STR's records are retired the same way the supersede check
+// retires them, the credentials kept under their retired name.
+//
+// Returns true when there was a mark to act on. Without a mark nothing
+// happens: a setup nobody asked for at the speaker is the leave-setup
+// watcher's business, not evidence about the network.
+func endOwnerSetupAt(p wlanIntentPaths, mark string, logger *slog.Logger) bool {
+	if _, err := os.Stat(mark); err != nil {
+		return false
+	}
+	credsSSID := readWlanCredsSSIDAt(p.creds)
+	_, haveTarget := readWlanTargetAt(p.target)
+	if credsSSID != "" || haveTarget {
+		retireWlanRecordsAt(p, credsSSID != "", logger)
+		if logger != nil {
+			logger.Warn("wlan intent: the owner set this speaker up again with Bose's own setup page; STR set its stored Wi-Fi aside and stops replaying or re-pushing it",
+				"strTag", ssidTag(credsSSID), "hadCreds", credsSSID != "", "hadTarget", haveTarget,
+				"keptAs", filepath.Base(p.retired))
+		}
+	} else if logger != nil {
+		logger.Info("wlan intent: the owner's setup at the speaker ended; STR holds no stored Wi-Fi to set aside")
+	}
+	if err := os.Remove(mark); err != nil && !os.IsNotExist(err) && logger != nil {
+		logger.Warn("wlan intent: could not clear the owner-setup mark", "err", err)
+	}
+	return true
+}
+
+// NoteOwnerSetupStarted records that the owner opened the speaker's setup
+// with its key combination. The leave-setup watcher calls it once per such
+// episode, so this is one small NAND write per setup a person asked for.
+func (s *Server) NoteOwnerSetupStarted() {
+	if err := markOwnerSetupAt(wlanOwnerSetupPath, time.Now()); err != nil {
+		if s.logger != nil {
+			s.logger.Warn("wlan intent: could not record the owner's setup at the speaker", "err", err)
+		}
+		return
+	}
+	if s.logger != nil {
+		s.logger.Info("wlan intent: the owner opened the speaker's setup; STR's stored Wi-Fi is set aside once it ends")
+	}
+}
+
+// NoteOwnerSetupEnded is called by the leave-setup watcher when it sees the
+// speaker out of SETUP while an owner's setup may be pending. It returns true
+// once nothing is pending any more (acted on, or no mark), false when it has
+// to look again: a Wi-Fi switch holds wlanMu and rewrites the very files this
+// retires, so it does not wait for one.
+func (s *Server) NoteOwnerSetupEnded() bool {
+	if _, err := os.Stat(wlanOwnerSetupPath); err != nil {
+		return true
+	}
+	if !s.wlanMu.TryLock() {
+		return false
+	}
+	defer s.wlanMu.Unlock()
+	endOwnerSetupAt(defaultWlanIntentPaths(), wlanOwnerSetupPath, s.logger)
+	return true
 }
 
 // reconcileWlanIntent runs the check on the speaker. ifaces may be nil (the
@@ -286,6 +376,9 @@ func (s *Server) reconcileWlanIntentLive(live string) {
 // retired set, which the new credentials replace.
 func rebaselineWlanKnown(ssid string) {
 	_ = os.Remove(wlanCredsRetiredPath)
+	// Credentials STR was just given are newer than any setup the owner did at
+	// the speaker before, so that setup no longer retires anything.
+	_ = os.Remove(wlanOwnerSetupPath)
 	_ = writeWlanKnownAt(wlanKnownPath, baselineFor(ssid, speakerStoredNets(), ""))
 }
 

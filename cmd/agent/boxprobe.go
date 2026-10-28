@@ -89,6 +89,13 @@ func boxSetupState(boxHost string) (state, systemState string) {
 type setupEpisodeSink interface {
 	NoteBoxSetupEpisode()
 	NoteBoxSetupCleared()
+	// NoteOwnerSetupStarted records a setup the owner opened at the speaker
+	// with its key combination; NoteOwnerSetupEnded retires STR's stored
+	// Wi-Fi once such a setup is over, because the owner just provisioned
+	// the speaker with Bose's own page. It returns true once nothing is
+	// pending any more, false when it has to be asked again.
+	NoteOwnerSetupStarted()
+	NoteOwnerSetupEnded() bool
 }
 
 const (
@@ -289,6 +296,12 @@ func leaveSetupSourceWatcher(ctx context.Context, boxHost string, logger *slog.L
 		// on a speaker with no network, which STR leaves open while it lasts.
 		// See leaveSetupKeepsOOBOpen.
 		leftOpen bool
+		// ownerSetupPending is true while an owner's setup may still have to
+		// be answered by retiring STR's stored Wi-Fi. True at start: the mark
+		// is on NAND and may come from a setup that ended in a reboot. Each
+		// look is one stat of a file that is normally absent, and only while
+		// pending.
+		ownerSetupPending = true
 		// warnedFailure keeps a box whose POST /setup always fails from
 		// writing the same Warn line into the NAND-mirrored agent log on every
 		// pass. Edge-triggered, like run.sh's fw_sig line: said on the first
@@ -332,6 +345,9 @@ func leaveSetupSourceWatcher(ctx context.Context, boxHost string, logger *slog.L
 				logger.Info("leave-setup: the speaker left the setup it raised by itself",
 					"source", src, "episode", episodes)
 			}
+			if sink != nil && ownerSetupPending {
+				ownerSetupPending = !sink.NoteOwnerSetupEnded()
+			}
 			inSetup = false
 			continue
 		}
@@ -360,6 +376,13 @@ func leaveSetupSourceWatcher(ctx context.Context, boxHost string, logger *slog.L
 			asked = true
 			logger.Info("leave-setup: the setup was asked for with a key combination on the speaker, leaving it open",
 				"episode", episodes)
+			// Whoever is at the speaker is about to give it a network through
+			// Bose's own page. Once that is over STR's stored Wi-Fi is no
+			// longer the authority, and run.sh must not push it via goform.
+			if sink != nil {
+				sink.NoteOwnerSetupStarted()
+				ownerSetupPending = true
+			}
 		}
 		if asked {
 			inSetup = true

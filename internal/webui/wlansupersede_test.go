@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func intentPaths(t *testing.T) wlanIntentPaths {
@@ -129,5 +130,68 @@ func TestReconcile_NoSTRNetworkIsNoOp(t *testing.T) {
 	p := intentPaths(t)
 	if got := reconcileWlanIntentAt(p, []storedNet{{SSID: "HomeNet"}}, "HomeNet", nil); got != "" || exists(p.known) {
 		t.Fatalf("a speaker STR never set up got a baseline or a verdict: %q", got)
+	}
+}
+
+// The Series-I ST20 case: STR's wlan-creds held a password the owner said was
+// wrong, the owner opened the speaker's setup with its key combination and
+// provisioned the SAME network through Bose's page. No new network appears, so
+// the supersede check never fires; the end of the owner's setup has to retire
+// the records, keeping the credentials under their retired name.
+func TestOwnerSetupEndRetiresSTRRecords(t *testing.T) {
+	p := intentPaths(t)
+	mark := filepath.Join(filepath.Dir(p.creds), "wlan-owner-setup")
+	if err := writeWlanCredsFile(p.creds, "HomeNet", "wrong", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeWlanTargetAt(p.target, wlanTarget{SSID: "HomeNet", PSK: "wrong", Gen: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := markOwnerSetupAt(mark, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if !endOwnerSetupAt(p, mark, nil) {
+		t.Fatal("a pending owner setup was not acted on")
+	}
+	if exists(p.creds) || !exists(p.retired) || exists(p.target) || exists(mark) {
+		t.Fatalf("records not retired: creds=%v retired=%v target=%v mark=%v",
+			exists(p.creds), exists(p.retired), exists(p.target), exists(mark))
+	}
+	if readWlanCredsSSIDAt(p.retired) != "HomeNet" {
+		t.Fatal("the retired copy must keep the old credentials")
+	}
+	// Seen again later: nothing pending, nothing touched.
+	if endOwnerSetupAt(p, mark, nil) {
+		t.Fatal("a second end without a new mark acted again")
+	}
+}
+
+// Without a mark the end of a setup says nothing about the network: a stuck
+// source or the firmware's own fallback must never retire STR's credentials.
+func TestOwnerSetupEndWithoutMarkLeavesRecordsAlone(t *testing.T) {
+	p := intentPaths(t)
+	mark := filepath.Join(filepath.Dir(p.creds), "wlan-owner-setup")
+	_ = writeWlanCredsFile(p.creds, "HomeNet", "pw", false)
+	if endOwnerSetupAt(p, mark, nil) {
+		t.Fatal("acted without a mark")
+	}
+	if !exists(p.creds) || exists(p.retired) {
+		t.Fatal("credentials were retired without an owner setup")
+	}
+}
+
+// A mark with nothing to retire is still cleared, so it cannot retire
+// credentials STR is given later.
+func TestOwnerSetupEndWithoutRecordsClearsTheMark(t *testing.T) {
+	p := intentPaths(t)
+	mark := filepath.Join(filepath.Dir(p.creds), "wlan-owner-setup")
+	if err := markOwnerSetupAt(mark, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if !endOwnerSetupAt(p, mark, nil) || exists(mark) {
+		t.Fatalf("the mark must be consumed: exists=%v", exists(mark))
+	}
+	if exists(p.retired) {
+		t.Fatal("a retired copy appeared out of nothing")
 	}
 }
