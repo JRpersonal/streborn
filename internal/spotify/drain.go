@@ -470,11 +470,22 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	// the engine so the settled box never got audio. engineHot() covers the
 	// recall + verify window; outside it, pause as before so an idle box does
 	// not keep go-librespot decoding to nothing.
+	//
+	// The pause goes out on its own goroutine. This step runs in the loop that
+	// reads the engine's stdout, and go-librespot can only act on a pause once
+	// its output is read: a synchronous pause stopped the reading, the engine
+	// blocked in its write, and the pause (plus the one UserStopped sends at
+	// the same moment) waited out its full timeout and landed seconds late,
+	// possibly after a re-attach had resumed the engine (fleet roll v1.6.5 on
+	// a Portable: two of three Spotify stops logged "could not pause the
+	// engine after the user's stop"). Reading on lets it land at once.
 	if !d.paused && haveHdr && !m.engineHot() {
-		pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_ = m.Pause(pctx)
-		cancel()
 		d.paused = true
+		go func() {
+			pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+			_ = m.Pause(pctx)
+		}()
 	}
 	// Whether hot or not, never discard faster than the music plays.
 	if gran > 0 {
