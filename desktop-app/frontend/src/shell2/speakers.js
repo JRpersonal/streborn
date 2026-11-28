@@ -438,14 +438,16 @@ export function sidebarHTML(model, opts = {}) {
   let pinned = '';
   if ((m.pinned || []).length) {
     // A group says how many speakers it holds, and a fixed group says that it
-    // is one: the frame's colour only repeats those words.
+    // is one: the frame's colour only repeats those words. The words sit
+    // inside the frame as a quiet last line, not as a pill over it (Jens,
+    // 2026-11-29).
     const count = m.grouped && m.groupSize > 1 ? ` (${m.groupSize})` : '';
     const fixed = m.grouped && m.groupFixed
-      ? `<span class="u-pill u-pill--accent ui2-spk-fixed">${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</span>`
+      ? `<li class="ui2-spk-fixed">${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';
     pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${fixed ? ' is-fixed' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
-      + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling') + count)}${fixed}</div>`
-      + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}</ul>`
+      + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling') + count)}</div>`
+      + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}${fixed}</ul>`
       + (m.pairAlone ? `<p class="ui2-spk-note">${escapeHtml(t('ui2.side.pairAlone'))}</p>` : '')
       + '</div>';
   }

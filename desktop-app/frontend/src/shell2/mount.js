@@ -1328,10 +1328,12 @@ function paintSpeakers(force) {
   }
 }
 
-// The two speaker lists of the sidebar: the pinned group (capped at
-// --u-spk-pinned rows, shell2.css) and the other speakers, which take the
-// rest of the sidebar's height.
-const SPK_LISTS = '.ui2-spk-pinned .ui2-spk-list, .ui2-spk-scroll';
+// The sidebar's list of the other speakers, which takes the height the pinned
+// group leaves and is the one list cut back to a whole row. The pinned group
+// is left alone: it shows every member, and a height written onto it here
+// outlived the moment it was measured in, so a group of two kept scrolling in
+// a sidebar with room to spare (Jens, 2026-11-29).
+const SPK_LISTS = '.ui2-spk-scroll';
 
 // fitSpeakerLists ends each list that scrolls below a whole row (endOnRow)
 // and does it again whenever the speaker section changes size (a resize of

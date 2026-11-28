@@ -32,10 +32,12 @@ html.ui2 #ui2Banners .speaker-update-card {
   font-family: var(--u-font);
 }
 html.ui2 #ui2Banners .speaker-update-card.hidden { display: none; }
-/* Four columns: the arrow, the title, the explanation, the buttons. The
-   speakers (and the note about a group) take a second line under the words.
-   The buttons sit beside the text, not below it: a card that stacks them is
-   taller than the region allows in the smallest window. */
+/* The arrow, one column of words (the title, the explanation, the speakers,
+   the note about a group, each on its own line and at one indent), and the
+   buttons beside it. The title used to sit next to the explanation in a wide
+   window, with the speakers below at another indent, which read as a jumble
+   (Jens, 2026-11-29). The buttons sit beside the text, not below it: a card
+   that stacks them is taller than the region allows in the smallest window. */
 html.ui2 #ui2Banners .speaker-update-card .suc-body {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
@@ -56,7 +58,7 @@ html.ui2 #ui2Banners .speaker-update-card .suc-body::before {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11m0 0l-4-4m4 4l4-4'/%3E%3Cpath d='M5 20h14'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-title {
-  grid-column: 2;
+  grid-column: 2 / 4;
   grid-row: 1;
   margin: 0;
   color: var(--u-text);
@@ -65,7 +67,7 @@ html.ui2 #ui2Banners .speaker-update-card .suc-title {
   line-height: 1.4;
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-text {
-  grid-column: 3;
+  grid-column: 2 / 4;
   color: var(--u-muted);
   font-size: var(--u-fs-xs);
   line-height: 1.4;
@@ -100,12 +102,6 @@ html.ui2 #ui2Banners .speaker-update-card .suc-actions {
 html.ui2 #ui2Banners .speaker-update-card .suc-ver {
   color: var(--u-muted);
   font-size: var(--u-fs-xs);
-}
-/* Less room across (the smallest window, a larger text size): the title
-   takes a line of its own over the explanation. */
-@container (width < 1100px) {
-  html.ui2 #ui2Banners .speaker-update-card .suc-title { grid-column: 2 / 4; }
-  html.ui2 #ui2Banners .speaker-update-card .suc-text { grid-column: 2 / 4; }
 }
 /* The two buttons look like the shell's primary and secondary buttons. They
    keep their ids and classic classes (main.js wires them by id). Smaller than
