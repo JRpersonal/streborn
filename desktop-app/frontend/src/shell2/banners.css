@@ -24,7 +24,7 @@ html.ui2 #ui2Banners .speaker-update-card {
   position: relative;
   max-width: 912px;
   margin: var(--u-space-2) 0 0;
-  padding: 6px 8px 6px 12px;
+  padding: 6px var(--u-space-2) 6px var(--u-space-3);
   border: 1px solid color-mix(in srgb, var(--u-accent) 35%, var(--u-tint));
   border-radius: var(--u-radius-card);
   background: var(--u-tint);
