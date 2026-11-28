@@ -581,14 +581,25 @@ html.ui2 .ui2-spk-subhead {
 }
 /* A group is framed, so it reads as one thing in the list: a group put
    together for now in the colour of "Playing", a fixed group in the accent,
-   with the words "Fixed group" as a quiet last line inside the frame. */
+   with the words "Fixed group" on the frame's line. */
 html.ui2 .ui2-spk-pinned.is-group .ui2-spk-list { border: 2px solid var(--u-ok); }
 html.ui2 .ui2-spk-pinned.is-fixed .ui2-spk-list { border-color: var(--u-accent); }
+/* "Fixed group" stands on the frame's bottom line, in the frame's colour, and
+   the line gives way to it: the label's ground is the card above the line
+   and the sidebar below it (Jens, 2026-11-29). */
+html.ui2 .ui2-spk-pinned.is-fixed { margin-bottom: var(--u-space-3); }
+html.ui2 .ui2-spk-pinned.is-fixed .ui2-spk-list { position: relative; }
 html.ui2 .ui2-spk-fixed {
-  padding: 0 var(--u-space-2) 2px;
-  color: var(--u-muted);
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline-end: var(--u-space-3);
+  padding: 0 var(--u-space-1);
+  background: linear-gradient(var(--u-surface) 50%, var(--u-sidebar) 50%);
+  color: var(--u-accent);
   font-size: var(--u-fs-xs);
-  text-align: end;
+  font-weight: var(--u-fw-semibold);
+  line-height: 1;
+  transform: translateY(50%);
 }
 html.ui2 .ui2-spk-list {
   display: flex;
