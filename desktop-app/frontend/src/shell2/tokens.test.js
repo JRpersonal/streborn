@@ -117,8 +117,9 @@ describe('UI 2.0 tokens', () => {
 
   it('sizes the sidebar speaker lists with tokens', () => {
     expect(base['u-spk-row']).toBe('44px');
-    expect(Number(base['u-spk-pinned'])).toBeGreaterThan(1);
-    // The other speakers take the rest of the sidebar: no row cap of their own.
+    // A pinned group shows every member and the other speakers take the rest
+    // of the sidebar: neither has a row cap.
+    expect(base['u-spk-pinned']).toBeUndefined();
     expect(base['u-spk-visible']).toBeUndefined();
   });
 

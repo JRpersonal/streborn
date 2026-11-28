@@ -75,11 +75,9 @@ html.ui2 {
   --u-radius-card: 10px;
   --u-sidebar-w: 256px;
   --u-player-min: 76px;
-  /* The sidebar speaker list: one row's height and how many rows of a pinned
-     group show before it scrolls on its own. The other speakers take the rest
-     of the sidebar's height. */
+  /* The sidebar speaker list: one row's height. A pinned group shows every
+     member; the other speakers take the rest of the sidebar's height. */
   --u-spk-row: 44px;
-  --u-spk-pinned: 4.5;
   --u-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -541,11 +539,11 @@ html.ui2 .ui2-room-badges {
 
 /* The speaker list (#1284, speakers.js): every speaker on the network, the
    group you control pinned on top, the others below it. The section takes
-   all the height the sidebar has left (flex 1 1 0). The pinned group keeps
-   its cap (--u-spk-pinned rows) and scrolls on its own beyond that; the other
-   speakers fill the rest and are the sidebar's one scroll box. In a window
-   too short even for that, the pinned group gives up rows before the others
-   go below a row and a half. */
+   all the height the sidebar has left (flex 1 1 0). The pinned group shows
+   every member, so a group reads as one at a glance; the other speakers fill
+   the rest and are the sidebar's one scroll box. Only in a window too short
+   for both does the pinned group scroll on its own, before the others go
+   below a row and a half. */
 html.ui2 .ui2-spk {
   display: flex;
   flex: 1 1 0;
@@ -581,6 +579,16 @@ html.ui2 .ui2-spk-subhead {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+/* A group is framed, so it reads as one thing in the list: a group put
+   together for now in the colour of "Playing", a fixed group in the accent,
+   next to the words "Fixed group" in the heading. */
+html.ui2 .ui2-spk-pinned.is-group .ui2-spk-list { border: 2px solid var(--u-ok); }
+html.ui2 .ui2-spk-pinned.is-fixed .ui2-spk-list { border-color: var(--u-accent); }
+html.ui2 .ui2-spk-fixed {
+  margin-inline-start: var(--u-space-2);
+  letter-spacing: 0;
+  text-transform: none;
+}
 html.ui2 .ui2-spk-list {
   display: flex;
   flex-direction: column;
@@ -602,7 +610,6 @@ html.ui2 .ui2-spk-scroll {
 html.ui2 .ui2-spk-pinned .ui2-spk-list {
   flex: 0 1 auto;
   min-height: 0;
-  max-height: calc(var(--u-spk-row) * var(--u-spk-pinned));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -784,14 +791,6 @@ html.ui2 .ui2-spk-nomatch {
   padding-inline: var(--u-space-3);
 }
 html.ui2 .ui2-spk-nomatch .ui2-spk-empty { margin-inline: 0; font-size: var(--u-fs-sm); }
-
-/* A short window or a larger text size: fewer pinned rows before that list
-   scrolls, so the other speakers keep room. */
-@media (height <= 700px) {
-  html.ui2 { --u-spk-pinned: 2.5; }
-}
-html.ui2.a11y-scale-l,
-html.ui2.a11y-scale-xl { --u-spk-pinned: 2.5; }
 
 /* ---------- Tabs: the navigation above the page ---------- */
 

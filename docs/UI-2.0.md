@@ -294,10 +294,11 @@ contrast theme. `--u-tint` is the accent-tinted ground of an inline notice
 `--u-danger` is the danger colour as text and as an edge; a danger button is
 filled with `--u-danger-fill` and labelled in `--u-on-danger`.
 
-The sidebar speaker list adds no colour token, only two sizes:
-`--u-spk-row` (one row) and `--u-spk-pinned` (how many rows of a large
-pinned group show before it scrolls on its own). The other speakers take all
-the height the sidebar has left and are its one scroll box.
+The sidebar speaker list adds no colour token, only one size: `--u-spk-row`
+(one row). A pinned group shows every member, framed in `--u-ok`, or in
+`--u-accent` with the words "Fixed group" when it is a fixed one, and its
+heading counts the speakers. The other speakers take all the height the
+sidebar has left and are its one scroll box.
 An offline speaker is greyed with `--u-muted`, never with opacity, so its
 name keeps 4.5:1.
 

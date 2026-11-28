@@ -211,7 +211,7 @@ describe('sidebar speaker model', () => {
     expect(m.others).toHaveLength(6);
   });
 
-  it('pins a big group whole, and the pinned list is capped so the other speakers keep room', () => {
+  it('pins a big group whole, shows every member, counts them and marks a fixed group', () => {
     const many = Array.from({ length: 8 }, (_, i) => box(40 + i, `G${i}G`, `Room ${i}`));
     const zl = {
       G0G: { master: 'G0G', members: many.map((b) => ({ deviceID: b.deviceID, ip: b.host })) },
@@ -220,7 +220,25 @@ describe('sidebar speaker model', () => {
     const m = model({ boxes: [...many, I1], currentBox: many[0], zoneLive: zl, stereoPairs: [] });
     expect(m.pinned).toHaveLength(8);
     expect(m.memberCount).toBe(7);
-    expect(css).toMatch(/\.ui2-spk-pinned \.ui2-spk-list \{[^}]*max-height: calc\(var\(--u-spk-row\) \* var\(--u-spk-pinned\)\)[^}]*overflow-y: auto/);
+    // Every member shows: the pinned list has no row cap of its own and only
+    // scrolls when the window is too short for it.
+    expect(css).not.toMatch(/--u-spk-pinned/);
+    expect(css).toMatch(/\.ui2-spk-pinned \.ui2-spk-list \{[^}]*flex: 0 1 auto;[^}]*overflow-y: auto/);
+    expect(m.grouped).toBe(true);
+    expect(m.groupSize).toBe(8);
+    expect(m.groupFixed).toBe(false);
+    const html = sidebarHTML(m);
+    expect(html).toContain('ui2-spk-pinned is-group"');
+    expect(html).toContain(`${en[m.headingKey]} (8)`);
+    // A fixed group is framed in another colour and says what it is.
+    const fixedZl = { ...zl, G0G: { ...zl.G0G, permanent: true } };
+    const fm = model({ boxes: [...many, I1], currentBox: many[0], zoneLive: fixedZl, stereoPairs: [] });
+    expect(fm.groupFixed).toBe(true);
+    const fhtml = sidebarHTML(fm);
+    expect(fhtml).toContain('ui2-spk-pinned is-group is-fixed"');
+    expect(fhtml).toContain(en['ui2.speakers.groups.pillFixed']);
+    expect(css).toMatch(/\.ui2-spk-pinned\.is-group \.ui2-spk-list \{[^}]*border: 2px solid var\(--u-ok\)/);
+    expect(css).toMatch(/\.ui2-spk-pinned\.is-fixed \.ui2-spk-list \{[^}]*border-color: var\(--u-accent\)/);
     // The others fill what the sidebar has left and scroll there.
     expect(css).toMatch(/\.ui2-spk-scroll \{[^}]*flex: 1 1 0;[^}]*overflow-y: auto/);
     expect(css).toMatch(/html\.ui2 \.ui2-spk \{[^}]*flex: 1 1 0;[^}]*min-height: 0/);
