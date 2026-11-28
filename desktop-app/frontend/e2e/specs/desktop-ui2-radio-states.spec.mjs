@@ -98,6 +98,19 @@ test.describe('UI 2.0 Radio states', () => {
     await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('aria-busy', 'false');
   });
 
+  test('3b. a top list that answers after Favorites was opened stays out of that tab', async ({ app, mock }) => {
+    const { page } = app;
+    await mock.set('RadioSearchDetailed', { delayMs: 1500 });
+    await openTopList(page);
+    await tab(page, 'favorites').click();
+    await expect(state(page)).toBeVisible();
+    await mock.expectCalled('RadioSearchDetailed');
+    await page.waitForTimeout(2500);
+    await expect(rows(page)).toHaveCount(0);
+    await expect(state(page)).toBeVisible();
+    await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('aria-busy', 'false');
+  });
+
   test.describe('empty lists', () => {
     test('4. nothing matches: Clear filters asks again without them, and the guide opens', async ({ app, mock }) => {
       const { page } = app;
