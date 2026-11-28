@@ -540,16 +540,16 @@ html.ui2 .ui2-room-badges {
 /* The speaker list (#1284, speakers.js): every speaker on the network, the
    group you control pinned on top, the others below it. The section takes
    all the height the sidebar has left (flex 1 1 0). The pinned group shows
-   every member, so a group reads as one at a glance; the other speakers fill
-   the rest and are the sidebar's one scroll box. Only in a window too short
-   for both does the pinned group scroll on its own, before the others go
-   below a row and a half. */
+   every member and is never a scroll box of its own, so a group reads as one
+   at a glance; the other speakers fill the rest and are the sidebar's scroll
+   box. Only in a window too short for the group plus a row and a half of the
+   others does the whole section scroll. */
 html.ui2 .ui2-spk {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
-  overflow: hidden;
+  overflow: hidden auto;
   padding: 2px var(--u-space-1);
 }
 html.ui2 .ui2-spk-lists {
@@ -560,7 +560,7 @@ html.ui2 .ui2-spk-lists {
 }
 html.ui2 .ui2-spk-pinned {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   flex-direction: column;
   min-height: 0;
   margin-bottom: 6px;
@@ -581,13 +581,25 @@ html.ui2 .ui2-spk-subhead {
 }
 /* A group is framed, so it reads as one thing in the list: a group put
    together for now in the colour of "Playing", a fixed group in the accent,
-   next to the words "Fixed group" in the heading. */
+   with the words "Fixed group" on the frame's line. */
 html.ui2 .ui2-spk-pinned.is-group .ui2-spk-list { border: 2px solid var(--u-ok); }
 html.ui2 .ui2-spk-pinned.is-fixed .ui2-spk-list { border-color: var(--u-accent); }
+/* "Fixed group" stands on the frame's bottom line, in the frame's colour, and
+   the line gives way to it: the label's ground is the card above the line
+   and the sidebar below it (Jens, 2026-11-29). */
+html.ui2 .ui2-spk-pinned.is-fixed { margin-bottom: var(--u-space-3); }
+html.ui2 .ui2-spk-pinned.is-fixed .ui2-spk-list { position: relative; }
 html.ui2 .ui2-spk-fixed {
-  margin-inline-start: var(--u-space-2);
-  letter-spacing: 0;
-  text-transform: none;
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline-end: var(--u-space-3);
+  padding: 0 var(--u-space-1);
+  background: linear-gradient(var(--u-surface) 50%, var(--u-sidebar) 50%);
+  color: var(--u-accent);
+  font-size: var(--u-fs-xs);
+  font-weight: var(--u-fw-semibold);
+  line-height: 1;
+  transform: translateY(50%);
 }
 html.ui2 .ui2-spk-list {
   display: flex;
@@ -608,10 +620,7 @@ html.ui2 .ui2-spk-scroll {
   scroll-padding-block: 4px;
 }
 html.ui2 .ui2-spk-pinned .ui2-spk-list {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: 0 0 auto;
 }
 html.ui2 .ui2-spk-scroll {
   flex: 1 1 0;
@@ -628,7 +637,7 @@ html.ui2 :is(.ui2-spk-scroll, .ui2-spk-pinned .ui2-spk-list, .ui2-main) {
 /* The list ends below a whole row (mount.js endOnRow); a shadow on the edge
    where more rows wait says that it scrolls. The two covers scroll with the
    rows (local) and hide each shadow at its own end of the list. */
-html.ui2 :is(.ui2-spk-scroll, .ui2-spk-pinned .ui2-spk-list) {
+html.ui2 .ui2-spk-scroll {
   background:
     linear-gradient(var(--u-sidebar) 40%, transparent) top / 100% 24px no-repeat local,
     linear-gradient(transparent, var(--u-sidebar) 60%) bottom / 100% 24px no-repeat local,
@@ -636,15 +645,8 @@ html.ui2 :is(.ui2-spk-scroll, .ui2-spk-pinned .ui2-spk-list) {
     linear-gradient(transparent, color-mix(in srgb, var(--u-text) 22%, transparent)) bottom / 100% 10px no-repeat scroll;
   background-color: var(--u-sidebar);
 }
-/* The same on the pinned group's card. */
-html.ui2 .ui2-spk-pinned .ui2-spk-list {
-  background:
-    linear-gradient(var(--u-surface) 40%, transparent) top / 100% 24px no-repeat local,
-    linear-gradient(transparent, var(--u-surface) 60%) bottom / 100% 24px no-repeat local,
-    linear-gradient(color-mix(in srgb, var(--u-text) 22%, transparent), transparent) top / 100% 10px no-repeat scroll,
-    linear-gradient(transparent, color-mix(in srgb, var(--u-text) 22%, transparent)) bottom / 100% 10px no-repeat scroll;
-  background-color: var(--u-surface);
-}
+/* The pinned group's card: no scroll box, so no shadows. */
+html.ui2 .ui2-spk-pinned .ui2-spk-list { background: var(--u-surface); }
 /* Named for screen readers (the section's heading); on screen the sub
    headings and the rows say it, and the height goes to the rows. */
 html.ui2 .u-sr-only {

@@ -220,10 +220,11 @@ describe('sidebar speaker model', () => {
     const m = model({ boxes: [...many, I1], currentBox: many[0], zoneLive: zl, stereoPairs: [] });
     expect(m.pinned).toHaveLength(8);
     expect(m.memberCount).toBe(7);
-    // Every member shows: the pinned list has no row cap of its own and only
-    // scrolls when the window is too short for it.
+    // Every member shows: the pinned list has no row cap and is never a
+    // scroll box of its own.
     expect(css).not.toMatch(/--u-spk-pinned/);
-    expect(css).toMatch(/\.ui2-spk-pinned \.ui2-spk-list \{[^}]*flex: 0 1 auto;[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.ui2-spk-pinned \.ui2-spk-list \{\s*flex: 0 0 auto;\s*\}/);
+    expect(css).not.toMatch(/\.ui2-spk-pinned \.ui2-spk-list \{[^}]*overflow/);
     expect(m.grouped).toBe(true);
     expect(m.groupSize).toBe(8);
     expect(m.groupFixed).toBe(false);
