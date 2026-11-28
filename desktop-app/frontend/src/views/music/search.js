@@ -290,7 +290,21 @@ function buildSearchOpts() {
   };
 }
 
+// fetchSeq numbers the directory fetches, so an answer knows whether it is
+// still the one the list waits for.
+let fetchSeq = 0;
+
+// staleFetch reports whether a directory answer no longer belongs on screen:
+// the list was closed, a newer fetch has started, or the list shows something
+// else by now. A top list that answered after the Favorites tab was opened
+// painted its stations into that tab.
+function staleFetch(seq, mode) {
+  return !state.searchListOpen || seq !== fetchSeq || state.searchLastMode !== mode;
+}
+
 async function fetchSearchPage(append) {
+  const seq = ++fetchSeq;
+  const mode = state.searchLastMode;
   if (!append) {
     listError = null;
     $('searchResults').innerHTML = listLoadingHTML();
@@ -321,8 +335,9 @@ async function fetchSearchPage(append) {
       if (!isMissingBinding(err)) throw err;
       page = await RadioSearch(buildSearchOpts()) || [];
     }
-    // The list was closed by a second click while this page was on its way.
-    if (!state.searchListOpen) return;
+    // The list was closed by a second click while this page was on its way,
+    // or it shows another list by now.
+    if (staleFetch(seq, mode)) return;
     listError = null;
     // Relaxed is per result set: a fresh search resets it (and the dismiss),
     // a "load more" keeps the hint once any page needed relaxing.
@@ -365,7 +380,7 @@ async function fetchSearchPage(append) {
     renderSearchResults();
     $('loadMoreRow').classList.toggle('hidden', page.length < PAGE_SIZE);
   } catch (e) {
-    if (!state.searchListOpen) return;
+    if (staleFetch(seq, mode)) return;
     if (state.ui2Shell) {
       $('loadMoreRow').classList.add('hidden');
       listError = { detail: searchErrorText(e) };
@@ -375,7 +390,8 @@ async function fetchSearchPage(append) {
     $('searchResults').innerHTML = `<div class="muted">${escapeHtml(searchErrorText(e))}</div>`;
     $('loadMoreRow').classList.add('hidden');
   } finally {
-    ui2Busy(false);
+    // A newer fetch keeps the panel busy until its own answer.
+    if (seq === fetchSeq) ui2Busy(false);
   }
 }
 

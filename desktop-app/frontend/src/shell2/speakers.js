@@ -278,6 +278,12 @@ export function sidebarModel(boxes, ctx = {}) {
     // pointer when a speaker starts or stops playing.
     others: all.filter((r) => !r.pinned),
     headingKey,
+    // The pinned group as a group: how many speakers it holds (a stereo pair
+    // is one row and two speakers) and whether it is a fixed group, which
+    // the list frames in another colour and names.
+    grouped,
+    groupSize: grouped ? pinned.reduce((n, r) => n + ((r.hosts || []).length || 1), 0) : 0,
+    groupFixed: grouped && !!(master && master.deviceID && zl[master.deviceID] && zl[master.deviceID].permanent),
     groupable,
     pairAlone,
     searching: emptyPhase === 'searching',
@@ -431,8 +437,14 @@ export function sidebarHTML(model, opts = {}) {
   const tabHost = tabbableHost(rows, opts.focusHost);
   let pinned = '';
   if ((m.pinned || []).length) {
-    pinned = '<div class="ui2-spk-pinned" role="group" aria-labelledby="ui2SpkNowHead">'
-      + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling'))}</div>`
+    // A group says how many speakers it holds, and a fixed group says that it
+    // is one: the frame's colour only repeats those words.
+    const count = m.grouped && m.groupSize > 1 ? ` (${m.groupSize})` : '';
+    const fixed = m.grouped && m.groupFixed
+      ? `<span class="u-pill u-pill--accent ui2-spk-fixed">${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</span>`
+      : '';
+    pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${fixed ? ' is-fixed' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
+      + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling') + count)}${fixed}</div>`
       + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}</ul>`
       + (m.pairAlone ? `<p class="ui2-spk-note">${escapeHtml(t('ui2.side.pairAlone'))}</p>` : '')
       + '</div>';

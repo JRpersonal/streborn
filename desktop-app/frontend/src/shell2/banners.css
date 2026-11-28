@@ -23,8 +23,8 @@
 html.ui2 #ui2Banners .speaker-update-card {
   position: relative;
   max-width: 912px;
-  margin: var(--u-space-3) 0 0;
-  padding: 10px 10px 10px 14px;
+  margin: var(--u-space-2) 0 0;
+  padding: 6px var(--u-space-2) 6px var(--u-space-3);
   border: 1px solid color-mix(in srgb, var(--u-accent) 35%, var(--u-tint));
   border-radius: var(--u-radius-card);
   background: var(--u-tint);
@@ -40,7 +40,7 @@ html.ui2 #ui2Banners .speaker-update-card .suc-body {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 2px var(--u-space-3);
+  gap: 0 var(--u-space-3);
   max-width: none;
   margin: 0;
 }
@@ -60,15 +60,15 @@ html.ui2 #ui2Banners .speaker-update-card .suc-title {
   grid-row: 1;
   margin: 0;
   color: var(--u-text);
-  font-size: var(--u-fs-md);
+  font-size: var(--u-fs-sm);
   font-weight: var(--u-fw-bold);
-  line-height: 1.45;
+  line-height: 1.4;
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-text {
   grid-column: 3;
   color: var(--u-muted);
-  font-size: var(--u-fs-sm);
-  line-height: 1.45;
+  font-size: var(--u-fs-xs);
+  line-height: 1.4;
 }
 /* The speakers side by side, not one per line: with five or six speakers
    behind, a list of lines made the card taller than the banner region allows
@@ -82,8 +82,8 @@ html.ui2 #ui2Banners .speaker-update-card .suc-list {
   padding: 0;
   list-style: none;
   color: var(--u-text);
-  font-size: var(--u-fs-sm);
-  line-height: 1.45;
+  font-size: var(--u-fs-xs);
+  line-height: 1.4;
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-list li {
   white-space: nowrap;
@@ -91,11 +91,11 @@ html.ui2 #ui2Banners .speaker-update-card .suc-list li {
 html.ui2 #ui2Banners .speaker-update-card #sucGroupNote { grid-column: 2 / 4; }
 html.ui2 #ui2Banners .speaker-update-card .suc-actions {
   display: flex;
-  flex-wrap: nowrap;
   grid-column: 4;
+  flex-direction: column;
   grid-row: 1 / span 4;
   align-self: center;
-  gap: var(--u-space-2);
+  gap: var(--u-space-1);
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-ver {
   color: var(--u-muted);
@@ -108,18 +108,21 @@ html.ui2 #ui2Banners .speaker-update-card .suc-ver {
   html.ui2 #ui2Banners .speaker-update-card .suc-text { grid-column: 2 / 4; }
 }
 /* The two buttons look like the shell's primary and secondary buttons. They
-   keep their ids and classic classes (main.js wires them by id). */
+   keep their ids and classic classes (main.js wires them by id). Smaller than
+   a page's buttons: at full size the pair took a quarter of the card and
+   the notice stood taller than what it says is worth (Jens, 2026-11-28). */
 html.ui2 #ui2Banners #sucUpdate,
 html.ui2 #ui2Banners #sucLater {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--u-target);
-  padding: 0 var(--u-space-4);
+  min-height: 32px;
+  padding: 0 var(--u-space-3);
   border: 1px solid transparent;
   border-radius: var(--u-radius);
   font-family: var(--u-font);
-  font-size: var(--u-fs-md);
+  font-size: var(--u-fs-sm);
+  white-space: nowrap;
   font-weight: var(--u-fw-semibold);
   cursor: pointer;
 }
