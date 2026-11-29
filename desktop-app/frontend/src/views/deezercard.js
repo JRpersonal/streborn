@@ -43,6 +43,11 @@ let msg = { host: '', cls: '', text: '' };
 // projects: since October 2025 Deezer registers no new API apps for private
 // persons, which is the one door that would let STR sign a speaker in.
 export const DEEZER_SUPPORT_URL = 'https://support.deezer.com/';
+// DEEZER_IDEA_URL is the one idea in the Deezer Community that asks for that
+// door (posted 29 November 2026). Deezer support answers owners who write in
+// by pointing them at its ideas forum, where votes decide, so the card sends
+// everybody to the same idea instead of to a new one each.
+export const DEEZER_IDEA_URL = 'https://en.deezercommunity.com/ideas/let-subscribers-use-their-own-deezer-account-on-bose-soundtouch-speakers-again-83639';
 export const COPIED_MS = 2000;
 
 export function deezerCardMarkup() {
@@ -191,6 +196,7 @@ function paint(box, v) {
   const keep = msg.host === box.host ? msg : { cls: '', text: '' };
   body.innerHTML = `
     <p class="muted small">${escapeHtml(t('deezer.intro'))}</p>
+    ${deezerSupportHTML(t)}
     <p><b>${escapeHtml(t('deezer.speaker', { name }))}</b>
       <span class="u-pill u-pill--${escapeAttr(tone)}"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t(pill))}</span></p>
     <p class="small" role="status" aria-live="polite">${escapeHtml(t(key, params))}</p>
@@ -203,21 +209,35 @@ function paint(box, v) {
     <div id="deezerCardMsg" class="small">${keep.text ? `<div class="${escapeAttr(keep.cls)}">${escapeHtml(keep.text)}</div>` : ''}</div>
     <div id="deezerHome"></div>
     <p class="muted small">${escapeHtml(t('deezer.linkHint'))}</p>
-    <p class="muted small">${escapeHtml(t('deezer.diagHint'))}</p>
-    ${deezerSupportHTML(t)}`;
+    <p class="muted small">${escapeHtml(t('deezer.diagHint'))}</p>`;
   wire(box);
 }
 
-// deezerSupportHTML is the line and the two buttons that point owners at
-// Deezer support with a ready message asking for access for open-source
-// projects like ST Reborn. Shown on every speaker: a new Deezer sign-in is
-// impossible everywhere until Deezer opens such a door.
+// deezerSupportHTML is the box at the top of the card that asks owners to
+// vote: what decides at Deezer, the four steps from the button to a comment,
+// and the buttons (the idea first, then Deezer support with a ready message
+// asking for access for open-source projects like ST Reborn). Shown on every
+// speaker and above the speaker's own state: a new Deezer sign-in is
+// impossible everywhere until Deezer opens such a door, and votes and
+// comments on the one idea are what Deezer's developers look at.
 export function deezerSupportHTML(tr) {
-  return `<p class="small deezer-support">${escapeHtml(tr('deezer.support'))}</p>`
-    + '<p class="deezer-support-actions" style="display:flex;gap:8px;flex-wrap:wrap">'
+  const steps = [1, 2, 3, 4].map((n) => `<li>${escapeHtml(tr(`deezer.voteStep${n}`))}</li>`).join('');
+  return '<div class="deezer-vote" role="group" aria-labelledby="deezerVoteTitle">'
+    + `<p class="deezer-vote-title" id="deezerVoteTitle">${escapeHtml(tr('deezer.voteTitle'))}</p>`
+    + `<p class="small deezer-support">${escapeHtml(tr('deezer.support'))}</p>`
+    + `<ol class="small deezer-vote-steps">${steps}</ol>`
+    + '<p class="deezer-support-actions">'
+    + `<button type="button" class="btn btn-primary" id="deezerSupportVote">${escapeHtml(tr('deezer.supportVote'))}</button>`
     + `<button type="button" class="btn btn-mini" id="deezerSupportOpen">${escapeHtml(tr('deezer.supportOpen'))}</button>`
     + `<button type="button" class="btn btn-mini" id="deezerSupportCopy">${escapeHtml(tr('deezer.supportCopy'))}</button>`
-    + '</p>';
+    + '</p></div>';
+}
+
+// deezerSupportText is the message the copy button hands over: the request,
+// then a line that names the idea, so whoever reads it at Deezer support
+// finds the votes behind it.
+export function deezerSupportText(tr) {
+  return `${tr('deezer.supportMessage')}\n\n${tr('deezer.supportIdeaLine', { url: DEEZER_IDEA_URL })}`;
 }
 
 // deezerSupportCopy copies the message and shows "Copied" on the button for
@@ -225,7 +245,7 @@ export function deezerSupportHTML(tr) {
 export function deezerSupportCopy(btn, deps) {
   const label = deps.t('deezer.supportCopy');
   return Promise.resolve()
-    .then(() => deps.copy(deps.t('deezer.supportMessage')))
+    .then(() => deps.copy(deezerSupportText(deps.t)))
     .then((ok) => {
       // Wails answers false when the clipboard refused the text.
       if (ok === false) return false;
@@ -258,6 +278,8 @@ function wire(box) {
     }
     renderDeezerCard().catch(() => {});
   };
+  const vote = $('deezerSupportVote');
+  if (vote) vote.onclick = () => { BrowserOpenURL(DEEZER_IDEA_URL); };
   const open = $('deezerSupportOpen');
   if (open) open.onclick = () => { BrowserOpenURL(DEEZER_SUPPORT_URL); };
   const copy = $('deezerSupportCopy');

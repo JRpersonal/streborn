@@ -4009,3 +4009,13 @@ html.a11y-contrast *:focus-visible { outline-color: #fff !important; }
    pixels, kept sharp when scaled. */
 .display-preview { margin: 8px 0 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .display-preview img { width: 192px; height: 150px; image-rendering: pixelated; background: #000; border: 1px solid var(--c-border); border-radius: 6px; }
+
+/* The Deezer card's vote box (views/deezercard.js deezerSupportHTML): the
+   first thing on the card, framed in Deezer's purple, so owners see what to do
+   at Deezer before the speaker's own state. */
+.deezer-vote { border: 1px solid var(--c-border); border-left: 4px solid #a238ff; border-radius: 8px; background: var(--c-surface-2); padding: 10px 14px; margin: 10px 0 12px; }
+.deezer-vote-title { font-weight: 700; font-size: 15px; margin: 0 0 6px; }
+.deezer-vote .deezer-support { margin: 0 0 6px; }
+.deezer-vote-steps { margin: 0 0 10px; padding-left: 20px; }
+.deezer-vote-steps li { margin: 2px 0; }
+.deezer-support-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0; }
