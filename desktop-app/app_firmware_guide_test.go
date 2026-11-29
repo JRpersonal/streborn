@@ -25,28 +25,30 @@ func TestFirmwareTooOldNote(t *testing.T) {
 					t.Errorf("note still says %q: %s", banned, note)
 				}
 			}
-			for _, want := range []string{short, latestBoseFirmware, "firmware update guide"} {
+			for _, want := range []string{short, latestBoseFirmware, "firmware update guide", "The full guide: " + firmwareGuideURL} {
 				if !strings.Contains(note, want) {
 					t.Errorf("note lacks %q: %s", want, note)
 				}
 			}
+			// Bose's file is linked only where it may go on in one step.
 			for _, f := range files {
-				if !strings.Contains(note, f.URL) {
-					t.Errorf("note lacks Bose's link %s", f.URL)
+				if got := strings.Contains(note, f.URL); got != bosefw.DirectJumpOK(short) {
+					t.Errorf("%s: Bose's link %s present = %v", short, f.URL, got)
 				}
 			}
 		}
-		if n := firmwareTooOldNote(short, two); !strings.Contains(n, "refuses the first") {
-			t.Errorf("two files without the sentence on which is which: %s", n)
+		if n := firmwareTooOldNote(short, two); strings.Contains(n, "refuses the first") != bosefw.DirectJumpOK(short) {
+			t.Errorf("two files and the sentence on which is which: %s", n)
 		}
-		if n := firmwareTooOldNote(short, nil); strings.Contains(n, "https://") {
+		if n := firmwareTooOldNote(short, nil); strings.Contains(n, "downloads.bose.com") {
 			t.Errorf("a model with no file must not get a guessed link: %s", n)
 		}
 	}
 	// Below 15 the one jump stalls (docs/FIRMWARE-UPDATE.md, section 2): the
-	// note says so and names Bose's file as the last step only.
+	// note says so and links STR's own guide, never Bose's last file alone: the
+	// steps before it are what the owner is missing.
 	old := firmwareTooOldNote("5.2.0", one)
-	if !strings.Contains(old, "cannot take Bose's last file in one go") || !strings.Contains(old, "for the last step: "+one[0].URL) {
+	if !strings.Contains(old, "cannot take Bose's last file in one go") || strings.Contains(old, "downloads.bose.com") || strings.Contains(old, "last step") {
 		t.Errorf("5.2.0: %s", old)
 	}
 	if strings.Contains(old, "uploaded to the speaker's own update page") {
