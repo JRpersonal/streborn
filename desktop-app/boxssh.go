@@ -283,7 +283,18 @@ func boxSSHOutput(host, cmd string, timeout time.Duration) (string, error) {
 // on Series-I boxes where the LD_PRELOAD shim is not active (the listener
 // reachable from the LAN is Bose's own SoftwareUpdate HTTP service, which
 // has a 1.5 KB POST buffer — see [[bose-http-buffer]] / #90).
-func boxSSHUploadStdin(host, cmd string, in io.Reader, timeout time.Duration) (string, error) {
+func boxSSHUploadStdin(host, cmd string, in io.Reader, timeout time.Duration) (out string, err error) {
+	// The rate of every SSH upload goes on record (uploadrate.go). The size
+	// is known for the in-memory readers every caller passes.
+	var total int64
+	if l, ok := in.(interface{ Len() int }); ok {
+		total = int64(l.Len())
+	}
+	meter := newMeteredReader(in)
+	in = meter
+	defer func() {
+		noteUpload(uploadRate{host: host, route: "ssh", what: sshUploadTarget(cmd), sent: meter.n.Load(), total: total, dur: meter.took(), err: err})
+	}()
 	// Native first. Stdin is only consumed once the transport is up and the
 	// command runs (ran=true, we return); a transport failure (ran=false) leaves
 	// the reader untouched, so the system-ssh fallback re-reads it from the start.
@@ -293,6 +304,21 @@ func boxSSHUploadStdin(host, cmd string, in io.Reader, timeout time.Duration) (s
 	return trySSHFlagSets(func(flags []string) (string, error) {
 		return runSSHWithFlagsStdin(flags, host, cmd, in, timeout)
 	})
+}
+
+// sshUploadTarget names an SSH upload in the log by where its bytes go: the
+// file after "cat >", without the shell around it.
+func sshUploadTarget(cmd string) string {
+	if i := strings.LastIndex(cmd, "cat > "); i >= 0 {
+		f := strings.Fields(cmd[i+len("cat > "):])
+		if len(f) > 0 {
+			return strings.Trim(f[0], "'\";&")
+		}
+	}
+	if len(cmd) > 60 {
+		return cmd[:60]
+	}
+	return cmd
 }
 
 func runSSHWithFlagsStdin(flags []string, host, cmd string, in io.Reader, timeout time.Duration) (string, error) {

@@ -1738,7 +1738,11 @@ func (a *App) streamPostBinary(host string, port int, path string, bin []byte) (
 	// transferred feeds the stall watchdog below with the cumulative byte
 	// count the HTTP transport has consumed.
 	var transferred atomic.Int64
-	body := &countingReader{r: bytes.NewReader(bin), onProgress: func(n int64) {
+	meter := newMeteredReader(bytes.NewReader(bin))
+	defer func() {
+		noteUpload(uploadRate{host: host, route: "http", what: path, sent: meter.n.Load(), total: total, dur: meter.took(), err: err})
+	}()
+	body := &countingReader{r: meter, onProgress: func(n int64) {
 		prog.report(n)
 		transferred.Store(n)
 		if n >= total {

@@ -158,7 +158,7 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 		switch {
 		case errors.As(err, &rerr):
 			s.logger.Warn("upload aborted mid-stream", "endpoint", "agent-update",
-				"bytesRead", upr.n, "elapsedMs", time.Since(upr.start).Milliseconds(),
+				"bytesRead", upr.n, "elapsedMs", time.Since(upr.start).Milliseconds(), "kBps", upr.kbps(),
 				"memAvailableKB", memAfter, "memAvailableAtStartKB", memAtStart,
 				"agentPeakKB", selfPeakKB(), "err", rerr.err)
 			return agentInstalled{}, textUploadRefusal(http.StatusBadRequest, err.Error())
@@ -180,7 +180,7 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 		}
 	}
 	s.logger.Info("upload body received", "endpoint", "agent-update",
-		"bytes", got.size, "elapsedMs", time.Since(upr.start).Milliseconds(),
+		"bytes", got.size, "elapsedMs", time.Since(upr.start).Milliseconds(), "kBps", upr.kbps(),
 		"memAvailableKB", memAfter, "memAvailableAtStartKB", memAtStart,
 		"agentPeakKB", selfPeakKB(), "ramStaged", got.ramStaged)
 
@@ -473,7 +473,7 @@ func (s *Server) streamELFUpload(up upload, logger *slog.Logger, what, dst strin
 		return "", size, textUploadRefusal(nandWriteHTTPStatus(werr), werr.Error())
 	}
 	logger.Info("upload body received", "endpoint", what,
-		"bytes", size, "elapsedMs", time.Since(upr.start).Milliseconds(),
+		"bytes", size, "elapsedMs", time.Since(upr.start).Milliseconds(), "kBps", upr.kbps(),
 		"memAvailableKB", memAfter, "memAvailableAtStartKB", memAtStart,
 		"agentPeakKB", selfPeakKB())
 	if size > maxSize {
