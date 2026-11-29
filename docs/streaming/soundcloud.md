@@ -26,7 +26,9 @@ Two technical facts cut across A and B:
 1. **SoundCloud now delivers only HLS AAC in fragmented MP4.** The
    progressive MP3, HLS MP3 and HLS Opus transcodings were retired at the
    end of 2025. STR's stream proxy converts HLS with MPEG-TS or raw
-   ADTS/MP3 segments, and refuses fMP4 ("stage 3" of #124, never built).
+   ADTS/MP3 segments, and unpacks fMP4 to ADTS since v1.9.2 (stage 3 of
+   #124, `fmp4.go`). The format is no longer what blocks SoundCloud; the
+   API access is.
    So nothing SoundCloud serves plays through STR today, whatever route
    resolves the URL.
 2. **The firmware has no SoundCloud client.** No `SOUNDCLOUD` source and
@@ -107,11 +109,11 @@ DJ mix is not documented (test 5).
 - HLS is supported since #124 (`hls.go`, `mpegts.go`): it follows a
   master or media playlist, plays a VOD list once in order, demuxes
   MPEG-TS to ADTS/MP3, and passes raw ADTS or MP3 segments through.
-- **fMP4 is refused twice**: `parseMediaPlaylist` sets `isFMP4` on
-  `#EXT-X-MAP` and `serveHLS` returns "fMP4/CMAF segments not supported
-  yet"; `demuxSegment` returns not-playable for any segment starting with
-  `ftyp`, `styp`, `moof`, `sidx` or `moov`. The box then sees a 415 and
-  `/api/stream-status` records the failure.
+- **fMP4 is unpacked since v1.9.2** (`fmp4.go`): `parseMediaPlaylist` sets
+  `isFMP4` on `#EXT-X-MAP`, the init segment gives the audio track, and each
+  sample goes out with an ADTS header (AAC) or as it is (MP3). Encrypted and
+  non-AAC/MP3 tracks are refused as not playable. When this page was
+  written (2026-11-23) fMP4 was still refused outright.
 - Had SoundCloud kept HLS MP3, the proxy would have played it unchanged
   (raw MP3 segments pass through). That door closed on 2025-12-31.
 

@@ -214,11 +214,12 @@ reachable from the LAN as-is. STR works around this two ways:
   firmware's service-init and wedges boot, and on the SM2 chassis
   (`rhino`, `mojo`) it is unnecessary and cannot even load on `mojo`
   (live ST30, #123). The iptables REDIRECT is the production path
-  everywhere it matters; the shim remains only as a fallback for
-  uncatalogued variants (`STR_FORCE_SHIM_TAIGAN=1` to force it).
+  everywhere it matters; the shim never runs on its own any more
+  (`STR_FORCE_SHIM_TAIGAN=1` or `STR_SHIM_VARIANTS` switches it on for a
+  hardware session).
 
 The SM2 chassis (ST10 `rhino`, ST30 `mojo` — labelled "Series-II" in
-`MODELS.md`, `is_series_one=0` in `run.sh`) does not need the REDIRECT;
+`MODELS.md`, `IS_SERIES_ONE` unset in `run.sh`) does not need the REDIRECT;
 its agent is reachable directly once `run.sh` opens `:8888` with an
 `INPUT ACCEPT` rule. Note the label inversion: `run.sh`'s
 `detect_series_one` returns 1 for the *whitelisted* chassis

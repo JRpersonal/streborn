@@ -8,11 +8,12 @@ on **components, tech stack, and data flow**.
 
 ## Big picture
 
-Three things talk to each other, and exactly three of them can reach the
-public internet. The diagram is arranged so that is readable at a glance:
-**every arrow that crosses the dashed line is an outbound internet
-connection, and it is labelled with what it carries.** Nothing else leaves
-your network.
+Three things talk to each other. The diagram is arranged so that what
+leaves your network is readable at a glance: **every arrow that crosses the
+dashed line is an outbound internet connection, and it is labelled with what
+it carries.** The diagram shows the everyday paths; the table below it lists
+every outbound connection, including the ones that only happen when you ask
+for them.
 
 ```mermaid
 flowchart LR
@@ -63,21 +64,31 @@ flowchart LR
 | Reaches the internet | For what | When |
 |---|---|---|
 | **Desktop app** | radio-browser.info | only while you search for a station |
-| **Desktop app** | github.com | update check, and downloading a new version |
+| **Desktop app** | st-reborn.de | update check at startup, the Wishes list |
+| **Desktop app** | github.com | downloading a new version |
+| **Desktop app** | downloads.bose.com, archive.org | only when you start a speaker firmware update: the app fetches the image and hands it to the speaker (see [`FIRMWARE-UPDATE.md`](./FIRMWARE-UPDATE.md)) |
 | **Phone remote** | radio-browser.info | only while you search for a station, **from the phone itself**, not through the speaker |
 | **Speaker (agent)** | the radio station's server | while a station plays |
 | **Speaker (agent)** | station websites | to fetch the logo shown on the display |
 | **Speaker (agent)** | a few well-known hosts | one time check after a power cut: the speaker has no clock battery, and a wrong clock breaks HTTPS and Spotify |
+| **Speaker (agent)** | github.com | only when you start a speaker self-update from the phone page (see [`SELF-UPDATE.md`](./SELF-UPDATE.md)) |
+| **Speaker (agent)** | api.deezer.com, opml.radiotime.com | resolving a Deezer link or a TuneIn station you play |
 | **Speaker (go-librespot)** | Spotify | while Spotify plays |
+| **Speaker (Bose firmware)** | Pandora, iHeartRadio, Deezer | only while one of those services plays, with the login the speaker already holds |
 
-Never reaches the internet: **the Bose firmware**. That is the point of the
-project. Its cloud calls are redirected to the agent on the speaker itself
-(`/etc/hosts` plus iptables), so `streaming.bose.com` and the `bmx-cloud`
-services resolve to `127.0.0.1` and are answered locally. The speaker works
-with the internet unplugged, apart from the audio itself.
+Never reaches the Bose cloud: **the Bose firmware**. That is the point of
+the project. Its cloud calls are redirected to the agent on the speaker itself
+(`/etc/hosts`), so `streaming.bose.com` and the `bmx-cloud` services resolve
+to `127.0.0.1` and are answered locally. The speaker works with the internet
+unplugged, apart from the audio itself. The firmware's own music clients
+(Pandora, iHeartRadio, Deezer) still talk to their services while they play.
 
-**No STR component ever calls a Bose server, and none calls a server run by
-this project.** There is no STR account, no telemetry, and no analytics. The
+**No STR component calls the Bose cloud services the speaker used to depend
+on, and none calls a server that holds an account for you.** Two deliberate
+exceptions touch Bose hosts: the desktop app downloads a firmware image from
+Bose's own download host when you start a firmware update, and the speaker's
+clock check asks a few well-known hosts, `www.bose.com` among them, for a
+`Date` header. There is no STR account, no telemetry, and no analytics. The
 releases come from GitHub and the station directory is a public community
 service; both are third parties you can verify for yourself.
 
@@ -195,15 +206,16 @@ has cost real debugging time:
    chassis a follower pulls the master's audio from
    `master:17008/stream/<slot>` while a mirror group plays, so it is an
    audio path between speakers, not just a control path
-   (`mirrorStreamPort`, `internal/webui/zones_stereo.go`).
+   (`mirrorStreamPort`, `internal/webui/zones_reconcile.go`).
 3. **mDNS always advertises port 8888**, even on chassis where 8888 is
    not reachable from the LAN. That is why both the app and the agent
    probe and fall back rather than trusting the SRV record.
 4. **The gabbo bus is push only.** STR subscribes to nothing and sends
    nothing on it beyond protocol pings. It connects to `ws://box:8080/`
    and names `gabbo` as the WebSocket **subprotocol**, not as a path.
-5. **The PC listens exactly once**: during the factory-reset unlock the
-   app binds `:19080` and the *speaker* calls back into it every 60
+5. **The PC listens exactly once**: during the install unlock of a
+   speaker that holds no Bose account (factory reset) the app binds
+   `:19080` and the *speaker* calls back into it every 60
    seconds. Outside that one flow the app opens connections and accepts
    none.
 
@@ -313,7 +325,7 @@ layers are real: nothing in a lower layer imports anything above it.
 ```mermaid
 flowchart TB
   subgraph M2["Module streborn-app, the desktop application"]
-    UI["frontend: Vite 8, vanilla JS, no framework,<br/>Vitest, ESLint, Stylelint, 13 locales"]
+    UI["frontend: Vite 8, vanilla JS, no framework,<br/>Vitest, ESLint, Stylelint, 14 locales"]
     WAILS["Wails v2, generated Go bindings"]
     APPGO["package main: install, OTA, discovery,<br/>diagnostic bundle, SSH, TAP unlock"]
     EMB["agentbin: go:embed of<br/>the ARM agent and the ARM engine"]
@@ -406,25 +418,50 @@ not take the speaker's radio down with it.
 | **Desktop app** | `desktop-app/` | Wails app (Go backend + Vite frontend), built for Windows, macOS, Linux | Discovers agents over mDNS, talks to them by REST, ships a UI for radio search (app-side, direct to radio-browser.info), presets, playback (with the live now-playing track + bitrate), a DLNA media library, Spotify Connect, multiroom, settings, webhooks (smart-home triggers), diagnostics export, OTA agent updates, network first-install (stick-free `:17000` unlock, USB stick as fallback), and box maintenance (true factory reset, uninstall STR, setup-AP Wi-Fi push). |
 | **Local library (DLNA)** | `dlna/` (top level so Wails can import it) | Imported by the desktop app **and by the agent** (`internal/webui/librarybrowse.go`, `librarysearch.go`), so the speaker itself does SSDP for the phone page | SSDP discovery + ContentDirectory browse of LAN media servers (FRITZ!Box, Synology, Plex, miniDLNA). The app saves a track's stream URL as a normal preset; the box pulls it via the streamproxy. |
 | **Multiroom** | the logic is `internal/webui` (`zones_stereo.go`, `zones_default_group.go`, `zonevolume.go`, `zonemirror.go`, `dissolve*.go`, ~4900 lines); `internal/zones` is persistence only (~160 lines), `internal/boxapi` has the zone primitives | Agent endpoints `/api/box/zone` + `/api/box/group` | Groups speakers via the box's native `/setZone` (firmware-synced) or a per-agent mirror fallback, plus stereo pairs. Membership persists in `/mnt/nv/streborn/zones.json` and auto-reforms after reboot/standby/Wi-Fi outage. Group keys (`internal/groupkeys`, `/api/groupkeys`, NAND `group-keys.json`) put a saved group on a remote's thumbs key: a press forms it through the main speaker's agent, the next press dissolves it (see `docs/AUTOMATION.md`). |
-| **Alarm clock** | `internal/alarm/`, scheduler in `internal/webui/alarms.go` | Agent endpoint `/api/alarms`, edited from the phone web UI | A preset, but timed: at a set time on set weekdays the agent wakes the speaker and recalls one of the six presets through the same path as `POST /api/play/<slot>`. The schedule runs on the box, because nothing else is awake at 06:30. The document lives in `/mnt/nv/streborn/alarms.json` (written only on a save) with an IANA zone from the embedded `time/tzdata`; what has already fired is kept in a separate `alarms-state.json` so a fire cannot clobber an edit. Nothing fires on a clock `clocksync` calls implausible, and nothing more than five minutes stale fires at all (see `docs/AUTOMATION.md`). |
+| **Alarm clock** | `internal/alarm/`, scheduler in `internal/webui/alarms.go` | Agent endpoint `/api/alarms`, edited from the phone web UI | A preset, but timed: at a set time on set weekdays the agent wakes the speaker and recalls one of the twelve presets through the same path as `POST /api/play/<slot>`. The schedule runs on the box, because nothing else is awake at 06:30. The document lives in `/mnt/nv/streborn/alarms.json` (written only on a save) with an IANA zone from the embedded `time/tzdata`; what has already fired is kept in a separate `alarms-state.json` so a fire cannot clobber an edit. Nothing fires on a clock `clocksync` calls implausible, and nothing more than five minutes stale fires at all (see `docs/AUTOMATION.md`). |
 | **Setup wizard** | `sticksetup/`, `cmd/winformat/` (in-app); `setup/` (legacy PowerShell) | Embedded in the desktop app; `winformat.exe` handles FAT32 formatting | Prepares a FAT32 USB stick with Wi-Fi credentials, region, friendly name, language, and the bootstrap shell scripts, then drives the install over SSH. The standalone PowerShell wizard in `setup/` is legacy. |
 | **USB stick filesystem** | `usb-stick/` | Files written to a FAT32 stick by the wizard | Boot-time bootstrap (`rc.local`, `run.sh`, `install.sh`), one-shot config (`wlan.conf`, `name.conf`, `region.conf`, `lang.conf`, `presets.json`), `str-shim.so`, `version.txt`, and the agent binary itself. `run.sh` persists name/region to NAND as `name.txt`/`region.txt`. |
 | **mDNS discovery** | `discovery/` (top level on purpose, see `CLAUDE.md`) | Imported by both the agent and the desktop app | Service types `_streborn._tcp.local` **and** the legacy `_soundtouchstick._tcp.local`. TXT keys: `version`, `build`, `deviceID`, `boxDeviceID`, `model`, `friendlyName`, `path=/api`. The announced port is always **8888**, even on chassis where 8888 is not LAN-reachable, which is why every client probes and falls back to `:17008` instead of trusting the record. |
 | **Website** | separate repo `JRpersonal/streborn-website` | Astro static site, EN and DE | Downloads, FAQ, Verify page with SHA256 and Sigstore click-paths, legal pages. Built on `repository_dispatch` from this repo's release workflow. |
 
-**Sources are presets.** A preset slot or hardware button (1 to 6) can
-hold an internet radio station, a Spotify playlist/album/track, or a
+**Sources are presets.** A preset slot (1 to 12: the six keys, each with a
+second row reached by pressing the key twice) can hold an internet radio station, a Spotify playlist/album/track, or a
 track from a LAN media server. They all converge on the same playback
 path: the box's UPnP renderer pulls from the agent's stream proxy
 (`/stream/...`, `/spotify/stream.ogg`) or directly from a radio CDN. No
 source ever depends on the dead Bose cloud.
 
 **Wishes.** More sources would reuse this pattern: podcasts (#1167),
-Deezer (#1239), SoundCloud (#1122) and SiriusXM (#997) are in the Ideas
-list, ordered by votes. Pandora and iHeartRadio play through the speaker's
-own clients instead (see [`streaming/us-services.md`](streaming/us-services.md)).
-Each runs through a bridge STR controls and hands the box a stream URL,
-never a cloud credential.
+SoundCloud (#1122) and SiriusXM (#997) are in the Ideas list, ordered by
+votes. Each would run through a bridge STR controls and hand the box a stream
+URL, never a cloud credential.
+
+**The speaker's own services.** Pandora and iHeartRadio play through the
+speaker's own clients (`internal/webui/nativeservice.go`, see
+[`streaming/us-services.md`](streaming/us-services.md)). Deezer does too,
+with the login the speaker already held: STR keeps that login and hands it
+back (`internal/marge/deezerlogin.go`, `internal/webui/deezer.go`, see
+[`streaming/deezer.md`](streaming/deezer.md)). A new e-mail and password
+sign-in is not possible without Bose. These are stored as presets of their
+own kind (`presets.TypeNative`).
+
+**More that lives in the agent.** A music stick in the speaker is served as
+one more media server, read-only (`internal/usbmedia`,
+`internal/webui/usbmusic.go`, `/usb/` on `:8888`). The pixel display shows
+track, clock and notices on models that have one (`internal/oled`,
+`cmd/agent/displaytrack.go`, `internal/standbyclock`). The speaker can update
+itself from the phone page: the agent fetches the latest release from GitHub
+and installs it through the same receive path as the desktop push, and
+nothing installs unless the signed `update.json` verifies
+(`internal/webui/selfupdate.go`, `internal/updatesig`, see
+[`SELF-UPDATE.md`](./SELF-UPDATE.md)). A Bose firmware update runs over the
+network: the app downloads Bose's image and posts it to the speaker's own
+update page on `:17008`; on a speaker with STR the agent streams it on to
+`127.0.0.1:17008`, because the REDIRECT hides that page from the LAN
+(`desktop-app/app_fwflash.go`, `internal/webui/bosefirmware.go`, see
+[`FIRMWARE-UPDATE.md`](./FIRMWARE-UPDATE.md)). The HTTP interface for
+automation is described in [`CONTROL-API.md`](./CONTROL-API.md) and
+[`HOME-ASSISTANT.md`](./HOME-ASSISTANT.md).
 
 **Smart home.** Box events (a remote-control key, the power button, an
 AUX change) can fire user-configured HTTP webhooks, UDP packets or
@@ -468,9 +505,9 @@ Nothing is written to NAND.
 
 | Layer | Choice | Why |
 |---|---|---|
-| Stick agent language | Go 1.25+ (module `github.com/JRpersonal/streborn`; the desktop module `streborn-app` declares Go 1.26) | Static single binary cross-compiles to `linux/arm/v7` from any host. No runtime on the speaker beyond BusyBox. |
+| Stick agent language | Go 1.26 (both modules: `github.com/JRpersonal/streborn` and the desktop module `streborn-app`) | Static single binary cross-compiles to `linux/arm/v7` from any host. No runtime on the speaker beyond BusyBox. |
 | Desktop backend | Go via Wails v2 (`github.com/wailsapp/wails/v2`); own module, imports the shared top-level packages `discovery/`, `dlna/`, `radiobrowser/`, `sticksetup/`, `wifiprofiles/` | Same language as the agent. Go forbids importing the agent module's `internal/`, which is why the shared packages are top-level. |
-| Desktop frontend | Vite 8 + vanilla JS (no framework), i18n layer with 13 locales (EN, DE, ES, FR, JA, LT, LV, NL, PL, TR, UK, AR, ZH-Hant), including right-to-left layout for Arabic | Keeps the binary small and the build chain dependency-light. No React/Vue tax for the UI. |
+| Desktop frontend | Vite 8 + vanilla JS (no framework), i18n layer with 14 locales (EN, DE, ES, FR, IT, JA, LT, LV, NL, PL, TR, UK, AR, ZH-Hant), including right-to-left layout for Arabic | Keeps the binary small and the build chain dependency-light. No React/Vue tax for the UI. |
 | mDNS | `github.com/grandcat/zeroconf` | Pure Go, dual stack, works on all three desktop OSes and on the speaker. |
 | WebSocket | `github.com/gorilla/websocket` | Reuses the gabbo subprotocol the Bose firmware expects on `:8080`. |
 | Radio source | `radio-browser.info` HTTP API | Free, no key, community-maintained. Replaces the dead Bose TuneIn integration. The stream proxy also reads the live ICY `StreamTitle` so the app can show the current track. |
@@ -490,8 +527,10 @@ firmware ports are stock. External reachability splits by chassis:
 
 - **sm2 chassis (ST10 `rhino`, ST30 `mojo`)**: STR's ports are reachable
   directly, but only because `run.sh` punches `INPUT ACCEPT` rules for
-  them past the Bose stock firewall (`iptables-setup.sh`).
-- **Whitelisted chassis (Portable `taigan`, ST20 `spotty` and `scm`)**:
+  them past the Bose stock firewall (`INPUT_ACCEPT_PORTS`, re-asserted
+  while the agent runs).
+- **Whitelisted chassis (Portable `taigan`, ST20 `spotty` and `scm`,
+  scm ST30, Wave `lisa`, and sm2 boxes that carry the SMSC bridge)**:
   the network chipset accepts inbound external TCP only to listeners
   owned by a Bose binary, so STR's own ports are **not** reachable from
   the LAN directly. STR installs an iptables PREROUTING `REDIRECT` that
@@ -503,27 +542,26 @@ firmware ports are stock. External reachability splits by chassis:
 
 | Port | Listener | Role | LAN reachable |
 |---|---|---|---|
-| 22 | sshd (Bose, started by STR) | **Opt-in.** `run.sh` (`ensure_sshd_running`) force-starts sshd only when the NAND marker `/mnt/nv/streborn/enable-ssh` is present. Otherwise SSH follows Bose's own gate: open while an STR stick with `remote_services` is inserted, closed on a stickless steady-state boot. The trade-off is that SSH diagnostics and the SSH-OTA fallback need the stick plugged back in (see `THREAT-MODEL.md`). | LAN (only while enabled) |
-| 80 | _(nobody , firmware OUTBOUND)_ | **Not a listener.** This is the firmware's **outbound** HTTP cloud call (to `streaming.bose.com`). iptables NAT-redirects it to STR's :9080; **STR never binds :80** and the firmware does not listen on it. Listed only because STR claims this outbound traffic. | outbound (firmware) -> redirected to :9080 |
-| 443 | STR marge HTTPS | TLS cloud-stub for `streaming.bose.com` after the Hosts redirect. | loopback (firmware) |
+| 22 | sshd (Bose, started by STR) | **Opt-in.** `run.sh` (`ensure_sshd_running`) force-starts sshd only when the NAND marker `/mnt/nv/streborn/enable-ssh` is present. Otherwise SSH follows Bose's own gate: open while an STR stick with `remote_services` is inserted, closed on a stickless steady-state boot. The app reopens it for one session through the agent (`/api/agent/enable-ssh`, gone after the next reboot) or through the `:17000` unlock; the Settings switch (`/api/agent/ssh`) sets the NAND marker (see `THREAT-MODEL.md`). | LAN (only while enabled) |
+| 443 | STR marge HTTPS | TLS cloud stand-in for `streaming.bose.com` after the hosts redirect. Bound directly by the agent (`--listen-marge-tls :443` in `run.sh`). | loopback (firmware) |
 | 3678 | go-librespot local API (started by STR) | The agent's `spotify.Manager` drives playback here (`/player/play`, shuffle, next, volume) and reads track events. | loopback |
 | 7000 | STSCertified (Bose) | TLS endpoint inside the firmware. Untouched. | internal |
 | 8080 | WebServer / gabbo (Bose) | The WebSocket bus, at `ws://127.0.0.1:8080/`: `gabbo` is the WebSocket **subprotocol**, not a path. STR connects as a client and only receives, it subscribes to nothing and sends nothing but protocol pings. The connection is kept genuinely persistent via ping/pong keepalive (a silent ~11 min client-side self-timeout was fixed in v0.9.21; see `FIRMWARE-NOTES.md`). | internal |
 | 8081 | STR BMX stub | Healthz-only placeholder for `content.api.bose.io`; the `/bmx/registry/v1/services` route is answered by marge via the hosts rewrite. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: loopback |
 | 8090 | BoseApp (Bose) | REST: `/info`, `/now_playing`, `/presets`, `/select`, `/volume`, zones, ... STR reads and writes here. | internal |
 | 8091 | UPnP AVTransport (Bose) | STR sets the stream URL via SetURI; the speaker fetches and decodes. | internal |
-| 8443 | STR marge HTTPS (alt) | Same handler as :443; used when :443 cannot be claimed. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: loopback |
+| 5353/udp | STR mDNS | Announces `_streborn._tcp` (`discovery/`) and answers address queries for the speaker's own host label, which the Spotify advert needs (`internal/mdnshost`). | LAN multicast |
+| 8443 | _(nobody)_ | Flag default of `--listen-marge-tls` for a run off the speaker. `run.sh` passes `:443`, so nothing binds 8443 on a speaker; the number only remains in the ACCEPT/REDIRECT port lists. | none |
 | 8888 | STR webui + streamproxy | `/api/*` for the desktop app, the `/stream/<slot>` radio reverse proxy that survives CDN token expiry, and `/spotify/stream.ogg` (the raw Ogg the box pulls for Spotify). HLS playlists are converted to one continuous ADTS/MP3 stream; `/api/stream-status` reports upstream failures. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: via :17008 REDIRECT |
-| 9080 | STR marge HTTP | Plain-text marge target after the firmware's outbound :80 is NAT-redirected. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: loopback |
+| 9080 | STR marge HTTP | Plain-HTTP marge listener and the spy log (`/__spy/log`). No rule in the boot path redirects the firmware's outbound :80 here any more; the firmware reaches marge over TLS on :443. | sm2: direct (INPUT ACCEPT) / whitelisted chassis: loopback |
 | 17000 | TAP command shell (Bose) | Stock telnet-style diagnostic shell (`envswitch`, `sys configuration`, `sys reboot`). The desktop app drives it for the stick-free SSH unlock during a network install and for uninstall/repair (`desktop-app/telnet_enable_ssh.go`, `internal/boxcli`). STR does not bind it. | LAN |
 | 17002 | STR BatteryMonitor fallback | **Portable only.** Bound when the Bose `BatteryMonitor` service is wedged, so BoseApp's battery client connects instead of connect-storming a dead port. This is the ~27 min reboot fix (v0.6.18); see [`FIRMWARE-NOTES.md`](./FIRMWARE-NOTES.md). | loopback (firmware) |
 | 17008 | SoftwareUpdate (Bose) | On whitelisted chassis (taigan, spotty, scm) this is STR's external entry point: the PREROUTING REDIRECT sends external :17008 to loopback :8888, which is how the desktop app reaches the agent. | external entry (whitelisted chassis) |
 | 40020 | scmmond (Bose) | System-control / battery-MCU manager that feeds `BatteryMonitor`. STR does not bind it. | internal |
 
-> **Reading the table:** every row is a port some process *listens on*, with the
-> one exception of **:80**. That row is the firmware's *outbound* cloud
-> destination that STR intercepts via iptables, not an inbound listener. Nothing
-> listens on :80 for STR's sake.
+> **Reading the table:** every row is a port some process *listens on*.
+> `usb-stick/iptables-setup.sh`, which once redirected the firmware's outbound
+> :80 and :443, is still copied to the stick but no boot script calls it.
 
 **How the desktop app reaches the agent:** mDNS advertises the agent on
 `:8888`, but on BCO boxes that port is not externally reachable, so the app
@@ -533,8 +571,11 @@ in `cmd/agent` is a test default only.
 
 ### On the desktop app host
 
-The desktop app does not listen on any port. It only initiates
-connections over the LAN.
+The desktop app listens on one port, and only during one flow: while it
+unlocks a speaker that holds no Bose account (factory reset), it binds
+`:19080` (the next free port up to `:19085`) and the speaker calls back into
+it (`desktop-app/telnet_bootstrap_marge.go`). The Windows firewall prompt
+belongs to this. Everything else is outbound.
 
 ## Communication flows
 
@@ -548,7 +589,7 @@ sequenceDiagram
   Agent->>Net: Announce _streborn._tcp.local<br/>TXT: deviceID, model, version, name
   App->>Net: Browse _streborn._tcp.local
   Net-->>App: Service records
-  App->>App: Deduplicate + classify str/stock<br/>(desktop-app/app_discovery.go)
+  App->>App: Deduplicate + classify str/stock<br/>(desktop-app/discovery_merge.go)
   App->>Agent: GET /api/status (over LAN)
   Agent-->>App: XML now_playing (proxied from the box :8090, cached)
   Note over App,Agent: presets and agent version are separate calls<br/>(/api/presets, /api/agent/version)
@@ -622,10 +663,16 @@ sequenceDiagram
   Spk-->>User: Plays slot 2
 ```
 
-Long-press save is firmware-bound and does not emit a WebSocket
-frame, so STR cannot hook it. See issue #69 for the live capture
-that proved this and the INTERNET_RADIO re-sourcing path that would
-unblock it.
+The diagram shows the fallback. STR keeps twelve presets. Slots 1 to 6 are
+the speaker's own keys, stored on the box as `LOCAL_INTERNET_RADIO` items
+whose station document the agent serves, so the firmware starts its own key
+and then pulls `/stream/<slot>`; the UPnP `SetURI` push above is what happens
+when the box does not register that source (`cmd/agent/nativepresets.go`).
+Slots 7 to 12 live only in STR's store: a double press of key n plays slot
+6+n (`cmd/agent/doublepress.go`), and tap-then-hold saves what played onto it
+(`cmd/agent/tapholdsave.go`). Holding a key is read from the firmware's key
+trace and saved by the agent (`cmd/agent/holdsave.go`). An item that already
+sits on another key comes over and the two keys swap; nothing is deleted.
 
 ### 3b. Spotify Connect preset recall
 
@@ -676,19 +723,12 @@ Key points and their rationale:
 sequenceDiagram
   participant Spk as Bose STSCertified
   participant Hosts as /etc/hosts (bind mount)
-  participant Iptables as iptables NAT
   participant Marge as STR marge stub
   Note over Hosts: streaming.bose.com -> 127.0.0.1<br/>*.api.bose.io -> 127.0.0.1<br/>TuneIn partner -> 127.0.0.1
   Spk->>Hosts: resolve streaming.bose.com
   Hosts-->>Spk: 127.0.0.1
-  alt HTTPS request
-    Spk->>Marge: TLS connect :443<br/>(STR CA installed in box trust store)
-    Marge-->>Spk: HTTP 200 + spy log entry
-  else HTTP request
-    Spk->>Iptables: TCP :80
-    Iptables->>Marge: redirected to :9080
-    Marge-->>Spk: HTTP 200 + spy log entry
-  end
+  Spk->>Marge: TLS connect :443<br/>(STR CA installed in box trust store)
+  Marge-->>Spk: HTTP 200 + spy log entry
   Marge->>Marge: log to /__spy/log<br/>respond with minimal stub<br/>(power_on, sourceProviders, addDevice, ...)
 ```
 
@@ -711,12 +751,14 @@ sequenceDiagram
   App->>TAP: envswitch boseurls / accountid injection<br/>(desktop-app/telnet_enable_ssh.go)
   TAP->>Spk: sys reboot
   Spk->>Spk: comes up with sshd open<br/>(no stick involved)
-  App->>Spk: SSH: stage streborn-armv7l + run-override.sh
+  App->>Spk: SSH: stage the embedded file set<br/>(install.sh, run.sh, rc.local, agent) into a NAND directory
+  App->>Spk: SSH: STR_STICK=that directory, sh install.sh install
   Spk->>NAND: write agent, rc.local chain, presets
   App->>Spk: SSH: reboot
   Spk->>NAND: Bose init runs /mnt/nv/rc.local<br/>-> run-override.sh
   Spk->>Spk: region, name, agent start, mDNS :8888
   App->>Spk: poll :8888 / :17008 until the agent answers
+  App->>Spk: POST /api/agent/sidecar<br/>(Spotify engine, once the agent answers)
   Note over Spk: SSH closes again on the next stickless boot<br/>(opt-in marker only, see THREAT-MODEL.md)
 ```
 
@@ -783,10 +825,13 @@ sequenceDiagram
     User->>App: Click "Update agent"
     App->>Stick: refresh stick over SSH FIRST<br/>(mount + fsck, rewrite program files, durable flush)
     Note over App,Stick: otherwise the next boot's stick->NAND sync<br/>would revert the freshly updated binary
+    App->>Agent: POST /api/agent/sidecar<br/>(Spotify engine staged before the push, where it fits)
     App->>Agent: HTTP preflight, then POST /api/agent/update<br/>(raw ARM binary, ELF-checked, with an SSH-OTA fallback<br/>on preflight rejection or mid-upload failure)
+    Note over Agent,NAND: tight NAND: the body is received into RAM first,<br/>the engine is dropped only once it is complete,<br/>then the agent is written and verified
     Agent->>NAND: write new binary, chmod +x
     Agent->>Agent: respond {action: reboot},<br/>reboot the whole box ~1.5 s later<br/>(self-restart only if reboot fails)
     App->>Agent: poll /api/agent/version<br/>until the new build answers
+    App->>Agent: after the new build is confirmed:<br/>re-deliver the engine if it was dropped, restore the group
     Note over App: discovery pins the host as STR through the reboot<br/>so the stock announcement answering first cannot<br/>relabel it "needs install" (#108)
   end
 ```
@@ -1079,7 +1124,7 @@ master until that group is edited.
 | ...trace a hardware button press end to end | `internal/boxws/boxws.go`, then `internal/upnp/upnp.go` |
 | ...understand the marge cloud emulation | `internal/marge/` (`routes.go` for the route table, `responses.go` + `templates.go` for the stub bodies, `group.go` for multiroom, `spy.go` for the spy log); check the spy log on `:9080/__spy/log` (same handler on the marge TLS port; the BMX stub on `:8081` serves `/healthz` only) |
 | ...see how presets are stored | `internal/presets/presets.go` |
-| ...follow a Spotify recall (play, shuffle, multi-account, Ogg serve) | `internal/spotify/` (`manager.go` supervision, `recall.go` play/shuffle, `accounts.go` multi-account, `serve.go` + `ogg.go` the stream); the recall hook is in `cmd/agent/wshandler.go` (`playSpotifyPreset`, `verifySpotifyPlaying`) |
+| ...follow a Spotify recall (play, shuffle, multi-account, Ogg serve) | `internal/spotify/` (`manager.go` supervision, `recall.go` play/shuffle, `accounts.go` multi-account, `serve.go` + `ogg.go` the stream); the recall hook is in `cmd/agent/wshandler.go` (`playSpotifyPreset`, `verifySpotifyPlaying`), the app-side recall in `internal/webui/playback.go` and `recall_verify.go` |
 | ...trace the radio stream proxy + ICY title | `internal/streamproxy/streamproxy.go` (HLS conversion: `hls.go` + `mpegts.go`) |
 | ...follow the desktop-app boot | `desktop-app/main.go`, then `desktop-app/frontend/src/main.js` |
 | ...inspect the stick boot sequence | `usb-stick/rc.local`, `usb-stick/run.sh`, `usb-stick/install.sh` |

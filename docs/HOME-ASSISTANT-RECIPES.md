@@ -16,7 +16,7 @@ This page is the worked setup on top of it:
 
 Tested with Home Assistant 2026.11 in Docker and STR 1.9.x on six speakers
 (SoundTouch 10, 30 and Portable). Announcements were verified on a SoundTouch
-Portable. Two parts need an agent newer than 1.9.2: the now-playing JSON
+Portable. Two parts need agent 1.10.0 or newer: the now-playing JSON
 (`GET /api/nowplaying`) and the clip length in the announcement's answer
 (`durationMs`). Both recipes fall back to the older behaviour on an older agent.
 Replace the example addresses `192.0.2.x` with your own.
@@ -120,7 +120,7 @@ Notes on what it relies on:
   STR key that holds what plays. A field the speaker does not report is left
   out. An agent that has it reports `"nowPlayingJSON":"true"` in
   `GET /api/agent/version`.
-- An older agent answers that call with an error, and the script falls back to
+- An older agent answers that call with the phone remote's HTML page, which is not JSON, and the script falls back to
   `GET /api/status`, the speaker's now-playing **XML**. It has no preset slot,
   so the playing preset is found by comparing `itemName` with the preset names,
   and two presets with the same name cannot be told apart.

@@ -98,8 +98,9 @@ Implementation: fetch the latest `manifest.json` (cache it; it changes
 only on release) and pick `downloadUrl` from `artifacts` by the
 `os`/`arch` query params.
 
-The app shows a **discreet update banner**: the new version plus a single
-"What's new" link, no notes inline. `notesUrl` is where that link points.
+The app shows a **discreet update banner**: the new version, a "What's
+new" link and the install button, no notes inline. `notesUrl` is where that
+link points.
 
 Constraints the app relies on:
 - `notesUrl` is optional. If omitted, the app links to the matching
@@ -130,9 +131,11 @@ The website is already notified on each release via
 
 - `CheckAppUpdate` (desktop-app/app_appinfo.go) forwards the endpoint's full JSON
   to the frontend (including `notesUrl` when present).
-- The update banner (desktop-app/frontend/src/main.js, `checkAppUpdate`)
-  is kept discreet: version plus a single "What's new" link to the
-  release notes, no notes inline.
+- The update banner (desktop-app/frontend/src/appupdate.js,
+  `checkAppUpdate`) is kept discreet: version, a "What's new" link to the
+  release notes and the install button, no notes inline. The install
+  downloads, checks the SHA256 against `manifest.json`, swaps and restarts
+  (`desktop-app/update_app.go`).
 - The footer version number is also a link to the running version's
   release notes (`renderFooter`).
 

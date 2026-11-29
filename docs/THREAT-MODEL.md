@@ -81,9 +81,7 @@ as a DNS server for any other device, and does not phone home.
   at most three), never dropped, since no new Deezer login can be made.
   Disconnect deletes STR's kept copy and its backups. The firmware log lines in a diagnostic file have e-mail
   addresses masked and token, secret and password values dropped, in case
-  the firmware prints one while it logs in. The Deezer new
-  login is built but **not yet confirmed on a speaker**
-  (`docs/streaming/deezer.md`, A2).
+  the firmware prints one while it logs in.
 - **Group coordination between speakers.** Two LAN-only, unauthenticated
   calls let speakers of one permanent group coordinate:
   `POST /api/group/master-key` (the main speaker tells its members that it
@@ -138,7 +136,8 @@ Each boundary is covered in detail in
   and friends never reach the Bose renderer.
 - State-changing and diagnostic webui endpoints (agent OTA update,
   reboot, WLAN reconfigure, AirPlay toggle, debug state/probe) only
-  accept requests from private LAN source addresses (`isLocalLAN`);
+  accept requests from private LAN source addresses, or from an
+  address on one of the speaker's own subnets (`isLocalLAN`);
   there is still no client authentication (see below), but these
   endpoints are at least source-gated.
 - A speaker that updates itself (the phone remote's "Software update",
@@ -206,10 +205,10 @@ STR:
   present on a mounted USB stick. STR follows that gate: SSH is open
   while the STR stick is inserted (install / recovery / diagnostics)
   and closes again on the next stickless reboot; STR no longer
-  forces SSH open on every boot. A maintainer who needs persistent
-  debug SSH on a stickless box can opt back in by creating
-  `/mnt/nv/streborn/enable-ssh` (or a `/mnt/nv/remote_services`
-  marker); a reboot does not close SSH in that case. The desktop
+  forces SSH open on every boot. The SSH switch in the speaker's
+  settings (`/api/agent/ssh`) sets `/mnt/nv/streborn/enable-ssh`; a
+  `/mnt/nv/remote_services` marker has the same effect. A reboot does
+  not close SSH in that case. The desktop
   app's yellow banner reflects the actual SSH state the agent
   reports: it recommends a restart while SSH is still open after the
   stick was pulled, and shows a distinct notice when the persistent
@@ -328,8 +327,10 @@ reinstall.
 
 ## Hardening roadmap
 
-SSH is closed in normal operation since v0.8.1: it follows the install
-stick, or the opt-in marker described above. What remains is tracked in
+SSH is closed in normal operation since v0.9.91 (the boot script stopped
+forcing it in v0.8.1; an agent regression that reopened it on every boot was
+fixed on 2026-09-28): it follows the install stick, or the opt-in marker
+described above. What remains is tracked in
 discussion [#1589](https://github.com/JRpersonal/streborn/discussions/1589):
 protecting the agent's update, engine and SSH endpoints, while playback
 control stays open to every device on the LAN. A step-by-step guide for
@@ -337,9 +338,11 @@ putting the speakers on their own VLAN, for users who prefer network-level
 isolation, is still to be written. Issues and PRs welcome.
 
 The corresponding code lives under `internal/autopair/`,
-`internal/tlsgen/`, `usb-stick/setup-tls.sh`, and
-`usb-stick/iptables-setup.sh`. Changes to those paths require
-coordinated review per `.github/CODEOWNERS`.
+`internal/tlsgen/`, `internal/hosts/` and in `usb-stick/run.sh` (firewall
+rules, the `/etc/hosts` and trust-store bind mounts, SSH bring-up).
+`usb-stick/setup-tls.sh` and `usb-stick/iptables-setup.sh` are legacy: they
+are still copied to the stick but no boot script calls them. Changes to
+those paths require coordinated review per `.github/CODEOWNERS`.
 
 ## What STR does not do
 

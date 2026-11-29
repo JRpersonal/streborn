@@ -64,7 +64,7 @@ You need the first two or three numbers, for example `9.0.41` or
   version is listed in the speaker's settings. If the app does not find
   the speaker on your network, the setup screen also shows the version
   once it reaches the speaker.
-- **Bose SoundTouch app**, if you still have it. Open the settings,
+- **Bose SoundTouch app** (still in the App Store and on Google Play). Open the settings,
   pick the speaker and look at its speaker information.
 - **On the speaker itself**, on models with a display: hold **5** and
   **Volume minus** together until the display shows the version.
@@ -190,7 +190,7 @@ per model are in
 
 ## 3. Route A: one click in ST Reborn
 
-This is the main way. You need a computer with ST Reborn on the same
+Use this when Bose's own app offered no update (section 2). You need a computer with ST Reborn on the same
 home network as the speaker.
 
 ### When the app shows Update now

@@ -15,7 +15,7 @@ For the user-facing "which release asset do I download" mapping, see
 
 ## Reference: last official Bose firmware per model
 
-The final firmware Bose shipped before the cloud shutdown on 2026-02. Anything older than this means the speaker missed at least one published update and may behave differently from samples captured here.
+The final firmware Bose shipped before the cloud shutdown on 2026-05-06. Anything older than this means the speaker missed at least one published update and may behave differently from samples captured here.
 
 | Model | Latest Bose `softwareVersion` (SCM) | Build date |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ The final firmware Bose shipped before the cloud shutdown on 2026-02. Anything o
 - Bose `/etc/version`: `201507061523`
 - Kernel: `Linux spotty 3.14.43+ #137 Wed Oct 25 21:06:53 EDT 2017 armv7l`
 - `MemTotal`: ~122 MB (`122 484 kB`)
-- Last Bose firmware build epoch: 2022-08-04 (the final SoundTouch firmware before Bose cloud shutdown on 2026-02)
+- Last Bose firmware build epoch: 2022-08-04 (the final SoundTouch firmware before Bose cloud shutdown on 2026-05-06)
 - `networkInfo` emits two entries (SCM + SMSC) with separate MACs but the same Layer-3 IP. The speaker bridges internally; STR sees one address per box.
 - Root `/etc` is read-only (ubifs `ro,relatime`); `/mnt/nv` is read-write (ubifs `rw,relatime`); `/tmp` is tmpfs.
 
@@ -234,7 +234,7 @@ and installed end to end since:
 | `scm` | `lisa` | `SoundTouch SA-4` | SCM, PackagedProduct, **Lightswitch**, **SMSC** | **validated** — a user network-installed STR end to end 2026-07-09. The stick was never an option (it does not read USB at boot); the stick-free `:17000` network install is the path. |
 | `scm` | `lisa` | `Wave SoundTouch` | SCM, PackagedProduct, Lightswitch, SMSC | **validated** — the agent runs via the `:17008` REDIRECT like the `scm` ST20; stick-free network install confirmed end to end (#182, 2026-07-09 and 2026-07-11). |
 | `sm2` | `lisa` | `Wave SoundTouch` | SCM, PackagedProduct, SMSC | **validated** — seen 2026-07-04 (#182, `variantMode=NoAP`): the Wave ships on BOTH module types. Stick-free network install confirmed end to end (#182, 2026-07-09 and 2026-07-11: presets, NAS/DLNA playback, ST20 grouping). |
-| `sm2` | `burns` | `SoundTouch SA-5` | SCM, PackagedProduct, SMSC | **validated** — an owner runs STR v0.9.25 end to end (#274, 2026-08-01): network install, app + phone-remote control and Now Playing. Known gap: the SA-5 reports three AUX inputs where STR models one (#390). |
+| `sm2` | `burns` | `SoundTouch SA-5` | SCM, PackagedProduct, SMSC | **validated** — an owner runs STR v0.9.25 end to end (#274, 2026-08-01): network install, app + phone-remote control and Now Playing. The SA-5 reports three AUX inputs; STR offers every input the speaker lists, not yet confirmed by an SA-5 owner. |
 | `sm2` | `lisa` | `Cinemate` (CineMate 120) | SCM, PackagedProduct `01.07.00` | **validated with a full diagnostic** — `variantMode=NoAP`, firmware 27.0.6, network install 2026-09-10 and OTA to v0.9.79 the next day, both clean; four presets registered natively and the Spotify engine present (bundle 2026-09-12). This one runs on **Ethernet**, the first STR box on a cable rather than Wi-Fi: see the note under the table. |
 | `sm2` | `lisa` | `CineMate 520` | SCM, PackagedProduct | **validated** — a user network-installed STR end to end 2026-07-09. The CineMate 130 is separately user-confirmed (#491, v0.9.27, 2026-08-01; full fingerprint pending from the #491 diagnostics — reports its TV/AUX input as source `LOCAL`). The CineMate 220 is user-confirmed working (#682, 2026-08-23, Spotify over LAN; fingerprint pending). The SoundTouch 520 carries this same `sm2`/`lisa` fingerprint (diagnostic in #679, 2026-08-23). |
 
