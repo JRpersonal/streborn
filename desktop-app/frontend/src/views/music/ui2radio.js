@@ -41,9 +41,14 @@ import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/sta
 // What each key tile reports in the preview (phase 5, rule 2 and 3): the last
 // recall, save, rename, clear or pick of that key, per speaker and slot, in
 // the tile's own status line. Kept across the tile rebuilds renderPresets
-// does on every status change, so an answer stays until it was read.
+// does on every status change, so an answer stays until it was read. A done
+// ("Key 4 on Kitchen saved") leaves after KEY_OK_FADE_MS: the key's own station
+// and logo already say it, and a done that stayed for good read as a notice
+// stuck on the key (discussion #2122). A warning or an error stays until the
+// next action on that key replaces it.
 const keyStatus = new Map();
 const keyStatusId = (host, slot) => `${host}|${slot}`;
+export const KEY_OK_FADE_MS = 6000;
 
 let built = false;
 // The list the rows were drawn from, for the delegated row handler.
@@ -393,11 +398,24 @@ export function keyReport(slot, box = state.currentBox) {
   if (!on() || !box || !(slot > 0)) return null;
   const id = keyStatusId(box.host, slot);
   const host = box.host;
-  return (text, kind = 'ok') => {
-    if (text) keyStatus.set(id, { kind, text }); else keyStatus.delete(id);
+  const paint = () => {
     if (!state.currentBox || state.currentBox.host !== host) return;
     const tile = [...document.querySelectorAll('#presets .preset')].find((el) => parseInt(el.dataset.slot, 10) === slot);
     if (tile) keyStatusLine(tile, state.currentBox, slot);
+  };
+  return (text, kind = 'ok') => {
+    const entry = text ? { kind, text } : null;
+    if (entry) keyStatus.set(id, entry); else keyStatus.delete(id);
+    paint();
+    // Only this done leaves: a newer answer on the key has replaced the entry
+    // and keeps its own time.
+    if (entry && kind === 'ok') {
+      setTimeout(() => {
+        if (keyStatus.get(id) !== entry) return;
+        keyStatus.delete(id);
+        paint();
+      }, KEY_OK_FADE_MS);
+    }
   };
 }
 
