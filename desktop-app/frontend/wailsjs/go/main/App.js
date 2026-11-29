@@ -250,6 +250,10 @@ export function GetArcade(arg1, arg2) {
   return window['go']['main']['App']['GetArcade'](arg1, arg2);
 }
 
+export function GetBattery(arg1, arg2) {
+  return window['go']['main']['App']['GetBattery'](arg1, arg2);
+}
+
 export function GetBoxFirmware(arg1) {
   return window['go']['main']['App']['GetBoxFirmware'](arg1);
 }
@@ -740,6 +744,10 @@ export function SetAppFlag(arg1) {
 
 export function SetAppLocale(arg1) {
   return window['go']['main']['App']['SetAppLocale'](arg1);
+}
+
+export function SetBatteryWarnTone(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetBatteryWarnTone'](arg1, arg2, arg3);
 }
 
 export function SetBoxBass(arg1, arg2, arg3) {

@@ -67,6 +67,10 @@ type TrackText struct {
 	// Not the caller's to set: the screen's draw fills it from the deadline
 	// (SetSleepDeadline), so the layout and the cache key both carry it.
 	sleepMin int
+	// battOn and battPct are the battery in the top line (battery.go),
+	// filled by the draw like sleepMin.
+	battOn  bool
+	battPct int
 }
 
 func (t TrackText) empty() bool { return !t.Clock && t.Artist == "" && t.Title == "" }
@@ -134,6 +138,10 @@ type trackScreen struct {
 	// sleepUntil is when the sleep timer switches the speaker off (zero:
 	// none); the top line counts down to it (sleep.go).
 	sleepUntil time.Time
+	// battOn: the speaker runs on its battery, charged to battPct; the top
+	// line shows it (battery.go).
+	battOn  bool
+	battPct int
 	// cost counters for the display_cost debug section
 	draws     int64
 	drawNanos int64
@@ -669,6 +677,7 @@ func (s *trackScreen) draw(buf []byte) {
 	}
 	since := now.Sub(s.marqueeFrom)
 	t.sleepMin = sleepMinutes(s.sleepUntil, now)
+	t.battOn, t.battPct = s.battOn, s.battPct
 	s.mu.Unlock()
 	switch {
 	case back:
@@ -935,6 +944,10 @@ type trackFrame struct {
 	// moon: the sleep countdown's moon at moonX, moonY (top left, unshifted)
 	moon         bool
 	moonX, moonY int
+	// batt: the battery at battX, battY (top left, unshifted), filled to battPct
+	batt         bool
+	battPct      int
+	battX, battY int
 	// noBars: no playing symbol (the clock on one of the speaker's inputs)
 	noBars bool
 }
@@ -1046,6 +1059,12 @@ func (f *trackFrame) clockHeader(t TrackText, now time.Time) int {
 		f.sleepIndicator(t.sleepMin, sx, baseline)
 		stationEnd = sx - 4
 	}
+	// The battery, while the speaker runs on it, left of all that.
+	if t.battOn {
+		bx := stationEnd + 4 - battGap - battW
+		f.batteryIndicator(t.battPct, bx, baseline)
+		stationEnd = bx - 4
+	}
 	if t.Station != "" && stationEnd > stationBoxX {
 		f.lines = append(f.lines, marqueeLine{s: t.Station, f: smoothSmall, lvl: lvlTrackStation, x0: stationBoxX, w: stationEnd - stationBoxX, y: baseline, left: true})
 	}
@@ -1066,6 +1085,16 @@ func (f *trackFrame) plainHeader(t TrackText) int {
 		sx := Width - 1 - sleepWidth(t.sleepMin)
 		f.sleepIndicator(t.sleepMin, sx, baseline)
 		margin = max(margin, Width-sx+5)
+	}
+	// The battery, while the speaker runs on it, flush right or left of the
+	// countdown.
+	if t.battOn {
+		bx := Width - 1 - battW
+		if t.sleepMin > 0 {
+			bx = Width - 1 - sleepWidth(t.sleepMin) - battGap - battW
+		}
+		f.batteryIndicator(t.battPct, bx, baseline)
+		margin = max(margin, Width-bx+5)
 	}
 	if t.Station != "" {
 		f.lines = append(f.lines, marqueeLine{s: t.Station, f: smoothSmall, lvl: lvlTrackStation, x0: margin, w: Width - 2*margin, y: baseline})
@@ -1119,6 +1148,9 @@ func (f trackFrame) drawStanding(c canvas, dx, dy int) {
 	}
 	if f.moon {
 		c.moonIcon(f.moonX+dx, f.moonY+dy, lvlTrackMoon)
+	}
+	if f.batt {
+		c.batteryIcon(f.battX+dx, f.battY+dy, smoothSmall.capH, f.battPct, lvlTrackMoon)
 	}
 }
 

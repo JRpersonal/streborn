@@ -627,6 +627,8 @@ type Server struct {
 	// boxMute is the speaker's mute flag as its own frames last reported it,
 	// handed to the phone remote on /api/status (mute.go, #1748).
 	boxMute boxMuteState
+	// battery is the Portable's battery as last read (battery.go).
+	battery batteryState
 	// holdSaveTestFn is the agent's test-only switch that lets keys sent over
 	// :8090/key count for the hold-to-save (POST /api/debug/hold-save-test).
 	holdSaveTestFn func(on bool, d time.Duration) time.Time
@@ -2087,6 +2089,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/snapshot/restore", s.handleBoxSnapshotRestore)
 	mux.HandleFunc("/api/announce", s.handleAnnounce)
 	mux.HandleFunc("/announce/audio", s.handleAnnounceAudio)
+	mux.HandleFunc("/api/box/battery", s.handleBattery)
 	for _, g := range oled.Games {
 		mux.HandleFunc("/game/"+g.ID+".wav", s.handleBlockfallMusic)
 		mux.HandleFunc("/game/"+g.ID+"-over.wav", s.handleBlockfallMusic)

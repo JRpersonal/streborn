@@ -116,6 +116,7 @@ export const SPEAKER_SECTIONS = Object.freeze([
   ['displayMsg', 'sound'],
   ['displaySplash', 'sound'],
   ['displayNotices', 'sound'],
+  ['battery', 'sound'],
   ['arcade', 'sound'],
   ['airplay', 'sound'],
   ['announce', 'sound'],

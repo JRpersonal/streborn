@@ -95,6 +95,8 @@ as a plain-text line.
 | `PUT`  | `/api/box/source` | `{"source":"AUX"}` | `STANDBY`, or any source the speaker lists (`AUX`, `BLUETOOTH`, ...; `GET /api/box/settings` names them). Optional `"sourceAccount"` when a source has several. `400` `unsupported source: X` when the speaker does not list it, `409` `{"error":"source_unavailable","source":"X"}` when it refuses it (a model without Bluetooth). |
 | `POST` | `/api/box/mute` | - / `{"muted":true}` | An empty body toggles, `muted` sets. Answers `{"muted":bool,"changed":bool}`. |
 | `POST` | `/api/box/wake` | - | Wakes the speaker from standby without starting a station. `?quiet=1` wakes it muted. |
+| `GET`  | `/api/box/battery` | - | SoundTouch Portable only: `{"supported":true,"known":true,"percent":95,"state":"mains","onBattery":false,"charging":false,"full":true,"warnTone":true,"warnAt":[20,10]}`; `state` is `battery`, `charging` or `mains`, and `minutesLeft` is added while the battery gives an estimate. Every other speaker answers `{"supported":false}`. The same charge rides on `/api/status` as the header `X-STR-Battery: 95,mains`. |
+| `PUT`  | `/api/box/battery` | `{"warnTone":false}` | Switches the low-battery chime (at 20 % and 10 %, only while the speaker is on). `{"test":true}` shows the warning and plays the chime now. LAN only. |
 
 For a relative change ("volume up 5"), read `GET /api/box/volume`, add to
 `value`, and `PUT` the result.

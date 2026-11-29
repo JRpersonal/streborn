@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { allSource } from './test/source.js';
-import { answersWithoutSTR, displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, identifyOutcome, arcadeState } from './boxstate.js';
+import { answersWithoutSTR, displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, batteryState, identifyOutcome, arcadeState } from './boxstate.js';
 
 describe('answersWithoutSTR', () => {
   it('is false for a missing or offline record: nothing answers, that is the dead case', () => {
@@ -143,6 +143,21 @@ describe('displayNoticesState', () => {
     expect(displayNoticesState({ enabled: true, supported: true })).toEqual({ show: true, enabled: true });
     expect(displayNoticesState({ enabled: false, supported: false }).show).toBe(false);
     expect(displayNoticesState(undefined)).toEqual({ show: false, enabled: null });
+  });
+});
+
+describe('batteryState', () => {
+  it('shows the section only on a speaker with a battery', () => {
+    expect(batteryState({ supported: false }).show).toBe(false);
+    expect(batteryState(undefined)).toEqual({ show: false, enabled: null, percent: null, state: '' });
+  });
+  it('carries the charge, the state and the chime switch', () => {
+    expect(batteryState({ supported: true, known: true, percent: 18, state: 'battery', warnTone: false }))
+      .toEqual({ show: true, enabled: false, percent: 18, state: 'battery' });
+  });
+  it('has no charge while the agent has no reading', () => {
+    expect(batteryState({ supported: true, known: false, warnTone: true }))
+      .toEqual({ show: true, enabled: true, percent: null, state: '' });
   });
 });
 

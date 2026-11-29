@@ -1201,6 +1201,10 @@ func (a *agent) buildWebui() error {
 	// The last message the speaker display showed, and the last decision
 	// taken, so a "my speaker said X" report can be matched.
 	webui.RegisterDebugSection("display_message", webuiSrv.DisplayMessageSnapshot)
+	// The Portable's battery: charge for the pages and the display, a warning
+	// when it runs low. Returns at once on every other speaker.
+	webui.RegisterDebugSection("battery", webuiSrv.BatterySnapshot)
+	go webuiSrv.RunBatteryWatch(ctx)
 	// Surface speaker-side failure states ("wedged", "login-error") in
 	// /api/stream-status, so the app can name the real cause instead of
 	// blaming the station and cycling radio-browser alternates.
