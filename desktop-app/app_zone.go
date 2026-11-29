@@ -634,10 +634,80 @@ type SpotifySyncTarget struct {
 // only taps one button. The credential moves only between the user's own
 // discovered speakers, over the LAN, never off-device.
 func (a *App) SyncSpotifyLogin(boxes []SpotifySyncTarget) (map[string]any, error) {
+	return a.syncSpotifyLogin("", boxes)
+}
+
+// SyncSpotifyLoginFrom is SyncSpotifyLogin with the source named: the login
+// stored on sourceHost is the one copied, and no other speaker is asked for
+// one. A household with two Spotify accounts on its speakers picks which of
+// them goes everywhere, instead of getting whichever speaker happened to be
+// first in the list (Jens, 2026-11-29).
+func (a *App) SyncSpotifyLoginFrom(sourceHost string, boxes []SpotifySyncTarget) (map[string]any, error) {
+	sourceHost = strings.TrimSpace(sourceHost)
+	if sourceHost == "" {
+		return nil, fmt.Errorf("no speaker named to copy the Spotify login from")
+	}
+	return a.syncSpotifyLogin(sourceHost, boxes)
+}
+
+// SpotifyStoredLogin says which Spotify account one speaker holds a login for.
+// Account is the account's id as the login names it, empty when the speaker
+// holds none or did not answer. The login itself never leaves the function
+// that reads it.
+type SpotifyStoredLogin struct {
+	Host    string `json:"host"`
+	Account string `json:"account"`
+}
+
+// spotifyStoredLoginTimeout bounds one speaker's answer: this is read for a
+// list on screen, and one sleeping speaker must not hold the list back.
+const spotifyStoredLoginTimeout = 4 * time.Second
+
+// SpotifyStoredLogins asks every speaker which account its stored Spotify
+// login belongs to, all at once. The Spotify view could only name the account
+// of a speaker that is signed in right now; one that merely keeps a login for
+// later said "a login is stored" and not whose, so nobody could tell what the
+// copy button was about to spread (Jens, 2026-11-29). It reads the same
+// endpoint the copy reads and keeps the account id alone. Nothing is logged:
+// the id is personal.
+func (a *App) SpotifyStoredLogins(boxes []SpotifySyncTarget) []SpotifyStoredLogin {
+	out := make([]SpotifyStoredLogin, len(boxes))
+	var wg sync.WaitGroup
+	for i, b := range boxes {
+		out[i].Host = b.Host
+		if b.Host == "" {
+			continue
+		}
+		wg.Add(1)
+		go func(i int, b SpotifySyncTarget) {
+			defer wg.Done()
+			resp, err := a.boxDoTimeout(b.Host, b.Port, http.MethodGet, "/spotify/credential", "", "", spotifyStoredLoginTimeout)
+			if err != nil {
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				return
+			}
+			var cred struct {
+				Username string `json:"username"`
+			}
+			if json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&cred) == nil {
+				out[i].Account = strings.TrimSpace(cred.Username)
+			}
+		}(i, b)
+	}
+	wg.Wait()
+	return out
+}
+
+// syncSpotifyLogin does the copy. only names the one speaker to read the login
+// from; empty means the first speaker that has one.
+func (a *App) syncSpotifyLogin(only string, boxes []SpotifySyncTarget) (map[string]any, error) {
 	var cred []byte
 	var sourceHost, sourceName string
 	for _, b := range boxes {
-		if b.Host == "" {
+		if b.Host == "" || (only != "" && b.Host != only) {
 			continue
 		}
 		resp, err := a.boxDo(b.Host, b.Port, http.MethodGet, "/spotify/credential", "", "")
@@ -656,6 +726,9 @@ func (a *App) SyncSpotifyLogin(boxes []SpotifySyncTarget) (map[string]any, error
 			}
 			break
 		}
+	}
+	if len(cred) == 0 && only != "" {
+		return nil, fmt.Errorf("the chosen speaker has no Spotify login stored any more. Check the speakers again, then copy")
 	}
 	if len(cred) == 0 {
 		return nil, fmt.Errorf("no speaker is logged into Spotify yet. Log one speaker into Spotify first (pick it in the Spotify app and play a track), then sync")
@@ -683,7 +756,7 @@ func (a *App) SyncSpotifyLogin(boxes []SpotifySyncTarget) (map[string]any, error
 			failed[label] = r2.Status
 		}
 	}
-	a.logger.Info("spotify: synced login to speakers", "source", sourceName, "synced", len(synced), "failed", len(failed))
+	a.logger.Info("spotify: synced login to speakers", "source", sourceName, "chosen", only != "", "synced", len(synced), "failed", len(failed))
 	return map[string]any{"source": sourceName, "synced": synced, "failed": failed}, nil
 }
 

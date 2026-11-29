@@ -858,6 +858,10 @@ export function SpotifyQuality(arg1, arg2) {
   return window['go']['main']['App']['SpotifyQuality'](arg1, arg2);
 }
 
+export function SpotifyStoredLogins(arg1) {
+  return window['go']['main']['App']['SpotifyStoredLogins'](arg1);
+}
+
 export function StartQueue(arg1, arg2, arg3) {
   return window['go']['main']['App']['StartQueue'](arg1, arg2, arg3);
 }
@@ -920,6 +924,10 @@ export function SyncBoxPresets(arg1, arg2) {
 
 export function SyncSpotifyLogin(arg1) {
   return window['go']['main']['App']['SyncSpotifyLogin'](arg1);
+}
+
+export function SyncSpotifyLoginFrom(arg1, arg2) {
+  return window['go']['main']['App']['SyncSpotifyLoginFrom'](arg1, arg2);
 }
 
 export function TestWebhook(arg1, arg2, arg3, arg4, arg5, arg6) {

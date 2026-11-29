@@ -123,6 +123,47 @@ test.describe('UI 2.0 Spotify states', () => {
     await expect(page.locator('#errorModal')).toBeHidden();
   });
 
+  test.describe('with two Spotify accounts in the house', () => {
+    const KITCHEN = HALL;
+    const SAVED = { account: '', canRecall: true, product: 'premium' };
+    test.use({
+      scenario: {
+        ...NET,
+        bindings: {
+          ...NET.bindings,
+          SpotifyNowPlaying: { byHost: { [LR.host]: { value: SAVED }, [KITCHEN.host]: { value: SAVED }, [BR.host]: { error: 'dial tcp: i/o timeout' } } },
+          SpotifyStoredLogins: { value: [{ host: LR.host, account: 'anna' }, { host: KITCHEN.host, account: 'ben' }, { host: BR.host, account: '' }] },
+        },
+      },
+    });
+
+    test('3b. the copy sits with the logins, a saved login names its account, and the chosen account is the one copied', async ({ app, mock }) => {
+      const { page } = app;
+      await openSpotify(page);
+      const row = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
+      await expect(row).toHaveAttribute('data-state', 'saved');
+      await expect(row.locator('.sp2-acct-line').first()).toContainText(en('ui2.spotify.acct.savedAs', { account: 'anna' }));
+      // The button lives in the accounts section, under the list.
+      const btn = page.locator('#sp2Accounts #spotifySyncBtn');
+      await expect(btn).toBeVisible();
+      const pick = page.locator('#sp2Accounts #sp2SyncSource');
+      await expect(page.locator('label[for="sp2SyncSource"]')).toHaveText(en('ui2.spotify.sync.which'));
+      await expect(pick.locator('option')).toHaveText([
+        en('ui2.spotify.sync.option', { account: 'ben', speaker: KITCHEN.friendlyName }),
+        en('ui2.spotify.sync.option', { account: 'anna', speaker: LR.friendlyName }),
+      ]);
+      await mock.set('SyncSpotifyLoginFrom', { value: { synced: [LR.friendlyName], failed: {}, source: KITCHEN.friendlyName } });
+      await pick.selectOption(KITCHEN.host);
+      await btn.click();
+      await expect(page.locator('#spotifySyncStatus')).toHaveText(en('spotify.syncDoneFrom', { n: 1, source: KITCHEN.friendlyName }));
+      await mock.expectCalled('SyncSpotifyLoginFrom', { times: 1, pred: (c) => c.args[0] === KITCHEN.host });
+      expect(await mock.count('SyncSpotifyLogin')).toBe(0);
+      // The list is read again after the copy; the choice and the result stay.
+      await expect(page.locator('#sp2Accounts #sp2SyncSource')).toHaveValue(KITCHEN.host);
+      await expect(page.locator('#sp2Accounts #spotifySyncStatus')).toHaveText(en('spotify.syncDoneFrom', { n: 1, source: KITCHEN.friendlyName }));
+    });
+  });
+
   test('4. an account row that did not answer offers its speaker\'s page, not settings elsewhere', async ({ app }) => {
     const { page } = app;
     await openSpotify(page);

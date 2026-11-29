@@ -21,14 +21,14 @@ import { $, escapeHtml, escapeAttr } from '../utils.js';
 import { t } from '../i18n/index.js';
 import { state } from '../state.js';
 import { strBoxes } from '../boxes.js';
-import { SpotifyNowPlaying } from '../api.js';
+import { SpotifyNowPlaying, SpotifyStoredLogins } from '../api.js';
 import { pairUnitName, sameBoxIdentity } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { parsePresetConflict, presetConflictNote } from '../presetmove.js';
 import { saveSpotifyToSlot, presetMoveOffer } from './music/save.js';
 import { loadPresets } from './music/presets.js';
 import { refreshStatus } from './music/status.js';
-import { accountRow, keySlots, spotifyPlaying } from './spotifyui2model.js';
+import { accountRow, keySlots, spotifyPlaying, syncSources } from './spotifyui2model.js';
 import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
 import { refusalHTML } from '../spotifyrefused.js';
@@ -46,7 +46,7 @@ const results = new Map();
 let busyHost = '';
 let keysSig = '';
 let ticker = null;
-let accounts = { rows: null, busy: false, gen: 0 };
+let accounts = { rows: null, busy: false, gen: 0, stored: {} };
 
 const hostKey = (b) => (b ? `${b.host}:${b.port}` : '');
 
@@ -350,15 +350,27 @@ export async function refreshAccounts() {
   });
   accounts.busy = true;
   paintAccounts();
+  // Whose login each speaker keeps, asked alongside: a speaker that is not
+  // signed in right now names no account in its own answer. An app without
+  // the call, or a failed one, leaves the rows as they were before it.
+  const online = boxes.filter((b) => !b.offline).map((b) => ({ host: b.host, port: b.port, name: b.name }));
+  const storedAsk = online.length
+    ? Promise.resolve().then(() => SpotifyStoredLogins(online)).catch(() => [])
+    : Promise.resolve([]);
   const replies = await Promise.allSettled(boxes.map((b) => (b.offline ? Promise.resolve(null) : SpotifyNowPlaying(b.host, b.port))));
+  const stored = {};
+  for (const s of (await storedAsk) || []) {
+    if (s && s.host && s.account) stored[s.host] = String(s.account);
+  }
   if (gen !== accounts.gen) return accounts.rows;
+  accounts.stored = stored;
   const names = { ...(state.spotifyAccountNames || {}) };
   replies.forEach((r) => {
     const np = r.status === 'fulfilled' ? r.value : null;
     if (np && np.accountNames && typeof np.accountNames === 'object') Object.assign(names, np.accountNames);
   });
   state.spotifyAccountNames = names;
-  accounts.rows = boxes.map((b, i) => accountRow(b, replies[i].status === 'fulfilled' ? replies[i].value : null, names));
+  accounts.rows = boxes.map((b, i) => accountRow(b, replies[i].status === 'fulfilled' ? replies[i].value : null, names, stored[b.host]));
   accounts.busy = false;
   paintAccounts();
   return accounts.rows;
@@ -375,7 +387,7 @@ const PILL = {
 function accountText(r) {
   switch (r.state) {
     case 'in': return r.account ? t('ui2.spotify.acct.inAs', { account: r.account }) : t('ui2.spotify.acct.inNameless');
-    case 'saved': return t('ui2.spotify.acct.saved');
+    case 'saved': return r.account ? t('ui2.spotify.acct.savedAs', { account: r.account }) : t('ui2.spotify.acct.saved');
     case 'none': return t('ui2.spotify.acct.none', { name: r.name });
     case 'offline': return t('ui2.spotify.acct.offline', { name: r.name });
     // No answer: said plainly, with the speaker's own page as the way on
@@ -389,6 +401,42 @@ function accountText(r) {
 function acctOpenHTML(r) {
   if (r.state !== 'unknown') return '';
   return `<button type="button" class="u-btn u-btn--secondary sp2-acct-open" data-host="${escapeAttr(r.host)}">${escapeHtml(t('ui2.feedback.openSpeaker', { name: r.name }))}</button>`;
+}
+
+// syncSource is the speaker whose login the copy button spreads, as chosen in
+// the selector; '' until the user chose, which means the first one offered.
+let syncSource = '';
+
+// paintSyncPick puts the choice of account over the copy button: which login
+// is copied, by the account's name and the speaker it sits on. With one
+// account in the house it is a selector with one entry, which still says what
+// the button is about to spread; with two it is the choice between them
+// (Jens, 2026-11-29). Without a known login there is nothing to choose and
+// the button finds its source itself, as it always did. The classic view's
+// description says the app picks the speaker, so it is replaced while a
+// choice is on offer. spotify.js reads the selector when the button is used.
+function paintSyncPick(tool, btn, rows) {
+  const old = tool.querySelector('.sp2-sync-pick');
+  const hadFocus = !!old && old.contains(document.activeElement);
+  if (old) old.remove();
+  const sources = syncSources(rows, accounts.stored);
+  const desc = tool.querySelector('p.muted');
+  if (desc) desc.textContent = t(sources.length ? 'ui2.spotify.sync.desc' : 'spotify.syncDesc');
+  if (!sources.length) return;
+  if (!sources.some((s) => s.host === syncSource)) syncSource = sources[0].host;
+  const pick = document.createElement('div');
+  pick.className = 'sp2-sync-pick';
+  pick.innerHTML = `<label class="sp2-sync-label" for="sp2SyncSource">${escapeHtml(t('ui2.spotify.sync.which'))}</label>
+    <select class="sp2-sync-select" id="sp2SyncSource">${sources.map((s) => {
+      const label = s.account
+        ? t('ui2.spotify.sync.option', { account: s.account, speaker: s.speaker })
+        : t('ui2.spotify.sync.optionNameless', { speaker: s.speaker });
+      return `<option value="${escapeAttr(s.host)}"${s.host === syncSource ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    }).join('')}</select>`;
+  btn.insertAdjacentElement('beforebegin', pick);
+  const sel = pick.querySelector('select');
+  sel.addEventListener('change', () => { syncSource = sel.value; });
+  if (hadFocus) sel.focus();
 }
 
 function paintAccounts() {
@@ -428,6 +476,14 @@ function paintAccounts() {
         </li>`;
     }).join('')}</ul>`;
   }
+  // "Copy the Spotify login to all speakers" belongs with the logins it
+  // copies (Jens, 2026-11-29): the classic view's tool is moved in under the
+  // list, node and all, so its click handler and its status line come along.
+  // Taken out before the repaint, which would otherwise throw it away.
+  const syncBtn = document.getElementById('spotifySyncBtn');
+  const syncTool = syncBtn ? syncBtn.closest('.sp-tool') : null;
+  const syncHadFocus = !!syncBtn && active === syncBtn;
+  if (syncTool) syncTool.remove();
   root.setAttribute('aria-busy', accounts.busy ? 'true' : 'false');
   root.innerHTML = `
     <div class="sp2-head">
@@ -436,6 +492,12 @@ function paintAccounts() {
     </div>
     <p class="sp2-text sp2-muted">${escapeHtml(t('ui2.spotify.acct.intro'))}</p>
     ${list}`;
+  if (syncTool) {
+    syncTool.classList.add('sp2-acct-sync');
+    paintSyncPick(syncTool, syncBtn, rows);
+    root.appendChild(syncTool);
+    if (syncHadFocus) syncBtn.focus();
+  }
   const btn = root.querySelector('#sp2AcctRefresh');
   if (btn) {
     // Kept enabled while it runs, so the keyboard stays on it.

@@ -86,19 +86,30 @@ export function keySlots(presets, uri, rows = 1) {
 // plan is 'premium', 'free' (a key cannot start a playlist then) or '' when the
 // speaker could not find out. others are the other accounts the speaker keeps
 // a login for, by name.
-export function accountRow(box, reply, names) {
+//
+// stored is the id of the account the speaker's stored login belongs to, as
+// the app read it from the speaker (SpotifyStoredLogins), '' when it holds
+// none or did not say. It is what puts a name on a saved login: a speaker
+// that is not signed in right now reports no account of its own, and the row
+// said "a login is saved" without whose (Jens, 2026-11-29). A stored login
+// is a saved one whatever else the speaker answered.
+export function accountRow(box, reply, names, stored) {
   const row = { host: box.host, port: box.port, name: box.name, state: 'unknown', account: '', plan: '', others: [], refused: false, refusal: null };
   if (box.offline) return { ...row, state: 'offline' };
   const np = reply || null;
   const canRecall = np && np.canRecall !== null && np.canRecall !== undefined ? !!np.canRecall : undefined;
   const id = np ? String(np.account || '').trim() : '';
-  if (!np || (!id && canRecall === undefined)) return row;
+  const kept = String(stored || '').trim();
+  if (!np || (!id && canRecall === undefined)) {
+    return kept ? { ...row, state: 'saved', account: spotifyAccountName(kept, names) } : row;
+  }
   const known = { ...(names || {}), ...(np.accountNames || {}) };
   if (id) {
     row.state = 'in';
     row.account = spotifyAccountName(id, known);
   } else {
-    row.state = canRecall ? 'saved' : 'none';
+    row.state = canRecall || kept ? 'saved' : 'none';
+    row.account = spotifyAccountName(kept, known);
   }
   row.refusal = refusalFromReply(np);
   row.refused = !!row.refusal;
@@ -112,4 +123,23 @@ export function accountRow(box, reply, names) {
   }
   row.others = [...others].sort((a, b) => a.localeCompare(b));
   return row;
+}
+
+// syncSources are the logins the copy button can spread: one per account, on
+// the first speaker that holds it, so a household with two accounts gets two
+// choices and one with a single account gets one. ids maps a speaker's host
+// to the id of the account its stored login belongs to; the id only tells
+// accounts apart here and is not handed on. account is the display name, ''
+// when nobody learned it yet.
+export function syncSources(rows, ids) {
+  const seen = new Set();
+  const out = [];
+  for (const r of rows || []) {
+    if (r.state !== 'in' && r.state !== 'saved') continue;
+    const id = String((ids || {})[r.host] || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ host: r.host, speaker: r.name, account: r.account });
+  }
+  return out;
 }

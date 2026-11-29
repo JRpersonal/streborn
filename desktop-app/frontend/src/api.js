@@ -186,6 +186,8 @@ export {
   ForgetPermanentGroup,
   DissolveStereoPair,
   SyncSpotifyLogin,
+  SyncSpotifyLoginFrom,
+  SpotifyStoredLogins,
 } from '../wailsjs/go/main/App';
 
 export { BrowserOpenURL, ClipboardSetText, EventsOn, EventsOff, WindowIsMinimised } from '../wailsjs/runtime/runtime';

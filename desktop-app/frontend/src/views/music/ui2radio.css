@@ -616,6 +616,35 @@ html.ui2 #view-spotify :is(.sp2-q-status, .sp2-sync-status).is-error { color: va
 html.ui2 #view-spotify .sp2-q-note { color: var(--u-muted); font-size: var(--u-fs-sm); }
 html.ui2 #view-spotify #spotifySyncBtn[aria-disabled="true"] { opacity: .6; cursor: not-allowed; }
 html.ui2 #view-spotify .sp2-acct-open { margin-top: var(--u-space-2); }
+/* The copy-login tool under the list of logins (spotifyui2.js paintAccounts):
+   its button says what its title says, so the title is not repeated. */
+html.ui2 #view-spotify .sp2-acct-sync {
+  margin-top: var(--u-space-3);
+  padding-top: var(--u-space-3);
+  border-top: 1px solid var(--u-hairline);
+}
+html.ui2 #view-spotify .sp2-acct-sync .sp-card-title { display: none; }
+/* Which account the button copies: a label over its selector. */
+html.ui2 #view-spotify .sp2-sync-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u-space-1);
+  align-items: flex-start;
+  margin-bottom: var(--u-space-3);
+}
+html.ui2 #view-spotify .sp2-sync-label { color: var(--u-muted); font-size: var(--u-fs-sm); }
+html.ui2 #view-spotify .sp2-sync-select {
+  max-width: 100%;
+  min-height: var(--u-target);
+  padding: 0 var(--u-space-2);
+  border: 1px solid var(--u-border);
+  border-radius: var(--u-radius);
+  background: var(--u-bg);
+  color: var(--u-text);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-md);
+}
+html.ui2 #view-spotify .sp2-acct-sync p.muted { margin: 0 0 var(--u-space-3); padding: 0; font-size: var(--u-fs-sm); }
 
 /* ---------- Holding a key to save onto it (ui2keyedit.js) ---------- */
 

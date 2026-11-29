@@ -1471,6 +1471,20 @@ export namespace main {
 	        this.reason = source["reason"];
 	    }
 	}
+	export class SpotifyStoredLogin {
+	    host: string;
+	    account: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SpotifyStoredLogin(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.account = source["account"];
+	    }
+	}
 	export class SpotifySyncTarget {
 	    host: string;
 	    port: number;
