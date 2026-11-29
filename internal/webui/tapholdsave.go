@@ -137,9 +137,12 @@ func (s *Server) SnapshotPlaying(doc []byte) PlayingSnapshot {
 }
 
 // SaveSnapshot stores snap on slot through the paths a save from the app
-// takes, with their rules: the one-item-one-key refusal (#836) comes back as
-// a HoldSaveError with code already-on-slot and the other key, which the
-// caller reports; nothing is moved or swapped.
+// takes, with their rules. An item that already sits on another key comes
+// over to slot, as for a held key (holdSaveOrSwap): the two keys swap, so the
+// other key gets what slot had or ends up empty, and nothing is deleted
+// (#836). The one exception is the tapped key's own first row: the tap made
+// that station play, so a snapshot naming it is a late read and not a wish to
+// empty the key. That case stays a HoldSaveError with code already-on-slot.
 func (s *Server) SaveSnapshot(ctx context.Context, snap PlayingSnapshot, slot int) (HoldSaved, error) {
 	if s.presets == nil {
 		return HoldSaved{}, errors.New("presets store not initialized")
@@ -160,7 +163,10 @@ func (s *Server) SaveSnapshot(ctx context.Context, snap PlayingSnapshot, slot in
 		}
 		// One folder, one key (#1695), by the rule every folder save uses.
 		if other, dup := s.folderOnOtherSlot(p, slot); dup {
-			return HoldSaved{}, &HoldSaveError{Code: "already-on-slot", OtherSlot: other.Slot, OtherName: other.Name}
+			if other.Slot == tappedKeySlot(slot) {
+				return HoldSaved{}, &HoldSaveError{Code: "already-on-slot", OtherSlot: other.Slot, OtherName: other.Name}
+			}
+			return s.holdSwapKeys(ctx, slot, other.Slot, "queue")
 		}
 		if err := s.storeQueuePreset(ctx, p); err != nil {
 			return HoldSaved{}, err
@@ -174,5 +180,23 @@ func (s *Server) SaveSnapshot(ctx context.Context, snap PlayingSnapshot, slot in
 			return HoldSaved{Slot: slot, Kind: "copy", Name: p.Name, Unchanged: true}, nil
 		}
 	}
-	return s.saveThroughPut(ctx, p, snap.Kind, snap.live, tapHoldUA, "speaker-key")
+	saved, err := s.saveThroughPut(ctx, p, snap.Kind, snap.live, tapHoldUA, "speaker-key")
+	var refusal *HoldSaveError
+	if !errors.As(err, &refusal) || refusal.Code != "already-on-slot" ||
+		!presets.ValidSlot(refusal.OtherSlot) || refusal.OtherSlot == slot ||
+		refusal.OtherSlot == tappedKeySlot(slot) {
+		return saved, err
+	}
+	return s.holdSwapKeys(ctx, slot, refusal.OtherSlot, snap.Kind)
+}
+
+// tappedKeySlot is the first-row slot of the key whose second row slot is, or
+// 0 when slot is no second-row slot.
+func tappedKeySlot(slot int) int {
+	for key := 1; key <= 6; key++ {
+		if presets.Row2Slot(key) == slot {
+			return key
+		}
+	}
+	return 0
 }

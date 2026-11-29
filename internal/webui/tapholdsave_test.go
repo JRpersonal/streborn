@@ -92,9 +92,10 @@ func TestSnapshotPlayingStationSavesOnRowTwo(t *testing.T) {
 	}
 }
 
-// The item already sits on another key: refused like the app's save, with
-// that key named, and nothing moved.
-func TestSnapshotPlayingDuplicateIsRefused(t *testing.T) {
+// The item already sits on another key: it comes over to the second row, as
+// for a held key, and the key it sat on gets what the second row had. Nothing
+// is deleted (#836).
+func TestSnapshotPlayingDuplicateMovesOver(t *testing.T) {
 	s := newSavePlayingServer(t, nil)
 	keeper := presets.Preset{Slot: 3, Name: "Keeper", Type: "radio", StreamURL: savePlayingStation}
 	if err := s.presets.SetSlot(keeper); err != nil {
@@ -104,16 +105,54 @@ func TestSnapshotPlayingDuplicateIsRefused(t *testing.T) {
 	if snap.Kind != "copy" || snap.FromSlot != 3 {
 		t.Fatalf("snapshot = %+v", snap)
 	}
+	// Onto an empty second row: key 3 ends up empty.
+	saved, err := s.SaveSnapshot(context.Background(), snap, 7)
+	if err != nil || saved.SwappedWith != 3 || saved.SwappedName != "" || saved.Name != "Keeper" {
+		t.Fatalf("move onto an empty key: %+v %v", saved, err)
+	}
+	if p, ok := s.presets.Get(7); !ok || p.StreamURL != keeper.StreamURL || p.Name != keeper.Name {
+		t.Fatalf("slot 7 = %+v", p)
+	}
+	if p, ok := s.presets.Get(3); ok {
+		t.Fatalf("key 3 still holds %+v", p)
+	}
+	// Onto a filled second row: the two keys swap, the old item is kept.
+	other := presets.Preset{Slot: 8, Name: "Other", Type: "radio", StreamURL: "http://example.com/other.mp3"}
+	if err := s.presets.SetSlot(other); err != nil {
+		t.Fatal(err)
+	}
+	snap = s.SnapshotPlaying(nowPlayingDoc("UPNP", boxurl.StreamSlot(7), "stale", ""))
+	saved, err = s.SaveSnapshot(context.Background(), snap, 8)
+	if err != nil || saved.SwappedWith != 7 || saved.SwappedName != "Other" {
+		t.Fatalf("swap with a filled key: %+v %v", saved, err)
+	}
+	if p, _ := s.presets.Get(8); p.Name != "Keeper" {
+		t.Fatalf("slot 8 = %+v", p)
+	}
+	if p, _ := s.presets.Get(7); p.Name != "Other" {
+		t.Fatalf("slot 7 = %+v, the old item must be kept", p)
+	}
+}
+
+// The item sits on the tapped key's own first row: the tap made it play, so
+// the snapshot is a late read. Refused, and the key keeps its station.
+func TestSnapshotPlayingNeverEmptiesTheTappedKey(t *testing.T) {
+	s := newSavePlayingServer(t, nil)
+	keeper := presets.Preset{Slot: 1, Name: "Keeper", Type: "radio", StreamURL: savePlayingStation}
+	if err := s.presets.SetSlot(keeper); err != nil {
+		t.Fatal(err)
+	}
+	snap := s.SnapshotPlaying(nowPlayingDoc("UPNP", boxurl.StreamSlot(1), "stale", ""))
 	_, err := s.SaveSnapshot(context.Background(), snap, 7)
 	var refusal *HoldSaveError
-	if !errors.As(err, &refusal) || refusal.Code != "already-on-slot" || refusal.OtherSlot != 3 {
-		t.Fatalf("err = %v, want already-on-slot 3", err)
+	if !errors.As(err, &refusal) || refusal.Code != "already-on-slot" || refusal.OtherSlot != 1 {
+		t.Fatalf("err = %v, want already-on-slot 1", err)
 	}
 	if _, ok := s.presets.Get(7); ok {
 		t.Fatal("nothing may be stored on a refusal")
 	}
-	if p, _ := s.presets.Get(3); p.StreamURL != keeper.StreamURL || p.Name != keeper.Name {
-		t.Fatalf("key 3 changed: %+v", p)
+	if p, _ := s.presets.Get(1); p.StreamURL != keeper.StreamURL || p.Name != keeper.Name {
+		t.Fatalf("key 1 changed: %+v", p)
 	}
 }
 
@@ -148,8 +187,15 @@ func TestSnapshotPlayingFolder(t *testing.T) {
 	if err != nil || !again.Unchanged {
 		t.Fatalf("again: %+v %v", again, err)
 	}
-	var refusal *HoldSaveError
-	if _, err := s.SaveSnapshot(context.Background(), snap, 9); !errors.As(err, &refusal) || refusal.OtherSlot != 8 {
-		t.Fatalf("second key: err = %v, want already-on-slot 8", err)
+	// One folder, one key (#1695): on a second key the folder comes over.
+	moved, err := s.SaveSnapshot(context.Background(), snap, 9)
+	if err != nil || moved.SwappedWith != 8 {
+		t.Fatalf("second key: %+v %v, want the folder moved from 8", moved, err)
+	}
+	if p, ok := s.presets.Get(9); !ok || p.Type != "queue" || p.Name != "Abbey Road" {
+		t.Fatalf("slot 9 = %+v", p)
+	}
+	if p, ok := s.presets.Get(8); ok {
+		t.Fatalf("slot 8 still holds %+v", p)
 	}
 }

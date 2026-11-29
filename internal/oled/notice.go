@@ -152,6 +152,24 @@ func SavedOnRowTwo(key int, name string) Notice {
 	return keyNotice(NoticeSavedByKey, iconKeyCheck, key, "SAVED "+RowTwoLabel(key), name, 2500*time.Millisecond, 2)
 }
 
+// MovedToRowTwo: a tap followed by a hold of key brought over the item that
+// sat on other, and other got what the second row had (otherName), or became
+// empty.
+func MovedToRowTwo(key, other int, otherName string) Notice {
+	where := strconv.Itoa(other)
+	if other > 6 && other <= 12 {
+		where = RowTwoLabel(other - 6)
+	}
+	l2 := "Old one on " + where
+	if otherName == "" {
+		l2 = where + " now empty"
+		if other <= 6 {
+			l2 = "Key " + l2
+		}
+	}
+	return keyNotice(NoticeSwapped, iconKeyCheck, key, "SAVED "+RowTwoLabel(key), l2, 3*time.Second, 2)
+}
+
 // RowTwoLabel names key n's second-row slot the way the display and the app
 // say it: "2X N", key n pressed twice.
 func RowTwoLabel(key int) string { return "2X " + strconv.Itoa(key) }
