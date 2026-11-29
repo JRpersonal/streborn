@@ -78,7 +78,7 @@ test.describe('UI 2.0 Recently played', () => {
     const rock = card(page, 'Best Of Rock.FM');
     await expect(rock.locator('.rc-play')).toHaveAccessibleName(en('ui2.recent.playOn', { name: 'Best Of Rock.FM', speaker: LR.friendlyName }));
     await expect(rock.locator('.rc-pick')).toHaveAccessibleName(en('ui2.radio.putOnKeyName', { name: 'Best Of Rock.FM', speaker: LR.friendlyName }));
-    await expect(rock.locator('.rc-pick')).toContainText(en('ui2.radio.putOnKey'));
+    await expect(rock.locator('.rc-pick')).toHaveText('');
     await expect(rock.locator('.rc-fav')).toHaveAccessibleName(en('ui2.recent.favAdd', { name: 'Best Of Rock.FM' }));
     await expect(rock.locator('.rc-del')).toHaveAccessibleName(en('ui2.recent.removeFrom', { name: 'Best Of Rock.FM', speakers: LR.friendlyName }));
     await page.addStyleTag({ content: KILL_ANIM });

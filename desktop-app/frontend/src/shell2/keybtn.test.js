@@ -1,8 +1,8 @@
 // The one "Put on key" control of the UI 2.0 preview (#1286): the same icon,
-// words and name pattern in Radio, Library and Recently played.
+// "+" and name pattern in Radio, Library and Recently played.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { KEYS_ICON, keyButtonHTML, keyButtonName } from './keybtn.js';
+import { PLUS_ICON, keyButtonHTML, keyButtonName } from './keybtn.js';
 import { countText } from './library.js';
 import { setLocale } from '../i18n/index.js';
 
@@ -16,13 +16,14 @@ describe('Put on key', () => {
     expect(keyButtonName('Jazz24', '')).toBe('Put on key: Jazz24');
   });
 
-  it('draws the six keys icon and the words, escaped, with the view hook', () => {
+  it('draws a "+" with the words as name and tooltip, escaped, with the view hook (#1587)', () => {
     const html = keyButtonHTML({ cls: 'rc-pick', attrs: 'id="recPick3"', name: 'A "B" <C>', speaker: 'Kitchen' });
     expect(html).toContain('class="u-btn u-btn--secondary u-keybtn rc-pick"');
     expect(html).toContain('id="recPick3"');
     expect(html).toContain('aria-label="Put on key: A &quot;B&quot; &lt;C&gt; on Kitchen"');
-    expect(html).toContain(KEYS_ICON);
-    expect(html).toContain('<span class="u-keybtn-text">Put on key</span>');
+    expect(html).toContain('title="Put on key: A &quot;B&quot; &lt;C&gt; on Kitchen"');
+    expect(html).toContain(PLUS_ICON);
+    expect(html).not.toContain('u-keybtn-text');
   });
 
   it('is the control all three views use', () => {
