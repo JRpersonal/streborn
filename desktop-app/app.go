@@ -321,6 +321,9 @@ func (a *App) startup(ctx context.Context) {
 	// connection) lands in the diagnostic bundle next to the install steps
 	// it explains.
 	boxSSHClients.setLogger(a.logger.With("comp", "boxssh"))
+	// Every upload to a speaker records how fast it went (uploadrate.go).
+	rateSink := a.recordUploadRate
+	uploadRateSink.Store(&rateSink)
 	// Verbose startup line so users always see SOMETHING in the
 	// log when they hit "Save diagnostic logs", even on a session
 	// where they did not poke any features that emit further logs.

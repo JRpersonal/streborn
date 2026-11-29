@@ -763,13 +763,23 @@ type uploadProgressReader struct {
 	what    string
 }
 
+// kbps is the upload's average rate so far in kB/s (1000 bytes), so a slow
+// transfer can be told from a fast one in the speaker's own log.
+func (u *uploadProgressReader) kbps() int64 {
+	ms := time.Since(u.start).Milliseconds()
+	if ms <= 0 {
+		return 0
+	}
+	return u.n / ms
+}
+
 func (u *uploadProgressReader) Read(p []byte) (int, error) {
 	n, err := u.r.Read(p)
 	u.n += int64(n)
 	if u.n-u.lastLog >= 4*1024*1024 {
 		u.lastLog = u.n
 		u.logger.Info("upload progress", "endpoint", u.what,
-			"bytes", u.n, "elapsedMs", time.Since(u.start).Milliseconds())
+			"bytes", u.n, "elapsedMs", time.Since(u.start).Milliseconds(), "kBps", u.kbps())
 	}
 	return n, err
 }
