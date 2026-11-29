@@ -24,7 +24,18 @@ func TestRowTwoNotices(t *testing.T) {
 	if n := AlreadyOnKey(3); n.Key != 3 || n.Line1 != "ON KEY 3" {
 		t.Fatalf("row-1 duplicate notice changed: %+v", n)
 	}
-	for _, n := range []Notice{held, saved, dup} {
+	moved := MovedToRowTwo(3, 8, "")
+	if moved.Kind != NoticeSwapped || moved.Key != 3 || moved.Line1 != "SAVED 2X 3" || moved.Line2 != "2X 2 now empty" {
+		t.Fatalf("moved notice = %+v", moved)
+	}
+	swapped := MovedToRowTwo(3, 2, "Radio One")
+	if swapped.Line2 != "Old one on 2" {
+		t.Fatalf("swapped notice = %+v", swapped)
+	}
+	if n := MovedToRowTwo(3, 2, ""); n.Line2 != "Key 2 now empty" {
+		t.Fatalf("emptied row-1 notice = %+v", n)
+	}
+	for _, n := range []Notice{held, saved, dup, moved, swapped, MovedToRowTwo(6, 12, "x")} {
 		assertNoticeLinesFit(t, n)
 	}
 	s := &heldSession{key: 6, screen: KeyHeldRowTwo(6)}

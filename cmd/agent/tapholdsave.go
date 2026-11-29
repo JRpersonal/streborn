@@ -26,9 +26,11 @@
 //     says it was no hold.
 //
 // Then slot 6+n gets what played before the tap, through the save paths the
-// app uses (webui.SaveSnapshot): a duplicate on another key is refused like
-// the app's save refuses it (no move, no swap), the display says where it
-// sits, and that key plays so the station comes back. A save ends with slot
+// app uses (webui.SaveSnapshot): a duplicate on another key comes over, as
+// for a held key (the two keys swap, nothing is deleted), and the display
+// says where the old one went. Only a duplicate on key n's own first row is
+// refused, since the tap itself made that station play; the display says
+// where it sits. A save ends with slot
 // 6+n playing through the double press's own path (PlaySlotForKey).
 //
 // Row 1 stays as it was: STR's hold-to-save never runs for this hold, and the
@@ -276,6 +278,13 @@ func (h *holdSaver) saveRowTwo(p holdPress, holdAt time.Time, t tapMark) {
 	case err != nil:
 		h.logger.Warn(prefix+" -> the save failed", append(attrs, "err", err)...)
 		h.endHeldScreen(key, "save failed")
+	case saved.SwappedWith > 0:
+		h.logger.Info(prefix+" -> moved '"+saved.Name+"' from slot "+strconv.Itoa(saved.SwappedWith)+" to row 2 slot "+strconv.Itoa(slot),
+			append(attrs, "kind", saved.Kind, "otherSlot", saved.SwappedWith, "otherNow", saved.SwappedName)...)
+		h.notify(oled.MovedToRowTwo(key, saved.SwappedWith, saved.SwappedName))
+		if h.tapHold.play != nil {
+			h.tapHold.play(ctx, key, slot)
+		}
 	default:
 		h.logger.Info(prefix+" -> saved '"+saved.Name+"' on row 2 slot "+strconv.Itoa(slot),
 			append(attrs, "kind", saved.Kind, "unchanged", saved.Unchanged)...)

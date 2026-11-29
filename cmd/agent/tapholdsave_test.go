@@ -334,6 +334,26 @@ func TestTapHoldDuplicateOnAnotherSlot(t *testing.T) {
 	r.wantLog(t, "is already on slot 9, not saved on row 2")
 }
 
+// What played sat on another key and came over: the display says where the
+// old one went, and the second row plays.
+func TestTapHoldMovesFromAnotherSlot(t *testing.T) {
+	r := newTapHoldRig(t)
+	r.saveRes = webui.HoldSaved{Slot: 7, Kind: "spotify", Name: "Jens Chill", SwappedWith: 9}
+	r.tap(1, 0, spotifyBefore)
+	r.press("PRESET_1", boxlog.ProducerConsole, boxlog.OriginTrace, 300)
+	r.gesture(true, 1900)
+	_, plays, _ := r.got()
+	if len(plays) != 1 || plays[0] != 7 {
+		t.Fatalf("played %v, want the second row slot 7", plays)
+	}
+	n := r.notices.only(t, oled.NoticeSwapped, 1)
+	if n.Line1 != "SAVED 2X 1" || n.Line2 != "2X 3 now empty" {
+		t.Fatalf("notice %+v", n)
+	}
+	r.wantNoRowOneWrite(t)
+	r.wantLog(t, "moved 'Jens Chill' from slot 9 to row 2 slot 7")
+}
+
 // The firmware's own store of the key (it would put the key's own station,
 // which the tap started, back on the key) is refused during a tap+hold, and
 // row 1 is not written. A plain hold still reaches the keeper.
