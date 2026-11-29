@@ -388,7 +388,7 @@ ST10 and the ST30 check `now_playing` silently (volume 0 or muted).
    `curl .../api/debug/state` and read `usb_music`: `served:true`,
    `mounted_by:"firmware"`, `mount_dir:"/media/sda1"`, `fat_type:"FAT32"`,
    `cluster_bytes:32768`, `remounted_ro:true`, `mount_options` starting
-   with `ro,`, and `proc_mounts` shows the `iocharset` and `ro`.
+   with `ro,` and carrying the `iocharset`.
    `last_kernel_event:"attached"` says the kernel line arrived; if it is
    empty, the attach line did not reach the ring and the stick was found by
    the server list instead. If the firmware did NOT mount it (T1 answers

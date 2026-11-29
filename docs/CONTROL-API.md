@@ -9,6 +9,15 @@ Everything here is local to your LAN. There is no authentication: treat
 reachability on your network as the trust boundary, the same as the
 speaker's own Bose API.
 
+Two rules do apply. Calls that change the speaker's configuration (alarms,
+Wi-Fi, max and start volume, favourites, display, Pandora, Deezer, key and
+group bindings, reboot) answer `403` unless the caller is in a private address
+range or in the speaker's own subnet; playback, volume, power, presets, groups
+and announcements have no such check. And a web page on another origin cannot
+use the API from a browser: its preflight is refused with `403` and answers
+carry no CORS permission. Call the API from a server or script (Home
+Assistant, Node-RED, curl), not from JavaScript in a dashboard page.
+
 ## Base URL and discovery
 
 The agent listens on port **8888**:
@@ -83,7 +92,9 @@ as a plain-text line.
 | `GET`  | `/api/box/start-volume` | - | The level the speaker goes to when it is switched on and starts playing: `{"supported":true,"volume":N}`, `0` means off. |
 | `POST` | `/api/box/start-volume` | `{"volume":N}` | Set the start level (1-100) or switch it off (`0`). Stored on the speaker; write it once per change. |
 | `POST` | `/api/box/power` | `{"on":true}` / `{"on":false}` | Power on, or send to standby. |
-| `PUT`  | `/api/box/source` | `{"source":"AUX"}` | `AUX`, `BLUETOOTH` or `STANDBY`. |
+| `PUT`  | `/api/box/source` | `{"source":"AUX"}` | `STANDBY`, or any source the speaker lists (`AUX`, `BLUETOOTH`, ...; `GET /api/box/settings` names them). Optional `"sourceAccount"` when a source has several. `400` `unsupported source: X` when the speaker does not list it, `409` `{"error":"source_unavailable","source":"X"}` when it refuses it (a model without Bluetooth). |
+| `POST` | `/api/box/mute` | - / `{"muted":true}` | An empty body toggles, `muted` sets. Answers `{"muted":bool,"changed":bool}`. |
+| `POST` | `/api/box/wake` | - | Wakes the speaker from standby without starting a station. `?quiet=1` wakes it muted. |
 
 For a relative change ("volume up 5"), read `GET /api/box/volume`, add to
 `value`, and `PUT` the result.
@@ -94,7 +105,8 @@ For a relative change ("volume up 5"), read `GET /api/box/volume`, add to
 | ------ | ---- | ---- | ----- |
 | `GET`  | `/api/presets` | - | The STR preset store (what the twelve slots point at). |
 | `PUT`  | `/api/presets` | `[{...},...]` | Write a whole set (at most 12, slots 1-12) in one go; slots the set does not name are left alone. |
-| `PUT` / `DELETE` | `/api/presets/<slot>` | a preset / - | Save or clear slot `1`-`12`. |
+| `GET`  | `/api/presets/<slot>` | - | One slot; `404` when empty. |
+| `PUT` / `DELETE` | `/api/presets/<slot>` | a preset / - | Save or clear slot `1`-`12`. `PUT` answers the stored preset, `DELETE` answers `204` without a body. Add `?save=live` when the user is saving what plays right now: only then may a Spotify key move to the account that is playing. Leave it out for a restore, copy or re-write. |
 | `POST` | `/api/box/preset-move` | `{"from":N,"to":M}` | Move the station on slot `N` to slot `M` (1-12, also between the rows), replacing what `M` held. Deliberately outside the `/api/presets/` prefix: an agent that predates it then answers a plain 404, which nothing else does. |
 | `POST` | `/api/box/preset-copy` | `{"targets":["<ip>"]}` or `{"all":true}` | Copy this speaker's keys to other STR speakers, the way the desktop app's Transfer does: this agent writes the set onto each target (`PUT /api/presets`, key by key on an older target), syncs its hardware keys and, when a Spotify key goes along, hands on this speaker's Spotify login. Both rows go to a target that keeps two. Targets must be in this speaker's peer list (`/api/peers`; `all` means every peer that answered the last sweep). Answers `200` with `{"keys","rows","done","total","results":[{"name","ip","ok","copied","row1Only","notCopied","spotify","code","conflict","error"}]}` once every target is done; `code` is `already-on-slot` (with `conflict` `{name,slot}`, nothing written there), `unreachable`, `refused` or `unknown-speaker`. `409` with `code` `busy`, `no-presets` or `no-targets`. LAN only. |
 | `POST` | `/api/box/save-playing` | `{"slot":N}` | Keep what the speaker plays on slot `N` (1-12): the playing music-library folder, the library song, a copy of the key that plays, or the station itself. Answers `{"slot","kind","name","unchanged"}`; `422` with a `code` when nothing that can be kept plays (Spotify and Pandora/iHeartRadio/Deezer go through `PUT /api/presets/<slot>`), and the same `409 already-on-slot` as a save. |
@@ -133,8 +145,11 @@ nor by the speaker's own hold-to-store. Radio, Spotify, a library song or
 folder and the speaker's own services are kept the way a plain hold keeps
 them. If nothing that can be kept played (standby, AUX, Bluetooth), nothing
 is stored and the display says `NOT SAVED`. If the item already sits on
-another slot it is not stored a second time: the display says where it sits
-(`ON KEY m` or `ON 2X m`) and that slot plays. A key combination (for example
+another slot it comes over: the two slots swap, so the other slot gets what
+`6+n` held or ends up empty, and nothing is deleted. The display says
+`SAVED 2X n` and where the old one went. Only when the item sits on key `n`
+itself (row 1) is nothing stored: the tap made that station play, and the
+display says where it sits (`ON KEY n`). A key combination (for example
 1 and volume down) is never this gesture. In a zone or stereo pair the gesture
 needs the speaker's key trace, as the double press does. There is no endpoint
 for the gesture; its result is an ordinary preset on slot `6+n`.
@@ -155,6 +170,8 @@ Both answer `409` with `{"code":"service-off"}` when Pandora is not enabled on
 the speaker and `{"code":"not-linked"}` when it lists no Pandora account, and
 `502` with a short reason when the speaker refuses (`navigate-failed`,
 `select-failed`, or `sources-unreadable` when its source list cannot be read).
+Both are LAN only, and the `POST` needs `Content-Type: application/json`
+(`415` otherwise).
 To keep a station on a key, start it and then save the key
 with `PUT /api/presets/<slot>` and `{"type":"native","name":"..."}`: the agent
 takes the item from what the speaker plays.
@@ -243,6 +260,12 @@ speaker off that many minutes after the alarm starts (1-720, or `0` for never),
 and `snooze` is how many minutes a snoozed alarm stays quiet (`5`, `9`, `10` or
 `15`; absent or `0` means 9). Snooze itself is a key action
 (`PUT /api/keyactions` with `{"keys":{"aux":"snooze"}}`, thumbs keys or `aux`).
+An alarm may also carry `offAt` (`"HH:MM"` in the document's zone): switch off
+at that time of day instead of after `autoOff` minutes; when set, `autoOff` is
+cleared on save. The document carries `skipDates` (`["YYYY-MM-DD",...]`, at
+most `status.maxSkipDates`): days on which no alarm rings. Send back every
+field you read: a `PUT` without `offAt` removes it. `GET` and `PUT` are both
+LAN only (`403`).
 The document also carries one IANA `zone` for the speaker; an empty zone means
 UTC. At most 8 alarms, and an alarm with no days is rejected rather than treated
 as "every day".
@@ -403,7 +426,8 @@ newest level.
 | `GET`    | `/api/agent/version` | - | `{"version","build"}`, plus `friendlyName` and `model` when the agent knows them, `"presetRows":"2"` on an agent with the second preset row (slots 7-12), `"spotifyLiked":"true"` on an agent whose Spotify engine takes `POST /api/spotify/liked`, `"spotifyPlayModes":"true"` on one that takes `POST /api/spotify/playmode`, and `"nowPlayingJSON":"true"` on one that answers `GET /api/nowplaying`. The cheapest "is this really an STR agent" probe: require `version` in the BODY, an open port and a 200 alone prove nothing. |
 | `PUT`    | `/api/box/bass` | `{"value":N}` | Range as the speaker reports it; not every model has bass control. |
 | `GET`    | `/api/recent` | - | Recently played, newest first: `ts`, `source`, `cardKey`, `cardName`, `cardArt`, `cardURL`, `track`, `account`, `homepage`, and for a music-library entry (`source` `upnp`) `mime` and `durationSec`. |
-| `DELETE` | `/api/recent` | - | Clears the history. Answers `{"ok":true,"removed":N}`. |
+| `DELETE` | `/api/recent?all=1` | - | Clears the history. Without `all=1` the call answers `400`, so a request that lost its query can never wipe everything. Answers `{"ok":true,"removed":0}`. |
+| `DELETE` | `/api/recent?cardKey=<cardKey>&ts=<ts>` | - | Removes one card (`ts` names one of its rows). Answers `{"ok":true,"removed":N}`. |
 
 ### Replaying a history entry
 
@@ -468,8 +492,7 @@ above that is listed, but not handed to the speaker:
   that file is still the last play and no folder runs.
 
 ## Wi-Fi
-LAN-only, like every other call here, and refused from outside the private
-address ranges.
+LAN only (`403` otherwise, see the top of this page).
 
 | Method | Path | Body | Notes |
 | ------ | ---- | ---- | ----- |
@@ -538,6 +561,7 @@ elsewhere they answer without touching anything.
 ## Examples
 
 ```bash
+# :17008 on a Portable and on some SoundTouch 20/30, see "Base URL and discovery"
 BOX=http://192.0.2.10:8888
 
 # Turn on and set the volume to 20

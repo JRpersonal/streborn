@@ -44,7 +44,7 @@ then `8888`, and keep the one where `GET .../api/agent/version` answers with a
 
 | What you want | Call |
 |---|---|
-| Play preset 1 to 6 | `POST http://192.0.2.10:17008/api/play/2` |
+| Play preset 1 to 12 (7 to 12 is the second row) | `POST http://192.0.2.10:17008/api/play/2` |
 | Stop | `POST http://192.0.2.10:17008/api/stop` |
 | Pause / continue | `POST .../api/pause`, `POST .../api/resume` |
 | Switch the speaker off | `POST .../api/box/power` with body `{"on":false}` |

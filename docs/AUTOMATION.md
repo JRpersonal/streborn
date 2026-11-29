@@ -419,7 +419,7 @@ trace) and STR answers it, depending on what plays:
 ## Alarm clock (a preset, but timed)
 
 An alarm wakes the speaker at a set time on set weekdays and plays one of the
-six STR presets. Set it in the speaker's own web page from a phone
+twelve STR presets (slots 1-12, the second row included). Set it in the speaker's own web page from a phone
 (`http://<speaker>:17008/`, the Play tab).
 
 **Why it stores a preset and not a station.** The preset store already knows how

@@ -16,12 +16,12 @@ There are three ways Deezer could reach a SoundTouch speaker:
 
 | Route | What plays the music | Feasibility | Legal exposure |
 |---|---|---|---|
-| A | the speaker firmware's own Deezer client | keeping a login: likely; a new login: open | low: the owner's own account on the speaker's own client |
+| A | the speaker firmware's own Deezer client | keeping a login: built (A1); a new login: closed 2026-11-22 | low: the owner's own account on the speaker's own client |
 | B | an unofficial Deezer client in STR | technically easy, small | high: every full track has to be decrypted |
 | C | a phone or computer casting to the speaker | depends on the phone app, not on STR | none for STR |
 
-Recommendation: route A, in two steps, starting with a measurement
-that costs no user anything. Route B stays ruled out (as answered in
+Outcome: route A1 is built, A2 is closed (the firmware takes a new
+account and then hangs without Bose). Route B stays ruled out (as answered in
 #1239 on 2026-10-30). Route C is worth a FAQ line, nothing more.
 
 ## What the 2026-11-22 tests showed
@@ -171,7 +171,7 @@ is known, and how firmly:
   and its credential dropped. It is now answered as the Deezer source
   it is, and its credential is kept (A1).
 - `internal/boxsnapshot` reads `/sources` only, so the reflect file
-  never holds a credential. Its comments say "ARL"; see point 2.
+  never holds a credential.
 - `/streaming/account/<id>/provider_settings` is answered with an empty
   `<providerSettings/>`. AfterTouch's logs show the firmware asking for
   provider 14's settings; whether Deezer needs a value there is unknown.

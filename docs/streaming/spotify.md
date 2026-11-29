@@ -8,14 +8,14 @@ architecture.
 
 ## TL;DR (updated after live testing)
 
-**Native Bose Spotify Connect still works and is the primary path; no new
-code is needed for the common case.** Live-verified on a taigan Portable
-running STR (2026-06-04): a Spotify app on the LAN discovered the speaker
-("Living Room 9870"), it authenticated and played an on-demand track
-(now_playing `source="SPOTIFY"`, the box connected to Spotify's AP on
-port 4070, no stored account). librespot is kept as the future-proof
-fallback (built + run-verified on the box, 5.5 MB) for if/when Spotify
-ever drops the frozen eSDK. The rest of this document is the spike trail.
+**What ships: STR's own Spotify Connect receiver (go-librespot) on the
+speaker, shown in the Spotify app as "<name> (STR)".** It is the only entry
+that can put a playlist on a preset key. The speaker's native entry still
+plays on boxes that had a Spotify account linked before the Bose cloud shut
+down (live-verified on a taigan Portable, 2026-06-04: now_playing
+`source="SPOTIFY"`, the box connected to Spotify's AP on port 4070) and is
+not touched by STR. The rest of this document is the spike trail, and its
+older sections describe plans that the shipped engine has since replaced.
 
 ## Known limitation: accounts in Spotify's PlayPlay-DRM cohort (2026)
 
@@ -156,20 +156,25 @@ the audio fallback if a Bose model refuses the live WAV stream).
 
 Costs accepted with go-librespot:
 - **Audio is PCM, not Ogg.** Its pipe backend emits s16le only. We wrap it
-  as a streaming **WAV** and serve it at `/spotify/stream`; the box plays
+  as a streaming **WAV** and serve it at `/spotify/stream` (today
+  `/spotify/stream.ogg`, plus `/spotify/stream-<slot>.ogg` per preset); the box plays
   it over UPnP. Bose lists WAV as a supported format, but the live-WAV
   path is the **one on-box unknown to validate** (de-risk: stream any WAV
   to the box's UPnP before trusting the full chain). If it fails, fall
   back to librespot-org + Ogg and revisit control. (Resolved in the end:
   rather than stream WAV, go-librespot was patched to emit **raw Ogg
-  passthrough** (`.github/patches/go-librespot-passthrough.patch`,
-  `audio_output_pipe_passthrough`), so the box decodes Ogg natively and no
+  passthrough** (config key `audio_output_pipe_passthrough`; the fork's
+  `master` carries it, and `.github/patches/go-librespot-passthrough.patch`
+  is the original patch, kept for reference and no longer applied), so the
+  box decodes Ogg natively and no
   PCM/WAV is ever served, see "Where the engine comes from" below.)
-- **cgo build.** go-librespot decodes Vorbis/FLAC through C (libogg,
-  libvorbis, flac), so unlike librespot's pure-Rust static musl it needs a
-  cgo cross build. Handled once in CI (`.github/workflows/go-librespot.yml`,
-  static-linked armv7 in an emulated Alpine container so it runs on the
-  box's glibc 2.15). One-time CI cost vs. an ongoing on-box token plane.
+- **Build.** Upstream decodes Vorbis/FLAC through C libraries. STR never
+  decodes, so the workflow strips the decoders and the ALSA driver
+  (`.github/scripts/golibrespot-lean-prep.sh`) and builds pure Go:
+  `CGO_ENABLED=0 GOARM=5` (softfloat, #302), static, no container.
+  `go-librespot.yml` (manual) and the release workflow's engine job share the
+  script. (The first builds were a cgo cross build in an emulated Alpine
+  container.)
 
 Implementation landed (commit pivoting the manager): `internal/spotify`
 supervises go-librespot (config: pipe -> /dev/stdout raw Ogg passthrough
@@ -211,12 +216,11 @@ least two track changes before believing it.
 1. **Security audit of the go-librespot source** at the pinned tag:
    malware / backdoors / data exfiltration / unexpected network calls.
    The bundled binary must be trustworthy for end users.
-2. **Validate the live-WAV-over-UPnP path** on real hardware (the one
-   unknown above).
+2. (Obsolete: no WAV is served, the box decodes the engine's Ogg.)
 3. **Credits**: add go-librespot (and librespot-org) to the project
    credits and the website.
 4. **Architecture diagram / docs** updated to show the sidecar + the
-   audio (`/spotify/stream`) and control (local API) planes.
+   audio (`/spotify/stream.ogg`) and control (local API) planes.
 
 ### Long tracks: where the memory goes, and the seam mechanism (off)
 
@@ -1071,4 +1075,4 @@ PC-on caveat for B).
   partner credentials.
 - 30-second Web API previews: useless for real playback.
 - Importing go-librespot into STR's Go modules: license-incompatible
-  (GPL-3.0 vs MIT). Sidecar only.
+  (GPL-3.0 vs Apache-2.0). Sidecar only.

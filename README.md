@@ -19,7 +19,7 @@ Bose switched the SoundTouch cloud off for good on 6 May 2026. STR keeps the spe
 ## What you get
 
 - Internet radio from tens of thousands of stations, searchable, no account.
-- The six preset keys on the speaker and the remote work again.
+- The preset keys on the speaker and the remote work again, with a second row of six behind a double press.
 - Spotify Connect, including Spotify playlists on the preset keys.
 - Your own music from a media server at home (FRITZ!Box, Synology, Plex and others).
 - Multiroom groups and stereo pairs.
@@ -30,7 +30,7 @@ The complete list, what is in the works, and more screenshots: [`docs/FEATURES.m
 
 ## Supported speakers
 
-SoundTouch 10, 20, 30 and Portable, the SoundTouch 300 and 520, the Wave SoundTouch III and IV, the SA-4 and SA-5 amplifiers, CineMate 520, 220, 130 and 120, Lifestyle 535, 600 and 650, and the Wireless Link Adapter. Details per model in [`docs/MODELS.md`](./docs/MODELS.md). If yours is not listed, I would like to hear from you.
+SoundTouch 10, 20, 30 and Portable, the SoundTouch 300 and 520, the Wave SoundTouch III and IV, the SA-4 and SA-5 amplifiers, CineMate 520, 220, 130 and 120, Lifestyle 135, 535, 600 and 650, and the Wireless Link Adapter. Details per model in [`docs/MODELS.md`](./docs/MODELS.md). If yours is not listed, I would like to hear from you.
 
 ## Install
 

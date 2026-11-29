@@ -89,7 +89,7 @@ The attestation proves:
 ### Build
 
 - Builds run in clean GitHub hosted runners.
-- Every push runs `golangci-lint`, `govulncheck` (Go vulnerability scan), and the test suite; a pull request cannot merge if any of them fail.
+- Every push runs `golangci-lint`, `govulncheck` (Go vulnerability scan), and the test suite; a pull request cannot merge if the linter or the tests fail, and `govulncheck` findings are reported without blocking.
 - `go mod verify` runs before build, and lockfile consistency (`go mod tidy`) is checked.
 - `npm ci` is used (never `npm install`) to ensure the lockfile is honored.
 - Build artifacts are attested using `actions/attest-build-provenance`.
@@ -98,7 +98,7 @@ The attestation proves:
 
 ### Release
 
-- Releases are created from signed Git tags only.
+- Releases are cut only by running the release workflow by hand; the workflow creates the tag itself from the commit it built.
 - Release notes contain the commit hash and link to the workflow run.
 - No manual binary uploads to releases.
 

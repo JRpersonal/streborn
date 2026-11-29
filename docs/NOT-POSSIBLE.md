@@ -7,7 +7,7 @@ so please keep this the only full copy of the list.
 
 Only items with a clear, documented decision belong here. Wishes that
 are possible but not built yet live in the
-[backlog (#390)](https://github.com/JRpersonal/streborn/issues/390) and
+[overview (#1591)](https://github.com/JRpersonal/streborn/discussions/1591) and
 in the [Ideas](https://github.com/JRpersonal/streborn/discussions/categories/ideas?discussions_q=category%3AIdeas+sort%3Atop)
 category, where you can vote for them.
 
@@ -43,7 +43,7 @@ category, where you can vote for them.
 - **Cloud parts of the Bose app.** The Bose account, station browsing
   and saving presets in the Bose app ran on Bose's servers, which are
   gone. Power, volume and Wi-Fi setup still work in the Bose app. Your
-  stations and keys 1 to 6 live in the STR app. See the FAQ entry "Can I
+  stations and preset keys live in the STR app. See the FAQ entry "Can I
   still use the Bose app and other apps?" on
   [st-reborn.de](https://st-reborn.de/en/#faq).
 

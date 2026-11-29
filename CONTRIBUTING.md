@@ -36,7 +36,7 @@ every model we get tested by a real user makes it more useful.
 
 ## Local development
 
-Requirements: Go 1.25+, Node 20+, [Wails CLI v2][wails], `make`.
+Requirements: Go 1.26+, Node 20+, [Wails CLI v2][wails], `make`.
 Linux is the smoothest target; macOS and Windows work but have
 extra Wails toolchain dependencies.
 
@@ -71,6 +71,9 @@ The `desktop-app/agentbin/streborn-armv7l` and
 repo. CI overwrites them with the real binaries during release.
 On a developer machine `agentbin.Available()` returns `false`, and
 the desktop app falls back to a configured external path.
+A third stub, `desktop-app/agentbin/go-librespot-armv7l` (the Spotify
+engine), is filled only by CI; `make engine-embed` pulls the latest
+release's engine for a dev build. Restore the stub before committing.
 
 ## Architecture
 
