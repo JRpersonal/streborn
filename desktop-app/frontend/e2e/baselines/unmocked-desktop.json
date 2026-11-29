@@ -9,6 +9,7 @@
   "DeezerStatus",
   "FeatureWishes",
   "GetArcade",
+  "GetBattery",
   "GetDisplayClock",
   "GetDisplayMessages",
   "GetDisplayNotices",

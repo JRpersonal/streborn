@@ -65,8 +65,9 @@ const CONTROLS = {
 };
 // Every section on the page: 31 of the 32 of the classic view (the syncKeys
 // expert section empties into the page's hwKeys card and goes) and the
-// page's own two cards. The alarm clock (#2090) is the newest.
-const ALL_SECTIONS = 33;
+// page's own two cards. The alarm clock (#2090) and the Portable's battery
+// (#2165) are the newest.
+const ALL_SECTIONS = 34;
 
 const nav = (page, view) => page.locator(`#ui2Tabs .ui2-nav-item[data-view="${view}"]`);
 const tab = (page, key) => page.locator(`#ui2SpkTab-${key}`);
