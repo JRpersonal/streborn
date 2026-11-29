@@ -1216,7 +1216,7 @@
   "fw.faqTip": "Toujours bloqué ? La FAQ propose plus d'aide :",
   "fwGuide.title": "Mets d'abord à jour le firmware de l'enceinte",
   "fwGuide.versions": "Cette enceinte a le firmware Bose {{current}}. STR a besoin du dernier firmware Bose, {{required}}.",
-  "fwGuide.why": "Depuis l'arrêt du cloud Bose, l'application SoundTouch ne peut plus livrer de firmware. Bose propose toujours le fichier de mise à jour, et l'enceinte l'installe depuis sa propre page de mise à jour.",
+  "fwGuide.why": "L'application SoundTouch de Bose propose toujours cette mise à jour une fois l'enceinte configurée dans l'application : c'est la première chose à essayer. Si elle n'affiche aucune mise à jour, Bose propose toujours le fichier de mise à jour, et l'enceinte l'installe depuis sa propre page de mise à jour.",
   "fwGuide.tooOld": "Ce firmware est trop ancien pour recevoir le dernier fichier de Bose d'un seul coup : à partir d'ici, la mise à jour reste généralement bloquée sur une barre de progression vide. L'enceinte a d'abord besoin de mises à jour intermédiaires, l'une après l'autre. Le guide du firmware montre les étapes connues pour ton modèle.",
   "fwGuide.step1": "Télécharge le fichier de mise à jour Bose pour cette enceinte (environ 100 Mo, directement chez Bose). Ne renomme pas le fichier.",
   "fwGuide.downloadBtn": "Télécharger chez Bose",

@@ -1351,7 +1351,7 @@
   "fw.faqTip": "Still stuck? The FAQ has more help:",
   "fwGuide.title": "Update the speaker firmware first",
   "fwGuide.versions": "This speaker runs Bose firmware {{current}}. STR needs Bose's last firmware, {{required}}.",
-  "fwGuide.why": "Since the Bose cloud shut down, the SoundTouch app cannot deliver firmware any more. Bose still offers the update file, and the speaker installs it from its own update page.",
+  "fwGuide.why": "Bose's own SoundTouch app still offers this update once the speaker is set up in it, so try that first. If it shows no update, Bose still offers the update file, and the speaker installs it from its own update page.",
   "fwGuide.tooOld": "This firmware is too old to take Bose's last file in one go: from here the update usually stalls on an empty progress bar. The speaker needs in-between updates first, one after the other. The firmware guide shows the steps known for your model.",
   "fwGuide.step1": "Download Bose's update file for this speaker (about 100 MB, straight from Bose). Do not rename the file.",
   "fwGuide.downloadBtn": "Download from Bose",

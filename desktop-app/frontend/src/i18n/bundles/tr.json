@@ -1216,7 +1216,7 @@
   "fw.faqTip": "Hâlâ takılıyor mu? SSS bölümünde daha fazla yardım var:",
   "fwGuide.title": "Önce hoparlörün yazılımını güncelle",
   "fwGuide.versions": "Bu hoparlörde Bose yazılımı {{current}} var. STR'nin Bose'un son yazılımına, {{required}} sürümüne ihtiyacı var.",
-  "fwGuide.why": "Bose bulutu kapandığından beri SoundTouch uygulaması artık yazılım getiremiyor. Bose güncelleme dosyasını hâlâ sunuyor ve hoparlör onu kendi güncelleme sayfasından kuruyor.",
+  "fwGuide.why": "Bose'un SoundTouch uygulaması, hoparlör uygulamada kurulduktan sonra bu güncellemeyi hâlâ sunuyor; ilk denenecek yol budur. Güncelleme göstermiyorsa Bose güncelleme dosyasını hâlâ sunuyor ve hoparlör onu kendi güncelleme sayfasından kuruyor.",
   "fwGuide.tooOld": "Bu yazılım, Bose'un son dosyasını tek seferde almak için çok eski: buradan güncelleme genellikle boş bir ilerleme çubuğunda takılır. Hoparlörün önce birbiri ardına ara güncellemelere ihtiyacı var. Yazılım rehberi, modelin için bilinen adımları gösterir.",
   "fwGuide.step1": "Bu hoparlör için Bose'un güncelleme dosyasını indir (yaklaşık 100 MB, doğrudan Bose'tan). Dosyanın adını değiştirme.",
   "fwGuide.downloadBtn": "Bose'tan indir",

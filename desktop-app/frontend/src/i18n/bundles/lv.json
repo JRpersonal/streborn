@@ -1216,7 +1216,7 @@
   "fw.faqTip": "Joprojām iestrēdzis? Vairāk palīdzības BUJ:",
   "fwGuide.title": "Vispirms atjaunini skaļruņa programmatūru",
   "fwGuide.versions": "Šim skaļrunim ir Bose programmatūra {{current}}. STR vajag pēdējo Bose programmatūru, {{required}}.",
-  "fwGuide.why": "Kopš Bose mākoņa slēgšanas SoundTouch lietotne vairs nevar piegādāt programmatūru. Bose joprojām piedāvā atjauninājuma failu, un skaļrunis to instalē no savas atjaunināšanas lapas.",
+  "fwGuide.why": "Bose lietotne SoundTouch joprojām piedāvā šo atjauninājumu, tiklīdz skaļrunis tajā ir iestatīts, tāpēc vispirms vērts izmēģināt to. Ja tā atjauninājumu nerāda, Bose joprojām piedāvā atjauninājuma failu, un skaļrunis to instalē no savas atjaunināšanas lapas.",
   "fwGuide.tooOld": "Šī programmatūra ir par vecu, lai uzreiz pieņemtu Bose pēdējo failu: no šejienes atjaunināšana parasti apstājas pie tukšas progresa joslas. Skaļrunim vispirms vajag starpposma atjauninājumus, vienu pēc otra. Programmatūras ceļvedis rāda tavam modelim zināmos soļus.",
   "fwGuide.step1": "Lejupielādē Bose atjauninājuma failu šim skaļrunim (apmēram 100 MB, tieši no Bose). Nepārdēvē failu.",
   "fwGuide.downloadBtn": "Lejupielādēt no Bose",

@@ -1351,7 +1351,7 @@
   "fw.faqTip": "還是卡住嗎？FAQ 裡有更多說明：",
   "fwGuide.title": "請先更新喇叭的韌體",
   "fwGuide.versions": "這台喇叭的 Bose 韌體是 {{current}}。STR 需要 Bose 最後的韌體 {{required}}。",
-  "fwGuide.why": "Bose 雲端關閉之後，SoundTouch App 已經無法再送出韌體。Bose 仍然提供更新檔，喇叭會從它自己的更新頁面安裝。",
+  "fwGuide.why": "在 Bose 的 SoundTouch App 裡設定好喇叭後，App 仍然會提供這項更新，請先試試這個方法。如果沒有顯示更新，Bose 仍然提供更新檔，喇叭會從它自己的更新頁面安裝。",
   "fwGuide.tooOld": "這個韌體太舊，無法一次裝上 Bose 的最後一版檔案：從這裡開始，更新通常會停在空白的進度列。喇叭需要先依序安裝中間版本的更新。韌體指南會列出你的機型已知的步驟。",
   "fwGuide.step1": "下載這台喇叭的 Bose 更新檔 (約 100 MB，直接來自 Bose)。不要更改檔名。",
   "fwGuide.downloadBtn": "從 Bose 下載",

@@ -21,8 +21,9 @@ import (
 //
 // An older box has to be brought up to it with Bose's own update file, uploaded
 // to the speaker's built-in update page (http://<speaker>:17008/update.html, in
-// setup mode or over a USB cable), NOT with the SoundTouch app: the app fetched
-// firmware from the Bose cloud, so that route died with the shutdown. The
+// setup mode or over a USB cable), unless Bose's own SoundTouch app still
+// offers the update: it does once a speaker is set up in it (seen 2026-11-22),
+// and that is the first route to try. The
 // firmware update guide (frontend/src/fwguide.js) walks the user through it,
 // and GetFirmwareGuide below picks the matching file on Bose's download host.
 const latestBoseFirmware = "27.0.6"
@@ -96,8 +97,8 @@ func firmwareGuideFor(ctx context.Context, model, moduleType, variant, current s
 // exists on the setup screen; a copied report is read in a mail program.
 func firmwareTooOldNote(short string, files []bosefw.File) string {
 	note := " The speaker firmware is " + short + ", older than Bose's last firmware " + latestBoseFirmware +
-		", and STR needs it updated first. Since the Bose cloud shut down the SoundTouch app cannot deliver it any more, " +
-		"so the update file is downloaded from Bose and uploaded to the speaker's own update page: " +
+		", and STR needs it updated first. Try Bose's own SoundTouch app first: once the speaker is set up there, the app still offers the update. " +
+		"If it does not, the update file is downloaded from Bose and uploaded to the speaker's own update page: " +
 		"the firmware update guide below walks you through it step by step."
 	one, two := "this speaker", "this model"
 	if !bosefw.DirectJumpOK(short) {

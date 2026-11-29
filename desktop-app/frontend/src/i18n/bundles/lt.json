@@ -1216,7 +1216,7 @@
   "fw.faqTip": "Vis dar užstrigo? Daugiau pagalbos rasi DUK:",
   "fwGuide.title": "Pirmiausia atnaujink kolonėlės programinę įrangą",
   "fwGuide.versions": "Šioje kolonėlėje yra Bose programinė įranga {{current}}. STR reikia paskutinės Bose programinės įrangos, {{required}}.",
-  "fwGuide.why": "Nuo Bose debesies uždarymo SoundTouch programa nebegali pateikti programinės įrangos. Bose vis dar siūlo atnaujinimo failą, o kolonėlė jį įdiegia per savo atnaujinimo puslapį.",
+  "fwGuide.why": "Bose programa SoundTouch vis dar siūlo šį atnaujinimą, kai kolonėlė joje nustatyta, todėl pirmiausia verta pabandyti tai. Jei ji atnaujinimo nerodo, Bose vis dar siūlo atnaujinimo failą, o kolonėlė jį įdiegia per savo atnaujinimo puslapį.",
   "fwGuide.tooOld": "Ši programinė įranga per sena, kad iš karto priimtų paskutinį Bose failą: nuo čia atnaujinimas dažniausiai sustoja ties tuščia eigos juosta. Kolonėlei pirmiausia reikia tarpinių atnaujinimų, vieno po kito. Programinės įrangos vadove rasi tavo modeliui žinomus žingsnius.",
   "fwGuide.step1": "Atsisiųsk Bose atnaujinimo failą šiai kolonėlei (apie 100 MB, tiesiai iš Bose). Nepervadink failo.",
   "fwGuide.downloadBtn": "Atsisiųsti iš Bose",
