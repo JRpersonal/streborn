@@ -46,7 +46,7 @@ import { collectFolderTree, treeNote, LIB_TREE_MAX_DEPTH } from '../librarytree.
 import {
   SERVERS_DEPTH, libraryTrail, headerHTML, trailHTML, stateHTML, loadingHTML, levelHeadHTML,
   serverRowsHTML, folderRowHTML, trackRowHTML, folderActionsHTML, filterRowHTML, manualAddHTML,
-  countLine, countText, repeatLabelKey, trailParent,
+  countLine, countText, setRepeatButton, trailParent,
 } from '../shell2/library.js';
 import { libraryTrackRef, saveLibraryTrackPreset } from '../librarytrackref.js';
 import { withoutMacMetadata, speakerRefusingPushes } from '../libraryplayfail.js';
@@ -2159,8 +2159,7 @@ function wireLibraryUi2(el) {
     }
     if ((b = hit('.lib2-repeat'))) {
       libState.repeat = libState.repeat === 'off' ? 'all' : libState.repeat === 'all' ? 'one' : 'off';
-      b.dataset.mode = libState.repeat;
-      b.textContent = t(repeatLabelKey(libState.repeat));
+      setRepeatButton(b, libState.repeat);
       pushQueueMode('/api/queue/repeat', { mode: libState.repeat });
       return;
     }

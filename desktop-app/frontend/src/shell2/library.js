@@ -42,6 +42,9 @@ const ICONS = {
   track: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9 17V5l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="15.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  shuffle: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  repeat: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  repeatOne: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 10.5l1.5-1v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 const chevron = '<span class="lib2-chev" aria-hidden="true">&rsaquo;</span>';
 
@@ -74,12 +77,41 @@ export function trailParent(crumbs) {
 }
 
 // repeatLabelKey names the repeat button for the mode it is in. Three modes
-// do not fit a pressed / not pressed toggle, so the words carry the state.
+// do not fit a pressed / not pressed toggle, so the name carries the state.
 export function repeatLabelKey(mode) {
   if (mode === 'all') return 'ui2.library.repeatAll';
   if (mode === 'one') return 'ui2.library.repeatOne';
   return 'ui2.library.repeatOff';
 }
+
+// Shuffle and repeat are drawn as the glyphs every music app uses, as the
+// phone page and the classic layout do (discussion #1587); the words stay as
+// the button's name and tooltip, like Stop and power in the player. Repeat
+// shows its mode by the glyph (a 1 for one track) and is marked while on.
+
+// shuffleButtonHTML is the shuffle toggle of the folder bar.
+export function shuffleButtonHTML(on) {
+  const name = t('controls.shuffle');
+  return `<button type="button" class="u-btn u-btn--secondary u-btn--icon lib2-shuffle" aria-pressed="${on ? 'true' : 'false'}" aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}">${ICONS.shuffle}</button>`;
+}
+
+// repeatButtonHTML is the repeat button of the folder bar in mode.
+export function repeatButtonHTML(mode) {
+  const name = escapeAttr(t(repeatLabelKey(mode)));
+  return `<button type="button" class="u-btn u-btn--secondary u-btn--icon lib2-repeat" data-mode="${repeatMode(mode)}" aria-label="${name}" title="${name}">${repeatGlyph(mode)}</button>`;
+}
+
+// setRepeatButton brings an existing repeat button to mode after a press.
+export function setRepeatButton(btn, mode) {
+  const name = t(repeatLabelKey(mode));
+  btn.dataset.mode = repeatMode(mode);
+  btn.setAttribute('aria-label', name);
+  btn.title = name;
+  btn.innerHTML = repeatGlyph(mode);
+}
+
+const repeatMode = (mode) => (mode === 'all' || mode === 'one' ? mode : 'off');
+const repeatGlyph = (mode) => (mode === 'one' ? ICONS.repeatOne : ICONS.repeat);
 
 // countLine is the line under a level's heading: how many folders and tracks
 // it holds, each part only when there is one.
@@ -234,8 +266,8 @@ export function folderActionsHTML({ speaker = '', shuffle = false, repeat = 'off
             <button type="button" class="u-btn u-btn--secondary lib2-key-folder">${KEYS_ICON}<span>${escapeHtml(key)}</span></button>
           </div>
           <div class="lib2-folder-modes">
-            <button type="button" class="u-btn u-btn--secondary lib2-shuffle" aria-pressed="${shuffle ? 'true' : 'false'}">${escapeHtml(t('controls.shuffle'))}</button>
-            <button type="button" class="u-btn u-btn--secondary lib2-repeat" data-mode="${escapeAttr(repeat)}">${escapeHtml(t(repeatLabelKey(repeat)))}</button>
+            ${shuffleButtonHTML(shuffle)}
+            ${repeatButtonHTML(repeat)}
           </div>
         </div>
         ${statusHTML('folder', status)}
