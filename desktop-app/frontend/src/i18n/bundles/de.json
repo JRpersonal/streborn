@@ -1351,7 +1351,7 @@
   "fw.faqTip": "Hängt es immer noch? Die FAQ helfen weiter:",
   "fwGuide.title": "Zuerst die Firmware des Lautsprechers aktualisieren",
   "fwGuide.versions": "Dieser Lautsprecher hat die Bose-Firmware {{current}}. STR braucht Boses letzte Firmware, {{required}}.",
-  "fwGuide.why": "Seit dem Ende der Bose-Cloud kann die SoundTouch App keine Firmware mehr liefern. Bose bietet die Update-Datei aber weiter an, und der Lautsprecher installiert sie über seine eigene Update-Seite.",
+  "fwGuide.why": "Die SoundTouch App von Bose bietet dieses Update weiterhin an, sobald der Lautsprecher dort eingerichtet ist. Probier das zuerst. Zeigt sie kein Update, bietet Bose die Update-Datei weiter an, und der Lautsprecher installiert sie über seine eigene Update-Seite.",
   "fwGuide.tooOld": "Diese Firmware ist zu alt, um Boses letzte Datei in einem Schritt zu nehmen: Von hier bleibt das Update meist mit leerem Fortschrittsbalken stehen. Der Lautsprecher braucht zuerst Zwischen-Updates, eins nach dem anderen. Die Firmware-Anleitung zeigt die Schritte, die für dein Modell bekannt sind.",
   "fwGuide.step1": "Lade Boses Update-Datei für diesen Lautsprecher herunter (etwa 100 MB, direkt von Bose). Benenne die Datei nicht um.",
   "fwGuide.downloadBtn": "Bei Bose herunterladen",

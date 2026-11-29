@@ -1216,7 +1216,7 @@
   "fw.faqTip": "Loopt het nog steeds vast? De FAQ helpt verder:",
   "fwGuide.title": "Werk eerst de firmware van de speaker bij",
   "fwGuide.versions": "Deze speaker heeft Bose-firmware {{current}}. STR heeft de laatste Bose-firmware nodig, {{required}}.",
-  "fwGuide.why": "Sinds de Bose-cloud weg is, kan de SoundTouch-app geen firmware meer leveren. Bose biedt het updatebestand nog wel aan, en de speaker installeert het via zijn eigen updatepagina.",
+  "fwGuide.why": "De SoundTouch-app van Bose biedt deze update nog steeds aan zodra de speaker daarin is ingesteld, dus probeer dat eerst. Toont de app geen update, dan biedt Bose het updatebestand nog wel aan, en de speaker installeert het via zijn eigen updatepagina.",
   "fwGuide.tooOld": "Deze firmware is te oud om het laatste bestand van Bose in één keer te nemen: vanaf hier blijft de update meestal hangen met een lege voortgangsbalk. De speaker heeft eerst tussenupdates nodig, de een na de ander. De firmwarehandleiding toont de stappen die voor jouw model bekend zijn.",
   "fwGuide.step1": "Download het updatebestand van Bose voor deze speaker (ongeveer 100 MB, rechtstreeks van Bose). Geef het bestand geen andere naam.",
   "fwGuide.downloadBtn": "Downloaden bij Bose",

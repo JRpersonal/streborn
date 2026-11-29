@@ -1216,7 +1216,7 @@
   "fw.faqTip": "Nadal utknęło? Więcej pomocy w FAQ:",
   "fwGuide.title": "Najpierw zaktualizuj oprogramowanie głośnika",
   "fwGuide.versions": "Ten głośnik ma oprogramowanie Bose {{current}}. STR potrzebuje ostatniego oprogramowania Bose, {{required}}.",
-  "fwGuide.why": "Od wyłączenia chmury Bose aplikacja SoundTouch nie może już dostarczyć oprogramowania. Bose nadal udostępnia plik aktualizacji, a głośnik instaluje go ze swojej własnej strony aktualizacji.",
+  "fwGuide.why": "Aplikacja SoundTouch firmy Bose nadal oferuje tę aktualizację, gdy głośnik jest w niej skonfigurowany, więc najpierw spróbuj tej drogi. Jeśli nie pokazuje aktualizacji, Bose nadal udostępnia plik aktualizacji, a głośnik instaluje go ze swojej własnej strony aktualizacji.",
   "fwGuide.tooOld": "To oprogramowanie jest za stare, by przyjąć ostatni plik Bose za jednym razem: stąd aktualizacja zwykle zatrzymuje się na pustym pasku postępu. Głośnik potrzebuje najpierw aktualizacji pośrednich, jednej po drugiej. Przewodnik po oprogramowaniu pokazuje kroki znane dla twojego modelu.",
   "fwGuide.step1": "Pobierz plik aktualizacji Bose dla tego głośnika (około 100 MB, prosto od Bose). Nie zmieniaj nazwy pliku.",
   "fwGuide.downloadBtn": "Pobierz od Bose",

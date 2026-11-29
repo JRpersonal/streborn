@@ -1216,7 +1216,7 @@
   "fw.faqTip": "¿Sigue atascado? Las FAQ tienen más ayuda:",
   "fwGuide.title": "Primero actualiza el firmware del altavoz",
   "fwGuide.versions": "Este altavoz tiene el firmware de Bose {{current}}. STR necesita el último firmware de Bose, {{required}}.",
-  "fwGuide.why": "Desde el cierre de la nube de Bose, la app SoundTouch ya no puede entregar firmware. Bose sigue ofreciendo el archivo de actualización, y el altavoz lo instala desde su propia página de actualización.",
+  "fwGuide.why": "La app SoundTouch de Bose sigue ofreciendo esta actualización una vez que el altavoz está configurado en ella, así que prueba eso primero. Si no muestra ninguna actualización, Bose sigue ofreciendo el archivo de actualización, y el altavoz lo instala desde su propia página de actualización.",
   "fwGuide.tooOld": "Este firmware es demasiado antiguo para recibir el último archivo de Bose de una sola vez: desde aquí la actualización suele quedarse con la barra de progreso vacía. El altavoz necesita antes actualizaciones intermedias, una tras otra. La guía del firmware muestra los pasos conocidos para tu modelo.",
   "fwGuide.step1": "Descarga el archivo de actualización de Bose para este altavoz (unos 100 MB, directamente de Bose). No le cambies el nombre al archivo.",
   "fwGuide.downloadBtn": "Descargar de Bose",
