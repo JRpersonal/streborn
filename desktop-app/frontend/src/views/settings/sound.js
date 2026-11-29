@@ -5,7 +5,7 @@
 
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
-import { displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, arcadeState } from '../../boxstate.js';
+import { displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, batteryState, arcadeState } from '../../boxstate.js';
 // The On/Off pair every switchable speaker setting is drawn with: one paint,
 // one read that hides the section, one write that repaints the old state when
 // the speaker refuses it (togglesection.js, vitest-covered), wired through
@@ -26,6 +26,8 @@ import {
   GetDisplaySplash,
   SetDisplaySplash,
   GetDisplayNotices,
+  GetBattery,
+  SetBatteryWarnTone,
   SetDisplayNotices,
   GetArcade,
   OpenArcadeThread,
@@ -142,6 +144,16 @@ export function renderSoundSections() {
         <button class="btn btn-mini toggle-btn" id="displayNoticesOff">${escapeHtml(t('settingsView.clockOff'))}</button>
       </div>
       <small class="muted small">${escapeHtml(t('settingsView.displayNoticesHelp'))}</small>
+    </div>
+
+    <div data-ui2-sec="battery" class="settings-section hidden" id="batterySection">
+      <h3>${escapeHtml(t('settingsView.batteryHeading'))}</h3>
+      <div class="muted small hidden" id="batteryStatus"></div>
+      <div class="setting-row">
+        <button class="btn btn-mini toggle-btn" id="batteryToneOn">${escapeHtml(t('settingsView.clockOn'))}</button>
+        <button class="btn btn-mini toggle-btn" id="batteryToneOff">${escapeHtml(t('settingsView.clockOff'))}</button>
+      </div>
+      <small class="muted small">${escapeHtml(t('settingsView.batteryHelp'))}</small>
     </div>
 
     <div data-ui2-sec="arcade" class="settings-section hidden" id="arcadeSection">
@@ -484,6 +496,25 @@ export function wireSoundSections(ctx) {
     stateFn: displayNoticesState,
     set: (enabled) => SetDisplayNotices(box.host, box.port, enabled),
     toastKey: 'settingsView.displayNoticesSavedToast',
+  });
+
+  // The Portable's battery: its charge, and the switch for the chime at 20 %
+  // and 10 % (default on). Hidden on every speaker without a battery and on
+  // an agent or app build that does not know it yet.
+  wireSettingToggle({
+    sectionId: 'batterySection', onId: 'batteryToneOn', offId: 'batteryToneOff',
+    get: () => GetBattery(box.host, box.port),
+    stateFn: batteryState,
+    onLoaded: (st) => {
+      const line = $('batteryStatus');
+      if (!line) return;
+      const key = { battery: 'batteryOnBattery', charging: 'batteryCharging', mains: 'batteryOnMains' }[st && st.state];
+      const has = !!key && st.percent !== null;
+      line.textContent = has ? t('settingsView.' + key, { percent: st.percent }) : '';
+      line.classList.toggle('hidden', !has);
+    },
+    set: (enabled) => SetBatteryWarnTone(box.host, box.port, enabled),
+    toastKey: 'settingsView.batterySavedToast',
   });
 
   // The hidden games on the speaker display: per game the score, the last

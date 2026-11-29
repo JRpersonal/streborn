@@ -75,6 +75,21 @@ export function displayNoticesState(r) {
   return displaySplashState(r);
 }
 
+// batteryState reads the agent's /api/box/battery answer. show only on a
+// speaker with a battery (the Portable); enabled is the low-battery chime,
+// true/false or null when unreadable. percent is null until the agent has a
+// reading, and state is 'battery', 'charging' or 'mains'.
+export function batteryState(r) {
+  if (!r || typeof r !== 'object') return { show: false, enabled: null, percent: null, state: '' };
+  const known = r.known === true && typeof r.percent === 'number';
+  return {
+    show: r.supported === true,
+    enabled: typeof r.warnTone === 'boolean' ? r.warnTone : null,
+    percent: known ? r.percent : null,
+    state: known && typeof r.state === 'string' ? r.state : '',
+  };
+}
+
 // identifyOutcome turns the IdentifyBox answer into what the app says:
 // 'shown' (look at the speaker), 'no-display' (this model has no display STR
 // can draw on), 'old-agent' (update STR on the speaker first), 'busy' (a game

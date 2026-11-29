@@ -341,6 +341,15 @@ export function RunFleetUpdate(targets) {
   return callOptionalBinding('RunFleetUpdate', [targets]);
 }
 
+// GetBattery / SetBatteryWarnTone read a Portable's battery and switch its
+// low-battery chime. Optional bindings, per the note above.
+export function GetBattery(host, port) {
+  return callOptionalBinding('GetBattery', [host, port]);
+}
+export function SetBatteryWarnTone(host, port, enabled) {
+  return callOptionalBinding('SetBatteryWarnTone', [host, port, !!enabled]);
+}
+
 // GetDisplayNotices / SetDisplayNotices read and switch STR's short notices on
 // the speaker display (a saved key, an empty key, ...); IdentifyBox shows
 // HELLO and the speaker's name there. Optional bindings, per the note above.

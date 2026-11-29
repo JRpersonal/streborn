@@ -564,6 +564,40 @@ func (a *App) SetDisplayNotices(host string, port int, enabled bool) error {
 	return nil
 }
 
+// GetBattery reads a Portable's battery from its agent: {supported, known,
+// percent, state, warnTone, ...}. supported is false on every speaker without
+// a battery, and the app hides the section there.
+func (a *App) GetBattery(host string, port int) (map[string]any, error) {
+	resp, err := a.boxDo(host, port, http.MethodGet, "/api/box/battery", "", "")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	}
+	var out map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SetBatteryWarnTone switches the low-battery chime on or off for one box.
+func (a *App) SetBatteryWarnTone(host string, port int, enabled bool) error {
+	body, _ := json.Marshal(map[string]any{"warnTone": enabled})
+	resp, err := a.boxDo(host, port, http.MethodPost, "/api/box/battery", "application/json", string(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return fmt.Errorf("status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
+	return nil
+}
+
 // IdentifyBox asks a speaker to show HELLO and its name on its display, so the
 // user can tell which box is which. Returns the agent's {shown, reason}; an
 // agent from before the endpoint (404) answers {shown:false, reason:"old
