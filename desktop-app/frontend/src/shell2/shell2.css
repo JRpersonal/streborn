@@ -177,18 +177,16 @@ html.ui2 .u-btn[aria-disabled="true"] {
 }
 
 /* "Put on key" (shell2/keybtn.js): one control in Radio, Library and
-   Recently played, the six keys icon and the words. Where the window leaves
-   less room (a larger text size), only the icon shows; the name stays. */
+   Recently played, a "+" in a square button (#1587); the words are its name
+   and tooltip. */
 html.ui2 .u-keybtn {
   flex: 0 0 auto;
-  padding-inline: var(--u-space-3) var(--u-space-4);
-  white-space: nowrap;
+  width: var(--u-target);
+  min-width: var(--u-target);
+  padding: 0;
+  justify-content: center;
 }
 html.ui2 .u-keybtn svg { flex: 0 0 auto; }
-@container (width < 1100px) {
-  html.ui2 .u-keybtn { width: var(--u-target); min-width: var(--u-target); padding: 0; }
-  html.ui2 .u-keybtn-text { display: none; }
-}
 
 /* Keyboard focus in the new chrome: a real double ring (the page colour, then
    the focus colour) that stays visible on every surface. Scoped to the chrome:

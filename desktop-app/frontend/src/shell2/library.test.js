@@ -62,7 +62,7 @@ describe('the speaker is named', () => {
     // The one "Put on key" control of the preview (keybtn.js): its words
     // first in its name, then the track and the speaker.
     expect(html).toContain('aria-label="Put on key: Blue &quot;Hour&quot; on Kitchen"');
-    expect(html).toContain('<span class="u-keybtn-text">Put on key</span>');
+    expect(html).toContain('title="Put on key: Blue &quot;Hour&quot; on Kitchen"');
     expect(html).toContain('data-iid="t1"');
     expect(html).toContain('class="lib2-status" role="status" data-skey="u:x"');
     expect(html).toContain('library-row-track');

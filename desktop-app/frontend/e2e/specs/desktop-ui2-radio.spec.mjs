@@ -110,7 +110,9 @@ test.describe('UI 2.0 Radio', () => {
       await expect(r.locator('[data-act="play"]')).toHaveAttribute('aria-label', `Play ${ROCK.name} on ${LR.friendlyName}`);
       await expect(r.locator('[data-act="fav"]')).toHaveAttribute('aria-label', `Add ${ROCK.name} to favorites`);
       await expect(r.locator('[data-act="key"]')).toHaveAttribute('aria-label', `Put on key: ${ROCK.name} on ${LR.friendlyName}`);
-      await expect(r.locator('[data-act="key"]')).toHaveText('Put on key');
+      await expect(r.locator('[data-act="key"]')).toHaveAttribute('title', `Put on key: ${ROCK.name} on ${LR.friendlyName}`);
+      await expect(r.locator('[data-act="key"]')).toHaveText('');
+      if (process.env.SHOOT_DIR) await page.locator('#ui2RadioPanel').screenshot({ path: `${process.env.SHOOT_DIR}/ui2-radio-plus.png`, animations: 'disabled' });
       // The search field is part of Discover, on the tab row right over the
       // filters, not up by the title (#1587).
       await expect(page.locator('#searchQ')).toBeVisible();
