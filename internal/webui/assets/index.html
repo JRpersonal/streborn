@@ -183,7 +183,9 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 .nowcard.loading { opacity:.6; }
 .trackprog { display:flex; align-items:center; gap:8px; margin-top:8px; font-variant-numeric:tabular-nums; }
 .trackprog .tt { font-size:12px; color:var(--muted); min-width:34px; }
-.trackprog .tt:last-child { text-align:right; }
+.trackprog #trackTot { text-align:right; }
+/* The measured bitrate of a Spotify stream, at the end of the row (#2158). */
+.trackprog .tq { min-width:0; margin-left:auto; white-space:nowrap; }
 /* Spotify refuses this speaker's account on (STR) (#1671): short, under the
    now-playing line, while the speaker says so. */
 .sp-refused { margin:8px 0 0; padding:6px 10px; border-left:3px solid #d97706; font-size:13px; line-height:1.4; }
@@ -838,6 +840,7 @@ html.ui2 .tabbar button .ti { display:none; }
 <span class="tt" id="trackEl">0:00</span>
 <div class="tbar" id="trackBar"><div class="tfill" id="trackFill"></div></div>
 <span class="tt" id="trackTot"></span>
+<span class="tt tq" id="trackKbps" hidden></span>
 </div>
 <div class="sp-refused" id="spRefused" role="status" hidden></div>
 <div class="u2-note ui2-only" id="u2Offline" role="status" hidden>
@@ -4422,6 +4425,10 @@ async function refreshStatus() {
     spRefusalSig = '';
   }
   renderSpRefused(onStrSpotify);
+  // What the Spotify stream really carries, beside the clock, as the desktop
+  // app shows it (#2158). Only while STR's engine is the one playing: the
+  // engine was asked for the song a few lines up, and that answer measured it.
+  tp.kbps = (playing && onStrSpotify) ? spKbps : 0;
   // A folder played as a queue: the title is the big line already, the artist
   // and album go here (#1033). The stream proxy is not asked then, because it
   // still holds the title of whatever radio stream it carried last (#274).
@@ -4480,7 +4487,7 @@ async function refreshStatus() {
 // speaker fetches itself, discussion #1207), never a guess from the source.
 // seekAt and undo belong to a jump the user asked for, drag is the second
 // under the finger while the bar is held (-1 otherwise).
-var tp = { sec: 0, dur: 0, at: 0, key: '', busy: false, playing: false, seekable: false, seekAt: 0, undo: null, drag: -1 };
+var tp = { sec: 0, dur: 0, at: 0, key: '', busy: false, playing: false, seekable: false, seekAt: 0, undo: null, drag: -1, kbps: 0 };
 // Last now-playing signature the Recently list was refreshed for (#761), so a
 // song/station change re-reads the ring exactly once.
 var lastRecentSig = '';
@@ -4496,6 +4503,9 @@ function renderProg() {
   if (tp.dur > 0 && shown > tp.dur) shown = tp.dur;
   wrap.style.display = '';
   document.getElementById('trackEl').textContent = fmtClock(shown);
+  var kb = document.getElementById('trackKbps');
+  kb.hidden = !(tp.kbps > 0);
+  kb.textContent = tp.kbps > 0 ? tp.kbps + ' kbit/s' : '';
   var bar = document.getElementById('trackBar');
   if (tp.dur > 0) {
     bar.style.display = '';
@@ -8761,6 +8771,9 @@ var recentCards = [];
    cannot drift. The id is never a fallback: an account the speaker has learned
    no name for prints nothing. */
 var spotifyAccountNames = {};
+// spKbps is the bitrate the engine measured on its stream, from the last
+// /spotify/info answer; 0 when it did not say.
+var spKbps = 0;
 function spotifyAccountName(account, names) {
   var id = String(account || '').trim();
   if (!id) return '';
@@ -8774,6 +8787,7 @@ function spotifyAccountName(account, names) {
 // noteSpotifyInfo keeps the account names a /spotify/info answer carries.
 // Merged, never replaced: an answer without the field must not wipe them.
 function noteSpotifyInfo(info) {
+  spKbps = (info && info.bitrate > 0) ? Math.round(info.bitrate) : 0;
   if (info && info.accountNames && typeof info.accountNames === 'object') {
     for (var k in info.accountNames) spotifyAccountNames[k] = info.accountNames[k];
   }
