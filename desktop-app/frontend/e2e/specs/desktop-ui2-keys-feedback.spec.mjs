@@ -91,6 +91,10 @@ test.describe('UI 2.0 key tiles', () => {
       await expect(line(page, 4)).toHaveClass(/is-ok/);
       await expect(tile(page, 4)).toContainText('Best Of Rock.FM');
       await expect(page.locator('#toast')).not.toHaveClass(/show/);
+      // The done leaves after a few seconds; the key's station says it (#2122).
+      await runFor(page, 6_500);
+      await expect(line(page, 4)).toHaveText('');
+      await expect(tile(page, 4)).toContainText('Best Of Rock.FM');
     });
   });
 
@@ -106,6 +110,9 @@ test.describe('UI 2.0 key tiles', () => {
       await expect(line(page, 4)).toHaveText(en('ui2.radio.notConfirmed', { n: 4, speaker: LR.friendlyName }));
       await expect(line(page, 4)).toHaveClass(/is-warn/);
       await expect(page.locator('#toast')).not.toHaveClass(/show/);
+      // A warning stays until the next action on the key, unlike a done.
+      await runFor(page, 7_000);
+      await expect(line(page, 4)).toHaveText(en('ui2.radio.notConfirmed', { n: 4, speaker: LR.friendlyName }));
     });
   });
 
