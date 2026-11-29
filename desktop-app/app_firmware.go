@@ -27,6 +27,11 @@ import (
 // and GetFirmwareGuide below picks the matching file on Bose's download host.
 const latestBoseFirmware = "27.0.6"
 
+// firmwareGuideURL is STR's own firmware guide (docs/FIRMWARE-UPDATE.md): the
+// routes in order, the in-between updates per model and what is tested. The
+// frontend links the same page (fwladder.js, FIRMWARE_DOCS_URL).
+const firmwareGuideURL = "https://github.com/JRpersonal/streborn/blob/main/docs/FIRMWARE-UPDATE.md"
+
 // boseCatalogue is Bose's model index, fetched once per session on first use
 // and held in memory only. STR links files on Bose's host and never mirrors or
 // redistributes a firmware image; the one-click update (app_fwflash.go) fetches
@@ -82,7 +87,13 @@ func firmwareGuideFor(ctx context.Context, model, moduleType, variant, current s
 //
 // Below 15 the note never tells the owner to put Bose's last file on in one go:
 // from there it stalls on an empty progress bar (docs/FIRMWARE-UPDATE.md,
-// section 2). Bose's link is then named as the LAST step only.
+// section 2). It then carries no Bose link at all: the file is the last of
+// several steps, and a link to it alone invites the one jump that fails
+// (Jens, 2026-11-29, after a CineMate owner on 9.0.41 mailed a report that
+// held nothing but that link).
+//
+// Every note ends with the address of STR's own guide. "The guide below" only
+// exists on the setup screen; a copied report is read in a mail program.
 func firmwareTooOldNote(short string, files []bosefw.File) string {
 	note := " The speaker firmware is " + short + ", older than Bose's last firmware " + latestBoseFirmware +
 		", and STR needs it updated first. Since the Bose cloud shut down the SoundTouch app cannot deliver it any more, " +
@@ -93,7 +104,7 @@ func firmwareTooOldNote(short string, files []bosefw.File) string {
 		note = " The speaker firmware is " + short + ", older than Bose's last firmware " + latestBoseFirmware +
 			", and STR needs it updated first. Firmware this old cannot take Bose's last file in one go: the update usually stalls on an empty progress bar. " +
 			"It needs in-between updates first, one after the other, and the firmware update guide below shows what is known for this model."
-		one, two = "the last step", "the last step"
+		return note + " The full guide: " + firmwareGuideURL
 	}
 	switch len(files) {
 	case 1:
@@ -102,7 +113,7 @@ func firmwareTooOldNote(short string, files []bosefw.File) string {
 		note += " Bose's downloads for " + two + ": " + files[0].URL + " (older hardware) or " + files[1].URL +
 			" (newer hardware). If the speaker's update page refuses the first file, use the second."
 	}
-	return note
+	return note + " The full guide: " + firmwareGuideURL
 }
 
 // FirmwareInfo is a speaker's Bose firmware + model, read from its :8090/info.
