@@ -211,6 +211,41 @@ func TestEggCodes(t *testing.T) {
 	}
 }
 
+// TestCodeStartsWithLogoSwitchedOff pins that the logo switch does not
+// decide whether a code starts a game (discussion #1173).
+func TestCodeStartsWithLogoSwitchedOff(t *testing.T) {
+	oldFlag, oldPanel := FlagPath, gamePanel
+	defer func() { FlagPath, gamePanel = oldFlag, oldPanel; SetGameStarter(nil) }()
+	FlagPath = filepath.Join(t.TempDir(), "display-splash")
+	if err := os.WriteFile(FlagPath, []byte("0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if Enabled() {
+		t.Fatal("the logo switch should read as off")
+	}
+	gamePanel = func() bool { return true }
+	started := make(chan string, 1)
+	SetGameStarter(func(id string) { started <- id })
+	eggMu.Lock()
+	eggPresses = nil
+	eggMu.Unlock()
+	def, ok := Game("blockfall")
+	if !ok {
+		t.Fatal("no blockfall")
+	}
+	for _, k := range def.Code {
+		FeedKey(k)
+	}
+	select {
+	case id := <-started:
+		if id != "blockfall" {
+			t.Fatalf("started %q", id)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the code did not start the game with the logo switched off")
+	}
+}
+
 func TestParseKeyLine(t *testing.T) {
 	line := []byte("<135>BoseApp[1982]: [(002894):IrDevice:DEBUG]IR Key event: Key()=5, State()=1, Producer()=2\n")
 	k, ok := parseKeyLine(line)

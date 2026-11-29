@@ -107,10 +107,19 @@ func SetGameStarter(f func(id string)) {
 	eggMu.Unlock()
 }
 
+// gamePanel reports whether this speaker has a panel a game can run on; a
+// seam for the checks, which run where there is no panel.
+var gamePanel = panelSupported
+
 // FeedKey is called for every physical key press the speaker decodes. When
 // the last presses spell a game's code, the registered starter runs.
+//
+// The switch for STR's logo animation (Enabled, FlagPath) has no say here:
+// it is offered as "STR logo on the display" and nothing more, and a speaker
+// with the logo switched off silently ignored every code (an ST20 in
+// discussion #1173, v1.10.1).
 func FeedKey(name string) {
-	if GameActive() || !Enabled() || !panelSupported() {
+	if GameActive() || !gamePanel() {
 		return
 	}
 	eggMu.Lock()
