@@ -5,9 +5,9 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
   SERVERS_DEPTH, countLine, folderActionsHTML, folderRowHTML, headerHTML, libraryTrail, manualAddHTML,
-  repeatLabelKey, serverRowsHTML, stateHTML, statusHTML, trackRowHTML, trailHTML, trailParent,
+  repeatButtonHTML, repeatLabelKey, serverRowsHTML, shuffleButtonHTML, stateHTML, statusHTML, trackRowHTML, trailHTML, trailParent,
 } from './library.js';
-import { setLocale } from '../i18n/index.js';
+import { setLocale, t } from '../i18n/index.js';
 import { fileSource, srcOf } from '../test/source.js';
 
 setLocale('en');
@@ -102,6 +102,19 @@ describe('the pieces of a level', () => {
     expect(repeatLabelKey('all')).toBe('ui2.library.repeatAll');
     expect(repeatLabelKey('one')).toBe('ui2.library.repeatOne');
     expect(repeatLabelKey(undefined)).toBe('ui2.library.repeatOff');
+  });
+
+  it('draws shuffle and repeat as glyphs named with their words (#1587)', () => {
+    const sh = shuffleButtonHTML(true);
+    expect(sh).toContain('aria-pressed="true"');
+    expect(sh).toContain(`aria-label="${t('controls.shuffle')}"`);
+    expect(sh).toContain('<svg');
+    expect(sh.replace(/<svg[\s\S]*<\/svg>/, '')).not.toContain(`>${t('controls.shuffle')}<`);
+    const one = repeatButtonHTML('one');
+    expect(one).toContain('data-mode="one"');
+    expect(one).toContain(`title="${t('ui2.library.repeatOne')}"`);
+    expect(repeatButtonHTML('bogus')).toContain('data-mode="off"');
+    expect(one).not.toBe(repeatButtonHTML('all'));
   });
 
   it('counts only what there is', () => {

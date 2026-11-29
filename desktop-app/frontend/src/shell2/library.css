@@ -254,9 +254,15 @@ html.ui2 #view-library .lib2-folder-modes .u-btn:last-child {
   border-start-end-radius: var(--u-radius);
   border-end-end-radius: var(--u-radius);
 }
-html.ui2 #view-library .lib2-shuffle[aria-pressed="true"] {
+/* Shuffle and repeat are glyphs (shell2/library.js shuffleButtonHTML); on is
+   marked like a selected row, and repeat is on in "all" and "one". */
+html.ui2 #view-library .lib2-folder-modes .u-btn--icon { min-width: 44px; justify-content: center; }
+html.ui2 #view-library .lib2-shuffle[aria-pressed="true"],
+html.ui2 #view-library .lib2-repeat[data-mode="all"],
+html.ui2 #view-library .lib2-repeat[data-mode="one"] {
   border-color: var(--u-accent);
   background: var(--u-selected);
+  color: var(--u-accent);
 }
 html.ui2 #view-library .lib2-filter { margin: var(--u-space-2) 0; }
 html.ui2 #view-library .lib2-count {

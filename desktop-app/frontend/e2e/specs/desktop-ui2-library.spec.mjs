@@ -318,11 +318,20 @@ test.describe('UI 2.0 Library', () => {
     await shuffle.click();
     await expect(shuffle).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true');
     const repeat = lib(page).locator('.lib2-repeat');
-    await expect(repeat).toHaveText(en('ui2.library.repeatOff'));
+    // Glyphs on screen; the words are the name and the tooltip (#1587).
+    await expect(repeat).toHaveAccessibleName(en('ui2.library.repeatOff'));
+    await expect(repeat).toHaveAttribute('title', en('ui2.library.repeatOff'));
+    await expect(shuffle).toHaveAccessibleName(en('controls.shuffle'));
     await repeat.click();
-    await expect(repeat).toHaveText(en('ui2.library.repeatAll'));
+    await expect(repeat).toHaveAccessibleName(en('ui2.library.repeatAll'));
+    await expect(repeat).toHaveAttribute('data-mode', 'all');
     await repeat.click();
-    await expect(repeat).toHaveText(en('ui2.library.repeatOne'));
+    await expect(repeat).toHaveAccessibleName(en('ui2.library.repeatOne'));
+    await expect(repeat).toHaveAttribute('data-mode', 'one');
+    await expect(repeat).toHaveAttribute('title', en('ui2.library.repeatOne'));
+    if (process.env.SHOOT_DIR) {
+      await lib(page).locator('.lib2-folder-btns').screenshot({ path: `${process.env.SHOOT_DIR}/library-modes.png`, animations: 'disabled' });
+    }
     await expect.poll(() => api.calls.filter((c) => c.method === 'POST' && /\/api\/queue\/(shuffle|repeat)$/.test(new URL(c.url).pathname)).length).toBe(3);
   });
 
