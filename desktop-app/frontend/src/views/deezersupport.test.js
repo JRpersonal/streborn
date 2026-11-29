@@ -13,21 +13,34 @@ vi.mock('../api.js', () => ({
 }));
 vi.mock('./settings/shared.js', () => ({ confirmFor: vi.fn() }));
 
-const { deezerSupportHTML, deezerSupportCopy, DEEZER_SUPPORT_URL, COPIED_MS } = await import('./deezercard.js');
+const { deezerSupportHTML, deezerSupportCopy, deezerSupportText, DEEZER_SUPPORT_URL, DEEZER_IDEA_URL, COPIED_MS } = await import('./deezercard.js');
 
 setLocale('en');
 
 describe('Deezer support', () => {
-  it('draws the line and both buttons', () => {
+  it('draws the vote box: title, why, four steps, the vote first and both support buttons', () => {
     const html = deezerSupportHTML(t);
-    expect(html).toContain('Ask Deezer support');
-    expect(html).toContain('id="deezerSupportOpen"');
+    expect(html).toContain('class="deezer-vote"');
+    expect(html).toContain('Help bring Deezer back: vote at Deezer');
+    expect(html).toContain('by votes and comments');
+    expect((html.match(/<li>/g) || []).length).toBe(4);
+    expect(html).toContain('Upvote');
+    expect(html).toContain('your speaker model');
+    expect(html.indexOf('id="deezerSupportVote"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="deezerSupportVote"')).toBeLessThan(html.indexOf('id="deezerSupportOpen"'));
+    expect(html).toContain('Vote at Deezer');
     expect(html).toContain('id="deezerSupportCopy"');
     expect(html).toContain('Copy a message for Deezer');
   });
 
   it('opens Deezer\'s own help centre', () => {
     expect(DEEZER_SUPPORT_URL).toBe('https://support.deezer.com/');
+  });
+
+  // Deezer support sends owners to its ideas forum; every vote has to land
+  // on the one idea, never on the forum's front page.
+  it('sends the vote to the one idea in the Deezer Community', () => {
+    expect(DEEZER_IDEA_URL).toMatch(/^https:\/\/en\.deezercommunity\.com\/ideas\/[a-z0-9-]+-83639$/);
   });
 
   it('copies the message and says Copied for a moment', async () => {
@@ -39,6 +52,9 @@ describe('Deezer support', () => {
     const text = copy.mock.calls[0][0];
     expect(text).toContain('ST Reborn');
     expect(text).toContain('personal API access');
+    // The message names the idea, so Deezer support sees the votes behind it.
+    expect(text).toBe(deezerSupportText(t));
+    expect(text.endsWith(DEEZER_IDEA_URL)).toBe(true);
     expect(btn.textContent).toBe('Copied');
     undo();
     expect(btn.textContent).toBe('Copy a message for Deezer');
@@ -53,10 +69,13 @@ describe('Deezer support', () => {
   it('has its texts in every language', () => {
     for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant']) {
       const b = JSON.parse(readFileSync(new URL(`../i18n/bundles/${lang}.json`, import.meta.url), 'utf8'));
-      for (const k of ['deezer.support', 'deezer.supportOpen', 'deezer.supportCopy', 'deezer.supportCopied', 'deezer.supportMessage']) {
+      for (const k of ['deezer.support', 'deezer.supportVote', 'deezer.voteTitle', 'deezer.voteStep1', 'deezer.voteStep2',
+        'deezer.voteStep3', 'deezer.voteStep4', 'deezer.supportIdeaLine', 'deezer.supportOpen', 'deezer.supportCopy', 'deezer.supportCopied', 'deezer.supportMessage']) {
         expect(b[k], `${lang} ${k}`).toBeTruthy();
       }
       expect(b['deezer.supportMessage'], lang).toContain('ST Reborn');
+      expect(b['deezer.supportIdeaLine'], lang).toContain('{{url}}');
+      expect(b['deezer.voteStep3'], lang).toContain('Upvote');
     }
   });
 });
