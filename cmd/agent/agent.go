@@ -745,6 +745,10 @@ func (a *agent) buildMarge() error {
 	// cheap carrier/IP/gateway-ARP snapshot the health tick watches, plus the
 	// on-demand INPUT chain, routes, ARP table and listeners for a bundle.
 	webui.RegisterDebugSection("net_reachability", netReachabilityDebugSection)
+	// internal_link: a console's second computer on its own small network
+	// (usb0 on a Lifestyle 650), and what it asks the SoundTouch part and the
+	// internet for (#2091). Empty on a speaker without such a link.
+	webui.RegisterDebugSection("internal_link", internalLinkDebugSection)
 	// internet: the passive "can this speaker reach the internet" verdict
 	// (internal/internet) behind /api/agent/version's internet field, with
 	// the evidence: last success, last failure, its reason and source. Fed by
