@@ -434,6 +434,8 @@ export function SpotifyPlayMode(arg1:string,arg2:number,arg3:string):Promise<Rec
 
 export function SpotifyQuality(arg1:string,arg2:number):Promise<main.SpotifyQualityState>;
 
+export function SpotifyStoredLogins(arg1:Array<main.SpotifySyncTarget>):Promise<Array<main.SpotifyStoredLogin>>;
+
 export function StartQueue(arg1:string,arg2:number,arg3:string):Promise<void>;
 
 export function Status(arg1:string,arg2:number):Promise<string>;
@@ -465,6 +467,8 @@ export function SuggestBoxLanguage(arg1:string,arg2:string):Promise<number>;
 export function SyncBoxPresets(arg1:string,arg2:number):Promise<Record<string, any>>;
 
 export function SyncSpotifyLogin(arg1:Array<main.SpotifySyncTarget>):Promise<Record<string, any>>;
+
+export function SyncSpotifyLoginFrom(arg1:string,arg2:Array<main.SpotifySyncTarget>):Promise<Record<string, any>>;
 
 export function TestWebhook(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<Record<string, any>>;
 

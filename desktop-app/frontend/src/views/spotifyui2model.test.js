@@ -2,7 +2,7 @@
 // login of every speaker, and the strings and gates around them.
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
-import { accountRow, keySlots, spotifyContextKind, spotifyPlaying } from './spotifyui2model.js';
+import { accountRow, keySlots, spotifyContextKind, spotifyPlaying, syncSources } from './spotifyui2model.js';
 import { fileSource, srcOf } from '../test/source.js';
 
 const PLAYLIST = 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M';
@@ -121,6 +121,19 @@ describe('accountRow', () => {
   it('tells a saved login from none at all', () => {
     expect(accountRow(box, { account: '', canRecall: true }, {}).state).toBe('saved');
     expect(accountRow(box, { account: '', canRecall: false }, {}).state).toBe('none');
+  });
+
+  it('names whose login is saved, from the stored login the app read', () => {
+    const r = accountRow(box, { account: '', canRecall: true }, { [opaque]: 'Anna' }, opaque);
+    expect(r).toMatchObject({ state: 'saved', account: 'Anna' });
+    expect(JSON.stringify(r)).not.toContain(opaque);
+    // A readable id is its own name; an opaque one without a name stays off screen.
+    expect(accountRow(box, { account: '', canRecall: true }, {}, 'anna').account).toBe('anna');
+    expect(accountRow(box, { account: '', canRecall: true }, {}, opaque).account).toBe('');
+    // A stored login is a saved one, whatever else the speaker said or did not say.
+    expect(accountRow(box, { account: '', canRecall: false }, {}, 'anna').state).toBe('saved');
+    expect(accountRow(box, null, {}, 'anna')).toMatchObject({ state: 'saved', account: 'anna' });
+    expect(accountRow({ ...box, offline: true }, null, {}, 'anna').state).toBe('offline');
   });
 
   it('reads the plan, and stays silent when the speaker could not find out', () => {
@@ -255,5 +268,29 @@ describe('the classic layout is untouched', () => {
     expect(save).toContain('{ from: conflict.slot, title }');
     expect(save).toContain('title: moved.title');
     expect(save).toContain('results.get(key) !== result');
+  });
+});
+
+describe('syncSources', () => {
+  const rows = [
+    { host: 'a', name: 'Bath', state: 'in', account: 'Anna' },
+    { host: 'b', name: 'Kitchen', state: 'saved', account: 'Anna' },
+    { host: 'c', name: 'Office', state: 'saved', account: '' },
+    { host: 'd', name: 'Hall', state: 'none', account: '' },
+    { host: 'e', name: 'Loft', state: 'offline', account: '' },
+  ];
+
+  it('offers one login per account, on the first speaker that holds it', () => {
+    const got = syncSources(rows, { a: 'id-anna', b: 'id-anna', c: 'id-ben', d: 'id-ben', e: 'id-cleo' });
+    expect(got).toEqual([
+      { host: 'a', speaker: 'Bath', account: 'Anna' },
+      { host: 'c', speaker: 'Office', account: '' },
+    ]);
+    expect(JSON.stringify(got)).not.toContain('id-');
+  });
+
+  it('offers nothing while no stored login is known', () => {
+    expect(syncSources(rows, {})).toEqual([]);
+    expect(syncSources(null, null)).toEqual([]);
   });
 });

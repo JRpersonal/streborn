@@ -7,7 +7,7 @@
 
 import { $, escapeHtml, escapeAttr, friendlyErrorText, showToast, showError } from '../utils.js';
 import { t } from '../i18n/index.js';
-import { BoxAgentVersion, BrowserOpenURL, SyncSpotifyLogin, SpotifyQuality, SetSpotifyQuality } from '../api.js';
+import { BoxAgentVersion, BrowserOpenURL, SyncSpotifyLogin, SyncSpotifyLoginFrom, SpotifyQuality, SetSpotifyQuality } from '../api.js';
 import { shell2Mounted } from '../shell2/mount.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 import { onStatesChange } from '../shell2/state.js';
@@ -230,7 +230,11 @@ async function syncUi2(btn) {
   btn.textContent = t('spotify.syncRunning');
   setSyncStatus(t('spotify.syncRunning'), 'busy');
   try {
-    const res = await SyncSpotifyLogin(boxes);
+    // The account chosen over the button (spotifyui2.js paintSyncPick) names
+    // the speaker to copy from; without a choice the app finds one itself.
+    const pick = $('sp2SyncSource');
+    const from = pick && boxes.some((x) => x.host === pick.value) ? pick.value : '';
+    const res = from ? await SyncSpotifyLoginFrom(from, boxes) : await SyncSpotifyLogin(boxes);
     const n = (res && Array.isArray(res.synced)) ? res.synced.length : 0;
     const failed = (res && res.failed) ? Object.keys(res.failed).length : 0;
     const src = (res && res.source) || '';
@@ -240,7 +244,12 @@ async function syncUi2(btn) {
     refreshAccounts();
   } catch (e) {
     const s = String(e);
-    setSyncStatus(s.toLowerCase().includes('no speaker is logged into spotify') ? t('spotify.syncNone') : friendlyErrorText(s), 'error');
+    const low = s.toLowerCase();
+    // The chosen speaker lost its login since the list was read: the list is
+    // read again, so the selector offers what is there now.
+    const gone = low.includes('chosen speaker has no spotify login');
+    setSyncStatus(gone || low.includes('no speaker is logged into spotify') ? t('spotify.syncNone') : friendlyErrorText(s), 'error');
+    if (gone) refreshAccounts();
   } finally {
     btn.removeAttribute('aria-busy');
     btn.removeAttribute('aria-disabled');
