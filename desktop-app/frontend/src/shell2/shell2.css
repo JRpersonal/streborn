@@ -176,7 +176,7 @@ html.ui2 .u-btn[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
-/* "Put on key" (shell2/keybtn.js): one control in Radio, Library and
+/* "Save to key" (shell2/keybtn.js): one control in Radio, Library and
    Recently played, a "+" in a square button (#1587); the words are its name
    and tooltip. */
 html.ui2 .u-keybtn {

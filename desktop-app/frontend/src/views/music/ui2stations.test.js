@@ -31,9 +31,9 @@ describe('station rows', () => {
   it('names the station and the speaker in every action', () => {
     expect(html).toContain('aria-label="Play Best Of Rock.FM on Living Room"');
     expect(html).toContain('aria-label="Add Best Of Rock.FM to favorites"');
-    expect(html).toContain('aria-label="Put on key: Best Of Rock.FM on Living Room"');
+    expect(html).toContain('aria-label="Save to key: Best Of Rock.FM on Living Room"');
     expect(html).toContain('aria-label="Details of Best Of Rock.FM"');
-    expect(html).toContain('title="Put on key: Best Of Rock.FM on Living Room"');
+    expect(html).toContain('title="Save to key: Best Of Rock.FM on Living Room"');
   });
 
   it('keeps favorite and key as two separate buttons', () => {
@@ -211,7 +211,7 @@ describe('strings', () => {
         expect(placeholders(b[k]), `${code}: ${k}`).toEqual(placeholders(bundles.en[k]));
         expect(b[k], `${code}: ${k}`).not.toMatch(/[–—]/);
       }
-      // The button shows "Put on key"; its spoken name starts with the same
+      // The button shows "Save to key"; its spoken name starts with the same
       // words, so a voice command that says what it sees reaches it.
       expect(b['ui2.radio.putOnKeyName'].startsWith(b['ui2.radio.putOnKey']), code).toBe(true);
       if (code !== 'en') {

@@ -3,7 +3,7 @@
 //
 // File Index > Ada Demo Trio is an artist folder with one folder per album and
 // no tracks of its own (testkit/demo-data.mjs LIBRARY_TREE c6a). "Play folder"
-// and "Put folder on a key" are offered there and take every album's tracks,
+// and "Save folder to a key" are offered there and take every album's tracks,
 // each album in its track order, the albums in the order on screen. The server
 // lists "Night Lines" before "_Live in Demo City"; A to Z turns them around and
 // is remembered.

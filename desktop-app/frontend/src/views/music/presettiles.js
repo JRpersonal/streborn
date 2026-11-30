@@ -602,7 +602,7 @@ export function selectPresetRow(row, focusTab) {
 }
 
 // wireRowTabs is the WAI-ARIA tabs keyboard model shared by the key grid and
-// the "Put on key" window: arrows move between the two tabs and choose them
+// the "Save to key" window: arrows move between the two tabs and choose them
 // (in a right-to-left layout the arrows follow the reading direction), Home
 // and End jump to the first and last, a click chooses.
 export function wireRowTabs(list, onSelect) {

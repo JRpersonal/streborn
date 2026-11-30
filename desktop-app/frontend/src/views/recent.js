@@ -463,7 +463,7 @@ function ui2CardActions(c, i, isRadio) {
   let html = '';
   const busy = playsInFlight.has(c.cardKey) ? ' aria-disabled="true" aria-busy="true"' : '';
   if (canPlay) html += btn('rc-play', 'recPlay' + i, t('ui2.recent.playOn', { name, speaker: label(cardPlayBox(c)) }), PLAY_ICON, busy);
-  // The same "Put on key" control as Radio and Library (shell2/keybtn.js).
+  // The same "Save to key" control as Radio and Library (shell2/keybtn.js).
   html += keyButtonHTML({ cls: 'rc-pick', attrs: `id="recPick${i}"`, name, speaker: label(cardKeyBox(c)) });
   if (isRadio) {
     const fav = deps.isFav ? deps.isFav(cardStation(c)) : false;

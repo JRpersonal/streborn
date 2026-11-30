@@ -1,9 +1,9 @@
-// shell2/keybtn.js: the one "Put on key" control of the UI 2.0 preview
+// shell2/keybtn.js: the one "Save to key" control of the UI 2.0 preview
 // (#1286 phase 2). Radio, Library and Recently played all put something on one
 // of the six keys of a speaker; they draw that action the same way: a "+",
 // the sign the classic layout and Pandora use for it (#1587), and a name that
-// starts with the words "Put on key" and adds what goes on which speaker
-// ("Put on key: Jazz24 on Kitchen"), so a voice command finds the button by
+// starts with the words "Save to key" and adds what goes on which speaker
+// ("Save to key: Jazz24 on Kitchen"), so a voice command finds the button by
 // its tooltip.
 //
 // Pure: strings only, so vitest reads it without a DOM.

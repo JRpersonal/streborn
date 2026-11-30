@@ -1,6 +1,6 @@
 // The pure half of the key assignment editor on a speaker's Keys tab
 // (keyeditormodel.js): which keys it lists and which one it chooses first,
-// what a refusal of the agent says, how "Put what's playing" keeps each
+// what a refusal of the agent says, how "Save what's playing" keeps each
 // source, and what the Spotify and Library tabs offer. The browser walk is the
 // e2e spec desktop-ui2-assignment-editor.spec.mjs.
 import { describe, it, expect } from 'vitest';
@@ -64,7 +64,7 @@ describe('keyHintText', () => {
   const keys = editorKeys(BOX, PRESETS, t);
   it('says an empty key is empty and names what a save replaces', () => {
     expect(keyHintText(keys, 3, t)).toBe('Key 3 is empty.');
-    expect(keyHintText(keys, 2, t)).toBe('Key 2 holds Jazz24. What you put on it replaces that.');
+    expect(keyHintText(keys, 2, t)).toBe('Key 2 holds Jazz24. What you save to it replaces that.');
   });
 });
 
@@ -87,7 +87,7 @@ describe('saveOutcome', () => {
 
   it('says the agent\'s 422 answers in plain words, naming the speaker', () => {
     expect(saveOutcome('status 422: {"code":"nothing-playing","error":"x"}', 1, t, 'Kitchen').text)
-      .toBe('Kitchen plays nothing right now, so there is nothing to put on a key.');
+      .toBe('Kitchen plays nothing right now, so there is nothing to save to a key.');
     expect(saveOutcome('status 422: {"code":"nothing-saveable"}', 1, t, 'Kitchen').text).toContain('cannot be kept on a key');
     expect(saveOutcome('status 422: {"code":"source-preset-empty"}', 1, t, 'Kitchen').text).toBe(en['preset.sourceKeyEmpty']);
     expect(saveOutcome('status 422: {"code":"spotify-uri-unplayable"}', 1, t, 'Kitchen').text).toBe(en['preset.spotifyNotSaveable']);

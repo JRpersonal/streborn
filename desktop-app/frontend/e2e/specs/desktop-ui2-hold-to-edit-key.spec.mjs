@@ -460,7 +460,7 @@ test.describe('UI 2.0: hold a key to save onto it, and its choices', () => {
       await mock.expectCalled('SetPreset', { pred: (c) => onHost(LR.host)(c) && c.args[2] === 5 && c.args[3] === 'KEXP', times: 1 });
       await expect(page.locator('#kaeResult')).toHaveText(en('ui2.radio.saved', { n: 5, speaker: LR.friendlyName }));
       await expect(editorKey(page, 5)).toContainText('KEXP');
-      // Radio's own Put on key was never aimed: it starts on the first key.
+      // Radio's own Save to key was never aimed: it starts on the first key.
       await page.locator('#ui2Tabs .ui2-nav-item[data-view="box"]').click();
       await expect(tile(page, 5).locator('.name')).toHaveText('KEXP');
       await openTopList(page);

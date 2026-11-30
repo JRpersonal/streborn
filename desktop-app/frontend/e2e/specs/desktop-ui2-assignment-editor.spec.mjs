@@ -1,7 +1,7 @@
 // The key assignment editor on a speaker's Keys and alarms tab in the UI 2.0
 // preview (shell2/speakers/keyeditor.js): the speaker's keys next to a source
 // browser (Radio, Library, Spotify), so a station, a folder or a playlist goes
-// onto a key in one place, and "Put what's playing on key N" for every source
+// onto a key in one place, and "Save what's playing to key N" for every source
 // the agent keeps (POST /api/box/save-playing). Every outcome is said in the
 // editor's own line, done only after the speaker's read-back; the agent's 409
 // already-on-slot offers the move right there and a 422 reads in plain words,
@@ -52,7 +52,7 @@ async function putOnSpeaker(page, slot, name) {
 }
 
 // playOnSpeaker makes the mock speaker play item, the way its now-playing
-// reports it; "Put what's playing" reads it fresh before it saves.
+// reports it; "Save what's playing" reads it fresh before it saves.
 async function playOnSpeaker(page, item) {
   await page.evaluate(([h, it]) => {
     window.__strMock.state.playing[h] = 'PLAY_STATE';

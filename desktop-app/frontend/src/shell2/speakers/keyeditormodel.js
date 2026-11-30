@@ -4,7 +4,7 @@
 //
 // The editor shows the speaker's keys next to a source browser (Radio, Library,
 // Spotify), so a station, a folder, a song or a playlist goes onto a key in one
-// place, and it has one "Put what's playing on a key" action for every source
+// place, and it has one "Save what's playing to a key" action for every source
 // the speaker agent can keep. Everything here is data in, data out: which keys
 // there are and which one is chosen first, what a refusal of the agent means in
 // plain words, which recent Spotify plays can go onto a key, and how a folder
@@ -131,7 +131,7 @@ export function saveOutcome(err, slot, t, speaker = '') {
   return null;
 }
 
-// savePlan is how "Put what's playing on a key" keeps what plays: Spotify and
+// savePlan is how "Save what's playing to a key" keeps what plays: Spotify and
 // Pandora or iHeartRadio go through their own saves (the agent's save-playing
 // answers 422 for them, docs/CONTROL-API.md), everything else is the agent's
 // own record of the play (POST /api/box/save-playing).
