@@ -421,6 +421,24 @@ func TestALoneFileHandsItsArtistToTheDisplay(t *testing.T) {
 	if m.kind != panelLibrary || m.artist != "Boston" || m.title != "Amanda" {
 		t.Fatalf("panel = %+v, want the library track with its artist", m)
 	}
+	// and its album on the top line, where a folder play shows the folder
+	// (#1136: the artist came, the album stayed missing)
+	if m.station != "Third Stage" {
+		t.Errorf("panel heading = %q, want the album %q", m.station, "Third Stage")
+	}
+}
+
+// A lone file nobody named an album for leaves the top line empty rather than
+// inventing one.
+func TestALoneFileWithoutAnAlbumHasNoHeading(t *testing.T) {
+	s, _ := newPlayTestServer(t)
+	playLoneFile(t, s, `{"url":"`+labelTrackURL+`","title":"Amanda","mime":"audio/flac","artist":"Boston"}`)
+	s.panelMu.Lock()
+	m := s.panel
+	s.panelMu.Unlock()
+	if m.kind != panelLibrary || m.artist != "Boston" || m.station != "" {
+		t.Fatalf("panel = %+v, want the artist and no heading", m)
+	}
 }
 
 func TestLibraryPanelHeading(t *testing.T) {

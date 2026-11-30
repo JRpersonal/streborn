@@ -342,9 +342,12 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 		s.streamProxy.ForgetTitle()
 	}
 	if playDirect {
-		// a single library file: its name is the song, with the artist the
-		// request, the agent or the stick's tags named for it (#1136)
-		s.panelLibraryTrack("", artist, req.Title)
+		// a single library file: its name is the song, with the artist and
+		// album the request, the agent or the stick's tags named for it. The
+		// album is the top line, where a folder play shows the folder or the
+		// album (libraryPanelHeading); a lone file has no folder, so its
+		// album heads it (#1136: the ST20 showed the artist, no album).
+		s.panelLibraryTrack(album, artist, req.Title)
 	}
 	// A finite file played on its own has nothing watching it end. The box
 	// finishes the bytes and freezes in PLAY_STATE (#380), so the app, the
