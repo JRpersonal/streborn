@@ -128,19 +128,20 @@ func (s *Server) startVolumeTimes() *startVolumeTiming {
 // was switched on and sets the start level once it plays. A speaker that
 // stays silent gets nothing.
 //
-// "Switched on" means by the user: the power key, the remote, the app's power
-// button. A standby exit that is STR's own wake for a play the user just
-// started (a preset, a station, a Spotify hand-over, a group join) is not one.
-// That play is the user's, and the wake already puts their level back after
-// it. Writing the start level on top undid it a second later: an ST10 woken
-// for a preset picked in the app came back at 12 and then jumped to 71
-// (#1774).
+// "Switched on" here means by the user: the power key, the remote, the app's
+// power button. A standby exit that is STR's own wake for a play the user just
+// started (a preset, a station, a Spotify hand-over, a group join) is left to
+// that wake, which sets the level itself once: the start volume for a play
+// (wakeRestoreTarget, #2181), the level from before standby for a group join.
+// Writing the start level on top of the wake's own restore made the level
+// jump a second later: an ST10 woken for a preset picked in the app came back
+// at 12 and then jumped to 71 (#1774).
 func (s *Server) applyStartVolumeAfterPowerOn() {
 	if _, ok := s.startVolume(); !ok {
 		return
 	}
 	if why := s.ownWakeForPlay(); why != "" {
-		s.logger.Info("start volume: STR woke the speaker for a play, keeping the user's level", "wake", why)
+		s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
 		return
 	}
 	go func() {
@@ -152,7 +153,7 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 			// standby wake (the speaker answered STANDBY to it while already
 			// coming up), so look again before each decision.
 			if why := s.ownWakeForPlay(); why != "" {
-				s.logger.Info("start volume: STR woke the speaker for a play, keeping the user's level", "wake", why)
+				s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
 				return
 			}
 			if standby, busy := s.boxPlayState(); busy && !standby {

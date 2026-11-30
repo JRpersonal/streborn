@@ -374,3 +374,55 @@ func TestWakeRestoreTargetIsNeverZero(t *testing.T) {
 		t.Fatalf("restore %d above the maximum volume 12", got)
 	}
 }
+
+// #2181: a wake for a play switches the speaker on, so a configured start
+// volume beats everything known about its earlier level. A group wake keeps
+// that earlier level, and without a start volume nothing changes.
+func TestWakeRestoreTargetForAPlayIsTheStartVolume(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s := &Server{startVolumePath: filepath.Join(dir, "sv"), maxVolumePath: filepath.Join(dir, "mv")}
+	if got, _ := s.wakeRestoreTarget(wakeLevelInputs{remembered: 45, forPlay: true}, 25); got != 45 {
+		t.Fatalf("no start volume: %d, want the level before standby 45", got)
+	}
+	if err := os.WriteFile(s.startVolumePath, []byte("30"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name    string
+		in      wakeLevelInputs
+		powerOn int
+		want    int
+	}{
+		{"play over the level before standby", wakeLevelInputs{remembered: 45, forPlay: true}, 25, 30},
+		{"play over the power-on level", wakeLevelInputs{forPlay: true}, 25, 30},
+		{"play with nothing known", wakeLevelInputs{forPlay: true}, 0, 30},
+		{"group wake keeps the level before standby", wakeLevelInputs{remembered: 45}, 25, 45},
+	}
+	for _, c := range cases {
+		if got, _ := s.wakeRestoreTarget(c.in, c.powerOn); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+	if err := os.WriteFile(s.maxVolumePath, []byte("20"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.wakeRestoreTarget(wakeLevelInputs{remembered: 45, forPlay: true}, 0); got != 20 {
+		t.Fatalf("start volume 30 above the maximum 20 restored as %d", got)
+	}
+}
+
+// The silent wake for a Spotify hand-over is a play too: it comes back at the
+// start volume.
+func TestSilentWakeRestoresTheStartVolume(t *testing.T) {
+	t.Parallel()
+	b := &wakeLevelBox{level: 0, fwLevel: 11}
+	s := newLevelServer(t, b)
+	s.noteAwakeLevel(40)
+	if err := os.WriteFile(s.startVolumePath, []byte("22"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	restore := s.WakeSilentlyForPlay(context.Background())
+	restore()
+	waitLevel(t, b, 22, "silent wake with a start volume")
+}

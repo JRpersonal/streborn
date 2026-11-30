@@ -207,12 +207,17 @@ func TestStartVolumeOncePerPowerOn(t *testing.T) {
 
 // #1774: a preset picked in the app for a speaker in standby makes STR wake it
 // itself, and the wake's standby exit is the very edge the power-on watch
-// listens on. The play is the user's and the wake puts their level back, so
-// the start level must never land on top of it.
-func TestStartVolumeStandsDownForAWokenPresetRecall(t *testing.T) {
+// listens on. The watch must never write on top of the wake's own restore:
+// the level jumped from 12 to 71 a second after the play started.
+//
+// #2181: that play is still what switched the speaker on, so with a start
+// volume configured the wake's one restore write IS the start level, not the
+// level the speaker was switched off at.
+func TestAWokenPresetRecallStartsAtTheStartVolumeInOneWrite(t *testing.T) {
 	t.Parallel()
 	box := &fakeWakingBox{level: 12}
 	s := newWakingServer(t, box)
+	s.noteAwakeLevel(12) // the level the speaker was switched off at
 	s.startVolumePath = filepath.Join(t.TempDir(), "start-volume")
 	if err := os.WriteFile(s.startVolumePath, []byte("71"), 0o644); err != nil {
 		t.Fatal(err)
@@ -238,16 +243,39 @@ func TestStartVolumeStandsDownForAWokenPresetRecall(t *testing.T) {
 	playSent := s.ensureBoxReadyForNewPlay(context.Background(), nowPlayingSnapshot{Source: "STANDBY"}, radioTarget)
 	box.play(nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", ItemName: "Preset 2", Location: "new-loc", PlayStatus: "PLAY_STATE"})
 	playSent(true)
-	waitForLevel(t, box, 12)
+	waitForLevel(t, box, 71)
 	time.Sleep(s.startVolumeTimes().watchFor + startVolumeApplyDelay + 300*time.Millisecond)
 	if n := startWrites.Load(); n != 0 {
-		t.Fatalf("the start level was written %d times over a woken preset recall, want never", n)
+		t.Fatalf("the power-on watch wrote the start level %d times over a woken preset recall, want never", n)
 	}
-	box.mu.Lock()
-	lvl := box.level
-	box.mu.Unlock()
-	if lvl != 12 {
-		t.Fatalf("level %d after the recall, want the user's 12", lvl)
+	var levels []int
+	for _, w := range box.levelWrites() {
+		if w != 0 { // the wake's own mute
+			levels = append(levels, w)
+		}
+	}
+	if len(levels) != 1 || levels[0] != 71 {
+		t.Fatalf("level writes after the mute = %v, want the start level once", levels)
+	}
+}
+
+// Without a start volume the woken play keeps the level the speaker was
+// switched off at, as before.
+func TestAWokenPresetRecallWithoutAStartVolumeKeepsTheLevel(t *testing.T) {
+	t.Parallel()
+	box := &fakeWakingBox{level: 12}
+	s := newWakingServer(t, box)
+	s.noteAwakeLevel(12)
+	s.startVolumePath = filepath.Join(t.TempDir(), "start-volume") // absent: off
+
+	playSent := s.ensureBoxReadyForNewPlay(context.Background(), nowPlayingSnapshot{Source: "STANDBY"}, radioTarget)
+	box.play(nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", ItemName: "Preset 2", Location: "new-loc", PlayStatus: "PLAY_STATE"})
+	playSent(true)
+	waitForLevel(t, box, 12)
+	for _, w := range box.levelWrites() {
+		if w != 0 && w != 12 {
+			t.Fatalf("level writes %v, want only the mute and the level before standby", box.levelWrites())
+		}
 	}
 }
 
