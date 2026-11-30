@@ -14,6 +14,7 @@ import (
 	"html"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -330,7 +331,50 @@ func (s *Server) withStationName(body []byte) []byte {
 	if lp := s.play.current(); lp != nil {
 		url, title = lp.boxURL, lp.title
 	}
-	return annotateStationName(body, url, title)
+	return s.withSpotifyContextName(annotateStationName(body, url, title))
+}
+
+// withSpotifyContextName names the playlist, album or artist list a Spotify
+// session plays when the session was started or switched in the Spotify app
+// (#2179).
+//
+// A key press points the speaker at the key's own stream with the key's name
+// as its title, so the apps showed "Playlist: <name>". A session the Spotify
+// app starts, or a playlist switched or a song skipped there, is pushed by the
+// engine's activation hook onto the slot-less stream under the fixed title
+// "Spotify", and that is all the speaker ever reported: the apps showed
+// "Playlist: Spotify" while the very same playlist saved to a key got its real
+// name. The agent already names that context for Recently played, from a key
+// holding the same playlist, else from Spotify's own lookup
+// (recentSpotifyPlaylistCard), so the empty <stationName> of the slot-less
+// stream gets the name of the open Spotify card. Only a card the engine's
+// context confirmed (spotifyCtx) and that has a real name: a session without a
+// playlist keeps the plain "Spotify".
+func (s *Server) withSpotifyContextName(body []byte) []byte {
+	m := nowPlayingLocationRe.FindSubmatch(body)
+	if m == nil {
+		return body
+	}
+	loc := html.UnescapeString(string(m[1]))
+	if !isSlotlessSpotifyStreamURL(loc) {
+		return body
+	}
+	s.recentMu.Lock()
+	c := s.recentSpotifyCard
+	s.recentMu.Unlock()
+	if c.spotifyCtx == "" || c.key == recentSpotifySessionKey ||
+		strings.TrimSpace(c.name) == "" || c.name == recentSpotifySessionName {
+		return body
+	}
+	return annotateStationName(body, loc, c.name)
+}
+
+// isSlotlessSpotifyStreamURL reports whether a box location is the slot-less
+// Spotify stream (boxurl.SpotifyDefault), the one only the Spotify app's own
+// starts, switches and skips are pushed onto. A key's stream carries its slot.
+func isSlotlessSpotifyStreamURL(loc string) bool {
+	u, err := url.Parse(loc)
+	return err == nil && u.Path == "/spotify/stream.ogg"
 }
 
 var emptyStationNameRe = regexp.MustCompile(`<stationName\s*/>|<stationName>\s*</stationName>`)
