@@ -261,7 +261,7 @@ func (s *Server) pushSleepToGroup(notice bool) {
 // that armed it switches this one off. A speaker without a panel answers
 // {"shown":false}, still 200.
 func (s *Server) handleDisplaySleep(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -315,7 +315,7 @@ func (s *Server) handleKeyActions(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "key actions not configured", http.StatusServiceUnavailable)
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

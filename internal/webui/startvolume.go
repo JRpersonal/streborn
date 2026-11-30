@@ -186,7 +186,7 @@ func (s *Server) ownWakeForPlay() string {
 // GET  -> {supported: true, volume: N}  (0 = off)
 // POST {"volume": N}                     (0 or absent = off, 1..100 = level)
 func (s *Server) handleStartVolume(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

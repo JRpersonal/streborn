@@ -431,7 +431,7 @@ func (s *Server) streamUploadedELF(w http.ResponseWriter, r *http.Request, logge
 	if !requireMethod(w, r, http.MethodPost) {
 		return "", 0, false
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		s.refuseNonLAN(w, r, what)
 		return "", 0, false
 	}

@@ -335,19 +335,19 @@ func (s *Server) handleFavorites(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, loadFavorites())
 	case http.MethodDelete:
-		if !isLocalLAN(r.RemoteAddr) {
+		if !isLocalRequest(r) {
 			http.Error(w, "only allowed from LAN", http.StatusForbidden)
 			return
 		}
 		s.deleteFavorite(w, r)
 	case http.MethodPost:
-		if !isLocalLAN(r.RemoteAddr) {
+		if !isLocalRequest(r) {
 			http.Error(w, "only allowed from LAN", http.StatusForbidden)
 			return
 		}
 		s.addFavorite(w, r)
 	case http.MethodPut:
-		if !isLocalLAN(r.RemoteAddr) {
+		if !isLocalRequest(r) {
 			http.Error(w, "only allowed from LAN", http.StatusForbidden)
 			return
 		}

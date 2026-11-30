@@ -624,7 +624,7 @@ func (s *Server) handleAgentEnableSSH(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "enable-ssh only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -682,7 +682,7 @@ func (s *Server) handleAgentUpdate(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		s.refuseNonLAN(w, r, "agent-update")
 		return
 	}
@@ -1354,7 +1354,7 @@ func (s *Server) handleRemoveConflictingMod(w http.ResponseWriter, r *http.Reque
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -1927,7 +1927,7 @@ func (s *Server) handleAgentSidecar(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		s.refuseNonLAN(w, r, "sidecar")
 		return
 	}

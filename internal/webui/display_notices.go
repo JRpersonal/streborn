@@ -18,7 +18,7 @@ import (
 // setting); POST or PUT {"enabled":bool} persists it. On by default. Same
 // shape as /api/box/display-splash, its own flag file.
 func (s *Server) handleDisplayNotices(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -56,7 +56,7 @@ func (s *Server) handleDisplayNotices(w http.ResponseWriter, r *http.Request) {
 // draw on answers {"shown":false,"reason":"no display"}, still 200: that is
 // an answer, not a failure.
 func (s *Server) handleIdentify(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

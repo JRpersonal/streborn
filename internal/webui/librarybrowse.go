@@ -362,7 +362,7 @@ func (s *Server) handleLibraryLocate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "GET only", http.StatusMethodNotAllowed)
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "LAN only", http.StatusForbidden)
 		return
 	}

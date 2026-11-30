@@ -33,7 +33,7 @@ func (s *Server) handleTitleSwap(w http.ResponseWriter, r *http.Request) {
 			"swapped":  s.streamProxy.TitleSwapped(""),
 		})
 	case http.MethodPost:
-		if !isLocalLAN(r.RemoteAddr) {
+		if !isLocalRequest(r) {
 			http.Error(w, "only allowed from LAN", http.StatusForbidden)
 			return
 		}

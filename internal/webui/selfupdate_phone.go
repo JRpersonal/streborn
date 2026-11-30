@@ -101,7 +101,7 @@ func selfUpdateCORS(w http.ResponseWriter, r *http.Request) bool {
 	if origin != "" && allowedCORSOrigins[origin] {
 		return false // the desktop app keeps its general grant
 	}
-	ok := selfUpdateOriginAllowed(origin) && isLocalLAN(r.RemoteAddr)
+	ok := selfUpdateOriginAllowed(origin) && isLocalRequest(r)
 	if ok {
 		h := w.Header()
 		h.Set("Access-Control-Allow-Origin", origin)

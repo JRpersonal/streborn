@@ -15,7 +15,7 @@ import (
 // so the app shows the setting); POST {"enabled":bool} persists it. On by
 // default.
 func (s *Server) handleDisplaySplash(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

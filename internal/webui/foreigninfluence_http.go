@@ -24,7 +24,7 @@ func (s *Server) handleForeignInfluence(w http.ResponseWriter, r *http.Request) 
 			"summary":  foreignSummary(findings),
 		})
 	case http.MethodPost:
-		if !isLocalLAN(r.RemoteAddr) {
+		if !isLocalRequest(r) {
 			http.Error(w, "undo only allowed from LAN", http.StatusForbidden)
 			return
 		}

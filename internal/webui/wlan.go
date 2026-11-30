@@ -69,7 +69,7 @@ func (s *Server) handleBoxWLANScan(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodGet) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "wlan scan only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -96,7 +96,7 @@ func (s *Server) handleBoxWLAN(w http.ResponseWriter, r *http.Request) {
 		s.handleBoxWLANClear(w, r)
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "wlan switch only allowed from LAN", http.StatusForbidden)
 		return
 	}

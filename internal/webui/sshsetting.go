@@ -78,7 +78,7 @@ func currentSSHState() sshState {
 // handleAgentSSH reports the state on GET and sets STR's marker on POST.
 // LAN-only, like every other administrative endpoint here.
 func (s *Server) handleAgentSSH(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "ssh settings only allowed from LAN", http.StatusForbidden)
 		return
 	}
