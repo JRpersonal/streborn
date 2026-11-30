@@ -76,6 +76,23 @@ describe('keySlots', () => {
     expect(keySlots(presets, '').some((k) => k.here)).toBe(false);
   });
 
+  // #1587: a filled key is named by what it plays, like a Spotify key.
+  it('tells a station, a library key and a native service key apart', () => {
+    const mixed = [
+      { slot: 1, name: 'BBC Radio 1', type: 'radio' },
+      { slot: 2, name: 'Old station', type: '' },
+      { slot: 3, name: 'Discover Weekly', type: 'spotify', uri: PLAYLIST },
+      { slot: 4, name: 'Kind of Blue', type: 'queue', items: [{ url: 'http://192.0.2.10/a.mp3' }] },
+      { slot: 5, name: 'So What', type: 'radio', source: 'NAS' },
+      { slot: 6, name: 'Pandora mix', type: 'native' },
+    ];
+    const s = keySlots(mixed, '');
+    expect(s.map((k) => [k.radio, k.library, k.spotify])).toEqual([
+      [true, false, false], [true, false, false], [false, false, true],
+      [false, true, false], [false, true, false], [false, false, false],
+    ]);
+  });
+
   // #1587: a speaker that keeps the second row offers all twelve keys; slots
   // 7 to 12 are keys 1 to 6 pressed twice.
   it('lists twelve keys on a speaker with two rows, each with its row', () => {

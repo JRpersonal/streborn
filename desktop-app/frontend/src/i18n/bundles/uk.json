@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "Замінить {{current}}.",
   "ui2.spotify.alreadyOnKey": "Це вже на кнопці {{n}} колонки {{name}}.",
   "ui2.spotify.pickKey": "Спочатку вибери кнопку.",
-  "ui2.spotify.saveBtn": "Поставити на кнопку {{n}} колонки {{name}}",
+  "ui2.spotify.saveBtn": "На кнопку {{n}}",
   "ui2.spotify.saveBtnNoKey": "Поставити на кнопку",
   "ui2.spotify.saving": "Збереження на {{name}}…",
   "ui2.spotify.saved": "Готово: кнопка {{n}} колонки {{name}} тепер грає {{title}}.",

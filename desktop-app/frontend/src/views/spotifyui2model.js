@@ -6,7 +6,7 @@
 // The answers come from the same reads the Music view uses (the speaker's
 // now-playing and the agent's /spotify/info), nothing new is asked.
 
-import { spotifySaveContextURI } from '../utils.js';
+import { isLibraryPreset, spotifySaveContextURI } from '../utils.js';
 import { ROW_SIZE, slotRow } from '../presetrows.js';
 import { spotifyAccountName } from '../spotifyaccountlabel.js';
 import { refusalFromReply } from '../spotifyrefused.js';
@@ -62,6 +62,11 @@ export function keySlots(presets, uri, rows = 1) {
       name,
       empty: !p || !name,
       spotify: !!p && p.type === 'spotify',
+      // What a filled key plays, so the view names it the way it names
+      // Spotify (#1587): a music-library track, album or folder, or a station.
+      // A native service key (Pandora and the like) is neither.
+      library: !!p && p.type !== 'spotify' && isLibraryPreset(p),
+      radio: !!p && (!p.type || p.type === 'radio') && !isLibraryPreset(p),
       here: !!uri && !!p && p.type === 'spotify' && p.uri === uri,
     });
   }

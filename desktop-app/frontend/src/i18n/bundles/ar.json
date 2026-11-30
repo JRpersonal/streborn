@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "يحلّ محل {{current}}.",
   "ui2.spotify.alreadyOnKey": "هذا موجود بالفعل على الزر {{n}} في {{name}}.",
   "ui2.spotify.pickKey": "اختر زرًا أولًا.",
-  "ui2.spotify.saveBtn": "ضعه على الزر {{n}} في {{name}}",
+  "ui2.spotify.saveBtn": "ضع على الزر {{n}}",
   "ui2.spotify.saveBtnNoKey": "ضعه على زر",
   "ui2.spotify.saving": "جارٍ الحفظ على {{name}}…",
   "ui2.spotify.saved": "تم: الزر {{n}} في {{name}} يشغّل الآن {{title}}.",

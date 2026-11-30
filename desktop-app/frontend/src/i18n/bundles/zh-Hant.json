@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "會取代{{current}}。",
   "ui2.spotify.alreadyOnKey": "這已經在{{name}}的按鍵 {{n}}上了。",
   "ui2.spotify.pickKey": "請先選一個按鍵。",
-  "ui2.spotify.saveBtn": "放到{{name}}的按鍵 {{n}}",
+  "ui2.spotify.saveBtn": "存到預設鍵 {{n}}",
   "ui2.spotify.saveBtnNoKey": "放到按鍵",
   "ui2.spotify.saving": "正在存到{{name}}…",
   "ui2.spotify.saved": "完成：{{name}}的按鍵 {{n}}現在播放{{title}}。",
