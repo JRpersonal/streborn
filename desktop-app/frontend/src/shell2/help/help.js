@@ -73,7 +73,7 @@ export function helpModel({ appInfo, locale, faqUrl, logs, update } = {}) {
       // skipped a few updates (#1872). The footer's version number still
       // opens that version's page (releaseNotesURL).
       releaseNotes: `${repo}/releases`,
-      website: websiteURL(i),
+      website: websiteURL(i, loc),
       source: repo,
       privacy: privacyURL(loc),
       imprint: imprintURL(loc),

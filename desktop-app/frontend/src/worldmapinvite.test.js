@@ -33,10 +33,17 @@ describe('worldMapURL', () => {
   };
 
   it('builds the same link as the old main.js function for en, de and another locale', () => {
-    for (const loc of ['en', 'de', 'ja', 'zh-Hant']) expect(worldMapURL(loc), loc).toBe(old(loc));
+    for (const loc of ['en', 'de', 'ja']) expect(worldMapURL(loc), loc).toBe(old(loc));
     expect(worldMapURL('en')).toBe('https://st-reborn.de/?share&src=app#community');
     expect(worldMapURL('de')).toBe('https://st-reborn.de/de/?share&src=app#community');
     expect(worldMapURL('fr')).toBe('https://st-reborn.de/fr/?share&src=app#community');
+  });
+
+  // The old link put the app's code in the path: /zh-Hant/ and /it/ are no
+  // pages of the site.
+  it('uses the language path of the site, English where the site has none', () => {
+    expect(worldMapURL('zh-Hant')).toBe('https://st-reborn.de/zh-tw/?share&src=app#community');
+    expect(worldMapURL('it')).toBe('https://st-reborn.de/?share&src=app#community');
   });
 
   it('follows the app language when called without one, as main.js did', () => {
