@@ -163,7 +163,10 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 .phone-beta-pill { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px; border:1px solid var(--beta); color:var(--beta); font-size:9px; font-weight:700; letter-spacing:.4px; vertical-align:middle; white-space:nowrap; cursor:help; }
 .phone-beta-pill:empty { display:none; }
 .nowcard { padding:14px 16px; background:linear-gradient(180deg,var(--nowgrad1),var(--nowgrad2)); }
-.nowcard .now { display:block; color:var(--accent); font-weight:600; font-size:18px; line-height:1.25; }
+/* The station or stream name in Now Playing is in the normal text colour, bold:
+   the red accent read as an error there (#1587). Red stays for buttons,
+   selection and sliders. */
+.nowcard .now { display:block; color:var(--fg); font-weight:600; font-size:18px; line-height:1.25; }
 /* A long station or track name stops after two lines with "…" instead of
    stretching its card or tile (#1783); the element's title holds the full
    name. overflow-wrap breaks a name with no spaces, which line-clamp alone
@@ -559,10 +562,12 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .station .btn { flex:none; min-height:44px; padding:8px 12px; font-size:13px; text-align:center; }
 .station .btn.fill { flex:1 1 0; }
 /* The track that plays right now in a folder of the music library (#1874):
-   its title in the accent colour with three moving bars in front of it, so it
-   is found at a glance in a long folder and not told by colour alone. The bars
-   are a background, no asset; the reduced-motion rule further down stops them. */
-.station.now .sname { color:var(--accent); font-weight:600; }
+   its title in bold with three moving bars in front of it, so it is found at
+   a glance in a long folder and not told by colour alone. The title keeps the
+   normal text colour, like the name in Now Playing: red read as an error
+   (#1587). The bars are a background, no asset; the reduced-motion rule
+   further down stops them. */
+.station.now .sname { color:var(--fg); font-weight:600; }
 .station.now .sname small { font-weight:400; }
 .station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-right:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out infinite alternate; }
 @keyframes nowbars { to { background-size:3px 100%, 3px 40%, 3px 95%; } }
