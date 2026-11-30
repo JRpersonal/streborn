@@ -277,7 +277,7 @@ button.btn:active { background:var(--press); }
    40px target in the corner a thumb reaches for last, because the big target on
    this tile is the key itself: a mis-tap must play the station, not open an
    editor. */
-.preset .ren { position:absolute; top:0; inset-inline-end:0; width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:none; border:0; border-radius:10px; color:var(--muted); font-size:16px; line-height:1; cursor:pointer; padding:0; }
+.preset .ren { position:absolute; top:0; inset-inline-end:0; width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:none; border:0; border-radius:10px; color:var(--muted); font-size:16px; line-height:1; cursor:pointer; padding:0; }
 @media (hover:hover) { .preset .ren:hover { color:var(--fg); background:var(--hover); } }
 .preset.renaming { cursor:default; }
 /* The key inherits user-select:none from the tile above (it exists so a long
@@ -324,7 +324,7 @@ button.btn:active { background:var(--press); }
 .phtools { position:absolute; right:12px; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:4px; }
 /* Transfer (#1591): drawn like a segment of the switch beside it. Under 380px
    only the icon shows; the name stays for screen readers and the title. */
-.xferbtn { position:relative; min-width:44px; height:40px; padding:0; margin:0; background:none; border:0; color:var(--fg); font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent; }
+.xferbtn { position:relative; min-width:44px; height:44px; padding:0; margin:0; background:none; border:0; color:var(--fg); font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent; }
 .xferbtn .seg { display:flex; align-items:center; gap:5px; height:26px; box-sizing:border-box; padding:0 10px; white-space:nowrap; border:1px solid var(--line); border-radius:8px; background:var(--card2); }
 .xferbtn[aria-expanded="true"] .seg { background:color-mix(in srgb, var(--accent) 18%, var(--card2)); border-color:var(--accent); }
 .xferbtn:focus-visible { outline:none; }
@@ -344,7 +344,7 @@ button.btn:active { background:var(--press); }
 .pickhead { flex-wrap:wrap; margin-bottom:4px; }
 .pickhead > :first-child { flex:1 1 auto; min-width:0; margin:0; }
 .rowsw { display:inline-flex; flex:none; margin-left:auto; }
-.rowsw button { position:relative; min-width:44px; height:40px; padding:0; margin:0; background:none; border:0; color:var(--muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; -webkit-tap-highlight-color:transparent; }
+.rowsw button { position:relative; min-width:44px; height:44px; padding:0; margin:0; background:none; border:0; color:var(--muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; -webkit-tap-highlight-color:transparent; }
 .rowsw button .seg { display:block; flex:1; height:26px; line-height:24px; box-sizing:border-box; padding:0 10px; text-align:center; white-space:nowrap; border:1px solid var(--line); background:var(--card2); }
 .rowsw button:first-child .seg { border-radius:8px 0 0 8px; }
 .rowsw button:last-child .seg { border-radius:0 8px 8px 0; border-left:0; }
@@ -6728,6 +6728,8 @@ function renderSleep() {
   [].forEach.call(choices, function(b) {
     var on = !!sleepEndsAt && Number(b.getAttribute('data-min')) === sleepArmedMin;
     b.classList.toggle('armed', on);
+    // "15" alone did not say minutes.
+    if (T.alarmOffMin) b.textContent = T.alarmOffMin.replace('{n}', b.getAttribute('data-min'));
   });
   if (!sleepEndsAt) {
     sum.textContent = T.sleepSum;
@@ -6968,8 +6970,12 @@ function renderAlarms() {
         '<strong style="flex:none;white-space:nowrap">' + escapeHtml(alarmTimeLabel(a)) + '</strong> ' +
         '<span class="clamp2" style="min-width:0">' + escapeHtml(what) + '</span>' +
       '</button>' +
+      // The box itself stays 22px; the label around it is the 44px target a
+      // thumb hits, and names the alarm for a screen reader.
+      '<label style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;cursor:pointer">' +
       '<input type="checkbox" data-alarm-on="' + i + '"' + (a.enabled ? ' checked' : '') +
-        ' style="width:22px;height:22px;accent-color:var(--accent)">' +
+        ' aria-label="' + escapeHtml(T.alarm + ' ' + alarmTimeLabel(a) + ', ' + what) + '"' +
+        ' style="width:22px;height:22px;margin:0;accent-color:var(--accent)"></label>' +
     '</div>';
   }).join('') + alarmSkipHtml();
   wireAlarmSkip(list);
@@ -7039,7 +7045,7 @@ function alarmSkipHtml() {
       escapeHtml(alarmSkipLabel(iso)) +
       '<button type="button" data-skip-del="' + i + '" aria-label="' +
         escapeHtml(T.alarmSkipRemove + ' ' + alarmSkipLabel(iso)) +
-        '" style="min-height:36px;min-width:36px;padding:0;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer">&times;</button>' +
+        '" style="min-height:44px;min-width:44px;padding:0;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer">&times;</button>' +
     '</span>';
   }).join('');
   return '<div id="alarmSkip" style="margin-top:14px">' +
