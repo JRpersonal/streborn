@@ -85,7 +85,7 @@ func updateHTTPClient() *http.Client {
 		updateClient = &http.Client{
 			Timeout: 6 * time.Second,
 			Transport: &http.Transport{
-				Proxy:                 http.ProxyFromEnvironment,
+				Proxy:                 speakerProxy,
 				DialContext:           dialer.DialContext,
 				ForceAttemptHTTP2:     true,
 				MaxIdleConns:          2,
@@ -122,7 +122,7 @@ func updateDownloadHTTPClient() *http.Client {
 		updateDLClient = &http.Client{
 			// No total Timeout on purpose; see the doc comment above.
 			Transport: &http.Transport{
-				Proxy:                 http.ProxyFromEnvironment,
+				Proxy:                 speakerProxy,
 				DialContext:           dialer.DialContext,
 				ForceAttemptHTTP2:     true,
 				MaxIdleConns:          2,

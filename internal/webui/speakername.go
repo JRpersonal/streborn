@@ -222,7 +222,7 @@ func (s *Server) handleBoxNameRepair(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

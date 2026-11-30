@@ -269,7 +269,7 @@ func (s *Server) handleSpotifyCredential(w http.ResponseWriter, r *http.Request)
 	// closes the drive-by read (a browser on the LAN passes this check), but a
 	// reusable account credential should not be one middleware away from
 	// anyone who can route to the speaker.
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "spotify credential is LAN only", http.StatusForbidden)
 		return
 	}

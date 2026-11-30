@@ -369,7 +369,7 @@ func wlanClearState(r *http.Request) map[string]any {
 // {"reboot": false} to skip the restart that finishes the job. Refusals
 // answer 409 with {"status":"refused","code":...}.
 func (s *Server) handleBoxWLANClear(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "wlan clear only allowed from LAN", http.StatusForbidden)
 		return
 	}

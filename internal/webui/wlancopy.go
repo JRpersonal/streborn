@@ -193,7 +193,7 @@ func (s *Server) handleBoxWLANCopy(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPut) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "wlan copy only allowed from LAN", http.StatusForbidden)
 		return
 	}

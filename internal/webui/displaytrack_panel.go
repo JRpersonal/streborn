@@ -686,7 +686,7 @@ func parseClockHour12(body []byte) (hour12, ok bool) {
 // supported says STR draws on this speaker's panel (the setting does nothing
 // elsewhere); POST {enabled} persists it and redraws at once.
 func (s *Server) handleDisplayClock(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

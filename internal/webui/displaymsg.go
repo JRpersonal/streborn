@@ -493,7 +493,7 @@ func silentMP3(d time.Duration) []byte {
 //	POST {"preview":"no-internet"}    shows that message now (all guards but
 //	                                  the repeat limit apply)
 func (s *Server) handleDisplayMessages(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

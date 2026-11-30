@@ -858,7 +858,7 @@ func (s *Server) handleBoxWLANNetworks(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodGet, http.MethodDelete) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "wlan networks only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -912,7 +912,7 @@ func (s *Server) handleBoxWLANForgetOthers(w http.ResponseWriter, r *http.Reques
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "wlan forget only allowed from LAN", http.StatusForbidden)
 		return
 	}

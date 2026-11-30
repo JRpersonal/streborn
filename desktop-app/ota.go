@@ -1795,7 +1795,7 @@ func (a *App) streamPostBinary(host string, port int, path string, bin []byte) (
 	client := &http.Client{
 		// No total Timeout (see above); only connect and post-upload-reply are bounded.
 		Transport: &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
+			Proxy:                 speakerProxy,
 			DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			ResponseHeaderTimeout: 180 * time.Second,
 		},

@@ -144,7 +144,7 @@ func (s *Server) turnDownToMax(level, limit int) {
 // Setting a ceiling below the current level turns the speaker down at once,
 // so the setting does what it says the moment it is saved.
 func (s *Server) handleMaxVolume(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

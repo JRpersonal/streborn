@@ -137,9 +137,17 @@ Each boundary is covered in detail in
 - State-changing and diagnostic webui endpoints (agent OTA update,
   reboot, WLAN reconfigure, AirPlay toggle, debug state/probe) only
   accept requests from private LAN source addresses, or from an
-  address on one of the speaker's own subnets (`isLocalLAN`);
-  there is still no client authentication (see below), but these
-  endpoints are at least source-gated.
+  address on one of the speaker's own subnets (`isLocalLAN`), and only
+  when the request carries no proxy header (`Forwarded`,
+  `X-Forwarded-For`, `X-Real-IP`, `Via` and similar; `isLocalRequest`).
+  The second half exists because a reverse proxy on the LAN forwards
+  internet visitors from a LAN address (discussion #2168). A proxy that
+  adds none of those headers stays invisible, so publishing the agent
+  through one still needs a login or a VPN in front. There is still no
+  client authentication (see below), but these endpoints are at least
+  source-gated. The desktop app never sends speaker traffic through an
+  HTTP(S)_PROXY (`speakerProxy`), so a proxy set on the PC cannot get
+  the app refused.
 - A speaker that updates itself (the phone remote's "Software update",
   `/api/agent/self-update`) installs only what the release's
   `update.json` lists, and only when its Ed25519 signature verifies

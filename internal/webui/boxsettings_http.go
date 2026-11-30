@@ -538,7 +538,7 @@ func (s *Server) handleBoxReboot(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "reboot only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -560,7 +560,7 @@ func (s *Server) handleBoxReboot(w http.ResponseWriter, r *http.Request) {
 // supported=false. The value is read by BoseApp at boot, so a POST
 // rewrites the attribute and reboots, exactly like the iOS app.
 func (s *Server) handleBoxAirplayOpt(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -640,7 +640,7 @@ func (s *Server) handleBoxAirplayOpt(w http.ResponseWriter, r *http.Request) {
 // power-on resume: a real power press brings back the last stream unless the user
 // turns it off here.
 func (s *Server) handleResumeOnPowerOn(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}
@@ -711,7 +711,7 @@ func (s *Server) displayTrackActiveNow(ctx context.Context) (active bool, why st
 // the now-playing metadata on each ICY title change, which briefly re-buffers
 // the box, so it is the user's explicit choice.
 func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

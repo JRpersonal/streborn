@@ -750,7 +750,7 @@ func (s *Server) usbLibraryEntry(host string) (usbServerEntry, bool) {
 // the stick; nothing else on it is reachable (usbmedia, os.Root, audio and
 // cover names only).
 func (s *Server) handleUSB(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "LAN only", http.StatusForbidden)
 		return
 	}

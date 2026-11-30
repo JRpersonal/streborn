@@ -167,7 +167,7 @@ func (s *Server) handleStickStatus(w http.ResponseWriter, _ *http.Request) {
 // Used only for interactive diagnosis — the app itself does not call
 // this regularly. Limit per file: 8 KB so the response stays compact.
 func (s *Server) handleDebugState(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "debug only from LAN", http.StatusForbidden)
 		return
 	}
@@ -625,7 +625,7 @@ func xmlRootName(b []byte) string {
 //	method  HTTP method (default GET)
 //	body    request body, sent verbatim
 func (s *Server) handleDebugProbe(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "debug only from LAN", http.StatusForbidden)
 		return
 	}

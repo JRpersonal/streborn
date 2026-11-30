@@ -80,7 +80,7 @@ func (s *Server) handleAlarms(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "alarms not configured", http.StatusServiceUnavailable)
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

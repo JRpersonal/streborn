@@ -81,7 +81,7 @@ func fetchVerified(ctx context.Context, d verifiedDownload) (int64, error) {
 	// The transport lives for this one download: close its connections with
 	// it, or each download leaves an idle connection and its goroutines behind.
 	tr := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
+		Proxy:                 speakerProxy,
 		DialContext:           (&net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		TLSHandshakeTimeout:   15 * time.Second,
 		ResponseHeaderTimeout: d.headerWait,

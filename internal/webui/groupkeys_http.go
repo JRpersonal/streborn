@@ -22,7 +22,7 @@ func (s *Server) handleGroupKeys(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "group keys not configured", http.StatusServiceUnavailable)
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}

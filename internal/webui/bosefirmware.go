@@ -43,7 +43,7 @@ func (s *Server) handleBoseFirmware(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodGet, http.MethodPost) {
 		return
 	}
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		s.refuseNonLAN(w, r, "bose-firmware")
 		return
 	}

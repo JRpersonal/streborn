@@ -49,7 +49,7 @@ func (s *Server) standbyClock() *standbyclock.Keeper {
 }
 
 func (s *Server) handleStandbyClock(w http.ResponseWriter, r *http.Request) {
-	if !isLocalLAN(r.RemoteAddr) {
+	if !isLocalRequest(r) {
 		http.Error(w, "only allowed from LAN", http.StatusForbidden)
 		return
 	}
