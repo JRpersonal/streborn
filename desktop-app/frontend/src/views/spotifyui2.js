@@ -4,7 +4,7 @@
 // mounted (spotify.js asks shell2Mounted() before it calls in here), so the
 // current layout never sees them:
 //
-//   - "Put the playing playlist on a key": what the selected speaker plays from
+//   - "Save the playing playlist to a key": what the selected speaker plays from
 //     Spotify, its keys (six, or twelve behind the same Once | Twice switch the
 //     Radio view's keys have, #1110/#1587), and one named action that stores it through the
 //     same save path a long press on a key in the Music view takes

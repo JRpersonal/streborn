@@ -1,7 +1,7 @@
 // librarytree.js: playing a Library folder together with the folders below it
 // (#1682).
 //
-// "Play folder" and "Put folder on a key" were only there in a folder that
+// "Play folder" and "Save folder to a key" were only there in a folder that
 // holds tracks itself. An artist folder with one folder per album holds none,
 // so neither was on offer exactly where the owner wanted "everything by this
 // artist". Such a folder now plays the tracks of its sub-folders: each album

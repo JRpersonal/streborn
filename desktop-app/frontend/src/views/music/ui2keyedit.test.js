@@ -178,7 +178,7 @@ describe('the words', () => {
 });
 
 // "Find a station" and "Choose a favorite" open the one key editor (Speakers
-// > the speaker > Keys and alarms) on the key, instead of the Radio "Put on
+// > the speaker > Keys and alarms) on the key, instead of the Radio "Save to
 // key" picker with a key to start on.
 describe('find and favourites', () => {
   const body = src('./ui2keyedit.js');

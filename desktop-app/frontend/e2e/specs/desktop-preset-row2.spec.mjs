@@ -81,7 +81,7 @@ test.describe('a speaker with the second row of keys', () => {
     await expect(twiceTab(page)).toHaveAccessibleName(new RegExp(en('preset.row2.tabPlayingName')));
   });
 
-  test('"Put on key" switches rows and puts a station on Key 2 · 2×', async ({ app, mock }) => {
+  test('"Save to key" switches rows and puts a station on Key 2 · 2×', async ({ app, mock }) => {
     const { page } = app;
     await page.locator('#topBtn').click();
     const row = page.locator('#searchResults .result-row').first();
@@ -198,7 +198,7 @@ test.describe('an empty second row', () => {
 test.describe('a speaker whose agent predates the second row', () => {
   test.use({ scenario: { boxPatches: { livingRoom: { presetRows: '' } } } });
 
-  test('shows the classic grid: no tabs, no explainer, no switch in "Put on key"', async ({ app }) => {
+  test('shows the classic grid: no tabs, no explainer, no switch in "Save to key"', async ({ app }) => {
     const { page } = app;
     await expect(names(page)).toHaveText(PRESETS.map((p) => p.name));
     await expect(page.locator('#presetRowTabs')).toBeHidden();

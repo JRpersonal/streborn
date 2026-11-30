@@ -98,8 +98,8 @@ describe('the playing track on the phone remote', () => {
     expect(phoneFn('browseMarkRow')).toContain("row.classList.toggle('now', on);");
   });
 
-  it('styles the row from the accent colour, with no asset', () => {
-    expect(phone).toContain('.station.now .sname { color:var(--accent); font-weight:600; }');
+  it('styles the row in bold text colour with bars, no red and no asset (#1587)', () => {
+    expect(phone).toContain('.station.now .sname { color:var(--fg); font-weight:600; }');
     const at = phone.indexOf('.station.now .sname::before {');
     const rule = phone.slice(at, phone.indexOf('}', at));
     expect(rule).toContain('linear-gradient(currentColor,currentColor)');

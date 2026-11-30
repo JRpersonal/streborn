@@ -9,7 +9,7 @@
 //   - the keys of the speaker on the left (both rows on a speaker that keeps a
 //     second one), one of them chosen, with what it holds and what a save
 //     would replace;
-//   - "Put what's playing on key N" under them, for every source the speaker
+//   - "Save what's playing to key N" under them, for every source the speaker
 //     agent can keep: a station or a library song or folder through the agent's
 //     own record of the play (POST /api/box/save-playing), Spotify and Pandora
 //     or iHeartRadio through their own saves (the agent answers 422 for those);
@@ -19,7 +19,7 @@
 //     lately).
 //
 // Every outcome is said in the editor's own line, named with the key and the
-// speaker (docs/UI-2.0.md rules 1 to 3): "putting it on key 3" while it is out,
+// speaker (docs/UI-2.0.md rules 1 to 3): "saving it to key 3" while it is out,
 // done only after the speaker's preset list read back holds it, the agent's
 // 409 already-on-slot as the note plus "Move it to key 3" right there (no
 // dialog), and a 422 in plain words. Nothing here is a toast.

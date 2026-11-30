@@ -115,7 +115,7 @@ test.describe('UI 2.0 Library', () => {
     await expect(lib(page).locator('.lib2-target')).toContainText(LR.friendlyName);
     const play = track(page, BLUE).locator('.lib2-play');
     await expect(play).toHaveAccessibleName(en('ui2.library.playTrackOn', { title: BLUE.title, name: LR.friendlyName }));
-    // The preview's one "Put on key" control: a "+" whose name and tooltip say it, then what and where (#1587).
+    // The preview's one "Save to key" control: a "+" whose name and tooltip say it, then what and where (#1587).
     await expect(track(page, BLUE).locator('.lib2-key')).toHaveAccessibleName(en('ui2.radio.putOnKeyName', { name: BLUE.title, speaker: LR.friendlyName }));
     await expect(track(page, BLUE).locator('.lib2-key')).toHaveAttribute('title', en('ui2.radio.putOnKeyName', { name: BLUE.title, speaker: LR.friendlyName }));
     await expect(track(page, BLUE).locator('.lib2-key')).toHaveText('');

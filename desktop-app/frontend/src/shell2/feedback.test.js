@@ -50,7 +50,7 @@ describe('key verdicts', () => {
   });
 
   it('says confirmed only after the read-back, naming key and speaker', () => {
-    expect(keySavingVerdict(3, 'Kitchen')).toEqual({ kind: 'busy', text: 'Putting it on key 3 of Kitchen...' });
+    expect(keySavingVerdict(3, 'Kitchen')).toEqual({ kind: 'busy', text: 'Saving it to key 3 of Kitchen...' });
     expect(keyVerdict(3, 'Kitchen', true)).toEqual({ kind: 'ok', text: 'On key 3 of Kitchen. The speaker confirmed it.' });
     const not = keyVerdict(3, 'Kitchen', false);
     expect(not.kind).toBe('warn');

@@ -109,8 +109,8 @@ test.describe('UI 2.0 Radio', () => {
       const r = row(page, ROCK.name);
       await expect(r.locator('[data-act="play"]')).toHaveAttribute('aria-label', `Play ${ROCK.name} on ${LR.friendlyName}`);
       await expect(r.locator('[data-act="fav"]')).toHaveAttribute('aria-label', `Add ${ROCK.name} to favorites`);
-      await expect(r.locator('[data-act="key"]')).toHaveAttribute('aria-label', `Put on key: ${ROCK.name} on ${LR.friendlyName}`);
-      await expect(r.locator('[data-act="key"]')).toHaveAttribute('title', `Put on key: ${ROCK.name} on ${LR.friendlyName}`);
+      await expect(r.locator('[data-act="key"]')).toHaveAttribute('aria-label', `Save to key: ${ROCK.name} on ${LR.friendlyName}`);
+      await expect(r.locator('[data-act="key"]')).toHaveAttribute('title', `Save to key: ${ROCK.name} on ${LR.friendlyName}`);
       await expect(r.locator('[data-act="key"]')).toHaveText('');
       if (process.env.SHOOT_DIR) await page.locator('#ui2RadioPanel').screenshot({ path: `${process.env.SHOOT_DIR}/ui2-radio-plus.png`, animations: 'disabled' });
       // The search field is part of Discover, on the tab row right over the
@@ -216,7 +216,7 @@ test.describe('UI 2.0 Radio', () => {
     });
   });
 
-  test.describe('Put on key', () => {
+  test.describe('Save to key', () => {
     test('9. the picker names the speaker and every key; done only after the speaker read back', async ({ app, mock }) => {
       const { page } = app;
       await openTopList(page);
@@ -225,7 +225,7 @@ test.describe('UI 2.0 Radio', () => {
       await r.locator('[data-act="key"]').click();
       const modal = page.locator('#pickModal');
       await expect(modal).toBeVisible();
-      await expect(page.locator('#pickTitle')).toHaveText(`Put ${JAZZ.name} on a key of ${LR.friendlyName}`);
+      await expect(page.locator('#pickTitle')).toHaveText(`Save ${JAZZ.name} to a key of ${LR.friendlyName}`);
       await expect(page.locator('#pickSub')).toHaveText(`Choose one of the six keys on ${LR.friendlyName}.`);
       const slot3 = page.locator('#pickGrid .pick-slot').nth(2);
       await expect(slot3).toHaveAttribute('aria-label', `Key 3 on ${LR.friendlyName}, now NPR News`);
@@ -247,7 +247,7 @@ test.describe('UI 2.0 Radio', () => {
       const dialog = page.locator('#pickModal .modal-content');
       await expect(dialog).toHaveAttribute('role', 'dialog');
       await expect(dialog).toHaveAttribute('aria-modal', 'true');
-      await expect(page.getByRole('dialog', { name: `Put ${JAZZ.name} on a key of ${LR.friendlyName}` })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: `Save ${JAZZ.name} to a key of ${LR.friendlyName}` })).toBeVisible();
       const slots = page.locator('#pickGrid .pick-slot');
       await expect(slots.first()).toBeFocused();
       // Tab stays inside: six keys, Cancel and the chosen Once | Twice tab of
