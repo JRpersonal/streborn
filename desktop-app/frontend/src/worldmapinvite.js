@@ -15,6 +15,7 @@
 // arrive.
 
 import { getLocale } from './i18n/index.js';
+import { siteLang } from './shareRegistry.js';
 
 // pinPromptKey returns the i18n key for the prompt line given the rescued-speaker
 // count, and whether that line needs the count interpolated.
@@ -42,7 +43,9 @@ export function worldMapURL(locale) {
   if (loc === undefined) {
     try { loc = getLocale(); } catch { /* default en */ }
   }
-  loc = loc || 'en';
-  const prefix = loc === 'en' ? '' : '/' + loc;
+  // The site's own code for the language (zh-Hant is /zh-tw/), English for a
+  // language the site does not have: /it/ would be a dead page.
+  const site = siteLang(loc || 'en');
+  const prefix = site === 'en' ? '' : '/' + site;
   return 'https://st-reborn.de' + prefix + '/?share&src=app#community';
 }

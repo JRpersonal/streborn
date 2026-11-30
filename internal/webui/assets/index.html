@@ -1185,12 +1185,12 @@ html.ui2 .tabbar button .ti { display:none; }
 <div class="card ui2-only" id="u2About">
 <div class="label" id="u2lAbout">About ST Reborn</div>
 <div class="sum" id="u2Ver" style="margin:0 0 8px"></div>
-<div class="u2-links"><a href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a><a id="u2Privacy" href="https://st-reborn.de/privacy/" target="_blank" rel="noopener">Privacy</a><a id="u2Imprint" href="https://st-reborn.de/imprint/" target="_blank" rel="noopener">Imprint</a></div>
+<div class="u2-links"><a class="u2Site" href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a><a id="u2Privacy" href="https://st-reborn.de/privacy/" target="_blank" rel="noopener">Privacy</a><a id="u2Imprint" href="https://st-reborn.de/imprint/" target="_blank" rel="noopener">Imprint</a></div>
 </div>
 
 <footer>
 <span class="u2-brand ui2-only">ST <span>Reborn</span></span>
-<a class="web" href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a>
+<a class="web u2Site" href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a>
 <span class="love" id="lblMadeWith">Made with &#9829; in Germany</span>
 <span class="ver" id="ver"></span>
 <span class="tm" id="lblTrademark">Bose and SoundTouch are registered trademarks of Bose Corporation in the United States and other countries. ST Reborn is an independent community project and is not affiliated with, endorsed by or sponsored by Bose Corporation.</span>
@@ -5073,8 +5073,16 @@ function ui2ApplyI18n() {
   // The donate card states a fact instead of asking.
   set('lblSupport', T.supportLead);
   var lang = document.documentElement.lang || 'en';
+  // The site's own path for the language: zh-Hant lives under /zh-tw/, and a
+  // language the site does not have opens the English root (desktop app:
+  // shareRegistry.js siteLang).
+  var siteL = lang === 'zh-Hant' ? 'zh-tw' : lang;
+  if (['en','de','fr','es','ja','uk','nl','pl','lt','lv','tr','ar','zh-tw','zh-cn','ko','hi','sv','no','da','fi'].indexOf(siteL) < 0) siteL = 'en';
+  var sitePath = siteL === 'en' ? '' : '/' + siteL;
   var wm = document.getElementById('u2WorldMap');
-  if (wm) wm.href = 'https://st-reborn.de' + (lang === 'en' ? '' : '/' + lang) + '/?share&src=app#community';
+  if (wm) wm.href = 'https://st-reborn.de' + sitePath + '/?share&src=app#community';
+  var siteLinks = document.querySelectorAll('a.u2Site');
+  for (var si = 0; si < siteLinks.length; si++) siteLinks[si].href = 'https://st-reborn.de' + (sitePath ? sitePath + '/' : '');
   var pv = document.getElementById('u2Privacy');
   if (pv) pv.href = lang === 'de' ? 'https://st-reborn.de/de/datenschutz/' : 'https://st-reborn.de/privacy/';
   var im = document.getElementById('u2Imprint');

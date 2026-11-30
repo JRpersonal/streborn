@@ -170,6 +170,11 @@ describe('About links', () => {
     expect(releaseNotesURL({ version: 'v1.2.1-2-gdeadbee' })).toBe('https://github.com/JRpersonal/streborn/releases');
     expect(repoURL('https://example.org/x/')).toBe('https://example.org/x');
     expect(websiteURL({})).toBe('https://st-reborn.de');
+    // The project site opens in the app's language (mail 2026-11-30).
+    expect(websiteURL({ websiteUrl: 'https://st-reborn.de' }, 'de')).toBe('https://st-reborn.de/de/');
+    expect(websiteURL({}, 'zh-Hant')).toBe('https://st-reborn.de/zh-tw/');
+    expect(websiteURL({}, 'it')).toBe('https://st-reborn.de');
+    expect(websiteURL({ websiteUrl: 'https://example.org' }, 'de')).toBe('https://example.org');
   });
 
   it('opens the releases list from "What is new", so earlier versions are one scroll away (#1872)', () => {

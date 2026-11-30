@@ -5,6 +5,8 @@
 // the same build: renderFooter calls releaseNotesURL too, with identical
 // output. Pure: no DOM, no state, nothing at import.
 
+import { siteLang } from '../../shareRegistry.js';
+
 export const DEFAULT_REPO = 'https://github.com/JRpersonal/streborn';
 const SITE = 'https://st-reborn.de';
 
@@ -36,6 +38,11 @@ export function imprintURL(locale) {
 }
 
 // websiteURL is the site AppInfo names, the project site when it names none.
-export function websiteURL(info) {
-  return (info && info.websiteUrl) || SITE;
+// The project site opens on its start page in the app's language (/de/,
+// /zh-tw/), English for a language the site does not have.
+export function websiteURL(info, locale) {
+  const url = (info && info.websiteUrl) || SITE;
+  if (url.replace(/\/+$/, '') !== SITE) return url;
+  const site = siteLang(locale || 'en');
+  return site === 'en' ? SITE : `${SITE}/${site}/`;
 }
