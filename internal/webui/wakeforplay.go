@@ -56,6 +56,7 @@ func (s *Server) WakeSilentlyForPlay(ctx context.Context) (restore func()) {
 	// a sleeping speaker reports after STR's own earlier mute; and the frames
 	// until the restore are not taken for its level (wakelevel.go).
 	in := s.wakeLevelInputsNow(ctx)
+	in.forPlay = true
 	s.groupWake.begin()
 	wakeCtx, wakeCancel := context.WithTimeout(ctx, quietWakeWakeBudget)
 	muteDone := s.setVolumeOnFirstLife(wakeCtx, 0)

@@ -73,6 +73,7 @@ func (s *Server) ensureBoxReadyForNewPlay(ctx context.Context, before nowPlaying
 		gen = gate.ArmNewPlayGate(target, newPlayGateMaxHold)
 	}
 	in := s.wakeLevelInputsNow(ctx)
+	in.forPlay = true
 	s.newPlayLevel.arm()
 	// Same budget as ensureBoxReady, so a play out of standby takes no longer
 	// than it did. The polling watcher is the backstop for a gabbo frame that
@@ -336,7 +337,9 @@ func (s *Server) newPlayRestoreTimes() newPlayRestoreTiming {
 // the firmware resumed, so the level does not come back over the tail of the
 // old station. A level that is no longer 0 was set by someone else meanwhile
 // (the user's volume key) and is left as it is. The start volume is not one of
-// them: it stands down for a wake like this one (startvolume.go, #1774).
+// them: its power-on watch stands down for a wake like this one
+// (startvolume.go, #1774), and a configured start volume is instead the level
+// this restore puts back, in its one write (wakeRestoreTarget, #2181).
 //
 // The level put back is never 0 (wakeRestoreTarget): when the level from
 // before standby is unknown it is the speaker's own power-on level, and a

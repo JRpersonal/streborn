@@ -35,6 +35,13 @@ import (
 //     of "the level my speaker starts at"), else to defaultWakeRestoreLevel.
 //   - A level that is no longer 0 when the restore runs was set by somebody
 //     since (the group volume, the volume key, the app) and is left as it is.
+//   - A wake for a play (forPlay) switches the speaker on as much as its power
+//     key does, so when the user configured a start volume that is the level
+//     it comes back to, ahead of everything above (#2181: an ST20 switched on
+//     by a song picked in the app came back at the 45 it was switched off
+//     at, not at its start volume 30). It is the wake's own single restore
+//     write; the start volume's power-on watch still stands down for such a
+//     wake, so the level never lands twice (#1774: 12, then 71).
 
 // wakeLevelInputs is what is known before a muted wake about the level the
 // speaker played at. 0 in a field means unknown.
@@ -47,6 +54,12 @@ type wakeLevelInputs struct {
 	// can report a level below the one it plays at (live ST10: read 5, resumed
 	// at 10), and it reports whatever was last written into it.
 	standby int
+	// forPlay marks a wake for a play the user started: a muted wake for a
+	// new play (a preset, station or library item picked in the app) or a
+	// silent wake for a Spotify hand-over. Such a wake switches the speaker
+	// on, so a configured start volume is the level it comes back to (#2181).
+	// A quiet wake for a group operation leaves it false.
+	forPlay bool
 }
 
 // defaultWakeRestoreLevel is the level a speaker STR muted for a wake comes
@@ -109,7 +122,10 @@ func (s *Server) wakeLevelInputsNow(ctx context.Context) wakeLevelInputs {
 // names where it came from for the log. powerOn is the first non-zero level
 // the speaker reported during the wake, 0 when none. Never 0.
 func (s *Server) wakeRestoreTarget(in wakeLevelInputs, powerOn int) (vol int, from string) {
+	start, startSet := s.startVolume()
 	switch {
+	case in.forPlay && startSet:
+		vol, from = start, "the start volume, the play switched the speaker on"
 	case in.remembered > 0:
 		vol, from = in.remembered, "the level before standby"
 	case powerOn > 0:
@@ -117,8 +133,8 @@ func (s *Server) wakeRestoreTarget(in wakeLevelInputs, powerOn int) (vol int, fr
 	case in.standby > 0:
 		vol, from = in.standby, "the level read in standby"
 	default:
-		if v, ok := s.startVolume(); ok {
-			vol, from = v, "the start volume"
+		if startSet {
+			vol, from = start, "the start volume"
 		} else {
 			vol, from = defaultWakeRestoreLevel, "the default level, nothing else was known"
 		}
