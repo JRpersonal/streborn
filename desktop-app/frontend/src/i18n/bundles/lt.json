@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "Pakeis {{current}}.",
   "ui2.spotify.alreadyOnKey": "Tai jau yra {{name}} mygtuke {{n}}.",
   "ui2.spotify.pickKey": "Pirmiausia pasirink mygtuką.",
-  "ui2.spotify.saveBtn": "Priskirti {{name}} mygtukui {{n}}",
+  "ui2.spotify.saveBtn": "Į mygtuką {{n}}",
   "ui2.spotify.saveBtnNoKey": "Priskirti mygtukui",
   "ui2.spotify.saving": "Išsaugoma {{name}}…",
   "ui2.spotify.saved": "Atlikta: {{name}} mygtukas {{n}} dabar groja {{title}}.",

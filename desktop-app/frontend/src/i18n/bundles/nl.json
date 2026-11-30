@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "Vervangt {{current}}.",
   "ui2.spotify.alreadyOnKey": "Dit staat al op toets {{n}} van {{name}}.",
   "ui2.spotify.pickKey": "Kies eerst een toets.",
-  "ui2.spotify.saveBtn": "Op toets {{n}} van {{name}} zetten",
+  "ui2.spotify.saveBtn": "Op toets {{n}} zetten",
   "ui2.spotify.saveBtnNoKey": "Op een toets zetten",
   "ui2.spotify.saving": "Opslaan op {{name}}…",
   "ui2.spotify.saved": "Klaar: toets {{n}} van {{name}} speelt nu {{title}}.",

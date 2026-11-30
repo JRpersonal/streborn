@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "{{current}} yerine geçer.",
   "ui2.spotify.alreadyOnKey": "Bu zaten {{name}} hoparlörünün {{n}} tuşunda.",
   "ui2.spotify.pickKey": "Önce bir tuş seç.",
-  "ui2.spotify.saveBtn": "{{name}} hoparlörünün {{n}} tuşuna koy",
+  "ui2.spotify.saveBtn": "{{n}} numaralı tuşa koy",
   "ui2.spotify.saveBtnNoKey": "Bir tuşa koy",
   "ui2.spotify.saving": "{{name}} üzerine kaydediliyor…",
   "ui2.spotify.saved": "Tamam: {{name}} hoparlörünün {{n}} tuşu artık {{title}} çalıyor.",

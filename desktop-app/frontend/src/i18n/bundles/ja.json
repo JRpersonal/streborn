@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "{{current}}を置き換えます。",
   "ui2.spotify.alreadyOnKey": "これはすでに{{name}}のキー {{n}}に登録されています。",
   "ui2.spotify.pickKey": "先にキーを選んでください。",
-  "ui2.spotify.saveBtn": "{{name}}のキー {{n}}に登録",
+  "ui2.spotify.saveBtn": "キー {{n}} に登録",
   "ui2.spotify.saveBtnNoKey": "キーに登録",
   "ui2.spotify.saving": "{{name}}に保存中…",
   "ui2.spotify.saved": "完了: {{name}}のキー {{n}}で{{title}}が再生されるようになりました。",

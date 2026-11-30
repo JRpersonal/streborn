@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "Aizstās {{current}}.",
   "ui2.spotify.alreadyOnKey": "Tas jau ir uz {{name}} pogas {{n}}.",
   "ui2.spotify.pickKey": "Vispirms izvēlies pogu.",
-  "ui2.spotify.saveBtn": "Likt uz {{name}} pogas {{n}}",
+  "ui2.spotify.saveBtn": "Uz pogu {{n}}",
   "ui2.spotify.saveBtnNoKey": "Likt uz pogas",
   "ui2.spotify.saving": "Saglabā uz {{name}}…",
   "ui2.spotify.saved": "Gatavs: {{name}} poga {{n}} tagad atskaņo {{title}}.",

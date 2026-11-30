@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "Ersetzt {{current}}.",
   "ui2.spotify.alreadyOnKey": "Das liegt schon auf Taste {{n}} von {{name}}.",
   "ui2.spotify.pickKey": "Wähle zuerst eine Taste.",
-  "ui2.spotify.saveBtn": "Auf Taste {{n}} von {{name}} legen",
+  "ui2.spotify.saveBtn": "Auf Taste {{n}} legen",
   "ui2.spotify.saveBtnNoKey": "Auf eine Taste legen",
   "ui2.spotify.saving": "Wird auf {{name}} gespeichert…",
   "ui2.spotify.saved": "Fertig: Taste {{n}} von {{name}} spielt jetzt {{title}}.",

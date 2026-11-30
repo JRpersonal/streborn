@@ -180,9 +180,9 @@ function keysHTML(m) {
   const canSave = !!pickedSlot && !pickedSlot.here && !m.busy;
   const btnText = m.busy
     ? t('ui2.spotify.saving', { name: m.name })
-    : (pickedSlot ? t('ui2.spotify.saveBtn', { n: keyNum(pickedSlot.slot, t), name: m.name }) : t('ui2.spotify.saveBtnNoKey'));
+    : (pickedSlot ? t('ui2.spotify.saveBtn', { n: keyNum(pickedSlot.slot, t) }) : t('ui2.spotify.saveBtnNoKey'));
   const keys = m.slots.filter((s) => s.row === m.row).map((s) => {
-    const sub = s.here ? t('ui2.spotify.keyHere') : (s.empty ? t('ui2.spotify.keyEmpty') : (s.spotify ? t('ui2.spotify.keySpotify') : t('ui2.spotify.keyOther')));
+    const sub = s.here ? t('ui2.spotify.keyHere') : (s.empty ? t('ui2.spotify.keyEmpty') : (s.spotify ? t('ui2.spotify.keySpotify') : (s.library ? t('recent.srcLibrary') : (s.radio ? t('recent.srcRadio') : t('ui2.spotify.keyOther')))));
     const name = s.empty ? '' : `<span class="sp2-key-name">${escapeHtml(s.name)}</span>`;
     return `<button type="button" class="sp2-key${s.slot === m.slot ? ' is-chosen' : ''}${s.here ? ' is-here' : ''}" data-slot="${s.slot}" aria-pressed="${s.slot === m.slot ? 'true' : 'false'}"${m.busy ? ' disabled' : ''}>
         ${sp2KeyNumHTML(s.slot)}

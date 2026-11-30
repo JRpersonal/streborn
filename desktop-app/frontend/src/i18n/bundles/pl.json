@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "Zastępuje {{current}}.",
   "ui2.spotify.alreadyOnKey": "To jest już na przycisku {{n}} głośnika {{name}}.",
   "ui2.spotify.pickKey": "Najpierw wybierz przycisk.",
-  "ui2.spotify.saveBtn": "Ustaw na przycisku {{n}} głośnika {{name}}",
+  "ui2.spotify.saveBtn": "Na przycisk {{n}}",
   "ui2.spotify.saveBtnNoKey": "Ustaw na przycisku",
   "ui2.spotify.saving": "Zapisywanie na {{name}}…",
   "ui2.spotify.saved": "Gotowe: przycisk {{n}} głośnika {{name}} odtwarza teraz {{title}}.",

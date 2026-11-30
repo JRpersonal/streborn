@@ -2234,7 +2234,7 @@
   "ui2.spotify.replaces": "Replaces {{current}}.",
   "ui2.spotify.alreadyOnKey": "This is already on key {{n}} of {{name}}.",
   "ui2.spotify.pickKey": "Choose a key first.",
-  "ui2.spotify.saveBtn": "Put on key {{n}} of {{name}}",
+  "ui2.spotify.saveBtn": "Put on key {{n}}",
   "ui2.spotify.saveBtnNoKey": "Put on a key",
   "ui2.spotify.saving": "Saving on {{name}}…",
   "ui2.spotify.saved": "Done: key {{n}} of {{name}} now plays {{title}}.",
