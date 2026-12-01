@@ -495,6 +495,60 @@ or an unreachable engine means the old toggle-and-skip staging, unchanged.
 The warm same-context fast path (pressing the playing preset again) still
 toggles and skips, because there the skip is the point.
 
+### Jumping inside a track (`seek.go`, fork `player/oggseek.go`, #2210)
+
+Until the fork's PR #14 the passthrough source refused every seek except a
+restart (`passthrough source cannot seek mid-stream`), so the seek bar and the
+15-second buttons in the Spotify app did nothing. A raw byte seek would split
+an Ogg page, which is why it was refused.
+
+The engine now places the jump on a page: it probes the header layout once
+(serial, first audio page, sample rate), estimates the byte offset at the
+track's average rate, takes the first checksum-valid page of the track's own
+serial with a known granule from there, and corrects the estimate by the time
+error up to six times (it stops within 750 ms). The jump is applied in
+`ReadBytes` at the next page boundary, and never before the three header
+pages are out, so the pipe carries whole pages and the headers once. A
+restart still serves the stream from byte 0, BOS included, so the drain reads
+it as a new track exactly as before. A start position given at load (a Connect
+transfer, an episode's resume point) is honoured the same way instead of
+starting the track from zero.
+
+The daemon re-asserts the state position before every resume. For a
+passthrough source that is the wall clock since the last report, while the
+source counts the bytes it has served, which run ahead by the drain's lead. As
+long as the source refused every jump, the re-assert was harmless. Once the
+source could jump, it threw the listener back by the whole lead whenever the
+engine resumed. A seek re-points the box, the re-attach resumes the engine,
+and that resume jumped from 133 s back to 123 s (live Portable 2026-12-01). So
+in passthrough mode `play()` re-asserts only a restart to zero. Only an
+explicit seek moves the stream.
+
+The drain sees only the granule jump, in the same logical stream. A page holds
+about a second of audio, so a step forward of more than three seconds or any
+step back is a seek (`seekJump`). On a jump `noteSeekJump`:
+
+- rebases the continuous timeline. Pacing counts audio produced, so a naive
+  two-minute jump forward held the drain for two minutes, and a jump back let
+  it race until the granule passed the old maximum;
+- measures the bitrate again from the page jumped to;
+- mid-track with a box attached: sends the unsent batch to the box first,
+  because it may carry a chain link's headers and the re-point below is
+  debounced, then re-points the box like an app skip, so the box drops its
+  buffer of the old position. Without that, the jump would be heard only after
+  the lead cap (about ten seconds).
+
+A jump on a track's first audio page is a start position at load. The box has
+nothing of that track yet, so only the timeline is rebased, and the log says
+`spotify: track starts at a position`. That line is also the thing to look
+for if a preset recall ever starts mid-track: the stale-position carry-over
+described in the staging section was harmless while the engine refused every
+seek, and would now be heard.
+
+A box that is not re-pointed (a second seek within the 5 s re-point debounce)
+receives the jump as a discontinuity inside its stream. libvorbis and FFmpeg
+decode that with a warning and no gap (checked on a real libvorbis file).
+
 ### Liked Songs from the remote's thumbs keys (`liked.go`, `webui/likekey.go`)
 
 Thumbs up while STR's Spotify plays saves the current song to the account's

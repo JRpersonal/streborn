@@ -36,7 +36,13 @@ type oggDrain struct {
 	// Bitrate measurement: body bytes and the highest granule (sample count at
 	// vorbisRate) seen since the current track's BOS. kbps = bytes*8 over the
 	// elapsed seconds. This is the real stream rate, not the configured nominal.
+	// After a seek both count from the page the engine jumped to: rateBase is
+	// that page's granule, so the rate is measured over the audio since.
 	trackBody, maxGran int64
+	rateBase           int64
+	// lastGran is the granule of the current track's previous audio page, the
+	// reference a seek is recognised against (seek.go).
+	lastGran int64
 	// pending batches pages so the box receives large chunks instead of one
 	// tiny chunk per page (see flushThreshold: small chunks leak box memory).
 	// pendingSince stamps the oldest byte in the batch, for the flush-age
@@ -266,7 +272,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		d.granOffset += d.maxGran // finished track extends the continuous timeline
 		d.hdr = append([]byte(nil), page...)
 		d.capturing = true
-		d.trackBody, d.maxGran = 0, 0
+		d.trackBody, d.maxGran, d.rateBase, d.lastGran = 0, 0, 0, 0
 		// A real track boundary ends any artificial chain link: the new
 		// track goes out under its own serial, unstamped, and a seam that
 		// was cut but not yet opened is simply dropped (the box then sees a
@@ -306,6 +312,12 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	case d.capturing:
 		d.hdr = append(d.hdr, page...)
 	}
+	if gran > 0 {
+		if seekJump(d.lastGran, gran) {
+			d.noteSeekJump(gran)
+		}
+		d.lastGran = gran
+	}
 	d.trackBody += bodyLen
 	// How much new audio this page adds to the current track. Granules are the
 	// track's own sample clock and restart per track, so the ADVANCE is what
@@ -316,8 +328,8 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	if gran > d.maxGran {
 		advance, d.maxGran = gran-d.maxGran, gran
 	}
-	if d.maxGran > vorbisRate { // at least one second streamed
-		kbps := int(d.trackBody * 8 * vorbisRate / (d.maxGran * 1000))
+	if streamed := d.maxGran - d.rateBase; streamed > vorbisRate { // at least one second streamed
+		kbps := int(d.trackBody * 8 * vorbisRate / (streamed * 1000))
 		m.mu.Lock()
 		m.actualKbps = kbps
 		m.mu.Unlock()
