@@ -29,6 +29,18 @@ type announceBox struct {
 	np      nowPlayingSnapshot
 	volume  int
 	soapErr map[string]string // SOAP action -> fault text answered once
+
+	// clipHangs keeps the finished clip in PLAY_STATE, as the Portable does.
+	clipHangs bool
+	// stopLag delays the effect of a transport Stop by that many reads; it
+	// then lands as INVALID_SOURCE whatever the speaker plays by then, the
+	// way the clip's teardown overwrote a resumed station live (2026-12-01).
+	stopLag  int
+	teardown int
+	// selectDrops makes that many /select calls fall off to INVALID_SOURCE
+	// on the next read.
+	selectDrops int
+	dropNext    bool
 }
 
 var currentURIRe = regexp.MustCompile(`<CurrentURI>([^<]*)</CurrentURI>`)
@@ -63,7 +75,7 @@ func (b *announceBox) handler() http.HandlerFunc {
 			b.np = nowPlayingSnapshot{Source: "UPNP", Location: uri, PlayStatus: "BUFFERING_STATE"}
 		case "Play":
 			b.record("play")
-			if strings.Contains(b.np.Location, "/announce/audio") {
+			if strings.Contains(b.np.Location, "/announce/audio") && !b.clipHangs {
 				// The clip is short: it has played to its end by the next read.
 				b.np.PlayStatus = "STOP_STATE"
 			} else {
@@ -71,7 +83,9 @@ func (b *announceBox) handler() http.HandlerFunc {
 			}
 		case "Stop":
 			b.record("stop")
-			if b.np.Source == "UPNP" {
+			if b.stopLag > 0 {
+				b.teardown = b.stopLag
+			} else if b.np.Source == "UPNP" {
 				b.np.PlayStatus = "STOP_STATE"
 			}
 		default:
@@ -84,6 +98,18 @@ func (b *announceBox) handler() http.HandlerFunc {
 func (b *announceBox) now(context.Context) nowPlayingSnapshot {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.teardown > 0 {
+		b.teardown--
+		if b.teardown == 0 {
+			b.record("teardown")
+			b.np = nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+		}
+	}
+	if b.dropNext {
+		b.dropNext = false
+		b.record("dropped")
+		b.np = nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+	}
 	return b.np
 }
 
@@ -134,6 +160,10 @@ func (b *announceBox) selectItem(_ context.Context, body string) error {
 	}
 	b.record("select:" + loc)
 	b.np = nowPlayingSnapshot{Source: nativeRadioSource, Location: loc, PlayStatus: "PLAY_STATE"}
+	if b.selectDrops > 0 {
+		b.selectDrops--
+		b.dropNext = true
+	}
 	return nil
 }
 
@@ -153,6 +183,8 @@ func fastAnnounceTiming() *announceTiming {
 		tail:        5 * time.Millisecond,
 		unknownWait: 50 * time.Millisecond,
 		wakeTimeout: 50 * time.Millisecond,
+		leaveWait:   50 * time.Millisecond,
+		verifyWait:  50 * time.Millisecond,
 	}
 }
 
@@ -216,6 +248,44 @@ func TestAnnounceResumesTheNativeStationThroughSelect(t *testing.T) {
 	}
 	if strings.Contains(b.seen(), "seturi:/station") {
 		t.Error("the relative station descriptor was pushed over UPnP")
+	}
+}
+
+// Live on a Portable (2026-12-01): the speaker sat on the finished clip, the
+// transport Stop took effect only after the /select of the radio station, and
+// its teardown left the speaker silent on INVALID_SOURCE. The station must be
+// selected only once the speaker has let go of the clip.
+func TestAnnounceResumesTheStationOnlyAfterTheClipIsReleased(t *testing.T) {
+	t.Parallel()
+	loc := nativeStationLocation()
+	b := &announceBox{volume: 35, clipHangs: true, stopLag: 3,
+		np: nowPlayingSnapshot{Source: nativeRadioSource, Location: loc, ItemName: "SWR3", PlayStatus: "PLAY_STATE"}}
+	s := newAnnounceServer(t, b)
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+	if got, want := b.seen(), "stop,teardown,setvolume:35,select:"+loc; !strings.HasSuffix(got, want) {
+		t.Errorf("speaker saw %q, want it to end with %q", got, want)
+	}
+	if np := b.now(t.Context()); np.Source != nativeRadioSource || np.PlayStatus != "PLAY_STATE" {
+		t.Errorf("speaker ended on %+v, want the station playing", np)
+	}
+}
+
+// A station the speaker takes and drops again right away is selected once
+// more, not reported as resumed while the speaker is silent.
+func TestAnnounceSelectsAStationThatFellOffAgain(t *testing.T) {
+	t.Parallel()
+	loc := nativeStationLocation()
+	b := &announceBox{volume: 35, selectDrops: 1,
+		np: nowPlayingSnapshot{Source: nativeRadioSource, Location: loc, ItemName: "SWR3", PlayStatus: "PLAY_STATE"}}
+	s := newAnnounceServer(t, b)
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+	if got, want := b.seen(), "select:"+loc+",dropped,select:"+loc; !strings.HasSuffix(got, want) {
+		t.Errorf("speaker saw %q, want it to end with %q", got, want)
+	}
+	if np := b.now(t.Context()); np.Source != nativeRadioSource || np.PlayStatus != "PLAY_STATE" {
+		t.Errorf("speaker ended on %+v, want the station playing", np)
 	}
 }
 
