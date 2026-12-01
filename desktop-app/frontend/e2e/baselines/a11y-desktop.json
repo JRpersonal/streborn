@@ -1,9 +1,5 @@
 {
   "contrast|old|box": {
-    "color-contrast": {
-      "count": 2,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks."
-    },
     "image-alt": {
       "count": 6,
       "note": "The six preset logos (.preset-body > img.preset-logo) carry no alt; the station name is the text right next to them, so the fix is alt=\"\" on the logo. Known, not fixed yet (no issue filed)."
@@ -14,20 +10,12 @@
     }
   },
   "contrast|old|library": {
-    "color-contrast": {
-      "count": 2,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks."
-    },
     "select-name": {
       "count": 2,
       "note": "Library: the speaker picker #libraryBoxSelect and the media server picker #libServerSelect have a visual caption but no programmatic label. Known, not fixed yet (no issue filed)."
     }
   },
   "contrast|old|settings": {
-    "color-contrast": {
-      "count": 2,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks."
-    },
     "label": {
       "count": 2,
       "note": "Settings: the volume and bass range inputs #boxVolume and #boxBass have no label or aria-label. Known, not fixed yet (no issue filed)."
@@ -39,12 +27,6 @@
     "target-size": {
       "count": 1,
       "note": "Settings: the rename toggle #boxNameToggle is 22 x 30 px with a neighbour too close, under the 24 px of WCAG 2.5.8. Known, not fixed yet (no issue filed)."
-    }
-  },
-  "contrast|old|setup": {
-    "color-contrast": {
-      "count": 2,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks."
     }
   },
   "contrast|ui2|box": {
@@ -93,8 +75,8 @@
   },
   "dark|old|box": {
     "color-contrast": {
-      "count": 3,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks; \"Check for app updates\" (#appUpdateCheckLink, #7a5300 on #1a1a1a, 2.54:1) in the dark footer."
+      "count": 1,
+      "note": "Classic layout, known and not fixed yet (no issue filed): \"Check for app updates\" (#appUpdateCheckLink, #7a5300 on #1a1a1a, 2.54:1) in the dark footer. Since axe-core 4.14.1 with Chromium 159 the PayPal and Ko-fi brand buttons are no longer flagged."
     },
     "image-alt": {
       "count": 6,
@@ -107,8 +89,8 @@
   },
   "dark|old|library": {
     "color-contrast": {
-      "count": 3,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks; \"Check for app updates\" (#appUpdateCheckLink, #7a5300 on #1a1a1a, 2.54:1) in the dark footer."
+      "count": 1,
+      "note": "Classic layout, known and not fixed yet (no issue filed): \"Check for app updates\" (#appUpdateCheckLink, #7a5300 on #1a1a1a, 2.54:1) in the dark footer. Since axe-core 4.14.1 with Chromium 159 the PayPal and Ko-fi brand buttons are no longer flagged."
     },
     "select-name": {
       "count": 2,
@@ -117,8 +99,8 @@
   },
   "dark|old|settings": {
     "color-contrast": {
-      "count": 3,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks; \"Check for app updates\" (#appUpdateCheckLink, #7a5300 on #1a1a1a, 2.54:1) in the dark footer."
+      "count": 1,
+      "note": "Classic layout, known and not fixed yet (no issue filed): \"Check for app updates\" (#appUpdateCheckLink, #7a5300 on #1a1a1a, 2.54:1) in the dark footer. Since axe-core 4.14.1 with Chromium 159 the PayPal and Ko-fi brand buttons are no longer flagged."
     },
     "label": {
       "count": 2,
@@ -135,8 +117,8 @@
   },
   "dark|old|setup": {
     "color-contrast": {
-      "count": 3,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks; \"Check for app updates\" (#appUpdateCheckLink, #7a5300 on #1a1a1a, 2.54:1) in the dark footer."
+      "count": 1,
+      "note": "Classic layout, known and not fixed yet (no issue filed): \"Check for app updates\" (#appUpdateCheckLink, #7a5300 on #1a1a1a, 2.54:1) in the dark footer. Since axe-core 4.14.1 with Chromium 159 the PayPal and Ko-fi brand buttons are no longer flagged."
     }
   },
   "dark|ui2|box": {
@@ -184,10 +166,6 @@
     }
   },
   "light|old|box": {
-    "color-contrast": {
-      "count": 2,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks."
-    },
     "image-alt": {
       "count": 6,
       "note": "The six preset logos (.preset-body > img.preset-logo) carry no alt; the station name is the text right next to them, so the fix is alt=\"\" on the logo. Known, not fixed yet (no issue filed)."
@@ -198,20 +176,12 @@
     }
   },
   "light|old|library": {
-    "color-contrast": {
-      "count": 2,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks."
-    },
     "select-name": {
       "count": 2,
       "note": "Library: the speaker picker #libraryBoxSelect and the media server picker #libServerSelect have a visual caption but no programmatic label. Known, not fixed yet (no issue filed)."
     }
   },
   "light|old|settings": {
-    "color-contrast": {
-      "count": 2,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks."
-    },
     "label": {
       "count": 2,
       "note": "Settings: the volume and bass range inputs #boxVolume and #boxBass have no label or aria-label. Known, not fixed yet (no issue filed)."
@@ -223,12 +193,6 @@
     "target-size": {
       "count": 1,
       "note": "Settings: the rename toggle #boxNameToggle is 22 x 30 px with a neighbour too close, under the 24 px of WCAG 2.5.8. Known, not fixed yet (no issue filed)."
-    }
-  },
-  "light|old|setup": {
-    "color-contrast": {
-      "count": 2,
-      "note": "Classic layout, known and not fixed yet (no issue filed): the footer donation buttons keep the PayPal and Ko-fi brand colours (\".pal\" #009cde on #ffc439, Ko-fi white on #ff5e5b), accepted as third-party brand marks."
     }
   },
   "light|ui2|box": {
