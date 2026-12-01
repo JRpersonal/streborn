@@ -278,6 +278,8 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 	if level < 0 {
 		return
 	}
+	// The phone page's slider follows it (mute.go, levelHeader).
+	s.noteBoxLevel(level)
 	// The volume ceiling sees every change, whoever made it (maxvolume.go).
 	s.enforceMaxVolume(level)
 	// Its own mutex, taken before the new-play state's and never inside it.

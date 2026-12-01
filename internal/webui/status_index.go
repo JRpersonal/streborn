@@ -226,6 +226,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	// The mute flag comes from the bus, not from this body, so it is as fresh
 	// on a cached or stale body as on a new read (mute.go, #1748).
 	s.setMutedHeader(w)
+	s.setLevelHeader(w)
 	s.setBatteryHeader(w)
 
 	a, err := s.readStatusAnswer(r.Context())

@@ -111,3 +111,31 @@ func TestStatusMuteFlagOnAStaleBody(t *testing.T) {
 		t.Errorf("%s = %q on the fallback body, want 1", mutedHeader, got)
 	}
 }
+
+// #2181: /api/status carries the level the speaker's frames reported, so the
+// phone remote's slider follows a level set elsewhere (a play that woke the
+// speaker at its start volume) instead of stepping from the number it loaded.
+func TestStatusCarriesTheLevel(t *testing.T) {
+	s := &Server{
+		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		boxHost:    "127.0.0.1:1",
+		statusBody: []byte(`<nowPlaying source="LOCAL_INTERNET_RADIO"></nowPlaying>`),
+		statusCode: http.StatusOK,
+		statusAt:   time.Now(),
+	}
+	if got := pollStatus(s).Header().Values(levelHeader); len(got) != 0 {
+		t.Fatalf("no frame yet: want no %s, got %v", levelHeader, got)
+	}
+	s.NoteBoxVolumeLevel(30)
+	if got := pollStatus(s).Header().Get(levelHeader); got != "30" {
+		t.Errorf("%s = %q, want 30", levelHeader, got)
+	}
+	s.NoteBoxVolumeLevel(0) // a mute for a wake is a level too
+	if got := pollStatus(s).Header().Get(levelHeader); got != "0" {
+		t.Errorf("%s = %q, want 0", levelHeader, got)
+	}
+	s.ForgetBoxMute()
+	if got := pollStatus(s).Header().Values(levelHeader); len(got) != 0 {
+		t.Errorf("after a reconnect: want no %s, got %v", levelHeader, got)
+	}
+}

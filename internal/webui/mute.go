@@ -3,6 +3,7 @@ package webui
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -113,11 +114,21 @@ func (s *Server) handleBoxMute(w http.ResponseWriter, r *http.Request) {
 // since the bus last reconnected and may have missed one).
 const mutedHeader = "X-STR-Muted"
 
-// boxMuteState is the last mute flag the speaker reported.
+// levelHeader carries the speaker's own level on /api/status, from the same
+// frames, absent while the agent has none. The page read the level only on
+// load and on a return to the page, so a level set elsewhere stayed on its
+// slider, and its +/- stepped from the stale number (#2181: a remote opened
+// at 60 woke the speaker at its start volume 30, still showed 60, and one
+// step up wrote 61).
+const levelHeader = "X-STR-Volume"
+
+// boxMuteState is the last mute flag and level the speaker reported.
 type boxMuteState struct {
-	mu    sync.Mutex
-	known bool
-	muted bool
+	mu         sync.Mutex
+	known      bool
+	muted      bool
+	levelKnown bool
+	level      int
 }
 
 // NoteBoxMute records the speaker's mute flag, from a gabbo volume frame or a
@@ -133,7 +144,17 @@ func (s *Server) NoteBoxMute(muted bool) {
 // worse than not saying anything (the page then keeps what it last read).
 func (s *Server) ForgetBoxMute() {
 	s.boxMute.mu.Lock()
-	s.boxMute.known = false
+	s.boxMute.known, s.boxMute.levelKnown = false, false
+	s.boxMute.mu.Unlock()
+}
+
+// noteBoxLevel records the level of a volume frame (NoteBoxVolumeLevel).
+func (s *Server) noteBoxLevel(level int) {
+	if level < 0 || level > 100 {
+		return
+	}
+	s.boxMute.mu.Lock()
+	s.boxMute.levelKnown, s.boxMute.level = true, level
 	s.boxMute.mu.Unlock()
 }
 
@@ -155,4 +176,14 @@ func (s *Server) setMutedHeader(w http.ResponseWriter) {
 		v = "1"
 	}
 	w.Header().Set(mutedHeader, v)
+}
+
+// setLevelHeader puts the recorded level on a status response, if there is one.
+func (s *Server) setLevelHeader(w http.ResponseWriter) {
+	s.boxMute.mu.Lock()
+	known, level := s.boxMute.levelKnown, s.boxMute.level
+	s.boxMute.mu.Unlock()
+	if known {
+		w.Header().Set(levelHeader, strconv.Itoa(level))
+	}
 }

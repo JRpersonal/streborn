@@ -2077,6 +2077,23 @@ function statusMute(h) {
   if ((h === '1') !== shownMuted()) renderMute(h === '1');
 }
 function toggleMute() { setMute(!shownMuted()); }
+// The speaker's own level from the X-STR-Volume header of the status poll.
+// The slider was read only on load and on a return to the page, so a level
+// set elsewhere stayed on it and +/- stepped from the stale number (#2181: the
+// remote showed 60 after a play had woken the speaker at its start volume 30,
+// and one step up wrote 61). Same rules as loadSettings: this speaker's own
+// slider only, and never while the user is on it or a send is settling.
+function statusLevel(h) {
+  if (!/^\d{1,3}$/.test(h || '')) return;
+  if (!(volScope === 'one' || !zone.grouped)) return;
+  if (Date.now() - volSentAt < GRP_VOL_SETTLE_MS) return;
+  var el = document.getElementById('vol');
+  if (!el || sliderJustTouched(el)) return;
+  var v = +h;
+  if (v === volLast && +el.value === v) return;
+  volLast = v; el.value = v;
+  document.getElementById('volval').textContent = v;
+}
 // The Portable's battery in the header, from the X-STR-Battery header of the
 // status poll ("<percent>,<battery|charging|mains>"). Absent on every other
 // speaker and on an older agent: the chip stays hidden.
@@ -4356,12 +4373,13 @@ var netFails = 0;
 var NET_FAIL_QUIET = 2;
 
 async function refreshStatus() {
-  var r, t, spKey = 0, muteHdr = null, battHdr = null;
+  var r, t, spKey = 0, muteHdr = null, battHdr = null, volHdr = null;
   try {
     r = await fetch('/api/status');
     t = await r.text();
     spKey = parseInt(r.headers.get('X-STR-Playing-Key') || '', 10) || 0;
     muteHdr = r.headers.get('X-STR-Muted');
+    volHdr = r.headers.get('X-STR-Volume');
     battHdr = r.headers.get('X-STR-Battery');
   } catch (e) {
     netFails++;
@@ -4383,6 +4401,7 @@ async function refreshStatus() {
   }
   netFails = 0;
   statusMute(muteHdr);
+  statusLevel(volHdr);
   statusBattery(battHdr);
   /* The speaker answers again: a single-speaker update the card stopped
      asking about mid-outage is asked about again (#1339). */
