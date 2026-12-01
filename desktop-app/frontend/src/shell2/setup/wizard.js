@@ -357,9 +357,6 @@ function act(a) {
         if (W.check.busy) break;
         abortCheck();
       }
-      // From Find with no speaker chosen, the stick is for a speaker STR
-      // cannot see yet: the same target the "not on the network yet" card sets.
-      if (W.step === 'find' && !W.target) choose(FACTORY);
       goInstall('stick', true);
       break;
     case 'install':
@@ -864,11 +861,8 @@ function paintFoot(name) {
       ? footBtn('search', t('ui2.state.searching'), { busy: true })
       : footBtn('search', t('ui2.setup.wizard.searchAgain'));
     const tg = W.target;
-    // The stick is always in reach from Find, not only behind "a speaker that
-    // is not on the network yet": somebody whose speaker is on the Wi-Fi may
-    // want a stick ready before anything else (#2096).
-    left += footBtn('stick', t('ui2.setup.wizard.find.useStick'));
     if (tg && tg.kind === 'factory') {
+      left += footBtn('stick', t('ui2.setup.wizard.find.useStick'));
       right = `<span class="w2-hint">${escapeHtml(t('ui2.setup.wizard.find.factoryHint'))}</span>`;
     } else {
       const model = findModel(state.boxes || [], { label, selected: tg ? tg.host : '' });
