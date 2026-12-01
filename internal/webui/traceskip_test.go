@@ -188,3 +188,44 @@ func TestSkipRecoveryStandsDownForANewerSkip(t *testing.T) {
 		t.Fatalf("the recovery did not stand down for the newer skip:\n%s", got)
 	}
 }
+
+// A speaker switched off after a skip stays off. A skip never puts a speaker
+// into standby, so the recovery's "not playing" must not read standby as a
+// stalled skip: its recall woke the Portable and played on (2026-12-01,
+// Next at 11:51:36, standby at 11:51:44, woken again at 11:51:49).
+func TestSkipRecoveryLeavesASpeakerInStandbyOff(t *testing.T) {
+	var buf syncBuffer
+	s := &Server{
+		logger:           slog.New(slog.NewTextHandler(&buf, nil)),
+		renderer:         &upnp.Renderer{},
+		boxNowReadFn:     scriptNowPlaying("STANDBY", "", ""),
+		skipRecoverWaits: [2]time.Duration{20 * time.Millisecond, 20 * time.Millisecond},
+	}
+	s.play.record(&lastPlayInfo{boxURL: boxurl.SpotifySlot(2)})
+	s.spotifyRecoverAfterSkip()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && !strings.Contains(buf.String(), "leaving it off") {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := buf.String(); !strings.Contains(got, "leaving it off") || strings.Contains(got, "clean slot recall") {
+		t.Fatalf("the recovery did not leave the switched-off speaker alone:\n%s", got)
+	}
+}
+
+// A stop made after the skip, before the recovery looks, holds.
+func TestSkipRecoveryStandsDownForAStopSinceTheSkip(t *testing.T) {
+	var buf syncBuffer
+	s := &Server{
+		logger:           slog.New(slog.NewTextHandler(&buf, nil)),
+		renderer:         &upnp.Renderer{},
+		boxNowReadFn:     scriptNowPlaying("INVALID_SOURCE", "", ""),
+		skipRecoverWaits: [2]time.Duration{20 * time.Millisecond, 20 * time.Millisecond},
+	}
+	s.play.record(&lastPlayInfo{boxURL: boxurl.SpotifySlot(2)})
+	s.spotifyRecoverAfterSkip()
+	s.NoteUserStop()
+	time.Sleep(300 * time.Millisecond)
+	if got := buf.String(); strings.Contains(got, "clean slot recall") {
+		t.Fatalf("the recovery recalled over a stop made after the skip:\n%s", got)
+	}
+}
