@@ -276,8 +276,10 @@ func (m *Manager) volumeStream(ctx context.Context, url string) error {
 			go m.seedEngineVolume(sctx, "session-ready")
 		case "playing":
 			// After the user stopped the speaker, an engine that merely kept
-			// playing must not bring it back at the next track boundary.
+			// playing must not bring it back at the next track boundary. It
+			// must not play on to nobody either (drainRepause).
 			if !m.engineStartAllowed(ev.Type) {
+				m.requestDrainRepause()
 				continue
 			}
 			m.maybeActivate()

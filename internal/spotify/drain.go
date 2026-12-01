@@ -326,7 +326,18 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	m.mu.Lock()
 	sink := m.sink
 	haveHdr := len(m.headerPages) > 0
+	repause := sink == nil && m.drainRepause
+	if repause {
+		m.drainRepause = false
+	}
 	m.mu.Unlock()
+	if repause && d.paused {
+		// The engine was paused for want of a speaker and has been told to
+		// play since (the Spotify app's play button): pause it again below
+		// unless a recall keeps it hot, or it plays to nobody (#2204).
+		d.paused = false
+		m.logger.Info("spotify: the engine plays again with no speaker taking the stream, pausing it again unless a recall keeps it playing")
+	}
 
 	if sink != nil {
 		d.paused = false
