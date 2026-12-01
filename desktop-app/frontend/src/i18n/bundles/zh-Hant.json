@@ -1278,7 +1278,7 @@
   "settingsView.syncHardwareKeys": "修復喇叭按鍵",
   "settingsView.syncHardwareKeysHelp": "只有在喇叭重新啟動後，喇叭上的某個預設鍵仍然沒反應時才需要。STR 在每次啟動後、每次從待機喚醒時，以及喇叭閒置時，本來就會自動重新傳送按鍵。",
   "settingsView.experimentalBadge": "實驗性",
-  "settingsView.restoreHeading": "還原雲端預設（Deezer、Amazon）",
+  "settingsView.restoreHeading": "還原雲端預設（Deezer、Pandora、iHeartRadio、Amazon）",
   "settingsView.restoreHelp": "如果喇叭掉了那些綁定帳號服務的預設（例如 Deezer），STR 可以試著把它們寫回原來的位置並保留那個服務，讓喇叭用自己存著的登入資料再次播放。這是實驗性功能，只有在喇叭上那份登入資料還有效時才行得通。",
   "settingsView.restoreBtn": "還原",
   "settingsView.restoreXmlLabel": "選填：貼上你從喇叭存下來的預設檔案。留空的話，STR 會用自己的自動備份。",

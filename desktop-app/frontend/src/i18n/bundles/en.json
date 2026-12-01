@@ -1278,7 +1278,7 @@
   "settingsView.syncHardwareKeys": "Repair speaker buttons",
   "settingsView.syncHardwareKeysHelp": "Only needed if a preset key on the speaker stays dead even after the speaker has restarted. STR already sends the keys again on its own after every start, on every wake from standby and while the speaker is idle.",
   "settingsView.experimentalBadge": "experimental",
-  "settingsView.restoreHeading": "Restore cloud presets (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Restore cloud presets (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "If the speaker dropped presets that used an account-linked service (for example Deezer), STR can try to write them back to their slots and keep the service available, so the speaker plays them again through its own saved login. This is experimental and only works while that saved login on the speaker is still valid.",
   "settingsView.restoreBtn": "Restore",
   "settingsView.restoreXmlLabel": "Optional: paste the presets file you saved from the speaker. Leave it empty to use STR's own automatic backup.",

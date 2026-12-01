@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "експериментально",
   "settingsView.restoreBtn": "Відновити",
   "settingsView.restoreDone": "Записано назад пресети {{slots}} для {{services}}. Перезапусти колонку, щоб завершити, потім перевір кнопки.",
-  "settingsView.restoreHeading": "Відновити хмарні пресети (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Відновити хмарні пресети (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Якщо колонка скинула пресети, що використовували пов'язаний з акаунтом сервіс (наприклад Deezer), STR може спробувати записати їх назад у відповідні слоти й зберегти сервіс доступним, щоб колонка знову відтворювала їх через власний збережений вхід. Це експериментально й працює лише доки той збережений вхід на колонці ще дійсний.",
   "settingsView.restoreImportPlaceholder": "Вставте пресети, збережені з колонки: увесь блок <presets> ... </presets> або один <preset> ... </preset> для однієї кнопки.",
   "settingsView.restoreNone": "Нічого відновлювати: пов'язаних з акаунтом пресетів не знайдено.",

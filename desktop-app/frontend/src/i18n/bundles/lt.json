@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "eksperimentinis",
   "settingsView.restoreBtn": "Atkurti",
   "settingsView.restoreDone": "Atstatyti nustatymai {{slots}} paslaugoms {{services}}. Paleisk garsiakalbį iš naujo, kad užbaigtum, tada patikrink mygtukus.",
-  "settingsView.restoreHeading": "Atkurti debesies nustatymus (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Atkurti debesies nustatymus (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Jei garsiakalbis pašalino nustatymus, kurie naudojo prie paskyros susietą paslaugą (pavyzdžiui, Deezer), STR gali pabandyti įrašyti juos atgal į jų vietas ir išlaikyti paslaugą pasiekiamą, kad garsiakalbis vėl grotų juos per savo paties išsaugotą prisijungimą. Tai eksperimentinė funkcija ir veikia tik tol, kol tas garsiakalbyje išsaugotas prisijungimas dar galioja.",
   "settingsView.restoreImportPlaceholder": "Įklijuokite iš kolonėlės įrašytus išankstinius nustatymus: visą <presets> ... </presets> bloką arba vieną <preset> ... </preset> vienam mygtukui.",
   "settingsView.restoreNone": "Nėra ką atkurti: prie paskyros susietų nustatymų nerasta.",

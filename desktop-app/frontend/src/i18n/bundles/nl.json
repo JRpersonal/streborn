@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "experimenteel",
   "settingsView.restoreBtn": "Herstellen",
   "settingsView.restoreDone": "Presets {{slots}} voor {{services}} teruggeschreven. Start de luidspreker opnieuw op om af te ronden, controleer daarna de toetsen.",
-  "settingsView.restoreHeading": "Cloud-presets herstellen (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Cloud-presets herstellen (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Als de luidspreker presets heeft verwijderd die een aan een account gekoppelde dienst gebruikten (bijvoorbeeld Deezer), kan STR proberen ze terug te schrijven naar hun plekken en de dienst beschikbaar te houden, zodat de luidspreker ze weer afspeelt via zijn eigen opgeslagen login. Dit is experimenteel en werkt alleen zolang die opgeslagen login op de luidspreker nog geldig is.",
   "settingsView.restoreImportPlaceholder": "Plak de presets die je van de speaker hebt opgeslagen: het hele <presets> ... </presets>-blok, of een enkele <preset> ... </preset> voor één knop.",
   "settingsView.restoreNone": "Niets te herstellen: er zijn geen aan een account gekoppelde presets gevonden.",
