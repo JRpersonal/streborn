@@ -1278,7 +1278,7 @@
   "settingsView.syncHardwareKeys": "Ripara i tasti dell'altoparlante",
   "settingsView.syncHardwareKeysHelp": "Serve solo se un tasto preset dell'altoparlante resta inattivo anche dopo il riavvio. STR reinvia già da solo i tasti dopo ogni avvio, a ogni riattivazione dallo standby e mentre l'altoparlante è inattivo.",
   "settingsView.experimentalBadge": "sperimentale",
-  "settingsView.restoreHeading": "Ripristina i preset cloud (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Ripristina i preset cloud (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Se l'altoparlante ha perso preset che usavano un servizio collegato a un account (per esempio Deezer), STR può provare a riscriverli nei loro slot e a mantenere il servizio disponibile, così l'altoparlante li riproduce di nuovo con l'accesso che ha già salvato. È una funzione sperimentale e funziona solo finché quell'accesso salvato sull'altoparlante è ancora valido.",
   "settingsView.restoreBtn": "Ripristina",
   "settingsView.restoreXmlLabel": "Facoltativo: incolla il file dei preset che hai salvato dall'altoparlante. Lascia vuoto per usare il backup automatico di STR.",

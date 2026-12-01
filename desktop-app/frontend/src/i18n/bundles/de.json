@@ -1278,7 +1278,7 @@
   "settingsView.syncHardwareKeys": "Tasten am Lautsprecher reparieren",
   "settingsView.syncHardwareKeysHelp": "Nur nötig, wenn eine Speichertaste am Lautsprecher auch nach einem Neustart des Lautsprechers nicht reagiert. STR überträgt die Tasten nach jedem Start, nach dem Aufwachen aus dem Standby und im Leerlauf ohnehin von selbst neu.",
   "settingsView.experimentalBadge": "experimentell",
-  "settingsView.restoreHeading": "Cloud-Tasten wiederherstellen (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Cloud-Tasten wiederherstellen (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Wenn der Lautsprecher Tasten verloren hat, die einen kontogebundenen Dienst genutzt haben (zum Beispiel Deezer), kann STR versuchen, sie wieder auf ihre Tasten zu schreiben und den Dienst verfügbar zu halten, damit der Lautsprecher sie über seine eigene gespeicherte Anmeldung wieder abspielt. Das ist experimentell und funktioniert nur, solange diese gespeicherte Anmeldung am Lautsprecher noch gültig ist.",
   "settingsView.restoreBtn": "Wiederherstellen",
   "settingsView.restoreXmlLabel": "Optional: füge die Tasten-Datei ein, die du vom Lautsprecher gesichert hast. Lässt du das Feld leer, nutzt STR seine eigene automatische Sicherung.",

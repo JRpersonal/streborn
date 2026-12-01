@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "experimental",
   "settingsView.restoreBtn": "Restaurar",
   "settingsView.restoreDone": "Teclas {{slots}} reescritas para {{services}}. Reinicia el altavoz para terminar y luego comprueba los botones.",
-  "settingsView.restoreHeading": "Restaurar presets de la nube (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Restaurar presets de la nube (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Si el altavoz descartó presets que usaban un servicio vinculado a una cuenta (por ejemplo Deezer), STR puede intentar reescribirlos en sus teclas y mantener el servicio disponible, para que el altavoz los reproduzca de nuevo con su propia sesión guardada. Esto es experimental y solo funciona mientras esa sesión guardada en el altavoz siga siendo válida.",
   "settingsView.restoreImportPlaceholder": "Pega los presets que guardaste del altavoz: el bloque <presets> ... </presets> completo, o un único <preset> ... </preset> para un botón.",
   "settingsView.restoreNone": "Nada que restaurar: no se encontraron presets vinculados a una cuenta.",

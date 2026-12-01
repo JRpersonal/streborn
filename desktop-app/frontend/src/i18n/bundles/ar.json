@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "تجريبي",
   "settingsView.restoreBtn": "استعادة",
   "settingsView.restoreDone": "أُعيدت كتابة الأزرار {{slots}} لـ {{services}}. أعد تشغيل السمّاعة للإنهاء، ثم تحقّق من الأزرار.",
-  "settingsView.restoreHeading": "استعادة إعدادات السحابة المسبقة (Deezer، Amazon)",
+  "settingsView.restoreHeading": "استعادة إعدادات السحابة المسبقة (Deezer، Pandora، iHeartRadio، Amazon)",
   "settingsView.restoreHelp": "إذا أسقطت السمّاعة إعدادات مسبقة كانت تستخدم خدمة مرتبطة بحساب (مثل Deezer)، يمكن لـ STR محاولة إعادة كتابتها إلى أماكنها وإبقاء الخدمة متاحة، حتى تعيد السمّاعة تشغيلها عبر تسجيل دخولها المحفوظ. هذا تجريبي ويعمل فقط ما دام تسجيل الدخول المحفوظ على السمّاعة صالحًا.",
   "settingsView.restoreImportPlaceholder": "ألصق الإعدادات المسبقة التي حفظتها من السمّاعة: كتلة <presets> ... </presets> كاملة، أو كتلة <preset> ... </preset> واحدة لزر واحد.",
   "settingsView.restoreNone": "لا شيء للاستعادة: لم يُعثر على إعدادات مسبقة مرتبطة بحساب.",

@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "expérimental",
   "settingsView.restoreBtn": "Restaurer",
   "settingsView.restoreDone": "Touches {{slots}} réécrites pour {{services}}. Redémarre l'enceinte pour terminer, puis vérifie les touches.",
-  "settingsView.restoreHeading": "Restaurer les préréglages cloud (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Restaurer les préréglages cloud (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Si l'enceinte a abandonné des préréglages qui utilisaient un service lié à un compte (par exemple Deezer), STR peut essayer de les réécrire sur leurs touches et de garder le service disponible, pour que l'enceinte les rejoue via sa propre connexion enregistrée. C'est expérimental et ne fonctionne que tant que cette connexion enregistrée sur l'enceinte est encore valide.",
   "settingsView.restoreImportPlaceholder": "Colle les presets que tu as enregistrés depuis l'enceinte: le bloc <presets> ... </presets> entier, ou un seul <preset> ... </preset> pour un bouton.",
   "settingsView.restoreNone": "Rien à restaurer : aucun préréglage lié à un compte n'a été trouvé.",

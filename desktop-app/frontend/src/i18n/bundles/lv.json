@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "eksperimentāls",
   "settingsView.restoreBtn": "Atjaunot",
   "settingsView.restoreDone": "Iestatījumi {{slots}} pakalpojumam {{services}} ierakstīti atpakaļ. Restartē skaļruni, lai pabeigtu, tad pārbaudi taustiņus.",
-  "settingsView.restoreHeading": "Atjaunot mākoņa iestatījumus (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Atjaunot mākoņa iestatījumus (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Ja skaļrunis atmeta iestatījumus, kas izmantoja ar kontu saistītu pakalpojumu (piemēram, Deezer), STR var mēģināt tos ierakstīt atpakaļ to vietās un saglabāt pakalpojumu pieejamu, lai skaļrunis tos atskaņo no jauna, izmantojot savu saglabāto pieteikšanos. Tas ir eksperimentāli un darbojas tikai tik ilgi, kamēr šī saglabātā pieteikšanās skaļrunī vēl ir derīga.",
   "settingsView.restoreImportPlaceholder": "Ielīmējiet no skaļruņa saglabātos iestatījumus: visu <presets> ... </presets> bloku vai vienu <preset> ... </preset> vienai pogai.",
   "settingsView.restoreNone": "Nav ko atjaunot: netika atrasti ar kontu saistīti iestatījumi.",

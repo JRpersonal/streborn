@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "eksperymentalne",
   "settingsView.restoreBtn": "Przywróć",
   "settingsView.restoreDone": "Zapisano z powrotem presety {{slots}} dla {{services}}. Uruchom ponownie głośnik, aby zakończyć, a potem sprawdź przyciski.",
-  "settingsView.restoreHeading": "Przywróć presety z chmury (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Przywróć presety z chmury (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Jeśli głośnik usunął presety korzystające z usługi powiązanej z kontem (na przykład Deezer), STR może spróbować zapisać je z powrotem w ich miejscach i zachować dostępność usługi, aby głośnik odtwarzał je ponownie przez własną zapisaną sesję logowania. To jest eksperymentalne i działa tylko, dopóki ta zapisana sesja logowania na głośniku jest jeszcze ważna.",
   "settingsView.restoreImportPlaceholder": "Wklej presety zapisane z głośnika: cały blok <presets> ... </presets> lub pojedynczy <preset> ... </preset> dla jednego przycisku.",
   "settingsView.restoreNone": "Nie ma czego przywracać: nie znaleziono presetów powiązanych z kontem.",

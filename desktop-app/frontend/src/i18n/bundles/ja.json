@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "実験的",
   "settingsView.restoreBtn": "復元",
   "settingsView.restoreDone": "{{services}}のプリセット{{slots}}を書き戻しました。スピーカーを再起動して完了させ、ボタンを確認してください。",
-  "settingsView.restoreHeading": "クラウドプリセットを復元（Deezer、Amazon）",
+  "settingsView.restoreHeading": "クラウドプリセットを復元（Deezer、Pandora、iHeartRadio、Amazon）",
   "settingsView.restoreHelp": "スピーカーがアカウント連携サービス（例: Deezer）を使ったプリセットを削除した場合、STRはそれらをスロットに書き戻してサービスを利用可能なまま保ち、スピーカーが自身の保存済みログインで再び再生できるよう試みます。これは実験的な機能で、スピーカーのその保存済みログインがまだ有効な間のみ動作します。",
   "settingsView.restoreImportPlaceholder": "スピーカーから保存したプリセットを貼り付けます: <presets> ... </presets> ブロック全体、または 1 つのボタン用の単一の <preset> ... </preset>。",
   "settingsView.restoreNone": "復元するものがありません: アカウント連携のプリセットは見つかりませんでした。",

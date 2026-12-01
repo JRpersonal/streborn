@@ -1857,7 +1857,7 @@
   "settingsView.experimentalBadge": "deneysel",
   "settingsView.restoreBtn": "Geri yükle",
   "settingsView.restoreDone": "{{services}} için {{slots}} presetleri geri yazıldı. Bitirmek için hoparlörü yeniden başlat, sonra tuşları kontrol et.",
-  "settingsView.restoreHeading": "Bulut presetlerini geri yükle (Deezer, Amazon)",
+  "settingsView.restoreHeading": "Bulut presetlerini geri yükle (Deezer, Pandora, iHeartRadio, Amazon)",
   "settingsView.restoreHelp": "Hoparlör, hesaba bağlı bir servis kullanan presetleri attıysa (örneğin Deezer), STR bunları yuvalarına geri yazmayı ve servisi kullanılabilir tutmayı deneyebilir, böylece hoparlör onları kendi kayıtlı girişiyle yeniden çalar. Bu deneyseldir ve yalnızca hoparlördeki o kayıtlı giriş hâlâ geçerliyken çalışır.",
   "settingsView.restoreImportPlaceholder": "Hoparlörden kaydettiğin presetleri yapıştır: tüm <presets> ... </presets> bloğu ya da bir düğme için tek bir <preset> ... </preset>.",
   "settingsView.restoreNone": "Geri yüklenecek bir şey yok: hesaba bağlı preset bulunamadı.",
