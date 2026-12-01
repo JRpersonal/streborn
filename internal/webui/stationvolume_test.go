@@ -208,7 +208,22 @@ type svHarness struct {
 
 func newSVHarness(t *testing.T) *svHarness {
 	t.Helper()
-	dir := t.TempDir()
+	// Not t.TempDir: the store's debounced save writes after the lock is
+	// released, and a write that lands while TempDir's cleanup is removing the
+	// folder failed the test on Windows ("directory not empty") although every
+	// assertion had passed. Removal is retried here and never fails the test.
+	dir, err := os.MkdirTemp("", "svharness-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; i < 40; i++ {
+			if os.RemoveAll(dir) == nil {
+				return
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+	})
 	h := &svHarness{t: t, vol: 30}
 	h.s = &Server{
 		logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
