@@ -19,6 +19,9 @@ package webui
 // the harmless direction. A speaker that reboots at 3am and then stays on until
 // morning is a far smaller problem than one extra flash write per bedtime.
 //
+// The music does not stop abruptly: in the last two minutes the level steps
+// down to 0, and after the switch-off it is put back (sleepfade.go).
+//
 // A remote key can step the timer too (sleepkey.go): 15, 30, 60 minutes, off.
 // While a timer runs, the deadline is handed to STR's own screen on the
 // speaker's panel once (internal/oled SetSleepDeadline), which counts down
@@ -162,7 +165,10 @@ func (s *Server) armSleepNotify(d time.Duration, group, notice bool) {
 	s.sleep.deadline = deadline
 	s.sleep.group = group
 	s.sleep.armed = d
-	s.sleep.timer = time.AfterFunc(d, func() { s.fireSleep(gen) })
+	// The fade-out runs in the last stretch before the deadline, so the
+	// speaker is off at the moment the countdown shows (sleepfade.go).
+	fade := sleepFadeFor(d)
+	s.sleep.timer = time.AfterFunc(d-fade, func() { s.fadeThenSleep(gen, fade) })
 	push := group || s.sleep.peers
 	if group {
 		s.sleep.peers = true
@@ -221,8 +227,9 @@ func (s *Server) cancelSleepNotify(why string, notice bool) {
 	}
 }
 
-// fireSleep switches the speaker off, and the rest of the group with it.
-func (s *Server) fireSleep(gen uint64) {
+// fireSleep switches the speaker off, and the rest of the group with it. It
+// returns false when the timer was cancelled or replaced in the meantime.
+func (s *Server) fireSleep(gen uint64) bool {
 	s.sleep.mu.Lock()
 	stale := gen != s.sleep.gen
 	group := s.sleep.group
@@ -235,7 +242,7 @@ func (s *Server) fireSleep(gen uint64) {
 	}
 	s.sleep.mu.Unlock()
 	if stale {
-		return // cancelled or replaced while the timer was running out
+		return false // cancelled or replaced while the timer was running out
 	}
 	oled.SetSleepDeadline(time.Time{})
 
@@ -248,7 +255,7 @@ func (s *Server) fireSleep(gen uint64) {
 	// this feature could keep a speaker awake. See the file header.
 	if src := s.sleepReadSource(ctx, s.boxHost); src == "STANDBY" || src == "" {
 		s.logger.Info("sleep timer: the speaker is already in standby, standing down", "source", src)
-		return
+		return true
 	}
 
 	// Mark the power-off as deliberate BEFORE it happens, or the UPNP->STANDBY
@@ -261,7 +268,7 @@ func (s *Server) fireSleep(gen uint64) {
 		s.logger.Info("sleep timer fired, speaker off")
 	}
 	if !group {
-		return
+		return true
 	}
 	// The same resolver the volume control uses. Reading membership from the
 	// stored document here meant the "switch the whole group off" box was
@@ -271,7 +278,7 @@ func (s *Server) fireSleep(gen uint64) {
 	members, grouped, _ := s.groupView(sctx)
 	scancel()
 	if !grouped {
-		return
+		return true
 	}
 	for _, m := range members {
 		if m.IsSelf || m.IP == "" {
@@ -283,4 +290,5 @@ func (s *Server) fireSleep(gen uint64) {
 		}
 		s.logger.Info("sleep timer: group member off", "member", m.Name)
 	}
+	return true
 }

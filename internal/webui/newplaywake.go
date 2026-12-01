@@ -181,6 +181,11 @@ type newPlayLevelState struct {
 	// episode and outside STR's other muted wakes (rememberedAwakeLevel).
 	last   int
 	lastAt time.Time
+	// fading counts sleep timer fade-outs in progress (sleepfade.go). The
+	// levels a fade steps through are STR's, not the user's: they must not
+	// become the level a later wake puts back, a station's volume offset or
+	// a step the members of a permanent group follow.
+	fading int
 }
 
 const newPlayMaxRemutes = 3
@@ -221,7 +226,7 @@ func (l *newPlayLevelState) inEpisode() bool {
 func (l *newPlayLevelState) held() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.muting || l.episodes > 0
+	return l.muting || l.episodes > 0 || l.fading > 0
 }
 
 func (l *newPlayLevelState) episodeDone() {
@@ -300,7 +305,7 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 		l.mu.Unlock()
 		go s.muteForNewPlay("the firmware raised the level during the wake", "")
 		return
-	case l.episodes == 0 && !groupHeld && level > 0:
+	case l.episodes == 0 && l.fading == 0 && !groupHeld && level > 0:
 		l.last = level
 		l.lastAt = time.Now()
 	}

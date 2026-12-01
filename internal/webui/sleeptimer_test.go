@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -58,6 +59,16 @@ type fakeBox struct {
 	fail     map[string]bool
 	// pushes records what the group countdown sent to whom.
 	pushes []sentPush
+	// off marks the speakers switched off, which report STANDBY from then on.
+	off map[string]bool
+	// levels is each speaker's level (absent = 0, which the fade leaves
+	// alone); events records level writes ("set <host> <n>") and switch-offs
+	// ("off <host>") in order, for the fade tests (sleepfade_test.go).
+	levels map[string]int
+	events []string
+	// onSet runs after each level write, under the lock: a test's stand-in
+	// for a person touching the volume during the fade.
+	onSet func(f *fakeBox, host string, level int)
 }
 
 type sentPush struct {
@@ -66,9 +77,12 @@ type sentPush struct {
 }
 
 func (f *fakeBox) install(s *Server) {
-	s.sleepReadSourceFn = func(_ context.Context, _ string) string {
+	s.sleepReadSourceFn = func(_ context.Context, host string) string {
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		if f.off[host] {
+			return "STANDBY"
+		}
 		return f.source
 	}
 	s.sleepStandbyFn = func(_ context.Context, host string) error {
@@ -78,8 +92,32 @@ func (f *fakeBox) install(s *Server) {
 			return errors.New("unreachable")
 		}
 		f.standbys = append(f.standbys, host)
+		if f.off == nil {
+			f.off = map[string]bool{}
+		}
+		f.off[host] = true
+		f.events = append(f.events, "off "+host)
 		return nil
 	}
+	s.sleepVolumeFn = func(_ context.Context, host string) (int, error) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.levels[host], nil
+	}
+	s.sleepSetVolumeFn = func(_ context.Context, host string, level int) error {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if f.levels == nil {
+			f.levels = map[string]int{}
+		}
+		f.levels[host] = level
+		f.events = append(f.events, fmt.Sprintf("set %s %d", host, level))
+		if f.onSet != nil {
+			f.onSet(f, host, level)
+		}
+		return nil
+	}
+	s.sleepFadePoll = time.Millisecond
 	// The countdown push to the group members runs in line and is recorded:
 	// otherwise it would dial the test addresses from a goroutine that
 	// outlives the test.
