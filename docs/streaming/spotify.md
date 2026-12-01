@@ -514,6 +514,16 @@ it as a new track exactly as before. A start position given at load (a Connect
 transfer, an episode's resume point) is honoured the same way instead of
 starting the track from zero.
 
+The daemon re-asserts the state position before every resume. For a
+passthrough source that is the wall clock since the last report, while the
+source counts the bytes it has served, which run ahead by the drain's lead. As
+long as the source refused every jump, the re-assert was harmless. Once the
+source could jump, it threw the listener back by the whole lead whenever the
+engine resumed. A seek re-points the box, the re-attach resumes the engine,
+and that resume jumped from 133 s back to 123 s (live Portable 2026-12-01). So
+in passthrough mode `play()` re-asserts only a restart to zero. Only an
+explicit seek moves the stream.
+
 The drain sees only the granule jump, in the same logical stream. A page holds
 about a second of audio, so a step forward of more than three seconds or any
 step back is a seek (`seekJump`). On a jump `noteSeekJump`:
