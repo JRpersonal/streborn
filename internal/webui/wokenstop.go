@@ -332,6 +332,7 @@ func (w *wokenStop) resolve(c wokenCheck, word masterWord) string {
 func (s *Server) NoteBoxNowPlaying(raw []byte) {
 	s.panelBoxNowPlaying(raw)
 	s.observeWokenStop(raw)
+	s.noteStationVolumeNowPlaying(raw)
 }
 
 // observeWokenStop is wokenStop.apply for this server: it starts the master

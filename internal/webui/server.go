@@ -101,8 +101,15 @@ type Server struct {
 	// on to its members (groupvolumefollow.go, own mutex). groupFollowT is the
 	// test clock (nil = production); volumeKeyTraceHealthyFn the key trace's
 	// liveness (nil = no trace, exclusion decides).
-	groupFollow             groupFollowState
-	groupFollowT            *groupFollowTiming
+	groupFollow  groupFollowState
+	groupFollowT *groupFollowTiming
+	// stationVol learns and applies a per-station volume offset
+	// (stationvolume.go, own mutex). stationVolumePath overrides its NAND
+	// file and stationVolT its clock for the tests (empty / nil =
+	// production).
+	stationVol              stationVolumeState
+	stationVolumePath       string
+	stationVolT             *stationVolumeTiming
 	volumeKeyTraceHealthyFn func() bool
 	logger                  *slog.Logger
 	presets                 *presets.Store
@@ -2055,6 +2062,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/restore-cloud-url", s.handleRestoreCloudURL)
 	mux.HandleFunc("/api/box/start-volume", s.handleStartVolume)
 	mux.HandleFunc("/api/box/max-volume", s.handleMaxVolume)
+	mux.HandleFunc("/api/box/station-volume", s.handleStationVolume)
 	mux.HandleFunc("/api/favorites", s.handleFavorites)
 	mux.HandleFunc("/api/favorites/order", s.handleFavoriteOrder)
 	mux.HandleFunc("/api/stream/title-swap", s.handleTitleSwap)

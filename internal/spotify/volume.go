@@ -464,6 +464,9 @@ func (m *Manager) setFollowerVolume(ctx context.Context, ip string, pct int) err
 			return err
 		}
 		req.Header.Set("Content-Type", "application/json")
+		// A group's level, not a person's correction of the follower's
+		// station (internal/webui/stationvolume.go).
+		req.Header.Set("X-STR-Peer", "spotify-group")
 		resp, err := http.DefaultClient.Do(req)
 		cancel()
 		if err != nil {

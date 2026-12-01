@@ -1004,6 +1004,7 @@ func (s *Server) NoteBoxZoneState(master string) {
 	// group changed (#900). Free: this hook already fires on exactly these
 	// events, so it costs no timer, no poll and no write to the speaker.
 	s.noteZoneChanged()
+	s.noteStationVolumeZone(master)
 	if strings.TrimSpace(master) != "" {
 		// Joined a zone: a level muted for a quiet group wake comes back now.
 		s.restoreQuietWakeVolume("zone joined")
@@ -1057,6 +1058,9 @@ func (s *Server) NoteUserStop() {
 	s.lastUserStopMu.Lock()
 	s.lastUserStop = time.Now()
 	s.lastUserStopMu.Unlock()
+	// The next station starts from the listener's level, without the
+	// stopped station's share (stationvolume.go).
+	s.noteStationVolumeStopped()
 }
 
 // NoteExplicitStop records a stop or pause that arrived as a REQUEST. Callers
@@ -1066,6 +1070,7 @@ func (s *Server) NoteExplicitStop() {
 	s.lastExplicitStopMu.Lock()
 	s.lastExplicitStop = time.Now()
 	s.lastExplicitStopMu.Unlock()
+	s.noteStationVolumeStopped()
 	// A stop or pause asked for in the app or on the phone ends a ringing
 	// alarm and cancels its pending snooze (alarmsnooze.go).
 	s.endRing(0, "playback was stopped or paused in the app or on the phone")

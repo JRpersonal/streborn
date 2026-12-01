@@ -165,6 +165,9 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 		s.logger.Warn("wake: could not restore the level after a "+kind, "vol", vol, "from", from, "why", why, "err", err)
 		return
 	}
+	// A restored level is the listener's own, and a correction of it is about
+	// the wake, not a station (stationvolume.go).
+	s.stationVolumeListenerLevelSet("the level came from a wake restore")
 	s.noteAwakeLevel(vol)
 	s.logger.Info("wake: level restored after a "+kind, "restored", true, "vol", vol, "from", from, "why", why)
 }

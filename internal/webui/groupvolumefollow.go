@@ -377,7 +377,10 @@ func (s *Server) followDoc() (z zones.Zone, why string, quiet bool) {
 // hands it to the gesture. Called on the gabbo read loop: it only does
 // arithmetic under its own mutex, everything that talks to a speaker runs in
 // a goroutine that ends with the gesture.
-func (s *Server) noteGroupFollowLevel(level int, held bool) {
+//
+// It returns whether the frame echoed one of STR's own writes, so the other
+// listeners of the frame (stationvolume.go) need not consume the mark again.
+func (s *Server) noteGroupFollowLevel(level int, held bool) (own bool) {
 	raw := level
 	// The members follow the level the main speaker really plays at. A key
 	// held past this speaker's own ceiling reports levels above it for the
@@ -391,13 +394,13 @@ func (s *Server) noteGroupFollowLevel(level int, held bool) {
 	f.mu.Lock()
 	prev, known := f.last, f.lastKnown
 	f.last, f.lastKnown = level, true
-	own := f.takeOwnMarkLocked(raw, now)
+	own = f.takeOwnMarkLocked(raw, now)
 	if !known || level == prev {
 		// The first frame since the agent started has nothing to be a step
 		// from; a frame at the same level is a mute, a repeat, or a key held
 		// at the ceiling.
 		f.mu.Unlock()
-		return
+		return own
 	}
 	skip := func(reason string, quiet bool) {
 		// A change that is not passed on still moved the main speaker, so the
@@ -466,6 +469,7 @@ func (s *Server) noteGroupFollowLevel(level int, held bool) {
 	if start != nil {
 		go s.groupFollowLoad(start)
 	}
+	return own
 }
 
 // dropPendingStep ends the wait of a step whose key never came.
