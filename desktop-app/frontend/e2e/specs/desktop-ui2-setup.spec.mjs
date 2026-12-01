@@ -139,6 +139,19 @@ test.describe('UI 2.0 setup wizard', () => {
     await expect(radio(page, '__factory')).toBeChecked();
   });
 
+  // #2096: somebody whose speaker is already on the Wi-Fi wants a stick ready
+  // first. The stick must not hide behind "not on the network yet".
+  test('2b. the USB stick is in reach from Find before any speaker is chosen', async ({ app }) => {
+    const { page } = app;
+    await openWizard(page);
+    await expect(foot(page, 'stick')).toBeVisible();
+    await foot(page, 'stick').click();
+    await expect(title(page)).toHaveText(W('title.install', { name: W('newSpeaker') }));
+    await stepState(page, 'check', 'skipped');
+    await expect(page.locator('#w2PanelInstall #setupStickDetails')).toHaveAttribute('open', '');
+    await expect(page.locator('#w2PanelInstall #drivesList')).toBeVisible();
+  });
+
   test('3. install, then Confirm: done only when the agent answers, and the speaker page opens', async ({ app, mock }) => {
     const { page } = app;
     await toInstall(page);
