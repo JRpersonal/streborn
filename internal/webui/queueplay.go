@@ -2164,6 +2164,7 @@ func (s *Server) spotifyRecoverAfterSkip() {
 	}
 	slot := slotFromSpotifyStreamURL(boxURL)
 	seq := s.spotifySkipSeq.Load()
+	skipAt := time.Now()
 	// A newer press owns the speaker from here: its teardown is what this
 	// check would see as "not playing", and a recall into it undid the press
 	// (Jens' ST30, 2026-11-21: the check of a Next fired one second into the
@@ -2179,16 +2180,42 @@ func (s *Server) spotifyRecoverAfterSkip() {
 	if s.skipRecoverWaits[0] > 0 {
 		first, second = s.skipRecoverWaits[0], s.skipRecoverWaits[1]
 	}
+	// Do not fight a deliberate stop, and do not thrash a box that reported
+	// not-logged-in (a re-login is already in flight, re-pushing can wedge it).
+	// Any stop since the skip counts, not only one inside the rolling
+	// userStopWindow: the window is relative to now, and a stop is just as
+	// deliberate when the check comes late.
+	standDown := func() bool {
+		return s.userStoppedRecently() || s.userStoppedAfter(skipAt) || s.recentLoginError() || superseded()
+	}
+	// look reads the speaker once and says whether the recovery is done:
+	// playing (the skip worked) or switched off. A skip never puts a speaker
+	// into standby, so standby is somebody switching it off, and a recall
+	// would wake it and start the music again. Live on the Portable,
+	// 2026-12-01, v1.11.0: Next at 11:51:36, standby asked for at 11:51:44,
+	// and the second look's recall woke the speaker at 11:51:49 and played on.
+	look := func() bool {
+		np, err := s.readBoxNowWithin(4 * time.Second)
+		if err != nil {
+			return false
+		}
+		if np.IsStandby() {
+			s.logger.Info("spotify skip recovery: the speaker is in standby, leaving it off", "slot", slot)
+			return true
+		}
+		if np.ReallySpotify() {
+			s.NoteBoxHealthy()
+			return true
+		}
+		return false
+	}
 	go func() {
 		time.Sleep(first)
-		// Do not fight a deliberate stop, and do not thrash a box that reported
-		// not-logged-in (a re-login is already in flight, re-pushing can wedge it).
-		if s.userStoppedRecently() || s.recentLoginError() || superseded() {
+		if standDown() {
 			return
 		}
 		// Soft skip (and any box that re-synced on its own): already playing, leave it.
-		if s.boxSpotifyReallyPlaying() {
-			s.NoteBoxHealthy()
+		if look() {
 			return
 		}
 		// Not playing at the first look: the skip re-push lands ~1.5 s after
@@ -2197,11 +2224,7 @@ func (s *Server) spotifyRecoverAfterSkip() {
 		// restarts the track the user just skipped to. One more beat, then
 		// decide for real.
 		time.Sleep(second)
-		if s.userStoppedRecently() || s.recentLoginError() || superseded() {
-			return
-		}
-		if s.boxSpotifyReallyPlaying() {
-			s.NoteBoxHealthy()
+		if standDown() || look() {
 			return
 		}
 		// A soft skip that (unusually) left the box not playing recovers with the
@@ -2217,15 +2240,6 @@ func (s *Server) spotifyRecoverAfterSkip() {
 		}
 		s.logger.Warn("spotify skip recovery: box not playing and no slot to recall", "boxURL", boxURL)
 	}()
-}
-
-// boxSpotifyReallyPlaying reports whether the box's now_playing is on STR's
-// Spotify Ogg stream AND actually in PLAY_STATE (audio flowing), not merely
-// attached/BUFFERING. The strict signal spotifyRecoverAfterSkip needs to tell a
-// genuinely playing box from one stuck buffering on a stalled stream.
-func (s *Server) boxSpotifyReallyPlaying() bool {
-	np, err := s.readBoxNowWithin(4 * time.Second)
-	return err == nil && np.ReallySpotify()
 }
 
 // TransportSkip advances playback to the next (forward=true) or previous track,
