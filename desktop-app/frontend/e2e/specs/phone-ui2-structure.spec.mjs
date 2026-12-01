@@ -302,7 +302,8 @@ test.describe('current layout (no key)', () => {
     await bootDone(page);
     await expect(page.locator('#tlPlay')).toHaveText('Play');
     await expect(page.locator('#tlSpeakers')).toHaveText('Speakers');
-    await expect(page.locator('#lblPresets')).toHaveText('Presets');
+    // The keys heading says what the buttons under it are: the speaker's keys.
+    await expect(page.locator('#lblPresets')).toHaveText('Keys');
     for (const id of ['bassCard', 'identCard', 'dispCard', 'suCard']) {
       await expect(page.locator(`#panelMore #${id}`)).toHaveCount(1);
     }
@@ -321,5 +322,6 @@ test.describe('current layout in German', () => {
     await bootDone(page);
     await expect(page.locator('#tlPlay')).toHaveText('Spielen');
     await expect(page.locator('#tlSpeakers')).toHaveText('Boxen');
+    await expect(page.locator('#lblPresets')).toHaveText('Tasten');
   });
 });
