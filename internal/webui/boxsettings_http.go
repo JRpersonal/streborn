@@ -343,6 +343,9 @@ func (s *Server) handleBoxVolume(w http.ResponseWriter, r *http.Request) {
 	// A level written through STR is never a key press on the speaker: in a
 	// permanent group it stays with this speaker (groupvolumefollow.go).
 	s.noteOwnVolumeWrite(req.Value)
+	// The slider is a person's hand all the same: right after a station
+	// started it corrects that station's level (stationvolume.go).
+	s.noteStationVolumeUser(r, req.Value)
 	if err := c.SetVolume(ctx, req.Value); err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return

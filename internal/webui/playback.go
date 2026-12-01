@@ -861,6 +861,8 @@ func (s *Server) recordLastPlay(lp *lastPlayInfo) uint64 {
 	// record also re-arms the auto-resume crash-loop guard (#381): a fresh
 	// play is an explicit user "play this" and may well be a different stream.
 	gen, newStream := s.play.record(lp)
+	// A station start opens its volume-levelling session (stationvolume.go).
+	s.noteStationVolumePlay(lp)
 	// The track on the panel belonged to the previous stream: the new one's
 	// name replaces it until its first song is known. The same stream pushed
 	// again keeps it (its title is not reported again), unless the panel has

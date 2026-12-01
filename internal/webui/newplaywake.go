@@ -240,6 +240,7 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 	// The settle window after standby of the group volume keys
 	// (groupvolumefollow.go) follows every edge.
 	s.noteGroupFollowSource(from, to)
+	s.noteStationVolumeSource(from, to)
 	if from != "STANDBY" || to == "STANDBY" || s.boxHost == "" {
 		return
 	}
@@ -280,7 +281,11 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 	// In a permanent group the main speaker's volume keys move the members
 	// (groupvolumefollow.go). It sees every frame, and is told when the level
 	// is STR's to hold, so a muted wake never reaches a member.
-	s.noteGroupFollowLevel(level, groupHeld || l.held())
+	held := groupHeld || l.held()
+	own := s.noteGroupFollowLevel(level, held)
+	// A person's correction right after a station started is that station's
+	// volume offset (stationvolume.go). Own writes and held levels are not.
+	s.noteStationVolumeFrame(level, own, held)
 	l.mu.Lock()
 	switch {
 	case l.muting:
@@ -371,10 +376,14 @@ func (s *Server) restoreAfterNewPlay(in wakeLevelInputs, resumed nowPlayingSnaps
 		s.logger.Info("wake: the level was changed during the new play, leaving it", "vol", v.Actual, "restoreTo", vol)
 		return
 	}
+	// The station's learned offset rides on this one write, when the level
+	// put back is the one from before standby (stationvolume.go).
+	vol, from, stationLevelSet := s.stationVolumeWakeTarget(in, vol, from)
 	if err := s.setOwnLevel(ctx, vol); err != nil {
 		s.logger.Warn("wake: could not restore the level after the new play", "vol", vol, "from", from, "err", err)
 		return
 	}
+	stationLevelSet()
 	s.noteAwakeLevel(vol)
 	s.logger.Info("wake: level restored after the new play", "vol", vol, "from", from)
 }

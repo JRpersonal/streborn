@@ -1615,6 +1615,8 @@ func (a *agent) buildBoxLink() error {
 	// pressed it; a trace that stopped proves nothing either way.
 	webuiSrv.SetVolumeKeyTraceHealthyFn(keyTrace.Healthy)
 	webui.RegisterDebugSection("group_volume_follow", func() any { return webuiSrv.GroupVolumeFollowSnapshot() })
+	// The per-station volume offsets the speaker learned, read-only.
+	webui.RegisterDebugSection("station_volume", func() any { return webuiSrv.StationVolumeSnapshot() })
 	// The ring is also the wake signal: the firmware logs every standby and
 	// wake transition there, so a speaker switched on at the box or by its
 	// remote is noticed even on a chassis whose gabbo bus never sends the

@@ -574,6 +574,11 @@ func (s *Server) wakeForAlarm(ctx context.Context, vol int) {
 	}
 	// An alarm level above the volume ceiling wakes at the ceiling.
 	vol = s.capVolume(vol)
+	if vol > 0 {
+		// The alarm's level is absolute: no station has a share in it
+		// (stationvolume.go).
+		s.stationVolumeListenerLevelSet("an alarm set the level")
+	}
 	c := boxapi.New(s.boxHost)
 	if !quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
 		// Already up, so the write lands and stays.

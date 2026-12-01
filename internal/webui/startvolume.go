@@ -93,6 +93,9 @@ func (s *Server) applyStartVolume(reason string) {
 			s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "reason", reason)
 			return
 		}
+		// The start level is the listener's own: no station has a share in
+		// it (stationvolume.go).
+		s.stationVolumeListenerLevelSet("the start volume set the level")
 		s.logger.Info("start volume: set the speaker to its start level", "vol", vol, "reason", reason)
 	}()
 }

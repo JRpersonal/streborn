@@ -194,6 +194,9 @@ func setJoinerVolume(ctx context.Context, addr netip.Addr, pct int) error {
 			return err
 		}
 		req.Header.Set("Content-Type", "application/json")
+		// A group's level, not a person's correction of the member's
+		// station (stationvolume.go).
+		req.Header.Set(stationVolumePeerHeader, "group")
 		resp, err := http.DefaultClient.Do(req)
 		cancel()
 		if err != nil {
