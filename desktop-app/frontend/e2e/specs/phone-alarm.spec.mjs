@@ -73,22 +73,16 @@ for (const [w, scale, lang, rows] of [[390, 1, 'en', 1], [390, 1, 'de', 1], [320
   });
 }
 
-// The badge on the alarm and sleep-timer cards names a feature the Bose app
-// never had. It came in English and German only, so a Lithuanian page (and
-// ten others) read "NEW WITH STR" in English.
-test.describe('STR badge in Lithuanian', () => {
-  test.use({ phoneLang: 'lt' });
-  test('is Lithuanian, and every language has its own', async ({ phone }) => {
-    const { page } = phone;
-    await expect(page.locator('#lblAlarmBadge')).toHaveText('Nauja su STR');
-    await expect(page.locator('#lblSleepBadge')).toHaveText('Nauja su STR');
-    const d = await page.evaluate(() => window.I18N2);
-    expect(Object.keys(d).length).toBe(12);
-    for (const lang of Object.keys(d)) {
-      expect(d[lang].strOnly, lang).toBeTruthy();
-      if (lang !== 'en') expect(d[lang].strOnly, lang).not.toBe(d.en.strOnly);
-    }
-  });
+// The alarm and sleep-timer cards used to carry a "NEW WITH STR" badge and an
+// accent edge. Someone opening the remote does not care which features the
+// Bose app lacked, so both went (UI/UX review 2026-12).
+test('the alarm and sleep-timer cards carry no STR badge', async ({ phone }) => {
+  const { page } = phone;
+  await expect(page.locator('#alarmList input[data-alarm-on]')).toHaveCount(PHONE.ALARMS.alarms.length);
+  await expect(page.locator('#lblAlarm')).toBeVisible();
+  await expect(page.locator('#lblAlarmBadge, #lblSleepBadge, .phone-str-badge, .card-str')).toHaveCount(0);
+  const edge = await page.locator('#lblAlarm').evaluate((e) => getComputedStyle(e.closest('.card')).borderLeftWidth);
+  expect(edge).toBe('1px');
 });
 
 // Records every PUT /api/alarms the page sends and answers it with the body,

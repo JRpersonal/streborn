@@ -125,7 +125,7 @@ func TestPhoneRemoteUI2KeepsThePinnedLines(t *testing.T) {
 		`grid.innerHTML = '<div class="grid-note">' + escapeHtml(T.noPresets) + '</div>';`,
 		"    tab.hidden = !has;",
 		"  peersList = list || [];",
-		"else { a.setAttribute('aria-disabled', 'true'); a.style.opacity = '0.5'; a.style.pointerEvents = 'none'; a.title = (p.name || p.url); }",
+		"else { a.setAttribute('aria-disabled', 'true'); a.classList.add('off'); a.style.pointerEvents = 'none'; a.title = (p.name || p.url); }",
 		"  set('tlPlay', T.tPlay); set('tlBrowse', T.tFind); set('tlSpeakers', T.tSpk); set('tlMore', T.tMore);",
 		"  set('lblPresets', T.presets); set('lblPeers', T.swSpk);",
 	} {

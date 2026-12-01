@@ -87,7 +87,6 @@ test.describe('UI 2.0 preview', () => {
     await expect(page.locator('#tabSpeakers')).toBeVisible();
     // Line icons instead of the emoji.
     await expect(page.locator('#tabPlay .ti2 svg')).toBeVisible();
-    await expect(page.locator('#tabPlay .ti')).toBeHidden();
   });
 
   test('this speaker\'s own settings sit on Speakers under its name; updates stay on More', async ({ phone }) => {
@@ -278,7 +277,8 @@ test.describe('current layout (no key)', () => {
       .filter((e) => e.getClientRects().length > 0).map((e) => e.id || e.className));
     expect(shown).toEqual([]);
     await expect(page.locator('header img')).toBeVisible();
-    await expect(page.locator('#tabPlay .ti')).toBeVisible();
+    // The drawn tab icons are not a preview feature: both layouts have them.
+    await expect(page.locator('#tabPlay .ti2 svg')).toBeVisible();
   });
 
   test('the name jumps to Speakers, where the peer list still lives', async ({ phone }) => {
@@ -302,7 +302,8 @@ test.describe('current layout (no key)', () => {
     await bootDone(page);
     await expect(page.locator('#tlPlay')).toHaveText('Play');
     await expect(page.locator('#tlSpeakers')).toHaveText('Speakers');
-    await expect(page.locator('#lblPresets')).toHaveText('Presets');
+    // The keys heading says what the buttons under it are: the speaker's keys.
+    await expect(page.locator('#lblPresets')).toHaveText('Keys');
     for (const id of ['bassCard', 'identCard', 'dispCard', 'suCard']) {
       await expect(page.locator(`#panelMore #${id}`)).toHaveCount(1);
     }
@@ -321,5 +322,46 @@ test.describe('current layout in German', () => {
     await bootDone(page);
     await expect(page.locator('#tlPlay')).toHaveText('Spielen');
     await expect(page.locator('#tlSpeakers')).toHaveText('Boxen');
+    await expect(page.locator('#lblPresets')).toHaveText('Tasten');
+  });
+});
+
+// Inside the ST Reborn mobile app the web view's user agent ends with
+// "STRebornApp/<version>". The app is the home-screen icon and has its own
+// title bar, so the page drops the "Add to Home screen" tip and its logo tile,
+// in both layouts. A browser keeps both.
+test.describe('inside the mobile app', () => {
+  test.use({ userAgent: `${PHONE.USER_AGENT} STRebornApp/0.1.0` });
+
+  test('the current layout hides the home-screen tip and the logo tile', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
+    await expect(page.locator('header img')).toBeHidden();
+    await expect(page.locator('#devName')).toHaveText(NAME);
+    await openTab(page, 'More');
+    await expect(page.locator('footer #langPick')).toBeVisible();
+    await expect(page.locator('#lblTip')).toBeHidden();
+  });
+
+  test('the preview hides the home-screen tip too', async ({ phone }) => {
+    const { page } = phone;
+    await preview(page);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
+    await expect(page.locator('header img')).toBeHidden();
+    await openTab(page, 'More');
+    await expect(page.locator('footer #langPick')).toBeVisible();
+    await expect(page.locator('#lblTip')).toBeHidden();
+  });
+});
+
+test.describe('in a browser', () => {
+  test('keeps the home-screen tip and the logo tile', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await expect(page.locator('html')).not.toHaveClass(/(^|\s)inapp(\s|$)/);
+    await expect(page.locator('header img')).toBeVisible();
+    await openTab(page, 'More');
+    await expect(page.locator('#lblTip')).toBeVisible();
   });
 });
