@@ -325,3 +325,43 @@ test.describe('current layout in German', () => {
     await expect(page.locator('#lblPresets')).toHaveText('Tasten');
   });
 });
+
+// Inside the ST Reborn mobile app the web view's user agent ends with
+// "STRebornApp/<version>". The app is the home-screen icon and has its own
+// title bar, so the page drops the "Add to Home screen" tip and its logo tile,
+// in both layouts. A browser keeps both.
+test.describe('inside the mobile app', () => {
+  test.use({ userAgent: `${PHONE.USER_AGENT} STRebornApp/0.1.0` });
+
+  test('the current layout hides the home-screen tip and the logo tile', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
+    await expect(page.locator('header img')).toBeHidden();
+    await expect(page.locator('#devName')).toHaveText(NAME);
+    await openTab(page, 'More');
+    await expect(page.locator('footer #langPick')).toBeVisible();
+    await expect(page.locator('#lblTip')).toBeHidden();
+  });
+
+  test('the preview hides the home-screen tip too', async ({ phone }) => {
+    const { page } = phone;
+    await preview(page);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
+    await expect(page.locator('header img')).toBeHidden();
+    await openTab(page, 'More');
+    await expect(page.locator('footer #langPick')).toBeVisible();
+    await expect(page.locator('#lblTip')).toBeHidden();
+  });
+});
+
+test.describe('in a browser', () => {
+  test('keeps the home-screen tip and the logo tile', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await expect(page.locator('html')).not.toHaveClass(/(^|\s)inapp(\s|$)/);
+    await expect(page.locator('header img')).toBeVisible();
+    await openTab(page, 'More');
+    await expect(page.locator('#lblTip')).toBeVisible();
+  });
+});
