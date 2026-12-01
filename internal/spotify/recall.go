@@ -1229,6 +1229,14 @@ func (m *Manager) SetOnActivate(f func(context.Context)) {
 	m.mu.Unlock()
 }
 
+// requestDrainRepause lets the drain pause the engine again while no speaker
+// takes the stream (drainRepause).
+func (m *Manager) requestDrainRepause() {
+	m.mu.Lock()
+	m.drainRepause = true
+	m.mu.Unlock()
+}
+
 // maybeActivate fires onActivate when go-librespot has become active/playing but
 // no box is attached to the Ogg stream (the box is on another source). Debounced
 // so a burst of events triggers at most one box switch. No-op when a box is
@@ -1246,6 +1254,9 @@ func (m *Manager) maybeActivate() {
 	// track the engine finishes fires the next switch (#1065).
 	ok, warn := m.admitActivationLocked(time.Now())
 	if !ok {
+		// No speaker will be switched over for this play, so the engine must
+		// not play on to nobody (#2204).
+		m.drainRepause = true
 		m.mu.Unlock()
 		if warn {
 			m.warnIdleGuard("auto-switch to Spotify")

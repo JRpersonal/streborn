@@ -411,6 +411,17 @@ type Manager struct {
 	// never pauses. Keeping the engine playing across the flap means the box gets
 	// live audio the instant it re-attaches. Guarded by mu.
 	engineHotUntil time.Time
+	// drainRepause asks the drain to pause the engine again when it plays with
+	// no speaker taking the stream. The drain pauses only once per stretch
+	// without a speaker, and before this only an attaching speaker re-armed
+	// that: a "play" pressed in the Spotify app after the no-audio guard had
+	// given up (the speaker held by AirPlay) then played to nobody for good,
+	// with the app showing it as playing (#2204). Set when a play gets no
+	// speaker at all: the no-audio guard refused the auto-switch, or a stop
+	// latch holds the engine off the speaker. Not on an ordinary play: the
+	// auto-switch does not keep the engine hot, and pausing it there would
+	// make the app flicker until the speaker attaches. Consumed by the drain.
+	drainRepause bool
 	// The no-audio activation guard (idleguard.go): how many activations
 	// (recall marks, auto-switches, re-points) armed the engine since the box
 	// last received audio, when the last one was counted, and whether the
