@@ -225,6 +225,16 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 .transport .btn { position:relative; min-height:48px; padding:6px 0; font-size:20px; }
 .transport .btn[aria-pressed="true"] { background:color-mix(in srgb, var(--accent) 18%, var(--card2)); }
 .transport .rep1 { position:absolute; top:3px; right:5px; font-size:11px; font-weight:700; color:var(--accent); }
+/* Drawn icons, not emoji: an emoji glyph comes from the phone's own font, so
+   the same button looked different on every phone and clashed with the flat
+   page. The SVGs take currentColor, so the on state and every theme reach
+   them through the button's colour. Play/Pause and Mute carry both shapes and
+   the button's state picks one, so a state change never rebuilds markup. */
+.transport .ic, .transport .ic svg, #volMute svg { display:block; }
+#btnPause .ic-play, #btnPause.show-play .ic-pause { display:none; }
+#btnPause.show-play .ic-play { display:block; }
+#volMute .ic-off, #volMute[aria-pressed="true"] .ic-on { display:none; }
+#volMute[aria-pressed="true"] .ic-off { display:block; }
 .vh { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
 /* One switch per line on the display card; a label is inline by default. */
 label.dsopt { display:flex; align-items:center; gap:10px; margin:12px 0 0; }
@@ -470,7 +480,6 @@ main { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
   background:none; border:0; border-radius:8px; color:var(--muted); font-family:inherit; font-size:11px; line-height:1.15; cursor:pointer;
   padding:4px 2px; position:relative;
 }
-.tabbar button .ti { font-size:19px; line-height:1; }
 /* The label wraps rather than being clipped: German is the widest locale here
    and a silently truncated nav label is worse than a two-line one. */
 .tabbar button .tl { overflow-wrap:anywhere; text-align:center; }
@@ -688,7 +697,6 @@ html.ui2 footer .web, html.ui2 footer .ver { display:none; }
 /* The Speakers tab is always there in the preview, alone or not. */
 html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 .tabbar button .ti2 svg { display:block; }
-html.ui2 .tabbar button .ti { display:none; }
 </style>
 <script>
 // Display preferences (text size + theme). Applied to <html> here in <head>,
@@ -868,7 +876,7 @@ html.ui2 .tabbar button .ti { display:none; }
 <button type="button" data-scope="pair" aria-pressed="false" id="scopePair" hidden>Pair</button>
 </div>
 <div class="volrock">
-<button class="btn volstep" id="volMute" onclick="toggleMute()" aria-label="Mute" aria-pressed="false" title="Mute">&#128266;</button>
+<button class="btn volstep" id="volMute" onclick="toggleMute()" aria-label="Mute" aria-pressed="false" title="Mute"><svg class="ic-on" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path><path d="M19.3 5.7a9 9 0 0 1 0 12.6"></path></svg><svg class="ic-off" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><line x1="16" y1="9.5" x2="21" y2="14.5"></line><line x1="21" y1="9.5" x2="16" y2="14.5"></line></svg></button>
 <button class="btn volstep" id="volDown" aria-label="Quieter">&minus;</button>
 <button class="btn volstep" id="volUp" aria-label="Louder">+</button>
 </div>
@@ -896,12 +904,12 @@ html.ui2 .tabbar button .ti { display:none; }
      and so the translation code keeps its targets; the name a screen reader
      announces comes from aria-label, which applyStaticI18n localizes. -->
 <div class="row c6 transport">
-<button class="btn" id="btnPrev" onclick="skip(this,'/api/prev')" aria-label="Previous" title="Previous"><span aria-hidden="true">&#9198;&#65039;</span><span class="vh" id="btnPrevLbl">Previous</span></button>
-<button class="btn" id="btnPause" onclick="togglePlayPause(this)" aria-label="Pause" title="Pause"><span id="btnPauseIcon" aria-hidden="true">&#9208;&#65039;</span><span class="vh" id="btnPauseLbl">Pause</span></button>
-<button class="btn" id="btnNext" onclick="skip(this,'/api/next')" aria-label="Next" title="Next"><span aria-hidden="true">&#9197;&#65039;</span><span class="vh" id="btnNextLbl">Next</span></button>
-<button class="btn" id="btnShuffle" onclick="toggleShuffle()" aria-pressed="false" aria-label="Shuffle" title="Shuffle"><span aria-hidden="true">&#128256;</span><span class="vh" id="btnShuffleLbl">Shuffle</span></button>
-<button class="btn" id="btnRepeat" onclick="cycleRepeat()" aria-pressed="false" aria-label="Repeat" title="Repeat"><span aria-hidden="true">&#128257;</span><span class="vh" id="btnRepeatLbl">Repeat</span><span class="rep1" id="btnRepeatOne" aria-hidden="true" hidden>1</span></button>
-<button class="btn" id="btnStop" onclick="pp(this,'/api/stop')" aria-label="Stop" title="Stop"><span aria-hidden="true">&#9209;&#65039;</span><span class="vh" id="btnStopLbl">Stop</span></button>
+<button class="btn" id="btnPrev" onclick="skip(this,'/api/prev')" aria-label="Previous" title="Previous"><span class="ic" aria-hidden="true"><svg focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5.5v13L8.5 12z" fill="currentColor"></path><line x1="6" y1="5.5" x2="6" y2="18.5"></line></svg></span><span class="vh" id="btnPrevLbl">Previous</span></button>
+<button class="btn" id="btnPause" onclick="togglePlayPause(this)" aria-label="Pause" title="Pause"><span class="ic" id="btnPauseIcon" aria-hidden="true"><svg class="ic-pause" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="6.5" y="5" width="3.5" height="14" rx="1"></rect><rect x="14" y="5" width="3.5" height="14" rx="1"></rect></svg><svg class="ic-play" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z"></path></svg></span><span class="vh" id="btnPauseLbl">Pause</span></button>
+<button class="btn" id="btnNext" onclick="skip(this,'/api/next')" aria-label="Next" title="Next"><span class="ic" aria-hidden="true"><svg focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5.5v13l9.5-6.5z" fill="currentColor"></path><line x1="18" y1="5.5" x2="18" y2="18.5"></line></svg></span><span class="vh" id="btnNextLbl">Next</span></button>
+<button class="btn" id="btnShuffle" onclick="toggleShuffle()" aria-pressed="false" aria-label="Shuffle" title="Shuffle"><span class="ic" aria-hidden="true"><svg focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 4 20 4 20 8"></polyline><line x1="4" y1="20" x2="20" y2="4"></line><polyline points="20 16 20 20 16 20"></polyline><line x1="14.5" y1="14.5" x2="20" y2="20"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg></span><span class="vh" id="btnShuffleLbl">Shuffle</span></button>
+<button class="btn" id="btnRepeat" onclick="cycleRepeat()" aria-pressed="false" aria-label="Repeat" title="Repeat"><span class="ic" aria-hidden="true"><svg focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2.5 20.5 6 17 9.5"></polyline><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"></path><polyline points="7 21.5 3.5 18 7 14.5"></polyline><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"></path></svg></span><span class="vh" id="btnRepeatLbl">Repeat</span><span class="rep1" id="btnRepeatOne" aria-hidden="true" hidden>1</span></button>
+<button class="btn" id="btnStop" onclick="pp(this,'/api/stop')" aria-label="Stop" title="Stop"><span class="ic" aria-hidden="true"><svg focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.5"></rect></svg></span><span class="vh" id="btnStopLbl">Stop</span></button>
 </div>
 </div>
 
@@ -1208,10 +1216,10 @@ html.ui2 .tabbar button .ti { display:none; }
 </main>
 
 <nav class="tabbar" role="tablist" aria-label="Sections">
-<button type="button" id="tabPlay" role="tab" aria-selected="true" aria-controls="panelPlay" data-tab="Play"><span class="ti2 ui2-only" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v-5a8 8 0 0 1 16 0v5"></path><path d="M20 18a2 2 0 0 1-2 2h-1v-6h3zM4 18a2 2 0 0 0 2 2h1v-6H4z"></path></svg></span><span class="ti" aria-hidden="true">&#9654;&#65039;</span><span class="tl" id="tlPlay">Play</span></button>
-<button type="button" id="tabBrowse" role="tab" aria-selected="false" aria-controls="panelBrowse" data-tab="Browse"><span class="ti2 ui2-only" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16" y2="16"></line></svg></span><span class="ti" aria-hidden="true">&#128269;</span><span class="tl" id="tlBrowse">Find</span></button>
-<button type="button" id="tabSpeakers" role="tab" aria-selected="false" aria-controls="panelSpeakers" data-tab="Speakers" hidden><span class="ti2 ui2-only" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2"></rect><circle cx="12" cy="14.5" r="3.5"></circle><line x1="12" y1="6.5" x2="12" y2="6.6"></line></svg></span><span class="ti" aria-hidden="true">&#128266;</span><span class="tl" id="tlSpeakers">Speakers</span><span class="tabdot" id="tabDot" hidden></span></button>
-<button type="button" id="tabMore" role="tab" aria-selected="false" aria-controls="panelMore" data-tab="More"><span class="ti2 ui2-only" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="11" x2="12" y2="16.5"></line><line x1="12" y1="7.5" x2="12" y2="7.6"></line></svg></span><span class="ti" aria-hidden="true">&#9776;</span><span class="tl" id="tlMore">More</span></button>
+<button type="button" id="tabPlay" role="tab" aria-selected="true" aria-controls="panelPlay" data-tab="Play"><span class="ti2" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v-5a8 8 0 0 1 16 0v5"></path><path d="M20 18a2 2 0 0 1-2 2h-1v-6h3zM4 18a2 2 0 0 0 2 2h1v-6H4z"></path></svg></span><span class="tl" id="tlPlay">Play</span></button>
+<button type="button" id="tabBrowse" role="tab" aria-selected="false" aria-controls="panelBrowse" data-tab="Browse"><span class="ti2" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16" y2="16"></line></svg></span><span class="tl" id="tlBrowse">Find</span></button>
+<button type="button" id="tabSpeakers" role="tab" aria-selected="false" aria-controls="panelSpeakers" data-tab="Speakers" hidden><span class="ti2" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2"></rect><circle cx="12" cy="14.5" r="3.5"></circle><line x1="12" y1="6.5" x2="12" y2="6.6"></line></svg></span><span class="tl" id="tlSpeakers">Speakers</span><span class="tabdot" id="tabDot" hidden></span></button>
+<button type="button" id="tabMore" role="tab" aria-selected="false" aria-controls="panelMore" data-tab="More"><span class="ti2" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="11" x2="12" y2="16.5"></line><line x1="12" y1="7.5" x2="12" y2="7.6"></line></svg></span><span class="tl" id="tlMore">More</span></button>
 </nav>
 
 <script>
@@ -2034,7 +2042,7 @@ var muteUntil = 0;
 function renderMute(muted) {
   var mb = document.getElementById('volMute');
   if (!mb) return;
-  mb.innerHTML = muted ? '&#128263;' : '&#128266;';
+  // aria-pressed also picks the drawn icon (speaker or crossed-out speaker).
   mb.setAttribute('aria-pressed', muted ? 'true' : 'false');
   mb.classList.toggle('is-muted', !!muted);
 }
@@ -2327,12 +2335,8 @@ function applyTransportUI(state, src) {
   // label lives in its own span (kept next to the icon), the aria-label mirrors it.
   var lbl = document.getElementById('btnPauseLbl');
   if (lbl) lbl.textContent = paused ? T.play : T.pause;
-  var ic = document.getElementById('btnPauseIcon');
-  // Play must be U+25B6+VS16: it is the only glyph of this set with an emoji
-  // form on iOS, where the neighbours (23EE/23ED/23F8/23F9, VS16-pinned in the
-  // markup) render as emoji anyway. Plain U+23F5 fell back to a text-style
-  // triangle there and looked like a foreign icon set (#382).
-  if (ic) ic.innerHTML = paused ? '&#9654;&#65039;' : '&#9208;&#65039;';
+  // The icon span (#btnPauseIcon) holds both drawn shapes; the class picks one.
+  b.classList.toggle('show-play', paused);
   b.setAttribute('aria-label', paused ? T.play : T.pause);
   b.title = paused ? T.play : T.pause;
 }

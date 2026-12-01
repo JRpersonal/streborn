@@ -162,6 +162,8 @@ test.describe('actions', () => {
       await expect(pp).toBeVisible();
       await expect(pp).toBeEnabled();
       await expect(pp).toHaveAttribute('aria-label', 'Play');
+      await expect(pp.locator('svg.ic-play')).toBeVisible();
+      await expect(pp.locator('svg.ic-pause')).toBeHidden();
       await expect(page.locator('#powerBtn')).toHaveAttribute('aria-pressed', 'false');
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-play-in-standby.png` });
       const before = handler.calls.length;
@@ -172,6 +174,40 @@ test.describe('actions', () => {
       const posts = handler.calls.slice(before).filter((c) => c.method !== 'GET').map((c) => new URL(c.url).pathname);
       expect(posts).toEqual(['/api/box/power']);
       expect(await page.locator('.transport button').count()).toBe(6);
+    });
+  });
+
+  // The playback, mute and tab buttons draw their icons as SVG in the page's
+  // colours. An emoji glyph came from the phone's own font and looked different
+  // on every phone.
+  test.describe('drawn icons', () => {
+    test.use({ phoneOverrides: { '/api/box/mute': { body: { muted: true } } } });
+
+    test('no emoji on the buttons, and the state picks the shape', async ({ phone }) => {
+      const { page } = phone;
+      await bootDone(page);
+      const emoji = await page.evaluate(() => [...document.querySelectorAll('.transport button, #volMute, .tabbar button')]
+        .filter((b) => /\p{Extended_Pictographic}/u.test(b.textContent)).map((b) => b.id));
+      expect(emoji).toEqual([]);
+      for (const id of ['btnPrev', 'btnNext', 'btnShuffle', 'btnRepeat', 'btnStop']) {
+        await expect(page.locator(`#${id} svg`)).toBeVisible();
+      }
+      for (const id of ['tabPlay', 'tabBrowse', 'tabMore']) {
+        await expect(page.locator(`#${id} .ti2 svg`)).toBeVisible();
+      }
+      const pp = page.locator('#btnPause');
+      await expect(pp).toHaveAttribute('aria-label', 'Pause');
+      await expect(pp.locator('svg.ic-pause')).toBeVisible();
+      await expect(pp.locator('svg.ic-play')).toBeHidden();
+      const mute = page.locator('#volMute');
+      await expect(mute.locator('svg.ic-on')).toBeVisible();
+      await expect(mute.locator('svg.ic-off')).toBeHidden();
+      await mute.click();
+      await expect(mute).toHaveAttribute('aria-pressed', 'true');
+      await expect(mute.locator('svg.ic-off')).toBeVisible();
+      await expect(mute.locator('svg.ic-on')).toBeHidden();
+      const box = await mute.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
     });
   });
 

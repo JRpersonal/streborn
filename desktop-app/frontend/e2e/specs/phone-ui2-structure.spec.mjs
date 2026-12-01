@@ -87,7 +87,6 @@ test.describe('UI 2.0 preview', () => {
     await expect(page.locator('#tabSpeakers')).toBeVisible();
     // Line icons instead of the emoji.
     await expect(page.locator('#tabPlay .ti2 svg')).toBeVisible();
-    await expect(page.locator('#tabPlay .ti')).toBeHidden();
   });
 
   test('this speaker\'s own settings sit on Speakers under its name; updates stay on More', async ({ phone }) => {
@@ -278,7 +277,8 @@ test.describe('current layout (no key)', () => {
       .filter((e) => e.getClientRects().length > 0).map((e) => e.id || e.className));
     expect(shown).toEqual([]);
     await expect(page.locator('header img')).toBeVisible();
-    await expect(page.locator('#tabPlay .ti')).toBeVisible();
+    // The drawn tab icons are not a preview feature: both layouts have them.
+    await expect(page.locator('#tabPlay .ti2 svg')).toBeVisible();
   });
 
   test('the name jumps to Speakers, where the peer list still lives', async ({ phone }) => {
