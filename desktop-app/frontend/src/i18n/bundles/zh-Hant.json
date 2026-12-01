@@ -1858,6 +1858,8 @@
   "spotify.nativeNote": "注意：需要 Spotify Premium 帳號（這是 Spotify 自己對 Connect 的規定）。以前那個「在 Bose 應用程式裡連結帳號」的步驟已經沒有了，也用不到。",
   "spotify.syncTitle": "把你的 Spotify 登入複製到所有喇叭",
   "spotify.syncDesc": "先在其中一台喇叭上登入 Spotify（在 Spotify 應用程式裡選它，播一首歌）。點這裡會找出已經有 Spotify 登入的那台喇叭，透過你自己的網路把同一份登入複製到其他所有喇叭。之後儲存的 Spotify 預設在每一台上都能播。",
+  "spotify.thumbsTitle": "大拇指鍵可收藏歌曲",
+  "spotify.thumbsDesc": "遙控器上的大拇指向上會把正在播放的歌曲存到「已按讚的歌曲」，大拇指向下則將它移除。這是 SoundTouch 首次做到：過去搭配 Spotify 時，這兩個鍵從來沒有作用。",
   "spotify.syncBtn": "複製 Spotify 登入到所有喇叭",
   "spotify.syncRunning": "複製中...",
   "spotify.syncNeedTwo": "這需要網路上至少有兩台喇叭。",

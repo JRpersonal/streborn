@@ -1866,6 +1866,8 @@
   "settingsView.restoreXmlLabel": "Opcjonalnie: wklej plik presetów zapisany z głośnika. Zostaw puste, aby użyć własnej automatycznej kopii zapasowej STR.",
   "spotify.syncBtn": "Skopiuj login Spotify na wszystkie głośniki",
   "spotify.syncDesc": "Zaloguj się do Spotify na jednym głośniku (wybierz go w aplikacji Spotify i włącz utwór). Dotknięcie tutaj znajdzie głośnik, który ma logowanie Spotify, i skopiuje dokładnie to logowanie na wszystkie pozostałe, przez twoją własną sieć. Zapisane presety Spotify zadziałają wtedy na wszystkich.",
+  "spotify.thumbsTitle": "Przyciski kciuka zapisują utwory",
+  "spotify.thumbsDesc": "Kciuk w górę na pilocie zapisuje odtwarzany utwór w Polubionych utworach, kciuk w dół go usuwa. Pierwszy raz w historii SoundTouch: ze Spotify te przyciski wcześniej nic nie robiły.",
   "spotify.syncDone": "Login Spotify skopiowany na {{n}} głośnik(ów).",
   "spotify.syncDoneFrom": "Logowanie Spotify z {{source}} skopiowane na {{n}} głośnik(ów).",
   "spotify.syncNeedTwo": "To wymaga co najmniej dwóch głośników w sieci.",

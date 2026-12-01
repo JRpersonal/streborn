@@ -1866,6 +1866,8 @@
   "settingsView.restoreXmlLabel": "Opcional: pega el archivo de presets que guardaste del altavoz. Déjalo vacío para usar la copia de seguridad automática de STR.",
   "spotify.syncBtn": "Copiar sesión de Spotify a todos los altavoces",
   "spotify.syncDesc": "Inicia sesión en Spotify en un altavoz (elígelo en la app de Spotify y reproduce una canción). Al tocar aquí se busca el altavoz que tiene una sesión de Spotify y se copia exactamente esa sesión a todos los demás, por tu propia red. Las presintonías de Spotify guardadas funcionan entonces en todos.",
+  "spotify.thumbsTitle": "Las teclas de pulgar guardan canciones",
+  "spotify.thumbsDesc": "El pulgar arriba del mando guarda la canción que suena en Tus me gusta y el pulgar abajo la quita. Una primicia en SoundTouch: con Spotify, estas teclas nunca hacían nada.",
   "spotify.syncDone": "Sesión de Spotify copiada a {{n}} altavoz(ces).",
   "spotify.syncDoneFrom": "Sesión de Spotify de {{source}} copiada a {{n}} altavoz/altavoces.",
   "spotify.syncNeedTwo": "Esto necesita al menos dos altavoces en la red.",

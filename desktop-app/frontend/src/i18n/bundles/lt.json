@@ -1866,6 +1866,8 @@
   "settingsView.restoreXmlLabel": "Pasirinktinai: įklijuok nustatymų failą, kurį išsaugojai iš garsiakalbio. Palik tuščią, kad būtų naudojama STR sava automatinė atsarginė kopija.",
   "spotify.syncBtn": "Kopijuoti Spotify prisijungimą į visus garsiakalbius",
   "spotify.syncDesc": "Prisijunk prie „Spotify“ viename garsiakalbyje (pasirink jį „Spotify“ programėlėje ir paleisk dainą). Palietus čia bus surastas garsiakalbis, kuris turi „Spotify“ prisijungimą, ir būtent tas prisijungimas bus nukopijuotas į visus kitus per tavo paties tinklą. Išsaugoti „Spotify“ išankstiniai nustatymai tada veiks visuose.",
+  "spotify.thumbsTitle": "Nykščio mygtukai išsaugo dainas",
+  "spotify.thumbsDesc": "Nykštys aukštyn pultelyje išsaugo grojamą dainą tarp patinkančių dainų, nykštys žemyn ją pašalina. Pirmą kartą SoundTouch istorijoje: su Spotify šie mygtukai anksčiau nieko nedarė.",
   "spotify.syncDone": "Spotify prisijungimas nukopijuotas į {{n}} garsiakalbį(-ius).",
   "spotify.syncDoneFrom": "„Spotify“ prisijungimas iš {{source}} nukopijuotas į {{n}} garsiakalbių.",
   "spotify.syncNeedTwo": "Tam reikia bent dviejų garsiakalbių tinkle.",

@@ -1858,6 +1858,8 @@
   "spotify.nativeNote": "Note: a Spotify Premium account is required (Spotify's own rule for Connect). The old “link an account in the Bose app” step is gone and not needed.",
   "spotify.syncTitle": "Copy your Spotify login to all speakers",
   "spotify.syncDesc": "Log into Spotify on one speaker (pick it in the Spotify app and play a track). Tapping here finds the speaker that has a Spotify login and copies exactly that login to all your other speakers, over your own network. Saved Spotify presets then play on all of them.",
+  "spotify.thumbsTitle": "Thumbs keys save songs",
+  "spotify.thumbsDesc": "Thumbs up on the remote saves the playing song to your Liked Songs, thumbs down takes it out again. A first for SoundTouch: with Spotify, these keys never did anything before.",
   "spotify.syncBtn": "Copy Spotify login to all speakers",
   "spotify.syncRunning": "Copying...",
   "spotify.syncNeedTwo": "This needs at least two speakers on the network.",
