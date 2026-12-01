@@ -1010,6 +1010,12 @@ type Server struct {
 	sleepStandbyFn    func(ctx context.Context, host string) error
 	goSleepPushFn     func(f func())
 	sleepPushPeerFn   func(ctx context.Context, ip string, msg sleepPeerMsg) error
+	// The fade-out before the switch-off (sleepfade.go): the level read and
+	// write on this speaker and the group members, and how often the restore
+	// after the switch-off looks for standby (0 = a second).
+	sleepVolumeFn    func(ctx context.Context, host string) (int, error)
+	sleepSetVolumeFn func(ctx context.Context, host string, level int) error
+	sleepFadePoll    time.Duration
 	// The bass key seams (basskey.go): the speaker's bass read and write, and
 	// the panel notice. Same reason as above, the real calls reach the
 	// firmware on its fixed port. nil means production.
