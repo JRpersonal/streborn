@@ -1,9 +1,5 @@
 {
   "phone|play": {
-    "label": {
-      "count": 2,
-      "note": "The alarm on/off checkboxes in #alarmList (renderAlarms, input[data-alarm-on]) have no label or aria-label, so a screen reader announces only 'checkbox, checked'. A real defect, accepted until fixed; no issue filed yet (found by phone-smoke 2026-10-25)."
-    },
     "label-content-name-mismatch": {
       "count": 1,
       "note": "#dev shows the speaker name but its aria-label is T.swSpk ('Switch to another speaker'), set in applyStaticI18n. Voice control users cannot say the visible name. Accepted for now; no issue filed yet (found by phone-smoke 2026-10-25)."
