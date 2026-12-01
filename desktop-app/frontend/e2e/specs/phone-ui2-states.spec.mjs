@@ -174,14 +174,14 @@ for (const [label, ui2] of LAYOUTS) {
         const gone = page.locator('#peers a.peer[aria-disabled="true"]');
         await expect(gone).toHaveCount(1);
         await expect(gone).toContainText(PHONE.PEERS[0].name);
+        // Both layouts: greyed (not faded), a grey dot and the word. Only the
+        // offline speaker is marked; an online one has no dot at all.
         const opacity = await gone.evaluate((e) => getComputedStyle(e).opacity);
-        if (ui2) {
-          await expect(gone).toContainText('Offline');
-          expect(opacity).toBe('1');
-        } else {
-          await expect(gone).not.toContainText('Offline');
-          expect(opacity).toBe('0.5');
-        }
+        await expect(gone).toContainText('Offline');
+        expect(opacity).toBe('1');
+        await expect(gone.locator('.dot')).toHaveCount(1);
+        await expect(page.locator('#peers a.peer:not([aria-disabled]) .dot')).toHaveCount(0);
+        await expect(page.locator('#peers .u2-self .dot')).toHaveCount(0);
       });
     });
 

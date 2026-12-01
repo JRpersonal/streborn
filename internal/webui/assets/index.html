@@ -378,7 +378,11 @@ button.btn:active { background:var(--press); }
 .row2hint .linkbtn::after { content:""; position:absolute; left:-6px; right:-6px; top:-11px; bottom:-11px; }
 #peersCard { display:none; }
 .peer { display:flex; align-items:center; gap:8px; }
-.peer .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); flex:none; }
+/* Only an offline speaker is marked: a grey dot and a word, greyed with
+   --muted rather than faded, so its name keeps its contrast. */
+.peer.off { color:var(--muted); }
+.peer .dot { width:8px; height:8px; border-radius:50%; background:var(--muted); flex:none; }
+.peer .offword { flex:none; font-size:12px; color:var(--muted); }
 .sponsors { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:340px; margin:0 auto 8px; }
 .sponsors a.btn { min-height:44px; font-size:13px; background:transparent; border-color:var(--line); color:var(--muted); font-weight:500; }
 @media (hover:hover) { .sponsors a.btn:hover { background:var(--card2); color:var(--fg); } }
@@ -1342,8 +1346,9 @@ var I18N3 = {
   uk:{suGrpAllNote:"Динаміки в групі виходять зі своєї групи, поки перезапускаються для оновлення. Постійна група повертається сама. Будь-яку іншу групу потім доведеться створити знову кнопкою + біля динаміків у розділі «Динаміки та групи».",suNetStopped:"Понад десять хвилин немає відповіді. Якщо ваша мережа не працює, колонка вже зупинила оновлення й залишається на {v}. Запустіть його знову, коли мережа повернеться."},
 };
 // A fourth dictionary for the UI 2.0 preview (Aa > Layout), one locale per
-// line like I18N3. Only preview code reads these keys; pickDict merges them
-// with the same per-key English fall-through.
+// line like I18N3. Mostly preview code reads these keys (offlineWord also
+// marks an offline speaker in the classic list); pickDict merges them with the
+// same per-key English fall-through.
 var I18N4 = {
   en:{tListen:"Listen",tSpk2:"Speakers",keysOn:"Keys on {{name}}",findSumOn:"Search the worldwide station directory and play it on {{name}}.",offlineOn:"{{name}} is not answering right now. Check that it has power and is on your Wi-Fi, or pick another speaker from the list at the top.",tryAgain:"Try again",noKeysOn:"No keys are saved on {{name}} yet. Play a station, then hold a key to save it there.",onlyOne:"Only {{name}} so far. Other speakers with ST Reborn on the same network show up here by themselves.",helpInfo:"Help and info",updates:"Updates",issues:"Report on GitHub",source:"Source code",worldMap:"World map",supportLead:"ST Reborn is free and open source. It is funded by donations.",about:"About ST Reborn",privacy:"Privacy",imprint:"Imprint",offlineWord:"Offline",withNames:"with {{names}}",stereoTag:"(stereo)",checkingNow:"Checking…",stillOffOn:"{{name}} is still not answering. Check that it has power and is on your Wi-Fi, or pick another speaker from the list at the top."},
   de:{tListen:"Hören",tSpk2:"Lautsprecher",keysOn:"Tasten auf {{name}}",findSumOn:"Durchsuche das weltweite Senderverzeichnis und spiel den Sender auf {{name}} ab.",offlineOn:"{{name}} antwortet gerade nicht. Prüf, ob er Strom hat und im WLAN ist, oder wähl oben in der Liste einen anderen Lautsprecher.",tryAgain:"Erneut versuchen",noKeysOn:"Auf {{name}} sind noch keine Tasten belegt. Spiel einen Sender und halte dann eine Taste gedrückt, um ihn dort zu speichern.",onlyOne:"Bisher nur {{name}}. Weitere Lautsprecher mit ST Reborn im selben Netzwerk erscheinen hier von selbst.",helpInfo:"Hilfe und Infos",updates:"Updates",issues:"Auf GitHub melden",source:"Quellcode",worldMap:"Weltkarte",supportLead:"ST Reborn ist kostenlos und quelloffen. Es wird durch Spenden finanziert.",about:"Über ST Reborn",privacy:"Datenschutz",imprint:"Impressum",offlineWord:"Offline",withNames:"mit {{names}}",stereoTag:"(Stereo)",checkingNow:"Wird geprüft…",stillOffOn:"{{name}} antwortet immer noch nicht. Prüf, ob er Strom hat und im WLAN ist, oder wähl oben in der Liste einen anderen Lautsprecher."},
@@ -4798,12 +4803,16 @@ function setGroupNote(text) {
 function peerBtn(p) {
   const a = document.createElement('a'); a.className = 'btn peer'; a.rel = 'noopener';
   // reachable is omitted by older agents -> treat as online. An offline peer
-  // (seen recently over mDNS but not answering now) is still shown, dimmed and
+  // (seen recently over mDNS but not answering now) is still shown, greyed and
   // non-clickable, so a speaker briefly missed by a sweep does not vanish.
+  // Only the exception is marked: an online speaker is the normal case and
+  // gets no dot (a red one read as an error); an offline one gets a grey dot
+  // AND the word, so the state never rests on colour alone.
   const online = p.reachable !== false;
   if (online) { a.href = p.url; }
-  else { a.setAttribute('aria-disabled', 'true'); a.style.opacity = '0.5'; a.style.pointerEvents = 'none'; a.title = (p.name || p.url); }
-  a.innerHTML = '<span class="dot"' + (online ? '' : ' style="background:#9ca3af"') + '></span>' + escapeHtml(p.name || p.url);
+  else { a.setAttribute('aria-disabled', 'true'); a.classList.add('off'); a.style.pointerEvents = 'none'; a.title = (p.name || p.url); }
+  a.innerHTML = online ? escapeHtml(p.name || p.url)
+    : '<span class="dot" aria-hidden="true"></span>' + escapeHtml(p.name || p.url) + '<span class="offword">' + escapeHtml(T.offlineWord) + '</span>';
   if (ui2On) ui2PeerLook(a, p, online);
   return a;
 }
@@ -5232,12 +5241,10 @@ function ui2PeerLook(a, p, online) {
     if (p && p.url) a.href = String(p.url).split('#')[0] + '#ui2';
     return;
   }
-  a.style.opacity = '1';
-  a.style.color = 'var(--muted)';
-  var w = document.createElement('span');
-  w.className = 'u2-offword';
-  w.textContent = T.offlineWord;
-  a.appendChild(w);
+  // peerBtn already greyed it and wrote the word; the preview only moves the
+  // word to the end of the row.
+  var w = a.querySelector('.offword');
+  if (w) w.classList.add('u2-offword');
 }
 
 function ui2MemberOf(p) {
@@ -5267,10 +5274,9 @@ function ui2SelfRow(nm) {
   var row = document.createElement('div');
   row.className = 'peer u2-self';
   row.setAttribute('aria-current', 'true');
-  var dot = document.createElement('span'); dot.className = 'dot';
   var n = document.createElement('span'); n.className = 'u2-pn'; n.textContent = nm || '';
   var tag = document.createElement('span'); tag.className = 'u2-tag'; tag.textContent = T.scOne;
-  row.appendChild(dot); row.appendChild(n); row.appendChild(tag);
+  row.appendChild(n); row.appendChild(tag);
   return row;
 }
 // ui2PaintPeers draws the list under the speaker card: this speaker first,
