@@ -1858,6 +1858,8 @@
   "spotify.nativeNote": "Hinweis: ein Spotify-Premium-Account ist nötig (Spotifys eigene Connect-Regel). Das frühere „Account in der Bose-App verknüpfen\" entfällt und wird nicht gebraucht.",
   "spotify.syncTitle": "Spotify-Login auf alle Lautsprecher kopieren",
   "spotify.syncDesc": "Logge dich auf einem Lautsprecher bei Spotify ein (wähle ihn in der Spotify-App und spiele einen Titel). Ein Tipp hier sucht den Lautsprecher, der einen Spotify-Login hat, und kopiert genau diesen Login auf alle anderen, über dein eigenes Netzwerk. Gespeicherte Spotify-Presets spielen dann auf allen.",
+  "spotify.thumbsTitle": "Daumen-Tasten speichern Songs",
+  "spotify.thumbsDesc": "Daumen hoch auf der Fernbedienung speichert den laufenden Song in deinen Lieblingssongs, Daumen runter nimmt ihn wieder heraus. Eine Premiere für SoundTouch: Mit Spotify haben diese Tasten vorher nie etwas getan.",
   "spotify.syncBtn": "Spotify-Login auf alle kopieren",
   "spotify.syncRunning": "Kopiere...",
   "spotify.syncNeedTwo": "Dafür braucht es mindestens zwei Lautsprecher im Netzwerk.",

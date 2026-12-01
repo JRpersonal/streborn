@@ -1858,6 +1858,8 @@
   "spotify.nativeNote": "Nota: serve un account Spotify Premium (è una regola di Spotify per Connect). Il vecchio passaggio “collega un account nell'app Bose” non c'è più e non serve.",
   "spotify.syncTitle": "Copia il tuo accesso a Spotify su tutti gli altoparlanti",
   "spotify.syncDesc": "Accedi a Spotify su un altoparlante (sceglilo nell'app Spotify e riproduci un brano). Toccando qui trovi l'altoparlante che ha un accesso a Spotify e copi esattamente quell'accesso su tutti gli altri tuoi altoparlanti, attraverso la tua rete. I preset Spotify salvati verranno poi riprodotti su tutti.",
+  "spotify.thumbsTitle": "I tasti pollice salvano i brani",
+  "spotify.thumbsDesc": "Pollice su sul telecomando salva il brano in riproduzione nei Brani che ti piacciono, pollice giù lo toglie. Una prima volta per SoundTouch: con Spotify questi tasti non facevano mai nulla.",
   "spotify.syncBtn": "Copia l'accesso a Spotify su tutti gli altoparlanti",
   "spotify.syncRunning": "Copia in corso...",
   "spotify.syncNeedTwo": "Servono almeno due altoparlanti sulla rete.",

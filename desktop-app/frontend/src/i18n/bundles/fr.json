@@ -1866,6 +1866,8 @@
   "settingsView.restoreXmlLabel": "Facultatif : colle le fichier de préréglages que tu as sauvegardé depuis l'enceinte. Laisse-le vide pour utiliser la sauvegarde automatique de STR.",
   "spotify.syncBtn": "Copier la connexion Spotify sur toutes les enceintes",
   "spotify.syncDesc": "Connecte-toi à Spotify sur une enceinte (choisis-la dans l'application Spotify et lance un titre). Un appui ici cherche l'enceinte qui possède un compte Spotify et copie exactement cette connexion sur toutes les autres, via ton propre réseau. Les préréglages Spotify enregistrés fonctionnent alors partout.",
+  "spotify.thumbsTitle": "Les touches pouce enregistrent les titres",
+  "spotify.thumbsDesc": "Pouce levé sur la télécommande enregistre le titre en cours dans vos Titres likés, pouce baissé l'en retire. Une première pour SoundTouch : avec Spotify, ces touches ne faisaient jamais rien.",
   "spotify.syncDone": "Connexion Spotify copiée sur {{n}} enceinte(s).",
   "spotify.syncDoneFrom": "Connexion Spotify de {{source}} copiée sur {{n}} enceinte(s).",
   "spotify.syncNeedTwo": "Il faut au moins deux enceintes sur le réseau.",

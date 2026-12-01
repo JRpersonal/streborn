@@ -1866,6 +1866,8 @@
   "settingsView.restoreXmlLabel": "Optioneel: plak het presets-bestand dat je van de luidspreker hebt opgeslagen. Laat het leeg om STR's eigen automatische back-up te gebruiken.",
   "spotify.syncBtn": "Spotify-login naar alle luidsprekers kopiëren",
   "spotify.syncDesc": "Log op één speaker in bij Spotify (kies hem in de Spotify-app en speel een nummer). Een tik hier zoekt de speaker die een Spotify-login heeft en kopieert precies die login naar al je andere speakers, via je eigen netwerk. Opgeslagen Spotify-presets werken daarna op allemaal.",
+  "spotify.thumbsTitle": "Duimtoetsen bewaren nummers",
+  "spotify.thumbsDesc": "Duim omhoog op de afstandsbediening bewaart het nummer dat speelt in je Gelikete nummers, duim omlaag haalt het er weer uit. Een primeur voor SoundTouch: met Spotify deden deze toetsen nooit iets.",
   "spotify.syncDone": "Spotify-login gekopieerd naar {{n}} luidspreker(s).",
   "spotify.syncDoneFrom": "Spotify-login van {{source}} naar {{n}} speaker(s) gekopieerd.",
   "spotify.syncNeedTwo": "Hiervoor zijn minstens twee luidsprekers op het netwerk nodig.",

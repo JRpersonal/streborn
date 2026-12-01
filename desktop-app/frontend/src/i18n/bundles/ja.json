@@ -1866,6 +1866,8 @@
   "settingsView.restoreXmlLabel": "任意: スピーカーから保存したプリセットファイルを貼り付けてください。空のままにするとSTR自身の自動バックアップを使用します。",
   "spotify.syncBtn": "Spotifyのログインを全スピーカーにコピー",
   "spotify.syncDesc": "1台のスピーカーで Spotify にログインしてください（Spotify アプリでそのスピーカーを選び、曲を再生します）。ここをタップすると、Spotify のログインを持つスピーカーを探し、そのログインを自宅のネットワーク経由で他のすべてのスピーカーにコピーします。保存済みの Spotify プリセットがすべてのスピーカーで再生できるようになります。",
+  "spotify.thumbsTitle": "サムズキーで曲を保存",
+  "spotify.thumbsDesc": "リモコンのサムズアップで再生中の曲を「お気に入りの曲」に保存し、サムズダウンで削除します。SoundTouch で初めての機能です。これまで Spotify ではこのキーは何もしませんでした。",
   "spotify.syncDone": "Spotifyのログインを{{n}}台のスピーカーにコピーしました。",
   "spotify.syncDoneFrom": "{{source}} の Spotify ログインを {{n}} 台にコピーしました。",
   "spotify.syncNeedTwo": "これにはネットワーク上に少なくとも2台のスピーカーが必要です。",

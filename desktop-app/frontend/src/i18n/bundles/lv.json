@@ -1866,6 +1866,8 @@
   "settingsView.restoreXmlLabel": "Pēc izvēles: ielīmē iestatījumu failu, ko saglabāji no skaļruņa. Atstāj tukšu, lai izmantotu STR paša automātisko dublējumu.",
   "spotify.syncBtn": "Kopēt Spotify pieteikšanos uz visiem skaļruņiem",
   "spotify.syncDesc": "Pieslēdzies Spotify vienā skaļrunī (izvēlies to Spotify lietotnē un atskaņo dziesmu). Pieskaroties šeit, tiks atrasts skaļrunis, kuram ir Spotify pieteikšanās, un tieši šī pieteikšanās tiks nokopēta uz visiem pārējiem, izmantojot tavu paša tīklu. Saglabātie Spotify iepriekšiestatījumi pēc tam darbosies visos.",
+  "spotify.thumbsTitle": "Īkšķa pogas saglabā dziesmas",
+  "spotify.thumbsDesc": "Īkšķis uz augšu uz tālvadības pults saglabā atskaņoto dziesmu tavās iecienītajās dziesmās, īkšķis uz leju to izņem. Pirmo reizi SoundTouch vēsturē: ar Spotify šīs pogas agrāk neko nedarīja.",
   "spotify.syncDone": "Spotify pieteikšanās nokopēta uz {{n}} skaļruni(-iem).",
   "spotify.syncDoneFrom": "Spotify pieteikšanās no {{source}} nokopēta uz {{n}} skaļruņiem.",
   "spotify.syncNeedTwo": "Tam nepieciešami vismaz divi skaļruņi tīklā.",

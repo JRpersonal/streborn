@@ -88,6 +88,10 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
           <p class="muted small">${escapeHtml(t('spotify.syncDesc'))}</p>
           <button class="btn btn-primary" id="spotifySyncBtn">${escapeHtml(t('spotify.syncBtn'))}</button>
         </div>
+        <div class="sp-tool">
+          <h3 class="sp-card-title">${escapeHtml(t('spotify.thumbsTitle'))}${badge}</h3>
+          <p class="muted small">${escapeHtml(t('spotify.thumbsDesc'))}</p>
+        </div>
       </section>
 
       <details class="sp-details">
