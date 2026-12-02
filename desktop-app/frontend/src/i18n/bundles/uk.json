@@ -505,6 +505,7 @@
   "preset.statePlay": "зараз грає",
   "preset.stateBuf": "запуск потоку ...",
   "preset.errNoStart": "Динамік не почав відтворення. Натисніть кнопку ще раз.",
+  "preset.retryNoStart": "Ще не заграло. STR сам пробує ще раз ...",
   "preset.statePause": "пауза",
   "preset.assignTitle": "Призначити на кнопку пресета",
   "preset.assignStationTitle": "Призначити станцію на кнопку",

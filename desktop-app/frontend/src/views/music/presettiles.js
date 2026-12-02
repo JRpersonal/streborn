@@ -10,6 +10,7 @@ import { spotifyAccountName } from '../../spotifyaccountlabel.js';
 import { nativeSpotifySlot, spotifySlotForContext, spotifySlotStillHolds, spotifyKeyGone } from '../../spotifynowplaying.js';
 import { state } from '../../state.js';
 import { presetMayLight } from '../../stoppedstate.js';
+import { retryPending } from '../../stuckbuffering.js';
 import { syncStickerEntry } from '../../stickers/dialog.js';
 import { speakerUnitName } from '../../unitname.js';
 import {
@@ -202,7 +203,8 @@ export function renderPresets() {
     div.dataset.slot = i;
     if (slotRow(i) === 2) div.classList.add('row2');
     if (p) {
-      const stateLabel = presetStateLabel(i, isActive, hasErr);
+      const retrying = !hasErr && retryPending(state.presetRetrying && state.presetRetrying[i], Date.now());
+      const stateLabel = presetStateLabel(i, isActive, hasErr, retrying);
       const hint = state.nowLocation && !isActive
         ? `<div class="preset-hint">${escapeHtml(t('preset.longPressHint'))}</div>`
         : '';

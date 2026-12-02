@@ -163,6 +163,9 @@ export async function play(slot) {
     // wakes (#1767). queuePressReturned re-arms it once the press is back.
     state.optimisticUntil = Date.now() + (p.type === 'queue' ? QUEUE_PRESS_HOLD_MS : 6000);
     delete state.presetErrors[slot];
+    // A new press supersedes any retry the agent was making for a key that
+    // got stuck (#2228): that key must not turn red later on its own.
+    state.presetRetrying = {};
     state.stuckBuf = null;
     renderPresets();
     // Also repaint the now-playing status line from the optimistic state, not

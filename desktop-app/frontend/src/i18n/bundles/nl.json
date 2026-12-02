@@ -505,6 +505,7 @@
   "preset.statePlay": "speelt nu af",
   "preset.stateBuf": "stream start ...",
   "preset.errNoStart": "De speaker is niet begonnen met afspelen. Druk nog een keer op de toets.",
+  "preset.retryNoStart": "Nog niet gestart. STR probeert het zelf opnieuw ...",
   "preset.statePause": "gepauzeerd",
   "preset.assignTitle": "Aan voorkeuzetoets toewijzen",
   "preset.assignStationTitle": "Zender aan een toets toewijzen",

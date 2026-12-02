@@ -534,6 +534,7 @@
   "preset.statePlay": "in riproduzione",
   "preset.stateBuf": "avvio dello stream ...",
   "preset.errNoStart": "L'altoparlante non ha iniziato a riprodurre. Premi di nuovo il tasto.",
+  "preset.retryNoStart": "Non è ancora partito. STR riprova da solo ...",
   "preset.statePause": "in pausa",
   "preset.assignTitle": "Assegna al tasto preset",
   "preset.assignStationTitle": "Assegna la stazione a un tasto",

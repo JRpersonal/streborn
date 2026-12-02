@@ -496,9 +496,15 @@ export function decodeProxyUrl(loc) {
 // presetStateLabel returns the small state line shown on a preset tile: an
 // error, or the now-playing state when this preset is the active one. Keeps the
 // play-state -> CSS-class + i18n-key mapping in one place.
-export function presetStateLabel(slot, isActive, hasErr) {
+export function presetStateLabel(slot, isActive, hasErr, retrying = false) {
   if (hasErr) {
     return `<div class="preset-state state-err">&#9888; ${escapeHtml(state.presetErrors[slot])}</div>`;
+  }
+  // A stuck Spotify key the agent is about to recall (#2228): still starting,
+  // in the starting colour, whether or not the speaker reads it as selected
+  // while it gives up on the first try.
+  if (retrying) {
+    return `<div class="preset-state state-buf">${escapeHtml(t('preset.retryNoStart'))}</div>`;
   }
   if (!isActive) return '';
   const map = {

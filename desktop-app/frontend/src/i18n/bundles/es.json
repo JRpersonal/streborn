@@ -505,6 +505,7 @@
   "preset.statePlay": "reproduciendo ahora",
   "preset.stateBuf": "iniciando flujo ...",
   "preset.errNoStart": "El altavoz no empezó a reproducir. Pulsa la tecla otra vez.",
+  "preset.retryNoStart": "Aún no ha empezado. STR lo intenta de nuevo por sí solo ...",
   "preset.statePause": "en pausa",
   "preset.assignTitle": "Asignar a una tecla de preajuste",
   "preset.assignStationTitle": "Asignar emisora a una tecla",
