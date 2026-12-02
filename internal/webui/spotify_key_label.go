@@ -71,7 +71,9 @@ func (s *Server) noteSpotifySongForKeys(np SpotifyNowPlaying, ctxURI string) {
 	if s.presets == nil {
 		return
 	}
-	p, ok := spotifyKeyForContext(s.presets.All(), ctxURI)
+	// A Liked Songs key is completed only from its own account's songs: the
+	// cover of another member's Liked Songs is not its picture.
+	p, ok := spotifyKeyForContext(s.presets.All(), ctxURI, s.engineAccountNow)
 	if !ok {
 		return
 	}
@@ -148,21 +150,58 @@ func (s *Server) noteSpotifySongForKeys(np SpotifyNowPlaying, ctxURI string) {
 	}
 }
 
-// spotifyKeyForContext is the lowest Spotify key holding the normalised
-// context ctxURI. The store keeps one playlist on at most one key (#836); the
-// lowest wins for an older store, as for the key highlight.
-func spotifyKeyForContext(list []presets.Preset, ctxURI string) (presets.Preset, bool) {
+// spotifyKeyForContext is the lowest Spotify key holding the context uri. The
+// store keeps one playlist on at most one key (#836); the lowest wins for an
+// older store, as for the key highlight.
+//
+// playingAccount names the account that plays, or is nil when nothing can name
+// it. It is only asked for an account-bound context (Liked Songs,
+// accountBoundSpotifyURI), whose URI is the same for every account: such a key
+// counts only when the account that plays is known to be the one the key was
+// saved under. An unknown account on either side names no key, because a
+// wrong match is what hurts here: Recently played and the speaker's display
+// took another household member's key name ("Liked Songs (GW)") for the own
+// Liked Songs, and a save from what plays then stored that name on a key of
+// its own (#2229). It is asked at most once.
+func spotifyKeyForContext(list []presets.Preset, uri string, playingAccount func() string) (presets.Preset, bool) {
 	var best presets.Preset
+	want := normalizeSpotifyURI(uri)
+	if want == "" {
+		return best, false
+	}
+	bound := accountBoundSpotifyURI(want)
+	account, asked := "", false
 	found := false
 	for _, p := range list {
-		if p.Type != "spotify" || p.URI == "" || p.Slot < 1 || normalizeSpotifyURI(p.URI) != ctxURI {
+		if p.Type != "spotify" || p.URI == "" || p.Slot < 1 || normalizeSpotifyURI(p.URI) != want {
 			continue
+		}
+		if bound {
+			if !asked && playingAccount != nil {
+				account = strings.TrimSpace(playingAccount())
+			}
+			asked = true
+			if saved := strings.TrimSpace(p.Account); saved == "" || saved != account {
+				continue
+			}
 		}
 		if !found || p.Slot < best.Slot {
 			best, found = p, true
 		}
 	}
 	return best, found
+}
+
+// engineAccountNow is the account STR's engine is logged in with, asked now
+// (not the playing-key header's cached answer, which can be ten seconds old),
+// "" when it cannot be told.
+func (s *Server) engineAccountNow() string {
+	if s.spotifyUser == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), recentSpotifyAccountTimeout)
+	defer cancel()
+	return strings.TrimSpace(s.spotifyUser(ctx))
 }
 
 // spotifyKeyMetaFirstTry reports whether the lookup for ctxURI has not been

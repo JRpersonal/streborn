@@ -107,7 +107,7 @@ function keysModel() {
   const now = spotifyPlaying(state);
   const key = hostKey(box);
   const rows = box ? boxPresetRows(box, state.presets) : 1;
-  const slots = box ? keySlots(state.presets, now.uri, rows) : [];
+  const slots = box ? keySlots(state.presets, now.uri, rows, now.account) : [];
   let slot = chosen.get(key) || 0;
   if (!now.playing) slot = 0;
   if (slot > rows * 6) slot = 0;

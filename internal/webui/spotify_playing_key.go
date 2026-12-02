@@ -121,34 +121,10 @@ func presetsCollide(p, other presets.Preset) bool {
 // such a key is named only when the account that plays is known to be the one
 // the key was saved under (#1983). It is asked at most once.
 func spotifySlotForURI(list []presets.Preset, uri string, playingAccount func() string) int {
-	want := normalizeSpotifyURI(uri)
-	if want == "" {
-		return 0
+	if p, ok := spotifyKeyForContext(list, uri, playingAccount); ok {
+		return p.Slot
 	}
-	bound := accountBoundSpotifyURI(want)
-	account, asked := "", false
-	best := 0
-	for _, p := range list {
-		if p.Type != "spotify" || p.URI == "" || p.Slot < 1 {
-			continue
-		}
-		if normalizeSpotifyURI(p.URI) != want {
-			continue
-		}
-		if bound {
-			if !asked && playingAccount != nil {
-				account = strings.TrimSpace(playingAccount())
-			}
-			asked = true
-			if saved := strings.TrimSpace(p.Account); saved == "" || saved != account {
-				continue
-			}
-		}
-		if best == 0 || p.Slot < best {
-			best = p.Slot
-		}
-	}
-	return best
+	return 0
 }
 
 // playingSpotifySlot names the Spotify key that holds what plays, or 0.

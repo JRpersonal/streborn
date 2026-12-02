@@ -7,6 +7,7 @@ import {
   RECALL_EXPECT_MS, acceptSpotifyReply, beginRecall, normalizeSpotifyContext,
   recallSettled, snapshotFromReply, spotifySlotStillHolds, spotifySongText,
   nativeSpotifySlot, spotifySlotForContext, accountBoundSpotifyContext,
+  spotifyKeyHoldsContext, recentSpotifySlots,
 } from './spotifynowplaying.js';
 import { allSource, srcOf } from './test/source.js';
 
@@ -214,5 +215,38 @@ describe('a key holding what the speaker\'s own Spotify client plays (#1077 issu
   it('is wired into the preset tile highlight', () => {
     expect(main).toMatch(/const nativeSpotifyKey = spotifyPlaying \? null : nativeSpotifySlot\(state\.presets, state\.nowLocation\);/);
     expect(main).toMatch(/p\.type === 'spotify' && nativeSpotifyKey != null && p\.slot === nativeSpotifyKey/);
+  });
+});
+
+// #2229: key 8 held another household member's Liked Songs, renamed "Liked
+// Songs (GW)". The Spotify view said "Already on key 8" for the reporter's own
+// Liked Songs, and Recently played offered key 8 as its Play.
+describe('another member\'s Liked Songs key is not this account\'s (#2229)', () => {
+  const LIKED = 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ';
+  const gw = { slot: 8, type: 'spotify', name: 'Liked Songs (GW)', uri: LIKED, account: 'second-user' };
+  const mix = { slot: 4, type: 'spotify', name: 'Family Mix', uri: 'spotify:playlist:MIX', account: 'second-user' };
+
+  it('a key holds Liked Songs only for its own, known account', () => {
+    expect(spotifyKeyHoldsContext(gw, LIKED, 'second-user')).toBe(true);
+    expect(spotifyKeyHoldsContext(gw, LIKED, 'first-user')).toBe(false);
+    expect(spotifyKeyHoldsContext(gw, LIKED, '')).toBe(false);
+    expect(spotifyKeyHoldsContext({ ...gw, account: '' }, LIKED, 'first-user')).toBe(false);
+    // Any other playlist by its URI, whoever plays it; the station wrapper too.
+    expect(spotifyKeyHoldsContext(mix, 'spotify:playlist:MIX', 'first-user')).toBe(true);
+    expect(spotifyKeyHoldsContext(mix, 'spotify:station:playlist:MIX', '')).toBe(true);
+    expect(spotifyKeyHoldsContext(mix, LIKED, 'second-user')).toBe(false);
+    expect(spotifyKeyHoldsContext(null, LIKED, 'second-user')).toBe(false);
+    expect(spotifyKeyHoldsContext({ ...gw, type: 'radio' }, LIKED, 'second-user')).toBe(false);
+  });
+
+  it('Recently played offers a Liked Songs key only to rows of its account', () => {
+    const slots = recentSpotifySlots([gw, mix, { slot: 1, type: 'radio', name: 'WDR 5' }]);
+    expect(slots({ cardKey: LIKED, account: 'first-user' })[LIKED]).toBe(undefined);
+    expect(slots({ cardKey: LIKED, account: '' })[LIKED]).toBe(undefined);
+    expect(slots({ cardKey: LIKED, account: 'second-user' })[LIKED]).toBe(8);
+    // Other playlists keep their key for every row.
+    expect(slots({ cardKey: 'spotify:playlist:MIX', account: 'first-user' })['spotify:playlist:MIX']).toBe(4);
+    expect(slots({ cardKey: 'https://stream.example/swr3' })['spotify:playlist:MIX']).toBe(4);
+    expect(recentSpotifySlots(undefined)({ cardKey: LIKED, account: 'second-user' })).toEqual({});
   });
 });

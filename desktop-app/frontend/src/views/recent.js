@@ -24,6 +24,7 @@ import { logoImgTag, spotifyCoverImgTag } from '../logos.js';
 import { stereoPairsOf } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { spotifyAccountName } from '../spotifyaccountlabel.js';
+import { recentSpotifySlots } from '../spotifynowplaying.js';
 import { splitStreamTitle } from '../titleswap.js';
 import { shell2Mounted } from '../shell2/mount.js';
 import { keyButtonHTML } from '../shell2/keybtn.js';
@@ -235,15 +236,13 @@ export async function loadRecentCards() {
     let list = [];
     try { list = await RecentPlayed(b.host, b.port) || []; } catch { list = []; unanswered.push(boxName); }
     // Map Spotify playlist URI -> preset slot on this box. A match means the box
-    // can recall (and holds the token), so the card gets a play button.
-    const spotifySlots = {};
+    // can recall (and holds the token), so the card gets a play button. Liked
+    // Songs matches only the key of the account it was played under (#2229).
+    let spotifySlots = recentSpotifySlots([]);
     try {
-      const presets = await GetPresets(b.host, b.port) || [];
-      for (const p of presets) {
-        if (p && p.type === 'spotify' && p.uri) spotifySlots[p.uri] = p.slot;
-      }
+      spotifySlots = recentSpotifySlots(await GetPresets(b.host, b.port) || []);
     } catch { /* presets unreachable: no play buttons, save still works */ }
-    return list.map((e) => ({ ...e, _box: b, _boxKey: boxKey, _boxName: boxName, _spotifySlots: spotifySlots }));
+    return list.map((e) => ({ ...e, _box: b, _boxKey: boxKey, _boxName: boxName, _spotifySlots: spotifySlots(e) }));
   }));
   const merged = results.flat().sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
   return { cards: groupRecentCards(merged), unanswered };

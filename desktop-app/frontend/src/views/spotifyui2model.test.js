@@ -22,7 +22,18 @@ describe('spotifyContextKind', () => {
 describe('spotifyPlaying', () => {
   it('reads the native Spotify entry from the speaker location', () => {
     const r = spotifyPlaying({ nowLocation: container(PLAYLIST), nowSource: 'SPOTIFY', nowPlayState: 'PLAY_STATE', nowName: ' Discover Weekly ' });
-    expect(r).toEqual({ playing: true, name: 'Discover Weekly', uri: PLAYLIST, kind: 'playlist' });
+    // The speaker's own Spotify names no account, whatever the engine holds.
+    expect(r).toEqual({ playing: true, name: 'Discover Weekly', uri: PLAYLIST, kind: 'playlist', account: '' });
+    expect(spotifyPlaying({ nowLocation: container(PLAYLIST), nowSource: 'SPOTIFY', nowPlayState: 'PLAY_STATE',
+      spotifyNow: { context: PLAYLIST, account: 'first-user' } }).account).toBe('');
+  });
+
+  it('names the engine\'s account while the engine\'s stream plays', () => {
+    const r = spotifyPlaying({
+      nowLocation: 'http://127.0.0.1:8888/spotify/stream.ogg', nowSource: 'UPNP', nowPlayState: 'PLAY_STATE',
+      spotifyNow: { context: PLAYLIST, account: ' first-user ' },
+    });
+    expect(r.account).toBe('first-user');
   });
 
   it('takes the engine context for STR\'s own Spotify stream', () => {
@@ -74,6 +85,25 @@ describe('keySlots', () => {
     const s = keySlots(presets, PLAYLIST);
     expect(s.filter((k) => k.here).map((k) => k.slot)).toEqual([3]);
     expect(keySlots(presets, '').some((k) => k.here)).toBe(false);
+  });
+
+  // #2229: Liked Songs has one URI for every account. Key 8 held another
+  // member's, and the view said "Already on key 8" for the reporter's own.
+  it('marks a Liked Songs key only for the account it was saved under', () => {
+    const LIKED = 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ';
+    const keys = [
+      { slot: 3, name: 'Discover Weekly', type: 'spotify', uri: PLAYLIST, account: 'second-user' },
+      { slot: 8, name: 'Liked Songs (GW)', type: 'spotify', uri: LIKED, account: 'second-user' },
+    ];
+    const here = (uri, acct) => keySlots(keys, uri, 2, acct).filter((k) => k.here).map((k) => k.slot);
+    expect(here(LIKED, 'first-user')).toEqual([]);
+    expect(here(LIKED, 'second-user')).toEqual([8]);
+    // Nobody can tell whose Liked Songs plays: no key claims it.
+    expect(here(LIKED, '')).toEqual([]);
+    expect(here(LIKED)).toEqual([]);
+    // Any other playlist is the same list for everyone.
+    expect(here(PLAYLIST, 'first-user')).toEqual([3]);
+    expect(here(PLAYLIST, '')).toEqual([3]);
   });
 
   // #1587: a filled key is named by what it plays, like a Spotify key.
@@ -248,7 +278,7 @@ describe('the classic layout is untouched', () => {
   it('offers the second row behind the same Once | Twice switch, keys named "Key 1 · 2×"', () => {
     const model = srcOf('keysModel', { file: 'views/spotifyui2.js' });
     expect(model).toContain('boxPresetRows(box, state.presets)');
-    expect(model).toContain('keySlots(state.presets, now.uri, rows)');
+    expect(model).toContain('keySlots(state.presets, now.uri, rows, now.account)');
     expect(model).toContain('clampRow(row, rows)');
     const html = srcOf('keysHTML', { file: 'views/spotifyui2.js' });
     expect(html).toContain('m.slots.filter((s) => s.row === m.row)');
