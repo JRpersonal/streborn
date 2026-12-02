@@ -1916,6 +1916,7 @@ function ui2FolderHTML() {
   if (nI > 0 || subs) {
     html += folderActionsHTML({
       speaker: speakerName(),
+      folder: title,
       shuffle: !!libState.shuffle,
       repeat: libState.repeat || 'off',
       status: libState.ui2.status.get('folder'),

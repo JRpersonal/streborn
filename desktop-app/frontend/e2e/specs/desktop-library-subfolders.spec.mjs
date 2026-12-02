@@ -52,7 +52,7 @@ test.describe('UI 2.0 Library: a folder of folders and A to Z', () => {
   test('1. plays every album of an artist folder, each in track order', async ({ app, mock }) => {
     const { page } = app;
     await openArtist(page);
-    await expect(lib(page).locator('.lib2-play-folder')).toHaveText(en('ui2.library.playFolderOn', { name: LR.friendlyName }));
+    await expect(lib(page).locator('.lib2-play-folder')).toHaveAccessibleName(en('ui2.library.playFolderOn', { name: LR.friendlyName }));
     await expect(lib(page).locator('.lib2-key-folder')).toBeVisible();
     await expect(lib(page).locator('.lib2-folder-acts .lib2-hint')).toHaveText(en('library.subfoldersHint', { depth: 3 }));
     await shot(page, 'library-ui2-artist-folder-actions');

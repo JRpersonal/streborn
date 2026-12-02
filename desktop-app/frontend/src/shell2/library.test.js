@@ -76,9 +76,18 @@ describe('the speaker is named', () => {
   });
 
   it('on the folder actions', () => {
-    const html = folderActionsHTML({ speaker: 'Kitchen', shuffle: true, repeat: 'one' });
-    expect(html).toContain('Play folder on Kitchen');
-    expect(html).toContain('Save folder to a key of Kitchen');
+    const html = folderActionsHTML({ speaker: 'Kitchen', folder: 'Evening Sessions', shuffle: true, repeat: 'one' });
+    // Short words on the buttons (#1587); the speaker, and for the key the
+    // folder, in the name and the tooltip, which start with those words.
+    expect(html).toContain('<span>Play folder</span>');
+    expect(html).toContain('<span>Save to key</span>');
+    expect(html).toContain('aria-label="Play folder on Kitchen" title="Play folder on Kitchen"');
+    expect(html).toContain('aria-label="Save to key: Evening Sessions on Kitchen"');
+    expect(html).not.toMatch(/<span>[^<]*Kitchen/);
+    // Without a folder name the key keeps its speaker-named fallback.
+    expect(folderActionsHTML({ speaker: 'Kitchen' })).toContain('aria-label="Save folder to a key of Kitchen"');
+    // No speaker chosen: the visible words are the whole name.
+    expect(folderActionsHTML({})).not.toMatch(/lib2-(play|key)-folder" aria-label/);
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('Repeat: one track');
     expect(html).toContain('data-skey="folder"');

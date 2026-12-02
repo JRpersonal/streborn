@@ -22,7 +22,9 @@ releases later.
 ## Four rules for every view
 
 1. **The speaker is always named.** Every action says which speaker it acts
-   on.
+   on. Where the visible words would only repeat the speaker the sidebar
+   already shows, it is said in the button's accessible name and tooltip
+   instead (the Library's "Play folder" and "Save to key", #1587).
 2. **Honest feedback.** Sent is not arrived. Done only when the speaker has
    confirmed it.
 3. **Errors where they happen.** A broken station reports in its row, an

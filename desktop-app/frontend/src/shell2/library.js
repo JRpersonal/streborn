@@ -11,7 +11,9 @@
 // The four rules, as this view keeps them:
 //   - the speaker is named on every play and key action ("Play folder on
 //     Kitchen"), because the sidebar chooses it and the view must say whom it
-//     acts on;
+//     acts on; on the two folder buttons it is said in their accessible name
+//     and tooltip only, the visible words stay short (#1587: the sidebar
+//     already shows the speaker, the name again on the buttons was noise);
 //   - honest feedback: a play reads "Starting on Kitchen" until the speaker
 //     itself reports that it plays, never on the click;
 //   - errors in place: a track that does not start says so in its own row, a
@@ -24,7 +26,7 @@
 import './library.css';
 import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
-import { KEYS_ICON, keyButtonHTML } from './keybtn.js';
+import { KEYS_ICON, keyButtonHTML, keyButtonName } from './keybtn.js';
 import { statusHTML } from './state.js';
 
 // The feedback line and the empty, loading and error states moved to
@@ -255,15 +257,22 @@ export function trackRowHTML(it, { key, attr, value, speaker = '', meta = '', du
 // the two folder actions. A folder of folders (#1682) gets the same bar with
 // hint, what the actions do there, and note, the line that says when the
 // tracks collected below it were not all of them.
-export function folderActionsHTML({ speaker = '', shuffle = false, repeat = 'off', status = null, hint = '', note = null } = {}) {
-  const play = speaker ? t('ui2.library.playFolderOn', { name: speaker }) : t('controls.playFolder');
-  const key = speaker ? t('ui2.library.keyFolderOn', { name: speaker }) : t('controls.saveFolderPreset');
+//
+// The two buttons read "Play folder" and "Save to key": short, as in the
+// classic layout (#1587). The speaker, and for the key the folder, go into the
+// accessible name and the tooltip, which start with the visible words.
+export function folderActionsHTML({ speaker = '', folder = '', shuffle = false, repeat = 'off', status = null, hint = '', note = null } = {}) {
+  const play = t('controls.playFolder');
+  const playName = speaker ? t('ui2.library.playFolderOn', { name: speaker }) : '';
+  const key = t('ui2.radio.putOnKey');
+  const keyName = folder ? keyButtonName(folder, speaker) : (speaker ? t('ui2.library.keyFolderOn', { name: speaker }) : '');
+  const named = (name) => (name ? ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"` : '');
   return `
       <div class="lib2-folder-acts">
         <div class="lib2-folder-btns">
           <div class="lib2-folder-main">
-            <button type="button" class="u-btn u-btn--primary lib2-play-folder">${ICONS.play}<span>${escapeHtml(play)}</span></button>
-            <button type="button" class="u-btn u-btn--secondary lib2-key-folder">${KEYS_ICON}<span>${escapeHtml(key)}</span></button>
+            <button type="button" class="u-btn u-btn--primary lib2-play-folder"${named(playName)}>${ICONS.play}<span>${escapeHtml(play)}</span></button>
+            <button type="button" class="u-btn u-btn--secondary lib2-key-folder"${named(keyName)}>${KEYS_ICON}<span>${escapeHtml(key)}</span></button>
           </div>
           <div class="lib2-folder-modes">
             ${shuffleButtonHTML(shuffle)}
