@@ -263,3 +263,80 @@ func TestNewPlayEntryPointsUseTheMutedWake(t *testing.T) {
 		}
 	}
 }
+
+// wakeWithPowerOnLevel runs a muted wake for a new play on a speaker that
+// comes up at its own level 60, while the level from before standby STR puts
+// back is 30, and returns once the restore wrote it.
+func wakeWithPowerOnLevel(t *testing.T, echo time.Duration) (*Server, *fakeWakingBox) {
+	t.Helper()
+	box := &fakeWakingBox{level: 60}
+	s := newWakingServer(t, box)
+	s.newPlayRestoreT = &newPlayRestoreTiming{wait: 50 * time.Millisecond, poll: 5 * time.Millisecond, echo: echo}
+	s.noteAwakeLevel(30)
+	playSent := s.ensureBoxReadyForNewPlay(context.Background(), nowPlayingSnapshot{Source: "STANDBY"}, radioTarget)
+	// The level the speaker woke at, as its frame during the mute records it
+	// (set directly: the frame would also start a re-mute that races the
+	// restore in a test).
+	s.newPlayLevel.mu.Lock()
+	s.newPlayLevel.powerOn = 60
+	s.newPlayLevel.mu.Unlock()
+	box.play(nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", ItemName: "Gold", Location: "new-loc", PlayStatus: "BUFFERING_STATE"})
+	playSent(true)
+	waitForLevel(t, box, 30)
+	// The frame of STR's own restore.
+	s.NoteBoxVolumeLevel(30)
+	return s, box
+}
+
+func countWrites(box *fakeWakingBox, v int) int {
+	n := 0
+	for _, w := range box.levelWrites() {
+		if w == v {
+			n++
+		}
+	}
+	return n
+}
+
+// #2181, bundle of 2026-12-01: a SoundTouch 20 woke at 60, STR restored the
+// start volume 30 while the station still buffered, and once the station
+// played the speaker was back at 60. That jump is the speaker's own, and STR
+// sets its level again.
+func TestNewPlayWakeUndoesTheSpeakerPuttingItsOwnLevelBack(t *testing.T) {
+	t.Parallel()
+	s, box := wakeWithPowerOnLevel(t, 2*time.Second)
+	box.setLevel(60)
+	s.NoteBoxVolumeLevel(60)
+	waitForLevel(t, box, 30)
+	if got := countWrites(box, 30); got != 2 {
+		t.Fatalf("30 written %d times, want the restore and once more (writes %v)", got, box.levelWrites())
+	}
+}
+
+// A person turning the volume up moves in steps. Their level is never undone,
+// also when it ends at the speaker's power-on level.
+func TestNewPlayWakeLeavesAPersonsVolumeStepsAlone(t *testing.T) {
+	t.Parallel()
+	s, box := wakeWithPowerOnLevel(t, 2*time.Second)
+	for _, v := range []int{32, 40, 52, 60} {
+		box.setLevel(v)
+		s.NoteBoxVolumeLevel(v)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := countWrites(box, 30); got != 1 {
+		t.Fatalf("30 written %d times, the person's level was undone (writes %v)", got, box.levelWrites())
+	}
+}
+
+// After the watch, the power-on level is a level like any other.
+func TestNewPlayWakeEchoWatchEnds(t *testing.T) {
+	t.Parallel()
+	s, box := wakeWithPowerOnLevel(t, 20*time.Millisecond)
+	time.Sleep(60 * time.Millisecond)
+	box.setLevel(60)
+	s.NoteBoxVolumeLevel(60)
+	time.Sleep(100 * time.Millisecond)
+	if got := countWrites(box, 30); got != 1 {
+		t.Fatalf("30 written %d times after the watch ended (writes %v)", got, box.levelWrites())
+	}
+}
