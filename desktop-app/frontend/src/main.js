@@ -81,6 +81,7 @@ import {
   AllowThroughFirewall,
 } from './api.js';
 import { windowHidden } from './statuspause.js';
+import { anyRetryPending } from './stuckbuffering.js';
 
 // Global frontend crash capture, registered as early as possible.
 // A JavaScript error during startup does not reach str.log on its own,
@@ -1760,6 +1761,7 @@ function applyBoxList(list) {
         state.nowLocation = '';
         state.nowPlayState = '';
         state.presetErrors = {};
+        state.presetRetrying = {};
         state.presetServerOff = {};
         $('searchResults').innerHTML = '';
         syncSearchModeButtons();
@@ -2773,7 +2775,11 @@ const STATUS_PLAYER_MS = 15000; // UI 2.0 player off the Music tab, playing
 const STATUS_IDLE_MS = 15000;   // idle, standby, or nothing on screen
 function nextStatusDelayMs() {
   if (!state.currentBox) return STATUS_IDLE_MS;
-  const playing = isPlaying(state.nowPlayState);
+  // A stuck Spotify key waiting for the agent's retry counts as playing: the
+  // speaker reads idle between giving up and the retry, and the idle cadence
+  // left the key on its stuck line for up to 15 s after the music came back
+  // (#2228). Bounded by the retry's grace.
+  const playing = isPlaying(state.nowPlayState) || anyRetryPending(state.presetRetrying, Date.now());
   if (state.view === 'box') return playing ? STATUS_FAST_MS : STATUS_IDLE_MS;
   if (playing && playerOnScreen({ view: state.view, persistentPlayer: !!state.ui2Shell, otaInProgress: !!state.otaInProgress })) {
     return STATUS_PLAYER_MS;

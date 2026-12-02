@@ -505,6 +505,7 @@
   "preset.statePlay": "قيد التشغيل الآن",
   "preset.stateBuf": "بدء البثّ ...",
   "preset.errNoStart": "لم يبدأ مكبر الصوت التشغيل. اضغط على الزر مرة أخرى.",
+  "preset.retryNoStart": "لم يبدأ التشغيل بعد. يحاول STR مرة أخرى تلقائيًا ...",
   "preset.statePause": "متوقّف مؤقّتًا",
   "preset.assignTitle": "تعيين لزر إعداد مسبق",
   "preset.assignStationTitle": "تعيين المحطة لزر",

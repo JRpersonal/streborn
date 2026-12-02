@@ -505,6 +505,7 @@
   "preset.statePlay": "tagad atskaņo",
   "preset.stateBuf": "straume tiek sākta ...",
   "preset.errNoStart": "Skaļrunis nesāka atskaņot. Nospiediet taustiņu vēlreiz.",
+  "preset.retryNoStart": "Vēl nav sācies. STR pats mēģina vēlreiz ...",
   "preset.statePause": "apturēts",
   "preset.assignTitle": "Piešķirt iestatījumu pogai",
   "preset.assignStationTitle": "Piešķirt staciju pogai",

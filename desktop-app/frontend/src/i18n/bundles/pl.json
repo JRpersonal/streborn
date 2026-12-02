@@ -505,6 +505,7 @@
   "preset.statePlay": "teraz odtwarza",
   "preset.stateBuf": "uruchamianie strumienia ...",
   "preset.errNoStart": "Głośnik nie zaczął odtwarzać. Naciśnij klawisz ponownie.",
+  "preset.retryNoStart": "Jeszcze nie gra. STR sam próbuje ponownie ...",
   "preset.statePause": "wstrzymano",
   "preset.assignTitle": "Przypisz do przycisku",
   "preset.assignStationTitle": "Przypisz stację do przycisku",

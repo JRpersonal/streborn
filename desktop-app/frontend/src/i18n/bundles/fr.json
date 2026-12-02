@@ -505,6 +505,7 @@
   "preset.statePlay": "lecture en cours",
   "preset.stateBuf": "démarrage du flux ...",
   "preset.errNoStart": "L'enceinte n'a pas commencé la lecture. Appuyez à nouveau sur la touche.",
+  "preset.retryNoStart": "Pas encore démarré. STR réessaie de lui-même ...",
   "preset.statePause": "en pause",
   "preset.assignTitle": "Affecter à une touche de préréglage",
   "preset.assignStationTitle": "Affecter la station à une touche",

@@ -13,7 +13,12 @@ import { isPlaying } from '../../boxes.js';
 import { statusTickScope } from '../../statusrefreshscope.js';
 import { keepsLiveTitle } from '../../stoppedstate.js';
 import { renderShellSpeakers } from '../../shell2/mount.js';
-import { nextStuckBuffering } from '../../stuckbuffering.js';
+import {
+  agentRetriesKey,
+  nextStuckBuffering,
+  retriesRunOut,
+  SPOTIFY_RETRY_GRACE_MS,
+} from '../../stuckbuffering.js';
 import {
   activeSlotFromLocation,
   appArtFromBoxArt,
@@ -420,14 +425,33 @@ export async function refreshStatus() {
     // follower could not decode the first frame left the lead speaker
     // buffering for good). The agent gives such a Spotify key one clean
     // retry; a PLAY_STATE below clears this error again.
+    // That retry comes only after the speaker itself gives up, about a minute
+    // after the press, so a Spotify key says STR is trying again first and
+    // turns red only when the retry has not got it playing either (#2228).
     {
       const box = state.currentBox;
       const slot = state.activePresetSlot;
       const key = box && slot != null ? `${box.host}#${slot}` : null;
-      const r = nextStuckBuffering(state.stuckBuf || null, key, ps, Date.now());
+      const now = Date.now();
+      const r = nextStuckBuffering(state.stuckBuf || null, key, ps, now);
       state.stuckBuf = r.tracker;
-      if (r.stuck && !state.presetErrors[slot]) {
-        state.presetErrors[slot] = t('preset.errNoStart');
+      const retrying = state.presetRetrying || (state.presetRetrying = {});
+      if (r.stuck && !state.presetErrors[slot] && !(slot in retrying)) {
+        if (agentRetriesKey(state.presets.find((p) => p.slot === slot))) {
+          retrying[slot] = now + SPOTIFY_RETRY_GRACE_MS;
+        } else {
+          state.presetErrors[slot] = t('preset.errNoStart');
+        }
+        renderPresets();
+      }
+      const runOut = ps === 'PLAY_STATE' ? [] : retriesRunOut(retrying, now);
+      if (runOut.length) {
+        for (const s of runOut) {
+          delete retrying[s];
+          // A speaker that went to standby meanwhile was switched off: the
+          // agent stands down and so does the key.
+          if (state.nowSource !== 'STANDBY') state.presetErrors[s] = t('preset.errNoStart');
+        }
         renderPresets();
       }
     }
@@ -455,9 +479,17 @@ export async function refreshStatus() {
       // confirmed playing, clear ALL Spotify preset errors so a stale
       // "speaker still starting" no longer sticks on the tile.
       if (/\/spotify\/stream/.test(loc)) {
+        let retryEnded = false;
         for (const p of state.presets) {
-          if (p.type === 'spotify') delete state.presetErrors[p.slot];
+          if (p.type !== 'spotify') continue;
+          delete state.presetErrors[p.slot];
+          // The agent's retry got it playing (#2228).
+          if (state.presetRetrying && p.slot in state.presetRetrying) {
+            delete state.presetRetrying[p.slot];
+            retryEnded = true;
+          }
         }
+        if (retryEnded && !gridChanged) renderPresets();
       }
     }
 

@@ -505,6 +505,7 @@
   "preset.statePlay": "dabar grojama",
   "preset.stateBuf": "srautas pradedamas ...",
   "preset.errNoStart": "Garsiakalbis nepradėjo groti. Paspauskite mygtuką dar kartą.",
+  "preset.retryNoStart": "Dar neprasidėjo. STR pats bando dar kartą ...",
   "preset.statePause": "pristabdyta",
   "preset.assignTitle": "Priskirti parinkties mygtukui",
   "preset.assignStationTitle": "Priskirti stotį mygtukui",

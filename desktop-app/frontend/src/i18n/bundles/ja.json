@@ -505,6 +505,7 @@
   "preset.statePlay": "再生中",
   "preset.stateBuf": "ストリーム開始中 ...",
   "preset.errNoStart": "スピーカーの再生が始まりませんでした。もう一度キーを押してください。",
+  "preset.retryNoStart": "まだ再生が始まっていません。STR が自動でもう一度試しています ...",
   "preset.statePause": "一時停止中",
   "preset.assignTitle": "プリセットキーに割り当て",
   "preset.assignStationTitle": "放送局をキーに割り当て",
