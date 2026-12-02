@@ -13,7 +13,13 @@
 //     row's pick button and "+"/"-" action, the mute button and the
 //     title-swap label the shell moved into the player;
 //   - in the shell every tab of the row above the page lies inside the window
-//     and takes a click (the row wraps at a large text size, never cuts off).
+//     and takes a click (the row wraps at a large text size, never cuts off);
+//   - in the shell the player's title has a line of its own across the Now
+//     Playing column, with the words after it ("playing", the key, the
+//     bitrate, the time) and the go-to-source button on the line under it:
+//     both windows here are under the 1300px where that starts (#1587). A
+//     wide window (1440, solo and grouped, normal text size) keeps the one
+//     line: title, words and button side by side, the player no taller.
 //
 // The sidebar lists every speaker (no room switcher, no Output popover any
 // more); group volume and Levels live in the player.
@@ -91,6 +97,36 @@ async function playerGeometry(page) {
   expect(disjoint([pBox, mBox]), `#ui2Player ${JSON.stringify(pBox)} overlaps #ui2Main ${JSON.stringify(mBox)}`).toEqual([]);
 }
 
+// nowPlayingParts: the boxes of the player's Now Playing column, its title,
+// the words after the title and the go-to-source button.
+async function nowPlayingParts(page) {
+  const box = (sel) => page.locator(sel).boundingBox();
+  await expect(page.locator('#ui2Player #ui2GoSource')).toBeVisible();
+  return {
+    col: await box('#ui2Player .ui2-player-now .ui2-now-row'),
+    bar: await box('#ui2Player #statusBar'),
+    title: await box('#ui2Player #statusBar .now'),
+    words: await box('#ui2Player #statusBar .status-main > small >> nth=0'),
+    go: await box('#ui2Player #ui2GoSource'),
+  };
+}
+
+// titleOwnLine: under 1300px the title spans (nearly) the whole Now Playing
+// column, and the words and the button sit on the line under it, side by side.
+async function titleOwnLine(page) {
+  const p = await nowPlayingParts(page);
+  const msg = JSON.stringify(p);
+  expect(p.title.width, `the title line is narrower than 90% of the Now Playing column: ${msg}`).toBeGreaterThanOrEqual(0.9 * p.col.width);
+  const titleBottom = p.title.y + p.title.height;
+  expect(p.words.y, `the words after the title are not under it: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
+  expect(p.go.y, `the go-to-source button is not under the title: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
+  expect(p.go.x, `the button is not after the words: ${msg}`).toBeGreaterThan(p.words.x + p.words.width);
+  expect(p.go.x + p.go.width, `the button leaves the Now Playing column: ${msg}`).toBeLessThanOrEqual(p.col.x + p.col.width + 1);
+  // "Key 2" stays on one line (nowrap): no taller than the title's line.
+  const key = await page.locator('#ui2Player #statusBar .now-key').boundingBox();
+  expect(key.height, `"Key 2" wraps: ${JSON.stringify(key)}`).toBeLessThanOrEqual(p.title.height + 1);
+}
+
 // tabsReachable: every tab of the row above the page lies inside the window
 // and is the element a click at its centre lands on; the row is never cut
 // off (it wraps at a large text size instead). The sidebar holds no
@@ -156,6 +192,7 @@ for (const scale of SCALES) {
           await mainFitsX(page);
           await playerGeometry(page);
           await tabsReachable(page);
+          await titleOwnLine(page);
         });
       }
 
@@ -202,4 +239,34 @@ for (const scale of SCALES) {
       });
     });
   }
+}
+
+// The wide window: what the player looked like before the two-line layout,
+// and still does from 1300px on. Title, words and button on one line, the
+// title only as wide as the room they leave, the player at its usual height.
+for (const [scName, sc] of Object.entries(SCENARIOS)) {
+  test.describe(`wide window (1440), UI 2.0 preview, ${scName}`, () => {
+    test.use({ ui2: true, scale: '1', fakeClock: true, scenario: sc });
+
+    test('the title shares one line with its words and the go-to-source button', async ({ app }) => {
+      const { page } = app;
+      test.skip(test.info().project.name !== 'desktop', 'the viewport is set here: one project is enough');
+      await page.setViewportSize({ width: 1440, height: 740 });
+      await prepare(page);
+      await waitForTitleSwap(page);
+      await playerGeometry(page);
+      const p = await nowPlayingParts(page);
+      const msg = JSON.stringify(p);
+      const mid = (b) => b.y + b.height / 2;
+      // One line: the bar is no taller than the 40px button it sits beside.
+      expect(p.bar.height, `the status bar wraps: ${msg}`).toBeLessThanOrEqual(p.go.height + 1);
+      expect(Math.abs(mid(p.title) - mid(p.go)), `the title and the button are on different lines: ${msg}`).toBeLessThan(p.go.height / 2);
+      expect(Math.abs(mid(p.words) - mid(p.title)), `the words are not beside the title: ${msg}`).toBeLessThan(p.title.height);
+      expect(p.words.x, `the words do not follow the title: ${msg}`).toBeGreaterThanOrEqual(p.title.x + p.title.width - 1);
+      expect(p.go.x, `the button does not follow the words: ${msg}`).toBeGreaterThan(p.words.x + p.words.width);
+      // "Key 2" stays on one line (nowrap): no taller than the line it is on.
+      const key = await page.locator('#ui2Player #statusBar .now-key').boundingBox();
+      expect(key.height, `"Key 2" wraps: ${JSON.stringify(key)}`).toBeLessThanOrEqual(p.title.height + 1);
+    });
+  });
 }

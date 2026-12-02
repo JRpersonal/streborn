@@ -222,7 +222,10 @@ releases later.
   names the tab the music comes from (Radio, Library or Spotify) and opens
   it; a music-library folder opens at that folder, under its trail. Inputs
   without a tab of their own (Bluetooth, AUX, TV, AirPlay) get no button
-  (`shell2/gotosource.js`).
+  (`shell2/gotosource.js`). In a window under about 1300px (2 December 2026,
+  #1587) the title has a line of its own across the Now Playing column, and
+  "playing", the key, the bitrate or time and this button share the line
+  under it; wider windows keep the one line.
 - **Assigning keys in one place** (15 November 2026). Keys and alarms opens
   with the speaker's keys (both rows where the speaker keeps a second one)
   next to a source browser: Radio (favourites and a station search), Library
