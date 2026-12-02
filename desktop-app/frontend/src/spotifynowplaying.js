@@ -110,6 +110,20 @@ function sameKnownSpotifyAccount(a, b) {
   return !!x && x === y;
 }
 
+// spotifyKeyHoldsContext reports whether the Spotify key p holds the context
+// uri that plays under account. The URI decides, except for Liked Songs, whose
+// URI is the same for every account: there the key counts only when the
+// account that plays is known to be the one it was saved under. Without that
+// the Spotify view said "Already on key 8" for one member's own Liked Songs
+// because key 8 held another member's (#2229). Same rule as the agent's
+// spotifyKeyForContext (internal/webui/spotify_key_label.go).
+export function spotifyKeyHoldsContext(p, uri, account) {
+  const ctx = normalizeSpotifyContext(uri);
+  if (!ctx || !p || p.type !== 'spotify' || !p.uri) return false;
+  if (normalizeSpotifyContext(p.uri) !== ctx) return false;
+  return !accountBoundSpotifyContext(ctx) || sameKnownSpotifyAccount(p.account, account);
+}
+
 // spotifySlotStillHolds decides whether the remembered Spotify key may stay lit
 // while the speaker reports only the generic /spotify/stream.ogg.
 //
@@ -152,15 +166,34 @@ export function spotifySlotStillHolds(presetUri, snapshot, presetAccount = '') {
 export function spotifySlotForContext(presets, snapshot) {
   const ctx = normalizeSpotifyContext(snapshot && snapshot.context);
   if (!ctx) return null;
-  const bound = accountBoundSpotifyContext(ctx);
   let best = null;
   for (const p of presets || []) {
-    if (!p || p.type !== 'spotify' || !p.uri) continue;
-    if (normalizeSpotifyContext(p.uri) !== ctx) continue;
-    if (bound && !sameKnownSpotifyAccount(p.account, snapshot && snapshot.account)) continue;
+    if (!spotifyKeyHoldsContext(p, ctx, snapshot && snapshot.account)) continue;
     if (best === null || p.slot < best) best = p.slot;
   }
   return best;
+}
+
+// recentSpotifySlots builds what a Recently played row is matched against for
+// its Play button: a function from a row to the map of Spotify URI to key that
+// groupRecentCards reads (row._spotifySlots[row.cardKey]). A playlist on a key
+// gets the key, whoever played it. A Liked Songs row gets a key only when that
+// key was saved under the account the row was played under: Play on one
+// member's Liked Songs started another member's key (#2229).
+export function recentSpotifySlots(presets) {
+  const byUri = {};
+  const liked = [];
+  for (const p of presets || []) {
+    if (!p || p.type !== 'spotify' || !p.uri) continue;
+    if (accountBoundSpotifyContext(p.uri)) liked.push(p);
+    else byUri[p.uri] = p.slot;
+  }
+  return (row) => {
+    const key = row && row.cardKey;
+    if (!key || !accountBoundSpotifyContext(key)) return byUri;
+    const slot = spotifySlotForContext(liked, { context: key, account: row.account });
+    return slot === null ? byUri : { ...byUri, [key]: slot };
+  };
 }
 
 // spotifyKeyGone reports whether the key remembered as the playing Spotify key

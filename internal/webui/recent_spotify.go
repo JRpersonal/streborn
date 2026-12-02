@@ -16,6 +16,7 @@ package webui
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/recent"
@@ -114,6 +115,11 @@ func (s *Server) NoteRecentSpotifyTrack(np SpotifyNowPlaying) {
 		c = recentCardCtx{}
 	}
 	s.recentMu.Unlock()
+	if c.key != "" && c.key != recentSpotifySessionKey && s.recentSpotifyAccountChanged(c, ctxURI) {
+		// Same Liked Songs URI, another account: another member took the
+		// speaker over with their own Liked Songs (#2229). New card below.
+		c = recentCardCtx{}
+	}
 	if c.key == "" {
 		c = s.recentOpenSpotifyCard(np, ctxURI)
 	}
@@ -134,19 +140,43 @@ func (s *Server) NoteRecentSpotifyTrack(np SpotifyNowPlaying) {
 	s.recent.Add(recent.Entry{Source: "spotify", CardKey: c.key, CardName: c.name, CardArt: c.art, CardURL: url, Track: full, Account: c.account})
 }
 
+// recentSpotifyAccountChanged reports whether a song under the open card's own
+// context plays under another account than the card was filed under. Only
+// Liked Songs can tell that apart, and only it needs to: its URI is the same
+// for every account, so another household member switching the speaker to
+// their own Liked Songs keeps the context and changes nothing else the engine
+// announces. Without this the songs stayed under the first member's card,
+// whose key name then stood on the display and went onto a key saved from
+// what plays (#2229). Both accounts must be known; the engine is asked only
+// for such a song, once per song, on its own loopback.
+func (s *Server) recentSpotifyAccountChanged(c recentCardCtx, ctxURI string) bool {
+	if ctxURI == "" || c.spotifyCtx != ctxURI || !accountBoundSpotifyURI(ctxURI) {
+		return false
+	}
+	was := strings.TrimSpace(c.account)
+	if was == "" {
+		return false
+	}
+	now := s.engineAccountNow()
+	return now != "" && now != was
+}
+
 // recentOpenSpotifyCard opens the card for a song the engine plays without an
 // STR recall and remembers it as the active Spotify card. ctxURI is the
 // normalised context, "" for the session card.
 func (s *Server) recentOpenSpotifyCard(np SpotifyNowPlaying, ctxURI string) recentCardCtx {
 	var c recentCardCtx
 	how := "session"
+	// The account first: for Liked Songs it decides which key, if any, names
+	// the card (recentSpotifyPlaylistCard).
+	account := s.engineAccountNow()
 	if ctxURI == "" {
 		// The session card's replay target is the song itself: the save button
 		// then keeps the song on a key (a track URI is a valid recall), and the
 		// apps show no Play button because no key holds "spotify:session".
 		c = recentCardCtx{key: recentSpotifySessionKey, name: recentSpotifySessionName, art: np.Cover, url: np.TrackURI}
 	} else {
-		key, name, art, src := s.recentSpotifyPlaylistCard(ctxURI)
+		key, name, art, src := s.recentSpotifyPlaylistCard(ctxURI, account)
 		how = src
 		if name == "" {
 			name = recentSpotifySessionName
@@ -156,11 +186,7 @@ func (s *Server) recentOpenSpotifyCard(np SpotifyNowPlaying, ctxURI string) rece
 		}
 		c = recentCardCtx{key: key, name: name, art: art, url: key, spotifyCtx: ctxURI}
 	}
-	if s.spotifyUser != nil {
-		actx, cancel := context.WithTimeout(context.Background(), recentSpotifyAccountTimeout)
-		c.account = s.spotifyUser(actx)
-		cancel()
-	}
+	c.account = account
 	s.recentMu.Lock()
 	s.recentSpotifyCard = c
 	s.recentMu.Unlock()
@@ -177,12 +203,18 @@ func (s *Server) recentOpenSpotifyCard(np SpotifyNowPlaying, ctxURI string) rece
 // wins, so the card carries the preset's URI spelling as its key and merges
 // with the recall card of that key; without one the engine's oEmbed lookup is
 // asked once per playlist and cached.
-func (s *Server) recentSpotifyPlaylistCard(ctxURI string) (key, name, art, src string) {
+//
+// account is the account that plays ("" when unknown). Liked Songs has one URI
+// for every account, so a key holding it names the card only when it was
+// saved under that same account (spotifyKeyForContext): the card's name is
+// what the speaker's display and the apps show as the playing title, and what
+// a save from what plays stores on a key. With the URI alone, a reporter's
+// own Liked Songs came out as another household member's "Liked Songs (GW)",
+// and so did the key he saved it to (#2229).
+func (s *Server) recentSpotifyPlaylistCard(ctxURI, account string) (key, name, art, src string) {
 	if s.presets != nil {
-		for _, p := range s.presets.All() {
-			if p.Type == "spotify" && p.URI != "" && normalizeSpotifyURI(p.URI) == ctxURI {
-				return p.URI, p.Name, p.Art, "preset"
-			}
+		if p, ok := spotifyKeyForContext(s.presets.All(), ctxURI, func() string { return account }); ok {
+			return p.URI, p.Name, p.Art, "preset"
 		}
 	}
 	s.recentMu.Lock()

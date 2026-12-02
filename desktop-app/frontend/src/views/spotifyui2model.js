@@ -10,6 +10,7 @@ import { isLibraryPreset, spotifySaveContextURI } from '../utils.js';
 import { ROW_SIZE, slotRow } from '../presetrows.js';
 import { spotifyAccountName } from '../spotifyaccountlabel.js';
 import { refusalFromReply } from '../spotifyrefused.js';
+import { spotifyKeyHoldsContext } from '../spotifynowplaying.js';
 
 // A location of this shape is Spotify on the speaker: STR's own engine stream
 // or the speaker's native Spotify entry. The same test savePresetCase makes
@@ -33,23 +34,31 @@ export function spotifyContextKind(uri) {
 // spotifyPlaying reads the selected speaker's now-playing. playing is true
 // while Spotify plays (or is paused) on it; uri is the context a key would get,
 // '' when the speaker has not told it yet (the save path asks the speaker again
-// and says so if it still cannot tell).
+// and says so if it still cannot tell). account is the Spotify account STR's
+// engine plays under, and only while the speaker plays the engine's stream:
+// the speaker's own Spotify entry names no account, and the engine's login
+// says nothing about who plays there ('' then).
 export function spotifyPlaying(s) {
   const st = s || {};
   const loc = st.nowLocation || '';
   if (!SPOTIFY_LOCATION.test(loc) || IDLE_STATES.has(st.nowPlayState || '')) {
-    return { playing: false, name: '', uri: '', kind: '' };
+    return { playing: false, name: '', uri: '', kind: '', account: '' };
   }
   const uri = spotifySaveContextURI(st.nowSource, loc, st.spotifyNow ? st.spotifyNow.context : '');
-  return { playing: true, name: String(st.nowName || '').trim(), uri, kind: spotifyContextKind(uri) };
+  const engine = /\/spotify\/stream/.test(loc);
+  const account = engine && st.spotifyNow ? String(st.spotifyNow.account || '').trim() : '';
+  return { playing: true, name: String(st.nowName || '').trim(), uri, kind: spotifyContextKind(uri), account };
 }
 
 // keySlots is the keys of the selected speaker as the view draws them, in
 // order, an empty key included: six, or twelve on a speaker that keeps the
 // second row (rows 2, #1110: slots 7 to 12 are keys 1 to 6 pressed twice).
 // here is true on the key that already holds the playing context, which the
-// speaker would refuse to store a second time.
-export function keySlots(presets, uri, rows = 1) {
+// speaker would refuse to store a second time. account is the account that
+// plays ('' when unknown): Liked Songs has one URI for every account, so a key
+// holding another member's Liked Songs is not "here" (#2229,
+// spotifyKeyHoldsContext).
+export function keySlots(presets, uri, rows = 1, account = '') {
   const list = Array.isArray(presets) ? presets : [];
   const out = [];
   const max = (rows >= 2 ? 2 : 1) * ROW_SIZE;
@@ -67,7 +76,7 @@ export function keySlots(presets, uri, rows = 1) {
       // A native service key (Pandora and the like) is neither.
       library: !!p && p.type !== 'spotify' && isLibraryPreset(p),
       radio: !!p && (!p.type || p.type === 'radio') && !isLibraryPreset(p),
-      here: !!uri && !!p && p.type === 'spotify' && p.uri === uri,
+      here: !!uri && spotifyKeyHoldsContext(p, uri, account),
     });
   }
   return out;
