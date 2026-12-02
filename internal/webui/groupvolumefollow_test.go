@@ -668,6 +668,14 @@ func TestNewGestureReadsTheMembersAgain(t *testing.T) {
 	s.NoteBoxVolumeLevel(20)
 	s.NoteBoxVolumeLevel(21)
 	followWait(t, "kitchen at 11", func() bool { return lastOf(fl.wrote(followKitchen)) == 11 })
+	// The writers count as in flight until they have seen there is nothing
+	// left to send, and a gesture with writes in flight is kept past the
+	// pause on purpose. Wait for them, or the next frame joins this gesture.
+	followWait(t, "the gesture's writers done", func() bool {
+		s.groupFollow.mu.Lock()
+		defer s.groupFollow.mu.Unlock()
+		return s.groupFollow.gesture != nil && s.groupFollow.gesture.inFlight == 0
+	})
 	// Somebody turns the kitchen up at the kitchen speaker, and time passes.
 	fl.mu.Lock()
 	fl.levels[followKitchen] = 40
