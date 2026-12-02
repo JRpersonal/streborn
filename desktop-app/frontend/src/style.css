@@ -1286,13 +1286,31 @@ html.a11y-contrast .speaker-update-card .suc-ver { color: #fff; }
 
 /* Blue "new feature over here" dot on a nav tab (Jens 2026-08-31): points the
    user to a new STR-exclusive feature and clears once the tab is opened. The
-   gentle pulse draws the eye toward the hidden feature. */
-.nav-newdot { display:inline-block; width:7px; height:7px; margin-left:5px; border-radius:50%; background:#2f80ff; vertical-align:middle; animation:navDotPulse 2s ease-out infinite; }
+   gentle pulse draws the eye toward the hidden feature.
+   The pulse is a disc of the dot's own colour on top of it, growing
+   and fading out: transform and opacity only, which the compositor runs on
+   its own. It used to animate box-shadow, which repainted the page 60 times a
+   second for as long as a dot was showing, i.e. for good on a tab never
+   opened (#2227: the WebKit GPU process at 24 % on an idle Mac). Same colour
+   on the same colour, so over the dot it changes nothing and around it it
+   draws the ring the shadow drew (7 px growing by 5 px on each side). */
+.nav-newdot { position:relative; display:inline-block; width:7px; height:7px; margin-left:5px; border-radius:50%; background:#2f80ff; vertical-align:middle; }
+.nav-newdot::after { content:""; position:absolute; inset:0; border-radius:50%; background:#2f80ff; opacity:0; pointer-events:none; animation:navDotPulse 2s ease-out infinite; }
 @keyframes navDotPulse {
-  0%   { box-shadow:0 0 0 0 rgba(47,128,255,.55); }
-  70%  { box-shadow:0 0 0 5px rgba(47,128,255,0); }
-  100% { box-shadow:0 0 0 0 rgba(47,128,255,0); }
+  0%   { transform:scale(1); opacity:.55; }
+  70%  { transform:scale(2.43); opacity:0; }
+  100% { transform:scale(1); opacity:0; }
 }
+/* While the window is in the background (windowfront.js) the decorative loops
+   stop: the dot stands still, a too-long title shows its start, the update
+   sheen and the map pin rest. Spinners and busy markers are left running on
+   purpose, a frozen one would read as a hang. */
+html.app-background .nav-newdot::after,
+html.app-background .track-inner.scrolling,
+html.app-background .app-update-btn::after,
+html.app-background .worldmap-invite .wmi-map-badge,
+html.app-background .library-row-track.is-now .library-icon::after,
+html.app-background.ui2 #view-library .lib2-track.is-now .lib2-icon::after { animation: none; }
 
 /* ---------- Beta pill (the Deezer section heading, and elsewhere) ---------- */
 .beta-pill {
@@ -3333,14 +3351,16 @@ html.a11y-contrast .app-update-banner .footer-link { color: #ffe066; }
 }
 /* A slow sheen sweeping across the button replaces the old scale pulse, which
    read as restless and cheap next to otherwise calm UI. Pure transform, so it
-   never triggers layout, and it rests off-screen between passes. */
+   never triggers layout, and it rests off-screen between passes. (It animated
+   `left` until #2227, which laid the button out every frame; 422.2 % of its
+   own 45 % width is the 190 % of the button that `left` travelled.) */
 .app-update-btn::after {
   content: "";
   position: absolute;
   top: 0; bottom: 0; left: -60%;
   width: 45%;
   background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
-  transform: skewX(-18deg);
+  transform: translateX(0) skewX(-18deg);
   animation: app-update-sheen 4.5s ease-in-out infinite;
   pointer-events: none;
 }
@@ -3351,9 +3371,9 @@ html.a11y-contrast .app-update-banner .footer-link { color: #ffe066; }
 }
 .app-update-btn:active { transform: translateY(0); box-shadow: 0 1px 4px rgba(120, 80, 0, 0.25); }
 @keyframes app-update-sheen {
-  0%   { left: -60%; }
-  55%  { left: 130%; }
-  100% { left: 130%; }
+  0%   { transform: translateX(0) skewX(-18deg); }
+  55%  { transform: translateX(422.2%) skewX(-18deg); }
+  100% { transform: translateX(422.2%) skewX(-18deg); }
 }
 .app-update-btn::before { content: "\2193"; margin-right: 7px; font-weight: 700; }
 /* The macOS hand-off button reopens an already-downloaded file: no download

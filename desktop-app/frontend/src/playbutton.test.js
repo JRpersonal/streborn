@@ -56,7 +56,8 @@ describe('the desktop app', () => {
 
   it('asks the rule on every press and for the word on the button', () => {
     expect(wiring).toContain("$('pauseBtn').onclick = () => action(playButtonAction(state.nowPlayState, state.nowSource));");
-    expect(now).toContain('ppBtn.innerHTML = playButtonOffersPlay(ps, src)');
+    // Written only on a change (domwrite.js, #2227).
+    expect(now).toContain('setHTMLIfChanged(ppBtn, playButtonOffersPlay(ps, src)');
   });
 
   it('wakes through the power toggle path, with the button held meanwhile', () => {

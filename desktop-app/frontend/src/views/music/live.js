@@ -4,6 +4,7 @@ import { SpotifyBitrate, StreamBitrate, StreamTitleInfo } from '../../api.js';
 import { sameBoxIdentity } from '../../groups.js';
 import { state } from '../../state.js';
 import { keepsLiveTitle } from '../../stoppedstate.js';
+import { windowHidden } from '../../statuspause.js';
 import {
   activeSlotFromLocation,
   nativeSlotStale,
@@ -132,6 +133,14 @@ export function scheduleLiveTitle() {
     // descriptor a native preset carries (#597/#555) and still says no to a
     // native station pointing straight at a CDN, where there is no title to get.
     const isRadio = proxiedRadioPlaying(loc);
+    // While the window is hidden or minimised nobody reads the line: skip the
+    // read at the slow cadence, as the status poll does (statuspause.js). A
+    // station with no title would otherwise be asked every 2 s all night
+    // (#2227). The first tick after the window is shown again fetches it.
+    if (isRadio && await windowHidden()) {
+      setTimeout(tick, 12000);
+      return;
+    }
     if (isRadio) {
       let title = '';
       let swapped = false;

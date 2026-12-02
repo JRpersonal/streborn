@@ -16,6 +16,7 @@ import { formatClock } from '../../format.js';
 import { reportHook } from '../../shell2/state.js';
 import { nowStateGlyph, nowStateLabel } from '../../stoppedstate.js';
 import { PLAY_ICON } from '../../glyphs.js';
+import { setHTMLIfChanged } from '../../domwrite.js';
 import { playButtonOffersPlay } from '../../playbutton.js';
 import { queueEndLabelKey } from '../../queueend.js';
 import { titleSwapOffered } from '../../titleswap.js';
@@ -282,11 +283,11 @@ export function renderNowPlayingBar() {
   // Pause (#202). In standby or with nothing loaded it offers Play as well,
   // and the press wakes the speaker with what it played last (#1920).
   const ppBtn = $('pauseBtn');
-  if (ppBtn) {
-    ppBtn.innerHTML = playButtonOffersPlay(ps, src)
-      ? PLAY_ICON + ' ' + escapeHtml(t('controls.play'))
-      : '&#9208; ' + escapeHtml(t('controls.pause'));
-  }
+  // Only on a change: the same words every poll would rebuild the button
+  // (domwrite.js, #2227).
+  setHTMLIfChanged(ppBtn, playButtonOffersPlay(ps, src)
+    ? PLAY_ICON + ' ' + escapeHtml(t('controls.play'))
+    : '&#9208; ' + escapeHtml(t('controls.pause')));
   // Track skip/previous: for a Spotify playlist, and for Bluetooth or AirPlay
   // from a phone, where the agent sends the speaker the remote's Next/Prev key
   // (#1903). The DLNA folder queue has its own prev/next in #queueControls. The
