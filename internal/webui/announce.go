@@ -76,6 +76,11 @@ type announceTiming struct {
 	unknownWait time.Duration
 	// wakeTimeout bounds the wake of a speaker that was in standby.
 	wakeTimeout time.Duration
+	// leaveWait bounds the wait for the speaker to let go of the finished
+	// clip before the interrupted source is started again.
+	leaveWait time.Duration
+	// verifyWait bounds the watch on a resumed native station.
+	verifyWait time.Duration
 }
 
 // productionAnnounceTiming is the announcement clock on a real speaker.
@@ -85,6 +90,8 @@ var productionAnnounceTiming = announceTiming{
 	tail:        2 * time.Second,
 	unknownWait: 20 * time.Second,
 	wakeTimeout: 8 * time.Second,
+	leaveWait:   3 * time.Second,
+	verifyWait:  6 * time.Second,
 }
 
 // announceTimes is the announcement clock: the production values unless a
@@ -443,6 +450,9 @@ func (s *Server) restoreAfterAnnounce(ctx context.Context, prev nowPlayingSnapsh
 		if err := s.renderer.Stop(ctx); err != nil {
 			s.logger.Debug("announce: transport stop after the clip returned", "err", err)
 		}
+		if !wasStandby {
+			s.waitClipReleased(ctx)
+		}
 	}
 	if changedVol && prevVol >= 0 {
 		if err := s.announceSetVolume(ctx, prevVol); err != nil {
@@ -456,6 +466,39 @@ func (s *Server) restoreAfterAnnounce(ctx context.Context, prev nowPlayingSnapsh
 		return
 	}
 	s.resumeAfterAnnounce(ctx, prev)
+}
+
+// waitClipReleased waits, after the transport Stop, until the speaker has
+// actually let go of the announcement clip: it leaves UPNP, or reports the
+// stop on two reads in a row.
+//
+// The Stop lands asynchronously. Live on a Portable (2026-12-01), the /select
+// of the interrupted radio station went out 1.7 s after the clip's estimated
+// end while the speaker was still on the clip; it switched to the station, and
+// 0.4 s later the clip's own teardown arrived and left it on INVALID_SOURCE,
+// silent, with "resumed the native station" in the log. Every resume that
+// went out after the speaker had left UPNP came back. Bounded by leaveWait, so
+// a firmware that sits in UPNP after a stop only costs that wait.
+func (s *Server) waitClipReleased(ctx context.Context) {
+	times := s.announceTimes()
+	deadline := time.Now().Add(times.leaveWait)
+	stopped := 0
+	for ctx.Err() == nil && time.Now().Before(deadline) {
+		np := s.snapshotNowPlaying(ctx)
+		if np.Source != "" && !strings.EqualFold(np.Source, "UPNP") {
+			return
+		}
+		if np.PlayStatus == "STOP_STATE" {
+			stopped++
+			if stopped >= 2 {
+				return
+			}
+		} else {
+			stopped = 0
+		}
+		time.Sleep(times.poll)
+	}
+	s.logger.Info("announce: the speaker still holds the clip after the stop, resuming anyway")
 }
 
 // announceWasPlaying reports whether a now_playing status means the source was
@@ -501,10 +544,25 @@ func (s *Server) resumeAfterAnnounce(ctx context.Context, prev nowPlayingSnapsho
 func (s *Server) resumeNativeAfterAnnounce(ctx context.Context, prev nowPlayingSnapshot) {
 	if prev.Location != "" {
 		err := s.selectNativeStation(ctx, prev.Location, prev.ItemName)
-		if err == nil {
+		if err == nil && !s.nativeResumeFellOff(ctx) {
 			s.logger.Info("announce: resumed the native station through /select",
 				"title", prev.ItemName, "location", truncateLoc(prev.Location))
 			return
+		}
+		if err == nil {
+			// The speaker took the station and dropped it again. Once more,
+			// then the UPnP fallback below.
+			s.logger.Warn("announce: the resumed station fell off to INVALID_SOURCE, selecting it again",
+				"title", prev.ItemName)
+			err = s.selectNativeStation(ctx, prev.Location, prev.ItemName)
+			if err == nil && !s.nativeResumeFellOff(ctx) {
+				s.logger.Info("announce: resumed the native station through /select on the second try",
+					"title", prev.ItemName, "location", truncateLoc(prev.Location))
+				return
+			}
+			if err == nil {
+				err = errors.New("the station fell off twice")
+			}
 		}
 		s.logger.Warn("announce: /select of the native station failed, falling back to a UPnP push",
 			"err", err, "title", prev.ItemName)
@@ -538,6 +596,30 @@ func (s *Server) resumeNativeAfterAnnounce(ctx context.Context, prev nowPlayingS
 		return
 	}
 	s.logger.Info("announce: resumed the native station over UPnP", "url", streamURL, "title", title)
+}
+
+// nativeResumeFellOff watches a station just started through /select and
+// reports whether the speaker dropped it to INVALID_SOURCE before it played.
+// Anything else ends the watch quietly: the station playing, or somebody
+// switching the speaker to another source or off in the meantime, which is
+// not STR's to undo.
+func (s *Server) nativeResumeFellOff(ctx context.Context) bool {
+	times := s.announceTimes()
+	deadline := time.Now().Add(times.verifyWait)
+	for ctx.Err() == nil && time.Now().Before(deadline) {
+		np := s.snapshotNowPlaying(ctx)
+		switch {
+		case strings.EqualFold(np.Source, "INVALID_SOURCE"):
+			return true
+		case strings.EqualFold(np.Source, nativeRadioSource) && np.PlayStatus == "PLAY_STATE":
+			return false
+		case np.Source != "" && !strings.EqualFold(np.Source, nativeRadioSource) &&
+			!strings.EqualFold(np.Source, "UPNP"):
+			return false
+		}
+		time.Sleep(times.poll)
+	}
+	return false
 }
 
 // resumeUPnPAfterAnnounce pushes the UPnP stream STR was playing again, with
