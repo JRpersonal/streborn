@@ -175,8 +175,11 @@ test.describe('UI 2.0 Library', () => {
     await walkToTracks(page);
     await page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${BR.host}"]`).click();
     const playFolder = lib(page).locator('.lib2-play-folder');
-    await expect(playFolder).toHaveText(en('ui2.library.playFolderOn', { name: BR.friendlyName }));
-    await expect(lib(page).locator('.lib2-key-folder')).toHaveText(en('ui2.library.keyFolderOn', { name: BR.friendlyName }));
+    // Short words on the buttons (#1587), the speaker in their names.
+    await expect(playFolder).toHaveText(en('controls.playFolder'));
+    await expect(playFolder).toHaveAccessibleName(en('ui2.library.playFolderOn', { name: BR.friendlyName }));
+    await expect(lib(page).locator('.lib2-key-folder')).toHaveText(en('ui2.radio.putOnKey'));
+    await expect(lib(page).locator('.lib2-key-folder')).toHaveAccessibleName(en('ui2.radio.putOnKeyName', { name: 'Evening Sessions', speaker: BR.friendlyName }));
     await expect(heading(page)).toHaveText('Evening Sessions');
 
     await mock.resetCalls();

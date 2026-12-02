@@ -2323,13 +2323,30 @@ html.a11y-light .preset.error .name { color: #991b1b; }
 /* Preset Body mit Logo */
 .preset-body { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
 .preset-text { flex: 1; min-width: 0; }
+/* Every key's picture is the same fixed square, whatever the image: a
+   600 x 200 banner, a 16 px favicon or a cover that failed and fell back to
+   the glyph all fill exactly 32 x 32 (cover-cropped). The thin frame drawn
+   over the image's own edge is what makes that visible: a cover with a white,
+   cream or black margin of its own (many album covers have one) used to blend
+   into the tile and read as a smaller picture than a full-bleed one next to
+   it (#2229). A neutral grey at 40% shows on every theme and on the playing
+   tile's tint without a token per theme. */
 .preset-logo {
+  display: block;
+  box-sizing: border-box;
   width: 32px;
   height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  max-width: 32px;
+  max-height: 32px;
   border-radius: 4px;
   object-fit: cover;
+  object-position: center;
   background: var(--c-bg);
-  flex-shrink: 0;
+  flex: 0 0 32px;
+  outline: 1px solid rgba(127, 127, 127, 0.4);
+  outline-offset: -1px;
 }
 .muted { color: var(--c-faint); padding: 10px; }
 

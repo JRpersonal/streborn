@@ -52,7 +52,7 @@ test.describe('UI 2.0 Library: a folder of folders and A to Z', () => {
   test('1. plays every album of an artist folder, each in track order', async ({ app, mock }) => {
     const { page } = app;
     await openArtist(page);
-    await expect(lib(page).locator('.lib2-play-folder')).toHaveText(en('ui2.library.playFolderOn', { name: LR.friendlyName }));
+    await expect(lib(page).locator('.lib2-play-folder')).toHaveAccessibleName(en('ui2.library.playFolderOn', { name: LR.friendlyName }));
     await expect(lib(page).locator('.lib2-key-folder')).toBeVisible();
     await expect(lib(page).locator('.lib2-folder-acts .lib2-hint')).toHaveText(en('library.subfoldersHint', { depth: 3 }));
     await shot(page, 'library-ui2-artist-folder-actions');
@@ -122,6 +122,8 @@ test.describe('the classic Library: a folder of folders and A to Z', () => {
     await expect(v.locator('.library-crumb-active')).toHaveText('Ada Demo Trio');
     await expect(v.locator('.lib-play-folder-btn')).toBeVisible();
     await expect(v.locator('.lib-save-folder-btn')).toBeVisible();
+    // The plus of every key save, never the favourite's star (#1587).
+    await expect(v.locator('.lib-save-folder-btn')).toHaveText(`➕ ${en('controls.saveFolderPreset')}`);
     await expect(v.locator('.library-subfolders-hint')).toHaveText(en('library.subfoldersHint', { depth: 3 }));
     await v.locator('#libSort').selectOption('az');
     await expect(v.locator('.library-row-folder .library-title')).toHaveText(['_Live in Demo City', 'Night Lines']);
