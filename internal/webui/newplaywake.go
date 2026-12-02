@@ -186,9 +186,68 @@ type newPlayLevelState struct {
 	// become the level a later wake puts back, a station's volume offset or
 	// a step the members of a permanent group follow.
 	fading int
+	// The watch after the restore. Some speakers put their own power-on
+	// level back once the new station really starts, after STR's restore:
+	// a SoundTouch 20 (sm2) woke at 60, STR restored the start volume 30 at
+	// 22:53:42.9 while the station still buffered, and the speaker played at
+	// 60 again moments later (#2181, bundle of 2026-12-01). For a short while
+	// after the restore, a frame that jumps straight from the restored level
+	// to that power-on level is the speaker's echo, not a person: a volume
+	// key moves in steps and never makes that jump in one frame.
+	echoUntil    time.Time
+	echoRestored int
+	echoFirmware int
+	echoPrev     int
+	echoFixes    int
 }
 
 const newPlayMaxRemutes = 3
+
+// newPlayMaxEchoFixes bounds how often the watch after a restore puts the
+// level back (armEcho).
+const newPlayMaxEchoFixes = 2
+
+// armEcho starts the watch after a restore to restored. firmware is the level
+// the speaker woke at on its own; without one, or when it is the level put
+// back, there is nothing to watch for.
+func (l *newPlayLevelState) armEcho(restored, firmware int, window time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if firmware <= 0 || firmware == restored || window <= 0 {
+		l.echoUntil = time.Time{}
+		return
+	}
+	l.echoUntil = time.Now().Add(window)
+	l.echoRestored, l.echoFirmware, l.echoPrev, l.echoFixes = restored, firmware, restored, 0
+}
+
+// echoOf reports whether a volume frame is the speaker putting its power-on
+// level back over the restore, and the level to set again when it is. Any
+// other change of the level ends the watch: from then on it is a person's.
+func (l *newPlayLevelState) echoOf(level int) (bool, int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.echoUntil.IsZero() {
+		return false, 0
+	}
+	if time.Now().After(l.echoUntil) {
+		l.echoUntil = time.Time{}
+		return false, 0
+	}
+	prev := l.echoPrev
+	l.echoPrev = level
+	switch {
+	case level == l.echoRestored:
+		return false, 0
+	case level == l.echoFirmware && prev == l.echoRestored && l.echoFixes < newPlayMaxEchoFixes:
+		l.echoFixes++
+		l.echoPrev = l.echoRestored
+		return true, l.echoRestored
+	default:
+		l.echoUntil = time.Time{}
+		return false, 0
+	}
+}
 
 func (l *newPlayLevelState) arm() {
 	l.mu.Lock()
@@ -285,14 +344,21 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 	// Its own mutex, taken before the new-play state's and never inside it.
 	groupHeld := s.groupWake.noteLevel(level)
 	l := &s.newPlayLevel
+	// The speaker putting its power-on level back over a restore is STR's to
+	// undo, and nobody's volume change (armEcho).
+	echo, again := l.echoOf(level)
 	// In a permanent group the main speaker's volume keys move the members
 	// (groupvolumefollow.go). It sees every frame, and is told when the level
 	// is STR's to hold, so a muted wake never reaches a member.
-	held := groupHeld || l.held()
+	held := groupHeld || l.held() || echo
 	own := s.noteGroupFollowLevel(level, held)
 	// A person's correction right after a station started is that station's
 	// volume offset (stationvolume.go). Own writes and held levels are not.
 	s.noteStationVolumeFrame(level, own, held)
+	if echo {
+		go s.restoreOverEcho(level, again)
+		return
+	}
 	l.mu.Lock()
 	switch {
 	case l.muting:
@@ -330,11 +396,15 @@ func (s *Server) muteForNewPlay(why, source string) {
 // so it is kept about as short as a station takes to start anyway.
 type newPlayRestoreTiming struct {
 	wait, poll time.Duration
+	// echo is how long after the restore the speaker's own power-on level
+	// coming back is undone (armEcho).
+	echo time.Duration
 }
 
 var productionNewPlayRestoreTiming = newPlayRestoreTiming{
 	wait: 2 * time.Second,
 	poll: 200 * time.Millisecond,
+	echo: 10 * time.Second,
 }
 
 func (s *Server) newPlayRestoreTimes() newPlayRestoreTiming {
@@ -392,7 +462,27 @@ func (s *Server) restoreAfterNewPlay(in wakeLevelInputs, resumed nowPlayingSnaps
 	}
 	stationLevelSet()
 	s.noteAwakeLevel(vol)
+	firmware := s.newPlayLevel.powerOnLevel()
+	if firmware == 0 {
+		firmware = in.remembered
+	}
+	s.newPlayLevel.armEcho(vol, firmware, t.echo)
 	s.logger.Info("wake: level restored after the new play", "vol", vol, "from", from)
+}
+
+// restoreOverEcho sets the restored level again after the speaker put its
+// power-on level back over it (armEcho).
+func (s *Server) restoreOverEcho(echoed, vol int) {
+	ctx, cancel := quietWakeStepCtx()
+	defer cancel()
+	if err := s.setOwnLevel(ctx, vol); err != nil {
+		s.logger.Warn("wake: the speaker put its own level back after the restore, setting it again failed",
+			"speakerLevel", echoed, "vol", vol, "err", err)
+		return
+	}
+	s.noteAwakeLevel(vol)
+	s.logger.Info("wake: the speaker put its own level back after the restore, set it again",
+		"speakerLevel", echoed, "vol", vol)
 }
 
 // movedOnFrom reports whether np shows something other than resumed. Only what
