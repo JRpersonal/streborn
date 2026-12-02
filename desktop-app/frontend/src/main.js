@@ -82,6 +82,7 @@ import {
 } from './api.js';
 import { windowHidden } from './statuspause.js';
 import { anyRetryPending } from './stuckbuffering.js';
+import { trackWindowFront } from './windowfront.js';
 
 // Global frontend crash capture, registered as early as possible.
 // A JavaScript error during startup does not reach str.log on its own,
@@ -1314,7 +1315,11 @@ async function renderFooter() {
   // Right after a track change the length is not known yet, and the status
   // cadence (5 s, 15 s outside the speaker view) made the bar wait that long
   // to appear. For a short window the tick asks the speaker itself (#845).
+  // Skipped while the page is hidden: nobody sees the clock, the fast poll
+  // must not read the speaker then (statuspause.js), and the first tick after
+  // the window is shown again draws the right time anyway (#2227).
   setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
     try {
       const playing = isPlaying(state.nowPlayState);
       if (wantsFastPoll(trackPos, playing, Date.now())) pollTrackPosition();
@@ -2808,3 +2813,6 @@ async function catchUpStatusWhenShown() {
 }
 document.addEventListener('visibilitychange', catchUpStatusWhenShown);
 window.addEventListener('focus', catchUpStatusWhenShown);
+// The decorative loops (new-feature dots, the title marquee) stop while the
+// window is in the background (windowfront.js, #2227).
+trackWindowFront();

@@ -18,6 +18,7 @@ import { playerOnScreen } from '../../statusrefreshscope.js';
 import { pairDisplayName } from '../../stereoNames.js';
 import { WHEEL_END, WHEEL_MIN_STEP_MS, WHEEL_START, steppedValue } from '../../sliderwheel.js';
 import { $ } from '../../utils.js';
+import { setHTMLIfChanged } from '../../domwrite.js';
 import { throttledSetVolume } from '../settings.js';
 
 // Volume slider in the music tab. Uses SetBoxVolume, debounced so a
@@ -135,7 +136,9 @@ state.muteUntil = 0;
 function renderMuteState(muted) {
   if (!volMuteEl) return;
   const v = muteView(muted);
-  volMuteEl.innerHTML = v.glyph;
+  // Only on a change: the status poll calls this every few seconds
+  // (domwrite.js, #2227).
+  setHTMLIfChanged(volMuteEl, v.glyph);
   volMuteEl.setAttribute('aria-pressed', v.pressed ? 'true' : 'false');
   const label = t(v.labelKey);
   volMuteEl.setAttribute('aria-label', label);

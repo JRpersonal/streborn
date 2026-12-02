@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   StreamTitleInfo: vi.fn(),
   StreamBitrate: vi.fn(),
   SpotifyBitrate: vi.fn(),
+  WindowIsMinimised: vi.fn(),
 }));
 vi.mock('../../api.js', () => api);
 vi.mock('./nowplaying.js', () => ({ renderNowPlayingBar: () => {} }));
@@ -27,6 +28,8 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.resetModules();
   api.StreamTitleInfo.mockReset();
+  api.WindowIsMinimised.mockReset();
+  api.WindowIsMinimised.mockResolvedValue(false);
   ({ state } = await import('../../state.js'));
   state.currentBox = A;
   state.nowLocation = 'http://192.0.2.10:8888/stream/1';
@@ -85,5 +88,20 @@ describe('scheduleLiveTitle', () => {
     live.scheduleLiveTitle();
     await vi.advanceTimersByTimeAsync(1200);
     expect(state.nowTitle).toBe('Next - Song');
+  });
+
+  // #2227: a station without a title was asked every 2 s, also with the
+  // window minimised all night.
+  it('does not ask while the window is minimised, and asks again once it is shown', async () => {
+    api.StreamTitleInfo.mockResolvedValue({ title: '', swapped: false });
+    api.WindowIsMinimised.mockResolvedValue(true);
+    live.scheduleLiveTitle();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(api.StreamTitleInfo).not.toHaveBeenCalled();
+
+    api.WindowIsMinimised.mockResolvedValue(false);
+    api.StreamTitleInfo.mockResolvedValue({ title: 'Back - Again', swapped: false });
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(state.nowTitle).toBe('Back - Again');
   });
 });
