@@ -980,11 +980,15 @@ html.ui2 .ui2-player .status-bar .now {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The words after the title ("playing", "Key 1", the bitrate) never break
+   inside themselves: "Key" over "1" read as two things. */
+html.ui2 .ui2-player .status-bar small { white-space: nowrap; }
 /* The title line and the button that opens where the music comes from
    (gotosource.js) share one row: the line takes what the button leaves, the
    button keeps its 40px target and gives up its words to an ellipsis before
    it squeezes the title away. The arrow is drawn, so the button's name is
-   only its words and its label. */
+   only its words and its label. Under 1300px the title takes a line of its
+   own instead (the container query at the end of this file). */
 html.ui2 .ui2-now-row {
   display: flex;
   align-items: center;
@@ -1244,6 +1248,63 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
   html.ui2 .ui2-player-sound { grid-column: 1 / -1; }
 }
 
+/* Below about 1300px the title shared its line with the words after it, the
+   playing time and the go-to-source button, and grouped Spotify (Previous and
+   Next in the transport, the wider sound column) left it a few dozen pixels
+   (#1587). Here the title gets a line of its own across the Now Playing
+   column, and "playing", the key, the bitrate, the time and the button share
+   the line under it. The player grows by that one line; wider windows keep
+   the single line above.
+   One grid holds both lines although the title and its words live inside the
+   status bar (a live region with the play-state edge, so it keeps its box)
+   and the button outside it: the bar takes the grid's tracks as a subgrid,
+   the plain wrappers around them step aside (display: contents), and every
+   piece is put in its cell. Row 2's columns: up to three words, the time
+   (it takes what is left), the button (at most 40% of the column, as
+   before). The gaps are margins because an empty track would still keep its
+   gap. Without subgrid (older WebKit) the single line stays. */
+@container (width < 1300px) {
+  @supports (grid-template-columns: subgrid) {
+    html.ui2 .ui2-now-row {
+      display: grid;
+      grid-template-columns: auto auto auto 1fr fit-content(40%);
+      grid-template-rows: auto auto;
+      align-items: center;
+      gap: 0;
+    }
+    html.ui2 .ui2-now-line { display: contents; }
+    html.ui2 .ui2-player .status-bar {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-row: 1 / span 2;
+      grid-template-columns: subgrid;
+      grid-template-rows: subgrid;
+      align-items: center;
+      gap: 0;
+    }
+    html.ui2 .ui2-player .status-main { display: contents; }
+    /* The title, or the one muted word when nothing plays: the whole first line. */
+    html.ui2 .ui2-player .status-main > :not(small) { grid-row: 1; grid-column: 1 / -1; }
+    html.ui2 .ui2-player .status-main > small { grid-row: 2; }
+    /* The first thing on the second line keeps a little room from the
+       play-state edge, as the title's glyph does above it. */
+    html.ui2 .ui2-player .status-main > :not(small) + small { margin-left: var(--u-space-1); }
+    html.ui2 .ui2-player .track-progress { grid-row: 2; grid-column: 4; margin-inline-start: var(--u-space-3); }
+    html.ui2 .ui2-player .status-main:not(:has(> small)) + .track-progress { margin-inline-start: var(--u-space-1); }
+    /* The bar of a song with a length gives up width before the line runs out
+       of the column (grouped Spotify in the smallest window): 96px where
+       there is room, never under 24px; the clock stays whole. */
+    html.ui2 .ui2-player .track-progress .track-bar { flex: 1 1 0; width: auto; min-width: 24px; max-width: 96px; }
+    /* Its words give way first; the arrow and the 40px target stay. */
+    html.ui2 .ui2-go-source {
+      grid-row: 2;
+      grid-column: 5;
+      min-width: var(--u-target);
+      max-width: none;
+      margin-inline-start: var(--u-space-2);
+    }
+  }
+}
 
 /* The "still updating" strip (.ua-mini, style.css) floats at the bottom of the
    window. Here the player is down there, so the strip sits above it and never
