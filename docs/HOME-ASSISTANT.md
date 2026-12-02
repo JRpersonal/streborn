@@ -1,8 +1,25 @@
 # Home Assistant and STR
 
-STR does not ship its own Home Assistant custom component, and it does not need
-one. Once STR is installed, the speaker keeps the two local surfaces a home hub
-already speaks:
+STR has its own Home Assistant integration:
+[`JRpersonal/streborn-homeassistant`](https://github.com/JRpersonal/streborn-homeassistant).
+Install it through HACS (add the repository as a custom repository of type
+"Integration"), restart Home Assistant, then add "ST Reborn" under Settings,
+Devices and services, with the address of one speaker. Every STR speaker in
+the home is found from that one address, and each becomes a media player:
+
+- the twelve preset keys in the source list and the media browser, with their logos,
+- the station, the song it sends, the cover, and for music the track and position,
+- on and off, volume, mute, transport, and the speaker's own inputs,
+- Home Assistant's Radio Browser, local media and any stream address, plus an
+  action that adds a stream of your own to the STR favourites,
+- text to speech announcements that give back what was playing,
+- SoundTouch groups through Home Assistant's Join and Unjoin.
+
+A speaker in standby is read once a minute and nothing more, so the
+integration does not keep it awake.
+
+Everything below still works without the integration: the speaker keeps the
+two local surfaces a home hub already speaks:
 
 - the native Bose SoundTouch HTTP API on port **8090** (control), and
 - the UPnP AV media renderer on port **8091** (audio in).
@@ -10,8 +27,7 @@ already speaks:
 Both stay reachable on your LAN on every model (SoundTouch 10, 20, 30 and
 Portable). What the Bose cloud shutdown broke for HA-side integrations was the
 account and discovery layer, not this local control, and the local control is
-exactly what STR restores. So a Home Assistant setup drives an STR speaker the
-same way it did before the shutdown.
+exactly what STR restores.
 
 ## Control the speaker from Home Assistant
 
@@ -66,7 +82,8 @@ can trigger a Home Assistant scene. See the smart-home triggers in
 ## A note on certainty
 
 These are the local surfaces and the integrations that target them; STR keeps
-them working, and the recipes above are what STR uses internally. I have not
+them working, and the recipes above are what STR uses internally. The STR
+integration is tested on my own Home Assistant against my speakers. I have not
 certified every Home Assistant integration version end to end, so if you wire up
 `soundtouchplus`, the core SoundTouch integration or the DLNA renderer against an
 STR box, please report what worked in a GitHub discussion. The same goes for the
