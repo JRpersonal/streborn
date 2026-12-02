@@ -270,6 +270,7 @@ import { releaseNotesURL, repoURL } from './shell2/help/about.js';
 // theme. The matching CSS lives in style.css (html.a11y-*).
 import { applyA11y, getScale, setScale, getTheme, setTheme } from './a11y.js';
 import { canKeepUi2Preview, getUi2Preview, setUi2Preview } from './uipreview.js';
+import { mountUi2Invite } from './ui2invite.js';
 import {
   mountShell2,
   shell2Mounted,
@@ -1407,6 +1408,18 @@ if (getUi2Preview()) safeMountShell2();
 // A click on a cut-off title in a list opens it to its full length (#1811).
 // One listener for the whole window, in both layouts.
 mountTitleExpand();
+// The one-time note about the preview: how to switch it on, how to go back,
+// where to say what works (#2219). Closed once, it stays away.
+mountUi2Invite(document.getElementById('ui2InviteBanner'), {
+  preview: getUi2Preview(),
+  canKeep: canKeepUi2Preview(),
+  onTry: () => {
+    const go = () => { if (setUi2Preview(true)) location.reload(); };
+    if (wizardBusy()) confirmLeaveWizard().then((ok) => { if (ok) go(); });
+    else go();
+  },
+  openUrl: (url) => BrowserOpenURL(url),
+});
 
 // safeMountShell2 builds the UI 2.0 preview shell (shell2/mount.js) and hands
 // it what it needs from this file. A failure leaves the current layout as it
