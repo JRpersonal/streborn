@@ -8,6 +8,7 @@ import {
   repeatButtonHTML, repeatLabelKey, serverRowsHTML, shuffleButtonHTML, stateHTML, statusHTML, trackRowHTML, trailHTML, trailParent,
 } from './library.js';
 import { setLocale, t } from '../i18n/index.js';
+import { PLUS_ICON } from './keybtn.js';
 import { fileSource, srcOf } from '../test/source.js';
 
 setLocale('en');
@@ -84,6 +85,8 @@ describe('the speaker is named', () => {
     expect(html).toContain('aria-label="Play folder on Kitchen" title="Play folder on Kitchen"');
     expect(html).toContain('aria-label="Save to key: Evening Sessions on Kitchen"');
     expect(html).not.toMatch(/<span>[^<]*Kitchen/);
+    // The "+" of every other "Save to key" control, not the six squares.
+    expect(html).toContain(PLUS_ICON);
     // Without a folder name the key keeps its speaker-named fallback.
     expect(folderActionsHTML({ speaker: 'Kitchen' })).toContain('aria-label="Save folder to a key of Kitchen"');
     // No speaker chosen: the visible words are the whole name.

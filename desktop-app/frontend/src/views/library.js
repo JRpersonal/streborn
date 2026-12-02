@@ -2324,11 +2324,13 @@ function renderLibrary() {
     // playable track in this container, with shuffle/repeat toggles that feed the
     // initial queue state. Shown only when the folder has playable items.
     // A folder of folders gets them too (#1682), with a line on what they do.
+    // Saving to a key wears the same plus as every other key save; the star
+    // only ever means a favourite (#1587).
     const subs = libraryOnlySubfolders();
     const folderActions = (nItems > 0 || subs) ? `
       <div class="library-folder-actions">
         <button class="btn lib-play-folder-btn">${PLAY_ICON} ${escapeHtml(t('controls.playFolder'))}</button>
-        <button class="btn lib-save-folder-btn" title="${escapeAttr(t('controls.saveFolderPreset'))}">&#11088; ${escapeHtml(t('controls.saveFolderPreset'))}</button>
+        <button class="btn lib-save-folder-btn" title="${escapeAttr(t('controls.saveFolderPreset'))}"><span aria-hidden="true">&#10133;</span> ${escapeHtml(t('controls.saveFolderPreset'))}</button>
         <button class="btn btn-mini toggle-btn lib-queue-shuffle${libState.shuffle ? ' active' : ''}" title="${escapeAttr(t('controls.shuffle'))}">&#128256; ${escapeHtml(t('controls.shuffle'))}</button>
         <button class="btn btn-mini toggle-btn lib-queue-repeat${libState.repeat !== 'off' ? ' active' : ''}" title="${escapeAttr(t('controls.repeat'))}">&#128257; ${escapeHtml(t('controls.repeat'))}${libState.repeat === 'one' ? ' ¹' : ''}</button>
       </div>${subs ? `

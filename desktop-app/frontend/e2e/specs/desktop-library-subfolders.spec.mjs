@@ -122,6 +122,8 @@ test.describe('the classic Library: a folder of folders and A to Z', () => {
     await expect(v.locator('.library-crumb-active')).toHaveText('Ada Demo Trio');
     await expect(v.locator('.lib-play-folder-btn')).toBeVisible();
     await expect(v.locator('.lib-save-folder-btn')).toBeVisible();
+    // The plus of every key save, never the favourite's star (#1587).
+    await expect(v.locator('.lib-save-folder-btn')).toHaveText(`➕ ${en('controls.saveFolderPreset')}`);
     await expect(v.locator('.library-subfolders-hint')).toHaveText(en('library.subfoldersHint', { depth: 3 }));
     await v.locator('#libSort').selectOption('az');
     await expect(v.locator('.library-row-folder .library-title')).toHaveText(['_Live in Demo City', 'Night Lines']);
