@@ -14,7 +14,7 @@
 // Run: npm run shoot   (builds the frontend, then shoots)
 
 import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DEMO, assertPortFree, FRONTEND, agentRoutes, buildFrontend, installDesktopMock, shotDemo, shotScenario, startServer, stopServer, waitForServer } from './demo.mjs';
 
@@ -59,9 +59,12 @@ const UI2HELP_VIEWS = ['app-ui2-help-dark', 'app-ui2-help-light'];
 // simulated network and window, to compare a phase 2 view with what it
 // replaces: SHOOT_VIEWS=classicp2.
 const CLASSICP2_VIEWS = ['radio', 'library', 'recent', 'spotify'].map((v) => `app-classic-${v}`);
+// The "Print stickers" dialog with one speaker left off, and the last page of
+// its sheet as printed: SHOOT_VIEWS=stickers.
+const STICKER_VIEWS = ['sticker-dialog', 'sticker-sheet'];
 const VIEWS = (process.env.SHOOT_VIEWS && process.env.SHOOT_VIEWS.trim())
   ? process.env.SHOOT_VIEWS.split(',').map((s) => s.trim()).filter(Boolean)
-    .flatMap((v) => (v === 'ui2' ? UI2_VIEWS : v === 'ui2p2' ? UI2P2_VIEWS : v === 'ui2p3' ? UI2P3_VIEWS : v === 'ui2help' ? UI2HELP_VIEWS : v === 'classicp2' ? CLASSICP2_VIEWS : [v]))
+    .flatMap((v) => (v === 'ui2' ? UI2_VIEWS : v === 'ui2p2' ? UI2P2_VIEWS : v === 'ui2p3' ? UI2P3_VIEWS : v === 'ui2help' ? UI2HELP_VIEWS : v === 'classicp2' ? CLASSICP2_VIEWS : v === 'stickers' ? STICKER_VIEWS : [v]))
   : ALL_VIEWS;
 
 // ---- per-view driving ------------------------------------------------------
@@ -111,6 +114,19 @@ async function drive(page, view) {
     }
   } else if (view.startsWith('app-classic-')) {
     await driveClassicPhase2(page, view.slice('app-classic-'.length));
+  } else if (view.startsWith('sticker-')) {
+    // "Print stickers" on six speakers: Hall unticked, so it is left off the
+    // sheet, and Bedroom dark, so the edge-to-edge remote row shows a dark
+    // sticker between white ones. The preview is scrolled to its last page,
+    // where the remote stickers are.
+    await page.waitForSelector('#stickerPrintBtn', { timeout: 9000 });
+    await click('#stickerPrintBtn');
+    await page.waitForSelector('#stickerPreview canvas', { timeout: 15000 });
+    const card = (name) => page.locator('#stickerSpeakers .sticker-speaker', { has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+    await card('Hall').locator('.sticker-pick').uncheck();
+    await card('Bedroom').locator('input[value="dark"]').check();
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { const p = document.getElementById('stickerPreview'); p.scrollTop = p.scrollHeight; });
   } else if (view === 'app-search') {
     await page.waitForSelector('#topBtn', { timeout: 9000 });
     await click('#topBtn');
@@ -346,7 +362,14 @@ try {
             await page.waitForTimeout(400);
           }
         }
-        await page.screenshot({ path: out, clip });
+        if (view === 'sticker-sheet') {
+          // The printed page itself: the last page of the preview as drawn,
+          // where the remote stickers sit edge to edge.
+          const png = await page.evaluate(() => [...document.querySelectorAll('#stickerPreview canvas')].pop().toDataURL('image/png'));
+          await writeFile(out, Buffer.from(png.split(',')[1], 'base64'));
+        } else {
+          await page.screenshot({ path: out, clip });
+        }
         console.log(`ok  ${lang}/${view}`);
         ok++;
       } catch (e) {

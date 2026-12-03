@@ -2761,6 +2761,8 @@
   "stickers.large": "Великий текст",
   "stickers.largeTitle": "Використовує вільне місце на кожній кнопці для найбільшого тексту, що вміщується, навіть якщо наліпка тоді виглядає переповненою",
   "stickers.remoteHeader": "Пульт",
+  "stickers.pickTitle": "Додати цю колонку на аркуш",
+  "stickers.noneChosen": "Позначте принаймні одну колонку, щоб було що зберегти.",
   "ui2.radio.keysEditHint": "Утримуйте кнопку, щоб зберегти те, що грає; правий клік або Shift+Enter змінює її",
   "ui2.radio.keyEditTitle": "Змінити кнопку {{n}} ({{speaker}})",
   "ui2.radio.keyAssignTitle": "Заповнити кнопку {{n}} ({{speaker}})",

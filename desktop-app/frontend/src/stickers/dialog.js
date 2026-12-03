@@ -16,6 +16,7 @@ import { state } from '../state.js';
 import { escapeAttr, escapeHtml, friendlyErrorText } from '../utils.js';
 import { collectSpeakers } from './collect.js';
 import {
+  chosenSpeakers,
   clearStale,
   finishHint,
   hintState,
@@ -24,6 +25,7 @@ import {
   rememberPrinted,
   setHousing,
   setLargeText,
+  setStickerChosen,
   stickersStale,
 } from './data.js';
 import { PRINT_DPI, drawPage, loadImages, makeMeasure, squeezeFor } from './draw.js';
@@ -118,17 +120,34 @@ const say = (text, kind = '') => {
   el.className = `sticker-status${kind ? ` is-${kind}` : ''}`;
 };
 
-// speakersHTML is one small card per speaker: its name with the model under
-// it, and the white/dark choice. The cards sit in a grid that scrolls on its
-// own, so a network of many speakers does not push the preview out of the
-// dialog.
+// speakersHTML is one small card per speaker: a tick that puts it on the
+// sheet, its name with the model beside it, and the white/dark choice. The
+// cards sit in a grid that scrolls on its own, so a network of many speakers
+// does not push the preview out of the dialog.
 function speakersHTML(speakers) {
-  return speakers.map((sp, i) => `<div class="sticker-speaker" role="group" aria-labelledby="stickerSp-${i}">
-      <span class="sticker-speaker-name"><strong id="stickerSp-${i}" title="${escapeAttr(sp.name)}">${escapeHtml(sp.name)}</strong> <span class="muted small" title="${escapeAttr(sp.model)}">${escapeHtml(sp.model)}</span></span>
+  return speakers.map((sp, i) => {
+    const on = sp.chosen !== false;
+    return `<div class="sticker-speaker${on ? '' : ' is-left-out'}" role="group" aria-labelledby="stickerSp-${i}">
+      <label class="sticker-speaker-name"><input type="checkbox" class="sticker-pick" data-speaker="${i}" title="${escapeAttr(t('stickers.pickTitle'))}"${on ? ' checked' : ''}> <strong id="stickerSp-${i}" title="${escapeAttr(sp.name)}">${escapeHtml(sp.name)}</strong> <span class="muted small" title="${escapeAttr(sp.model)}">${escapeHtml(sp.model)}</span></label>
       <span class="sticker-housing" role="radiogroup" aria-label="${escapeAttr(t('stickers.housing'))}">
-        ${['white', 'dark'].map((h) => `<label><input type="radio" name="stickerHousing-${i}" value="${h}" data-speaker="${i}"${sp.housing === h ? ' checked' : ''}> ${escapeHtml(t(h === 'white' ? 'stickers.white' : 'stickers.dark'))}</label>`).join('')}
+        ${['white', 'dark'].map((h) => `<label><input type="radio" name="stickerHousing-${i}" value="${h}" data-speaker="${i}"${sp.housing === h ? ' checked' : ''}${on ? '' : ' disabled'}> ${escapeHtml(t(h === 'white' ? 'stickers.white' : 'stickers.dark'))}</label>`).join('')}
       </span>
-    </div>`).join('');
+    </div>`;
+  }).join('');
+}
+
+// syncChoice brings the save button and the hint in line with how many
+// speakers are ticked: with none there is no sheet to save.
+function syncChoice() {
+  const m = model;
+  const btn = $('stickerSave');
+  if (!m || !btn) return;
+  const none = !chosenSpeakers(m.speakers).length;
+  if (!m.saving) btn.disabled = none;
+  const el = $('stickerStatus');
+  const hint = t('stickers.noneChosen');
+  if (none) say(hint);
+  else if (el && el.textContent === hint) say('');
 }
 
 // skippedHTML names the speakers that did not answer, under the grid.
@@ -152,11 +171,14 @@ function homeScreenTexts() {
 }
 
 // redraw lays the sheet out again and paints the preview. Called after the
-// speakers were read, after every colour switch and when Large text changes.
+// speakers were read, after every colour switch, when a speaker is ticked or
+// unticked and when Large text changes. Only the ticked speakers go on the
+// sheet, with their remote stickers.
 async function redraw(mine) {
   const m = model;
   if (!m) return;
-  m.layout = layoutStickers(m.speakers, {
+  m.sheet = chosenSpeakers(m.speakers);
+  m.layout = layoutStickers(m.sheet, {
     measure: m.measure,
     squeeze: m.squeeze,
     large: m.large,
@@ -187,6 +209,11 @@ async function save(mine) {
   const m = model;
   const btn = $('stickerSave');
   if (!m || !m.layout || !m.layout.pages.length || !btn) return;
+  // What is on this sheet, even if the ticks change while it is saved.
+  const sheet = m.sheet;
+  const drawn = { layout: m.layout };
+  const images = m.images;
+  m.saving = true;
   btn.disabled = true;
   say(t('stickers.saving'));
   // Let the line appear before the pages are painted, which blocks for a moment.
@@ -194,24 +221,27 @@ async function save(mine) {
   try {
     let pages;
     try {
-      pages = pagePNGs(m, m.images);
+      pages = pagePNGs(drawn, images);
     } catch {
       // A webview that treats a logo as foreign content refuses to hand the
       // page back. The codes are plain PNGs it never objects to, so the sheet
       // is painted again with letter tiles instead of failing.
-      pages = pagePNGs(m, new Map([...m.images].filter(([src]) => /^data:image\/png/i.test(src))));
+      pages = pagePNGs(drawn, new Map([...images].filter(([src]) => /^data:image\/png/i.test(src))));
     }
     const path = await SaveStickerPDF(pages);
     if (mine !== run) return;
     if (!path) { say(''); return; } // cancelled in the save dialog
-    rememberPrinted(Object.fromEntries(m.speakers.map((sp) => [sp.id, keysFingerprint(sp.keys)])));
-    clearStale(m.speakers.map((sp) => sp.id));
+    // A speaker left off the sheet keeps its old sticker, and with it its
+    // out-of-date marker.
+    rememberPrinted(Object.fromEntries(sheet.map((sp) => [sp.id, keysFingerprint(sp.keys)])));
+    clearStale(sheet.map((sp) => sp.id));
     syncStickerEntry();
     say(t('stickers.saved', { path }), 'ok');
   } catch (e) {
     if (mine === run) say(t('stickers.failed', { err: friendlyErrorText(e) }), 'error');
   } finally {
-    if (mine === run) btn.disabled = false;
+    m.saving = false;
+    if (mine === run) syncChoice();
   }
 }
 
@@ -258,15 +288,30 @@ export async function openStickerDialog() {
 
   const { speakers, skipped } = await collectSpeakers(state.boxes, { GetPresets, PhoneAddressFor, PhoneQR, ResolveStationLogo, StickerImage });
   if (mine !== run || modal.classList.contains('hidden')) return;
-  model = { speakers, skipped, measure: makeMeasure(), squeeze: squeezeFor(), large: largeBox.checked, layout: null, images: new Map() };
+  model = { speakers, skipped, measure: makeMeasure(), squeeze: squeezeFor(), large: largeBox.checked, layout: null, images: new Map(), sheet: [], saving: false };
   const list = $('stickerSpeakers');
   list.innerHTML = speakersHTML(speakers);
   $('stickerSkipped').innerHTML = skippedHTML(skipped);
   list.onchange = (e) => {
     const input = e.target;
-    if (!input || input.type !== 'radio' || !input.checked) return;
+    if (!input) return;
     const sp = speakers[Number(input.dataset.speaker)];
     if (!sp) return;
+    if (input.type === 'checkbox') {
+      // Ticked or not: the speaker goes on the sheet or comes off it, its
+      // own sticker and its remote sticker together.
+      sp.chosen = input.checked;
+      setStickerChosen(sp.id, sp.chosen);
+      const card = input.closest('.sticker-speaker');
+      if (card) {
+        card.classList.toggle('is-left-out', !sp.chosen);
+        card.querySelectorAll('input[type="radio"]').forEach((r) => { r.disabled = !sp.chosen; });
+      }
+      syncChoice();
+      redraw(run);
+      return;
+    }
+    if (input.type !== 'radio' || !input.checked) return;
     sp.housing = input.value === 'white' ? 'white' : 'dark';
     setHousing(sp.id, sp.housing);
     redraw(run);
@@ -275,7 +320,7 @@ export async function openStickerDialog() {
   await redraw(mine);
   if (mine !== run) return;
   say('');
-  saveBtn.disabled = false;
+  syncChoice();
 }
 
 export function closeStickerDialog() {

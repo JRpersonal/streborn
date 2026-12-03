@@ -2761,6 +2761,8 @@
   "stickers.large": "大きな文字",
   "stickers.largeTitle": "各キーの空きスペースを使い、収まるいちばん大きな文字にします。ステッカーが詰まって見えても構いません",
   "stickers.remoteHeader": "リモコン",
+  "stickers.pickTitle": "このスピーカーをシートに入れる",
+  "stickers.noneChosen": "スピーカーを 1 台以上選ぶと、保存するシートができます。",
   "ui2.radio.keysEditHint": "キーを長押しで再生中の内容を保存。右クリックか Shift+Enter で変更",
   "ui2.radio.keyEditTitle": "{{speaker}} のキー {{n}} を変更",
   "ui2.radio.keyAssignTitle": "{{speaker}} のキー {{n}} に登録",

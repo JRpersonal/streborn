@@ -2,7 +2,9 @@
 // computer remembers about the stickers.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { collectSpeakers } from './collect.js';
+import { layoutStickers } from './layout.js';
 import {
+  chosenSpeakers,
   forgetReadings,
   finishHint,
   hintState,
@@ -17,7 +19,9 @@ import {
   rememberPrinted,
   setHousing,
   setLargeText,
+  setStickerChosen,
   speakerId,
+  stickerChosen,
   stickerKeys,
   stickersStale,
 } from './data.js';
@@ -196,6 +200,63 @@ describe('housing colour', () => {
     expect(housingOf('p', storage, 'SoundTouch Portable')).toBe('white');
     setHousing('a', 'white', storage);
     expect(housingOf('a', storage, 'SoundTouch 20')).toBe('white');
+  });
+});
+
+describe('choosing the speakers', () => {
+  it('has every speaker on the sheet until one is left off, and keeps that per speaker', () => {
+    const storage = fakeStorage();
+    expect(stickerChosen('a', storage)).toBe(true);
+    setStickerChosen('a', false, storage);
+    expect(stickerChosen('a', storage)).toBe(false);
+    expect(stickerChosen('b', storage)).toBe(true);
+    setStickerChosen('a', true, storage);
+    expect(stickerChosen('a', storage)).toBe(true);
+    // Blocked storage: everyone on the sheet, and no throw.
+    expect(stickerChosen('a', broken)).toBe(true);
+    expect(() => setStickerChosen('a', false, broken)).not.toThrow();
+  });
+
+  it('puts only the chosen speakers on the sheet, in their order', () => {
+    const speakers = [
+      { id: 'k', name: 'Kitchen', chosen: true },
+      { id: 'l', name: 'Living room', chosen: false },
+      { id: 'b', name: 'Bedroom' },
+      { id: 'o', name: 'Office', chosen: true },
+    ];
+    expect(chosenSpeakers(speakers).map((sp) => sp.name)).toEqual(['Kitchen', 'Bedroom', 'Office']);
+    expect(chosenSpeakers(speakers.map((sp) => ({ ...sp, chosen: false })))).toEqual([]);
+    expect(chosenSpeakers(null)).toEqual([]);
+  });
+
+  it('leaves a left-off speaker out of the layout: no sticker and no remote sticker', () => {
+    const measure = (text, { size }) => Array.from(String(text)).length * size * 0.5;
+    const keys = [{ n: 1, name: 'Jazz FM', kind: 'station', logo: null, twice: null }];
+    const speakers = ['Kitchen', 'Living room', 'Bedroom'].map((name, i) => ({
+      id: String(i), name, model: 'SoundTouch 10', housing: 'white', keys, qr: 'data:image/png;base64,AAAA', chosen: i !== 1,
+    }));
+    const { pages } = layoutStickers(chosenSpeakers(speakers), { measure, texts: { remote: 'Remote' } });
+    const pieces = pages.flatMap((pg) => pg.pieces);
+    const remote = pieces.filter((p) => p.part === 'remote');
+    const own = pieces.filter((p) => p.part !== 'remote');
+    const textsOf = (list) => list.flatMap((p) => p.texts.map((x) => x.text));
+    expect(remote).toHaveLength(2);
+    expect(textsOf(remote)).toEqual(expect.arrayContaining(['Kitchen', 'Bedroom']));
+    expect(textsOf(remote)).not.toContain('Living room');
+    expect(textsOf(own)).toEqual(expect.arrayContaining(['Kitchen', 'Bedroom']));
+    expect(textsOf(own)).not.toContain('Living room');
+  });
+
+  it('reads the choice for every speaker it collects', async () => {
+    const storage = fakeStorage();
+    setStickerChosen(speakerId(OFFICE), false, storage);
+    const a = {
+      GetPresets: async () => [], PhoneAddressFor: async () => null, PhoneQR: async () => 'data:image/png;base64,AAAA',
+      ResolveStationLogo: async () => '', StickerImage: async () => '',
+    };
+    const { speakers } = await collectSpeakers([KITCHEN, OFFICE], a, storage);
+    expect(speakers.map((sp) => [sp.name, sp.chosen])).toEqual([['Kitchen', true], ['Office', false]]);
+    expect(chosenSpeakers(speakers).map((sp) => sp.name)).toEqual(['Kitchen']);
   });
 });
 

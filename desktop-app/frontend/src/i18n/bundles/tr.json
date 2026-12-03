@@ -2761,6 +2761,8 @@
   "stickers.large": "Büyük yazı",
   "stickers.largeTitle": "Her tuştaki boş alanı sığan en büyük yazı için kullanır, etiket dolu görünse bile",
   "stickers.remoteHeader": "Kumanda",
+  "stickers.pickTitle": "Bu hoparlörü sayfaya ekle",
+  "stickers.noneChosen": "Kaydedilecek bir sayfa için en az bir hoparlörü işaretleyin.",
   "ui2.radio.keysEditHint": "Çalanı kaydetmek için tuşu basılı tutun; değiştirmek için sağ tıklayın veya Shift+Enter'a basın",
   "ui2.radio.keyEditTitle": "Tuş {{n}} değiştir ({{speaker}})",
   "ui2.radio.keyAssignTitle": "Tuş {{n}} ata ({{speaker}})",

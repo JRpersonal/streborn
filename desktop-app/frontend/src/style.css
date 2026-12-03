@@ -560,7 +560,13 @@ body {
   display: flex; flex-direction: column; gap: 3px; min-width: 0;
   padding: 5px 10px; border: 1px solid var(--c-border-2); border-radius: 6px;
 }
-.sticker-speaker-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sticker-speaker-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; cursor: pointer; }
+.sticker-pick { flex: 0 0 auto; margin: 0; align-self: center; cursor: pointer; }
+/* A speaker left off the sheet: still listed, so it can be ticked again. */
+.sticker-speaker.is-left-out { border-style: dashed; }
+.sticker-speaker.is-left-out strong,
+.sticker-speaker.is-left-out .sticker-housing { opacity: 0.5; }
+.sticker-speaker.is-left-out .sticker-housing label { cursor: default; }
 .sticker-speaker-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sticker-speaker-name .muted { padding: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sticker-housing { display: inline-flex; gap: 14px; }
