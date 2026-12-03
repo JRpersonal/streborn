@@ -194,7 +194,7 @@ describe('the block above the keys still carries the title', () => {
   it('renders it there and marquees it there', () => {
     // The title attribute is the full title (the tooltip of a parked line,
     // and what marquee.js compares to tell a new title from a redraw).
-    expect(mainJS).toContain('<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">');
+    expect(mainJS).toContain('<span class="now" title="' + '$' + '{escapeHtml(displayName)}"><span class="track-inner">');
     expect(mainJS).toContain("applyTrackScroll('.status-bar .now')");
     expect(cssRules).toContain('.status-bar .now');
     expect(cssRules).toContain('.track-inner.scrolling');
