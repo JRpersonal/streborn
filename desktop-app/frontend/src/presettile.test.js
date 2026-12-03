@@ -70,7 +70,7 @@ describe('a preset key shows what is saved on it, not the running title', () => 
   it('never runs the marquee pass over the grid', () => {
     expect(mainJS).not.toContain("applyTrackScroll('.preset-track");
     // The helper's default selector must not reach into the grid either.
-    const def = mainJS.match(/function applyTrackScroll\(selector = '([^']*)'\)/);
+    const def = mainJS.match(/function applyTrackScroll\(selector = '([^']*)'/);
     expect(def).not.toBeNull();
     expect(def[1]).toBe('.status-bar .now');
   });
@@ -195,7 +195,7 @@ describe('the block above the keys still carries the title', () => {
     // The title attribute is the full title (the tooltip of a parked line,
     // and what marquee.js compares to tell a new title from a redraw).
     expect(mainJS).toContain('<span class="now" title="' + '$' + '{escapeHtml(displayName)}"><span class="track-inner">');
-    expect(mainJS).toContain("applyTrackScroll('.status-bar .now')");
+    expect(mainJS).toContain("applyTrackScroll('.status-bar .now'");
     expect(cssRules).toContain('.status-bar .now');
     expect(cssRules).toContain('.track-inner.scrolling');
     expect(cssRules).toContain('@keyframes track-marquee');
