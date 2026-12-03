@@ -1531,6 +1531,12 @@ html.app-background.ui2 #view-library .lib2-track.is-now .lib2-icon::after { ani
 .sp-details { border: 1px solid var(--c-border); border-radius: 10px; padding: 2px 14px; background: var(--c-surface); }
 .sp-details > summary { cursor: pointer; padding: 11px 0; font-weight: 600; font-size: 14px; list-style-position: inside; }
 .sp-details .spotify-status { margin: 2px 0 12px; }
+/* A folded how-to card (Play from Spotify, presets): the card's content under
+   the same summary as the lists above, spaced like .sp-card was. */
+.sp-details-body { padding: 0 0 14px; }
+.sp-details-body > p { margin: 10px 0 0; line-height: 1.5; }
+.sp-details-body > p:first-child { margin-top: 2px; }
+.sp-details-body > .sp-steps:first-child { margin-top: 0; }
 .sp-foot { color: var(--c-text-2); font-size: 13px; line-height: 1.5; margin: 0; }
 .sp-feedback { margin-top: 2px; }
 

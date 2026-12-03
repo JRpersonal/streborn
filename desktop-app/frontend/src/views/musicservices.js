@@ -56,6 +56,15 @@ export function spotifyStateLine(row, box, tr) {
   return tr('musicServices.speakerState', { name, state: st });
 }
 
+// spotifyPlayOpen says whether "Play from Spotify" starts open: only when the
+// selected speaker has no Spotify login at all (row.state 'none', the same row
+// the heading line names), because how to start playing is the first thing a
+// new user needs. Logged in, saved, offline or no answer: the how-to stays
+// folded and the things people act on come first.
+export function spotifyPlayOpen(row) {
+  return !!row && row.state === 'none';
+}
+
 // deezerStateLine is the Deezer heading's line: the speaker's Deezer state
 // (deezer.js deezerView) in a few words, the account named when there is one.
 // v null: the speaker did not answer the Deezer read.
