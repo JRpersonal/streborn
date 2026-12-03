@@ -94,26 +94,28 @@ export function shellMarkup() {
       </div>
     </div>
     <div class="ui2-player-transport"></div>
-    <div class="ui2-player-more u-pop-anchor">
-      <button type="button" class="u-btn u-btn--secondary" id="ui2MoreBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="ui2MorePop">${escapeHtml(t('ui2.player.more'))}</button>
-      <div class="u-popover ui2-player-pop" id="ui2MorePop" role="dialog" aria-labelledby="ui2MoreTitle" hidden>
-        ${popHead('ui2MoreTitle', 'ui2.player.more')}
-        <div class="ui2-more-body" id="ui2MoreBody"></div>
+    <div class="ui2-player-side">
+      <div class="ui2-player-more u-pop-anchor">
+        <button type="button" class="u-btn u-btn--secondary" id="ui2MoreBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="ui2MorePop">${escapeHtml(t('ui2.player.more'))}</button>
+        <div class="u-popover ui2-player-pop" id="ui2MorePop" role="dialog" aria-labelledby="ui2MoreTitle" hidden>
+          ${popHead('ui2MoreTitle', 'ui2.player.more')}
+          <div class="ui2-more-body" id="ui2MoreBody"></div>
+        </div>
       </div>
-    </div>
-    <div class="ui2-player-sound">
-    <div class="ui2-player-volume"></div>
-    <div class="ui2-player-groupvol" id="ui2GroupVolSlot"></div>
-    <div class="ui2-player-levels u-pop-anchor">
-      <button type="button" class="u-btn u-btn--secondary ui2-levels-btn" id="ui2LevelsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="ui2LevelsPop">
-        <span class="ui2-output-kicker">${escapeHtml(t('ui2.player.levels'))}</span>
-        <span class="ui2-output-text" id="ui2LevelsText"></span>
-      </button>
-      <div class="u-popover ui2-player-pop" id="ui2LevelsPop" role="dialog" aria-labelledby="ui2LevelsTitle" hidden>
-        ${popHead('ui2LevelsTitle', 'ui2.player.levelsTitle')}
-        <div class="ui2-levels-body" id="ui2LevelsBody"></div>
+      <div class="ui2-player-sound">
+        <div class="ui2-player-volume"></div>
+        <div class="ui2-player-groupvol" id="ui2GroupVolSlot"></div>
+        <div class="ui2-player-levels u-pop-anchor">
+          <button type="button" class="u-btn u-btn--secondary ui2-levels-btn" id="ui2LevelsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="ui2LevelsPop">
+            <span class="ui2-output-kicker">${escapeHtml(t('ui2.player.levels'))}</span>
+            <span class="ui2-output-text" id="ui2LevelsText"></span>
+          </button>
+          <div class="u-popover ui2-player-pop" id="ui2LevelsPop" role="dialog" aria-labelledby="ui2LevelsTitle" hidden>
+            ${popHead('ui2LevelsTitle', 'ui2.player.levelsTitle')}
+            <div class="ui2-levels-body" id="ui2LevelsBody"></div>
+          </div>
+        </div>
       </div>
-    </div>
     </div>
     <div class="ui2-player-empty" hidden><p class="ui2-player-state-text">${escapeHtml(t('ui2.player.empty'))}</p></div>
     <p class="ui2-player-status" id="ui2PlayerStatus" role="alert"></p>

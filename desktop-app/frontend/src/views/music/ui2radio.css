@@ -141,6 +141,11 @@ html.ui2 #view-box #presets {
   gap: var(--u-space-2);
   margin-bottom: var(--u-space-3);
 }
+/* The content column grows to 1480px in a wide window (shell2.css); the keys
+   stop at 1120px, a tile as wide as in a 1440px window, so rename and clear
+   stay near the station's name. Their line above and the key's choices
+   below end with them. */
+html.ui2 #view-box :is(.ui2-keys-head, #presetRow2Intro, #presets, .ui2-key-edit) { max-width: 1120px; }
 /* Compact tiles: "Key n" with rename and clear in the first line, the station
    under it across the whole tile, and the hold hint said once over the grid
    instead of on every tile. */

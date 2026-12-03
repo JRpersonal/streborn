@@ -16,10 +16,15 @@
 //     and takes a click (the row wraps at a large text size, never cuts off);
 //   - in the shell the player's title has a line of its own across the Now
 //     Playing column, with the words after it ("playing", the key, the
-//     bitrate, the time) and the go-to-source button on the line under it:
-//     both windows here are under the 1300px where that starts (#1587). A
-//     wide window (1440, solo and grouped, normal text size) keeps the one
-//     line: title, words and button side by side, the player no taller.
+//     bitrate, the time) and the go-to-source link on the line under it
+//     (#1587), at every width.
+//
+// Wide windows (normal text size, the desktop project only): at 1440 and
+// 1920 the title keeps its own line and the link stays in the Now Playing
+// zone right after the time; at 1920 the transport sits in the middle of the
+// player (solo and grouped) and the volume slider keeps its 120 to 180px
+// travel. The six Radio keys stay two rows of three at 1280, 1440 and 1920,
+// and stop at 1120px in the wider column.
 //
 // The sidebar lists every speaker (no room switcher, no Output popover any
 // more); group volume and Levels live in the player.
@@ -111,17 +116,23 @@ async function nowPlayingParts(page) {
   };
 }
 
-// titleOwnLine: under 1300px the title spans (nearly) the whole Now Playing
-// column, and the words and the button sit on the line under it, side by side.
+// titleOwnLine: the title spans (nearly) the whole Now Playing column, and
+// the words and the go-to-source link sit on the line under it, side by side,
+// inside the Now Playing zone (never next to the transport).
 async function titleOwnLine(page) {
   const p = await nowPlayingParts(page);
   const msg = JSON.stringify(p);
   expect(p.title.width, `the title line is narrower than 90% of the Now Playing column: ${msg}`).toBeGreaterThanOrEqual(0.9 * p.col.width);
   const titleBottom = p.title.y + p.title.height;
   expect(p.words.y, `the words after the title are not under it: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
-  expect(p.go.y, `the go-to-source button is not under the title: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
-  expect(p.go.x, `the button is not after the words: ${msg}`).toBeGreaterThan(p.words.x + p.words.width);
-  expect(p.go.x + p.go.width, `the button leaves the Now Playing column: ${msg}`).toBeLessThanOrEqual(p.col.x + p.col.width + 1);
+  expect(p.go.y, `the go-to-source link is not under the title: ${msg}`).toBeGreaterThanOrEqual(titleBottom - 1);
+  expect(p.go.x, `the link is not after the words: ${msg}`).toBeGreaterThan(p.words.x + p.words.width);
+  expect(p.go.x + p.go.width, `the link leaves the Now Playing column: ${msg}`).toBeLessThanOrEqual(p.col.x + p.col.width + 1);
+  await expect(page.locator('#ui2Player .ui2-player-now #ui2GoSource')).toHaveCount(1);
+  const zone = await page.locator('#ui2Player .ui2-player-now').boundingBox();
+  const within = p.go.x >= zone.x - 0.5 && p.go.y >= zone.y - 0.5
+    && p.go.x + p.go.width <= zone.x + zone.width + 0.5 && p.go.y + p.go.height <= zone.y + zone.height + 0.5;
+  expect(within, `the link is not inside the Now Playing zone ${JSON.stringify(zone)}: ${msg}`).toBe(true);
   // "Key 2" stays on one line (nowrap): no taller than the title's line.
   const key = await page.locator('#ui2Player #statusBar .now-key').boundingBox();
   expect(key.height, `"Key 2" wraps: ${JSON.stringify(key)}`).toBeLessThanOrEqual(p.title.height + 1);
@@ -241,32 +252,92 @@ for (const scale of SCALES) {
   }
 }
 
-// The wide window: what the player looked like before the two-line layout,
-// and still does from 1300px on. Title, words and button on one line, the
-// title only as wide as the room they leave, the player at its usual height.
+// Wide windows. The title keeps its own line, the link stays beside the
+// time. At 1920 (a maximised window on a full-HD screen) the transport is
+// in the middle of the player whatever the title's length, the volume
+// slider no longer stretches across the room the bar has, and the six keys
+// stay two rows of three, as at every width.
+const centreX = (b) => b.x + b.width / 2;
+
+// keyRows: the distinct rows the six Radio keys occupy, top to bottom, each
+// with the number of tiles in it.
+async function keyRows(page) {
+  const tiles = page.locator('#view-box #presets > .preset');
+  await expect(tiles).toHaveCount(6);
+  const tops = await tiles.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  const rows = new Map();
+  for (const y of tops) rows.set(y, (rows.get(y) || 0) + 1);
+  return [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n);
+}
+
 for (const [scName, sc] of Object.entries(SCENARIOS)) {
-  test.describe(`wide window (1440), UI 2.0 preview, ${scName}`, () => {
+  test.describe(`wide window, UI 2.0 preview, ${scName}`, () => {
     test.use({ ui2: true, scale: '1', fakeClock: true, scenario: sc });
 
-    test('the title shares one line with its words and the go-to-source button', async ({ app }) => {
+    for (const width of [1440, 1920]) {
+      test(`${width}: the title has its own line, the link is in the Now Playing zone`, async ({ app }) => {
+        const { page } = app;
+        test.skip(test.info().project.name !== 'desktop', 'the viewport is set here: one project is enough');
+        await page.setViewportSize({ width, height: width === 1920 ? 1032 : 740 });
+        await prepare(page);
+        await waitForTitleSwap(page);
+        await noHorizontalOverflow(page);
+        await mainFitsX(page);
+        await playerGeometry(page);
+        await titleOwnLine(page);
+      });
+    }
+
+    test('1920: the transport is centred and the volume slider keeps its travel', async ({ app }) => {
       const { page } = app;
       test.skip(test.info().project.name !== 'desktop', 'the viewport is set here: one project is enough');
-      await page.setViewportSize({ width: 1440, height: 740 });
+      await page.setViewportSize({ width: 1920, height: 1032 });
       await prepare(page);
       await waitForTitleSwap(page);
-      await playerGeometry(page);
-      const p = await nowPlayingParts(page);
-      const msg = JSON.stringify(p);
-      const mid = (b) => b.y + b.height / 2;
-      // One line: the bar is no taller than the 40px button it sits beside.
-      expect(p.bar.height, `the status bar wraps: ${msg}`).toBeLessThanOrEqual(p.go.height + 1);
-      expect(Math.abs(mid(p.title) - mid(p.go)), `the title and the button are on different lines: ${msg}`).toBeLessThan(p.go.height / 2);
-      expect(Math.abs(mid(p.words) - mid(p.title)), `the words are not beside the title: ${msg}`).toBeLessThan(p.title.height);
-      expect(p.words.x, `the words do not follow the title: ${msg}`).toBeGreaterThanOrEqual(p.title.x + p.title.width - 1);
-      expect(p.go.x, `the button does not follow the words: ${msg}`).toBeGreaterThan(p.words.x + p.words.width);
-      // "Key 2" stays on one line (nowrap): no taller than the line it is on.
-      const key = await page.locator('#ui2Player #statusBar .now-key').boundingBox();
-      expect(key.height, `"Key 2" wraps: ${JSON.stringify(key)}`).toBeLessThanOrEqual(p.title.height + 1);
+      const player = await page.locator('#ui2Player').boundingBox();
+      const transport = await page.locator('#ui2Player .ui2-player-transport').boundingBox();
+      const pause = await page.locator('#ui2Player #pauseBtn').boundingBox();
+      const msg = JSON.stringify({ player, transport, pause });
+      expect(Math.abs(centreX(transport) - centreX(player)), `the transport is off the player's centre: ${msg}`).toBeLessThanOrEqual(4);
+      // Centred against the transport's round buttons, not top-aligned.
+      const now = await page.locator('#ui2Player .ui2-player-now').boundingBox();
+      expect(Math.abs((now.y + now.height / 2) - (pause.y + pause.height / 2)), `the Now Playing zone is not centred on the transport: ${JSON.stringify(now)}`).toBeLessThanOrEqual(2);
+      // The right zone ends at the player's right edge.
+      const side = await page.locator('#ui2Player .ui2-player-side').boundingBox();
+      expect(player.x + player.width - (side.x + side.width), `the right zone does not reach the right edge: ${JSON.stringify(side)}`).toBeLessThanOrEqual(24);
+      const slider = page.locator(scName === 'grouped' ? '#ui2Player #ui2GroupVolSlot input[type="range"]' : '#ui2Player #musicVolume');
+      await expect(slider).toBeVisible();
+      const s = await slider.boundingBox();
+      expect(s.width, `the volume slider stretches: ${JSON.stringify(s)}`).toBeLessThanOrEqual(200);
+      expect(s.width, `the volume slider is squeezed: ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(120);
     });
   });
 }
+
+test.describe('wide window, UI 2.0 preview, the Radio keys', () => {
+  test.use({ ui2: true, scale: '1', fakeClock: true });
+
+  const rows = [3, 3];
+  for (const [width, height] of [[1920, 1032], [1440, 900], [1280, 800]]) {
+    test(`${width}: two rows of three`, async ({ app }) => {
+      const { page } = app;
+      test.skip(test.info().project.name !== 'desktop', 'the viewport is set here: one project is enough');
+      await page.setViewportSize({ width, height });
+      await prepare(page);
+      await expect(page.locator(LOADED.box).first()).toBeVisible();
+      expect(await keyRows(page)).toEqual(rows);
+      await mainFitsX(page);
+      // The grid stops at 1120px, so a tile never gets much wider than in a
+      // 1440px window.
+      const grid = await page.locator('#view-box #presets').boundingBox();
+      expect(grid.width, `the key grid stretches: ${JSON.stringify(grid)}`).toBeLessThanOrEqual(1121);
+      // Twice (keys 7 to 12) follows the same rule.
+      const twice = page.locator('#presetRowTabs [role="tab"]').nth(1);
+      await expect(twice).toBeVisible();
+      await twice.click();
+      await expect(twice).toHaveAttribute('aria-selected', 'true');
+      await page.clock.runFor(1_000);
+      expect(await keyRows(page)).toEqual(rows);
+    });
+  }
+});

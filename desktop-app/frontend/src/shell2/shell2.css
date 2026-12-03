@@ -895,13 +895,14 @@ html.ui2 .ui2-main {
 }
 html.ui2 .ui2-main:focus { outline: none; }
 /* The content column starts next to the sidebar, the same for every view,
-   and stops at a width a line of text and a row of actions still read well
-   at; a wider window leaves the room on the far side. */
+   and grows with the window up to 1480px: at 960px a maximised window left
+   more than a third of the screen empty beside the keys and the station
+   list. Past that a wider window leaves the room on the far side. */
 html.ui2 .ui2-main-inner {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  max-width: 960px;
+  max-width: 1480px;
   margin-inline: 0;
   padding: var(--u-space-4) var(--u-space-5);
 }
@@ -947,10 +948,16 @@ html.ui2 #view-spotify .spotify-page {
 
 /* ---------- Persistent player ---------- */
 
+/* Three zones on one grid: what plays (left, it gives way first), the
+   transport in the middle of the window, More and the sound on the right.
+   The two outer columns share the room equally, so the transport stays
+   centred whatever the title's length; the right one never gets less than
+   its controls need (a large text size in a small window), and then the
+   transport moves left rather than the controls running out of the bar. */
 html.ui2 .ui2-player {
   grid-area: player;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) auto auto minmax(240px, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
   align-items: center;
   gap: var(--u-space-2);
   min-height: var(--u-player-min);
@@ -960,10 +967,16 @@ html.ui2 .ui2-player {
   color: var(--u-text);
   font-family: var(--u-font);
 }
-html.ui2 .ui2-player.is-grouped {
-  grid-template-columns: minmax(0, 2fr) auto auto minmax(360px, 1.4fr);
-}
 html.ui2 .ui2-player > * { min-width: 0; }
+html.ui2 .ui2-player-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--u-space-2);
+}
+/* More keeps its words on one line; the volume slider gives way first. */
+html.ui2 .ui2-player-more { flex: 0 0 auto; }
+html.ui2 #ui2MoreBtn { white-space: nowrap; }
 html.ui2 .ui2-player-now {
   display: flex;
   flex-direction: column;
@@ -981,14 +994,16 @@ html.ui2 .ui2-player .status-bar .now {
   text-overflow: ellipsis;
 }
 /* The words after the title ("playing", "Key 1", the bitrate) never break
-   inside themselves: "Key" over "1" read as two things. */
-html.ui2 .ui2-player .status-bar small { white-space: nowrap; }
-/* The title line and the button that opens where the music comes from
-   (gotosource.js) share one row: the line takes what the button leaves, the
-   button keeps its 40px target and gives up its words to an ellipsis before
-   it squeezes the title away. The arrow is drawn, so the button's name is
-   only its words and its label. Under 1300px the title takes a line of its
-   own instead (the container query at the end of this file). */
+   inside themselves: "Key" over "1" read as two things. They take the size
+   of the playing time beside them. */
+html.ui2 .ui2-player .status-bar small { white-space: nowrap; font-size: var(--u-fs-xs); }
+/* What plays, in two lines: the title has a line of its own across the zone,
+   and "playing", the key, the bitrate, the time and the way to where the
+   music comes from (gotosource.js) share a quiet line under it. That was the
+   layout under 1300px (#1587); a maximised window put the time and the
+   button half a screen away from the title, so it holds at every width now
+   (the grid after the player's rules). Without subgrid (older WebKit) it all
+   stays on one line, as set here. */
 html.ui2 .ui2-now-row {
   display: flex;
   align-items: center;
@@ -996,25 +1011,39 @@ html.ui2 .ui2-now-row {
   min-width: 0;
 }
 html.ui2 .ui2-now-line { flex: 1 1 auto; min-width: 0; }
-html.ui2 .ui2-go-source {
+/* The way to the source is a link in that status line: its words in the
+   line's size and the drawn arrow, underlined so it reads as a link without
+   its colour, the accent under the pointer, the chrome's focus ring. It keeps
+   the player's 40px target height, and its words give way to an ellipsis
+   before the title does. The arrow is drawn, so the button's name is only
+   its words and its label. (.ui2-player in the selector outweighs
+   .u-btn--secondary and its hover.) */
+html.ui2 .ui2-player .ui2-go-source {
   flex: 0 1 auto;
-  gap: var(--u-space-1);
+  gap: 2px;
   max-width: 40%;
   min-width: 0;
-  padding: 0 var(--u-space-3);
-  font-size: var(--u-fs-sm);
+  padding: 0 var(--u-space-1);
+  border-color: transparent;
+  background: transparent;
+  color: var(--u-muted);
+  font-size: var(--u-fs-xs);
+  font-weight: var(--u-fw-regular);
 }
+html.ui2 .ui2-player .ui2-go-source:hover { background: transparent; color: var(--u-accent); }
 html.ui2 .ui2-go-source[hidden] { display: none; }
 html.ui2 .ui2-go-source-text {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 html.ui2 .ui2-go-source::after {
   content: '';
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   background: currentcolor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17L17 7'/%3E%3Cpath d='M9 7h8v8'/%3E%3C/svg%3E") center / contain no-repeat;
 }
@@ -1122,12 +1151,14 @@ html.ui2 .ui2-player .controls #powerBtn.on {
 html.ui2 .ui2-player .controls > .btn:disabled { color: var(--u-muted); cursor: progress; }
 html.ui2 .ui2-player .controls #pauseBtn:disabled { background: var(--u-muted); color: var(--u-bg); }
 html.ui2 .ui2-player .volume-control {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: none;
   margin: 0;
 }
-html.ui2 .ui2-player .volume-control input[type=range] { width: 100%; min-width: 0; }
+/* The slider has a fixed travel (120 to 180px) instead of the rest of the
+   bar: a maximised window stretched it past 300px, far from its value. */
+html.ui2 .ui2-player .volume-control input[type=range] { flex: 0 1 180px; width: 180px; min-width: 120px; }
 /* The mute glyph keeps its look; only its hit area grows to the 40px target. */
 html.ui2 .ui2-player .volume-control button.vol-mute {
   display: inline-flex;
@@ -1186,11 +1217,11 @@ html.ui2 .ui2-player-sound {
   gap: var(--u-space-2);
   min-width: 0;
 }
-html.ui2 .ui2-player-volume { display: flex; flex: 1 1 auto; min-width: 0; }
+html.ui2 .ui2-player-volume { display: flex; flex: 0 1 auto; min-width: 0; }
 html.ui2 .ui2-player.is-grouped .ui2-player-volume { flex: 0 0 auto; }
 html.ui2 .ui2-player.is-grouped .volume-control :is(#volDown, #musicVolume, #volUp, #musicVolumeVal) { display: none; }
 html.ui2 .ui2-player-groupvol:empty { display: none; }
-html.ui2 .ui2-player-groupvol { flex: 1 1 auto; min-width: 0; }
+html.ui2 .ui2-player-groupvol { flex: 0 1 auto; min-width: 0; }
 html.ui2 .ui2-player-groupvol .group-vol-row {
   display: flex;
   align-items: center;
@@ -1198,8 +1229,8 @@ html.ui2 .ui2-player-groupvol .group-vol-row {
   max-width: none;
   margin: 0;
 }
-html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 1 1 auto; width: 100%; min-width: 0; }
-html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { min-width: 96px; }
+/* The group slider: the same travel as the speaker's own. */
+html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 0 1 180px; width: 180px; min-width: 120px; }
 /* The sliders take the shell's 40px target as their hit area, like every other
    control in the player; the track keeps its look. */
 html.ui2 .ui2-player-groupvol .group-vol-row input[type=range],
@@ -1240,69 +1271,66 @@ html.ui2 .toast,
 html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
 
 /* Narrow, or a larger text size (the zoom leaves fewer CSS pixels across):
-   the player puts the volume on a row of its own. A container query, not a
+   the player puts the volume on a row of its own, More beside the transport,
+   and the slider takes that row's width again. A container query, not a
    media query, because the zoom on the body is invisible to the latter. */
 @container (width < 1000px) {
-  html.ui2 .ui2-player,
-  html.ui2 .ui2-player.is-grouped { grid-template-columns: minmax(0, 1fr) auto auto; }
+  html.ui2 .ui2-player { grid-template-columns: minmax(0, 1fr) auto auto; }
+  html.ui2 .ui2-player-side { display: contents; }
   html.ui2 .ui2-player-sound { grid-column: 1 / -1; }
+  html.ui2 :is(.ui2-player-volume, .ui2-player-groupvol),
+  html.ui2 .ui2-player .volume-control { flex: 1 1 auto; }
+  html.ui2 .ui2-player.is-grouped .ui2-player-volume { flex: 0 0 auto; }
+  html.ui2 .ui2-player .volume-control input[type=range],
+  html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 1 1 auto; width: 100%; }
 }
 
-/* Below about 1300px the title shared its line with the words after it, the
-   playing time and the go-to-source button, and grouped Spotify (Previous and
-   Next in the transport, the wider sound column) left it a few dozen pixels
-   (#1587). Here the title gets a line of its own across the Now Playing
-   column, and "playing", the key, the bitrate, the time and the button share
-   the line under it. The player grows by that one line; wider windows keep
-   the single line above.
-   One grid holds both lines although the title and its words live inside the
-   status bar (a live region with the play-state edge, so it keeps its box)
-   and the button outside it: the bar takes the grid's tracks as a subgrid,
-   the plain wrappers around them step aside (display: contents), and every
-   piece is put in its cell. Row 2's columns: up to three words, the time
-   (it takes what is left), the button (at most 40% of the column, as
-   before). The gaps are margins because an empty track would still keep its
-   gap. Without subgrid (older WebKit) the single line stays. */
-@container (width < 1300px) {
-  @supports (grid-template-columns: subgrid) {
-    html.ui2 .ui2-now-row {
-      display: grid;
-      grid-template-columns: auto auto auto 1fr fit-content(40%);
-      grid-template-rows: auto auto;
-      align-items: center;
-      gap: 0;
-    }
-    html.ui2 .ui2-now-line { display: contents; }
-    html.ui2 .ui2-player .status-bar {
-      display: grid;
-      grid-column: 1 / -1;
-      grid-row: 1 / span 2;
-      grid-template-columns: subgrid;
-      grid-template-rows: subgrid;
-      align-items: center;
-      gap: 0;
-    }
-    html.ui2 .ui2-player .status-main { display: contents; }
-    /* The title, or the one muted word when nothing plays: the whole first line. */
-    html.ui2 .ui2-player .status-main > :not(small) { grid-row: 1; grid-column: 1 / -1; }
-    html.ui2 .ui2-player .status-main > small { grid-row: 2; }
-    /* The first thing on the second line keeps a little room from the
-       play-state edge, as the title's glyph does above it. */
-    html.ui2 .ui2-player .status-main > :not(small) + small { margin-left: var(--u-space-1); }
-    html.ui2 .ui2-player .track-progress { grid-row: 2; grid-column: 4; margin-inline-start: var(--u-space-3); }
-    html.ui2 .ui2-player .status-main:not(:has(> small)) + .track-progress { margin-inline-start: var(--u-space-1); }
-    /* The bar of a song with a length gives up width before the line runs out
-       of the column (grouped Spotify in the smallest window): 96px where
-       there is room, never under 24px; the clock stays whole. */
-    html.ui2 .ui2-player .track-progress .track-bar { flex: 1 1 0; width: auto; min-width: 24px; max-width: 96px; }
-    /* Its words give way first; the arrow and the 40px target stay. */
-    html.ui2 .ui2-go-source {
-      grid-row: 2;
-      grid-column: 5;
-      min-width: var(--u-target);
-      max-width: none;
-      margin-inline-start: var(--u-space-2);
-    }
+/* The two lines of what plays (see .ui2-now-row above). One grid holds both
+   although the title and its words live inside the status bar (a live region
+   with the play-state edge, so it keeps its box) and the link outside it: the
+   bar takes the grid's tracks as a subgrid, the plain wrappers around them
+   step aside (display: contents), and every piece is put in its cell. Row 2's
+   columns: up to three words, the time (it gives way first), the link right
+   after it (at most 40% of the zone), and the rest of the line empty. The
+   gaps are margins because an empty track would still keep its gap. */
+@supports (grid-template-columns: subgrid) {
+  html.ui2 .ui2-now-row {
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, max-content) fit-content(40%) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 0;
+  }
+  html.ui2 .ui2-now-line { display: contents; }
+  html.ui2 .ui2-player .status-bar {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 1 / span 2;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    align-items: center;
+    gap: 0;
+  }
+  html.ui2 .ui2-player .status-main { display: contents; }
+  /* The title, or the one muted word when nothing plays: the whole first line. */
+  html.ui2 .ui2-player .status-main > :not(small) { grid-row: 1; grid-column: 1 / -1; }
+  html.ui2 .ui2-player .status-main > small { grid-row: 2; }
+  /* The first thing on the second line keeps a little room from the
+     play-state edge, as the title's glyph does above it. */
+  html.ui2 .ui2-player .status-main > :not(small) + small { margin-left: var(--u-space-1); }
+  html.ui2 .ui2-player .track-progress { grid-row: 2; grid-column: 4; min-width: 0; margin-inline-start: var(--u-space-3); }
+  html.ui2 .ui2-player .status-main:not(:has(> small)) + .track-progress { margin-inline-start: var(--u-space-1); }
+  /* The bar of a song with a length gives up width before the line runs out
+     of the zone (grouped Spotify in the smallest window): 96px where there
+     is room, never under 24px; the clock stays whole. */
+  html.ui2 .ui2-player .track-progress .track-bar { flex: 0 1 96px; width: 96px; min-width: 24px; }
+  /* Its words give way first; the arrow and the 40px target stay. */
+  html.ui2 .ui2-player .ui2-go-source {
+    grid-row: 2;
+    grid-column: 5;
+    min-width: var(--u-target);
+    max-width: none;
+    margin-inline-start: var(--u-space-2);
   }
 }
 
