@@ -277,6 +277,10 @@ function wireWlanSwitch(box, currentSsid) {
         // is tied to the refresh button rather than run on its own.
         try { seen = await BoxWifiScan(box.host, box.port) || []; } catch { seen = []; }
       }
+      // A speaker on an older agent still lists a network once per access
+      // point (mesh, repeater, 2.4 and 5 GHz), so make the names unique here
+      // too (issue #2238).
+      seen = [...new Set(seen)];
       if (seen.length) {
         fill(seen);
         showToast(t('settingsView.wlanListFromSpeaker', { n: seen.length }));
