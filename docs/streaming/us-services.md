@@ -189,13 +189,17 @@ all fields (account masked).
 
 ## In the STR app
 
-- **Speaker settings, "Pandora & iHeartRadio"**: per service where it stands
-  on this speaker (not connected, connected as the masked account, ready),
-  e-mail and password with Connect, and Disconnect once an account is on the
-  speaker. Outside the US the card says that both services only play from a
-  US connection and offers the opt-in switch. iHeartRadio is marked
-  experimental. The password goes from the form to the agent and on to the
-  speaker; neither the app nor the agent keeps it.
+- **Music services tab, "Pandora & iHeartRadio" section** (until December
+  2026 a card in Speaker settings, which now keeps one line that leads
+  there): for the selected speaker, a heading line that says where both
+  stand, then per service where it stands (not connected, connected as the
+  masked account, ready), e-mail and password with Connect, and Disconnect
+  once an account is on the speaker. The section is open on a US speaker and
+  folded elsewhere (open again once the owner switched the opt-in on);
+  outside the US it says that both services only play from a US connection
+  and offers the opt-in switch. iHeartRadio is marked experimental. The
+  password goes from the form to the agent and on to the speaker; neither
+  the app nor the agent keeps it.
 - **Find stations, "Pandora"**: appears next to Top and Favorites while the
   speaker lists `PANDORA` as `READY`. It lists the account's stations with
   their art; each one can be played, or put on a key (the app starts the

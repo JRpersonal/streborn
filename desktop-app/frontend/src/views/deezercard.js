@@ -1,5 +1,6 @@
-// views/deezercard.js: the Deezer section of the Spotify & Deezer view (both
-// layouts). Its heading carries a Beta pill (#2039).
+// views/deezercard.js: the Deezer section of the Music services view (both
+// layouts). Its heading carries a Beta pill (#2039) and one line that says
+// where Deezer stands on the selected speaker (musicservices.js).
 //
 // It says plainly what works: a new Deezer sign-in is not possible without
 // the Bose cloud, a Deezer account the speaker had before keeps working, and
@@ -14,7 +15,7 @@
 // deezer.js; this file only draws them.
 //
 // An agent too old for /api/deezer/account, or a build without the binding,
-// leaves the section out.
+// leaves the card out; the heading then says the speaker did not answer.
 
 import { $, escapeHtml, escapeAttr } from '../utils.js';
 import { t, getLocale } from '../i18n/index.js';
@@ -31,6 +32,7 @@ import {
 } from '../deezer.js';
 import { agentErrorText } from '../usservices.js';
 import { confirmFor } from './settings/shared.js';
+import { deezerStateLine } from './musicservices.js';
 
 // gen drops an answer for a speaker that is no longer the selected one, and
 // pending holds the re-reads after a Check again so a new one replaces them.
@@ -50,11 +52,23 @@ export const DEEZER_SUPPORT_URL = 'https://support.deezer.com/';
 export const DEEZER_IDEA_URL = 'https://en.deezercommunity.com/ideas/let-subscribers-use-their-own-deezer-account-on-bose-soundtouch-speakers-again-83639';
 export const COPIED_MS = 2000;
 
+// deezerCardMarkup is the whole Deezer section: its heading with the state
+// line, then the card (#deezerCard) with everything Deezer.
 export function deezerCardMarkup() {
-  return `<section class="sp-card" id="deezerCard" aria-labelledby="deezerCardTitle" style="display:none">
-        <h3 class="sp-card-title" id="deezerCardTitle">Deezer <span class="beta-pill" title="${escapeAttr(t('deezer.betaHint'))}">${escapeHtml(t('deezer.beta'))}</span></h3>
-        <div id="deezerCardBody"></div>
+  return `<section class="ms-service" id="msDeezer" aria-labelledby="deezerCardTitle">
+        <header class="ms-head">
+          <h3 class="ms-title" id="deezerCardTitle">Deezer <span class="beta-pill" title="${escapeAttr(t('deezer.betaHint'))}">${escapeHtml(t('deezer.beta'))}</span></h3>
+          <p class="ms-state" id="deezerState">${escapeHtml(t('common.loading'))}</p>
+        </header>
+        <div class="sp-card" id="deezerCard" style="display:none">
+          <div id="deezerCardBody"></div>
+        </div>
       </section>`;
+}
+
+function setStateLine(text) {
+  const el = $('deezerState');
+  if (el) el.textContent = text;
 }
 
 function speakerName(box) {
@@ -70,7 +84,9 @@ export async function renderDeezerCard(recheck = false) {
   if (!card) return;
   const box = state.currentBox;
   if (!box || !box.host || box.kind === 'stock') {
+    gen++;
     card.style.display = 'none';
+    setStateLine(deezerStateLine(null, box, t));
     return;
   }
   const mine = ++gen;
@@ -80,12 +96,16 @@ export async function renderDeezerCard(recheck = false) {
       ? await DeezerRecheck(box.host, box.port).catch(() => DeezerStatus(box.host, box.port))
       : await DeezerStatus(box.host, box.port);
   } catch {
-    if (mine === gen) card.style.display = 'none';
+    if (mine === gen) {
+      card.style.display = 'none';
+      setStateLine(deezerStateLine(null, box, t));
+    }
     return;
   }
   if (mine !== gen || !$('deezerCardBody')) return;
   card.style.display = '';
   const v = deezerView(status);
+  setStateLine(deezerStateLine(v, box, t));
   paint(box, v);
   if (recheck && v.recreated) refreshSoon();
   renderDeezerHome(box, mine).catch(() => {});

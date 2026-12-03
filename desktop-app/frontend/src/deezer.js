@@ -2,8 +2,8 @@
 // sign-in is not possible without Bose; a login the speaker already had keeps
 // working.
 // The agent's GET /api/deezer/account answer is turned into what the Deezer
-// card in the Spotify view shows, and a pasted Deezer link is recognised for
-// the station search. Pure functions only, so the rules are unit-tested
+// section of the Music services view shows, and a pasted Deezer link is
+// recognised for the station search. Pure functions only, so the rules are unit-tested
 // (deezer.test.js).
 
 import { agentErrorCode, agentErrorText } from './usservices.js';
