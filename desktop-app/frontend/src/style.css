@@ -2065,18 +2065,16 @@ html.a11y-light .preset.error .name { color: #991b1b; }
    The speed is the same for every title (marquee.js MARQUEE_PX_PER_S, about
    30 px/s; a fixed share of the loop made a long title race, discussion
    #1587). The holds at the start and the end of each loop are seconds, not a
-   share of the loop either, so they live in a linear() easing that
-   applyTrackScroll computes per line (--track-ease). An engine without
-   linear() scrolls at the same pace without the holds. */
+   share of the loop either, and the line moves in whole pixels (steps()), so
+   the keyframes differ per title: marquee.js writes them (marqueeKeyframes)
+   into a <style> after this sheet, which overrides the plain run below. */
 /* Animating `left` (not `transform`) on purpose: a transform animation puts the
    text on a GPU layer that is rasterised once and sampled at sub-pixel offsets,
    which looks blurry while moving; animating `left` re-renders the text crisply
-   each frame (cheap for one short line). */
+   each frame. In whole-pixel steps it is laid out only when it moves on, not
+   on every frame (about 31 % down to 21 % CPU while scrolling, #2227). */
 .track-inner.scrolling {
   animation: track-marquee var(--track-dur, 6s) linear var(--track-delay, 0s) 3;
-}
-@supports (animation-timing-function: linear(0, 0 50%, 1)) {
-  .track-inner.scrolling { animation-timing-function: var(--track-ease, linear); }
 }
 /* Block, not inline-block, so text-overflow cuts the title inside .now. */
 .track-inner.parked {
@@ -2086,8 +2084,8 @@ html.a11y-light .preset.error .name { color: #991b1b; }
   white-space: nowrap;
 }
 @keyframes track-marquee {
-  /* One straight run from the start to the end of the title; the pauses at
-     both ends come from the easing above. */
+  /* A stand-in for when marquee.js could not write the real loop (holds plus
+     whole-pixel steps): one straight run from the start to the end. */
   0%   { left: 0; }
   100% { left: calc(-1 * var(--track-scroll, 0px)); }
 }

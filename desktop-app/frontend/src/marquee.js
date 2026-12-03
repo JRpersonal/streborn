@@ -15,7 +15,11 @@
 // its three loops over, and a parked title stays parked.
 //
 // Each loop holds still for two seconds, moves at a steady 30 px/s until the
-// end of the title shows, holds again and jumps back (marqueeTiming).
+// end of the title shows, holds again and jumps back (marqueeTiming). The move
+// goes in whole pixels, one every 1/30 s (#2227): a smooth run re-laid the line
+// out on every frame, a whole-pixel one only when it moves on, which took the
+// CPU while scrolling from about 31 % to 21 % (27 % to 21 % in UI 2.0) and
+// keeps the text as crisp as before.
 //
 // The loops are counted by the browser (animation-iteration-count in
 // style.css), the end is its animationend. While the window is in the
@@ -78,15 +82,56 @@ export const MARQUEE_HOLD_START_S = 2;
 export const MARQUEE_HOLD_END_S = 1.5;
 
 // marqueeTiming is one loop for a line that overflows by `overflow` px: its
-// length in seconds and the linear() easing that holds still at both ends and
-// moves at MARQUEE_PX_PER_S in between (the keyframes are one straight run).
+// length in seconds, the whole pixels the line moves (steps, the overflow
+// rounded) and where in the loop the move starts and ends (from, to, in %).
+// The holds are seconds, not a share of the loop, so these differ per title.
 export function marqueeTiming(overflow) {
-  const run = overflow / MARQUEE_PX_PER_S;
+  const steps = Math.max(1, Math.round(overflow));
+  const run = steps / MARQUEE_PX_PER_S;
   const loopSec = MARQUEE_HOLD_START_S + run + MARQUEE_HOLD_END_S;
-  const pct = (s) => Math.round((s / loopSec) * 10000) / 100;
-  const from = pct(MARQUEE_HOLD_START_S);
-  const to = pct(MARQUEE_HOLD_START_S + run);
-  return { loopSec: Math.round(loopSec * 100) / 100, ease: `linear(0, 0 ${from}%, 1 ${to}%, 1)` };
+  const pct = (s) => Math.round((s / loopSec) * 1e6) / 1e4;
+  return {
+    loopSec: Math.round(loopSec * 1000) / 1000,
+    steps,
+    from: pct(MARQUEE_HOLD_START_S),
+    to: pct(MARQUEE_HOLD_START_S + run),
+  };
+}
+
+// marqueeKeyframes is the loop as @keyframes: still at the start until
+// `from`, then `steps` whole-pixel steps to the end of the title at `to`,
+// still again until the loop wraps. The moving segment carries its own
+// steps() timing and the holds theirs, so neither needs linear() (which some
+// webviews lack) and every engine gets the holds. It animates `left`, never
+// `transform` (see the top of this file).
+export function marqueeKeyframes({ steps, from, to }) {
+  return [
+    `@keyframes ${MARQUEE_ANIMATION} {`,
+    '  0% { left: 0; animation-timing-function: linear; }',
+    `  ${from}% { left: 0; animation-timing-function: steps(${steps}); }`,
+    `  ${to}% { left: -${steps}px; animation-timing-function: linear; }`,
+    `  100% { left: -${steps}px; }`,
+    '}',
+  ].join('\n');
+}
+
+// The keyframes depend on the title's length, and a keyframe's offset cannot
+// come from a custom property, so they live in a <style> of their own at the
+// end of <head>. Being later than style.css, it wins over the plain run
+// defined there under the same name (which only shows if this never ran).
+// There is one marquee in the app (the now-playing bar), so one rule does.
+const KEYFRAMES_ID = 'track-marquee-keyframes';
+
+function installKeyframes(css) {
+  if (typeof document === 'undefined' || !document.head) return;
+  let el = document.getElementById(KEYFRAMES_ID);
+  if (el && el.textContent === css) return;
+  if (!el) {
+    el = document.createElement('style');
+    el.id = KEYFRAMES_ID;
+    document.head.appendChild(el);
+  }
+  el.textContent = css;
 }
 
 // What each line (by selector) showed last.
@@ -113,7 +158,6 @@ export function runMarquee(key, box, now = clock(), playing = true) {
   inner.style.removeProperty('--track-scroll');
   inner.style.removeProperty('--track-dur');
   inner.style.removeProperty('--track-delay');
-  inner.style.removeProperty('--track-ease');
   const overflow = inner.scrollWidth - box.clientWidth;
   if (overflow <= 4) {
     // It fits: nothing moves, and a later overflow of the same title (a
@@ -121,7 +165,8 @@ export function runMarquee(key, box, now = clock(), playing = true) {
     lines.delete(key);
     return;
   }
-  const { loopSec, ease } = marqueeTiming(overflow);
+  const timing = marqueeTiming(overflow);
+  const { loopSec } = timing;
   const prev = lines.get(key);
   const plan = marqueePlan(prev, text, now, loopSec * 1000, playing);
   if (plan.action === 'wait') {
@@ -138,9 +183,9 @@ export function runMarquee(key, box, now = clock(), playing = true) {
   }
   const rec = plan.action === 'start' ? { text, startedAt: now, parked: false } : lines.get(key);
   lines.set(key, rec);
-  inner.style.setProperty('--track-scroll', overflow + 'px');
+  installKeyframes(marqueeKeyframes(timing));
+  inner.style.setProperty('--track-scroll', timing.steps + 'px');
   inner.style.setProperty('--track-dur', loopSec + 's');
-  inner.style.setProperty('--track-ease', ease);
   if (plan.delayMs) inner.style.setProperty('--track-delay', plan.delayMs + 'ms');
   inner.addEventListener('animationstart', (e) => {
     if (e.animationName !== MARQUEE_ANIMATION || lines.get(key) !== rec) return;

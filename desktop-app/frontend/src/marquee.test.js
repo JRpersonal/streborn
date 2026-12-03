@@ -13,6 +13,7 @@ import {
   MARQUEE_LOOPS,
   MARQUEE_PX_PER_S,
   forgetMarquees,
+  marqueeKeyframes,
   marqueePlan,
   marqueeMayRun,
   marqueeTiming,
@@ -74,17 +75,52 @@ describe('marqueePlan', () => {
 describe('marqueeTiming', () => {
   it('scrolls at the same pace whatever the length, with fixed holds', () => {
     for (const overflow of [60, 300, 1200]) {
-      const { loopSec, ease } = marqueeTiming(overflow);
-      expect(loopSec).toBeCloseTo(MARQUEE_HOLD_START_S + overflow / MARQUEE_PX_PER_S + MARQUEE_HOLD_END_S, 1);
-      const [, from, to] = ease.match(/^linear\(0, 0 ([\d.]+)%, 1 ([\d.]+)%, 1\)$/).map(Number);
-      // Start hold and run, read back out of the easing.
-      expect((from / 100) * loopSec).toBeCloseTo(MARQUEE_HOLD_START_S, 1);
-      expect(overflow / (((to - from) / 100) * loopSec)).toBeCloseTo(MARQUEE_PX_PER_S, 0);
+      const { loopSec, from, to } = marqueeTiming(overflow);
+      expect(loopSec).toBeCloseTo(MARQUEE_HOLD_START_S + overflow / MARQUEE_PX_PER_S + MARQUEE_HOLD_END_S, 2);
+      // Start hold, run and end hold, read back out of the keyframe offsets.
+      expect((from / 100) * loopSec).toBeCloseTo(MARQUEE_HOLD_START_S, 2);
+      expect(((100 - to) / 100) * loopSec).toBeCloseTo(MARQUEE_HOLD_END_S, 2);
+      expect(overflow / (((to - from) / 100) * loopSec)).toBeCloseTo(MARQUEE_PX_PER_S, 1);
     }
   });
-  it('is about 30 px/s and holds about 2 s at the start', () => {
+  it('is about 30 px/s and holds 2 s at the start, 1.5 s at the end', () => {
     expect(MARQUEE_PX_PER_S).toBe(30);
     expect(MARQUEE_HOLD_START_S).toBe(2);
+    expect(MARQUEE_HOLD_END_S).toBe(1.5);
+  });
+  it('moves in whole pixels: one step per pixel of the overflow, rounded', () => {
+    expect(marqueeTiming(500).steps).toBe(500);
+    expect(marqueeTiming(123.4).steps).toBe(123);
+    expect(marqueeTiming(123.6).steps).toBe(124);
+    // Each step lasts 1/30 s, so the pace stays 30 px/s.
+    const { steps, loopSec, from, to } = marqueeTiming(347);
+    expect((((to - from) / 100) * loopSec) / steps).toBeCloseTo(1 / MARQUEE_PX_PER_S, 4);
+  });
+});
+
+describe('marqueeKeyframes', () => {
+  const timing = marqueeTiming(347);
+  const css = marqueeKeyframes(timing);
+  const lines = css.split('\n');
+  const frame = (offset) => {
+    const line = lines.find((l) => l.startsWith(`  ${offset}% {`));
+    return line.slice(line.indexOf('{') + 1, line.lastIndexOf('}'));
+  };
+
+  it('is the track-marquee animation', () => {
+    expect(lines[0]).toBe(`@keyframes ${MARQUEE_ANIMATION} {`);
+    expect(lines.at(-1)).toBe('}');
+    expect(lines).toHaveLength(6);
+  });
+  it('holds at the start, steps whole pixels to the end, holds again', () => {
+    expect(frame(0)).toBe(' left: 0; animation-timing-function: linear; ');
+    expect(frame(timing.from)).toBe(' left: 0; animation-timing-function: steps(347); ');
+    expect(frame(timing.to)).toBe(' left: -347px; animation-timing-function: linear; ');
+    expect(frame(100)).toBe(' left: -347px; ');
+  });
+  it('animates left, never transform, and needs no linear() easing', () => {
+    expect(css).not.toContain('transform');
+    expect(css).not.toContain('linear(');
   });
 });
 
@@ -125,7 +161,37 @@ describe('runMarquee', () => {
     expect(l.classes.has('scrolling')).toBe(true);
     expect(l.props['--track-scroll']).toBe('500px');
     expect(l.props['--track-delay']).toBeUndefined();
-    expect(l.props['--track-ease']).toMatch(/^linear\(/);
+    expect(l.props['--track-dur']).toBe(marqueeTiming(500).loopSec + 's');
+  });
+
+  it('scrolls a whole number of pixels for a fractional overflow', () => {
+    const l = fakeLine('A long title', { scrollWidth: 900.6, clientWidth: 400 });
+    runMarquee(KEY, l.box, 0);
+    expect(l.props['--track-scroll']).toBe('501px');
+  });
+
+  it('writes the keyframes for the title into one <style> of their own', () => {
+    const els = {};
+    const head = { children: [], appendChild: (el) => { head.children.push(el); els[el.id] = el; } };
+    globalThis.document = {
+      head,
+      getElementById: (id) => els[id] || null,
+      createElement: (tag) => ({ tagName: tag, id: '', textContent: '' }),
+    };
+    try {
+      const l = fakeLine('A long title');
+      runMarquee(KEY, l.box, 0);
+      expect(head.children).toHaveLength(1);
+      expect(head.children[0].tagName).toBe('style');
+      expect(head.children[0].textContent).toBe(marqueeKeyframes(marqueeTiming(500)));
+      // A longer title rewrites the same <style>.
+      const next = fakeLine('The next long title', { scrollWidth: 1000 });
+      runMarquee(KEY, next.box, 100);
+      expect(head.children).toHaveLength(1);
+      expect(head.children[0].textContent).toContain('steps(600)');
+    } finally {
+      delete globalThis.document;
+    }
   });
 
   it('leaves a title that fits alone', () => {
