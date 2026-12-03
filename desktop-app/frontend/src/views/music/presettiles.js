@@ -703,30 +703,7 @@ async function renamePresetKey(slot) {
   }
 }
 
-// applyTrackScroll turns an overflowing line into a gentle marquee: it pauses
-// at the start, scrolls left until the end is visible, pauses, then jumps back
-// to the start and repeats. Lines that fit are left static. Since 2026-08-23
-// the now-playing bar above the preset grid is the only marquee in the app;
-// the preset keys stay still (user report, same date), so this measures one
-// element.
-export function applyTrackScroll(selector = '.status-bar .now') {
-  document.querySelectorAll(selector).forEach(box => {
-    const inner = box.querySelector('.track-inner');
-    if (!inner) return;
-    inner.classList.remove('scrolling');
-    inner.style.removeProperty('--track-scroll');
-    inner.style.removeProperty('--track-dur');
-    const overflow = inner.scrollWidth - box.clientWidth;
-    if (overflow > 4) {
-      // Brisk ~100 px/s scroll plus the built-in pauses, floored so a
-      // slightly-too-long line still scrolls slowly enough to read.
-      const dur = Math.max(3, Math.round(overflow / 75 + 1.5));
-      inner.style.setProperty('--track-scroll', overflow + 'px');
-      inner.style.setProperty('--track-dur', dur + 's');
-      inner.classList.add('scrolling');
-    }
-  });
-}
+// applyTrackScroll, the marquee of the now-playing line, lives in marquee.js.
 
 // attachPresetHandlers wires click (short = play) and long press
 // (hold = save the current station to this slot). LONG_PRESS_MS =

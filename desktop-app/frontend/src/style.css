@@ -2051,19 +2051,39 @@ html.a11y-light .preset.error .name { color: #991b1b; }
    left until the end shows, pause, then jump back to the start (the loop wrap).
    The scroll distance and duration are set per line by applyTrackScroll. Lines
    that fit never get the .scrolling class and stay still.
-   Animating `left` (not `transform`) on purpose: a transform animation puts the
+   It runs three loops (marquee.js MARQUEE_LOOPS), not forever: an endless
+   scroll held 20-23 % of a CPU core. After the third the line is .parked: it
+   stands at its start and cuts the rest with "…" (the full title is the
+   line's tooltip). Only a new title scrolls again. --track-delay is negative
+   when a redraw of the same title carries on mid-loop.
+   The speed is the same for every title (marquee.js MARQUEE_PX_PER_S, about
+   30 px/s; a fixed share of the loop made a long title race, discussion
+   #1587). The holds at the start and the end of each loop are seconds, not a
+   share of the loop either, so they live in a linear() easing that
+   applyTrackScroll computes per line (--track-ease). An engine without
+   linear() scrolls at the same pace without the holds. */
+/* Animating `left` (not `transform`) on purpose: a transform animation puts the
    text on a GPU layer that is rasterised once and sampled at sub-pixel offsets,
    which looks blurry while moving; animating `left` re-renders the text crisply
    each frame (cheap for one short line). */
 .track-inner.scrolling {
-  animation: track-marquee var(--track-dur, 6s) linear infinite;
+  animation: track-marquee var(--track-dur, 6s) linear var(--track-delay, 0s) 3;
+}
+@supports (animation-timing-function: linear(0, 0 50%, 1)) {
+  .track-inner.scrolling { animation-timing-function: var(--track-ease, linear); }
+}
+/* Block, not inline-block, so text-overflow cuts the title inside .now. */
+.track-inner.parked {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @keyframes track-marquee {
-  /* Longer pause at the start (0-22%) so after the loop jumps back to the
-     beginning the user can read the start of the title/artist before it
-     scrolls again; hold at the end (78-100%) before the wrap. */
-  0%, 22%   { left: 0; }
-  78%, 100% { left: calc(-1 * var(--track-scroll, 0px)); }
+  /* One straight run from the start to the end of the title; the pauses at
+     both ends come from the easing above. */
+  0%   { left: 0; }
+  100% { left: calc(-1 * var(--track-scroll, 0px)); }
 }
 .preset .url { font-size: 10px; color: var(--c-faint); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preset-head { display: flex; justify-content: space-between; }

@@ -17,6 +17,7 @@ import { reportHook } from '../../shell2/state.js';
 import { nowStateGlyph, nowStateLabel } from '../../stoppedstate.js';
 import { PLAY_ICON } from '../../glyphs.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
+import { applyTrackScroll } from '../../marquee.js';
 import { playButtonOffersPlay } from '../../playbutton.js';
 import { queueEndLabelKey } from '../../queueend.js';
 import { titleSwapOffered } from '../../titleswap.js';
@@ -45,7 +46,7 @@ import {
 } from '../../utils.js';
 import { deps } from './deps.js';
 import { decodeProxyUrl, refreshPresetsIfChanged } from './presets.js';
-import { applyTrackScroll, renderPresets } from './presettiles.js';
+import { renderPresets } from './presettiles.js';
 import { powerOnFromPlay, sourceListCache } from './sources.js';
 import { mstate } from './state.js';
 import { refreshStatus } from './status.js';
@@ -435,7 +436,7 @@ export function renderNowPlayingBar() {
     // displayName sits in a .track-inner so a too-long "Station: ... · track"
     // marquees inside .now. This bar is the full window wide, which is why it
     // is the one place that carries the running title (report 2026-08-23).
-    statusHTML = `<span class="now"><span class="track-inner">${stateGlyph} ${escapeHtml(displayName)}</span></span>${stateLabel ? ' <small>' + escapeHtml(stateLabel) + '</small>' : ''}${keyTag}${brLabel}`;
+    statusHTML = `<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">${stateGlyph} ${escapeHtml(displayName)}</span></span>${stateLabel ? ' <small>' + escapeHtml(stateLabel) + '</small>' : ''}${keyTag}${brLabel}`;
   } else if (stateLabel) {
     statusHTML = `<span class="muted">${escapeHtml(stateLabel)}</span>`;
   } else if (state.currentBox && state.currentBox.offline) {

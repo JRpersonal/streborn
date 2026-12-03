@@ -13,6 +13,7 @@
 //   1. the key grid is not rebuilt by the polls while nothing changes;
 //   2. no infinite animation runs while the window is in the background
 //      (blurred or hidden), spinners excepted;
+//   2b. the title marquee runs three loops and then parks, it never loops on;
 //   3. the "new" dot's pulse animates only transform and opacity, which the
 //      compositor runs without repainting the page.
 
@@ -39,12 +40,13 @@ function observeGrid(page) {
   });
 }
 
-// runningInfinite lists the infinite CSS animations that are running and
-// rendered, by animation name.
+// runningInfinite lists the decorative CSS animations that are running and
+// rendered, by animation name: the infinite ones, and the title marquee, which
+// runs three loops (marquee.js) and then parks.
 function runningInfinite(page) {
   return page.evaluate(() => document.getAnimations()
     .filter((a) => a.playState === 'running')
-    .filter((a) => a.effect && a.effect.getComputedTiming().iterations === Infinity)
+    .filter((a) => a.effect && (a.effect.getComputedTiming().iterations === Infinity || a.animationName === 'track-marquee'))
     .filter((a) => { const t = a.effect.target; return t && t.getClientRects().length > 0; })
     .map((a) => a.animationName || String(a.id || 'anim')));
 }
@@ -91,6 +93,32 @@ for (const ui2 of [false, true]) {
         // Back in front, it all runs again.
         await page.evaluate(() => window.dispatchEvent(new Event('focus')));
         await expect.poll(() => runningInfinite(page)).toEqual(expect.arrayContaining(['navDotPulse', 'track-marquee']));
+      });
+
+      test('the title marquee runs three loops at about 30 px/s, then parks with "…"', async ({ app }) => {
+        const { page } = app;
+        const inner = page.locator('.status-bar .track-inner');
+        await expect(inner).toHaveClass(/scrolling/, { timeout: 10_000 });
+        // The full title is the line's tooltip.
+        await expect(page.locator('.status-bar .now')).toHaveAttribute('title', new RegExp(LONG_TITLE.slice(0, 20)));
+        const timing = await inner.evaluate((el) => {
+          const a = el.getAnimations().find((x) => x.animationName === 'track-marquee');
+          const t = a.effect.getComputedTiming();
+          return { iterations: t.iterations, loopMs: t.duration, scroll: parseFloat(el.style.getPropertyValue('--track-scroll')) };
+        });
+        expect(timing.iterations).toBe(3);
+        // 2 s hold + the run at 30 px/s + 1.5 s hold.
+        expect(timing.loopMs).toBeCloseTo((3.5 + timing.scroll / 30) * 1000, -2);
+        // Jump to the end of the third loop: the line stands at its start with "…".
+        await inner.evaluate((el) => {
+          const a = el.getAnimations().find((x) => x.animationName === 'track-marquee');
+          a.finish();
+        });
+        await expect(inner).toHaveClass(/parked/);
+        await expect(inner).not.toHaveClass(/scrolling/);
+        const parked = await inner.evaluate((el) => ({ left: getComputedStyle(el).left, ellipsis: getComputedStyle(el).textOverflow, cut: el.scrollWidth > el.clientWidth }));
+        expect(parked).toEqual({ left: '0px', ellipsis: 'ellipsis', cut: true });
+        expect(await runningInfinite(page)).not.toContain('track-marquee');
       });
 
       test('the new-feature dot pulses on the compositor only', async ({ app }) => {
