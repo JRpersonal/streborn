@@ -83,6 +83,8 @@ import {
 import { windowHidden } from './statuspause.js';
 import { anyRetryPending } from './stuckbuffering.js';
 import { trackWindowFront } from './windowfront.js';
+import { isMacOS } from './views/setup/shared.js';
+import { PLATFORM_MAC_CLASS } from './marquee.js';
 
 // Global frontend crash capture, registered as early as possible.
 // A JavaScript error during startup does not reach str.log on its own,
@@ -2816,3 +2818,7 @@ window.addEventListener('focus', catchUpStatusWhenShown);
 // The decorative loops (new-feature dots, the title marquee) stop while the
 // window is in the background (windowfront.js, #2227).
 trackWindowFront();
+// On a Mac the title marquee moves with transform, not left: macOS draws text
+// without ClearType, so it stays sharp there and costs about a third less CPU
+// (marquee.js, #2227).
+if (isMacOS) document.documentElement.classList.add(PLATFORM_MAC_CLASS);
