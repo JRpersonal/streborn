@@ -14,6 +14,9 @@
 //   2. no infinite animation runs while the window is in the background
 //      (blurred or hidden), spinners excepted;
 //   2b. the title marquee runs three loops and then parks, it never loops on;
+//   2c. it only scrolls while the speaker plays: a pause parks it at once and
+//       a resume of the same title keeps it parked; a title that arrived
+//       while paused gets its loops when the music starts;
 //   3. the "new" dot's pulse animates only transform and opacity, which the
 //      compositor runs without repainting the page.
 
@@ -121,6 +124,45 @@ for (const ui2 of [false, true]) {
         expect(await runningInfinite(page)).not.toContain('track-marquee');
       });
 
+      test('a pause parks the scrolling title at once, and a resume keeps it parked', async ({ app }) => {
+        const { page } = app;
+        const inner = page.locator('.status-bar .track-inner');
+        await expect(inner).toHaveClass(/scrolling/, { timeout: 10_000 });
+        await page.locator('#pauseBtn').click();
+        await expect(page.locator('.status-bar')).toHaveClass(/status-idle/, { timeout: 15_000 });
+        await expect(inner).toHaveClass(/parked/);
+        await expect(inner).not.toHaveClass(/scrolling/);
+        expect(await runningInfinite(page)).not.toContain('track-marquee');
+        // The full title stays the line's tooltip.
+        await expect(page.locator('.status-bar .now')).toHaveAttribute('title', new RegExp(LONG_TITLE.slice(0, 20)));
+        await page.locator('#pauseBtn').click();
+        await expect(page.locator('.status-bar')).toHaveClass(/status-play/, { timeout: 15_000 });
+        await expect(inner).toHaveClass(/parked/);
+        expect(await runningInfinite(page)).not.toContain('track-marquee');
+      });
+
+      test('a new title that arrives while paused stays parked, and gets its loops once the music plays', async ({ app }) => {
+        const { page } = app;
+        const inner = page.locator('.status-bar .track-inner');
+        await expect(inner).toHaveClass(/scrolling/, { timeout: 10_000 });
+        await page.locator('#pauseBtn').click();
+        await expect(page.locator('.status-bar')).toHaveClass(/status-idle/, { timeout: 15_000 });
+        await expect(inner).toHaveClass(/parked/);
+        // While paused the speaker reports another station: a new line.
+        await page.evaluate(() => {
+          const st = window.__strMock.state;
+          for (const h of Object.keys(st.playing)) {
+            if (st.playing[h] === 'PAUSE_STATE') st.item[h] = { ...(st.item[h] || {}), name: 'Another Station With A Name' };
+          }
+        });
+        await expect(page.locator('.status-bar .now')).toHaveAttribute('title', /Another Station/, { timeout: 15_000 });
+        await expect(inner).toHaveClass(/parked/);
+        await expect(inner).not.toHaveClass(/scrolling/);
+        await page.locator('#pauseBtn').click();
+        await expect(page.locator('.status-bar')).toHaveClass(/status-play/, { timeout: 15_000 });
+        await expect(inner).toHaveClass(/scrolling/);
+      });
+
       test('the new-feature dot pulses on the compositor only', async ({ app }) => {
         const { page } = app;
         await expect(page.locator('.nav-newdot:visible').first()).toBeVisible();
@@ -140,5 +182,6 @@ for (const ui2 of [false, true]) {
         for (const p of props) expect(['opacity', 'transform']).toContain(p);
       });
     });
+
   });
 }

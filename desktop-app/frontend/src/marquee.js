@@ -23,20 +23,43 @@
 // starts again, and animationstart keeps the bookkeeping here in step with
 // that. With "reduce motion" the global rule in style.css shrinks the
 // animation to nothing, so the line parks at once.
+//
+// The line only scrolls while the speaker plays (#2227): a scrolling title
+// was the main CPU cost left, and a paused player kept scrolling it. Paused,
+// stopped, in standby or still buffering, the line is parked at once. A title
+// that had already begun its loops stays parked when the music comes back; a
+// title that first showed up while nothing played still owes its loops and
+// gets them as soon as the speaker plays.
 
 // MARQUEE_LOOPS is how often a title scrolls before it parks. style.css carries
 // the same number as the animation's iteration count.
 export const MARQUEE_LOOPS = 3;
 export const MARQUEE_ANIMATION = 'track-marquee';
 
+// marqueeMayRun says whether the line may scroll for a play state and an
+// upper-cased source: only while the speaker plays. An empty state on a live
+// source (Bluetooth, AirPlay, an input that reports no playStatus and reads
+// "active") counts as playing; paused, stopped, buffering, standby and any
+// other state do not.
+export function marqueeMayRun(ps, srcU) {
+  if (ps === 'PLAY_STATE') return true;
+  if (ps) return false;
+  return !!srcU && srcU !== 'STANDBY' && srcU !== 'INVALID_SOURCE';
+}
+
 // marqueePlan decides what a freshly drawn line does, from what this line
-// showed before (prev: { text, startedAt, parked } or undefined), the title now
-// on it, the time now and the length of one loop (both in ms):
-//   { action: 'start' }                  a new title: three fresh loops;
+// showed before (prev: { text, startedAt, parked, waiting } or undefined), the
+// title now on it, the time now, the length of one loop (both in ms) and
+// whether the speaker plays (marqueeMayRun):
+//   { action: 'start' }                  a new title, or one that waited: three fresh loops;
 //   { action: 'resume', delayMs: -n }    the same title, mid-loop: carry on n ms in;
-//   { action: 'park' }                   the same title, its loops are done.
-export function marqueePlan(prev, text, now, loopMs) {
-  if (!prev || prev.text !== text) return { action: 'start' };
+//   { action: 'park' }                   the same title, its loops are done or cut short;
+//   { action: 'wait' }                   not playing and the title has not scrolled yet:
+//                                        parked for now, its loops come when it plays.
+export function marqueePlan(prev, text, now, loopMs, playing = true) {
+  const known = !!prev && prev.text === text;
+  if (!playing) return (!known || prev.waiting) ? { action: 'wait' } : { action: 'park' };
+  if (!known || prev.waiting) return { action: 'start' };
   if (prev.parked) return { action: 'park' };
   const elapsed = Math.max(0, now - prev.startedAt);
   if (elapsed >= MARQUEE_LOOPS * loopMs) return { action: 'park' };
@@ -80,8 +103,9 @@ const clock = () => (typeof performance !== 'undefined' ? performance.now() : Da
 // names the line across redraws (the selector), box is the clipping element
 // (.now) and holds the .track-inner that moves. The title it compares is the
 // box's title attribute (the plain title, without the play/pause glyph in
-// front of it, so pausing does not count as a new title).
-export function runMarquee(key, box, now = clock()) {
+// front of it, so pausing does not count as a new title). playing is
+// marqueeMayRun for the speaker's state; without it the line may scroll.
+export function runMarquee(key, box, now = clock(), playing = true) {
   const inner = box.querySelector('.track-inner');
   if (!inner) return;
   const text = box.getAttribute('title') || inner.textContent || '';
@@ -98,8 +122,17 @@ export function runMarquee(key, box, now = clock()) {
     return;
   }
   const { loopSec, ease } = marqueeTiming(overflow);
-  const plan = marqueePlan(lines.get(key), text, now, loopSec * 1000);
+  const prev = lines.get(key);
+  const plan = marqueePlan(prev, text, now, loopSec * 1000, playing);
+  if (plan.action === 'wait') {
+    lines.set(key, { text, startedAt: now, parked: false, waiting: true });
+    inner.classList.add('parked');
+    return;
+  }
   if (plan.action === 'park') {
+    // Cut short by a pause: the title has been seen, so a resume keeps it
+    // parked.
+    prev.parked = true;
     inner.classList.add('parked');
     return;
   }
@@ -126,7 +159,8 @@ export function runMarquee(key, box, now = clock()) {
 
 // applyTrackScroll runs the marquee over the now-playing line. Since
 // 2026-08-23 that bar is the only marquee in the app; the preset keys stay
-// still (user report, same date), so this measures one element.
-export function applyTrackScroll(selector = '.status-bar .now') {
-  document.querySelectorAll(selector).forEach((box) => runMarquee(selector, box));
+// still (user report, same date), so this measures one element. playing is
+// marqueeMayRun for the speaker's state (#2227).
+export function applyTrackScroll(selector = '.status-bar .now', playing = true) {
+  document.querySelectorAll(selector).forEach((box) => runMarquee(selector, box, clock(), playing));
 }

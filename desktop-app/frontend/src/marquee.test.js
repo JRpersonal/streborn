@@ -1,5 +1,6 @@
 // marquee.test.js: a too-long now-playing title scrolls three loops at a calm,
-// constant pace and then parks; only a new title scrolls again.
+// constant pace and then parks; only a new title scrolls again, and only
+// while the speaker plays (#2227).
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -13,12 +14,34 @@ import {
   MARQUEE_PX_PER_S,
   forgetMarquees,
   marqueePlan,
+  marqueeMayRun,
   marqueeTiming,
   runMarquee,
 } from './marquee.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const styleCSS = readFileSync(join(here, 'style.css'), 'utf-8').replace(/\r\n/g, '\n');
+const nowPlayingJS = readFileSync(join(here, 'views', 'music', 'nowplaying.js'), 'utf-8').replace(/\r\n/g, '\n');
+
+describe('marqueeMayRun', () => {
+  it('lets the line scroll while the speaker plays', () => {
+    expect(marqueeMayRun('PLAY_STATE', 'INTERNET_RADIO')).toBe(true);
+    expect(marqueeMayRun('PLAY_STATE', 'SPOTIFY')).toBe(true);
+  });
+  it('counts a live source without a play state as playing (Bluetooth, AirPlay, an input)', () => {
+    expect(marqueeMayRun('', 'BLUETOOTH')).toBe(true);
+    expect(marqueeMayRun('', 'AIRPLAY')).toBe(true);
+    expect(marqueeMayRun(undefined, 'AUX')).toBe(true);
+  });
+  it('keeps it still while paused, stopped, buffering or in standby', () => {
+    for (const ps of ['PAUSE_STATE', 'STOP_STATE', 'BUFFERING_STATE', 'STANDBY_STATE', 'INVALID_PLAY_STATE']) {
+      expect(marqueeMayRun(ps, 'INTERNET_RADIO')).toBe(false);
+    }
+    expect(marqueeMayRun('', 'STANDBY')).toBe(false);
+    expect(marqueeMayRun('', 'INVALID_SOURCE')).toBe(false);
+    expect(marqueeMayRun('', '')).toBe(false);
+  });
+});
 
 describe('marqueePlan', () => {
   const loop = 10_000;
@@ -34,6 +57,17 @@ describe('marqueePlan', () => {
     expect(marqueePlan({ text: 'A', startedAt: 0, parked: false }, 'A', MARQUEE_LOOPS * loop, loop))
       .toEqual({ action: 'park' });
     expect(marqueePlan({ text: 'A', startedAt: 0, parked: true }, 'A', 1, loop)).toEqual({ action: 'park' });
+  });
+  it('lets a new title wait while nothing plays, and start once it plays', () => {
+    expect(marqueePlan(undefined, 'A', 0, loop, false)).toEqual({ action: 'wait' });
+    expect(marqueePlan({ text: 'A', startedAt: 0, parked: true }, 'B', 5, loop, false)).toEqual({ action: 'wait' });
+    const waiting = { text: 'A', startedAt: 0, parked: false, waiting: true };
+    expect(marqueePlan(waiting, 'A', 50_000, loop, false)).toEqual({ action: 'wait' });
+    expect(marqueePlan(waiting, 'A', 50_000, loop, true)).toEqual({ action: 'start' });
+  });
+  it('parks a title that had begun its loops when the speaker stops playing', () => {
+    expect(marqueePlan({ text: 'A', startedAt: 0, parked: false }, 'A', 1000, loop, false)).toEqual({ action: 'park' });
+    expect(marqueePlan({ text: 'A', startedAt: 0, parked: true }, 'A', 1000, loop, false)).toEqual({ action: 'park' });
   });
 });
 
@@ -165,6 +199,60 @@ describe('runMarquee', () => {
     expect(next.props['--track-delay']).toBeUndefined();
   });
 
+  it('parks a scrolling title at once when the speaker pauses, and keeps it parked on resume', () => {
+    const playing = fakeLine('A long title');
+    runMarquee(KEY, playing.box, 0, true);
+    expect(playing.classes.has('scrolling')).toBe(true);
+    const paused = fakeLine('A long title');
+    paused.inner.textContent = '⏸ A long title';
+    runMarquee(KEY, paused.box, 3000, false);
+    expect(paused.classes.has('scrolling')).toBe(false);
+    expect(paused.classes.has('parked')).toBe(true);
+    const resumed = fakeLine('A long title');
+    runMarquee(KEY, resumed.box, 6000, true);
+    expect(resumed.classes.has('scrolling')).toBe(false);
+    expect(resumed.classes.has('parked')).toBe(true);
+  });
+
+  it('parks the same element when only the play state changes', () => {
+    const l = fakeLine('A long title');
+    runMarquee(KEY, l.box, 0, true);
+    runMarquee(KEY, l.box, 2000, false);
+    expect(l.classes.has('scrolling')).toBe(false);
+    expect(l.classes.has('parked')).toBe(true);
+    expect(l.props['--track-scroll']).toBeUndefined();
+  });
+
+  it('keeps a new title that arrives while paused parked, and scrolls it three loops once it plays', () => {
+    const first = fakeLine('A long title');
+    runMarquee(KEY, first.box, 0, true);
+    first.fire('animationend');
+    const next = fakeLine('The next long title');
+    runMarquee(KEY, next.box, 1000, false);
+    expect(next.classes.has('scrolling')).toBe(false);
+    expect(next.classes.has('parked')).toBe(true);
+    // Another redraw while still paused changes nothing.
+    const still = fakeLine('The next long title');
+    runMarquee(KEY, still.box, 20_000, false);
+    expect(still.classes.has('parked')).toBe(true);
+    const plays = fakeLine('The next long title');
+    runMarquee(KEY, plays.box, 90_000, true);
+    expect(plays.classes.has('scrolling')).toBe(true);
+    expect(plays.classes.has('parked')).toBe(false);
+    expect(plays.props['--track-delay']).toBeUndefined();
+    // Its loops end and it parks for good.
+    plays.fire('animationend');
+    const later = fakeLine('The next long title');
+    runMarquee(KEY, later.box, 95_000, true);
+    expect(later.classes.has('parked')).toBe(true);
+  });
+
+  it('gives a new title that arrives while playing its three loops, as before', () => {
+    const l = fakeLine('A long title');
+    runMarquee(KEY, l.box, 0, true);
+    expect(l.classes.has('scrolling')).toBe(true);
+  });
+
   it('lets the end of an old title not park the new one', () => {
     const old = fakeLine('A long title');
     runMarquee(KEY, old.box, 0);
@@ -174,6 +262,14 @@ describe('runMarquee', () => {
     const again = fakeLine('The next long title');
     runMarquee(KEY, again.box, 200);
     expect(again.classes.has('scrolling')).toBe(true);
+  });
+});
+
+describe('nowplaying.js', () => {
+  it('runs the marquee with the play state, also when only the state changed', () => {
+    expect(nowPlayingJS).toContain('const marqueePlays = marqueeMayRun(ps, srcU);');
+    expect(nowPlayingJS).toContain("applyTrackScroll('.status-bar .now', marqueePlays)");
+    expect(nowPlayingJS).toContain('if (lineChanged || marqueePlays !== lastMarqueePlays) {');
   });
 });
 

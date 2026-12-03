@@ -17,7 +17,7 @@ import { reportHook } from '../../shell2/state.js';
 import { nowStateGlyph, nowStateLabel } from '../../stoppedstate.js';
 import { PLAY_ICON } from '../../glyphs.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
-import { applyTrackScroll } from '../../marquee.js';
+import { applyTrackScroll, marqueeMayRun } from '../../marquee.js';
 import { playButtonOffersPlay } from '../../playbutton.js';
 import { queueEndLabelKey } from '../../queueend.js';
 import { titleSwapOffered } from '../../titleswap.js';
@@ -272,6 +272,10 @@ function spotifyContextLabelKey(uri) {
   return 'status.playlistLabel';
 }
 
+// lastMarqueePlays is whether the speaker played when the marquee last ran
+// over the line (marqueeMayRun).
+let lastMarqueePlays;
+
 export function renderNowPlayingBar() {
   const bar = $('statusBar');
   if (!bar) return;
@@ -457,11 +461,19 @@ export function renderNowPlayingBar() {
   // Written into .status-main, NOT into the bar itself: the elapsed time and
   // the progress bar are siblings inside the same bar now, and replacing the
   // bar's whole content would delete them on every status poll.
-  if (statusHTML !== state.lastStatusHTML) {
+  // The title only scrolls while the speaker plays (marquee.js, #2227). A
+  // change of that alone, with the line's words the same, still re-runs the
+  // marquee on the line as it stands, so a pause parks it at once.
+  const marqueePlays = marqueeMayRun(ps, srcU);
+  const lineChanged = statusHTML !== state.lastStatusHTML;
+  if (lineChanged) {
     state.lastStatusHTML = statusHTML;
     const main = $('statusMain');
     if (main) main.innerHTML = statusHTML;
-    requestAnimationFrame(() => applyTrackScroll('.status-bar .now'));
+  }
+  if (lineChanged || marqueePlays !== lastMarqueePlays) {
+    lastMarqueePlays = marqueePlays;
+    requestAnimationFrame(() => applyTrackScroll('.status-bar .now', marqueePlays));
   }
   // The UI 2.0 player's "Show in Radio / Library / Spotify" button follows
   // what plays, from the same state this line was drawn from
