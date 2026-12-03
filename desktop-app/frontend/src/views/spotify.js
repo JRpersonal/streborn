@@ -3,7 +3,9 @@
 //
 // Extracted from the main.js monolith, same pattern as views/recent.js. One
 // section per service, in this order: Spotify (how to use native Spotify
-// Connect, presets, quality, the login copy, what works / what does not),
+// Connect, presets, quality, the login copy, what works / what does not; the
+// how-to texts are folded, "Play from Spotify" open while the selected speaker
+// has no Spotify login),
 // Deezer (deezercard.js), Pandora & iHeartRadio (usservicescard.js) and
 // SiriusXM (not available, why, and where to vote). Each section opens with
 // the service's name and one line that says where it stands on the selected
@@ -25,7 +27,7 @@ import { pairOfBox, pairMasterBox } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { deezerCardMarkup, renderDeezerCard } from './deezercard.js';
 import { fillUSServices, usServicesCardMarkup } from './usservicescard.js';
-import { SIRIUSXM_VOTE_URL, noSpeakerLine, spotifyStateLine } from './musicservices.js';
+import { SIRIUSXM_VOTE_URL, noSpeakerLine, spotifyPlayOpen, spotifyStateLine } from './musicservices.js';
 
 let deps = { switchView: () => {}, strBoxes: () => [] };
 export function initSpotifyView(d) {
@@ -61,34 +63,38 @@ export function renderSpotifyAlpha() {
         <p class="spotify-lead">${escapeHtml(t('spotify.nativeIntro'))}</p>
 ${shell2Mounted() ? spotifyUi2Markup() : ''}
 
-        <section class="sp-card">
-          <h4 class="sp-card-title">${escapeHtml(t('spotify.playTitle'))}</h4>
-          <ol class="sp-steps">
-            <li>${escapeHtml(t('spotify.nativeStep1'))}</li>
-            <li>${escapeHtml(t('spotify.nativeStep2'))}</li>
-            <li>${escapeHtml(t('spotify.nativeStep3'))}</li>
-          </ol>
-          <div class="spotify-str-hint">${escapeHtml(t('spotify.dualConnectNote'))}</div>
-          <p class="muted small sp-version">${escapeHtml(t('spotify.versionNote'))} <a href="#" id="spotifyUpdateLink">${escapeHtml(t('spotify.updateLink'))}</a></p>
-        </section>
-
-        <section class="sp-card">
-          <h4 class="sp-card-title">${escapeHtml(t('spotify.presetsTitle'))}</h4>
-          <p>${escapeHtml(t('spotify.presetsIntro'))}</p>
-          <div class="sp-prereq">
-            <div class="sp-prereq-title">${escapeHtml(t('spotify.presetsNeedTitle'))}</div>
-            <ul>
-              <li>${escapeHtml(t('spotify.presetsNeedPremium'))}</li>
-              <li>${escapeHtml(t('spotify.presetsNeedStr'))}</li>
-            </ul>
+        <details class="sp-details" id="spotifyPlayFold">
+          <summary>${escapeHtml(t('spotify.playTitle'))}</summary>
+          <div class="sp-details-body">
+            <ol class="sp-steps">
+              <li>${escapeHtml(t('spotify.nativeStep1'))}</li>
+              <li>${escapeHtml(t('spotify.nativeStep2'))}</li>
+              <li>${escapeHtml(t('spotify.nativeStep3'))}</li>
+            </ol>
+            <div class="spotify-str-hint">${escapeHtml(t('spotify.dualConnectNote'))}</div>
+            <p class="muted small sp-version">${escapeHtml(t('spotify.versionNote'))} <a href="#" id="spotifyUpdateLink">${escapeHtml(t('spotify.updateLink'))}</a></p>
           </div>
-          <ol class="sp-steps">
-            <li>${escapeHtml(t('spotify.presetsStep1'))}</li>
-            <li>${escapeHtml(t('spotify.presetsStep2'))}</li>
-            <li>${escapeHtml(t('spotify.presetsStep3'))}</li>
-          </ol>
-          <p class="sp-twice" id="spotifyPresetsTwice">${escapeHtml(t('spotify.presetsTwice', { twice: t('preset.row2.tabTwice') }))}</p>
-        </section>
+        </details>
+
+        <details class="sp-details" id="spotifyPresetsFold">
+          <summary>${escapeHtml(t('spotify.presetsTitle'))}</summary>
+          <div class="sp-details-body">
+            <p>${escapeHtml(t('spotify.presetsIntro'))}</p>
+            <div class="sp-prereq">
+              <div class="sp-prereq-title">${escapeHtml(t('spotify.presetsNeedTitle'))}</div>
+              <ul>
+                <li>${escapeHtml(t('spotify.presetsNeedPremium'))}</li>
+                <li>${escapeHtml(t('spotify.presetsNeedStr'))}</li>
+              </ul>
+            </div>
+            <ol class="sp-steps">
+              <li>${escapeHtml(t('spotify.presetsStep1'))}</li>
+              <li>${escapeHtml(t('spotify.presetsStep2'))}</li>
+              <li>${escapeHtml(t('spotify.presetsStep3'))}</li>
+            </ol>
+            <p class="sp-twice" id="spotifyPresetsTwice">${escapeHtml(t('spotify.presetsTwice', { twice: t('preset.row2.tabTwice') }))}</p>
+          </div>
+        </details>
 
         <section class="sp-card sp-tools">
           <div class="sp-tool">
@@ -238,6 +244,21 @@ function spotifyStateFromRows(rows) {
   if (!rows) return;
   const row = rows.find((r) => r.host === box.host && (!r.port || !box.port || r.port === box.port)) || null;
   setSpotifyState(spotifyStateLine(row, box, t));
+  foldPlayFor(row, box);
+}
+
+// foldPlayFor opens "Play from Spotify" when the selected speaker has no
+// Spotify login and folds it otherwise (musicservices.js spotifyPlayOpen),
+// once per speaker: a reread of the same speaker leaves the owner's own open
+// or fold alone. The speaker is kept on the element, so a repaint of the view
+// (a new language) decides again. No row (no answer yet): nothing changes.
+function foldPlayFor(row, box) {
+  const fold = $('spotifyPlayFold');
+  if (!fold || !row || !box || !box.host) return;
+  const key = `${box.host}:${box.port || ''}`;
+  if (fold.dataset.foldedFor === key) return;
+  fold.dataset.foldedFor = key;
+  fold.open = spotifyPlayOpen(row);
 }
 
 // refreshSpotifyState asks the selected speaker for its Spotify login, the
@@ -257,6 +278,7 @@ async function refreshSpotifyState() {
   if (mine !== spotifyStateGen) return;
   const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '');
   setSpotifyState(spotifyStateLine(row, box, t));
+  foldPlayFor(row, box);
 }
 
 // syncStatusLine is the preview's line under the copy-login button (role=

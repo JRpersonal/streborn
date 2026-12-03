@@ -4,6 +4,8 @@
 // one line on where it stands on the selected speaker, and holds only that
 // service's controls. Pandora & iHeartRadio moved here from Speaker settings,
 // which keeps one line that leads to it; outside the US the section is folded.
+// In the Spotify section the how-to texts (Play from Spotify, presets) are
+// folded too; Play from Spotify starts open while the speaker has no login.
 //
 //   E2E_PORT=4186 npx playwright test specs/desktop-music-services.spec.mjs
 //   SHOOT_DIR=<dir> ... saves the view in each layout at 1440 x 900.
@@ -94,6 +96,9 @@ for (const ui2 of [false, true]) {
 
       if (process.env.SHOOT_DIR) {
         await page.screenshot({ path: `${process.env.SHOOT_DIR}/music-services-${ui2 ? 'ui2' : 'classic'}.png`, animations: 'disabled' });
+        // The Spotify how-to further down, scrolled to the top of the view.
+        await page.locator('#msSpotify :is(#spotifyPlayFold, .sp-card)').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await page.screenshot({ path: `${process.env.SHOOT_DIR}/music-services-${ui2 ? 'ui2' : 'classic'}-howto.png`, animations: 'disabled' });
       }
     });
 
@@ -107,10 +112,56 @@ for (const ui2 of [false, true]) {
         .toContain('https://github.com/JRpersonal/streborn/discussions/997');
     });
 
+    test('6. a logged-in speaker: the Spotify how-to is folded, the controls are not', async ({ app }) => {
+      const { page } = app;
+      await openView(page, ui2);
+      await expect(page.locator('#msSpotifyState')).toHaveText(en('musicServices.speakerState', {
+        name: LR.friendlyName, state: en('ui2.spotify.acct.inAs', { account: ACCOUNT }),
+      }));
+      const play = page.locator('#spotifyPlayFold');
+      const presets = page.locator('#spotifyPresetsFold');
+      // Folded under their own headings, the same <details> as What works.
+      for (const [fold, title] of [[play, 'spotify.playTitle'], [presets, 'spotify.presetsTitle']]) {
+        await expect(fold).toHaveClass(/\bsp-details\b/);
+        await expect(fold.locator(':scope > summary')).toHaveText(en(title));
+        await expect(fold).not.toHaveAttribute('open', '');
+      }
+      await expect(page.locator('#spotifyUpdateLink')).toBeHidden();
+      await expect(page.locator('#spotifyPresetsTwice')).toBeHidden();
+      // What people act on stays open.
+      await expect(page.locator('#spotifySyncBtn')).toBeVisible();
+      await expect(page.locator('#spotifyQualityList')).toBeVisible();
+      await expect(page.locator('#msSpotify .sp-tools')).toContainText(en('spotify.thumbsTitle'));
+      if (ui2) {
+        await expect(page.locator('#sp2Keys')).toBeVisible();
+        await expect(page.locator('#sp2Accounts')).toBeVisible();
+      }
+
+      // Opens from the keyboard with a visible focus ring, content in reach.
+      const summary = presets.locator(':scope > summary');
+      await play.locator(':scope > summary').focus();
+      await page.keyboard.press('Tab');
+      await expect(summary).toBeFocused();
+      expect(await summary.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+      await page.keyboard.press('Enter');
+      await expect(presets).toHaveAttribute('open', '');
+      await expect(page.locator('#spotifyPresetsTwice')).toBeVisible();
+      await expect(presets).toContainText(en('spotify.presetsNeedTitle'));
+      await page.keyboard.press('Space');
+      await expect(presets).not.toHaveAttribute('open', '');
+      await play.locator(':scope > summary').click();
+      await expect(page.locator('#spotifyUpdateLink')).toBeVisible();
+      await expect(play).toContainText(en('spotify.nativeStep1'));
+    });
+
     test('3. fits 1110 px without a sideways scroll', async ({ app }) => {
       const { page } = app;
       await page.setViewportSize({ width: 1110, height: 800 });
       await openView(page, ui2);
+      // Measured with the folded how-to open, so its content counts too.
+      await expect(page.locator('#msSpotifyState')).toContainText(ACCOUNT);
+      await page.locator('#msSpotify details.sp-details').evaluateAll((els) => els.forEach((d) => { d.open = true; }));
+      await expect(page.locator('#spotifyPresetsTwice')).toBeVisible();
       const over = await page.evaluate(() => {
         const v = document.getElementById('view-spotify');
         const r = v.getBoundingClientRect();
@@ -119,6 +170,40 @@ for (const ui2 of [false, true]) {
       });
       expect(over.doc).toBeLessThanOrEqual(0);
       expect(over.wide).toBe(0);
+    });
+  });
+
+  test.describe(`Music services, ${layout} layout, a speaker without a Spotify login`, () => {
+    test.use({
+      ui2,
+      viewport: { width: 1440, height: 900 },
+      scenario: { bindings: { ...bindings(DE), SpotifyNowPlaying: { value: { account: '', canRecall: false } } } },
+    });
+
+    test('7. Play from Spotify starts open, the presets how-to stays folded', async ({ app }) => {
+      const { page } = app;
+      await openView(page, ui2);
+      await expect(page.locator('#msSpotifyState')).toHaveText(en('musicServices.speakerState', {
+        name: LR.friendlyName, state: en('ui2.spotify.acct.pillNone'),
+      }));
+      const play = page.locator('#spotifyPlayFold');
+      await expect(play).toHaveAttribute('open', '');
+      await expect(play).toContainText(en('spotify.nativeStep1'));
+      await expect(page.locator('#spotifyUpdateLink')).toBeVisible();
+      await expect(page.locator('#spotifyPresetsFold')).not.toHaveAttribute('open', '');
+      await expect(page.locator('#spotifyPresetsTwice')).toBeHidden();
+      // The owner folds it, and a reread of the same speaker leaves it folded.
+      await play.locator(':scope > summary').click();
+      await expect(play).not.toHaveAttribute('open', '');
+      await openView(page, ui2);
+      await expect(page.locator('#msSpotifyState')).toContainText(en('ui2.spotify.acct.pillNone'));
+      await expect(play).not.toHaveAttribute('open', '');
+
+      if (process.env.SHOOT_DIR) {
+        await play.locator(':scope > summary').click();
+        await play.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await page.screenshot({ path: `${process.env.SHOOT_DIR}/music-services-${ui2 ? 'ui2' : 'classic'}-nologin.png`, animations: 'disabled' });
+      }
     });
   });
 

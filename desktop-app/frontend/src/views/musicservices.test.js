@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { setLocale, t } from '../i18n/index.js';
 import { srcOf } from '../test/source.js';
 import {
-  MUSIC_SERVICES, SIRIUSXM_VOTE_URL, deezerStateLine, noSpeakerLine, spotifyStateLine, usSectionOpen, usStateLine,
+  MUSIC_SERVICES, SIRIUSXM_VOTE_URL, deezerStateLine, noSpeakerLine, spotifyPlayOpen, spotifyStateLine, usSectionOpen, usStateLine,
 } from './musicservices.js';
 import { deezerView } from '../deezer.js';
 
@@ -42,6 +42,8 @@ const after = (html, id) => html.slice(html.indexOf(`id="${id}"`));
 // template).
 const DEEZER_CALL = ['$', '{deezerCardMarkup()}'].join('');
 const US_CALL = ['$', '{usServicesCardMarkup()}'].join('');
+// A fold's summary as the template spells it, by its i18n key.
+const summaryOf = (key) => ['<summary>$', `{escapeHtml(t('${key}'))}</summary>`].join('');
 
 describe('the tab is called Music services', () => {
   const dir = new URL('../i18n/bundles/', import.meta.url);
@@ -108,6 +110,41 @@ describe('every service has a section of its own, in the agreed order', () => {
     const sirius = view.slice(from, view.indexOf('</section>', from));
     expect(sirius).toContain('id="siriusxmVoteLink"');
     expect(sirius).not.toMatch(/spotify\.|deezer|usServices/);
+  });
+
+  it('folds the Spotify how-to texts, and only those', () => {
+    const view = srcOf('renderSpotifyAlpha');
+    const spotify = view.slice(view.indexOf('id="msSpotify"'), view.indexOf(DEEZER_CALL));
+    // fold is the markup of one <details> by its id, summary included.
+    const fold = (id) => {
+      const from = spotify.indexOf(`<details class="sp-details" id="${id}">`);
+      expect(from, id).toBeGreaterThan(-1);
+      return spotify.slice(from, spotify.indexOf('</details>', from));
+    };
+    const play = fold('spotifyPlayFold');
+    expect(play).toContain(summaryOf('spotify.playTitle'));
+    for (const k of ["t('spotify.nativeStep1')", "t('spotify.nativeStep3')", "t('spotify.dualConnectNote')", 'id="spotifyUpdateLink"']) {
+      expect(play, k).toContain(k);
+    }
+    const presets = fold('spotifyPresetsFold');
+    expect(presets).toContain(summaryOf('spotify.presetsTitle'));
+    for (const k of ["t('spotify.presetsIntro')", "t('spotify.presetsNeedTitle')", "t('spotify.presetsStep3')", 'id="spotifyPresetsTwice"']) {
+      expect(presets, k).toContain(k);
+    }
+    // What people act on is not folded: the cards, quality, the login copy,
+    // the thumbs keys.
+    for (const k of ['spotifyUi2Markup()', 'id="spotifyQualityList"', 'id="spotifySyncBtn"', "t('spotify.thumbsTitle')"]) {
+      expect(play + presets, k).not.toContain(k);
+      expect(spotify, k).toContain(k);
+    }
+    // Starts folded in the markup; the speaker's login decides afterwards.
+    expect(spotify).not.toMatch(/<details[^>]*\sopen/);
+  });
+
+  it('opens Play from Spotify only for a speaker without a Spotify login', () => {
+    expect(spotifyPlayOpen({ state: 'none' })).toBe(true);
+    for (const st of ['in', 'saved', 'offline', 'unknown']) expect(spotifyPlayOpen({ state: st }), st).toBe(false);
+    expect(spotifyPlayOpen(null)).toBe(false);
   });
 
   it('puts the whole Deezer card, vote box included, under the Deezer heading', () => {
