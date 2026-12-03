@@ -1481,3 +1481,22 @@ html.ui2 #view-spotify .sp2 :focus-visible {
 }
 html.ui2 #view-spotify .sp2-result:focus { outline: none; }
 html.ui2 #view-spotify .sp2-result:focus-visible { outline: var(--u-focus-ring); }
+
+/* Music services: the service sections (style.css .ms-*) in the preview's
+   type and colours. */
+html.ui2 #view-spotify .ms-service { border-top-color: var(--u-hairline); font-family: var(--u-font); }
+html.ui2 #view-spotify .ms-title { font-size: var(--u-fs-2xl); font-weight: var(--u-fw-bold); color: var(--u-text); }
+html.ui2 #view-spotify .ms-state,
+html.ui2 #view-spotify .ms-note { color: var(--u-muted); font-size: var(--u-fs-md); }
+html.ui2 #view-spotify .ms-service > .spotify-lead { margin: 0; }
+html.ui2 #view-spotify .ms-service > .sp2 { margin: 0; }
+html.ui2 #view-spotify .ms-fold > summary::before { border-left-color: var(--u-muted); }
+html.ui2 #view-spotify .ms-fold > summary:focus-visible { outline: var(--u-focus-ring); }
+/* The Pandora & iHeartRadio card keeps the look it had on the speaker's page
+   (shell2/speakers/speaker.css): notes in line with the fields, every field
+   and button at least 40px high. */
+html.ui2 #view-spotify #usServicesCard .muted { padding: 0; }
+html.ui2 #view-spotify #usServicesCard > small.muted { display: block; margin-top: var(--u-space-2); line-height: 1.45; }
+html.ui2 #view-spotify #usServicesCard .btn,
+html.ui2 #view-spotify #usServicesCard input[type="email"],
+html.ui2 #view-spotify #usServicesCard input[type="password"] { min-height: var(--u-target); }

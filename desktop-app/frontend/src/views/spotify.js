@@ -1,22 +1,31 @@
-// views/spotify.js — the "Spotify" (Beta) info view (#78).
+// views/spotify.js — the Music services view (#78; the tab was "Spotify &
+// Deezer" until December 2026).
 //
-// Extracted from the main.js monolith, same pattern as views/recent.js. This
-// view is static info (how to use native Spotify Connect, what works / what
-// does not) with two links; switchView is injected so the "update" link can
-// jump to the speaker settings tab without importing back into main.js.
+// Extracted from the main.js monolith, same pattern as views/recent.js. One
+// section per service, in this order: Spotify (how to use native Spotify
+// Connect, presets, quality, the login copy, what works / what does not),
+// Deezer (deezercard.js), Pandora & iHeartRadio (usservicescard.js) and
+// SiriusXM (not available, why, and where to vote). Each section opens with
+// the service's name and one line that says where it stands on the selected
+// speaker (musicservices.js); everything below that line belongs to that
+// service only. switchView is injected so the "update" link can jump to the
+// speaker settings tab without importing back into main.js.
 
 import { $, escapeHtml, escapeAttr, friendlyErrorText, showToast, showError } from '../utils.js';
 import { t } from '../i18n/index.js';
-import { BoxAgentVersion, BrowserOpenURL, SyncSpotifyLogin, SyncSpotifyLoginFrom, SpotifyQuality, SetSpotifyQuality } from '../api.js';
+import { BoxAgentVersion, BrowserOpenURL, SyncSpotifyLogin, SyncSpotifyLoginFrom, SpotifyNowPlaying, SpotifyQuality, SetSpotifyQuality } from '../api.js';
 import { shell2Mounted } from '../shell2/mount.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 import { onStatesChange } from '../shell2/state.js';
 import { state } from '../state.js';
-import { refreshAccounts, renderSpotifyUi2, spotifyUi2Markup } from './spotifyui2.js';
+import { accountRowsNow, refreshAccounts, renderSpotifyUi2, spotifyUi2Markup } from './spotifyui2.js';
+import { accountRow } from './spotifyui2model.js';
 import { qualityOptions, qualityStatusText, qualityUnits } from '../spotifyquality.js';
 import { pairOfBox, pairMasterBox } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { deezerCardMarkup, renderDeezerCard } from './deezercard.js';
+import { fillUSServices, usServicesCardMarkup } from './usservicescard.js';
+import { SIRIUSXM_VOTE_URL, noSpeakerLine, spotifyStateLine } from './musicservices.js';
 
 let deps = { switchView: () => {}, strBoxes: () => [] };
 export function initSpotifyView(d) {
@@ -31,89 +40,106 @@ export function renderSpotifyAlpha() {
     // The static info is painted once, but the per-speaker quality rows read
     // live state, so they refresh on every visit.
     refreshQualityList();
-    if (shell2Mounted()) renderSpotifyUi2(deps);
+    if (shell2Mounted()) renderSpotifyUi2(ui2Deps());
     syncButtonUi2();
-    renderDeezerCard().catch(() => {});
+    refreshServiceStates();
     return;
   }
   root.dataset.rendered = '1';
   const badge = `<span class="str-badge" title="${escapeAttr(t('common.strOnlyHint'))}">${escapeHtml(t('common.strOnly'))}</span>`;
   root.innerHTML = `
-    <div class="spotify-page">
+    <div class="spotify-page music-services">
       <header class="spotify-hero">
-        <h2>${escapeHtml(t('spotify.heading'))}</h2>
-        <p class="spotify-lead">${escapeHtml(t('spotify.nativeIntro'))}</p>
+        <h2>${escapeHtml(t('musicServices.title'))}</h2>
       </header>
+
+      <section class="ms-service" id="msSpotify" aria-labelledby="msSpotifyTitle">
+        <header class="ms-head">
+          <h3 class="ms-title" id="msSpotifyTitle">Spotify</h3>
+          <p class="ms-state" id="msSpotifyState">${escapeHtml(t('common.loading'))}</p>
+        </header>
+        <p class="spotify-lead">${escapeHtml(t('spotify.nativeIntro'))}</p>
 ${shell2Mounted() ? spotifyUi2Markup() : ''}
 
-      <section class="sp-card">
-        <h3 class="sp-card-title">${escapeHtml(t('spotify.playTitle'))}</h3>
-        <ol class="sp-steps">
-          <li>${escapeHtml(t('spotify.nativeStep1'))}</li>
-          <li>${escapeHtml(t('spotify.nativeStep2'))}</li>
-          <li>${escapeHtml(t('spotify.nativeStep3'))}</li>
-        </ol>
-        <div class="spotify-str-hint">${escapeHtml(t('spotify.dualConnectNote'))}</div>
-        <p class="muted small sp-version">${escapeHtml(t('spotify.versionNote'))} <a href="#" id="spotifyUpdateLink">${escapeHtml(t('spotify.updateLink'))}</a></p>
-      </section>
+        <section class="sp-card">
+          <h4 class="sp-card-title">${escapeHtml(t('spotify.playTitle'))}</h4>
+          <ol class="sp-steps">
+            <li>${escapeHtml(t('spotify.nativeStep1'))}</li>
+            <li>${escapeHtml(t('spotify.nativeStep2'))}</li>
+            <li>${escapeHtml(t('spotify.nativeStep3'))}</li>
+          </ol>
+          <div class="spotify-str-hint">${escapeHtml(t('spotify.dualConnectNote'))}</div>
+          <p class="muted small sp-version">${escapeHtml(t('spotify.versionNote'))} <a href="#" id="spotifyUpdateLink">${escapeHtml(t('spotify.updateLink'))}</a></p>
+        </section>
 
-      <section class="sp-card">
-        <h3 class="sp-card-title">${escapeHtml(t('spotify.presetsTitle'))}</h3>
-        <p>${escapeHtml(t('spotify.presetsIntro'))}</p>
-        <div class="sp-prereq">
-          <div class="sp-prereq-title">${escapeHtml(t('spotify.presetsNeedTitle'))}</div>
-          <ul>
-            <li>${escapeHtml(t('spotify.presetsNeedPremium'))}</li>
-            <li>${escapeHtml(t('spotify.presetsNeedStr'))}</li>
+        <section class="sp-card">
+          <h4 class="sp-card-title">${escapeHtml(t('spotify.presetsTitle'))}</h4>
+          <p>${escapeHtml(t('spotify.presetsIntro'))}</p>
+          <div class="sp-prereq">
+            <div class="sp-prereq-title">${escapeHtml(t('spotify.presetsNeedTitle'))}</div>
+            <ul>
+              <li>${escapeHtml(t('spotify.presetsNeedPremium'))}</li>
+              <li>${escapeHtml(t('spotify.presetsNeedStr'))}</li>
+            </ul>
+          </div>
+          <ol class="sp-steps">
+            <li>${escapeHtml(t('spotify.presetsStep1'))}</li>
+            <li>${escapeHtml(t('spotify.presetsStep2'))}</li>
+            <li>${escapeHtml(t('spotify.presetsStep3'))}</li>
+          </ol>
+          <p class="sp-twice" id="spotifyPresetsTwice">${escapeHtml(t('spotify.presetsTwice', { twice: t('preset.row2.tabTwice') }))}</p>
+        </section>
+
+        <section class="sp-card sp-tools">
+          <div class="sp-tool">
+            <h4 class="sp-card-title">${escapeHtml(t('spotify.qualityTitle'))}${badge}</h4>
+            <p class="muted small">${escapeHtml(t('spotify.qualityDesc'))}</p>
+            <div id="spotifyQualityList"></div>
+          </div>
+          <div class="sp-tool">
+            <h4 class="sp-card-title">${escapeHtml(t('spotify.syncTitle'))}${badge}</h4>
+            <p class="muted small">${escapeHtml(t('spotify.syncDesc'))}</p>
+            <button class="btn btn-primary" id="spotifySyncBtn">${escapeHtml(t('spotify.syncBtn'))}</button>
+          </div>
+          <div class="sp-tool">
+            <h4 class="sp-card-title">${escapeHtml(t('spotify.thumbsTitle'))}${badge}</h4>
+            <p class="muted small">${escapeHtml(t('spotify.thumbsDesc'))}</p>
+          </div>
+        </section>
+
+        <details class="sp-details">
+          <summary>${escapeHtml(t('spotify.worksTitle'))}</summary>
+          <ul class="spotify-status">
+            <li>${escapeHtml(t('spotify.works1'))}</li>
+            <li>${escapeHtml(t('spotify.works2'))}</li>
+            <li>${escapeHtml(t('spotify.works3'))}</li>
+            <li>${escapeHtml(t('spotify.works4'))}</li>
           </ul>
-        </div>
-        <ol class="sp-steps">
-          <li>${escapeHtml(t('spotify.presetsStep1'))}</li>
-          <li>${escapeHtml(t('spotify.presetsStep2'))}</li>
-          <li>${escapeHtml(t('spotify.presetsStep3'))}</li>
-        </ol>
-        <p class="sp-twice" id="spotifyPresetsTwice">${escapeHtml(t('spotify.presetsTwice', { twice: t('preset.row2.tabTwice') }))}</p>
+        </details>
+        <details class="sp-details">
+          <summary>${escapeHtml(t('spotify.notesTitle'))}</summary>
+          <ul class="spotify-status">
+            <li>${escapeHtml(t('spotify.limit1'))}</li>
+            <li>${escapeHtml(t('spotify.limit2'))}</li>
+            <li>${escapeHtml(t('spotify.limit3'))}</li>
+          </ul>
+        </details>
+
+        <p class="muted small sp-foot">${escapeHtml(t('spotify.nativeNote'))}</p>
+        <p class="sp-foot sp-feedback">${escapeHtml(t('spotify.feedbackNote'))} <a href="#" id="spotifyIssueLink">${escapeHtml(t('spotify.issueLink'))}</a></p>
       </section>
 
       ${deezerCardMarkup()}
 
-      <section class="sp-card sp-tools">
-        <div class="sp-tool">
-          <h3 class="sp-card-title">${escapeHtml(t('spotify.qualityTitle'))}${badge}</h3>
-          <p class="muted small">${escapeHtml(t('spotify.qualityDesc'))}</p>
-          <div id="spotifyQualityList"></div>
-        </div>
-        <div class="sp-tool">
-          <h3 class="sp-card-title">${escapeHtml(t('spotify.syncTitle'))}${badge}</h3>
-          <p class="muted small">${escapeHtml(t('spotify.syncDesc'))}</p>
-          <button class="btn btn-primary" id="spotifySyncBtn">${escapeHtml(t('spotify.syncBtn'))}</button>
-        </div>
-        <div class="sp-tool">
-          <h3 class="sp-card-title">${escapeHtml(t('spotify.thumbsTitle'))}${badge}</h3>
-          <p class="muted small">${escapeHtml(t('spotify.thumbsDesc'))}</p>
-        </div>
+      ${usServicesCardMarkup()}
+
+      <section class="ms-service" id="msSiriusxm" aria-labelledby="msSiriusxmTitle">
+        <header class="ms-head">
+          <h3 class="ms-title" id="msSiriusxmTitle">SiriusXM</h3>
+          <p class="ms-state">${escapeHtml(t('musicServices.siriusxm.state'))}</p>
+        </header>
+        <p class="ms-note">${escapeHtml(t('musicServices.siriusxm.why'))} <a href="#" id="siriusxmVoteLink">${escapeHtml(t('musicServices.siriusxm.vote'))}</a></p>
       </section>
-
-      <details class="sp-details">
-        <summary>${escapeHtml(t('spotify.worksTitle'))}</summary>
-        <ul class="spotify-status">
-          <li>${escapeHtml(t('spotify.works1'))}</li>
-          <li>${escapeHtml(t('spotify.works2'))}</li>
-          <li>${escapeHtml(t('spotify.works3'))}</li>
-          <li>${escapeHtml(t('spotify.works4'))}</li>
-        </ul>
-      </details>
-      <details class="sp-details">
-        <summary>${escapeHtml(t('spotify.notesTitle'))}</summary>
-        <ul class="spotify-status">
-          <li>${escapeHtml(t('spotify.limit1'))}</li>
-          <li>${escapeHtml(t('spotify.limit2'))}</li>
-          <li>${escapeHtml(t('spotify.limit3'))}</li>
-        </ul>
-      </details>
-
-      <p class="muted small sp-foot">${escapeHtml(t('spotify.nativeNote'))}</p>
-      <p class="sp-foot sp-feedback">${escapeHtml(t('spotify.feedbackNote'))} <a href="#" id="spotifyIssueLink">${escapeHtml(t('spotify.issueLink'))}</a></p>
     </div>
   `;
   const sync = $('spotifySyncBtn');
@@ -163,10 +189,74 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
     e.preventDefault();
     try { BrowserOpenURL('https://github.com/JRpersonal/streborn/issues/new?template=bug_report.yml'); } catch {}
   };
+  const vote = $('siriusxmVoteLink');
+  if (vote) vote.onclick = (e) => {
+    e.preventDefault();
+    try { BrowserOpenURL(SIRIUSXM_VOTE_URL); } catch {}
+  };
   refreshQualityList();
-  if (shell2Mounted()) renderSpotifyUi2(deps);
+  if (shell2Mounted()) renderSpotifyUi2(ui2Deps());
   syncButtonUi2();
+  refreshServiceStates();
+}
+
+// ui2Deps are the view's deps for the UI 2.0 cards, plus the hook that puts
+// the selected speaker's Spotify login into the Spotify heading whenever the
+// accounts list was read.
+function ui2Deps() {
+  return { ...deps, onAccounts: spotifyStateFromRows };
+}
+
+// refreshServiceStates reads what the per-speaker sections show for the
+// selected speaker: its Spotify login (the classic layout reads it here; the
+// preview's accounts list brings it), Deezer, Pandora & iHeartRadio.
+function refreshServiceStates() {
+  if (!shell2Mounted()) refreshSpotifyState();
+  else spotifyStateFromRows(accountRowsNow());
   renderDeezerCard().catch(() => {});
+  fillUSServices().catch(() => {});
+}
+
+// musicServicesFollowPick is called when a speaker is chosen in the UI 2.0
+// sidebar while this view is open: the sections that are about one speaker
+// follow it.
+export function musicServicesFollowPick() {
+  if (state.view !== 'spotify' || !$('msSpotify')) return;
+  refreshServiceStates();
+}
+
+function setSpotifyState(text) {
+  const el = $('msSpotifyState');
+  if (el) el.textContent = text;
+}
+
+// spotifyStateFromRows names the selected speaker's Spotify login from the
+// preview's accounts list. null: the list is still being read.
+function spotifyStateFromRows(rows) {
+  const box = state.currentBox;
+  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); return; }
+  if (!rows) return;
+  const row = rows.find((r) => r.host === box.host && (!r.port || !box.port || r.port === box.port)) || null;
+  setSpotifyState(spotifyStateLine(row, box, t));
+}
+
+// refreshSpotifyState asks the selected speaker for its Spotify login, the
+// same /spotify/info read the preview's accounts list makes, for the classic
+// layout's Spotify heading. An offline speaker is not asked.
+let spotifyStateGen = 0;
+async function refreshSpotifyState() {
+  const box = state.currentBox;
+  const mine = ++spotifyStateGen;
+  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); return; }
+  const live = (state.boxes || []).find((x) => x && x.host === box.host && x.port === box.port);
+  const offline = !!(live && live.offline);
+  let reply = null;
+  if (!offline) {
+    try { reply = await SpotifyNowPlaying(box.host, box.port); } catch { reply = null; }
+  }
+  if (mine !== spotifyStateGen) return;
+  const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '');
+  setSpotifyState(spotifyStateLine(row, box, t));
 }
 
 // syncStatusLine is the preview's line under the copy-login button (role=

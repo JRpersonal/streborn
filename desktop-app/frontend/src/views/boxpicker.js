@@ -58,6 +58,7 @@ import {
   updatePandoraModeBtn,
 } from './music/index.js';
 import { recentFollowsShellPick } from './recent.js';
+import { musicServicesFollowPick } from './spotify.js';
 import { loadBoxSettings } from './settings.js';
 import { installRunActive, renderSetupTargetPicker } from './setup.js';
 
@@ -759,6 +760,10 @@ export async function pickBoxFromShell(box) {
     libraryFollowSpeaker();
   } else if (view === 'recent') {
     recentFollowsShellPick();
+  } else if (view === 'spotify') {
+    // Deezer, Pandora & iHeartRadio and the Spotify heading are about the
+    // speaker you control.
+    musicServicesFollowPick();
   }
 }
 

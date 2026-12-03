@@ -1527,6 +1527,32 @@ html.app-background.ui2 #view-library .lib2-track.is-now .lib2-icon::after { ani
 .sp-details .spotify-status { margin: 2px 0 12px; }
 .sp-foot { color: var(--c-text-2); font-size: 13px; line-height: 1.5; margin: 0; }
 .sp-feedback { margin-top: 2px; }
+
+/* Music services (the tab once called "Spotify & Deezer"): one section per
+   service. A section opens with the service's name and one line on where it
+   stands on the selected speaker; only that service's cards sit under it. A
+   rule above each section is the boundary between two services. Pandora &
+   iHeartRadio fold (a <details>), its summary is the same heading. */
+.music-services { gap: 28px; }
+.ms-service { display: flex; flex-direction: column; gap: 12px; margin: 0; padding-top: 22px; border-top: 1px solid var(--c-border); }
+.spotify-hero + .ms-service { padding-top: 0; border-top: 0; }
+details.ms-service { display: block; }
+.ms-head { display: block; margin: 0; }
+.ms-title { margin: 0; font-size: 20px; line-height: 1.25; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ms-state { margin: 3px 0 0; color: var(--c-text-2); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.ms-note { margin: 0; color: var(--c-text-2); font-size: 14px; line-height: 1.5; }
+.ms-fold > summary { cursor: pointer; list-style: none; position: relative; padding-left: 22px; }
+.ms-fold > summary::-webkit-details-marker { display: none; }
+/* The fold's marker: a small triangle beside the name, pointing down when open. */
+.ms-fold > summary::before {
+  content: ''; position: absolute; left: 3px; top: 7px;
+  border-style: solid; border-width: 6px 0 6px 9px; border-color: transparent transparent transparent var(--c-text-2);
+  transition: transform .12s ease;
+}
+.ms-fold[open] > summary::before { transform: rotate(90deg); }
+.ms-fold > summary:focus-visible { outline-offset: 4px !important; }
+.ms-fold > .ms-body { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .ms-fold > summary::before { transition: none; } }
 .alpha-checklist li { margin: 6px 0; }
 
 /* Spotify per-speaker streaming quality (#728) */

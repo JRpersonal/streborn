@@ -1,11 +1,12 @@
 // Pandora and iHeartRadio: the music services the speaker firmware plays by
 // itself (docs/streaming/us-services.md). The agent's GET /api/us-services
-// answer is turned into what the settings card and the Find tab show. Pure
-// functions only, so the rules are unit-tested (usservices.test.js).
+// answer is turned into what the Pandora & iHeartRadio section of Music
+// services (views/usservicescard.js) and the Find tab show. Pure functions
+// only, so the rules are unit-tested (usservices.test.js).
 
-// The two services, in the order the settings card lists them. `key` is the
-// name the Go bindings take, `type` the firmware's source enum. Brand names,
-// so the label is the same in every language.
+// The two services, in the order the Music services section lists them. `key`
+// is the name the Go bindings take, `type` the firmware's source enum. Brand
+// names, so the label is the same in every language.
 export const US_SERVICES = [
   { key: 'pandora', type: 'PANDORA', label: 'Pandora', experimental: false },
   { key: 'iheart', type: 'IHEART', label: 'iHeartRadio', experimental: true },
@@ -100,7 +101,7 @@ export function pandoraFindVisible(status) {
 //                  answering (#1763)
 //   'hidden'       anything else (no account, the service off, no answer, or a
 //                  'stale' account from before STR, which needs a new sign-in
-//                  in Speaker settings rather than patience)
+//                  under Music services rather than patience)
 export function pandoraFindMode(status) {
   const st = usServiceState(status, 'PANDORA').state;
   if (st === 'ready') return 'ready';

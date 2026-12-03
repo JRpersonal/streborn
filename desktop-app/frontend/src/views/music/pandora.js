@@ -216,7 +216,7 @@ export function mountPandora() {
     }
     return open();
   };
-  // The settings card links or unlinks an account (or flips the opt-in): ask the
-  // speaker again instead of waiting for the cache to run out.
+  // The Music services section links or unlinks an account (or flips the
+  // opt-in): ask the speaker again instead of waiting for the cache to run out.
   document.addEventListener('str:usservices-changed', () => { updatePandoraModeBtn(true); });
 }

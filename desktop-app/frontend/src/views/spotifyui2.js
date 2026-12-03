@@ -1,6 +1,7 @@
 // views/spotifyui2.js: the UI 2.0 preview's part of the Spotify view (#1286).
 //
-// Two cards on top of the Spotify view, drawn only while the preview shell is
+// Two cards at the top of the Spotify section of the Music services view
+// (spotify.js), drawn only while the preview shell is
 // mounted (spotify.js asks shell2Mounted() before it calls in here), so the
 // current layout never sees them:
 //
@@ -153,16 +154,16 @@ function kindLabel(kind) {
 }
 
 function keysHTML(m) {
-  const title = `<h3 class="sp2-title" id="sp2KeysTitle">${escapeHtml(m.box ? t('ui2.spotify.keysTitle', { name: m.name }) : t('ui2.spotify.keysTitleNoSpeaker'))}</h3>`;
+  const title = `<h4 class="sp2-title" id="sp2KeysTitle">${escapeHtml(m.box ? t('ui2.spotify.keysTitle', { name: m.name }) : t('ui2.spotify.keysTitleNoSpeaker'))}</h4>`;
   if (!m.box) {
     // Phase 5: no speaker yet (Add speaker), or speakers but none chosen.
     const has = strBoxes(state.boxes).some((b) => b.host);
     const st = listStateNow();
     const stock = (state.boxes || []).some((b) => b && b.kind === 'stock');
     let card;
-    if (has) card = noSpeakersState('noneChosen', { id: 'sp2KeysState', body: t('ui2.spotify.noSpeaker'), level: 4 });
-    else if (stock) card = noSpeakersState('none', { id: 'sp2KeysState', title: t('ui2.state.noStrTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 4 });
-    else card = noSpeakersState(st.phase, { id: 'sp2KeysState', error: st.error, actions: ['add'], level: 4 });
+    if (has) card = noSpeakersState('noneChosen', { id: 'sp2KeysState', body: t('ui2.spotify.noSpeaker'), level: 5 });
+    else if (stock) card = noSpeakersState('none', { id: 'sp2KeysState', title: t('ui2.state.noStrTitle'), body: t('speaker.stockTooltip'), actions: ['setup'], level: 5 });
+    else card = noSpeakersState(st.phase, { id: 'sp2KeysState', error: st.error, actions: ['add'], level: 5 });
     return `${title}${card}`;
   }
   if (!m.now.playing) {
@@ -452,7 +453,7 @@ function paintAccounts() {
     // Phase 5: without a speaker with STR there is no login to show.
     const any = (state.boxes || []).some((b) => b && b.host);
     list = noSpeakersState(any ? 'none' : listStateNow().phase, {
-      id: 'sp2AcctState', title: any ? t('ui2.state.noStrTitle') : '', body: t('ui2.spotify.acct.noSpeakers'), actions: ['add'], level: 4,
+      id: 'sp2AcctState', title: any ? t('ui2.state.noStrTitle') : '', body: t('ui2.spotify.acct.noSpeakers'), actions: ['add'], level: 5,
     });
   } else {
     list = `<ul class="sp2-acct-list">${rows.map((r) => {
@@ -487,7 +488,7 @@ function paintAccounts() {
   root.setAttribute('aria-busy', accounts.busy ? 'true' : 'false');
   root.innerHTML = `
     <div class="sp2-head">
-      <h3 class="sp2-title" id="sp2AcctTitle">${escapeHtml(t('ui2.spotify.acct.title'))}</h3>
+      <h4 class="sp2-title" id="sp2AcctTitle">${escapeHtml(t('ui2.spotify.acct.title'))}</h4>
       <button type="button" class="u-btn u-btn--secondary" id="sp2AcctRefresh"${accounts.busy ? ' aria-disabled="true"' : ''}>${escapeHtml(accounts.busy ? t('ui2.spotify.acct.checkingShort') : t('ui2.spotify.acct.refresh'))}</button>
     </div>
     <p class="sp2-text sp2-muted">${escapeHtml(t('ui2.spotify.acct.intro'))}</p>
@@ -507,4 +508,13 @@ function paintAccounts() {
   root.querySelectorAll('.sp2-acct-open').forEach((b) => {
     b.addEventListener('click', () => openSpeakers('speaker', { host: b.dataset.host, tab: 'overview' }));
   });
+  // The Spotify heading of the Music services view names the selected
+  // speaker's login from the same list (spotify.js spotifyStateFromRows).
+  if (rows && typeof deps.onAccounts === 'function') deps.onAccounts(rows);
+}
+
+// accountRowsNow is the accounts list as last read, null before the first
+// answer.
+export function accountRowsNow() {
+  return accounts.rows;
 }
