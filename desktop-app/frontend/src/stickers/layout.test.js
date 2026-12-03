@@ -13,6 +13,7 @@ import {
   PAGE,
   REMOTE,
   REMOTE_GRIDS,
+  REMOTES_PER_ROW,
   REMOTE_SIZE_MAX,
   REMOTE_SIZE_MIN,
   REMOTE_TWO_COLUMNS_GAIN,
@@ -44,6 +45,12 @@ const lay = (speakers) => layoutStickers(speakers, { measure, texts });
 // Most checks are about a speaker's own sticker and leave those out.
 const own = (page) => page.pieces.filter((p) => p.part !== 'remote');
 const parts = (page, i) => own(page).filter((p) => p.speaker === i).map((p) => p.part);
+// The scissors of the speakers' own stickers: those above the remote rows.
+const ownScissors = (page) => {
+  const rs = page.pieces.filter((p) => p.part === 'remote');
+  const top = rs.length ? Math.min(...rs.map((p) => p.y)) - BLEED - 2 * SCISSORS_HALF : Infinity;
+  return page.scissors.filter((s) => s.y < top - 1e-6);
+};
 
 describe('model to sticker', () => {
   it('maps each model to its layout', () => {
@@ -218,8 +225,8 @@ describe('ST20 pairing', () => {
     expect(b.y).toBeCloseTo(a.y + a.h, 5);
     expect(b.x).toBeCloseTo(a.x, 5);
     // One cut separates them, and it is marked.
-    expect(page.scissors).toHaveLength(1);
-    expect(page.scissors[0].y).toBeCloseTo(b.y, 5);
+    expect(ownScissors(page)).toHaveLength(1);
+    expect(ownScissors(page)[0].y).toBeCloseTo(b.y, 5);
   });
 
   it('pairs two ST30 stickers by their real height, the cut at the shared edge', () => {
@@ -229,8 +236,8 @@ describe('ST20 pairing', () => {
     expect(a.h).toBeCloseTo(404 / 6, 9);
     expect(b.y).toBeCloseTo(a.y + a.h, 9);
     expect(b.x).toBeCloseTo(a.x, 9);
-    expect(page.scissors).toHaveLength(1);
-    expect(page.scissors[0].y).toBeCloseTo(a.y + a.h, 9);
+    expect(ownScissors(page)).toHaveLength(1);
+    expect(ownScissors(page)[0].y).toBeCloseTo(a.y + a.h, 9);
   });
 
   it('pairs an ST30 only with an ST30, and nothing overlaps', () => {
@@ -789,7 +796,9 @@ describe('home screen steps', () => {
 
   it('adds nothing when the steps are not given', () => {
     for (const page of lay(many(3, 'SoundTouch 20')).pages) expect(page.guide).toEqual([]);
-    expect(lay(many(3, 'SoundTouch 20')).pages.length).toBe(withSteps(many(3, 'SoundTouch 20')).pages.length);
+    // Two speakers leave room for the steps under the control line, so the
+    // steps take no page of their own there.
+    expect(lay(many(2, 'SoundTouch 20')).pages.length).toBe(withSteps(many(2, 'SoundTouch 20')).pages.length);
     const empty = layoutStickers(many(2, 'SoundTouch 10'), { measure, texts: { ...texts, homeScreen: { ios: [], android: [''] } } });
     for (const page of empty.pages) expect(page.guide).toEqual([]);
     expect(withSteps([]).pages).toEqual([]);
@@ -1007,13 +1016,13 @@ describe('the remote sticker', () => {
         for (const o of others) expect(r.y - BLEED).toBeGreaterThan(o.y + o.h + BLEED);
         expect(page.control.y).toBeGreaterThan(r.y + r.h + BLEED);
       }
-      // Bleeds never touch: every remote is cut on its own.
+      // No two overlap.
       for (let i = 0; i < rs.length; i++) {
         for (let j = i + 1; j < rs.length; j++) {
           const a = rs[i], b = rs[j];
           const apartX = Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);
           const apartY = Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h);
-          expect(Math.max(apartX, apartY)).toBeGreaterThanOrEqual(2 * BLEED);
+          expect(Math.max(apartX, apartY)).toBeGreaterThanOrEqual(-1e-9);
         }
       }
     }
@@ -1021,6 +1030,144 @@ describe('the remote sticker', () => {
     const rows = new Map();
     for (const r of remotes) rows.set(Math.round(r.y * 1000), (rows.get(Math.round(r.y * 1000)) || 0) + 1);
     expect(Math.max(...rows.values())).toBe(4);
+    expect(REMOTES_PER_ROW).toBe(4);
+  });
+
+  describe('edge to edge', () => {
+    const near = (a, b) => Math.abs(a - b) < 1e-6;
+    const sheet = (n, housing = (i) => (i % 2 ? 'dark' : 'white')) => layoutStickers(
+      Array.from({ length: n }, (_, i) => remoteSpeaker(`Room ${i + 1}`, 'SoundTouch 10', KEYS, housing(i))),
+      { measure, texts: { ...texts, remote: 'Remote' } },
+    ).pages;
+    const remotePage = (pages) => pages.find((pg) => pg.pieces.some((p) => p.part === 'remote'));
+    // The remote stickers of one page by row, top to bottom, each left to right.
+    const rowsOf = (page) => {
+      const by = new Map();
+      for (const r of page.pieces.filter((p) => p.part === 'remote')) {
+        const k = Math.round(r.y * 1000);
+        by.set(k, [...(by.get(k) || []), r]);
+      }
+      return [...by.keys()].sort((a, b) => a - b).map((k) => by.get(k).sort((a, b) => a.x - b.x));
+    };
+
+    it('sets the stickers of a row edge to edge: neighbours share one cut line, no gap and no overlap', () => {
+      const [row] = rowsOf(remotePage(sheet(4)));
+      expect(row).toHaveLength(4);
+      for (let i = 1; i < row.length; i++) {
+        expect(row[i].x).toBeCloseTo(row[i - 1].x + row[i - 1].w, 9);
+        expect(row[i].y).toBeCloseTo(row[i - 1].y, 9);
+      }
+      // The strip is four stickers wide and one tall, with its bleed inside the area.
+      expect(row[3].x + row[3].w - row[0].x).toBeCloseTo(4 * REMOTE.w, 9);
+      expect(row[0].x - BLEED).toBeGreaterThanOrEqual(AREA.x - 1e-9);
+      expect(row[3].x + row[3].w + BLEED).toBeLessThanOrEqual(AREA.x + AREA.w + 1e-9);
+    });
+
+    it('wraps to a new row under a full one, edge to edge and lined up in columns', () => {
+      const rows = rowsOf(remotePage(sheet(6)));
+      expect(rows.map((r) => r.length)).toEqual([4, 2]);
+      for (let j = 0; j < rows[1].length; j++) {
+        expect(rows[1][j].x).toBeCloseTo(rows[0][j].x, 9);
+        expect(rows[1][j].y).toBeCloseTo(rows[0][j].y + REMOTE.h, 9);
+      }
+      // In order: the first row holds speakers 0 to 3, the second 4 and 5.
+      expect(rows.flat().map((p) => p.speaker)).toEqual([0, 1, 2, 3, 4, 5]);
+    });
+
+    it('starts a new page with a fresh row when the next row does not fit, everything inside the area', () => {
+      const pages = sheet(20);
+      expect(pages.length).toBeGreaterThan(1);
+      const all = pages.flatMap((pg) => pg.pieces.filter((p) => p.part === 'remote'));
+      expect(all.map((p) => p.speaker)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+      for (const page of pages) {
+        const rows = rowsOf(page);
+        for (let r = 1; r < rows.length; r++) expect(rows[r][0].y).toBeCloseTo(rows[r - 1][0].y + REMOTE.h, 9);
+        for (const p of page.pieces) {
+          expect(p.x - BLEED).toBeGreaterThanOrEqual(AREA.x - 1e-9);
+          expect(p.y - BLEED).toBeGreaterThanOrEqual(AREA.y - 1e-9);
+          expect(p.x + p.w + BLEED).toBeLessThanOrEqual(AREA.x + AREA.w + 1e-9);
+          expect(p.y + p.h + BLEED).toBeLessThanOrEqual(AREA.y + AREA.h + 1e-9);
+        }
+        for (const s of page.scissors) {
+          expect(s.x - SCISSORS_HALF).toBeGreaterThanOrEqual(AREA.x - 1e-9);
+          expect(s.y - SCISSORS_HALF).toBeGreaterThanOrEqual(AREA.y - 1e-9);
+          expect(s.x + SCISSORS_HALF).toBeLessThanOrEqual(AREA.x + AREA.w + 1e-9);
+          expect(s.y + SCISSORS_HALF).toBeLessThanOrEqual(AREA.y + AREA.h + 1e-9);
+        }
+        expect(page.control.y).toBeGreaterThan(Math.max(...page.pieces.map((p) => p.y + p.h + BLEED)));
+      }
+    });
+
+    it('draws every cut line once: a shared edge belongs to the sticker left of it or above it', () => {
+      for (const page of [...sheet(6), ...sheet(20)]) {
+        const rs = page.pieces.filter((p) => p.part === 'remote');
+        // Every cut line on the page, in page coordinates, as a key.
+        const seen = new Map();
+        for (const p of rs) {
+          expect(p.cuts).toBeTruthy();
+          for (const [x1, y1, x2, y2] of p.cuts) {
+            const k = [p.x + Math.min(x1, x2), p.y + Math.min(y1, y2), p.x + Math.max(x1, x2), p.y + Math.max(y1, y2)].map((v) => Math.round(v * 1000)).join(',');
+            seen.set(k, (seen.get(k) || 0) + 1);
+          }
+        }
+        expect([...seen.values()].every((n) => n === 1)).toBe(true);
+        // And every edge of every sticker is cut: four per sticker, less the shared ones.
+        const shared = rs.reduce((n, p) => n
+          + rs.filter((q) => (near(q.x, p.x + p.w) && near(q.y, p.y)) || (near(q.y, p.y + p.h) && near(q.x, p.x))).length, 0);
+        expect(seen.size).toBe(4 * rs.length - shared);
+      }
+    });
+
+    it('lets each sticker keep its own colour up to the shared cut line', () => {
+      const [row] = rowsOf(remotePage(sheet(2)));
+      // White beside dark: their fills meet exactly at the cut, the outline.
+      expect(row[0].pal.paper).not.toBe(row[1].pal.paper);
+      expect(Math.max(...row[0].outline.map(([x]) => x)) + row[0].x).toBeCloseTo(row[1].x, 9);
+      expect(Math.min(...row[1].outline.map(([x]) => x))).toBe(0);
+      // Their bleeds stop at that cut, also above and below the strip, and
+      // run past every edge without a neighbour.
+      expect(row[0].bleed).toEqual([-BLEED, -BLEED, REMOTE.w, REMOTE.h + BLEED]);
+      expect(row[1].bleed).toEqual([0, -BLEED, REMOTE.w + BLEED, REMOTE.h + BLEED]);
+    });
+
+    it('keeps the colours apart at the corners of a short second row', () => {
+      const rows = rowsOf(remotePage(sheet(6)));
+      // Above a sticker of the second row the bleed stops; beside the last one
+      // it runs on, and the first row's bleed runs down only where nothing is below.
+      expect(rows[0][0].bleed[3]).toBe(REMOTE.h);
+      expect(rows[0][2].bleed[3]).toBe(REMOTE.h + BLEED);
+      expect(rows[1][0].bleed[1]).toBe(0);
+      expect(rows[1][1].bleed).toEqual([0, 0, REMOTE.w + BLEED, REMOTE.h + BLEED]);
+      // No bleed reaches under another sticker, so nothing of one colour lies
+      // under the next sticker's edge.
+      const all = rows.flat();
+      for (const p of all) {
+        const a = [p.x + p.bleed[0], p.y + p.bleed[1], p.x + p.bleed[2], p.y + p.bleed[3]];
+        for (const q of all.filter((o) => o !== p)) {
+          const w = Math.min(a[2], q.x + q.w) - Math.max(a[0], q.x);
+          const h = Math.min(a[3], q.y + q.h) - Math.max(a[1], q.y);
+          expect(w > 1e-6 && h > 1e-6).toBe(false);
+        }
+      }
+    });
+
+    it('marks each shared cut with scissors: above the block for the short cuts, left of it between rows', () => {
+      const page = remotePage(sheet(6));
+      const rows = rowsOf(page);
+      const top = rows[0][0].y;
+      const left = rows[0][0].x;
+      const down = page.scissors.filter((s) => s.rot === 90 && s.y > top - 10);
+      expect(down.map((s) => s.x).sort((a, b) => a - b)).toEqual(rows[0].slice(1).map((p) => p.x));
+      // Outside the bleed, so a cut a little off never shows them.
+      for (const s of down) expect(s.y + SCISSORS_HALF).toBeLessThanOrEqual(top - BLEED + 1e-9);
+      const across = page.scissors.filter((s) => s.rot === 0 && s.y > top - 10);
+      expect(across).toHaveLength(1);
+      expect(across[0].y).toBeCloseTo(rows[1][0].y, 9);
+      expect(across[0].x + SCISSORS_HALF).toBeLessThan(left - BLEED);
+      // One sticker has nothing to share and gets no scissors.
+      const single = sheet(1)[0];
+      expect(ownScissors(single)).toEqual(single.scissors);
+    });
   });
 
   it('prints at exactly 40 x 75 mm from a 100 % print of the PDF', () => {
