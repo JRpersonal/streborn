@@ -65,6 +65,8 @@ export function roomItems(boxes, ctx = {}) {
       out.push({
         ...rowOf(rec.pick, tile, named || rec.members.map((m) => label(ctx, m)).join(' + '), ctx, rec.members.map((m) => m.host)),
         kind: 'pair',
+        // Both halves' shapes, side by side left of the pair's name.
+        models: rec.members.map((m) => m.model || ''),
         // The half that owns the pair's transport. With it offline the row
         // picks the other half, which must never get the pair's Play/Pause
         // (sessionplay.js rowTransport).
@@ -92,6 +94,9 @@ function rowOf(box, tile, name, ctx, hosts) {
     // still cannot join a group.
     inPair: !!tile.inStereoPair,
     model: box.model && box.model !== 'SoundTouch' ? box.model : '',
+    // The shape(s) drawn left of the name (speakericon.js): one model, or a
+    // pair's two.
+    models: [box.model || ''],
     pill: speakerPillKind(tile),
     chips: speakerChipKinds(tile),
     isCurrent: tile.isCurrent && !tile.stock,

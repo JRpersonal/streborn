@@ -999,6 +999,30 @@ body {
    already-muted colour, and in the light theme that produced #999a9f on the
    #f5f5f6 tile, a 2.6:1 contrast the reporter could not read (#692). */
 .box-btn small { display: block; color: var(--c-muted); font-size: 10px; }
+/* The speaker's shape left of its name (speakericon.js), in the classic
+   picker, the multi-room cards and the UI 2.0 sidebar. A fixed slot as wide
+   as the widest drawing (the SoundTouch 30), the drawing centred in it, so
+   the names in a list start in one column whatever the model, a stereo pair
+   of two SoundTouch 10s included. The drawings stand on one baseline. Stroke
+   is currentColor: it follows the row's colour. */
+.spk-icons {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  min-width: 28px;
+  height: 18px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+.spk-icons .spk-ico { display: block; flex: none; }
+/* The classic picker's tile has a 12 px line: the drawing may stand out of it
+   rather than make every tile taller. */
+.box-btn .spk-icons { margin-block: -3px; }
+/* A model name that does not fit beside the speaker's name drops below it
+   whole, never as "SoundTouch" on one line and "30" on the next. */
+.zone-card-name .box-model { white-space: nowrap; }
 .box-edit {
   position: absolute;
   right: 6px;

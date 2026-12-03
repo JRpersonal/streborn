@@ -30,6 +30,7 @@ import { discoveryPhase, noSpeakersState } from './state.js';
 import { pausedNow, rowTransport, rowTransportLabel } from './sessionplay.js';
 import { joinReview } from './playclaim.js';
 import { labelVia } from '../boxes.js';
+import { speakerIconHTML } from '../speakericon.js';
 import { noMatchHTML } from './spksearch.js';
 
 const has = (o, k) => !!o && !!k && Object.prototype.hasOwnProperty.call(o, k);
@@ -346,7 +347,7 @@ function rowHTML(row, tabHost) {
     + ` aria-label="${escapeAttr(speakerRowLabel(row))}"`
     + (row.title ? ` title="${escapeAttr(row.title)}"` : '')
     + '>'
-    + `<span class="ui2-spk-name">${escapeHtml(row.name)}</span>`
+    + `<span class="ui2-spk-name">${speakerIconHTML(row.models || [row.model])}${escapeHtml(row.name)}</span>`
     + (pill || chips ? `<span class="ui2-room-badges">${pill}${chips}</span>` : '')
     + '</button>';
   // The row's own Play/Pause: its own host and port, never the pick (it

@@ -144,7 +144,12 @@ async function run(page) {
     };
   });
   const big = await sideGeo();
-  check(big.whole === STR_ROWS && big.scrolling.length === 0, `all ${STR_ROWS} speakers show whole in the 1240 x 740 window, no scroll box needed (${big.whole}, ${big.scrolling.join(', ') || 'none scrolling'})`);
+  // Since the speaker icons (2026-12-03, Jens' decision) a row whose name and
+  // state word no longer fit beside the icon puts the state word under the
+  // name, so in the default window this network may need the speakers' one
+  // scroll box for its last row. Nothing else in the sidebar scrolls, and all
+  // but one speaker still show whole.
+  check(big.whole >= STR_ROWS - 1 && big.scrolling.every((c) => /\bui2-spk-scroll\b/.test(c)), `at least ${STR_ROWS - 1} of ${STR_ROWS} speakers show whole in the 1240 x 740 window, only the speakers' list may scroll (${big.whole}, ${big.scrolling.join(', ') || 'none scrolling'})`);
   check(big.noNavInSidebar, 'the sidebar holds no navigation');
   check(big.tabs.length === 7 && big.tabs.every((x) => x.inside), `every tab is on screen above the page (${big.tabs.filter((x) => !x.inside).map((x) => x.view).join(', ') || 'all'})`);
   check(big.bottomIn, 'Aa and the language stay at the foot of the sidebar');

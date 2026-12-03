@@ -6,6 +6,7 @@
 // discoverBoxes) via initMultiroomView, so it never imports back into main.js.
 
 import { state } from '../state.js';
+import { speakerIconHTML } from '../speakericon.js';
 import { up } from '../boxes.js';
 import { $, escapeHtml, escapeAttr, getBoxLabel, balanceLabel, groupFollowerNames, STEREO_ICON, GROUP_ICON } from '../utils.js';
 import { t, getLocale } from '../i18n/index.js';
@@ -482,6 +483,13 @@ export function renderMultiroom(fetchLive) {
     return `<div class="zone-live">&#9675; ${escapeHtml(t('multiroom.liveStandalone'))}</div>`;
   };
 
+  // The speaker's shape left of its name (speakericon.js); a pair's card
+  // shows both halves side by side, which says "stereo pair" on its own.
+  const pairModels = (unit) => {
+    const halves = pairMemberBoxes(pairOfBox(unit, state.zoneLive), strBoxes);
+    return halves.length >= 2 ? halves.map(x => (x.box ? x.box.model : unit.model) || '') : [unit.model, unit.model];
+  };
+
   // A live stereo pair is ONE card in the grid (memberBoxes): it joins as a
   // unit, by its pair master. Enrolling its other half on its own serves two
   // masters and plays out of sync with its own pair, and a zone stacked on
@@ -530,7 +538,7 @@ export function renderMultiroom(fetchLive) {
         const offAttrs = offline ? ` aria-disabled="true" title="${escapeAttr(offlineWhy)}"` : '';
         return `<div class="zone-card${isMaster ? ' master' : ''}${selected ? ' selected' : ''}${outdated ? ' outdated' : ''}${offline ? ' offline' : ''}${pairCard ? ' pair' : ''}" data-id="${escapeAttr(b.deviceID)}"${pairCard ? ` data-unit-name="${escapeAttr(unitLabel(b))}"` : ''} role="button" tabindex="0"${offAttrs}>
             <span class="zone-card-tick">${selected ? '&#10003;' : (isMaster ? '&#9733;' : '')}</span>
-            <div class="zone-card-name">${pairCard ? STEREO_ICON + ' ' : ''}${escapeHtml(pairCard ? unitLabel(b) : zoneLabel(b))} ${model}</div>
+            <div class="zone-card-name">${speakerIconHTML(pairCard ? pairModels(b) : b.model)}${escapeHtml(pairCard ? unitLabel(b) : zoneLabel(b))} ${model}</div>
             <small class="zone-card-host">${escapeHtml(b.host)}</small>
             ${liveLine(b)}
             <div class="zone-card-foot">${foot}${upd}</div>
