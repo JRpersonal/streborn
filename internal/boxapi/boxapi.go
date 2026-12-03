@@ -994,11 +994,19 @@ func (c *Client) SiteSurvey(ctx context.Context) ([]string, error) {
 	if err := xml.Unmarshal(ensureUTF8(body), &raw); err != nil {
 		return nil, err
 	}
+	// The survey lists one item per access point, not per network: a mesh
+	// system, a repeater or a router sending the same name on 2.4 and 5 GHz
+	// shows up two or three times (issue #2238). The user picks a network by
+	// name, so keep each name once, in the order the speaker reported it.
 	out := make([]string, 0, len(raw.Items))
+	seen := make(map[string]bool, len(raw.Items))
 	for _, it := range raw.Items {
-		if s := strings.TrimSpace(it.SSID); s != "" {
-			out = append(out, s)
+		s := strings.TrimSpace(it.SSID)
+		if s == "" || seen[s] {
+			continue
 		}
+		seen[s] = true
+		out = append(out, s)
 	}
 	return out, nil
 }
