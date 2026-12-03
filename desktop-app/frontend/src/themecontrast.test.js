@@ -187,8 +187,8 @@ describe('caution button (.btn-warning) label contrast', () => {
 describe('custom properties in style.css', () => {
   const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const defined = new Set([...body.matchAll(/--([a-z0-9-]+)\s*:/g)].map((m) => m[1]));
-  // Set per element by views/music/presettiles.js for the scrolling track line.
-  const SET_BY_SCRIPT = new Set(['track-dur', 'track-scroll']);
+  // Set per element by marquee.js for the scrolling track line.
+  const SET_BY_SCRIPT = new Set(['track-dur', 'track-scroll', 'track-delay', 'track-ease']);
 
   it('every var() names a property the stylesheet defines', () => {
     const unknown = new Set();
