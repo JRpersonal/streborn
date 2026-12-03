@@ -27,6 +27,7 @@ import { shell2Mounted, shellOfflinePick } from '../shell2/mount.js';
 import { closeKeyCopyReview } from '../shell2/keycopyreview.js';
 import { allowsInstallAgain, checkResultHTML, runSpeakerChecks } from '../speakercheck.js';
 import { canRemoveFromList, removeOutcomeText } from '../speakerremove.js';
+import { speakerIconHTML } from '../speakericon.js';
 import { speakerTileState } from '../speakertile.js';
 import { loadLastBox, saveLastBox, state } from '../state.js';
 import { pairDisplayName } from '../stereoNames.js';
@@ -388,7 +389,7 @@ export function renderBoxSelect() {
       const stockTitle = off ? offTitle
         : tile.updateRunning ? t('speaker.updateRunningHint')
           : t(finishing ? 'speaker.updateFinishingTooltip' : gone ? 'speaker.strNotRunningTooltip' : 'speaker.stockTooltip');
-      return withRemove(`<span class="box-btn${stockCls}${offCls}${rmCls}" data-host="${b.host}" data-port="${b.port}" data-stock="1"${off ? ' data-offline="1"' : ''} role="button" tabindex="0" title="${escapeAttr(stockTitle)}">${offMark}${escapeHtml(label)}${model} <small>${b.host}</small>${badge}</span>`);
+      return withRemove(`<span class="box-btn${stockCls}${offCls}${rmCls}" data-host="${b.host}" data-port="${b.port}" data-stock="1"${off ? ' data-offline="1"' : ''} role="button" tabindex="0" title="${escapeAttr(stockTitle)}">${offMark}${speakerIconHTML(b.model)}${escapeHtml(label)}${model} <small>${b.host}</small>${badge}</span>`);
     }
     // An offline tile keeps showing the last CONFIRMED self-report, marked
     // stale: a fresh-looking version on an unreachable box is how #775's
@@ -423,7 +424,7 @@ export function renderBoxSelect() {
     const noNetChip = tile.noInternet
       ? `<span class="box-nointernet-chip" title="${escapeAttr(noInternetText(t))}">${escapeHtml(t('speaker.noInternetChip'))}</span>`
       : '';
-    return withRemove(`<span class="box-btn${active}${updCls}${playingNow ? ' playing-now' : ''}${offCls}${rmCls}" data-host="${b.host}" data-port="${b.port}"${offAttr} role="button" tabindex="0">${groupMark}${offMark}${playMark}${escapeHtml(label)}${model} <small>${b.host}</small>${ver}${updRunning}${updDot}${noNetChip}<span class="box-edit" data-host="${b.host}" data-port="${b.port}" title="${escapeAttr(t('speaker.editTitle'))}">&#9881;</span></span>`);
+    return withRemove(`<span class="box-btn${active}${updCls}${playingNow ? ' playing-now' : ''}${offCls}${rmCls}" data-host="${b.host}" data-port="${b.port}"${offAttr} role="button" tabindex="0">${groupMark}${offMark}${playMark}${speakerIconHTML(b.model)}${escapeHtml(label)}${model} <small>${b.host}</small>${ver}${updRunning}${updDot}${noNetChip}<span class="box-edit" data-host="${b.host}" data-port="${b.port}" title="${escapeAttr(t('speaker.editTitle'))}">&#9881;</span></span>`);
   };
   // "Add by IP" tile, always available once at least one speaker is listed.
   // On a routed network mDNS and the local /24 scan find only the speakers on

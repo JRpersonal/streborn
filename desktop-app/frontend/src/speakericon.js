@@ -1,0 +1,92 @@
+// speakericon.js: a small outline of the speaker's own shape, drawn left of its
+// name, so a speaker is found by how it looks as well as by what it is called.
+//
+// Five drawings, all our own and all plain outlines (no logo, nothing traced
+// from a product photo): the SoundTouch 10 as a small rounded box, the 20 as a
+// wide low box, the 30 as the same width and clearly taller, the Portable with
+// its carry handle, and one plain speaker for everything else (Wave, the
+// soundbars such as the SoundTouch 300, SA-5, a model not known here).
+//
+// Which drawing a model gets is the sticker sheet's own answer (stickerKind),
+// so the two never disagree about what a model is.
+//
+// Every drawing shares one 24-unit height and stands on the same baseline, so
+// next to each other their sizes compare: the 20 is a low box on the shelf,
+// the 30 a tall one. The stroke is currentColor, so an icon follows the
+// theme and the row's selected, hover and offline colours. Decorative only:
+// aria-hidden, the speaker's name stays its accessible label.
+//
+// Pure: model strings in, markup out.
+
+import { stickerKind } from './stickers/layout.js';
+
+export const SPEAKER_ICON_KINDS = ['st10', 'st20', 'st30', 'portable', 'plain'];
+
+// The drawn height in px; the width follows each drawing's own proportions.
+export const SPEAKER_ICON_PX = 18;
+const UNITS = 24;
+
+// Width in viewBox units, and the outline. Bottoms sit at y = 22.5.
+const SHAPES = {
+  st10: {
+    w: 17,
+    body: '<rect x="2" y="6.5" width="13" height="16" rx="4"/>'
+      + '<path d="M6 10.5h5"/>',
+  },
+  st20: {
+    w: 30,
+    body: '<rect x="1.5" y="11" width="27" height="11.5" rx="3"/>'
+      + '<path d="M12 14.5h6"/>',
+  },
+  st30: {
+    w: 34,
+    body: '<rect x="1.5" y="2.5" width="31" height="20" rx="3.5"/>'
+      + '<path d="M14 6.5h6"/>',
+  },
+  portable: {
+    w: 26,
+    body: '<rect x="1.5" y="9" width="23" height="13.5" rx="3"/>'
+      + '<path d="M7.5 9V5.5a2.5 2.5 0 0 1 2.5-2.5h6a2.5 2.5 0 0 1 2.5 2.5V9"/>',
+  },
+  plain: {
+    w: 18,
+    body: '<rect x="2" y="3" width="14" height="19.5" rx="2"/>'
+      + '<circle cx="9" cy="15.5" r="3.5"/>'
+      + '<circle cx="9" cy="7.5" r="1"/>',
+  },
+};
+
+// speakerIconKind is the drawing a model gets: 'st10' | 'st20' | 'st30' |
+// 'portable' | 'plain'. Empty, generic ("SoundTouch") or unknown is 'plain'.
+export function speakerIconKind(model) {
+  return stickerKind(model);
+}
+
+// speakerIconSVG is one drawing as an inline SVG, SPEAKER_ICON_PX tall.
+export function speakerIconSVG(kind, px = SPEAKER_ICON_PX) {
+  const s = SHAPES[kind] || SHAPES.plain;
+  const k = SHAPES[kind] ? kind : 'plain';
+  const h = px;
+  const w = Math.round((s.w * px / UNITS) * 100) / 100;
+  return `<svg class="spk-ico" data-spk-icon="${k}" viewBox="0 0 ${s.w} ${UNITS}" width="${w}" height="${h}"`
+    + ' fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
+    + ` aria-hidden="true" focusable="false">${s.body}</svg>`;
+}
+
+// speakerIconsOf is the kinds a speaker, or a stereo pair, shows: one per
+// model, two for a pair. Nothing given still shows the plain speaker.
+export function speakerIconsOf(models) {
+  const list = Array.isArray(models) ? models : [models];
+  const kinds = list.map(speakerIconKind);
+  return kinds.length ? kinds : ['plain'];
+}
+
+// speakerIconHTML is the markup left of a speaker's name: the drawing of its
+// model, or both halves' drawings side by side for a stereo pair (an array of
+// two models). Decorative, so hidden from screen readers.
+export function speakerIconHTML(models) {
+  const kinds = speakerIconsOf(models);
+  return `<span class="spk-icons${kinds.length > 1 ? ' spk-icons--pair' : ''}" aria-hidden="true">`
+    + kinds.map((k) => speakerIconSVG(k)).join('')
+    + '</span>';
+}
