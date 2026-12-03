@@ -17,6 +17,8 @@
 //   2c. it only scrolls while the speaker plays: a pause parks it at once and
 //       a resume of the same title keeps it parked; a title that arrived
 //       while paused gets its loops when the music starts;
+//   2d. it moves with left in whole-pixel steps, except on a Mac, where it
+//       moves with transform and parks with no translation left over;
 //   3. the "new" dot's pulse animates only transform and opacity, which the
 //      compositor runs without repainting the page.
 
@@ -107,8 +109,18 @@ for (const ui2 of [false, true]) {
         const timing = await inner.evaluate((el) => {
           const a = el.getAnimations().find((x) => x.animationName === 'track-marquee');
           const t = a.effect.getComputedTiming();
-          return { iterations: t.iterations, loopMs: t.duration, scroll: parseFloat(el.style.getPropertyValue('--track-scroll')) };
+          const props = new Set();
+          for (const kf of a.effect.getKeyframes()) {
+            for (const k of Object.keys(kf)) {
+              if (!['offset', 'computedOffset', 'easing', 'composite'].includes(k)) props.add(k);
+            }
+          }
+          return { iterations: t.iterations, loopMs: t.duration, scroll: parseFloat(el.style.getPropertyValue('--track-scroll')), props: [...props].sort() };
         });
+        // Off a Mac the line moves with left in whole-pixel steps, never with
+        // transform (ClearType; the Mac path is pinned at the end of this file).
+        await expect(page.locator('html')).not.toHaveClass(/platform-mac/);
+        expect(timing.props).toEqual(['left']);
         expect(timing.iterations).toBe(3);
         // 2 s hold + the run at 30 px/s + 1.5 s hold.
         expect(timing.loopMs).toBeCloseTo((3.5 + timing.scroll / 30) * 1000, -2);
@@ -185,3 +197,66 @@ for (const ui2 of [false, true]) {
 
   });
 }
+
+// On a Mac the marquee moves with transform, not left (marquee.js): macOS
+// draws text without ClearType, so a transform keeps it sharp there and the
+// compositor moves it without laying the page out. The rest of this file runs
+// on the default (Windows/Linux) path; here the window says it is a Mac.
+const MAC_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+
+test.describe('on a Mac', () => {
+  test.use({
+    userAgent: MAC_UA,
+    reducedMotion: 'no-preference',
+    scenario: { bindings: { StreamTitleInfo: { value: { title: LONG_TITLE, swapped: false } } } },
+  });
+
+  test('the title scrolls with transform at the same pace, and parks at its start', async ({ app }) => {
+    const { page } = app;
+    await expect(page.locator('html')).toHaveClass(/platform-mac/);
+    const inner = page.locator('.status-bar .track-inner');
+    await expect(inner).toHaveClass(/scrolling/, { timeout: 10_000 });
+    const run = await inner.evaluate((el) => {
+      const a = el.getAnimations().find((x) => x.animationName === 'track-marquee');
+      const props = new Set();
+      for (const kf of a.effect.getKeyframes()) {
+        for (const k of Object.keys(kf)) {
+          if (!['offset', 'computedOffset', 'easing', 'composite'].includes(k)) props.add(k);
+        }
+      }
+      const t = a.effect.getComputedTiming();
+      // Half way through the first loop's run (2 s hold, then 30 px/s).
+      const scroll = parseFloat(el.style.getPropertyValue('--track-scroll'));
+      a.pause();
+      a.currentTime = 2000 + (scroll / 30) * 500;
+      const cs = getComputedStyle(el);
+      const mid = { left: cs.left, transform: cs.transform, willChange: cs.willChange };
+      a.play();
+      return { props: [...props].sort(), iterations: t.iterations, loopMs: t.duration, scroll, mid };
+    });
+    expect(run.props).toEqual(['transform']);
+    expect(run.iterations).toBe(3);
+    expect(run.loopMs).toBeCloseTo((3.5 + run.scroll / 30) * 1000, -2);
+    // Mid-run the line is translated about half its overflow, left untouched.
+    expect(run.mid.left).toBe('0px');
+    expect(run.mid.willChange).toBe('auto');
+    const tx = Number(run.mid.transform.replace(/^matrix\(/, '').split(',')[4]);
+    expect(Math.abs(tx + run.scroll / 2)).toBeLessThan(2);
+
+    // The background pause leaves no translation behind.
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect.poll(() => runningInfinite(page)).toEqual([]);
+    expect(await inner.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect.poll(() => runningInfinite(page)).toContain('track-marquee');
+
+    // After the third loop it parks at its start with "…", nothing translated.
+    await inner.evaluate((el) => el.getAnimations().find((x) => x.animationName === 'track-marquee').finish());
+    await expect(inner).toHaveClass(/parked/);
+    const parked = await inner.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { left: cs.left, transform: cs.transform, willChange: cs.willChange, ellipsis: cs.textOverflow, cut: el.scrollWidth > el.clientWidth };
+    });
+    expect(parked).toEqual({ left: '0px', transform: 'none', willChange: 'auto', ellipsis: 'ellipsis', cut: true });
+  });
+});

@@ -4,8 +4,9 @@
 // The line used to scroll forever. That cost 20-23 % of a CPU core for as long
 // as a long title played (1.4-1.8 % with the line standing still), because the
 // animation moves `left` and the page is laid out on every frame. `transform`
-// would be cheaper but leaves the moving text blurry (it is rasterised once on
-// a GPU layer), so the animation stays on `left` and simply ends instead.
+// would be cheaper but leaves the moving text blurry on Windows (it is
+// rasterised once on a GPU layer, without ClearType), so the animation stays
+// on `left` there and simply ends instead (a Mac: see below).
 //
 // After MARQUEE_LOOPS loops the line is "parked": it stands at its start and
 // cuts the rest with "…"; the full title stays in the line's tooltip. Only a
@@ -20,6 +21,15 @@
 // out on every frame, a whole-pixel one only when it moves on, which took the
 // CPU while scrolling from about 31 % to 21 % (27 % to 21 % in UI 2.0) and
 // keeps the text as crisp as before.
+//
+// On a Mac the line moves with `transform` instead (#2227). macOS draws text
+// without ClearType-style subpixel colour (greyscale since Mojave), so a
+// transform costs it no sharpness, and the compositor moves the line without
+// laying the page out at all: about 13-14 % of a core while scrolling against
+// 21 % for the whole-pixel `left` steps (headless Edge). That run is smooth,
+// not stepped. Windows and Linux keep `left`, where a transform loses
+// ClearType and the moving text goes soft. main.js marks a Mac with
+// PLATFORM_MAC_CLASS on <html>.
 //
 // The loops are counted by the browser (animation-iteration-count in
 // style.css), the end is its animationend. While the window is in the
@@ -102,9 +112,23 @@ export function marqueeTiming(overflow) {
 // `from`, then `steps` whole-pixel steps to the end of the title at `to`,
 // still again until the loop wraps. The moving segment carries its own
 // steps() timing and the holds theirs, so neither needs linear() (which some
-// webviews lack) and every engine gets the holds. It animates `left`, never
-// `transform` (see the top of this file).
-export function marqueeKeyframes({ steps, from, to }) {
+// webviews lack) and every engine gets the holds. It animates `left`, not
+// `transform` (see the top of this file), except with `transform` set (a
+// Mac): then the same holds and the same pace, but a smooth translateX run
+// (the animation's own linear timing) on the compositor. No keyframe sets
+// will-change, and once the animation is gone (parked, background, reduced
+// motion) nothing is left translated: the line stands at its start.
+export function marqueeKeyframes({ steps, from, to }, { transform = false } = {}) {
+  if (transform) {
+    return [
+      `@keyframes ${MARQUEE_ANIMATION} {`,
+      '  0% { transform: translateX(0); }',
+      `  ${from}% { transform: translateX(0); }`,
+      `  ${to}% { transform: translateX(-${steps}px); }`,
+      `  100% { transform: translateX(-${steps}px); }`,
+      '}',
+    ].join('\n');
+  }
   return [
     `@keyframes ${MARQUEE_ANIMATION} {`,
     '  0% { left: 0; animation-timing-function: linear; }',
@@ -121,6 +145,17 @@ export function marqueeKeyframes({ steps, from, to }) {
 // defined there under the same name (which only shows if this never ran).
 // There is one marquee in the app (the now-playing bar), so one rule does.
 const KEYFRAMES_ID = 'track-marquee-keyframes';
+
+// PLATFORM_MAC_CLASS on <html> says the app runs on macOS (main.js sets it
+// from views/setup/shared.js isMacOS); the marquee then moves with transform.
+export const PLATFORM_MAC_CLASS = 'platform-mac';
+
+// marqueeUsesTransform says whether this window moves the line with
+// transform (a Mac) rather than left.
+export function marqueeUsesTransform(doc = typeof document !== 'undefined' ? document : undefined) {
+  return !!(doc && doc.documentElement && doc.documentElement.classList
+    && doc.documentElement.classList.contains(PLATFORM_MAC_CLASS));
+}
 
 function installKeyframes(css) {
   if (typeof document === 'undefined' || !document.head) return;
@@ -183,7 +218,7 @@ export function runMarquee(key, box, now = clock(), playing = true) {
   }
   const rec = plan.action === 'start' ? { text, startedAt: now, parked: false } : lines.get(key);
   lines.set(key, rec);
-  installKeyframes(marqueeKeyframes(timing));
+  installKeyframes(marqueeKeyframes(timing, { transform: marqueeUsesTransform() }));
   inner.style.setProperty('--track-scroll', timing.steps + 'px');
   inner.style.setProperty('--track-dur', loopSec + 's');
   if (plan.delayMs) inner.style.setProperty('--track-delay', plan.delayMs + 'ms');

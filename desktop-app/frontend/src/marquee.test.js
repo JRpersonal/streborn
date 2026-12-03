@@ -12,11 +12,13 @@ import {
   MARQUEE_HOLD_START_S,
   MARQUEE_LOOPS,
   MARQUEE_PX_PER_S,
+  PLATFORM_MAC_CLASS,
   forgetMarquees,
   marqueeKeyframes,
   marqueePlan,
   marqueeMayRun,
   marqueeTiming,
+  marqueeUsesTransform,
   runMarquee,
 } from './marquee.js';
 
@@ -122,6 +124,59 @@ describe('marqueeKeyframes', () => {
     expect(css).not.toContain('transform');
     expect(css).not.toContain('linear(');
   });
+  it('is the same off a Mac as before the Mac path existed, byte for byte', () => {
+    const expected = [
+      '@keyframes track-marquee {',
+      '  0% { left: 0; animation-timing-function: linear; }',
+      `  ${timing.from}% { left: 0; animation-timing-function: steps(347); }`,
+      `  ${timing.to}% { left: -347px; animation-timing-function: linear; }`,
+      '  100% { left: -347px; }',
+      '}',
+    ].join('\n');
+    expect(css).toBe(expected);
+    expect(marqueeKeyframes(timing, { transform: false })).toBe(expected);
+    expect(marqueeKeyframes(timing, {})).toBe(expected);
+  });
+});
+
+describe('marqueeKeyframes on a Mac (transform)', () => {
+  const timing = marqueeTiming(347);
+  const css = marqueeKeyframes(timing, { transform: true });
+  const lines = css.split('\n');
+  const frame = (offset) => {
+    const line = lines.find((l) => l.startsWith(`  ${offset}% {`));
+    return line.slice(line.indexOf('{') + 1, line.lastIndexOf('}'));
+  };
+
+  it('is the track-marquee animation', () => {
+    expect(lines[0]).toBe(`@keyframes ${MARQUEE_ANIMATION} {`);
+    expect(lines.at(-1)).toBe('}');
+    expect(lines).toHaveLength(6);
+  });
+  it('holds at the start, runs smoothly to the end with translateX, holds again', () => {
+    // The same offsets as the left run, so the holds and the pace are the same.
+    expect(frame(0)).toBe(' transform: translateX(0); ');
+    expect(frame(timing.from)).toBe(' transform: translateX(0); ');
+    expect(frame(timing.to)).toBe(' transform: translateX(-347px); ');
+    expect(frame(100)).toBe(' transform: translateX(-347px); ');
+  });
+  it('moves nothing with left, takes no steps and leaves no will-change behind', () => {
+    expect(css).not.toContain('left');
+    expect(css).not.toContain('steps(');
+    expect(css).not.toContain('will-change');
+    expect(css).not.toContain('linear(');
+  });
+});
+
+describe('marqueeUsesTransform', () => {
+  const doc = (...classes) => ({ documentElement: { classList: { contains: (c) => classes.includes(c) } } });
+  it('is on for a window marked as a Mac and off for any other', () => {
+    expect(marqueeUsesTransform(doc(PLATFORM_MAC_CLASS))).toBe(true);
+    expect(marqueeUsesTransform(doc('app-background'))).toBe(false);
+    expect(marqueeUsesTransform(doc())).toBe(false);
+    expect(marqueeUsesTransform({})).toBe(false);
+    expect(marqueeUsesTransform(undefined)).toBe(false);
+  });
 });
 
 // A minimal .now with a .track-inner: classes, inline custom properties,
@@ -191,6 +246,30 @@ describe('runMarquee', () => {
       expect(head.children[0].textContent).toContain('steps(600)');
     } finally {
       delete globalThis.document;
+    }
+  });
+
+  it('writes transform keyframes on a Mac and left ones anywhere else', () => {
+    for (const mac of [true, false]) {
+      const els = {};
+      const head = { children: [], appendChild: (el) => { head.children.push(el); els[el.id] = el; } };
+      globalThis.document = {
+        head,
+        documentElement: { classList: { contains: (c) => mac && c === PLATFORM_MAC_CLASS } },
+        getElementById: (id) => els[id] || null,
+        createElement: (tag) => ({ tagName: tag, id: '', textContent: '' }),
+      };
+      try {
+        const l = fakeLine('A long title');
+        runMarquee(KEY, l.box, 0);
+        expect(l.classes.has('scrolling')).toBe(true);
+        expect(head.children[0].textContent).toBe(marqueeKeyframes(marqueeTiming(500), { transform: mac }));
+        expect(head.children[0].textContent.includes('translateX')).toBe(mac);
+        expect(head.children[0].textContent.includes('left:')).toBe(!mac);
+      } finally {
+        delete globalThis.document;
+        forgetMarquees();
+      }
     }
   });
 

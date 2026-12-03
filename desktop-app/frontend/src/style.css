@@ -2098,7 +2098,11 @@ html.a11y-light .preset.error .name { color: #991b1b; }
    text on a GPU layer that is rasterised once and sampled at sub-pixel offsets,
    which looks blurry while moving; animating `left` re-renders the text crisply
    each frame. In whole-pixel steps it is laid out only when it moves on, not
-   on every frame (about 31 % down to 21 % CPU while scrolling, #2227). */
+   on every frame (about 31 % down to 21 % CPU while scrolling, #2227).
+   On a Mac (html.platform-mac) marquee.js writes a smooth translateX run
+   instead: macOS text has no ClearType to lose, and the compositor moves it
+   without any layout (about 13-14 % CPU). Nothing here sets a transform or
+   will-change, so with the animation gone the line stands at its start. */
 .track-inner.scrolling {
   animation: track-marquee var(--track-dur, 6s) linear var(--track-delay, 0s) 3;
 }
