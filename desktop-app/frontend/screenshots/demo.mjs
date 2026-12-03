@@ -49,6 +49,11 @@ export function shotScenario(view, locale) {
     sc.boxes = DEMO.ui2Net;
     sc.playing = Object.fromEntries(DEMO.ui2Playing.map((h) => [h, 'PLAY_STATE']));
     sc.zones = DEMO.ui2Zones;
+  } else if (view.startsWith('sticker-')) {
+    // The sticker dialog (stickers/) on six speakers of mixed models, so the
+    // remote stickers fill one row and wrap into a second.
+    sc.boxes = ['livingRoom', 'bedroom', 'dining', 'hall', 'terraceLeft', 'terraceRight'];
+    sc.playing = { livingRoom: 'STANDBY' };
   } else {
     sc.boxes = view.startsWith('app-install') || view.startsWith('app-stick') ? ['livingRoom', 'kitchen'] : ['livingRoom'];
     sc.playing = { livingRoom: view === 'app-listen' ? 'PLAY_STATE' : 'STANDBY' };

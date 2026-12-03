@@ -108,20 +108,28 @@ test('the housing colour switch repaints the sticker and is remembered', async (
   await expect(page.locator('.sticker-speaker').nth(1).getByRole('radio', { name: en('stickers.white') })).toBeChecked();
 });
 
-test("there is no remote checkbox: every speaker's remote sticker is always on the sheet", async ({ app }) => {
+test("the remote stickers have no checkbox of their own and sit edge to edge", async ({ app }) => {
   const { page } = app;
   await openFromKeys(page);
   await expect(page.locator('.sticker-speaker')).toHaveCount(2);
-  await expect(page.locator('.sticker-speaker input[type="checkbox"]')).toHaveCount(0);
-  // The remote stickers stand side by side in a row under the speaker
-  // stickers: the lowest tall block at the inner left edge of the first and
-  // of the second is a 75 mm sticker with its bleed, and there is no third.
-  const rowStart = 17.5;
-  const pitch = 40 + 6;
-  const [first, second, third] = await Promise.all([0, 1, 2].map((i) => lowestBlock(page, rowStart + i * pitch + 1)));
-  for (const b of [first, second]) expect(b.bottom - b.top).toBeCloseTo(75 + 2 * 1.5, 0);
-  expect(second.bottom).toBeCloseTo(first.bottom, 0);
-  expect(third.bottom).toBeLessThan(first.top);
+  // One tick per speaker card (leave the speaker out), nothing that would
+  // leave out only its remote sticker.
+  for (const card of await page.locator('.sticker-speaker').all()) {
+    await expect(card.locator('input[type="checkbox"]')).toHaveCount(1);
+  }
+  // The two remote stickers form one block at the bottom of the sheet: walk
+  // across the page and collect the columns whose lowest block is a 75 mm
+  // sticker with its bleed. They must form one unbroken run two stickers
+  // wide plus the outer bleed, with no gap between the stickers.
+  const xs = [];
+  for (let x = 10; x <= 200; x += 1) {
+    const b = await lowestBlock(page, x);
+    if (Math.abs(b.bottom - b.top - (75 + 2 * 1.5)) < 1) xs.push(x);
+  }
+  expect(xs.length).toBeGreaterThan(0);
+  for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBe(1);
+  expect(xs[xs.length - 1] - xs[0]).toBeGreaterThanOrEqual(2 * 40 - 2);
+  expect(xs[xs.length - 1] - xs[0]).toBeLessThanOrEqual(2 * 40 + 2 * 1.5 + 1);
 });
 
 test('Large text is on at first, lays the sheet out again when unticked and is remembered', async ({ app }) => {

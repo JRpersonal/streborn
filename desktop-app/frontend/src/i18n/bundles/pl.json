@@ -2761,6 +2761,8 @@
   "stickers.large": "Duży tekst",
   "stickers.largeTitle": "Wykorzystuje wolne miejsce na każdym przycisku na największy tekst, jaki się zmieści, nawet jeśli naklejka wygląda wtedy na pełną",
   "stickers.remoteHeader": "Pilot",
+  "stickers.pickTitle": "Umieść ten głośnik na arkuszu",
+  "stickers.noneChosen": "Zaznacz co najmniej jeden głośnik, aby powstał arkusz do zapisania.",
   "ui2.radio.keysEditHint": "Przytrzymaj przycisk, aby zapisać to, co gra; prawy przycisk myszy lub Shift+Enter, aby go zmienić",
   "ui2.radio.keyEditTitle": "Zmień przycisk {{n}} ({{speaker}})",
   "ui2.radio.keyAssignTitle": "Przypisz przycisk {{n}} ({{speaker}})",

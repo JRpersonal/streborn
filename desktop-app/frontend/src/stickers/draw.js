@@ -294,8 +294,15 @@ function drawPiece(ctx, k, p, images) {
   if (p.brand) drawBrand(ctx, p.brand);
   if (p.remote) drawRemote(ctx, p.remote);
 
-  // The cut line, dashed, in a colour that shows on this background.
-  outlinePath(ctx, p.outline);
+  // The cut line, dashed, in a colour that shows on this background. Pieces
+  // that share an edge with a neighbour name the lines they draw (cuts), so
+  // a shared cut is drawn once.
+  if (p.cuts) {
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of p.cuts) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+  } else {
+    outlinePath(ctx, p.outline);
+  }
   ctx.strokeStyle = p.pal.mute;
   ctx.lineWidth = 0.25;
   ctx.setLineDash([0.85, 0.65]);
@@ -317,10 +324,12 @@ export function drawPage(canvas, page, { dpi = PRINT_DPI, images = new Map() } =
 
   for (const tx of page.header) drawText(ctx, k, tx);
   // All backgrounds first: each runs past its cut line, also under the piece
-  // next to it, and that piece is then painted over it.
+  // next to it, and that piece is then painted over it. A piece that sets
+  // its own bleed stops it at the cut it shares with a neighbour.
   for (const p of page.pieces) {
+    const [x0, y0, x1, y1] = p.bleed || [-BLEED, -BLEED, p.w + BLEED, p.h + BLEED];
     ctx.fillStyle = p.pal.paper;
-    ctx.fillRect(p.x - BLEED, p.y - BLEED, p.w + 2 * BLEED, p.h + 2 * BLEED);
+    ctx.fillRect(p.x + x0, p.y + y0, x1 - x0, y1 - y0);
   }
   for (const p of page.pieces) drawPiece(ctx, k, p, images);
   for (const s of page.scissors) drawScissors(ctx, s);

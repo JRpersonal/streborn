@@ -86,6 +86,7 @@ const HOUSING_KEY = 'str.stickerHousing';
 const PRINTED_KEY = 'str.stickerPrinted';
 const HINT_KEY = 'str.stickerHint';
 const LARGE_KEY = 'str.stickerLarge';
+const LEFT_OUT_KEY = 'str.stickerLeftOut';
 
 const store = (storage) => (storage === undefined ? globalThis.localStorage : storage);
 
@@ -115,6 +116,27 @@ export function setHousing(id, housing, storage) {
   const map = readMap(HOUSING_KEY, storage);
   map[id] = housing === 'white' ? 'white' : 'dark';
   writeMap(HOUSING_KEY, map, storage);
+}
+
+// The user can leave a speaker off the sheet, its own sticker and its remote
+// sticker both. Like the housing colour that choice is kept per speaker; what
+// is remembered is the speakers left off, so a speaker never seen before is
+// on the sheet.
+export function stickerChosen(id, storage) {
+  return readMap(LEFT_OUT_KEY, storage)[id] !== true;
+}
+
+export function setStickerChosen(id, chosen, storage) {
+  const map = readMap(LEFT_OUT_KEY, storage);
+  if (chosen) delete map[id];
+  else map[id] = true;
+  writeMap(LEFT_OUT_KEY, map, storage);
+}
+
+// chosenSpeakers is what goes on the sheet: the speakers of the list in their
+// order, without those left off (chosen false).
+export function chosenSpeakers(speakers) {
+  return (speakers || []).filter((sp) => sp && sp.chosen !== false);
 }
 
 // Large text is one choice for the whole sheet, not per speaker: whoever

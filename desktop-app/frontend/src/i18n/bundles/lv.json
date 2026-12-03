@@ -2761,6 +2761,8 @@
   "stickers.large": "Liels teksts",
   "stickers.largeTitle": "Izmanto brīvo vietu uz katras pogas lielākajam tekstam, kas ietilpst, pat ja uzlīme tad izskatās pārpildīta",
   "stickers.remoteHeader": "Pults",
+  "stickers.pickTitle": "Iekļaut šo skaļruni lapā",
+  "stickers.noneChosen": "Atzīmējiet vismaz vienu skaļruni, lai būtu ko saglabāt.",
   "ui2.radio.keysEditHint": "Turiet pogu, lai saglabātu to, kas skan; labais klikšķis vai Shift+Enter to maina",
   "ui2.radio.keyEditTitle": "Mainīt pogu {{n}} ({{speaker}})",
   "ui2.radio.keyAssignTitle": "Aizpildīt pogu {{n}} ({{speaker}})",

@@ -493,6 +493,13 @@ function newPiece(speaker, part, wPx, hPx, pal, top, bot) {
     speaker, part, x: 0, y: 0, w: u(wPx), h: u(hPx), rot: 0, pal,
     outline: outline(wPx, hPx, top, bot), curved: !!(top || bot),
     rules: [], tiles: [], texts: [], icons: [], qr: null, brand: null, remote: null,
+    // The cut lines draw.js dashes instead of the whole outline, as segments
+    // [x1, y1, x2, y2] on the piece: set where pieces share edges that must be
+    // drawn once (remoteCuts). null: the outline is the cut line.
+    cuts: null,
+    // The background behind the cut line, [x0, y0, x1, y1] on the piece,
+    // where it does not run BLEED past every edge (remoteCuts). null: it does.
+    bleed: null,
   };
 }
 
@@ -920,13 +927,52 @@ function buildGroups(speakers, measure, remoteLabel) {
       }
     }
   });
-  // The remote stickers come after all of them, side by side in rows, each
-  // with its own cut line: they belong to different remotes.
+  // The remote stickers come after all of them, edge to edge in rows: one cut
+  // along each long side frees a row as a strip, and short cuts then separate
+  // the stickers. Rows on one page lie edge to edge as well (layoutStickers
+  // joins them), so two neighbours always share one cut line, never two with
+  // a gap. A row is a group of its own, so a page break falls between rows.
   const remotes = speakers.map((sp, idx) => remoteSticker(sp, idx, remoteLabel, measure));
   for (let i = 0; i < remotes.length; i += REMOTES_PER_ROW) {
-    groups.push({ pieces: remotes.slice(i, i + REMOTES_PER_ROW).map((p, j) => Object.assign(p, { x: j * (REMOTE.w + REMOTE_GAP), y: 0, rot: 0 })), scissors: [] });
+    const row = remotes.slice(i, i + REMOTES_PER_ROW).map((p, j) => Object.assign(p, { x: j * REMOTE.w, y: 0, rot: 0 }));
+    groups.push({
+      pieces: row,
+      // A row at the top of its block marks every cut between two neighbours
+      // above the block, right on the edge of the bleed so the mark costs as
+      // little height as it can; the rows joined under it continue the same
+      // cuts.
+      scissors: row.slice(1).map((p) => ({ x: p.x, y: -(BLEED + SCISSORS_HALF), rot: 90 })),
+      // A row joined under the one before marks their shared cut at the left,
+      // like the cut between two paired wide stickers.
+      joined: [{ x: -5, y: 0, rot: 0 }],
+      remoteRow: true,
+    });
   }
   return groups;
+}
+
+// remoteCuts gives every remote sticker on a page the cut lines it draws.
+// Where two stickers share an edge, the line is drawn once, by the sticker
+// left of it or above it: two dashed lines on one edge would not line up.
+// Each sticker's colour runs exactly to that line, a white and a dark one
+// meet at the cut: its bleed (x0, y0, x1, y1 on the piece) runs past an edge
+// only where no neighbour is, and stops at the shared cut line where one is,
+// so outside the block, too, the line between two colours is that cut
+// extended.
+function remoteCuts(pieces) {
+  const rs = pieces.filter((p) => p.part === 'remote');
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const at = (x, y) => rs.some((q) => near(q.x, x) && near(q.y, y));
+  for (const p of rs) {
+    const right = at(p.x + p.w, p.y);
+    const below = at(p.x, p.y + p.h);
+    const left = at(p.x - p.w, p.y);
+    const above = at(p.x, p.y - p.h);
+    p.bleed = [left ? 0 : -BLEED, above ? 0 : -BLEED, right ? p.w : p.w + BLEED, below ? p.h : p.h + BLEED];
+    p.cuts = [[0, 0, p.w, 0], [0, 0, 0, p.h]];
+    if (!right) p.cuts.push([p.w, 0, p.w, p.h]);
+    if (!below) p.cuts.push([0, p.h, p.w, p.h]);
+  }
 }
 
 // extent is the box a group needs, bleed and scissors included, relative to
@@ -956,10 +1002,9 @@ const CONTROL_H = 8;
 // the widest one and lines all groups up on one edge.
 const GROUP_X = AREA.x + SCISSORS_HALF + 5;
 const INK = '#111111';
-// The space between two remote stickers in a row (their bleeds and a cut's
-// width), and how many of them a row holds.
-const REMOTE_GAP = 2 * BLEED + 3;
-const REMOTES_PER_ROW = Math.floor((AREA.x + AREA.w - BLEED - GROUP_X + REMOTE_GAP) / (REMOTE.w + REMOTE_GAP));
+// How many remote stickers a row holds: edge to edge from GROUP_X, with the
+// bleed of the last one inside the area.
+export const REMOTES_PER_ROW = Math.floor((AREA.x + AREA.w - BLEED - GROUP_X) / REMOTE.w);
 
 // ---------- the home screen steps ----------
 
@@ -1049,7 +1094,8 @@ export function homeScreenBlock(hs, measure) {
 // sticker (the speakers' stickers hold no words): { instruction, control,
 // remote, homeScreen }. Every speaker also gets its remote sticker. The pieces
 // of one speaker's own sticker never go on two pages; the remote stickers
-// follow them in rows of their own and carry the speaker's name. large: true
+// follow them in rows of their own, edge to edge, and carry the speaker's
+// name. large: true
 // sets every name as large as its box allows (Large text in the dialog).
 // homeScreen, when given, adds the steps that put the phone remote on a home
 // screen (see homeScreenBlock): under the last page's control line when they
@@ -1068,8 +1114,13 @@ export function layoutStickers(speakers, { measure, texts = {}, squeeze: by = SQ
   const pages = [];
   let page = null;
   let y = 0;
+  // The lower cut line of the remote row placed last on this page, where the
+  // next row joins it edge to edge; null when the last group was no such row.
+  let rowEdge = null;
   const close = () => {
+    rowEdge = null;
     if (!page) return;
+    remoteCuts(page.pieces);
     const line = y - GROUP_GAP + 3;
     page.control = {
       x: AREA.x, y: line, length: CONTROL_LENGTH,
@@ -1078,14 +1129,28 @@ export function layoutStickers(speakers, { measure, texts = {}, squeeze: by = SQ
     pages.push(page);
     page = null;
   };
+  const place = (g, scissors, oy) => {
+    for (const p of g.pieces) page.pieces.push(Object.assign(p, { x: p.x + GROUP_X, y: p.y + oy }));
+    for (const s of scissors) page.scissors.push({ x: s.x + GROUP_X, y: s.y + oy, rot: s.rot });
+  };
   for (const g of groups) {
+    if (g.remoteRow && page && rowEdge !== null) {
+      // Under the row before, edge to edge, when it still fits this page.
+      const e = extent({ pieces: g.pieces, scissors: g.joined });
+      if (rowEdge + e.y1 + CONTROL_H <= bottom) {
+        place(g, g.joined, rowEdge);
+        y = rowEdge + e.y1 + GROUP_GAP;
+        rowEdge += REMOTE.h;
+        continue;
+      }
+    }
     const e = extent(g);
     const need = e.y1 - e.y0;
     if (page && y + need + CONTROL_H > bottom) close();
     if (!page) { page = { header, pieces: [], scissors: [], control: null, guide: [] }; y = top; }
     const oy = y - e.y0;
-    for (const p of g.pieces) page.pieces.push(Object.assign(p, { x: p.x + GROUP_X, y: p.y + oy }));
-    for (const s of g.scissors) page.scissors.push({ x: s.x + GROUP_X, y: s.y + oy, rot: s.rot });
+    place(g, g.scissors, oy);
+    rowEdge = g.remoteRow ? oy + REMOTE.h : null;
     y += need + GROUP_GAP;
   }
   close();
