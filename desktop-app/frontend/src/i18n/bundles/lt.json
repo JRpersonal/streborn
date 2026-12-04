@@ -2353,7 +2353,7 @@
   "update.boxInSetupNote": "{{name}} užsiėmęs savo nustatymu ir tuo metu palieka tinklą, todėl atnaujinimo patvirtinti nepavyko. Greičiausiai jis pavyko. Patikrink dar kartą maždaug po penkiolikos minučių.",
   "setup.installWaitStopBtn": "Nebelaukti ir rodyti išsamiau",
   "settingsView.sshHeading": "SSH prieiga prie šios kolonėlės",
-  "settingsView.sshHelp": "Išjungta — kolonėlė nieko neįleidžia per SSH. Įjungta — prieiga lieka atvira ir po paleidimo iš naujo. To reikia tik jei nori pats dirbti kolonėlėje. Išjungus vykstantis ryšys lieka; prievadas uždarytas nuo kito paleidimo.",
+  "settingsView.sshHelp": "Išjungta: kolonėlė nieko neįleidžia per SSH. Įjungta: prieiga lieka atvira ir po paleidimo iš naujo. To reikia tik jei nori pats dirbti kolonėlėje. Išjungus vykstantis ryšys lieka; prievadas uždarytas nuo kito paleidimo.",
   "settingsView.sshBoseMarker": "Šioje kolonėlėje taip pat yra Bose leidimo failas (remote_services). Kol jis ten, prievadas lieka atviras net ir išjungus šį jungiklį, o STR to failo neliečia.",
   "settingsView.sshConfirmTitle": "Palikti SSH prieigą atvirą?",
   "settingsView.sshConfirmBody": "Bet kas tavo tinkle, kas žino kolonėlės slaptažodį, galės prie jos prisijungti, taip pat po paleidimo iš naujo. Palik išjungtą, jei nežinai, kam to reiktų.",
