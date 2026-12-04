@@ -81,7 +81,7 @@ func (s *Server) notePausedItem(np nowPlayingSnapshot, spotifyOn bool) {
 // pausedItemFor is the item a resume is for. The speaker's own read right
 // before the Play wins when it names an item, because the pause may not have
 // come from STR at all (the remote, the Spotify app). Without one, the app's
-// own pause note stands in while it is recent.
+// own pause note stands in while it is recent and nothing was played after it.
 func (s *Server) pausedItemFor(before nowPlayingSnapshot) pausedItem {
 	if before.Location != "" || (before.Source == "UPNP" && before.ItemName != "") {
 		return pausedItem{
@@ -95,10 +95,18 @@ func (s *Server) pausedItemFor(before nowPlayingSnapshot) pausedItem {
 	s.pausePosMu.Lock()
 	note := s.pausedNote
 	s.pausePosMu.Unlock()
-	if note.known && time.Since(note.at) < pausedNoteMaxAge {
-		return note
+	if !note.known || time.Since(note.at) >= pausedNoteMaxAge {
+		return pausedItem{}
 	}
-	return pausedItem{}
+	// A play recorded after that pause (a station started from the app, a
+	// native preset, a power-on resume) is what the speaker moved on to, so the
+	// note no longer says what this resume is for. Kept, it would refuse to put
+	// back the station the listener played last because of a Spotify pause
+	// hours before it, wherever a Stop or a pause from the remote left no note.
+	if lp, ok := s.play.snapshot(); ok && lp.ts.After(note.at) {
+		return pausedItem{}
+	}
+	return note
 }
 
 // resumeRepairVeto says why a resume repair must not replay lp, "" when it

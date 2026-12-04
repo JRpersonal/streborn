@@ -217,3 +217,33 @@ func TestResumeWrongStateFallbackRepushesAMatchingRecord(t *testing.T) {
 		t.Fatalf("the matching station was not re-pushed; actions %v", rec.seen())
 	}
 }
+
+// The pause note gives way to a later play. Spotify paused two hours ago, then
+// a station started from the app and stopped by a means that leaves no note
+// (Stop, the remote): resuming that station must re-push it, not refuse it
+// because of the older Spotify pause.
+func TestResumePauseNoteGivesWayToALaterPlay(t *testing.T) {
+	t.Parallel()
+	s, rec := newIdleBoxServer(t, wrongStateFault)
+	s.notePausedItem(nowPlayingSnapshot{Source: "UPNP", PlayStatus: "PLAY_STATE", Location: testSpotifyBoxURL}, true)
+	s.pausePosMu.Lock()
+	s.pausedNote.at = time.Now().Add(-2 * time.Hour)
+	s.pausePosMu.Unlock()
+	s.play.restore(&lastPlayInfo{boxURL: testStationBoxURL, title: "Station One", mime: "audio/mpeg",
+		ts: time.Now().Add(-time.Hour)}, 0, time.Time{})
+
+	if p := s.pausedItemFor(nowPlayingSnapshot{Source: "UPNP", PlayStatus: "STOP_STATE"}); p.known {
+		t.Fatalf("paused item = %+v, want unknown: the station was played after the Spotify pause", p)
+	}
+	w := httptest.NewRecorder()
+	s.handleResume(w, httptest.NewRequest(http.MethodPost, "/api/resume", nil))
+	pushed := false
+	for _, a := range rec.seen() {
+		if a == "SetAVTransportURI" {
+			pushed = true
+		}
+	}
+	if !pushed {
+		t.Fatalf("the station played after the Spotify pause was not re-pushed; actions %v", rec.seen())
+	}
+}
