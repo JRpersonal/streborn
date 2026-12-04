@@ -131,6 +131,15 @@ func (m *Manager) noteEngineEnded() {
 func (m *Manager) engineStartAllowed(evType string) bool {
 	m.mu.Lock()
 	m.engineActive = true
+	if evType == "playing" && m.pausedSkipEchoLocked(time.Now()) {
+		// A skip made while STR's pause stands: the engine plays the song it
+		// moved to because a skip always does, not because anybody pressed
+		// play. The speaker stays paused, the place stays on record, and the
+		// drain pauses the engine on the new song (pauseskip.go).
+		m.mu.Unlock()
+		m.logger.Info("spotify: the engine plays the song skipped to during STR's pause, keeping the speaker paused")
+		return false
+	}
 	if m.userStopAt.IsZero() || evType == "active" || !m.engineRunningAtStop || m.engineEndedSinceStop {
 		m.clearUserStopLocked()
 		m.mu.Unlock()

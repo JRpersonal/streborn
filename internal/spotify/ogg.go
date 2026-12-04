@@ -265,12 +265,23 @@ func (o *oggPageReader) ReadPage() ([]byte, error) {
 // window's expiry) the forward loop drops the old track's audio instead of
 // playing it out. Called by the webui skip worker right before
 // /player/next|prev. Sized above the slowest observed engine track load
-// (11 s, Portable 2026-08-01) so the boundary always lands inside it.
+// (11 s, Portable 2026-08-01) so the boundary always lands inside it. The
+// boundary ends the cut whether or not a speaker is on the stream: it is the
+// new song's start either way (pauseskip.go has the field case of a cut that
+// outlived its boundary).
 func (m *Manager) NoteSkip() {
 	m.mu.Lock()
-	m.skipCutUntil = time.Now().Add(15 * time.Second)
+	now := time.Now()
+	m.skipCutUntil = now.Add(skipCutWindow)
+	// A skip while STR's pause stands keeps the pause (pauseskip.go).
+	if m.pauseStandsLocked(now) {
+		m.pausedSkipUntil = now.Add(skipCutWindow)
+	}
 	m.mu.Unlock()
 }
+
+// skipCutWindow is how long a skip's cut waits for the new song's boundary.
+const skipCutWindow = 15 * time.Second
 
 // ArmRecallCut arms the boundary cut for a preset recall, so the box never
 // re-buffers the OLD track's audio while the new context loads. The window is
@@ -315,6 +326,13 @@ func cutShortOfDuration(prevGran, prevBody, durMs int64) bool {
 // boundary with no known duration (agent restarted mid-play) is
 // conservatively treated as natural.
 func (m *Manager) noteTrackBoundaryCut(prevGran, prevBody int64) {
+	m.noteTrackBoundaryCutOwn(prevGran, prevBody, false)
+}
+
+// noteTrackBoundaryCutOwn is noteTrackBoundaryCut for a boundary the drain
+// already knows to be STR's own (own): a skip's boundary whose cut was
+// consumed before the boundary reached this point (pauseskip.go).
+func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own bool) {
 	m.mu.Lock()
 	endedMs := m.streamTrackDurMs
 	m.streamTrackDurMs = m.loadedTrackDurMs
@@ -325,7 +343,7 @@ func (m *Manager) noteTrackBoundaryCut(prevGran, prevBody int64) {
 	// A recall in flight is STR's own doing, even after its skip cut was
 	// consumed by the preamble's boundary: the real track start follows a
 	// moment later and must not read as an app skip (#1077, v1.0.9).
-	armed := now.Before(m.skipCutUntil) || now.Before(m.recallUntil)
+	armed := own || now.Before(m.skipCutUntil) || now.Before(m.recallUntil)
 	m.mu.Unlock()
 	if armed || prevGran < minAppSkipPlayedSec*vorbisRate || !cutShortOfDuration(prevGran, prevBody, endedMs) {
 		return
@@ -367,6 +385,18 @@ func (m *Manager) noteSkipBoundary() {
 	// subtraction is conservative: it can only under-count the stale audio,
 	// which errs toward NOT tearing the box's buffer down.
 	m.lastBoundaryStaleBytes = max(0, m.sinkBytes-int64(len(m.headerPages)))
+	m.mu.Unlock()
+}
+
+// noteSkipBoundaryWithoutSpeaker stamps a skip's boundary that passed with no
+// speaker on the stream. Nothing of the old song was handed to a speaker
+// after it, so nothing stale is on record: the recall re-push that reads
+// LastBoundaryStaleKB must not take the previous attachment's bytes for stale
+// ones.
+func (m *Manager) noteSkipBoundaryWithoutSpeaker() {
+	m.mu.Lock()
+	m.lastSkipBoundary = time.Now()
+	m.lastBoundaryStaleBytes = 0
 	m.mu.Unlock()
 }
 

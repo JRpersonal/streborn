@@ -226,6 +226,10 @@ type SpotifyPauseKeeper interface {
 	// stopped hearing the song and start it. False when no pause from STR is
 	// on record: the caller resumes the old way.
 	ResumeForUser(ctx context.Context) (handled bool)
+	// PauseStands (spotifyPauseStands): STR's own pause of the Spotify stream
+	// stands, so the speaker is paused on purpose. A skip during it keeps the
+	// pause (spotify pauseskip.go), and the skip recovery leaves it alone.
+	PauseStands() bool
 }
 
 // WithSpotify wires the whole Spotify control plane from one engine value.
@@ -290,6 +294,7 @@ func WithSpotify(e SpotifyEngine) Option {
 			s.spotifyPauseForUser = p.PauseForUser
 			s.spotifySpeakerPaused = p.SpeakerPaused
 			s.spotifyResumeForUser = p.ResumeForUser
+			s.spotifyPauseStands = p.PauseStands
 		}
 		if l, ok := e.(SpotifyEngineLifecycle); ok {
 			s.spotifyReload = l.Reload

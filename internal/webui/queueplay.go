@@ -2185,8 +2185,20 @@ func (s *Server) spotifyRecoverAfterSkip() {
 	// Any stop since the skip counts, not only one inside the rolling
 	// userStopWindow: the window is relative to now, and a stop is just as
 	// deliberate when the check comes late.
+	// A skip made while STR's pause stands keeps the pause (spotify
+	// pauseskip.go): the speaker not playing is the pause, not a failed skip,
+	// and the recall cost the listener both the pause and the new song's
+	// start (Portable, 2026-12-04: Next six seconds after a pause, the song
+	// came back 70 s in).
+	pauseStands := func() bool {
+		if s.spotifyPauseStands == nil || !s.spotifyPauseStands() {
+			return false
+		}
+		s.logger.Info("spotify skip recovery: the speaker is paused on purpose, leaving it paused", "slot", slot)
+		return true
+	}
 	standDown := func() bool {
-		return s.userStoppedRecently() || s.userStoppedAfter(skipAt) || s.recentLoginError() || superseded()
+		return s.userStoppedRecently() || s.userStoppedAfter(skipAt) || s.recentLoginError() || superseded() || pauseStands()
 	}
 	// look reads the speaker once and says whether the recovery is done:
 	// playing (the skip worked) or switched off. A skip never puts a speaker

@@ -78,17 +78,28 @@ type oggDrain struct {
 	// from the real start of the track, which it must deliver in full.
 	stageBuf   [][]byte
 	stageBytes int
-	// No-sink pacing (paceWithoutSink): the anchor of the realtime clock
-	// for pages discarded while no box is attached, and the track the
-	// discard is allowed to race through while a skip/recall cut is armed.
-	// now and sleep are the clock, a seam for tests.
-	idleBaseGran  int64
-	idleBaseAt    time.Time
-	idleAnchored  bool
-	idleRacing    bool
-	idleRaceTrack int
-	now           func() time.Time
-	sleep         func(time.Duration)
+	// No-sink pacing (paceWithoutSink): the realtime clock for pages
+	// discarded while no box is attached, including the ones an armed cut
+	// throws away once its race budget is spent (cutRaces). now and sleep are
+	// the clock, a seam for tests.
+	idle  musicClock
+	now   func() time.Time
+	sleep func(time.Duration)
+	// The race an armed skip or recall cut may run with no speaker on the
+	// stream (cutRaces): the track it started on, and how much audio it has
+	// thrown away unpaced so far.
+	cutRacing     bool
+	cutRaceTrack  int
+	cutRaced      int64
+	cutRaceLogged bool
+	// A skip while STR's pause stands (pauseskip.go): the new song's first
+	// pages, kept in keepBuf (keepBytes long) for the resume, and the clock
+	// that holds them to the music's pace. keptOwnBoundary marks the kept BOS
+	// as a skip's boundary whose cut was consumed when the keep began.
+	keepBuf         [][]byte
+	keepBytes       int
+	keepClock       musicClock
+	keptOwnBoundary bool
 	// The resume gate (pausekeep.go): the engine's audio after STR's resume,
 	// collected in gateBuf (gateBytes long) until the speaker is attached again.
 	gateBuf   [][]byte
@@ -168,8 +179,12 @@ func (d *oggDrain) page(ctx context.Context, page []byte) {
 	m := d.m
 	// STR's own pause and resume (pausekeep.go) come first: a pause the engine
 	// did not take holds the pipe, and a resume collects the engine's first
-	// audio until the speaker is attached again.
+	// audio until the speaker is attached again. A skip made during that
+	// pause keeps the new song's start for the resume (pauseskip.go).
 	d.waitOutPauseHold(ctx)
+	if d.pausedSkipPage(ctx, page) {
+		return
+	}
 	if d.resumeGatePage(ctx, page) {
 		return
 	}
@@ -248,8 +263,14 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	gran := int64(binary.LittleEndian.Uint64(page[6:14]))
 	numSegs := int(page[26])
 	bodyLen := int64(len(page) - 27 - numSegs)
+	// cutBoundary: this page is the new song's start that an armed skip or
+	// recall cut waits for. The cut ends here whether or not a speaker is on
+	// the stream (see below).
+	cutBoundary := false
 	switch {
 	case htype&0x02 != 0: // BOS
+		cutBoundary = d.keptOwnBoundary || m.skipCutArmed()
+		d.keptOwnBoundary = false
 		d.trackFresh = true
 		// New logical stream = track boundary. Log it with the previous
 		// track's size so a premature/duplicate BOS (the suspected cause of
@@ -275,7 +296,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// clearly short, with no STR skip or recall cut armed, came from
 		// the Spotify app itself; re-point the box so it drops the old
 		// track's buffered tail (see durQueueMs in Manager).
-		m.noteTrackBoundaryCut(d.maxGran, d.trackBody)
+		m.noteTrackBoundaryCutOwn(d.maxGran, d.trackBody, cutBoundary)
 		// A fresh logical stream means the engine is demonstrably
 		// delivering audio: that is the recovery signal the delayed
 		// auto-advance checks before skipping (see handleEnginePlaybackEnd).
@@ -366,9 +387,12 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		m.logger.Info("spotify: the engine plays again with no speaker taking the stream, pausing it again unless a recall keeps it playing")
 	}
 
+	if !m.skipCutArmed() {
+		d.cutRacing = false // the next cut starts a race of its own
+	}
 	if sink != nil {
 		d.paused = false
-		d.idleAnchored, d.idleRacing = false, false // next no-sink stretch anchors fresh
+		d.idle.anchored = false // next no-sink stretch anchors fresh
 		// Track-boundary flush: a new BOS is a new logical Vorbis stream
 		// (the box must reload codebooks). If the BOS is buried mid-batch
 		// behind the previous track's tail, the box re-inits on a partial
@@ -384,7 +408,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// pacing re-anchors, so the new track gets its instant prefill.
 		if htype&0x02 != 0 {
 			boundary := "track-boundary"
-			if m.skipCutArmed() {
+			if cutBoundary {
 				m.logger.Info("spotify: skip cut, boundary reached; dropped the old track's unsent tail", "droppedKB", len(d.pending)/1024)
 				d.pending = d.pending[:0]
 				d.dropUnsent() // the box never got this batch: keep the lag honest
@@ -411,6 +435,21 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 			// the skip felt >20 s (Jens, live 2026-08-01 00:30). They carry
 			// nothing the user wants to hear: drop them outright and race
 			// to the boundary.
+			//
+			// Never bounded here, with a speaker on the stream (cutRaces
+			// bounds only the drop without one). The pipe and the box's lead
+			// hold more than 20 s of the old song at the press, and a bound
+			// in audio seconds was spent before the engine had even loaded
+			// the next song: the rest went at the music's pace, the boundary
+			// reached the box 28 s after the press while it starved, the
+			// skip's own window had run out by then and the boundary was
+			// taken for a skip in the Spotify app (Portable, 2026-12-04
+			// 06:25). The engine's load came late in that run as well (15 s,
+			// against 6 s for an unpaced skip minutes later), likely for the
+			// reason its pause does while nobody reads the pipe (see the
+			// pause note in the no-consumer branch below). What ends this
+			// race is the new song's boundary or the cut's own window, both
+			// bounded in time.
 			return
 		}
 		// Publish the delivered timeline for the buffer-lag measurement
@@ -507,6 +546,16 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		return
 	}
 	d.leadAnchored = false // no consumer: next attachment re-anchors fresh
+	if cutBoundary {
+		// The boundary a skip or recall cut waits for, with no speaker on the
+		// stream. Left armed, the cut outlived the boundary it was for, and
+		// once a speaker attached it threw away every page of the new song
+		// while the engine raced through it unpaced (Portable, 2026-12-04: a
+		// Next while paused, the song came back 70 s in).
+		m.clearSkipCut()
+		m.noteSkipBoundaryWithoutSpeaker()
+		m.logger.Info("spotify: skip cut, boundary reached with no speaker on the stream")
+	}
 	// No consumer: drop any half-filled batch so a freshly attaching box
 	// starts clean, then once a track's headers are captured pause
 	// go-librespot so it stops producing (no racing) until a box attaches
@@ -538,7 +587,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	}
 	// Whether hot or not, never discard faster than the music plays.
 	if gran > 0 {
-		d.paceWithoutSink(ctx, d.granOffset+gran)
+		d.paceWithoutSink(ctx, d.granOffset+gran, advance)
 	}
 }
 
@@ -575,40 +624,88 @@ const (
 // (skipCutArmed): with a box attached those pages are dropped outright to reach
 // the new track sooner, and pacing them here would delay the recalled track by
 // the same amount. The race is limited to the track that was playing when the
-// cut was seen; the next track boundary ends it.
-func (d *oggDrain) paceWithoutSink(ctx context.Context, timeline int64) {
+// cut was seen and to cutRaceMaxSec of audio (cutRaces); the next track
+// boundary ends it. Once a speaker attaches, the drop races on unbounded (the
+// skip cut in pageNow), and the wait here ends at once (stop below).
+func (d *oggDrain) paceWithoutSink(ctx context.Context, timeline, advance int64) {
 	m := d.m
-	if m.skipCutArmed() {
-		if !d.idleRacing {
-			d.idleRacing, d.idleRaceTrack = true, d.trackNum
-		}
-		if d.trackNum == d.idleRaceTrack {
-			d.idleAnchored = false
-			return
-		}
-	} else {
-		d.idleRacing = false
+	if m.skipCutArmed() && d.cutRaces(advance) {
+		d.idle.anchored = false
+		return
 	}
+	d.idle.hold(ctx, d, timeline, func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.sink != nil // a box arrived: the next page goes to it at once
+	})
+}
+
+// cutRaceMaxSec bounds the audio an armed skip or recall cut throws away
+// faster than it plays while NO speaker is on the stream. With nobody
+// listening there is no skip to hurry: the bound is there so a cut whose
+// boundary does not come cannot run the engine through a song in seconds, the
+// #1065 storm in another guise (Portable, 2026-12-04: a Next while paused, the
+// song came back 70 s in). Past it the cut still drops, at the music's pace,
+// and a speaker that attaches takes over at once and races on unbounded.
+//
+// With a speaker on the stream the cut is never bounded (pageNow): the old
+// song buffered at the press alone can exceed this, and a paced drop there
+// delayed the boundary by the full rest of it (Portable, 2026-12-04 06:25).
+const cutRaceMaxSec = 20
+
+// cutRaces reports whether a page the armed cut throws away with no speaker on
+// the stream, advance granules long, may go at once (true) or has to wait for
+// the music's pace. The race is the track the cut was first seen on, and no
+// more than cutRaceMaxSec of it.
+func (d *oggDrain) cutRaces(advance int64) bool {
+	if !d.cutRacing {
+		d.cutRacing, d.cutRaceTrack, d.cutRaced, d.cutRaceLogged = true, d.trackNum, 0, false
+	}
+	if d.trackNum != d.cutRaceTrack {
+		return false
+	}
+	d.cutRaced += advance
+	if d.cutRaced <= cutRaceMaxSec*vorbisRate {
+		return true
+	}
+	if !d.cutRaceLogged {
+		d.cutRaceLogged = true
+		d.m.logger.Warn("spotify: with no speaker on the stream the skip cut threw away its most without reaching a new song, dropping the rest at the music's pace",
+			"droppedSec", d.cutRaced/vorbisRate)
+	}
+	return false
+}
+
+// musicClock holds pages to the music's pace: anchored at one page, every
+// later page waits until its place on the timeline is due on the wall clock,
+// noSinkLeadSec ahead at most.
+type musicClock struct {
+	baseGran int64
+	baseAt   time.Time
+	anchored bool
+}
+
+// hold waits until the page at timeline is due. A clock that fell more than
+// noSinkResyncSec behind starts over instead of letting the pages burst to
+// catch up. stop, when given, ends the wait early.
+func (c *musicClock) hold(ctx context.Context, d *oggDrain, timeline int64, stop func() bool) {
 	now := d.now()
-	if !d.idleAnchored {
-		d.idleBaseGran, d.idleBaseAt, d.idleAnchored = timeline, now, true
+	if !c.anchored {
+		c.baseGran, c.baseAt, c.anchored = timeline, now, true
 		return
 	}
 	for {
-		wait := noSinkWait(timeline-d.idleBaseGran, now.Sub(d.idleBaseAt))
+		wait := noSinkWait(timeline-c.baseGran, now.Sub(c.baseAt))
 		if wait < 0 { // fell behind: start the clock over, no catch-up burst
-			d.idleBaseGran, d.idleBaseAt = timeline, now
+			c.baseGran, c.baseAt = timeline, now
 			return
 		}
 		if wait == 0 || ctx.Err() != nil {
 			return
 		}
 		d.sleep(min(wait, noSinkPaceStep))
-		m.mu.Lock()
-		attached := m.sink != nil
-		m.mu.Unlock()
-		if attached {
-			return // a box arrived: the next page goes to it at once
+		if stop != nil && stop() {
+			return
 		}
 		now = d.now()
 	}

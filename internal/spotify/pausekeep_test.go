@@ -28,9 +28,18 @@ type pauseKeepEngine struct {
 	pauses    atomic.Int32
 	resumes   atomic.Int32
 	posMs     atomic.Int64
+	// song is the track /status names; empty: pauseKeepTestURI.
+	song atomic.Value
 
 	mu    sync.Mutex
 	seeks []int64
+}
+
+func (e *pauseKeepEngine) uri() string {
+	if u, _ := e.song.Load().(string); u != "" {
+		return u
+	}
+	return pauseKeepTestURI
 }
 
 func (e *pauseKeepEngine) handler() http.HandlerFunc {
@@ -38,7 +47,7 @@ func (e *pauseKeepEngine) handler() http.HandlerFunc {
 		switch r.URL.Path {
 		case "/status":
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"track": map[string]any{"uri": pauseKeepTestURI, "position": e.posMs.Load()},
+				"track": map[string]any{"uri": e.uri(), "position": e.posMs.Load()},
 			})
 		case "/player/pause":
 			e.pauses.Add(1)
