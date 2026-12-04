@@ -79,6 +79,8 @@
   "streamSource.empty": "Ievadiet straumes servera adresi, lai redzētu tā stacijas.",
   "streamSource.play": "Atskaņot",
   "streamSource.playing": "{{name}} skan uz {{speaker}}.",
+  "streamSource.badURL": "Ievadi pilnu straumes servera adresi savā mājas tīklā, sākot ar http:// vai https://. Staciju pēc nosaukuma atradīsi meklēšanas laukā zemāk.",
+  "streamSource.failed": "Straumes serveris adresē {{url}} neatbild. Pārbaudi, vai tas darbojas un vai adrese ir pareiza.",
   "nav.wishes": "Vēlmes",
   "wishes.title": "Ko STR vajadzētu iemācīties tālāk?",
   "wishes.lead": "Šīs ir atvērtās funkciju vēlmes, vispirms tās ar visvairāk balsīm. Balsojiet par tām, kuras vēlaties, vai iesakiet savu.",

@@ -79,6 +79,8 @@
   "streamSource.empty": "Saisissez l’adresse d’un serveur de flux pour voir ses stations.",
   "streamSource.play": "Lire",
   "streamSource.playing": "{{name}} est en lecture sur {{speaker}}.",
+  "streamSource.badURL": "Saisis l'adresse complète d'un serveur de streaming de ton réseau local, commençant par http:// ou https://. Pour trouver une station par son nom, utilise le champ de recherche ci-dessous.",
+  "streamSource.failed": "Le serveur de streaming à l'adresse {{url}} ne répond pas. Vérifie qu'il fonctionne et que l'adresse est correcte.",
   "nav.wishes": "Souhaits",
   "wishes.title": "Que doit apprendre STR ensuite ?",
   "wishes.lead": "Voici les souhaits de fonctionnalités ouverts, les plus votés en premier. Votez pour ceux que vous voulez ou proposez le vôtre.",

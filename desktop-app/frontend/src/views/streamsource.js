@@ -22,17 +22,40 @@ export function initStreamSourceView(options = {}) {
   deps = options || {};
 }
 
+// streamSourceAddressOK mirrors streamSourceBase in streamsource.go, so a
+// wrong entry gets a message in the app's language instead of the Go error,
+// which is English (a station name typed here, mistaken for the search below).
+export function streamSourceAddressOK(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch { return false; }
+  return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname
+    && !u.username && !u.password && !u.search && !u.hash;
+}
+
 async function loadStations(baseURL) {
   sourceState.baseURL = baseURL.trim();
   sourceState.stations = [];
-  sourceState.loading = true;
   sourceState.error = '';
+  // An emptied field forgets the server and clears the message; before, it
+  // asked the server again and the same error came straight back.
+  if (!sourceState.baseURL) {
+    saveBaseURL('');
+    renderStreamSource();
+    return;
+  }
+  if (!streamSourceAddressOK(sourceState.baseURL)) {
+    sourceState.error = t('streamSource.badURL');
+    renderStreamSource();
+    return;
+  }
+  sourceState.loading = true;
   renderStreamSource();
   try {
     sourceState.stations = await StreamSourceStations(sourceState.baseURL);
     saveBaseURL(sourceState.baseURL);
   } catch (e) {
-    sourceState.error = String(e);
+    console.warn('stream source:', e);
+    sourceState.error = t('streamSource.failed', { url: sourceState.baseURL });
   } finally {
     sourceState.loading = false;
     renderStreamSource();

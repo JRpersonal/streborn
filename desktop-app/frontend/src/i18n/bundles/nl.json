@@ -79,6 +79,8 @@
   "streamSource.empty": "Voer het adres van een streamserver in om de zenders te zien.",
   "streamSource.play": "Afspelen",
   "streamSource.playing": "{{name}} speelt op {{speaker}}.",
+  "streamSource.badURL": "Vul het volledige adres in van een streamserver in je thuisnetwerk, beginnend met http:// of https://. Een zender op naam zoek je in het zoekveld hieronder.",
+  "streamSource.failed": "De streamserver op {{url}} antwoordt niet. Controleer of hij draait en of het adres klopt.",
   "nav.wishes": "Wensen",
   "wishes.title": "Wat moet STR hierna leren?",
   "wishes.lead": "Dit zijn de openstaande functiewensen, de meeste stemmen eerst. Stem op de wensen die je wilt, of stel zelf iets voor.",

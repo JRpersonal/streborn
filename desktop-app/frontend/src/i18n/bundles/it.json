@@ -79,6 +79,8 @@
   "streamSource.empty": "Inserisci l'indirizzo di un server stream per vederne le stazioni.",
   "streamSource.play": "Riproduci",
   "streamSource.playing": "{{name}} è in riproduzione su {{speaker}}.",
+  "streamSource.badURL": "Inserisci l'indirizzo completo di un server di streaming nella tua rete domestica, che inizi con http:// o https://. Per cercare una stazione per nome usa il campo di ricerca qui sotto.",
+  "streamSource.failed": "Il server di streaming all'indirizzo {{url}} non risponde. Controlla che sia acceso e che l'indirizzo sia corretto.",
   "nav.wishes": "Desideri",
   "wishes.title": "Cosa dovrebbe imparare STR adesso?",
   "wishes.lead": "Questi sono i desideri aperti per nuove funzioni, i più votati per primi. Vota quelli che vuoi, oppure proponi il tuo.",
