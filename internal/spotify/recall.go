@@ -1027,8 +1027,19 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 	m.recallTrackArmed = true
 	m.mu.Unlock()
 	if account != "" {
-		if _, err := m.switchAccountFrom(ctx, cur, account); err != nil {
-			m.logger.Warn("spotify: account switch failed, playing with current account", "account", anonymise.MaskAccount(account), "err", err)
+		// The key's own account, unless that account is known not to stream on
+		// (STR) and another one is known to (keyaccount.go). The same choice
+		// the recall gate made with PremiumRequiredForKeyWhy.
+		active := cur
+		if active == "" {
+			active = m.activeAccount()
+		}
+		choice := m.chooseKeyAccount(account, uri, active)
+		m.noteKeyAccountChoice(choice)
+		if choice.switchTo != "" {
+			if _, err := m.switchAccountFrom(ctx, cur, choice.switchTo); err != nil {
+				m.logger.Warn("spotify: account switch failed, playing with current account", "account", anonymise.MaskAccount(choice.switchTo), "err", err)
+			}
 		}
 	}
 	// Even with no account switch (single-account / already-active case), make sure

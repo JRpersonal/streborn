@@ -71,8 +71,10 @@ type SpotifyEngine interface {
 	// autonomous recall playback. A key of another account the speaker can
 	// switch to is judged by that account, not the current one (#1947). why
 	// is the evidence for the log: which case decided, the logged-in account
-	// in masked form and the plan values read.
-	PremiumRequiredFor(account string) (required bool, why string)
+	// in masked form and the plan values read. uri is the key's list: a key
+	// whose account cannot stream on (STR) plays with a household account that
+	// can, unless the list is that account's own Liked Songs.
+	PremiumRequiredFor(account, uri string) (required bool, why string)
 	// SetRecalling (spotifySetRecalling): mark an in-flight recall.
 	SetRecalling()
 	// SuppressActivate (spotifySuppressActivate): hold the auto-repoint off

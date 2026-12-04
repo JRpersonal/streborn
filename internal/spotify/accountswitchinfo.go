@@ -23,7 +23,9 @@ import "time"
 //     while the logged-in account gates as free. Both recall gates refuse a key
 //     that would play under a free account before anything is marked as a
 //     recall (PremiumRequiredFor), so a recall that IS in flight over a free
-//     account can only be a key of another account on its way to the switch.
+//     account can only be a key of another account on its way to the switch,
+//     or a key of the free account itself that keyaccount.go sends to a
+//     household account that can play it, which is a switch as well.
 //     This covers the seconds between the press and the restart, and an engine
 //     that takes longer to come back than the restart window.
 //
