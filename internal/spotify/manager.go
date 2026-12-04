@@ -321,6 +321,11 @@ type Manager struct {
 	refusedAccounts  map[string]time.Time
 	refusedClearBusy bool
 	refusalEpisodeAt time.Time
+	// keyAcctLast / keyAcctLastAt: the last recall whose key account was known
+	// not to work, and what it played with instead (keyaccount.go), for the
+	// spotify_auth debug section.
+	keyAcctLast   keyAccountChoice
+	keyAcctLastAt time.Time
 	// the requested resume track (skip_to_uri) because that track is no longer in
 	// the context (a volatile Radio/Daily-Mix playlist whose track set drifted).
 	// Play uses it to replay the context from the top instead of leaving the box on

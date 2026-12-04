@@ -349,6 +349,12 @@ func (m *Manager) PremiumRequired() bool {
 // a key without an account, and a key whose account has no copy to switch to
 // (switchAccountFrom then plays it with the current account, which is exactly
 // the account the plan describes).
+//
+// One case comes before all of these: a key whose own account is known not to
+// stream on (STR) plays with a household account that does (keyaccount.go). The
+// recall does not play under the account the plan gate would judge, so the
+// answer is false whenever chooseKeyAccount picks such a fallback, also for a
+// key of the free account logged in now.
 func (m *Manager) PremiumRequiredFor(account string) bool {
 	required, _ := m.PremiumRequiredForWhy(account)
 	return required
@@ -365,6 +371,10 @@ const (
 	premiumWhySameAcct  = "key-account-is-logged-in"
 	premiumWhyNoCred    = "key-account-has-no-stored-login"
 	premiumWhyBadCred   = "key-account-stored-login-unusable"
+	// premiumWhyFallsBack: the key's account is known not to stream on (STR)
+	// and the key plays with another account that is known to (keyaccount.go).
+	// Always "not required".
+	premiumWhyFallsBack = "key-account-cannot-play-uses-another"
 )
 
 // PremiumRequiredForWhy is PremiumRequiredFor plus the evidence behind the
@@ -379,12 +389,24 @@ const (
 // fresh plan of this engine process, whether the engine's free-account log
 // line latched, and the plan remembered for the key's own account.
 func (m *Manager) PremiumRequiredForWhy(account string) (required bool, why string) {
+	return m.PremiumRequiredForKeyWhy(account, "")
+}
+
+// PremiumRequiredForKeyWhy is PremiumRequiredForWhy for a key that holds uri.
+// The list matters for one case only: a key holding its account's own Liked
+// Songs never plays with another account (keyaccount.go), so the gate must not
+// let it past on the strength of a fallback it will not take. uri "" is a key
+// whose list does not matter.
+func (m *Manager) PremiumRequiredForKeyWhy(account, uri string) (required bool, why string) {
 	account = strings.TrimSpace(account)
 	active := m.activeAccount()
+	choice := m.chooseKeyAccount(account, uri, active)
 	reason := premiumWhyNoAccount
-	switch account {
-	case "":
-	case active:
+	switch {
+	case choice.fallback():
+		reason = premiumWhyFallsBack
+	case account == "":
+	case account == active:
 		reason = premiumWhySameAcct
 	default:
 		_, found, err := m.readAccountCredential(account)
@@ -405,7 +427,7 @@ func (m *Manager) PremiumRequiredForWhy(account string) (required bool, why stri
 		keyPlan = m.accountPlans[account].Product
 	}
 	m.mu.Unlock()
-	if reason != premiumWhySwitches {
+	if reason != premiumWhySwitches && reason != premiumWhyFallsBack {
 		required = m.PremiumRequired()
 	}
 	orUnknown := func(v string) string {
@@ -414,8 +436,13 @@ func (m *Manager) PremiumRequiredForWhy(account string) (required bool, why stri
 		}
 		return v
 	}
-	why = fmt.Sprintf("%s (logged in: %s, its plan read in this engine run: %s, free-account log line seen: %t, the key account's remembered plan: %s)",
+	why = fmt.Sprintf("%s (logged in: %s, its plan read in this engine run: %s, free-account log line seen: %t, the key account's remembered plan: %s",
 		reason, orUnknown(anonymise.MaskAccount(active)), orUnknown(fresh), freeLog, orUnknown(keyPlan))
+	if choice.kase != keyAcctOwn {
+		why += fmt.Sprintf(", key account passed over as: %s, account choice: %s, plays as: %s",
+			choice.reason, choice.kase, orUnknown(anonymise.MaskAccount(choice.plays)))
+	}
+	why += ")"
 	return required, why
 }
 
@@ -591,12 +618,14 @@ func (m *Manager) LoggedIn() bool {
 }
 
 // isCredentialCopy reports whether a file in the per-account store is a
-// credential copy. The store also holds what accounts are called (names.json)
-// and what plan they are on (plans.json); both are .json and both would
-// otherwise read as "a login is stored here", so a speaker whose credentials
-// were all gone would still claim it could play a Spotify key.
+// credential copy. The store also holds what accounts are called (names.json),
+// what plan they are on (plans.json) and which ones Spotify refuses
+// (refused.json); all are .json and all would otherwise read as "a login is
+// stored here", so a speaker whose credentials were all gone would still claim
+// it could play a Spotify key.
 func isCredentialCopy(name string) bool {
-	return strings.HasSuffix(name, ".json") && name != accountNamesFile && name != accountPlansFile
+	return strings.HasSuffix(name, ".json") && name != accountNamesFile && name != accountPlansFile &&
+		name != accountRefusedFile
 }
 
 // stateHasCredential reports whether go-librespot's state.json at path holds a

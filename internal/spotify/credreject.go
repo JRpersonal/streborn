@@ -320,6 +320,11 @@ func (m *Manager) CredentialSnapshot() map[string]any {
 		"engineStopsOnKeyDenial": engineStops,
 		"keyRefusalClearedAt":    fmtTime(keyCleared),
 	}
+	// Which account a key played with when its own could not (keyaccount.go),
+	// and what the speaker knows against each account. Masked accounts only.
+	for k, v := range m.keyAccountSnapshot() {
+		out[k] = v
+	}
 	return out
 }
 

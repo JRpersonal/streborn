@@ -133,7 +133,7 @@ func (s *Server) recallRefusal(slot int, pp *presets.Preset) *playRefusal {
 	// refuse it (#1947).
 	required, why := false, ""
 	if s.spotifyPremiumRequired != nil {
-		required, why = s.spotifyPremiumRequired(p.Account)
+		required, why = s.spotifyPremiumRequired(p.Account, p.URI)
 	}
 	if required {
 		// account and why are the evidence a bundle needs to tell which

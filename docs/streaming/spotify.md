@@ -883,6 +883,10 @@ lapsed to free, every Spotify key on the speaker answered
 Premium account was tapped in again (discussion #1947). A key of the
 logged-in account, a key without an account, and a key whose account has no
 usable copy (it would play with the logged-in account) keep the old answer.
+Before all of these, a key whose own account is known not to stream on (STR)
+and that plays with a working household account instead is never refused
+(case `key-account-cannot-play-uses-another`, see "A key whose account cannot
+stream on (STR)" below).
 
 Both gate log lines (`... account is free/open, recall needs Premium ...`, app
 and hardware key) say which of those cases decided: `account` is the key's
@@ -1285,6 +1289,56 @@ the box (desktop app does the OAuth in a webview, pushes the credential),
 and librespot must be deployed (built in CI, see librespot.yml; shipped
 on the stick / via OTA, MIT so bundling is fine after the security
 audit).
+
+### A key whose account cannot stream on (STR) (`keyaccount.go`)
+
+A recall normally switches the engine to the account the key was saved
+under (`switchAccountFrom`), so each household member's keys play under
+their own account and never take over another member's phone session.
+That stops making sense when the key's account cannot stream on (STR) at
+all: switching to it stops what played, restarts the engine and ends in
+the refusal notice. So a key whose account is KNOWN not to work plays with
+an account that is known to work (`chooseKeyAccount`, asked by both recall
+paths in `PlayAccount` and by the plan gate):
+
+| Key's account | Logged-in account | Other stored login | The key plays with | Log case |
+|---|---|---|---|---|
+| works, or nothing known against it | any | any | its own account, switch as before | (none) |
+| refused or free/open | works | any | the logged-in account, no switch, no restart | `fallback-to-logged-in-account` |
+| refused or free/open | does not work | one works | that account (first in name order), switch | `fallback-to-stored-account` |
+| refused or free/open | does not work | none works | its own account, switch as before, notice explains | `no-working-account` |
+| refused or free/open, key holds Liked Songs | any | any | its own account as before | `key-holds-the-accounts-own-list` |
+| no account on the key, or no usable stored login for it | any | any | as before (the logged-in account) | (none) |
+
+What counts:
+
+- **Refused**: the account is in `sp-accounts/refused.json`
+  (`accountrefused.go`), which a refusal episode (the code-1 PlayPlay
+  refusal, either trip described under "Known limitation") writes and the
+  first audio that account plays erases.
+- **Free/open**: the plan read in this engine run for the logged-in account
+  (or its free-account log line), otherwise the plan remembered in
+  `sp-accounts/plans.json`.
+- **Works**: not refused AND a known plan that is not free/open. An account
+  whose plan the speaker has never read is neither: its own keys switch to
+  it as before, and it is never picked as the fallback. A stored login
+  Spotify rejected (`credreject.go`) is never picked either.
+- A key holding Liked Songs (the shared alias id or any `collection` URI)
+  never falls back: under another account it would play that person's list.
+
+Nothing about what is SAVED changes: a key keeps the account it was saved
+under. Once that account plays again (a tap on the (STR) entry from its own
+phone clears the refusal and re-reads the plan), its keys switch back to it
+by themselves. The plan gate (`PremiumRequiredForKeyWhy`, which takes the
+key's URI for the Liked Songs case) answers "not required" for a key that
+falls back, also for a key of the free account logged in now, with the case
+`key-account-cannot-play-uses-another` and the account it plays as in `why`.
+
+Each recall that passes over a key's account writes one INFO line
+(`case`, `keyAccount`, `playsAs`, `loggedIn` masked, `reason` refused/free/
+open). The `spotify_auth` debug section carries the last such choice
+(`keyAccountChoice*`) and what the speaker knows against each account
+(`refusedAccounts`, `accountPlans`), masked.
 
 ## Before shipping (mandatory gates)
 
