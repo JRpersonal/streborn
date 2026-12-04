@@ -92,6 +92,30 @@ func oggGranule(page []byte) int64 {
 	return int64(binary.LittleEndian.Uint64(page[6:14]))
 }
 
+// oggCarriesAudio reports whether a run of whole Ogg pages (one write to the
+// box) holds at least one page with audio (granule above zero). It stops at
+// anything that is not a complete page.
+func oggCarriesAudio(b []byte) bool {
+	for len(b) >= 27 && string(b[:4]) == "OggS" {
+		if oggGranule(b) > 0 {
+			return true
+		}
+		n := int(b[26])
+		if len(b) < 27+n {
+			return false
+		}
+		size := 27 + n
+		for _, l := range b[27 : 27+n] {
+			size += int(l)
+		}
+		if size > len(b) {
+			return false
+		}
+		b = b[size:]
+	}
+	return false
+}
+
 func (m *Manager) forward(sink io.Writer, p []byte) {
 	lifted := false
 	if _, err := sink.Write(p); err != nil {
@@ -108,9 +132,13 @@ func (m *Manager) forward(sink io.Writer, p []byte) {
 		m.sinkPages++
 		now := time.Now()
 		m.sinkLastPageAt = now
-		// The first page carrying audio (as opposed to the header pages) is
-		// the moment the box can actually start decoding.
-		if m.sinkFirstAudioAt.IsZero() && oggGranule(p) > 0 {
+		// The first write carrying audio (as opposed to header pages only) is
+		// the moment the box can actually start decoding. Any page of the
+		// batch, not just its first: a batch that opens a song, or an
+		// attachment, starts with the header pages, and reading only the
+		// first page put the stamp on the NEXT write, up to a batch later,
+		// which the wall-clock lag (boxlag.go) then counted from.
+		if m.sinkFirstAudioAt.IsZero() && oggCarriesAudio(p) {
 			m.sinkFirstAudioAt = now
 			// The box is taking audio again: the no-audio activation guard
 			// (idleguard.go) starts over.

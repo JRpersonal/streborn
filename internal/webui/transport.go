@@ -132,8 +132,9 @@ func (s *Server) resumePlayback(ctx context.Context) (status string, paused paus
 	if s.transportKeyFallbackFor(ctx, "PLAY", before.Source) {
 		return "playing", paused, nil
 	}
-	// Spotify paused from STR continues where the room stopped hearing it, on
-	// a fresh push of the stream (spotify_pausekeep.go).
+	// Spotify paused from STR continues where the room stopped hearing it (a
+	// song skipped to during the pause from its start), on a fresh push of
+	// the stream (spotify_pausekeep.go).
 	if s.resumeSpotifyPauseLocked(ctx, paused) {
 		return "playing", paused, nil
 	}

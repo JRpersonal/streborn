@@ -374,21 +374,53 @@ One consumer acts on the number: Back on a Spotify playlist (`HeardPrev`,
 room has heard. It takes only readings that are a lag (`lagUsable`: not the
 zero check, not mid-jump, both sides above zero) and only from the current
 attachment; without one it estimates the attachment's lag as the audio
-delivered since its first page less the wall clock since then, and without an
-attachment it uses the lead cap. The Spotify app's position and lyrics are
-still not corrected.
+delivered since its first page less the wall clock since the speaker took its
+first audio write (`attachBoxStartLocked`: the write blocks while the box is
+not reading, so it carries the box's start-up delay, 5 to 10 s after a standby
+wake; before that write the first page stands in), and without an attachment
+it uses the lead cap. The Spotify app's position and lyrics are still not
+corrected.
 
 The playing time STR's own apps show takes the same number (#2253).
-`GET /api/position` answers for STR's Spotify from the engine's `/status`
-(`TrackClock`, `trackclock.go`): the track's position less that lag, and the
-track's duration, with `"clock":"spotify"`. The speaker's `RelTime` is no use
-there: it counts from the moment the box attached the stream, restarts on
-every handover, pause and skip, and runs on across songs. Right after a track
-boundary the engine is already in the next song while the room hears the end
-of the one before; the position is then below zero and no reading is given,
-so the apps keep counting the old song. The drain's unsent batch and the
-box's start-up delay are not in the lag, so the shown time runs a second or
-two ahead of the room. The bar stays read-only: a jump inside a Spotify song
+`GET /api/position` answers for STR's Spotify (`TrackClock`,
+`trackclock.go`) with the song position of the newest audio the drain has
+handed to the speaker less that lag, and the track's duration from the
+engine's `/status`, with `"clock":"spotify"`. That is the base STR's pause
+keeps the song's place with. The speaker's `RelTime` is no use there: it
+counts from the moment the box attached the stream, restarts on every
+handover, pause and skip, and runs on across songs. The engine's own
+position is no base either: right after a cold preset start it trails the
+audio already delivered by some 11 s (engine 44.6 s, 55.6 s delivered, live
+Portable 2026-12-04), so the lag took the audio in flight off twice and the
+apps showed 30 s where the room was at 41.5 until the first pause re-anchored
+the engine; in the steady state it runs a second or so ahead of the delivered
+audio (what sits in the pipe the paced drain has not read yet). Right after
+a track boundary the engine is already in the next song while the room hears
+the end of the one before; the position is then below zero, or the drain has
+handed none of the new song on yet, or the delivered audio is far beyond the
+engine's position, and no reading is given, so the apps keep counting the old
+song.
+
+The first 15 s of an attachment, before its settled box reading, need their
+own rule (`clockLag`). Counted from the attachment's first page, the lag
+missed the box's start-up delay: after a cold recall from standby the apps
+showed 9 s and 14 s while the speaker's own counter said 3 and 8, then the
+settled reading (25.06 s delivered, box at 10 s: 15.06 s, against 10.06 s by
+that wall clock) pulled it 5 s back, and after skips it read 7 s and 12 s
+with the speaker still at 0 (Portable, 2026-12-04). The apps ignore a step
+back of 2 to 5 s (`trackprogress.js`), so such an error stayed on screen. Now
+there is no reading while the speaker has not started playing what the
+attachment handed it (no baseline, no first audio write, or its `RelTime`
+still at 0 within the first 30 s), so the apps show nothing instead of a
+count. Until the settled reading, the speaker's `RelTime` is read on the spot
+and the lag is the audio delivered since the first page less it: the sum the
+settled reading makes, so that arrives without a step. A speaker with no
+usable clock (unreadable, a zero past 30 s, more than was ever delivered or
+than the attachment has run, i.e. the previous stream's count)
+falls back to the wall clock from its first audio write, which on the field
+numbers reads 9.5 s where the settled lag gives 10. The extra speaker read
+happens only while an app asks for the time in those first seconds; nothing
+polls it. The bar stays read-only: a jump inside a Spotify song
 is made in the Spotify app (#2210), and `/api/seek` refuses Spotify. An
 engine with no speaker on its stream gives no reading either: a group
 member's `now_playing` names the master's stream, and the member's own engine
@@ -404,6 +436,21 @@ what the code does:
   delivered counter at the attach instant is the value at the PREVIOUS
   detach, and basing on it folded that whole detached window into every later
   reading of the attachment.
+- The baseline is ARMED in the same locked step that registers the sink
+  (`attachSinkLocked`), together with zeroing the attachment's counters and
+  its first-audio stamp. The drain hands a speaker audio the moment it sees
+  it: STR's resume gate gives the new connection everything it collected at
+  once. ServeOgg used to arm the baseline only after its "box attached" NAND
+  line, and on a Portable (2026-12-04 07:25) the gate handed over 45 pages
+  (about 4.5 s) in that gap. They were played but counted before the
+  baseline, so that attachment's lag read 6.85 s against the usual 12 to
+  13 s, the playing time ran 5 s ahead of the room, and the next pause from
+  STR kept a place 5 s too far on. For the same reason the baseline counts
+  the drain's batch a re-fetching box takes over (pages batched under the
+  connection before and written to the new one), also when that batch goes
+  out ahead of the first audio page (a song's tail flushed at the next
+  song's boundary, a seek's flush: `flushTo`), and a page always takes the
+  baseline of the sink it actually goes to.
 - Delivered counts only audio handed to the box. The pages a skip cut throws
   away, and a batch dropped when the box goes, are never played, so the
   box's `RelTime` cannot contain them; counting them inflated every later

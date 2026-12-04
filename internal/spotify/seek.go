@@ -56,8 +56,7 @@ func (d *oggDrain) noteSeekJump(gran int64) {
 		return
 	}
 	if len(d.pending) > 0 {
-		m.forward(sink, d.pending)
-		d.pending, d.flushed = d.pending[:0], d.delivered
+		d.flushTo(sink)
 	}
 	m.repointForForeignSkip()
 }
