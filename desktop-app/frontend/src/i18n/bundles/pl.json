@@ -79,6 +79,8 @@
   "streamSource.empty": "Wpisz adres serwera strumieni, aby zobaczyć jego stacje.",
   "streamSource.play": "Odtwórz",
   "streamSource.playing": "{{name}} gra na {{speaker}}.",
+  "streamSource.badURL": "Wpisz pełny adres serwera strumieniowego w sieci domowej, zaczynający się od http:// lub https://. Stację po nazwie znajdziesz w polu wyszukiwania poniżej.",
+  "streamSource.failed": "Serwer strumieniowy pod adresem {{url}} nie odpowiada. Sprawdź, czy działa i czy adres jest poprawny.",
   "nav.wishes": "Życzenia",
   "wishes.title": "Czego STR ma się nauczyć w następnej kolejności?",
   "wishes.lead": "Oto otwarte życzenia funkcji, najpierw te z największą liczbą głosów. Zagłosuj na te, których chcesz, albo zaproponuj własne.",

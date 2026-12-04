@@ -79,6 +79,8 @@
   "streamSource.empty": "Enter the address of a stream server to see its stations.",
   "streamSource.play": "Play",
   "streamSource.playing": "{{name}} is playing on {{speaker}}.",
+  "streamSource.badURL": "Enter the full address of a stream server in your home network, starting with http:// or https://. To find a station by name, use the search field below.",
+  "streamSource.failed": "The stream server at {{url}} did not answer. Check that it is running and that the address is right.",
   "nav.wishes": "Wishes",
   "wishes.title": "What should STR learn next?",
   "wishes.lead": "These are the open feature wishes, most votes first. Vote for the ones you want, or suggest your own.",

@@ -79,6 +79,8 @@
   "streamSource.empty": "輸入串流伺服器位址即可看到它的電台。",
   "streamSource.play": "播放",
   "streamSource.playing": "{{name}} 正在 {{speaker}} 上播放。",
+  "streamSource.badURL": "請輸入家用網路中串流伺服器的完整位址，以 http:// 或 https:// 開頭。要依名稱尋找電台，請使用下方的搜尋欄。",
+  "streamSource.failed": "位於 {{url}} 的串流伺服器沒有回應。請確認它正在執行，且位址正確。",
   "nav.wishes": "願望",
   "wishes.title": "STR 接下來該學會什麼?",
   "wishes.lead": "這些是開放中的功能願望,票數最多的排在前面。為你想要的投票,或提出你自己的願望。",

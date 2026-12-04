@@ -79,6 +79,8 @@
   "streamSource.empty": "ストリームサーバーのアドレスを入力すると局が表示されます。",
   "streamSource.play": "再生",
   "streamSource.playing": "{{name}} を {{speaker}} で再生中です。",
+  "streamSource.badURL": "ホームネットワーク内のストリームサーバーの完全なアドレスを http:// または https:// から入力してください。局を名前で探すには、下の検索欄を使ってください。",
+  "streamSource.failed": "{{url}} のストリームサーバーが応答しません。サーバーが動いているか、アドレスが正しいかを確認してください。",
   "nav.wishes": "要望",
   "wishes.title": "STR が次に覚えるべきことは?",
   "wishes.lead": "受付中の機能要望です。票の多い順に並んでいます。欲しいものに投票するか、自分で提案してください。",
