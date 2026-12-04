@@ -73,6 +73,14 @@ type pauseKeepTiming struct {
 	// gate is how long the resume gate waits for the speaker to attach.
 	gate time.Duration
 	// hold is the longest a pause the engine did not take holds the pipe.
+	// Short on purpose. While the drain holds the pipe, the engine's output
+	// sits in a pipe write with the lock its Pause needs, so the engine's
+	// command loop stops at the next pause or seek, and with it everything
+	// the Spotify app or STR asks of the engine (/status included). Once the
+	// hold ends the drain reads again and a queued pause lands within one
+	// write, or the drain's own pause for want of a speaker does; the
+	// resume's seek takes the song back to its place either way. A longer
+	// hold would buy nothing but a longer stall.
 	hold time.Duration
 }
 
@@ -82,7 +90,7 @@ var productionPauseKeepTiming = pauseKeepTiming{
 	command:    4 * time.Second,
 	firstAudio: 3 * time.Second,
 	gate:       12 * time.Second,
-	hold:       15 * time.Minute,
+	hold:       30 * time.Second,
 }
 
 func (m *Manager) pauseKeepTiming() pauseKeepTiming {
@@ -109,6 +117,10 @@ const (
 	// resumeSeekTolerance is how close to the target a page must be to count
 	// as the engine's jump (the fork lands within 750 ms).
 	resumeSeekTolerance = 3 * vorbisRate
+	// resumeMovedTolerance is how far the engine's position may differ from
+	// where the pause left it before the resume takes it as moved on purpose
+	// during the pause (Back, a seek in the Spotify app) and does not seek.
+	resumeMovedTolerance = 2 * time.Second
 	// pauseHoldStep and resumeGateStep are the waits of the two loops that
 	// hold the drain. Short, so an attaching speaker is served at once.
 	pauseHoldStep  = 100 * time.Millisecond
@@ -137,6 +149,10 @@ type pauseMark struct {
 	limit      time.Duration
 	// engineTook says whether the engine's pause landed.
 	engineTook bool
+	// enginePos is the engine's position in the song right after its pause
+	// landed, negative when unknown. A resume that finds the engine somewhere
+	// else was moved during the pause and must not be sent back.
+	enginePos time.Duration
 }
 
 func (p pauseMark) valid() bool { return !p.at.IsZero() }
@@ -183,6 +199,7 @@ func pageGranule(page []byte) int64 {
 }
 
 // engineStatusTrack reads the engine's song and its position from /status.
+// pos is negative when the engine named no position.
 func (m *Manager) engineStatusTrack(ctx context.Context, timeout time.Duration) (uri string, pos time.Duration, ok bool) {
 	sctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -199,6 +216,7 @@ func (m *Manager) engineStatusTrack(ctx context.Context, timeout time.Duration) 
 	if json.Unmarshal(b, &st) != nil || st.Track == nil || st.Track.URI == "" {
 		return "", 0, false
 	}
+	pos = -1
 	if st.Track.Position != nil {
 		pos = time.Duration(*st.Track.Position) * time.Millisecond
 	}
@@ -215,7 +233,7 @@ func (m *Manager) PauseForUser(ctx context.Context) {
 	ctx = context.WithoutCancel(ctx)
 	tm := m.pauseKeepTiming()
 	now := time.Now()
-	mark := pauseMark{at: now}
+	mark := pauseMark{at: now, enginePos: -1}
 	if m.client != nil {
 		mark.uri, _, _ = m.engineStatusTrack(ctx, tm.status)
 	}
@@ -241,6 +259,11 @@ func (m *Manager) PauseForUser(ctx context.Context) {
 		mark.engineTook = err == nil
 		if mark.engineTook {
 			m.notePausedSinceStop(now)
+			// Where the engine stands now, so the resume can tell whether
+			// anything moved it during the pause.
+			if uri, pos, ok := m.engineStatusTrack(ctx, tm.status); ok && uri == mark.uri {
+				mark.enginePos = pos
+			}
 		}
 	}
 	m.mu.Lock()
@@ -319,12 +342,19 @@ func (m *Manager) ResumeForUser(ctx context.Context) (handled bool) {
 		_ = m.Pause(pctx)
 		cancel()
 	}
+	target := mark.target()
+	// The seek is decided before the gate opens, so the gate knows from its
+	// first page whether what the pipe still holds is audio from before the
+	// jump (dropped) or the song going on (kept).
+	seek := m.planResumeSeek(ctx, mark, target, tm)
 	gate := &resumeGate{until: time.Now().Add(tm.gate), heardFrom: -1}
+	if seek {
+		gate.seekGran, gate.heardFrom = max(1, durationGran(target)), target
+	}
 	m.mu.Lock()
 	m.resumeGate = gate
 	m.mu.Unlock()
-	target := mark.target()
-	seeked := m.seekForResume(ctx, mark, target, gate, tm)
+	seeked := seek && m.sendResumeSeek(ctx, target, gate, tm)
 	var err error
 	for attempt := 1; attempt <= 2; attempt++ {
 		rctx, cancel := context.WithTimeout(ctx, tm.command)
@@ -344,9 +374,10 @@ func (m *Manager) ResumeForUser(ctx context.Context) (handled bool) {
 	return true
 }
 
-// seekForResume moves the engine to target when it still has the paused song
-// and stands past it. It reports whether a seek was sent and accepted.
-func (m *Manager) seekForResume(ctx context.Context, mark pauseMark, target time.Duration, gate *resumeGate, tm pauseKeepTiming) bool {
+// planResumeSeek says whether the resume sends the engine back to target: only
+// when it still has the paused song, nothing moved it during the pause, and it
+// stands past the target. The seek only ever goes back.
+func (m *Manager) planResumeSeek(ctx context.Context, mark pauseMark, target time.Duration, tm pauseKeepTiming) bool {
 	uri, pos, ok := m.engineStatusTrack(ctx, tm.status)
 	switch {
 	case !ok || mark.uri == "":
@@ -355,15 +386,23 @@ func (m *Manager) seekForResume(ctx context.Context, mark pauseMark, target time
 	case uri != mark.uri:
 		m.logger.Info("spotify: resume without a seek, the engine is on another song than the one paused")
 		return false
-	case pos > 0 && target >= pos-500*time.Millisecond:
-		// The engine stands where the room stopped (no audio was in flight):
-		// a jump forward would not even be seen as one.
+	case pos >= 0 && mark.enginePos >= 0 && (pos-mark.enginePos > resumeMovedTolerance || mark.enginePos-pos > resumeMovedTolerance):
+		// Back restarted the song, or the Spotify app moved it, while it was
+		// paused: that is where the listener wants it now.
+		m.logger.Info("spotify: resume without a seek, the song was moved during the pause",
+			"pausedAtSec", round2(mark.enginePos.Seconds()), "nowSec", round2(pos.Seconds()))
+		return false
+	case pos >= 0 && target >= pos-500*time.Millisecond:
+		// The engine stands where the room stopped (no audio was in flight),
+		// or before it: a jump forward is never what a resume wants.
 		return false
 	}
-	m.mu.Lock()
-	gate.seekGran = max(1, durationGran(target))
-	gate.heardFrom = target
-	m.mu.Unlock()
+	return true
+}
+
+// sendResumeSeek sends the engine to target. On a refusal the gate forgets
+// the jump it was told to wait for.
+func (m *Manager) sendResumeSeek(ctx context.Context, target time.Duration, gate *resumeGate, tm pauseKeepTiming) bool {
 	sctx, cancel := context.WithTimeout(ctx, tm.command)
 	defer cancel()
 	if err := m.apiPostQuiet(sctx, "/player/seek", fmt.Sprintf(`{"position":%d}`, target.Milliseconds())); err != nil {
@@ -468,6 +507,8 @@ func (d *oggDrain) resumeGatePage(ctx context.Context, page []byte) bool {
 		}
 		g.seekSeen = true
 		d.gateBuf, d.gateBytes = nil, 0
+		// What was collected before is gone, so is its "audio is ready".
+		g.audioAt = time.Time{}
 	}
 	if gran > 0 && g.audioAt.IsZero() {
 		g.audioAt = time.Now()

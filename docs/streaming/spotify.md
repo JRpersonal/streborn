@@ -597,14 +597,23 @@ handed to the box less the attachment's lag, `heardLag`), and pauses the
 engine while the speaker is still attached, two attempts of 4 s. A pause that
 still does not land holds the drain once the speaker has let go: it stops
 reading the pipe, so the engine cannot run on past what the pipe holds
-(released by the resume, any new play, or after 15 minutes). `SpeakerPaused`
-stamps when the speaker took the pause, since it played its buffer until then.
+(released by the resume, any new play, or after 30 seconds). The hold is short
+on purpose: while it lasts the engine's output sits in a pipe write with the
+lock `Pause` needs, so the engine's command loop stalls at its next pause or
+seek, and the Spotify app and `/status` with it. Once it ends, a queued pause
+or the drain's own pause lands within one write, and the resume's seek takes
+the song back to its place anyway. `SpeakerPaused` stamps when the speaker took
+the pause, since it played its buffer until then; `PauseForUser` also notes the
+engine's position once its pause landed.
 
 `/api/resume` for such a pause calls `ResumeForUser`: the engine is sent back
 to that place (less 1.5 s; re-hearing a moment beats missing one) when it
-still has the same song, resumed, and its first audio is collected in the
-resume gate (the drain holds it instead of discarding it; what the pipe still
-held from before the jump is dropped). Then the speaker is pointed at the
+still has the same song and stands past that place, resumed, and its first
+audio is collected in the resume gate (the drain holds it instead of
+discarding it; what the pipe still held from before the jump is dropped). The
+seek only ever goes back, and not at all when the song was moved during the
+pause (Back restarting it, a seek in the Spotify app): the resume then plays
+from where it was moved to. Then the speaker is pointed at the
 stream with a fresh `SetAVTransportURI`, so it attaches once, with a current
 url id, to audio that is already waiting. The jump is rebased before that
 audio goes out, so it is not read as a seek inside the new attachment (which

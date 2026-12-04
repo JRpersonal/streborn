@@ -236,11 +236,12 @@ func TestTheDrainKeepsReadingWhileTheEnginesPauseIsOnItsWay(t *testing.T) {
 
 // Pause at 38 s delivered with 13 s in flight: the room heard about 25 s, and
 // the speaker played on from its buffer for two more seconds before it took
-// the pause. The engine itself stood at 52 s by then. The resume must go back
-// to where the room stopped, not carry on from the engine's 52 s.
+// the pause. The engine itself stood at 52 s. The resume must go back to
+// where the room stopped, not carry on from the engine's 52 s.
 func TestResumeGoesBackToWhereTheRoomStoppedHearing(t *testing.T) {
 	m, d, eng, _ := pauseKeepHarness(t)
 	playThrough(t, m, d, 38, 13)
+	eng.posMs.Store(52_200)
 
 	m.PauseForUser(context.Background())
 	m.mu.Lock()
@@ -248,7 +249,6 @@ func TestResumeGoesBackToWhereTheRoomStoppedHearing(t *testing.T) {
 	m.mu.Unlock()
 	m.SpeakerPaused(at.Add(2 * time.Second))
 	detach(m)
-	eng.posMs.Store(52_200)
 
 	heard := 25.0 + 2.0
 	resumed := make(chan bool, 1)
@@ -282,10 +282,10 @@ func TestResumeHandsTheSpeakerTheAudioFromTheJumpOnly(t *testing.T) {
 	rec := &recHandler{}
 	m.logger = slog.New(rec)
 	playThrough(t, m, d, 38, 13)
+	eng.posMs.Store(52_200)
 	m.PauseForUser(context.Background())
 	m.SpeakerPaused(time.Now())
 	detach(m)
-	eng.posMs.Store(52_200)
 
 	resumed := make(chan bool, 1)
 	go func() { resumed <- m.ResumeForUser(context.Background()) }()
@@ -322,6 +322,31 @@ func TestResumeHandsTheSpeakerTheAudioFromTheJumpOnly(t *testing.T) {
 	// attachment it would re-point the speaker that has just taken the stream.
 	if r := rec.withMsg("seek inside the track"); len(r) > 0 {
 		t.Errorf("the resume's jump was taken for a seek inside the attachment: %q", r[0].Message)
+	}
+}
+
+// Back pressed during the pause restarted the song (the engine stands at 0,
+// paused), or the Spotify app moved it: the resume plays from there and does
+// not send the song back to where the pause left it. Both the exact 0 of a
+// restart and a move forward count.
+func TestResumeKeepsAMoveMadeDuringThePause(t *testing.T) {
+	for _, movedTo := range []int64{0, 120_000} {
+		m, d, eng, _ := pauseKeepHarness(t)
+		playThrough(t, m, d, 38, 13)
+		eng.posMs.Store(40_000)
+		m.PauseForUser(context.Background())
+		m.SpeakerPaused(time.Now())
+		detach(m)
+		eng.posMs.Store(movedTo)
+		if !m.ResumeForUser(context.Background()) {
+			t.Fatal("the resume did not find the pause from STR")
+		}
+		if s := eng.seekList(); len(s) != 0 {
+			t.Fatalf("moved to %d ms during the pause, the resume still sent the engine to %d ms", movedTo, s[0])
+		}
+		if eng.resumes.Load() != 1 {
+			t.Fatalf("engine resumes = %d, want 1", eng.resumes.Load())
+		}
 	}
 }
 
