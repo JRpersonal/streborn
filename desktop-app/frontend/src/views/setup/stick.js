@@ -49,7 +49,7 @@ export async function loadWifiProfiles() {
   if (!sel) return; // shell not mounted yet
   try {
     const profiles = await ListWiFiProfiles() || [];
-    sel.innerHTML = `<option value="">${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>` +
+    sel.innerHTML = `<option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>` +
       profiles.map(p => `<option value="${escapeAttr(p.ssid)}">${escapeHtml(p.ssid)}</option>`).join('');
     try {
       const current = await CurrentWiFi();

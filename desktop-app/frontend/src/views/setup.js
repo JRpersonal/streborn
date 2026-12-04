@@ -109,7 +109,7 @@ function mountSetupShell() {
       <p class="muted small">${escapeHtml(t('setup.step4Help'))}</p>
       <div class="wlan-row">
         <select id="wlanSelect">
-          <option value="">${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>
+          <option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>
         </select>
         <button class="btn btn-icon-sm" id="wlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">&#x21bb;</button>
       </div>
