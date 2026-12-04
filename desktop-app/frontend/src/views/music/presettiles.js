@@ -62,6 +62,7 @@ import {
   wirePresetTransferRow,
 } from './presets.js';
 import { saveCurrentToSlot } from './save.js';
+import { wireKeyActionsMenu } from './keysmenu.js';
 import { keyFocusMark, keyReport, restoreKeyFocus, syncUi2Keys } from './ui2radio.js';
 import { reducedMotion, ui2KeyHoldOpts } from './ui2keyedit.js';
 
@@ -78,6 +79,7 @@ export function renderPresets() {
   // Which rows hold the key that is playing, for the tab's playing marker.
   const playingRows = new Set();
   // The transfer row lives right under the grid and follows the selection.
+  wireKeyActionsMenu();
   wirePresetTransferRow();
   updatePresetTransferRow();
   syncStickerEntry();

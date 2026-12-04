@@ -11,13 +11,17 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
+import { keyActionsBtn, openKeyActions } from '../helpers/keyactions.mjs';
 
 const btn = (page) => page.locator('#stickerPrintBtn');
 const modal = (page) => page.locator('#stickerModal');
 const pages = (page) => page.locator('#stickerPreview canvas.sticker-page');
 const saveBtn = (page) => page.locator('#stickerSave');
 
+// The button is an entry of the "More key actions" menu by the keys
+// (discussion #2272).
 async function openFromKeys(page) {
+  await openKeyActions(page);
   await btn(page).click();
   await expect(modal(page)).toBeVisible();
   await expect(saveBtn(page)).toBeEnabled();
@@ -66,7 +70,10 @@ for (const ui2 of [false, true]) {
 
     test('the button by the keys opens the sheet for every speaker that answers', async ({ app, mock }) => {
       const { page } = app;
+      await expect(btn(page)).toBeHidden();
+      await openKeyActions(page);
       await expect(btn(page)).toBeVisible();
+      await expect(btn(page)).toHaveAttribute('role', 'menuitem');
       await expect(btn(page)).toHaveAccessibleName(en('stickers.btn'));
       await openFromKeys(page);
 
@@ -231,7 +238,8 @@ test('a save that fails says so and can be tried again', async ({ app, mock }) =
 
 test('the button is marked once a key differs from the saved sheet', async ({ app, mock }) => {
   const { page } = app;
-  const dot = page.locator('#stickerStaleDot');
+  // The closed menu wears the dot on its button; the entry has its own.
+  const dot = page.locator('#keyActionsStaleDot');
   await expect(dot).toBeHidden();
   await openFromKeys(page);
   await saveBtn(page).click();
@@ -242,6 +250,8 @@ test('the button is marked once a key differs from the saved sheet', async ({ ap
   // Another station goes on key 3; the read of the keys after it notices.
   await saveAPreset(page, mock);
   await expect(dot).toBeVisible();
+  await openKeyActions(page);
+  await expect(page.locator('#stickerStaleDot')).toBeVisible();
   await expect(btn(page)).toHaveAccessibleName(new RegExp(en('stickers.stale')));
 
   // Saving the sheet again clears it.
@@ -252,12 +262,13 @@ test('the button is marked once a key differs from the saved sheet', async ({ ap
   await expect(dot).toBeHidden();
 });
 
-test('Escape closes the dialog and gives the focus back to the button', async ({ app }) => {
+test('Escape closes the dialog and gives the focus back to the menu it was chosen from', async ({ app }) => {
   const { page } = app;
   await openFromKeys(page);
   await page.keyboard.press('Escape');
   await expect(modal(page)).toBeHidden();
-  await expect(btn(page)).toBeFocused();
+  await expect(page.locator('#keyActionsMenu')).toBeHidden();
+  await expect(keyActionsBtn(page)).toBeFocused();
 });
 
 test('the link under the phone QR code in Settings opens the same sheet', async ({ app }) => {

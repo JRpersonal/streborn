@@ -34,10 +34,11 @@ import './help.css';
 
 // The sections, top to bottom. Each one is a <section> labelled by its
 // heading (hlpHead-<id>).
-export const HELP_SECTIONS = Object.freeze(['getHelp', 'wishes', 'community', 'support', 'about']);
+export const HELP_SECTIONS = Object.freeze(['getHelp', 'keys', 'wishes', 'community', 'support', 'about']);
 
 const SECTION_TITLE = Object.freeze({
   getHelp: 'ui2.help.getHelp',
+  keys: 'ui2.help.keys',
   wishes: 'nav.wishes',
   community: 'ui2.help.community',
   support: 'ui2.help.support',
@@ -152,6 +153,23 @@ function getHelpHTML(m, t) {
     + `<p class="hlp-pointer">${pointer}</p>`);
 }
 
+// The keys on the speaker: what the six buttons are, that a hold saves what
+// plays, and how to change a key in Radio. It used to be a line over the keys
+// on the Radio page itself, said on every visit to whoever already knew it
+// (discussion #2272). Radio in the first line goes there.
+function keysHTML(m, t) {
+  const radio = t('ui2.nav.radio');
+  const what = sentenceWithLink(
+    t('ui2.help.keysWhat', { radio: '\u0001' }),
+    linkBtn('data-act="view" data-view="box"', radio),
+  );
+  return section('keys', t, '<ul class="hlp-keys">'
+    + `<li>${what}</li>`
+    + `<li>${escapeHtml(t('ui2.help.keysHold', { radio }))}</li>`
+    + `<li>${escapeHtml(t('ui2.help.keysEdit', { radio }))}</li>`
+    + '</ul>');
+}
+
 function wishesHTML(m, t) {
   return section('wishes', t, `<p class="hlp-lead">${escapeHtml(t('ui2.help.wishesLead'))}</p>`
     + '<div class="hlp-actions">'
@@ -202,7 +220,7 @@ function aboutHTML(m, t) {
     + `<p class="hlp-trademark" id="hlpTrademark">${escapeHtml(t('about.trademark'))}</p>`);
 }
 
-const RENDER = { getHelp: getHelpHTML, wishes: wishesHTML, community: communityHTML, support: supportHTML, about: aboutHTML };
+const RENDER = { getHelp: getHelpHTML, keys: keysHTML, wishes: wishesHTML, community: communityHTML, support: supportHTML, about: aboutHTML };
 
 // helpHTML is the whole page: the title, the lead and the sections in
 // HELP_SECTIONS order.

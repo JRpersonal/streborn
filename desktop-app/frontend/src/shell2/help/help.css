@@ -67,6 +67,18 @@ html.ui2 #view-help .hlp-actions {
 }
 html.ui2 #view-help .hlp-btn { text-align: start; }
 
+/* The keys on the speaker: three short lines, read as text. */
+html.ui2 #view-help .hlp-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u-space-1);
+  margin: 0;
+  padding-inline-start: var(--u-space-4);
+  font-size: var(--u-fs-md);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 /* The line under Save diagnostic logs: empty until something happens, then
    what is running, where the file went, or what went wrong. */
 html.ui2 #view-help .hlp-status {

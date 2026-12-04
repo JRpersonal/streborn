@@ -3043,8 +3043,34 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
 /* The group volume is a separate control, so set it apart from the chips above. */
 .group-vol-row { display: flex; align-items: center; gap: 8px; max-width: 360px; margin-top: 6px; }
 .group-vol-row input[type=range] { flex: 1; min-width: 120px; }
-.preset-transfer-btn { display: inline-flex; align-items: center; gap: 6px; line-height: 1; }
-.preset-transfer-btn svg { flex: 0 0 auto; }
+/* "More key actions" (views/music/keysmenu.js): one menu button by the keys,
+   Transfer and Print stickers in its list. 40 px to hit, the dot of an
+   out-of-date sticker on the button too, so the closed menu still shows it. */
+.key-actions { position: relative; display: inline-flex; }
+/* Two classes: the shared min-height of .btn-mini further down must not win. */
+.key-actions .key-actions-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 40px; min-height: 40px; padding: 0 8px; line-height: 1;
+}
+.key-actions-btn .key-actions-dot { position: absolute; top: 5px; inset-inline-end: 5px; }
+.key-actions-menu {
+  position: absolute; top: calc(100% + 4px); inset-inline-start: 0; z-index: 50;
+  display: flex; flex-direction: column; gap: 2px;
+  min-width: 200px; margin: 0; padding: 4px;
+  background: var(--c-surface); border: 1px solid var(--c-border);
+  border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+.key-actions-menu[hidden] { display: none; }
+.key-actions-item {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 0 12px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--c-text);
+  font: inherit; font-size: 14px; text-align: start; white-space: nowrap; cursor: pointer;
+}
+.key-actions-item svg { flex: 0 0 auto; }
+.key-actions-item:hover, .key-actions-item:focus-visible { background: var(--c-surface-2); }
+.key-actions-item[aria-disabled="true"] { color: var(--c-muted); cursor: default; }
+.key-actions-item[aria-disabled="true"]:hover { background: transparent; }
 .preset-xfer-select { margin-top: 8px; padding: 6px 8px; }
 /* The key choice of the transfer dialog (#1551): one ticked box per key. */
 .preset-xfer-keys { border: 1px solid var(--c-border); border-radius: 6px; margin: 8px 0 4px; padding: 6px 10px 8px; min-width: 0; }

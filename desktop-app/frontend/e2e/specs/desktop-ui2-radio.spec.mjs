@@ -15,6 +15,7 @@ import { settle, runFor } from '../helpers/clock.mjs';
 import { KILL_ANIM, WCAG_TAGS } from '../helpers/a11y.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { openTopList } from '../helpers/ui2radio.mjs';
+import { openKeyActions } from '../helpers/keyactions.mjs';
 import { ROSTER, STATIONS } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -412,9 +413,13 @@ test.describe('UI 2.0 Radio', () => {
       const { page } = app;
       // The filters sit in their disclosure, one click away.
       await page.locator('#ui2Filters > summary').click();
-      for (const sel of ['#streamSourceDetails', '#searchCountry', '#searchOnlyBose', '#genreChips', '#presetTransferBtn', '#refreshBtn', '#addStationBox', '#ui2Player #pauseBtn']) {
+      for (const sel of ['#streamSourceDetails', '#searchCountry', '#searchOnlyBose', '#genreChips', '#keyActionsBtn', '#refreshBtn', '#addStationBox', '#ui2Player #pauseBtn']) {
         await expect(page.locator(sel), sel).toBeVisible();
       }
+      // Transfer and Print stickers are one click away too, in the menu by
+      // the keys (discussion #2272).
+      await openKeyActions(page);
+      for (const sel of ['#presetTransferBtn', '#stickerPrintBtn']) await expect(page.locator(sel), sel).toBeVisible();
       await expect(page.locator('#refreshBtn')).toHaveAttribute('aria-label', /.+/);
     });
   });
@@ -487,11 +492,16 @@ test.describe('UI 2.0 Radio', () => {
       expect(nameBox.y).toBeLessThan(selBox.y);
     });
 
-    test('21. the hold hint is said once, and the first station row shows without scrolling', async ({ app }) => {
+    test('21. the hold hint is not on the page, and the first station row shows without scrolling', async ({ app }) => {
       const { page } = app;
       await openTopList(page);
       await expect(rows(page)).toHaveCount(STATIONS.length);
+      // Onboarding moved to Help and info (discussion #2272): no line over the
+      // keys and none on a tile. A screen reader still gets it as the keys'
+      // description (desktop-key-actions-menu.spec.mjs).
       await expect(page.locator('#ui2KeysHint')).toContainText(en('ui2.radio.keysEditHint'));
+      await expect(page.locator('#ui2KeysHint')).toHaveClass(/visually-hidden/);
+      expect((await page.locator('#ui2KeysHint').boundingBox()).width).toBeLessThanOrEqual(1);
       await expect(page.locator('#presets .preset-hint:visible')).toHaveCount(0);
       const main = await page.locator('#ui2Main').boundingBox();
       const first = await rows(page).first().locator('.ui2-st-main').boundingBox();

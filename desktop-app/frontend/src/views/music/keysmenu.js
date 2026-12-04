@@ -1,0 +1,168 @@
+// views/music/keysmenu.js: the "More key actions" menu next to the keys.
+//
+// Transfer and Print stickers are things done now and then, not on every
+// visit, and as two buttons under the keys they made the Radio page busier
+// than it needs to be (discussion #2272). They sit in one menu button
+// instead, in both layouts: next to the keys' heading in the UI 2.0 preview
+// (ui2radio.js moves the row there), under the keys in the current layout.
+//
+// The entries are the very buttons they were (#presetTransferBtn,
+// #stickerPrintBtn), with their own handlers (presets.js, stickers/dialog.js),
+// so each one does exactly what it did. Only the way to them changed:
+//   - a menu button (aria-haspopup="menu", aria-expanded) opens a role=menu
+//     list of role=menuitem entries;
+//   - Enter, Space and Arrow Down open it on the first entry, Arrow Up on the
+//     last; in it the arrows move (wrapping), Home and End jump, Escape closes
+//     it and puts the keyboard back on the button, Tab closes it and moves on;
+//   - a click outside closes it;
+//   - an entry that cannot be used (Transfer with no other speaker, or while
+//     a transfer runs) stays in the list for the keyboard, marked
+//     aria-disabled, and does nothing when chosen.
+// Choosing an entry closes the menu first and puts the keyboard on the menu
+// button, so a dialog the entry opens gives the keyboard back there.
+
+import { t } from '../../i18n/index.js';
+import { escapeAttr } from '../../utils.js';
+
+const $ = (id) => (typeof document === 'undefined' ? null : document.getElementById(id));
+
+export const KEY_ACTIONS_BTN = 'keyActionsBtn';
+export const KEY_ACTIONS_MENU = 'keyActionsMenu';
+
+// keyActionsMenuHTML is the menu button and its (closed) list around the
+// entries' own markup.
+export function keyActionsMenuHTML(itemsHTML) {
+  const name = t('presets.keyActions');
+  return `<div class="key-actions" id="keyActions">`
+    + `<button type="button" class="btn btn-mini key-actions-btn" id="${KEY_ACTIONS_BTN}" aria-haspopup="menu" aria-expanded="false" aria-controls="${KEY_ACTIONS_MENU}" aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}">`
+    + '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>'
+    + '<span class="sticker-stale-dot key-actions-dot hidden" id="keyActionsStaleDot" aria-hidden="true"></span>'
+    + '</button>'
+    + `<div class="key-actions-menu" id="${KEY_ACTIONS_MENU}" role="menu" aria-labelledby="${KEY_ACTIONS_BTN}" hidden>${itemsHTML}</div>`
+    + '</div>';
+}
+
+// isItemDisabled: an entry marked aria-disabled (or a native disabled one).
+export const isItemDisabled = (el) => !!el && (el.getAttribute('aria-disabled') === 'true' || el.disabled === true);
+
+// setItemDisabled switches an entry on or off the menu's way: aria-disabled,
+// never the disabled attribute, so the keyboard still reaches it in the list.
+export function setItemDisabled(el, off) {
+  if (!el) return;
+  if (off) el.setAttribute('aria-disabled', 'true');
+  else el.removeAttribute('aria-disabled');
+}
+
+// nextIndex is where an arrow key moves in a list of n entries from i: Down
+// and Up wrap, Home and End jump. -1 for any other key.
+export function nextIndex(key, i, n) {
+  if (!n) return -1;
+  if (key === 'ArrowDown') return i < 0 ? 0 : (i + 1) % n;
+  if (key === 'ArrowUp') return i < 0 ? n - 1 : (i - 1 + n) % n;
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
+  return -1;
+}
+
+const items = (menu) => [...menu.querySelectorAll('[role="menuitem"]')].filter((el) => !el.hidden);
+
+function focusItem(el) {
+  if (!el) return;
+  try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+}
+
+// keyActionsOpen reports whether the menu is open.
+export function keyActionsOpen() {
+  const btn = $(KEY_ACTIONS_BTN);
+  return !!btn && btn.getAttribute('aria-expanded') === 'true';
+}
+
+let outside = null;
+
+// closeKeyActions closes the menu; focusButton puts the keyboard back on the
+// menu button.
+export function closeKeyActions(focusButton = false) {
+  const btn = $(KEY_ACTIONS_BTN);
+  const menu = $(KEY_ACTIONS_MENU);
+  if (!btn || !menu) return;
+  menu.hidden = true;
+  btn.setAttribute('aria-expanded', 'false');
+  if (outside) {
+    document.removeEventListener('pointerdown', outside, true);
+    outside = null;
+  }
+  if (focusButton) focusItem(btn);
+}
+
+// openKeyActions opens the menu with the keyboard on the first entry ('first'),
+// the last ('last'), or on none (a mouse click: the list only shows).
+export function openKeyActions(where = 'first') {
+  const btn = $(KEY_ACTIONS_BTN);
+  const menu = $(KEY_ACTIONS_MENU);
+  if (!btn || !menu) return;
+  menu.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  const list = items(menu);
+  if (where === 'first') focusItem(list[0]);
+  else if (where === 'last') focusItem(list[list.length - 1]);
+  if (!outside) {
+    outside = (e) => {
+      const box = $('keyActions');
+      if (box && box.contains(e.target)) return;
+      closeKeyActions(false);
+    };
+    document.addEventListener('pointerdown', outside, true);
+  }
+}
+
+// wireKeyActionsMenu attaches the menu's handlers once. Safe to call on every
+// render of the keys.
+export function wireKeyActionsMenu() {
+  const btn = $(KEY_ACTIONS_BTN);
+  const menu = $(KEY_ACTIONS_MENU);
+  if (!btn || !menu || btn.dataset.wired) return;
+  btn.dataset.wired = '1';
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (keyActionsOpen()) { closeKeyActions(true); return; }
+    // A click made with the keyboard (Enter or Space on the button) has no
+    // pointer position: the keyboard goes into the list, as the arrows do.
+    openKeyActions(e.detail === 0 ? 'first' : 'none');
+  });
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      openKeyActions(e.key === 'ArrowUp' ? 'last' : 'first');
+    } else if (e.key === 'Escape' && keyActionsOpen()) {
+      e.preventDefault();
+      closeKeyActions(true);
+    }
+  });
+  menu.addEventListener('keydown', (e) => {
+    const list = items(menu);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeKeyActions(true);
+      return;
+    }
+    if (e.key === 'Tab') { closeKeyActions(false); return; }
+    const next = nextIndex(e.key, list.indexOf(document.activeElement), list.length);
+    if (next < 0) return;
+    e.preventDefault();
+    focusItem(list[next]);
+  });
+  // Capture: the menu closes before the entry's own handler runs, so a dialog
+  // it opens takes the keyboard from the menu button and gives it back there.
+  // An entry that cannot be used does nothing and the menu stays open.
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('[role="menuitem"]');
+    if (!item || !menu.contains(item)) return;
+    if (isItemDisabled(item)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    closeKeyActions(true);
+  }, true);
+}

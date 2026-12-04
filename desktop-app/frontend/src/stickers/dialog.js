@@ -42,11 +42,13 @@ const $ = (id) => (typeof document === 'undefined' ? null : document.getElementB
 
 // ---------- the button and the hint in the keys view ----------
 
-// stickerButtonHTML is the button next to the keys, styled like Transfer
-// beside it in both layouts. The dot and the hidden sentence are filled by
-// syncStickerEntry when a printed sticker is out of date.
+// stickerButtonHTML is the entry in the "More key actions" menu by the keys
+// (views/music/keysmenu.js), under Transfer, in both layouts. The dot and the
+// hidden sentence are filled by syncStickerEntry when a printed sticker is out
+// of date; the menu button wears the same dot, so the closed menu still says
+// so.
 export function stickerButtonHTML() {
-  return `<button class="btn btn-mini preset-transfer-btn sticker-print-btn" id="stickerPrintBtn" type="button" title="${escapeAttr(t('stickers.btnTitle'))}">${PRINTER_ICON} ${escapeHtml(t('stickers.btn'))}<span class="sticker-stale-dot hidden" id="stickerStaleDot" aria-hidden="true"></span><span class="visually-hidden" id="stickerStaleText"></span></button>`;
+  return `<button class="key-actions-item sticker-print-btn" id="stickerPrintBtn" type="button" role="menuitem" tabindex="-1" title="${escapeAttr(t('stickers.btnTitle'))}">${PRINTER_ICON} <span class="key-actions-label">${escapeHtml(t('stickers.btn'))}</span><span class="sticker-stale-dot hidden" id="stickerStaleDot" aria-hidden="true"></span><span class="visually-hidden" id="stickerStaleText"></span></button>`;
 }
 
 // stickerHintHTML is the one-time pointer to the feature, shown under the keys
@@ -73,6 +75,8 @@ export function syncStickerEntry() {
     const dot = $('stickerStaleDot');
     const text = $('stickerStaleText');
     if (dot) dot.classList.toggle('hidden', !stale);
+    const menuDot = $('keyActionsStaleDot');
+    if (menuDot) menuDot.classList.toggle('hidden', !stale);
     if (text) text.textContent = stale ? ` (${t('stickers.stale')})` : '';
     btn.title = stale ? t('stickers.stale') : t('stickers.btnTitle');
   }

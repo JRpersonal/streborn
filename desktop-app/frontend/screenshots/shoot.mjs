@@ -119,6 +119,9 @@ async function drive(page, view) {
     // sheet, and Bedroom dark, so the edge-to-edge remote row shows a dark
     // sticker between white ones. The preview is scrolled to its last page,
     // where the remote stickers are.
+    // Print stickers is an entry of the "More key actions" menu (#2272).
+    await page.waitForSelector('#keyActionsBtn', { timeout: 9000 });
+    await click('#keyActionsBtn');
     await page.waitForSelector('#stickerPrintBtn', { timeout: 9000 });
     await click('#stickerPrintBtn');
     await page.waitForSelector('#stickerPreview canvas', { timeout: 15000 });
