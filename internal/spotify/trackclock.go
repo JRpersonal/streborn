@@ -7,23 +7,45 @@
 // and runs on across songs. It never was the position in the song, and the
 // apps showed it as if it were.
 //
-// The engine knows the song: go-librespot's /status carries the loaded
-// track's position and duration in milliseconds. That position is what the
-// engine has written to its pipe, though, and STR keeps audio in flight to
-// the speaker on purpose (the lead cap, boxlag.go), so the room hears that
-// much less. The same lag Back decides on is subtracted here (heardLag: the
-// current attachment's measured lag, else delivered audio against the wall
-// clock, else the lead cap). What it does not contain: the audio STR's drain
-// holds in its batch before forwarding it and the box's own start-up delay, a
-// second or two together, which keeps this clock that much ahead of the room.
-// Nothing measures those two; the apps show whole seconds and nobody has
-// asked for better than that.
+// The room's place is the song position of the newest audio the drain has
+// handed to the speaker (deliveredTrackGran), less the audio the speaker holds
+// and has not played yet (heardLag: the current attachment's measured lag,
+// else delivered audio against the wall clock, else the lead cap). Both sides
+// are about the same audio: the lag is measured as delivered audio against the
+// speaker's own clock (boxlag.go). It is the base STR's pause keeps the song's
+// place with (PauseForUser, pausekeep.go).
 //
-// Right after a track boundary the engine is already in the next song while
-// the room still hears the tail of the one before. The heard position is then
-// below zero, and no reading is reported (ok=false) instead of a zero the
-// apps would count on from: the apps keep their last reading until the room
-// is inside the new song.
+// The first version subtracted the lag from the engine's /status position
+// instead, and read about 11 s low after a cold preset start until the
+// first pause (Portable, 2026-12-04): 30 s where the speaker's own counter and
+// the pause both said 41.5. Right after the start burst the engine's position
+// trails the audio already in the pipe by that much (engine 44.6 s while
+// 55.6 s were delivered), so the lag took the audio in flight off a second
+// time. Once a resume re-anchors the engine the two agree within a second or
+// two, which is why only the first minutes of a song showed it. In the steady
+// state the engine is a second or so AHEAD of the delivered audio instead (the
+// drain's unsent batch), which the delivered side does not count either.
+//
+// The engine still decides which song this is. Its /status names the song and
+// its length, and two things tell that the newest delivered audio is not
+// from that song yet:
+//
+//   - the drain has read the next song's first page from the pipe (its track
+//     counter moved on) but handed none of its audio to the speaker yet;
+//   - the delivered position is far beyond the engine's (more than
+//     heardPrevMaxLag): /status already names the next song, or the engine
+//     jumped back, while the pipe still carries what came before.
+//
+// In both cases, and right after a track boundary where the delivered audio
+// of the new song is still less than the lag, the room hears the song before
+// or the place before the jump: no reading is reported (ok=false) instead of
+// a zero the apps would count on from, and the apps keep their last reading.
+// A jump back the Spotify app made shows once its audio reaches the speaker:
+// the reading then drops below the apps' clock, which they follow.
+//
+// What the clock does not contain: the box's own start-up delay, a second or
+// two that keeps it that much ahead of the room. Nothing measures it; the
+// apps show whole seconds and nobody has asked for better than that.
 package spotify
 
 import (
@@ -64,16 +86,32 @@ func (m *Manager) TrackClock(ctx context.Context) (heard, dur time.Duration, ok 
 	if st.Track.Duration > 0 {
 		dur = time.Duration(st.Track.Duration) * time.Millisecond
 	}
+	m.mu.Lock()
+	delivered := granDuration(m.deliveredTrackGran)
+	// The drain has read a newer song's first page than the one it last
+	// handed audio of to the speaker: the room is in the song before.
+	sameSong := m.deliveredTrackSeq == m.trackSeq
+	m.mu.Unlock()
+	if !sameSong {
+		return 0, dur, false
+	}
 	lag, _ := m.heardLag()
-	heard, ok = heardPosition(pos, lag, dur)
+	heard, ok = heardPosition(pos, delivered, lag, dur)
 	return heard, dur, ok
 }
 
-// heardPosition is the engine position less the audio in flight, capped at
-// the song's length when that is known. ok is false while the room is still
-// in the song before (the difference is below zero).
-func heardPosition(enginePos, lag, dur time.Duration) (time.Duration, bool) {
-	heard := enginePos - lag
+// heardPosition is the song position of the newest audio handed to the
+// speaker (delivered) less the audio in flight (lag), capped at the song's
+// length when that is known. enginePos is the engine's own position in the
+// song it names; it only checks that the delivered audio is from that song
+// and place. ok is false while the room is still in the song before (the
+// difference is below zero) or the delivered audio is from before a boundary
+// or a jump back the engine has made (far beyond the engine's position).
+func heardPosition(enginePos, delivered, lag, dur time.Duration) (time.Duration, bool) {
+	if delivered-enginePos > heardPrevMaxLag {
+		return 0, false
+	}
+	heard := delivered - lag
 	if heard < 0 {
 		return 0, false
 	}

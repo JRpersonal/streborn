@@ -379,16 +379,25 @@ attachment it uses the lead cap. The Spotify app's position and lyrics are
 still not corrected.
 
 The playing time STR's own apps show takes the same number (#2253).
-`GET /api/position` answers for STR's Spotify from the engine's `/status`
-(`TrackClock`, `trackclock.go`): the track's position less that lag, and the
-track's duration, with `"clock":"spotify"`. The speaker's `RelTime` is no use
-there: it counts from the moment the box attached the stream, restarts on
-every handover, pause and skip, and runs on across songs. Right after a track
-boundary the engine is already in the next song while the room hears the end
-of the one before; the position is then below zero and no reading is given,
-so the apps keep counting the old song. The drain's unsent batch and the
-box's start-up delay are not in the lag, so the shown time runs a second or
-two ahead of the room. The bar stays read-only: a jump inside a Spotify song
+`GET /api/position` answers for STR's Spotify (`TrackClock`,
+`trackclock.go`) with the song position of the newest audio the drain has
+handed to the speaker less that lag, and the track's duration from the
+engine's `/status`, with `"clock":"spotify"`. That is the base STR's pause
+keeps the song's place with. The speaker's `RelTime` is no use there: it
+counts from the moment the box attached the stream, restarts on every
+handover, pause and skip, and runs on across songs. The engine's own
+position is no base either: right after a cold preset start it trails the
+audio already delivered by some 11 s (engine 44.6 s, 55.6 s delivered, live
+Portable 2026-12-04), so the lag took the audio in flight off twice and the
+apps showed 30 s where the room was at 41.5 until the first pause re-anchored
+the engine; in the steady state it runs a second or so ahead of the delivered
+audio (the drain's unsent batch). Right after a track boundary the engine is
+already in the next song while the room hears the end of the one before; the
+position is then below zero, or the drain has handed none of the new song on
+yet, or the delivered audio is far beyond the engine's position, and no
+reading is given, so the apps keep counting the old song. The box's start-up
+delay is not in the lag, so the shown time runs a second or two ahead of the
+room. The bar stays read-only: a jump inside a Spotify song
 is made in the Spotify app (#2210), and `/api/seek` refuses Spotify. An
 engine with no speaker on its stream gives no reading either: a group
 member's `now_playing` names the master's stream, and the member's own engine
