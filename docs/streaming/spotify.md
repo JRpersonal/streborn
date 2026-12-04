@@ -415,7 +415,8 @@ still at 0 within the first 30 s), so the apps show nothing instead of a
 count. Until the settled reading, the speaker's `RelTime` is read on the spot
 and the lag is the audio delivered since the first page less it: the sum the
 settled reading makes, so that arrives without a step. A speaker with no
-usable clock (unreadable, a zero past 30 s, more than was ever delivered)
+usable clock (unreadable, a zero past 30 s, more than was ever delivered or
+than the attachment has run, i.e. the previous stream's count)
 falls back to the wall clock from its first audio write, which on the field
 numbers reads 9.5 s where the settled lag gives 10. The extra speaker read
 happens only while an app asks for the time in those first seconds; nothing

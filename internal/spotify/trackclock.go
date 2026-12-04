@@ -118,6 +118,11 @@ const clockBoxStartWindow = 30 * time.Second
 // the wall-clock estimate.
 const clockBoxReadTimeout = time.Second
 
+// clockRelSlack is how far the speaker's RelTime may run past the wall clock
+// since the attachment's first page and still be this attachment's count:
+// RelTime comes in whole seconds.
+const clockRelSlack = time.Second
+
 // clockLag is the song position of the newest audio handed to the speaker
 // (delivered), how much of it is still in flight (lag), and whether there is
 // a reading at all. Both positions are sampled under one lock, so a page the
@@ -151,6 +156,7 @@ func (m *Manager) clockLag(ctx context.Context, now time.Time) (delivered, lag t
 	tookAudio := !m.sinkFirstAudioAt.IsZero()
 	young := now.Sub(m.lagBaseAt) < clockBoxStartWindow
 	sinceBase := granDuration(m.deliveredGran - m.lagBaseGran)
+	base := m.lagBaseAt
 	fn := m.boxPositionFn
 	m.mu.Unlock()
 	if !sameSong || !attached {
@@ -160,16 +166,25 @@ func (m *Manager) clockLag(ctx context.Context, now time.Time) (delivered, lag t
 	}
 	if !measured && fn != nil {
 		rctx, cancel := context.WithTimeout(ctx, clockBoxReadTimeout)
+		start := time.Now()
 		rel, readable := fn(rctx)
 		cancel()
+		// The speaker cannot have played more of this attachment than the
+		// time since its first page went out (plus the read itself and the
+		// whole-second RelTime). A larger count is still the previous
+		// stream's: right after a re-attach that stream ran only seconds, so
+		// "more than was delivered" alone lets it through, and it put the
+		// reading those seconds ahead of the room.
+		ran := now.Sub(base) + time.Since(start) + clockRelSlack
 		switch {
 		case readable && rel <= 0 && young:
 			return 0, 0, false
-		case readable && rel > 0 && rel <= sinceBase && sinceBase-rel <= heardPrevMaxLag:
+		case readable && rel > 0 && rel <= ran && rel <= sinceBase && sinceBase-rel <= heardPrevMaxLag:
 			return delivered, sinceBase - rel, true
 		}
 		// No usable clock: not readable, a zero long into the attachment, or
-		// more than was ever delivered (still the previous stream's count).
+		// more than this attachment has run or ever delivered (still the
+		// previous stream's count).
 	}
 	if !measured && !tookAudio {
 		return 0, 0, false

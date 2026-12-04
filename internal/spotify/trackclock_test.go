@@ -373,6 +373,21 @@ func TestTrackClockReadsTheSpeakerClockUntilTheSettledReading(t *testing.T) {
 		t.Fatal("no reading with a stale speaker clock")
 	}
 	near(t, "heard by the wall clock", heard, 9*time.Second-fieldFirstAudio, 200*time.Millisecond)
+
+	// Back-to-back skips: the attachment is 1 s old and its prefill (12 s)
+	// is out, while the speaker still answers the 4 s the stream before it
+	// ran. That is less than was delivered, so only the time this attachment
+	// has run tells it from a count: the speaker cannot have played 4 s of a
+	// stream it was handed 1 s ago. Taken as a count, it read 4 s at the
+	// room's 1, a step back the apps ignore.
+	attachClock(m, time.Second, 300*time.Millisecond, 12*time.Second)
+	deliverTo(m, 12*time.Second, 1, 1)
+	speakerClock(m, 4*time.Second, true)
+	heard, _, ok = m.TrackClock(context.Background())
+	if !ok {
+		t.Fatal("no reading with the previous stream's count after a re-attach")
+	}
+	near(t, "heard by the wall clock after a re-attach", heard, 700*time.Millisecond, 200*time.Millisecond)
 }
 
 // Where the speaker gives no usable clock, the wall clock runs from its first
