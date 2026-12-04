@@ -9560,7 +9560,13 @@ function renderBrowseList() {
     b.className = 'btn'; b.type = 'button';
     b.setAttribute('aria-label', T.play + ': ' + (it.title || ''));
     b.textContent = T.play;
-    b.addEventListener('click', function(){ playBrowseTrack(it, b); });
+    /* In a folder of several tracks, Play starts the folder at this track, so
+       next and previous keep going through it (#2250), like From here in the
+       desktop Library. A lone track still plays on its own. */
+    b.addEventListener('click', function(){
+      if (ord.tracks.length > 1) playBrowseFolder(ord.tracks, b, it);
+      else playBrowseTrack(it, b);
+    });
     stationBtns(row).appendChild(b);
     list.appendChild(row);
   });
@@ -9578,7 +9584,7 @@ function folderCardKey(top, firstURL) {
   var udn = /^uuid:/i.test(top.udn) ? top.udn : 'uuid:' + top.udn;
   return 'queue:' + udn + ':' + (top.id || '');
 }
-async function playBrowseFolder(tracks, btn) {
+async function playBrowseFolder(tracks, btn, from) {
   press(btn);
   var items = (tracks || []).map(function(it){
     return { url: it.url, title: it.title || '', art: it.art || '',
@@ -9587,13 +9593,16 @@ async function playBrowseFolder(tracks, btn) {
              artist: it.artist || '', album: it.album || '' };
   }).filter(function(x){ return x.url; });
   if (!items.length) return;
+  /* from: the track whose Play was pressed; the folder starts there. */
+  var start = 0;
+  if (from && from.url) { for (var si = 0; si < items.length; si++) { if (items[si].url === from.url) { start = si; break; } } }
   /* The card makes the folder show up in Recently played as ONE entry with
      its tracks hung underneath, same as the desktop Library sends it. */
   var top = brStack.length ? brStack[brStack.length-1] : null;
   var card = { key: folderCardKey(top, items[0].url),
                name: (top && top.title) || (items[0].title || ''),
                art: items[0].art || '' };
-  var res = await postPlay('/api/queue', { items: items, start: 0, card: card });
+  var res = await postPlay('/api/queue', { items: items, start: start, card: card });
   if (res.ok) {
     forgetStationPlay();
     /* Songs on the speaker's USB stick above 48 kHz are skipped (#1136): said
@@ -9601,7 +9610,7 @@ async function playBrowseFolder(tracks, btn) {
     var skipped = (res.data && res.data.skippedHiRes) || 0;
     if (skipped) browseMsgSet(fmt(T.usbHiResSkipped, { n: skipped }));
     else showTab('Play');
-    setNow(T.starting + ' ' + (items[0].title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); setTimeout(loadRecent, 4000);
+    setNow(T.starting + ' ' + (items[start].title || ''), T.pleaseWait); setTimeout(refreshStatus, 1500); setTimeout(refreshStatus, 3500); setTimeout(loadRecent, 4000);
   }
   else if (!res.handled) { browseMsgSet(libPlayRefusal(res) || T.cantStart); }
 }

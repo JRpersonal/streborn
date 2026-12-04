@@ -112,3 +112,20 @@ func TestQueueSnapshotNamesTheRunningTrackURL(t *testing.T) {
 		t.Fatalf("an ended queue still names a track: %q", got)
 	}
 }
+
+// Play on one track of a folder starts the folder at that track, so next and
+// previous keep going through it (#2250); a lone track still plays alone.
+func TestPhoneRemoteTrackPlayStartsFolderThere(t *testing.T) {
+	page := strings.ReplaceAll(indexHTML, "\r\n", "\n")
+	for _, want := range []string{
+		"if (ord.tracks.length > 1) playBrowseFolder(ord.tracks, b, it);",
+		"else playBrowseTrack(it, b);",
+		"async function playBrowseFolder(tracks, btn, from) {",
+		"if (items[si].url === from.url) { start = si; break; }",
+		"postPlay('/api/queue', { items: items, start: start, card: card })",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("phone remote lost %q", want)
+		}
+	}
+}
