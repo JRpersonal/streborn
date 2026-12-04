@@ -437,6 +437,10 @@ func (m *Manager) activeAccount() string {
 	return ""
 }
 
+// StartingAccount is activeAccount for callers outside the package: the
+// preset save stamps it on a key saved while the engine logs back in (#2254).
+func (m *Manager) StartingAccount() string { return m.activeAccount() }
+
 // readAccountCredential reads the per-account credential copy a recall swaps in
 // for username. found is false when there is no copy at all; err is set when a
 // copy exists but cannot be used (unparseable, or no login data in it).
