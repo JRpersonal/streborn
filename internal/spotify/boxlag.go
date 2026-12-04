@@ -126,9 +126,15 @@ func lagUsable(l boxLagMeasurement) bool {
 // currentAttachLag is the buffer lag of the attachment the box is on right
 // now, best source first: a usable box reading taken during this attachment
 // ("box"), else the delivered audio since its first page less the wall clock
-// since then ("wall-clock"; it misses the box's own start-up delay, so it
-// errs a second or two short). ok is false with no box attached or no
-// baseline yet.
+// since the box took its first audio ("wall-clock"). ok is false with no box
+// attached or no baseline yet.
+//
+// The wall clock runs from attachBoxStartLocked, not from the baseline: the
+// box starts playing only once it takes audio, and after a standby wake that
+// is 5 to 10 s after the drain handed the attachment its first page. Counted
+// from the baseline, those seconds were missing from the lag, and the playing
+// time read 5 s ahead of the room until the settled reading came in
+// (Portable, 2026-12-04: wall clock 10.06 s, box 15.06 s).
 func (m *Manager) currentAttachLag(now time.Time) (lag time.Duration, source string, ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -138,8 +144,20 @@ func (m *Manager) currentAttachLag(now time.Time) (lag time.Duration, source str
 	if l := m.lastLag; lagUsable(l) && m.lastLagSeq > m.lagBaseSeq {
 		return time.Duration(l.DiffSec * float64(time.Second)), "box", true
 	}
-	delivered := time.Duration(float64(m.deliveredGran-m.lagBaseGran) / vorbisRate * float64(time.Second))
-	return max(0, delivered-now.Sub(m.lagBaseAt)), "wall-clock", true
+	delivered := granDuration(m.deliveredGran - m.lagBaseGran)
+	return max(0, delivered-now.Sub(m.attachBoxStartLocked())), "wall-clock", true
+}
+
+// attachBoxStartLocked is the best estimate of when the box began playing the
+// current attachment: when the first write carrying audio to it completed
+// (sinkFirstAudioAt; a write blocks while the box is not reading), never
+// before the attachment's baseline. Before that write the baseline stands in,
+// as it did before. Caller holds m.mu.
+func (m *Manager) attachBoxStartLocked() time.Time {
+	if m.sinkFirstAudioAt.After(m.lagBaseAt) {
+		return m.sinkFirstAudioAt
+	}
+	return m.lagBaseAt
 }
 
 // SetBoxPositionFn wires in the box's own playback clock (UPnP

@@ -45,9 +45,19 @@
 // A jump back the Spotify app made shows once its audio reaches the speaker:
 // the reading then drops below the apps' clock, which they follow.
 //
-// What the clock does not contain: the box's own start-up delay, a second or
-// two that keeps it that much ahead of the room. Nothing measures it; the
-// apps show whole seconds and nobody has asked for better than that.
+// The box's own start-up delay. Until the settled box reading of an
+// attachment comes in (15 s after its first audio), the lag used to be the
+// delivered audio less the wall clock since the attachment's first page. That
+// misses the time the box takes to start playing, 5 to 10 s after a standby
+// wake, and the clock read that much ahead of the room, then stepped back
+// when the box reading arrived (Portable, 2026-12-04: 9 s shown at the
+// speaker's 3, settled lag 15.06 s against 10.06 s by the wall clock). The
+// apps ignore a step back of 2 to 5 s (trackprogress.js), so the error stayed
+// on screen. Now (clockLag): no reading before the speaker plays; until the
+// settled reading, the speaker's clock read on the spot gives the lag the
+// same way the settled reading does; and where the speaker has no usable
+// clock, the wall clock runs from the box's first audio write, not from the
+// first page.
 package spotify
 
 import (
@@ -59,8 +69,9 @@ import (
 // TrackClock reports how far the room is into the song the engine has
 // loaded (heard), and how long that song is (dur, 0 when the engine did not
 // say). ok is false when the engine cannot be asked, has no song loaded, no
-// speaker is attached to its stream, or the room has not reached the loaded
-// song yet.
+// speaker is attached to its stream, the speaker has not started playing
+// what this attachment handed it (clockLag), or the room has not reached the
+// loaded song yet.
 //
 // The attachment check keeps a group member honest: its now_playing names
 // the master's Spotify stream, so the agent on the member asks for the
@@ -88,18 +99,83 @@ func (m *Manager) TrackClock(ctx context.Context) (heard, dur time.Duration, ok 
 	if st.Track.Duration > 0 {
 		dur = time.Duration(st.Track.Duration) * time.Millisecond
 	}
-	m.mu.Lock()
-	delivered := granDuration(m.deliveredTrackGran)
-	// The drain has read a newer song's first page than the one it last
-	// handed audio of to the speaker: the room is in the song before.
-	sameSong := m.deliveredTrackSeq == m.trackSeq
-	m.mu.Unlock()
-	if !sameSong {
+	delivered, lag, ok := m.clockLag(ctx, time.Now())
+	if !ok {
 		return 0, dur, false
 	}
-	lag, _ := m.heardLag()
 	heard, ok = heardPosition(pos, delivered, lag, dur)
 	return heard, dur, ok
+}
+
+// clockBoxStartWindow is how long into an attachment a speaker clock at zero
+// is taken as the speaker not playing yet (no reading). After a standby wake
+// the box starts 5 to 10 s after its first audio; a clock still at zero long
+// after that is a box whose clock is no use, and the wall clock answers.
+const clockBoxStartWindow = 30 * time.Second
+
+// clockBoxReadTimeout bounds the one read of the speaker's clock a reading
+// may make. Short: the apps poll, and a slow answer only costs this reading
+// the wall-clock estimate.
+const clockBoxReadTimeout = time.Second
+
+// clockLag is the song position of the newest audio handed to the speaker
+// (delivered), how much of it is still in flight (lag), and whether there is
+// a reading at all. Both positions are sampled under one lock, so a page the
+// drain hands on in between cannot move one without the other.
+//
+// There is no reading while the drain has read a newer song's first page than
+// the one it last handed audio of to the speaker (the room is in the song
+// before), and none before the speaker has started playing what this
+// attachment handed it: the apps then show no time instead of a count the
+// room has not reached. Field run, Portable 2026-12-04: after a cold recall
+// from standby the apps showed 9 s while the speaker's own counter said 3,
+// and after a skip 7 s and 12 s while it still said 0.
+//
+// The lag, best source first:
+//
+//   - a usable box reading of this attachment (the settled one, a track
+//     boundary): the lag every other consumer uses (heardLag);
+//   - until that exists, the speaker's clock read now: the audio delivered
+//     since the attachment's baseline less the speaker's RelTime, the same
+//     sum the settled reading makes, so its arrival 15 s in is no step. A
+//     RelTime of zero early in the attachment is the speaker still buffering
+//     or starting up: no reading;
+//   - with no usable speaker clock, the wall clock since the speaker took its
+//     first audio (currentAttachLag), and no reading before that write.
+func (m *Manager) clockLag(ctx context.Context, now time.Time) (delivered, lag time.Duration, ok bool) {
+	m.mu.Lock()
+	delivered = granDuration(m.deliveredTrackGran)
+	sameSong := m.deliveredTrackSeq == m.trackSeq
+	attached := m.sink != nil && !m.lagRebase && !m.lagBaseAt.IsZero()
+	measured := lagUsable(m.lastLag) && m.lastLagSeq > m.lagBaseSeq
+	tookAudio := !m.sinkFirstAudioAt.IsZero()
+	young := now.Sub(m.lagBaseAt) < clockBoxStartWindow
+	sinceBase := granDuration(m.deliveredGran - m.lagBaseGran)
+	fn := m.boxPositionFn
+	m.mu.Unlock()
+	if !sameSong || !attached {
+		// The room is in the song before, there is no speaker, or it has not
+		// been handed any audio of this attachment yet.
+		return 0, 0, false
+	}
+	if !measured && fn != nil {
+		rctx, cancel := context.WithTimeout(ctx, clockBoxReadTimeout)
+		rel, readable := fn(rctx)
+		cancel()
+		switch {
+		case readable && rel <= 0 && young:
+			return 0, 0, false
+		case readable && rel > 0 && rel <= sinceBase && sinceBase-rel <= heardPrevMaxLag:
+			return delivered, sinceBase - rel, true
+		}
+		// No usable clock: not readable, a zero long into the attachment, or
+		// more than was ever delivered (still the previous stream's count).
+	}
+	if !measured && !tookAudio {
+		return 0, 0, false
+	}
+	lag, _ = m.heardLag()
+	return delivered, lag, true
 }
 
 // heardPosition is the song position of the newest audio handed to the

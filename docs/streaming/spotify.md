@@ -374,9 +374,12 @@ One consumer acts on the number: Back on a Spotify playlist (`HeardPrev`,
 room has heard. It takes only readings that are a lag (`lagUsable`: not the
 zero check, not mid-jump, both sides above zero) and only from the current
 attachment; without one it estimates the attachment's lag as the audio
-delivered since its first page less the wall clock since then, and without an
-attachment it uses the lead cap. The Spotify app's position and lyrics are
-still not corrected.
+delivered since its first page less the wall clock since the speaker took its
+first audio write (`attachBoxStartLocked`: the write blocks while the box is
+not reading, so it carries the box's start-up delay, 5 to 10 s after a standby
+wake; before that write the first page stands in), and without an attachment
+it uses the lead cap. The Spotify app's position and lyrics are still not
+corrected.
 
 The playing time STR's own apps show takes the same number (#2253).
 `GET /api/position` answers for STR's Spotify (`TrackClock`,
@@ -391,13 +394,32 @@ audio already delivered by some 11 s (engine 44.6 s, 55.6 s delivered, live
 Portable 2026-12-04), so the lag took the audio in flight off twice and the
 apps showed 30 s where the room was at 41.5 until the first pause re-anchored
 the engine; in the steady state it runs a second or so ahead of the delivered
-audio (what sits in the pipe the paced drain has not read yet). Right after a track boundary the engine is
-already in the next song while the room hears the end of the one before; the
-position is then below zero, or the drain has handed none of the new song on
-yet, or the delivered audio is far beyond the engine's position, and no
-reading is given, so the apps keep counting the old song. The box's start-up
-delay is not in the lag, so the shown time runs a second or two ahead of the
-room. The bar stays read-only: a jump inside a Spotify song
+audio (what sits in the pipe the paced drain has not read yet). Right after
+a track boundary the engine is already in the next song while the room hears
+the end of the one before; the position is then below zero, or the drain has
+handed none of the new song on yet, or the delivered audio is far beyond the
+engine's position, and no reading is given, so the apps keep counting the old
+song.
+
+The first 15 s of an attachment, before its settled box reading, need their
+own rule (`clockLag`). Counted from the attachment's first page, the lag
+missed the box's start-up delay: after a cold recall from standby the apps
+showed 9 s and 14 s while the speaker's own counter said 3 and 8, then the
+settled reading (25.06 s delivered, box at 10 s: 15.06 s, against 10.06 s by
+that wall clock) pulled it 5 s back, and after skips it read 7 s and 12 s
+with the speaker still at 0 (Portable, 2026-12-04). The apps ignore a step
+back of 2 to 5 s (`trackprogress.js`), so such an error stayed on screen. Now
+there is no reading while the speaker has not started playing what the
+attachment handed it (no baseline, no first audio write, or its `RelTime`
+still at 0 within the first 30 s), so the apps show nothing instead of a
+count. Until the settled reading, the speaker's `RelTime` is read on the spot
+and the lag is the audio delivered since the first page less it: the sum the
+settled reading makes, so that arrives without a step. A speaker with no
+usable clock (unreadable, a zero past 30 s, more than was ever delivered)
+falls back to the wall clock from its first audio write, which on the field
+numbers reads 9.5 s where the settled lag gives 10. The extra speaker read
+happens only while an app asks for the time in those first seconds; nothing
+polls it. The bar stays read-only: a jump inside a Spotify song
 is made in the Spotify app (#2210), and `/api/seek` refuses Spotify. An
 engine with no speaker on its stream gives no reading either: a group
 member's `now_playing` names the master's stream, and the member's own engine
