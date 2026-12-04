@@ -627,6 +627,42 @@ keeps its own hook (`connectPauseStands`), and the resume repair veto
 Not yet measured on hardware: the size of the speaker's start-up delay after
 the fresh push, which the 1.5 s rewind is meant to cover.
 
+### A skip during STR's pause keeps the pause (`pauseskip.go`)
+
+Field case (Portable, 2026-12-04): a Spotify preset paused from STR, Next in
+the app six seconds later. The room heard the next song about 70 s in:
+
+- go-librespot's Next always plays the song it moves to (`loaded track ...
+  paused: false`). The pause had landed, so the stop latch let the engine's
+  "playing" through as somebody starting Spotify from the app: the auto-switch
+  pointed the paused speaker at the stream and the place on record was dropped.
+- The skip's cut (`NoteSkip`) was consumed only at a boundary that reached a
+  speaker. The new song's BOS passed with none (`boxAttached=false`), the cut
+  stayed armed, and once the speaker attached the drain threw away every page
+  of the new song (`attachedMs=7651 forwardedKB=0`, then
+  `ERROR_NO_DECODED_DATA`) while the engine, no longer paced, raced on through
+  it.
+- The skip recovery read the silent speaker as a failed skip and recalled the
+  slot, which kept the song where the engine had raced to.
+
+Now the cut ends at the boundary it waits for, with or without a speaker
+(stamped as a boundary with nothing stale delivered, so the recall re-push
+stands down), and an armed cut throws away no more than 20 s of audio
+unpaced (`cutRaceMaxSec`); past that it still drops, at the music's pace.
+
+A skip while STR's pause stands keeps the pause. `NoteSkip` marks it, and the
+engine's "playing" inside the skip's 15 s window is taken as the skip's own
+echo: no auto-switch, no lifted latch, the place stays on record. The drain
+keeps the new song's first pages from its BOS (`pausedSkipPage`, up to 192 KB,
+held to the music's pace) and pauses the engine on them. The resume finds the
+engine on another song than the one paused, so it does not seek; the kept
+pages go into the resume gate first and the engine's audio follows from where
+it stopped, so the speaker's fresh attach starts the new song at its first
+page. A speaker that takes the stream on its own gets the kept pages first
+too, and a second skip during the pause replaces them with the next song's.
+The skip recovery in webui (`spotifyRecoverAfterSkip`) stands down while the
+pause stands (`PauseStands`): a paused speaker is not a failed skip.
+
 ### Liked Songs from the remote's thumbs keys (`liked.go`, `webui/likekey.go`)
 
 Thumbs up while STR's Spotify plays saves the current song to the account's

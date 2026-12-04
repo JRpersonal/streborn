@@ -229,3 +229,28 @@ func TestSkipRecoveryStandsDownForAStopSinceTheSkip(t *testing.T) {
 		t.Fatalf("the recovery recalled over a stop made after the skip:\n%s", got)
 	}
 }
+
+// A skip made while STR's pause stands keeps the speaker paused: the
+// recovery's "not playing" is the pause, and its recall started the music
+// again and cost the new song its start (Portable, 2026-12-04: Next six
+// seconds after a pause, the song came back 70 s in).
+func TestSkipRecoveryLeavesASpeakerSTRPausedAlone(t *testing.T) {
+	var buf syncBuffer
+	s := &Server{
+		logger:             slog.New(slog.NewTextHandler(&buf, nil)),
+		renderer:           &upnp.Renderer{},
+		boxNowReadFn:       scriptNowPlaying("UPNP", "PAUSE_STATE", boxurl.SpotifySlot(2)),
+		skipRecoverWaits:   [2]time.Duration{20 * time.Millisecond, 20 * time.Millisecond},
+		spotifyPauseStands: func() bool { return true },
+	}
+	s.play.record(&lastPlayInfo{boxURL: boxurl.SpotifySlot(2)})
+	s.spotifyRecoverAfterSkip()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && !strings.Contains(buf.String(), "leaving it paused") {
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := buf.String(); !strings.Contains(got, "leaving it paused") || strings.Contains(got, "clean slot recall") {
+		t.Fatalf("the recovery did not leave the speaker STR paused alone:\n%s", got)
+	}
+}

@@ -621,6 +621,10 @@ type Manager struct {
 	pauseHoldUntil     time.Time
 	resumeGate         *resumeGate
 	pauseKeepTimes     *pauseKeepTiming
+	// pausedSkipUntil is set by a skip made while STR's pause stands
+	// (pauseskip.go): until then the engine's "playing" for the song it
+	// skipped to is the skip's own doing, not somebody starting playback.
+	pausedSkipUntil time.Time
 	// lowDisk is set when the configDir filesystem is below spotifyMinFreeBytes, so
 	// go-librespot is not started (it cannot persist its credential on a full NAND).
 	// Surfaced in ServeInfo so the desktop app shows "box NAND full" instead of

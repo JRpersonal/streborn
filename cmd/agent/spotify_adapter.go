@@ -42,6 +42,7 @@ var (
 func (e *spotifyEngine) PauseForUser(ctx context.Context)            { e.m.PauseForUser(ctx) }
 func (e *spotifyEngine) SpeakerPaused(at time.Time)                  { e.m.SpeakerPaused(at) }
 func (e *spotifyEngine) ResumeForUser(ctx context.Context) (ok bool) { return e.m.ResumeForUser(ctx) }
+func (e *spotifyEngine) PauseStands() bool                           { return e.m.PauseStands() }
 
 func (e *spotifyEngine) SwitchedAway(ctx context.Context)                   { e.m.SwitchedAway(ctx) }
 func (e *spotifyEngine) UserStopped(ctx context.Context, reason string)     { e.m.UserStopped(ctx, reason) }
