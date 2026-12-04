@@ -257,7 +257,7 @@ async function run(page) {
       trademark: !!tm && tm.offsetParent !== null && /Bose Corporation/.test(tm.textContent),
     };
   });
-  check(helpPage.sections.join() === 'getHelp,wishes,community,support,about', `Help and info lists its sections in order (${helpPage.sections.join()})`);
+  check(helpPage.sections.join() === 'getHelp,keys,wishes,community,support,about', `Help and info lists its sections in order (${helpPage.sections.join()})`);
   check(helpPage.labelled, 'every Help and info section is labelled by its own heading');
   check(helpPage.current === 'page', 'the Help entry is marked current');
   check(helpPage.footerHidden, 'the classic footer is hidden on Help and info');
