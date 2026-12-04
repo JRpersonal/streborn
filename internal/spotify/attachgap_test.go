@@ -271,3 +271,32 @@ func TestTheFirstAudioStampTakesAWriteThatOpensWithHeaders(t *testing.T) {
 		t.Fatal("a write of headers and audio left the first-audio stamp unset")
 	}
 }
+
+// The batch a re-fetching box takes over can also reach it before any audio
+// page does: a song's natural end flushes the old song's tail ahead of the
+// next song's first page. That tail is the new box's audio as well.
+func TestAReattachCountsTheTailFlushedAtASongBoundary(t *testing.T) {
+	m, d, old := skipCutHarness(t, 1<<20) // one big batch, nothing written yet
+	feed(d, synthVorbisTrack(3, 40, false))
+	if len(d.pending) == 0 || old.buf.Len() > 0 {
+		t.Fatal("nothing waits in the batch, the test proves nothing")
+	}
+
+	box := &fakeSink{}
+	m.mu.Lock()
+	m.attachSinkLocked(box, time.Now())
+	m.mu.Unlock()
+	d.flushBytes = 1
+	feed(d, synthVorbisTrack(4, 20, false)) // the next song: its BOS flushes the tail first
+
+	if old.buf.Len() > 0 {
+		t.Fatal("the box that let go was written to after the re-attach")
+	}
+	m.mu.Lock()
+	sinceBase := m.deliveredGran - m.lagBaseGran
+	m.mu.Unlock()
+	if got := sinkGranules(t, box.buf.Bytes()); sinceBase != got {
+		t.Fatalf("delivered since the baseline %.2f s, the new box was handed %.2f s",
+			granDuration(sinceBase).Seconds(), granDuration(got).Seconds())
+	}
+}

@@ -73,6 +73,13 @@ type oggDrain struct {
 	//   - flushed: delivered at the last write that reached the box, i.e. the
 	//     point a dropped batch is rolled back to.
 	deliveredBase, delivered, flushed int64
+	//   - armedSink, armedFrom: the box whose baseline is armed but not yet
+	//     taken, and flushed before the first write that reached it in that
+	//     state (flushTo). A batch written out ahead of the first audio page
+	//     (a song's tail flushed at the next song's boundary, a seek's flush)
+	//     is that box's audio too, so its baseline starts there.
+	armedSink io.Writer
+	armedFrom int64
 	// The recall staging gate (recallstaging.go) holds the pages from the
 	// newest BOS it saw in stageBuf (stageBytes long) until it can tell a
 	// paused load's preamble, which a fresh BOS after the resume replaces,
@@ -162,8 +169,15 @@ func (d *oggDrain) noteDelivered(advance, gran int64, sink io.Writer) (tookBasel
 	// (a box that re-fetches the stream takes over the batch). Counted ahead of
 	// the baseline, the box would play them while the delivered side never
 	// had them: the lag low and the playing time high by up to a batch.
-	// d.flushed is the delivered count at the last write that reached a box.
-	m.lagBaseGran, m.lagRebase = d.deliveredBase+d.flushed, false
+	// d.flushed is the delivered count at the last write that reached a box;
+	// a write that already reached THIS box while its baseline was armed
+	// (flushTo) moves the start back to before that write.
+	from := d.flushed
+	if d.armedSink == sink {
+		from = d.armedFrom
+	}
+	d.armedSink = nil
+	m.lagBaseGran, m.lagRebase = d.deliveredBase+from, false
 	m.lagBaseAt = time.Now()
 	m.lagAttachGen++
 	m.lagBaseSeq = m.lagSeq
@@ -180,6 +194,21 @@ func (d *oggDrain) dropUnsent() {
 	m.mu.Lock()
 	m.deliveredGran = d.deliveredBase + d.delivered
 	m.mu.Unlock()
+}
+
+// flushTo writes the batch to sink and moves the flushed mark. A write that
+// reaches a box whose baseline is armed but not yet taken (no audio page has
+// been counted for it) notes where that box's audio starts, so noteDelivered
+// counts this batch for it rather than ahead of its baseline.
+func (d *oggDrain) flushTo(sink io.Writer) {
+	m := d.m
+	m.mu.Lock()
+	if m.lagRebase && m.sink == sink && d.armedSink != sink {
+		d.armedSink, d.armedFrom = sink, d.flushed
+	}
+	m.mu.Unlock()
+	m.forward(sink, d.pending)
+	d.pending, d.flushed = d.pending[:0], d.delivered
 }
 
 // page processes one checksum-valid Ogg page from the engine. The recall
@@ -432,8 +461,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 				// the number must not be read like a steady-state one.
 				boundary = boxLagReasonAfterSkip
 			} else if len(d.pending) > 0 {
-				m.forward(sink, d.pending)
-				d.pending, d.flushed = d.pending[:0], d.delivered
+				d.flushTo(sink)
 			}
 			// One buffer-lag measurement per track boundary (boxlag.go). The
 			// delivered side is sampled here, the box's SOAP round trip runs in
@@ -551,8 +579,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// A seam flushes at once: the old link ends on a clean chunk, the
 		// same rule as the tail flush before a real BOS above.
 		if seam || len(d.pending) >= d.flushBytes || time.Since(d.pendingSince) > maxFlushAge {
-			m.forward(sink, d.pending)
-			d.pending, d.flushed = d.pending[:0], d.delivered
+			d.flushTo(sink)
 		}
 		d.chain.probe(now, "")
 		return

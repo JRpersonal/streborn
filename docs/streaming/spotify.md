@@ -447,7 +447,9 @@ what the code does:
   13 s, the playing time ran 5 s ahead of the room, and the next pause from
   STR kept a place 5 s too far on. For the same reason the baseline counts
   the drain's batch a re-fetching box takes over (pages batched under the
-  connection before and written to the new one), and a page always takes the
+  connection before and written to the new one), also when that batch goes
+  out ahead of the first audio page (a song's tail flushed at the next
+  song's boundary, a seek's flush: `flushTo`), and a page always takes the
   baseline of the sink it actually goes to.
 - Delivered counts only audio handed to the box. The pages a skip cut throws
   away, and a batch dropped when the box goes, are never played, so the
