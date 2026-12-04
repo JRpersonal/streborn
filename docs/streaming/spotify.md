@@ -44,6 +44,16 @@ history played on their first (STR) use in autumn 2026. If the statement
 holds, an account keeps working as long as it plays at least once a year,
 and one that pauses for longer may not come back.
 
+The period itself is not settled. Spotify publishes no policy, and its own
+answers differ: support named one year in the case above, and a Spotify
+chat said the same to the reporter on discussion #2267, but Spotify's
+escalation team then wrote to that reporter in December 2026 that the
+window is three months for new users and for accounts without recent
+playback on that specific speaker. STR's texts (`spotify.refusedSupport` in
+the desktop bundles, `spRefusedSupport` on the phone remote) therefore name
+no period and only say that Spotify no longer enables accounts that have
+not played on such players recently.
+
 Signature in the agent log: engine authenticates fine (`authenticated AP`,
 `authenticated Login5`), then `failed retrieving aes key with code 1` on
 every track ("skipping track ... stopping after N consecutive unplayable

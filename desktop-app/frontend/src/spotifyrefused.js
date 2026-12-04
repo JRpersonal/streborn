@@ -33,10 +33,11 @@
 //
 // When STR is certain Spotify blocks a Premium account (the speaker's own
 // per-account record says refused, and the plan is Premium), the notice also
-// states Spotify's rule: Spotify support has said that only accounts that
-// played on such players within the last year keep working and that no other
-// account gets enabled any more (docs/streaming/spotify.md, "Known
-// limitation"). So there is no support step and no button: contacting Spotify
+// states Spotify's rule: Spotify has said that only accounts that played on
+// such players recently keep working and that no other account gets enabled
+// any more (docs/streaming/spotify.md, "Known limitation"). The text names no
+// period on purpose: Spotify's own answers said one year and three months
+// (discussion #2267). So there is no support step and no button: contacting Spotify
 // cannot lift it (decided on discussion #1077). Never on the older agent's
 // ten-minute flag alone, and never for a free or unknown plan: there the
 // cause is not certainly Spotify's block (refusalSupportFor).

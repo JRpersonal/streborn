@@ -2209,7 +2209,7 @@
   "spotify.refusedTry": "Lai pārbaudītu, vienreiz atskaņo no cita Spotify konta ierakstā, kas beidzas ar (STR). Ja tas skan, Spotify atraida tikai šo kontu.",
   "spotify.refusedFreeWhy": "Spotify caur (STR) atskaņo tikai ar Spotify Premium.",
   "spotify.refusedFreeTry": "Ja pārslēgsi šo kontu uz Premium, pēc tam restartē skaļruni. Vai arī vienreiz atskaņo no Premium konta skaļruņa ierakstā, kas beidzas ar (STR), un pēc tam vēlreiz saglabā Spotify priekšiestatījumus.",
-  "spotify.refusedSupport": "Spotify ir paziņojis, ka vairs neaktivizē kontus, kuros pēdējā gada laikā nekas nav atskaņots šādos atskaņotājos. Ne STR, ne tavs skaļrunis to nevar mainīt.",
+  "spotify.refusedSupport": "Spotify ir paziņojis, ka vairs neaktivizē kontus, kuros pēdējā laikā nekas nav atskaņots šādos atskaņotājos. Ne STR, ne tavs skaļrunis to nevar mainīt.",
   "spotify.qualityTitle": "Straumēšanas kvalitāte",
   "spotify.qualityDesc": "Iestatāma katram skaļrunim. Automātiskajā režīmā ar Spotify Premium straumē 320 kbps, citādi 160 kbps. Izmaiņa atskaņošanas laikā tiek piemērota, tiklīdz skaļrunis apstājas.",
   "spotify.qualityNoBoxes": "STR skaļruņi nav atrasti.",

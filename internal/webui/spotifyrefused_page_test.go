@@ -127,26 +127,31 @@ func TestPhoneSpotifyRefusedFreeCureSavesThePresetsAgain(t *testing.T) {
 
 // When the page is certain Spotify blocks a Premium account, the notice also
 // states Spotify's rule: it no longer enables accounts that have not played on
-// such players within the last year, and nothing in STR or the speaker can
-// change that. There is no support step any more (decided on discussion
+// such players recently, and nothing in STR or the speaker can change that.
+// The text names no period: Spotify's own answers said one year and three
+// months (discussion #2267), so any fixed number can be wrong or go stale. There is no support step any more (decided on discussion
 // #1077): Spotify support cannot lift it. Certain means the speaker's
 // persistent per-account record (accountRefused, not an older agent's
 // audioKeyRefused) and a plan reported as exactly Premium; the desktop app's
 // refusalSupportFor (spotifyrefused.js) holds the same rule.
 var spRuleText = map[string]string{
-	"en": "Spotify has said it no longer enables accounts that have not played on players like this within the last year. Nothing in STR or your speaker can change that.",
-	"de": "Spotify hat erklärt, dass es Konten, die im letzten Jahr nicht auf solchen Playern gespielt haben, nicht mehr freischaltet. Daran können weder STR noch dein Lautsprecher etwas ändern.",
-	"nl": "Spotify heeft laten weten dat het accounts die het afgelopen jaar niets op zulke spelers hebben afgespeeld, niet meer vrijgeeft. Daar kunnen STR en je speaker niets aan veranderen.",
-	"fr": "Spotify a indiqué ne plus activer les comptes qui n'ont rien lu sur ce type de lecteur au cours de la dernière année. Ni STR ni ton enceinte ne peuvent y changer quoi que ce soit.",
-	"es": "Spotify ha dicho que ya no habilita cuentas que no hayan reproducido nada en reproductores como este en el último año. Ni STR ni tu altavoz pueden cambiarlo.",
-	"pl": "Spotify poinformowało, że nie włącza już kont, które w ciągu ostatniego roku nic nie odtwarzały na takich odtwarzaczach. Ani STR, ani twój głośnik nie mogą tego zmienić.",
-	"tr": "Spotify, son bir yıl içinde bu tür oynatıcılarda hiçbir şey çalmamış hesapları artık etkinleştirmediğini açıkladı. Bunu ne STR ne de hoparlörün değiştirebilir.",
-	"ar": "أعلنت Spotify أنها لم تعد تفعّل الحسابات التي لم تُشغّل شيئًا على مثل هذه المشغلات خلال العام الماضي. لا يمكن لـ STR ولا لمكبر الصوت لديك تغيير ذلك.",
-	"ja": "Spotifyは、過去1年以内にこの種のプレーヤーで再生していないアカウントを今後は有効にしないと表明しています。STRやスピーカー側では変えられません。",
-	"lt": "Spotify pranešė, kad nebeįjungia paskyrų, kurios per pastaruosius metus nieko negrojo tokiuose grotuvuose. Nei STR, nei tavo garsiakalbis to pakeisti negali.",
-	"lv": "Spotify ir paziņojis, ka vairs neaktivizē kontus, kuros pēdējā gada laikā nekas nav atskaņots šādos atskaņotājos. Ne STR, ne tavs skaļrunis to nevar mainīt.",
-	"uk": "Spotify повідомив, що більше не вмикає облікові записи, які протягом останнього року нічого не відтворювали на таких плеєрах. Ні STR, ні твій динамік не можуть цього змінити.",
+	"en": "Spotify has said it no longer enables accounts that have not played on players like this recently. Nothing in STR or your speaker can change that.",
+	"de": "Spotify hat erklärt, dass es Konten, die in letzter Zeit nicht auf solchen Playern gespielt haben, nicht mehr freischaltet. Daran können weder STR noch dein Lautsprecher etwas ändern.",
+	"nl": "Spotify heeft laten weten dat het accounts die de laatste tijd niets op zulke spelers hebben afgespeeld, niet meer vrijgeeft. Daar kunnen STR en je speaker niets aan veranderen.",
+	"fr": "Spotify a indiqué ne plus activer les comptes qui n'ont rien lu récemment sur ce type de lecteur. Ni STR ni ton enceinte ne peuvent y changer quoi que ce soit.",
+	"es": "Spotify ha dicho que ya no habilita cuentas que no hayan reproducido nada recientemente en reproductores como este. Ni STR ni tu altavoz pueden cambiarlo.",
+	"pl": "Spotify poinformowało, że nie włącza już kont, które ostatnio nic nie odtwarzały na takich odtwarzaczach. Ani STR, ani twój głośnik nie mogą tego zmienić.",
+	"tr": "Spotify, son zamanlarda bu tür oynatıcılarda hiçbir şey çalmamış hesapları artık etkinleştirmediğini açıkladı. Bunu ne STR ne de hoparlörün değiştirebilir.",
+	"ar": "أعلنت Spotify أنها لم تعد تفعّل الحسابات التي لم تُشغّل شيئًا مؤخرًا على مثل هذه المشغلات. لا يمكن لـ STR ولا لمكبر الصوت لديك تغيير ذلك.",
+	"ja": "Spotifyは、最近この種のプレーヤーで再生していないアカウントを今後は有効にしないと表明しています。STRやスピーカー側では変えられません。",
+	"lt": "Spotify pranešė, kad nebeįjungia paskyrų, kurios pastaruoju metu nieko negrojo tokiuose grotuvuose. Nei STR, nei tavo garsiakalbis to pakeisti negali.",
+	"lv": "Spotify ir paziņojis, ka vairs neaktivizē kontus, kuros pēdējā laikā nekas nav atskaņots šādos atskaņotājos. Ne STR, ne tavs skaļrunis to nevar mainīt.",
+	"uk": "Spotify повідомив, що більше не вмикає облікові записи, які останнім часом нічого не відтворювали на таких плеєрах. Ні STR, ні твій динамік не можуть цього змінити.",
 }
+
+// spPeriodWords catches a year or month count in any of the languages, so the
+// rule text cannot drift back to a fixed period.
+const spPeriodWords = `(?i)year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц`
 
 func TestPhoneSpotifyRuleIsTranslatedEverywhere(t *testing.T) {
 	page := readIndexHTML(t)
@@ -159,6 +164,7 @@ func TestPhoneSpotifyRuleIsTranslatedEverywhere(t *testing.T) {
 	value := regexp.MustCompile(`spRefusedSupport:"((?:[^"\\]|\\.)*)"`)
 	gone := regexp.MustCompile(`spRefusedSupport(?:Open|Copy|Copied|Message):`)
 	dash := regexp.MustCompile(`[–—]| - `)
+	period := regexp.MustCompile(spPeriodWords)
 	seen := 0
 	for _, line := range strings.Split(page[start:start+end], "\n") {
 		m := lang.FindStringSubmatch(line)
@@ -178,6 +184,8 @@ func TestPhoneSpotifyRuleIsTranslatedEverywhere(t *testing.T) {
 			t.Errorf("language %q: spRefusedSupport = %q, want %q", m[1], v[1], want)
 		case dash.MatchString(v[1]):
 			t.Errorf("language %q: spRefusedSupport has a dash: %q", m[1], v[1])
+		case period.MatchString(v[1]):
+			t.Errorf("language %q: spRefusedSupport names a period: %q", m[1], v[1])
 		}
 		if k := gone.FindString(line); k != "" {
 			t.Errorf("language %q still carries %s", m[1], strings.TrimSuffix(k, ":"))

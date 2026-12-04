@@ -2209,7 +2209,7 @@
   "spotify.refusedTry": "Kontrol etmek için (STR) ile biten girişte bir kez başka bir Spotify hesabından çal. O çalarsa Spotify yalnızca bu hesabı reddediyor.",
   "spotify.refusedFreeWhy": "(STR) üzerindeki Spotify yalnızca Spotify Premium ile çalar.",
   "spotify.refusedFreeTry": "Bu hesabı Premium'a yükseltirsen ardından hoparlörü yeniden başlat. Ya da hoparlörün (STR) ile biten girişinde bir kez bir Premium hesabından çal, ardından Spotify ön ayarlarını yeniden kaydet.",
-  "spotify.refusedSupport": "Spotify, son bir yıl içinde bu tür oynatıcılarda hiçbir şey çalmamış hesapları artık etkinleştirmediğini açıkladı. Bunu ne STR ne de hoparlörün değiştirebilir.",
+  "spotify.refusedSupport": "Spotify, son zamanlarda bu tür oynatıcılarda hiçbir şey çalmamış hesapları artık etkinleştirmediğini açıkladı. Bunu ne STR ne de hoparlörün değiştirebilir.",
   "spotify.qualityTitle": "Akış kalitesi",
   "spotify.qualityDesc": "Hoparlör başına ayarlanır. Otomatik modda Spotify Premium ile 320 kbps, aksi halde 160 kbps akış yapılır. Çalma sırasında yapılan değişiklik, hoparlör durduğunda uygulanır.",
   "spotify.qualityNoBoxes": "STR hoparlörü bulunamadı.",
