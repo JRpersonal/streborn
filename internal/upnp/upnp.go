@@ -492,6 +492,20 @@ func (r *Renderer) PositionInfo(ctx context.Context) (rel, dur time.Duration, ok
 	return parseClock(innerText(out, "RelTime")), parseClock(innerText(out, "TrackDuration")), true
 }
 
+// PositionReading is PositionInfo plus whether RelTime was a clock at all
+// (relKnown), for the playing time the apps show: a field the firmware
+// answers "NOT_IMPLEMENTED" for is no position, and showing it as 0:00 that
+// counts up is the made-up clock #2253 is about. ok is whether the call
+// succeeded, exactly as for PositionInfo.
+func (r *Renderer) PositionReading(ctx context.Context) (rel, dur time.Duration, relKnown, ok bool) {
+	out, err := r.getPositionInfo(ctx)
+	if err != nil {
+		return 0, 0, false, false
+	}
+	rel, relKnown = parseClockOK(innerText(out, "RelTime"))
+	return rel, parseClock(innerText(out, "TrackDuration")), relKnown, true
+}
+
 // RelPosition asks the renderer for RelTime alone and, unlike PositionInfo,
 // reports whether that field was READABLE rather than whether the call
 // succeeded.

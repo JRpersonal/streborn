@@ -150,6 +150,17 @@ type SpotifyPlayModeReader interface {
 	PlayModes(ctx context.Context) (shuffle bool, repeat string, err error)
 }
 
+// SpotifyTrackClock is where the room is inside the Spotify song, for the
+// playing time and the progress bar (#2253). Without it GET /api/position
+// reports no position while STR's Spotify plays: the speaker's own clock is
+// the time since it attached the stream, not the position in the song.
+type SpotifyTrackClock interface {
+	// TrackClock (spotifyTrackClock): how much of the loaded song the room
+	// has heard and how long it is (0: unknown). ok is false when the engine
+	// cannot say or the room is still in the song before.
+	TrackClock(ctx context.Context) (heard, dur time.Duration, ok bool)
+}
+
 // SpotifyLikedTrack is the song a thumbs up or thumbs down was about.
 type SpotifyLikedTrack struct {
 	URI  string
@@ -234,6 +245,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if p, ok := e.(SpotifyPlayModeReader); ok {
 			s.spotifyPlayModes = p.PlayModes
+		}
+		if c, ok := e.(SpotifyTrackClock); ok {
+			s.spotifyTrackClock = c.TrackClock
 		}
 		if l, ok := e.(SpotifyLibrary); ok {
 			s.spotifyLikeCurrent = l.LikeCurrentTrack

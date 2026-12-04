@@ -378,6 +378,19 @@ delivered since its first page less the wall clock since then, and without an
 attachment it uses the lead cap. The Spotify app's position and lyrics are
 still not corrected.
 
+The playing time STR's own apps show takes the same number (#2253).
+`GET /api/position` answers for STR's Spotify from the engine's `/status`
+(`TrackClock`, `trackclock.go`): the track's position less that lag, and the
+track's duration, with `"clock":"spotify"`. The speaker's `RelTime` is no use
+there: it counts from the moment the box attached the stream, restarts on
+every handover, pause and skip, and runs on across songs. Right after a track
+boundary the engine is already in the next song while the room hears the end
+of the one before; the position is then below zero and no reading is given,
+so the apps keep counting the old song. The drain's unsent batch and the
+box's start-up delay are not in the lag, so the shown time runs a second or
+two ahead of the room. The bar stays read-only: a jump inside a Spotify song
+is made in the Spotify app (#2210), and `/api/seek` refuses Spotify.
+
 The two clocks only mean something against a shared base, which is most of
 what the code does:
 

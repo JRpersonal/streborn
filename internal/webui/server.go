@@ -414,6 +414,10 @@ type Server struct {
 	// buttons (#2058, spotifyplaymode_http.go). nil: the answer carries only
 	// the mode a press changed.
 	spotifyPlayModes func(ctx context.Context) (shuffle bool, repeat string, err error)
+	// spotifyTrackClock is where the room is inside the Spotify song and how
+	// long the song is, for GET /api/position (#2253, position.go). nil: the
+	// playing time is not shown while STR's Spotify plays.
+	spotifyTrackClock func(ctx context.Context) (heard, dur time.Duration, ok bool)
 	// spotifyLikeCurrent saves the playing song to Liked Songs and
 	// spotifyUnlikeCurrent removes it, for the remote's thumbs up and thumbs
 	// down keys (#1165, likekey.go). nil when the engine cannot; the keys

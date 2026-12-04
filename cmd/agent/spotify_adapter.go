@@ -21,8 +21,8 @@ type spotifyEngine struct {
 	m *spotify.Manager
 }
 
-// The adapter implements the base interface and all five optional
-// sub-interfaces, so every Spotify field of the server is set on the speaker,
+// The adapter implements the base interface and every optional
+// sub-interface, so every Spotify field of the server is set on the speaker,
 // exactly as the per-field options set them before.
 var (
 	_ webui.SpotifyEngine          = (*spotifyEngine)(nil)
@@ -31,6 +31,7 @@ var (
 	_ webui.SpotifyEngineLifecycle = (*spotifyEngine)(nil)
 	_ webui.SpotifyRemoteKeys      = (*spotifyEngine)(nil)
 	_ webui.SpotifyPlayModeReader  = (*spotifyEngine)(nil)
+	_ webui.SpotifyTrackClock      = (*spotifyEngine)(nil)
 	_ webui.SpotifyLibrary         = (*spotifyEngine)(nil)
 	_ webui.SpotifyRecallRecovery  = (*spotifyEngine)(nil)
 )
@@ -115,6 +116,11 @@ func (e *spotifyEngine) CycleRepeat(ctx context.Context) (string, error) {
 // webui.SpotifyPlayModeReader
 func (e *spotifyEngine) PlayModes(ctx context.Context) (bool, string, error) {
 	return e.m.PlayModes(ctx)
+}
+
+// webui.SpotifyTrackClock
+func (e *spotifyEngine) TrackClock(ctx context.Context) (time.Duration, time.Duration, bool) {
+	return e.m.TrackClock(ctx)
 }
 
 // webui.SpotifyLibrary

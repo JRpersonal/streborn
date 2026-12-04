@@ -26,6 +26,7 @@ import {
   beginSeek,
   canSeek,
   failSeek,
+  hasClock,
   resetProgress,
   seekKeyTargetSec,
   seekTargetSec,
@@ -539,7 +540,12 @@ export async function refreshBalance() {
 // jumps back reads as a bug even when the number is momentarily right. And a
 // track change resets it hard, because that is the one moment when going back
 // to zero is correct.
-export const trackPos = { sec: 0, dur: 0, at: 0, key: '', resetAt: 0, polling: false };
+//
+// Nothing shows until the speaker or the Spotify engine gave a reading for the
+// track (hasClock), and a source with no position (Bluetooth, AUX, AirPlay, a
+// TV input) never gives one. The time used to count up from the moment the
+// app saw the track whether anybody had read a clock or not (#2253).
+export const trackPos = { sec: 0, dur: 0, at: 0, key: '', resetAt: 0, read: false, polling: false };
 
 export function resetTrackProgress(key) {
   resetProgress(trackPos, key, Date.now());
@@ -550,7 +556,7 @@ export function renderTrackProgress() {
   const wrap = $('trackProgress');
   if (!wrap) return;
   const playing = isPlaying(state.nowPlayState);
-  if (!playing || trackPos.at === 0) { wrap.classList.add('hidden'); return; }
+  if (!playing || !hasClock(trackPos)) { wrap.classList.add('hidden'); return; }
   // Interpolate forward from the last reading while the speaker is playing.
   // While the bar is being dragged it shows where the pointer is instead.
   const drift = state.nowPlayState === 'PLAY_STATE' ? (Date.now() - trackPos.at) / 1000 : 0;

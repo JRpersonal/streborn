@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyPositionReading, resetProgress, wantsFastPoll, FAST_POLL_WINDOW_MS } from './trackprogress.js';
+import { applyPositionReading, hasClock, resetProgress, wantsFastPoll, FAST_POLL_WINDOW_MS } from './trackprogress.js';
 import { srcOf } from './test/source.js';
 
 function fresh(key = 'loc|song', now = 1000) {
@@ -52,6 +52,82 @@ describe('applyPositionReading', () => {
     const tp = fresh();
     applyPositionReading(tp, { positionSec: 5, durationSec: 0 }, 'loc|song', 6000);
     expect(tp.dur).toBe(0);
+  });
+});
+
+// Issue #2253: the playing time was a clock nobody had read. For a phone over
+// Bluetooth it counted up from the moment the app saw the source, and for
+// STR's Spotify it showed the time since the speaker attached the stream.
+describe('the playing time shows only what was read', () => {
+  it('shows nothing between a track change and its first reading', () => {
+    const tp = fresh();
+    expect(hasClock(tp)).toBe(false);
+    applyPositionReading(tp, { positionSec: 3, durationSec: 200, clock: 'speaker' }, 'loc|song', 2000);
+    expect(hasClock(tp)).toBe(true);
+  });
+
+  it('never shows a time for a source without a position', () => {
+    const tp = fresh('|Phone');
+    for (const now of [2000, 7000, 12000]) {
+      expect(applyPositionReading(tp, { positionSec: -1, durationSec: -1, clock: 'none' }, '|Phone', now)).toBe(false);
+    }
+    expect(hasClock(tp)).toBe(false);
+  });
+
+  it('keeps the clock through a "none" gap inside a track that has one', () => {
+    const tp = fresh();
+    applyPositionReading(tp, { positionSec: 40, durationSec: 200 }, 'loc|song', 2000);
+    expect(applyPositionReading(tp, { positionSec: -1, durationSec: -1, clock: 'none' }, 'loc|song', 7000)).toBe(false);
+    expect(hasClock(tp)).toBe(true);
+    expect(tp).toMatchObject({ sec: 40, dur: 200, at: 2000 });
+  });
+
+  it('takes the first reading even when it is behind the reset', () => {
+    // The first poll of a new track can land several seconds after the reset.
+    const tp = fresh('loc|song', 1000);
+    expect(applyPositionReading(tp, { positionSec: 1, durationSec: 200 }, 'loc|song', 9000)).toBe(true);
+    expect(tp).toMatchObject({ sec: 1, at: 9000 });
+  });
+
+  it('hides again on the next track until that one is read', () => {
+    const tp = fresh();
+    applyPositionReading(tp, { positionSec: 40, durationSec: 200 }, 'loc|song', 2000);
+    resetProgress(tp, '|Phone', 3000);
+    expect(hasClock(tp)).toBe(false);
+  });
+
+  it('counts a record without a reset as read, as before', () => {
+    expect(hasClock({ sec: 10, dur: 0, at: 5000 })).toBe(true);
+    expect(hasClock({ sec: 10, dur: 0, at: 0 })).toBe(false);
+  });
+});
+
+describe('the Spotify clock', () => {
+  it('shows the position in the song and its length', () => {
+    const tp = fresh('spotify|Song');
+    applyPositionReading(tp, { positionSec: 85, durationSec: 236, seekable: false, clock: 'spotify' }, 'spotify|Song', 2000);
+    expect(tp).toMatchObject({ sec: 85, dur: 236, seekable: false });
+  });
+
+  it('follows a jump back made in the Spotify app', () => {
+    const tp = fresh('spotify|Song');
+    applyPositionReading(tp, { positionSec: 120, durationSec: 236, clock: 'spotify' }, 'spotify|Song', 2000);
+    expect(applyPositionReading(tp, { positionSec: 30, durationSec: 236, clock: 'spotify' }, 'spotify|Song', 7000)).toBe(true);
+    expect(tp.sec).toBe(30);
+  });
+
+  it('does not wobble back by a few seconds', () => {
+    const tp = fresh('spotify|Song');
+    applyPositionReading(tp, { positionSec: 120, durationSec: 236, clock: 'spotify' }, 'spotify|Song', 2000);
+    // 125 s would be shown now; a reading of 121 s is the in-flight estimate.
+    expect(applyPositionReading(tp, { positionSec: 121, durationSec: 236, clock: 'spotify' }, 'spotify|Song', 7000)).toBe(false);
+    expect(tp.sec).toBe(120);
+  });
+
+  it('leaves the speaker clock alone: a far step back is not followed there', () => {
+    const tp = fresh();
+    applyPositionReading(tp, { positionSec: 120, durationSec: 236, clock: 'speaker' }, 'loc|song', 2000);
+    expect(applyPositionReading(tp, { positionSec: 30, durationSec: 236, clock: 'speaker' }, 'loc|song', 7000)).toBe(false);
   });
 });
 

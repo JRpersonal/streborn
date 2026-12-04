@@ -46,10 +46,18 @@ func (a *App) StreamBitrate(host string, port int) int {
 // only for a music-library file it fetches itself (discussion #1207). The
 // frontend makes the bar clickable on this and never guesses it from the
 // source. An agent that predates the field leaves it false.
+//
+// Clock is where the reading came from (#2253): "speaker" (the speaker's own
+// AVTransport), "spotify" (the go-librespot engine's position in the song)
+// or "none", when what plays has no position at all (Bluetooth, AUX, AirPlay,
+// a TV input). With "none" both numbers are -1 like a failed read, and the
+// frontend shows no playing time for the track. An agent before #2253 sends
+// no clock, read as "".
 type TrackPos struct {
-	PositionSec int  `json:"positionSec"`
-	DurationSec int  `json:"durationSec"`
-	Seekable    bool `json:"seekable"`
+	PositionSec int    `json:"positionSec"`
+	DurationSec int    `json:"durationSec"`
+	Seekable    bool   `json:"seekable"`
+	Clock       string `json:"clock"`
 }
 
 // TrackPosition reads both at once.
@@ -81,15 +89,19 @@ func (a *App) TrackPosition(host string, port int) TrackPos {
 		return TrackPos{PositionSec: -1, DurationSec: -1}
 	}
 	var out struct {
-		OK       bool `json:"ok"`
-		Position int  `json:"positionSec"`
-		Duration int  `json:"durationSec"`
-		Seekable bool `json:"seekable"`
+		OK       bool   `json:"ok"`
+		Position int    `json:"positionSec"`
+		Duration int    `json:"durationSec"`
+		Seekable bool   `json:"seekable"`
+		Clock    string `json:"clock"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || !out.OK {
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return TrackPos{PositionSec: -1, DurationSec: -1}
 	}
-	return TrackPos{PositionSec: out.Position, DurationSec: out.Duration, Seekable: out.Seekable}
+	if !out.OK {
+		return TrackPos{PositionSec: -1, DurationSec: -1, Clock: out.Clock}
+	}
+	return TrackPos{PositionSec: out.Position, DurationSec: out.Duration, Seekable: out.Seekable, Clock: out.Clock}
 }
 
 // SeekTrack jumps to positionSec inside the playing music-library track, for

@@ -73,3 +73,24 @@ func TestTrackPositionCarriesSeekable(t *testing.T) {
 		t.Fatalf("TrackPosition = %+v from an agent without the field, want not seekable", got)
 	}
 }
+
+// Issue #2253: the agent names the clock it read, and "none" (a source with
+// no position, such as Bluetooth) reaches the frontend as no reading with the
+// clock beside it, so the playing time is hidden instead of made up.
+func TestTrackPositionCarriesTheClock(t *testing.T) {
+	answer := `{"ok":true,"positionSec":85,"durationSec":236,"seekable":false,"clock":"spotify"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(answer))
+	}))
+	defer srv.Close()
+	a := newTestApp()
+	port := listenPort(t, srv)
+
+	if got := a.TrackPosition("127.0.0.1", port); got != (TrackPos{PositionSec: 85, DurationSec: 236, Clock: "spotify"}) {
+		t.Fatalf("TrackPosition = %+v, want the Spotify reading", got)
+	}
+	answer = `{"ok":false,"positionSec":0,"durationSec":0,"seekable":false,"clock":"none"}`
+	if got := a.TrackPosition("127.0.0.1", port); got != (TrackPos{PositionSec: -1, DurationSec: -1, Clock: "none"}) {
+		t.Fatalf("TrackPosition = %+v, want no reading and clock none", got)
+	}
+}
