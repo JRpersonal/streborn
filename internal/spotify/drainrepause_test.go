@@ -33,11 +33,14 @@ func TestDrainPausesAnEngineThatPlaysAgainWithNoSpeaker(t *testing.T) {
 	m.sink = nil
 	m.engineHotUntil = time.Time{}
 
+	// The drain pauses in the background (pausekeep.go), so the counts are
+	// waited for rather than read at once.
 	feed(d, synthVorbisTrack(1, 40, false))
-	if got := pauses.Load(); got != 1 {
+	if got := waitCount(&pauses, 1); got != 1 {
 		t.Fatalf("pauses after the first stretch with no speaker = %d, want 1", got)
 	}
 	feed(d, synthVorbisTrack(2, 40, false))
+	time.Sleep(100 * time.Millisecond)
 	if got := pauses.Load(); got != 1 {
 		t.Fatalf("the drain paused again without a new play: %d pauses", got)
 	}
@@ -52,9 +55,18 @@ func TestDrainPausesAnEngineThatPlaysAgainWithNoSpeaker(t *testing.T) {
 	m.mu.Unlock()
 	m.maybeActivate()
 	feed(d, synthVorbisTrack(3, 40, false))
-	if got := pauses.Load(); got != 2 {
+	if got := waitCount(&pauses, 2); got != 2 {
 		t.Fatalf("pauses after the app played again with no speaker = %d, want 2", got)
 	}
+}
+
+// waitCount waits briefly for a counter fed from a background goroutine.
+func waitCount(n *atomic.Int32, want int32) int32 {
+	deadline := time.Now().Add(2 * time.Second)
+	for n.Load() < want && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return n.Load()
 }
 
 // A recall keeps the engine playing through the speaker's source flap; the
@@ -80,6 +92,7 @@ func TestDrainRepauseLeavesAHotEnginePlaying(t *testing.T) {
 	m.engineHotUntil = time.Now().Add(time.Hour)
 	m.mu.Unlock()
 	feed(d, synthVorbisTrack(1, 40, false))
+	time.Sleep(100 * time.Millisecond)
 	if got := pauses.Load(); got != 0 {
 		t.Fatalf("a hot engine was paused %d time(s)", got)
 	}

@@ -211,6 +211,23 @@ type SpotifyStartingAccount interface {
 	StartingAccount() string
 }
 
+// SpotifyPauseKeeper keeps the song's place across a pause and resume from
+// STR (spotify_pausekeep.go). Without it a pause only stops the speaker and a
+// resume is the speaker's plain Play, which loses the audio the speaker had
+// buffered and whatever the engine played on to nobody.
+type SpotifyPauseKeeper interface {
+	// PauseForUser (spotifyPauseForUser): pause the engine before the speaker
+	// and remember where the room is in the song. Also the user-stop latch
+	// UserStopped sets.
+	PauseForUser(ctx context.Context)
+	// SpeakerPaused (spotifySpeakerPaused): the speaker took the pause at at.
+	SpeakerPaused(at time.Time)
+	// ResumeForUser (spotifyResumeForUser): put the engine back where the room
+	// stopped hearing the song and start it. False when no pause from STR is
+	// on record: the caller resumes the old way.
+	ResumeForUser(ctx context.Context) (handled bool)
+}
+
 // WithSpotify wires the whole Spotify control plane from one engine value.
 // The base interface fills the fields every Spotify-capable speaker has; the
 // optional sub-interfaces above fill theirs only when implemented (see the
@@ -268,6 +285,11 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if a, ok := e.(SpotifyStartingAccount); ok {
 			s.spotifyStartingAccount = a.StartingAccount
+		}
+		if p, ok := e.(SpotifyPauseKeeper); ok {
+			s.spotifyPauseForUser = p.PauseForUser
+			s.spotifySpeakerPaused = p.SpeakerPaused
+			s.spotifyResumeForUser = p.ResumeForUser
 		}
 		if l, ok := e.(SpotifyEngineLifecycle); ok {
 			s.spotifyReload = l.Reload

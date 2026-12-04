@@ -605,6 +605,22 @@ type Manager struct {
 	// runOnce, NAND-overridable); zero before the first run or with pacing
 	// off, where heardLag falls back to oggLeadCapSec.
 	leadCap time.Duration
+	// STR's own pause keeps the song's place (pausekeep.go). trackSeq counts
+	// the track boundaries the drain has handed on, deliveredTrackGran is the
+	// granule (inside its track) of the last page handed to the box and
+	// deliveredTrackSeq the track it belongs to. pauseMark is where the room
+	// stopped hearing the song at STR's last pause, pauseHoldUntil keeps the
+	// drain from reading the engine's pipe while a pause the engine did not
+	// take leaves no speaker on the stream, and resumeGate collects the
+	// engine's first audio after STR's resume until the speaker is attached
+	// again. pauseKeepTimes overrides the deadlines (tests). Guarded by mu.
+	trackSeq           uint64
+	deliveredTrackGran int64
+	deliveredTrackSeq  uint64
+	pauseMark          pauseMark
+	pauseHoldUntil     time.Time
+	resumeGate         *resumeGate
+	pauseKeepTimes     *pauseKeepTiming
 	// lowDisk is set when the configDir filesystem is below spotifyMinFreeBytes, so
 	// go-librespot is not started (it cannot persist its credential on a full NAND).
 	// Surfaced in ServeInfo so the desktop app shows "box NAND full" instead of

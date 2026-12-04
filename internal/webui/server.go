@@ -266,6 +266,12 @@ type Server struct {
 	// the speaker, so the engine is paused and cannot bring the speaker back by
 	// itself at the next track boundary. nil when Spotify is not configured.
 	spotifyUserStopped func(ctx context.Context, reason string)
+	// spotifyPauseForUser, spotifySpeakerPaused and spotifyResumeForUser keep
+	// the song's place across a pause and resume from STR
+	// (spotify_pausekeep.go). nil: a pause only stops the speaker, as before.
+	spotifyPauseForUser  func(ctx context.Context)
+	spotifySpeakerPaused func(at time.Time)
+	spotifyResumeForUser func(ctx context.Context) bool
 	// spotifyStream serves the live Ogg from the go-librespot manager to
 	// the box over HTTP (registered at /spotify/stream). nil when Spotify
 	// is not configured. Injected as a handler so webui need not import
