@@ -2207,7 +2207,7 @@
   "spotify.refusedTry": "Per verificare, riproduci una volta da un altro account Spotify sulla voce che termina con (STR). Se quello funziona, Spotify rifiuta solo questo account.",
   "spotify.refusedFreeWhy": "Spotify su (STR) funziona solo con Spotify Premium.",
   "spotify.refusedFreeTry": "Se passi questo account a Premium, riavvia poi l'altoparlante. Oppure riproduci una volta da un account Premium sulla voce dell'altoparlante che termina con (STR), poi salva di nuovo i tuoi preset Spotify.",
-  "spotify.refusedSupport": "Spotify ha dichiarato che non abilita più gli account che nell'ultimo anno non hanno riprodotto nulla su lettori come questo. Né STR né il tuo altoparlante possono cambiarlo.",
+  "spotify.refusedSupport": "Spotify ha dichiarato che non abilita più gli account che di recente non hanno riprodotto nulla su lettori come questo. Né STR né il tuo altoparlante possono cambiarlo.",
   "spotify.qualityTitle": "Qualità dello streaming",
   "spotify.qualityDesc": "Si imposta per altoparlante. In automatico lo streaming è a 320 kbps con Spotify Premium e a 160 kbps negli altri casi. Una modifica fatta durante la riproduzione viene applicata non appena l'altoparlante smette di riprodurre.",
   "spotify.qualityNoBoxes": "Nessun altoparlante STR trovato.",

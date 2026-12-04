@@ -2207,7 +2207,7 @@
   "spotify.refusedTry": "Para comprobarlo, reproduce una vez desde otra cuenta de Spotify en la entrada que termina en (STR). Si esa suena, Spotify solo rechaza esta cuenta.",
   "spotify.refusedFreeWhy": "Spotify en (STR) solo suena con Spotify Premium.",
   "spotify.refusedFreeTry": "Si pasas esta cuenta a Premium, reinicia el altavoz después. O reproduce una vez desde una cuenta Premium en la entrada del altavoz que termina en (STR) y después vuelve a guardar tus preajustes de Spotify.",
-  "spotify.refusedSupport": "Spotify ha dicho que ya no habilita cuentas que no hayan reproducido nada en reproductores como este en el último año. Ni STR ni tu altavoz pueden cambiarlo.",
+  "spotify.refusedSupport": "Spotify ha dicho que ya no habilita cuentas que no hayan reproducido nada recientemente en reproductores como este. Ni STR ni tu altavoz pueden cambiarlo.",
   "spotify.qualityTitle": "Calidad de streaming",
   "spotify.qualityDesc": "Se ajusta por altavoz. En automático se transmite a 320 kbps con Spotify Premium y a 160 kbps en los demás casos. Un cambio durante la reproducción se aplica en cuanto el altavoz se detiene.",
   "spotify.qualityNoBoxes": "No se encontraron altavoces STR.",

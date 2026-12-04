@@ -239,6 +239,9 @@ describe('Spotify\'s rule, in every language', () => {
       expect(typeof line, `${l} spotify.refusedSupport`).toBe('string');
       expect(line.trim(), l).not.toBe('');
       expect(line, l).not.toMatch(/[–—]| - /);
+      // No fixed period: Spotify's own answers said one year and three
+      // months (discussion #2267), so any number can be wrong or go stale.
+      expect(line, l).not.toMatch(/year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц/i);
       expect(line, l).toContain('STR');
       // Spotify's rule, not a support step.
       expect(line, l).not.toMatch(/e-?mail|@|support|https?:/i);
@@ -247,7 +250,7 @@ describe('Spotify\'s rule, in every language', () => {
   });
 
   it('says it in English and German as agreed', () => {
-    expect(bundle('en')['spotify.refusedSupport']).toBe('Spotify has said it no longer enables accounts that have not played on players like this within the last year. Nothing in STR or your speaker can change that.');
-    expect(bundle('de')['spotify.refusedSupport']).toBe('Spotify hat erklärt, dass es Konten, die im letzten Jahr nicht auf solchen Playern gespielt haben, nicht mehr freischaltet. Daran können weder STR noch dein Lautsprecher etwas ändern.');
+    expect(bundle('en')['spotify.refusedSupport']).toBe('Spotify has said it no longer enables accounts that have not played on players like this recently. Nothing in STR or your speaker can change that.');
+    expect(bundle('de')['spotify.refusedSupport']).toBe('Spotify hat erklärt, dass es Konten, die in letzter Zeit nicht auf solchen Playern gespielt haben, nicht mehr freischaltet. Daran können weder STR noch dein Lautsprecher etwas ändern.');
   });
 });

@@ -2207,7 +2207,7 @@
   "spotify.refusedTry": "Patikrinimui vieną kartą paleisk muziką iš kitos Spotify paskyros įraše, kuris baigiasi (STR). Jei ji groja, Spotify atmeta tik šią paskyrą.",
   "spotify.refusedFreeWhy": "Spotify per (STR) groja tik su Spotify Premium.",
   "spotify.refusedFreeTry": "Jei šią paskyrą pakeisi į Premium, po to iš naujo paleisk garsiakalbį. Arba vieną kartą paleisk muziką iš Premium paskyros garsiakalbio įraše, kuris baigiasi (STR), ir iš naujo išsaugok Spotify išankstinius nustatymus.",
-  "spotify.refusedSupport": "Spotify pranešė, kad nebeįjungia paskyrų, kurios per pastaruosius metus nieko negrojo tokiuose grotuvuose. Nei STR, nei tavo garsiakalbis to pakeisti negali.",
+  "spotify.refusedSupport": "Spotify pranešė, kad nebeįjungia paskyrų, kurios pastaruoju metu nieko negrojo tokiuose grotuvuose. Nei STR, nei tavo garsiakalbis to pakeisti negali.",
   "spotify.qualityTitle": "Transliavimo kokybė",
   "spotify.qualityDesc": "Nustatoma kiekvienai kolonėlei. Automatiniu režimu su „Spotify Premium“ transliuojama 320 kbps, kitais atvejais 160 kbps. Pakeitimas grojant pritaikomas kolonėlei sustojus.",
   "spotify.qualityNoBoxes": "STR kolonėlių nerasta.",
