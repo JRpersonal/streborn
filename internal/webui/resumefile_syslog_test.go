@@ -149,7 +149,7 @@ func TestAppResumeSeeksToTheRecordedSyslogPausePosition(t *testing.T) {
 	armTestFile(s)
 	s.SetBoxLogPlayClockFns(func() (int, time.Time, bool) { return 42, time.Now().Add(-time.Minute), true }, staleAfter(time.Time{}))
 	s.notePausedAtFrom(42*time.Second, true)
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(box.seekTo) != 1 || box.seekTo[0] != "0:00:42.000" {
@@ -164,7 +164,7 @@ func TestAppResumeKeepsAPlainPlayThatContinues(t *testing.T) {
 		s, box, logs := newLoggedPausedFileServer(t)
 		armTestFile(s)
 		s.SetBoxLogPlayClockFns((&scriptedOffset{sec: 15, step: 1}).read, staleAfter(time.Time{}))
-		if status, err := s.resumePlayback(context.Background()); err != nil || status != "playing" {
+		if status, _, err := s.resumePlayback(context.Background()); err != nil || status != "playing" {
 			t.Fatalf("resumePlayback = %q, %v", status, err)
 		}
 		if got := strings.Join(box.commands(), ","); got != "Play" {
@@ -179,7 +179,7 @@ func TestAppResumeKeepsAPlainPlayThatContinues(t *testing.T) {
 		s, box, _ := newLoggedPausedFileServer(t)
 		armTestFile(s)
 		s.relPositionFn = (&scriptedRelPosition{pos: 15 * time.Second, step: time.Second}).read
-		if _, err := s.resumePlayback(context.Background()); err != nil {
+		if _, _, err := s.resumePlayback(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 		if got := strings.Join(box.commands(), ","); got != "Play" {
@@ -204,7 +204,7 @@ func TestAppResumeRestartsAPlainPlayThatFroze(t *testing.T) {
 			armTestFile(s)
 			stale := func(time.Time) bool { return tc.stale }
 			s.SetBoxLogPlayClockFns((&scriptedOffset{sec: 15, step: tc.step}).read, stale)
-			if _, err := s.resumePlayback(context.Background()); err != nil {
+			if _, _, err := s.resumePlayback(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			if got := strings.Join(box.commands(), ","); got != "Play,Stop,Play,Seek" {
@@ -247,7 +247,7 @@ func TestAppResumeKeepsAPlainPlayWithASingleOffsetLine(t *testing.T) {
 		return 43, lineAt, true
 	}, staleAfter(time.Time{}))
 	s.notePausedAtFrom(42*time.Second, true)
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(box.commands(), ","); got != "Play" {
@@ -332,7 +332,7 @@ func TestAppResumeSeeksToTheSyslogClockOverAStaleRelTime(t *testing.T) {
 	s, box, _ := newLoggedPausedFileServer(t)
 	armTestFile(s)
 	s.SetBoxLogPlayClockFns((&scriptedOffset{sec: 57}).read, staleAfter(time.Time{}))
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(box.seekTo) != 1 || box.seekTo[0] != "0:00:57.000" {

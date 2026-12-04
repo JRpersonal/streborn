@@ -52,7 +52,16 @@ func (s *Server) transportKeyFallback(ctx context.Context, key string) bool {
 	if s.boxHost == "" {
 		return false
 	}
-	src := s.readBoxSnapshot(ctx).Source
+	return s.transportKeyFallbackFor(ctx, key, s.readBoxSnapshot(ctx).Source)
+}
+
+// transportKeyFallbackFor is transportKeyFallback for a caller that already
+// read the speaker's source: the pause and the resume ask the firmware once and
+// keep that answer for what they note about the paused item.
+func (s *Server) transportKeyFallbackFor(ctx context.Context, key, src string) bool {
+	if s.boxHost == "" {
+		return false
+	}
 	if !boxOwnedSource(src) {
 		return false
 	}

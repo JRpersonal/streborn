@@ -19,11 +19,18 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "renderer not configured", http.StatusServiceUnavailable)
 		return
 	}
+	// Whether Spotify is what plays, read before anything below tells the
+	// engine to stop: the resume repair must know it (see resume_veto.go).
+	spotifyOn := s.spotifyIsStreaming()
 	// A pause is also a deliberate "stop pulling" intent: the box stops reading
 	// from the proxy, which fires the same disconnect path. Suppress the resume.
 	s.NoteUserStop()
 	s.NoteExplicitStop()
 	s.tellSpotifyUserStopped("pause")
+	// What is being paused, so a resume that has to repair the speaker puts
+	// back THIS and never an older play that happens to be on record (#2253).
+	now := s.readBoxSnapshot(r.Context())
+	s.notePausedItem(now, spotifyOn)
 	// Where the track stands, read BEFORE the pause so a resume has somewhere to
 	// go back to. A speaker that has thrown its source away cannot be asked
 	// afterwards, and radio simply reports nothing, which stores a zero and
@@ -32,7 +39,7 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 	// A source the speaker plays ITSELF (a native radio station) does not run on
 	// the UPnP transport, so a UPnP Pause would succeed against an idle
 	// transport and the music would carry on. See transportsource.go.
-	if s.transportKeyFallback(r.Context(), "PAUSE") {
+	if s.transportKeyFallbackFor(r.Context(), "PAUSE", now.Source) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "paused"})
 		return
 	}
@@ -75,7 +82,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 		writePlayRefusal(w, ref)
 		return
 	}
-	status, err := s.resumePlayback(r.Context())
+	status, paused, err := s.resumePlayback(r.Context())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -87,7 +94,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	// because it reported what the SOAP call returned and never asked the box.
 	// So the answer goes out now and the box is watched afterwards.
 	if status == "playing" {
-		s.watchResume()
+		s.watchResume(paused)
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": status})
 }
@@ -95,18 +102,23 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 // resumePlayback issues the resume itself and reports the status for the reply.
 // Split out so the settle check below runs with boxCmdMu RELEASED: the repair it
 // may trigger recalls a preset slot, which takes that same lock.
-func (s *Server) resumePlayback(ctx context.Context) (string, error) {
+//
+// paused is what the speaker reported right before the Play, the item that
+// is being resumed; the settle check uses it to tell a repair from a swap.
+func (s *Server) resumePlayback(ctx context.Context) (status string, paused pausedItem, err error) {
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	// A user-initiated resume cancels the deliberate-stop intent so the guarded
 	// auto-re-push is allowed again for the rest of the session; it also anchors
 	// the standby-flip discriminator like any other explicit play (#419).
 	s.NoteUserPlay()
+	before := s.readBoxSnapshot(ctx)
+	paused = s.pausedItemFor(before)
 	// A native station paused by a remote key resumes with one too: the UPnP
 	// Play would start STR's own idle transport instead, which on some chassis
 	// yanks the box off the station it was paused on.
-	if s.transportKeyFallback(ctx, "PLAY") {
-		return "playing", nil
+	if s.transportKeyFallbackFor(ctx, "PLAY", before.Source) {
+		return "playing", paused, nil
 	}
 	// A paused music file does not always survive a plain Play on the
 	// speaker: in a state the speaker gets into it re-opens the file, discards
@@ -115,22 +127,30 @@ func (s *Server) resumePlayback(ctx context.Context) (string, error) {
 	// position only when the speaker's own evidence says it froze. See
 	// resumefile.go.
 	if s.resumePausedFileLocked(ctx) {
-		return "playing", nil
+		return "playing", paused, nil
 	}
 	if err := s.renderer.Play(ctx); err != nil {
 		if isWrongTransportState(err) {
 			// The box is no longer in PAUSED. Re-push the last stream so the user
-			// still gets audio (from the start for a finite track).
+			// still gets audio (from the start for a finite track), but only when
+			// that stream IS what was paused: a Spotify session started in the
+			// Spotify app never becomes the record, so the record can be a
+			// station from days ago (#2253).
 			if lp := s.play.current(); lp != nil {
+				if why := s.resumeRepairVeto(paused, nowPlayingSnapshot{}, lp); why != "" {
+					s.logger.Info("resume: not re-pushing the last play, it is not what was paused",
+						"reason", why, "title", lp.title)
+					return "not_playing", paused, nil
+				}
 				if perr := s.renderer.PlayURLMime(ctx, lp.boxURL, lp.title, lp.art, lp.mime); perr == nil {
-					return "playing", nil
+					return "playing", paused, nil
 				}
 			}
-			return "not_playing", nil
+			return "not_playing", paused, nil
 		}
-		return "", err
+		return "", paused, err
 	}
-	return "playing", nil
+	return "playing", paused, nil
 }
 
 // The settle window and step watchResume waits on live in resumeTiming
@@ -167,7 +187,10 @@ func (s *Server) resumeRepair(ctx context.Context) {
 // exact failure it was written for (measured, twice, on a Portable). Waiting
 // out the window costs a few seconds and also covers the opposite case, a slow
 // re-attach that is still coming up.
-func (s *Server) watchResume() {
+//
+// paused is the item the resume was for. The repair only ever puts THAT back:
+// see resumeRepairVeto for what it refuses and why (#2253).
+func (s *Server) watchResume(paused pausedItem) {
 	startedAt := time.Now()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -192,7 +215,26 @@ func (s *Server) watchResume() {
 				playingSeen++
 			}
 		}
+		// A read taken while the speaker switches items (the Spotify app taking
+		// over, a re-attach) has a source and no play state yet. That is not a
+		// verdict, so the speaker gets a little longer to finish the switch.
+		if !isPlayingStatus(last.PlayStatus) && isHandoverRead(last) {
+			s.logger.Info("resume: the speaker is between two items, waiting for it to settle",
+				"source", last.Source, "item", last.ItemName)
+			for deadline := time.Now().Add(times.handoverGrace); isHandoverRead(last) && time.Now().Before(deadline); {
+				time.Sleep(times.settleStep)
+				if s.explicitStopAfter(startedAt) {
+					return
+				}
+				last = s.resumeReadNowPlaying(ctx, s.boxHost)
+			}
+		}
 		if isPlayingStatus(last.PlayStatus) {
+			return
+		}
+		if why := s.resumeRepairVeto(paused, last, s.play.current()); why != "" {
+			s.logger.Info("resume: the speaker is not playing what was resumed, leaving it alone",
+				"reason", why, "source", last.Source, "playStatus", last.PlayStatus, "item", last.ItemName)
 			return
 		}
 		s.logger.Warn("resume: the speaker did not hold the play, putting the content back",

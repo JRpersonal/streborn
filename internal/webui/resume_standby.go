@@ -37,6 +37,10 @@ type resumeTiming struct {
 	// that a listener who pressed play is not left in silence wondering.
 	settleWindow time.Duration
 	settleStep   time.Duration
+	// handoverGrace is how much longer watchResume waits when its last read
+	// caught the speaker between two items (a source, no play state), before
+	// it judges the resume (#2253).
+	handoverGrace time.Duration
 }
 
 // productionResumeTiming holds the real values; the tests shrink copies of it.
@@ -45,6 +49,7 @@ var productionResumeTiming = resumeTiming{
 	spontaneousOffSettle: 3 * time.Second,
 	settleWindow:         6 * time.Second,
 	settleStep:           750 * time.Millisecond,
+	handoverGrace:        4500 * time.Millisecond,
 }
 
 // resumeTimes is the resume clock: the production values unless a test

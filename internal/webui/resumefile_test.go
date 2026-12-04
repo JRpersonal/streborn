@@ -249,7 +249,7 @@ func TestAppResumeOfAPausedFileRestartsItAtThePausedPosition(t *testing.T) {
 	s, box := newPausedFileServer(t, "PAUSED_PLAYBACK")
 	armTestFile(s)
 
-	status, err := s.resumePlayback(context.Background())
+	status, _, err := s.resumePlayback(context.Background())
 	if err != nil || status != "playing" {
 		t.Fatalf("resumePlayback = %q, %v", status, err)
 	}
@@ -267,7 +267,7 @@ func TestAppResumeOfRadioKeepsThePlainPlay(t *testing.T) {
 	s, box := newPausedFileServer(t, "PAUSED_PLAYBACK")
 	s.setLastPlay("http://192.0.2.20:8000/live", "Station", "", "")
 
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(box.commands(), ","); got != "Play" {
@@ -282,7 +282,7 @@ func TestAppResumeOfAFileThatIsNoLongerCurrentKeepsThePlainPlay(t *testing.T) {
 	// Something newer was played after the file.
 	s.setLastPlay("http://192.0.2.20:8000/live", "Station", "", "")
 
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(box.commands(), ","); got != "Play" {
@@ -295,7 +295,7 @@ func TestAppResumeOfAFileThatIsNotPausedKeepsThePlainPlay(t *testing.T) {
 	s, box := newPausedFileServer(t, "STOPPED")
 	armTestFile(s)
 
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(box.commands(), ","); got != "Play" {
