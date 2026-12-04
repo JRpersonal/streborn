@@ -1151,14 +1151,29 @@ html.ui2 .ui2-player .controls #powerBtn.on {
 html.ui2 .ui2-player .controls > .btn:disabled { color: var(--u-muted); cursor: progress; }
 html.ui2 .ui2-player .controls #pauseBtn:disabled { background: var(--u-muted); color: var(--u-bg); }
 html.ui2 .ui2-player .volume-control {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  justify-content: flex-end;
   min-width: 0;
   max-width: none;
   margin: 0;
 }
-/* The slider has a fixed travel (120 to 180px) instead of the rest of the
-   bar: a maximised window stretched it past 300px, far from its value. */
-html.ui2 .ui2-player .volume-control input[type=range] { flex: 0 1 180px; width: 180px; min-width: 120px; }
+/* The slider's travel is 120 to 180px instead of the rest of the bar: a
+   maximised window stretched it past 300px, far from its value, and the
+   smallest one squeezed it until the thumb filled the track (#1587). It
+   gives way first when the bar gets tight (its width is auto, so the right
+   zone asks only its natural size of the grid) and never below 120px, so
+   even a large thumb keeps 80px of track. No margin of its own, so minus
+   and plus sit at the same distance from it. */
+html.ui2 .ui2-player .volume-control input[type=range] { flex: 1 1 0; width: auto; min-width: 120px; max-width: 180px; margin: 0; }
+/* The level keeps room for "100" in digits of one width, so nothing beside
+   it moves while the volume goes from 0 to 100, and it is never cut. */
+html.ui2 .ui2-player .volume-control .vol-val {
+  flex: 0 0 auto;
+  min-width: max(28px, 3ch);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
 /* The mute glyph keeps its look; only its hit area grows to the 40px target. */
 html.ui2 .ui2-player .volume-control button.vol-mute {
   display: inline-flex;
@@ -1213,24 +1228,27 @@ html.ui2 .ui2-player-pop {
    speaker's own (its level is the first row in Levels); mute stays. */
 html.ui2 .ui2-player-sound {
   display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--u-space-2);
   min-width: 0;
 }
-html.ui2 .ui2-player-volume { display: flex; flex: 0 1 auto; min-width: 0; }
+html.ui2 .ui2-player-volume { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
 html.ui2 .ui2-player.is-grouped .ui2-player-volume { flex: 0 0 auto; }
 html.ui2 .ui2-player.is-grouped .volume-control :is(#volDown, #musicVolume, #volUp, #musicVolumeVal) { display: none; }
 html.ui2 .ui2-player-groupvol:empty { display: none; }
-html.ui2 .ui2-player-groupvol { flex: 0 1 auto; min-width: 0; }
+html.ui2 .ui2-player-groupvol { flex: 1 1 auto; min-width: 0; }
 html.ui2 .ui2-player-groupvol .group-vol-row {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--u-space-2);
   max-width: none;
   margin: 0;
 }
-/* The group slider: the same travel as the speaker's own. */
-html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 0 1 180px; width: 180px; min-width: 120px; }
+/* The group slider: the same travel and the same give as the speaker's own. */
+html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 1 1 0; width: auto; min-width: 120px; max-width: 180px; margin: 0; }
 /* The sliders take the shell's 40px target as their hit area, like every other
    control in the player; the track keeps its look. */
 html.ui2 .ui2-player-groupvol .group-vol-row input[type=range],
@@ -1250,7 +1268,13 @@ html.ui2 .ui2-player-pop .group-member-vols { margin: 0; }
    shell's text colour, not the old layout's undefined --c-text-dim (#888,
    3.3:1 on the light popover). */
 html.ui2 .ui2-player-pop .group-member-name { color: var(--u-text); }
-html.ui2 .ui2-player-pop .group-member-vol .vol-val { color: var(--u-muted); }
+html.ui2 .ui2-player-pop .group-member-vol .vol-val {
+  flex: 0 0 auto;
+  min-width: max(28px, 3ch);
+  color: var(--u-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
 html.ui2 .ui2-player-pop .group-control,
 html.ui2 .ui2-player-pop .queue-controls,
 html.ui2 .ui2-player-pop .source-buttons { margin: 0 0 var(--u-space-2); }
@@ -1282,7 +1306,7 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
   html.ui2 .ui2-player .volume-control { flex: 1 1 auto; }
   html.ui2 .ui2-player.is-grouped .ui2-player-volume { flex: 0 0 auto; }
   html.ui2 .ui2-player .volume-control input[type=range],
-  html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 1 1 auto; width: 100%; }
+  html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 1 1 auto; width: 100%; max-width: none; }
 }
 
 /* The two lines of what plays (see .ui2-now-row above). One grid holds both

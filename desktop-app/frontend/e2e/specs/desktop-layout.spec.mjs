@@ -26,6 +26,11 @@
 // travel. The six Radio keys stay two rows of three at 1280, 1440 and 1920,
 // and stop at 1120px in the wider column.
 //
+// Default and smallest window (normal text size, solo and grouped): the
+// volume slider keeps 120px, its level is whole and keeps room for "100",
+// minus and plus are even around it, and the Radio page's last line is never
+// cut by the player (#1587).
+//
 // The sidebar lists every speaker (no room switcher, no Output popover any
 // more); group volume and Levels live in the player.
 //
@@ -341,3 +346,75 @@ test.describe('wide window, UI 2.0 preview, the Radio keys', () => {
     });
   }
 });
+
+// The app's default window (desktop, 1240 x 740) and its smallest one
+// (desktop-min, 1000 x 600), #1587: the volume stays usable (the slider
+// keeps at least 120px, so 80px of track beyond even a large thumb), its
+// level is never cut and keeps room for "100" so nothing beside it moves,
+// minus and plus sit at the same distance from the slider, and the Radio
+// page's last line ("Station missing? Add it yourself") is never cut by the
+// player: in the default window it shows whole without scrolling, in the
+// smallest once the page is scrolled to its end.
+const right = (b) => b.x + b.width;
+
+for (const [scName, sc] of Object.entries(SCENARIOS)) {
+  test.describe(`default and smallest window, UI 2.0 preview, ${scName}`, () => {
+    test.use({ ui2: true, scale: '1', fakeClock: true, scenario: sc });
+
+    test('the volume slider keeps its track, the level is whole, minus and plus are even', async ({ app }) => {
+      const { page } = app;
+      await prepare(page);
+      await waitForTitleSwap(page);
+      const player = await page.locator('#ui2Player').boundingBox();
+      const slider = page.locator(scName === 'grouped' ? '#ui2Player #ui2GroupVolSlot input[type="range"]' : '#ui2Player #musicVolume');
+      await expect(slider).toBeVisible();
+      const s = await slider.boundingBox();
+      expect(s.width, `the volume slider is squeezed: ${JSON.stringify(s)}`).toBeGreaterThanOrEqual(120);
+      expect(right(s), `the volume slider leaves the player: ${JSON.stringify(s)}`).toBeLessThanOrEqual(right(player) + 0.5);
+      if (scName === 'grouped') return; // grouped, the speaker's own level, minus and plus live in Levels
+      const val = page.locator('#ui2Player #musicVolumeVal');
+      const parts = async () => ({
+        down: await page.locator('#ui2Player #volDown').boundingBox(),
+        slider: await slider.boundingBox(),
+        up: await page.locator('#ui2Player #volUp').boundingBox(),
+        val: await val.boundingBox(),
+        fits: await val.evaluate((el) => el.scrollWidth <= el.clientWidth + 0.5),
+      });
+      const p = await parts();
+      const msg = JSON.stringify(p);
+      expect(p.fits, `the level is cut: ${msg}`).toBe(true);
+      expect(right(p.val), `the level leaves the player: ${msg}`).toBeLessThanOrEqual(right(player) + 0.5);
+      const before = p.slider.x - right(p.down);
+      const after = p.up.x - right(p.slider);
+      expect(Math.abs(before - after), `minus and plus are not even around the slider: ${msg}`).toBeLessThanOrEqual(1);
+      // "100" takes no more room than the level shown now: nothing moves.
+      await val.evaluate((el) => { el.textContent = '100'; });
+      const q = await parts();
+      expect(q.fits, `"100" is cut: ${JSON.stringify(q)}`).toBe(true);
+      for (const k of ['down', 'slider', 'up', 'val']) {
+        expect(Math.abs(q[k].x - p[k].x), `${k} moves when the level reads 100: ${JSON.stringify({ p, q })}`).toBeLessThanOrEqual(0.5);
+      }
+    });
+
+    test('"Station missing? Add it yourself" is never cut by the player', async ({ app }) => {
+      const { page } = app;
+      await prepare(page);
+      await waitForTitleSwap(page);
+      const line = page.locator('#view-box #addStationBox > summary');
+      await expect(line).toBeVisible();
+      const whole = async () => {
+        const l = await line.boundingBox();
+        const m = await page.locator('#ui2Main').boundingBox();
+        const pl = await page.locator('#ui2Player').boundingBox();
+        return { ok: l.y >= m.y - 0.5 && l.y + l.height <= m.y + m.height + 0.5 && l.y + l.height <= pl.y + 0.5, l, m, pl };
+      };
+      if (test.info().project.name === 'desktop') {
+        const w = await whole();
+        expect(w.ok, `the line is cut in the default window, unscrolled: ${JSON.stringify(w)}`).toBe(true);
+      }
+      await page.locator('#ui2Main').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      const w = await whole();
+      expect(w.ok, `the line is cut at the end of the page: ${JSON.stringify(w)}`).toBe(true);
+    });
+  });
+}

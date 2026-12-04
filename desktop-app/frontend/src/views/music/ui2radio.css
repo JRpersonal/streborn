@@ -232,6 +232,15 @@ html.ui2 #view-box .search {
   background: transparent;
 }
 html.ui2 #view-box .search > * { margin-block: 0; }
+/* Stream source and Filters, closed, share one row: one line less, so the
+   default window shows the whole Radio page down to "Station missing? Add
+   it yourself" without cutting it at the player (#1587, macOS fonts set a
+   little taller). The one that is open takes the full width and pushes the
+   other one onto a row of its own. Everything else keeps its own row. */
+html.ui2 #view-box .search { flex-flow: row wrap; }
+html.ui2 #view-box .search > * { flex: 1 1 100%; min-width: 0; }
+html.ui2 #view-box .search > :is(#streamSourceDetails, .ui2-filters) { flex: 1 1 240px; }
+html.ui2 #view-box .search > :is(#streamSourceDetails, .ui2-filters)[open] { flex-basis: 100%; }
 html.ui2 #view-box #addStationBox { order: 1; }
 /* The count ("8 shown") lines up with the rows, not with style.css's .muted
    padding. */
