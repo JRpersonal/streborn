@@ -33,6 +33,7 @@ var (
 	_ webui.SpotifyPlayModeReader  = (*spotifyEngine)(nil)
 	_ webui.SpotifyLibrary         = (*spotifyEngine)(nil)
 	_ webui.SpotifyRecallRecovery  = (*spotifyEngine)(nil)
+	_ webui.SpotifyStartingAccount = (*spotifyEngine)(nil)
 )
 
 func (e *spotifyEngine) SwitchedAway(ctx context.Context)                   { e.m.SwitchedAway(ctx) }
@@ -44,6 +45,7 @@ func (e *spotifyEngine) Play(ctx context.Context, uri, account string, shuffle, 
 }
 
 func (e *spotifyEngine) CurrentUser(ctx context.Context) string { return e.m.CurrentUsername(ctx) }
+func (e *spotifyEngine) StartingAccount() string                { return e.m.StartingAccount() }
 func (e *spotifyEngine) PlayingContext() string                 { return e.m.PlayingContext() }
 func (e *spotifyEngine) Shuffling(ctx context.Context) bool     { return e.m.ShufflingContext(ctx) }
 func (e *spotifyEngine) Repeating(ctx context.Context) bool     { return e.m.RepeatingContext(ctx) }

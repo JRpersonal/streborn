@@ -331,6 +331,22 @@ func (s *Server) savePresetSlot(ctx context.Context, req presetSaveRequest) (pre
 			cancel()
 		}
 	}
+	// The engine names nobody for the seconds it spends logging back in, and
+	// it does that every time the Spotify app moves playback from the "(STR)"
+	// entry to the speaker's own one. A hold in that window stored Liked Songs
+	// with no account, and an account-less Liked Songs collides with every
+	// other member's Liked Songs key (presetsCollide), so the save was refused
+	// as "already on key 8" and offered to move the other person's key; the
+	// same hold ten seconds later saved fine (#2254). The account the engine
+	// logs back in with is the one the live read would have named a moment
+	// later, so the key takes that.
+	if p.Type == "spotify" && p.Account == "" && s.spotifyStartingAccount != nil {
+		if u := strings.TrimSpace(s.spotifyStartingAccount()); u != "" {
+			p.Account = u
+			s.logger.Info("preset save: the engine was between logins, the key takes the account it logs in with",
+				"slot", slot, "account", anonymise.MaskAccount(u))
+		}
+	}
 	if p.Type == "spotify" {
 		// A playlist title can end in spaces ("Mj Lenderman universe  ", #1870),
 		// which the tile and the speaker's display then carry along.

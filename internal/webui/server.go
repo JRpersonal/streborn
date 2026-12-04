@@ -330,6 +330,12 @@ type Server struct {
 	// stamp the account onto a newly saved Spotify preset. nil when Spotify
 	// is not configured.
 	spotifyUser func(ctx context.Context) string
+	// spotifyStartingAccount is the account the engine logs in with, answered
+	// without asking it: the last login it reported, or the one it restarts
+	// from. The save path falls back to it while spotifyUser says nobody,
+	// which is the case for the seconds the engine spends logging back in
+	// after the Spotify app moved playback away (#2254). nil = unknown.
+	spotifyStartingAccount func() string
 	// pairPartnerGone names the missing half of a restored stereo pair, so
 	// the zone answer can say why a speaker refuses to play.
 	pairPartnerGone func() (ip, deviceID string)

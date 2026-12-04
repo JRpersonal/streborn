@@ -190,6 +190,15 @@ type SpotifyRecallRecovery interface {
 	HoldsContext(ctx context.Context, uri string) bool
 }
 
+// SpotifyStartingAccount names the engine's account while it is between
+// logins. Without it a save in that window stores a key with no account.
+type SpotifyStartingAccount interface {
+	// StartingAccount (spotifyStartingAccount): the account the engine last
+	// reported, or the login it restarts from; "" when neither is known. Never
+	// asks the engine.
+	StartingAccount() string
+}
+
 // WithSpotify wires the whole Spotify control plane from one engine value.
 // The base interface fills the fields every Spotify-capable speaker has; the
 // optional sub-interfaces above fill theirs only when implemented (see the
@@ -241,6 +250,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if r, ok := e.(SpotifyRecallRecovery); ok {
 			s.spotifyHoldsContext = r.HoldsContext
+		}
+		if a, ok := e.(SpotifyStartingAccount); ok {
+			s.spotifyStartingAccount = a.StartingAccount
 		}
 		if l, ok := e.(SpotifyEngineLifecycle); ok {
 			s.spotifyReload = l.Reload
