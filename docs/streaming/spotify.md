@@ -389,7 +389,11 @@ of the one before; the position is then below zero and no reading is given,
 so the apps keep counting the old song. The drain's unsent batch and the
 box's start-up delay are not in the lag, so the shown time runs a second or
 two ahead of the room. The bar stays read-only: a jump inside a Spotify song
-is made in the Spotify app (#2210), and `/api/seek` refuses Spotify.
+is made in the Spotify app (#2210), and `/api/seek` refuses Spotify. An
+engine with no speaker on its stream gives no reading either: a group
+member's `now_playing` names the master's stream, and the member's own engine
+plays none of it. The speaker's own Spotify entry is not STR's stream; its
+time comes from the `<time>` element of its `now_playing`.
 
 The two clocks only mean something against a shared base, which is most of
 what the code does:

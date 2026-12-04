@@ -118,6 +118,31 @@ func TestPositionWithoutARelTimeIsNone(t *testing.T) {
 	}
 }
 
+// The speaker's own Spotify entry (or a music service it plays itself) is
+// not on its AVTransport, whose RelTime is then a zero or the last UPnP
+// stream's. Its now_playing names the track's position and length (the #950
+// capture), and that is the clock. A radio station's zero length there falls
+// through to the rules above.
+func TestPositionForTheSpeakersOwnSourceIsItsNowPlayingTime(t *testing.T) {
+	t.Parallel()
+	s, box := newPausedFileServer(t, "PLAYING")
+	box.rel = "0:07:43" // a stale UPnP stream's clock
+	s.cacheStatusBody([]byte(`<nowPlaying source="SPOTIFY" sourceAccount="SpotifyConnectUserName"><ContentItem source="SPOTIFY" location="/playback/container/x" sourceAccount="SpotifyConnectUserName"><itemName>Mix</itemName></ContentItem><track>Song</track><time total="236">25</time><playStatus>PLAY_STATE</playStatus></nowPlaying>`))
+	if want, out := (positionReply{OK: true, PositionSec: 25, DurationSec: 236, Clock: clockSpeaker}), getPosition(t, s); out != want {
+		t.Fatalf("the speaker's own Spotify answered %+v, want %+v", out, want)
+	}
+	if n := positionAsked(box); n != 0 {
+		t.Errorf("the AVTransport was asked %d times for a source it does not play", n)
+	}
+
+	s, box = newPausedFileServer(t, "PLAYING")
+	box.rel = "0:00:00"
+	s.cacheStatusBody([]byte(`<nowPlaying source="TUNEIN"><ContentItem source="TUNEIN" location="/v1/playback/station/s1"><itemName>Station</itemName></ContentItem><time total="0">40</time><playStatus>PLAY_STATE</playStatus></nowPlaying>`))
+	if out := getPosition(t, s); out.OK || out.Clock != clockNone {
+		t.Fatalf("a radio station with no length answered %+v, want none", out)
+	}
+}
+
 // Radio and library files STR pushes keep the speaker's clock.
 func TestPositionForAUPnPStreamIsTheSpeakersClock(t *testing.T) {
 	t.Parallel()

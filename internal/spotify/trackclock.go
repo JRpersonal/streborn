@@ -34,10 +34,17 @@ import (
 
 // TrackClock reports how far the room is into the song the engine has
 // loaded (heard), and how long that song is (dur, 0 when the engine did not
-// say). ok is false when the engine cannot be asked, has no song loaded, or
-// the room has not reached the loaded song yet.
+// say). ok is false when the engine cannot be asked, has no song loaded, no
+// speaker is attached to its stream, or the room has not reached the loaded
+// song yet.
+//
+// The attachment check keeps a group member honest: its now_playing names
+// the master's Spotify stream, so the agent on the member asks for the
+// Spotify clock, but its own engine is not what the member plays. With no
+// speaker on its stream, whatever that engine has loaded (a song paused hours
+// ago) is no position of anything the room hears.
 func (m *Manager) TrackClock(ctx context.Context) (heard, dur time.Duration, ok bool) {
-	if m == nil || m.client == nil {
+	if m == nil || m.client == nil || !m.Streaming() {
 		return 0, 0, false
 	}
 	b, err := m.apiGet(ctx, "/status")

@@ -48,9 +48,10 @@ func (a *App) StreamBitrate(host string, port int) int {
 // source. An agent that predates the field leaves it false.
 //
 // Clock is where the reading came from (#2253): "speaker" (the speaker's own
-// AVTransport), "spotify" (the go-librespot engine's position in the song)
-// or "none", when what plays has no position at all (Bluetooth, AUX, AirPlay,
-// a TV input). With "none" both numbers are -1 like a failed read, and the
+// AVTransport, or its now_playing time for a track it plays itself, such as
+// its own Spotify entry), "spotify" (the go-librespot engine's position in
+// the song) or "none", when what plays has no position at all (Bluetooth,
+// AUX, AirPlay, a TV input). With "none" both numbers are -1 like a failed read, and the
 // frontend shows no playing time for the track. An agent before #2253 sends
 // no clock, read as "".
 type TrackPos struct {

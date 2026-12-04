@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/boxapi"
 )
 
 // positionTimeout bounds the AVTransport query. The progress bar is polled
@@ -23,7 +25,9 @@ const positionSpotifyTimeout = 2 * time.Second
 
 // The clocks GET /api/position can answer from ("clock").
 const (
-	// clockSpeaker: the speaker's own AVTransport RelTime and TrackDuration.
+	// clockSpeaker: the speaker's own clock. Its AVTransport RelTime and
+	// TrackDuration for a UPnP stream, the <time> element of its now_playing
+	// for a track it plays itself (its own Spotify entry, a music service).
 	clockSpeaker = "speaker"
 	// clockSpotify: the go-librespot engine's position in the song, less
 	// the audio in flight to the speaker (spotify TrackClock).
@@ -86,6 +90,11 @@ type positionReply struct {
 //     neither has any source whose RelTime the speaker does not fill in. The
 //     answer then says so (clock "none") and the clients show no time.
 //
+// A track the speaker plays itself (its own Spotify entry, a music service)
+// is not on its AVTransport at all. Its now_playing carries the track's
+// position and length as <time total="236">25</time>, and that answers
+// instead: the same read that picked the clock, so no extra request.
+//
 // "seekable" says whether the bar may be clicked to jump (discussion #1207):
 // true only for a music-library file the speaker fetches itself, see seek.go.
 // Spotify's bar stays read-only: a jump there is the engine's, made in the
@@ -105,12 +114,31 @@ func (s *Server) handlePosition(w http.ResponseWriter, r *http.Request) {
 
 // positionReading picks the clock for what plays and reads it.
 func (s *Server) positionReading(ctx context.Context) positionReply {
-	source, onSpotify := s.positionSource(ctx)
-	if onSpotify {
-		return s.positionSpotify(ctx)
+	np := s.positionSource(ctx)
+	source := ""
+	if np != nil {
+		source = np.Source
+		if np.OnSpotifyStream() {
+			return s.positionSpotify(ctx)
+		}
 	}
 	if noClockSources[source] {
 		return positionReply{Clock: clockNone}
+	}
+	// A track the speaker plays itself, with a length: its own clock. Radio
+	// answers a zero length there and falls through. Never seekable: a jump
+	// goes through the AVTransport, which is not what plays.
+	if np != nil && source != "UPNP" && np.HasTime && np.Total > 0 && np.Position >= 0 {
+		pos := np.Position
+		if pos > np.Total {
+			pos = np.Total
+		}
+		return positionReply{
+			OK:          true,
+			PositionSec: int(pos.Seconds()),
+			DurationSec: int(np.Total.Seconds()),
+			Clock:       clockSpeaker,
+		}
 	}
 	rel, dur, relKnown, ok := s.renderer.PositionReading(ctx)
 	if !ok {
@@ -133,24 +161,25 @@ func (s *Server) positionReading(ctx context.Context) positionReply {
 	}
 }
 
-// positionSource is the speaker's source and whether it is pointed at STR's
-// Spotify stream, from the /api/status micro-cache when that is fresh. ""
-// when now_playing could not be read.
-func (s *Server) positionSource(ctx context.Context) (source string, onSpotify bool) {
+// positionSource is the speaker's now_playing, from the /api/status
+// micro-cache when that is fresh. nil when it could not be read.
+func (s *Server) positionSource(ctx context.Context) *boxapi.NowPlaying {
 	rctx, cancel := context.WithTimeout(ctx, positionSourceTimeout)
 	defer cancel()
 	np, err := s.readBoxNowCached(rctx)
-	if err != nil || np == nil {
-		return "", false
+	if err != nil {
+		return nil
 	}
-	return np.Source, np.OnSpotifyStream()
+	return np
 }
 
 // positionSpotify is the reading for STR's Spotify: the engine's position in
 // the song less the audio in flight, and the song's length. An engine that
-// cannot say (none wired, not answering, the room still in the song before)
-// gives no reading, never the speaker's RelTime: that is the time since the
-// stream was attached, the wrong clock this replaces.
+// cannot say (none wired, not answering, not feeding this speaker, the room
+// still in the song before) gives no reading, never the speaker's RelTime:
+// that is the time since the stream was attached, the wrong clock this
+// replaces. "Not feeding this speaker" is a group member: its now_playing
+// names the master's Spotify stream, and its own engine plays none of it.
 func (s *Server) positionSpotify(ctx context.Context) positionReply {
 	out := positionReply{Clock: clockSpotify}
 	if s.spotifyTrackClock == nil {

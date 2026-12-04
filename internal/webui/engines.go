@@ -157,7 +157,8 @@ type SpotifyPlayModeReader interface {
 type SpotifyTrackClock interface {
 	// TrackClock (spotifyTrackClock): how much of the loaded song the room
 	// has heard and how long it is (0: unknown). ok is false when the engine
-	// cannot say or the room is still in the song before.
+	// cannot say, feeds no speaker (a group member asking about the master's
+	// stream) or the room is still in the song before.
 	TrackClock(ctx context.Context) (heard, dur time.Duration, ok bool)
 }
 

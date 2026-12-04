@@ -3,6 +3,7 @@ package spotify
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -30,7 +31,8 @@ func TestHeardPositionSubtractsTheAudioInFlight(t *testing.T) {
 	}
 }
 
-// statusEngine answers /status with the given body.
+// statusEngine answers /status with the given body, with a speaker attached
+// to its stream.
 func statusEngine(t *testing.T, body any) *Manager {
 	t.Helper()
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +45,26 @@ func statusEngine(t *testing.T, body any) *Manager {
 	t.Cleanup(ts.Close)
 	m := newTestManagerAt(t, ts.URL)
 	m.client = ts.Client()
+	m.mu.Lock()
+	m.sink = io.Discard
+	m.mu.Unlock()
 	return m
+}
+
+// A group member's now_playing names the master's Spotify stream, so its
+// agent asks its own engine, which feeds no speaker. Whatever that engine has
+// loaded (a song paused earlier) is not what the member plays: no reading.
+func TestTrackClockReportsNothingWithoutASpeakerOnTheStream(t *testing.T) {
+	m := statusEngine(t, map[string]any{
+		"track": map[string]any{"uri": "spotify:track:x", "position": 95000, "duration": 236400},
+	})
+	m.mu.Lock()
+	m.leadCap = 10 * time.Second
+	m.sink = nil
+	m.mu.Unlock()
+	if heard, _, ok := m.TrackClock(context.Background()); ok {
+		t.Fatalf("an engine with no speaker on its stream reported %v", heard)
+	}
 }
 
 // The clock the apps show is the engine's position in the song, less the
@@ -74,6 +95,9 @@ func TestTrackClockReportsNothingWithoutASong(t *testing.T) {
 	}
 	// An engine that does not answer at all.
 	m := newTestManagerAt(t, "http://127.0.0.1:1")
+	m.mu.Lock()
+	m.sink = io.Discard
+	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	if _, _, ok := m.TrackClock(ctx); ok {
