@@ -28,6 +28,7 @@ func withResumeSeams(t *testing.T, s *Server, states ...nowPlayingSnapshot) chan
 	timing := productionResumeTiming
 	timing.settleWindow = 60 * time.Millisecond
 	timing.settleStep = 10 * time.Millisecond
+	timing.handoverGrace = 60 * time.Millisecond
 	s.resumeTiming = &timing
 
 	i := 0
@@ -58,7 +59,7 @@ func TestResumeRepairsASpeakerThatNeverStarts(t *testing.T) {
 	t.Parallel()
 	s := newResumeServer()
 	repaired := withResumeSeams(t, s, nowPlayingSnapshot{Source: "INVALID_SOURCE"})
-	s.watchResume()
+	s.watchResume(pausedItem{})
 	select {
 	case <-repaired:
 	case <-time.After(2 * time.Second):
@@ -77,7 +78,7 @@ func TestResumeLeavesASlowButWorkingSpeakerAlone(t *testing.T) {
 		nowPlayingSnapshot{Source: "UPNP", PlayStatus: "STOP_STATE"},
 		nowPlayingSnapshot{Source: "UPNP", PlayStatus: "BUFFERING_STATE"},
 	)
-	s.watchResume()
+	s.watchResume(pausedItem{})
 	select {
 	case <-repaired:
 		t.Fatal("a speaker that started playing was repaired anyway")
@@ -98,7 +99,7 @@ func TestResumeRepairsAPlayThatDoesNotHold(t *testing.T) {
 		nowPlayingSnapshot{Source: "UPNP", PlayStatus: "PLAY_STATE", ItemName: "One Alpha"},
 		nowPlayingSnapshot{Source: "INVALID_SOURCE"},
 	)
-	s.watchResume()
+	s.watchResume(pausedItem{})
 	select {
 	case <-repaired:
 	case <-time.After(2 * time.Second):
@@ -112,7 +113,7 @@ func TestResumeStandsDownWhenTheUserStops(t *testing.T) {
 	t.Parallel()
 	s := newResumeServer()
 	repaired := withResumeSeams(t, s, nowPlayingSnapshot{Source: "INVALID_SOURCE"})
-	s.watchResume()
+	s.watchResume(pausedItem{})
 	time.Sleep(15 * time.Millisecond)
 	s.NoteExplicitStop() // the user pressed stop while the watcher was running
 	select {
@@ -131,7 +132,7 @@ func TestResumeRepairsDespiteTheBoxReportingItsOwnStop(t *testing.T) {
 	s := newResumeServer()
 	repaired := withResumeSeams(t, s, nowPlayingSnapshot{Source: "INVALID_SOURCE"})
 	s.NoteUserStop() // what the box's own STOP_STATE frame does
-	s.watchResume()
+	s.watchResume(pausedItem{})
 	select {
 	case <-repaired:
 	case <-time.After(2 * time.Second):

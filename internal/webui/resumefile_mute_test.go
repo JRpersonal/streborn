@@ -37,7 +37,7 @@ func TestFileRestartIsSilentUntilTheSeekLands(t *testing.T) {
 	fakeLevel(s, box, 30)
 	armTestFile(s)
 
-	if status, err := s.resumePlayback(context.Background()); err != nil || status != "playing" {
+	if status, _, err := s.resumePlayback(context.Background()); err != nil || status != "playing" {
 		t.Fatalf("resumePlayback = %q, %v", status, err)
 	}
 	got := strings.Join(box.commands(), ",")
@@ -66,7 +66,7 @@ func TestFileRestartLeavesALevelChangedDuringIt(t *testing.T) {
 	}
 	armTestFile(s)
 
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	got := strings.Join(box.commands(), ",")
@@ -84,7 +84,7 @@ func TestFileRestartWithoutAReadableLevelMutesNothing(t *testing.T) {
 	s.ownVolumeFn = func(context.Context) (boxapi.Volume, error) { return boxapi.Volume{}, errors.New("no answer") }
 	armTestFile(s)
 
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(box.commands(), ","); got != "Play,Stop,Play,Seek" {
@@ -101,7 +101,7 @@ func TestFileRestartWithARefusedSeekPutsTheLevelBack(t *testing.T) {
 	fakeLevel(s, box, 30)
 	armTestFile(s)
 
-	if _, err := s.resumePlayback(context.Background()); err != nil {
+	if _, _, err := s.resumePlayback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(box.commands(), ","); got != "Play,Vol=0,Stop,Play,Seek,Seek,Vol=30" {

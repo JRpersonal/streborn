@@ -832,6 +832,10 @@ type Server struct {
 	// watch reads it to tell a pause (keep watching, the track continues
 	// later) from a stop (end the watch). See resumefile.go.
 	pauseReqAt time.Time
+	// pausedNote is what the app last paused (notePausedItem), guarded by
+	// pausePosMu. A resume falls back on it when the speaker no longer names
+	// an item of its own. See resume_veto.go (#2253).
+	pausedNote pausedItem
 
 	// activeFile is the lone finite file the end watch is following, and
 	// fileRestartUntil the quiet window while STR restarts it at its paused
