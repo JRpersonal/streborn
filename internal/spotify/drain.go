@@ -79,15 +79,15 @@ type oggDrain struct {
 	stageBuf   [][]byte
 	stageBytes int
 	// No-sink pacing (paceWithoutSink): the realtime clock for pages
-	// discarded while no box is attached. cutClock paces the pages an armed
-	// cut throws away once its race budget is spent (cutRaces). now and sleep
-	// are the clock, a seam for tests.
-	idle     musicClock
-	cutClock musicClock
-	now      func() time.Time
-	sleep    func(time.Duration)
-	// The race an armed skip or recall cut may run (cutRaces): the track it
-	// started on, and how much audio it has thrown away unpaced so far.
+	// discarded while no box is attached, including the ones an armed cut
+	// throws away once its race budget is spent (cutRaces). now and sleep are
+	// the clock, a seam for tests.
+	idle  musicClock
+	now   func() time.Time
+	sleep func(time.Duration)
+	// The race an armed skip or recall cut may run with no speaker on the
+	// stream (cutRaces): the track it started on, and how much audio it has
+	// thrown away unpaced so far.
 	cutRacing     bool
 	cutRaceTrack  int
 	cutRaced      int64
@@ -434,15 +434,24 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 			// the boundary reached the box up to a full lead cap late and
 			// the skip felt >20 s (Jens, live 2026-08-01 00:30). They carry
 			// nothing the user wants to hear: drop them outright and race
-			// to the boundary. Bounded (cutRaces): a cut whose boundary does
-			// not come drops the rest at the music's pace, never a song's
-			// worth in seconds.
-			if !d.cutRaces(advance) {
-				d.cutClock.hold(ctx, d, d.granOffset+gran, nil)
-			}
+			// to the boundary.
+			//
+			// Never bounded here, with a speaker on the stream (cutRaces
+			// bounds only the drop without one). The pipe and the box's lead
+			// hold more than 20 s of the old song at the press, and a bound
+			// in audio seconds was spent before the engine had even loaded
+			// the next song: the rest went at the music's pace, the boundary
+			// reached the box 28 s after the press while it starved, the
+			// skip's own window had run out by then and the boundary was
+			// taken for a skip in the Spotify app (Portable, 2026-12-04
+			// 06:25). The engine's load came late in that run as well (15 s,
+			// against 6 s for an unpaced skip minutes later), likely for the
+			// reason its pause does while nobody reads the pipe (see the
+			// pause note in the no-consumer branch below). What ends this
+			// race is the new song's boundary or the cut's own window, both
+			// bounded in time.
 			return
 		}
-		d.cutClock.anchored = false
 		// Publish the delivered timeline for the buffer-lag measurement
 		// (boxlag.go). After the skip cut above, because those pages are dropped
 		// and the box's own clock can never contain them; still before the pacing
@@ -616,7 +625,8 @@ const (
 // the new track sooner, and pacing them here would delay the recalled track by
 // the same amount. The race is limited to the track that was playing when the
 // cut was seen and to cutRaceMaxSec of audio (cutRaces); the next track
-// boundary ends it.
+// boundary ends it. Once a speaker attaches, the drop races on unbounded (the
+// skip cut in pageNow), and the wait here ends at once (stop below).
 func (d *oggDrain) paceWithoutSink(ctx context.Context, timeline, advance int64) {
 	m := d.m
 	if m.skipCutArmed() && d.cutRaces(advance) {
@@ -631,16 +641,22 @@ func (d *oggDrain) paceWithoutSink(ctx context.Context, timeline, advance int64)
 }
 
 // cutRaceMaxSec bounds the audio an armed skip or recall cut throws away
-// faster than it plays. What the cut is for is the old song's tail between the
-// press and the new song's boundary: what the pipe holds, and what the engine
-// plays on while it loads the next song (11 s at the slowest seen). Past this
-// the cut still drops, at the music's pace, so a cut whose boundary does not
-// come cannot run the engine through a song in seconds.
+// faster than it plays while NO speaker is on the stream. With nobody
+// listening there is no skip to hurry: the bound is there so a cut whose
+// boundary does not come cannot run the engine through a song in seconds, the
+// #1065 storm in another guise (Portable, 2026-12-04: a Next while paused, the
+// song came back 70 s in). Past it the cut still drops, at the music's pace,
+// and a speaker that attaches takes over at once and races on unbounded.
+//
+// With a speaker on the stream the cut is never bounded (pageNow): the old
+// song buffered at the press alone can exceed this, and a paced drop there
+// delayed the boundary by the full rest of it (Portable, 2026-12-04 06:25).
 const cutRaceMaxSec = 20
 
-// cutRaces reports whether a page the armed cut throws away, advance granules
-// long, may go at once (true) or has to wait for the music's pace. The race is
-// the track the cut was first seen on, and no more than cutRaceMaxSec of it.
+// cutRaces reports whether a page the armed cut throws away with no speaker on
+// the stream, advance granules long, may go at once (true) or has to wait for
+// the music's pace. The race is the track the cut was first seen on, and no
+// more than cutRaceMaxSec of it.
 func (d *oggDrain) cutRaces(advance int64) bool {
 	if !d.cutRacing {
 		d.cutRacing, d.cutRaceTrack, d.cutRaced, d.cutRaceLogged = true, d.trackNum, 0, false
@@ -654,7 +670,7 @@ func (d *oggDrain) cutRaces(advance int64) bool {
 	}
 	if !d.cutRaceLogged {
 		d.cutRaceLogged = true
-		d.m.logger.Warn("spotify: the skip cut threw away its most without reaching a new song, dropping the rest at the music's pace",
+		d.m.logger.Warn("spotify: with no speaker on the stream the skip cut threw away its most without reaching a new song, dropping the rest at the music's pace",
 			"droppedSec", d.cutRaced/vorbisRate)
 	}
 	return false

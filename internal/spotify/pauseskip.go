@@ -22,8 +22,10 @@
 //
 // Now:
 //
-//   - The cut ends at the boundary it waits for, speaker or not, and never
-//     throws away more than cutRaceMaxSec unpaced (drain.go).
+//   - The cut ends at the boundary it waits for, speaker or not, and with no
+//     speaker on the stream never throws away more than cutRaceMaxSec
+//     unpaced (drain.go). With a speaker it races unbounded, as it must for
+//     an ordinary skip.
 //   - A skip while STR's pause stands (NoteSkip, pausedSkipUntil) keeps the
 //     pause: the "playing" of the song skipped to is the skip's own echo, so
 //     it neither switches the speaker over nor lifts the latch and the place

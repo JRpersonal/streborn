@@ -50,34 +50,150 @@ func TestASkipCutEndsAtItsBoundaryWithNoSpeakerOnTheStream(t *testing.T) {
 	}
 }
 
-// A cut whose boundary does not come must not throw a song away in seconds:
-// past cutRaceMaxSec the pages it drops wait for the music's pace.
-func TestASkipCutDropsNoMoreThanItsBoundUnpaced(t *testing.T) {
-	chain := newTestChain(t, 1<<40, nil)
-	holdSeams(chain)
-	m, d, box := newDrainHarness(t, chain, 1)
-	slept := fakeDrainClock(d)
+// A cut whose boundary does not come must not throw a song away in seconds
+// while nobody listens: with no speaker on the stream, past cutRaceMaxSec the
+// pages it drops wait for the music's pace.
+func TestASkipCutWithNoSpeakerDropsNoMoreThanItsBoundUnpaced(t *testing.T) {
+	m, d, slept := noSinkFlushDrain(t)
 	song := synthVorbisTrack(0xa1, 3000, false) // about 39 s of audio
 	h := headerPageCount(song)
 	feed(d, song[:h+10])
-	sent := box.buf.Len()
 
 	m.NoteSkip()
+	before := *slept
 	rest := song[h+10:]
 	feed(d, rest)
-	if box.buf.Len() != sent {
-		t.Fatal("the cut handed the speaker audio of the song skipped away from")
-	}
+	waited := *slept - before
 	dropped := audioSpan(rest)
 	// The race covers cutRaceMaxSec, the rest goes at the music's pace (less
 	// the clock's one second lead).
 	want := dropped - cutRaceMaxSec*time.Second - 2*time.Second
-	if *slept < want {
-		t.Fatalf("the cut threw away %.0f s of audio and waited only %.1f s for it, want at least %.1f s",
-			dropped.Seconds(), slept.Seconds(), want.Seconds())
+	if waited < want {
+		t.Fatalf("with no speaker the cut threw away %.0f s of audio and waited only %.1f s for it, want at least %.1f s",
+			dropped.Seconds(), waited.Seconds(), want.Seconds())
 	}
-	if *slept > dropped {
-		t.Fatalf("the cut waited %.1f s for %.0f s of audio", slept.Seconds(), dropped.Seconds())
+	if waited > dropped {
+		t.Fatalf("the cut waited %.1f s for %.0f s of audio", waited.Seconds(), dropped.Seconds())
+	}
+}
+
+// splitAtAudio splits pages at the first audio page that lies span or more
+// past the first audio page among them.
+func splitAtAudio(pages [][]byte, span time.Duration) (head, tail [][]byte) {
+	var base int64
+	for i, p := range pages {
+		g := oggGranule(p)
+		if g <= 0 {
+			continue
+		}
+		if base == 0 {
+			base = g
+		}
+		if time.Duration(float64(g-base)/vorbisRate*float64(time.Second)) >= span {
+			return pages[:i], pages[i:]
+		}
+	}
+	return pages, nil
+}
+
+// The field run c1 (Portable, 2026-12-04 06:25:07): Next with a speaker on the
+// stream, the pipe and the box's lead already holding more than 20 s of the
+// old song, the engine playing on while it loaded the next song for 15 s. The
+// bound in audio seconds was spent 6 s after the press, the rest of the old
+// song went at the music's pace, the boundary reached the box 28 s after the
+// press while it starved, and with the skip's window run out it was taken for
+// a skip in the Spotify app. With a speaker on the stream the cut never paces:
+// the new song's start goes out at once when the engine writes it.
+func TestASkipWithASpeakerReachesTheNewSongAtTheLoadWhateverIsBuffered(t *testing.T) {
+	chain := newTestChain(t, 1<<40, nil)
+	holdSeams(chain)
+	m, d, box := newDrainHarness(t, chain, 1)
+	rec := &recHandler{}
+	m.logger = slog.New(rec)
+	slept := fakeDrainClock(d)
+	old := synthVorbisTrack(0xa2, 6000, false) // about 78 s of audio
+	h := headerPageCount(old)
+	feed(d, old[:h+10])
+	sent := box.buf.Len()
+
+	m.NoteSkip()
+	press := *slept
+	// At the press the engine had 30 s of the old song written ahead.
+	buffered, rest := splitAtAudio(old[h+10:], 30*time.Second)
+	feed(d, buffered)
+	// While it loads the next song it plays on through the old one, writing
+	// each page when it is due, for 15 s.
+	const load = 15 * time.Second
+	playedOn, _ := splitAtAudio(rest, load)
+	for i, p := range playedOn {
+		if due := press + audioSpan(playedOn[:i+1]); *slept < due {
+			*slept = due
+		}
+		feed(d, [][]byte{p})
+	}
+	if box.buf.Len() != sent {
+		t.Fatal("the cut handed the speaker audio of the song skipped away from")
+	}
+
+	// The engine has loaded the next song and writes its start.
+	if *slept < press+load {
+		*slept = press + load
+	}
+	next := synthVorbisTrack(0xa3, 200, false)
+	nh := headerPageCount(next)
+	feed(d, next[:nh+4])
+	if reached := *slept - press; reached > load+time.Second {
+		t.Fatalf("the new song's start went out %.1f s after the press, want within a second of the load at %.0f s",
+			reached.Seconds(), load.Seconds())
+	}
+	if want := bytes.Join(next[:nh+4], nil); !bytes.Equal(box.buf.Bytes()[sent:], want) {
+		t.Fatalf("the speaker got %d bytes after the press, want the new song from its first page: %d bytes",
+			box.buf.Len()-sent, len(want))
+	}
+	if m.skipCutArmed() {
+		t.Fatal("the skip's cut is still armed after the new song started")
+	}
+	if r := rec.withMsg("Spotify-app skip"); len(r) > 0 {
+		t.Errorf("the skip's own boundary was taken for a skip in the Spotify app: %q", r[0].Message)
+	}
+	if r := rec.withMsg("threw away its most"); len(r) > 0 {
+		t.Errorf("the cut was bounded with a speaker on the stream: %q", r[0].Message)
+	}
+}
+
+// A speaker that takes the stream while the cut drops at the music's pace (its
+// budget without a speaker spent) is not kept waiting: the drop races on and
+// the new song's start reaches it as soon as the engine writes it.
+func TestASpeakerAttachingDuringAPacedCutDropRacesToTheBoundary(t *testing.T) {
+	m, d, slept := noSinkFlushDrain(t)
+	old := synthVorbisTrack(0xa4, 5000, false) // about 65 s of audio
+	h := headerPageCount(old)
+	feed(d, old[:h+10])
+
+	m.NoteSkip()
+	paced, rest := splitAtAudio(old[h+10:], (cutRaceMaxSec+10)*time.Second)
+	before := *slept
+	feed(d, paced)
+	if *slept-before < 5*time.Second {
+		t.Fatalf("with no speaker the cut dropped %.0f s of audio in %.1f s, want the part past its bound paced",
+			audioSpan(paced).Seconds(), (*slept - before).Seconds())
+	}
+
+	box := &fakeSink{}
+	attach(m, box)
+	before = *slept
+	feed(d, rest)
+	if waited := *slept - before; waited > noSinkPaceStep {
+		t.Fatalf("the cut kept the attached speaker waiting %.1f s on audio of the song skipped away from", waited.Seconds())
+	}
+	if box.buf.Len() != 0 {
+		t.Fatal("the cut handed the speaker audio of the song skipped away from")
+	}
+	next := synthVorbisTrack(0xa5, 100, false)
+	nh := headerPageCount(next)
+	feed(d, next[:nh+3])
+	if want := bytes.Join(next[:nh+3], nil); !bytes.Equal(box.buf.Bytes(), want) {
+		t.Fatalf("the speaker got %d bytes, want the new song from its first page: %d bytes", box.buf.Len(), len(want))
 	}
 }
 
@@ -150,6 +266,15 @@ func TestNextWhilePausedKeepsThePauseAndResumesTheNewSongFromItsStart(t *testing
 	}
 	if r := rec.withMsg("Spotify-app skip"); len(r) > 0 {
 		t.Errorf("the skip's own boundary was taken for a skip in the Spotify app: %q", r[0].Message)
+	}
+	// The resume's line names the new song, not a place in the one paused
+	// (the field log said "resumed where the room stopped hearing the song
+	// targetSec=46.89" for a song that started from 0).
+	if r := rec.withMsg("resumed where the room stopped"); len(r) > 0 {
+		t.Errorf("the resume of a skip during the pause was logged as one of the paused song: %q", r[0].Message)
+	}
+	if r := rec.withMsg("the resume starts the song the engine moved to"); len(r) != 1 {
+		t.Errorf("the resume of a skip during the pause logged %d lines naming the new song, want 1", len(r))
 	}
 }
 

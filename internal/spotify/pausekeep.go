@@ -346,7 +346,8 @@ func (m *Manager) ResumeForUser(ctx context.Context) (handled bool) {
 	// The seek is decided before the gate opens, so the gate knows from its
 	// first page whether what the pipe still holds is audio from before the
 	// jump (dropped) or the song going on (kept).
-	seek := m.planResumeSeek(ctx, mark, target, tm)
+	plan := m.planResumeSeek(ctx, mark, target, tm)
+	seek := plan == resumeSeekBack
 	gate := &resumeGate{until: time.Now().Add(tm.gate), heardFrom: -1}
 	if seek {
 		gate.seekGran, gate.heardFrom = max(1, durationGran(target)), target
@@ -368,36 +369,70 @@ func (m *Manager) ResumeForUser(ctx context.Context) (handled bool) {
 		m.logger.Info("spotify: the engine did not answer the resume in time", "attempt", attempt, "err", err)
 	}
 	audio := m.waitResumeAudio(ctx, gate, tm.firstAudio)
-	m.logger.Info("spotify: resumed where the room stopped hearing the song",
-		"targetSec", round2(target.Seconds()), "seeked", seeked, "pausedForSec", round2(now.Sub(mark.at).Seconds()),
-		"engineTookPause", mark.engineTook, "resumeErr", err != nil, "audioReady", audio)
+	attrs := []any{"seeked", seeked, "pausedForSec", round2(now.Sub(mark.at).Seconds()),
+		"engineTookPause", mark.engineTook, "resumeErr", err != nil, "audioReady", audio}
+	switch plan {
+	case resumeOtherSong:
+		// A skip during the pause (pauseskip.go): the place on record belongs
+		// to the song skipped away from and says nothing about this one.
+		m.logger.Info("spotify: the resume starts the song the engine moved to during the pause, not the paused one where the room stopped", attrs...)
+	case resumeMoved:
+		m.logger.Info("spotify: resumed where the song was moved to during the pause", attrs...)
+	case resumeUnknown:
+		m.logger.Info("spotify: resumed where the engine stands, its song unknown", attrs...)
+	default:
+		m.logger.Info("spotify: resumed where the room stopped hearing the song",
+			append([]any{"targetSec", round2(target.Seconds())}, attrs...)...)
+	}
 	return true
 }
 
-// planResumeSeek says whether the resume sends the engine back to target: only
-// when it still has the paused song, nothing moved it during the pause, and it
-// stands past the target. The seek only ever goes back.
-func (m *Manager) planResumeSeek(ctx context.Context, mark pauseMark, target time.Duration, tm pauseKeepTiming) bool {
+// resumePlan is what planResumeSeek found the engine on, and with it what the
+// resume does and how its log line reads.
+type resumePlan int
+
+const (
+	// resumeInPlace: the paused song, standing where the room stopped (or
+	// before it). No seek.
+	resumeInPlace resumePlan = iota
+	// resumeSeekBack: the paused song, past where the room stopped. The resume
+	// sends it back there.
+	resumeSeekBack
+	// resumeOtherSong: another song than the one paused, a skip during the
+	// pause. No seek; the song plays from its start (pauseskip.go).
+	resumeOtherSong
+	// resumeMoved: the paused song, moved during the pause (Back, the Spotify
+	// app). No seek; it plays from where it was moved to.
+	resumeMoved
+	// resumeUnknown: the engine's song could not be read. No seek.
+	resumeUnknown
+)
+
+// planResumeSeek says whether the resume sends the engine back to target
+// (resumeSeekBack): only when it still has the paused song, nothing moved it
+// during the pause, and it stands past the target. The seek only ever goes
+// back. Every other plan resumes the engine where it stands.
+func (m *Manager) planResumeSeek(ctx context.Context, mark pauseMark, target time.Duration, tm pauseKeepTiming) resumePlan {
 	uri, pos, ok := m.engineStatusTrack(ctx, tm.status)
 	switch {
 	case !ok || mark.uri == "":
 		m.logger.Info("spotify: resume without a seek, the engine's song is unknown")
-		return false
+		return resumeUnknown
 	case uri != mark.uri:
 		m.logger.Info("spotify: resume without a seek, the engine is on another song than the one paused")
-		return false
+		return resumeOtherSong
 	case pos >= 0 && mark.enginePos >= 0 && (pos-mark.enginePos > resumeMovedTolerance || mark.enginePos-pos > resumeMovedTolerance):
 		// Back restarted the song, or the Spotify app moved it, while it was
 		// paused: that is where the listener wants it now.
 		m.logger.Info("spotify: resume without a seek, the song was moved during the pause",
 			"pausedAtSec", round2(mark.enginePos.Seconds()), "nowSec", round2(pos.Seconds()))
-		return false
+		return resumeMoved
 	case pos >= 0 && target >= pos-500*time.Millisecond:
 		// The engine stands where the room stopped (no audio was in flight),
 		// or before it: a jump forward is never what a resume wants.
-		return false
+		return resumeInPlace
 	}
-	return true
+	return resumeSeekBack
 }
 
 // sendResumeSeek sends the engine to target. On a refusal the gate forgets
