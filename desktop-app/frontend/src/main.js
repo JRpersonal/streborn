@@ -357,6 +357,7 @@ import {
   putStationOnKey,
   refreshSourceButtons,
   refreshStatus,
+  renameKeysIfStale,
   renderGroupControl,
   renderNowPlayingBar,
   renderTrackProgress,
@@ -2250,6 +2251,10 @@ onZoneLive(() => { healPairNames(stereoPairsOf(state.zoneLive || {}), state.boxe
 // the speaker's own settings), read both halves straight away rather than at
 // the next status poll, so the slider reads the pair before it is touched.
 onZoneLive(syncVolumeScopeOnZoneLive);
+// The keys of a speaker chosen before the first zone round named its own
+// name; once the round says it is half of a stereo pair they name the pair,
+// as the sidebar does (#2272). Redrawn only when the name changed.
+onZoneLive(renameKeysIfStale);
 // The speaker update card usually paints before the first zone round lands.
 // Redraw it once its group note would change, and only then: a redraw resets
 // its button, which may be mid-click (#1339).

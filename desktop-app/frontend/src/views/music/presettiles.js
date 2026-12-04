@@ -450,12 +450,41 @@ export function renderPresets() {
   // No marquee pass here: nothing in a tile scrolls any more (see the tile
   // template above). The saved name wraps and the badge lines clip, so a
   // rebuilt grid needs no measuring frame.
+  noteKeysNamed(state.currentBox);
   syncUi2Keys();
   restoreKeyFocus(keyFocus);
 }
 
 // lastLitKey is the key the now-playing line was last told about.
 let lastLitKey = null;
+
+// keysNamed is the speaker the keys were last drawn for ({ host, name }), with
+// the name everything over and on them carries: the heading, the Once | Twice
+// tabs and each key's name (speakerUnitName).
+let keysNamed = null;
+
+// noteKeysNamed records the name the keys of box are drawn under now.
+export function noteKeysNamed(box = state.currentBox) {
+  keysNamed = box ? { host: box.host, name: speakerUnitName(box) } : null;
+}
+
+// keysNameStale reports whether the keys of box were drawn under another name
+// than the one it goes by now. The keys are drawn when the speaker is chosen,
+// often before the first zone round says it is half of a stereo pair, and
+// they are drawn again only when something on them changes. A pair in standby
+// changes nothing, so the heading kept the half's name ("Keys on Grace left")
+// under a sidebar that already named the pair (#2272).
+export function keysNameStale(box = state.currentBox, onLate) {
+  if (!box || !keysNamed || keysNamed.host !== box.host) return false;
+  return speakerUnitName(box, onLate) !== keysNamed.name;
+}
+
+// renameKeysIfStale draws the keys again when the chosen speaker's name
+// changed under them: a stereo pair formed or undone, or the pair's own name
+// that was still being looked up. main.js calls it after every zone round.
+export function renameKeysIfStale() {
+  if (keysNameStale(state.currentBox, renameKeysIfStale) && $('presets')) renderPresets();
+}
 
 // lostKeyNotice explains, in the UI 2.0 preview's key line, a key left over
 // from before STR was reinstalled, with key and speaker named. The current
