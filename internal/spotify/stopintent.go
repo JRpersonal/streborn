@@ -41,20 +41,8 @@ func (m *Manager) UserStopped(ctx context.Context, reason string) {
 	if m == nil {
 		return
 	}
-	m.mu.Lock()
 	now := time.Now()
-	running := m.engineActive || m.sink != nil || now.Before(m.engineHotUntil)
-	m.userStopAt = now
-	m.engineRunningAtStop = running
-	m.engineEndedSinceStop = false
-	m.stopHoldLogged = false
-	m.engineHotUntil = time.Time{}
-	m.recallUntil = time.Time{}
-	// A recall cut short by the stop never sends its resume: open its staging
-	// gate now rather than at the gate's own time bound (recallstaging.go).
-	m.staging = false
-	hasEngine := m.client != nil
-	m.mu.Unlock()
+	running, hasEngine := m.armUserStop(now)
 	if !running || !hasEngine {
 		return
 	}
@@ -65,15 +53,39 @@ func (m *Manager) UserStopped(ctx context.Context, reason string) {
 			"reason", reason, "err", err)
 		return
 	}
-	// The engine is paused now, whether or not it sends a "paused" event (an
-	// engine that was idle already does not), so the next "playing" can only
-	// be somebody starting it again.
+	m.notePausedSinceStop(now)
+	m.logger.Info("spotify: paused the engine because the user stopped the speaker", "reason", reason)
+}
+
+// armUserStop sets the latch for a user stop at now and ends any recall
+// window. running is whether the engine was producing at that moment,
+// hasEngine whether there is an engine to pause at all.
+func (m *Manager) armUserStop(now time.Time) (running, hasEngine bool) {
 	m.mu.Lock()
-	if m.userStopAt.Equal(now) {
+	defer m.mu.Unlock()
+	running = m.engineActive || m.sink != nil || now.Before(m.engineHotUntil)
+	m.userStopAt = now
+	m.engineRunningAtStop = running
+	m.engineEndedSinceStop = false
+	m.stopHoldLogged = false
+	m.engineHotUntil = time.Time{}
+	m.recallUntil = time.Time{}
+	// A recall cut short by the stop never sends its resume: open its staging
+	// gate now rather than at the gate's own time bound (recallstaging.go).
+	m.staging = false
+	return running, m.client != nil
+}
+
+// notePausedSinceStop records that the pause sent for the user stop at
+// stopAt landed. The engine is paused now, whether or not it sends a "paused"
+// event (an engine that was idle already does not), so the next "playing" can
+// only be somebody starting it again.
+func (m *Manager) notePausedSinceStop(stopAt time.Time) {
+	m.mu.Lock()
+	if m.userStopAt.Equal(stopAt) {
 		m.engineEndedSinceStop = true
 	}
 	m.mu.Unlock()
-	m.logger.Info("spotify: paused the engine because the user stopped the speaker", "reason", reason)
 }
 
 // stopAttachGrace keeps a stream fetch that was already under way when the
@@ -94,6 +106,11 @@ func (m *Manager) clearUserStopLocked() {
 	m.engineRunningAtStop = false
 	m.engineEndedSinceStop = false
 	m.stopHoldLogged = false
+	// Something else plays now: the place STR's last pause kept and the hold
+	// on the pipe that a pause the engine did not take left behind are over
+	// (pausekeep.go).
+	m.pauseMark = pauseMark{}
+	m.pauseHoldUntil = time.Time{}
 }
 
 // noteEngineEnded records a pause, stop or inactive event from the engine.

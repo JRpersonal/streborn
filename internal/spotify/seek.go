@@ -42,10 +42,7 @@ func seekJump(prev, gran int64) bool {
 func (d *oggDrain) noteSeekJump(gran int64) {
 	m := d.m
 	prev := d.lastGran
-	// Continue the continuous timeline (granOffset + gran) from where it was:
-	// the jump page counts as following on from the page before it.
-	d.granOffset += prev - gran
-	d.maxGran, d.rateBase, d.trackBody = gran, gran, 0
+	d.rebaseAt(gran)
 	if prev == 0 {
 		m.logger.Info("spotify: track starts at a position", "atSec", gran/vorbisRate)
 		return
@@ -63,4 +60,13 @@ func (d *oggDrain) noteSeekJump(gran int64) {
 		d.pending, d.flushed = d.pending[:0], d.delivered
 	}
 	m.repointForForeignSkip()
+}
+
+// rebaseAt continues the drain's clocks across a jump to the audio page with
+// granule gran: the continuous timeline (granOffset + gran) goes on from where
+// it was, as if the jump page followed the page before it, and the bitrate is
+// measured from the page jumped to.
+func (d *oggDrain) rebaseAt(gran int64) {
+	d.granOffset += d.lastGran - gran
+	d.maxGran, d.rateBase, d.trackBody = gran, gran, 0
 }

@@ -566,6 +566,67 @@ A box that is not re-pointed (a second seek within the 5 s re-point debounce)
 receives the jump as a discontinuity inside its stream. libvorbis and FFmpeg
 decode that with a warning and no gap (checked on a real libvorbis file).
 
+### Pause and resume from STR keep the song's place (`pausekeep.go`)
+
+Field case (Portable, 2026-12-04): a Spotify preset paused in the app at about
+27 s into the song came back at about 66 s, so every pause and resume cost some
+40 s of the song. Three things added up:
+
+- The speaker's buffer. A UPnP pause makes the speaker let go of the stream,
+  and the audio in flight (the lead, 12 to 13 s measured on that box, see the
+  buffer-lag section above) is gone. The engine had produced it and does not
+  produce it again.
+- The engine's pause never landed (`go-librespot /player/pause ... context
+  deadline exceeded`). The passthrough output writes to the pipe while it
+  holds the lock `Pause` needs, so a pause only lands while somebody reads the
+  pipe. The drain sent its own pause for want of a speaker from inside its
+  loop and waited for it: nothing read the pipe, both sides waited out the
+  3 s deadline, and the engine played on to nobody afterwards. The drain now
+  sends that pause in the background and keeps reading (a speaker that
+  attaches while it is on its way gets the engine resumed, as ServeOgg's
+  attach-resume would have).
+- The resume. The speaker's plain Play reopened the paused stream under its
+  stale url id and dropped it twice within half a second (`play_stale_url`,
+  0 KB delivered, about 10 s), while the attach had already resumed the
+  engine. The stream only came back when an auto-switch pushed it afresh.
+
+A pause from STR while its Spotify stream plays (`/api/pause`) now goes engine
+first, speaker second. `PauseForUser` reads the song from the engine, takes
+the place the room hears from the drain (the song position of the last page
+handed to the box less the attachment's lag, `heardLag`), and pauses the
+engine while the speaker is still attached, two attempts of 4 s. A pause that
+still does not land holds the drain once the speaker has let go: it stops
+reading the pipe, so the engine cannot run on past what the pipe holds
+(released by the resume, any new play, or after 30 seconds). The hold is short
+on purpose: while it lasts the engine's output sits in a pipe write with the
+lock `Pause` needs, so the engine's command loop stalls at its next pause or
+seek, and the Spotify app and `/status` with it. Once it ends, a queued pause
+or the drain's own pause lands within one write, and the resume's seek takes
+the song back to its place anyway. `SpeakerPaused` stamps when the speaker took
+the pause, since it played its buffer until then; `PauseForUser` also notes the
+engine's position once its pause landed.
+
+`/api/resume` for such a pause calls `ResumeForUser`: the engine is sent back
+to that place (less 1.5 s; re-hearing a moment beats missing one) when it
+still has the same song and stands past that place, resumed, and its first
+audio is collected in the resume gate (the drain holds it instead of
+discarding it; what the pipe still held from before the jump is dropped). The
+seek only ever goes back, and not at all when the song was moved during the
+pause (Back restarting it, a seek in the Spotify app): the resume then plays
+from where it was moved to. Then the speaker is pointed at the
+stream with a fresh `SetAVTransportURI`, so it attaches once, with a current
+url id, to audio that is already waiting. The jump is rebased before that
+audio goes out, so it is not read as a seek inside the new attachment (which
+would re-point the speaker it just took).
+
+A pause STR did not make (the Spotify app, the speaker's own key) has no place
+on record and resumes with the plain Play as before. The Spotify-app pause
+keeps its own hook (`connectPauseStands`), and the resume repair veto
+(`webui/resume_veto.go`, #2253) still judges the result.
+
+Not yet measured on hardware: the size of the speaker's start-up delay after
+the fresh push, which the 1.5 s rewind is meant to cover.
+
 ### Liked Songs from the remote's thumbs keys (`liked.go`, `webui/likekey.go`)
 
 Thumbs up while STR's Spotify plays saves the current song to the account's

@@ -89,6 +89,10 @@ type oggDrain struct {
 	idleRaceTrack int
 	now           func() time.Time
 	sleep         func(time.Duration)
+	// The resume gate (pausekeep.go): the engine's audio after STR's resume,
+	// collected in gateBuf (gateBytes long) until the speaker is attached again.
+	gateBuf   [][]byte
+	gateBytes int
 }
 
 // newOggDrain returns the drain state for one go-librespot run. flushBytes is
@@ -113,11 +117,14 @@ func (m *Manager) newOggDrain(flushBytes int, leadCapSec float64, chain *oggChai
 // and takes the per-attachment baseline when one is armed (see
 // noteStreamAttached). It reports whether it took that baseline, i.e. whether
 // this is the first audio the current attachment receives.
-func (d *oggDrain) noteDelivered(advance int64) (tookBaseline bool) {
+func (d *oggDrain) noteDelivered(advance, gran int64) (tookBaseline bool) {
 	m := d.m
 	d.delivered += advance
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// Where inside its song the box's newest audio is: what a pause from STR
+	// measures the room's position against (pausekeep.go).
+	m.deliveredTrackGran, m.deliveredTrackSeq = gran, m.trackSeq
 	if d.trackFresh {
 		// First audio of a new song for this box: start its heard clock
 		// (trackheard.go) before this page is counted, so the audio in flight
@@ -159,6 +166,13 @@ func (d *oggDrain) dropUnsent() {
 // start of the track (delivered in full, in order, through pageNow).
 func (d *oggDrain) page(ctx context.Context, page []byte) {
 	m := d.m
+	// STR's own pause and resume (pausekeep.go) come first: a pause the engine
+	// did not take holds the pipe, and a resume collects the engine's first
+	// audio until the speaker is attached again.
+	d.waitOutPauseHold(ctx)
+	if d.resumeGatePage(ctx, page) {
+		return
+	}
 	bos := page[5]&0x02 != 0
 	for {
 		switch m.stagingVerdictFor(bos, d.stageBytes) {
@@ -267,6 +281,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// auto-advance checks before skipping (see handleEnginePlaybackEnd).
 		m.mu.Lock()
 		m.lastEngineActiveAt = time.Now()
+		m.trackSeq++
 		m.mu.Unlock()
 		d.trackNum++
 		d.granOffset += d.maxGran // finished track extends the continuous timeline
@@ -404,7 +419,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// wait below, because the number this is compared against is the position
 		// go-librespot reports to the Spotify app, i.e. the page that has just
 		// left the engine's pipe rather than the one the pacing is holding back.
-		if advance > 0 && d.noteDelivered(advance) {
+		if advance > 0 && d.noteDelivered(advance, gran) {
 			// First audio of a new attachment: both clocks are at their start, so
 			// this is the zero check the attach reading exists for. Taken here
 			// rather than where the box attached, so the two sides share one
@@ -509,11 +524,17 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	// the engine so the settled box never got audio. engineHot() covers the
 	// recall + verify window; outside it, pause as before so an idle box does
 	// not keep go-librespot decoding to nothing.
+	//
+	// The pause goes out in the background, never in this loop. The engine's
+	// passthrough output writes to the pipe while holding the lock its Pause
+	// needs, so a pause can only land while somebody reads the pipe: waiting
+	// for it here, with nothing reading, held both sides until the deadline
+	// ran out. That is the "context deadline exceeded" on every pause of a
+	// Spotify stream from STR (Portable, 2026-12-04), and the engine played on
+	// unheard afterwards.
 	if !d.paused && haveHdr && !m.engineHot() {
-		pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_ = m.Pause(pctx)
-		cancel()
 		d.paused = true
+		go m.pauseForNoSpeaker(ctx)
 	}
 	// Whether hot or not, never discard faster than the music plays.
 	if gran > 0 {

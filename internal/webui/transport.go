@@ -26,7 +26,16 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 	// from the proxy, which fires the same disconnect path. Suppress the resume.
 	s.NoteUserStop()
 	s.NoteExplicitStop()
-	s.tellSpotifyUserStopped("pause")
+	// Spotify through STR's engine: the engine is paused first, while the
+	// speaker still takes the stream, and the place in the song is kept for the
+	// resume (spotify_pausekeep.go). Anything else: the engine is told in the
+	// background, as before.
+	keepPlace := spotifyOn && s.spotifyPauseForUser != nil
+	if keepPlace {
+		s.spotifyPauseForUser(r.Context())
+	} else {
+		s.tellSpotifyUserStopped("pause")
+	}
 	// What is being paused, so a resume that has to repair the speaker puts
 	// back THIS and never an older play that happens to be on record (#2253).
 	now := s.readBoxSnapshot(r.Context())
@@ -55,6 +64,9 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 		}
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
+	}
+	if keepPlace && s.spotifySpeakerPaused != nil {
+		s.spotifySpeakerPaused(time.Now())
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "paused"})
 }
@@ -118,6 +130,11 @@ func (s *Server) resumePlayback(ctx context.Context) (status string, paused paus
 	// Play would start STR's own idle transport instead, which on some chassis
 	// yanks the box off the station it was paused on.
 	if s.transportKeyFallbackFor(ctx, "PLAY", before.Source) {
+		return "playing", paused, nil
+	}
+	// Spotify paused from STR continues where the room stopped hearing it, on
+	// a fresh push of the stream (spotify_pausekeep.go).
+	if s.resumeSpotifyPauseLocked(ctx, paused) {
 		return "playing", paused, nil
 	}
 	// A paused music file does not always survive a plain Play on the
