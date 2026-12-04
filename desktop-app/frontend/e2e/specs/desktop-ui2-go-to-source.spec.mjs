@@ -42,9 +42,9 @@ test.describe('UI 2.0 go to source: a station', () => {
     await expect(btn).toHaveText(en('ui2.nav.radio'));
     await expect(btn).toHaveAccessibleName(en('ui2.player.goRadio'));
     await expect(btn).toHaveAttribute('title', en('ui2.player.goRadio'));
-    // In the default window (under 1300px) the title has a line of its own
-    // and the button sits on the line under it, after the words
-    // (desktop-layout covers the wide window, where they share one line).
+    // The title has a line of its own and the button (drawn as a link) sits
+    // on the line under it, after the words, with the 40px target height of
+    // the player's controls (desktop-layout covers the wide windows).
     const title = await page.locator('#ui2Player #statusBar .now').boundingBox();
     const words = await page.locator('#ui2Player #statusBar small').last().boundingBox();
     const box = await btn.boundingBox();
