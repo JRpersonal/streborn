@@ -93,7 +93,7 @@ test.describe('phone: a free account', () => {
   });
 });
 
-const SUPPORT_LINE = 'Spotify has said it no longer enables accounts that have not played on players like this within the last year. Nothing in STR or your speaker can change that.';
+const SUPPORT_LINE = 'Spotify has said it no longer enables accounts that have not played on players like this recently. Nothing in STR or your speaker can change that.';
 
 test.describe('phone: a refused Premium account', () => {
   test.use({ phonePlaying: STR_SPOTIFY, phoneOverrides: { '/spotify/info': { body: { ...INFO, product: 'premium' } } } });
