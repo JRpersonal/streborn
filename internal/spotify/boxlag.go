@@ -45,11 +45,12 @@
 // the field and a periodic probe would cost NAND and CPU for a number that only
 // changes when something happens.
 //
-// One consumer acts on it: the Back key (HeardPrev, remotekeys.go) subtracts
-// the lag from the engine position to tell what the room has heard. It takes
-// only readings that ARE a lag (lagUsable): the attach reading is a zero check
-// with both sides at zero by construction, and a reading at a skip's boundary
-// is taken mid-jump.
+// Two consumers act on it, both through heardLag: the Back key (HeardPrev,
+// remotekeys.go) subtracts the lag from the engine position to tell what the
+// room has heard, and so does the playing time the apps show (TrackClock,
+// trackclock.go). They take only readings that ARE a lag (lagUsable): the
+// attach reading is a zero check with both sides at zero by construction, and
+// a reading at a skip's boundary is taken mid-jump.
 
 package spotify
 

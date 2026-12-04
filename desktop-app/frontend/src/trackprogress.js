@@ -1,7 +1,7 @@
 // Track progress bookkeeping for the Now Playing bar (#399, #845).
 //
 // Kept out of main.js so the rules below can be tested without a DOM. The
-// caller owns one mutable record { sec, dur, at, key, resetAt } and feeds it
+// caller owns one mutable record { sec, dur, at, key, resetAt, read } and feeds it
 // speaker readings; this module only decides what a reading is allowed to do.
 
 // How long after a track change the position is asked for on every 1 s render
@@ -10,6 +10,14 @@
 // for that is what made the bar appear up to 15 s late (#845). Capped, because
 // radio never reports a length and must not keep the fast poll running.
 export const FAST_POLL_WINDOW_MS = 15000;
+
+// The clocks /api/position names (internal/webui/position.go).
+export const CLOCK_SPOTIFY = 'spotify';
+export const CLOCK_NONE = 'none';
+
+// ENGINE_JUMP_BACK_SEC is how far behind the clock a Spotify reading must be
+// to count as a jump back rather than the in-flight estimate wobbling.
+export const ENGINE_JUMP_BACK_SEC = 5;
 
 // applyPositionReading folds one /api/position answer into the record.
 // Returns true when the record changed.
@@ -37,7 +45,20 @@ export const FAST_POLL_WINDOW_MS = 15000;
 //   does not leave the bar on a position nothing plays at.
 // - Whether the bar may be clicked (seekable) is the speaker's answer, never a
 //   guess from the source or the track: only a reading can set it.
+// - Nothing is shown before the first reading of a track (hasClock). A track
+//   whose source has no position (clock "none": Bluetooth, AUX, AirPlay, a TV
+//   input) never gets one, so no time is shown for it. The record used to
+//   count up from the moment the app saw the track, a clock nobody had read
+//   (#2253). The same "none" in the middle of a track that already has a
+//   reading is a gap in the answer and keeps the clock, like a failed read.
+// - The first reading of a track is taken as it is: the reset is not a
+//   reading, so "never backwards" does not hold against it.
+// - STR's Spotify reports the engine's position in the song (clock
+//   "spotify"). The engine is the authority there, so a reading far behind the
+//   clock is a jump back made in the Spotify app and is followed; a small step
+//   back is the estimate of the audio in flight wobbling and is not.
 export function applyPositionReading(tp, reading, keyAtStart, now) {
+  if (reading && reading.clock === CLOCK_NONE) return false;
   const pos = reading && typeof reading.positionSec === 'number' ? reading.positionSec : -1;
   let dur = reading && typeof reading.durationSec === 'number' ? reading.durationSec : 0;
   if (pos < 0) return false;
@@ -52,16 +73,27 @@ export function applyPositionReading(tp, reading, keyAtStart, now) {
     tp.sec = pos;
     if (dur > 0) tp.dur = dur;
     tp.at = now;
+    tp.read = true;
     return true;
   }
   if (dur <= 0 && tp.dur > 0 && pos <= tp.dur + 2) dur = tp.dur;
   if (dur <= 0 && tp.dur <= 0 && continuesPrevious(tp, pos, now)) dur = tp.prevDur;
   const drifted = tp.sec + (now - tp.at) / 1000;
-  if (tp.at !== 0 && pos + 2 < drifted && dur === tp.dur) return false;
+  const jumpedBack = reading.clock === CLOCK_SPOTIFY && pos + ENGINE_JUMP_BACK_SEC < drifted;
+  if (tp.read !== false && tp.at !== 0 && pos + 2 < drifted && dur === tp.dur && !jumpedBack) return false;
   tp.sec = pos;
   tp.dur = dur;
   tp.at = now;
+  tp.read = true;
   return true;
+}
+
+// hasClock says whether the record holds a reading of the current track, the
+// one thing that may put a playing time on the screen. read is false from a
+// reset until the first reading; a record that never had a reset (no read
+// field) counts as read, as it did before #2253.
+export function hasClock(tp) {
+  return !!tp && tp.read !== false && tp.at !== 0;
 }
 
 // CONTINUE_TOLERANCE_SEC is how far a reading may sit from where the previous
@@ -98,6 +130,8 @@ export function resetProgress(tp, key, now) {
   tp.at = now;
   tp.key = key || '';
   tp.resetAt = now;
+  // The reset is not a reading: nothing is shown until one arrives.
+  tp.read = false;
   // A new track is not seekable until the speaker says so, and a jump asked
   // for in the old one is over.
   tp.seekable = false;

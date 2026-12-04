@@ -1671,6 +1671,7 @@ export namespace main {
 	    positionSec: number;
 	    durationSec: number;
 	    seekable: boolean;
+	    clock: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new TrackPos(source);
@@ -1681,6 +1682,7 @@ export namespace main {
 	        this.positionSec = source["positionSec"];
 	        this.durationSec = source["durationSec"];
 	        this.seekable = source["seekable"];
+	        this.clock = source["clock"];
 	    }
 	}
 	export class TrueFactoryResetResult {

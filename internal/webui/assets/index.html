@@ -4674,6 +4674,10 @@ async function pollProg() {
     var r = await fetch('/api/position');
     if (!r.ok) return;
     var j = await r.json();
+    // No reading: the clock could not be read (keep the last one) or what
+    // plays has none (clock "none": Bluetooth, AUX, AirPlay, a TV input).
+    // A track only shows a time once a reading arrived, so the latter shows
+    // none at all instead of one counted up from when the page saw it (#2253).
     if (!j.ok) return;
     tp.seekable = j.seekable === true;
     // A jump the user asked for (seekProg): a reading near the target confirms
@@ -4688,8 +4692,12 @@ async function pollProg() {
       return;
     }
     // Never let the bar run backwards on its own; only a track change resets it.
+    // STR's Spotify reports the engine's position in the song (clock
+    // "spotify"): a reading far behind is a jump back made in the Spotify app
+    // and is followed, a small step back is the in-flight estimate wobbling.
     var drifted = tp.sec + (Date.now() - tp.at) / 1000;
-    if (tp.at !== 0 && j.positionSec + 2 < drifted && j.durationSec === tp.dur) return;
+    var jumpedBack = j.clock === 'spotify' && j.positionSec + 5 < drifted;
+    if (tp.at !== 0 && j.positionSec + 2 < drifted && j.durationSec === tp.dur && !jumpedBack) return;
     tp.sec = j.positionSec; tp.dur = j.durationSec; tp.at = Date.now();
   } catch (e) {
     // keep the last reading

@@ -72,9 +72,14 @@ func TestRelPositionReportsReadability(t *testing.T) {
 		}))
 		r := &Renderer{ControlURL: srv.URL, Client: srv.Client()}
 		got, ok := r.RelPosition(context.Background())
+		// PositionReading tells the same apart, and keeps the length (#2253).
+		rel, total, relKnown, callOK := r.PositionReading(context.Background())
 		srv.Close()
 		if got != c.wantDur || ok != c.wantOK {
 			t.Errorf("%s: RelPosition = (%v, %v), want (%v, %v)", c.name, got, ok, c.wantDur, c.wantOK)
+		}
+		if rel != c.wantDur || relKnown != c.wantOK || !callOK || total != 4*time.Minute+11*time.Second {
+			t.Errorf("%s: PositionReading = (%v, %v, %v, %v), want (%v, 4m11s, %v, true)", c.name, rel, total, relKnown, callOK, c.wantDur, c.wantOK)
 		}
 	}
 }
