@@ -103,19 +103,31 @@ func (d *oggDrain) pausedSkipPage(ctx context.Context, page []byte) bool {
 		return true
 	}
 	switch {
+	case bos && armed && !attached && !gate:
+		// Skipped again during the pause: the song before was never heard,
+		// and the one now starting is what the resume plays.
+		d.dropKept()
+		d.startKeep(ctx, page)
+		return true
+	case bos:
+		// Another song starts before the kept start went on: a preset recall,
+		// a play from the Spotify app, or the engine starting the kept song
+		// afresh. What is kept was never heard and is not what plays now, and
+		// this BOS brings its own headers, so the kept pages go. Released
+		// instead, they reached a speaker pointed at the stream for a preset
+		// ahead of the preset's own song, and their BOS used up the recall's
+		// cut. keptOwnBoundary stays: this BOS takes the kept one's place.
+		d.m.logger.Info("spotify: another song starts before the one skipped to during the pause went on, dropped its kept start",
+			"keptKB", d.keepBytes/1024, "pages", len(d.keepBuf))
+		d.dropKept()
+		return false
 	case attached:
 		d.releaseKept(ctx, "the speaker took the stream")
 		return false
 	case gate:
 		d.handKeptToResume(ctx)
 		return false
-	case bos && armed:
-		// Skipped again during the pause: the song before was never heard,
-		// and the one now starting is what the resume plays.
-		d.dropKept()
-		d.startKeep(ctx, page)
-		return true
-	case bos || !stands:
+	case !stands:
 		d.releaseKept(ctx, "the pause is over")
 		return false
 	}

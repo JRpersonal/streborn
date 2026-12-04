@@ -660,7 +660,9 @@ pages go into the resume gate first and the engine's audio follows from where
 it stopped, so the speaker's fresh attach starts the new song at its first
 page. A speaker that takes the stream on its own gets the kept pages first
 too, and a second skip during the pause replaces them with the next song's.
-The skip recovery in webui (`spotifyRecoverAfterSkip`) stands down while the
+Any other song that starts first (a preset recall, a play from the Spotify
+app) drops them at its own BOS, so a speaker pointed at the stream for a
+preset never hears the kept start ahead of the preset's song. The skip recovery in webui (`spotifyRecoverAfterSkip`) stands down while the
 pause stands (`PauseStands`): a paused speaker is not a failed skip.
 
 ### Liked Songs from the remote's thumbs keys (`liked.go`, `webui/likekey.go`)

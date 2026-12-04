@@ -227,3 +227,40 @@ func TestASkipWithoutAPauseFromSTRKeepsNothing(t *testing.T) {
 		t.Fatalf("the drain kept %d pages back with no pause from STR on record", len(d.keepBuf))
 	}
 }
+
+// Something else starts a song before the kept start went on: here a preset
+// recall, the speaker pointed at the stream before the new playlist's first
+// page. The kept pages are the start of a song nobody asked for any more, and
+// they went to the speaker ahead of the preset's song (and used up the
+// recall's cut on the way).
+func TestANewSongAfterAPausedSkipReplacesTheKeptStart(t *testing.T) {
+	m, d, _, _ := pauseKeepHarness(t)
+	playThrough(t, m, d, 38, 13)
+	m.PauseForUser(context.Background())
+	m.SpeakerPaused(time.Now())
+	detach(m)
+	m.NoteSkip()
+	kept := synthVorbisTrack(0x98, 100, false)
+	feed(d, kept[:headerPageCount(kept)+4])
+	if len(d.keepBuf) == 0 {
+		t.Fatal("the drain kept nothing of the song skipped to during the pause")
+	}
+
+	// The recall: a real new play intent (SetRecalling clears the latch and
+	// the pause), its cut armed, the speaker pointed at the stream.
+	m.mu.Lock()
+	m.clearUserStopLocked()
+	m.mu.Unlock()
+	m.ArmRecallCut()
+	box := &fakeSink{}
+	attach(m, box)
+	preset := synthVorbisTrack(0x99, 100, false)
+	h := headerPageCount(preset)
+	feed(d, preset[:h+4])
+	if want := bytes.Join(preset[:h+4], nil); !bytes.Equal(box.buf.Bytes(), want) {
+		t.Fatalf("the speaker got %d bytes, want only the preset's song from its first page: %d bytes", box.buf.Len(), len(want))
+	}
+	if len(d.keepBuf) != 0 {
+		t.Fatalf("the drain still keeps %d pages of a song that was replaced", len(d.keepBuf))
+	}
+}
