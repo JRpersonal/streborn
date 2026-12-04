@@ -146,7 +146,7 @@ export function renderPrimaryAction() {
           `<label class="setup-hero-wifi-label" for="netWlanSelect">${escapeHtml(t('setup.wifiFieldLabel'))}</label>` +
           `<div class="muted small">${escapeHtml(t('setup.wifiFieldHint'))}</div>` +
           `<div class="wlan-row">` +
-            `<select id="netWlanSelect"><option value="">${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option></select>` +
+            `<select id="netWlanSelect"><option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option></select>` +
             `<button type="button" class="btn btn-icon-sm" id="netWlanRefresh" title="${escapeAttr(t('setup.wlanRefreshTitle'))}">&#x21bb;</button>` +
           `</div>` +
           `<input type="text" id="netWlanSsid" autocomplete="off" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />` +
@@ -233,7 +233,7 @@ async function loadCardWifi() {
   if (!sel) return;
   try {
     const profiles = await ListWiFiProfiles() || [];
-    sel.innerHTML = `<option value="">${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>` +
+    sel.innerHTML = `<option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>` +
       profiles.map(p => `<option value="${escapeAttr(p.ssid)}">${escapeHtml(p.ssid)}</option>`).join('');
     try {
       const current = await CurrentWiFi();

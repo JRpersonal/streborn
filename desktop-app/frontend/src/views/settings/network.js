@@ -86,7 +86,7 @@ export function renderNetworkSections(ctx) {
       <div id="wlanSwitchForm" class="hidden" style="margin-top:8px">
         <div id="wlanStoreHint" class="muted small" style="margin-bottom:6px" hidden>${escapeHtml(t('settingsView.wlanStoreHint'))}</div>
         <div class="wlan-row">
-          <select id="boxWlanSelect"><option value="">${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option></select>
+          <select id="boxWlanSelect"><option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option></select>
           <button class="btn btn-icon-sm" id="boxWlanRefresh" title="${escapeAttr(t('settingsView.wlanRefreshTitle'))}">&#x21bb;</button>
         </div>
         <input type="text" id="boxWlanSSID" placeholder="${escapeAttr(t('settingsView.wlanSsidPlaceholder'))}" />
@@ -266,7 +266,7 @@ function wireWlanSwitch(box, currentSsid) {
     const rb = $('boxWlanRefresh');
     if (rb) rb.classList.add('spinning'); // visible feedback: the button spins while loading
     const fill = (names) => {
-      sel.innerHTML = `<option value="">${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>` +
+      sel.innerHTML = `<option value="" disabled selected hidden>${escapeHtml(t('settingsView.wlanPickPlaceholder'))}</option>` +
         names.map(n => `<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('');
     };
     try {
