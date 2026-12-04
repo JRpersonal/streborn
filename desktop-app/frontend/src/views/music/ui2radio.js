@@ -7,8 +7,9 @@
 // them:
 //   - "Keys on <speaker>" over the six key tiles, and the tiles reachable by
 //     keyboard with names that say key, speaker and station;
-//   - Discover and Favorites as two tabs over the search box (Favorites is
-//     the search box's own favourites mode);
+//   - the search row moved over the filters, with Favorites as a list button
+//     after Top list, in the current layout's order (Favorites is the search
+//     box's own favourites mode, discussion #2255);
 //   - station rows whose actions name the station and the speaker, the
 //     technical data in a details panel, and a row that reports what happened
 //     to it (starting, playing, put on a key, did not play).
@@ -28,11 +29,11 @@ import { $, escapeHtml, friendlyErrorText, getBoxLabel } from '../../utils.js';
 import { playVerdict, startingVerdict } from '../../shell2/feedback.js';
 import { claimPlay, onPlayClaim, ownsPlay, playLine, playLineOutdated, playLinesToDrop } from '../../shell2/playclaim.js';
 import { closeKeyCopyReview, keyCopyReviewSource } from '../../shell2/keycopyreview.js';
-import { isFav, loadFavorites, loadFavStore, moveFavorite, toggleFav } from './favorites.js';
+import { isFav, loadFavStore, moveFavorite, toggleFav } from './favorites.js';
 import { isPandoraFav, pandoraRowFromFav } from '../../pandorafav.js';
 import { openPandoraPick, playPandoraRow } from './pandora.js';
 import { putStationOnKey, showSlotPicker } from './picker.js';
-import { doRefilter, openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
+import { openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
 import { keyHoldsStation, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
 import { isKeyEditGesture, keyEditorSlot, openKeyEditor, syncKeyEditor } from './ui2keyedit.js';
 import './ui2radio.css';
@@ -60,8 +61,6 @@ let rowsSpeaker = '';
 // "did not play" the user has not read yet.
 const status = new Map();
 const open = new Set();
-// The Discover mode to return to from Favorites (top list, search, Pandora).
-let discoverMode = 'top';
 
 const on = () => !!state.ui2Shell;
 // speakerName names the speaker the keys belong to. Half of a live stereo pair
@@ -122,35 +121,32 @@ export function ensureUi2Radio() {
 
   wrapFilters(search);
 
-  const tabs = document.createElement('div');
-  tabs.className = 'ui2-radio-tabs';
-  tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', t('ui2.radio.tabs'));
-  tabs.innerHTML = ['discover', 'favorites'].map((id) => `<button type="button" class="ui2-radio-tab" role="tab" id="ui2RadioTab-${id}" data-tab="${id}" aria-controls="ui2RadioPanel">`
-    + `${escapeHtml(t(id === 'discover' ? 'ui2.radio.discover' : 'ui2.radio.favorites'))}</button>`).join('');
-  // The search field sits on the tab row, right of Discover and Favorites and
-  // directly over Stream source and Filters, so the whole query reads in one
-  // place (#1587: next to the title it sat a screen's height away from its
-  // filters). It is the Music view's own row, moved (field, Search, Top list
-  // and the Pandora switch keep their ids and their handlers), and it stays
-  // outside the tablist; ui2radio.css shows it exactly when the row showed
-  // before: with a speaker chosen, on Discover.
+  // The search row sits directly over Stream source and Filters, so the whole
+  // query reads in one place (#1587: next to the title it sat a screen's
+  // height away from its filters). It is the Music view's own row, moved:
+  // field, Search, Top list, Favorites and Pandora keep their ids, their
+  // handlers and the current layout's order, so the lists that are not an
+  // answer to the field sit together right of it (discussion #2255: Favorites
+  // was a tab left of the field, apart from Top list and Pandora).
+  // ui2radio.css shows the row exactly when it showed before: with a speaker
+  // chosen.
   const bar = document.createElement('div');
   bar.className = 'ui2-radio-bar';
   search.parentNode.insertBefore(bar, search);
-  bar.appendChild(tabs);
   const searchRow = search.querySelector('.search-input-row');
   if (searchRow) bar.appendChild(searchRow);
   search.id = 'ui2RadioPanel';
-  search.setAttribute('role', 'tabpanel');
-  wireTabs(tabs);
+  // Favorites is there before the first star: its empty list says how to
+  // keep a station (favorites.js updateFavModeBtn keeps it so).
+  const fav = $('favModeBtn');
+  if (fav) fav.classList.remove('hidden');
   wireRows(results);
 
   syncUi2Keys();
-  syncUi2RadioTabs();
+  syncUi2RadioList();
 }
 
-// wrapFilters folds the Discover filters (country, language, sort, bitrate,
+// wrapFilters folds the directory filters (country, language, sort, bitrate,
 // the two checkboxes) into one "Filters" disclosure, closed by default, whose
 // summary line names what is set. The selects and checkboxes are the Music
 // view's own, moved, so every handler and saved choice keeps working. Each
@@ -321,7 +317,7 @@ export function syncUi2Keys() {
   upgradeSentRows();
   // Another speaker was chosen: the rows' actions name the new one.
   if (rows.length && speaker !== rowsSpeaker && state.searchLastMode !== 'pandora') renderSearchResults();
-  // Discover starts with an empty list, as the current layout does: no list
+  // Radio starts with an empty list, as the current layout does: no list
   // is fetched on its own here. A top list that filled Radio at every start
   // read as the last search coming back after the app was closed
   // (discussion #1587); the search field and Top list are right above it.
@@ -446,72 +442,18 @@ export function transferReport() {
   };
 }
 
-// syncUi2RadioTabs marks the tab that matches what the search box shows
-// (tabFor) and lets the panel hide what only Discover has (the search field,
-// the filters, the genres). Called from renderSearchResults.
-export function syncUi2RadioTabs() {
+// syncUi2RadioList tells the panel which kind of list it shows (tabFor:
+// 'favorites' or 'discover', in data-ui2-tab), so it hides what only a
+// directory list has (stream source, filters, genres, load more). Called from
+// renderSearchResults.
+export function syncUi2RadioList() {
   if (!on()) return;
   ensureUi2Radio();
   const panel = $('ui2RadioPanel');
   if (!panel) return;
-  const cur = tabFor(state.searchLastMode);
-  if (cur === 'discover' && state.searchLastMode) discoverMode = state.searchLastMode;
-  document.querySelectorAll('.ui2-radio-tab').forEach((tab) => {
-    const sel = tab.dataset.tab === cur;
-    tab.setAttribute('aria-selected', sel ? 'true' : 'false');
-    tab.tabIndex = sel ? 0 : -1;
-    tab.classList.toggle('is-active', sel);
-  });
-  panel.dataset.ui2Tab = cur;
-  panel.setAttribute('aria-labelledby', `ui2RadioTab-${cur}`);
+  panel.dataset.ui2Tab = tabFor(state.searchLastMode);
   // A saved country or language arrives with the first list.
   syncFilterSummary();
-}
-
-// openUi2RadioTab opens Discover or Favorites as a click on the tab does (the
-// empty Favorites list's "Open Discover"), and puts the keyboard on the tab.
-export function openUi2RadioTab(id) {
-  if (!on()) return;
-  openTab(id);
-  const tab = $(`ui2RadioTab-${id}`);
-  if (tab) tab.focus();
-}
-
-function openTab(id) {
-  if (tabFor(state.searchLastMode) === id) return;
-  if (id === 'favorites') {
-    loadFavorites();
-  } else {
-    state.searchLastMode = discoverMode || 'top';
-    const pandora = $('pandoraModeBtn');
-    if (state.searchLastMode === 'pandora' && pandora) pandora.click();
-    else doRefilter();
-  }
-  syncUi2RadioTabs();
-}
-
-// wireTabs: a click or Enter opens a tab; the arrow keys, Home and End move
-// between the two and open the one they land on (automatic activation).
-function wireTabs(list) {
-  list.addEventListener('click', (e) => {
-    const tab = e.target.closest('.ui2-radio-tab');
-    if (tab) openTab(tab.dataset.tab);
-  });
-  list.addEventListener('keydown', (e) => {
-    const tabs = [...list.querySelectorAll('.ui2-radio-tab')];
-    const at = tabs.indexOf(e.target.closest('.ui2-radio-tab'));
-    if (at < 0) return;
-    const rtl = getComputedStyle(list).direction === 'rtl';
-    let next = -1;
-    if (e.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) next = (at + 1) % tabs.length;
-    else if (e.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) next = (at - 1 + tabs.length) % tabs.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = tabs.length - 1;
-    if (next < 0) return;
-    e.preventDefault();
-    tabs[next].focus();
-    openTab(tabs[next].dataset.tab);
-  });
 }
 
 // renderUi2Stations draws the station list of the preview into the results
@@ -710,13 +652,13 @@ function moveRow(btn) {
 function favRow(s, btn) {
   const nowFav = toggleFav(s);
   if (state.searchLastMode === 'favorites' && !nowFav) {
-    // Unstarred on the Favorites tab: the row leaves the list. Focus goes to
-    // the star of the row that took its place, or to the tab.
+    // Unstarred on the Favorites list: the row leaves the list. Focus goes to
+    // the star of the row that took its place, or to the Favorites button.
     const at = parseInt(btn.dataset.i, 10);
     state.searchResults = loadFavStore();
     renderSearchResults();
     const next = document.querySelectorAll('#searchResults .ui2-st-fav');
-    const target = next[Math.min(at, next.length - 1)] || $('ui2RadioTab-favorites');
+    const target = next[Math.min(at, next.length - 1)] || $('favModeBtn');
     if (target) target.focus();
     return;
   }

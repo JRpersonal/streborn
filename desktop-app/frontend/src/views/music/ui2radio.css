@@ -1,6 +1,6 @@
 /* The Radio view of the UI 2.0 preview (#1286 phase 2, docs/UI-2.0.md):
-   the keys of the selected speaker, Discover and Favorites as tabs, and the
-   station rows with their details panel (ui2radio.js, ui2stations.js).
+   the keys of the selected speaker, the search row with its lists (Top list,
+   Favorites, Pandora) right of the field, and the station rows with their details panel (ui2radio.js, ui2stations.js).
 
    Same contract as shell2.css: every rule sits under html.ui2, so with the
    preview off this file changes nothing, and it reads only the --u-* tokens,
@@ -13,8 +13,7 @@
    refresh button stays, next to the view's title. */
 html.ui2 #view-box .topbar-title,
 html.ui2 #view-box #boxSelect,
-html.ui2 #view-box .search > h3,
-html.ui2 #view-box #favModeBtn { display: none; }
+html.ui2 #view-box .search > h3 { display: none; }
 html.ui2 #view-box .topbar { margin-bottom: var(--u-space-3); padding: 0; }
 html.ui2 #view-box .topbar-head { flex-wrap: wrap; gap: var(--u-space-2) var(--u-space-4); }
 /* Size and place come from the shared view header (shell2.css). The title
@@ -28,9 +27,10 @@ html.ui2 #view-box #refreshBtn {
   background: var(--u-raised);
   color: var(--u-text);
 }
-/* The search, on the tab row (ui2radio.js moves the row here): the field
-   takes the room, Search and Top list follow as quiet buttons. The field is
-   told by its outline, so that edge is the 3:1 one. */
+/* The search row (ui2radio.js moves it over the filters): the field takes
+   the room, Search, Top list, Favorites and Pandora follow as quiet buttons,
+   in the current layout's order (discussion #2255). The field is told by its
+   outline, so that edge is the 3:1 one. */
 html.ui2 #view-box .ui2-radio-bar .search-input-row {
   display: flex;
   flex: 1 1 22em;
@@ -67,17 +67,17 @@ html.ui2 #view-box .ui2-radio-bar .search-input-row .btn {
   white-space: nowrap;
 }
 html.ui2 #view-box .ui2-radio-bar .search-input-row .btn:hover { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
-/* The list that is showing (Top list, Pandora): the selected fill and an
-   accent edge, the classic "pressed" mark in the preview's colours. */
+/* The list that is showing (Top list, Favorites, Pandora): the selected fill
+   and an accent edge, the classic "pressed" mark in the preview's colours. */
 html.ui2 #view-box .ui2-radio-bar .search-input-row .btn.mode-pressed {
   border-color: var(--u-accent);
   background: var(--u-selected);
   color: var(--u-text);
 }
 /* The row shows when it showed in its old place: not without a speaker (it
-   lived in the speaker's controls), and not on Favorites. */
-html.ui2 #view-box:has(#boxControls.hidden) .ui2-radio-bar .search-input-row,
-html.ui2 #view-box:has(#ui2RadioPanel[data-ui2-tab="favorites"]) .ui2-radio-bar .search-input-row { display: none; }
+   lived in the speaker's controls). On Favorites it stays, so Top list,
+   Pandora and the field are one click away, as in the current layout. */
+html.ui2 #view-box:has(#boxControls.hidden) .ui2-radio-bar .search-input-row { display: none; }
 
 /* ---------- Keys ---------- */
 
@@ -205,10 +205,9 @@ html.ui2 #view-box .preset :is(.ren, .del):hover { color: var(--u-text); backgro
    width back to "Key n". */
 html.ui2 #view-box .preset :is(.ren, .del) { min-width: 36px; }
 
-/* ---------- Tabs ---------- */
+/* ---------- Search bar ---------- */
 
-/* The tabs on the left, the search field taking the rest of the row; in a
-   narrow window the field wraps under the tabs. */
+/* The bar holds the search row, over the filters. */
 html.ui2 .ui2-radio-bar {
   display: flex;
   flex-wrap: wrap;
@@ -216,26 +215,6 @@ html.ui2 .ui2-radio-bar {
   gap: var(--u-space-2) var(--u-space-4);
   margin: 0 0 var(--u-space-3);
 }
-html.ui2 .ui2-radio-tabs {
-  display: flex;
-  flex: 0 0 auto;
-  gap: var(--u-space-1);
-  border-bottom: 1px solid var(--u-hairline);
-}
-html.ui2 .ui2-radio-tab {
-  min-height: var(--u-target);
-  padding: 0 var(--u-space-4);
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: transparent;
-  color: var(--u-muted);
-  font-family: var(--u-font);
-  font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
-  cursor: pointer;
-}
-html.ui2 .ui2-radio-tab:hover { color: var(--u-text); }
-html.ui2 .ui2-radio-tab.is-active { color: var(--u-text); border-bottom-color: var(--u-accent); }
 
 /* The panel stacks its parts; "Station missing? Add it yourself" goes below
    the list (order), where somebody who did not find a station looks next. */
@@ -252,8 +231,8 @@ html.ui2 #view-box #addStationBox { order: 1; }
 /* The count ("8 shown") lines up with the rows, not with style.css's .muted
    padding. */
 html.ui2 #view-box #searchCount { padding: 0; color: var(--u-muted); }
-/* Favorites shows the stored stations: no search field, filters or genres. */
-html.ui2 #ui2RadioPanel[data-ui2-tab="favorites"] :is(#streamSourceDetails, .search-input-row, #ui2Filters, #genreChips, #addStationBox, #loadMoreRow) { display: none; }
+/* Favorites shows the stored stations: no stream source, filters or genres. */
+html.ui2 #ui2RadioPanel[data-ui2-tab="favorites"] :is(#streamSourceDetails, #ui2Filters, #genreChips, #addStationBox, #loadMoreRow) { display: none; }
 html.ui2 #view-box .search-input-row input { min-height: var(--u-target); }
 html.ui2 #view-box .search-input-row .btn { min-height: var(--u-target); }
 
@@ -423,7 +402,7 @@ html.ui2 .ui2-st-site { color: var(--u-accent); }
 /* The same double ring as the shell chrome, for what the preview made
    reachable by keyboard here. !important like the shell's: style.css forces
    its own ring on every focused element that way. */
-html.ui2 #view-box :is(.ui2-radio-tab, .ui2-st button, .ui2-st a, #refreshBtn, .ui2-radio-bar .search-input-row input, .ui2-radio-bar .search-input-row .btn, .preset-transfer-btn, #streamSourceDetails > summary, .ui2-filters > summary, .ui2-filters select, .ui2-filters input):focus-visible,
+html.ui2 #view-box :is(.ui2-st button, .ui2-st a, #refreshBtn, .ui2-radio-bar .search-input-row input, .ui2-radio-bar .search-input-row .btn, .preset-transfer-btn, #streamSourceDetails > summary, .ui2-filters > summary, .ui2-filters select, .ui2-filters input):focus-visible,
 html.ui2 #view-box .preset:has(.preset-body[role="button"]:focus-visible),
 html.ui2 #pickModal .pick-slot:focus-visible {
   outline: var(--u-focus-ring) !important;

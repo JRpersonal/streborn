@@ -66,7 +66,7 @@ import { openPick } from './picker.js';
 import { renderPresets } from './presettiles.js';
 import { refreshStatus } from './status.js';
 import { loadLanguagesForCountry, renderGenreChips } from './taxonomy.js';
-import { openUi2RadioTab, renderUi2Stations, syncFilterSummary, syncUi2RadioTabs } from './ui2radio.js';
+import { renderUi2Stations, syncFilterSummary, syncUi2RadioList } from './ui2radio.js';
 import { discoverFiltersApply } from './ui2stations.js';
 import { loadingHTML, stateHTML } from '../../shell2/library.js';
 import { PLAY_ICON } from '../../glyphs.js';
@@ -153,15 +153,31 @@ export function searchInputChanged() {
   closeSearchList();
 }
 
+// clearSearchField empties the search field and forgets its query, the way
+// deleting the text by hand does, but without closing the list: the caller
+// opens another one.
+export function clearSearchField() {
+  const q = $('searchQ');
+  if (q) {
+    q.value = '';
+    q.classList.remove('has-query');
+  }
+  state.searchLastQuery = '';
+}
+
 // listButtonClick makes a list button a toggle: a click on the pressed button
 // closes its list, any other click opens it. Native <button>s, so Enter and
-// Space take the same path.
+// Space take the same path. Opening Top list, Favorites or Pandora empties
+// the search field, in both layouts: the list on screen is no answer to the
+// text, and text left standing over it read as if it were (discussion
+// #2255). Without a speaker the list does not open and the text stays.
 export function listButtonClick(btnId, open) {
   return () => {
     if (listButtonCloses(btnId, state.searchLastMode, state.searchListOpen)) {
       closeSearchList();
       return undefined;
     }
+    if (state.currentBox) clearSearchField();
     return open();
   };
 }
@@ -420,7 +436,7 @@ function ui2EmptyList(res, hintHtml, boseHidAll) {
     st = {
       title: t('ui2.feedback.noFavTitle'),
       body: t('ui2.feedback.noFavBody'),
-      actions: [{ id: 'ui2OpenDiscover', label: t('ui2.feedback.openDiscover'), primary: true }],
+      actions: [{ id: 'ui2OpenTop', label: t('search.topBtn'), primary: true }],
     };
   } else if (boseHidAll) {
     st = {
@@ -440,7 +456,14 @@ function ui2EmptyList(res, hintHtml, boseHidAll) {
   }
   res.innerHTML = hintHtml + stateHTML({ tone: 'info', ...st });
   const wire = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-  wire('ui2OpenDiscover', () => openUi2RadioTab('discover'));
+  // The way out of an empty Favorites: the Top list, opened as its own button
+  // does, with the keyboard on that button.
+  wire('ui2OpenTop', () => {
+    const top = $('topBtn');
+    if (!top) return;
+    top.click();
+    top.focus();
+  });
   wire('ui2ShowHttps', () => {
     state.searchOnlyBose = false;
     const cb = $('searchOnlyBose');
@@ -799,7 +822,7 @@ export async function playStation(s, options = {}) {
 }
 
 export function renderSearchResults() {
-  syncUi2RadioTabs();
+  syncUi2RadioList();
   // The Pandora list lives in the same panel but is not a directory result:
   // a filter change while it shows must not repaint radio stations over it.
   syncSearchModeButtons();

@@ -18,7 +18,7 @@ const DOWN = 'all radio-browser mirrors failed';
 
 const rows = (page) => page.locator('#searchResults .ui2-st');
 const row = (page, name) => rows(page).filter({ has: page.locator('.ui2-st-name', { hasText: name }) });
-const tab = (page, id) => page.locator(`.ui2-radio-tab[data-tab="${id}"]`);
+const favBtn = (page) => page.locator('#favModeBtn');
 const state = (page) => page.locator('#searchResults .lib2-state');
 
 // reopenTop asks the directory again: the pressed Top button closes its list
@@ -70,17 +70,17 @@ test.describe('UI 2.0 Radio states', () => {
       await expect(state(page)).toHaveCount(0);
     });
 
-    test('2. the error does not take the keyboard off the tab that asked', async ({ app, mock }) => {
+    test('2. the error does not take the keyboard off the button that asked', async ({ app, mock }) => {
       const { page } = app;
       await openTopList(page);
       await expect(state(page)).toBeVisible();
-      await tab(page, 'favorites').click();
+      await favBtn(page).click();
       await mock.resetCalls();
-      await tab(page, 'discover').focus();
+      await page.locator('#topBtn').focus();
       await page.keyboard.press('Enter');
       await mock.expectCalled('RadioSearchDetailed');
       await expect(state(page).locator('.lib2-state-title')).toHaveText(en('ui2.feedback.stationsErrorTitle'));
-      await expect(tab(page, 'discover')).toBeFocused();
+      await expect(page.locator('#topBtn')).toBeFocused();
     });
   });
 
@@ -98,11 +98,11 @@ test.describe('UI 2.0 Radio states', () => {
     await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('aria-busy', 'false');
   });
 
-  test('3b. a top list that answers after Favorites was opened stays out of that tab', async ({ app, mock }) => {
+  test('3b. a top list that answers after Favorites was opened stays out of that list', async ({ app, mock }) => {
     const { page } = app;
     await mock.set('RadioSearchDetailed', { delayMs: 1500 });
     await openTopList(page);
-    await tab(page, 'favorites').click();
+    await favBtn(page).click();
     await expect(state(page)).toBeVisible();
     await mock.expectCalled('RadioSearchDetailed');
     // The panel stays busy until the directory has answered: that is the
@@ -162,17 +162,19 @@ test.describe('UI 2.0 Radio states', () => {
       await expect(row(page, opus.name)).toBeVisible();
     });
 
-    test('7. no favorites yet: says how to keep one, and Open Discover goes there', async ({ app }) => {
+    test('7. no favorites yet: says how to keep one, and Top list opens it', async ({ app }) => {
       const { page } = app;
       await openTopList(page);
       await expect(rows(page)).toHaveCount(STATIONS.length);
-      await tab(page, 'favorites').click();
+      await favBtn(page).click();
       const empty = state(page);
       await expect(empty.locator('.lib2-state-title')).toHaveText(en('ui2.feedback.noFavTitle'));
       await expect(empty.locator('.lib2-state-body')).toHaveText(en('ui2.feedback.noFavBody'));
-      await page.locator('#ui2OpenDiscover').click();
-      await expect(tab(page, 'discover')).toHaveAttribute('aria-selected', 'true');
-      await expect(tab(page, 'discover')).toBeFocused();
+      const top = page.locator('#ui2OpenTop');
+      await expect(top).toHaveText(en('search.topBtn'));
+      await top.click();
+      await expect(page.locator('#topBtn')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#topBtn')).toBeFocused();
       await expect(rows(page)).toHaveCount(STATIONS.length);
     });
   });

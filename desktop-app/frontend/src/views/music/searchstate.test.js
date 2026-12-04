@@ -28,10 +28,9 @@ vi.mock('./presettiles.js', () => ({ renderPresets: vi.fn() }));
 vi.mock('./status.js', () => ({ refreshStatus: vi.fn() }));
 vi.mock('./taxonomy.js', () => ({ loadLanguagesForCountry: vi.fn(), renderGenreChips: vi.fn() }));
 vi.mock('./ui2radio.js', () => ({
-  openUi2RadioTab: vi.fn(),
   renderUi2Stations: (res, list) => { radio.rendered++; res.innerHTML = `<ul class="ui2-st-list">${list.map((s) => `<li>${s.name}</li>`).join('')}</ul>`; },
   syncFilterSummary: vi.fn(),
-  syncUi2RadioTabs: vi.fn(),
+  syncUi2RadioList: vi.fn(),
 }));
 
 // The few nodes the list code touches, kept by id.

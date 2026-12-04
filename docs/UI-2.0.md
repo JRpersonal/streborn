@@ -145,7 +145,9 @@ releases later.
   and parted by hairlines (see the colour tokens), and the strong edge is
   left to what is told by its outline. In the same pass: the search field
   sits next to the Radio title (since 24 November on the Discover and
-  Favorites row, right over the filters, #1587); the six keys take one row, like the six
+  Favorites row, right over the filters, #1587; since 4 December Favorites
+  is a list button right of the field after Top list, in the current
+  layout's order, and the Discover tab is gone, #2255); the six keys take one row, like the six
   buttons on the speaker (two rows of three in the smallest window or at a
   larger text size); the player has one round primary button, Play or Pause,
   with Stop and power as quiet round buttons beside it (their words stay as
