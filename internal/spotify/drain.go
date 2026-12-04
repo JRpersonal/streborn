@@ -10,6 +10,7 @@ package spotify
 import (
 	"context"
 	"encoding/binary"
+	"io"
 	"os"
 	"strconv"
 	"time"
@@ -126,9 +127,10 @@ func (m *Manager) newOggDrain(flushBytes int, leadCapSec float64, chain *oggChai
 // noteDelivered extends the delivered timeline by audio that is actually being
 // handed to the box, publishes it for the buffer-lag measurement (boxlag.go)
 // and takes the per-attachment baseline when one is armed (see
-// noteStreamAttached). It reports whether it took that baseline, i.e. whether
-// this is the first audio the current attachment receives.
-func (d *oggDrain) noteDelivered(advance, gran int64) (tookBaseline bool) {
+// noteStreamAttachedLocked). It reports whether it took that baseline, i.e.
+// whether this is the first audio the current attachment receives. sink is
+// the box the page goes to.
+func (d *oggDrain) noteDelivered(advance, gran int64, sink io.Writer) (tookBaseline bool) {
 	m := d.m
 	d.delivered += advance
 	m.mu.Lock()
@@ -148,10 +150,20 @@ func (d *oggDrain) noteDelivered(advance, gran int64) (tookBaseline bool) {
 		m.startTrackHeardLocked(now)
 	}
 	m.deliveredGran = d.deliveredBase + d.delivered
-	if !m.lagRebase {
+	// The baseline belongs to the sink this page goes to. A box that attached
+	// after the drain picked its sink for this page gets its baseline on the
+	// next one: this page goes to the box before.
+	if !m.lagRebase || m.sink != sink {
 		return false
 	}
-	m.lagBaseGran, m.lagRebase = m.deliveredGran, false
+	// Everything the new box is handed counts from here: this page, and the
+	// pages still in the batch. Those were counted when they were batched,
+	// under the attachment before, and go out to this box with the next write
+	// (a box that re-fetches the stream takes over the batch). Counted ahead of
+	// the baseline, the box would play them while the delivered side never
+	// had them: the lag low and the playing time high by up to a batch.
+	// d.flushed is the delivered count at the last write that reached a box.
+	m.lagBaseGran, m.lagRebase = d.deliveredBase+d.flushed, false
 	m.lagBaseAt = time.Now()
 	m.lagAttachGen++
 	m.lagBaseSeq = m.lagSeq
@@ -458,7 +470,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// wait below, because the number this is compared against is the position
 		// go-librespot reports to the Spotify app, i.e. the page that has just
 		// left the engine's pipe rather than the one the pacing is holding back.
-		if advance > 0 && d.noteDelivered(advance, gran) {
+		if advance > 0 && d.noteDelivered(advance, gran, sink) {
 			// First audio of a new attachment: both clocks are at their start, so
 			// this is the zero check the attach reading exists for. Taken here
 			// rather than where the box attached, so the two sides share one

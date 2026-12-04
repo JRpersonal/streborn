@@ -70,7 +70,11 @@ func (s *Server) resumeSpotifyPauseLocked(ctx context.Context, paused pausedItem
 			"err", err, "title", title)
 		return false
 	}
-	s.logger.Info("resume: Spotify continues where the room stopped hearing it, the speaker took the stream afresh",
+	// Where the song continues is not this side's to say: after a skip during
+	// the pause the next song starts from its beginning, after a move in the
+	// Spotify app it plays from there. ResumeForUser's own line, logged right
+	// before this one, names which.
+	s.logger.Info("resume: pointed the speaker at the Spotify stream afresh after STR's pause",
 		"title", title)
 	return true
 }

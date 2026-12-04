@@ -653,6 +653,32 @@ const (
 	spotifyActivateBackoffMax  = 60 * time.Second
 )
 
+// attachSinkLocked makes s the box's stream and opens the books of this
+// attachment in the same step: the per-attachment counters start at zero and
+// the buffer-lag baseline is armed (noteStreamAttachedLocked), so the drain
+// takes it on the first audio it hands s. Caller holds m.mu.
+//
+// One step because the drain hands s audio the moment m.mu drops. STR's
+// resume collects the engine's first audio until a speaker attaches
+// (pausekeep.go) and hands all of it over as soon as it sees one. ServeOgg
+// used to register the sink, unlock, write its "attached" line to NAND and
+// only then arm the baseline and zero the counters: the collected audio went
+// out in that gap (Portable, 2026-12-04 07:25: 45 pages, 193 KB, about 4.5 s,
+// before the "attached" line), was counted as delivered under the attachment
+// before, and fell ahead of the baseline. The speaker played it, so its own
+// clock had those seconds and the delivered side did not: the box lag of that
+// attachment read 6.85 s against the usual 12 to 13 s, the playing time ran
+// 5 s ahead of the room, and the next pause from STR kept a place 5 s too far
+// on. The first-audio stamp was zeroed after that audio as well, so the wall
+// clock fallback counted from a later write.
+func (m *Manager) attachSinkLocked(s io.Writer, now time.Time) {
+	m.sink = s
+	m.sinkAttachedAt, m.sinkBytes, m.sinkPages = now, 0, 0
+	m.sinkFirstAudioAt, m.sinkLastPageAt = time.Time{}, time.Time{}
+	m.sinkSeams = 0
+	m.noteStreamAttachedLocked()
+}
+
 func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 	if !m.Ready() {
 		http.Error(w, "spotify not configured", http.StatusServiceUnavailable)
@@ -688,7 +714,10 @@ func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	oldSink, _ := m.sink.(*closeNotifyWriter) // previous consumer, if any
 	reattach := m.sink != nil                 // a consumer was already attached = box re-fetched
-	m.sink = cw
+	// Registers the sink AND starts its per-attachment books (counters, the
+	// buffer-lag baseline) in one step: the drain may hand this sink audio
+	// the moment the lock drops. See attachSinkLocked.
+	m.attachSinkLocked(cw, time.Now())
 	// The speaker fetching the stream again is a new play intent (a resume
 	// or play after the stop); see stopintent.go.
 	m.noteSinkAttachedLocked(time.Now())
@@ -746,22 +775,10 @@ func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 	}
 	// reattach=true means the box dropped and re-fetched the stream (the prime
 	// suspect for a track appearing to restart): it then gets the cached
-	// granule-0 headers again. Logged so the restart can be correlated.
-	m.mu.Lock()
-	m.sinkAttachedAt, m.sinkBytes, m.sinkPages = time.Now(), 0, 0
-	m.sinkFirstAudioAt, m.sinkLastPageAt = time.Time{}, time.Time{}
-	m.sinkSeams = 0
-	m.mu.Unlock()
+	// granule-0 headers again. Logged so the restart can be correlated. The
+	// attachment's books were opened with the sink above; this line is only
+	// the record of it (a NAND write, so never in front of them).
 	m.logger.Info("spotify: box attached to Ogg stream", "remote", r.RemoteAddr, "headerBytes", len(hdr), "reattach", reattach)
-	// Buffer-lag baseline (boxlag.go): arm it here, take it in the drain on the
-	// first audio page this box receives. Delivered audio is then counted from
-	// the same instant the box's own RelTime counts from, and the reading taken
-	// there is the zero check - both sides should read about the same, and a
-	// bundle that shows they do not is what tells us how to read the per-track
-	// numbers. Reading it HERE instead would compare a box that has not started
-	// the new transport yet (its RelTime can still be the previous URI's clock)
-	// against a delivered counter that stopped at the previous detach.
-	m.noteStreamAttached()
 
 	// A fresh (non-reattach) attach is a clean recall start, not a storm: clear
 	// any accumulated re-point backoff so the next genuine playlist switch is

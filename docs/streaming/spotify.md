@@ -436,6 +436,19 @@ what the code does:
   delivered counter at the attach instant is the value at the PREVIOUS
   detach, and basing on it folded that whole detached window into every later
   reading of the attachment.
+- The baseline is ARMED in the same locked step that registers the sink
+  (`attachSinkLocked`), together with zeroing the attachment's counters and
+  its first-audio stamp. The drain hands a speaker audio the moment it sees
+  it: STR's resume gate gives the new connection everything it collected at
+  once. ServeOgg used to arm the baseline only after its "box attached" NAND
+  line, and on a Portable (2026-12-04 07:25) the gate handed over 45 pages
+  (about 4.5 s) in that gap. They were played but counted before the
+  baseline, so that attachment's lag read 6.85 s against the usual 12 to
+  13 s, the playing time ran 5 s ahead of the room, and the next pause from
+  STR kept a place 5 s too far on. For the same reason the baseline counts
+  the drain's batch a re-fetching box takes over (pages batched under the
+  connection before and written to the new one), and a page always takes the
+  baseline of the sink it actually goes to.
 - Delivered counts only audio handed to the box. The pages a skip cut throws
   away, and a batch dropped when the box goes, are never played, so the
   box's `RelTime` cannot contain them; counting them inflated every later

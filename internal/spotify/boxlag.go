@@ -171,14 +171,21 @@ func (m *Manager) SetBoxPositionFn(fn func(context.Context) (time.Duration, bool
 	m.mu.Unlock()
 }
 
-// noteStreamAttached ARMS the per-attachment baseline of the delivered
-// timeline. Called from ServeOgg once the sink is registered; the drain takes
-// the actual baseline on the first audio page that reaches this box, which is
-// the moment its own clock starts. See the file header for why the counter's
-// value at this instant is the wrong base.
+// noteStreamAttachedLocked ARMS the per-attachment baseline of the delivered
+// timeline. ServeOgg calls it under the same lock that registers the sink
+// (attachSinkLocked): armed any later, audio the drain hands the new sink in
+// between is counted ahead of the baseline. The drain takes the actual
+// baseline on the first audio it hands this box, which is the moment its own
+// clock starts. See the file header for why the counter's value at this
+// instant is the wrong base. Caller holds m.mu.
+func (m *Manager) noteStreamAttachedLocked() {
+	m.lagRebase = true
+}
+
+// noteStreamAttached is noteStreamAttachedLocked for a caller without m.mu.
 func (m *Manager) noteStreamAttached() {
 	m.mu.Lock()
-	m.lagRebase = true
+	m.noteStreamAttachedLocked()
 	m.mu.Unlock()
 }
 
