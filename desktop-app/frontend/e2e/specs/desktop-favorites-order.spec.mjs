@@ -97,9 +97,9 @@ test.describe('classic layout', () => {
 test.describe('UI 2.0', () => {
   test.use({ ui2: true, scenario: SEED });
 
-  test('the Favorites tab moves a row up and down', async ({ app, mock }) => {
+  test('the Favorites list moves a row up and down', async ({ app, mock }) => {
     const { page } = app;
-    await page.locator('.ui2-radio-tab[data-tab="favorites"]').click();
+    await page.locator('#favModeBtn').click();
     const names = page.locator('#searchResults .ui2-st .ui2-st-name');
     await expect(names).toHaveText(['First Radio', 'Second Radio', 'Third Radio']);
     const row = (n) => page.locator('#searchResults .ui2-st').nth(n);
@@ -117,8 +117,8 @@ test.describe('UI 2.0', () => {
     expect(await storedIds(page)).toEqual(['u-2', 'u-3', 'u-1']);
     await mock.expectCalled('PushFavoritesAt');
 
-    // Discover has no move buttons.
-    await page.locator('.ui2-radio-tab[data-tab="discover"]').click();
+    // The top list has no move buttons.
+    await page.locator('#topBtn').click();
     await expect(page.locator('#searchResults .ui2-st').first()).toBeVisible();
     await expect(page.locator('#searchResults [data-act="move"]')).toHaveCount(0);
   });

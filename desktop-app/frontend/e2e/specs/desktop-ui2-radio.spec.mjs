@@ -1,6 +1,7 @@
 // The UI 2.0 preview's Radio (#1286 phase 2, docs/UI-2.0.md): the keys of the
-// speaker chosen in the sidebar, Discover and Favorites as tabs, station rows
-// whose actions name the station and the speaker, the technical data in the
+// speaker chosen in the sidebar, the search row with Favorites after Top list
+// as in the current layout (#2255), station rows whose actions name the
+// station and the speaker, the technical data in the
 // station details, feedback only after the speaker confirmed, and errors in
 // the row they belong to. The last block checks that the current layout did
 // not change.
@@ -23,7 +24,7 @@ const JAZZ = STATIONS[3];
 
 const rows = (page) => page.locator('#searchResults .ui2-st');
 const row = (page, name) => rows(page).filter({ has: page.locator('.ui2-st-name', { hasText: name }) });
-const tab = (page, id) => page.locator(`.ui2-radio-tab[data-tab="${id}"]`);
+const favBtn = (page) => page.locator('#favModeBtn');
 
 // waitForRowStatus advances the page clock a second at a time until the row says
 // something final: playStation watches the stream for six seconds, and the
@@ -97,8 +98,7 @@ test.describe('UI 2.0 Radio', () => {
   test.describe('Discover', () => {
     test('4. starts with an empty list like the current layout; the top list names every action with station and speaker', async ({ app, mock }) => {
       const { page } = app;
-      await expect(tab(page, 'discover')).toHaveAttribute('aria-selected', 'true');
-      await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('aria-labelledby', 'ui2RadioTab-discover');
+      await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('data-ui2-tab', 'discover');
       // Nothing is fetched on its own: a list at every start read as the last
       // search coming back after the app was closed (discussion #1587).
       await expect(page.locator('#topBtn')).toBeVisible();
@@ -113,12 +113,12 @@ test.describe('UI 2.0 Radio', () => {
       await expect(r.locator('[data-act="key"]')).toHaveAttribute('title', `Save to key: ${ROCK.name} on ${LR.friendlyName}`);
       await expect(r.locator('[data-act="key"]')).toHaveText('');
       if (process.env.SHOOT_DIR) await page.locator('#ui2RadioPanel').screenshot({ path: `${process.env.SHOOT_DIR}/ui2-radio-plus.png`, animations: 'disabled' });
-      // The search field is part of Discover, on the tab row right over the
-      // filters, not up by the title (#1587).
+      // The search field sits on its own row right over the filters, not up
+      // by the title (#1587), and no tab row is left of it (#2255).
       await expect(page.locator('#searchQ')).toBeVisible();
       await expect(page.locator('.ui2-radio-bar #searchQ')).toHaveCount(1);
       await expect(page.locator('.topbar-head #searchQ')).toHaveCount(0);
-      await expect(page.locator('.ui2-radio-bar [role="tablist"] #searchQ')).toHaveCount(0);
+      await expect(page.locator('.ui2-radio-bar [role="tablist"], .ui2-radio-tab')).toHaveCount(0);
     });
 
     test('4b. emptying the search field takes its results away at once, without Search', async ({ app, mock }) => {
@@ -308,33 +308,39 @@ test.describe('UI 2.0 Radio', () => {
   });
 
   test.describe('Favorites', () => {
-    test('12. a separate tab with the starred stations; the star and the key stay two actions', async ({ app }) => {
+    test('12. a list of the starred stations next to Top list; the star and the key stay two actions', async ({ app }) => {
       const { page } = app;
+      // There before the first star: its empty list says how to keep one.
+      await expect(favBtn(page)).toBeVisible();
+      await expect(favBtn(page)).toHaveAttribute('aria-pressed', 'false');
       await openTopList(page);
       const star = row(page, ROCK.name).locator('[data-act="fav"]');
       await star.click();
       await expect(star).toHaveAttribute('aria-pressed', 'true');
       await expect(star).toHaveAttribute('aria-label', `Remove ${ROCK.name} from favorites`);
 
-      await tab(page, 'favorites').click();
-      await expect(tab(page, 'favorites')).toHaveAttribute('aria-selected', 'true');
-      await expect(tab(page, 'discover')).toHaveAttribute('aria-selected', 'false');
+      await favBtn(page).click();
+      await expect(favBtn(page)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#topBtn')).toHaveAttribute('aria-pressed', 'false');
       await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('data-ui2-tab', 'favorites');
       await expect(rows(page)).toHaveCount(1);
       await expect(row(page, ROCK.name).locator('[data-act="key"]')).toBeVisible();
-      // Favorites has no search field or filters.
-      await expect(page.locator('#searchQ')).toBeHidden();
+      // Favorites keeps the search row, so Top list and the field stay one
+      // click away; the directory filters do not apply and are hidden.
+      await expect(page.locator('#searchQ')).toBeVisible();
+      await expect(page.locator('#topBtn')).toBeVisible();
       await expect(page.locator('#searchCountry')).toBeHidden();
 
-      // Unstarring on Favorites takes the row away and keeps the keyboard in the list.
+      // Unstarring on Favorites takes the row away and keeps the keyboard on Favorites.
       await row(page, ROCK.name).locator('[data-act="fav"]').click();
       await expect(rows(page)).toHaveCount(0);
       await expect(page.locator('#searchResults')).toContainText('No favorites yet');
-      await expect(tab(page, 'favorites')).toBeFocused();
+      await expect(favBtn(page)).toBeFocused();
 
-      await tab(page, 'discover').click();
+      await page.locator('#topBtn').click();
       await expect(rows(page)).toHaveCount(STATIONS.length);
-      await expect(page.locator('#searchQ')).toBeVisible();
+      await expect(favBtn(page)).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('data-ui2-tab', 'discover');
     });
 
     test('19. the Discover filters, hidden on Favorites, do not hide a favorite', async ({ app }) => {
@@ -345,26 +351,59 @@ test.describe('UI 2.0 Radio', () => {
       await page.locator('#ui2Filters > summary').click();
       await page.locator('#searchBitrate').selectOption('192');
       await expect(row(page, bbc.name)).toHaveCount(0);
-      await tab(page, 'favorites').click();
+      await favBtn(page).click();
       await expect(page.locator('#searchBitrate')).toBeHidden();
       await expect(rows(page)).toHaveCount(1);
       await expect(row(page, bbc.name)).toBeVisible();
       await expect(page.locator('#searchResults')).not.toContainText('No favorites yet');
-      // Back on Discover the filter still applies.
-      await tab(page, 'discover').click();
+      // Back on the top list the filter still applies.
+      await page.locator('#topBtn').click();
       await expect(row(page, bbc.name)).toHaveCount(0);
     });
 
-    test('13. the tabs work with the arrow keys', async ({ app }) => {
+    test('13. the search row reads as in the current layout: field, Search, Top list, Favorites; the keyboard goes the same way', async ({ app }) => {
       const { page } = app;
-      await tab(page, 'discover').focus();
-      await page.keyboard.press('ArrowRight');
-      await expect(tab(page, 'favorites')).toBeFocused();
-      await expect(tab(page, 'favorites')).toHaveAttribute('aria-selected', 'true');
-      await expect(tab(page, 'discover')).toHaveAttribute('tabindex', '-1');
-      await page.keyboard.press('Home');
-      await expect(tab(page, 'discover')).toBeFocused();
-      await expect(tab(page, 'discover')).toHaveAttribute('aria-selected', 'true');
+      const ids = ['searchQ', 'searchBtn', 'topBtn', 'favModeBtn'];
+      // Left to right on screen, in this order.
+      const xs = [];
+      for (const id of ids) xs.push((await page.locator(`#${id}`).boundingBox()).x);
+      expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+      // Favorites sits right of the field, no longer before it (#2255).
+      expect(xs[3]).toBeGreaterThan(xs[0]);
+      // Tab walks them in the same order.
+      await page.locator('#searchQ').focus();
+      for (const id of ids.slice(1)) {
+        await page.keyboard.press('Tab');
+        await expect(page.locator(`#${id}`)).toBeFocused();
+      }
+      // The focused Favorites button shows its ring, and Enter opens the list.
+      const ring = await favBtn(page).evaluate((el) => getComputedStyle(el).outlineStyle);
+      expect(ring).not.toBe('none');
+      await page.keyboard.press('Enter');
+      await expect(favBtn(page)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('data-ui2-tab', 'favorites');
+    });
+
+    test('22. a list opened over a search empties the search field (#2255)', async ({ app }) => {
+      const { page } = app;
+      const q = page.locator('#searchQ');
+      await q.fill('rock');
+      await q.press('Enter');
+      await expect(rows(page)).toHaveCount(STATIONS.length);
+      await page.locator('#topBtn').click();
+      await expect(page.locator('#topBtn')).toHaveAttribute('aria-pressed', 'true');
+      await expect(q).toHaveValue('');
+      await expect(q).not.toHaveClass(/has-query/);
+
+      await q.fill('rock');
+      await q.press('Enter');
+      await expect(page.locator('#topBtn')).toHaveAttribute('aria-pressed', 'false');
+      await favBtn(page).click();
+      await expect(favBtn(page)).toHaveAttribute('aria-pressed', 'true');
+      await expect(q).toHaveValue('');
+      // Back to searching: the field stays empty until something is typed.
+      await page.locator('#topBtn').click();
+      await expect(q).toHaveValue('');
     });
   });
 
@@ -384,7 +423,7 @@ test.describe('UI 2.0 Radio', () => {
     test.describe(`axe, ${theme}`, () => {
       test.use({ theme });
 
-      test(`15. the keys, the tabs and the rows (details open) have no WCAG findings (${theme})`, async ({ app }) => {
+      test(`15. the keys, the search row and the rows (details open) have no WCAG findings (${theme})`, async ({ app }) => {
         const { page } = app;
         await openTopList(page);
         await expect(rows(page)).toHaveCount(STATIONS.length);
@@ -392,7 +431,7 @@ test.describe('UI 2.0 Radio', () => {
         await row(page, JAZZ.name).locator('[data-act="fav"]').click();
         await page.addStyleTag({ content: KILL_ANIM });
         const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS)
-          .include('.ui2-keys-head').include('#presets').include('.ui2-radio-tabs').include('.ui2-st-list')
+          .include('.ui2-keys-head').include('#presets').include('.ui2-radio-bar').include('.ui2-st-list')
           .analyze();
         const found = results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
         expect(found).toEqual([]);
@@ -466,7 +505,7 @@ test.describe('current layout', () => {
     const { page } = app;
     await expect(page.locator('html')).not.toHaveClass(/ui2/);
     await expect(page.locator('#boxSelect')).toBeVisible();
-    await expect(page.locator('.ui2-keys-head, .ui2-radio-tabs, .ui2-radio-title, #ui2Filters')).toHaveCount(0);
+    await expect(page.locator('.ui2-keys-head, .ui2-radio-bar, .ui2-radio-title, #ui2Filters')).toHaveCount(0);
     await expect(page.locator('#searchCountry')).toBeVisible();
     await expect(page.locator('#presets .preset').first()).not.toHaveAttribute('role', /.*/);
     await expect(page.locator('#presets .preset-body').first()).not.toHaveAttribute('tabindex', /.*/);
@@ -474,6 +513,17 @@ test.describe('current layout', () => {
     await expect(page.locator('#searchResults .result-row')).toHaveCount(STATIONS.length);
     await expect(page.locator('#searchResults .ui2-st')).toHaveCount(0);
     await expect(page.locator('#searchResults .result-row').first()).toContainText(`${ROCK.bitrate} kbit/s`);
+  });
+
+  test('17a. Top list opened over a search empties the search field (#2255)', async ({ app }) => {
+    const { page } = app;
+    const q = page.locator('#searchQ');
+    await q.fill('rock');
+    await page.locator('#searchBtn').click();
+    await expect(page.locator('#searchResults .result-row')).toHaveCount(STATIONS.length);
+    await page.locator('#topBtn').click();
+    await expect(page.locator('#topBtn')).toHaveAttribute('aria-pressed', 'true');
+    await expect(q).toHaveValue('');
   });
 
   test('17b. emptying the search field takes its results away at once, without Search', async ({ app, mock }) => {

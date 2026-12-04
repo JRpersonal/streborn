@@ -30,10 +30,9 @@ vi.mock('./presettiles.js', () => ({ renderPresets: vi.fn() }));
 vi.mock('./status.js', () => ({ refreshStatus: vi.fn() }));
 vi.mock('./taxonomy.js', () => ({ loadLanguagesForCountry: vi.fn(), renderGenreChips: vi.fn() }));
 vi.mock('./ui2radio.js', () => ({
-  openUi2RadioTab: vi.fn(),
   renderUi2Stations: (res, list) => { res.innerHTML = `<ul class="ui2-st-list">${list.map((s) => `<li>${s.name}</li>`).join('')}</ul>`; },
   syncFilterSummary: vi.fn(),
-  syncUi2RadioTabs: vi.fn(),
+  syncUi2RadioList: vi.fn(),
 }));
 
 // The few nodes the search code touches, kept by id.
@@ -177,6 +176,77 @@ for (const [layout, ui2] of [['the current layout', false], ['the UI 2.0 preview
       const opts = api.RadioSearchDetailed.mock.calls.at(-1)[0];
       expect(opts.q).toBe('');
       expect(opts.top).toBe(true);
+    });
+  });
+
+  // Discussion #2255: "rush" left standing over the Top list or the Pandora
+  // stations read as if that list answered it.
+  describe(`switching to a list in ${layout}`, () => {
+    beforeEach(() => { state.ui2Shell = ui2; });
+
+    it('empties the field when the Top list opens over a search', async () => {
+      api.RadioSearchDetailed.mockResolvedValue({ stations: RUSH, relaxed: false });
+      await searchFor('rush');
+      expect(el('searchQ').classList.contains('has-query')).toBe(true);
+      await el('topBtn').onclick();
+      await flush();
+      expect(el('searchQ').value).toBe('');
+      expect(el('searchQ').classList.contains('has-query')).toBe(false);
+      expect(state.searchLastQuery).toBe('');
+      expect(state.searchLastMode).toBe('top');
+      expect(api.RadioSearchDetailed.mock.calls.at(-1)[0]).toMatchObject({ q: '', top: true });
+    });
+
+    it('empties typed text that was never searched for, too', async () => {
+      api.RadioSearchDetailed.mockResolvedValue({ stations: RUSH, relaxed: false });
+      type('rush');
+      await el('topBtn').onclick();
+      await flush();
+      expect(el('searchQ').value).toBe('');
+    });
+
+    it('empties the field for Favorites and Pandora, and opens them', async () => {
+      const { listButtonClick } = await import('./search.js');
+      for (const [btn, mode] of [['favModeBtn', 'favorites'], ['pandoraModeBtn', 'pandora']]) {
+        type('rush');
+        const open = vi.fn(() => { state.searchLastMode = mode; state.searchListOpen = true; });
+        listButtonClick(btn, open)();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(el('searchQ').value).toBe('');
+        expect(state.searchLastQuery).toBe('');
+      }
+    });
+
+    it('keeps the field empty on a later filter change: the list stays the top list', async () => {
+      api.RadioSearchDetailed.mockResolvedValue({ stations: RUSH, relaxed: false });
+      await searchFor('rush');
+      await el('topBtn').onclick();
+      await flush();
+      el('searchOrder').value = 'name';
+      el('searchOrder').onchange();
+      await flush();
+      expect(el('searchQ').value).toBe('');
+      expect(api.RadioSearchDetailed.mock.calls.at(-1)[0]).toMatchObject({ q: '', top: true });
+    });
+
+    it('leaves the text alone when the click closes the open list', async () => {
+      const { listButtonClick } = await import('./search.js');
+      state.searchLastMode = 'favorites';
+      state.searchListOpen = true;
+      type('jazz');
+      const open = vi.fn();
+      listButtonClick('favModeBtn', open)();
+      expect(open).not.toHaveBeenCalled();
+      expect(state.searchListOpen).toBe(false);
+      expect(el('searchQ').value).toBe('jazz');
+    });
+
+    it('leaves the text alone without a speaker, where no list opens', async () => {
+      const { listButtonClick } = await import('./search.js');
+      state.currentBox = null;
+      type('rush');
+      listButtonClick('topBtn', vi.fn())();
+      expect(el('searchQ').value).toBe('rush');
     });
   });
 }

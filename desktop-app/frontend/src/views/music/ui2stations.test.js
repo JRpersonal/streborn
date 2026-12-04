@@ -183,7 +183,7 @@ describe('the current layout stays as it was', () => {
 
   it('does nothing in ui2radio.js before the shell is mounted', () => {
     const src = fileSource('views/music/ui2radio.js');
-    for (const fn of ['ensureUi2Radio', 'syncUi2Keys', 'syncUi2RadioTabs']) {
+    for (const fn of ['ensureUi2Radio', 'syncUi2Keys', 'syncUi2RadioList']) {
       expect(srcOf(fn), fn).toMatch(/if \(!on\(\)(\s*\|\|\s*built)?\) return;/);
     }
     expect(src).toContain('const on = () => !!state.ui2Shell;');

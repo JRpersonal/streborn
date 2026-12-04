@@ -268,10 +268,12 @@ export function toggleFav(s) {
 // updateFavModeBtn shows the "Favorites" mode entry next to Top/Search only
 // once at least one station is starred, so a user who never uses favorites
 // sees the unchanged toggle (the "appears only after the first star" design).
+// The UI 2.0 preview shows it always, after Top list (discussion #2255): its
+// empty list there says how to keep a station.
 export function updateFavModeBtn() {
   const b = $('favModeBtn');
   if (!b) return;
-  b.classList.toggle('hidden', loadFavStore().length === 0);
+  b.classList.toggle('hidden', !state.ui2Shell && loadFavStore().length === 0);
   // Called on every box-list refresh, right after a late mount of the UI 2.0
   // shell, so the preview's Radio additions are built there too.
   ensureUi2Radio();
