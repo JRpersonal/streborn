@@ -23,8 +23,10 @@
 // 55.6 s were delivered), so the lag took the audio in flight off a second
 // time. Once a resume re-anchors the engine the two agree within a second or
 // two, which is why only the first minutes of a song showed it. In the steady
-// state the engine is a second or so AHEAD of the delivered audio instead (the
-// drain's unsent batch), which the delivered side does not count either.
+// state the engine is a second or so AHEAD of the delivered audio instead: what
+// it has written to the pipe that the paced drain has not read yet. The
+// drain's own batch is no error on either side: a page counts as delivered
+// when the drain takes it, and the box lag is measured on that same count.
 //
 // The engine still decides which song this is. Its /status names the song and
 // its length, and two things tell that the newest delivered audio is not

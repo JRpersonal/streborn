@@ -24,7 +24,7 @@ func TestHeardPositionIsTheDeliveredAudioLessTheAudioInFlight(t *testing.T) {
 		// position less the lag read 30.5 s while the room was at 41.5.
 		{"cold start, engine behind the delivered audio", ms(44644), ms(55610), ms(14080), ms(220493), ms(41530), true},
 		// Same box, later song, steady state: the engine is a little ahead of
-		// the delivered audio (the drain's unsent batch).
+		// the delivered audio (what the paced drain has not read yet).
 		{"steady state, engine ahead of the delivered audio", ms(92990), ms(91400), ms(10760), ms(235000), ms(80640), true},
 		{"nothing in flight", 30 * time.Second, 30 * time.Second, 0, 200 * time.Second, 30 * time.Second, true},
 		{"room still in the song before", 4 * time.Second, 4 * time.Second, 10 * time.Second, 200 * time.Second, 0, false},
@@ -184,5 +184,12 @@ func TestTrackClockWaitsForTheRoomToReachTheSong(t *testing.T) {
 	deliverTo(m, 198*time.Second, 1, 1)
 	if heard, _, ok := m.TrackClock(context.Background()); ok {
 		t.Fatalf("the old song's tail was reported as %v into the new song", heard)
+	}
+	// A song skipped early: 18 s of it delivered, close enough to the new
+	// song's 3 s that the distance rule lets it pass. Only the drain's track
+	// counter tells that the newest delivered audio is the old song's.
+	deliverTo(m, 18*time.Second, 1, 2)
+	if heard, _, ok := m.TrackClock(context.Background()); ok {
+		t.Fatalf("the early-skipped song's audio was reported as %v into the new song", heard)
 	}
 }

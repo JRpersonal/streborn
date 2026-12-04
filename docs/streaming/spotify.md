@@ -391,7 +391,7 @@ audio already delivered by some 11 s (engine 44.6 s, 55.6 s delivered, live
 Portable 2026-12-04), so the lag took the audio in flight off twice and the
 apps showed 30 s where the room was at 41.5 until the first pause re-anchored
 the engine; in the steady state it runs a second or so ahead of the delivered
-audio (the drain's unsent batch). Right after a track boundary the engine is
+audio (what sits in the pipe the paced drain has not read yet). Right after a track boundary the engine is
 already in the next song while the room hears the end of the one before; the
 position is then below zero, or the drain has handed none of the new song on
 yet, or the delivered audio is far beyond the engine's position, and no
