@@ -302,6 +302,11 @@ type presetWsHandler struct {
 	// earlier stop, #419) and anchors the standby-flip discriminator. Wired to
 	// webui.Server.NoteUserPlay. nil-safe.
 	noteUserPlay func()
+	// noteKeyPress tells the webui which slot a preset key press plays, so a
+	// grab-back by the speaker's own Bose Spotify right after it is undone
+	// (webui nativespotifyguard.go). Wired to webui.Server.NoteKeyPress.
+	// nil-safe.
+	noteKeyPress func(slot int)
 	// Test seams over the box CLI / now_playing probes. nil = the real
 	// implementations (boxcli.WakeAndWait, boxcli.PowerOn, boxPlayingURL,
 	// boxNowPlayingSource); the verify tests stub them so wake ordering and
@@ -618,6 +623,10 @@ func (h *presetWsHandler) OnPresetSelected(ctx context.Context, slot int, locati
 	// second-row preset (#1110, doublepress.go). The first press has already
 	// started row 1 by now; it is never held back waiting for a second one.
 	plan, row2, first := h.planPress(slot, pressAt)
+	// Row 2 notes its own slot when it starts (playRow2).
+	if h.noteKeyPress != nil && plan != planRow2 {
+		h.noteKeyPress(slot)
+	}
 	if plan != planSingle && h.row2Single.startedBy(slot, first) {
 		// A key with nothing on row 1 played its second row on the first
 		// press already (ordinaryPress). Starting it again would only cut the

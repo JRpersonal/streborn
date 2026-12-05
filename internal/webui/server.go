@@ -653,6 +653,13 @@ type Server struct {
 	newPlayRestoreT *newPlayRestoreTiming
 	// newPlayLevel follows the level around a muted wake for a new play.
 	newPlayLevel newPlayLevelState
+	// nativeGuard watches for the speaker's own Bose Spotify grabbing the
+	// speaker back right after a key press (nativespotifyguard.go).
+	nativeGuard nativeSpotifyGuard
+	// Test seams for nativespotifyguard.go: the PAUSE key and the replay of a
+	// key's preset. nil = the real speaker and PlaySlotForKey.
+	nativePauseKeyFn func(ctx context.Context) error
+	nativeReplayFn   func(ctx context.Context, slot int) error
 	// boxMute is the speaker's mute flag as its own frames last reported it,
 	// handed to the phone remote on /api/status (mute.go, #1748).
 	boxMute boxMuteState

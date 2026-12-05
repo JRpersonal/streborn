@@ -57,6 +57,10 @@ func (s *Server) ensureBoxReadyForNewPlay(ctx context.Context, before nowPlaying
 		return noop
 	}
 	if before.Source != "STANDBY" {
+		// The speaker's own Bose Spotify is paused before STR takes the
+		// speaker from it, or its app grabs the speaker straight back
+		// (nativespotifyguard.go).
+		s.pauseNativeSpotifyFirst(ctx, before)
 		// A gate an earlier play left waiting for its fetch must not silence
 		// this one; one whose play is still being started (a recall going on
 		// into a folder) stays (ReleaseSentNewPlayGate).
@@ -305,6 +309,9 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 	// (groupvolumefollow.go) follows every edge.
 	s.noteGroupFollowSource(from, to)
 	s.noteStationVolumeSource(from, to)
+	if slot, grab := s.nativeGuard.nativeRegrabOf(from, to, time.Now()); grab && s.boxHost != "" {
+		go s.undoNativeRegrab(slot)
+	}
 	if from != "STANDBY" || to == "STANDBY" || s.boxHost == "" {
 		return
 	}
