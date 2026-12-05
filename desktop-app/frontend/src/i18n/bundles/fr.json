@@ -1461,6 +1461,7 @@
   "setup.goBtnFactory": "Préparer la clé USB pour une enceinte neuve",
   "setup.installWillTargetFactory": "Au démarrage de l'enceinte avec cette clé insérée, STR la connecte automatiquement à votre Wi-Fi, puis s'installe.",
   "setup.step1Heading": "1. Choisir la clé USB",
+  "setup.pickStickFirst": "Clique d'abord sur ta clé USB dans la liste sous « 1. Choisir la clé USB ».",
   "setup.searchAgain": "Rechercher à nouveau",
   "setup.searchingSticks": "Recherche de clés USB...",
   "setup.formatToggleLabel": "Formater la clé d’abord (FAT32, efface les données). Recommandé pour les clés neuves.",

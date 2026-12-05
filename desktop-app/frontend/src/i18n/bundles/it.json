@@ -1602,6 +1602,7 @@
   "setup.goBtnFactory": "Prepara la chiavetta USB per il nuovo altoparlante",
   "setup.installWillTargetFactory": "Dopo che l'altoparlante si avvia con questa chiavetta inserita, STR lo collega automaticamente al tuo Wi-Fi, poi installa.",
   "setup.step1Heading": "1. Scegli la chiavetta USB",
+  "setup.pickStickFirst": "Prima fai clic sulla tua chiavetta USB nell'elenco sotto \"1. Scegli la chiavetta USB\".",
   "setup.searchAgain": "Cerca di nuovo",
   "setup.searchingSticks": "Ricerca delle chiavette USB...",
   "setup.formatToggleLabel": "Formatta prima la chiavetta (FAT32, cancella i dati). Consigliato per le chiavette nuove.",

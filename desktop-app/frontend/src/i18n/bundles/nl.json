@@ -1461,6 +1461,7 @@
   "setup.goBtnFactory": "USB-stick voorbereiden voor nieuwe speaker",
   "setup.installWillTargetFactory": "Zodra de speaker opstart met deze stick erin, brengt STR hem automatisch op je wifi en installeert daarna.",
   "setup.step1Heading": "1. USB-stick kiezen",
+  "setup.pickStickFirst": "Klik eerst op je USB-stick in de lijst onder \"1. USB-stick kiezen\".",
   "setup.searchAgain": "Opnieuw zoeken",
   "setup.searchingSticks": "Zoeken naar USB-sticks...",
   "setup.formatToggleLabel": "Stick eerst formatteren (FAT32, wist gegevens). Aanbevolen voor nieuwe sticks.",

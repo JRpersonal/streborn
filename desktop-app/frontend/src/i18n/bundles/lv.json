@@ -1461,6 +1461,7 @@
   "setup.goBtnFactory": "Sagatavot USB zibatmiņu jaunam skaļrunim",
   "setup.installWillTargetFactory": "Kad skaļrunis startēs ar šo zibatmiņu ievietotu, STR automātiski pievienos to jūsu Wi-Fi tīklam un pēc tam instalēsies.",
   "setup.step1Heading": "1. Atlasiet USB zibatmiņu",
+  "setup.pickStickFirst": "Vispirms sarakstā zem “1. Atlasiet USB zibatmiņu” noklikšķiniet uz savas USB zibatmiņas.",
   "setup.searchAgain": "Meklēt vēlreiz",
   "setup.searchingSticks": "Tiek meklētas USB zibatmiņas...",
   "setup.formatToggleLabel": "Vispirms formatēt zibatmiņu (FAT32, dzēš datus). Ieteicams jaunām zibatmiņām.",

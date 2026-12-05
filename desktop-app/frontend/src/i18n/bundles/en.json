@@ -1602,6 +1602,7 @@
   "setup.goBtnFactory": "Prepare USB stick for new speaker",
   "setup.installWillTargetFactory": "After the speaker starts up with this stick plugged in, STR brings it onto your Wi-Fi automatically, then installs.",
   "setup.step1Heading": "1. Pick USB stick",
+  "setup.pickStickFirst": "Click your USB stick in the list under \"1. Pick USB stick\" first.",
   "setup.searchAgain": "Search again",
   "setup.searchingSticks": "Looking for USB sticks...",
   "setup.formatToggleLabel": "Format stick first (FAT32, erases data). Recommended for new sticks.",

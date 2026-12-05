@@ -1461,6 +1461,7 @@
   "setup.goBtnFactory": "تجهيز ذاكرة USB لسمّاعة جديدة",
   "setup.installWillTargetFactory": "بعد أن تبدأ السمّاعة وهذه الذاكرة موصّلة، يضعها STR تلقائيًا في شبكة Wi-Fi لديك ثم يثبّت نفسه.",
   "setup.step1Heading": "1. اختيار ذاكرة USB",
+  "setup.pickStickFirst": "انقر أولاً على ذاكرة USB الخاصة بك في القائمة تحت \"1. اختيار ذاكرة USB\".",
   "setup.searchAgain": "البحث مجدّدًا",
   "setup.searchingSticks": "جارٍ البحث عن ذاكرات USB...",
   "setup.formatToggleLabel": "تهيئة الذاكرة أولاً (FAT32، يمحو البيانات). موصى به للذواكر الجديدة.",
