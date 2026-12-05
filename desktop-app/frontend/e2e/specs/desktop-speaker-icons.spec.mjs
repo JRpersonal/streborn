@@ -90,6 +90,33 @@ test.describe('classic layout', () => {
   });
 });
 
+// Every speaker one version behind the app, so each tile carries "Update".
+// The chip sits right of the shape on the tile's last line and never under it
+// (Jens, 2026-12-05: the shape laid over the line overlapped the chip).
+test.describe('classic layout, speakers behind the app', () => {
+  test.use({ ui2: false, scenario: { ...SCENARIO, appInfo: { version: 'v1.0.20' } } });
+
+  test('"Update" stands right of the shape, the two never overlap', async ({ app }) => {
+    const { page } = app;
+    for (const [b] of SINGLES) {
+      const tile = page.locator(`#boxSelect .box-btn[data-host="${b.host}"]`);
+      const chip = tile.locator('.box-update-chip');
+      await expect(chip).toBeVisible();
+      const t = await tile.boundingBox();
+      const i = await tile.locator('.spk-icons').boundingBox();
+      const c = await chip.boundingBox();
+      const msg = JSON.stringify({ t, i, c });
+      expect(c.x, `"Update" is not right of the shape: ${msg}`).toBeGreaterThanOrEqual(i.x + i.width);
+      expect(c.x + c.width, `"Update" leaves the tile: ${msg}`).toBeLessThanOrEqual(t.x + t.width);
+      const gear = await tile.locator('.box-edit').boundingBox();
+      const apart = (a, z) => a.x + a.width <= z.x || z.x + z.width <= a.x || a.y + a.height <= z.y || z.y + z.height <= a.y;
+      expect(apart(gear, c), `"Update" runs into the gear: ${JSON.stringify({ gear, c })}`).toBe(true);
+      expect(apart(gear, i), `the shape runs into the gear: ${JSON.stringify({ gear, i })}`).toBe(true);
+    }
+    if (process.env.E2E_SHOTS) await page.locator('#boxSelect').screenshot({ path: `${process.env.E2E_SHOTS}/classic-speaker-icons-update.png` });
+  });
+});
+
 test.describe('UI 2.0', () => {
   test.use({ ui2: true, scenario: SCENARIO });
 
