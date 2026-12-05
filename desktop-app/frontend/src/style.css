@@ -1020,6 +1020,29 @@ body {
 /* The classic picker's tile has a 12 px line: the drawing may stand out of it
    rather than make every tile taller. */
 .box-btn .spk-icons { margin-block: -3px; }
+/* Classic layout: the shape sits in the tile's free bottom-right corner, under
+   the gear and beside the version, so the name starts at the tile's edge
+   again (Jens, 2026-12-05). The multi-room cards put it beside "Set as main".
+   UI 2.0 keeps it left of the name, where its list needs it. */
+html:not(.ui2) .box-btn .spk-icons {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  margin: 0;
+}
+html:not(.ui2) .zone-card .spk-icons {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  margin: 0;
+}
+/* The gear moves up into the top corner to leave the bottom one to the shape. */
+html:not(.ui2) .box-btn .box-edit { top: 5px; transform: none; }
+/* "★ Main" kept its distance to the name through the drawing between them. */
+html:not(.ui2) .box-btn .box-group-master { margin-inline-end: 6px; }
+/* The name no longer starts after a drawing, so a long one would reach the
+   star in the card's top corner. */
+html:not(.ui2) .zone-card-name { padding-inline-end: 16px; }
 /* A model name that does not fit beside the speaker's name drops below it
    whole, never as "SoundTouch" on one line and "30" on the next. */
 .zone-card-name .box-model { white-space: nowrap; }
