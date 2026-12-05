@@ -1465,6 +1465,9 @@ func (a *agent) buildBoxLink() error {
 		// A key pressed twice plays its second-row preset (slots 7..12, #1110)
 		// through the app's own recall path; the speaker never holds those.
 		playSlotFn: webuiSrv.PlaySlotForKey,
+		// A key press arms the watch for the speaker's own Bose Spotify
+		// grabbing the speaker straight back (nativespotifyguard.go).
+		noteKeyPress: webuiSrv.NoteKeyPress,
 	}
 	// A pause, stop or transfer-away pressed in the SPOTIFY app arrives only as
 	// a go-librespot event: no gabbo key frame, no STR endpoint. Without this

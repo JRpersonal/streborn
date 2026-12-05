@@ -251,6 +251,11 @@ func row2PressContext(ctx context.Context, first time.Time) context.Context {
 // second row directly.
 func (h *presetWsHandler) playRow2(ctx context.Context, seq uint64, key int, p presets.Preset, gap time.Duration, double bool, why string) {
 	h.firstPress.cancel()
+	// The key now plays its row-2 slot: that is what a grab-back by the
+	// speaker's own Bose Spotify gets replaced with (nativespotifyguard.go).
+	if h.noteKeyPress != nil {
+		h.noteKeyPress(p.Slot)
+	}
 	press := "single press"
 	if double {
 		press = "double press"
