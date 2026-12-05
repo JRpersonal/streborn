@@ -378,7 +378,35 @@ func (m *Manager) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
+		case <-m.startNow:
+			m.logger.Info("spotify: engine start brought forward on request", "skippedWaitS", int(wait.Seconds()))
 		}
+		// A kick that landed while the engine was still running already did its
+		// job through runCancel; it must not cut the NEXT pause short.
+		select {
+		case <-m.startNow:
+		default:
+		}
+	}
+}
+
+// RestartEngineNow makes the engine (re)start as soon as possible: a running
+// engine is restarted through runCancel, and an engine the supervise loop is
+// holding back between two runs (crash backoff, up to a minute) starts at once.
+// runCancel alone could not do the second: it stays set, stale, between runs,
+// so calling it there was a silent no-op and the caller waited out the backoff
+// (discussion #2228: a preset press gave up after 10 s while the engine sat in
+// its pause, and the engine started one second later).
+func (m *Manager) RestartEngineNow() {
+	m.mu.Lock()
+	restart := m.runCancel
+	m.mu.Unlock()
+	if restart != nil {
+		restart()
+	}
+	select {
+	case m.startNow <- struct{}{}:
+	default:
 	}
 }
 

@@ -59,6 +59,26 @@ func TestStoredCredentialRejectionIsRecognised(t *testing.T) {
 	}
 }
 
+// Login5 refusing the saved login after the access point took it ends the
+// engine with different words (discussion #2228, ST10, v1.12.0). That exit is
+// the same verdict and must set the login aside too.
+func TestLogin5RefusalOfTheSavedLoginIsRecognised(t *testing.T) {
+	fatal := `time="2026-12-05T10:22:34-06:00" level=fatal msg="daemon exited with error" error="failed authenticating with login5: failed authenticating with login5: INVALID_CREDENTIALS"`
+	if !isStoredCredentialRejection(strings.ToLower(fatal)) {
+		t.Fatal("the fatal Login5 refusal of the saved login was not recognised")
+	}
+	// A Login5 hiccup the engine retries is not the verdict, only the exit is.
+	retry := `time="2026-12-05T10:22:33-06:00" level=warning msg="failed authenticating with login5, retrying" error="INVALID_CREDENTIALS"`
+	if isStoredCredentialRejection(strings.ToLower(retry)) {
+		t.Fatal("a Login5 retry warning was taken for the final refusal")
+	}
+	// An exit for any other reason is a crash, not a refusal.
+	other := `time="2026-12-05T10:22:34-06:00" level=fatal msg="daemon exited with error" error="failed authenticating with login5: context deadline exceeded"`
+	if isStoredCredentialRejection(strings.ToLower(other)) {
+		t.Fatal("a Login5 timeout was taken for a refused login")
+	}
+}
+
 // The field case: Spotify refuses the saved login. The supervisor must set it
 // aside (backup kept, the rest of state.json intact) and restart quickly into
 // a tap-ready engine instead of relaunching into the same refusal every minute.

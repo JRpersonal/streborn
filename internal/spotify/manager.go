@@ -171,6 +171,12 @@ type Manager struct {
 	// Used to re-apply a changed device_name (go-librespot reads its name only
 	// at start). nil while no process runs.
 	runCancel context.CancelFunc
+	// startNow cuts the supervise loop's pause between two runs short. runCancel
+	// only reaches a running engine (it stays set, stale, between runs), so a
+	// caller that needs the engine NOW while the loop sits in a crash backoff of
+	// up to a minute had no way to say so (see RestartEngineNow). Buffered 1; a
+	// nil channel (a Manager built without New) just never fires.
+	startNow chan struct{}
 	// actualKbps is the bitrate measured from the live Ogg stream (body bytes
 	// per granule second). 0 until enough of a track has streamed.
 	actualKbps int
@@ -669,6 +675,7 @@ func New(binPath, configDir, fallbackName string, box *boxapi.Client, logger *sl
 		client:     &http.Client{Timeout: 5 * time.Second},
 		playClient: &http.Client{Timeout: 25 * time.Second},
 		hdrPath:    filepath.Join(configDir, "stream-headers.ogg"),
+		startNow:   make(chan struct{}, 1),
 	}
 	// Per-context resume memory lives next to the per-account credential store
 	// on NAND (a sibling of configDir), so it survives reboots and OTA agent
