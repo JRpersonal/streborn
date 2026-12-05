@@ -196,6 +196,17 @@ releases later.
   a long touch opens the card rather than saving. A hold that fired never
   also plays, and a hold whose key the status poll redrew under it is
   dropped instead of saving.
+- **A calmer Radio page** (5 December 2026, discussion #2272). The line over
+  the keys on how they work (the six buttons on top of the speaker, hold to
+  save, right-click or Shift+Enter to change) was onboarding, said on every
+  visit. It moved to Help and info as a short section, "The keys on your
+  speaker"; the key tiles keep it as their description for a screen reader.
+  Transfer and Print stickers, both done now and then, are the two entries
+  of one "More key actions" menu button right beside the keys heading
+  (`views/music/keysmenu.js`), in the classic layout too, under the keys.
+  And the heading names a stereo pair by the pair's name even when the pair
+  half was chosen before the first zone round (the keys are drawn again
+  once the round says it is a pair).
 
 ## What we add
 

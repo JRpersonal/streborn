@@ -5,8 +5,9 @@
 // paths (the key tiles, the search box, playStation, the favourites store, the
 // slot picker), and this module only adds what the preview shows on top of
 // them:
-//   - "Keys on <speaker>" over the six key tiles, and the tiles reachable by
-//     keyboard with names that say key, speaker and station;
+//   - "Keys on <speaker>" over the six key tiles, with the "More key actions"
+//     menu beside it, and the tiles reachable by keyboard with names that say
+//     key, speaker and station;
 //   - the search row moved over the filters, with Favorites as a list button
 //     after Top list, in the current layout's order (Favorites is the search
 //     box's own favourites mode, discussion #2255);
@@ -100,24 +101,29 @@ export function ensureUi2Radio() {
   onStatesChange(fillUi2RadioState);
   fillUi2RadioState();
 
-  // The hold hint is said once here, not on every tile (ui2radio.css hides
-  // the tiles' own line), and Transfer sits at the end of the same row, so
-  // the keys take two rows of tiles and one line.
+  // One line over the keys: the heading, the "More key actions" menu
+  // (Transfer, Print stickers; keysmenu.js) right beside it, and on a
+  // two-row speaker its Once | Twice tabs, so the keys take two rows of tiles
+  // and one line. How the keys work (what they are, hold to save, right-click
+  // or Shift+Enter to change one) is onboarding: it lives in Help and info
+  // (discussion #2272). The tiles keep it as their description for a screen
+  // reader, out of sight; ui2radio.css hides the tiles' own line too.
   const keys = document.createElement('div');
   keys.className = 'ui2-keys-head';
   keys.innerHTML = '<h2 class="ui2-keys-title" id="ui2KeysTitle"></h2>'
-    + `<span class="ui2-keys-hint" id="ui2KeysHint">${escapeHtml(t('ui2.radio.keysHint'))}<span class="ui2-keys-sep"> · </span>${escapeHtml(t('ui2.radio.keysEditHint'))}</span>`;
+    + `<span class="visually-hidden" id="ui2KeysHint"><span>${escapeHtml(t('ui2.radio.keysHint'))}</span> <span>${escapeHtml(t('ui2.radio.keysEditHint'))}</span></span>`;
   // A speaker with the second row of keys (#1110) shows its Once | Twice tabs
-  // in this same line, after the heading, so the second row costs no height;
+  // in this same line, after the menu, so the second row costs no height;
   // the empty-row explainer stays between the line and the keys.
   const rowTabs = $('presetRowTabs');
   presets.parentNode.insertBefore(keys, rowTabs || presets);
-  if (rowTabs) keys.insertBefore(rowTabs, keys.querySelector('.ui2-keys-hint'));
+  const hint = keys.querySelector('#ui2KeysHint');
+  const copyRow = view.querySelector('.preset-copy-row');
+  if (copyRow) keys.insertBefore(copyRow, hint);
+  if (rowTabs) keys.insertBefore(rowTabs, hint);
   presets.setAttribute('role', 'group');
   presets.setAttribute('aria-labelledby', 'ui2KeysTitle');
   presets.setAttribute('aria-describedby', 'ui2KeysHint');
-  const copyRow = view.querySelector('.preset-copy-row');
-  if (copyRow) keys.appendChild(copyRow);
 
   wrapFilters(search);
 
@@ -421,10 +427,11 @@ export function keyStatusOf(slot, box = state.currentBox) {
   return box ? keyStatus.get(keyStatusId(box.host, slot)) || null : null;
 }
 
-// transferReport is the report hook of the Transfer button in the preview:
-// report(text, kind) writes the result into the line under the button
-// (role=status) instead of a toast or the error dialog. Null without the
-// shell.
+// transferReport is the report hook of the Transfer entry in the preview:
+// report(text, kind) writes the result into a line of its own under the keys'
+// heading (role=status) instead of a toast or the error dialog. Not inside the
+// "More key actions" menu: the menu is closed while the copy runs. Null
+// without the shell.
 export function transferReport() {
   if (!on()) return null;
   const btn = $('presetTransferBtn');
@@ -435,7 +442,10 @@ export function transferReport() {
       line = document.createElement('p');
       line.id = 'ui2XferStatus';
       line.setAttribute('role', 'status');
-      btn.insertAdjacentElement('afterend', line);
+      const head = btn.closest('.ui2-keys-head');
+      const row = btn.closest('.preset-copy-row');
+      if (head) head.appendChild(line);
+      else (row || btn).insertAdjacentElement('afterend', line);
     }
     line.className = `ui2-xfer-status${kind ? ` is-${kind}` : ''}`;
     line.textContent = text || '';

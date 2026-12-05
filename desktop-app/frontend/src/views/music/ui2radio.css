@@ -95,9 +95,9 @@ html.ui2 .ui2-keys-title {
   font-size: var(--u-fs-lg);
   font-weight: var(--u-fw-bold);
 }
-html.ui2 .ui2-keys-hint { flex: 1 1 16em; color: var(--u-muted); font-size: var(--u-fs-sm); }
-/* Transfer, moved into this row (ui2radio.js), at its end. */
-html.ui2 .ui2-keys-head .preset-copy-row { margin: 0; margin-inline-start: auto; }
+/* The "More key actions" menu (keysmenu.js), moved into this row right after
+   the heading (ui2radio.js). */
+html.ui2 .ui2-keys-head .preset-copy-row { margin: 0; }
 html.ui2 .ui2-keys-head { align-items: center; }
 /* Once | Twice of a two-row speaker (#1110), moved into this line
    (ui2radio.js): a segmented pair instead of the classic tab strip. The chosen
@@ -119,16 +119,38 @@ html.ui2 .ui2-keys-head .preset-row-tab[aria-selected="true"] {
   border-bottom-color: var(--u-accent);
   color: var(--u-text);
 }
-html.ui2 #view-box .preset-transfer-btn {
+html.ui2 #view-box .key-actions-btn {
+  min-width: var(--u-target);
   min-height: var(--u-target);
-  padding-inline: var(--u-space-3);
+  padding-inline: var(--u-space-2);
   border: 1px solid var(--u-raised-edge);
   border-radius: var(--u-radius);
   background: var(--u-raised);
   color: var(--u-text);
+}
+html.ui2 #view-box .key-actions-btn:hover,
+html.ui2 #view-box .key-actions-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
+html.ui2 #view-box .key-actions-menu {
+  z-index: 60;
+  min-width: 220px;
+  padding: var(--u-space-1);
+  border: 1px solid var(--u-hairline);
+  border-radius: var(--u-radius);
+  background: var(--u-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+html.ui2 #view-box .key-actions-item {
+  min-height: var(--u-target);
+  padding-inline: var(--u-space-3);
+  border-radius: var(--u-radius);
+  color: var(--u-text);
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
 }
+html.ui2 #view-box .key-actions-item:hover,
+html.ui2 #view-box .key-actions-item:focus-visible { background: var(--u-selected); }
+html.ui2 #view-box .key-actions-item[aria-disabled="true"] { color: var(--u-muted); }
+html.ui2 #view-box .key-actions-item[aria-disabled="true"]:hover { background: transparent; }
 
 /* The six keys in two rows of three, the way they sit on the speaker: 1 2 3
    over 4 5 6. One row of six read as a different thing than the keys in front
@@ -416,7 +438,7 @@ html.ui2 .ui2-st-site { color: var(--u-accent); }
 /* The same double ring as the shell chrome, for what the preview made
    reachable by keyboard here. !important like the shell's: style.css forces
    its own ring on every focused element that way. */
-html.ui2 #view-box :is(.ui2-st button, .ui2-st a, #refreshBtn, .ui2-radio-bar .search-input-row input, .ui2-radio-bar .search-input-row .btn, .preset-transfer-btn, #streamSourceDetails > summary, .ui2-filters > summary, .ui2-filters select, .ui2-filters input):focus-visible,
+html.ui2 #view-box :is(.ui2-st button, .ui2-st a, #refreshBtn, .ui2-radio-bar .search-input-row input, .ui2-radio-bar .search-input-row .btn, .key-actions-btn, .key-actions-item, #streamSourceDetails > summary, .ui2-filters > summary, .ui2-filters select, .ui2-filters input):focus-visible,
 html.ui2 #view-box .preset:has(.preset-body[role="button"]:focus-visible),
 html.ui2 #pickModal .pick-slot:focus-visible {
   outline: var(--u-focus-ring) !important;
@@ -454,7 +476,7 @@ html.ui2 #view-box .preset .ui2-key-status:empty { display: none; }
 html.ui2 #view-box .preset .ui2-key-status.is-ok { color: var(--u-ok); }
 html.ui2 #view-box .preset .ui2-key-status.is-warn { color: var(--u-warn); }
 html.ui2 #view-box .preset .ui2-key-status.is-error { color: var(--u-danger); }
-/* The Transfer result, under the Transfer button. */
+/* The Transfer result, a line of its own under the keys' heading. */
 html.ui2 #view-box .ui2-xfer-status {
   flex-basis: 100%;
   margin: var(--u-space-1) 0 0;

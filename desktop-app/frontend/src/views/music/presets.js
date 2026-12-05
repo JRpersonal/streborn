@@ -25,6 +25,7 @@ import { state } from '../../state.js';
 import { strBoxes } from '../../boxes.js';
 import { noteSpeakerKeys } from '../../stickers/data.js';
 import { speakerUnitName } from '../../unitname.js';
+import { KEY_ACTIONS_BTN, isItemDisabled, setItemDisabled } from './keysmenu.js';
 import {
   $,
   appArtFromBoxArt,
@@ -539,9 +540,14 @@ export function updatePresetTransferRow() {
   if (!btn) return;
   const targets = presetTransferTargets();
   const ok = targets.length > 0;
-  btn.disabled = !ok || transferBusy;
+  // An entry of the "More key actions" menu (keysmenu.js): off by
+  // aria-disabled, so the keyboard still finds it in the list.
+  setItemDisabled(btn, !ok || transferBusy);
+  // The words it shows ("Transfer") are its name; what it does, or why it
+  // is off, is its tooltip and so its description. An aria-label with the
+  // tooltip's words hid the visible name from voice control (WCAG 2.5.3).
   btn.title = ok ? t('settingsView.copyPresetsHeading') : t('presets.transferNoTargets');
-  btn.setAttribute('aria-label', btn.title);
+  btn.removeAttribute('aria-label');
 }
 
 export function wirePresetTransferRow() {
@@ -549,7 +555,7 @@ export function wirePresetTransferRow() {
   if (!btn || btn.dataset.wired) return;
   btn.dataset.wired = '1';
   btn.onclick = async () => {
-    if (transferBusy) return;
+    if (transferBusy || isItemDisabled(btn)) return;
     const box = state.currentBox;
     if (!box || box.kind === 'stock') return;
     const targets = presetTransferTargets();
@@ -595,7 +601,7 @@ export function wirePresetTransferRow() {
     }
     let someKeys = sourceKeys.length > 0 && slots.length < sourceKeys.length;
     transferBusy = true;
-    btn.disabled = true;
+    setItemDisabled(btn, true);
     let reviewed = 'skip';
     try {
       // UI 2.0 first shows what the copy will do on each speaker, key by key,
@@ -611,21 +617,26 @@ export function wirePresetTransferRow() {
         return;
       }
       if (reviewed === 'copy') someKeys = true;
-      const origLabel = btn.textContent;
-      btn.textContent = t('settingsView.copyPresetsBusyBtn');
+      // Only the entry's words: its icon stays.
+      const label = $('presetTransferLabel') || btn;
+      const origLabel = label.textContent;
+      label.textContent = t('settingsView.copyPresetsBusyBtn');
       try {
         if (someKeys) await runKeyTransfer({ box, targets, val, slots, report });
         else await runPresetTransfer({ box, targets, val, twoRows, sourcePresets, report });
       } finally {
-        btn.textContent = origLabel;
+        label.textContent = origLabel;
       }
     } finally {
       transferBusy = false;
       updatePresetTransferRow();
-      // The review had the keyboard; it goes back to where the copy started.
-      // Not when the review was closed because the page moved on (another
-      // speaker, another view): the keyboard is wherever the user went.
-      if (reviewed !== 'skip' && reviewed !== 'closed' && typeof btn.focus === 'function') btn.focus();
+      // The review had the keyboard; it goes back to where the copy started:
+      // the menu button Transfer was chosen from (the closed menu's entry
+      // cannot take it). Not when the review was closed because the page
+      // moved on (another speaker, another view): the keyboard is wherever
+      // the user went.
+      const back = $(KEY_ACTIONS_BTN) || btn;
+      if (reviewed !== 'skip' && reviewed !== 'closed' && typeof back.focus === 'function') back.focus();
     }
   };
 }

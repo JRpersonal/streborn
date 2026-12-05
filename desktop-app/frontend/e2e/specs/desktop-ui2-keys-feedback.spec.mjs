@@ -11,6 +11,7 @@ import { test, expect } from '../fixtures.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
 import { en } from '../helpers/i18n.mjs';
+import { chooseKeyAction } from '../helpers/keyactions.mjs';
 import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -167,10 +168,10 @@ test.describe('UI 2.0 key tiles', () => {
   test.describe('Transfer to a speaker without keys', () => {
     test.use({ scenario: { presets: { bedroom: [] } } });
 
-    test('5. Transfer reports under its button, naming both speakers', async ({ app, mock }) => {
+    test('5. Transfer reports under the keys heading, naming both speakers', async ({ app, mock }) => {
       const { page } = app;
       await mock.resetCalls();
-      await page.locator('#presetTransferBtn').click();
+      await chooseKeyAction(page, 'presetTransferBtn');
       await page.locator('#presetXferTarget').selectOption(`${BR.host}|${BR.port}`);
       await page.locator('#warnConfirm').click();
       // UI 2.0 first reviews the copy (desktop-ui2-copy-keys-review.spec.mjs),

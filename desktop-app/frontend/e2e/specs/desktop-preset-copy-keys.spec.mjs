@@ -10,6 +10,7 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
+import { chooseKeyAction } from '../helpers/keyactions.mjs';
 import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -18,7 +19,7 @@ const keyBoxes = (page) => page.locator('#presetXferKeys input[type="checkbox"]'
 const keyBox = (page, slot) => page.locator(`#presetXferKeys input[type="checkbox"][value="${slot}"]`);
 
 async function openTransfer(page) {
-  await page.locator('#presetTransferBtn').click();
+  await chooseKeyAction(page, 'presetTransferBtn');
   await expect(page.locator('#presetXferKeys')).toBeVisible();
 }
 

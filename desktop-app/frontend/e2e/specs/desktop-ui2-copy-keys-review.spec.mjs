@@ -12,6 +12,7 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
+import { chooseKeyAction } from '../helpers/keyactions.mjs';
 import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -35,7 +36,7 @@ const line = (page, slot) => review(page).locator(`.ui2-xfer-review-line[data-sl
 // startCopy opens Transfer, ticks only the given keys (none for all) and the
 // target, and presses Transfer in the dialog.
 async function startCopy(page, { slots = null, target = `${BR.host}|${BR.port}` } = {}) {
-  await page.locator('#presetTransferBtn').click();
+  await chooseKeyAction(page, 'presetTransferBtn');
   await expect(page.locator('#presetXferKeys')).toBeVisible();
   if (slots) {
     await page.locator('#presetXferKeys [data-xfer-keys="none"]').click();
@@ -104,19 +105,20 @@ test.describe('UI 2.0', () => {
       expect(Object.fromEntries(bedroom.map((p) => [p.slot, p.name]))).toEqual({
         1: PRESETS[0].name, 2: PRESETS[1].name, 3: PRESETS[2].name, 5: PRESETS[3].name,
       });
-      // The keyboard is back where the copy started.
-      await expect(page.locator('#presetTransferBtn')).toBeFocused();
+      // The keyboard is back where the copy started: the menu Transfer was
+      // chosen from.
+      await expect(page.locator('#keyActionsBtn')).toBeFocused();
       await expect(page.locator('#toast')).not.toHaveClass(/show/);
     });
 
-    test('3. Escape cancels: nothing is copied and the keyboard is back on Transfer', async ({ app, mock }) => {
+    test('3. Escape cancels: nothing is copied and the keyboard is back on the key actions menu', async ({ app, mock }) => {
       const { page } = app;
       await mock.resetCalls();
       await startCopy(page, { slots: CHOSEN });
       await expect(line(page, 1)).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(review(page)).toHaveCount(0);
-      await expect(page.locator('#presetTransferBtn')).toBeFocused();
+      await expect(page.locator('#keyActionsBtn')).toBeFocused();
       await expect(page.locator('#ui2XferStatus')).toHaveText(en('ui2.keyReview.cancelled'));
       expect(await mock.count('CopyPresetKeysAcrossBoxes')).toBe(0);
       expect(await mock.count('CopyPresetsAcrossBoxes')).toBe(0);
@@ -238,10 +240,13 @@ test.describe('UI 2.0', () => {
       await page.keyboard.press('Escape');
       await expect(review(page)).toHaveCount(0);
       await expect(page.locator('#presetTransferBtn')).toBeEnabled();
-      await expect(page.locator('#presetTransferBtn')).toBeFocused();
+      await expect(page.locator('#keyActionsBtn')).toBeFocused();
       await expect(page.locator('#ui2XferStatus')).toHaveText(en('ui2.keyReview.cancelled'));
       expect(await mock.count('CopyPresetKeysAcrossBoxes')).toBe(0);
-      // Transfer works again: the dialog opens on the next press.
+      // Transfer works again: Enter opens the menu on Transfer, and the next
+      // Enter opens its dialog.
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#presetTransferBtn')).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.locator('#presetXferKeys')).toBeVisible();
     });

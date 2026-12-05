@@ -29,7 +29,7 @@ const sectionOf = (html, id) => {
 
 describe('Help and info sections', () => {
   it('renders the sections in HELP_SECTIONS order, each labelled by its heading', () => {
-    expect(HELP_SECTIONS).toEqual(['getHelp', 'wishes', 'community', 'support', 'about']);
+    expect(HELP_SECTIONS).toEqual(['getHelp', 'keys', 'wishes', 'community', 'support', 'about']);
     const html = page();
     const order = [...html.matchAll(/<section class="hlp-sec" data-section="(\w+)" aria-labelledby="hlpHead-(\w+)">/g)];
     expect(order.map((m) => m[1])).toEqual(HELP_SECTIONS);
@@ -51,6 +51,29 @@ describe('Help and info sections', () => {
     // The pointer names the Speakers area as a link inside its sentence and
     // the speaker page's Maintenance tab by its own name.
     expect(sec).toMatch(/Help for one speaker is on its page in <button type="button" class="hlp-link" data-act="view" data-view="speakers">Speakers<\/button>, under &quot;Maintenance&quot;\./);
+  });
+
+  // Discussion #2272: the line over the keys on the Radio page was onboarding
+  // said on every visit. It lives here now: what the keys are, hold to save,
+  // right-click or Shift+Enter to change one, with Radio as a link.
+  it('says how the keys on the speaker work, with Radio as a link', () => {
+    const sec = sectionOf(page(), 'keys');
+    expect(sec).toContain('>The keys on your speaker</h3>');
+    expect(sec).toContain('The six buttons on top of the speaker are its keys. Each key keeps something to play, and a short press starts it. '
+      + '<button type="button" class="hlp-link" data-act="view" data-view="box">Radio</button> shows the same keys.');
+    expect(sec).toContain(escapeHtml(t('ui2.help.keysHold', { radio: 'Radio' })));
+    expect(sec).toContain(escapeHtml(t('ui2.help.keysEdit', { radio: 'Radio' })));
+    expect(sec).toContain('Shift+Enter');
+    expect(sec).toMatch(/right-click/);
+  });
+
+  it('keeps the keys section plain: no first-person plural, the German one says du', () => {
+    for (const k of ['ui2.help.keys', 'ui2.help.keysWhat', 'ui2.help.keysHold', 'ui2.help.keysEdit']) {
+      expect(bundles.en[k], k).not.toMatch(/\b(we|us|our)\b/i);
+      expect(bundles.de[k], k).not.toMatch(/\b(wir|uns|unser\w*)\b/i);
+      expect(bundles.de[k], k).not.toMatch(/\b(Sie|Ihr|Ihre|Ihren)\b/);
+    }
+    expect(bundles.de['ui2.help.keysHold']).toMatch(/\bHalte\b/);
   });
 
   it('offers the wishes without listing them', () => {
@@ -198,7 +221,7 @@ describe('Help and info strings', () => {
     const used = new Set([...fileSource('shell2/help/help.js').matchAll(/'((?:ui2|about|footer|banner|wishes|share|worldMap|setup|nav)\.[a-zA-Z.]+)'/g)].map((m) => m[1]));
     used.add('ui2.nav.help');
     for (const k of used) expect(bundles.en[k], k).toBeTruthy();
-    expect(HELP_KEYS.length).toBe(17);
+    expect(HELP_KEYS.length).toBe(21);
   });
 
   for (const [code, b] of Object.entries(bundles)) {

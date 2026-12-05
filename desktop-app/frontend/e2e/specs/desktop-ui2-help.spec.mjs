@@ -14,7 +14,7 @@ import { ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
-const SECTIONS = ['getHelp', 'wishes', 'community', 'support', 'about'];
+const SECTIONS = ['getHelp', 'keys', 'wishes', 'community', 'support', 'about'];
 const REPO = 'https://github.com/JRpersonal/streborn';
 const VOTE = `${REPO}/discussions/categories/ideas?discussions_q=category%3AIdeas+sort%3Atop`;
 
