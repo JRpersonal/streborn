@@ -293,6 +293,10 @@ func (a *App) SetOTARunning(running bool) { otaRunning.Store(running) }
 // moment is exactly how a speaker ends up on a new agent with no Spotify
 // engine, and that used to happen without a word.
 func (a *App) beforeClose(ctx context.Context) bool {
+	// Every way out passes here (the close button, and runtime.Quit before an
+	// update relaunch), so this is where the window size is kept (#2287).
+	// Harmless when the close is then refused.
+	a.rememberWindow(ctx)
 	if !otaRunning.Load() {
 		return false
 	}

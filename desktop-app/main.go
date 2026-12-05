@@ -72,6 +72,12 @@ func main() {
 	// resolves public names like st-reborn.de fine on all three platforms.
 	net.DefaultResolver.PreferGo = true
 
+	win := loadWindowState(windowStatePath())
+	winStart := options.Normal
+	if win.Maximised {
+		winStart = options.Maximised
+	}
+
 	// Create an instance of the app structure
 	app := NewApp()
 
@@ -92,10 +98,13 @@ func main() {
 		// independent pixels: a window that cannot be made smaller than the
 		// screen cannot be moved back onto it either. fitWindowToScreen in
 		// app.go is the second half of this, and pins the top edge.
-		Width:     1240,
-		Height:    740,
-		MinWidth:  1000,
-		MinHeight: 600,
+		// The size is the one the window had when it was last closed
+		// (windowsize.go, #2287), 1240 x 740 on a first start.
+		Width:            win.Width,
+		Height:           win.Height,
+		MinWidth:         minWindowW,
+		MinHeight:        minWindowH,
+		WindowStartState: winStart,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
