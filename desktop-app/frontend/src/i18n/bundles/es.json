@@ -1461,6 +1461,7 @@
   "setup.goBtnFactory": "Preparar memoria USB para altavoz nuevo",
   "setup.installWillTargetFactory": "Cuando el altavoz arranque con esta memoria conectada, STR lo conecta automáticamente a tu Wi-Fi y luego se instala.",
   "setup.step1Heading": "1. Elegir memoria USB",
+  "setup.pickStickFirst": "Primero haz clic en tu memoria USB en la lista de \"1. Elegir memoria USB\".",
   "setup.searchAgain": "Buscar de nuevo",
   "setup.searchingSticks": "Buscando memorias USB...",
   "setup.formatToggleLabel": "Formatear primero el USB (FAT32, borra los datos). Recomendado para USB nuevos.",

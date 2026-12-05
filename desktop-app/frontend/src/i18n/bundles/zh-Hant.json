@@ -1602,6 +1602,7 @@
   "setup.goBtnFactory": "為新喇叭準備 USB 隨身碟",
   "setup.installWillTargetFactory": "喇叭插著這支隨身碟開機後，STR 會自動把它連上你的 Wi-Fi，然後開始安裝。",
   "setup.step1Heading": "1. 選擇 USB 隨身碟",
+  "setup.pickStickFirst": "請先在「1. 選擇 USB 隨身碟」下方的清單中點選你的 USB 隨身碟。",
   "setup.searchAgain": "重新搜尋",
   "setup.searchingSticks": "正在搜尋 USB 隨身碟...",
   "setup.formatToggleLabel": "先格式化隨身碟（FAT32，會清除資料）。建議用於新的隨身碟。",

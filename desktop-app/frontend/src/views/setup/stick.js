@@ -211,7 +211,15 @@ async function updateDrivePanels() {
   if (!drive) {
     btn.disabled = true;
     btn.textContent = t('setup.goBtn');
-    upd.classList.add('hidden');
+    // Several drives and none picked yet (a Mac with a second external disk
+    // lists both): without a word here the button just sits there greyed out
+    // and reads as broken (#2096). Say which click is missing.
+    if (state.drives.length > 1) {
+      upd.innerHTML = `<b>${escapeHtml(t('setup.pickStickFirst'))}</b>`;
+      upd.classList.remove('hidden');
+    } else {
+      upd.classList.add('hidden');
+    }
     warn.classList.add('hidden');
     return;
   }

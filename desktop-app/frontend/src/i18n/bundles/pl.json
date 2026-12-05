@@ -1461,6 +1461,7 @@
   "setup.goBtnFactory": "Przygotuj pendrive USB dla nowego głośnika",
   "setup.installWillTargetFactory": "Gdy głośnik uruchomi się z włożonym pendrive'em, STR automatycznie podłączy go do Twojego Wi-Fi, a potem się zainstaluje.",
   "setup.step1Heading": "1. Wybierz pendrive USB",
+  "setup.pickStickFirst": "Najpierw kliknij swój pendrive na liście w sekcji „1. Wybierz pendrive USB”.",
   "setup.searchAgain": "Szukaj ponownie",
   "setup.searchingSticks": "Szukanie pendrive'ów USB...",
   "setup.formatToggleLabel": "Najpierw sformatuj nośnik (FAT32, kasuje dane). Zalecane dla nowych nośników.",

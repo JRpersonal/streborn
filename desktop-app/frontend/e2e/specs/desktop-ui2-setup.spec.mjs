@@ -139,6 +139,28 @@ test.describe('UI 2.0 setup wizard', () => {
     await expect(radio(page, '__factory')).toBeChecked();
   });
 
+  test('2b. with two drives and none picked, the stick step says which click is missing (#2096)', async ({ app, mock }) => {
+    const { page } = app;
+    await mock.set('ListDrives', { value: [
+      { path: '/Volumes/Backup', label: 'Backup', totalBytes: 500e9, freeBytes: 200e9, filesystem: 'APFS', removable: true, hasStick: false },
+      { path: '/Volumes/STICK', label: 'STICK', totalBytes: 16e9, freeBytes: 15e9, filesystem: 'FAT32', removable: true, hasStick: false },
+    ] });
+    await openWizard(page);
+    await radio(page, '__factory').check();
+    await foot(page, 'stick').click();
+    const install = page.locator('#w2PanelInstall');
+    await expect(install.locator('.drive-row')).toHaveCount(2);
+    await expect(install.locator('#setupGo')).toBeDisabled();
+    await expect(install.locator('#updateInfo')).toBeVisible();
+    await expect(install.locator('#updateInfo')).toContainText(en('setup.pickStickFirst'));
+    await install.locator('.drive-row').nth(1).click();
+    await expect(install.locator('#setupGo')).toBeEnabled();
+    await expect(install.locator('#updateInfo')).toBeHidden();
+    await foot(page, 'back').click();
+    await expect(title(page)).toHaveText(W('title.find'));
+    await expect(radio(page, '__factory')).toBeChecked();
+  });
+
   test('3. install, then Confirm: done only when the agent answers, and the speaker page opens', async ({ app, mock }) => {
     const { page } = app;
     await toInstall(page);

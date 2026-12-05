@@ -1602,6 +1602,7 @@
   "setup.goBtnFactory": "USB-Stick für neuen Lautsprecher vorbereiten",
   "setup.installWillTargetFactory": "Sobald der Lautsprecher mit diesem Stick startet, bringt STR ihn automatisch in dein WLAN und installiert dann.",
   "setup.step1Heading": "1. USB-Stick auswählen",
+  "setup.pickStickFirst": "Klick zuerst unter „1. USB-Stick auswählen“ auf deinen USB-Stick.",
   "setup.searchAgain": "Neu suchen",
   "setup.searchingSticks": "Suche nach USB-Sticks ...",
   "setup.formatToggleLabel": "Stick zuerst formatieren (FAT32, löscht Daten). Empfohlen für neue Sticks.",

@@ -1461,6 +1461,7 @@
   "setup.goBtnFactory": "新品スピーカー用にUSBメモリを準備",
   "setup.installWillTargetFactory": "このメモリを挿したままスピーカーが起動すると、STR が自動でスピーカーを Wi-Fi に接続し、その後インストールします。",
   "setup.step1Heading": "1. USBメモリを選ぶ",
+  "setup.pickStickFirst": "先に「1. USBメモリを選ぶ」の一覧でお使いのUSBメモリをクリックしてください。",
   "setup.searchAgain": "再検索",
   "setup.searchingSticks": "USBメモリを検索中...",
   "setup.formatToggleLabel": "先にUSBメモリーをフォーマット（FAT32、データは消去されます）。新しいメモリーに推奨。",

@@ -1461,6 +1461,7 @@
   "setup.goBtnFactory": "Paruošti USB atmintinę naujam garsiakalbiui",
   "setup.installWillTargetFactory": "Kai garsiakalbis pasileis su įkišta šia atmintine, STR automatiškai prijungs jį prie jūsų Wi-Fi ir tada įsidiegs.",
   "setup.step1Heading": "1. Pasirinkite USB atmintinę",
+  "setup.pickStickFirst": "Pirmiausia sąraše po „1. Pasirinkite USB atmintinę“ spustelėkite savo USB atmintinę.",
   "setup.searchAgain": "Ieškoti iš naujo",
   "setup.searchingSticks": "Ieškoma USB atmintinių...",
   "setup.formatToggleLabel": "Pirmiausia suformatuoti atmintinę (FAT32, ištrina duomenis). Rekomenduojama naujoms atmintinėms.",
