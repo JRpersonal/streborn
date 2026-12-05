@@ -1,4 +1,4 @@
-// The speaker's shape left of its name (src/speakericon.js) in all three
+// The speaker's shape (src/speakericon.js) in all three
 // places that list speakers: the classic picker, the UI 2.0 sidebar and the
 // multi-room cards (classic tab and UI 2.0 Speakers > Groups). A mixed fleet:
 // one speaker of each drawing and a stereo pair of two SoundTouch 10s, which
@@ -52,21 +52,30 @@ async function expectDecorative(page, scope) {
 test.describe('classic layout', () => {
   test.use({ ui2: false, scenario: SCENARIO });
 
-  test('the speaker picker draws each speaker\'s shape left of its name', async ({ app }) => {
+  test('the speaker picker draws each speaker shape in the bottom-right corner of its tile', async ({ app }) => {
     const { page } = app;
     for (const [b, kind] of SINGLES) {
       const tile = page.locator(`#boxSelect .box-btn[data-host="${b.host}"]`);
       await expect(tile.locator('.spk-icons')).toHaveCount(1);
       expect(await kindsOf(tile)).toEqual([kind]);
+      // In the tile's free bottom-right corner, not in front of the name.
+      const t = await tile.boundingBox();
+      const i = await tile.locator('.spk-icons').boundingBox();
+      const msg = JSON.stringify({ t, i });
+      expect(t.x + t.width - (i.x + i.width), `the shape is not at the right edge: ${msg}`).toBeLessThanOrEqual(12);
+      expect(t.y + t.height - (i.y + i.height), `the shape is not at the bottom: ${msg}`).toBeLessThanOrEqual(10);
+      const name = await tile.evaluate((el) => el.getBoundingClientRect().x);
+      expect(i.x, `the shape still stands in front of the name: ${msg}`).toBeGreaterThan(name + t.width / 2);
     }
     // The pair's halves are two tiles in the pair's frame, one drawing each.
     for (const half of [BED_L, BED_R]) {
       expect(await kindsOf(page.locator(`#boxSelect .box-btn[data-host="${half.host}"]`))).toEqual(['st10']);
     }
     await expectDecorative(page, '#boxSelect');
+    if (process.env.E2E_SHOTS) await page.locator('#boxSelect').screenshot({ path: `${process.env.E2E_SHOTS}/classic-speaker-icons-tiles.png` });
   });
 
-  test('the multi-room cards draw the shape, the pair\'s card both halves', async ({ app }) => {
+  test('the multi-room cards draw the shape bottom right, the pair\'s card both halves', async ({ app }) => {
     const { page } = app;
     await page.locator('.tab-btn[data-view="multiroom"]').click();
     await expect(page.locator('#view-multiroom .zone-card').first()).toBeVisible();
@@ -77,6 +86,7 @@ test.describe('classic layout', () => {
     await expect(pairCard).toHaveCount(1);
     expect(await kindsOf(pairCard.locator('.zone-card-name'))).toEqual(['st10', 'st10']);
     await expectDecorative(page, '#view-multiroom .zone-cards');
+    if (process.env.E2E_SHOTS) await page.locator('#view-multiroom .zone-cards').screenshot({ path: `${process.env.E2E_SHOTS}/classic-speaker-icons-groups.png` });
   });
 });
 
