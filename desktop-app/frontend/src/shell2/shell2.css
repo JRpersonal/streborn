@@ -1336,7 +1336,7 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
 @supports (grid-template-columns: subgrid) {
   html.ui2 .ui2-now-row {
     display: grid;
-    grid-template-columns: auto auto auto minmax(0, max-content) fit-content(40%) minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, auto)) minmax(min-content, max-content) fit-content(40%) minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-items: center;
     gap: 0;
@@ -1354,7 +1354,10 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
   html.ui2 .ui2-player .status-main { display: contents; }
   /* The title, or the one muted word when nothing plays: the whole first line. */
   html.ui2 .ui2-player .status-main > :not(small) { grid-row: 1; grid-column: 1 / -1; }
-  html.ui2 .ui2-player .status-main > small { grid-row: 2; }
+  /* A word gives way to an ellipsis before the time does: the time's column
+     never shrinks under its own width, so the link beside it can no longer
+     land on top of it (#1587, the smallest window). */
+  html.ui2 .ui2-player .status-main > small { grid-row: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* The first thing on the second line keeps a little room from the
      play-state edge, as the title's glyph does above it. */
   html.ui2 .ui2-player .status-main > :not(small) + small { margin-left: var(--u-space-1); }
@@ -1371,6 +1374,27 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
     min-width: var(--u-target);
     max-width: none;
     margin-inline-start: var(--u-space-2);
+  }
+}
+
+/* The zone of what plays measures itself: in the smallest window it is about
+   250px wide, and "playing", the key, the bitrate, the time with its bar and
+   the link to the source do not all fit on one line there (#1587). The
+   bitrate goes first, then, where a song with a length needs the room for its bar, the word
+   "playing", which the title's play glyph and the green edge already say (a
+   paused or buffering speaker keeps its word), and the time's bar gets
+   shorter. */
+html.ui2 .ui2-player-now { container: ui2np / inline-size; }
+@container ui2np (width < 380px) {
+  html.ui2 .ui2-player .status-main > small.now-bitrate { display: none; }
+  html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > .now + small:not(.now-key, .now-bitrate) { display: none; }
+  html.ui2 .ui2-player .track-progress .track-bar { flex-basis: 56px; width: 56px; }
+  /* The link's words give way before the key's: it takes what the line
+     leaves, never less than its arrow and 40px target. */
+  @supports (grid-template-columns: subgrid) {
+    html.ui2 .ui2-now-row {
+      grid-template-columns: repeat(3, minmax(0, auto)) minmax(min-content, max-content) minmax(var(--u-target), 1fr) 0;
+    }
   }
 }
 
