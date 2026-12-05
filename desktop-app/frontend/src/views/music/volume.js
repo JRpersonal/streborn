@@ -20,6 +20,7 @@ import { WHEEL_END, WHEEL_MIN_STEP_MS, WHEEL_START, steppedValue } from '../../s
 import { $ } from '../../utils.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
 import { throttledSetVolume } from '../settings.js';
+import { stepNeedsFreshRead } from './volumestep.js';
 
 // Volume slider in the music tab. Uses SetBoxVolume, debounced so a
 // drag does not fire a hundred API calls.
@@ -35,6 +36,15 @@ export let musicVolValEl = null;
 // (a single speaker, a member of an ordinary multiroom group) keeps the slider
 // moving the selected speaker alone; a group has its own panel for the rest.
 const pairVol = createPairVolume();
+
+// musicVolSyncedAt is when the slider last matched the speaker: a read of its
+// level, or a level this slider sent itself. A +/- step or a wheel notch
+// starts from the slider's number, and with the speaker's level moving under
+// a stale number the step sends a level far off the one playing (#2181: a
+// preset out of standby played at the start volume 25, the slider still showed
+// 60 from before standby, and one press of "-" sent 59). stepVolume reads the
+// level first when this is too old (volumestep.js).
+let musicVolSyncedAt = 0;
 // Per-speaker throttle: the shared throttledSetVolume holds one pending call,
 // and two halves fed through it in turn would lose one half's level.
 export const pairSetVolume = makePerHostThrottle(SetBoxVolume);
@@ -72,6 +82,7 @@ function renderVolumeScope(target = currentPairTarget()) {
 // baseline the last read captured, so their balance stays as the user set it.
 function sendMusicVolume(box, pct) {
   state.desiredVolume = pct;
+  musicVolSyncedAt = Date.now();
   const target = currentPairTarget();
   if (target) {
     const levels = pairLevelsFor(pairVol, target.key, target.halves.map(b => b.host), pct);
@@ -209,6 +220,7 @@ export async function syncMusicTabVolumeFromBox() {
     if (state.musicVolBusy || Date.now() < (state.musicVolUntil || 0)) return;
     const vol = musicVolumeLevel(r);
     if (typeof vol !== 'number') return;
+    musicVolSyncedAt = Date.now();
     const current = parseInt(musicVolEl.value, 10);
     if (current !== vol) {
       musicVolEl.value = String(vol);
@@ -231,6 +243,7 @@ export async function loadMusicTabVolume() {
     // touch would send it there (a sudden loud jump).
     if (!sameBoxIdentity(state.currentBox, box)) return;
     const vol = musicVolumeLevel(r) || 0;
+    musicVolSyncedAt = Date.now();
     musicVolEl.value = String(vol);
     if (musicVolValEl) musicVolValEl.textContent = String(vol);
     if (data) renderMuteState(data.volume && data.volume.muted);
@@ -331,9 +344,37 @@ export function mountVolume() {
     // snap the thumb back before the box has applied the change. The step itself
     // is sliderwheel.js steppedValue, the one UI 2.0's wheel uses on every
     // slider, so both layouts clamp and round a step the same way.
-    const stepVolume = (delta) => {
+    //
+    // A slider number older than a few seconds is read from the speaker first
+    // (musicVolSyncedAt). Notches that arrive during that read are added up and
+    // go out as one step from the fresh level.
+    let stepPending = 0;
+    let stepReading = false;
+    const stepVolume = async (delta) => {
       const box = state.currentBox;
       if (!box) return;
+      if (stepReading) {
+        stepPending += delta;
+        return;
+      }
+      if (stepNeedsFreshRead(Date.now(), musicVolSyncedAt)) {
+        stepReading = true;
+        stepPending = delta;
+        try {
+          const r = await readMusicVolume(box);
+          const vol = sameBoxIdentity(state.currentBox, box) ? musicVolumeLevel(r) : null;
+          if (typeof vol === 'number') {
+            musicVolEl.value = String(vol);
+            if (musicVolValEl) musicVolValEl.textContent = String(vol);
+            musicVolSyncedAt = Date.now();
+          }
+        } catch {} finally {
+          stepReading = false;
+        }
+        delta = stepPending;
+        stepPending = 0;
+        if (!delta || !sameBoxIdentity(state.currentBox, box)) return;
+      }
       const cur = parseInt(musicVolEl.value, 10) || 0;
       const next = steppedValue(musicVolEl, delta);
       if (next === cur) return;

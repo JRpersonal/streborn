@@ -445,13 +445,23 @@ func (s *Server) restoreAfterNewPlay(in wakeLevelInputs, resumed nowPlayingSnaps
 		}
 		time.Sleep(t.poll)
 	}
-	vol, from := s.wakeRestoreTarget(in, s.newPlayLevel.powerOnLevel())
+	powerOn := s.newPlayLevel.powerOnLevel()
+	vol, from := s.wakeRestoreTarget(in, powerOn)
 	ctx, cancel := quietWakeStepCtx()
 	defer cancel()
+	firmware := powerOn
+	if firmware == 0 {
+		firmware = in.remembered
+	}
 	if v, err := s.ownVolume(ctx); err == nil && v.Actual != 0 {
-		s.noteAwakeLevel(v.Actual)
-		s.logger.Info("wake: the level was changed during the new play, leaving it", "vol", v.Actual, "restoreTo", vol)
-		return
+		if !s.speakerPutOwnLevelBack(in, powerOn, v.Actual, vol) {
+			s.noteAwakeLevel(v.Actual)
+			s.logger.Info("wake: the level was changed during the new play, leaving it", "vol", v.Actual, "restoreTo", vol)
+			return
+		}
+		s.logger.Info("wake: the speaker put its own level back before the restore, setting the start volume",
+			"speakerLevel", v.Actual, "vol", vol)
+		firmware = v.Actual
 	}
 	// The station's learned offset rides on this one write, when the level
 	// put back is the one from before standby (stationvolume.go).
@@ -462,12 +472,32 @@ func (s *Server) restoreAfterNewPlay(in wakeLevelInputs, resumed nowPlayingSnaps
 	}
 	stationLevelSet()
 	s.noteAwakeLevel(vol)
-	firmware := s.newPlayLevel.powerOnLevel()
-	if firmware == 0 {
-		firmware = in.remembered
-	}
 	s.newPlayLevel.armEcho(vol, firmware, t.echo)
 	s.logger.Info("wake: level restored after the new play", "vol", vol, "from", from)
+}
+
+// speakerPutOwnLevelBack reports whether level, found on the speaker before
+// the restore, is the speaker's own level coming back rather than a person's
+// change, for a play whose restore puts back the start volume. Some speakers
+// bring their own level back once the station starts, and with a station that
+// takes long enough that happens BEFORE the restore, not after it (armEcho
+// covers after): a SoundTouch 20 (sm2) muted at 42.3 jumped from 0 to 50 at
+// 45.5, its level from before standby, and the restore at 46.9 took that for
+// the user's and left it, so the start volume 25 never came (#2181, bundle of
+// 2026-12-05 10:53). A volume key moves from 0 in steps and never lands on
+// one of these levels in one go.
+//
+// Only for the start volume: without one the restore puts back the level from
+// before standby, and a level the speaker shows instead (one the user set in
+// the app while it slept, say) stays as it always did.
+func (s *Server) speakerPutOwnLevelBack(in wakeLevelInputs, powerOn, level, vol int) bool {
+	if !in.forPlay || level == vol {
+		return false
+	}
+	if _, set := s.startVolume(); !set {
+		return false
+	}
+	return level == powerOn || level == in.remembered || level == in.standby
 }
 
 // restoreOverEcho sets the restored level again after the speaker put its

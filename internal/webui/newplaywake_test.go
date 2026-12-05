@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -338,5 +340,49 @@ func TestNewPlayWakeEchoWatchEnds(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if got := countWrites(box, 30); got != 1 {
 		t.Fatalf("30 written %d times after the watch ended (writes %v)", got, box.levelWrites())
+	}
+}
+
+// startVolumeWake runs a muted wake for a new play with a start volume of 25 on
+// a speaker whose level before standby was 50, and returns before the play is
+// handed over, so a test can move the level in the gap.
+func startVolumeWake(t *testing.T) (*Server, *fakeWakingBox, func(bool)) {
+	t.Helper()
+	box := &fakeWakingBox{level: 50}
+	s := newWakingServer(t, box)
+	s.startVolumePath = filepath.Join(t.TempDir(), "start-volume")
+	if err := os.WriteFile(s.startVolumePath, []byte("25"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.newPlayRestoreT = &newPlayRestoreTiming{wait: 50 * time.Millisecond, poll: 5 * time.Millisecond, echo: 2 * time.Second}
+	s.noteAwakeLevel(50)
+	playSent := s.ensureBoxReadyForNewPlay(context.Background(), nowPlayingSnapshot{Source: "STANDBY"}, radioTarget)
+	return s, box, playSent
+}
+
+// #2181, bundle of 2026-12-05 10:53: a SoundTouch 20 put its level from before
+// standby (50) back BEFORE the restore, while the station still connected, and
+// the restore took it for the user's and left it. With a start volume the
+// restore sets the start volume over it.
+func TestNewPlayWakeSetsTheStartVolumeOverTheSpeakersOwnLevel(t *testing.T) {
+	t.Parallel()
+	_, box, playSent := startVolumeWake(t)
+	box.setLevel(50)
+	playSent(true)
+	waitForLevel(t, box, 25)
+}
+
+// A level a person set in the gap is still theirs, start volume or not.
+func TestNewPlayWakeLeavesAPersonsLevelWithAStartVolume(t *testing.T) {
+	t.Parallel()
+	_, box, playSent := startVolumeWake(t)
+	box.setLevel(12)
+	playSent(true)
+	time.Sleep(300 * time.Millisecond)
+	box.mu.Lock()
+	lvl := box.level
+	box.mu.Unlock()
+	if lvl != 12 {
+		t.Fatalf("level %d, the person's 12 was overwritten", lvl)
 	}
 }
