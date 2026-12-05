@@ -13,19 +13,30 @@
 // neighbour on screen, not by index. Returns the new store and whether it
 // changed.
 export function moveFav(store, shown, i, dir, favId) {
+  if (dir !== -1 && dir !== 1) return { kept: Array.isArray(store) ? store.slice() : [], changed: false };
+  return moveFavTo(store, shown, i, i + dir, favId);
+}
+
+// moveFavTo moves the entry shown at index from of the list on screen to the
+// place of the entry shown at index to (a drag of the row's handle, discussion
+// #2278): right before that entry when it goes up, right after it when it
+// goes down, so on screen it ends up at index to. Like moveFav it works on the
+// stored list, which can hold entries the screen filters out. Returns the new
+// store and whether it changed.
+export function moveFavTo(store, shown, from, to, favId) {
   const arr = Array.isArray(store) ? store.slice() : [];
   const list = Array.isArray(shown) ? shown : [];
-  const me = list[i];
-  const other = list[i + dir];
-  if (!me || !other || (dir !== -1 && dir !== 1)) return { kept: arr, changed: false };
+  const me = list[from];
+  const other = list[to];
+  if (!me || !other || from === to) return { kept: arr, changed: false };
   const id = favId(me);
   const otherId = favId(other);
-  const from = arr.findIndex((s) => favId(s) === id);
-  if (from < 0 || id === otherId) return { kept: arr, changed: false };
-  const [item] = arr.splice(from, 1);
+  const at0 = arr.findIndex((s) => favId(s) === id);
+  if (at0 < 0 || id === otherId) return { kept: arr, changed: false };
+  const [item] = arr.splice(at0, 1);
   const at = arr.findIndex((s) => favId(s) === otherId);
   if (at < 0) return { kept: store, changed: false };
-  arr.splice(dir < 0 ? at : at + 1, 0, item);
+  arr.splice(to < from ? at : at + 1, 0, item);
   return { kept: arr, changed: true };
 }
 

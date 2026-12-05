@@ -404,7 +404,39 @@ html.ui2 .ui2-st-btn { border: 1px solid var(--u-raised-edge); font-size: var(--
 html.ui2 .ui2-st-btn:hover { background: var(--u-surface); }
 html.ui2 .ui2-st-fav.is-fav { color: var(--u-warn); }
 html.ui2 .ui2-st-btn-gap { flex: 0 0 var(--u-target); width: var(--u-target); }
-html.ui2 .ui2-st-move[aria-disabled="true"] { opacity: .35; cursor: default; }
+/* A favourite's drag handle (discussion #2278): six dots left of the logo, in
+   the muted text colour (4.5:1), a 24px wide target as tall as the row's
+   buttons. It takes no touch scrolling, so a finger drags the row. */
+html.ui2 .ui2-st-grip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-height: var(--u-target);
+  margin-inline-end: calc(-1 * var(--u-space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--u-radius);
+  background: transparent;
+  color: var(--u-muted);
+  cursor: grab;
+  touch-action: none;
+}
+html.ui2 .ui2-st-grip:hover { background: var(--u-raised); color: var(--u-text); }
+/* While a row is carried: it floats over the others, and a line in the
+   accent colour shows where it will land. */
+html.ui2 #searchResults.is-reordering { user-select: none; }
+html.ui2 #searchResults.is-reordering,
+html.ui2 #searchResults.is-reordering .ui2-st-grip { cursor: grabbing; }
+html.ui2 .ui2-st.is-dragging {
+  position: relative;
+  z-index: 2;
+  background: var(--u-surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+}
+html.ui2 .ui2-st.is-drop-before { box-shadow: inset 0 3px 0 var(--u-accent); }
+html.ui2 .ui2-st.is-drop-after { box-shadow: inset 0 -3px 0 var(--u-accent); }
 html.ui2 .ui2-st.is-open .ui2-st-more { background: var(--u-selected); }
 html.ui2 .ui2-st-details {
   margin: 0 var(--u-space-1) var(--u-space-3);
