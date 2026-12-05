@@ -1388,7 +1388,7 @@ html.ui2 .ui2-player-now { container: ui2np / inline-size; }
 @container ui2np (width < 380px) {
   html.ui2 .ui2-player .status-main > small.now-bitrate { display: none; }
   html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > .now + small:not(.now-key, .now-bitrate) { display: none; }
-  html.ui2 .ui2-player .track-progress .track-bar { flex-basis: 56px; width: 56px; }
+  html.ui2 .ui2-player .track-progress .track-bar { flex-basis: 40px; width: 40px; }
   /* The link's words give way before the key's: it takes what the line
      leaves, never less than its arrow and 40px target. */
   @supports (grid-template-columns: subgrid) {
