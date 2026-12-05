@@ -81,8 +81,27 @@ type credRejectState struct {
 // retry warnings before it also carry "badcredentials", but only the fatal exit
 // names the stored credential, and only that one is a verdict on it (a refused
 // zeroconf tap does not touch the saved login).
+//
+// Spotify refuses a saved login in two places, and the engine words the exit
+// differently for each. The access point says BadCredentials, which the exit
+// attributes to the stored credentials. Login5, the second step, can refuse a
+// login the access point still took, and then the exit reads
+//
+//	daemon exited with error ... failed authenticating with login5: INVALID_CREDENTIALS
+//
+// with no mention of the stored credentials. Only the startup path, which logs
+// in with the saved login, ends the daemon that way; a refused zeroconf tap is
+// handled inside the running engine. Missing that second wording kept a
+// discussion #2228 ST10 pair master in the crash loop this file exists to end:
+// 30 starts in 25 minutes, a minute of backoff between them, and the speaker
+// absent from the Spotify app's device list the whole time.
 func isStoredCredentialRejection(lc string) bool {
-	return strings.Contains(lc, "badcredentials") && strings.Contains(lc, "stored credentials")
+	if strings.Contains(lc, "badcredentials") && strings.Contains(lc, "stored credentials") {
+		return true
+	}
+	return strings.Contains(lc, "daemon exited with error") &&
+		strings.Contains(lc, "login5") &&
+		strings.Contains(lc, "invalid_credentials")
 }
 
 // noteCredentialLine latches a stored-credential refusal for the current run.

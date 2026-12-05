@@ -953,6 +953,12 @@ func (m *Manager) SessionActive(ctx context.Context) bool {
 // recover is a credential invalidated by a takeover (Spotify's single-session
 // rule); there it returns false and the caller shows the tap-once hint instead of
 // looping restarts.
+// ensureSessionWait bounds how long a recall waits for the restarted engine to
+// log in. An ST10 took 3.6 s from launch to a Login5 session in the #2228
+// bundle; one access point retry adds a few seconds, so 15 s leaves room
+// without holding a press that cannot work for long.
+const ensureSessionWait = 15 * time.Second
+
 func (m *Manager) ensureSession(ctx context.Context) bool {
 	if m.SessionActive(ctx) {
 		return true
@@ -963,13 +969,10 @@ func (m *Manager) ensureSession(ctx context.Context) bool {
 		return false
 	}
 	m.logger.Warn("spotify: persisted credential present but no live session; restarting go-librespot to re-auth before recall")
-	m.mu.Lock()
-	restart := m.runCancel
-	m.mu.Unlock()
-	if restart != nil {
-		restart() // supervise loop relaunches go-librespot, which reloads the credential
-	}
-	deadline := time.Now().Add(10 * time.Second)
+	// Restarts a running engine, and starts one the supervise loop is holding
+	// in a crash backoff; it then reloads the credential.
+	m.RestartEngineNow()
+	deadline := time.Now().Add(ensureSessionWait)
 	for time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
