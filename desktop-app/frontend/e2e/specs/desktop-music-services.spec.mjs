@@ -34,7 +34,7 @@ const OWN = {
   msSpotify: ['#spotifySyncBtn', '#spotifyQualityList', '#spotifyUpdateLink', '#spotifyPresetsTwice', '#spotifyIssueLink'],
   msDeezer: ['#deezerCard', '#deezerSupportVote', '#deezerRefresh'],
   usServicesSection: ['#usServicesBody', '[data-usdisconnect="pandora"]', '#usUser-iheart', '#usPass-iheart'],
-  msSiriusxm: ['#siriusxmVoteLink'],
+  msSiriusxm: ['#siriusxmVoteLink', '#siriusxmServerURL', '#siriusxmServerSave'],
 };
 
 async function openView(page, ui2) {
@@ -105,8 +105,11 @@ for (const ui2 of [false, true]) {
     test('2. SiriusXM says why it is missing and where to vote', async ({ app, mock }) => {
       const { page } = app;
       await openView(page, ui2);
-      await expect(page.locator('#msSiriusxm .ms-note')).toContainText(en('musicServices.siriusxm.why'));
-      await expect(page.locator('#msSiriusxm input, #msSiriusxm form, #msSiriusxm button')).toHaveCount(0);
+      await expect(page.locator('#msSiriusxm > .ms-note')).toContainText(en('musicServices.siriusxm.why'));
+      // The only field is the address of an own SiriusXM server
+      // (desktop-siriusxm-server.spec.mjs); nothing to sign in to.
+      await expect(page.locator('#msSiriusxm input')).toHaveCount(1);
+      await expect(page.locator('#msSiriusxm input[type="password"], #msSiriusxm form')).toHaveCount(0);
       await page.locator('#siriusxmVoteLink').click();
       await expect.poll(async () => (await mock.calls('runtime.BrowserOpenURL')).map((c) => c.args[0]))
         .toContain('https://github.com/JRpersonal/streborn/discussions/997');

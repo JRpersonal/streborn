@@ -410,11 +410,14 @@ test.describe('UI 2.0 Radio', () => {
   });
 
   test.describe('nothing disappears', () => {
-    test('14. stream source, filters, transfer, refresh and the player stay reachable', async ({ app }) => {
+    test('14. filters, transfer, refresh and the player stay reachable', async ({ app }) => {
       const { page } = app;
-      // The filters sit in their disclosure, one click away.
+      // The filters sit in their disclosure, one click away. The SiriusXM
+      // fold shows only once its server is set up in Music services
+      // (desktop-siriusxm-server.spec.mjs).
       await page.locator('#ui2Filters > summary').click();
-      for (const sel of ['#streamSourceDetails', '#searchCountry', '#searchOnlyBose', '#genreChips', '#keyActionsBtn', '#refreshBtn', '#addStationBox', '#ui2Player #pauseBtn']) {
+      await expect(page.locator('#streamSourceDetails')).toBeHidden();
+      for (const sel of ['#searchCountry', '#searchOnlyBose', '#genreChips', '#keyActionsBtn', '#refreshBtn', '#addStationBox', '#ui2Player #pauseBtn']) {
         await expect(page.locator(sel), sel).toBeVisible();
       }
       // Transfer and Print stickers are one click away too, in the menu by

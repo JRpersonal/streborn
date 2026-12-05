@@ -8,6 +8,7 @@ import { escapeAttr, escapeHtml } from '../../utils.js';
 import { POWER_ICON } from '../../glyphs.js';
 import { stickerButtonHTML, stickerHintHTML } from '../../stickers/dialog.js';
 import { keyActionsMenuHTML } from './keysmenu.js';
+import { streamSourcePanelMarkup } from '../streamsource.js';
 
 // ---------- Box steuern View ----------
 
@@ -72,10 +73,7 @@ export function musicViewMarkup() {
     ${stickerHintHTML()}
     <div class="search">
       <h3>${escapeHtml(t('search.heading'))} <small>(${escapeHtml(t('search.headingSub'))})</small></h3>
-      <details class="stream-source-embed" id="streamSourceDetails">
-        <summary>${escapeHtml(t('streamSource.title'))}</summary>
-        <div id="streamSourceInline"></div>
-      </details>
+      ${streamSourcePanelMarkup()}
       <div class="search-input-row">
         <input type="text" id="searchQ" placeholder="${escapeAttr(t('search.placeholder'))}" />
         <button class="btn" id="searchBtn">${escapeHtml(t('search.btn'))}</button>

@@ -23,6 +23,13 @@ export const MUSIC_SERVICES = Object.freeze([
 // plays it today).
 export const SIRIUSXM_VOTE_URL = 'https://github.com/JRpersonal/streborn/discussions/997';
 
+// siriusxmStateKey is the SiriusXM heading's line (an i18n key): not
+// available, unless the owner set up a SiriusXM server in their network
+// (views/streamsource.js), whose stations the radio search then browses.
+export function siriusxmStateKey(serverURL) {
+  return serverURL ? 'musicServices.siriusxm.stateServer' : 'musicServices.siriusxm.state';
+}
+
 // speakerLabel is the selected speaker as the headings name it.
 export function speakerLabel(box) {
   return (box && (box.name || box.friendlyName || box.host)) || '';

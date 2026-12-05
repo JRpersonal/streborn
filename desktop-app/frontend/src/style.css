@@ -1436,7 +1436,19 @@ html.app-background.ui2 #view-library .lib2-track.is-now .lib2-icon::after { ani
 .stream-source-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--c-border); }
 .stream-source-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stream-source-error { margin: 0; color: var(--c-pill-alpha); font-size: 13px; }
+.stream-source-error + .btn { margin-top: 10px; }
+/* The saved address and the way back to where it is set up. */
+.stream-source-where { margin: 0; color: var(--c-text-2); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.stream-source-url { margin-inline-end: 6px; }
 @media (max-width: 520px) { .stream-source-connect { flex-direction: column; } .stream-source-connect .btn { width: 100%; } }
+/* Music services, SiriusXM: the address of a SiriusXM server in the home
+   network (streamsource.js). Saving tells in the line under the field. */
+.ms-server .ms-server-label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 600; }
+.ms-server > p.muted { margin: 9px 0 0; padding: 0; font-size: 12px; line-height: 1.45; }
+.ms-server .ms-server-msg { margin: 8px 0 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.ms-server .ms-server-msg:empty { display: none; }
+.ms-server .ms-server-msg[data-kind="error"] { color: var(--c-pill-alpha); }
+.ms-server .ms-server-msg[data-kind="ok"] { color: var(--c-text); font-weight: 600; }
 
 /* ---------- Wishes tab (votable feature wishes) ---------- */
 .wishes {
