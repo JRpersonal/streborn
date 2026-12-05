@@ -454,6 +454,7 @@ initStreamSourceView({
     codec: '',
     bitrate: 0,
   }, { streamSource: true }),
+  switchView,
 });
 initWishesView();
 // Music view deps: the shell helpers the Music modules call (see

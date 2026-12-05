@@ -7,7 +7,8 @@
 // how-to texts are folded, "Play from Spotify" open while the selected speaker
 // has no Spotify login),
 // Deezer (deezercard.js), Pandora & iHeartRadio (usservicescard.js) and
-// SiriusXM (not available, why, and where to vote). Each section opens with
+// SiriusXM (not available, why, where to vote, and the address of a SiriusXM
+// server in the home network, streamsource.js). Each section opens with
 // the service's name and one line that says where it stands on the selected
 // speaker (musicservices.js); everything below that line belongs to that
 // service only. switchView is injected so the "update" link can jump to the
@@ -27,7 +28,8 @@ import { pairOfBox, pairMasterBox } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { deezerCardMarkup, renderDeezerCard } from './deezercard.js';
 import { fillUSServices, usServicesCardMarkup } from './usservicescard.js';
-import { SIRIUSXM_VOTE_URL, noSpeakerLine, spotifyPlayOpen, spotifyStateLine } from './musicservices.js';
+import { SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, spotifyPlayOpen, spotifyStateLine } from './musicservices.js';
+import { savedBaseURL, streamServerSetupMarkup, wireStreamServerSetup } from './streamsource.js';
 
 let deps = { switchView: () => {}, strBoxes: () => [] };
 export function initSpotifyView(d) {
@@ -142,9 +144,10 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
       <section class="ms-service" id="msSiriusxm" aria-labelledby="msSiriusxmTitle">
         <header class="ms-head">
           <h3 class="ms-title" id="msSiriusxmTitle">SiriusXM</h3>
-          <p class="ms-state">${escapeHtml(t('musicServices.siriusxm.state'))}</p>
+          <p class="ms-state" id="msSiriusxmState">${escapeHtml(t(siriusxmStateKey(savedBaseURL())))}</p>
         </header>
         <p class="ms-note">${escapeHtml(t('musicServices.siriusxm.why'))} <a href="#" id="siriusxmVoteLink">${escapeHtml(t('musicServices.siriusxm.vote'))}</a></p>
+        ${streamServerSetupMarkup()}
       </section>
     </div>
   `;
@@ -200,6 +203,7 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
     e.preventDefault();
     try { BrowserOpenURL(SIRIUSXM_VOTE_URL); } catch {}
   };
+  wireStreamServerSetup();
   refreshQualityList();
   if (shell2Mounted()) renderSpotifyUi2(ui2Deps());
   syncButtonUi2();

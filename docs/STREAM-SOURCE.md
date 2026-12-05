@@ -4,10 +4,25 @@ STR can browse stations from a stream server running on the local network. The
 server owns its authentication and provider-specific setup. STR reads the
 station list and sends the selected station's playable URL to the speaker.
 
-Open **Listen to music** and expand **Stream source**. Enter the server's LAN
-address, for example `http://192.0.2.10:8765`. Use the server computer's LAN
-address rather than `localhost` or `127.0.0.1`: the speaker fetches the audio
-directly, so loopback addresses would refer to the speaker itself.
+The only server that speaks this contract today is the
+[SiriusXM LAN Sidecar](https://github.com/sqhswm9pbb-rgb/SiriusXM-Sidecar), so
+the app presents it as SiriusXM. Its API has no name or info endpoint
+(`/api/health` answers only `{"status":"ok"}`), so the name comes from the app.
+
+Set up the address in **Music services**, in the **SiriusXM** section: enter
+the server's LAN address, for example `http://192.0.2.10:8765`, and press
+**Save and check**. The app saves it only once the server answers with its
+station list (in `localStorage` under `str.streamSourceBaseURL`, the key the
+earlier "Stream source" panel used, so an address saved there carries over).
+Use the server computer's LAN address rather than `localhost` or `127.0.0.1`:
+the speaker fetches the audio directly, so loopback addresses would refer to
+the speaker itself.
+
+Once an address is saved, the radio search (**Listen to music**, or **Radio**
+in UI 2.0) shows a fold named **SiriusXM (server in your network)** that lists
+the server's stations and plays them on the selected speaker. Without a saved
+address the fold is not shown. Removing the address in Music services hides it
+again at once.
 
 ## API contract
 

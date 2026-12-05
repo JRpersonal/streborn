@@ -8,7 +8,7 @@ import { clearForAliveServer, MEDIA_SERVER_ALIVE_EVENT } from '../../serveralive
 import { renderPresets } from './presettiles.js';
 import { state } from '../../state.js';
 import { $, clearNoticeDismissal, showError } from '../../utils.js';
-import { renderStreamSource } from '../streamsource.js';
+import { streamSourceOpened } from '../streamsource.js';
 import { deps } from './deps.js';
 import { action, mountTrackSeek, queueAction, refreshQueue, renderNowPlayingBar, spotifyPlayModeAction, spotifyPlayModesOn } from './nowplaying.js';
 
@@ -39,9 +39,9 @@ export function mountWiring() {
     });
   } catch { /* no Wails runtime (tests, plain browser): nothing to hear */ }
 
-  $('streamSourceDetails').addEventListener('toggle', () => {
-    if ($('streamSourceDetails').open) renderStreamSource();
-  });
+  // The SiriusXM server's stations, read when the fold opens (shown only
+  // once an address is set up in Music services, streamsource.js).
+  $('streamSourceDetails').addEventListener('toggle', streamSourceOpened);
 
   // The refresh button also re-asks whether a newer app exists, and forgets any
   // earlier dismissal while doing so. Until now the app version was only checked

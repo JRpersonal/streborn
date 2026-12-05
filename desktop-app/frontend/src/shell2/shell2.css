@@ -1582,6 +1582,13 @@ html.ui2 #view-spotify .ms-state,
 html.ui2 #view-spotify .ms-note { color: var(--u-muted); font-size: var(--u-fs-md); }
 html.ui2 #view-spotify .ms-service > .spotify-lead { margin: 0; }
 html.ui2 #view-spotify .ms-service > .sp2 { margin: 0; }
+/* SiriusXM: the server address field, every field and button at least 40px
+   high, the line under it in the preview's colours. */
+html.ui2 #view-spotify .ms-server .btn,
+html.ui2 #view-spotify .ms-server input { min-height: var(--u-target); }
+html.ui2 #view-spotify .ms-server .ms-server-msg { color: var(--u-text); font-size: var(--u-fs-md); }
+html.ui2 #view-spotify .ms-server .ms-server-msg[data-kind="error"] { color: var(--u-danger); }
+html.ui2 #view-spotify .ms-server :focus-visible { outline: var(--u-focus-ring); outline-offset: var(--u-focus-offset); }
 html.ui2 #view-spotify .ms-fold > summary::before { border-left-color: var(--u-muted); }
 html.ui2 #view-spotify .ms-fold > summary:focus-visible { outline: var(--u-focus-ring); }
 /* The Pandora & iHeartRadio card keeps the look it had on the speaker's page
