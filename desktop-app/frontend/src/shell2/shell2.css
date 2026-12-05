@@ -698,15 +698,25 @@ html.ui2 .ui2-spk-row.is-current .ui2-spk-pick::before {
    they do not: a name is never cut to a few letters for a pill. The basis is
    the name's own width, so the line breaks before the name shrinks: a 6em
    basis let the pill keep the line and cut the name once a playing row's
-   Play/Pause took its width (sessionplay.js). Only a name longer than the
-   whole row is cut, with an ellipsis. */
+   Play/Pause took its width (sessionplay.js). A name longer than the whole
+   row wraps onto a second line, and only a name longer than two lines is cut,
+   with an ellipsis (discussion #2280: a name cut after one line was hard to
+   tell apart). The drawn shape stays beside the first line. */
 html.ui2 .ui2-spk-name {
+  display: flex;
   flex: 1 1 auto;
+  align-items: flex-start;
+  min-width: 0;
+  font-weight: var(--u-fw-semibold);
+}
+html.ui2 .ui2-spk-text {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  font-weight: var(--u-fw-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 html.ui2 .ui2-spk-pick .ui2-room-badges { flex: 0 1 auto; }
 /* Offline: greyed by colour, never by opacity, so the words keep their 4.5:1;

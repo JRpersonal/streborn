@@ -248,6 +248,10 @@ export function sidebarModel(boxes, ctx = {}) {
     if (r.kind === 'pair') {
       // The name already says it is a pair, so the pill does not repeat it.
       row.name = t('ui2.side.pairName', { name: r.name });
+      // On screen the two drawn halves left of the name say it as well, so
+      // the visible name drops "(stereo)" (discussion #2280); the row's
+      // accessible name and every label that names it keep the suffix.
+      if (pairIconShown(r)) row.shownName = r.name;
       if (row.pill === 'stereoPair') row.pill = '';
     }
     return row;
@@ -295,6 +299,19 @@ export function sidebarModel(boxes, ctx = {}) {
     master,
     memberCount,
   };
+}
+
+// pairIconShown reports whether a row draws the stereo pair's two halves left
+// of its name (speakericon.js draws one shape per model, two for a pair).
+export function pairIconShown(row) {
+  return !!row && Array.isArray(row.models) && row.models.length > 1;
+}
+
+// rowNameShown is the name a row shows on screen: a pair whose two halves are
+// drawn beside it without "(stereo)", every other row its full name.
+export function rowNameShown(row) {
+  if (!row) return '';
+  return row.shownName || row.name || '';
 }
 
 // rowState is everything a row shows as words: the pill and every chip.
@@ -347,7 +364,10 @@ function rowHTML(row, tabHost) {
     + ` aria-label="${escapeAttr(speakerRowLabel(row))}"`
     + (row.title ? ` title="${escapeAttr(row.title)}"` : '')
     + '>'
-    + `<span class="ui2-spk-name">${speakerIconHTML(row.models || [row.model])}${escapeHtml(row.name)}</span>`
+    // The name wraps onto a second line before it is cut (discussion #2280);
+    // data-name keeps the full name for what names the row in words.
+    + `<span class="ui2-spk-name" data-name="${escapeAttr(row.name)}">${speakerIconHTML(row.models || [row.model])}`
+    + `<span class="ui2-spk-text">${escapeHtml(rowNameShown(row))}</span></span>`
     + (pill || chips ? `<span class="ui2-room-badges">${pill}${chips}</span>` : '')
     + '</button>';
   // The row's own Play/Pause: its own host and port, never the pick (it

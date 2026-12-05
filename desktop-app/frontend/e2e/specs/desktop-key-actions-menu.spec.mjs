@@ -186,8 +186,9 @@ test.describe('UI 2.0 Radio, calmer', () => {
       if (await body.count()) await expect(body).toHaveAttribute('aria-label', new RegExp(`^Key 1 on ${unit.replace(/[()]/g, '\\$&')}`));
       const tabs = page.locator('#presetRowTabs');
       if (await tabs.isVisible()) await expect(tabs).toHaveAttribute('aria-label', `Keys on ${unit}`);
-      // The sidebar names the pair the same way.
-      await expect(page.locator('#ui2SpkLists')).toContainText(unit);
+      // The sidebar names the pair too; on screen its two drawn halves say
+      // "stereo", so the words leave it out (#2280).
+      await expect(page.locator('#ui2SpkLists .ui2-spk-row.is-pair .ui2-spk-name')).toHaveText(pair.name);
     });
   });
 });

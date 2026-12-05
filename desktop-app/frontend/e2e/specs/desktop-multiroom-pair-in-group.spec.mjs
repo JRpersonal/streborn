@@ -106,7 +106,9 @@ test.describe('UI 2.0: a stereo pair in the sidebar', () => {
     await settle(page, 20_000);
     const row = page.locator('#ui2SpkLists .ui2-spk-row.is-pair');
     await expect(row).toHaveCount(1);
-    await expect(row.locator('.ui2-spk-name')).toHaveText(PAIR_UNIT);
+    // The two drawn halves say "stereo" on screen (#2280); the row's name keeps it.
+    await expect(row.locator('.ui2-spk-name')).toHaveText(PAIR.name);
+    await expect(row.locator('.ui2-spk-pick')).toHaveAccessibleName(new RegExp(`^${PAIR_UNIT.replace(/[()]/g, '\\$&')}`));
     const add = row.locator('.ui2-spk-act[data-act="add"]');
     await expect(add).toBeVisible();
     await expect(add).toHaveAttribute('data-master', LR.host);
@@ -163,7 +165,7 @@ test.describe('UI 2.0: a group with a stereo pair in it', () => {
     const { page } = app;
     await settle(page, 20_000);
     const pinned = page.locator('#ui2SpkLists .ui2-spk-pinned .ui2-spk-row');
-    await expect(pinned.locator('.ui2-spk-name')).toHaveText([LR.friendlyName, PAIR_UNIT]);
+    await expect(pinned.locator('.ui2-spk-name')).toHaveText([LR.friendlyName, PAIR.name]);
     await expect(pinned.nth(1).locator('.ui2-spk-act[data-act="remove"]')).toBeVisible();
   });
 });

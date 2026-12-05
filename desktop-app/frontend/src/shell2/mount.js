@@ -823,7 +823,7 @@ function wireSpeakerList(root) {
       const li = tp.closest('li');
       const nameEl = li && li.querySelector('.ui2-spk-name');
       const box = boxFor(tp);
-      const name = (nameEl && nameEl.textContent) || (box ? label(box) : tp.dataset.host);
+      const name = (nameEl && (nameEl.dataset.name || nameEl.textContent)) || (box ? label(box) : tp.dataset.host);
       rowTransportPress(tp.dataset.host, parseInt(tp.dataset.port, 10), tp.dataset.tp === 'play' ? 'resume' : 'pause', name);
       return;
     }
