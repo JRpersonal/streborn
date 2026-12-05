@@ -1933,7 +1933,7 @@
   "ui2.skip": "انتقل إلى المحتوى",
   "ui2.nav.label": "التنقل الرئيسي",
   "ui2.nav.radio": "راديو",
-  "ui2.radio.keysOn": "أزرار {{name}}",
+  "ui2.radio.keysTitle": "أزرار",
   "ui2.radio.keysHint": "الأزرار الستة أعلى السمّاعة",
   "ui2.radio.keyLabel": "الزر {{n}} على {{speaker}}: {{name}}",
   "ui2.radio.keyEmpty": "الزر {{n}} على {{speaker}}: فارغ",

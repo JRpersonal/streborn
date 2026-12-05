@@ -5,9 +5,9 @@
 // paths (the key tiles, the search box, playStation, the favourites store, the
 // slot picker), and this module only adds what the preview shows on top of
 // them:
-//   - "Keys on <speaker>" over the six key tiles, with the "More key actions"
-//     menu beside it, and the tiles reachable by keyboard with names that say
-//     key, speaker and station;
+//   - "Keys" over the six key tiles, with the "More key actions" menu beside
+//     it, and the tiles reachable by keyboard with names that say key,
+//     speaker and station;
 //   - the search row moved over the filters, with Favorites as a list button
 //     after Top list, in the current layout's order (Favorites is the search
 //     box's own favourites mode, discussion #2255);
@@ -212,8 +212,8 @@ export function syncFilterSummary() {
   sum.textContent = parts.join(' · ');
 }
 
-// syncUi2Keys names the speaker over the key tiles and makes the tiles work
-// from the keyboard: the body of a tile with a station is a button (Enter or
+// syncUi2Keys heads the key tiles and makes the tiles work from the keyboard:
+// the body of a tile with a station is a button (Enter or
 // Space plays it, the same press the mouse does), its rename and clear icons
 // are buttons too, and every name says which key on which speaker. The tile
 // itself is a named group, so no button sits inside another. Called after
@@ -228,12 +228,17 @@ export function syncUi2Keys() {
   // setup flow) repaints the keys, so this is where a stale one goes.
   const reviewing = keyCopyReviewSource();
   if (reviewing && (!box || box.host !== reviewing)) closeKeyCopyReview();
+  // The heading is the section's name alone, "Keys": the sidebar already
+  // marks the speaker you control, and the name a second time over the keys
+  // only made the page busier (discussion #2272). Every key still names the
+  // speaker for a screen reader (the labels below), and so do the Once |
+  // Twice tabs.
   const title = $('ui2KeysTitle');
-  if (title) title.textContent = speaker ? t('ui2.radio.keysOn', { name: speaker }) : '';
+  if (title) title.textContent = speaker ? t('ui2.radio.keysTitle') : '';
   const grid = $('presets');
   if (!grid) return;
   // The heading names the keys; on a two-row speaker the grid is the panel of
-  // the Once | Twice tabs instead (presettiles.js), which name the speaker too.
+  // the Once | Twice tabs instead (presettiles.js).
   if (grid.getAttribute('role') !== 'tabpanel') {
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-labelledby', 'ui2KeysTitle');

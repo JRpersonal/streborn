@@ -6,7 +6,7 @@
 // keys kept the half's name ("Keys on Bose (Grace left)") under a sidebar
 // that named the pair. keysNameStale tells the zone round (main.js
 // onZoneLive) when the name changed under the keys, and only then.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The pair's stored name is never looked up here: the speakers' own name is
@@ -83,6 +83,25 @@ describe('the zone round redraws keys whose name changed', () => {
   it('main.js hangs renameKeysIfStale on every zone round', () => {
     const main = readFileSync(new URL('../../main.js', import.meta.url), 'utf8');
     expect(main).toContain('onZoneLive(renameKeysIfStale);');
+  });
+
+  // Discussion #2272: the sidebar marks the speaker you control, so the
+  // UI 2.0 heading over the keys is the section's name alone, in every
+  // language; the keys and the Once | Twice tabs keep naming the speaker.
+  it('heads the keys "Keys", with no speaker name in any language', () => {
+    const src = readFileSync(new URL('./ui2radio.js', import.meta.url), 'utf8');
+    expect(src).toContain("t('ui2.radio.keysTitle')");
+    expect(src).not.toContain('ui2.radio.keysOn');
+    const dir = new URL('../../i18n/bundles/', import.meta.url);
+    const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+    expect(files.length).toBe(14);
+    for (const f of files) {
+      const bundle = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+      expect(bundle['ui2.radio.keysTitle'], f).toBeTruthy();
+      expect(bundle['ui2.radio.keysTitle'], f).not.toContain('{{');
+      expect(bundle['ui2.radio.keysOn'], f).toBeUndefined();
+    }
+    expect(JSON.parse(readFileSync(new URL('en.json', dir), 'utf8'))['ui2.radio.keysTitle']).toBe('Keys');
   });
 
   it('renderPresets notes the name the keys are drawn under', () => {

@@ -1933,7 +1933,7 @@
   "ui2.skip": "Pāriet uz saturu",
   "ui2.nav.label": "Galvenā navigācija",
   "ui2.nav.radio": "Radio",
-  "ui2.radio.keysOn": "Pogas: {{name}}",
+  "ui2.radio.keysTitle": "Pogas",
   "ui2.radio.keysHint": "Sešas pogas skaļruņa augšpusē",
   "ui2.radio.keyLabel": "Poga {{n}} ({{speaker}}): {{name}}",
   "ui2.radio.keyEmpty": "Poga {{n}} ({{speaker}}): tukša",

@@ -1933,7 +1933,7 @@
   "ui2.skip": "Перейти до вмісту",
   "ui2.nav.label": "Головна навігація",
   "ui2.nav.radio": "Радіо",
-  "ui2.radio.keysOn": "Кнопки: {{name}}",
+  "ui2.radio.keysTitle": "Кнопки",
   "ui2.radio.keysHint": "Шість кнопок угорі колонки",
   "ui2.radio.keyLabel": "Кнопка {{n}} ({{speaker}}): {{name}}",
   "ui2.radio.keyEmpty": "Кнопка {{n}} ({{speaker}}): порожньо",

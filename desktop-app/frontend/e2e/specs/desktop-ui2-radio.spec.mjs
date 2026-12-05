@@ -41,9 +41,10 @@ test.describe('UI 2.0 Radio', () => {
   test.use({ ui2: true });
 
   test.describe('keys', () => {
-    test('1. names the speaker over its six keys and on every key', async ({ app }) => {
+    test('1. heads the six keys "Keys" and names the speaker on every key', async ({ app }) => {
       const { page } = app;
-      await expect(page.locator('#ui2KeysTitle')).toHaveText(`Keys on ${LR.friendlyName}`);
+      // The sidebar marks the speaker; the heading does not repeat it (#2272).
+      await expect(page.locator('#ui2KeysTitle')).toHaveText('Keys');
       // Living Room keeps the second row of keys (#1110): Once | Twice sit in
       // the heading's line, and the grid is their tab panel.
       const rowTabs = page.locator('.ui2-keys-head #presetRowTabs');
@@ -67,7 +68,7 @@ test.describe('UI 2.0 Radio', () => {
       const { page } = app;
       await openTopList(page);
       await page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${BR.host}"]`).click();
-      await expect(page.locator('#ui2KeysTitle')).toHaveText(`Keys on ${BR.friendlyName}`);
+      await expect(page.locator('#ui2KeysTitle')).toHaveText('Keys');
       // One row of keys: no tabs, and the heading names the grid.
       await expect(page.locator('#presetRowTabs')).toBeHidden();
       await expect(page.locator('#presets')).toHaveAttribute('role', 'group');

@@ -1933,7 +1933,7 @@
   "ui2.skip": "跳至內容",
   "ui2.nav.label": "主要導覽",
   "ui2.nav.radio": "電台",
-  "ui2.radio.keysOn": "{{name}} 的預設鍵",
+  "ui2.radio.keysTitle": "預設鍵",
   "ui2.radio.keysHint": "喇叭頂部的六個按鍵",
   "ui2.radio.keyLabel": "{{speaker}} 的預設鍵 {{n}}：{{name}}",
   "ui2.radio.keyEmpty": "{{speaker}} 的預設鍵 {{n}}：空的",

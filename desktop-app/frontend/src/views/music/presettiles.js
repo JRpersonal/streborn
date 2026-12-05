@@ -461,8 +461,9 @@ export function renderPresets() {
 let lastLitKey = null;
 
 // keysNamed is the speaker the keys were last drawn for ({ host, name }), with
-// the name everything over and on them carries: the heading, the Once | Twice
-// tabs and each key's name (speakerUnitName).
+// the name everything over and on them carries: the Once | Twice tabs and each
+// key's name (speakerUnitName). The UI 2.0 heading over them is "Keys" alone
+// since discussion #2272.
 let keysNamed = null;
 
 // noteKeysNamed records the name the keys of box are drawn under now.
@@ -474,7 +475,7 @@ export function noteKeysNamed(box = state.currentBox) {
 // than the one it goes by now. The keys are drawn when the speaker is chosen,
 // often before the first zone round says it is half of a stereo pair, and
 // they are drawn again only when something on them changes. A pair in standby
-// changes nothing, so the heading kept the half's name ("Keys on Grace left")
+// changes nothing, so the keys kept the half's name ("Key 1 on Grace left")
 // under a sidebar that already named the pair (#2272).
 export function keysNameStale(box = state.currentBox, onLate) {
   if (!box || !keysNamed || keysNamed.host !== box.host) return false;
@@ -491,7 +492,7 @@ export function renameKeysIfStale() {
 // lostKeyNotice explains, in the UI 2.0 preview's key line, a key left over
 // from before STR was reinstalled, with key and speaker named. The current
 // layout keeps its toast (renderPresets). A key of a stereo pair is named
-// with the pair (unitname.js), as the heading over the keys is.
+// with the pair (unitname.js), as each key's name is.
 export function lostKeyNotice(slot, report) {
   const speaker = speakerUnitName(state.currentBox);
   report(t('ui2.feedback.keyLost', { n: keyNum(slot, t), speaker }), 'warn');

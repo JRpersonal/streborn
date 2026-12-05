@@ -1933,7 +1933,7 @@
   "ui2.skip": "コンテンツへスキップ",
   "ui2.nav.label": "メインナビゲーション",
   "ui2.nav.radio": "ラジオ",
-  "ui2.radio.keysOn": "{{name}} のキー",
+  "ui2.radio.keysTitle": "キー",
   "ui2.radio.keysHint": "スピーカー上部の 6 つのボタン",
   "ui2.radio.keyLabel": "{{speaker}} のキー {{n}}: {{name}}",
   "ui2.radio.keyEmpty": "{{speaker}} のキー {{n}}: 空",

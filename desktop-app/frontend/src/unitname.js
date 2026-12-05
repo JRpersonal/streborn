@@ -4,9 +4,10 @@
 // Half of a live stereo pair is not a speaker of its own to the user: the
 // sidebar, the player and the Spotify screen list the pair once, under its
 // name with "(stereo)" (#1587, #2101). The keys of a pair live on its left
-// half, so everything that names "the speaker" of a key (the heading over the
-// keys, the hold card, the line a save, a rename, a clear or a recall writes
-// into the key, the key picker) names the pair the same way, never the half
+// half, so everything that names "the speaker" of a key (each key's name, the
+// Once | Twice tabs, the hold card, the line a save, a rename, a clear or a
+// recall writes into the key, the key picker) names the pair the same way,
+// never the half
 // the app happens to address ("Key 2 of Kitchen pair (stereo) is empty now",
 // not "Key 2 of Kitchen left").
 

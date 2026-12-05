@@ -1933,7 +1933,7 @@
   "ui2.skip": "Vai al contenuto",
   "ui2.nav.label": "Navigazione principale",
   "ui2.nav.radio": "Radio",
-  "ui2.radio.keysOn": "Tasti su {{name}}",
+  "ui2.radio.keysTitle": "Tasti",
   "ui2.radio.keysHint": "I sei pulsanti sopra l'altoparlante",
   "ui2.radio.keyLabel": "Tasto {{n}} su {{speaker}}: {{name}}",
   "ui2.radio.keyEmpty": "Tasto {{n}} su {{speaker}}: vuoto",

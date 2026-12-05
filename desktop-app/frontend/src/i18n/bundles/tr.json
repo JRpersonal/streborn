@@ -1933,7 +1933,7 @@
   "ui2.skip": "İçeriğe atla",
   "ui2.nav.label": "Ana gezinme",
   "ui2.nav.radio": "Radyo",
-  "ui2.radio.keysOn": "Tuşlar: {{name}}",
+  "ui2.radio.keysTitle": "Tuşlar",
   "ui2.radio.keysHint": "Hoparlörün üstündeki altı tuş",
   "ui2.radio.keyLabel": "Tuş {{n}} ({{speaker}}): {{name}}",
   "ui2.radio.keyEmpty": "Tuş {{n}} ({{speaker}}): boş",
