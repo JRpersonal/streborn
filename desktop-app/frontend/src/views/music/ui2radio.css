@@ -59,14 +59,17 @@ html.ui2 #view-box .ui2-radio-bar .search-input-row .btn {
   padding: 0 14px;
   border: 1px solid var(--u-raised-edge);
   border-radius: var(--u-radius-card);
-  background: var(--u-raised);
+  background: transparent;
   color: var(--u-text);
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
   font-weight: var(--u-fw-semibold);
   white-space: nowrap;
 }
-html.ui2 #view-box .ui2-radio-bar .search-input-row .btn:hover { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
+/* Outline only until chosen: a grey fill on every button of the row read as
+   all of them selected (discussion #2278). Only the list that is showing is
+   filled. */
+html.ui2 #view-box .ui2-radio-bar .search-input-row .btn:hover { background: var(--u-surface); }
 /* The list that is showing (Top list, Favorites, Pandora): the selected fill
    and an accent edge, the classic "pressed" mark in the preview's colours. */
 html.ui2 #view-box .ui2-radio-bar .search-input-row .btn.mode-pressed {

@@ -170,6 +170,26 @@ describe('the current layout stays as it was', () => {
     expect(css).not.toMatch(/var\(--c-/);
   });
 
+  // Discussion #2278: Search, Top list, Favorites and Pandora each wore the
+  // grey fill, so all of them looked selected. Outline only until chosen;
+  // the list that is showing keeps the selected fill and the accent edge.
+  it('draws the search row buttons outline only, and fills only the list that is showing', () => {
+    const rule = (sel) => {
+      const at = css.indexOf(`${sel} {`);
+      expect(at, sel).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    const base = rule('html.ui2 #view-box .ui2-radio-bar .search-input-row .btn');
+    expect(base).toContain('background: transparent;');
+    expect(base).toContain('border: 1px solid var(--u-raised-edge);');
+    const pressed = rule('html.ui2 #view-box .ui2-radio-bar .search-input-row .btn.mode-pressed');
+    expect(pressed).toContain('background: var(--u-selected);');
+    expect(pressed).toContain('border-color: var(--u-accent);');
+    // The pressed rule comes after the hover rule, so hovering the chosen
+    // list keeps its fill.
+    expect(css.indexOf('.search-input-row .btn.mode-pressed {')).toBeGreaterThan(css.indexOf('.search-input-row .btn:hover {'));
+  });
+
   it('hands the rows to the preview only while the shell is mounted', () => {
     const render = srcOf('renderSearchResults');
     expect(render).toMatch(/if \(state\.ui2Shell\) \{\s*renderUi2Stations\(/);

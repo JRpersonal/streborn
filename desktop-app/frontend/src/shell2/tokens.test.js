@@ -91,6 +91,14 @@ describe('UI 2.0 tokens', () => {
           }
         }
       });
+      it('the outline of a quiet control reaches 3:1 wherever the control sits', () => {
+        // Discussion #2278 (WCAG 2.2 1.4.11): the row buttons' edge was the
+        // fill's own colour, about 1.2:1 on the page. Checked against the page,
+        // the sidebar and a card (a hovered station row is one).
+        for (const bg of ['u-bg', 'u-sidebar', 'u-surface']) {
+          expect(ratio(col('u-raised-edge'), col(bg)), `u-raised-edge on ${bg}`).toBeGreaterThanOrEqual(3);
+        }
+      });
       it('borders, the action colour and the focus ring reach 3:1 against the page', () => {
         for (const fg of ['u-border', 'u-action', 'u-focus']) {
           for (const bg of ['u-bg', 'u-sidebar']) {
