@@ -90,8 +90,8 @@ export function rowStatusHTML(status) {
 
 // stationRowHTML is one row. ctx: speaker (the name every action carries),
 // fav (starred), open (details shown), status ({ kind, text } or null), move
-// ({ up, down }: the Favorites tab's buttons that move the row, #1519; each
-// true when the row can go that way).
+// (truthy on the Favorites tab: the row gets the handle that moves it, #1519,
+// discussion #2278).
 export function stationRowHTML(s, i, ctx = {}) {
   const name = (s && s.name) || t('search.unnamed');
   const speaker = ctx.speaker || '';
@@ -114,6 +114,7 @@ export function stationRowHTML(s, i, ctx = {}) {
   const logo = logoImgTag(s || {}, 'fav').replace('<img ', '<img alt="" ');
   return `<li class="ui2-st${broken ? ' is-broken' : ''}${ctx.open ? ' is-open' : ''}" data-i="${i}" data-key="${escapeAttr(stationKey(s))}">`
     + '<div class="ui2-st-main">'
+    + (ctx.move ? gripHTML(i, name) : '')
     + `<div class="result-logo ui2-st-logo">${logo}</div>`
     + '<div class="ui2-st-text">'
     + `<span class="ui2-st-name" id="${nid}">${escapeHtml(name)}</span>`
@@ -128,7 +129,6 @@ export function stationRowHTML(s, i, ctx = {}) {
     // A Pandora station has no stream data to show (#1663); an empty slot
     // keeps its other buttons in line with the rows above and below.
     + (isPandoraFav(s) ? '<span class="ui2-st-btn-gap" aria-hidden="true"></span>' : `<button type="button" class="u-btn u-btn--icon ui2-st-btn ui2-st-more" data-act="details" data-i="${i}" aria-expanded="${ctx.open ? 'true' : 'false'}" aria-controls="${did}" aria-label="${escapeAttr(t('ui2.radio.detailsLabel', { name }))}" title="${escapeAttr(t('ui2.radio.details'))}"><span aria-hidden="true">${INFO_ICON}</span></button>`)
-    + (ctx.move ? moveButtonsHTML(i, name, ctx.move) : '')
     + '</div>'
     + '</div>'
     + `<div class="ui2-st-details" id="${did}" role="region" aria-labelledby="${nid}"${ctx.open ? '' : ' hidden'}>`
@@ -137,16 +137,42 @@ export function stationRowHTML(s, i, ctx = {}) {
     + '</li>';
 }
 
-// moveButtonsHTML is a favourite's up and down buttons (#1519). A button that
-// cannot move the row is aria-disabled rather than disabled, so the keyboard
-// does not drop to the page when the row reaches the top or the bottom.
-function moveButtonsHTML(i, name, move) {
-  const btn = (dir, key, glyph, can) => {
-    const label = t(key, { name });
-    return `<button type="button" class="u-btn u-btn--icon ui2-st-btn ui2-st-move" data-act="move" data-dir="${dir}" data-i="${i}"`
-      + `${can ? '' : ' aria-disabled="true"'} aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}"><span aria-hidden="true">${glyph}</span></button>`;
-  };
-  return btn(-1, 'ui2.radio.moveUp', '&#9650;', !!move.up) + btn(1, 'ui2.radio.moveDown', '&#9660;', !!move.down);
+// The six dots of a drag handle.
+const GRIP_ICON = '<svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true" focusable="false" fill="currentColor">'
+  + '<circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/>'
+  + '<circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/>'
+  + '<circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></svg>';
+
+// gripHTML is a favourite's drag handle, left of its logo (discussion #2278,
+// in place of the up and down buttons of #1519): dragged with the mouse or a
+// finger it moves the row, and focused, the up and down arrow keys move it one
+// place (ui2radio.js). Its tooltip says both ways; its name says which
+// station it moves.
+function gripHTML(i, name) {
+  const label = t('ui2.radio.reorderName', { name });
+  const hint = t('ui2.radio.reorderHint');
+  return `<button type="button" class="ui2-st-grip" data-act="grip" data-i="${i}" aria-label="${escapeAttr(label)}"`
+    + ` title="${escapeAttr(hint)}" aria-keyshortcuts="ArrowUp ArrowDown">${GRIP_ICON}</button>`;
+}
+
+// reorderStep is how far an arrow key on a handle moves its row: -1 for up,
+// +1 for down, 0 for any other key.
+export function reorderStep(key) {
+  if (key === 'ArrowUp') return -1;
+  if (key === 'ArrowDown') return 1;
+  return 0;
+}
+
+// dropIndex is where a dragged row lands: the index it takes in the list when
+// the pointer is at y, given the vertical middle of every row (mids, in list
+// order) and the row that is dragged (from). The dragged row's own middle is
+// ignored: it moves with the pointer.
+export function dropIndex(mids, y, from) {
+  let n = 0;
+  (mids || []).forEach((m, i) => {
+    if (i !== from && typeof m === 'number' && m < y) n++;
+  });
+  return n;
 }
 
 // tabFor maps the search box's mode to the preview's tab: Favorites shows the

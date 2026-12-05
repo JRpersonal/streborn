@@ -15,14 +15,16 @@ html.ui2 {
      quiet control. --u-hairline parts them; it is decoration (a card's edge, a
      divider), never the only edge of a field. --u-border stays the 3:1 edge
      of text fields, selects and anything told by its outline alone.
-     --u-raised-edge is the outline of a quiet control: the fill's own colour
-     where the fill shows, a real line in the contrast theme. --u-tint is the
-     accent-tinted ground of an inline notice. */
+     --u-raised-edge is the outline of a quiet control: a real line in every
+     theme, 3:1 against the page, the sidebar and a card (WCAG 2.2 1.4.11,
+     discussion #2278: the fill's own colour left an icon button's edge at
+     about 1.2:1), and a step softer than --u-border so a row of buttons does
+     not shout. --u-tint is the accent-tinted ground of an inline notice. */
   --u-bg: #131417;
   --u-sidebar: #17181C;
   --u-surface: #1D1F24;
   --u-raised: #262930;
-  --u-raised-edge: #262930;
+  --u-raised-edge: #666B74;
   --u-hairline: #2E3138;
   --u-tint: #16222F;
   --u-selected: #203955;
@@ -86,7 +88,7 @@ html.ui2.a11y-light {
   --u-sidebar: #F7F7F9;
   --u-surface: #F3F4F6;
   --u-raised: #E8E9ED;
-  --u-raised-edge: #E8E9ED;
+  --u-raised-edge: #848C96;
   --u-hairline: #DDDFE4;
   --u-tint: #E6F0F8;
   --u-selected: #DCEAF6;
@@ -147,8 +149,8 @@ html.ui2 .u-btn {
   cursor: pointer;
 }
 html.ui2 .u-btn--primary { background: var(--u-action); color: var(--u-on-action); }
-/* The quiet button: a fill one step above a card, told by its words. Its edge
-   is the fill's own colour, a real line only in the contrast theme. */
+/* The quiet button: a fill one step above a card, told by its words, and an
+   edge that reaches 3:1 on its own (--u-raised-edge). */
 html.ui2 .u-btn--secondary:hover { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
 html.ui2 .u-btn--secondary { background: var(--u-raised); color: var(--u-text); border-color: var(--u-raised-edge); }
 /* A filled button's shape reaches 3:1 against the surface it sits on; the
@@ -178,14 +180,18 @@ html.ui2 .u-btn[aria-disabled="true"] {
 
 /* "Save to key" (shell2/keybtn.js): one control in Radio, Library and
    Recently played, a "+" in a square button (#1587); the words are its name
-   and tooltip. */
+   and tooltip. It sits in a row of outlined icon buttons (play, star,
+   details), so it is drawn like them, outline only: its grey fill read as
+   "selected" next to them (discussion #2278). */
 html.ui2 .u-keybtn {
   flex: 0 0 auto;
   width: var(--u-target);
   min-width: var(--u-target);
   padding: 0;
   justify-content: center;
+  background: transparent;
 }
+html.ui2 .u-keybtn:hover:not(:disabled, [aria-disabled="true"]) { background: var(--u-surface); }
 html.ui2 .u-keybtn svg { flex: 0 0 auto; }
 
 /* Keyboard focus in the new chrome: a real double ring (the page colour, then
@@ -698,15 +704,25 @@ html.ui2 .ui2-spk-row.is-current .ui2-spk-pick::before {
    they do not: a name is never cut to a few letters for a pill. The basis is
    the name's own width, so the line breaks before the name shrinks: a 6em
    basis let the pill keep the line and cut the name once a playing row's
-   Play/Pause took its width (sessionplay.js). Only a name longer than the
-   whole row is cut, with an ellipsis. */
+   Play/Pause took its width (sessionplay.js). A name longer than the whole
+   row wraps onto a second line, and only a name longer than two lines is cut,
+   with an ellipsis (discussion #2280: a name cut after one line was hard to
+   tell apart). The drawn shape stays beside the first line. */
 html.ui2 .ui2-spk-name {
+  display: flex;
   flex: 1 1 auto;
+  align-items: flex-start;
+  min-width: 0;
+  font-weight: var(--u-fw-semibold);
+}
+html.ui2 .ui2-spk-text {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  font-weight: var(--u-fw-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 html.ui2 .ui2-spk-pick .ui2-room-badges { flex: 0 1 auto; }
 /* Offline: greyed by colour, never by opacity, so the words keep their 4.5:1;

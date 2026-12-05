@@ -15,6 +15,8 @@ import {
   stationRowHTML,
   tabFor,
   discoverFiltersApply,
+  dropIndex,
+  reorderStep,
 } from './ui2stations.js';
 
 setLocale('en');
@@ -170,6 +172,26 @@ describe('the current layout stays as it was', () => {
     expect(css).not.toMatch(/var\(--c-/);
   });
 
+  // Discussion #2278: Search, Top list, Favorites and Pandora each wore the
+  // grey fill, so all of them looked selected. Outline only until chosen;
+  // the list that is showing keeps the selected fill and the accent edge.
+  it('draws the search row buttons outline only, and fills only the list that is showing', () => {
+    const rule = (sel) => {
+      const at = css.indexOf(`${sel} {`);
+      expect(at, sel).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    const base = rule('html.ui2 #view-box .ui2-radio-bar .search-input-row .btn');
+    expect(base).toContain('background: transparent;');
+    expect(base).toContain('border: 1px solid var(--u-raised-edge);');
+    const pressed = rule('html.ui2 #view-box .ui2-radio-bar .search-input-row .btn.mode-pressed');
+    expect(pressed).toContain('background: var(--u-selected);');
+    expect(pressed).toContain('border-color: var(--u-accent);');
+    // The pressed rule comes after the hover rule, so hovering the chosen
+    // list keeps its fill.
+    expect(css.indexOf('.search-input-row .btn.mode-pressed {')).toBeGreaterThan(css.indexOf('.search-input-row .btn:hover {'));
+  });
+
   it('hands the rows to the preview only while the shell is mounted', () => {
     const render = srcOf('renderSearchResults');
     expect(render).toMatch(/if \(state\.ui2Shell\) \{\s*renderUi2Stations\(/);
@@ -228,15 +250,53 @@ describe('strings', () => {
   });
 });
 
-describe('favourite rows (#1519, #1663)', () => {
-  it('moves a favourite up and down, named with the station', () => {
-    const html = stationRowHTML(ROCK, 2, { speaker: 'X', fav: true, move: { up: true, down: false } });
-    expect(html).toMatch(/data-act="move" data-dir="-1" data-i="2" aria-label="Move Best Of Rock.FM up"/);
-    expect(html).toMatch(/data-act="move" data-dir="1" data-i="2" aria-disabled="true" aria-label="Move Best Of Rock.FM down"/);
+describe('favourite rows (#1519, #1663, #2278)', () => {
+  it('moves a favourite by a drag handle left of its logo, named with the station', () => {
+    const html = stationRowHTML(ROCK, 2, { speaker: 'X', fav: true, move: true });
+    expect(html).toMatch(/<button type="button" class="ui2-st-grip" data-act="grip" data-i="2" aria-label="Move Best Of Rock.FM" title="Drag to reorder, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown">/);
+    // The six dots, decorative.
+    const grip = html.slice(html.indexOf('class="ui2-st-grip"'), html.indexOf('</button>', html.indexOf('class="ui2-st-grip"')));
+    expect((grip.match(/<circle /g) || []).length).toBe(6);
+    expect(grip).toContain('aria-hidden="true"');
+    expect(html.indexOf('ui2-st-grip')).toBeLessThan(html.indexOf('ui2-st-logo'));
+    // No up and down buttons any more.
+    expect(html).not.toContain('data-act="move"');
+    expect(html).not.toContain('ui2-st-move');
   });
 
-  it('has no move buttons outside the Favorites tab', () => {
-    expect(stationRowHTML(ROCK, 0, { speaker: 'X' })).not.toContain('data-act="move"');
+  it('has no handle outside the Favorites tab', () => {
+    expect(stationRowHTML(ROCK, 0, { speaker: 'X' })).not.toContain('ui2-st-grip');
+  });
+
+  it('moves a row one place per up or down arrow key, and no other key', () => {
+    expect(reorderStep('ArrowUp')).toBe(-1);
+    expect(reorderStep('ArrowDown')).toBe(1);
+    for (const k of ['ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Home', 'Tab', '']) expect(reorderStep(k), k).toBe(0);
+  });
+
+  it('drops a dragged row where the pointer is, past the middle of the rows it crossed', () => {
+    // Four rows of 50px, middles at 25, 75, 125, 175; the second row (1) is carried.
+    const mids = [25, 75, 125, 175];
+    expect(dropIndex(mids, 10, 1)).toBe(0);
+    expect(dropIndex(mids, 60, 1)).toBe(1);
+    expect(dropIndex(mids, 130, 1)).toBe(2);
+    expect(dropIndex(mids, 400, 1)).toBe(3);
+    // The carried row's own middle never counts (it moves with the pointer).
+    expect(dropIndex([25, null, 125, 175], 100, 1)).toBe(1);
+    expect(dropIndex([], 100, 0)).toBe(0);
+  });
+
+  it('wires the arrows and the drag to the same store move the buttons used', () => {
+    const src = fileSource('views/music/ui2radio.js');
+    expect(src).toContain('moveFavoriteTo(rows, from, to)');
+    expect(src).toContain('reorderStep(e.key)');
+    expect(src).toContain('dropIndex(mids, e.clientY, drag.from)');
+    // The keyboard stays on the moved row's handle, and its new place is said.
+    expect(srcOf('moveFavRow', { file: 'views/music/ui2radio.js' })).toMatch(/\.ui2-st-grip\[data-i="\$\{at\}"\][\s\S]*grip\.focus\(\)[\s\S]*announce\(t\('ui2\.radio\.reorderMoved'/);
+    expect(src).toContain("live.setAttribute('aria-live', 'polite');");
+    // A finger drags the row instead of scrolling the page.
+    const css = readFileSync(new URL('./ui2radio.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/html\.ui2 \.ui2-st-grip \{[^}]*touch-action: none;/);
   });
 
   it('shows a Pandora favourite as Pandora, never as unreachable, without stream details', () => {

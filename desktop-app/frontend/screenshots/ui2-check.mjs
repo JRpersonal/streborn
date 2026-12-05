@@ -58,7 +58,9 @@ async function run(page) {
   check(new Set(rows.map((r) => r.host)).size === rows.length, 'no speaker listed twice');
   const pair = rows.filter((r) => r.pair);
   // Since #1916 an idle pair joins a group as one member, through its own "+".
-  check(pair.length === 1 && /\(stereo\)/.test(pair[0].text) && pair[0].act === 'add', 'the stereo pair is one "(stereo)" row, and its "+" adds it as one');
+  // Its two drawn halves say "stereo pair" on screen, so the visible name
+  // leaves "(stereo)" out; the row's name for a screen reader keeps it (#2280).
+  check(pair.length === 1 && /\(stereo\)/.test(pair[0].label) && !/\(stereo\)/.test(pair[0].text) && pair[0].act === 'add', 'the stereo pair is one row named "(stereo)" for a screen reader, and its "+" adds it as one');
   check(!rows.some((r) => r.host === host('Terrace right')), 'the second pair half has no row of its own');
   const off = row('Garage');
   check(off.offline && /Offline/.test(off.text) && /Offline/.test(off.label) && !off.act, 'the offline speaker is greyed, says Offline and offers no "+"');

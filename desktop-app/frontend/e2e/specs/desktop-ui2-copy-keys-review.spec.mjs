@@ -147,7 +147,8 @@ test.describe('UI 2.0', () => {
       await startCopy(page, { slots: CHOSEN });
       await expect(line(page, 1)).toBeVisible();
       await page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${BR.host}"]`).click();
-      await expect(page.locator('#ui2KeysTitle')).toHaveText(en('ui2.radio.keysOn', { name: BR.friendlyName }));
+      // The heading is "Keys" alone (#2272): the keys' own names say whose they are.
+      await expect(page.locator('#presets .preset-body[role="button"]').first()).toHaveAttribute('aria-label', new RegExp(` on ${BR.friendlyName}: `));
       await expect(review(page)).toHaveCount(0);
       expect(await mock.count('CopyPresetKeysAcrossBoxes')).toBe(0);
       expect(await mock.count('CopyPresetsAcrossBoxes')).toBe(0);

@@ -120,11 +120,21 @@ describe('the UI 2.0 sidebar', () => {
     expect(kindsIn(rowOf(L.host))).toEqual(['st30']);
     expect(kindsIn(rowOf(G.host))).toEqual(['plain']);
     expect(kindsIn(rowOf(B1.host))).toEqual(['st10', 'st10']);
-    expect(rowOf(K.host)).toMatch(/<span class="ui2-spk-name"><span class="spk-icons" aria-hidden="true">.*<\/span>Kitchen<\/span>/);
+    expect(rowOf(K.host)).toMatch(/<span class="ui2-spk-name" data-name="Kitchen"><span class="spk-icons" aria-hidden="true">.*<\/span><span class="ui2-spk-text">Kitchen<\/span><\/span>/);
   });
 
   it('keeps the name as the accessible label', () => {
     expect(rowOf(K.host)).toMatch(/aria-label="Kitchen/);
+  });
+
+  // Discussion #2280: the pair's two drawn halves already say "stereo pair",
+  // so the name beside them does not say it again; its label and data-name
+  // (what names the row in words) still do.
+  it('shows a pair without "(stereo)" beside its two halves, and keeps it in the label', () => {
+    const row = rowOf(B1.host);
+    expect(row).toContain('<span class="ui2-spk-text">Bedroom</span>');
+    expect(row).toContain('data-name="Bedroom (stereo)"');
+    expect(row).toMatch(/aria-label="Bedroom \(stereo\)/);
   });
 });
 

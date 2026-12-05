@@ -2,7 +2,7 @@
 // group pinned, "+" and "-" exactly where the group edit would act.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { actionLabel, rovingIndex, sidebarHTML, sidebarModel, speakerRowLabel } from './speakers.js';
+import { actionLabel, pairIconShown, rovingIndex, rowNameShown, sidebarHTML, sidebarModel, speakerRowLabel } from './speakers.js';
 import { groupMemberBoxes, stereoPairsOf } from '../groups.js';
 import en from '../i18n/bundles/en.json';
 import { setLocale } from '../i18n/index.js';
@@ -61,6 +61,22 @@ describe('sidebar speaker model', () => {
     expect(pair.action).toBe('add');
     expect(pair.master).toBe(M.host);
     expect(pair.host).toBe(P1.host);
+  });
+
+  // Discussion #2280: the two drawn halves left of a pair's name say it is a
+  // pair, so the name on screen leaves "(stereo)" out; the full name stays
+  // the row's name for every label.
+  it('shows a pair without "(stereo)" only where its two halves are drawn', () => {
+    const m = model();
+    const pair = byHost(m, P1);
+    expect(pairIconShown(pair)).toBe(true);
+    expect(rowNameShown(pair)).toBe('Terrace');
+    expect(speakerRowLabel(pair)).toMatch(/^Terrace \(stereo\)/);
+    expect(rowNameShown(byHost(m, M))).toBe(byHost(m, M).name);
+    // A pair row without both shapes keeps the suffix on screen.
+    expect(pairIconShown({ kind: 'pair', models: ['SoundTouch 10'] })).toBe(false);
+    expect(rowNameShown({ name: 'Terrace (stereo)' })).toBe('Terrace (stereo)');
+    expect(rowNameShown(null)).toBe('');
   });
 
   // A stereo pair joins a group as ONE member, by its pair master, the way the

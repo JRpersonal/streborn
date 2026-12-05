@@ -5,9 +5,9 @@
 // paths (the key tiles, the search box, playStation, the favourites store, the
 // slot picker), and this module only adds what the preview shows on top of
 // them:
-//   - "Keys on <speaker>" over the six key tiles, with the "More key actions"
-//     menu beside it, and the tiles reachable by keyboard with names that say
-//     key, speaker and station;
+//   - "Keys" over the six key tiles, with the "More key actions" menu beside
+//     it, and the tiles reachable by keyboard with names that say key,
+//     speaker and station;
 //   - the search row moved over the filters, with Favorites as a list button
 //     after Top list, in the current layout's order (Favorites is the search
 //     box's own favourites mode, discussion #2255);
@@ -30,12 +30,12 @@ import { $, escapeHtml, friendlyErrorText, getBoxLabel } from '../../utils.js';
 import { playVerdict, startingVerdict } from '../../shell2/feedback.js';
 import { claimPlay, onPlayClaim, ownsPlay, playLine, playLineOutdated, playLinesToDrop } from '../../shell2/playclaim.js';
 import { closeKeyCopyReview, keyCopyReviewSource } from '../../shell2/keycopyreview.js';
-import { isFav, loadFavStore, moveFavorite, toggleFav } from './favorites.js';
+import { isFav, loadFavStore, moveFavoriteTo, toggleFav } from './favorites.js';
 import { isPandoraFav, pandoraRowFromFav } from '../../pandorafav.js';
 import { openPandoraPick, playPandoraRow } from './pandora.js';
 import { putStationOnKey, showSlotPicker } from './picker.js';
 import { openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
-import { keyHoldsStation, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
+import { dropIndex, keyHoldsStation, reorderStep, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
 import { isKeyEditGesture, keyEditorSlot, openKeyEditor, syncKeyEditor } from './ui2keyedit.js';
 import './ui2radio.css';
 import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/state.js';
@@ -146,6 +146,13 @@ export function ensureUi2Radio() {
   // keep a station (favorites.js updateFavModeBtn keeps it so).
   const fav = $('favModeBtn');
   if (fav) fav.classList.remove('hidden');
+  // Where a moved favourite says its new place (wireReorder): outside the
+  // list, which every move draws anew.
+  const live = document.createElement('p');
+  live.id = 'ui2FavLive';
+  live.className = 'visually-hidden';
+  live.setAttribute('aria-live', 'polite');
+  results.parentNode.insertBefore(live, results.nextSibling);
   wireRows(results);
 
   syncUi2Keys();
@@ -212,8 +219,8 @@ export function syncFilterSummary() {
   sum.textContent = parts.join(' · ');
 }
 
-// syncUi2Keys names the speaker over the key tiles and makes the tiles work
-// from the keyboard: the body of a tile with a station is a button (Enter or
+// syncUi2Keys heads the key tiles and makes the tiles work from the keyboard:
+// the body of a tile with a station is a button (Enter or
 // Space plays it, the same press the mouse does), its rename and clear icons
 // are buttons too, and every name says which key on which speaker. The tile
 // itself is a named group, so no button sits inside another. Called after
@@ -228,12 +235,17 @@ export function syncUi2Keys() {
   // setup flow) repaints the keys, so this is where a stale one goes.
   const reviewing = keyCopyReviewSource();
   if (reviewing && (!box || box.host !== reviewing)) closeKeyCopyReview();
+  // The heading is the section's name alone, "Keys": the sidebar already
+  // marks the speaker you control, and the name a second time over the keys
+  // only made the page busier (discussion #2272). Every key still names the
+  // speaker for a screen reader (the labels below), and so do the Once |
+  // Twice tabs.
   const title = $('ui2KeysTitle');
-  if (title) title.textContent = speaker ? t('ui2.radio.keysOn', { name: speaker }) : '';
+  if (title) title.textContent = speaker ? t('ui2.radio.keysTitle') : '';
   const grid = $('presets');
   if (!grid) return;
   // The heading names the keys; on a two-row speaker the grid is the panel of
-  // the Once | Twice tabs instead (presettiles.js), which name the speaker too.
+  // the Once | Twice tabs instead (presettiles.js).
   if (grid.getAttribute('role') !== 'tabpanel') {
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-labelledby', 'ui2KeysTitle');
@@ -475,12 +487,12 @@ export function renderUi2Stations(res, list, hintHtml) {
   rows = list;
   const speaker = speakerName();
   rowsSpeaker = speaker;
-  // The Favorites tab moves its rows up and down (#1519).
-  const favTab = state.searchLastMode === 'favorites';
+  // The Favorites tab moves its rows by their handles (#1519, #2278). A list
+  // of one has nothing to reorder.
+  const favTab = state.searchLastMode === 'favorites' && list.length > 1;
   res.innerHTML = `${hintHtml}<ul class="ui2-st-list">${list.map((s, i) => {
     const key = stationKey(s);
-    const move = favTab ? { up: i > 0, down: i < list.length - 1 } : null;
-    return stationRowHTML(s, i, { speaker, fav: isFav(s), open: open.has(key), status: status.get(key) || null, move });
+    return stationRowHTML(s, i, { speaker, fav: isFav(s), open: open.has(key), status: status.get(key) || null, move: favTab });
   }).join('')}</ul>`;
   res.querySelectorAll('.ui2-st').forEach((li) => rowFix(li, status.get(li.dataset.key) || null));
 }
@@ -574,10 +586,113 @@ function wireRows(res) {
     else if (act === 'fav') favRow(s, btn);
     else if (act === 'key') putOnKey(s);
     else if (act === 'details') toggleDetails(s, btn);
-    else if (act === 'move') moveRow(btn);
     else if (act === 'site' && /^https?:\/\//i.test(s.homepage || '')) BrowserOpenURL(s.homepage);
     else if (act === 'wifi') openBoxWifiSetup((state.boxes || []).find((b) => b && b.host === btn.dataset.host));
   });
+  wireReorder(res);
+}
+
+// wireReorder moves a favourite by its handle (discussion #2278): dragged
+// with the mouse, a pen or a finger (pointer events; the handle takes no
+// touch scrolling, ui2radio.css), or focused and moved one place per up or
+// down arrow key. Escape drops a drag where it started. Delegated, like the
+// row buttons, so a repaint never loses it.
+function wireReorder(res) {
+  let drag = null;
+  const gripOf = (e) => {
+    const g = e.target && e.target.closest ? e.target.closest('.ui2-st-grip') : null;
+    return g && res.contains(g) ? g : null;
+  };
+  const clearMarks = (d) => d.items.forEach((el) => el.classList.remove('is-drop-before', 'is-drop-after'));
+  const endDrag = (commit) => {
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    d.li.classList.remove('is-dragging');
+    d.li.style.transform = '';
+    res.classList.remove('is-reordering');
+    clearMarks(d);
+    try { d.grip.releasePointerCapture(d.id); } catch { /* already released */ }
+    // A repaint during the drag (a star, a status) drew new rows: the
+    // indexes taken at the start no longer name them.
+    if (commit && d.to !== d.from && d.li.isConnected) moveFavRow(d.from, d.to);
+  };
+  res.addEventListener('keydown', (e) => {
+    const grip = gripOf(e);
+    if (!grip) return;
+    if (e.key === 'Escape' && drag) { e.preventDefault(); endDrag(false); return; }
+    const step = reorderStep(e.key);
+    if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (drag) endDrag(false);
+    const i = parseInt(grip.dataset.i, 10);
+    moveFavRow(i, i + step);
+  });
+  res.addEventListener('pointerdown', (e) => {
+    const grip = gripOf(e);
+    if (!grip || e.button !== 0 || drag) return;
+    const li = grip.closest('.ui2-st');
+    const items = [...res.querySelectorAll('.ui2-st')];
+    const from = parseInt(grip.dataset.i, 10);
+    if (!li || items[from] !== li) return;
+    // No text selection and no scroll while the row is carried; the handle
+    // keeps the keyboard, so the arrows go on from where the drag left it.
+    e.preventDefault();
+    grip.focus();
+    try { grip.setPointerCapture(e.pointerId); } catch { /* a synthetic event */ }
+    drag = { grip, li, items, from, to: from, startY: e.clientY, id: e.pointerId };
+    li.classList.add('is-dragging');
+    res.classList.add('is-reordering');
+  });
+  res.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.li.style.transform = `translateY(${e.clientY - drag.startY}px)`;
+    // Measured on every move: the page may scroll under a long drag.
+    const mids = drag.items.map((el, i) => {
+      if (i === drag.from) return null;
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+    const to = dropIndex(mids, e.clientY, drag.from);
+    if (to === drag.to) return;
+    drag.to = to;
+    clearMarks(drag);
+    // The line shows where the row will land: above the row it goes before,
+    // below the row it goes after.
+    if (to < drag.from) drag.items[to].classList.add('is-drop-before');
+    else if (to > drag.from) drag.items[to].classList.add('is-drop-after');
+  });
+  res.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) endDrag(true); });
+  res.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) endDrag(false); });
+  res.addEventListener('lostpointercapture', (e) => { if (drag && e.pointerId === drag.id) endDrag(false); });
+}
+
+// moveFavRow moves the favourite shown at index from to index to, through the
+// same store and push the up and down buttons used (favorites.js), redraws the
+// list, keeps the keyboard on the moved row's handle and says where it went.
+// A row already at the end stays and says where it is.
+function moveFavRow(from, to) {
+  const s = rows[from];
+  if (!s) return;
+  const name = s.name || t('search.unnamed');
+  const next = to >= 0 && to < rows.length ? moveFavoriteTo(rows, from, to) : null;
+  if (next) {
+    state.searchResults = next;
+    renderSearchResults();
+  }
+  const at = rows.findIndex((r) => stationKey(r) === stationKey(s));
+  const grip = document.querySelector(`#searchResults .ui2-st-grip[data-i="${at}"]`);
+  if (grip) grip.focus();
+  announce(t('ui2.radio.reorderMoved', { name, n: at + 1, total: rows.length }));
+}
+
+// announce says a reorder's outcome in the polite live region under the list.
+// Emptied first, so the same words a second time are read out again.
+function announce(text) {
+  const live = $('ui2FavLive');
+  if (!live) return;
+  live.textContent = '';
+  setTimeout(() => { live.textContent = text; }, 50);
 }
 
 // playRow plays through the Music view's own playStation (its fallbacks to
@@ -640,23 +755,6 @@ async function playPandoraFavRow(s, key, box, speaker) {
   const verdict = playLine(playVerdict(speaker, false), host, what);
   if (box) verdict.pending = { host: box.host, url: '', name: s.name, speaker };
   setStatus(key, verdict);
-}
-
-// moveRow moves a favourite one place up or down (#1519) and keeps the
-// keyboard on the same button of the moved row, so the next press moves it
-// on. A button at the end of the list does nothing.
-function moveRow(btn) {
-  if (btn.getAttribute('aria-disabled') === 'true') return;
-  const i = parseInt(btn.dataset.i, 10);
-  const dir = parseInt(btn.dataset.dir, 10);
-  const next = moveFavorite(rows, i, dir);
-  if (!next) return;
-  state.searchResults = next;
-  renderSearchResults();
-  const sel = (n, d) => `#searchResults .ui2-st-move[data-i="${n}"][data-dir="${d}"]`;
-  let target = document.querySelector(sel(i + dir, dir));
-  if (target && target.getAttribute('aria-disabled') === 'true') target = document.querySelector(sel(i + dir, -dir)) || target;
-  if (target) target.focus();
 }
 
 function favRow(s, btn) {

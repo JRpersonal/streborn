@@ -97,30 +97,48 @@ test.describe('classic layout', () => {
 test.describe('UI 2.0', () => {
   test.use({ ui2: true, scenario: SEED });
 
-  test('the Favorites list moves a row up and down', async ({ app, mock }) => {
+  // Discussion #2278: one drag handle per row instead of up and down buttons.
+  test('the Favorites list moves a row by its handle: the arrow keys and a drag', async ({ app, mock }) => {
     const { page } = app;
     await page.locator('#favModeBtn').click();
     const names = page.locator('#searchResults .ui2-st .ui2-st-name');
     await expect(names).toHaveText(['First Radio', 'Second Radio', 'Third Radio']);
-    const row = (n) => page.locator('#searchResults .ui2-st').nth(n);
-    await expect(row(0).locator('[data-act="move"][data-dir="-1"]')).toHaveAttribute('aria-disabled', 'true');
-    await expect(row(0).locator('[data-act="move"][data-dir="1"]')).toHaveAttribute('aria-label', 'Move First Radio down');
+    const grip = (n) => page.locator('#searchResults .ui2-st').nth(n).locator('.ui2-st-grip');
+    await expect(grip(0)).toHaveAttribute('aria-label', 'Move First Radio');
+    await expect(grip(0)).toHaveAttribute('title', 'Drag to reorder, or use the arrow keys');
+    await expect(page.locator('#searchResults [data-act="move"]')).toHaveCount(0);
 
+    // Keyboard: ArrowDown moves the row and the focus stays on its handle.
     await mock.resetCalls();
-    await row(0).locator('[data-act="move"][data-dir="1"]').click();
+    await grip(0).focus();
+    await page.keyboard.press('ArrowDown');
     await expect(names).toHaveText(['Second Radio', 'First Radio', 'Third Radio']);
-    await expect(row(1).locator('[data-act="move"][data-dir="1"]')).toBeFocused();
-    await page.keyboard.press('Enter');
+    await expect(grip(1)).toBeFocused();
+    await expect(page.locator('#ui2FavLive')).toHaveText('First Radio is now at position 2 of 3');
+    await page.keyboard.press('ArrowDown');
     await expect(names).toHaveText(['Second Radio', 'Third Radio', 'First Radio']);
-    // At the bottom the keyboard moves to the button that can still act.
-    await expect(row(2).locator('[data-act="move"][data-dir="-1"]')).toBeFocused();
+    await expect(grip(2)).toBeFocused();
+    // At the bottom it stays and says where it is.
+    await page.keyboard.press('ArrowDown');
+    await expect(names).toHaveText(['Second Radio', 'Third Radio', 'First Radio']);
     expect(await storedIds(page)).toEqual(['u-2', 'u-3', 'u-1']);
     await mock.expectCalled('PushFavoritesAt');
 
-    // The top list has no move buttons.
+    // Mouse: the last row dragged to the top.
+    const from = await grip(2).boundingBox();
+    const top = await page.locator('#searchResults .ui2-st').nth(0).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, top.y + 4, { steps: 8 });
+    await page.mouse.up();
+    await expect(names).toHaveText(['First Radio', 'Second Radio', 'Third Radio']);
+    expect(await storedIds(page)).toEqual(['u-1', 'u-2', 'u-3']);
+    await expect(grip(0)).toBeFocused();
+
+    // The top list has no handles.
     await page.locator('#topBtn').click();
     await expect(page.locator('#searchResults .ui2-st').first()).toBeVisible();
-    await expect(page.locator('#searchResults [data-act="move"]')).toHaveCount(0);
+    await expect(page.locator('#searchResults .ui2-st-grip')).toHaveCount(0);
   });
 });
 

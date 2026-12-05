@@ -3,7 +3,7 @@
 
 import { FavoriteRemovals, PushFavorites, PushFavoritesAt, isMissingBinding } from '../../api.js';
 import { applyFavAdditions, applyFavRemovals, parseFavAdditions, parseFavRemovals } from '../../favremovals.js';
-import { applyFavOrder, moveFav, newestFavOrder, parseFavOrder } from '../../favorder.js';
+import { applyFavOrder, moveFavTo, newestFavOrder, parseFavOrder } from '../../favorder.js';
 import { t } from '../../i18n/index.js';
 import { state } from '../../state.js';
 import { strBoxes } from '../../boxes.js';
@@ -241,7 +241,16 @@ export function mergeFavStations(json) {
 // (#1519). Returns the new list, or null when nothing moved (already first or
 // last).
 export function moveFavorite(shown, i, dir) {
-  const m = moveFav(loadFavStore(), shown, i, dir, favId);
+  if (dir !== -1 && dir !== 1) return null;
+  return moveFavoriteTo(shown, i, i + dir);
+}
+
+// moveFavoriteTo moves the favourite shown at index from to the place of the
+// one shown at index to (a drag of the UI 2.0 row's handle, discussion #2278),
+// stored and pushed the way moveFavorite does it. Returns the new list, or
+// null when nothing moved.
+export function moveFavoriteTo(shown, from, to) {
+  const m = moveFavTo(loadFavStore(), shown, from, to, favId);
   if (!m.changed) return null;
   saveFavOrderAt(Date.now());
   saveFavStore(m.kept);

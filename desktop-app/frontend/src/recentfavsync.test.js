@@ -136,6 +136,17 @@ describe('pollFavRemovalsOnCurrentBox (#1339)', () => {
     expect(fav.moveFavorite(fav.loadFavStore(), 0, -1)).toBe(null);
   });
 
+  // The UI 2.0 handle (discussion #2278) stores and pushes a drag the same way.
+  it('moves a dragged favourite through the same store and push', () => {
+    const before = Date.now();
+    const next = fav.moveFavoriteTo(fav.loadFavStore(), 0, 1);
+    expect(next.map((s) => s.stationuuid)).toEqual(['u-2', 'u-1']);
+    expect(fav.loadFavStore().map((s) => s.stationuuid)).toEqual(['u-2', 'u-1']);
+    expect(api.PushFavoritesAt).toHaveBeenCalledTimes(2);
+    expect(api.PushFavoritesAt.mock.calls[0][3]).toBeGreaterThanOrEqual(before);
+    expect(fav.moveFavoriteTo(fav.loadFavStore(), 1, 1)).toBe(null);
+  });
+
   it('falls back to the plain push on an app build without the newer binding', async () => {
     const missing = new Error('STR_MISSING_BINDING: PushFavoritesAt is not available in this build');
     missing.code = 'STR_MISSING_BINDING';
