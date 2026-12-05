@@ -139,6 +139,41 @@ test.describe('UI 2.0 setup wizard', () => {
     await expect(radio(page, '__factory')).toBeChecked();
   });
 
+  for (const theme of ['light', 'dark']) {
+    test.describe(`Wi-Fi onboarding readability, ${theme}`, () => {
+      test.use({ theme });
+
+      test('2c. the Wi-Fi note splits verdict and next step, the steps share one size, the footer buttons are outlined (#2096)', async ({ app }) => {
+        const { page } = app;
+        await openWizard(page);
+        await radio(page, '__factory').check();
+        const warn = page.locator('#w2Onboard .setup-ap-push-warn').first();
+        await expect(warn.locator('b')).toHaveText(en('setupAPPush.stickStillNeededTitle'));
+        await expect(warn.locator('span')).toHaveText(en('setupAPPush.stickStillNeededBody'));
+        const size = (sel) => page.locator(`#w2Onboard ${sel}`).first()
+          .evaluate((el) => getComputedStyle(el).fontSize);
+        await expect(page.locator('#w2Onboard .setup-ap-push-steps').first()).toBeVisible();
+        expect(await size('.setup-ap-push-intro')).toBe(await size('.setup-ap-push-steps li'));
+        // "Search again" and "Set up with a USB stick" carry a line of their own
+        // instead of a fill that matches the footer (#2281 token).
+        for (const act of ['search', 'stick']) {
+          const b = foot(page, act);
+          await expect(b).toBeVisible();
+          const { border, width, fill } = await b.evaluate((el) => {
+            const cs = getComputedStyle(el);
+            return { border: cs.borderTopColor, width: parseFloat(cs.borderTopWidth), fill: cs.backgroundColor };
+          });
+          expect(width).toBeGreaterThan(0);
+          expect(border).not.toBe(fill);
+        }
+        if (process.env.E2E_SHOTS) {
+          await page.locator('#w2Onboard .setup-ap-push-panel').first().screenshot({ path: `${process.env.E2E_SHOTS}/ui2-setup-wifi-note-${theme}.png` });
+          await page.locator('#w2Foot').screenshot({ path: `${process.env.E2E_SHOTS}/ui2-setup-footer-buttons-${theme}.png` });
+        }
+      });
+    });
+  }
+
   test('2b. with two drives and none picked, the stick step says which click is missing (#2096)', async ({ app, mock }) => {
     const { page } = app;
     await mock.set('ListDrives', { value: [

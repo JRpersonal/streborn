@@ -13,6 +13,13 @@ import { isMacOS } from './shared.js';
 // pre-filled from the saved Wi-Fi profile of whatever home network
 // the user picked. On miss, shows the "switch your PC to the Bose
 // SoundTouch Wi-Fi" guidance plus a retry button.
+// The "this installs nothing" note, split into the verdict and what happens
+// next. As one 12 px amber paragraph it read as a wall of text (#2096).
+function stickStillNeededNote() {
+  return `<div class="setup-ap-push-warn"><b>${escapeHtml(t('setupAPPush.stickStillNeededTitle'))}</b>`
+    + `<span>${escapeHtml(t('setupAPPush.stickStillNeededBody'))}</span></div>`;
+}
+
 export async function renderSetupAPPushPanel() {
   const panel = $('setupAPPushPanel');
   if (!panel) return;
@@ -37,8 +44,8 @@ export async function renderSetupAPPushPanel() {
     panel.innerHTML = `
       <div class="setup-ap-push-not-found">
         <h4>${escapeHtml(t('setupAPPush.title'))}</h4>
-        <div class="setup-ap-push-warn">${escapeHtml(t('setupAPPush.stickStillNeeded'))}</div>
-        <p class="muted small">${escapeHtml(t('setupAPPush.instructionsBody'))}</p>
+        ${stickStillNeededNote()}
+        <p class="muted setup-ap-push-intro">${escapeHtml(t('setupAPPush.instructionsBody'))}</p>
         <ol class="setup-ap-push-steps">
           <li>${escapeHtml(t('setupAPPush.step1'))}</li>
           <li>${escapeHtml(t('setupAPPush.step2'))}</li>
@@ -65,7 +72,7 @@ export async function renderSetupAPPushPanel() {
   panel.innerHTML = `
     <div class="setup-ap-push-found">
       <h4>${escapeHtml(t('setupAPPush.foundTitle', { model: box.model || 'Bose SoundTouch' }))}</h4>
-      <div class="setup-ap-push-warn">${escapeHtml(t('setupAPPush.stickStillNeeded'))}</div>
+      ${stickStillNeededNote()}
       <p class="muted small">${escapeHtml(t('setupAPPush.foundBody'))}</p>
       <div class="setup-ap-push-form">
         <label class="setup-ap-push-row">

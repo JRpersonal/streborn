@@ -2954,7 +2954,15 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
 .badge { font-size: 10px; background: #58a; color: #fff; padding: 2px 6px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
 .badge-warn { background: #d97706; color: #000; font-weight: 600; }
 /* Hard-demote notice on the Wi-Fi-only (no-stick) onboarding panel. */
-.setup-ap-push-warn { margin: 6px 0 8px; padding: 8px 10px; background: #2f1f0f; border-left: 3px solid #d97706; border-radius: 4px; color: #fbbf24; font-size: 12px; }
+.setup-ap-push-warn { margin: 6px 0 8px; padding: 10px 12px; background: #2f1f0f; border-left: 3px solid #d97706; border-radius: 4px; color: #fbbf24; font-size: 13px; line-height: 1.45; }
+/* The verdict in amber and bold, what happens next on its own line in a
+   calmer tone: one long amber paragraph was hard to read (#2096). */
+.setup-ap-push-warn b { display: block; font-weight: 600; margin-bottom: 4px; }
+.setup-ap-push-warn span { display: block; color: #e5d4b8; }
+/* Intro and steps of the Wi-Fi-only path in one size: a 12 px intro over a
+   list in the page's body size read as two different documents (#2096). */
+.setup-ap-push-intro, .setup-ap-push-steps { font-size: 13px; line-height: 1.5; }
+.setup-ap-push-steps { margin: 8px 0 12px; padding-left: 22px; }
 .security-warn { margin-top: 10px; padding: 10px 12px; background: linear-gradient(135deg, #2f1f0f 0%, #3a2a1a 100%); border-left: 3px solid #d97706; border-radius: 4px; }
 .security-warn-title { color: #fbbf24; font-weight: 600; font-size: 13px; margin-bottom: 4px; }
 .security-warn-text { color: #e5d4b8; font-size: 12px; line-height: 1.4; margin-bottom: 8px; }
