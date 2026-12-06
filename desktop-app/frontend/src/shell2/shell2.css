@@ -732,7 +732,7 @@ html.ui2 .ui2-spk-playing svg { display: block; }
    right end of the name's first line, so the symbols of a list form one
    column at the edge and the name keeps its own width left of it (a long
    name wraps before it, #2280). Filled arcs are the signal, outlined ones
-   the rest; a weak signal adds the warning colour on top of its single arc.
+   the rest; the colour repeats the level on top of the shape.
    Quiet otherwise: the muted colour, like the "+" beside it. */
 html.ui2 .ui2-spk-wifi {
   display: inline-flex;
@@ -744,7 +744,12 @@ html.ui2 .ui2-spk-wifi {
   padding-inline-start: 6px;
   color: var(--u-muted);
 }
-html.ui2 .ui2-spk-wifi[data-wifi="1"] { color: var(--u-warn); }
+/* Traffic-light colours on top of the arc shape (Jens, 2026-12-06): strong
+   green, medium amber, weak red. The shape still tells the level without the
+   colour; a cable plug stays muted. */
+html.ui2 .ui2-spk-wifi[data-wifi="3"] { color: var(--u-ok); }
+html.ui2 .ui2-spk-wifi[data-wifi="2"] { color: var(--u-warn); }
+html.ui2 .ui2-spk-wifi[data-wifi="1"] { color: var(--u-danger); }
 html.ui2 .ui2-spk-wifi svg { display: block; }
 /* One line when the name and the pill fit, the pill drops below the name when
    they do not: a name is never cut to a few letters for a pill. The basis is

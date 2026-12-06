@@ -135,17 +135,19 @@ test.describe('UI 2.0 sidebar', () => {
     expect(long && long.lines, msg).toBe(2);
   });
 
-  test('3. strong and medium are quiet, weak adds the warning colour', async ({ app }) => {
+  test('3. strong is green, medium amber, weak red, a cable stays quiet', async ({ app }) => {
     const { page } = app;
     await listShown(page);
     const muted = await tokenColor(page, '--u-muted');
+    const ok = await tokenColor(page, '--u-ok');
     const warn = await tokenColor(page, '--u-warn');
+    const danger = await tokenColor(page, '--u-danger');
     const color = (b) => pick(page, b).locator('.ui2-spk-wifi').evaluate((e) => getComputedStyle(e).color);
-    expect(await color(ROSTER.livingRoom)).toBe(muted);
-    expect(await color(ROSTER.bedroom)).toBe(muted);
+    expect(await color(ROSTER.livingRoom)).toBe(ok);
+    expect(await color(ROSTER.bedroom)).toBe(warn);
     expect(await color(ROSTER.hall)).toBe(muted);
-    expect(await color(ROSTER.dining)).toBe(warn);
-    expect(await color(ROSTER.terraceLeft)).toBe(warn);
+    expect(await color(ROSTER.dining)).toBe(danger);
+    expect(await color(ROSTER.terraceLeft)).toBe(danger);
     await shot(page, page.locator('#ui2SpkLists'), 'ui2-sidebar-wifi-signal-dark');
   });
 
@@ -157,9 +159,9 @@ test.describe('UI 2.0 sidebar', () => {
         const { page } = app;
         await listShown(page);
         if (theme === 'contrast') await expect(page.locator('html')).toHaveClass(/\ba11y-contrast\b/);
-        const warn = await tokenColor(page, '--u-warn');
+        const danger = await tokenColor(page, '--u-danger');
         await expect(pick(page, ROSTER.dining).locator('.ui2-spk-wifi path[data-empty]')).toHaveCount(2);
-        expect(await pick(page, ROSTER.dining).locator('.ui2-spk-wifi').evaluate((e) => getComputedStyle(e).color)).toBe(warn);
+        expect(await pick(page, ROSTER.dining).locator('.ui2-spk-wifi').evaluate((e) => getComputedStyle(e).color)).toBe(danger);
         await shot(page, page.locator('#ui2SpkLists'), `ui2-sidebar-wifi-signal-${theme}`);
       });
     });
