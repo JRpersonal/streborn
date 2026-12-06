@@ -63,20 +63,27 @@ describe('wifiOf / wifiOfMany', () => {
 });
 
 describe('words and tooltip', () => {
-  it('says the level in words and what the speaker itself reports', () => {
-    expect(wifiWords({ kind: 'wifi', level: 3 })).toBe('Wi-Fi signal: strong');
-    expect(wifiWords({ kind: 'wifi', level: 2 })).toBe('Wi-Fi signal: medium');
+  // One scale, one word (Jens, 2026-12-06): "medium" over "The speaker
+  // reports: Good" read as two different readings.
+  it('says the level in one word of one scale, on one line', () => {
+    expect(wifiWords({ kind: 'wifi', level: 3 })).toBe('Wi-Fi signal: excellent');
+    expect(wifiWords({ kind: 'wifi', level: 2 })).toBe('Wi-Fi signal: good');
     expect(wifiWords({ kind: 'wifi', level: 1 })).toBe('Wi-Fi signal: weak');
     expect(wifiWords({ kind: 'wired' })).toBe('Connected via network cable');
     expect(wifiWords(null)).toBe('');
-    expect(wifiTitle({ kind: 'wifi', level: 1, signal: 'POOR_SIGNAL' })).toBe('Wi-Fi signal: weak\nThe speaker reports: Weak');
-    expect(wifiTitle({ kind: 'wifi', level: 2, signal: 'GOOD_SIGNAL' })).toBe('Wi-Fi signal: medium\nThe speaker reports: Good');
+    expect(wifiTitle({ kind: 'wifi', level: 1, signal: 'POOR_SIGNAL' })).toBe('Wi-Fi signal: weak');
+    expect(wifiTitle({ kind: 'wifi', level: 1, signal: 'MARGINAL_SIGNAL' })).toBe('Wi-Fi signal: weak');
+    expect(wifiTitle({ kind: 'wifi', level: 2, signal: 'GOOD_SIGNAL' })).toBe('Wi-Fi signal: good');
+    expect(wifiTitle({ kind: 'wifi', level: 3, signal: 'EXCELLENT_SIGNAL' })).toBe('Wi-Fi signal: excellent');
   });
 
   it('German carries real umlauts', () => {
     setLocale('de');
     try {
+      expect(wifiWords({ kind: 'wifi', level: 3 })).toBe('WLAN-Signal: sehr gut');
+      expect(wifiWords({ kind: 'wifi', level: 2 })).toBe('WLAN-Signal: gut');
       expect(wifiWords({ kind: 'wifi', level: 1 })).toBe('WLAN-Signal: schwach');
+      expect(wifiTitle({ kind: 'wifi', level: 2, signal: 'GOOD_SIGNAL' })).toBe('WLAN-Signal: gut');
       expect(wifiWords({ kind: 'wired' })).toBe('Über Netzwerkkabel verbunden');
     } finally {
       setLocale('en');
@@ -100,8 +107,8 @@ describe('markup', () => {
     const html = wifiSymbolHTML({ kind: 'wifi', level: 3, signal: 'EXCELLENT_SIGNAL' }, { cls: 'box-wifi' });
     expect(html).toContain('class="wifi-sym box-wifi"');
     expect(html).toContain('data-wifi="3"');
-    expect(html).toContain('role="img" aria-label="Wi-Fi signal: strong"');
-    expect(html).toContain('title="Wi-Fi signal: strong\nThe speaker reports: Excellent"');
+    expect(html).toContain('role="img" aria-label="Wi-Fi signal: excellent"');
+    expect(html).toContain('title="Wi-Fi signal: excellent"');
   });
 
   it('an unlabelled symbol is hidden from screen readers and keeps its tooltip', () => {

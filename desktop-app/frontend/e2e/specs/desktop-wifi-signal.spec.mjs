@@ -49,13 +49,13 @@ const SCENARIO = {
 
 // What each row is expected to show: data-wifi, filled arcs, words.
 const EXPECT = [
-  [ROSTER.livingRoom, '3', 3, en('wifi.strong'), `${en('wifi.strong')}\n${en('wifi.reports', { word: en('signal.excellent') })}`],
-  [ROSTER.bedroom, '2', 2, en('wifi.medium'), `${en('wifi.medium')}\n${en('wifi.reports', { word: en('signal.good') })}`],
-  [ROSTER.dining, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.reports', { word: en('signal.marginal') })}`],
+  [ROSTER.livingRoom, '3', 3, en('wifi.excellent'), en('wifi.excellent')],
+  [ROSTER.bedroom, '2', 2, en('wifi.good'), en('wifi.good')],
+  [ROSTER.dining, '1', 1, en('wifi.weak'), en('wifi.weak')],
   [ROSTER.hall, 'wired', 0, en('wifi.wired'), en('wifi.wired')],
-  [ROSTER.oldAgent, '2', 2, en('wifi.medium'), `${en('wifi.medium')}\n${en('wifi.reports', { word: en('signal.good') })}`],
+  [ROSTER.oldAgent, '2', 2, en('wifi.good'), en('wifi.good')],
   // The pair's row is its master's; it shows the weaker half and says so.
-  [ROSTER.terraceLeft, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.reports', { word: en('signal.poor') })}\n${en('wifi.pairWeakest')}`],
+  [ROSTER.terraceLeft, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.pairWeakest')}`],
 ];
 const NONE = [ROSTER.office, ROSTER.kitchen];
 
