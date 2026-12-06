@@ -82,7 +82,7 @@ describe('a speaker and a stereo pair', () => {
     expect(speakerIconsOf('SoundTouch 20')).toEqual(['st20']);
     const html = speakerIconHTML('SoundTouch 20');
     expect(kindsIn(html)).toEqual(['st20']);
-    expect(html).toMatch(/^<span class="spk-icons" aria-hidden="true">/);
+    expect(html).toMatch(/^<span class="spk-icons" aria-hidden="true"( title="[^"]*")?>/);
   });
 
   it('shows two drawings side by side for a pair', () => {
@@ -122,7 +122,7 @@ describe('the UI 2.0 sidebar', () => {
     expect(kindsIn(rowOf(L.host))).toEqual(['st30']);
     expect(kindsIn(rowOf(G.host))).toEqual(['plain']);
     expect(kindsIn(rowOf(B1.host))).toEqual(['st10', 'st10']);
-    expect(rowOf(K.host)).toMatch(/<span class="ui2-spk-name" data-name="Kitchen"><span class="spk-icons" aria-hidden="true">.*<\/span><span class="ui2-spk-text" title="Kitchen">Kitchen<\/span><\/span>/);
+    expect(rowOf(K.host)).toMatch(/<span class="ui2-spk-name" data-name="Kitchen"><span class="spk-icons" aria-hidden="true" title="SoundTouch 10">.*<\/span><span class="ui2-spk-text" title="Kitchen">Kitchen<\/span><\/span>/);
   });
 
   it('keeps the name as the accessible label', () => {
@@ -169,5 +169,23 @@ describe('the width of the drawing slot', () => {
     const widths = [...html.matchAll(/<svg [^>]*? width="([\d.]+)"/g)].map((m) => parseFloat(m[1]));
     expect(widths).toHaveLength(2);
     expect(speakerIconsWidth(['SoundTouch 30', 'SoundTouch 20'])).toBe(Math.ceil(widths[0] + widths[1] + 2));
+  });
+});
+
+// Pointing at a speaker's drawing names its model (Jens, 2026-12-06).
+import { speakerModelTitle as modelTitle, speakerIconHTML as iconHTML } from './speakericon.js';
+describe('speakerModelTitle', () => {
+  it('names one model, a matched pair once with its count, a mixed pair with both', () => {
+    expect(modelTitle('SoundTouch 10')).toBe('SoundTouch 10');
+    expect(modelTitle(['SoundTouch 10', 'SoundTouch 10'])).toBe('2 × SoundTouch 10');
+    expect(modelTitle(['SoundTouch 10', 'SoundTouch 20'])).toBe('SoundTouch 10 + SoundTouch 20');
+    expect(modelTitle('')).toBe('');
+    expect(modelTitle([undefined])).toBe('');
+  });
+  it('puts the model on the drawing as a tooltip and keeps it hidden from screen readers', () => {
+    const h = iconHTML('SoundTouch "30"');
+    expect(h).toContain('title="SoundTouch &quot;30&quot;"');
+    expect(h).toContain('aria-hidden="true"');
+    expect(iconHTML('')).not.toContain('title=');
   });
 });

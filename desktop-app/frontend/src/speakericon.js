@@ -86,9 +86,30 @@ export function speakerIconsOf(models) {
 // two models). Decorative, so hidden from screen readers.
 export function speakerIconHTML(models) {
   const kinds = speakerIconsOf(models);
-  return `<span class="spk-icons${kinds.length > 1 ? ' spk-icons--pair' : ''}" aria-hidden="true">`
+  // Pointing at the drawing names the model (Jens, 2026-12-06). The title is
+  // for the mouse only; the drawing stays hidden from screen readers, which
+  // get the model from the row or card it sits in.
+  const title = speakerModelTitle(models);
+  return `<span class="spk-icons${kinds.length > 1 ? ' spk-icons--pair' : ''}" aria-hidden="true"`
+    + (title ? ` title="${escapeModelAttr(title)}"` : '') + '>'
     + kinds.map((k) => speakerIconSVG(k)).join('')
     + '</span>';
+}
+
+// speakerModelTitle is the drawing's tooltip: the model, "2 × SoundTouch 10"
+// for a pair of the same model, both names for a mixed pair, '' when unknown.
+export function speakerModelTitle(models) {
+  const list = (Array.isArray(models) ? models : [models])
+    .map((m) => String(m || '').trim())
+    .filter(Boolean);
+  if (!list.length) return '';
+  if (list.length > 1 && list.every((m) => m === list[0])) return `${list.length} × ${list[0]}`;
+  return list.join(' + ');
+}
+
+// escapeModelAttr makes a model name safe inside a double-quoted attribute.
+function escapeModelAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 // SPEAKER_ICONS_MIN_PX is the narrowest the drawing's slot gets (style.css

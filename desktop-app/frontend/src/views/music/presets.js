@@ -573,7 +573,7 @@ export function wirePresetTransferRow() {
     const sourcePresets = state.presets.slice();
     const sourceKeys = transferableKeys(sourcePresets, boxMaxSlot(box, sourcePresets));
     const intro = sourceKeys.length
-      ? t('presets.transferIntro')
+      ? t('presets.transferIntro', { name: getBoxLabel(box) })
       : t(twoRows ? 'settingsView.copyPresetsHelpAll' : 'settingsView.copyPresetsHelp');
     const body = `<p>${escapeHtml(intro)}</p>`
       + `<p id="presetXferScope">${escapeHtml(transferScopeText(twoRows, true))}</p>`

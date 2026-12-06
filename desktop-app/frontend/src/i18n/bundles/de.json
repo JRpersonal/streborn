@@ -2156,7 +2156,7 @@
   "presets.keyActions": "Weitere Aktionen für die Tasten",
   "presets.transferNoTargets": "Kein anderer Lautsprecher zum Übertragen gefunden",
   "presets.transferReplacesBoth": "Auf dem Lautsprecher, den du wählst, überschreibt jede hier belegte Taste, für einmal und für zweimal Drücken, dieselbe Taste dort. Alle anderen Tasten dort bleiben, wie sie sind.",
-  "presets.transferIntro": "Kopiert die Tasten dieses Lautsprechers auf einen anderen im Netzwerk, damit du nicht jeden von Hand einrichten musst.",
+  "presets.transferIntro": "Kopiert die Tasten von {{name}} auf einen anderen Lautsprecher im Netzwerk, damit du nicht jeden von Hand einrichten musst.",
   "presets.transferReplacesRow": "Auf dem Lautsprecher, den du wählst, überschreiben die hier belegten Tasten 1 bis 6 dieselben Tasten dort. Alle anderen Tasten dort bleiben, wie sie sind.",
   "presets.keyCopyPartialTitle": "Nicht alles kopiert",
   "presets.transferKeysLegend": "Tasten zum Kopieren",
