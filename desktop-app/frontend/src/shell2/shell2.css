@@ -662,6 +662,7 @@ html.ui2 .u-sr-only {
   white-space: nowrap;
 }
 html.ui2 .ui2-spk-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--u-space-1);
@@ -841,22 +842,51 @@ html.ui2 .ui2-spk-busy {
 /* A playing row's own Play/Pause (sessionplay.js): pauses or resumes that
    row's session without choosing the speaker. Quiet like "+" and "-", and
    out of sight until the pointer or the keyboard is on the row, so eleven
-   playing rows do not turn the list into a transport bar. It keeps its place
-   while hidden (opacity, never display or visibility), so the keyboard still
-   reaches it and the name never jumps under the pointer. A touch screen has
-   no hover: there it always shows. The glyph is drawn like the player's
-   (shell2.css, the transport) and the words are the button's name. */
+   playing rows do not turn the list into a transport bar. It is hidden by
+   opacity, never display or visibility, so the keyboard still reaches it. A
+   touch screen has no hover: there it always shows. The glyph is drawn like
+   the player's (shell2.css, the transport) and the words are the button's
+   name.
+   It takes no column of its own: it lies over the speaker's drawing, which
+   gives way while it shows (Jens, 2026-12-06: beside "+" a column of its own
+   left a name 70 px, and "Badezimmer" broke). The hit target runs from 6 px
+   into the row, clear of the selected row's 4 px accent bar, to where the
+   name's words start: the drawing's slot (--ui2-spk-draw, speakers.js sets a
+   stereo pair's wider one) and 6 px on either side, at least 40 x 40. Taken
+   out of the flow, it moves nothing when it comes or goes. */
 html.ui2 .ui2-spk-tp {
+  --ui2-spk-draw: 28px;
+  /* The glyph's middle, from the row's top: the drawing's middle. 20 px is a
+     one-line row's; mount.js alignRowTransport measures the real one, which
+     moves up when the name wraps or a state line stands under it. The 9 px
+     are half the glyph and the 1 px border. */
+  --ui2-spk-tp-y: 20px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 6px;
   display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
+  padding-block-start: clamp(0px, calc(var(--ui2-spk-tp-y) - 9px), 22px);
+  width: calc(var(--ui2-spk-draw) + 12px);
+  min-width: var(--u-target);
+  height: var(--u-target);
   border: 1px solid transparent;
-  border-radius: 50%;
+  border-radius: calc(var(--u-target) / 2);
   color: var(--u-text);
 }
+/* With a state line under the name the drawing stands beside the name's first
+   line, not in the middle of the row: the glyph goes up to it (until mount.js
+   has measured), the hit target stays 40 px. */
+html.ui2 .ui2-spk-row.has-state > .ui2-spk-tp { --ui2-spk-tp-y: 12px; }
 html.ui2.a11y-contrast .ui2-spk-tp { border-color: var(--u-border); }
 html.ui2 .ui2-spk-tp:hover { background: var(--u-raised); }
+/* The focus ring inside its own box, like a tab's: outside it would cut into
+   the accent bar on its left and the name on its right. */
+html.ui2 .ui2-sidebar .ui2-spk-tp:focus-visible {
+  outline-offset: -4px !important;
+  box-shadow: inset 0 0 0 2px var(--u-bg);
+}
 html.ui2 .ui2-spk-tp-glyph {
   width: 16px;
   height: 16px;
@@ -871,6 +901,14 @@ html.ui2 .ui2-spk-tp[data-tp="play"] .ui2-spk-tp-glyph {
 html.ui2 .ui2-spk-tp.pending { cursor: progress; border-style: dotted; border-color: var(--u-border); color: var(--u-muted); }
 @media not (pointer: coarse) {
   html.ui2 .ui2-spk-row:not(:hover, :focus-within) > .ui2-spk-tp:not(.pending) { opacity: 0; }
+}
+/* Never two pictures in one place: the drawing gives way whenever its row's
+   Play/Pause is in sight (always on a touch screen, else on hover, on
+   keyboard focus and while a press waits), so the two rules mirror each
+   other. */
+html.ui2 .ui2-spk-row.has-tp .spk-icons { visibility: hidden; }
+@media not (pointer: coarse) {
+  html.ui2 .ui2-spk-row.has-tp:not(:hover, :focus-within, .tp-pending) .spk-icons { visibility: visible; }
 }
 html.ui2 .ui2-spk-note,
 html.ui2 .ui2-spk-empty { margin: var(--u-space-1) var(--u-space-3); color: var(--u-muted); font-size: var(--u-fs-xs); }

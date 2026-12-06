@@ -1435,6 +1435,28 @@ function fitSpeakerLists(lists) {
     fitWatched = section;
   }
   lists.querySelectorAll(SPK_LISTS).forEach(endOnRow);
+  alignRowTransport(lists);
+}
+
+// alignRowTransport puts each row's Play/Pause glyph on the middle of the
+// speaker drawing it lies over (shell2.css --ui2-spk-tp-y). The drawing
+// stands beside the name's first line: in the middle of a one-line row, near
+// the top once the name wraps or a state line stands under it. Whether a
+// name wraps depends on the system's font (CI's Linux font broke "Wohnzimmer"
+// where Windows did not), which the stylesheet cannot see, so it is measured
+// after every paint and every resize of the section (fitSpeakerLists). Layout
+// units (offsets), so the text-size zoom does not skew it. The value goes on
+// the button's style after the repaint, which resets that style to the
+// markup's.
+function alignRowTransport(lists) {
+  for (const li of lists.querySelectorAll('.ui2-spk-row.has-tp')) {
+    const tp = li.querySelector(':scope > .ui2-spk-tp');
+    const pick = li.querySelector(':scope > .ui2-spk-pick');
+    const icons = pick && pick.querySelector('.spk-icons');
+    if (!tp || !icons || icons.offsetParent !== pick) continue;
+    const y = Math.round(pick.offsetTop + icons.offsetTop + icons.offsetHeight / 2);
+    if (y > 0) tp.style.setProperty('--ui2-spk-tp-y', `${y}px`);
+  }
 }
 
 // endOnRow lets a scrolling list end below a whole row instead of through
