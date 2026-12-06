@@ -830,6 +830,11 @@ function wireSpeakerList(root) {
     const act = e.target.closest('.ui2-spk-act');
     if (act) {
       rovingHost = act.dataset.host;
+      // While the speaker's edit runs, the spinner takes no click: a second
+      // press inside the coalesce window cancelled the first (group.js
+      // toggles), a later one raced it or undid it, since the optimistic zone
+      // already shows the speaker where it is going (Jens, 2026-12-06).
+      if (act.getAttribute('aria-disabled') === 'true' || groupEditsRunning().has(act.dataset.host)) return;
       // A speaker that plays something else: the first press opens the
       // review in its row (a second one closes it again), and only Add there
       // makes the edit.
@@ -1209,6 +1214,17 @@ function discoveryNow() {
   return state.discovery || null;
 }
 
+// groupEditsRunning is every sidebar row whose group edit is not done yet, as
+// host -> where it takes the speaker: an edit the speakers have accepted and
+// the zone poll has not shown yet ('in' or 'out', awaiting), and one that waits
+// for its batch or runs (group.js; '' there, the row's "+" or "-" says it).
+function groupEditsRunning() {
+  const out = new Map([...awaiting].map(([h, w]) => [h, w.want || '']));
+  const running = typeof deps.groupEditPendingHosts === 'function' ? deps.groupEditPendingHosts() : null;
+  for (const h of running || []) out.set(h, '');
+  return out;
+}
+
 function paintSpeakers(force) {
   if (!state.ui2Shell) return;
   confirmAwaiting();
@@ -1217,7 +1233,6 @@ function paintSpeakers(force) {
     const b = (state.boxes || []).find((x) => x && x.host === h);
     if (!b || (n.action === 'whatToTry' && !b.offline)) rowNotes.delete(h);
   }
-  const pendingEdit = typeof deps.groupEditPendingHosts === 'function' ? deps.groupEditPendingHosts() : new Set();
   const ctx = {
     currentBox: state.currentBox,
     nowPlayState: state.nowPlayState,
@@ -1228,7 +1243,7 @@ function paintSpeakers(force) {
     stereoPairs: stereoPairsOf(state.zoneLive || {}),
     installHolds: state.installHolds || {},
     zoneLive: state.zoneLive || {},
-    pending: new Set([...pendingEdit, ...awaiting.keys()]),
+    pending: groupEditsRunning(),
     searching: !speakersSettled && !(state.boxes || []).length,
     // Phase 5: the empty list says why from the discovery itself.
     discovery: typeof deps.discovery === 'function' ? discoveryNow() : undefined,

@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "{{name}} çıkar",
   "ui2.side.adding": "{{name}} ekleniyor...",
   "ui2.side.removing": "{{name}} çıkarılıyor...",
+  "ui2.side.joining": "Gruba ekleniyor...",
+  "ui2.side.leaving": "Gruptan çıkarılıyor...",
   "ui2.side.pairName": "{{name}} (stereo)",
   "ui2.side.pairAlone": "Bir stereo çift bir gruba katılabilir ama grubu yönetemez. Birlikte çalmak için başka bir hoparlörü kontrol edin ve çifti oraya ekleyin.",
   "ui2.side.empty": "Henüz hoparlör bulunamadı.",

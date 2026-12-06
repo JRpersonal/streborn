@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "Wyłącz {{name}} z grupy",
   "ui2.side.adding": "Dodawanie {{name}}...",
   "ui2.side.removing": "Wyłączanie {{name}} z grupy...",
+  "ui2.side.joining": "Dołączanie do grupy...",
+  "ui2.side.leaving": "Opuszczanie grupy...",
   "ui2.side.pairName": "{{name}} (stereo)",
   "ui2.side.pairAlone": "Para stereo może dołączyć do grupy, ale nie może nią kierować. Aby grać razem, steruj innym głośnikiem i dodaj tam parę.",
   "ui2.side.empty": "Nie znaleziono jeszcze głośników.",

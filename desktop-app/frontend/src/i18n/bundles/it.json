@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "Togli {{name}}",
   "ui2.side.adding": "Aggiungo {{name}}...",
   "ui2.side.removing": "Tolgo {{name}}...",
+  "ui2.side.joining": "Entra nel gruppo...",
+  "ui2.side.leaving": "Esce dal gruppo...",
   "ui2.side.pairName": "{{name}} (stereo)",
   "ui2.side.pairAlone": "Una coppia stereo può unirsi a un gruppo ma non può guidarlo. Per riprodurre insieme, controlla un altro altoparlante e aggiungi lì la coppia.",
   "ui2.side.empty": "Nessun altoparlante trovato per ora.",

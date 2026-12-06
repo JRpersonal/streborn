@@ -39,7 +39,10 @@ const has = (o, k) => !!o && !!k && Object.prototype.hasOwnProperty.call(o, k);
 //
 //   ctx  everything roomItems reads, plus
 //        zoneLive    the shared zone poll (state.zoneLive)
-//        pending     Set of hosts whose group edit waits or runs
+//        pending     the hosts whose group edit waits, runs or waits for
+//                    the zone poll: a Set, or a Map host -> 'in' | 'out'
+//                    (where the speaker is going; '' when not known yet,
+//                    then the row's own "+" or "-" says it)
 //        discovery   main.js state.discovery ({ phase, error, at, last }):
 //                    the empty list says searching, none found or failed
 //                    from it (state.js discoveryPhase). Without it, the old
@@ -121,6 +124,17 @@ export function sidebarModel(boxes, ctx = {}) {
   const candidates = new Set(groupable ? groupCandidates(master, zl, list).map((b) => b.host) : []);
   const playing = ctx.boxPlaying || {};
   const pending = ctx.pending || new Set();
+  // pendingOf is where a row's group edit takes the speaker: 'in', 'out', or
+  // 'edit' while the edit has not said it (a Set, or a Map entry without a
+  // direction); '' when no edit is running for it.
+  const pendingOf = (hosts) => {
+    for (const h of hosts || []) {
+      if (!pending.has(h)) continue;
+      const v = typeof pending.get === 'function' ? pending.get(h) : '';
+      return v === 'in' || v === 'out' ? v : 'edit';
+    }
+    return '';
+  };
   // A sidebar Play/Pause press that waits for the speaker: Map or object host
   // -> 'pause' | 'resume'.
   const transportPendingOf = (host) => {
@@ -203,14 +217,23 @@ export function sidebarModel(boxes, ctx = {}) {
         }
       }
     }
+    const edit = pendingOf(r.hosts);
     const row = {
       ...r,
       pinned,
       isMaster,
       action,
-      pending: r.hosts.some((h) => pending.has(h)),
+      pending: !!edit,
       master: action && master ? master.host : '',
     };
+    // Where the running edit takes the speaker. Before the speakers answered,
+    // the row's own "+" or "-" says it; once they did, the row has already
+    // moved (the optimistic zone puts a joining speaker into the group, where
+    // it shows "-"), so the edit's own direction counts (mount.js awaiting).
+    if (edit) {
+      const want = edit === 'edit' ? ({ add: 'in', remove: 'out' }[action] || '') : edit;
+      if (want) row.pendingWant = want;
+    }
     // Play/Pause of the session this row plays (sessionplay.js): on a single
     // speaker, a group's master and a stereo pair, never on a follower.
     const tp = rowTransport(r, {
@@ -335,11 +358,28 @@ export function speakerRowLabel(row) {
 }
 
 // actionLabel names the "+" or "-" with the speaker it acts on. While the edit
-// waits or runs it says so: aria-busy alone is not announced on a button.
+// waits or runs it says what is happening, which is not always what the button
+// would do next: a joining speaker already shows "-" in the group while the
+// speakers confirm. aria-busy alone is not announced on a button.
 export function actionLabel(row) {
   if (!row || !row.action) return '';
-  if (row.action === 'add') return t(row.pending ? 'ui2.side.adding' : 'ui2.side.add', { name: row.name });
-  return t(row.pending ? 'ui2.side.removing' : 'ui2.side.remove', { name: row.name });
+  if (row.pending) {
+    const want = row.pendingWant || (row.action === 'add' ? 'in' : 'out');
+    return t(want === 'in' ? 'ui2.side.adding' : 'ui2.side.removing', { name: row.name });
+  }
+  return t(row.action === 'add' ? 'ui2.side.add' : 'ui2.side.remove', { name: row.name });
+}
+
+// busyHTML is what a row says while its group edit runs, on its state line
+// under the name, in place of the state: "Joining the group..." or "Leaving
+// the group...", until the speakers report it (or a note says what went wrong,
+// which then stands under the row instead). Forming a zone takes the speakers
+// several seconds, and a "+" that only changed its outline looked ignored, so
+// it was pressed again (Jens, 2026-12-06).
+function busyHTML(row) {
+  if (!row.pending || !row.pendingWant || row.note) return '';
+  const words = t(row.pendingWant === 'in' ? 'ui2.side.joining' : 'ui2.side.leaving');
+  return `<span class="ui2-spk-busy" data-kind="busy">${escapeHtml(words)}</span>`;
 }
 
 // tabbableHost picks the one pick button of the list that takes Tab: the one
@@ -372,7 +412,8 @@ function rowHTML(row, tabHost) {
     row.note ? 'has-note' : '',
     row.reviewOpen ? 'has-join' : ''].filter(Boolean).join(' ');
   const plays = row.pill === 'playing';
-  const pill = plays ? '' : statusPillHTML(row.pill);
+  const busy = busyHTML(row);
+  const pill = busy || (plays ? '' : statusPillHTML(row.pill));
   const chips = (row.chips || []).map(chipHTML).join('')
     + (row.attention ? `<span class="u-chip ui2-spk-attn" data-chip="attention">${escapeHtml(row.attention)}</span>` : '');
   const pick = `<button type="button" class="ui2-spk-pick" data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
@@ -409,10 +450,16 @@ function rowHTML(row, tabHost) {
       ? ` data-review="1" aria-expanded="${row.reviewOpen ? 'true' : 'false'}"`
         + (row.reviewOpen ? ` aria-controls="${escapeAttr(joinId(row.host))}"` : '')
       : '';
+    // While the edit runs the glyph is a spinner (a still ring with reduced
+    // motion, shell2.css), and the button takes no click: aria-disabled, not
+    // disabled, so the keyboard stays on it (mount.js ignores the press).
+    const glyph = row.pending
+      ? '<span class="ui2-spk-spin" aria-hidden="true"></span>'
+      : `<span aria-hidden="true">${row.action === 'add' ? '+' : '&minus;'}</span>`;
     act = `<button type="button" class="u-btn u-btn--icon ui2-spk-act${row.pending ? ' pending' : ''}" data-group-toggle data-act="${row.action}"`
       + ` data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" data-master="${escapeAttr(row.master || '')}" tabindex="${tab}"`
-      + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.pending ? ' aria-busy="true"' : ''}${expand}>`
-      + `<span aria-hidden="true">${row.action === 'add' ? '+' : '&minus;'}</span></button>`;
+      + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.pending ? ' aria-busy="true" aria-disabled="true"' : ''}${expand}>`
+      + `${glyph}</button>`;
   }
   return `<li class="${cls}">${pick}${tp}${act}${reviews && row.reviewOpen ? joinHTML(row) : ''}${noteHTML(row)}</li>`;
 }

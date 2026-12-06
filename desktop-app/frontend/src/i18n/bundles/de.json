@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "{{name}} herausnehmen",
   "ui2.side.adding": "{{name}} kommt dazu ...",
   "ui2.side.removing": "{{name}} wird herausgenommen ...",
+  "ui2.side.joining": "Wird hinzugefügt ...",
+  "ui2.side.leaving": "Wird herausgenommen ...",
   "ui2.side.pairName": "{{name}} (Stereo)",
   "ui2.side.pairAlone": "Ein Stereopaar kann einer Gruppe beitreten, aber keine anführen. Zum gemeinsamen Abspielen steuere einen anderen Lautsprecher und füge das Paar dort hinzu.",
   "ui2.side.empty": "Noch keine Lautsprecher gefunden.",

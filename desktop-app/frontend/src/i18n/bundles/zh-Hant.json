@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "移除 {{name}}",
   "ui2.side.adding": "正在加入 {{name}}...",
   "ui2.side.removing": "正在移除 {{name}}...",
+  "ui2.side.joining": "正在加入群組...",
+  "ui2.side.leaving": "正在移出群組...",
   "ui2.side.pairName": "{{name}}（立體聲）",
   "ui2.side.pairAlone": "立體聲配對可以加入群組，但無法主導群組。若要一起播放，請控制另一台喇叭並將配對加入其中。",
   "ui2.side.empty": "尚未找到喇叭。",

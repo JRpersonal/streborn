@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "Take {{name}} out",
   "ui2.side.adding": "Adding {{name}}...",
   "ui2.side.removing": "Taking {{name}} out...",
+  "ui2.side.joining": "Joining the group...",
+  "ui2.side.leaving": "Leaving the group...",
   "ui2.side.pairName": "{{name}} (stereo)",
   "ui2.side.pairAlone": "A stereo pair can join a group but cannot lead one. To play together, control another speaker and add the pair there.",
   "ui2.side.empty": "No speakers found yet.",

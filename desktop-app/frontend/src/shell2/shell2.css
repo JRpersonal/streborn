@@ -773,7 +773,43 @@ html.ui2 .ui2-spk-act {
 html.ui2 .ui2-spk-act { border-color: transparent; color: var(--u-muted); }
 html.ui2.a11y-contrast .ui2-spk-act { border-color: var(--u-border); color: var(--u-text); }
 html.ui2 .ui2-spk-act:hover { background: var(--u-raised); color: var(--u-text); }
-html.ui2 .ui2-spk-act.pending { cursor: progress; border-style: dotted; color: var(--u-muted); }
+/* While the speaker joins or leaves (speakers.js): the glyph becomes a spinner
+   in the accent, the button keeps its place and takes no click (aria-disabled,
+   mount.js), and the row says it in words under the name. A dotted outline on
+   a button without one changed nothing visible, so "+" was pressed again
+   (Jens, 2026-12-06). With reduced motion the ring stands still: an open ring
+   in the accent still reads as busy, and the words say it. */
+/* Not the dashed "not now" of a disabled button (.u-btn[aria-disabled]): it is
+   busy, not refused. */
+html.ui2 .ui2-spk-act.pending,
+html.ui2 .ui2-spk-act.pending:hover {
+  border-style: solid;
+  border-color: transparent;
+  background: transparent;
+  color: var(--u-accent);
+  cursor: progress;
+}
+html.ui2.a11y-contrast .ui2-spk-act.pending { border-color: var(--u-border); }
+html.ui2 .ui2-spk-spin {
+  display: block;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentcolor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* spin is style.css's keyframes: this file holds rules only. */
+  html.ui2 .ui2-spk-spin { animation: spin 0.9s linear infinite; }
+}
+/* The words stand on the row's state line, where "Offline" would. */
+html.ui2 .ui2-spk-busy {
+  color: var(--u-accent);
+  font-size: var(--u-fs-xs);
+  font-weight: var(--u-fw-semibold);
+  line-height: 1.35;
+}
 /* A playing row's own Play/Pause (sessionplay.js): pauses or resumes that
    row's session without choosing the speaker. Quiet like "+" and "-", and
    out of sight until the pointer or the keyboard is on the row, so eleven

@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "Quitar {{name}}",
   "ui2.side.adding": "Añadiendo {{name}}...",
   "ui2.side.removing": "Quitando {{name}}...",
+  "ui2.side.joining": "Uniéndose al grupo...",
+  "ui2.side.leaving": "Saliendo del grupo...",
   "ui2.side.pairName": "{{name}} (estéreo)",
   "ui2.side.pairAlone": "Un par estéreo puede unirse a un grupo, pero no dirigirlo. Para sonar juntos, controla otro altavoz y añade allí el par.",
   "ui2.side.empty": "Aún no se han encontrado altavoces.",
