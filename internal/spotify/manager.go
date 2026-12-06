@@ -347,6 +347,19 @@ type Manager struct {
 	// rate-limits the self-heal restart. See noteDesyncSignature.
 	desyncAt       []time.Time
 	lastDesyncHeal time.Time
+	// engineRun counts engine launches; engineStartedAt and engineExitedAt
+	// bracket the latest one (runOnce). A run is live while its exit stamp is
+	// older than its start. The lost-session heal and ensureSession read them
+	// so neither restarts an engine that is already a fresh one.
+	engineRun       uint64
+	engineStartedAt time.Time
+	engineExitedAt  time.Time
+	// The lost-session self-heal (sessionlost.go): when the last heal
+	// restarted the engine, how many heals in a row there have been (the
+	// backoff), and whether a heal is already scheduled.
+	sessionLostHealAt     time.Time
+	sessionLostHealStreak int
+	sessionLostPending    bool
 	// onActivate is invoked when go-librespot starts playing while no box is
 	// attached to the Ogg stream, i.e. the user pressed play in the Spotify app
 	// (selecting this device) but the box is still on another source. The

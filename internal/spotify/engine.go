@@ -1,7 +1,7 @@
 // engine.go: go-librespot process lifecycle — supervision and restarts,
 // crash-loop backoff, disk-space gating, the Ogg drain loop in runOnce (the
 // per-page step lives in drain.go), and stderr signal parsing (Premium/seek/
-// desync markers).
+// desync and lost-session markers, see also sessionlost.go).
 
 package spotify
 
@@ -505,6 +505,8 @@ func (m *Manager) runOnce(ctx context.Context) error {
 	m.mu.Lock()
 	m.cmd = cmd
 	m.runCancel = runCancel
+	m.engineRun++
+	m.engineStartedAt = time.Now()
 	m.mu.Unlock()
 
 	// flushBytes is how much is batched before each write+flush to the box
@@ -560,6 +562,9 @@ func (m *Manager) runOnce(ctx context.Context) error {
 		}
 	}
 	waitErr := cmd.Wait()
+	m.mu.Lock()
+	m.engineExitedAt = time.Now()
+	m.mu.Unlock()
 	return classifyRunExit(waitErr, runCtx.Err() != nil, ctx.Err() != nil)
 }
 
@@ -777,6 +782,11 @@ func (m *Manager) noteLibrespotLine(line string) {
 		strings.Contains(lc, "put state request failed") ||
 		strings.Contains(lc, "failed receiving dealer message") {
 		m.noteDesyncSignature()
+	}
+	// The engine logged in but then dropped its session and now waits for a
+	// phone tap (sessionlost.go).
+	if isSessionLostLine(lc) {
+		m.noteSessionLost(line)
 	}
 }
 
