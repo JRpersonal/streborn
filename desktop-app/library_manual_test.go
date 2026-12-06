@@ -48,6 +48,24 @@ func TestManualServerCandidates(t *testing.T) {
 		}
 	})
 
+	// A user with Twonky on a WD My Cloud entered "ip:9000" and got an
+	// error: Twonky describes itself at /dev0/desc.xml, which the table
+	// did not know (the other :9000 path is Logitech Media Server's).
+	t.Run("Twonky is found from ip:9000 and from a bare IP", func(t *testing.T) {
+		const twonky = "http://192.0.2.10:9000/dev0/desc.xml"
+		for _, in := range []string{"192.0.2.10:9000", "192.0.2.10"} {
+			found := false
+			for _, c := range manualServerCandidates(in) {
+				if c == twonky {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("%q: no candidate %s", in, twonky)
+			}
+		}
+	})
+
 	t.Run("whitespace and empty input", func(t *testing.T) {
 		if got := manualServerCandidates("   "); got != nil {
 			t.Errorf("blank input: got %v, want nil", got)

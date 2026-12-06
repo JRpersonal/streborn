@@ -124,7 +124,8 @@ func (a *App) refreshedManualServers() []manualServerProbe {
 // anything else can always be added via its exact URL.
 //
 //	:8200/rootDesc.xml                  MiniDLNA / ReadyMedia
-//	:9000/plugins/UPnP/MediaServer.xml  Twonky
+//	:9000/dev0/desc.xml                 Twonky (also the media server of WD My Cloud NAS)
+//	:9000/plugins/UPnP/MediaServer.xml  Logitech Media Server / Lyrion
 //	:50001/desc/device.xml              Synology Media Server
 //	:8895/rootDesc.xml                  Serviio and MiniDLNA variants
 //	:5000/DeviceDescription.xml         generic NAS media servers
@@ -134,6 +135,7 @@ var wellKnownDescriptionEndpoints = []struct {
 	path string
 }{
 	{"8200", "/rootDesc.xml"},
+	{"9000", "/dev0/desc.xml"},
 	{"9000", "/plugins/UPnP/MediaServer.xml"},
 	{"50001", "/desc/device.xml"},
 	{"8895", "/rootDesc.xml"},
