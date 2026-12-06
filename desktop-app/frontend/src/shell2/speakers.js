@@ -656,12 +656,23 @@ export function sidebarHTML(model, opts = {}) {
   const summary = rows.length && m.allOffline
     ? `<div class="ui2-spk-summary">${noSpeakersState('allOffline', { id: 'ui2SpkOffline', level: 3 })}</div>`
     : '';
+  // Under the pinned card, the other speakers get a heading of their own on a
+  // divider, so what you control and what you could add read as two areas
+  // (Jens, 2026-12-06: "nicht gut sichtbar"). Without a pinned card the list
+  // is every speaker, and a heading "Other speakers" would have nothing to be
+  // other than: the list keeps its name for screen readers only.
+  const othersHead = pinned && others
+    ? `<div class="ui2-spk-subhead ui2-spk-othershead" id="ui2SpkOthersHead">${escapeHtml(t('ui2.side.others'))}</div>`
+    : '';
+  const othersName = othersHead
+    ? 'aria-labelledby="ui2SpkOthersHead"'
+    : `aria-label="${escapeAttr(t('ui2.side.others'))}"`;
   const scroll = '<div class="ui2-spk-scroll">'
     + summary
-    + (others ? `<ul class="ui2-spk-list" aria-label="${escapeAttr(t('ui2.side.others'))}">${others}</ul>` : '')
+    + (others ? `<ul class="ui2-spk-list" ${othersName}>${others}</ul>` : '')
     + empty
     + '</div>';
-  return pinned + scroll;
+  return pinned + othersHead + scroll;
 }
 
 // rovingIndex is where an arrow key moves in a list of n rows from index at:

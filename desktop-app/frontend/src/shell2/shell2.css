@@ -562,18 +562,34 @@ html.ui2 .ui2-spk-lists {
   flex-direction: column;
   min-height: 0;
 }
+/* What you control is a panel of its own, heading included: a card a layer
+   above the sidebar, with its edge and a space below it, so it reads apart
+   from the other speakers under it (Jens, 2026-12-06: the two areas were not
+   told apart well). The rows keep the inset they had (4 + 1 + 3 + the list's
+   4 px), so no name loses room. */
 html.ui2 .ui2-spk-pinned {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   min-height: 0;
-  margin-bottom: 6px;
-}
-/* The group you control sits on a card of its own, a layer above the sidebar;
-   the heading over it stays on the sidebar. */
-html.ui2 .ui2-spk-pinned .ui2-spk-list {
-  margin-inline: var(--u-space-1);
+  margin: 2px 0 var(--u-space-3);
+  padding: 6px 3px 3px;
+  border: 1px solid var(--u-hairline);
   border-radius: var(--u-radius-card);
+  background: var(--u-surface);
+  box-shadow: 0 1px 3px color-mix(in srgb, #000000 16%, transparent);
+}
+html.ui2 .ui2-spk-pinned > .ui2-spk-subhead { padding-inline: 9px; }
+html.ui2 .ui2-spk-pinned .ui2-spk-list {
+  margin-inline: 0;
+  border-radius: var(--u-radius-card);
+}
+/* The other speakers: their own heading on a divider under the panel. */
+html.ui2 .ui2-spk-othershead {
+  flex: 0 0 auto;
+  margin: 0 var(--u-space-2) 2px;
+  padding: var(--u-space-2) var(--u-space-2) 2px;
+  border-top: 1px solid var(--u-hairline);
 }
 html.ui2 .ui2-spk-subhead {
   padding: 2px var(--u-space-3);
@@ -590,15 +606,16 @@ html.ui2 .ui2-spk-pinned.is-group .ui2-spk-list { border: 2px solid var(--u-ok);
 html.ui2 .ui2-spk-pinned.is-fixed .ui2-spk-list { border-color: var(--u-accent); }
 /* "Fixed group" stands on the frame's bottom line, in the frame's colour, and
    the line gives way to it: the label's ground is the card above the line
-   and the sidebar below it (Jens, 2026-11-29). */
-html.ui2 .ui2-spk-pinned.is-fixed { margin-bottom: var(--u-space-3); }
+   and the panel below it (Jens, 2026-11-29); the panel's foot leaves it
+   room. */
+html.ui2 .ui2-spk-pinned.is-fixed { padding-bottom: 10px; }
 html.ui2 .ui2-spk-pinned.is-fixed .ui2-spk-list { position: relative; }
 html.ui2 .ui2-spk-fixed {
   position: absolute;
   inset-block-end: -1px;
   inset-inline-end: var(--u-space-3);
   padding: 0 var(--u-space-1);
-  background: linear-gradient(var(--u-surface) 50%, var(--u-sidebar) 50%);
+  background: var(--u-surface);
   color: var(--u-accent);
   font-size: var(--u-fs-xs);
   font-weight: var(--u-fw-semibold);
@@ -713,7 +730,7 @@ html.ui2 .ui2-spk-row.is-current .ui2-spk-pick::before {
    bar is its only other mark. A group that plays while you control a speaker
    outside it keeps the plain card (speakers.js has-current). */
 html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-list { background: var(--u-selected); }
-html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-fixed { background: linear-gradient(var(--u-selected) 50%, var(--u-sidebar) 50%); }
+html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-fixed { background: linear-gradient(var(--u-selected) 50%, var(--u-surface) 50%); }
 html.ui2.a11y-contrast .ui2-spk-pinned.is-group.has-current .ui2-spk-row.is-current .ui2-spk-pick {
   outline: 1px solid var(--u-accent);
   outline-offset: -1px;
@@ -839,6 +856,82 @@ html.ui2 .ui2-spk-busy {
   font-size: var(--u-fs-xs);
   font-weight: var(--u-fw-semibold);
   line-height: 1.35;
+}
+/* The foot of the speaker section (sidetools.js): Update all speakers while
+   speakers are due one, and Search speakers again. Outside the lists, so it
+   stays put at the section's end whatever the lists do. */
+html.ui2 .ui2-spk-tools {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px var(--u-space-1) var(--u-space-1);
+}
+/* The blue update button is the classic .btn-primary of "Update now" (its
+   gradient, style.css); here only its shape: two lines, the sidebar's width. */
+html.ui2 #ui2Sidebar .ui2-upd-all {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  min-height: var(--u-target);
+  padding: 5px 10px;
+  text-align: start;
+}
+html.ui2 .ui2-upd-all {
+  font-family: var(--u-font);
+  font-weight: var(--u-fw-semibold);
+  line-height: 1.25;
+}
+html.ui2 .ui2-upd-all-due { font-size: var(--u-fs-xs); font-weight: var(--u-fw-regular); }
+html.ui2 .ui2-upd-all[aria-disabled="true"] { cursor: progress; }
+/* Search speakers again: a quiet row with the round arrow and its words. */
+html.ui2 .ui2-spk-rescan {
+  display: flex;
+  align-items: center;
+  gap: var(--u-space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--u-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--u-radius);
+  background: transparent;
+  color: var(--u-muted);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-sm);
+  font-weight: var(--u-fw-semibold);
+  text-align: start;
+  cursor: pointer;
+}
+html.ui2.a11y-contrast .ui2-spk-rescan { border-color: var(--u-border); color: var(--u-text); }
+html.ui2 .ui2-spk-rescan:hover { background: var(--u-raised); color: var(--u-text); }
+html.ui2 .ui2-spk-rescan:is([aria-busy="true"], .has-result) { color: var(--u-text); }
+html.ui2 .ui2-spk-rescan[aria-busy="true"] { cursor: progress; }
+html.ui2 .ui2-spk-rescan-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--u-accent);
+  transform-origin: 50% 50%;
+}
+html.ui2 .ui2-spk-rescan-icon svg { display: block; }
+/* One line, never a jump: the words change, the row does not. */
+html.ui2 .ui2-spk-rescan-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* While the search runs the arrow turns, one eased turn after the other (it
+   starts gently and comes to rest at every full turn), and sidetools.js
+   lets the last turn finish before it stops. spin is style.css's keyframes. */
+@media (prefers-reduced-motion: no-preference) {
+  html.ui2 .ui2-spk-rescan.is-busy .ui2-spk-rescan-icon { animation: spin 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+}
+/* Reduced motion: the arrow stands still, dimmed, and the words say
+   "Searching for speakers...". */
+@media (prefers-reduced-motion: reduce) {
+  html.ui2 .ui2-spk-rescan.is-busy .ui2-spk-rescan-icon { opacity: 0.5; }
 }
 /* A playing row's own Play/Pause (sessionplay.js): pauses or resumes that
    row's session without choosing the speaker. Quiet like "+" and "-", and
