@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "Налаштування: {{name}}",
   "ui2.speakers.tab.overview": "Огляд",
   "ui2.speakers.tab.sound": "Звук",
+  "ui2.speakers.tab.display": "Дисплей",
   "ui2.speakers.tab.network": "Мережа",
   "ui2.speakers.tab.keys": "Кнопки й будильники",
   "ui2.speakers.tab.maintenance": "Обслуговування",

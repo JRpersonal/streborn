@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "Settings for {{name}}",
   "ui2.speakers.tab.overview": "Overview",
   "ui2.speakers.tab.sound": "Sound",
+  "ui2.speakers.tab.display": "Display",
   "ui2.speakers.tab.network": "Network",
   "ui2.speakers.tab.keys": "Keys and alarms",
   "ui2.speakers.tab.maintenance": "Maintenance",

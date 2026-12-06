@@ -1,11 +1,12 @@
 // The UI 2.0 Speakers area skeleton (#1287, phase 3): the routes, the list's
-// rows, one speaker's frame with its five tabs, and the rules every part
+// rows, one speaker's frame with its six tabs, and the rules every part
 // keeps (import without a DOM, CSS only under html.ui2, only known tokens).
 import { describe, it, expect, afterEach } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
   ROUTE_VIEW, SPEAKER_ROUTES, SPEAKER_TABS, SPEAKER_TAB_LABEL_KEYS, SPEAKERS_AREA_VIEWS, SUBNAV,
-  homeRoute, inSpeakersArea, subnavIds, subnavSelected, subnavStatus, normalizeTab, routeOfView,
+  TAB_FALLBACK, homeRoute, inSpeakersArea, subnavIds, subnavSelected, subnavStatus, normalizeTab, routeOfView,
+  speakerTabs, tabIn,
 } from './routes.js';
 import { speakerFrameHTML, speakerHead, tabsLabel } from './speaker.js';
 import { mountGroups } from './groups.js';
@@ -37,12 +38,34 @@ describe('routes', () => {
     }
   });
 
-  it('has five tabs in the mockup order, each with a label', () => {
-    expect(SPEAKER_TABS).toEqual(['overview', 'sound', 'network', 'keys', 'maintenance']);
+  it('has six tabs in the mockup order, Display after Sound, each with a label', () => {
+    expect(SPEAKER_TABS).toEqual(['overview', 'sound', 'display', 'network', 'keys', 'maintenance']);
     for (const k of SPEAKER_TABS) expect(en[SPEAKER_TAB_LABEL_KEYS[k]], k).toBeTruthy();
+    expect(en['ui2.speakers.tab.display']).toBe('Display');
     expect(normalizeTab('sound')).toBe('sound');
+    expect(normalizeTab('display')).toBe('display');
     expect(normalizeTab('nope')).toBe('overview');
     expect(normalizeTab()).toBe('overview');
+  });
+
+  it('offers Display only on a speaker that has a display', () => {
+    for (const model of ['SoundTouch 20', 'SoundTouch 30', 'SoundTouch Portable', 'Wave SoundTouch', 'SoundTouch 300', '']) {
+      expect(speakerTabs({ host: '192.0.2.1', model }), model).toEqual([...SPEAKER_TABS]);
+    }
+    for (const model of ['SoundTouch 10', 'SoundTouch Wireless Link Adapter', 'SA-5']) {
+      expect(speakerTabs({ host: '192.0.2.1', model }), model).toEqual(['overview', 'sound', 'network', 'keys', 'maintenance']);
+    }
+    // No speaker chosen yet: the frame is built with all of them.
+    expect(speakerTabs(null)).toEqual([...SPEAKER_TABS]);
+  });
+
+  it('opens Sound for Display where the speaker has none, and the tab asked for elsewhere', () => {
+    const st10 = speakerTabs({ model: 'SoundTouch 10' });
+    expect(TAB_FALLBACK).toEqual({ display: 'sound' });
+    expect(tabIn('display', st10)).toBe('sound');
+    expect(tabIn('display')).toBe('display');
+    expect(tabIn('network', st10)).toBe('network');
+    expect(tabIn('nope', st10)).toBe('overview');
   });
 
   it('offers the speaker\'s settings, Groups and Add speaker, each a tab of its own view', () => {
@@ -148,18 +171,27 @@ describe('one speaker skeleton', () => {
     expect(speakerHead(null)).toBeNull();
   });
 
-  it('builds five tabs, one selected and the only tab stop, each panel named by its tab', () => {
+  it('builds six tabs, one selected and the only tab stop, each panel named by its tab', () => {
     const html = speakerFrameHTML('sound');
-    expect((html.match(/role="tab"/g) || []).length).toBe(5);
-    expect((html.match(/role="tabpanel"/g) || []).length).toBe(5);
+    expect((html.match(/role="tab"/g) || []).length).toBe(6);
+    expect((html.match(/role="tabpanel"/g) || []).length).toBe(6);
     expect((html.match(/aria-selected="true"/g) || []).length).toBe(1);
     expect(html).toContain('id="ui2SpkTab-sound" data-tab="sound" aria-controls="ui2SpkPanel-sound" aria-selected="true" tabindex="0"');
     expect(html).toContain('id="ui2SpkTab-overview" data-tab="overview" aria-controls="ui2SpkPanel-overview" aria-selected="false" tabindex="-1"');
     for (const k of SPEAKER_TABS) {
       expect(html).toContain(`id="ui2SpkPanel-${k}" data-tab="${k}" aria-labelledby="ui2SpkTab-${k}" tabindex="0"`);
     }
-    expect((html.match(/role="tabpanel"[^>]*hidden/g) || []).length).toBe(4);
-    for (const w of ['Overview', 'Sound', 'Network', 'Keys and alarms', 'Maintenance']) expect(html).toContain(`>${w}</button>`);
+    expect((html.match(/role="tabpanel"[^>]*hidden/g) || []).length).toBe(5);
+    for (const w of ['Overview', 'Sound', 'Display', 'Network', 'Keys and alarms', 'Maintenance']) expect(html).toContain(`>${w}</button>`);
+    // Every tab of a speaker with a display is in the row.
+    expect(html).not.toMatch(/role="tab"[^>]*hidden/);
+  });
+
+  it('hides the Display tab of a speaker without a display, and opens Sound for it', () => {
+    const html = speakerFrameHTML('display', speakerTabs({ model: 'SoundTouch 10' }));
+    expect(html).toMatch(/id="ui2SpkTab-display" data-tab="display"[^>]*tabindex="-1" hidden>Display<\/button>/);
+    expect((html.match(/role="tab"[^>]*hidden/g) || []).length).toBe(1);
+    expect(html).toContain('id="ui2SpkTab-sound" data-tab="sound" aria-controls="ui2SpkPanel-sound" aria-selected="true" tabindex="0">');
   });
 });
 

@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "Ajustes de {{name}}",
   "ui2.speakers.tab.overview": "Resumen",
   "ui2.speakers.tab.sound": "Sonido",
+  "ui2.speakers.tab.display": "Pantalla",
   "ui2.speakers.tab.network": "Red",
   "ui2.speakers.tab.keys": "Teclas y alarmas",
   "ui2.speakers.tab.maintenance": "Mantenimiento",

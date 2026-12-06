@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "إعدادات {{name}}",
   "ui2.speakers.tab.overview": "نظرة عامة",
   "ui2.speakers.tab.sound": "الصوت",
+  "ui2.speakers.tab.display": "الشاشة",
   "ui2.speakers.tab.network": "الشبكة",
   "ui2.speakers.tab.keys": "الأزرار والمنبّهات",
   "ui2.speakers.tab.maintenance": "الصيانة",

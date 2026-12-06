@@ -8,7 +8,7 @@ import {
   ABOUT_SECTIONS, PAGE_SECTIONS, SPEAKER_SECTIONS, bodyUnsorted, networkSummaryHTML, otherPairHalf, networkSummaryRows, sectionTab,
   speakerConfirmTitle, speakerStateHTML, speakerStateKind,
 } from './speaker.js';
-import { SPEAKER_TABS } from './routes.js';
+import { SPEAKER_TABS, speakerTabs } from './routes.js';
 import { state } from '../../state.js';
 import { setLocale } from '../../i18n/index.js';
 import { fileSource, srcOf } from '../../test/source.js';
@@ -58,7 +58,7 @@ describe('the classic-section checklist', () => {
     expect(srcOf('bodyUnsorted')).toContain("!el.closest('.sps-sec')");
   });
 
-  it('puts every section on one of the five tabs, and no tab is empty', () => {
+  it('puts every section on one of the six tabs, and no tab is empty', () => {
     for (const [k, tab] of SPEAKER_SECTIONS) expect(SPEAKER_TABS, k).toContain(tab);
     for (const tab of SPEAKER_TABS) expect(SPEAKER_SECTIONS.some(([, t]) => t === tab), tab).toBe(true);
   });
@@ -73,6 +73,35 @@ describe('the classic-section checklist', () => {
     for (const k of ['volume', 'bass', 'levels']) expect(sectionTab(k), k).toBe('sound');
     for (const k of ['wifi', 'region']) expect(sectionTab(k), k).toBe('network');
     for (const k of ['hwKeys', 'syncKeys', 'keyMap']) expect(sectionTab(k), k).toBe('keys');
+  });
+
+  it('gives what the speaker display shows a Display tab of its own, and keeps what you hear on Sound', () => {
+    // Jens, 2026-12-06: the display settings had hidden under Sound.
+    const display = SPEAKER_SECTIONS.filter(([, tab]) => tab === 'display').map(([k]) => k);
+    expect(display).toEqual(['clock', 'displayTrack', 'displayMsg', 'displaySplash', 'displayNotices', 'arcade']);
+    const sound = SPEAKER_SECTIONS.filter(([, tab]) => tab === 'sound').map(([k]) => k);
+    expect(sound).toEqual(['volume', 'bass', 'levels', 'resumeOnPower', 'battery', 'airplay', 'announce']);
+    // The order of the checklist is the order of the tabs, so a tab's
+    // sections stay together.
+    const order = SPEAKER_SECTIONS.map(([, tab]) => SPEAKER_TABS.indexOf(tab));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('sorts the display sections to Sound on a speaker without a display, as the classic layout had them', () => {
+    const st10 = speakerTabs({ host: '192.0.2.1', model: 'SoundTouch 10' });
+    for (const k of ['clock', 'displayTrack', 'displayMsg', 'displaySplash', 'displayNotices', 'arcade']) {
+      expect(sectionTab(k), k).toBe('display');
+      expect(sectionTab(k, st10), k).toBe('sound');
+      expect(sectionTab(k, speakerTabs({ model: 'SoundTouch Portable' })), k).toBe('display');
+    }
+    // Every other section keeps its tab either way.
+    for (const [k, tab] of SPEAKER_SECTIONS) if (tab !== 'display') expect(sectionTab(k, st10), k).toBe(tab);
+    expect(sectionTab('somethingNew', st10)).toBe('overview');
+    // The page sorts by the speaker it was rendered for, and a hidden tab
+    // leaves the arrow keys.
+    expect(srcOf('arrangeSpeakerSections')).toContain('const tabs = speakerTabs(ctx.box);');
+    expect(srcOf('arrangeSpeakerSections')).toContain('wraps[sectionTab(key, tabs)].appendChild(el)');
+    expect(srcOf('wireFrame')).toContain(".sps-tab:not([hidden])");
   });
 
   it('shows a section nobody mapped yet on Overview rather than nowhere', () => {

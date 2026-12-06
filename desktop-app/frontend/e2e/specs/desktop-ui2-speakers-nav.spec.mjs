@@ -1,5 +1,5 @@
 // The UI 2.0 Speakers area (#1287, docs/UI-2.0.md): one tab for Speaker
-// settings, Multi-room and Set up speaker; its places (one speaker with five
+// settings, Multi-room and Set up speaker; its places (one speaker with six
 // tabs, Groups, Add speaker, and the list of every speaker); how a sidebar
 // row relates to one speaker's page; and the classic layout, which must not
 // change at all.
@@ -11,17 +11,23 @@
 // status line; the list of every speaker opens from "All speakers" and keeps
 // the settings tab selected.
 //
+// One speaker's Display tab (Jens, 2026-12-06: the display settings had hidden
+// under Sound) is there only on a speaker with a display: the SoundTouch 20
+// and the Portable have it, the SoundTouch 10 has none, so its tab row stays
+// at five and its clock note stays on Sound.
+//
 // The network is the phase 3 fixture (testkit/demo-data.mjs SPEAKERS3, ten
 // speakers, one in every state), so the parts built on this skeleton can
 // extend these checks with the states their rows and cards show.
 //
 //   E2E_PORT=4182 npx playwright test specs/desktop-ui2-speakers-nav.spec.mjs
-//   E2E_SHOTS=<dir> also saves the tab row light, dark and high contrast.
+//   E2E_SHOTS=<dir> also saves the tab row light, dark and high contrast, and
+//   the Display tab light and dark.
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { ROSTER, SPEAKERS3 } from '../../testkit/demo-data.mjs';
-import { speakersScenario } from '../../testkit/scenario.mjs';
+import { mergeScenario, speakersScenario } from '../../testkit/scenario.mjs';
 
 const SHOTS = process.env.E2E_SHOTS || '';
 
@@ -32,7 +38,11 @@ const HOSTS = SPEAKERS3.boxes.map((k) => ROSTER[k].host);
 // The list draws a stereo pair as one card, led by its master (the left half
 // here), as the sidebar does: one row fewer than speakers.
 const ROW_HOSTS = HOSTS.filter((h) => h !== ROSTER.terraceRight.host);
+// The tabs of the Bedroom, a SoundTouch 10: no display, so no Display tab.
 const TABS = ['Overview', 'Sound', 'Network', 'Keys and alarms', 'Maintenance'];
+// The tabs of a speaker with a display (the Living Room, a SoundTouch 20).
+const TABS_DISPLAY = ['Overview', 'Sound', 'Display', 'Network', 'Keys and alarms', 'Maintenance'];
+const GARDEN = ROSTER.garden;
 
 const nav = (page, view) => page.locator(`#ui2Tabs .ui2-nav-item[data-view="${view}"]`);
 const sub = (page, route) => page.locator(`#ui2SpkSubnav .spa-sub[data-route="${route}"]`);
@@ -267,6 +277,150 @@ test.describe('UI 2.0 Speakers area', () => {
     await expect(pick(page, LR.host)).toHaveAttribute('aria-current', 'true');
   });
 });
+
+// The Display tab: every display setting answers as on a speaker whose panel
+// STR draws on, a game was played, and the SoundTouch 10 says what its agent
+// says there (no display to show a track on, internal/webui handleDisplayTrack).
+const DISPLAY_BINDINGS = {
+  GetDisplayMessages: { value: { enabled: true, hasDisplay: true, lastShown: { text: 'Key 3 is empty' } } },
+  GetDisplaySplash: { value: { supported: true, enabled: true } },
+  GetDisplayNotices: { value: { supported: true, enabled: true } },
+  GetDisplayClock: { value: { supported: true, enabled: true } },
+  GetDisplayTrack: {
+    value: { enabled: true, mode: 'both', onPanel: true, supported: true },
+    byHost: { [BR.host]: { value: { enabled: false, mode: 'both', onPanel: false, supported: false } } },
+  },
+  GetArcade: { value: [{ id: 'blockfall', title: 'blockfall', rounds: 4, best: 1840, last: 960, lastRows: 14 }] },
+};
+const displayScenario = () => mergeScenario(speakersScenario(), {
+  boxes: [...SPEAKERS3.boxes, 'garden'],
+  bindings: DISPLAY_BINDINGS,
+});
+const DISPLAY_SECTIONS = ['#clockSection', '#displayTrackSection', '#displayMsgSection', '#displaySplashSection',
+  '#displayNoticesSection', '#arcadeSection'];
+
+// openOne opens a speaker from the list, whatever the list holds.
+async function openOne(page, host, name) {
+  await nav(page, 'speakers').click();
+  await allBtn(page).click();
+  await listRow(page, host).click();
+  await expect(page.locator('#ui2MainInner > #view-settings')).toBeVisible();
+  await expect(page.locator('#ui2SpkPageName')).toHaveText(name);
+}
+
+test.describe('UI 2.0 one speaker: the Display tab', () => {
+  test.use({ ui2: true, scenario: displayScenario() });
+
+  test('10. a speaker with a display has Display after Sound, with the clock, the track, the messages and the games', async ({ app }) => {
+    const { page } = app;
+    for (const [host, name] of [[LR.host, LR.friendlyName], [GARDEN.host, GARDEN.friendlyName]]) {
+      await openOne(page, host, name);
+      await expect(page.getByRole('tablist', { name: `Settings for ${name}` }).getByRole('tab')).toHaveText(TABS_DISPLAY);
+      await tab(page, 'Display').click();
+      await expect(tab(page, 'Display')).toHaveAttribute('aria-selected', 'true');
+      const panel = page.getByRole('tabpanel', { name: 'Display' });
+      for (const sel of DISPLAY_SECTIONS) await expect(panel.locator(sel), `${sel} on ${name}`).toBeVisible();
+      await expect(panel.locator('#boxClockOn')).toBeVisible();
+      await expect(panel.locator('#arcadeGames .arcade-game')).toHaveCount(1);
+      // Sound keeps what you hear, and nothing of the display.
+      await tab(page, 'Sound').click();
+      const sound = page.getByRole('tabpanel', { name: 'Sound' });
+      await expect(sound.locator('#boxVolume')).toBeVisible();
+      await expect(sound.locator('#resumeOnPowerOn')).toBeVisible();
+      for (const sel of DISPLAY_SECTIONS) await expect(page.locator(sel)).toBeHidden();
+    }
+  });
+
+  test('11. a SoundTouch 10 has no Display tab: its clock note stays on Sound and the arrows go from Sound to Network', async ({ app }) => {
+    const { page } = app;
+    await openOne(page, BR.host, BR.friendlyName);
+    await expect(page.getByRole('tablist', { name: `Settings for ${BR.friendlyName}` }).getByRole('tab')).toHaveText(TABS);
+    await expect(page.locator('#ui2SpkTab-display')).toBeHidden();
+    await tab(page, 'Sound').click();
+    const sound = page.getByRole('tabpanel', { name: 'Sound' });
+    // What the classic layout showed it: the clock is not supported (#299).
+    await expect(sound.locator('#clockNotSupportedRow')).toBeVisible();
+    await expect(sound.locator('#boxClockOn')).toBeHidden();
+    await expect(page.locator('#displayTrackSection')).toBeHidden();
+    await tab(page, 'Sound').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(tab(page, 'Network')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(tab(page, 'Sound')).toBeFocused();
+    await expect(page.locator('#ui2SpkTabs [role="tab"][tabindex="0"]')).toHaveCount(1);
+  });
+
+  test('12. the open Display tab shows Sound on a speaker without one, and comes back on the next with one', async ({ app }) => {
+    const { page } = app;
+    await openOne(page, LR.host, LR.friendlyName);
+    await tab(page, 'Display').click();
+    await pick(page, BR.host).click();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(BR.friendlyName);
+    await expect(tab(page, 'Sound')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel', { name: 'Sound' }).locator('#clockNotSupportedRow')).toBeVisible();
+    await pick(page, LR.host).click();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
+    await expect(tab(page, 'Display')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel', { name: 'Display' }).locator('#boxClockOn')).toBeVisible();
+  });
+
+  test('13. a link to the clock opens the Display tab of the speaker you control, Sound on a SoundTouch 10', async ({ app }) => {
+    const { page } = app;
+    // A Speakers link of Help (data-tab, help.js), aimed at the clock's tab:
+    // the way into a tab every link of the app takes (openSpeakers).
+    const followClockLink = async () => {
+      await page.locator('#ui2NavHelp').click();
+      const link = page.locator('#view-help .hlp-pointer .hlp-link');
+      await link.evaluate((el) => { el.dataset.tab = 'display'; });
+      await link.click();
+      await expect(page.locator('#ui2MainInner > #view-settings')).toBeVisible();
+    };
+    await followClockLink();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
+    await expect(tab(page, 'Display')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel', { name: 'Display' }).locator('#boxClockOn')).toBeVisible();
+    // The Bedroom becomes the speaker you control: the same link lands on
+    // Sound, where its clock note is.
+    await pick(page, BR.host).click();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(BR.friendlyName);
+    await tab(page, 'Overview').click();
+    await followClockLink();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(BR.friendlyName);
+    await expect(tab(page, 'Sound')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel', { name: 'Sound' }).locator('#clockNotSupportedRow')).toBeVisible();
+  });
+});
+
+test.describe('UI 2.0 one speaker: the Display tab at the smallest window, in German', () => {
+  test.use({ ui2: true, appLocale: 'de', viewport: { width: 1000, height: 600 }, scenario: displayScenario() });
+
+  test('14. all six tabs fit on one row, Anzeige after Klang', async ({ app }) => {
+    const { page } = app;
+    await openOne(page, LR.host, LR.friendlyName);
+    const tabs = page.locator('#ui2SpkTabs [role="tab"]:visible');
+    await expect(tabs).toHaveText(['Übersicht', 'Klang', 'Anzeige', 'Netzwerk', 'Tasten und Wecker', 'Wartung']);
+    const tops = await tabs.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+if (SHOTS) {
+  for (const theme of ['light', 'dark']) {
+    test.describe(`UI 2.0 one speaker's Display tab, ${theme}: screenshot`, () => {
+      test.use({ ui2: true, theme, viewport: { width: 1240, height: 900 }, scenario: displayScenario() });
+
+      test('15. the Display tab of a SoundTouch 20', async ({ app }) => {
+        const { page } = app;
+        await openOne(page, LR.host, LR.friendlyName);
+        await tab(page, 'Display').click();
+        await expect(page.locator('#arcadeGames .arcade-game')).toHaveCount(1);
+        await expect(page.locator('#displayPreview')).toBeVisible();
+        await page.screenshot({ path: `${SHOTS}/speaker-display-tab-ui2-${theme}.png`, animations: 'disabled' });
+      });
+    });
+  }
+}
 
 if (SHOTS) {
   for (const theme of ['light', 'dark', 'contrast']) {

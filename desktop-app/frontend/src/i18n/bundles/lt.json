@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "{{name}} nustatymai",
   "ui2.speakers.tab.overview": "Apžvalga",
   "ui2.speakers.tab.sound": "Garsas",
+  "ui2.speakers.tab.display": "Ekranas",
   "ui2.speakers.tab.network": "Tinklas",
   "ui2.speakers.tab.keys": "Mygtukai ir žadintuvai",
   "ui2.speakers.tab.maintenance": "Priežiūra",

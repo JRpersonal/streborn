@@ -5,7 +5,7 @@
 
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
-import { displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, batteryState, arcadeState } from '../../boxstate.js';
+import { displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, batteryState, arcadeState, modelWithoutDisplay } from '../../boxstate.js';
 // The On/Off pair every switchable speaker setting is drawn with: one paint,
 // one read that hides the section, one write that repaints the old state when
 // the speaker refuses it (togglesection.js, vitest-covered), wired through
@@ -179,14 +179,9 @@ export function renderSoundSections() {
 }
 
 // modelWithoutClockDisplay names the models that have no front display at all,
-// so no clock can ever show there whatever /clockDisplay answers: the
-// SoundTouch 10 (#299), the Wireless Link Adapter (#635, its firmware answers
-// /clockDisplay like any speaker's) and the SA-4 / SA-5 amplifiers. The Wave is
-// NOT on the list: its segment display shows the time.
-export function modelWithoutClockDisplay(model) {
-  const m = String(model || '');
-  return /\b10\b/.test(m) || /wireless\s*link/i.test(m) || /\bSA-?[45]\b/i.test(m);
-}
+// so no clock can ever show there whatever /clockDisplay answers (boxstate.js
+// modelWithoutDisplay, which the Display tab of UI 2.0 goes by too).
+export const modelWithoutClockDisplay = modelWithoutDisplay;
 
 export function wireSoundSections(ctx) {
   const { box } = ctx;

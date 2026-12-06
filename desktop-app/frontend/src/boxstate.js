@@ -15,6 +15,18 @@ export function answersWithoutSTR(rec) {
   return !!(rec.strSilent || rec.strNotRunning || rec.kind === 'stock');
 }
 
+// modelWithoutDisplay names the models that have no front display at all, so
+// nothing can ever show there, whatever the firmware answers: the SoundTouch
+// 10 (#299), the Wireless Link Adapter (#635, its firmware answers
+// /clockDisplay like any speaker's) and the SA-4 / SA-5 amplifiers. The Wave
+// is NOT on the list: its segment display shows the time. The clock section
+// (views/settings/sound.js) and the Display tab of a speaker's page in UI 2.0
+// (shell2/speakers/routes.js speakerTabs) both go by it.
+export function modelWithoutDisplay(model) {
+  const m = String(model || '');
+  return /\b10\b/.test(m) || /wireless\s*link/i.test(m) || /\bSA-?[45]\b/i.test(m);
+}
+
 // displayTrackState reads the agent's /api/box/display-track answer: true or
 // false when the speaker said, null when it did not. A failed read used to come
 // out as false, so a speaker that was restarting showed "Off" while it was on
