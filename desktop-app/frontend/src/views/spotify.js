@@ -146,7 +146,7 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
           <h3 class="ms-title" id="msSiriusxmTitle">SiriusXM</h3>
           <p class="ms-state" id="msSiriusxmState">${escapeHtml(t(siriusxmStateKey(savedBaseURL())))}</p>
         </header>
-        <p class="ms-note">${escapeHtml(t('musicServices.siriusxm.why'))} <a href="#" id="siriusxmVoteLink">${escapeHtml(t('musicServices.siriusxm.vote'))}</a></p>
+        <p class="ms-note${savedBaseURL() ? ' hidden' : ''}" id="siriusxmWhy">${escapeHtml(t('musicServices.siriusxm.why'))} <a href="#" id="siriusxmVoteLink">${escapeHtml(t('musicServices.siriusxm.vote'))}</a></p>
         ${streamServerSetupMarkup()}
       </section>
     </div>
