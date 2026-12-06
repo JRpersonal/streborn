@@ -68,12 +68,37 @@ func (m *Manager) restoreLoginAfterRefusedSwitch(want string, prev storedCredent
 		return refused
 	}
 	m.mu.Lock()
-	m.recallRestartAt = time.Now() // the recall's session check re-verifies after this restart
+	now := time.Now()
+	m.recallRestartAt = now // the recall's session check re-verifies after this restart
+	m.keyRefusedSwitch = refusedKeySwitch{at: now, want: want}
 	m.mu.Unlock()
 	m.RestartEngineNow()
 	m.logger.Warn("spotify: Spotify refused the stored login of the key's account; the speaker logs back in with the account it had, which plays the key. One tap on the speaker in the Spotify app from the key's account brings that account back",
 		"want", anonymise.MaskAccount(want), "back", anonymise.MaskAccount(prev.Username))
 	return fmt.Errorf("%w, back on %s", refused, anonymise.MaskAccount(prev.Username))
+}
+
+// refusedKeySwitch is one key account switch Spotify refused while the login
+// it replaced went back in its place: the key then plays with that login.
+type refusedKeySwitch struct {
+	at   time.Time
+	want string
+}
+
+// KeyAccountRefusedSince reports whether a key's account switch was refused
+// at or after t and the speaker went back to the login it had, so the key
+// played with the speaker's current account instead. name is what the key's
+// account is called (accountnames.go), "" when the speaker never learned it.
+// The account id itself never leaves the package this way: it is what the
+// apps must not print (#2318).
+func (m *Manager) KeyAccountRefusedSince(t time.Time) (name string, ok bool) {
+	m.mu.Lock()
+	r := m.keyRefusedSwitch
+	m.mu.Unlock()
+	if r.at.IsZero() || r.at.Before(t) {
+		return "", false
+	}
+	return m.AccountNames()[r.want], true
 }
 
 // stageStoredLoginIfNone makes a stored login copy the active login when the

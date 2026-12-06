@@ -896,6 +896,31 @@ moved, consecutive refusals back off 1, 2, 4 ... minutes up to 30.
 `ImportCredential` refuses to stage the refused blob again. The
 `spotify_auth` debug section shows the state (no account names).
 
+### Telling the apps what a key press ended with (`webui/keyoutcome.go`, #2318)
+
+A Spotify key answers the press at once and loads the playlist afterwards.
+A hardware key, a Home Assistant press, or an app press whose answer already
+returned has no one to tell when that later part gives up or changes course,
+so the key tile only lit up and went dark again. The agent keeps the last
+such outcome per slot, only for outcomes it is certain of:
+
+| code | when |
+|---|---|
+| `no-login` | the play found no login the speaker can use (`ErrNoSpotifySession`, or the hardware path's `CanRecall` gate) |
+| `not-reachable` | a login is there, no session came up in time, also not on the second try (`ErrSpotifyNotReachable`) |
+| `account-refused-played-current` | Spotify refused the key account's login, the previous login went back and the key played with it (`switchrefused.go`, `KeyAccountRefusedSince`), with the account's display name or none, never its id |
+| `spotify-refused` | the audio key was refused (PlayPlay); the apps reuse the refusal notice's first line |
+
+Nothing is recorded when a newer press or play took over first. The next
+press of the slot clears its outcome. `/api/status` carries the outcomes of
+the last two minutes as `<strKeyNote slot code id ageSec account/>`
+elements before `</nowPlaying>` (none otherwise), so the desktop app and the
+phone remote read them from the poll they already run: no new poll, no
+timer, no write. Each app shows a note once (under the keys on the desktop,
+in the notice area on the phone), until it is dismissed or the key is
+pressed again; a note that was on screen does not come back after a
+restart. The `key_outcomes` debug section has every slot's last outcome.
+
 ### Where the account plan comes from (`accounts.go`, `accountplans.go`)
 
 The Premium/free plan gates preset saves and recall (`PremiumRequired`).

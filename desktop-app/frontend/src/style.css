@@ -2187,6 +2187,11 @@ html.a11y-light .preset.error .name { color: #991b1b; }
   padding: 0 2px;
 }
 .loss-notice-dismiss:hover { color: var(--c-text); }
+/* What a Spotify key press ended with in the background (keynote.js, #2318):
+   the same amber notice, right under the keys it is about. */
+.key-note { margin: 10px 0 0; }
+.key-note .loss-notice { margin: 0 0 8px; }
+.key-note .loss-notice:last-child { margin-bottom: 0; }
 /* There is deliberately no live-track rule for a preset tile. A .preset-track
    line used to render the running ICY title on the playing key and marquee it;
    a key is one third of the window wide, so it scrolled almost always, next to

@@ -98,12 +98,13 @@ func (s *Server) sessionlessStandDownReason(gen uint64, started time.Time) strin
 // it stops the speaker unless something newer has taken over since the press,
 // and logs why so a bundle names the cause. notReachable tells the speaker
 // that has a login but could not reach Spotify in time from the one that has
-// no login to use.
-func (s *Server) abandonSessionlessRecall(gen uint64, started time.Time, slot int, notReachable bool) {
+// no login to use. It reports whether the outcome is still this press's: false
+// when a newer action took over, which then answers for itself.
+func (s *Server) abandonSessionlessRecall(gen uint64, started time.Time, slot int, notReachable bool) bool {
 	if reason := s.sessionlessStandDownReason(gen, started); reason != "" {
 		s.logger.Info("spotify recall: no Spotify session, and a newer action already took over; leaving the speaker alone",
 			"slot", slot, "reason", reason, "notReachable", notReachable)
-		return
+		return false
 	}
 	if notReachable {
 		s.logger.Warn("spotify recall: Spotify is not reachable yet although the speaker has a login, stopping instead of retrying further; press the key again in a moment", "slot", slot)
@@ -111,7 +112,7 @@ func (s *Server) abandonSessionlessRecall(gen uint64, started time.Time, slot in
 		s.logger.Warn("spotify recall: the speaker has no Spotify login it can use, stopping instead of retrying; pick this speaker in the Spotify app once", "slot", slot)
 	}
 	if s.renderer == nil {
-		return
+		return true
 	}
 	// Under the box command lock, and asked once more there: a press that
 	// holds the lock right now is pushing its own stream, and a Stop sent in
@@ -120,11 +121,12 @@ func (s *Server) abandonSessionlessRecall(gen uint64, started time.Time, slot in
 	defer s.boxCmdMu.Unlock()
 	if reason := s.sessionlessStandDownReason(gen, started); reason != "" {
 		s.logger.Info("spotify recall: a newer action took over while the failed recall waited, not stopping the speaker", "slot", slot, "reason", reason)
-		return
+		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := s.renderer.Stop(ctx); err != nil {
 		s.logger.Warn("spotify recall: stopping the speaker after the failed recall did not work", "slot", slot, "err", err)
 	}
+	return true
 }

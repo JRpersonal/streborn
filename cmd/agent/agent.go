@@ -1209,6 +1209,7 @@ func (a *agent) buildWebui() error {
 	// with the rule that raised each and its evidence; the codes also ride on
 	// /api/agent/version for the app and the phone page.
 	webui.RegisterDebugSection("speaker_faults", webuiSrv.SpeakerFaultsSnapshot)
+	webui.RegisterDebugSection("key_outcomes", webuiSrv.KeyOutcomesSnapshot)
 	// Surface speaker-side failure states ("wedged", "login-error") in
 	// /api/stream-status, so the app can name the real cause instead of
 	// blaming the station and cycling radio-browser alternates.
@@ -1475,6 +1476,9 @@ func (a *agent) buildBoxLink() error {
 		// A key press arms the watch for the speaker's own Bose Spotify
 		// grabbing the speaker straight back (nativespotifyguard.go).
 		noteKeyPress: webuiSrv.NoteKeyPress,
+		// What a Spotify key press ended with, for the apps (#2318).
+		noteSpotifyKeyOutcome: webuiSrv.NoteSpotifyKeyOutcome,
+		noteSpotifyKeyNoLogin: webuiSrv.NoteSpotifyKeyNoLogin,
 	}
 	// A pause, stop or transfer-away pressed in the SPOTIFY app arrives only as
 	// a go-librespot event: no gabbo key frame, no STR endpoint. Without this

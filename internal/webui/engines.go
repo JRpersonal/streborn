@@ -213,6 +213,16 @@ type SpotifyStartingAccount interface {
 	StartingAccount() string
 }
 
+// SpotifyKeyAccountRefusal tells a key that played with the speaker's current
+// account because Spotify refused the key's own (#2318). Without it the app is
+// never told why a key played with another account.
+type SpotifyKeyAccountRefusal interface {
+	// KeyAccountRefusedSince (spotifyKeyAccountRefusedSince): a key account
+	// switch Spotify refused at or after t, the speaker back on the login it
+	// had; name is the key account's display name, "" when unknown.
+	KeyAccountRefusedSince(t time.Time) (name string, ok bool)
+}
+
 // SpotifyAttachClock says when the speaker attached the Spotify stream.
 // Without it the early signal of a pair master waiting for its partner
 // (spotify_pair_wait.go) stays off.
@@ -303,6 +313,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if c, ok := e.(SpotifyAttachClock); ok {
 			s.spotifyLastAttach = c.LastSinkAttach
+		}
+		if r, ok := e.(SpotifyKeyAccountRefusal); ok {
+			s.spotifyKeyAccountRefusedSince = r.KeyAccountRefusedSince
 		}
 		if p, ok := e.(SpotifyPauseKeeper); ok {
 			s.spotifyPauseForUser = p.PauseForUser

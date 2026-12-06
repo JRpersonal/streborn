@@ -291,6 +291,10 @@ type Server struct {
 	// nil when Spotify is not configured. Injected as a func for decoupling.
 	// shuffle selects a fresh random start vs the default resume-where-left-off.
 	spotifyPlay func(ctx context.Context, uri, account string, shuffle, repeat bool) error
+	// spotifyKeyAccountRefusedSince reports a key account switch Spotify
+	// refused at or after t, after which the key played with the speaker's
+	// current account, with the key account's display name (keyoutcome.go).
+	spotifyKeyAccountRefusedSince func(t time.Time) (name string, ok bool)
 	// peerSeedFn accepts speakers pushed from the desktop app (see WithPeerSeed).
 	peerSeedFn func([]PeerSeed)
 	// peerForgetFn removes one sticky-picker entry (see WithPeerForget).
@@ -671,6 +675,9 @@ type Server struct {
 	battery batteryState
 	// faults are the speaker faults STR is certain of (speakerfaults.go).
 	faults speakerFaults
+	// keyOutcomes are the last background outcomes of Spotify key presses,
+	// per slot (keyoutcome.go, #2318).
+	keyOutcomes keyOutcomes
 	// groupAudio is the evidence of the group-audio fault (groupaudiofault.go).
 	groupAudio groupAudioState
 	// holdSaveTestFn is the agent's test-only switch that lets keys sent over

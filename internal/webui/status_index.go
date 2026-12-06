@@ -243,7 +243,9 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	s.setPlayingKeyHeader(w, a.keyBody)
 	w.WriteHeader(a.code)
-	_, _ = w.Write(a.body)
+	// What a Spotify key press of the last two minutes ended with in the
+	// background, added per request so its age is current (keyoutcome.go).
+	_, _ = w.Write(s.withKeyNotes(a.body))
 }
 
 // readStatusAnswer is the /api/status read: the micro-cache when it holds a

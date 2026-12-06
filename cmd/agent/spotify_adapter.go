@@ -37,7 +37,14 @@ var (
 	_ webui.SpotifyStartingAccount = (*spotifyEngine)(nil)
 	_ webui.SpotifyPauseKeeper     = (*spotifyEngine)(nil)
 	_ webui.SpotifyAttachClock     = (*spotifyEngine)(nil)
+
+	_ webui.SpotifyKeyAccountRefusal = (*spotifyEngine)(nil)
 )
+
+// webui.SpotifyKeyAccountRefusal
+func (e *spotifyEngine) KeyAccountRefusedSince(t time.Time) (string, bool) {
+	return e.m.KeyAccountRefusedSince(t)
+}
 
 // webui.SpotifyAttachClock
 func (e *spotifyEngine) LastSinkAttach() (time.Time, bool) { return e.m.LastSinkAttach() }

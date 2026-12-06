@@ -121,6 +121,10 @@ type Manager struct {
 	// credReject tracks Spotify refusing the saved login (BadCredentials) and
 	// what the supervisor did about it; see credreject.go. Guarded by mu.
 	credReject credRejectState
+	// keyRefusedSwitch is the last key account switch Spotify refused while
+	// the previous login went back in its place; see switchrefused.go.
+	// Guarded by mu.
+	keyRefusedSwitch refusedKeySwitch
 	// stateRepair is the last time a damaged state.json was set aside before an
 	// engine start; see staterepair.go. Guarded by mu.
 	stateRepair stateRepair

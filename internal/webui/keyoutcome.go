@@ -1,0 +1,238 @@
+package webui
+
+// What became of a Spotify key press that went on in the background (#2318).
+//
+// A Spotify key answers the press at once and loads the playlist afterwards:
+// the app press's HTTP answer has long returned, a hardware key and a Home
+// Assistant press never had an app to answer. When that background part gives
+// up (no login, Spotify not reachable) or changes course (Spotify refused the
+// key's account and the speaker played with its current one), the key tile only
+// lit up and went dark again, and only the agent log knew why.
+//
+// The agent keeps the LAST such outcome per slot, and only outcomes it knows
+// for certain, as a stable code:
+//
+//	no-login                        the speaker has no Spotify login it can use
+//	not-reachable                   Spotify was not reachable; press again
+//	account-refused-played-current  Spotify refused the key's account; the key
+//	                                played with the speaker's current account
+//	spotify-refused                 Spotify refuses the account on (STR) (the
+//	                                audio key refusal, the same notice the apps
+//	                                show for accountRefused)
+//
+// For the account case it keeps what the account is CALLED (the speaker's
+// remembered display name), or nothing when that is unknown; an account id
+// never gets here. The next press of the slot clears its outcome, so a note
+// is always about the press that came last.
+//
+// The apps read the outcomes from /api/status, which both already poll: the
+// body carries one <strKeyNote/> element per outcome younger than
+// keyOutcomeFresh, and none at all otherwise, so the polled answer only grows
+// in the two minutes after a failed press. No timer, no poll and no write of
+// its own: an outcome is recorded where the recall ends anyway, and aged out
+// when somebody asks. The debug section "key_outcomes" has every slot's last
+// outcome.
+
+import (
+	"encoding/xml"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Key outcome codes. Stable: the desktop app and the phone page key their
+// words on them, and show nothing for a code they do not know.
+const (
+	KeyOutcomeNoLogin                     = "no-login"
+	KeyOutcomeNotReachable                = "not-reachable"
+	KeyOutcomeAccountRefusedPlayedCurrent = "account-refused-played-current"
+	KeyOutcomeSpotifyRefused              = "spotify-refused"
+)
+
+// keyOutcomeFresh is how long an outcome rides on /api/status: the apps show
+// it for a press of the last two minutes, and only once.
+const keyOutcomeFresh = 2 * time.Minute
+
+// KeyOutcome is the last background outcome of one slot's press.
+type KeyOutcome struct {
+	Slot int       `json:"slot"`
+	Code string    `json:"code"`
+	At   time.Time `json:"at"`
+	// Account is the display name of the key's account for
+	// account-refused-played-current, "" when the speaker does not know it.
+	Account string `json:"account,omitempty"`
+}
+
+// keyOutcomes is the per-slot book. Zero value ready to use; its lock is a
+// leaf.
+type keyOutcomes struct {
+	mu     sync.Mutex
+	bySlot map[int]KeyOutcome
+}
+
+// keyOutcomeClock is time.Now, a var so the tests can age an outcome.
+var keyOutcomeClock = time.Now
+
+// noteKeyOutcome records code as the outcome of slot's latest press.
+func (s *Server) noteKeyOutcome(slot int, code, account string) {
+	if slot < 1 || code == "" {
+		return
+	}
+	if code != KeyOutcomeAccountRefusedPlayedCurrent {
+		account = ""
+	}
+	o := KeyOutcome{Slot: slot, Code: code, At: keyOutcomeClock(), Account: cleanKeyOutcomeName(account)}
+	b := &s.keyOutcomes
+	b.mu.Lock()
+	if b.bySlot == nil {
+		b.bySlot = map[int]KeyOutcome{}
+	}
+	b.bySlot[slot] = o
+	b.mu.Unlock()
+	if s.logger != nil {
+		// The name is not logged: it is the personal part.
+		s.logger.Info("preset press outcome: the app is told", "slot", slot, "code", code, "named", o.Account != "")
+	}
+}
+
+// clearKeyOutcome forgets slot's outcome: a new press of the slot is under
+// way, and whatever the last one ended with is no longer news.
+func (s *Server) clearKeyOutcome(slot int) {
+	b := &s.keyOutcomes
+	b.mu.Lock()
+	delete(b.bySlot, slot)
+	b.mu.Unlock()
+}
+
+// cleanKeyOutcomeName keeps a display name fit for one line of text.
+func cleanKeyOutcomeName(v string) string {
+	v = strings.Join(strings.Fields(v), " ")
+	if len([]rune(v)) > 64 {
+		return ""
+	}
+	return v
+}
+
+// NoteSpotifyKeyOutcome records what the background part of a Spotify key's
+// recall ended with, from the play's own error: no session, Spotify not
+// reachable, the audio key refused, or, for a play that went through, an
+// account switch Spotify refused at or after since. Anything else is no
+// certain outcome and records nothing. The caller has already checked that
+// no newer press or play took over the speaker.
+func (s *Server) NoteSpotifyKeyOutcome(slot int, playErr error, since time.Time) {
+	switch {
+	case playErr == nil:
+		if s.spotifyKeyAccountRefusedSince == nil {
+			return
+		}
+		if name, ok := s.spotifyKeyAccountRefusedSince(since); ok {
+			s.noteKeyOutcome(slot, KeyOutcomeAccountRefusedPlayedCurrent, name)
+		}
+	case isSpotifyNotReachable(playErr):
+		s.noteKeyOutcome(slot, KeyOutcomeNotReachable, "")
+	case isNoSpotifySession(playErr):
+		s.noteKeyOutcome(slot, KeyOutcomeNoLogin, "")
+	case isSpotifyKeyDenied(playErr):
+		s.noteKeyOutcome(slot, KeyOutcomeSpotifyRefused, "")
+	}
+}
+
+// NoteSpotifyKeyNoLogin records that a hardware press of a Spotify key found
+// no login the speaker could use before it even started (the CanRecall gate).
+func (s *Server) NoteSpotifyKeyNoLogin(slot int) {
+	s.noteKeyOutcome(slot, KeyOutcomeNoLogin, "")
+}
+
+// KeyOutcomes lists every slot's last outcome, by slot.
+func (s *Server) KeyOutcomes() []KeyOutcome {
+	b := &s.keyOutcomes
+	b.mu.Lock()
+	out := make([]KeyOutcome, 0, len(b.bySlot))
+	for _, o := range b.bySlot {
+		out = append(out, o)
+	}
+	b.mu.Unlock()
+	sort.Slice(out, func(i, j int) bool { return out[i].Slot < out[j].Slot })
+	return out
+}
+
+// KeyOutcomesSnapshot backs the "key_outcomes" debug section. Without the
+// account's name: a diagnostic bundle travels, and the name is the personal
+// part; whether there was one is enough to read the case by.
+func (s *Server) KeyOutcomesSnapshot() any {
+	type row struct {
+		Slot  int       `json:"slot"`
+		Code  string    `json:"code"`
+		At    time.Time `json:"at"`
+		Named bool      `json:"named,omitempty"`
+	}
+	all := s.KeyOutcomes()
+	out := make([]row, len(all))
+	for i, o := range all {
+		out[i] = row{Slot: o.Slot, Code: o.Code, At: o.At, Named: o.Account != ""}
+	}
+	return map[string]any{"last": out}
+}
+
+// freshKeyOutcomes is KeyOutcomes limited to the outcomes of the last
+// keyOutcomeFresh, which are the only ones the apps still show.
+func (s *Server) freshKeyOutcomes(now time.Time) []KeyOutcome {
+	all := s.KeyOutcomes()
+	out := all[:0]
+	for _, o := range all {
+		if age := now.Sub(o.At); age >= 0 && age < keyOutcomeFresh {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// withKeyNotes puts the fresh outcomes into a now_playing body as
+// <strKeyNote slot="12" code="..." id="..." ageSec="14" account="..."/>,
+// just before </nowPlaying>. id (the outcome's time in unix milliseconds) is
+// what the apps remember a note by so it is shown once; ageSec is computed
+// here, so a speaker clock that is off does not age a note on the phone. A
+// body that is not a now_playing answer (a firmware error reply) is left as
+// it is.
+func (s *Server) withKeyNotes(body []byte) []byte {
+	notes := s.freshKeyOutcomes(keyOutcomeClock())
+	if len(notes) == 0 {
+		return body
+	}
+	end := strings.LastIndex(string(body), "</nowPlaying>")
+	if end < 0 {
+		return body
+	}
+	now := keyOutcomeClock()
+	var b strings.Builder
+	for _, o := range notes {
+		b.WriteString(`<strKeyNote slot="`)
+		b.WriteString(strconv.Itoa(o.Slot))
+		b.WriteString(`" code="`)
+		writeXMLAttr(&b, o.Code)
+		b.WriteString(`" id="`)
+		b.WriteString(strconv.FormatInt(o.At.UnixMilli(), 10))
+		b.WriteString(`" ageSec="`)
+		b.WriteString(strconv.Itoa(int(now.Sub(o.At) / time.Second)))
+		b.WriteString(`"`)
+		if o.Account != "" {
+			b.WriteString(` account="`)
+			writeXMLAttr(&b, o.Account)
+			b.WriteString(`"`)
+		}
+		b.WriteString(`/>`)
+	}
+	out := make([]byte, 0, len(body)+b.Len())
+	out = append(out, body[:end]...)
+	out = append(out, b.String()...)
+	return append(out, body[end:]...)
+}
+
+// writeXMLAttr escapes v for a double-quoted XML attribute.
+func writeXMLAttr(b *strings.Builder, v string) {
+	var esc strings.Builder
+	_ = xml.EscapeText(&esc, []byte(v))
+	b.WriteString(esc.String())
+}
