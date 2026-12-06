@@ -10,7 +10,7 @@
 // Pure: markup strings only, so vitest covers the precedence without a DOM.
 
 import { t } from '../i18n/index.js';
-import { escapeHtml } from '../utils.js';
+import { escapeAttr, escapeHtml } from '../utils.js';
 
 // Every state the pill knows. startingUp and installFailed are components
 // only in phase 1: nothing in the app derives them yet (the install flow keeps
@@ -99,15 +99,55 @@ export function pillLabel(kind) {
   return key ? t(key) : '';
 }
 
-export function statusPillHTML(kind) {
+// The hover words of a pill that can say more than its label: what a Bose
+// original is (the classic tile's own tooltip). The words of a speaker that is
+// not reachable or busy with an update depend on the speaker (how long it has
+// been gone), so their callers pass them as opts.title.
+export const PILL_TITLE_KEYS = Object.freeze({
+  boseOriginal: 'speaker.stockTooltip',
+});
+
+export function pillTitle(kind) {
+  const key = PILL_TITLE_KEYS[kind];
+  return key ? t(key) : '';
+}
+
+// titleAttr is a title attribute with a leading space, '' for no words.
+const titleAttr = (words) => (words ? ` title="${escapeAttr(words)}"` : '');
+
+// statusPillHTML draws the pill; opts.title is its hover words ('' for none).
+// The words are a tooltip only: the pill's label stays its text, and every
+// row that shows a pill says its state in its own accessible name.
+export function statusPillHTML(kind, opts) {
   if (!PILL_LABEL_KEYS[kind]) return '';
-  return `<span class="u-pill u-pill--${PILL_TONE[kind]}${BUSY_PILLS.has(kind) ? ' u-pill--busy' : ''}" data-kind="${kind}">`
+  const o = opts && typeof opts === 'object' ? opts : {};
+  return `<span class="u-pill u-pill--${PILL_TONE[kind]}${BUSY_PILLS.has(kind) ? ' u-pill--busy' : ''}" data-kind="${kind}"${titleAttr(o.title)}>`
     + '<span class="u-pill-dot" aria-hidden="true"></span>'
     + `<span class="u-pill-text">${escapeHtml(pillLabel(kind))}</span></span>`;
 }
 
-export function chipHTML(kind) {
+// vtag writes a version the way the app shows it, with a leading "v".
+const vtag = (v) => (v ? (/^v/i.test(String(v)) ? String(v) : `v${v}`) : '');
+
+// updateTitle is the hover words of "Update" and "Update ready": which
+// version the speaker runs and which one this app brings, e.g. "Hallway runs
+// v1.0.10, this app brings v1.0.19". '' while either version is unknown, so a
+// tooltip never says "runs ?".
+//
+//   info  { name, from, to }: the speaker's name, its STR version and the
+//         version this app installs
+export function updateTitle(info) {
+  const i = info && typeof info === 'object' ? info : {};
+  if (!i.from || !i.to) return '';
+  return t('ui2.pill.updateTitle', { name: i.name || '', box: vtag(i.from), app: vtag(i.to) });
+}
+
+// chipHTML draws a chip. info is what its hover words need: for "Update" the
+// { name, from, to } of updateTitle. As a map() callback the second argument
+// would be the index, which updateTitle ignores (no versions, no words).
+export function chipHTML(kind, info) {
   const key = CHIP_LABEL_KEYS[kind];
   if (!key) return '';
-  return `<span class="u-chip u-chip--${kind === 'update' ? 'action' : 'warn'}" data-chip="${kind}">${escapeHtml(t(key))}</span>`;
+  const title = kind === 'update' ? updateTitle(info) : '';
+  return `<span class="u-chip u-chip--${kind === 'update' ? 'action' : 'warn'}" data-chip="${kind}"${titleAttr(title)}>${escapeHtml(t(key))}</span>`;
 }

@@ -447,7 +447,7 @@ describe('playing rows and the group as one (discussion #2296)', () => {
     expect(row).toContain(`aria-label="${PLAYING_WORD}" title="${PLAYING_WORD}"`);
     expect(row).toContain('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5">');
     // The mark sits in the name, after the words; no pill, no word on screen.
-    expect(row).toMatch(/<span class="ui2-spk-text">Hall<\/span><span class="ui2-spk-playing"/);
+    expect(row).toMatch(/<span class="ui2-spk-text" title="Hall">Hall<\/span><span class="ui2-spk-playing"/);
     expect(row).not.toContain('u-pill');
     expect(row).not.toContain('ui2-room-badges');
     expect(row).toContain(`aria-label="Hall, ${PLAYING_WORD}"`);

@@ -22,6 +22,7 @@ import {
   markRow2Seen,
   row2Seen,
   rowCount,
+  rowCountTitle,
   showNewMarker,
   slotKey,
   slotRow,
@@ -596,7 +597,7 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
     return `<button type="button" role="tab" class="preset-row-tab" id="presetRowTab${row}" data-row="${row}"`
       + ` aria-selected="${selected ? 'true' : 'false'}" aria-controls="presets" tabindex="${selected ? '0' : '-1'}">`
       + `<span class="prt-label">${escapeHtml(visible)}</span>`
-      + (count ? ` <span class="prt-count">${count}</span>` : '')
+      + (count ? ` <span class="prt-count" title="${escapeAttr(rowCountTitle(count, t))}">${count}</span>` : '')
       + (row === 2 && isNew ? ` <span class="prt-new">${escapeHtml(t('preset.row2.new'))}</span>` : '')
       + (playing ? `<span class="prt-playing" aria-hidden="true" title="${escapeAttr(t('preset.row2.tabPlayingName'))}">&#9654;</span>` : '')
       + `<span class="visually-hidden">, ${escapeHtml(more.join(', '))}</span>`

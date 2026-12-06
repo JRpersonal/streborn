@@ -91,7 +91,7 @@ describe('labels', () => {
     const keys = Object.keys(en).filter((k) => k.startsWith('preset.row2.')
       || /^settingsView\.copyPresets(HelpAll|Row1Only|Row1OnlyList)$/.test(k)
       || k === 'presets.transferReplacesBoth');
-    expect(keys.length).toBe(17);
+    expect(keys.length).toBe(20);
     const ph = (s) => (String(s).match(/\{\{\s*\w+\s*\}\}/g) || []).sort().join('|');
     for (const l of langs) {
       const b = bundle(l);

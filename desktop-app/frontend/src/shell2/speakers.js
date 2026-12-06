@@ -25,7 +25,7 @@ import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
 import { roomItems } from './rooms.js';
-import { CHIP_LABEL_KEYS, chipHTML, pillLabel, statusPillHTML } from './pill.js';
+import { CHIP_LABEL_KEYS, chipHTML, pillLabel, pillTitle, statusPillHTML } from './pill.js';
 import { discoveryPhase, noSpeakersState } from './state.js';
 import { pausedNow, rowTransport, rowTransportLabel } from './sessionplay.js';
 import { joinReview } from './playclaim.js';
@@ -375,6 +375,15 @@ export function rowNameShown(row) {
   return row.shownName || row.name || '';
 }
 
+// rowNameTitle is the tooltip of a row's name: the full name, which the list
+// cuts after two lines (a stereo pair's with "(stereo)"). The name's own title
+// covers the pick button's tooltip ("Offline, last seen ...") wherever the
+// pointer rests on the name, so that one follows on a line of its own.
+export function rowNameTitle(row) {
+  if (!row || !row.name) return '';
+  return row.title ? `${row.name}\n${row.title}` : row.name;
+}
+
 // rowState is everything a row shows as words: the pill and every chip.
 function rowState(row) {
   return [pillLabel(row.pill), ...(row.chips || []).map((c) => (CHIP_LABEL_KEYS[c] ? t(CHIP_LABEL_KEYS[c]) : '')), row.attention || '']
@@ -471,8 +480,8 @@ function rowHTML(row, tabHost) {
     row.reviewOpen ? 'has-join' : ''].filter(Boolean).join(' ');
   const plays = row.pill === 'playing';
   const busy = busyHTML(row);
-  const pill = busy || (plays ? '' : statusPillHTML(row.pill));
-  const chips = (row.chips || []).map(chipHTML).join('')
+  const pill = busy || (plays ? '' : statusPillHTML(row.pill, { title: pillTitle(row.pill) }));
+  const chips = (row.chips || []).map((c) => chipHTML(c, { name: row.name, ...(row.update || {}) })).join('')
     + (row.attention ? `<span class="u-chip ui2-spk-attn" data-chip="attention">${escapeHtml(row.attention)}</span>` : '');
   const wifi = wifiMarkHTML(row);
   const pick = `<button type="button" class="ui2-spk-pick" data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
@@ -484,7 +493,7 @@ function rowHTML(row, tabHost) {
     // The name wraps onto a second line before it is cut (discussion #2280);
     // data-name keeps the full name for what names the row in words.
     + `<span class="ui2-spk-name" data-name="${escapeAttr(row.name)}">${speakerIconHTML(row.models || [row.model])}`
-    + `<span class="ui2-spk-text">${escapeHtml(rowNameShown(row))}</span>`
+    + `<span class="ui2-spk-text" title="${escapeAttr(rowNameTitle(row))}">${escapeHtml(rowNameShown(row))}</span>`
     + (plays && !row.playsInGroup ? playingMarkHTML() : '')
     + wifi.mark
     + '</span>'

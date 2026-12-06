@@ -20,7 +20,7 @@ import { WHEEL_END, WHEEL_MIN_STEP_MS, WHEEL_START, steppedValue } from '../../s
 import { $ } from '../../utils.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
 import { throttledSetVolume } from '../settings.js';
-import { stepNeedsFreshRead } from './volumestep.js';
+import { showVolumeValue, stepNeedsFreshRead } from './volumestep.js';
 
 // Volume slider in the music tab. Uses SetBoxVolume, debounced so a
 // drag does not fire a hundred API calls.
@@ -224,7 +224,7 @@ export async function syncMusicTabVolumeFromBox() {
     const current = parseInt(musicVolEl.value, 10);
     if (current !== vol) {
       musicVolEl.value = String(vol);
-      if (musicVolValEl) musicVolValEl.textContent = String(vol);
+      showVolumeValue(musicVolValEl, String(vol), t);
     }
   } catch {}
 }
@@ -245,7 +245,7 @@ export async function loadMusicTabVolume() {
     const vol = musicVolumeLevel(r) || 0;
     musicVolSyncedAt = Date.now();
     musicVolEl.value = String(vol);
-    if (musicVolValEl) musicVolValEl.textContent = String(vol);
+    showVolumeValue(musicVolValEl, String(vol), t);
     if (data) renderMuteState(data.volume && data.volume.muted);
   } catch {}
 }
@@ -300,7 +300,7 @@ export function mountVolume() {
     // collapses bursts so the box's tiny HTTP server never has more
     // than one volume PUT in flight at a time.
     musicVolEl.oninput = () => {
-      if (musicVolValEl) musicVolValEl.textContent = musicVolEl.value;
+      showVolumeValue(musicVolValEl, musicVolEl.value, t);
       const box = state.currentBox;
       if (!box) return;
       liftMuteForVolumeGesture();
@@ -365,7 +365,7 @@ export function mountVolume() {
           const vol = sameBoxIdentity(state.currentBox, box) ? musicVolumeLevel(r) : null;
           if (typeof vol === 'number') {
             musicVolEl.value = String(vol);
-            if (musicVolValEl) musicVolValEl.textContent = String(vol);
+            showVolumeValue(musicVolValEl, String(vol), t);
             musicVolSyncedAt = Date.now();
           }
         } catch {} finally {
@@ -380,7 +380,7 @@ export function mountVolume() {
       if (next === cur) return;
       liftMuteForVolumeGesture();
       musicVolEl.value = String(next);
-      if (musicVolValEl) musicVolValEl.textContent = String(next);
+      showVolumeValue(musicVolValEl, String(next), t);
       musicVolBox = box;
       state.musicVolBusy = false;
       state.musicVolUntil = Date.now() + 1200;

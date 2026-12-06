@@ -5,7 +5,7 @@ import { GetQueue, Next, Pause, Prev, readBoxBalance, Resume, SeekTrack, Spotify
 import { buttonRepeatMode, mergePlayModeAnswer, playModeUnsupported, spotifyPlayModesShown } from '../../spotifyplaymode.js';
 import { balanceSourceBox, inStereoPair, stereoPairsOf } from '../../groups.js';
 import { t } from '../../i18n/index.js';
-import { nowKeyTag } from '../../presetrows.js';
+import { nowKeyTag, nowKeyTitle } from '../../presetrows.js';
 import { localIsAuxSocket } from '../../sourceinputs.js';
 import { spotifySongText } from '../../spotifynowplaying.js';
 import { refusalFor, refusalHTML } from '../../spotifyrefused.js';
@@ -429,7 +429,10 @@ export function renderNowPlayingBar() {
   // the rate is measured the bar shows nothing rather than a unit with no
   // number in front of it (#1077, Issue 17).
   const measuredStream = /\/stream\//.test(state.nowLocation || '') || /\/spotify\/stream/.test(state.nowLocation || '');
-  const brLabel = (isStreamSrc && measuredStream && state.nowBitrate > 0) ? ` <small class="now-bitrate">${state.nowBitrate} kbit/s</small>` : '';
+  // Its tooltip says what the number is, for someone who never met "kbit/s".
+  const brLabel = (isStreamSrc && measuredStream && state.nowBitrate > 0)
+    ? ` <small class="now-bitrate" title="${escapeHtml(t('status.bitrateTitle'))}">${state.nowBitrate} kbit/s</small>`
+    : '';
   bar.className = 'status-bar status-' + stateClass;
   // Glyph reflects the actual transport state so play vs pause is not conveyed
   // by colour alone (accessibility): play arrow normally, pause bars when
@@ -439,7 +442,10 @@ export function renderNowPlayingBar() {
   // "Key 1 · 2×", #1110). Only an STR key: activePresetSlot is set for a key
   // of the store, never for a station started from a list or the box's own.
   const keyText = nowKeyTag(state.activePresetSlot, t);
-  const keyTag = keyText ? ` <small class="now-key">${escapeHtml(keyText)}</small>` : '';
+  // Its tooltip spells the tag out ("2×" is the second row: pressed twice).
+  const keyTag = keyText
+    ? ` <small class="now-key" title="${escapeHtml(nowKeyTitle(state.activePresetSlot, t))}">${escapeHtml(keyText)}</small>`
+    : '';
   let statusHTML;
   if (displayName) {
     // displayName sits in a .track-inner so a too-long "Station: ... · track"

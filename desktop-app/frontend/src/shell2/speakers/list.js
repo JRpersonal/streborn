@@ -46,7 +46,7 @@
 import { getLocale, t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../../utils.js';
 import { roomItems } from '../rooms.js';
-import { chipHTML, pillLabel, statusPillHTML, CHIP_LABEL_KEYS } from '../pill.js';
+import { chipHTML, pillLabel, pillTitle, statusPillHTML, updateTitle, CHIP_LABEL_KEYS } from '../pill.js';
 import { connectBusy, connectFocus, connectHTML, listStateNow, noSpeakersState, restoreConnectFocus } from '../state.js';
 import { attentionItems, attentionNoteHTML, attentionSig, runAttentionAction } from '../attention.js';
 import { allowsInstallAgain, checkLeadText, checkResultHTML } from '../../speakercheck.js';
@@ -104,10 +104,43 @@ export function listPillLabel(kind) {
   return LIST_PILLS[kind] ? t(LIST_PILLS[kind].key) : pillLabel(kind);
 }
 
-export function listPillHTML(kind) {
+// listPillTitle is the hover words of a card's pill, '' for none:
+//   updateReady   which version the speaker runs and which one the app brings
+//   fixedGroup    what a fixed group does, from the speaker's place in it
+//   notReachable, updateRunning, updateFinishing
+//                 the sidebar row's own tooltip for the speaker (rooms.js
+//                 title: "Offline, last seen ..." and the update's words)
+//   strNotRunning, boseOriginal
+//                 the classic tile's tooltip for the same state
+//
+//   info  { name, update: { from, to }, role, rowTitle }
+export function listPillTitle(kind, info = {}) {
+  const i = info || {};
+  switch (kind) {
+    case 'updateReady':
+      return updateTitle({ name: i.name, ...(i.update || {}) });
+    case 'fixedGroup':
+      if (!i.role) return '';
+      return i.role.role === 'main'
+        ? t('ui2.speakers.list.pill.fixedGroupMainTitle')
+        : t('ui2.speakers.list.pill.fixedGroupMemberTitle', { name: i.role.main });
+    case 'notReachable':
+    case 'updateRunning':
+    case 'updateFinishing':
+      return i.rowTitle || '';
+    case 'strNotRunning':
+      return t('speaker.strNotRunningTooltip');
+    default:
+      return pillTitle(kind);
+  }
+}
+
+// listPillHTML draws a card's pill; title is its hover words (listPillTitle),
+// '' for none.
+export function listPillHTML(kind, title = '') {
   const own = LIST_PILLS[kind];
-  if (!own) return statusPillHTML(kind);
-  return `<span class="u-pill u-pill--${own.tone}" data-kind="${kind}">`
+  if (!own) return statusPillHTML(kind, { title });
+  return `<span class="u-pill u-pill--${own.tone}" data-kind="${kind}"${title ? ` title="${escapeAttr(title)}"` : ''}>`
     + '<span class="u-pill-dot" aria-hidden="true"></span>'
     + `<span class="u-pill-text">${escapeHtml(t(own.key))}</span></span>`;
 }
@@ -235,6 +268,7 @@ export function speakerListModel(boxes, ctx = {}) {
     const updateLine = updateReady && !offline && ctx.appVersion && !pair
       ? t('ui2.speakers.list.updateLine', { version: ver(pick.version), next: ver(ctx.appVersion) })
       : '';
+    const update = r.update ? { from: r.update.from, to: r.update.to || ctx.appVersion || '' } : null;
     const since = own.map((b) => b.offlineSinceSec).filter((n) => typeof n === 'number' && n > 0);
     // "Remove from list": only on an entry that is not reachable, never on
     // one an update from this app is restarting (speakerremove.js).
@@ -262,6 +296,9 @@ export function speakerListModel(boxes, ctx = {}) {
       // own settings (the classic Settings dropdown listed both).
       halves: pair ? own.map((b) => ({ host: b.host, name: label(b) || b.host })) : [],
       updateLine,
+      // The versions the "Update ready" pill and the "Update" chip name.
+      update,
+      pillTitle: listPillTitle(kind, { name: r.name, update, role, rowTitle: r.title }),
       offlineSince: offline && since.length ? Math.min(...since) : 0,
       search: offline ? (search.get(r.host) || '') : '',
       // '' (not offered), 'offer', or 'busy' while the removal runs; removeNote
@@ -404,7 +441,8 @@ function cardHTML(row) {
   const setUp = stock && !row.offline && !checkFirst;
   const route = stock ? (row.offline ? 'search' : checkFirst ? 'check' : 'add') : 'speaker';
   const aria = setUp ? ` aria-label="${escapeAttr(t('ui2.side.rowLabelSetUp', { name: row.name, state }))}"` : '';
-  const badges = listPillHTML(row.pill) + row.chips.map(chipHTML).join('');
+  const badges = listPillHTML(row.pill, row.pillTitle || '')
+    + row.chips.map((c) => chipHTML(c, { name: row.name, ...(row.update || {}) })).join('');
   return `<li class="${cls}" data-host="${escapeAttr(row.host)}">`
     + '<div class="spl-card">'
     + `<button type="button" class="spl-open u-row${row.current ? ' is-selected' : ''}"`
