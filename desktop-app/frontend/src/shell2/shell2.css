@@ -1498,6 +1498,53 @@ html.ui2 .ui2-more-body {
   flex-direction: column;
   gap: var(--u-space-2);
 }
+/* The sleep timer under the queue and the inputs (sleepmore.js): a thin
+   divider, its name with the time left, the minutes as a row of buttons; the
+   one armed is pressed. */
+html.ui2 .ui2-more-sleep[hidden],
+html.ui2 .ui2-more-sleep [hidden] { display: none !important; }
+html.ui2 .ui2-more-sleep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u-space-2);
+  margin-top: var(--u-space-2);
+  padding-top: var(--u-space-3);
+  border-top: 1px solid var(--u-border);
+}
+html.ui2 .ui2-more-sleep-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--u-space-2);
+}
+html.ui2 .ui2-more-sleep-title { font-weight: var(--u-fw-semibold); color: var(--u-text); }
+html.ui2 .ui2-more-sleep-left { color: var(--u-muted); font-size: var(--u-fs-sm); }
+html.ui2 .ui2-more-sleep.is-armed .ui2-more-sleep-left { color: var(--u-text); }
+html.ui2 .ui2-more-sleep-choices { display: flex; flex-wrap: wrap; gap: var(--u-space-1); }
+html.ui2 .ui2-more-sleep-choices .u-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 var(--u-space-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+html.ui2 .ui2-more-sleep-choices .u-btn[aria-pressed="true"] {
+  background: var(--u-action);
+  color: var(--u-on-action);
+  border-color: var(--u-action);
+}
+html.ui2 .ui2-more-sleep-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--u-space-2);
+}
+html.ui2 .ui2-more-sleep-group { display: inline-flex; align-items: center; gap: var(--u-space-2); min-height: var(--u-target); color: var(--u-text); cursor: pointer; }
+html.ui2 .ui2-more-sleep-group input { width: 18px; height: 18px; margin: 0; }
+html.ui2 .ui2-more-sleep-cancel { margin-inline-start: auto; }
+html.ui2 .ui2-more-sleep-note { margin: 0; color: var(--u-danger); font-size: var(--u-fs-sm); }
 html.ui2 .ui2-player-empty {
   grid-column: 1 / -1;
   margin: 0;

@@ -179,6 +179,8 @@ export function resolveScenario(sc, roster = ROSTER) {
     presets: byHost(s.presets),
     keyNotes: byHost(s.keyNotes),
     webhooks: byHost(s.webhooks),
+    // A sleep timer already running per speaker (agent-routes.mjs).
+    sleep: byHost(s.sleep),
     volume,
     appInfo: s.appInfo,
     bindings: s.bindings,

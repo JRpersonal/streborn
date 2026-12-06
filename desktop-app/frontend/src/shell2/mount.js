@@ -29,6 +29,7 @@ import { navEntryFor, navStep } from './nav.js';
 import { goSourceLabelKey, goSourceTarget } from './gotosource.js';
 import { openMusicService } from '../views/musicservices.js';
 import { wirePopover } from './popover.js';
+import { refreshSleepMore, wireSleepMore } from './sleepmore.js';
 import { transportGlyph, transportLabel } from './transport.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { morphHTML } from './morph.js';
@@ -351,7 +352,9 @@ function wire(frame, skip) {
     });
   });
 
-  pops.more = wirePopover(frame.querySelector('#ui2MoreBtn'), frame.querySelector('#ui2MorePop'));
+  // More also holds the sleep timer, read once each time it opens.
+  pops.more = wirePopover(frame.querySelector('#ui2MoreBtn'), frame.querySelector('#ui2MorePop'), { onOpen: refreshSleepMore });
+  wireSleepMore(frame.querySelector('#ui2MorePop'));
   // Levels: the per-speaker sliders of the group, opened from the player. Only
   // sliders: the chips that choose speakers are hidden there (shell2.css), the
   // sidebar is the one place that chooses.

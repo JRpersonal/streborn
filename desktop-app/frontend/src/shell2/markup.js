@@ -19,6 +19,7 @@ import { NAV } from './nav.js';
 import { SUBNAV, subnavIds } from './speakers/routes.js';
 import { tabHTML, tabRowHTML } from '../tabrow.js';
 import { searchFieldHTML } from './spksearch.js';
+import { SLEEP_CHOICES, choiceLabel } from '../views/settings/sleeptimermodel.js';
 
 function navItemHTML(item) {
   const badge = item.badgeId
@@ -37,6 +38,25 @@ function popHead(titleId, titleKey) {
     + `<span class="u-pop-title" id="${titleId}">${escapeHtml(t(titleKey))}</span>`
     + `<button type="button" class="u-btn u-btn--icon u-pop-close" aria-label="${escapeAttr(t('ui2.popover.close'))}" title="${escapeAttr(t('ui2.popover.close'))}">&times;</button>`
     + '</div>';
+}
+
+// sleepMoreHTML is the sleep timer's block in More, under the queue and the
+// inputs (sleepmore.js wires it). Hidden until the speaker says it has one.
+function sleepMoreHTML() {
+  const choices = SLEEP_CHOICES.map((n) =>
+    `<button type="button" class="u-btn u-btn--secondary ui2-sleep-choice" data-sleep-min="${n}" aria-pressed="false">${escapeHtml(choiceLabel(n, t))}</button>`).join('');
+  return `<div class="ui2-more-sleep" id="ui2MoreSleep" role="group" aria-labelledby="ui2MoreSleepTitle" hidden>
+    <div class="ui2-more-sleep-head">
+      <span class="ui2-more-sleep-title" id="ui2MoreSleepTitle">${escapeHtml(t('sleepTimer.heading'))}</span>
+      <span class="ui2-more-sleep-left" id="ui2MoreSleepLeft"></span>
+    </div>
+    <div class="ui2-more-sleep-choices">${choices}</div>
+    <div class="ui2-more-sleep-foot">
+      <label class="ui2-more-sleep-group" id="ui2MoreSleepGroupRow" hidden><input type="checkbox" id="ui2MoreSleepGroup"> <span>${escapeHtml(t('sleepTimer.group'))}</span></label>
+      <button type="button" class="u-btn u-btn--secondary ui2-more-sleep-cancel" id="ui2MoreSleepCancel" hidden>${escapeHtml(t('sleepTimer.cancel'))}</button>
+    </div>
+    <p class="ui2-more-sleep-note" id="ui2MoreSleepNote" role="status" hidden></p>
+  </div>`;
 }
 
 // speakersAreaHTML is the head of the Speakers area (speakers/index.js): the
@@ -116,6 +136,7 @@ export function shellMarkup() {
         <div class="u-popover ui2-player-pop" id="ui2MorePop" role="dialog" aria-labelledby="ui2MoreTitle" hidden>
           ${popHead('ui2MoreTitle', 'ui2.player.more')}
           <div class="ui2-more-body" id="ui2MoreBody"></div>
+          ${sleepMoreHTML()}
         </div>
       </div>
       <div class="ui2-player-sound">
