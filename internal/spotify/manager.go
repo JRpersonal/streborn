@@ -354,6 +354,10 @@ type Manager struct {
 	engineRun       uint64
 	engineStartedAt time.Time
 	engineExitedAt  time.Time
+	// restartAskedAt is when RestartEngineNow was last called. Until an
+	// engine starts after it, that restart is still on its way, and
+	// ensureSession waits for it instead of asking for a second one.
+	restartAskedAt time.Time
 	// The lost-session self-heal (sessionlost.go): when the last heal
 	// restarted the engine, how many heals in a row there have been (the
 	// backoff), and whether a heal is already scheduled.
