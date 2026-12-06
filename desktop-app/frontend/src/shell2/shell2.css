@@ -720,7 +720,10 @@ html.ui2 .ui2-spk-playing {
   display: inline-flex;
   flex: none;
   align-items: center;
+  /* One line of the name, whatever the font (1lh; 1.3em where lh is not
+     known). */
   height: 1.3em;
+  height: 1lh;
   margin-inline-start: 6px;
   color: var(--u-ok);
 }
