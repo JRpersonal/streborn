@@ -146,6 +146,9 @@ func (s *Server) rescueStuckSpotifyBuffering() {
 	s.play.noteStuckBufRescue(time.Now())
 	s.logger.Warn("spotify stuck buffering: recalling the preset once, cleanly", "slot", slot)
 	rctx, rcancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// A start the speaker never played is begun again from its start, not
+	// resumed where the engine streamed it to (#2228).
+	rctx = s.restartIfUnheardAfterDetach(rctx, slot, "stuck-buffering rescue")
 	status := s.recallSlotClean(rctx, slot)
 	rcancel()
 	// recallSlotClean stamps a user play of its own (playSlot ->

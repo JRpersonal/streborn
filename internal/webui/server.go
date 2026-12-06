@@ -735,6 +735,10 @@ type Server struct {
 	// playStateDetailFn overrides boxPlayStateDetail for tests. nil = the
 	// real :8090 probe (or playStateFn when only that one is set).
 	playStateDetailFn func() (standby, busy, buffering bool)
+	// playStatusLog is the speaker's recent play states as its own bus
+	// reported them, so a recovery can tell whether the speaker ever played
+	// a Spotify start it dropped (spotify_unheard.go). Own mutex.
+	playStatusLog boxPlayStatusLog
 	// lastPlayPath is the NAND file the last-played stream is persisted to, so
 	// the power-on resume survives an agent restart across a long/overnight
 	// standby (in-RAM only lost the station and the box fell back to its native
