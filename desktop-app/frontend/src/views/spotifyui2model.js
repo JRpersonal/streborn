@@ -6,6 +6,7 @@
 // The answers come from the same reads the Music view uses (the speaker's
 // now-playing and the agent's /spotify/info), nothing new is asked.
 
+import { labelOf } from '../boxes.js';
 import { isLibraryPreset, spotifySaveContextURI } from '../utils.js';
 import { ROW_SIZE, slotRow } from '../presetrows.js';
 import { spotifyAccountName } from '../spotifyaccountlabel.js';
@@ -108,7 +109,7 @@ export function keySlots(presets, uri, rows = 1, account = '') {
 // said "a login is saved" without whose (Jens, 2026-11-29). A stored login
 // is a saved one whatever else the speaker answered.
 export function accountRow(box, reply, names, stored) {
-  const row = { host: box.host, port: box.port, name: box.name, state: 'unknown', account: '', plan: '', others: [], refused: false, refusal: null };
+  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', others: [], refused: false, refusal: null };
   if (box.offline) return { ...row, state: 'offline' };
   const np = reply || null;
   const canRecall = np && np.canRecall !== null && np.canRecall !== undefined ? !!np.canRecall : undefined;

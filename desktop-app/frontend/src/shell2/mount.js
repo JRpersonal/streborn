@@ -27,6 +27,7 @@ import { groupMembersOf, lastZoneRound, onZoneLive, stereoPairsOf } from '../gro
 import { shellMarkup } from './markup.js';
 import { navEntryFor, navStep } from './nav.js';
 import { goSourceLabelKey, goSourceTarget } from './gotosource.js';
+import { openMusicService } from '../views/musicservices.js';
 import { wirePopover } from './popover.js';
 import { transportGlyph, transportLabel } from './transport.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
@@ -434,6 +435,8 @@ function wireGoSource(frame) {
     const tgt = goTarget;
     if (!tgt) return;
     if (tgt.view === 'library' && tgt.folder && typeof deps.showLibraryFolder === 'function') deps.showLibraryFolder(tgt.folder);
+    // Spotify lives on its own tab of Music services.
+    if (tgt.view === 'spotify') openMusicService('spotify');
     if (typeof deps.switchView === 'function') deps.switchView(tgt.view);
   });
   // What plays already when the shell comes up, before the next status poll

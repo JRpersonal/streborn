@@ -21,7 +21,7 @@
 import { $, escapeHtml, escapeAttr } from '../utils.js';
 import { t } from '../i18n/index.js';
 import { state } from '../state.js';
-import { strBoxes } from '../boxes.js';
+import { labelOf, strBoxes } from '../boxes.js';
 import { SpotifyNowPlaying, SpotifyStoredLogins } from '../api.js';
 import { pairUnitName, sameBoxIdentity } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
@@ -59,7 +59,7 @@ const hostKey = (b) => (b ? `${b.host}:${b.port}` : '');
 function speakerName(box) {
   if (!box) return '';
   const known = ((deps.strBoxes ? deps.strBoxes() : []) || []).find((b) => b.host === box.host && b.port === box.port);
-  const label = (b) => (b === box && known && known.name) || b.friendlyName || b.name || b.host || '';
+  const label = (b) => labelOf(b === box && known ? known : b);
   const pair = pairUnitName(box, state.zoneLive, state.boxes, (p) => pairDisplayName(p), label);
   return pair ? t('ui2.side.pairName', { name: pair }) : label(box);
 }

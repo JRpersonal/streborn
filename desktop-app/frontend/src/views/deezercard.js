@@ -32,7 +32,9 @@ import {
 } from '../deezer.js';
 import { agentErrorText } from '../usservices.js';
 import { confirmFor } from './settings/shared.js';
-import { deezerStateLine } from './musicservices.js';
+import { labelOf } from '../boxes.js';
+import { deezerStateLine, deezerTabStatus } from './musicservices.js';
+import { setServiceStatus } from './mstabs.js';
 
 // gen drops an answer for a speaker that is no longer the selected one, and
 // pending holds the re-reads after a Check again so a new one replaces them.
@@ -66,13 +68,34 @@ export function deezerCardMarkup() {
       </section>`;
 }
 
-function setStateLine(text) {
+// showState puts where Deezer stands (v null: no answer) into the heading
+// line and onto the Deezer tab (mstabs.js).
+function showState(v, box) {
   const el = $('deezerState');
-  if (el) el.textContent = text;
+  if (el) el.textContent = deezerStateLine(v, box, t);
+  setServiceStatus('deezer', deezerTabStatus(v, box));
 }
 
-function speakerName(box) {
-  return (box && (box.name || box.friendlyName || box.host)) || '';
+// speakerName is the speaker as the rest of the app names it (boxes.js
+// labelOf), its own name first. It read the agent name first, which is
+// "str-<ip>" on most speakers, so the card said "Speaker: str-192.0.2.21"
+// where the sidebar said "Kitchen".
+export function speakerName(box) {
+  return labelOf(box);
+}
+
+// homeNames names the home's speakers in the Deezer list the way the app
+// does: this speaker by its label, another one by the label of the speaker
+// at its address (a row's id), when the app knows it. The agent's own name
+// for a row stays where the app knows none.
+export function homeNames(hh, box, boxes) {
+  if (!hh || !Array.isArray(hh.rows)) return hh;
+  const rows = hh.rows.map((r) => {
+    const known = r.self ? box : (boxes || []).find((b) => b && b.host && b.host === r.id);
+    const name = known ? labelOf(known) : '';
+    return name ? { ...r, name } : r;
+  });
+  return { ...hh, rows };
 }
 
 // renderDeezerCard reads the selected speaker's Deezer state and draws the
@@ -86,7 +109,7 @@ export async function renderDeezerCard(recheck = false) {
   if (!box || !box.host || box.kind === 'stock') {
     gen++;
     card.style.display = 'none';
-    setStateLine(deezerStateLine(null, box, t));
+    showState(null, box);
     return;
   }
   const mine = ++gen;
@@ -98,14 +121,14 @@ export async function renderDeezerCard(recheck = false) {
   } catch {
     if (mine === gen) {
       card.style.display = 'none';
-      setStateLine(deezerStateLine(null, box, t));
+      showState(null, box);
     }
     return;
   }
   if (mine !== gen || !$('deezerCardBody')) return;
   card.style.display = '';
   const v = deezerView(status);
-  setStateLine(deezerStateLine(v, box, t));
+  showState(v, box);
   paint(box, v);
   if (recheck && v.recreated) refreshSoon();
   renderDeezerHome(box, mine).catch(() => {});
@@ -123,7 +146,7 @@ async function renderDeezerHome(box, mine) {
   if (mine !== gen) return;
   const el = $('deezerHome');
   if (!el) return;
-  const hh = deezerHousehold(raw);
+  const hh = homeNames(deezerHousehold(raw), box, state.boxes);
   el.innerHTML = deezerHomeHTML(hh, t, (iso) => deezerKeptDate(iso, getLocale()));
   wireHome(box);
 }
