@@ -32,6 +32,7 @@ import { joinReview } from './playclaim.js';
 import { labelVia } from '../boxes.js';
 import { playingMarkSVG, speakerIconHTML } from '../speakericon.js';
 import { noMatchHTML } from './spksearch.js';
+import { wifiOfMany, wifiSymbolHTML, wifiWords } from '../wifisignal.js';
 
 const has = (o, k) => !!o && !!k && Object.prototype.hasOwnProperty.call(o, k);
 
@@ -245,6 +246,12 @@ export function sidebarModel(boxes, ctx = {}) {
     }
     const attention = r.hosts.map(attentionOf).find(Boolean) || '';
     if (attention) row.attention = attention;
+    // The Wi-Fi symbol (wifisignal.js): the speaker's own signal reading, a
+    // stereo pair's weaker half. An offline row shows none.
+    if (!r.offline) {
+      const wifi = wifiOfMany((r.hosts || []).map(boxOf).filter(Boolean));
+      if (wifi) row.wifi = wifi;
+    }
     if (r.kind === 'pair') {
       // The name already says it is a pair, so the pill does not repeat it.
       row.name = t('ui2.side.pairName', { name: r.name });
@@ -361,6 +368,30 @@ function playingMarkHTML() {
     + `${playingMarkSVG(14)}</span>`;
 }
 
+// wifiId is the id of a row's Wi-Fi words, from its host like joinId.
+function wifiId(host) {
+  return `ui2SpkWifi-${String(host || '').replace(/[^A-Za-z0-9_-]/g, '-')}`;
+}
+
+// wifiMarkHTML is the row's Wi-Fi symbol at the right end of the name's first
+// line, and its words for screen readers. The symbol is hidden from them and
+// carries the words as its tooltip; the words reach the pick button as its
+// description (aria-describedby), not its name: eleven rows that each start
+// with "Wi-Fi signal: strong" would bury the names and states the list is
+// read for, while a description is read after a pause, once the row has
+// focus.
+function wifiMarkHTML(row) {
+  if (!row.wifi) return { mark: '', words: '', id: '' };
+  const words = wifiWords(row.wifi);
+  if (!words) return { mark: '', words: '', id: '' };
+  const id = wifiId(row.host);
+  return {
+    mark: wifiSymbolHTML(row.wifi, { cls: 'ui2-spk-wifi', labelled: false }),
+    words: `<span class="u-sr-only" id="${escapeAttr(id)}">${escapeHtml(words)}</span>`,
+    id,
+  };
+}
+
 function rowHTML(row, tabHost) {
   const tab = row.host === tabHost ? '0' : '-1';
   const cls = ['ui2-spk-row',
@@ -375,9 +406,11 @@ function rowHTML(row, tabHost) {
   const pill = plays ? '' : statusPillHTML(row.pill);
   const chips = (row.chips || []).map(chipHTML).join('')
     + (row.attention ? `<span class="u-chip ui2-spk-attn" data-chip="attention">${escapeHtml(row.attention)}</span>` : '');
+  const wifi = wifiMarkHTML(row);
   const pick = `<button type="button" class="ui2-spk-pick" data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
     + (row.isCurrent ? ' aria-current="true"' : '')
     + ` aria-label="${escapeAttr(speakerRowLabel(row))}"`
+    + (wifi.id ? ` aria-describedby="${escapeAttr(wifi.id)}"` : '')
     + (row.title ? ` title="${escapeAttr(row.title)}"` : '')
     + '>'
     // The name wraps onto a second line before it is cut (discussion #2280);
@@ -385,7 +418,9 @@ function rowHTML(row, tabHost) {
     + `<span class="ui2-spk-name" data-name="${escapeAttr(row.name)}">${speakerIconHTML(row.models || [row.model])}`
     + `<span class="ui2-spk-text">${escapeHtml(rowNameShown(row))}</span>`
     + (plays && !row.playsInGroup ? playingMarkHTML() : '')
+    + wifi.mark
     + '</span>'
+    + wifi.words
     + (pill || chips ? `<span class="ui2-room-badges">${pill}${chips}</span>` : '')
     + '</button>';
   // The row's own Play/Pause: its own host and port, never the pick (it

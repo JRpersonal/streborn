@@ -250,6 +250,11 @@ var boxFieldPolicy = []fieldPolicy{
 	{"STRNotRunning", keepBase, keepBase},
 	{"STRSilent", keepBase, keepBase},
 	{"OTAPending", keepBase, keepBase},
+	// The Wi-Fi symbol's reading is set on the served list after every merge
+	// (annotateWifiSignal) from its own cache, so no record ever carries one
+	// into a merge.
+	{"WifiSignal", keepBase, keepBase},
+	{"WifiLink", keepBase, keepBase},
 	// BoxHealth: a fresh verdict wins; an empty one (stock sighting or an
 	// older agent) keeps the last known state so the pull-the-plug hint does
 	// not flicker between discovery cycles.

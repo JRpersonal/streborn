@@ -274,6 +274,16 @@ type BoxInfo struct {
 	// one the tile holds stops answering.
 	LANAddrs   string `json:"lanAddrs,omitempty"`
 	WiredAddrs string `json:"wiredAddrs,omitempty"`
+	// WifiSignal is the Wi-Fi signal class the speaker's own firmware reports
+	// in its :8090 /networkInfo (EXCELLENT_SIGNAL, GOOD_SIGNAL, MARGINAL_SIGNAL,
+	// POOR_SIGNAL), and WifiLink how it is connected: "wifi", "wired" (a cable
+	// on a speaker that also has a Wi-Fi radio) or empty when it cannot be
+	// told (a coprocessor speaker presents its Wi-Fi as eth0). The speaker
+	// list draws one to three arcs from it. Read at most every
+	// wifiReadMaxAge per speaker (wifisignal.go) and set on the served copy
+	// only, never cached: a signal is a moment, not an identity.
+	WifiSignal string `json:"wifiSignal,omitempty"`
+	WifiLink   string `json:"wifiLink,omitempty"`
 	// SerialNumber is the human-readable Bose PackagedProduct serial
 	// (the sticker on the bottom of the speaker, e.g.
 	// "000000P00000000AA"). Pulled from /info on 8090; empty if the
