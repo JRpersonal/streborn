@@ -1711,7 +1711,7 @@
   "source.hint.alexa": "تكامل Amazon Alexa",
   "setupAPPush.stickStillNeededTitle": "هذه الخطوة ترسل اسم شبكة Wi-Fi وكلمة المرور إلى السمّاعة فقط، ولا تثبّت STR.",
   "setupAPPush.stickStillNeededBody": "بمجرد اتصال السمّاعة بشبكتك تظهر في قائمة السمّاعات، ومن هناك تثبّت STR عبر شبكتك.",
-  "spotify.nativeIntro": "يعمل Spotify Connect بشكل أصلي على سمّاعتك. لا شيء لإعداده في هذا التطبيق: يستخدم Spotify المدمج في سمّاعتك.",
+  "spotify.nativeIntro": "يعمل Spotify على مكبر الصوت عبر STR. اختر مكبر الصوت في تطبيق Spotify، لا حاجة لأي إعداد هنا.",
   "spotify.playTitle": "التشغيل من Spotify",
   "spotify.nativeStep1": "افتح تطبيق Spotify على هاتف أو حاسوب على Wi-Fi نفسه للسمّاعة.",
   "spotify.nativeStep2": "انقر أيقونة «الاتصال بجهاز» (السمّاعة) واختر هذه السمّاعة.",

@@ -7,6 +7,7 @@
 // service's name and one line that says where it stands on the selected
 // speaker; everything below that line belongs to that service only.
 
+import { labelOf } from '../boxes.js';
 import { deezerPill } from '../deezer.js';
 import { US_SERVICES, usServiceState, usServicesRegionIsUS, usServicesOptIn } from '../usservices.js';
 
@@ -30,9 +31,12 @@ export function siriusxmStateKey(serverURL) {
   return serverURL ? 'musicServices.siriusxm.stateServer' : 'musicServices.siriusxm.state';
 }
 
-// speakerLabel is the selected speaker as the headings name it.
+// speakerLabel is the selected speaker as the headings name it: the name the
+// rest of the app shows (boxes.js labelOf), friendly name first. It read the
+// agent name first, which is "str-<ip>" on most speakers, so the Spotify line
+// said "str-192.0.2.35: Signed in" where the sidebar said "Bedroom".
 export function speakerLabel(box) {
-  return (box && (box.name || box.friendlyName || box.host)) || '';
+  return labelOf(box);
 }
 
 // noSpeakerLine is what a per-speaker heading says when there is nothing to
