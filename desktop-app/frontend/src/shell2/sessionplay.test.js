@@ -136,6 +136,58 @@ describe('the Play/Pause button', () => {
     expect(li).toMatch(/<span class="ui2-spk-tp-glyph" aria-hidden="true"><\/span>/);
   });
 
+  it('marks its row, so the drawing under it can give way and its glyph find the name line', () => {
+    const li = (m, b) => sidebarHTML(m).split('<li ').find((s) => s.includes(`data-host="${b.host}"`));
+    expect(li(model(), I1)).toMatch(/^class="ui2-spk-row has-tp"/);
+    // An idle row has no button and keeps its drawing.
+    expect(li(model(), I2)).not.toMatch(/has-tp/);
+    // Waiting, the row says so too: the button stays in sight, the drawing away.
+    expect(li(model({ transportPending: new Map([[I1.host, 'pause']]) }), I1)).toMatch(/^class="[^"]*\bhas-tp tp-pending"/);
+    // A state line under the name ("Offline", "Update", a chip) is has-state.
+    const att = model({ attention: (h) => (h === I1.host ? 'Needs attention' : '') });
+    expect(li(att, I1)).toMatch(/^class="[^"]*\bhas-state\b[^"]*\bhas-tp\b/);
+    expect(li(model(), I1)).not.toMatch(/has-state/);
+  });
+
+  it('covers both drawings of a wide stereo pair, and a single drawing by the stylesheet alone', () => {
+    const wide = NET.map((b) => (b === P1 || b === P2 ? { ...b, model: 'SoundTouch 30' } : b));
+    const html = sidebarHTML(model({ boxes: wide }));
+    const pairLi = html.split('<li ').find((s) => s.includes(`data-host="${P1.host}"`));
+    expect(pairLi).toMatch(/ui2-spk-tp"[^>]*style="--ui2-spk-draw: 53px"><span class="ui2-spk-tp-glyph"/);
+    // One drawing fits the slot's 28 px, which the stylesheet already says.
+    const one = sidebarHTML(model()).split('<li ').find((s) => s.includes(`data-host="${I1.host}"`));
+    expect(one).not.toMatch(/--ui2-spk-draw/);
+  });
+
+  it('lies over the drawing instead of taking a column beside the name', () => {
+    const rule = (sel) => {
+      const i = css.indexOf(`${sel} {`);
+      expect(i, sel).toBeGreaterThan(-1);
+      return css.slice(i, css.indexOf('}', i));
+    };
+    expect(rule('html.ui2 .ui2-spk-row')).toMatch(/position: relative/);
+    const tp = rule('html.ui2 .ui2-spk-tp');
+    expect(tp).toMatch(/position: absolute/);
+    expect(tp).toMatch(/inset-inline-start: 6px/);
+    // From 6 px in, past the 4 px accent bar, to where the name's words start:
+    // the slot and 6 px on either side, never under 40 x 40.
+    expect(tp).toMatch(/--ui2-spk-draw: 28px/);
+    expect(tp).toMatch(/width: calc\(var\(--ui2-spk-draw\) \+ 12px\)/);
+    expect(tp).toMatch(/min-width: var\(--u-target\)/);
+    expect(tp).toMatch(/height: var\(--u-target\)/);
+    expect(tp).not.toMatch(/flex: 0 0 auto/);
+    // The glyph sits on the drawing's middle: a one-line row's by default, the
+    // name line's with a state line under it, else what mount.js measured.
+    expect(tp).toMatch(/--ui2-spk-tp-y: 20px/);
+    expect(tp).toMatch(/padding-block-start: clamp\(0px, calc\(var\(--ui2-spk-tp-y\) - 9px\), 22px\)/);
+    expect(rule('html.ui2 .ui2-spk-row.has-state > .ui2-spk-tp')).toMatch(/--ui2-spk-tp-y: 12px/);
+    // The drawing gives way whenever the button shows, by the same rules.
+    expect(css).toMatch(/html\.ui2 \.ui2-spk-row\.has-tp \.spk-icons \{ visibility: hidden; \}/);
+    expect(css).toMatch(/@media not \(pointer: coarse\) \{\s*html\.ui2 \.ui2-spk-row\.has-tp:not\(:hover, :focus-within, \.tp-pending\) \.spk-icons \{ visibility: visible; \}/);
+    // Its focus ring stays inside its own box.
+    expect(rule('html.ui2 .ui2-sidebar .ui2-spk-tp:focus-visible')).toMatch(/outline-offset: -4px !important/);
+  });
+
   it('shows on hover and keyboard focus, always on a touch screen, and stays while it waits', () => {
     expect(css).toMatch(/@media not \(pointer: coarse\) \{\s*html\.ui2 \.ui2-spk-row:not\(:hover, :focus-within\) > \.ui2-spk-tp:not\(\.pending\) \{ opacity: 0; \}/);
     // Hidden by opacity only: display or visibility would take it from the keyboard.

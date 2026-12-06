@@ -5,10 +5,12 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   SPEAKER_ICON_KINDS,
+  SPEAKER_ICONS_MIN_PX,
   speakerIconHTML,
   speakerIconKind,
   speakerIconSVG,
   speakerIconsOf,
+  speakerIconsWidth,
 } from './speakericon.js';
 import { stickerKind } from './stickers/layout.js';
 import { sidebarHTML, sidebarModel } from './shell2/speakers.js';
@@ -144,5 +146,28 @@ describe('the stylesheet', () => {
     const rule = /\.spk-icons \{[^}]*\}/.exec(css)[0];
     expect(rule).toMatch(/min-width: 28px/);
     expect(rule).toMatch(/flex: none/);
+  });
+});
+
+describe('the width of the drawing slot', () => {
+  // The UI 2.0 sidebar lays a row's Play/Pause over exactly this slot.
+  it('is the slot minimum for one drawing and for a narrow pair', () => {
+    expect(SPEAKER_ICONS_MIN_PX).toBe(28);
+    for (const k of ['SoundTouch 10', 'SoundTouch 20', 'SoundTouch 30', 'SoundTouch Portable', '']) {
+      expect(speakerIconsWidth(k), k).toBe(28);
+    }
+    // Two ST10 halves: 2 x 12.75 px and the 2 px gap still fit the slot.
+    expect(speakerIconsWidth(['SoundTouch 10', 'SoundTouch 10'])).toBe(28);
+  });
+  it('covers both halves of a wider pair and the gap between them', () => {
+    expect(speakerIconsWidth(['SoundTouch 30', 'SoundTouch 30'])).toBe(53);
+    expect(speakerIconsWidth(['SoundTouch 20', 'SoundTouch 20'])).toBe(47);
+    expect(speakerIconsWidth(['SoundTouch Portable', 'SoundTouch Portable'])).toBe(41);
+  });
+  it('matches the SVGs it draws', () => {
+    const html = speakerIconHTML(['SoundTouch 30', 'SoundTouch 20']);
+    const widths = [...html.matchAll(/<svg [^>]*? width="([\d.]+)"/g)].map((m) => parseFloat(m[1]));
+    expect(widths).toHaveLength(2);
+    expect(speakerIconsWidth(['SoundTouch 30', 'SoundTouch 20'])).toBe(Math.ceil(widths[0] + widths[1] + 2));
   });
 });
