@@ -1,13 +1,14 @@
 // The short notice that Spotify refuses the speaker's account on (STR) (#1671).
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as refused from './spotifyrefused.js';
 import {
-  refusalFor, refusalFromReply, refusalHelp, refusalHTML, refusalNoticeFor, refusalSupportFor, refusalText,
+  SPOTIFY_SUPPORT_MESSAGE, SPOTIFY_SUPPORT_URL,
+  refusalFor, refusalFromReply, refusalHelp, refusalHTML, refusalNoticeFor, refusalPanelHTML, refusalSupportFor, refusalText,
   strSpotifyLocation,
 } from './spotifyrefused.js';
+import { COPIED_MS, refusalSupportAction } from './spotifyrefusedsupport.js';
 import { accountRow } from './views/spotifyui2model.js';
 import { srcOf } from './test/source.js';
 
@@ -48,7 +49,7 @@ describe('refusalFromReply', () => {
 });
 
 describe('refusalHelp', () => {
-  it('a Premium or unknown account gets Spotify\'s rule and the decisive test', () => {
+  it('a Premium or unknown account gets Spotify\'s rule and what still plays', () => {
     expect(refusalHelp({ name: '', free: false }, t)).toEqual({ why: 'spotify.refusedWhy', tryText: 'spotify.refusedTry' });
     expect(refusalHelp(null, t)).toEqual({ why: '', tryText: '' });
   });
@@ -59,7 +60,7 @@ describe('refusalHelp', () => {
     expect(refusalHelp({ name: '', free: true }, t)).toEqual({ why: 'spotify.refusedFreeWhy', tryText: 'spotify.refusedFreeTry' });
   });
 
-  it('folds the why and the test under the notice, escaped', () => {
+  it('folds the why and what to do under the notice, escaped', () => {
     const html = refusalHTML({ name: '<b>Alex</b>', free: false }, t);
     expect(html).toContain('<span class="spotify-refused-lead">spotify.accountRefusedNamed|{&quot;account&quot;:&quot;&lt;b&gt;Alex&lt;/b&gt;&quot;}</span>');
     expect(html).toContain('<details class="spotify-refused-more"><summary>spotify.refusedMore</summary>');
@@ -81,7 +82,7 @@ describe('the words, in every language', () => {
       for (const k of keys) expect(b[k], `${l} ${k}`).toBeTruthy();
       expect(b['spotify.accountRefusedFreeNamed'], l).toContain('{{account}}');
       expect(b['spotify.accountRefusedNamed'], l).toContain('{{account}}');
-      // The test and the cure point at the (STR) entry.
+      // What to do and the cure point at the (STR) entry.
       expect(b['spotify.refusedTry'], l).toContain('(STR)');
       expect(b['spotify.refusedFreeTry'], l).toContain('(STR)');
       // Presets keep the account they were saved under and switch back to it,
@@ -96,11 +97,13 @@ describe('the words, in every language', () => {
 
   it('says it in English the way the evidence supports', () => {
     const en = bundle('en');
-    // Spotify's rule, with no claim about which accounts it hits: account
-    // age is not a reliable sign (old accounts were refused too).
-    expect(en['spotify.refusedWhy']).toBe("Spotify refuses some accounts on players like (STR), even with Premium. This is Spotify's rule, not a fault of your speaker.");
-    expect(en['spotify.refusedWhy']).not.toMatch(/20\d\d|newer|older/);
-    expect(en['spotify.refusedTry']).toBe('To check, play once from another Spotify account on the entry ending in (STR). If that one plays, Spotify refuses only this account.');
+    // Spotify's rule, with no claim about the account's age (old accounts
+    // were refused too) and no period (Spotify named two, #2267): an account
+    // plays only where it played recently, and new ones are not enabled.
+    expect(en['spotify.refusedWhy']).toBe("Even with Premium, Spotify only lets an account play on players like (STR) if it played on such players recently. It no longer enables accounts that are new to them. This is Spotify's rule, not a fault of your speaker.");
+    expect(en['spotify.refusedWhy']).not.toMatch(/20\d\d|newer|older|year|month/);
+    // What still plays, and what does not: the keys.
+    expect(en['spotify.refusedTry']).toBe('In the Spotify app, the speaker\'s own entry is the one with just its name, without (STR). Spotify keys on the speaker use the (STR) way, so they stay silent with this account.');
     expect(en['spotify.refusedFreeTry']).toContain('then save your Spotify presets again.');
     // A free account is never promised the speaker's own entry.
     for (const k of ['spotify.accountRefusedFree', 'spotify.accountRefusedFreeNamed', 'spotify.refusedFreeWhy', 'spotify.refusedFreeTry']) {
@@ -152,7 +155,9 @@ describe('UI 2.0 accounts row', () => {
     const free = accountRow({ host: BOX.host, port: BOX.port, name: 'Kitchen' }, { account: 'id1', accountRefused: true, canRecall: true, product: 'free' }, {});
     expect(free.refusal.free).toBe(true);
     const paint = srcOf('paintAccounts');
-    expect(paint).toContain("refusalHTML(r.refusal, t, { lead: t(r.refusal.free ? 'spotify.accountRefusedFree' : 'spotify.accountRefused') })");
+    expect(paint).toContain("refusalHTML(r.refusal, t, { lead: t(r.refusal.free ? 'spotify.accountRefusedFree' : 'spotify.accountRefused'), fold: !here })");
+    // The selected speaker's notice stands unfolded in the Spotify section.
+    expect(paint).toContain('const here = !!state.currentBox && state.currentBox.host === r.host;');
     const ok = accountRow({ host: BOX.host, port: BOX.port, name: 'Kitchen' }, { account: 'id1', canRecall: true }, {});
     expect(ok.refused).toBe(false);
   });
@@ -166,26 +171,24 @@ describe('status poll', () => {
   });
 });
 
-describe('Spotify\'s rule, only when it is certainly Spotify\'s block', () => {
+describe('Spotify support, for every refusal that is not a free account\'s', () => {
   const from = (np) => refusalFromReply(np);
 
-  it('holds only for the sticky per-account record on a Premium plan', () => {
+  it('asks for the sticky record and the older agent\'s ten-minute flag alike, whatever the plan says', () => {
     expect(refusalSupportFor(from({ accountRefused: true, product: 'premium' }))).toBe(true);
     expect(refusalSupportFor(from({ accountRefused: true, product: 'Premium', accountRefusedName: 'Alex' }))).toBe(true);
+    expect(refusalSupportFor(from({ accountRefused: true }))).toBe(true);
+    expect(refusalSupportFor(from({ accountRefused: true, product: 'family' }))).toBe(true);
+    // The reporter's ST20 (2026-12-06) carried only this flag.
+    expect(refusalSupportFor(from({ audioKeyRefused: true }))).toBe(true);
+    expect(refusalSupportFor(from({ audioKeyRefused: true, product: 'premium' }))).toBe(true);
   });
 
-  it('never for a free, open or unknown plan, nor on premiumRequired', () => {
+  it('never for a free account: Premium is the cure there, not Spotify support', () => {
     expect(refusalSupportFor(from({ accountRefused: true, product: 'free' }))).toBe(false);
     expect(refusalSupportFor(from({ accountRefused: true, product: 'open' }))).toBe(false);
-    expect(refusalSupportFor(from({ accountRefused: true }))).toBe(false);
-    expect(refusalSupportFor(from({ accountRefused: true, product: '' }))).toBe(false);
-    expect(refusalSupportFor(from({ accountRefused: true, product: 'family' }))).toBe(false);
     expect(refusalSupportFor(from({ accountRefused: true, premiumRequired: true }))).toBe(false);
-  });
-
-  it('never on an older agent\'s ten-minute flag alone', () => {
-    expect(refusalSupportFor(from({ audioKeyRefused: true, product: 'premium' }))).toBe(false);
-    expect(refusalSupportFor(from({ audioKeyRefused: true, accountRefused: false, product: 'premium' }))).toBe(false);
+    expect(refusalSupportFor(from({ audioKeyRefused: true, premiumRequired: true }))).toBe(false);
     expect(refusalSupportFor(null)).toBe(false);
   });
 
@@ -195,62 +198,141 @@ describe('Spotify\'s rule, only when it is certainly Spotify\'s block', () => {
     expect(refusalSupportFor(refusalFor(st))).toBe(true);
   });
 
-  it('puts the one line inside the folded help, and only then', () => {
-    const premium = refusalHTML(from({ accountRefused: true, product: 'premium' }), t);
-    expect(premium).toContain('<p class="spotify-refused-support">spotify.refusedSupport</p>');
-    // Inside the <details>, after the why and the test, and nothing after it.
-    expect(premium.indexOf('spotify-refused-try')).toBeLessThan(premium.indexOf('spotify-refused-support'));
-    expect(premium.endsWith('<p class="spotify-refused-support">spotify.refusedSupport</p></details>')).toBe(true);
+  it('puts the request and its two buttons inside the folded help, after the why and what to do', () => {
+    const html = refusalHTML(from({ accountRefused: true }), t);
+    expect(html).toContain('<p class="spotify-refused-support">spotify.refusedSupport</p>');
+    expect(html).toContain('<button type="button" class="btn btn-mini" data-str-refusal="open">spotify.refusedSupportOpen</button>');
+    expect(html).toContain('<button type="button" class="btn btn-mini" data-str-refusal="copy">spotify.refusedSupportCopy</button>');
+    expect(html.indexOf('spotify-refused-why')).toBeLessThan(html.indexOf('spotify-refused-try'));
+    expect(html.indexOf('spotify-refused-try')).toBeLessThan(html.indexOf('spotify-refused-support'));
+    expect(html.endsWith('</p></details>')).toBe(true);
     // Deterministic, so the poll's rebuild-on-change never snaps it shut.
-    expect(refusalHTML(from({ accountRefused: true, product: 'premium' }), t)).toBe(premium);
-    for (const np of [
-      { accountRefused: true, product: 'free' }, { accountRefused: true, product: 'open' }, { accountRefused: true },
-      { accountRefused: true, premiumRequired: true }, { audioKeyRefused: true, product: 'premium' },
-    ]) {
-      const html = refusalHTML(from(np), t);
-      expect(html, JSON.stringify(np)).not.toContain('spotify.refusedSupport');
+    expect(refusalHTML(from({ accountRefused: true }), t)).toBe(html);
+    for (const np of [{ accountRefused: true, product: 'free' }, { accountRefused: true, premiumRequired: true }]) {
+      const free = refusalHTML(from(np), t);
+      expect(free, JSON.stringify(np)).not.toContain('spotify.refusedSupport');
+      expect(free, JSON.stringify(np)).not.toContain('data-str-refusal');
     }
   });
 
-  it('sends nobody to Spotify support: no buttons, no contact page, no message (#1077)', () => {
-    const premium = refusalHTML(from({ accountRefused: true, product: 'premium' }), t);
-    expect(premium).not.toContain('<button');
-    expect(premium).not.toContain('data-str-refusal');
-    expect(premium).not.toContain('spotify-refused-actions');
-    expect(premium).not.toMatch(/refusedSupport(Open|Copy|Copied|Message)/);
-    expect(refused.SPOTIFY_SUPPORT_URL).toBeUndefined();
-    expect(existsSync(join(here, 'spotifyrefusedsupport.js'))).toBe(false);
-    expect(srcOf('renderNowPlayingBar')).not.toContain('installRefusalSupport');
-    expect(srcOf('paintAccounts')).not.toContain('installRefusalSupport');
-    expect(readFileSync(join(here, 'style.css'), 'utf8')).not.toContain('spotify-refused-actions');
+  it('a row whose speaker\'s notice stands elsewhere keeps the first line only', () => {
+    const html = refusalHTML(from({ accountRefused: true }), t, { lead: 'own lead', fold: false });
+    expect(html).toBe('<span class="spotify-refused-lead">own lead</span>');
+  });
+
+  it('unfolded for the Music services Spotify section: lead, why, what to do, the request', () => {
+    const html = refusalPanelHTML(from({ audioKeyRefused: true }), t);
+    expect(html).not.toContain('<details');
+    expect(html.startsWith('<p class="spotify-refused-lead"><strong>spotify.accountRefused</strong></p>')).toBe(true);
+    expect(html).toContain('<p class="spotify-refused-why">spotify.refusedWhy</p>');
+    expect(html).toContain('<p class="spotify-refused-try">spotify.refusedTry</p>');
+    expect(html).toContain('data-str-refusal="open"');
+    expect(html).toContain('data-str-refusal="copy"');
+    const free = refusalPanelHTML(from({ accountRefused: true, product: 'free' }), t);
+    expect(free).toContain('spotify.refusedFreeWhy');
+    expect(free).not.toContain('data-str-refusal');
+    expect(refusalPanelHTML(null, t)).toBe('');
+  });
+
+  it('links Spotify\'s contact page', () => {
+    expect(SPOTIFY_SUPPORT_URL).toBe('https://support.spotify.com/contact-spotify-support/');
+  });
+
+  it('the message for Spotify is short, polite, English and names no period', () => {
+    const msg = SPOTIFY_SUPPORT_MESSAGE;
+    expect(msg.startsWith('Hello Spotify Support,')).toBe(true);
+    expect(msg).toContain('librespot');
+    expect(msg).toContain('Spotify Connect');
+    expect(msg).toContain('Please enable my account');
+    expect(msg.trim().endsWith('Thank you')).toBe(true);
+    expect(msg.length).toBeLessThan(700);
+    expect(msg).not.toMatch(/year|month|[–—]/i);
   });
 });
 
-describe('Spotify\'s rule, in every language', () => {
-  const removed = [
-    'spotify.refusedSupportOpen', 'spotify.refusedSupportCopy',
-    'spotify.refusedSupportCopied', 'spotify.refusedSupportMessage',
-  ];
+describe('Spotify support buttons', () => {
+  const fakeButton = (action) => {
+    const attrs = { 'data-str-refusal': action };
+    return { textContent: 'spotify.refusedSupportCopy', getAttribute: (k) => attrs[k] };
+  };
+  const deps = (copyResult = true) => {
+    const d = { opened: [], copied: [], timers: [], t: (k) => k };
+    d.open = (url) => d.opened.push(url);
+    d.copy = (text) => { d.copied.push(text); return Promise.resolve(copyResult); };
+    d.later = (fn, ms) => d.timers.push({ fn, ms });
+    return d;
+  };
+  const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  it('has the line in all 14 bundles, and none of the support keys', () => {
+  it('opens the support page', () => {
+    const d = deps();
+    expect(refusalSupportAction(fakeButton('open'), d)).toBe('open');
+    expect(d.opened).toEqual([SPOTIFY_SUPPORT_URL]);
+  });
+
+  it('copies the English message and says so on the button for a moment', async () => {
+    const d = deps();
+    const btn = fakeButton('copy');
+    expect(refusalSupportAction(btn, d)).toBe('copy');
+    await flush();
+    expect(d.copied).toEqual([SPOTIFY_SUPPORT_MESSAGE]);
+    expect(btn.textContent).toBe('spotify.refusedSupportCopied');
+    expect(d.timers).toHaveLength(1);
+    expect(d.timers[0].ms).toBe(COPIED_MS);
+    d.timers[0].fn();
+    expect(btn.textContent).toBe('spotify.refusedSupportCopy');
+  });
+
+  it('says nothing when the clipboard refused the text', async () => {
+    const d = deps(false);
+    const btn = fakeButton('copy');
+    refusalSupportAction(btn, d);
+    await flush();
+    expect(btn.textContent).toBe('spotify.refusedSupportCopy');
+    expect(d.timers).toHaveLength(0);
+  });
+
+  it('ignores anything else', () => {
+    expect(refusalSupportAction(fakeButton('other'), deps())).toBe('');
+    expect(refusalSupportAction(null, deps())).toBe('');
+  });
+
+  it('is wired once by delegation wherever the notice is drawn', () => {
+    expect(srcOf('renderNowPlayingBar')).toContain('installRefusalSupport()');
+    expect(srcOf('paintAccounts')).toContain('installRefusalSupport()');
+    expect(srcOf('showRefusal')).toContain('installRefusalSupport()');
+    expect(srcOf('installRefusalSupport')).toContain("closest('[data-str-refusal]')");
+  });
+});
+
+describe('the Spotify support words, in every language', () => {
+  const keys = ['spotify.refusedSupport', 'spotify.refusedSupportOpen', 'spotify.refusedSupportCopy', 'spotify.refusedSupportCopied'];
+
+  it('has every key in all 14 bundles, without a dash and without a period', () => {
     for (const l of LANGS) {
       const b = bundle(l);
-      const line = b['spotify.refusedSupport'];
-      expect(typeof line, `${l} spotify.refusedSupport`).toBe('string');
-      expect(line.trim(), l).not.toBe('');
-      expect(line, l).not.toMatch(/[–—]| - /);
+      for (const k of keys) {
+        expect(typeof b[k], `${l} ${k}`).toBe('string');
+        expect(b[k].trim(), `${l} ${k}`).not.toBe('');
+        expect(b[k], `${l} ${k}`).not.toMatch(/[–—]| - /);
+      }
       // No fixed period: Spotify's own answers said one year and three
       // months (discussion #2267), so any number can be wrong or go stale.
-      expect(line, l).not.toMatch(/year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц/i);
-      expect(line, l).toContain('STR');
-      // Spotify's rule, not a support step.
-      expect(line, l).not.toMatch(/e-?mail|@|support|https?:/i);
-      for (const k of removed) expect(b[k], `${l} ${k}`).toBeUndefined();
+      // (refusedWhy is checked in English and German below: its "play"
+      // trips the Turkish "ay" in this net.)
+      for (const k of ['spotify.refusedSupport']) {
+        expect(b[k], `${l} ${k}`).not.toMatch(/year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц/i);
+      }
+      // The message for Spotify is English and not a bundle string.
+      expect(b['spotify.refusedSupportMessage'], l).toBeUndefined();
     }
   });
 
   it('says it in English and German as agreed', () => {
-    expect(bundle('en')['spotify.refusedSupport']).toBe('Spotify has said it no longer enables accounts that have not played on players like this recently. Nothing in STR or your speaker can change that.');
-    expect(bundle('de')['spotify.refusedSupport']).toBe('Spotify hat erklärt, dass es Konten, die in letzter Zeit nicht auf solchen Playern gespielt haben, nicht mehr freischaltet. Daran können weder STR noch dein Lautsprecher etwas ändern.');
+    expect(bundle('en')['spotify.refusedSupport']).toBe('Only Spotify can lift this. Tell Spotify support, and the more people report it, the likelier they act.');
+    expect(bundle('de')['spotify.refusedSupport']).toBe('Aufheben kann das nur Spotify. Sag es dem Spotify-Support, je mehr Leute es melden, desto eher handelt Spotify.');
+    expect(bundle('de')['spotify.refusedWhy']).toContain('in letzter Zeit');
+    expect(bundle('de')['spotify.refusedWhy']).not.toMatch(/Jahr|Monat/);
+    expect(bundle('de')['spotify.refusedTry']).toContain('ohne (STR)');
   });
 });

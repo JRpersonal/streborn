@@ -29,10 +29,11 @@ import { parsePresetConflict, presetConflictNote } from '../presetmove.js';
 import { saveSpotifyToSlot, presetMoveOffer } from './music/save.js';
 import { loadPresets } from './music/presets.js';
 import { refreshStatus } from './music/status.js';
-import { accountRow, keySlots, spotifyPlaying, syncSources } from './spotifyui2model.js';
+import { accountRow, keySlots, spotifyPlaying, syncOptionLabel, syncSources } from './spotifyui2model.js';
 import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
 import { refusalHTML } from '../spotifyrefused.js';
+import { installRefusalSupport } from '../spotifyrefusedsupport.js';
 import { listStateNow, noSpeakersState } from '../shell2/state.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 
@@ -412,7 +413,9 @@ let syncSource = '';
 // is copied, by the account's name and the speaker it sits on. With one
 // account in the house it is a selector with one entry, which still says what
 // the button is about to spread; with two it is the choice between them
-// (Jens, 2026-11-29). Without a known login there is nothing to choose and
+// (Jens, 2026-11-29). Two speakers holding the same account give one entry
+// (syncSources); an account without a known name is named as such
+// (syncOptionLabel). Without a known login there is nothing to choose and
 // the button finds its source itself, as it always did. The classic view's
 // description says the app picks the speaker, so it is replaced while a
 // choice is on offer. spotify.js reads the selector when the button is used.
@@ -420,7 +423,7 @@ function paintSyncPick(tool, btn, rows) {
   const old = tool.querySelector('.sp2-sync-pick');
   const hadFocus = !!old && old.contains(document.activeElement);
   if (old) old.remove();
-  const sources = syncSources(rows, accounts.stored);
+  const sources = syncSources(rows, accounts.stored, state.spotifyAccountNames);
   const desc = tool.querySelector('p.muted');
   if (desc) desc.textContent = t(sources.length ? 'ui2.spotify.sync.desc' : 'spotify.syncDesc');
   if (!sources.length) return;
@@ -428,12 +431,7 @@ function paintSyncPick(tool, btn, rows) {
   const pick = document.createElement('div');
   pick.className = 'sp2-sync-pick';
   pick.innerHTML = `<label class="sp2-sync-label" for="sp2SyncSource">${escapeHtml(t('ui2.spotify.sync.which'))}</label>
-    <select class="sp2-sync-select" id="sp2SyncSource">${sources.map((s) => {
-      const label = s.account
-        ? t('ui2.spotify.sync.option', { account: s.account, speaker: s.speaker })
-        : t('ui2.spotify.sync.optionNameless', { speaker: s.speaker });
-      return `<option value="${escapeAttr(s.host)}"${s.host === syncSource ? ' selected' : ''}>${escapeHtml(label)}</option>`;
-    }).join('')}</select>`;
+    <select class="sp2-sync-select" id="sp2SyncSource">${sources.map((s) => `<option value="${escapeAttr(s.host)}"${s.host === syncSource ? ' selected' : ''}>${escapeHtml(syncOptionLabel(s, t))}</option>`).join('')}</select>`;
   btn.insertAdjacentElement('beforebegin', pick);
   const sel = pick.querySelector('select');
   sel.addEventListener('change', () => { syncSource = sel.value; });
@@ -444,6 +442,9 @@ function paintAccounts() {
   const root = $('sp2Accounts');
   if (!root) return;
   const rows = accounts.rows;
+  // The Spotify support buttons a refused row may carry are wired once, by
+  // delegation (spotifyrefusedsupport.js).
+  if (rows && rows.some((r) => r && r.refused)) installRefusalSupport();
   const active = document.activeElement;
   const hadFocus = !!active && active.id === 'sp2AcctRefresh';
   let list;
@@ -461,8 +462,12 @@ function paintAccounts() {
       const plan = r.state === 'in' || r.state === 'saved'
         ? (r.plan === 'premium' ? t('ui2.spotify.acct.premium') : (r.plan === 'free' ? t('ui2.spotify.acct.free') : ''))
         : '';
+      // The selected speaker's notice stands unfolded at the top of the
+      // Spotify section (spotify.js showRefusal), so its row keeps the first
+      // line only; another speaker's row folds the why and the support step.
+      const here = !!state.currentBox && state.currentBox.host === r.host;
       const refused = r.refused && (r.state === 'in' || r.state === 'saved')
-        ? `<div class="sp2-acct-line sp2-acct-refused">${refusalHTML(r.refusal, t, { lead: t(r.refusal.free ? 'spotify.accountRefusedFree' : 'spotify.accountRefused') })}</div>`
+        ? `<div class="sp2-acct-line sp2-acct-refused">${refusalHTML(r.refusal, t, { lead: t(r.refusal.free ? 'spotify.accountRefusedFree' : 'spotify.accountRefused'), fold: !here })}</div>`
         : '';
       const others = r.others.length ? `<p class="sp2-acct-line sp2-muted">${escapeHtml(t('ui2.spotify.acct.others', { accounts: r.others.join(', ') }))}</p>` : '';
       return `<li class="sp2-acct${r.state === 'offline' ? ' is-offline' : ''}" data-host="${escapeAttr(r.host)}" data-state="${escapeAttr(r.state)}">
@@ -511,6 +516,13 @@ function paintAccounts() {
   // The Spotify heading of the Music services view names the selected
   // speaker's login from the same list (spotify.js spotifyStateFromRows).
   if (rows && typeof deps.onAccounts === 'function') deps.onAccounts(rows);
+}
+
+// repaintAccounts draws the accounts list again from what was last read,
+// asking no speaker: a speaker picked in the sidebar changes which row's
+// refusal notice stands unfolded at the top instead of in its row.
+export function repaintAccounts() {
+  paintAccounts();
 }
 
 // accountRowsNow is the accounts list as last read, null before the first

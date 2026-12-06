@@ -59,11 +59,11 @@ func TestPhoneSpotifyRefusedSaysWhyAndTheTest(t *testing.T) {
 	}
 	line := en[0]
 	for _, want := range []string{
-		// The Premium case: Spotify's rule, with no claim about which
-		// accounts it hits (account age is not a reliable sign), and the
-		// decisive test on the (STR) entry with another account.
-		`spRefusedWhy:"Spotify refuses some accounts on players like (STR), even with Premium. This is Spotify's rule, not a fault of your speaker."`,
-		`spRefusedTry:"To check, play once from another Spotify account on the entry ending in (STR).`,
+		// The Premium case: Spotify's rule, with no claim about the
+		// account's age and no period, and what still plays: the speaker's
+		// own entry, not the keys.
+		`spRefusedWhy:"Even with Premium, Spotify only lets an account play on players like (STR) if it played on such players recently. It no longer enables accounts that are new to them. This is Spotify's rule, not a fault of your speaker."`,
+		`spRefusedTry:"In the Spotify app, the speaker's own entry is the one with just its name, without (STR). Spotify keys on the speaker use the (STR) way, so they stay silent with this account."`,
 		// The free case: Premium is the cure, and nothing about the speaker's
 		// own entry, which is not known to play free accounts.
 		`spRefusedFree:"Spotify won't stream this account on (STR) because it is a free account."`,
@@ -125,35 +125,35 @@ func TestPhoneSpotifyRefusedFreeCureSavesThePresetsAgain(t *testing.T) {
 	}
 }
 
-// When the page is certain Spotify blocks a Premium account, the notice also
-// states Spotify's rule: it no longer enables accounts that have not played on
-// such players recently, and nothing in STR or the speaker can change that.
-// The text names no period: Spotify's own answers said one year and three
-// months (discussion #2267), so any fixed number can be wrong or go stale. There is no support step any more (decided on discussion
-// #1077): Spotify support cannot lift it. Certain means the speaker's
-// persistent per-account record (accountRefused, not an older agent's
-// audioKeyRefused) and a plan reported as exactly Premium; the desktop app's
-// refusalSupportFor (spotifyrefused.js) holds the same rule.
-var spRuleText = map[string]string{
-	"en": "Spotify has said it no longer enables accounts that have not played on players like this recently. Nothing in STR or your speaker can change that.",
-	"de": "Spotify hat erklärt, dass es Konten, die in letzter Zeit nicht auf solchen Playern gespielt haben, nicht mehr freischaltet. Daran können weder STR noch dein Lautsprecher etwas ändern.",
-	"nl": "Spotify heeft laten weten dat het accounts die de laatste tijd niets op zulke spelers hebben afgespeeld, niet meer vrijgeeft. Daar kunnen STR en je speaker niets aan veranderen.",
-	"fr": "Spotify a indiqué ne plus activer les comptes qui n'ont rien lu récemment sur ce type de lecteur. Ni STR ni ton enceinte ne peuvent y changer quoi que ce soit.",
-	"es": "Spotify ha dicho que ya no habilita cuentas que no hayan reproducido nada recientemente en reproductores como este. Ni STR ni tu altavoz pueden cambiarlo.",
-	"pl": "Spotify poinformowało, że nie włącza już kont, które ostatnio nic nie odtwarzały na takich odtwarzaczach. Ani STR, ani twój głośnik nie mogą tego zmienić.",
-	"tr": "Spotify, son zamanlarda bu tür oynatıcılarda hiçbir şey çalmamış hesapları artık etkinleştirmediğini açıkladı. Bunu ne STR ne de hoparlörün değiştirebilir.",
-	"ar": "أعلنت Spotify أنها لم تعد تفعّل الحسابات التي لم تُشغّل شيئًا مؤخرًا على مثل هذه المشغلات. لا يمكن لـ STR ولا لمكبر الصوت لديك تغيير ذلك.",
-	"ja": "Spotifyは、最近この種のプレーヤーで再生していないアカウントを今後は有効にしないと表明しています。STRやスピーカー側では変えられません。",
-	"lt": "Spotify pranešė, kad nebeįjungia paskyrų, kurios pastaruoju metu nieko negrojo tokiuose grotuvuose. Nei STR, nei tavo garsiakalbis to pakeisti negali.",
-	"lv": "Spotify ir paziņojis, ka vairs neaktivizē kontus, kuros pēdējā laikā nekas nav atskaņots šādos atskaņotājos. Ne STR, ne tavs skaļrunis to nevar mainīt.",
-	"uk": "Spotify повідомив, що більше не вмикає облікові записи, які останнім часом нічого не відтворювали на таких плеєрах. Ні STR, ні твій динамік не можуть цього змінити.",
+// When Spotify blocks an account on (STR), the notice asks people to write to
+// Spotify support, with Spotify's contact page and a ready English message to
+// copy (Jens, 2026-12-06, reversing the 2026-11-23 "no support step" rule):
+// only Spotify can enable the account, and people asking is the only pressure
+// there is. Every refusal that is not a free account's gets it, an unknown
+// plan and an older agent's ten-minute audioKeyRefused included; the desktop
+// app's refusalSupportFor (spotifyrefused.js) holds the same rule. No text
+// names a period: Spotify's own answers said one year and three months
+// (discussion #2267), so any fixed number can be wrong or go stale.
+var spSupportText = map[string]string{
+	"en": "Only Spotify can lift this. Tell Spotify support, and the more people report it, the likelier they act.",
+	"de": "Aufheben kann das nur Spotify. Sag es dem Spotify-Support, je mehr Leute es melden, desto eher handelt Spotify.",
+	"nl": "Alleen Spotify kan dit opheffen. Meld het bij Spotify-support: hoe meer mensen het melden, hoe eerder Spotify iets doet.",
+	"fr": "Seul Spotify peut lever ce blocage. Signale-le au support Spotify : plus il y a de signalements, plus Spotify a de chances d'agir.",
+	"es": "Solo Spotify puede levantar este bloqueo. Avisa al soporte de Spotify: cuantas más personas lo informen, más probable es que actúe.",
+	"pl": "Tylko Spotify może to odblokować. Zgłoś to pomocy technicznej Spotify: im więcej osób to zgłosi, tym większa szansa, że Spotify zareaguje.",
+	"tr": "Bunu yalnızca Spotify kaldırabilir. Spotify desteğine bildir; ne kadar çok kişi bildirirse Spotify'ın harekete geçme olasılığı o kadar artar.",
+	"ar": "لا يستطيع رفع هذا الحظر إلا Spotify. أبلغ دعم Spotify، فكلما زاد عدد من يبلغون عنه، زاد احتمال أن يتصرف Spotify.",
+	"ja": "これを解除できるのは Spotify だけです。Spotify サポートに伝えてください。報告する人が多いほど、Spotify が対応する可能性が高まります。",
+	"lt": "Tai panaikinti gali tik Spotify. Pranešk Spotify pagalbos tarnybai: kuo daugiau žmonių praneš, tuo didesnė tikimybė, kad Spotify imsis veiksmų.",
+	"lv": "To var atcelt tikai Spotify. Pastāsti par to Spotify atbalstam: jo vairāk cilvēku ziņo, jo lielāka iespēja, ka Spotify rīkosies.",
+	"uk": "Зняти це обмеження може лише Spotify. Повідомте службу підтримки Spotify: що більше людей повідомить, то більша ймовірність, що Spotify щось зробить.",
 }
 
 // spPeriodWords catches a year or month count in any of the languages, so the
 // rule text cannot drift back to a fixed period.
 const spPeriodWords = `(?i)year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц`
 
-func TestPhoneSpotifyRuleIsTranslatedEverywhere(t *testing.T) {
+func TestPhoneSpotifySupportIsTranslatedEverywhere(t *testing.T) {
 	page := readIndexHTML(t)
 	start := strings.Index(page, "var I18N2 = {")
 	if start < 0 {
@@ -162,7 +162,6 @@ func TestPhoneSpotifyRuleIsTranslatedEverywhere(t *testing.T) {
 	end := strings.Index(page[start:], "\n};")
 	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
 	value := regexp.MustCompile(`spRefusedSupport:"((?:[^"\\]|\\.)*)"`)
-	gone := regexp.MustCompile(`spRefusedSupport(?:Open|Copy|Copied|Message):`)
 	dash := regexp.MustCompile(`[–—]| - `)
 	period := regexp.MustCompile(spPeriodWords)
 	seen := 0
@@ -172,9 +171,9 @@ func TestPhoneSpotifyRuleIsTranslatedEverywhere(t *testing.T) {
 			continue
 		}
 		seen++
-		want, ok := spRuleText[m[1]]
+		want, ok := spSupportText[m[1]]
 		if !ok {
-			t.Errorf("language %q has no agreed text for Spotify's rule", m[1])
+			t.Errorf("language %q has no agreed text for the support request", m[1])
 		}
 		v := value.FindStringSubmatch(line)
 		switch {
@@ -187,8 +186,14 @@ func TestPhoneSpotifyRuleIsTranslatedEverywhere(t *testing.T) {
 		case period.MatchString(v[1]):
 			t.Errorf("language %q: spRefusedSupport names a period: %q", m[1], v[1])
 		}
-		if k := gone.FindString(line); k != "" {
-			t.Errorf("language %q still carries %s", m[1], strings.TrimSuffix(k, ":"))
+		for _, k := range []string{"spRefusedSupportOpen:", "spRefusedSupportCopy:", "spRefusedSupportCopied:"} {
+			if !strings.Contains(line, k) {
+				t.Errorf("language %q has no %s", m[1], strings.TrimSuffix(k, ":"))
+			}
+		}
+		// The message for Spotify is English, one constant, not per language.
+		if strings.Contains(line, "spRefusedSupportMessage:") {
+			t.Errorf("language %q carries its own message for Spotify", m[1])
 		}
 	}
 	if seen < 12 {
@@ -196,33 +201,42 @@ func TestPhoneSpotifyRuleIsTranslatedEverywhere(t *testing.T) {
 	}
 }
 
-func TestPhoneSpotifyRuleOnlyWhenCertain(t *testing.T) {
+func TestPhoneSpotifySupportForEveryNonFreeRefusal(t *testing.T) {
 	page := readIndexHTML(t)
 	for _, want := range []string{
-		"premium: String(info.product || '').toLowerCase() === 'premium',",
-		"sticky: !!info.accountRefused",
-		"return !!(ref && ref.sticky && ref.premium && !ref.free);",
+		"free: spFreePlan(info),",
+		"return !!ref && !ref.free;",
 		// The render signature carries it, so the notice is rebuilt when it
 		// comes or goes, and left alone (toggle open) otherwise.
 		"var support = spSupportFor(ref);",
 		"[lead].concat(help, [support ? 'support' : '']).join('|')",
 		"if (support) more.appendChild(spSupportBlock());",
-		// Just the line.
-		"line.className = 'sp-refused-support';",
+		// The request, the contact page in a new tab, the message to copy.
 		"line.textContent = T.spRefusedSupport;",
+		"var SP_SUPPORT_URL = 'https://support.spotify.com/contact-spotify-support/';",
+		"open.href = SP_SUPPORT_URL;",
+		"open.rel = 'noopener';",
+		"await shareCopy(SP_SUPPORT_MESSAGE)",
+		"copy.textContent = T.spRefusedSupportCopied;",
+		".sp-refused .sp-refused-actions",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	// Nobody is sent to Spotify support any more: no contact page, no ready
-	// message, no buttons.
-	for _, gone := range []string{
-		"SP_SUPPORT_URL", "support.spotify.com", "sp-refused-actions",
-		"spRefusedSupportOpen", "spRefusedSupportCopy", "spRefusedSupportCopied", "spRefusedSupportMessage",
-	} {
-		if strings.Contains(page, gone) {
-			t.Errorf("page still contains %q", gone)
+	i := strings.Index(page, "var SP_SUPPORT_MESSAGE = '")
+	if i < 0 {
+		t.Fatal("SP_SUPPORT_MESSAGE not found")
+	}
+	msg := page[i : i+strings.Index(page[i:], "';\n")]
+	for _, want := range []string{"Hello Spotify Support,", "Spotify Connect", "librespot", "Please enable my account", "Thank you"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("the message for Spotify lacks %q", want)
 		}
+	}
+	// English only, so the English words: the net above also catches the
+	// Turkish "ay" in "play" and "May".
+	if regexp.MustCompile(`(?i)\byears?\b|\bmonths?\b`).MatchString(msg) {
+		t.Errorf("the message for Spotify names a period: %s", msg)
 	}
 }

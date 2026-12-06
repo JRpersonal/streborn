@@ -143,9 +143,13 @@ export function accountRow(box, reply, names, stored) {
 // the first speaker that holds it, so a household with two accounts gets two
 // choices and one with a single account gets one. ids maps a speaker's host
 // to the id of the account its stored login belongs to; the id only tells
-// accounts apart here and is not handed on. account is the display name, ''
-// when nobody learned it yet.
-export function syncSources(rows, ids) {
+// accounts apart here and is not handed on. account is the display name of
+// THAT login's account (names, what the speakers learned, id to name), ''
+// when nobody learned it yet. It used to be the row's account, which is the
+// one the speaker plays under right now: a speaker logged in as one account
+// while its stored login belongs to another named the wrong one, and two
+// entries could read the same.
+export function syncSources(rows, ids, names) {
   const seen = new Set();
   const out = [];
   for (const r of rows || []) {
@@ -153,7 +157,22 @@ export function syncSources(rows, ids) {
     const id = String((ids || {})[r.host] || '').trim();
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    out.push({ host: r.host, speaker: r.name, account: r.account });
+    out.push({ host: r.host, speaker: r.name, account: spotifyAccountName(id, names) });
   }
   return out;
+}
+
+// syncOptionLabel is one entry of the "Account to copy" selector: the
+// account's name and the speaker it is copied from. A login whose account
+// has no known name says so in words. The name comes only from Spotify's
+// /v1/me answer, which a speaker remembers once it got one
+// (internal/spotify/accountnames.go); while Spotify answers that call with
+// 429, as it does for whole households for days (#1077), a modern account
+// (an opaque id, which never goes on screen) has no name anywhere in the
+// house. "Login on Living Room" read as if the entry had lost its account
+// (Jens, 2026-12-06).
+export function syncOptionLabel(s, t) {
+  return s.account
+    ? t('ui2.spotify.sync.option', { account: s.account, speaker: s.speaker })
+    : t('ui2.spotify.sync.optionNameless', { speaker: s.speaker });
 }

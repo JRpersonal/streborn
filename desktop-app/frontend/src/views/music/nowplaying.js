@@ -9,6 +9,7 @@ import { nowKeyTag } from '../../presetrows.js';
 import { localIsAuxSocket } from '../../sourceinputs.js';
 import { spotifySongText } from '../../spotifynowplaying.js';
 import { refusalFor, refusalHTML } from '../../spotifyrefused.js';
+import { installRefusalSupport } from '../../spotifyrefusedsupport.js';
 import { state } from '../../state.js';
 import { isPlaying } from '../../boxes.js';
 import { nowLine, playingLibraryURLs, queueNowItem } from '../../librarynow.js';
@@ -363,7 +364,8 @@ export function renderNowPlayingBar() {
   }
   // Spotify refuses the account on (STR): a short notice under the line for
   // as long as the speaker says so, never as a toast (spotifyrefused.js),
-  // with the why and the decisive test folded under it. Rebuilt only when
+  // with the why, what still plays and the Spotify support step folded
+  // under it. Rebuilt only when
   // the words change, so the poll never snaps an opened toggle shut.
   const refusedRow = $('spotifyRefusedRow');
   if (refusedRow) {
@@ -374,6 +376,8 @@ export function renderNowPlayingBar() {
       refusedRow.dataset.sig = refusedHTML;
       refusedRow.innerHTML = refusedHTML;
     }
+    // The Spotify support buttons in it are wired once, by delegation.
+    if (refusedHTML) installRefusalSupport();
   }
   // Match the source case-insensitively: the firmware is not consistent about
   // casing across models, and AirPlay in particular can read as AIRPLAY,

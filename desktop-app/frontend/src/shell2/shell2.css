@@ -1179,6 +1179,7 @@ html.ui2 .ui2-player .spotify-refused-row {
    player and the accounts row. */
 html.ui2 .spotify-refused-more summary { color: var(--u-muted); }
 html.ui2 .spotify-refused-more summary:focus-visible { outline: var(--u-focus-ring); outline-offset: var(--u-focus-offset); }
+html.ui2 #view-spotify .sp-refused-panel { border-left-color: var(--u-warn); }
 html.ui2 .ui2-player .controls {
   flex-wrap: nowrap;
   align-items: center;

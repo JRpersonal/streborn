@@ -1,7 +1,12 @@
 // Spotify refuses the speaker's account on (STR) (#1671): a short notice in the
 // now-playing area, in both layouts, for as long as the speaker says so. It
 // used to be a one-shot toast that only someone with the app open at the
-// moment of the refusal ever saw.
+// moment of the refusal ever saw. Under it, folded: why, what still plays,
+// and (for every refusal that is not a free account's) the request to write
+// to Spotify support, with its contact page and a message to copy (Jens,
+// 2026-12-06). The same words stand unfolded in the Spotify section of Music
+// services for the selected speaker, whatever it plays
+// (desktop-music-services-tidy.spec.mjs).
 //
 //   E2E_PORT=4183 npx playwright test specs/desktop-spotify-refused.spec.mjs
 //   SHOOT_DIR=<dir> ... saves a picture of the notice in each layout.
@@ -55,7 +60,7 @@ for (const ui2 of [false, true]) {
       await runFor(page, 8_000);
       await expect(notice(page)).toBeVisible();
       await expect(lead(page)).toHaveText(NAMED());
-      // The why and the decisive test sit folded under it, one click away.
+      // The why and what still plays sit folded under it, one click away.
       await expect(notice(page).locator('.spotify-refused-why')).toBeHidden();
       await notice(page).locator('summary').click();
       await expect(notice(page).locator('.spotify-refused-why')).toHaveText(en('spotify.refusedWhy'));
@@ -101,7 +106,7 @@ for (const ui2 of [false, true]) {
       await notice(page).locator('summary').click();
       await expect(notice(page).locator('.spotify-refused-why')).toHaveText(en('spotify.refusedFreeWhy'));
       await expect(notice(page).locator('.spotify-refused-try')).toHaveText(en('spotify.refusedFreeTry'));
-      // Not certainly Spotify's block: no support part.
+      // Premium is the cure for a free account: no support part.
       await expect(notice(page).locator('[data-str-refusal]')).toHaveCount(0);
       await expect(notice(page).locator('.spotify-refused-support')).toHaveCount(0);
     });
@@ -116,27 +121,40 @@ for (const ui2 of [false, true]) {
       await playStrSpotify(page, LR.host);
       await runFor(page, 8_000);
       await expect(lead(page)).toHaveText(en('spotify.accountRefused'));
-      // The ten-minute flag alone is not certain enough for the support part,
-      // even on a Premium plan.
+      // The ten-minute flag alone gets the support part too: a reporter's
+      // ST20 carried only this flag and got no word about it (2026-12-06).
       await notice(page).locator('summary').click();
-      await expect(notice(page).locator('[data-str-refusal]')).toHaveCount(0);
+      await expect(notice(page).locator('[data-str-refusal]')).toHaveCount(2);
     });
 
-    test("a refused Premium account states Spotify's rule, with no support buttons", async ({ app, mock }) => {
+    test('a refused account offers Spotify support and a message for it', async ({ app, mock }) => {
       const { page } = app;
       await mock.set('SpotifyNowPlaying', { value: REFUSED });
       await settle(page, 9_000);
       await playStrSpotify(page, LR.host);
       await runFor(page, 8_000);
       await notice(page).locator('summary').click();
-      const rule = notice(page).locator('.spotify-refused-support');
-      await expect(rule).toHaveText(en('spotify.refusedSupport'));
-      // Spotify support cannot lift the refusal (#1077), so nothing points there.
-      await expect(notice(page).locator('button')).toHaveCount(0);
-      await expect(notice(page).locator('[data-str-refusal]')).toHaveCount(0);
-      // The next polls leave the opened help in place.
+      await expect(notice(page).locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));
+      const openBtn = notice(page).locator('[data-str-refusal="open"]');
+      const copyBtn = notice(page).locator('[data-str-refusal="copy"]');
+      await expect(openBtn).toHaveText(en('spotify.refusedSupportOpen'));
+      await expect(copyBtn).toHaveText(en('spotify.refusedSupportCopy'));
+
+      await openBtn.click();
+      await expect.poll(async () => (await mock.calls('runtime.BrowserOpenURL')).map((c) => c.args[0]))
+        .toEqual(['https://support.spotify.com/contact-spotify-support/']);
+
+      await copyBtn.click();
+      await expect.poll(async () => (await mock.calls('runtime.ClipboardSetText')).map((c) => c.args[0].split('\n')[0]))
+        .toEqual(['Hello Spotify Support,']);
+      const copied = (await mock.calls('runtime.ClipboardSetText'))[0].args[0];
+      expect(copied).toContain('Please enable my account');
+      await expect(copyBtn).toHaveText(en('spotify.refusedSupportCopied'));
+      await runFor(page, 2_500);
+      await expect(copyBtn).toHaveText(en('spotify.refusedSupportCopy'));
+      // The next polls leave the opened help, and its buttons, in place.
       await runFor(page, 6_000);
-      await expect(rule).toBeVisible();
+      await expect(copyBtn).toBeVisible();
       if (process.env.SHOOT_DIR) {
         const name = ui2 ? 'spotify-refused-support-ui2.png' : 'spotify-refused-support-classic.png';
         const target = ui2 ? page.locator('#ui2Player') : page.locator('#boxControls');
@@ -156,10 +174,13 @@ test.describe('Spotify refused, UI 2.0 accounts card', () => {
     await runFor(page, 2_000);
     const row = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
     await expect(row.locator('.sp2-acct-refused .spotify-refused-lead')).toHaveText(en('spotify.accountRefused'));
-    // A refused Premium account: Spotify's rule is there too, with no buttons.
-    await row.locator('.sp2-acct-refused summary').click();
-    await expect(row.locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));
-    await expect(row.locator('[data-str-refusal]')).toHaveCount(0);
+    // The selected speaker's full notice stands unfolded at the top of the
+    // section, so its row keeps the first line only.
+    await expect(row.locator('.sp2-acct-refused summary')).toHaveCount(0);
+    const panel = page.locator('#msSpotify #spotifyRefusedPanel');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));
+    await expect(panel.locator('[data-str-refusal]')).toHaveCount(2);
     if (process.env.SHOOT_DIR) {
       await page.locator('#sp2Accounts').screenshot({ path: `${process.env.SHOOT_DIR}/spotify-refused-ui2-accounts.png`, animations: 'disabled' });
     }

@@ -2,17 +2,23 @@
 // Deezer" until December 2026).
 //
 // Extracted from the main.js monolith, same pattern as views/recent.js. One
-// section per service, in this order: Spotify (how to use native Spotify
-// Connect, presets, quality, the login copy, what works / what does not; the
-// how-to texts are folded, "Play from Spotify" open while the selected speaker
-// has no Spotify login),
+// section per service, in this order: Spotify (how to play, presets, quality,
+// the login copy, the remote's keys; the two how-to texts are folded, "Play
+// from Spotify" open while the selected speaker has no Spotify login),
 // Deezer (deezercard.js), Pandora & iHeartRadio (usservicescard.js) and
 // SiriusXM (not available, why, where to vote, and the address of a SiriusXM
 // server in the home network, streamsource.js). Each section opens with
 // the service's name and one line that says where it stands on the selected
 // speaker (musicservices.js); everything below that line belongs to that
-// service only. switchView is injected so the "update" link can jump to the
-// speaker settings tab without importing back into main.js.
+// service only.
+//
+// Fewer folds (Jens, 2026-12-06): "What works" and "Good to know" are gone.
+// What they said that is still true and not said elsewhere sits where it
+// applies: the key notes (shuffle and repeat kept, an account switch
+// restarting playback, the display on a hardware press) at the end of the
+// presets how-to, the remote's skip keys with the thumbs keys. In UI 2.0 the
+// presets how-to keeps the prerequisites only: the card at the top saves what
+// plays in one click, and the classic steps name a tab UI 2.0 does not have.
 
 import { $, escapeHtml, escapeAttr, friendlyErrorText, showToast, showError } from '../utils.js';
 import { t } from '../i18n/index.js';
@@ -21,7 +27,7 @@ import { shell2Mounted } from '../shell2/mount.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 import { onStatesChange } from '../shell2/state.js';
 import { state } from '../state.js';
-import { accountRowsNow, refreshAccounts, renderSpotifyUi2, spotifyUi2Markup } from './spotifyui2.js';
+import { accountRowsNow, refreshAccounts, renderSpotifyUi2, repaintAccounts, spotifyUi2Markup } from './spotifyui2.js';
 import { accountRow } from './spotifyui2model.js';
 import { qualityOptions, qualityStatusText, qualityUnits } from '../spotifyquality.js';
 import { pairOfBox, pairMasterBox } from '../groups.js';
@@ -30,6 +36,8 @@ import { deezerCardMarkup, renderDeezerCard } from './deezercard.js';
 import { fillUSServices, usServicesCardMarkup } from './usservicescard.js';
 import { SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, spotifyPlayOpen, spotifyStateLine } from './musicservices.js';
 import { savedBaseURL, streamServerSetupMarkup, wireStreamServerSetup } from './streamsource.js';
+import { refusalFromReply, refusalPanelHTML } from '../spotifyrefused.js';
+import { installRefusalSupport } from '../spotifyrefusedsupport.js';
 
 let deps = { switchView: () => {}, strBoxes: () => [] };
 export function initSpotifyView(d) {
@@ -63,6 +71,7 @@ export function renderSpotifyAlpha() {
           <p class="ms-state" id="msSpotifyState">${escapeHtml(t('common.loading'))}</p>
         </header>
         <p class="spotify-lead">${escapeHtml(t('spotify.nativeIntro'))}</p>
+        <div class="sp-refused-panel hidden" id="spotifyRefusedPanel"></div>
 ${shell2Mounted() ? spotifyUi2Markup() : ''}
 
         <details class="sp-details" id="spotifyPlayFold">
@@ -74,7 +83,6 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
               <li>${escapeHtml(t('spotify.nativeStep3'))}</li>
             </ol>
             <div class="spotify-str-hint">${escapeHtml(t('spotify.dualConnectNote'))}</div>
-            <p class="muted small sp-version">${escapeHtml(t('spotify.versionNote'))} <a href="#" id="spotifyUpdateLink">${escapeHtml(t('spotify.updateLink'))}</a></p>
           </div>
         </details>
 
@@ -89,12 +97,17 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
                 <li>${escapeHtml(t('spotify.presetsNeedStr'))}</li>
               </ul>
             </div>
-            <ol class="sp-steps">
+${shell2Mounted() ? '' : `            <ol class="sp-steps">
               <li>${escapeHtml(t('spotify.presetsStep1'))}</li>
               <li>${escapeHtml(t('spotify.presetsStep2'))}</li>
               <li>${escapeHtml(t('spotify.presetsStep3'))}</li>
             </ol>
             <p class="sp-twice" id="spotifyPresetsTwice">${escapeHtml(t('spotify.presetsTwice', { twice: t('preset.row2.tabTwice') }))}</p>
+`}            <ul class="sp-notes" id="spotifyKeyNotes">
+              <li>${escapeHtml(t('spotify.presetsKeeps'))}</li>
+              <li>${escapeHtml(t('spotify.accountSwitchNote'))}</li>
+              <li>${escapeHtml(t('spotify.keyDisplayNote'))}</li>
+            </ul>
           </div>
         </details>
 
@@ -112,28 +125,11 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
           <div class="sp-tool">
             <h4 class="sp-card-title">${escapeHtml(t('spotify.thumbsTitle'))}${badge}</h4>
             <p class="muted small">${escapeHtml(t('spotify.thumbsDesc'))}</p>
+            <p class="muted small" id="spotifyRemoteSkip">${escapeHtml(t('spotify.remoteSkip'))}</p>
           </div>
         </section>
 
-        <details class="sp-details">
-          <summary>${escapeHtml(t('spotify.worksTitle'))}</summary>
-          <ul class="spotify-status">
-            <li>${escapeHtml(t('spotify.works1'))}</li>
-            <li>${escapeHtml(t('spotify.works2'))}</li>
-            <li>${escapeHtml(t('spotify.works3'))}</li>
-            <li>${escapeHtml(t('spotify.works4'))}</li>
-          </ul>
-        </details>
-        <details class="sp-details">
-          <summary>${escapeHtml(t('spotify.notesTitle'))}</summary>
-          <ul class="spotify-status">
-            <li>${escapeHtml(t('spotify.limit1'))}</li>
-            <li>${escapeHtml(t('spotify.limit2'))}</li>
-            <li>${escapeHtml(t('spotify.limit3'))}</li>
-          </ul>
-        </details>
-
-        <p class="muted small sp-foot">${escapeHtml(t('spotify.nativeNote'))}</p>
+        <p class="muted small sp-foot">${escapeHtml(t('spotify.premiumNote'))}</p>
         <p class="sp-foot sp-feedback">${escapeHtml(t('spotify.feedbackNote'))} <a href="#" id="spotifyIssueLink">${escapeHtml(t('spotify.issueLink'))}</a></p>
       </section>
 
@@ -191,8 +187,6 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
       sync.textContent = orig;
     }
   };
-  const upd = $('spotifyUpdateLink');
-  if (upd) upd.onclick = (e) => { e.preventDefault(); deps.switchView('settings'); };
   const link = $('spotifyIssueLink');
   if (link) link.onclick = (e) => {
     e.preventDefault();
@@ -232,6 +226,7 @@ function refreshServiceStates() {
 // follow it.
 export function musicServicesFollowPick() {
   if (state.view !== 'spotify' || !$('msSpotify')) return;
+  if (shell2Mounted()) repaintAccounts();
   refreshServiceStates();
 }
 
@@ -240,14 +235,31 @@ function setSpotifyState(text) {
   if (el) el.textContent = text;
 }
 
+// showRefusal draws, under the Spotify section's lead, why Spotify refuses
+// the selected speaker's account on (STR), what still plays and how to ask
+// Spotify support (spotifyrefused.js refusalPanelHTML), unfolded and
+// whatever the speaker plays right now. ref null hides it. Rebuilt only when
+// the words change, so a reread does not reset a "Copied" on its button.
+function showRefusal(ref) {
+  const el = $('spotifyRefusedPanel');
+  if (!el) return;
+  const html = refusalPanelHTML(ref, t);
+  el.classList.toggle('hidden', !html);
+  if (el.dataset.sig === html) return;
+  el.dataset.sig = html;
+  el.innerHTML = html;
+  if (html) installRefusalSupport();
+}
+
 // spotifyStateFromRows names the selected speaker's Spotify login from the
 // preview's accounts list. null: the list is still being read.
 function spotifyStateFromRows(rows) {
   const box = state.currentBox;
-  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); return; }
+  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); showRefusal(null); return; }
   if (!rows) return;
   const row = rows.find((r) => r.host === box.host && (!r.port || !box.port || r.port === box.port)) || null;
   setSpotifyState(spotifyStateLine(row, box, t));
+  showRefusal(row && row.refused ? row.refusal : null);
   foldPlayFor(row, box);
 }
 
@@ -272,7 +284,7 @@ let spotifyStateGen = 0;
 async function refreshSpotifyState() {
   const box = state.currentBox;
   const mine = ++spotifyStateGen;
-  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); return; }
+  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); showRefusal(null); return; }
   const live = (state.boxes || []).find((x) => x && x.host === box.host && x.port === box.port);
   const offline = !!(live && live.offline);
   let reply = null;
@@ -282,6 +294,7 @@ async function refreshSpotifyState() {
   if (mine !== spotifyStateGen) return;
   const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '');
   setSpotifyState(spotifyStateLine(row, box, t));
+  showRefusal(refusalFromReply(reply));
   foldPlayFor(row, box);
 }
 
