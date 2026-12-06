@@ -143,9 +143,13 @@ export function accountRow(box, reply, names, stored) {
 // the first speaker that holds it, so a household with two accounts gets two
 // choices and one with a single account gets one. ids maps a speaker's host
 // to the id of the account its stored login belongs to; the id only tells
-// accounts apart here and is not handed on. account is the display name, ''
-// when nobody learned it yet.
-export function syncSources(rows, ids) {
+// accounts apart here and is not handed on. account is the display name of
+// THAT login's account (names, what the speakers learned, id to name), ''
+// when nobody learned it yet. It used to be the row's account, which is the
+// one the speaker plays under right now: a speaker logged in as one account
+// while its stored login belongs to another named the wrong one, and two
+// entries could read the same.
+export function syncSources(rows, ids, names) {
   const seen = new Set();
   const out = [];
   for (const r of rows || []) {
@@ -153,7 +157,7 @@ export function syncSources(rows, ids) {
     const id = String((ids || {})[r.host] || '').trim();
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    out.push({ host: r.host, speaker: r.name, account: r.account });
+    out.push({ host: r.host, speaker: r.name, account: spotifyAccountName(id, names) });
   }
   return out;
 }

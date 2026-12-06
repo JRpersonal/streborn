@@ -327,13 +327,29 @@ describe('syncSources', () => {
     { host: 'e', name: 'Loft', state: 'offline', account: '' },
   ];
 
+  // Opaque ids, as modern Spotify accounts have them: never drawn.
+  const ANNA = 'annaannaannaannaanna1';
+  const BEN = 'benbenbenbenbenbenben2';
+  const CLEO = 'cleocleocleocleocleo3';
+  const names = { [ANNA]: 'Anna' };
+
   it('offers one login per account, on the first speaker that holds it', () => {
-    const got = syncSources(rows, { a: 'id-anna', b: 'id-anna', c: 'id-ben', d: 'id-ben', e: 'id-cleo' });
+    const got = syncSources(rows, { a: ANNA, b: ANNA, c: BEN, d: BEN, e: CLEO }, names);
     expect(got).toEqual([
       { host: 'a', speaker: 'Bath', account: 'Anna' },
       { host: 'c', speaker: 'Office', account: '' },
     ]);
-    expect(JSON.stringify(got)).not.toContain('id-');
+    expect(JSON.stringify(got)).not.toMatch(/anna1|ben2|cleo3/);
+  });
+
+  it('names the login it copies, not the account the speaker plays under now', () => {
+    // Bath plays as Anna, but the login it keeps belongs to Ben, whose name
+    // nobody learned: the entry must not read "Anna".
+    expect(syncSources([{ host: 'a', name: 'Bath', state: 'in', account: 'Anna' }], { a: BEN }, names))
+      .toEqual([{ host: 'a', speaker: 'Bath', account: '' }]);
+    // An old-style username is a name of its own.
+    expect(syncSources([{ host: 'a', name: 'Bath', state: 'in', account: '' }], { a: 'jens_k' }, {}))
+      .toEqual([{ host: 'a', speaker: 'Bath', account: 'jens_k' }]);
   });
 
   it('offers nothing while no stored login is known', () => {
@@ -363,6 +379,8 @@ describe('syncOptionLabel', () => {
       { host: 'a', name: 'Bath', state: 'in', account: '' },
       { host: 'b', name: 'Living Room', state: 'saved', account: '' },
     ];
-    expect(syncSources(rows, { a: 'id-x', b: 'id-x' })).toEqual([{ host: 'a', speaker: 'Bath', account: '' }]);
+    const id = 'xxxxxxxxxxxxxxxxxxxxxx9';
+    expect(syncSources(rows, { a: id, b: id })).toEqual([{ host: 'a', speaker: 'Bath', account: '' }]);
+    expect(syncSources(rows, { a: id, b: id }, { [id]: 'Xena' })).toEqual([{ host: 'a', speaker: 'Bath', account: 'Xena' }]);
   });
 });

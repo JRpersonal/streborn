@@ -423,7 +423,7 @@ function paintSyncPick(tool, btn, rows) {
   const old = tool.querySelector('.sp2-sync-pick');
   const hadFocus = !!old && old.contains(document.activeElement);
   if (old) old.remove();
-  const sources = syncSources(rows, accounts.stored);
+  const sources = syncSources(rows, accounts.stored, state.spotifyAccountNames);
   const desc = tool.querySelector('p.muted');
   if (desc) desc.textContent = t(sources.length ? 'ui2.spotify.sync.desc' : 'spotify.syncDesc');
   if (!sources.length) return;
