@@ -165,12 +165,17 @@ html.ui2 #view-box #presets {
      visible without scrolling in the default window. */
   gap: var(--u-space-2);
   margin-bottom: var(--u-space-3);
+  /* The tiles size their picture and words by the grid's width (the
+     @container rules below), not by the window's: a larger text size or the
+     sidebar take room from the grid, not from the window. */
+  container: ui2keys / inline-size;
 }
-/* The content column grows to 1480px in a wide window (shell2.css); the keys
-   stop at 1120px, a tile as wide as in a 1440px window, so rename and clear
-   stay near the station's name. Their line above and the key's choices
-   below end with them. */
-html.ui2 #view-box :is(.ui2-keys-head, #presetRow2Intro, #presets, .ui2-key-edit) { max-width: 1120px; }
+/* The keys take the content column's whole width, the same as the search row,
+   the "Station missing?" line and the station list under them, at every
+   window size. The column itself stops at 1480px (shell2.css). Until
+   6 December 2026 the keys stopped at 1120px while the search row went on to
+   the column's end, so in full screen the two blocks ended at different
+   places with an empty strip right of the keys (Jens, 2026-12-06). */
 /* Compact tiles: "Key n" with rename and clear in the first line, the station
    under it across the whole tile, and the hold hint said once over the grid
    instead of on every tile. */
@@ -234,6 +239,50 @@ html.ui2 #view-box .preset :is(.ren, .del):hover { color: var(--u-text); backgro
 /* In a row of six the two targets keep their 40px height and give a little
    width back to "Key n". */
 html.ui2 #view-box .preset :is(.ren, .del) { min-width: 36px; }
+
+/* What is on a key, sized for the tile it has (Jens, 2026-12-06: "the logo
+   and the station's name should be bigger, a lot of room is lost on the
+   tiles"). The classic 32px picture and 14px name left most of a 300px tile
+   empty. "Key n", rename and clear stay small; the picture, the name and the
+   lines under it grow with the grid: the default window shows a 48px picture
+   and the name a step up, a full-screen window 56px and one more step, and a
+   narrow grid (the smallest window at the largest text size) keeps the
+   picture at 40px so the name still has room beside it. The picture stays a
+   square with the same thin frame and cover crop as before (#2229), so every
+   key's picture is the same size. The name still stops after two lines. */
+html.ui2 #view-box .preset .preset-body { gap: var(--u-space-3); }
+html.ui2 #view-box .preset:not(.empty) { padding-bottom: var(--u-space-2); }
+html.ui2 #view-box .preset .preset-logo {
+  --ui2-key-logo: 48px;
+  flex: 0 0 var(--ui2-key-logo);
+  width: var(--ui2-key-logo);
+  height: var(--ui2-key-logo);
+  min-width: var(--ui2-key-logo);
+  min-height: var(--ui2-key-logo);
+  max-width: var(--ui2-key-logo);
+  max-height: var(--ui2-key-logo);
+  border-radius: var(--u-radius);
+}
+html.ui2 #view-box .preset .name {
+  font-size: var(--u-fs-lg);
+  line-height: 1.25;
+}
+html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source, .preset-box-hint) {
+  margin-top: 2px;
+  font-size: var(--u-fs-xs);
+  line-height: 1.3;
+}
+html.ui2 #view-box .preset .preset-state { font-size: var(--u-fs-sm); }
+@container ui2keys (width >= 1200px) {
+  html.ui2 #view-box .preset .preset-logo { --ui2-key-logo: 56px; }
+  html.ui2 #view-box .preset .name { font-size: var(--u-fs-xl); }
+  html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source, .preset-box-hint) { font-size: var(--u-fs-sm); }
+}
+@container ui2keys (width < 560px) {
+  html.ui2 #view-box .preset .preset-logo { --ui2-key-logo: 40px; }
+  html.ui2 #view-box .preset .preset-body { gap: var(--u-space-2); }
+  html.ui2 #view-box .preset .name { font-size: var(--u-fs-md); }
+}
 
 /* ---------- Search bar ---------- */
 

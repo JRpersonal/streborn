@@ -1,9 +1,11 @@
 // Every preset key draws its picture at the same size (#2229): six Spotify
 // keys whose covers differ in shape and size (square, a wide banner, a 12 px
 // icon, covers with a white, cream or black margin of their own) all render as
-// the same 32 x 32 box with the same thin frame, in both desktop layouts. The
-// frame is what keeps a cover with a light margin from reading as smaller
-// than a full-bleed one next to it.
+// the same square box with the same thin frame, in both desktop layouts: 32 x
+// 32 in the classic one, 48 x 48 in the UI 2.0 preview's default window, where
+// the tiles size the picture for their width (ui2radio.css). The frame is what
+// keeps a cover with a light margin from reading as smaller than a full-bleed
+// one next to it.
 //
 //   E2E_PORT=4184 npx playwright test specs/desktop-preset-art-size.spec.mjs
 
@@ -27,7 +29,7 @@ const PRESETS = Object.keys(COVERS).map((art, i) => ({
 }));
 const byHost = Object.fromEntries(Object.entries(COVERS).map(([k, v]) => [k, { value: v }]));
 
-async function expectSameBoxes(page) {
+async function expectSameBoxes(page, size) {
   const logos = page.locator('#presets .preset-logo');
   await expect(logos).toHaveCount(6);
   // Wait until every key shows its own cover, not the Spotify glyph it starts with.
@@ -48,9 +50,9 @@ async function expectSameBoxes(page) {
   }));
   // The images really differ...
   expect(new Set(boxes.map((b) => b.natural)).size).toBeGreaterThan(1);
-  // ...and every key still draws the same framed 32 x 32 square.
+  // ...and every key still draws the same framed square.
   for (const b of boxes) {
-    expect(b).toMatchObject({ w: 32, h: 32, fit: 'cover', outline: 'solid 1px' });
+    expect(b).toMatchObject({ w: size, h: size, fit: 'cover', outline: 'solid 1px' });
   }
 }
 
@@ -60,7 +62,7 @@ for (const ui2 of [false, true]) {
 
     test('every key shows its cover at the same size', async ({ app }) => {
       await settle(app.page, 4_000);
-      await expectSameBoxes(app.page);
+      await expectSameBoxes(app.page, ui2 ? 48 : 32);
     });
   });
 }
