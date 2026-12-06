@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Kopieert de login van het gekozen account naar al je andere speakers, via je eigen netwerk. Opgeslagen Spotify-presets spelen daarna op allemaal.",
   "ui2.spotify.sync.which": "Account om te kopiëren",
   "ui2.spotify.sync.option": "{{account}} (van {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "Login op {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "Account waarvan de naam nog niet bekend is (van {{speaker}})",
   "spotify.qualityAuto": "Automatisch",
   "spotify.qualityActive": "Streamingkwaliteit: {{kbps}} kbps ({{reason}})",
   "spotify.qualityActivePlain": "Streamingkwaliteit: {{kbps}} kbps",

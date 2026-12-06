@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Copia el inicio de sesión de la cuenta que elijas a todos tus otros altavoces, por tu propia red. Los presets de Spotify guardados suenan entonces en todos.",
   "ui2.spotify.sync.which": "Cuenta que se copia",
   "ui2.spotify.sync.option": "{{account}} (de {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "Inicio de sesión en {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "Cuenta cuyo nombre aún no se conoce (de {{speaker}})",
   "spotify.qualityAuto": "Automático",
   "spotify.qualityActive": "Calidad de streaming: {{kbps}} kbps ({{reason}})",
   "spotify.qualityActivePlain": "Calidad de streaming: {{kbps}} kbps",

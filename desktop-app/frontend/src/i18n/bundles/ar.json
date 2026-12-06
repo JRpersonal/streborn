@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "ينسخ تسجيل دخول الحساب الذي تختاره إلى كل سمّاعاتك الأخرى عبر شبكتك الخاصة. بعدها تعمل إعدادات Spotify المحفوظة على جميعها.",
   "ui2.spotify.sync.which": "الحساب المراد نسخه",
   "ui2.spotify.sync.option": "{{account}} (من {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "تسجيل الدخول على {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "حساب لم يُعرف اسمه بعد (من {{speaker}})",
   "spotify.qualityAuto": "تلقائي",
   "spotify.qualityActive": "جودة البث: {{kbps}} كيلوبت/ث ({{reason}})",
   "spotify.qualityActivePlain": "جودة البث: {{kbps}} كيلوبت/ث",

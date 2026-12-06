@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Kopiert den Login des gewählten Kontos auf alle anderen Lautsprecher, über dein eigenes Netzwerk. Gespeicherte Spotify-Presets spielen dann auf allen.",
   "ui2.spotify.sync.which": "Dieses Konto kopieren",
   "ui2.spotify.sync.option": "{{account}} (von {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "Login auf {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "Konto, dessen Name noch nicht bekannt ist (von {{speaker}})",
   "spotify.qualityAuto": "Automatisch",
   "spotify.qualityActive": "Streaming-Qualität: {{kbps}} kbps ({{reason}})",
   "spotify.qualityActivePlain": "Streaming-Qualität: {{kbps}} kbps",

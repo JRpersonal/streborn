@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Copia l'accesso dell'account scelto su tutti gli altri altoparlanti, attraverso la tua rete. I preset Spotify salvati suonano poi su tutti.",
   "ui2.spotify.sync.which": "Account da copiare",
   "ui2.spotify.sync.option": "{{account}} (da {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "Accesso su {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "Account il cui nome non è ancora noto (da {{speaker}})",
   "spotify.qualityAuto": "Automatica",
   "spotify.qualityActive": "Qualità dello streaming: {{kbps}} kbps ({{reason}})",
   "spotify.qualityActivePlain": "Qualità dello streaming: {{kbps}} kbps",

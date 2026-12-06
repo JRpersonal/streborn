@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Копіює вхід вибраного облікового запису на всі інші твої колонки через твою власну мережу. Після цього збережені пресети Spotify грають на всіх.",
   "ui2.spotify.sync.which": "Обліковий запис для копіювання",
   "ui2.spotify.sync.option": "{{account}} (з {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "Вхід на {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "Обліковий запис, назва якого ще невідома (з {{speaker}})",
   "spotify.qualityAuto": "Автоматично",
   "spotify.qualityActive": "Якість потоку: {{kbps}} кбіт/с ({{reason}})",
   "spotify.qualityActivePlain": "Якість потоку: {{kbps}} кбіт/с",

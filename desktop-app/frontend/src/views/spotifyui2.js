@@ -29,7 +29,7 @@ import { parsePresetConflict, presetConflictNote } from '../presetmove.js';
 import { saveSpotifyToSlot, presetMoveOffer } from './music/save.js';
 import { loadPresets } from './music/presets.js';
 import { refreshStatus } from './music/status.js';
-import { accountRow, keySlots, spotifyPlaying, syncSources } from './spotifyui2model.js';
+import { accountRow, keySlots, spotifyPlaying, syncOptionLabel, syncSources } from './spotifyui2model.js';
 import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
 import { refusalHTML } from '../spotifyrefused.js';
@@ -412,7 +412,9 @@ let syncSource = '';
 // is copied, by the account's name and the speaker it sits on. With one
 // account in the house it is a selector with one entry, which still says what
 // the button is about to spread; with two it is the choice between them
-// (Jens, 2026-11-29). Without a known login there is nothing to choose and
+// (Jens, 2026-11-29). Two speakers holding the same account give one entry
+// (syncSources); an account without a known name is named as such
+// (syncOptionLabel). Without a known login there is nothing to choose and
 // the button finds its source itself, as it always did. The classic view's
 // description says the app picks the speaker, so it is replaced while a
 // choice is on offer. spotify.js reads the selector when the button is used.
@@ -428,12 +430,7 @@ function paintSyncPick(tool, btn, rows) {
   const pick = document.createElement('div');
   pick.className = 'sp2-sync-pick';
   pick.innerHTML = `<label class="sp2-sync-label" for="sp2SyncSource">${escapeHtml(t('ui2.spotify.sync.which'))}</label>
-    <select class="sp2-sync-select" id="sp2SyncSource">${sources.map((s) => {
-      const label = s.account
-        ? t('ui2.spotify.sync.option', { account: s.account, speaker: s.speaker })
-        : t('ui2.spotify.sync.optionNameless', { speaker: s.speaker });
-      return `<option value="${escapeAttr(s.host)}"${s.host === syncSource ? ' selected' : ''}>${escapeHtml(label)}</option>`;
-    }).join('')}</select>`;
+    <select class="sp2-sync-select" id="sp2SyncSource">${sources.map((s) => `<option value="${escapeAttr(s.host)}"${s.host === syncSource ? ' selected' : ''}>${escapeHtml(syncOptionLabel(s, t))}</option>`).join('')}</select>`;
   btn.insertAdjacentElement('beforebegin', pick);
   const sel = pick.querySelector('select');
   sel.addEventListener('change', () => { syncSource = sel.value; });

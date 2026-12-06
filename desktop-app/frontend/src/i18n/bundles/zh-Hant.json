@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "透過你自己的網路，把所選帳號的登入複製到其他所有喇叭。之後已儲存的 Spotify 預設就能在所有喇叭上播放。",
   "ui2.spotify.sync.which": "要複製的帳號",
   "ui2.spotify.sync.option": "{{account}}（來自 {{speaker}}）",
-  "ui2.spotify.sync.optionNameless": "{{speaker}} 上的登入",
+  "ui2.spotify.sync.optionNameless": "名稱尚未得知的帳號（來自 {{speaker}}）",
   "spotify.qualityAuto": "自動",
   "spotify.qualityActive": "串流品質：{{kbps}} kbps（{{reason}}）",
   "spotify.qualityActivePlain": "串流品質：{{kbps}} kbps",

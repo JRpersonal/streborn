@@ -157,3 +157,18 @@ export function syncSources(rows, ids) {
   }
   return out;
 }
+
+// syncOptionLabel is one entry of the "Account to copy" selector: the
+// account's name and the speaker it is copied from. A login whose account
+// has no known name says so in words. The name comes only from Spotify's
+// /v1/me answer, which a speaker remembers once it got one
+// (internal/spotify/accountnames.go); while Spotify answers that call with
+// 429, as it does for whole households for days (#1077), a modern account
+// (an opaque id, which never goes on screen) has no name anywhere in the
+// house. "Login on Living Room" read as if the entry had lost its account
+// (Jens, 2026-12-06).
+export function syncOptionLabel(s, t) {
+  return s.account
+    ? t('ui2.spotify.sync.option', { account: s.account, speaker: s.speaker })
+    : t('ui2.spotify.sync.optionNameless', { speaker: s.speaker });
+}

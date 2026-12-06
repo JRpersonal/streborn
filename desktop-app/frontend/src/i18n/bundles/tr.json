@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Seçtiğin hesabın girişini kendi ağın üzerinden diğer tüm hoparlörlerine kopyalar. Kayıtlı Spotify tuşları sonra hepsinde çalar.",
   "ui2.spotify.sync.which": "Kopyalanacak hesap",
   "ui2.spotify.sync.option": "{{account}} ({{speaker}} üzerinden)",
-  "ui2.spotify.sync.optionNameless": "{{speaker}} üzerindeki giriş",
+  "ui2.spotify.sync.optionNameless": "Adı henüz bilinmeyen hesap ({{speaker}} üzerinden)",
   "spotify.qualityAuto": "Otomatik",
   "spotify.qualityActive": "Akış kalitesi: {{kbps}} kbps ({{reason}})",
   "spotify.qualityActivePlain": "Akış kalitesi: {{kbps}} kbps",

@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Nukopijuoja pasirinktos paskyros prisijungimą į visus kitus tavo garsiakalbius per tavo paties tinklą. Tada išsaugoti Spotify mygtukai groja visuose.",
   "ui2.spotify.sync.which": "Kopijuojama paskyra",
   "ui2.spotify.sync.option": "{{account}} (iš {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "Prisijungimas garsiakalbyje {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "Paskyra, kurios vardas dar nežinomas (iš {{speaker}})",
   "spotify.qualityAuto": "Automatiškai",
   "spotify.qualityActive": "Transliavimo kokybė: {{kbps}} kbps ({{reason}})",
   "spotify.qualityActivePlain": "Transliavimo kokybė: {{kbps}} kbps",

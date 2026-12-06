@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Copies the login of the account you choose to all your other speakers, over your own network. Saved Spotify presets then play on all of them.",
   "ui2.spotify.sync.which": "Account to copy",
   "ui2.spotify.sync.option": "{{account}} (from {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "Login on {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "Account whose name is not known yet (from {{speaker}})",
   "spotify.qualityAuto": "Automatic",
   "spotify.qualityActive": "Streaming quality: {{kbps}} kbps ({{reason}})",
   "spotify.qualityActivePlain": "Streaming quality: {{kbps}} kbps",

@@ -2,7 +2,7 @@
 // login of every speaker, and the strings and gates around them.
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
-import { accountRow, keySlots, spotifyContextKind, spotifyPlaying, syncSources } from './spotifyui2model.js';
+import { accountRow, keySlots, spotifyContextKind, spotifyPlaying, syncOptionLabel, syncSources } from './spotifyui2model.js';
 import { fileSource, srcOf } from '../test/source.js';
 
 const PLAYLIST = 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M';
@@ -339,5 +339,30 @@ describe('syncSources', () => {
   it('offers nothing while no stored login is known', () => {
     expect(syncSources(rows, {})).toEqual([]);
     expect(syncSources(null, null)).toEqual([]);
+  });
+});
+
+describe('syncOptionLabel', () => {
+  const t = (k, p) => `${k}|${JSON.stringify(p || {})}`;
+  const en = JSON.parse(readFileSync(new URL('../i18n/bundles/en.json', import.meta.url), 'utf8'));
+
+  it('names the account and the speaker it is copied from', () => {
+    expect(syncOptionLabel({ host: 'a', speaker: 'Bath', account: 'Anna' }, t))
+      .toBe('ui2.spotify.sync.option|{"account":"Anna","speaker":"Bath"}');
+  });
+
+  it('says in words that the account of a nameless login is not known yet', () => {
+    expect(syncOptionLabel({ host: 'b', speaker: 'Living Room', account: '' }, t))
+      .toBe('ui2.spotify.sync.optionNameless|{"speaker":"Living Room"}');
+    expect(en['ui2.spotify.sync.optionNameless']).toMatch(/not known yet/);
+    expect(en['ui2.spotify.sync.optionNameless']).not.toMatch(/^Login on/);
+  });
+
+  it('two speakers holding the same account give one entry, named or not', () => {
+    const rows = [
+      { host: 'a', name: 'Bath', state: 'in', account: '' },
+      { host: 'b', name: 'Living Room', state: 'saved', account: '' },
+    ];
+    expect(syncSources(rows, { a: 'id-x', b: 'id-x' })).toEqual([{ host: 'a', speaker: 'Bath', account: '' }]);
   });
 });

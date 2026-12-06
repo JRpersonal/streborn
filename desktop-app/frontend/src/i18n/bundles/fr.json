@@ -2290,7 +2290,7 @@
   "ui2.spotify.sync.desc": "Copie la connexion du compte choisi sur toutes tes autres enceintes, par ton propre réseau. Les présélections Spotify enregistrées jouent alors sur toutes.",
   "ui2.spotify.sync.which": "Compte à copier",
   "ui2.spotify.sync.option": "{{account}} (depuis {{speaker}})",
-  "ui2.spotify.sync.optionNameless": "Connexion sur {{speaker}}",
+  "ui2.spotify.sync.optionNameless": "Compte dont le nom n'est pas encore connu (depuis {{speaker}})",
   "spotify.qualityAuto": "Automatique",
   "spotify.qualityActive": "Qualité de streaming : {{kbps}} kbps ({{reason}})",
   "spotify.qualityActivePlain": "Qualité de streaming : {{kbps}} kbps",
