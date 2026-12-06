@@ -93,6 +93,8 @@ for (const ui2 of [false, true]) {
       expect((await mock.last('StreamSourceStations')).args[0]).toBe(URL1);
       await expect(page.locator('#msSiriusxmState')).toHaveText(en('musicServices.siriusxm.stateServer'));
       await expect(page.locator('#siriusxmServerRemove')).toBeVisible();
+      // A server of their own plays it, so "it stopped, vote for it" steps back.
+      await expect(page.locator('#siriusxmWhy')).toBeHidden();
       if (SHOTS) await page.locator('#msSiriusxm').screenshot({ path: `${SHOTS}/siriusxm-server-setup-${layout}.png`, animations: 'disabled' });
 
       // The radio search now has the fold, without a restart.
@@ -138,12 +140,14 @@ for (const ui2 of [false, true]) {
       await expect(page.locator('#siriusxmServerURL')).toBeFocused();
       await expect(page.locator('#siriusxmServerURL')).toHaveValue(URL1);
       await expect(page.locator('#msSiriusxmState')).toHaveText(en('musicServices.siriusxm.stateServer'));
+      await expect(page.locator('#siriusxmWhy')).toBeHidden();
 
       await page.locator('#siriusxmServerRemove').click();
       await expect(page.locator('#siriusxmServerMsg')).toHaveText(en('musicServices.siriusxm.removed'));
       await expect(page.locator('#siriusxmServerURL')).toHaveValue('');
       await expect(page.locator('#siriusxmServerRemove')).toBeHidden();
       await expect(page.locator('#msSiriusxmState')).toHaveText(en('musicServices.siriusxm.state'));
+      await expect(page.locator('#siriusxmWhy')).toBeVisible();
       expect(await stored(page)).toBeNull();
 
       await radioReady(page);

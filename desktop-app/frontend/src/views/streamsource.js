@@ -230,6 +230,10 @@ function afterAddressChange() {
   if (st) st.textContent = t(siriusxmStateKey(url));
   const remove = $('siriusxmServerRemove');
   if (remove) remove.classList.toggle('hidden', !url);
+  // "It stopped with the Bose cloud, vote for it" is no longer true once a
+  // server of their own plays it, so the line steps back while one is saved.
+  const why = $('siriusxmWhy');
+  if (why) why.classList.toggle('hidden', !!url);
   syncStreamSourcePanel();
 }
 
