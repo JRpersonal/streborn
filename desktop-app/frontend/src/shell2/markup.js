@@ -18,6 +18,7 @@ import { donateButtonsHTML } from '../donate.js';
 import { NAV } from './nav.js';
 import { SUBNAV, subnavIds } from './speakers/routes.js';
 import { tabHTML, tabRowHTML } from '../tabrow.js';
+import { sideToolsHTML } from './sidetools.js';
 import { searchFieldHTML } from './spksearch.js';
 import { SLEEP_CHOICES, choiceLabel } from '../views/settings/sleeptimermodel.js';
 
@@ -66,7 +67,7 @@ function sleepMoreHTML() {
 // the area's routes. The places are tabs, the same row as Music services
 // (tabrow.js): the name over a short status line that speakers/index.js
 // fills in (the speaker whose settings open, the groups).
-function speakersAreaHTML() {
+export function speakersAreaHTML() {
   const tabs = SUBNAV.map((s, i) => {
     const ids = subnavIds(s.route);
     return tabHTML({
@@ -83,6 +84,12 @@ function speakersAreaHTML() {
   return '<div class="spa" id="ui2SpkArea" hidden>'
     + '<div class="spa-head">'
     + `<h2 class="spa-title" id="ui2SpkAreaTitle">${escapeHtml(t('ui2.speakers.title'))}</h2>`
+    // Update all speakers, while speakers are due one (updateall.js): the list
+    // behind "All speakers" is no longer the page the Speakers tab opens.
+    + '<div class="spa-upd" id="ui2SpkUpdAll" hidden>'
+    + '<button type="button" class="btn btn-primary ui2-upd-all" id="ui2SpkUpdAllBtn">'
+    + '<span class="ui2-upd-all-act"></span><span class="ui2-upd-all-due"></span></button>'
+    + '</div>'
     + '<button type="button" class="u-btn u-btn--secondary spa-all" id="ui2SpkAll" data-route="list">'
     + `<span class="spa-all-text">${escapeHtml(t('ui2.speakers.all'))}</span>`
     + '<span class="u-badge" id="ui2SpkAllBadge" hidden></span></button>'
@@ -104,6 +111,7 @@ export function shellMarkup() {
       <h2 class="u-sr-only" id="ui2SpkHead">${escapeHtml(t('ui2.side.speakers'))}</h2>
       ${searchFieldHTML()}
       <div class="ui2-spk-lists" id="ui2SpkLists"></div>
+      ${sideToolsHTML()}
     </section>
     <section class="ui2-support" id="ui2Support" aria-label="${escapeAttr(t('ui2.help.support'))}">
       <p class="ui2-support-head"><span class="ui2-support-cup" aria-hidden="true">&#9749;</span> ${escapeHtml(t('footer.donateSlogan'))}</p>

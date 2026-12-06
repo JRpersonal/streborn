@@ -364,16 +364,24 @@ export function announceState(text) {
 
 // searchAgain is every Search again of these states: one search at a time,
 // "Searching..." on the button while it runs, then the result in words.
-export async function stateSearchAgain() {
-  if (searchBusy || typeof env.discoverBoxes !== 'function') return;
+// opts.minMs keeps the busy state on screen at least that long, so a search
+// that answers at once does not flash (the sidebar's Search speakers again,
+// sidetools.js); opts.announceStart says "Searching for speakers..." first.
+// Returns { failed, n } when it ran, undefined when it did not.
+export async function stateSearchAgain(opts = {}) {
+  if (searchBusy || typeof env.discoverBoxes !== 'function') return undefined;
   searchBusy = true;
+  const started = Date.now();
   repaintAll();
+  if (opts.announceStart) announceState(t('speaker.searching'));
   let failed = false;
   try {
     await env.discoverBoxes();
   } catch (_) {
     failed = true;
   }
+  const left = (Number(opts.minMs) || 0) - (Date.now() - started);
+  if (left > 0) await new Promise((r) => { setTimeout(r, left); });
   searchBusy = false;
   const d = state.discovery;
   if (d && d.phase === 'failed') failed = true;
@@ -382,6 +390,7 @@ export async function stateSearchAgain() {
   repaintAll();
   if (failed) announceState(t('ui2.state.searchFailed'));
   else announceState(n ? t('ui2.state.foundN', { n }) : t('ui2.state.foundNone'));
+  return { failed, n };
 }
 
 // connectSubmit runs one Connect by address: busy with the classic
