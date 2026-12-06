@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -46,6 +47,12 @@ type fakeNativeBox struct {
 	removeErr                               error
 	removeCalls                             int
 	setErr                                  error
+	// setErrs, when set, answers the sign-in calls one by one before setErr
+	// applies; setCalls counts them.
+	setErrs  []error
+	setCalls int
+	// removedUsers is every account a removal was sent for, in order.
+	removedUsers []string
 	// sourcesAfterRemove, when set, is what /sources lists once the
 	// removal call was made (nil: the removal empties the service).
 	sourcesAfterRemove          []boxapi.Source
@@ -78,11 +85,18 @@ func (b *fakeNativeBox) SelectContentItem(_ context.Context, item string) error 
 
 func (b *fakeNativeBox) SetMusicServiceAccount(_ context.Context, source, display, user, pass string) error {
 	b.setSource, b.setDisplay, b.setUser, b.setPass = source, display, user, pass
+	b.setCalls++
+	if len(b.setErrs) > 0 {
+		err := b.setErrs[0]
+		b.setErrs = b.setErrs[1:]
+		return err
+	}
 	return b.setErr
 }
 
 func (b *fakeNativeBox) RemoveMusicServiceAccount(_ context.Context, source, _, user string) error {
 	b.removedSource, b.removedUser = source, user
+	b.removedUsers = append(b.removedUsers, user)
 	b.removeCalls++
 	if b.removeStarted != nil {
 		close(b.removeStarted)
@@ -522,6 +536,147 @@ func TestNativeBoxSourcesErrorHidesFirmwareAnswer(t *testing.T) {
 		t.Fatalf("error = %v", got["error"])
 	}
 	assertNoFirmwareLeak(t, got["error"]["error"])
+}
+
+func TestIsSourceAlreadyExists(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		err  error
+		want bool
+	}{
+		{firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "This account with this source already exists"), true},
+		{firmwareError("/setMusicServiceAccount", "1024", "", ""), true},
+		{firmwareError("/setMusicServiceAccount", "", "source_already_exists", ""), true},
+		{errors.New("box /setMusicServiceAccount: 500: ... 1024 SOURCE_ALREADY_EXISTS"), true},
+		// Only the typed value counts, never a 1024 elsewhere in the answer.
+		{firmwareError("/setMusicServiceAccount", "1003", "MUSIC_SERVICE_LOGIN_FAILED", "1024"), false},
+		{errors.New("status 500"), false},
+		{nil, false},
+	}
+	for _, tc := range cases {
+		if got := isSourceAlreadyExists(tc.err); got != tc.want {
+			t.Errorf("isSourceAlreadyExists(%v) = %v, want %v", tc.err, got, tc.want)
+		}
+	}
+}
+
+// #2324: a speaker that kept an iHeartRadio sign-in from the Bose app in
+// Sources.xml, without listing it in /sources, refused every new sign-in of
+// that account with SOURCE_ALREADY_EXISTS, and the app had no Disconnect to
+// offer. The agent removes the old entry itself and signs in once more.
+func TestSignInReplacesAnOlderEntryOfTheSameAccount(t *testing.T) {
+	t.Parallel()
+	for _, typ := range []string{"IHEART", "PANDORA"} {
+		s, p, box := nativeTestServer(true)
+		s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+		p.carried = map[string]string{typ: "old@example.com"}
+		box.sources = []boxapi.Source{{Source: "TUNEIN", Status: "READY"}}
+		box.sourcesAfterRemove = box.sources
+		box.setErrs = []error{firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "This account with this source already exists")}
+		w := httptest.NewRecorder()
+		s.handleNativeAccount(typ)(w, nativeReq(http.MethodPost, "/api/x/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: status %d %s", typ, w.Code, w.Body.String())
+		}
+		if box.removeCalls != 1 || box.removedSource != typ || box.removedUser != "u@example.com" {
+			t.Fatalf("%s: removal %d for %q/%q, want one for the account being signed in", typ, box.removeCalls, box.removedSource, box.removedUser)
+		}
+		if box.setCalls != 2 || box.setUser != "u@example.com" || box.setPass != "pw" {
+			t.Fatalf("%s: sign-in calls %d (%q), want the second try", typ, box.setCalls, box.setUser)
+		}
+		if len(p.cleared) != 1 || p.carried[typ] != "" {
+			t.Fatalf("%s: STR's record of the old account was not dropped: %v %v", typ, p.cleared, p.carried)
+		}
+	}
+}
+
+// When the blocking entry is not the account being signed in, the account
+// STR carried over from before STR is tried next. It is read before the
+// first removal, which drops STR's record of it.
+func TestSignInTriesTheCarriedOverAccountNext(t *testing.T) {
+	t.Parallel()
+	s, p, box := nativeTestServer(true)
+	s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+	p.carried = map[string]string{"IHEART": "old@example.com"}
+	exists := firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "")
+	box.setErrs = []error{exists, exists}
+	w := httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"new@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+	if w.Code != http.StatusOK || box.setCalls != 3 {
+		t.Fatalf("status %d, sign-in calls %d: %s", w.Code, box.setCalls, w.Body.String())
+	}
+	if want := []string{"new@example.com", "old@example.com"}; !slices.Equal(box.removedUsers, want) {
+		t.Fatalf("removals for %v, want %v", box.removedUsers, want)
+	}
+}
+
+// The same account under another spelling is removed once, not twice.
+func TestOldEntryCandidatesNameEachAccountOnce(t *testing.T) {
+	t.Parallel()
+	s, p, box := nativeTestServer(true)
+	p.users["IHEART"] = "U@Example.com"
+	p.carried = map[string]string{"IHEART": "old@example.com"}
+	box.sources = []boxapi.Source{{Source: "IHEART", Status: "UNAVAILABLE", SourceAccount: "old@example.com"}}
+	got := s.oldEntryCandidates(context.Background(), "IHEART", "u@example.com")
+	if want := []string{"u@example.com", "old@example.com"}; !slices.Equal(got, want) {
+		t.Fatalf("candidates = %v, want %v", got, want)
+	}
+}
+
+// A speaker that already dropped the entry by the time it is removed
+// (SOURCE_ALREADY_REMOVED) still gets the second try.
+func TestSignInRetriesWhenTheOldEntryIsAlreadyGone(t *testing.T) {
+	t.Parallel()
+	s, _, box := nativeTestServer(true)
+	s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+	box.setErrs = []error{firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "")}
+	box.removeErr = firmwareError("/removeMusicServiceAccount", "1047", "SOURCE_ALREADY_REMOVED", "")
+	w := httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+	if w.Code != http.StatusOK || box.setCalls != 2 {
+		t.Fatalf("status %d, sign-in calls %d: %s", w.Code, box.setCalls, w.Body.String())
+	}
+}
+
+// When the speaker keeps refusing, or will not remove the old entry, the
+// answer carries account-exists, so the app offers Disconnect next to the
+// login form, and the sign-in is never tried a third time.
+func TestSignInStillBlockedAnswersAccountExists(t *testing.T) {
+	t.Parallel()
+	exists := firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "This account with this source already exists")
+
+	s, _, box := nativeTestServer(true)
+	s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+	box.setErr = exists
+	w := httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+	if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), `"`+codeAccountExists+`"`) || box.setCalls != 2 || box.removeCalls != 1 {
+		t.Fatalf("still refused: status %d, sign-ins %d, removals %d: %s", w.Code, box.setCalls, box.removeCalls, w.Body.String())
+	}
+	assertNoFirmwareLeak(t, w.Body.String())
+
+	s, _, box = nativeTestServer(true)
+	s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+	box.setErrs = []error{exists}
+	box.removeErr = firmwareError("/removeMusicServiceAccount", "1005", "UNKNOWN_SOURCE_ERROR", "")
+	w = httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+	if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), `"`+codeAccountExists+`"`) || box.setCalls != 1 {
+		t.Fatalf("removal refused: status %d, sign-ins %d: %s", w.Code, box.setCalls, w.Body.String())
+	}
+	assertNoFirmwareLeak(t, w.Body.String())
+}
+
+// Any other refusal is not followed by a removal.
+func TestSignInRefusalWithoutExistsRemovesNothing(t *testing.T) {
+	t.Parallel()
+	s, p, box := nativeTestServer(true)
+	box.setErr = firmwareError("/setMusicServiceAccount", "1003", "MUSIC_SERVICE_LOGIN_FAILED", "invalid credentials")
+	w := httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+	if w.Code != http.StatusBadGateway || box.removeCalls != 0 || box.setCalls != 1 || len(p.cleared) != 0 {
+		t.Fatalf("status %d, removals %d, sign-ins %d, cleared %v", w.Code, box.removeCalls, box.setCalls, p.cleared)
+	}
 }
 
 func TestRemovalWithNothingLinkedStaysOK(t *testing.T) {

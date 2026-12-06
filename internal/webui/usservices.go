@@ -37,6 +37,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -191,7 +192,13 @@ func (s *Server) handleNativeAccount(typ string) http.HandlerFunc {
 			return
 		}
 		display := nativeAccountDisplayName[typ]
-		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		// A sign-in can take a removal and a second try (#2324), so it gets
+		// more time than a removal alone; the desktop app waits 30 s.
+		timeout := 15 * time.Second
+		if r.Method == http.MethodPost {
+			timeout = 25 * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		switch r.Method {
 		case http.MethodPost:
@@ -207,7 +214,22 @@ func (s *Server) handleNativeAccount(typ string) http.HandlerFunc {
 				http.Error(w, "user and password are required", http.StatusBadRequest)
 				return
 			}
-			if err := s.nativeBox().SetMusicServiceAccount(ctx, typ, display, req.User, req.Password); err != nil {
+			err := s.nativeBox().SetMusicServiceAccount(ctx, typ, display, req.User, req.Password)
+			if isSourceAlreadyExists(err) {
+				// #2324: an older sign-in (typically made with the Bose app)
+				// blocks the new one. Signing in again is what the owner asks
+				// for, so the old entry goes and the sign-in is tried again.
+				err = s.signInOverOldEntry(ctx, typ, display, req.User, req.Password, err)
+				if isSourceAlreadyExists(err) {
+					s.logger.Warn("us-services: the speaker still holds an older sign-in after removing it", "service", typ, "err", err)
+					writeJSON(w, http.StatusBadGateway, map[string]any{
+						"error": "the speaker still holds an older sign-in for this account (" + speakerErrorReason(err) + ")",
+						"code":  codeAccountExists,
+					})
+					return
+				}
+			}
+			if err != nil {
 				s.logger.Warn("us-services: the speaker refused the account", "service", typ, "err", err)
 				if code := nativeLoginErrorCode(err); code != "" {
 					// A known firmware limit, not a wrong password: answer with a
@@ -235,6 +257,80 @@ func (s *Server) handleNativeAccount(typ string) http.HandlerFunc {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	}
+}
+
+// codeAccountExists answers a sign-in the speaker still refuses with
+// SOURCE_ALREADY_EXISTS after the agent removed the older entry (or could
+// not remove it): an older sign-in the speaker keeps, so the app offers its
+// removal next to the login form.
+const codeAccountExists = "account-exists"
+
+// isSourceAlreadyExists reports whether the speaker refused a sign-in because
+// it already holds this source with this account (error 1024
+// SOURCE_ALREADY_EXISTS, #2324). The firmware keeps such an entry from
+// before STR in Sources.xml even when /sources does not list it, and never
+// lets a new sign-in replace it by itself. As with isSourceAlreadyRemoved,
+// the bare code only counts as the typed value, never as a substring of the
+// message, where the deviceID can contain it.
+func isSourceAlreadyExists(err error) bool {
+	if err == nil {
+		return false
+	}
+	var be *boxapi.BoxError
+	if errors.As(err, &be) && (be.Value == "1024" || strings.EqualFold(be.Name, "SOURCE_ALREADY_EXISTS")) {
+		return true
+	}
+	return strings.Contains(strings.ToUpper(err.Error()), "SOURCE_ALREADY_EXISTS")
+}
+
+// oldEntryCandidates lists the accounts that may name the entry blocking a
+// sign-in with SOURCE_ALREADY_EXISTS, most likely first: the account being
+// signed in (the firmware says it already holds this account), then STR's
+// registration, the one /sources lists and the carried-over one. Read before
+// the first removal, which drops STR's own record of them. Each name once.
+func (s *Server) oldEntryCandidates(ctx context.Context, typ, user string) []string {
+	st := s.nativeAccountStore(typ)
+	names := []string{user, st.registered()}
+	if srcs, err := s.nativeBox().GetSources(ctx); err == nil {
+		names = append(names, listedNativeAccount(srcs, typ))
+	}
+	names = append(names, st.carriedOver())
+	var out []string
+	for _, n := range names {
+		n = strings.TrimSpace(n)
+		if n == "" || slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, n) }) {
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// signInOverOldEntry removes the entry that blocks a sign-in with
+// SOURCE_ALREADY_EXISTS and signs in again, trying each candidate account
+// once (oldEntryCandidates) until the speaker stops answering that error.
+// Each removal goes through the shared removal, so STR's own record of the
+// old account is dropped too, exactly as Disconnect does. Returns the last
+// sign-in's error (nil on success); a removal the speaker refuses moves on
+// to the next candidate, and if none could be removed the original refusal
+// comes back.
+func (s *Server) signInOverOldEntry(ctx context.Context, typ, display, user, pass string, refused error) error {
+	err := refused
+	for _, old := range s.oldEntryCandidates(ctx, typ, user) {
+		st := s.nativeAccountStore(typ)
+		st.registered = func() string { return old }
+		s.logger.Info("us-services: an older sign-in blocks the new one, removing it and signing in again", "service", typ, "old", maskForLog(old), "same", strings.EqualFold(old, user))
+		if res := s.removeAccountShared(ctx, typ, display, st); res.status != http.StatusOK {
+			reason, _ := res.body["error"].(string)
+			s.logger.Warn("us-services: could not remove the older sign-in", "service", typ, "old", maskForLog(old), "status", res.status, "reason", reason)
+			continue
+		}
+		err = s.nativeBox().SetMusicServiceAccount(ctx, typ, display, user, pass)
+		if !isSourceAlreadyExists(err) {
+			return err
+		}
+	}
+	return err
 }
 
 // codeIHeartProfileIDTooLarge names the firmware's iHeartRadio login failure

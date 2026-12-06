@@ -24,11 +24,14 @@ const NO_ACCOUNT_NAME = '(no account name)';
 //   'unlinked' enabled, no account on the speaker
 //   'linked'   the speaker holds an account but does not list the source as
 //              READY yet (it logs in and registers it, which takes a while)
-//   'stale'    the speaker still lists an older account from before STR (the
-//              stand-in only carried it over) that is not READY, and nothing
-//              signed in since: no STR registration, no credential. The
-//              speaker never logs it in by itself, so the user has to sign in
-//              again (#1630)
+//   'stale'    an older account from before STR (the stand-in only carried
+//              it over) that is not READY, and nothing signed in since: no
+//              STR registration, no credential. The speaker never logs it in
+//              by itself, so the user has to sign in again (#1630). This holds
+//              whether or not the speaker lists the source: one can keep the
+//              old sign-in without listing it and then refuse every new one
+//              with SOURCE_ALREADY_EXISTS (#2324), so the row offers
+//              Disconnect either way
 //   'ready'    the speaker lists the source as READY with an account
 //
 // account is the masked account name the agent reports, '' when it has none.
@@ -44,7 +47,7 @@ export function usServiceState(status, type) {
   const hasBoxAccount = box.hasAccount === 'true' || box.hasAccount === true;
   const boxReady = String(box.status || '').toUpperCase() === 'READY';
   if (hasBoxAccount && boxReady) return { state: 'ready', account };
-  if (hasBoxAccount && !svc.registered && !svc.hasCredential && svc.carriedOver) return { state: 'stale', account };
+  if (!svc.registered && !svc.hasCredential && svc.carriedOver) return { state: 'stale', account };
   if (hasBoxAccount || svc.registered) return { state: 'linked', account };
   return { state: 'unlinked', account };
 }
@@ -146,7 +149,19 @@ export function usDisconnectError(err) {
 // Returns [i18n key, params].
 export function usConnectError(err) {
   if (agentErrorCode(err) === 'iheart-profileid-too-large') return ['usServices.iheartProfileTooLarge', {}];
+  if (usConnectBlockedByOldSignIn(err)) return ['usServices.connectAccountExists', {}];
   return ['usServices.connectFailed', { err: agentErrorText(err) }];
+}
+
+// usConnectBlockedByOldSignIn says whether a failed login was refused because
+// the speaker still holds an older sign-in of the account (firmware error
+// 1024 SOURCE_ALREADY_EXISTS, #2324). An agent that already removed it once
+// and still got the refusal answers "account-exists"; an older agent passes
+// the firmware's name on in its "account-refused" text. Either way the
+// message offers to remove the old sign-in and sign in again.
+export function usConnectBlockedByOldSignIn(err) {
+  if (agentErrorCode(err) === 'account-exists') return true;
+  return /SOURCE_ALREADY_EXISTS/i.test(agentErrorText(err));
 }
 
 // agentErrorText pulls the agent's JSON "error" out of a binding error, or
