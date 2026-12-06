@@ -3017,6 +3017,8 @@
   "alarms.offAtHint": "If this time comes before the alarm time, the speaker switches off the next day.",
   "alarms.snooze": "Snooze for",
   "alarms.snoozeHint": "Snooze works with a key you choose in the ST Reborn app (thumbs key or AUX). Press it while the alarm rings.",
+  "alarms.fadeIn": "Fade in slowly",
+  "alarms.fadeInHint": "Starts quiet and rises to the volume above over about a minute. Needs a set volume.",
   "settingsView.groupAlarms": "Alarm clock",
   "alarms.saved": "Saved.",
   "alarms.unsupported": "The STR version on this speaker has no alarm clock yet. Update the speaker first.",

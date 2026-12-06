@@ -23,9 +23,18 @@ export const OFF_STEPS = Object.freeze([15, 30, 60, 120, 240, 480, 720]);
 export const SNOOZE_CHOICES = Object.freeze([5, 9, 10, 15]);
 export const SNOOZE_DEFAULT = 9;
 
-// What a fresh alarm starts as, the phone page's defaults.
+// What a fresh alarm starts as, the phone page's defaults. A new alarm fades in
+// (Ideas discussion #1994); one saved before the option has no fadeIn field and
+// rings at its volume at once, as it always did.
 export function newAlarm() {
-  return { id: '', enabled: true, hour: 7, minute: 0, days: [1, 2, 3, 4, 5], slot: 1, volume: 0, autoOff: 60, snooze: SNOOZE_DEFAULT };
+  return { id: '', enabled: true, hour: 7, minute: 0, days: [1, 2, 3, 4, 5], slot: 1, volume: 0, autoOff: 60, snooze: SNOOZE_DEFAULT, fadeIn: true };
+}
+
+// fadeInUsable says whether the fade-in can act at a volume: it rises to the
+// alarm's volume, so with "Leave as it is" (0) there is nothing to rise to and
+// the editor greys the option out.
+export function fadeInUsable(volume) {
+  return Number(volume) > 0;
 }
 
 // dayNames splits the translated "Su Mo Tu We Th Fr Sa" (Sunday first, as

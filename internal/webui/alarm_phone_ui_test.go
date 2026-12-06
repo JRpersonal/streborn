@@ -89,6 +89,7 @@ func TestPhoneRemoteLocalesCarryTheAlarm(t *testing.T) {
 		"alarmPreset", "alarmVol", "alarmVolKeep", "alarmZone", "alarmClockBad",
 		"alarmFail", "alarmNext", "alarmDow", "alarmOff", "alarmOffNever",
 		"alarmOffMin", "alarmOffHours", "alarmSnooze", "alarmSnoozeHint",
+		"alarmFadeIn", "alarmFadeInHint",
 	} {
 		got := len(regexp.MustCompile(key+`:"`).FindAllString(indexHTML, -1))
 		if got != bundles {
@@ -190,7 +191,7 @@ func TestPhoneRemoteAlarmHasASwitchOff(t *testing.T) {
 	}
 	// A new alarm switches off by itself an hour after it starts; the stored
 	// zero still means never, so an alarm saved without the field is unchanged.
-	if !strings.Contains(indexHTML, "volume: 0, autoOff: 60, snooze: 9 }") {
+	if !strings.Contains(indexHTML, "volume: 0, autoOff: 60, snooze: 9, fadeIn: true }") {
 		t.Error("a new alarm has to default to switching off after an hour")
 	}
 }
@@ -304,6 +305,27 @@ func TestPhoneRemoteAlarmSwitchOffAtATimeOfDay(t *testing.T) {
 	for _, key := range []string{"alarmOffAt", "alarmOffAtHint"} {
 		if got := len(regexp.MustCompile(key+`:"`).FindAllString(indexHTML, -1)); got != bundles {
 			t.Errorf("%s: %d locale bundles but %d keys", key, bundles, got)
+		}
+	}
+}
+
+// The fade-in (Ideas discussion #1994) is a DOM-only field like the volume:
+// it has to go through captureAlarmEditor or a preset chip's re-render drops
+// it. A new alarm fades in; an alarm saved before the option keeps its
+// missing field and rings as it always did. Without a volume the box is
+// greyed out, there is nothing to fade in to.
+func TestPhoneRemoteAlarmHasAFadeIn(t *testing.T) {
+	for _, want := range []string{
+		`id="alarmFadeIn"`,
+		"(a.fadeIn ? ' checked' : '')",
+		"if (fi) alarmDraft.fadeIn = !!fi.checked;",
+		"if (fi) fi.disabled = !(Number(vol.value) > 0);",
+		"T.alarmFadeInHint",
+		`alarmFadeIn:"Fade in slowly"`,
+		`alarmFadeIn:"Langsam lauter werden"`,
+	} {
+		if !strings.Contains(indexHTML, want) {
+			t.Errorf("the alarm editor is missing %q", want)
 		}
 	}
 }

@@ -39,6 +39,12 @@
 .alarms-field { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .alarms-field input[type="range"] { width: min(320px, 100%); }
 .alarms-field small.muted { display: block; padding: 0; line-height: 1.4; }
+/* Fade in (#1994): a checkbox with its label; dimmed while there is no volume
+   to fade in to. */
+.alarms-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.alarms-check input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+.alarms-check.is-off { opacity: .55; cursor: default; }
+.alarms-check.is-off input { cursor: default; }
 .alarms-days { display: flex; flex-wrap: wrap; gap: 4px; }
 .alarms-days .btn-mini { min-width: 40px; }
 .alarms-buttons { display: flex; gap: 6px; flex-wrap: wrap; }

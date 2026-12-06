@@ -3015,6 +3015,8 @@
   "alarms.offAtHint": "Jeśli ta godzina jest wcześniejsza niż godzina budzika, głośnik wyłączy się następnego dnia.",
   "alarms.snooze": "Drzemka",
   "alarms.snoozeHint": "Drzemka działa z przyciskiem wybranym w aplikacji ST Reborn (kciuk lub AUX). Naciśnij go, gdy budzik dzwoni.",
+  "alarms.fadeIn": "Stopniowo głośniej",
+  "alarms.fadeInHint": "Zaczyna cicho i w około minutę dochodzi do głośności ustawionej powyżej. Tylko przy ustawionej głośności.",
   "alarms.keyEmpty": "Przycisk {{n}} (pusty)",
   "alarms.keyEmptyFail": "Przycisk {{n}} jest pusty, więc ten budzik by nie zadzwonił. Najpierw zapisz na nim stację albo wybierz inny przycisk.",
   "settingsView.groupAlarms": "Budzik",

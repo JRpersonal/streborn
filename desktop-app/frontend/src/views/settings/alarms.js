@@ -16,7 +16,7 @@ import {
   DAY_ORDER, SNOOZE_CHOICES, SNOOZE_DEFAULT,
   newAlarm, dayNames, daysLabel, hhmm, parseHHMM, timeLabel, nextLabel,
   readDoc, commitChange, refusalText, offChoices, offLabel, offAtDefault,
-  draftProblem, keyIsEmptyIn, presetName, todayISO, skipLabel,
+  draftProblem, keyIsEmptyIn, presetName, todayISO, skipLabel, fadeInUsable,
   addSkipDay, removeSkipDay, saveAlarm, deleteAlarm, setEnabled,
 } from './alarmsmodel.js';
 import './alarms.css';
@@ -268,6 +268,13 @@ function editorHtml(a) {
       <input type="range" id="alarmsVol" min="0" max="100" step="1" value="${vol}">
     </div>
     <div class="alarms-field">
+      <label class="alarms-check${fadeInUsable(vol) ? '' : ' is-off'}" id="alarmsFadeInRow">
+        <input type="checkbox" id="alarmsFadeIn"${a.fadeIn ? ' checked' : ''}${fadeInUsable(vol) ? '' : ' disabled'}>
+        <span>${escapeHtml(t('alarms.fadeIn'))}</span>
+      </label>
+      <small class="muted small">${escapeHtml(t('alarms.fadeInHint'))}</small>
+    </div>
+    <div class="alarms-field">
       <label class="muted small" for="alarmsOff">${escapeHtml(t('alarms.off'))}</label>
       <select id="alarmsOff">${offs}</select>
       <div id="alarmsOffAtRow"${offAt ? '' : ' hidden'}>
@@ -299,6 +306,8 @@ function capture() {
   if (slot) d.slot = Number(slot.value) || 1;
   const vol = document.getElementById('alarmsVol');
   if (vol) d.volume = Number(vol.value) || 0;
+  const fade = document.getElementById('alarmsFadeIn');
+  if (fade) d.fadeIn = !!fade.checked;
   const off = document.getElementById('alarmsOff');
   if (off) {
     if (off.value === 'at') {
@@ -330,6 +339,11 @@ function wireEditor() {
   if (vol) vol.oninput = () => {
     const lab = document.getElementById('alarmsVolVal');
     if (lab) lab.textContent = Number(vol.value) > 0 ? vol.value : t('alarms.volKeep');
+    // Without a volume there is nothing to fade in to.
+    const fade = document.getElementById('alarmsFadeIn');
+    const row = document.getElementById('alarmsFadeInRow');
+    if (fade) fade.disabled = !fadeInUsable(vol.value);
+    if (row) row.classList.toggle('is-off', !fadeInUsable(vol.value));
   };
   const off = document.getElementById('alarmsOff');
   if (off) off.onchange = () => {

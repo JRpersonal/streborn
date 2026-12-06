@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import {
   DAY_ORDER, newAlarm, dayNames, daysLabel, hhmm, parseHHMM, readDoc, putBody, indexById,
   commitChange, refusalText, offChoices, offLabel, offAtDefault, draftProblem, keyIsEmptyIn,
-  presetName, todayISO, addSkipDay, removeSkipDay, saveAlarm, deleteAlarm, setEnabled,
+  presetName, todayISO, addSkipDay, removeSkipDay, saveAlarm, deleteAlarm, setEnabled, fadeInUsable,
 } from './alarmsmodel.js';
 
 const doc = (over = {}) => ({
@@ -38,7 +38,25 @@ describe('days and times', () => {
   });
 
   it('starts a new alarm like the phone page does', () => {
-    expect(newAlarm()).toEqual({ id: '', enabled: true, hour: 7, minute: 0, days: [1, 2, 3, 4, 5], slot: 1, volume: 0, autoOff: 60, snooze: 9 });
+    expect(newAlarm()).toEqual({ id: '', enabled: true, hour: 7, minute: 0, days: [1, 2, 3, 4, 5], slot: 1, volume: 0, autoOff: 60, snooze: 9, fadeIn: true });
+  });
+});
+
+describe('fade in (#1994)', () => {
+  it('is usable only with a volume to rise to', () => {
+    expect(fadeInUsable(25)).toBe(true);
+    expect(fadeInUsable('1')).toBe(true);
+    expect(fadeInUsable(0)).toBe(false);
+    expect(fadeInUsable('')).toBe(false);
+    expect(fadeInUsable(undefined)).toBe(false);
+  });
+
+  it('keeps an old alarm without the field as it is on save', () => {
+    const d = doc();
+    saveAlarm({ ...d.alarms[0], hour: 7 }, false)(d);
+    expect('fadeIn' in d.alarms[0]).toBe(false);
+    saveAlarm({ ...d.alarms[0], fadeIn: true }, false)(d);
+    expect(d.alarms[0].fadeIn).toBe(true);
   });
 });
 

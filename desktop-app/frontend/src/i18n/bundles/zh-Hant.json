@@ -3017,6 +3017,8 @@
   "alarms.offAtHint": "如果這個時間早於鬧鐘時間，喇叭會在隔天關閉。",
   "alarms.snooze": "貪睡時間",
   "alarms.snoozeHint": "貪睡需要在 ST Reborn 應用程式中選定的按鍵（大拇指鍵或 AUX）。鬧鐘響時按下它。",
+  "alarms.fadeIn": "逐漸調高音量",
+  "alarms.fadeInHint": "從小聲開始，約一分鐘內升到上方設定的音量。僅在設定了音量時有效。",
   "settingsView.groupAlarms": "鬧鐘",
   "alarms.saved": "已儲存。",
   "alarms.unsupported": "這台喇叭上的 STR 版本還沒有鬧鐘功能。請先更新喇叭。",

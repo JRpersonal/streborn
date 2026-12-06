@@ -3015,6 +3015,8 @@
   "alarms.offAtHint": "Bu saat alarm saatinden önceyse hoparlör ertesi gün kapanır.",
   "alarms.snooze": "Erteleme süresi",
   "alarms.snoozeHint": "Erteleme, ST Reborn uygulamasında seçtiğin bir tuşla çalışır (başparmak tuşu veya AUX). Alarm çalarken ona bas.",
+  "alarms.fadeIn": "Yavaşça yükselsin",
+  "alarms.fadeInHint": "Sessiz başlar ve yaklaşık bir dakikada yukarıdaki ses seviyesine çıkar. Yalnızca bir ses seviyesi ayarlıysa.",
   "alarms.keyEmpty": "Tuş {{n}} (boş)",
   "alarms.keyEmptyFail": "Tuş {{n}} boş, bu yüzden bu alarm çalmaz. Önce üzerine bir istasyon kaydedin veya başka bir tuş seçin.",
   "settingsView.groupAlarms": "Alarm saati",

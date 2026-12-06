@@ -3015,6 +3015,8 @@
   "alarms.offAtHint": "Ligt deze tijd vóór de wektijd, dan gaat de speaker de volgende dag uit.",
   "alarms.snooze": "Sluimeren",
   "alarms.snoozeHint": "Sluimeren werkt met een toets die je in de ST Reborn-app kiest (duimtoets of AUX). Druk erop terwijl de wekker afgaat.",
+  "alarms.fadeIn": "Langzaam harder",
+  "alarms.fadeInHint": "Begint zacht en wordt in ongeveer een minuut harder tot het volume hierboven. Alleen met een ingesteld volume.",
   "alarms.keyEmpty": "Toets {{n}} (leeg)",
   "alarms.keyEmptyFail": "Toets {{n}} is leeg, dus deze wekker zou niet afgaan. Sla er eerst een zender op of kies een andere toets.",
   "settingsView.groupAlarms": "Wekker",

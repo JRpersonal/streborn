@@ -3015,6 +3015,8 @@
   "alarms.offAtHint": "Ja šis laiks ir pirms modinātāja laika, skaļrunis izslēgsies nākamajā dienā.",
   "alarms.snooze": "Atlikt uz",
   "alarms.snoozeHint": "Atlikšana darbojas ar taustiņu, ko izvēlies ST Reborn lietotnē (īkšķa taustiņš vai AUX). Nospied to, kamēr modinātājs zvana.",
+  "alarms.fadeIn": "Pakāpeniski skaļāk",
+  "alarms.fadeInHint": "Sākas klusi un apmēram minūtes laikā kļūst skaļāks līdz augstāk iestatītajam skaļumam. Tikai ar iestatītu skaļumu.",
   "alarms.keyEmpty": "Poga {{n}} (tukša)",
   "alarms.keyEmptyFail": "Poga {{n}} ir tukša, tāpēc šis modinātājs nezvanītu. Vispirms saglabājiet tajā staciju vai izvēlieties citu pogu.",
   "settingsView.groupAlarms": "Modinātājs",
