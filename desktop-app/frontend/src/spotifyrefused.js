@@ -1,5 +1,5 @@
-// spotifyrefused.js: the short notice that Spotify refuses the speaker's
-// account on (STR) (discussion #1671).
+// spotifyrefused.js: the notice that Spotify refuses the speaker's account on
+// (STR) (discussion #1671).
 //
 // Some accounts never play through STR's Spotify engine: free accounts, and
 // Premium accounts Spotify moved to its newer DRM. The speaker remembers which
@@ -11,38 +11,53 @@
 // An older agent has only audioKeyRefused, its ten-minute flag. That feeds the
 // same notice, so there is one message whichever agent answers.
 //
-// The notice says why and what to try, not only that it happened (GH #78,
-// #1426, #1648, #1636, #973, discussion #311). The two causes get different
-// words, because the cure differs:
+// The notice says three things (Jens, 2026-12-06, reversing the 2026-11-23
+// "no support step" rule):
 //
-//   free     the speaker says the account is a free one. Spotify on (STR)
-//            needs Premium; upgrading (then a restart) or another Premium
-//            account is the way on. Nothing is claimed about the speaker's
-//            own Spotify entry here, it is not known to play free accounts.
-//   premium  everything else, including "plan unknown". Spotify refuses some
-//            accounts on unlicensed players, even on Premium
-//            (docs/streaming/spotify.md, "Known limitation"). The speaker's
-//            own entry is a licensed client and keeps playing it, but only
-//            speakers that had a Spotify account linked before the Bose
-//            cloud shut down show that entry, so the words say "if" (#2119).
-//            The
-//            decisive test is another account on the (STR) entry: if that
-//            one plays, the speaker is fine and it is the account. Account
-//            age is not a reliable sign (old accounts were refused too), so
-//            the words say nothing about which accounts it hits.
+//   why      Spotify only lets an account play on players like (STR) if it
+//            played on such players recently, and enables no account that
+//            is new to them (docs/streaming/spotify.md, "Known limitation").
+//            No period is named: Spotify's own answers said one year and
+//            three months (discussion #2267).
+//   now      the speaker's own entry, the one without (STR), still plays the
+//            account where the speaker shows it (only speakers that had an
+//            account linked before the Bose cloud shut down do, #2119); the
+//            Spotify keys go through (STR) and stay silent with it.
+//   ask      only Spotify can enable the account: a button to Spotify's
+//            contact page and one that copies a short English message for
+//            Spotify support, so more people ask and Spotify feels it.
 //
-// When STR is certain Spotify blocks a Premium account (the speaker's own
-// per-account record says refused, and the plan is Premium), the notice also
-// states Spotify's rule: Spotify has said that only accounts that played on
-// such players recently keep working and that no other account gets enabled
-// any more (docs/streaming/spotify.md, "Known limitation"). The text names no
-// period on purpose: Spotify's own answers said one year and three months
-// (discussion #2267). So there is no support step and no button: contacting Spotify
-// cannot lift it (decided on discussion #1077). Never on the older agent's
-// ten-minute flag alone, and never for a free or unknown plan: there the
-// cause is not certainly Spotify's block (refusalSupportFor).
+// A free account gets its own words instead, because the cure differs:
+// Spotify on (STR) needs Premium; upgrading (then a restart) or another
+// Premium account is the way on, and no support step is offered.
+//
+// Where it shows: under the now-playing line while STR's Spotify plays
+// (folded, one line until asked), in the UI 2.0 accounts row, and, unfolded,
+// in the Spotify section of Music services for the selected speaker whatever
+// it plays (refusalPanelHTML). That last place is new: a key press that
+// failed leaves the speaker on another source or in standby, where the
+// now-playing notice never showed, and the classic layout had no other place.
 
 import { escapeHtml } from './utils.js';
+
+// SPOTIFY_SUPPORT_URL is Spotify's contact page. Spotify publishes no support
+// mail address; this page leads to the chat and the contact form.
+export const SPOTIFY_SUPPORT_URL = 'https://support.spotify.com/contact-spotify-support/';
+
+// SPOTIFY_SUPPORT_MESSAGE is what "Copy a message for Spotify" puts on the
+// clipboard. English on purpose, whatever the app's language: it goes to
+// Spotify support, not to the user, and English reaches every Spotify agent.
+// Short, polite, factual, no period named and no claim about the account's
+// age.
+export const SPOTIFY_SUPPORT_MESSAGE = [
+  'Hello Spotify Support,',
+  '',
+  'my Spotify account cannot play on my speaker through Spotify Connect. The speaker is a Bose SoundTouch. Since Bose shut down the SoundTouch cloud in May 2026, it runs a Spotify Connect device built on librespot (go-librespot). Spotify accepts my login there, but refuses the audio key for every track, so nothing plays.',
+  '',
+  'Please enable my account for this Spotify Connect device.',
+  '',
+  'Thank you',
+].join('\n');
 
 // isFreePlan reads the plan from one /spotify/info reply: the explicit
 // product when the speaker knows it, otherwise its premiumRequired flag.
@@ -64,14 +79,15 @@ export function refusalFromReply(np) {
   };
 }
 
-// refusalSupportFor reports whether the notice may state Spotify's rule for
-// refused accounts: only when STR is certain it is Spotify's block of a
-// Premium account. That
-// takes the speaker's persistent per-account record (sticky, accountRefused),
-// not the older agent's ten-minute audioKeyRefused, and a plan the speaker
-// reported as exactly Premium. Free, open, unknown or premiumRequired: no.
+// refusalSupportFor reports whether the notice asks people to write to
+// Spotify support: for every refusal that is not a free account's. A free
+// account is refused for being free, and Premium is the cure; everything
+// else, an unknown plan and an older agent's ten-minute flag included, is
+// Spotify's block of the account, which only Spotify can lift (Jens,
+// 2026-12-06: a reporter whose ST20 only carried the ten-minute flag got no
+// word about it under the old, stricter rule).
 export function refusalSupportFor(ref) {
-  return !!(ref && ref.sticky && ref.premium && !ref.free);
+  return !!ref && !ref.free;
 }
 
 // refusalText is the notice itself: with the account's name when the speaker
@@ -84,7 +100,7 @@ export function refusalText(ref, t) {
   return ref.name ? t('spotify.accountRefusedNamed', { account: ref.name }) : t('spotify.accountRefused');
 }
 
-// refusalHelp is the "why" and the "what you can try" under the notice.
+// refusalHelp is the "why" and the "what you can do now" under the notice.
 export function refusalHelp(ref, t) {
   if (!ref) return { why: '', tryText: '' };
   return ref.free
@@ -92,31 +108,54 @@ export function refusalHelp(ref, t) {
     : { why: t('spotify.refusedWhy'), tryText: t('spotify.refusedTry') };
 }
 
-// refusalHTML is the notice with its why and what-to-try folded away under a
-// short toggle, so the now-playing area stays one line until someone asks.
-// opts.lead overrides the first line (the UI 2.0 accounts row names the
-// account itself, so it uses the unnamed form).
+// refusalBodyHTML is the why, the what-to-do and, for a refusal only Spotify
+// can lift, the request to write to Spotify support with its two buttons.
+function refusalBodyHTML(ref, t) {
+  const help = refusalHelp(ref, t);
+  return `<p class="spotify-refused-why">${escapeHtml(help.why)}</p>`
+    + `<p class="spotify-refused-try">${escapeHtml(help.tryText)}</p>`
+    + refusalSupportHTML(ref, t);
+}
+
+// refusalHTML is the notice with its why, what-to-do and support step folded
+// away under a short toggle, so the now-playing area stays one line until
+// someone asks. opts.lead overrides the first line (the UI 2.0 accounts row
+// names the account itself, so it uses the unnamed form); opts.fold false
+// draws the first line alone, for a row whose speaker's full notice is drawn
+// elsewhere on the page.
 export function refusalHTML(ref, t, opts = {}) {
   if (!ref) return '';
   const lead = opts.lead !== undefined ? opts.lead : refusalText(ref, t);
-  const help = refusalHelp(ref, t);
-  return `<span class="spotify-refused-lead">${escapeHtml(lead)}</span>`
+  const head = `<span class="spotify-refused-lead">${escapeHtml(lead)}</span>`;
+  if (opts.fold === false) return head;
+  return head
     + `<details class="spotify-refused-more"><summary>${escapeHtml(t('spotify.refusedMore'))}</summary>`
-    + `<p class="spotify-refused-why">${escapeHtml(help.why)}</p>`
-    + `<p class="spotify-refused-try">${escapeHtml(help.tryText)}</p>`
-    + refusalSupportHTML(ref, t)
+    + refusalBodyHTML(ref, t)
     + '</details>';
 }
 
-// refusalSupportHTML is the one line that states Spotify's rule (it no longer
-// enables accounts that have not played on such players within the last
-// year, and nothing in STR or the speaker changes that), '' unless
-// refusalSupportFor holds. No buttons and no support step: Spotify support
-// cannot lift it. Deterministic on purpose: the now-playing row is rebuilt
-// only when this HTML changes, so a poll does not snap an opened toggle shut.
+// refusalPanelHTML is the same notice unfolded, for the Spotify section of
+// Music services: the lead in bold, then the why, what to do now and the
+// support step as plain lines. '' when Spotify refuses nothing.
+export function refusalPanelHTML(ref, t) {
+  if (!ref) return '';
+  return `<p class="spotify-refused-lead"><strong>${escapeHtml(refusalText(ref, t))}</strong></p>`
+    + refusalBodyHTML(ref, t);
+}
+
+// refusalSupportHTML is the request to write to Spotify support and its two
+// buttons, '' unless refusalSupportFor holds. Deterministic on purpose: the
+// now-playing row is rebuilt only when this HTML changes, and the click
+// feedback ("Copied") is set on the live button, never in here, so a poll
+// does not snap an opened toggle shut. Clicks are wired once, by delegation
+// on the data-str-refusal attribute (spotifyrefusedsupport.js).
 export function refusalSupportHTML(ref, t) {
   if (!refusalSupportFor(ref)) return '';
-  return `<p class="spotify-refused-support">${escapeHtml(t('spotify.refusedSupport'))}</p>`;
+  return `<p class="spotify-refused-support">${escapeHtml(t('spotify.refusedSupport'))}</p>`
+    + '<p class="spotify-refused-actions">'
+    + `<button type="button" class="btn btn-mini" data-str-refusal="open">${escapeHtml(t('spotify.refusedSupportOpen'))}</button>`
+    + `<button type="button" class="btn btn-mini" data-str-refusal="copy">${escapeHtml(t('spotify.refusedSupportCopy'))}</button>`
+    + '</p>';
 }
 
 // strSpotifyLocation reports whether the speaker plays from STR's own Spotify

@@ -49,10 +49,11 @@ answers differ: support named one year in the case above, and a Spotify
 chat said the same to the reporter on discussion #2267, but Spotify's
 escalation team then wrote to that reporter in December 2026 that the
 window is three months for new users and for accounts without recent
-playback on that specific speaker. STR's texts (`spotify.refusedSupport` in
-the desktop bundles, `spRefusedSupport` on the phone remote) therefore name
-no period and only say that Spotify no longer enables accounts that have
-not played on such players recently.
+playback on that specific speaker. STR's texts (`spotify.refusedWhy` in
+the desktop bundles, `spRefusedWhy` on the phone remote) therefore name
+no period and only say that Spotify lets an account play on such players
+only if it played there recently, and enables no account that is new to
+them.
 
 Signature in the agent log: engine authenticates fine (`authenticated AP`,
 `authenticated Login5`), then `failed retrieving aes key with code 1` on
@@ -107,9 +108,25 @@ and stores it in `sp-accounts/refused.json` beside `names.json` and
 audio page the Ogg drain sees for that account (real decoded audio, which a
 refused account never produces) removes it again. `/spotify/info` reports
 `accountRefused` (true only for the account logged in now) and
-`accountRefusedName`; the desktop app shows a short notice in the
-now-playing area and the UI 2.0 Spotify accounts card, the phone page under
-its now-playing line, both only while STR's Spotify is the source.
+`accountRefusedName`. The desktop app shows a short notice in the
+now-playing area while STR's Spotify is the source, in the UI 2.0 Spotify
+accounts card, and, unfolded and whatever the speaker plays, under the lead
+of the Spotify section of Music services for the selected speaker; the
+phone page under its now-playing line while STR's Spotify is the source.
+
+The Music services place exists since 2026-12-06 because a reporter (ST20,
+v1.12.1, `audioKeyRefused` true, her account in the ST10's
+`refusedAccounts` too) saw no explanation anywhere. Three gaps can each
+explain that:
+the now-playing notice only shows while the selected speaker reports STR's
+stream, which a failed key press usually leaves behind (standby or the
+previous source); the classic layout had no other place at all; and
+`accountRefused` is only reported for the account logged in NOW, so once a
+key fell back to another, working account (`keyaccount.go`, choice reason
+`refused`) the speaker that recorded her account said nothing, and the
+ten-minute `audioKeyRefused` was gone soon after. The panel closes the first
+two; the third is by design (the logged-in account plays) and would need the
+agent to report every recorded account, which it does not today.
 
 While a recall switches accounts the refusal fields (`premiumRequired`,
 `audioKeyRefused`, `accountRefused`, `accountRefusedName`) are reported empty,
@@ -121,22 +138,42 @@ made, or a recall in flight while the logged-in account gates as free (the
 gate refuses that account's own keys before a recall is marked, so it can only
 be another account's key). A recall on the account that stays keeps its notice.
 
-Under the notice a folded "Why, and what you can try" says the reason and
-the decisive test. A free account (`product` free/open, or
-`premiumRequired`) gets its own words: Spotify on (STR) needs Premium,
-upgrade and restart, or play once from a Premium account on the (STR)
-entry and then save the Spotify presets again (a preset switches back to
-the account it was saved under before each recall); nothing is promised
-about the box's native entry there. Everything else, an unknown plan
-included, gets the cohort words: Spotify refuses some accounts on players
-like (STR), even on Premium, the box's own entry, if it shows one, still
-plays the account (only boxes that had a Spotify account linked before the
-Bose cloud shut down show it, #2119),
-and playing once from another account on the (STR) entry tells the
-account from the speaker. The words say nothing about account age, which
-is not a reliable discriminator (see above).
+Under the notice a folded "Why, and what you can try" says the reason,
+what still plays, and how to ask Spotify. A free account (`product`
+free/open, or `premiumRequired`) gets its own words: Spotify on (STR) needs
+Premium, upgrade and restart, or play once from a Premium account on the
+(STR) entry and then save the Spotify presets again (a preset switches back
+to the account it was saved under before each recall); nothing is promised
+about the box's native entry there, and no support step is offered.
+Everything else, an unknown plan and an older agent's ten-minute flag
+included, gets the cohort words:
 
-The notice is the only place the apps say this. An app-side preset recall
+1. Why: even with Premium, Spotify only lets an account play on players
+   like (STR) if it played on such players recently, and enables no account
+   that is new to them. Spotify's rule, not a fault of the speaker.
+2. What still plays: the box's own entry, the one with just the speaker's
+   name and no (STR), if it shows one (only boxes that had a Spotify account
+   linked before the Bose cloud shut down do, #2119); the Spotify keys go
+   through (STR) and stay silent with this account.
+3. Ask Spotify: only Spotify can lift it, so the notice asks people to tell
+   Spotify support (the more people report it, the likelier they act), with
+   a button to Spotify's contact page
+   (`https://support.spotify.com/contact-spotify-support/`) and one that
+   copies a short English message (Bose SoundTouch, a Spotify Connect device
+   built on librespot, the audio key refused for every track, please enable
+   my account). The message is one English constant in both apps
+   (`SPOTIFY_SUPPORT_MESSAGE`, `SP_SUPPORT_MESSAGE`), not a translated
+   string: it goes to Spotify, not to the user.
+
+The support step was offered from 2026-11-22, removed on 2026-11-23 (Spotify
+support had said it cannot lift the block, discussion #1077) and is back
+since 2026-12-06 by Jens' decision: people asking Spotify is the only
+pressure there is. The words say nothing about account age, which is not a
+reliable discriminator (see above), and the decisive test (another account
+on the same (STR) entry) is left to support conversations.
+
+The notice (in its three desktop places) is the only place the apps say
+this. An app-side preset recall
 (`/api/play/<slot>`) answers 200 as soon as the box is pointed at the slot
 stream and asks the engine in the background, so `keyDeniedBackoffHint`
 from a recall during the back-off only reaches the agent log, never the

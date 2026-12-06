@@ -33,6 +33,7 @@ import { accountRow, keySlots, spotifyPlaying, syncOptionLabel, syncSources } fr
 import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
 import { refusalHTML } from '../spotifyrefused.js';
+import { installRefusalSupport } from '../spotifyrefusedsupport.js';
 import { listStateNow, noSpeakersState } from '../shell2/state.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 
@@ -441,6 +442,9 @@ function paintAccounts() {
   const root = $('sp2Accounts');
   if (!root) return;
   const rows = accounts.rows;
+  // The Spotify support buttons a refused row may carry are wired once, by
+  // delegation (spotifyrefusedsupport.js).
+  if (rows && rows.some((r) => r && r.refused)) installRefusalSupport();
   const active = document.activeElement;
   const hadFocus = !!active && active.id === 'sp2AcctRefresh';
   let list;
@@ -458,8 +462,12 @@ function paintAccounts() {
       const plan = r.state === 'in' || r.state === 'saved'
         ? (r.plan === 'premium' ? t('ui2.spotify.acct.premium') : (r.plan === 'free' ? t('ui2.spotify.acct.free') : ''))
         : '';
+      // The selected speaker's notice stands unfolded at the top of the
+      // Spotify section (spotify.js showRefusal), so its row keeps the first
+      // line only; another speaker's row folds the why and the support step.
+      const here = !!state.currentBox && state.currentBox.host === r.host;
       const refused = r.refused && (r.state === 'in' || r.state === 'saved')
-        ? `<div class="sp2-acct-line sp2-acct-refused">${refusalHTML(r.refusal, t, { lead: t(r.refusal.free ? 'spotify.accountRefusedFree' : 'spotify.accountRefused') })}</div>`
+        ? `<div class="sp2-acct-line sp2-acct-refused">${refusalHTML(r.refusal, t, { lead: t(r.refusal.free ? 'spotify.accountRefusedFree' : 'spotify.accountRefused'), fold: !here })}</div>`
         : '';
       const others = r.others.length ? `<p class="sp2-acct-line sp2-muted">${escapeHtml(t('ui2.spotify.acct.others', { accounts: r.others.join(', ') }))}</p>` : '';
       return `<li class="sp2-acct${r.state === 'offline' ? ' is-offline' : ''}" data-host="${escapeAttr(r.host)}" data-state="${escapeAttr(r.state)}">
@@ -508,6 +516,13 @@ function paintAccounts() {
   // The Spotify heading of the Music services view names the selected
   // speaker's login from the same list (spotify.js spotifyStateFromRows).
   if (rows && typeof deps.onAccounts === 'function') deps.onAccounts(rows);
+}
+
+// repaintAccounts draws the accounts list again from what was last read,
+// asking no speaker: a speaker picked in the sidebar changes which row's
+// refusal notice stands unfolded at the top instead of in its row.
+export function repaintAccounts() {
+  paintAccounts();
 }
 
 // accountRowsNow is the accounts list as last read, null before the first

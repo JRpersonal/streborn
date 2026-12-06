@@ -27,7 +27,7 @@ import { shell2Mounted } from '../shell2/mount.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 import { onStatesChange } from '../shell2/state.js';
 import { state } from '../state.js';
-import { accountRowsNow, refreshAccounts, renderSpotifyUi2, spotifyUi2Markup } from './spotifyui2.js';
+import { accountRowsNow, refreshAccounts, renderSpotifyUi2, repaintAccounts, spotifyUi2Markup } from './spotifyui2.js';
 import { accountRow } from './spotifyui2model.js';
 import { qualityOptions, qualityStatusText, qualityUnits } from '../spotifyquality.js';
 import { pairOfBox, pairMasterBox } from '../groups.js';
@@ -36,6 +36,8 @@ import { deezerCardMarkup, renderDeezerCard } from './deezercard.js';
 import { fillUSServices, usServicesCardMarkup } from './usservicescard.js';
 import { SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, spotifyPlayOpen, spotifyStateLine } from './musicservices.js';
 import { savedBaseURL, streamServerSetupMarkup, wireStreamServerSetup } from './streamsource.js';
+import { refusalFromReply, refusalPanelHTML } from '../spotifyrefused.js';
+import { installRefusalSupport } from '../spotifyrefusedsupport.js';
 
 let deps = { switchView: () => {}, strBoxes: () => [] };
 export function initSpotifyView(d) {
@@ -69,6 +71,7 @@ export function renderSpotifyAlpha() {
           <p class="ms-state" id="msSpotifyState">${escapeHtml(t('common.loading'))}</p>
         </header>
         <p class="spotify-lead">${escapeHtml(t('spotify.nativeIntro'))}</p>
+        <div class="sp-refused-panel hidden" id="spotifyRefusedPanel"></div>
 ${shell2Mounted() ? spotifyUi2Markup() : ''}
 
         <details class="sp-details" id="spotifyPlayFold">
@@ -223,6 +226,7 @@ function refreshServiceStates() {
 // follow it.
 export function musicServicesFollowPick() {
   if (state.view !== 'spotify' || !$('msSpotify')) return;
+  if (shell2Mounted()) repaintAccounts();
   refreshServiceStates();
 }
 
@@ -231,14 +235,31 @@ function setSpotifyState(text) {
   if (el) el.textContent = text;
 }
 
+// showRefusal draws, under the Spotify section's lead, why Spotify refuses
+// the selected speaker's account on (STR), what still plays and how to ask
+// Spotify support (spotifyrefused.js refusalPanelHTML), unfolded and
+// whatever the speaker plays right now. ref null hides it. Rebuilt only when
+// the words change, so a reread does not reset a "Copied" on its button.
+function showRefusal(ref) {
+  const el = $('spotifyRefusedPanel');
+  if (!el) return;
+  const html = refusalPanelHTML(ref, t);
+  el.classList.toggle('hidden', !html);
+  if (el.dataset.sig === html) return;
+  el.dataset.sig = html;
+  el.innerHTML = html;
+  if (html) installRefusalSupport();
+}
+
 // spotifyStateFromRows names the selected speaker's Spotify login from the
 // preview's accounts list. null: the list is still being read.
 function spotifyStateFromRows(rows) {
   const box = state.currentBox;
-  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); return; }
+  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); showRefusal(null); return; }
   if (!rows) return;
   const row = rows.find((r) => r.host === box.host && (!r.port || !box.port || r.port === box.port)) || null;
   setSpotifyState(spotifyStateLine(row, box, t));
+  showRefusal(row && row.refused ? row.refusal : null);
   foldPlayFor(row, box);
 }
 
@@ -263,7 +284,7 @@ let spotifyStateGen = 0;
 async function refreshSpotifyState() {
   const box = state.currentBox;
   const mine = ++spotifyStateGen;
-  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); return; }
+  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); showRefusal(null); return; }
   const live = (state.boxes || []).find((x) => x && x.host === box.host && x.port === box.port);
   const offline = !!(live && live.offline);
   let reply = null;
@@ -273,6 +294,7 @@ async function refreshSpotifyState() {
   if (mine !== spotifyStateGen) return;
   const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '');
   setSpotifyState(spotifyStateLine(row, box, t));
+  showRefusal(refusalFromReply(reply));
   foldPlayFor(row, box);
 }
 
