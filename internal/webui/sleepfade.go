@@ -286,6 +286,12 @@ func (s *Server) restoreAfterSleepFade(targets []*sleepFadeTarget, fired bool) {
 				if err := s.sleepSetLevel(ctx, t.host, t.start); err != nil {
 					s.logger.Warn("sleep timer: could not put the level back", "speaker", t.name, "err", err)
 				} else {
+					// Put back into a sleeping speaker, which sends no frame
+					// for it (and the fade's hold would keep one out): it is
+					// the level the next wake of STR's own brings back.
+					if t.self {
+						s.noteLevelWritten(t.start)
+					}
 					s.logger.Info("sleep timer: level put back after the fade-out", "speaker", t.name, "level", t.start)
 				}
 			}
