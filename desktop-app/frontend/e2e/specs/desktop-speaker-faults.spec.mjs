@@ -6,6 +6,10 @@
 // Overview, and in the classic layout the speaker issue banner. No buttons;
 // the sentence says what to try.
 //
+// The second, group-audio-lost (#2300), is a speaker in a group that keeps
+// losing the group's sound: a notice in the warn colour, since the group
+// plays on.
+//
 // The garden roster speaker carries the fault (scenario banners.speakerFault).
 //
 //   E2E_PORT=4186 npx playwright test specs/desktop-speaker-faults.spec.mjs
@@ -116,5 +120,90 @@ test.describe('German', () => {
     const note = listCard(page, GARDEN.host).locator('.spl-attn');
     await expect(note).toContainText(`Prüf den Akku von ${GARDEN.friendlyName}.`);
     await expect(note).toContainText('Probier Bluetooth von deinem Handy aus');
+  });
+});
+
+// The second fault (#2300): a speaker in a group that keeps losing the sound
+// its group's main speaker sends it, typically because the two hang on
+// different Wi-Fi access points. The group plays on, so a notice in the warn
+// colour, not an error. The garden roster speaker reports it here.
+const GROUP_TITLE = `${GARDEN.friendlyName} keeps losing the group's sound.`;
+const GROUP_TEXT = 'The music reaches it from the group\'s main speaker over your network, and that path keeps breaking. '
+  + 'This often happens when the two speakers are connected to different Wi-Fi access points (mesh or repeater): put them on the same one.';
+const withCodes = (codes) => ({ banners: { speakerFault: true }, boxPatches: { garden: { speakerFaults: codes } } });
+
+test.describe('UI 2.0, a speaker that keeps losing the group\'s sound', () => {
+  test.use({ ui2: true, fakeClock: true, scenario: withCodes('group-audio-lost') });
+
+  test('a notice, not an error, on the row, the card and the Overview', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await page.addStyleTag({ content: KILL_ANIM });
+
+    const row = page.locator(`#ui2SpkLists .ui2-spk-row:has(.ui2-spk-pick[data-host="${GARDEN.host}"])`);
+    await expect(row.locator('.ui2-spk-attn')).toHaveText('Needs attention');
+    await expect(page.locator('#ui2SpkLists .ui2-spk-attn')).toHaveCount(1);
+    await shot(row, 'speaker-fault-group-audio-row.png');
+
+    await nav(page, 'speakers').click();
+    const note = listCard(page, GARDEN.host).locator('.spl-attn');
+    await expect(note).toBeVisible();
+    await expect(note).toHaveClass(/spl-attn--warn/);
+    await expect(note.locator('li[data-kind="fault"]')).toHaveCount(1);
+    await expect(note).toContainText(GROUP_TITLE);
+    await expect(note).toContainText(GROUP_TEXT);
+    await expect(note.locator('button')).toHaveCount(0);
+    await shot(listCard(page, GARDEN.host), 'speaker-fault-group-audio-list.png');
+
+    await page.locator(`#view-speakers .spl-open[data-host="${GARDEN.host}"]`).click();
+    const attn = page.getByRole('tabpanel', { name: 'Overview' }).locator('.sps-attn');
+    await expect(attn).toBeVisible();
+    await expect(attn).toContainText(GROUP_TITLE);
+    await expect(attn).toContainText(GROUP_TEXT);
+    await shot(attn, 'speaker-fault-group-audio-overview.png');
+  });
+});
+
+test.describe('UI 2.0, beside a battery that does not answer', () => {
+  test.use({ ui2: true, fakeClock: true, scenario: withCodes('group-audio-lost,battery-no-answer') });
+
+  test('both are said, and the battery makes it danger', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await nav(page, 'speakers').click();
+    const note = listCard(page, GARDEN.host).locator('.spl-attn');
+    await expect(note).toHaveClass(/spl-attn--danger/);
+    await expect(note.locator('li[data-kind="fault"]')).toHaveCount(2);
+    await expect(note).toContainText(GROUP_TITLE);
+    await expect(note).toContainText(TITLE);
+  });
+});
+
+test.describe('classic layout, a speaker that keeps losing the group\'s sound', () => {
+  test.use({ ui2: false, fakeClock: true, scenario: withCodes('group-audio-lost') });
+
+  test('the speaker issue banner says it with the usual cause', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await page.addStyleTag({ content: KILL_ANIM });
+    const banner = page.locator('#boxIssueBanner');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText(GROUP_TITLE);
+    await expect(banner).toContainText(GROUP_TEXT);
+    await shot(banner, 'speaker-fault-group-audio-classic.png');
+  });
+});
+
+test.describe('German, a speaker that keeps losing the group\'s sound', () => {
+  test.use({ ui2: true, fakeClock: true, appLocale: 'de', scenario: withCodes('group-audio-lost') });
+
+  test('says du, with real umlauts', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await nav(page, 'speakers').click();
+    const note = listCard(page, GARDEN.host).locator('.spl-attn');
+    await expect(note).toContainText(`${GARDEN.friendlyName} verliert immer wieder den Ton der Gruppe.`);
+    await expect(note).toContainText('über dein Netzwerk');
+    await expect(note).toContainText('Verbinde sie mit demselben.');
   });
 });

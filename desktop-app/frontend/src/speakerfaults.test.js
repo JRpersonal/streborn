@@ -55,7 +55,26 @@ describe('the words', () => {
       + 'if it stays silent too, the battery needs replacing.');
   });
 
+  it('a follower that keeps losing the group\'s sound is a notice that names the usual cause', () => {
+    expect(faultBlocking('group-audio-lost')).toBe(false);
+    expect(speakerFaultCodes(portable({ speakerFaults: 'group-audio-lost,battery-no-answer' })))
+      .toEqual(['group-audio-lost', 'battery-no-answer']);
+    setLocale('en');
+    const keys = faultText('group-audio-lost');
+    expect(t(keys.title, { name: 'Hi-fi' })).toBe('Hi-fi keeps losing the group\'s sound.');
+    expect(t(keys.text)).toBe('The music reaches it from the group\'s main speaker over your network, and that path '
+      + 'keeps breaking. This often happens when the two speakers are connected to different Wi-Fi access points '
+      + '(mesh or repeater): put them on the same one.');
+    // No cable advice: a Wireless Link Adapter has no network socket.
+    expect(t(keys.text)).not.toMatch(/cable|ethernet|LAN/i);
+  });
+
   it('German says du, with real umlauts', () => {
+    expect(de['speaker.faultGroupAudioTitle']).toBe('{{name}} verliert immer wieder den Ton der Gruppe.');
+    expect(de['speaker.faultGroupAudioText']).toContain('über dein Netzwerk');
+    expect(de['speaker.faultGroupAudioText']).toContain('reißt');
+    expect(de['speaker.faultGroupAudioText']).toContain('Verbinde sie');
+    expect(de['speaker.faultGroupAudioText']).not.toMatch(/ueber|reisst|Ihr |Sie mit/);
     expect(de['speaker.faultBatteryTitle']).toBe('Prüf den Akku von {{name}}.');
     expect(de['speaker.faultBatteryText']).toContain('deinem Handy');
     expect(de['speaker.faultBatteryText']).toContain('heißt');
@@ -70,9 +89,14 @@ describe('the words', () => {
       for (const [file, bundle] of Object.entries(BUNDLES)) {
         expect(bundle[def.title], `${file} ${def.title}`).toContain('{{name}}');
         expect(bundle[def.text], `${file} ${def.text}`).toBeTruthy();
-        expect(bundle[def.text], `${file} ${def.text}`).toContain('Bluetooth');
         expect(`${bundle[def.title]} ${bundle[def.text]}`, file).not.toMatch(/[–—]| - /);
       }
+    }
+    // What each one says to try, in every language: Bluetooth for the
+    // battery, the Wi-Fi access point for the group's sound.
+    for (const [file, bundle] of Object.entries(BUNDLES)) {
+      expect(bundle['speaker.faultBatteryText'], file).toContain('Bluetooth');
+      expect(bundle['speaker.faultGroupAudioText'], file).toMatch(/Wi-Fi|WLAN|wifi/);
     }
   });
 });

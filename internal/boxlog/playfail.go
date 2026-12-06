@@ -19,6 +19,10 @@ type PlayFailure struct {
 	// Message is the firmware's own words, for the log line that follows.
 	Message string
 	At      time.Time
+	// Backlog is set for a line read from the speaker's log as it stood when
+	// the reader started, not as it happened: a rule that counts failures
+	// over time must not count those as new.
+	Backlog bool
 }
 
 // PlayFailureHandler receives each one. It runs on the reader's goroutine, so
@@ -43,7 +47,7 @@ func (r *Reader) firePlayFailure(ev Event) {
 	if h == nil {
 		return
 	}
-	h(PlayFailure{Class: ev.Class, Message: ev.Message, At: ev.At})
+	h(PlayFailure{Class: ev.Class, Message: ev.Message, At: ev.At, Backlog: ev.Backlog})
 }
 
 // LastPresetRefusal reports when the firmware last logged that it refused a

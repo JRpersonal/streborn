@@ -1723,7 +1723,12 @@ func (a *agent) buildBoxLink() error {
 		}
 		return fetched
 	}
-	keyTrace.SetPlayFailureHandler(wsHandler.OnPlayFailure)
+	// The same failure feeds the group-audio fault: a follower that keeps
+	// losing its group's sound says so (#2300, webui/groupaudiofault.go).
+	keyTrace.SetPlayFailureHandler(func(ev boxlog.PlayFailure) {
+		wsHandler.OnPlayFailure(ev)
+		webuiSrv.NoteBoxPlayFailure(ev.Message, ev.Backlog)
+	})
 	// A library track the speaker dropped without a playback failure of its
 	// own was never tried: the speaker refused the push (#1634).
 	webuiSrv.SetBoxPlayFailureFn(func(d time.Duration) (bool, bool) {

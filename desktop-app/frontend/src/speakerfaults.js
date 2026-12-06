@@ -8,6 +8,10 @@
 // rule is certain (no single glitch ever does). The first: a Portable whose
 // battery no longer answers (2026-12-06, a Portable that played a station
 // with the display working and stayed silent; the owner searched for days).
+// The second: a speaker in a group that keeps losing the sound its group's
+// main speaker sends it (#2300, a follower on another mesh access point than
+// the main speaker). The group plays on, so that one is a notice, not an
+// error.
 //
 // A code this app does not know (a newer agent) is ignored: it is never
 // shown as raw text. No buttons: what the owner can do is in the sentence.
@@ -19,6 +23,11 @@ export const FAULTS = Object.freeze({
     title: 'speaker.faultBatteryTitle',
     text: 'speaker.faultBatteryText',
     blocking: true,
+  }),
+  'group-audio-lost': Object.freeze({
+    title: 'speaker.faultGroupAudioTitle',
+    text: 'speaker.faultGroupAudioText',
+    blocking: false,
   }),
 });
 

@@ -2137,6 +2137,8 @@
   "speaker.weakWifiDropoutBanner": "{{name}}：這個喇叭的 Wi-Fi 訊號很弱時，播放最近中斷過。訊號弱可能會造成斷斷續續。把喇叭移近路由器或訊號延伸器（或反過來），通常就會改善。",
   "speaker.faultBatteryTitle": "{{name}}：請檢查電池。",
   "speaker.faultBatteryText": "電池沒有回應。在 Portable 上，這通常表示電池已經老化，喇叭可能會在螢幕正常的情況下仍然沒有聲音。請用手機透過 Bluetooth 播放試試：如果還是沒有聲音，就需要更換電池。",
+  "speaker.faultGroupAudioTitle": "{{name}} 一直失去群組的聲音。",
+  "speaker.faultGroupAudioText": "音樂是透過你的網路從群組的主喇叭傳到它這裡，而這條路徑一直中斷。當兩台喇叭連到不同的 Wi-Fi 存取點（Mesh 或中繼器）時，常會發生這種情況：請把它們連到同一個存取點。",
   "speaker.badNameBanner": "{{name}}：喇叭名稱含有韌體無法處理的字元，因此 Spotify 和音樂資料庫無法在這台喇叭上播放。",
   "speaker.badNameHint": "將喇叭重新命名並重新啟動即可解決。這個按鈕會同時完成兩件事。",
   "speaker.badNameFixBtn": "修正名稱並重新啟動",

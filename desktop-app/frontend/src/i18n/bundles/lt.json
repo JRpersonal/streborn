@@ -2137,6 +2137,8 @@
   "speaker.weakWifiDropoutBanner": "{{name}}: neseniai atkūrimas nutrūko, kai šio garsiakalbio Wi-Fi signalas buvo silpnas. Silpnas signalas gali sukelti trūkinėjimą. Paprastai padeda pastatyti garsiakalbį arčiau maršruto parinktuvo ar kartotuvo (arba atvirkščiai).",
   "speaker.faultBatteryTitle": "{{name}}: patikrinkite akumuliatorių.",
   "speaker.faultBatteryText": "Akumuliatorius neatsako. Portable garsiakalbyje tai paprastai reiškia, kad akumuliatorius nusidėvėjo, ir garsiakalbis gali tylėti, nors ekranas veikia. Pabandykite Bluetooth iš savo telefono: jei ir tada tylu, akumuliatorių reikia pakeisti.",
+  "speaker.faultGroupAudioTitle": "{{name}} vis praranda grupės garsą.",
+  "speaker.faultGroupAudioText": "Muzika į jį ateina iš pagrindinio grupės garsiakalbio per jūsų tinklą, o šis kelias vis nutrūksta. Taip dažnai nutinka, kai abu garsiakalbiai prijungti prie skirtingų Wi-Fi prieigos taškų (mesh arba kartotuvo): prijunkite juos prie to paties.",
   "speaker.badNameBanner": "{{name}}: garsiakalbio pavadinime yra simbolis, kurio jo programinė įranga negali apdoroti, todėl Spotify ir muzikos biblioteka juo groti negali.",
   "speaker.badNameHint": "Pervadinus garsiakalbį ir jį paleidus iš naujo, tai sutvarkoma. Mygtukas atlieka abu veiksmus.",
   "speaker.badNameFixBtn": "Pataisyti pavadinimą ir paleisti iš naujo",
