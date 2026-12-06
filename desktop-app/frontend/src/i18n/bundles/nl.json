@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "Nu ingesteld",
   "settingsView.langHelp": "Wordt getoond op het display van de speaker en gebruikt voor de gesproken meldingen.",
   "settingsView.langSavedToast": "Taal ingesteld op {{v}}.",
+  "settingsView.langNotKept": "{{name}} zette zichzelf meteen terug op {{v}}. Sommige speakers, zoals de Wave SoundTouch, houden hun eigen taal en negeren deze instelling.",
   "settingsView.langUnknown": "onbekend",
   "settingsView.langNoValue": "niet ingesteld",
   "settingsView.langUnreachable": "nog niet doorgegeven",

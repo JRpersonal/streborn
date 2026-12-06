@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "المضبوطة حاليًا",
   "settingsView.langHelp": "تظهر على شاشة السمّاعة وفي إرشاداتها الصوتية.",
   "settingsView.langSavedToast": "ضُبطت اللغة على {{v}}.",
+  "settingsView.langNotKept": "عاد {{name}} فورًا إلى {{v}}. بعض السماعات، مثل Wave SoundTouch، تحتفظ بلغتها الخاصة وتتجاهل هذا الإعداد.",
   "settingsView.langUnknown": "غير معروفة",
   "settingsView.langNoValue": "غير مضبوطة",
   "settingsView.langUnreachable": "لم يتم الإبلاغ بعد",

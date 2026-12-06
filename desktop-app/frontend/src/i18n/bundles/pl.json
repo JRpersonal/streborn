@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "Obecnie ustawiony",
   "settingsView.langHelp": "Wyświetlany na ekranie głośnika i używany w jego komunikatach głosowych.",
   "settingsView.langSavedToast": "Język ustawiony na {{v}}.",
+  "settingsView.langNotKept": "{{name}} od razu wrócił do języka {{v}}. Niektóre głośniki, na przykład Wave SoundTouch, zachowują własny język i pomijają to ustawienie.",
   "settingsView.langUnknown": "nieznany",
   "settingsView.langNoValue": "nie ustawiono",
   "settingsView.langUnreachable": "jeszcze nie zgłoszono",

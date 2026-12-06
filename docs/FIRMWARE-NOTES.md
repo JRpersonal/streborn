@@ -379,6 +379,22 @@ SD card as read-only. Do not re-exec `run-override.sh` while it is
 already running: it collides with the Bose service manager and leaves the
 speaker in a bad state.
 
+## The Wave SoundTouch keeps English whatever `/language` says
+
+`POST /language` on a Wave SoundTouch answers 200 and broadcasts
+`languageUpdated` with the new value, then a second `languageUpdated`
+with 3 (English) 26 to 183 ms later. Two independent field bundles
+(2026-07-25 and 2026-12-06, the latter seven German saves in four
+minutes) show the same pattern, and the agent logs it as "sysLanguage
+overwritten right after a change". The marge trail is silent in that
+window and the Wave's own setup menu has no language item, so the
+second write comes from the firmware itself. Retrying does not help.
+
+What STR does about it: Speaker settings reads the language back once,
+a second after the save, and says plainly when the speaker went back,
+instead of a success toast over a value the speaker no longer holds
+(`desktop-app/frontend/src/boxlanguage.js`).
+
 ## A Bose "factory reset" does not remove STR
 
 The on-device factory reset (and the Bose app's reset) clears only what

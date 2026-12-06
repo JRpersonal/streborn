@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "Зараз встановлено",
   "settingsView.langHelp": "Мова на дисплеї колонки та в її голосових підказках.",
   "settingsView.langSavedToast": "Мову встановлено на {{v}}.",
+  "settingsView.langNotKept": "{{name}} одразу повернувся до мови {{v}}. Деякі колонки, як-от Wave SoundTouch, зберігають власну мову й ігнорують це налаштування.",
   "settingsView.langUnknown": "невідомо",
   "settingsView.langNoValue": "не встановлено",
   "settingsView.langUnreachable": "ще не повідомлено",

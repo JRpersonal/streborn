@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "Pašlaik iestatīts",
   "settingsView.langHelp": "Tiek rādīta skaļruņa displejā un izmantota tā balss paziņojumos.",
   "settingsView.langSavedToast": "Valoda iestatīta uz {{v}}.",
+  "settingsView.langNotKept": "{{name}} uzreiz atgriezās pie {{v}}. Daži skaļruņi, piemēram, Wave SoundTouch, patur savu valodu un neņem vērā šo iestatījumu.",
   "settingsView.langUnknown": "nezināms",
   "settingsView.langNoValue": "nav iestatīts",
   "settingsView.langUnreachable": "vēl nav paziņots",

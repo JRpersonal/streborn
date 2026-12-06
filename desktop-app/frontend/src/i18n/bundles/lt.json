@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "Dabar nustatyta",
   "settingsView.langHelp": "Rodoma garsiakalbio ekrane ir naudojama jo balso pranešimuose.",
   "settingsView.langSavedToast": "Kalba nustatyta į {{v}}.",
+  "settingsView.langNotKept": "{{name}} iš karto vėl grįžo į {{v}}. Kai kurie garsiakalbiai, pavyzdžiui, Wave SoundTouch, išlaiko savo kalbą ir nepaiso šio nustatymo.",
   "settingsView.langUnknown": "nežinoma",
   "settingsView.langNoValue": "nenustatyta",
   "settingsView.langUnreachable": "dar nepranešta",
