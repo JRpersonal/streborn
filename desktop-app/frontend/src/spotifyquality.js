@@ -6,6 +6,8 @@
 // where the setting lives. Kept free of DOM and API calls so it can be tested
 // on its own; views/spotify.js renders it.
 
+import { labelOf } from './boxes.js';
+
 // The agent's reason codes (internal/spotify/quality.go) mapped to i18n keys.
 const REASON_KEYS = {
   'chosen': 'spotify.qualityReasonChosen',
@@ -71,11 +73,11 @@ export function qualityUnits(boxes, pairFor) {
     if (!b) continue;
     const p = typeof pairFor === 'function' ? pairFor(b) : null;
     if (!p || !p.masterHost || !hosts.has(p.masterHost)) {
-      out.push({ box: b, name: b.name || b.host });
+      out.push({ box: b, name: labelOf(b) });
       continue;
     }
     if (p.masterHost !== b.host) continue;
-    out.push({ box: b, name: p.name || b.name || b.host });
+    out.push({ box: b, name: p.name || labelOf(b) });
   }
   return out;
 }

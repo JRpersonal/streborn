@@ -32,6 +32,7 @@ import {
 } from '../deezer.js';
 import { agentErrorText } from '../usservices.js';
 import { confirmFor } from './settings/shared.js';
+import { labelOf } from '../boxes.js';
 import { deezerStateLine } from './musicservices.js';
 
 // gen drops an answer for a speaker that is no longer the selected one, and
@@ -71,8 +72,26 @@ function setStateLine(text) {
   if (el) el.textContent = text;
 }
 
-function speakerName(box) {
-  return (box && (box.name || box.friendlyName || box.host)) || '';
+// speakerName is the speaker as the rest of the app names it (boxes.js
+// labelOf), its own name first. It read the agent name first, which is
+// "str-<ip>" on most speakers, so the card said "Speaker: str-192.0.2.21"
+// where the sidebar said "Kitchen".
+export function speakerName(box) {
+  return labelOf(box);
+}
+
+// homeNames names the home's speakers in the Deezer list the way the app
+// does: this speaker by its label, another one by the label of the speaker
+// at its address (a row's id), when the app knows it. The agent's own name
+// for a row stays where the app knows none.
+export function homeNames(hh, box, boxes) {
+  if (!hh || !Array.isArray(hh.rows)) return hh;
+  const rows = hh.rows.map((r) => {
+    const known = r.self ? box : (boxes || []).find((b) => b && b.host && b.host === r.id);
+    const name = known ? labelOf(known) : '';
+    return name ? { ...r, name } : r;
+  });
+  return { ...hh, rows };
 }
 
 // renderDeezerCard reads the selected speaker's Deezer state and draws the
@@ -123,7 +142,7 @@ async function renderDeezerHome(box, mine) {
   if (mine !== gen) return;
   const el = $('deezerHome');
   if (!el) return;
-  const hh = deezerHousehold(raw);
+  const hh = homeNames(deezerHousehold(raw), box, state.boxes);
   el.innerHTML = deezerHomeHTML(hh, t, (iso) => deezerKeptDate(iso, getLocale()));
   wireHome(box);
 }

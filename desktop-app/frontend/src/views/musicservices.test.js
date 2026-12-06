@@ -12,6 +12,8 @@ import {
   MUSIC_SERVICES, SIRIUSXM_VOTE_URL, deezerStateLine, noSpeakerLine, spotifyPlayOpen, spotifyStateLine, usSectionOpen, usStateLine,
 } from './musicservices.js';
 import { deezerView } from '../deezer.js';
+import { qualityUnits } from '../spotifyquality.js';
+import { accountRow } from './spotifyui2model.js';
 
 vi.mock('../api.js', () => ({
   DeezerStatus: vi.fn(), DeezerRecheck: vi.fn(), UnlinkMusicService: vi.fn(),
@@ -21,7 +23,7 @@ vi.mock('../api.js', () => ({
 }));
 vi.mock('./settings/shared.js', () => ({ confirmFor: vi.fn() }));
 
-const { deezerCardMarkup } = await import('./deezercard.js');
+const { deezerCardMarkup, homeNames, speakerName } = await import('./deezercard.js');
 const { usServicesCardMarkup } = await import('./usservicescard.js');
 
 setLocale('en');
@@ -238,5 +240,30 @@ describe('the heading lines name the speaker as the rest of the app does', () =>
   it('falls back to the agent name and then the address', () => {
     expect(spotifyStateLine({ state: 'none' }, { ...box, friendlyName: '' }, tr)).toContain('str-192.0.2.35');
     expect(spotifyStateLine({ state: 'none' }, { host: '192.0.2.9', kind: 'STR' }, tr)).toContain('192.0.2.9');
+  });
+});
+
+// Jens, 2026-12-06: the Deezer card said "Lautsprecher: str-192.168.178.21".
+// The agent name is "str-<ip>" on most speakers; every name on the page is
+// the one the rest of the app shows (boxes.js labelOf).
+describe('the page names a speaker by its own name, never str-<ip>', () => {
+  const box = { host: '192.0.2.21', port: 8888, kind: 'STR', name: 'str-192.0.2.21', friendlyName: 'Kitchen' };
+
+  it('the Deezer card', () => {
+    expect(speakerName(box)).toBe('Kitchen');
+    expect(t('deezer.speaker', { name: speakerName(box) })).not.toContain('str-');
+    expect(speakerName({ host: '192.0.2.9' })).toBe('192.0.2.9');
+  });
+
+  it('the Deezer list of the home\'s speakers, where the app knows the speaker', () => {
+    const hh = { rows: [{ id: '', name: 'str-192.0.2.21', self: true }, { id: '192.0.2.22', name: 'str-192.0.2.22' }, { id: '192.0.2.99', name: 'Garage' }], canCopy: 0 };
+    const boxes = [box, { host: '192.0.2.22', port: 8888, name: 'str-192.0.2.22', friendlyName: 'Bedroom' }];
+    expect(homeNames(hh, box, boxes).rows.map((r) => r.name)).toEqual(['Kitchen', 'Bedroom', 'Garage']);
+    expect(homeNames(null, box, boxes)).toBeNull();
+  });
+
+  it('the Spotify accounts list and the quality rows', () => {
+    expect(accountRow(box, null, {}, '').name).toBe('Kitchen');
+    expect(qualityUnits([box], () => null)[0].name).toBe('Kitchen');
   });
 });
