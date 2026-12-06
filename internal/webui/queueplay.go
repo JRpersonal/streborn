@@ -176,10 +176,22 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 // The hardware key and the app's recall of the same key both ask here, so the
 // two start the folder the same way. The app's recall used to start every
 // folder with repeat off, whatever the owner had chosen (#1765).
+//
+// Repeat-one is the exception. A key never stores repeat for a folder, but the
+// sticky mode carried a Repeat-one chosen in the Library onto every folder key,
+// so a key holding a whole folder (93 albums, in the report) played its first
+// song over and over and looked as if the key had been saved with Repeat-one
+// (#2269). Repeating one song is a choice about the song that plays, not about
+// a folder on a key, so a key with more than one track starts with repeat off
+// instead; Repeat-all and shuffle still carry over. A one-track key keeps it,
+// where it means the same as Repeat-all.
 func (s *Server) folderKeyPlayMode(p presets.Preset) (shuffle bool, rep repeatMode) {
 	shuffle, rep = p.Shuffle, repeatOff
 	if ps, pr, ok := s.loadPlayMode(); ok {
 		shuffle, rep = ps, pr
+	}
+	if rep == repeatOne && len(p.Items) > 1 {
+		rep = repeatOff
 	}
 	return shuffle, rep
 }

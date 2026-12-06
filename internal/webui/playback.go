@@ -1170,7 +1170,16 @@ func (s *Server) recentNoteQueueCard(card recentCardCtx, mime string, durationSe
 	s.recentMu.Lock()
 	s.recentQueueCard = recentCardCtx{key: card.key, recentKey: card.recentKey, name: card.name, art: card.art, url: card.url, mime: mime, durationSec: durationSec}
 	s.recentMu.Unlock()
-	s.recentNoteLibraryCard(card.rowKey(), card.name, card.art, card.url, mime, durationSec)
+	if s.recent == nil || card.rowKey() == "" {
+		return
+	}
+	if durationSec < 0 {
+		durationSec = 0
+	}
+	// The same folder started the other way in (from the Library, or from a
+	// key that holds it) is the same card (#2315).
+	s.recent.AddSameAs(recent.Entry{Source: "upnp", CardKey: card.rowKey(), CardName: card.name, CardArt: card.art, CardURL: card.url, Mime: mime, DurationSec: durationSec},
+		s.sameFolderCard(card.rowKey()))
 }
 
 // rowKey is the Recently-played card this context files its rows under.
