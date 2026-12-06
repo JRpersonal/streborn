@@ -299,6 +299,55 @@ func slotFolderTag(p presets.Preset) string {
 	return fmt.Sprintf("%08x", h.Sum32())
 }
 
+// folderTag is slotFolderTag for a media-server folder: the tag a key that
+// holds this folder files its Recently-played rows under.
+func folderTag(udn, container string) string {
+	return slotFolderTag(presets.Preset{Folder: &presets.FolderRef{ServerUDN: udn, ContainerID: container}})
+}
+
+// recentFolderTag names the media-server folder a Recently-played folder card
+// stands for, as a folder tag: the tag of a key-started card
+// ("queue:slot:N:<tag>"), or the tag of the folder a Library card
+// ("queue:<server>:<folder>", or the phone's older "folder:" form) names.
+// "" for anything else, also for the bare "queue:slot:N".
+func (s *Server) recentFolderTag(key string) string {
+	if _, tag, ok := slotFolderCardSlot(key); ok {
+		return tag
+	}
+	key, ok := canonicalFolderCardKey(key)
+	if !ok || !strings.HasPrefix(key, queueCardKeyPrefix) {
+		return ""
+	}
+	udn, container, ok := s.splitQueueCardKey(key)
+	if !ok {
+		return ""
+	}
+	return folderTag(udn, container)
+}
+
+// sameFolderCard reports which other Recently-played card keys name the same
+// folder as key: a folder played from the Library and then from the key that
+// holds it, or the other way round, is one card, not two in a row (#2315).
+// Two key cards never match each other: a key saved before keys kept their
+// folder is tagged by its name, and two keys of the same name need not hold
+// the same folder. nil when key names no folder.
+func (s *Server) sameFolderCard(key string) func(string) bool {
+	tag := s.recentFolderTag(key)
+	if tag == "" {
+		return nil
+	}
+	_, _, keyIsSlot := slotFolderCardSlot(key)
+	return func(other string) bool {
+		if other == key {
+			return false
+		}
+		if _, _, otherIsSlot := slotFolderCardSlot(other); keyIsSlot && otherIsSlot {
+			return false
+		}
+		return s.recentFolderTag(other) == tag
+	}
+}
+
 // slotStillHoldsFolder reports whether the key a card was played from still
 // holds that folder: a folder preset under the card's name, and with the
 // card's folder tag when the card carries one. A key given something else

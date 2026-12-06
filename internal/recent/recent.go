@@ -192,7 +192,22 @@ func collapse(in []Entry) []Entry {
 // It never writes to NAND synchronously; it only marks dirty and arms the
 // debounce timer (see flushDelay). Safe to call from the WebSocket reader / the
 // ICY title callback: it does not block on I/O.
-func (s *Store) Add(e Entry) {
+func (s *Store) Add(e Entry) { s.AddSameAs(e, nil) }
+
+// AddSameAs is Add for a card that other card keys can name as well. same
+// reports whether a stored key stands for the same thing as e.CardKey; nil
+// means only e.CardKey itself does.
+//
+// A music-library folder is the case: started from the Library its card is
+// "queue:<server>:<folder>", started from a key that holds it the card is
+// "queue:slot:N:<tag>". Play the folder, then press its key, and the list
+// showed the same folder twice in a row, a minute apart, while a Spotify
+// playlist started both ways is one card because both ways share its URI
+// (#2315). With same, the newest session of the folder takes over the older
+// one's rows under its own key when it follows straight on, and any older
+// session of it further back is dropped, the same one-card rule a station
+// follows.
+func (s *Store) AddSameAs(e Entry, same func(key string) bool) {
 	if e.CardKey == "" || e.Source == "" {
 		return // nothing identifiable to group on; ignore transient/blank states
 	}
@@ -204,6 +219,10 @@ func (s *Store) Add(e Entry) {
 
 	if n := len(s.data); n > 0 {
 		last := &s.data[n-1]
+		if last.CardKey != e.CardKey && last.Source == e.Source && same != nil && same(last.CardKey) {
+			s.rekeyLastRunLocked(e, same)
+			last = &s.data[len(s.data)-1]
+		}
 		// A row only folds into the newest one when both the card AND its
 		// source match. The same key under another source is a new session
 		// that replaces the old one: a Spotify playlist once filed as "radio"
@@ -264,6 +283,9 @@ func (s *Store) Add(e Entry) {
 			// A new session starts. Drop the station's older session so it is
 			// listed once; those track rows belonged to the older listening.
 			s.dropKeyLocked(e.CardKey)
+			if same != nil {
+				s.dropMatchingLocked(same)
+			}
 		}
 	}
 
@@ -288,6 +310,53 @@ func (s *Store) dropKeyLocked(key string) int {
 		s.data = kept
 	}
 	return removed
+}
+
+// rekeyLastRunLocked files the newest run of rows, which names the same card
+// as e under another key, under e's key, and gives it e's card fields where e
+// has them: the newer way in is what a replay of the card now takes. An older
+// session of the same card further back goes, so the card stays one run.
+// Caller must hold s.mu and have checked that the ring is not empty.
+func (s *Store) rekeyLastRunLocked(e Entry, same func(key string) bool) {
+	old := s.data[len(s.data)-1].CardKey
+	start := len(s.data) - 1
+	for start > 0 && s.data[start-1].CardKey == old {
+		start--
+	}
+	run := append([]Entry(nil), s.data[start:]...)
+	s.data = s.data[:start]
+	s.dropKeyLocked(e.CardKey)
+	s.dropMatchingLocked(same)
+	s.data = append(s.data, run...)
+	for i := len(s.data) - len(run); i < len(s.data); i++ {
+		r := &s.data[i]
+		r.CardKey = e.CardKey
+		if e.CardName != "" {
+			r.CardName = e.CardName
+		}
+		if e.CardArt != "" {
+			r.CardArt = e.CardArt
+		}
+		if e.CardURL != "" {
+			r.CardURL = e.CardURL
+			r.Mime = e.Mime
+			r.DurationSec = e.DurationSec
+		}
+	}
+}
+
+// dropMatchingLocked removes every entry whose CardKey same reports as the
+// same card. Caller must hold s.mu; it does not mark dirty, the caller does.
+func (s *Store) dropMatchingLocked(same func(key string) bool) {
+	kept := make([]Entry, 0, len(s.data))
+	for _, e := range s.data {
+		if !same(e.CardKey) {
+			kept = append(kept, e)
+		}
+	}
+	if len(kept) != len(s.data) {
+		s.data = kept
+	}
 }
 
 // markDirtyLocked flags the ring as needing a write and arms a single debounce
