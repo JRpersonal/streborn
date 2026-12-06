@@ -354,10 +354,14 @@ func (s *Server) handleBoxVolume(w http.ResponseWriter, r *http.Request) {
 	// The slider is a person's hand all the same: right after a station
 	// started it corrects that station's level (stationvolume.go).
 	s.noteStationVolumeUser(r, req.Value)
-	if err := c.SetVolume(ctx, req.Value); err != nil {
+	if err := s.writeOwnLevel(ctx, req.Value); err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
+	// The level asked for here is the one the speaker is meant to play at,
+	// also when it was set while the speaker sleeps: it is what a later wake
+	// of STR's own puts back (noteLevelWritten).
+	s.noteLevelWritten(req.Value)
 	writeJSON(w, http.StatusOK, map[string]int{"value": req.Value})
 }
 

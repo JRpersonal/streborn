@@ -558,6 +558,12 @@ func (s *Server) ownVolume(ctx context.Context) (boxapi.Volume, error) {
 // setOwnLevel writes this speaker's level.
 func (s *Server) setOwnLevel(ctx context.Context, vol int) error {
 	s.noteOwnVolumeWrite(vol)
+	return s.writeOwnLevel(ctx, vol)
+}
+
+// writeOwnLevel is the bare write of setOwnLevel, for a caller that marked
+// the write as its own already (handleBoxVolume).
+func (s *Server) writeOwnLevel(ctx context.Context, vol int) error {
 	if s.ownLevelSetFn != nil {
 		return s.ownLevelSetFn(ctx, vol)
 	}

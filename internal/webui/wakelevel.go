@@ -25,7 +25,17 @@ import (
 //   - The level to put back is the last non-zero level the speaker reported
 //     while it was awake and STR was not holding it down (rememberedAwakeLevel,
 //     fed by NoteBoxVolumeLevel). Frames seen while STR mutes the speaker are
-//     never taken for it.
+//     never taken for it. A level written through STR's volume API (the app
+//     and phone page sliders, Home Assistant, a script) is taken for it as
+//     well, also while the speaker sleeps (noteLevelWritten): STR does not
+//     count on a volume frame from a sleeping speaker, and the level set
+//     before the wake is the one the listener wants back. Live on a Portable:
+//     set to 45 in standby after a fleet roll had left it elsewhere, a quiet
+//     wake for a group then put back the 15 remembered from before.
+//   - A non-zero read of the sleeping speaker is still not preferred over the
+//     remembered level: a sleeping speaker can report a level it does not
+//     play at (live ST10: read 5, resumed at 10), so the read cannot tell a
+//     level somebody set from one the firmware moved by itself.
 //   - Unknown that (the agent just started), the speaker's own power-on level
 //     is the next best: the first non-zero level frame during the wake, before
 //     STR's mute took it down. Then a non-zero level read while the speaker
@@ -47,7 +57,7 @@ import (
 // speaker played at. 0 in a field means unknown.
 type wakeLevelInputs struct {
 	// remembered is the last non-zero level the speaker reported while awake
-	// and not held by STR.
+	// and not held by STR, or that was written through STR's volume API.
 	remembered int
 	// standby is a non-zero level read from the speaker while it slept (its
 	// target level first). Weaker than the power-on level: a sleeping speaker
@@ -71,8 +81,9 @@ type wakeLevelInputs struct {
 const defaultWakeRestoreLevel = 15
 
 // rememberedAwakeLevel is the last non-zero level the speaker reported while
-// awake and not held down by STR, 0 when none was seen since the agent
-// started.
+// awake and not held down by STR, or that was written through STR's volume
+// API whatever the speaker's state (noteLevelWritten), 0 when none was seen
+// since the agent started.
 func (s *Server) rememberedAwakeLevel() int {
 	l := &s.newPlayLevel
 	l.mu.Lock()
@@ -95,6 +106,18 @@ func (s *Server) noteAwakeLevel(level int) {
 	l.last = level
 	l.lastAt = time.Now()
 	l.mu.Unlock()
+}
+
+// noteLevelWritten records a level written through STR's volume API
+// (handleBoxVolume) as the level the speaker plays at, in standby as much as
+// awake. Awake, the speaker's volume frame records it anyway; asleep, no frame
+// is to be counted on, and the level remembered from before standby used to
+// win over the one set since. It is recorded even while STR holds the level for a wake: it is
+// a level somebody asked for, never STR's mute, and the wake's restore leaves
+// a level set meanwhile in place (restoreWokenLevel) and records it the same
+// way. A 0 is not recorded (noteAwakeLevel).
+func (s *Server) noteLevelWritten(level int) {
+	s.noteAwakeLevel(level)
 }
 
 // wakeLevelInputsNow gathers what is known about the speaker's level just
