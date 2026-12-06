@@ -72,9 +72,12 @@ test('"More controls" is a small icon button that keeps its words as name and to
 
 // A fleet with German names: the speaker you control plays (its row has the
 // playing mark, the Wi-Fi symbol and the Play/Pause that shows on hover),
-// the others are idle with their "+". Short names stay on one line, a long
-// one wraps onto two before it is cut (#2280), at the app's default window
-// and at the smallest one.
+// the others are idle with their "+". A name wraps only when it is wider
+// than the room beside the marks, a long one onto two lines before it is cut
+// (#2280), at the app's default window and at the smallest one. Fonts differ
+// per system (CI's Linux font is wider than Windows'), so the rule is
+// checked against each name's own width; on Windows, where the report came
+// from, the four short names must stay on one line.
 const wifi = (wifiSignal, name) => ({ wifiSignal, wifiLink: 'wifi', name, friendlyName: name });
 const LONG_DE = 'Wohnzimmer oben neben dem großen Bücherregal';
 const GERMAN = {
@@ -105,12 +108,25 @@ for (const [w, h] of [[1240, 740], [1000, 600]]) {
         await expect(page.locator('#ui2SpkLists .ui2-spk-row.is-current .ui2-spk-tp')).toHaveCount(1);
         const geo = await texts.evaluateAll((els) => els.map((el) => {
           const line = parseFloat(getComputedStyle(el).lineHeight) || 20;
-          return { name: el.textContent, lines: Math.round(el.getBoundingClientRect().height / line) };
+          const name = el.closest('.ui2-spk-name');
+          const playing = name.querySelector('.ui2-spk-playing');
+          const sym = name.querySelector('.ui2-spk-wifi');
+          // The name's own width on one line, and the room the row leaves it.
+          const probe = el.cloneNode(true);
+          probe.style.cssText = 'position:absolute;display:inline;white-space:nowrap;visibility:hidden';
+          name.appendChild(probe);
+          const natural = probe.getBoundingClientRect().width;
+          probe.remove();
+          const room = name.getBoundingClientRect().right - el.getBoundingClientRect().left
+            - (sym ? sym.getBoundingClientRect().width : 0)
+            - (playing ? playing.getBoundingClientRect().width + parseFloat(getComputedStyle(playing).marginInlineStart) : 0);
+          return { name: el.textContent, lines: Math.round(el.getBoundingClientRect().height / line), natural, room };
         }));
         const msg = JSON.stringify(geo);
         for (const name of SHORT_DE) {
           const g = geo.find((x) => x.name === name);
-          expect(g && g.lines, `${name} wraps: ${msg}`).toBe(1);
+          if (g.natural <= g.room - 0.5) expect(g.lines, `${name} wraps although it fits: ${msg}`).toBe(1);
+          if (process.platform === 'win32') expect(g.lines, `${name} wraps: ${msg}`).toBe(1);
         }
         expect(geo.find((x) => x.name === LONG_DE).lines, msg).toBe(2);
         if (process.env.E2E_SHOTS && w === 1240) {
