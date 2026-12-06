@@ -1,4 +1,4 @@
-// UI 2.0 sidebar, a group edit that did not show what it did (Jens,
+// UI 2.0 sidebar, two group edits that did not show what they did (Jens,
 // 2026-12-06):
 //  - "+" on a speaker gave no sign that the speaker was joining, so a second
 //    click looked like the thing to do. Inside the 600 ms coalesce window that
@@ -6,6 +6,9 @@
 //    raced the first one. Now the "+" turns into a spinner, the row says
 //    "Joining the group..." until the speakers report it, and further clicks
 //    send nothing.
+//  - a fixed group made from a group that already played kept its frame but
+//    never got the "Fixed group" line: the repaint signature did not carry the
+//    flag, so the poll that brought `permanent` changed nothing on screen.
 //
 //   E2E_PORT=4188 npx playwright test specs/desktop-ui2-group-edit-feedback.spec.mjs --project=desktop
 
@@ -16,6 +19,7 @@ import { en } from '../helpers/i18n.mjs';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
+const DR = ROSTER.dining;
 
 const zoneOf = (...boxes) => ({
   master: boxes[0].deviceID,
@@ -122,6 +126,64 @@ test.describe('UI 2.0 sidebar: "+" while the speaker joins', () => {
       await expect(spin).toBeVisible();
       expect(await spin.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
       await expect(row(page, BR.host).locator('.ui2-spk-busy')).toHaveText(en('ui2.side.joining'));
+    });
+  });
+});
+
+test.describe('UI 2.0 sidebar: a group made fixed', () => {
+  const GROUP = zoneOf(LR, DR);
+
+  test.describe('from a group that already plays', () => {
+    test.use({
+      ui2: true,
+      scenario: {
+        boxes: ['livingRoom', 'bedroom', 'dining'],
+        playing: { livingRoom: 'PLAY_STATE', dining: 'PLAY_STATE' },
+        zones: { livingRoom: GROUP, dining: GROUP },
+      },
+    });
+
+    test('3. the frame says "Fixed group" as soon as the main speaker reports it', async ({ app, mock }) => {
+      const { page } = app;
+      await expect(pinned(page)).toHaveClass(/\bis-group\b/, { timeout: 15_000 });
+      await expect(pinned(page).locator('.ui2-spk-row')).toHaveCount(2);
+      await expect(pinned(page).locator('.ui2-spk-fixed')).toHaveCount(0);
+
+      // Speakers > Groups: the same two speakers, kept permanently.
+      await page.locator('#ui2Tabs .ui2-nav-item[data-view="speakers"]').click();
+      await page.locator('#ui2SpkSubnav .spa-sub[data-route="groups"]').click();
+      await expect(page.locator('#view-multiroom > .ui2-grp')).toBeVisible();
+      await expect(page.locator('#zonePermanent')).toBeChecked();
+      await expect(page.locator(`#ui2GrpFixedEditor .zone-card.master[data-id="${LR.deviceID}"]`)).toBeVisible();
+      const include = page.getByRole('button', { name: `Include ${DR.friendlyName}` });
+      if ((await include.getAttribute('aria-pressed')) !== 'true') await include.click();
+      await expect(include).toHaveAttribute('aria-pressed', 'true');
+      await page.locator('#zoneCreate').click();
+      await mock.expectCalled('FormZone', { pred: (c) => c.args[0] === LR.host && c.args[2].permanent === true, times: 1 });
+
+      // The main speaker now reports the same members, as a fixed group.
+      await setZone(page, LR.host, { ...GROUP, permanent: true });
+      const fixed = pinned(page).locator('.ui2-spk-fixed');
+      await expect(fixed).toHaveText(en('ui2.speakers.groups.pillFixed'), { timeout: 15_000 });
+      await expect(pinned(page)).toHaveClass(/\bis-fixed\b/);
+      await shot(page, 'ui2-sidebar-fixed-group-created');
+    });
+  });
+
+  test.describe('after a restart', () => {
+    test.use({
+      ui2: true,
+      scenario: {
+        boxes: ['livingRoom', 'bedroom', 'dining'],
+        playing: { livingRoom: 'PLAY_STATE', dining: 'PLAY_STATE' },
+        zones: { livingRoom: { ...GROUP, permanent: true }, dining: GROUP },
+      },
+    });
+
+    test('4. a fixed group says so from the first paint with its zone', async ({ app }) => {
+      const { page } = app;
+      await expect(pinned(page).locator('.ui2-spk-fixed')).toHaveText(en('ui2.speakers.groups.pillFixed'), { timeout: 15_000 });
+      await expect(pinned(page).locator('.ui2-spk-row')).toHaveCount(2);
     });
   });
 });

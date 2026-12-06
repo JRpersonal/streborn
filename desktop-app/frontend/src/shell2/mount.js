@@ -29,7 +29,7 @@ import { navEntryFor, navStep } from './nav.js';
 import { goSourceLabelKey, goSourceTarget } from './gotosource.js';
 import { wirePopover } from './popover.js';
 import { transportGlyph, transportLabel } from './transport.js';
-import { rovingIndex, sidebarHTML, sidebarModel } from './speakers.js';
+import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sessionplay.js';
 import { Pause, Resume } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
@@ -1278,12 +1278,7 @@ function paintSpeakers(force) {
   const findShown = syncSpeakerSearch(searchShown(full));
   const model = filterSidebarModel(full, findShown ? spkQuery : '', findTerms);
   lastFindSearch = model.search;
-  const sig = JSON.stringify({
-    pinned: model.pinned, others: model.others, head: model.headingKey,
-    alone: model.pairAlone, searching: model.searching, levels,
-    empty: model.emptyPhase, emptyError: model.emptyError, allOffline: model.allOffline, busy: stateSearchBusy(),
-    search: model.search,
-  });
+  const sig = sidebarSignature(model, { levels, busy: stateSearchBusy() });
   if (!force && sig === lastSpeakersSig) return;
   const lists = byId('ui2SpkLists');
   // Connect by address in the empty list holds what is being typed: no

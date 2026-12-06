@@ -2,7 +2,7 @@
 // group pinned, "+" and "-" exactly where the group edit would act.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { actionLabel, pairIconShown, rovingIndex, rowNameShown, sidebarHTML, sidebarModel, speakerRowLabel } from './speakers.js';
+import { actionLabel, pairIconShown, rovingIndex, rowNameShown, sidebarHTML, sidebarModel, sidebarSignature, speakerRowLabel } from './speakers.js';
 import { groupMemberBoxes, stereoPairsOf } from '../groups.js';
 import en from '../i18n/bundles/en.json';
 import { setLocale } from '../i18n/index.js';
@@ -350,6 +350,28 @@ describe('sidebar speaker markup', () => {
     // A failure note stands there instead of the words.
     const noted = sidebarHTML(model({ pending: new Set([I1.host]), notes: { [I1.host]: { tone: 'error', text: 'Nope' } } }));
     expect(noted).not.toContain('ui2-spk-busy');
+  });
+
+  // Jens, 2026-12-06: a group made fixed with the same speakers kept its frame
+  // and never got the "Fixed group" line. The repaint signature did not carry
+  // the flag, so the poll that brought `permanent` repainted nothing.
+  it('repaints when a group becomes a fixed one with the same rows', () => {
+    const temp = model();
+    const fixed = model({ zoneLive: { ...ZONES, MMM: { ...ZONES.MMM, permanent: true } } });
+    expect(temp.groupFixed).toBe(false);
+    expect(fixed.groupFixed).toBe(true);
+    // Same rows, same heading: only the group's own flag differs.
+    expect(JSON.stringify(fixed.pinned)).toBe(JSON.stringify(temp.pinned));
+    expect(fixed.headingKey).toBe(temp.headingKey);
+    expect(sidebarSignature(fixed)).not.toBe(sidebarSignature(temp));
+    expect(sidebarHTML(fixed)).toContain(`<li class="ui2-spk-fixed">${en['ui2.speakers.groups.pillFixed']}</li>`);
+    expect(sidebarHTML(temp)).not.toContain('ui2-spk-fixed');
+    // Every model field sidebarHTML reads is in the signature.
+    const base = sidebarSignature(temp);
+    for (const [k, v] of [['grouped', false], ['groupSize', 9], ['pairAlone', true], ['connectOpen', true], ['emptyPhase', 'none'], ['allOffline', true]]) {
+      expect(sidebarSignature({ ...temp, [k]: v }), k).not.toBe(base);
+    }
+    expect(sidebarSignature(temp, { levels: 'a' })).not.toBe(sidebarSignature(temp, { levels: 'b' }));
   });
 
   it('includes the state in every row name', () => {

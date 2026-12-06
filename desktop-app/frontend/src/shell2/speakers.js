@@ -328,6 +328,33 @@ export function sidebarModel(boxes, ctx = {}) {
   };
 }
 
+// sidebarSignature is what the sidebar would draw from a model, as one string:
+// mount.js repaints only when it changes, so it carries every field
+// sidebarHTML reads. It used to be written out in mount.js and missed the
+// group's own fields: a group that became a fixed one (its main speaker's zone
+// now reporting `permanent`) with the same rows drew the same signature, and
+// the frame never got its "Fixed group" line (Jens, 2026-12-06). extra holds
+// what the caller draws beside the list (the player's Levels, a busy search).
+export function sidebarSignature(model, extra = {}) {
+  const m = model || {};
+  return JSON.stringify({
+    pinned: m.pinned || [],
+    others: m.others || [],
+    head: m.headingKey || '',
+    grouped: !!m.grouped,
+    size: m.groupSize || 0,
+    fixed: !!m.groupFixed,
+    alone: !!m.pairAlone,
+    searching: !!m.searching,
+    empty: m.emptyPhase || '',
+    emptyError: m.emptyError || '',
+    allOffline: !!m.allOffline,
+    connectOpen: !!m.connectOpen,
+    search: m.search || null,
+    ...extra,
+  });
+}
+
 // pairIconShown reports whether a row draws the stereo pair's two halves left
 // of its name (speakericon.js draws one shape per model, two for a pair).
 export function pairIconShown(row) {
