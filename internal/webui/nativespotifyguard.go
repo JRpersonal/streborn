@@ -61,6 +61,9 @@ func (s *Server) NoteKeyPress(slot int) {
 	g.mu.Lock()
 	g.keyAt, g.slot, g.fixed = time.Now(), slot, false
 	g.mu.Unlock()
+	// A new press of the slot: its last background outcome is no longer
+	// news (keyoutcome.go).
+	s.clearKeyOutcome(slot)
 }
 
 // nativeRegrabOf reports whether a source edge is the Bose client grabbing

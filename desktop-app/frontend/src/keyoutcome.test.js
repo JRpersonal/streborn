@@ -1,0 +1,169 @@
+// What became of a Spotify key press that went on in the background
+// (keyoutcome.js, #2318): the agent's notes in /api/status become words close
+// to the key, an unknown code is never shown, and a note is shown once.
+import { describe, it, expect, beforeEach } from 'vitest';
+import { setLocale, t } from './i18n/index.js';
+import {
+  KEY_NOTE_MAX_AGE_SEC,
+  dismissKeyNote,
+  keyNoteSeenKey,
+  keyNoteText,
+  keyNotesFromStatus,
+  keyNotesToShow,
+  markKeyNotesShown,
+  seenAfterRestart,
+} from './keyoutcome.js';
+import de from './i18n/bundles/de.json';
+import en from './i18n/bundles/en.json';
+
+const BUNDLES = import.meta.glob('./i18n/bundles/*.json', { eager: true, import: 'default' });
+const KEYS = ['keyNote.noLogin', 'keyNote.notReachable', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused', 'keyNote.dismiss'];
+
+const note = (slot, code, extra = '') => `<strKeyNote slot="${slot}" code="${code}" id="17650${slot}" ageSec="14"${extra}/>`;
+const status = (...notes) => `<nowPlaying deviceID="device-id-here" source="UPNP"><playStatus>STOP_STATE</playStatus>${notes.join('')}</nowPlaying>`;
+
+beforeEach(() => setLocale('en'));
+
+describe('keyNotesFromStatus', () => {
+  it('reads every known note, by key, with the account name decoded', () => {
+    const xml = status(
+      note(12, 'account-refused-played-current', ' account="Grace &#34;G&#34; &amp; co"'),
+      note(3, 'no-login'),
+      note(4, 'not-reachable'),
+      note(5, 'spotify-refused'),
+    );
+    const got = keyNotesFromStatus(xml);
+    expect(got.map((n) => [n.slot, n.code])).toEqual([
+      [3, 'no-login'], [4, 'not-reachable'], [5, 'spotify-refused'], [12, 'account-refused-played-current'],
+    ]);
+    expect(got[3].account).toBe('Grace "G" & co');
+    expect(got[0].account).toBe('');
+  });
+
+  it('shows nothing for no note, an unknown code, a bad key or a note past its window', () => {
+    expect(keyNotesFromStatus(status())).toEqual([]);
+    expect(keyNotesFromStatus(null)).toEqual([]);
+    expect(keyNotesFromStatus(status(note(2, 'some-future-code')))).toEqual([]);
+    expect(keyNotesFromStatus(status(note(2, 'toString')))).toEqual([]);
+    expect(keyNotesFromStatus(status(note(13, 'no-login')))).toEqual([]);
+    expect(keyNotesFromStatus(status('<strKeyNote slot="2" code="no-login" id="1" ageSec="121"/>'))).toEqual([]);
+    expect(keyNotesFromStatus(status('<strKeyNote slot="2" code="no-login" id="1" ageSec="120"/>'))).toHaveLength(1);
+    expect(keyNotesFromStatus(status('<strKeyNote slot="2" code="no-login" ageSec="3"/>'))).toEqual([]);
+    expect(KEY_NOTE_MAX_AGE_SEC).toBe(120);
+  });
+});
+
+describe('keyNoteText', () => {
+  it('names the key and says why and what to do', () => {
+    const [n] = keyNotesFromStatus(status(note(12, 'account-refused-played-current', ' account="Grace"')));
+    expect(keyNoteText(n, t)).toEqual({
+      key: 'Key 6 · 2×',
+      text: "Spotify refused Grace's login on this speaker, so the key played with the speaker's current account instead. "
+        + "Grace can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",
+    });
+    const [anon] = keyNotesFromStatus(status(note(2, 'account-refused-played-current')));
+    expect(keyNoteText(anon, t).text).toContain("another account's login");
+    const [nl] = keyNotesFromStatus(status(note(1, 'no-login')));
+    expect(keyNoteText(nl, t)).toEqual({ key: 'Key 1', text: en['keyNote.noLogin'] });
+    const [nr] = keyNotesFromStatus(status(note(1, 'not-reachable')));
+    expect(keyNoteText(nr, t).text).toBe('Spotify was not reachable, so the key did not play. Press it again in a moment.');
+  });
+
+  it('the refused audio key reuses the refusal notice\'s words', () => {
+    const [n] = keyNotesFromStatus(status(note(5, 'spotify-refused')));
+    expect(keyNoteText(n, t).text).toBe(en['spotify.accountRefused']);
+  });
+
+  it('a code it does not know has no words', () => {
+    expect(keyNoteText({ slot: 1, code: 'some-future-code' }, t)).toBeNull();
+    expect(keyNoteText(null, t)).toBeNull();
+  });
+});
+
+describe('shown once', () => {
+  const host = '192.0.2.40';
+  const xml = status(note(3, 'no-login'));
+
+  it('a note stays while it is fresh and on screen, and never comes back once it left', () => {
+    const notes = keyNotesFromStatus(xml);
+    let seen = {};
+    let shown = keyNotesToShow(notes, seen, host);
+    expect(shown).toHaveLength(1);
+    seen = markKeyNotesShown(seen, shown, host);
+    expect(seen[keyNoteSeenKey(host, notes[0])]).toBe('showing');
+    // The next poll still carries it: it stays.
+    shown = keyNotesToShow(keyNotesFromStatus(xml), seen, host);
+    expect(shown).toHaveLength(1);
+    seen = markKeyNotesShown(seen, shown, host);
+    // The key pressed again, or the two minutes over: the poll has none.
+    shown = keyNotesToShow([], seen, host);
+    seen = markKeyNotesShown(seen, shown, host);
+    expect(seen[keyNoteSeenKey(host, notes[0])]).toBe('done');
+    // A reading that still carried it (a cached answer) does not bring it back.
+    expect(keyNotesToShow(notes, seen, host)).toEqual([]);
+  });
+
+  it('dismissed is done', () => {
+    const notes = keyNotesFromStatus(xml);
+    let seen = markKeyNotesShown({}, notes, host);
+    seen = dismissKeyNote(seen, host, notes[0]);
+    expect(keyNotesToShow(notes, seen, host)).toEqual([]);
+  });
+
+  it('another speaker chosen: the note it showed is done', () => {
+    const notes = keyNotesFromStatus(xml);
+    let seen = markKeyNotesShown({}, notes, host);
+    seen = markKeyNotesShown(seen, [], '192.0.2.41');
+    expect(keyNotesToShow(notes, seen, host)).toEqual([]);
+  });
+
+  it('a newer press of the same key is a new note', () => {
+    const first = keyNotesFromStatus(xml);
+    let seen = dismissKeyNote({}, host, first[0]);
+    const newer = keyNotesFromStatus(status('<strKeyNote slot="3" code="not-reachable" id="1765099" ageSec="2"/>'));
+    expect(keyNotesToShow(newer, seen, host)).toHaveLength(1);
+  });
+
+  it('a note that was on screen when the app last ran is done after a restart', () => {
+    const notes = keyNotesFromStatus(xml);
+    const before = markKeyNotesShown({}, notes, host);
+    const after = seenAfterRestart(JSON.parse(JSON.stringify(before)));
+    expect(keyNotesToShow(notes, after, host)).toEqual([]);
+    expect(seenAfterRestart(null)).toEqual({});
+    expect(seenAfterRestart({ x: 'junk' })).toEqual({});
+  });
+
+  it('keeps the record small', () => {
+    let seen = {};
+    for (let i = 0; i < 60; i++) seen = dismissKeyNote(seen, host, { slot: 1, id: String(1000 + i) });
+    expect(Object.keys(seen)).toHaveLength(40);
+    expect(seen[`${host}|1|1059`]).toBe('done');
+    expect(seen[`${host}|1|1000`]).toBeUndefined();
+  });
+});
+
+describe('the bundles', () => {
+  it('every bundle carries every key, with its placeholders and without dashes', () => {
+    const files = Object.entries(BUNDLES);
+    expect(files.length).toBe(14);
+    for (const [file, b] of files) {
+      for (const k of KEYS) {
+        expect(b[k], `${file} ${k}`).toBeTruthy();
+        expect(b[k], `${file} ${k}`).not.toMatch(/[–—]| - /);
+      }
+      expect(b['keyNote.accountRefusedNamed'].match(/\{\{account\}\}/g), file).toHaveLength(2);
+      expect(b['keyNote.dismiss'], file).toContain('{{key}}');
+      for (const k of ['keyNote.noLogin', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused']) {
+        expect(b[k], `${file} ${k}`).toContain('(STR)');
+      }
+    }
+  });
+
+  it('German says du, with real umlauts', () => {
+    expect(de['keyNote.notReachable']).toBe('Spotify war nicht erreichbar, deshalb hat die Taste nicht gespielt. Drück sie gleich noch einmal.');
+    expect(de['keyNote.noLogin']).toContain('Wähl ihn');
+    expect(de['keyNote.accountRefusedNamed']).toContain('zurückzuholen');
+    expect(de['keyNote.dismiss']).toBe('Hinweis zu {{key}} schließen');
+    for (const k of KEYS) expect(de[k]).not.toMatch(/Waehl|Drueck|zurueck|schliessen|Ihr |Sie /);
+  });
+});

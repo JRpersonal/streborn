@@ -40,6 +40,7 @@ import {
 } from './nowplaying.js';
 import { refreshPresetsIfChanged } from './presets.js';
 import { renderPresets } from './presettiles.js';
+import { noteKeyOutcomes } from './keynote.js';
 import { highlightActiveSource } from './sources.js';
 import { syncMusicTabVolumeFromBox } from './volume.js';
 
@@ -121,6 +122,10 @@ export async function refreshStatus() {
   try {
     const xml = await Status(state.currentBox.host, state.currentBox.port);
     _statusFailCount = 0; // the box answered: it is reachable at its current IP
+    // What a Spotify key press of the last two minutes ended with in the
+    // background (keyoutcome.js), read from the same answer, only while the
+    // keys are on screen so a note counts as seen only where it can be.
+    if (scope.controls) noteKeyOutcomes(xml);
     // The station name wins when the speaker (or the agent, #1170) reports one:
     // with the track shown on the speaker display, itemName carries the song.
     const name = decodeXmlEntities((xml.match(/<stationName>([^<]+)<\/stationName>/) || [])[1]

@@ -186,6 +186,8 @@ export const state = {
   musicServicesTab: '',       // the Music services tab the owner chose this session ('' = the default, views/mstabs.js)
   nativeSpotifyWarned: undefined, // the warn key the native-Spotify notice was last shown for
   stuckBuf: null,             // tracker of a speaker that hangs in buffering (stuckbuffering.js)
+  keyNotes: null,             // { host, notes } what Spotify key presses ended with in the background (keyoutcome.js)
+  keyNotesSeen: null,         // the "shown once" record of those notes, loaded on first use (views/music/keynote.js)
 
   // -- Volume
   desiredVolume: null,        // the level the user last set, re-applied after a wake

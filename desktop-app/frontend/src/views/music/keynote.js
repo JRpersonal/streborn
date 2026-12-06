@@ -1,0 +1,94 @@
+// views/music/keynote.js: the note under the keys that says what became of a
+// Spotify key press that went on in the background (keyoutcome.js, #2318).
+//
+// Inline, under the key grid, in the amber of the other key notices and with
+// the same dismiss cross: no dialog for something the owner only reads (UI
+// 2.0, docs/UI-2.0.md). Fed by the status poll the Music view runs anyway; it
+// asks the speaker nothing of its own.
+
+import { t } from '../../i18n/index.js';
+import {
+  dismissKeyNote,
+  keyNoteText,
+  keyNotesFromStatus,
+  keyNotesToShow,
+  markKeyNotesShown,
+  seenAfterRestart,
+} from '../../keyoutcome.js';
+import { state } from '../../state.js';
+import { $, escapeAttr, escapeHtml } from '../../utils.js';
+
+const SEEN_KEY = 'keyNotesSeen';
+
+function loadSeen() {
+  if (state.keyNotesSeen) return state.keyNotesSeen;
+  let seen = {};
+  try {
+    const raw = localStorage.getItem(SEEN_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    // What was on screen when the app last ran has been seen.
+    seen = seenAfterRestart(parsed);
+  } catch { /* a private window: the record lives for this session only */ }
+  state.keyNotesSeen = seen;
+  return seen;
+}
+
+function saveSeen(seen) {
+  state.keyNotesSeen = seen;
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* see loadSeen */ }
+}
+
+// noteKeyOutcomes takes one /api/status body of the speaker in view and
+// draws its notes. xml null (no answer) keeps what is on screen.
+export function noteKeyOutcomes(xml, box = state.currentBox) {
+  if (typeof xml !== 'string' || !box) return;
+  state.keyNotes = { host: box.host, notes: keyNotesFromStatus(xml) };
+  renderKeyNotes();
+}
+
+// renderKeyNotes draws the notes for the speaker in view, or removes the
+// element when there is none. Also called when the speaker changes, so a
+// note never sits under another speaker's keys.
+export function renderKeyNotes() {
+  if (typeof document === 'undefined') return;
+  const grid = $('presets');
+  // No keys on screen: nothing is drawn, and nothing counts as seen.
+  if (!grid) return;
+  const box = state.currentBox;
+  const host = box ? box.host : '';
+  const kn = state.keyNotes && state.keyNotes.host === host ? state.keyNotes.notes : [];
+  const seen = loadSeen();
+  const shown = keyNotesToShow(kn, seen, host);
+  saveSeen(markKeyNotesShown(seen, shown, host));
+  let el = $('keyOutcomeNote');
+  if (!shown.length) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'keyOutcomeNote';
+    el.className = 'key-note';
+    el.setAttribute('role', 'status');
+  }
+  // Right under the grid, wherever the layout put it.
+  if (grid.nextElementSibling !== el) grid.insertAdjacentElement('afterend', el);
+  el.innerHTML = shown.map((n) => {
+    const words = keyNoteText(n, t);
+    return `<div class="loss-notice key-note-item" data-slot="${n.slot}" data-code="${escapeAttr(n.code)}">`
+      + '<div class="loss-notice-body">'
+      + `<strong>${escapeHtml(words.key)}</strong>`
+      + `<div class="small">${escapeHtml(words.text)}</div>`
+      + '</div>'
+      + `<button type="button" class="loss-notice-dismiss key-note-dismiss" data-id="${escapeAttr(n.id)}" data-slot="${n.slot}"`
+      + ` aria-label="${escapeAttr(t('keyNote.dismiss', { key: words.key }))}">&times;</button>`
+      + '</div>';
+  }).join('');
+  el.querySelectorAll('.key-note-dismiss').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const note = shown.find((n) => n.id === btn.dataset.id && String(n.slot) === btn.dataset.slot);
+      if (note) saveSeen(dismissKeyNote(loadSeen(), host, note));
+      renderKeyNotes();
+    });
+  });
+}

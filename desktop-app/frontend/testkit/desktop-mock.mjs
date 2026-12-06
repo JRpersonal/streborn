@@ -96,6 +96,7 @@ export function installDesktopMock({ scenario, demo }) {
     volume: clone(sc.volume) || {},     // host -> 0..100
     presets: {},                        // host -> preset list (copied on first read)
     zones: clone(sc.zones) || {},       // host -> GetZoneState document
+    keyNotes: clone(sc.keyNotes) || {}, // host -> [{ slot, code, ageSec, id?, account? }] (keyoutcome.go)
   });
   let state = fresh();
   if (reloaded) {
@@ -127,7 +128,17 @@ export function installDesktopMock({ scenario, demo }) {
   };
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const fill = (tpl, vals) => tpl.replace(/%%(\w+)%%/g, (_, k) => (k === 'art' ? vals.art : esc(vals[k])));
+  // What Spotify key presses ended with in the background, inside /api/status
+  // the way the agent adds them (keyoutcome.go; demo-data.mjs keyNoteXml).
+  const keyNotesXml = (h) => (state.keyNotes[h] || []).map((n) => `<strKeyNote slot="${n.slot}" code="${esc(n.code)}"`
+    + ` id="${esc(n.id || `1765000000${n.slot}`)}" ageSec="${n.ageSec == null ? 10 : n.ageSec}"`
+    + (n.account ? ` account="${esc(n.account)}"` : '') + '/>').join('');
   const statusFor = (h) => {
+    const body = statusBodyFor(h);
+    const notes = keyNotesXml(h);
+    return notes ? body.replace('</nowPlaying>', notes + '</nowPlaying>') : body;
+  };
+  const statusBodyFor = (h) => {
     const b = boxByHost(h);
     const deviceID = (b && b.deviceID) || demo.box.deviceID;
     const ps = state.playing[h] || 'STANDBY';
@@ -322,6 +333,8 @@ export function installDesktopMock({ scenario, demo }) {
     // with the machine's speed.
     StreamTitleInfo: () => ({ title: '', swapped: false }),
     PlaySlot: ([h, , slot]) => {
+      // A new press of the key: the agent forgets its last outcome.
+      if (state.keyNotes[h]) state.keyNotes[h] = state.keyNotes[h].filter((n) => n.slot !== slot);
       const p = presetsFor(h).find((x) => x.slot === slot);
       state.playing[h] = 'PLAY_STATE';
       if (p) state.item[h] = { name: p.name, location: p.stream_url, art: p.art };

@@ -19,8 +19,12 @@
 // row2 (default false) adds PHONE.PRESETS_ROW2 to the presets; playing
 // { name, loc, key } replaces what the speaker plays (key is the
 // X-STR-Playing-Key header, default '2').
+//
+// keyNotes (set on options at runtime) is what Spotify key presses ended with
+// in the background (internal/webui/keyoutcome.go): [{ slot, code, ageSec,
+// id?, account? }], served inside /api/status as the agent does.
 
-import { PHONE } from './demo-data.mjs';
+import { PHONE, withKeyNotes } from './demo-data.mjs';
 
 export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, overrides = {}, presetRows = true, row2 = false, playing = null } = {}) {
   const options = { view, grouped, overrides, presetRows, row2, playing };
@@ -63,10 +67,11 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
 
     if (p === '/api/status') {
       const pl = options.playing;
+      const body = pl ? PHONE.statusXML(pl.name, pl.loc) : PHONE.STATUS_PLAYING;
       return route.fulfill({
         status: 200, contentType: 'application/xml',
         headers: { 'X-STR-Playing-Key': pl ? String(pl.key || '') : '2' },
-        body: pl ? PHONE.statusXML(pl.name, pl.loc) : PHONE.STATUS_PLAYING,
+        body: withKeyNotes(body, options.keyNotes),
       });
     }
     if (p === '/api/stream/title') return json({ title: 'The Demo Band - Morning Light' });

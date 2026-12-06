@@ -33,6 +33,10 @@ export function defaultScenario() {
     zones: {},
     // Starting preset store per roster key or host, replacing the demo's.
     presets: {},
+    // What Spotify key presses ended with in the background, per roster key
+    // or host: [{ slot, code, ageSec, id?, account? }], served inside the
+    // Status answer as the agent does (internal/webui/keyoutcome.go).
+    keyNotes: {},
     appInfo: { version: 'v1.0.19', build: '2026-10-23' },
     bindings: {},
     routes: {},
@@ -170,6 +174,7 @@ export function resolveScenario(sc, roster = ROSTER) {
     playing: byHost(s.playing),
     zones: byHost(s.zones),
     presets: byHost(s.presets),
+    keyNotes: byHost(s.keyNotes),
     volume,
     appInfo: s.appInfo,
     bindings: s.bindings,

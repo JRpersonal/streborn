@@ -102,6 +102,21 @@ export const STATUS_TEMPLATE = {
 export const STATUS_PLAYING = statusXml();
 export const STATUS_IDLE = statusXml({ playState: 'STANDBY' });
 
+// keyNoteXml is one background outcome of a Spotify key press as the agent
+// adds it to /api/status (internal/webui/keyoutcome.go, #2318):
+// { slot, code, ageSec, id?, account? }. The in-page desktop mock builds the
+// same element itself (desktop-mock.mjs statusFor), since it cannot import.
+export function keyNoteXml({ slot, code, ageSec = 10, id, account = '' }) {
+  return `<strKeyNote slot="${slot}" code="${xmlEscape(code)}" id="${id || `1765000000${slot}`}" ageSec="${ageSec}"`
+    + (account ? ` account="${xmlEscape(account)}"` : '') + '/>';
+}
+
+// withKeyNotes puts notes into a now_playing body just before </nowPlaying>.
+export function withKeyNotes(body, notes) {
+  if (!notes || !notes.length) return body;
+  return body.replace('</nowPlaying>', notes.map(keyNoteXml).join('') + '</nowPlaying>');
+}
+
 export const DRIVES = [
   { path: 'E:\\', label: 'USB DISK', totalBytes: 31043616768, freeBytes: 30500000000, filesystem: 'FAT32', removable: true, hasStick: false, description: 'Verbatim STORE N GO (29 GB)' },
 ];

@@ -63,6 +63,7 @@ import {
   wirePresetTransferRow,
 } from './presets.js';
 import { saveCurrentToSlot } from './save.js';
+import { renderKeyNotes } from './keynote.js';
 import { wireKeyActionsMenu } from './keysmenu.js';
 import { keyFocusMark, keyReport, restoreKeyFocus, syncUi2Keys } from './ui2radio.js';
 import { reducedMotion, ui2KeyHoldOpts } from './ui2keyedit.js';
@@ -443,6 +444,8 @@ export function renderPresets() {
     };
   });
   renderPresetRowChrome(rows, shownRow, playingRows);
+  // A speaker switch takes the last speaker's key note away (keynote.js).
+  renderKeyNotes();
   // The now-playing line names the lit key; repaint it when that changes,
   // since the bar is drawn before the keys on a status tick.
   const lit = state.activePresetSlot;

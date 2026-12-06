@@ -452,6 +452,9 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 	// Stamped before the lock: a recall still in flight must see this press
 	// even while it waits behind the one holding boxCmdMu.
 	s.noteSlotPress()
+	// Whatever the slot's last press ended with in the background is no
+	// longer news once it is pressed again (keyoutcome.go).
+	s.clearKeyOutcome(slot)
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	if ref := s.recallUnavailable(); ref != nil {
@@ -729,10 +732,20 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 				// "audio key denied" (spotifykeydenied.go, #1947).
 				keyDenied = isSpotifyKeyDenied(playErr)
 				if isNoSpotifySession(playErr) || isSpotifyNotReachable(playErr) {
-					s.abandonSessionlessRecall(gen, recallStart, slot, isSpotifyNotReachable(playErr))
+					// The app's answer to this press went out long ago: the
+					// outcome is what tells it why the key fell silent (#2318).
+					if s.abandonSessionlessRecall(gen, recallStart, slot, isSpotifyNotReachable(playErr)) {
+						s.NoteSpotifyKeyOutcome(slot, playErr, recallStart)
+					}
 					return
 				}
 				s.logger.Warn("spotify play (initial) failed, will verify+retry", "slot", slot, "err", playErr, "keyDenied", keyDenied)
+			}
+			// A refused audio key, or a key that played with the speaker's
+			// current account because Spotify refused its own: said to the
+			// app, unless a newer action owns the speaker by now.
+			if s.sessionlessStandDownReason(gen, recallStart) == "" {
+				s.NoteSpotifyKeyOutcome(slot, playErr, recallStart)
 			}
 			s.logger.Info("spotify soft recall: context load issued", "slot", slot, "warm", warm, "loadAfterMs", time.Since(t0).Milliseconds())
 			// The context loaded: once its track boundary lands in the

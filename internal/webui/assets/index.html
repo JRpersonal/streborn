@@ -851,6 +851,8 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 
 <div class="card" id="faultCard" style="display:none; border-color:#d97706;"></div>
 
+<div class="card" id="keyNoteCard" role="status" style="display:none; border-color:#d97706;"></div>
+
 <div class="card" id="staleKeyCard" style="display:none; border-color:#d97706;">
 <div class="label" id="lblStaleKey"></div>
 <div id="staleKeyText" style="font-size:13px; line-height:1.4;"></div>
@@ -1336,6 +1338,8 @@ function pickDict(){
   for (var k7 in base7) out[k7] = (sel7[k7] != null ? sel7[k7] : base7[k7]);
   var baseF = I18NF.en, selF = I18NF[code] || baseF;
   for (var kF in baseF) out[kF] = (selF[kF] != null ? selF[kF] : baseF[kF]);
+  var baseK = I18NK.en, selK = I18NK[code] || baseK;
+  for (var kK in baseK) out[kK] = (selK[kK] != null ? selK[kK] : baseK[kK]);
   return out;
 }
 // A third dictionary with short lines: one locale per line and only a few
@@ -1442,6 +1446,24 @@ var I18NF = {
   lt:{faultBatteryTitle:"Patikrinkite akumuliatorių",faultBatteryText:"Akumuliatorius neatsako. Portable garsiakalbyje tai paprastai reiškia, kad akumuliatorius nusidėvėjo, ir garsiakalbis gali tylėti, nors ekranas veikia. Pabandykite Bluetooth iš savo telefono: jei ir tada tylu, akumuliatorių reikia pakeisti.",faultGroupAudioTitle:"Šis garsiakalbis vis praranda grupės garsą",faultGroupAudioText:"Muzika į jį ateina iš pagrindinio grupės garsiakalbio per jūsų tinklą, o šis kelias vis nutrūksta. Taip dažnai nutinka, kai abu garsiakalbiai prijungti prie skirtingų Wi-Fi prieigos taškų (mesh arba kartotuvo): prijunkite juos prie to paties."},
   lv:{faultBatteryTitle:"Pārbaudiet akumulatoru",faultBatteryText:"Akumulators neatbild. Portable skaļrunim tas parasti nozīmē, ka akumulators ir nolietojies, un skaļrunis tad var klusēt, lai gan displejs darbojas. Izmēģiniet Bluetooth no sava tālruņa: ja arī tad ir klusums, akumulators jānomaina.",faultGroupAudioTitle:"Šis skaļrunis atkārtoti zaudē grupas skaņu",faultGroupAudioText:"Mūzika tam nonāk no grupas galvenā skaļruņa pa jūsu tīklu, un šis ceļš atkārtoti pārtrūkst. Tas bieži notiek, ja abi skaļruņi ir savienoti ar dažādiem Wi-Fi piekļuves punktiem (mesh vai atkārtotājs): savienojiet tos ar vienu un to pašu."},
   uk:{faultBatteryTitle:"Перевірте акумулятор",faultBatteryText:"Акумулятор не відповідає. У Portable це зазвичай означає, що акумулятор зношений, і колонка тоді може мовчати, хоча дисплей працює. Спробуйте Bluetooth зі свого телефона: якщо й тоді тихо, акумулятор треба замінити.",faultGroupAudioTitle:"Ця колонка постійно втрачає звук групи",faultGroupAudioText:"Музика надходить на неї з головної колонки групи через вашу мережу, і цей шлях постійно обривається. Таке часто буває, коли дві колонки під’єднані до різних точок доступу Wi-Fi (mesh або репітер): під’єднайте їх до однієї."},
+};
+// The key-note dictionary (internal/webui/keyoutcome.go): what a Spotify key
+// press ended with in the background, one locale per line like I18NF.
+// pickDict merges it with the same per-key English fall-through; every
+// locale carries every key.
+var I18NK = {
+  en:{knKey:"Key {n}",knNoLogin:"Spotify did not play: this speaker has no Spotify login it can use. Pick it once in the Spotify app: tap the devices icon and choose the entry ending in (STR).",knNotReachable:"Spotify was not reachable, so the key did not play. Press it again in a moment.",knRefusedNamed:"Spotify refused {account}'s login on this speaker, so the key played with the speaker's current account instead. {account} can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",knRefused:"Spotify refused another account's login on this speaker, so the key played with the speaker's current account instead. Whoever saved the key can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",knDismiss:"Dismiss the note on {key}"},
+  de:{knKey:"Taste {n}",knNoLogin:"Spotify hat nicht gespielt: Dieser Lautsprecher hat keine Spotify-Anmeldung, die er nutzen kann. Wähl ihn einmal in der Spotify-App aus: Tipp auf das Geräte-Symbol und wähl den Eintrag, der auf (STR) endet.",knNotReachable:"Spotify war nicht erreichbar, deshalb hat die Taste nicht gespielt. Drück sie gleich noch einmal.",knRefusedNamed:"Spotify hat die Anmeldung von {account} auf diesem Lautsprecher abgelehnt, deshalb hat die Taste stattdessen mit dem aktuellen Konto des Lautsprechers gespielt. {account} kann in der Spotify-App den Eintrag des Lautsprechers wählen, der auf (STR) endet, um das eigene Konto zurückzuholen.",knRefused:"Spotify hat die Anmeldung eines anderen Kontos auf diesem Lautsprecher abgelehnt, deshalb hat die Taste stattdessen mit dem aktuellen Konto des Lautsprechers gespielt. Wer die Taste gespeichert hat, kann in der Spotify-App den Eintrag des Lautsprechers wählen, der auf (STR) endet, um das eigene Konto zurückzuholen.",knDismiss:"Hinweis zu {key} schließen"},
+  nl:{knKey:"Toets {n}",knNoLogin:"Spotify speelde niet: deze speaker heeft geen Spotify-aanmelding die hij kan gebruiken. Kies hem één keer in de Spotify-app: tik op het apparatenpictogram en kies de vermelding die eindigt op (STR).",knNotReachable:"Spotify was niet bereikbaar, dus de toets speelde niet. Druk er zo meteen nog eens op.",knRefusedNamed:"Spotify weigerde de aanmelding van {account} op deze speaker, dus de toets speelde in plaats daarvan met het huidige account van de speaker. {account} kan in de Spotify-app de vermelding van de speaker kiezen die eindigt op (STR) om het eigen account terug te halen.",knRefused:"Spotify weigerde de aanmelding van een ander account op deze speaker, dus de toets speelde in plaats daarvan met het huidige account van de speaker. Wie de toets heeft opgeslagen, kan in de Spotify-app de vermelding van de speaker kiezen die eindigt op (STR) om het eigen account terug te halen.",knDismiss:"Melding bij {key} sluiten"},
+  fr:{knKey:"Touche {n}",knNoLogin:"Spotify n'a pas joué : cette enceinte n'a aucune connexion Spotify utilisable. Choisis-la une fois dans l'app Spotify : touche l'icône des appareils et choisis l'entrée qui se termine par (STR).",knNotReachable:"Spotify n'était pas joignable, la touche n'a donc pas joué. Appuie de nouveau dans un instant.",knRefusedNamed:"Spotify a refusé la connexion de {account} sur cette enceinte, la touche a donc joué avec le compte actuel de l'enceinte. {account} peut choisir dans l'app Spotify l'entrée de l'enceinte qui se termine par (STR) pour récupérer son compte.",knRefused:"Spotify a refusé la connexion d'un autre compte sur cette enceinte, la touche a donc joué avec le compte actuel de l'enceinte. La personne qui a enregistré la touche peut choisir dans l'app Spotify l'entrée de l'enceinte qui se termine par (STR) pour récupérer son compte.",knDismiss:"Fermer la remarque sur {key}"},
+  es:{knKey:"Tecla {n}",knNoLogin:"Spotify no reprodujo nada: este altavoz no tiene un inicio de sesión de Spotify que pueda usar. Elígelo una vez en la app de Spotify: toca el icono de dispositivos y elige la entrada que termina en (STR).",knNotReachable:"Spotify no estaba disponible, así que la tecla no reprodujo nada. Vuelve a pulsarla en un momento.",knRefusedNamed:"Spotify rechazó el inicio de sesión de {account} en este altavoz, así que la tecla reprodujo con la cuenta actual del altavoz. {account} puede elegir en la app de Spotify la entrada del altavoz que termina en (STR) para recuperar su cuenta.",knRefused:"Spotify rechazó el inicio de sesión de otra cuenta en este altavoz, así que la tecla reprodujo con la cuenta actual del altavoz. Quien guardó la tecla puede elegir en la app de Spotify la entrada del altavoz que termina en (STR) para recuperar su cuenta.",knDismiss:"Cerrar el aviso de {key}"},
+  pl:{knKey:"Przycisk {n}",knNoLogin:"Spotify nie zagrał: ten głośnik nie ma logowania Spotify, którego mógłby użyć. Wybierz go raz w aplikacji Spotify: stuknij ikonę urządzeń i wybierz pozycję kończącą się na (STR).",knNotReachable:"Spotify był nieosiągalny, więc przycisk nie zagrał. Naciśnij go ponownie za chwilę.",knRefusedNamed:"Spotify odrzucił logowanie {account} na tym głośniku, więc przycisk zagrał z bieżącym kontem głośnika. {account} może wybrać w aplikacji Spotify pozycję głośnika kończącą się na (STR), aby odzyskać swoje konto.",knRefused:"Spotify odrzucił logowanie innego konta na tym głośniku, więc przycisk zagrał z bieżącym kontem głośnika. Osoba, która zapisała przycisk, może wybrać w aplikacji Spotify pozycję głośnika kończącą się na (STR), aby odzyskać swoje konto.",knDismiss:"Zamknij uwagę o {key}"},
+  tr:{knKey:"Tuş {n}",knNoLogin:"Spotify çalmadı: bu hoparlörün kullanabileceği bir Spotify oturumu yok. Spotify uygulamasında onu bir kez seçin: cihazlar simgesine dokunun ve (STR) ile biten girişi seçin.",knNotReachable:"Spotify'a ulaşılamadı, bu yüzden tuş çalmadı. Birazdan tuşa yeniden basın.",knRefusedNamed:"Spotify bu hoparlörde {account} oturumunu reddetti, bu yüzden tuş hoparlörün geçerli hesabıyla çaldı. {account}, kendi hesabını geri almak için Spotify uygulamasında hoparlörün (STR) ile biten girişini seçebilir.",knRefused:"Spotify bu hoparlörde başka bir hesabın oturumunu reddetti, bu yüzden tuş hoparlörün geçerli hesabıyla çaldı. Tuşu kaydeden kişi, kendi hesabını geri almak için Spotify uygulamasında hoparlörün (STR) ile biten girişini seçebilir.",knDismiss:"{key} notunu kapat"},
+  ar:{knKey:"الزر {n}",knNoLogin:"لم يشغّل Spotify شيئًا: لا تملك هذه السمّاعة تسجيل دخول إلى Spotify يمكنها استخدامه. اخترها مرة واحدة في تطبيق Spotify: انقر رمز الأجهزة واختر الإدخال الذي ينتهي بـ (STR).",knNotReachable:"تعذّر الوصول إلى Spotify، لذلك لم يشغّل الزر شيئًا. اضغطه مرة أخرى بعد لحظة.",knRefusedNamed:"رفض Spotify تسجيل دخول {account} على هذه السمّاعة، لذلك شغّل الزر بالحساب الحالي للسمّاعة. يمكن لـ {account} اختيار إدخال السمّاعة الذي ينتهي بـ (STR) في تطبيق Spotify لاستعادة ذلك الحساب.",knRefused:"رفض Spotify تسجيل دخول حساب آخر على هذه السمّاعة، لذلك شغّل الزر بالحساب الحالي للسمّاعة. يمكن لمن حفظ الزر اختيار إدخال السمّاعة الذي ينتهي بـ (STR) في تطبيق Spotify لاستعادة ذلك الحساب.",knDismiss:"إغلاق الملاحظة حول {key}"},
+  ja:{knKey:"キー {n}",knNoLogin:"Spotify は再生されませんでした。このスピーカーには使える Spotify ログインがありません。Spotify アプリで一度このスピーカーを選んでください。デバイスアイコンをタップし、(STR) で終わる項目を選びます。",knNotReachable:"Spotify に接続できなかったため、キーは再生されませんでした。少ししてからもう一度押してください。",knRefusedNamed:"Spotify がこのスピーカーで {account} のログインを拒否したため、キーはスピーカーの現在のアカウントで再生されました。{account} は Spotify アプリでスピーカーの (STR) で終わる項目を選ぶと、自分のアカウントに戻せます。",knRefused:"Spotify がこのスピーカーで別のアカウントのログインを拒否したため、キーはスピーカーの現在のアカウントで再生されました。このキーを保存した人は、Spotify アプリでスピーカーの (STR) で終わる項目を選ぶと、自分のアカウントに戻せます。",knDismiss:"{key} のお知らせを閉じる"},
+  lt:{knKey:"Mygtukas {n}",knNoLogin:"Spotify negrojo: šis garsiakalbis neturi Spotify prisijungimo, kurį galėtų naudoti. Vieną kartą pasirinkite jį Spotify programėlėje: bakstelėkite įrenginių piktogramą ir pasirinkite įrašą, kuris baigiasi (STR).",knNotReachable:"Spotify nebuvo pasiekiamas, todėl mygtukas negrojo. Po akimirkos paspauskite jį dar kartą.",knRefusedNamed:"Spotify atmetė {account} prisijungimą šiame garsiakalbyje, todėl mygtukas grojo su dabartine garsiakalbio paskyra. {account} gali Spotify programėlėje pasirinkti garsiakalbio įrašą, kuris baigiasi (STR), kad susigrąžintų savo paskyrą.",knRefused:"Spotify atmetė kitos paskyros prisijungimą šiame garsiakalbyje, todėl mygtukas grojo su dabartine garsiakalbio paskyra. Tas, kas išsaugojo mygtuką, gali Spotify programėlėje pasirinkti garsiakalbio įrašą, kuris baigiasi (STR), kad susigrąžintų savo paskyrą.",knDismiss:"Uždaryti pastabą apie {key}"},
+  lv:{knKey:"Poga {n}",knNoLogin:"Spotify neatskaņoja: šim skaļrunim nav Spotify pieteikšanās, ko tas varētu izmantot. Vienreiz izvēlieties to Spotify lietotnē: pieskarieties ierīču ikonai un izvēlieties ierakstu, kas beidzas ar (STR).",knNotReachable:"Spotify nebija sasniedzams, tāpēc poga neatskaņoja. Pēc brīža nospiediet to vēlreiz.",knRefusedNamed:"Spotify noraidīja {account} pieteikšanos šajā skaļrunī, tāpēc poga atskaņoja ar skaļruņa pašreizējo kontu. {account} var Spotify lietotnē izvēlēties skaļruņa ierakstu, kas beidzas ar (STR), lai atgūtu savu kontu.",knRefused:"Spotify noraidīja cita konta pieteikšanos šajā skaļrunī, tāpēc poga atskaņoja ar skaļruņa pašreizējo kontu. Tas, kurš saglabāja pogu, var Spotify lietotnē izvēlēties skaļruņa ierakstu, kas beidzas ar (STR), lai atgūtu savu kontu.",knDismiss:"Aizvērt piezīmi par {key}"},
+  uk:{knKey:"Кнопка {n}",knNoLogin:"Spotify не заграв: ця колонка не має входу Spotify, яким вона може скористатися. Виберіть її один раз у застосунку Spotify: торкніться значка пристроїв і виберіть запис, що закінчується на (STR).",knNotReachable:"Spotify був недоступний, тому кнопка не заграла. Натисніть її ще раз за мить.",knRefusedNamed:"Spotify відхилив вхід {account} на цій колонці, тому кнопка заграла з поточним обліковим записом колонки. {account} може вибрати в застосунку Spotify запис колонки, що закінчується на (STR), щоб повернути свій обліковий запис.",knRefused:"Spotify відхилив вхід іншого облікового запису на цій колонці, тому кнопка заграла з поточним обліковим записом колонки. Той, хто зберіг кнопку, може вибрати в застосунку Spotify запис колонки, що закінчується на (STR), щоб повернути свій обліковий запис.",knDismiss:"Закрити примітку до {key}"}
 };
 var T = pickDict();
 // The UI 2.0 preview switch, read once (the head script set html.ui2 from it).
@@ -4430,6 +4452,118 @@ function markPlaying(loc, queue, spKey, state) {
 var netFails = 0;
 var NET_FAIL_QUIET = 2;
 
+// What a Spotify key press of the last two minutes ended with in the
+// background (internal/webui/keyoutcome.go, #2318): the agent adds a
+// <strKeyNote slot code id ageSec account/> to /api/status for each, and this
+// card says it in words. Only the codes below are shown; anything else is
+// nothing. A note is shown once: once it has been on screen and left it (the
+// cross, the key pressed again, its two minutes over), it does not come back,
+// also not after the page is opened again. Filled with textContent only.
+var KEY_NOTE_MAX_AGE_SEC = 120;
+var keyNoteSeen = (function () {
+  // A note that was on screen when the page last ran has been seen: done.
+  var out = {};
+  try {
+    var v = JSON.parse(localStorage.getItem('str.keyNotesSeen') || '{}');
+    if (v && typeof v === 'object') for (var k in v) if (v[k] === 'showing' || v[k] === 'done') out[k] = 'done';
+  } catch (e) {}
+  return out;
+})();
+function saveKeyNoteSeen() {
+  var keys = Object.keys(keyNoteSeen);
+  if (keys.length > 40) {
+    keys.sort(function (a, b) { return (Number(a.split('|')[1]) || 0) - (Number(b.split('|')[1]) || 0); });
+    var keep = {};
+    keys.slice(-40).forEach(function (k) { keep[k] = keyNoteSeen[k]; });
+    keyNoteSeen = keep;
+  }
+  try { localStorage.setItem('str.keyNotesSeen', JSON.stringify(keyNoteSeen)); } catch (e) {}
+}
+function keyNoteAttr(tag, name) {
+  var m = tag.match(new RegExp('\\s' + name + '="([^"]*)"'));
+  return m ? decodeEntities(m[1]) : '';
+}
+function keyNotesFrom(t) {
+  var out = [];
+  var tags = String(t || '').match(/<strKeyNote\b[^>]*\/>/g) || [];
+  for (var i = 0; i < tags.length; i++) {
+    var n = {
+      slot: parseInt(keyNoteAttr(tags[i], 'slot'), 10),
+      code: keyNoteAttr(tags[i], 'code'),
+      id: keyNoteAttr(tags[i], 'id'),
+      ageSec: parseInt(keyNoteAttr(tags[i], 'ageSec'), 10),
+      account: keyNoteAttr(tags[i], 'account').trim()
+    };
+    if (!(n.slot >= 1 && n.slot <= 12) || !n.id || !keyNoteWords(n)) continue;
+    if (!(n.ageSec >= 0 && n.ageSec <= KEY_NOTE_MAX_AGE_SEC)) continue;
+    out.push(n);
+  }
+  return out;
+}
+function keyNoteWords(n) {
+  switch (n.code) {
+    case 'no-login': return T.knNoLogin;
+    case 'not-reachable': return T.knNotReachable;
+    case 'account-refused-played-current': return n.account ? fmt(T.knRefusedNamed, { account: n.account }) : T.knRefused;
+    // The refusal notice's own first line (#2306), unnamed.
+    case 'spotify-refused': return T.spRefused;
+  }
+  return '';
+}
+function keyNoteLabel(slot) {
+  return slot > 6 ? fmt(T.keyTwice, { n: slot - 6 }) : fmt(T.knKey, { n: slot });
+}
+function paintKeyNotes(t) {
+  var card = document.getElementById('keyNoteCard');
+  if (!card) return;
+  var notes = keyNotesFrom(t), shown = [], now = {};
+  for (var i = 0; i < notes.length; i++) {
+    var k = notes[i].slot + '|' + notes[i].id;
+    if (keyNoteSeen[k] === 'done') continue;
+    shown.push(notes[i]);
+    now[k] = 1;
+  }
+  for (var sk in keyNoteSeen) {
+    if (keyNoteSeen[sk] === 'showing' && !now[sk]) keyNoteSeen[sk] = 'done';
+  }
+  for (var nk in now) keyNoteSeen[nk] = 'showing';
+  saveKeyNoteSeen();
+  card.textContent = '';
+  shown.forEach(function (n, idx) {
+    var row = document.createElement('div');
+    row.className = 'key-note';
+    row.setAttribute('data-slot', String(n.slot));
+    row.setAttribute('data-code', n.code);
+    row.style.cssText = 'display:flex; gap:10px; align-items:flex-start;' + (idx ? ' margin-top:10px;' : '');
+    var body = document.createElement('div');
+    body.style.cssText = 'flex:1 1 auto; min-width:0;';
+    var lbl = document.createElement('div');
+    lbl.className = 'label';
+    lbl.textContent = keyNoteLabel(n.slot);
+    var txt = document.createElement('div');
+    txt.style.cssText = 'font-size:13px; line-height:1.4;';
+    txt.textContent = keyNoteWords(n);
+    body.appendChild(lbl);
+    body.appendChild(txt);
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'key-note-dismiss';
+    x.setAttribute('aria-label', fmt(T.knDismiss, { key: keyNoteLabel(n.slot) }));
+    x.style.cssText = 'flex:0 0 auto; background:transparent; border:none; color:inherit; font-size:20px; line-height:1; padding:0 4px; cursor:pointer;';
+    x.textContent = '×';
+    x.addEventListener('click', function () {
+      keyNoteSeen[n.slot + '|' + n.id] = 'done';
+      saveKeyNoteSeen();
+      row.remove();
+      if (!card.querySelector('.key-note')) card.style.display = 'none';
+    });
+    row.appendChild(body);
+    row.appendChild(x);
+    card.appendChild(row);
+  });
+  card.style.display = shown.length ? '' : 'none';
+}
+
 async function refreshStatus() {
   var r, t, spKey = 0, muteHdr = null, battHdr = null, volHdr = null;
   try {
@@ -4459,6 +4593,7 @@ async function refreshStatus() {
   }
   netFails = 0;
   statusMute(muteHdr);
+  paintKeyNotes(t);
   statusLevel(volHdr);
   statusBattery(battHdr);
   /* The speaker answers again: a single-speaker update the card stopped

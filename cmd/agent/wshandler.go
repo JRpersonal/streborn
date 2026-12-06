@@ -311,6 +311,12 @@ type presetWsHandler struct {
 	// (webui nativespotifyguard.go). Wired to webui.Server.NoteKeyPress.
 	// nil-safe.
 	noteKeyPress func(slot int)
+	// noteSpotifyKeyOutcome and noteSpotifyKeyNoLogin tell the apps what a
+	// Spotify key press ended with, since a hardware press has no app answer
+	// of its own (webui keyoutcome.go, #2318). Wired to
+	// webui.Server.NoteSpotifyKeyOutcome and NoteSpotifyKeyNoLogin. nil-safe.
+	noteSpotifyKeyOutcome func(slot int, playErr error, since time.Time)
+	noteSpotifyKeyNoLogin func(slot int)
 	// Test seams over the box CLI / now_playing probes. nil = the real
 	// implementations (boxcli.WakeAndWait, boxcli.PowerOn, boxPlayingURL,
 	// boxNowPlayingSource); the verify tests stub them so wake ordering and
@@ -1647,6 +1653,9 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	if !h.spotify.CanRecall(ctx) {
 		h.logger.Warn("spotify preset recall: speaker not logged into Spotify and no live session; log it into Spotify once first", "slot", slot, "name", p.Name)
 		h.displayMessage(webui.DisplayMsgSpotifyLogin)
+		if h.noteSpotifyKeyNoLogin != nil {
+			h.noteSpotifyKeyNoLogin(slot)
+		}
 		return
 	}
 	if !h.spotify.Ready() {
@@ -1737,6 +1746,7 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	}
 	// Load the playlist (audio): a default preset resumes where the user left off
 	// (shuffle off, in-order); a shuffle preset starts on a fresh random track.
+	playAt := time.Now()
 	err := h.spotify.PlayAccount(playCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
 	if errors.Is(err, spotify.ErrSpotifyNotReachable) && !h.sessionlessStandDown(seq, gen, pressAt) {
 		// A login is there, Spotify was not reachable yet (a network still
@@ -1773,6 +1783,9 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 			}
 			cancel()
 			h.displayMessage(msg)
+			if h.noteSpotifyKeyOutcome != nil {
+				h.noteSpotifyKeyOutcome(slot, err, playAt)
+			}
 			return
 		}
 		h.logger.Warn("spotify play (initial) failed, will verify+retry", "slot", slot, "err", err)
@@ -1782,6 +1795,12 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 		// audio reached it despite the armed cut. gen lives in the same
 		// generation space as the webui's recalls (NoteLastPlay).
 		go h.repushAfterRecall(gen, pressAt, slot, armedAt)
+	}
+	// A refused audio key, or a key that played with the speaker's current
+	// account because Spotify refused its own: said to the apps, unless a
+	// newer press or play owns the speaker by now.
+	if h.noteSpotifyKeyOutcome != nil && !h.sessionlessStandDown(seq, gen, pressAt) {
+		h.noteSpotifyKeyOutcome(slot, err, playAt)
 	}
 	// Verify+retry in the background: the first press after a cold boot races
 	// go-librespot's auth, so the box gets no audio and the user had to press
