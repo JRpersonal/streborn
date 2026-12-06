@@ -305,7 +305,7 @@ import {
 // Library (DLNA MediaServer browse) view, extracted from this monolith, same
 // pattern as the views above. openLibrary is the entry point switchView calls;
 // showSlotPicker is a main.js-local helper it reuses, injected below.
-import { openLibrary, initLibraryView, libraryNowPlaying, showLibraryFolder } from './views/library.js';
+import { openLibrary, initLibraryView, libraryNowPlaying, libraryOnPlayerFolder, showLibraryFolder } from './views/library.js';
 // USB stick setup / install wizard view (extracted from this monolith, same
 // pattern as the views above). renderSetupTargetPicker is the entry point
 // switchView calls; refreshDrives + loadWifiProfiles are also called from
@@ -1462,6 +1462,9 @@ function safeMountShell2() {
       // The player's "Show in Library" opens the folder that plays
       // (shell2/gotosource.js).
       showLibraryFolder,
+      // ...and after a speaker switch the Library follows the new speaker's
+      // folder, only while it still shows the one the button opened.
+      libraryOnPlayerFolder,
       pickBox: pickBoxFromShell,
       boxNeedsUpdate,
       boxCannotReachInternet,

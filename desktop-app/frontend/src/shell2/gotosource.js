@@ -43,6 +43,28 @@ export function folderFromCard(card) {
   return rest ? { card: rest } : null;
 }
 
+// keyFolder is the folder a queue started from a preset key plays. Its card
+// "queue:slot:<n>" names the key, not the folder, so the key's own preset is
+// asked: a folder key keeps its media server and container id
+// (presets.FolderRef, saved with every folder key since 2026-10-26). The card
+// counts only while the key still holds the tracks that play (the agent's
+// card_slot, #1525): a key given another folder since is not the folder that
+// plays. null when the key, its folder or its server is unknown. The key's
+// name stands in as the folder's title until its server names it.
+//
+// Without this the button opened the Library on whatever folder it showed
+// last, with a key-started folder playing (#2299).
+export function keyFolder(queue, presets) {
+  const m = /^queue:slot:(\d+)$/.exec(String((queue && queue.card) || '').trim());
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (queue.slot_checked === true && Number(queue.card_slot) !== n) return null;
+  const p = (Array.isArray(presets) ? presets : []).find((x) => x && Number(x.slot) === n);
+  const f = p && p.type === 'queue' ? p.folder : null;
+  if (!f || !f.server_udn || !f.container_id) return null;
+  return { udn: String(f.server_udn), id: String(f.container_id), title: String(p.name || '').trim() };
+}
+
 // splitCardFolder splits the rest of a folder card into its server and its
 // container. The server's UDN has colons of its own ("uuid:..."), so a server
 // the Library knows is matched whole first (the longest one wins); a server
@@ -101,10 +123,12 @@ export function sharedAlbum(items) {
 //   decodedLocation  the location with an agent relay wrapper taken off
 //   queue            the agent's GET /api/queue reply (state.queue)
 //   lastLibraryPlay  the track this app last started from the Library
+//   presets          the speaker's keys (state.presets): a folder started from
+//                    a key is found through the key (keyFolder)
 //   optimistic       the app has just started something itself: the source
 //                    the speaker reports may still be the previous one
 export function goSourceTarget({
-  source = '', location = '', decodedLocation = '', queue = null, lastLibraryPlay = null, optimistic = false,
+  source = '', location = '', decodedLocation = '', queue = null, lastLibraryPlay = null, presets = null, optimistic = false,
 } = {}) {
   const src = String(source || '').toUpperCase();
   const loc = String(location || '');
@@ -125,7 +149,8 @@ export function goSourceTarget({
     const item = queueNowItem(queue, { location: loc, optimistic });
     if (item) {
       const folder = folderFromCard(queue.card);
-      return { view: 'library', folder: folder ? { ...folder, title: sharedAlbum(queue.items) } : null };
+      if (folder) return { view: 'library', folder: { ...folder, title: sharedAlbum(queue.items) } };
+      return { view: 'library', folder: keyFolder(queue, presets) };
     }
   }
   // A single track names its own address, so the speaker playing exactly

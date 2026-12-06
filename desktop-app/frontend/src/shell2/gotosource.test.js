@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileSource, srcBetween, srcOf } from '../test/source.js';
 import { navEntryFor } from './nav.js';
 import {
-  GO_SOURCE_LABEL_KEYS, folderFromCard, folderStack, goSourceLabelKey, goSourceTarget, sharedAlbum, splitCardFolder,
+  GO_SOURCE_LABEL_KEYS, folderFromCard, folderStack, goSourceLabelKey, goSourceTarget, keyFolder, sharedAlbum, splitCardFolder,
 } from './gotosource.js';
 
 const dir = new URL('../i18n/bundles/', import.meta.url);
@@ -89,9 +89,31 @@ describe('goSourceTarget: the tab a source belongs to', () => {
     expect(view({ source: '', location: '1$4$12', queue: queue() })).toBe(null);
   });
 
-  it('sends a folder started from a key to the Library, without a folder', () => {
-    const tgt = goSourceTarget({ source: 'UPNP', location: FILE, queue: queue({ card: 'queue:slot:3' }) });
-    expect(tgt).toEqual({ view: 'library', folder: null });
+  // #2299: key 3 pressed twice (slot 9) plays the folder "_Diverse"; the
+  // Library showed the folder browsed last, because the card names the key.
+  const DIVERSE = { slot: 9, type: 'queue', name: '_Diverse', items: [{ url: FILE }], folder: { server_udn: UDN, container_id: '64$2$7' } };
+  const KEYS = [
+    { slot: 3, type: 'radio', name: 'Euro Smooth Jazz', stream_url: 'http://stream.example/jazz' },
+    { slot: 8, type: 'queue', name: '_Natives Music', items: [{ url: FILE }], folder: { server_udn: UDN, container_id: '64$2$5' } },
+    DIVERSE,
+  ];
+  const keyQueue = (over = {}) => queue({ card: 'queue:slot:9', recent_card: 'queue:slot:9:0a1b2c3d', card_slot: 9, slot_checked: true, items: [{ title: 'Evelyn', album: 'Bravo Hits Vol.82' }, { title: '2000 miles', album: 'Other' }], ...over });
+
+  it('sends a folder started from a key to the folder the key holds', () => {
+    expect(goSourceTarget({ source: 'UPNP', location: FILE, queue: keyQueue(), presets: KEYS }))
+      .toEqual({ view: 'library', folder: { udn: UDN, id: '64$2$7', title: '_Diverse' } });
+  });
+
+  it('opens the Library itself for a key-started folder it cannot place', () => {
+    // No keys read (yet), a key saved before keys kept their folder, a key
+    // given another folder since, a key card from an older agent.
+    expect(goSourceTarget({ source: 'UPNP', location: FILE, queue: keyQueue() }))
+      .toEqual({ view: 'library', folder: null });
+    const old = [{ ...DIVERSE, folder: undefined }];
+    expect(goSourceTarget({ source: 'UPNP', location: FILE, queue: keyQueue(), presets: old }).folder).toBe(null);
+    expect(goSourceTarget({ source: 'UPNP', location: FILE, queue: keyQueue({ card_slot: 0 }), presets: KEYS }).folder).toBe(null);
+    expect(goSourceTarget({ source: 'UPNP', location: FILE, queue: keyQueue({ card_slot: undefined, slot_checked: undefined }), presets: KEYS }).folder)
+      .toEqual({ udn: UDN, id: '64$2$7', title: '_Diverse' });
   });
 
   it('sends a single track the app started to the folder it was listed in', () => {
@@ -161,6 +183,33 @@ describe('the folder a queue card names', () => {
     expect(splitCardFolder(`${UDN}:c1a`, [])).toEqual({ udn: UDN, id: 'c1a' });
     expect(splitCardFolder('server-1:c1a')).toEqual({ udn: 'server-1', id: 'c1a' });
     expect(splitCardFolder('nocolon')).toBe(null);
+  });
+});
+
+describe('the folder a key-started queue plays', () => {
+  const key = (over = {}) => ({ slot: 9, type: 'queue', name: ' _Diverse ', folder: { server_udn: UDN, container_id: '64$2$7' }, ...over });
+  const q = (over = {}) => ({ active: true, card: 'queue:slot:9', card_slot: 9, slot_checked: true, ...over });
+
+  it("is the folder the key names, under the key's name", () => {
+    expect(keyFolder(q(), [key()])).toEqual({ udn: UDN, id: '64$2$7', title: '_Diverse' });
+    // The slot as a string, as an older store may hand it over.
+    expect(keyFolder(q(), [key({ slot: '9' })])).toEqual({ udn: UDN, id: '64$2$7', title: '_Diverse' });
+  });
+
+  it('is none for a folder card, another key, or a key that holds no folder', () => {
+    expect(keyFolder(q({ card: `queue:${UDN}:c1a` }), [key()])).toBe(null);
+    expect(keyFolder(q({ card: 'queue:slot:9:0a1b2c3d' }), [key()])).toBe(null);
+    expect(keyFolder(q(), [key({ slot: 3 })])).toBe(null);
+    expect(keyFolder(q(), [key({ type: 'radio' })])).toBe(null);
+    expect(keyFolder(q(), [key({ folder: { server_udn: UDN } })])).toBe(null);
+    expect(keyFolder(q(), [key({ folder: { container_id: 'x' } })])).toBe(null);
+    expect(keyFolder(q(), null)).toBe(null);
+    expect(keyFolder(null, [key()])).toBe(null);
+  });
+
+  it('is none once the key was given another folder (#1525)', () => {
+    expect(keyFolder(q({ card_slot: 0 }), [key()])).toBe(null);
+    expect(keyFolder(q({ card_slot: 4 }), [key()])).toBe(null);
   });
 });
 
@@ -248,7 +297,7 @@ describe('the button in the player', () => {
 
   it('names itself by the tab and hides for an offline speaker', () => {
     const paint = srcOf('paintGoSource');
-    expect(paint).toContain('!box.offline');
+    expect(srcOf('goTargetNow')).toContain('box.offline');
     expect(paint).toContain("btn.setAttribute('aria-label', name)");
     expect(paint).toContain('btn.title = name');
     expect(paint).toContain('t(entry.labelKey)');
@@ -285,6 +334,31 @@ describe('the button in the player', () => {
     expect(srcBetween('} catch (e) {\n    // No list', 'renderLibrary();')).toContain('pendingFolder = null');
     expect(srcOf('placePendingFolder')).toContain('PENDING_FOLDER_MS');
     expect(srcOf('showLibraryFolder')).toContain('at: Date.now()');
+  });
+
+  it("asks the speaker's keys for a folder a key started, at paint and at the press", () => {
+    expect(srcOf('goTargetNow')).toContain('presets: state.presets');
+    expect(srcOf('paintGoSource')).toContain('goTargetNow()');
+    expect(srcOf('wireGoSource')).toContain('goTargetNow() || goTarget');
+  });
+
+  it('places a folder whose key names its server another way', () => {
+    expect(srcOf('placePendingFolder')).toContain('sameUDN(s.udn, where.udn)');
+    expect(srcOf('placePendingFolder')).toContain('playerPlaced = ');
+  });
+
+  it('follows a speaker switch only from the folder the button opened, untouched', () => {
+    const on = srcOf('libraryOnPlayerFolder');
+    for (const want of ['playerPlaced', 'libState.search.active', 'libState.filter']) expect(on).toContain(want);
+    const note = srcOf('noteSpeakerSwitch');
+    expect(note).toContain("state.view === 'library'");
+    expect(note).toContain('deps.libraryOnPlayerFolder()');
+    const follow = srcOf('followPlayingFolder');
+    // Asked again when it acts: a step taken while it waited ends the wait.
+    expect(follow).toContain('!deps.libraryOnPlayerFolder()');
+    expect(follow).toContain('followUntil');
+    expect(follow.indexOf('deps.showLibraryFolder(tgt.folder)')).toBeLessThan(follow.indexOf("deps.switchView('library')"));
+    expect(fileSource('main.js')).toMatch(/mountShell2\(\{[\s\S]*?libraryOnPlayerFolder,/);
   });
 
   it('keeps no queue over a speaker switch', () => {

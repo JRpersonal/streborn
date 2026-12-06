@@ -421,6 +421,15 @@ function wireStatesEnv(frame) {
 let goSourceNow = null;
 let goTarget = null;
 
+// A speaker switch while the Library shows the folder the button put it on:
+// the Library follows the new speaker to the folder it plays, once, as soon as
+// that speaker's queue and keys are read (followPlayingFolder). followHost is
+// the speaker it waits for, followUntil when it stops waiting.
+let goSourceHost = '';
+let followHost = '';
+let followUntil = 0;
+const FOLLOW_MS = 20_000;
+
 // wireGoSource follows the now-playing line and opens the source's tab on a
 // press: the same switch a tab does, and for a music-library folder the
 // folder too (main.js hands in the Library's showLibraryFolder).
@@ -429,10 +438,13 @@ function wireGoSource(frame) {
   if (!btn) return;
   setReportHook('nowPlaying', (np) => {
     goSourceNow = np || null;
+    noteSpeakerSwitch();
     paintGoSource();
   });
   btn.addEventListener('click', () => {
-    const tgt = goTarget;
+    // Asked again at the press: the keys a key-started folder is found
+    // through may have come in after the last now-playing line.
+    const tgt = goTargetNow() || goTarget;
     if (!tgt) return;
     if (tgt.view === 'library' && tgt.folder && typeof deps.showLibraryFolder === 'function') deps.showLibraryFolder(tgt.folder);
     // Spotify lives on its own tab of Music services.
@@ -457,9 +469,9 @@ function wireGoSource(frame) {
 function paintGoSource() {
   const btn = byId('ui2GoSource');
   if (!btn) return;
-  const box = state.currentBox;
-  const tgt = box && !box.offline && goSourceNow ? goSourceTarget(goSourceNow) : null;
+  const tgt = goTargetNow();
   goTarget = tgt;
+  followPlayingFolder(tgt);
   btn.hidden = !tgt;
   if (!tgt) return;
   const entry = navEntryFor(tgt.view);
@@ -470,6 +482,48 @@ function paintGoSource() {
   if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
   if (btn.title !== name) btn.title = name;
   btn.dataset.view = tgt.view;
+}
+
+// goTargetNow is where the button leads for the current speaker right now,
+// with its keys (state.presets) for a folder started from one.
+function goTargetNow() {
+  const box = state.currentBox;
+  if (!box || box.offline || !goSourceNow) return null;
+  return goSourceTarget({ ...goSourceNow, presets: state.presets });
+}
+
+// noteSpeakerSwitch arms followPlayingFolder when another speaker is chosen
+// while the Library shows the folder the button opened, untouched since.
+function noteSpeakerSwitch() {
+  const host = (state.currentBox && state.currentBox.host) || '';
+  if (host === goSourceHost) return;
+  const before = goSourceHost;
+  goSourceHost = host;
+  const follow = !!(before && host && state.view === 'library'
+    && typeof deps.libraryOnPlayerFolder === 'function' && deps.libraryOnPlayerFolder());
+  followHost = follow ? host : '';
+  followUntil = follow ? Date.now() + FOLLOW_MS : 0;
+}
+
+// followPlayingFolder moves the Library on to the folder the newly chosen
+// speaker plays, once: only while the Library still shows the folder the
+// button put it on (library.js libraryOnPlayerFolder), and never away from a
+// folder the user opened, searched or filtered. A speaker that plays no
+// folder ends the wait and leaves the Library where it is.
+function followPlayingFolder(tgt) {
+  if (!followHost) return;
+  const box = state.currentBox;
+  if (!box || box.host !== followHost || Date.now() > followUntil || state.view !== 'library'
+    || typeof deps.libraryOnPlayerFolder !== 'function' || !deps.libraryOnPlayerFolder()) {
+    followHost = '';
+    return;
+  }
+  // Not read yet (the queue, or the keys a key-started folder needs): wait.
+  if (!tgt || (tgt.view === 'library' && !tgt.folder)) return;
+  followHost = '';
+  if (tgt.view !== 'library' || typeof deps.showLibraryFolder !== 'function') return;
+  deps.showLibraryFolder(tgt.folder);
+  if (typeof deps.switchView === 'function') deps.switchView('library');
 }
 
 // focusSpeakerList is "Go to the speaker list": the keyboard lands on the row
