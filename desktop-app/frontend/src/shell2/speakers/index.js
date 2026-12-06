@@ -50,6 +50,8 @@
 //                              Groups ({ n, stored, tip }).
 //   setSpeakerUpdates(n)       mount.js mirrorShellBadges: the count of
 //                              speakers due an update on "All speakers".
+//   setAreaUpdateAll(n, run)   mount.js paintUpdateAllActions: Update all
+//                              speakers in the head (updateall.js).
 //
 // The row of places is a row of tabs, the one Music services has (tabrow.js):
 // a click or Left / Right / Home / End opens the place at once, one Tab stop
@@ -72,6 +74,7 @@ import { currentSpeakerTab, renderSpeakerPage } from './speaker.js';
 import { aimKeyEditor } from './keyeditor.js';
 import { mountGroups } from './groups.js';
 import { paintSetupWizard } from '../setup/wizard.js';
+import { paintUpdateAll } from '../updateall.js';
 import './speakers.css';
 
 let deps = {};
@@ -92,6 +95,15 @@ export function initSpeakersArea(frame, d = {}) {
   frameRoot = frame || null;
   const all = frame && frame.querySelector('#ui2SpkAll');
   if (all) all.addEventListener('click', () => openSpeakers('list'));
+  // Update all speakers in the head: the classic update-all path, with its
+  // pre-scan, notes and confirmation (update/all.js), as in the list's foot.
+  const upd = frame && frame.querySelector('#ui2SpkUpdAllBtn');
+  if (upd) {
+    upd.addEventListener('click', () => {
+      if (upd.getAttribute('aria-disabled') === 'true') return;
+      if (typeof deps.updateAllBoxes === 'function') deps.updateAllBoxes();
+    });
+  }
   const nav = frame && frame.querySelector('#ui2SpkSubnav');
   if (!nav) return;
   wireTabRow(nav, '.spa-sub[data-route]', (b, { key }) => {
@@ -159,6 +171,19 @@ export function setSpeakerUpdates(n) {
     el.removeAttribute('aria-label');
     el.removeAttribute('title');
   }
+}
+
+// setAreaUpdateAll paints Update all speakers in the head: n speakers due an
+// update (updateall.js updateAllCount, the list's own count), running while
+// an update runs. Hidden at 0.
+export function setAreaUpdateAll(n, running) {
+  const btn = byId('ui2SpkUpdAllBtn');
+  paintUpdateAll({
+    wrap: byId('ui2SpkUpdAll'),
+    btn,
+    act: btn && btn.querySelector('.ui2-upd-all-act'),
+    due: btn && btn.querySelector('.ui2-upd-all-due'),
+  }, n, running);
 }
 
 export function speakersRoute() {

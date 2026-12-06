@@ -185,8 +185,9 @@ test.describe('UI 2.0 Speakers list', () => {
   test('6. the footer leads to Groups, every update and Add speaker', async ({ app }) => {
     const { page } = app;
     await openList(page);
-    await expect(act(page, 'updateAll')).toHaveText('1 waiting');
-    await expect(act(page, 'updateAll')).toHaveAccessibleName('Update every speaker, 1 waiting');
+    await expect(act(page, 'updateAll')).toHaveText('Update all speakers');
+    await expect(page.locator('#view-speakers .spl-foot-text', { hasText: '1 needs an update' })).toBeVisible();
+    await expect(act(page, 'updateAll')).toHaveAccessibleName('Update all speakers, 1 needs an update');
     await act(page, 'groups').click();
     await expect(page.locator('#ui2MainInner > #view-multiroom')).toBeVisible();
     await openList(page);

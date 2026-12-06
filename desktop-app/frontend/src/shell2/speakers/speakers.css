@@ -37,6 +37,19 @@ html.ui2 .spa-title {
 /* "All speakers": the list of every speaker, at the end of the title's line,
    with the count of speakers due an update. Marked while the list is open. */
 html.ui2 .spa-all { margin-inline-start: auto; }
+/* Update all speakers, before "All speakers" while speakers are due one
+   (updateall.js): the blue .btn-primary of "Update now", at the head's
+   height, its count in smaller words beside its name. */
+html.ui2 .spa-upd { margin-inline-start: auto; }
+html.ui2 .spa-upd:not([hidden]) + .spa-all { margin-inline-start: 0; }
+html.ui2 .spa-upd .ui2-upd-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u-space-2);
+  min-height: var(--u-target);
+  padding: 0 var(--u-space-4);
+  font-size: var(--u-fs-md);
+}
 html.ui2 .spa-all[aria-current="page"] { background: var(--u-selected); font-weight: var(--u-fw-bold); }
 html.ui2 .spa-subnav {
   flex: 1 1 100%;
