@@ -32,9 +32,18 @@ Key traps:
   Live-proven on an scm ST30: clean cold boot with the old agent = orange;
   first hands-off boot (v0.9.7, no provisioning) = white.
 - **Signal classes:** only the wpa class reports a live `signal=` in
-  `/networkInfo`. On bridge boxes the only source is a gabbo
-  `connectionState` frame at connection transitions; treat it as a
-  snapshot, never as a current measurement (the agent expires it after
+  `/networkInfo`. On bridge boxes the live source is `:8090/netStats`
+  (measured 2026-12-06 on an scm ST30 and two Portables, FW 27.0.6): its
+  eth0 entry carries `<kind>Wireless</kind>` (a cable would be `Wired`), the
+  network name in `<ssid>` and the class as a word in `<rssi>`
+  (`Excellent`, `Good`, `Marginal`, `Poor`, the same classes `/networkInfo`
+  spells `EXCELLENT_SIGNAL` and so on). It answers in well under 100 ms and
+  changed between reads seconds apart, so it is a stored live value, not a
+  scan. The agent's settings answer and the desktop list read it only when
+  `/networkInfo` has the bridge shape (one connected eth0, no
+  `WIFI_INTERFACE`), on demand, never on a timer (`netstats/`). The gabbo
+  `connectionState` frame at connection transitions stays a fallback
+  snapshot, never a current measurement (the agent expires it after
   15 min since v0.9.7).
 - **STR's own Wi-Fi records go stale when the owner moves the speaker
   outside STR** (Bose setup page after a Wi-Fi reset, the Bose app).
