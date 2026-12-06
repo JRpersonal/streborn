@@ -31,9 +31,9 @@
 //     finds again across a routed network (#1852). Not on a stereo pair's
 //     card, and not while an update from this app restarts the speaker.
 //
-// Below the cards: "Stereo pairs and groups: Set up" (open('groups')), "Update
-// every speaker: n waiting" (updateAllBoxes, the classic update-all path) and
-// "Add speaker" (open('add')).
+// Below the cards: "Stereo pairs and groups: Set up" (open('groups')), "n need
+// an update: Update all speakers" (updateAllBoxes, the classic update-all
+// path, updateall.js) and "Add speaker" (open('add')).
 //
 // The rows are rooms.js roomItems, the very rows of the sidebar list, so the
 // two never name a state differently: a stereo pair is one card, standby is
@@ -58,6 +58,7 @@ import { liveRegion } from '../live.js';
 import { up } from '../../boxes.js';
 import { agoText } from '../../format.js';
 import { canRemoveFromList, removeOutcomeText } from '../../speakerremove.js';
+import { updateAllCount, updateAllTexts } from '../updateall.js';
 import './list.css';
 
 // The pills of the list, in precedence order: a card shows the first that
@@ -319,9 +320,7 @@ export function speakerListModel(boxes, ctx = {}) {
   });
   // The speakers the update-all path would update: reachable STR speakers
   // with an update ready (runUpdateAllBoxes leaves the offline ones out).
-  const waiting = typeof ctx.needsUpdate === 'function'
-    ? list.filter((b) => b.kind !== 'stock' && !b.offline && ctx.needsUpdate(b)).length
-    : 0;
+  const waiting = updateAllCount(list, ctx.needsUpdate);
   return { rows, waiting, updating: !!(ctx.otaRunning || ctx.otaHost) };
 }
 
@@ -475,13 +474,16 @@ function footHTML(model) {
     + `<button type="button" class="u-btn u-btn--secondary spl-act" data-act="groups" aria-label="${escapeAttr(t('ui2.speakers.list.groupsLabel'))}">`
     + `${escapeHtml(t('ui2.speakers.list.groupsAct'))}</button></div>`);
   if (model.waiting > 0) {
-    const label = t('ui2.speakers.list.waitingLabel', { count: model.waiting });
+    // "7 need an update" beside the blue "Update all speakers" (Jens,
+    // 2026-12-06: "7 warten" under "Jeden Lautsprecher aktualisieren" was
+    // unclear). The same words as the area head and the sidebar (updateall.js).
+    const w = updateAllTexts(model.waiting);
     lines.push('<div class="spl-foot-row">'
-      + `<span class="spl-foot-text">${escapeHtml(t('ui2.speakers.list.updateAllText'))}</span>`
+      + `<span class="spl-foot-text">${escapeHtml(w.due)}</span>`
       + (model.updating
         ? `<span class="spl-busy">${escapeHtml(t('ui2.speakers.list.updateRunning'))}</span>`
-        : `<button type="button" class="u-btn u-btn--secondary spl-act" data-act="updateAll" aria-label="${escapeAttr(label)}">`
-          + `${escapeHtml(t('ui2.speakers.list.waiting', { count: model.waiting }))}</button>`)
+        : `<button type="button" class="btn btn-primary ui2-upd-all spl-act" data-act="updateAll" aria-label="${escapeAttr(w.label)}">`
+          + `${escapeHtml(w.act)}</button>`)
       + '</div>');
   }
   lines.push('<div class="spl-foot-row">'

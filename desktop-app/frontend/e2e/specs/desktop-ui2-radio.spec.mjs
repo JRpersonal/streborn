@@ -411,21 +411,26 @@ test.describe('UI 2.0 Radio', () => {
   });
 
   test.describe('nothing disappears', () => {
-    test('14. filters, transfer, refresh and the player stay reachable', async ({ app }) => {
+    test('14. filters, transfer, the speaker search and the player stay reachable', async ({ app }) => {
       const { page } = app;
       // The filters and genres sit in their panel, one click away. The SiriusXM
       // fold shows only once its server is set up in Music services
       // (desktop-siriusxm-server.spec.mjs).
       await page.locator('#searchFilterBtn').click();
       await expect(page.locator('#streamSourceDetails')).toBeHidden();
-      for (const sel of ['#searchCountry', '#searchOnlyBose', '#genreChips', '#keyActionsBtn', '#refreshBtn', '#addStationBox', '#ui2Player #pauseBtn']) {
+      for (const sel of ['#searchCountry', '#searchOnlyBose', '#genreChips', '#keyActionsBtn', '#addStationBox', '#ui2Player #pauseBtn']) {
         await expect(page.locator(sel), sel).toBeVisible();
       }
       // Transfer and Print stickers are one click away too, in the menu by
       // the keys (discussion #2272).
       await openKeyActions(page);
       for (const sel of ['#presetTransferBtn', '#stickerPrintBtn']) await expect(page.locator(sel), sel).toBeVisible();
-      await expect(page.locator('#refreshBtn')).toHaveAttribute('aria-label', /.+/);
+      // Searching for speakers is the sidebar's, under the speaker list
+      // (desktop-ui2-sidebar-tools.spec.mjs); the old arrow by the title is
+      // gone from the preview.
+      await expect(page.locator('#refreshBtn')).toBeHidden();
+      await expect(page.locator('#ui2Sidebar #ui2SpkRescan')).toBeVisible();
+      await expect(page.locator('#ui2SpkRescan')).toHaveAttribute('aria-label', /.+/);
     });
   });
 

@@ -249,9 +249,15 @@ describe('speakerListHTML', () => {
     expect(html).toContain('STR is starting on this speaker.');
   });
 
-  it('ends with groups, update every speaker and add speaker', () => {
+  it('ends with groups, update all speakers and add speaker', () => {
     expect(html).toContain('data-act="groups" aria-label="Set up stereo pairs and fixed groups">Set up</button>');
-    expect(html).toContain('data-act="updateAll" aria-label="Update every speaker, 1 waiting">1 waiting</button>');
+    // "1 needs an update" beside the blue "Update all speakers" (the
+    // gradient .btn-primary of "Update now"), the same words as the head and
+    // the sidebar (updateall.js).
+    expect(html).toContain('<span class="spl-foot-text">1 needs an update</span>');
+    expect(html).toContain('class="btn btn-primary ui2-upd-all spl-act" data-act="updateAll" aria-label="Update all speakers, 1 needs an update">Update all speakers</button>');
+    const two = speakerListHTML(speakerListModel(BOXES, ctx({ needsUpdate: (b) => b.kind !== 'stock' })));
+    expect(two).toMatch(/<span class="spl-foot-text">\d+ need an update<\/span>/);
     expect(html).toContain('data-act="add">Add speaker</button>');
     const none = speakerListHTML(speakerListModel(BOXES, ctx({ needsUpdate: () => false })));
     expect(none).not.toContain('data-act="updateAll"');

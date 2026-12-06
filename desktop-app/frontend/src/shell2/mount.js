@@ -38,8 +38,10 @@ import { Pause, Resume } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
 import { playerOnScreen } from '../statusrefreshscope.js';
 import {
-  initSpeakersArea, openSpeakers, openSpeakersHome, refreshSpeakersArea, setSpeakerUpdates, setSubnavStatus, syncSpeakersArea,
+  initSpeakersArea, openSpeakers, openSpeakersHome, refreshSpeakersArea, setAreaUpdateAll, setSpeakerUpdates, setSubnavStatus, syncSpeakersArea,
 } from './speakers/index.js';
+import { paintSideTools, wireSideTools } from './sidetools.js';
+import { updateAllCount } from './updateall.js';
 import { agoText } from '../format.js';
 import { labelVia } from '../boxes.js';
 import {
@@ -369,6 +371,15 @@ function wire(frame, skip) {
   // The Speakers area (phase 3): its row of places and its routes.
   initSpeakersArea(frame, deps);
   wireStatesEnv(frame);
+  // The foot of the speaker list: Update all speakers and Search speakers
+  // again (sidetools.js; the latter left the Radio title, Jens 2026-12-06).
+  wireSideTools(frame, {
+    updateAll: () => { if (typeof deps.updateAllBoxes === 'function') deps.updateAllBoxes(); },
+    checkAppUpdate: () => { if (typeof deps.checkAppUpdate === 'function') deps.checkAppUpdate(); },
+    updateCount: updateAllDue,
+    updateRunning: () => !!state.otaInProgress,
+    lists: () => byId('ui2SpkLists'),
+  });
   wireSliders(frame);
 }
 
@@ -1274,6 +1285,20 @@ export function renderShellSpeakers(force) {
   refreshSpeakersArea();
   // The views that draw a state of their own (Radio) follow too.
   notifyStates();
+  paintUpdateAllActions();
+}
+
+// updateAllDue is how many speakers Update all speakers would update now, the
+// count the list's foot shows too (updateall.js).
+function updateAllDue() {
+  return updateAllCount(state.boxes || [], deps.boxNeedsUpdate);
+}
+
+// paintUpdateAllActions repaints Update all speakers in the Speakers head and
+// the sidebar's foot, and the sidebar's Search speakers again with them.
+function paintUpdateAllActions() {
+  setAreaUpdateAll(updateAllDue(), !!state.otaInProgress);
+  paintSideTools();
 }
 
 // discoveryNow is main.js state.discovery, handed in through deps; null
@@ -1513,6 +1538,7 @@ export function mirrorShellBadges(o = {}) {
       paintBadgeName(el, n ? t('ui2.nav.updatesCount', { n }) : '');
     }
     setSpeakerUpdates(n);
+    paintUpdateAllActions();
   }
   if (o.groups) setSubnavStatus('groups', o.groups);
 }

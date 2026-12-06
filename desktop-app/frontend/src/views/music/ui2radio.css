@@ -9,24 +9,19 @@
 /* ---------- Head ---------- */
 
 /* The sidebar is where a speaker is chosen; the speaker cards and the old
-   title of this tab stay in the page for the current layout only. The
-   refresh button stays, next to the view's title. */
+   title of this tab stay in the page for the current layout only. So does
+   the round arrow that searches for speakers: in the preview that is the
+   sidebar's Search speakers again, under the speaker list (shell2/sidetools.js,
+   Jens 2026-12-06). */
 html.ui2 #view-box .topbar-title,
 html.ui2 #view-box #boxSelect,
+html.ui2 #view-box #refreshBtn,
 html.ui2 #view-box .search > h3 { display: none; }
 html.ui2 #view-box .topbar { margin-bottom: var(--u-space-3); padding: 0; }
 html.ui2 #view-box .topbar-head { flex-wrap: wrap; gap: var(--u-space-2) var(--u-space-4); }
 /* Size and place come from the shared view header (shell2.css). The title
    takes the row's room only while the search field is not beside it. */
 html.ui2 .ui2-radio-title { flex: 0 0 auto; margin-inline-end: auto; }
-html.ui2 #view-box #refreshBtn {
-  width: var(--u-target);
-  height: var(--u-target);
-  border-color: var(--u-raised-edge);
-  border-radius: var(--u-radius);
-  background: var(--u-raised);
-  color: var(--u-text);
-}
 /* The search row (ui2radio.js moves it over the filters): the field takes
    the room, Search, Top list, Favorites and Pandora follow as quiet buttons,
    in the current layout's order (discussion #2255). The field is told by its
@@ -576,7 +571,7 @@ html.ui2 .ui2-st-site { color: var(--u-accent); }
 /* The same double ring as the shell chrome, for what the preview made
    reachable by keyboard here. !important like the shell's: style.css forces
    its own ring on every focused element that way. */
-html.ui2 #view-box :is(.ui2-st button, .ui2-st a, #refreshBtn, .ui2-radio-bar .search-input-row input, .ui2-radio-bar .search-input-row .btn, .key-actions-btn, .key-actions-item, #streamSourceDetails > summary, #searchFilterPanel select, #searchFilterPanel input, #searchFilterPanel .chip, #searchFilterReset):focus-visible,
+html.ui2 #view-box :is(.ui2-st button, .ui2-st a, .ui2-radio-bar .search-input-row input, .ui2-radio-bar .search-input-row .btn, .key-actions-btn, .key-actions-item, #streamSourceDetails > summary, #searchFilterPanel select, #searchFilterPanel input, #searchFilterPanel .chip, #searchFilterReset):focus-visible,
 html.ui2 #view-box .preset:has(.preset-body[role="button"]:focus-visible),
 html.ui2 #pickModal .pick-slot:focus-visible {
   outline: var(--u-focus-ring) !important;

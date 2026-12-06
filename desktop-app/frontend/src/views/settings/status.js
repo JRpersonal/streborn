@@ -320,7 +320,7 @@ export function wireStatusSections(ctx) {
       updateAllTargets = strBoxes(state.boxes).filter(b => b.host && deps.boxNeedsUpdate && deps.boxNeedsUpdate(b));
       const n = updateAllTargets.length;
       if (n >= 2 && !state.otaInProgress && deps.updateAllBoxes) {
-        updateAllBtn = `<button class="btn btn-mini btn-secondary" id="settingsUpdateAllBtn">${escapeHtml(t('updateAll.button', { count: n }))}</button>`;
+        updateAllBtn = `<button class="btn btn-mini btn-primary" id="settingsUpdateAllBtn">${escapeHtml(t('updateAll.button', { count: n }))}</button>`;
       }
     } catch { /* box list not ready */ }
 

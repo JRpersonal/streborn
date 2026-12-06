@@ -128,7 +128,7 @@ test.describe('UI 2.0 Speakers area', () => {
     const { page } = app;
     await nav(page, 'speakers').click();
     // The speaker due an update is counted on the way to the list, where
-    // "Update every speaker" is.
+    // "Update all speakers" is (also in the head, beside it).
     await expect(page.locator('#ui2SpkAllBadge')).toHaveText('1');
     await expect(page.locator('#ui2SpkAllBadge')).toHaveAttribute('aria-label', en('ui2.nav.updatesCount', { n: 1 }));
     await allBtn(page).click();

@@ -263,6 +263,34 @@ describe('sidebar speaker model', () => {
 });
 
 describe('sidebar speaker markup', () => {
+  it('parts what you control from the other speakers: a panel, then a heading on a divider', () => {
+    const html = sidebarHTML(model());
+    const pinnedAt = html.indexOf('<div class="ui2-spk-pinned');
+    const headAt = html.indexOf(`<div class="ui2-spk-subhead ui2-spk-othershead" id="ui2SpkOthersHead">${en['ui2.side.others']}</div>`);
+    const scrollAt = html.indexOf('<div class="ui2-spk-scroll">');
+    expect(pinnedAt).toBeGreaterThanOrEqual(0);
+    expect(headAt).toBeGreaterThan(pinnedAt);
+    expect(scrollAt).toBeGreaterThan(headAt);
+    expect(html).toContain('<ul class="ui2-spk-list" aria-labelledby="ui2SpkOthersHead">');
+    // The panel: its own ground, edge, corners and room below it.
+    expect(css).toMatch(/html\.ui2 \.ui2-spk-pinned \{[^}]*margin: 0 0 6px;[^}]*border: 1px solid var\(--u-hairline\);[^}]*border-radius: var\(--u-radius-card\);[^}]*background: var\(--u-surface\);/);
+    // The divider runs on from the heading's words, in the same line.
+    expect(css).toMatch(/html\.ui2 \.ui2-spk-othershead::after \{[^}]*flex: 1 1 auto;[^}]*border-top: 1px solid var\(--u-hairline\)/);
+    // "Fixed group" on the frame's line stands on the panel's ground now.
+    expect(css).not.toMatch(/var\(--u-sidebar\) 50%\)/);
+  });
+
+  it('keeps the list a plain list with no heading when nothing is pinned or nothing else is there', () => {
+    const none = sidebarHTML(model({ currentBox: null }));
+    if (!none.includes('ui2-spk-pinned')) {
+      expect(none).not.toContain('ui2SpkOthersHead');
+      expect(none).toContain(`aria-label="${en['ui2.side.others']}"`);
+    }
+    const alone = sidebarHTML(sidebarModel([M], { currentBox: M }));
+    expect(alone).toContain('ui2-spk-pinned');
+    expect(alone).not.toContain('ui2SpkOthersHead');
+  });
+
   it('says Offline in words and in the name, and keeps the row clickable', () => {
     const out = sidebarHTML(model());
     const row = out.match(/<li class="[^"]*is-offline[^"]*">[\s\S]*?<\/li>/)[0];
