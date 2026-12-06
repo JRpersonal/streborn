@@ -24,6 +24,7 @@ const label = (ctx, b) => labelVia(ctx.label, b);
 //        label(b)          the display name (getBoxLabel)
 //        offlineTitle(b)   "Offline, last seen ..." for an unreachable speaker
 //        pairName(pair)    the stored name of a stereo pair, '' when none
+//        appVersion        the version this app installs (the "Update" tooltip)
 export function roomItems(boxes, ctx = {}) {
   const list = (boxes || []).filter(Boolean);
   const pairOfHost = new Map();
@@ -62,8 +63,10 @@ export function roomItems(boxes, ctx = {}) {
         inStereoPair: true,
       };
       const named = typeof ctx.pairName === 'function' ? ctx.pairName(rec.pair) : '';
+      // The update a pair's "Update" chip names is that of the half behind.
+      const behind = rec.members.find((m, i) => tiles[i].needsUpdate) || rec.pick;
       out.push({
-        ...rowOf(rec.pick, tile, named || rec.members.map((m) => label(ctx, m)).join(' + '), ctx, rec.members.map((m) => m.host)),
+        ...rowOf(rec.pick, tile, named || rec.members.map((m) => label(ctx, m)).join(' + '), ctx, rec.members.map((m) => m.host), behind),
         kind: 'pair',
         // Both halves' shapes, side by side left of the pair's name.
         models: rec.members.map((m) => m.model || ''),
@@ -80,7 +83,7 @@ export function roomItems(boxes, ctx = {}) {
   return out;
 }
 
-function rowOf(box, tile, name, ctx, hosts) {
+function rowOf(box, tile, name, ctx, hosts, behind = box) {
   return {
     host: box.host,
     port: box.port,
@@ -99,6 +102,9 @@ function rowOf(box, tile, name, ctx, hosts) {
     models: [box.model || ''],
     pill: speakerPillKind(tile),
     chips: speakerChipKinds(tile),
+    // What the "Update" chip's tooltip names (pill.js updateTitle): the
+    // version the speaker runs and the one this app brings.
+    update: tile.needsUpdate ? { from: behind.version || '', to: ctx.appVersion || '' } : null,
     isCurrent: tile.isCurrent && !tile.stock,
     title: tile.updateRunning ? t('speaker.updateRunningHint')
       : tile.offline && typeof ctx.offlineTitle === 'function' ? ctx.offlineTitle(box)

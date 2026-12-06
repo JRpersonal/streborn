@@ -1257,6 +1257,8 @@ function paintSpeakers(force) {
     offlineTitle: deps.offlineTitle,
     pairName: deps.pairName,
     boxPaused: state.boxPaused,
+    // The version this app installs: the "Update" chip's tooltip names it.
+    appVersion: (state.appInfo && state.appInfo.version) || '',
   };
   const waiting = () => new Map([...transportWait].map(([h, w]) => [h, w.want]));
   ctx.transportPending = waiting();

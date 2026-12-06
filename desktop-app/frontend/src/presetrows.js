@@ -73,6 +73,26 @@ export function nowKeyTag(activeSlot, t) {
   return keyLabel(n, t);
 }
 
+// nowKeyTitle is that tag's tooltip in plain words: "Playing from key 2 on
+// the speaker", and for the second row "... key 2, pressed twice", since
+// "2×" alone does not say it. '' when no key of the store plays.
+export function nowKeyTitle(activeSlot, t) {
+  const n = Number(activeSlot);
+  if (!Number.isInteger(n) || n < 1 || n > 2 * ROW_SIZE) return '';
+  return n > ROW_SIZE
+    ? t('preset.row2.nowKeyTitle', { n: n - ROW_SIZE })
+    : t('preset.nowKeyTitle', { n });
+}
+
+// rowCountTitle is the tooltip of the count on the "Twice" tab: how many keys
+// have something saved for a double press. Two keys, one for a single key
+// and one for the rest (the bundles' .one / .many pattern).
+export function rowCountTitle(count, t) {
+  const n = Number(count) || 0;
+  if (n < 1) return '';
+  return n === 1 ? t('preset.row2.countTitle.one') : t('preset.row2.countTitle.many', { n });
+}
+
 // rowCount is how many keys of a row hold something.
 export function rowCount(presets, row) {
   const slots = new Set(rowSlots(row));

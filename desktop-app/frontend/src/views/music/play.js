@@ -25,6 +25,7 @@ import { BOX_LOOPBACK } from './presets.js';
 import { renderPresets } from './presettiles.js';
 import { refreshStatus } from './status.js';
 import { currentPairTarget, musicVolEl, musicVolValEl, pairSetVolume } from './volume.js';
+import { showVolumeValue } from './volumestep.js';
 
 // reapplyDesiredVolume re-sends the user's chosen volume after the box
 // has woken from standby to play. Waking from standby resets the box to
@@ -48,7 +49,7 @@ function reapplyDesiredVolume() {
   state.musicVolUntil = Date.now() + 5000;
   if (musicVolEl) {
     musicVolEl.value = String(v);
-    if (musicVolValEl) musicVolValEl.textContent = String(v);
+    showVolumeValue(musicVolValEl, String(v), t);
   }
   // A pair woke as two speakers, so both get the level the pair slider last
   // gave them; one level for both would undo the balance between the halves.

@@ -120,7 +120,7 @@ describe('the UI 2.0 sidebar', () => {
     expect(kindsIn(rowOf(L.host))).toEqual(['st30']);
     expect(kindsIn(rowOf(G.host))).toEqual(['plain']);
     expect(kindsIn(rowOf(B1.host))).toEqual(['st10', 'st10']);
-    expect(rowOf(K.host)).toMatch(/<span class="ui2-spk-name" data-name="Kitchen"><span class="spk-icons" aria-hidden="true">.*<\/span><span class="ui2-spk-text">Kitchen<\/span><\/span>/);
+    expect(rowOf(K.host)).toMatch(/<span class="ui2-spk-name" data-name="Kitchen"><span class="spk-icons" aria-hidden="true">.*<\/span><span class="ui2-spk-text" title="Kitchen">Kitchen<\/span><\/span>/);
   });
 
   it('keeps the name as the accessible label', () => {
@@ -132,7 +132,7 @@ describe('the UI 2.0 sidebar', () => {
   // (what names the row in words) still do.
   it('shows a pair without "(stereo)" beside its two halves, and keeps it in the label', () => {
     const row = rowOf(B1.host);
-    expect(row).toContain('<span class="ui2-spk-text">Bedroom</span>');
+    expect(row).toContain('<span class="ui2-spk-text" title="Bedroom (stereo)">Bedroom</span>');
     expect(row).toContain('data-name="Bedroom (stereo)"');
     expect(row).toMatch(/aria-label="Bedroom \(stereo\)/);
   });
