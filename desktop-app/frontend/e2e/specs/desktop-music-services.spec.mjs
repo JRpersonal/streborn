@@ -263,6 +263,7 @@ for (const ui2 of [false, true]) {
       const { page } = app;
       if (ui2) {
         await page.locator('#ui2Tabs .ui2-nav-item[data-view="speakers"]').click();
+        await page.locator('#ui2SpkAll').click();
         await page.locator(`#view-speakers .spl-open[data-host="${LR.host}"]`).click();
         await page.locator('#ui2SpkTab-network').click();
       } else {

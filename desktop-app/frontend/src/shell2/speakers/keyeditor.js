@@ -51,7 +51,7 @@ import {
 } from '../../api.js';
 import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../feedback.js';
 import { errorText } from './sectionmsg.js';
-import { tabIndexFor } from './routes.js';
+import { tabIndexFor } from '../../tabrow.js';
 import {
   EDITOR_SOURCES, SOURCE_LABEL_KEYS, defaultSlot, editorKeys, folderPayload, keyHintText,
   nowPlayingWhat, radioStations, refusalCode, savePlan, saveOutcome, spotifyRecentItems,

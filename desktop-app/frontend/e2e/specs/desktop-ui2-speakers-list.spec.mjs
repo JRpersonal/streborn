@@ -24,6 +24,7 @@ const act = (page, what, host) => page.locator(`#view-speakers .spl-act[data-act
 
 async function openList(page) {
   await page.locator('#ui2Tabs .ui2-nav-item[data-view="speakers"]').click();
+  await page.locator('#ui2SpkAll').click();
   await expect(page.locator('#ui2MainInner > #view-speakers')).toBeVisible();
   // The zone poll has answered once the stereo pair is one card.
   await expect(page.locator('#view-speakers .spl-item')).toHaveCount(9);

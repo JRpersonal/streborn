@@ -112,6 +112,7 @@ test.describe('UI 2.0 Speakers list', () => {
   test('Update on the speaker asks first, then runs', async ({ app, mock }) => {
     const { page } = app;
     await page.locator('#ui2Tabs .ui2-nav-item[data-view="speakers"]').click();
+    await page.locator('#ui2SpkAll').click();
     await page.locator(`#view-speakers .spl-act[data-act="update"][data-host="${HALL.host}"]`).click();
     await expect(page.locator('#warnBody')).toHaveText(en('update.darkRiskBody', { name: HALL.friendlyName }));
     expect(await mock.count('RunSpeakerUpdate')).toBe(0);

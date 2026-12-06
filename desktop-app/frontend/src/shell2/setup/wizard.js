@@ -901,12 +901,12 @@ function paintFoot(name) {
 // ---- leaving mid-install ---------------------------------------------------
 
 // leaveGuard holds a click that would leave the wizard (a tab above the page, a
-// place of the Speakers row) while an install or a firmware update runs, and
-// asks first. The install keeps running either way; the question is whether
+// place of the Speakers row, All speakers) while an install or a firmware
+// update runs, and asks first. The install keeps running either way; the question is whether
 // the user wants to stop watching it.
 function leaveGuard(e) {
   if (W.bypass || !state.ui2Shell || !W.root || state.view !== 'setup') return;
-  const el = e.target && e.target.closest ? e.target.closest('.ui2-nav-item[data-view], .spa-sub[data-route]') : null;
+  const el = e.target && e.target.closest ? e.target.closest('.ui2-nav-item[data-view], .spa-sub[data-route], #ui2SpkAll') : null;
   if (!el || el.matches('.spa-sub[data-route="add"]')) return;
   if (!busyNow()) return;
   e.preventDefault();

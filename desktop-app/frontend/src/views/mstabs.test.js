@@ -152,8 +152,8 @@ describe('the tab row', () => {
 
   it('one tab per service, in the sections\' order, the ARIA tabs pattern', () => {
     const html = serviceTabsMarkup();
-    expect(html).toMatch(/^<div class="ms-tabs" role="tablist" id="msTabs" aria-labelledby="msTitle">/);
-    const tabs = [...html.matchAll(/<button type="button" role="tab" class="ms-tab" id="([^"]+)" data-service="([^"]+)" aria-controls="([^"]+)" aria-selected="(true|false)" tabindex="(0|-1)" aria-labelledby="msTabName-\2 msTabState-\2">/g)];
+    expect(html).toMatch(/^<div class="ms-tabs tabrow" role="tablist" id="msTabs" aria-labelledby="msTitle">/);
+    const tabs = [...html.matchAll(/<button type="button" role="tab" class="ms-tab tabrow-tab" id="([^"]+)" data-service="([^"]+)" aria-controls="([^"]+)" aria-selected="(true|false)" tabindex="(0|-1)" aria-labelledby="msTabName-\2 msTabState-\2">/g)];
     expect(tabs.map((m) => m[2])).toEqual(MUSIC_SERVICES.map((s) => s.key));
     expect(tabs.map((m) => m[1])).toEqual(MUSIC_SERVICES.map((s) => tabId(s.key)));
     expect(tabs.map((m) => m[3])).toEqual(MUSIC_SERVICES.map((s) => panelId(s.key)));

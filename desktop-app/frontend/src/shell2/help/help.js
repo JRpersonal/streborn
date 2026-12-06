@@ -30,6 +30,7 @@ import { worldMapURL } from '../../worldmapinvite.js';
 import { VOTE_URL, SUGGEST_URL } from '../../views/wishes.js';
 import { strFaqURL } from '../../views/settings/info.js';
 import { imprintURL, privacyURL, repoURL, websiteURL } from './about.js';
+import { openSpeakersHome } from '../speakers/index.js';
 import './help.css';
 
 // The sections, top to bottom. Each one is a <section> labelled by its
@@ -138,7 +139,7 @@ function getHelpHTML(m, t) {
   const busy = m.logs && m.logs.state === 'working';
   const pointer = sentenceWithLink(
     t('ui2.help.oneSpeaker', { speakers: '\u0001', tab: t('ui2.speakers.tab.maintenance') }),
-    linkBtn('data-act="view" data-view="speakers"', t('ui2.nav.speakers')),
+    linkBtn('data-act="view" data-view="speakers" data-tab="maintenance"', t('ui2.nav.speakers')),
   );
   return section('getHelp', t, '<ul class="hlp-rows">'
     + `<li class="hlp-row">${openBtn(m.urls.faq, t('ui2.help.faq'), ' data-site="1"')}</li>`
@@ -347,6 +348,9 @@ function onClick(e) {
   if (act === 'open' && btn.dataset.report === '1' && typeof deps.reportProblem === 'function') deps.reportProblem(btn.dataset.url);
   else if (act === 'open') open(btn.dataset.url, btn.dataset.site === '1');
   else if (act === 'worldMap') open(worldMapURL(), false);
+  // Speakers opens where its tab does, the settings of the speaker you
+  // control, here on the tab the sentence names.
+  else if (act === 'view' && btn.dataset.view === 'speakers' && openSpeakersHome({ tab: btn.dataset.tab })) return;
   else if (act === 'view' && typeof deps.switchView === 'function') deps.switchView(btn.dataset.view);
   else if (act === 'saveLogs') saveLogs();
   else if (act === 'checkUpdate') checkUpdate(btn);

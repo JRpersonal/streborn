@@ -44,12 +44,15 @@ const row = (page, host) => page.locator('#ui2SpkLists .ui2-spk-row')
 const nav = (page, view) => page.locator(`#ui2Tabs .ui2-nav-item[data-view="${view}"]`);
 
 // openView opens a view the way a user does: its tab, or for the
-// three under Speakers the area's own places (the speaker you control for
-// Speaker settings).
+// four under Speakers the area's own places (Speakers opens on the settings
+// of the speaker you control, "All speakers" on the list).
 async function openView(page, view) {
   if (view === 'settings') {
     await nav(page, 'speakers').click();
-    await page.locator(`#view-speakers .spl-open[data-host="${LR.host}"]`).click();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
+  } else if (view === 'speakers') {
+    await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
   } else if (view === 'multiroom' || view === 'setup') {
     await nav(page, 'speakers').click();
     await page.locator(`#ui2SpkSubnav .spa-sub[data-route="${view === 'setup' ? 'add' : 'groups'}"]`).click();

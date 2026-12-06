@@ -22,6 +22,7 @@ const card = (page, key) => page.locator(`#ui2SpkPanels [data-ui2-sec="${key}"]`
 
 async function openSpeaker(page, host, name) {
   await nav(page, 'speakers').click();
+  await page.locator('#ui2SpkAll').click();
   await page.locator(`#view-speakers .spl-open[data-host="${host}"]`).click();
   await expect(page.locator('#ui2SpkPageName')).toHaveText(name);
 }

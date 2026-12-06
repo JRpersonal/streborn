@@ -16,7 +16,8 @@ import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { donateButtonsHTML } from '../donate.js';
 import { NAV } from './nav.js';
-import { SUBNAV } from './speakers/routes.js';
+import { SUBNAV, subnavIds } from './speakers/routes.js';
+import { tabHTML, tabRowHTML } from '../tabrow.js';
 import { searchFieldHTML } from './spksearch.js';
 
 function navItemHTML(item) {
@@ -39,18 +40,33 @@ function popHead(titleId, titleKey) {
 }
 
 // speakersAreaHTML is the head of the Speakers area (speakers/index.js): the
-// title, the row of its places and the slot of one speaker's page. It sits
-// above the views in the main pane and shows only on the area's routes.
+// title, "All speakers" (the list of every speaker, with the count of
+// speakers due an update), the row of its places and the slot of one
+// speaker's page. It sits above the views in the main pane and shows only on
+// the area's routes. The places are tabs, the same row as Music services
+// (tabrow.js): the name over a short status line that speakers/index.js
+// fills in (the speaker whose settings open, the groups).
 function speakersAreaHTML() {
-  const subs = SUBNAV.map((s) => {
-    const badge = s.badgeId ? `<span class="u-badge" id="${s.badgeId}" hidden></span>` : '';
-    return `<button type="button" class="spa-sub" data-route="${s.route}">`
-      + `<span class="spa-sub-text">${escapeHtml(t(s.labelKey))}</span>${badge}</button>`;
+  const tabs = SUBNAV.map((s, i) => {
+    const ids = subnavIds(s.route);
+    return tabHTML({
+      id: ids.tab,
+      cls: 'spa-sub',
+      attrs: `data-route="${s.route}"`,
+      controls: ids.view,
+      selected: i === 0,
+      nameId: ids.name,
+      stateId: ids.state,
+      nameHTML: escapeHtml(t(s.labelKey)),
+    });
   }).join('');
   return '<div class="spa" id="ui2SpkArea" hidden>'
     + '<div class="spa-head">'
     + `<h2 class="spa-title" id="ui2SpkAreaTitle">${escapeHtml(t('ui2.speakers.title'))}</h2>`
-    + `<nav class="spa-subnav" id="ui2SpkSubnav" aria-labelledby="ui2SpkAreaTitle">${subs}</nav>`
+    + '<button type="button" class="u-btn u-btn--secondary spa-all" id="ui2SpkAll" data-route="list">'
+    + `<span class="spa-all-text">${escapeHtml(t('ui2.speakers.all'))}</span>`
+    + '<span class="u-badge" id="ui2SpkAllBadge" hidden></span></button>'
+    + tabRowHTML({ id: 'ui2SpkSubnav', cls: 'spa-subnav', labelledBy: 'ui2SpkAreaTitle', tabs })
     + '</div>'
     + '<div class="sps" id="ui2SpkPage" hidden></div>'
     + '</div>';

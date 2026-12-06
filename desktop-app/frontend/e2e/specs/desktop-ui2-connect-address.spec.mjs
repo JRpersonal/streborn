@@ -112,6 +112,7 @@ test.describe('Connect by address at the foot of the Speakers list', () => {
   test('4. a speaker the search cannot see, by address, Enter submits', async ({ app, mock }) => {
     const { page } = app;
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const row = page.locator('#view-speakers .spl-cannot-see');
     await expect(row.locator('.spl-foot-text')).toHaveText(en('ui2.state.cannotSee'));
     const field = row.getByLabel(en('ui2.state.addressLabel'));

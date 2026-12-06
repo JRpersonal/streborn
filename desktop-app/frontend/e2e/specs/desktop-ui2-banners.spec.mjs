@@ -121,6 +121,7 @@ test.describe('notices about one speaker', () => {
     await expect(page.locator('#boxIssueBanner')).toBeHidden();
 
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const bed = listCard(page, BR.host).locator('.spl-attn');
     await expect(bed).toBeVisible();
     await expect(bed).toContainText('Speaker not responding:');
@@ -148,6 +149,7 @@ test.describe('notices about one speaker', () => {
     const key = await page.evaluate(() => Object.keys(localStorage).find((k) => k.startsWith('warnDismiss:') && k.endsWith(':conflict')));
     expect(key).toBeTruthy();
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await expect(listCard(page, LR.host).locator('.spl-attn')).toHaveCount(0);
     await expect(listCard(page, BR.host).locator('.spl-attn')).toBeVisible();
   });
@@ -187,6 +189,7 @@ test.describe('an update that failed', () => {
   test('hands its report over on the speaker\'s page, heading focused, with the classic overlay unused', async ({ app, mock }) => {
     const { page } = app;
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await page.locator(`#view-speakers .spl-act[data-act="update"][data-host="${OLD.host}"]`).click();
     await mock.expectCalled('RunSpeakerUpdate', { pred: onHost(OLD.host), times: 1 });
     // The classic flow's error dialog comes first; close it.
@@ -233,6 +236,7 @@ test.describe('a speaker that fails during Update all', () => {
     const pick = (host) => page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${host}"]`);
     await expect(pick(LR.host)).toHaveAttribute('aria-current', 'true');
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await page.locator('#view-speakers .spl-act[data-act="updateAll"]').click();
     await page.locator('#warnConfirm').click();
     await mock.expectCalled('RunFleetUpdate', { times: 1 });
@@ -276,6 +280,7 @@ test.describe('no internet on one speaker', () => {
     await expect(lrRow.locator('[data-chip="attention"]')).toBeVisible();
     await expect(page.locator('#ui2SpkLists [data-chip="attention"]')).toHaveCount(1);
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const card = listCard(page, LR.host).locator('.spl-attn');
     await expect(card).toContainText(title);
     await expect(card).toContainText(hint);
@@ -304,6 +309,7 @@ test.describe('attention buttons', () => {
     const { page } = app;
     await settle(page, 9_000);
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     // A refused restart: a line in the Bedroom item, no dialog, no toast.
     const bed = listCard(page, BR.host).locator('.spl-attn');
     await bed.getByRole('button', { name: en('speaker.stormRestartBtn') }).click();

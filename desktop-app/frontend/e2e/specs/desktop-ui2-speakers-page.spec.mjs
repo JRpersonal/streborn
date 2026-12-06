@@ -75,6 +75,7 @@ const pick = (page, host) => page.locator(`#ui2SpkLists .ui2-spk-pick[data-host=
 
 async function openSpeaker(page, host, name) {
   await nav(page, 'speakers').click();
+  await page.locator('#ui2SpkAll').click();
   await page.locator(`#view-speakers .spl-open[data-host="${host}"]`).click();
   await expect(page.locator('#ui2SpkPageName')).toHaveText(name);
 }

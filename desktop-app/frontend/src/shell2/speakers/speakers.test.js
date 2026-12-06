@@ -2,10 +2,10 @@
 // rows, one speaker's frame with its five tabs, and the rules every part
 // keeps (import without a DOM, CSS only under html.ui2, only known tokens).
 import { describe, it, expect, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   ROUTE_VIEW, SPEAKER_ROUTES, SPEAKER_TABS, SPEAKER_TAB_LABEL_KEYS, SPEAKERS_AREA_VIEWS, SUBNAV,
-  inSpeakersArea, subnavCurrent, normalizeTab, routeOfView, tabIndexFor,
+  homeRoute, inSpeakersArea, subnavIds, subnavSelected, subnavStatus, normalizeTab, routeOfView,
 } from './routes.js';
 import { speakerFrameHTML, speakerHead, tabsLabel } from './speaker.js';
 import { mountGroups } from './groups.js';
@@ -45,34 +45,58 @@ describe('routes', () => {
     expect(normalizeTab()).toBe('overview');
   });
 
-  it('moves through the tabs with the arrows, wrapping, and Home and End', () => {
-    expect(tabIndexFor('ArrowRight', 0, 5)).toBe(1);
-    expect(tabIndexFor('ArrowRight', 4, 5)).toBe(0);
-    expect(tabIndexFor('ArrowLeft', 0, 5)).toBe(4);
-    expect(tabIndexFor('Home', 3, 5)).toBe(0);
-    expect(tabIndexFor('End', 1, 5)).toBe(4);
-    expect(tabIndexFor('ArrowDown', 1, 5)).toBe(-1);
-    expect(tabIndexFor('ArrowRight', 0, 0)).toBe(-1);
-    // Right to left: the arrows follow the reading direction.
-    expect(tabIndexFor('ArrowLeft', 0, 5, true)).toBe(1);
-    expect(tabIndexFor('ArrowRight', 0, 5, true)).toBe(4);
-  });
-
-  it('offers All speakers, Groups and Add speaker, the groups badge on Groups', () => {
-    expect(SUBNAV.map((s) => s.route)).toEqual(['list', 'groups', 'add']);
-    expect(SUBNAV.find((s) => s.route === 'groups').badgeId).toBe('ui2GroupsBadge');
+  it('offers the speaker\'s settings, Groups and Add speaker, each a tab of its own view', () => {
+    expect(SUBNAV.map((s) => s.route)).toEqual(['speaker', 'groups', 'add']);
     for (const s of SUBNAV) expect(en[s.labelKey], s.labelKey).toBeTruthy();
+    expect(subnavIds('groups')).toEqual({
+      tab: 'ui2SpkSub-groups', name: 'ui2SpkSubName-groups', state: 'ui2SpkSubState-groups', view: 'view-multiroom',
+    });
+    expect(subnavIds('speaker').view).toBe('view-settings');
+    expect(subnavIds('add').view).toBe('view-setup');
   });
 
-  it('marks the place of the route, and All speakers on one speaker page', () => {
-    const marks = (route) => SUBNAV.map((s) => subnavCurrent(s.route, route));
-    expect(marks('list')).toEqual(['page', '', '']);
-    expect(marks('groups')).toEqual(['', 'page', '']);
-    expect(marks('add')).toEqual(['', '', 'page']);
-    // The page is part of the list: its place is current, not the page itself.
-    expect(marks('speaker')).toEqual(['true', '', '']);
-    expect(marks('')).toEqual(['', '', '']);
-    expect(subnavCurrent('', '')).toBe('');
+  it('opens on the speaker you control, the list only without one', () => {
+    expect(homeRoute({ host: '192.0.2.1', kind: 'STR' })).toBe('speaker');
+    expect(homeRoute(null)).toBe('list');
+    expect(homeRoute({ host: '' })).toBe('list');
+    // A Bose original is never the controlled one; if it were, it has no
+    // STR settings to open.
+    expect(homeRoute({ host: '192.0.2.2', kind: 'stock' })).toBe('list');
+  });
+
+  it('selects the place of the route, and the settings on the list of every speaker', () => {
+    const marks = (route) => SUBNAV.map((s) => subnavSelected(s.route, route));
+    expect(marks('speaker')).toEqual([true, false, false]);
+    expect(marks('groups')).toEqual([false, true, false]);
+    expect(marks('add')).toEqual([false, false, true]);
+    // The list is where another speaker's settings are chosen.
+    expect(marks('list')).toEqual([true, false, false]);
+    expect(marks('')).toEqual([false, false, false]);
+    expect(subnavSelected('', '')).toBe(false);
+  });
+
+  it('names the speaker under the settings, counts the groups under Groups', () => {
+    expect(subnavStatus('speaker', { name: 'Living Room' })).toEqual({ key: '', n: 0, text: 'Living Room', tone: 'muted' });
+    expect(subnavStatus('speaker', {}).text).toBe('');
+    expect(subnavStatus('groups', { n: 3 })).toEqual({ key: 'ui2.speakers.groupsActive', n: 3, text: '', tone: 'muted' });
+    // Only saved groups that are not formed right now.
+    expect(subnavStatus('groups', { n: 1, stored: true }).key).toBe('ui2.speakers.groupsSaved');
+    expect(subnavStatus('groups', { n: 0 }).key).toBe('');
+    expect(subnavStatus('groups', {}).key).toBe('');
+    expect(subnavStatus('groups', { n: 'x' }).key).toBe('');
+    expect(subnavStatus('add', { n: 4, name: 'x' })).toEqual({ key: '', n: 0, text: '', tone: 'muted' });
+  });
+
+  it('has the words of the status lines in every language, without a dash', () => {
+    const dir = new URL('../../i18n/bundles/', import.meta.url);
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+      const b = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+      for (const k of ['ui2.speakers.groupsActive', 'ui2.speakers.groupsSaved', 'ui2.nav.updatesCount']) {
+        expect(b[k], `${f} ${k}`).toContain('{{n}}');
+        expect(b[k], `${f} ${k}`).not.toContain('—');
+      }
+      expect(b['ui2.speakers.settings'], `${f} ui2.speakers.settings`).toBeTruthy();
+    }
   });
 });
 
@@ -90,10 +114,27 @@ describe('the shell markup', () => {
     expect(html).not.toMatch(/ui2-nav-item[^>]*data-view="(settings|multiroom|setup)"/);
   });
 
-  it('names the row of places by the area title', () => {
-    expect(html).toContain('<nav class="spa-subnav" id="ui2SpkSubnav" aria-labelledby="ui2SpkAreaTitle">');
+  it('draws the row of places as the Music services tabs, named by the area title', () => {
+    expect(html).toContain('<div class="spa-subnav tabrow" role="tablist" id="ui2SpkSubnav" aria-labelledby="ui2SpkAreaTitle">');
     expect(html).toContain('<h2 class="spa-title" id="ui2SpkAreaTitle">Speakers</h2>');
-    expect((html.match(/id="ui2GroupsBadge"/g) || []).length).toBe(1);
+    const tabs = [...html.matchAll(/<button type="button" role="tab" class="spa-sub tabrow-tab" id="ui2SpkSub-(\w+)" data-route="\1" aria-controls="([^"]+)" aria-selected="(true|false)" tabindex="(0|-1)" aria-labelledby="ui2SpkSubName-\1 ui2SpkSubState-\1">/g)];
+    expect(tabs.map((m) => m[1])).toEqual(['speaker', 'groups', 'add']);
+    expect(tabs.map((m) => m[2])).toEqual(['view-settings', 'view-multiroom', 'view-setup']);
+    // One Tab stop to start with; syncSpeakersArea moves it with the route.
+    expect(tabs.map((m) => m[3])).toEqual(['true', 'false', 'false']);
+    expect(tabs.map((m) => m[4])).toEqual(['0', '-1', '-1']);
+    expect(html).toContain('<span class="spa-sub-name tabrow-name" id="ui2SpkSubName-speaker">Speaker settings</span>');
+    expect(html).toContain('<span class="spa-sub-state tabrow-state" id="ui2SpkSubState-groups" data-tone="muted"></span>');
+    // No badge left in the row: the count is the status line.
+    expect(html).not.toContain('ui2GroupsBadge');
+  });
+
+  it('keeps the list of every speaker one click away, between the title and the tabs', () => {
+    const at = (x) => html.indexOf(x);
+    expect(html).toContain('<button type="button" class="u-btn u-btn--secondary spa-all" id="ui2SpkAll" data-route="list">'
+      + '<span class="spa-all-text">All speakers</span><span class="u-badge" id="ui2SpkAllBadge" hidden></span></button>');
+    expect(at('id="ui2SpkAreaTitle"')).toBeLessThan(at('id="ui2SpkAll"'));
+    expect(at('id="ui2SpkAll"')).toBeLessThan(at('id="ui2SpkSubnav"'));
   });
 });
 
@@ -217,6 +258,7 @@ describe('every part', () => {
 
   it('keeps 40px targets on the row of places and the tabs', () => {
     expect(css.speakers).toMatch(/\.spa-sub \{[^}]*min-height: var\(--u-target\)/);
+    expect(shellCss).toMatch(/\.tabrow \.tabrow-tab \{[^}]*min-height: var\(--u-target\)/);
     expect(css.speaker).toMatch(/\.sps-tab \{[^}]*min-height: var\(--u-target\)/);
   });
 });

@@ -114,7 +114,8 @@ test.describe('UI 2.0 Help and info', () => {
     await expect(side.locator('.ui2-support-head')).toContainText(en('footer.donateSlogan'));
     for (const view of ['box', 'library', 'recent', 'spotify', 'speakers', 'wishes']) {
       await page.locator(`#ui2Tabs .ui2-nav-item[data-view="${view}"]`).click();
-      await expect(page.locator(`#ui2MainInner > #view-${view}`)).toBeVisible();
+      // Speakers opens on the settings of the speaker you control.
+      await expect(page.locator(`#ui2MainInner > #view-${view === 'speakers' ? 'settings' : view}`)).toBeVisible();
       await expect(side.locator('[data-donate]:visible'), view).toHaveCount(3);
       await expect(page.locator('[data-donate]:visible'), view).toHaveCount(3);
       for (const b of await side.locator('[data-donate]').all()) await expect(b, view).toBeInViewport();
@@ -187,7 +188,9 @@ test.describe('UI 2.0 Help and info', () => {
     await expect(page.locator('#ui2MainInner > #view-wishes')).toBeVisible();
     await openHelp(page);
     await section(page, 'getHelp').locator('.hlp-pointer .hlp-link').click();
-    await expect(page.locator('#ui2MainInner > #view-speakers')).toBeVisible();
+    // The speaker you control, on the tab the sentence names.
+    await expect(page.locator('#ui2MainInner > #view-settings')).toBeVisible();
+    await expect(page.getByRole('tab', { name: en('ui2.speakers.tab.maintenance') })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('8. Check for app updates runs the app\'s check; the answer shows next to the button, not in the sidebar', async ({ app, mock }) => {

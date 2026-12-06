@@ -50,7 +50,7 @@ describe('Help and info sections', () => {
     expect(sec).toContain('data-url="https://github.com/JRpersonal/streborn/discussions"');
     // The pointer names the Speakers area as a link inside its sentence and
     // the speaker page's Maintenance tab by its own name.
-    expect(sec).toMatch(/Help for one speaker is on its page in <button type="button" class="hlp-link" data-act="view" data-view="speakers">Speakers<\/button>, under &quot;Maintenance&quot;\./);
+    expect(sec).toMatch(/Help for one speaker is on its page in <button type="button" class="hlp-link" data-act="view" data-view="speakers" data-tab="maintenance">Speakers<\/button>, under &quot;Maintenance&quot;\./);
   });
 
   // Discussion #2272: the line over the keys on the Radio page was onboarding

@@ -994,6 +994,24 @@ html.ui2 .ui2-app-settings .locale-dd-menu {
   overflow: auto;
 }
 
+/* The row of tabs (tabrow.js, style.css .tabrow*) in the preview's tokens,
+   the same in Music services and the Speakers area: the same underline as
+   the speaker page's tabs, at least 40px high. */
+html.ui2 .tabrow { border-bottom-color: var(--u-hairline); gap: var(--u-space-1) var(--u-space-2); }
+html.ui2 .tabrow .tabrow-tab { min-height: var(--u-target); color: var(--u-text); font-family: var(--u-font); }
+html.ui2 .tabrow .tabrow-tab:hover { background: var(--u-raised); }
+html.ui2 .tabrow .tabrow-tab[aria-selected="true"] { border-bottom-color: var(--u-accent); }
+html.ui2 .tabrow .tabrow-tab[aria-selected="true"] .tabrow-name { font-weight: var(--u-fw-bold); }
+html.ui2 .tabrow .tabrow-name { font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); }
+html.ui2 .tabrow .tabrow-state { font-size: var(--u-fs-sm); color: var(--u-muted); }
+html.ui2 .tabrow .tabrow-state[data-tone="ok"] { color: var(--u-ok); }
+html.ui2 .tabrow .tabrow-state[data-tone="warn"] { color: var(--u-warn); }
+html.ui2 .tabrow .tabrow-tab:focus-visible {
+  outline: var(--u-focus-ring);
+  outline-offset: calc(-1 * var(--u-focus-offset));
+  box-shadow: none;
+}
+
 /* ---------- Main pane ---------- */
 
 html.ui2 .ui2-main {
@@ -1719,20 +1737,7 @@ html.ui2 #view-spotify .ms-service { border-top-color: var(--u-hairline); font-f
 html.ui2 #view-spotify .ms-title { font-size: var(--u-fs-2xl); font-weight: var(--u-fw-bold); color: var(--u-text); }
 html.ui2 #view-spotify .ms-state,
 html.ui2 #view-spotify .ms-note { color: var(--u-muted); font-size: var(--u-fs-md); }
-/* The service tabs (style.css .ms-tab*) in the preview's tokens: the same
-   underline as the speaker page's tabs, at least 40px high. */
-html.ui2 #view-spotify .ms-tabs { border-bottom-color: var(--u-hairline); gap: var(--u-space-1) var(--u-space-2); }
-html.ui2 #view-spotify .ms-tab { min-height: var(--u-target); color: var(--u-text); font-family: var(--u-font); }
-html.ui2 #view-spotify .ms-tab:hover { background: var(--u-raised); }
-html.ui2 #view-spotify .ms-tab[aria-selected="true"] { border-bottom-color: var(--u-accent); }
-html.ui2 #view-spotify .ms-tab[aria-selected="true"] .ms-tab-name { font-weight: var(--u-fw-bold); }
-html.ui2 #view-spotify .ms-tab-name { font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); }
-html.ui2 #view-spotify .ms-tab-state { font-size: var(--u-fs-sm); color: var(--u-muted); }
-html.ui2 #view-spotify .ms-tab-state[data-tone="ok"] { color: var(--u-ok); }
-html.ui2 #view-spotify .ms-tab-state[data-tone="warn"] { color: var(--u-warn); }
-html.ui2 #view-spotify .ms-tab:focus-visible,
 html.ui2 #view-spotify .ms-panel:focus-visible { outline: var(--u-focus-ring); outline-offset: var(--u-focus-offset); }
-html.ui2 #view-spotify .ms-tab:focus-visible { outline-offset: calc(-1 * var(--u-focus-offset)); }
 html.ui2 #view-spotify .ms-service > .spotify-lead { margin: 0; }
 html.ui2 #view-spotify .ms-service > .sp2 { margin: 0; }
 /* SiriusXM: the server address field, every field and button at least 40px

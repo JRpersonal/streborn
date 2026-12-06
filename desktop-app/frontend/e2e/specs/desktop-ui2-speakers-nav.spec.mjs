@@ -1,18 +1,29 @@
-// The UI 2.0 Speakers area, phase 3 skeleton (#1287, docs/UI-2.0.md): one
-// tab for Speaker settings, Multi-room and Set up speaker; its
-// places (the list, one speaker with five tabs, Groups, Add speaker); how a
-// sidebar row relates to one speaker's page; and the classic layout, which
-// must not change at all.
+// The UI 2.0 Speakers area (#1287, docs/UI-2.0.md): one tab for Speaker
+// settings, Multi-room and Set up speaker; its places (one speaker with five
+// tabs, Groups, Add speaker, and the list of every speaker); how a sidebar
+// row relates to one speaker's page; and the classic layout, which must not
+// change at all.
+//
+// Since 2026-12-06 the area opens on the settings of the speaker you control
+// (Jens: after choosing a speaker in the sidebar, the list was in the way of
+// its settings). Its places are a row of tabs, the one Music services has
+// (tabrow.js): Speaker settings, Groups, Add speaker, each with a short
+// status line; the list of every speaker opens from "All speakers" and keeps
+// the settings tab selected.
 //
 // The network is the phase 3 fixture (testkit/demo-data.mjs SPEAKERS3, ten
 // speakers, one in every state), so the parts built on this skeleton can
 // extend these checks with the states their rows and cards show.
 //
 //   E2E_PORT=4182 npx playwright test specs/desktop-ui2-speakers-nav.spec.mjs
+//   E2E_SHOTS=<dir> also saves the tab row light, dark and high contrast.
 
 import { test, expect } from '../fixtures.mjs';
+import { en } from '../helpers/i18n.mjs';
 import { ROSTER, SPEAKERS3 } from '../../testkit/demo-data.mjs';
 import { speakersScenario } from '../../testkit/scenario.mjs';
+
+const SHOTS = process.env.E2E_SHOTS || '';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
@@ -25,6 +36,9 @@ const TABS = ['Overview', 'Sound', 'Network', 'Keys and alarms', 'Maintenance'];
 
 const nav = (page, view) => page.locator(`#ui2Tabs .ui2-nav-item[data-view="${view}"]`);
 const sub = (page, route) => page.locator(`#ui2SpkSubnav .spa-sub[data-route="${route}"]`);
+const subState = (page, route) => page.locator(`#ui2SpkSubState-${route}`);
+const allBtn = (page) => page.locator('#ui2SpkAll');
+const ROUTES = ['speaker', 'groups', 'add'];
 const listRow = (page, host) => page.locator(`#view-speakers .spl-open[data-host="${host}"]`);
 const pick = (page, host) => page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${host}"]`);
 const tab = (page, name) => page.locator('#ui2SpkTabs [role="tab"]', { hasText: name });
@@ -33,8 +47,18 @@ const tab = (page, name) => page.locator('#ui2SpkTabs [role="tab"]', { hasText: 
 const shownViews = (page) => page.locator('#ui2MainInner > [id^="view-"]').evaluateAll((els) => els
   .filter((e) => !e.classList.contains('hidden')).map((e) => e.id));
 
+// expectSelected: the one tab selected, the only one in the Tab order.
+async function expectSelected(page, route) {
+  for (const r of ROUTES) {
+    await expect(sub(page, r)).toHaveAttribute('aria-selected', String(r === route));
+    await expect(sub(page, r)).toHaveAttribute('tabindex', r === route ? '0' : '-1');
+  }
+}
+
 async function openList(page) {
   await nav(page, 'speakers').click();
+  await expect(page.locator('#ui2MainInner > #view-settings')).toBeVisible();
+  await allBtn(page).click();
   await expect(page.locator('#ui2MainInner > #view-speakers')).toBeVisible();
   await expect(page.locator('#view-speakers .spl-open')).toHaveCount(ROW_HOSTS.length);
 }
@@ -49,64 +73,97 @@ async function openSpeaker(page, host, name) {
 test.describe('UI 2.0 Speakers area', () => {
   test.use({ ui2: true, scenario: speakersScenario() });
 
-  test('1. one Speakers entry opens the list of every speaker; the sidebar list stays', async ({ app }) => {
+  test('1. Speakers opens the settings of the speaker you control, as the first of three tabs', async ({ app }) => {
     const { page } = app;
     await expect(page.locator('#ui2SpkArea')).toBeHidden();
-    await openList(page);
+    await nav(page, 'speakers').click();
     await expect(nav(page, 'speakers')).toHaveAttribute('aria-current', 'page');
     await expect(nav(page, 'speakers')).toHaveAttribute('data-views', 'speakers settings multiroom setup');
     for (const v of ['settings', 'multiroom', 'setup']) await expect(nav(page, v)).toHaveCount(0);
     await expect(page.locator('#ui2SpkArea')).toBeVisible();
     await expect(page.locator('#ui2SpkAreaTitle')).toHaveText('Speakers');
-    await expect(sub(page, 'list')).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('#ui2SpkSubnav [aria-current]')).toHaveCount(1);
-    await expect(page.locator('#ui2SpkPage')).toBeHidden();
+    // The speaker chosen in the sidebar, straight away: no list in between.
+    expect(await shownViews(page)).toEqual(['view-settings']);
+    await expect(page.locator('#ui2SpkPage')).toBeVisible();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
+    await expect(pick(page, LR.host)).toHaveAttribute('aria-current', 'true');
+    // The row of places is a tablist named by the title: Speaker settings,
+    // Groups, Add speaker, each its name over a status line.
+    const row = page.getByRole('tablist', { name: 'Speakers' });
+    await expect(row).toBeVisible();
+    await expect(row.locator('.spa-sub-name')).toHaveText([en('ui2.speakers.settings'), en('ui2.speakers.groups'), en('ui2.speakers.add')]);
+    await expectSelected(page, 'speaker');
+    // Under the settings, whose they are.
+    await expect(subState(page, 'speaker')).toHaveText(LR.friendlyName);
+    await expect(page.getByRole('tab', { name: `${en('ui2.speakers.settings')} ${LR.friendlyName}` })).toHaveAttribute('aria-selected', 'true');
+    // Under Groups, the count its badge used to show.
+    await expect(subState(page, 'groups')).toHaveText(/^(Active|Saved): \d+$/);
+    await expect(subState(page, 'add')).toHaveText('');
+    // The selected tab controls the view on screen, which is its panel.
+    await expect(sub(page, 'speaker')).toHaveAttribute('aria-controls', 'view-settings');
+    await expect(page.locator('#view-settings')).toHaveAttribute('role', 'tabpanel');
+    await expect(page.locator('#view-settings')).toHaveAttribute('aria-labelledby', 'ui2SpkSub-speaker');
+    // The tab underlined in the accent colour.
+    const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--u-accent').trim());
+    const line = await sub(page, 'speaker').evaluate((e) => getComputedStyle(e).borderBottomColor);
+    const want = await page.evaluate((c) => { const d = document.createElement('div'); d.style.color = c; document.body.appendChild(d); const v = getComputedStyle(d).color; d.remove(); return v; }, accent);
+    expect(line).toBe(want);
+    expect(await sub(page, 'groups').evaluate((e) => getComputedStyle(e).borderBottomColor)).not.toBe(want);
+    // The sidebar speaker list is phase 1's, unchanged: still there, still
+    // choosing the speaker you control.
+    await expect(page.locator('#ui2SpkLists .ui2-spk-row').first()).toBeVisible();
+  });
+
+  test('2. All speakers opens the list under the settings tab; Groups and Add speaker their views', async ({ app }) => {
+    const { page } = app;
+    await nav(page, 'speakers').click();
+    // The speaker due an update is counted on the way to the list, where
+    // "Update every speaker" is.
+    await expect(page.locator('#ui2SpkAllBadge')).toHaveText('1');
+    await expect(page.locator('#ui2SpkAllBadge')).toHaveAttribute('aria-label', en('ui2.nav.updatesCount', { n: 1 }));
+    await allBtn(page).click();
     expect(await shownViews(page)).toEqual(['view-speakers']);
+    await expect(allBtn(page)).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#ui2SpkPage')).toBeHidden();
     // Every speaker of the fixture (in the app's own order), the current one marked.
     expect((await page.locator('#view-speakers .spl-open').evaluateAll((els) => els.map((e) => e.dataset.host))).sort())
       .toEqual([...ROW_HOSTS].sort());
     await expect(listRow(page, LR.host)).toHaveAttribute('aria-current', 'true');
     await expect(page.locator('#view-speakers .spl-open[aria-current]')).toHaveCount(1);
-    // The sidebar speaker list is phase 1's, unchanged: still there, still
-    // choosing the speaker you control.
-    await expect(pick(page, LR.host)).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator('#ui2SpkLists .ui2-spk-row').first()).toBeVisible();
-  });
-
-  test('2. Groups shows Multi-room and Add speaker the setup, under the same entry', async ({ app }) => {
-    const { page } = app;
-    await openList(page);
+    // The list is where another speaker's settings are chosen: the settings
+    // tab stays selected and controls the list.
+    await expectSelected(page, 'speaker');
+    await expect(sub(page, 'speaker')).toHaveAttribute('aria-controls', 'view-speakers');
     await sub(page, 'groups').click();
     await expect(page.locator('#ui2MainInner > #view-multiroom')).toBeVisible();
     expect(await shownViews(page)).toEqual(['view-multiroom']);
-    await expect(sub(page, 'groups')).toHaveAttribute('aria-current', 'page');
+    await expectSelected(page, 'groups');
+    await expect(allBtn(page)).not.toHaveAttribute('aria-current', /.*/);
     await expect(nav(page, 'speakers')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('#view-multiroom')).toHaveAttribute('data-ui2-route', 'groups');
     await sub(page, 'add').click();
     await expect(page.locator('#ui2MainInner > #view-setup')).toBeVisible();
     expect(await shownViews(page)).toEqual(['view-setup']);
-    await expect(sub(page, 'add')).toHaveAttribute('aria-current', 'page');
+    await expectSelected(page, 'add');
     // Add speaker is the setup wizard (phase 4); its first step lists the speakers.
     await expect(page.locator('#view-setup #ui2SetupWizard #w2FindList input.w2-radio').first()).toBeVisible();
-    await sub(page, 'list').click();
-    await expect(page.locator('#ui2MainInner > #view-speakers')).toBeVisible();
+    await sub(page, 'speaker').click();
+    await expect(page.locator('#ui2MainInner > #view-settings')).toBeVisible();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
     // Outside the area its head goes away.
     await nav(page, 'box').click();
     await expect(page.locator('#ui2SpkArea')).toBeHidden();
     await expect(nav(page, 'speakers')).not.toHaveAttribute('aria-current', 'page');
   });
 
-  test('3. a row opens that speaker with five named tabs, and it becomes the one you control', async ({ app }) => {
+  test('3. a row of the list opens that speaker with five named tabs, and it becomes the one you control', async ({ app }) => {
     const { page } = app;
     await openSpeaker(page, BR.host, BR.friendlyName);
     expect(await shownViews(page)).toEqual(['view-settings']);
     await expect(page.locator('#ui2SpkPage')).toBeVisible();
     await expect(page.locator('#ui2SpkPageMeta')).toHaveText(`${BR.model} · ${BR.host}`);
-    // The page is part of the list: All speakers stays marked and leads back.
-    await expect(sub(page, 'list')).toHaveAttribute('aria-current', 'true');
-    await expect(sub(page, 'list')).toHaveClass(/is-active/);
-    await expect(page.locator('#ui2SpkSubnav [aria-current]')).toHaveCount(1);
-    await expect(page.locator('#ui2SpkSubnav .is-active')).toHaveCount(1);
+    await expectSelected(page, 'speaker');
+    await expect(subState(page, 'speaker')).toHaveText(BR.friendlyName);
     await expect(nav(page, 'speakers')).toHaveAttribute('aria-current', 'page');
     const tablist = page.getByRole('tablist', { name: `Settings for ${BR.friendlyName}` });
     await expect(tablist).toBeVisible();
@@ -120,11 +177,42 @@ test.describe('UI 2.0 Speakers area', () => {
     await expect(page.locator('#settingsBoxSelect')).toHaveValue(BR.deviceID);
     await expect(page.locator('#boxNameCombo #boxNameInput')).toHaveValue(BR.friendlyName);
     await expect(pick(page, BR.host)).toHaveAttribute('aria-current', 'true');
-    // One click on the marked place leads back to the list.
-    await sub(page, 'list').click();
+    // Speakers opens this speaker from now on, the one you control.
+    await nav(page, 'box').click();
+    await nav(page, 'speakers').click();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(BR.friendlyName);
+    // A sidebar pick moves the settings tab's line along.
+    await pick(page, LR.host).click();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
+    await expect(subState(page, 'speaker')).toHaveText(LR.friendlyName);
+  });
+
+  test('3b. the row of places works with the keyboard: arrows open at once and wrap, Home and End, one tab stop', async ({ app }) => {
+    const { page } = app;
+    await nav(page, 'speakers').click();
+    await expect(page.locator('#ui2MainInner > #view-settings')).toBeVisible();
+    await sub(page, 'speaker').focus();
+    const step = async (key, route, view) => {
+      await page.keyboard.press(key);
+      await expect(sub(page, route)).toBeFocused();
+      await expectSelected(page, route);
+      expect(await shownViews(page)).toEqual([view]);
+    };
+    await step('ArrowRight', 'groups', 'view-multiroom');
+    await step('ArrowRight', 'add', 'view-setup');
+    await step('ArrowRight', 'speaker', 'view-settings');
+    await step('ArrowLeft', 'add', 'view-setup');
+    await step('Home', 'speaker', 'view-settings');
+    await step('End', 'add', 'view-setup');
+    await expect(page.locator('#ui2SpkSubnav [role="tab"][tabindex="0"]')).toHaveCount(1);
+    // A visible focus ring on the tab reached with the keyboard.
+    expect(await sub(page, 'add').evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+    // One Tab stop in the row: Shift+Tab leaves it backwards for All speakers.
+    await page.keyboard.press('Shift+Tab');
+    await expect(allBtn(page)).toBeFocused();
+    await page.keyboard.press('Enter');
     expect(await shownViews(page)).toEqual(['view-speakers']);
-    await expect(page.locator('#ui2SpkPage')).toBeHidden();
-    await expect(sub(page, 'list')).toHaveAttribute('aria-current', 'page');
+    await expectSelected(page, 'speaker');
   });
 
   test('4. the tabs work with the keyboard: arrows wrap, Home and End, one tab stop', async ({ app }) => {
@@ -172,11 +260,56 @@ test.describe('UI 2.0 Speakers area', () => {
     await expect(listRow(page, KITCHEN.host)).toHaveAttribute('data-route', 'add');
     await listRow(page, KITCHEN.host).click();
     await expect(page.locator('#ui2MainInner > #view-setup')).toBeVisible();
-    await expect(sub(page, 'add')).toHaveAttribute('aria-current', 'page');
+    await expectSelected(page, 'add');
     // The wizard's Find step opens with it chosen (phase 4).
     await expect(page.locator(`#w2FindList input.w2-radio[value="${KITCHEN.host}"]`)).toBeChecked();
     // A stock speaker is never the controlled one.
     await expect(pick(page, LR.host)).toHaveAttribute('aria-current', 'true');
+  });
+});
+
+if (SHOTS) {
+  for (const theme of ['light', 'dark', 'contrast']) {
+    test.describe(`UI 2.0 Speakers tabs, ${theme}: screenshots`, () => {
+      test.use({ ui2: true, theme, viewport: { width: 1240, height: 740 }, scenario: speakersScenario() });
+
+      test('8. the settings tab, Groups and the list', async ({ app }) => {
+        const { page } = app;
+        await nav(page, 'speakers').click();
+        await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
+        await expect(subState(page, 'groups')).not.toHaveText('');
+        await page.screenshot({ path: `${SHOTS}/speakers-tabs-ui2-${theme}-settings.png`, animations: 'disabled' });
+        if (theme === 'contrast') return;
+        await sub(page, 'groups').click();
+        await expect(page.locator('#ui2MainInner > #view-multiroom')).toBeVisible();
+        await page.screenshot({ path: `${SHOTS}/speakers-tabs-ui2-${theme}-groups.png`, animations: 'disabled' });
+        await allBtn(page).click();
+        await expect(page.locator('#view-speakers .spl-open')).toHaveCount(ROW_HOSTS.length);
+        await page.screenshot({ path: `${SHOTS}/speakers-tabs-ui2-${theme}-list.png`, animations: 'disabled' });
+      });
+    });
+  }
+}
+
+test.describe('UI 2.0 Speakers tabs at the smallest window, in German', () => {
+  test.use({ ui2: true, appLocale: 'de', viewport: { width: 1000, height: 600 }, scenario: speakersScenario() });
+
+  test('9. the title, All speakers and the tabs fit without being cut off, no sideways scroll', async ({ app }) => {
+    const { page } = app;
+    await nav(page, 'speakers').click();
+    await expect(page.locator('#ui2MainInner > #view-settings')).toBeVisible();
+    const over = await page.evaluate(() => {
+      const head = document.querySelector('#ui2SpkArea .spa-head');
+      const r = head.getBoundingClientRect();
+      const cut = [...head.querySelectorAll('.spa-sub, .spa-sub *, #ui2SpkAll, #ui2SpkAll *')].filter((el) => {
+        const b = el.getBoundingClientRect();
+        return b.right > r.right + 1 || b.left < r.left - 1 || el.scrollWidth > el.clientWidth + 1;
+      });
+      return { doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: cut.length, head: head.scrollWidth - head.clientWidth };
+    });
+    expect(over.doc).toBeLessThanOrEqual(0);
+    expect(over.head).toBeLessThanOrEqual(0);
+    expect(over.cut).toBe(0);
   });
 });
 
