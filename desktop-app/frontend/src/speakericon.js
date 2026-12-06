@@ -90,3 +90,13 @@ export function speakerIconHTML(models) {
     + kinds.map((k) => speakerIconSVG(k)).join('')
     + '</span>';
 }
+
+// playingMarkSVG is the small "plays right now" mark: a speaker with two sound
+// waves. The classic picker draws it on a playing tile (views/boxpicker.js
+// .box-playing), the UI 2.0 sidebar in place of the word "Playing"
+// (discussion #2296). Decorative: whoever draws it gives it its words.
+export function playingMarkSVG(px = 13) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="${px}" height="${px}" aria-hidden="true" focusable="false">`
+    + '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>'
+    + '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a7 7 0 0 1 0 14.14"></path></svg>';
+}

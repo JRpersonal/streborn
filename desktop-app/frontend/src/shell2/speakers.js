@@ -30,7 +30,7 @@ import { discoveryPhase, noSpeakersState } from './state.js';
 import { pausedNow, rowTransport, rowTransportLabel } from './sessionplay.js';
 import { joinReview } from './playclaim.js';
 import { labelVia } from '../boxes.js';
-import { speakerIconHTML } from '../speakericon.js';
+import { playingMarkSVG, speakerIconHTML } from '../speakericon.js';
 import { noMatchHTML } from './spksearch.js';
 
 const has = (o, k) => !!o && !!k && Object.prototype.hasOwnProperty.call(o, k);
@@ -269,6 +269,10 @@ export function sidebarModel(boxes, ctx = {}) {
   let headingKey = 'ui2.side.controlling';
   if (grouped) headingKey = nowPlays ? 'ui2.side.together' : 'ui2.side.group';
   else if (!isControlled && nowPlays) headingKey = 'ui2.pill.playing';
+  // "Playing together" over the group already says that every member plays,
+  // so the rows inside it do not repeat it on screen (discussion #2296). The
+  // row's accessible name still says it (rowState reads the pill).
+  if (headingKey === 'ui2.side.together') for (const r of pinned) r.playsInGroup = true;
   // The list without a row says why: still searching, none found, or the
   // search failed (discovery, never a guess from an empty array). With rows
   // that are all unreachable, a summary above them (never instead of them).
@@ -346,6 +350,17 @@ function tabbableHost(rows, focusHost) {
   return cur ? cur.host : (rows[0] ? rows[0].host : '');
 }
 
+// playingMarkHTML is how a sidebar row says it plays: the classic layout's
+// small green speaker with sound waves right after the name, not the word
+// "Playing" under it (discussion #2296: the word in the sidebar beside "Now
+// playing" in the main pane was busy). The mark carries the words as its
+// name and tooltip; the row's own accessible name says them too.
+function playingMarkHTML() {
+  const words = pillLabel('playing');
+  return `<span class="ui2-spk-playing" data-kind="playing" role="img" aria-label="${escapeAttr(words)}" title="${escapeAttr(words)}">`
+    + `${playingMarkSVG(14)}</span>`;
+}
+
 function rowHTML(row, tabHost) {
   const tab = row.host === tabHost ? '0' : '-1';
   const cls = ['ui2-spk-row',
@@ -356,7 +371,8 @@ function rowHTML(row, tabHost) {
     row.pinned ? 'is-member' : '',
     row.note ? 'has-note' : '',
     row.reviewOpen ? 'has-join' : ''].filter(Boolean).join(' ');
-  const pill = statusPillHTML(row.pill);
+  const plays = row.pill === 'playing';
+  const pill = plays ? '' : statusPillHTML(row.pill);
   const chips = (row.chips || []).map(chipHTML).join('')
     + (row.attention ? `<span class="u-chip ui2-spk-attn" data-chip="attention">${escapeHtml(row.attention)}</span>` : '');
   const pick = `<button type="button" class="ui2-spk-pick" data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
@@ -367,7 +383,9 @@ function rowHTML(row, tabHost) {
     // The name wraps onto a second line before it is cut (discussion #2280);
     // data-name keeps the full name for what names the row in words.
     + `<span class="ui2-spk-name" data-name="${escapeAttr(row.name)}">${speakerIconHTML(row.models || [row.model])}`
-    + `<span class="ui2-spk-text">${escapeHtml(rowNameShown(row))}</span></span>`
+    + `<span class="ui2-spk-text">${escapeHtml(rowNameShown(row))}</span>`
+    + (plays && !row.playsInGroup ? playingMarkHTML() : '')
+    + '</span>'
     + (pill || chips ? `<span class="ui2-room-badges">${pill}${chips}</span>` : '')
     + '</button>';
   // The row's own Play/Pause: its own host and port, never the pick (it
@@ -466,7 +484,12 @@ export function sidebarHTML(model, opts = {}) {
     const fixed = m.grouped && m.groupFixed
       ? `<li class="ui2-spk-fixed">${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';
-    pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${fixed ? ' is-fixed' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
+    // A group you control is one thing (discussion #2296): the whole card
+    // wears the selected tint, and the speaker whose keys you see keeps its
+    // accent bar and aria-current (shell2.css). A group that plays while you
+    // control a speaker outside it is not tinted: the tint means "yours".
+    const ownGroup = m.grouped && m.pinned.some((r) => r.isCurrent);
+    pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${fixed ? ' is-fixed' : ''}${ownGroup ? ' has-current' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
       + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling') + count)}</div>`
       + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}${fixed}</ul>`
       + (m.pairAlone ? `<p class="ui2-spk-note">${escapeHtml(t('ui2.side.pairAlone'))}</p>` : '')
