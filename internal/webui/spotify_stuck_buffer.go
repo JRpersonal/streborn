@@ -23,7 +23,9 @@ package webui
 //   - one rescue per episode: only a newer user play opens the next one;
 //   - every step stands down on standby, a deliberate stop, a newer user play,
 //     or a source the user picked. It never wakes a speaker, and it runs only
-//     inside the detach that already happened (no timer of its own).
+//     inside the detach that already happened, or (when switched on) on the
+//     early pair-wait signal the speaker's own log lines raise
+//     (spotify_pair_wait.go). No timer of its own either way.
 
 import (
 	"context"
@@ -116,6 +118,17 @@ func (s *Server) stuckBufUserActed(since time.Time, boxURL string) (bool, string
 // rescue) when a detach found the box still BUFFERING. Non-Spotify streams and
 // app-driven Spotify sessions are left as before.
 func (s *Server) rescueStuckSpotifyBuffering() {
+	s.runStuckBufRescue(time.Time{})
+}
+
+// runStuckBufRescue is the rescue. earlyAttach is zero on the detach path. On
+// the early path (spotify_pair_wait.go: a pair master read as waiting for its
+// partner a moment ago, before it let go of the stream) it is the attach of
+// the start that is stuck: the first wait is skipped, since the stuck state
+// was just read, and the start the recall judges is that attachment instead
+// of the newest detach. The caller holds the rePushInFlight latch either way.
+func (s *Server) runStuckBufRescue(earlyAttach time.Time) {
+	early := !earlyAttach.IsZero()
 	boxURL, lastRescue := s.play.stuckBufEpisode()
 	slot := slotFromSpotifyStreamURL(boxURL)
 	if slot <= 0 || !strings.Contains(boxURL, "spotify/stream") {
@@ -127,12 +140,14 @@ func (s *Server) rescueStuckSpotifyBuffering() {
 	}
 
 	start := time.Now()
-	time.Sleep(s.stuckBufDur(stuckBufRecheck))
+	if !early {
+		time.Sleep(s.stuckBufDur(stuckBufRecheck))
+	}
 	standby, busy, buffering := s.boxPlayStateDetail()
 	acted, why := s.stuckBufUserActed(start, boxURL)
 	step := stuckBufNext(false, standby, busy, buffering, acted)
 	s.logger.Warn("spotify stuck buffering: re-checked",
-		"slot", slot, "standby", standby, "busy", busy, "buffering", buffering, "userActed", why, "next", step.String())
+		"slot", slot, "early", early, "standby", standby, "busy", busy, "buffering", buffering, "userActed", why, "next", step.String())
 	if step != stuckBufRecall {
 		return
 	}
@@ -148,7 +163,11 @@ func (s *Server) rescueStuckSpotifyBuffering() {
 	rctx, rcancel := context.WithTimeout(context.Background(), 30*time.Second)
 	// A start the speaker never played is begun again from its start, not
 	// resumed where the engine streamed it to (#2228).
-	rctx = s.restartIfUnheardAfterDetach(rctx, slot, "stuck-buffering rescue")
+	if early {
+		rctx = s.restartIfUnheard(rctx, slot, earlyAttach, time.Now(), "early stuck-buffering rescue")
+	} else {
+		rctx = s.restartIfUnheardAfterDetach(rctx, slot, "stuck-buffering rescue")
+	}
 	status := s.recallSlotClean(rctx, slot)
 	rcancel()
 	// recallSlotClean stamps a user play of its own (playSlot ->
