@@ -114,6 +114,17 @@ flow uses. The iHeart form (`source="IHEART"`,
 `displayName="iHeartRadio"`) is unverified: if the speaker refuses it,
 the error is passed back, and linking in the Bose app is the way.
 
+A speaker can also keep an older sign-in of the account (typically made
+with the Bose app) in its `Sources.xml` without listing the service in
+`/sources`, and then refuse every new sign-in of that account with `1024
+SOURCE_ALREADY_EXISTS` (#2324, an ST10 with a Bose-era iHeartRadio
+sign-in). The agent answers that refusal by removing the account being
+signed in (the same removal as Disconnect, which also drops STR's own
+record of it) and trying the sign-in once more. When the speaker still
+refuses, or will not remove the old entry, the answer is 502
+`account-exists`, and the app offers "Remove the old sign-in and sign in
+again" next to the error.
+
 The password goes straight from the request to the speaker's `:8090` API
 and is never written or logged by STR.
 
@@ -194,7 +205,9 @@ all fields (account masked).
   there): for the selected speaker, a heading line that says where both
   stand, then per service where it stands (not connected, connected as the
   masked account, ready), e-mail and password with Connect, and Disconnect
-  once an account is on the speaker. The section is open on a US speaker and
+  once an account is on the speaker, or while STR still carries over one
+  from before STR that nothing signed in since, whether or not the speaker
+  lists it (#2324). The section is open on a US speaker and
   folded elsewhere (open again once the owner switched the opt-in on);
   outside the US it says that both services only play from a US connection
   and offers the opt-in switch. iHeartRadio is marked experimental. The
@@ -220,7 +233,7 @@ the redirect, see `docs/MODEL-VARIANTS.md`). POST bodies must be JSON.
 |---|---|
 | `GET /api/us-services` | region, the availability list as served, the stored sources (masked), the recent registrations, and the firmware's own `PANDORA` and `IHEART` lines from `:8090/sources` |
 | `POST /api/us-services` `{"enabled":true}` | create the opt-in marker (`false` removes it); only needed outside the US |
-| `POST /api/pandora/account`, `POST /api/iheart/account` `{"user":"...","password":"..."}` | call `setMusicServiceAccount` on the speaker (needs a US speaker or the opt-in); a refusal answers 502 `account-refused` (or `iheart-profileid-too-large`) |
+| `POST /api/pandora/account`, `POST /api/iheart/account` `{"user":"...","password":"..."}` | call `setMusicServiceAccount` on the speaker (needs a US speaker or the opt-in); a refusal answers 502 `account-refused` (or `iheart-profileid-too-large`). `1024 SOURCE_ALREADY_EXISTS` is answered by removing that account and trying once more; still refused, 502 `account-exists` |
 | `DELETE /api/pandora/account`, `DELETE /api/iheart/account` | call `removeMusicServiceAccount` with the STR registration's account, else the one `/sources` lists, else the carried-over one; delete the stored source and the reflect-file entry; answer 502 (`remove-refused`, `still-linked`) when the speaker refuses or still lists the account READY afterwards. The firmware's `1047 SOURCE_ALREADY_REMOVED` counts as removed (logged at INFO). One removal runs per service at a time: a DELETE arriving meanwhile waits and gets the same answer (503 `remove-busy` if it gives up first), so a client firing several at once (#1937) sends one removal to the speaker |
 | `GET /api/pandora/stations` | the linked account's stations from the speaker's own `/navigate` (`menu="radioStations"`, paged, up to 500): name, art, location, type. The account is read from `:8090/sources` and never returned. `409` `service-off` / `not-linked`, `502` with a short reason |
 | `POST /api/pandora/play` `{"location":"...","name":"..."}` | hand the station to the speaker's `/select`: the exact `<ContentItem>` the last list carried, or, for a location not in it, the same item rebuilt with the account from `:8090/sources` |

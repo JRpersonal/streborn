@@ -231,6 +231,54 @@ for (const ui2 of [false, true]) {
     });
   });
 
+  // #2324: the speaker kept an iHeartRadio sign-in from the Bose app without
+  // listing IHEART in its sources, and refused every new sign-in with
+  // SOURCE_ALREADY_EXISTS while the row offered no Disconnect.
+  test.describe(`Music services, ${layout} layout, an older iHeartRadio sign-in blocks a new one`, () => {
+    const OLD = 'ol***@example.com';
+    const STALE = {
+      region: { country: 'US' },
+      standIn: { us: true, optIn: false, services: [
+        { type: 'PANDORA', mode: 'us', username: ACCOUNT, registered: true, hasCredential: true },
+        { type: 'IHEART', mode: 'us', carriedOver: OLD, registered: false, hasCredential: false },
+      ] },
+      boxSources: { PANDORA: { hasAccount: 'true', status: 'READY' }, IHEART: { status: 'absent' } },
+    };
+    // An agent from before the fix passes the firmware's refusal on as text.
+    const REFUSED = 'status 502: {"code":"account-refused","error":"the speaker refused the account (speaker error 1024 SOURCE_ALREADY_EXISTS)"}\n';
+    test.use({ ui2, scenario: { bindings: {
+      ...bindings(STALE),
+      LinkMusicService: { sequence: [{ error: REFUSED }, { value: null }] },
+      UnlinkMusicService: { value: null },
+    } } });
+
+    test('8. the row offers Disconnect, and a refused sign-in removes the old one and signs in again', async ({ app, mock }) => {
+      const { page } = app;
+      await openView(page, ui2, 'us');
+      await expect(page.locator('#usServicesBody')).toContainText(en('usServices.stateStale', { service: 'iHeartRadio', account: OLD }));
+      await expect(page.locator('[data-usdisconnect="iheart"]')).toBeVisible();
+      await expect(page.locator('#usUser-iheart')).toBeVisible();
+
+      await page.locator('#usUser-iheart').fill(ACCOUNT);
+      await page.locator('#usPass-iheart').fill('pw');
+      await page.locator('[data-usconnect="iheart"]').click();
+      const msg = page.locator('#usServicesMsg');
+      await expect(msg).toContainText(en('usServices.connectAccountExists'));
+      const removeOld = msg.locator('[data-usremoveold="iheart"]');
+      await expect(removeOld).toHaveText(en('usServices.removeOldSignIn'));
+
+      await removeOld.click();
+      const modal = page.locator('#warnModal');
+      await expect(modal).toBeVisible();
+      await modal.locator('#warnConfirm').click();
+      await expect(msg).toContainText(en('usServices.connectSent'));
+      const unlinks = await mock.calls('UnlinkMusicService');
+      expect(unlinks.map((c) => c.args[2])).toEqual(['iheart']);
+      const links = await mock.calls('LinkMusicService');
+      expect(links.map((c) => c.args.slice(2))).toEqual([['iheart', ACCOUNT, 'pw'], ['iheart', ACCOUNT, 'pw']]);
+    });
+  });
+
   test.describe(`Music services, ${layout} layout, a speaker outside the US`, () => {
     test.use({ ui2, scenario: { bindings: bindings(DE) } });
 

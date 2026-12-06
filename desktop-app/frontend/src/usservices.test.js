@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   usServiceState, usServicesRegionIsUS, usServicesOptIn, usServiceStatusKey,
   usServiceCanDisconnect, usServiceNeedsLogin, pandoraFindMode, pandoraFindVisible, pandoraStationRows, agentErrorCode, agentErrorText,
-  usDisconnectError, usConnectError,
+  usDisconnectError, usConnectError, usConnectBlockedByOldSignIn,
 } from './usservices.js';
 
 // A GET /api/us-services answer in the agent's shape.
@@ -43,6 +43,19 @@ describe('usServiceState', () => {
     const ih = status({ iheart: { carriedOver: '(no account name)' },
       box: { IHEART: { status: 'UNAVAILABLE', hasAccount: 'true' } } });
     expect(usServiceState(ih, 'IHEART')).toEqual({ state: 'stale', account: '' });
+  });
+  it('is stale for a carried-over account the speaker keeps without listing it (#2324)', () => {
+    // The speaker kept the Bose-era iHeartRadio sign-in in Sources.xml, did
+    // not list IHEART in /sources, and refused every new sign-in with
+    // SOURCE_ALREADY_EXISTS. The row must offer Disconnect next to the form.
+    const s = status({ iheart: { registered: false, hasCredential: false, carriedOver: 'ol***@example.com' } });
+    const st = usServiceState(s, 'IHEART');
+    expect(st).toEqual({ state: 'stale', account: 'ol***@example.com' });
+    expect(usServiceCanDisconnect(st)).toBe(true);
+    expect(usServiceNeedsLogin(st)).toBe(true);
+  });
+  it('stays unlinked when nothing was carried over and the speaker lists nothing', () => {
+    expect(usServiceState(status({ iheart: { registered: false, hasCredential: false } }), 'IHEART').state).toBe('unlinked');
   });
   it('stays linked once the account was signed in through STR', () => {
     const s = status({ pandora: { registered: true, hasCredential: true, username: 'ne***@example.com', carriedOver: 'ol***@example.com' },
@@ -185,6 +198,17 @@ describe('usConnectError', () => {
   it('turns the firmware iHeart profileId limit into its own sentence', () => {
     const tooLarge = new Error('status 502: {"code":"iheart-profileid-too-large","error":"The speaker\'s built-in iHeartRadio client cannot handle newer iHeart accounts"}');
     expect(usConnectError(tooLarge)).toEqual(['usServices.iheartProfileTooLarge', {}]);
+  });
+  it('names an older sign-in that blocks the new one, from an older or a newer agent (#2324)', () => {
+    const older = new Error('status 502: {"code":"account-refused","error":"the speaker refused the account (speaker error 1024 SOURCE_ALREADY_EXISTS)"}\n');
+    expect(usConnectError(older)).toEqual(['usServices.connectAccountExists', {}]);
+    expect(usConnectBlockedByOldSignIn(older)).toBe(true);
+    const newer = new Error('status 502: {"code":"account-exists","error":"the speaker still holds an older sign-in for this account (speaker error 1024 SOURCE_ALREADY_EXISTS)"}');
+    expect(usConnectError(newer)).toEqual(['usServices.connectAccountExists', {}]);
+    expect(usConnectBlockedByOldSignIn(newer)).toBe(true);
+    const wrongPassword = new Error('status 502: {"code":"account-refused","error":"the speaker refused the account (speaker error 1003 MUSIC_SERVICE_LOGIN_FAILED)"}');
+    expect(usConnectBlockedByOldSignIn(wrongPassword)).toBe(false);
+    expect(usConnectBlockedByOldSignIn('timeout')).toBe(false);
   });
   it('passes any other refusal on with the agent reason', () => {
     const refused = new Error('status 502: the speaker refused the account: status 500');

@@ -19,6 +19,7 @@ import { state } from '../state.js';
 import {
   US_SERVICES, usServiceState, usServicesRegionIsUS, usServicesOptIn, usServiceStatusKey,
   usServiceCanDisconnect, usServiceNeedsLogin, agentErrorText, usDisconnectError, usConnectError,
+  usConnectBlockedByOldSignIn,
 } from '../usservices.js';
 import { USServicesStatus, SetUSServicesOptIn, LinkMusicService, UnlinkMusicService } from '../api.js';
 import { confirmFor } from './settings/shared.js';
@@ -165,30 +166,66 @@ export async function fillUSServices(box = state.currentBox) {
       fillUSServices(box).catch(() => {});
     };
   }
-  body.querySelectorAll('[data-usconnect]').forEach(btn => {
+  // signIn sends the typed account of one service to the speaker. A refusal
+  // because the speaker still holds an older sign-in of it (#2324) comes with
+  // a button that removes that one and signs in again.
+  const signIn = async (key, btn) => {
+    const userEl = $('usUser-' + key);
+    const passEl = $('usPass-' + key);
+    const user = userEl ? userEl.value.trim() : '';
+    const pass = passEl ? passEl.value : '';
+    if (!user || !pass) {
+      say('setup-warn', t('usServices.needBoth'));
+      return;
+    }
+    if (btn) btn.disabled = true;
+    say('muted small', t('usServices.connecting'));
+    try {
+      await LinkMusicService(box.host, box.port, key, user, pass);
+      if (passEl) passEl.value = '';
+      say('setup-ok', t('usServices.connectSent'));
+      refreshSoon();
+    } catch (e) {
+      const [msgKey, params] = usConnectError(e);
+      say('setup-err', t(msgKey, params));
+      if (usConnectBlockedByOldSignIn(e)) offerRemoveOld(key);
+    }
+    if (btn) btn.disabled = false;
+  };
+  const offerRemoveOld = (key) => {
+    if (!msg) return;
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-mini';
+    btn.setAttribute('data-usremoveold', key);
+    btn.textContent = t('usServices.removeOldSignIn');
     btn.onclick = async () => {
-      const key = btn.getAttribute('data-usconnect');
-      const userEl = $('usUser-' + key);
-      const passEl = $('usPass-' + key);
-      const user = userEl ? userEl.value.trim() : '';
-      const pass = passEl ? passEl.value : '';
-      if (!user || !pass) {
-        say('setup-warn', t('usServices.needBoth'));
+      const svc = US_SERVICES.find(s => s.key === key);
+      const ok = await confirmFor(box, t('usServices.disconnectTitle', { service: svc ? svc.label : key }),
+        escapeHtml(t('usServices.disconnectBody')));
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        await UnlinkMusicService(box.host, box.port, key);
+      } catch (e) {
+        const [msgKey, params] = usDisconnectError(e);
+        say('setup-err', t(msgKey, params));
         return;
       }
-      btn.disabled = true;
-      say('muted small', t('usServices.connecting'));
-      try {
-        await LinkMusicService(box.host, box.port, key, user, pass);
-        if (passEl) passEl.value = '';
-        say('setup-ok', t('usServices.connectSent'));
-        refreshSoon();
-      } catch (e) {
-        const [key, params] = usConnectError(e);
-        say('setup-err', t(key, params));
+      changed();
+      // The login form is still on screen with what was typed: sign in again
+      // straight away, else ask for it.
+      const userEl = $('usUser-' + key);
+      const passEl = $('usPass-' + key);
+      if (userEl && passEl && userEl.value.trim() && passEl.value) {
+        await signIn(key, body.querySelector(`[data-usconnect="${key}"]`));
+      } else {
+        say('setup-ok', t('usServices.oldSignInRemoved'));
       }
-      btn.disabled = false;
     };
+    msg.appendChild(btn);
+  };
+  body.querySelectorAll('[data-usconnect]').forEach(btn => {
+    btn.onclick = () => signIn(btn.getAttribute('data-usconnect'), btn);
   });
   body.querySelectorAll('[data-usdisconnect]').forEach(btn => {
     btn.onclick = async () => {
