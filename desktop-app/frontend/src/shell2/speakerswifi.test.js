@@ -43,7 +43,8 @@ describe('sidebar Wi-Fi symbol', () => {
     expect(byHost(M).wifi).toEqual({ kind: 'wifi', level: 3, signal: 'EXCELLENT_SIGNAL' });
     expect(byHost(F).wifi).toEqual({ kind: 'wired' });
     expect(byHost(P1).wifi).toMatchObject({ kind: 'wifi', level: 1, signal: 'POOR_SIGNAL', weakest: true });
-    expect(byHost(S).wifi).toMatchObject({ kind: 'wifi', level: 1 });
+    // MARGINAL is a fair signal: two arcs, not the one weak arc.
+    expect(byHost(S).wifi).toMatchObject({ kind: 'wifi', level: 2, signal: 'MARGINAL_SIGNAL' });
     expect(byHost(O).wifi).toBeUndefined();
     expect(byHost(I1).wifi).toBeUndefined();
   });
@@ -57,12 +58,15 @@ describe('sidebar Wi-Fi symbol', () => {
     expect(li(F)).toContain('data-wifi="wired"');
     expect(li(P1)).toContain('data-wifi="1"');
     expect(li(P1)).toContain('weaker of the two speakers');
+    expect(li(S)).toContain('data-wifi="2"');
+    expect(li(S)).toContain('Wi-Fi signal: fair');
     for (const b of [O, I1]) {
       expect(li(b)).not.toContain('wifi-sym');
       expect(li(b)).not.toContain('aria-describedby');
     }
   });
 
+  // Three arcs (excellent, good) green, two (fair) amber, one (weak) red.
   it('stands at the right end of the name, coloured like a traffic light', () => {
     expect(css).toMatch(/\.ui2-spk-wifi \{[^}]*margin-inline-start: auto;/);
     expect(css).toMatch(/\.ui2-spk-wifi\[data-wifi="3"\] \{ color: var\(--u-ok\); \}/);

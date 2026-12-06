@@ -750,9 +750,10 @@ html.ui2 .ui2-spk-wifi {
   padding-inline-start: 6px;
   color: var(--u-muted);
 }
-/* Traffic-light colours on top of the arc shape (Jens, 2026-12-06): strong
-   green, medium amber, weak red. The shape still tells the level without the
-   colour; a cable plug stays muted. */
+/* Traffic-light colours on top of the arc shape (Jens, 2026-12-06): three
+   arcs (excellent or good) green, two (fair) amber, one (weak, POOR only) red.
+   The shape still tells the level without the colour; a cable plug stays
+   muted. */
 html.ui2 .ui2-spk-wifi[data-wifi="3"] { color: var(--u-ok); }
 html.ui2 .ui2-spk-wifi[data-wifi="2"] { color: var(--u-warn); }
 html.ui2 .ui2-spk-wifi[data-wifi="1"] { color: var(--u-danger); }

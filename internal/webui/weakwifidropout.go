@@ -14,8 +14,12 @@ package webui
 // of a stream while it stayed on and idle, after ruling out a power-off, a
 // stop, a source switch and a fresh play. At each such moment this file reads the speaker's CURRENT
 // signal grade, with the same rule the update pre-flight uses in the desktop
-// app (main.js doBoxUpdate): a live Wi-Fi reading of MARGINAL_SIGNAL or
-// POOR_SIGNAL. When the grade is weak it keeps a marker, which the version
+// app (update/preflight.js weakWifiSignal): a live Wi-Fi reading of
+// POOR_SIGNAL. MARGINAL_SIGNAL counted as weak until December 2026, but it is
+// about -67 to -75 dBm (wlanlive RSSIToClass), which carries a stream fine,
+// and the app now draws it as a fair signal (two amber arcs), so blaming a
+// dropout on it would contradict the list. When the grade is weak it keeps a
+// marker, which the version
 // envelope reports for an hour so the app can say "the Wi-Fi signal at this
 // speaker is weak, which can cause dropouts" on that speaker.
 //
@@ -65,7 +69,7 @@ const (
 type weakWifiDropout struct {
 	mu        sync.Mutex
 	at        time.Time // last dropout seen on a weak signal; zero = none
-	signal    string    // the grade read then (MARGINAL_SIGNAL / POOR_SIGNAL)
+	signal    string    // the grade read then (POOR_SIGNAL)
 	source    string    // what dropped: "radio" or "spotify"
 	count     int       // dropouts on a weak signal inside the current window
 	lastCheck time.Time // when a dropout last read the signal
@@ -79,10 +83,12 @@ type weakWifiDropout struct {
 	readSignal func(context.Context) string
 }
 
-// weakSignalClass reports whether a signal class is one the app calls weak.
-// The same two classes the update pre-flight warns on (main.js).
+// weakSignalClass reports whether a signal class is one the app calls weak:
+// POOR_SIGNAL alone, the one class the update pre-flight warns on and the
+// speaker list draws as one red arc. A MARGINAL reading at a dropout clears
+// the marker like a good one: the signal was fair, so it was not the Wi-Fi.
 func weakSignalClass(sig string) bool {
-	return sig == "MARGINAL_SIGNAL" || sig == "POOR_SIGNAL"
+	return sig == "POOR_SIGNAL"
 }
 
 // liveWifiSignal picks the signal of the connected Wi-Fi interface from

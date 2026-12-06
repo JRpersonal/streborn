@@ -224,9 +224,11 @@ type BoxInfo struct {
 	// explains the refusal in the user's language and keeps the raw reason
 	// for the details. Empty from an agent that predates it.
 	GroupKeyErrorKind string `json:"groupKeyErrorKind,omitempty"`
-	// WeakWifiDropout is the Wi-Fi signal class (MARGINAL_SIGNAL or
-	// POOR_SIGNAL) the agent read when playback last dropped out on this
-	// speaker, reported for an hour after that dropout and empty otherwise.
+	// WeakWifiDropout is the Wi-Fi signal class (POOR_SIGNAL) the agent read
+	// when playback last dropped out on this speaker, reported for an hour
+	// after that dropout and empty otherwise. An agent from before December
+	// 2026 also reports MARGINAL_SIGNAL, which the UI ignores (weakwifi.js):
+	// MARGINAL is a fair signal, not a weak one.
 	// The UI says the signal at this speaker is weak, which can cause
 	// dropouts, and that moving the speaker or the router closer usually
 	// helps. WeakWifiDropoutAgeSec is how long ago the last such dropout was.

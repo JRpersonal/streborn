@@ -1040,7 +1040,8 @@ body {
 .box-foot .box-ver { margin-left: 6px; }
 .box-foot .spk-icons { margin: 0 0 0 auto; }
 /* The Wi-Fi symbol (wifisignal.js) after the version: filled arcs are the
-   signal, outlined ones the rest, a weak signal also in the warning colour. */
+   signal, outlined ones the rest; three arcs green, two (fair) yellow, one
+   (weak) red. */
 .box-foot .box-wifi { display: inline-flex; flex: none; align-items: center; margin-block: -2px; color: var(--c-muted); }
 .box-foot .box-wifi[data-wifi="3"] { color: var(--signal-green); }
 .box-foot .box-wifi[data-wifi="2"] { color: var(--signal-yellow); }

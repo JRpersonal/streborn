@@ -6,9 +6,11 @@
 // The app graded the signal only before an update and during setup, so
 // nothing tied a dropout to it. The agent now reads the speaker's live Wi-Fi
 // grade whenever playback drops out (a station breaking off mid-stream, the
-// speaker letting go of a Spotify stream) and, when the grade is MARGINAL or
-// POOR, reports it for an hour in /api/agent/version as weakWifiDropout, with
-// weakWifiDropoutAgeSec (internal/webui/weakwifidropout.go).
+// speaker letting go of a Spotify stream) and, when the grade is POOR,
+// reports it for an hour in /api/agent/version as weakWifiDropout, with
+// weakWifiDropoutAgeSec (internal/webui/weakwifidropout.go). An agent older
+// than December 2026 reports MARGINAL as well; the app ignores that, because
+// MARGINAL (about -67 to -75 dBm) is a fair signal, not a weak one.
 //
 // The hint is informational: the speaker plays, just not reliably. So it can
 // be dismissed per speaker, and a dismissal holds for a day rather than until
@@ -17,8 +19,9 @@
 import { needsPowerCycle } from './boxes.js';
 import { boxCannotReachInternet } from './nointernet.js';
 
-// The two grades the update pre-flight also calls weak (main.js).
-const WEAK = new Set(['MARGINAL_SIGNAL', 'POOR_SIGNAL']);
+// The one grade the update pre-flight (update/preflight.js) and the speaker
+// list's one red arc (wifisignal.js) also call weak.
+const WEAK = new Set(['POOR_SIGNAL']);
 
 // WEAK_WIFI_DISMISS_MS is how long "Dismiss" keeps the hint away.
 export const WEAK_WIFI_DISMISS_MS = 24 * 60 * 60 * 1000;

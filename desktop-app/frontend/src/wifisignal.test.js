@@ -10,12 +10,14 @@ setLocale('en');
 const box = (extra = {}) => ({ host: '192.0.2.10', port: 8888, kind: 'str', ...extra });
 
 describe('wifiLevel', () => {
-  it('maps the firmware classes to three, two and one arc', () => {
+  // Only POOR is weak (Jens, 2026-12-06): MARGINAL is about -67 to -75 dBm,
+  // fine for streaming, and shows two arcs.
+  it('maps the firmware classes to three, three, two and one arc', () => {
     expect(wifiLevel('EXCELLENT_SIGNAL')).toBe(3);
-    expect(wifiLevel('GOOD_SIGNAL')).toBe(2);
-    expect(wifiLevel('MARGINAL_SIGNAL')).toBe(1);
+    expect(wifiLevel('GOOD_SIGNAL')).toBe(3);
+    expect(wifiLevel('MARGINAL_SIGNAL')).toBe(2);
     expect(wifiLevel('POOR_SIGNAL')).toBe(1);
-    expect(wifiLevel(' good_signal ')).toBe(2);
+    expect(wifiLevel(' marginal_signal ')).toBe(2);
   });
 
   it('draws nothing for a class that is no reading', () => {
@@ -32,13 +34,15 @@ describe('wifiLevel', () => {
       window.go = go;
       const weak = await weakWifiSignal(box());
       expect(weak, s).toBe(wifiLevel(s) === 1);
+      expect(weak, s).toBe(s === 'POOR_SIGNAL');
     }
   });
 });
 
 describe('wifiOf / wifiOfMany', () => {
   it('reads a speaker on Wi-Fi, on a cable, and one it cannot tell', () => {
-    expect(wifiOf(box({ wifiSignal: 'GOOD_SIGNAL', wifiLink: 'wifi' }))).toEqual({ kind: 'wifi', level: 2, signal: 'GOOD_SIGNAL' });
+    expect(wifiOf(box({ wifiSignal: 'GOOD_SIGNAL', wifiLink: 'wifi' }))).toEqual({ kind: 'wifi', level: 3, signal: 'GOOD_SIGNAL' });
+    expect(wifiOf(box({ wifiSignal: 'MARGINAL_SIGNAL', wifiLink: 'wifi' }))).toEqual({ kind: 'wifi', level: 2, signal: 'MARGINAL_SIGNAL' });
     expect(wifiOf(box({ wifiLink: 'wired' }))).toEqual({ kind: 'wired' });
     expect(wifiOf(box())).toBeNull();
     expect(wifiOf(box({ wifiSignal: 'NO_SIGNAL', wifiLink: 'wifi' }))).toBeNull();
@@ -51,13 +55,21 @@ describe('wifiOf / wifiOfMany', () => {
 
   it('a pair shows its weaker half, and says so', () => {
     const w = wifiOfMany([box({ wifiSignal: 'EXCELLENT_SIGNAL' }), box({ wifiSignal: 'MARGINAL_SIGNAL' })]);
-    expect(w).toMatchObject({ kind: 'wifi', level: 1, signal: 'MARGINAL_SIGNAL', weakest: true });
-    expect(wifiTitle(w)).toContain('weaker of the two');
+    expect(w).toMatchObject({ kind: 'wifi', level: 2, signal: 'MARGINAL_SIGNAL', weakest: true });
+    expect(wifiTitle(w)).toBe('Wi-Fi signal: fair\nShown for the weaker of the two speakers');
+    // EXCELLENT and GOOD draw the same three arcs; the pair still names the
+    // weaker class, in either order.
+    for (const pair of [['EXCELLENT_SIGNAL', 'GOOD_SIGNAL'], ['GOOD_SIGNAL', 'EXCELLENT_SIGNAL']]) {
+      const g = wifiOfMany(pair.map((s) => box({ wifiSignal: s })));
+      expect(g, pair.join('+')).toMatchObject({ level: 3, signal: 'GOOD_SIGNAL', weakest: true });
+      expect(wifiWords(g)).toBe('Wi-Fi signal: good');
+    }
+    expect(wifiOfMany([box({ wifiSignal: 'POOR_SIGNAL' }), box({ wifiSignal: 'MARGINAL_SIGNAL' })])).toMatchObject({ level: 1, signal: 'POOR_SIGNAL' });
     // A half on the cable does not hide the other half's weak Wi-Fi.
     expect(wifiOfMany([box({ wifiLink: 'wired' }), box({ wifiSignal: 'POOR_SIGNAL' })])).toMatchObject({ level: 1 });
     expect(wifiOfMany([box({ wifiLink: 'wired' }), box({ wifiLink: 'wired' })])).toEqual({ kind: 'wired' });
     expect(wifiOfMany([box({ wifiLink: 'wired' }), box()])).toBeNull();
-    expect(wifiOfMany([box({ wifiSignal: 'GOOD_SIGNAL' })])).toEqual({ kind: 'wifi', level: 2, signal: 'GOOD_SIGNAL' });
+    expect(wifiOfMany([box({ wifiSignal: 'GOOD_SIGNAL' })])).toEqual({ kind: 'wifi', level: 3, signal: 'GOOD_SIGNAL' });
     expect(wifiOfMany([])).toBeNull();
   });
 });
@@ -65,25 +77,29 @@ describe('wifiOf / wifiOfMany', () => {
 describe('words and tooltip', () => {
   // One scale, one word (Jens, 2026-12-06): "medium" over "The speaker
   // reports: Good" read as two different readings.
-  it('says the level in one word of one scale, on one line', () => {
-    expect(wifiWords({ kind: 'wifi', level: 3 })).toBe('Wi-Fi signal: excellent');
-    expect(wifiWords({ kind: 'wifi', level: 2 })).toBe('Wi-Fi signal: good');
-    expect(wifiWords({ kind: 'wifi', level: 1 })).toBe('Wi-Fi signal: weak');
+  // One word per class, from the class and not the arcs.
+  const w = (signal) => wifiOf(box({ wifiSignal: signal }));
+  it('says the class in one word of one scale, on one line', () => {
+    expect(wifiWords(w('EXCELLENT_SIGNAL'))).toBe('Wi-Fi signal: excellent');
+    expect(wifiWords(w('GOOD_SIGNAL'))).toBe('Wi-Fi signal: good');
+    expect(wifiWords(w('MARGINAL_SIGNAL'))).toBe('Wi-Fi signal: fair');
+    expect(wifiWords(w('POOR_SIGNAL'))).toBe('Wi-Fi signal: weak');
     expect(wifiWords({ kind: 'wired' })).toBe('Connected via network cable');
     expect(wifiWords(null)).toBe('');
-    expect(wifiTitle({ kind: 'wifi', level: 1, signal: 'POOR_SIGNAL' })).toBe('Wi-Fi signal: weak');
-    expect(wifiTitle({ kind: 'wifi', level: 1, signal: 'MARGINAL_SIGNAL' })).toBe('Wi-Fi signal: weak');
-    expect(wifiTitle({ kind: 'wifi', level: 2, signal: 'GOOD_SIGNAL' })).toBe('Wi-Fi signal: good');
-    expect(wifiTitle({ kind: 'wifi', level: 3, signal: 'EXCELLENT_SIGNAL' })).toBe('Wi-Fi signal: excellent');
+    expect(wifiWords({ kind: 'wifi', level: 3 })).toBe('');
+    for (const s of ['EXCELLENT_SIGNAL', 'GOOD_SIGNAL', 'MARGINAL_SIGNAL', 'POOR_SIGNAL']) {
+      expect(wifiTitle(w(s)), s).toBe(wifiWords(w(s)));
+    }
   });
 
   it('German carries real umlauts', () => {
     setLocale('de');
     try {
-      expect(wifiWords({ kind: 'wifi', level: 3 })).toBe('WLAN-Signal: sehr gut');
-      expect(wifiWords({ kind: 'wifi', level: 2 })).toBe('WLAN-Signal: gut');
-      expect(wifiWords({ kind: 'wifi', level: 1 })).toBe('WLAN-Signal: schwach');
-      expect(wifiTitle({ kind: 'wifi', level: 2, signal: 'GOOD_SIGNAL' })).toBe('WLAN-Signal: gut');
+      expect(wifiWords(w('EXCELLENT_SIGNAL'))).toBe('WLAN-Signal: sehr gut');
+      expect(wifiWords(w('GOOD_SIGNAL'))).toBe('WLAN-Signal: gut');
+      expect(wifiWords(w('MARGINAL_SIGNAL'))).toBe('WLAN-Signal: ausreichend');
+      expect(wifiWords(w('POOR_SIGNAL'))).toBe('WLAN-Signal: schwach');
+      expect(wifiTitle(w('GOOD_SIGNAL'))).toBe('WLAN-Signal: gut');
       expect(wifiWords({ kind: 'wired' })).toBe('Über Netzwerkkabel verbunden');
     } finally {
       setLocale('en');

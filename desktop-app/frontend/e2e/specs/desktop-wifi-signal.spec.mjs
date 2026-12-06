@@ -1,9 +1,11 @@
 // The speaker lists show each speaker's Wi-Fi signal as a small symbol with
 // one to three arcs (wifisignal.js): filled arcs are the signal, outlined ones
-// the rest, a weak signal also in the warning colour; a speaker on a network
-// cable shows a plug; a speaker without a reading (or offline) shows nothing.
+// the rest; EXCELLENT and GOOD three green arcs, MARGINAL two amber ones
+// ("fair"), POOR one red arc ("weak", the only class called weak); a speaker
+// on a network cable shows a plug; a speaker without a reading (or offline)
+// shows nothing.
 //
-// The fleet: three signal levels, a cable, a stereo pair whose halves differ
+// The fleet: all four signal classes, a cable, a stereo pair whose halves differ
 // (its row shows the weaker one), an offline speaker that still has an old
 // reading (shows nothing), a Bose original without a reading, and a
 // SoundTouch 30 reached on :17008: a coprocessor speaker, whose /networkInfo
@@ -50,10 +52,10 @@ const SCENARIO = {
 // What each row is expected to show: data-wifi, filled arcs, words.
 const EXPECT = [
   [ROSTER.livingRoom, '3', 3, en('wifi.excellent'), en('wifi.excellent')],
-  [ROSTER.bedroom, '2', 2, en('wifi.good'), en('wifi.good')],
-  [ROSTER.dining, '1', 1, en('wifi.weak'), en('wifi.weak')],
+  [ROSTER.bedroom, '3', 3, en('wifi.good'), en('wifi.good')],
+  [ROSTER.dining, '2', 2, en('wifi.fair'), en('wifi.fair')],
   [ROSTER.hall, 'wired', 0, en('wifi.wired'), en('wifi.wired')],
-  [ROSTER.oldAgent, '2', 2, en('wifi.good'), en('wifi.good')],
+  [ROSTER.oldAgent, '3', 3, en('wifi.good'), en('wifi.good')],
   // The pair's row is its master's; it shows the weaker half and says so.
   [ROSTER.terraceLeft, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.pairWeakest')}`],
 ];
@@ -73,14 +75,14 @@ async function shot(page, loc, name) {
 }
 
 // The colour a CSS custom property resolves to, as getComputedStyle reports.
-const tokenColor = (page, token) => page.evaluate((tok) => {
+const tokenColor = (page, token, host = '#ui2SpkLists') => page.evaluate(([tok, sel]) => {
   const d = document.createElement('span');
   d.style.color = `var(${tok})`;
-  document.querySelector('#ui2SpkLists').appendChild(d);
+  document.querySelector(sel).appendChild(d);
   const c = getComputedStyle(d).color;
   d.remove();
   return c;
-}, token);
+}, [token, host]);
 
 test.describe('UI 2.0 sidebar', () => {
   test.use({ ui2: true, fakeClock: true, scenario: SCENARIO });
@@ -141,7 +143,9 @@ test.describe('UI 2.0 sidebar', () => {
     expect(long && long.lines, msg).toBe(2);
   });
 
-  test('3. strong is green, medium amber, weak red, a cable stays quiet', async ({ app }) => {
+  // Only POOR is red (Jens, 2026-12-06): MARGINAL is about -67 to -75 dBm,
+  // fine for streaming, so it is amber and not the weak red.
+  test('3. excellent and good are green, fair amber, weak red, a cable stays quiet', async ({ app }) => {
     const { page } = app;
     await listShown(page);
     const muted = await tokenColor(page, '--u-muted');
@@ -150,9 +154,10 @@ test.describe('UI 2.0 sidebar', () => {
     const danger = await tokenColor(page, '--u-danger');
     const color = (b) => pick(page, b).locator('.ui2-spk-wifi').evaluate((e) => getComputedStyle(e).color);
     expect(await color(ROSTER.livingRoom)).toBe(ok);
-    expect(await color(ROSTER.bedroom)).toBe(warn);
+    expect(await color(ROSTER.bedroom)).toBe(ok);
+    expect(await color(ROSTER.oldAgent)).toBe(ok);
     expect(await color(ROSTER.hall)).toBe(muted);
-    expect(await color(ROSTER.dining)).toBe(danger);
+    expect(await color(ROSTER.dining)).toBe(warn);
     expect(await color(ROSTER.terraceLeft)).toBe(danger);
     await shot(page, page.locator('#ui2SpkLists'), 'ui2-sidebar-wifi-signal-dark');
   });
@@ -165,9 +170,13 @@ test.describe('UI 2.0 sidebar', () => {
         const { page } = app;
         await listShown(page);
         if (theme === 'contrast') await expect(page.locator('html')).toHaveClass(/\ba11y-contrast\b/);
-        const danger = await tokenColor(page, '--u-danger');
-        await expect(pick(page, ROSTER.dining).locator('.ui2-spk-wifi path[data-empty]')).toHaveCount(2);
-        expect(await pick(page, ROSTER.dining).locator('.ui2-spk-wifi').evaluate((e) => getComputedStyle(e).color)).toBe(danger);
+        const color = (b) => pick(page, b).locator('.ui2-spk-wifi').evaluate((e) => getComputedStyle(e).color);
+        await expect(pick(page, ROSTER.bedroom).locator('.ui2-spk-wifi path[data-empty]')).toHaveCount(0);
+        expect(await color(ROSTER.bedroom)).toBe(await tokenColor(page, '--u-ok'));
+        await expect(pick(page, ROSTER.dining).locator('.ui2-spk-wifi path[data-empty]')).toHaveCount(1);
+        expect(await color(ROSTER.dining)).toBe(await tokenColor(page, '--u-warn'));
+        await expect(pick(page, ROSTER.terraceLeft).locator('.ui2-spk-wifi path[data-empty]')).toHaveCount(2);
+        expect(await color(ROSTER.terraceLeft)).toBe(await tokenColor(page, '--u-danger'));
         await shot(page, page.locator('#ui2SpkLists'), `ui2-sidebar-wifi-signal-${theme}`);
       });
     });
@@ -268,6 +277,14 @@ test.describe('classic layout', () => {
     }
     await expect(tile(ROSTER.terraceLeft).locator('.box-wifi')).toHaveAttribute('data-wifi', '3');
     await expect(tile(ROSTER.terraceRight).locator('.box-wifi')).toHaveAttribute('data-wifi', '1');
+    await expect(tile(ROSTER.terraceRight).locator('.box-wifi')).toHaveAttribute('aria-label', en('wifi.weak'));
+    // The same colours as the sidebar: green, yellow for fair, red for weak.
+    const color = (b) => tile(b).locator('.box-wifi').evaluate((e) => getComputedStyle(e).color);
+    const green = await tokenColor(page, '--signal-green', '#boxSelect');
+    expect(await color(ROSTER.livingRoom)).toBe(green);
+    expect(await color(ROSTER.bedroom)).toBe(green);
+    expect(await color(ROSTER.dining)).toBe(await tokenColor(page, '--signal-yellow', '#boxSelect'));
+    expect(await color(ROSTER.terraceRight)).toBe(await tokenColor(page, '--signal-red', '#boxSelect'));
     for (const b of NONE) await expect(tile(b).locator('.box-wifi'), b.friendlyName).toHaveCount(0);
     // The speaker's shape keeps the tile's bottom-right corner.
     const t = await tile(ROSTER.bedroom).boundingBox();

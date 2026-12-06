@@ -4,12 +4,35 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const api = vi.hoisted(() => ({ BoxRestartPlan: vi.fn() }));
+const api = vi.hoisted(() => ({ BoxRestartPlan: vi.fn(), BoxSettings: vi.fn() }));
 vi.mock('../api.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }));
 
-import { mayStayDark } from './preflight.js';
+import { mayStayDark, weakWifiSignal } from './preflight.js';
 
 const BOX = { host: '192.0.2.20', port: 8888 };
+
+// The weak-Wi-Fi warning before an update: POOR only (Jens, 2026-12-06).
+// MARGINAL is about -67 to -75 dBm, which carries the upload fine, and the
+// speaker list draws it as two amber arcs, "fair".
+describe('weakWifiSignal', () => {
+  beforeEach(() => { api.BoxSettings.mockReset(); });
+  const settings = (iface) => ({ network: { interfaces: [iface] } });
+  const wifi = (signal) => ({ type: 'WIFI_INTERFACE', state: 'NETWORK_WIFI_CONNECTED', signal });
+
+  it('warns on a poor signal only', async () => {
+    for (const [sig, weak] of [['POOR_SIGNAL', true], ['MARGINAL_SIGNAL', false], ['GOOD_SIGNAL', false], ['EXCELLENT_SIGNAL', false], ['NO_SIGNAL', false]]) {
+      api.BoxSettings.mockResolvedValue(settings(wifi(sig)));
+      expect(await weakWifiSignal(BOX), sig).toBe(weak);
+    }
+  });
+
+  it('reads only a connected Wi-Fi interface', async () => {
+    api.BoxSettings.mockResolvedValue(settings({ type: 'ETHERNET_INTERFACE', state: 'NETWORK_ETHERNET_CONNECTED', signal: 'POOR_SIGNAL' }));
+    expect(await weakWifiSignal(BOX)).toBe(false);
+    api.BoxSettings.mockResolvedValue(settings({ ...wifi('POOR_SIGNAL'), state: 'NETWORK_WIFI_DISCONNECTED' }));
+    expect(await weakWifiSignal(BOX)).toBe(false);
+  });
+});
 
 describe('mayStayDark', () => {
   beforeEach(() => { api.BoxRestartPlan.mockReset(); });

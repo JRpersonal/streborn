@@ -116,7 +116,7 @@ async function runSingleBoxUpdate(targetBox) {
 
   // Wi-Fi pre-flight: a weak link can drop the OTA upload mid-transfer and
   // leave the speaker half-updated, then rebooting. If the box reports a
-  // marginal/poor Wi-Fi signal, warn first so the user can move the speaker or
+  // poor Wi-Fi signal, warn first so the user can move the speaker or
   // router closer before committing. Ethernet/coprocessor boxes report no
   // signal class and are never blocked; an unknown reading never blocks.
   try {
