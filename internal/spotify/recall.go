@@ -109,7 +109,17 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	// once and then plays for minutes.)
 	recentlyDetached := !m.lastDetachAt.IsZero() && time.Since(m.lastDetachAt) < 15*time.Second
 	m.mu.Unlock()
-	if same && ((m.Streaming() && !m.StreamStalled()) || recentlyDetached) {
+	// STR's own recall of a key whose last start the speaker never played
+	// (#2228: a stereo pair's second speaker could not decode the first frame,
+	// the first speaker waited a minute and let go). The engine streamed that
+	// minute into a speaker that played none of it, and the fast path resumed
+	// the paused engine right there: the owner heard the first song from 1:00.
+	// The full recall below starts the key from where that start began.
+	restart := recallintent.RestartUnheard(ctx)
+	if restart && same {
+		m.logger.Info("spotify: the speaker never played this key's last start, loading it again from its beginning instead of resuming the engine where it stands", "uri", uri)
+	}
+	if same && !restart && ((m.Streaming() && !m.StreamStalled()) || recentlyDetached) {
 		// One cheap proof that the engine still HOLDS the context before
 		// taking the shortcut. Spotify can pull the session out from under
 		// the engine ("playback was transferred to <unknown>"), which leaves
@@ -148,6 +158,15 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	resumeURI := ""
 	if !opts.Shuffle {
 		resumeURI = m.resume.trackFor(uri)
+		// The unheard start may have run past its first song (one shorter
+		// than the minute the speaker waited): the resume point then names a
+		// later one. Begin on the song that start began with.
+		if restart {
+			if t := m.recallStartFor(uri); t != "" && t != resumeURI {
+				m.logger.Info("spotify: starting on the song the unheard start began with", "uri", uri, "track", t)
+				resumeURI = t
+			}
+		}
 	}
 	m.resume.noteRecall(uri, resumeURI, opts.Shuffle)
 	// An engine that takes shuffle_context on /player/play applies it before
@@ -361,6 +380,28 @@ func (m *Manager) resumeRecall(ctx context.Context, uri string, opts PlayOptions
 	go m.confirmRecallPlaying(uri, opts, seq, since, time.Now(), expectLoad, stagingGen, timing)
 }
 
+// noteRecallStart records the song a recall of contextURI started on, once its
+// resume check saw the engine play it.
+func (m *Manager) noteRecallStart(contextURI, trackURI string) {
+	if trackURI == "" {
+		return
+	}
+	m.mu.Lock()
+	m.recallStartContext, m.recallStartTrack = contextURI, trackURI
+	m.mu.Unlock()
+}
+
+// recallStartFor is the song the newest recall of contextURI started on, ""
+// when the newest recall was of another context or was never seen playing.
+func (m *Manager) recallStartFor(contextURI string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.recallStartContext != contextURI {
+		return ""
+	}
+	return m.recallStartTrack
+}
+
 // recallSlowLoadWait is the second wait for a track load that is still running
 // after the first five seconds (10.8 s seen on a slow ST10).
 var recallSlowLoadWait = 8 * time.Second
@@ -465,6 +506,9 @@ func (m *Manager) confirmRecallPlaying(uri string, opts PlayOptions, seq uint64,
 			_ = m.apiPost(ctx, "/player/shuffle_context", fmt.Sprintf(`{"shuffle_context":%t}`, opts.Shuffle))
 		}
 		if st.Paused == nil || !*st.Paused {
+			if loaded && !confirmed {
+				m.noteRecallStart(uri, st.Track.URI)
+			}
 			if legacy {
 				return
 			}

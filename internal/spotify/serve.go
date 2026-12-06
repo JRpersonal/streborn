@@ -304,6 +304,16 @@ func (m *Manager) Streaming() bool {
 	return m.sink != nil
 }
 
+// LastSinkAttach reports when the speaker attached the Ogg stream it holds now
+// and whether it still holds one (the zero time when it never attached). The
+// early signal of a pair master waiting for its partner (webui
+// spotify_pair_wait.go) measures from it.
+func (m *Manager) LastSinkAttach() (at time.Time, attached bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.sinkAttachedAt, m.sink != nil
+}
+
 // liveNowPlaying pulls the current track straight from go-librespot's /status,
 // the authoritative source, and refreshes the cache with it. The cached values
 // come from pushed "metadata" events, which lag (and can be missed entirely):

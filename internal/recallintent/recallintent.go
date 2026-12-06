@@ -45,3 +45,22 @@ func PressSince(ctx context.Context) (time.Time, bool) {
 	t, ok := ctx.Value(pressSinceKey{}).(time.Time)
 	return t, ok && !t.IsZero()
 }
+
+type restartUnheardKey struct{}
+
+// WithRestartUnheard marks STR's own recall of a key whose last start the
+// speaker never played: it attached the stream and the engine streamed into
+// it, but no PLAY_STATE followed (a stereo pair whose second speaker could not
+// decode the first frame, #2228). The engine stands somewhere inside a song
+// nobody heard, so this recall starts the key again from where that start
+// began instead of resuming the engine where it stands, which skipped the
+// first minute of the first song.
+func WithRestartUnheard(ctx context.Context) context.Context {
+	return context.WithValue(ctx, restartUnheardKey{}, true)
+}
+
+// RestartUnheard reports whether ctx carries WithRestartUnheard.
+func RestartUnheard(ctx context.Context) bool {
+	v, _ := ctx.Value(restartUnheardKey{}).(bool)
+	return v
+}
