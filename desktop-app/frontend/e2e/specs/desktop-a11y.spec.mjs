@@ -62,10 +62,10 @@ async function openView(page, ui2, view) {
   await expect(page.locator(LOADED[view]).first()).toBeVisible();
   if (view === 'settings' && ui2) {
     // The preview shows one tab of the speaker page at a time
-    // (shell2/speakers/speaker.js); the scan covers all five, as the classic
+    // (shell2/speakers/speaker.js); the scan covers all six, as the classic
     // scan covers every group.
     await page.addStyleTag({ content: 'html.ui2 #ui2SpkPanels .sps-sec { display: flex !important; }' });
-    await expect(page.locator('#ui2SpkPanels .sps-sec:visible')).toHaveCount(5);
+    await expect(page.locator('#ui2SpkPanels .sps-sec:visible')).toHaveCount(6);
     await page.clock.runFor(1_000);
   } else if (view === 'settings') {
     const groups = page.locator('#view-settings .settings-group');
