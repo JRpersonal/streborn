@@ -35,6 +35,7 @@ const L = (k, v) => en(`ui2.speakers.keyEditor.${k}`, v);
 
 async function openKeys(page) {
   await nav(page, 'speakers').click();
+  await page.locator('#ui2SpkAll').click();
   await page.locator(`#view-speakers .spl-open[data-host="${LR.host}"]`).click();
   await expect(page.locator('#ui2SpkPageName')).toHaveText(NAME);
   await page.locator('#ui2SpkTab-keys').click();

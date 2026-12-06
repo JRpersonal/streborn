@@ -48,6 +48,7 @@ test.describe('UI 2.0, a Portable whose battery does not answer', () => {
 
     // The card in Speakers > list.
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const note = listCard(page, GARDEN.host).locator('.spl-attn');
     await expect(note).toBeVisible();
     await expect(note).toHaveClass(/spl-attn--danger/);
@@ -72,6 +73,7 @@ test.describe('UI 2.0, a Portable whose battery does not answer', () => {
     const { page } = app;
     await settle(page, 9_000);
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await expect(listCard(page, ROSTER.bedroom.host).locator('.spl-attn')).toHaveCount(0);
   });
 });
@@ -88,6 +90,7 @@ test.describe('UI 2.0, a code this app does not know', () => {
     await settle(page, 9_000);
     await expect(page.locator('#ui2SpkLists .ui2-spk-attn')).toHaveCount(0);
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await expect(listCard(page, GARDEN.host)).toBeVisible();
     await expect(listCard(page, GARDEN.host).locator('.spl-attn')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText('some-future-fault');
@@ -117,6 +120,7 @@ test.describe('German', () => {
     const { page } = app;
     await settle(page, 9_000);
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const note = listCard(page, GARDEN.host).locator('.spl-attn');
     await expect(note).toContainText(`Prüf den Akku von ${GARDEN.friendlyName}.`);
     await expect(note).toContainText('Probier Bluetooth von deinem Handy aus');
@@ -146,6 +150,7 @@ test.describe('UI 2.0, a speaker that keeps losing the group\'s sound', () => {
     await shot(row, 'speaker-fault-group-audio-row.png');
 
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const note = listCard(page, GARDEN.host).locator('.spl-attn');
     await expect(note).toBeVisible();
     await expect(note).toHaveClass(/spl-attn--warn/);
@@ -171,6 +176,7 @@ test.describe('UI 2.0, beside a battery that does not answer', () => {
     const { page } = app;
     await settle(page, 9_000);
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const note = listCard(page, GARDEN.host).locator('.spl-attn');
     await expect(note).toHaveClass(/spl-attn--danger/);
     await expect(note.locator('li[data-kind="fault"]')).toHaveCount(2);
@@ -201,6 +207,7 @@ test.describe('German, a speaker that keeps losing the group\'s sound', () => {
     const { page } = app;
     await settle(page, 9_000);
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const note = listCard(page, GARDEN.host).locator('.spl-attn');
     await expect(note).toContainText(`${GARDEN.friendlyName} verliert immer wieder den Ton der Gruppe.`);
     await expect(note).toContainText('über dein Netzwerk');

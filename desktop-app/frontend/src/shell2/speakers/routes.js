@@ -1,11 +1,16 @@
 // shell2/speakers/routes.js: the routes of the UI 2.0 Speakers area, as data
 // (phase 3, #1287, docs/UI-2.0.md "Navigation, current and new").
 //
-// The Speakers area is one tab with four places under it. Three of
-// them ARE the views the classic tabs open, so their lifecycle (the settings
-// load and reconnect loop, the Multi-room live poll, the setup drive scan)
-// stays exactly where it is and works the same in both layouts; only the
-// list is a view of its own, and it exists only in the preview:
+// The Speakers area is one tab with four places under it, three of them tabs
+// of its own (SUBNAV): the settings of the speaker you control (where the
+// area opens), Groups and Add speaker; the list of every speaker hangs under
+// the first tab and opens from its "All speakers" button (Jens, 2026-12-06:
+// after choosing a speaker in the sidebar, the list was in the way of its
+// settings). Three of the places ARE the views the classic tabs open, so
+// their lifecycle (the settings load and reconnect loop, the Multi-room live
+// poll, the setup drive scan) stays exactly where it is and works the same in
+// both layouts; only the list is a view of its own, and it exists only in the
+// preview:
 //
 //   route     view (state.view)   what it shows
 //   list      speakers            every speaker with its state (list.js)
@@ -16,7 +21,8 @@
 // Who plays along right now is NOT a route: that stays in the sidebar speaker
 // list ("+" and "-", phase 1). There is no output popover and no room switcher.
 //
-// Pure: no DOM, so the nav data (nav.js) and vitest can import it.
+// Pure: no DOM, so the nav data (nav.js) and vitest can import it. The keys
+// of a tab row (tabIndexFor) are tabrow.js.
 
 export const SPEAKER_ROUTES = Object.freeze(['list', 'speaker', 'groups', 'add']);
 
@@ -41,27 +47,59 @@ export const SPEAKER_TAB_LABEL_KEYS = Object.freeze({
   maintenance: 'ui2.speakers.tab.maintenance',
 });
 
-// The places of the area's own navigation row, in order. "speaker" has no
-// entry of its own: a speaker is opened from the list (or follows the sidebar).
+// The area's own row of tabs, in order: the settings of the speaker you
+// control (the area opens here), Groups, Add speaker. The list of every
+// speaker has no tab: it belongs to the first (SUBNAV_PARENT) and opens from
+// the area head's "All speakers" button and from the links that lead to one
+// speaker's card.
 export const SUBNAV = Object.freeze([
-  Object.freeze({ route: 'list', labelKey: 'ui2.speakers.all' }),
-  Object.freeze({ route: 'groups', labelKey: 'ui2.speakers.groups', badgeId: 'ui2GroupsBadge' }),
+  Object.freeze({ route: 'speaker', labelKey: 'ui2.speakers.settings' }),
+  Object.freeze({ route: 'groups', labelKey: 'ui2.speakers.groups' }),
   Object.freeze({ route: 'add', labelKey: 'ui2.speakers.add' }),
 ]);
 
-// SUBNAV_PARENT is the place of the row a route without an entry of its own
-// belongs to: one speaker's page is part of the list, so "All speakers" stays
-// marked there and one click leads back.
-export const SUBNAV_PARENT = Object.freeze({ speaker: 'list' });
+// The route the Speakers entry opens: the speaker you control, or the list
+// when there is none to open (none found yet, only Bose originals).
+export function homeRoute(currentBox) {
+  return currentBox && currentBox.host && currentBox.kind !== 'stock' ? 'speaker' : 'list';
+}
 
-// subnavCurrent is the aria-current a place of the row carries on a route:
-// 'page' on its own route, 'true' on a child route (the place is current, the
-// page is not that place itself), '' otherwise.
-export function subnavCurrent(place, route) {
-  if (!place || !route) return '';
-  if (place === route) return 'page';
-  if (SUBNAV_PARENT[route] === place) return 'true';
-  return '';
+// subnavIds are the ids of one place's tab, its two lines and the view it
+// opens (its tab panel).
+export function subnavIds(route) {
+  return {
+    tab: `ui2SpkSub-${route}`,
+    name: `ui2SpkSubName-${route}`,
+    state: `ui2SpkSubState-${route}`,
+    view: ROUTE_VIEW[route] ? `view-${ROUTE_VIEW[route]}` : '',
+  };
+}
+
+// SUBNAV_PARENT is the tab a route without one of its own belongs to: the
+// list is where another speaker's settings are chosen, so the settings tab
+// stays selected there and one click leads back to the speaker you control.
+export const SUBNAV_PARENT = Object.freeze({ list: 'speaker' });
+
+// subnavSelected is whether a place of the row is the selected tab on a
+// route: its own route, or a child route (the list under the settings).
+export function subnavSelected(place, route) {
+  if (!place || !route) return false;
+  return place === route || SUBNAV_PARENT[route] === place;
+}
+
+// subnavStatus is the short line under a tab's name: the name of the speaker
+// whose settings the first tab opens (o.name), and under Groups the count its
+// badge used to show (main.js updateMultiroomTabBadge, o.n and o.stored).
+// { key, n, text, tone }; key and text '' for no line. A group count made up
+// only of saved groups that are not formed right now says so.
+export function subnavStatus(route, o = {}) {
+  const none = { key: '', n: 0, text: '', tone: 'muted' };
+  if (route === 'speaker') return o.name ? { ...none, text: String(o.name) } : none;
+  const n = Math.max(0, Number(o.n) || 0);
+  if (route === 'groups' && n) {
+    return { key: o.stored ? 'ui2.speakers.groupsSaved' : 'ui2.speakers.groupsActive', n, text: '', tone: 'muted' };
+  }
+  return none;
 }
 
 // routeOfView is the Speakers route a view belongs to, or '' outside the area.
@@ -77,18 +115,4 @@ export function inSpeakersArea(view) {
 // normalizeTab keeps a tab name to one of the five, the first by default.
 export function normalizeTab(tab) {
   return SPEAKER_TABS.includes(tab) ? tab : SPEAKER_TABS[0];
-}
-
-// tabIndexFor is where a key press moves the focus in a tab row of n tabs
-// (WAI-ARIA tabs pattern: the arrows wrap, Home and End jump), or -1 for a key
-// the row does not handle. rtl swaps the two arrows.
-export function tabIndexFor(key, at, n, rtl = false) {
-  if (n <= 0) return -1;
-  const next = rtl ? 'ArrowLeft' : 'ArrowRight';
-  const prev = rtl ? 'ArrowRight' : 'ArrowLeft';
-  if (key === next) return (at + 1) % n;
-  if (key === prev) return (at - 1 + n) % n;
-  if (key === 'Home') return 0;
-  if (key === 'End') return n - 1;
-  return -1;
 }

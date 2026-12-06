@@ -2,7 +2,7 @@
 // view by its classic name. Since phase 3 three classic tabs live under one
 // tab, Speakers (src/shell2/speakers/routes.js):
 //
-//   settings   Speakers > the current speaker's row (its page)
+//   settings   Speakers (it opens on the settings of the speaker you control)
 //   multiroom  Speakers > Groups
 //   setup      Speakers > Add speaker
 //
@@ -11,14 +11,15 @@
 // it advances the clock between the clicks (tick).
 
 const AREA_PLACE = {
-  settings: '#view-speakers .spl-open[aria-current="true"]',
+  settings: '',
   multiroom: '#ui2SpkSubnav .spa-sub[data-route="groups"]',
   setup: '#ui2SpkSubnav .spa-sub[data-route="add"]',
 };
 
 export async function openUi2View(page, view, { tick } = {}) {
   const place = AREA_PLACE[view];
-  await page.locator(`#ui2Tabs .ui2-nav-item[data-view="${place ? 'speakers' : view}"]`).click();
+  const inArea = place !== undefined;
+  await page.locator(`#ui2Tabs .ui2-nav-item[data-view="${inArea ? 'speakers' : view}"]`).click();
   if (!place) return;
   if (tick) await tick();
   await page.locator(place).click();

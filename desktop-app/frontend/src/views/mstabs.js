@@ -9,6 +9,8 @@
 // The ARIA tabs pattern: role tablist / tab / tabpanel, aria-selected,
 // aria-controls, a roving tabindex, Left / Right / Home / End move and choose
 // at once (the panels are already drawn). The tabs wrap at a narrow window.
+// The row itself, its look and its keys are tabrow.js, shared with the UI 2.0
+// Speakers area.
 //
 // Which tab shows: the one the owner chose in this session (state.js
 // musicServicesTab, also set by a link that leads to one service,
@@ -22,7 +24,7 @@
 import { $, escapeHtml, escapeAttr } from '../utils.js';
 import { t } from '../i18n/index.js';
 import { state } from '../state.js';
-import { tabIndexFor } from '../shell2/speakers/routes.js';
+import { markTabs, paintTabState, tabHTML, tabRowHTML, wireTabRow } from '../tabrow.js';
 import { MUSIC_SERVICES, defaultService, isMusicService } from './musicservices.js';
 
 export const tabId = (key) => `msTab-${key}`;
@@ -46,28 +48,33 @@ export function shownService() {
   return shown;
 }
 
-function stateHTML(key) {
+const stateOf = (key) => {
   const st = statuses[key];
-  const text = st && st.key ? t(st.key) : '';
-  return `<span class="ms-tab-state" id="msTabState-${key}" data-tone="${escapeAttr((st && st.tone) || 'muted')}">${escapeHtml(text)}</span>`;
-}
+  return { text: st && st.key ? t(st.key) : '', tone: (st && st.tone) || 'muted' };
+};
 
 // serviceTabsMarkup is the tab row, drawn with the statuses already known.
 export function serviceTabsMarkup() {
   const tabs = MUSIC_SERVICES.map((s) => {
-    const on = s.key === shown;
     const beta = s.beta
       ? ` <span class="beta-pill" title="${escapeAttr(t('deezer.betaHint'))}">${escapeHtml(t('deezer.beta'))}</span>`
       : '';
-    // Named by its two lines, joined with a space ("Spotify Logged in"), which
-    // the flex column would not put between them on its own.
-    return `<button type="button" role="tab" class="ms-tab" id="${tabId(s.key)}" data-service="${s.key}"`
-      + ` aria-controls="${panelId(s.key)}" aria-selected="${on}" tabindex="${on ? 0 : -1}"`
-      + ` aria-labelledby="msTabName-${s.key} msTabState-${s.key}">`
-      + `<span class="ms-tab-name" id="msTabName-${s.key}">${escapeHtml(s.label)}${beta}</span>${stateHTML(s.key)}</button>`;
+    const st = stateOf(s.key);
+    return tabHTML({
+      id: tabId(s.key),
+      cls: 'ms-tab',
+      attrs: `data-service="${s.key}"`,
+      controls: panelId(s.key),
+      selected: s.key === shown,
+      nameId: `msTabName-${s.key}`,
+      stateId: `msTabState-${s.key}`,
+      nameHTML: `${escapeHtml(s.label)}${beta}`,
+      state: st.text,
+      tone: st.tone,
+    });
   }).join('');
   // Named by the view's title (spotify.js, #msTitle).
-  return `<div class="ms-tabs" role="tablist" id="msTabs" aria-labelledby="msTitle">${tabs}</div>`;
+  return tabRowHTML({ id: 'msTabs', cls: 'ms-tabs', labelledBy: 'msTitle', tabs });
 }
 
 // servicePanelOpen opens the panel that holds one service's section; the
@@ -83,14 +90,7 @@ export function selectService(key, { focus = false, chosen = false } = {}) {
   if (!isMusicService(key)) return;
   shown = key;
   if (chosen) state.musicServicesTab = key;
-  const list = $('msTabs');
-  if (!list) return;
-  list.querySelectorAll('.ms-tab').forEach((b) => {
-    const on = b.dataset.service === key;
-    b.setAttribute('aria-selected', String(on));
-    b.tabIndex = on ? 0 : -1;
-    if (on && focus) b.focus();
-  });
+  markTabs($('msTabs'), '.ms-tab', (b) => b.dataset.service === key, { focus });
   MUSIC_SERVICES.forEach((s) => {
     const p = $(panelId(s.key));
     if (p) p.hidden = s.key !== key;
@@ -99,22 +99,7 @@ export function selectService(key, { focus = false, chosen = false } = {}) {
 
 // wireServiceTabs attaches the click and arrow keys after the view was drawn.
 export function wireServiceTabs() {
-  const list = $('msTabs');
-  if (!list) return;
-  list.onclick = (e) => {
-    const b = e.target.closest('.ms-tab');
-    if (b) selectService(b.dataset.service, { chosen: true });
-  };
-  list.onkeydown = (e) => {
-    const b = e.target.closest('.ms-tab');
-    if (!b) return;
-    const tabs = [...list.querySelectorAll('.ms-tab')];
-    const rtl = getComputedStyle(list).direction === 'rtl';
-    const next = tabIndexFor(e.key, tabs.indexOf(b), tabs.length, rtl);
-    if (next < 0) return;
-    e.preventDefault();
-    selectService(tabs[next].dataset.service, { focus: true, chosen: true });
-  };
+  wireTabRow($('msTabs'), '.ms-tab', (b, { key }) => selectService(b.dataset.service, { focus: key, chosen: true }));
 }
 
 // syncServiceSpeaker drops the per-speaker statuses when the selected speaker
@@ -140,12 +125,7 @@ export function applyServiceTab() {
 }
 
 function paintStatus(key) {
-  const el = $(`msTabState-${key}`);
-  if (!el) return;
-  const st = statuses[key];
-  const text = st && st.key ? t(st.key) : '';
-  if (el.textContent !== text) el.textContent = text;
-  el.dataset.tone = (st && st.tone) || 'muted';
+  paintTabState($(`msTabState-${key}`), stateOf(key));
 }
 
 // setServiceStatus takes a section's status for its tab (musicservices.js

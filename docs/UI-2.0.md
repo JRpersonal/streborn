@@ -41,7 +41,7 @@ releases later.
 | Recently played | Recently played |
 | Spotify | Spotify |
 | Multi-room | Sidebar speaker list (who plays along: `+` on a speaker, `−` to take it out), Speakers > Groups (stereo pairs, fixed groups) |
-| Speaker settings | Speakers > one speaker |
+| Speaker settings | Speakers > Speaker settings (opens on the speaker you control; All speakers for the list) |
 | Set up speaker | Speakers > Add speaker (wizard) |
 | Wishes | Tab row, small at the far end; Help and info |
 
@@ -262,6 +262,27 @@ releases later.
   are unchanged, and the keyboard reaches it last in the bar, after the
   transport and the volume. In a narrow bar (a larger text size) it ends the
   volume row, under More.
+- **Speakers opens on the speaker you control, in three tabs (2026-12-06).**
+  After choosing a speaker in the sidebar, Speakers showed the list of every
+  speaker first, and its settings were one more click away. The area now
+  has the row of tabs Music services has (`tabrow.js`, one look and one
+  keyboard for both): Speaker settings (its second line names the speaker
+  you control), Groups ("Active: 2", or "Saved: 2" for permanent groups that
+  are not formed right now) and Add speaker (the wizard). Speakers opens on
+  the first; without a speaker to control (none found yet, only Bose
+  originals) it opens the list. The list of every speaker is still there,
+  nothing of it moved or went away: "All speakers" at the end of the title
+  line opens it, with the count of speakers due an update on the button, and
+  the settings tab stays selected while it is open, since that is where
+  another speaker's settings are chosen. So "Update every speaker", "Search
+  again", "Check" and "Remove from list" on a speaker that does not answer,
+  "Set up STR" on a Bose original and the settings of each half of a stereo
+  pair are where they were, one click further from the entry; offline and
+  attention states also stay in the sidebar rows, and their "What to try"
+  link still opens the list on that speaker's card. The ARIA tabs pattern:
+  Left, Right, Home and End open a place at once (through the setup
+  wizard's question while an install runs), one Tab stop in the row; the
+  tabs wrap at the 1000 px window.
 
 ## What we add
 

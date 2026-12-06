@@ -647,6 +647,7 @@ test.describe('UI 2.0 setup wizard', () => {
   test('10. a Bose original from the speaker list opens Find with it chosen', async ({ app }) => {
     const { page } = app;
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await page.locator(`#view-speakers .spl-open[data-host="${KITCHEN.host}"]`).click();
     await expect(page.locator('#ui2MainInner > #view-setup #ui2SetupWizard')).toBeVisible();
     await expect(radio(page, KITCHEN.host)).toBeChecked();

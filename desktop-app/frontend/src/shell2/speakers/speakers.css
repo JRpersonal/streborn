@@ -2,9 +2,9 @@
    phase 3; index.js is the router, markup.js holds the markup).
 
    The head sits above whichever view the route shows (the list, one
-   speaker's settings, Multi-room, Setup): the title, the row All speakers /
-   Groups / Add speaker, and on the speaker route the speaker's page head and
-   tabs (speaker.css). Everything sits under html.ui2 and reads only the --u-*
+   speaker's settings, Multi-room, Setup): the title, the tab row All
+   speakers / Groups / Add speaker, and on the speaker route the speaker's
+   page head and tabs (speaker.css). Everything sits under html.ui2 and reads only the --u-*
    tokens, so the classic layout is untouched. */
 
 html.ui2 .spa {
@@ -29,30 +29,22 @@ html.ui2 .spa-title {
   font-weight: var(--u-fw-bold);
   line-height: 1.2;
 }
-/* The row of places: words that wrap at a larger text size, the current one
-   marked by its fill, its weight and aria-current, never by colour alone. */
+/* The row of places: the tab row Music services has (tabrow.js, the look in
+   style.css .tabrow* and shell2.css), on a line of its own under the title,
+   as wide as the page. The selected place is underlined, bold and
+   aria-selected, never marked by colour alone; the tabs wrap at a larger
+   text size or a narrow window instead of being cut off. */
+/* "All speakers": the list of every speaker, at the end of the title's line,
+   with the count of speakers due an update. Marked while the list is open. */
+html.ui2 .spa-all { margin-inline-start: auto; }
+html.ui2 .spa-all[aria-current="page"] { background: var(--u-selected); font-weight: var(--u-fw-bold); }
 html.ui2 .spa-subnav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--u-space-2);
+  flex: 1 1 100%;
+  min-width: 0;
 }
 html.ui2 .spa-sub {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--u-space-2);
   min-height: var(--u-target);
-  padding: 0 var(--u-space-4);
-  border: 1px solid var(--u-raised-edge);
-  border-radius: var(--u-radius);
-  background: var(--u-raised);
-  color: var(--u-text);
-  font-family: var(--u-font);
-  font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
-  cursor: pointer;
 }
-html.ui2 .spa-sub:hover { background: var(--u-bg); }
-html.ui2 .spa-sub.is-active { background: var(--u-selected); font-weight: var(--u-fw-bold); }
 html.ui2 .spa :focus-visible,
 html.ui2 #view-speakers :focus-visible {
   outline: var(--u-focus-ring);

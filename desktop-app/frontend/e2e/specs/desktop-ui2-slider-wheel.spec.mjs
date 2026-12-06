@@ -36,6 +36,7 @@ const nav = (page, view) => page.locator(`#ui2Tabs .ui2-nav-item[data-view="${vi
 
 async function openSound(page) {
   await nav(page, 'speakers').click();
+  await page.locator('#ui2SpkAll').click();
   await page.locator(`#view-speakers .spl-open[data-host="${LR.host}"]`).click();
   await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
   await page.locator('#ui2SpkTab-sound').click();

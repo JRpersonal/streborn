@@ -3,8 +3,8 @@
 //
 // One tab, Speakers, and four places under it (routes.js):
 //
-//   list     every speaker with its state             view 'speakers' (list.js)
 //   speaker  one speaker, five tabs                   view 'settings' (speaker.js)
+//   list     every speaker with its state             view 'speakers' (list.js)
 //   groups   stereo pairs and fixed groups            view 'multiroom' (groups.js)
 //   add      the setup wizard (phase 4, #1288)        view 'setup' (../setup/wizard.js)
 //
@@ -12,8 +12,13 @@
 // classic lifecycle of each view (the settings load and reconnect loop, the
 // Multi-room live poll and its stop on leaving, the setup drive scan) runs
 // exactly as in the classic layout. On top of the view sits the area head
-// (#ui2SpkArea, markup.js): the title and the row All speakers / Groups / Add
-// speaker, and on the speaker route the speaker's page head and tabs.
+// (#ui2SpkArea, markup.js): the title, the "All speakers" button and the tab
+// row Speaker settings / Groups / Add speaker, and on the speaker route the
+// speaker's page head and tabs.
+//
+// The Speakers entry opens the settings of the speaker you control
+// (openSpeakersHome), the list only when there is none; the list hangs under
+// the Settings tab and opens from "All speakers" (Jens, 2026-12-06).
 //
 // The sidebar speaker list and the Speakers area answer different questions.
 // A sidebar row chooses the speaker you control (phase 1, unchanged); "+" and
@@ -37,8 +42,19 @@
 //                              marks the row, renders the route's part.
 //   refreshSpeakersArea()      mount.js renderShellSpeakers: repaints the open
 //                              part from the shared state.
+//   openSpeakersHome()         the Speakers entry and the Settings tab: the
+//                              speaker you control, else the list.
 //   initSpeakersArea(frame, deps)  mount.js wire(): the mount deps (switchView,
 //                              speakerPicked, getBoxLabel, boxNeedsUpdate, ...).
+//   setSubnavStatus(route, o)  mount.js mirrorShellBadges: the short line under
+//                              Groups ({ n, stored, tip }).
+//   setSpeakerUpdates(n)       mount.js mirrorShellBadges: the count of
+//                              speakers due an update on "All speakers".
+//
+// The row of places is a row of tabs, the one Music services has (tabrow.js):
+// a click or Left / Right / Home / End opens the place at once, one Tab stop
+// in the row, the place of the route (and Settings on the list) selected and
+// underlined.
 //
 // Nothing here runs without the shell (every entry checks state.ui2Shell),
 // and nothing touches the DOM at import.
@@ -46,7 +62,11 @@
 import { state } from '../../state.js';
 import { labelVia } from '../../boxes.js';
 import { stereoPairsOf } from '../../groups.js';
-import { routeOfView, ROUTE_VIEW, SPEAKER_ROUTES, normalizeTab, subnavCurrent } from './routes.js';
+import { t } from '../../i18n/index.js';
+import { markTabs, paintTabState, wireTabRow } from '../../tabrow.js';
+import {
+  homeRoute, routeOfView, ROUTE_VIEW, SPEAKER_ROUTES, normalizeTab, subnavIds, subnavSelected, subnavStatus,
+} from './routes.js';
 import { renderSpeakerList } from './list.js';
 import { currentSpeakerTab, renderSpeakerPage } from './speaker.js';
 import { aimKeyEditor } from './keyeditor.js';
@@ -70,12 +90,75 @@ const findBox = (host) => (state.boxes || []).find((b) => b && b.host === host) 
 export function initSpeakersArea(frame, d = {}) {
   deps = d;
   frameRoot = frame || null;
+  const all = frame && frame.querySelector('#ui2SpkAll');
+  if (all) all.addEventListener('click', () => openSpeakers('list'));
   const nav = frame && frame.querySelector('#ui2SpkSubnav');
   if (!nav) return;
-  nav.addEventListener('click', (e) => {
-    const b = e.target.closest('.spa-sub[data-route]');
-    if (b) openSpeakers(b.dataset.route);
+  wireTabRow(nav, '.spa-sub[data-route]', (b, { key }) => {
+    if (!key) { openPlace(b.dataset.route); return; }
+    // From the keyboard: a click, so the setup wizard's guard against leaving
+    // a running install (setup/wizard.js leaveGuard) asks first as it does
+    // for the mouse. The focus follows only when the place did open.
+    b.click();
+    if (subnavSelected(b.dataset.route, routeOfView(state.view))) b.focus();
   });
+}
+
+// openPlace opens a tab of the row: Settings is the speaker you control.
+function openPlace(route) {
+  if (route === 'speaker') openSpeakersHome();
+  else openSpeakers(route);
+}
+
+// openSpeakersHome is where the Speakers entry leads: the settings of the
+// speaker you control, the list when there is none (none found yet, only
+// Bose originals). The speaker page keeps the tab it showed last, unless
+// tab names one (Help and info's pointer to Maintenance).
+export function openSpeakersHome({ tab = '' } = {}) {
+  const route = homeRoute(state.currentBox);
+  return route === 'speaker'
+    ? openSpeakers('speaker', { host: state.currentBox.host, tab })
+    : openSpeakers('list');
+}
+
+// setSubnavStatus paints the short line under Groups from the count its badge
+// used to show: o is { n, stored, tip } (routes.js subnavStatus); tip is the
+// longer explanation shown on hover.
+export function setSubnavStatus(route, o = {}) {
+  const st = subnavStatus(route, o);
+  paintTabState(byId(subnavIds(route).state), {
+    text: st.key ? t(st.key, { n: st.n }) : st.text,
+    tone: st.tone,
+    title: st.key ? (o.tip || '') : '',
+  });
+}
+
+// paintHomeStatus names, under Settings, the speaker whose settings it opens:
+// the one on the page while it is open, else the one you control.
+function paintHomeStatus(route) {
+  const box = (route === 'speaker' && state.settingsBox) || state.currentBox;
+  setSubnavStatus('speaker', { name: box && box.kind !== 'stock' ? label(box) : '' });
+}
+
+// setSpeakerUpdates shows on "All speakers" how many speakers are due an
+// update: the list is where "Update every speaker" is. The badge shows the
+// bare number, its accessible name says what is counted.
+export function setSpeakerUpdates(n) {
+  const el = byId('ui2SpkAllBadge');
+  if (!el) return;
+  const k = Math.max(0, Number(n) || 0);
+  el.hidden = k === 0;
+  el.textContent = k ? String(k) : '';
+  if (k) {
+    const name = t('ui2.nav.updatesCount', { n: k });
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', name);
+    el.title = name;
+  } else {
+    el.removeAttribute('role');
+    el.removeAttribute('aria-label');
+    el.removeAttribute('title');
+  }
 }
 
 export function speakersRoute() {
@@ -143,14 +226,27 @@ export function syncSpeakersArea(view) {
   const route = routeOfView(view);
   area.hidden = !route;
   area.dataset.route = route;
-  area.querySelectorAll('.spa-sub[data-route]').forEach((b) => {
-    // One speaker's page marks "All speakers" (aria-current="true"): the page
-    // is part of the list, and the place leads back to it.
-    const current = subnavCurrent(b.dataset.route, route);
-    b.classList.toggle('is-active', current !== '');
-    if (current) b.setAttribute('aria-current', current);
-    else b.removeAttribute('aria-current');
-  });
+  // The list selects Settings: it is where another speaker's settings are
+  // chosen, and the tab leads back to the speaker you control.
+  const nav = byId('ui2SpkSubnav');
+  markTabs(nav, '.spa-sub[data-route]', (b) => subnavSelected(b.dataset.route, route));
+  if (nav && route) {
+    // The selected tab controls the view on screen, and that view is its tab
+    // panel (the list under Settings).
+    const sel = nav.querySelector('.spa-sub[aria-selected="true"]');
+    const panel = byId(`view-${view}`);
+    if (sel && panel) {
+      sel.setAttribute('aria-controls', panel.id);
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', sel.id);
+    }
+  }
+  const all = byId('ui2SpkAll');
+  if (all) {
+    if (route === 'list') all.setAttribute('aria-current', 'page');
+    else all.removeAttribute('aria-current');
+  }
+  if (route) paintHomeStatus(route);
   const page = byId('ui2SpkPage');
   if (page) page.hidden = route !== 'speaker';
   paintRoute(route, true);
@@ -159,7 +255,9 @@ export function syncSpeakersArea(view) {
 export function refreshSpeakersArea() {
   if (!state.ui2Shell) return;
   const route = routeOfView(state.view);
-  if (route) paintRoute(route);
+  if (!route) return;
+  paintHomeStatus(route);
+  paintRoute(route);
 }
 
 // entry is true when the route was just opened (syncSpeakersArea), false on a

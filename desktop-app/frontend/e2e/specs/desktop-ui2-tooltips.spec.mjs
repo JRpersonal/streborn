@@ -102,6 +102,7 @@ test.describe('UI 2.0 sidebar', () => {
   test('2. Speakers > All speakers explains "Update ready", "Fixed group" and "Offline"', async ({ app }) => {
     const { page } = app;
     await page.locator('#ui2Tabs .ui2-nav-item[data-view="speakers"]').click();
+    await page.locator('#ui2SpkAll').click();
     await expect(page.locator('#view-speakers .spl-item')).toHaveCount(9);
     const upd = card(page, R.oldAgent).locator('.spl-badges .u-pill');
     await expect(upd).toHaveText(en('ui2.speakers.list.pill.updateReady'));

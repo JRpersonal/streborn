@@ -49,6 +49,7 @@ test.describe('UI 2.0 states without speakers', () => {
 
     // The Speakers list: Search again, Connect by address, Add speaker.
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     const list = page.locator('#view-speakers .u-state');
     await expect(list).toBeVisible();
     expect(await acts(list)).toEqual(['search', 'connect', 'add']);
@@ -151,6 +152,7 @@ test.describe('UI 2.0 states: every speaker offline', () => {
     expect(above).toBe(true);
     // The Speakers list says the same above its cards.
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await expect(page.locator('#view-speakers .u-state[data-phase="allOffline"]')).toBeVisible();
     await expect(page.locator('#view-speakers .spl-item')).toHaveCount(2);
   });

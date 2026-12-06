@@ -1,6 +1,10 @@
-// shell2/speakers/list.js: Speakers > list, the default place of the UI 2.0
-// Speakers area (phase 3, #1287; docs/design/ui-2.0/speakers.png, middle
-// column).
+// shell2/speakers/list.js: Speakers > All speakers, the list of every
+// speaker in the UI 2.0 Speakers area (phase 3, #1287;
+// docs/design/ui-2.0/speakers.png, middle column). Since 2026-12-06 the area
+// opens on the settings of the speaker you control; the list opens from the
+// "All speakers" button in the area head (with the count of speakers due an
+// update), from the links that lead to one speaker's card, and in place of
+// the settings when no speaker is chosen.
 //
 // Every speaker as one card: its name, what it is (model, STR version, the
 // stereo pair or fixed group it belongs to), ONE status pill, and the actions

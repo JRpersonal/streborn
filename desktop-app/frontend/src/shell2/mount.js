@@ -35,7 +35,9 @@ import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sess
 import { Pause, Resume } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
 import { playerOnScreen } from '../statusrefreshscope.js';
-import { initSpeakersArea, openSpeakers, refreshSpeakersArea, syncSpeakersArea } from './speakers/index.js';
+import {
+  initSpeakersArea, openSpeakers, openSpeakersHome, refreshSpeakersArea, setSpeakerUpdates, setSubnavStatus, syncSpeakersArea,
+} from './speakers/index.js';
 import { agoText } from '../format.js';
 import { labelVia } from '../boxes.js';
 import {
@@ -328,6 +330,9 @@ function wire(frame, skip) {
   const navItems = () => [...frame.querySelectorAll('.ui2-nav-item[data-view]')];
   navItems().forEach((btn) => {
     btn.addEventListener('click', () => {
+      // Speakers opens the settings of the speaker you control (the list
+      // only without one), not the list of every speaker.
+      if (btn.dataset.view === 'speakers' && openSpeakersHome()) return;
       if (typeof deps.switchView === 'function') deps.switchView(btn.dataset.view);
     });
     // The tab row: Left and Right move along it (Up and Down too), Home and
@@ -1463,30 +1468,24 @@ function layoutTop(el) {
 }
 
 // mirrorShellBadges copies the counts the classic tab bar shows onto the
-// preview: speakers due an update on the Speakers tab, groups on Speakers >
-// Groups. The badge shows the bare number; its accessible name says what is
-// counted, worded so it reads right for any number in every language.
+// preview: speakers due an update on the Speakers tab and on its "All
+// speakers" button, groups under Speakers > Groups. The badge shows the bare
+// number; its accessible name says what is counted, worded so it reads right
+// for any number in every language. Groups says it in its status line
+// ("Active: 2", speakers/index.js setSubnavStatus).
 export function mirrorShellBadges(o = {}) {
   if (!state.ui2Shell) return;
   if (Object.prototype.hasOwnProperty.call(o, 'settingsUpdates')) {
     const el = byId('ui2SpeakersBadge');
+    const n = Math.max(0, Number(o.settingsUpdates) || 0);
     if (el) {
-      const n = Math.max(0, Number(o.settingsUpdates) || 0);
       el.hidden = n === 0;
       el.textContent = n ? String(n) : '';
       paintBadgeName(el, n ? t('ui2.nav.updatesCount', { n }) : '');
     }
+    setSpeakerUpdates(n);
   }
-  if (o.groups) {
-    const el = byId('ui2GroupsBadge');
-    if (el) {
-      const n = Math.max(0, Number(o.groups.n) || 0);
-      el.hidden = n === 0;
-      el.textContent = n ? String(n) : '';
-      el.classList.toggle('u-badge--muted', n > 0 && !!o.groups.stored);
-      paintBadgeName(el, n ? (o.groups.tip || '') : '');
-    }
-  }
+  if (o.groups) setSubnavStatus('groups', o.groups);
 }
 
 function paintBadgeName(el, name) {

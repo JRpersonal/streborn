@@ -21,6 +21,7 @@ const triggered = (host, trigger) => (c) => c.args[0] === host && c.args[2] === 
 
 async function openNetworkTab(page, host, name) {
   await nav(page, 'speakers').click();
+  await page.locator('#ui2SpkAll').click();
   await page.locator(`#view-speakers .spl-open[data-host="${host}"]`).click();
   await expect(page.locator('#ui2SpkPageName')).toHaveText(name);
   await page.locator('#ui2SpkTab-network').click();
@@ -47,6 +48,7 @@ test.describe('UI 2.0, the copy was kept', () => {
     await settle(page, 9_000);
     await mock.expectCalled('KeepSpeakerWiFiCopy', { pred: triggered(LR.host, 'seen'), times: 1 });
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await expect(listCard(page, LR.host).locator('.spl-attn')).toHaveCount(0);
     await expect(page.locator(`#ui2SpkLists .ui2-spk-row [data-chip="attention"]`)).toHaveCount(0);
     await openNetworkTab(page, LR.host, LR.friendlyName);
@@ -76,6 +78,7 @@ test.describe('UI 2.0, the copy cannot be kept automatically', () => {
     await mock.expectCalled('KeepSpeakerWiFiCopy', { pred: triggered(LR.host, 'seen') });
     // Not a banner and not an attention item.
     await nav(page, 'speakers').click();
+    await page.locator('#ui2SpkAll').click();
     await expect(listCard(page, LR.host).locator('.spl-attn')).toHaveCount(0);
     await openNetworkTab(page, LR.host, LR.friendlyName);
     const note = page.locator('#wlanCopyNote');
