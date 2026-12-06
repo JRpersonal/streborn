@@ -1711,7 +1711,7 @@
   "source.hint.alexa": "Amazon Alexa連携",
   "setupAPPush.stickStillNeededTitle": "この手順はスピーカーに Wi-Fi の名前とパスワードを送るだけで、STR はインストールしません。",
   "setupAPPush.stickStillNeededBody": "スピーカーが Wi-Fi に接続されるとスピーカー一覧に表示され、そこからネットワーク経由で STR をインストールします。",
-  "spotify.nativeIntro": "Spotify Connectはお使いのスピーカーでネイティブに動作します。このアプリで設定するものはありません: スピーカー内蔵のSpotifyを使用します。",
+  "spotify.nativeIntro": "Spotify は STR を通じてスピーカーで再生されます。Spotify アプリでスピーカーを選ぶだけで、ここで設定することはありません。",
   "spotify.playTitle": "Spotify から再生",
   "spotify.nativeStep1": "スピーカーと同じWi-FiにつないだスマホまたはパソコンでSpotifyアプリを開きます。",
   "spotify.nativeStep2": "「デバイスに接続」(スピーカー) アイコンをタップし、このスピーカーを選びます。",

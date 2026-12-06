@@ -1711,7 +1711,7 @@
   "source.hint.alexa": "Integracja z Amazon Alexa",
   "setupAPPush.stickStillNeededTitle": "Ten krok wysyła do głośnika tylko nazwę i hasło Wi-Fi, nie instaluje STR.",
   "setupAPPush.stickStillNeededBody": "Gdy głośnik będzie w Twojej sieci Wi-Fi, pojawi się na liście głośników i stamtąd zainstalujesz STR przez swoją sieć.",
-  "spotify.nativeIntro": "Spotify Connect działa natywnie na Twoim głośniku. W tej aplikacji nie ma nic do skonfigurowania: korzysta z wbudowanego Spotify głośnika.",
+  "spotify.nativeIntro": "Spotify gra na twoim głośniku przez STR. Wybierz głośnik w aplikacji Spotify, tutaj nie trzeba niczego ustawiać.",
   "spotify.playTitle": "Odtwarzaj ze Spotify",
   "spotify.nativeStep1": "Otwórz aplikację Spotify na telefonie lub komputerze w tej samej sieci Wi-Fi co głośnik.",
   "spotify.nativeStep2": "Dotknij ikony „Połącz z urządzeniem” (głośnik) i wybierz ten głośnik.",

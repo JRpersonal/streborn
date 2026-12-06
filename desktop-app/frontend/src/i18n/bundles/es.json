@@ -1711,7 +1711,7 @@
   "source.hint.alexa": "Integración con Amazon Alexa",
   "setupAPPush.stickStillNeededTitle": "Este paso solo envía el nombre y la contraseña de la Wi-Fi al altavoz, no instala STR.",
   "setupAPPush.stickStillNeededBody": "En cuanto el altavoz esté en tu Wi-Fi aparecerá en la lista de altavoces, y desde ahí instalas STR a través de tu red.",
-  "spotify.nativeIntro": "Spotify Connect funciona de forma nativa en tu altavoz. No hay nada que configurar en esta aplicación: usa el Spotify integrado de tu altavoz.",
+  "spotify.nativeIntro": "Spotify suena en tu altavoz a través de STR. Elige el altavoz en la app de Spotify, aquí no hay nada que configurar.",
   "spotify.playTitle": "Reproducir desde Spotify",
   "spotify.nativeStep1": "Abre la aplicación de Spotify en un teléfono u ordenador que esté en el mismo Wi-Fi que el altavoz.",
   "spotify.nativeStep2": "Toca el icono de “Conectar a un dispositivo” (altavoz) y elige este altavoz.",

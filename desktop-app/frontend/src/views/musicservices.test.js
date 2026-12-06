@@ -214,3 +214,20 @@ describe('the heading lines', () => {
     expect(usSectionOpen({ ...DE, standIn: { us: false, optIn: true } })).toBe(true);
   });
 });
+
+// Jens, 2026-12-06: the Spotify line read "str-192.168.178.35: Signed in as ..."
+// where the sidebar said "Schlafzimmer". The agent name is "str-<ip>" on most
+// speakers; the friendly name is what the person gave the speaker.
+describe('the heading lines name the speaker as the rest of the app does', () => {
+  const tr = (k, p) => `${k}:${JSON.stringify(p || {})}`;
+  const box = { host: '192.0.2.35', port: 8888, kind: 'STR', name: 'str-192.0.2.35', friendlyName: 'Schlafzimmer' };
+  it('friendly name, never the str-<ip> agent name', () => {
+    const line = spotifyStateLine({ state: 'in', account: 'someone' }, box, tr);
+    expect(line).toContain('Schlafzimmer');
+    expect(line).not.toContain('str-192.0.2.35');
+  });
+  it('falls back to the agent name and then the address', () => {
+    expect(spotifyStateLine({ state: 'none' }, { ...box, friendlyName: '' }, tr)).toContain('str-192.0.2.35');
+    expect(spotifyStateLine({ state: 'none' }, { host: '192.0.2.9', kind: 'STR' }, tr)).toContain('192.0.2.9');
+  });
+});

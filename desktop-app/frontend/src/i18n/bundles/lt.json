@@ -1711,7 +1711,7 @@
   "source.hint.alexa": "Amazon Alexa integracija",
   "setupAPPush.stickStillNeededTitle": "Šis veiksmas tik nusiunčia garsiakalbiui Wi-Fi pavadinimą ir slaptažodį, STR neįdiegia.",
   "setupAPPush.stickStillNeededBody": "Kai garsiakalbis prisijungs prie jūsų Wi-Fi, jis atsiras garsiakalbių sąraše, ir iš ten įdiegsite STR per savo tinklą.",
-  "spotify.nativeIntro": "Spotify Connect veikia natyviai jūsų garsiakalbyje. Šioje programoje nieko nustatyti nereikia: ji naudoja garsiakalbyje įdiegtą Spotify.",
+  "spotify.nativeIntro": "Spotify groja jūsų garsiakalbyje per STR. Pasirinkite garsiakalbį Spotify programėlėje, čia nieko nustatyti nereikia.",
   "spotify.playTitle": "Groti iš „Spotify\"",
   "spotify.nativeStep1": "Atverkite Spotify programą telefone ar kompiuteryje, prijungtame prie to paties Wi-Fi kaip garsiakalbis.",
   "spotify.nativeStep2": "Bakstelėkite “Prisijungti prie įrenginio” (garsiakalbio) piktogramą ir pasirinkite šį garsiakalbį.",
