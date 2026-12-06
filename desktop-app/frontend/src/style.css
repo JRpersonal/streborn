@@ -1597,15 +1597,16 @@ html.app-background.ui2 #view-library .lib2-track.is-now .lib2-icon::after { ani
 .sp-card > p { margin: 0 0 10px; line-height: 1.5; }
 .sp-steps { margin: 4px 0 0; padding-left: 20px; }
 .sp-steps li { margin: 7px 0; line-height: 1.5; }
-.sp-version { margin: 12px 0 0; }
 .sp-tools { display: flex; flex-direction: column; gap: 22px; }
 .sp-tool > *:last-child { margin-bottom: 0; }
 .sp-tool p { margin: 0 0 10px; }
 .sp-details { border: 1px solid var(--c-border); border-radius: 10px; padding: 2px 14px; background: var(--c-surface); }
 .sp-details > summary { cursor: pointer; padding: 11px 0; font-weight: 600; font-size: 14px; list-style-position: inside; }
-.sp-details .spotify-status { margin: 2px 0 12px; }
 /* A folded how-to card (Play from Spotify, presets): the card's content under
-   the same summary as the lists above, spaced like .sp-card was. */
+   its summary, spaced like .sp-card was. The presets card ends in a few short
+   notes about how keys behave (what the "Good to know" fold used to say). */
+.sp-notes { margin: 12px 0 0; padding-left: 20px; color: var(--c-text-2); font-size: 13px; line-height: 1.5; }
+.sp-notes li { margin: 4px 0; }
 .sp-details-body { padding: 0 0 14px; }
 .sp-details-body > p { margin: 10px 0 0; line-height: 1.5; }
 .sp-details-body > p:first-child { margin-top: 2px; }

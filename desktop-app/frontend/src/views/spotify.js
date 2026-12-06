@@ -2,17 +2,23 @@
 // Deezer" until December 2026).
 //
 // Extracted from the main.js monolith, same pattern as views/recent.js. One
-// section per service, in this order: Spotify (how to use native Spotify
-// Connect, presets, quality, the login copy, what works / what does not; the
-// how-to texts are folded, "Play from Spotify" open while the selected speaker
-// has no Spotify login),
+// section per service, in this order: Spotify (how to play, presets, quality,
+// the login copy, the remote's keys; the two how-to texts are folded, "Play
+// from Spotify" open while the selected speaker has no Spotify login),
 // Deezer (deezercard.js), Pandora & iHeartRadio (usservicescard.js) and
 // SiriusXM (not available, why, where to vote, and the address of a SiriusXM
 // server in the home network, streamsource.js). Each section opens with
 // the service's name and one line that says where it stands on the selected
 // speaker (musicservices.js); everything below that line belongs to that
-// service only. switchView is injected so the "update" link can jump to the
-// speaker settings tab without importing back into main.js.
+// service only.
+//
+// Fewer folds (Jens, 2026-12-06): "What works" and "Good to know" are gone.
+// What they said that is still true and not said elsewhere sits where it
+// applies: the key notes (shuffle and repeat kept, an account switch
+// restarting playback, the display on a hardware press) at the end of the
+// presets how-to, the remote's skip keys with the thumbs keys. In UI 2.0 the
+// presets how-to keeps the prerequisites only: the card at the top saves what
+// plays in one click, and the classic steps name a tab UI 2.0 does not have.
 
 import { $, escapeHtml, escapeAttr, friendlyErrorText, showToast, showError } from '../utils.js';
 import { t } from '../i18n/index.js';
@@ -74,7 +80,6 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
               <li>${escapeHtml(t('spotify.nativeStep3'))}</li>
             </ol>
             <div class="spotify-str-hint">${escapeHtml(t('spotify.dualConnectNote'))}</div>
-            <p class="muted small sp-version">${escapeHtml(t('spotify.versionNote'))} <a href="#" id="spotifyUpdateLink">${escapeHtml(t('spotify.updateLink'))}</a></p>
           </div>
         </details>
 
@@ -89,12 +94,17 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
                 <li>${escapeHtml(t('spotify.presetsNeedStr'))}</li>
               </ul>
             </div>
-            <ol class="sp-steps">
+${shell2Mounted() ? '' : `            <ol class="sp-steps">
               <li>${escapeHtml(t('spotify.presetsStep1'))}</li>
               <li>${escapeHtml(t('spotify.presetsStep2'))}</li>
               <li>${escapeHtml(t('spotify.presetsStep3'))}</li>
             </ol>
             <p class="sp-twice" id="spotifyPresetsTwice">${escapeHtml(t('spotify.presetsTwice', { twice: t('preset.row2.tabTwice') }))}</p>
+`}            <ul class="sp-notes" id="spotifyKeyNotes">
+              <li>${escapeHtml(t('spotify.presetsKeeps'))}</li>
+              <li>${escapeHtml(t('spotify.accountSwitchNote'))}</li>
+              <li>${escapeHtml(t('spotify.keyDisplayNote'))}</li>
+            </ul>
           </div>
         </details>
 
@@ -112,28 +122,11 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
           <div class="sp-tool">
             <h4 class="sp-card-title">${escapeHtml(t('spotify.thumbsTitle'))}${badge}</h4>
             <p class="muted small">${escapeHtml(t('spotify.thumbsDesc'))}</p>
+            <p class="muted small" id="spotifyRemoteSkip">${escapeHtml(t('spotify.remoteSkip'))}</p>
           </div>
         </section>
 
-        <details class="sp-details">
-          <summary>${escapeHtml(t('spotify.worksTitle'))}</summary>
-          <ul class="spotify-status">
-            <li>${escapeHtml(t('spotify.works1'))}</li>
-            <li>${escapeHtml(t('spotify.works2'))}</li>
-            <li>${escapeHtml(t('spotify.works3'))}</li>
-            <li>${escapeHtml(t('spotify.works4'))}</li>
-          </ul>
-        </details>
-        <details class="sp-details">
-          <summary>${escapeHtml(t('spotify.notesTitle'))}</summary>
-          <ul class="spotify-status">
-            <li>${escapeHtml(t('spotify.limit1'))}</li>
-            <li>${escapeHtml(t('spotify.limit2'))}</li>
-            <li>${escapeHtml(t('spotify.limit3'))}</li>
-          </ul>
-        </details>
-
-        <p class="muted small sp-foot">${escapeHtml(t('spotify.nativeNote'))}</p>
+        <p class="muted small sp-foot">${escapeHtml(t('spotify.premiumNote'))}</p>
         <p class="sp-foot sp-feedback">${escapeHtml(t('spotify.feedbackNote'))} <a href="#" id="spotifyIssueLink">${escapeHtml(t('spotify.issueLink'))}</a></p>
       </section>
 
@@ -191,8 +184,6 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
       sync.textContent = orig;
     }
   };
-  const upd = $('spotifyUpdateLink');
-  if (upd) upd.onclick = (e) => { e.preventDefault(); deps.switchView('settings'); };
   const link = $('spotifyIssueLink');
   if (link) link.onclick = (e) => {
     e.preventDefault();

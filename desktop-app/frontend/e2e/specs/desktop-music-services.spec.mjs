@@ -4,7 +4,7 @@
 // one line on where it stands on the selected speaker, and holds only that
 // service's controls. Pandora & iHeartRadio moved here from Speaker settings,
 // which keeps one line that leads to it; outside the US the section is folded.
-// In the Spotify section the how-to texts (Play from Spotify, presets) are
+// In the Spotify section the two how-to texts (Play from Spotify, presets) are
 // folded too; Play from Spotify starts open while the speaker has no login.
 //
 //   E2E_PORT=4186 npx playwright test specs/desktop-music-services.spec.mjs
@@ -31,7 +31,7 @@ const bindings = (us) => ({
 
 // Each section and the controls that must sit inside it, never in another.
 const OWN = {
-  msSpotify: ['#spotifySyncBtn', '#spotifyQualityList', '#spotifyUpdateLink', '#spotifyPresetsTwice', '#spotifyIssueLink'],
+  msSpotify: ['#spotifySyncBtn', '#spotifyQualityList', '#spotifyKeyNotes', '#spotifyRemoteSkip', '#spotifyIssueLink'],
   msDeezer: ['#deezerCard', '#deezerSupportVote', '#deezerRefresh'],
   usServicesSection: ['#usServicesBody', '[data-usdisconnect="pandora"]', '#usUser-iheart', '#usPass-iheart'],
   msSiriusxm: ['#siriusxmVoteLink', '#siriusxmServerURL', '#siriusxmServerSave'],
@@ -129,8 +129,14 @@ for (const ui2 of [false, true]) {
         await expect(fold.locator(':scope > summary')).toHaveText(en(title));
         await expect(fold).not.toHaveAttribute('open', '');
       }
-      await expect(page.locator('#spotifyUpdateLink')).toBeHidden();
-      await expect(page.locator('#spotifyPresetsTwice')).toBeHidden();
+      await expect(page.locator('#spotifyKeyNotes')).toBeHidden();
+      // Two folds, no more: "What works" and "Good to know" are gone, their
+      // notes sit where they apply (Jens, 2026-12-06).
+      await expect(page.locator('#msSpotify details.sp-details')).toHaveCount(2);
+      await expect(page.locator('#msSpotify')).not.toContainText('Good to know');
+      await expect(page.locator('#msSpotify')).not.toContainText('What works');
+      // The remote's skip keys sit with the thumbs keys.
+      await expect(page.locator('#msSpotify .sp-tools #spotifyRemoteSkip')).toHaveText(en('spotify.remoteSkip'));
       // What people act on stays open.
       await expect(page.locator('#spotifySyncBtn')).toBeVisible();
       await expect(page.locator('#spotifyQualityList')).toBeVisible();
@@ -148,13 +154,18 @@ for (const ui2 of [false, true]) {
       expect(await summary.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
       await page.keyboard.press('Enter');
       await expect(presets).toHaveAttribute('open', '');
-      await expect(page.locator('#spotifyPresetsTwice')).toBeVisible();
+      // The classic hold-to-save steps; UI 2.0 saves from the card at the top.
+      if (ui2) await expect(page.locator('#spotifyPresetsTwice')).toHaveCount(0);
+      else await expect(page.locator('#spotifyPresetsTwice')).toBeVisible();
       await expect(presets).toContainText(en('spotify.presetsNeedTitle'));
+      await expect(page.locator('#spotifyKeyNotes li')).toHaveText([
+        en('spotify.presetsKeeps'), en('spotify.accountSwitchNote'), en('spotify.keyDisplayNote'),
+      ]);
       await page.keyboard.press('Space');
       await expect(presets).not.toHaveAttribute('open', '');
       await play.locator(':scope > summary').click();
-      await expect(page.locator('#spotifyUpdateLink')).toBeVisible();
       await expect(play).toContainText(en('spotify.nativeStep1'));
+      await expect(play).toContainText(en('spotify.dualConnectNote'));
     });
 
     test('3. fits 1110 px without a sideways scroll', async ({ app }) => {
@@ -164,7 +175,7 @@ for (const ui2 of [false, true]) {
       // Measured with the folded how-to open, so its content counts too.
       await expect(page.locator('#msSpotifyState')).toContainText(ACCOUNT);
       await page.locator('#msSpotify details.sp-details').evaluateAll((els) => els.forEach((d) => { d.open = true; }));
-      await expect(page.locator('#spotifyPresetsTwice')).toBeVisible();
+      await expect(page.locator('#spotifyKeyNotes')).toBeVisible();
       const over = await page.evaluate(() => {
         const v = document.getElementById('view-spotify');
         const r = v.getBoundingClientRect();
@@ -192,9 +203,8 @@ for (const ui2 of [false, true]) {
       const play = page.locator('#spotifyPlayFold');
       await expect(play).toHaveAttribute('open', '');
       await expect(play).toContainText(en('spotify.nativeStep1'));
-      await expect(page.locator('#spotifyUpdateLink')).toBeVisible();
       await expect(page.locator('#spotifyPresetsFold')).not.toHaveAttribute('open', '');
-      await expect(page.locator('#spotifyPresetsTwice')).toBeHidden();
+      await expect(page.locator('#spotifyKeyNotes')).toBeHidden();
       // The owner folds it, and a reread of the same speaker leaves it folded.
       await play.locator(':scope > summary').click();
       await expect(play).not.toHaveAttribute('open', '');

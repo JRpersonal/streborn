@@ -100,8 +100,8 @@ describe('every service has a section of its own, in the agreed order', () => {
   it('keeps every Spotify control inside the Spotify section', () => {
     const view = srcOf('renderSpotifyAlpha');
     const spotify = view.slice(view.indexOf('id="msSpotify"'), view.indexOf(DEEZER_CALL));
-    for (const id of ['spotifyUi2Markup()', 'id="spotifyUpdateLink"', 'id="spotifyPresetsTwice"', 'id="spotifyQualityList"',
-      'id="spotifySyncBtn"', "t('spotify.thumbsTitle')", "t('spotify.worksTitle')", "t('spotify.notesTitle')", 'id="spotifyIssueLink"']) {
+    for (const id of ['spotifyUi2Markup()', 'id="spotifyPresetsTwice"', 'id="spotifyKeyNotes"', 'id="spotifyQualityList"',
+      'id="spotifySyncBtn"', "t('spotify.thumbsTitle')", 'id="spotifyRemoteSkip"', 'id="spotifyIssueLink"']) {
       expect(spotify, id).toContain(id);
     }
     // ...and nothing of another service.
@@ -123,14 +123,23 @@ describe('every service has a section of its own, in the agreed order', () => {
     };
     const play = fold('spotifyPlayFold');
     expect(play).toContain(summaryOf('spotify.playTitle'));
-    for (const k of ["t('spotify.nativeStep1')", "t('spotify.nativeStep3')", "t('spotify.dualConnectNote')", 'id="spotifyUpdateLink"']) {
+    for (const k of ["t('spotify.nativeStep1')", "t('spotify.nativeStep3')", "t('spotify.dualConnectNote')"]) {
       expect(play, k).toContain(k);
     }
     const presets = fold('spotifyPresetsFold');
     expect(presets).toContain(summaryOf('spotify.presetsTitle'));
-    for (const k of ["t('spotify.presetsIntro')", "t('spotify.presetsNeedTitle')", "t('spotify.presetsStep3')", 'id="spotifyPresetsTwice"']) {
+    for (const k of ["t('spotify.presetsIntro')", "t('spotify.presetsNeedTitle')", "t('spotify.presetsStep3')", 'id="spotifyPresetsTwice"',
+      "t('spotify.presetsKeeps')", "t('spotify.accountSwitchNote')", "t('spotify.keyDisplayNote')"]) {
       expect(presets, k).toContain(k);
     }
+    // These two are the only folds: "What works" and "Good to know" are gone,
+    // their notes sit where they apply (Jens, 2026-12-06).
+    expect(spotify.match(/<details/g)).toHaveLength(2);
+    expect(spotify).not.toMatch(/spotify\.(works|limit|notesTitle|versionNote|updateLink|nativeNote)/);
+    expect(spotify).not.toContain('spotifyUpdateLink');
+    // The remote's skip keys sit with the thumbs keys.
+    const tools = spotify.slice(spotify.indexOf("t('spotify.thumbsTitle')"));
+    expect(tools).toContain("t('spotify.remoteSkip')");
     // What people act on is not folded: the cards, quality, the login copy,
     // the thumbs keys.
     for (const k of ['spotifyUi2Markup()', 'id="spotifyQualityList"', 'id="spotifySyncBtn"', "t('spotify.thumbsTitle')"]) {
