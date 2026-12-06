@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "Instellingen van {{name}}",
   "ui2.speakers.tab.overview": "Overzicht",
   "ui2.speakers.tab.sound": "Geluid",
+  "ui2.speakers.tab.display": "Display",
   "ui2.speakers.tab.network": "Netwerk",
   "ui2.speakers.tab.keys": "Toetsen en wekkers",
   "ui2.speakers.tab.maintenance": "Onderhoud",

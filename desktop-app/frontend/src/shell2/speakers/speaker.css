@@ -100,6 +100,7 @@ html.ui2 #ui2SpkPanels .sps-panel[hidden] { display: none; }
 html.ui2 #ui2SpkPanels .sps-sec { display: none; }
 html.ui2 #ui2SpkPanels[data-tab="overview"] .sps-sec[data-ui2-tab="overview"],
 html.ui2 #ui2SpkPanels[data-tab="sound"] .sps-sec[data-ui2-tab="sound"],
+html.ui2 #ui2SpkPanels[data-tab="display"] .sps-sec[data-ui2-tab="display"],
 html.ui2 #ui2SpkPanels[data-tab="network"] .sps-sec[data-ui2-tab="network"],
 html.ui2 #ui2SpkPanels[data-tab="keys"] .sps-sec[data-ui2-tab="keys"],
 html.ui2 #ui2SpkPanels[data-tab="maintenance"] .sps-sec[data-ui2-tab="maintenance"] {

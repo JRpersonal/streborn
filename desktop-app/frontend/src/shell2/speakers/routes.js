@@ -14,7 +14,7 @@
 //
 //   route     view (state.view)   what it shows
 //   list      speakers            every speaker with its state (list.js)
-//   speaker   settings            one speaker, five tabs (speaker.js)
+//   speaker   settings            one speaker, six tabs (speaker.js)
 //   groups    multiroom           stereo pairs and fixed groups (groups.js)
 //   add       setup               the setup wizard (../setup/wizard.js, phase 4)
 //
@@ -22,7 +22,10 @@
 // list ("+" and "-", phase 1). There is no output popover and no room switcher.
 //
 // Pure: no DOM, so the nav data (nav.js) and vitest can import it. The keys
-// of a tab row (tabIndexFor) are tabrow.js.
+// of a tab row (tabIndexFor) are tabrow.js. The one model fact the tabs need
+// (which speakers have no display) comes from boxstate.js, pure as well.
+
+import { modelWithoutDisplay } from '../../boxstate.js';
 
 export const SPEAKER_ROUTES = Object.freeze(['list', 'speaker', 'groups', 'add']);
 
@@ -36,12 +39,16 @@ export const ROUTE_VIEW = Object.freeze({
 // Every view the Speakers entry of the sidebar stands for, the list first.
 export const SPEAKERS_AREA_VIEWS = Object.freeze(SPEAKER_ROUTES.map((r) => ROUTE_VIEW[r]));
 
-// The five tabs of one speaker, in the order they are shown.
-export const SPEAKER_TABS = Object.freeze(['overview', 'sound', 'network', 'keys', 'maintenance']);
+// The six tabs of one speaker, in the order they are shown. Display holds
+// what the speaker's own display shows (its clock, the track, STR's messages,
+// the splash and notices, the games on it); a speaker without a display has
+// no Display tab (speakerTabs).
+export const SPEAKER_TABS = Object.freeze(['overview', 'sound', 'display', 'network', 'keys', 'maintenance']);
 
 export const SPEAKER_TAB_LABEL_KEYS = Object.freeze({
   overview: 'ui2.speakers.tab.overview',
   sound: 'ui2.speakers.tab.sound',
+  display: 'ui2.speakers.tab.display',
   network: 'ui2.speakers.tab.network',
   keys: 'ui2.speakers.tab.keys',
   maintenance: 'ui2.speakers.tab.maintenance',
@@ -112,7 +119,34 @@ export function inSpeakersArea(view) {
   return routeOfView(view) !== '';
 }
 
-// normalizeTab keeps a tab name to one of the five, the first by default.
+// normalizeTab keeps a tab name to one of the six, the first by default.
 export function normalizeTab(tab) {
   return SPEAKER_TABS.includes(tab) ? tab : SPEAKER_TABS[0];
+}
+
+// TAB_FALLBACK: a tab a speaker can be without, and the tab its sections and
+// the links to it go to instead. A speaker without a display keeps what the
+// classic layout showed it under Sound: the clock section's "not supported"
+// note (#299), and a track setting that was switched on before stays where it
+// can be switched off again (the agent keeps offering it then).
+export const TAB_FALLBACK = Object.freeze({ display: 'sound' });
+
+// speakerTabs is the tabs box shows, in order: all six, without Display on a
+// model that has no display at all (boxstate.js modelWithoutDisplay: the
+// SoundTouch 10, the Wireless Link Adapter, the SA-4 and SA-5). The Wave keeps
+// it: its segment display shows the clock. No speaker yet: all six (the frame
+// is built before one is chosen).
+export function speakerTabs(box) {
+  if (!box || !modelWithoutDisplay(box.model)) return SPEAKER_TABS;
+  return SPEAKER_TABS.filter((t) => t !== 'display');
+}
+
+// tabIn is the tab to open for a tab asked for (a click, a link, the tab
+// that stays open while the sidebar moves the page to another speaker) when
+// only tabs are offered: the tab itself, its fallback, or the first tab.
+export function tabIn(tab, tabs = SPEAKER_TABS) {
+  const want = normalizeTab(tab);
+  if (tabs.includes(want)) return want;
+  const alt = TAB_FALLBACK[want];
+  return alt && tabs.includes(alt) ? alt : tabs[0];
 }

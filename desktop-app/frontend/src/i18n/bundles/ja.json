@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "{{name}} の設定",
   "ui2.speakers.tab.overview": "概要",
   "ui2.speakers.tab.sound": "サウンド",
+  "ui2.speakers.tab.display": "ディスプレイ",
   "ui2.speakers.tab.network": "ネットワーク",
   "ui2.speakers.tab.keys": "ボタンとアラーム",
   "ui2.speakers.tab.maintenance": "メンテナンス",

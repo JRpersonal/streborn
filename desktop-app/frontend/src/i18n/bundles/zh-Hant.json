@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "{{name}} 的設定",
   "ui2.speakers.tab.overview": "總覽",
   "ui2.speakers.tab.sound": "聲音",
+  "ui2.speakers.tab.display": "螢幕",
   "ui2.speakers.tab.network": "網路",
   "ui2.speakers.tab.keys": "按鍵與鬧鐘",
   "ui2.speakers.tab.maintenance": "維護",

@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "{{name}} iestatījumi",
   "ui2.speakers.tab.overview": "Pārskats",
   "ui2.speakers.tab.sound": "Skaņa",
+  "ui2.speakers.tab.display": "Displejs",
   "ui2.speakers.tab.network": "Tīkls",
   "ui2.speakers.tab.keys": "Taustiņi un modinātāji",
   "ui2.speakers.tab.maintenance": "Apkope",

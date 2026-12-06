@@ -319,8 +319,8 @@ test.describe('UI 2.0 shell', () => {
         await expect(page.locator('#settingsBoxSelect')).toHaveValue(BR.deviceID);
         await expect(page.locator('#boxNameCombo #boxNameInput')).toHaveValue(BR.friendlyName);
         await expect(nav(page, 'speakers')).toHaveAttribute('aria-current', 'page');
-        // The clock lives on the speaker page's Sound tab.
-        await page.locator('#ui2SpkTab-sound').click();
+        // The clock lives on the speaker page's Display tab.
+        await page.locator('#ui2SpkTab-display').click();
         const on = page.locator('#boxClockOn');
         await expect(on).toBeVisible();
         await mock.resetCalls();

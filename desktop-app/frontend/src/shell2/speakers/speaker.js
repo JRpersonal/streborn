@@ -3,8 +3,11 @@
 // right column).
 //
 // The page is a head (the speaker's name, model and address, its state pill
-// and what it plays) and five keyboard-operable tabs: Overview, Sound,
-// Network, Keys and alarms, Maintenance.
+// and what it plays) and six keyboard-operable tabs: Overview, Sound, Display,
+// Network, Keys and alarms, Maintenance. Display is there only on a speaker
+// that has a display (routes.js speakerTabs); on one without, its sections
+// sort to Sound as in the classic layout (TAB_FALLBACK), and a link to
+// Display opens Sound.
 //
 // Which speaker: always state.settingsBox, the speaker the classic Settings
 // view loads. Opening a speaker (router, open('speaker', { host })) makes it
@@ -45,7 +48,7 @@
 // to the remote key map still land on their control.
 //
 // Where every classic section lives now (the checklist; the e2e spec
-// desktop-ui2-speakers-page.spec.mjs walks the five tabs and finds every
+// desktop-ui2-speakers-page.spec.mjs walks the six tabs and finds every
 // classic control in its tab):
 //
 //   overview     status (STR version, update, update all, USB stick, SSH
@@ -54,8 +57,13 @@
 //                address, copy, home screen how-to), name (rename), language,
 //                sources;
 //   sound        volume (volume, balance, start volume), bass, levels (centre
-//                and surround), resumeOnPower, clock, displayTrack, displayMsg,
-//                displaySplash, displayNotices, arcade, airplay, announce;
+//                and surround), resumeOnPower, battery (the Portable's charge
+//                and its low-battery chime), airplay, announce;
+//   display      clock (the clock on the display), displayTrack (the track,
+//                and the time during playback), displayMsg, displaySplash,
+//                displayNotices, arcade (the games on the display, Blockfall
+//                and the others, #1173); Jens 2026-12-06: they had hidden
+//                under Sound;
 //   network      wifi (network, switch form, stored networks, forget),
 //                region, musicLib, usServices (Pandora and iHeartRadio);
 //   keys         (above the sections: the key assignment editor, keyeditor.js,
@@ -88,7 +96,7 @@ import { state } from '../../state.js';
 import { inStereoPair, pairMemberBoxes, stereoPairsOf } from '../../groups.js';
 import { speakerTileState } from '../../speakertile.js';
 import { chipHTML, speakerChipKinds, speakerPillKind, statusPillHTML } from '../pill.js';
-import { SPEAKER_TABS, SPEAKER_TAB_LABEL_KEYS, normalizeTab } from './routes.js';
+import { SPEAKER_TABS, SPEAKER_TAB_LABEL_KEYS, TAB_FALLBACK, normalizeTab, speakerTabs, tabIn } from './routes.js';
 import { tabIndexFor } from '../../tabrow.js';
 import { connectBusy, listStateNow, noSpeakersState } from '../state.js';
 import { attentionCardHTML, attentionItems, attentionSig, runAttentionAction } from '../attention.js';
@@ -101,6 +109,9 @@ const panelId = (tab) => `ui2SpkPanel-${tab}`;
 // SPEAKER_SECTIONS: every section of the classic Speaker settings (its
 // data-ui2-sec key) and the tab it lives on, in the order the tab shows them.
 // netSummary and hwKeys are the page's own cards (arrangeSpeakerSections).
+// What stays on Sound is what you hear: battery's one switch is the
+// low-battery chime (its charge line comes with it), AirPlay optimisation is
+// about the AirPlay stream, and announce speaks a text.
 export const SPEAKER_SECTIONS = Object.freeze([
   ['status', 'overview'],
   ['speakerInfo', 'overview'],
@@ -113,15 +124,15 @@ export const SPEAKER_SECTIONS = Object.freeze([
   ['bass', 'sound'],
   ['levels', 'sound'],
   ['resumeOnPower', 'sound'],
-  ['clock', 'sound'],
-  ['displayTrack', 'sound'],
-  ['displayMsg', 'sound'],
-  ['displaySplash', 'sound'],
-  ['displayNotices', 'sound'],
   ['battery', 'sound'],
-  ['arcade', 'sound'],
   ['airplay', 'sound'],
   ['announce', 'sound'],
+  ['clock', 'display'],
+  ['displayTrack', 'display'],
+  ['displayMsg', 'display'],
+  ['displaySplash', 'display'],
+  ['displayNotices', 'display'],
+  ['arcade', 'display'],
   ['wifi', 'network'],
   ['region', 'network'],
   ['musicLib', 'network'],
@@ -147,11 +158,16 @@ export const PAGE_SECTIONS = Object.freeze(['netSummary', 'hwKeys']);
 // (arrangeSpeakerSections), in the order SPEAKER_SECTIONS lists them.
 export const ABOUT_SECTIONS = Object.freeze(['status', 'speakerInfo', 'netSummary']);
 
-// sectionTab is the tab a section key lives on. A section nobody mapped yet
-// (added to the classic view later) shows on Overview rather than nowhere.
-export function sectionTab(key) {
+// sectionTab is the tab a section key lives on when the speaker offers tabs
+// (speakerTabs; all six by default). A section nobody mapped yet (added to
+// the classic view later) shows on Overview rather than nowhere, and a
+// section of a tab the speaker does not have goes to that tab's fallback
+// (TAB_FALLBACK: Display to Sound).
+export function sectionTab(key, tabs = SPEAKER_TABS) {
   const hit = SPEAKER_SECTIONS.find(([k]) => k === key);
-  return hit ? hit[1] : 'overview';
+  const tab = hit ? hit[1] : 'overview';
+  if (tabs.includes(tab)) return tab;
+  return TAB_FALLBACK[tab] && tabs.includes(TAB_FALLBACK[tab]) ? TAB_FALLBACK[tab] : 'overview';
 }
 
 // speakerHead is what the head of the page says about a speaker: its name,
@@ -240,13 +256,15 @@ export function networkSummaryHTML(nv) {
 }
 
 // speakerFrameHTML is the frame built once: the head, the tab row and the
-// five panels, the first tab selected.
-export function speakerFrameHTML(tab = SPEAKER_TABS[0]) {
-  const on = normalizeTab(tab);
+// six panels, the first tab selected. offered is the tabs the speaker has
+// (speakerTabs); the others are in the row but hidden (applyTabs keeps that
+// up to date when the page moves to another speaker).
+export function speakerFrameHTML(tab = SPEAKER_TABS[0], offered = SPEAKER_TABS) {
+  const on = tabIn(tab, offered);
   const tabs = SPEAKER_TABS.map((k) => {
     const sel = k === on;
     return `<button type="button" role="tab" class="sps-tab" id="${tabId(k)}" data-tab="${k}"`
-      + ` aria-controls="${panelId(k)}" aria-selected="${sel}" tabindex="${sel ? 0 : -1}">`
+      + ` aria-controls="${panelId(k)}" aria-selected="${sel}" tabindex="${sel ? 0 : -1}"${offered.includes(k) ? '' : ' hidden'}>`
       + `${escapeHtml(t(SPEAKER_TAB_LABEL_KEYS[k]))}</button>`;
   }).join('');
   // Overview opens with two slots of phase 5, above the settings body:
@@ -294,13 +312,19 @@ export function tabsLabel(head) {
 }
 
 let frameRoot = null;
-// The five panels. Built with the frame, then carried into #view-settings
+// The six panels. Built with the frame, then carried into #view-settings
 // (placeSettingsBody), so the open tab's settings sit in the view they belong
 // to: the tab row in the area head names them (aria-controls), the view shows
 // them, and everything that looks for a setting inside #view-settings still
 // finds it.
 let panelsEl = null;
 let activeTab = SPEAKER_TABS[0];
+// The tab last asked for (a click, a link, the tab kept while the sidebar
+// moves the page): open whenever the speaker has it, so Display comes back on
+// a speaker with a display after one without it showed Sound.
+let wantedTab = SPEAKER_TABS[0];
+// The tabs the speaker on the page has (speakerTabs).
+let offeredTabs = SPEAKER_TABS;
 let onTab = null;
 let openFn = null;
 let hasHead = false;
@@ -326,9 +350,11 @@ export function speakerPanel(tab) {
 }
 
 // selectSpeakerTab shows one tab's panel, gives that tab the Tab stop and
-// carries the settings body into it.
+// carries the settings body into it. A tab the speaker does not have opens
+// its fallback (tabIn: Display on a speaker without a display opens Sound).
 export function selectSpeakerTab(tab, { focus = false } = {}) {
-  const next = normalizeTab(tab);
+  wantedTab = normalizeTab(tab);
+  const next = tabIn(wantedTab, offeredTabs);
   // Coming to Keys and alarms: the editor reads the keys again, they may have
   // changed on Radio, on the speaker or on a phone meanwhile.
   if (next === 'keys' && activeTab !== 'keys') keyEditorEntry = true;
@@ -344,6 +370,15 @@ export function selectSpeakerTab(tab, { focus = false } = {}) {
   if (panelsEl) panelsEl.querySelectorAll('.sps-panel').forEach((p) => { p.hidden = !hasHead || p.dataset.tab !== activeTab; });
   placeSettingsBody();
   paintKeyEditorSlot();
+}
+
+// applyTabs shows the tabs box has and hides the others (speakerTabs); the
+// open tab is picked again by the next selectSpeakerTab. A hidden tab is out
+// of the accessibility tree and of the arrow keys (wireFrame).
+function applyTabs(box) {
+  offeredTabs = speakerTabs(box);
+  if (!frameRoot) return;
+  frameRoot.querySelectorAll('.sps-tab').forEach((b) => { b.hidden = !offeredTabs.includes(b.dataset.tab); });
 }
 
 // paintKeyEditorSlot draws the key assignment editor while Keys and alarms is
@@ -397,8 +432,8 @@ export function bodyUnsorted(body) {
   return [...body.querySelectorAll('.settings-section')].some((el) => !el.closest('.sps-sec'));
 }
 
-// arrangeSpeakerSections sorts a freshly rendered settings body into the five
-// tabs. Called by renderBoxSettings after its handlers are on; a no-op without
+// arrangeSpeakerSections sorts a freshly rendered settings body into the six
+// tabs, the sections of a tab the speaker does not have into its fallback. Called by renderBoxSettings after its handlers are on; a no-op without
 // the shell. ctx is the render's ctx ({ box, nv, ... }), kept also without the
 // shell so a late mount can sort the body it finds (placeSettingsBody).
 export function arrangeSpeakerSections(ctx = {}) {
@@ -457,13 +492,14 @@ export function arrangeSpeakerSections(ctx = {}) {
     w.dataset.ui2Tab = tab;
     wraps[tab] = w;
   }
-  for (const [key, tab] of SPEAKER_SECTIONS) {
+  const tabs = speakerTabs(ctx.box);
+  for (const [key] of SPEAKER_SECTIONS) {
     const el = body.querySelector(`[data-ui2-sec="${key}"]`);
-    if (el) wraps[tab].appendChild(el);
+    if (el) wraps[sectionTab(key, tabs)].appendChild(el);
   }
   // A section without a place yet still shows, on Overview.
   body.querySelectorAll('.settings-section').forEach((el) => {
-    if (!el.closest('.sps-sec')) wraps[sectionTab(el.dataset.ui2Sec)].appendChild(el);
+    if (!el.closest('.sps-sec')) wraps[sectionTab(el.dataset.ui2Sec, tabs)].appendChild(el);
   });
   // Overview: what there is to know about the speaker is one card, "About
   // this speaker" (its software and update state, its model and firmware, how
@@ -560,7 +596,7 @@ function wireFrame(root) {
   tabs.addEventListener('keydown', (e) => {
     const b = e.target.closest('.sps-tab');
     if (!b) return;
-    const list = [...tabs.querySelectorAll('.sps-tab')];
+    const list = [...tabs.querySelectorAll('.sps-tab:not([hidden])')];
     const rtl = getComputedStyle(tabs).direction === 'rtl';
     const next = tabIndexFor(e.key, list.indexOf(b), list.length, rtl);
     if (next < 0) return;
@@ -599,7 +635,7 @@ export function renderSpeakerPage(root, ctx = {}) {
       if (body && view && panelsEl.contains(body)) view.appendChild(body);
       panelsEl.remove();
     }
-    root.innerHTML = speakerFrameHTML(ctx.tab || activeTab);
+    root.innerHTML = speakerFrameHTML(ctx.tab || wantedTab, speakerTabs(ctx.box));
     frameRoot = root;
     panelsEl = root.querySelector('#ui2SpkPanels');
     lastState = '';
@@ -611,6 +647,7 @@ export function renderSpeakerPage(root, ctx = {}) {
   }
   const head = speakerHead(ctx.box, ctx.label);
   hasHead = !!head;
+  applyTabs(ctx.box);
   keyEditorCtx = head ? { box: ctx.box, name: head.name, deps: ctx.keyEditor || null } : null;
   if (ctx.entry) keyEditorEntry = true;
   const name = root.querySelector('#ui2SpkPageName');
@@ -651,7 +688,7 @@ export function renderSpeakerPage(root, ctx = {}) {
     tabs.hidden = !head;
     if (head) tabs.setAttribute('aria-label', tabsLabel(head));
   }
-  selectSpeakerTab(ctx.tab || activeTab);
+  selectSpeakerTab(ctx.tab || wantedTab);
 }
 
 // paintPageState is the page without a speaker (phase 5): no speaker on the

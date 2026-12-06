@@ -2519,6 +2519,7 @@
   "ui2.speakers.tabsLabel": "{{name}} ayarları",
   "ui2.speakers.tab.overview": "Genel bakış",
   "ui2.speakers.tab.sound": "Ses",
+  "ui2.speakers.tab.display": "Ekran",
   "ui2.speakers.tab.network": "Ağ",
   "ui2.speakers.tab.keys": "Tuşlar ve alarmlar",
   "ui2.speakers.tab.maintenance": "Bakım",

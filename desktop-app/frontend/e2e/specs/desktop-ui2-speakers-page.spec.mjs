@@ -1,5 +1,5 @@
 // The UI 2.0 page for one speaker (#1287, phase 3; shell2/speakers/speaker.js):
-// the five tabs hold the classic Speaker settings, every control of it in a
+// the six tabs hold the classic Speaker settings, every control of it in a
 // fixed tab (rule 4, "nothing disappears"), the confirmations name the
 // speaker (rule 1), a speaker that does not answer explains itself in the
 // open tab (rule 3), and the classic layout is unchanged.
@@ -25,7 +25,7 @@ const NURSERY = ROSTER.nursery;
 const TL = ROSTER.terraceLeft;
 const TR = ROSTER.terraceRight;
 
-const TAB_NAME = { overview: 'Overview', sound: 'Sound', network: 'Network', keys: 'Keys and alarms', maintenance: 'Maintenance' };
+const TAB_NAME = { overview: 'Overview', sound: 'Sound', display: 'Display', network: 'Network', keys: 'Keys and alarms', maintenance: 'Maintenance' };
 
 // tab -> { shown: always on screen on that tab, placed: rendered in some
 // state only, or folded inside an expert section }
@@ -38,11 +38,16 @@ const CONTROLS = {
   sound: {
     shown: ['#boxVolume', '#boxBass', '#boxBassReset', '#resumeOnPowerOn', '#resumeOnPowerOff'],
     placed: ['#boxStartVolMark', '#boxStartVolOn', '#boxBalanceSlider', '#boxBalanceCentre', '#boxLevelCentre', '#boxLevelSurround',
-      '#boxClockFormat', '#boxClockOn', '#boxClockOff', '#displayTrackOn', '#displayTrackOff',
-      '#displayTrackModeArtist', '#displayTrackModeTitle', '#displayTrackModeBoth', '#displayClockOn', '#displayClockOff',
-      '#displayMsgOn', '#displayMsgOff', '#displaySplashOn', '#displaySplashOff', '#displayNoticesOn', '#displayNoticesOff',
-      '#arcadeOpenThread', '#airplayOptOn', '#airplayOptOff',
+      '#batteryToneOn', '#batteryToneOff', '#airplayOptOn', '#airplayOptOff',
       '#announceText', '#announceLang', '#announceTranslate', '#announceSend', '#announceVolume', '#announceCopy'],
+  },
+  // What the speaker's own display shows (Jens, 2026-12-06: it had hidden
+  // under Sound). The Living Room is a SoundTouch 20, which has a display.
+  display: {
+    shown: ['#boxClockOn', '#boxClockOff', '#boxClockFormat', '#displayTrackOn', '#displayTrackOff'],
+    placed: ['#displayTrackModeArtist', '#displayTrackModeTitle', '#displayTrackModeBoth', '#displayClockOn', '#displayClockOff',
+      '#displayMsgOn', '#displayMsgOff', '#displaySplashOn', '#displaySplashOff', '#displayNoticesOn', '#displayNoticesOff',
+      '#arcadeOpenThread'],
   },
   network: {
     shown: ['#wlanSwitchToggle', '#appRegionSelect', '#appRegionSave', '#wlanStoredList', '#musicLibList'],
@@ -92,7 +97,7 @@ test.describe('UI 2.0 one speaker page', () => {
   test('1. every classic control has its tab, and each tab shows only its own', async ({ app }) => {
     const { page } = app;
     await openSpeaker(page, LR.host, LR.friendlyName);
-    await expect(page.locator('#ui2SpkPanels .sps-sec')).toHaveCount(5);
+    await expect(page.locator('#ui2SpkPanels .sps-sec')).toHaveCount(6);
     // Three of them sit one level down, inside the "About this speaker" card.
     await expect(page.locator('#ui2SpkPanels .sps-sec .settings-section[data-ui2-sec]')).toHaveCount(ALL_SECTIONS);
     await expect(page.locator('#ui2SpkPanels .sps-sec > .sps-about > .settings-section[data-ui2-sec]')).toHaveCount(3);
@@ -263,7 +268,7 @@ test.describe('classic Speaker settings with the phase 3 network', () => {
     await page.locator('#refreshBtn').evaluate((b) => b.click());
     await expect(page.locator('#ui2SpkTabs')).toBeVisible();
     await expect(page.locator('#settingsBody details.settings-group')).toHaveCount(0);
-    await expect(page.locator('#ui2SpkPanels .sps-sec')).toHaveCount(5);
+    await expect(page.locator('#ui2SpkPanels .sps-sec')).toHaveCount(6);
     await expect(page.getByRole('tabpanel', { name: 'Overview' }).locator('#boxNameInput')).toBeVisible();
     await expect(page.locator('#boxRebootBtn')).toBeHidden();
     await page.locator('#ui2SpkTab-maintenance').click();
