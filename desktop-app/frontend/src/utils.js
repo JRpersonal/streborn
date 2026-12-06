@@ -634,6 +634,10 @@ export function friendlyErrorText(msg) {
   if (text.includes('radio directory unreachable')) {
     return t('radio.mirrorsDown');
   }
+  // A folder card or favourite that names a preset key, played on a speaker
+  // whose key holds something else (the agent's replaySlotFolderCard). The
+  // raw sentence did not say what to do (discussion #2332).
+  if (text.includes('no longer holds this folder')) return t('library.folderKeyGone');
   // A file on the speaker's USB stick above 48 kHz (#1136): the agent's code
   // comes first in the reduced "code: message" form, its English sentence after.
   if (text.includes('library-file-hires')) return t('library.usbHiRes');

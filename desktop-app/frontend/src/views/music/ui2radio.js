@@ -28,7 +28,11 @@ import { keyLabel, keyNum } from '../../presetrows.js';
 import { state } from '../../state.js';
 import { speakerUnitName } from '../../unitname.js';
 import { $, escapeHtml, friendlyErrorText, getBoxLabel } from '../../utils.js';
-import { playVerdict, startingVerdict } from '../../shell2/feedback.js';
+import { playVerdict, startingVerdict, verdictFromPlayState } from '../../shell2/feedback.js';
+import { folderKeyFromPresets, isFolderKeyRefusal, isLibraryFav, libraryFavCard } from '../../libraryfav.js';
+import { strBoxes } from '../../boxes.js';
+import { replayLibraryCard } from '../recent.js';
+import { nowPlayingSig, waitForPlayState } from '../library.js';
 import { claimPlay, onPlayClaim, ownsPlay, playLine, playLineOutdated, playLinesToDrop } from '../../shell2/playclaim.js';
 import { closeKeyCopyReview, keyCopyReviewSource } from '../../shell2/keycopyreview.js';
 import { isFav, loadFavStore, moveFavoriteTo, toggleFav } from './favorites.js';
@@ -674,6 +678,7 @@ async function playRow(s) {
   const box = state.currentBox;
   const speaker = speakerName();
   if (isPandoraFav(s)) { playPandoraFavRow(s, key, box, speaker); return; }
+  if (isLibraryFav(s)) { playLibraryFavRow(s, key, box, speaker); return; }
   const url = s.url_resolved || s.url;
   const host = box ? box.host : '';
   const what = { url, name: s.name };
@@ -725,6 +730,56 @@ async function playPandoraFavRow(s, key, box, speaker) {
   const verdict = playLine(playVerdict(speaker, false), host, what);
   if (box) verdict.pending = { host: box.host, url: '', name: s.name, speaker };
   setStatus(key, verdict);
+}
+
+// playLibraryFavRow starts a music-library favourite the way its
+// Recently-played card does (#1605): a folder or playlist as the whole queue,
+// a track with its format and length. The preview played it as a radio
+// station instead: a playlist played its first track only, the speaker filed
+// it under Radio, and the stream proxy carried a finite file (discussion
+// #2332). A folder starred from a key that the selected speaker's key does not
+// hold is started from the folder that key was saved from, when a speaker's
+// key list names it; otherwise the row says why it did not play.
+async function playLibraryFavRow(s, key, box, speaker) {
+  const host = box ? box.host : '';
+  const what = { url: s.url_resolved || s.url || '', name: s.name };
+  const owner = rowOwner(key);
+  setStatus(key, playLine(startingVerdict(speaker), host, what));
+  claimPlay(host, owner);
+  const before = box ? await nowPlayingSig(box) : '';
+  const replay = async (card) => {
+    let refused = null;
+    const quiet = { ...card, ui2Quiet: true, ui2OnError: (err) => { refused = err; } };
+    try { await replayLibraryCard(quiet, box); } catch (err) { refused = err; }
+    return refused;
+  };
+  const card = libraryFavCard(s);
+  let refused = await replay(card);
+  if (refused && isFolderKeyRefusal(refused)) {
+    const folderKey = folderKeyFromPresets(card.cardKey, s.name, await speakerKeyLists(box));
+    if (folderKey) refused = await replay({ ...card, cardKey: folderKey });
+  }
+  // Another row took the speaker over meanwhile: its line is the one.
+  if (!ownsPlay(host, owner)) return;
+  if (refused) {
+    const reason = friendlyErrorText(String(refused && refused.message ? refused.message : refused));
+    setStatus(key, { kind: 'error', text: t('ui2.radio.playFailed', { speaker, reason }) });
+    return;
+  }
+  if (!box) { setStatus(key, null); return; }
+  const verdict = await waitForPlayState(box, Date.now() + 26000, { before, url: what.url, name: s.name || '' });
+  if (!ownsPlay(host, owner)) return;
+  setStatus(key, playLine(verdictFromPlayState(speaker, verdict), host, what));
+}
+
+// speakerKeyLists reads the key lists of the speakers running STR, the
+// selected one first: the folder a key was saved from may sit on any of them.
+// A speaker that does not answer is left out.
+async function speakerKeyLists(box) {
+  const boxes = strBoxes(state.boxes).filter((b) => b && !b.offline);
+  boxes.sort((a, b) => (a.host === (box && box.host) ? -1 : 0) - (b.host === (box && box.host) ? -1 : 0));
+  const lists = await Promise.all(boxes.map((b) => GetPresets(b.host, b.port).catch(() => [])));
+  return lists.filter(Array.isArray);
 }
 
 function favRow(s, btn) {
