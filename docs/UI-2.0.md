@@ -347,6 +347,27 @@ releases later.
   after the read-back, "already on key 2" with "Move it to key N" right
   there instead of a dialog, and a refusal in plain words
   (`shell2/speakers/keyeditor.js`).
+- **A key's webhook in the key editor** (6 December 2026). Next to Radio,
+  Library and Spotify the key editor has a fourth tab, Webhook: the web
+  request a key sends when it is pressed, for example to Home Assistant
+  (Jens asked why it lived only in the expert section). For keys 1 to 6,
+  the ones the agent's webhook document knows (a key pressed twice says so
+  and has no form): on or off, the address, GET or POST, the body (by default
+  `{"key":"preset3","speaker":"<device id>"}`, the same the Home Assistant
+  integration sends), in addition to the key's music or instead of it (the
+  remote key map's words), Test (the speaker sends it once) and Save. A save
+  reads the whole document fresh, changes this key's entry and writes it back,
+  so the other keys, the thumbs entry and what an integration put there stay;
+  done only when the read-back shows the entry. A key that sends a request
+  says "Webhook" on its tile. A Wake-on-LAN or UDP entry, and the keys that
+  are no preset key (AUX, Power, Back, Forward, Play/Pause, the thumbs), stay
+  in the remote key map below, which the tab links to; the map links back
+  with "Open in the key editor". The map's own save now writes only the
+  entries changed in its form into a fresh read too (`mergeWebhookEdits`),
+  so it no longer undoes a save made in the editor or by Home Assistant
+  meanwhile. The classic layout has no key editor and keeps the map as it
+  was (`shell2/speakers/keywebhook.js`; screenshots
+  `docs/screenshots/ui2-key-webhook-{light,dark}.png`).
 - **Finding a speaker in the sidebar** (15 November 2026). Once the list has
   more than ten rows (ten fit the default window whole), a search field
   sits above it. It narrows the other

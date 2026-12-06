@@ -10,7 +10,7 @@ import { INFO_ICON, POWER_ICON_PATHS } from '../../glyphs.js';
 import { boxPresetRows, keyLabel, keyNum, rowSlots } from '../../presetrows.js';
 // Group keys (#863): the thumbs keys that carry a saved group are marked on
 // the remote key map; the document itself is edited on the Multi-Room tab.
-import { normalizeDoc, webhookPresent, keyMapTarget, validWolMac } from '../../groupkeys.js';
+import { normalizeDoc, webhookPresent, keyMapTarget, validWolMac, mergeWebhookEdits, WEBHOOKS_SAVED_EVENT } from '../../groupkeys.js';
 import { normalizeKeyActions, sleepOn, snoozeOn, bassOn, isBassAction, actionOn, withAction, sleepBlockedBy, SLEEP_KEY_IDS, KEY_ACTION_KEY_IDS, playModeOn, isPlayModeAction, sleepMinutesOf, isSleepAction, SLEEP_FIXED, ACTION_SHUFFLE } from '../../keyactions.js';
 import {
   SetPreset,
@@ -113,6 +113,22 @@ export function openWebhookKeyMap(box) {
   state.settingsBox = box;
   pendingKeyMapOpen = true;
   deps.switchView('settings');
+}
+
+// The key editor of the UI 2.0 preview edits the same webhook document as the
+// remote key map (keys 1 to 6). Each save says so on the window
+// (WEBHOOKS_SAVED_EVENT); webhooksElsewhere is the key map's answer for the
+// speaker it shows now, replaced on every render.
+let webhooksElsewhere = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener(WEBHOOKS_SAVED_EVENT, (e) => {
+    if (typeof webhooksElsewhere === 'function') webhooksElsewhere(e.detail);
+  });
+}
+function announceWebhooks(box, cfg) {
+  try {
+    window.dispatchEvent(new CustomEvent(WEBHOOKS_SAVED_EVENT, { detail: { host: box.host, port: box.port, cfg: JSON.parse(JSON.stringify(cfg)), from: 'keymap' } }));
+  } catch { /* nobody listens */ }
 }
 
 export function renderAdvancedSections() {
@@ -487,6 +503,12 @@ export function wireAdvancedSections(ctx) {
     // would wipe the other keys). buttons keys: preset1..preset6, aux, power,
     // and the trace keys thumbsUp, thumbsDown, prev, next, playPause.
     let cfg = { thumb: {}, buttons: {} };
+    // The document as the speaker last answered it. A save writes only the
+    // entries the form changed against it into a fresh read
+    // (mergeWebhookEdits), so a key the user never touched here keeps what
+    // the key editor or Home Assistant saved on it meanwhile.
+    let base = { thumb: {}, buttons: {} };
+    const copy = (v) => JSON.parse(JSON.stringify(v || {}));
     // The thumbs keys that carry a saved group on THIS speaker (#863), key id
     // -> template name. A bound key is drawn with the "G" marker and its mode
     // note says the group wins over the webhook.
@@ -726,6 +748,7 @@ export function wireAdvancedSections(ctx) {
       const [w, g, ka] = await Promise.allSettled([GetWebhooks(box.host, box.port), GetGroupKeys(box.host, box.port), GetKeyActions(box.host, box.port)]);
       const wv = w.status === 'fulfilled' ? w.value : null;
       cfg = { thumb: (wv && wv.thumb) || {}, buttons: (wv && wv.buttons) || {} };
+      base = copy(cfg);
       gkBindings = normalizeDoc(g.status === 'fulfilled' ? g.value : null).bindings;
       // An agent that predates the sleep-timer key answers its index page or
       // a 404: the switch then asks for an update instead of failing on save.
@@ -758,10 +781,25 @@ export function wireAdvancedSections(ctx) {
       }
       captureInto(tg);
       try {
-        await SaveWebhookConfig(box.host, box.port, cfg);
+        let fresh = null;
+        try { fresh = await GetWebhooks(box.host, box.port); } catch { fresh = null; }
+        const doc = fresh ? mergeWebhookEdits(fresh, base, cfg) : cfg;
+        await SaveWebhookConfig(box.host, box.port, doc);
+        cfg = { ...doc, thumb: doc.thumb || {}, buttons: doc.buttons || {} };
+        base = copy(cfg);
         paintRemote(tg);
         reportDone(whSave, t('settingsView.webhookSavedToast'));
+        announceWebhooks(box, cfg);
       } catch (e) { reportError(whSave, e); }
+    };
+    // A save in the key editor (UI 2.0): its entries come in, the ones the
+    // user changed here and did not save yet stay as typed.
+    webhooksElsewhere = (d) => {
+      if (!d || d.from === 'keymap' || d.host !== box.host || !d.cfg || !document.body.contains(whTarget)) return;
+      captureInto(prevTarget);
+      cfg = mergeWebhookEdits(d.cfg, base, cfg);
+      base = copy(d.cfg);
+      loadInto(prevTarget);
     };
     whTest.onclick = async () => {
       // Build the action by type and fire it once, the same for http/udp/wol.
