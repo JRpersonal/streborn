@@ -89,6 +89,7 @@ describe('symbols a Debian desktop has no font for (#1948)', () => {
 
   it('keeps the preview drawing its own transport and power glyphs', () => {
     const css = readFileSync(join(SRC, 'shell2', 'shell2.css'), 'utf8');
-    expect(css).toContain('html.ui2 .ui2-player .controls :is(#pauseBtn, #stopBtn, #powerBtn) > svg { display: none; }');
+    expect(css).toContain('html.ui2 .ui2-player .controls :is(#pauseBtn, #stopBtn) > svg { display: none; }');
+    expect(css).toContain('html.ui2 .ui2-player-power #powerBtn > svg { display: none; }');
   });
 });

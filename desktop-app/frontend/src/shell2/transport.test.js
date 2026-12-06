@@ -71,7 +71,13 @@ describe('UI 2.0 transport buttons', () => {
     // display or visibility.
     expect(rule('html.ui2 .ui2-player .controls :is(#pauseBtn, #stopBtn)')).toContain('font-size: 0');
     expect(css).toMatch(/#pauseBtn\[data-ui2-glyph="play"\]::before/);
-    // Power stays in the transport (#1796) and is lit while the speaker is on.
-    expect(rule('html.ui2 .ui2-player .controls #powerBtn.on')).toContain('var(--u-accent)');
+    // Power is no transport control: it sits apart, at the right end of the
+    // bar (2026-12-06), smaller than Stop and quiet until the speaker is on.
+    expect(css).not.toContain('.controls #powerBtn');
+    const power = rule('html.ui2 .ui2-player-power #powerBtn');
+    expect(power).toContain('width: var(--u-target)');
+    expect(power).toContain('color: var(--u-muted)');
+    expect(power).toContain('font-size: 0');
+    expect(rule('html.ui2 .ui2-player-power #powerBtn.on')).toContain('var(--u-accent)');
   });
 });

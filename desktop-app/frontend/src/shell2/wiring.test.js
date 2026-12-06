@@ -139,7 +139,7 @@ describe('UI 2.0 hooks in the app', () => {
   it('hides the player volume and transport where nothing keeps them in sync', () => {
     const sync = srcOf('syncShellPlayer');
     expect(sync).toContain('playerOnScreen(');
-    expect(sync).toContain("'.ui2-player-transport, .ui2-player-more, .ui2-player-volume, .ui2-player-groupvol', live");
+    expect(sync).toContain("'.ui2-player-transport, .ui2-player-more, .ui2-player-volume, .ui2-player-groupvol, .ui2-player-power', live");
     // Levels and the grouped look follow live AND grouped, set in one place.
     expect(sync).toContain('applyPlayerGroup();');
     expect(srcOf('syncShellGroupPanel')).toContain('applyPlayerGroup();');

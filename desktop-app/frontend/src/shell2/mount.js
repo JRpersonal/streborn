@@ -142,6 +142,7 @@ function collect(frame) {
     fNowLine: q('#ui2NowLine'),
     fTransport: q('.ui2-player-transport'),
     fVolume: q('.ui2-player-volume'),
+    fPower: q('.ui2-player-power'),
     fMoreBody: q('#ui2MoreBody'),
     fLevelsBody: q('#ui2LevelsBody'),
     fSpeakers: q('#ui2SpkLists'),
@@ -225,13 +226,14 @@ export function mountShell2(d) {
     move(n.volume, n.fVolume);
     move(n.queueControls, n.fMoreBody);
     move(n.sourceButtons, n.fMoreBody);
-    // Power sits in the transport, right after Stop (#1796): switching the
-    // speaker off is a basic function with its own key on the speaker and the
-    // remote, not something to look for under More. It is the classic input
-    // row's own toggle (sources.js), so its state, its hold while the speaker
-    // wakes and its call are the same; queue, inputs and the volume have left
-    // the row by now, so it lands right after Stop.
-    move(n.power, n.controls);
+    // Power is a basic function with its own key on the speaker and the
+    // remote, so it is on the bar and not under More (#1796), but it is no
+    // music control: it sits apart from Play and Stop, a small quiet button at
+    // the right end after the volume, where it is neither mistaken for one nor
+    // hit by accident (Jens, 2026-12-06). It is the classic input row's own
+    // toggle (sources.js), so its state, its hold while the speaker wakes and
+    // its call are the same.
+    move(n.power, n.fPower);
     move(n.groupControl, n.fLevelsBody);
     move(n.a11y, n.fAppSettings);
     move(n.locale, n.fAppSettings);
@@ -407,8 +409,9 @@ function wireStatesEnv(frame) {
   wireGoSource(frame);
   const transport = frame.querySelector('.ui2-player-transport');
   const more = frame.querySelector('#ui2MoreBody');
+  const power = frame.querySelector('.ui2-player-power');
   // A new press clears the last failure; its own result writes a new one.
-  for (const el of [transport, more]) {
+  for (const el of [transport, more, power]) {
     if (el) el.addEventListener('click', () => setPlayerStatus(''), true);
   }
   ensureSpeakerLive(frame);
@@ -1179,7 +1182,7 @@ export function syncShellPlayer(hasBox = !!state.currentBox) {
     el.inert = !on;
   });
   show('.ui2-player-now', !!hasBox);
-  show('.ui2-player-transport, .ui2-player-more, .ui2-player-volume, .ui2-player-groupvol', live);
+  show('.ui2-player-transport, .ui2-player-more, .ui2-player-volume, .ui2-player-groupvol, .ui2-player-power', live);
   const empty = player.querySelector('.ui2-player-empty');
   if (empty) {
     empty.hidden = !!hasBox && !offline;

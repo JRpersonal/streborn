@@ -1244,24 +1244,8 @@ html.ui2 .ui2-player .controls #pauseBtn::before {
 html.ui2 .ui2-player .controls #pauseBtn[data-ui2-glyph="play"]::before {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 4v16l13-8z'/%3E%3C/svg%3E");
 }
-/* Power in the transport (#1796): the input row's toggle, one of the quiet
-   round controls. While the speaker is on it is lit: the accent for its glyph
-   and a ring, so on and off differ by more than a colour (aria-pressed says
-   it to a screen reader). */
-html.ui2 .ui2-player .controls #powerBtn { font-size: 0; }
 /* The classic layout's inline icons (glyphs.js); the preview draws its own. */
-html.ui2 .ui2-player .controls :is(#pauseBtn, #stopBtn, #powerBtn) > svg { display: none; }
-html.ui2 .ui2-player .controls #powerBtn::before {
-  content: '';
-  width: 20px;
-  height: 20px;
-  background: currentcolor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 3v9'/%3E%3Cpath d='M6.3 6.8a8 8 0 1 0 11.4 0'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-html.ui2 .ui2-player .controls #powerBtn.on {
-  border-color: var(--u-accent);
-  color: var(--u-accent);
-}
+html.ui2 .ui2-player .controls :is(#pauseBtn, #stopBtn) > svg { display: none; }
 /* A press on its way to the speaker: by colour and cursor, never by opacity. */
 html.ui2 .ui2-player .controls > .btn:disabled { color: var(--u-muted); cursor: progress; }
 html.ui2 .ui2-player .controls #pauseBtn:disabled { background: var(--u-muted); color: var(--u-bg); }
@@ -1316,6 +1300,60 @@ html.ui2 .ui2-player .volume-control button.vol-mute[aria-pressed="true"]::befor
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z' fill='black'/%3E%3Cpath d='M16 9l6 6M22 9l-6 6'/%3E%3C/svg%3E");
 }
 html.ui2 .ui2-player .volume-control button.vol-mute[aria-pressed="true"] { color: var(--u-accent); }
+/* Power sits apart from the music (Jens, 2026-12-06): at the right end of
+   the bar, after the volume and past a hairline, a small quiet round icon
+   button in the look of More, so it is neither taken for a transport control
+   nor hit on the way to Stop. It is the input row's toggle, moved (#1796);
+   its words stay its name and tooltip. Off it is a muted glyph; on, the
+   glyph takes the accent and the button a tinted disc, so on and off differ
+   by more than a colour (aria-pressed says it to a screen reader). */
+html.ui2 .ui2-player-power {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--u-space-2);
+}
+html.ui2 .ui2-player-power::before {
+  content: '';
+  width: 1px;
+  height: 24px;
+  background: var(--u-hairline);
+}
+html.ui2 .ui2-player-power #powerBtn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--u-target);
+  height: var(--u-target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--u-muted);
+  font-size: 0;
+  line-height: 1;
+}
+/* The classic layout's inline icon (glyphs.js); the preview draws its own. */
+html.ui2 .ui2-player-power #powerBtn > svg { display: none; }
+html.ui2 .ui2-player-power #powerBtn::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: currentcolor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 3v9'/%3E%3Cpath d='M6.3 6.8a8 8 0 1 0 11.4 0'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+html.ui2 .ui2-player-power #powerBtn:hover { background: var(--u-raised); color: var(--u-text); }
+html.ui2 .ui2-player-power #powerBtn.on {
+  background: color-mix(in srgb, var(--u-accent) 16%, transparent);
+  color: var(--u-accent);
+}
+html.ui2 .ui2-player-power #powerBtn.on:hover { background: color-mix(in srgb, var(--u-accent) 24%, transparent); }
+/* A press on its way to the speaker: by colour and cursor, never by opacity. */
+html.ui2 .ui2-player-power #powerBtn:disabled { color: var(--u-muted); cursor: progress; }
+html.ui2.a11y-contrast .ui2-player-power #powerBtn { border-color: var(--u-border); color: var(--u-text); }
+html.ui2.a11y-contrast .ui2-player-power #powerBtn.on { border-color: var(--u-accent); color: var(--u-accent); }
 html.ui2 .ui2-levels-btn {
   flex: 0 1 auto;
   flex-direction: column;
@@ -1416,7 +1454,9 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
 @container (width < 1000px) {
   html.ui2 .ui2-player { grid-template-columns: minmax(0, 1fr) auto auto; }
   html.ui2 .ui2-player-side { display: contents; }
-  html.ui2 .ui2-player-sound { grid-column: 1 / -1; }
+  html.ui2 .ui2-player-sound { grid-column: 1 / -2; }
+  /* Power ends the volume row, under More. */
+  html.ui2 .ui2-player-power { grid-column: -2 / -1; justify-self: end; }
   html.ui2 :is(.ui2-player-volume, .ui2-player-groupvol),
   html.ui2 .ui2-player .volume-control { flex: 1 1 auto; }
   html.ui2 .ui2-player.is-grouped .ui2-player-volume { flex: 0 0 auto; }

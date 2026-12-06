@@ -433,7 +433,7 @@ test.describe('UI 2.0 shell', () => {
       await openView(page, 'setup');
       await expect(player).toBeVisible();
       await expect(player.locator('.ui2-player-now')).toBeVisible();
-      for (const sel of ['.ui2-player-transport', '.ui2-player-volume', '.ui2-player-groupvol', '.ui2-player-more']) {
+      for (const sel of ['.ui2-player-transport', '.ui2-player-volume', '.ui2-player-groupvol', '.ui2-player-more', '.ui2-player-power']) {
         const el = player.locator(sel);
         await expect(el, sel).toBeHidden();
         await expect(el, sel).toHaveAttribute('hidden', '');
@@ -444,12 +444,15 @@ test.describe('UI 2.0 shell', () => {
     });
 
     // #1796: switching off is a basic function with its own key on the
-    // speaker and the remote, so Power sits next to Pause and Stop and no
-    // longer under More. It is the input row's toggle, moved: same call.
-    test('16b. Power sits in the transport right after Stop and switches the speaker', async ({ app, mock }) => {
+    // speaker and the remote, so Power is on the bar and not under More. It is
+    // no music control, though: it sits apart from Pause and Stop, at the right
+    // end after the volume (2026-12-06). It is the input row's toggle, moved:
+    // same call.
+    test('16b. Power sits apart from the transport, after the volume, and switches the speaker', async ({ app, mock }) => {
       const { page } = app;
-      const power = page.locator('#ui2Player .ui2-player-transport #stopBtn + #powerBtn');
+      const power = page.locator('#ui2Player .ui2-player-side .ui2-player-power > #powerBtn');
       await expect(power).toBeVisible();
+      await expect(page.locator('#ui2Player .ui2-player-transport #powerBtn')).toHaveCount(0);
       await expect(power).toHaveAttribute('aria-label', en('controls.powerTitle'));
       await expect(power).toHaveAttribute('title', en('controls.powerTitle'));
       await expect(page.locator('#ui2MoreBody #powerBtn')).toHaveCount(0);
@@ -474,7 +477,7 @@ test.describe('UI 2.0 shell', () => {
         // (the fixture fails the test on one).
         await settle(page, 9_000);
         await expect(player.locator('.ui2-player-empty')).toBeVisible();
-        for (const sel of ['.ui2-player-now', '.ui2-player-transport', '.ui2-player-volume', '.ui2-player-groupvol', '.ui2-player-more', '.ui2-player-levels']) {
+        for (const sel of ['.ui2-player-now', '.ui2-player-transport', '.ui2-player-volume', '.ui2-player-groupvol', '.ui2-player-more', '.ui2-player-levels', '.ui2-player-power']) {
           await expect(player.locator(sel), sel).toBeHidden();
         }
         await expect(page.locator('#ui2SpkLists .ui2-spk-row')).toHaveCount(0);
