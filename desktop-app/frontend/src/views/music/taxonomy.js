@@ -7,6 +7,7 @@ import { canonGenre, GENRE_BY_COUNTRY, GENRE_CORE, titleWords, translateGenre } 
 import { state } from '../../state.js';
 import { $, escapeAttr, escapeHtml, formatNumber } from '../../utils.js';
 import { doRefilter, updateFilterIndicators } from './search.js';
+import { syncFilterButton } from './filterpanel.js';
 
 // LOCALE_TO_RADIO_LANG maps the app UI locale to radio-browser's English
 // language name, so the radio language filter can default to the chosen app
@@ -179,6 +180,8 @@ export function renderGenreChips() {
       doRefilter();
     };
   });
+  // The genre counts as a filter on the filter button (#1587).
+  syncFilterButton();
 }
 
 // localizeLanguageName looks up the display name for a language emitted

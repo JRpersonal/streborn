@@ -54,7 +54,7 @@ test.describe('UI 2.0 Radio states', () => {
       await expect(rows(page)).toHaveCount(0);
 
       // A filter change repaints the list; the error stays.
-      await page.locator('#ui2Filters > summary').click();
+      await page.locator('#searchFilterBtn').click();
       await page.locator('#searchOnlyBose').uncheck();
       await expect(state(page).locator('.lib2-state-title')).toHaveText(en('ui2.feedback.stationsErrorTitle'));
       await expect(rows(page)).toHaveCount(0);
@@ -120,7 +120,7 @@ test.describe('UI 2.0 Radio states', () => {
       await openTopList(page);
       await expect(rows(page)).toHaveCount(STATIONS.length);
       await mock.set('RadioSearchDetailed', { value: { stations: [], relaxed: false } });
-      await page.locator('#ui2Filters > summary').click();
+      await page.locator('#searchFilterBtn').click();
       await page.locator('#searchCountry').selectOption('DE');
       const empty = state(page);
       await expect(empty.locator('.lib2-state-title')).toHaveText(en('ui2.feedback.noMatchTitle'));
@@ -225,7 +225,7 @@ test.describe('UI 2.0 Radio states', () => {
       const fix = r.locator('.ui2-st-fix');
       await expect(fix).toHaveText(en('ui2.feedback.wifiOf', { speaker: LR.friendlyName }));
       // A repaint (a filter change) keeps the line and its button.
-      await page.locator('#ui2Filters > summary').click();
+      await page.locator('#searchFilterBtn').click();
       await page.locator('#searchOnlyBose').uncheck();
       await expect(row(page, JAZZ.name).locator('.ui2-st-fix')).toBeVisible();
       await row(page, JAZZ.name).locator('.ui2-st-fix').click();

@@ -66,7 +66,9 @@ import { openPick } from './picker.js';
 import { renderPresets } from './presettiles.js';
 import { refreshStatus } from './status.js';
 import { loadLanguagesForCountry, renderGenreChips } from './taxonomy.js';
-import { renderUi2Stations, syncFilterSummary, syncUi2RadioList } from './ui2radio.js';
+import { renderUi2Stations, syncUi2RadioList } from './ui2radio.js';
+import { FILTER_DEFAULTS } from './filtercount.js';
+import { mountFilterPanel, syncFilterButton, syncFilterPanelMode } from './filterpanel.js';
 import { discoverFiltersApply } from './ui2stations.js';
 import { loadingHTML, stateHTML } from '../../shell2/library.js';
 import { PLAY_ICON } from '../../glyphs.js';
@@ -107,6 +109,8 @@ export function updateFilterIndicators() {
   const lang = $('searchLang');
   if (cc) cc.classList.toggle('has-filter', !!cc.value);
   if (lang) lang.classList.toggle('has-filter', !!lang.value);
+  // The filter button's count follows every path that changes a filter.
+  syncFilterButton();
 }
 
 // syncSearchModeButtons marks the Top / Favorites / Pandora button of the list
@@ -468,7 +472,7 @@ function ui2EmptyList(res, hintHtml, boseHidAll) {
     state.searchOnlyBose = false;
     const cb = $('searchOnlyBose');
     if (cb) cb.checked = false;
-    syncFilterSummary();
+    syncFilterButton();
     doRefilter();
   });
   wire('ui2ClearFilters', clearDiscoverFilters);
@@ -501,8 +505,42 @@ function clearDiscoverFilters() {
   loadLanguagesForCountry();
   state.showMoreGenres = false;
   renderGenreChips();
-  syncFilterSummary();
+  syncFilterButton();
   doRefilter();
+}
+
+// resetSearchFilters is "Reset filters" in the filter panel (#1587): every
+// filter back to where the app starts (filtercount.js FILTER_DEFAULTS), through
+// the same steps their own controls take. Sort is no filter and stays. A list
+// on screen is asked again with the reset filters; with none open, nothing is
+// fetched, so Reset never opens a list on its own.
+export function resetSearchFilters() {
+  const d = FILTER_DEFAULTS;
+  const countryChanged = (state.searchCountry || '') !== d.searchCountry;
+  state.searchCountry = d.searchCountry;
+  state.searchLang = d.searchLang;
+  state.searchTag = d.searchTag;
+  state.searchMinBitrate = d.searchMinBitrate;
+  state.searchOnlyOK = d.searchOnlyOK;
+  state.searchOnlyBose = d.searchOnlyBose;
+  const set = (id, prop, value) => { const el = $(id); if (el) el[prop] = value; };
+  set('searchCountry', 'value', d.searchCountry);
+  set('searchLang', 'value', d.searchLang);
+  set('searchBitrate', 'value', String(d.searchMinBitrate));
+  set('searchOnlyOK', 'checked', d.searchOnlyOK);
+  set('searchOnlyBose', 'checked', d.searchOnlyBose);
+  saveSearchCountry(d.searchCountry);
+  updateFilterIndicators();
+  // The language list counts the stations of the chosen country, so it is
+  // read again for all countries, as a change of the country select does.
+  if (countryChanged) {
+    state.languages = [];
+    loadLanguagesForCountry();
+  }
+  state.showMoreGenres = false;
+  renderGenreChips();
+  syncFilterButton();
+  if (state.searchListOpen) doRefilter();
 }
 
 // cleanForSort strips leading non-alphanumeric characters (tab,
@@ -822,6 +860,7 @@ export async function playStation(s, options = {}) {
 }
 
 export function renderSearchResults() {
+  syncFilterPanelMode(state.searchLastMode);
   syncUi2RadioList();
   // The Pandora list lives in the same panel but is not a directory result:
   // a filter change while it shows must not repaint radio stations over it.
@@ -1148,4 +1187,6 @@ export function mountSearch() {
   $('searchOnlyOK').onchange  = () => { state.searchOnlyOK  = $('searchOnlyOK').checked; doRefilter(); };
   $('searchOnlyBose').onchange = () => { state.searchOnlyBose = $('searchOnlyBose').checked; renderSearchResults(); };
   $('searchBitrate').onchange = () => { state.searchMinBitrate = parseInt($('searchBitrate').value, 10) || 0; renderSearchResults(); };
+  // The filters sit in a panel behind a button next to the field (#1587).
+  mountFilterPanel({ onReset: resetSearchFilters });
 }
