@@ -5,18 +5,23 @@
 // The view gives every service a section of its own, in this order: Spotify,
 // Deezer, Pandora & iHeartRadio, SiriusXM. Each section opens with the
 // service's name and one line that says where it stands on the selected
-// speaker; everything below that line belongs to that service only.
+// speaker; everything below that line belongs to that service only. A row of
+// tabs at the top shows one section at a time (the tab status and the default
+// tab are at the end of this file; the tabs themselves are mstabs.js).
 
 import { labelOf } from '../boxes.js';
 import { deezerPill } from '../deezer.js';
+import { state } from '../state.js';
 import { US_SERVICES, usServiceState, usServicesRegionIsUS, usServicesOptIn } from '../usservices.js';
 
-// The services in the order the view shows them. id is the section's id.
+// The services in the order the view shows them. id is the section's id,
+// label the service's name on its tab (a brand name, the same in every
+// language), beta whether the tab carries the section's Beta pill.
 export const MUSIC_SERVICES = Object.freeze([
-  Object.freeze({ key: 'spotify', id: 'msSpotify' }),
-  Object.freeze({ key: 'deezer', id: 'msDeezer' }),
-  Object.freeze({ key: 'us', id: 'usServicesSection' }),
-  Object.freeze({ key: 'siriusxm', id: 'msSiriusxm' }),
+  Object.freeze({ key: 'spotify', id: 'msSpotify', label: 'Spotify', beta: false }),
+  Object.freeze({ key: 'deezer', id: 'msDeezer', label: 'Deezer', beta: true }),
+  Object.freeze({ key: 'us', id: 'usServicesSection', label: 'Pandora & iHeartRadio', beta: false }),
+  Object.freeze({ key: 'siriusxm', id: 'msSiriusxm', label: 'SiriusXM', beta: false }),
 ]);
 
 // SIRIUSXM_VOTE_URL is the Ideas thread where owners vote for SiriusXM
@@ -122,4 +127,101 @@ export function usStateLine(status, box, tr) {
 // everywhere else.
 export function usSectionOpen(status) {
   return usServicesRegionIsUS(status) || usServicesOptIn(status);
+}
+
+// ---------- The service tabs ----------
+//
+// The view shows one service at a time: a row of tabs at the top, one per
+// section (MUSIC_SERVICES, same order), each with the service's name and a
+// word or two on where it stands; only the chosen service's section shows
+// below. Before, Spotify filled the screen and Deezer, Pandora & iHeartRadio
+// and SiriusXM sat so far down that many never saw them (Jens, 2026-12-06).
+//
+// A tab's status is { key, level, tone }: key the i18n key of its words (''
+// for none), level what it means for the default tab ('use': the speaker
+// uses the service; 'attention': it needs a look; 'idle': neither) and tone
+// how it is drawn ('ok', 'warn', 'muted'). Every status is made from what the
+// section already read for its heading line; no tab asks the speaker anything.
+
+const tabStatus = (key, level = 'idle', tone = 'muted') => Object.freeze({ key, level, tone });
+// No speaker, or one without ST Reborn: the heading line says so, the tab
+// adds nothing.
+const STATUS_NONE = tabStatus('');
+
+// spotifyTabStatus: the selected speaker's Spotify login, from its accounts
+// row (the one the heading line names). refused: Spotify refuses the account
+// on (STR); it is still the service the speaker uses, so the tab says so in
+// the warning tone and stays the default.
+export function spotifyTabStatus(row, box, refused = false) {
+  if (noSpeakerLine(box)) return STATUS_NONE;
+  if (refused) return tabStatus('musicServices.tab.refused', 'use', 'warn');
+  switch (row && row.state) {
+    case 'in': return tabStatus('ui2.spotify.acct.pillIn', 'use', 'ok');
+    case 'saved': return tabStatus('ui2.spotify.acct.pillSaved', 'use');
+    case 'none': return tabStatus('ui2.spotify.acct.pillNone');
+    case 'offline': return tabStatus('ui2.spotify.acct.pillOffline');
+    default: return tabStatus('musicServices.tab.noAnswer');
+  }
+}
+
+// deezerTabStatus: the speaker's Deezer state in the words of the card's pill
+// (deezer.js deezerPill). A connected (or connecting) login is in use; a
+// failed one, one Deezer refuses or one that hangs needs a look.
+export function deezerTabStatus(v, box) {
+  if (noSpeakerLine(box)) return STATUS_NONE;
+  if (!v) return tabStatus('musicServices.tab.noAnswer');
+  const [tone, key] = deezerPill(v);
+  const trouble = tone === 'warn' || !!v.rejected || !!v.stuck;
+  if (v.state === 'connected' || v.state === 'connecting') return tabStatus(key, 'use', trouble ? 'warn' : tone);
+  return trouble ? tabStatus(key, 'attention', 'warn') : tabStatus(key);
+}
+
+// usTabStatus: Pandora & iHeartRadio together. Off outside the US without the
+// opt-in ("US only"); a service that needs a new sign-in needs a look; one
+// that is connected or being set up is in use.
+export function usTabStatus(st, box) {
+  if (noSpeakerLine(box)) return STATUS_NONE;
+  if (!st || typeof st !== 'object') return tabStatus('musicServices.tab.noAnswer');
+  if (!usServicesRegionIsUS(st) && !usServicesOptIn(st)) return tabStatus('musicServices.tab.usOnly');
+  const states = US_SERVICES.map((s) => usServiceState(st, s.type).state);
+  if (states.includes('stale')) return tabStatus('musicServices.tab.signInAgain', 'attention', 'warn');
+  if (states.includes('ready')) return tabStatus('musicServices.tab.connected', 'use', 'ok');
+  if (states.includes('linked')) return tabStatus('musicServices.tab.settingUp', 'use');
+  return tabStatus('musicServices.tab.notConnected');
+}
+
+// siriusxmTabStatus: a SiriusXM server of the owner's own (one for the whole
+// app, not per speaker), else not available.
+export function siriusxmTabStatus(serverURL) {
+  return serverURL ? tabStatus('musicServices.tab.ownServer', 'use', 'ok') : tabStatus('musicServices.siriusxm.state');
+}
+
+// defaultService is the tab the view opens on while the owner has not chosen
+// one in this session: the first service (in the tabs' order) the selected
+// speaker uses, else the first that needs a look, else Spotify. levels maps a
+// service key to its status level, undefined while that section's read is
+// still out. A service still being read ahead of the first one in use could
+// be the answer itself, so the choice waits for it: null means "not yet" and
+// the view keeps what it shows. The second pass (needs a look) waits for all.
+export function defaultService(levels) {
+  const lv = levels || {};
+  for (const s of MUSIC_SERVICES) {
+    if (lv[s.key] === undefined) return null;
+    if (lv[s.key] === 'use') return s.key;
+  }
+  const look = MUSIC_SERVICES.find((s) => lv[s.key] === 'attention');
+  return look ? look.key : 'spotify';
+}
+
+// isMusicService says whether key names one of the tabs.
+export function isMusicService(key) {
+  return MUSIC_SERVICES.some((s) => s.key === key);
+}
+
+// openMusicService makes the view open on one service's tab, as if the owner
+// had chosen it (kept for the session): the way in for a link that leads to
+// one service, called before switchView('spotify'), which applies it. An
+// unknown key changes nothing.
+export function openMusicService(key) {
+  if (isMusicService(key)) state.musicServicesTab = key;
 }

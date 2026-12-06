@@ -38,6 +38,7 @@ for (const ui2 of [false, true]) {
   };
   const servicesReady = async (page) => {
     await open(page, 'spotify');
+    await page.locator('#msTab-siriusxm').click();
     await expect(page.locator('#msSiriusxm')).toBeVisible();
   };
 
@@ -136,6 +137,8 @@ for (const ui2 of [false, true]) {
 
       // The fold's link leads to the field in Music services.
       await fold.locator('#streamSourceChange').click();
+      // On the SiriusXM tab of Music services.
+      await expect(page.locator('#msTab-siriusxm')).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('#msSiriusxm')).toBeVisible();
       await expect(page.locator('#siriusxmServerURL')).toBeFocused();
       await expect(page.locator('#siriusxmServerURL')).toHaveValue(URL1);

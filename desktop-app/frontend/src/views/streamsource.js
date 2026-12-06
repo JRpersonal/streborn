@@ -15,7 +15,8 @@ import { $, escapeHtml, escapeAttr, getBoxLabel, showError, showToast } from '..
 import { state } from '../state.js';
 import { GetStreamSourcePlayback, StreamSourceStations } from '../api.js';
 import { t } from '../i18n/index.js';
-import { siriusxmStateKey } from './musicservices.js';
+import { openMusicService, siriusxmStateKey, siriusxmTabStatus } from './musicservices.js';
+import { setServiceStatus } from './mstabs.js';
 
 // The key predates the move to Music services; existing users keep their
 // address under it.
@@ -142,9 +143,10 @@ async function playStation(station) {
 }
 
 // openServerSetup leads from the radio fold to the address field in Music
-// services (switchView draws the view before it returns).
+// services, on its SiriusXM tab (switchView draws the view before it returns).
 function openServerSetup() {
   if (typeof deps.switchView !== 'function') return;
+  openMusicService('siriusxm');
   deps.switchView('spotify');
   const input = $('siriusxmServerURL');
   if (!input) return;
@@ -228,6 +230,7 @@ function afterAddressChange() {
   const url = savedBaseURL();
   const st = $('msSiriusxmState');
   if (st) st.textContent = t(siriusxmStateKey(url));
+  setServiceStatus('siriusxm', siriusxmTabStatus(url));
   const remove = $('siriusxmServerRemove');
   if (remove) remove.classList.toggle('hidden', !url);
   // "It stopped with the Bose cloud, vote for it" is no longer true once a

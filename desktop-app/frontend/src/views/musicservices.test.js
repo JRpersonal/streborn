@@ -101,7 +101,7 @@ describe('every service has a section of its own, in the agreed order', () => {
 
   it('keeps every Spotify control inside the Spotify section', () => {
     const view = srcOf('renderSpotifyAlpha');
-    const spotify = view.slice(view.indexOf('id="msSpotify"'), view.indexOf(DEEZER_CALL));
+    const spotify = view.slice(view.indexOf('id="msSpotify"'), view.indexOf("servicePanelOpen('deezer')"));
     for (const id of ['spotifyUi2Markup()', 'id="spotifyPresetsTwice"', 'id="spotifyKeyNotes"', 'id="spotifyQualityList"',
       'id="spotifySyncBtn"', "t('spotify.thumbsTitle')", 'id="spotifyRemoteSkip"', 'id="spotifyIssueLink"']) {
       expect(spotify, id).toContain(id);

@@ -24,6 +24,8 @@ for (const ui2 of [false, true]) {
       } else {
         await page.locator('.tab-btn[data-view="spotify"]').click();
       }
+      // Deezer has a tab of its own in Music services.
+      await page.locator('#msTab-deezer').click();
       const card = page.locator('#deezerCard');
       await expect(card).toBeVisible();
       const box = card.locator('.deezer-vote');

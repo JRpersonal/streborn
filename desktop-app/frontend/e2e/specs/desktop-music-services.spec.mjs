@@ -6,6 +6,8 @@
 // which keeps one line that leads to it; outside the US the section is folded.
 // In the Spotify section the two how-to texts (Play from Spotify, presets) are
 // folded too; Play from Spotify starts open while the speaker has no login.
+// A row of tabs shows one section at a time (the tabs themselves:
+// desktop-music-services-tabs.spec.mjs).
 //
 //   E2E_PORT=4186 npx playwright test specs/desktop-music-services.spec.mjs
 //   SHOOT_DIR=<dir> ... saves the view in each layout at 1440 x 900.
@@ -37,10 +39,14 @@ const OWN = {
   msSiriusxm: ['#siriusxmVoteLink', '#siriusxmServerURL', '#siriusxmServerSave'],
 };
 
-async function openView(page, ui2) {
+// openView opens Music services; with a service key it then chooses that
+// service's tab (one section shows at a time, desktop-music-services-tabs.spec.mjs).
+async function openView(page, ui2, service = '') {
   if (ui2) await page.locator('#ui2Tabs .ui2-nav-item[data-view="spotify"]').click();
   else await page.locator('.tab-btn[data-view="spotify"]').click();
-  await expect(page.locator('#msSpotify')).toBeVisible();
+  await expect(page.locator('#msTabs')).toBeVisible();
+  if (service) await page.locator(`#msTab-${service}`).click();
+  await expect(page.locator(`#msPanel-${service || 'spotify'}`)).toBeVisible();
 }
 
 for (const ui2 of [false, true]) {
@@ -90,21 +96,22 @@ for (const ui2 of [false, true]) {
         await expect(page.locator('#msSpotify #sp2Accounts #spotifySyncBtn')).toHaveCount(1);
       }
 
-      // A US speaker: Pandora & iHeartRadio open, the sign-in in reach.
-      await expect(page.locator('#usServicesSection')).toHaveAttribute('open', '');
-      await expect(page.locator('#usUser-iheart')).toBeVisible();
-
       if (process.env.SHOOT_DIR) {
         await page.screenshot({ path: `${process.env.SHOOT_DIR}/music-services-${ui2 ? 'ui2' : 'classic'}.png`, animations: 'disabled' });
         // The Spotify how-to further down, scrolled to the top of the view.
         await page.locator('#msSpotify :is(#spotifyPlayFold, .sp-card)').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
         await page.screenshot({ path: `${process.env.SHOOT_DIR}/music-services-${ui2 ? 'ui2' : 'classic'}-howto.png`, animations: 'disabled' });
       }
+
+      // A US speaker: Pandora & iHeartRadio open on its tab, the sign-in in reach.
+      await page.locator('#msTab-us').click();
+      await expect(page.locator('#usServicesSection')).toHaveAttribute('open', '');
+      await expect(page.locator('#usUser-iheart')).toBeVisible();
     });
 
     test('2. SiriusXM says why it is missing and where to vote', async ({ app, mock }) => {
       const { page } = app;
-      await openView(page, ui2);
+      await openView(page, ui2, 'siriusxm');
       await expect(page.locator('#msSiriusxm > .ms-note')).toContainText(en('musicServices.siriusxm.why'));
       // The only field is the address of an own SiriusXM server
       // (desktop-siriusxm-server.spec.mjs); nothing to sign in to.
@@ -196,7 +203,11 @@ for (const ui2 of [false, true]) {
 
     test('7. Play from Spotify starts open, the presets how-to stays folded', async ({ app }) => {
       const { page } = app;
-      await openView(page, ui2);
+      if (ui2) await page.locator('#ui2Tabs .ui2-nav-item[data-view="spotify"]').click();
+      else await page.locator('.tab-btn[data-view="spotify"]').click();
+      // The speaker uses Deezer and not Spotify: the view opens on Deezer.
+      await expect(page.locator('#msTab-deezer')).toHaveAttribute('aria-selected', 'true');
+      await openView(page, ui2, 'spotify');
       await expect(page.locator('#msSpotifyState')).toHaveText(en('musicServices.speakerState', {
         name: LR.friendlyName, state: en('ui2.spotify.acct.pillNone'),
       }));
@@ -225,15 +236,18 @@ for (const ui2 of [false, true]) {
 
     test('4. Pandora & iHeartRadio is folded, says why, and opens from the keyboard', async ({ app }) => {
       const { page } = app;
-      await openView(page, ui2);
+      await openView(page, ui2, 'us');
       const sec = page.locator('#usServicesSection');
       await expect(page.locator('#usServicesState')).toHaveText(en('musicServices.us.off', { name: LR.friendlyName }));
       await expect(sec).not.toHaveAttribute('open', '');
       await expect(page.locator('#usServicesOptIn')).toBeHidden();
       const summary = sec.locator('summary');
-      // Reached with the keyboard, so the focus ring shows (:focus-visible).
-      await page.locator('#siriusxmVoteLink').focus();
-      await page.keyboard.press('Shift+Tab');
+      // Reached with the keyboard, so the focus ring shows (:focus-visible):
+      // from its tab, past the panel, to the fold's heading.
+      await page.locator('#msTab-us').focus();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#msPanel-us')).toBeFocused();
+      await page.keyboard.press('Tab');
       await expect(summary).toBeFocused();
       // Visible focus: the summary draws a ring.
       const ring = await summary.evaluate((el) => getComputedStyle(el).outlineStyle);
@@ -264,7 +278,10 @@ for (const ui2 of [false, true]) {
       await expect(page.locator('#usServicesMoved')).toContainText(en('musicServices.usMoved'));
       await expect(page.locator('#view-settings #usServicesBody, #view-speakers #usServicesBody')).toHaveCount(0);
       await link.click();
-      await expect(page.locator('#msSpotify')).toBeVisible();
+      // Music services opens on the Pandora & iHeartRadio tab.
+      await expect(page.locator('#msTab-us')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#usServicesSection')).toBeVisible();
+      await expect(page.locator('#msSpotify')).toBeHidden();
       await expect(page.locator('#usServicesSection')).toHaveAttribute('open', '');
       // The fold does not close again once the speaker's state arrives.
       await expect(page.locator('#usServicesState')).toHaveText(en('musicServices.us.off', { name: LR.friendlyName }));

@@ -183,6 +183,7 @@ export const state = {
   spotifyKeyUsablePending: undefined, // host a usability check is running for; '' once done
   spotifyPremiumRequired: false, // the last reply said the account is not Premium
   spotifyRefusal: null,       // { host, port, ...refusal } while the engine refuses to play
+  musicServicesTab: '',       // the Music services tab the owner chose this session ('' = the default, views/mstabs.js)
   nativeSpotifyWarned: undefined, // the warn key the native-Spotify notice was last shown for
   stuckBuf: null,             // tracker of a speaker that hangs in buffering (stuckbuffering.js)
 

@@ -10,7 +10,8 @@
 // server in the home network, streamsource.js). Each section opens with
 // the service's name and one line that says where it stands on the selected
 // speaker (musicservices.js); everything below that line belongs to that
-// service only.
+// service only. A row of tabs under the title shows one section at a time,
+// each tab naming its service and where it stands (mstabs.js, 2026-12-06).
 //
 // Fewer folds (Jens, 2026-12-06): "What works" and "Good to know" are gone.
 // What they said that is still true and not said elsewhere sits where it
@@ -34,7 +35,10 @@ import { pairOfBox, pairMasterBox } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { deezerCardMarkup, renderDeezerCard } from './deezercard.js';
 import { fillUSServices, usServicesCardMarkup } from './usservicescard.js';
-import { SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, spotifyPlayOpen, spotifyStateLine } from './musicservices.js';
+import {
+  SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, siriusxmTabStatus, spotifyPlayOpen, spotifyStateLine, spotifyTabStatus,
+} from './musicservices.js';
+import { applyServiceTab, serviceTabsMarkup, servicePanelOpen, setServiceStatus, syncServiceSpeaker, wireServiceTabs } from './mstabs.js';
 import { savedBaseURL, streamServerSetupMarkup, wireStreamServerSetup } from './streamsource.js';
 import { refusalFromReply, refusalPanelHTML } from '../spotifyrefused.js';
 import { installRefusalSupport } from '../spotifyrefusedsupport.js';
@@ -62,9 +66,11 @@ export function renderSpotifyAlpha() {
   root.innerHTML = `
     <div class="spotify-page music-services">
       <header class="spotify-hero">
-        <h2>${escapeHtml(t('musicServices.title'))}</h2>
+        <h2 id="msTitle">${escapeHtml(t('musicServices.title'))}</h2>
       </header>
+      ${serviceTabsMarkup()}
 
+      ${servicePanelOpen('spotify')}
       <section class="ms-service" id="msSpotify" aria-labelledby="msSpotifyTitle">
         <header class="ms-head">
           <h3 class="ms-title" id="msSpotifyTitle">Spotify</h3>
@@ -132,11 +138,17 @@ ${shell2Mounted() ? '' : `            <ol class="sp-steps">
         <p class="muted small sp-foot">${escapeHtml(t('spotify.premiumNote'))}</p>
         <p class="sp-foot sp-feedback">${escapeHtml(t('spotify.feedbackNote'))} <a href="#" id="spotifyIssueLink">${escapeHtml(t('spotify.issueLink'))}</a></p>
       </section>
+      </div>
 
+      ${servicePanelOpen('deezer')}
       ${deezerCardMarkup()}
+      </div>
 
+      ${servicePanelOpen('us')}
       ${usServicesCardMarkup()}
+      </div>
 
+      ${servicePanelOpen('siriusxm')}
       <section class="ms-service" id="msSiriusxm" aria-labelledby="msSiriusxmTitle">
         <header class="ms-head">
           <h3 class="ms-title" id="msSiriusxmTitle">SiriusXM</h3>
@@ -145,8 +157,10 @@ ${shell2Mounted() ? '' : `            <ol class="sp-steps">
         <p class="ms-note${savedBaseURL() ? ' hidden' : ''}" id="siriusxmWhy">${escapeHtml(t('musicServices.siriusxm.why'))} <a href="#" id="siriusxmVoteLink">${escapeHtml(t('musicServices.siriusxm.vote'))}</a></p>
         ${streamServerSetupMarkup()}
       </section>
+      </div>
     </div>
   `;
+  wireServiceTabs();
   const sync = $('spotifySyncBtn');
   if (sync) sync.onclick = async () => {
     // The UI 2.0 preview keeps the button in place and says everything in
@@ -213,8 +227,13 @@ function ui2Deps() {
 
 // refreshServiceStates reads what the per-speaker sections show for the
 // selected speaker: its Spotify login (the classic layout reads it here; the
-// preview's accounts list brings it), Deezer, Pandora & iHeartRadio.
+// preview's accounts list brings it), Deezer, Pandora & iHeartRadio. Each
+// read also gives its service's tab its status (mstabs.js), and the tab the
+// view opens on is chosen first.
 function refreshServiceStates() {
+  syncServiceSpeaker();
+  applyServiceTab();
+  setServiceStatus('siriusxm', siriusxmTabStatus(savedBaseURL()));
   if (!shell2Mounted()) refreshSpotifyState();
   else spotifyStateFromRows(accountRowsNow());
   renderDeezerCard().catch(() => {});
@@ -255,11 +274,12 @@ function showRefusal(ref) {
 // preview's accounts list. null: the list is still being read.
 function spotifyStateFromRows(rows) {
   const box = state.currentBox;
-  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); showRefusal(null); return; }
+  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); showRefusal(null); setServiceStatus('spotify', spotifyTabStatus(null, box)); return; }
   if (!rows) return;
   const row = rows.find((r) => r.host === box.host && (!r.port || !box.port || r.port === box.port)) || null;
   setSpotifyState(spotifyStateLine(row, box, t));
   showRefusal(row && row.refused ? row.refusal : null);
+  setServiceStatus('spotify', spotifyTabStatus(row, box, !!(row && row.refused)));
   foldPlayFor(row, box);
 }
 
@@ -284,8 +304,8 @@ let spotifyStateGen = 0;
 async function refreshSpotifyState() {
   const box = state.currentBox;
   const mine = ++spotifyStateGen;
-  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); showRefusal(null); return; }
-  const live = (state.boxes || []).find((x) => x && x.host === box.host && x.port === box.port);
+  if (noSpeakerLine(box)) { setSpotifyState(spotifyStateLine(null, box, t)); showRefusal(null); setServiceStatus('spotify', spotifyTabStatus(null, box)); return; }
+  const live =(state.boxes || []).find((x) => x && x.host === box.host && x.port === box.port);
   const offline = !!(live && live.offline);
   let reply = null;
   if (!offline) {
@@ -293,8 +313,10 @@ async function refreshSpotifyState() {
   }
   if (mine !== spotifyStateGen) return;
   const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '');
+  const refusal = refusalFromReply(reply);
   setSpotifyState(spotifyStateLine(row, box, t));
-  showRefusal(refusalFromReply(reply));
+  showRefusal(refusal);
+  setServiceStatus('spotify', spotifyTabStatus(row, box, !!refusal));
   foldPlayFor(row, box);
 }
 

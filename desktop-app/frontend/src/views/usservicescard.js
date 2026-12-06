@@ -22,7 +22,8 @@ import {
 } from '../usservices.js';
 import { USServicesStatus, SetUSServicesOptIn, LinkMusicService, UnlinkMusicService } from '../api.js';
 import { confirmFor } from './settings/shared.js';
-import { noSpeakerLine, usSectionOpen, usStateLine } from './musicservices.js';
+import { noSpeakerLine, usSectionOpen, usStateLine, usTabStatus } from './musicservices.js';
+import { selectService, setServiceStatus } from './mstabs.js';
 
 // usServicesCardMarkup is the section: the heading with its state line in the
 // summary, the body under it.
@@ -52,10 +53,12 @@ let foldedFor = '';
 // openUSServicesSection opens the section and brings it into view, with the
 // keyboard on its heading: the way in from the line that Speaker settings
 // keeps where the card used to be. The view must be drawn already
-// (switchView('spotify') draws it).
+// (switchView('spotify') draws it). Its tab is chosen first (kept for the
+// session, mstabs.js), so the section is on screen.
 export function openUSServicesSection() {
   const section = $('usServicesSection');
   if (!section) return;
+  selectService('us', { chosen: true });
   const box = state.currentBox;
   foldedFor = box && box.host ? box.host : foldedFor;
   section.open = true;
@@ -75,6 +78,7 @@ export async function fillUSServices(box = state.currentBox) {
   const none = noSpeakerLine(box);
   if (none) {
     setStateLine(t(none[0], none[1]));
+    setServiceStatus('us', usTabStatus(null, box));
     card.hidden = true;
     return;
   }
@@ -88,6 +92,7 @@ export async function fillUSServices(box = state.currentBox) {
   // A newer pick replaced this speaker while the read was out.
   if (state.currentBox && state.currentBox.host !== box.host) return;
   setStateLine(usStateLine(status, box, t));
+  setServiceStatus('us', usTabStatus(status, box));
   if (!status) {
     card.hidden = true;
     return;

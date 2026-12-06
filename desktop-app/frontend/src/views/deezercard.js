@@ -33,7 +33,8 @@ import {
 import { agentErrorText } from '../usservices.js';
 import { confirmFor } from './settings/shared.js';
 import { labelOf } from '../boxes.js';
-import { deezerStateLine } from './musicservices.js';
+import { deezerStateLine, deezerTabStatus } from './musicservices.js';
+import { setServiceStatus } from './mstabs.js';
 
 // gen drops an answer for a speaker that is no longer the selected one, and
 // pending holds the re-reads after a Check again so a new one replaces them.
@@ -67,9 +68,12 @@ export function deezerCardMarkup() {
       </section>`;
 }
 
-function setStateLine(text) {
+// showState puts where Deezer stands (v null: no answer) into the heading
+// line and onto the Deezer tab (mstabs.js).
+function showState(v, box) {
   const el = $('deezerState');
-  if (el) el.textContent = text;
+  if (el) el.textContent = deezerStateLine(v, box, t);
+  setServiceStatus('deezer', deezerTabStatus(v, box));
 }
 
 // speakerName is the speaker as the rest of the app names it (boxes.js
@@ -105,7 +109,7 @@ export async function renderDeezerCard(recheck = false) {
   if (!box || !box.host || box.kind === 'stock') {
     gen++;
     card.style.display = 'none';
-    setStateLine(deezerStateLine(null, box, t));
+    showState(null, box);
     return;
   }
   const mine = ++gen;
@@ -117,14 +121,14 @@ export async function renderDeezerCard(recheck = false) {
   } catch {
     if (mine === gen) {
       card.style.display = 'none';
-      setStateLine(deezerStateLine(null, box, t));
+      showState(null, box);
     }
     return;
   }
   if (mine !== gen || !$('deezerCardBody')) return;
   card.style.display = '';
   const v = deezerView(status);
-  setStateLine(deezerStateLine(v, box, t));
+  showState(v, box);
   paint(box, v);
   if (recheck && v.recreated) refreshSoon();
   renderDeezerHome(box, mine).catch(() => {});
