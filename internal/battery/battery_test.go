@@ -70,3 +70,29 @@ func TestDecodeRefusesNonsense(t *testing.T) {
 		t.Fatal("a failed transfer must be an error")
 	}
 }
+
+// A read the battery did not acknowledge is told apart from every other
+// failure, and its text is the transfer error the agent log always carried.
+func TestNoAnswerIsRecognisedAndReadsAsBefore(t *testing.T) {
+	cause := errors.New("remote I/O error")
+	err := NoAnswer(0x0d, cause)
+	if !errors.Is(err, ErrNoAnswer) {
+		t.Fatal("a no-answer read must match ErrNoAnswer")
+	}
+	if !errors.Is(err, cause) {
+		t.Fatal("the bus error must stay reachable")
+	}
+	if got, want := err.Error(), "battery: read register 0x0d: remote I/O error"; got != want {
+		t.Fatalf("text %q, want %q", got, want)
+	}
+	if errors.Is(errors.New("battery: read register 0x0d: input/output error"), ErrNoAnswer) {
+		t.Fatal("another bus failure must not count as no answer")
+	}
+	if errors.Is(ErrUnsupported, ErrNoAnswer) {
+		t.Fatal("a speaker without a battery is not a battery that does not answer")
+	}
+	// decode hands the first register's error through untouched.
+	if _, err := decode(func(byte) (uint16, error) { return 0, NoAnswer(0x0d, cause) }, time.Unix(1, 0)); !errors.Is(err, ErrNoAnswer) {
+		t.Fatalf("decode lost the no-answer: %v", err)
+	}
+}

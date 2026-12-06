@@ -181,6 +181,7 @@ export namespace main {
 	    groupKeyErrorKind?: string;
 	    weakWifiDropout?: string;
 	    weakWifiDropoutAgeSec?: number;
+	    speakerFaults?: string;
 	    holdRefusedSource?: string;
 	    holdRefusedSlot?: string;
 	    staleFolderKeySlot?: string;
@@ -233,6 +234,7 @@ export namespace main {
 	        this.groupKeyErrorKind = source["groupKeyErrorKind"];
 	        this.weakWifiDropout = source["weakWifiDropout"];
 	        this.weakWifiDropoutAgeSec = source["weakWifiDropoutAgeSec"];
+	        this.speakerFaults = source["speakerFaults"];
 	        this.holdRefusedSource = source["holdRefusedSource"];
 	        this.holdRefusedSlot = source["holdRefusedSlot"];
 	        this.staleFolderKeySlot = source["staleFolderKeySlot"];

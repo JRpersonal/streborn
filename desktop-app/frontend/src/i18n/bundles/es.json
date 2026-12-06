@@ -2135,6 +2135,8 @@
   "speaker.holdRefusedBannerGeneric": "{{name}}: la pulsación larga en la tecla {{slot}} no se pudo guardar, así que la tecla conserva lo que tenía antes.",
   "speaker.staleFolderKeyBanner": "{{name}}: la tecla {{slot}} ya no encuentra su música. El servidor multimedia tiene nuevas direcciones de archivo (por ejemplo, tras cambiar la memoria USB). Vuelve a guardar la carpeta en esta tecla.",
   "speaker.weakWifiDropoutBanner": "{{name}}: la reproducción se cortó hace poco mientras la señal Wi-Fi en este altavoz era débil. Una señal débil puede provocar cortes. Acercar el altavoz al router o al repetidor (o al revés) suele ayudar.",
+  "speaker.faultBatteryTitle": "Revisa la batería de {{name}}.",
+  "speaker.faultBatteryText": "La batería no responde. En un Portable esto suele significar que la batería está gastada, y el altavoz puede quedarse en silencio aunque la pantalla funcione. Prueba con Bluetooth desde tu teléfono: si también sigue en silencio, hay que cambiar la batería.",
   "speaker.badNameBanner": "{{name}}: el nombre del altavoz contiene un carácter que su firmware no admite, así que Spotify y la biblioteca de música no pueden sonar en él.",
   "speaker.badNameHint": "Cambiar el nombre del altavoz y reiniciarlo lo soluciona. El botón hace ambas cosas.",
   "speaker.badNameFixBtn": "Corregir el nombre y reiniciar",

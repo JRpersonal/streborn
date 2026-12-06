@@ -108,7 +108,9 @@ reports `presetRows: '2'` and its store holds two keys pressed twice, slots 7
 and 9, #1110), `bedroom`
 (192.0.2.52, standby, volume 18), `office` (192.0.2.53, offline), `kitchen`
 (192.0.2.51:8090, Bose original) and `oldAgent` (Hallway, 192.0.2.54, agent
-v1.0.10, so it needs an update). Default boxes: the first four. Only
+v1.0.10, so it needs an update), and `garden` (Garden, 192.0.2.76, a
+Portable whose agent reports the speaker fault `battery-no-answer`, added by
+`banners: { speakerFault: true }`). Default boxes: the first four. Only
 `livingRoom` has the second row of keys; `scenario.presets` replaces a
 speaker's starting store (`{ livingRoom: [...] }`).
 
@@ -126,7 +128,7 @@ A binding the model does not answer is overridden in the spec:
 `{ error }`, `{ never: true }` or `{ sequence: [spec, ...] }`, optionally with
 `delayMs` (page clock), `times` (first n calls) and `byHost`. An agent path is
 overridden through `scenario: { routes: { '/api/path': { status, body } } }`.
-Notices: `scenario: { banners: { appUpdate, firewall, speakerUpdate, noInternet, security } }`.
+Notices: `scenario: { banners: { appUpdate, firewall, speakerUpdate, noInternet, security, speakerFault } }`.
 
 The UI 2.0 sidebar lists every speaker (`#ui2SpkLists`, one `.ui2-spk-row`
 each, a stereo pair as one row, the playing group pinned on top). A row's

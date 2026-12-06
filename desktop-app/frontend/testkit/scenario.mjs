@@ -36,7 +36,7 @@ export function defaultScenario() {
     appInfo: { version: 'v1.0.19', build: '2026-10-23' },
     bindings: {},
     routes: {},
-    banners: { appUpdate: false, firewall: false, speakerUpdate: false, noInternet: false, security: false },
+    banners: { appUpdate: false, firewall: false, speakerUpdate: false, noInternet: false, security: false, speakerFault: false },
     // Strict: every binding call with neither an override nor a model is
     // recorded in __strMock.unmocked (the drift guard reads it).
     strict: false,
@@ -99,6 +99,10 @@ function clone(v) {
 // - noInternet: checkBoxIssueBanner (main.js, #boxIssueBanner) names every
 //   speaker whose record says internet: 'unreachable' (nointernet.js); the
 //   patch marks the current speaker that way.
+// - speakerFault: checkBoxIssueBanner (#boxIssueBanner) and, in UI 2.0, the
+//   speaker's attention items name every speaker whose record carries a known
+//   speakerFaults code (speakerfaults.js); the patch adds the garden roster
+//   speaker, a Portable whose battery no longer answers.
 // - security: checkSshBanner (main.js, #globalSecurityBanner) asks the
 //   current speaker's /api/stick/status and shows the banner when it answers
 //   sshOpen: true without sshPersistent (sshbanner.js). Never on Setup.
@@ -114,6 +118,10 @@ export function bannerOverrides(banners = {}, scenario = defaultScenario()) {
   if (banners.speakerUpdate) {
     const boxes = scenario.boxes || [];
     if (!boxes.includes('oldAgent')) patch.boxes = [...boxes, 'oldAgent'];
+  }
+  if (banners.speakerFault) {
+    const boxes = patch.boxes || scenario.boxes || [];
+    if (!boxes.includes('garden')) patch.boxes = [...boxes, 'garden'];
   }
   if (banners.noInternet) {
     patch.boxPatches[typeof scenario.current === 'string' ? scenario.current : 'livingRoom'] = { internet: 'unreachable', internetReason: 'dns' };

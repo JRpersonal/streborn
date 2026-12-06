@@ -387,6 +387,28 @@ Bose tracks: pairing, account, friendly name, Wi-Fi profile. It does
 and boots automatically once the brief setup-AP window times out.
 Removing STR is therefore a separate, explicit "Uninstall STR" step.
 
+## A Portable whose battery does not answer can play in silence
+
+The Portable's smart battery sits on I2C bus 0 at address `0x0b`
+(`internal/battery`). On a healthy Portable the first read after a boot
+succeeds (two test units, 2026-12-06: charge, voltage and temperature on the
+first try after every boot, no failed read in the log). A field unit
+(2026-12-06) answered every read since boot, in five boots in a row, with
+`battery: read register 0x0d: remote I/O error`: the gauge does not
+acknowledge its address at all (`EREMOTEIO`; some I2C drivers say `ENXIO`).
+That speaker took a station, the firmware reported `PLAY_STATE`, `AudioIF`
+said PLAYING and bytes flowed, the display worked, and nothing came out. A
+worn-out or cut-off pack is the usual cause; Bluetooth from a phone staying
+silent too confirms it is not the stream.
+
+STR raises the speaker fault `battery-no-answer` (`internal/webui/
+speakerfaults.go`, the rule in `battery.go`) when at least four reads in a row
+went unanswered over at least six minutes and none has succeeded since the
+agent started; a busy or garbled bus (`EIO`, a timeout) does not count. The
+desktop app and the phone page then say what it means and what to try. A
+successful read clears it. The rule reads nothing of its own: the battery
+watch (every two minutes) and the status polls already read the gauge.
+
 ## No battery-backed clock: TLS breaks after a cold boot
 
 SoundTouch speakers have no battery-backed RTC. On a cold boot the kernel

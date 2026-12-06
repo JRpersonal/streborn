@@ -285,6 +285,9 @@ var boxFieldPolicy = []fieldPolicy{
 	// refusals: only a live probe carries it, the cache never fills it.
 	{"WeakWifiDropout", keepBase, verifiedReading},
 	{"WeakWifiDropoutAgeSec", keepBase, follows("WeakWifiDropout")},
+	// Speaker faults are a live reading too: only a live probe carries them,
+	// within a cycle its no-fault reading wins, and the cache never fills them.
+	{"SpeakerFaults", keepBase, verifiedReading},
 	{"HoldRefusedSource", keepBase, verifiedReading},
 	{"HoldRefusedSlot", keepBase, follows("HoldRefusedSource")},
 	{"StaleFolderKeySlot", keepBase, verifiedReading},
@@ -395,6 +398,7 @@ func degradeToSTRNotRunning(b BoxInfo) BoxInfo {
 	b.RecallRefusalSinceSec = 0
 	b.WeakWifiDropout = ""
 	b.WeakWifiDropoutAgeSec = 0
+	b.SpeakerFaults = ""
 	b.STRSilent = false
 	b.STRNotRunning = true
 	return b

@@ -2135,6 +2135,8 @@
   "speaker.holdRefusedBannerGeneric": "{{name}}: Ein langer Druck auf Taste {{slot}} konnte nicht gespeichert werden, die Taste behält ihren bisherigen Inhalt.",
   "speaker.staleFolderKeyBanner": "{{name}}: Taste {{slot}} findet ihre Musik nicht mehr. Der Medienserver hat neue Dateiadressen (zum Beispiel nach einem Tausch des USB-Sticks). Speichere den Ordner noch einmal auf dieser Taste.",
   "speaker.weakWifiDropoutBanner": "{{name}}: Die Wiedergabe hat vor Kurzem ausgesetzt, während das WLAN-Signal an diesem Lautsprecher schwach war. Ein schwaches Signal kann Aussetzer verursachen. Stell den Lautsprecher näher an den Router oder Repeater (oder umgekehrt), das hilft meistens.",
+  "speaker.faultBatteryTitle": "Prüf den Akku von {{name}}.",
+  "speaker.faultBatteryText": "Der Akku antwortet nicht. Bei einer Portable heißt das meist, dass der Akku verbraucht ist, und der Lautsprecher kann dann stumm bleiben, obwohl das Display funktioniert. Probier Bluetooth von deinem Handy aus: Bleibt er auch dann stumm, muss der Akku ersetzt werden.",
   "speaker.badNameBanner": "{{name}}: Der Name des Lautsprechers enthält ein Zeichen, mit dem seine Firmware nicht zurechtkommt. Deshalb können Spotify und die Musikbibliothek darauf nicht spielen.",
   "speaker.badNameHint": "Umbenennen und Neustarten behebt das. Der Knopf macht beides.",
   "speaker.badNameFixBtn": "Namen reparieren und neu starten",

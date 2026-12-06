@@ -232,6 +232,12 @@ type BoxInfo struct {
 	// helps. WeakWifiDropoutAgeSec is how long ago the last such dropout was.
 	WeakWifiDropout       string `json:"weakWifiDropout,omitempty"`
 	WeakWifiDropoutAgeSec int    `json:"weakWifiDropoutAgeSec,omitempty"`
+	// SpeakerFaults are the faults of the speaker itself the agent is certain
+	// of (internal/webui/speakerfaults.go), as stable codes, comma-separated:
+	// battery-no-answer is a Portable whose battery no longer answers. Empty
+	// when there is none and from an agent that predates it. The UI turns each
+	// code it knows into words and ignores one it does not.
+	SpeakerFaults string `json:"speakerFaults,omitempty"`
 	// HoldRefusedSource is what the speaker was playing when a long press on a
 	// key could not be kept, empty when there was none. Typically SPOTIFY: STR
 	// has no preset form for it, so the firmware keeps the old station and the

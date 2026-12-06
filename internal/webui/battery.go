@@ -13,6 +13,7 @@ package webui
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"math"
 	"net/http"
 	"os"
@@ -53,17 +54,95 @@ var batteryWarnAt = [...]int{20, 10}
 // on. A var so tests can redirect it.
 var batteryToneFlagPath = "/mnt/nv/streborn/battery-tone"
 
+// The speaker fault "battery-no-answer" (speakerfaults.go): the battery gauge
+// does not acknowledge its address on the bus. On a Portable that commonly
+// means a worn-out pack, and the speaker can then stay silent while its
+// display works (field case 2026-12-06, every read since boot answered
+// "remote I/O error"; a healthy Portable reads at its first try).
+//
+// The rule, all of it at once:
+//
+//   - at least batteryFaultReads reads in a row went unanswered
+//     (battery.ErrNoAnswer: EREMOTEIO or ENXIO; a busy or garbled bus does
+//     not count and breaks the run),
+//   - the run spans at least batteryFaultSpan from its first read to its
+//     latest, so a burst of status polls inside a minute cannot make it, and
+//   - no read has succeeded since the agent started.
+//
+// Why these numbers: the watch reads every batteryWatchEvery (2 min), so
+// 6 minutes is three watch intervals and the run holds at least four
+// separate attempts minutes apart; the earliest the fault can rise is about
+// six and a half minutes after the agent starts. A single glitch can never
+// meet it (one success anywhere since boot rules the fault out), and neither
+// can a battery that is merely slow to wake: the field case failed its very
+// first read in each of five boots and never answered, while the two healthy
+// Portables of the test fleet answered their first read after every boot and
+// logged no failed read at all. A successful read clears the fault at once.
+// Reads come only from the watch and the status polls that already exist; the
+// rule adds no read of its own.
+const (
+	batteryFaultReads = 4
+	batteryFaultSpan  = 6 * time.Minute
+	batteryFaultRule  = "the battery left 4+ reads in a row unanswered over 6+ minutes, none answered since the agent started"
+)
+
 // Seams for tests.
 var (
 	batterySupported = battery.Supported
 	batteryRead      = battery.Read
+	batteryClock     = time.Now
 )
+
+// batteryFaultEvidence is what the no-answer rule has seen since the agent
+// started.
+type batteryFaultEvidence struct {
+	// answered is set by the first successful read since the agent started.
+	answered bool
+	// run counts the unanswered reads in a row; runStart and runLast are the
+	// first and the latest of them.
+	run      int
+	runStart time.Time
+	runLast  time.Time
+	// unanswered counts every unanswered read since the start.
+	unanswered int
+}
+
+// batteryFaultStep feeds one read's outcome to the rule (err nil: the read
+// succeeded) and says whether the fault holds now and whether this read
+// clears it.
+func batteryFaultStep(ev *batteryFaultEvidence, err error, now time.Time) (holds, clears bool) {
+	switch {
+	case err == nil:
+		ev.answered = true
+		ev.run = 0
+		return false, true
+	case errors.Is(err, battery.ErrNoAnswer):
+		if ev.run == 0 {
+			ev.runStart = now
+		}
+		ev.run++
+		ev.runLast = now
+		ev.unanswered++
+	default:
+		// A failure that is not "nobody answers" says nothing about the pack
+		// and ends the run. An active fault stays: the battery has still not
+		// answered; only an answer clears it.
+		ev.run = 0
+		return false, false
+	}
+	return !ev.answered && ev.run >= batteryFaultReads && ev.runLast.Sub(ev.runStart) >= batteryFaultSpan, false
+}
 
 type batteryState struct {
 	mu      sync.Mutex
 	last    battery.Reading
 	ok      bool
 	lastErr string
+	// errAt is when the last read failed: a status poll inside maxAge of it
+	// does not ask the bus again (a battery that does not answer would
+	// otherwise be asked on every status poll).
+	errAt time.Time
+	fault batteryFaultEvidence
 	// warned[i] is set once batteryWarnAt[i] has warned, until the charge
 	// climbs batteryRearm above it or the charger is plugged in.
 	warned      [len(batteryWarnAt)]bool
@@ -97,15 +176,39 @@ func (s *Server) batteryNow(maxAge time.Duration) (battery.Reading, bool) {
 		s.battery.mu.Unlock()
 		return r, true
 	}
+	// Nothing known and the last read failed moments ago: asking again now
+	// would cost the bus a transfer for the same answer.
+	if !s.battery.ok && maxAge > 0 && !s.battery.errAt.IsZero() && time.Since(s.battery.errAt) < maxAge {
+		s.battery.mu.Unlock()
+		return battery.Reading{}, false
+	}
 	s.battery.mu.Unlock()
 	r, err := batteryRead()
+	now := batteryClock()
 	s.battery.mu.Lock()
 	defer s.battery.mu.Unlock()
+	holds, clears := batteryFaultStep(&s.battery.fault, err, now)
+	switch {
+	case holds:
+		ev := s.battery.fault
+		s.raiseFault(SpeakerFault{
+			Code: FaultBatteryNoAnswer, Rule: batteryFaultRule,
+			FirstSeen: ev.runStart, LastSeen: ev.runLast, RaisedAt: now,
+			Evidence: map[string]int{
+				"unansweredInARow": ev.run,
+				"unansweredTotal":  ev.unanswered,
+				"minutes":          int(ev.runLast.Sub(ev.runStart).Minutes()),
+			},
+		})
+	case clears:
+		s.clearFault(FaultBatteryNoAnswer, "the battery answered", now)
+	}
 	if err != nil {
 		if s.battery.lastErr != err.Error() {
 			s.logger.Warn("battery: read failed", "err", err)
 		}
 		s.battery.lastErr = err.Error()
+		s.battery.errAt = time.Now()
 		// An old reading is better than none for a few minutes; after that
 		// the page shows nothing rather than a charge that may be long gone.
 		if s.battery.ok && time.Since(s.battery.last.At) < 3*batteryWatchEvery {
@@ -117,7 +220,7 @@ func (s *Server) batteryNow(maxAge time.Duration) (battery.Reading, bool) {
 	if s.battery.lastErr != "" || !s.battery.ok {
 		s.logger.Info("battery: reading", "percent", r.Percent, "state", r.State(), "mV", r.VoltageMV, "mA", r.CurrentMA)
 	}
-	s.battery.last, s.battery.ok, s.battery.lastErr = r, true, ""
+	s.battery.last, s.battery.ok, s.battery.lastErr, s.battery.errAt = r, true, "", time.Time{}
 	return r, true
 }
 
@@ -392,6 +495,16 @@ func (s *Server) BatterySnapshot() any {
 	}
 	if s.battery.lastErr != "" {
 		out["lastErr"] = s.battery.lastErr
+	}
+	// What the no-answer rule has seen since the agent started (the fault
+	// itself is in the speaker_faults section).
+	if ev := s.battery.fault; ev.unanswered > 0 || ev.answered {
+		na := map[string]any{"answeredSinceStart": ev.answered, "unansweredInARow": ev.run, "unansweredTotal": ev.unanswered}
+		if ev.run > 0 {
+			na["runStart"] = ev.runStart.UTC().Format(time.RFC3339)
+			na["runLast"] = ev.runLast.UTC().Format(time.RFC3339)
+		}
+		out["noAnswer"] = na
 	}
 	if !s.battery.lastWarnAt.IsZero() {
 		out["lastWarnAt"] = s.battery.lastWarnAt.UTC().Format(time.RFC3339)

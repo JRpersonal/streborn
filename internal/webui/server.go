@@ -669,6 +669,8 @@ type Server struct {
 	boxMute boxMuteState
 	// battery is the Portable's battery as last read (battery.go).
 	battery batteryState
+	// faults are the speaker faults STR is certain of (speakerfaults.go).
+	faults speakerFaults
 	// holdSaveTestFn is the agent's test-only switch that lets keys sent over
 	// :8090/key count for the hold-to-save (POST /api/debug/hold-save-test).
 	holdSaveTestFn func(on bool, d time.Duration) time.Time

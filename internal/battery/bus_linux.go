@@ -59,6 +59,11 @@ func readWord(fd uintptr, reg byte) (uint16, error) {
 	}
 	data := i2cRdwr{msgs: uintptr(unsafe.Pointer(&msgs[0])), nmsgs: 2}
 	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, fd, i2cRDWR, uintptr(unsafe.Pointer(&data))); errno != 0 {
+		// The address was not acknowledged: nobody answers on the bus. Kept
+		// apart from every other failure (ErrNoAnswer); the text is the same.
+		if errno == syscall.EREMOTEIO || errno == syscall.ENXIO {
+			return 0, NoAnswer(reg, errno)
+		}
 		return 0, fmt.Errorf("battery: read register 0x%02x: %w", reg, errno)
 	}
 	return uint16(in[0]) | uint16(in[1])<<8, nil
