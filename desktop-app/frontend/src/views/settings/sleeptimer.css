@@ -1,0 +1,19 @@
+/* The sleep timer under the alarm clock (views/settings/sleeptimer.js) and in
+   the player's More menu (shell2/sleepmore.js). */
+.sleep-choices { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
+.sleep-choices .btn-mini { min-width: 64px; }
+#sleepTimerSection [hidden] { display: none !important; }
+#sleepTimerSection .muted { padding: 0; }
+#sleepTimerSection > #sleepTimerSum { margin: 0 0 4px; }
+#sleepTimerSection > #sleepTimerSum.sleep-armed { color: var(--c-text); font-weight: 600; }
+#sleepTimerSection .alarms-check { margin: 0 0 8px; }
+#sleepTimerSection .alarms-buttons { margin: 0 0 6px; }
+#sleepTimerSection > small.muted { display: block; margin: 4px 0; line-height: 1.45; }
+html.ui2 #sleepTimerSection > #sleepTimerSum.sleep-armed { color: var(--u-text); }
+/* In UI 2.0 the chosen time is pressed the way More shows it. */
+html.ui2 #sleepTimerSection .toggle-btn.active {
+  background: var(--u-action);
+  color: var(--u-on-action);
+  border-color: var(--u-action);
+  box-shadow: none;
+}

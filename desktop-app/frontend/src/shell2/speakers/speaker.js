@@ -128,6 +128,7 @@ export const SPEAKER_SECTIONS = Object.freeze([
   ['usServices', 'network'],
   ['hwKeys', 'keys'],
   ['alarms', 'keys'],
+  ['sleepTimer', 'keys'],
   ['syncKeys', 'keys'],
   ['keyMap', 'keys'],
   ['urlPreset', 'keys'],

@@ -46,6 +46,7 @@ import { renderInfoSections, wireInfoSections, refreshForeignInfluence, refreshB
 import { renderActionSections, wireActionSections } from './settings/actions.js';
 import { renderAdvancedSections, wireAdvancedSections } from './settings/advanced.js';
 import { renderAlarmSections, wireAlarmSections } from './settings/alarms.js';
+import { renderSleepTimerSections, wireSleepTimerSections } from './settings/sleeptimer.js';
 // The UI 2.0 preview's page for one speaker adopts this view's body into its
 // tabs (shell2/speakers/speaker.js); both hooks do nothing without the shell.
 import { arrangeSpeakerSections, placeSettingsBody } from '../shell2/speakers/speaker.js';
@@ -612,6 +613,7 @@ function renderBoxSettings(s, box) {
     renderStatusSection(ctx),
     renderBasicsSections(ctx),
     renderAlarmSections(ctx),
+    renderSleepTimerSections(ctx),
     renderSoundSections(ctx),
     renderNetworkSections(ctx),
     renderInfoSections(ctx),
@@ -630,6 +632,7 @@ function renderBoxSettings(s, box) {
   wireStatusSections(ctx);
   wireBasicsSections(ctx);
   wireAlarmSections(ctx);
+  wireSleepTimerSections(ctx);
   wireSoundSections(ctx);
   wireNetworkSections(ctx);
   wireInfoSections(ctx);

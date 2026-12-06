@@ -50,7 +50,7 @@ const CONTROLS = {
       '#boxWlanForgetOthers', '#boxWlanSave', '#wlanForgetOthersBtn', '#wlanCopyBtn', '#usServicesMovedLink'],
   },
   keys: {
-    shown: ['#boxSyncPresetsBtn', '#webhookSection > summary', '#alarmsSection'],
+    shown: ['#boxSyncPresetsBtn', '#webhookSection > summary', '#alarmsSection', '#sleepTimerSection'],
     placed: ['#webhookKeyMap', '#webhookTarget', '#webhookMode', '#keyActionSelect', '#webhookType', '#webhookUrl',
       '#webhookMethod', '#webhookBody', '#webhookMac', '#webhookUdpHost', '#webhookUdpPort', '#webhookUdpEnc',
       '#webhookUdpPayload', '#webhookOn', '#webhookOff', '#webhookTestBtn', '#webhookSaveBtn', '#webhookHaGuideBtn',
@@ -63,11 +63,11 @@ const CONTROLS = {
     placed: ['#boxRemoveConflictBtn', '#sshOn', '#sshOff', '#foreignList', '#boxRestoreXml', '#boxRestoreBtn'],
   },
 };
-// Every section on the page: 31 of the 32 of the classic view (the syncKeys
+// Every section on the page: 32 of the 33 of the classic view (the syncKeys
 // expert section empties into the page's hwKeys card and goes) and the
-// page's own two cards. The alarm clock (#2090) and the Portable's battery
-// (#2165) are the newest.
-const ALL_SECTIONS = 34;
+// page's own two cards. The alarm clock (#2090), the Portable's battery
+// (#2165) and the sleep timer are the newest.
+const ALL_SECTIONS = 35;
 
 const nav = (page, view) => page.locator(`#ui2Tabs .ui2-nav-item[data-view="${view}"]`);
 const tab = (page, key) => page.locator(`#ui2SpkTab-${key}`);
