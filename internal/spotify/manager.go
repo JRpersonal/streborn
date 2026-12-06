@@ -410,6 +410,12 @@ type Manager struct {
 	recallSeq            uint64
 	lastLoadCommitAt     time.Time
 	lastLoadCommitPaused bool
+	// recallStartContext and recallStartTrack are the song the newest recall
+	// started on, once its resume check saw the engine play it. A recall of a
+	// key whose start the speaker never played begins there again
+	// (recallintent.RestartUnheard, #2228). Guarded by mu.
+	recallStartContext string
+	recallStartTrack   string
 	// recallCmdMu makes the resume check's last look and its extra resume
 	// one step against AbandonRecall's stand-down and pause (recall.go). Not
 	// mu: it is held across one engine call. beforeExtraResume is a test

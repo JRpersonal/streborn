@@ -1824,6 +1824,12 @@ func (s *Server) HandleSpotifyStreamDetach(attachedMs int64) {
 	// Bluetooth and a fresh preset press all end the stream too. maybeRePush
 	// tells those apart and reports the real ones to the weak-signal check
 	// (weakwifidropout.go) once its guards have passed.
+	//
+	// The start this drop ends is noted first, whoever recovers it: a
+	// recovery restarts a key whose start the speaker never played from its
+	// beginning (spotify_unheard.go, #2228).
+	now := time.Now()
+	s.playStatusLog.noteDetach(now.Add(-time.Duration(attachedMs)*time.Millisecond), now)
 	if !s.play.tryClaimRePush() {
 		return
 	}
@@ -2068,7 +2074,9 @@ func (s *Server) maybeRePush() {
 		s.logger.Info("re-push: box dropped the Spotify stream while idle, recalling the preset cleanly", "slot", slot, "attempt", n, "max", maxRePushes)
 		rctx, rcancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer rcancel()
-		s.recallSlotClean(rctx, slot)
+		// A start the speaker never played is begun again from its start,
+		// not resumed where the engine streamed it to (#2228).
+		s.recallSlotClean(s.restartIfUnheardAfterDetach(rctx, slot, "re-push"), slot)
 		return
 	}
 	// A Spotify stream with no preset behind it is app-driven Connect playback.
