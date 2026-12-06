@@ -3015,6 +3015,8 @@
   "alarms.offAtHint": "Jei šis laikas ankstesnis už žadintuvo laiką, garsiakalbis išsijungs kitą dieną.",
   "alarms.snooze": "Snaudimas",
   "alarms.snoozeHint": "Snaudimas veikia su mygtuku, kurį pasirenki ST Reborn programėlėje (nykščio mygtukas arba AUX). Paspausk jį, kol skamba žadintuvas.",
+  "alarms.fadeIn": "Garsinti palaipsniui",
+  "alarms.fadeInHint": "Prasideda tyliai ir per maždaug minutę pagarsėja iki aukščiau nustatyto garsumo. Tik kai nustatytas garsumas.",
   "alarms.keyEmpty": "Mygtukas {{n}} (tuščias)",
   "alarms.keyEmptyFail": "Mygtukas {{n}} tuščias, todėl šis žadintuvas neskambėtų. Pirmiausia išsaugokite jame stotį arba pasirinkite kitą mygtuką.",
   "settingsView.groupAlarms": "Žadintuvas",

@@ -3015,6 +3015,8 @@
   "alarms.offAtHint": "この時刻がアラームより前の場合、スピーカーは翌日にオフになります。",
   "alarms.snooze": "スヌーズ",
   "alarms.snoozeHint": "スヌーズは ST Reborn アプリで選んだキー(サムキーまたは AUX)で使えます。アラームが鳴っている間に押してください。",
+  "alarms.fadeIn": "徐々に音量を上げる",
+  "alarms.fadeInHint": "小さな音で始まり、約1分かけて上の音量まで上がります。音量を設定した場合のみ。",
   "alarms.keyEmpty": "キー {{n}}（空）",
   "alarms.keyEmptyFail": "キー {{n}} は空なので、このアラームは鳴りません。先に局を保存するか、別のキーを選んでください。",
   "settingsView.groupAlarms": "アラーム",

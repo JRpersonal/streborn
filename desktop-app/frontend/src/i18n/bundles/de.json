@@ -3017,6 +3017,8 @@
   "alarms.offAtHint": "Liegt die Uhrzeit vor der Weckzeit, schaltet sich die Box am nächsten Tag aus.",
   "alarms.snooze": "Schlummern für",
   "alarms.snoozeHint": "Schlummern geht über eine Taste, die du in der ST-Reborn-App festlegst (Daumentaste oder AUX). Drück sie, während der Wecker klingelt.",
+  "alarms.fadeIn": "Langsam lauter werden",
+  "alarms.fadeInHint": "Startet leise und wird in etwa einer Minute bis zur Lautstärke oben lauter. Nur mit eingestellter Lautstärke.",
   "settingsView.groupAlarms": "Wecker",
   "alarms.saved": "Gespeichert.",
   "alarms.unsupported": "Die STR-Version auf diesem Lautsprecher hat noch keinen Wecker. Aktualisiere zuerst den Lautsprecher.",

@@ -3015,6 +3015,8 @@
   "alarms.offAtHint": "Si esta hora es anterior a la de la alarma, el altavoz se apaga al día siguiente.",
   "alarms.snooze": "Posponer",
   "alarms.snoozeHint": "Posponer funciona con una tecla que eliges en la app ST Reborn (tecla de pulgar o AUX). Púlsala mientras suena la alarma.",
+  "alarms.fadeIn": "Subir poco a poco",
+  "alarms.fadeInHint": "Empieza bajo y sube hasta el volumen de arriba en un minuto aproximadamente. Solo con un volumen fijado.",
   "alarms.keyEmpty": "Tecla {{n}} (vacía)",
   "alarms.keyEmptyFail": "La tecla {{n}} está vacía, así que esta alarma no sonaría. Guarda primero una emisora en ella o elige otra tecla.",
   "settingsView.groupAlarms": "Despertador",

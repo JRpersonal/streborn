@@ -121,6 +121,39 @@ test.describe('classic layout: alarm clock in Speaker settings', () => {
     expect(spk.puts[0].alarms[2]).toMatchObject({ id: '', hour: 7, minute: 0, days: [0], slot: 1 });
   });
 
+  // Fade in (Ideas discussion #1994): an alarm saved before the option opens
+  // with it off and keeps it off unless ticked; a new alarm starts with it on,
+  // greyed out while the volume says "Leave as it is".
+  test('saves the fade-in with the alarm, and a new alarm starts with it on', async ({ app }) => {
+    const { page } = app;
+    const spk = await speakerWithAlarms(page);
+    const sec = await openAlarms(page);
+    await sec.locator('[data-alarm-edit="0"]').click();
+    const fade = sec.locator('#alarmsFadeIn');
+    await expect(fade).not.toBeChecked();
+    await expect(fade).toBeEnabled();
+    await expect(sec.locator('#alarmsFadeInRow')).toContainText('Fade in slowly');
+    await fade.check();
+    await sec.locator('#alarmsSave').click();
+    await expect(sec.locator('.alarms-row')).toHaveCount(2);
+    expect(spk.puts[0].alarms[0]).toMatchObject({ id: 'a1', volume: 20, fadeIn: true });
+    // The other alarm was not touched and carries no field.
+    expect('fadeIn' in spk.puts[0].alarms[1]).toBe(false);
+
+    await sec.locator('#alarmsAdd').click();
+    await expect(fade).toBeChecked();
+    await expect(fade).toBeDisabled();
+    await sec.locator('#alarmsVol').fill('30');
+    await expect(fade).toBeEnabled();
+    if (process.env.E2E_SHOTS) {
+      await sec.locator('.alarms-editor').screenshot({ path: `${process.env.E2E_SHOTS}/alarm-fade-in-editor-en.png`, animations: 'disabled' });
+    }
+    await sec.locator('[data-alarm-day="0"]').click();
+    await sec.locator('#alarmsSave').click();
+    await expect(sec.locator('.alarms-row')).toHaveCount(3);
+    expect(spk.puts[1].alarms[2]).toMatchObject({ volume: 30, fadeIn: true });
+  });
+
   test('adds and removes a day without an alarm', async ({ app }) => {
     const { page } = app;
     const spk = await speakerWithAlarms(page);

@@ -131,6 +131,31 @@ test('switch-off at a set time is saved as offAt, and dropped again', async ({ p
   expect(saves[1].alarms[0].autoOff).toBe(60);
 });
 
+// Fade in (Ideas discussion #1994): an alarm saved before the option opens
+// with it off and is saved with it on once ticked; it survives a preset chip's
+// re-render. A new alarm starts with it ticked, greyed out until it has a
+// volume to rise to.
+test('fade in is saved with the alarm, and a new alarm starts with it on', async ({ phone }) => {
+  const { page } = phone;
+  const saves = await recordAlarmSaves(page);
+  await openEditor(page);
+  const fade = page.locator('#alarmFadeIn');
+  await expect(fade).not.toBeChecked();
+  await expect(fade).toBeEnabled();
+  await fade.check();
+  await page.locator('#alarmSlots [data-alarm-slot="2"]').click();
+  await expect(page.locator('#alarmFadeIn')).toBeChecked();
+  await page.locator('#btnAlarmSave').click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0].alarms[0].fadeIn).toBe(true);
+
+  await page.locator('#btnAlarmAdd').click();
+  await expect(fade).toBeChecked();
+  await expect(fade).toBeDisabled();
+  await page.locator('#alarmVol').fill('20');
+  await expect(fade).toBeEnabled();
+});
+
 // Days without an alarm (discussion #1491): each day is a chip with its
 // remove cross on the same line, adding and removing save at once, and the
 // list goes along sorted.

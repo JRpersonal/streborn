@@ -375,3 +375,49 @@ func TestValidateFillsAFullDocument(t *testing.T) {
 		ids[a.ID] = true
 	}
 }
+
+// An alarm saved before the fade-in existed carries no field and keeps ringing
+// at its volume at once; one saved with the option keeps it across a reload.
+func TestFadeInIsOptionalAndSurvivesARoundTrip(t *testing.T) {
+	t.Parallel()
+	old := Alarm{ID: "a", Enabled: true, Hour: 6, Minute: 30, Days: []int{1}, Slot: 1, Volume: 20}
+	b, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "fadeIn") {
+		t.Errorf("an alarm without the option writes %s, want no fadeIn field", b)
+	}
+	var back Alarm
+	if err := json.Unmarshal([]byte(`{"id":"a","hour":6,"minute":30,"days":[1],"slot":1,"volume":20,"fadeIn":true}`), &back); err != nil {
+		t.Fatal(err)
+	}
+	if !back.FadeIn || !back.FadesIn() {
+		t.Errorf("fadeIn:true read back as %+v", back)
+	}
+	doc := Document{Alarms: []Alarm{back}}
+	if err := doc.Validate(); err != nil {
+		t.Fatalf("an alarm that fades in does not validate: %v", err)
+	}
+	if !doc.Alarms[0].FadeIn {
+		t.Error("Validate dropped the fade-in")
+	}
+}
+
+// Without a volume there is nothing to rise to: the alarm keeps the speaker's
+// own level, as before.
+func TestFadesInNeedsAVolume(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		a    Alarm
+		want bool
+	}{
+		{Alarm{FadeIn: true, Volume: 25}, true},
+		{Alarm{FadeIn: true, Volume: 0}, false},
+		{Alarm{FadeIn: false, Volume: 25}, false},
+	} {
+		if got := c.a.FadesIn(); got != c.want {
+			t.Errorf("%+v FadesIn() = %v, want %v", c.a, got, c.want)
+		}
+	}
+}

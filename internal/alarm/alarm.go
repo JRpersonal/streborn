@@ -106,7 +106,18 @@ type Alarm struct {
 	// decided here but by binding the snooze action to a key
 	// (internal/keyactions).
 	Snooze int `json:"snooze,omitempty"`
+	// FadeIn starts the alarm quiet and raises it slowly to Volume (Ideas
+	// discussion #1994), the reverse of the sleep timer's fade-out. It acts
+	// only on an alarm with a Volume: without one there is no level to rise
+	// to, and the alarm keeps the speaker's own level as before. False (every
+	// alarm saved before the field existed) rings at Volume at once, exactly
+	// as it always did; the editors tick it for a NEW alarm instead.
+	FadeIn bool `json:"fadeIn,omitempty"`
 }
+
+// FadesIn reports whether the alarm rises to its volume rather than starting
+// at it: the option is on and there is a volume to rise to.
+func (a Alarm) FadesIn() bool { return a.FadeIn && a.Volume > 0 }
 
 // SnoozeMinutes is the alarm's snooze length with the default applied.
 func (a Alarm) SnoozeMinutes() int {

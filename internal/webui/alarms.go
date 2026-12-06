@@ -83,6 +83,10 @@ type alarmTiming struct {
 	// verifyDelay is how long to let the recall's own verify (three
 	// attempts, five seconds apart) finish before second-guessing it.
 	verifyDelay time.Duration
+	// fadeIn is how long an alarm that fades in takes to reach its volume,
+	// and fadeInTick how far apart its steps are (alarmfade.go).
+	fadeIn     time.Duration
+	fadeInTick time.Duration
 }
 
 // productionAlarmTiming is the scheduler's clock on a real speaker.
@@ -90,6 +94,8 @@ var productionAlarmTiming = alarmTiming{
 	maxSleep:    30 * time.Second,
 	minSleep:    time.Second,
 	verifyDelay: 45 * time.Second,
+	fadeIn:      alarmFadeInFor,
+	fadeInTick:  alarmFadeInTick,
 }
 
 // alarmTimes is the scheduler's clock: the production values unless a test
@@ -405,16 +411,20 @@ func (s *Server) driveAlarm(a alarm.Alarm, due time.Time) {
 	// Clears the stop latches, so the recall's own verify does not read a
 	// stale user-stop as a reason to stand down (#419).
 	s.NoteUserPlay()
-	s.alarmWakeBox(ctx, a.Volume)
+	// An alarm that fades in wakes at a low level and rises from there once
+	// it rings (alarmfade.go); any other alarm wakes at its volume.
+	fade := s.alarmFadePlanFor(a)
+	s.alarmWakeBox(ctx, fade.wakeLevel(a.Volume))
 	status := s.alarmRecallSlot(ctx, a.Slot)
 	gen := s.RecallGeneration()
 	s.logger.Info("alarm: fired", "id", a.ID, "slot", a.Slot, "volume", a.Volume,
-		"autoOffMin", a.AutoOff, "offAt", a.OffAt, "status", status)
+		"fadeIn", fade.on(), "autoOffMin", a.AutoOff, "offAt", a.OffAt, "status", status)
 
 	if status >= 400 {
 		// The recall refused for a structural reason (an unplayable Spotify
 		// preset, no Spotify login). Waking the box a second time would not
 		// change that answer.
+		fade.done()
 		detail := fmt.Sprintf("the preset could not be played (%d)", status)
 		s.logger.Warn("alarm: the preset could not be played, not retrying", "id", a.ID, "status", status)
 		s.alarmState.NoteOutcome(alarm.FireOutcome{ID: a.ID, At: due, Slot: a.Slot, OK: false, Detail: detail})
@@ -422,6 +432,7 @@ func (s *Server) driveAlarm(a alarm.Alarm, due time.Time) {
 		return
 	}
 	s.ringArmed(ring, gen)
+	s.startAlarmFadeIn(a, ring, fade)
 	if after, ok := s.alarmSwitchOffAfter(a, due); ok && after > 0 {
 		// The sleep timer, armed from here: the same standby, the same "already
 		// asleep, stand down" guard and the same NoteUserStop (#419), and it
@@ -522,11 +533,16 @@ func (s *Server) verifyAlarm(a alarm.Alarm, due time.Time, gen uint64, firedAt t
 	// it re-opens every group re-form path the first one did.
 	s.hushGroupForm(groupFormHushWindow)
 	s.NoteUserPlay()
-	s.alarmWakeBox(ctx, a.Volume)
+	// The retry is a whole new wake: a fade-in still running from the first
+	// try stops, and the retry fades in afresh from the low level.
+	s.stopAlarmFadeIn()
+	fade := s.alarmFadePlanFor(a)
+	s.alarmWakeBox(ctx, fade.wakeLevel(a.Volume))
 	s.alarmRecallSlot(ctx, a.Slot)
 	retryGen := s.RecallGeneration()
 	cancel()
 	s.ringArmed(ring, retryGen)
+	s.startAlarmFadeIn(a, ring, fade)
 
 	time.Sleep(s.alarmTimes().verifyDelay)
 	if s.alarmVerifyStandsDownForRing(a, due, ring) {

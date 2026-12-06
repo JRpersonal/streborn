@@ -258,6 +258,10 @@ type Server struct {
 	// ring is the alarm that is ringing (or snoozed) right now, if any. RAM
 	// only: see alarmsnooze.go.
 	ring alarmRing
+	// alarmFadeGen moves on whenever an alarm's fade-in must stop for a
+	// newer one (the fire's retry wakes the speaker again): a fade that sees
+	// another generation ends (alarmfade.go).
+	alarmFadeGen atomic.Uint64
 	// spotifySwitchedAway tells the Spotify manager the box was pointed at a
 	// non-Spotify source, so its #14 auto-attach does not yank the box back.
 	// nil when Spotify is not configured.

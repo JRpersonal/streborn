@@ -255,7 +255,7 @@ from the speaker's notes.
 | `PUT`  | `/api/alarms` | the whole document, ideally with the `rev` it was read at | Replaces it wholesale. With `rev`, only while that is still the stored revision, otherwise `409`. LAN only. |
 
 An alarm is
-`{"id","enabled","name","hour","minute","days","slot","volume","autoOff","snooze"}`:
+`{"id","enabled","name","hour","minute","days","slot","volume","autoOff","snooze","fadeIn"}`:
 `days` are weekdays with `0` = Sunday, `slot` is a preset 1-12, `volume` is
 1-100 or `0` to leave the speaker's own level alone, `autoOff` switches the
 speaker off that many minutes after the alarm starts (1-720, or `0` for never),
@@ -264,9 +264,13 @@ and `snooze` is how many minutes a snoozed alarm stays quiet (`5`, `9`, `10` or
 (`PUT /api/keyactions` with `{"keys":{"aux":"snooze"}}`, thumbs keys or `aux`).
 An alarm may also carry `offAt` (`"HH:MM"` in the document's zone): switch off
 at that time of day instead of after `autoOff` minutes; when set, `autoOff` is
-cleared on save. The document carries `skipDates` (`["YYYY-MM-DD",...]`, at
+cleared on save. `fadeIn: true` makes an alarm with a `volume` start quiet
+(a fifth of the volume, 1 to 5) and rise to its volume over one minute, one
+step every three seconds; a level changed during the fade (a key, the app, the
+phone) stops it and stays. Absent or `false`, the alarm starts at its volume,
+and without a `volume` the option does nothing. The document carries `skipDates` (`["YYYY-MM-DD",...]`, at
 most `status.maxSkipDates`): days on which no alarm rings. Send back every
-field you read: a `PUT` without `offAt` removes it. `GET` and `PUT` are both
+field you read: a `PUT` without `offAt` or `fadeIn` removes it. `GET` and `PUT` are both
 LAN only (`403`).
 The document also carries one IANA `zone` for the speaker; an empty zone means
 UTC. At most 8 alarms, and an alarm with no days is rejected rather than treated

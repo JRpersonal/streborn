@@ -3015,6 +3015,8 @@
   "alarms.offAtHint": "Si cette heure précède celle du réveil, l'enceinte s'éteint le lendemain.",
   "alarms.snooze": "Répéter après",
   "alarms.snoozeHint": "La répétition passe par une touche que tu choisis dans l'app ST Reborn (touche pouce ou AUX). Appuie dessus pendant que le réveil sonne.",
+  "alarms.fadeIn": "Augmenter progressivement",
+  "alarms.fadeInHint": "Démarre doucement et monte jusqu'au volume ci-dessus en une minute environ. Uniquement avec un volume réglé.",
   "alarms.keyEmpty": "Touche {{n}} (vide)",
   "alarms.keyEmptyFail": "La touche {{n}} est vide, ce réveil ne sonnerait donc pas. Enregistre d'abord une station dessus ou choisis une autre touche.",
   "settingsView.groupAlarms": "Réveil",

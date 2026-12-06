@@ -3017,6 +3017,8 @@
   "alarms.offAtHint": "Se quest'ora viene prima dell'ora della sveglia, l'altoparlante si spegne il giorno dopo.",
   "alarms.snooze": "Posticipa di",
   "alarms.snoozeHint": "Il posticipo funziona con un tasto scelto nell'app ST Reborn (tasto pollice o AUX). Premilo mentre la sveglia suona.",
+  "alarms.fadeIn": "Alza piano piano",
+  "alarms.fadeInHint": "Parte piano e sale fino al volume indicato sopra in circa un minuto. Solo con un volume impostato.",
   "settingsView.groupAlarms": "Sveglia",
   "alarms.saved": "Salvato.",
   "alarms.unsupported": "La versione di STR su questo altoparlante non ha ancora la sveglia. Aggiorna prima l'altoparlante.",
