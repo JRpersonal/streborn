@@ -213,6 +213,15 @@ type SpotifyStartingAccount interface {
 	StartingAccount() string
 }
 
+// SpotifyAttachClock says when the speaker attached the Spotify stream.
+// Without it the early signal of a pair master waiting for its partner
+// (spotify_pair_wait.go) stays off.
+type SpotifyAttachClock interface {
+	// LastSinkAttach (spotifyLastAttach): when the speaker last attached
+	// the Spotify stream, and whether it still holds it.
+	LastSinkAttach() (at time.Time, attached bool)
+}
+
 // SpotifyPauseKeeper keeps the song's place across a pause and resume from
 // STR (spotify_pausekeep.go). Without it a pause only stops the speaker and a
 // resume is the speaker's plain Play, which loses the audio the speaker had
@@ -291,6 +300,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if a, ok := e.(SpotifyStartingAccount); ok {
 			s.spotifyStartingAccount = a.StartingAccount
+		}
+		if c, ok := e.(SpotifyAttachClock); ok {
+			s.spotifyLastAttach = c.LastSinkAttach
 		}
 		if p, ok := e.(SpotifyPauseKeeper); ok {
 			s.spotifyPauseForUser = p.PauseForUser

@@ -735,6 +735,22 @@ type Server struct {
 	// playStateDetailFn overrides boxPlayStateDetail for tests. nil = the
 	// real :8090 probe (or playStateFn when only that one is set).
 	playStateDetailFn func() (standby, busy, buffering bool)
+	// playStatusLog is the speaker's recent play states as its own bus
+	// reported them, so a recovery can tell whether the speaker ever played
+	// a Spotify start it dropped (spotify_unheard.go). Own mutex.
+	playStatusLog boxPlayStatusLog
+	// pairWait is the early signal of a stereo pair or group master that
+	// waits for its partner on a Spotify start (spotify_pair_wait.go). Own
+	// mutex. pairMasterFn overrides the role check for tests (nil = the
+	// zone reads).
+	pairWait     pairWaitState
+	pairMasterFn func() (master bool, why string)
+	// pairWaitRescueTest turns the early rescue on for a test server; the
+	// production switch is the pairWaitRescue constant.
+	pairWaitRescueTest bool
+	// spotifyLastAttach (SpotifyAttachClock) is when the speaker last
+	// attached the Spotify stream and whether it still holds it.
+	spotifyLastAttach func() (at time.Time, attached bool)
 	// lastPlayPath is the NAND file the last-played stream is persisted to, so
 	// the power-on resume survives an agent restart across a long/overnight
 	// standby (in-RAM only lost the station and the box fell back to its native

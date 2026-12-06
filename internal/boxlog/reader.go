@@ -101,6 +101,9 @@ type Reader struct {
 	// playFailHandler receives each playback failure the firmware logs, so
 	// the agent can act on one instead of only recording it.
 	playFailHandler PlayFailureHandler
+	// underrunHandler receives each live "ReadyToWrite Interrupted" line with
+	// its numbers read (underrun.go).
+	underrunHandler UnderrunHandler
 	// gestureHandler receives the firmware's tap/hold verdict on a preset
 	// key, webKeyHandler every key sent over :8090/key (presetgesture.go).
 	gestureHandler PresetGestureHandler
@@ -276,6 +279,7 @@ func (r *Reader) handleLine(line string, now time.Time) {
 		}
 		r.firePower(fev)
 		r.firePlayFailure(fev)
+		r.fireUnderrun(fev)
 		r.fireMinute(fev)
 		r.fireUSBDisk(fev)
 	}

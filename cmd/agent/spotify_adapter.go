@@ -36,7 +36,11 @@ var (
 	_ webui.SpotifyRecallRecovery  = (*spotifyEngine)(nil)
 	_ webui.SpotifyStartingAccount = (*spotifyEngine)(nil)
 	_ webui.SpotifyPauseKeeper     = (*spotifyEngine)(nil)
+	_ webui.SpotifyAttachClock     = (*spotifyEngine)(nil)
 )
+
+// webui.SpotifyAttachClock
+func (e *spotifyEngine) LastSinkAttach() (time.Time, bool) { return e.m.LastSinkAttach() }
 
 // webui.SpotifyPauseKeeper
 func (e *spotifyEngine) PauseForUser(ctx context.Context)            { e.m.PauseForUser(ctx) }

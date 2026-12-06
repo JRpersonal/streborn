@@ -29,3 +29,16 @@ func TestPressSince(t *testing.T) {
 		t.Fatalf("PressSince = %v, %v; want %v, true", got, ok, at)
 	}
 }
+
+func TestRestartUnheard(t *testing.T) {
+	if RestartUnheard(context.Background()) {
+		t.Fatal("a plain context restarts an unheard start")
+	}
+	ctx := WithRestartUnheard(context.Background())
+	if !RestartUnheard(ctx) || !RestartUnheard(context.WithoutCancel(ctx)) {
+		t.Fatal("the mark did not survive")
+	}
+	if KeepTrack(ctx) {
+		t.Fatal("the restart mark must not read as keep-track")
+	}
+}

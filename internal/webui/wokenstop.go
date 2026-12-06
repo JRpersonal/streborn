@@ -333,6 +333,7 @@ func (s *Server) NoteBoxNowPlaying(raw []byte) {
 	s.panelBoxNowPlaying(raw)
 	s.observeWokenStop(raw)
 	s.noteStationVolumeNowPlaying(raw)
+	s.notePlayStatusFrame(raw, time.Now())
 }
 
 // observeWokenStop is wokenStop.apply for this server: it starts the master
