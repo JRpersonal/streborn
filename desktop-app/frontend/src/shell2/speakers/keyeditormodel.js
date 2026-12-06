@@ -16,13 +16,15 @@ import { ROW_SIZE, boxPresetRows, keyLabel, keyNum } from '../../presetrows.js';
 import { spotifyPlaying } from '../../views/spotifyui2model.js';
 import { keyFailedVerdict } from '../feedback.js';
 
-// The three sources of the browser, in the order of its tabs.
-export const EDITOR_SOURCES = Object.freeze(['radio', 'library', 'spotify']);
+// The tabs of the browser, in their order: three sources of what a key plays,
+// and the web request a key sends when it is pressed (keywebhook.js).
+export const EDITOR_SOURCES = Object.freeze(['radio', 'library', 'spotify', 'webhook']);
 
 export const SOURCE_LABEL_KEYS = Object.freeze({
   radio: 'ui2.speakers.keyEditor.srcRadio',
   library: 'ui2.speakers.keyEditor.srcLibrary',
   spotify: 'ui2.speakers.keyEditor.srcSpotify',
+  webhook: 'ui2.speakers.keyEditor.srcWebhook',
 });
 
 // The most songs a folder key keeps; the same cap as the Library's folder key

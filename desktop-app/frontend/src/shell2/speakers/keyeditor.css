@@ -65,7 +65,23 @@ html.ui2 #ui2KeyEditor .kae-key.is-chosen {
   border: 2px solid var(--u-accent);
   background: var(--u-selected);
 }
+html.ui2 #ui2KeyEditor .kae-key-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u-space-1) var(--u-space-2);
+}
 html.ui2 #ui2KeyEditor .kae-key-n { font-weight: var(--u-fw-semibold); }
+/* A key that sends a web request when pressed: said in a small outlined tag,
+   its word carries it (never the colour alone). */
+html.ui2 #ui2KeyEditor .kae-key-badge {
+  padding: 0 var(--u-space-1);
+  border: 1px solid var(--u-accent);
+  border-radius: var(--u-radius);
+  color: var(--u-text);
+  font-size: var(--u-fs-sm);
+  line-height: 1.4;
+}
 html.ui2 #ui2KeyEditor .kae-key-name {
   color: var(--u-muted);
   font-size: var(--u-fs-sm);
@@ -207,6 +223,37 @@ html.ui2 #ui2KeyEditor .kae-state {
 html.ui2 #ui2KeyEditor .kae-state p { margin: 0 0 var(--u-space-2); }
 html.ui2 #ui2KeyEditor .kae-state--error { color: var(--u-danger); }
 
+/* The Webhook tab: the request a key sends when it is pressed. */
+html.ui2 #ui2KeyEditor .kae-wh { display: flex; flex-direction: column; gap: var(--u-space-2); margin-bottom: var(--u-space-3); }
+html.ui2 #ui2KeyEditor .kae-wh .kae-label { margin-bottom: 0; }
+html.ui2 #ui2KeyEditor .kae-check {
+  display: flex;
+  align-items: center;
+  gap: var(--u-space-2);
+  min-height: var(--u-target);
+  color: var(--u-text);
+  font-size: var(--u-fs-md);
+  cursor: pointer;
+}
+html.ui2 #ui2KeyEditor .kae-check input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--u-action); }
+html.ui2 #ui2KeyEditor .kae-wh-field { flex: none; width: 100%; box-sizing: border-box; }
+html.ui2 #ui2KeyEditor .kae-wh-row { display: flex; flex-wrap: wrap; gap: var(--u-space-2) var(--u-space-3); }
+html.ui2 #ui2KeyEditor .kae-wh-cell { display: flex; flex: 0 1 8rem; flex-direction: column; gap: var(--u-space-1); min-width: 0; }
+html.ui2 #ui2KeyEditor .kae-wh-cell--wide { flex: 1 1 14rem; }
+html.ui2 #ui2KeyEditor .kae-select { flex: none; width: 100%; padding-inline-end: var(--u-space-2); }
+html.ui2 #ui2KeyEditor .kae-textarea {
+  min-height: 4.5rem;
+  padding: var(--u-space-2) var(--u-space-3);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--u-fs-sm);
+  resize: vertical;
+}
+html.ui2 #ui2KeyEditor .kae-wh-body { display: flex; flex-direction: column; gap: var(--u-space-1); }
+html.ui2 #ui2KeyEditor .kae-wh-body[hidden] { display: none; }
+html.ui2 #ui2KeyEditor .kae-wh-body .kae-note { margin: 0; }
+html.ui2 #ui2KeyEditor .kae-wh-acts { display: flex; flex-wrap: wrap; gap: var(--u-space-2); }
+html.ui2 #ui2KeyEditor .kae-input[aria-invalid="true"] { border: 2px solid var(--u-danger); }
+
 /* A put that waits for a save in flight: refused (aria-disabled), told by its
    dashed edge, its words still readable. */
 html.ui2 #ui2KeyEditor .u-btn[aria-disabled="true"] {
@@ -220,6 +267,7 @@ html.ui2 #ui2KeyEditor .kae-key:focus-visible,
 html.ui2 #ui2KeyEditor .kae-tab:focus-visible,
 html.ui2 #ui2KeyEditor .kae-open:focus-visible,
 html.ui2 #ui2KeyEditor .kae-input:focus-visible,
+html.ui2 #ui2KeyEditor .kae-check input:focus-visible,
 html.ui2 #ui2KeyEditor .kae-panel:focus-visible,
 html.ui2 #ui2KeyEditor .u-btn:focus-visible {
   outline: var(--u-focus-ring);

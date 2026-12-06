@@ -210,6 +210,52 @@ export function keyMapTarget(cfg, key) {
   return webhookSourceOnKey(cfg, key) === 'thumb' ? 'thumb' : key;
 }
 
+// WEBHOOKS_SAVED_EVENT is the window event a save of a speaker's webhook
+// document sends ({ detail: { host, port, cfg } }): the key editor of the UI
+// 2.0 preview and the remote key map both edit that document, and each keeps
+// its own copy current with the other's saves.
+export const WEBHOOKS_SAVED_EVENT = 'str:webhooks-saved';
+
+// webhookActionKey is a webhook entry reduced to what it does, so two entries
+// that send the same thing compare equal whatever their field order and
+// whichever empty fields they carry (the agent leaves empty ones out, the form
+// writes them). A missing entry is the same as one switched off and empty.
+function webhookActionKey(a) {
+  const e = a && typeof a === 'object' ? a : {};
+  const ty = String(e.type || 'http');
+  const what = ty === 'wol' ? [String(e.mac || '').trim()]
+    : ty === 'udp' ? [String(e.host || ''), Number(e.port) || 0, String(e.payload || ''), String(e.payload_enc || 'text')]
+      : [String(e.method || 'GET').toUpperCase(), String(e.url || '').trim(), String(e.body || '').trim(), String(e.content_type || '')];
+  return JSON.stringify([e.enabled === true, ty, e.mode === 'replace' ? 'replace' : 'additional', ...what]);
+}
+
+// sameWebhookAction reports whether two entries send the same thing.
+export function sameWebhookAction(a, b) {
+  return webhookActionKey(a) === webhookActionKey(b);
+}
+
+// mergeWebhookEdits is the document to write when the remote key map saves:
+// the speaker's document as it is now (fresh), with only the entries the user
+// changed in the form since it was read (edited against base) put in. Writing
+// the whole form back instead undid what the key editor or the Home Assistant
+// integration had saved meanwhile on keys the user never touched here.
+export function mergeWebhookEdits(fresh, base, edited) {
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const f = obj(fresh);
+  const b = obj(base);
+  const e = obj(edited);
+  const out = { ...f, thumb: { ...obj(f.thumb) }, buttons: { ...obj(f.buttons) } };
+  if (!sameWebhookAction(e.thumb, b.thumb)) out.thumb = { ...obj(e.thumb) };
+  const eb = obj(e.buttons);
+  const bb = obj(b.buttons);
+  for (const id of new Set([...Object.keys(bb), ...Object.keys(eb)])) {
+    if (sameWebhookAction(eb[id], bb[id])) continue;
+    if (eb[id]) out.buttons[id] = { ...eb[id] };
+    else delete out.buttons[id];
+  }
+  return out;
+}
+
 // sharedThumbFiresOn reports whether the agent would fire the shared thumbs
 // action for a press of key: it has to be valid, and the key must carry no
 // group, no key action and no working webhook of its own (the agent's

@@ -37,6 +37,9 @@ export function defaultScenario() {
     // or host: [{ slot, code, ageSec, id?, account? }], served inside the
     // Status answer as the agent does (internal/webui/keyoutcome.go).
     keyNotes: {},
+    // A speaker's webhook document (GET /api/webhooks) per roster key or host,
+    // replacing the empty one: { thumb, buttons: { preset1, aux, ... } }.
+    webhooks: {},
     appInfo: { version: 'v1.0.19', build: '2026-10-23' },
     bindings: {},
     routes: {},
@@ -175,6 +178,7 @@ export function resolveScenario(sc, roster = ROSTER) {
     zones: byHost(s.zones),
     presets: byHost(s.presets),
     keyNotes: byHost(s.keyNotes),
+    webhooks: byHost(s.webhooks),
     volume,
     appInfo: s.appInfo,
     bindings: s.bindings,

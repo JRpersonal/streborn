@@ -212,7 +212,7 @@ describe('folderPayload', () => {
 
 describe('the editor\'s strings', () => {
   it('names every source tab', () => {
-    expect(EDITOR_SOURCES).toEqual(['radio', 'library', 'spotify']);
+    expect(EDITOR_SOURCES).toEqual(['radio', 'library', 'spotify', 'webhook']);
     for (const s of EDITOR_SOURCES) expect(en[SOURCE_LABEL_KEYS[s]], s).toBeTruthy();
   });
 
@@ -222,7 +222,8 @@ describe('the editor\'s strings', () => {
     expect(keys.length).toBeGreaterThan(20);
     for (const k of keys) expect(en[k], k).toBeTruthy();
     const de = JSON.parse(readFileSync(new URL('../../i18n/bundles/de.json', import.meta.url), 'utf8'));
-    for (const k of Object.keys(en).filter((x) => x.startsWith('ui2.speakers.keyEditor.') && !/^ui2\.speakers\.keyEditor\.src/.test(x))) {
+    // The tab names and the key's "Webhook" tag are names, the same in German.
+    for (const k of Object.keys(en).filter((x) => x.startsWith('ui2.speakers.keyEditor.') && !/^ui2\.speakers\.keyEditor\.(src|whBadge$)/.test(x))) {
       expect(de[k], k).not.toBe(en[k]);
     }
     expect(de['ui2.speakers.keyEditor.intro']).toContain('Wähle');

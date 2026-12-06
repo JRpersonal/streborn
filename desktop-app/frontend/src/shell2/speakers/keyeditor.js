@@ -13,10 +13,12 @@
 //     agent can keep: a station or a library song or folder through the agent's
 //     own record of the play (POST /api/box/save-playing), Spotify and Pandora
 //     or iHeartRadio through their own saves (the agent answers 422 for those);
-//   - on the right three tabs: Radio (the favourites, and a station search),
+//   - on the right four tabs: Radio (the favourites, and a station search),
 //     Library (the media servers, folder by folder: a folder or a song onto the
-//     key) and Spotify (the playlists, albums and artists the speaker played
-//     lately).
+//     key), Spotify (the playlists, albums and artists the speaker played
+//     lately) and Webhook (the web request the key sends when it is pressed,
+//     for example to Home Assistant; keys 1 to 6, keywebhook.js). A key that
+//     sends one says so on its tile.
 //
 // Every outcome is said in the editor's own line, named with the key and the
 // speaker (docs/UI-2.0.md rules 1 to 3): "saving it to key 3" while it is out,
@@ -46,9 +48,14 @@ import { keyNum } from '../../presetrows.js';
 import { nativeServiceLabel } from '../../nativeservice.js';
 import { libraryTrackRef, saveLibraryTrackPreset } from '../../librarytrackref.js';
 import {
-  BrowseLibrary, GetPresets, ListMediaServers, MovePreset, RadioSearch, RecentPlayed,
-  SaveFolderPreset, SaveNativePreset, SavePlayingPreset, SaveSpotifyPreset,
+  BrowseLibrary, GetPresets, GetWebhooks, ListMediaServers, MovePreset, RadioSearch, RecentPlayed,
+  SaveFolderPreset, SaveNativePreset, SavePlayingPreset, SaveSpotifyPreset, SaveWebhookConfig, TestWebhookAction,
 } from '../../api.js';
+import { WEBHOOKS_SAVED_EVENT } from '../../groupkeys.js';
+import {
+  defaultWebhookBody, keyWebhookKind, keyWebhookSlots, normalizeWebhooks, sameKeyWebhook,
+  webhookAction, webhookDraft, webhookDraftError, webhookKeyId, withKeyWebhook,
+} from './keywebhook.js';
 import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../feedback.js';
 import { errorText } from './sectionmsg.js';
 import { tabIndexFor } from '../../tabrow.js';
@@ -70,6 +77,10 @@ const fresh = () => ({
   radio: { q: '', shownQ: '', busy: false, hits: null, err: '' },
   lib: { servers: null, busy: false, err: '', udn: '', stack: [], page: null, pageErr: '' },
   spotify: { items: null, busy: false, err: '' },
+  // The speaker's webhook document (normalizeWebhooks), what was typed per
+  // key and not saved yet (slot -> draft), and rev, bumped when the form
+  // must be drawn anew from them (a read, a save): typing never redraws it.
+  wh: { cfg: null, busy: false, err: '', drafts: {}, rev: 0 },
 });
 
 let ed = fresh();
@@ -125,9 +136,11 @@ export function paintKeyEditor(el, ctx = {}) {
     ed.radio.q = keepQ;
     box = b;
     loadKeys();
+    loadWebhooks();
     ensureSource();
   } else if (ctx.reread && !ed.busy) {
     loadKeys();
+    loadWebhooks();
   }
   box = b;
   paint(moved);
@@ -153,6 +166,24 @@ export function resetKeyEditor() {
 export function aimKeyEditor({ host, slot, mode } = {}) {
   const s = Number(slot);
   aim = host && s > 0 ? { host, slot: s, mode: mode === 'favorites' ? 'favorites' : 'find', at: Date.now() } : null;
+}
+
+// openKeyEditorWebhook opens the editor's Webhook tab, on the chosen key or,
+// when that is a key pressed twice (no webhook there), on key 1, and brings
+// the editor into view with the keyboard on the tab. The remote key map's
+// link (speaker.js) calls it; the editor sits on the same tab above it.
+export function openKeyEditorWebhook() {
+  if (!root || !box) return false;
+  if (!webhookKeyId(ed.slot) && !ed.busy) { ed.slot = 1; ed.result = null; }
+  source = 'webhook';
+  ensureSource();
+  paint();
+  const tab = root.querySelector('#kaeTab-webhook');
+  if (tab) {
+    if (typeof tab.scrollIntoView === 'function') tab.scrollIntoView({ block: 'center' });
+    tab.focus();
+  }
+  return true;
 }
 
 // keyEditorAim is the aim still waiting, or null (tests).
@@ -209,7 +240,7 @@ function paint(force = false) {
   const what = nowPlayingWhat(sameBoxIdentity(state.currentBox, box) ? state : {}, L('nowUnnamed'));
   setText('#kaeTitle', L('title', { name: speaker }));
   setText('#kaeKeysLabel', L('keysLabel', { name: speaker }));
-  part('keys', [speaker, ed.presets, ed.keysErr, ed.slot], '#kaeKeyArea', keyAreaHTML);
+  part('keys', [speaker, ed.presets, ed.keysErr, ed.slot, keyWebhookSlots(ed.wh.cfg)], '#kaeKeyArea', keyAreaHTML);
   paintNow(what);
   paintResult();
   paintTabs();
@@ -217,8 +248,11 @@ function paint(force = false) {
   // The favourites live in this computer's storage and change on Radio. The
   // query being typed is not part of it: the field is the frame's.
   const r = ed.radio;
+  // The webhook form is drawn from the drafts, which typing changes without a
+  // redraw: only a read or a save (rev) draws it anew.
+  const wh = source === 'webhook' ? [ed.wh.busy, ed.wh.err, ed.wh.rev, !!ed.wh.cfg] : 0;
   part('panel', [speaker, source, ed.slot, ed.busy, r.shownQ, r.busy, r.hits, r.err, ed.lib, ed.spotify,
-    source === 'radio' ? favStations().length : 0], '#kaePanelBody', panelHTML);
+    source === 'radio' ? favStations().length : 0, wh], '#kaePanelBody', panelHTML);
   if (keep && doc && !root.contains(doc.activeElement)) {
     // A control that went with the repaint (Move, once the move is done)
     // hands the keyboard to the chosen key, the one the outcome is about.
@@ -348,14 +382,18 @@ function keysHTML(keys) {
       + `<button type="button" class="u-btn u-btn--secondary kae-keys-retry" data-kf="keysretry">${escapeHtml(t('ui2.speakers.speaker.tryAgain'))}</button></div>`;
   }
   if (!ed.presets) return `<p class="kae-state" role="status">${escapeHtml(L('keysLoading', { name: speaker }))}</p>`;
+  // A key that sends a web request when pressed says so on its tile, in
+  // words (part of its name for a screen reader), not by a colour.
+  const hooked = new Set(keyWebhookSlots(ed.wh.cfg));
   const rows = [1, 2].map((row) => {
     const list = keys.filter((k) => k.row === row);
     if (!list.length) return '';
     const head = row === 2 ? `<p class="kae-row-label">${escapeHtml(L('rowTwice'))}</p>` : '';
     return head + `<div class="kae-keylist">${list.map((k) => {
       const on = k.slot === ed.slot;
+      const badge = hooked.has(k.slot) ? `<span class="kae-key-badge">${escapeHtml(L('whBadge'))}</span>` : '';
       return `<button type="button" class="kae-key${on ? ' is-chosen' : ''}${k.empty ? ' is-empty' : ''}" data-slot="${k.slot}" data-kf="key-${k.slot}" aria-pressed="${on}">`
-        + `<span class="kae-key-n">${escapeHtml(k.label)}</span>`
+        + `<span class="kae-key-top"><span class="kae-key-n">${escapeHtml(k.label)}</span>${badge}</span>`
         + `<span class="kae-key-name">${escapeHtml(k.empty ? L('keyEmpty') : k.name)}</span></button>`;
     }).join('')}</div>`;
   }).join('');
@@ -384,7 +422,70 @@ function tabsHTML() {
 function panelHTML() {
   if (source === 'library') return libraryHTML();
   if (source === 'spotify') return spotifyHTML();
+  if (source === 'webhook') return webhookHTML();
   return radioHTML();
+}
+
+// ---------- the Webhook tab ----------
+
+// draftFor is the chosen key's request as the form shows it: what was typed
+// and not saved yet, else what the speaker keeps, else a new one.
+function draftFor(slot) {
+  return ed.wh.drafts[slot] || webhookDraft(ed.wh.cfg, slot, box && box.deviceID);
+}
+
+function setDraft(patch) {
+  const slot = ed.slot;
+  if (!webhookKeyId(slot)) return;
+  ed.wh.drafts[slot] = { ...draftFor(slot), ...patch };
+}
+
+// whMoreHTML points to the remote key map below, where the keys that are no
+// preset key (AUX, Power, Back, Forward, Play/Pause, the thumbs) and a Wake-on-
+// LAN or UDP packet are set.
+function whMoreHTML() {
+  return `<p class="kae-note kae-wh-more-line">${escapeHtml(L('whMore'))} `
+    + `<button type="button" class="u-btn u-btn--secondary kae-wh-more" data-kf="wh-more">${escapeHtml(L('whMoreBtn'))}</button></p>`;
+}
+
+function webhookHTML() {
+  const w = ed.wh;
+  if (!webhookKeyId(ed.slot)) return `<p class="kae-note">${escapeHtml(L('whRowTwo'))}</p>${whMoreHTML()}`;
+  if (w.err && !w.cfg) {
+    return `<div class="kae-state kae-state--error" role="alert"><p>${escapeHtml(L('whFailed', { name: speaker, detail: w.err }))}</p>`
+      + `<button type="button" class="u-btn u-btn--secondary kae-wh-retry" data-kf="whretry">${escapeHtml(t('ui2.speakers.speaker.tryAgain'))}</button></div>`;
+  }
+  if (!w.cfg) return stateLine(L('whLoading', { name: speaker }));
+  const num = n();
+  const kind = keyWebhookKind(w.cfg, ed.slot);
+  if (kind) return `<p class="kae-note">${escapeHtml(L(kind === 'wol' ? 'whOtherWol' : 'whOtherUdp', { n: num }))}</p>${whMoreHTML()}`;
+  const d = draftFor(ed.slot);
+  const methods = ['POST', 'GET', ...(['POST', 'GET'].includes(d.method) ? [] : [d.method])];
+  const opt = (v, label, on) => `<option value="${escapeAttr(v)}"${on ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+  const dis = ed.busy ? ' aria-disabled="true"' : '';
+  return `<p class="kae-note">${escapeHtml(L('whIntro', { n: num, name: speaker }))}</p>`
+    + '<form class="kae-wh" id="kaeWhForm" novalidate>'
+    + `<label class="kae-check"><input type="checkbox" id="kaeWhOn" data-kf="wh-on"${d.enabled ? ' checked' : ''}> ${escapeHtml(L('whEnabled', { n: num }))}</label>`
+    + `<label class="kae-label" for="kaeWhUrl">${escapeHtml(L('whUrl'))}</label>`
+    + `<input type="url" class="kae-input kae-wh-field" id="kaeWhUrl" data-kf="wh-url" value="${escapeAttr(d.url)}" placeholder="${escapeAttr(t('settingsView.webhookUrlPlaceholder'))}" autocomplete="off" spellcheck="false">`
+    + '<div class="kae-wh-row">'
+    + `<span class="kae-wh-cell"><label class="kae-label" for="kaeWhMethod">${escapeHtml(L('whMethod'))}</label>`
+    + `<select class="kae-input kae-select" id="kaeWhMethod" data-kf="wh-method">${methods.map((m) => opt(m, m, m === d.method)).join('')}</select></span>`
+    + `<span class="kae-wh-cell kae-wh-cell--wide"><label class="kae-label" for="kaeWhMode">${escapeHtml(L('whMode', { n: num }))}</label>`
+    + `<select class="kae-input kae-select" id="kaeWhMode" data-kf="wh-mode">`
+    + opt('additional', t('settingsView.webhookModeAdditional'), d.mode !== 'replace')
+    + opt('replace', t('settingsView.webhookModeReplace'), d.mode === 'replace')
+    + '</select></span></div>'
+    + `<div class="kae-wh-body" id="kaeWhBodyRow"${d.method === 'GET' ? ' hidden' : ''}>`
+    + `<label class="kae-label" for="kaeWhBody">${escapeHtml(L('whBody'))}</label>`
+    + `<textarea class="kae-input kae-textarea kae-wh-field" id="kaeWhBody" data-kf="wh-body" rows="3" spellcheck="false" aria-describedby="kaeWhBodyHint">${escapeHtml(d.body)}</textarea>`
+    + `<p class="kae-note" id="kaeWhBodyHint">${escapeHtml(L('whBodyHint'))} `
+    + `<button type="button" class="u-btn u-btn--secondary kae-wh-default" data-kf="wh-default">${escapeHtml(L('whBodyDefault'))}</button></p></div>`
+    + '<div class="kae-wh-acts">'
+    + `<button type="button" class="u-btn u-btn--secondary kae-wh-test" data-kf="wh-test" aria-label="${escapeAttr(L('whTestName', { n: num, name: speaker }))}"${dis}>${escapeHtml(L('whTest'))}</button>`
+    + `<button type="submit" class="u-btn u-btn--primary kae-wh-save" data-kf="wh-save" aria-label="${escapeAttr(L('whSaveName', { n: num, name: speaker }))}"${dis}>${escapeHtml(L('whSave', { n: num }))}</button>`
+    + '</div></form>'
+    + whMoreHTML();
 }
 
 // putButton is the one action of a source row: its words say the key, its name
@@ -549,10 +650,48 @@ function wire() {
     if (cid) { openFolder(Number(cid.dataset.cid)); return; }
     if (e.target.closest('.kae-back')) { libBack(); return; }
     if (e.target.closest('.kae-lib-retry')) { loadServers(); return; }
+    if (e.target.closest('.kae-wh-retry')) { loadWebhooks(); return; }
+    if (e.target.closest('.kae-wh-test')) { if (!ed.busy) testWebhook(); return; }
+    if (e.target.closest('.kae-wh-more')) { openKeyMap(); return; }
+    if (e.target.closest('.kae-wh-default')) {
+      const body = defaultWebhookBody(ed.slot, box && box.deviceID);
+      setDraft({ body });
+      const f = root.querySelector('#kaeWhBody');
+      if (f) { f.value = body; f.focus(); }
+      return;
+    }
     if (e.target.closest('.kae-favs')) {
       ed.radio = { ...ed.radio, q: '', hits: null, err: '', shownQ: '' };
       paint();
     }
+  });
+  // The webhook form: what is typed goes into the key's draft, nothing is
+  // redrawn (the fields are the user's while they type).
+  body.addEventListener('input', (e) => {
+    const id = e.target && e.target.id;
+    if (id === 'kaeWhUrl') {
+      setDraft({ url: e.target.value });
+      if (e.target.hasAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid');
+    } else if (id === 'kaeWhBody') {
+      setDraft({ body: e.target.value });
+    }
+  });
+  body.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el) return;
+    if (el.id === 'kaeWhOn') setDraft({ enabled: !!el.checked });
+    else if (el.id === 'kaeWhMode') setDraft({ mode: el.value === 'replace' ? 'replace' : 'additional' });
+    else if (el.id === 'kaeWhMethod') {
+      setDraft({ method: el.value });
+      // A GET sends no body: its field goes, and comes back with POST.
+      const row = root.querySelector('#kaeWhBodyRow');
+      if (row) row.hidden = el.value === 'GET';
+    }
+  });
+  body.addEventListener('submit', (e) => {
+    if (!e.target || e.target.id !== 'kaeWhForm') return;
+    e.preventDefault();
+    if (!ed.busy) saveWebhook();
   });
 }
 
@@ -572,6 +711,7 @@ function pickSource(src, focus = false) {
 function ensureSource() {
   if (source === 'library' && !ed.lib.servers && !ed.lib.busy && !ed.lib.err) loadServers();
   if (source === 'spotify' && !ed.spotify.items && !ed.spotify.busy && !ed.spotify.err) loadSpotify();
+  if (source === 'webhook' && !ed.wh.cfg && !ed.wh.busy && !ed.wh.err && ed.host) loadWebhooks();
 }
 
 // ---------- reads ----------
@@ -707,6 +847,149 @@ async function loadSpotify() {
       paint();
     }
   }
+}
+
+// loadWebhooks reads the speaker's webhook document: the badges on the keys
+// and the Webhook tab come from it. An agent without one leaves the badges
+// off and the tab says so, with a way to try again.
+async function loadWebhooks() {
+  const g = gen;
+  const b = { host: ed.host, port: ed.port };
+  if (!b.host) return;
+  ed.wh = { ...ed.wh, busy: true, err: '' };
+  paint();
+  try {
+    const raw = await GetWebhooks(b.host, b.port);
+    if (g !== gen) return;
+    ed.wh.cfg = normalizeWebhooks(raw);
+    ed.wh.rev++;
+  } catch (err) {
+    if (g !== gen) return;
+    ed.wh.err = errorText(err);
+  } finally {
+    if (g === gen) {
+      ed.wh.busy = false;
+      paint();
+    }
+  }
+}
+
+// The other place that edits the document, the remote key map below, saved:
+// its entries come in, and a key's request typed here and not saved stays.
+if (typeof window !== 'undefined') {
+  window.addEventListener(WEBHOOKS_SAVED_EVENT, (e) => {
+    const d = e && e.detail;
+    if (!d || d.from === 'editor' || !d.cfg || d.host !== ed.host) return;
+    ed.wh.cfg = normalizeWebhooks(d.cfg);
+    ed.wh.err = '';
+    ed.wh.rev++;
+    paint();
+  });
+}
+
+function announceWebhooks(b, cfg) {
+  try {
+    window.dispatchEvent(new CustomEvent(WEBHOOKS_SAVED_EVENT, { detail: { host: b.host, port: b.port, cfg: JSON.parse(JSON.stringify(cfg)), from: 'editor' } }));
+  } catch { /* nobody listens */ }
+}
+
+// whRefused says what keeps the draft from going out, in the editor's line,
+// and puts the keyboard on the address field it is about.
+function whRefused(key) {
+  ed.result = { tone: 'error', text: L(key) };
+  paint();
+  const f = root && root.querySelector('#kaeWhUrl');
+  if (f) {
+    f.setAttribute('aria-invalid', 'true');
+    f.focus();
+  }
+}
+
+// saveWebhook keeps the chosen key's request on the speaker: a fresh read of
+// the whole document, this key's entry changed, the whole document written
+// back (withKeyWebhook), so the other keys and the thumbs entry stay as they
+// are. Done only when a read after the save shows the entry.
+async function saveWebhook() {
+  if (ed.busy || !box) return;
+  const slot = ed.slot;
+  if (!webhookKeyId(slot)) return;
+  const draft = draftFor(slot);
+  const bad = webhookDraftError(draft);
+  if (bad) { whRefused(bad); return; }
+  const b = box;
+  const g = gen;
+  const num = keyNum(slot, t);
+  const spk = speaker;
+  ed.busy = true;
+  ed.result = { tone: 'busy', text: L('whSaving', { n: num, name: spk }) };
+  paint();
+  let result;
+  try {
+    const fresh = normalizeWebhooks(await GetWebhooks(b.host, b.port));
+    const next = withKeyWebhook(fresh, slot, draft);
+    await SaveWebhookConfig(b.host, b.port, next);
+    let back = null;
+    try { back = normalizeWebhooks(await GetWebhooks(b.host, b.port)); } catch { back = null; }
+    if (g !== gen) return;
+    ed.wh.cfg = back || next;
+    ed.wh.err = '';
+    delete ed.wh.drafts[slot];
+    ed.wh.rev++;
+    announceWebhooks(b, ed.wh.cfg);
+    if (!back || !sameKeyWebhook(back, next, slot)) result = { tone: 'warn', text: L('whNotConfirmed', { n: num, name: spk }) };
+    else result = { tone: 'ok', text: L(draft.enabled ? 'whSaved' : 'whSavedOff', { n: num, name: spk }) };
+  } catch (err) {
+    if (g !== gen) return;
+    result = { tone: 'error', text: L('whSaveFailed', { n: num, name: spk, detail: errorText(err) }) };
+  }
+  ed.busy = false;
+  ed.result = result;
+  paint();
+}
+
+// testWebhook has the speaker send the request as the form shows it, once,
+// saved or not: the speaker sends it, so the test proves the speaker reaches
+// the address, not only this computer.
+async function testWebhook() {
+  if (ed.busy || !box) return;
+  const slot = ed.slot;
+  if (!webhookKeyId(slot)) return;
+  const draft = draftFor(slot);
+  const bad = webhookDraftError(draft, { test: true });
+  if (bad) { whRefused(bad); return; }
+  const b = box;
+  const g = gen;
+  const num = keyNum(slot, t);
+  const spk = speaker;
+  ed.busy = true;
+  ed.result = { tone: 'busy', text: L('whTesting', { n: num, name: spk }) };
+  paint();
+  let result;
+  try {
+    const r = (await TestWebhookAction(b.host, b.port, JSON.stringify({ ...webhookAction(draft), enabled: true }))) || {};
+    const status = Number(r.status) || 0;
+    result = r.ok !== false && status >= 200 && status < 400
+      ? { tone: 'ok', text: L('whTestOk', { name: spk, status }) }
+      : { tone: 'warn', text: L('whTestBad', { name: spk, status: status || '?' }) };
+  } catch (err) {
+    result = { tone: 'error', text: L('whTestFailed', { name: spk, detail: errorText(err) }) };
+  }
+  if (g !== gen) return;
+  ed.busy = false;
+  ed.result = result;
+  paint();
+}
+
+// openKeyMap opens the remote key map (the expert section on this tab, below
+// the editor) and puts the keyboard on its heading.
+function openKeyMap() {
+  if (typeof document === 'undefined') return;
+  const sec = document.getElementById('webhookSection');
+  if (!sec) return;
+  sec.open = true;
+  const head = sec.querySelector(':scope > summary') || sec;
+  if (typeof sec.scrollIntoView === 'function') sec.scrollIntoView({ block: 'start' });
+  if (typeof head.focus === 'function') head.focus();
 }
 
 function focusIn(sel) {

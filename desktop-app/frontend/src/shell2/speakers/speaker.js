@@ -62,7 +62,8 @@
 //                in a slot of its own), hwKeys (new: the "Repair speaker
 //                buttons" action, taken out
 //                of the classic syncKeys expert section), keyMap (remote key
-//                map, key actions incl. sleep, snooze and bass, webhooks),
+//                map, key actions incl. sleep, snooze and bass, webhooks; a
+//                line leads to the key editor's Webhook tab for keys 1 to 6),
 //                urlPreset, voice;
 //   maintenance  actions (identify, save logs, support mail, restart, remove
 //                a conflicting tool or cloud address, factory reset, remove
@@ -91,7 +92,7 @@ import { SPEAKER_TABS, SPEAKER_TAB_LABEL_KEYS, normalizeTab } from './routes.js'
 import { tabIndexFor } from '../../tabrow.js';
 import { connectBusy, listStateNow, noSpeakersState } from '../state.js';
 import { attentionCardHTML, attentionItems, attentionSig, runAttentionAction } from '../attention.js';
-import { paintKeyEditor } from './keyeditor.js';
+import { openKeyEditorWebhook, paintKeyEditor } from './keyeditor.js';
 import './speaker.css';
 
 const tabId = (tab) => `ui2SpkTab-${tab}`;
@@ -424,6 +425,20 @@ export function arrangeSpeakerSections(ctx = {}) {
     if (help) grid.appendChild(help);
     if (home) home.remove();
     body.appendChild(card);
+  }
+  // Keys and alarms: the remote key map edits the webhooks of every key; keys
+  // 1 to 6 have theirs in the key editor above too (its Webhook tab). The map
+  // says so and leads there, so neither place looks like the only one.
+  const keyMap = body.querySelector('[data-ui2-sec="keyMap"]');
+  if (keyMap && !keyMap.querySelector('.sps-keymap-editor')) {
+    const line = document.createElement('p');
+    line.className = 'muted small sps-keymap-editor';
+    line.innerHTML = `${escapeHtml(t('ui2.speakers.speaker.keyMapToEditor'))} `
+      + `<button type="button" class="btn btn-mini sps-keymap-editor-btn">${escapeHtml(t('ui2.speakers.speaker.keyMapToEditorBtn'))}</button>`;
+    line.querySelector('button').addEventListener('click', () => { openKeyEditorWebhook(); });
+    const summary = keyMap.querySelector('summary');
+    if (summary && summary.nextSibling) keyMap.insertBefore(line, summary.nextSibling);
+    else keyMap.appendChild(line);
   }
   // Overview: the Network summary, read from the same answer the Network tab
   // shows in full.

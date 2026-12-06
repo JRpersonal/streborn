@@ -6,8 +6,47 @@ import {
   normalizeDoc, templateFromBoxes, templateFromStored, validateTemplate,
   withTemplate, withoutTemplate, keyOf, bindKey, describeTemplate, webhookOnKey,
   validWolMac, webhookSourceOnKey, keyMapTarget, groupKeyWebhookWarnKey, groupKeyErrorBannerKey,
-  webhookConfigured, sharedThumbFiresOn, groupKeyErrorBanners,
+  webhookConfigured, sharedThumbFiresOn, groupKeyErrorBanners, mergeWebhookEdits, sameWebhookAction,
 } from './groupkeys.js';
+
+describe('mergeWebhookEdits (the remote key map saves only what it changed)', () => {
+  const ha = { enabled: true, type: 'http', method: 'POST', url: 'http://192.0.2.5:8123/api/webhook/abc', body: '{"key":"preset3","speaker":"device-id-here"}', content_type: 'application/json', mode: 'additional' };
+  it('keeps what the key editor saved meanwhile on a key the form only looked at', () => {
+    // The form read the document before preset3 got its webhook in the key
+    // editor; the user then opened preset3 on the remote (a capture of the
+    // old, empty entry, written with every empty field) and changed AUX.
+    const base = { thumb: {}, buttons: { aux: { enabled: false, type: 'http', url: 'http://192.0.2.6/a' } } };
+    const edited = {
+      thumb: { enabled: false, type: 'http', method: 'GET', url: '', body: '', content_type: '' },
+      buttons: {
+        aux: { enabled: true, type: 'http', method: 'GET', url: 'http://192.0.2.6/a', body: '', content_type: '' },
+        preset3: { enabled: false, type: 'http', method: 'GET', url: '', body: '', content_type: '', mode: 'additional' },
+      },
+    };
+    const fresh = { thumb: {}, buttons: { aux: base.buttons.aux, preset3: ha, power: { enabled: true, url: 'http://192.0.2.7' } }, extra: 1 };
+    const out = mergeWebhookEdits(fresh, base, edited);
+    expect(out.buttons.preset3).toEqual(ha);
+    expect(out.buttons.power).toEqual(fresh.buttons.power);
+    expect(out.buttons.aux.enabled).toBe(true);
+    expect(out.thumb).toEqual({});
+    expect(out.extra).toBe(1);
+    // fresh itself is left alone.
+    expect(fresh.buttons.aux.enabled).toBe(false);
+  });
+  it('writes a changed entry over the fresh one and drops one the form removed', () => {
+    const base = { thumb: { enabled: true, url: 'http://x' }, buttons: { preset1: ha } };
+    const edited = { thumb: { enabled: false, url: 'http://x' }, buttons: {} };
+    const out = mergeWebhookEdits({ thumb: base.thumb, buttons: { preset1: ha } }, base, edited);
+    expect(out.thumb.enabled).toBe(false);
+    expect(out.buttons.preset1).toBeUndefined();
+  });
+  it('compares by what an entry sends, not by its field order or empty fields', () => {
+    expect(sameWebhookAction(undefined, { enabled: false, type: 'http', method: 'GET', url: '', body: '', content_type: '' })).toBe(true);
+    expect(sameWebhookAction({ url: 'http://a', enabled: true }, { enabled: true, type: 'http', method: 'get', url: 'http://a' })).toBe(true);
+    expect(sameWebhookAction({ enabled: true, url: 'http://a' }, { enabled: true, url: 'http://a', mode: 'replace' })).toBe(false);
+    expect(sameWebhookAction({ enabled: true, type: 'udp', host: 'h', port: 9 }, { enabled: true, type: 'udp', host: 'h', port: 9, payload_enc: 'text' })).toBe(true);
+  });
+});
 
 const living = { deviceID: 'AAAA', host: '192.0.2.10', friendlyName: 'Living room' };
 const kitchen = { deviceID: 'BBBB', host: '192.0.2.11', friendlyName: 'Kitchen' };

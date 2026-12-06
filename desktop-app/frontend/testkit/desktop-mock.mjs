@@ -41,10 +41,10 @@ export const MODELLED_BINDINGS = [
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
   'RecentPlayed', 'RefreshKnownBoxes', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
-  'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SearchLibrary',
+  'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
   'SetAppFlag', 'SetAppLocale', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetPreset', 'SetStandbyClock',
   'SpotifyNowPlaying', 'StartQueue', 'Status', 'Stop', 'StickConfigs', 'StickVersion', 'StoreSpeakerWiFiCopy', 'StreamBitrate', 'StreamTitleInfo',
-  'SuggestBoxLanguage', 'TrackPosition', 'TryWiFiPassword', 'WakeBox',
+  'SuggestBoxLanguage', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'WakeBox',
 ];
 
 export function installDesktopMock({ scenario, demo }) {
@@ -97,6 +97,7 @@ export function installDesktopMock({ scenario, demo }) {
     presets: {},                        // host -> preset list (copied on first read)
     zones: clone(sc.zones) || {},       // host -> GetZoneState document
     keyNotes: clone(sc.keyNotes) || {}, // host -> [{ slot, code, ageSec, id?, account? }] (keyoutcome.go)
+    webhooks: {},                       // host -> webhook document (copied on first read)
   });
   let state = fresh();
   if (reloaded) {
@@ -125,6 +126,10 @@ export function installDesktopMock({ scenario, demo }) {
       state.presets[h] = own ? clone(own) : clone(rowsOf(h) === 2 ? [...demo.presets, ...(demo.presetsRow2 || [])] : demo.presets);
     }
     return state.presets[h];
+  };
+  const webhooksFor = (h) => {
+    if (!state.webhooks[h]) state.webhooks[h] = clone(sc.webhooks && sc.webhooks[h]) || { thumb: {}, buttons: {} };
+    return state.webhooks[h];
   };
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const fill = (tpl, vals) => tpl.replace(/%%(\w+)%%/g, (_, k) => (k === 'art' ? vals.art : esc(vals[k])));
@@ -405,7 +410,16 @@ export function installDesktopMock({ scenario, demo }) {
     SuggestBoxLanguage: () => 3,
     GetBoxLanguage: () => '3',
     GetAirplayOpt: () => ({ enabled: true }),
-    GetWebhooks: () => ({ thumb: {}, buttons: {} }),
+    // A speaker's webhook document (internal/webhooks): scenario.webhooks
+    // [host] to start with, kept per host so a save reads back. The agent
+    // takes the whole document on a save, as the PUT does.
+    GetWebhooks: ([h]) => clone(webhooksFor(h)),
+    SaveWebhookConfig: ([h, , cfg]) => {
+      state.webhooks[h] = clone(cfg) || { thumb: {}, buttons: {} };
+      return undefined;
+    },
+    // The speaker sends the request once; the demo address answers 200.
+    TestWebhookAction: () => ({ ok: true, status: 200 }),
     GetGroupKeys: () => ({ bindings: {} }),
     // Readable display-track setting; onPanel hides the re-buffer warning.
     GetDisplayTrack: () => ({ enabled: false, mode: 'both', onPanel: true, supported: true }),
