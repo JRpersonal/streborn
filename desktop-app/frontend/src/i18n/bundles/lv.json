@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "Izņemt {{name}}",
   "ui2.side.adding": "Pievieno {{name}}...",
   "ui2.side.removing": "Izņem {{name}}...",
+  "ui2.side.joining": "Pievieno grupai...",
+  "ui2.side.leaving": "Izņem no grupas...",
   "ui2.side.pairName": "{{name}} (stereo)",
   "ui2.side.pairAlone": "Stereo pāris var pievienoties grupai, bet nevar to vadīt. Lai atskaņotu kopā, vadiet citu skaļruni un pievienojiet pāri tur.",
   "ui2.side.empty": "Skaļruņi vēl nav atrasti.",

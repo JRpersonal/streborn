@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "{{name}} を外す",
   "ui2.side.adding": "{{name}} を追加中...",
   "ui2.side.removing": "{{name}} を外しています...",
+  "ui2.side.joining": "グループに追加中...",
+  "ui2.side.leaving": "グループから外しています...",
   "ui2.side.pairName": "{{name}}（ステレオ）",
   "ui2.side.pairAlone": "ステレオペアはグループに参加できますが、率いることはできません。一緒に再生するには、別のスピーカーを操作して、そこにペアを追加してください。",
   "ui2.side.empty": "スピーカーはまだ見つかっていません。",

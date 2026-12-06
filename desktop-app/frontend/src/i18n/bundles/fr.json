@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "Retirer {{name}}",
   "ui2.side.adding": "Ajout de {{name}}...",
   "ui2.side.removing": "Retrait de {{name}}...",
+  "ui2.side.joining": "Ajout au groupe...",
+  "ui2.side.leaving": "Retrait du groupe...",
   "ui2.side.pairName": "{{name}} (stéréo)",
   "ui2.side.pairAlone": "Une paire stéréo peut rejoindre un groupe, mais pas en diriger un. Pour jouer ensemble, pilotez une autre enceinte et ajoutez-y la paire.",
   "ui2.side.empty": "Aucune enceinte trouvée pour l’instant.",

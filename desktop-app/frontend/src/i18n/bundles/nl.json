@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "{{name}} eruit halen",
   "ui2.side.adding": "{{name}} wordt toegevoegd...",
   "ui2.side.removing": "{{name}} wordt eruit gehaald...",
+  "ui2.side.joining": "Wordt toegevoegd...",
+  "ui2.side.leaving": "Wordt eruit gehaald...",
   "ui2.side.pairName": "{{name}} (stereo)",
   "ui2.side.pairAlone": "Een stereopaar kan bij een groep komen, maar er geen leiden. Om samen te spelen bedien je een andere speaker en voeg je het paar daar toe.",
   "ui2.side.empty": "Nog geen speakers gevonden.",

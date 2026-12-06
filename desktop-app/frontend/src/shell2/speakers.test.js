@@ -2,7 +2,7 @@
 // group pinned, "+" and "-" exactly where the group edit would act.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { actionLabel, pairIconShown, rovingIndex, rowNameShown, sidebarHTML, sidebarModel, speakerRowLabel } from './speakers.js';
+import { actionLabel, pairIconShown, rovingIndex, rowNameShown, sidebarHTML, sidebarModel, sidebarSignature, speakerRowLabel } from './speakers.js';
 import { groupMemberBoxes, stereoPairsOf } from '../groups.js';
 import en from '../i18n/bundles/en.json';
 import { setLocale } from '../i18n/index.js';
@@ -300,6 +300,78 @@ describe('sidebar speaker markup', () => {
     const out = sidebarHTML(m);
     expect(out).toMatch(/class="u-btn u-btn--icon ui2-spk-act pending"[^>]*data-host="192\.0\.2\.26"[^>]*aria-busy="true"/);
     expect(out.match(/aria-busy="true"/g)).toHaveLength(1);
+  });
+
+  // Jens, 2026-12-06: the "+" only got a dotted outline on a button without
+  // one, so nothing visible changed for the seconds a zone takes to form, and
+  // the "+" was pressed again.
+  it('shows a running group edit: a spinner that takes no click, and the words in the row', () => {
+    const m = model({ pending: new Set([I1.host]) });
+    const r = byHost(m, I1);
+    expect(r.pendingWant).toBe('in');
+    const out = sidebarHTML(m);
+    const row = out.match(/<li class="[^"]*">(?:(?!<\/li>)[\s\S])*data-host="192\.0\.2\.26"[\s\S]*?<\/li>/g).find((li) => li.includes('ui2-spk-act'));
+    expect(row).toMatch(/ui2-spk-act pending"[^>]*aria-busy="true" aria-disabled="true"[^>]*><span class="ui2-spk-spin" aria-hidden="true"><\/span><\/button>/);
+    expect(row).not.toMatch(/>\+</);
+    // On the row's state line, in place of the state.
+    expect(row).toContain(`<span class="ui2-room-badges"><span class="ui2-spk-busy" data-kind="busy">${en['ui2.side.joining']}</span></span>`);
+    // A row without an edit keeps its "+" and says nothing more.
+    const idle = out.match(/<li class="[^"]*">(?:(?!<\/li>)[\s\S])*data-host="192\.0\.2\.27"[\s\S]*?<\/li>/)[0];
+    expect(idle).toContain('<span aria-hidden="true">+</span>');
+    expect(idle).not.toContain('aria-disabled');
+    expect(idle).not.toContain('ui2-spk-busy');
+    // "-" on a member: leaving.
+    const out2 = sidebarHTML(model({ pending: new Set([F.host]) }));
+    expect(out2).toContain(`data-kind="busy">${en['ui2.side.leaving']}</span>`);
+    expect(actionLabel(byHost(model({ pending: new Set([F.host]) }), F))).toBe('Taking Kitchen out...');
+    // The spinner turns only when motion is welcome; with reduced motion it
+    // is a still ring.
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{[^}]*\.ui2-spk-spin \{ animation: spin/);
+    expect(css).not.toMatch(/\nhtml\.ui2 \.ui2-spk-spin \{[^}]*animation/);
+  });
+
+  it('says where a confirmed edit takes the speaker, not what its button would do next', () => {
+    // The speakers accepted the join: the optimistic zone already puts Office
+    // into the group, where its button is "-", while the poll confirms.
+    const zl = { ...ZONES, MMM: { ...ZONES.MMM, members: [...ZONES.MMM.members, { deviceID: 'II1', ip: I1.host }] }, II1: { master: 'MMM' } };
+    const m = model({ zoneLive: zl, pending: new Map([[I1.host, 'in']]) });
+    const r = byHost(m, I1);
+    expect(r.pinned).toBe(true);
+    expect(r.action).toBe('remove');
+    expect(r.pendingWant).toBe('in');
+    expect(actionLabel(r)).toBe('Adding Office...');
+    expect(sidebarHTML(m)).toContain(`data-kind="busy">${en['ui2.side.joining']}</span>`);
+    // Leaving the other way round.
+    const out = model({ pending: new Map([[I2.host, 'out']]) });
+    expect(actionLabel(byHost(out, I2))).toBe('Taking Hall out...');
+    // A Map entry without a direction (the edit still waits for its batch)
+    // reads the row's own button.
+    expect(byHost(model({ pending: new Map([[I2.host, '']]) }), I2).pendingWant).toBe('in');
+    // A failure note stands there instead of the words.
+    const noted = sidebarHTML(model({ pending: new Set([I1.host]), notes: { [I1.host]: { tone: 'error', text: 'Nope' } } }));
+    expect(noted).not.toContain('ui2-spk-busy');
+  });
+
+  // Jens, 2026-12-06: a group made fixed with the same speakers kept its frame
+  // and never got the "Fixed group" line. The repaint signature did not carry
+  // the flag, so the poll that brought `permanent` repainted nothing.
+  it('repaints when a group becomes a fixed one with the same rows', () => {
+    const temp = model();
+    const fixed = model({ zoneLive: { ...ZONES, MMM: { ...ZONES.MMM, permanent: true } } });
+    expect(temp.groupFixed).toBe(false);
+    expect(fixed.groupFixed).toBe(true);
+    // Same rows, same heading: only the group's own flag differs.
+    expect(JSON.stringify(fixed.pinned)).toBe(JSON.stringify(temp.pinned));
+    expect(fixed.headingKey).toBe(temp.headingKey);
+    expect(sidebarSignature(fixed)).not.toBe(sidebarSignature(temp));
+    expect(sidebarHTML(fixed)).toContain(`<li class="ui2-spk-fixed">${en['ui2.speakers.groups.pillFixed']}</li>`);
+    expect(sidebarHTML(temp)).not.toContain('ui2-spk-fixed');
+    // Every model field sidebarHTML reads is in the signature.
+    const base = sidebarSignature(temp);
+    for (const [k, v] of [['grouped', false], ['groupSize', 9], ['pairAlone', true], ['connectOpen', true], ['emptyPhase', 'none'], ['allOffline', true]]) {
+      expect(sidebarSignature({ ...temp, [k]: v }), k).not.toBe(base);
+    }
+    expect(sidebarSignature(temp, { levels: 'a' })).not.toBe(sidebarSignature(temp, { levels: 'b' }));
   });
 
   it('includes the state in every row name', () => {

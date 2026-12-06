@@ -2036,6 +2036,8 @@
   "ui2.side.remove": "Išimti {{name}}",
   "ui2.side.adding": "Pridedamas {{name}}...",
   "ui2.side.removing": "Išimamas {{name}}...",
+  "ui2.side.joining": "Jungiamas prie grupės...",
+  "ui2.side.leaving": "Išimamas iš grupės...",
   "ui2.side.pairName": "{{name}} (stereo)",
   "ui2.side.pairAlone": "Stereo pora gali prisijungti prie grupės, bet negali jai vadovauti. Kad grotų kartu, valdykite kitą garsiakalbį ir pridėkite porą ten.",
   "ui2.side.empty": "Garsiakalbių dar nerasta.",
