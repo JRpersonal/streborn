@@ -176,3 +176,31 @@ func TestSkipDatesSurviveAReload(t *testing.T) {
 		t.Errorf("the store shares its skip dates with a caller: %s", got)
 	}
 }
+
+// A paused stretch of days (Ideas discussion #2312) reaches the speaker as a
+// run of single days. A run as long as the cap allows must still leave the
+// alarm due on the first day after it: a one-weekday alarm has the furthest
+// to look, past every day of the run.
+func TestNextDueAfterAFullCapRun(t *testing.T) {
+	loc := berlin(t)
+	start := time.Date(2026, 12, 7, 0, 0, 0, 0, loc) // a Monday
+	d := Document{Zone: "Europe/Berlin", Alarms: []Alarm{{ID: "m", Enabled: true, Hour: 7, Days: []int{1}, Slot: 1}}}
+	for i := 0; i < MaxSkipDates; i++ {
+		d.SkipDates = append(d.SkipDates, start.AddDate(0, 0, i).Format(dateLayout))
+	}
+	if err := d.Validate(); err != nil {
+		t.Fatalf("a run of exactly the cap has to validate: %v", err)
+	}
+	at, _, ok := d.NextFire(time.Date(2026, 12, 6, 12, 0, 0, 0, loc))
+	if !ok {
+		t.Fatal("a paused stretch must not make the alarm vanish")
+	}
+	// The run ends on day MaxSkipDates-1; the first Monday after it rings.
+	after := start.AddDate(0, 0, MaxSkipDates)
+	for after.Weekday() != time.Monday {
+		after = after.AddDate(0, 0, 1)
+	}
+	if want := time.Date(after.Year(), after.Month(), after.Day(), 7, 0, 0, 0, loc); !at.Equal(want) {
+		t.Errorf("got %v, want %v (the first Monday after the run)", at, want)
+	}
+}

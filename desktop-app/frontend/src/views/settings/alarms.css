@@ -71,6 +71,22 @@
   padding: 2px 6px;
   cursor: pointer;
 }
+/* A range of days (#2312): its label opens the single days, which follow it
+   in a lighter style so they read as belonging to it. */
+.alarms-chip-run { font-weight: 600; }
+.alarms-chip-open {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.alarms-chip-open::after { content: ' \25BE'; font-weight: 400; opacity: .7; }
+.alarms-chip-open[aria-expanded="true"]::after { content: ' \25B4'; }
+.alarms-chip-day { border-style: dashed; background: none; }
+.alarms-skip .alarms-skip-add { flex-wrap: wrap; align-items: flex-end; }
+.alarms-skip-field { display: inline-flex; flex-direction: column; gap: 2px; }
 #alarmsSection > small.muted { display: block; padding: 0; margin: 4px 0; line-height: 1.45; }
 .alarms-msg { margin: 0 0 8px; font-size: 13px; color: #f0c27a; }
 /* .setting-row and the message are display:flex/block; hidden must still hide. */

@@ -265,6 +265,121 @@ export function removeSkipDay(iso) {
   };
 }
 
+// Ranges of days without an alarm (Ideas discussion #2312: "pick whole weeks
+// at once, not every day on its own").
+//
+// The speaker keeps single days, and a range is saved as the run of days it
+// covers. That keeps the stored document what every editor already reads (an
+// older app, a phone page still cached, the STR Remote apps), so none of them
+// can drop or misread a range; only the cap went up (alarm.MaxSkipDates, 120).
+// The list shows each run of consecutive days as one chip, so 14 days of
+// holiday read "24.12. to 6.1." and go with one tap.
+
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+// isoDay is a "2026-12-24" as a UTC midnight, or null when it is not a date.
+// UTC so adding days never trips over a DST change.
+function isoDay(iso) {
+  const m = ISO_DAY.exec(String(iso || ''));
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === iso ? d : null;
+}
+
+// addDaysISO is the day n days after iso ("2026-12-31" + 1 = "2027-01-01").
+export function addDaysISO(iso, n) {
+  const d = isoDay(iso);
+  if (!d) return '';
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// skipRangeDays is every day from `from` to `to`, both included; [] when
+// either is not a date or `to` comes first. An empty `to` is the single day.
+export function skipRangeDays(from, to) {
+  const last = to || from;
+  if (!isoDay(from) || !isoDay(last) || last < from) return [];
+  const out = [];
+  for (let day = from; day <= last; day = addDaysISO(day, 1)) out.push(day);
+  return out;
+}
+
+// skipRuns groups a skip list into runs of consecutive days, sorted:
+// [{ from, to, days }]. A run of one day has from === to.
+export function skipRuns(list) {
+  const days = [...new Set((list || []).filter((d) => isoDay(d)))].sort();
+  const runs = [];
+  for (const day of days) {
+    const last = runs[runs.length - 1];
+    if (last && addDaysISO(last.to, 1) === day) {
+      last.to = day;
+      last.days.push(day);
+    } else {
+      runs.push({ from: day, to: day, days: [day] });
+    }
+  }
+  return runs;
+}
+
+// skipRangeProblem checks a range before it is saved: { key, vars } naming
+// what is wrong as an i18n key (an empty key for input that is not a date at
+// all, which the date fields never produce), or null when it can go. today trims the
+// range (a past day would only drop off on the speaker), max is the speaker's
+// cap counted over the list as it would be AFTER the save, so a range that
+// overlaps days already on it is not refused for them.
+export function skipRangeProblem(list, from, to, today, max) {
+  if (!isoDay(from) || (to && !isoDay(to))) return { key: '', vars: {} };
+  if (to && to < from) return { key: 'alarms.skipOrder', vars: {} };
+  const days = skipRangeDays(from < today ? today : from, to || from);
+  const have = new Set(list || []);
+  const total = have.size + days.filter((d) => !have.has(d)).length;
+  if (total > max) return { key: 'alarms.skipRangeFull', vars: { total, n: max } };
+  return null;
+}
+
+// addSkipRange and removeSkipRange are the changes for commitChange, by the
+// days themselves, so they still apply after a 409 brought another list.
+// Days before today are left out: the speaker would drop them anyway.
+export function addSkipRange(from, to, today) {
+  return (doc) => {
+    const days = skipRangeDays(today && from < today ? today : from, to || from);
+    const have = new Set(doc.skipDates || []);
+    const add = days.filter((d) => !have.has(d));
+    if (!add.length) return false;
+    doc.skipDates = [...have, ...add].sort();
+    return true;
+  };
+}
+
+export function removeSkipRange(from, to) {
+  return (doc) => {
+    const list = doc.skipDates || [];
+    const kept = list.filter((d) => d < from || d > (to || from));
+    if (kept.length === list.length) return false;
+    doc.skipDates = kept;
+    return true;
+  };
+}
+
+// runEndLabel is one end of a range as day and month only, the way a date is
+// written by hand: "24.12." in German, "12/24" in US English.
+export function runEndLabel(iso, locale) {
+  const d = isoDay(iso);
+  if (!d) return String(iso);
+  try {
+    return d.toLocaleDateString(locale, { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+  } catch {
+    return String(iso);
+  }
+}
+
+// runLabel names a run in the list: a single day the long way skipLabel
+// writes it, a range compactly with the translated "{from} to {to}".
+export function runLabel(run, locale, t) {
+  if (run.from === run.to) return skipLabel(run.from, locale);
+  return t('alarms.skipRange', { from: runEndLabel(run.from, locale), to: runEndLabel(run.to, locale) });
+}
+
 // saveAlarm puts a draft back: in place by id, or appended when it is new or
 // was deleted from another editor meanwhile (saving is what the user asked for).
 export function saveAlarm(draft, isNew) {

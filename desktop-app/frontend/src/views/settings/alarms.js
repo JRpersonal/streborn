@@ -17,7 +17,8 @@ import {
   newAlarm, dayNames, daysLabel, hhmm, parseHHMM, timeLabel, nextLabel,
   readDoc, commitChange, refusalText, offChoices, offLabel, offAtDefault,
   draftProblem, keyIsEmptyIn, presetName, todayISO, skipLabel, fadeInUsable,
-  addSkipDay, removeSkipDay, saveAlarm, deleteAlarm, setEnabled,
+  removeSkipDay, saveAlarm, deleteAlarm, setEnabled,
+  skipRuns, skipRangeProblem, addSkipRange, removeSkipRange, runLabel,
 } from './alarmsmodel.js';
 import './alarms.css';
 
@@ -381,40 +382,77 @@ function wireEditor() {
 }
 
 // Days without an alarm (discussion #1491): holidays and days off, one list
-// for every alarm on this speaker; past days drop off by themselves.
+// for every alarm on this speaker; past days drop off by themselves. A whole
+// range goes on in one step (Ideas discussion #2312): "From" alone is one day,
+// "From" and "To" every day in between. Consecutive days show as one chip,
+// "24.12. to 6.1.", whose cross removes them all; the chip's label opens the
+// single days, for taking one of them back out.
+const openRuns = new Set();
+
 function skipHtml() {
   const doc = cur.doc;
   const loc = getLocale();
-  const chips = (doc.skipDates || []).map((iso) =>
-    `<span class="alarms-chip">${escapeHtml(skipLabel(iso, loc))}<button type="button" class="alarms-chip-x" data-skip-del="${escapeAttr(iso)}" aria-label="${escapeAttr(`${t('alarms.skipRemove')} ${skipLabel(iso, loc)}`)}">&times;</button></span>`).join('');
+  const today = todayISO(doc.zone);
+  const chip = (label, from, to, inner, cls = '') =>
+    `<span class="alarms-chip${from !== to ? ' alarms-chip-run' : ''}${cls}">${inner || escapeHtml(label)}<button type="button" class="alarms-chip-x" data-skip-del="${escapeAttr(from)}" data-skip-del-to="${escapeAttr(to)}" aria-label="${escapeAttr(`${t('alarms.skipRemove')} ${label}`)}">&times;</button></span>`;
+  const chips = skipRuns(doc.skipDates).map((run) => {
+    const label = runLabel(run, loc, t);
+    if (run.from === run.to) return chip(label, run.from, run.to);
+    const open = openRuns.has(run.from);
+    const toggle = `<button type="button" class="alarms-chip-open" data-skip-open="${escapeAttr(run.from)}" aria-expanded="${open}" title="${escapeAttr(t('alarms.skipRunOpen', { n: run.days.length }))}">${escapeHtml(label)}</button>`;
+    const days = open ? run.days.map((d) => chip(skipLabel(d, loc), d, d, '', ' alarms-chip-day')).join('') : '';
+    return chip(label, run.from, run.to, toggle) + days;
+  }).join('');
   return `<div class="alarms-skip">
     <span class="muted small"><strong>${escapeHtml(t('alarms.skip'))}</strong></span>
     ${chips ? `<div class="alarms-chips">${chips}</div>` : ''}
-    <div class="setting-row">
-      <input type="date" id="alarmsSkipDate" min="${escapeAttr(todayISO(doc.zone))}" aria-label="${escapeAttr(t('alarms.skip'))}">
+    <div class="setting-row alarms-skip-add">
+      <label class="alarms-skip-field"><span class="muted small">${escapeHtml(t('alarms.skipFrom'))}</span>
+        <input type="date" id="alarmsSkipDate" min="${escapeAttr(today)}" aria-label="${escapeAttr(`${t('alarms.skip')}: ${t('alarms.skipFrom')}`)}"></label>
+      <label class="alarms-skip-field"><span class="muted small">${escapeHtml(t('alarms.skipTo'))}</span>
+        <input type="date" id="alarmsSkipTo" min="${escapeAttr(today)}" aria-label="${escapeAttr(`${t('alarms.skip')}: ${t('alarms.skipTo')}`)}"></label>
       <button class="btn btn-mini" type="button" id="alarmsSkipAdd">${escapeHtml(t('alarms.skipAdd'))}</button>
     </div>
-    <small class="muted small">${escapeHtml(t('alarms.skipHint'))}</small>
+    <small class="muted small">${escapeHtml(t('alarms.skipHint'))} ${escapeHtml(t('alarms.skipRangeHint'))}</small>
   </div>`;
 }
 
 function wireSkip(root) {
+  const fromIn = root.querySelector('#alarmsSkipDate');
+  const toIn = root.querySelector('#alarmsSkipTo');
+  // The last day cannot come before the first: the picker opens there.
+  if (fromIn && toIn) fromIn.onchange = () => { toIn.min = fromIn.value || fromIn.min; };
   const add = root.querySelector('#alarmsSkipAdd');
   if (add) add.onclick = async () => {
-    const input = root.querySelector('#alarmsSkipDate');
-    const iso = input ? String(input.value || '') : '';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    const from = fromIn ? String(fromIn.value || '') : '';
+    const to = toIn ? String(toIn.value || '') : '';
+    if (!from) return;
+    const today = todayISO(cur.doc.zone);
     const max = (cur.doc.status && cur.doc.status.maxSkipDates) || 60;
-    if ((cur.doc.skipDates || []).length >= max && !(cur.doc.skipDates || []).includes(iso)) {
-      say(t('alarms.skipFull', { n: max }));
+    const problem = skipRangeProblem(cur.doc.skipDates, from, to, today, max);
+    if (problem) {
+      if (!problem.key) return;
+      // One day over the cap keeps the message it always had.
+      if (problem.key === 'alarms.skipRangeFull' && (!to || to === from)) say(t('alarms.skipFull', { n: max }));
+      else say(t(problem.key, problem.vars));
       return;
     }
-    await commit(addSkipDay(iso), add);
+    await commit(addSkipRange(from, to, today), add);
     paint();
   };
+  root.querySelectorAll('[data-skip-open]').forEach((b) => {
+    b.onclick = () => {
+      const key = b.dataset.skipOpen;
+      if (openRuns.has(key)) openRuns.delete(key);
+      else openRuns.add(key);
+      paint();
+    };
+  });
   root.querySelectorAll('[data-skip-del]').forEach((b) => {
     b.onclick = async () => {
-      await commit(removeSkipDay(b.dataset.skipDel), b);
+      const from = b.dataset.skipDel;
+      const to = b.dataset.skipDelTo || from;
+      await commit(from === to ? removeSkipDay(from) : removeSkipRange(from, to), b);
       paint();
     };
   });
