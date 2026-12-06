@@ -312,6 +312,46 @@ releases later.
   search row, "Station missing?" and the list share the column's width at
   every window size, still three keys a row. The classic layout is
   unchanged.
+- **Searching for speakers sits with the speakers (2026-12-06).** The round
+  arrow "Search speakers again" stood next to the Radio title, although it
+  searches the network for speakers and has nothing to do with stations. In
+  the preview it is the last row of the sidebar's speaker section, under the
+  list and above Support STR, with its name in words (the classic layout
+  keeps the arrow by its title). It is the Search again of the empty states
+  (`stateSearchAgain`): one search at a time, the same busy state on every
+  copy, and like the old arrow it also asks again whether a newer app exists
+  (#597). While it runs, the arrow turns in eased turns and the words read
+  "Searching for speakers..." (`aria-busy` on the button and the list, said
+  once by the live region); a search that answers at once still shows for
+  600 ms, so nothing flashes. When it ends, the arrow finishes the turn it is
+  in and comes to rest instead of snapping back, and the words say what was
+  found ("Speakers found: 4.") for three seconds. One line, so the row never
+  changes height. With reduced motion the arrow stands still, dimmed, and the
+  words carry the state. `shell2/sidetools.js`; screenshot
+  `screenshots/ui2-sidebar-rescan-busy.png`.
+- **What you control stands apart from the other speakers (2026-12-06).**
+  The pinned block ("You control", "Playing together (n)", "Grouped") is a
+  panel of its own: the card colour, a hairline edge, rounded corners and
+  12 px of room below it. The other speakers follow under their own heading,
+  "Other speakers", on a divider. The rows inside the panel keep the inset
+  they had, so names lose no room (#2326); the group frame, its tint (#2296),
+  "Fixed group" on the frame's line, the Wi-Fi column and the row's
+  Play/Pause are unchanged. Without a pinned block (no speaker to control)
+  the list has no heading, since there is nothing to be "other" than.
+  Screenshots `screenshots/ui2-sidebar-apart-dark.png` and `-light.png`.
+- **Update all speakers is in sight (2026-12-06).** Since Speakers opens on
+  one speaker's settings, "Update every speaker" waited behind "All
+  speakers". While speakers are behind, "Update all speakers" with "7 need
+  an update" ("1 needs an update") now also stands in the Speakers head
+  before "All speakers", and at the foot of the sidebar over Search speakers
+  again; the list keeps its own. All three count the same speakers (STR
+  speakers that answer, as the update itself does), use the same words, are
+  the blue gradient button of "Update now" (`.btn-primary`), and run the
+  classic update-all path with its pre-scan, notes and confirmation. Hidden
+  when nothing is behind; while an update runs they say so and do not start
+  another. The Overview's "Update all (7)" reads "Update all speakers (7)".
+  `shell2/updateall.js`; screenshots `screenshots/ui2-sidebar-update-all-*.png`
+  and `screenshots/ui2-speakers-head-update-all-*.png` (dark and light).
 
 ## What we add
 
