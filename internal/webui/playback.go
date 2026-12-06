@@ -449,6 +449,9 @@ func (s *Server) invalidSlotRefusal() *playRefusal {
 // themselves around that). ctx is the caller's: the box-facing steps are
 // detached from it below (#252), the same as for the HTTP request before.
 func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefusal) {
+	// Stamped before the lock: a recall still in flight must see this press
+	// even while it waits behind the one holding boxCmdMu.
+	s.noteSlotPress()
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	if ref := s.recallUnavailable(); ref != nil {
@@ -705,6 +708,15 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 			}
 			keyDenied := false
 			playErr := s.spotifyPlay(bg, uri, account, shuffle, repeat)
+			// The speaker has a login but Spotify was not reachable yet (a
+			// network that is still settling, an engine slow to log in). One
+			// more go usually finds it up (#2300: the engine logged in six
+			// seconds after the press gave up), unless a newer action owns
+			// the speaker by now.
+			if isSpotifyNotReachable(playErr) && s.sessionlessStandDownReason(gen, recallStart) == "" {
+				s.logger.Warn("spotify recall: Spotify is not reachable yet although the speaker has a login, trying once more", "slot", slot)
+				playErr = s.spotifyPlay(bg, uri, account, shuffle, repeat)
+			}
 			if playErr != nil {
 				// An audio-key denial means Spotify refuses this account/session
 				// the decryption keys: every additional Play just triggers
@@ -716,8 +728,8 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 				// two messages for a refused key and only one of them says
 				// "audio key denied" (spotifykeydenied.go, #1947).
 				keyDenied = isSpotifyKeyDenied(playErr)
-				if isNoSpotifySession(playErr) {
-					s.abandonSessionlessRecall(gen, recallStart, slot)
+				if isNoSpotifySession(playErr) || isSpotifyNotReachable(playErr) {
+					s.abandonSessionlessRecall(gen, recallStart, slot, isSpotifyNotReachable(playErr))
 					return
 				}
 				s.logger.Warn("spotify play (initial) failed, will verify+retry", "slot", slot, "err", playErr, "keyDenied", keyDenied)

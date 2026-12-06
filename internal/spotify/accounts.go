@@ -794,6 +794,18 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 	if cur == username {
 		return false, nil // already this account: no switch, no restart
 	}
+	// The engine did not answer with a session, but the login it starts from is
+	// already this account. Swapping that login for itself changes nothing, and
+	// the restart that went with it was a second one per press: ensureSession
+	// restarts a sessionless engine anyway, and in #2300 it killed the very
+	// engine this switch had started, seven seconds after it logged in.
+	if cur == "" {
+		if active, ok := m.readStateCredential(); ok && strings.TrimSpace(active.Username) == username {
+			m.logger.Info("spotify: no live session, but the saved login is already this key's account; no account switch",
+				"user", anonymise.MaskAccount(username))
+			return false, nil
+		}
+	}
 	// The same read PremiumRequiredFor makes: a key it let past the plan gate
 	// because it would switch must be one this actually switches for.
 	cred, found, err := m.readAccountCredential(username)

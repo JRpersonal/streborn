@@ -51,6 +51,11 @@ const (
 	// DisplayMsgSpotifyLogin: a Spotify key was pressed but the speaker holds
 	// no Spotify login it can use.
 	DisplayMsgSpotifyLogin DisplayMsgKind = "spotify-login"
+	// DisplayMsgSpotifyUnreachable: a Spotify key was pressed, the speaker has
+	// a login, but no Spotify session came up in time (the network or Spotify
+	// not reachable yet). Another press in a moment usually plays (#2300).
+	// Upgraded to DisplayMsgNoInternet when the speaker is offline.
+	DisplayMsgSpotifyUnreachable DisplayMsgKind = "spotify-unreachable"
 	// DisplayMsgStationDown: a radio key's station did not answer. Upgraded to
 	// DisplayMsgNoInternet when the speaker cannot reach the internet at all.
 	DisplayMsgStationDown DisplayMsgKind = "station-unreachable"
@@ -120,34 +125,39 @@ type displayMsgState struct {
 // short: the smaller screens scroll anything longer than about 25 characters.
 var displayMsgTexts = map[int]map[DisplayMsgKind]string{
 	3: {
-		DisplayMsgSpotifyLogin: "Spotify: tap this speaker once in the Spotify app",
-		DisplayMsgStationDown:  "Station not responding, try again later",
-		DisplayMsgNoInternet:   "No internet connection",
-		DisplayMsgUSBHiRes:     "Cannot play: file above 48 kHz",
+		DisplayMsgSpotifyLogin:       "Spotify: tap this speaker once in the Spotify app",
+		DisplayMsgSpotifyUnreachable: "Spotify not reachable yet, press the key again",
+		DisplayMsgStationDown:        "Station not responding, try again later",
+		DisplayMsgNoInternet:         "No internet connection",
+		DisplayMsgUSBHiRes:           "Cannot play: file above 48 kHz",
 	},
 	2: {
-		DisplayMsgSpotifyLogin: "Spotify: Lautsprecher einmal in der Spotify-App antippen",
-		DisplayMsgStationDown:  "Sender antwortet nicht, später nochmal versuchen",
-		DisplayMsgNoInternet:   "Keine Internetverbindung",
-		DisplayMsgUSBHiRes:     "Datei über 48 kHz, nicht abspielbar",
+		DisplayMsgSpotifyLogin:       "Spotify: Lautsprecher einmal in der Spotify-App antippen",
+		DisplayMsgSpotifyUnreachable: "Spotify noch nicht erreichbar, Taste nochmal drücken",
+		DisplayMsgStationDown:        "Sender antwortet nicht, später nochmal versuchen",
+		DisplayMsgNoInternet:         "Keine Internetverbindung",
+		DisplayMsgUSBHiRes:           "Datei über 48 kHz, nicht abspielbar",
 	},
 	4: {
-		DisplayMsgSpotifyLogin: "Spotify: toca este altavoz una vez en la app de Spotify",
-		DisplayMsgStationDown:  "La emisora no responde, inténtalo más tarde",
-		DisplayMsgNoInternet:   "Sin conexión a Internet",
-		DisplayMsgUSBHiRes:     "No se puede reproducir: más de 48 kHz",
+		DisplayMsgSpotifyLogin:       "Spotify: toca este altavoz una vez en la app de Spotify",
+		DisplayMsgSpotifyUnreachable: "Spotify aún no responde, pulsa la tecla otra vez",
+		DisplayMsgStationDown:        "La emisora no responde, inténtalo más tarde",
+		DisplayMsgNoInternet:         "Sin conexión a Internet",
+		DisplayMsgUSBHiRes:           "No se puede reproducir: más de 48 kHz",
 	},
 	5: {
-		DisplayMsgSpotifyLogin: "Spotify : touchez cette enceinte une fois dans l'app Spotify",
-		DisplayMsgStationDown:  "La station ne répond pas, réessayez plus tard",
-		DisplayMsgNoInternet:   "Pas de connexion Internet",
-		DisplayMsgUSBHiRes:     "Lecture impossible : plus de 48 kHz",
+		DisplayMsgSpotifyLogin:       "Spotify : touchez cette enceinte une fois dans l'app Spotify",
+		DisplayMsgSpotifyUnreachable: "Spotify pas encore joignable, appuyez à nouveau",
+		DisplayMsgStationDown:        "La station ne répond pas, réessayez plus tard",
+		DisplayMsgNoInternet:         "Pas de connexion Internet",
+		DisplayMsgUSBHiRes:           "Lecture impossible : plus de 48 kHz",
 	},
 	7: {
-		DisplayMsgSpotifyLogin: "Spotify: tik deze speaker één keer aan in de Spotify-app",
-		DisplayMsgStationDown:  "Zender reageert niet, probeer het later opnieuw",
-		DisplayMsgNoInternet:   "Geen internetverbinding",
-		DisplayMsgUSBHiRes:     "Kan niet afspelen: meer dan 48 kHz",
+		DisplayMsgSpotifyLogin:       "Spotify: tik deze speaker één keer aan in de Spotify-app",
+		DisplayMsgSpotifyUnreachable: "Spotify nog niet bereikbaar, druk nogmaals op de toets",
+		DisplayMsgStationDown:        "Zender reageert niet, probeer het later opnieuw",
+		DisplayMsgNoInternet:         "Geen internetverbinding",
+		DisplayMsgUSBHiRes:           "Kan niet afspelen: meer dan 48 kHz",
 	},
 }
 
@@ -306,7 +316,7 @@ func (s *Server) showKeyMessage(kind DisplayMsgKind, preview bool) string {
 	if !s.displayMessagesEnabled() {
 		return s.noteDisplayMsgAttempt(kind, "switched off for this speaker")
 	}
-	if kind == DisplayMsgStationDown || kind == DisplayMsgIfOffline {
+	if kind == DisplayMsgStationDown || kind == DisplayMsgIfOffline || kind == DisplayMsgSpotifyUnreachable {
 		// One on-demand reachability check, on the failure itself (no timer).
 		offline := s.onlineFn != nil && !s.onlineFn()
 		switch {

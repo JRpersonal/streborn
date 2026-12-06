@@ -929,6 +929,17 @@ func (m *Manager) RepeatingContext(ctx context.Context) bool {
 // speaker in Spotify once" hint rather than letting the box buffer into nothing.
 var ErrNoSpotifySession = errors.New("spotify: no live device session for recall")
 
+// ErrSpotifyNotReachable is returned by PlayAccount when the speaker holds a
+// login it can use but no live session came up within the wait: the network
+// or Spotify's servers were not reachable yet (a DNS or TLS timeout right
+// after a boot), or the engine was slow to start. Picking the speaker in the
+// Spotify app does not help here, pressing the key again in a moment does
+// (#2300: the press was told to tap the speaker in the app while the login
+// was fine and the engine logged in six seconds later). Its text deliberately
+// does not contain ErrNoSpotifySession's, so a caller that tells the two
+// apart by wording cannot mistake one for the other.
+var ErrSpotifyNotReachable = errors.New("spotify: not reachable yet, the speaker's login is there but no session came up in time")
+
 // SessionActive reports whether go-librespot currently holds a live, authenticated
 // device session (an active Connect device that can accept /player/play), as
 // opposed to merely having a persisted credential on disk (LoggedIn). go-librespot
@@ -960,32 +971,71 @@ func (m *Manager) SessionActive(ctx context.Context) bool {
 const ensureSessionWait = 15 * time.Second
 
 func (m *Manager) ensureSession(ctx context.Context) bool {
+	return m.ensureSessionSince(ctx, time.Now()) == nil
+}
+
+// ensureSessionSince is ensureSession for a recall that began at began. An
+// engine launched since ensureSessionWait before that moment is a fresh one,
+// started for this press (an account switch) or just before it (the
+// lost-session heal, a crash relaunch), and is given the full wait to log in
+// instead of being restarted again. In #2300 one press restarted the engine
+// twice: the second restart killed an engine that had logged in seven seconds
+// earlier and was still opening its Connect link, and its replacement then
+// hit a DNS timeout, so the press ended with nothing.
+//
+// It returns nil once a session is live, ErrNoSpotifySession when the speaker
+// has no login a restart could use, and ErrSpotifyNotReachable when it has one
+// but no session came up in time.
+func (m *Manager) ensureSessionSince(ctx context.Context, began time.Time) error {
 	if m.SessionActive(ctx) {
-		return true
+		return nil
 	}
 	if !m.hasUsableCredential() {
 		// Never logged in, or only a login Spotify already refused: restarting
 		// the engine cannot help, the answer is "tap this speaker once".
-		return false
+		return ErrNoSpotifySession
 	}
-	m.logger.Warn("spotify: persisted credential present but no live session; restarting go-librespot to re-auth before recall")
-	// Restarts a running engine, and starts one the supervise loop is holding
-	// in a crash backoff; it then reloads the credential.
-	m.RestartEngineNow()
+	if started, fresh := m.engineStartedSince(began.Add(-ensureSessionWait)); fresh {
+		m.logger.Info("spotify: no live session yet, but the engine started moments ago; waiting for it to log in instead of restarting it again",
+			"startedAgoMs", time.Since(started).Milliseconds())
+	} else {
+		m.logger.Warn("spotify: persisted credential present but no live session; restarting go-librespot to re-auth before recall")
+		// Restarts a running engine, and starts one the supervise loop is
+		// holding in a crash backoff; it then reloads the credential.
+		m.RestartEngineNow()
+	}
 	deadline := time.Now().Add(ensureSessionWait)
+wait:
 	for time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
-			return false
+			break wait
 		case <-time.After(500 * time.Millisecond):
 		}
 		if m.SessionActive(ctx) {
 			m.logger.Info("spotify: live session re-established for recall")
-			return true
+			return nil
 		}
 	}
-	m.logger.Warn("spotify: could not re-establish a live session for recall")
-	return false
+	// Spotify can refuse the login while the engine tries it (credreject.go
+	// sets it aside); then it is a missing login after all.
+	if !m.hasUsableCredential() {
+		m.logger.Warn("spotify: could not re-establish a live session for recall, and the saved login is no longer usable")
+		return ErrNoSpotifySession
+	}
+	m.logger.Warn("spotify: could not re-establish a live session for recall although the speaker has a login; Spotify is not reachable yet")
+	return ErrSpotifyNotReachable
+}
+
+// engineStartedSince reports when the running engine was launched, and
+// whether it is running and was launched at or after after. An engine that
+// has exited (a crash, the supervise loop's backoff) is never fresh: it needs
+// the restart to come back at all.
+func (m *Manager) engineStartedSince(after time.Time) (time.Time, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	live := m.engineStartedAt.After(m.engineExitedAt)
+	return m.engineStartedAt, live && !m.engineStartedAt.Before(after)
 }
 
 // CanRecall reports whether a Spotify preset recall can proceed: either
@@ -1020,6 +1070,7 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 	// slow engine turned the recall preamble into three serial 5s-timeout
 	// windows before /player/play was even sent (part of the 20+s same-preset
 	// re-press, live Portable 2026-08-21).
+	began := time.Now()
 	cur := m.currentUsername(ctx)
 	// Diagnostic: log the live session state at the recall boundary so a bundle
 	// disambiguates "never logged in" vs "dead session" vs "playing fine" without
@@ -1052,13 +1103,15 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 	// cold. ensureSession restarts go-librespot to reload the persisted credential
 	// for the cold/dropped case; a box that is genuinely not logged in (or whose
 	// credential a takeover invalidated) yields ErrNoSpotifySession so the caller
-	// shows the tap-once hint instead of silently playing nothing.
-	if !m.ensureSessionWith(ctx, cur) {
+	// shows the tap-once hint instead of silently playing nothing. A login that
+	// is there but did not get a session in time yields ErrSpotifyNotReachable,
+	// which asks for another press instead.
+	if err := m.ensureSessionWith(ctx, cur, began); err != nil {
 		// The recall aborts before /player/play, so no track boundary (BOS) is
 		// coming: disarm the recall cut the entry point armed, or it would drop
 		// whatever is still playing for up to 30s.
 		m.clearSkipCut()
-		return ErrNoSpotifySession
+		return err
 	}
 	return m.Play(ctx, uri, opts)
 }
@@ -1067,11 +1120,11 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 // the common warm recall (live session, no account restart) needs no extra
 // /status round trip. Any restart since the probe (a cross-account switch)
 // invalidates it, and the full ensureSession then re-verifies the session.
-func (m *Manager) ensureSessionWith(ctx context.Context, cur string) bool {
+func (m *Manager) ensureSessionWith(ctx context.Context, cur string, began time.Time) error {
 	if cur != "" && !m.recallRestartedRecently() {
-		return true
+		return nil
 	}
-	return m.ensureSession(ctx)
+	return m.ensureSessionSince(ctx, began)
 }
 
 // noteResume records the current track as the resume point for the current
