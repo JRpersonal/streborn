@@ -18,7 +18,7 @@ import { donateButtonsHTML } from '../donate.js';
 import { NAV } from './nav.js';
 import { SUBNAV, subnavIds } from './speakers/routes.js';
 import { tabHTML, tabRowHTML } from '../tabrow.js';
-import { sideToolsHTML } from './sidetools.js';
+import { rescanHTML, sideUpdateHTML } from './sidetools.js';
 import { searchFieldHTML } from './spksearch.js';
 import { SLEEP_CHOICES, choiceLabel } from '../views/settings/sleeptimermodel.js';
 
@@ -106,12 +106,13 @@ export function shellMarkup() {
   <div class="ui2-sidebar" id="ui2Sidebar">
     <div class="ui2-side-top">
       <div class="ui2-brand"></div>
+      ${rescanHTML()}
     </div>
     <section class="ui2-spk" id="ui2Speakers" aria-labelledby="ui2SpkHead">
       <h2 class="u-sr-only" id="ui2SpkHead">${escapeHtml(t('ui2.side.speakers'))}</h2>
       ${searchFieldHTML()}
       <div class="ui2-spk-lists" id="ui2SpkLists"></div>
-      ${sideToolsHTML()}
+      ${sideUpdateHTML()}
     </section>
     <section class="ui2-support" id="ui2Support" aria-label="${escapeAttr(t('ui2.help.support'))}">
       <p class="ui2-support-head"><span class="ui2-support-cup" aria-hidden="true">&#9749;</span> ${escapeHtml(t('footer.donateSlogan'))}</p>

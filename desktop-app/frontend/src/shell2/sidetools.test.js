@@ -1,12 +1,13 @@
-// The foot of the sidebar's speaker section (sidetools.js): Search speakers
-// again, moved here from the Radio title, with its busy state, its minimum
-// time on screen and its result in words; and Update all speakers.
+// The sidebar's own speaker actions (sidetools.js): Search speakers again,
+// moved from the Radio title to the end of the logo's row, with its busy
+// state and its minimum time on screen; and Update all speakers under the
+// speaker list.
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  RESCAN_MIN_MS, RESCAN_RESULT_MS, paintSideTools, rescanText, resetSideTools, resultText, sideToolsHTML, wireSideTools,
+  RESCAN_MIN_MS, paintSideTools, rescanHTML, resetSideTools, sideUpdateHTML, wireSideTools,
 } from './sidetools.js';
-import { configureStates, stateSearchBusy } from './state.js';
+import { configureStates, stateSearchAgain, stateSearchBusy } from './state.js';
 import { shellMarkup } from './markup.js';
 import { setLocale } from '../i18n/index.js';
 import en from '../i18n/bundles/en.json';
@@ -16,34 +17,28 @@ const radioCss = readFileSync(new URL('../views/music/ui2radio.css', import.meta
 
 beforeAll(() => setLocale('en'));
 
-describe('sideToolsHTML', () => {
-  it('is a named button with the round arrow, and a hidden Update all', () => {
-    const html = sideToolsHTML();
+describe('the markup', () => {
+  it('is an icon button named Search speakers again, and a hidden blue Update all', () => {
+    const html = rescanHTML();
     expect(html).toContain(`id="ui2SpkRescan" aria-label="${en['topbar.refreshTitle']}" title="${en['topbar.refreshTitle']}"`);
     expect(html).toContain('<span class="ui2-spk-rescan-icon"><svg');
-    expect(html).toContain('<div class="ui2-side-upd" id="ui2SideUpdAll" hidden>');
-    expect(html).toContain('class="btn btn-mini btn-primary ui2-upd-all" id="ui2SideUpdAllBtn"');
+    const upd = sideUpdateHTML();
+    expect(upd).toContain('<div class="ui2-side-upd" id="ui2SideUpdAll" hidden>');
+    expect(upd).toContain('class="btn btn-mini btn-primary ui2-upd-all" id="ui2SideUpdAllBtn"');
   });
 
-  it('sits in the sidebar under the speaker lists, outside what the repaint replaces', () => {
+  it('puts Search again in the logo\'s row and Update all under the lists, outside what the repaint replaces', () => {
     const html = shellMarkup();
+    const top = html.indexOf('<div class="ui2-side-top">');
+    const rescan = html.indexOf('id="ui2SpkRescan"');
+    const speakers = html.indexOf('id="ui2Speakers"');
     const lists = html.indexOf('id="ui2SpkLists"></div>');
-    const tools = html.indexOf('id="ui2SpkTools"');
+    const upd = html.indexOf('id="ui2SideUpdAll"');
     const support = html.indexOf('id="ui2Support"');
-    expect(lists).toBeGreaterThan(0);
-    expect(tools).toBeGreaterThan(lists);
-    expect(tools).toBeLessThan(support);
-  });
-});
-
-describe('rescanText and resultText', () => {
-  it('says its name, then that it searches, then what it found', () => {
-    expect(rescanText({ busy: false, result: '' })).toBe(en['topbar.refreshTitle']);
-    expect(rescanText({ busy: true, result: 'x' })).toBe(en['speaker.searching']);
-    expect(rescanText({ busy: false, result: 'Speakers found: 4.' })).toBe('Speakers found: 4.');
-    expect(resultText({ failed: false, n: 4 })).toBe('Speakers found: 4.');
-    expect(resultText({ failed: false, n: 0 })).toBe(en['ui2.state.foundNone']);
-    expect(resultText({ failed: true, n: 0 })).toBe(en['ui2.state.searchFailed']);
+    expect(rescan).toBeGreaterThan(top);
+    expect(rescan).toBeLessThan(speakers);
+    expect(upd).toBeGreaterThan(lists);
+    expect(upd).toBeLessThan(support);
   });
 });
 
@@ -82,13 +77,11 @@ describe('Search speakers again', () => {
   let ids;
   beforeEach(() => {
     vi.useFakeTimers();
-    const text = fakeEl();
-    text.textContent = en['topbar.refreshTitle'];
     const icon = fakeEl();
     const updBtn = fakeEl({ '.ui2-upd-all-act': fakeEl(), '.ui2-upd-all-due': fakeEl() });
     ids = {
       ui2SpkLists: fakeEl(),
-      ui2SpkRescan: fakeEl({ '.ui2-spk-rescan-text': text, '.ui2-spk-rescan-icon': icon }),
+      ui2SpkRescan: fakeEl({ '.ui2-spk-rescan-icon': icon }),
       ui2SideUpdAll: fakeEl(),
       ui2SideUpdAllBtn: updBtn,
     };
@@ -113,9 +106,8 @@ describe('Search speakers again', () => {
   });
 
   const btn = () => ids.ui2SpkRescan;
-  const words = () => btn().querySelector('.ui2-spk-rescan-text').textContent;
 
-  it('searches once, busy for at least the minimum, then says what it found', async () => {
+  it('searches once, busy for at least the minimum, then lets the arrow finish its turn', async () => {
     btn().click();
     expect(discover).toHaveBeenCalledTimes(1);
     // Like the old arrow, it asks again whether a newer app exists (#597).
@@ -125,12 +117,10 @@ describe('Search speakers again', () => {
     expect(btn().getAttribute('aria-disabled')).toBe('true');
     expect(btn().classList.contains('is-busy')).toBe(true);
     expect(ids.ui2SpkLists.getAttribute('aria-busy')).toBe('true');
-    expect(words()).toBe(en['speaker.searching']);
     // A second press while it runs starts nothing.
     btn().click();
     expect(discover).toHaveBeenCalledTimes(1);
     // The search answers at once: the busy state still holds.
-    boxes = [{ host: '192.0.2.1' }, { host: '192.0.2.2' }, { host: '192.0.2.3', offline: true }];
     resolveDiscover([]);
     await vi.advanceTimersByTimeAsync(RESCAN_MIN_MS - 100);
     expect(stateSearchBusy()).toBe(true);
@@ -140,23 +130,28 @@ describe('Search speakers again', () => {
     expect(btn().hasAttribute('aria-busy')).toBe(false);
     expect(btn().hasAttribute('aria-disabled')).toBe(false);
     expect(ids.ui2SpkLists.hasAttribute('aria-busy')).toBe(false);
-    expect(words()).toBe('Speakers found: 2.');
     // The arrow finishes the turn it is in, then stops (no layout here, so
     // the fallback ends it).
     expect(btn().classList.contains('is-stopping')).toBe(true);
     expect(btn().classList.contains('is-busy')).toBe(true);
     await vi.advanceTimersByTimeAsync(1400);
     expect(btn().classList.contains('is-busy')).toBe(false);
-    // The result goes back to the name after a while.
-    await vi.advanceTimersByTimeAsync(RESCAN_RESULT_MS);
-    expect(words()).toBe(en['topbar.refreshTitle']);
+    expect(btn().classList.contains('is-stopping')).toBe(false);
   });
 
-  it('says so when the search fails', async () => {
+  it('counts what it found, the speakers that answer', async () => {
+    boxes = [{ host: '192.0.2.1' }, { host: '192.0.2.2' }, { host: '192.0.2.3', offline: true }];
+    const run = stateSearchAgain({ minMs: RESCAN_MIN_MS });
+    resolveDiscover([]);
+    await vi.advanceTimersByTimeAsync(RESCAN_MIN_MS + 10);
+    expect(await run).toEqual({ failed: false, n: 2 });
+  });
+
+  it('reports a failed search', async () => {
     discover.mockImplementationOnce(() => Promise.reject(new Error('boom')));
-    btn().click();
-    await vi.advanceTimersByTimeAsync(RESCAN_MIN_MS + 50);
-    expect(words()).toBe(en['ui2.state.searchFailed']);
+    const run = stateSearchAgain({ minMs: RESCAN_MIN_MS });
+    await vi.advanceTimersByTimeAsync(RESCAN_MIN_MS + 10);
+    expect((await run).failed).toBe(true);
   });
 
   it('offers Update all speakers only while speakers need one, and runs the update-all path', () => {
@@ -174,11 +169,13 @@ describe('Search speakers again', () => {
 });
 
 describe('the look', () => {
-  it('turns the arrow only without reduced motion, eased, and dims it with reduced motion', () => {
+  it('turns the arrow only without reduced motion, eased, and keeps it still and dimmed with reduced motion', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*html\.ui2 \.ui2-spk-rescan\.is-busy \.ui2-spk-rescan-icon \{ animation: spin 1\.1s cubic-bezier/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*html\.ui2 \.ui2-spk-rescan\.is-busy \.ui2-spk-rescan-icon \{ opacity: 0\.5; \}/);
-    // One line of words: changing them moves nothing.
-    expect(css).toMatch(/\.ui2-spk-rescan-text \{[^}]*white-space: nowrap/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*html\.ui2 \.ui2-spk-rescan\.is-busy \.ui2-spk-rescan-icon \{ opacity: 0\.6; \}/);
+    // Busy reads without motion too: the accent arrow on the tinted disc.
+    expect(css).toMatch(/\.ui2-spk-rescan\[aria-busy="true"\] \{[^}]*background: var\(--u-tint\);[^}]*color: var\(--u-accent\)/);
+    // No taller than the logo's row: the speaker list keeps its height.
+    expect(css).toMatch(/\.ui2-spk-rescan \{[^}]*height: 32px;[^}]*margin-block: -2px;/);
   });
 
   it('takes the arrow off the Radio title in the preview', () => {

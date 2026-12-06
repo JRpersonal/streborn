@@ -1,11 +1,11 @@
 // UI 2.0 sidebar, Jens 2026-12-06:
-//  - "Search speakers again" sits under the speaker list in the sidebar, not
-//    next to the Radio title, with a calmer animation: the arrow turns while
-//    the search runs and finishes its turn when it ends, the words say
-//    "Searching for speakers..." and then what was found; with reduced motion
-//    the arrow stands still;
+//  - "Search speakers again" sits in the sidebar, at the end of the logo's
+//    row over the speaker list, not next to the Radio title, with a calmer
+//    animation: the arrow turns while the search runs and finishes its turn
+//    when it ends, the live region says "Searching for speakers..." and then
+//    what was found; with reduced motion the arrow stands still;
 //  - the speakers you control stand apart from the others: a panel of their
-//    own, and a heading "Other speakers" on a divider over the rest;
+//    own, and a heading "Other speakers" with a divider over the rest;
 //  - "Update all speakers" with "n need an update" in the sidebar and in the
 //    Speakers head, while speakers are behind, as the blue button of "Update
 //    now"; it runs the same update-all path as the list's foot.
@@ -27,18 +27,20 @@ const nav = (page, view) => page.locator(`#ui2Tabs .ui2-nav-item[data-view="${vi
 test.describe('Search speakers again', () => {
   test.use({ ui2: true, scenario: { bindings: { DiscoverBoxes: { delayMs: 1500 } } } });
 
-  test('lives in the sidebar under the speakers, not in Radio', async ({ app }) => {
+  test('lives in the sidebar, at the end of the logo row over the speakers, not in Radio', async ({ app }) => {
     const { page } = app;
-    const btn = page.locator('#ui2Sidebar #ui2SpkRescan');
+    const btn = page.locator('#ui2Sidebar .ui2-side-top #ui2SpkRescan');
     await expect(btn).toBeVisible();
     await expect(btn).toHaveAccessibleName(en('topbar.refreshTitle'));
     await expect(btn).toHaveAttribute('title', en('topbar.refreshTitle'));
-    // Under the lists, above Support STR.
-    const lists = await page.locator('#ui2SpkLists').boundingBox();
+    // Right of the logo, above the speaker list, at least a 24 px target.
     const b = await btn.boundingBox();
-    const support = await page.locator('#ui2Support').boundingBox();
-    expect(b.y).toBeGreaterThanOrEqual(lists.y + lists.height - 1);
-    expect(b.y + b.height).toBeLessThanOrEqual(support.y + 1);
+    const brand = await page.locator('#ui2Sidebar .ui2-brand').boundingBox();
+    const lists = await page.locator('#ui2SpkLists').boundingBox();
+    expect(b.x).toBeGreaterThanOrEqual(brand.x + 40);
+    expect(b.y + b.height).toBeLessThanOrEqual(lists.y + 1);
+    expect(b.width).toBeGreaterThanOrEqual(24);
+    expect(b.height).toBeGreaterThanOrEqual(24);
     // Radio has no speaker search of its own any more.
     await nav(page, 'box').click();
     await expect(page.locator('#view-box')).toBeVisible();
@@ -52,51 +54,50 @@ test.describe('Search speakers again', () => {
     // looks at the turn.
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const btn = page.locator('#ui2SpkRescan');
-    const words = btn.locator('.ui2-spk-rescan-text');
-    await expect(words).toHaveText(en('topbar.refreshTitle'));
     const before = await mock.count('DiscoverBoxes');
     const box0 = await btn.boundingBox();
+    const lists0 = await page.locator('#ui2SpkLists').boundingBox();
     await btn.click();
     await expect(btn).toHaveAttribute('aria-busy', 'true');
-    await expect(words).toHaveText(en('speaker.searching'));
+    await expect(btn).toHaveAttribute('aria-disabled', 'true');
     await expect(page.locator('#ui2SpkLists')).toHaveAttribute('aria-busy', 'true');
-    const anim = await btn.locator('.ui2-spk-rescan-icon').evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return { name: cs.animationName, timing: cs.animationTimingFunction };
+    const look = await btn.evaluate((el) => {
+      const cs = getComputedStyle(el.querySelector('.ui2-spk-rescan-icon'));
+      return { name: cs.animationName, timing: cs.animationTimingFunction, bg: getComputedStyle(el).backgroundColor };
     });
-    expect(anim.name).toBe('spin');
-    expect(anim.timing).toContain('cubic-bezier');
-    if (SHOTS) await page.locator('#ui2Speakers').screenshot({ path: `${SHOTS}/ui2-sidebar-rescan-busy.png` });
+    expect(look.name).toBe('spin');
+    expect(look.timing).toContain('cubic-bezier');
+    // The tinted disc says "busy" besides the turn.
+    expect(look.bg).not.toBe('rgba(0, 0, 0, 0)');
+    if (SHOTS) await page.locator('#ui2Sidebar .ui2-side-top').screenshot({ path: `${SHOTS}/ui2-sidebar-rescan-busy.png` });
+    // Nothing moves while it searches.
     const box1 = await btn.boundingBox();
-    expect(box1.height).toBe(box0.height);
-    expect(box1.y).toBe(box0.y);
+    expect(box1).toEqual(box0);
+    expect(await page.locator('#ui2SpkLists').boundingBox()).toEqual(lists0);
     // The live region says it, and then the result.
     await expect(page.locator('#ui2StateLive')).toHaveText(en('speaker.searching'));
     await expect(btn).not.toHaveAttribute('aria-busy', 'true', { timeout: 6000 });
-    await expect(words).toHaveText(/^Speakers found: \d+\.$/);
     await expect(page.locator('#ui2StateLive')).toHaveText(/^Speakers found: \d+\.$/);
     expect(await mock.count('DiscoverBoxes')).toBeGreaterThan(before);
     // The arrow finishes its turn and stops.
     await expect(btn).not.toHaveClass(/is-busy/, { timeout: 3000 });
-    const box2 = await btn.boundingBox();
-    expect(box2.height).toBe(box0.height);
-    // And the words go back to the name.
-    await expect(words).toHaveText(en('topbar.refreshTitle'), { timeout: 6000 });
+    expect(await btn.boundingBox()).toEqual(box0);
   });
 
-  test('stands still with reduced motion and says that it searches', async ({ app }) => {
+  test('stands still with reduced motion and still shows that it searches', async ({ app }) => {
     const { page } = app;
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const btn = page.locator('#ui2SpkRescan');
     await btn.click();
     await expect(btn).toHaveAttribute('aria-busy', 'true');
-    await expect(btn.locator('.ui2-spk-rescan-text')).toHaveText(en('speaker.searching'));
-    const look = await btn.locator('.ui2-spk-rescan-icon').evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return { name: cs.animationName, opacity: cs.opacity };
+    const look = await btn.evaluate((el) => {
+      const cs = getComputedStyle(el.querySelector('.ui2-spk-rescan-icon'));
+      return { name: cs.animationName, opacity: cs.opacity, bg: getComputedStyle(el).backgroundColor };
     });
     expect(look.name).toBe('none');
     expect(Number(look.opacity)).toBeLessThan(1);
+    expect(look.bg).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(page.locator('#ui2StateLive')).toHaveText(en('speaker.searching'));
     await expect(btn).not.toHaveAttribute('aria-busy', 'true', { timeout: 6000 });
     // No turn to finish: the busy look goes with the search.
     await expect(btn).not.toHaveClass(/is-busy/);
@@ -119,7 +120,7 @@ test.describe('what you control stands apart', () => {
         const look = await page.evaluate(() => {
           const cs = (sel) => getComputedStyle(document.querySelector(sel));
           const p = cs('#ui2SpkLists .ui2-spk-pinned');
-          const h = cs('#ui2SpkOthersHead');
+          const h = getComputedStyle(document.querySelector('#ui2SpkOthersHead'), '::after');
           return {
             pinnedBg: p.backgroundColor,
             sideBg: cs('#ui2Sidebar').backgroundColor,
@@ -137,7 +138,7 @@ test.describe('what you control stands apart', () => {
         // The heading sits below the panel, with room between them.
         const p = await pinned.boundingBox();
         const h = await head.boundingBox();
-        expect(h.y).toBeGreaterThanOrEqual(p.y + p.height + 8);
+        expect(h.y).toBeGreaterThanOrEqual(p.y + p.height + 4);
         if (SHOTS && theme !== 'contrast') await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/ui2-sidebar-apart-${theme}.png` });
       });
     });

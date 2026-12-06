@@ -273,8 +273,9 @@ describe('sidebar speaker markup', () => {
     expect(scrollAt).toBeGreaterThan(headAt);
     expect(html).toContain('<ul class="ui2-spk-list" aria-labelledby="ui2SpkOthersHead">');
     // The panel: its own ground, edge, corners and room below it.
-    expect(css).toMatch(/html\.ui2 \.ui2-spk-pinned \{[^}]*margin: 2px 0 var\(--u-space-3\);[^}]*border: 1px solid var\(--u-hairline\);[^}]*border-radius: var\(--u-radius-card\);[^}]*background: var\(--u-surface\);/);
-    expect(css).toMatch(/html\.ui2 \.ui2-spk-othershead \{[^}]*border-top: 1px solid var\(--u-hairline\)/);
+    expect(css).toMatch(/html\.ui2 \.ui2-spk-pinned \{[^}]*margin: 0 0 6px;[^}]*border: 1px solid var\(--u-hairline\);[^}]*border-radius: var\(--u-radius-card\);[^}]*background: var\(--u-surface\);/);
+    // The divider runs on from the heading's words, in the same line.
+    expect(css).toMatch(/html\.ui2 \.ui2-spk-othershead::after \{[^}]*flex: 1 1 auto;[^}]*border-top: 1px solid var\(--u-hairline\)/);
     // "Fixed group" on the frame's line stands on the panel's ground now.
     expect(css).not.toMatch(/var\(--u-sidebar\) 50%\)/);
   });
