@@ -27,26 +27,26 @@
   },
   "contrast|ui2|box": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "contrast|ui2|library": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "contrast|ui2|pop-levels": {
     "label-content-name-mismatch": {
-      "count": 4,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen, and the grouped Bedroom."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "contrast|ui2|pop-more": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "contrast|ui2|settings": {
@@ -55,8 +55,8 @@
       "note": "Settings: the volume and bass range inputs #boxVolume and #boxBass have no label or aria-label. Known, not fixed yet (no issue filed)."
     },
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     },
     "select-name": {
       "count": 3,
@@ -65,8 +65,8 @@
   },
   "contrast|ui2|setup": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "dark|old|box": {
@@ -115,26 +115,26 @@
   },
   "dark|ui2|box": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "dark|ui2|library": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "dark|ui2|pop-levels": {
     "label-content-name-mismatch": {
-      "count": 4,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen, and the grouped Bedroom."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "dark|ui2|pop-more": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "dark|ui2|settings": {
@@ -143,8 +143,8 @@
       "note": "Settings: the volume and bass range inputs #boxVolume and #boxBass have no label or aria-label. Known, not fixed yet (no issue filed)."
     },
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     },
     "select-name": {
       "count": 3,
@@ -153,8 +153,8 @@
   },
   "dark|ui2|setup": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "light|old|box": {
@@ -185,26 +185,26 @@
   },
   "light|ui2|box": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "light|ui2|library": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "light|ui2|pop-levels": {
     "label-content-name-mismatch": {
-      "count": 4,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen, and the grouped Bedroom."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "light|ui2|pop-more": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   },
   "light|ui2|settings": {
@@ -213,8 +213,8 @@
       "note": "Settings: the volume and bass range inputs #boxVolume and #boxBass have no label or aria-label. Known, not fixed yet (no issue filed)."
     },
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     },
     "select-name": {
       "count": 3,
@@ -223,8 +223,8 @@
   },
   "light|ui2|setup": {
     "label-content-name-mismatch": {
-      "count": 3,
-      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the current speaker, the offline Office, the Bose original Kitchen."
+      "count": 2,
+      "note": "Known, not fixed yet (no issue filed): the UI 2.0 sidebar pick buttons (.ui2-spk-pick, #1285): speakerRowLabel says \"Name, State\" (Kitchen also adds \". Opens the setup\") while the visible text is the name plus the pill, so the visible text is not a substring of the accessible name; one node each for the offline Office and the Bose original Kitchen. A playing row no longer counts: it shows its state as a mark without visible words, or nothing inside a group that plays together (discussion #2296)."
     }
   }
 }

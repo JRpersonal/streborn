@@ -213,6 +213,13 @@ releases later.
   the speaker list the state and the chips ("Update", "No internet") always
   stand on their own line under the name, in one column, instead of sitting
   beside a short name and under a long one.
+- **A group is one thing in the sidebar (2026-12-06, discussion #2296).**
+  Inside a group that plays together no row repeats "Playing" (the heading
+  "Playing together (n)" says it); everywhere else a playing row shows the
+  classic layout's small green speaker after its name instead of the word.
+  Both keep "Playing" in the row's accessible name. The whole card of a
+  group you control wears the selected tint, and the speaker whose keys you
+  see keeps its accent bar (outlined as well in the contrast theme).
 
 ## What we add
 

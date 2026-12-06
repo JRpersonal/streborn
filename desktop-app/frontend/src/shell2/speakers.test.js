@@ -245,14 +245,14 @@ describe('sidebar speaker model', () => {
     expect(m.groupSize).toBe(8);
     expect(m.groupFixed).toBe(false);
     const html = sidebarHTML(m);
-    expect(html).toContain('ui2-spk-pinned is-group"');
+    expect(html).toContain('ui2-spk-pinned is-group has-current"');
     expect(html).toContain(`${en[m.headingKey]} (8)`);
     // A fixed group is framed in another colour and says what it is.
     const fixedZl = { ...zl, G0G: { ...zl.G0G, permanent: true } };
     const fm = model({ boxes: [...many, I1], currentBox: many[0], zoneLive: fixedZl, stereoPairs: [] });
     expect(fm.groupFixed).toBe(true);
     const fhtml = sidebarHTML(fm);
-    expect(fhtml).toContain('ui2-spk-pinned is-group is-fixed"');
+    expect(fhtml).toContain('ui2-spk-pinned is-group is-fixed has-current"');
     expect(fhtml).toContain(en['ui2.speakers.groups.pillFixed']);
     expect(css).toMatch(/\.ui2-spk-pinned\.is-group \.ui2-spk-list \{[^}]*border: 2px solid var\(--u-ok\)/);
     expect(css).toMatch(/\.ui2-spk-pinned\.is-fixed \.ui2-spk-list \{[^}]*border-color: var\(--u-accent\)/);
@@ -319,6 +319,104 @@ describe('sidebar speaker markup', () => {
     const empty = { pinned: [], others: [] };
     expect(sidebarHTML({ ...empty, searching: true })).toContain(en['speaker.searching']);
     expect(sidebarHTML(empty)).toContain(en['ui2.side.empty']);
+  });
+});
+
+// Discussion #2296: a group that plays together is one thing in the sidebar.
+// "Playing together" over it already says that every member plays, so no row
+// in it repeats "Playing"; everywhere else a playing row shows the classic
+// layout's small green speaker after its name instead of the word. The whole
+// card of a group you control wears the selected tint.
+describe('playing rows and the group as one (discussion #2296)', () => {
+  const PLAYING_WORD = en['ui2.pill.playing'];
+  const pickOf = (html, b) => html.match(new RegExp(`<button type="button" class="ui2-spk-pick" data-host="${b.host.replace(/\./g, '\\.')}"[\\s\\S]*?</button>`))[0];
+  const pinnedOf = (html) => html.match(/<div class="ui2-spk-pinned[\s\S]*?<\/ul>/)[0];
+
+  it('shows no "Playing" on the rows of a group that plays together', () => {
+    const m = model();
+    expect(m.headingKey).toBe('ui2.side.together');
+    const html = sidebarHTML(m);
+    const group = pinnedOf(html);
+    expect(group).toContain(en['ui2.side.together']);
+    // Neither the word pill nor the mark on any member row.
+    expect(group).not.toContain('data-kind="playing"');
+    expect(group).not.toContain('u-pill--ok');
+    expect(group).not.toContain(`>${PLAYING_WORD}<`);
+    for (const b of [M, F]) expect(byHost(m, b).playsInGroup).toBe(true);
+  });
+
+  it('keeps "Playing" in the accessible name of every row, inside the group too', () => {
+    const m = model();
+    const html = sidebarHTML(m);
+    expect(speakerRowLabel(byHost(m, M))).toBe(`Living room, ${PLAYING_WORD}`);
+    expect(speakerRowLabel(byHost(m, F))).toBe(`Kitchen, ${PLAYING_WORD}`);
+    expect(pickOf(html, M)).toContain(`aria-label="Living room, ${PLAYING_WORD}"`);
+    expect(pickOf(html, F)).toContain(`aria-label="Kitchen, ${PLAYING_WORD}"`);
+  });
+
+  it('keeps the other chips of a member row in a playing group', () => {
+    const tile = (r) => (r.host === F.host ? { ...r, chips: ['update'] } : r);
+    const m = model();
+    const withChip = { ...m, pinned: m.pinned.map(tile) };
+    const row = pickOf(sidebarHTML(withChip), F);
+    expect(row).toContain('data-chip="update"');
+    expect(row).not.toContain('data-kind="playing"');
+    expect(speakerRowLabel(withChip.pinned[1])).toBe(`Kitchen, ${PLAYING_WORD}, ${en['speaker.updateChip']}`);
+  });
+
+  it('draws the green speaker mark, not the word, on a playing row outside a playing group', () => {
+    // Hall plays on its own while you control the playing group.
+    const m = model({ boxPlaying: { ...PLAYING, II2: true } });
+    const hall = byHost(m, I2);
+    expect(hall.pinned).toBe(false);
+    expect(hall.pill).toBe('playing');
+    const row = pickOf(sidebarHTML(m), I2);
+    expect(row).toContain('class="ui2-spk-playing" data-kind="playing" role="img"');
+    expect(row).toContain(`aria-label="${PLAYING_WORD}" title="${PLAYING_WORD}"`);
+    expect(row).toContain('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5">');
+    // The mark sits in the name, after the words; no pill, no word on screen.
+    expect(row).toMatch(/<span class="ui2-spk-text">Hall<\/span><span class="ui2-spk-playing"/);
+    expect(row).not.toContain('u-pill');
+    expect(row).not.toContain('ui2-room-badges');
+    expect(row).toContain(`aria-label="Hall, ${PLAYING_WORD}"`);
+
+    // The speaker you control, playing on its own: the mark too.
+    const solo = model({ currentBox: I1, boxPlaying: { ...PLAYING, MMM: false, FFF: false, II1: true } });
+    expect(solo.headingKey).toBe('ui2.side.controlling');
+    const own = pickOf(sidebarHTML(solo), I1);
+    expect(own).toContain('data-kind="playing" role="img"');
+    expect(own).toContain(`aria-label="Office, ${PLAYING_WORD}"`);
+
+    // A group that is not playing has no "Playing together" and nothing plays.
+    const idle = model({ boxPlaying: { ...PLAYING, MMM: false, FFF: false } });
+    expect(sidebarHTML(idle)).not.toContain('data-kind="playing"');
+  });
+
+  it('leaves the other pills as they were', () => {
+    const html = sidebarHTML(model());
+    expect(pickOf(html, O)).toContain(`<span class="u-pill-text">${en['ui2.pill.offline']}</span>`);
+  });
+
+  it('tints the whole card of a group you control, and only that one', () => {
+    const own = sidebarHTML(model());
+    expect(own).toContain('<div class="ui2-spk-pinned is-group has-current"');
+    // Still exactly one row is yours.
+    expect(own.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(pinnedOf(own).match(/ui2-spk-row is-current/g)).toHaveLength(1);
+    // A follower you control: the same group, the same tint.
+    expect(sidebarHTML(model({ currentBox: F }))).toContain('ui2-spk-pinned is-group has-current"');
+    // The group plays while you control a speaker outside it: no tint.
+    const outside = sidebarHTML(model({ currentBox: I1 }));
+    expect(outside).toContain('<div class="ui2-spk-pinned is-group"');
+    // A single speaker is no group.
+    const solo = sidebarHTML(model({ currentBox: I1, boxPlaying: { ...PLAYING, MMM: false, FFF: false } }));
+    expect(solo).not.toContain('has-current');
+    // shell2.css: the card wears the tint, your row keeps its bar, and the
+    // contrast theme outlines it as well.
+    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-list \{ background: var\(--u-selected\); \}/);
+    expect(css).toMatch(/\.ui2-spk-row\.is-current \.ui2-spk-pick::before \{[^}]*background: var\(--u-accent\)/);
+    expect(css).toMatch(/html\.ui2\.a11y-contrast \.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-row\.is-current \.ui2-spk-pick \{[^}]*outline: 1px solid var\(--u-accent\)/);
+    expect(css).toMatch(/\.ui2-spk-playing \{[^}]*color: var\(--u-ok\)/);
   });
 });
 

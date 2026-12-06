@@ -27,7 +27,7 @@ import { shell2Mounted, shellOfflinePick } from '../shell2/mount.js';
 import { closeKeyCopyReview } from '../shell2/keycopyreview.js';
 import { allowsInstallAgain, checkResultHTML, runSpeakerChecks } from '../speakercheck.js';
 import { canRemoveFromList, removeOutcomeText } from '../speakerremove.js';
-import { speakerIconHTML } from '../speakericon.js';
+import { playingMarkSVG, speakerIconHTML } from '../speakericon.js';
 import { speakerTileState } from '../speakertile.js';
 import { loadLastBox, saveLastBox, state } from '../state.js';
 import { pairDisplayName } from '../stereoNames.js';
@@ -417,7 +417,7 @@ export function renderBoxSelect() {
     // from nowPlayState (no poll lag); the others from the refreshBoxPlaying poll.
     const playingNow = tile.playing;
     const playMark = playingNow
-      ? `<span class="box-playing" title="${escapeAttr(t('speaker.playingNow'))}" aria-label="${escapeAttr(t('speaker.playingNow'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a7 7 0 0 1 0 14.14"></path></svg></span>`
+      ? `<span class="box-playing" title="${escapeAttr(t('speaker.playingNow'))}" aria-label="${escapeAttr(t('speaker.playingNow'))}">${playingMarkSVG()}</span>`
       : '';
     // "No internet" right on the speaker's own tile, the router hint in its
     // tooltip: the tile is where an owner looks when a station will not play.

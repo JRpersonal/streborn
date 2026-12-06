@@ -700,6 +700,34 @@ html.ui2 .ui2-spk-row.is-current .ui2-spk-pick::before {
   border-radius: 2px;
   background: var(--u-accent);
 }
+/* A group you control reads as one thing (discussion #2296): the whole card
+   wears the selected tint, not only your row. The speaker whose keys you see
+   keeps its accent bar (and aria-current), so it is still clear whose keys
+   they are; the contrast theme outlines that row as well, since there the
+   bar is its only other mark. A group that plays while you control a speaker
+   outside it keeps the plain card (speakers.js has-current). */
+html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-list { background: var(--u-selected); }
+html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-fixed { background: linear-gradient(var(--u-selected) 50%, var(--u-sidebar) 50%); }
+html.ui2.a11y-contrast .ui2-spk-pinned.is-group.has-current .ui2-spk-row.is-current .ui2-spk-pick {
+  outline: 1px solid var(--u-accent);
+  outline-offset: -1px;
+}
+/* A row that plays says it with the classic layout's small green speaker
+   with sound waves right after the name (speakers.js playingMarkHTML), not
+   with the word under it (discussion #2296). It stands beside the first line
+   of a name that wraps, like the drawn shape on its left. */
+html.ui2 .ui2-spk-playing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  /* One line of the name, whatever the font (1lh; 1.3em where lh is not
+     known). */
+  height: 1.3em;
+  height: 1lh;
+  margin-inline-start: 6px;
+  color: var(--u-ok);
+}
+html.ui2 .ui2-spk-playing svg { display: block; }
 /* One line when the name and the pill fit, the pill drops below the name when
    they do not: a name is never cut to a few letters for a pill. The basis is
    the name's own width, so the line breaks before the name shrinks: a 6em
