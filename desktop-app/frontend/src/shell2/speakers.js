@@ -30,7 +30,7 @@ import { discoveryPhase, noSpeakersState } from './state.js';
 import { pausedNow, rowTransport, rowTransportLabel } from './sessionplay.js';
 import { joinReview } from './playclaim.js';
 import { labelVia } from '../boxes.js';
-import { playingMarkSVG, speakerIconHTML } from '../speakericon.js';
+import { playingMarkSVG, SPEAKER_ICONS_MIN_PX, speakerIconHTML, speakerIconsWidth } from '../speakericon.js';
 import { noMatchHTML } from './spksearch.js';
 import { wifiOfMany, wifiSymbolHTML, wifiWords } from '../wifisignal.js';
 
@@ -491,12 +491,18 @@ function rowHTML(row, tabHost) {
     row.kind === 'pair' ? 'is-pair' : '',
     row.pinned ? 'is-member' : '',
     row.note ? 'has-note' : '',
-    row.reviewOpen ? 'has-join' : ''].filter(Boolean).join(' ');
+    row.reviewOpen ? 'has-join' : ''];
   const plays = row.pill === 'playing';
   const busy = busyHTML(row);
   const pill = busy || (plays ? '' : statusPillHTML(row.pill, { title: pillTitle(row.pill) }));
   const chips = (row.chips || []).map((c) => chipHTML(c, { name: row.name, ...(row.update || {}) })).join('')
     + (row.attention ? `<span class="u-chip ui2-spk-attn" data-chip="attention">${escapeHtml(row.attention)}</span>` : '');
+  // has-state: a line under the name (shell2.css puts Play/Pause's glyph on
+  // the name's line, not the middle of both). has-tp: the row has its own
+  // Play/Pause, laid over the drawing; tp-pending: it waits and stays in sight.
+  if (pill || chips) cls.push('has-state');
+  if (row.transport) cls.push('has-tp', row.transportPending ? 'tp-pending' : '');
+  const liCls = cls.filter(Boolean).join(' ');
   const wifi = wifiMarkHTML(row);
   const pick = `<button type="button" class="ui2-spk-pick" data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
     + (row.isCurrent ? ' aria-current="true"' : '')
@@ -516,14 +522,20 @@ function rowHTML(row, tabHost) {
     + '</button>';
   // The row's own Play/Pause: its own host and port, never the pick (it
   // does not change the speaker you control). The glyph is drawn in CSS
-  // (shell2.css), the words are its name and tooltip.
+  // (shell2.css), the words are its name and tooltip. It is a sibling of the
+  // pick, laid over the speaker's drawing while it shows, so it takes no
+  // width from the name (Jens, 2026-12-06: beside "+" it left "Badezimmer"
+  // 70 px and the name broke). A stereo pair's two drawings are wider than
+  // one: the button covers both (--ui2-spk-draw, the slot's width).
   let tp = '';
   if (row.transport) {
     const name = rowTransportLabel(row);
+    const draw = speakerIconsWidth(row.models || [row.model]);
     tp = `<button type="button" class="u-btn u-btn--icon ui2-spk-tp${row.transportPending ? ' pending' : ''}" data-tp="${row.transport}"`
       + ` data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
-      + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.transportPending ? ' aria-busy="true"' : ''}>`
-      + '<span class="ui2-spk-tp-glyph" aria-hidden="true"></span></button>';
+      + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.transportPending ? ' aria-busy="true"' : ''}`
+      + (draw > SPEAKER_ICONS_MIN_PX ? ` style="--ui2-spk-draw: ${draw}px"` : '')
+      + '><span class="ui2-spk-tp-glyph" aria-hidden="true"></span></button>';
   }
   let act = '';
   const reviews = row.action === 'add' && !!row.review && !row.pending;
@@ -546,7 +558,7 @@ function rowHTML(row, tabHost) {
       + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.pending ? ' aria-busy="true" aria-disabled="true"' : ''}${expand}>`
       + `${glyph}</button>`;
   }
-  return `<li class="${cls}">${pick}${tp}${act}${reviews && row.reviewOpen ? joinHTML(row) : ''}${noteHTML(row)}</li>`;
+  return `<li class="${liCls}">${pick}${tp}${act}${reviews && row.reviewOpen ? joinHTML(row) : ''}${noteHTML(row)}</li>`;
 }
 
 // joinId is the id of a row's join review, from its host (an address or a

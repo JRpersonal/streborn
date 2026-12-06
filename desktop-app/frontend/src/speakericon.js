@@ -91,6 +91,23 @@ export function speakerIconHTML(models) {
     + '</span>';
 }
 
+// SPEAKER_ICONS_MIN_PX is the narrowest the drawing's slot gets (style.css
+// .spk-icons min-width), so names start in one column whatever the model;
+// SPEAKER_ICONS_GAP_PX the space between a pair's two halves (its gap).
+export const SPEAKER_ICONS_MIN_PX = 28;
+const SPEAKER_ICONS_GAP_PX = 2;
+
+// speakerIconsWidth is the width in px the drawing's slot takes left of a
+// name: one drawing, or both halves of a stereo pair side by side, never
+// below the slot's minimum. The UI 2.0 sidebar lays a row's Play/Pause over
+// exactly that slot (shell2/speakers.js).
+export function speakerIconsWidth(models, px = SPEAKER_ICON_PX) {
+  const kinds = speakerIconsOf(models);
+  const drawn = kinds.reduce((sum, k) => sum + ((SHAPES[k] || SHAPES.plain).w * px) / UNITS, 0)
+    + SPEAKER_ICONS_GAP_PX * (kinds.length - 1);
+  return Math.max(SPEAKER_ICONS_MIN_PX, Math.ceil(drawn));
+}
+
 // playingMarkSVG is the small "plays right now" mark: a speaker with two sound
 // waves. The classic picker draws it on a playing tile (views/boxpicker.js
 // .box-playing), the UI 2.0 sidebar in place of the word "Playing"

@@ -296,9 +296,9 @@ releases later.
 - **Spotify with keys:** put the playlist that is playing on a key directly.
 - **Play/Pause on every playing row of the sidebar** (15 November 2026).
   A single speaker, a group's master and a stereo pair that play (or are
-  paused) carry their own round Play/Pause next to the name, shown on hover
-  and on keyboard focus and always on a touch screen. It pauses or resumes
-  that row's music and does not change the speaker you control: choosing
+  paused) carry their own round Play/Pause over the speaker's drawing
+  (below), shown on hover and on keyboard focus and always on a touch
+  screen. It pauses or resumes that row's music and does not change the speaker you control: choosing
   stays the click on the name. A group is paused through its master, so a
   member's row has none; the master's says it pauses the speakers playing
   along too. The button waits for the speaker before it says done, and a
@@ -307,6 +307,24 @@ releases later.
   window from its answer, and confirms a pause only from a play-state read
   that worked. A stereo pair whose master is offline has no button: the
   other half does not own the pair's transport. `shell2/sessionplay.js`.
+- **The row's Play/Pause lies over the speaker's drawing** (6 December 2026).
+  It used to take a column of its own beside the name, and a speaker playing
+  on its own beside the group showed Play/Pause and "+", which left about
+  70 px of the 256 px sidebar for the name: "Badezimmer" and "Schlafzimmer"
+  broke. Now the drawing gives way while the button shows (hover, keyboard
+  focus, a press that waits, always on a touch screen), so there is never a
+  picture under a picture, and the name has the full width. It stays a
+  separate button beside the pick, never inside it, so Tab still goes name,
+  Play/Pause, "+" and Right and Left walk the row. Its target is at least
+  40 x 40 px: from 6 px into the row (clear of the selected row's 4 px accent
+  bar) to where the name's words start, a stereo pair's two drawings
+  included, and its focus ring is drawn inside. Taken out of the flow, it
+  moves nothing when it comes or goes. Its glyph sits on the drawing's
+  middle, which is beside the name's first line: in the middle of a one-line
+  row, near the top when the name wraps (that depends on the system's font)
+  or a state line ("Update") stands under it. The app measures that after
+  each repaint and resize (`alignRowTransport`). `shell2/speakers.js`,
+  `shell2/shell2.css`, `shell2/mount.js`.
 - **Back to where it plays from.** Next to the player's title a small button
   names the tab the music comes from (Radio, Library or Spotify) and opens
   it; a music-library folder opens at that folder, under its trail. Inputs

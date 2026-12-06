@@ -6,7 +6,10 @@
 //    as name and tooltip, not a wide text button;
 //  - a short name stays on one line ("Wohnzimmer" broke before its last "r"
 //    beside a lot of empty sidebar): the row's pick gives the name the
-//    padding it does not need.
+//    padding it does not need;
+//  - a row's Play/Pause lies over the speaker's drawing instead of taking a
+//    column beside the name: a speaker playing on its own beside the group
+//    shows Play/Pause and "+", which left "Badezimmer" 70 px.
 //
 //   E2E_PORT=4193 npx playwright test specs/desktop-ui2-calm-sidebar.spec.mjs --project=desktop
 
@@ -94,6 +97,24 @@ const GERMAN = {
 };
 const SHORT_DE = ['Wohnzimmer', 'Schlafzimmer', 'BüroPortable', 'Badezimmer'];
 
+// nameGeo measures every name in the list: how many lines it takes, its own
+// width on one line, and the room the row leaves it beside the marks.
+const nameGeo = (texts) => texts.evaluateAll((els) => els.map((el) => {
+  const line = parseFloat(getComputedStyle(el).lineHeight) || 20;
+  const name = el.closest('.ui2-spk-name');
+  const playing = name.querySelector('.ui2-spk-playing');
+  const sym = name.querySelector('.ui2-spk-wifi');
+  const probe = el.cloneNode(true);
+  probe.style.cssText = 'position:absolute;display:inline;white-space:nowrap;visibility:hidden';
+  name.appendChild(probe);
+  const natural = probe.getBoundingClientRect().width;
+  probe.remove();
+  const room = name.getBoundingClientRect().right - el.getBoundingClientRect().left
+    - (sym ? sym.getBoundingClientRect().width : 0)
+    - (playing ? playing.getBoundingClientRect().width + parseFloat(getComputedStyle(playing).marginInlineStart) : 0);
+  return { name: el.textContent, lines: Math.round(el.getBoundingClientRect().height / line), natural, room };
+}));
+
 for (const [w, h] of [[1240, 740], [1000, 600]]) {
   for (const theme of w === 1240 ? ['dark', 'light'] : ['dark']) {
     test.describe(`German names, ${w} px, ${theme}`, () => {
@@ -106,22 +127,7 @@ for (const [w, h] of [[1240, 740], [1000, 600]]) {
         await expect(page.locator('#ui2SpkLists .ui2-spk-wifi')).toHaveCount(5);
         await expect(page.locator('#ui2SpkLists .ui2-spk-row.is-current .ui2-spk-playing')).toHaveCount(1);
         await expect(page.locator('#ui2SpkLists .ui2-spk-row.is-current .ui2-spk-tp')).toHaveCount(1);
-        const geo = await texts.evaluateAll((els) => els.map((el) => {
-          const line = parseFloat(getComputedStyle(el).lineHeight) || 20;
-          const name = el.closest('.ui2-spk-name');
-          const playing = name.querySelector('.ui2-spk-playing');
-          const sym = name.querySelector('.ui2-spk-wifi');
-          // The name's own width on one line, and the room the row leaves it.
-          const probe = el.cloneNode(true);
-          probe.style.cssText = 'position:absolute;display:inline;white-space:nowrap;visibility:hidden';
-          name.appendChild(probe);
-          const natural = probe.getBoundingClientRect().width;
-          probe.remove();
-          const room = name.getBoundingClientRect().right - el.getBoundingClientRect().left
-            - (sym ? sym.getBoundingClientRect().width : 0)
-            - (playing ? playing.getBoundingClientRect().width + parseFloat(getComputedStyle(playing).marginInlineStart) : 0);
-          return { name: el.textContent, lines: Math.round(el.getBoundingClientRect().height / line), natural, room };
-        }));
+        const geo = await nameGeo(texts);
         const msg = JSON.stringify(geo);
         for (const name of SHORT_DE) {
           const g = geo.find((x) => x.name === name);
@@ -132,6 +138,89 @@ for (const [w, h] of [[1240, 740], [1000, 600]]) {
         if (process.env.E2E_SHOTS && w === 1240) {
           await page.mouse.move(0, 0);
           await page.locator('#ui2SpkLists').screenshot({ path: `${process.env.E2E_SHOTS}/ui2-sidebar-german-names-${theme}.png` });
+        }
+      });
+    });
+  }
+}
+
+// Every German speaker plays on its own while you control another one: each
+// row carries the Play/Pause that shows on hover and a "+" (join what you
+// control). Badezimmer also has an "Update" chip on a line of its own, and
+// the speaker you control has a long name that wraps. The Play/Pause lies
+// over the drawing, its glyph on the drawing's line (one-line row, wrapped
+// name, state line), so the name keeps the room it has without it, and the
+// four short names stay on one line with both in sight.
+const SOLO = {
+  boxes: ['livingRoom', 'bedroom', 'dining', 'hall', 'garden'],
+  current: 'garden',
+  playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE', dining: 'PLAY_STATE', hall: 'PLAY_STATE', garden: 'PLAY_STATE' },
+  boxPatches: {
+    ...GERMAN.boxPatches,
+    hall: { ...wifi('MARGINAL_SIGNAL', 'Badezimmer'), version: 'v1.0.10', build: '2026-09-30' },
+    garden: { ...wifi('GOOD_SIGNAL', LONG_DE), speakerFaults: '' },
+  },
+};
+
+for (const [w, h] of [[1240, 740], [1000, 600]]) {
+  for (const theme of w === 1240 ? ['dark', 'light'] : ['dark']) {
+    test.describe(`German names playing on their own, ${w} px, ${theme}`, () => {
+      test.use({ ui2: true, theme, viewport: { width: w, height: h }, scenario: SOLO });
+
+      test(`Play/Pause lies over the drawing and the short names stay on one line beside "+" (${w} px, ${theme})`, async ({ app }) => {
+        const { page } = app;
+        const rowOf = (name) => page.locator('#ui2SpkLists .ui2-spk-row').filter({ has: page.locator(`.ui2-spk-name[data-name="${name}"]`) });
+        for (const name of SHORT_DE) {
+          await expect(rowOf(name).locator('.ui2-spk-act[data-act="add"]')).toHaveCount(1, { timeout: 15_000 });
+          await expect(rowOf(name).locator('.ui2-spk-tp')).toHaveCount(1);
+        }
+        await expect(rowOf('Badezimmer').locator('[data-chip="update"]')).toHaveCount(1);
+        await expect(rowOf('Badezimmer')).toHaveClass(/\bhas-state\b/);
+        const texts = page.locator('#ui2SpkLists .ui2-spk-text');
+        await page.mouse.move(0, 0);
+        const rest = await nameGeo(texts);
+        expect(rest.find((x) => x.name === LONG_DE).lines, JSON.stringify(rest)).toBe(2);
+        await expect(rowOf(LONG_DE).locator('.ui2-spk-tp')).toHaveCount(1);
+        await expect(rowOf(LONG_DE)).not.toHaveClass(/\bhas-state\b/);
+        for (const name of [...SHORT_DE, LONG_DE]) {
+          // With the Play/Pause in sight, pointed at, nothing moves.
+          await rowOf(name).hover();
+          const look = await rowOf(name).evaluate((li) => {
+            const b = (el) => el.getBoundingClientRect();
+            const tp = li.querySelector('.ui2-spk-tp');
+            const icons = li.querySelector('.spk-icons');
+            const glyph = b(tp.querySelector('.ui2-spk-tp-glyph'));
+            return {
+              tp: b(tp).toJSON(),
+              icons: b(icons).toJSON(),
+              text: b(li.querySelector('.ui2-spk-text')).toJSON(),
+              glyphY: glyph.top + glyph.height / 2,
+              opacity: getComputedStyle(tp).opacity,
+              iconsShown: getComputedStyle(icons).visibility,
+            };
+          });
+          const m = `${name}: ${JSON.stringify(look)}`;
+          expect(look.opacity, m).toBe('1');
+          expect(look.iconsShown, m).toBe('hidden');
+          expect(look.tp.left, m).toBeLessThanOrEqual(look.icons.left);
+          expect(look.tp.right, m).toBeGreaterThanOrEqual(look.icons.right);
+          expect(look.tp.right, m).toBeLessThanOrEqual(look.text.left + 0.5);
+          expect(look.tp.width, m).toBeGreaterThanOrEqual(40);
+          expect(look.tp.height, m).toBeGreaterThanOrEqual(40);
+          // The glyph on the drawing's line, a state line under the name or not.
+          expect(Math.abs(look.glyphY - (look.icons.top + look.icons.height / 2)), m).toBeLessThanOrEqual(2);
+        }
+        const geo = await nameGeo(texts);
+        const msg = JSON.stringify({ rest, geo });
+        expect(geo, msg).toEqual(rest);
+        for (const name of SHORT_DE) {
+          const g = geo.find((x) => x.name === name);
+          if (g.natural <= g.room - 0.5) expect(g.lines, `${name} wraps although it fits: ${msg}`).toBe(1);
+          if (process.platform === 'win32') expect(g.lines, `${name} wraps: ${msg}`).toBe(1);
+        }
+        if (process.env.E2E_SHOTS && w === 1240) {
+          await rowOf('Schlafzimmer').hover();
+          await page.locator('#ui2SpkLists').screenshot({ path: `${process.env.E2E_SHOTS}/ui2-sidebar-play-over-drawing-${theme}.png` });
         }
       });
     });
