@@ -313,6 +313,7 @@
   "library.onSpeakersNoBoxes": "網路上找不到 ST Reborn 喇叭。",
   "library.removeServerBtn": "移除這個手動加入的伺服器",
   "library.addServerError": "這個位址上找不到媒體伺服器",
+  "library.addServerNoAnswer": "這個位址沒有任何回應。請確認媒體伺服器已開啟，且位址與連接埠正確。",
   "library.serverNotAnswering": "沒有回應",
   "library.serverNotAnsweringNote": "這個伺服器在上次掃描時沒有回應。它是依照先前掃描記住的資料列在清單中。等伺服器開機並回到網路上，瀏覽就會再次正常。",
   "library.umsSummary": "Universal Media Server 的歌曲沒有聲音?",

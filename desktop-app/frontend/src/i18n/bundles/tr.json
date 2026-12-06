@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "Ağda ST Reborn hoparlörü bulunamadı.",
   "library.removeServerBtn": "Elle eklenen bu sunucuyu kaldır",
   "library.addServerError": "Bu adreste medya sunucusu bulunamadı",
+  "library.addServerNoAnswer": "Bu adreste hiçbir şey yanıt vermiyor. Medya sunucusunun açık olduğunu ve adres ile bağlantı noktasının doğru olduğunu kontrol et.",
   "library.serverNotAnswering": "yanıt vermiyor",
   "library.serverNotAnsweringNote": "Bu sunucu son taramada yanıt vermedi. Daha önceki bir taramadan hatırlandığı için listede görünüyor. Sunucu açılıp ağa geri döndüğünde göz atma yeniden çalışır.",
   "library.umsSummary": "Universal Media Server'daki şarkılar ses vermiyor mu?",

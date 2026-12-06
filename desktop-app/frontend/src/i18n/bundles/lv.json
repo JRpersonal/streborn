@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "Tīklā nav atrasts neviens ST Reborn skaļrunis.",
   "library.removeServerBtn": "Noņemt šo manuāli pievienoto serveri",
   "library.addServerError": "Šajā adresē multivides serveris netika atrasts",
+  "library.addServerNoAnswer": "Šajā adresē nekas neatbild. Pārbaudi, vai multivides serveris ir ieslēgts un vai adrese un ports ir pareizi.",
   "library.serverNotAnswering": "neatbild",
   "library.serverNotAnsweringNote": "Šis serveris pēdējā meklēšanā neatbildēja. Sarakstā tas ir no iepriekšējās meklēšanas atmiņas. Kad serveris būs ieslēgts un atkal tīklā, pārlūkošana atkal darbosies.",
   "library.umsSummary": "Universal Media Server dziesmas neskan?",

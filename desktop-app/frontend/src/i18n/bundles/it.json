@@ -313,6 +313,7 @@
   "library.onSpeakersNoBoxes": "Nessun altoparlante ST Reborn trovato in rete.",
   "library.removeServerBtn": "Rimuovi questo server aggiunto manualmente",
   "library.addServerError": "Nessun server multimediale trovato a questo indirizzo",
+  "library.addServerNoAnswer": "A questo indirizzo non risponde nulla. Controlla che il server multimediale sia acceso e che indirizzo e porta siano giusti.",
   "library.serverNotAnswering": "non risponde",
   "library.serverNotAnsweringNote": "Questo server non ha risposto all'ultima scansione. È nell'elenco perché era stato trovato in una scansione precedente; la navigazione torna a funzionare quando il server viene acceso e torna in rete.",
   "library.umsSummary": "I brani di Universal Media Server restano muti?",

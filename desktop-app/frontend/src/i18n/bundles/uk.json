@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "У мережі не знайдено жодної колонки ST Reborn.",
   "library.removeServerBtn": "Видалити цей доданий вручну сервер",
   "library.addServerError": "За цією адресою медіасервер не знайдено",
+  "library.addServerNoAnswer": "За цією адресою ніщо не відповідає. Перевір, чи медіасервер увімкнено і чи правильні адреса та порт.",
   "library.serverNotAnswering": "не відповідає",
   "library.serverNotAnsweringNote": "Цей сервер не відповів під час останнього сканування. Він у списку з пам'яті попереднього сканування. Перегляд знову працюватиме, коли сервер буде увімкнено і він повернеться до мережі.",
   "library.umsSummary": "Пісні з Universal Media Server не грають?",

@@ -403,6 +403,15 @@ async function loadMediaServers(opts = {}) {
   }
 }
 
+// addServerErrorText words a failed manual add. When nothing listened at any
+// address that was tried, the app says so in its own words: the raw error
+// named only the first path tried, which read as if that path were the
+// problem (desktop-app/library_manual.go, noAnswerMarker).
+export function addServerErrorText(e) {
+  if (String(e).includes('STR_NO_ANSWER')) return t('library.addServerNoAnswer');
+  return `${t('library.addServerError')}: ${e}`;
+}
+
 // Manual add-server fallback (#341): some servers are invisible to the
 // SSDP sweep (UDP filtered by a firewall, another subnet, exotic
 // same-host setups). The user can add one by IP or description URL;
@@ -423,8 +432,8 @@ async function libraryAddManualServer(value, btn) {
     await libraryBrowseCurrent();
   } catch (e) {
     // The preview keeps the error under the address field it is about.
-    if (ui2()) libState.ui2.addError = `${t('library.addServerError')}: ${e}`;
-    else showError(`${t('library.addServerError')}: ${e}`);
+    if (ui2()) libState.ui2.addError = addServerErrorText(e);
+    else showError(addServerErrorText(e));
     renderLibrary();
   } finally {
     if (btn) btn.disabled = false;
