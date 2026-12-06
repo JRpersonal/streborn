@@ -63,8 +63,10 @@ describe('sidebar Wi-Fi symbol', () => {
     }
   });
 
-  it('stands at the right end of the name, the weak one in the warning colour', () => {
+  it('stands at the right end of the name, coloured like a traffic light', () => {
     expect(css).toMatch(/\.ui2-spk-wifi \{[^}]*margin-inline-start: auto;/);
-    expect(css).toMatch(/\.ui2-spk-wifi\[data-wifi="1"\] \{ color: var\(--u-warn\); \}/);
+    expect(css).toMatch(/\.ui2-spk-wifi\[data-wifi="3"\] \{ color: var\(--u-ok\); \}/);
+    expect(css).toMatch(/\.ui2-spk-wifi\[data-wifi="2"\] \{ color: var\(--u-warn\); \}/);
+    expect(css).toMatch(/\.ui2-spk-wifi\[data-wifi="1"\] \{ color: var\(--u-danger\); \}/);
   });
 });
