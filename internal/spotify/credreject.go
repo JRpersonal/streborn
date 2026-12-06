@@ -74,6 +74,12 @@ type credRejectState struct {
 	quarantinedAt time.Time
 	quarantineErr string
 	retryAt       time.Time
+	// handledAt is when afterEngineExit finished with the latest refusal:
+	// the login is set aside (or could not be) and the next start is
+	// planned. An account switch waits for this, not for lastAt, before it
+	// puts the previous login back, or the set-aside would take that one
+	// out again (switchrefused.go).
+	handledAt time.Time
 }
 
 // isStoredCredentialRejection reports whether a lowercased go-librespot log line
@@ -164,6 +170,7 @@ func (m *Manager) afterEngineExit() (wait time.Duration, handled bool) {
 		m.credReject.quarantineErr = err.Error()
 	}
 	m.credReject.retryAt = time.Now().Add(wait)
+	m.credReject.handledAt = time.Now()
 	m.mu.Unlock()
 	if wait > credRejectQuickRestart {
 		m.logger.Warn("spotify: the saved login keeps being refused, waiting before the next engine start",

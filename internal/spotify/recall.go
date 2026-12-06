@@ -1039,7 +1039,11 @@ func (m *Manager) ensureSessionSince(ctx context.Context, began time.Time) error
 		// the engine cannot help, the answer is "tap this speaker once".
 		return ErrNoSpotifySession
 	}
-	if started, fresh := m.engineStartedSince(began.Add(-ensureSessionWait)); fresh {
+	// A login the engine never reads cannot bring it up: put one where it
+	// does before the restart, and restart even an engine that just started,
+	// since that one came up with nothing to log in with.
+	staged := m.stageStoredLoginIfNone()
+	if started, fresh := m.engineStartedSince(began.Add(-ensureSessionWait)); fresh && !staged {
 		m.logger.Info("spotify: no live session yet, but the engine started moments ago; waiting for it to log in instead of restarting it again",
 			"startedAgoMs", time.Since(started).Milliseconds())
 	} else {
@@ -1074,10 +1078,17 @@ wait:
 // engineStartedSince reports when the running engine was launched, and
 // whether it is running and was launched at or after after. An engine that
 // has exited (a crash, the supervise loop's backoff) is never fresh: it needs
-// the restart to come back at all.
+// the restart to come back at all, unless that restart was asked for at or
+// after after and no engine has started since: then the fresh engine is the
+// one on its way, and a second restart would only kill it as it comes up
+// (#2318: an account switch Spotify refused put the previous login back and
+// restarted the engine for it a moment before ensureSession looked).
 func (m *Manager) engineStartedSince(after time.Time) (time.Time, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.restartAskedAt.Before(after) && !m.engineStartedAt.After(m.restartAskedAt) {
+		return m.restartAskedAt, true
+	}
 	live := m.engineStartedAt.After(m.engineExitedAt)
 	return m.engineStartedAt, live && !m.engineStartedAt.Before(after)
 }

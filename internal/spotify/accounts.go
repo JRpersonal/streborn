@@ -817,6 +817,10 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 		m.logger.Info("spotify: stored credential unreadable, playing with current", "want", anonymise.MaskAccount(username), "err", err)
 		return false, nil
 	}
+	// The login the engine runs on until now. If Spotify refuses the key's
+	// login, this one goes back (switchrefused.go), so a refused switch does
+	// not leave the speaker with no login at all (#2318).
+	prev, hadPrev := m.readStateCredential()
 	if err := m.writeActiveCredential(cred); err != nil {
 		return false, err
 	}
@@ -848,6 +852,14 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 			m.logger.Warn("spotify: account switch overridden by a connected app", "want", anonymise.MaskAccount(username), "got", anonymise.MaskAccount(cur))
 			return true, fmt.Errorf("account switch to %s overridden by connected app %s", anonymise.MaskAccount(username), anonymise.MaskAccount(cur))
 		}
+		// Spotify refused the key's login and the supervisor has set it
+		// aside: no point waiting out the rest of the window.
+		if m.credRefusalHandledSince(start) {
+			return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev)
+		}
+	}
+	if m.credRefusalHandledSince(start) {
+		return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev)
 	}
 	// Masked at the source, not only in the bundle scrubber: this line and
 	// the error it returns reached a public issue with a raw user name on

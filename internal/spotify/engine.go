@@ -400,6 +400,7 @@ func (m *Manager) Run(ctx context.Context) {
 func (m *Manager) RestartEngineNow() {
 	m.mu.Lock()
 	restart := m.runCancel
+	m.restartAskedAt = time.Now()
 	m.mu.Unlock()
 	if restart != nil {
 		restart()
