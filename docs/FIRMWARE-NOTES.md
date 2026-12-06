@@ -409,6 +409,35 @@ desktop app and the phone page then say what it means and what to try. A
 successful read clears it. The rule reads nothing of its own: the battery
 watch (every two minutes) and the status polls already read the gauge.
 
+## A group member that keeps losing the group's sound
+
+In a multiroom group the main speaker sends the audio to each member over
+the home network. When that path keeps breaking, only the MEMBER's firmware
+says so: `APServer` logs `ElementRequested - PlaybackFailure
+ERROR_SLAVE_PLAYBACK_FAILURE : session N`, the member drops out, and the main
+speaker plays on without an error of its own. Field case #2300 (2026-12-05/06):
+a Wireless Link Adapter, and on another day an ST10 behind an ST30, logged it
+every ~150 s (once every 46 s) while following; both sat on another mesh
+access point than their main speaker. The only trace was the member's agent
+log. Putting both on the same access point is the cure; a cable is not
+always an option (the Wireless Link Adapter has no network socket).
+
+The same words are logged by the MAIN speaker of a stereo pair or group whose
+partner never decodes (#2228, `internal/webui/spotify_pair_wait.go`), so the
+line alone does not tell which side is at fault.
+
+STR raises the speaker fault `group-audio-lost` (`internal/webui/
+groupaudiofault.go`) on the member only: at least two
+`ERROR_SLAVE_PLAYBACK_FAILURE` lines within ten minutes, each logged while the
+speaker's own `zoneUpdated` frame names a master that is none of this
+speaker's ids (with no own id known the role is unknown and nothing counts).
+A line `logread` replays from its ring at a restart does not count. It clears
+when the zone dissolves, when the speaker leads the zone or follows another
+main speaker, and after fifteen minutes without a new failure, which is
+checked when the fault list is read. It is a notice, not an error: the group
+plays on. Nothing of its own is read or written: the syslog reader and the
+gabbo zone frame already deliver both halves.
+
 ## No battery-backed clock: TLS breaks after a cold boot
 
 SoundTouch speakers have no battery-backed RTC. On a cold boot the kernel
