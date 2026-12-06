@@ -192,6 +192,8 @@ export namespace main {
 	    wlanCredsMissing?: boolean;
 	    lanAddrs?: string;
 	    wiredAddrs?: string;
+	    wifiSignal?: string;
+	    wifiLink?: string;
 	    serialNumber: string;
 	    kind: string;
 	    portVerified: boolean;
@@ -242,6 +244,8 @@ export namespace main {
 	        this.wlanCredsMissing = source["wlanCredsMissing"];
 	        this.lanAddrs = source["lanAddrs"];
 	        this.wiredAddrs = source["wiredAddrs"];
+	        this.wifiSignal = source["wifiSignal"];
+	        this.wifiLink = source["wifiLink"];
 	        this.serialNumber = source["serialNumber"];
 	        this.kind = source["kind"];
 	        this.portVerified = source["portVerified"];

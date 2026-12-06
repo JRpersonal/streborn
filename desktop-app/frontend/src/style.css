@@ -1039,6 +1039,11 @@ body {
 .box-foot > :is(.box-ver, .box-update-chip, .box-updating, .box-nointernet-chip, .box-stock-badge) { margin-left: 0; }
 .box-foot .box-ver { margin-left: 6px; }
 .box-foot .spk-icons { margin: 0 0 0 auto; }
+/* The Wi-Fi symbol (wifisignal.js) after the version: filled arcs are the
+   signal, outlined ones the rest, a weak signal also in the warning colour. */
+.box-foot .box-wifi { display: inline-flex; flex: none; align-items: center; margin-block: -2px; color: var(--c-muted); }
+.box-foot .box-wifi[data-wifi="1"] { color: var(--signal-yellow); }
+.box-foot .box-wifi svg { display: block; }
 html:not(.ui2) .zone-card .spk-icons {
   position: absolute;
   right: 14px;

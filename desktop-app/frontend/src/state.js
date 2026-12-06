@@ -283,7 +283,9 @@ function isRoutableHost(h) {
 const TRANSIENT_BOX_FIELDS = ['storm1036', 'storm1036SinceSec', 'recallRefusal',
   'recallRefusalSinceSec', 'boxHealth', 'conflictingMod', 'foreignCloudURL', 'updateAvailable',
   'noWifi', 'wedged', 'offline', 'offlineSinceSec', 'unreachable', 'otaPending', 'internet', 'internetReason',
-  'speakerNameUnsafe', 'weakWifiDropout', 'weakWifiDropoutAgeSec'];
+  'speakerNameUnsafe', 'weakWifiDropout', 'weakWifiDropoutAgeSec',
+  // The Wi-Fi symbol's reading (wifisignal.js): a moment, re-read by the app.
+  'wifiSignal', 'wifiLink'];
 
 function withoutTransientState(b) {
   const out = { ...b };

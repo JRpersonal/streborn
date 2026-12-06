@@ -250,6 +250,8 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	for _, b := range seen {
 		out = append(out, b)
 	}
+	// The Wi-Fi symbol's reading, at most every wifiReadMaxAge per speaker.
+	a.annotateWifiSignal(a.appCtx(), out)
 	// Stable order so speakers keep their place in the app across refreshes
 	// instead of jumping around (seen is a map, whose iteration order is
 	// random). Sort by display name, then host as a tiebreaker for two boxes

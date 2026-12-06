@@ -979,6 +979,8 @@ func (a *App) RefreshKnownBoxes() ([]BoxInfo, error) {
 			out = append(out, servedUnreachable(b))
 		}
 	}
+	// The Wi-Fi symbol's reading, at most every wifiReadMaxAge per speaker.
+	a.annotateWifiSignal(a.appCtx(), out)
 	a.logger.Info("refresh known boxes done",
 		"count", len(out), "reached", reached, "fromCache", len(seen)-reached,
 		"unreachable", len(offline))

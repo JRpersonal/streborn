@@ -196,6 +196,14 @@ type App struct {
 	// actually answers (a reinstall) lifts the pin early. Guarded by discMu.
 	stockPinned map[string]time.Time
 
+	// wifiReads is the last /networkInfo reading per speaker address, so the
+	// speaker list's Wi-Fi symbol asks each speaker at most every
+	// wifiReadMaxAge (wifisignal.go). wifiFetchFn replaces the HTTP read in
+	// tests. Guarded by wifiMu.
+	wifiMu      sync.Mutex
+	wifiReads   map[string]wifiReading
+	wifiFetchFn func(ctx context.Context, host string) ([]byte, error)
+
 	// logoCache memoises resolved station-logo URLs (ResolveStationLogo)
 	// so the same station is validated against DuckDuckGo at most once per
 	// app run. Value "" means "no real logo, draw a monogram".

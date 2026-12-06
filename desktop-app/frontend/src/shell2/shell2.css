@@ -728,6 +728,24 @@ html.ui2 .ui2-spk-playing {
   color: var(--u-ok);
 }
 html.ui2 .ui2-spk-playing svg { display: block; }
+/* The Wi-Fi symbol (wifisignal.js, speakers.js wifiMarkHTML) stands at the
+   right end of the name's first line, so the symbols of a list form one
+   column at the edge and the name keeps its own width left of it (a long
+   name wraps before it, #2280). Filled arcs are the signal, outlined ones
+   the rest; a weak signal adds the warning colour on top of its single arc.
+   Quiet otherwise: the muted colour, like the "+" beside it. */
+html.ui2 .ui2-spk-wifi {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1.3em;
+  height: 1lh;
+  margin-inline-start: auto;
+  padding-inline-start: 6px;
+  color: var(--u-muted);
+}
+html.ui2 .ui2-spk-wifi[data-wifi="1"] { color: var(--u-warn); }
+html.ui2 .ui2-spk-wifi svg { display: block; }
 /* One line when the name and the pill fit, the pill drops below the name when
    they do not: a name is never cut to a few letters for a pill. The basis is
    the name's own width, so the line breaks before the name shrinks: a 6em
