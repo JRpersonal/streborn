@@ -252,6 +252,16 @@ releases later.
   link for SiriusXM (`openMusicService`). The ARIA tabs pattern with arrow
   keys, Home and End; the tabs wrap at the 1000 px window. Every speaker
   name on the page is the one the sidebar shows, never "str-" and an address.
+- **Power sits apart from the music (2026-12-06).** The power button left
+  the transport, where it was round and outlined like Play, Pause and Stop
+  and read as one more music control. It is a small quiet icon button at the
+  right end of the player bar now, after the volume (and after Levels while
+  grouped) past a thin divider, in the look of "More controls": a muted
+  glyph while the speaker is off, the accent glyph on a tinted disc while it
+  is on, an edge in the contrast theme. Its name, tooltip, state and call
+  are unchanged, and the keyboard reaches it last in the bar, after the
+  transport and the volume. In a narrow bar (a larger text size) it ends the
+  volume row, under More.
 
 ## What we add
 
