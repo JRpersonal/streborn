@@ -119,15 +119,30 @@ releases later.
   list makes it the controlled one, and choosing another row in the sidebar
   while the page is open moves the page with it. The sidebar row itself stays
   one click (choose) plus `+` / `−`; it gets no second settings button.
-  Its five tabs hold every section of today's Speaker settings: Overview
+  Its six tabs hold every section of today's Speaker settings: Overview
   (STR and Bose firmware, update, network summary, phone remote, name,
-  language, sources), Sound (volume, balance, bass, levels, display and
-  playback, announcements), Network (Wi-Fi, region, music libraries,
+  language, sources), Sound (volume, balance, bass, levels, resume on
+  power-on, the Portable's battery chime, AirPlay optimisation,
+  announcements), Display, Network (Wi-Fi, region, music libraries,
   Pandora and iHeartRadio), Keys and alarms (button repair, remote key map
   and key actions, copy keys, keys from an address, voice control) and
   Maintenance (identify, logs, support, restart, reset, remove STR, backup,
   SSH, other tools' changes). The checklist is `SPEAKER_SECTIONS` in
   `shell2/speakers/speaker.js`; every confirmation there names the speaker.
+- **What the speaker's display shows has its own tab, Display** (6
+  December 2026; it had hidden under Sound). It sits between Sound and
+  Network and holds the clock on the display, the current track (and the
+  time during playback), STR's messages, the splash and the notices on the
+  display, and the games played on it (Blockfall and the others, #1173).
+  Sound keeps what you hear. A speaker without a display (SoundTouch 10,
+  Wireless Link Adapter, SA-4 and SA-5; `routes.js speakerTabs`) has no
+  Display tab: its row stays at five, the clock's "not supported" note stays
+  on Sound as in the classic layout, and a link to Display opens Sound
+  there. The Wave keeps the tab, its segment display shows the clock. The
+  tab asked for stays: Display open on one speaker shows Sound on a
+  SoundTouch 10 and Display again on the next speaker that has one.
+  Screenshots: `docs/screenshots/speaker-display-tab-ui2-light.png` and
+  `-dark.png`.
 - **Volume in the player.** While a group plays, the group volume takes the
   place of the speaker volume, and Levels opens the per-speaker sliders.
   Levels only sets levels; choosing speakers stays in the sidebar.
