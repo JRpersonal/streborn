@@ -13,6 +13,7 @@ package battery
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -33,6 +34,34 @@ const (
 
 // ErrUnsupported is returned on a speaker without a battery STR can read.
 var ErrUnsupported = errors.New("battery: this speaker has no battery STR can read")
+
+// ErrNoAnswer matches (errors.Is) a read the battery did not acknowledge at
+// all: the bus reached its address and nobody answered (the kernel's
+// EREMOTEIO or ENXIO). That is the signature of a battery pack whose gauge is
+// dead or cut off, as opposed to a busy or garbled bus (EIO, EAGAIN, a
+// timeout), which says nothing about the pack. The speaker-fault rule
+// (internal/webui/speakerfaults.go) counts only these.
+var ErrNoAnswer = errors.New("battery: no answer")
+
+// noAnswerError is a read the battery did not acknowledge. Its text is the
+// plain transfer error ("battery: read register 0x0d: remote I/O error"),
+// unchanged, so the agent log reads as it always did.
+type noAnswerError struct {
+	reg   byte
+	cause error
+}
+
+func (e *noAnswerError) Error() string {
+	return fmt.Sprintf("battery: read register 0x%02x: %v", e.reg, e.cause)
+}
+
+func (e *noAnswerError) Unwrap() error { return e.cause }
+
+func (e *noAnswerError) Is(target error) bool { return target == ErrNoAnswer }
+
+// NoAnswer wraps cause as a read of register reg that the battery did not
+// acknowledge. Exported for the bus code and for tests that fake the bus.
+func NoAnswer(reg byte, cause error) error { return &noAnswerError{reg: reg, cause: cause} }
 
 // Reading is one look at the battery.
 type Reading struct {

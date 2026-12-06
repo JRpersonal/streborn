@@ -1,0 +1,64 @@
+package webui
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// The phone remote shows a card for each speaker fault the agent reports in
+// speakerFaults (speakerfaults.go), in every language the page speaks, and
+// knows the words for every code the agent can raise.
+func TestPhoneRemoteSpeakerFaultCard(t *testing.T) {
+	page := readIndexHTML(t)
+	for _, want := range []string{
+		`id="faultCard"`,
+		`String((av && av.speakerFaults) || '').split(',')`,
+		`Object.prototype.hasOwnProperty.call(PHONE_FAULTS, fc)`,
+		`var baseF = I18NF.en, selF = I18NF[code] || baseF;`,
+		`'` + FaultBatteryNoAnswer + `': ['faultBatteryTitle', 'faultBatteryText']`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("index.html misses %s", want)
+		}
+	}
+	// The card is filled with textContent only: a code is never markup.
+	if strings.Contains(page, "fCard.innerHTML") {
+		t.Error("the fault card must not be filled with innerHTML")
+	}
+
+	start := strings.Index(page, "var I18NF = {")
+	if start < 0 {
+		t.Fatal("I18NF dictionary not found")
+	}
+	end := strings.Index(page[start:], "\n};")
+	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	dash := regexp.MustCompile(`[\x{2013}\x{2014}]| - `)
+	seen := 0
+	for _, line := range strings.Split(page[start:start+end], "\n") {
+		m := lang.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		seen++
+		for _, k := range []string{"faultBatteryTitle", "faultBatteryText"} {
+			v := regexp.MustCompile(k + `:"([^"]*)"`).FindStringSubmatch(line)
+			if v == nil || v[1] == "" {
+				t.Errorf("language %q: %s missing", m[1], k)
+				continue
+			}
+			if dash.MatchString(v[1]) {
+				t.Errorf("language %q: %s uses a dash as punctuation: %q", m[1], k, v[1])
+			}
+			if k == "faultBatteryText" && !strings.Contains(v[1], "Bluetooth") {
+				t.Errorf("language %q: the battery text does not say to try Bluetooth: %q", m[1], v[1])
+			}
+		}
+	}
+	if seen < 12 {
+		t.Errorf("only %d languages in I18NF", seen)
+	}
+	if !strings.Contains(page, `faultBatteryText:"Der Akku antwortet nicht. Bei einer Portable heißt das meist, dass der Akku verbraucht ist, und der Lautsprecher kann dann stumm bleiben, obwohl das Display funktioniert. Probier Bluetooth von deinem Handy aus: Bleibt er auch dann stumm, muss der Akku ersetzt werden."`) {
+		t.Error("the German text is missing or changed")
+	}
+}

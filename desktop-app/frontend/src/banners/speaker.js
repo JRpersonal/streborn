@@ -14,6 +14,7 @@ import { wedgeBannerLines } from '../powercycle.js';
 import { localizeStillRestarting, restarts } from '../restartwait.js';
 import { speakerIssuesFrom } from '../shell2/attention.js';
 import { renderShellSpeakers } from '../shell2/mount.js';
+import { speakerFaultBoxes, speakerFaultCodes, faultText } from '../speakerfaults.js';
 import { unsafeNameBoxes } from '../speakername.js';
 import { state } from '../state.js';
 import {
@@ -117,7 +118,18 @@ export function checkBoxIssueBanner() {
   const weakWifi = weakWifiDropoutBoxes(boxes, (b) => {
     try { return localStorage.getItem(warnDismissKey(b, 'weakwifi')); } catch { return 0; }
   });
+  // A fault of the speaker itself its agent is certain of (speakerfaults.js),
+  // such as a Portable whose battery no longer answers: the speaker can stay
+  // silent while everything on screen looks fine. Not dismissible; the
+  // sentence says what to try and what it means.
+  const fault = speakerFaultBoxes(boxes);
   const msgs = [];
+  for (const b of fault) {
+    for (const code of speakerFaultCodes(b)) {
+      const keys = faultText(code);
+      msgs.push(`<b>${escapeHtml(t(keys.title, { name: getBoxLabel(b) }))}</b> ${escapeHtml(t(keys.text))}`);
+    }
+  }
   if (noNet.length) {
     const names = noNet.map(b => getBoxLabel(b)).join(', ');
     msgs.push(`<b>${escapeHtml(t('speaker.noInternetBanner', { name: names }))}</b> ${escapeHtml(t('speaker.noInternetHint'))}`);
@@ -168,7 +180,7 @@ export function checkBoxIssueBanner() {
   // music library cannot play while radio still does, and nothing else on
   // screen says why. Not dismissible; the fix is one tap.
   const badName = unsafeNameBoxes(boxes);
-  noteSpeakerIssues({ noNet, conflict, foreignCloud, storm, keyErr, holdErr, staleKey, weakWifi, badName });
+  noteSpeakerIssues({ fault, noNet, conflict, foreignCloud, storm, keyErr, holdErr, staleKey, weakWifi, badName });
   if (badName.length) {
     const names = badName.map(b => getBoxLabel(b)).join(', ');
     msgs.push(`<b>${escapeHtml(t('speaker.badNameBanner', { name: names }))}</b> ${escapeHtml(t('speaker.badNameHint'))}`);

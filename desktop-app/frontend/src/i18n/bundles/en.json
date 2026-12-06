@@ -2135,6 +2135,8 @@
   "speaker.holdRefusedBannerGeneric": "{{name}}: a long press on key {{slot}} could not be kept, so the key still holds what it held before.",
   "speaker.staleFolderKeyBanner": "{{name}}: key {{slot}} can't find its music any more. The media server has new file addresses (for example after a USB stick swap). Save the folder on this key again.",
   "speaker.weakWifiDropoutBanner": "{{name}}: playback recently dropped out while the Wi-Fi signal at this speaker was weak. A weak signal can cause dropouts. Moving the speaker closer to the router or repeater (or the other way round) usually helps.",
+  "speaker.faultBatteryTitle": "Check the battery of {{name}}.",
+  "speaker.faultBatteryText": "The battery does not answer. On a Portable this usually means the battery is worn out, and the speaker can then stay silent even though the display works. Try Bluetooth from your phone: if it stays silent too, the battery needs replacing.",
   "speaker.badNameBanner": "{{name}}: the speaker's name contains a character its firmware cannot handle, so Spotify and the music library cannot play on it.",
   "speaker.badNameHint": "Renaming the speaker and restarting it fixes this. The button does both.",
   "speaker.badNameFixBtn": "Fix the name and restart",

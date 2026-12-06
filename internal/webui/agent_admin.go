@@ -262,6 +262,13 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 		out["weakWifiDropoutSource"] = src
 		out["weakWifiDropoutAgeSec"] = strconv.FormatInt(int64(age.Seconds()), 10)
 	}
+	// Speaker faults STR is certain of (speakerfaults.go), as stable codes the
+	// app and the phone page put into words: a Portable whose battery no
+	// longer answers stayed silent with nothing anywhere saying why
+	// (2026-12-06). Emitted only while a fault is active.
+	if codes := s.speakerFaultCodes(); codes != "" {
+		out["speakerFaults"] = codes
+	}
 	// Ongoing 1036 storm: the box is refusing essentially every recall, so
 	// nothing the user presses will play until the state is cleared. Emitted
 	// only while it lasts, and carrying the age so the app can say how long it

@@ -33,7 +33,7 @@ describe('speakerIssuesFrom', () => {
   });
 
   it('knows every classic banner kind', () => {
-    expect(ATTENTION_KINDS).toEqual(['fwDead', 'wedged', 'noNet', 'conflict', 'foreignCloud', 'storm',
+    expect(ATTENTION_KINDS).toEqual(['fwDead', 'wedged', 'fault', 'noNet', 'conflict', 'foreignCloud', 'storm',
       'keyErr', 'holdErr', 'staleKey', 'weakWifi', 'badName']);
   });
 
@@ -53,6 +53,27 @@ describe('speakerIssuesFrom', () => {
     expect(pHtml).toContain(escapeHtml(t('speaker.fwDeadBannerPortable', { name: 'Garden' })));
     expect(pHtml).not.toContain(escapeHtml(t('speaker.fwDeadBanner', { name: 'Garden' })));
     expect(itemActions({ kind: 'fwDead' })).toEqual([]);
+  });
+
+  // A fault of the speaker itself its agent is certain of (speakerfaults.js):
+  // a Portable whose battery no longer answers can stay silent while the
+  // display works. It blocks playing, so danger; no buttons, the sentence
+  // says what to try. A code this app does not know is not shown at all.
+  it('says a battery that does not answer on that speaker, in the danger colour', () => {
+    const garden = { host: '192.0.2.22', friendlyName: 'Garden', model: 'SoundTouch Portable', speakerFaults: 'battery-no-answer,some-future-fault' };
+    const issues = speakerIssuesFrom({ fault: [garden], weakWifi: [garden] }, label);
+    expect(issues[garden.host].map((i) => i.kind)).toEqual(['fault', 'weakWifi']);
+    expect(issues[garden.host][0]).toMatchObject({ kind: 'fault', code: 'battery-no-answer', name: 'Garden' });
+    expect(attentionChip(issues[garden.host]).kind).toBe('danger');
+    const html = attentionCardHTML(issues[garden.host], 'Garden');
+    expect(html).toContain(escapeHtml(t('speaker.faultBatteryTitle', { name: 'Garden' })));
+    expect(html).toContain(escapeHtml(t('speaker.faultBatteryText')));
+    expect(html).toContain('data-kind="fault"');
+    expect(html).not.toContain('some-future-fault');
+    expect(itemActions(issues[garden.host][0])).toEqual([]);
+    // Only a code this app does not know: nothing at all.
+    const odd = { host: '192.0.2.23', friendlyName: 'Odd', speakerFaults: 'some-future-fault' };
+    expect(speakerIssuesFrom({ fault: [odd] }, label)).toEqual({});
   });
 
   // A speaker without STR's copy of its Wi-Fi is not something the owner has

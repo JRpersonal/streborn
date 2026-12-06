@@ -2135,6 +2135,8 @@
   "speaker.holdRefusedBannerGeneric": "{{name}} : l'appui long sur la touche {{slot}} n'a pas pu être enregistré, la touche garde donc son contenu précédent.",
   "speaker.staleFolderKeyBanner": "{{name}} : la touche {{slot}} ne trouve plus sa musique. Le serveur multimédia a de nouvelles adresses de fichiers (par exemple après un changement de clé USB). Enregistrez de nouveau le dossier sur cette touche.",
   "speaker.weakWifiDropoutBanner": "{{name}} : la lecture s'est interrompue récemment alors que le signal Wi-Fi de cette enceinte était faible. Un signal faible peut provoquer des coupures. Rapprocher l'enceinte du routeur ou du répéteur (ou inversement) aide généralement.",
+  "speaker.faultBatteryTitle": "Vérifie la batterie de {{name}}.",
+  "speaker.faultBatteryText": "La batterie ne répond pas. Sur une Portable, cela signifie généralement que la batterie est usée, et l'enceinte peut alors rester muette même si l'écran fonctionne. Essaie le Bluetooth depuis ton téléphone : si elle reste muette aussi, la batterie doit être remplacée.",
   "speaker.badNameBanner": "{{name}} : le nom de l'enceinte contient un caractère que son firmware ne gère pas, donc Spotify et la bibliothèque musicale ne peuvent pas y jouer.",
   "speaker.badNameHint": "Renommer l'enceinte puis la redémarrer règle le problème. Le bouton fait les deux.",
   "speaker.badNameFixBtn": "Corriger le nom et redémarrer",

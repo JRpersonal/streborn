@@ -1205,6 +1205,10 @@ func (a *agent) buildWebui() error {
 	// when it runs low. Returns at once on every other speaker.
 	webui.RegisterDebugSection("battery", webuiSrv.BatterySnapshot)
 	go webuiSrv.RunBatteryWatch(ctx)
+	// Speaker faults STR is certain of (a battery that no longer answers),
+	// with the rule that raised each and its evidence; the codes also ride on
+	// /api/agent/version for the app and the phone page.
+	webui.RegisterDebugSection("speaker_faults", webuiSrv.SpeakerFaultsSnapshot)
 	// Surface speaker-side failure states ("wedged", "login-error") in
 	// /api/stream-status, so the app can name the real cause instead of
 	// blaming the station and cycling radio-browser alternates.

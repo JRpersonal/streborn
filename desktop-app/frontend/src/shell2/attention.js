@@ -6,7 +6,8 @@
 // Bose software stopped answering; unplug it once) and #boxIssueBanner (no
 // internet, leftovers of another tool, a foreign cloud address, a refusal storm, a refused key
 // press, a long press STR could not keep, a stale folder key, a dropout on a
-// weak Wi-Fi signal, a name the firmware cannot survive). In the preview those banners are hidden
+// weak Wi-Fi signal, a name the firmware cannot survive, a fault of the speaker itself such as a
+// battery that no longer answers). In the preview those banners are hidden
 // (banners.css) and the same words and the same buttons stand where the
 // speaker is: as a note on its card in Speakers > list (list.js), as a card at
 // the top of its Overview (speaker.js), and as a chip on its sidebar row (the
@@ -29,11 +30,12 @@ import { labelOf } from '../boxes.js';
 import { groupKeyErrorBanners } from '../groupkeys.js';
 import { restarts } from '../restartwait.js';
 import { isPortableSpeaker } from '../speakercheck.js';
+import { faultBlocking, faultText, speakerFaultCodes } from '../speakerfaults.js';
 
 // The order the items show in, the classic banner's own order (the wedge
 // banner sits above the issue banner).
 export const ATTENTION_KINDS = Object.freeze([
-  'fwDead', 'wedged', 'noNet', 'conflict', 'foreignCloud', 'storm',
+  'fwDead', 'wedged', 'fault', 'noNet', 'conflict', 'foreignCloud', 'storm',
   'keyErr', 'holdErr', 'staleKey', 'weakWifi', 'badName',
 ]);
 
@@ -56,6 +58,9 @@ export function speakerIssuesFrom(parts = {}, label = labelOf) {
   };
   for (const b of parts.fwDead || []) add(b, { kind: 'fwDead', portable: isPortableSpeaker(b) });
   for (const b of parts.wedged || []) add(b, { kind: 'wedged' });
+  for (const b of parts.fault || []) {
+    for (const code of speakerFaultCodes(b)) add(b, { kind: 'fault', code });
+  }
   for (const b of parts.noNet || []) add(b, { kind: 'noNet' });
   for (const b of parts.conflict || []) add(b, { kind: 'conflict', mod: b.conflictingMod || '' });
   for (const b of parts.foreignCloud || []) add(b, { kind: 'foreignCloud', url: b.foreignCloudURL || '' });
@@ -93,6 +98,10 @@ export function itemText(item) {
       text: t(item.portable ? 'speaker.fwDeadBannerPortable' : 'speaker.fwDeadBanner', { name }),
     };
     case 'wedged': return { title: t('speaker.wedgedTitle'), text: t('speaker.wedgedBanner', { name }) };
+    case 'fault': {
+      const keys = faultText(item.code);
+      return keys ? { title: t(keys.title, { name }), text: t(keys.text) } : { text: '' };
+    }
     case 'noNet': return { title: t('speaker.noInternetBanner', { name }), text: t('speaker.noInternetHint') };
     case 'conflict': return { text: t('speaker.conflictModBanner', { name, mod: item.mod }) };
     case 'foreignCloud': return { text: t('speaker.foreignCloudBanner', { name, url: item.url }) };
@@ -134,7 +143,7 @@ export function itemActions(item) {
 // attentionChip: the sidebar chip for a speaker with items, or null.
 export function attentionChip(items) {
   if (!items || !items.length) return null;
-  const blocking = items.some((i) => BLOCKING.has(i.kind));
+  const blocking = items.some((i) => BLOCKING.has(i.kind) || (i.kind === 'fault' && faultBlocking(i.code)));
   return { kind: blocking ? 'danger' : 'warn', label: t('ui2.attention.chip') };
 }
 

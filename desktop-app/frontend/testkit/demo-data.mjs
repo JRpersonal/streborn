@@ -263,6 +263,9 @@ export const ROSTER = {
   dining: strBox(73, 'E3F4A5B6C7D8', 'Dining room', 'SoundTouch 20'),
   hall: strBox(74, 'E4F5A6B7C8D9', 'Hall', 'SoundTouch 10'),
   nursery: strBox(75, 'E5F6A7B8C9DA', 'Nursery', 'SoundTouch Portable', { strSilent: true }),
+  // A Portable whose agent reports a speaker fault (speakerfaults.js): its
+  // battery no longer answers, so it may stay silent while the display works.
+  garden: strBox(76, 'E6F7A8B9CADB', 'Garden', 'SoundTouch Portable', { speakerFaults: 'battery-no-answer' }),
 };
 
 // ---- UI 2.0 phase 3: the Speakers area (#1287) ------------------------------
