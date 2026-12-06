@@ -724,7 +724,13 @@ html.ui2 .ui2-spk-text {
   line-clamp: 2;
   overflow-wrap: anywhere;
 }
-html.ui2 .ui2-spk-pick .ui2-room-badges { flex: 0 1 auto; }
+/* The state and the chips ("Update", "No internet") always stand on their own
+   line under the name, starting where the name's words start (the drawing's
+   slot, style.css .spk-icons: 28 px plus 6 px). They used to share the name's
+   line when it fitted and drop below when it did not, so a list of short and
+   long names put "Update" in two different places (Jens, 2026-12-06). */
+html.ui2 .ui2-spk-pick .ui2-room-badges { flex: 1 0 100%; padding-inline-start: 34px; }
+html.ui2 .ui2-spk-pick .u-chip { height: 20px; }
 /* Offline: greyed by colour, never by opacity, so the words keep their 4.5:1;
    the pill says "Offline" in words. */
 html.ui2 .ui2-spk-row.is-offline .ui2-spk-name { color: var(--u-muted); font-weight: var(--u-fw-regular); }
@@ -992,7 +998,12 @@ html.ui2 .ui2-player-side {
 }
 /* More keeps its words on one line; the volume slider gives way first. */
 html.ui2 .ui2-player-more { flex: 0 0 auto; }
-html.ui2 #ui2MoreBtn { white-space: nowrap; }
+/* "More controls" is a quiet icon button: what sits behind it is seldom
+   needed, and the words took more of the bar than play itself (Jens,
+   2026-12-06). Its name and tooltip carry the words. */
+html.ui2 #ui2MoreBtn { border: 1px solid transparent; border-radius: 50%; color: var(--u-muted); }
+html.ui2 #ui2MoreBtn:hover, html.ui2 #ui2MoreBtn[aria-expanded="true"] { background: var(--u-raised); color: var(--u-text); }
+html.ui2.a11y-contrast #ui2MoreBtn { border-color: var(--u-border); color: var(--u-text); }
 html.ui2 .ui2-player-now {
   display: flex;
   flex-direction: column;
