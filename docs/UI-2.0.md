@@ -207,6 +207,12 @@ releases later.
   And the heading names a stereo pair by the pair's name even when the pair
   half was chosen before the first zone round (the keys are drawn again
   once the round says it is a pair).
+- **Quiet low-priority controls (2026-12-06).** "More controls" in the
+  player bar is a round icon button (three dots) whose words are its name
+  and tooltip, so it no longer takes more of the bar than play itself. In
+  the speaker list the state and the chips ("Update", "No internet") always
+  stand on their own line under the name, in one column, instead of sitting
+  beside a short name and under a long one.
 
 ## What we add
 
