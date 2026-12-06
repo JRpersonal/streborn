@@ -2156,7 +2156,7 @@
   "presets.keyActions": "Daugiau veiksmų su mygtukais",
   "presets.transferNoTargets": "Nerasta kito garsiakalbio, į kurį perkelti",
   "presets.transferReplacesBoth": "Tavo pasirinktame garsiakalbyje kiekvienas čia nustatytas vieno ir dviejų paspaudimų mygtukas pakeis tą patį mygtuką ten. Kiti jo mygtukai liks tokie, kokie yra.",
-  "presets.transferIntro": "Nukopijuoja šio garsiakalbio mygtukus į kitą garsiakalbį tavo tinkle, kad nereikėtų kiekvieno nustatyti rankiniu būdu.",
+  "presets.transferIntro": "Nukopijuoja garsiakalbio {{name}} mygtukus į kitą garsiakalbį tavo tinkle, kad nereikėtų kiekvieno nustatyti rankiniu būdu.",
   "presets.transferReplacesRow": "Tavo pasirinktame garsiakalbyje čia nustatyti mygtukai nuo 1 iki 6 pakeis tuos pačius mygtukus ten. Kiti jo mygtukai liks tokie, kokie yra.",
   "presets.keyCopyPartialTitle": "Ne viskas nukopijuota",
   "presets.transferKeysLegend": "Kopijuojami mygtukai",

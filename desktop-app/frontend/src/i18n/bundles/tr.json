@@ -2156,7 +2156,7 @@
   "presets.keyActions": "Diğer tuş işlemleri",
   "presets.transferNoTargets": "Aktarılacak başka hoparlör bulunamadı",
   "presets.transferReplacesBoth": "Seçtiğin hoparlörde, burada ayarlı bir kez ve iki kez basılan her tuş oradaki aynı tuşun yerini alır. Oradaki diğer tuşlar olduğu gibi kalır.",
-  "presets.transferIntro": "Bu hoparlörün tuşlarını ağındaki başka bir hoparlöre kopyalar, böylece her birini elle ayarlaman gerekmez.",
+  "presets.transferIntro": "{{name}} hoparlörünün tuşlarını ağındaki başka bir hoparlöre kopyalar, böylece her birini elle ayarlaman gerekmez.",
   "presets.transferReplacesRow": "Seçtiğin hoparlörde, burada ayarlı 1 ile 6 arasındaki tuşlar oradaki aynı tuşların yerini alır. Oradaki diğer tuşlar olduğu gibi kalır.",
   "presets.keyCopyPartialTitle": "Her şey kopyalanmadı",
   "presets.transferKeysLegend": "Kopyalanacak tuşlar",

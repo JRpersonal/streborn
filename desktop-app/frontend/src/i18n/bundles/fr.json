@@ -2156,7 +2156,7 @@
   "presets.keyActions": "Autres actions pour les touches",
   "presets.transferNoTargets": "Aucune autre enceinte trouvée pour le transfert",
   "presets.transferReplacesBoth": "Sur l'enceinte que tu choisis, chaque touche définie ici, à appui simple ou double, remplace la même touche là-bas. Toutes les autres touches là-bas restent telles quelles.",
-  "presets.transferIntro": "Copie les touches de cette enceinte sur une autre enceinte de ton réseau, pour que tu n'aies pas à configurer chacune à la main.",
+  "presets.transferIntro": "Copie les touches de {{name}} sur une autre enceinte de ton réseau, pour que tu n'aies pas à configurer chacune à la main.",
   "presets.transferReplacesRow": "Sur l'enceinte que tu choisis, les touches 1 à 6 définies ici remplacent les mêmes touches là-bas. Toutes les autres touches là-bas restent telles quelles.",
   "presets.keyCopyPartialTitle": "Tout n'a pas été copié",
   "presets.transferKeysLegend": "Touches à copier",

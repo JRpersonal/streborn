@@ -2156,7 +2156,7 @@
   "presets.keyActions": "Altre azioni per i tasti",
   "presets.transferNoTargets": "Nessun altro altoparlante trovato a cui trasferire",
   "presets.transferReplacesBoth": "Sull'altoparlante che scegli, ogni tasto impostato qui, con pressione singola o doppia, sovrascrive lo stesso tasto di quell'altoparlante. Tutti gli altri tasti di quell'altoparlante restano come sono.",
-  "presets.transferIntro": "Copia i tasti di questo altoparlante su un altro altoparlante della tua rete, così non devi impostarli a mano uno per uno.",
+  "presets.transferIntro": "Copia i tasti di {{name}} su un altro altoparlante della tua rete, così non devi impostarli a mano uno per uno.",
   "presets.transferReplacesRow": "Sull'altoparlante che scegli, i tasti da 1 a 6 impostati qui sovrascrivono gli stessi tasti di quell'altoparlante. Tutti gli altri tasti di quell'altoparlante restano come sono.",
   "presets.keyCopyPartialTitle": "Non tutto è stato copiato",
   "presets.transferKeysLegend": "Tasti da copiare",
