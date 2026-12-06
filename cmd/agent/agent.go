@@ -1641,6 +1641,14 @@ func (a *agent) buildBoxLink() error {
 	keyTrace.SetUSBDiskHandler(func(ev boxlog.USBDiskEvent) {
 		webuiSrv.OnUSBDiskLine(ev.Change == boxlog.USBDiskAttached)
 	})
+	// A full buffer the speaker does not play, seconds after a Spotify
+	// start: on a stereo pair or group master that is the first speaker
+	// waiting for a partner that could not start (#2228). The lines are the
+	// signal, so this needs no timer (internal/webui/spotify_pair_wait.go).
+	keyTrace.SetUnderrunHandler(func(u boxlog.Underrun) {
+		webuiSrv.NoteBoxBufferFull(u.At, u.Facility, u.BufferDepth, u.CapSize)
+	})
+	webui.RegisterDebugSection("spotify_pair_wait", webuiSrv.PairWaitSnapshot)
 	// A held preset key while STR's own stream plays (#1217): the firmware
 	// refuses to store a UPnP push, so the agent pairs the key line with the
 	// firmware's own hold verdict and saves what plays (holdsave.go).
