@@ -283,6 +283,20 @@ releases later.
   Left, Right, Home and End open a place at once (through the setup
   wizard's question while an install runs), one Tab stop in the row; the
   tabs wrap at the 1000 px window.
+- **Key tiles use their room, and Radio is one column wide (2026-12-06).**
+  A key tile showed a 32 px picture and a 14 px name and left most of a
+  300 px tile empty. The picture and the name now size with the grid
+  (`views/music/ui2radio.css`, container queries on `#presets`): 48 px and
+  16 px in the default window, 56 px and 18 px in full screen, 40 px and
+  14 px in a grid under 560 px (the smallest window at the largest text
+  size), the line under the name (bitrate, account, "from" server) 12 to
+  13 px. "Key n", rename and clear stay small; the picture keeps its square,
+  frame and crop (#2229), the name its two lines. The keys also stopped at
+  1120 px while the search row went on to the content column's end, so in
+  full screen the two blocks ended at different places; now the keys, the
+  search row, "Station missing?" and the list share the column's width at
+  every window size, still three keys a row. The classic layout is
+  unchanged.
 
 ## What we add
 
