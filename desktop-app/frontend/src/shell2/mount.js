@@ -31,6 +31,7 @@ import { openMusicService } from '../views/musicservices.js';
 import { wirePopover } from './popover.js';
 import { transportGlyph, transportLabel } from './transport.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
+import { morphHTML } from './morph.js';
 import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sessionplay.js';
 import { Pause, Resume } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
@@ -1373,7 +1374,10 @@ function paintSpeakers(force) {
     paintedQuery = model.search.query;
     const scrolls = [...lists.querySelectorAll(SPK_LISTS)].map((el) => el.scrollTop);
     const keepField = connectFocus(lists);
-    lists.innerHTML = sidebarHTML(model, { focusHost: keepHost || rovingHost });
+    // In place, not innerHTML: a row that did not change keeps its nodes, so
+    // the tooltip the pointer rests on (the Wi-Fi symbol's, a name's) is not
+    // taken away by a repaint for another row (morph.js).
+    morphHTML(lists, sidebarHTML(model, { focusHost: keepHost || rovingHost }));
     restoreConnectFocus(lists, keepField);
     fitSpeakerLists(lists);
     [...lists.querySelectorAll(SPK_LISTS)].forEach((el, i) => {

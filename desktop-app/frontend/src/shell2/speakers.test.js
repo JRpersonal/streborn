@@ -669,6 +669,24 @@ describe('join review in the sidebar', () => {
     expect(open.match(/class="ui2-spk-join"/g)).toHaveLength(1);
   });
 
+  // Jens, 2026-12-06: the Wi-Fi tooltip came only now and then. A closed
+  // review is not drawn, but its words changed with every new song, and
+  // the signature with them: the whole list was redrawn under the pointer.
+  it('repaints for a new song only while the review that names it is open', () => {
+    const before = busy();
+    const after = busy({ nowName: 'Song 2' });
+    expect(byHost(after, I1).review).not.toBe(byHost(before, I1).review);
+    expect(sidebarHTML(after)).toBe(sidebarHTML(before));
+    expect(sidebarSignature(after)).toBe(sidebarSignature(before));
+    // Coming or going, the review still counts: the "+" says it opens one.
+    expect(sidebarSignature(busy({ boxNow: { II1: radio('FluxFM', FLUX) } }))).not.toBe(sidebarSignature(before));
+    // Open, its words are on screen, so a new song repaints.
+    const open = busy({ review: I1.host });
+    const openAfter = busy({ review: I1.host, nowName: 'Song 2' });
+    expect(sidebarHTML(openAfter)).not.toBe(sidebarHTML(open));
+    expect(sidebarSignature(openAfter)).not.toBe(sidebarSignature(open));
+  });
+
   it('closes while the edit runs: a pending "+" is a plain toggle again', () => {
     const out = sidebarHTML(busy({ review: I1.host, pending: new Set([I1.host]) }));
     expect(out).not.toContain('ui2-spk-join');
