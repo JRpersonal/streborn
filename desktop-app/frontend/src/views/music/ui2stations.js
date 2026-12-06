@@ -17,6 +17,7 @@ import { logoImgTag } from '../../logos.js';
 import { escapeAttr, escapeHtml, formatNumber } from '../../utils.js';
 import { keyButtonHTML } from '../../shell2/keybtn.js';
 import { isPandoraFav } from '../../pandorafav.js';
+import { formatLength, isFolderKey, isLibraryFav, libraryFormat } from '../../libraryfav.js';
 import { stationCheckDot } from '../../searchflow.js';
 import { INFO_ICON } from '../../glyphs.js';
 
@@ -35,6 +36,9 @@ export function genreLine(s) {
   if (!s) return '';
   if (s.synthetic) return t('search.playUrlCard');
   if (isPandoraFav(s)) return 'Pandora';
+  // A music-library favourite says where it comes from, in the words of its
+  // Recently-played card (discussion #2332).
+  if (isLibraryFav(s)) return t('recent.srcLibrary');
   return translateTags(s.tags || '').slice(0, 2).join(', ');
 }
 
@@ -47,7 +51,32 @@ export function genreLine(s) {
 // UI 2.0 Favorites list, library items and stations starred from Recently
 // played included (discussion #1905).
 export function stationBroken(s) {
-  return !!s && !isPandoraFav(s) && stationCheckDot(s) === 'bad';
+  return !!s && !isPandoraFav(s) && !isLibraryFav(s) && stationCheckDot(s) === 'bad';
+}
+
+// libraryDetails is stationDetails for a music-library favourite (discussion
+// #2332). The directory never checked it, so the station rows read "Unknown"
+// format, "Unknown" bitrate and "NOT reachable at the last check" next to a
+// playlist that plays fine. It says what the favourite is and what it plays
+// instead: a folder or playlist all its tracks, a track itself.
+function libraryDetails(s) {
+  const rows = [[t('ui2.radio.libSource'), t('recent.srcLibrary')]];
+  const folder = isFolderKey(s.stationuuid);
+  rows.push([t('ui2.radio.libPlays'), t(folder ? 'ui2.radio.libPlaysFolder' : 'ui2.radio.libPlaysTrack')]);
+  if (!folder) {
+    if (s.artist) rows.push([t('library.fieldArtist'), String(s.artist)]);
+    if (s.album) rows.push([t('library.fieldAlbum'), String(s.album)]);
+    const fmt = libraryFormat(s);
+    if (fmt) rows.push([t('ui2.radio.codec'), fmt]);
+    const len = formatLength(s.durationSec);
+    if (len) rows.push([t('ui2.radio.libLength'), len]);
+  }
+  return {
+    rows,
+    stream: String(s.url_resolved || s.url || ''),
+    streamLabel: t(folder ? 'ui2.radio.libFirstTrack' : 'ui2.radio.libFile'),
+    website: '',
+  };
 }
 
 // stationDetails lists what the details panel shows, as [label, value] pairs
@@ -57,6 +86,7 @@ export function stationBroken(s) {
 // they render as code and as a link.
 export function stationDetails(s) {
   if (!s) return { rows: [], stream: '', website: '' };
+  if (isLibraryFav(s)) return libraryDetails(s);
   const rows = [];
   const unknown = t('ui2.radio.unknown');
   if (!s.synthetic) {
@@ -106,7 +136,7 @@ export function stationRowHTML(s, i, ctx = {}) {
   const d = stationDetails(s);
   const rows = d.rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('');
   const stream = d.stream
-    ? `<dt>${escapeHtml(t('ui2.radio.stream'))}</dt><dd><code class="ui2-st-url">${escapeHtml(d.stream)}</code></dd>`
+    ? `<dt>${escapeHtml(d.streamLabel || t('ui2.radio.stream'))}</dt><dd><code class="ui2-st-url">${escapeHtml(d.stream)}</code></dd>`
     : '';
   const site = d.website
     ? `<dt>${escapeHtml(t('footer.website'))}</dt><dd><a href="#" class="ui2-st-site" data-act="site" data-i="${i}">${escapeHtml(d.website)}</a></dd>`

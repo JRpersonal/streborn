@@ -120,6 +120,30 @@ describe('station details', () => {
     expect(stationDetails({ ...ROCK, clicktrend: -3 }).rows.find((r) => r[0] === 'Trend')[1]).toBe('-3');
   });
 
+  // Discussion #2332: a library playlist read "Format Unknown, Bitrate
+  // Unknown, NOT reachable at the last check" in its details.
+  it('describes a library folder favourite as what it is, with no directory check', () => {
+    const rush = { stationuuid: 'queue:slot:2:9c1e22aa', name: 'Rush favorites', source: 'upnp',
+      url: 'http://192.0.2.92:9790/minimserver/*/Rush/03*20Manhattan*20Project.m4a' };
+    const d = stationDetails(rush);
+    expect(d.rows).toEqual([['Source', 'Library'], ['Plays', 'All tracks of this playlist or folder']]);
+    expect(d.streamLabel).toBe('First track');
+    expect(d.stream).toBe(rush.url);
+    expect(genreLine(rush)).toBe('Library');
+    expect(stationBroken({ ...rush, lastcheckok: 0, lastchecktime: '2026-12-01' })).toBe(false);
+    const html = stationRowHTML(rush, 0, { speaker: 'Kitchen', open: true });
+    expect(html).not.toContain('NOT reachable');
+    expect(html).toContain('<dt>First track</dt>');
+  });
+
+  it('describes a library track favourite with its artist, album, format and length', () => {
+    const d = stationDetails({ stationuuid: 'http://nas/a.flac', source: 'upnp', name: 'Song',
+      url: 'http://nas/a.flac', artist: 'Rush', album: 'Signals', durationSec: 272 });
+    expect(d.rows).toEqual([['Source', 'Library'], ['Plays', 'This one track'], ['Artist', 'Rush'],
+      ['Album', 'Signals'], ['Format', 'FLAC'], ['Length', '4:32']]);
+    expect(d.streamLabel).toBe('File address');
+  });
+
   it('has no directory data for a pasted stream address', () => {
     const d = stationDetails({ synthetic: true, name: 'x', url: 'http://s' });
     expect(d.rows.map((r) => r[0])).toEqual(['Format', 'Bitrate']);

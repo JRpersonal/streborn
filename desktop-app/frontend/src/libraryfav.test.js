@@ -5,8 +5,69 @@
 // library identity and that the Favourites play button replays it the way its
 // Recently-played card does.
 import { describe, it, expect } from 'vitest';
-import { isFolderKey, isLibraryFav, libraryFavFields, libraryFavCard } from './libraryfav.js';
+import {
+  folderKeyFromPresets, formatLength, isFolderKey, isFolderKeyRefusal, isLibraryFav, libraryFavFields,
+  libraryFavCard, libraryFormat, slotFolderSlot,
+} from './libraryfav.js';
 import { srcOf } from './test/source.js';
+
+// Discussion #2332: in the UI 2.0 preview a playlist starred from Recently
+// played played its first track only, as Radio, and its details read "NOT
+// reachable". The preview's Favorites row now plays it the library way; a
+// favourite that names another speaker's key finds the folder that key holds.
+describe('UI 2.0 favourites of a library folder (discussion #2332)', () => {
+  const RUSH = { stationuuid: 'queue:slot:2:9c1e22aa', name: 'Rush favorites', source: 'upnp',
+    url: 'http://192.0.2.92:9790/minimserver/*/Music/Rush/03*20Manhattan*20Project.m4a' };
+  const keyList = (slot, name, folder) => [{ slot, type: 'queue', name, items: [{ url: 'x' }], folder }];
+
+  it('reads the key number of a folder card started from a key', () => {
+    expect(slotFolderSlot('queue:slot:2:9c1e22aa')).toBe(2);
+    expect(slotFolderSlot('queue:slot:12')).toBe(12);
+    expect(slotFolderSlot('queue:uuid:AAAA:64$0')).toBe(0);
+    expect(slotFolderSlot('queue:slot:0:x')).toBe(0);
+    expect(slotFolderSlot('')).toBe(0);
+  });
+
+  it('finds the folder a speaker key of the same name was saved from', () => {
+    const lists = [
+      keyList(7, 'Favourite Chopin', { server_udn: 'uuid:other', container_id: '1' }),
+      keyList(2, 'Rush Favorites ', { server_udn: 'uuid:minim', container_id: '0$=Playlist$12' }),
+    ];
+    expect(folderKeyFromPresets(RUSH.stationuuid, RUSH.name, lists)).toBe('queue:uuid:minim:0$=Playlist$12');
+  });
+
+  it('does not guess: another name, another key, no folder or no name finds nothing', () => {
+    const f = { server_udn: 'uuid:minim', container_id: '9' };
+    expect(folderKeyFromPresets(RUSH.stationuuid, RUSH.name, [keyList(2, 'Something else', f)])).toBe('');
+    expect(folderKeyFromPresets(RUSH.stationuuid, RUSH.name, [keyList(3, 'Rush favorites', f)])).toBe('');
+    expect(folderKeyFromPresets(RUSH.stationuuid, RUSH.name, [keyList(2, 'Rush favorites', undefined)])).toBe('');
+    expect(folderKeyFromPresets(RUSH.stationuuid, '', [keyList(2, '', f)])).toBe('');
+    expect(folderKeyFromPresets('queue:uuid:minim:9', RUSH.name, [keyList(2, 'Rush favorites', f)])).toBe('');
+  });
+
+  it('recognises the refusal of a key that holds something else', () => {
+    expect(isFolderKeyRefusal(new Error('the key no longer holds this folder'))).toBe(true);
+    expect(isFolderKeyRefusal('not a registered music source')).toBe(false);
+  });
+
+  it('names the format and the length of a library file', () => {
+    expect(libraryFormat(RUSH)).toBe('M4A');
+    expect(libraryFormat({ url: 'http://nas/stream?id=4', mime: 'audio/x-flac' })).toBe('FLAC');
+    expect(libraryFormat({ url: 'http://nas/stream' })).toBe('');
+    expect(formatLength(272)).toBe('4:32');
+    expect(formatLength(3725)).toBe('1:02:05');
+    expect(formatLength(0)).toBe('');
+  });
+
+  it('plays a library favourite from the preview row the library way, not as a station', () => {
+    const play = srcOf('playRow');
+    expect(play).toContain('if (isLibraryFav(s)) { playLibraryFavRow(s, key, box, speaker); return; }');
+    expect(play.indexOf('playLibraryFavRow')).toBeLessThan(play.indexOf('playStation('));
+    const lib = srcOf('playLibraryFavRow');
+    expect(lib).toContain('replayLibraryCard(quiet, box)');
+    expect(lib).toContain('folderKeyFromPresets(card.cardKey, s.name, await speakerKeyLists(box))');
+  });
+});
 
 const folderCard = {
   source: 'upnp', cardKey: 'queue:uuid:AAAA-BBBB:64$0', name: 'Jazz',
