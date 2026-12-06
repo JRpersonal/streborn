@@ -220,6 +220,22 @@ releases later.
   Both keep "Playing" in the row's accessible name. The whole card of a
   group you control wears the selected tint, and the speaker whose keys you
   see keeps its accent bar (outlined as well in the contrast theme).
+- **The radio filters open from a button (2026-12-06, discussion #1587).**
+  The search row keeps the field and its lists. Country, language, sort,
+  bitrate, the two checkboxes and the genre chips moved into one panel
+  under the row, opened by a funnel button right of the field
+  (`views/music/filterpanel.js`, in the classic layout too). The button
+  counts the filters that are set (a country, a language, also the one the
+  app picks from its own language, a genre, a minimum bitrate, an unticked
+  checkbox), in a badge and in its name ("Search filters, 2 active"), and
+  "Reset filters" in the panel puts them back; sort hides no station, so it
+  is neither counted nor reset.
+  It is an inline disclosure, not a dialog: opening it puts the keyboard on
+  the first filter, Escape gives it back to the button, and opening
+  Favorites closes it. Without the Stream source and Filters row and the
+  genre chips, "Station missing?" sits right under the search row, so the
+  page fits the 1240 x 720 window of a 13" or 14" MacBook with the dock at
+  the bottom.
 
 ## What we add
 
