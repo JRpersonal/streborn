@@ -1996,8 +1996,10 @@ details.ms-service { display: block; }
    there; #333 under white is 12.6:1. */
 html.a11y-contrast .btn-secondary { background: var(--c-surface-2); }
 html.a11y-contrast .btn:hover { background: #333333; }
-.btn-primary { background: linear-gradient(135deg, #58a 0%, #6bd 100%); color: white; border-color: #6bd; }
-.btn-primary:hover { background: linear-gradient(135deg, #6bd 0%, #8df 100%); }
+/* White text stays at 4.5:1 or more across the whole gradient (WCAG AA);
+   the old #6bd end measured 2.2:1. Same blue family, a shade deeper. */
+.btn-primary { background: linear-gradient(135deg, #2f6e99 0%, #2b78a8 100%); color: white; border-color: #2b78a8; }
+.btn-primary:hover { background: linear-gradient(135deg, #2b78a8 0%, #2a7bab 100%); }
 .btn-primary:disabled { background: var(--c-border); color: var(--c-faint); border-color: var(--c-border); cursor: not-allowed; }
 /* --c-bg as the label colour: dark on the light dark-theme red (6.21:1, white
    there is 2.9:1), white on the dark light-theme red, black in high contrast. */
