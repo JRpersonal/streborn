@@ -43,7 +43,7 @@ test.describe('classic layout', () => {
     await expect(page.locator('#presetXferKeys')).toContainText(en('preset.row2.key', { n: 1 }));
     // Neutral intro; with every key ticked the line under it says the keys
     // on the target are replaced, with a choice that the others stay.
-    await expect(page.locator('#warnBody')).toContainText(en('presets.transferIntro'));
+    await expect(page.locator('#warnBody')).toContainText(en('presets.transferIntro', { name: 'Living Room' }));
     await expect(page.locator('#warnBody')).not.toContainText(en('settingsView.copyPresetsHelpAll'));
     const scope = page.locator('#presetXferScope');
     await expect(scope).toHaveText(en('presets.transferReplacesBoth'));
