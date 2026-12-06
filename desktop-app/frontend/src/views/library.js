@@ -255,7 +255,8 @@ function placePendingFolder() {
   if (!f || !(Date.now() - (f.at || 0) < PENDING_FOLDER_MS)) return false;
   const udns = libState.servers.map((s) => s.udn);
   const where = f.card ? splitCardFolder(f.card, udns) : { udn: f.udn, id: f.id };
-  const srv = where && libState.servers.find((s) => s.udn === where.udn);
+  const srv = where && (libState.servers.find((s) => s.udn === where.udn)
+    || libState.servers.find((s) => sameUDN(s.udn, where.udn)));
   if (!srv) return false;
   const known = [
     libState.currentUDN === srv.udn ? libState.stack : null,
@@ -276,7 +277,30 @@ function placePendingFolder() {
   libState.search.active = false;
   const top = stack[stack.length - 1];
   if (top.provisional) fillPlacedCrumb(srv.udn, top);
+  playerPlaced = `${srv.udn}|${top.id}`;
   return true;
+}
+
+// sameUDN compares two media-server UDNs the way the agent does (udnKey): a
+// folder key may name its server with another case, or without "uuid:".
+function sameUDN(a, b) {
+  const key = (u) => String(u || '').trim().toLowerCase().replace(/^uuid:/, '');
+  return !!key(a) && key(a) === key(b);
+}
+
+// The folder the player's button last put the Library on, "<udn>|<id>".
+let playerPlaced = '';
+
+// libraryOnPlayerFolder reports whether the Library still shows the folder the
+// player put it on, untouched: no step elsewhere, no search, no filter typed.
+// Only then may a speaker switch move it on to the new speaker's folder
+// (shell2/mount.js followPlayingFolder); a folder the user opened or is
+// working in is never taken away from them.
+export function libraryOnPlayerFolder() {
+  const top = libState.stack[libState.stack.length - 1];
+  if (!playerPlaced || !libState.currentUDN || !top) return false;
+  if (libState.search.active || libState.filter) return false;
+  return `${libState.currentUDN}|${top.id}` === playerPlaced;
 }
 
 // fillPlacedCrumb names a folder the player led to that no walked trail

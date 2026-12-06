@@ -8,7 +8,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
 import { en } from '../helpers/i18n.mjs';
-import { LIBRARY_TREE, MEDIA_SERVERS, ROSTER, statusXml } from '../../testkit/demo-data.mjs';
+import { LIBRARY_TREE, MEDIA_SERVERS, PRESETS, ROSTER, statusXml } from '../../testkit/demo-data.mjs';
 
 const NAS = MEDIA_SERVERS[0];
 const [OPENING, BLUE] = LIBRARY_TREE.c1a.items;
@@ -267,6 +267,118 @@ test.describe('UI 2.0 go to source: a single track from the Library', () => {
     await expectOn(page, 'library');
     await expect(heading(page)).toHaveText('Evening Sessions');
     await expect(crumbs(page)).toHaveText([en('ui2.library.servers'), NAS.friendlyName, 'Music', 'Evening Sessions']);
+  });
+});
+
+// #2299: a folder started from a preset key (key 3 pressed twice, slot 9)
+// plays as a queue whose card names the key, "queue:slot:9", not the folder.
+// The key itself names the folder (its media server and container id).
+const [LATE, NIGHT_BLUE] = LIBRARY_TREE.c6a2.items;
+const folderKey = (title, id, items) => ({
+  slot: 9, type: 'queue', name: title, items: items.map((it) => ({ url: it.streamURL, title: it.title })),
+  folder: { server_udn: NAS.udn, container_id: id },
+});
+const keyQueue = (items, pos) => ({
+  active: true,
+  pos,
+  shuffle: false,
+  repeat: 'off',
+  items: items.map((it) => ({ url: it.streamURL, title: it.title, artist: it.artist, album: it.album })),
+  url: items[pos].streamURL,
+  card: 'queue:slot:9',
+  recent_card: 'queue:slot:9:0a1b2c3d',
+  card_slot: 9,
+  slot_checked: true,
+  preset_rev: 1,
+});
+// Key 9 of the living room holds Evening Sessions and plays it; key 9 of the
+// bedroom holds Night Lines and plays it.
+const LR_KEYS = [...PRESETS, folderKey('Evening Sessions', 'c1a', [OPENING, BLUE])];
+const BR_KEYS = [...PRESETS, folderKey('Night Lines', 'c6a2', [LATE, NIGHT_BLUE])];
+// The Library was left in another folder of the same server.
+const ADA = [{ id: '0', title: NAS.friendlyName }, { id: 'c6', title: 'File Index' }, { id: 'c6a', title: 'Ada Demo Trio' }];
+
+test.describe('UI 2.0 go to source: a folder started from a key', () => {
+  test.use({
+    ui2: true,
+    fakeClock: true,
+    scenario: {
+      seed: {
+        extraStorage: {
+          'str.library.lastServerUDN': NAS.udn,
+          'str.library.lastPath': JSON.stringify({ udn: NAS.udn, stack: ADA }),
+        },
+      },
+      presets: { livingRoom: LR_KEYS },
+      bindings: { Status: FOLDER_STATUS, GetQueue: { value: keyQueue([OPENING, BLUE], 1) } },
+    },
+  });
+
+  test('12. opens the folder the key holds, not the one the Library showed last', async ({ app, mock }) => {
+    const { page } = app;
+    await settle(page, 2_000);
+    await nav(page, 'library').click();
+    await expect(heading(page)).toHaveText('Ada Demo Trio');
+    const btn = goBtn(page);
+    await expect(btn).toHaveText(en('nav.library'));
+    await btn.click();
+    await expectOn(page, 'library');
+    await expect(heading(page)).toHaveText('Evening Sessions');
+    expect((await mock.last('BrowseLibrary')).args).toEqual(expect.arrayContaining([NAS.udn, 'c1a']));
+    await expect(lib(page).locator('.lib2-track')).toHaveCount(3);
+  });
+});
+
+test.describe('UI 2.0 go to source: the Library follows a speaker switch', () => {
+  const BR = ROSTER.bedroom.host;
+  test.use({
+    ui2: true,
+    fakeClock: true,
+    scenario: {
+      presets: { bedroom: BR_KEYS },
+      bindings: {
+        Status: {
+          ...FOLDER_STATUS,
+          byHost: { [BR]: { value: statusXml({ source: 'UPNP', itemName: NIGHT_BLUE.title, location: NIGHT_BLUE.streamURL }) } },
+        },
+        GetQueue: { value: folderQueue(), byHost: { [BR]: { value: keyQueue([LATE, NIGHT_BLUE], 1) } } },
+      },
+    },
+  });
+
+  test('13. from the folder the button opened to the folder the next speaker plays from a key', async ({ app, mock }) => {
+    const { page } = app;
+    await settle(page, 2_000);
+    await goBtn(page).click();
+    await expectOn(page, 'library');
+    await expect(heading(page)).toHaveText('Evening Sessions');
+    await page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${BR}"]`).click();
+    await runFor(page, POLL_MS);
+    await expect(page.locator('#ui2Player #statusMain')).toContainText(NIGHT_BLUE.title);
+    await expect(heading(page)).toHaveText('Night Lines');
+    expect((await mock.last('BrowseLibrary')).args).toEqual(expect.arrayContaining([NAS.udn, 'c6a2']));
+  });
+
+  test('14. never away from a folder the user opened', async ({ app, mock }) => {
+    const { page } = app;
+    await settle(page, 2_000);
+    await goBtn(page).click();
+    await expect(heading(page)).toHaveText('Evening Sessions');
+    // Steps of the user's own: up to the server, into Music, into Empty Shelf.
+    await lib(page).locator('.lib2-crumb', { hasText: NAS.friendlyName }).click();
+    await expect(heading(page)).toHaveText(NAS.friendlyName);
+    await lib(page).locator('.lib2-folder', { hasText: 'Music' }).click();
+    await lib(page).locator('.lib2-folder', { hasText: 'Empty Shelf' }).click();
+    await expect(heading(page)).toHaveText('Empty Shelf');
+    const browses = await mock.count('BrowseLibrary');
+    await page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${BR}"]`).click();
+    await runFor(page, POLL_MS);
+    await expect(page.locator('#ui2Player #statusMain')).toContainText(NIGHT_BLUE.title);
+    await expect(heading(page)).toHaveText('Empty Shelf');
+    expect(await mock.count('BrowseLibrary')).toBe(browses);
+    // The button still leads there on a press.
+    await goBtn(page).click();
+    await expect(heading(page)).toHaveText('Night Lines');
   });
 });
 
