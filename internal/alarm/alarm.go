@@ -51,10 +51,17 @@ const (
 	// which is every alarm saved before snooze existed (discussion #1415).
 	DefaultSnoozeMinutes = 9
 	// MaxSkipDates bounds the list of days on which no alarm rings
-	// (discussion #1491). Sixty covers a year of public holidays, school
-	// breaks and a few days off at under a kilobyte; past days drop off on
-	// every save, so the list does not fill up over the years.
-	MaxSkipDates = 60
+	// (discussion #1491). Since the editors pause a whole range of days in
+	// one step (Ideas discussion #2312) the list fills by weeks, not by
+	// single holidays: 120 holds a school year's breaks (six weeks in summer,
+	// two each at Christmas, Easter and in autumn) plus the public holidays,
+	// at about 1.6 KB on NAND. A range stays a run of single days here, so
+	// every editor and the schedule read it as before. Past days drop off on
+	// every save, so the list does not fill up over the years. The schedule
+	// scan widens by a week per listed day (scanFor); at this cap that is
+	// still only some hundred map lookups per alarm, and only when nothing
+	// earlier is due.
+	MaxSkipDates = 120
 )
 
 // clockLayout is the "HH:MM" form of a switch-off time of day, and dateLayout

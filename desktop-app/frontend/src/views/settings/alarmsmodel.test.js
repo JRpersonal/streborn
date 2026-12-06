@@ -5,6 +5,7 @@ import {
   DAY_ORDER, newAlarm, dayNames, daysLabel, hhmm, parseHHMM, readDoc, putBody, indexById,
   commitChange, refusalText, offChoices, offLabel, offAtDefault, draftProblem, keyIsEmptyIn,
   presetName, todayISO, addSkipDay, removeSkipDay, saveAlarm, deleteAlarm, setEnabled, fadeInUsable,
+  addDaysISO, skipRangeDays, skipRuns, skipRangeProblem, addSkipRange, removeSkipRange, runEndLabel, runLabel,
 } from './alarmsmodel.js';
 
 const doc = (over = {}) => ({
@@ -206,5 +207,92 @@ describe('the editor', () => {
     const now = new Date(Date.UTC(2026, 10, 24, 23, 30));
     expect(todayISO('Europe/Berlin', now)).toBe('2026-11-25');
     expect(todayISO('UTC', now)).toBe('2026-11-24');
+  });
+});
+
+// Ranges of days without an alarm (Ideas discussion #2312).
+describe('skip ranges', () => {
+  it('counts days across a month, a year and a leap day', () => {
+    expect(addDaysISO('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDaysISO('2028-02-28', 1)).toBe('2028-02-29');
+    // The day DST ends in Berlin is a day like any other here.
+    expect(addDaysISO('2026-10-24', 2)).toBe('2026-10-26');
+    expect(addDaysISO('2026-02-30', 1)).toBe('');
+  });
+
+  it('expands a range into its days, both ends included', () => {
+    const days = skipRangeDays('2026-12-24', '2027-01-06');
+    expect(days).toHaveLength(14);
+    expect(days[0]).toBe('2026-12-24');
+    expect(days[13]).toBe('2027-01-06');
+    expect(skipRangeDays('2026-12-24', '')).toEqual(['2026-12-24']);
+    expect(skipRangeDays('2026-12-24', '2026-12-24')).toEqual(['2026-12-24']);
+    expect(skipRangeDays('2026-12-24', '2026-12-23')).toEqual([]);
+    expect(skipRangeDays('24.12.2026', '')).toEqual([]);
+  });
+
+  it('groups consecutive days into runs', () => {
+    const runs = skipRuns(['2027-01-01', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-31', '2026-12-25']);
+    expect(runs.map((r) => [r.from, r.to, r.days.length])).toEqual([
+      ['2026-12-24', '2026-12-26', 3],
+      ['2026-12-31', '2027-01-01', 2],
+    ]);
+    expect(skipRuns([])).toEqual([]);
+    expect(skipRuns(undefined)).toEqual([]);
+    expect(skipRuns(['2026-12-24'])).toEqual([{ from: '2026-12-24', to: '2026-12-24', days: ['2026-12-24'] }]);
+  });
+
+  it('refuses a range that ends before it starts', () => {
+    expect(skipRangeProblem([], '2026-12-24', '2026-12-20', '2026-12-01', 120)).toEqual({ key: 'alarms.skipOrder', vars: {} });
+    expect(skipRangeProblem([], '', '', '2026-12-01', 120)).toEqual({ key: '', vars: {} });
+  });
+
+  it('counts the cap over the list after the save, overlaps once', () => {
+    const have = skipRangeDays('2026-12-01', '2026-12-10'); // 10 days
+    // 20 days, 5 of them already on the list: 25 in all.
+    expect(skipRangeProblem(have, '2026-12-06', '2026-12-25', '2026-12-01', 25)).toBeNull();
+    expect(skipRangeProblem(have, '2026-12-06', '2026-12-26', '2026-12-01', 25))
+      .toEqual({ key: 'alarms.skipRangeFull', vars: { total: 26, n: 25 } });
+    // Past days do not count: they are left out of the save.
+    expect(skipRangeProblem([], '2026-11-01', '2026-12-05', '2026-12-01', 5)).toBeNull();
+    expect(skipRangeProblem([], '2026-11-01', '2026-12-06', '2026-12-01', 5)).not.toBeNull();
+  });
+
+  it('adds a range by its days, sorted, leaving out the past', () => {
+    const d = { skipDates: ['2026-12-24', '2027-02-01'] };
+    expect(addSkipRange('2026-12-20', '2026-12-27', '2026-12-22')(d)).toBe(true);
+    expect(d.skipDates).toEqual(['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2027-02-01']);
+    // Nothing new: no save.
+    expect(addSkipRange('2026-12-23', '2026-12-25', '2026-12-22')(d)).toBe(false);
+    // A single day, To left empty.
+    expect(addSkipRange('2027-03-01', '', '2026-12-22')(d)).toBe(true);
+    expect(d.skipDates.at(-1)).toBe('2027-03-01');
+  });
+
+  it('removes a whole run at once and leaves the rest', () => {
+    const d = { skipDates: ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-31'] };
+    expect(removeSkipRange('2026-12-23', '2026-12-25')(d)).toBe(true);
+    expect(d.skipDates).toEqual(['2026-12-31']);
+    expect(removeSkipRange('2026-12-23', '2026-12-25')(d)).toBe(false);
+  });
+
+  it('still applies after a 409 brought a list with more days in the range', async () => {
+    const newer = doc({ skipDates: ['2026-12-24', '2026-12-25', '2026-12-26'], rev: 9 });
+    const sent = [];
+    const put = async (body) => {
+      sent.push(body);
+      if (body.rev === 7) return { status: 409, data: newer };
+      return { status: 200, data: { ...body, rev: 10, status: {} } };
+    };
+    const r = await commitChange(readDoc(doc()), removeSkipRange('2026-12-24', '2026-12-26'), put, '');
+    expect(r.ok).toBe(true);
+    expect(sent[1].skipDates).toEqual([]);
+  });
+
+  it('labels a run compactly and a single day the long way', () => {
+    const t = (key, vars) => (key === 'alarms.skipRange' ? `${vars.from} to ${vars.to}` : key);
+    expect(runEndLabel('2026-12-24', 'de-DE')).toBe('24.12.');
+    expect(runLabel({ from: '2026-12-24', to: '2027-01-06' }, 'de-DE', t)).toBe('24.12. to 6.1.');
+    expect(runLabel({ from: '2026-12-24', to: '2026-12-24' }, 'de-DE', t)).toContain('2026');
   });
 });

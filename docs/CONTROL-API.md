@@ -269,7 +269,9 @@ cleared on save. `fadeIn: true` makes an alarm with a `volume` start quiet
 step every three seconds; a level changed during the fade (a key, the app, the
 phone) stops it and stays. Absent or `false`, the alarm starts at its volume,
 and without a `volume` the option does nothing. The document carries `skipDates` (`["YYYY-MM-DD",...]`, at
-most `status.maxSkipDates`): days on which no alarm rings. Send back every
+most `status.maxSkipDates`, 120 since Ideas discussion #2312, 60 before): days
+on which no alarm rings. A range of days is sent as every day it covers; the
+STR editors group consecutive days into one entry on screen. Send back every
 field you read: a `PUT` without `offAt` or `fadeIn` removes it. `GET` and `PUT` are both
 LAN only (`403`).
 The document also carries one IANA `zone` for the speaker; an empty zone means

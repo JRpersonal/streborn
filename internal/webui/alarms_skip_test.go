@@ -90,7 +90,7 @@ func TestAlarmsEndpointSkipDates(t *testing.T) {
 	if want := "2026-09-09T06:30:00+02:00"; got.Status.NextFire != want {
 		t.Errorf("nextFire = %q, want %q", got.Status.NextFire, want)
 	}
-	if got.Status.MaxSkipDates != 60 {
+	if got.Status.MaxSkipDates != 120 {
 		t.Errorf("maxSkipDates = %d", got.Status.MaxSkipDates)
 	}
 
@@ -138,5 +138,53 @@ func TestAlarmsEndpointHidesPastSkipDates(t *testing.T) {
 	}
 	if stored := s.alarms.Get().SkipDates; len(stored) != 2 {
 		t.Errorf("a GET changed the stored list: %v", stored)
+	}
+}
+
+// A range of days paused in one step (Ideas discussion #2312) arrives as a run
+// of single days. A run that starts before today is trimmed to today, a run of
+// exactly the cap is kept, and one day more is refused with the cap in the
+// reason the editor shows, leaving the stored list as it was.
+func TestAlarmsEndpointSkipRange(t *testing.T) {
+	s := newAlarmServer(t)
+	today := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+	s.alarmNow = func() time.Time { return today.Add(12 * time.Hour) }
+	run := func(from time.Time, n int) []string {
+		out := make([]string, 0, n)
+		for i := 0; i < n; i++ {
+			out = append(out, from.AddDate(0, 0, i).Format("2006-01-02"))
+		}
+		return out
+	}
+	put := func(days []string) (int, string) {
+		t.Helper()
+		list, err := json.Marshal(days)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := strings.Replace(goodAlarmDoc, `"alarms"`, `"skipDates":`+string(list)+`,"alarms"`, 1)
+		w := alarmRequest(t, s, http.MethodPut, body, "192.168.1.20:5000")
+		return w.Code, w.Body.String()
+	}
+
+	// Two days in the past and the rest from today on: only the past ones go.
+	if code, body := put(run(today.AddDate(0, 0, -2), 16)); code != http.StatusOK {
+		t.Fatalf("PUT = %d, body %q", code, body)
+	}
+	if want := run(today, 14); !reflect.DeepEqual(s.alarms.Get().SkipDates, want) {
+		t.Errorf("stored %v, want %v", s.alarms.Get().SkipDates, want)
+	}
+
+	if code, body := put(run(today, 120)); code != http.StatusOK {
+		t.Fatalf("a run of exactly the cap = %d, body %q", code, body)
+	}
+	if got := len(s.alarms.Get().SkipDates); got != 120 {
+		t.Errorf("stored %d days, want 120", got)
+	}
+	if code, body := put(run(today, 121)); code != http.StatusBadRequest || !strings.Contains(body, "120") {
+		t.Errorf("one over the cap: %d %q", code, body)
+	}
+	if got := len(s.alarms.Get().SkipDates); got != 120 {
+		t.Errorf("a refused save changed the list: %d days", got)
 	}
 }

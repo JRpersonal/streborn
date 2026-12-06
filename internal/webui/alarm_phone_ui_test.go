@@ -260,7 +260,8 @@ func TestPhoneRemoteAlarmHasASnoozeLength(t *testing.T) {
 // a save so an empty list really clears it.
 func TestPhoneRemoteAlarmSkipDates(t *testing.T) {
 	for _, want := range []string{
-		`<input type="date" id="alarmSkipDate"`,
+		`'<input type="date" id="' + id + '"`,
+		"field('alarmSkipDate', T.alarmSkipFrom) + field('alarmSkipTo', T.alarmSkipTo)",
 		`id="btnAlarmSkipAdd"`,
 		"data-skip-del",
 		"skipDates: alarmDoc.skipDates || []",
@@ -281,6 +282,52 @@ func TestPhoneRemoteAlarmSkipDates(t *testing.T) {
 	for _, m := range regexp.MustCompile(`alarmSkipFull:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1) {
 		if !strings.Contains(m[1], "{n}") {
 			t.Errorf("alarmSkipFull %q lacks the {n} placeholder", m[1])
+		}
+	}
+}
+
+// A range of days in one step (Ideas discussion #2312): a "to" field next to
+// the first day, runs of consecutive days drawn as one chip that removes all
+// of them, and the strings for it in every language the page speaks, with the
+// placeholders the code fills in.
+func TestPhoneRemoteAlarmSkipRanges(t *testing.T) {
+	for _, want := range []string{
+		"alarmRangeDays(from < today ? today : from, to || from)",
+		"alarmSkipRuns(alarmDoc.skipDates).map(",
+		"data-skip-del-to",
+		"data-skip-open",
+		"fmt(T.alarmSkipRangeFull, { total: total, n: max })",
+		"fmt(T.alarmSkipRange, { from: alarmRunEnd(run.from), to: alarmRunEnd(run.to) })",
+		"if (to && to < from) { say(T.alarmSkipOrder); return; }",
+	} {
+		if !strings.Contains(indexHTML, want) {
+			t.Errorf("the skip ranges are missing %s", want)
+		}
+	}
+	bundles := strings.Count(indexHTML, "now:\"")
+	placeholders := map[string][]string{
+		"alarmSkipFrom":      nil,
+		"alarmSkipTo":        nil,
+		"alarmSkipRange":     {"{from}", "{to}"},
+		"alarmSkipRunOpen":   {"{n}"},
+		"alarmSkipOrder":     nil,
+		"alarmSkipRangeFull": {"{total}", "{n}"},
+		"alarmSkipRangeHint": nil,
+	}
+	for key, want := range placeholders {
+		found := regexp.MustCompile(key+`:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
+		if len(found) != bundles {
+			t.Errorf("%s: %d locale bundles but %d keys", key, bundles, len(found))
+		}
+		for _, m := range found {
+			if strings.Contains(m[1], "—") {
+				t.Errorf("%s %q carries an em dash", key, m[1])
+			}
+			for _, p := range want {
+				if !strings.Contains(m[1], p) {
+					t.Errorf("%s %q lacks the %s placeholder", key, m[1], p)
+				}
+			}
 		}
 	}
 }

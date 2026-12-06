@@ -156,39 +156,125 @@ test('fade in is saved with the alarm, and a new alarm starts with it on', async
   await expect(fade).toBeEnabled();
 });
 
-// Days without an alarm (discussion #1491): each day is a chip with its
-// remove cross on the same line, adding and removing save at once, and the
-// list goes along sorted.
+// Each chip's remove cross sits on the chip's own line, and no chip runs off
+// the screen.
+async function expectChipsFit(page, chips, w) {
+  for (const box of await chips.evaluateAll((els) => els.map((e) => {
+    const r = e.getBoundingClientRect();
+    const x = e.querySelector('[data-skip-del]').getBoundingClientRect();
+    return { right: r.right, sameLine: Math.abs((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2) < 4 };
+  }))) {
+    expect(box.sameLine).toBe(true);
+    expect(box.right).toBeLessThanOrEqual(w);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+}
+
+// Days without an alarm (discussion #1491): adding and removing save at once,
+// and the list goes along sorted. Consecutive days are one chip since #2312.
 for (const w of [390, 320]) {
   test(`skip dates: add and remove at ${w}px`, async ({ phone }) => {
     const { page } = phone;
+    // Every day below is still to come on this clock.
+    await page.clock.setFixedTime(new Date('2026-11-01T10:00:00Z'));
     await page.setViewportSize({ width: w, height: 844 });
     const saves = await recordAlarmSaves(page);
     await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
     const chips = page.locator('#alarmSkipList > span');
-    await expect(chips).toHaveCount(3);
-    for (const box of await chips.evaluateAll((els) => els.map((e) => {
-      const r = e.getBoundingClientRect();
-      const x = e.querySelector('button').getBoundingClientRect();
-      return { right: r.right, sameLine: Math.abs((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2) < 4 };
-    }))) {
-      expect(box.sameLine).toBe(true);
-      expect(box.right).toBeLessThanOrEqual(w);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // 24 and 25 December are one chip, New Year's Day another.
+    await expect(chips).toHaveCount(2);
+    await expectChipsFit(page, chips, w);
 
     await page.locator('#alarmSkipDate').fill('2026-12-31');
     await page.locator('#btnAlarmSkipAdd').click();
     await expect.poll(() => saves.length).toBe(1);
     expect(saves[0].skipDates).toEqual(['2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01']);
-    await expect(chips).toHaveCount(4);
+    // New Year's Eve joined New Year's Day.
+    await expect(chips).toHaveCount(2);
 
-    await page.locator('#alarmSkipList [data-skip-del="0"]').click();
+    await page.locator('#alarmSkipList [data-skip-del="2026-12-24"]').click();
     await expect.poll(() => saves.length).toBe(2);
-    expect(saves[1].skipDates).toEqual(['2026-12-25', '2026-12-31', '2027-01-01']);
-    await expect(chips).toHaveCount(3);
+    expect(saves[1].skipDates).toEqual(['2026-12-31', '2027-01-01']);
+    await expect(chips).toHaveCount(1);
   });
 }
+
+// A whole range in one step (Ideas discussion #2312): From and To, one save,
+// one chip for the run, its days open on a tap, and one cross for all of them.
+for (const w of [390, 320]) {
+  test(`skip range: add, open and remove at ${w}px`, async ({ phone }) => {
+    const { page } = phone;
+    await page.clock.setFixedTime(new Date('2026-11-01T10:00:00Z'));
+    await page.setViewportSize({ width: w, height: 844 });
+    const saves = await recordAlarmSaves(page);
+    await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+    const chips = page.locator('#alarmSkipList > span');
+
+    await page.locator('#alarmSkipDate').fill('2026-12-28');
+    await page.locator('#alarmSkipTo').fill('2027-01-06');
+    await page.locator('#btnAlarmSkipAdd').click();
+    await expect.poll(() => saves.length).toBe(1);
+    expect(saves[0].skipDates).toEqual([
+      '2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31',
+      '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06',
+    ]);
+    // Twelve days, two chips.
+    await expect(chips).toHaveCount(2);
+    const run = page.locator('#alarmSkipList [data-skip-open="2026-12-28"]');
+    await expect(run).toContainText(' to ');
+    await expectChipsFit(page, chips, w);
+    if (process.env.E2E_SHOTS && w === 390) {
+      await page.locator('#alarmSkip').screenshot({ path: `${process.env.E2E_SHOTS}/phone-alarm-skip-range-en.png`, animations: 'disabled' });
+    }
+
+    await run.click();
+    await expect(page.locator('#alarmSkipList [data-skip-day]')).toHaveCount(10);
+    await expectChipsFit(page, chips, w);
+    await run.click();
+    await expect(page.locator('#alarmSkipList [data-skip-day]')).toHaveCount(0);
+
+    await page.locator('#alarmSkipList [data-skip-del="2026-12-28"][data-skip-del-to="2027-01-06"]').click();
+    await expect.poll(() => saves.length).toBe(2);
+    expect(saves[1].skipDates).toEqual(['2026-12-24', '2026-12-25']);
+    await expect(chips).toHaveCount(1);
+  });
+}
+
+test('skip range: a last day before the first is refused with a reason', async ({ phone }) => {
+  const { page } = phone;
+  await page.clock.setFixedTime(new Date('2026-11-01T10:00:00Z'));
+  const saves = await recordAlarmSaves(page);
+  await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+  await page.locator('#alarmSkipDate').fill('2026-12-30');
+  await page.locator('#alarmSkipTo').fill('2026-12-28');
+  await page.locator('#btnAlarmSkipAdd').click();
+  await expect(page.locator('#alarmSkipMsg')).toHaveText('The last day comes before the first one.');
+  // The speaker keeps 60 here: 70 more days and the three on the list are 73.
+  await page.locator('#alarmSkipDate').fill('2027-02-01');
+  await page.locator('#alarmSkipTo').fill('2027-04-11');
+  await page.locator('#btnAlarmSkipAdd').click();
+  await expect(page.locator('#alarmSkipMsg')).toHaveText('That makes 73 days without an alarm, but the speaker keeps at most 60. Shorten the range or remove other days first.');
+  expect(saves).toHaveLength(0);
+});
+
+test.describe('skip range in German', () => {
+  test.use({ phoneLang: 'de' });
+
+  test('shows the range compactly', async ({ phone }) => {
+    const { page } = phone;
+    await page.clock.setFixedTime(new Date('2026-11-01T10:00:00Z'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await recordAlarmSaves(page);
+    await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+    await page.locator('#alarmSkipDate').fill('2026-12-28');
+    await page.locator('#alarmSkipTo').fill('2027-01-06');
+    await page.locator('#btnAlarmSkipAdd').click();
+    await expect(page.locator('#alarmSkipList [data-skip-open="2026-12-28"]')).toHaveText(/^28\.12\. bis 6\.1\./);
+    if (process.env.E2E_SHOTS) {
+      await page.locator('#alarmSkip').screenshot({ path: `${process.env.E2E_SHOTS}/phone-alarm-skip-range-de.png`, animations: 'disabled' });
+    }
+  });
+});
 
 // fakeAlarmAgent answers /api/alarms the way the agent does since discussion
 // #1918: GET carries a rev; a PUT at a stale rev answers 409 with the current
