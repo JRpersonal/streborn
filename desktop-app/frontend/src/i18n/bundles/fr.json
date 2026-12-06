@@ -2137,6 +2137,8 @@
   "speaker.weakWifiDropoutBanner": "{{name}} : la lecture s'est interrompue récemment alors que le signal Wi-Fi de cette enceinte était faible. Un signal faible peut provoquer des coupures. Rapprocher l'enceinte du routeur ou du répéteur (ou inversement) aide généralement.",
   "speaker.faultBatteryTitle": "Vérifie la batterie de {{name}}.",
   "speaker.faultBatteryText": "La batterie ne répond pas. Sur une Portable, cela signifie généralement que la batterie est usée, et l'enceinte peut alors rester muette même si l'écran fonctionne. Essaie le Bluetooth depuis ton téléphone : si elle reste muette aussi, la batterie doit être remplacée.",
+  "speaker.faultGroupAudioTitle": "{{name}} perd sans cesse le son du groupe.",
+  "speaker.faultGroupAudioText": "La musique lui arrive de l'enceinte principale du groupe par ton réseau, et ce chemin ne cesse de se rompre. Cela arrive souvent quand les deux enceintes sont connectées à des points d'accès Wi-Fi différents (mesh ou répéteur) : connecte-les au même.",
   "speaker.badNameBanner": "{{name}} : le nom de l'enceinte contient un caractère que son firmware ne gère pas, donc Spotify et la bibliothèque musicale ne peuvent pas y jouer.",
   "speaker.badNameHint": "Renommer l'enceinte puis la redémarrer règle le problème. Le bouton fait les deux.",
   "speaker.badNameFixBtn": "Corriger le nom et redémarrer",

@@ -2137,6 +2137,8 @@
   "speaker.weakWifiDropoutBanner": "{{name}}: het afspelen viel onlangs weg terwijl het wifi-signaal bij deze speaker zwak was. Een zwak signaal kan haperingen veroorzaken. De speaker dichter bij de router of repeater zetten (of andersom) helpt meestal.",
   "speaker.faultBatteryTitle": "Controleer de accu van {{name}}.",
   "speaker.faultBatteryText": "De accu reageert niet. Bij een Portable betekent dit meestal dat de accu versleten is, en de speaker kan dan stil blijven terwijl het display werkt. Probeer Bluetooth vanaf je telefoon: blijft hij ook dan stil, dan moet de accu worden vervangen.",
+  "speaker.faultGroupAudioTitle": "{{name}} verliest steeds het geluid van de groep.",
+  "speaker.faultGroupAudioText": "De muziek komt via je netwerk van de hoofdspeaker van de groep, en die verbinding valt steeds weg. Dat gebeurt vaak als de twee speakers met verschillende wifi-toegangspunten verbonden zijn (mesh of repeater): verbind ze met hetzelfde.",
   "speaker.badNameBanner": "{{name}}: de naam van de speaker bevat een teken waar de firmware niet mee overweg kan, daardoor kunnen Spotify en de muziekbibliotheek er niet op spelen.",
   "speaker.badNameHint": "De speaker hernoemen en opnieuw opstarten lost dit op. De knop doet allebei.",
   "speaker.badNameFixBtn": "Naam herstellen en opnieuw opstarten",

@@ -1010,6 +1010,9 @@ func (s *Server) NoteBoxZoneState(master string) {
 	// events, so it costs no timer, no poll and no write to the speaker.
 	s.noteZoneChanged()
 	s.noteStationVolumeZone(master)
+	// The group-audio fault counts slave failures only while this speaker
+	// follows, and ends with the zone or the role (groupaudiofault.go).
+	s.noteGroupAudioZone(master)
 	if strings.TrimSpace(master) != "" {
 		// Joined a zone: a level muted for a quiet group wake comes back now.
 		s.restoreQuietWakeVolume("zone joined")

@@ -2137,6 +2137,8 @@
   "speaker.weakWifiDropoutBanner": "{{name}}: odtwarzanie niedawno się przerwało, gdy sygnał Wi-Fi przy tym głośniku był słaby. Słaby sygnał może powodować przerwy. Zwykle pomaga przysunięcie głośnika bliżej routera lub wzmacniacza sygnału (lub odwrotnie).",
   "speaker.faultBatteryTitle": "{{name}}: sprawdź akumulator.",
   "speaker.faultBatteryText": "Akumulator nie odpowiada. W modelu Portable zwykle oznacza to, że akumulator jest zużyty, a głośnik może wtedy milczeć, choć wyświetlacz działa. Spróbuj Bluetooth z telefonu: jeśli i wtedy nic nie słychać, akumulator trzeba wymienić.",
+  "speaker.faultGroupAudioTitle": "{{name}} ciągle traci dźwięk grupy.",
+  "speaker.faultGroupAudioText": "Muzyka trafia do niego z głównego głośnika grupy przez Twoją sieć, a to połączenie ciągle się zrywa. Często dzieje się tak, gdy oba głośniki są połączone z różnymi punktami dostępu Wi-Fi (mesh lub repeater): połącz je z tym samym.",
   "speaker.badNameBanner": "{{name}}: nazwa głośnika zawiera znak, którego jego oprogramowanie nie obsługuje, dlatego Spotify i biblioteka muzyczna nie mogą na nim grać.",
   "speaker.badNameHint": "Zmiana nazwy głośnika i jego ponowne uruchomienie rozwiązuje problem. Przycisk robi jedno i drugie.",
   "speaker.badNameFixBtn": "Popraw nazwę i uruchom ponownie",

@@ -158,7 +158,8 @@ type Event struct {
 	Message string `json:"message"`
 	// Backlog is a line logread replayed from the ring at its (re)start
 	// rather than one it just delivered (lineIsBacklog). Set for the classes
-	// a hook acts on at the moment of the line (usb_disk); never encoded.
+	// a hook acts on at the moment of the line (usb_disk, play_failure);
+	// never encoded.
 	Backlog bool `json:"-"`
 	// Repeats counts identical lines folded into this entry right after it,
 	// and LastAt is when the newest of them arrived. A stalled stream logs
@@ -748,7 +749,10 @@ func (f *forensics) observe(line string, now time.Time) (ev Event, logIt bool, o
 	// The play clock and the stale-URL stamp are read as "now" by the file
 	// resume, so a line logread -f replays from the ring at its (re)start
 	// must not land there as if it had just been logged (see lineIsBacklog).
-	backlog := (isOffset || class == ClassPlayStaleURL || class == ClassPlayUnderrun || class == ClassUSBDisk) && lineIsBacklog(l.Stamp, now)
+	// The play failure joins them because the group-audio fault counts its
+	// slave failures over time (webui/groupaudiofault.go).
+	backlog := (isOffset || class == ClassPlayStaleURL || class == ClassPlayUnderrun || class == ClassUSBDisk ||
+		class == ClassPlayFailure) && lineIsBacklog(l.Stamp, now)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.tail.push(tailLine)

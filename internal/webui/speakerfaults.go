@@ -19,7 +19,15 @@ package webui
 //   - Detectors feed on code paths that run anyway. No fault adds a timer, a
 //     poll or a write of its own (spare the speaker hardware).
 //   - A fault clears itself when its condition goes away; nothing is stored,
-//     so a restart of the agent starts every rule from scratch.
+//     so a restart of the agent starts every rule from scratch. A fault that
+//     clears after a quiet spell (group-audio-lost) is checked when the list
+//     is read, never by a timer.
+//   - A fault that keeps the speaker from playing is blocking (the app's
+//     danger colour); one the speaker plays through is a notice. The app
+//     decides that per code (speakerfaults.js).
+//
+// The second fault is a multiroom follower that keeps losing the group's
+// sound (#2300, groupaudiofault.go).
 //
 // GET /api/agent/version carries the active codes as "speakerFaults"
 // (comma-separated, absent when there is none, so the polled answer stays
@@ -39,6 +47,10 @@ const (
 	// FaultBatteryNoAnswer: the Portable's battery gauge does not acknowledge
 	// its address on the bus (battery.go, batteryFaultStep).
 	FaultBatteryNoAnswer = "battery-no-answer"
+	// FaultGroupAudioLost: a multiroom follower keeps losing the sound its
+	// group's main speaker sends it (groupaudiofault.go). A notice: the group
+	// plays on.
+	FaultGroupAudioLost = "group-audio-lost"
 )
 
 // SpeakerFault is one active fault.
@@ -112,8 +124,10 @@ func (s *Server) clearFault(code, why string, now time.Time) {
 	}
 }
 
-// SpeakerFaults lists the active faults, ordered by code.
+// SpeakerFaults lists the active faults, ordered by code. A fault that clears
+// after a quiet spell is checked here, when somebody asks, and not on a timer.
 func (s *Server) SpeakerFaults() []SpeakerFault {
+	s.expireGroupAudio(faultClock())
 	b := &s.faults
 	b.mu.Lock()
 	defer b.mu.Unlock()

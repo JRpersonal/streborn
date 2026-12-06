@@ -2137,6 +2137,8 @@
   "speaker.weakWifiDropoutBanner": "{{name}}: playback recently dropped out while the Wi-Fi signal at this speaker was weak. A weak signal can cause dropouts. Moving the speaker closer to the router or repeater (or the other way round) usually helps.",
   "speaker.faultBatteryTitle": "Check the battery of {{name}}.",
   "speaker.faultBatteryText": "The battery does not answer. On a Portable this usually means the battery is worn out, and the speaker can then stay silent even though the display works. Try Bluetooth from your phone: if it stays silent too, the battery needs replacing.",
+  "speaker.faultGroupAudioTitle": "{{name}} keeps losing the group's sound.",
+  "speaker.faultGroupAudioText": "The music reaches it from the group's main speaker over your network, and that path keeps breaking. This often happens when the two speakers are connected to different Wi-Fi access points (mesh or repeater): put them on the same one.",
   "speaker.badNameBanner": "{{name}}: the speaker's name contains a character its firmware cannot handle, so Spotify and the music library cannot play on it.",
   "speaker.badNameHint": "Renaming the speaker and restarting it fixes this. The button does both.",
   "speaker.badNameFixBtn": "Fix the name and restart",

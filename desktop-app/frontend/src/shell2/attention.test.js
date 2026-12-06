@@ -76,6 +76,26 @@ describe('speakerIssuesFrom', () => {
     expect(speakerIssuesFrom({ fault: [odd] }, label)).toEqual({});
   });
 
+  // A speaker in a group that keeps losing the group's sound (#2300): the
+  // group plays on, so a notice in the warn colour, not an error. Beside a
+  // fault that blocks playing, the chip takes the danger colour.
+  it('says a follower that keeps losing the group\'s sound as a notice', () => {
+    const wla = { host: '192.0.2.24', friendlyName: 'Hi-fi', model: 'Wireless Link Adapter', speakerFaults: 'group-audio-lost' };
+    const issues = speakerIssuesFrom({ fault: [wla] }, label);
+    expect(issues[wla.host]).toHaveLength(1);
+    expect(issues[wla.host][0]).toMatchObject({ kind: 'fault', code: 'group-audio-lost', name: 'Hi-fi' });
+    expect(attentionChip(issues[wla.host]).kind).toBe('warn');
+    const note = attentionNoteHTML(issues[wla.host]);
+    expect(note).toContain('spl-attn--warn');
+    expect(note).toContain(escapeHtml(t('speaker.faultGroupAudioTitle', { name: 'Hi-fi' })));
+    expect(note).toContain(escapeHtml(t('speaker.faultGroupAudioText')));
+    expect(itemActions(issues[wla.host][0])).toEqual([]);
+    const both = { ...wla, speakerFaults: 'group-audio-lost,battery-no-answer' };
+    const two = speakerIssuesFrom({ fault: [both] }, label)[wla.host];
+    expect(two.map((i) => i.code)).toEqual(['group-audio-lost', 'battery-no-answer']);
+    expect(attentionChip(two).kind).toBe('danger');
+  });
+
   // A speaker without STR's copy of its Wi-Fi is not something the owner has
   // to act on: the app keeps the copy itself (wificopy.js) and only the
   // speaker's Network settings mention it, quietly (2026-11-15).

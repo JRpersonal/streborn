@@ -1,7 +1,8 @@
 // phone-speaker-faults: the phone remote shows a card for each fault of the
 // speaker itself its agent reports in speakerFaults (internal/webui/
 // speakerfaults.go): a Portable whose battery no longer answers can stay
-// silent while its display works. In both layouts, in the phone's language,
+// silent while its display works, and a speaker in a group that keeps losing
+// the group's sound (#2300). In both layouts, in the phone's language,
 // and never for a code the page does not know.
 //
 //   E2E_SHOTS=<dir> also saves a screenshot of the card.
@@ -43,6 +44,57 @@ for (const [label, ui2] of [['current layout', false], ['preview', true]]) {
     });
   });
 }
+
+// A speaker in a group that keeps losing the group's sound (#2300), in both
+// layouts; beside the battery both cards' words are said.
+for (const [label, ui2] of [['current layout', false], ['preview', true]]) {
+  test.describe(`a speaker that keeps losing the group's sound, ${label}`, () => {
+    test.use({ phoneOverrides: withFaults('group-audio-lost') });
+
+    test('the card says what happens and the usual cause', async ({ phone }) => {
+      const { page } = phone;
+      if (ui2) await preview(page);
+      await bootDone(page);
+      const T = await page.evaluate(() => ({ title: window.T.faultGroupAudioTitle, text: window.T.faultGroupAudioText }));
+      expect(T.title).toBe('This speaker keeps losing the group\'s sound');
+      expect(T.text).toBe('The music reaches it from the group\'s main speaker over your network, and that path keeps breaking. '
+        + 'This often happens when the two speakers are connected to different Wi-Fi access points (mesh or repeater): put them on the same one.');
+      const card = page.locator('#faultCard');
+      await expect(card).toBeVisible();
+      await expect(card.locator('.label')).toHaveText(T.title);
+      await expect(card).toContainText(T.text);
+      if (process.env.E2E_SHOTS && !ui2) {
+        await card.scrollIntoViewIfNeeded();
+        await card.screenshot({ path: `${process.env.E2E_SHOTS}/phone-speaker-fault-group-audio.png` });
+      }
+    });
+  });
+}
+
+test.describe('both faults at once', () => {
+  test.use({ phoneOverrides: withFaults('group-audio-lost,battery-no-answer') });
+
+  test('one title and sentence each, in the agent\'s order', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    const labels = page.locator('#faultCard .label');
+    await expect(labels).toHaveCount(2);
+    await expect(labels.nth(0)).toHaveText('This speaker keeps losing the group\'s sound');
+    await expect(labels.nth(1)).toHaveText('Check the battery');
+  });
+});
+
+test.describe('German, a speaker that keeps losing the group\'s sound', () => {
+  test.use({ phoneLang: 'de', phoneOverrides: withFaults('group-audio-lost') });
+
+  test('says du, with real umlauts', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    const card = page.locator('#faultCard');
+    await expect(card.locator('.label')).toHaveText('Dieser Lautsprecher verliert immer wieder den Ton der Gruppe');
+    await expect(card).toContainText('über dein Netzwerk');
+  });
+});
 
 test.describe('German', () => {
   test.use({ phoneLang: 'de', phoneOverrides: withFaults('battery-no-answer') });

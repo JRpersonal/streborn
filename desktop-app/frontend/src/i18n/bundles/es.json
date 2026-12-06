@@ -2137,6 +2137,8 @@
   "speaker.weakWifiDropoutBanner": "{{name}}: la reproducción se cortó hace poco mientras la señal Wi-Fi en este altavoz era débil. Una señal débil puede provocar cortes. Acercar el altavoz al router o al repetidor (o al revés) suele ayudar.",
   "speaker.faultBatteryTitle": "Revisa la batería de {{name}}.",
   "speaker.faultBatteryText": "La batería no responde. En un Portable esto suele significar que la batería está gastada, y el altavoz puede quedarse en silencio aunque la pantalla funcione. Prueba con Bluetooth desde tu teléfono: si también sigue en silencio, hay que cambiar la batería.",
+  "speaker.faultGroupAudioTitle": "{{name}} pierde una y otra vez el sonido del grupo.",
+  "speaker.faultGroupAudioText": "La música le llega del altavoz principal del grupo a través de tu red, y ese camino se corta una y otra vez. Suele pasar cuando los dos altavoces están conectados a puntos de acceso Wi-Fi distintos (mesh o repetidor): conéctalos al mismo.",
   "speaker.badNameBanner": "{{name}}: el nombre del altavoz contiene un carácter que su firmware no admite, así que Spotify y la biblioteca de música no pueden sonar en él.",
   "speaker.badNameHint": "Cambiar el nombre del altavoz y reiniciarlo lo soluciona. El botón hace ambas cosas.",
   "speaker.badNameFixBtn": "Corregir el nombre y reiniciar",

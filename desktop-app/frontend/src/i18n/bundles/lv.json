@@ -2137,6 +2137,8 @@
   "speaker.weakWifiDropoutBanner": "{{name}}: atskaņošana nesen pārtrūka, kamēr šī skaļruņa Wi-Fi signāls bija vājš. Vājš signāls var izraisīt pārtraukumus. Parasti palīdz novietot skaļruni tuvāk maršrutētājam vai atkārtotājam (vai otrādi).",
   "speaker.faultBatteryTitle": "{{name}}: pārbaudiet akumulatoru.",
   "speaker.faultBatteryText": "Akumulators neatbild. Portable skaļrunim tas parasti nozīmē, ka akumulators ir nolietojies, un skaļrunis tad var klusēt, lai gan displejs darbojas. Izmēģiniet Bluetooth no sava tālruņa: ja arī tad ir klusums, akumulators jānomaina.",
+  "speaker.faultGroupAudioTitle": "{{name}} atkārtoti zaudē grupas skaņu.",
+  "speaker.faultGroupAudioText": "Mūzika tam nonāk no grupas galvenā skaļruņa pa jūsu tīklu, un šis ceļš atkārtoti pārtrūkst. Tas bieži notiek, ja abi skaļruņi ir savienoti ar dažādiem Wi-Fi piekļuves punktiem (mesh vai atkārtotājs): savienojiet tos ar vienu un to pašu.",
   "speaker.badNameBanner": "{{name}}: skaļruņa nosaukumā ir rakstzīme, ar ko tā programmaparatūra netiek galā, tāpēc Spotify un mūzikas bibliotēka tajā nevar atskaņot.",
   "speaker.badNameHint": "Skaļruņa pārdēvēšana un restartēšana to novērš. Poga izdara abus.",
   "speaker.badNameFixBtn": "Labot nosaukumu un restartēt",
