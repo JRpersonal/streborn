@@ -5,7 +5,10 @@
 //
 // The fleet: three signal levels, a cable, a stereo pair whose halves differ
 // (its row shows the weaker one), an offline speaker that still has an old
-// reading (shows nothing) and a Bose original without a reading.
+// reading (shows nothing), a Bose original without a reading, and a
+// SoundTouch 30 reached on :17008: a coprocessor speaker, whose /networkInfo
+// shows its Wi-Fi chip as a cable, with the class the app read from the
+// firmware's /netStats (desktop-app/wifisignal.go). It shows arcs, not a plug.
 //
 //   E2E_PORT=4187 npx playwright test specs/desktop-wifi-signal.spec.mjs --project=desktop
 
@@ -26,7 +29,7 @@ const PAIR = {
 };
 const wifi = (wifiSignal) => ({ wifiSignal, wifiLink: 'wifi' });
 const SCENARIO = {
-  boxes: ['livingRoom', 'bedroom', 'dining', 'hall', 'terraceLeft', 'terraceRight', 'office', 'kitchen'],
+  boxes: ['livingRoom', 'bedroom', 'dining', 'hall', 'terraceLeft', 'terraceRight', 'office', 'kitchen', 'oldAgent'],
   current: 'livingRoom',
   playing: { livingRoom: 'PLAY_STATE', bedroom: 'STANDBY' },
   zones: { terraceLeft: PAIR, terraceRight: PAIR },
@@ -39,6 +42,8 @@ const SCENARIO = {
     terraceRight: wifi('POOR_SIGNAL'),
     // Offline: its last reading is not what it has now.
     office: wifi('EXCELLENT_SIGNAL'),
+    // A coprocessor SoundTouch 30 on :17008, current agent: Wi-Fi from /netStats.
+    oldAgent: { ...wifi('GOOD_SIGNAL'), model: 'SoundTouch 30', port: 17008, version: 'v1.0.19', build: '2026-10-23' },
   },
 };
 
@@ -48,6 +53,7 @@ const EXPECT = [
   [ROSTER.bedroom, '2', 2, en('wifi.medium'), `${en('wifi.medium')}\n${en('wifi.reports', { word: en('signal.good') })}`],
   [ROSTER.dining, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.reports', { word: en('signal.marginal') })}`],
   [ROSTER.hall, 'wired', 0, en('wifi.wired'), en('wifi.wired')],
+  [ROSTER.oldAgent, '2', 2, en('wifi.medium'), `${en('wifi.medium')}\n${en('wifi.reports', { word: en('signal.good') })}`],
   // The pair's row is its master's; it shows the weaker half and says so.
   [ROSTER.terraceLeft, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.reports', { word: en('signal.poor') })}\n${en('wifi.pairWeakest')}`],
 ];

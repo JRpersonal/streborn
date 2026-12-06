@@ -6,8 +6,11 @@
 // The reading is the speaker's own: its firmware's signal class from :8090
 // /networkInfo, which the app reads next to the speaker refresh it already
 // runs, at most every five minutes per speaker (desktop-app/wifisignal.go,
-// box.wifiSignal and box.wifiLink). The firmware reports a class, not dBm,
-// so the arcs follow its words:
+// box.wifiSignal and box.wifiLink). A coprocessor speaker (scm SoundTouch 20,
+// SoundTouch 30, Portable) shows its Wi-Fi chip there as a cable, so for it
+// the same read asks the firmware's /netStats, which says Wi-Fi or cable and
+// carries the class. The firmware reports a class, not dBm, so the arcs
+// follow its words:
 //
 //   EXCELLENT_SIGNAL  three arcs, "strong"
 //   GOOD_SIGNAL       two arcs,   "medium"

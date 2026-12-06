@@ -5,7 +5,9 @@
 // when a cable is in. A coprocessor speaker (scm ST20, ST30, Portable) lists
 // only an ETHERNET_INTERFACE: its Wi-Fi chip is presented as eth0, so
 // "Ethernet connected" there means Wi-Fi OR a cable, and the scm ST20 does not
-// even name the network.
+// even name the network. The agent asks the firmware's /netStats for that
+// shape and passes on what it says: link 'wifi' or 'wired', and for Wi-Fi the
+// live signal class and the network name.
 //
 // The rule: a network name is only shown as the one the speaker is on when the
 // speaker (or the agent's live wpa read) said so. The agent used to fill the
@@ -43,7 +45,10 @@ export function networkView(net) {
     strSSID: conn.strSSID || '',
     coprocessor: conn.type !== 'WIFI_INTERFACE' && !hasRealWifiIface,
   };
-  if (conn.type !== 'WIFI_INTERFACE' && hasRealWifiIface) {
+  // A real cable: a radio listed beside the connected eth0, or, on a
+  // coprocessor speaker, the agent's reading of the firmware's /netStats
+  // (link 'wired'; 'wifi' there comes with the live signal and name instead).
+  if (conn.type !== 'WIFI_INTERFACE' && (hasRealWifiIface || conn.link === 'wired')) {
     return { ...base, kind: 'wired', ssid: '', signal: '', strSSID: '' };
   }
   if (base.ssid) return { ...base, kind: 'wifi' };

@@ -227,6 +227,14 @@ func (s *Server) handleBoxSettings(w http.ResponseWriter, r *http.Request) {
 			live = &st
 		}
 	}
+	// A coprocessor speaker shows only eth0, which is its Wi-Fi chip or a
+	// cable; /netStats says which, and carries the live signal. One short read,
+	// only on that shape and only when the settings are asked for.
+	if coprocessorShape(settings.Network.Interfaces) {
+		if d, err := s.readNetStats(ctx); err == nil {
+			annotateFromNetStats(settings.Network.Interfaces, d)
+		}
+	}
 	gabbo := ""
 	if s.wifiSignalFn != nil {
 		gabbo = s.wifiSignalFn()
