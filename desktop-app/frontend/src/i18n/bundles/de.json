@@ -1021,6 +1021,7 @@
   "settingsView.langCurrent": "Aktuell",
   "settingsView.langHelp": "Erscheint auf dem Display und in den Sprachansagen des Lautsprechers.",
   "settingsView.langSavedToast": "Sprache auf {{v}} gesetzt.",
+  "settingsView.langNotKept": "{{name}} hat sich sofort wieder auf {{v}} gestellt. Manche Lautsprecher, etwa die Wave SoundTouch, behalten ihre eigene Sprache und übergehen diese Einstellung.",
   "settingsView.langUnknown": "unbekannt",
   "settingsView.langNoValue": "nicht gesetzt",
   "settingsView.langUnreachable": "noch nicht gemeldet",

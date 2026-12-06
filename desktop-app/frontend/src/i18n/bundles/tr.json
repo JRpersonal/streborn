@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "Şu anda ayarlı",
   "settingsView.langHelp": "Hoparlörün ekranında ve sesli bildirimlerinde kullanılır.",
   "settingsView.langSavedToast": "Dil {{v}} olarak ayarlandı.",
+  "settingsView.langNotKept": "{{name}} hemen yeniden {{v}} diline döndü. Wave SoundTouch gibi bazı hoparlörler kendi dillerini korur ve bu ayarı yok sayar.",
   "settingsView.langUnknown": "bilinmiyor",
   "settingsView.langNoValue": "ayarlı değil",
   "settingsView.langUnreachable": "henüz bildirilmedi",

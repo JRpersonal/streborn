@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "Actuellement réglée",
   "settingsView.langHelp": "Affichée sur l'écran de l'enceinte et dans ses annonces vocales.",
   "settingsView.langSavedToast": "Langue réglée sur {{v}}.",
+  "settingsView.langNotKept": "{{name}} a aussitôt repris {{v}}. Certaines enceintes, comme la Wave SoundTouch, gardent leur propre langue et ignorent ce réglage.",
   "settingsView.langUnknown": "inconnue",
   "settingsView.langNoValue": "non réglée",
   "settingsView.langUnreachable": "pas encore communiqué",

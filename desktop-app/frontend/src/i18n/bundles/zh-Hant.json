@@ -1021,6 +1021,7 @@
   "settingsView.langCurrent": "目前設定",
   "settingsView.langHelp": "用於喇叭的螢幕顯示與語音提示。",
   "settingsView.langSavedToast": "語言已設為 {{v}}。",
+  "settingsView.langNotKept": "{{name}} 立即自行改回 {{v}}。部分喇叭（例如 Wave SoundTouch）會保留自己的語言並忽略此設定。",
   "settingsView.langUnknown": "未知",
   "settingsView.langNoValue": "未設定",
   "settingsView.langUnreachable": "尚未回報",

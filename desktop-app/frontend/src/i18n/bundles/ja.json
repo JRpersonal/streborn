@@ -969,6 +969,7 @@
   "settingsView.langCurrent": "現在の設定",
   "settingsView.langHelp": "スピーカーの画面表示と音声案内に使われます。",
   "settingsView.langSavedToast": "言語を {{v}} に設定しました。",
+  "settingsView.langNotKept": "{{name}} はすぐに {{v}} に戻りました。Wave SoundTouch など一部のスピーカーは独自の言語を保持し、この設定を無視します。",
   "settingsView.langUnknown": "不明",
   "settingsView.langNoValue": "未設定",
   "settingsView.langUnreachable": "まだ報告されていません",

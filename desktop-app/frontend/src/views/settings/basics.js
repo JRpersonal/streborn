@@ -31,7 +31,8 @@ import {
   readBoxBalanceInfo,
   writeBoxBalance,
 } from '../../api.js';
-import { deps, withButtonPending, wireCombobox, formatRel, reportError, reportDone } from './shared.js';
+import { deps, withButtonPending, wireCombobox, formatRel, reportError, reportDone, reportWarn, settingsBoxLabel } from './shared.js';
+import { saveBoxLanguage } from '../../boxlanguage.js';
 import { sanitizeSpeakerName } from '../../speakername.js';
 
 // uidSuffixFor returns the last 4 characters of the device ID as a
@@ -219,7 +220,25 @@ export function wireBasicsSections(ctx) {
     langSave.onclick = () => withButtonPending(langSave, async () => {
       const v = langSel.value;
       try {
-        await SetBoxLanguage(boseHost, parseInt(v, 10) || 0);
+        // The speaker is asked once afterwards whether it kept the value: a
+        // Wave SoundTouch sets itself straight back to English, and a success
+        // toast over that was what made its language look random (see
+        // boxlanguage.js).
+        const res = await saveBoxLanguage({
+          host: boseHost,
+          value: parseInt(v, 10) || 0,
+          set: SetBoxLanguage,
+          get: GetBoxLanguage,
+        });
+        if (res.verdict === 'reverted') {
+          langCurrent.textContent = boseLangLabel(res.reported);
+          langSel.value = res.reported;
+          reportWarn(langSave, t('settingsView.langNotKept', {
+            name: settingsBoxLabel(box),
+            v: boseLangLabel(res.reported),
+          }));
+          return;
+        }
         reportDone(langSave, t('settingsView.langSavedToast', { v: boseLangLabel(v) }));
         langCurrent.textContent = boseLangLabel(v);
       } catch (e) { reportError(langSave, e); }

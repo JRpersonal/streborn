@@ -1021,6 +1021,7 @@
   "settingsView.langCurrent": "Impostata ora",
   "settingsView.langHelp": "Mostrata sul display dell'altoparlante e nei suoi messaggi vocali.",
   "settingsView.langSavedToast": "Lingua impostata su {{v}}.",
+  "settingsView.langNotKept": "{{name}} è tornato subito a {{v}}. Alcuni altoparlanti, come il Wave SoundTouch, mantengono la propria lingua e ignorano questa impostazione.",
   "settingsView.langUnknown": "sconosciuta",
   "settingsView.langNoValue": "non impostata",
   "settingsView.langUnreachable": "non ancora riportata",
