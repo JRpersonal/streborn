@@ -96,7 +96,7 @@ export function shellMarkup() {
     <div class="ui2-player-transport"></div>
     <div class="ui2-player-side">
       <div class="ui2-player-more u-pop-anchor">
-        <button type="button" class="u-btn u-btn--secondary" id="ui2MoreBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="ui2MorePop">${escapeHtml(t('ui2.player.more'))}</button>
+        <button type="button" class="u-btn u-btn--icon ui2-more-btn" id="ui2MoreBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="ui2MorePop" aria-label="${escapeAttr(t('ui2.player.more'))}" title="${escapeAttr(t('ui2.player.more'))}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
         <div class="u-popover ui2-player-pop" id="ui2MorePop" role="dialog" aria-labelledby="ui2MoreTitle" hidden>
           ${popHead('ui2MoreTitle', 'ui2.player.more')}
           <div class="ui2-more-body" id="ui2MoreBody"></div>
