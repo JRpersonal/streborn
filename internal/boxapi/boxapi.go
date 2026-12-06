@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/JRpersonal/streborn/netstats"
 	"github.com/JRpersonal/streborn/speakername"
 )
 
@@ -157,6 +158,11 @@ type NetworkInterface struct {
 	// on, which the scm chassis never reports.
 	SSIDSource string `json:"ssidSource,omitempty"`
 	STRSSID    string `json:"strSSID,omitempty"`
+	// Link is how a coprocessor speaker's eth0 is really connected, from the
+	// firmware's /netStats: "wifi" (the Wi-Fi chip presented as eth0) or
+	// "wired" (a cable). Empty when unknown, and on every other interface.
+	// Filled by the agent, never by the box's /networkInfo.
+	Link string `json:"link,omitempty"`
 }
 
 // Source is an entry from /sources (Spotify, AirPlay etc).
@@ -347,6 +353,17 @@ func (c *Client) GetNetwork(ctx context.Context) (Network, error) {
 		})
 	}
 	return net, nil
+}
+
+// GetNetStats reads /netStats, the firmware's per-interface link kind and
+// signal word. It is the only live Wi-Fi signal a coprocessor speaker (scm
+// ST20, ST30, Portable) reports; see package netstats.
+func (c *Client) GetNetStats(ctx context.Context) (netstats.Doc, error) {
+	var d netstats.Doc
+	if err := c.getXML(ctx, "/netStats", &d); err != nil {
+		return netstats.Doc{}, err
+	}
+	return d, nil
 }
 
 // GetSetupStatus reads /setup. On a box in factory state this

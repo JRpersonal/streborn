@@ -35,6 +35,16 @@ describe('networkView', () => {
     expect(v.coprocessor).toBe(true);
   });
 
+  it('says cable on a coprocessor speaker whose firmware reports a wired link (/netStats)', () => {
+    const v = networkView({ interfaces: [eth({ link: 'wired', strSSID: 'OldNet' })] });
+    expect(v).toMatchObject({ kind: 'wired', ssid: '', signal: '', strSSID: '', coprocessor: true });
+  });
+
+  it('shows the live name and signal the agent read from /netStats on a coprocessor speaker', () => {
+    const v = networkView({ interfaces: [eth({ link: 'wifi', ssid: 'HomeNet', ssidSource: 'box', signal: 'GOOD_SIGNAL' })] });
+    expect(v).toMatchObject({ kind: 'wifi', ssid: 'HomeNet', signal: 'GOOD_SIGNAL', coprocessor: true });
+  });
+
   it('says cable on a speaker that also has a Wi-Fi radio (#641)', () => {
     const v = networkView({
       interfaces: [
