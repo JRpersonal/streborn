@@ -2,6 +2,7 @@ package spotify
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -83,8 +84,8 @@ func TestEnsureSessionRestartsOnlyAnEngineThatIsNotFresh(t *testing.T) {
 			m.mu.Unlock()
 			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 			defer cancel()
-			if m.ensureSessionSince(ctx, now) {
-				t.Fatal("no engine is listening, yet a session was reported")
+			if err := m.ensureSessionSince(ctx, now); !errors.Is(err, ErrSpotifyNotReachable) {
+				t.Fatalf("ensureSessionSince = %v, want ErrSpotifyNotReachable (a login, but no engine listening)", err)
 			}
 			if got := restarts.Load(); got != tc.wantRestarts {
 				t.Fatalf("restarts = %d, want %d", got, tc.wantRestarts)

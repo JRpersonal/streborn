@@ -328,6 +328,36 @@ func TestRecallStandDown(t *testing.T) {
 	}
 }
 
+// TestSessionlessStandDown: a Spotify recall that gives up without a session
+// must not stop the speaker under an app or Home Assistant press that has
+// already arrived, even before that press has moved the recall generation
+// (#2300: the give-up stopped the speaker 100 ms after the next press came in).
+func TestSessionlessStandDown(t *testing.T) {
+	h := &presetWsHandler{}
+	seq := h.pressSeq.Add(1)
+	pressAt := time.Now()
+	if h.sessionlessStandDown(seq, 0, pressAt) {
+		t.Fatal("a recall with nothing newer must be free to stop the speaker")
+	}
+	var asked time.Time
+	h.slotPressSinceFn = func(since time.Time) bool { asked = since; return false }
+	if h.sessionlessStandDown(seq, 0, pressAt) {
+		t.Fatal("no app press arrived, yet the recall stood down")
+	}
+	if !asked.Equal(pressAt) {
+		t.Fatalf("asked about app presses since %v, want the hardware press %v", asked, pressAt)
+	}
+	h.slotPressSinceFn = func(time.Time) bool { return true }
+	if !h.sessionlessStandDown(seq, 0, pressAt) {
+		t.Fatal("an app press that arrived after this one must stand the give-up down")
+	}
+	h.slotPressSinceFn = nil
+	h.pressSeq.Add(1)
+	if !h.sessionlessStandDown(seq, 0, pressAt) {
+		t.Fatal("a newer hardware press must stand the give-up down")
+	}
+}
+
 // TestWakeSkipsWhenAbortSignalled: the wake helper consults the caller's abort
 // predicate so a stand-down that arrives after the caller decided to wake
 // still keeps the box off (#197 check-then-act).

@@ -1378,6 +1378,9 @@ func (a *agent) buildBoxLink() error {
 		// (hardware or app) bumps the shared recall generation, mirroring the
 		// soft path's verifyRecall guard ("pressed 2, got 1").
 		recallGenFn: webuiSrv.RecallGeneration,
+		// An app press that has arrived but not yet moved the generation
+		// still keeps a failed Spotify recall from stopping the speaker.
+		slotPressSinceFn: webuiSrv.SlotPressSince,
 		// Wedge detection (power-cycle hint) fed from the hardware path too.
 		noteRecallExhausted: webuiSrv.NoteRecallExhausted,
 		// A key that cannot play says why on the speaker display (display

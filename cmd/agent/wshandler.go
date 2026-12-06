@@ -213,6 +213,10 @@ type presetWsHandler struct {
 	// (verifyRecall's recallGen) all along. Wired to webui.RecallGeneration.
 	// nil-safe.
 	recallGenFn func() uint64
+	// slotPressSinceFn reports whether an app recall (POST /api/play/<slot>,
+	// Home Assistant, an alarm) arrived after a given moment, before it has
+	// moved the recall generation. Wired to webui.SlotPressSince. nil-safe.
+	slotPressSinceFn func(time.Time) bool
 	// pressSeq orders the hardware presses themselves. It is bumped on the
 	// gabbo read loop (strictly in press order) before the slow recall work is
 	// handed to a goroutine, so a stale recall goroutine can recognise that a
@@ -528,6 +532,18 @@ func (h *presetWsHandler) triggerPairAsync(timeout time.Duration) {
 // meant to recover the box's own give-up (#197).
 func (h *presetWsHandler) recallStandDown(seq, gen uint64, pressAt time.Time) bool {
 	return h.superseded(seq, gen) || h.poweredOffSince(pressAt) || h.userStoppedSince(pressAt)
+}
+
+// sessionlessStandDown is recallStandDown for a Spotify recall about to give
+// up without a session: an app or Home Assistant press that has arrived since
+// this one counts as newer too, before it has bumped the recall generation
+// (#2300: the give-up stopped the speaker 100 ms after the next press came
+// in).
+func (h *presetWsHandler) sessionlessStandDown(seq, gen uint64, pressAt time.Time) bool {
+	if h.recallStandDown(seq, gen, pressAt) {
+		return true
+	}
+	return h.slotPressSinceFn != nil && h.slotPressSinceFn(pressAt)
 }
 
 // sysPowerToggle sends one `sys power` toggle over the TAP CLI (the stuck-
@@ -1721,19 +1737,42 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	}
 	// Load the playlist (audio): a default preset resumes where the user left off
 	// (shuffle off, in-order); a shuffle preset starts on a fresh random track.
-	if err := h.spotify.PlayAccount(playCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat}); err != nil {
-		if errors.Is(err, spotify.ErrNoSpotifySession) {
-			// No login the engine can use (never picked, or Spotify refused the
-			// saved one): a retry only re-points the speaker at a stream that
+	err := h.spotify.PlayAccount(playCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
+	if errors.Is(err, spotify.ErrSpotifyNotReachable) && !h.sessionlessStandDown(seq, gen, pressAt) {
+		// A login is there, Spotify was not reachable yet (a network still
+		// settling after a boot, an engine slow to log in). One more go,
+		// with a budget of its own, usually finds it up (#2300: the engine
+		// logged in six seconds after the press gave up).
+		h.logger.Warn("spotify recall: Spotify is not reachable yet although the speaker has a login, trying once more", "slot", slot)
+		retryCtx, retryCancel := context.WithTimeout(ctx, 25*time.Second)
+		err = h.spotify.PlayAccount(retryCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
+		retryCancel()
+	}
+	if err != nil {
+		if notReachable := errors.Is(err, spotify.ErrSpotifyNotReachable); notReachable || errors.Is(err, spotify.ErrNoSpotifySession) {
+			// No session: a retry only re-points the speaker at a stream that
 			// never carries audio until it gives up on "no source". Stop it and
-			// end the recall; the next press meets the CanRecall gate above.
-			h.logger.Warn("spotify recall: the speaker has no Spotify login it can use, stopping instead of retrying; pick this speaker in the Spotify app once", "slot", slot)
+			// end the recall, unless a newer press or play owns the speaker by
+			// now. Without a login the next press meets the CanRecall gate
+			// above; with one that could not reach Spotify, the next press
+			// simply tries again.
+			if h.sessionlessStandDown(seq, gen, pressAt) {
+				h.logger.Info("spotify recall: no Spotify session, and a newer action already took over; leaving the speaker alone", "slot", slot, "notReachable", notReachable)
+				return
+			}
+			msg := webui.DisplayMsgSpotifyLogin
+			if notReachable {
+				msg = webui.DisplayMsgSpotifyUnreachable
+				h.logger.Warn("spotify recall: Spotify is not reachable yet although the speaker has a login, stopping instead of retrying further; press the key again in a moment", "slot", slot)
+			} else {
+				h.logger.Warn("spotify recall: the speaker has no Spotify login it can use, stopping instead of retrying; pick this speaker in the Spotify app once", "slot", slot)
+			}
 			stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			if serr := h.renderer.Stop(stopCtx); serr != nil {
 				h.logger.Warn("spotify recall: stopping the speaker after the failed recall did not work", "slot", slot, "err", serr)
 			}
 			cancel()
-			h.displayMessage(webui.DisplayMsgSpotifyLogin)
+			h.displayMessage(msg)
 			return
 		}
 		h.logger.Warn("spotify play (initial) failed, will verify+retry", "slot", slot, "err", err)

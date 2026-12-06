@@ -839,6 +839,13 @@ type Server struct {
 	lastUserStopMu sync.Mutex
 	lastUserStop   time.Time
 
+	// slotPressAt is when a preset recall last ARRIVED at playSlot (monotonic),
+	// before its gate checks and its wake. The recall generation only moves
+	// once a press has pushed its stream, a second or more later, so a recall
+	// giving up in that gap took the newer press for nothing newer and
+	// stopped the speaker under it (#2300). See spotifynosession.go.
+	slotPressAt atomic.Pointer[time.Time]
+
 	// lastExplicitStop is the narrower signal: a stop or pause that came in as a
 	// REQUEST (the app, the phone remote, a webhook), never the box's own
 	// STOP_STATE. The two must be told apart, because a speaker that collapses
