@@ -207,10 +207,12 @@ test.describe('UI 2.0 sidebar speaker list', () => {
       window.__strMock.state.playing['192.0.2.52'] = 'PLAY_STATE';
     });
     await runFor(page, 30_000);
-    // Repaint proof: the rows are new nodes.
-    expect(await page.evaluate(() => [...document.querySelectorAll('#ui2SpkLists .ui2-spk-row')].some((el) => el.__old))).toBe(false);
+    // Repaint proof: Bedroom's row now shows that it plays. The list is
+    // patched in place (shell2/morph.js), so the row and its pick stay the
+    // same nodes, and the keyboard never left them.
+    await expect(pick.locator('.ui2-spk-playing')).toHaveCount(1);
     const f = await focusedInfo(page);
-    expect(f).toMatchObject({ host: BEDROOM, old: false });
+    expect(f).toMatchObject({ host: BEDROOM, old: true });
     expect(f.cls).toContain('ui2-spk-pick');
     await expect(pick).toBeFocused();
   });

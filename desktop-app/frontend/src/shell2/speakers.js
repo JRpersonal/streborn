@@ -342,11 +342,18 @@ export function sidebarModel(boxes, ctx = {}) {
 // now reporting `permanent`) with the same rows drew the same signature, and
 // the frame never got its "Fixed group" line (Jens, 2026-12-06). extra holds
 // what the caller draws beside the list (the player's Levels, a busy search).
+//
+// And nothing the list does not show: a closed join review is not drawn, but
+// its words name what the speakers play, so every new song on the radio
+// changed the signature and redrew the whole list. Each redraw took away the
+// tooltip the pointer rested on, and the Wi-Fi symbol's showed only now and
+// then (Jens, 2026-12-06). A closed review counts only as being there (the
+// "+" says it opens one).
 export function sidebarSignature(model, extra = {}) {
   const m = model || {};
   return JSON.stringify({
-    pinned: m.pinned || [],
-    others: m.others || [],
+    pinned: (m.pinned || []).map(shownRow),
+    others: (m.others || []).map(shownRow),
     head: m.headingKey || '',
     grouped: !!m.grouped,
     size: m.groupSize || 0,
@@ -360,6 +367,13 @@ export function sidebarSignature(model, extra = {}) {
     search: m.search || null,
     ...extra,
   });
+}
+
+// shownRow is a row as far as rowHTML draws it: a review's words only while
+// the review is open.
+function shownRow(row) {
+  if (!row || !row.review || row.reviewOpen) return row;
+  return { ...row, review: true };
 }
 
 // pairIconShown reports whether a row draws the stereo pair's two halves left

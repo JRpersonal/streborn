@@ -10,12 +10,16 @@
 // SoundTouch 30, Portable) shows its Wi-Fi chip there as a cable, so for it
 // the same read asks the firmware's /netStats, which says Wi-Fi or cable and
 // carries the class. The firmware reports a class, not dBm, so the arcs
-// follow its words:
+// and the words follow its own scale:
 //
-//   EXCELLENT_SIGNAL  three arcs, "strong"
-//   GOOD_SIGNAL       two arcs,   "medium"
+//   EXCELLENT_SIGNAL  three arcs, "excellent"
+//   GOOD_SIGNAL       two arcs,   "good"
 //   MARGINAL_SIGNAL   one arc,    "weak"
 //   POOR_SIGNAL       one arc,    "weak"
+//
+// One scale, one word: the tooltip used to say our level ("medium") and on a
+// second line the speaker's own word for the same reading ("Good"), and two
+// words for one reading read as two different things (Jens, 2026-12-06).
 //
 // One arc is exactly where the update pre-flight warns (update/preflight.js
 // weakWifiSignal: MARGINAL or POOR), so the list and the warning never
@@ -38,16 +42,9 @@ const LEVELS = Object.freeze({
   POOR_SIGNAL: 1,
 });
 
-// The firmware's own word for its class, for the tooltip (the settings
-// screen's keys, so both say the same).
-const WORD_KEYS = Object.freeze({
-  EXCELLENT_SIGNAL: 'signal.excellent',
-  GOOD_SIGNAL: 'signal.good',
-  MARGINAL_SIGNAL: 'signal.marginal',
-  POOR_SIGNAL: 'signal.poor',
-});
-
-const LEVEL_KEYS = Object.freeze({ 3: 'wifi.strong', 2: 'wifi.medium', 1: 'wifi.weak' });
+// The words of each level: the speaker's own scale (the settings screen's
+// Excellent and Good), with its two lowest classes as one "weak".
+const LEVEL_KEYS = Object.freeze({ 3: 'wifi.excellent', 2: 'wifi.good', 1: 'wifi.weak' });
 
 // wifiLevel maps a signal class to 0..3 arcs; 0 is "draw nothing".
 export function wifiLevel(signal) {
@@ -79,7 +76,7 @@ export function wifiOfMany(boxes) {
   return null;
 }
 
-// wifiWords is the short text alternative: "Wi-Fi signal: strong", or
+// wifiWords is the short text alternative: "Wi-Fi signal: good", or
 // "Connected by network cable".
 export function wifiWords(w) {
   if (!w) return '';
@@ -87,15 +84,12 @@ export function wifiWords(w) {
   return LEVEL_KEYS[w.level] ? t(LEVEL_KEYS[w.level]) : '';
 }
 
-// wifiTitle is the tooltip: the same words, then what the speaker itself
-// reports, and for a pair that the row shows the weaker of its two speakers.
+// wifiTitle is the tooltip: the same words on one line, and for a pair that
+// the row shows the weaker of its two speakers.
 export function wifiTitle(w) {
   const words = wifiWords(w);
-  if (!words || w.kind !== 'wifi') return words;
-  const lines = [words];
-  if (WORD_KEYS[w.signal]) lines.push(t('wifi.reports', { word: t(WORD_KEYS[w.signal]) }));
-  if (w.weakest) lines.push(t('wifi.pairWeakest'));
-  return lines.join('\n');
+  if (!words || w.kind !== 'wifi' || !w.weakest) return words;
+  return `${words}\n${t('wifi.pairWeakest')}`;
 }
 
 // The drawing, on a 20 x 16 grid: a dot and three quarter-circle arcs around

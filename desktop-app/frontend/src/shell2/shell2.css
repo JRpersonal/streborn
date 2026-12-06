@@ -675,7 +675,12 @@ html.ui2 .ui2-spk-pick {
   gap: 2px var(--u-space-2);
   min-width: 0;
   min-height: var(--u-target);
-  padding: 2px var(--u-space-2) 2px var(--u-space-4);
+  /* The name gets every pixel the row can spare (Jens, 2026-12-06:
+     "Wohnzimmer" broke before its last letter, short of 2 px): 12 px before
+     the drawing still clears the selected row's 4 px accent bar, and 4 px
+     after the Wi-Fi symbol is enough, since the symbol brings its own space
+     before it. */
+  padding: 2px var(--u-space-1) 2px var(--u-space-3);
   border: 0;
   border-radius: var(--u-radius);
   background: transparent;

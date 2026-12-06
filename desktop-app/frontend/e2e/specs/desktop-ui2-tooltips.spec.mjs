@@ -92,7 +92,7 @@ test.describe('UI 2.0 sidebar', () => {
     // The Wi-Fi symbol beside the name keeps its own words (#2305).
     await expect(pick(page, LR).locator('.ui2-spk-text')).toHaveAttribute('title', LR.friendlyName);
     await expect(pick(page, LR).locator('.ui2-spk-wifi'))
-      .toHaveAttribute('title', `${en('wifi.strong')}\n${en('wifi.reports', { word: en('signal.excellent') })}`);
+      .toHaveAttribute('title', en('wifi.excellent'));
     const side = page.locator('#ui2SpkLists');
     await shot(page, side, long, 'ui2-tooltip-sidebar-name');
     await shot(page, side, chip, 'ui2-tooltip-sidebar-update');

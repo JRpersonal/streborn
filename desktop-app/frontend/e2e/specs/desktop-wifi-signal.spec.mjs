@@ -13,7 +13,7 @@
 //   E2E_PORT=4187 npx playwright test specs/desktop-wifi-signal.spec.mjs --project=desktop
 
 import { test, expect } from '../fixtures.mjs';
-import { settle } from '../helpers/clock.mjs';
+import { runFor, settle } from '../helpers/clock.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
 import { en } from '../helpers/i18n.mjs';
 
@@ -49,13 +49,13 @@ const SCENARIO = {
 
 // What each row is expected to show: data-wifi, filled arcs, words.
 const EXPECT = [
-  [ROSTER.livingRoom, '3', 3, en('wifi.strong'), `${en('wifi.strong')}\n${en('wifi.reports', { word: en('signal.excellent') })}`],
-  [ROSTER.bedroom, '2', 2, en('wifi.medium'), `${en('wifi.medium')}\n${en('wifi.reports', { word: en('signal.good') })}`],
-  [ROSTER.dining, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.reports', { word: en('signal.marginal') })}`],
+  [ROSTER.livingRoom, '3', 3, en('wifi.excellent'), en('wifi.excellent')],
+  [ROSTER.bedroom, '2', 2, en('wifi.good'), en('wifi.good')],
+  [ROSTER.dining, '1', 1, en('wifi.weak'), en('wifi.weak')],
   [ROSTER.hall, 'wired', 0, en('wifi.wired'), en('wifi.wired')],
-  [ROSTER.oldAgent, '2', 2, en('wifi.medium'), `${en('wifi.medium')}\n${en('wifi.reports', { word: en('signal.good') })}`],
+  [ROSTER.oldAgent, '2', 2, en('wifi.good'), en('wifi.good')],
   // The pair's row is its master's; it shows the weaker half and says so.
-  [ROSTER.terraceLeft, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.reports', { word: en('signal.poor') })}\n${en('wifi.pairWeakest')}`],
+  [ROSTER.terraceLeft, '1', 1, en('wifi.weak'), `${en('wifi.weak')}\n${en('wifi.pairWeakest')}`],
 ];
 const NONE = [ROSTER.office, ROSTER.kitchen];
 
@@ -172,6 +172,83 @@ test.describe('UI 2.0 sidebar', () => {
       });
     });
   }
+});
+
+// The tooltip shows every time (Jens, 2026-12-06: "kommt manchmal überhaupt
+// nicht oder nur sehr random"). Two causes: the repaint signature carried the
+// words of a closed join review, which name what the speakers play, so every
+// new song redrew the list; and every redraw replaced every row, so the
+// symbol under the pointer was a new node and the browser dropped its
+// tooltip. Bedroom plays music of its own beside the speaker you control, so
+// its "+" carries such a review.
+test.describe('tooltip across the polls', () => {
+  test.use({
+    ui2: true,
+    fakeClock: true,
+    scenario: {
+      boxes: ['livingRoom', 'bedroom', 'dining', 'hall'],
+      current: 'livingRoom',
+      playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE', dining: 'STANDBY' },
+      boxPatches: { livingRoom: wifi('EXCELLENT_SIGNAL'), bedroom: wifi('GOOD_SIGNAL'), dining: wifi('MARGINAL_SIGNAL') },
+    },
+  });
+
+  const sym = (page, b) => pick(page, b).locator('.ui2-spk-wifi');
+  // A property, not an attribute: a patch puts the markup's attributes back.
+  const mark = (loc) => loc.evaluate((el) => { el.e2eKept = true; });
+  const kept = (loc) => loc.evaluate((el) => el.e2eKept === true);
+  const song = (page, host, name) => page.evaluate(([h, n]) => {
+    const it = window.__strMock.state.item;
+    it[h] = { ...(it[h] || {}), name: n, location: 'http://radio.example/stream' };
+  }, [host, name]);
+
+  test('6. the symbol stays the same node while the music changes, and its own title is the one under the pointer', async ({ app }) => {
+    const { page } = app;
+    await listShown(page);
+    await expect(sym(page, ROSTER.bedroom)).toHaveAttribute('title', en('wifi.good'));
+    await expect(pick(page, ROSTER.bedroom).locator('.ui2-spk-playing')).toHaveCount(1);
+    // The first song makes Bedroom's "+" a review (data-review): shown.
+    await song(page, ROSTER.livingRoom.host, 'Song 0');
+    await runFor(page, 6_000);
+    await expect(pick(page, ROSTER.bedroom).locator('xpath=..').locator('.ui2-spk-act[data-review="1"]')).toHaveCount(1);
+    await mark(sym(page, ROSTER.bedroom));
+    await mark(sym(page, ROSTER.dining));
+    // New songs on the speaker you control: nothing the list shows changes,
+    // so nothing in it is touched at all.
+    await page.evaluate(() => {
+      window.e2eListChanges = 0;
+      new MutationObserver((m) => { window.e2eListChanges += m.length; })
+        .observe(document.querySelector('#ui2SpkLists'), { childList: true, subtree: true, attributes: true, characterData: true });
+    });
+    for (let i = 1; i <= 4; i++) {
+      await song(page, ROSTER.livingRoom.host, `Song ${i}`);
+      await runFor(page, 6_000);
+      expect(await kept(sym(page, ROSTER.bedroom)), `after song ${i}`).toBe(true);
+    }
+    expect(await page.evaluate(() => window.e2eListChanges), 'the list was redrawn for a new song').toBe(0);
+    // Something the list does show changes on another row (Dining room starts
+    // playing): that row is patched, the others keep their nodes.
+    await page.evaluate((h) => { window.__strMock.state.playing[h] = 'PLAY_STATE'; }, ROSTER.dining.host);
+    await runFor(page, 12_000);
+    await expect(pick(page, ROSTER.dining).locator('.ui2-spk-playing')).toHaveCount(1);
+    expect(await kept(sym(page, ROSTER.bedroom))).toBe(true);
+    expect(await kept(sym(page, ROSTER.dining))).toBe(true);
+
+    // The pointer on the symbol's centre is on the symbol and nothing else
+    // with a title of its own: the browser shows the symbol's words.
+    const box = await sym(page, ROSTER.bedroom).boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    const hit = await page.evaluate(([px, py]) => {
+      const el = document.elementFromPoint(px, py);
+      const titled = el && el.closest('[title]');
+      return { isSym: !!titled && titled.classList.contains('ui2-spk-wifi'), title: titled ? titled.getAttribute('title') : '' };
+    }, [x, y]);
+    expect(hit).toEqual({ isSym: true, title: en('wifi.good') });
+    await runFor(page, 6_000);
+    expect(await kept(sym(page, ROSTER.bedroom))).toBe(true);
+  });
 });
 
 test.describe('classic layout', () => {
