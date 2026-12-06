@@ -8,9 +8,10 @@
 //   - "Keys" over the six key tiles, with the "More key actions" menu beside
 //     it, and the tiles reachable by keyboard with names that say key,
 //     speaker and station;
-//   - the search row moved over the filters, with Favorites as a list button
+//   - the search row moved over the list, with Favorites as a list button
 //     after Top list, in the current layout's order (Favorites is the search
-//     box's own favourites mode, discussion #2255);
+//     box's own favourites mode, discussion #2255), and the filter panel
+//     (filterpanel.js) right under it (#1587);
 //   - station rows whose actions name the station and the speaker, the
 //     technical data in a details panel, and a row that reports what happened
 //     to it (starting, playing, put on a key, did not play).
@@ -125,11 +126,10 @@ export function ensureUi2Radio() {
   presets.setAttribute('aria-labelledby', 'ui2KeysTitle');
   presets.setAttribute('aria-describedby', 'ui2KeysHint');
 
-  wrapFilters(search);
-
-  // The search row sits directly over Stream source and Filters, so the whole
-  // query reads in one place (#1587: next to the title it sat a screen's
-  // height away from its filters). It is the Music view's own row, moved:
+  // The search row sits directly over the list, with the filter button right
+  // of the field and the filter panel under it, so the whole query reads in
+  // one place (#1587: next to the title it sat a screen's height away from
+  // its filters). It is the Music view's own row, moved:
   // field, Search, Top list, Favorites and Pandora keep their ids, their
   // handlers and the current layout's order, so the lists that are not an
   // answer to the field sit together right of it (discussion #2255: Favorites
@@ -141,6 +141,7 @@ export function ensureUi2Radio() {
   search.parentNode.insertBefore(bar, search);
   const searchRow = search.querySelector('.search-input-row');
   if (searchRow) bar.appendChild(searchRow);
+  placeFilterPanel(bar);
   search.id = 'ui2RadioPanel';
   // Favorites is there before the first star: its empty list says how to
   // keep a station (favorites.js updateFavModeBtn keeps it so).
@@ -159,23 +160,19 @@ export function ensureUi2Radio() {
   syncUi2RadioList();
 }
 
-// wrapFilters folds the directory filters (country, language, sort, bitrate,
-// the two checkboxes) into one "Filters" disclosure, closed by default, whose
-// summary line names what is set. The selects and checkboxes are the Music
+// placeFilterPanel puts the filter panel (filterpanel.js: country, language,
+// sort, bitrate, the two checkboxes and the genres, opened from the funnel
+// button right of the field) into the bar, right under the search row, so it
+// opens where the button is (#1587). The selects and checkboxes are the Music
 // view's own, moved, so every handler and saved choice keeps working. Each
 // select's words go into a span above it (the classic colon dropped), so the
 // pairs line up as columns.
-function wrapFilters(search) {
-  const filters = search.querySelector('.search-filters');
-  if (!filters || $('ui2Filters')) return;
-  const box = document.createElement('details');
-  box.className = 'ui2-filters';
-  box.id = 'ui2Filters';
-  box.innerHTML = '<summary class="ui2-filters-head">'
-    + `<span class="ui2-filters-title">${escapeHtml(t('ui2.radio.filters'))}</span>`
-    + '<span class="ui2-filters-sum" id="ui2FiltersSum"></span></summary>';
-  filters.parentNode.insertBefore(box, filters);
-  box.appendChild(filters);
+function placeFilterPanel(bar) {
+  const panel = $('searchFilterPanel');
+  if (!panel || panel.parentNode === bar) return;
+  bar.appendChild(panel);
+  const filters = panel.querySelector('.search-filters');
+  if (!filters) return;
   filters.querySelectorAll('label').forEach((lab) => {
     if (!lab.querySelector('select')) {
       lab.classList.add('ui2-filter-check');
@@ -192,31 +189,6 @@ function wrapFilters(search) {
       lab.replaceChild(span, node);
     }
   });
-  filters.addEventListener('change', syncFilterSummary);
-  syncFilterSummary();
-}
-
-// syncFilterSummary writes the active filters into the closed disclosure's
-// line: a select that is not on its first choice ("all countries", "any")
-// and each ticked checkbox, in the words the controls show.
-export function syncFilterSummary() {
-  if (!on()) return;
-  const sum = $('ui2FiltersSum');
-  if (!sum) return;
-  const parts = [];
-  for (const id of ['searchCountry', 'searchLang', 'searchOrder', 'searchBitrate']) {
-    const el = $(id);
-    if (!el || el.selectedIndex <= 0 || !el.options[el.selectedIndex]) continue;
-    // "English (12000)": the station count is for choosing, not for the line.
-    const words = el.options[el.selectedIndex].textContent.replace(/\s*\([\d.,\s]+\)\s*$/, '').trim();
-    if (words) parts.push(words);
-  }
-  for (const id of ['searchOnlyOK', 'searchOnlyBose']) {
-    const el = $(id);
-    const lab = el && el.closest('label');
-    if (el && el.checked && lab) parts.push(lab.textContent.trim());
-  }
-  sum.textContent = parts.join(' · ');
 }
 
 // syncUi2Keys heads the key tiles and makes the tiles work from the keyboard:
@@ -466,16 +438,14 @@ export function transferReport() {
 
 // syncUi2RadioList tells the panel which kind of list it shows (tabFor:
 // 'favorites' or 'discover', in data-ui2-tab), so it hides what only a
-// directory list has (stream source, filters, genres, load more). Called from
-// renderSearchResults.
+// directory list has (stream source, add a station, load more; the filter
+// panel closes on its own, filterpanel.js). Called from renderSearchResults.
 export function syncUi2RadioList() {
   if (!on()) return;
   ensureUi2Radio();
   const panel = $('ui2RadioPanel');
   if (!panel) return;
   panel.dataset.ui2Tab = tabFor(state.searchLastMode);
-  // A saved country or language arrives with the first list.
-  syncFilterSummary();
 }
 
 // renderUi2Stations draws the station list of the preview into the results

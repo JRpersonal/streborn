@@ -2264,6 +2264,33 @@ html.a11y-light .preset.error .name { color: #991b1b; }
 }
 .search-filters label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
 .search-filters input[type=checkbox] { accent-color: var(--brand); }
+/* The filter button right of the search field and the panel it opens with
+   the filters and the genres (#1587, views/music/filterpanel.js). A set
+   filter fills the funnel and the badge counts them. */
+.search-filter-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px; }
+.search-filter-btn[aria-expanded="true"] { background: var(--c-border); }
+.search-filter-btn.is-active { border-color: var(--brand); }
+.search-filter-btn.is-active .search-filter-icon path { fill: currentColor; }
+.search-filter-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--brand-text);
+  color: var(--c-bg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.search-filter-count[hidden] { display: none; }
+.search-filter-panel { border: 1px solid var(--c-border); border-radius: 6px; padding: 8px 8px 0; margin-bottom: 8px; }
+.search-filter-panel[hidden] { display: none; }
+.search-filter-foot { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.search-filter-reset[aria-disabled="true"] { color: var(--c-muted); cursor: default; }
 .search-results { max-height: 360px; overflow-y: auto; }
 .result-row {
   display: flex;

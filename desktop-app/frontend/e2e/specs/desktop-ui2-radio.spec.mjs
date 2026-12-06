@@ -155,7 +155,7 @@ test.describe('UI 2.0 Radio', () => {
       await expect(panel).toContainText(ROCK.url);
       await expect(panel).toContainText('Station was online at the last check');
       // A repaint (a filter change) keeps it open.
-      await page.locator('#ui2Filters > summary').click();
+      await page.locator('#searchFilterBtn').click();
       await page.locator('#searchOnlyBose').uncheck();
       await expect(row(page, ROCK.name).locator('.ui2-st-details')).toBeVisible();
       await more.click();
@@ -350,7 +350,7 @@ test.describe('UI 2.0 Radio', () => {
       const bbc = STATIONS.find((s) => s.bitrate < 192);
       await openTopList(page);
       await row(page, bbc.name).locator('[data-act="fav"]').click();
-      await page.locator('#ui2Filters > summary').click();
+      await page.locator('#searchFilterBtn').click();
       await page.locator('#searchBitrate').selectOption('192');
       await expect(row(page, bbc.name)).toHaveCount(0);
       await favBtn(page).click();
@@ -363,15 +363,16 @@ test.describe('UI 2.0 Radio', () => {
       await expect(row(page, bbc.name)).toHaveCount(0);
     });
 
-    test('13. the search row reads as in the current layout: field, Search, Top list, Favorites; the keyboard goes the same way', async ({ app }) => {
+    test('13. the search row reads as in the current layout: field, filters, Search, Top list, Favorites; the keyboard goes the same way', async ({ app }) => {
       const { page } = app;
-      const ids = ['searchQ', 'searchBtn', 'topBtn', 'favModeBtn'];
+      // The filter button sits right of the field (#1587).
+      const ids = ['searchQ', 'searchFilterBtn', 'searchBtn', 'topBtn', 'favModeBtn'];
       // Left to right on screen, in this order.
       const xs = [];
       for (const id of ids) xs.push((await page.locator(`#${id}`).boundingBox()).x);
       expect([...xs].sort((a, b) => a - b)).toEqual(xs);
       // Favorites sits right of the field, no longer before it (#2255).
-      expect(xs[3]).toBeGreaterThan(xs[0]);
+      expect(xs[4]).toBeGreaterThan(xs[0]);
       // Tab walks them in the same order.
       await page.locator('#searchQ').focus();
       for (const id of ids.slice(1)) {
@@ -412,10 +413,10 @@ test.describe('UI 2.0 Radio', () => {
   test.describe('nothing disappears', () => {
     test('14. filters, transfer, refresh and the player stay reachable', async ({ app }) => {
       const { page } = app;
-      // The filters sit in their disclosure, one click away. The SiriusXM
+      // The filters and genres sit in their panel, one click away. The SiriusXM
       // fold shows only once its server is set up in Music services
       // (desktop-siriusxm-server.spec.mjs).
-      await page.locator('#ui2Filters > summary').click();
+      await page.locator('#searchFilterBtn').click();
       await expect(page.locator('#streamSourceDetails')).toBeHidden();
       for (const sel of ['#searchCountry', '#searchOnlyBose', '#genreChips', '#keyActionsBtn', '#refreshBtn', '#addStationBox', '#ui2Player #pauseBtn']) {
         await expect(page.locator(sel), sel).toBeVisible();
@@ -472,21 +473,22 @@ test.describe('UI 2.0 Radio', () => {
   });
 
   test.describe('compact head', () => {
-    test('20. the filters fold into one disclosure whose line names the active ones', async ({ app }) => {
+    test('20. the filters sit in a closed panel under the search row, opened from the button by the field', async ({ app }) => {
       const { page } = app;
-      const box = page.locator('#ui2Filters');
-      const sum = page.locator('#ui2FiltersSum');
-      await expect(box).not.toHaveAttribute('open', /.*/);
+      const btn = page.locator('#searchFilterBtn');
+      const panel = page.locator('#searchFilterPanel');
+      await expect(btn).toHaveAttribute('aria-expanded', 'false');
+      await expect(panel).toBeHidden();
       await expect(page.locator('#searchCountry')).toBeHidden();
-      await expect(box.locator('> summary')).toContainText(en('ui2.radio.filters'));
-      // The two checkboxes start ticked: the line says so in their words (the
-      // language the app picks from its own may stand in front).
-      await expect(sum).toHaveText(new RegExp(`${en('search.onlyOK')} · ${en('search.onlyBose')}$`));
-      await box.locator('> summary').click();
-      await page.locator('#searchBitrate').selectOption('192');
-      await page.locator('#searchOnlyOK').uncheck();
-      await expect(sum).toHaveText(new RegExp(`≥ 192 kbit/s · ${en('search.onlyBose')}$`));
-      await expect(sum).not.toContainText(en('search.onlyOK'));
+      await expect(page.locator('#genreChips')).toBeHidden();
+      // The panel is the bar's, right under the row (desktop-radio-filter-panel.spec.mjs
+      // checks the count, Reset and the keyboard).
+      await expect(page.locator('.ui2-radio-bar > #searchFilterPanel')).toHaveCount(1);
+      await btn.click();
+      await expect(panel).toBeVisible();
+      const rowBox = await page.locator('.ui2-radio-bar .search-input-row').boundingBox();
+      const panelBox = await panel.boundingBox();
+      expect(panelBox.y).toBeGreaterThanOrEqual(rowBox.y + rowBox.height);
       // Each select sits under its own words, without the classic colon.
       const name = page.locator('.ui2-filter-field', { has: page.locator('#searchCountry') }).locator('.ui2-filter-name');
       await expect(name).toHaveText(en('search.countryLabel'));
@@ -519,7 +521,10 @@ test.describe('current layout', () => {
     const { page } = app;
     await expect(page.locator('html')).not.toHaveClass(/ui2/);
     await expect(page.locator('#boxSelect')).toBeVisible();
-    await expect(page.locator('.ui2-keys-head, .ui2-radio-bar, .ui2-radio-title, #ui2Filters')).toHaveCount(0);
+    await expect(page.locator('.ui2-keys-head, .ui2-radio-bar, .ui2-radio-title')).toHaveCount(0);
+    // The filters sit behind the button by the field here too (#1587).
+    await expect(page.locator('#searchCountry')).toBeHidden();
+    await page.locator('#searchFilterBtn').click();
     await expect(page.locator('#searchCountry')).toBeVisible();
     await expect(page.locator('#presets .preset').first()).not.toHaveAttribute('role', /.*/);
     await expect(page.locator('#presets .preset-body').first()).not.toHaveAttribute('tabindex', /.*/);

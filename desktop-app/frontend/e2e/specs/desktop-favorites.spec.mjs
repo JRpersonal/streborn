@@ -113,6 +113,7 @@ test('a second click on the pressed list button closes its list (#1521)', async 
   // A closed list stays closed when a filter only re-renders the panel.
   await fav.click();
   await expect(page.locator('#searchResults')).toBeEmpty();
+  await page.locator('#searchFilterBtn').click();
   await page.locator('#searchOnlyBose').click();
   await expect(page.locator('#searchResults')).toBeEmpty();
 

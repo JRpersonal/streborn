@@ -9,6 +9,7 @@ import { POWER_ICON } from '../../glyphs.js';
 import { stickerButtonHTML, stickerHintHTML } from '../../stickers/dialog.js';
 import { keyActionsMenuHTML } from './keysmenu.js';
 import { streamSourcePanelMarkup } from '../streamsource.js';
+import { filterButtonHTML, filterPanelHTML } from './filterpanel.js';
 
 // ---------- Box steuern View ----------
 
@@ -76,12 +77,13 @@ export function musicViewMarkup() {
       ${streamSourcePanelMarkup()}
       <div class="search-input-row">
         <input type="text" id="searchQ" placeholder="${escapeAttr(t('search.placeholder'))}" />
+        ${filterButtonHTML()}
         <button class="btn" id="searchBtn">${escapeHtml(t('search.btn'))}</button>
         <button class="btn btn-mini" id="topBtn">${escapeHtml(t('search.topBtn'))}</button>
         <button class="btn btn-mini hidden" id="favModeBtn" title="${escapeAttr(t('search.favBtnTitle'))}">${escapeHtml(t('search.favBtn'))}</button>
         <button class="btn btn-mini hidden" id="pandoraModeBtn" title="${escapeAttr(t('pandora.btnTitle'))}">Pandora</button>
       </div>
-      <div class="search-filters">
+      ${filterPanelHTML(`<div class="search-filters">
         <label>${escapeHtml(t('search.countryLabel'))}:
           <select id="searchCountry"></select>
         </label>
@@ -105,7 +107,7 @@ export function musicViewMarkup() {
         <label><input type="checkbox" id="searchOnlyOK" checked /> ${escapeHtml(t('search.onlyOK'))}</label>
         <label><input type="checkbox" id="searchOnlyBose" checked /> ${escapeHtml(t('search.onlyBose'))}</label>
       </div>
-      <div class="genre-chips" id="genreChips"></div>
+        <div class="genre-chips" id="genreChips" role="group" aria-label="${escapeAttr(t('search.genres'))}"></div>`)}
       <div class="search-count muted small hidden" id="searchCount"></div>
       <details class="search-addhint" id="addStationBox">
         <summary>${escapeHtml(t('search.addStationCta'))}</summary>
