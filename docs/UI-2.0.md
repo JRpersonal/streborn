@@ -382,6 +382,25 @@ releases later.
   meanwhile. The classic layout has no key editor and keeps the map as it
   was (`shell2/speakers/keywebhook.js`; screenshots
   `docs/screenshots/ui2-key-webhook-{light,dark}.png`).
+- **The sleep timer in the app** (6 December 2026). Jens: next to the alarm
+  clock he expected the sleep timer too, and the app could only put it on a
+  remote key. Keys and alarms now has a Sleep timer card right under the
+  alarms (in the classic layout inside the Alarm clock group): 15, 30, 45, 60
+  or 90 minutes (the phone page's 15, 30 and 60 included), "Whole group"
+  while the speaker plays in a group, Start, and while it runs "Switches off
+  in 23 min" with Cancel timer. It says that the music fades out over the
+  last two minutes (the agent's fade, `sleepfade.go`). The player's More
+  menu has the same times under the queue and the inputs: one press starts
+  it, the pressed time and the minutes left show, Cancel timer stops it. It
+  is the agent's timer (`GET/POST /api/box/sleep`), so the phone page, the
+  key and the speaker's display show the same one. The app reads it when the
+  card is drawn, when More opens and after a press, never on a timer: the
+  answer is a deadline and the minutes are counted down in the app. An
+  agent without the timer gets "Update the speaker first" in the card and no
+  block in More (`views/settings/sleeptimer.js`, `sleeptimermodel.js`,
+  `shell2/sleepmore.js`; screenshots
+  `docs/screenshots/ui2-sleep-timer-{light,dark}.png` and
+  `ui2-sleep-timer-more-{light,dark}.png`).
 - **Finding a speaker in the sidebar** (15 November 2026). Once the list has
   more than ten rows (ten fit the default window whole), a search field
   sits above it. It narrows the other
