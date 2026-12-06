@@ -236,6 +236,22 @@ releases later.
   genre chips, "Station missing?" sits right under the search row, so the
   page fits the 1240 x 720 window of a 13" or 14" MacBook with the dock at
   the bottom.
+- **Music services shows one service at a time (2026-12-06).** Spotify
+  filled the page and many never scrolled down to Deezer, Pandora &
+  iHeartRadio and SiriusXM. A row of tabs under the title now has one tab
+  per service with its name, the Beta pill where the section has one, and a
+  word or two on where it stands ("Logged in", "Not connected", "US only"),
+  taken from the read the section makes for its heading line anyway; only
+  the chosen service's section shows (`views/mstabs.js`, in the classic
+  layout too). The view opens on the tab chosen in this session, else on the
+  first service the selected speaker uses, else the first that needs a look,
+  else Spotify (`musicservices.js defaultService`); it waits for those reads
+  and never jumps away from a panel that has the keyboard. Links that lead
+  to one service open its tab: the player's "Show in" button for Spotify, the
+  line in a speaker's settings for Pandora & iHeartRadio, the radio fold's
+  link for SiriusXM (`openMusicService`). The ARIA tabs pattern with arrow
+  keys, Home and End; the tabs wrap at the 1000 px window. Every speaker
+  name on the page is the one the sidebar shows, never "str-" and an address.
 
 ## What we add
 
