@@ -13,6 +13,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -124,7 +125,8 @@ func (a *App) refreshedManualServers() []manualServerProbe {
 // anything else can always be added via its exact URL.
 //
 //	:8200/rootDesc.xml                  MiniDLNA / ReadyMedia
-//	:9000/plugins/UPnP/MediaServer.xml  Twonky
+//	:9000/dev0/desc.xml                 Twonky (also the media server of WD My Cloud NAS)
+//	:9000/plugins/UPnP/MediaServer.xml  Logitech Media Server / Lyrion
 //	:50001/desc/device.xml              Synology Media Server
 //	:8895/rootDesc.xml                  Serviio and MiniDLNA variants
 //	:5000/DeviceDescription.xml         generic NAS media servers
@@ -134,6 +136,7 @@ var wellKnownDescriptionEndpoints = []struct {
 	path string
 }{
 	{"8200", "/rootDesc.xml"},
+	{"9000", "/dev0/desc.xml"},
 	{"9000", "/plugins/UPnP/MediaServer.xml"},
 	{"50001", "/desc/device.xml"},
 	{"8895", "/rootDesc.xml"},
@@ -226,6 +229,13 @@ func (a *App) AddMediaServerByURL(urlOrIP string) (LibraryServer, error) {
 	if idx < 0 {
 		a.logger.Info("library: manual media server probe failed",
 			"input", urlOrIP, "candidates", len(cands), "firstErr", results[0].err.Error())
+		errs := make([]error, len(results))
+		for i, r := range results {
+			errs[i] = r.err
+		}
+		if nothingAnswered(errs) {
+			return LibraryServer{}, fmt.Errorf("%s: nothing listens at %q: %w", noAnswerMarker, urlOrIP, results[0].err)
+		}
 		return LibraryServer{}, fmt.Errorf("no media server found at %q: %w", urlOrIP, results[0].err)
 	}
 	s, loc := results[idx].s, cands[idx]
@@ -289,4 +299,34 @@ func (a *App) RemoveManualMediaServer(udn string) error {
 	a.libraryMu.Unlock()
 	a.logger.Info("library: manual media server removed", "udn", udn)
 	return nil
+}
+
+// noAnswerMarker starts the error of a manual add where nothing listened at
+// any address that was tried: the server is switched off, or the address or
+// port is wrong. The Library shows its own sentence for it instead of the
+// raw "connection refused" on the first path tried, which read as if that
+// one path were the problem (mail report 2026-12-06: Twonky switched off).
+const noAnswerMarker = "STR_NO_ANSWER"
+
+// nothingAnswered reports whether every probe failed before any server
+// answered at all: refused, unreachable or timed out while dialling.
+func nothingAnswered(errs []error) bool {
+	for _, err := range errs {
+		if !isDialFailure(err) {
+			return false
+		}
+	}
+	return len(errs) > 0
+}
+
+// isDialFailure is a connection that never got as far as HTTP.
+func isDialFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "dial" {
+		return true
+	}
+	return strings.Contains(err.Error(), "dial tcp")
 }

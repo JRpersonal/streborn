@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "ネットワークに ST Reborn スピーカーが見つかりません。",
   "library.removeServerBtn": "手動で追加したこのサーバーを削除",
   "library.addServerError": "このアドレスにメディアサーバーが見つかりませんでした",
+  "library.addServerNoAnswer": "このアドレスでは何も応答しません。メディアサーバーの電源が入っているか、アドレスとポートが正しいか確認してください。",
   "library.serverNotAnswering": "応答なし",
   "library.serverNotAnsweringNote": "このサーバーは前回の検索で応答しませんでした。以前の検索で覚えていた情報からリストに表示されています。サーバーの電源が入り、ネットワークに戻れば再び閲覧できます。",
   "library.umsSummary": "Universal Media Server の曲が鳴らない?",

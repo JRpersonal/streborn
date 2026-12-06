@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "Geen ST Reborn speaker in het netwerk gevonden.",
   "library.removeServerBtn": "Deze handmatig toegevoegde server verwijderen",
   "library.addServerError": "Geen mediaserver gevonden op dit adres",
+  "library.addServerNoAnswer": "Op dit adres reageert niets. Controleer of de mediaserver aanstaat en of adres en poort kloppen.",
   "library.serverNotAnswering": "geeft geen antwoord",
   "library.serverNotAnsweringNote": "Deze server heeft bij de laatste scan niet geantwoord. Hij staat in de lijst op basis van een eerdere scan. Zodra de server aan staat en weer in het netwerk zit, werkt het doorzoeken weer.",
   "library.umsSummary": "Nummers van Universal Media Server blijven stil?",

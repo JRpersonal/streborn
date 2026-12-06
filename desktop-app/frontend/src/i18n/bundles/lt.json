@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "Tinkle nerasta nė vieno ST Reborn garsiakalbio.",
   "library.removeServerBtn": "Pašalinti šį rankiniu būdu pridėtą serverį",
   "library.addServerError": "Šiuo adresu medijos serverio nerasta",
+  "library.addServerNoAnswer": "Šiuo adresu niekas neatsako. Patikrink, ar medijos serveris įjungtas ir ar adresas bei prievadas teisingi.",
   "library.serverNotAnswering": "neatsako",
   "library.serverNotAnsweringNote": "Šis serveris per paskutinę paiešką neatsakė. Sąraše jis yra iš ankstesnės paieškos atminties. Kai serveris bus įjungtas ir vėl tinkle, naršymas vėl veiks.",
   "library.umsSummary": "Universal Media Server dainos negroja?",

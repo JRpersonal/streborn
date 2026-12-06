@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "Nie znaleziono głośnika ST Reborn w sieci.",
   "library.removeServerBtn": "Usuń ten ręcznie dodany serwer",
   "library.addServerError": "Nie znaleziono serwera multimediów pod tym adresem",
+  "library.addServerNoAnswer": "Pod tym adresem nic nie odpowiada. Sprawdź, czy serwer multimediów jest włączony oraz czy adres i port są poprawne.",
   "library.serverNotAnswering": "nie odpowiada",
   "library.serverNotAnsweringNote": "Ten serwer nie odpowiedział podczas ostatniego skanowania. Jest na liście na podstawie wcześniejszego skanowania. Przeglądanie zadziała ponownie, gdy serwer będzie włączony i wróci do sieci.",
   "library.umsSummary": "Utwory z Universal Media Server nie grają?",

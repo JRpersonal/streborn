@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"net"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -48,6 +51,24 @@ func TestManualServerCandidates(t *testing.T) {
 		}
 	})
 
+	// A user with Twonky on a WD My Cloud entered "ip:9000" and got an
+	// error: Twonky describes itself at /dev0/desc.xml, which the table
+	// did not know (the other :9000 path is Logitech Media Server's).
+	t.Run("Twonky is found from ip:9000 and from a bare IP", func(t *testing.T) {
+		const twonky = "http://192.0.2.10:9000/dev0/desc.xml"
+		for _, in := range []string{"192.0.2.10:9000", "192.0.2.10"} {
+			found := false
+			for _, c := range manualServerCandidates(in) {
+				if c == twonky {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("%q: no candidate %s", in, twonky)
+			}
+		}
+	})
+
 	t.Run("whitespace and empty input", func(t *testing.T) {
 		if got := manualServerCandidates("   "); got != nil {
 			t.Errorf("blank input: got %v, want nil", got)
@@ -69,4 +90,22 @@ func TestManualServerCandidates(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestNothingAnswered: only when every probe failed while dialling does the
+// add say that nothing listens there; one answer of any kind (a wrong
+// description, a 404) means somebody is home and the raw error stays.
+func TestNothingAnswered(t *testing.T) {
+	refused := &url.Error{Op: "Get", URL: "http://192.0.2.21:9000/rootDesc.xml",
+		Err: &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}}
+	other := errors.New("device description at http://192.0.2.21:9000/x has no UDN")
+	if !nothingAnswered([]error{refused, refused}) {
+		t.Error("all refused: want true")
+	}
+	if nothingAnswered([]error{refused, other}) {
+		t.Error("one answered: want false")
+	}
+	if nothingAnswered(nil) {
+		t.Error("no probes: want false")
+	}
 }

@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "Aucune enceinte ST Reborn trouvée sur le réseau.",
   "library.removeServerBtn": "Supprimer ce serveur ajouté manuellement",
   "library.addServerError": "Aucun serveur multimédia trouvé à cette adresse",
+  "library.addServerNoAnswer": "Rien ne répond à cette adresse. Vérifie que le serveur multimédia est allumé et que l’adresse et le port sont corrects.",
   "library.serverNotAnswering": "ne répond pas",
   "library.serverNotAnsweringNote": "Ce serveur n'a pas répondu lors de la dernière recherche. Il figure dans la liste grâce à une recherche précédente. La navigation fonctionnera à nouveau dès que le serveur sera allumé et de retour sur le réseau.",
   "library.umsSummary": "Les morceaux de Universal Media Server restent muets ?",

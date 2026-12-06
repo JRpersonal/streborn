@@ -300,6 +300,7 @@
   "library.onSpeakersNoBoxes": "لم يتم العثور على مكبر صوت ST Reborn في الشبكة.",
   "library.removeServerBtn": "إزالة هذا الخادم المضاف يدويًا",
   "library.addServerError": "لم يتم العثور على خادم وسائط على هذا العنوان",
+  "library.addServerNoAnswer": "لا شيء يستجيب على هذا العنوان. تحقّق من أن خادم الوسائط قيد التشغيل وأن العنوان والمنفذ صحيحان.",
   "library.serverNotAnswering": "لا يستجيب",
   "library.serverNotAnsweringNote": "لم يستجب هذا الخادم في آخر عملية بحث. يظهر في القائمة من ذاكرة بحث سابق. سيعمل التصفح مرة أخرى بعد تشغيل الخادم وعودته إلى الشبكة.",
   "library.umsSummary": "أغاني Universal Media Server بلا صوت؟",
