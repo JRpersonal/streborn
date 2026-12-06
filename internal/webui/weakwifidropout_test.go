@@ -56,6 +56,32 @@ func TestADropoutOnAGoodSignalSetsNothing(t *testing.T) {
 	}
 }
 
+// MARGINAL is a fair signal (about -67 to -75 dBm), drawn as two amber arcs in
+// the app: a dropout on it is not the Wi-Fi's fault, and a MARGINAL reading
+// after a POOR one clears the marker like any other recovered signal.
+func TestADropoutOnAFairSignalSetsNothing(t *testing.T) {
+	var sig atomic.Value
+	var reads atomic.Int32
+	sig.Store("MARGINAL_SIGNAL")
+	s := quietServer("127.0.0.1")
+	withDropoutSignal(s, &sig, &reads)
+	t0 := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
+	s.noteDropoutAt("radio", t0, false)
+	if _, _, _, ok := s.weakWifiDropoutAt(t0.Add(time.Second)); ok {
+		t.Fatal("a dropout on a fair (MARGINAL) signal blamed the Wi-Fi")
+	}
+	sig.Store("POOR_SIGNAL")
+	s.noteDropoutAt("radio", t0.Add(2*time.Minute), false)
+	if _, _, _, ok := s.weakWifiDropoutAt(t0.Add(2*time.Minute + time.Second)); !ok {
+		t.Fatal("a dropout on a poor signal left no marker")
+	}
+	sig.Store("MARGINAL_SIGNAL")
+	s.noteDropoutAt("radio", t0.Add(4*time.Minute), false)
+	if _, _, _, ok := s.weakWifiDropoutAt(t0.Add(4*time.Minute + time.Second)); ok {
+		t.Fatal("a fair reading left the old weak marker standing")
+	}
+}
+
 // No reading at all (a cable, a coprocessor chassis that reports no live
 // grade) is no evidence, so it never sets the marker.
 func TestNoReadingIsNoEvidence(t *testing.T) {
@@ -76,7 +102,7 @@ func TestNoReadingIsNoEvidence(t *testing.T) {
 func TestReadingsAreRateLimitedButDropsKeepTheMarkerFresh(t *testing.T) {
 	var sig atomic.Value
 	var reads atomic.Int32
-	sig.Store("MARGINAL_SIGNAL")
+	sig.Store("POOR_SIGNAL")
 	s := quietServer("127.0.0.1")
 	withDropoutSignal(s, &sig, &reads)
 
@@ -154,7 +180,7 @@ func TestLiveWifiSignalTakesOnlyTheConnectedWifiInterface(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
-	for sig, weak := range map[string]bool{"MARGINAL_SIGNAL": true, "POOR_SIGNAL": true, "GOOD_SIGNAL": false, "EXCELLENT_SIGNAL": false, "NO_SIGNAL": false, "": false} {
+	for sig, weak := range map[string]bool{"MARGINAL_SIGNAL": false, "POOR_SIGNAL": true, "GOOD_SIGNAL": false, "EXCELLENT_SIGNAL": false, "NO_SIGNAL": false, "": false} {
 		if weakSignalClass(sig) != weak {
 			t.Errorf("weakSignalClass(%q) = %v, want %v", sig, !weak, weak)
 		}
@@ -206,7 +232,7 @@ func TestASpotifyDropWhileTheSpeakerStaysOnSetsTheMarker(t *testing.T) {
 	s := spotifyDropServer(t, "http://127.0.0.1:8888/spotify/stream.ogg")
 	var sig atomic.Value
 	var reads atomic.Int32
-	sig.Store("MARGINAL_SIGNAL")
+	sig.Store("POOR_SIGNAL")
 	withDropoutSignal(s, &sig, &reads)
 
 	s.HandleSpotifyStreamDetach((40 * time.Minute).Milliseconds())
@@ -214,8 +240,8 @@ func TestASpotifyDropWhileTheSpeakerStaysOnSetsTheMarker(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		if got, src, _, ok := s.WeakWifiDropout(); ok {
-			if got != "MARGINAL_SIGNAL" || src != "spotify" {
-				t.Fatalf("marker = %q %q, want MARGINAL_SIGNAL spotify", got, src)
+			if got != "POOR_SIGNAL" || src != "spotify" {
+				t.Fatalf("marker = %q %q, want POOR_SIGNAL spotify", got, src)
 			}
 			return
 		}
@@ -225,7 +251,7 @@ func TestASpotifyDropWhileTheSpeakerStaysOnSetsTheMarker(t *testing.T) {
 }
 
 // Everything that only LOOKS like a dropout must leave the marker alone, even
-// on a weak signal: an owner who switched a MARGINAL_SIGNAL speaker off for
+// on a weak signal: an owner who switched a POOR_SIGNAL speaker off for
 // the night must not be told for an hour that the music dropped out. Each case
 // is the detach followed by what the owner actually did.
 func TestADeliberateEndOfSpotifyIsNotADropout(t *testing.T) {
@@ -255,7 +281,7 @@ func TestADeliberateEndOfSpotifyIsNotADropout(t *testing.T) {
 			s.play.mu.Unlock()
 			var sig atomic.Value
 			var reads atomic.Int32
-			sig.Store("MARGINAL_SIGNAL")
+			sig.Store("POOR_SIGNAL")
 			withDropoutSignal(s, &sig, &reads)
 
 			s.HandleSpotifyStreamDetach((40 * time.Minute).Milliseconds())

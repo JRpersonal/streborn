@@ -12,48 +12,59 @@
 // carries the class. The firmware reports a class, not dBm, so the arcs
 // and the words follow its own scale:
 //
-//   EXCELLENT_SIGNAL  three arcs, "excellent"
-//   GOOD_SIGNAL       two arcs,   "good"
-//   MARGINAL_SIGNAL   one arc,    "weak"
-//   POOR_SIGNAL       one arc,    "weak"
+//   EXCELLENT_SIGNAL  three arcs, green, "excellent"
+//   GOOD_SIGNAL       three arcs, green, "good"
+//   MARGINAL_SIGNAL   two arcs,   amber, "fair"
+//   POOR_SIGNAL       one arc,    red,   "weak"
 //
-// One scale, one word: the tooltip used to say our level ("medium") and on a
-// second line the speaker's own word for the same reading ("Good"), and two
-// words for one reading read as two different things (Jens, 2026-12-06).
+// Only POOR is weak (Jens, 2026-12-06). By the agent's own mapping of live
+// dBm to the same classes (internal/wlanlive RSSIToClass: -55 dBm and better
+// is EXCELLENT, -67 GOOD, -75 MARGINAL, below that POOR) a MARGINAL speaker
+// sits at about -67 to -75 dBm, which carries an audio stream without
+// trouble. Drawn as one red arc and called weak, it told owners of
+// well-covered homes that their Wi-Fi was weak when it was not; two amber
+// arcs say "fine, not more".
+//
+// One scale, one word per class: the tooltip used to say our level ("medium")
+// and on a second line the speaker's own word for the same reading ("Good"),
+// and two words for one reading read as two different things.
 //
 // One arc is exactly where the update pre-flight warns (update/preflight.js
-// weakWifiSignal: MARGINAL or POOR), so the list and the warning never
-// disagree about which speaker is weak. For scale, the agent maps live dBm to
-// the same classes (internal/wlanlive RSSIToClass): -55 dBm and better is
-// EXCELLENT, -67 GOOD, -75 MARGINAL, below that POOR. Anything else
+// weakWifiSignal: POOR only) and where a dropout is blamed on the signal
+// (weakwifi.js, internal/webui/weakwifidropout.go), so the list and the
+// warnings never disagree about which speaker is weak. Anything else
 // (NO_SIGNAL, INVALID_SIGNAL, which the firmware reports from a stale record,
 // or no reading at all) draws nothing: no symbol is better than a wrong one.
 //
 // Shape, never colour alone: the arcs the signal reaches are filled, the rest
-// only outlined, and the weak state adds the warning colour on top.
+// only outlined, and the colour (green, amber, red: shell2.css, style.css)
+// goes on top. EXCELLENT and GOOD look the same; only their words differ.
 
 import { t } from './i18n/index.js';
 import { escapeAttr } from './utils.js';
 
-const LEVELS = Object.freeze({
-  EXCELLENT_SIGNAL: 3,
-  GOOD_SIGNAL: 2,
-  MARGINAL_SIGNAL: 1,
-  POOR_SIGNAL: 1,
+// The classes from best to worst. The rank orders them (a stereo pair shows
+// its weaker half, and EXCELLENT and GOOD draw the same three arcs), arcs is
+// what the symbol draws, key is the words: one per class, the same on the
+// tooltip, the row's description and the classic tile.
+const CLASSES = Object.freeze({
+  EXCELLENT_SIGNAL: { rank: 4, arcs: 3, key: 'wifi.excellent' },
+  GOOD_SIGNAL: { rank: 3, arcs: 3, key: 'wifi.good' },
+  MARGINAL_SIGNAL: { rank: 2, arcs: 2, key: 'wifi.fair' },
+  POOR_SIGNAL: { rank: 1, arcs: 1, key: 'wifi.weak' },
 });
 
-// The words of each level: the speaker's own scale (the settings screen's
-// Excellent and Good), with its two lowest classes as one "weak".
-const LEVEL_KEYS = Object.freeze({ 3: 'wifi.excellent', 2: 'wifi.good', 1: 'wifi.weak' });
+const classOf = (signal) => CLASSES[String(signal || '').trim().toUpperCase()] || null;
 
 // wifiLevel maps a signal class to 0..3 arcs; 0 is "draw nothing".
 export function wifiLevel(signal) {
-  return LEVELS[String(signal || '').trim().toUpperCase()] || 0;
+  const c = classOf(signal);
+  return c ? c.arcs : 0;
 }
 
 // wifiOf reads one speaker: { kind: 'wifi', level, signal } | { kind:
-// 'wired' } | null. An offline speaker shows nothing: its last reading is not
-// what it has now.
+// 'wired' } | null, where level is the number of arcs. An offline speaker
+// shows nothing: its last reading is not what it has now.
 export function wifiOf(box) {
   if (!box || box.offline || box.unreachable) return null;
   const level = wifiLevel(box.wifiSignal);
@@ -63,13 +74,14 @@ export function wifiOf(box) {
 }
 
 // wifiOfMany is one row for several speakers (a stereo pair plays only as a
-// whole, so its row shows the weaker half): the lowest Wi-Fi level among them,
+// whole, so its row shows the weaker half): the worst Wi-Fi class among them,
 // else "wired" when every one is on a cable, else nothing.
 export function wifiOfMany(boxes) {
   const all = (boxes || []).map(wifiOf);
   const wifi = all.filter((w) => w && w.kind === 'wifi');
   if (wifi.length) {
-    const low = wifi.reduce((a, b) => (b.level < a.level ? b : a));
+    const rank = (w) => classOf(w.signal).rank;
+    const low = wifi.reduce((a, b) => (rank(b) < rank(a) ? b : a));
     return all.length > 1 ? { ...low, weakest: true } : low;
   }
   if (all.length && all.every((w) => w && w.kind === 'wired')) return { kind: 'wired' };
@@ -77,11 +89,13 @@ export function wifiOfMany(boxes) {
 }
 
 // wifiWords is the short text alternative: "Wi-Fi signal: good", or
-// "Connected by network cable".
+// "Connected by network cable". The words follow the class, not the arcs:
+// EXCELLENT and GOOD draw alike and still say what the speaker reports.
 export function wifiWords(w) {
   if (!w) return '';
   if (w.kind === 'wired') return t('wifi.wired');
-  return LEVEL_KEYS[w.level] ? t(LEVEL_KEYS[w.level]) : '';
+  const c = classOf(w.signal);
+  return c && w.level ? t(c.key) : '';
 }
 
 // wifiTitle is the tooltip: the same words on one line, and for a pair that

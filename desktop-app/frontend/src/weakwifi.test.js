@@ -11,9 +11,11 @@ import {
 const box = (extra) => ({ host: '192.0.2.10', kind: 'str', friendlyName: 'Kitchen', ...extra });
 
 describe('boxHasWeakWifiDropout', () => {
-  it('flags the two weak grades only', () => {
+  // MARGINAL is a fair signal (two amber arcs in the list); an agent from
+  // before December 2026 still reports a dropout on it, and the app ignores it.
+  it('flags the one weak grade only', () => {
     expect(boxHasWeakWifiDropout(box({ weakWifiDropout: 'POOR_SIGNAL' }))).toBe(true);
-    expect(boxHasWeakWifiDropout(box({ weakWifiDropout: 'MARGINAL_SIGNAL' }))).toBe(true);
+    expect(boxHasWeakWifiDropout(box({ weakWifiDropout: 'MARGINAL_SIGNAL' }))).toBe(false);
     expect(boxHasWeakWifiDropout(box({ weakWifiDropout: 'GOOD_SIGNAL' }))).toBe(false);
     expect(boxHasWeakWifiDropout(box({}))).toBe(false);
     expect(boxHasWeakWifiDropout(null)).toBe(false);
@@ -40,7 +42,7 @@ describe('dismissal', () => {
 
   it('lists only the speakers not dismissed', () => {
     const a = box({ host: '192.0.2.10', weakWifiDropout: 'POOR_SIGNAL' });
-    const b = box({ host: '192.0.2.11', weakWifiDropout: 'MARGINAL_SIGNAL' });
+    const b = box({ host: '192.0.2.11', weakWifiDropout: 'POOR_SIGNAL' });
     const c = box({ host: '192.0.2.12' });
     const dismissed = (x) => (x.host === '192.0.2.11' ? String(now - 60000) : null);
     expect(weakWifiDropoutBoxes([a, b, c], dismissed, now)).toEqual([a]);

@@ -22,10 +22,14 @@ export async function stickMounted(box) {
   return false;
 }
 
-// weakWifiSignal: does the speaker report a marginal or poor Wi-Fi signal? A
-// weak link can drop the OTA upload mid-transfer and leave the speaker
-// half-updated, then rebooting. Ethernet/coprocessor boxes report no signal
-// class and never count as weak.
+// weakWifiSignal: does the speaker report a poor Wi-Fi signal? A weak link
+// can drop the OTA upload mid-transfer and leave the speaker half-updated,
+// then rebooting. Only POOR_SIGNAL counts: MARGINAL is about -67 to -75 dBm
+// (internal/wlanlive RSSIToClass), which carries an upload fine, and warning
+// on it told owners of well-covered homes their Wi-Fi was weak (Jens,
+// 2026-12-06). The same rule draws one red arc in the speaker list
+// (wifisignal.js). Ethernet/coprocessor boxes report no signal class and
+// never count as weak.
 export async function weakWifiSignal(box) {
   const s = await BoxSettings(box.host, box.port);
   const ifs = (s && s.network && s.network.interfaces) || [];
@@ -35,7 +39,7 @@ export async function weakWifiSignal(box) {
   // and it false-alarmed on a Portable sitting next to the router (2026-07-12).
   const conn = ifs.find(i => i.type === 'WIFI_INTERFACE' && i.state === 'NETWORK_WIFI_CONNECTED');
   const sig = conn && conn.signal;
-  return sig === 'MARGINAL_SIGNAL' || sig === 'POOR_SIGNAL';
+  return sig === 'POOR_SIGNAL';
 }
 
 // mayStayDark: may this speaker stay dark once after the update, with nothing
