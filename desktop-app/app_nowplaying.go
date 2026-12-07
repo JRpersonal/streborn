@@ -288,6 +288,10 @@ type SpotifyBlockedAccount struct {
 	Account string `json:"account"`
 	Kind    string `json:"kind"`
 	Free    bool   `json:"free,omitempty"`
+	// KeysPlay: a key saved under the account plays anyway, with another
+	// account the speaker knows to work. The key cards leave the red badge
+	// off such a key (#2353).
+	KeysPlay bool `json:"keysPlay,omitempty"`
 }
 
 func (a *App) SpotifyNowPlaying(host string, port int) SpotifyNow {

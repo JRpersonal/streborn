@@ -67,6 +67,22 @@ import { renderKeyNotes } from './keynote.js';
 import { wireKeyActionsMenu } from './keysmenu.js';
 import { keyFocusMark, keyReport, restoreKeyFocus, syncUi2Keys } from './ui2radio.js';
 import { reducedMotion, ui2KeyHoldOpts } from './ui2keyedit.js';
+import { askKeyBlocks, keyBlockOn, onKeyBlocksChange } from './keyblocks.js';
+import { keyBlockBadgeHTML } from '../../spotifykeyblock.js';
+import { syncKeyBlockTip, wireKeyBlockTips } from '../../keyblocktip.js';
+
+// wireKeyBlocks draws the keys again when the speaker they belong to says
+// something new about its blocked Spotify accounts, and wires the badge's
+// tooltip. Once.
+let keyBlocksWired = false;
+function wireKeyBlocks() {
+  if (keyBlocksWired) return;
+  keyBlocksWired = true;
+  wireKeyBlockTips();
+  onKeyBlocksChange((host) => {
+    if (state.currentBox && state.currentBox.host === host && $('presets')) renderPresets();
+  });
+}
 
 // syncKeyActions brings the "More key actions" menu and its entries
 // (Transfer, Print stickers) up to date and wires them on first sight. Every
@@ -83,6 +99,11 @@ export function renderPresets() {
   const grid = $('presets');
   // The preview keeps the keyboard on the key it was on across the rebuild.
   const keyFocus = keyFocusMark();
+  // A Spotify key whose account Spotify blocks on this speaker wears a red
+  // badge (#2353). The speaker is asked at most once per draw-and-five-minutes
+  // when it has a Spotify key and has said nothing lately (keyblocks.js).
+  wireKeyBlocks();
+  askKeyBlocks(state.currentBox, state.presets);
   grid.innerHTML = '';
   // The second row of six keys (#1110): only on a speaker whose agent keeps
   // it. Everything else renders exactly the one row it always had.
@@ -336,8 +357,11 @@ export function renderPresets() {
       // almost always scrolls in the preset key area because the space is not
       // wide enough for the string", user report 2026-08-23). The running title
       // now lives only in that bar, which is the full window wide.
+      // The badge goes in the head beside rename and clear, so the tile keeps
+      // its height (spotifykeyblock.js).
+      const blockBadge = keyBlockBadgeHTML(keyBlockOn(state.currentBox && state.currentBox.host, p), t, { slot: i, scope: 'tiles' });
       div.innerHTML = `
-        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts"><span class="ren" data-slot="${i}" title="${escapeAttr(t('preset.renameTitle'))}" aria-label="${escapeAttr(t('preset.renameTitle'))}" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span><span class="del" data-slot="${i}" title="${escapeAttr(t('preset.deleteTitle'))}">&times;</span></span></div>
+        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${blockBadge}<span class="ren" data-slot="${i}" title="${escapeAttr(t('preset.renameTitle'))}" aria-label="${escapeAttr(t('preset.renameTitle'))}" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span><span class="del" data-slot="${i}" title="${escapeAttr(t('preset.deleteTitle'))}">&times;</span></span></div>
         <div class="preset-body">
           ${logo}
           <div class="preset-text">
@@ -467,6 +491,7 @@ export function renderPresets() {
   noteKeysNamed(state.currentBox);
   syncUi2Keys();
   restoreKeyFocus(keyFocus);
+  syncKeyBlockTip();
 }
 
 // lastLitKey is the key the now-playing line was last told about.

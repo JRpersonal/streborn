@@ -1,0 +1,148 @@
+// spotifykeyblock.js: the muted red badge on a Spotify key whose account
+// Spotify blocks on that speaker (#2353).
+//
+// More and more accounts are refused by Spotify on STR speakers, and a key
+// saved under such an account plays nothing when pressed. The key cards say so
+// before the press: a short "Blocked" badge in the key's head, and a tooltip
+// with why and what to do (the reason distinctions of the Spotify page,
+// spotifyrefused.js).
+//
+// Which account a key plays with is the speaker's decision, not the app's
+// (internal/spotify/keyaccount.go):
+//
+//   - a key keeps the account it was saved under (preset.account) and a
+//     recall switches to it;
+//   - a key whose account is known not to work plays with another account the
+//     speaker knows to work, unless the key holds the account's own list
+//     (Liked Songs), which under another account would be another list;
+//   - a key saved without an account plays with the account logged in now.
+//
+// So the badge reads only what the speaker said in /spotify/info:
+// blockedAccounts names each blocked account and whether its keys play anyway
+// (keysPlay, the speaker's own fallback choice), and account is the one
+// logged in now. A key is badged when its account is blocked and nothing
+// plays it in its place:
+//
+//   key with an account   its account is listed, and keysPlay is false or
+//                         the key holds that account's own list;
+//   key without one       the account logged in now is listed (the speaker
+//                         plays such a key with it and with nothing else).
+//                         Nobody logged in: no badge. That is not "every
+//                         account is blocked", it is "the speaker cannot tell
+//                         which account would play it", and the Spotify page
+//                         already says the speaker is not logged in.
+//
+// No answer from the speaker (an older agent without blockedAccounts, an
+// offline speaker, the info not fetched yet) is no badge: never a guess.
+
+import { escapeAttr, escapeHtml } from './utils.js';
+
+// LIKED_SONGS is the playlist id Spotify Connect announces for Liked Songs, the
+// same for every account (keyaccount.go likedSongsAlias).
+const LIKED_SONGS = '37i9dQZF1F5p3rmiWPIYgZ';
+
+// accountBoundURI mirrors the agent's accountBoundKeyURI: a list that is a
+// different one for every account, which a key never plays with another
+// account.
+export function accountBoundURI(uri) {
+  const raw = String(uri || '').trim();
+  const u = raw.toLowerCase();
+  return raw.includes(LIKED_SONGS) || u.includes(':collection') || u.includes('/collection');
+}
+
+// blockInfoFromReply keeps what the badge needs from one /spotify/info reply:
+// the account logged in now and the blocked accounts by id. null for no reply;
+// an empty list for an agent that sends none (older than the Spotify page's
+// list), so the keys of such a speaker stay as they were.
+export function blockInfoFromReply(np) {
+  if (!np) return null;
+  const list = Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
+  const blocked = [];
+  for (const b of list) {
+    const id = String((b && b.account) || '').trim();
+    const kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
+    if (!id || !kind) continue;
+    blocked.push({ account: id, kind, free: kind === 'refused' && !!b.free, keysPlay: !!b.keysPlay });
+  }
+  return { account: String(np.account || '').trim(), blocked };
+}
+
+// keyBlock answers for one key: null when it plays (or nobody can tell), else
+// { kind: 'refused' | 'free' | 'login' }. info is blockInfoFromReply's answer
+// for the key's speaker.
+export function keyBlock(preset, info) {
+  if (!preset || preset.type !== 'spotify' || !info || !info.blocked || !info.blocked.length) return null;
+  const own = String(preset.account || '').trim();
+  const account = own || info.account;
+  if (!account) return null;
+  const entry = info.blocked.find((b) => b.account === account);
+  if (!entry) return null;
+  // The speaker's fallback holds for a key that names its account; a key
+  // without one already plays with the logged-in account and nothing else.
+  if (own && entry.keysPlay && !accountBoundURI(preset.uri)) return null;
+  if (entry.kind === 'login') return { kind: 'login' };
+  return { kind: entry.free ? 'free' : 'refused' };
+}
+
+// keyBlockSignature is a short string of every badge on a key list, so a
+// fresh reply repaints the keys only when a badge comes or goes.
+export function keyBlockSignature(presets, info) {
+  return (presets || []).map((p) => {
+    const b = p ? keyBlock(p, info) : null;
+    return b ? `${p.slot}:${b.kind}` : '';
+  }).filter(Boolean).join(',');
+}
+
+// keyBlockTip is the tooltip: why the key stays silent, what helps, and that
+// the key can hold something else.
+export function keyBlockTip(block, t) {
+  if (!block) return '';
+  const parts = [];
+  if (block.kind === 'login') {
+    parts.push(t('preset.spotifyBlocked.login'), t('spotify.blocked.loginStep'));
+  } else if (block.kind === 'free') {
+    parts.push(t('preset.spotifyBlocked.free'));
+  } else {
+    // The button and the page are named with their own words, so the
+    // tooltip says exactly what the app shows.
+    parts.push(t('preset.spotifyBlocked.refused'), t('preset.spotifyBlocked.refusedStep', {
+      services: t('nav.spotify'),
+      copy: t('spotify.refusedSupportCopy'),
+    }));
+  }
+  parts.push(t('preset.spotifyBlocked.reassign'));
+  return parts.join(' ');
+}
+
+// BLOCKED_ICON is a small "no entry" circle beside the word, drawn in the
+// badge's own colour, so the badge reads the same in every theme.
+const BLOCKED_ICON = '<svg class="key-blocked-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false">'
+  + '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/>'
+  + '<line x1="3.6" y1="12.4" x2="12.4" y2="3.6" stroke="currentColor" stroke-width="1.5"/></svg>';
+
+// keyBlockBadgeHTML is the badge in a key tile's head: the word "Blocked" on
+// screen, the whole tooltip for a screen reader in the same element, so the
+// badge never speaks by its colour alone. A focusable button (Enter or Space
+// toggle the tooltip, keyblocktip.js), so the tooltip opens from the keyboard
+// too; a press on it is not a press on the key (utils.js isKeyChrome). '' for
+// a key that plays.
+//
+// opts.slot and opts.scope name the badge, so its open tooltip follows a
+// redraw of the keys (keyblocktip.js syncKeyBlockTip). opts.inButton is for a
+// badge inside a key that is itself a button (the UI 2.0 key editor): no
+// focus stop of its own there, the key's name carries the word, and the
+// editor's hint line under the keys says the rest for the chosen key.
+export function keyBlockBadgeHTML(block, t, opts = {}) {
+  if (!block) return '';
+  const tip = keyBlockTip(block, t);
+  const word = t('preset.spotifyBlocked.badge');
+  const name = opts.slot ? ` data-slot="${escapeAttr(opts.slot)}" data-scope="${escapeAttr(opts.scope || 'keys')}"` : '';
+  if (opts.inButton) {
+    return `<span class="key-blocked key-blocked--in-button" data-kind="${block.kind}"${name} data-key-tip="${escapeAttr(tip)}">`
+      + BLOCKED_ICON + `<span class="key-blocked-word">${escapeHtml(word)}</span></span>`;
+  }
+  return `<span class="key-blocked" role="button" data-kind="${block.kind}" tabindex="0"${name}`
+    + ` aria-label="${escapeAttr(`${word}: ${tip}`)}" data-key-tip="${escapeAttr(tip)}">`
+    + BLOCKED_ICON
+    + `<span class="key-blocked-word">${escapeHtml(word)}</span></span>`;
+}

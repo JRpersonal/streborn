@@ -82,6 +82,20 @@ html.ui2 #ui2KeyEditor .kae-key-badge {
   font-size: var(--u-fs-sm);
   line-height: 1.4;
 }
+/* A Spotify key whose account Spotify blocks on this speaker (#2353): the
+   muted red pill of the key tiles, word and icon. */
+html.ui2 #ui2KeyEditor .key-blocked {
+  margin: 0;
+  padding: 0 var(--u-space-1);
+  border-color: color-mix(in srgb, var(--u-danger) 55%, transparent);
+  border-radius: var(--u-radius);
+  background: color-mix(in srgb, var(--u-danger) 12%, transparent);
+  color: var(--u-danger);
+  font-size: var(--u-fs-sm);
+  font-weight: var(--u-fw-semibold);
+  line-height: 1.4;
+}
+html.ui2.a11y-contrast #ui2KeyEditor .key-blocked { border-color: var(--u-danger); background: transparent; }
 html.ui2 #ui2KeyEditor .kae-key-name {
   color: var(--u-muted);
   font-size: var(--u-fs-sm);

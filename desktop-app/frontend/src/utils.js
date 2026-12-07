@@ -1048,9 +1048,11 @@ export function queueReplyMerge(cur, reply, pendingSlot) {
 // preset key's header (clear, rename) rather than on the key itself. The icons
 // are inline SVGs, so the event target is usually the <svg> or a <path> inside
 // the button, not the button: ask for the nearest ancestor, or a click on the
-// tag glyph played the key instead of opening rename (#1190).
+// tag glyph played the key instead of opening rename (#1190). The "Blocked"
+// badge of a Spotify key is chrome too: a press on it opens its tooltip
+// (keyblocktip.js) and never plays a key that stays silent (#2353).
 export function isKeyChrome(target) {
-  return !!(target && typeof target.closest === 'function' && target.closest('.ren, .del'));
+  return !!(target && typeof target.closest === 'function' && target.closest('.ren, .del, .key-blocked'));
 }
 
 // activeSlotFromLocation extracts the slot number from a stream proxy

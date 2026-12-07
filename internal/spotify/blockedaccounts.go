@@ -31,6 +31,13 @@ import (
 //	               again. The speaker keeps only the most recently refused
 //	               login, so this names one account at most.
 //
+// Each entry also says whether a key saved under the account plays anyway
+// (keysPlay): the recall plays such a key with another account the speaker
+// knows to work (keyaccount.go), so the desktop app's red badge on a key
+// (#2353) goes only on keys that really stay silent. A key holding the
+// account's own list (Liked Songs) never falls back; the app tells that one
+// apart by the key's URI, so the answer here is for a key with any other list.
+//
 // Nothing here is written or fetched: refused.json and plans.json are already
 // in memory once read, and the login check reads the set-aside backup, which
 // is absent on nearly every speaker (one failed open per reply).
@@ -46,6 +53,11 @@ type BlockedAccount struct {
 	Account string `json:"account"`
 	Kind    string `json:"kind"`
 	Free    bool   `json:"free,omitempty"`
+	// KeysPlay is true when a key saved under this account plays anyway, with
+	// another account the speaker knows to work: the choice a recall makes
+	// now (chooseKeyAccount). It does not hold for a key with the account's
+	// own list (Liked Songs), which the app tells apart by the key's URI.
+	KeysPlay bool `json:"keysPlay,omitempty"`
 }
 
 // blockedAccounts lists what the speaker knows Spotify blocks, the login
@@ -79,7 +91,28 @@ func (m *Manager) blockedAccounts(active string) []BlockedAccount {
 		})
 	}
 	m.mu.Unlock()
+	// After the unlock: chooseKeyAccount and accountWorks take m.mu.
+	for i := range out {
+		out[i].KeysPlay = m.keyPlaysElsewhere(out[i].Account, active)
+	}
 	return out
+}
+
+// keyPlaysElsewhere reports whether a key saved under account, holding a list
+// any account can play, plays with another account the speaker knows to work:
+// the recall's fallback (keyAcctUseLoggedIn, keyAcctUseStored), or a key whose
+// account has no stored login and therefore plays with the logged-in one, when
+// that one works. Reads what chooseKeyAccount reads, nothing more.
+func (m *Manager) keyPlaysElsewhere(account, active string) bool {
+	c := m.chooseKeyAccount(account, "", active)
+	if c.plays == "" || c.plays == c.key {
+		return false
+	}
+	if c.fallback() {
+		return true
+	}
+	ok, _ := m.accountWorks(c.plays, active)
+	return ok
 }
 
 // rejectedLoginAccount names the account whose saved login Spotify refused and

@@ -137,3 +137,64 @@ func TestSpotifyInfoCarriesBlockedAccounts(t *testing.T) {
 		t.Errorf("blockedAccounts = %+v, want %+v", list, want)
 	}
 }
+
+// keysPlay says whether a key saved under a blocked account plays anyway, with
+// another account the speaker knows to work, so the desktop app's red badge on
+// a key (#2353) goes only on keys that stay silent.
+func TestBlockedAccountsSayWhetherTheirKeysPlay(t *testing.T) {
+	premium := map[string]string{keyOwner: "premium", loggedIn: "premium", thirdAcct: "premium"}
+	cases := []struct {
+		name  string
+		world keyAcctWorld
+		want  bool
+	}{
+		{
+			name:  "the logged-in account works: the key plays with it",
+			world: keyAcctWorld{active: loggedIn, fresh: "premium", copies: []string{keyOwner, loggedIn}, refused: []string{keyOwner}, plans: premium},
+			want:  true,
+		},
+		{
+			name:  "another stored account works: the key switches to it",
+			world: keyAcctWorld{active: loggedIn, copies: []string{keyOwner, loggedIn, thirdAcct}, refused: []string{keyOwner, loggedIn}, plans: premium},
+			want:  true,
+		},
+		{
+			name:  "no account known to work: silent",
+			world: keyAcctWorld{active: loggedIn, copies: []string{keyOwner, loggedIn}, refused: []string{keyOwner, loggedIn}, plans: premium},
+			want:  false,
+		},
+		{
+			name:  "the logged-in account's plan was never read: silent, no guess",
+			world: keyAcctWorld{active: loggedIn, copies: []string{keyOwner, loggedIn}, refused: []string{keyOwner}, plans: map[string]string{keyOwner: "premium"}},
+			want:  false,
+		},
+		{
+			name:  "no stored login of the key's account: it plays with the working logged-in one",
+			world: keyAcctWorld{active: loggedIn, fresh: "premium", copies: []string{loggedIn}, refused: []string{keyOwner}, plans: premium},
+			want:  true,
+		},
+		{
+			name:  "a rejected login with nobody logged in: silent",
+			world: keyAcctWorld{rejected: keyOwner, copies: []string{keyOwner}, plans: premium},
+			want:  false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := keyAcctManager(t, tc.world)
+			var got *BlockedAccount
+			list := m.blockedAccounts(tc.world.active)
+			for i := range list {
+				if list[i].Account == keyOwner {
+					got = &list[i]
+				}
+			}
+			if got == nil {
+				t.Fatalf("keyOwner not listed: %+v", list)
+			}
+			if got.KeysPlay != tc.want {
+				t.Errorf("keysPlay = %v, want %v (%+v)", got.KeysPlay, tc.want, list)
+			}
+		})
+	}
+}
