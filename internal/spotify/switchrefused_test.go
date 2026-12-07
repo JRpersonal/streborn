@@ -228,3 +228,35 @@ func TestAPendingRestartCountsAsFresh(t *testing.T) {
 		t.Fatal("an engine that started after the restart and exited again still counted as fresh")
 	}
 }
+
+// An account Spotify refuses audio for is never staged, even when it is the
+// only stored copy left: in #2353 the main login was rejected and the speaker
+// staged a second, refused account, so every key ended in that account's
+// audio refusal instead of asking for a tap in the Spotify app.
+func TestAnAudioRefusedAccountIsNeverStaged(t *testing.T) {
+	m := usableCredManager(t)
+	writeJSON(t, filepath.Join(m.configDir, "state.json"), map[string]any{"device_id": "device-id-here"})
+	writeJSON(t, filepath.Join(m.credStore, "user-refused.json"), storedCredential{Username: "user-refused", Data: []byte("refused")})
+	m.markAccountRefused("user-refused")
+	if m.stageStoredLoginIfNone() {
+		t.Fatal("an account Spotify refuses audio for was staged")
+	}
+	if _, ok := m.readStateCredential(); ok {
+		t.Fatal("state.json holds a login after a refused-only store")
+	}
+}
+
+// With a refused and a usable copy, the usable one is staged.
+func TestStagingSkipsTheRefusedAccountForAUsableOne(t *testing.T) {
+	m := usableCredManager(t)
+	writeJSON(t, filepath.Join(m.configDir, "state.json"), map[string]any{"device_id": "device-id-here"})
+	writeJSON(t, filepath.Join(m.credStore, "user-refused.json"), storedCredential{Username: "user-refused", Data: []byte("refused")})
+	writeJSON(t, filepath.Join(m.credStore, "user-other.json"), storedCredential{Username: "user-other", Data: []byte("other")})
+	m.markAccountRefused("user-refused")
+	if !m.stageStoredLoginIfNone() {
+		t.Fatal("the usable copy was not staged")
+	}
+	if active, _ := m.readStateCredential(); active.Username != "user-other" {
+		t.Fatalf("staged %q, want user-other", active.Username)
+	}
+}
