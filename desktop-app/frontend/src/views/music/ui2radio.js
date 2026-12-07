@@ -110,10 +110,13 @@ export function ensureUi2Radio() {
   onStatesChange(fillUi2RadioState);
   fillUi2RadioState();
 
-  // One line over the keys: the heading, the "More key actions" menu
-  // (Transfer, Print stickers; keysmenu.js) right beside it, and on a
-  // two-row speaker its Once | Twice tabs, so the keys take two rows of tiles
-  // and one line. How the keys work (what they are, hold to save, right-click
+  // One line over the keys: the heading and, on a two-row speaker, its
+  // Once | Twice tabs, so the keys take two rows of tiles and one line. The
+  // "More key actions" menu (Transfer, Print stickers; keysmenu.js) is not on
+  // Radio in the preview: it sits with the speaker's keys on Speakers > Keys
+  // and alarms (shell2/speakers/keyeditor.js placeKeyActions, discussion
+  // #2350), and its classic row under the keys stays hidden here
+  // (ui2radio.css). How the keys work (what they are, hold to save, right-click
   // or Shift+Enter to change one) is onboarding: it lives in Help and info
   // (discussion #2272). The tiles keep it as their description for a screen
   // reader, out of sight; ui2radio.css hides the tiles' own line too.
@@ -122,13 +125,11 @@ export function ensureUi2Radio() {
   keys.innerHTML = '<h2 class="ui2-keys-title" id="ui2KeysTitle"></h2>'
     + `<span class="visually-hidden" id="ui2KeysHint"><span>${escapeHtml(t('ui2.radio.keysHint'))}</span> <span>${escapeHtml(t('ui2.radio.keysEditHint'))}</span></span>`;
   // A speaker with the second row of keys (#1110) shows its Once | Twice tabs
-  // in this same line, after the menu, so the second row costs no height;
+  // in this same line, after the heading, so the second row costs no height;
   // the empty-row explainer stays between the line and the keys.
   const rowTabs = $('presetRowTabs');
   presets.parentNode.insertBefore(keys, rowTabs || presets);
   const hint = keys.querySelector('#ui2KeysHint');
-  const copyRow = view.querySelector('.preset-copy-row');
-  if (copyRow) keys.insertBefore(copyRow, hint);
   if (rowTabs) keys.insertBefore(rowTabs, hint);
   presets.setAttribute('role', 'group');
   presets.setAttribute('aria-labelledby', 'ui2KeysTitle');
@@ -421,7 +422,8 @@ export function keyStatusOf(slot, box = state.currentBox) {
 
 // transferReport is the report hook of the Transfer entry in the preview:
 // report(text, kind) writes the result into a line of its own under the keys'
-// heading (role=status) instead of a toast or the error dialog. Not inside the
+// heading on Speakers > Keys and alarms, where the menu sits since #2350
+// (role=status), instead of a toast or the error dialog. Not inside the
 // "More key actions" menu: the menu is closed while the copy runs. Null
 // without the shell.
 export function transferReport() {
@@ -434,10 +436,9 @@ export function transferReport() {
       line = document.createElement('p');
       line.id = 'ui2XferStatus';
       line.setAttribute('role', 'status');
-      const head = btn.closest('.ui2-keys-head');
+      const head = btn.closest('.kae-keys-head');
       const row = btn.closest('.preset-copy-row');
-      if (head) head.appendChild(line);
-      else (row || btn).insertAdjacentElement('afterend', line);
+      (head || row || btn).insertAdjacentElement('afterend', line);
     }
     line.className = `ui2-xfer-status${kind ? ` is-${kind}` : ''}`;
     line.textContent = text || '';

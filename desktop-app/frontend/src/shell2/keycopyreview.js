@@ -156,7 +156,9 @@ export function keyCopyReviewSource() {
 }
 
 // mountPanel puts the review under the row that holds anchor (the Transfer
-// button), full width, with its heading, the "checking" line and the buttons.
+// entry: the keys' heading row of the key editor on Speakers > Keys and
+// alarms, #2350), full width, with its heading, the "checking" line and the
+// buttons.
 function mountPanel(anchor, t, checkingText, sourceName) {
   closeKeyCopyReview();
   const panel = el('section', { id: PANEL_ID, class: 'ui2-xfer-review', 'aria-labelledby': `${PANEL_ID}Title` });
@@ -170,7 +172,7 @@ function mountPanel(anchor, t, checkingText, sourceName) {
   const cancel = el('button', { type: 'button', id: `${PANEL_ID}Cancel`, class: 'u-btn u-btn--secondary' }, t('common.cancel'));
   actions.append(copy, cancel);
   panel.append(title, intro, status, list, actions);
-  const row = anchor && anchor.closest ? (anchor.closest('.ui2-keys-head') || anchor) : null;
+  const row = anchor && anchor.closest ? (anchor.closest('.kae-keys-head') || anchor) : null;
   if (row && row.parentNode) row.insertAdjacentElement('afterend', panel);
   else document.body.appendChild(panel);
   return { panel, title, status, list, copy, cancel };

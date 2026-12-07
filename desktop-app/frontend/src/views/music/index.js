@@ -36,7 +36,7 @@ export {
   trackPos,
 } from './nowplaying.js';
 export { loadPresets } from './presets.js';
-export { renameKeysIfStale } from './presettiles.js';
+export { renameKeysIfStale, syncKeyActions } from './presettiles.js';
 export { playStation, syncSearchModeButtons, updateFilterIndicators } from './search.js';
 export {
   favStationsJSON,

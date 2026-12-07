@@ -1,6 +1,7 @@
 // A calmer Radio page (discussion #2272):
 //   - Transfer and Print stickers are entries of one "More key actions" menu
-//     by the keys (src/views/music/keysmenu.js), in both layouts, with the
+//     by the keys (src/views/music/keysmenu.js), in both layouts (in the UI 2.0
+//     preview by the keys on Speakers > Keys and alarms, #2350), with the
 //     menu button pattern: aria-haspopup, aria-expanded, role=menu/menuitem,
 //     arrow keys, Escape back to the button, a click outside closes it, and
 //     Transfer off as a disabled entry the keyboard still reaches;
@@ -13,7 +14,7 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
-import { keyActionsBtn, keyActionsMenu, openKeyActions } from '../helpers/keyactions.mjs';
+import { keyActionsBtn, keyActionsMenu, openKeyActions, reachKeyActions } from '../helpers/keyactions.mjs';
 import { speakersScenario, mergeScenario } from '../../testkit/scenario.mjs';
 import { SPEAKERS3 } from '../../testkit/demo-data.mjs';
 
@@ -27,6 +28,7 @@ for (const ui2 of [false, true]) {
 
     test('1. one menu button, 40 px to hit, holds Transfer and Print stickers', async ({ app }) => {
       const { page } = app;
+      await reachKeyActions(page);
       const btn = keyActionsBtn(page);
       await expect(btn).toBeVisible();
       await expect(btn).toHaveAccessibleName(en('presets.keyActions'));
@@ -64,6 +66,7 @@ for (const ui2 of [false, true]) {
 
     test('2. the keyboard opens it, walks it with the arrows and Escape goes back', async ({ app }) => {
       const { page } = app;
+      await reachKeyActions(page);
       const btn = keyActionsBtn(page);
       await btn.focus();
       await page.keyboard.press('Enter');
@@ -98,7 +101,7 @@ for (const ui2 of [false, true]) {
     test('3. a click outside closes it, and an entry keeps its old action', async ({ app }) => {
       const { page } = app;
       await openKeyActions(page);
-      await page.locator(ui2 ? '#ui2KeysTitle' : '.topbar-title').click();
+      await page.locator(ui2 ? '#kaeKeysLabel' : '.topbar-title').click();
       await expect(keyActionsMenu(page)).toBeHidden();
       // Transfer opens the same dialog it always did, and the menu is closed.
       await openKeyActions(page);
@@ -112,6 +115,7 @@ for (const ui2 of [false, true]) {
 
       test('4. Transfer is a disabled entry the keyboard still reaches, and does nothing', async ({ app }) => {
         const { page } = app;
+        await reachKeyActions(page);
         await keyActionsBtn(page).focus();
         await page.keyboard.press('Enter');
         await expect(transfer(page)).toBeFocused();
@@ -137,13 +141,12 @@ for (const ui2 of [false, true]) {
 test.describe('UI 2.0 Radio, calmer', () => {
   test.use({ ui2: true });
 
-  test('5. the menu sits right beside the keys heading, and the hint line is gone', async ({ app }) => {
+  test('5. Radio has no menu and no hint line; the keys still say how they work', async ({ app }) => {
     const { page } = app;
-    const title = await page.locator('#ui2KeysTitle').boundingBox();
-    const btn = await keyActionsBtn(page).boundingBox();
-    expect(btn.x).toBeGreaterThan(title.x + title.width);
-    expect(btn.x - (title.x + title.width)).toBeLessThanOrEqual(32);
-    expect(Math.abs((btn.y + btn.height / 2) - (title.y + title.height / 2))).toBeLessThanOrEqual(8);
+    await expect(page.locator('#ui2KeysTitle')).toBeVisible();
+    // Transfer and Print stickers moved to Speakers > Keys and alarms (#2350).
+    await expect(page.locator('#view-box #keyActionsBtn')).toBeHidden();
+    await expect(page.locator('#view-box .preset-copy-row')).toBeHidden();
     // No visible line on how the keys work; the keys keep it as their
     // description for a screen reader.
     for (const k of ['ui2.radio.keysHint', 'ui2.radio.keysEditHint']) {
@@ -152,6 +155,24 @@ test.describe('UI 2.0 Radio, calmer', () => {
     expect((await page.locator('#ui2KeysHint').boundingBox()).width).toBeLessThanOrEqual(1);
     const body = page.locator('#presets .preset-body[role="button"]').first();
     await expect(body).toHaveAccessibleDescription(`${en('ui2.radio.keysHint')} ${en('ui2.radio.keysEditHint')}`);
+  });
+
+  test('5b. the menu sits right beside the keys heading of Speakers > Keys and alarms', async ({ app }) => {
+    const { page } = app;
+    await reachKeyActions(page);
+    await expect(page.locator('#ui2KeyEditor .kae-keys-head #keyActionsBtn')).toBeVisible();
+    const title = await page.locator('#kaeKeysLabel').boundingBox();
+    const btn = await keyActionsBtn(page).boundingBox();
+    expect(btn.x).toBeGreaterThan(title.x + title.width);
+    expect(btn.x - (title.x + title.width)).toBeLessThanOrEqual(32);
+    expect(Math.abs((btn.y + btn.height / 2) - (title.y + title.height / 2))).toBeLessThanOrEqual(8);
+    // It stays there across the page's repaints and a trip to another tab.
+    await page.locator('#ui2SpkTab-sound').click();
+    await page.locator('#ui2SpkTab-keys').click();
+    await expect(page.locator('#ui2KeyEditor .kae-keys-head #keyActionsBtn')).toBeVisible();
+    await openKeyActions(page);
+    await expect(page.locator('#presetTransferBtn')).toBeVisible();
+    await expect(page.locator('#stickerPrintBtn')).toBeVisible();
   });
 
   test('6. Help and info says how the keys work, and its Radio link goes there', async ({ app }) => {
