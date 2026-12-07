@@ -12,7 +12,7 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
-import { chooseKeyAction } from '../helpers/keyactions.mjs';
+import { chooseKeyAction, reachKeyActions } from '../helpers/keyactions.mjs';
 import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -155,15 +155,22 @@ test.describe('UI 2.0', () => {
       expect((await mock.state()).presets[BR.host].map((p) => p.slot)).toEqual([2, 3, 5]);
     });
 
-    test('4c. leaving Radio closes the review and copies nothing', async ({ app, mock }) => {
+    test('4c. leaving Keys and alarms closes the review and copies nothing', async ({ app, mock }) => {
       const { page } = app;
       await mock.resetCalls();
       await startCopy(page, { slots: CHOSEN });
       await expect(line(page, 1)).toBeVisible();
+      // The review sits under the keys of Speakers > Keys and alarms (#2350).
+      await expect(page.locator('#ui2KeyEditor #ui2XferReview')).toBeVisible();
       await page.locator('#ui2Tabs .ui2-nav-item[data-view="library"]').click();
       await expect(review(page)).toHaveCount(0);
-      await page.locator('#ui2Tabs .ui2-nav-item[data-view="box"]').click();
+      await reachKeyActions(page);
       await expect(page.locator('#presetTransferBtn')).toBeEnabled();
+      await expect(review(page)).toHaveCount(0);
+      // Another tab of the speaker's page closes it too.
+      await startCopy(page, { slots: CHOSEN });
+      await expect(line(page, 1)).toBeVisible();
+      await page.locator('#ui2SpkTab-sound').click();
       await expect(review(page)).toHaveCount(0);
       expect(await mock.count('CopyPresetKeysAcrossBoxes')).toBe(0);
     });

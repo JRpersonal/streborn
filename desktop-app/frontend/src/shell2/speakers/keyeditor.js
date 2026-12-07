@@ -33,6 +33,14 @@
 // A poll never rebuilds the search field under the user's fingers, and the
 // outcome line stays one live region that a screen reader hears change.
 //
+// Next to the heading of the keys sits the "More key actions" menu
+// (Transfer, Print stickers; views/music/keysmenu.js): copying this speaker's
+// keys to other speakers and printing key stickers belong with the keys, not
+// with Radio, where people who mostly listen to the Library never looked
+// (discussion #2350). It is the Music view's own menu node, moved here
+// (placeKeyActions), so its entries keep their ids, their handlers and their
+// flows; the copy's source is the page's speaker, the one you control.
+//
 // The editor sits in its own slot of the Keys panel (speaker.js), outside the
 // classic settings body, so a reload of the settings never takes it down. It
 // acts on the page's speaker, which is always the speaker you control
@@ -104,6 +112,10 @@ let aimFocus = '';
 // AIM_MS is how long an aim waits for its speaker's editor. The page opens
 // at once; a visit much later must not land on an old choice.
 export const AIM_MS = 30000;
+
+// The "More key actions" menu (#keyActions), once found: a rebuilt frame
+// takes it down with the old slot, and the next paint puts it into the new one.
+let keyActions = null;
 
 const L = (k, v) => t(`ui2.speakers.keyEditor.${k}`, v);
 const n = () => keyNum(ed.slot, t);
@@ -240,6 +252,7 @@ function paint(force = false) {
   const what = nowPlayingWhat(sameBoxIdentity(state.currentBox, box) ? state : {}, L('nowUnnamed'));
   setText('#kaeTitle', L('title', { name: speaker }));
   setText('#kaeKeysLabel', L('keysLabel', { name: speaker }));
+  placeKeyActions();
   part('keys', [speaker, ed.presets, ed.keysErr, ed.slot, keyWebhookSlots(ed.wh.cfg)], '#kaeKeyArea', keyAreaHTML);
   paintNow(what);
   paintResult();
@@ -261,6 +274,22 @@ function paint(force = false) {
     if (again && typeof again.focus === 'function') again.focus();
   }
   if (aimFocus) focusAim();
+}
+
+// placeKeyActions moves the "More key actions" menu (Transfer, Print
+// stickers) from wherever it is into its slot beside the keys' heading, once
+// per frame: a repaint that finds it there moves nothing, so a menu that has
+// the keyboard keeps it. deps.syncKeyActions brings its entries up to date
+// right away (Transfer is off without another speaker) instead of at the next
+// status poll.
+function placeKeyActions() {
+  const slot = root.querySelector('#kaeKeyActions');
+  if (!slot) return;
+  const found = typeof document !== 'undefined' ? document.getElementById('keyActions') : null;
+  if (found) keyActions = found;
+  if (!keyActions || keyActions.parentNode === slot) return;
+  slot.appendChild(keyActions);
+  if (typeof deps.syncKeyActions === 'function') deps.syncKeyActions();
 }
 
 // part redraws one part of the frame when what it shows changed.
@@ -351,7 +380,10 @@ function frameHTML() {
       <p class="kae-intro">${escapeHtml(L('intro'))}</p>
       <div class="kae-grid">
         <div class="kae-keys">
-          <h4 class="kae-sub" id="kaeKeysLabel"></h4>
+          <div class="kae-keys-head">
+            <h4 class="kae-sub" id="kaeKeysLabel"></h4>
+            <div class="kae-key-actions" id="kaeKeyActions"></div>
+          </div>
           <div class="kae-keyarea" id="kaeKeyArea"></div>
           <div class="kae-now">
             <p class="kae-now-text" id="kaeNowText"></p>

@@ -219,6 +219,8 @@ releases later.
   Transfer and Print stickers, both done now and then, are the two entries
   of one "More key actions" menu button right beside the keys heading
   (`views/music/keysmenu.js`), in the classic layout too, under the keys.
+  Since 7 December the preview has that menu on Speakers > Keys and alarms,
+  see "Copying keys and printing stickers sit with the keys" below.
   And the heading names a stereo pair by the pair's name even when the pair
   half was chosen before the first zone round (the keys are drawn again
   once the round says it is a pair).
@@ -267,6 +269,23 @@ releases later.
   less motion asked for, the slot opens and the rows stand at once
   (`views/music/ui2radio.js wireReorder`, the model in `ui2stations.js`).
   The classic layout keeps its own up and down buttons.
+- **Copying keys and printing stickers sit with the keys (2026-12-07,
+  discussion #2350).** On Radio the "More key actions" menu (Transfer, Print
+  stickers) was found only by those who play radio; who mostly listens to
+  the Library looked for it where a speaker's keys are set up. The preview
+  now shows the menu right beside the "Keys of Living room" heading of the key
+  editor on Speakers > the speaker > Keys and alarms, and no longer on Radio
+  (moved, not doubled: one place for the keys' occasional jobs). It is the
+  same menu node with the same entries, handlers and keyboard
+  (`placeKeyActions` in `shell2/speakers/keyeditor.js` moves it there; its
+  classic row under the Radio keys stays hidden in the preview), so the
+  copy dialog, the review before a copy and the sticker sheet work as
+  before. The copy's source is the page's speaker, which is always the
+  speaker you control. The Transfer result line and the review open under
+  that heading; leaving Keys and alarms (another tab of the speaker or
+  another view) closes an open review, which copies nothing. The classic
+  layout keeps the menu under its Radio keys. The one-time "New: print
+  stickers" hint under the Radio keys is unchanged.
 - **Music services shows one service at a time (2026-12-06).** Spotify
   filled the page and many never scrolled down to Deezer, Pandora &
   iHeartRadio and SiriusXM. A row of tabs under the title now has one tab

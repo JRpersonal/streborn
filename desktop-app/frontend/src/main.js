@@ -365,6 +365,7 @@ import {
   saveSpotifyToSlot,
   showSlotPicker,
   syncFavRemovals,
+  syncKeyActions,
   syncSearchModeButtons,
   syncVolumeScopeOnZoneLive,
   toggleFav,
@@ -970,9 +971,10 @@ function switchView(view) {
   // action, not to greet the user on every return to the tab (#882, the
   // "stereo pair cannot be grouped" note that survived every screen change).
   if (view !== 'multiroom') { stopMultiroomLive(); resetMultiroomNotes(); }
-  // A UI 2.0 review of a copy of keys lives under the Radio view's keys; it
-  // does not wait, unseen, on another view for an answer.
-  if (view !== 'box') closeKeyCopyReview();
+  // A UI 2.0 review of a copy of keys lives under the keys of Speakers > Keys
+  // and alarms (the settings view, #2350); it does not wait, unseen, on
+  // another view for an answer. The classic layout has no review.
+  if (view !== 'settings') closeKeyCopyReview();
   $('view-spotify').classList.toggle('hidden', view !== 'spotify');
   $('view-wishes').classList.toggle('hidden', view !== 'wishes');
   // The UI 2.0 Speakers list is a view of the preview shell only
@@ -1519,6 +1521,9 @@ function safeMountShell2() {
         loadFavStore,
         loadPresets,
         refreshStatus,
+        // The "More key actions" menu (Transfer, Print stickers) sits by the
+        // editor's keys (#2350); this refreshes its entries once it moved there.
+        syncKeyActions,
       },
       reportProblem: reportProblemWithCheck,
       checkAppUpdate: (manual) => {

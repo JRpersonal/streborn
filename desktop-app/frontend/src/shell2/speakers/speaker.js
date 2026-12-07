@@ -101,6 +101,7 @@ import { tabIndexFor } from '../../tabrow.js';
 import { connectBusy, listStateNow, noSpeakersState } from '../state.js';
 import { attentionCardHTML, attentionItems, attentionSig, runAttentionAction } from '../attention.js';
 import { openKeyEditorWebhook, paintKeyEditor } from './keyeditor.js';
+import { closeKeyCopyReview } from '../keycopyreview.js';
 import './speaker.css';
 
 const tabId = (tab) => `ui2SpkTab-${tab}`;
@@ -358,6 +359,9 @@ export function selectSpeakerTab(tab, { focus = false } = {}) {
   // Coming to Keys and alarms: the editor reads the keys again, they may have
   // changed on Radio, on the speaker or on a phone meanwhile.
   if (next === 'keys' && activeTab !== 'keys') keyEditorEntry = true;
+  // A review of a copy of keys (Transfer in the "More key actions" menu by
+  // the editor's keys, #2350) does not wait, unseen, on another tab.
+  if (activeTab === 'keys' && next !== 'keys') closeKeyCopyReview();
   activeTab = next;
   if (!frameRoot) return;
   if (panelsEl) panelsEl.dataset.tab = activeTab;

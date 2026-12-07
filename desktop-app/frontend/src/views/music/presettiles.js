@@ -68,6 +68,17 @@ import { wireKeyActionsMenu } from './keysmenu.js';
 import { keyFocusMark, keyReport, restoreKeyFocus, syncUi2Keys } from './ui2radio.js';
 import { reducedMotion, ui2KeyHoldOpts } from './ui2keyedit.js';
 
+// syncKeyActions brings the "More key actions" menu and its entries
+// (Transfer, Print stickers) up to date and wires them on first sight. Every
+// draw of the keys calls it; so does the UI 2.0 key editor once it has moved
+// the menu next to its keys (shell2/speakers/keyeditor.js, #2350).
+export function syncKeyActions() {
+  wireKeyActionsMenu();
+  wirePresetTransferRow();
+  updatePresetTransferRow();
+  syncStickerEntry();
+}
+
 export function renderPresets() {
   const grid = $('presets');
   // The preview keeps the keyboard on the key it was on across the rebuild.
@@ -81,10 +92,7 @@ export function renderPresets() {
   // Which rows hold the key that is playing, for the tab's playing marker.
   const playingRows = new Set();
   // The transfer row lives right under the grid and follows the selection.
-  wireKeyActionsMenu();
-  wirePresetTransferRow();
-  updatePresetTransferRow();
-  syncStickerEntry();
+  syncKeyActions();
   renderGroupControl();
   const activeSlot = activeSlotFromLocation(state.nowLocation);
   // Remember the active Spotify slot from the per-slot /spotify/stream-<slot>.ogg
