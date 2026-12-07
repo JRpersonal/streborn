@@ -194,10 +194,46 @@ export function blockedAccountsFromReply(np, names) {
   return out;
 }
 
+// blockedReason is why one entry of a reply's blockedAccounts is blocked, in
+// one word: 'refused' (Spotify refuses its audio on (STR)), 'free' (refused
+// for being a free account) or 'login' (Spotify rejected its saved login);
+// '' for an entry it cannot read.
+export function blockedReason(b) {
+  if (!b) return '';
+  if (b.kind === 'loginRejected' || b.kind === 'login') return 'login';
+  if (b.kind === 'refused') return b.free ? 'free' : 'refused';
+  return '';
+}
+
+// blockedReasonsFromReply maps the id of every account a /spotify/info reply
+// lists as blocked to its blockedReason, {} for none. For matching an account
+// the app already holds by id (the login the copy button spreads, the account
+// a key plays under); the ids are never drawn.
+export function blockedReasonsFromReply(np) {
+  const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
+  const out = {};
+  for (const b of list) {
+    const id = String((b && b.account) || '').trim();
+    const why = blockedReason(b);
+    if (id && why && !out[id]) out[id] = why;
+  }
+  return out;
+}
+
+// blockedReasonText is the short line naming a blockedReason, the same words
+// as the badge on the Spotify page; '' for none.
+export function blockedReasonText(why, t) {
+  switch (why) {
+    case 'login': return t('spotify.blocked.login');
+    case 'free': return t('spotify.blocked.free');
+    case 'refused': return t('spotify.blocked.refused');
+    default: return '';
+  }
+}
+
 // blockedBadge is what an entry says about its account.
 function blockedBadge(b, t) {
-  if (b.kind === 'login') return t('spotify.blocked.login');
-  return t(b.free ? 'spotify.blocked.free' : 'spotify.blocked.refused');
+  return blockedReasonText(blockedReason(b), t);
 }
 
 // blockedListHTML is one line per blocked account: its name and a badge

@@ -7,10 +7,17 @@ import { state } from '../../state.js';
 import { $, escapeHtml, sleep, formatRemaining } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { firmwareGuideMount, firmwareGuideNeeded } from '../../fwguide.js';
-import { BoxInstallReachable, ProbeSetupAP, GetBoxFirmware, DiscoverBoxes } from '../../api.js';
+import { BoxInstallReachable, ProbeSetupAP, GetBoxFirmware, DiscoverBoxes, BoxAgentVersion, BrowserOpenURL } from '../../api.js';
 import { deps } from './deps.js';
 import { wireOutdatedFirmwareLinks } from './installhelp.js';
 import { waitForBoxAfterSetup } from './install.js';
+import {
+  newStrRestartTracker, trackStrRestarts, markStrBackSettled, strRestartDeadline,
+  stickOnStrVerdict, stickOnStrMessage,
+} from './strrestart.js';
+
+// Where an owner gets an older app, to prepare a stick with an older STR.
+const RELEASES_URL = 'https://github.com/JRpersonal/streborn/releases';
 
 // showAwaitBoxReadyPanel renders the "do this on the speaker now" instructions
 // plus a confirm button that stays DISABLED while a background watcher works out
@@ -69,7 +76,11 @@ let watchGeneration = 0;
 //   - firmware too old (on the network, SSH off, firmware outdated/unparsable):
 //     update via the Bose app first; a "try anyway" escape never hard-blocks,
 //   - ready (SSH open) / already STR / a factory-fresh setup network,
-//   - wrong/multiple speakers (a pinned target that is not the one online).
+//   - wrong/multiple speakers (a pinned target that is not the one online),
+//   - the stick went into a speaker that already runs STR: it was seen running
+//     STR, went away, and answers as STR again with a stick in it (#2096,
+//     strrestart.js). Said plainly, in green, instead of running into the
+//     "the stick wasn't read" timeout.
 // A separate 1s ticker keeps the countdown live between polls.
 async function watchForSpeakerReady({ ssid, pass, html, generation }) {
   const statusEl = $('setupAwaitStatus');
@@ -81,7 +92,10 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
 
   const wantedHost = (state.setupTarget && state.setupTarget.box) ? state.setupTarget.box.host : '';
   const watcherStart = Date.now();
-  const deadline = watcherStart + 6 * 60 * 1000;
+  // Six minutes, moved out while a speaker seen running STR in this wait is
+  // restarting (strRestartDeadline).
+  let deadline = watcherStart + 6 * 60 * 1000;
+  const strTrack = newStrRestartTracker();
   const GRACE_MS = 90 * 1000;
   const fwCache = {}; // host -> { at, info }; firmware does not change mid-watch
   // TWO timestamps, and the difference between them is the whole point.
@@ -139,10 +153,53 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
     if (stickDetails) stickDetails.open = false;
     waitForBoxAfterSetup({ ssid, pass, html });
   };
+  // The stick went into a speaker that already runs STR, and it read the
+  // stick when it restarted. Not an error: nothing is left to install.
+  const showStickOnStr = (box, before, now) => {
+    liveSearchKey = null; lastSeenState = 'str-stick';
+    const name = box.friendlyName || box.name || box.model || 'SoundTouch';
+    const msg = stickOnStrMessage({ name, before, now });
+    setStatus('setup-ok', t(msg.key, msg.vars),
+      `<div class="muted small">${escapeHtml(t('setup.awaitStickOnStrTakeOut'))}</div>` +
+      `<div class="muted small">${escapeHtml(t('setup.awaitStickOnStrOlder'))} ` +
+      `<a href="#" id="setupOlderReleases">${escapeHtml(t('setup.awaitStickOnStrOlderLink'))}</a></div>`);
+    const older = $('setupOlderReleases');
+    if (older) older.onclick = (e) => { e.preventDefault(); BrowserOpenURL(RELEASES_URL); };
+    arm(t('setup.awaitContinueBtn'), () => {
+      aborted = true;
+      stopTicker();
+      state.currentBox = box;
+      deps.switchView('box');
+    });
+  };
 
   while (Date.now() < deadline && !ready && !aborted && mine()) {
     let list = [];
     try { list = (await DiscoverBoxes(4)) || []; } catch {}
+    if (!mine()) break;
+
+    // A speaker seen running STR that went away and answers as STR again:
+    // most likely the stick went into it (#2096). Its own agent says whether
+    // a stick is in and how long it has been up, so a discovery hiccup on an
+    // unrelated speaker is not taken for it.
+    let stickOnStr = false;
+    for (const { box, before, downAt } of trackStrRestarts(strTrack, list, Date.now())) {
+      if (wantedHost && box.host !== wantedHost) {
+        markStrBackSettled(strTrack, box.host, box.version);
+        continue;
+      }
+      let agent = null;
+      try { agent = await BoxAgentVersion(box.host, box.port || 0); } catch {}
+      const verdict = stickOnStrVerdict({ agent, downAt, now: Date.now() });
+      if (verdict === 'ignore') markStrBackSettled(strTrack, box.host, (agent && agent.version) || box.version);
+      if (verdict !== 'show') continue;
+      showStickOnStr(box, before, (agent && agent.version) || box.version);
+      stickOnStr = true;
+      break;
+    }
+    if (stickOnStr) { ready = true; break; }
+    deadline = strRestartDeadline(strTrack, deadline, wantedHost);
+
     // No target pinned: match only an STR-FREE (stock) speaker, the one we are
     // here to install. An already-STR speaker on the network is NOT the target
     // of a fresh stick setup, so it is ignored and we keep waiting for the new
