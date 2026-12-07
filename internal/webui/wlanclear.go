@@ -370,7 +370,7 @@ func wlanClearState(r *http.Request) map[string]any {
 // answer 409 with {"status":"refused","code":...}.
 func (s *Server) handleBoxWLANClear(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "wlan clear only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "wlan clear only allowed from LAN")
 		return
 	}
 	var req struct {

@@ -282,7 +282,7 @@ var deezerNewLoginGone = map[string]any{
 
 func (s *Server) handleDeezerAccount(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "music service settings only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "music service settings only allowed from LAN")
 		return
 	}
 	if s.deezer == nil {

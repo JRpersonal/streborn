@@ -751,7 +751,7 @@ func (s *Server) usbLibraryEntry(host string) (usbServerEntry, bool) {
 // cover names only).
 func (s *Server) handleUSB(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "LAN only", http.StatusForbidden)
+		refuseLANOnly(w, r, "LAN only")
 		return
 	}
 	lib, info, ok := s.usbServed(true)

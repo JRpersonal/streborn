@@ -143,7 +143,7 @@ func (s *Server) USServicesDebugSnapshot() any {
 
 func (s *Server) handleUSServices(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "music service settings only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "music service settings only allowed from LAN")
 		return
 	}
 	if s.native == nil {
@@ -180,7 +180,7 @@ func (s *Server) handleUSServices(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleNativeAccount(typ string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !isLocalRequest(r) {
-			http.Error(w, "music service settings only allowed from LAN", http.StatusForbidden)
+			refuseLANOnly(w, r, "music service settings only allowed from LAN")
 			return
 		}
 		if s.native == nil {

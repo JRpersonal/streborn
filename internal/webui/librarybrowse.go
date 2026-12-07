@@ -363,7 +363,7 @@ func (s *Server) handleLibraryLocate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "LAN only", http.StatusForbidden)
+		refuseLANOnly(w, r, "LAN only")
 		return
 	}
 	udn := r.URL.Query().Get("udn")

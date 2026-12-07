@@ -77,3 +77,29 @@ func TestNoHandlerGatesOnTheAddressAlone(t *testing.T) {
 		}
 	}
 }
+
+// A LAN caller refused for a proxy header is told so, not sent looking for a
+// network problem (#2352, Home Assistant Ingress).
+func TestAProxyRefusalNamesTheHeader(t *testing.T) {
+	useTempNAND(t)
+	s := quietServer("127.0.0.1")
+	r := httptest.NewRequest(http.MethodPost, "/api/agent/ssh", strings.NewReader(`{"persistent":true}`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Forwarded-For", "192.168.1.9")
+	r.RemoteAddr = "192.168.1.2:5000"
+	w := httptest.NewRecorder()
+	s.handleAgentSSH(w, r)
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "X-Forwarded-For header") {
+		t.Errorf("status %d body %q, want 403 naming the proxy header", w.Code, w.Body.String())
+	}
+}
+
+// A caller off the LAN gets no proxy note: the proxy is not why it was refused.
+func TestARefusalOffTheLANCarriesNoProxyNote(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Header.Set("X-Forwarded-For", "192.168.1.9")
+	r.RemoteAddr = "198.51.100.4:5000"
+	if n := proxyRefusalNote(r); n != "" {
+		t.Errorf("note %q for a caller off the LAN", n)
+	}
+}

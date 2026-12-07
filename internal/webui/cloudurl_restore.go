@@ -30,7 +30,7 @@ func (s *Server) handleRestoreCloudURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "cloud URL restore only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "cloud URL restore only allowed from LAN")
 		return
 	}
 	heal := healSDKCloudURLs()

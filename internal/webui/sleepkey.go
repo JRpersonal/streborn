@@ -262,7 +262,7 @@ func (s *Server) pushSleepToGroup(notice bool) {
 // {"shown":false}, still 200.
 func (s *Server) handleDisplaySleep(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	if !requireMethod(w, r, http.MethodPost) {
@@ -316,7 +316,7 @@ func (s *Server) handleKeyActions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	switch r.Method {

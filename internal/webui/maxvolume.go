@@ -145,7 +145,7 @@ func (s *Server) turnDownToMax(level, limit int) {
 // so the setting does what it says the moment it is saved.
 func (s *Server) handleMaxVolume(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	path := s.maxVolumePath

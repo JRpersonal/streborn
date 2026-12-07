@@ -190,7 +190,7 @@ func deezerFallbackName(l DeezerLink) string {
 
 func (s *Server) handleDeezerPlay(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "music service settings only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "music service settings only allowed from LAN")
 		return
 	}
 	if r.Method != http.MethodPost {

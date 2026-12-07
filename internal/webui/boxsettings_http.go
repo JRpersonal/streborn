@@ -554,7 +554,7 @@ func (s *Server) handleBoxReboot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "reboot only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "reboot only allowed from LAN")
 		return
 	}
 	s.logger.Info("Box reboot requested by user")
@@ -576,7 +576,7 @@ func (s *Server) handleBoxReboot(w http.ResponseWriter, r *http.Request) {
 // rewrites the attribute and reboots, exactly like the iOS app.
 func (s *Server) handleBoxAirplayOpt(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	var path string
@@ -656,7 +656,7 @@ func (s *Server) handleBoxAirplayOpt(w http.ResponseWriter, r *http.Request) {
 // turns it off here.
 func (s *Server) handleResumeOnPowerOn(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	switch r.Method {
@@ -727,7 +727,7 @@ func (s *Server) displayTrackActiveNow(ctx context.Context) (active bool, why st
 // the box, so it is the user's explicit choice.
 func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	switch r.Method {

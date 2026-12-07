@@ -272,7 +272,7 @@ func (s *Server) deezerRosterName(ip string) string {
 // requires a JSON content type, so a cross-site form cannot start it.
 func (s *Server) deezerMethodGuard(w http.ResponseWriter, r *http.Request, method string, write bool) bool {
 	if !isLocalRequest(r) {
-		http.Error(w, "music service settings only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "music service settings only allowed from LAN")
 		return false
 	}
 	if s.deezer == nil {

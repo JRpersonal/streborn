@@ -859,7 +859,7 @@ func (s *Server) handleBoxWLANNetworks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "wlan networks only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "wlan networks only allowed from LAN")
 		return
 	}
 	if r.Method == http.MethodDelete {
@@ -913,7 +913,7 @@ func (s *Server) handleBoxWLANForgetOthers(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "wlan forget only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "wlan forget only allowed from LAN")
 		return
 	}
 	var req struct {

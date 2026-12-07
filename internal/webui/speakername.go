@@ -223,7 +223,7 @@ func (s *Server) handleBoxNameRepair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)

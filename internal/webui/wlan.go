@@ -70,7 +70,7 @@ func (s *Server) handleBoxWLANScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "wlan scan only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "wlan scan only allowed from LAN")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
@@ -97,7 +97,7 @@ func (s *Server) handleBoxWLAN(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "wlan switch only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "wlan switch only allowed from LAN")
 		return
 	}
 	var req struct {

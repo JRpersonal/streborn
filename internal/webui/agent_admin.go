@@ -632,7 +632,7 @@ func (s *Server) handleAgentEnableSSH(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "enable-ssh only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "enable-ssh only allowed from LAN")
 		return
 	}
 	// Bose's /etc/init.d/sshd only starts sshd when this marker is present.
@@ -1362,7 +1362,7 @@ func (s *Server) handleRemoveConflictingMod(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	mod := detectConflictingMod()
@@ -2265,6 +2265,12 @@ func (s *Server) refuseNonLAN(w http.ResponseWriter, r *http.Request, what strin
 	caller := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(caller); err == nil {
 		caller = host
+	}
+	if note := proxyRefusalNote(r); note != "" {
+		s.logger.Warn("refused: the caller is on the LAN but the request came through a proxy",
+			"endpoint", what, "caller", caller, "header", proxiedBy(r))
+		http.Error(w, what+" only allowed from LAN"+note, http.StatusForbidden)
+		return
 	}
 	local := localSubnetsFn()
 	// "I cannot tell" is not "you are not local", and saying the second when
