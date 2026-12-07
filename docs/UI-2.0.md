@@ -251,6 +251,22 @@ releases later.
   genre chips, "Station missing?" sits right under the search row, so the
   page fits the 1240 x 720 window of a 13" or 14" MacBook with the dock at
   the bottom.
+- **Favourites move like a list you can feel (2026-12-07, discussion
+  #2278).** A click anywhere on a favourite's row that is not one of its
+  buttons selects it (tinted, an accent bar at its start, `aria-current`)
+  and puts the keyboard on its drag handle; a click on a row plays nothing,
+  Play stays its own button. Up and Down then move it one place, Home and
+  End to the ends, it stays selected wherever it goes, and the polite live
+  region under the list says "Rush Radio is now at position 3 of 12". Up on
+  the first and Down on the last move nothing. The arrows only move a row
+  from its handle, so the search field and the row's buttons keep their own
+  keys, and the handle stays the row's one extra Tab stop. While a row is
+  dragged by its handle, the rows between its old place and the pointer
+  slide aside and a dashed slot as tall as the row opens where it will land;
+  after a drop or a key press the neighbours glide to their new places. With
+  less motion asked for, the slot opens and the rows stand at once
+  (`views/music/ui2radio.js wireReorder`, the model in `ui2stations.js`).
+  The classic layout keeps its own up and down buttons.
 - **Music services shows one service at a time (2026-12-06).** Spotify
   filled the page and many never scrolled down to Deezer, Pandora &
   iHeartRadio and SiriusXM. A row of tabs under the title now has one tab
