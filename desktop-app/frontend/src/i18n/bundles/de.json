@@ -2328,7 +2328,7 @@
   "ui2.spotify.sync.which": "Dieses Konto kopieren",
   "ui2.spotify.sync.option": "{{account}} (von {{speaker}})",
   "ui2.spotify.sync.optionNameless": "Konto, dessen Name noch nicht bekannt ist (von {{speaker}})",
-  "ui2.spotify.sync.markRefused": "(von Spotify gesperrt)",
+  "ui2.spotify.sync.markRefused": "(durch Spotify gesperrt)",
   "ui2.spotify.sync.markFree": "(kostenloses Konto)",
   "ui2.spotify.sync.markLogin": "(Anmeldung abgelehnt)",
   "ui2.spotify.sync.warn": "{{why}}. Kopierst du es, spielt es auf den anderen Lautsprechern trotzdem nicht.",
