@@ -76,11 +76,14 @@ function expectOneColumn(m) {
   expect(m.textOut).toEqual([]);
 }
 
-// The name is 14px and 16px from a 1600px window on (#2361); the picture
-// still grows with the grid.
+// The name is 14px and 16px from a 1440px window on (#2361); the picture
+// still goes by the grid: 40px in the smallest window, so the name has room
+// beside it, 48px from about 1060px, 56px in full screen.
 const WINDOWS = [
-  { width: 1000, height: 700, logo: 48, name: 14 },
+  { width: 1000, height: 700, logo: 40, name: 14 },
   { width: 1240, height: 740, logo: 48, name: 14 },
+  { width: 1439, height: 900, logo: 48, name: 14 },
+  { width: 1440, height: 900, logo: 48, name: 16 },
   { width: 1920, height: 1080, logo: 56, name: 16 },
 ];
 
@@ -143,7 +146,11 @@ test.describe('text size 3', () => {
 // smallest window, 12 at a larger text size, and Extra large came out smaller
 // than Large because the grid-width step fought the text size's zoom. Now the
 // name's size steps by the window, so Normal < Large < Extra large on screen
-// at every window, by the setting's own 1.15 and 1.30.
+// at every window, by the setting's own 1.15 and 1.30. The 20 characters at
+// 1000px also hold on Linux (CI), whose Arial-wide font needs about 143px for
+// "- TOP 100 - DJ Charts": the smallest window's narrow-grid step (40px
+// picture, 8px gap) gives the name 153px there; with the 48px picture it had
+// 141px and broke after "DJ", 15 characters.
 const DJ = '- TOP 100 - DJ Charts - / - REMIX DEEJAY Radio';
 const SCALES = [['Normal', ''], ['Large', 'a11y-scale-l'], ['Extra large', 'a11y-scale-xl']];
 
