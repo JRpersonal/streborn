@@ -764,6 +764,19 @@ html.ui2 .ui2-spk-playing {
   color: var(--u-ok);
 }
 html.ui2 .ui2-spk-playing svg { display: block; }
+/* The star after the name of a fixed group's main speaker (speakers.js
+   groupMainMarkHTML, #2357): the Multi-Room page's star, in the accent
+   colour, on the name's first line like the playing mark. */
+html.ui2 .ui2-spk-main {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1.3em;
+  height: 1lh;
+  margin-inline-start: 6px;
+  color: var(--u-accent);
+  cursor: help;
+}
 /* The Wi-Fi symbol (wifisignal.js, speakers.js wifiMarkHTML) stands at the
    right end of the name's first line, so the symbols of a list form one
    column at the edge and the name keeps its own width left of it (a long

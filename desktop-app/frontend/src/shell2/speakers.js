@@ -23,7 +23,7 @@
 
 import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
-import { groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
+import { fixedGroupRoles, groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
 import { roomItems } from './rooms.js';
 import { CHIP_LABEL_KEYS, chipHTML, pillLabel, pillTitle, statusPillHTML } from './pill.js';
 import { discoveryPhase, noSpeakersState } from './state.js';
@@ -144,6 +144,17 @@ export function sidebarModel(boxes, ctx = {}) {
     const v = typeof tw.get === 'function' ? tw.get(host) : tw[host];
     return v === 'pause' || v === 'resume' ? v : '';
   };
+  // The main speaker of every fixed group carries a star after its name, while
+  // the group plays and while it is idle (#2357): a fixed group forms when its
+  // main speaker plays, and with nothing playing yet the list did not say
+  // which speaker that is. The same zone answers the list already reads
+  // (groups.js fixedGroupRoles, also behind Speakers > All speakers).
+  const roles = fixedGroupRoles(zl, list, (b) => labelVia(ctx.label, b));
+  const groupMainOf = (r) => {
+    if (r.kind !== 'str' || r.inPair) return '';
+    const role = roles.get(r.host);
+    return role && role.role === 'main' ? groupMainWords(role.members) : '';
+  };
   const notes = ctx.notes || null;
   const noteOf = (host) => {
     if (!notes || !host) return null;
@@ -227,6 +238,8 @@ export function sidebarModel(boxes, ctx = {}) {
       pending: !!edit,
       master: action && master ? master.host : '',
     };
+    const groupMain = groupMainOf(r);
+    if (groupMain) row.groupMain = groupMain;
     // Where the running edit takes the speaker. Before the speakers answered,
     // the row's own "+" or "-" says it; once they did, the row has already
     // moved (the optimistic zone puts a joining speaker into the group, where
@@ -398,9 +411,17 @@ export function rowNameTitle(row) {
   return row.title ? `${row.name}\n${row.title}` : row.name;
 }
 
-// rowState is everything a row shows as words: the pill and every chip.
+// groupMainWords names what the star on a fixed group's main speaker means,
+// with the members it plays to: its tooltip and part of the row's accessible
+// name (the same words as Speakers > All speakers).
+export function groupMainWords(members) {
+  return t('ui2.speakers.list.groupMain', { names: (members || []).filter(Boolean).join(', ') });
+}
+
+// rowState is everything a row shows as words: the pill, every chip, and the
+// star of a fixed group's main speaker.
 function rowState(row) {
-  return [pillLabel(row.pill), ...(row.chips || []).map((c) => (CHIP_LABEL_KEYS[c] ? t(CHIP_LABEL_KEYS[c]) : '')), row.attention || '']
+  return [pillLabel(row.pill), ...(row.chips || []).map((c) => (CHIP_LABEL_KEYS[c] ? t(CHIP_LABEL_KEYS[c]) : '')), row.attention || '', row.groupMain || '']
     .filter(Boolean).join(', ');
 }
 
@@ -456,6 +477,15 @@ function playingMarkHTML() {
   const words = pillLabel('playing');
   return `<span class="ui2-spk-playing" data-kind="playing" role="img" aria-label="${escapeAttr(words)}" title="${escapeAttr(words)}">`
     + `${playingMarkSVG(14)}</span>`;
+}
+
+// groupMainMarkHTML is the star after the name of a fixed group's main
+// speaker, the same star the Multi-Room page puts on a group's main speaker.
+// The words are its tooltip; the pick button's accessible name says them too
+// (rowState), so the star itself is hidden from screen readers.
+function groupMainMarkHTML(row) {
+  if (!row.groupMain) return '';
+  return `<span class="ui2-spk-main" data-kind="groupMain" aria-hidden="true" title="${escapeAttr(row.groupMain)}">&#9733;</span>`;
 }
 
 // wifiId is the id of a row's Wi-Fi words, from its host like joinId.
@@ -514,6 +544,7 @@ function rowHTML(row, tabHost) {
     // data-name keeps the full name for what names the row in words.
     + `<span class="ui2-spk-name" data-name="${escapeAttr(row.name)}">${speakerIconHTML(row.models || [row.model])}`
     + `<span class="ui2-spk-text" title="${escapeAttr(rowNameTitle(row))}">${escapeHtml(rowNameShown(row))}</span>`
+    + groupMainMarkHTML(row)
     + (plays && !row.playsInGroup ? playingMarkHTML() : '')
     + wifi.mark
     + '</span>'

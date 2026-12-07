@@ -55,11 +55,15 @@ import { connectBusy, connectFocus, connectHTML, listStateNow, noSpeakersState, 
 import { attentionItems, attentionNoteHTML, attentionSig, runAttentionAction } from '../attention.js';
 import { allowsInstallAgain, checkLeadText, checkResultHTML } from '../../speakercheck.js';
 import { liveRegion } from '../live.js';
-import { up } from '../../boxes.js';
+import { fixedGroupRoles } from '../../groups.js';
 import { agoText } from '../../format.js';
 import { canRemoveFromList, removeOutcomeText } from '../../speakerremove.js';
 import { updateAllCount, updateAllTexts } from '../updateall.js';
 import './list.css';
+
+// fixedGroupRoles moved to groups.js (the sidebar reads it too); the list's
+// callers and tests keep importing it from here.
+export { fixedGroupRoles };
 
 // The pills of the list, in precedence order: a card shows the first that
 // holds. Not reachable first (every other fact about the speaker is stale),
@@ -148,35 +152,6 @@ export function listPillHTML(kind, title = '') {
   return `<span class="u-pill u-pill--${own.tone}" data-kind="${kind}"${title ? ` title="${escapeAttr(title)}"` : ''}>`
     + '<span class="u-pill-dot" aria-hidden="true"></span>'
     + `<span class="u-pill-text">${escapeHtml(t(own.key))}</span></span>`;
-}
-
-// fixedGroupRoles maps the address of every speaker in a fixed (permanent)
-// group to its place in it: { role: 'main', members: [names] } on the main
-// speaker, { role: 'member', main: name } on each member. Live and stored
-// groups alike: the main speaker's zone answer carries `permanent`, with its
-// live members while the group plays and the remembered ones while it does
-// not (groups.js storedPermanentGroupsOf reads the same answer).
-export function fixedGroupRoles(zoneLive, boxes, label = (b) => b.friendlyName || b.name || b.host) {
-  const out = new Map();
-  const list = (boxes || []).filter(Boolean);
-  const boxOf = (m) => list.find((x) => x.deviceID && m.deviceID && up(x.deviceID) === up(m.deviceID))
-    || list.find((x) => x.host && m.ip && x.host === m.ip) || null;
-  for (const b of list) {
-    if (b.kind === 'stock' || !b.deviceID || !b.host) continue;
-    const e = zoneLive && zoneLive[b.deviceID];
-    if (!e || !e.permanent) continue;
-    const raw = (e.members || []).length ? e.members : (e.remembered || []);
-    const members = raw.map((m) => ({ box: boxOf(m), name: m.name || '', ip: m.ip || '' }))
-      .filter((m) => !(m.box ? m.box.host === b.host : m.ip === b.host));
-    if (!members.length) continue;
-    const mainName = label(b) || b.host;
-    out.set(b.host, { role: 'main', members: members.map((m) => (m.box && label(m.box)) || m.name || m.ip) });
-    for (const m of members) {
-      const h = (m.box && m.box.host) || m.ip;
-      if (h && !out.has(h)) out.set(h, { role: 'member', main: mainName });
-    }
-  }
-  return out;
 }
 
 const ver = (v) => (v ? (/^v/i.test(String(v)) ? String(v) : `v${v}`) : '');

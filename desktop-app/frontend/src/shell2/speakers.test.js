@@ -388,8 +388,13 @@ describe('sidebar speaker markup', () => {
     const fixed = model({ zoneLive: { ...ZONES, MMM: { ...ZONES.MMM, permanent: true } } });
     expect(temp.groupFixed).toBe(false);
     expect(fixed.groupFixed).toBe(true);
-    // Same rows, same heading: only the group's own flag differs.
-    expect(JSON.stringify(fixed.pinned)).toBe(JSON.stringify(temp.pinned));
+    // Same rows, same heading: only the group's own flag differs, and the
+    // main speaker's star (#2357), which the signature must not be the only
+    // carrier of the flag for.
+    const noStar = (rows) => rows.map(({ groupMain: _star, ...r }) => r);
+    expect(fixed.pinned[0].groupMain).toBeTruthy();
+    expect(JSON.stringify(noStar(fixed.pinned))).toBe(JSON.stringify(temp.pinned));
+    expect(sidebarSignature({ ...fixed, pinned: noStar(fixed.pinned) })).not.toBe(sidebarSignature(temp));
     expect(fixed.headingKey).toBe(temp.headingKey);
     expect(sidebarSignature(fixed)).not.toBe(sidebarSignature(temp));
     expect(sidebarHTML(fixed)).toContain(`<li class="ui2-spk-fixed">${en['ui2.speakers.groups.pillFixed']}</li>`);
