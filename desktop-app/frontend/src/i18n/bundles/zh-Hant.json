@@ -2183,6 +2183,7 @@
   "group.addTitle": "把 {{name}} 加入群組",
   "group.removeTitle": "把 {{name}} 移出群組",
   "group.volumeLabel": "群組音量",
+  "group.volumeTitle": "同時調整群組內的所有喇叭，並保持彼此的平衡",
   "group.editStale": "在你的變更執行前群組已改變。請再試一次。",
   "group.memberVolumeLabel": "{{name}} 的音量",
   "group.dissolvedToast": "群組已解散",

@@ -23,6 +23,7 @@ import { renderShellSpeakers, syncShellGroupPanel } from '../../shell2/mount.js'
 import { deps } from './deps.js';
 // The stored display name of a stereo pair, for its one group chip.
 import { pairDisplayName } from '../../stereoNames.js';
+import { groupVolumeRowHTML } from '../../groupvolrow.js';
 
 // ---- Group control (below the presets, next to Transfer) ----
 // Chips to add/remove the other speakers to a multiroom group led by the
@@ -634,11 +635,10 @@ export function renderGroupControl() {
       + `<input type="range" id="memberVol-${id}" data-host="${b.host}" data-port="${b.port}" min="0" max="100" step="1" value="${v}" aria-label="${escapeAttr(t('group.memberVolumeLabel', { name }))}" />`
       + `<span class="vol-val" id="memberVolVal-${id}">${v}</span></div>`;
   }).join('');
-  const groupVolRow = slaves.length > 0
-    ? `<div class="group-vol-row"><span class="vol-icon" aria-hidden="true">&#128266;</span>`
-      + `<input type="range" id="groupVolume" min="0" max="100" step="1" aria-label="${escapeAttr(t('group.volumeLabel'))}" />`
-      + `<span class="muted small">${escapeHtml(t('group.volumeLabel'))}</span></div>`
-    : '';
+  // The group slider names itself (groupvolrow.js): in UI 2.0 it stands in the
+  // player in place of the speaker's own volume, and without its label it was
+  // taken for that.
+  const groupVolRow = slaves.length > 0 ? groupVolumeRowHTML(t, !!slot) : '';
   const memberVols = slaves.length > 0 ? `<div class="group-member-vols">${memberRows}</div>` : '';
   const volRow = groupVolRow + memberVols;
   // When a member is selected, name the group it belongs to so it is clear the
