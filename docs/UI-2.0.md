@@ -351,6 +351,26 @@ releases later.
   search row, "Station missing?" and the list share the column's width at
   every window size, still three keys a row. The classic layout is
   unchanged.
+- **The station's name on a key is one step smaller (#2361, 2026-12-07).**
+  At 16 px a long name ("- TOP 100 - DJ Charts - / - REMIX DEEJAY Radio")
+  broke after 15 characters in the smallest window and after 12 at Large,
+  where the classic tile fit about 23. A step by the grid's width also
+  fought the text size: the text size zooms the body, which narrows the grid
+  in CSS pixels, so Extra large fell back a step and came out smaller than
+  Large (18.2 vs 18.4 px on screen at 1000 px) or equal (20.8 vs 20.7 px at
+  1920 px). The name is now 14 px, semibold, and 16 px from a 1440 px
+  window on; that step goes by the window (a media query), which the zoom
+  leaves alone, so Normal, Large and Extra large always stand 1 : 1.15 :
+  1.30 on screen and Large shows the name the size Normal had. The picture
+  and the lines under the name still follow the grid. The grid's narrow
+  step (40 px picture, 8 px gap to the name) now starts under 760 px of
+  grid instead of 560 px, so it covers the smallest window (a 696 px grid)
+  and not only its Extra large: the name gets 153 px instead of 141 px
+  there. That made the difference on Linux, whose Arial-wide font needs
+  about 143 px for "- TOP 100 - DJ Charts" and broke after "DJ" with the
+  48 px picture. Line 1 of that name at Normal: 15 to 24 characters at
+  1000 px (Windows and Linux), 28 to 34 at 1240 px; at 1440 px it is 34 at
+  16 px.
 - **Searching for speakers sits with the speakers (2026-12-06).** The round
   arrow "Search speakers again" stood next to the Radio title, although it
   searches the network for speakers and has nothing to do with stations. In
