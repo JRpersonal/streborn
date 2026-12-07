@@ -142,7 +142,9 @@ for (const ui2 of [true, false]) {
       await expect(tip(page)).toBeVisible();
       await badge(page, 2).focus();
       await page.keyboard.press('Enter');
-      await page.waitForTimeout(300);
+      // Enter toggles the open tooltip shut: once it is hidden, the key
+      // handler has run, and it must not have played the key.
+      await expect(tip(page)).toBeHidden();
       expect(await mock.count('PlaySlot')).toBe(0);
     });
   });
