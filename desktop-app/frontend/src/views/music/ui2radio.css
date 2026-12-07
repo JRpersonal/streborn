@@ -230,13 +230,36 @@ html.ui2 #view-box .preset :is(.ren, .del) { min-width: 36px; }
 /* What is on a key, sized for the tile it has (Jens, 2026-12-06: "the logo
    and the station's name should be bigger, a lot of room is lost on the
    tiles"). The classic 32px picture and 14px name left most of a 300px tile
-   empty. "Key n", rename and clear stay small; the picture, the name and the
-   lines under it grow with the grid: the default window shows a 48px picture
-   and the name a step up, a full-screen window 56px and one more step, and a
-   narrow grid (the smallest window at the largest text size) keeps the
-   picture at 40px so the name still has room beside it. The picture stays a
+   empty. "Key n", rename and clear stay small; the picture and the lines
+   under the name grow with the grid: the default window shows a 48px
+   picture, a full-screen window 56px and the lines one step up, and a
+   narrow grid (the smallest windows, up to about 1060px at Normal and
+   further at a larger text size) keeps the picture at 40px, 8px from the
+   name, so the name still has room beside it. The picture stays a
    square with the same thin frame and cover crop as before (#2229), so every
-   key's picture is the same size. The name still stops after two lines. */
+   key's picture is the same size. The name still stops after two lines.
+
+   The station's name is the exception to "grows with the grid" (#2361). At
+   16px a long name like "- TOP 100 - DJ Charts - / - REMIX DEEJAY Radio"
+   broke after 15 characters in the smallest window, 12 at a larger text size,
+   where the classic tile fit about 23. And a step by the grid's width works
+   against the text size: the text size zooms the body, which shrinks the grid
+   in CSS pixels, so Extra large fell back a step and came out smaller than
+   Large (18.2 vs 18.4px at 1000px) or the same (20.8 vs 20.7px at 1920px).
+   So the name is one step smaller, 14px, and its one step up goes by the
+   window's width, which the zoom leaves alone: every text size steps at the
+   same window, and Normal, Large and Extra large always stay 1 : 1.15 : 1.30
+   (14, 16.1, 18.2px; 16, 18.4, 20.8px in a window of 1440px and more).
+   Large now shows the name the size Normal had, Extra large the size Large
+   had. Semibold (600), not bold.
+
+   The narrow-grid step used to start under 560px of grid, which only the
+   smallest window at Extra large reached. The smallest window itself (a
+   696px grid, 227px tiles) still gave the 48px picture and the 12px gap, so
+   the name had 141px: "- TOP 100 - DJ Charts" needs about 130px in Segoe UI
+   but about 143px in Arial-wide fonts (Liberation Sans on Linux), and broke
+   after "DJ" there, 15 characters. Under 760px of grid the name now has
+   153px, which fits it in both. */
 html.ui2 #view-box .preset .preset-body { gap: var(--u-space-3); }
 html.ui2 #view-box .preset:not(.empty) { padding-bottom: var(--u-space-2); }
 html.ui2 #view-box .preset .preset-logo {
@@ -251,8 +274,12 @@ html.ui2 #view-box .preset .preset-logo {
   border-radius: var(--u-radius);
 }
 html.ui2 #view-box .preset .name {
-  font-size: var(--u-fs-lg);
+  font-size: var(--u-fs-md);
+  font-weight: var(--u-fw-semibold);
   line-height: 1.25;
+}
+@media (width >= 1440px) {
+  html.ui2 #view-box .preset .name { font-size: var(--u-fs-lg); }
 }
 html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source, .preset-box-hint) {
   margin-top: 2px;
@@ -262,13 +289,11 @@ html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source,
 html.ui2 #view-box .preset .preset-state { font-size: var(--u-fs-sm); }
 @container ui2keys (width >= 1200px) {
   html.ui2 #view-box .preset .preset-logo { --ui2-key-logo: 56px; }
-  html.ui2 #view-box .preset .name { font-size: var(--u-fs-xl); }
   html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source, .preset-box-hint) { font-size: var(--u-fs-sm); }
 }
-@container ui2keys (width < 560px) {
+@container ui2keys (width < 760px) {
   html.ui2 #view-box .preset .preset-logo { --ui2-key-logo: 40px; }
   html.ui2 #view-box .preset .preset-body { gap: var(--u-space-2); }
-  html.ui2 #view-box .preset .name { font-size: var(--u-fs-md); }
 }
 
 /* ---------- Search bar ---------- */
