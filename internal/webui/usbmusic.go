@@ -27,6 +27,10 @@ package webui
 //     partition first and the files on the second (#2096), so every mounted
 //     partition is looked at, and a look that may not mount waits until the
 //     firmware has mounted them all before it serves or remounts anything.
+//   - The partition served is the first one that is not an EFI system
+//     partition (usbPickPartition): on a Mac-formatted stick that is
+//     sda2, where the music is. A stick with nothing but an EFI system
+//     partition is not served.
 //   - No timer and no poll. The state is looked at when the agent starts
 //     (detection only, no mount), when the kernel logs a USB disk attached or
 //     gone (OnUSBDiskLine, from the syslog the agent follows anyway), and
@@ -52,6 +56,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -107,8 +112,10 @@ const (
 // usbMusicSnapshot is the stick state, as the debug state and the server list
 // see it. A JSON-encoded Go value (webui.RegisterDebugSection).
 type usbMusicSnapshot struct {
-	Present      bool   `json:"present"`
-	Variant      string `json:"variant,omitempty"`
+	Present bool   `json:"present"`
+	Variant string `json:"variant,omitempty"`
+	// Device is the partition served or looked at ("sda1"; "sda2" on a
+	// Mac-formatted stick, whose sda1 is its EFI system partition).
 	Device       string `json:"device,omitempty"`
 	Filesystem   string `json:"filesystem,omitempty"`
 	FATType      string `json:"fat_type,omitempty"`
@@ -131,11 +138,19 @@ type usbMusicSnapshot struct {
 	// WaitingForLibrary is a FAT stick nothing mounted yet: the agent mounts
 	// it the first time a user opens the Library.
 	WaitingForLibrary bool `json:"waiting_for_library,omitempty"`
-	// OtherPartitions are the stick's partitions after the first one, each
+	// OtherPartitions are the stick's partitions other than Device, each
 	// as "sda2 /media/sda2" or "sda2 not mounted". An install marker on any
 	// of them makes the whole stick an install stick (#2096).
 	OtherPartitions []string `json:"other_partitions,omitempty"`
-	// WaitingForPartitions: the first partition is mounted, but another one
+	// SkippedEFI are the EFI system partitions passed over to find the one
+	// to serve, each with how it was recognised: "sda1 partition-type" (the
+	// GPT type GUID or MBR type 0xEF) or "sda1 label-efi" (the fallback when
+	// the partition table could not be read, usbmedia.LooksLikeESP).
+	SkippedEFI []string `json:"skipped_efi,omitempty"`
+	// EFIOnly: every partition of the stick is an EFI system partition, so
+	// there is nothing to serve. Not a refusal: no line in the Library.
+	EFIOnly bool `json:"efi_only,omitempty"`
+	// WaitingForPartitions: the partition to serve is mounted, but another one
 	// is not yet, so a look that may not mount decides nothing (no serving,
 	// no remount) until the firmware has mounted it, or a user opens the
 	// Library.
@@ -313,11 +328,7 @@ func (s *Server) usbRefresh(allowMount bool) usbMusicSnapshot {
 		return snap
 	}
 	snap.Present = true
-	// One stick, one partition: the first one. Sticks practically always
-	// carry exactly one, and a second partition is not worth the risk of
-	// serving half of an install stick.
-	part := parts[0]
-	snap.Device = part
+	snap.Device = parts[0]
 	if snap.Variant != "" && !usbMusicChassis[snap.Variant] {
 		s.usbDropLocked("this speaker cannot host a stick")
 		snap.Refusal = usbRefusalUnsupportedModel
@@ -326,26 +337,46 @@ func (s *Server) usbRefresh(allowMount bool) usbMusicSnapshot {
 	}
 	mountsRaw, _ := os.ReadFile(filepath.Join(usbProcRoot, "mounts"))
 	mounts := usbmedia.ParseMounts(string(mountsRaw))
-	m, mounted := usbmedia.MountOf(mounts, part)
-	others := usbOtherPartitions(parts[1:], mounts)
-	snap.OtherPartitions = others.lines
 
-	// Still the stick that is being served, from the same mount, with the
-	// same other partitions: nothing to read again.
-	if u.lib != nil && u.dev == part && mounted && m.Dir == u.dir && u.others == others.sig {
-		keep := prev
-		keep.CheckedAt, keep.Checks, keep.Variant = snap.CheckedAt, snap.Checks, snap.Variant
-		keep.LastKernelEvent, keep.LastKernelEventAt = snap.LastKernelEvent, snap.LastKernelEventAt
-		keep.LastDecoderError = snap.LastDecoderError
-		keep.MountOptions = m.Options
-		s.usbEnsureReadOnlyLocked(&keep, m)
-		u.snap = keep
-		return keep
+	// Still the stick that is being served, from the same partition and
+	// mount, with the same other partitions: nothing to read again, the
+	// partition table included.
+	if u.lib != nil && slices.Contains(parts, u.dev) {
+		m, mounted := usbmedia.MountOf(mounts, u.dev)
+		others := usbOtherPartitions(usbWithout(parts, u.dev), mounts)
+		if mounted && m.Dir == u.dir && u.others == others.sig {
+			keep := prev
+			keep.CheckedAt, keep.Checks, keep.Variant = snap.CheckedAt, snap.Checks, snap.Variant
+			keep.LastKernelEvent, keep.LastKernelEventAt = snap.LastKernelEvent, snap.LastKernelEventAt
+			keep.LastDecoderError = snap.LastDecoderError
+			keep.MountOptions = m.Options
+			s.usbEnsureReadOnlyLocked(&keep, m)
+			u.snap = keep
+			return keep
+		}
 	}
 	s.usbDropLocked("the stick changed")
 
+	// One partition is served: the first one that is not an EFI system
+	// partition. Sticks practically always carry exactly one partition; a
+	// stick formatted on a Mac carries its EFI partition first and the music
+	// on the second (#2096). Every other partition is only looked at for an
+	// install marker.
+	part, skipped := usbPickPartition(parts, mounts)
+	snap.SkippedEFI = skipped
+	if part != "" {
+		snap.Device = part
+	}
+	var m usbmedia.Mount
+	mounted := false
+	if part != "" {
+		m, mounted = usbmedia.MountOf(mounts, part)
+	}
+	others := usbOtherPartitions(usbWithout(parts, part), mounts)
+	snap.OtherPartitions = others.lines
+
 	// An install marker on any other mounted partition makes the whole stick
-	// an install stick, before anything on the first partition is served or
+	// an install stick, before anything on the partition to serve is served or
 	// remounted. A Mac formats a stick with a small EFI partition first
 	// (sda1) and the files on the second (sda2): the first one alone looks
 	// like a music stick (#2096).
@@ -369,6 +400,14 @@ func (s *Server) usbRefresh(allowMount bool) usbMusicSnapshot {
 			s.usbCommitLocked(snap)
 			return snap
 		}
+	}
+
+	// Nothing but an EFI system partition: no music to serve, nothing to
+	// mount or remount.
+	if part == "" {
+		snap.EFIOnly = true
+		s.usbCommitLocked(snap)
+		return snap
 	}
 
 	vol, verr := usbmedia.SniffDevice(filepath.Join(usbDevRoot, part))
@@ -609,7 +648,7 @@ func (s *Server) usbSettleAfterAttach(delays []time.Duration) {
 		time.Sleep(d)
 		snap = s.usbRefresh(false)
 		looks++
-		if snap.Present && (snap.Served || snap.Refusal != "") {
+		if snap.Present && (snap.Served || snap.Refusal != "" || snap.EFIOnly) {
 			break
 		}
 	}
@@ -653,8 +692,8 @@ type usbPartitionMount struct {
 	name, dir string
 }
 
-// usbOtherPartitions looks up the mounts of the stick's partitions after the
-// first one. It reads nothing from the stick.
+// usbOtherPartitions looks up the mounts of the stick's partitions other than
+// the one served. It reads nothing from the stick.
 func usbOtherPartitions(parts []string, mounts []usbmedia.Mount) usbPartitions {
 	var out usbPartitions
 	for _, p := range parts {
@@ -672,13 +711,76 @@ func usbOtherPartitions(parts []string, mounts []usbmedia.Mount) usbPartitions {
 	return out
 }
 
+// usbWithout returns parts without part, in order.
+func usbWithout(parts []string, part string) []string {
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p != part {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// usbPickPartition returns the partition to serve: the first one that is not
+// an EFI system partition, "" when every one is. skipped names the EFI system
+// partitions passed over, with how each was recognised (usbMusicSnapshot).
+//
+// The partition table decides (usbmedia.IsESPDevice: the MBR sector, the GPT
+// header and one entry of the whole-disk node, read-only). Only when it cannot
+// be read does the fallback look at the volume label, the size in sysfs and,
+// if the partition is mounted, its top level (usbmedia.LooksLikeESP). It stops
+// at the first partition that is not an EFI system partition, so a plain stick
+// costs one small read of its partition table.
+func usbPickPartition(parts []string, mounts []usbmedia.Mount) (string, []string) {
+	var skipped []string
+	for _, p := range parts {
+		disk, n, ok := usbmedia.PartitionNumber(p)
+		if !ok {
+			// A disk without a partition table: no EFI system partition.
+			return p, skipped
+		}
+		esp, err := usbmedia.IsESPDevice(filepath.Join(usbDevRoot, disk), n)
+		how := "partition-type"
+		if err != nil {
+			root := ""
+			if pm, mounted := usbmedia.MountOf(mounts, p); mounted {
+				root = pm.Dir
+			}
+			esp = usbmedia.LooksLikeESP(usbmedia.ReadVolumeLabelDevice(filepath.Join(usbDevRoot, p)),
+				usbPartitionBytes(disk, p), root)
+			how = "label-efi"
+		}
+		if !esp {
+			return p, skipped
+		}
+		skipped = append(skipped, p+" "+how)
+	}
+	return "", skipped
+}
+
+// usbPartitionBytes is a partition's size from sysfs (512-byte units whatever
+// the sector size), 0 when it cannot be read.
+func usbPartitionBytes(disk, part string) int64 {
+	b, err := os.ReadFile(filepath.Join(usbMusicSysRoot, "block", disk, part, "size"))
+	if err != nil {
+		return 0
+	}
+	var n int64
+	if _, err := fmt.Sscanf(strings.TrimSpace(string(b)), "%d", &n); err != nil || n < 0 {
+		return 0
+	}
+	return n * 512
+}
+
 // usbCommitLocked stores snap and logs it once if the state changed.
 func (s *Server) usbCommitLocked(snap usbMusicSnapshot) {
 	u := &s.usb
 	u.snap = snap
-	sig := fmt.Sprintf("%v|%s|%s|%s|%s|%v|%s|%v|%v|%s", snap.Present, snap.Device, snap.Filesystem,
+	sig := fmt.Sprintf("%v|%s|%s|%s|%s|%v|%s|%v|%v|%s|%s|%v", snap.Present, snap.Device, snap.Filesystem,
 		snap.MountDir, snap.Classification, snap.Served, snap.Refusal, snap.WaitingForLibrary,
-		snap.WaitingForPartitions, strings.Join(snap.OtherPartitions, ","))
+		snap.WaitingForPartitions, strings.Join(snap.OtherPartitions, ","), strings.Join(snap.SkippedEFI, ","),
+		snap.EFIOnly)
 	if sig == u.logged {
 		return
 	}
@@ -689,10 +791,14 @@ func (s *Server) usbCommitLocked(snap usbMusicSnapshot) {
 	case snap.Served:
 		s.logger.Info("usb music: serving the music stick", "device", snap.Device, "fs", snap.Filesystem,
 			"fat", snap.FATType, "clusterBytes", snap.ClusterBytes, "mount", snap.MountDir,
-			"mountedBy", snap.MountedBy, "options", snap.MountOptions, "names", snap.NameCharset)
+			"mountedBy", snap.MountedBy, "options", snap.MountOptions, "names", snap.NameCharset,
+			"skippedEFI", snap.SkippedEFI)
 	case snap.WaitingForLibrary:
 		s.logger.Info("usb music: FAT stick found, not mounted yet; mounted read-only when the Library is opened",
 			"device", snap.Device, "clusterBytes", snap.ClusterBytes)
+	case snap.EFIOnly:
+		s.logger.Info("usb music: the stick holds nothing but an EFI system partition, nothing to serve",
+			"device", snap.Device, "skippedEFI", snap.SkippedEFI)
 	case snap.WaitingForPartitions:
 		s.logger.Info("usb music: not deciding yet, another partition of the stick is not mounted",
 			"device", snap.Device, "mount", snap.MountDir, "others", snap.OtherPartitions)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"hash/crc32"
 	"log/slog"
 	"net"
 	"net/http"
@@ -531,6 +532,278 @@ func TestATwoPartitionMusicStickIsServedUntilAMarkerShowsUp(t *testing.T) {
 	}
 	if _, _, ok := s.usbServed(true); ok {
 		t.Fatal("a refused stick must not be served")
+	}
+}
+
+// GPT partition type GUIDs in their on-disk byte order.
+var (
+	gptTypeESP       = [16]byte{0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B}
+	gptTypeBasicData = [16]byte{0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7}
+)
+
+// disk writes the whole-disk node /dev/sda: the partition table.
+func (f *fakeStick) disk(img []byte) {
+	if err := os.WriteFile(filepath.Join(f.dev, "sda"), img, 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// macDisk is a stick formatted on a Mac: a protective MBR and a GUID
+// partition map with one entry per type.
+func macDisk(types ...[16]byte) []byte {
+	img := make([]byte, 2*512+128*128)
+	img[446+4] = 0xEE
+	img[510], img[511] = 0x55, 0xAA
+	h := img[512 : 512+92]
+	copy(h, "EFI PART")
+	binary.LittleEndian.PutUint32(h[8:], 0x00010000)
+	binary.LittleEndian.PutUint32(h[12:], 92)
+	binary.LittleEndian.PutUint64(h[72:], 2)
+	binary.LittleEndian.PutUint32(h[80:], 128)
+	binary.LittleEndian.PutUint32(h[84:], 128)
+	for i, t := range types {
+		copy(img[1024+i*128:], t[:])
+	}
+	binary.LittleEndian.PutUint32(h[16:], crc32.ChecksumIEEE(h))
+	return img
+}
+
+// waitForSettle waits until the round of looks one kernel line started ended.
+func waitForSettle(t *testing.T, logs *logBuf) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(logs.String(), "looked at the stick after the kernel attached") {
+		if time.Now().After(deadline) {
+			t.Fatalf("the round of looks never ended:\n%s", logs.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// #2096: a music stick formatted on a Mac. Its first partition is the EFI
+// system partition (FAT, 512-byte clusters, label EFI, only an EFI folder),
+// the music is on the second. Hot-plugged into an ST10, the music is served
+// from sda2, and only sda2's mount is switched to read-only.
+func TestAMacMusicStickIsServedFromItsSecondPartition(t *testing.T) {
+	f := newFakeStick(t, "rhino")
+	usbSettleDelays = []time.Duration{0, 0, 0, 0}
+	efi, data := t.TempDir(), t.TempDir()
+	f.put(efi, "EFI/BOOT/x")
+	f.put(data, "Album/01 a.mp3", "Album/02 b.flac", "loose.ogg")
+	f.disk(macDisk(gptTypeESP, gptTypeBasicData))
+	f.plug(labelledFAT32("EFI"))
+	f.plugSecondPartition(labelledFAT32("MUSIK"))
+	f.firmwareMountPart("sda1", efi)
+	f.firmwareMountPart("sda2", data)
+	s, logs := usbTestServer(t)
+
+	s.OnUSBDiskLine(true)
+	waitForSettle(t, logs)
+	snap := s.USBMusicDebug().(usbMusicDebugView).usbMusicSnapshot
+	if !snap.Served || snap.Device != "sda2" || snap.MountDir != data || snap.Classification != "music" ||
+		len(snap.SkippedEFI) != 1 || snap.SkippedEFI[0] != "sda1 partition-type" || snap.EFIOnly ||
+		len(snap.OtherPartitions) != 1 || snap.OtherPartitions[0] != "sda1 "+efi || snap.VolumeLabel != "MUSIK" {
+		t.Fatalf("snapshot: %+v", snap)
+	}
+	if ops := f.ops(); len(ops) != 1 || ops[0] != "remount-ro "+data {
+		t.Fatalf("only the served partition's mount is switched to read-only, got %v", ops)
+	}
+	row, ok := usbRow(listServers(t, s))
+	if !ok || row.UDN == "" || row.Refusal != "" || row.Label != "MUSIK" {
+		t.Fatalf("usb row: %+v %v", row, ok)
+	}
+	lib, _, ok := s.usbServed(true)
+	if !ok {
+		t.Fatal("the stick must be served")
+	}
+	if page, _, err := lib.Browse("0", 0, 0); err != nil || len(page) != 2 {
+		t.Fatalf("the music must be listed, got %+v %v", page, err)
+	}
+	if !strings.Contains(logs.String(), `skippedEFI="[sda1 partition-type]"`) {
+		t.Fatalf("the serving line must name the skipped EFI partition:\n%s", logs.String())
+	}
+	// Later looks keep serving without reading the stick again.
+	if snap := s.usbRefresh(false); !snap.Served || snap.Device != "sda2" || len(snap.SkippedEFI) != 1 {
+		t.Fatalf("second look: %+v", snap)
+	}
+	if f.remounts() != 1 {
+		t.Fatalf("one remount, got %v", f.ops())
+	}
+}
+
+// The same stick in a Portable, where nothing mounts it: opening the Library
+// mounts the music partition read-only, not the EFI one.
+func TestAMacMusicStickInAPortableMountsTheMusicPartition(t *testing.T) {
+	f := newFakeStick(t, "taigan")
+	f.put(f.files, "song.mp3")
+	f.disk(macDisk(gptTypeESP, gptTypeBasicData))
+	f.plug(labelledFAT32("EFI"))
+	f.plugSecondPartition(fatSector("fat32", 64))
+	s, _ := usbTestServer(t)
+
+	s.USBMusicStartupCheck()
+	if ops := f.ops(); len(ops) != 0 {
+		t.Fatalf("nothing may be mounted at agent start, got %v", ops)
+	}
+	if _, ok := usbRow(listServers(t, s)); !ok {
+		t.Fatal("the stick must be listed once the Library opened")
+	}
+	if ops := f.ops(); len(ops) != 1 || ops[0] != "mount sda2 "+f.files {
+		t.Fatalf("want the music partition mounted, got %v", ops)
+	}
+	if snap := s.USBMusicDebug().(usbMusicDebugView).usbMusicSnapshot; !snap.Served || snap.Device != "sda2" || snap.MountedBy != "agent" {
+		t.Fatalf("snapshot: %+v", snap)
+	}
+}
+
+// A Mac install stick: EFI partition first, the STR files on the second. The
+// partition served is now the second one, and its marker refuses it.
+func TestAMacInstallStickIsStillRefused(t *testing.T) {
+	f := newFakeStick(t, "rhino")
+	usbSettleDelays = []time.Duration{0, 0, 0, 0}
+	efi, data := t.TempDir(), t.TempDir()
+	f.put(efi, "EFI/BOOT/x")
+	f.put(data, "run.sh", "streborn-armv7l", "version.txt", "wlan.pass", "Music/a.mp3")
+	f.disk(macDisk(gptTypeESP, gptTypeBasicData))
+	f.plug(labelledFAT32("EFI"))
+	f.plugSecondPartition(fatSector("fat32", 64))
+	f.firmwareMountPart("sda1", efi)
+	f.firmwareMountPart("sda2", data)
+	s, logs := usbTestServer(t)
+
+	s.OnUSBDiskLine(true)
+	waitForSettle(t, logs)
+	if strings.Contains(logs.String(), "serving the music stick") {
+		t.Fatalf("an install stick must never be served:\n%s", logs.String())
+	}
+	snap := s.USBMusicDebug().(usbMusicDebugView).usbMusicSnapshot
+	if snap.Served || snap.Refusal != usbRefusalInstallStick || snap.Device != "sda2" {
+		t.Fatalf("snapshot: %+v", snap)
+	}
+	if row, ok := usbRow(listServers(t, s)); !ok || row.Refusal != usbRefusalInstallStick || row.UDN != "" {
+		t.Fatalf("usb row: %+v %v", row, ok)
+	}
+	if ops := f.ops(); len(ops) != 0 {
+		t.Fatalf("nothing may be mounted or remounted, got %v", ops)
+	}
+	if _, _, ok := s.usbServed(true); ok {
+		t.Fatal("a refused stick must not be served")
+	}
+}
+
+// A marker on the EFI partition of a Mac stick refuses it just the same. (A
+// test of its own: the twelfth t.TempDir of a test is a folder named 012,
+// and on Windows the backslash before it reads as the /proc/mounts escape
+// for a newline.)
+func TestAMarkerOnTheEFIPartitionRefusesTheStick(t *testing.T) {
+	f2 := newFakeStick(t, "rhino")
+	efi2, data2 := t.TempDir(), t.TempDir()
+	f2.put(efi2, "EFI/BOOT/x", "remote_services")
+	f2.put(data2, "a.mp3")
+	f2.disk(macDisk(gptTypeESP, gptTypeBasicData))
+	f2.plug(labelledFAT32("EFI"))
+	f2.plugSecondPartition(fatSector("fat32", 64))
+	f2.firmwareMountPart("sda1", efi2)
+	f2.firmwareMountPart("sda2", data2)
+	s2, _ := usbTestServer(t)
+	if snap := s2.usbRefresh(false); snap.Served || snap.Refusal != usbRefusalInstallStick || f2.remounts() != 0 {
+		t.Fatalf("a marker on the EFI partition: %+v %v", snap, f2.ops())
+	}
+}
+
+// A plain stick with an MBR and one FAT32 partition is read once for its
+// partition table and served from sda1, as always.
+func TestAPlainOnePartitionStickIsServedFromItsFirstPartition(t *testing.T) {
+	f := newFakeStick(t, "spotty")
+	media := t.TempDir()
+	f.put(media, "a.mp3")
+	mbr := make([]byte, 512)
+	mbr[446+4] = 0x0C
+	mbr[510], mbr[511] = 0x55, 0xAA
+	f.disk(mbr)
+	f.plug(labelledFAT32("EFI")) // the label alone does not make it one
+	f.firmwareMount(media, "vfat")
+	s, _ := usbTestServer(t)
+
+	snap := s.usbRefresh(false)
+	if !snap.Served || snap.Device != "sda1" || len(snap.SkippedEFI) != 0 || snap.EFIOnly || len(snap.OtherPartitions) != 0 {
+		t.Fatalf("snapshot: %+v", snap)
+	}
+	if ops := f.ops(); len(ops) != 1 || ops[0] != "remount-ro "+media {
+		t.Fatalf("ops: %v", ops)
+	}
+}
+
+// A stick with nothing but an EFI system partition has no music: it is not
+// served, not mounted, not remounted, and gets no line in the Library.
+func TestAnEFIOnlyStickIsNotServed(t *testing.T) {
+	for _, mounted := range []bool{true, false} {
+		name := "firmware mount"
+		if !mounted {
+			name = "not mounted"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := newFakeStick(t, "rhino")
+			efi := t.TempDir()
+			f.put(efi, "EFI/BOOT/x")
+			f.put(f.files, "EFI/BOOT/x")
+			f.disk(macDisk(gptTypeESP))
+			f.plug(labelledFAT32("EFI"))
+			if mounted {
+				f.firmwareMountPart("sda1", efi)
+			}
+			s, logs := usbTestServer(t)
+
+			snap := s.usbRefresh(false)
+			if snap.Served || !snap.EFIOnly || snap.Refusal != "" || snap.Device != "sda1" ||
+				len(snap.SkippedEFI) != 1 || snap.SkippedEFI[0] != "sda1 partition-type" {
+				t.Fatalf("snapshot: %+v", snap)
+			}
+			if _, ok := usbRow(listServers(t, s)); ok {
+				t.Fatal("an EFI-only stick gets no line in the Library")
+			}
+			if _, _, ok := s.usbServed(true); ok {
+				t.Fatal("an EFI-only stick must not be served")
+			}
+			if ops := f.ops(); len(ops) != 0 {
+				t.Fatalf("nothing may be mounted or remounted, got %v", ops)
+			}
+			if n := strings.Count(logs.String(), "nothing but an EFI system partition"); n != 1 {
+				t.Fatalf("logged %d times:\n%s", n, logs.String())
+			}
+		})
+	}
+}
+
+// When the partition table cannot be read, the fallback recognises the EFI
+// partition by its label, its size and an EFI folder alone at the top.
+func TestTheEFIPartitionIsRecognisedByLabelWithoutAPartitionTable(t *testing.T) {
+	f := newFakeStick(t, "rhino")
+	efi, data := t.TempDir(), t.TempDir()
+	f.put(efi, "EFI/BOOT/x")
+	f.put(data, "a.mp3")
+	f.plug(labelledFAT32("EFI"))
+	f.plugSecondPartition(fatSector("fat32", 64))
+	if err := os.WriteFile(filepath.Join(f.sys, "block", "sda", "sda1", "size"), []byte("409600\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.firmwareMountPart("sda1", efi)
+	f.firmwareMountPart("sda2", data)
+	s, _ := usbTestServer(t)
+
+	snap := s.usbRefresh(false)
+	if !snap.Served || snap.Device != "sda2" || len(snap.SkippedEFI) != 1 || snap.SkippedEFI[0] != "sda1 label-efi" {
+		t.Fatalf("snapshot: %+v", snap)
+	}
+
+	// Music on a partition labelled EFI is music: it is served from there.
+	f.put(efi, "song.mp3")
+	f.unplug()
+	s.usbRefresh(false)
+	f.plug(labelledFAT32("EFI"))
+	f.plugSecondPartition(fatSector("fat32", 64))
+	if snap := s.usbRefresh(false); !snap.Served || snap.Device != "sda1" || len(snap.SkippedEFI) != 0 {
+		t.Fatalf("a partition labelled EFI with music on it: %+v", snap)
 	}
 }
 

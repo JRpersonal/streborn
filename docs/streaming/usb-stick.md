@@ -63,8 +63,9 @@ it cannot play from a stick, instead of failing.
 
 ### How it works
 
-- **Looking for a stick** reads `/sys/block/sd*`, `/proc/mounts`, and the
-  first 512 bytes of the partition (to tell FAT32 from exFAT and NTFS, and to
+- **Looking for a stick** reads `/sys/block/sd*`, `/proc/mounts`, the
+  partition table (to skip an EFI system partition, below), and the first
+  512 bytes of the partition (to tell FAT32 from exFAT and NTFS, and to
   read the cluster size). It happens once when the agent starts (detection
   and a log line only, the agent mounts nothing at boot), when the kernel
   logs a USB disk coming or going (below), and when a client asks: the
@@ -90,16 +91,44 @@ it cannot play from a stick, instead of failing.
   every chassis (the attach line itself has not been captured on a speaker;
   the boxlog `usb_disk` events in a bundle answer it). Where they do not,
   the other looks still find the stick.
-- **Only the first partition** of the first USB disk is served. The install
-  markers are looked for on **every mounted partition**, though: a stick
-  formatted on a Mac (GUID partition map) carries a small EFI partition as
-  `sda1` and the files on `sda2`, and the firmware mounts them at
-  `/media/sda1` and `/media/sda2`. The first one alone looks like a music
-  stick, so an install stick hot-plugged into an STR speaker was served and
-  remounted read-only (#2096). A look that may not mount (agent start,
-  kernel line, debug state) also decides nothing while another partition is
-  not mounted yet (`waiting_for_partitions` in the debug state). Not fixed
-  here: a Mac-formatted MUSIC stick is served from its empty EFI partition.
+- **One partition is served**: the first partition of the first USB disk
+  that is not an EFI system partition. A stick formatted on a Mac (GUID
+  partition map) carries a small EFI system partition as `sda1` (FAT,
+  512-byte clusters, label `EFI`, about 200 MB, empty or holding only an
+  `EFI` folder) and the files on `sda2`, and the firmware mounts them at
+  `/media/sda1` and `/media/sda2`. Such a stick is served from `sda2`; on a
+  speaker where nothing mounted it, opening the Library mounts `sda2`
+  read-only. Only the served partition's mount is switched to read-only.
+  A stick with nothing but an EFI system partition is not served and gets
+  no line in the Library (`efi_only` in the debug state). Every plain stick
+  (one FAT32 partition) is served from `sda1` as before.
+- **How an EFI system partition is recognised**
+  (`internal/usbmedia/efi.go`): by the partition table, read-only from the
+  whole-disk node `/dev/sda`. The GPT partition type GUID
+  `C12A7328-F81F-11D2-BA4B-00A0C93EC93B` (or MBR type `0xEF`) decides. That
+  costs the MBR sector, the GPT header (its CRC is checked) and the one
+  128-byte entry of the partition asked about, and it stops at the first
+  partition that is not an EFI one, so a plain stick costs one 512-byte
+  read. sysfs on the speaker's 3.14 kernel carries no partition type, and
+  Bose's udev keeps no blkid database, so the disk itself is the only
+  authoritative source. Only when the table cannot be read (no disk node,
+  no MBR signature, a GPT header whose checksum does not match) does a
+  fallback decide: FAT volume label `EFI` **and** at most 1 GiB (sysfs
+  `size`) **and**, if mounted, nothing at the top level but an `EFI` folder
+  and hidden entries. A label alone never skips a partition: a music stick
+  someone named `EFI` is still served. The debug state's `device` is the
+  partition served, and `skipped_efi` names each EFI partition passed over
+  with how it was recognised (`sda1 partition-type` or `sda1 label-efi`).
+  The fast path of a look at a stick already served reads none of this
+  again.
+- **Install markers on any partition**: they are looked for on **every
+  mounted partition**, the EFI one included. On a Mac-formatted install
+  stick the markers sit on `sda2`, and before the partition choice above
+  existed `sda1` alone looked like a music stick, so an install stick
+  hot-plugged into an STR speaker was served and remounted read-only
+  (#2096). A look that may not mount (agent start, kernel line, debug state)
+  also decides nothing while another partition is not mounted yet
+  (`waiting_for_partitions` in the debug state).
 - **STR reads, never writes, and makes the mount read-only.** Where the
   firmware mounted the stick (ST10, ST20, ST30 and, live, the Portable too)
   that mount is **read-write** (see Live results), and a stick pulled from
