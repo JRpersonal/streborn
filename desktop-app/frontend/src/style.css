@@ -1872,6 +1872,17 @@ details.ms-service { display: block; }
 .sp-refused-panel p { margin: 6px 0 0; }
 .sp-refused-panel p:first-child { margin-top: 0; }
 .sp-refused-panel .spotify-refused-actions { margin-top: 8px; }
+/* Every other account Spotify blocks on the speaker, by name with a badge
+   (spotifyrefused.js blockedListHTML): in that panel and the UI 2.0 accounts
+   row. */
+.spotify-blocked { margin-top: 10px; }
+.spotify-blocked-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.spotify-blocked-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 2px 0; }
+.spotify-blocked-name { font-weight: 600; overflow-wrap: anywhere; }
+.spotify-blocked-badge {
+  display: inline-block; padding: 0 8px; border: 1px solid var(--c-warn-bg); border-radius: 999px;
+  color: var(--c-text); font-size: 12px; line-height: 1.6;
+}
 /* Battery indicator in the speaker tile (SoundTouch Portable only).
    Drawn as a real battery: a body with a terminal nub, so it reads
    unmistakably as a charge gauge. Right-aligned just left of the gear;

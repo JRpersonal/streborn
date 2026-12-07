@@ -10,7 +10,7 @@ import { labelOf } from '../boxes.js';
 import { isLibraryPreset, spotifySaveContextURI } from '../utils.js';
 import { ROW_SIZE, slotRow } from '../presetrows.js';
 import { spotifyAccountName } from '../spotifyaccountlabel.js';
-import { refusalFromReply } from '../spotifyrefused.js';
+import { blockedAccountIds, blockedAccountsFromReply, refusalFromReply } from '../spotifyrefused.js';
 import { spotifyKeyHoldsContext } from '../spotifynowplaying.js';
 
 // A location of this shape is Spotify on the speaker: STR's own engine stream
@@ -98,6 +98,11 @@ export function keySlots(presets, uri, rows = 1, account = '') {
 // short notice as the now-playing area, and refusal carries what its why and
 // what-to-try need (free account or not).
 //
+// blocked is every account the speaker knows Spotify blocks, the one logged in
+// now or not (spotifyrefused.js blockedAccountsFromReply), [] on an older
+// agent. An account listed there is left out of others, so no account is
+// named twice.
+//
 // plan is 'premium', 'free' (a key cannot start a playlist then) or '' when the
 // speaker could not find out. others are the other accounts the speaker keeps
 // a login for, by name.
@@ -109,7 +114,7 @@ export function keySlots(presets, uri, rows = 1, account = '') {
 // said "a login is saved" without whose (Jens, 2026-11-29). A stored login
 // is a saved one whatever else the speaker answered.
 export function accountRow(box, reply, names, stored) {
-  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', others: [], refused: false, refusal: null };
+  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', others: [], refused: false, refusal: null, blocked: [] };
   if (box.offline) return { ...row, state: 'offline' };
   const np = reply || null;
   const canRecall = np && np.canRecall !== null && np.canRecall !== undefined ? !!np.canRecall : undefined;
@@ -128,13 +133,15 @@ export function accountRow(box, reply, names, stored) {
   }
   row.refusal = refusalFromReply(np);
   row.refused = !!row.refusal;
+  row.blocked = blockedAccountsFromReply(np, known);
+  const blockedIds = blockedAccountIds(np);
   const product = String(np.product || '').toLowerCase();
   if (product === 'premium') row.plan = 'premium';
   else if (product === 'free' || product === 'open' || np.premiumRequired) row.plan = 'free';
   const others = new Set();
   for (const [k, v] of Object.entries(np.accountNames || {})) {
     const n = String(v || '').trim();
-    if (k !== id && n && n !== row.account) others.add(n);
+    if (k !== id && n && n !== row.account && !blockedIds.has(k)) others.add(n);
   }
   row.others = [...others].sort((a, b) => a.localeCompare(b));
   return row;

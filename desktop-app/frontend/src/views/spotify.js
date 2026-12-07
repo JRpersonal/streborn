@@ -40,7 +40,7 @@ import {
 } from './musicservices.js';
 import { applyServiceTab, serviceTabsMarkup, servicePanelOpen, setServiceStatus, syncServiceSpeaker, wireServiceTabs } from './mstabs.js';
 import { savedBaseURL, streamServerSetupMarkup, wireStreamServerSetup } from './streamsource.js';
-import { refusalFromReply, refusalPanelHTML } from '../spotifyrefused.js';
+import { blockedPanelHTML, refusalFromReply } from '../spotifyrefused.js';
 import { installRefusalSupport } from '../spotifyrefusedsupport.js';
 
 let deps = { switchView: () => {}, strBoxes: () => [] };
@@ -256,13 +256,15 @@ function setSpotifyState(text) {
 
 // showRefusal draws, under the Spotify section's lead, why Spotify refuses
 // the selected speaker's account on (STR), what still plays and how to ask
-// Spotify support (spotifyrefused.js refusalPanelHTML), unfolded and
-// whatever the speaker plays right now. ref null hides it. Rebuilt only when
-// the words change, so a reread does not reset a "Copied" on its button.
-function showRefusal(ref) {
+// Spotify support, then every other account Spotify blocks on that speaker
+// by name (spotifyrefused.js blockedPanelHTML), unfolded and whatever the
+// speaker plays right now. ref null and an empty blocked list hide it.
+// Rebuilt only when the words change, so a reread does not reset a "Copied"
+// on its button.
+function showRefusal(ref, blocked = []) {
   const el = $('spotifyRefusedPanel');
   if (!el) return;
-  const html = refusalPanelHTML(ref, t);
+  const html = blockedPanelHTML(ref, blocked, t);
   el.classList.toggle('hidden', !html);
   if (el.dataset.sig === html) return;
   el.dataset.sig = html;
@@ -278,8 +280,8 @@ function spotifyStateFromRows(rows) {
   if (!rows) return;
   const row = rows.find((r) => r.host === box.host && (!r.port || !box.port || r.port === box.port)) || null;
   setSpotifyState(spotifyStateLine(row, box, t));
-  showRefusal(row && row.refused ? row.refusal : null);
-  setServiceStatus('spotify', spotifyTabStatus(row, box, !!(row && row.refused)));
+  showRefusal(row && row.refused ? row.refusal : null, (row && row.blocked) || []);
+  setServiceStatus('spotify', spotifyTabStatus(row, box, !!(row && (row.refused || (row.blocked && row.blocked.length)))));
   foldPlayFor(row, box);
 }
 
@@ -315,8 +317,8 @@ async function refreshSpotifyState() {
   const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '');
   const refusal = refusalFromReply(reply);
   setSpotifyState(spotifyStateLine(row, box, t));
-  showRefusal(refusal);
-  setServiceStatus('spotify', spotifyTabStatus(row, box, !!refusal));
+  showRefusal(refusal, row.blocked);
+  setServiceStatus('spotify', spotifyTabStatus(row, box, !!refusal || row.blocked.length > 0));
   foldPlayFor(row, box);
 }
 

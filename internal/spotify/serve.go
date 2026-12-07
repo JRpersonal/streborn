@@ -586,6 +586,13 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		// older apps.
 		AccountRefused     bool   `json:"accountRefused"`
 		AccountRefusedName string `json:"accountRefusedName,omitempty"`
+		// BlockedAccounts lists every account the speaker knows Spotify
+		// blocks, not only the one logged in now: refused on this engine, or
+		// a saved login Spotify rejected (blockedaccounts.go). By id, so the
+		// apps can put the account's NAME from accountNames next to it; the
+		// id itself never goes on screen. Absent when nothing is blocked, and
+		// on an agent older than this, which the apps read as "no badge".
+		BlockedAccounts []BlockedAccount `json:"blockedAccounts,omitempty"`
 		// GroupedRefusal is true when this speaker has just refused to be driven
 		// because it is a MEMBER of a multiroom group: the firmware answers
 		// SetAVTransportURI with 501 "Can't control member of group", nothing
@@ -640,6 +647,7 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		AudioKeyRefused:    keyRefused,
 		AccountRefused:     refused,
 		AccountRefusedName: refusedName,
+		BlockedAccounts:    m.blockedAccounts(refusedUser),
 		GroupedRefusal:     m.GroupedRefusal(),
 		Stereo:             m.StereoStatusNow(),
 	}

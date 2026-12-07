@@ -1382,6 +1382,22 @@ export namespace main {
 	        this.error = source["error"];
 	    }
 	}
+	export class SpotifyBlockedAccount {
+	    account: string;
+	    kind: string;
+	    free?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SpotifyBlockedAccount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.account = source["account"];
+	        this.kind = source["kind"];
+	        this.free = source["free"];
+	    }
+	}
 	export class SpotifyPlayModes {
 	    shuffle: boolean;
 	    repeat: string;
@@ -1408,6 +1424,7 @@ export namespace main {
 	    audioKeyRefused: boolean;
 	    accountRefused: boolean;
 	    accountRefusedName?: string;
+	    blockedAccounts?: SpotifyBlockedAccount[];
 	    canRecall?: boolean;
 	    product: string;
 	    playModes?: SpotifyPlayModes;
@@ -1429,6 +1446,7 @@ export namespace main {
 	        this.audioKeyRefused = source["audioKeyRefused"];
 	        this.accountRefused = source["accountRefused"];
 	        this.accountRefusedName = source["accountRefusedName"];
+	        this.blockedAccounts = this.convertValues(source["blockedAccounts"], SpotifyBlockedAccount);
 	        this.canRecall = source["canRecall"];
 	        this.product = source["product"];
 	        this.playModes = this.convertValues(source["playModes"], SpotifyPlayModes);
