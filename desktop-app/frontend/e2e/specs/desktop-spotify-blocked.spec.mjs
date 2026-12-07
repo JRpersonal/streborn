@@ -1,0 +1,113 @@
+// Which of a speaker's Spotify accounts Spotify blocks (Jens, 2026-12-07).
+// The Spotify section of Music services names every blocked account of the
+// selected speaker, not only the one logged in now, each with a badge, and
+// asks its owner to tell Spotify support (the same contact page and message
+// to copy as the refused notice). The UI 2.0 accounts list puts the same
+// names on each speaker's row. The account id is never drawn.
+//
+//   E2E_PORT=4187 npx playwright test specs/desktop-spotify-blocked.spec.mjs
+//   E2E_SHOTS=<dir> also saves the section in each layout.
+
+import { test, expect } from '../fixtures.mjs';
+import { en } from '../helpers/i18n.mjs';
+import { ROSTER } from '../../testkit/demo-data.mjs';
+
+const LR = ROSTER.livingRoom;
+const BR = ROSTER.bedroom;
+// Modern Spotify account ids: opaque, never drawn.
+const BEN = 'b9c8d7e6f5a4b3c2d1e0f9a8b7';
+const NONAME = 'c0ffee0c0ffee0c0ffee0c0ffe';
+const SHOTS = process.env.E2E_SHOTS || '';
+
+const QUALITY = { ok: true, bitrate: 320, autoSupported: true, choice: 0, reason: 'premium-default', pending: false };
+// The Living Room, the selected speaker, plays as anna, which works. Spotify
+// blocks Ben's account there, rejected the login of another account whose
+// name nobody learned, and the Bedroom is logged in as Ben.
+const scenario = (lrBlocked) => ({
+  boxes: ['livingRoom', 'bedroom'],
+  bindings: {
+    SpotifyQuality: { value: QUALITY },
+    SpotifyNowPlaying: {
+      value: { account: 'anna', canRecall: true, product: 'premium' },
+      byHost: {
+        [LR.host]: { value: { account: 'anna', canRecall: true, product: 'premium', accountNames: { [BEN]: 'Ben' }, blockedAccounts: lrBlocked } },
+        [BR.host]: {
+          value: {
+            account: BEN, canRecall: true, product: 'premium', accountNames: { [BEN]: 'Ben' },
+            accountRefused: true, accountRefusedName: 'Ben', blockedAccounts: [{ account: BEN, kind: 'refused' }],
+          },
+        },
+      },
+    },
+    SpotifyStoredLogins: { value: [{ host: LR.host, account: 'anna' }, { host: BR.host, account: BEN }] },
+  },
+});
+
+async function openView(page, ui2) {
+  if (ui2) await page.locator('#ui2Tabs .ui2-nav-item[data-view="spotify"]').click();
+  else await page.locator('.tab-btn[data-view="spotify"]').click();
+  await expect(page.locator('#msSpotify')).toBeVisible();
+}
+
+const panel = (page) => page.locator('#msSpotify #spotifyRefusedPanel');
+
+for (const ui2 of [false, true]) {
+  const layout = ui2 ? 'UI 2.0' : 'classic';
+
+  test.describe(`Spotify blocked accounts, ${layout}`, () => {
+    test.use({
+      ui2, viewport: { width: 1240, height: 900 },
+      scenario: scenario([{ account: NONAME, kind: 'loginRejected' }, { account: BEN, kind: 'refused' }]),
+    });
+
+    test('1. names every blocked account of the selected speaker and asks for Spotify support', async ({ app, mock }) => {
+      const { page } = app;
+      await openView(page, ui2);
+      await expect(panel(page)).toBeVisible();
+      await expect(panel(page).locator('.spotify-blocked-title')).toHaveText(en('spotify.blocked.title'));
+      const items = panel(page).locator('.spotify-blocked-item');
+      await expect(items).toHaveCount(2);
+      await expect(items.nth(0).locator('.spotify-blocked-name')).toHaveText(en('spotify.blocked.nameless'));
+      await expect(items.nth(0).locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.login'));
+      await expect(items.nth(1).locator('.spotify-blocked-name')).toHaveText('Ben');
+      await expect(items.nth(1).locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.refused'));
+      await expect(panel(page).locator('.spotify-blocked-step')).toHaveText(en('spotify.blocked.loginStep'));
+      await expect(panel(page).locator('.spotify-refused-why')).toHaveText(en('spotify.refusedWhy'));
+      await expect(panel(page).locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));
+      // No id anywhere on the page.
+      const text = await page.locator('#msSpotify').innerText();
+      expect(text).not.toContain(BEN);
+      expect(text).not.toContain(NONAME);
+
+      if (ui2) {
+        // Each row names its speaker's blocked accounts; the Bedroom's own
+        // logged-in account carries the refused notice, not a second entry.
+        const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
+        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-item')).toHaveCount(2);
+        const br = page.locator(`#sp2Accounts .sp2-acct[data-host="${BR.host}"]`);
+        await expect(br.locator('.sp2-acct-refused')).toBeVisible();
+        await expect(br.locator('.sp2-acct-blocked')).toHaveCount(0);
+      }
+      if (SHOTS) {
+        await page.setViewportSize({ width: 1240, height: 1800 });
+        await page.screenshot({ path: `${SHOTS}/spotify-blocked-${ui2 ? 'ui2' : 'classic'}.png`, animations: 'disabled' });
+      }
+
+      const copy = panel(page).locator('[data-str-refusal="copy"]');
+      await copy.click();
+      await expect.poll(async () => (await mock.calls('runtime.ClipboardSetText')).length).toBe(1);
+      await expect(copy).toHaveText(en('spotify.refusedSupportCopied'));
+    });
+  });
+
+  test.describe(`Spotify blocked accounts, ${layout}: an older agent`, () => {
+    test.use({ ui2, scenario: scenario(undefined) });
+
+    test('2. draws nothing without the list', async ({ app }) => {
+      const { page } = app;
+      await openView(page, ui2);
+      await expect(page.locator('#msSpotifyState')).toContainText('anna');
+      await expect(panel(page)).toBeHidden();
+    });
+  });
+}

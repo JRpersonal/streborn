@@ -167,6 +167,20 @@ func (m *Manager) accountWorks(account, active string) (bool, string) {
 	if _, refused := m.refusedAccounts[account]; refused {
 		return false, keyAcctRefused
 	}
+	switch plan := m.accountPlanLocked(account, active); plan {
+	case "":
+		return false, "plan-unknown"
+	case keyAcctFree, keyAcctOpen:
+		return false, plan
+	}
+	return true, ""
+}
+
+// accountPlanLocked is the plan the speaker knows for account: for the account
+// logged in now (active), the plan read in this engine process or its
+// free-account log line; otherwise the plan remembered in plans.json. "" when
+// the speaker has never read it. Caller holds m.mu.
+func (m *Manager) accountPlanLocked(account, active string) string {
 	plan := ""
 	if account == active && m.productUser == account {
 		// The fresh plan belongs to productUser alone (noteEngineAccount
@@ -180,13 +194,7 @@ func (m *Manager) accountWorks(account, active string) (bool, string) {
 		m.loadAccountPlansLocked()
 		plan = m.accountPlans[account].Product
 	}
-	switch plan {
-	case "":
-		return false, "plan-unknown"
-	case keyAcctFree, keyAcctOpen:
-		return false, plan
-	}
-	return true, ""
+	return plan
 }
 
 // storedAccounts lists the accounts the speaker holds a login copy for, in

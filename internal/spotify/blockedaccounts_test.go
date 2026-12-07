@@ -1,0 +1,139 @@
+package spotify
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+// The Spotify page names every account Spotify blocks on the speaker, not only
+// the one logged in now (Jens, 2026-12-07).
+func TestBlockedAccountsListsEveryBlockedAccount(t *testing.T) {
+	cases := []struct {
+		name  string
+		world keyAcctWorld
+		want  []BlockedAccount
+	}{
+		{
+			name:  "nothing blocked",
+			world: keyAcctWorld{active: loggedIn, copies: []string{loggedIn}},
+			want:  nil,
+		},
+		{
+			name: "a refused account that is not logged in is listed",
+			world: keyAcctWorld{
+				active: loggedIn, copies: []string{loggedIn, keyOwner},
+				refused: []string{keyOwner},
+				plans:   map[string]string{keyOwner: "premium"},
+			},
+			want: []BlockedAccount{{Account: keyOwner, Kind: blockedRefused}},
+		},
+		{
+			name: "the logged-in account and another, in id order, the free one marked",
+			world: keyAcctWorld{
+				active:  loggedIn,
+				refused: []string{thirdAcct, loggedIn},
+				plans:   map[string]string{thirdAcct: "free"},
+			},
+			want: []BlockedAccount{
+				{Account: loggedIn, Kind: blockedRefused},
+				{Account: thirdAcct, Kind: blockedRefused, Free: true},
+			},
+		},
+		{
+			name:  "the free-account log line marks the logged-in account free",
+			world: keyAcctWorld{active: loggedIn, refused: []string{loggedIn}, freeLog: true},
+			want:  []BlockedAccount{{Account: loggedIn, Kind: blockedRefused, Free: true}},
+		},
+		{
+			name:  "a rejected login is listed first and once",
+			world: keyAcctWorld{active: "", rejected: keyOwner, refused: []string{keyOwner, thirdAcct}},
+			want: []BlockedAccount{
+				{Account: keyOwner, Kind: blockedLoginRejected},
+				{Account: thirdAcct, Kind: blockedRefused},
+			},
+		},
+		{
+			name:  "a rejected login whose account is logged in again is not listed",
+			world: keyAcctWorld{active: keyOwner, rejected: keyOwner},
+			want:  nil,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := keyAcctManager(t, tc.world)
+			got := m.blockedAccounts(tc.world.active)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("blockedAccounts = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// A rejected login stops being listed once a newer login of the same account
+// sits on the speaker (a tap since, or a copy from another speaker), and stays
+// listed while only the very login Spotify refused is there.
+func TestRejectedLoginClearsWithANewerLogin(t *testing.T) {
+	m := keyAcctManager(t, keyAcctWorld{rejected: keyOwner})
+	if got := m.rejectedLoginAccount(""); got != keyOwner {
+		t.Fatalf("rejectedLoginAccount = %q with only the refused login set aside", got)
+	}
+	// The same blob back in the account store is still the refused login.
+	writeAccountCopy(t, m, keyOwner, []byte(keyOwner+"-login"))
+	if got := m.rejectedLoginAccount(""); got != keyOwner {
+		t.Fatalf("rejectedLoginAccount = %q with the refused login copied back", got)
+	}
+	// A newer login of the account is one Spotify has not refused.
+	writeAccountCopy(t, m, keyOwner, []byte(keyOwner+"-newer"))
+	if got := m.rejectedLoginAccount(""); got != "" {
+		t.Errorf("rejectedLoginAccount = %q with a newer login stored", got)
+	}
+
+	// The same through state.json, the engine's own store.
+	m2 := keyAcctManager(t, keyAcctWorld{rejected: thirdAcct})
+	state, _ := json.Marshal(map[string]any{"credentials": storedCredential{Username: thirdAcct, Data: []byte("fresh")}})
+	if err := os.WriteFile(filepath.Join(m2.configDir, "state.json"), state, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := m2.rejectedLoginAccount(""); got != "" {
+		t.Errorf("rejectedLoginAccount = %q with a fresh login in state.json", got)
+	}
+}
+
+// /spotify/info carries the list by id, and leaves it out when nothing is
+// blocked, so an app reads "no badge" exactly as from an older agent.
+func TestSpotifyInfoCarriesBlockedAccounts(t *testing.T) {
+	m, _, cleanup := mockLibrespot(t) // the mock engine is logged in as "u"
+	defer cleanup()
+	noBackgroundRead(m)
+
+	read := func() map[string]json.RawMessage {
+		w := httptest.NewRecorder()
+		m.ServeInfo(w, httptest.NewRequest("GET", "/spotify/info", nil))
+		var got map[string]json.RawMessage
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatalf("not JSON: %v (%s)", err, w.Body.String())
+		}
+		return got
+	}
+	if raw, ok := read()["blockedAccounts"]; ok {
+		t.Fatalf("blockedAccounts = %s with nothing blocked, want it left out", raw)
+	}
+
+	m.markAccountRefused(otherUser)
+	raw, ok := read()["blockedAccounts"]
+	if !ok {
+		t.Fatal("blockedAccounts missing for an account Spotify refuses")
+	}
+	var list []BlockedAccount
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatal(err)
+	}
+	want := []BlockedAccount{{Account: otherUser, Kind: blockedRefused}}
+	if !reflect.DeepEqual(list, want) {
+		t.Errorf("blockedAccounts = %+v, want %+v", list, want)
+	}
+}

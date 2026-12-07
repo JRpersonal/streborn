@@ -257,6 +257,12 @@ type SpotifyNow struct {
 	// AudioKeyRefused.
 	AccountRefused     bool   `json:"accountRefused"`
 	AccountRefusedName string `json:"accountRefusedName,omitempty"`
+	// BlockedAccounts lists every account the speaker knows Spotify blocks,
+	// the one logged in now or not (internal/spotify/blockedaccounts.go): by
+	// id, which the app never prints, so it can name the account from
+	// AccountNames on the Spotify page. nil on an older agent and when nothing
+	// is blocked: no badge then.
+	BlockedAccounts []SpotifyBlockedAccount `json:"blockedAccounts,omitempty"`
 	// CanRecall reports whether a Spotify preset key on this speaker could play
 	// at all (a live session or a stored credential). A POINTER on purpose: an
 	// agent older than this field sends nothing, and nil has to stay
@@ -273,6 +279,15 @@ type SpotifyNow struct {
 	// shuffle and repeat buttons, and when the engine did not answer: the
 	// buttons stay hidden then.
 	PlayModes *SpotifyPlayModes `json:"playModes,omitempty"`
+}
+
+// SpotifyBlockedAccount is one account Spotify blocks on the speaker. Kind is
+// "refused" (Spotify refuses its audio on (STR); Free when the speaker knows it
+// is a free account) or "loginRejected" (Spotify rejected its saved login).
+type SpotifyBlockedAccount struct {
+	Account string `json:"account"`
+	Kind    string `json:"kind"`
+	Free    bool   `json:"free,omitempty"`
 }
 
 func (a *App) SpotifyNowPlaying(host string, port int) SpotifyNow {

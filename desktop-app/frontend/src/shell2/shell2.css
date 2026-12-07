@@ -1911,6 +1911,8 @@ html.ui2 #view-spotify .sp2-acct-line { margin: var(--u-space-1) 0 0; font-size:
 html.ui2 #view-spotify .sp2-acct-line.sp2-muted { color: var(--u-muted); }
 html.ui2 #view-spotify .sp2-acct-plan.is-free { color: var(--u-warn); }
 html.ui2 #view-spotify .sp2-acct-refused { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
+html.ui2 #view-spotify .sp2-acct-blocked { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
+html.ui2 #view-spotify .spotify-blocked-badge { border-color: var(--u-warn); color: var(--u-text); font-size: var(--u-fs-xs); }
 
 html.ui2 #view-spotify .sp2 :focus-visible {
   outline: var(--u-focus-ring);

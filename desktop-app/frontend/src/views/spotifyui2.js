@@ -32,7 +32,7 @@ import { refreshStatus } from './music/status.js';
 import { accountRow, keySlots, spotifyPlaying, syncOptionLabel, syncSources } from './spotifyui2model.js';
 import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
-import { refusalHTML } from '../spotifyrefused.js';
+import { blockedHelpHTML, blockedListHTML, blockedOthers, refusalHTML } from '../spotifyrefused.js';
 import { installRefusalSupport } from '../spotifyrefusedsupport.js';
 import { listStateNow, noSpeakersState } from '../shell2/state.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
@@ -444,7 +444,7 @@ function paintAccounts() {
   const rows = accounts.rows;
   // The Spotify support buttons a refused row may carry are wired once, by
   // delegation (spotifyrefusedsupport.js).
-  if (rows && rows.some((r) => r && r.refused)) installRefusalSupport();
+  if (rows && rows.some((r) => r && (r.refused || (r.blocked && r.blocked.length)))) installRefusalSupport();
   const active = document.activeElement;
   const hadFocus = !!active && active.id === 'sp2AcctRefresh';
   let list;
@@ -469,6 +469,14 @@ function paintAccounts() {
       const refused = r.refused && (r.state === 'in' || r.state === 'saved')
         ? `<div class="sp2-acct-line sp2-acct-refused">${refusalHTML(r.refusal, t, { lead: t(r.refusal.free ? 'spotify.accountRefusedFree' : 'spotify.accountRefused'), fold: !here })}</div>`
         : '';
+      // Every other account Spotify blocks on this speaker, by name with a
+      // badge (spotifyrefused.js). Its why and support step fold under it,
+      // except on the selected speaker, whose panel at the top says them.
+      const blocked = r.state !== 'offline' ? blockedOthers(r.blocked, r.refused ? r.refusal : null) : [];
+      const blockedHelp = blocked.length && !here ? blockedHelpHTML(blocked, t, r.refused ? r.refusal : null) : '';
+      const blockedLine = blocked.length
+        ? `<div class="sp2-acct-line sp2-acct-blocked">${blockedListHTML(blocked, t)}${blockedHelp ? `<details class="spotify-refused-more"><summary>${escapeHtml(t('spotify.refusedMore'))}</summary>${blockedHelp}</details>` : ''}</div>`
+        : '';
       const others = r.others.length ? `<p class="sp2-acct-line sp2-muted">${escapeHtml(t('ui2.spotify.acct.others', { accounts: r.others.join(', ') }))}</p>` : '';
       return `<li class="sp2-acct${r.state === 'offline' ? ' is-offline' : ''}" data-host="${escapeAttr(r.host)}" data-state="${escapeAttr(r.state)}">
           <div class="sp2-acct-head">
@@ -477,6 +485,7 @@ function paintAccounts() {
           </div>
           <p class="sp2-acct-line">${escapeHtml(accountText(r))}${plan ? `<span class="sp2-acct-plan${r.plan === 'free' ? ' is-free' : ''}"> · ${escapeHtml(plan)}</span>` : ''}</p>
           ${refused}
+          ${blockedLine}
           ${others}
           ${acctOpenHTML(r)}
         </li>`;

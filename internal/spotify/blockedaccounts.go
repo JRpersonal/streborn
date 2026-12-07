@@ -1,0 +1,113 @@
+package spotify
+
+import (
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// Which of the speaker's Spotify accounts Spotify blocks, for the apps to name.
+//
+// accountRefused on /spotify/info is about the account the engine is logged in
+// as NOW, which is the right thing for the now-playing notice and the wrong one
+// for the Spotify page: a household with two accounts whose second one Spotify
+// refuses saw nothing at all while the first was logged in, and could not tell
+// which account the keys that stayed silent belonged to (Jens, 2026-12-07: the
+// Spotify tab has to show WHICH account is blocked, and ask its owner to tell
+// Spotify). So the reply also lists every account the speaker knows to be
+// blocked, by id, and the apps print the account's NAME (accountNames), never
+// the id (#2318).
+//
+// Two kinds, because the way on differs:
+//
+//	refused        Spotify refused the audio keys for the account on this
+//	               engine and it has not played here since (refused.json,
+//	               accountrefused.go). Free marks one whose plan the speaker
+//	               knows to be free or open: Premium is the cure for that one,
+//	               not Spotify support.
+//	loginRejected  Spotify refused the account's saved login and the speaker
+//	               set it aside (credreject.go). One tap on the speaker's
+//	               (STR) entry in the Spotify app with that account logs it in
+//	               again. The speaker keeps only the most recently refused
+//	               login, so this names one account at most.
+//
+// Nothing here is written or fetched: refused.json and plans.json are already
+// in memory once read, and the login check reads the set-aside backup, which
+// is absent on nearly every speaker (one failed open per reply).
+
+const (
+	blockedRefused       = "refused"
+	blockedLoginRejected = "loginRejected"
+)
+
+// BlockedAccount is one account the speaker knows Spotify blocks. Account is
+// the id the names are filed under; the apps never print it.
+type BlockedAccount struct {
+	Account string `json:"account"`
+	Kind    string `json:"kind"`
+	Free    bool   `json:"free,omitempty"`
+}
+
+// blockedAccounts lists what the speaker knows Spotify blocks, the login
+// refusal first (its step is the one the owner can take at once), then the
+// refused accounts in id order, so two replies list the same thing the same
+// way. active is the account the engine is logged in as now ("" for none or
+// unknown). An account whose login Spotify rejected is not listed again as
+// refused: until it is logged in again, the login is what stands in its way.
+func (m *Manager) blockedAccounts(active string) []BlockedAccount {
+	active = strings.TrimSpace(active)
+	var out []BlockedAccount
+	rejected := m.rejectedLoginAccount(active)
+	if rejected != "" {
+		out = append(out, BlockedAccount{Account: rejected, Kind: blockedLoginRejected})
+	}
+	m.mu.Lock()
+	m.loadRefusedAccountsLocked()
+	ids := make([]string, 0, len(m.refusedAccounts))
+	for id := range m.refusedAccounts {
+		if id != rejected {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		plan := m.accountPlanLocked(id, active)
+		out = append(out, BlockedAccount{
+			Account: id,
+			Kind:    blockedRefused,
+			Free:    plan == keyAcctFree || plan == keyAcctOpen,
+		})
+	}
+	m.mu.Unlock()
+	return out
+}
+
+// rejectedLoginAccount names the account whose saved login Spotify refused and
+// the speaker set aside, while that account still has no login Spotify takes:
+// "" once the engine is logged in as it again (active), or once a newer login
+// of the same account sits on the speaker (a tap since, or a copy from another
+// speaker). "" too when no login was ever refused here.
+func (m *Manager) rejectedLoginAccount(active string) string {
+	cred, ok := readCredentialFile(filepath.Join(m.configDir, rejectedCredentialFile))
+	if !ok {
+		return ""
+	}
+	user := cred.Username
+	if user == active {
+		return ""
+	}
+	if st, ok := m.readStateCredential(); ok && strings.TrimSpace(st.Username) == user && !m.isRejectedCredential(st) {
+		return ""
+	}
+	if m.credStore != "" {
+		if c, ok := readCredentialFile(filepath.Join(m.credStore, sanitizeUser(user)+".json")); ok &&
+			c.Username == user && !m.isRejectedCredential(c) {
+			return ""
+		}
+	}
+	if c, ok := readCredentialFile(filepath.Join(m.configDir, "credentials.json")); ok &&
+		c.Username == user && !m.isRejectedCredential(c) {
+		return ""
+	}
+	return user
+}

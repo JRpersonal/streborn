@@ -125,8 +125,24 @@ previous source); the classic layout had no other place at all; and
 key fell back to another, working account (`keyaccount.go`, choice reason
 `refused`) the speaker that recorded her account said nothing, and the
 ten-minute `audioKeyRefused` was gone soon after. The panel closes the first
-two; the third is by design (the logged-in account plays) and would need the
-agent to report every recorded account, which it does not today.
+two. The third is closed since 2026-12-07 by `blockedAccounts`
+(`internal/spotify/blockedaccounts.go`): `/spotify/info` lists every account
+the speaker knows Spotify blocks, logged in or not, as `{account, kind,
+free}` by id. `kind` is `refused` (in `refused.json`; `free` when the
+remembered plan is free/open) or `loginRejected` (the login set aside in
+`rejected-credential.json` by `credreject.go`, while no newer login of that
+account is on the speaker and the engine is not logged in as it; only the
+most recently rejected login is kept, so this names one account at most, and
+a rejected login is not listed again as refused). Absent when nothing is
+blocked and on older agents. The desktop app names each entry from
+`accountNames` (never the id, #2318; "an account without a known name"
+otherwise) with a badge: "Spotify blocks this account on (STR) speakers",
+the free-account variant, or "Spotify rejected this account's login" with
+the tap-the-(STR)-entry step. It draws them in the Music services Spotify
+panel for the selected speaker (below the logged-in account's own notice,
+which keeps that account) with the why, what still plays and the Spotify
+support request with its two buttons, once, and on every speaker's row of
+the UI 2.0 accounts list. The phone page lists no accounts and is unchanged.
 
 While a recall switches accounts the refusal fields (`premiumRequired`,
 `audioKeyRefused`, `accountRefused`, `accountRefusedName`) are reported empty,

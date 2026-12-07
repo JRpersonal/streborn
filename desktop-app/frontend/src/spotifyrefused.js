@@ -37,8 +37,11 @@
 // it plays (refusalPanelHTML). That last place is new: a key press that
 // failed leaves the speaker on another source or in standby, where the
 // now-playing notice never showed, and the classic layout had no other place.
+// Both of those places also name every other account Spotify blocks on the
+// speaker (blockedPanelHTML, blockedListHTML, below).
 
 import { escapeHtml } from './utils.js';
+import { spotifyAccountName } from './spotifyaccountlabel.js';
 
 // SPOTIFY_SUPPORT_URL is Spotify's contact page. Spotify publishes no support
 // mail address; this page leads to the chat and the contact form.
@@ -141,6 +144,104 @@ export function refusalPanelHTML(ref, t) {
   if (!ref) return '';
   return `<p class="spotify-refused-lead"><strong>${escapeHtml(refusalText(ref, t))}</strong></p>`
     + refusalBodyHTML(ref, t);
+}
+
+// Which of the speaker's accounts Spotify blocks (Jens, 2026-12-07). The
+// notice above is about the account the speaker is logged in as now; a
+// household's other account that Spotify blocks went unmentioned while
+// another one was logged in, and nobody could tell which account the silent
+// keys belonged to. A newer agent lists every blocked account it knows in
+// /spotify/info blockedAccounts (internal/spotify/blockedaccounts.go), by
+// id. The id never goes on screen (#2318): each entry is drawn with the
+// account's display name, or as "an account without a known name".
+//
+//   refused  Spotify refuses the account's audio on (STR): the same why,
+//            what works now and support step as the notice. A free account
+//            gets the Premium words instead, and no support step.
+//   login    Spotify rejected the account's saved login: one tap on the
+//            speaker's (STR) entry in the Spotify app with that account
+//            logs it in again.
+//
+// An older agent sends no list: nothing is drawn, as before.
+
+// blockedAccountIds are the ids of the accounts a /spotify/info reply lists
+// as blocked, for telling accounts apart only (the accounts row leaves a
+// blocked one out of its "also saved here" line). Never drawn.
+export function blockedAccountIds(np) {
+  const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
+  return new Set(list.map((b) => String((b && b.account) || '').trim()).filter(Boolean));
+}
+
+// blockedAccountsFromReply reads the list from one /spotify/info reply:
+// [{ name, kind: 'refused'|'login', free, current }], [] for none. name is
+// what goes on screen, '' when the speaker knows none; the id stays behind.
+// current marks the account logged in now. names are the account names the
+// app already knows, merged under the reply's own.
+export function blockedAccountsFromReply(np, names) {
+  const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
+  if (!list.length) return [];
+  const known = { ...(names || {}), ...((np && np.accountNames) || {}) };
+  const current = String((np && np.account) || '').trim();
+  const seen = new Set();
+  const out = [];
+  for (const b of list) {
+    const id = String((b && b.account) || '').trim();
+    const kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
+    if (!id || !kind || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ name: spotifyAccountName(id, known), kind, free: kind === 'refused' && !!b.free, current: !!current && id === current });
+  }
+  return out;
+}
+
+// blockedBadge is what an entry says about its account.
+function blockedBadge(b, t) {
+  if (b.kind === 'login') return t('spotify.blocked.login');
+  return t(b.free ? 'spotify.blocked.free' : 'spotify.blocked.refused');
+}
+
+// blockedListHTML is one line per blocked account: its name and a badge
+// saying what Spotify does to it. '' for an empty list.
+export function blockedListHTML(list, t) {
+  if (!list || !list.length) return '';
+  return '<ul class="spotify-blocked-list">' + list.map((b) => `<li class="spotify-blocked-item" data-kind="${b.kind}${b.free ? '-free' : ''}">`
+    + `<span class="spotify-blocked-name">${escapeHtml(b.name || t('spotify.blocked.nameless'))}</span> `
+    + `<span class="spotify-blocked-badge">${escapeHtml(blockedBadge(b, t))}</span></li>`).join('') + '</ul>';
+}
+
+// blockedHelpHTML is what the accounts in list need said once each: the login
+// step, the why, what works now and the support step for a refused account,
+// the Premium words for a free one. covered is a refusal notice already on
+// show (refusalFromReply), whose own why and support step are not repeated.
+export function blockedHelpHTML(list, t, covered = null) {
+  if (!list || !list.length) return '';
+  let html = '';
+  if (list.some((b) => b.kind === 'login')) html += `<p class="spotify-blocked-step">${escapeHtml(t('spotify.blocked.loginStep'))}</p>`;
+  if (list.some((b) => b.kind === 'refused' && !b.free) && !(covered && !covered.free)) html += refusalBodyHTML({ free: false }, t);
+  if (list.some((b) => b.kind === 'refused' && b.free) && !(covered && covered.free)) html += refusalBodyHTML({ free: true }, t);
+  return html;
+}
+
+// blockedOthers is the list without the account a refusal notice already
+// names (the one logged in now), so no account is listed twice.
+export function blockedOthers(list, ref) {
+  return (list || []).filter((b) => !(ref && b.current));
+}
+
+// blockedPanelHTML is the Spotify section's panel for the selected speaker:
+// the notice about the account logged in now when there is one
+// (refusalPanelHTML), then every other account Spotify blocks there, named,
+// with what they need said. '' when nothing is blocked.
+export function blockedPanelHTML(ref, list, t) {
+  const others = blockedOthers(list, ref);
+  let html = refusalPanelHTML(ref, t);
+  if (!others.length) return html;
+  html += '<div class="spotify-blocked">'
+    + `<p class="spotify-blocked-title"><strong>${escapeHtml(t(ref ? 'spotify.blocked.titleAlso' : 'spotify.blocked.title'))}</strong></p>`
+    + blockedListHTML(others, t)
+    + blockedHelpHTML(others, t, ref)
+    + '</div>';
+  return html;
 }
 
 // refusalSupportHTML is the request to write to Spotify support and its two
