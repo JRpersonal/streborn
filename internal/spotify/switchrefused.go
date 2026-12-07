@@ -105,7 +105,8 @@ func (m *Manager) KeyAccountRefusedSince(t time.Time) (name string, ok bool) {
 // engine has none to start from: state.json holds no login and there is no
 // usable legacy credentials.json. It picks an account known to play (a
 // remembered plan that is not free, no audio refusal) before any other, and
-// the most recently captured copy among equals. It reports whether it staged
+// the most recently captured copy among equals. An account Spotify refuses
+// audio for is never staged. It reports whether it staged
 // one; the caller then restarts the engine so it reads it.
 func (m *Manager) stageStoredLoginIfNone() bool {
 	if _, ok := m.readStateCredential(); ok {
@@ -129,7 +130,14 @@ func (m *Manager) stageStoredLoginIfNone() bool {
 		if fi, serr := os.Stat(filepath.Join(m.credStore, sanitizeUser(user)+".json")); serr == nil {
 			at = fi.ModTime()
 		}
-		works, _ := m.accountWorks(user, "")
+		works, reason := m.accountWorks(user, "")
+		if reason == keyAcctRefused {
+			// Spotify already refuses this account's audio on the speaker.
+			// Staging it turns a rejected login into a speaker that answers
+			// every key with the audio refusal of another account (#2353):
+			// better to stay logged out and ask for a tap in the Spotify app.
+			continue
+		}
 		cands = append(cands, candidate{cred: cred, works: works, at: at})
 	}
 	if len(cands) == 0 {
