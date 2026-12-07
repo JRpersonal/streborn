@@ -394,6 +394,146 @@ func TestSticksThatAreNotServedSayWhy(t *testing.T) {
 	}
 }
 
+// plugSecondPartition adds sda2 to the plugged stick, as a Mac lays out a
+// stick it formats (GUID partition map): a small EFI partition first (sda1),
+// the files on the second.
+func (f *fakeStick) plugSecondPartition(sector []byte) {
+	if err := os.MkdirAll(filepath.Join(f.sys, "block", "sda", "sda2"), 0o755); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.dev, "sda2"), sector, 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// firmwareMountPart lists partition part as mounted by Bose udev at dir.
+func (f *fakeStick) firmwareMountPart(part, dir string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.mounts = append(f.mounts, "/dev/"+part+" "+dir+" vfat rw,relatime,iocharset=iso8859-1,errors=remount-ro 0 0")
+	f.writeMountsLocked()
+}
+
+// #2096: an install stick prepared on a Mac was plugged into an ST10 that
+// already ran STR. The firmware mounted its EFI partition (sda1, no marker) at
+// /media/sda1 and the files at /media/sda2; the kernel line's look took sda1
+// for a music stick, served it and remounted it read-only. Any partition's
+// marker makes the whole stick an install stick, on the hot-plug path too.
+func TestAnInstallMarkerOnTheSecondPartitionRefusesTheStickOnHotPlug(t *testing.T) {
+	f := newFakeStick(t, "rhino")
+	usbSettleDelays = []time.Duration{0, 0, 0, 0}
+	efi, data := t.TempDir(), t.TempDir()
+	f.put(efi, "EFI/BOOT/x")
+	f.put(data, "run.sh", "streborn-armv7l", "version.txt", "Music/a.mp3")
+	f.plug(fatSector("fat32", 1))
+	f.plugSecondPartition(fatSector("fat32", 64))
+	f.firmwareMountPart("sda1", efi)
+	f.firmwareMountPart("sda2", data)
+	s, logs := usbTestServer(t)
+
+	s.OnUSBDiskLine(true)
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(logs.String(), "looked at the stick after the kernel attached") {
+		if time.Now().After(deadline) {
+			t.Fatalf("the round of looks never ended:\n%s", logs.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if strings.Contains(logs.String(), "serving the music stick") {
+		t.Fatalf("an install stick must never be served:\n%s", logs.String())
+	}
+	if n := f.remounts(); n != 0 {
+		t.Fatalf("an install stick must never be remounted, got %v", f.ops())
+	}
+	snap := s.USBMusicDebug().(usbMusicDebugView).usbMusicSnapshot
+	if snap.Served || snap.Refusal != usbRefusalInstallStick || snap.Classification != "install" ||
+		len(snap.OtherPartitions) != 1 || snap.OtherPartitions[0] != "sda2 "+data {
+		t.Fatalf("snapshot: %+v", snap)
+	}
+	row, ok := usbRow(listServers(t, s))
+	if !ok || row.Refusal != usbRefusalInstallStick || row.UDN != "" {
+		t.Fatalf("usb row: %+v %v", row, ok)
+	}
+	if ops := f.ops(); len(ops) != 0 {
+		t.Fatalf("nothing may be mounted or remounted, got %v", ops)
+	}
+}
+
+// The firmware mounts the partitions one after the other. A look that may not
+// mount decides nothing while one of them is not mounted yet, so the first
+// partition is neither served nor remounted before the marker on the second
+// one could be seen.
+func TestALookWaitsForTheOtherPartitionsBeforeServingOrRemounting(t *testing.T) {
+	f := newFakeStick(t, "rhino")
+	efi, data := t.TempDir(), t.TempDir()
+	f.put(efi, "EFI/BOOT/x")
+	f.put(data, "install.sh", "wlan.pass")
+	f.plug(fatSector("fat32", 1))
+	f.plugSecondPartition(fatSector("fat32", 64))
+	f.firmwareMountPart("sda1", efi)
+	s, _ := usbTestServer(t)
+
+	snap := s.usbRefresh(false)
+	if !snap.WaitingForPartitions || snap.Served || snap.Refusal != "" ||
+		len(snap.OtherPartitions) != 1 || snap.OtherPartitions[0] != "sda2 not mounted" {
+		t.Fatalf("first look: %+v", snap)
+	}
+	if ops := f.ops(); len(ops) != 0 {
+		t.Fatalf("nothing may be remounted while a partition is not mounted, got %v", ops)
+	}
+
+	f.firmwareMountPart("sda2", data)
+	snap = s.usbRefresh(false)
+	if snap.Served || snap.Refusal != usbRefusalInstallStick || snap.WaitingForPartitions {
+		t.Fatalf("second look: %+v", snap)
+	}
+	if ops := f.ops(); len(ops) != 0 {
+		t.Fatalf("an install stick must never be remounted, got %v", f.ops())
+	}
+}
+
+// A music stick formatted on a Mac (no marker anywhere) is still served from
+// its first partition, as before; when another partition turns up later with a
+// marker on it, serving stops at the next look.
+func TestATwoPartitionMusicStickIsServedUntilAMarkerShowsUp(t *testing.T) {
+	f := newFakeStick(t, "rhino")
+	first, second := t.TempDir(), t.TempDir()
+	f.put(first, "a.mp3")
+	f.plug(fatSector("fat32", 64))
+	f.plugSecondPartition(fatSector("fat32", 64))
+	f.firmwareMountPart("sda1", first)
+	f.firmwareMountPart("sda2", second)
+	s, _ := usbTestServer(t)
+
+	if snap := s.usbRefresh(false); !snap.Served || snap.Classification != "music" {
+		t.Fatalf("a stick without any marker is served: %+v", snap)
+	}
+	if n := f.remounts(); n != 1 {
+		t.Fatalf("its firmware mount is switched to read-only once, got %v", f.ops())
+	}
+	if snap := s.usbRefresh(false); !snap.Served {
+		t.Fatalf("a second look keeps serving: %+v", snap)
+	}
+
+	// The second partition is mounted somewhere else now, with a marker.
+	other := t.TempDir()
+	f.put(other, "RUN.SH")
+	f.mu.Lock()
+	for i, m := range f.mounts {
+		if strings.HasPrefix(m, "/dev/sda2 ") {
+			f.mounts[i] = strings.Replace(m, " "+second+" ", " "+other+" ", 1)
+		}
+	}
+	f.writeMountsLocked()
+	f.mu.Unlock()
+	if snap := s.usbRefresh(false); snap.Served || snap.Refusal != usbRefusalInstallStick {
+		t.Fatalf("a marker on another partition stops serving: %+v", snap)
+	}
+	if _, _, ok := s.usbServed(true); ok {
+		t.Fatal("a refused stick must not be served")
+	}
+}
+
 func TestNoStickNoEntry(t *testing.T) {
 	newFakeStick(t, "rhino")
 	s, _ := usbTestServer(t)

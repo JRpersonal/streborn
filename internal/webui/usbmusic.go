@@ -22,7 +22,11 @@ package webui
 //     a user opens the Library, never at boot. File names are read in the
 //     mount's iocharset (usbmedia/charset.go).
 //   - A stick with any STR or Bose marker (usbmedia.InstallMarkers) is an
-//     install stick and is never served, music on it or not.
+//     install stick and is never served, music on it or not. The marker may
+//     sit on any partition: a stick formatted on a Mac carries a small EFI
+//     partition first and the files on the second (#2096), so every mounted
+//     partition is looked at, and a look that may not mount waits until the
+//     firmware has mounted them all before it serves or remounts anything.
 //   - No timer and no poll. The state is looked at when the agent starts
 //     (detection only, no mount), when the kernel logs a USB disk attached or
 //     gone (OnUSBDiskLine, from the syslog the agent follows anyway), and
@@ -127,6 +131,15 @@ type usbMusicSnapshot struct {
 	// WaitingForLibrary is a FAT stick nothing mounted yet: the agent mounts
 	// it the first time a user opens the Library.
 	WaitingForLibrary bool `json:"waiting_for_library,omitempty"`
+	// OtherPartitions are the stick's partitions after the first one, each
+	// as "sda2 /media/sda2" or "sda2 not mounted". An install marker on any
+	// of them makes the whole stick an install stick (#2096).
+	OtherPartitions []string `json:"other_partitions,omitempty"`
+	// WaitingForPartitions: the first partition is mounted, but another one
+	// is not yet, so a look that may not mount decides nothing (no serving,
+	// no remount) until the firmware has mounted it, or a user opens the
+	// Library.
+	WaitingForPartitions bool `json:"waiting_for_partitions,omitempty"`
 	// RootFolders and RootFiles are known once a client listed the top level;
 	// the stick is never counted on its own.
 	RootListed  bool   `json:"root_listed"`
@@ -159,6 +172,9 @@ type usbMusicState struct {
 	dev      string // "sda1" while served
 	dir      string
 	ownMount bool
+	// others is the served stick's other partitions and their mounts
+	// (usbOtherPartitions): a change looks at the stick again.
+	others string
 	// label is the served stick's volume label (usbmedia.ReadVolumeLabel).
 	label    string
 	updateID uint32
@@ -311,10 +327,12 @@ func (s *Server) usbRefresh(allowMount bool) usbMusicSnapshot {
 	mountsRaw, _ := os.ReadFile(filepath.Join(usbProcRoot, "mounts"))
 	mounts := usbmedia.ParseMounts(string(mountsRaw))
 	m, mounted := usbmedia.MountOf(mounts, part)
+	others := usbOtherPartitions(parts[1:], mounts)
+	snap.OtherPartitions = others.lines
 
-	// Still the stick that is being served, from the same mount: nothing to
-	// read again.
-	if u.lib != nil && u.dev == part && mounted && m.Dir == u.dir {
+	// Still the stick that is being served, from the same mount, with the
+	// same other partitions: nothing to read again.
+	if u.lib != nil && u.dev == part && mounted && m.Dir == u.dir && u.others == others.sig {
 		keep := prev
 		keep.CheckedAt, keep.Checks, keep.Variant = snap.CheckedAt, snap.Checks, snap.Variant
 		keep.LastKernelEvent, keep.LastKernelEventAt = snap.LastKernelEvent, snap.LastKernelEventAt
@@ -325,6 +343,33 @@ func (s *Server) usbRefresh(allowMount bool) usbMusicSnapshot {
 		return keep
 	}
 	s.usbDropLocked("the stick changed")
+
+	// An install marker on any other mounted partition makes the whole stick
+	// an install stick, before anything on the first partition is served or
+	// remounted. A Mac formats a stick with a small EFI partition first
+	// (sda1) and the files on the second (sda2): the first one alone looks
+	// like a music stick (#2096).
+	for _, o := range others.mounted {
+		kind, err := usbmedia.Classify(o.dir)
+		if err != nil {
+			snap.Refusal, snap.LastError = usbRefusalUnreadable, "partition "+o.name+": "+err.Error()
+			s.usbCommitLocked(snap)
+			return snap
+		}
+		if kind == usbmedia.KindInstall {
+			snap.Classification, snap.Refusal = kind.String(), usbRefusalInstallStick
+			switch {
+			case mounted && m.Dir == usbMusicMountDir:
+				// An install stick belongs to the boot scripts: nothing of
+				// STR's stays mounted on it.
+				_ = usbUnmountFn(m.Dir)
+			case mounted:
+				snap.MountDir, snap.MountOptions, snap.MountedBy = m.Dir, m.Options, "firmware"
+			}
+			s.usbCommitLocked(snap)
+			return snap
+		}
+	}
 
 	vol, verr := usbmedia.SniffDevice(filepath.Join(usbDevRoot, part))
 	if verr == nil {
@@ -359,6 +404,22 @@ func (s *Server) usbRefresh(allowMount bool) usbMusicSnapshot {
 	}
 	if verr == nil && vol.ClusterBytes > usbmedia.MaxClusterBytes {
 		snap.Refusal = usbRefusalBigClusters
+		s.usbCommitLocked(snap)
+		return snap
+	}
+
+	// The firmware mounts the partitions of a stick one after the other. A
+	// look that may not mount (the agent start, a kernel line, the debug
+	// state) serves and remounts nothing while one of them is not mounted
+	// yet: it may carry the install marker. The kernel line's round of looks
+	// comes back for it; opening the Library decides with what is there.
+	if mounted && !allowMount && others.unmounted {
+		snap.MountDir, snap.MountOptions = m.Dir, m.Options
+		snap.MountedBy = "firmware"
+		if m.Dir == usbMusicMountDir {
+			snap.MountedBy = "agent"
+		}
+		snap.WaitingForPartitions = true
 		s.usbCommitLocked(snap)
 		return snap
 	}
@@ -421,7 +482,7 @@ func (s *Server) usbRefresh(allowMount bool) usbMusicSnapshot {
 		s.usbCommitLocked(snap)
 		return snap
 	}
-	u.lib, u.dev, u.dir, u.ownMount = lib, part, dir, own
+	u.lib, u.dev, u.dir, u.ownMount, u.others = lib, part, dir, own, others.sig
 	// The label names the stick in the Library ("USB stick MUSIC (Kitchen)").
 	// Read once per stick served, from the device: at most the boot sector and
 	// one cluster of the root directory (usbmedia/label.go).
@@ -573,15 +634,51 @@ func (s *Server) usbDropLocked(why string) {
 		}
 	}
 	s.logger.Info("usb music: no longer serving the stick", "why", why, "device", u.dev)
-	u.lib, u.dev, u.dir, u.ownMount, u.label = nil, "", "", false, ""
+	u.lib, u.dev, u.dir, u.ownMount, u.label, u.others = nil, "", "", false, "", ""
+}
+
+// usbPartitions is what usbOtherPartitions found.
+type usbPartitions struct {
+	// lines are the snapshot's OtherPartitions.
+	lines []string
+	// sig changes when a partition comes, goes, or is mounted elsewhere.
+	sig string
+	// mounted are the partitions that are mounted, in order.
+	mounted []usbPartitionMount
+	// unmounted is set when at least one of them is not mounted.
+	unmounted bool
+}
+
+type usbPartitionMount struct {
+	name, dir string
+}
+
+// usbOtherPartitions looks up the mounts of the stick's partitions after the
+// first one. It reads nothing from the stick.
+func usbOtherPartitions(parts []string, mounts []usbmedia.Mount) usbPartitions {
+	var out usbPartitions
+	for _, p := range parts {
+		om, ok := usbmedia.MountOf(mounts, p)
+		if !ok {
+			out.unmounted = true
+			out.lines = append(out.lines, p+" not mounted")
+			out.sig += p + "=;"
+			continue
+		}
+		out.mounted = append(out.mounted, usbPartitionMount{name: p, dir: om.Dir})
+		out.lines = append(out.lines, p+" "+om.Dir)
+		out.sig += p + "=" + om.Dir + ";"
+	}
+	return out
 }
 
 // usbCommitLocked stores snap and logs it once if the state changed.
 func (s *Server) usbCommitLocked(snap usbMusicSnapshot) {
 	u := &s.usb
 	u.snap = snap
-	sig := fmt.Sprintf("%v|%s|%s|%s|%s|%v|%s|%v", snap.Present, snap.Device, snap.Filesystem,
-		snap.MountDir, snap.Classification, snap.Served, snap.Refusal, snap.WaitingForLibrary)
+	sig := fmt.Sprintf("%v|%s|%s|%s|%s|%v|%s|%v|%v|%s", snap.Present, snap.Device, snap.Filesystem,
+		snap.MountDir, snap.Classification, snap.Served, snap.Refusal, snap.WaitingForLibrary,
+		snap.WaitingForPartitions, strings.Join(snap.OtherPartitions, ","))
 	if sig == u.logged {
 		return
 	}
@@ -596,10 +693,13 @@ func (s *Server) usbCommitLocked(snap usbMusicSnapshot) {
 	case snap.WaitingForLibrary:
 		s.logger.Info("usb music: FAT stick found, not mounted yet; mounted read-only when the Library is opened",
 			"device", snap.Device, "clusterBytes", snap.ClusterBytes)
+	case snap.WaitingForPartitions:
+		s.logger.Info("usb music: not deciding yet, another partition of the stick is not mounted",
+			"device", snap.Device, "mount", snap.MountDir, "others", snap.OtherPartitions)
 	default:
 		s.logger.Info("usb music: the stick is not served", "refusal", snap.Refusal, "device", snap.Device,
 			"fs", snap.Filesystem, "class", snap.Classification, "mount", snap.MountDir,
-			"variant", snap.Variant, "err", snap.LastError)
+			"variant", snap.Variant, "others", snap.OtherPartitions, "err", snap.LastError)
 	}
 }
 

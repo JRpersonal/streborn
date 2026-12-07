@@ -90,7 +90,16 @@ it cannot play from a stick, instead of failing.
   every chassis (the attach line itself has not been captured on a speaker;
   the boxlog `usb_disk` events in a bundle answer it). Where they do not,
   the other looks still find the stick.
-- **Only the first partition** of the first USB disk counts.
+- **Only the first partition** of the first USB disk is served. The install
+  markers are looked for on **every mounted partition**, though: a stick
+  formatted on a Mac (GUID partition map) carries a small EFI partition as
+  `sda1` and the files on `sda2`, and the firmware mounts them at
+  `/media/sda1` and `/media/sda2`. The first one alone looks like a music
+  stick, so an install stick hot-plugged into an STR speaker was served and
+  remounted read-only (#2096). A look that may not mount (agent start,
+  kernel line, debug state) also decides nothing while another partition is
+  not mounted yet (`waiting_for_partitions` in the debug state). Not fixed
+  here: a Mac-formatted MUSIC stick is served from its empty EFI partition.
 - **STR reads, never writes, and makes the mount read-only.** Where the
   firmware mounted the stick (ST10, ST20, ST30 and, live, the Portable too)
   that mount is **read-write** (see Live results), and a stick pulled from
