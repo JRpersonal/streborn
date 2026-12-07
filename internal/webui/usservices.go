@@ -42,6 +42,7 @@ import (
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
+	"github.com/JRpersonal/streborn/internal/boxsources"
 	"github.com/JRpersonal/streborn/internal/marge"
 )
 
@@ -586,6 +587,14 @@ func (s *Server) removeNativeAccount(ctx context.Context, typ, display string, s
 			s.logger.Info("us-services: account already removed on the speaker", "service", typ, "account", origin, "err", err)
 		}
 	}
+	if user == "" || alreadyRemoved {
+		// #2324: the firmware can keep an entry its /sources hides, under an
+		// account STR never knew (a Bose-app login stored with a cloud
+		// token). It answers the removal by the known account with
+		// SOURCE_ALREADY_REMOVED, then refuses every sign-in with
+		// SOURCE_ALREADY_EXISTS. Its own store names the account.
+		s.removeStoredFirmwareEntries(ctx, box, typ, display, user)
+	}
 	if err := st.clear(); err != nil {
 		s.logger.Warn("us-services: could not clear the stored source", "service", typ, "err", err)
 		return nativeRemoveResult{status: http.StatusInternalServerError, body: map[string]any{
@@ -621,6 +630,40 @@ func (s *Server) removeNativeAccount(ctx context.Context, typ, display string, s
 	}
 	s.logger.Info("us-services: account removed", "service", typ, "account", origin, "sent", user != "", "alreadyRemoved", alreadyRemoved)
 	return nativeRemoveResult{status: http.StatusOK, body: map[string]any{"ok": true}}
+}
+
+// removeStoredFirmwareEntries removes every entry of typ the firmware's own
+// source store (Sources.xml) still holds, by the account written there,
+// except the one just removed (skip, compared exactly: the firmware may tell
+// spellings apart that STR treats as one). An entry stored without an
+// account is removed with an empty one. Each answer is logged with the
+// account's shape only, never the account: this is the forensic trail for
+// a speaker that refuses a sign-in after a removal it called done (#2324).
+func (s *Server) removeStoredFirmwareEntries(ctx context.Context, box nativeBoxAPI, typ, display, skip string) {
+	glob := s.sourcesStoreGlob
+	if glob == "" {
+		glob = boseSourcesGlob
+	}
+	_, entries, err := boxsources.Read(glob)
+	if err != nil {
+		s.logger.Warn("us-services: could not read the speaker's own source store", "service", typ, "err", err)
+	}
+	var tried []string
+	for _, e := range entries {
+		if !strings.EqualFold(e.Type, typ) || (skip != "" && e.Account == skip) || slices.Contains(tried, e.Account) {
+			continue
+		}
+		tried = append(tried, e.Account)
+		err := box.RemoveMusicServiceAccount(ctx, typ, display, e.Account)
+		switch {
+		case err == nil:
+			s.logger.Info("us-services: removed an entry only the speaker's own store named", "service", typ, "account", boxsources.AccountShape(e.Account), "secretType", e.SecretType)
+		case isSourceAlreadyRemoved(err):
+			s.logger.Info("us-services: the speaker's own store names an entry it calls removed", "service", typ, "account", boxsources.AccountShape(e.Account), "secretType", e.SecretType)
+		default:
+			s.logger.Warn("us-services: the speaker refused to remove an entry its own store names", "service", typ, "account", boxsources.AccountShape(e.Account), "secretType", e.SecretType, "err", err)
+		}
+	}
 }
 
 // decodeNativeJSON enforces a JSON content type and decodes a small body.

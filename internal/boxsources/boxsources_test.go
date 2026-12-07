@@ -62,9 +62,9 @@ func TestSummaryCarriesNoSecretNoAccountNoName(t *testing.T) {
 		t.Fatalf("summary = %+v", s)
 	}
 	want := []SummaryEntry{
-		{Source: "DEEZER", SecretType: "token", HasSecret: true},
-		{Source: "LOCAL_INTERNET_RADIO"},
-		{Source: "SPOTIFY", SecretType: "token_version_3", HasSecret: true},
+		{Source: "DEEZER", SecretType: "token", HasSecret: true, Account: "digits"},
+		{Source: "LOCAL_INTERNET_RADIO", Account: "empty"},
+		{Source: "SPOTIFY", SecretType: "token_version_3", HasSecret: true, Account: "email"},
 	}
 	for i, w := range want {
 		if s.Entries[i] != w {
@@ -106,5 +106,13 @@ func TestSafeReplacesNonEnumValues(t *testing.T) {
 	got := Summarize(entries)
 	if got[0].SecretType != "<other>" || !got[0].HasSecret {
 		t.Fatalf("summary = %+v", got)
+	}
+}
+
+func TestAccountShape(t *testing.T) {
+	for in, want := range map[string]string{"": "empty", "  ": "empty", "a@b.c": "email", "0123": "digits", "Listener Name": "text"} {
+		if got := AccountShape(in); got != want {
+			t.Errorf("AccountShape(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -45,8 +47,11 @@ type fakeNativeBox struct {
 	setSource, setDisplay, setUser, setPass string
 	removedSource, removedUser              string
 	removeErr                               error
-	removeCalls                             int
-	setErr                                  error
+	// removeErrFor, when it names the account, answers that removal
+	// instead of removeErr.
+	removeErrFor map[string]error
+	removeCalls  int
+	setErr       error
 	// setErrs, when set, answers the sign-in calls one by one before setErr
 	// applies; setCalls counts them.
 	setErrs  []error
@@ -101,6 +106,9 @@ func (b *fakeNativeBox) RemoveMusicServiceAccount(_ context.Context, source, _, 
 	if b.removeStarted != nil {
 		close(b.removeStarted)
 		<-b.removeGate
+	}
+	if err, ok := b.removeErrFor[user]; ok {
+		return err
 	}
 	if b.removeErr != nil {
 		return b.removeErr
@@ -790,5 +798,79 @@ func TestMaskForLog(t *testing.T) {
 	t.Parallel()
 	if got := maskForLog("listener@example.com"); got != "li***@example.com" {
 		t.Errorf("maskForLog = %q", got)
+	}
+}
+
+// writeSourcesStore puts a firmware source store with the given entries
+// (type, account) into a temp dir and points the server's removal at it.
+func writeSourcesStore(t *testing.T, s *Server, entries ...[2]string) {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8" ?><sources>`)
+	for _, e := range entries {
+		b.WriteString(`<source displayName="x" secret="" secretType="token"><sourceKey type="` + e[0] + `" account="` + e[1] + `"/></source>`)
+	}
+	b.WriteString(`</sources>`)
+	dir := filepath.Join(t.TempDir(), "1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Sources.xml"), []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.sourcesStoreGlob = filepath.Join(filepath.Dir(dir), "*", "Sources.xml")
+}
+
+// #2324: the speaker calls the account being signed in already removed,
+// yet refuses the sign-in, because its own store keeps the old entry under
+// another account. That entry is removed by the account the store names,
+// and the sign-in then goes through.
+func TestSignInRemovesTheEntryOnlyTheFirmwareStoreNames(t *testing.T) {
+	t.Parallel()
+	s, _, box := nativeTestServer(true)
+	s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+	writeSourcesStore(t, s, [2]string{"AUX", "AUX"}, [2]string{"IHEART", "1234567"})
+	box.removeErrFor = map[string]error{"u@example.com": firmwareError("/removeMusicServiceAccount", "1047", "SOURCE_ALREADY_REMOVED", "")}
+	box.setErrs = []error{firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "")}
+	w := httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+	if w.Code != http.StatusOK || box.setCalls != 2 {
+		t.Fatalf("status %d, sign-in calls %d: %s", w.Code, box.setCalls, w.Body.String())
+	}
+	if want := []string{"u@example.com", "1234567"}; !slices.Equal(box.removedUsers, want) {
+		t.Fatalf("removals for %v, want %v", box.removedUsers, want)
+	}
+}
+
+// Disconnect with no account known to STR still removes what the
+// firmware's store holds for the service, an entry without an account
+// included, and leaves the other services alone.
+func TestDisconnectRemovesTheFirmwareStoreEntryWhenNothingIsKnown(t *testing.T) {
+	t.Parallel()
+	s, _, box := nativeTestServer(true)
+	s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+	writeSourcesStore(t, s, [2]string{"PANDORA", "p@example.com"}, [2]string{"IHEART", ""})
+	w := httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodDelete, "/api/iheart/account", "", "192.168.1.5:5000", ""))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	if want := []string{""}; !slices.Equal(box.removedUsers, want) || box.removedSource != "IHEART" {
+		t.Fatalf("removals %v of %s, want %v of IHEART", box.removedUsers, box.removedSource, want)
+	}
+}
+
+// A removal the speaker confirms is not followed by a sweep of its store:
+// the store may still lag behind, and the entry is gone.
+func TestConfirmedRemovalLeavesTheFirmwareStoreAlone(t *testing.T) {
+	t.Parallel()
+	s, p, box := nativeTestServer(true)
+	s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+	p.users["IHEART"] = "u@example.com"
+	writeSourcesStore(t, s, [2]string{"IHEART", "u@example.com"})
+	w := httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodDelete, "/api/iheart/account", "", "192.168.1.5:5000", ""))
+	if w.Code != http.StatusOK || !slices.Equal(box.removedUsers, []string{"u@example.com"}) {
+		t.Fatalf("status %d, removals %v", w.Code, box.removedUsers)
 	}
 }
