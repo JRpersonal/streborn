@@ -131,11 +131,30 @@ func Read(glob string) (path string, entries []Entry, err error) {
 }
 
 // SummaryEntry is one entry as a diagnostic may show it: never the secret,
-// never the account, never the display name.
+// never the account itself (only its shape), never the display name.
 type SummaryEntry struct {
 	Source     string `json:"source"`
 	SecretType string `json:"secretType,omitempty"`
 	HasSecret  bool   `json:"hasSecret"`
+	// Account is the account's shape (AccountShape), never the account.
+	Account string `json:"account,omitempty"`
+}
+
+var digitsOnly = regexp.MustCompile(`^[0-9]+$`)
+
+// AccountShape names what kind of value an account is without showing it:
+// "empty", "email", "digits" or "text". Safe for logs and diagnostics.
+func AccountShape(account string) string {
+	a := strings.TrimSpace(account)
+	switch {
+	case a == "":
+		return "empty"
+	case strings.Contains(a, "@"):
+		return "email"
+	case digitsOnly.MatchString(a):
+		return "digits"
+	}
+	return "text"
 }
 
 // Summary is the debug-state section: whether the store exists, whether it
@@ -170,6 +189,7 @@ func Summarize(entries []Entry) []SummaryEntry {
 			Source:     safe(e.Type),
 			SecretType: safe(e.SecretType),
 			HasSecret:  e.Secret != "",
+			Account:    AccountShape(e.Account),
 		})
 	}
 	return out

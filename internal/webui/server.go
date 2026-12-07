@@ -63,6 +63,9 @@ type Server struct {
 	// (usservices.go). nativeBoxOverride is a test seam.
 	native            NativeServicesBackend
 	nativeBoxOverride nativeBoxAPI
+	// sourcesStoreGlob, when set, replaces boseSourcesGlob for the account
+	// removal's read of the firmware's own source store (a test seam).
+	sourcesStoreGlob string
 	// deezer is the stand-in's side of the kept Deezer login (deezer.go);
 	// deezerRecreateMu keeps one recreate running at a time and guards
 	// deezerRecreateAt, when the last one ran; deezerRecreating is set while
