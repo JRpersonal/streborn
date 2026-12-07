@@ -833,6 +833,45 @@ export function storedPermanentGroupsOf(zoneLive, boxes) {
   return out;
 }
 
+// fixedGroupRoles maps the address of every speaker in a fixed (permanent)
+// group to its place in it: { role: 'main', members: [names] } on the main
+// speaker, { role: 'member', main: name } on each member. Live and stored
+// groups alike: the main speaker's zone answer carries `permanent`, with its
+// live members while the group plays and the remembered ones while it does
+// not (storedPermanentGroupsOf above reads the same answer). Shared by Speakers >
+// All speakers (shell2/speakers/list.js) and the sidebar's star on a main
+// speaker (shell2/speakers.js, #2357).
+export function fixedGroupRoles(zoneLive, boxes, label = (b) => b.friendlyName || b.name || b.host) {
+  const out = new Map();
+  const list = (boxes || []).filter(Boolean);
+  const boxOf = (m) => list.find((x) => x.deviceID && m.deviceID && up(x.deviceID) === up(m.deviceID))
+    || list.find((x) => x.host && m.ip && x.host === m.ip) || null;
+  for (const b of list) {
+    if (b.kind === 'stock' || !b.deviceID || !b.host) continue;
+    const e = zoneLive && zoneLive[b.deviceID];
+    if (!e || !e.permanent) continue;
+    // While the group plays, a follower's answer carries the leader's full
+    // member list too, and `permanent` from its own store: a follower that
+    // kept a copy of the group's document (#342) would read as a second main
+    // speaker. The live zone names its leader; only that speaker is main.
+    if ((e.members || []).length && e.master) {
+      const lead = masterBoxForKey(e.master, zoneLive, list);
+      if (lead && lead.host !== b.host) continue;
+    }
+    const raw = (e.members || []).length ? e.members : (e.remembered || []);
+    const members = raw.map((m) => ({ box: boxOf(m), name: m.name || '', ip: m.ip || '' }))
+      .filter((m) => !(m.box ? m.box.host === b.host : m.ip === b.host));
+    if (!members.length) continue;
+    const mainName = label(b) || b.host;
+    out.set(b.host, { role: 'main', members: members.map((m) => (m.box && label(m.box)) || m.name || m.ip) });
+    for (const m of members) {
+      const h = (m.box && m.box.host) || m.ip;
+      if (h && !out.has(h)) out.set(h, { role: 'member', main: mainName });
+    }
+  }
+  return out;
+}
+
 // defaultZoneMasterID picks the speaker the multiroom view marks as MAIN when
 // no group is live and the user has not hand-picked one. A stored permanent
 // group's main speaker comes first: its master is idle in the normal case, so

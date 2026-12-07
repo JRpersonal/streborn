@@ -1,0 +1,109 @@
+// #2357: the sidebar marks the main speaker of every fixed group with the
+// Multi-Room page's star, also while the group is idle, so the speaker that
+// forms the group when it plays can be told apart before anything plays.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { sidebarHTML, sidebarModel, speakerRowLabel } from './speakers.js';
+import { stereoPairsOf } from '../groups.js';
+import { setLocale } from '../i18n/index.js';
+
+setLocale('en');
+
+const css = readFileSync(new URL('./shell2.css', import.meta.url), 'utf8');
+
+const box = (n, id, name, extra = {}) => ({ host: `192.0.2.${n}`, port: 8888, deviceID: id, kind: 'STR', friendlyName: name, ...extra });
+const W = box(30, 'WWW', 'Wave');
+const K = box(31, 'KKK', 'Kitchen');
+const B = box(32, 'BBB', 'Bath');
+const L = box(33, 'LLL', 'Office');
+const P1 = box(34, 'P1P', 'Terrace left');
+const P2 = box(35, 'P2P', 'Terrace right');
+const S = box(36, 'SSS', 'Bedroom', { kind: 'stock', port: 8090 });
+const NET = [K, B, W, L, P1, P2, S];
+
+// A fixed group stored on the Wave, idle: the Wave's own zone answer carries
+// `permanent` and the remembered members, nobody follows it right now.
+const STORED = {
+  WWW: { permanent: true, members: [], remembered: [{ deviceID: 'KKK', ip: K.host, name: 'Kitchen' }, { ip: '192.0.2.99', name: 'Garage' }] },
+  KKK: {},
+  BBB: {},
+  LLL: {},
+  P1P: { stereo: { masterDeviceID: 'P1P', name: 'Terrace', members: [{ deviceID: 'P1P', role: 'LEFT' }, { deviceID: 'P2P', role: 'RIGHT' }] } },
+  P2P: {},
+};
+const IDLE = { WWW: false, KKK: false, BBB: false, LLL: false, P1P: false, P2P: false };
+
+function model(zoneLive, over = {}) {
+  return sidebarModel(NET, {
+    currentBox: L,
+    zoneLive,
+    stereoPairs: stereoPairsOf(zoneLive),
+    boxPlaying: IDLE,
+    pairName: (p) => p.name || '',
+    ...over,
+  });
+}
+const rows = (m) => [...m.pinned, ...m.others];
+const rowOf = (m, b) => rows(m).find((r) => r.hosts.includes(b.host));
+const starred = (m) => rows(m).filter((r) => r.groupMain).map((r) => r.host);
+
+describe('main speaker star in the sidebar (#2357)', () => {
+  it('stars the main speaker of an idle fixed group, and only it', () => {
+    const m = model(STORED);
+    expect(starred(m)).toEqual([W.host]);
+    expect(rowOf(m, W).groupMain).toBe('Main speaker of a fixed group with Kitchen, Garage');
+    // A member of the group, a pair, a Bose original and a plain speaker: no star.
+    expect(rowOf(m, K).groupMain).toBeUndefined();
+    expect(rowOf(m, P1).groupMain).toBeUndefined();
+    expect(rowOf(m, S).groupMain).toBeUndefined();
+  });
+
+  it('keeps the star while the fixed group plays', () => {
+    const live = {
+      ...STORED,
+      WWW: { master: 'WWW', permanent: true, members: [{ deviceID: 'WWW', ip: W.host }, { deviceID: 'KKK', ip: K.host }] },
+      KKK: { master: 'WWW' },
+    };
+    const m = model(live, { currentBox: W, boxPlaying: { ...IDLE, WWW: true, KKK: true } });
+    expect(starred(m)).toEqual([W.host]);
+    // The pinned group leads with its main speaker, which wears the star.
+    expect(m.pinned[0].host).toBe(W.host);
+    expect(rowOf(m, W).groupMain).toBe('Main speaker of a fixed group with Kitchen');
+    // A follower that kept a copy of the group's document answers with the
+    // leader's member list and `permanent` too: still only the leader is main.
+    const copy = { ...live, KKK: { ...live.WWW, master: 'WWW' } };
+    expect(starred(model(copy, { currentBox: W, boxPlaying: { ...IDLE, WWW: true, KKK: true } }))).toEqual([W.host]);
+  });
+
+  it('gives no star to a temporary group, nor to a fixed one without members', () => {
+    const temp = {
+      ...STORED,
+      WWW: { master: 'WWW', members: [{ deviceID: 'WWW', ip: W.host }, { deviceID: 'KKK', ip: K.host }] },
+      KKK: { master: 'WWW' },
+    };
+    expect(starred(model(temp))).toEqual([]);
+    const lone = { ...STORED, WWW: { permanent: true, members: [], remembered: [{ deviceID: 'WWW', ip: W.host }] } };
+    expect(starred(model(lone))).toEqual([]);
+    expect(starred(model({}))).toEqual([]);
+  });
+
+  it('draws one star after the name, its words as tooltip and in the accessible name', () => {
+    const m = model(STORED);
+    const html = sidebarHTML(m);
+    expect(html.match(/data-kind="groupMain"/g)).toHaveLength(1);
+    const li = html.split('<li ').find((x) => x.includes(`data-host="${W.host}"`));
+    expect(li).toMatch(/<span class="ui2-spk-text"[^>]*>Wave<\/span><span class="ui2-spk-main" data-kind="groupMain" aria-hidden="true" title="Main speaker of a fixed group with Kitchen, Garage">&#9733;<\/span>/);
+    expect(speakerRowLabel(rowOf(m, W))).toContain('Main speaker of a fixed group with Kitchen, Garage');
+    expect(speakerRowLabel(rowOf(m, K))).not.toContain('Main speaker');
+    expect(css).toMatch(/\.ui2-spk-main\s*\{/);
+  });
+
+  it('names the members in German too', () => {
+    setLocale('de');
+    try {
+      expect(rowOf(model(STORED), W).groupMain).toBe('Hauptlautsprecher einer festen Gruppe mit Kitchen, Garage');
+    } finally {
+      setLocale('en');
+    }
+  });
+});
