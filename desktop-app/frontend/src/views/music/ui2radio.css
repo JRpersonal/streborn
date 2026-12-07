@@ -721,6 +721,22 @@ html.ui2 #view-spotify .sp2-sync-select {
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
 }
+/* While an account Spotify blocks is chosen: why copying it will not make
+   it play, right over the button (spotifyui2.js paintSyncPick). A live
+   region that is always there, so an empty one takes no room. */
+html.ui2 #view-spotify .sp2-sync-warn {
+  max-width: 60ch;
+  margin: 0;
+  padding-inline-start: var(--u-space-2);
+  border-inline-start: 3px solid var(--u-warn);
+  color: var(--u-text);
+  font-size: var(--u-fs-sm);
+}
+html.ui2 #view-spotify .sp2-sync-warn:empty {
+  margin-block-start: calc(-1 * var(--u-space-1));
+  padding: 0;
+  border: 0;
+}
 html.ui2 #view-spotify .sp2-acct-sync p.muted { margin: 0 0 var(--u-space-3); padding: 0; font-size: var(--u-fs-sm); }
 
 /* ---------- Holding a key to save onto it (ui2keyedit.js) ---------- */

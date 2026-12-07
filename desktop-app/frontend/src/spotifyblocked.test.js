@@ -7,9 +7,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  blockedAccountIds, blockedAccountsFromReply, blockedHelpHTML, blockedListHTML, blockedOthers, blockedPanelHTML, refusalFromReply,
+  blockedAccountIds, blockedAccountsFromReply, blockedHelpHTML, blockedListHTML, blockedOthers, blockedPanelHTML, blockedReason,
+  blockedReasonsFromReply, blockedReasonText, refusalFromReply,
 } from './spotifyrefused.js';
-import { accountRow } from './views/spotifyui2model.js';
+import { accountRow, syncOptionLabel, syncSources, syncWarning } from './views/spotifyui2model.js';
 import { srcOf } from './test/source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -185,5 +186,118 @@ describe('the words, in every language', () => {
     // du, never Sie.
     expect(de['spotify.blocked.loginStep']).toMatch(/öffne .* tippe/);
     expect(de['spotify.blocked.loginStep']).not.toMatch(/\bSie\b|\bIhr/);
+  });
+});
+
+// The "Account to copy" selector of the copy-login tool (Jens, 2026-12-07):
+// an account Spotify blocks stays selectable, says why at the end of its
+// entry, and while it is chosen a line by the button says copying it will
+// not make it play on the other speakers.
+describe('copy-login selector', () => {
+  const row = (host, name) => ({ host, name, state: 'in' });
+  const names = { [ANNA]: 'Anna', [BEN]: 'Ben' };
+
+  it('reads why each account is blocked, by id, and nothing from an older agent', () => {
+    expect(blockedReasonsFromReply(null)).toEqual({});
+    expect(blockedReasonsFromReply({ account: ANNA })).toEqual({});
+    expect(blockedReasonsFromReply({
+      blockedAccounts: [
+        { account: ANNA, kind: 'refused' }, { account: BEN, kind: 'loginRejected' }, { account: NONAME, kind: 'refused', free: true },
+        { account: '', kind: 'refused' }, { account: 'x', kind: 'something-new' }, { account: ANNA, kind: 'loginRejected' },
+      ],
+    })).toEqual({ [ANNA]: 'refused', [BEN]: 'login', [NONAME]: 'free' });
+  });
+
+  it('keeps the ids out of the rows: the reasons are read beside them, by host', () => {
+    expect(srcOf('refreshAccounts')).toContain('blockedReasonsFromReply(');
+    expect(srcOf('paintSyncPick')).toContain('accounts.blocked');
+  });
+
+  it('names a reason in the badge words', () => {
+    expect(blockedReasonText('refused', t)).toBe('spotify.blocked.refused');
+    expect(blockedReasonText('free', t)).toBe('spotify.blocked.free');
+    expect(blockedReasonText('login', t)).toBe('spotify.blocked.login');
+    expect(blockedReasonText('', t)).toBe('');
+    expect(blockedReason({ kind: 'refused', free: true })).toBe('free');
+    expect(blockedReason({ kind: 'loginRejected' })).toBe('login');
+    expect(blockedReason({ kind: 'nope' })).toBe('');
+  });
+
+  it('marks a refused account whichever speaker reports it, a rejected login only on its own speaker', () => {
+    const rows = [row('a', 'Bath'), row('b', 'Kitchen'), row('c', 'Hall')];
+    const blocked = {
+      // Bath keeps Anna's login and says nothing against it, but the Kitchen
+      // reports Spotify refuses Anna: copying Anna's login does not help.
+      a: {},
+      // The Kitchen keeps Ben's login, which Spotify rejected there.
+      b: blockedReasonsFromReply({ blockedAccounts: [{ account: BEN, kind: 'loginRejected' }, { account: ANNA, kind: 'refused' }] }),
+      // The Hall keeps a free account's login whose name nobody learned.
+      c: blockedReasonsFromReply({ blockedAccounts: [{ account: NONAME, kind: 'refused', free: true }] }),
+    };
+    const got = syncSources(rows, { a: ANNA, b: BEN, c: NONAME }, names, blocked);
+    expect(got).toEqual([
+      { host: 'a', speaker: 'Bath', account: 'Anna', blocked: 'refused' },
+      { host: 'b', speaker: 'Kitchen', account: 'Ben', blocked: 'login' },
+      { host: 'c', speaker: 'Hall', account: '', blocked: 'free' },
+    ]);
+    expect(JSON.stringify(got)).not.toMatch(new RegExp(`${ANNA}|${BEN}|${NONAME}`));
+  });
+
+  it('leaves an account unmarked when only another speaker rejected its login: copying is the cure there', () => {
+    const rows = [row('a', 'Bath'), row('b', 'Kitchen')];
+    const blocked = { b: { [BEN]: 'login' } };
+    expect(syncSources(rows, { a: BEN, b: ANNA }, names, blocked)).toEqual([
+      { host: 'a', speaker: 'Bath', account: 'Ben' },
+      { host: 'b', speaker: 'Kitchen', account: 'Anna' },
+    ]);
+  });
+
+  it('ends a blocked entry with why, in a few words', () => {
+    const s = { host: 'a', speaker: 'Bath', account: 'Anna' };
+    expect(syncOptionLabel(s, t)).toBe('ui2.spotify.sync.option|{"account":"Anna","speaker":"Bath"}');
+    expect(syncOptionLabel({ ...s, blocked: 'refused' }, t)).toBe('ui2.spotify.sync.option|{"account":"Anna","speaker":"Bath"} ui2.spotify.sync.markRefused');
+    expect(syncOptionLabel({ ...s, blocked: 'free' }, t)).toMatch(/ ui2\.spotify\.sync\.markFree$/);
+    expect(syncOptionLabel({ ...s, account: '', blocked: 'login' }, t)).toBe('ui2.spotify.sync.optionNameless|{"speaker":"Bath"} ui2.spotify.sync.markLogin');
+  });
+
+  it('warns while a blocked account is chosen, with the login step for a rejected login', () => {
+    const s = { host: 'a', speaker: 'Bath', account: 'Anna' };
+    expect(syncWarning(s, t)).toBe('');
+    expect(syncWarning(undefined, t)).toBe('');
+    expect(syncWarning({ ...s, blocked: 'refused' }, t)).toBe('ui2.spotify.sync.warn|{"why":"spotify.blocked.refused"}');
+    expect(syncWarning({ ...s, blocked: 'free' }, t)).toBe('ui2.spotify.sync.warn|{"why":"spotify.blocked.free"}');
+    expect(syncWarning({ ...s, blocked: 'login' }, t)).toBe('ui2.spotify.sync.warn|{"why":"spotify.blocked.login"} spotify.blocked.loginStep');
+  });
+
+  it('reads in English and German as agreed', () => {
+    const tr = (b) => (k, p) => String(b[k]).replace(/\{\{(\w+)\}\}/g, (_, n) => p[n]);
+    const en = bundle('en');
+    const de = bundle('de');
+    expect(syncOptionLabel({ speaker: 'Bath', account: 'Anna', blocked: 'refused' }, tr(en))).toBe('Anna (from Bath) (blocked by Spotify)');
+    expect(syncWarning({ blocked: 'refused' }, tr(en))).toBe('Spotify blocks this account on (STR) speakers. Copying it will not make it play on the other speakers.');
+    expect(syncWarning({ blocked: 'refused' }, tr(de))).toBe('Spotify sperrt dieses Konto auf (STR)-Lautsprechern. Kopierst du es, spielt es auf den anderen Lautsprechern trotzdem nicht.');
+    expect(de['ui2.spotify.sync.warn']).not.toMatch(/\bSie\b|\bIhr/);
+  });
+
+  it('has the new words in all 14 bundles, the reason kept, no dash', () => {
+    const keys = ['markRefused', 'markFree', 'markLogin', 'warn'].map((k) => `ui2.spotify.sync.${k}`);
+    for (const l of LANGS) {
+      const b = bundle(l);
+      for (const k of keys) {
+        expect(typeof b[k], `${l} ${k}`).toBe('string');
+        expect(b[k].trim(), `${l} ${k}`).not.toBe('');
+        expect(b[k], `${l} ${k}`).not.toMatch(/[–—]| - /);
+      }
+      expect(b['ui2.spotify.sync.warn'], l).toContain('{{why}}');
+      expect(b['ui2.spotify.sync.markRefused'], l).toContain('Spotify');
+    }
+  });
+
+  it('is what the selector draws, with the warning as a live region it names', () => {
+    const src = srcOf('paintSyncPick');
+    expect(src).toContain('syncOptionLabel(s, t)');
+    expect(src).toContain('syncWarning(');
+    expect(src).toContain('aria-live="polite"');
+    expect(src).toContain('aria-describedby="sp2SyncWarn"');
   });
 });
