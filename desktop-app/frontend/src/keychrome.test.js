@@ -42,6 +42,12 @@ describe('isKeyChrome', () => {
     expect(isKeyChrome(el([], el([], del)))).toBe(true);
   });
 
+  it('catches the "Blocked" badge of a Spotify key, so a press on it never plays the key (#2353)', () => {
+    const badge = el(['key-blocked'], tile);
+    expect(isKeyChrome(el([], el([], badge)))).toBe(true);
+    expect(isKeyChrome(badge)).toBe(true);
+  });
+
   it('lets a click on the key itself through', () => {
     expect(isKeyChrome(tile)).toBe(false);
     expect(isKeyChrome(el(['preset-logo'], tile))).toBe(false);

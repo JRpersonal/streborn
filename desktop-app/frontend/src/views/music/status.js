@@ -41,6 +41,7 @@ import {
 import { refreshPresetsIfChanged } from './presets.js';
 import { renderPresets } from './presettiles.js';
 import { noteKeyOutcomes } from './keynote.js';
+import { noteSpotifyInfo } from './keyblocks.js';
 import { highlightActiveSource } from './sources.js';
 import { syncMusicTabVolumeFromBox } from './volume.js';
 
@@ -71,6 +72,7 @@ function spotifyKeyUsableFor(box) {
     .then(np => {
       state.spotifyKeyUsablePending = '';
       if (!np) return;
+      noteSpotifyInfo(box.host, np);
       const canRecall = np.canRecall === null || np.canRecall === undefined ? true : !!np.canRecall;
       cache[box.host] = canRecall && !np.premiumRequired;
     })
@@ -326,6 +328,10 @@ export async function refreshStatus() {
           if (np.accountNames && typeof np.accountNames === 'object') {
             state.spotifyAccountNames = { ...(state.spotifyAccountNames || {}), ...np.accountNames };
           }
+          // Which keys' accounts Spotify blocks (#2353): this poll is the
+          // answer that sees a key stay silent first. Repaints the keys only
+          // when a badge comes or goes (keyblocks.js).
+          noteSpotifyInfo(npBox.host, np);
           // A free account cannot start a playlist from a preset key, so any
           // message that tells the user to press one is wrong for them (#973).
           state.spotifyPremiumRequired = !!np.premiumRequired;

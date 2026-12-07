@@ -67,6 +67,19 @@ import {
 import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../feedback.js';
 import { errorText } from './sectionmsg.js';
 import { tabIndexFor } from '../../tabrow.js';
+import { askKeyBlocks, keyBlockOn, keyBlocksSigOn, onKeyBlocksChange } from '../../views/music/keyblocks.js';
+import { keyBlockBadgeHTML, keyBlockTip } from '../../spotifykeyblock.js';
+import { syncKeyBlockTip, wireKeyBlockTips } from '../../keyblocktip.js';
+
+// wireKeyBlocks repaints the keys when the editor's speaker says something new
+// about its blocked Spotify accounts, and wires the badge's tooltip. Once.
+let keyBlocksWired = false;
+function wireKeyBlocks() {
+  if (keyBlocksWired) return;
+  keyBlocksWired = true;
+  wireKeyBlockTips();
+  onKeyBlocksChange((host) => { if (host === ed.host) paint(); });
+}
 import {
   EDITOR_SOURCES, SOURCE_LABEL_KEYS, defaultSlot, editorKeys, folderPayload, keyHintText,
   nowPlayingWhat, radioStations, refusalCode, savePlan, saveOutcome, spotifyRecentItems,
@@ -253,7 +266,8 @@ function paint(force = false) {
   setText('#kaeTitle', L('title', { name: speaker }));
   setText('#kaeKeysLabel', L('keysLabel', { name: speaker }));
   placeKeyActions();
-  part('keys', [speaker, ed.presets, ed.keysErr, ed.slot, keyWebhookSlots(ed.wh.cfg)], '#kaeKeyArea', keyAreaHTML);
+  part('keys', [speaker, ed.presets, ed.keysErr, ed.slot, keyWebhookSlots(ed.wh.cfg), keyBlocksSigOn(ed.host, ed.presets)], '#kaeKeyArea', keyAreaHTML);
+  syncKeyBlockTip();
   paintNow(what);
   paintResult();
   paintTabs();
@@ -404,8 +418,19 @@ const busyAttr = () => (ed.busy || !ed.slot ? ' aria-disabled="true"' : '');
 // keyAreaHTML is the keys and the hint under them.
 function keyAreaHTML() {
   const keys = ed.presets ? editorKeys(box, ed.presets, t) : [];
+  // A chosen key whose Spotify account is blocked says why under the keys
+  // too: the badge on a key button has no focus stop of its own (#2353).
+  const block = ed.presets ? blockOf(ed.slot) : null;
+  const why = block ? ` ${keyBlockTip(block, t)}` : '';
   return keysHTML(keys)
-    + (ed.presets ? `<p class="kae-hint" id="kaeHint">${escapeHtml(keyHintText(keys, ed.slot, t))}</p>` : '');
+    + (ed.presets ? `<p class="kae-hint" id="kaeHint">${escapeHtml(keyHintText(keys, ed.slot, t) + why)}</p>` : '');
+}
+
+// blockOf is the "Blocked" badge of the key on slot (spotifykeyblock.js), null
+// for a key that plays or a speaker that has not said.
+function blockOf(slot) {
+  const p = (ed.presets || []).find((x) => x && x.slot === slot);
+  return p ? keyBlockOn(ed.host, p) : null;
 }
 
 function keysHTML(keys) {
@@ -423,7 +448,8 @@ function keysHTML(keys) {
     const head = row === 2 ? `<p class="kae-row-label">${escapeHtml(L('rowTwice'))}</p>` : '';
     return head + `<div class="kae-keylist">${list.map((k) => {
       const on = k.slot === ed.slot;
-      const badge = hooked.has(k.slot) ? `<span class="kae-key-badge">${escapeHtml(L('whBadge'))}</span>` : '';
+      const badge = (hooked.has(k.slot) ? `<span class="kae-key-badge">${escapeHtml(L('whBadge'))}</span>` : '')
+        + keyBlockBadgeHTML(blockOf(k.slot), t, { slot: k.slot, scope: 'editor', inButton: true });
       return `<button type="button" class="kae-key${on ? ' is-chosen' : ''}${k.empty ? ' is-empty' : ''}" data-slot="${k.slot}" data-kf="key-${k.slot}" aria-pressed="${on}">`
         + `<span class="kae-key-top"><span class="kae-key-n">${escapeHtml(k.label)}</span>${badge}</span>`
         + `<span class="kae-key-name">${escapeHtml(k.empty ? L('keyEmpty') : k.name)}</span></button>`;
@@ -759,6 +785,10 @@ async function loadKeys() {
     if (g !== gen) return;
     ed.presets = Array.isArray(list) ? list : [];
     ed.slot = defaultSlot(editorKeys(box, ed.presets, t), ed.slot);
+    // The badges of Spotify keys whose account is blocked (#2353): one read
+    // of the speaker's Spotify info when it has said nothing lately.
+    wireKeyBlocks();
+    askKeyBlocks(box, ed.presets);
   } catch (err) {
     if (g !== gen) return;
     ed.keysErr = errorText(err);

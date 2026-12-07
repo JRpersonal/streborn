@@ -30,6 +30,7 @@ import { onStatesChange } from '../shell2/state.js';
 import { state } from '../state.js';
 import { accountRowsNow, refreshAccounts, renderSpotifyUi2, repaintAccounts, spotifyUi2Markup } from './spotifyui2.js';
 import { accountRow } from './spotifyui2model.js';
+import { noteSpotifyInfo } from './music/keyblocks.js';
 import { qualityOptions, qualityStatusText, qualityUnits } from '../spotifyquality.js';
 import { pairOfBox, pairMasterBox } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
@@ -314,6 +315,8 @@ async function refreshSpotifyState() {
     try { reply = await SpotifyNowPlaying(box.host, box.port); } catch { reply = null; }
   }
   if (mine !== spotifyStateGen) return;
+  // The same answer marks the speaker's keys whose account is blocked (#2353).
+  noteSpotifyInfo(box.host, reply);
   const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '');
   const refusal = refusalFromReply(reply);
   setSpotifyState(spotifyStateLine(row, box, t));

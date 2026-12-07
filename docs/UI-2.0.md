@@ -500,6 +500,26 @@ releases later.
   meanwhile. The classic layout has no key editor and keeps the map as it
   was (`shell2/speakers/keywebhook.js`; screenshots
   `docs/screenshots/ui2-key-webhook-{light,dark}.png`).
+- **"Blocked" on a Spotify key that stays silent** (7 December 2026, #2353).
+  A Spotify key whose account Spotify blocks on that speaker wears a muted
+  red "Blocked" pill in its head, beside rename and clear, so the tile keeps
+  its height; in the key editor it sits next to the key's number. Its
+  tooltip (hover, keyboard focus, a tap) says why and what helps: audio
+  refused, ask Spotify support with "Copy a message for Spotify" under Music
+  services; login rejected, tap the speaker's (STR) entry once with that
+  account; free account, Spotify on (STR) needs Premium; and that the key can
+  hold something else. Only keys that really stay silent get it: the agent's
+  `/spotify/info` `blockedAccounts` says per account whether its keys play
+  anyway with another account the speaker knows to work (`keysPlay`, the
+  recall's own choice in `keyaccount.go`), except a Liked Songs key, which
+  never falls back. A key saved without an account is judged by the account
+  logged in now, the one that plays it; with nobody logged in it gets no
+  badge, and neither does any key of an agent without the list. No new
+  polling: the app notes every `/spotify/info` answer it already reads and
+  asks once more only for a speaker whose keys are drawn, that holds a
+  Spotify key and said nothing for five minutes (`spotifykeyblock.js`,
+  `views/music/keyblocks.js`, `keyblocktip.js`). The classic layout's key
+  tiles show the same badge.
 - **The sleep timer in the app** (6 December 2026). Jens: next to the alarm
   clock he expected the sleep timer too, and the app could only put it on a
   remote key. Keys and alarms now has a Sleep timer card right under the

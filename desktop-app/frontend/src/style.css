@@ -2262,6 +2262,47 @@ html.a11y-light .preset.error .name { color: #991b1b; }
 /* The two key icons share the right-hand end of the header, so adding the
    rename pencil did not push the clear X away from the corner users know. */
 .preset-acts { display: flex; align-items: center; gap: 2px; }
+/* "Blocked": a Spotify key whose account Spotify blocks on this speaker
+   (#2353, spotifykeyblock.js). A muted red pill with a word and an icon, so it
+   is never told by colour alone; small enough to sit in the head beside
+   rename and clear without making the tile taller. Its tooltip is the shared
+   .key-blocked-tip below (keyblocktip.js). */
+.key-blocked {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-end: 4px;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--signal-red) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--signal-red) 12%, transparent);
+  color: var(--signal-red);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: help;
+}
+.key-blocked-icon { flex: 0 0 auto; }
+.key-blocked:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+html.a11y-contrast .key-blocked { border-color: var(--signal-red); background: transparent; }
+.key-blocked-tip {
+  position: fixed;
+  z-index: 10000;
+  max-width: 300px;
+  padding: 8px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  background: var(--c-surface-3);
+  color: var(--c-text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: start;
+  white-space: normal;
+  pointer-events: none;
+}
+.key-blocked-tip[hidden] { display: none; }
 .preset .del { color: var(--c-faint); cursor: pointer; padding: 0 4px; font-size: 16px; }
 .preset .del:hover { color: var(--signal-red); }
 /* The rename control is a LABEL, not a pencil. A pencil says "edit this

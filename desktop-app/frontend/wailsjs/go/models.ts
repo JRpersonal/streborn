@@ -1386,6 +1386,7 @@ export namespace main {
 	    account: string;
 	    kind: string;
 	    free?: boolean;
+	    keysPlay?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SpotifyBlockedAccount(source);
@@ -1396,6 +1397,7 @@ export namespace main {
 	        this.account = source["account"];
 	        this.kind = source["kind"];
 	        this.free = source["free"];
+	        this.keysPlay = source["keysPlay"];
 	    }
 	}
 	export class SpotifyPlayModes {

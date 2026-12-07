@@ -38,6 +38,7 @@ import {
 import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../../shell2/feedback.js';
 import { decodeProxyUrl, loadPresets } from './presets.js';
 import { refreshStatus } from './status.js';
+import { noteSpotifyInfo } from './keyblocks.js';
 
 // keyWords names a key and its speaker for the report lines of the UI 2.0
 // preview ("key 3", "Kitchen"). A key of a stereo pair is named with the pair,
@@ -510,6 +511,7 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
   let gateRead = 'unknown';
   try {
     const np = await SpotifyNowPlaying(box.host, box.port);
+    noteSpotifyInfo(box.host, np);
     if (np) {
       gateRead = 'yes';
       if (np.context) engineCtx = np.context;

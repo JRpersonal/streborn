@@ -30,6 +30,7 @@ import { saveSpotifyToSlot, presetMoveOffer } from './music/save.js';
 import { loadPresets } from './music/presets.js';
 import { refreshStatus } from './music/status.js';
 import { accountRow, keySlots, spotifyPlaying, syncOptionLabel, syncSources, syncWarning } from './spotifyui2model.js';
+import { noteSpotifyInfo } from './music/keyblocks.js';
 import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
 import { blockedHelpHTML, blockedListHTML, blockedOthers, blockedReasonsFromReply, refusalHTML } from '../spotifyrefused.js';
@@ -370,9 +371,11 @@ export async function refreshAccounts() {
   if (gen !== accounts.gen) return accounts.rows;
   accounts.stored = stored;
   const names = { ...(state.spotifyAccountNames || {}) };
-  replies.forEach((r) => {
+  replies.forEach((r, i) => {
     const np = r.status === 'fulfilled' ? r.value : null;
     if (np && np.accountNames && typeof np.accountNames === 'object') Object.assign(names, np.accountNames);
+    // Each speaker's answer also marks its keys whose account is blocked (#2353).
+    noteSpotifyInfo(boxes[i].host, np);
   });
   state.spotifyAccountNames = names;
   const blocked = {};

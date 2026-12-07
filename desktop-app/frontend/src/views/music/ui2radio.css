@@ -164,6 +164,28 @@ html.ui2 #view-box .preset:not(.empty) .num {
   text-overflow: ellipsis;
 }
 html.ui2 #view-box .preset:not(.empty) .preset-acts { grid-area: acts; display: flex; align-items: center; gap: 0; }
+/* "Blocked" on a Spotify key whose account Spotify blocks here (#2353): the
+   theme's danger colour, muted to a tint, in the head beside rename and clear
+   so the tile keeps its height. Word plus icon, never the colour alone. */
+html.ui2 #view-box .preset .key-blocked {
+  margin-inline-end: var(--u-space-1);
+  padding: 1px var(--u-space-2);
+  border-color: color-mix(in srgb, var(--u-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--u-danger) 12%, transparent);
+  color: var(--u-danger);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-xs);
+}
+html.ui2 #view-box .preset .key-blocked:focus-visible { outline: var(--u-focus-ring); outline-offset: 1px; }
+html.ui2.a11y-contrast #view-box .preset .key-blocked { border-color: var(--u-danger); background: transparent; }
+html.ui2 .key-blocked-tip {
+  border-color: var(--u-raised-edge);
+  border-radius: var(--u-radius);
+  background: var(--u-raised);
+  color: var(--u-text);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-sm);
+}
 html.ui2 #view-box .preset:not(.empty) .preset-body { grid-area: body; align-self: start; margin-top: 0; padding-inline-end: 10px; }
 html.ui2 #view-box .preset .preset-hint { display: none; }
 html.ui2 #view-box .preset {
