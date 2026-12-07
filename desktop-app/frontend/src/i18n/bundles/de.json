@@ -1960,7 +1960,7 @@
   "ui2.radio.favAdd": "{{name}} zu den Favoriten hinzufügen",
   "ui2.radio.favRemove": "{{name}} aus den Favoriten entfernen",
   "ui2.radio.reorderName": "{{name}} verschieben",
-  "ui2.radio.reorderHint": "Zieh zum Umsortieren oder nutze die Pfeiltasten",
+  "ui2.radio.reorderHint": "Zieh zum Umsortieren oder klick den Eintrag an und nutze die Pfeiltasten",
   "ui2.radio.reorderMoved": "{{name}} steht jetzt an Position {{n}} von {{total}}",
   "ui2.radio.putOnKey": "Auf Taste speichern",
   "ui2.radio.putOnKeyLabel": "{{name}} auf einer Taste von {{speaker}} speichern",

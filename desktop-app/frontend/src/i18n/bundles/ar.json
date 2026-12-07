@@ -1960,7 +1960,7 @@
   "ui2.radio.favAdd": "أضف {{name}} إلى المفضّلة",
   "ui2.radio.favRemove": "أزل {{name}} من المفضّلة",
   "ui2.radio.reorderName": "نقل {{name}}",
-  "ui2.radio.reorderHint": "اسحب لإعادة الترتيب، أو استخدم مفاتيح الأسهم",
+  "ui2.radio.reorderHint": "اسحب لإعادة الترتيب، أو انقر على العنصر واستخدم مفاتيح الأسهم",
   "ui2.radio.reorderMoved": "{{name}} الآن في الموضع {{n}} من {{total}}",
   "ui2.radio.putOnKey": "احفظ على زر",
   "ui2.radio.putOnKeyLabel": "احفظ {{name}} على زر في {{speaker}}",

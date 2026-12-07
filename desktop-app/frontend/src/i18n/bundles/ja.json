@@ -1960,7 +1960,7 @@
   "ui2.radio.favAdd": "{{name}} をお気に入りに追加",
   "ui2.radio.favRemove": "{{name}} をお気に入りから削除",
   "ui2.radio.reorderName": "{{name}}を移動",
-  "ui2.radio.reorderHint": "ドラッグで並べ替え、または矢印キーで移動",
+  "ui2.radio.reorderHint": "ドラッグで並べ替え、または項目をクリックして矢印キーで移動",
   "ui2.radio.reorderMoved": "{{name}} は {{total}} 件中 {{n}} 番目になりました",
   "ui2.radio.putOnKey": "キーに保存",
   "ui2.radio.putOnKeyLabel": "{{name}} を {{speaker}} のキーに保存",

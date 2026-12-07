@@ -1960,7 +1960,7 @@
   "ui2.radio.favAdd": "Pievienot {{name}} iecienītajām",
   "ui2.radio.favRemove": "Noņemt {{name}} no iecienītajām",
   "ui2.radio.reorderName": "Pārvietot {{name}}",
-  "ui2.radio.reorderHint": "Velciet, lai mainītu secību, vai izmantojiet bulttaustiņus",
+  "ui2.radio.reorderHint": "Velciet, lai mainītu secību, vai noklikšķiniet uz ieraksta un izmantojiet bulttaustiņus",
   "ui2.radio.reorderMoved": "{{name}} tagad ir {{n}}. vietā no {{total}}",
   "ui2.radio.putOnKey": "Saglabāt pogā",
   "ui2.radio.putOnKeyLabel": "Saglabāt {{name}} skaļruņa {{speaker}} pogā",

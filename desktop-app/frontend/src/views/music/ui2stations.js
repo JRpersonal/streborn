@@ -121,7 +121,8 @@ export function rowStatusHTML(status) {
 // stationRowHTML is one row. ctx: speaker (the name every action carries),
 // fav (starred), open (details shown), status ({ kind, text } or null), move
 // (truthy on the Favorites tab: the row gets the handle that moves it, #1519,
-// discussion #2278).
+// discussion #2278), selected (the favourite the arrow keys move: marked as
+// the current one with aria-current, and drawn so).
 export function stationRowHTML(s, i, ctx = {}) {
   const name = (s && s.name) || t('search.unnamed');
   const speaker = ctx.speaker || '';
@@ -142,7 +143,8 @@ export function stationRowHTML(s, i, ctx = {}) {
     ? `<dt>${escapeHtml(t('footer.website'))}</dt><dd><a href="#" class="ui2-st-site" data-act="site" data-i="${i}">${escapeHtml(d.website)}</a></dd>`
     : '';
   const logo = logoImgTag(s || {}, 'fav').replace('<img ', '<img alt="" ');
-  return `<li class="ui2-st${broken ? ' is-broken' : ''}${ctx.open ? ' is-open' : ''}" data-i="${i}" data-key="${escapeAttr(stationKey(s))}">`
+  const selected = !!(ctx.move && ctx.selected);
+  return `<li class="ui2-st${broken ? ' is-broken' : ''}${ctx.open ? ' is-open' : ''}${selected ? ' is-selected' : ''}" data-i="${i}" data-key="${escapeAttr(stationKey(s))}"${selected ? ' aria-current="true"' : ''}>`
     + '<div class="ui2-st-main">'
     + (ctx.move ? gripHTML(i, name) : '')
     + `<div class="result-logo ui2-st-logo">${logo}</div>`
@@ -176,13 +178,15 @@ const GRIP_ICON = '<svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="
 // gripHTML is a favourite's drag handle, left of its logo (discussion #2278,
 // in place of the up and down buttons of #1519): dragged with the mouse or a
 // finger it moves the row, and focused, the up and down arrow keys move it one
-// place (ui2radio.js). Its tooltip says both ways; its name says which
-// station it moves.
+// place, Home and End to the top and the bottom (ui2radio.js). A click on the
+// row's body selects the row and puts the keyboard on this handle, so the
+// arrows work from there as well. Its tooltip says both ways; its name says
+// which station it moves.
 function gripHTML(i, name) {
   const label = t('ui2.radio.reorderName', { name });
   const hint = t('ui2.radio.reorderHint');
   return `<button type="button" class="ui2-st-grip" data-act="grip" data-i="${i}" aria-label="${escapeAttr(label)}"`
-    + ` title="${escapeAttr(hint)}" aria-keyshortcuts="ArrowUp ArrowDown">${GRIP_ICON}</button>`;
+    + ` title="${escapeAttr(hint)}" aria-keyshortcuts="ArrowUp ArrowDown Home End">${GRIP_ICON}</button>`;
 }
 
 // reorderStep is how far an arrow key on a handle moves its row: -1 for up,
@@ -191,6 +195,48 @@ export function reorderStep(key) {
   if (key === 'ArrowUp') return -1;
   if (key === 'ArrowDown') return 1;
   return 0;
+}
+
+// reorderTarget is where a key pressed on the handle of the row at index i,
+// in a list of n rows, moves that row: one place up or down for the arrow
+// keys, the top or the bottom for Home and End. -1 when the key moves
+// nothing: any other key, or a row already where the key would take it (Up on
+// the first, Down on the last).
+export function reorderTarget(key, i, n) {
+  if (!Number.isInteger(i) || !Number.isInteger(n) || i < 0 || i >= n) return -1;
+  let to = -1;
+  const step = reorderStep(key);
+  if (step) to = i + step;
+  else if (key === 'Home') to = 0;
+  else if (key === 'End') to = n - 1;
+  return to >= 0 && to < n && to !== i ? to : -1;
+}
+
+// isReorderKey reports whether a key on a handle is one of the moving keys,
+// so the page does not scroll on it even where the row cannot go further.
+export function isReorderKey(key) {
+  return !!reorderStep(key) || key === 'Home' || key === 'End';
+}
+
+// gapShift is how far the row at index i slides while the row at index from
+// is carried towards index to (discussion #2278): the rows between the two
+// places close up the carried row's old place by its height h, which opens a
+// gap of that height exactly where it will land. Every other row stays.
+export function gapShift(i, from, to, h) {
+  if (i === from || !(h > 0)) return 0;
+  if (from < to && i > from && i <= to) return -h;
+  if (to < from && i >= to && i < from) return h;
+  return 0;
+}
+
+// gapTop is where that gap starts, from the top of every row and the bottom
+// of every row as they stood before the drag (tops, bottoms) and the carried
+// row's height h: at the top of the row it lands above, or the height of the
+// carried row above the bottom of the row it lands below. Carried nowhere
+// yet, it is the row's own place.
+export function gapTop(tops, bottoms, from, to, h) {
+  if (to <= from) return (tops || [])[to] || 0;
+  return ((bottoms || [])[to] || 0) - h;
 }
 
 // dropIndex is where a dragged row lands: the index it takes in the list when

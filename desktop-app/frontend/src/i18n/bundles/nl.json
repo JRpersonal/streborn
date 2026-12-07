@@ -1960,7 +1960,7 @@
   "ui2.radio.favAdd": "{{name}} toevoegen aan favorieten",
   "ui2.radio.favRemove": "{{name}} verwijderen uit favorieten",
   "ui2.radio.reorderName": "{{name}} verplaatsen",
-  "ui2.radio.reorderHint": "Sleep om de volgorde te wijzigen, of gebruik de pijltjestoetsen",
+  "ui2.radio.reorderHint": "Sleep om de volgorde te wijzigen, of klik op het item en gebruik de pijltjestoetsen",
   "ui2.radio.reorderMoved": "{{name}} staat nu op positie {{n}} van {{total}}",
   "ui2.radio.putOnKey": "Op toets opslaan",
   "ui2.radio.putOnKeyLabel": "{{name}} op een toets van {{speaker}} opslaan",
