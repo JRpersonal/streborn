@@ -1387,11 +1387,11 @@ export namespace main {
 	    kind: string;
 	    free?: boolean;
 	    keysPlay?: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new SpotifyBlockedAccount(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.account = source["account"];
