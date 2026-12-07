@@ -516,9 +516,11 @@ describe('playing rows and the group as one (discussion #2296)', () => {
     // A single speaker is no group.
     const solo = sidebarHTML(model({ currentBox: I1, boxPlaying: { ...PLAYING, MMM: false, FFF: false } }));
     expect(solo).not.toContain('has-current');
-    // shell2.css: the card wears the tint, your row keeps its bar, and the
-    // contrast theme outlines it as well.
-    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-list \{ background: var\(--u-selected\); \}/);
+    // shell2.css: the card wears the green tint of "Playing", not the
+    // selected blue of a playing key (#1587), your row keeps its bar on it,
+    // and the contrast theme outlines it as well.
+    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-list \{ background: color-mix\(in srgb, var\(--u-ok\) 14%, var\(--u-surface\)\); \}/);
+    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-row\.is-current \.ui2-spk-pick:not\(:hover\) \{ background: transparent; \}/);
     expect(css).toMatch(/\.ui2-spk-row\.is-current \.ui2-spk-pick::before \{[^}]*background: var\(--u-accent\)/);
     expect(css).toMatch(/html\.ui2\.a11y-contrast \.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-row\.is-current \.ui2-spk-pick \{[^}]*outline: 1px solid var\(--u-accent\)/);
     expect(css).toMatch(/\.ui2-spk-playing \{[^}]*color: var\(--u-ok\)/);

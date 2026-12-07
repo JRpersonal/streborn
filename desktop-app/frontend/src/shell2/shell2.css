@@ -737,13 +737,17 @@ html.ui2 .ui2-spk-row.is-current .ui2-spk-pick::before {
   background: var(--u-accent);
 }
 /* A group you control reads as one thing (discussion #2296): the whole card
-   wears the selected tint, not only your row. The speaker whose keys you see
-   keeps its accent bar (and aria-current), so it is still clear whose keys
-   they are; the contrast theme outlines that row as well, since there the
-   bar is its only other mark. A group that plays while you control a speaker
-   outside it keeps the plain card (speakers.js has-current). */
-html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-list { background: var(--u-selected); }
-html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-fixed { background: linear-gradient(var(--u-selected) 50%, var(--u-surface) 50%); }
+   wears a tint, not only your row. The tint is the green of "Playing", not
+   the selected blue: in that blue the card looked like a second playing
+   preset key next to the real one (discussion #1587, 2026-12-07). The
+   speaker whose keys you see keeps its accent bar (and aria-current) on the
+   card's tint, so it is still clear whose keys they are; the contrast theme
+   outlines that row as well, since there the bar is its only other mark. A
+   group that plays while you control a speaker outside it keeps the plain
+   card (speakers.js has-current). */
+html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-list { background: color-mix(in srgb, var(--u-ok) 14%, var(--u-surface)); }
+html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-row.is-current .ui2-spk-pick:not(:hover) { background: transparent; }
+html.ui2 .ui2-spk-pinned.is-group.has-current .ui2-spk-fixed { background: linear-gradient(color-mix(in srgb, var(--u-ok) 14%, var(--u-surface)) 50%, var(--u-surface) 50%); }
 html.ui2.a11y-contrast .ui2-spk-pinned.is-group.has-current .ui2-spk-row.is-current .ui2-spk-pick {
   outline: 1px solid var(--u-accent);
   outline-offset: -1px;

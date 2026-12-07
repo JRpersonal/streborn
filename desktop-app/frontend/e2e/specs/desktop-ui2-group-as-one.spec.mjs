@@ -70,7 +70,7 @@ test.describe('UI 2.0 sidebar: a group that plays together', () => {
     await expect(pick(page, HA).locator('[data-chip="update"]')).toBeVisible();
   });
 
-  test('2. is one card in the selected tint, your row keeps its bar', async ({ app }) => {
+  test('2. is one card in the green tint, not the blue of a key, your row keeps its bar', async ({ app }) => {
     const { page } = app;
     await groupShown(page);
     await expect(pinned(page)).toHaveClass(/\bhas-current\b/);
@@ -85,24 +85,28 @@ test.describe('UI 2.0 sidebar: a group that plays together', () => {
         return { current: li.classList.contains('is-current'), bg: bg(p), bar: bar(p) };
       });
       const probe = document.createElement('div');
-      probe.style.background = 'var(--u-selected)';
+      probe.style.background = 'color-mix(in srgb, var(--u-ok) 14%, var(--u-surface))';
       root.appendChild(probe);
+      const tint = bg(probe);
+      probe.style.background = 'var(--u-selected)';
       const selected = bg(probe);
       probe.remove();
-      return { card: bg(card), selected, rows };
+      return { card: bg(card), tint, selected, rows };
     });
     const msg = JSON.stringify(look);
-    expect(look.card, `the group's card is not tinted: ${msg}`).toBe(look.selected);
+    expect(look.card, `the group's card is not tinted: ${msg}`).toBe(look.tint);
+    // Not the blue a playing preset key wears (#1587).
+    expect(look.card, `the group's card looks like a playing key: ${msg}`).not.toBe(look.selected);
     for (const r of look.rows) {
-      // A member row is transparent on the tinted card, your row the tint
-      // itself: the same colour, so the group reads as one.
-      expect([look.selected, 'rgba(0, 0, 0, 0)'], `a row is not in the tint: ${msg}`).toContain(r.bg);
+      // Every row is transparent on the tinted card, yours included: the
+      // group reads as one, and your row is told by its bar.
+      expect(r.bg, `a row is not on the card's tint: ${msg}`).toBe('rgba(0, 0, 0, 0)');
       if (r.current) expect(r.bar, `your row lost its bar: ${msg}`).not.toBe('none');
       else expect(r.bar, `a member row has a bar: ${msg}`).toBe('none');
     }
     // The others below are not tinted.
     const other = await pick(page, BR).evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(other).not.toBe(look.selected);
+    expect(other).not.toBe(look.tint);
     await shot(page, 'ui2-sidebar-group-as-one-dark');
   });
 
