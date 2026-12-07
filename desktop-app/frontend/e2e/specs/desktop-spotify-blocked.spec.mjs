@@ -9,7 +9,7 @@
 //   E2E_SHOTS=<dir> also saves the section in each layout.
 
 import { test, expect } from '../fixtures.mjs';
-import { en } from '../helpers/i18n.mjs';
+import { bundle, en } from '../helpers/i18n.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -99,6 +99,60 @@ for (const ui2 of [false, true]) {
       await expect(copy).toHaveText(en('spotify.refusedSupportCopied'));
     });
   });
+
+  if (ui2) {
+    // The "Account to copy" selector of the copy-login tool: Ben, whom
+    // Spotify blocks, stays selectable but says why at the end of his entry,
+    // and while he is chosen the line over the button says copying him will
+    // not make him play elsewhere (a polite live region the selector names).
+    // The Living Room's rejected login of a nameless account is not one of
+    // the logins on offer, so it marks nothing here.
+    for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['ar', 'dark']]) {
+      test.describe(`Spotify blocked accounts, UI 2.0 copy selector, ${locale}`, () => {
+        test.use({
+          ui2, appLocale: locale, theme, viewport: { width: 1240, height: 900 },
+          scenario: scenario([{ account: NONAME, kind: 'loginRejected' }, { account: BEN, kind: 'refused' }]),
+        });
+
+        test('3. marks a blocked account in the selector and warns while it is chosen', async ({ app }) => {
+          const { page } = app;
+          const b = bundle(locale);
+          const tr = (key, vars = {}) => b[key].replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => String(vars[k]));
+          await openView(page, ui2);
+          const pick = page.locator('#sp2Accounts #sp2SyncSource');
+          await expect(pick.locator('option')).toHaveCount(2);
+          await expect(pick.locator(`option[value="${LR.host}"]`)).toHaveText(tr('ui2.spotify.sync.option', { account: 'anna', speaker: LR.friendlyName }));
+          await expect(pick.locator(`option[value="${BR.host}"]`))
+            .toHaveText(`${tr('ui2.spotify.sync.option', { account: 'Ben', speaker: BR.friendlyName })} ${tr('ui2.spotify.sync.markRefused')}`);
+          const warn = page.locator('#sp2Accounts #sp2SyncWarn');
+          await expect(pick).toHaveAttribute('aria-describedby', 'sp2SyncWarn');
+          await expect(warn).toHaveAttribute('aria-live', 'polite');
+
+          // anna plays: nothing to warn about.
+          await pick.selectOption(LR.host);
+          await expect(warn).toHaveText('');
+
+          await pick.selectOption(BR.host);
+          const why = tr('ui2.spotify.sync.warn', { why: tr('spotify.blocked.refused') });
+          await expect(warn).toHaveText(why);
+          await expect(warn).toBeVisible();
+          if (locale === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+          // The id never shows, in the selector or the warning.
+          const text = await page.locator('#sp2Accounts').innerText();
+          expect(text).not.toContain(BEN);
+          expect(text).not.toContain(NONAME);
+
+          if (SHOTS && locale !== 'ar') {
+            // A native selector's open list is drawn by the system, not the
+            // page, so the shot shows its entries as an unfolded list.
+            await pick.evaluate((el) => { el.size = el.options.length; });
+            await page.locator('#sp2Accounts .sp2-acct-sync').scrollIntoViewIfNeeded();
+            await page.locator('#sp2Accounts').screenshot({ path: `${SHOTS}/spotify-copy-blocked-${locale}.png`, animations: 'disabled' });
+          }
+        });
+      });
+    }
+  }
 
   test.describe(`Spotify blocked accounts, ${layout}: an older agent`, () => {
     test.use({ ui2, scenario: scenario(undefined) });

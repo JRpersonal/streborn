@@ -10,7 +10,7 @@ import { labelOf } from '../boxes.js';
 import { isLibraryPreset, spotifySaveContextURI } from '../utils.js';
 import { ROW_SIZE, slotRow } from '../presetrows.js';
 import { spotifyAccountName } from '../spotifyaccountlabel.js';
-import { blockedAccountIds, blockedAccountsFromReply, refusalFromReply } from '../spotifyrefused.js';
+import { blockedAccountIds, blockedAccountsFromReply, blockedReasonText, refusalFromReply } from '../spotifyrefused.js';
 import { spotifyKeyHoldsContext } from '../spotifynowplaying.js';
 
 // A location of this shape is Spotify on the speaker: STR's own engine stream
@@ -157,7 +157,14 @@ export function accountRow(box, reply, names, stored) {
 // one the speaker plays under right now: a speaker logged in as one account
 // while its stored login belongs to another named the wrong one, and two
 // entries could read the same.
-export function syncSources(rows, ids, names) {
+//
+// blocked maps a speaker's host to what it reports Spotify blocks, account id
+// to 'refused', 'free' or 'login' (spotifyrefused.js
+// blockedReasonsFromReply); kept beside the rows like ids, so no id ever sits
+// in a row. An entry whose account Spotify blocks carries why (syncBlocked),
+// so the selector can mark it and say that copying it does not help; an
+// entry nothing is known against carries no blocked at all.
+export function syncSources(rows, ids, names, blocked) {
   const seen = new Set();
   const out = [];
   for (const r of rows || []) {
@@ -165,9 +172,27 @@ export function syncSources(rows, ids, names) {
     const id = String((ids || {})[r.host] || '').trim();
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    out.push({ host: r.host, speaker: r.name, account: spotifyAccountName(id, names) });
+    const why = syncBlocked(r.host, id, blocked);
+    out.push({ host: r.host, speaker: r.name, account: spotifyAccountName(id, names), ...(why ? { blocked: why } : {}) });
   }
   return out;
+}
+
+// syncBlocked is why copying the login of account id from the speaker at host
+// would not make it play elsewhere: 'refused' or 'free' when any speaker says
+// Spotify refuses that account on (STR) (Spotify refuses the account, not
+// one speaker), 'login' only when that speaker itself says Spotify rejected
+// that very login. Another speaker's rejected login for the same account says
+// nothing about this one; copying this one is the cure there. '' for none.
+function syncBlocked(host, id, blocked) {
+  const all = blocked || {};
+  const own = (all[host] || {})[id] || '';
+  if (own) return own;
+  for (const reasons of Object.values(all)) {
+    const why = (reasons || {})[id];
+    if (why === 'refused' || why === 'free') return why;
+  }
+  return '';
 }
 
 // syncOptionLabel is one entry of the "Account to copy" selector: the
@@ -179,8 +204,27 @@ export function syncSources(rows, ids, names) {
 // (an opaque id, which never goes on screen) has no name anywhere in the
 // house. "Login on Living Room" read as if the entry had lost its account
 // (Jens, 2026-12-06).
+//
+// An account Spotify blocks stays selectable but says why at the end, in a
+// few words (Jens, 2026-12-07): someone may still want to copy it, but must
+// not believe it will play.
+const SYNC_MARK = { refused: 'ui2.spotify.sync.markRefused', free: 'ui2.spotify.sync.markFree', login: 'ui2.spotify.sync.markLogin' };
+
 export function syncOptionLabel(s, t) {
-  return s.account
+  const base = s.account
     ? t('ui2.spotify.sync.option', { account: s.account, speaker: s.speaker })
     : t('ui2.spotify.sync.optionNameless', { speaker: s.speaker });
+  const mark = SYNC_MARK[s.blocked];
+  return mark ? `${base} ${t(mark)}` : base;
+}
+
+// syncWarning is the line by the copy button while a blocked account is
+// chosen: the same words as its badge on the Spotify page, that copying it
+// will not make it play on the other speakers, and for a rejected login the
+// step that logs it in again. '' for an account nothing is known against.
+export function syncWarning(s, t) {
+  const why = blockedReasonText(s && s.blocked, t);
+  if (!why) return '';
+  const text = t('ui2.spotify.sync.warn', { why });
+  return s.blocked === 'login' ? `${text} ${t('spotify.blocked.loginStep')}` : text;
 }

@@ -29,10 +29,10 @@ import { parsePresetConflict, presetConflictNote } from '../presetmove.js';
 import { saveSpotifyToSlot, presetMoveOffer } from './music/save.js';
 import { loadPresets } from './music/presets.js';
 import { refreshStatus } from './music/status.js';
-import { accountRow, keySlots, spotifyPlaying, syncOptionLabel, syncSources } from './spotifyui2model.js';
+import { accountRow, keySlots, spotifyPlaying, syncOptionLabel, syncSources, syncWarning } from './spotifyui2model.js';
 import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
-import { blockedHelpHTML, blockedListHTML, blockedOthers, refusalHTML } from '../spotifyrefused.js';
+import { blockedHelpHTML, blockedListHTML, blockedOthers, blockedReasonsFromReply, refusalHTML } from '../spotifyrefused.js';
 import { installRefusalSupport } from '../spotifyrefusedsupport.js';
 import { listStateNow, noSpeakersState } from '../shell2/state.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
@@ -48,7 +48,10 @@ const results = new Map();
 let busyHost = '';
 let keysSig = '';
 let ticker = null;
-let accounts = { rows: null, busy: false, gen: 0, stored: {} };
+// stored is the account id of each speaker's stored login, blocked what each
+// speaker says Spotify blocks (host to id to why); both by host, outside the
+// rows, so no account id ever sits in a row.
+let accounts = { rows: null, busy: false, gen: 0, stored: {}, blocked: {} };
 
 const hostKey = (b) => (b ? `${b.host}:${b.port}` : '');
 
@@ -372,6 +375,9 @@ export async function refreshAccounts() {
     if (np && np.accountNames && typeof np.accountNames === 'object') Object.assign(names, np.accountNames);
   });
   state.spotifyAccountNames = names;
+  const blocked = {};
+  boxes.forEach((b, i) => { if (replies[i].status === 'fulfilled') blocked[b.host] = blockedReasonsFromReply(replies[i].value); });
+  accounts.blocked = blocked;
   accounts.rows = boxes.map((b, i) => accountRow(b, replies[i].status === 'fulfilled' ? replies[i].value : null, names, stored[b.host]));
   accounts.busy = false;
   paintAccounts();
@@ -419,22 +425,31 @@ let syncSource = '';
 // the button finds its source itself, as it always did. The classic view's
 // description says the app picks the speaker, so it is replaced while a
 // choice is on offer. spotify.js reads the selector when the button is used.
+//
+// An account Spotify blocks stays in the list, marked with why
+// (syncOptionLabel), and while it is chosen a line right over the button says
+// that copying it will not make it play (syncWarning). The line is a polite
+// live region that is always there, empty while nothing is to be said, so a
+// change of choice is announced; the selector names it as its description.
 function paintSyncPick(tool, btn, rows) {
   const old = tool.querySelector('.sp2-sync-pick');
   const hadFocus = !!old && old.contains(document.activeElement);
   if (old) old.remove();
-  const sources = syncSources(rows, accounts.stored, state.spotifyAccountNames);
+  const sources = syncSources(rows, accounts.stored, state.spotifyAccountNames, accounts.blocked);
   const desc = tool.querySelector('p.muted');
   if (desc) desc.textContent = t(sources.length ? 'ui2.spotify.sync.desc' : 'spotify.syncDesc');
   if (!sources.length) return;
   if (!sources.some((s) => s.host === syncSource)) syncSource = sources[0].host;
   const pick = document.createElement('div');
   pick.className = 'sp2-sync-pick';
+  const warnFor = (host) => syncWarning(sources.find((s) => s.host === host), t);
   pick.innerHTML = `<label class="sp2-sync-label" for="sp2SyncSource">${escapeHtml(t('ui2.spotify.sync.which'))}</label>
-    <select class="sp2-sync-select" id="sp2SyncSource">${sources.map((s) => `<option value="${escapeAttr(s.host)}"${s.host === syncSource ? ' selected' : ''}>${escapeHtml(syncOptionLabel(s, t))}</option>`).join('')}</select>`;
+    <select class="sp2-sync-select" id="sp2SyncSource" aria-describedby="sp2SyncWarn">${sources.map((s) => `<option value="${escapeAttr(s.host)}"${s.blocked ? ` data-blocked="${escapeAttr(s.blocked)}"` : ''}${s.host === syncSource ? ' selected' : ''}>${escapeHtml(syncOptionLabel(s, t))}</option>`).join('')}</select>
+    <p class="sp2-sync-warn" id="sp2SyncWarn" aria-live="polite">${escapeHtml(warnFor(syncSource))}</p>`;
   btn.insertAdjacentElement('beforebegin', pick);
   const sel = pick.querySelector('select');
-  sel.addEventListener('change', () => { syncSource = sel.value; });
+  const warn = pick.querySelector('#sp2SyncWarn');
+  sel.addEventListener('change', () => { syncSource = sel.value; warn.textContent = warnFor(syncSource); });
   if (hadFocus) sel.focus();
 }
 
