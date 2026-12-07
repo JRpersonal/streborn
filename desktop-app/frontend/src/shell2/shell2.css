@@ -1564,25 +1564,46 @@ html.ui2 .ui2-player.is-grouped .ui2-player-volume { flex: 0 0 auto; }
 html.ui2 .ui2-player.is-grouped .volume-control :is(#volDown, #musicVolume, #volUp, #musicVolumeVal) { display: none; }
 html.ui2 .ui2-player-groupvol:empty { display: none; }
 html.ui2 .ui2-player-groupvol { flex: 1 1 auto; min-width: 0; }
+/* The group slider with its name above it, the way Levels beside it carries
+   its own word above the group's name: without it the slider was taken for
+   the speaker's own volume (mail, 2026-12-07). One column as wide as the
+   slider, at the end of the area. */
 html.ui2 .ui2-player-groupvol .group-vol-row {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--u-space-2);
-  max-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  gap: 0;
+  width: 100%;
+  min-width: 120px;
+  max-width: 180px;
   margin: 0;
+  margin-inline-start: auto;
 }
 /* The group slider: the same travel and the same give as the speaker's own. */
-html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 1 1 0; width: auto; min-width: 120px; max-width: 180px; margin: 0; }
+html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { width: 100%; min-width: 0; max-width: none; margin: 0; }
+/* The slider's 40px hit area keeps its track in the middle: the name sits
+   in the top of that area, close above the track, so the player keeps its
+   height. It is the slider's label, so a press on it focuses the slider. */
+html.ui2 .ui2-player-groupvol .group-vol-label {
+  position: absolute;
+  inset-block-start: -6px;
+  padding: 0;
+  inset-inline: 0;
+  line-height: 16px;
+  cursor: pointer;
+  overflow: hidden;
+  color: var(--u-muted);
+  font-size: var(--u-fs-xs);
+  font-weight: var(--u-fw-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 /* The sliders take the shell's 40px target as their hit area, like every other
    control in the player; the track keeps its look. */
 html.ui2 .ui2-player-groupvol .group-vol-row input[type=range],
 html.ui2 .ui2-player .volume-control input[type=range] { min-height: var(--u-target); }
-/* The slider carries its name (aria-label "Group volume") and the Levels
-   button next to it says the group; the visible caption gives its room to the
-   slider. */
-html.ui2 .ui2-player-groupvol .vol-icon,
-html.ui2 .ui2-player-groupvol .group-vol-row > .muted { display: none; }
+/* The mute button beside it is the speaker glyph already. */
+html.ui2 .ui2-player-groupvol .vol-icon { display: none; }
 /* Levels is sliders only: the chips that choose speakers stay hidden, the
    sidebar is the one place that chooses. */
 html.ui2 .ui2-player-pop .group-label,
@@ -1681,6 +1702,7 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
   html.ui2 .ui2-player.is-grouped .ui2-player-volume { flex: 0 0 auto; }
   html.ui2 .ui2-player .volume-control input[type=range],
   html.ui2 .ui2-player-groupvol .group-vol-row input[type=range] { flex: 1 1 auto; width: 100%; max-width: none; }
+  html.ui2 .ui2-player-groupvol .group-vol-row { max-width: none; }
 }
 
 /* The two lines of what plays (see .ui2-now-row above). One grid holds both

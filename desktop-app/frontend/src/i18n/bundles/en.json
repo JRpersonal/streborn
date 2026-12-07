@@ -2183,6 +2183,7 @@
   "group.addTitle": "Add {{name}} to the group",
   "group.removeTitle": "Remove {{name}} from the group",
   "group.volumeLabel": "Group volume",
+  "group.volumeTitle": "Moves every speaker in the group together and keeps their levels",
   "group.editStale": "The group changed before your change could run. Try again.",
   "group.memberVolumeLabel": "Volume of {{name}}",
   "group.dissolvedToast": "Group dissolved",

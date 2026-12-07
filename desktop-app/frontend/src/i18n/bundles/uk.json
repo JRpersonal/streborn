@@ -2183,6 +2183,7 @@
   "group.addTitle": "Додати {{name}} до групи",
   "group.removeTitle": "Вилучити {{name}} з групи",
   "group.volumeLabel": "Гучність групи",
+  "group.volumeTitle": "Регулює всі колонки групи разом і зберігає їхній баланс",
   "group.editStale": "Група змінилася, перш ніж зміну було застосовано. Спробуйте ще раз.",
   "group.memberVolumeLabel": "Гучність {{name}}",
   "group.dissolvedToast": "Групу розпущено",

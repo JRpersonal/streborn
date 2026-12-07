@@ -2183,6 +2183,7 @@
   "group.addTitle": "إضافة {{name}} إلى المجموعة",
   "group.removeTitle": "إزالة {{name}} من المجموعة",
   "group.volumeLabel": "مستوى صوت المجموعة",
+  "group.volumeTitle": "يحرّك كل سماعات المجموعة معًا ويحافظ على التوازن بينها",
   "group.editStale": "تغيّرت المجموعة قبل تنفيذ تعديلك. حاول مرة أخرى.",
   "group.memberVolumeLabel": "مستوى صوت {{name}}",
   "group.dissolvedToast": "تم حل المجموعة",
