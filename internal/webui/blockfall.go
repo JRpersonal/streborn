@@ -106,7 +106,7 @@ func (s *Server) handleBlockfallMusic(w http.ResponseWriter, r *http.Request) {
 // the v1.0.5 app, which reads only this one.
 func (s *Server) handleBlockfallScores(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	if !requireMethod(w, r, http.MethodGet) {
@@ -118,7 +118,7 @@ func (s *Server) handleBlockfallScores(w http.ResponseWriter, r *http.Request) {
 // handleBlockfallScreenshot serves Blockfall's last final screen (v1.0.5 app).
 func (s *Server) handleBlockfallScreenshot(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	if !requireMethod(w, r, http.MethodGet) {
@@ -138,7 +138,7 @@ type arcadeEntry struct {
 // lists all games; the app shows only those that were played.
 func (s *Server) handleArcade(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	if !requireMethod(w, r, http.MethodGet) {
@@ -155,7 +155,7 @@ func (s *Server) handleArcade(w http.ResponseWriter, r *http.Request) {
 // (?game=<id>).
 func (s *Server) handleArcadeScreenshot(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	if !requireMethod(w, r, http.MethodGet) {

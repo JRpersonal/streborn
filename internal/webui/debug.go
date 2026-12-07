@@ -168,7 +168,7 @@ func (s *Server) handleStickStatus(w http.ResponseWriter, _ *http.Request) {
 // this regularly. Limit per file: 8 KB so the response stays compact.
 func (s *Server) handleDebugState(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "debug only from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "debug only from LAN")
 		return
 	}
 	const maxRead = 8 * 1024
@@ -626,7 +626,7 @@ func xmlRootName(b []byte) string {
 //	body    request body, sent verbatim
 func (s *Server) handleDebugProbe(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "debug only from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "debug only from LAN")
 		return
 	}
 	target := r.URL.Query().Get("url")

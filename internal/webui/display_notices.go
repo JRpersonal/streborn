@@ -19,7 +19,7 @@ import (
 // shape as /api/box/display-splash, its own flag file.
 func (s *Server) handleDisplayNotices(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	switch r.Method {
@@ -57,7 +57,7 @@ func (s *Server) handleDisplayNotices(w http.ResponseWriter, r *http.Request) {
 // an answer, not a failure.
 func (s *Server) handleIdentify(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	if !requireMethod(w, r, http.MethodPost) {

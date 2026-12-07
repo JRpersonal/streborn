@@ -25,7 +25,7 @@ func (s *Server) handleForeignInfluence(w http.ResponseWriter, r *http.Request) 
 		})
 	case http.MethodPost:
 		if !isLocalRequest(r) {
-			http.Error(w, "undo only allowed from LAN", http.StatusForbidden)
+			refuseLANOnly(w, r, "undo only allowed from LAN")
 			return
 		}
 		var req struct {

@@ -68,3 +68,22 @@ func isLocalRequest(r *http.Request) bool {
 	}
 	return true
 }
+
+// proxyRefusalNote is what a refusal adds when the caller IS on the home
+// network and only the proxy header got it refused. "only allowed from LAN"
+// alone sent a Home Assistant Ingress user (#2352) looking for a network
+// problem: the proxy sat on the LAN and the speaker refused it for the header.
+func proxyRefusalNote(r *http.Request) string {
+	h := proxiedBy(r)
+	if h == "" || !isLocalLAN(r.RemoteAddr) {
+		return ""
+	}
+	return ": the request came through a proxy (it carries a " + h +
+		" header), and this speaker accepts LAN-only requests only when they are sent to it directly"
+}
+
+// refuseLANOnly answers a LAN-only endpoint's refusal with msg, plus the
+// proxy reason when that is why the request was refused.
+func refuseLANOnly(w http.ResponseWriter, r *http.Request, msg string) {
+	http.Error(w, msg+proxyRefusalNote(r), http.StatusForbidden)
+}

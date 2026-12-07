@@ -58,7 +58,7 @@ func maskAccountIn(msg, account string) string {
 // reports whether the handler may go on.
 func (s *Server) pandoraGate(w http.ResponseWriter, r *http.Request, method string) bool {
 	if !isLocalRequest(r) {
-		http.Error(w, "music service calls only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "music service calls only allowed from LAN")
 		return false
 	}
 	if r.Method != method {

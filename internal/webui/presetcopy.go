@@ -456,7 +456,7 @@ func (s *Server) handlePresetCopy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "preset copy only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "preset copy only allowed from LAN")
 		return
 	}
 	if s.presets == nil {

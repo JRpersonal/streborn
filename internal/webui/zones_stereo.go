@@ -270,7 +270,7 @@ func (s *Server) handleSpotifyCredential(w http.ResponseWriter, r *http.Request)
 	// reusable account credential should not be one middleware away from
 	// anyone who can route to the speaker.
 	if !isLocalRequest(r) {
-		http.Error(w, "spotify credential is LAN only", http.StatusForbidden)
+		refuseLANOnly(w, r, "spotify credential is LAN only")
 		return
 	}
 	switch r.Method {

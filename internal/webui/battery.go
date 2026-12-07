@@ -407,7 +407,7 @@ func (s *Server) handleBattery(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, s.batteryAnswer())
 	case http.MethodPut, http.MethodPost:
 		if !isLocalRequest(r) {
-			http.Error(w, "only allowed from LAN", http.StatusForbidden)
+			refuseLANOnly(w, r, "only allowed from LAN")
 			return
 		}
 		if !batterySupported() {

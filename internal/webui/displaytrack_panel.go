@@ -687,7 +687,7 @@ func parseClockHour12(body []byte) (hour12, ok bool) {
 // elsewhere); POST {enabled} persists it and redraws at once.
 func (s *Server) handleDisplayClock(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	switch r.Method {

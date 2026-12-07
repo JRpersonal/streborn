@@ -504,7 +504,7 @@ func silentMP3(d time.Duration) []byte {
 //	                                  the repeat limit apply)
 func (s *Server) handleDisplayMessages(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	switch r.Method {

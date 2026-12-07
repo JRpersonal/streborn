@@ -80,7 +80,7 @@ func (s *Server) handleLibrarySearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "library search only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "library search only allowed from LAN")
 		return
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))

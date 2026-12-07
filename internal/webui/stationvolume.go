@@ -1183,7 +1183,7 @@ func (s *Server) StationVolumeSnapshot() StationVolumeDebug {
 // this is how a support case starts it over.
 func (s *Server) handleStationVolume(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
-		http.Error(w, "only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	switch r.Method {

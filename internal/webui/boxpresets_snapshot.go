@@ -262,7 +262,7 @@ func (s *Server) handleBoxSnapshotRestore(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if !isLocalRequest(r) {
-		http.Error(w, "restore only allowed from LAN", http.StatusForbidden)
+		refuseLANOnly(w, r, "restore only allowed from LAN")
 		return
 	}
 	if s.boxHost == "" {
