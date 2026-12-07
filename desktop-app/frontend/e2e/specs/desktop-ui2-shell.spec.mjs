@@ -542,6 +542,23 @@ test.describe('UI 2.0 shell', () => {
         await expect(player).toHaveClass(/\bis-grouped\b/);
         await expect(page.locator('#ui2GroupVolSlot #groupVolume')).toHaveCount(1);
         await expect(page.locator('#ui2GroupVolSlot #groupVolume')).toBeVisible();
+        // It says it is the group volume: in place of the speaker's own
+        // volume and unnamed, it was taken for that (mail, 2026-12-07). The
+        // name sits above the slider, the tooltip says what it does, and the
+        // player keeps its height.
+        const gv = page.locator('#ui2GroupVolSlot #groupVolume');
+        const gvName = page.locator('#ui2GroupVolSlot .group-vol-label');
+        await expect(gvName).toBeVisible();
+        await expect(gvName).toHaveText(en('group.volumeLabel'));
+        await expect(gv).toHaveAccessibleName(en('group.volumeLabel'));
+        await expect(gv).toHaveAttribute('title', `${en('group.volumeTitle')}\n${en('ui2.slider.wheelHint')}`);
+        // Above the track, in the top of the slider's own hit area (so the
+        // player keeps its height); a press on the name focuses the slider.
+        const [nameBox, sliderBox] = await Promise.all([gvName.boundingBox(), gv.boundingBox()]);
+        expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(sliderBox.y + sliderBox.height / 2);
+        expect(nameBox.y).toBeGreaterThanOrEqual(sliderBox.y - 8);
+        await gvName.click();
+        await expect(gv).toBeFocused();
         const levels = page.locator('#ui2LevelsBtn');
         await expect(levels).toBeVisible();
         // Short on the button, so a long word for "more" never cuts the name;

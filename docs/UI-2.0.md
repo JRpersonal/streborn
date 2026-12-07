@@ -145,7 +145,11 @@ releases later.
   `-dark.png`.
 - **Volume in the player.** While a group plays, the group volume takes the
   place of the speaker volume, and Levels opens the per-speaker sliders.
-  Levels only sets levels; choosing speakers stays in the sidebar.
+  Levels only sets levels; choosing speakers stays in the sidebar. The group
+  slider carries its name ("Group volume") above it, the way Levels carries
+  its word above the button, and a tooltip that it moves every speaker and
+  keeps their levels: without the name it was taken for the speaker's own
+  volume, and an owner looked for the group volume under Levels.
 - **Favorites are app-wide**, not per speaker (open point P1 in the concept).
 - **Stereo pairs and fixed groups are set up under Speakers**, not in the
   playback popover. Taking a speaker in or out of the current playback stays
