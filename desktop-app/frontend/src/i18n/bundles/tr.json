@@ -1960,7 +1960,7 @@
   "ui2.radio.favAdd": "{{name}} favorilere ekle",
   "ui2.radio.favRemove": "{{name}} favorilerden çıkar",
   "ui2.radio.reorderName": "{{name}} taşı",
-  "ui2.radio.reorderHint": "Sıralamak için sürükleyin veya ok tuşlarını kullanın",
+  "ui2.radio.reorderHint": "Sıralamak için sürükleyin veya öğeye tıklayıp ok tuşlarını kullanın",
   "ui2.radio.reorderMoved": "{{name}} artık {{total}} içinde {{n}}. sırada",
   "ui2.radio.putOnKey": "Tuşa kaydet",
   "ui2.radio.putOnKeyLabel": "{{name}} bir tuşa kaydet ({{speaker}})",

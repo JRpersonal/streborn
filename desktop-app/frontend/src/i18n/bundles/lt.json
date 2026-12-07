@@ -1960,7 +1960,7 @@
   "ui2.radio.favAdd": "Pridėti {{name}} prie mėgstamiausių",
   "ui2.radio.favRemove": "Pašalinti {{name}} iš mėgstamiausių",
   "ui2.radio.reorderName": "Perkelti {{name}}",
-  "ui2.radio.reorderHint": "Vilkite, kad pakeistumėte tvarką, arba naudokite rodyklių klavišus",
+  "ui2.radio.reorderHint": "Vilkite, kad pakeistumėte tvarką, arba spustelėkite įrašą ir naudokite rodyklių klavišus",
   "ui2.radio.reorderMoved": "{{name}} dabar yra {{n}} vietoje iš {{total}}",
   "ui2.radio.putOnKey": "Išsaugoti mygtuke",
   "ui2.radio.putOnKeyLabel": "Išsaugoti {{name}} garsiakalbio {{speaker}} mygtuke",

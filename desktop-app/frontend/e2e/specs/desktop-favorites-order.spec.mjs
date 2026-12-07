@@ -105,7 +105,7 @@ test.describe('UI 2.0', () => {
     await expect(names).toHaveText(['First Radio', 'Second Radio', 'Third Radio']);
     const grip = (n) => page.locator('#searchResults .ui2-st').nth(n).locator('.ui2-st-grip');
     await expect(grip(0)).toHaveAttribute('aria-label', 'Move First Radio');
-    await expect(grip(0)).toHaveAttribute('title', 'Drag to reorder, or use the arrow keys');
+    await expect(grip(0)).toHaveAttribute('title', 'Drag to reorder, or click the entry and use the arrow keys');
     await expect(page.locator('#searchResults [data-act="move"]')).toHaveCount(0);
 
     // Keyboard: ArrowDown moves the row and the focus stays on its handle.

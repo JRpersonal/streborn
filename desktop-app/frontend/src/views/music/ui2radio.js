@@ -40,7 +40,7 @@ import { isPandoraFav, pandoraRowFromFav } from '../../pandorafav.js';
 import { openPandoraPick, playPandoraRow } from './pandora.js';
 import { putStationOnKey, showSlotPicker } from './picker.js';
 import { openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
-import { dropIndex, keyHoldsStation, reorderStep, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
+import { dropIndex, gapShift, gapTop, isReorderKey, keyHoldsStation, reorderTarget, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
 import { isKeyEditGesture, keyEditorSlot, openKeyEditor, syncKeyEditor } from './ui2keyedit.js';
 import './ui2radio.css';
 import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/state.js';
@@ -67,6 +67,10 @@ let rowsSpeaker = '';
 // "did not play" the user has not read yet.
 const status = new Map();
 const open = new Set();
+// The favourite the arrow keys move (stationKey; discussion #2278): picked by
+// a click on its row or by its handle taking the keyboard, kept across the
+// repaint every move does, so it stays selected where it went.
+let selectedKey = '';
 
 const on = () => !!state.ui2Shell;
 // speakerName names the speaker the keys belong to. Half of a live stereo pair
@@ -464,9 +468,10 @@ export function renderUi2Stations(res, list, hintHtml) {
   // The Favorites tab moves its rows by their handles (#1519, #2278). A list
   // of one has nothing to reorder.
   const favTab = state.searchLastMode === 'favorites' && list.length > 1;
+  if (!favTab) selectedKey = '';
   res.innerHTML = `${hintHtml}<ul class="ui2-st-list">${list.map((s, i) => {
     const key = stationKey(s);
-    return stationRowHTML(s, i, { speaker, fav: isFav(s), open: open.has(key), status: status.get(key) || null, move: favTab });
+    return stationRowHTML(s, i, { speaker, fav: isFav(s), open: open.has(key), status: status.get(key) || null, move: favTab, selected: !!selectedKey && key === selectedKey });
   }).join('')}</ul>`;
   res.querySelectorAll('.ui2-st').forEach((li) => rowFix(li, status.get(li.dataset.key) || null));
 }
@@ -550,7 +555,7 @@ function upgradeSentRows() {
 function wireRows(res) {
   res.addEventListener('click', (e) => {
     const btn = e.target.closest('.ui2-st [data-act]');
-    if (!btn || !res.contains(btn)) return;
+    if (!btn || !res.contains(btn)) { rowBodyClick(res, e); return; }
     const s = rows[parseInt(btn.dataset.i, 10)];
     if (!s) return;
     e.preventDefault();
@@ -566,93 +571,230 @@ function wireRows(res) {
   wireReorder(res);
 }
 
+// rowBodyClick selects a favourite by a click on its row (discussion #2278):
+// anywhere on the row's own line that is not one of its controls. The row is
+// marked as selected and the keyboard goes to its handle, so the arrow keys
+// move it from there; the click plays nothing (Play stays the row's play
+// button). A click in the details panel, or one that ends a text selection
+// (a name to copy), selects nothing. Only the Favorites tab has a handle, so
+// only its rows are selected.
+function rowBodyClick(res, e) {
+  const li = e.target && e.target.closest ? e.target.closest('.ui2-st') : null;
+  if (!li || !res.contains(li)) return;
+  const grip = li.querySelector('.ui2-st-grip');
+  if (!grip || !e.target.closest('.ui2-st-main')) return;
+  // A control of the row (or one inside it) keeps its click. Only within the
+  // row: the page around it has a focusable main region.
+  const control = e.target.closest('a, button, input, select, textarea, label, [contenteditable="true"], [tabindex]');
+  if (control && li.contains(control)) return;
+  const sel = window.getSelection ? window.getSelection() : null;
+  if (sel && !sel.isCollapsed && String(sel).trim()) return;
+  // The handle taking the keyboard selects its row (wireReorder, focusin).
+  grip.focus({ preventScroll: true });
+  selectRow(res, li);
+}
+
+// selectRow marks li as the selected favourite (null: none) in place, without
+// a repaint, and remembers it for the next one.
+function selectRow(res, li) {
+  selectedKey = li ? li.dataset.key || '' : '';
+  res.querySelectorAll('.ui2-st.is-selected').forEach((el) => {
+    if (el === li) return;
+    el.classList.remove('is-selected');
+    el.removeAttribute('aria-current');
+  });
+  if (li) {
+    li.classList.add('is-selected');
+    li.setAttribute('aria-current', 'true');
+  }
+}
+
+// rowTops is where every row of the list is on screen now, by station, for
+// slideRows to start from after a repaint.
+function rowTops(res) {
+  const tops = new Map();
+  if (res) res.querySelectorAll('.ui2-st').forEach((li) => tops.set(li.dataset.key, li.getBoundingClientRect().top));
+  return tops;
+}
+
+const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+// slideRows lets the rows a move repainted glide from where they were (tops,
+// from rowTops before the repaint) to their new places, so the neighbours of
+// a moved favourite visibly make room (discussion #2278). The list itself is
+// already in its new order; this is only the picture. With less motion asked
+// for, the rows simply stand in their new places.
+function slideRows(res, tops) {
+  if (!res || !tops || reducedMotion()) return;
+  const moved = [];
+  res.querySelectorAll('.ui2-st').forEach((li) => {
+    const was = tops.get(li.dataset.key);
+    if (typeof was !== 'number') return;
+    const dy = was - li.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1) return;
+    li.style.transition = 'none';
+    li.style.transform = `translateY(${dy}px)`;
+    moved.push(li);
+  });
+  if (!moved.length) return;
+  // One layout with the rows at their old places, then the transition in
+  // ui2radio.css carries them home.
+  void res.offsetHeight;
+  moved.forEach((li) => {
+    li.style.transition = '';
+    li.style.transform = '';
+  });
+}
+
 // wireReorder moves a favourite by its handle (discussion #2278): dragged
 // with the mouse, a pen or a finger (pointer events; the handle takes no
-// touch scrolling, ui2radio.css), or focused and moved one place per up or
-// down arrow key. Escape drops a drag where it started. Delegated, like the
-// row buttons, so a repaint never loses it.
+// touch scrolling, ui2radio.css), or with the keyboard on the handle (after a
+// click on the row's body, too): up and down one place, Home and End to the
+// top and the bottom. While a row is carried, the rows between its old place
+// and the one under the pointer slide aside, so a gap as tall as the row
+// opens where it will land. Escape drops a drag where it started, or else
+// clears the selection. Delegated, like the row buttons, so a repaint never
+// loses it.
 function wireReorder(res) {
   let drag = null;
   const gripOf = (e) => {
     const g = e.target && e.target.closest ? e.target.closest('.ui2-st-grip') : null;
     return g && res.contains(g) ? g : null;
   };
-  const clearMarks = (d) => d.items.forEach((el) => el.classList.remove('is-drop-before', 'is-drop-after'));
   const endDrag = (commit) => {
     const d = drag;
     drag = null;
     if (!d) return;
-    d.li.classList.remove('is-dragging');
-    d.li.style.transform = '';
-    res.classList.remove('is-reordering');
-    clearMarks(d);
-    try { d.grip.releasePointerCapture(d.id); } catch { /* already released */ }
     // A repaint during the drag (a star, a status) drew new rows: the
     // indexes taken at the start no longer name them.
-    if (commit && d.to !== d.from && d.li.isConnected) moveFavRow(d.from, d.to);
+    const move = commit && d.to !== d.from && d.li.isConnected;
+    // Where the rows stand now (the carried one under the pointer, the
+    // others aside), so the repaint glides from there.
+    const tops = move ? rowTops(res) : null;
+    d.li.classList.remove('is-dragging');
+    d.items.forEach((el) => { el.style.transform = ''; });
+    res.classList.remove('is-reordering');
+    d.list.style.removeProperty('--ui2-slot-top');
+    d.list.style.removeProperty('--ui2-slot-h');
+    delete d.list.dataset.dropAt;
+    try { d.grip.releasePointerCapture(d.id); } catch { /* already released */ }
+    if (move) moveFavRow(d.from, d.to, tops);
   };
+  // The handle that takes the keyboard selects its row: a click on it, a
+  // drag, Tab, or a click on the row's body (rowBodyClick).
+  res.addEventListener('focusin', (e) => {
+    const grip = gripOf(e);
+    if (grip) selectRow(res, grip.closest('.ui2-st'));
+  });
+  // The keyboard leaving the list (Tab past its last row, Shift+Tab to the
+  // search row) ends the selection. A move redraws the rows, so the handle
+  // that had the keyboard is gone with no new owner (relatedTarget null):
+  // that is not leaving.
+  res.addEventListener('focusout', (e) => {
+    const next = e.relatedTarget;
+    if (selectedKey && next && !(next.closest && next.closest('.ui2-st-list'))) selectRow(res, null);
+  });
+  // A press anywhere outside the list ends the selection.
+  document.addEventListener('pointerdown', (e) => {
+    if (!selectedKey) return;
+    const list = e.target && e.target.closest ? e.target.closest('.ui2-st-list') : null;
+    if (!list || !res.contains(list)) selectRow(res, null);
+  }, true);
   res.addEventListener('keydown', (e) => {
     const grip = gripOf(e);
     if (!grip) return;
-    if (e.key === 'Escape' && drag) { e.preventDefault(); endDrag(false); return; }
-    const step = reorderStep(e.key);
-    if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key === 'Escape') {
+      if (drag) { e.preventDefault(); endDrag(false); } else if (selectedKey) { e.preventDefault(); selectRow(res, null); }
+      return;
+    }
+    if (!isReorderKey(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     if (drag) endDrag(false);
     const i = parseInt(grip.dataset.i, 10);
-    moveFavRow(i, i + step);
+    // -1 (Up on the first, Down on the last): the row stays and says where
+    // it is.
+    moveFavRow(i, reorderTarget(e.key, i, rows.length));
   });
   res.addEventListener('pointerdown', (e) => {
     const grip = gripOf(e);
     if (!grip || e.button !== 0 || drag) return;
     const li = grip.closest('.ui2-st');
+    const list = li ? li.parentElement : null;
     const items = [...res.querySelectorAll('.ui2-st')];
     const from = parseInt(grip.dataset.i, 10);
-    if (!li || items[from] !== li) return;
+    if (!li || !list || items[from] !== li) return;
     // No text selection and no scroll while the row is carried; the handle
     // keeps the keyboard, so the arrows go on from where the drag left it.
     e.preventDefault();
     grip.focus();
     try { grip.setPointerCapture(e.pointerId); } catch { /* a synthetic event */ }
-    drag = { grip, li, items, from, to: from, startY: e.clientY, id: e.pointerId };
-    li.classList.add('is-dragging');
-    res.classList.add('is-reordering');
+    // The rows' middles and the carried row's height, taken once against the
+    // list's top: the rows that slide aside must not move the targets, and
+    // the page may scroll under a long drag.
+    const top = list.getBoundingClientRect().top;
+    const rects = items.map((el) => el.getBoundingClientRect());
+    const tops = rects.map((r) => r.top - top);
+    const bottoms = rects.map((r) => r.bottom - top);
+    const mids = rects.map((r, i) => (i === from ? null : r.top - top + r.height / 2));
+    const h = rects[from].height;
+    drag = { grip, li, list, items, tops, bottoms, mids, h, top, from, to: from, startY: e.clientY, id: e.pointerId, live: false };
   });
   res.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    drag.li.style.transform = `translateY(${e.clientY - drag.startY}px)`;
-    // Measured on every move: the page may scroll under a long drag.
-    const mids = drag.items.map((el, i) => {
-      if (i === drag.from) return null;
-      const r = el.getBoundingClientRect();
-      return r.top + r.height / 2;
-    });
-    const to = dropIndex(mids, e.clientY, drag.from);
+    // A press on the handle that does not move (a click to select the row)
+    // lifts nothing.
+    if (!drag.live) {
+      if (Math.abs(e.clientY - drag.startY) < 3) return;
+      drag.live = true;
+      showSlot(drag);
+      drag.li.classList.add('is-dragging');
+      res.classList.add('is-reordering');
+    }
+    const top = drag.list.getBoundingClientRect().top;
+    drag.li.style.transform = `translateY(${e.clientY - drag.startY - (top - drag.top)}px)`;
+    const to = dropIndex(drag.mids, e.clientY - top, drag.from);
     if (to === drag.to) return;
     drag.to = to;
-    clearMarks(drag);
-    // The line shows where the row will land: above the row it goes before,
-    // below the row it goes after.
-    if (to < drag.from) drag.items[to].classList.add('is-drop-before');
-    else if (to > drag.from) drag.items[to].classList.add('is-drop-after');
+    // The rows between the old place and the new one close up the old
+    // place, which opens the gap where the row will land.
+    drag.items.forEach((el, i) => {
+      if (i === drag.from) return;
+      const dy = gapShift(i, drag.from, to, drag.h);
+      el.style.transform = dy ? `translateY(${dy}px)` : '';
+    });
+    showSlot(drag);
   });
   res.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) endDrag(true); });
   res.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) endDrag(false); });
   res.addEventListener('lostpointercapture', (e) => { if (drag && e.pointerId === drag.id) endDrag(false); });
 }
 
+// showSlot outlines the gap a carried row will land in (ui2radio.css), and
+// names its place on the list (data-drop-at) for the tests.
+function showSlot(d) {
+  d.list.style.setProperty('--ui2-slot-top', `${gapTop(d.tops, d.bottoms, d.from, d.to, d.h)}px`);
+  d.list.style.setProperty('--ui2-slot-h', `${d.h}px`);
+  d.list.dataset.dropAt = String(d.to);
+}
+
 // moveFavRow moves the favourite shown at index from to index to, through the
 // same store and push the up and down buttons used (favorites.js), redraws the
-// list, keeps the keyboard on the moved row's handle and says where it went.
-// A row already at the end stays and says where it is.
-function moveFavRow(from, to) {
+// list with the rows gliding to their new places (tops: where they stood, by
+// default where they are now), keeps the row selected and the keyboard on its
+// handle, and says where it went. A row that cannot go further (to -1) stays
+// and says where it is.
+function moveFavRow(from, to, tops) {
   const s = rows[from];
   if (!s) return;
+  const res = $('searchResults');
   const name = s.name || t('search.unnamed');
-  const next = to >= 0 && to < rows.length ? moveFavoriteTo(rows, from, to) : null;
+  const before = tops || rowTops(res);
+  selectedKey = stationKey(s);
+  const next = to >= 0 && to < rows.length && to !== from ? moveFavoriteTo(rows, from, to) : null;
   if (next) {
     state.searchResults = next;
     renderSearchResults();
+    slideRows(res, before);
   }
   const at = rows.findIndex((r) => stationKey(r) === stationKey(s));
   const grip = document.querySelector(`#searchResults .ui2-st-grip[data-i="${at}"]`);

@@ -16,8 +16,13 @@ import {
   tabFor,
   discoverFiltersApply,
   dropIndex,
+  gapShift,
+  gapTop,
+  isReorderKey,
   reorderStep,
+  reorderTarget,
 } from './ui2stations.js';
+import { moveFavTo } from '../../favorder.js';
 
 setLocale('en');
 
@@ -277,7 +282,7 @@ describe('strings', () => {
 describe('favourite rows (#1519, #1663, #2278)', () => {
   it('moves a favourite by a drag handle left of its logo, named with the station', () => {
     const html = stationRowHTML(ROCK, 2, { speaker: 'X', fav: true, move: true });
-    expect(html).toMatch(/<button type="button" class="ui2-st-grip" data-act="grip" data-i="2" aria-label="Move Best Of Rock.FM" title="Drag to reorder, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown">/);
+    expect(html).toMatch(/<button type="button" class="ui2-st-grip" data-act="grip" data-i="2" aria-label="Move Best Of Rock.FM" title="Drag to reorder, or click the entry and use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown Home End">/);
     // The six dots, decorative.
     const grip = html.slice(html.indexOf('class="ui2-st-grip"'), html.indexOf('</button>', html.indexOf('class="ui2-st-grip"')));
     expect((grip.match(/<circle /g) || []).length).toBe(6);
@@ -298,6 +303,73 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     for (const k of ['ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Home', 'Tab', '']) expect(reorderStep(k), k).toBe(0);
   });
 
+  it('moves a row by a key within the list, and not past its ends', () => {
+    // Three rows.
+    expect(reorderTarget('ArrowDown', 0, 3)).toBe(1);
+    expect(reorderTarget('ArrowUp', 2, 3)).toBe(1);
+    expect(reorderTarget('Home', 2, 3)).toBe(0);
+    expect(reorderTarget('End', 0, 3)).toBe(2);
+    // Up on the first, Down on the last, Home on the first, End on the last:
+    // nothing moves.
+    expect(reorderTarget('ArrowUp', 0, 3)).toBe(-1);
+    expect(reorderTarget('ArrowDown', 2, 3)).toBe(-1);
+    expect(reorderTarget('Home', 0, 3)).toBe(-1);
+    expect(reorderTarget('End', 2, 3)).toBe(-1);
+    // Any other key, and a row that is not in the list, move nothing.
+    for (const k of ['ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Tab', 'PageDown', '']) expect(reorderTarget(k, 1, 3), k).toBe(-1);
+    expect(reorderTarget('ArrowDown', 5, 3)).toBe(-1);
+    expect(reorderTarget('ArrowDown', -1, 3)).toBe(-1);
+    expect(reorderTarget('ArrowDown', NaN, 3)).toBe(-1);
+    expect(reorderTarget('ArrowDown', 0, 0)).toBe(-1);
+    // The moving keys are claimed even at an end, so the page does not scroll.
+    for (const k of ['ArrowUp', 'ArrowDown', 'Home', 'End']) expect(isReorderKey(k), k).toBe(true);
+    for (const k of ['ArrowLeft', 'Enter', ' ', 'Tab', 'PageUp']) expect(isReorderKey(k), k).toBe(false);
+  });
+
+  it('keeps the moved favourite selected, wherever the keys take it', () => {
+    const favs = ['a', 'b', 'c', 'd'].map((id) => ({ stationuuid: id, name: id.toUpperCase(), url: `http://example.com/${id}` }));
+    const id = (s) => s.stationuuid;
+    let shown = favs;
+    // "b" selected, moved down twice and to the top.
+    let at = 1;
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'Home', 'ArrowUp']) {
+      const to = reorderTarget(key, at, shown.length);
+      if (to < 0) continue;
+      const m = moveFavTo(shown, shown, at, to, id);
+      expect(m.changed).toBe(true);
+      shown = m.kept;
+      at = shown.findIndex((s) => s.stationuuid === 'b');
+      expect(at, key).toBe(to);
+    }
+    expect(shown.map(id)).toEqual(['b', 'a', 'c', 'd']);
+    // The repaint marks that one row, and only it, as the selected one.
+    const html = shown.map((s, i) => stationRowHTML(s, i, { speaker: 'X', fav: true, move: true, selected: stationKey(s) === 'b' })).join('');
+    expect((html.match(/ is-selected/g) || []).length).toBe(1);
+    expect((html.match(/aria-current="true"/g) || []).length).toBe(1);
+    expect(html).toMatch(/<li class="ui2-st is-selected" data-i="0" data-key="b" aria-current="true">/);
+    // Outside the Favorites tab (no handle) nothing is selected.
+    expect(stationRowHTML(shown[0], 0, { speaker: 'X', selected: true })).not.toContain('is-selected');
+  });
+
+  it('opens a gap as tall as the carried row where it will land', () => {
+    // Row 1 of five carried down to index 3: rows 2 and 3 close up its place.
+    expect([0, 1, 2, 3, 4].map((i) => gapShift(i, 1, 3, 50))).toEqual([0, 0, -50, -50, 0]);
+    // Row 3 carried up to index 0: rows 0 to 2 step down.
+    expect([0, 1, 2, 3, 4].map((i) => gapShift(i, 3, 0, 50))).toEqual([50, 50, 50, 0, 0]);
+    // Not carried anywhere yet: nothing moves.
+    expect([0, 1, 2].map((i) => gapShift(i, 1, 1, 50))).toEqual([0, 0, 0]);
+    expect(gapShift(0, 2, 0, 0)).toBe(0);
+    // Rows of 50px, the second one 80px tall (its details open).
+    const tops = [0, 50, 130, 180];
+    const bottoms = [50, 130, 180, 230];
+    // Row 0 (50px) down to index 2: the gap ends at the bottom of row 2.
+    expect(gapTop(tops, bottoms, 0, 2, 50)).toBe(130);
+    // Row 3 up to index 1: the gap starts at the top of row 1.
+    expect(gapTop(tops, bottoms, 3, 1, 50)).toBe(50);
+    // Row 1 (80px) where it was.
+    expect(gapTop(tops, bottoms, 1, 1, 80)).toBe(50);
+  });
+
   it('drops a dragged row where the pointer is, past the middle of the rows it crossed', () => {
     // Four rows of 50px, middles at 25, 75, 125, 175; the second row (1) is carried.
     const mids = [25, 75, 125, 175];
@@ -313,8 +385,14 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
   it('wires the arrows and the drag to the same store move the buttons used', () => {
     const src = fileSource('views/music/ui2radio.js');
     expect(src).toContain('moveFavoriteTo(rows, from, to)');
-    expect(src).toContain('reorderStep(e.key)');
-    expect(src).toContain('dropIndex(mids, e.clientY, drag.from)');
+    expect(src).toContain('reorderTarget(e.key, i, rows.length)');
+    expect(src).toContain('dropIndex(drag.mids, e.clientY - top, drag.from)');
+    expect(src).toContain('gapShift(i, drag.from, to, drag.h)');
+    // A click on a row's body selects it and hands the keyboard to its
+    // handle; it never plays.
+    const body = srcOf('rowBodyClick', { file: 'views/music/ui2radio.js' });
+    expect(body).toContain('grip.focus(');
+    expect(body).not.toMatch(/playRow|playStation/);
     // The keyboard stays on the moved row's handle, and its new place is said.
     expect(srcOf('moveFavRow', { file: 'views/music/ui2radio.js' })).toMatch(/\.ui2-st-grip\[data-i="\$\{at\}"\][\s\S]*grip\.focus\(\)[\s\S]*announce\(t\('ui2\.radio\.reorderMoved'/);
     expect(src).toContain("live.setAttribute('aria-live', 'polite');");
