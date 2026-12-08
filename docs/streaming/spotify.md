@@ -254,7 +254,7 @@ carries both halves the box needs: the Ogg-passthrough (the box decodes,
 the engine never does) and the merged upstream. Every other branch in the
 fork is history.
 
-Last upstream merge: 2026-11-16 (fork PR #13, upstream f83227e, 17 commits).
+Last upstream merge: 2026-12-08 (fork PR #17, upstream e03bec6, 18 commits; it carries the zeroconf `clientID` fix for devgianlu/go-librespot#458, the login failure from the Spotify phone app since 2026-12-07).
 Relevant to STR: a stalled audio chunk is fetched again, dead pooled HTTP/2
 connections are replaced, incomplete metadata no longer panics, the
 playback id is cleared with the track (an Android Spotify client crashed on
