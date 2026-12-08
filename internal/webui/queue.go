@@ -467,6 +467,12 @@ type queueSnapshot struct {
 	// GET /api/queue, never while Active, and omitted when there is none, so
 	// a reader that knows nothing of it sees the answer it always saw (#1839).
 	File *loneFileInfo `json:"file,omitempty"`
+	// ModeSticky says Shuffle and Repeat are the sticky play mode
+	// (playmode.go): the one the next queue start takes and a lone file obeys.
+	// Set on GET /api/queue while no queue runs; while one runs they are its
+	// own. An older agent omits it and reported the idle queue's leftovers,
+	// which a client must not show as the mode in use (#2376).
+	ModeSticky bool `json:"mode_sticky,omitempty"`
 	// LastEnd says why the last queue ended, while nothing has played since
 	// and only for an end the listener should be told about: today the
 	// media server that stopped answering (#1890). Omitted otherwise.

@@ -153,6 +153,10 @@ func (s *Server) fileResumeTimes() *fileResumeTiming {
 type activeDirectFile struct {
 	tr  singleTrack
 	gen uint64
+	// watchEnded: the end watch that followed this play has returned (the
+	// listener stopped, the speaker dropped the file, the track ended with
+	// repeat off), so nothing will play the file again at its end.
+	watchEnded bool
 }
 
 // noteActiveFile records the file a lone-file end watch follows.
@@ -160,6 +164,32 @@ func (s *Server) noteActiveFile(tr singleTrack, gen uint64) {
 	s.activeFileMu.Lock()
 	s.activeFile = &activeDirectFile{tr: tr, gen: gen}
 	s.activeFileMu.Unlock()
+}
+
+// noteFileWatchEnded marks the record of play gen as no longer watched. The
+// record is replaced rather than changed, because readers use the pointer they
+// took after letting go of the lock.
+func (s *Server) noteFileWatchEnded(gen uint64) {
+	s.activeFileMu.Lock()
+	if af := s.activeFile; af != nil && af.gen == gen {
+		s.activeFile = &activeDirectFile{tr: af.tr, gen: af.gen, watchEnded: true}
+	}
+	s.activeFileMu.Unlock()
+}
+
+// loneFileWatched reports whether an end watch follows the lone file that is
+// the speaker's current play right now, which is what plays it again at its
+// end when the sticky repeat mode is on (singletrackend.go). A file the agent
+// only knows from the play record (after a restart, or pushed again by the
+// power-on resume) has no watch, and so no repeat (#2376).
+func (s *Server) loneFileWatched() bool {
+	s.activeFileMu.Lock()
+	af := s.activeFile
+	s.activeFileMu.Unlock()
+	if af == nil || af.watchEnded || af.gen != s.RecallGeneration() {
+		return false
+	}
+	return s.queue == nil || !s.queue.isActive()
 }
 
 // fileSeekable reports whether a directly played file can be restarted at a
@@ -239,6 +269,11 @@ type loneFileInfo struct {
 	Title  string `json:"title"`
 	Artist string `json:"artist,omitempty"`
 	Album  string `json:"album,omitempty"`
+	// Watched says an end watch follows the file, so the sticky repeat mode
+	// (the answer's own "repeat") plays it again at its end: "one" and "all"
+	// alike, a lone track being a list of one. Only then does a client offer
+	// a repeat control for it (#2376); an older agent omits the field.
+	Watched bool `json:"watched,omitempty"`
 }
 
 // loneFileInfo returns the current lone file for GET /api/queue, or nil.
@@ -252,7 +287,8 @@ func (s *Server) loneFileInfo() *loneFileInfo {
 		}
 	}
 	// The title is a client's text as well, so it leaves bounded like the rest.
-	return &loneFileInfo{URL: tr.boxURL, Title: cleanTrackText(tr.title), Artist: tr.artist, Album: tr.album}
+	return &loneFileInfo{URL: tr.boxURL, Title: cleanTrackText(tr.title), Artist: tr.artist, Album: tr.album,
+		Watched: s.loneFileWatched()}
 }
 
 // fileRestarting reports whether STR is restarting a file right now, so the end

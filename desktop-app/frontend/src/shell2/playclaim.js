@@ -82,6 +82,37 @@ export function playLineOutdated(st, now) {
   return true;
 }
 
+// PLAY_LINE_STOP_GRACE_MS is how long a speaker has to stand stopped before a
+// "Playing on" line about it goes (stoppedPlayLines). A switch between two
+// plays can pass through a short stop; a stop this long is the music ending.
+export const PLAY_LINE_STOP_GRACE_MS = 15000;
+
+// speakerStopped says whether a speaker's now-playing ({ playState, source })
+// is out of play: standby, or STOP_STATE on a source whose stop the firmware
+// sees (an analogue input reports STOP_STATE while a record plays on it).
+export function speakerStopped(now) {
+  if (!now) return false;
+  const src = String(now.source || '').toUpperCase();
+  if (src === 'STANDBY' || now.playState === 'STANDBY_STATE') return true;
+  return now.playState === 'STOP_STATE' && src !== 'AUX' && src !== 'LOCAL';
+}
+
+// stoppedPlayLines lists the keys of statuses whose "Playing on" line is about
+// host while host has stood stopped since stoppedAt, at least the grace long,
+// at nowMs. A line set after the stop began (okAt, the time it was set) is a
+// play the status has not caught up with yet and stays. Recently played kept
+// "Playing on Kitchen" on a card while the player said stopped (#2269).
+export function stoppedPlayLines(statuses, host, stoppedAt, nowMs) {
+  const out = [];
+  if (!statuses || !host || !stoppedAt || nowMs - stoppedAt < PLAY_LINE_STOP_GRACE_MS) return out;
+  for (const [key, st] of statuses) {
+    if (!st || st.kind !== 'ok' || st.playHost !== host) continue;
+    if (typeof st.okAt === 'number' && st.okAt > stoppedAt) continue;
+    out.push(key);
+  }
+  return out;
+}
+
 // statusNowItem is what a speaker's /now_playing answer says it plays:
 // { name, source, location }. The name is the station when the speaker
 // reports one, else the item (status.js reads the speaker you control the

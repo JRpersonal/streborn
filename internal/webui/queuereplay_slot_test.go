@@ -97,3 +97,41 @@ func TestQueueKeyCover(t *testing.T) {
 		t.Errorf("no cover anywhere stays empty, got %q", got)
 	}
 }
+
+// #2269, 2026-12-08 bundle: a Recently-played card of a playlist played from
+// key 2, after key 2 got a station and the playlist went to key 8.
+func TestAFolderCardFindsTheKeyItsFolderMovedTo(t *testing.T) {
+	store, err := presets.Load(filepath.Join(t.TempDir(), "presets.json"))
+	if err != nil {
+		t.Fatalf("store: %v", err)
+	}
+	items := []presets.PresetItem{{Title: "a", URL: "http://192.0.2.10/a.m4a"}, {Title: "b", URL: "http://192.0.2.10/b.m4a"}}
+	fav := presets.Preset{Slot: 8, Name: "Rush favorites", Type: "queue", Items: items}
+	for _, p := range []presets.Preset{
+		{Slot: 2, Name: "Exclusively Rush", Type: "radio", StreamURL: "http://radio.example/rush.mp3"},
+		{Slot: 7, Name: "Counterparts", Type: "queue", Items: items},
+		fav,
+	} {
+		if err := store.SetSlot(p); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+	}
+	s := &Server{logger: slog.New(slog.NewTextHandler(io.Discard, nil)), presets: store}
+	tag := slotFolderTag(fav)
+
+	if slot, p, ok := s.folderMovedToSlot(2, "Rush favorites", tag); !ok || slot != 8 || p.Name != "Rush favorites" {
+		t.Fatalf("tagged card: got key %d (%q), %v; want key 8", slot, p.Name, ok)
+	}
+	if slot, _, ok := s.folderMovedToSlot(2, "Rush favorites", ""); !ok || slot != 8 {
+		t.Fatalf("bare card by its name: got key %d, %v; want key 8", slot, ok)
+	}
+	if _, _, ok := s.folderMovedToSlot(2, "Moving Pictures", ""); ok {
+		t.Fatal("a folder no key holds must stay unfound (the app's fallback)")
+	}
+	if _, _, ok := s.folderMovedToSlot(2, "", ""); ok {
+		t.Fatal("a card that names no folder must match no key, not the first folder key")
+	}
+	if _, _, ok := s.folderMovedToSlot(8, "Rush favorites", tag); ok {
+		t.Fatal("the card's own key is not a key the folder moved to")
+	}
+}

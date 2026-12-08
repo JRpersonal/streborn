@@ -3,6 +3,7 @@
 
 import { GetQueue, Next, Pause, Prev, readBoxBalance, Resume, SeekTrack, SpotifyPlayMode, Stop, TrackPosition } from '../../api.js';
 import { buttonRepeatMode, mergePlayModeAnswer, playModeUnsupported, spotifyPlayModesShown } from '../../spotifyplaymode.js';
+import { loneRepeatMode, loneRepeatShown } from '../../playmodeinuse.js';
 import { balanceSourceBox, inStereoPair, stereoPairsOf } from '../../groups.js';
 import { t } from '../../i18n/index.js';
 import { nowKeyTag, nowKeyTitle } from '../../presetrows.js';
@@ -189,28 +190,41 @@ export async function spotifyPlayModeAction(kind) {
   renderQueueControls();
 }
 
+// loneRepeatOn says whether the queue row offers repeat for a single library
+// track that plays on its own (#2376, playmodeinuse.js).
+export function loneRepeatOn() {
+  const q = state.queue;
+  if (!q || q.active) return false;
+  const loc = state.nowLocation || '';
+  return loneRepeatShown(q, loc, decodeProxyUrl(loc));
+}
+
 // renderQueueControls shows/hides the queue transport controls and reflects the
 // shuffle/repeat/position state. Purely DOM-driven from state.queue, and from
 // state.spotifyPlayModes while a Spotify playlist plays: then only the shuffle
 // and repeat buttons show (Spotify skips with the track buttons beside Play).
+// A single library track gets the repeat button alone, with off and
+// Repeat-one: its agent plays it again at its end (#2376).
 export function renderQueueControls() {
   const wrap = $('queueControls');
   if (!wrap) return;
   const q = state.queue;
   const active = !!(q && q.active);
   const spotify = !active && spotifyPlayModesOn();
-  wrap.classList.toggle('hidden', !active && !spotify);
+  const lone = !active && !spotify && loneRepeatOn();
+  wrap.classList.toggle('hidden', !active && !spotify && !lone);
   for (const id of ['queuePrevBtn', 'queueNextBtn', 'queuePos']) {
     const el = $(id);
-    if (el) el.classList.toggle('hidden', spotify);
+    if (el) el.classList.toggle('hidden', spotify || lone);
   }
-  if (!active && !spotify) return;
-  const pm = spotify ? state.spotifyPlayModes : null;
   const shuffleBtn = $('queueShuffleBtn');
-  if (shuffleBtn) shuffleBtn.classList.toggle('active', spotify ? !!pm.shuffle : !!q.shuffle);
+  if (shuffleBtn) shuffleBtn.classList.toggle('hidden', lone);
+  if (!active && !spotify && !lone) return;
+  const pm = spotify ? state.spotifyPlayModes : null;
+  if (shuffleBtn && !lone) shuffleBtn.classList.toggle('active', spotify ? !!pm.shuffle : !!q.shuffle);
   const repeatBtn = $('queueRepeatBtn');
   if (repeatBtn) {
-    const mode = spotify ? buttonRepeatMode(pm.repeat) : (q.repeat || 'off');
+    const mode = spotify ? buttonRepeatMode(pm.repeat) : lone ? loneRepeatMode(q.repeat) : (q.repeat || 'off');
     repeatBtn.classList.toggle('active', mode !== 'off');
     // "Repeat one" gets a small superscript 1 so the two repeat modes are
     // distinguishable at a glance.

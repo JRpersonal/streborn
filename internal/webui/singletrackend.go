@@ -148,6 +148,9 @@ func (s *Server) retrySingleTrackStart(tr singleTrack, gen uint64, playStart tim
 }
 
 func (s *Server) watchSingleTrackEnd(tr singleTrack, gen uint64) {
+	// gen moves with every replay and start retry; the record is marked under
+	// the generation the watch ended on.
+	defer func() { s.noteFileWatchEnded(gen) }()
 	for {
 		ended, cur := s.watchOneSingleTrackPlay(tr, gen)
 		if !ended {

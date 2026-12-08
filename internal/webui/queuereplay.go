@@ -365,8 +365,10 @@ func slotStillHoldsFolder(p presets.Preset, found bool, cardName, tag string) bo
 
 // replaySlotFolderCard replays a key-started folder card by recalling the key,
 // the same path as pressing it (shuffle as the key was saved). When the key no
-// longer holds that folder it answers 404, which keeps the app's older
-// fallback (the card's own first track) rather than playing a different key.
+// longer holds that folder but another key does, that key is recalled: the
+// folder was moved or saved again elsewhere (folderMovedToSlot). When no key
+// holds it, it answers 404, which keeps the app's older fallback (the card's
+// own first track) rather than playing a different folder.
 func (s *Server) replaySlotFolderCard(w http.ResponseWriter, r *http.Request, slot int, cardName, tag string) {
 	var p presets.Preset
 	found := false
@@ -374,9 +376,14 @@ func (s *Server) replaySlotFolderCard(w http.ResponseWriter, r *http.Request, sl
 		p, found = s.presets.Get(slot)
 	}
 	if !slotStillHoldsFolder(p, found, cardName, tag) {
-		s.logger.Info("folder card replay: the key no longer holds this folder", "slot", slot, "card", cardName, "keyHolds", p.Name)
-		http.Error(w, "the key no longer holds this folder", http.StatusNotFound)
-		return
+		moved, mp, ok := s.folderMovedToSlot(slot, cardName, tag)
+		if !ok {
+			s.logger.Info("folder card replay: the key no longer holds this folder", "slot", slot, "card", cardName, "keyHolds", p.Name)
+			http.Error(w, "the key no longer holds this folder", http.StatusNotFound)
+			return
+		}
+		s.logger.Info("folder card replay: the folder is on another key now", "slot", slot, "card", cardName, "nowOn", moved)
+		slot, p = moved, mp
 	}
 	s.logger.Info("folder card replay: recalling the key the folder was played from", "slot", slot, "name", p.Name)
 	res, ref := s.playSlot(r.Context(), slot)
@@ -387,6 +394,33 @@ func (s *Server) replaySlotFolderCard(w http.ResponseWriter, r *http.Request, sl
 	body := res.body()
 	body["tracks"] = len(p.Items)
 	writeJSON(w, http.StatusOK, body)
+}
+
+// folderMovedToSlot finds the key that holds the folder of a key-started card
+// whose own key now holds something else: the lowest key other than slot that
+// slotStillHoldsFolder accepts. A card that names no folder (no tag, no name)
+// matches nothing, since every folder key would pass for it.
+//
+// Found in a field bundle (#2269, 2026-12-08): "Rush favorites" was played
+// from key 2, key 2 was then given a station and the playlist saved on key 8.
+// Its Recently-played card answered 404, and the app's fallback played the
+// playlist's first song alone under the playlist's name, which the sticky
+// Repeat-one then looped: it read as the card honouring Repeat-one while the
+// key ignored it.
+func (s *Server) folderMovedToSlot(slot int, cardName, tag string) (int, presets.Preset, bool) {
+	if s.presets == nil || (tag == "" && strings.TrimSpace(cardName) == "") {
+		return 0, presets.Preset{}, false
+	}
+	best, bestP := 0, presets.Preset{}
+	for _, p := range s.presets.All() {
+		if p.Slot == slot || p.Slot < 1 || !slotStillHoldsFolder(p, true, cardName, tag) {
+			continue
+		}
+		if best == 0 || p.Slot < best {
+			best, bestP = p.Slot, p
+		}
+	}
+	return best, bestP, best != 0
 }
 
 // mediaServerRegistered reports whether this UDN is one of the servers the user
