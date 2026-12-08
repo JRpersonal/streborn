@@ -31,7 +31,7 @@ import { keyButtonHTML } from '../shell2/keybtn.js';
 import { listStateNow, noSpeakersState } from '../shell2/state.js';
 import { loadingHTML } from '../shell2/library.js';
 import { keyHolds, keySavingVerdict, keyVerdict, startingVerdict, verdictFromPlayState } from '../shell2/feedback.js';
-import { claimPlay, onPlayClaim, ownsPlay, playLine, playLinesToDrop } from '../shell2/playclaim.js';
+import { claimPlay, onPlayClaim, ownsPlay, playLine, playLinesToDrop, speakerStopped, stoppedPlayLines } from '../shell2/playclaim.js';
 import { nowPlayingSig, waitForPlayState } from './library.js';
 import { groupCardsByDay } from './recentdays.js';
 // The preview's look of this view; every rule sits under html.ui2.
@@ -534,6 +534,9 @@ const cardStatus = new Map();
 // status, not an alert, unless it is an error.
 function setCardStatus(c, st) {
   cardErrors.delete(c.cardKey);
+  // A "Playing on" line remembers when it was set, so a stop seen before it
+  // does not take it away (stoppedPlayLines).
+  if (st && st.kind === 'ok' && st.playHost && typeof st.okAt !== 'number') st = { ...st, okAt: Date.now() };
   if (st) cardStatus.set(c.cardKey, st); else cardStatus.delete(c.cardKey);
   const line = cardErrLine(c);
   if (!line) return;
@@ -553,13 +556,31 @@ onPlayClaim((host, owner) => {
   for (const cardKey of playLinesToDrop(cardStatus, host, keep)) setCardStatus({ cardKey }, null);
 });
 
+// stoppedSeen is when the current speaker was first seen stopped by a repaint
+// of the list, 0 while it plays.
+let stoppedSeen = { host: '', at: 0 };
+
 // dropOutdatedPlayLines keeps the "Playing" line on the card the speaker
 // plays: when the current speaker plays a card of the list (playing, the
 // card cardIsPlaying picked), a confirmed play line about that speaker on
 // any other card is dropped.
+//
+// A speaker that has stood stopped (or in standby) through the grace ends the
+// line too: the list repaints every 30 s, so a stop seen on one repaint takes
+// the line away on a later one, and a short stop while it switches does not.
 function dropOutdatedPlayLines(playing) {
   const host = state.currentBox ? state.currentBox.host : '';
-  if (!host || !playing) return;
+  if (!host) return;
+  const now = Date.now();
+  if (speakerStopped({ playState: state.nowPlayState, source: state.nowSource })) {
+    if (stoppedSeen.host !== host || !stoppedSeen.at) stoppedSeen = { host, at: now };
+  } else {
+    stoppedSeen = { host, at: 0 };
+  }
+  if (stoppedSeen.host === host) {
+    for (const cardKey of stoppedPlayLines(cardStatus, host, stoppedSeen.at, now)) cardStatus.delete(cardKey);
+  }
+  if (!playing) return;
   for (const [cardKey, st] of [...cardStatus]) {
     if (cardKey !== playing.cardKey && st && st.kind === 'ok' && st.playHost === host) cardStatus.delete(cardKey);
   }

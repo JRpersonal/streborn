@@ -3,7 +3,7 @@
 // station at once, and one station could be listed twice).
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { claimPlay, joinReview, onPlayClaim, ownsPlay, playLine, playLineOutdated, playLinesToDrop, resetPlayClaims, sameMusic, statusNowItem } from './playclaim.js';
+import { claimPlay, joinReview, onPlayClaim, ownsPlay, playLine, playLineOutdated, playLinesToDrop, PLAY_LINE_STOP_GRACE_MS, resetPlayClaims, sameMusic, speakerStopped, statusNowItem, stoppedPlayLines } from './playclaim.js';
 import { setLocale } from '../i18n/index.js';
 
 setLocale('en');
@@ -179,5 +179,38 @@ describe('join review', () => {
       .toEqual({ name: 'Jazz24', source: 'UPNP', location: 'http://127.0.0.1:8888/stream/2' });
     expect(statusNowItem('<nowPlaying source="STANDBY"><ContentItem source="STANDBY" /></nowPlaying>')).toEqual({ name: '', source: 'STANDBY', location: '' });
     expect(statusNowItem(null)).toEqual({ name: '', source: '', location: '' });
+  });
+});
+// #2269: Recently played kept "Playing on <speaker>" while the player said
+// stopped.
+describe('a play line ends with a stop that lasts', () => {
+  it('reads standby and a real stop as stopped, not a pause or an analogue input', () => {
+    expect(speakerStopped({ playState: 'STOP_STATE', source: 'UPNP' })).toBe(true);
+    expect(speakerStopped({ playState: '', source: 'STANDBY' })).toBe(true);
+    expect(speakerStopped({ playState: 'PAUSE_STATE', source: 'UPNP' })).toBe(false);
+    expect(speakerStopped({ playState: 'PLAY_STATE', source: 'UPNP' })).toBe(false);
+    expect(speakerStopped({ playState: 'STOP_STATE', source: 'AUX' })).toBe(false);
+    expect(speakerStopped(null)).toBe(false);
+  });
+
+  it('drops the line once the speaker stood stopped through the grace', () => {
+    const t0 = 1_000_000;
+    const statuses = new Map([
+      ['old', { ...playLine(ok(), '192.0.2.1', { name: 'Old' }), okAt: t0 - 60_000 }],
+      ['fresh', { ...playLine(ok(), '192.0.2.1', { name: 'Fresh' }), okAt: t0 + 1000 }],
+      ['busy', playLine({ kind: 'busy', text: 'Starting on Kitchen...' }, '192.0.2.1', { name: 'B' })],
+      ['other', { ...playLine(ok('Playing on Bath'), '192.0.2.2', { name: 'X' }), okAt: t0 - 60_000 }],
+    ]);
+    expect(stoppedPlayLines(statuses, '192.0.2.1', t0, t0 + PLAY_LINE_STOP_GRACE_MS - 1)).toEqual([]);
+    // A line set after the stop began is a play the status has not caught up
+    // with: it stays, and so does a line still starting or about another speaker.
+    expect(stoppedPlayLines(statuses, '192.0.2.1', t0, t0 + PLAY_LINE_STOP_GRACE_MS)).toEqual(['old']);
+    expect(stoppedPlayLines(statuses, '192.0.2.1', 0, t0 + 60_000)).toEqual([]);
+  });
+
+  it('is applied by the Recently played repaint', () => {
+    const src = readFileSync(new URL('../views/recent.js', import.meta.url), 'utf8');
+    expect(src).toContain('stoppedPlayLines(cardStatus, host, stoppedSeen.at, now)');
+    expect(src).toContain('speakerStopped({ playState: state.nowPlayState, source: state.nowSource })');
   });
 });
