@@ -776,8 +776,8 @@ speaker's now-playing documents (`source="BLUETOOTH"` with `<artist>`,
 artist or a title in the last such frame, STR draws its track screen with
 "Bluetooth" on top and the time in the corner when the clock is on. Without a
 song (nothing connected, an app that sends no titles), or with the track
-setting off, the clock setting alone decides: on is the input's name with the
-time large, off leaves the panel to BoseApp. AUX carries no song and only has
+setting off, the clock setting alone decides: on is the input's name large
+with the time small on top, off leaves the panel to BoseApp. AUX carries no song and only has
 those last two. The input screen stands still (no playing symbol, no
 scrolling), is redrawn on a song change and at the full minute, and ends on
 any source change. The song is taken from the bus frames STR receives anyway;

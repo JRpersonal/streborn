@@ -112,6 +112,10 @@ func specs() []faceSpec {
 		// The clock alone: digits and the colon only. 30.25 px puts the
 		// digits (capital height) on exactly 22 pixels.
 		{varName: "smoothClock", file: "Inter-Medium.ttf", size: 30.25, runes: []rune("0123456789:"), scroll: 2, gamma: 1},
+		// The name of the speaker's input (Bluetooth, AUX) on its screen,
+		// only the letters those names use. 24.75 px puts the capitals on
+		// exactly 18 pixels and "Bluetooth" just inside the panel's width.
+		{varName: "smoothInput", file: "Inter-Medium.ttf", size: 24.75, runes: []rune("ABUXehlotu"), scroll: 2, gamma: 1},
 		// The number inside the preset key the notices draw: digits only.
 		// 19.25 px puts them on exactly 14 pixels, the height the dot-matrix
 		// number had in its 26 px key, in the large face's SemiBold.

@@ -18,8 +18,9 @@ package webui
 //	                                              artist and title below, the
 //	                                              time in the corner with the
 //	                                              clock on (oled.ShowSourceTrack)
-//	clock on otherwise                            the input's name on top, the
-//	                                              time large (oled.ShowSourceClock)
+//	clock on otherwise                            the input's name large, the
+//	                                              time small on top
+//	                                              (oled.ShowSourceClock)
 //	anything else                                 the firmware's own screen
 //
 // The firmware's Bluetooth screen is not empty: with a phone that sends the
