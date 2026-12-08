@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileSource, srcBetween, srcOf } from '../test/source.js';
 import { navEntryFor } from './nav.js';
 import {
-  GO_SOURCE_LABEL_KEYS, folderFromCard, folderStack, goSourceLabelKey, goSourceTarget, keyFolder, sharedAlbum, splitCardFolder,
+  GO_SOURCE_LABEL_KEYS, GO_SOURCE_LIST_LABELS, RADIO_LISTS, folderFromCard, folderStack, goSourceLabelKey, goSourceListWords,
+  goSourceTarget, keyFolder, sharedAlbum, splitCardFolder,
 } from './gotosource.js';
 
 const dir = new URL('../i18n/bundles/', import.meta.url);
@@ -39,7 +40,24 @@ describe('goSourceTarget: the tab a source belongs to', () => {
     expect(view({ source: 'LOCAL_INTERNET_RADIO', location: `/station?data=${desc}` })).toBe('box');
     expect(view({ source: 'TUNEIN', location: '/v1/playback/station/s24896' })).toBe('box');
     expect(view({ source: 'LOCAL_INTERNET_RADIO', location: 'http://example.com/rock' })).toBe('box');
-    expect(view({ source: 'PANDORA', location: '' })).toBe('box');
+  });
+
+  it('sends Pandora to its own list in Radio (#2374)', () => {
+    // A bare "Radio" opened the page the user was already on: the press did
+    // nothing. The Pandora station list is somewhere real to go.
+    expect(goSourceTarget({ source: 'PANDORA', location: '167080689592705035' }))
+      .toEqual({ view: 'box', folder: null, list: 'pandora' });
+    expect(goSourceTarget({ source: 'pandora', location: '' }))
+      .toEqual({ view: 'box', folder: null, list: 'pandora' });
+    // Right after the app started a library file the speaker still names
+    // Pandora: no button until it catches up.
+    expect(goSourceTarget({ source: 'PANDORA', location: FILE, optimistic: true })).toBe(null);
+  });
+
+  it('has none for iHeartRadio, which no list in the app holds (#2374)', () => {
+    expect(view({ source: 'IHEART', location: '' })).toBe(null);
+    expect(view({ source: 'IHEART', location: 'http://example.com/live' })).toBe(null);
+    expect(Object.keys(RADIO_LISTS)).toEqual(['PANDORA']);
   });
 
   it('sends Spotify to Spotify, STR\'s own stream and the speaker\'s own Connect', () => {
@@ -68,7 +86,7 @@ describe('goSourceTarget: the tab a source belongs to', () => {
     // ends its queue only a few polls later, and never while that is paused.
     expect(view({ source: 'TUNEIN', location: '/v1/playback/station/s1', queue: queue() })).toBe('box');
     expect(view({ source: 'PANDORA', location: '', queue: queue() })).toBe('box');
-    expect(view({ source: 'IHEART', location: 'http://example.com/live', queue: queue() })).toBe('box');
+    expect(view({ source: 'IHEART', location: 'http://example.com/live', queue: queue() })).toBe(null);
     expect(goSourceTarget({ source: 'STORED_MUSIC', location: '1$4$12', queue: queue() }))
       .toEqual({ view: 'library', folder: null });
     expect(view({ source: 'DEEZER', location: 'deezer:track:1', queue: queue() })).toBe(null);
@@ -254,6 +272,15 @@ describe('the button\'s words', () => {
     expect(goSourceLabelKey('help')).toBe('');
   });
 
+  it('names a list in Radio by its service, and a tab by the tab', () => {
+    expect(goSourceListWords('pandora')).toBe('Pandora');
+    expect(goSourceListWords('')).toBe('');
+    expect(goSourceListWords(undefined)).toBe('');
+    expect(goSourceLabelKey('box', 'pandora')).toBe('ui2.player.goPandora');
+    expect(goSourceLabelKey('box', '')).toBe('ui2.player.goRadio');
+    expect(goSourceLabelKey('box', 'nope')).toBe('ui2.player.goRadio');
+  });
+
   for (const [code, b] of Object.entries(bundles)) {
     it(`${code}: keeps the tab's own name in the button's name, translated`, () => {
       for (const [v, key] of Object.entries(GO_SOURCE_LABEL_KEYS)) {
@@ -261,6 +288,18 @@ describe('the button\'s words', () => {
         expect(typeof b[key] === 'string' && b[key].trim(), `${code}: ${key}`).toBeTruthy();
         // What is seen (the tab's name) is part of what is heard.
         expect(b[key].toLowerCase(), `${code}: ${key}`).toContain(tab.toLowerCase());
+        if (code !== 'en') expect(b[key], `${code}: ${key} is still English`).not.toBe(bundles.en[key]);
+      }
+    });
+  }
+
+  for (const [code, b] of Object.entries(bundles)) {
+    it(`${code}: keeps the list's words in the button's name, and Radio's name too`, () => {
+      const radio = b[navEntryFor('box').labelKey];
+      for (const { words, key } of Object.values(GO_SOURCE_LIST_LABELS)) {
+        expect(typeof b[key] === 'string' && b[key].trim(), `${code}: ${key}`).toBeTruthy();
+        expect(b[key], `${code}: ${key}`).toContain(words);
+        expect(b[key].toLowerCase(), `${code}: ${key}`).toContain(radio.toLowerCase());
         if (code !== 'en') expect(b[key], `${code}: ${key} is still English`).not.toBe(bundles.en[key]);
       }
     });
@@ -293,6 +332,28 @@ describe('the button in the player', () => {
     expect(folder).toBeGreaterThan(0);
     expect(sw).toBeGreaterThan(folder);
     expect(fileSource('main.js')).toMatch(/mountShell2\(\{[\s\S]*?showLibraryFolder,/);
+  });
+
+  it('opens Radio on the list a target names, after the switch (#2374)', () => {
+    const wire = srcOf('wireGoSource');
+    const sw = wire.indexOf('deps.switchView(tgt.view)');
+    const list = wire.indexOf('deps.showRadioList(tgt.list)');
+    expect(list).toBeGreaterThan(sw);
+    const main = fileSource('main.js');
+    expect(main).toContain("showRadioList: (list) => list === 'pandora' && showPandoraList(),");
+    expect(main).toContain("radioListOffered: (list) => list === 'pandora' && pandoraListOffered(),");
+    // No button for a list Radio does not offer for this speaker.
+    expect(srcOf('goTargetNow')).toContain('!deps.radioListOffered(tgt.list)');
+    // Its words are the service's name.
+    expect(srcOf('paintGoSource')).toContain('goSourceListWords(tgt.list)');
+  });
+
+  it('opens the Pandora list once, and leaves one already open as it is', () => {
+    const show = srcOf('showPandoraList');
+    expect(show).toContain("state.searchLastMode === 'pandora' && state.searchListOpen");
+    expect(show).toContain('loadPandora()');
+    expect(show).toContain("b.classList.contains('hidden')");
+    expect(srcOf('pandoraListOffered')).toContain("!b.classList.contains('hidden')");
   });
 
   it('names itself by the tab and hides for an offline speaker', () => {

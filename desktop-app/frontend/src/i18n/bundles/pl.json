@@ -2890,6 +2890,7 @@
   "ui2.player.goRadio": "Pokaż w karcie Radio",
   "ui2.player.goLibrary": "Pokaż w karcie Biblioteka",
   "ui2.player.goSpotify": "Pokaż w karcie Serwisy muzyczne",
+  "ui2.player.goPandora": "Pokaż listę Pandora w karcie Radio",
   "ui2.slider.wheelHint": "Przewiń lub przesuń palcami nad suwakiem, aby go zmienić",
   "presets.keyCopySame": "{{target}}: {{keys}} już takie same; przyciski na głośniku ustawiono ponownie.",
   "ui2.speakers.keyEditor.title": "Przypisz przyciski głośnika {{name}}",

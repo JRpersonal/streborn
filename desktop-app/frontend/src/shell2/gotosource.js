@@ -28,8 +28,14 @@ const NO_TAB = /^(BLUETOOTH|AUX|LOCAL|PRODUCT|HDMI|TV|OPTICAL|AIRPLAY.*|NOTIFICA
 // A speaker asleep or between sources plays nothing a tab could hold, whatever
 // queue the agent still reports.
 const NOTHING = new Set(['STANDBY', 'INVALID_SOURCE']);
-// The speaker's names for a station. Pandora and iHeartRadio sit in Radio too.
-const RADIO_SOURCES = new Set(['TUNEIN', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'RADIOPLAYER', 'PANDORA', 'IHEART']);
+// The speaker's names for a station.
+const RADIO_SOURCES = new Set(['TUNEIN', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'RADIOPLAYER']);
+// The speaker's own music services that Radio holds a list of: the button
+// opens Radio on that list (Pandora's station list, views/music/pandora.js).
+// A bare "Radio" on these opened the page the user was already on, and with no
+// list open the press did nothing visible (discussion #2374). iHeartRadio has
+// no list anywhere in the app, so it gets no button rather than a dead one.
+export const RADIO_LISTS = Object.freeze({ PANDORA: 'pandora' });
 // The speaker's own music-library sources (a media server it browses itself).
 const LIBRARY_SOURCES = new Set(['STORED_MUSIC', 'STORED_MUSIC_MEDIA_SERVER', 'STORED_MUSIC_MEDIA_RENDERER', 'LOCAL_MUSIC']);
 
@@ -116,7 +122,8 @@ export function sharedAlbum(items) {
 // goSourceTarget is where the button leads for what the speaker plays now:
 // { view, folder } with view one of 'box' (Radio), 'library', 'spotify', and
 // folder the Library folder to open ({ card } or { udn, id }, with a title for
-// the trail) when it is known; null when no tab holds the source.
+// the trail) when it is known; null when no tab holds the source. A service of
+// the speaker's own that Radio lists adds list, the list to open ('pandora').
 //
 //   source           the speaker's now-playing source (state.nowSource)
 //   location         its now-playing location
@@ -169,12 +176,31 @@ export function goSourceTarget({
   // A station by the speaker's own word. Right after the app started a library
   // file the source still names what played before, while the location is
   // already the file's address: no button until the speaker catches up.
-  if (RADIO_SOURCES.has(src) && !(optimistic && http)) return { view: 'box', folder: null };
+  if (!(optimistic && http)) {
+    if (RADIO_SOURCES.has(src)) return { view: 'box', folder: null };
+    if (RADIO_LISTS[src]) return { view: 'box', folder: null, list: RADIO_LISTS[src] };
+  }
   if (LIBRARY_SOURCES.has(src)) return { view: 'library', folder: null };
   return null;
 }
 
-// goSourceLabelKey is the i18n key of the button's name for a target view.
-export function goSourceLabelKey(view) {
+// The button for a list in Radio: the service's own name as its words (a
+// brand, the same in every language) and a name that says where it leads.
+export const GO_SOURCE_LIST_LABELS = Object.freeze({
+  pandora: Object.freeze({ words: 'Pandora', key: 'ui2.player.goPandora' }),
+});
+
+// goSourceLabelKey is the i18n key of the button's name for a target view, or
+// for the list in it the target opens.
+export function goSourceLabelKey(view, list = '') {
+  const l = list ? GO_SOURCE_LIST_LABELS[list] : null;
+  if (l) return l.key;
   return GO_SOURCE_LABEL_KEYS[view] || '';
+}
+
+// goSourceListWords is the button's visible words for a list in Radio, or ''
+// when the target is a tab (the tab's own name is shown then).
+export function goSourceListWords(list) {
+  const l = list ? GO_SOURCE_LIST_LABELS[list] : null;
+  return l ? l.words : '';
 }

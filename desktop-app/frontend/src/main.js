@@ -349,6 +349,7 @@ import {
   onFavRemovalsApplied,
   openPandoraPick,
   openPick,
+  pandoraListOffered,
   playStation,
   pollFavRemovalsOnCurrentBox,
   presetMoveOffer,
@@ -363,6 +364,7 @@ import {
   renderTrackProgress,
   saveCurrentToSlot,
   saveSpotifyToSlot,
+  showPandoraList,
   showSlotPicker,
   syncFavRemovals,
   syncKeyActions,
@@ -1467,6 +1469,10 @@ function safeMountShell2() {
       // ...and after a speaker switch the Library follows the new speaker's
       // folder, only while it still shows the one the button opened.
       libraryOnPlayerFolder,
+      // Its "Pandora" opens Radio on the Pandora list, and shows only while
+      // Radio offers that list for the speaker (#2374).
+      showRadioList: (list) => list === 'pandora' && showPandoraList(),
+      radioListOffered: (list) => list === 'pandora' && pandoraListOffered(),
       pickBox: pickBoxFromShell,
       boxNeedsUpdate,
       boxCannotReachInternet,

@@ -2890,6 +2890,7 @@
   "ui2.player.goRadio": "عرض في تبويب راديو",
   "ui2.player.goLibrary": "عرض في تبويب المكتبة",
   "ui2.player.goSpotify": "عرض في تبويب خدمات الموسيقى",
+  "ui2.player.goPandora": "عرض قائمة Pandora في تبويب راديو",
   "ui2.slider.wheelHint": "مرّر أو اسحب فوق شريط التمرير لتغييره",
   "presets.keyCopySame": "{{target}}: {{keys}} مطابق بالفعل هناك، وأُعيد ضبط أزراره على السمّاعة.",
   "ui2.speakers.keyEditor.title": "تعيين أزرار {{name}}",

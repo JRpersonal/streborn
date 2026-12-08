@@ -9,6 +9,7 @@ import { t } from '../../i18n/index.js';
 import { nowKeyTag, nowKeyTitle } from '../../presetrows.js';
 import { localIsAuxSocket } from '../../sourceinputs.js';
 import { spotifySongText } from '../../spotifynowplaying.js';
+import { boxSongText } from '../../boxsong.js';
 import { refusalFor, refusalHTML } from '../../spotifyrefused.js';
 import { installRefusalSupport } from '../../spotifyrefusedsupport.js';
 import { state } from '../../state.js';
@@ -258,6 +259,7 @@ export function resetNowPlaying() {
   state.spotifyNow = null;
   state.spotifyRecall = null;
   state.spotifyPlayModes = null;
+  state.nowBoxSong = null;
   state.spotifyNowGen = (state.spotifyNowGen || 0) + 1;
   state.optimisticUntil = 0;
   state.lastStatusHTML = '';
@@ -336,6 +338,13 @@ export function renderNowPlayingBar() {
   if (song) {
     const spotifyCtx = snap ? snap.context : '';
     displayName = name ? `${t(spotifyContextLabelKey(spotifyCtx || spotifyURIFromContainer(loc)))}: "${name}" · ${song}` : song;
+  } else if (state.nowBoxSong && !optimistic) {
+    // The speaker's own Pandora client names the song in its own answer,
+    // under the station ("Shuffle"), the way the phone remote shows it
+    // (discussion #2374, boxsong.js). Not during the app's own play the
+    // speaker has not confirmed yet: the song is the one it replaces.
+    const boxSong = boxSongText(state.nowBoxSong);
+    displayName = name ? `${t('status.stationLabel')}: "${name}" · ${boxSong}` : boxSong;
   } else if (proxiedRadioPlaying(loc) && state.nowTitle) {
     // The same predicate as the title poller above, and it has to be the same
     // one: fixing only the poll would fetch a title that this line then refused

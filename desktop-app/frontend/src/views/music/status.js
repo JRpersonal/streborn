@@ -5,6 +5,7 @@
 import { SpotifyNowPlaying, Status } from '../../api.js';
 import { t } from '../../i18n/index.js';
 import { sourceAccountFrom } from '../../nowsourceaccount.js';
+import { boxSongFromStatus } from '../../boxsong.js';
 import { acceptSpotifyReply, recallSettled, snapshotFromReply } from '../../spotifynowplaying.js';
 import { playModesFromReply } from '../../spotifyplaymode.js';
 import { refusalFromReply } from '../../spotifyrefused.js';
@@ -160,6 +161,9 @@ export async function refreshStatus() {
         };
       }
     }
+    // The speaker's own Pandora client names the song in the same answer too,
+    // while the station name stays "Shuffle" (discussion #2374, boxsong.js).
+    state.nowBoxSong = boxSongFromStatus(xml, src);
 
     // Piggy-back an SSH status check on the polling we are doing
     // anyway. Toggle the global banner so the user sees it on every
@@ -247,7 +251,9 @@ export async function refreshStatus() {
     const gridChanged = state.nowPlayState !== ps || state.nowLocation !== newLoc;
     // A different track means the progress must start over; anything else keeps
     // its reading so the bar does not stutter on an unrelated status change.
-    const trackKey = newLoc + '|' + newName;
+    // A service of the speaker's own (Pandora) keeps the station's name and
+    // location for every song: its song tells one track from the next.
+    const trackKey = newLoc + '|' + newName + (state.nowBoxSong && !optimistic ? '|' + state.nowBoxSong.track : '');
     if (trackKey !== trackPos.key) resetTrackProgress(trackKey);
     else if (isPlaying(ps) && trackPos.at === 0) {
       // Playing again with no reading yet (the same track resumed after a

@@ -137,12 +137,50 @@ func TestBoostUploadThroughputLogsEveryBranch(t *testing.T) {
 			t.Errorf("want the failed iwconfig and the iw success logged: %s", buf)
 		}
 		restore()
-		want := []string{"iwconfig wlan0 power off", "iw dev wlan0 set power_save off", "iw dev wlan0 set power_save on"}
+		want := []string{"iwconfig wlan0", "iwconfig wlan0 power off", "iw dev wlan0 get power_save", "iw dev wlan0 set power_save off", "iw dev wlan0 set power_save on"}
 		if strings.Join(*calls, "|") != strings.Join(want, "|") {
 			t.Errorf("tool calls %v, want %v", *calls, want)
 		}
 		if !strings.Contains(buf.String(), "power-save restored") {
 			t.Errorf("restore not logged: %s", buf)
+		}
+	})
+	t.Run("standby, power-save already off", func(t *testing.T) {
+		wirelessFixture(t, procWirelessWithWlan0, nil)
+		s, buf, calls := boostRig(t, "STANDBY", nil)
+		powerSaveCmd = func(name string, args ...string) ([]byte, error) {
+			*calls = append(*calls, name+" "+strings.Join(args, " "))
+			if name == "iw" {
+				return []byte("Power save: off\n"), nil
+			}
+			return []byte("not found"), errors.New("exec: not found")
+		}
+		s.boostUploadThroughput("sidecar")()
+		want := []string{"iwconfig wlan0", "iwconfig wlan0 power off", "iw dev wlan0 get power_save"}
+		if strings.Join(*calls, "|") != strings.Join(want, "|") {
+			t.Errorf("a speaker running with power-save off must be left off: calls %v, want %v", *calls, want)
+		}
+		if !strings.Contains(buf.String(), "already off") {
+			t.Errorf("missing reason line: %s", buf)
+		}
+	})
+	t.Run("standby, power-save on is put back on", func(t *testing.T) {
+		wirelessFixture(t, procWirelessWithWlan0, nil)
+		s, buf, calls := boostRig(t, "STANDBY", nil)
+		powerSaveCmd = func(name string, args ...string) ([]byte, error) {
+			*calls = append(*calls, name+" "+strings.Join(args, " "))
+			if name == "iwconfig" && len(args) == 1 {
+				return []byte("wlan0     IEEE 802.11  ESSID:\"x\"\n          Power Management:on\n"), nil
+			}
+			return nil, nil
+		}
+		s.boostUploadThroughput("sidecar")()
+		want := []string{"iwconfig wlan0", "iwconfig wlan0 power off", "iwconfig wlan0 power on"}
+		if strings.Join(*calls, "|") != strings.Join(want, "|") {
+			t.Errorf("calls %v, want %v", *calls, want)
+		}
+		if !strings.Contains(buf.String(), "before=on") {
+			t.Errorf("the state read before the toggle must be logged: %s", buf)
 		}
 	})
 	t.Run("standby, no tool", func(t *testing.T) {
@@ -189,4 +227,19 @@ func TestWirelessIfacePrefersTheStationInterface(t *testing.T) {
 			t.Errorf("wirelessIface() = %q, want wlan0", iface)
 		}
 	})
+}
+
+func TestParsePowerSave(t *testing.T) {
+	for out, want := range map[string]string{
+		"Power save: on\n":                           "on",
+		"Power save: off\n":                          "off",
+		"wlan0  IEEE 802.11\n  Power Management:off": "off",
+		"wlan0  IEEE 802.11\n  Power Management:on":  "on",
+		"command failed: Operation not supported":    "",
+		"": "",
+	} {
+		if got := parsePowerSave(out); got != want {
+			t.Errorf("parsePowerSave(%q) = %q, want %q", out, got, want)
+		}
+	}
 }

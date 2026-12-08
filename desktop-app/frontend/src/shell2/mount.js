@@ -26,7 +26,7 @@ import { t } from '../i18n/index.js';
 import { groupMembersOf, lastZoneRound, onZoneLive, stereoPairsOf } from '../groups.js';
 import { shellMarkup } from './markup.js';
 import { navEntryFor, navStep } from './nav.js';
-import { goSourceLabelKey, goSourceTarget } from './gotosource.js';
+import { goSourceLabelKey, goSourceListWords, goSourceTarget } from './gotosource.js';
 import { openMusicService } from '../views/musicservices.js';
 import { wirePopover } from './popover.js';
 import { refreshSleepMore, wireSleepMore } from './sleepmore.js';
@@ -473,6 +473,9 @@ function wireGoSource(frame) {
     // Spotify lives on its own tab of Music services.
     if (tgt.view === 'spotify') openMusicService('spotify');
     if (typeof deps.switchView === 'function') deps.switchView(tgt.view);
+    // A service of the speaker's own that Radio lists (Pandora): Radio opens
+    // on that list, also when Radio is already on screen (#2374).
+    if (tgt.list && typeof deps.showRadioList === 'function') deps.showRadioList(tgt.list);
   });
   // What plays already when the shell comes up, before the next status poll
   // draws the line again.
@@ -498,8 +501,10 @@ function paintGoSource() {
   btn.hidden = !tgt;
   if (!tgt) return;
   const entry = navEntryFor(tgt.view);
-  const words = entry ? t(entry.labelKey) : '';
-  const name = t(goSourceLabelKey(tgt.view));
+  // A list in Radio is named by its service, the name the list's own button
+  // in Radio carries ("Pandora"); a tab by the tab's name.
+  const words = goSourceListWords(tgt.list) || (entry ? t(entry.labelKey) : '');
+  const name = t(goSourceLabelKey(tgt.view, tgt.list));
   const text = btn.querySelector('.ui2-go-source-text');
   if (text && text.textContent !== words) text.textContent = words;
   if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
@@ -512,7 +517,12 @@ function paintGoSource() {
 function goTargetNow() {
   const box = state.currentBox;
   if (!box || box.offline || !goSourceNow) return null;
-  return goSourceTarget({ ...goSourceNow, presets: state.presets });
+  const tgt = goSourceTarget({ ...goSourceNow, presets: state.presets });
+  // A list Radio does not offer for this speaker (no Pandora entry: a Bose
+  // original, or an agent without the station list) is nowhere to go: no
+  // button rather than one that opens Radio without it.
+  if (tgt && tgt.list && typeof deps.radioListOffered === 'function' && !deps.radioListOffered(tgt.list)) return null;
+  return tgt;
 }
 
 // noteSpeakerSwitch arms followPlayingFolder when another speaker is chosen
