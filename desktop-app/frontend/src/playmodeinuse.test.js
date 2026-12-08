@@ -79,4 +79,12 @@ describe('the wiring that uses it', () => {
     expect(srcOf('loneRepeatOn')).toContain('loneRepeatShown(q, loc, decodeProxyUrl(loc))');
     expect(srcContaining("$('queueRepeatBtn').onclick")).toContain('loneRepeatOn() ? nextLoneRepeat(cur)');
   });
+
+  it('the Library buttons follow every queue answer, after a press settled', () => {
+    expect(srcOf('libraryNowPlaying')).toContain('followPlayModeInUse()');
+    const follow = srcOf('followPlayModeInUse');
+    expect(follow).toContain('playModeInUse(state.queue)');
+    expect(follow).toContain('PLAY_MODE_PRESS_HOLD_MS');
+    expect(srcOf('pushQueueMode')).toContain('playModePressAt = Date.now()');
+  });
 });

@@ -52,6 +52,7 @@ import { libraryTrackRef, saveLibraryTrackPreset } from '../librarytrackref.js';
 import { withoutMacMetadata, speakerRefusingPushes } from '../libraryplayfail.js';
 import { parsePresetConflict } from '../presetmove.js';
 import { libraryRowStatus } from '../librarynow.js';
+import { playModeInUse } from '../playmodeinuse.js';
 import { folderStack, sharedAlbum, splitCardFolder } from '../shell2/gotosource.js';
 import { PLAY_ICON } from '../glyphs.js';
 
@@ -349,6 +350,40 @@ async function syncPlayModeFromBox() {
       renderLibrary();
     }
   } catch { /* box asleep or older agent: keep the local defaults */ }
+}
+
+// A press on the Library's shuffle or repeat is the newest word for a few
+// seconds: a queue answer read before the press reached the speaker describes
+// the mode before it, and must not flip the button back.
+const PLAY_MODE_PRESS_HOLD_MS = 4000;
+let playModePressAt = 0;
+
+// followPlayModeInUse keeps the shuffle and repeat buttons on the mode the
+// speaker uses now, as each queue answer says it (playModeInUse): a running
+// folder's own, otherwise the sticky one. The buttons used to be read once when
+// the Library opened, so after a key started a folder of many tracks (which
+// leaves a sticky Repeat-one out for its run, #2269) or a single track, they
+// showed something other than what played (#2269, #2376). An older agent's
+// idle answer does not say, and the buttons keep what they showed.
+function followPlayModeInUse() {
+  if (Date.now() - playModePressAt < PLAY_MODE_PRESS_HOLD_MS) return;
+  const m = playModeInUse(state.queue);
+  if (!m || (m.shuffle === libState.shuffle && m.repeat === libState.repeat)) return;
+  libState.shuffle = m.shuffle;
+  libState.repeat = m.repeat;
+  paintPlayModeButtons();
+}
+
+// paintPlayModeButtons brings the drawn shuffle and repeat buttons of both
+// layouts to libState in place, without drawing the folder again.
+function paintPlayModeButtons() {
+  for (const b of document.querySelectorAll('.lib2-shuffle')) b.setAttribute('aria-pressed', libState.shuffle ? 'true' : 'false');
+  for (const b of document.querySelectorAll('.lib2-repeat')) setRepeatButton(b, libState.repeat);
+  for (const b of document.querySelectorAll('.lib-queue-shuffle')) b.classList.toggle('active', libState.shuffle);
+  for (const b of document.querySelectorAll('.lib-queue-repeat')) {
+    b.classList.toggle('active', libState.repeat !== 'off');
+    b.innerHTML = `&#128257; ${escapeHtml(t('controls.repeat'))}${libState.repeat === 'one' ? ' ¹' : ''}`;
+  }
 }
 
 // opts.autoOpen (default true) opens the remembered server, or the only one,
@@ -928,6 +963,7 @@ function rowStatusFor(key) {
 // click on a row, so it stayed on that row while a folder played on, and was
 // gone once the Library was drawn again (#1874).
 export function libraryNowPlaying(urls) {
+  followPlayModeInUse();
   const next = Array.isArray(urls) ? urls.filter(Boolean) : [];
   if (next.length === libNowURLs.length && next.every((u, i) => u === libNowURLs[i])) return;
   const touched = new Set([...libNowURLs, ...next].map((u) => `u:${u}`));
@@ -1846,6 +1882,7 @@ function wireWholeSearch(el) {
 // (best-effort), so it sticks for the hardware keys too, even when no folder
 // play follows.
 function pushQueueMode(path, body) {
+  playModePressAt = Date.now();
   const box = state.currentBox;
   if (!box || box.kind === 'stock') return;
   boxFetch(box, path, {
