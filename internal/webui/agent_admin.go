@@ -4,6 +4,7 @@ package webui
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -1999,17 +2000,35 @@ func (s *Server) boostUploadThroughput(endpoint string) (restore func()) {
 		return restore
 	}
 	type tool struct {
-		name    string
-		off, on []string
+		name         string
+		get, off, on []string
 	}
 	tools := []tool{
-		{"iwconfig", []string{iface, "power", "off"}, []string{iface, "power", "on"}},
-		{"iw", []string{"dev", iface, "set", "power_save", "off"}, []string{"dev", iface, "set", "power_save", "on"}},
+		{"iwconfig", []string{iface}, []string{iface, "power", "off"}, []string{iface, "power", "on"}},
+		{"iw", []string{"dev", iface, "get", "power_save"}, []string{"dev", iface, "set", "power_save", "off"}, []string{"dev", iface, "set", "power_save", "on"}},
 	}
 	for _, t := range tools {
+		// Read the state first. The restore used to switch power-save ON
+		// whatever it had been, so a speaker whose firmware ran with it off
+		// kept it on until its next reboot. Live 2026-12-07 (a reader's
+		// SoundTouch 20, mail "Testing STR 1.13.0"): right after an engine
+		// upload from standby the speaker lost the radio stream over and over
+		// (no bytes for 15 s, name lookups timing out) while a wired speaker
+		// in the same house played the same station without a gap, and only a
+		// restart ended it. Whether power-save caused that is not proven; a
+		// restore that puts back a state it never read is wrong either way.
+		before := ""
+		if out, err := powerSaveCmd(t.name, t.get...); err == nil {
+			before = parsePowerSave(string(out))
+		}
+		if before == "off" {
+			s.logger.Info("upload: wireless power-save is already off, nothing to boost or restore",
+				"endpoint", endpoint, "tool", t.name, "iface", iface, "source", src)
+			return restore
+		}
 		if out, err := powerSaveCmd(t.name, t.off...); err == nil {
 			s.logger.Info("upload: wireless power-save off for the transfer (idle throttles it ~17x)",
-				"endpoint", endpoint, "tool", t.name, "iface", iface, "source", src)
+				"endpoint", endpoint, "tool", t.name, "iface", iface, "source", src, "before", cmp.Or(before, "unknown"))
 			tt := t
 			return func() {
 				if out, err := powerSaveCmd(tt.name, tt.on...); err != nil {
@@ -2027,6 +2046,27 @@ func (s *Server) boostUploadThroughput(endpoint string) (restore func()) {
 	s.logger.Info("upload: no wireless power-save toggle in this firmware, transferring at the throttled rate",
 		"endpoint", endpoint, "iface", iface, "source", src)
 	return restore
+}
+
+// parsePowerSave reads the power-save state from the output of `iw dev X get
+// power_save` ("Power save: on") or `iwconfig X` ("Power Management:off"):
+// "on", "off", or "" when the output names neither.
+func parsePowerSave(out string) string {
+	lower := strings.ToLower(out)
+	for _, key := range []string{"power save:", "power management:"} {
+		i := strings.Index(lower, key)
+		if i < 0 {
+			continue
+		}
+		rest := strings.TrimSpace(lower[i+len(key):])
+		switch {
+		case strings.HasPrefix(rest, "on"):
+			return "on"
+		case strings.HasPrefix(rest, "off"):
+			return "off"
+		}
+	}
+	return ""
 }
 
 // powerSaveCmd runs one power-save tool. A seam so the boost's branches can
