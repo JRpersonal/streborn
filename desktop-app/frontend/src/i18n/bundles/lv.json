@@ -2890,6 +2890,7 @@
   "ui2.player.goRadio": "Rādīt cilnē Radio",
   "ui2.player.goLibrary": "Rādīt cilnē Bibliotēka",
   "ui2.player.goSpotify": "Rādīt cilnē Mūzikas pakalpojumi",
+  "ui2.player.goPandora": "Rādīt Pandora sarakstu cilnē Radio",
   "ui2.slider.wheelHint": "Ritiniet vai velciet virs slīdņa, lai to mainītu",
   "presets.keyCopySame": "{{target}}: {{keys}} tur jau tāda pati, skaļruņa pogas iestatītas no jauna.",
   "ui2.speakers.keyEditor.title": "Piešķirt skaļruņa {{name}} pogas",

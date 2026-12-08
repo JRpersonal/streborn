@@ -2890,6 +2890,7 @@
   "ui2.player.goRadio": "Mostra in Radio",
   "ui2.player.goLibrary": "Mostra in Libreria",
   "ui2.player.goSpotify": "Mostra nella scheda Servizi musicali",
+  "ui2.player.goPandora": "Mostra l'elenco Pandora in Radio",
   "ui2.slider.wheelHint": "Scorri o trascina sul cursore per modificarlo",
   "presets.keyCopySame": "{{target}}: {{keys}} già uguali su quell'altoparlante; i loro pulsanti sull'altoparlante sono stati riassegnati.",
   "ui2.speakers.keyEditor.title": "Assegna i tasti su {{name}}",

@@ -2890,6 +2890,7 @@
   "ui2.player.goRadio": "Radyo sekmesinde göster",
   "ui2.player.goLibrary": "Kitaplık sekmesinde göster",
   "ui2.player.goSpotify": "Müzik hizmetleri sekmesinde göster",
+  "ui2.player.goPandora": "Pandora listesini Radyo sekmesinde göster",
   "ui2.slider.wheelHint": "Değiştirmek için kaydırıcının üzerinde kaydırın veya parmağınızı kaydırın",
   "presets.keyCopySame": "{{target}}: {{keys}} orada zaten aynı; hoparlördeki tuşları yeniden ayarlandı.",
   "ui2.speakers.keyEditor.title": "{{name}} tuşlarını ata",

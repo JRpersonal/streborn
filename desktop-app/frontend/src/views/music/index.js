@@ -48,7 +48,7 @@ export {
   toggleFav,
   updateFavModeBtn,
 } from './favorites.js';
-export { openPandoraPick, updatePandoraModeBtn } from './pandora.js';
+export { openPandoraPick, pandoraListOffered, showPandoraList, updatePandoraModeBtn } from './pandora.js';
 export { openPick, putStationOnKey, showSlotPicker } from './picker.js';
 export { presetMoveOffer, saveCurrentToSlot, saveSpotifyToSlot } from './save.js';
 export { loadFavStore } from './favorites.js';
