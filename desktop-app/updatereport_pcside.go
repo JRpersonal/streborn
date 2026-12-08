@@ -125,7 +125,7 @@ func hasReachabilityAdvice(advice []string) bool {
 			firewallAdvice, notReachableAdvice, isolationAdvice, noNetworkAdvice,
 			noLocalRouteAdvice, answeredNotSTRAdvice, agentNotUpAdvice, agentNotUpNoRestartAdvice,
 			repairBoxRestartedAdvice, boxInSetupAdvice, offNetworkLead, otherNetworkLead,
-			stillRestartingAdvice,
+			stillRestartingAdvice, restartedNotBackAdvice,
 		} {
 			if strings.HasPrefix(p, k) {
 				return true

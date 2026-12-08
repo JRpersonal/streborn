@@ -192,6 +192,7 @@ func TestOnlyTheRestartParagraphsNameHoursWithoutPower(t *testing.T) {
 		"repairBoxRestartedAdvice":           repairBoxRestartedAdvice,
 		"restartingAfterUnlockAdvice":        restartingAfterUnlockAdvice,
 		"restartingAfterUnlockNoStickAdvice": restartingAfterUnlockNoStickAdvice,
+		"restartedNotBackAdvice":             restartedNotBackAdvice,
 	} {
 		if !strings.Contains(p, hoursSentence) {
 			t.Errorf("%s lost the hours sentence it carries after a known restart", name)

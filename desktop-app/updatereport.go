@@ -173,6 +173,7 @@ func adviceParagraphs() []string {
 		installWindowClosedNoStickAdvice,
 		controlUnresponsiveNoStickAdvice,
 		restartingAfterUnlockNoStickAdvice,
+		restartedNotBackAdvice,
 		alreadyInstalledNoStickAdvice,
 		firmwareFirstAdvice,
 		repairBoxRestartedAdvice,
@@ -314,6 +315,7 @@ func formatFailureReport(r failureReport) string {
 	advice = applyIsolationDiagnosis(advice, r)
 	advice = applyOffNetworkDiagnosis(advice, r)
 	advice = applyOtherNetworkDiagnosis(advice, r)
+	advice = applyRestartedNotBack(advice, r)
 	advice = applyPCSideDiagnosis(advice, r)
 	advice = applyRepeatedAttempts(advice, r)
 	if len(advice) > 0 {
@@ -461,6 +463,8 @@ var restartMarkers = []string{
 	"repair_ssh: restarting the speaker so the STR agent stopped for the install comes back",
 	"repair_ssh: speaker restarted during the install",
 	"stock URLs restored and the speaker restarted",
+	// install_str's own line for the same restore, worded the other way round
+	"restored stock URLs and restarted the speaker",
 	"restored stock boseurls and rebooted after a failed unlock",
 	"injection written and sys reboot sent",
 	"envswitch injection written, sys reboot sent",
@@ -651,6 +655,35 @@ func applyBoxInSetupDiagnosis(advice []string, r failureReport) []string {
 	out := []string{boxInSetupAdvice}
 	for _, p := range advice {
 		if strings.HasPrefix(p, firewallAdvice) || strings.HasPrefix(p, notReachableAdvice) {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// applyRestartedNotBack replaces the network verdicts when the speaker went
+// silent because STR restarted it and it never came back: the app's own log
+// has the restart (restartKnownAndNotBack), and before it the speaker answered
+// this PC, so the Wi-Fi, the firewall and client isolation all let it through
+// minutes earlier. A SoundTouch 300 owner was told to look for a guest network
+// and AP isolation on 2026-12-08: the unlock had talked to his speaker over
+// :17000, restored its settings and restarted it, and the third press of
+// Install, past the three-minute grace, found it still dark. A speaker in a
+// different subnet keeps that diagnosis, it is a real cause on its own, and so
+// does a speaker in its own setup.
+func applyRestartedNotBack(advice []string, r failureReport) []string {
+	if !strings.Contains(r.Phase, "not-reachable") || reachedThisSession(r) || !restartKnownAndNotBack(r) {
+		return advice
+	}
+	if speakerInOtherNetwork(r) || hasAdvice(advice, boxInSetupAdvice) {
+		return advice
+	}
+	out := []string{restartedNotBackAdvice}
+	for _, p := range advice {
+		if strings.HasPrefix(p, firewallAdvice) || strings.HasPrefix(p, notReachableAdvice) ||
+			strings.HasPrefix(p, isolationAdvice) || strings.HasPrefix(p, offNetworkLead) ||
+			strings.HasPrefix(p, restartedNotBackAdvice) {
 			continue
 		}
 		out = append(out, p)
