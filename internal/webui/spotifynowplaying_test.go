@@ -34,13 +34,26 @@ const nativeRadioNowPlaying = `<?xml version="1.0" encoding="UTF-8" ?>` +
 	`<track>1LIVE</track><artist></artist><stationName>1LIVE</stationName>` +
 	`<playStatus>PLAY_STATE</playStatus></nowPlaying>`
 
-// The three reads the page performs, kept in step with the page by this test.
+// shorty310's capture, 2026-12-08, from the diagnostic bundle on discussion
+// #2374 (ids replaced). SoundTouch 10, firmware 27.0.6, key 5 on Pandora's
+// "Shuffle". The speaker's own Pandora client names the song, the artist and
+// the album while <stationName> keeps the station.
+const nativePandoraNowPlaying = `<?xml version="1.0" encoding="UTF-8" ?>` +
+	`<nowPlaying deviceID="device-id-here" source="PANDORA" sourceAccount="account-id-here">` +
+	`<ContentItem source="PANDORA" location="station-id-here" sourceAccount="account-id-here" isPresetable="true">` +
+	`<itemName>Shuffle</itemName><containerArt>https://www.pandora.com/img/shuffle_art_500W_500H.png</containerArt></ContentItem>` +
+	`<track>I Have A Savior (Live)</track><artist>CeCe Winans</artist><album>Believe For It (Deluxe Edition)</album>` +
+	`<stationName>Shuffle</stationName><time total="558">214</time><rating>NONE</rating>` +
+	`<skipEnabled /><rateEnabled /><playStatus>PLAY_STATE</playStatus></nowPlaying>`
+
+// The reads the page performs, kept in step with the page by this test.
 // They live here rather than being imported because the page is a single HTML
 // file the agent serves; what matters is the SHAPE of the decision.
 var (
-	reSource = regexp.MustCompile(`source="([^"]+)"`)
-	reTrack  = regexp.MustCompile(`<track>([^<]*)</track>`)
-	reArtist = regexp.MustCompile(`<artist>([^<]*)</artist>`)
+	reSource  = regexp.MustCompile(`source="([^"]+)"`)
+	reTrack   = regexp.MustCompile(`<track>([^<]*)</track>`)
+	reArtist  = regexp.MustCompile(`<artist>([^<]*)</artist>`)
+	reStation = regexp.MustCompile(`<stationName>([^<]*)</stationName>`)
 )
 
 func songFromBox(xml string) string {
@@ -48,8 +61,9 @@ func songFromBox(xml string) string {
 	if m := reSource.FindStringSubmatch(xml); m != nil {
 		src = strings.ToUpper(m[1])
 	}
-	// Only the speaker's own Spotify receiver. Never in general.
-	if src != "SPOTIFY" {
+	// Only the speaker's own Spotify receiver and its own Pandora client.
+	// Never in general.
+	if src != "SPOTIFY" && src != "PANDORA" {
 		return ""
 	}
 	track := ""
@@ -57,6 +71,10 @@ func songFromBox(xml string) string {
 		track = m[1]
 	}
 	if track == "" {
+		return ""
+	}
+	if m := reStation.FindStringSubmatch(xml); src == "PANDORA" && m != nil &&
+		strings.EqualFold(strings.TrimSpace(m[1]), strings.TrimSpace(track)) {
 		return ""
 	}
 	if m := reArtist.FindStringSubmatch(xml); m != nil && m[1] != "" {
@@ -106,6 +124,29 @@ func TestThePhonePageReadsTheSongFromTheSpeakersOwnSpotifySource(t *testing.T) {
 	window := page[i:min(i+600, len(page))]
 	if !strings.Contains(window, "<track>") || !strings.Contains(window, "<artist>") {
 		t.Errorf("the Spotify branch no longer reads track and artist: %s", window[:min(300, len(window))])
+	}
+}
+
+// Pandora's "Shuffle" showed only "Shuffle" while the speaker named the song
+// all along (discussion #2374). A <track> that repeats the station is no song.
+func TestTheSpeakersOwnPandoraClientNamesTheSong(t *testing.T) {
+	if got, want := songFromBox(nativePandoraNowPlaying), "CeCe Winans · I Have A Savior (Live)"; got != want {
+		t.Errorf("song = %q, want %q", got, want)
+	}
+	repeat := strings.Replace(nativePandoraNowPlaying, "<track>I Have A Savior (Live)</track>", "<track>Shuffle</track>", 1)
+	if got := songFromBox(repeat); got != "" {
+		t.Errorf("song = %q, want nothing: a <track> that repeats the station is no song", got)
+	}
+}
+
+// And the page reads it for Pandora, with the same guard.
+func TestThePhonePageReadsTheSongFromTheSpeakersOwnPandoraClient(t *testing.T) {
+	page := readIndexHTML(t)
+	if !strings.Contains(page, "upSrc === 'SPOTIFY' || upSrc === 'PANDORA'") {
+		t.Fatal("the page no longer reads the song for the speaker's own Pandora client (#2374)")
+	}
+	if !strings.Contains(page, "const repeatsStation = upSrc === 'PANDORA'") {
+		t.Error("the Pandora branch lost its guard against a <track> that repeats the station")
 	}
 }
 
