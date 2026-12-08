@@ -4656,11 +4656,16 @@ async function refreshStatus() {
   // <itemName> holds the playlist. Only for SPOTIFY, never in general: on
   // radio <track> just repeats the station, which is the whole reason the song
   // has to come from the stream proxy (#593).
+  // The speaker's own Pandora client names the song the same way while
+  // <stationName> keeps the station ("Shuffle"), seen on a SoundTouch 10 on
+  // 27.0.6 (discussion #2374). A <track> that only repeats the station is no
+  // song there either.
   let song = '';
-  if (upSrc === 'SPOTIFY') {
+  if (upSrc === 'SPOTIFY' || upSrc === 'PANDORA') {
     const bt = decodeEntities((t.match(/<track>([^<]*)<\/track>/) || [])[1] || '');
     const ba = decodeEntities((t.match(/<artist>([^<]*)<\/artist>/) || [])[1] || '');
-    if (bt) song = ba ? ba + ' \u00b7 ' + bt : bt;
+    const repeatsStation = upSrc === 'PANDORA' && bt.trim().toLowerCase() === name.trim().toLowerCase();
+    if (bt && !repeatsStation) song = ba ? ba + ' \u00b7 ' + bt : bt;
   }
   // A Spotify key played through STR's own engine is a UPnP stream to the
   // speaker, and the speaker's answer names only the playlist, so the second

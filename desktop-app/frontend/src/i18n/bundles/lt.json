@@ -2890,6 +2890,7 @@
   "ui2.player.goRadio": "Rodyti skirtuke Radijas",
   "ui2.player.goLibrary": "Rodyti skirtuke Biblioteka",
   "ui2.player.goSpotify": "Rodyti skirtuke Muzikos paslaugos",
+  "ui2.player.goPandora": "Rodyti Pandora sąrašą skirtuke Radijas",
   "ui2.slider.wheelHint": "Slinkite arba braukite virš šliaužiklio, kad jį pakeistumėte",
   "presets.keyCopySame": "{{target}}: {{keys}} ten jau toks pat, garsiakalbio mygtukai nustatyti iš naujo.",
   "ui2.speakers.keyEditor.title": "Priskirti garsiakalbio {{name}} mygtukus",

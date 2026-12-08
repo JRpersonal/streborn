@@ -2890,6 +2890,7 @@
   "ui2.player.goRadio": "Show in Radio",
   "ui2.player.goLibrary": "Show in Library",
   "ui2.player.goSpotify": "Show in the Music services tab",
+  "ui2.player.goPandora": "Show the Pandora list in Radio",
   "ui2.slider.wheelHint": "Scroll or swipe over the slider to change it",
   "presets.keyCopySame": "{{target}}: {{keys}} already the same there; their buttons on the speaker were set again.",
   "ui2.speakers.keyEditor.title": "Assign keys on {{name}}",

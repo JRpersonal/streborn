@@ -10,7 +10,7 @@ import { pandoraFavFromRow } from '../../pandorafav.js';
 import { PLAY_ICON } from '../../glyphs.js';
 import { isFav, toggleFav } from './favorites.js';
 import { showSlotPicker } from './picker.js';
-import { listButtonClick, syncSearchModeButtons } from './search.js';
+import { clearSearchField, listButtonClick, syncSearchModeButtons } from './search.js';
 import { refreshStatus } from './status.js';
 
 // ---------- Pandora stations ----------
@@ -200,6 +200,35 @@ export function openPandoraPick(s) {
       showToast(t('preset.savedToKey', { n: keyNum(slot, t), name: s.name }));
     },
   });
+}
+
+// pandoraListOffered says whether Radio shows the Pandora entry for the
+// selected speaker, greyed or not: the button that leads there from the UI 2.0
+// player (shell2/gotosource.js) is shown only then (discussion #2374).
+export function pandoraListOffered() {
+  const b = $('pandoraModeBtn');
+  return !!b && !b.classList.contains('hidden');
+}
+
+// showPandoraList opens the Pandora station list in Radio, the way its own
+// button does, for the UI 2.0 player's "Pandora" button (discussion #2374). A
+// list already open stays as it is (a second press of the list's own button
+// would close it); either way the list's row is brought into view. Greyed
+// entry: its hint, as its own press says it.
+export function showPandoraList() {
+  const b = $('pandoraModeBtn');
+  if (!b || b.classList.contains('hidden')) return false;
+  if (b.classList.contains('is-unavailable')) {
+    showToast(t('pandora.unavailableHint'));
+    updatePandoraModeBtn(true);
+    return false;
+  }
+  if (!(state.searchLastMode === 'pandora' && state.searchListOpen)) {
+    if (state.currentBox) clearSearchField();
+    loadPandora();
+  }
+  if (typeof b.scrollIntoView === 'function') b.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  return true;
 }
 
 // mountPandora attaches the handlers that used to be wired at module scope in
