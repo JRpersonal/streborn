@@ -154,9 +154,10 @@ func TestInputClockStandsStill(t *testing.T) {
 	s2.clear("test")
 }
 
-// The input clock is the clock-alone screen without the playing symbol: the
-// label on top, the time large in the middle, nothing in the symbol's corner,
-// in the plain render and through the cache alike.
+// The input clock is the clock-alone screen turned round and without the
+// playing symbol: the time small on top, the input's name large in the
+// middle, nothing in the symbol's corner, in the plain render and through the
+// cache alike.
 func TestRenderInputClock(t *testing.T) {
 	at := time.Date(2026, 10, 13, 15, 42, 0, 0, time.Local)
 	playing := trackAnim{playing: true, frame: 3}
@@ -183,7 +184,8 @@ func TestRenderInputClock(t *testing.T) {
 		t.Error("input clock draws the playing symbol")
 	}
 	first, last, bad := litRows(buf)
-	if bad || first != trackTopY || last-plainAreaY() < smoothClock.capH || last >= Height {
+	// round digits overshoot the capital line by a pixel
+	if bad || first < trackTopY-1 || first > trackTopY || last-plainAreaY() < smoothInput.capH || last >= Height {
 		t.Errorf("input clock rows %d..%d bad=%v", first, last, bad)
 	}
 	var tc trackCache
@@ -192,6 +194,45 @@ func TestRenderInputClock(t *testing.T) {
 	tc.render(playing, 0, cached)
 	if string(cached) != string(buf) {
 		t.Error("cached input clock differs from the plain render")
+	}
+}
+
+// Every input name the speaker's inputs get is drawn whole in the large input
+// face and fits the panel, so none falls back to the smaller title face; the
+// time goes on the small top line and the name below it.
+func TestInputNameLargeTimeSmall(t *testing.T) {
+	at := time.Date(2026, 10, 13, 15, 42, 0, 0, time.Local)
+	for _, src := range []string{"BLUETOOTH", "AUX"} {
+		label, _ := SourceClockLabel(src)
+		if !drawsWhole(smoothInput, label) || textWidth(label, smoothInput) > blockBoxW {
+			t.Errorf("%s: %q does not fit the input face (%d px)", src, label, textWidth(label, smoothInput))
+		}
+		for _, h12 := range []bool{false, true} {
+			f := trackLayout(TrackText{Station: label, Clock: true, Hour12: h12, still: true}.sanitized(), at)
+			if len(f.lines) != 2 {
+				t.Fatalf("%s: %d lines, want the time and the name", src, len(f.lines))
+			}
+			want := "15:42"
+			if h12 {
+				want = "3:42 PM"
+			}
+			if top := f.lines[0]; top.s != want || top.f != smoothSmall {
+				t.Errorf("%s: top line %q in %p, want %q small", src, top.s, top.f, want)
+			}
+			if name := f.lines[1]; name.s != label || name.f != smoothInput || name.y <= f.lines[0].y {
+				t.Errorf("%s: name line %+v, want %q large below the time", src, name, label)
+			}
+		}
+	}
+	// a name the face cannot draw falls back to the title face
+	f := trackLayout(TrackText{Station: "Optical", Clock: true, still: true}.sanitized(), at)
+	if f.lines[1].f != smoothLarge {
+		t.Error("a name outside the input face did not fall back to the title face")
+	}
+	// STR's own stream without a title keeps the station small and the time large
+	f = trackLayout(TrackText{Station: "WDR 2", Clock: true}.sanitized(), at)
+	if f.lines[0].s != "WDR 2" || f.lines[1].f != smoothClock {
+		t.Error("the clock-alone screen of a stream changed")
 	}
 }
 

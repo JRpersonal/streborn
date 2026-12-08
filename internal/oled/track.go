@@ -22,9 +22,9 @@ package oled
 // to the station; without one (the user chose the clock alone), large in the
 // middle. Then it is redrawn at every full minute and stands still between.
 //
-// On the speaker's own inputs, Bluetooth and AUX, the same large clock can
-// stand in for the firmware's connection picture (ShowSourceClock), with the
-// input's name small on top. STR does not know whether music runs there, so
+// On the speaker's own inputs, Bluetooth and AUX, a clock screen can stand in
+// for the firmware's connection picture (ShowSourceClock), turned round: the
+// time small on top and the input's name large below (inputName). STR does not know whether music runs there, so
 // that screen has no playing symbol and is drawn only at the minute.
 //
 // The panel is shared. The splash, the update screen, the games and the
@@ -212,9 +212,9 @@ func TrackSupported() bool { return tracks.supported() }
 // ShowTrack puts t on the panel, or updates what is there. Returns at once.
 func ShowTrack(t TrackText) { tracks.show(t) }
 
-// ShowSourceClock puts the large clock on the panel while the speaker plays
-// one of its own inputs (SourceClockLabel), with t.Station as the input's
-// name on top. source is the firmware's name of that input: the call does
+// ShowSourceClock puts the input screen on the panel while the speaker plays
+// one of its own inputs (SourceClockLabel): t.Station, the input's name,
+// large, and the time small on top. source is the firmware's name of that input: the call does
 // nothing unless the speaker is still on it (SetTrackSource), so a late call
 // from before a switch never puts a stale screen up. Any source change ends
 // it. Returns at once.
@@ -976,7 +976,10 @@ const (
 func trackLayout(t TrackText, now time.Time) trackFrame {
 	f := trackFrame{ruleY: -1, noBars: t.still}
 	if t.Artist == "" && t.Title == "" {
-		if t.Clock {
+		switch {
+		case t.Clock && t.still && t.Station != "":
+			f.inputName(t, now)
+		case t.Clock:
 			f.plainHeader(t)
 			f.bigClock(t, now)
 		}
@@ -1121,6 +1124,40 @@ func (f *trackFrame) bigClock(t TrackText, now time.Time) {
 	if ampm != "" {
 		f.lines = append(f.lines, marqueeLine{s: ampm, f: smoothSmall, lvl: lvlTrackArtist, x0: 0, w: Width, y: y + h})
 	}
+}
+
+// inputName lays out the screen of one of the speaker's inputs (Bluetooth,
+// AUX) with nothing playing to name: the time small on the top line, where
+// the station sits on the track screen, and the input's name large below.
+// The input is what changed when somebody switched to it, so it is the part
+// to read from across the room (Jens, 2026-12-08: "AUX groß, die Uhr klein").
+// The name has its own large face (smoothInput); a name it cannot draw whole
+// or that does not fit the panel falls back to the title's face.
+func (f *trackFrame) inputName(t TrackText, now time.Time) {
+	hm, ampm := clockText(now, t.Hour12)
+	top := t
+	top.Station = hm
+	if ampm != "" {
+		top.Station = hm + " " + ampm
+	}
+	areaY := f.plainHeader(top)
+	face := smoothInput
+	if !drawsWhole(face, t.Station) || textWidth(t.Station, face) > blockBoxW {
+		face = smoothLarge
+	}
+	y := areaY + (Height-areaY-face.capH)/2
+	f.lines = append(f.lines, marqueeLine{s: t.Station, f: face, lvl: lvlTrackTitle, x0: blockBoxX, w: blockBoxW, y: y + face.capH})
+}
+
+// drawsWhole reports whether f has a glyph for every letter of s other than
+// spaces.
+func drawsWhole(f *smoothFont, s string) bool {
+	for _, r := range s {
+		if r != ' ' && !f.has(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // render draws the laid-out screen into buf at marquee step, with the
