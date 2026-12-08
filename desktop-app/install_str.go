@@ -571,6 +571,17 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 			"but its control software has stopped responding (no answer on the STR agent, the Bose port 8090, or SSH).") +
 			"\n\n" + advice
 		a.logger.Warn("install_str: preflight, box answers UPnP :8091 but not :22/:8090/:8888 (control stack wedged; advising power-cycle)", "host", host, "unlock", unlockOutcome)
+	} else if since, ok := knownUnlockReboot(host); ok {
+		// Our own restart after a failed unlock, longer ago than the grace,
+		// and the speaker has answered nothing since. It answered :17000
+		// before that restart, so the network let it through; the guest
+		// Wi-Fi and firewall advice below would send the owner after the
+		// wrong thing (SoundTouch 300, 2026-12-08).
+		res.Code = "not-back-after-restart"
+		res.Message = withFW("ST Reborn restarted this speaker "+since.Round(time.Minute).String()+" ago after an install attempt, and it has not answered on the network since.") +
+			"\n\n" + restartedNotBackAdvice
+		a.logger.Warn("install_str: preflight, speaker silent since our own post-unlock restart; not blaming the network",
+			"host", host, "since", since.Round(time.Second), "unlock", unlockOutcome)
 	} else {
 		res.Code = "not-reachable"
 		res.Message = withFW("The speaker is not reachable on the network (no answer on SSH port 22, the Bose port 8090, or the media port 8091 at "+host+").") +
@@ -1220,7 +1231,27 @@ var unlockReboots sync.Map // host -> time.Time
 // within about two to three minutes of a soft restart.
 const unlockRebootGrace = 3 * time.Minute
 
+// unlockRebootMemory is how long a restart after a failed unlock still
+// explains a speaker that answers nothing at all. Past the grace it is no
+// longer "still booting", but a speaker that has not come back since is
+// hanging in its start, not hidden by the network (knownUnlockReboot).
+const unlockRebootMemory = 2 * time.Hour
+
 func markUnlockReboot(host string) { unlockReboots.Store(host, time.Now()) }
+
+// knownUnlockReboot reports how long ago we restarted host after a failed
+// unlock, when that was within unlockRebootMemory.
+func knownUnlockReboot(host string) (time.Duration, bool) {
+	v, ok := unlockReboots.Load(host)
+	if !ok {
+		return 0, false
+	}
+	since := time.Since(v.(time.Time))
+	if since < 0 || since > unlockRebootMemory {
+		return 0, false
+	}
+	return since, true
+}
 
 // recentUnlockReboot reports how long ago we restarted host after a failed
 // unlock, when that was within unlockRebootGrace.

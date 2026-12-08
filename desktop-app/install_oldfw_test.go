@@ -65,6 +65,7 @@ func TestNoStickAdviceNeverNamesTheStick(t *testing.T) {
 		installWindowClosedNoStickAdvice,
 		controlUnresponsiveNoStickAdvice,
 		restartingAfterUnlockNoStickAdvice,
+		restartedNotBackAdvice,
 		alreadyInstalledNoStickAdvice,
 		firmwareFirstAdvice,
 	} {
@@ -96,6 +97,36 @@ func TestRecentUnlockReboot(t *testing.T) {
 		t.Fatal("a reboot older than the grace is still reported as recent")
 	}
 	unlockReboots.Delete(host)
+}
+
+// Past the grace the restart is no longer "still booting", but it is still
+// known for unlockRebootMemory: a speaker silent since then hangs in its start.
+func TestKnownUnlockRebootOutlastsTheGrace(t *testing.T) {
+	host := "192.0.2.78"
+	defer unlockReboots.Delete(host)
+	unlockReboots.Store(host, time.Now().Add(-unlockRebootGrace-time.Minute))
+	if _, ok := recentUnlockReboot(host); ok {
+		t.Fatal("past the grace, recentUnlockReboot must let go")
+	}
+	if _, ok := knownUnlockReboot(host); !ok {
+		t.Fatal("a restart four minutes ago must still be known")
+	}
+	unlockReboots.Store(host, time.Now().Add(-unlockRebootMemory-time.Minute))
+	if _, ok := knownUnlockReboot(host); ok {
+		t.Fatal("a restart older than unlockRebootMemory must be forgotten")
+	}
+}
+
+// The not-reachable branch asks knownUnlockReboot before it blames the
+// network, so a speaker STR restarted and that never came back is not sent
+// after its Wi-Fi and firewall (SoundTouch 300, 2026-12-08).
+func TestNotReachableAsksForOurOwnRestartFirst(t *testing.T) {
+	code := readInstallSrc(t)
+	known := strings.Index(code, "} else if since, ok := knownUnlockReboot(host); ok {")
+	notReach := strings.Index(code, `res.Code = "not-reachable"`)
+	if known < 0 || notReach < 0 || known > notReach {
+		t.Fatal("the known-restart branch must come right before the not-reachable one")
+	}
 }
 
 // The order inside the preflight is the fix, so it is asserted on the source:
