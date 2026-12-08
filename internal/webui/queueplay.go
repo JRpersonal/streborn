@@ -2550,6 +2550,14 @@ func (s *Server) queueSnapshotWithCard() queueSnapshot {
 		}
 		snap.SlotChecked = true
 	} else {
+		// With no queue running, the answer names the sticky play mode: the
+		// one the next folder start takes and a lone file's end watch obeys.
+		// The idle queue's own fields can say otherwise: a folder key drops a
+		// sticky Repeat-one for its own run (#2269), and an agent restart
+		// starts the queue at off, so a lone track that looped on Repeat-one
+		// was reported as repeat off (#2376).
+		sh, rep, _ := s.loadPlayMode()
+		snap.Shuffle, snap.Repeat, snap.ModeSticky = sh, rep.String(), true
 		snap.File = s.loneFileInfo()
 		snap.LastEnd = s.queueLastEndShown()
 		snap.USBRefused = s.usbDecodeRefusalShown()
