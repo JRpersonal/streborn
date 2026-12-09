@@ -21,6 +21,7 @@ import { $ } from '../../utils.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
 import { throttledSetVolume } from '../settings.js';
 import { showVolumeValue, stepNeedsFreshRead } from './volumestep.js';
+import { scheduleWakeVolumeRereads } from './wakevolume.js';
 
 // Volume slider in the music tab. Uses SetBoxVolume, debounced so a
 // drag does not fire a hundred API calls.
@@ -45,6 +46,10 @@ const pairVol = createPairVolume();
 // 60 from before standby, and one press of "-" sent 59). stepVolume reads the
 // level first when this is too old (volumestep.js).
 let musicVolSyncedAt = 0;
+// musicVolUserAt is when the user last sent a level with the slider, its +/-
+// buttons or the wheel (sendMusicVolume). The re-reads after a wake leave a
+// level the user set since alone (rereadMusicVolumeAfterWake).
+let musicVolUserAt = 0;
 // Per-speaker throttle: the shared throttledSetVolume holds one pending call,
 // and two halves fed through it in turn would lose one half's level.
 export const pairSetVolume = makePerHostThrottle(SetBoxVolume);
@@ -83,6 +88,7 @@ function renderVolumeScope(target = currentPairTarget()) {
 function sendMusicVolume(box, pct) {
   state.desiredVolume = pct;
   musicVolSyncedAt = Date.now();
+  musicVolUserAt = musicVolSyncedAt;
   const target = currentPairTarget();
   if (target) {
     const levels = pairLevelsFor(pairVol, target.key, target.halves.map(b => b.host), pct);
@@ -227,6 +233,19 @@ export async function syncMusicTabVolumeFromBox() {
       showVolumeValue(musicVolValEl, String(vol), t);
     }
   } catch {}
+}
+
+// rereadMusicVolumeAfterWake reads box's level again a few seconds after a
+// play switched it on, so the slider shows the level the agent put back (the
+// start volume, say) instead of the one from before standby (#2181,
+// wakevolume.js). A level the user set meanwhile is left alone.
+export function rereadMusicVolumeAfterWake(box) {
+  if (!box) return;
+  scheduleWakeVolumeRereads({
+    stillCurrent: () => sameBoxIdentity(state.currentBox, box),
+    touchedSince: (since) => musicVolUserAt >= since,
+    read: () => { syncMusicTabVolumeFromBox(); },
+  });
 }
 
 // loadMusicTabVolume fetches the current volume on a tab switch so

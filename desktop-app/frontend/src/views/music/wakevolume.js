@@ -36,3 +36,26 @@ export function appMustReapplyWakeVolume(version) {
   }
   return false;
 }
+
+// WAKE_VOLUME_REREAD_MS is when, after a play that switched a speaker on
+// returned, the slider reads the speaker's level again. The agent puts the
+// level back about two seconds after the play (the start volume, or the level
+// from before standby), and a speaker that brings its own level back over that
+// is set again within a few seconds more (newplaywake.go). Without these
+// reads the slider kept the level from before standby until the next volume
+// read came round, 5 to 10 s later (#2181).
+export const WAKE_VOLUME_REREAD_MS = [3000, 6000];
+
+// scheduleWakeVolumeRereads arms the reads of WAKE_VOLUME_REREAD_MS. Each one
+// is skipped when another speaker was selected meanwhile (stillCurrent) or the
+// user moved the slider since the play returned (touchedSince gets that
+// moment): their level is the one to show then.
+export function scheduleWakeVolumeRereads({ stillCurrent, touchedSince, read, schedule = setTimeout, now = Date.now }) {
+  const since = now();
+  for (const ms of WAKE_VOLUME_REREAD_MS) {
+    schedule(() => {
+      if (!stillCurrent() || touchedSince(since)) return;
+      read();
+    }, ms);
+  }
+}

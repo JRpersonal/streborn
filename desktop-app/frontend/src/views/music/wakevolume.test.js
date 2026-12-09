@@ -1,5 +1,59 @@
 import { describe, it, expect } from 'vitest';
-import { appMustReapplyWakeVolume } from './wakevolume.js';
+import { appMustReapplyWakeVolume, scheduleWakeVolumeRereads, WAKE_VOLUME_REREAD_MS } from './wakevolume.js';
+
+// A fake clock: schedule records the timers, run fires them in order.
+function fakeTimers() {
+  const timers = [];
+  return {
+    schedule: (fn, ms) => { timers.push({ fn, ms }); },
+    run: () => timers.sort((a, b) => a.ms - b.ms).forEach(t => t.fn()),
+    delays: () => timers.map(t => t.ms),
+  };
+}
+
+describe('scheduleWakeVolumeRereads', () => {
+  // #2181: after a preset switched an ST20 on, the slider showed the level
+  // from before standby for 5 to 10 s although the speaker already played at
+  // its start volume.
+  it('reads the level about 3 s and 6 s after the play', () => {
+    const clock = fakeTimers();
+    let reads = 0;
+    scheduleWakeVolumeRereads({
+      stillCurrent: () => true, touchedSince: () => false, read: () => { reads++; },
+      schedule: clock.schedule, now: () => 1000,
+    });
+    expect(clock.delays()).toEqual(WAKE_VOLUME_REREAD_MS);
+    expect(WAKE_VOLUME_REREAD_MS).toEqual([3000, 6000]);
+    clock.run();
+    expect(reads).toBe(2);
+  });
+
+  it('leaves a level the user set after the play alone', () => {
+    const clock = fakeTimers();
+    let reads = 0;
+    let touchedAt = 0;
+    scheduleWakeVolumeRereads({
+      stillCurrent: () => true,
+      touchedSince: (since) => touchedAt >= since,
+      read: () => { reads++; },
+      schedule: clock.schedule, now: () => 1000,
+    });
+    touchedAt = 2500; // the user moved the slider after the play returned
+    clock.run();
+    expect(reads).toBe(0);
+  });
+
+  it('does not read once another speaker is selected', () => {
+    const clock = fakeTimers();
+    let reads = 0;
+    scheduleWakeVolumeRereads({
+      stillCurrent: () => false, touchedSince: () => false, read: () => { reads++; },
+      schedule: clock.schedule, now: () => 1000,
+    });
+    clock.run();
+    expect(reads).toBe(0);
+  });
+});
 
 describe('appMustReapplyWakeVolume', () => {
   // #2181: a v1.13.0 ST20 with a start volume of 30 kept the 19 the app's

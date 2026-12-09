@@ -24,7 +24,7 @@ import { renderNowPlayingBar } from './nowplaying.js';
 import { BOX_LOOPBACK } from './presets.js';
 import { renderPresets } from './presettiles.js';
 import { refreshStatus } from './status.js';
-import { currentPairTarget, musicVolEl, musicVolValEl, pairSetVolume } from './volume.js';
+import { currentPairTarget, musicVolEl, musicVolValEl, pairSetVolume, rereadMusicVolumeAfterWake } from './volume.js';
 import { showVolumeValue } from './volumestep.js';
 import { appMustReapplyWakeVolume } from './wakevolume.js';
 
@@ -74,6 +74,15 @@ function reapplyDesiredVolume() {
   };
   setTimeout(apply, 250);
   setTimeout(apply, 1500);
+}
+
+// afterWakingPlay runs once a play on a speaker that was idle or in standby
+// returned: an older agent gets the slider's level again, and the slider reads
+// the level the speaker came back to a few seconds later, so it does not show
+// the one from before standby until the next volume read (#2181).
+function afterWakingPlay() {
+  reapplyDesiredVolume();
+  rereadMusicVolumeAfterWake(state.currentBox);
 }
 
 // presetPlayGen counts preset presses, so a lookup watch of an earlier press
@@ -190,7 +199,7 @@ export async function play(slot) {
     // it had is over, and the next one starts counting from the beginning.
     noteWakeSucceeded(state.currentBox.host);
     delete state.presetErrors[slot];
-    if (wasIdle) reapplyDesiredVolume();
+    if (wasIdle) afterWakingPlay();
     refreshStatus();
     setTimeout(refreshStatus, 1500);
     watchPresetDns(state.currentBox, p, gen);
@@ -209,7 +218,7 @@ export async function play(slot) {
           queuePressReturned(gen);
           noteWakeSucceeded(mb.host);
           delete state.presetErrors[slot];
-          if (wasIdle) reapplyDesiredVolume();
+          if (wasIdle) afterWakingPlay();
           refreshStatus();
           setTimeout(refreshStatus, 1500);
           watchPresetDns(mb, p, gen);
