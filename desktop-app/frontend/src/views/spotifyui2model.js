@@ -113,7 +113,12 @@ export function keySlots(presets, uri, rows = 1, account = '') {
 // that is not signed in right now reports no account of its own, and the row
 // said "a login is saved" without whose (Jens, 2026-11-29). A stored login
 // is a saved one whatever else the speaker answered.
-export function accountRow(box, reply, names, stored) {
+//
+// presets are the speaker's keys when the app has them (the selected
+// speaker's, state.presets), undefined otherwise: with them, each blocked
+// account also says which keys play with it (blockedAccountsFromReply), so
+// one without a known name is named by its keys.
+export function accountRow(box, reply, names, stored, presets) {
   const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', others: [], refused: false, refusal: null, blocked: [] };
   if (box.offline) return { ...row, state: 'offline' };
   const np = reply || null;
@@ -133,7 +138,7 @@ export function accountRow(box, reply, names, stored) {
   }
   row.refusal = refusalFromReply(np);
   row.refused = !!row.refusal;
-  row.blocked = blockedAccountsFromReply(np, known);
+  row.blocked = blockedAccountsFromReply(np, known, presets);
   const blockedIds = blockedAccountIds(np);
   const product = String(np.product || '').toLowerCase();
   if (product === 'premium') row.plan = 'premium';

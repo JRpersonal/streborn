@@ -11,7 +11,7 @@ import { state } from '../state.js';
 import { deezerView } from '../deezer.js';
 import {
   MUSIC_SERVICES, defaultService, deezerTabStatus, isMusicService, openMusicService, siriusxmTabStatus,
-  spotifyTabStatus, usTabStatus,
+  spotifyOwnRefused, spotifyTabStatus, usTabStatus,
 } from './musicservices.js';
 import { panelId, resetServiceTabs, servicePanelOpen, serviceTabsMarkup, tabId } from './mstabs.js';
 
@@ -85,6 +85,26 @@ describe('the status on each tab', () => {
     expect(words(spotifyTabStatus(null, BOX))).toBe('No answer');
     expect(spotifyTabStatus({ state: 'in' }, BOX, true)).toEqual({ key: 'musicServices.tab.refused', level: 'use', tone: 'warn' });
     expect(words(spotifyTabStatus({ state: 'in' }, BOX, true))).toBe('Account refused');
+  });
+
+  it('Spotify: "Account refused" only for the logged-in account, not for another blocked one (#2318)', () => {
+    const other = { name: '', kind: 'refused', free: false, current: false };
+    const login = { name: 'Ben', kind: 'login', free: false, current: false };
+    // The logged-in account plays; an older one of the household is refused.
+    expect(spotifyOwnRefused({ state: 'in', refused: false, blocked: [other, login] })).toBe(false);
+    expect(spotifyTabStatus({ state: 'in' }, BOX, spotifyOwnRefused({ state: 'in', refused: false, blocked: [other] })))
+      .toEqual({ key: 'ui2.spotify.acct.pillIn', level: 'use', tone: 'ok' });
+    // The logged-in account itself: refused now, or listed as blocked.
+    expect(spotifyOwnRefused({ state: 'in', refused: true, blocked: [] })).toBe(true);
+    expect(spotifyOwnRefused({ state: 'in', refused: false, blocked: [other, { ...other, current: true }] })).toBe(true);
+    expect(spotifyOwnRefused(null)).toBe(false);
+    expect(spotifyOwnRefused({ state: 'in' })).toBe(false);
+    // Both places that set the tab's status ask this, never the list's length.
+    for (const fn of ['spotifyStateFromRows', 'refreshSpotifyState']) {
+      const src = srcOf(fn);
+      expect(src, fn).toContain('spotifyOwnRefused(row)');
+      expect(src, fn).not.toMatch(/blocked\.length\s*>|blocked && row\.blocked\.length/);
+    }
   });
 
   it('Deezer: the words of the card\'s pill', () => {

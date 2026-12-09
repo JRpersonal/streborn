@@ -346,6 +346,16 @@ export async function saveToChosenKey() {
 
 // ---------- accounts ----------
 
+// keysKnownFor is box's keys for naming the accounts Spotify blocks there by
+// the keys that play with them (spotifyrefused.js blockedName): the selected
+// speaker's keys once read, undefined for any other speaker and before they
+// were read (an empty list would read as "no key uses it").
+export function keysKnownFor(box) {
+  const cur = state.currentBox;
+  if (!box || !cur || box.host !== cur.host || (box.port && cur.port && box.port !== cur.port)) return undefined;
+  return Array.isArray(state.presets) && state.presets.length ? state.presets : undefined;
+}
+
 // refreshAccounts asks every STR speaker for its Spotify login, all at once,
 // offline ones excepted. The answers also feed the names a preset tile draws.
 export async function refreshAccounts() {
@@ -381,7 +391,7 @@ export async function refreshAccounts() {
   const blocked = {};
   boxes.forEach((b, i) => { if (replies[i].status === 'fulfilled') blocked[b.host] = blockedReasonsFromReply(replies[i].value); });
   accounts.blocked = blocked;
-  accounts.rows = boxes.map((b, i) => accountRow(b, replies[i].status === 'fulfilled' ? replies[i].value : null, names, stored[b.host]));
+  accounts.rows = boxes.map((b, i) => accountRow(b, replies[i].status === 'fulfilled' ? replies[i].value : null, names, stored[b.host], keysKnownFor(b)));
   accounts.busy = false;
   paintAccounts();
   return accounts.rows;

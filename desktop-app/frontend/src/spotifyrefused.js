@@ -153,7 +153,7 @@ export function refusalPanelHTML(ref, t) {
 // keys belonged to. A newer agent lists every blocked account it knows in
 // /spotify/info blockedAccounts (internal/spotify/blockedaccounts.go), by
 // id. The id never goes on screen (#2318): each entry is drawn with the
-// account's display name, or as "an account without a known name".
+// account's display name, or by the keys that play with it (blockedName).
 //
 //   refused  Spotify refuses the account's audio on (STR): the same why,
 //            what works now and support step as the notice. A free account
@@ -177,7 +177,13 @@ export function blockedAccountIds(np) {
 // what goes on screen, '' when the speaker knows none; the id stays behind.
 // current marks the account logged in now. names are the account names the
 // app already knows, merged under the reply's own.
-export function blockedAccountsFromReply(np, names) {
+//
+// presets are the speaker's keys when the app has them (the selected
+// speaker's): each entry then also carries keys, the numbers of the Spotify
+// keys that play with the account (accountKeys), so an account without a
+// known name is told apart by its keys instead of reading like any other
+// (#2318). Without presets there is no keys field at all.
+export function blockedAccountsFromReply(np, names, presets) {
   const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
   if (!list.length) return [];
   const known = { ...(names || {}), ...((np && np.accountNames) || {}) };
@@ -189,9 +195,41 @@ export function blockedAccountsFromReply(np, names) {
     const kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
     if (!id || !kind || seen.has(id)) continue;
     seen.add(id);
-    out.push({ name: spotifyAccountName(id, known), kind, free: kind === 'refused' && !!b.free, current: !!current && id === current });
+    const entry = { name: spotifyAccountName(id, known), kind, free: kind === 'refused' && !!b.free, current: !!current && id === current };
+    if (Array.isArray(presets)) entry.keys = accountKeys(presets, id, current);
+    out.push(entry);
   }
   return out;
+}
+
+// accountKeys are the numbers of the Spotify keys among presets that play
+// with the account id, in order: a key saved under it, and a key saved
+// without an account while id is the one logged in now (the speaker plays
+// such a key with that one, spotifykeyblock.js keyBlock).
+export function accountKeys(presets, id, current) {
+  const out = [];
+  for (const p of presets || []) {
+    if (!p || p.type !== 'spotify') continue;
+    const slot = Number(p.slot);
+    if (!Number.isFinite(slot)) continue;
+    const own = String(p.account || '').trim();
+    if (own === id || (!own && !!current && id === current)) out.push(slot);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+// blockedName is what an entry of the list is called on screen: the
+// account's name; for one without a known name, the keys that play with it
+// on this speaker, or that no key here uses it (so a household does not take
+// it for one of the accounts its keys play with); without the speaker's keys
+// at hand, "an account without a known name".
+export function blockedName(b, t) {
+  if (b && b.name) return b.name;
+  const keys = b && Array.isArray(b.keys) ? b.keys : null;
+  if (!keys) return t('spotify.blocked.nameless');
+  if (!keys.length) return t('spotify.blocked.namelessNoKey');
+  if (keys.length === 1) return t('spotify.blocked.namelessKey', { key: keys[0] });
+  return t('spotify.blocked.namelessKeys', { keys: keys.join(', ') });
 }
 
 // blockedReason is why one entry of a reply's blockedAccounts is blocked, in
@@ -241,7 +279,7 @@ function blockedBadge(b, t) {
 export function blockedListHTML(list, t) {
   if (!list || !list.length) return '';
   return '<ul class="spotify-blocked-list">' + list.map((b) => `<li class="spotify-blocked-item" data-kind="${b.kind}${b.free ? '-free' : ''}">`
-    + `<span class="spotify-blocked-name">${escapeHtml(b.name || t('spotify.blocked.nameless'))}</span> `
+    + `<span class="spotify-blocked-name">${escapeHtml(blockedName(b, t))}</span> `
     + `<span class="spotify-blocked-badge">${escapeHtml(blockedBadge(b, t))}</span></li>`).join('') + '</ul>';
 }
 
