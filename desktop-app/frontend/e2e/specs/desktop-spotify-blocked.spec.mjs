@@ -67,7 +67,9 @@ for (const ui2 of [false, true]) {
       await expect(panel(page).locator('.spotify-blocked-title')).toHaveText(en('spotify.blocked.title'));
       const items = panel(page).locator('.spotify-blocked-item');
       await expect(items).toHaveCount(2);
-      await expect(items.nth(0).locator('.spotify-blocked-name')).toHaveText(en('spotify.blocked.nameless'));
+      // The nameless account holds none of the Living Room's keys, so it is
+      // named as such, not as one more unknown account (#2318).
+      await expect(items.nth(0).locator('.spotify-blocked-name')).toHaveText(en('spotify.blocked.namelessNoKey'));
       await expect(items.nth(0).locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.login'));
       await expect(items.nth(1).locator('.spotify-blocked-name')).toHaveText('Ben');
       await expect(items.nth(1).locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.refused'));
