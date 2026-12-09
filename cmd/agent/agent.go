@@ -736,6 +736,9 @@ func (a *agent) buildMarge() error {
 	// group poll can be answered without it.
 	go adoptFirmwarePairAtStartup(ctx, margeSrv, a.flags.boxHost, logger.With("comp", "groupadopt"))
 	webui.RegisterDebugSection("clock_status", clockStatusSnapshot)
+	// clock_drift: the periodic time server check (#2289): when it last ran,
+	// the offset it measured, and the last correction it made.
+	webui.RegisterDebugSection("clock_drift", clockDriftSnapshot)
 	// display_clock: the firmware's own view of the clock on the display, read
 	// only when a diagnostic is taken (#841: a frozen display clock while the
 	// system clock was correct, and the bundle could not show which).
@@ -2343,6 +2346,9 @@ func (a *agent) startDeferred() error {
 	go func() {
 		clocksync.RunUntilSynced(ctx, logger, 30*time.Second)
 		noteClockHealed(logger)
+		// From here the clock is set; keep it on time. The firmware's own NTP
+		// lets the display clock fall minutes behind over some days (#2289).
+		keepClockOnTime(ctx, logger.With("comp", "clockdrift"))
 	}()
 
 	// If the USB stick has a newer run.sh than the NAND run-override.sh:
