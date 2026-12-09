@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/boxwrites"
 	"github.com/JRpersonal/streborn/internal/presets"
 )
@@ -343,7 +344,36 @@ func readSource(ctx context.Context, c *http.Client, url string) (string, error)
 			return rest[:j], nil
 		}
 	}
-	return "", fmt.Errorf("source attribute not found")
+	return "", fmt.Errorf("source attribute not found: %s", describeNowPlayingAnswer(resp.StatusCode, body[:n]))
+}
+
+// describeNowPlayingAnswer says what the speaker answered in place of a
+// now_playing document, for the wake's "state read failed" line. A Wave
+// SoundTouch whose alarm did not play (bundle of 2026-12-07) left standby on
+// the alarm's power toggle, then answered every read for more than a minute
+// with HTTP 500 EVENT_IN_WRONG_STATE "NowPlaying not supported in current
+// state: Inactive". The wake logged that as a bare "source attribute not
+// found", which cannot tell such a refusal from an empty or cut-off body. The
+// firmware's own error name and text go into the line instead, so the next
+// bundle shows the state the speaker was in at every read.
+func describeNowPlayingAnswer(status int, body []byte) string {
+	e := boxapi.ParseBoxError("/now_playing", status, body)
+	if e.Name != "" || e.Value != "" {
+		return fmt.Sprintf("the speaker answered %d %s (%s): %s", status, e.Name, e.Value, clipText(e.Detail, 160))
+	}
+	text := strings.TrimSpace(string(body))
+	if text == "" {
+		return fmt.Sprintf("the speaker answered %d with an empty body", status)
+	}
+	return fmt.Sprintf("the speaker answered %d: %q", status, clipText(text, 160))
+}
+
+// clipText bounds a body quoted into a log line.
+func clipText(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "..."
 }
 
 // PresetKey simulates a physical preset key press.
