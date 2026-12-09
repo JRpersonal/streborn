@@ -130,7 +130,7 @@ describe('the list and its help', () => {
 
   it('draws a name and a badge per account, a nameless one in words, escaped', () => {
     const html = blockedListHTML(list, t);
-    expect(html).toContain('Ben</span> <span class="spotify-blocked-badge">spotify.blocked.login<');
+    expect(html).toContain('Ben</span> <span class="spotify-blocked-badge">spotify.blocked.loginOld<');
     expect(html).toContain('spotify.blocked.nameless</span> <span class="spotify-blocked-badge">spotify.blocked.refused<');
     expect(html).toContain('&lt;b&gt;Eve&lt;/b&gt;</span> <span class="spotify-blocked-badge">spotify.blocked.free<');
     expect(blockedListHTML([], t)).toBe('');
@@ -184,6 +184,24 @@ describe('the Spotify section panel', () => {
     // One support step for the whole panel.
     expect(html.split('data-str-refusal="copy"').length).toBe(2);
     expect(html).not.toContain('Anna</span> <span class="spotify-blocked-badge">');
+  });
+
+  it('calls a set-aside login no key uses "another account", signed out rather than blocked (Wohnzimmer, 2026-12-09)', () => {
+    const blocked = [{ account: BEN, kind: 'login', keys: [] }];
+    const html = blockedPanelHTML(null, blocked, t);
+    expect(html).toContain('spotify.blocked.titleLogin');
+    expect(html).not.toContain('spotify.blocked.title<');
+    expect(html).toContain('spotify.blocked.otherAccount</span>');
+    expect(html).toContain('spotify.blocked.loginOld');
+    expect(html).not.toContain('spotify.blocked.namelessNoKey');
+    expect(html).toContain('spotify.blocked.loginStep');
+  });
+
+  it('keeps "Blocked by Spotify" as soon as one account in the list is really refused', () => {
+    const blocked = [{ account: BEN, kind: 'login', keys: [] }, { account: ANNA, kind: 'refused', keys: [3] }];
+    const html = blockedPanelHTML(null, blocked, t);
+    expect(html).toContain('spotify.blocked.title<');
+    expect(html).not.toContain('spotify.blocked.titleLogin');
   });
 
   it('is empty when Spotify blocks nothing', () => {

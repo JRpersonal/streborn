@@ -227,6 +227,10 @@ export function blockedName(b, t) {
   if (b && b.name) return b.name;
   const keys = b && Array.isArray(b.keys) ? b.keys : null;
   if (!keys) return t('spotify.blocked.nameless');
+  // A set-aside login no key uses is simply another account: "an account
+  // that no key uses" under "Signed in as ..." read like a block of the
+  // account that plays (Jens, 2026-12-09).
+  if (!keys.length && blockedReason(b) === 'login') return t('spotify.blocked.otherAccount');
   if (!keys.length) return t('spotify.blocked.namelessNoKey');
   if (keys.length === 1) return t('spotify.blocked.namelessKey', { key: keys[0] });
   return t('spotify.blocked.namelessKeys', { keys: keys.join(', ') });
@@ -271,7 +275,11 @@ export function blockedReasonText(why, t) {
 
 // blockedBadge is what an entry says about its account.
 function blockedBadge(b, t) {
-  return blockedReasonText(blockedReason(b), t);
+  const why = blockedReason(b);
+  // In the list a rejected login is an older sign-in the speaker set aside,
+  // not a block: the account itself may play fine anywhere else.
+  if (why === 'login') return t('spotify.blocked.loginOld');
+  return blockedReasonText(why, t);
 }
 
 // blockedListHTML is one line per blocked account: its name and a badge
@@ -302,6 +310,14 @@ export function blockedOthers(list, ref) {
   return (list || []).filter((b) => !(ref && b.current));
 }
 
+// blockedTitleKey heads the list: "Blocked by Spotify" while any account in
+// it is really refused, "Signed out on this speaker" when the list only holds
+// set-aside logins, which one tap in the Spotify app brings back.
+export function blockedTitleKey(ref, others) {
+  if (!ref && (others || []).every((b) => blockedReason(b) === 'login')) return 'spotify.blocked.titleLogin';
+  return ref ? 'spotify.blocked.titleAlso' : 'spotify.blocked.title';
+}
+
 // blockedPanelHTML is the Spotify section's panel for the selected speaker:
 // the notice about the account logged in now when there is one
 // (refusalPanelHTML), then every other account Spotify blocks there, named,
@@ -311,7 +327,7 @@ export function blockedPanelHTML(ref, list, t) {
   let html = refusalPanelHTML(ref, t);
   if (!others.length) return html;
   html += '<div class="spotify-blocked">'
-    + `<p class="spotify-blocked-title"><strong>${escapeHtml(t(ref ? 'spotify.blocked.titleAlso' : 'spotify.blocked.title'))}</strong></p>`
+    + `<p class="spotify-blocked-title"><strong>${escapeHtml(t(blockedTitleKey(ref, others)))}</strong></p>`
     + blockedListHTML(others, t)
     + blockedHelpHTML(others, t, ref)
     + '</div>';
