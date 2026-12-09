@@ -512,17 +512,27 @@ function wifiMarkHTML(row) {
   };
 }
 
+// rowPlays is the one read of "this row plays" the sidebar draws from: the
+// green speaker mark, the green tint of the speaker you control and the
+// tint of a group you control all follow it.
+function rowPlays(row) {
+  return row.pill === 'playing';
+}
+
 function rowHTML(row, tabHost) {
   const tab = row.host === tabHost ? '0' : '-1';
+  const plays = rowPlays(row);
+  // is-playing: the speaker you control and that plays wears the green of
+  // "Playing", alone just as inside a group (discussion #2296, shell2.css).
   const cls = ['ui2-spk-row',
     row.isCurrent ? 'is-current' : '',
+    plays ? 'is-playing' : '',
     row.offline ? 'is-offline' : '',
     row.kind === 'stock' ? 'is-stock' : '',
     row.kind === 'pair' ? 'is-pair' : '',
     row.pinned ? 'is-member' : '',
     row.note ? 'has-note' : '',
     row.reviewOpen ? 'has-join' : ''];
-  const plays = row.pill === 'playing';
   const busy = busyHTML(row);
   const pill = busy || (plays ? '' : statusPillHTML(row.pill, { title: pillTitle(row.pill) }));
   const chips = (row.chips || []).map((c) => chipHTML(c, { name: row.name, ...(row.update || {}) })).join('')
@@ -659,12 +669,16 @@ export function sidebarHTML(model, opts = {}) {
     const fixed = m.grouped && m.groupFixed
       ? `<li class="ui2-spk-fixed">${escapeHtml(t('ui2.speakers.groups.pillFixed'))}</li>`
       : '';
-    // A group you control is one thing (discussion #2296): the whole card
-    // wears the selected tint, and the speaker whose keys you see keeps its
-    // accent bar and aria-current (shell2.css). A group that plays while you
-    // control a speaker outside it is not tinted: the tint means "yours".
+    // A group you control is one thing (discussion #2296): while it plays the
+    // whole card wears the green of "Playing", the same tint a single speaker
+    // you control wears while it plays (rowHTML is-playing), and the speaker
+    // whose keys you see keeps its accent bar and aria-current (shell2.css).
+    // A paused or stopped group you control shows the plain selected row. A
+    // group that plays while you control a speaker outside it is not tinted:
+    // the tint means "yours, and it plays".
     const ownGroup = m.grouped && m.pinned.some((r) => r.isCurrent);
-    pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${fixed ? ' is-fixed' : ''}${ownGroup ? ' has-current' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
+    const groupPlays = m.grouped && m.pinned.some(rowPlays);
+    pinned = `<div class="ui2-spk-pinned${m.grouped ? ' is-group' : ''}${fixed ? ' is-fixed' : ''}${ownGroup ? ' has-current' : ''}${groupPlays ? ' is-playing' : ''}" role="group" aria-labelledby="ui2SpkNowHead">`
       + `<div class="ui2-spk-subhead" id="ui2SpkNowHead">${escapeHtml(t(m.headingKey || 'ui2.side.controlling') + count)}</div>`
       + `<ul class="ui2-spk-list">${m.pinned.map((r) => rowHTML(r, tabHost)).join('')}${fixed}</ul>`
       + (m.pairAlone ? `<p class="ui2-spk-note">${escapeHtml(t('ui2.side.pairAlone'))}</p>` : '')
