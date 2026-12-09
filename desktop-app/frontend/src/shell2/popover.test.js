@@ -87,3 +87,45 @@ describe('popover focus', () => {
     expect(pop.isOpen()).toBe(false);
   });
 });
+
+// Levels opens on its first speaker slider, not on the mute button in front
+// of it (#2113): initialFocus names the control to take focus.
+describe('popover initial focus', () => {
+  const control = (name, kind) => {
+    const el = fakeEl(name);
+    el.focused = 0;
+    el.focus = () => { el.focused++; };
+    el.matches = (sel) => sel === kind;
+    return el;
+  };
+  const panelWith = (items) => {
+    const panel = fakeEl('panel', items);
+    panel.hidden = true;
+    panel.querySelectorAll = () => items;
+    return panel;
+  };
+
+  it('focuses the first control without the option', () => {
+    const mute = control('mute', 'button');
+    const slider = control('slider', 'input[type=range]');
+    wirePopover(fakeEl('trigger'), panelWith([mute, slider])).open();
+    expect(mute.focused).toBe(1);
+    expect(slider.focused).toBe(0);
+  });
+
+  it('focuses the first match of initialFocus', () => {
+    const mute = control('mute', 'button');
+    const slider = control('slider', 'input[type=range]');
+    const second = control('slider 2', 'input[type=range]');
+    wirePopover(fakeEl('trigger'), panelWith([mute, slider, second]), { initialFocus: 'input[type=range]' }).open();
+    expect(slider.focused).toBe(1);
+    expect(mute.focused).toBe(0);
+    expect(second.focused).toBe(0);
+  });
+
+  it('falls back to the first control when nothing matches', () => {
+    const mute = control('mute', 'button');
+    wirePopover(fakeEl('trigger'), panelWith([mute]), { initialFocus: 'input[type=range]' }).open();
+    expect(mute.focused).toBe(1);
+  });
+});

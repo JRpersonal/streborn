@@ -360,7 +360,10 @@ function wire(frame, skip) {
   // Levels: the per-speaker sliders of the group, opened from the player. Only
   // sliders: the chips that choose speakers are hidden there (shell2.css), the
   // sidebar is the one place that chooses.
-  pops.levels = wirePopover(frame.querySelector('#ui2LevelsBtn'), frame.querySelector('#ui2LevelsPop'));
+  // Enter opens it on the first speaker SLIDER, not on the mute button in
+  // front of it (#2113): the slider is what Levels is for.
+  pops.levels = wirePopover(frame.querySelector('#ui2LevelsBtn'), frame.querySelector('#ui2LevelsPop'),
+    { initialFocus: 'input[type=range]' });
   wireSpeakerList(frame.querySelector('#ui2SpkLists'));
   wireSpeakerSearch(frame.querySelector('#ui2SpkQ'));
   // Support STR, always on screen at the foot of the sidebar (Jens,

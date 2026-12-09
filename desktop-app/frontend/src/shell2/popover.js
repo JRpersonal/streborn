@@ -34,8 +34,14 @@ export function wirePopover(trigger, panel, opts = {}) {
 
   const focusables = () => [...panel.querySelectorAll(FOCUSABLE)].filter(visible);
 
+  // opts.initialFocus (a selector) names the control that takes focus on open
+  // when it is not simply the first one: Levels opens on its first speaker
+  // slider, with each speaker's mute in front of it (#2113).
   const focusInitial = () => {
-    const first = focusables().find((el) => !el.classList.contains('u-pop-close'))
+    const all = focusables();
+    const wanted = opts.initialFocus ? all.find((el) => el.matches && el.matches(opts.initialFocus)) : null;
+    const first = wanted
+      || all.find((el) => !el.classList.contains('u-pop-close'))
       || panel.querySelector('.u-pop-close');
     if (first) first.focus();
   };
