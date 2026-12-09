@@ -3141,7 +3141,7 @@
   "alarms.unreachable": "L'altoparlante non ha risposto. Riprova tra un momento.",
   "alarms.enabledAria": "Sveglia delle {{time}} attiva o disattiva",
   "alarms.edit": "Modifica",
-  "alarms.help": "L'altoparlante suona da solo, l'app non deve restare aperta. La pagina per il telefono dell'altoparlante mostra le stesse sveglie.",
+  "alarms.help": "L'altoparlante suona da solo, l'app non deve restare aperta. La pagina per il telefono dell'altoparlante mostra le stesse sveglie. Una sveglia suona solo su questo altoparlante, anche se è l'altoparlante principale di un gruppo, quindi imposta una sveglia su ogni altoparlante che deve suonare.",
   "sleepTimer.heading": "Timer di spegnimento",
   "sleepTimer.idle": "Non attivo. Scegli un tempo e premi Avvia.",
   "sleepTimer.off": "Spento",

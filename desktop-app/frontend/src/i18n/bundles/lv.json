@@ -3141,7 +3141,7 @@
   "alarms.unreachable": "Skaļrunis neatbildēja. Pēc brīža mēģiniet vēlreiz.",
   "alarms.enabledAria": "Modinātājs {{time}} ieslēgts vai izslēgts",
   "alarms.edit": "Rediģēt",
-  "alarms.help": "Skaļrunis modina pats, lietotnei nav jābūt atvērtai. Skaļruņa tālruņa lapā redzami tie paši modinātāji.",
+  "alarms.help": "Skaļrunis modina pats, lietotnei nav jābūt atvērtai. Skaļruņa tālruņa lapā redzami tie paši modinātāji. Modinātājs modina tikai šo skaļruni, arī tad, ja tas ir grupas galvenais skaļrunis, tāpēc iestatiet atsevišķu modinātāju katrā skaļrunī, kam jāmodina.",
   "sleepTimer.heading": "Miega taimeris",
   "sleepTimer.idle": "Nedarbojas. Izvēlieties laiku un nospiediet Sākt.",
   "sleepTimer.off": "Izslēgts",

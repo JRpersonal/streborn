@@ -3141,7 +3141,7 @@
   "alarms.unreachable": "Hoparlör yanıt vermedi. Birazdan tekrar deneyin.",
   "alarms.enabledAria": "{{time}} alarmı açık veya kapalı",
   "alarms.edit": "Düzenle",
-  "alarms.help": "Hoparlör kendi başına çalar, uygulamanın açık olması gerekmez. Hoparlörün telefon sayfası aynı alarmları gösterir.",
+  "alarms.help": "Hoparlör kendi başına çalar, uygulamanın açık olması gerekmez. Hoparlörün telefon sayfası aynı alarmları gösterir. Bir alarm, bu hoparlör bir grubun ana hoparlörü olsa bile yalnızca bu hoparlörde çalar; bu yüzden çalması gereken her hoparlörde ayrı bir alarm kurun.",
   "sleepTimer.heading": "Uyku zamanlayıcısı",
   "sleepTimer.idle": "Çalışmıyor. Bir süre seçip Başlat'a basın.",
   "sleepTimer.off": "Kapalı",
