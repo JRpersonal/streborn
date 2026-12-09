@@ -121,7 +121,8 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 	// Only a person pressing the key again skips. The speaker selects the key
 	// by itself too (on power-on, while it wakes for the folder's own start,
 	// as an echo), and each of those used to skip a track (folderkeypress.go).
-	if s.queuePlaysSlot(slot) {
+	playing := s.queuePlaysSlot(slot)
+	if playing {
 		if s.repressFolderKey(slot, press) {
 			return true
 		}
@@ -160,12 +161,33 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 	// Record the saved folder as a Recently-played card (#220), keyed on the slot
 	// so repeated recalls of the same preset group together.
 	card := slotQueueCard(slot, p)
-	// -1 = the user recalled the whole preset without picking a track, so with
-	// shuffle on the queue may start anywhere (#490).
-	if err := s.startQueue(ctx, items, -1, shuffle, rep, card); err != nil {
+	// The folder continues where it stopped, else it starts from the top, or
+	// with shuffle on anywhere (#490, #1745).
+	s.boxCmdMu.Lock()
+	err := s.startFolderKeyLocked(ctx, "preset slot recall (hardware)", slot, p, items, shuffle, rep, card, playing)
+	s.boxCmdMu.Unlock()
+	if err != nil {
 		s.logger.Warn("hardware queue recall failed", "slot", slot, "err", err)
 	}
 	return true
+}
+
+// startFolderKeyLocked starts the folder of key slot for a press of the key:
+// where it stopped when the key keeps a place (folderplace.go), else from the
+// top, or on a random track with shuffle on (#490). playing says the key's
+// folder was playing as it was pressed: that press starts it from the top, as
+// it always did. The caller holds boxCmdMu.
+func (s *Server) startFolderKeyLocked(ctx context.Context, label string, slot int, p presets.Preset, items []queueItem,
+	shuffle bool, rep repeatMode, card recentCardCtx, playing bool) error {
+	start, order, why := -1, (*playQueueState)(nil), ""
+	if !playing {
+		start, order, why = s.folderKeyStart(slot, p, items, shuffle, rep)
+	}
+	if why != "" {
+		s.logger.Info(label+": "+why, "slot", slot, "track", start+1, "tracks", len(items))
+	}
+	return s.runQueueStartLocked(ctx, queueStartSpec{items: items, start: start, shuffle: shuffle, rep: rep,
+		card: card, order: order, userPlay: true})
 }
 
 // folderKeyPlayMode is the shuffle and repeat a folder key starts with. A
@@ -185,7 +207,22 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 // a folder on a key, so a key with more than one track starts with repeat off
 // instead; Repeat-all and shuffle still carry over. A one-track key keeps it,
 // where it means the same as Repeat-all.
+//
+// A key saved with a mode of its own (Preset.RepeatMode, the Library's mode at
+// "Save to key") keeps that mode, and its Recently-played card, which plays
+// the key, then plays the same way the key does (#2269, "the key keeps the
+// mode"). A key of several tracks saved with Repeat-one plays the whole folder
+// on a loop (Repeat-all) instead of its first song over and over (Jens on
+// #2403): the repeat the owner asked for, applied to what the key holds. A
+// one-track key keeps Repeat-one. Only keys saved before keys kept a mode
+// follow the sticky mode above.
 func (s *Server) folderKeyPlayMode(p presets.Preset) (shuffle bool, rep repeatMode) {
+	if m, ok := keyRepeatMode(p); ok {
+		if m == repeatOne && len(p.Items) > 1 {
+			m = repeatAll
+		}
+		return p.Shuffle, m
+	}
 	shuffle, rep = p.Shuffle, repeatOff
 	if ps, pr, ok := s.loadPlayMode(); ok {
 		shuffle, rep = ps, pr
@@ -606,12 +643,16 @@ func (s *Server) startQueueLocked(ctx context.Context, items []queueItem, start 
 // instead of being loaded afresh. userPlay=false is an automatic resume, which
 // is not the user asking for playback and so leaves the stop latches alone.
 type queueStartSpec struct {
-	items    []queueItem
-	start    int
-	shuffle  bool
-	rep      repeatMode
-	card     recentCardCtx
-	resume   *playQueueState
+	items   []queueItem
+	start   int
+	shuffle bool
+	rep     repeatMode
+	card    recentCardCtx
+	resume  *playQueueState
+	// order, when set, is the play order of a folder key that continues
+	// where it stopped (folderplace.go): the queue takes it as it is, the
+	// same shuffled order included. Unlike resume it is a fresh start.
+	order    *playQueueState
 	userPlay bool
 }
 
@@ -634,6 +675,11 @@ func (s *Server) runQueueStartLocked(ctx context.Context, spec queueStartSpec) e
 		st.items, hiRes = s.usbMarkHiRes(st.items)
 		spec.resume = &st
 		items = st.items
+	} else if spec.order != nil {
+		st := *spec.order
+		st.items, hiRes = s.usbMarkHiRes(st.items)
+		spec.order = &st
+		items = st.items
 	} else {
 		items, hiRes = s.usbMarkHiRes(items)
 	}
@@ -644,9 +690,16 @@ func (s *Server) runQueueStartLocked(ctx context.Context, spec queueStartSpec) e
 	if hiRes > 0 && playableCount(items) == 0 {
 		return errUSBFolderAllHiRes
 	}
-	if spec.resume != nil {
+	// A folder that plays and is replaced by this one stops here: its key
+	// continues there on its next press (#1745).
+	s.noteFolderPlace("another folder was started")
+	switch {
+	case spec.resume != nil:
 		s.queue.restore(*spec.resume)
-	} else {
+	case spec.order != nil:
+		s.dropQueueResume("a new folder was started")
+		s.queue.restore(*spec.order)
+	default:
 		// A new folder replaces the one a standby ended: the next power-on
 		// resumes this one.
 		s.dropQueueResume("a new folder was started")
@@ -846,6 +899,8 @@ func (s *Server) stopQueueForStandby(why string) {
 
 // endQueue deactivates the queue and stops the watcher.
 func (s *Server) endQueue(why string) {
+	// The key's folder continues here on its next press (#1745).
+	s.noteFolderPlace(why)
 	s.queueMu.Lock()
 	s.queueStopWhy = why
 	s.queueMu.Unlock()
@@ -948,6 +1003,7 @@ func (s *Server) advanceAndPlayEnded(natural bool, gen int, why string, ended tr
 		} else {
 			s.noteQueueEnd("skipped past the end of the list")
 		}
+		s.clearFolderPlaceAtEnd()
 		s.cancelWatcher()
 		return
 	}
@@ -1051,6 +1107,7 @@ func (s *Server) queueSkipLocked(forward bool) (queueItem, bool, error) {
 	}
 	if !ok {
 		s.noteQueueEnd("skipped past the end of the list")
+		s.clearFolderPlaceAtEnd()
 		s.cancelWatcher()
 		return queueItem{}, false, nil
 	}

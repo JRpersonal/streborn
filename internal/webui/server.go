@@ -1302,6 +1302,11 @@ type Server struct {
 	queueResumeMu     sync.Mutex
 	queueResume       *queueResume
 	queueResumeOnNAND bool
+	// folderPlaces is where each folder key's folder stopped, so a press of
+	// the key continues there (#1745, folderplace.go). Guarded by placeMu,
+	// which is taken alone.
+	placeMu      sync.Mutex
+	folderPlaces map[int]folderPlace
 	// badURL is the evidence that the queue track pushed last cannot be
 	// fetched (the stream proxy's 404/410, the box's AUDIO_ERROR_BAD_URL), the
 	// addresses a media server just answered 404/410 for, and the last folder
@@ -2040,6 +2045,8 @@ func New(addr string, logger *slog.Logger, opts ...Option) *Server {
 	s.loadLastPlay()
 	// The folder a standby ended comes back with the track it played (#1765).
 	s.loadQueueResume()
+	// Where each folder key's folder stopped (#1745).
+	s.loadFolderPlaces()
 	// If STR itself rebooted the box for an update, stand the automatic power-on
 	// resume down briefly so it does not blast the room right after the update
 	// (a genuine power outage leaves no marker and resumes as before).

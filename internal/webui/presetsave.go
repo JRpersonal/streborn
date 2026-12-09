@@ -140,6 +140,9 @@ func (s *Server) savePresetSlot(ctx context.Context, req presetSaveRequest) (pre
 	// 422 shape. The station dedup loop below is keyed on URI/StreamURL, both
 	// empty here; a folder has its own rule (folderConflict).
 	if p.Type == "queue" {
+		// The mode the key keeps (#2269, folderkeymode.go); an unknown value
+		// leaves the key on the sticky mode, as a key without one.
+		p.RepeatMode = normalizeKeyRepeatMode(p.RepeatMode)
 		hasItem := false
 		for _, it := range p.Items {
 			if it.URL != "" {

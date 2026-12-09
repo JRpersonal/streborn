@@ -33,6 +33,9 @@ func dupFolderOnKey3(t *testing.T, s *Server) presets.Preset {
 	p := presets.Preset{
 		Slot: 3, Name: dupFolderName, Type: "queue", Source: "MinimServer",
 		Folder: &presets.FolderRef{ServerUDN: dupServerUDN, ContainerID: dupContainer},
+		// Saved with the mode the tests play it in (in order, repeat off): a
+		// key keeps its mode, and one saved with another is a change (#2269).
+		RepeatMode: "off",
 		Items: []presets.PresetItem{
 			{URL: queueSaveTracks[0].URL, Title: queueSaveTracks[0].Title},
 			{URL: queueSaveTracks[2].URL, Title: queueSaveTracks[2].Title},

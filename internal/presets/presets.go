@@ -94,6 +94,14 @@ type Preset struct {
 	// 2026-09-09). Optional/additive: every preset saved before this is false,
 	// which is the behaviour those presets already had.
 	Repeat bool `json:"repeat,omitempty"`
+	// RepeatMode is the repeat a music-library folder key (Type "queue") was
+	// saved with: "off", "all" or "one", the Library's mode at the moment of
+	// "Save to key" (#2269). Set, it makes the key keep its mode: every press
+	// starts the folder with Shuffle and RepeatMode as saved, whatever the
+	// Library's mode is by then, so the key and its Recently-played card play
+	// the same. Optional/additive: "" on every other type and on folder keys
+	// saved before this, which keep following the speaker's sticky play mode.
+	RepeatMode string `json:"repeat_mode,omitempty"`
 	// Native is set on a preset of Type TypeNative: a station of a music
 	// service the speaker's firmware plays by itself (Pandora, iHeartRadio),
 	// kept as the ContentItem the speaker handed over. STR never proxies or
@@ -318,6 +326,7 @@ type rawPreset struct {
 	Homepage  string       `json:"homepage"`
 	Shuffle   bool         `json:"shuffle"`
 	Repeat    bool         `json:"repeat"`
+	RepeatMd  string       `json:"repeat_mode"`
 	Items     []PresetItem `json:"items"`
 	Native    *NativeItem  `json:"native"`
 	Folder    *FolderRef   `json:"folder"`
@@ -449,6 +458,7 @@ func normalize(in []rawPreset) []Preset {
 			Homepage:    p.Homepage,
 			Shuffle:     p.Shuffle,
 			Repeat:      p.Repeat,
+			RepeatMode:  p.RepeatMd,
 			Items:       p.Items,
 			Native:      p.Native,
 			Folder:      p.Folder,
