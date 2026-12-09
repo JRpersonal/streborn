@@ -710,6 +710,10 @@ type Server struct {
 	// the real box. The now_playing read goes through boxNowReadFn.
 	announceVolumeFn    func(ctx context.Context) int
 	announceSetVolumeFn func(ctx context.Context, vol int) error
+	// announcePushFn replaces the push of a group announcement's clip to
+	// another speaker's agent (announce_group.go), for the tests. nil = the
+	// real POST /api/announce/clip on either agent port.
+	announcePushFn func(ctx context.Context, ip string, clip announceClip, group bool) announcePushResult
 	// announceTiming is the announcement clock; nil = production (see
 	// announceTimes).
 	announceTiming *announceTiming
@@ -2212,6 +2216,9 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/snapshot", s.handleBoxSnapshot)
 	mux.HandleFunc("/api/box/snapshot/restore", s.handleBoxSnapshotRestore)
 	mux.HandleFunc("/api/announce", s.handleAnnounce)
+	// The clip in the body instead of behind a URL: how a group
+	// announcement reaches the other speakers, and an app's upload (#2007).
+	mux.HandleFunc("/api/announce/clip", s.handleAnnounceClip)
 	mux.HandleFunc("/announce/audio", s.handleAnnounceAudio)
 	mux.HandleFunc("/api/box/battery", s.handleBattery)
 	for _, g := range oled.Games {

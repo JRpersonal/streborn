@@ -858,8 +858,9 @@ volume, and at more than about a second it starts to feel like waiting.
   its silent lead-in.
 - **The speakers speak one after the other, not together.** That is what
   `announce_play` does on purpose, it waits for each clip to end. For one
-  house-wide announcement at the same moment, group the speakers first and
-  announce on the main speaker.
+  house-wide announcement at the same moment, put the speakers in a group and
+  send the announcement to any of them with `"group": true` in the body: every
+  speaker of the group plays it and goes back to what it did.
 - **The next speaker starts too early or waits too long.** The wait comes from
   `durationMs`. Without it (a clip that is not MP3, or an agent from 1.9.2 or
   older) the script waits a fixed 10 s. Convert clips to MP3 to get the exact
