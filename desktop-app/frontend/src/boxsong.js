@@ -20,21 +20,35 @@ export const BOX_SONG_SOURCES = new Set(['PANDORA']);
 
 const tag = (xml, name) => decodeXmlEntities((String(xml).match(new RegExp(`<${name}>([^<]*)</${name}>`)) || [])[1] || '').trim();
 
-// boxSongFromStatus is { track, artist, album } for a now-playing answer of one
-// of BOX_SONG_SOURCES that names a song, or null: another source, no <track>,
-// or a <track> that only repeats the station.
+// boxSongFromStatus is { track, artist, album, shuffle } for a now-playing
+// answer of one of BOX_SONG_SOURCES that names a song, or null: another
+// source, no <track>, or a <track> that only repeats the station.
 export function boxSongFromStatus(xml, source) {
   if (!xml || !BOX_SONG_SOURCES.has(String(source || '').toUpperCase())) return null;
   const track = tag(xml, 'track');
   if (!track) return null;
   const station = tag(xml, 'stationName') || tag(xml, 'itemName');
   if (station && station.toLowerCase() === track.toLowerCase()) return null;
-  return { track, artist: tag(xml, 'artist'), album: tag(xml, 'album') };
+  return { track, artist: tag(xml, 'artist'), album: tag(xml, 'album'), shuffle: isPandoraShuffle(xml) };
+}
+
+// isPandoraShuffle reports whether the answer is Pandora's Shuffle, the play
+// mode across all of the listener's stations: it is listed among the
+// stations, but it is no station of its own, so the line names no station for
+// it (discussion #2374). Pandora gives Shuffle its own cover
+// (".../shuffle_art_500W_500H.png"); the name "Shuffle" is the fallback for
+// an answer without that cover.
+export function isPandoraShuffle(xml) {
+  if (!xml) return false;
+  if (/shuffle_art/i.test(tag(xml, 'containerArt'))) return true;
+  return tag(xml, 'itemName').toLowerCase() === 'shuffle';
 }
 
 // boxSongText is the song as the now-playing line prints it: "Artist - Title",
-// the way a station's song and a Spotify song read there.
+// the way a station's song and a Spotify song read there, and the album after
+// it where the speaker names one, as the Bose app shows it (#2374).
 export function boxSongText(song) {
   if (!song || !song.track) return '';
-  return song.artist ? `${song.artist} - ${song.track}` : song.track;
+  const text = song.artist ? `${song.artist} - ${song.track}` : song.track;
+  return song.album ? `${text} · ${song.album}` : text;
 }

@@ -1188,6 +1188,14 @@ type Server struct {
 	// de-dup; radio did not.
 	recentRadioLastTrack  string
 	recentRadioStaleTrack string
+	// recentPandoraCard is the Pandora station (or Shuffle) last recorded as a
+	// Recently-played card, so the songs the speaker's own Pandora client
+	// announces on the bus are hung under it (#2384, recent_pandora.go).
+	// recentPandoraLastTrack / recentPandoraStaleTrack are the radio pair above
+	// for it. All under recentMu.
+	recentPandoraCard       recentCardCtx
+	recentPandoraLastTrack  string
+	recentPandoraStaleTrack string
 	// recentQueueCard remembers the DLNA folder currently playing as an
 	// auto-advancing queue, so each track the queue pushes is recorded under one
 	// "library" card (#220: folder plays were never added to Recently played).
@@ -1381,6 +1389,9 @@ type recentCardCtx struct {
 	// switched playlists in the Spotify app, and it opens a new card
 	// (recent_spotify.go).
 	spotifyCtx string
+	// itemType is a Pandora station's ContentItem type, carried onto its song
+	// rows so a replay from any of them can rebuild the item (#1101).
+	itemType string
 }
 
 // lastPlayInfo is the box-facing URL + metadata of the current stream plus the

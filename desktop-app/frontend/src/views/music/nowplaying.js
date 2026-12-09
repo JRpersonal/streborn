@@ -343,8 +343,10 @@ export function renderNowPlayingBar() {
     // under the station ("Shuffle"), the way the phone remote shows it
     // (discussion #2374, boxsong.js). Not during the app's own play the
     // speaker has not confirmed yet: the song is the one it replaces.
+    // Pandora's Shuffle is a play mode, not a station, so it gets the song
+    // alone, never "Station: Shuffle" (#2374).
     const boxSong = boxSongText(state.nowBoxSong);
-    displayName = name ? `${t('status.stationLabel')}: "${name}" · ${boxSong}` : boxSong;
+    displayName = (name && !state.nowBoxSong.shuffle) ? `${t('status.stationLabel')}: "${name}" · ${boxSong}` : boxSong;
   } else if (proxiedRadioPlaying(loc) && state.nowTitle) {
     // The same predicate as the title poller above, and it has to be the same
     // one: fixing only the poll would fetch a title that this line then refused

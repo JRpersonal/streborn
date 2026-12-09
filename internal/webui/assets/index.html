@@ -4659,13 +4659,16 @@ async function refreshStatus() {
   // The speaker's own Pandora client names the song the same way while
   // <stationName> keeps the station ("Shuffle"), seen on a SoundTouch 10 on
   // 27.0.6 (discussion #2374). A <track> that only repeats the station is no
-  // song there either.
+  // song there either. Pandora's album follows the song, as the Bose app
+  // shows it.
   let song = '';
   if (upSrc === 'SPOTIFY' || upSrc === 'PANDORA') {
     const bt = decodeEntities((t.match(/<track>([^<]*)<\/track>/) || [])[1] || '');
     const ba = decodeEntities((t.match(/<artist>([^<]*)<\/artist>/) || [])[1] || '');
     const repeatsStation = upSrc === 'PANDORA' && bt.trim().toLowerCase() === name.trim().toLowerCase();
     if (bt && !repeatsStation) song = ba ? ba + ' \u00b7 ' + bt : bt;
+    const bal = upSrc === 'PANDORA' ? decodeEntities((t.match(/<album>([^<]*)<\/album>/) || [])[1] || '').trim() : '';
+    if (song && bal) song += ' \u00b7 ' + bal;
   }
   // A Spotify key played through STR's own engine is a UPnP stream to the
   // speaker, and the speaker's answer names only the playlist, so the second

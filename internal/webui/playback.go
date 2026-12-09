@@ -1164,6 +1164,14 @@ func (s *Server) recentNoteEntry(e recent.Entry) {
 		// A fresh card resets the de-dup so the playlist's first song is recorded
 		// even if its name happens to match the previous card's last track.
 		s.recentSpotifyCard = recentCardCtx{key: key, name: name, art: art, url: url, account: account}
+	case "pandora":
+		// The same carry-over guard as radio: the bus can still name the old
+		// station's song for a beat after the switch (recent_pandora.go).
+		if key != s.recentPandoraCard.key {
+			s.recentPandoraStaleTrack = s.recentPandoraLastTrack
+			s.recentPandoraLastTrack = ""
+		}
+		s.recentPandoraCard = recentCardCtx{key: key, name: name, art: art, url: url, itemType: e.ItemType}
 	}
 	s.recentMu.Unlock()
 }
