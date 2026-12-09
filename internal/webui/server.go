@@ -1750,6 +1750,15 @@ func (s *Server) watchQuietWakeResume(window time.Duration) (nowPlayingSnapshot,
 	deadline := time.Now().Add(window)
 	stops := 0
 	var lastStop time.Time
+	// resumed is the first playing read: what the firmware resumed on its own.
+	// A later read that shows something else means the speaker has moved on,
+	// most often because the app's group form landed while this watch still
+	// ran (it gives each wake only a few seconds), and the speaker now plays
+	// the group's audio. A STOP then silences the group member instead of the
+	// resume (#2385: three STOPs, the third to a ST30 already on its group's
+	// BLUETOOTH). So the watch ends there and leaves that play alone.
+	var resumed nowPlayingSnapshot
+	haveResumed := false
 	for {
 		ctx, cancel := quietWakeStepCtx()
 		np := s.quietWakeNowPlaying(ctx, s.boxHost)
@@ -1758,6 +1767,13 @@ func (s *Server) watchQuietWakeResume(window time.Duration) (nowPlayingSnapshot,
 		case np.Source == "" || np.Source == "STANDBY" || np.Source == "INVALID_SOURCE":
 			return np, stops
 		case np.PlayStatus == "PLAY_STATE" || np.PlayStatus == "BUFFERING_STATE":
+			if !haveResumed {
+				resumed, haveResumed = np, true
+			} else if movedOnFrom(np, resumed) {
+				s.logger.Info("wake: the speaker moved on from what it resumed (a group join or a new play), leaving it playing",
+					"stops", stops, "resumedSource", resumed.Source, "source", np.Source, "playStatus", np.PlayStatus)
+				return np, stops
+			}
 			if stops >= quietWakeMaxStops {
 				s.logger.Warn("wake: the speaker kept playing what it resumed after the quiet wake", "stops", stops, "source", np.Source, "playStatus", np.PlayStatus)
 				return np, stops

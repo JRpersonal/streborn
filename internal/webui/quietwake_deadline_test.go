@@ -225,3 +225,51 @@ func TestNativeActivationIsNotAUserPlay(t *testing.T) {
 		t.Fatal("a play STR pushed must still count")
 	}
 }
+
+// #2385 (2026-12-09, ST30 woken by the app for a group): the app sends its
+// group form a few seconds into the wake, while the member's resume watch
+// still runs. The member resumed its own station, took two STOPs, then joined
+// the group and played the main speaker's BLUETOOTH, and the third STOP went
+// to that. A speaker that moved on from what it resumed is left playing.
+func TestQuietWakeLeavesASpeakerThatMovedOnToItsGroupPlaying(t *testing.T) {
+	t.Parallel()
+	s := &Server{logger: slog.New(slog.NewTextHandler(io.Discard, nil)), boxHost: "192.0.2.10"}
+	var stops atomic.Int32
+	s.quietWakeNowPlayingFn = func(context.Context, string) nowPlayingSnapshot {
+		if stops.Load() >= 2 {
+			return nowPlayingSnapshot{Source: "BLUETOOTH", PlayStatus: "PLAY_STATE"}
+		}
+		return nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", Location: "http://192.0.2.10:8888/stream/a", PlayStatus: "BUFFERING_STATE"}
+	}
+	s.quietWakeStopFn = func(context.Context, string) error {
+		stops.Add(1)
+		return nil
+	}
+	np, n := s.watchQuietWakeResume(quietWakeResumeWatch)
+	if n != 2 || stops.Load() != 2 {
+		t.Fatalf("STOP sent %d times (watch says %d), want 2: none to the group's audio", stops.Load(), n)
+	}
+	if np.Source != "BLUETOOTH" {
+		t.Fatalf("watch ended on %q, want the group's BLUETOOTH", np.Source)
+	}
+}
+
+// Same rule for a join onto a station: same source, another station.
+func TestQuietWakeLeavesASpeakerThatMovedOnToAnotherStation(t *testing.T) {
+	t.Parallel()
+	s := &Server{logger: slog.New(slog.NewTextHandler(io.Discard, nil)), boxHost: "192.0.2.10"}
+	var stops atomic.Int32
+	s.quietWakeNowPlayingFn = func(context.Context, string) nowPlayingSnapshot {
+		if stops.Load() >= 1 {
+			return nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", Location: "http://192.0.2.20:8888/stream/b", PlayStatus: "PLAY_STATE"}
+		}
+		return nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", Location: "http://192.0.2.10:8888/stream/a", PlayStatus: "BUFFERING_STATE"}
+	}
+	s.quietWakeStopFn = func(context.Context, string) error {
+		stops.Add(1)
+		return nil
+	}
+	if _, n := s.watchQuietWakeResume(quietWakeResumeWatch); n != 1 {
+		t.Fatalf("STOP sent %d times, want 1: the second read is the group's station", n)
+	}
+}
