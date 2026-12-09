@@ -230,6 +230,13 @@ export function RemoveGroupMember(masterHost, masterPort, memberIP) {
   return callOptionalBinding('RemoveGroupMember', [masterHost, masterPort, memberIP]);
 }
 
+// SetDisplayTrackBrief sets how long the track stays on the speaker's panel:
+// only a few seconds after each change, or always (#2230). Optional binding,
+// per the note above.
+export function SetDisplayTrackBrief(host, port, brief) {
+  return callOptionalBinding('SetDisplayTrackBrief', [host, port, brief]);
+}
+
 // SeekTrack jumps to a second of the playing music-library track (discussion
 // #1207). Optional binding, per the note above.
 export function SeekTrack(host, port, positionSec) {

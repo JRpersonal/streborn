@@ -52,7 +52,7 @@ func TestPhoneRemoteLocalesCarryTheDisplayKeys(t *testing.T) {
 		t.Fatal("could not find any locale bundle in indexHTML")
 	}
 	for _, key := range []string{"dsHead", "dsSum", "dsTrack", "dsArtist", "dsTitle", "dsBoth",
-		"dsClock", "dsMsg", "dsNotices", "dsSplash", "dsSaved", "dsFail"} {
+		"dsClock", "dsMsg", "dsNotices", "dsSplash", "dsSaved", "dsFail", "dsAlways", "dsBrief"} {
 		got := len(regexp.MustCompile(`[{,]`+key+`:"`).FindAllString(indexHTML, -1))
 		if got != bundles {
 			t.Errorf("%s: %d locale bundles but %d keys", key, bundles, got)
@@ -89,6 +89,24 @@ func TestPhoneRemoteStartVolumeCard(t *testing.T) {
 		got := len(regexp.MustCompile(`[{,]`+key+`:"`).FindAllString(indexHTML, -1))
 		if got != bundles {
 			t.Errorf("%s: %d locale bundles but %d keys", key, bundles, got)
+		}
+	}
+}
+
+// The track row offers its third choice (#2230): the song only 10 s after
+// each change. The row shows with the mode row and only where the agent
+// answers brief, and a save carries it then.
+func TestPhoneRemoteDisplayTrackBriefChoice(t *testing.T) {
+	for _, want := range []string{
+		`id="dsBriefRow" hidden`,
+		`data-dsbrief="0"`,
+		`data-dsbrief="1"`,
+		"dsBrief = dt && typeof dt.brief === 'boolean' ? dt.brief : null;",
+		"if (brow) brow.hidden = !on || dsBrief === null;",
+		"if (kind === 'track' && dsBrief !== null) body.brief = dsBrief;",
+	} {
+		if !strings.Contains(indexHTML, want) {
+			t.Errorf("display brief choice: %q is gone", want)
 		}
 	}
 }

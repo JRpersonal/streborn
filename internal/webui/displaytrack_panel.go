@@ -55,6 +55,7 @@ import (
 	"io"
 	"net/http"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -121,6 +122,9 @@ type panelModel struct {
 	// ended: the radio stream this belonged to is gone. The panel stays off
 	// until a new title or a new stream.
 	ended bool
+	// start counts the streams started (panelNewStream and its kin), so the
+	// same station started again is a change for the brief track (#2230).
+	start uint64
 }
 
 // panelState is the panel bookkeeping; embedded in Server.
@@ -147,7 +151,22 @@ type panelState struct {
 	hour12Known bool
 	hour12Tried time.Time
 	hour12Read  func() (hour12, ok bool) // test seam; nil reads the speaker
+
+	// The brief track (#2230): with the track setting's "at each change"
+	// choice the song stands on the panel for briefTrackShow after each
+	// change and then goes off. briefKey is the song the window belongs to,
+	// briefUntil its end, briefTimer redraws the panel then.
+	briefKey   string
+	briefUntil time.Time
+	briefTimer *time.Timer
+	briefDur   time.Duration // test seam; zero is briefTrackShow
+	// starts numbers the streams started, for panelModel.start
+	starts uint64
 }
+
+// briefTrackShow is how long the brief track stays on the panel after a
+// change of song or station: long enough to read artist and title once.
+const briefTrackShow = 10 * time.Second
 
 // spotifyPanelName is the top line for Spotify started from the Spotify app,
 // where STR knows no preset name.
@@ -161,6 +180,8 @@ func (s *Server) panelNewStream(boxURL, title string) {
 		m = panelModel{kind: panelSpotify, station: title}
 	}
 	s.panelMu.Lock()
+	s.starts++
+	m.start = s.starts
 	s.panel = m
 	s.panelMu.Unlock()
 	s.refreshTrackPanel()
@@ -192,6 +213,8 @@ func (s *Server) panelSameStreamAgain(boxURL, title, lastSong string) {
 		m.raw = strings.TrimSpace(lastSong)
 	}
 	s.panelMu.Lock()
+	s.starts++
+	m.start = s.starts
 	s.panel = m
 	s.panelMu.Unlock()
 	s.refreshTrackPanel()
@@ -279,7 +302,8 @@ func (s *Server) CurrentSpotifyMeta() (streamproxy.SpotifyTitleMeta, bool) {
 func (s *Server) PanelSpotifyActive() {
 	s.panelMu.Lock()
 	track, artist := s.spotifyNow[0], s.spotifyNow[1]
-	s.panel = panelModel{kind: panelSpotify, station: spotifyPanelName, artist: artist, title: track, raw: joinArtistTitle(artist, track)}
+	s.starts++
+	s.panel = panelModel{kind: panelSpotify, station: spotifyPanelName, artist: artist, title: track, raw: joinArtistTitle(artist, track), start: s.starts}
 	s.panelMu.Unlock()
 	s.refreshTrackPanel()
 }
@@ -321,6 +345,14 @@ func (s *Server) panelText() (oled.TrackText, bool) {
 			m.station = lp.title
 		}
 	}
+	if trackOn && s.displayTrackBrief() {
+		// the track only for a few seconds after each change: then the
+		// clock alone, or nothing at all
+		trackOn = s.briefTrackShowing(strings.Join([]string{m.kind, strconv.FormatUint(m.start, 10), m.station, m.artist, m.title, m.raw}, "\x00"))
+		if !trackOn && !clockOn {
+			return oled.TrackText{}, false
+		}
+	}
 	t := oled.TrackText{Station: m.station}
 	if trackOn {
 		switch s.displayTrackMode() {
@@ -352,7 +384,11 @@ func (s *Server) panelText() (oled.TrackText, bool) {
 // refreshTrackPanel draws the model with the current settings, or lets the
 // panel go when there is nothing to draw. A no-op on a speaker without a
 // supported panel.
-func (s *Server) refreshTrackPanel() {
+func (s *Server) refreshTrackPanel() { s.refreshTrackPanelBecause("nothing to show") }
+
+// refreshTrackPanelBecause is refreshTrackPanel with the reason logged when
+// the panel is let go.
+func (s *Server) refreshTrackPanelBecause(reason string) {
 	p := s.panelSink()
 	if !p.Supported() {
 		return
@@ -378,7 +414,7 @@ func (s *Server) refreshTrackPanel() {
 			// has nothing that asks a playing speaker to repaint: the one
 			// nudge it has is a standby request, for a speaker in standby
 			// only.
-			p.ClearSourceClock(src, "nothing to show")
+			p.ClearSourceClock(src, reason)
 		}
 		return
 	}
@@ -386,7 +422,43 @@ func (s *Server) refreshTrackPanel() {
 		p.Show(t)
 		return
 	}
-	p.Clear("nothing to show")
+	p.Clear(reason)
+}
+
+// briefTrackShowing reports whether the brief track window for the song key
+// is open. A key it has not seen before opens a new window of briefTrackShow
+// and sets a timer that redraws the panel when it closes. Takes panelMu.
+func (s *Server) briefTrackShowing(key string) bool {
+	now := time.Now()
+	s.panelMu.Lock()
+	defer s.panelMu.Unlock()
+	if key != s.briefKey {
+		d := s.briefDur
+		if d <= 0 {
+			d = briefTrackShow
+		}
+		s.briefKey, s.briefUntil = key, now.Add(d)
+		if s.briefTimer != nil {
+			s.briefTimer.Stop()
+		}
+		s.briefTimer = time.AfterFunc(d, s.briefTrackOver)
+	}
+	return now.Before(s.briefUntil)
+}
+
+// briefTrackOver is the brief track's timer: the window closed, so the panel
+// is drawn again, now without the track.
+func (s *Server) briefTrackOver() {
+	s.logger.Debug("display brief track time over")
+	s.refreshTrackPanelBecause("brief track shown")
+}
+
+// restartBriefTrack makes the next draw open a new brief track window, so a
+// setting changed while music plays shows the song once at once.
+func (s *Server) restartBriefTrack() {
+	s.panelMu.Lock()
+	s.briefKey = ""
+	s.panelMu.Unlock()
 }
 
 // panelInput reports whether the speaker is on one of its own inputs where
@@ -441,6 +513,10 @@ func (s *Server) inputPanelKind(src string) (kind inputScreen, artist, title str
 		s.panelMu.Lock()
 		artist, title = s.btNow[0], s.btNow[1]
 		s.panelMu.Unlock()
+		if trackOn && (artist != "" || title != "") && s.displayTrackBrief() {
+			// the phone's song only for a few seconds after each change
+			trackOn = s.briefTrackShowing(strings.Join([]string{src, artist, title}, "\x00"))
+		}
 	}
 	return inputScreenFor(src, clockOn, trackOn, artist != "" || title != ""), artist, title, clockOn
 }
@@ -611,6 +687,27 @@ func (s *Server) displayClockEnabled() bool {
 	// On by default where STR draws on the panel, like the track itself
 	// (displayTrackEnabled); "0" keeps a user's "off".
 	return readBoolFlag(clockPathFor(s.displayTrackPath), s.trackOnPanel())
+}
+
+// defaultDisplayTrackBriefPath is the NAND flag file for the track setting's
+// "only for a few seconds at each change" choice (#2230); "1" means brief,
+// absent or "0" the track stays on the panel.
+const defaultDisplayTrackBriefPath = "/mnt/nv/streborn/display-track-brief"
+
+// briefPathFor keeps a test override of displayTrackPath and the brief flag
+// together, like modePathFor.
+func briefPathFor(enabledPath string) string {
+	if enabledPath == "" || enabledPath == defaultDisplayTrackPath {
+		return defaultDisplayTrackBriefPath
+	}
+	return enabledPath + ".brief"
+}
+
+// displayTrackBrief reports whether the track shows only briefly after each
+// change of song or station. Only meaningful where STR draws on the panel:
+// the re-send path has nothing to take off again.
+func (s *Server) displayTrackBrief() bool {
+	return readBoolFlag(briefPathFor(s.displayTrackPath), false)
 }
 
 // hour12Retry spaces out reads of the speaker's time format after one failed.
