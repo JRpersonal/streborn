@@ -30,6 +30,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // change is one parsed Conventional Commit that made the cut.
@@ -351,11 +352,18 @@ func parseSubject(subject string) (change, bool) {
 	return change{}, false
 }
 
+// capitalize upper-cases the first letter of a summary, except when the first
+// word is a brand written with a lower-case first letter and a capital second
+// one (iHeartRadio, iPhone, eBay): "IHeartRadio" is a misspelling, not a
+// capitalised sentence start.
 func capitalize(s string) string {
 	if s == "" {
 		return s
 	}
 	r := []rune(s)
+	if len(r) > 1 && unicode.IsLower(r[0]) && unicode.IsUpper(r[1]) {
+		return s
+	}
 	r[0] = []rune(strings.ToUpper(string(r[0])))[0]
 	return string(r)
 }
