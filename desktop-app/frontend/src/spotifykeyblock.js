@@ -7,6 +7,11 @@
 // with why and what to do (the reason distinctions of the Spotify page,
 // spotifyrefused.js).
 //
+// Two looks, because the two cases last differently (#2318): a refused
+// account (Spotify will not play it on (STR), only Spotify can lift that) is
+// the red "Blocked"; a rejected login, which one tap in the Spotify app (or
+// an engine update) usually clears, is the amber "Sign in again".
+//
 // Which account a key plays with is the speaker's decision, not the app's
 // (internal/spotify/keyaccount.go):
 //
@@ -120,6 +125,13 @@ const BLOCKED_ICON = '<svg class="key-blocked-icon" viewBox="0 0 16 16" width="1
   + '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/>'
   + '<line x1="3.6" y1="12.4" x2="12.4" y2="3.6" stroke="currentColor" stroke-width="1.5"/></svg>';
 
+// keyBlockWord is the badge's word: "Sign in again" for a rejected login, the
+// step that usually clears it, "Blocked" for an account Spotify refuses.
+export function keyBlockWord(block, t) {
+  if (!block) return '';
+  return block.kind === 'login' ? t('musicServices.tab.signInAgain') : t('preset.spotifyBlocked.badge');
+}
+
 // keyBlockBadgeHTML is the badge in a key tile's head: the word "Blocked" on
 // screen, the whole tooltip for a screen reader in the same element, so the
 // badge never speaks by its colour alone. A focusable button (Enter or Space
@@ -135,7 +147,7 @@ const BLOCKED_ICON = '<svg class="key-blocked-icon" viewBox="0 0 16 16" width="1
 export function keyBlockBadgeHTML(block, t, opts = {}) {
   if (!block) return '';
   const tip = keyBlockTip(block, t);
-  const word = t('preset.spotifyBlocked.badge');
+  const word = keyBlockWord(block, t);
   const name = opts.slot ? ` data-slot="${escapeAttr(opts.slot)}" data-scope="${escapeAttr(opts.scope || 'keys')}"` : '';
   if (opts.inButton) {
     return `<span class="key-blocked key-blocked--in-button" data-kind="${block.kind}"${name} data-key-tip="${escapeAttr(tip)}">`

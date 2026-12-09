@@ -2286,6 +2286,14 @@ html.a11y-light .preset.error .name { color: #991b1b; }
 .key-blocked-icon { flex: 0 0 auto; }
 .key-blocked:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 html.a11y-contrast .key-blocked { border-color: var(--signal-red); background: transparent; }
+/* "Sign in again": a rejected login, which one tap usually clears, in the
+   warning colour; red stays for an account Spotify refuses (#2318). */
+.key-blocked[data-kind="login"] {
+  border-color: color-mix(in srgb, var(--signal-yellow) 55%, transparent);
+  background: color-mix(in srgb, var(--signal-yellow) 12%, transparent);
+  color: var(--signal-yellow);
+}
+html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-yellow); background: transparent; }
 .key-blocked-tip {
   position: fixed;
   z-index: 10000;

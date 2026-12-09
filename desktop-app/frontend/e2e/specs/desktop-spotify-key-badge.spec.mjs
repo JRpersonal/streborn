@@ -91,14 +91,19 @@ for (const ui2 of [true, false]) {
       await expect(badge(page, 2).locator('.key-blocked-word')).toHaveText(en('preset.spotifyBlocked.badge'));
       await expect(badge(page, 2)).toHaveAttribute('data-kind', 'refused');
       await expect(badge(page, 5)).toHaveAttribute('data-kind', 'login');
+      // A rejected login, which one tap usually clears, says the step and
+      // not "Blocked" (#2318).
+      await expect(badge(page, 5).locator('.key-blocked-word')).toHaveText(en('musicServices.tab.signInAgain'));
       for (const slot of [1, 3, 4, 6]) await expect(badge(page, slot)).toHaveCount(0);
       // Its words for a screen reader are the tooltip's, not the colour.
       await expect(badge(page, 2)).toHaveAccessibleName(`${en('preset.spotifyBlocked.badge')}: ${tipText('refused')}`);
-      await expect(badge(page, 5)).toHaveAccessibleName(`${en('preset.spotifyBlocked.badge')}: ${tipText('login')}`);
+      await expect(badge(page, 5)).toHaveAccessibleName(`${en('musicServices.tab.signInAgain')}: ${tipText('login')}`);
       // No account id on the page.
       const text = await page.locator('#presets').innerText();
       expect(text).not.toContain(BEN);
       expect(text).not.toContain(NONAME);
+      // Both looks side by side, no tooltip open.
+      await shot(page, `after-${ui2 ? 'ui2' : 'classic'}-en-badges`);
     });
 
     test('2. the tile keeps its height', async ({ app }) => {
@@ -220,6 +225,11 @@ for (const theme of ['light', 'contrast']) {
         expect(look.edge).not.toBe('rgba(0, 0, 0, 0)');
         expect(look.edgeWidth).toBe('1px');
         await expect(badge(page, 2).locator('.key-blocked-word')).toHaveText(en('preset.spotifyBlocked.badge'));
+        // The rejected login is drawn in the warning colour, not the refusal's
+        // red (#2318).
+        const loginColor = await badge(page, 5).evaluate((el) => getComputedStyle(el).color);
+        expect(loginColor).not.toBe(look.color);
+        expect(loginColor).not.toBe(look.tileBg);
         await badge(page, 2).hover();
         await expect(tip(page)).toBeVisible();
         await shot(page, `after-${ui2 ? 'ui2' : 'classic'}-en-${theme}`);
