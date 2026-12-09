@@ -1277,6 +1277,7 @@
   "usServices.connectFailed": "喇叭不接受這個帳號：{{err}}",
   "usServices.iheartProfileTooLarge": "喇叭內建的 iHeartRadio 用戶端無法處理較新的 iHeart 帳號，因此無法加入這個帳號。帳號本身沒有任何問題。",
   "usServices.connectAccountExists": "喇叭上仍保留這個帳號較舊的登入資料（可能來自 Bose App），因此不接受新的登入。請移除舊的登入資料，然後重新登入。",
+  "usServices.connectAccountBlocked": "雖然已沒有 STR 可以移除的舊登入資料，喇叭仍持續拒絕這個帳號。封鎖存在於喇叭的韌體內部，因此移除後重新登入也無濟於事。請在這台喇叭上改用此服務的其他帳號。",
   "usServices.removeOldSignIn": "移除舊的登入資料並重新登入",
   "usServices.oldSignInRemoved": "舊的登入資料已移除。請現在重新登入。",
   "usServices.disconnectTitle": "要中斷 {{service}} 的連線嗎？",

@@ -1153,6 +1153,7 @@
   "usServices.connectFailed": "Skaļrunis nepieņēma kontu: {{err}}",
   "usServices.iheartProfileTooLarge": "Skaļruņa iebūvētais iHeartRadio klients nespēj apstrādāt jaunākus iHeart kontus, tāpēc šo kontu nevar pievienot. Ar pašu kontu viss ir kārtībā.",
   "usServices.connectAccountExists": "Skaļrunī joprojām ir vecāka šī konta pierakstīšanās, droši vien no Bose lietotnes, un jaunu virs tās tas nepieņem. Noņem veco pierakstīšanos un pieraksties vēlreiz.",
+  "usServices.connectAccountBlocked": "Skaļrunis joprojām atraida šo kontu, lai gan nav palikusi neviena vecāka pierakstīšanās, ko STR varētu noņemt. Bloķēšana ir skaļruņa programmaparatūrā, tāpēc noņemšana un atkārtota pierakstīšanās nepalīdzēs. Izmēģini citu šī pakalpojuma kontu šajā skaļrunī.",
   "usServices.removeOldSignIn": "Noņemt veco pierakstīšanos un pierakstīties vēlreiz",
   "usServices.oldSignInRemoved": "Vecā pierakstīšanās ir noņemta. Tagad pieraksties vēlreiz.",
   "usServices.disconnectTitle": "Atvienot {{service}}?",

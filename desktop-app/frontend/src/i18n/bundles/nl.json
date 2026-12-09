@@ -1153,6 +1153,7 @@
   "usServices.connectFailed": "De speaker heeft het account niet geaccepteerd: {{err}}",
   "usServices.iheartProfileTooLarge": "De ingebouwde iHeartRadio-client van de speaker kan niet overweg met nieuwere iHeart-accounts, dus dit account kan niet worden toegevoegd. Met het account zelf is niets mis.",
   "usServices.connectAccountExists": "De speaker heeft nog een oudere aanmelding van dit account, waarschijnlijk uit de Bose-app, en neemt daarbovenop geen nieuwe aan. Verwijder de oude aanmelding en meld je opnieuw aan.",
+  "usServices.connectAccountBlocked": "De speaker blijft dit account weigeren, hoewel er geen oudere aanmelding meer is die STR kan verwijderen. De blokkade zit in de firmware van de speaker, dus verwijderen en opnieuw aanmelden helpt niet. Probeer een ander account voor deze dienst op deze speaker.",
   "usServices.removeOldSignIn": "Oude aanmelding verwijderen en opnieuw aanmelden",
   "usServices.oldSignInRemoved": "De oude aanmelding is verwijderd. Meld je nu opnieuw aan.",
   "usServices.disconnectTitle": "{{service}} loskoppelen?",

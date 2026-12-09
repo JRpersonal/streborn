@@ -210,6 +210,14 @@ describe('usConnectError', () => {
     expect(usConnectBlockedByOldSignIn(wrongPassword)).toBe(false);
     expect(usConnectBlockedByOldSignIn('timeout')).toBe(false);
   });
+  it('says the firmware blocks the account and offers no removal when nothing is left to remove (#2324)', () => {
+    const blocked = new Error('status 502: {"code":"account-blocked","error":"The speaker keeps refusing this account although no older sign-in is left that STR can remove. The block sits inside the speaker\'s firmware."}');
+    expect(usConnectError(blocked)).toEqual(['usServices.connectAccountBlocked', {}]);
+    expect(usConnectBlockedByOldSignIn(blocked)).toBe(false);
+    // Even when the text names the firmware error, the code decides.
+    const blockedNamed = new Error('status 502: {"code":"account-blocked","error":"speaker error 1024 SOURCE_ALREADY_EXISTS"}');
+    expect(usConnectBlockedByOldSignIn(blockedNamed)).toBe(false);
+  });
   it('passes any other refusal on with the agent reason', () => {
     const refused = new Error('status 502: the speaker refused the account: status 500');
     expect(usConnectError(refused)).toEqual(['usServices.connectFailed', { err: 'status 502: the speaker refused the account: status 500' }]);

@@ -279,6 +279,29 @@ for (const ui2 of [false, true]) {
     });
   });
 
+  // #2324, second round: the agent removed every candidate, the speaker's
+  // own store held no iHeartRadio entry, and the speaker still refused. The
+  // removal offer only looped, so the app says the firmware blocks it.
+  test.describe(`Music services, ${layout} layout, the speaker's firmware blocks the account`, () => {
+    const BLOCKED = 'status 502: {"code":"account-blocked","error":"The speaker keeps refusing this account although no older sign-in is left that STR can remove. The block sits inside the speaker\'s firmware."}\n';
+    test.use({ ui2, scenario: { bindings: {
+      ...bindings(US),
+      LinkMusicService: { error: BLOCKED },
+    } } });
+
+    test('9. a sign-in the firmware blocks says so and offers no removal', async ({ app, mock }) => {
+      const { page } = app;
+      await openView(page, ui2, 'us');
+      await page.locator('#usUser-iheart').fill(ACCOUNT);
+      await page.locator('#usPass-iheart').fill('pw');
+      await page.locator('[data-usconnect="iheart"]').click();
+      const msg = page.locator('#usServicesMsg');
+      await expect(msg).toContainText(en('usServices.connectAccountBlocked'));
+      await expect(msg.locator('[data-usremoveold]')).toHaveCount(0);
+      expect(await mock.calls('UnlinkMusicService')).toEqual([]);
+    });
+  });
+
   test.describe(`Music services, ${layout} layout, a speaker outside the US`, () => {
     test.use({ ui2, scenario: { bindings: bindings(DE) } });
 

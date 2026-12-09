@@ -1153,6 +1153,7 @@
   "usServices.connectFailed": "El altavoz no aceptó la cuenta: {{err}}",
   "usServices.iheartProfileTooLarge": "El cliente de iHeartRadio integrado en el altavoz no admite las cuentas de iHeart más recientes, así que no se puede añadir esta cuenta. La cuenta en sí no tiene ningún problema.",
   "usServices.connectAccountExists": "El altavoz aún guarda un inicio de sesión antiguo de esta cuenta, probablemente de la app de Bose, y no acepta uno nuevo encima. Quita el inicio de sesión antiguo y vuelve a iniciar sesión.",
+  "usServices.connectAccountBlocked": "El altavoz sigue rechazando esta cuenta, aunque ya no queda ningún inicio de sesión antiguo que STR pueda quitar. El bloqueo está dentro del firmware del altavoz, así que quitarlo y volver a iniciar sesión no sirve. Prueba otra cuenta de este servicio en este altavoz.",
   "usServices.removeOldSignIn": "Quitar el inicio de sesión antiguo y volver a iniciar sesión",
   "usServices.oldSignInRemoved": "Se quitó el inicio de sesión antiguo. Vuelve a iniciar sesión ahora.",
   "usServices.disconnectTitle": "¿Desconectar {{service}}?",

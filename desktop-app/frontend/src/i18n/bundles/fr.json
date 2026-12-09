@@ -1153,6 +1153,7 @@
   "usServices.connectFailed": "L'enceinte n'a pas accepté le compte : {{err}}",
   "usServices.iheartProfileTooLarge": "Le client iHeartRadio intégré à l'enceinte ne gère pas les comptes iHeart récents, ce compte ne peut donc pas être ajouté. Le compte lui-même n'a aucun problème.",
   "usServices.connectAccountExists": "L'enceinte garde encore une ancienne connexion de ce compte, sans doute faite avec l'app Bose, et n'en accepte pas de nouvelle par-dessus. Supprime l'ancienne connexion et reconnecte-toi.",
+  "usServices.connectAccountBlocked": "L'enceinte refuse toujours ce compte, alors qu'il ne reste aucune ancienne connexion que STR puisse supprimer. Le blocage se trouve dans le firmware de l'enceinte, donc supprimer puis se reconnecter n'y change rien. Essaie un autre compte de ce service sur cette enceinte.",
   "usServices.removeOldSignIn": "Supprimer l'ancienne connexion et se reconnecter",
   "usServices.oldSignInRemoved": "L'ancienne connexion est supprimée. Reconnecte-toi maintenant.",
   "usServices.disconnectTitle": "Déconnecter {{service}} ?",

@@ -1153,6 +1153,7 @@
   "usServices.connectFailed": "Hoparlör hesabı kabul etmedi: {{err}}",
   "usServices.iheartProfileTooLarge": "Hoparlörün yerleşik iHeartRadio istemcisi yeni iHeart hesaplarını işleyemiyor, bu yüzden bu hesap eklenemiyor. Hesabın kendisinde bir sorun yok.",
   "usServices.connectAccountExists": "Hoparlörde bu hesabın daha eski bir oturumu hâlâ duruyor, büyük olasılıkla Bose uygulamasından, ve bunun üzerine yeni bir oturum kabul etmiyor. Eski oturumu kaldır ve yeniden oturum aç.",
+  "usServices.connectAccountBlocked": "Hoparlör bu hesabı reddetmeye devam ediyor, oysa STR'nin kaldırabileceği eski bir oturum kalmadı. Engel hoparlörün donanım yazılımının içinde, bu yüzden kaldırıp yeniden oturum açmak işe yaramaz. Bu hoparlörde bu hizmet için başka bir hesap dene.",
   "usServices.removeOldSignIn": "Eski oturumu kaldır ve yeniden oturum aç",
   "usServices.oldSignInRemoved": "Eski oturum kaldırıldı. Şimdi yeniden oturum aç.",
   "usServices.disconnectTitle": "{{service}} bağlantısı kesilsin mi?",

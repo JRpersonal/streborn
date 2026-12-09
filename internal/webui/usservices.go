@@ -220,9 +220,22 @@ func (s *Server) handleNativeAccount(typ string) http.HandlerFunc {
 				// #2324: an older sign-in (typically made with the Bose app)
 				// blocks the new one. Signing in again is what the owner asks
 				// for, so the old entry goes and the sign-in is tried again.
-				err = s.signInOverOldEntry(ctx, typ, display, req.User, req.Password, err)
+				var tried oldEntryOutcome
+				tried, err = s.signInOverOldEntry(ctx, typ, display, req.User, req.Password, err)
 				if isSourceAlreadyExists(err) {
-					s.logger.Warn("us-services: the speaker still holds an older sign-in after removing it", "service", typ, "err", err)
+					if n, found, serr := s.storedFirmwareEntryCount(typ); tried.nothingLeft() && found && serr == nil && n == 0 {
+						// #2324: every candidate was already gone, the speaker's
+						// own store holds no entry of the service, and still the
+						// sign-in is refused. Offering the removal again only
+						// loops; the block sits inside the firmware.
+						s.logger.Warn("us-services: the speaker refuses the sign-in although nothing removable is left", "service", typ, "candidates", tried.candidates, "removed", tried.removed, "storeEntries", n, "err", err)
+						writeJSON(w, http.StatusBadGateway, map[string]any{
+							"error": accountBlockedText,
+							"code":  codeAccountBlocked,
+						})
+						return
+					}
+					s.logger.Warn("us-services: the speaker still holds an older sign-in after removing it", "service", typ, "candidates", tried.candidates, "removed", tried.removed, "refused", tried.refused, "err", err)
 					writeJSON(w, http.StatusBadGateway, map[string]any{
 						"error": "the speaker still holds an older sign-in for this account (" + speakerErrorReason(err) + ")",
 						"code":  codeAccountExists,
@@ -265,6 +278,17 @@ func (s *Server) handleNativeAccount(typ string) http.HandlerFunc {
 // not remove it): an older sign-in the speaker keeps, so the app offers its
 // removal next to the login form.
 const codeAccountExists = "account-exists"
+
+// codeAccountBlocked answers a sign-in the speaker still refuses with
+// SOURCE_ALREADY_EXISTS when nothing STR could remove is left: every
+// candidate removal was answered "already removed" (none removed an entry,
+// none was refused), and the speaker's own source store holds no entry of
+// the service. Offering the removal again would only loop (#2324), so the
+// app says the block sits in the firmware and suggests another account.
+const codeAccountBlocked = "account-blocked"
+
+// accountBlockedText is the English sentence sent with codeAccountBlocked.
+const accountBlockedText = "The speaker keeps refusing this account although no older sign-in is left that STR can remove. The block sits inside the speaker's firmware."
 
 // isSourceAlreadyExists reports whether the speaker refused a sign-in because
 // it already holds this source with this account (error 1024
@@ -314,24 +338,46 @@ func (s *Server) oldEntryCandidates(ctx context.Context, typ, user string) []str
 // old account is dropped too, exactly as Disconnect does. Returns the last
 // sign-in's error (nil on success); a removal the speaker refuses moves on
 // to the next candidate, and if none could be removed the original refusal
-// comes back.
-func (s *Server) signInOverOldEntry(ctx context.Context, typ, display, user, pass string, refused error) error {
+// comes back. The outcome counts what the removals did, so a refusal that
+// outlives them can tell a firmware-side block from an entry still there.
+func (s *Server) signInOverOldEntry(ctx context.Context, typ, display, user, pass string, refused error) (oldEntryOutcome, error) {
 	err := refused
+	var out oldEntryOutcome
 	for _, old := range s.oldEntryCandidates(ctx, typ, user) {
+		out.candidates++
 		st := s.nativeAccountStore(typ)
 		st.registered = func() string { return old }
 		s.logger.Info("us-services: an older sign-in blocks the new one, removing it and signing in again", "service", typ, "old", maskForLog(old), "same", strings.EqualFold(old, user))
-		if res := s.removeAccountShared(ctx, typ, display, st); res.status != http.StatusOK {
+		res := s.removeAccountShared(ctx, typ, display, st)
+		out.removed += res.removed
+		if res.status != http.StatusOK {
+			out.refused++
 			reason, _ := res.body["error"].(string)
 			s.logger.Warn("us-services: could not remove the older sign-in", "service", typ, "old", maskForLog(old), "status", res.status, "reason", reason)
 			continue
 		}
 		err = s.nativeBox().SetMusicServiceAccount(ctx, typ, display, user, pass)
 		if !isSourceAlreadyExists(err) {
-			return err
+			return out, err
 		}
 	}
-	return err
+	return out, err
+}
+
+// oldEntryOutcome is what signInOverOldEntry's removals did: how many
+// candidate accounts it tried, how many removal calls the speaker confirmed
+// (an entry was really removed), and how many removals failed.
+type oldEntryOutcome struct {
+	candidates int
+	removed    int
+	refused    int
+}
+
+// nothingLeft reports whether the removals found nothing to remove: at least
+// one candidate was tried, the speaker removed no entry and no removal
+// failed, so every answer was "already removed".
+func (o oldEntryOutcome) nothingLeft() bool {
+	return o.candidates > 0 && o.removed == 0 && o.refused == 0
 }
 
 // codeIHeartProfileIDTooLarge names the firmware's iHeartRadio login failure
@@ -464,10 +510,13 @@ func stillLinked(srcs []boxapi.Source, typ string) bool {
 }
 
 // nativeRemoveResult is one account removal's answer: the HTTP status and
-// the JSON body.
+// the JSON body, plus (agent side only) how many removal calls the speaker
+// confirmed without an error, so a caller can tell a removal that removed
+// something from one that found everything already gone.
 type nativeRemoveResult struct {
-	status int
-	body   map[string]any
+	status  int
+	body    map[string]any
+	removed int
 }
 
 // nativeRemoveFlight is the removal running for one service. done closes
@@ -570,6 +619,7 @@ func (s *Server) removeNativeAccount(ctx context.Context, typ, display string, s
 		user, origin = st.carriedOver(), "carried-over"
 	}
 	alreadyRemoved := false
+	removed := 0
 	if user != "" {
 		err := box.RemoveMusicServiceAccount(ctx, typ, display, user)
 		if st.answered != nil {
@@ -585,6 +635,8 @@ func (s *Server) removeNativeAccount(ctx context.Context, typ, display string, s
 			}
 			alreadyRemoved = true
 			s.logger.Info("us-services: account already removed on the speaker", "service", typ, "account", origin, "err", err)
+		} else {
+			removed++
 		}
 	}
 	if user == "" || alreadyRemoved {
@@ -593,11 +645,11 @@ func (s *Server) removeNativeAccount(ctx context.Context, typ, display string, s
 		// token). It answers the removal by the known account with
 		// SOURCE_ALREADY_REMOVED, then refuses every sign-in with
 		// SOURCE_ALREADY_EXISTS. Its own store names the account.
-		s.removeStoredFirmwareEntries(ctx, box, typ, display, user)
+		removed += s.removeStoredFirmwareEntries(ctx, box, typ, display, user)
 	}
 	if err := st.clear(); err != nil {
 		s.logger.Warn("us-services: could not clear the stored source", "service", typ, "err", err)
-		return nativeRemoveResult{status: http.StatusInternalServerError, body: map[string]any{
+		return nativeRemoveResult{status: http.StatusInternalServerError, removed: removed, body: map[string]any{
 			"error": "could not clear the stored source",
 			"code":  "clear-failed",
 		}}
@@ -621,7 +673,7 @@ func (s *Server) removeNativeAccount(ctx context.Context, typ, display string, s
 			}
 			if i == nativeRemoveRereads-1 {
 				s.logger.Warn("us-services: the speaker still lists the account after the removal", "service", typ, "account", origin)
-				return nativeRemoveResult{status: http.StatusBadGateway, body: map[string]any{
+				return nativeRemoveResult{status: http.StatusBadGateway, removed: removed, body: map[string]any{
 					"error": "the speaker still lists the account after the removal",
 					"code":  "still-linked",
 				}}
@@ -629,7 +681,7 @@ func (s *Server) removeNativeAccount(ctx context.Context, typ, display string, s
 		}
 	}
 	s.logger.Info("us-services: account removed", "service", typ, "account", origin, "sent", user != "", "alreadyRemoved", alreadyRemoved)
-	return nativeRemoveResult{status: http.StatusOK, body: map[string]any{"ok": true}}
+	return nativeRemoveResult{status: http.StatusOK, removed: removed, body: map[string]any{"ok": true}}
 }
 
 // removeStoredFirmwareEntries removes every entry of typ the firmware's own
@@ -639,15 +691,13 @@ func (s *Server) removeNativeAccount(ctx context.Context, typ, display string, s
 // account is removed with an empty one. Each answer is logged with the
 // account's shape only, never the account: this is the forensic trail for
 // a speaker that refuses a sign-in after a removal it called done (#2324).
-func (s *Server) removeStoredFirmwareEntries(ctx context.Context, box nativeBoxAPI, typ, display, skip string) {
-	glob := s.sourcesStoreGlob
-	if glob == "" {
-		glob = boseSourcesGlob
-	}
-	_, entries, err := boxsources.Read(glob)
+// Returns how many removals the speaker confirmed without an error.
+func (s *Server) removeStoredFirmwareEntries(ctx context.Context, box nativeBoxAPI, typ, display, skip string) int {
+	_, entries, err := boxsources.Read(s.firmwareStoreGlob())
 	if err != nil {
 		s.logger.Warn("us-services: could not read the speaker's own source store", "service", typ, "err", err)
 	}
+	removed := 0
 	var tried []string
 	for _, e := range entries {
 		if !strings.EqualFold(e.Type, typ) || (skip != "" && e.Account == skip) || slices.Contains(tried, e.Account) {
@@ -657,6 +707,7 @@ func (s *Server) removeStoredFirmwareEntries(ctx context.Context, box nativeBoxA
 		err := box.RemoveMusicServiceAccount(ctx, typ, display, e.Account)
 		switch {
 		case err == nil:
+			removed++
 			s.logger.Info("us-services: removed an entry only the speaker's own store named", "service", typ, "account", boxsources.AccountShape(e.Account), "secretType", e.SecretType)
 		case isSourceAlreadyRemoved(err):
 			s.logger.Info("us-services: the speaker's own store names an entry it calls removed", "service", typ, "account", boxsources.AccountShape(e.Account), "secretType", e.SecretType)
@@ -664,6 +715,28 @@ func (s *Server) removeStoredFirmwareEntries(ctx context.Context, box nativeBoxA
 			s.logger.Warn("us-services: the speaker refused to remove an entry its own store names", "service", typ, "account", boxsources.AccountShape(e.Account), "secretType", e.SecretType, "err", err)
 		}
 	}
+	return removed
+}
+
+// firmwareStoreGlob is where the firmware's own source store is looked for.
+func (s *Server) firmwareStoreGlob() string {
+	if s.sourcesStoreGlob != "" {
+		return s.sourcesStoreGlob
+	}
+	return boseSourcesGlob
+}
+
+// storedFirmwareEntryCount counts the entries of typ the firmware's own
+// source store holds. found is false when the speaker has no store file, so
+// an empty count is only trusted from a store that was really read.
+func (s *Server) storedFirmwareEntryCount(typ string) (n int, found bool, err error) {
+	path, entries, err := boxsources.Read(s.firmwareStoreGlob())
+	for _, e := range entries {
+		if strings.EqualFold(e.Type, typ) {
+			n++
+		}
+	}
+	return n, path != "", err
 }
 
 // decodeNativeJSON enforces a JSON content type and decodes a small body.

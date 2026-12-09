@@ -1277,6 +1277,7 @@
   "usServices.connectFailed": "Der Lautsprecher hat das Konto nicht angenommen: {{err}}",
   "usServices.iheartProfileTooLarge": "Der eingebaute iHeartRadio-Client des Lautsprechers kommt mit neueren iHeart-Konten nicht zurecht, deshalb lässt sich dieses Konto nicht hinzufügen. Mit deinem Konto selbst ist alles in Ordnung.",
   "usServices.connectAccountExists": "Der Lautsprecher hat noch eine ältere Anmeldung dieses Kontos, vermutlich aus der Bose-App, und nimmt darüber keine neue an. Entferne die alte Anmeldung und melde dich neu an.",
+  "usServices.connectAccountBlocked": "Der Lautsprecher lehnt dieses Konto weiter ab, obwohl keine ältere Anmeldung mehr übrig ist, die STR entfernen kann. Die Sperre steckt in der Firmware des Lautsprechers, Entfernen und neu Anmelden hilft deshalb nicht. Versuch es an diesem Lautsprecher mit einem anderen Konto für diesen Dienst.",
   "usServices.removeOldSignIn": "Alte Anmeldung entfernen und neu anmelden",
   "usServices.oldSignInRemoved": "Die alte Anmeldung ist entfernt. Melde dich jetzt neu an.",
   "usServices.disconnectTitle": "{{service}} trennen?",

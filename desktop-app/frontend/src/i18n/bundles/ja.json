@@ -1153,6 +1153,7 @@
   "usServices.connectFailed": "スピーカーがアカウントを受け付けませんでした: {{err}}",
   "usServices.iheartProfileTooLarge": "スピーカー内蔵の iHeartRadio クライアントは新しい iHeart アカウントに対応していないため、このアカウントは追加できません。アカウント自体に問題はありません。",
   "usServices.connectAccountExists": "スピーカーにはこのアカウントの以前のログイン(おそらく Bose アプリによるもの)が残っており、その上から新しいログインを受け付けません。以前のログインを削除して、もう一度ログインしてください。",
+  "usServices.connectAccountBlocked": "STR が削除できる以前のログインはもう残っていないのに、スピーカーはこのアカウントを拒否し続けています。ブロックはスピーカーのファームウェア内部にあるため、削除して再ログインしても解決しません。このスピーカーでは、このサービスの別のアカウントをお試しください。",
   "usServices.removeOldSignIn": "以前のログインを削除してもう一度ログイン",
   "usServices.oldSignInRemoved": "以前のログインを削除しました。もう一度ログインしてください。",
   "usServices.disconnectTitle": "{{service}} の接続を解除しますか?",

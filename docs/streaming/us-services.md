@@ -125,6 +125,17 @@ refuses, or will not remove the old entry, the answer is 502
 `account-exists`, and the app offers "Remove the old sign-in and sign in
 again" next to the error.
 
+Some speakers keep refusing even when nothing is left to remove (#2324,
+a freshly rebooted ST10): every candidate removal answers `1047
+SOURCE_ALREADY_REMOVED`, the speaker's own `Sources.xml` holds no entry of
+the service, and the retried sign-in still answers `1024` within
+milliseconds. The block then sits inside the firmware, and offering the
+removal again only loops. So when no removal removed anything, none was
+refused, and the store was read and holds no entry of the service, the
+answer is 502 `account-blocked` instead. The app says the firmware blocks
+the account, offers no removal, and suggests another account for that
+service on this speaker.
+
 The password goes straight from the request to the speaker's `:8090` API
 and is never written or logged by STR.
 
@@ -233,7 +244,7 @@ the redirect, see `docs/MODEL-VARIANTS.md`). POST bodies must be JSON.
 |---|---|
 | `GET /api/us-services` | region, the availability list as served, the stored sources (masked), the recent registrations, and the firmware's own `PANDORA` and `IHEART` lines from `:8090/sources` |
 | `POST /api/us-services` `{"enabled":true}` | create the opt-in marker (`false` removes it); only needed outside the US |
-| `POST /api/pandora/account`, `POST /api/iheart/account` `{"user":"...","password":"..."}` | call `setMusicServiceAccount` on the speaker (needs a US speaker or the opt-in); a refusal answers 502 `account-refused` (or `iheart-profileid-too-large`). `1024 SOURCE_ALREADY_EXISTS` is answered by removing that account and trying once more; still refused, 502 `account-exists` |
+| `POST /api/pandora/account`, `POST /api/iheart/account` `{"user":"...","password":"..."}` | call `setMusicServiceAccount` on the speaker (needs a US speaker or the opt-in); a refusal answers 502 `account-refused` (or `iheart-profileid-too-large`). `1024 SOURCE_ALREADY_EXISTS` is answered by removing that account and trying once more; still refused, 502 `account-exists`, or 502 `account-blocked` when nothing removable is left |
 | `DELETE /api/pandora/account`, `DELETE /api/iheart/account` | call `removeMusicServiceAccount` with the STR registration's account, else the one `/sources` lists, else the carried-over one; delete the stored source and the reflect-file entry; answer 502 (`remove-refused`, `still-linked`) when the speaker refuses or still lists the account READY afterwards. The firmware's `1047 SOURCE_ALREADY_REMOVED` counts as removed (logged at INFO). One removal runs per service at a time: a DELETE arriving meanwhile waits and gets the same answer (503 `remove-busy` if it gives up first), so a client firing several at once (#1937) sends one removal to the speaker |
 | `GET /api/pandora/stations` | the linked account's stations from the speaker's own `/navigate` (`menu="radioStations"`, paged, up to 500): name, art, location, type. The account is read from `:8090/sources` and never returned. `409` `service-off` / `not-linked`, `502` with a short reason |
 | `POST /api/pandora/play` `{"location":"...","name":"..."}` | hand the station to the speaker's `/select`: the exact `<ContentItem>` the last list carried, or, for a location not in it, the same item rebuilt with the account from `:8090/sources` |
