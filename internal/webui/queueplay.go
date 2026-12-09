@@ -209,12 +209,18 @@ func (s *Server) startFolderKeyLocked(ctx context.Context, label string, slot in
 // where it means the same as Repeat-all.
 //
 // A key saved with a mode of its own (Preset.RepeatMode, the Library's mode at
-// "Save to key") keeps that mode, Repeat-one included: the owner saw it in the
-// Library when saving, and its Recently-played card, which plays the key, then
-// plays the same way the key does (#2269, "the key keeps the mode"). Only keys
-// saved before keys kept a mode follow the sticky mode above.
+// "Save to key") keeps that mode, and its Recently-played card, which plays
+// the key, then plays the same way the key does (#2269, "the key keeps the
+// mode"). A key of several tracks saved with Repeat-one plays the whole folder
+// on a loop (Repeat-all) instead of its first song over and over (Jens on
+// #2403): the repeat the owner asked for, applied to what the key holds. A
+// one-track key keeps Repeat-one. Only keys saved before keys kept a mode
+// follow the sticky mode above.
 func (s *Server) folderKeyPlayMode(p presets.Preset) (shuffle bool, rep repeatMode) {
 	if m, ok := keyRepeatMode(p); ok {
+		if m == repeatOne && len(p.Items) > 1 {
+			m = repeatAll
+		}
 		return p.Shuffle, m
 	}
 	shuffle, rep = p.Shuffle, repeatOff

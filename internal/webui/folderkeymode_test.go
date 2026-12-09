@@ -28,10 +28,8 @@ func TestFolderKeyPlayModeKeepsTheModeTheKeyWasSavedWith(t *testing.T) {
 		mode    string
 		want    repeatMode
 	}{
-		{false, "one", repeatOne},
 		{false, "off", repeatOff},
 		{true, "all", repeatAll},
-		{true, "ONE ", repeatOne},
 	} {
 		key := twoTrackFolderKey(8)
 		key.Shuffle, key.RepeatMode = tc.shuffle, tc.mode
@@ -40,6 +38,26 @@ func TestFolderKeyPlayModeKeepsTheModeTheKeyWasSavedWith(t *testing.T) {
 			t.Errorf("saved with shuffle=%v repeat=%q: plays shuffle=%v repeat=%s, want shuffle=%v repeat=%s",
 				tc.shuffle, tc.mode, sh, rep, tc.shuffle, tc.want)
 		}
+	}
+}
+
+// Jens on #2403: a folder or playlist key saved with Repeat-one plays the
+// whole folder on a loop, not its first song over and over. A one-track key
+// keeps Repeat-one, where it means the song itself.
+func TestFolderKeySavedWithRepeatOnePlaysTheFolderOnALoop(t *testing.T) {
+	s := &Server{playModePath: filepath.Join(t.TempDir(), "play-mode")}
+	withPlayMode(t, s, "shuffle=0 repeat=off\n")
+	for _, mode := range []string{"one", "ONE "} {
+		key := twoTrackFolderKey(8)
+		key.Shuffle, key.RepeatMode = true, mode
+		if sh, rep := s.folderKeyPlayMode(key); !sh || rep != repeatAll {
+			t.Errorf("folder key saved with %q: shuffle=%v repeat=%s, want shuffle and all", mode, sh, rep)
+		}
+	}
+	one := twoTrackFolderKey(8)
+	one.Items, one.RepeatMode = one.Items[:1], "one"
+	if _, rep := s.folderKeyPlayMode(one); rep != repeatOne {
+		t.Fatalf("one-track key saved with one: repeat=%s, want one", rep)
 	}
 }
 
@@ -66,14 +84,18 @@ func TestAppRecallOfAFolderKeyPlaysWithTheKeysMode(t *testing.T) {
 	withPlayMode(t, s, "shuffle=1 repeat=all\n")
 	key := offFolderKey(8, "MinimServer")
 	key.Shuffle, key.RepeatMode = false, "one"
+	if len(key.Items) < 2 {
+		t.Fatalf("the test key needs a folder of several tracks, has %d", len(key.Items))
+	}
 	if err := s.presets.SetSlot(key); err != nil {
 		t.Fatal(err)
 	}
 	if _, ref := s.playSlot(context.Background(), 8); ref != nil {
 		t.Fatalf("the folder key was refused: %+v", ref)
 	}
-	if snap := s.queue.snapshot(); snap.Repeat != "one" || snap.Shuffle {
-		t.Fatalf("repeat=%s shuffle=%v, want the key's Repeat-one in order", snap.Repeat, snap.Shuffle)
+	// Saved with Repeat-one, the folder plays on a loop as a whole, in order.
+	if snap := s.queue.snapshot(); snap.Repeat != "all" || snap.Shuffle {
+		t.Fatalf("repeat=%s shuffle=%v, want the whole folder on a loop in order", snap.Repeat, snap.Shuffle)
 	}
 	if sh, rep, _ := s.loadPlayMode(); !sh || rep != repeatAll {
 		t.Fatalf("sticky mode = shuffle %v repeat %s, want the Library's own mode untouched", sh, rep)

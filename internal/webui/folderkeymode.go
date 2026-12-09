@@ -16,6 +16,8 @@ import (
 // key keeps the mode. The Library's "Save to key" sends its shuffle and repeat
 // along, a hold-to-save of the folder that plays takes the mode it plays with,
 // and every press of the key starts the folder that way (folderKeyPlayMode).
+// The stored repeat is the one the Library showed; a folder of several tracks
+// saved with Repeat-one plays on a loop as a whole (Repeat-all).
 //
 // A key saved before this carries no repeat_mode and plays exactly as before.
 
