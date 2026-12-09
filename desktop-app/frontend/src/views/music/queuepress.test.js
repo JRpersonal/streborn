@@ -11,7 +11,7 @@ vi.mock('./nowplaying.js', () => ({ renderNowPlayingBar: vi.fn() }));
 vi.mock('./status.js', () => ({ refreshStatus: vi.fn() }));
 vi.mock('./live.js', () => ({ scheduleLiveBitrate: vi.fn(), scheduleLiveTitle: vi.fn() }));
 vi.mock('../settings.js', () => ({ throttledSetVolume: vi.fn() }));
-vi.mock('./volume.js', () => ({ currentPairTarget: () => null, musicVolEl: null, musicVolValEl: null, pairSetVolume: vi.fn() }));
+vi.mock('./volume.js', () => ({ currentPairTarget: () => null, musicVolEl: null, musicVolValEl: null, pairSetVolume: vi.fn(), rereadMusicVolumeAfterWake: vi.fn() }));
 
 let state;
 let play;
@@ -135,5 +135,22 @@ describe('nativeServiceDown', () => {
     expect(nativeServiceDown('{"code":"native-select-refused","detail":"10080"}')).toBe('');
     expect(nativeServiceDown('status 503: box_not_ready')).toBe('');
     expect(nativeServiceDown('')).toBe('');
+  });
+});
+
+// #2181: a press that switched the speaker on makes the slider read the level
+// the speaker came back to; a press on a playing speaker does not.
+describe('the volume slider after a press', () => {
+  it('re-reads the level after a press on a sleeping speaker only', async () => {
+    const vol = await import('./volume.js');
+    vol.rereadMusicVolumeAfterWake.mockClear();
+    api.PlaySlot.mockResolvedValue({});
+    await play(1);
+    expect(vol.rereadMusicVolumeAfterWake).toHaveBeenCalledWith(BOX);
+    vol.rereadMusicVolumeAfterWake.mockClear();
+    state.nowSource = 'LOCAL_INTERNET_RADIO';
+    state.nowPlayState = 'PLAY_STATE';
+    await play(1);
+    expect(vol.rereadMusicVolumeAfterWake).not.toHaveBeenCalled();
   });
 });

@@ -24,8 +24,9 @@ import { renderNowPlayingBar } from './nowplaying.js';
 import { BOX_LOOPBACK } from './presets.js';
 import { renderPresets } from './presettiles.js';
 import { refreshStatus } from './status.js';
-import { currentPairTarget, musicVolEl, musicVolValEl, pairSetVolume } from './volume.js';
+import { currentPairTarget, musicVolEl, musicVolValEl, pairSetVolume, rereadMusicVolumeAfterWake } from './volume.js';
 import { showVolumeValue } from './volumestep.js';
+import { appMustReapplyWakeVolume } from './wakevolume.js';
 
 // reapplyDesiredVolume re-sends the user's chosen volume after the box
 // has woken from standby to play. Waking from standby resets the box to
@@ -34,10 +35,16 @@ import { showVolumeValue } from './volumestep.js';
 // times across the wake window, reflect it in the slider right away, and
 // hold off the slider-from-box sync for a few seconds so it cannot snap
 // back to 30 in between. No-op until the user has actually set a volume.
+//
+// Only for an agent older than v1.13.0: a current one puts back the level
+// set while the speaker slept, or the start volume, in its own restore after
+// the wake, and this write landing before that restore kept a stale slider
+// level instead of the start volume (#2181, wakevolume.js).
 function reapplyDesiredVolume() {
   const v = state.desiredVolume;
   const box = state.currentBox;
   if (v == null || !box) return;
+  if (!appMustReapplyWakeVolume(box.version)) return;
   // Reflect the level in the slider right away and hold off the
   // slider-from-box sync. Send the volume early, while the box is still
   // buffering (before audio output), so the stream is not briefly audible
@@ -67,6 +74,15 @@ function reapplyDesiredVolume() {
   };
   setTimeout(apply, 250);
   setTimeout(apply, 1500);
+}
+
+// afterWakingPlay runs once a play on a speaker that was idle or in standby
+// returned: an older agent gets the slider's level again, and the slider reads
+// the level the speaker came back to a few seconds later, so it does not show
+// the one from before standby until the next volume read (#2181).
+function afterWakingPlay() {
+  reapplyDesiredVolume();
+  rereadMusicVolumeAfterWake(state.currentBox);
 }
 
 // presetPlayGen counts preset presses, so a lookup watch of an earlier press
@@ -183,7 +199,7 @@ export async function play(slot) {
     // it had is over, and the next one starts counting from the beginning.
     noteWakeSucceeded(state.currentBox.host);
     delete state.presetErrors[slot];
-    if (wasIdle) reapplyDesiredVolume();
+    if (wasIdle) afterWakingPlay();
     refreshStatus();
     setTimeout(refreshStatus, 1500);
     watchPresetDns(state.currentBox, p, gen);
@@ -202,7 +218,7 @@ export async function play(slot) {
           queuePressReturned(gen);
           noteWakeSucceeded(mb.host);
           delete state.presetErrors[slot];
-          if (wasIdle) reapplyDesiredVolume();
+          if (wasIdle) afterWakingPlay();
           refreshStatus();
           setTimeout(refreshStatus, 1500);
           watchPresetDns(mb, p, gen);
