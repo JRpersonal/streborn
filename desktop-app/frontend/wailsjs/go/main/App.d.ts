@@ -408,6 +408,8 @@ export function SetDisplaySplash(arg1:string,arg2:number,arg3:boolean):Promise<v
 
 export function SetDisplayTrack(arg1:string,arg2:number,arg3:boolean,arg4:string):Promise<void>;
 
+export function SetDisplayTrackBrief(arg1:string,arg2:number,arg3:boolean):Promise<void>;
+
 export function SetMaxVolume(arg1:string,arg2:number,arg3:number):Promise<void>;
 
 export function SetOTARunning(arg1:boolean):Promise<void>;

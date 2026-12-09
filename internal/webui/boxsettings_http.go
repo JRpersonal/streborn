@@ -723,8 +723,11 @@ func (s *Server) displayTrackActiveNow(ctx context.Context) (active bool, why st
 
 // handleDisplayTrack reads or sets the per-box "show the live radio track on the
 // speaker's display" opt-in (default OFF). Stored as a plain NAND flag file
-// ("1"/"0"). GET returns {supported, enabled, mode, activeNow, onPanel}; POST
-// {enabled, mode} persists it. On a speaker whose panel STR draws on (onPanel)
+// ("1"/"0"). GET returns {supported, enabled, mode, brief, activeNow, onPanel};
+// POST {enabled, mode, brief} persists what it carries (an absent enabled or
+// brief keeps the stored one, so the brief choice can be sent alone). brief
+// shows the track on the panel only for a few seconds after each change
+// (#2230). On a speaker whose panel STR draws on (onPanel)
 // the track is drawn there without touching the stream; elsewhere STR re-pushes
 // the now-playing metadata on each ICY title change, which briefly re-buffers
 // the box, so it is the user's explicit choice.
@@ -746,6 +749,10 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 			"supported": s.speakerHasDisplay() || (enabled && !s.segmentDisplayOnly()),
 			"enabled":   enabled,
 			"mode":      s.displayTrackMode(),
+			// brief: the track shows only for a few seconds after each
+			// change of song or station, then goes off (#2230). Acts only
+			// where STR draws on the panel (onPanel).
+			"brief": s.displayTrackBrief(),
 			// activeNow says whether the setting can do anything on THIS speaker
 			// right now. A follower in a group refuses every display write, so
 			// the stored choice is real but dormant and only the master's
@@ -760,8 +767,9 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 		})
 	case http.MethodPost:
 		var body struct {
-			Enabled bool   `json:"enabled"`
+			Enabled *bool  `json:"enabled"`
 			Mode    string `json:"mode"`
+			Brief   *bool  `json:"brief"`
 		}
 		if !decodeJSONRequest(w, r, 4096, &body) {
 			return
@@ -770,13 +778,17 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 		if path == "" {
 			path = defaultDisplayTrackPath
 		}
-		val := "0"
-		if body.Enabled {
-			val = "1"
+		if body.Enabled != nil {
+			if err := persistFlagFile(path, boolFlag(*body.Enabled)); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
 		}
-		if err := persistFlagFile(path, val); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
+		if body.Brief != nil {
+			if err := persistFlagFile(briefPathFor(path), boolFlag(*body.Brief)); err != nil {
+				http.Error(w, "brief: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
 		}
 		// Persist the display mode too, when a valid one is supplied.
 		mode := strings.ToLower(strings.TrimSpace(body.Mode))
@@ -787,7 +799,8 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		_ = exec.Command("sync").Run()
-		s.logger.Info("display-track set", "enabled", body.Enabled, "mode", s.displayTrackMode())
+		enabled := s.displayTrackEnabled()
+		s.logger.Info("display-track set", "enabled", enabled, "mode", s.displayTrackMode(), "brief", s.displayTrackBrief())
 		// Update the speaker display right away instead of waiting for the next
 		// song: enable / mode change shows the current title; disable reverts to
 		// the box's default screen. Async so the POST returns before the box I/O.
@@ -795,13 +808,17 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 		// elsewhere the stream is re-sent with the new text.
 		switch onPanel := s.trackOnPanel(); {
 		case onPanel:
+			// a change shows the song once, also in the brief choice
+			s.restartBriefTrack()
 			s.applyPanelSetting()
-		case body.Enabled:
+		case body.Enabled == nil:
+			// the brief choice alone: nothing for the re-send path to do
+		case enabled:
 			go s.pushDisplayNow()
 		default:
 			go s.pushDisplayDefault()
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": body.Enabled, "mode": s.displayTrackMode()})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": enabled, "mode": s.displayTrackMode(), "brief": s.displayTrackBrief()})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
@@ -896,6 +913,14 @@ func readBoolFlag(path string, def bool) bool {
 		return false
 	}
 	return def
+}
+
+// boolFlag is the flag file text for on.
+func boolFlag(on bool) string {
+	if on {
+		return "1"
+	}
+	return "0"
 }
 
 // writeFlagFile atomically writes a one-line value to a NAND flag file.

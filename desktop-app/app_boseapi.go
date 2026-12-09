@@ -423,6 +423,25 @@ func (a *App) SetDisplayTrack(host string, port int, enabled bool, mode string) 
 	return nil
 }
 
+// SetDisplayTrackBrief sets how long the track stays on the speaker's panel:
+// brief true shows it only for a few seconds after each change of song or
+// station (#2230), false keeps it there. Sent alone, so the track's on/off and
+// mode stay as they are. Agents older than the choice do not answer brief in
+// GetDisplayTrack, and the app does not offer it there.
+func (a *App) SetDisplayTrackBrief(host string, port int, brief bool) error {
+	body, _ := json.Marshal(map[string]any{"brief": brief})
+	resp, err := a.boxDo(host, port, http.MethodPost, "/api/box/display-track", "application/json", string(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return fmt.Errorf("status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
+	return nil
+}
+
 // GetDisplayClock reads the per-box "show the time on the speaker display
 // during playback" setting (default off). Returns {supported, enabled}, where
 // supported says the agent draws on this speaker's panel; absent (an error)

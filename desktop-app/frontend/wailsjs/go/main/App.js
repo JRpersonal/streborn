@@ -806,6 +806,10 @@ export function SetDisplayTrack(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SetDisplayTrack'](arg1, arg2, arg3, arg4);
 }
 
+export function SetDisplayTrackBrief(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetDisplayTrackBrief'](arg1, arg2, arg3);
+}
+
 export function SetMaxVolume(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetMaxVolume'](arg1, arg2, arg3);
 }

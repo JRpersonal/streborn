@@ -19,6 +19,7 @@ import {
   SetResumeOnPowerOn,
   GetDisplayTrack,
   SetDisplayTrack,
+  SetDisplayTrackBrief,
   GetDisplayClock,
   SetDisplayClock,
   GetDisplayMessages,
@@ -100,6 +101,14 @@ export function renderSoundSections() {
         <button class="btn btn-mini toggle-btn" id="displayTrackModeArtist">${escapeHtml(t('settingsView.displayTrackModeArtist'))}</button>
         <button class="btn btn-mini toggle-btn" id="displayTrackModeTitle">${escapeHtml(t('settingsView.displayTrackModeTitle'))}</button>
         <button class="btn btn-mini toggle-btn" id="displayTrackModeBoth">${escapeHtml(t('settingsView.displayTrackModeBoth'))}</button>
+      </div>
+      <!-- How long the track stays (#2230): always, or only 10 s after each
+           change of song or station. Only where STR draws on the panel and
+           the agent answers brief at all. -->
+      <div class="setting-row hidden" id="displayTrackBriefRow">
+        <span class="muted small" style="margin-right:6px">${escapeHtml(t('settingsView.displayTrackDurationLabel'))}</span>
+        <button class="btn btn-mini toggle-btn" id="displayTrackAlways">${escapeHtml(t('settingsView.displayTrackAlways'))}</button>
+        <button class="btn btn-mini toggle-btn" id="displayTrackBrief">${escapeHtml(t('settingsView.displayTrackBrief'))}</button>
       </div>
       <div class="setting-row hidden" id="displayClockRow">
         <span class="muted small" style="margin-right:6px">${escapeHtml(t('settingsView.displayClockLabel'))}</span>
@@ -375,6 +384,17 @@ export function wireSoundSections(ctx) {
     for (const [m, b] of Object.entries(dtModeBtns)) { if (b) b.classList.toggle('active', m === dtMode); }
     paintPreview();
   };
+  // How long the track stays (#2230): always, or 10 s after each change.
+  // dtBrief is null while the agent has not answered brief (an older one):
+  // the row stays hidden there. Only on a panel STR draws on, since the
+  // re-send path has nothing to take off again.
+  const dtBriefRow = $('displayTrackBriefRow');
+  const dtBriefBtns = { false: $('displayTrackAlways'), true: $('displayTrackBrief') };
+  let dtBrief = null;
+  const paintDtBrief = () => {
+    for (const [v, b] of Object.entries(dtBriefBtns)) { if (b) b.classList.toggle('active', String(dtBrief) === v); }
+    if (dtBriefRow) dtBriefRow.classList.toggle('hidden', !(dtEnabled === true && dtOnPanel && dtBrief !== null));
+  };
   // enabled is true, false, or null for "could not be read". A failed read used
   // to paint Off, so a speaker that was restarting showed the setting off while
   // it was on and pushing titles (#1083). Unknown lights neither button.
@@ -388,12 +408,15 @@ export function wireSoundSections(ctx) {
       if (!st.show) return;
       if (r && (r.mode === 'artist' || r.mode === 'title' || r.mode === 'both')) dtMode = r.mode;
       dtOnPanel = displayTrackOnPanel(r);
+      dtBrief = r && typeof r.brief === 'boolean' ? r.brief : null;
       paintDtPath();
       paintDtMode();
+      paintDtBrief();
     },
     onPaint: (enabled) => {
       dtEnabled = enabled;
       paintPreview();
+      paintDtBrief();
       if (dtModeRow) dtModeRow.classList.toggle('hidden', enabled !== true);
       if (dtUnknown) dtUnknown.classList.toggle('hidden', enabled !== null);
       if (enabled === true) paintDtMode();
@@ -425,6 +448,24 @@ export function wireSoundSections(ctx) {
   for (const [m, b] of Object.entries(dtModeBtns)) {
     if (b) b.onclick = () => saveDtMode(m);
   }
+  // The duration buttons write the brief choice alone; a refused write puts
+  // the previous choice back, as the mode buttons do.
+  const saveDtBrief = async (brief) => {
+    const before = dtBrief;
+    dtBrief = brief;
+    paintDtBrief();
+    const btn = dtBriefBtns[String(brief)];
+    try {
+      await SetDisplayTrackBrief(box.host, box.port, brief);
+      reportDone(btn, t('settingsView.displayTrackSavedToast'));
+    } catch (e) {
+      dtBrief = before;
+      paintDtBrief();
+      reportError(btn, e);
+    }
+  };
+  if (dtBriefBtns.false) dtBriefBtns.false.onclick = () => saveDtBrief(false);
+  if (dtBriefBtns.true) dtBriefBtns.true.onclick = () => saveDtBrief(true);
 
   // The time on the speaker display during playback. Independent of the track
   // setting (with the track it sits in the top line, without it the time is
