@@ -96,6 +96,25 @@ describe('speakerIssuesFrom', () => {
     expect(attentionChip(two).kind).toBe('danger');
   });
 
+  // A speaker whose Bose software never finished starting (#2396): nothing
+  // plays, so danger. A Portable gets its AUX restart, a speaker on a plug
+  // the power cycle.
+  it('says Bose software that did not finish starting, with the Portable\'s own advice', () => {
+    const st10 = { host: '192.0.2.25', friendlyName: 'Kitchen', model: 'SoundTouch 10', speakerFaults: 'bose-not-started' };
+    const garden = { host: '192.0.2.26', friendlyName: 'Garden', model: 'SoundTouch Portable', speakerFaults: 'bose-not-started' };
+    const issues = speakerIssuesFrom({ fault: [st10, garden] }, label);
+    expect(issues[st10.host][0]).toMatchObject({ kind: 'fault', code: 'bose-not-started', portable: false });
+    expect(issues[garden.host][0]).toMatchObject({ kind: 'fault', code: 'bose-not-started', portable: true });
+    expect(attentionChip(issues[st10.host]).kind).toBe('danger');
+    const html = attentionCardHTML(issues[st10.host], 'Kitchen');
+    expect(html).toContain(escapeHtml(t('speaker.faultBootTitle', { name: 'Kitchen' })));
+    expect(html).toContain(escapeHtml(t('speaker.faultBootText')));
+    const portableHTML = attentionCardHTML(issues[garden.host], 'Garden');
+    expect(portableHTML).toContain(escapeHtml(t('speaker.faultBootTextPortable')));
+    expect(portableHTML).not.toContain(escapeHtml(t('speaker.faultBootText')));
+    expect(itemActions(issues[st10.host][0])).toEqual([]);
+  });
+
   // A speaker without STR's copy of its Wi-Fi is not something the owner has
   // to act on: the app keeps the copy itself (wificopy.js) and only the
   // speaker's Network settings mention it, quietly (2026-11-15).

@@ -71,6 +71,9 @@ func noteReach(host string, err error) {
 func (c *Client) do(req *http.Request) (*http.Response, error) {
 	resp, err := c.HTTP.Do(req)
 	noteReach(c.Host, err)
+	if err == nil {
+		noteReadiness(c.Host, req, resp)
+	}
 	return resp, err
 }
 
@@ -92,5 +95,8 @@ type observedTransport struct {
 func (t observedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.base.RoundTrip(req)
 	noteReach(t.host, err)
+	if err == nil {
+		noteReadiness(t.host, req, resp)
+	}
 	return resp, err
 }

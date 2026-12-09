@@ -269,6 +269,12 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 	// (2026-12-06). Emitted only while a fault is active.
 	if codes := s.speakerFaultCodes(); codes != "" {
 		out["speakerFaults"] = codes
+		// A Portable's Bose software that did not finish starting needs its
+		// AUX restart, not a pulled plug (bootstuck.go): the phone remote
+		// picks its sentence by this, as it does for boxHealth above.
+		if readWlanMode() == "taigan-bco" {
+			out["batteryPowered"] = "true"
+		}
 	}
 	// Ongoing 1036 storm: the box is refusing essentially every recall, so
 	// nothing the user presses will play until the state is cleared. Emitted

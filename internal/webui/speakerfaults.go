@@ -29,6 +29,10 @@ package webui
 // The second fault is a multiroom follower that keeps losing the group's
 // sound (#2300, groupaudiofault.go).
 //
+// The third is a speaker whose own Bose software never finished starting: its
+// system controller stays in Bootup, answers "not ready" and plays nothing
+// (#2396, bootstuck.go).
+//
 // GET /api/agent/version carries the active codes as "speakerFaults"
 // (comma-separated, absent when there is none, so the polled answer stays
 // small); the debug section "speaker_faults" carries the full records and the
@@ -51,6 +55,10 @@ const (
 	// group's main speaker sends it (groupaudiofault.go). A notice: the group
 	// plays on.
 	FaultGroupAudioLost = "group-audio-lost"
+	// FaultBoseNotStarted: the speaker's own Bose software never finished
+	// starting; its system controller stays in Bootup and nothing plays
+	// (bootstuck.go). Blocking.
+	FaultBoseNotStarted = "bose-not-started"
 )
 
 // SpeakerFault is one active fault.
@@ -127,7 +135,9 @@ func (s *Server) clearFault(code, why string, now time.Time) {
 // SpeakerFaults lists the active faults, ordered by code. A fault that clears
 // after a quiet spell is checked here, when somebody asks, and not on a timer.
 func (s *Server) SpeakerFaults() []SpeakerFault {
-	s.expireGroupAudio(faultClock())
+	now := faultClock()
+	s.expireGroupAudio(now)
+	s.expireBootStuck(now)
 	b := &s.faults
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -169,6 +179,11 @@ func (s *Server) SpeakerFaultsSnapshot() any {
 	out := map[string]any{"active": active}
 	if len(cleared) > 0 {
 		out["cleared"] = cleared
+	}
+	// A bose-not-started run that has not (yet) raised the fault: the
+	// evidence a bundle taken in the first minutes shows.
+	if run := s.bootStuckRun(faultClock()); run != nil {
+		out["boseNotStartedRun"] = run
 	}
 	return out
 }
