@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  blockedAccountIds, blockedAccountsFromReply, blockedHelpHTML, blockedListHTML, blockedOthers, blockedPanelHTML, blockedReason,
+  accountKeys, blockedAccountIds, blockedAccountsFromReply, blockedHelpHTML, blockedListHTML, blockedName, blockedOthers, blockedPanelHTML, blockedReason,
   blockedReasonsFromReply, blockedReasonText, refusalFromReply,
 } from './spotifyrefused.js';
 import { accountRow, syncOptionLabel, syncSources, syncWarning } from './views/spotifyui2model.js';
@@ -56,6 +56,68 @@ describe('blockedAccountsFromReply', () => {
       blockedAccounts: [{ account: '', kind: 'refused' }, { account: BEN, kind: 'something-new' }, { account: ANNA, kind: 'refused' }, { account: ANNA, kind: 'refused' }],
     }, { [ANNA]: 'Anna' });
     expect(got).toEqual([{ name: 'Anna', kind: 'refused', free: false, current: false }]);
+  });
+});
+
+// A tester read "An account without a known name" as his own accounts, which
+// played fine (#2318). With the speaker's keys at hand, a nameless account is
+// named by the keys that play with it, or as used by no key there.
+describe('a blocked account by its keys', () => {
+  const sp = (slot, account) => ({ slot, type: 'spotify', name: `Key ${slot}`, uri: 'spotify:playlist:x', account });
+  const KEYS = [
+    sp(12, NONAME), sp(8, NONAME), { slot: 1, type: 'radio', name: 'Station' }, sp(10, NONAME), sp(3, ANNA), sp(4, ''),
+  ];
+  const np = {
+    account: ANNA,
+    accountNames: { [ANNA]: 'Anna' },
+    blockedAccounts: [{ account: NONAME, kind: 'refused' }, { account: BEN, kind: 'refused' }],
+  };
+
+  it('lists the keys of each account, in order; a key without one is the logged-in account\'s', () => {
+    expect(accountKeys(KEYS, NONAME, ANNA)).toEqual([8, 10, 12]);
+    expect(accountKeys(KEYS, BEN, ANNA)).toEqual([]);
+    expect(accountKeys(KEYS, ANNA, ANNA)).toEqual([3, 4]);
+    expect(accountKeys(KEYS, ANNA, '')).toEqual([3]);
+    expect(accountKeys(null, ANNA, ANNA)).toEqual([]);
+  });
+
+  it('carries the keys only when the speaker\'s keys were given', () => {
+    expect(blockedAccountsFromReply(np, {}, KEYS)).toEqual([
+      { name: '', kind: 'refused', free: false, current: false, keys: [8, 10, 12] },
+      { name: '', kind: 'refused', free: false, current: false, keys: [] },
+    ]);
+    expect(blockedAccountsFromReply(np, {})[0]).not.toHaveProperty('keys');
+    expect(accountRow({ host: '192.0.2.10', port: 8888 }, { ...np, canRecall: true }, {}, '', KEYS).blocked[0].keys).toEqual([8, 10, 12]);
+  });
+
+  it('names a nameless account by its keys, as used by no key, or in words without the keys', () => {
+    expect(blockedName({ name: 'Ben', keys: [] }, t)).toBe('Ben');
+    expect(blockedName({ name: '', keys: [8, 10, 12] }, t)).toBe('spotify.blocked.namelessKeys|{"keys":"8, 10, 12"}');
+    expect(blockedName({ name: '', keys: [5] }, t)).toBe('spotify.blocked.namelessKey|{"key":5}');
+    expect(blockedName({ name: '', keys: [] }, t)).toBe('spotify.blocked.namelessNoKey');
+    expect(blockedName({ name: '' }, t)).toBe('spotify.blocked.nameless');
+    const html = blockedListHTML(blockedAccountsFromReply(np, {}, KEYS), t);
+    expect(html).toContain('spotify.blocked.namelessKeys|{&quot;keys&quot;:&quot;8, 10, 12&quot;}</span>');
+    expect(html).toContain('spotify.blocked.namelessNoKey</span>');
+  });
+
+  it('reads the keys of the selected speaker only, once they were read', () => {
+    const src = srcOf('keysKnownFor');
+    expect(src).toContain('state.currentBox');
+    expect(src).toContain('state.presets.length');
+    expect(srcOf('refreshAccounts')).toContain('keysKnownFor(b)');
+    expect(srcOf('refreshSpotifyState')).toContain('keysKnownFor(box)');
+  });
+
+  it('says it in English and German', () => {
+    expect(bundle('en')['spotify.blocked.namelessKeys']).toBe('Account of keys {{keys}}');
+    expect(bundle('en')['spotify.blocked.namelessNoKey']).toBe('An account that no key on this speaker uses');
+    expect(bundle('de')['spotify.blocked.namelessKeys']).toBe('Konto der Tasten {{keys}}');
+    expect(bundle('de')['spotify.blocked.namelessNoKey']).toBe('Ein Konto, das keine Taste dieses Lautsprechers nutzt');
+    for (const l of LANGS) {
+      expect(bundle(l)['spotify.blocked.namelessKey'], l).toContain('{{key}}');
+      expect(bundle(l)['spotify.blocked.namelessKeys'], l).toContain('{{keys}}');
+    }
   });
 });
 
@@ -160,7 +222,7 @@ describe('UI 2.0 accounts row', () => {
 });
 
 describe('the words, in every language', () => {
-  const keys = ['title', 'titleAlso', 'refused', 'free', 'login', 'loginStep', 'nameless'].map((k) => `spotify.blocked.${k}`);
+  const keys = ['title', 'titleAlso', 'refused', 'free', 'login', 'loginStep', 'nameless', 'namelessKey', 'namelessKeys', 'namelessNoKey'].map((k) => `spotify.blocked.${k}`);
 
   it('has every key in all 14 bundles, Spotify and (STR) kept, no dash', () => {
     for (const l of LANGS) {
@@ -169,7 +231,7 @@ describe('the words, in every language', () => {
         expect(typeof b[k], `${l} ${k}`).toBe('string');
         expect(b[k].trim(), `${l} ${k}`).not.toBe('');
         expect(b[k], `${l} ${k}`).not.toMatch(/[–—]| - /);
-        if (k !== 'spotify.blocked.nameless') expect(b[k], `${l} ${k}`).toContain('Spotify');
+        if (!k.startsWith('spotify.blocked.nameless')) expect(b[k], `${l} ${k}`).toContain('Spotify');
       }
       for (const k of ['refused', 'free', 'loginStep']) expect(b[`spotify.blocked.${k}`], `${l} ${k}`).toContain('(STR)');
       expect(b['spotify.blocked.free'], l).toContain('Premium');

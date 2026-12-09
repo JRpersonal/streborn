@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  accountBoundURI, blockInfoFromReply, keyBlock, keyBlockBadgeHTML, keyBlockSignature, keyBlockTip,
+  accountBoundURI, blockInfoFromReply, keyBlock, keyBlockBadgeHTML, keyBlockSignature, keyBlockTip, keyBlockWord,
 } from './spotifykeyblock.js';
 import {
   KEY_BLOCK_MAX_AGE_MS, askKeyBlocks, keyBlockOn, keyBlocksSigOn, noteSpotifyInfo, onKeyBlocksChange, resetKeyBlocks,
@@ -144,8 +144,31 @@ describe('the tooltip and the badge', () => {
     const html = keyBlockBadgeHTML({ kind: 'login' }, t, { slot: 2, scope: 'editor', inButton: true });
     expect(html).not.toContain('tabindex');
     expect(html).not.toContain('aria-label');
-    expect(html).toContain('Blocked');
+    expect(html).toContain('Sign in again');
     expect(html).toContain('data-key-tip="This key stays silent');
+  });
+
+  it('says "Sign in again" for a rejected login and "Blocked" for a refused account (#2318)', () => {
+    expect(keyBlockWord({ kind: 'login' }, t)).toBe('Sign in again');
+    expect(keyBlockWord({ kind: 'refused' }, t)).toBe('Blocked');
+    expect(keyBlockWord({ kind: 'free' }, t)).toBe('Blocked');
+    expect(keyBlockWord(null, t)).toBe('');
+    const html = keyBlockBadgeHTML({ kind: 'login' }, t, { slot: 5, scope: 'tiles' });
+    expect(html).toContain('data-kind="login"');
+    expect(html).toContain('<span class="key-blocked-word">Sign in again</span>');
+    expect(html).toContain('aria-label="Sign in again: This key stays silent');
+    setLocale('de');
+    expect(keyBlockWord({ kind: 'login' }, t)).toBe('Neu anmelden');
+    expect(keyBlockWord({ kind: 'refused' }, t)).toBe('Gesperrt');
+    setLocale('en');
+  });
+
+  it('draws a rejected login in the warning colour and a refused account in red', () => {
+    const css = ['style.css', 'views/music/ui2radio.css', 'shell2/speakers/keyeditor.css']
+      .map((f) => readFileSync(join(here, f), 'utf8')).join('\n');
+    expect(css).toMatch(/\.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--signal-yellow\)/);
+    expect(css).toMatch(/#view-box \.preset \.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--u-warn\)/);
+    expect(css).toMatch(/#ui2KeyEditor \.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--u-warn\)/);
   });
 
   it('is worded in every bundle, without em dashes or exclamation marks', () => {

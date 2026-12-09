@@ -164,6 +164,17 @@ export function spotifyTabStatus(row, box, refused = false) {
   }
 }
 
+// spotifyOwnRefused reports whether Spotify blocks the account the speaker's
+// row is logged in as now (accountRow), the one spotifyTabStatus describes:
+// the refusal on that login, or that account in the speaker's list of
+// blocked accounts. Another account Spotify blocks there does not count: a
+// household whose older account is refused while the logged-in one plays read
+// "Account refused" on the tab and took it for the account that plays
+// (#2318). The section's panel names the blocked accounts instead.
+export function spotifyOwnRefused(row) {
+  return !!(row && (row.refused || (row.blocked || []).some((b) => b && b.current)));
+}
+
 // deezerTabStatus: the speaker's Deezer state in the words of the card's pill
 // (deezer.js deezerPill). A connected (or connecting) login is in use; a
 // failed one, one Deezer refuses or one that hangs needs a look.

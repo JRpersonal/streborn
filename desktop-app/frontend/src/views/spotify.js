@@ -28,7 +28,7 @@ import { shell2Mounted } from '../shell2/mount.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 import { onStatesChange } from '../shell2/state.js';
 import { state } from '../state.js';
-import { accountRowsNow, refreshAccounts, renderSpotifyUi2, repaintAccounts, spotifyUi2Markup } from './spotifyui2.js';
+import { accountRowsNow, keysKnownFor, refreshAccounts, renderSpotifyUi2, repaintAccounts, spotifyUi2Markup } from './spotifyui2.js';
 import { accountRow } from './spotifyui2model.js';
 import { noteSpotifyInfo } from './music/keyblocks.js';
 import { qualityOptions, qualityStatusText, qualityUnits } from '../spotifyquality.js';
@@ -37,7 +37,7 @@ import { pairDisplayName } from '../stereoNames.js';
 import { deezerCardMarkup, renderDeezerCard } from './deezercard.js';
 import { fillUSServices, usServicesCardMarkup } from './usservicescard.js';
 import {
-  SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, siriusxmTabStatus, spotifyPlayOpen, spotifyStateLine, spotifyTabStatus,
+  SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, siriusxmTabStatus, spotifyOwnRefused, spotifyPlayOpen, spotifyStateLine, spotifyTabStatus,
 } from './musicservices.js';
 import { applyServiceTab, serviceTabsMarkup, servicePanelOpen, setServiceStatus, syncServiceSpeaker, wireServiceTabs } from './mstabs.js';
 import { savedBaseURL, streamServerSetupMarkup, wireStreamServerSetup } from './streamsource.js';
@@ -282,7 +282,7 @@ function spotifyStateFromRows(rows) {
   const row = rows.find((r) => r.host === box.host && (!r.port || !box.port || r.port === box.port)) || null;
   setSpotifyState(spotifyStateLine(row, box, t));
   showRefusal(row && row.refused ? row.refusal : null, (row && row.blocked) || []);
-  setServiceStatus('spotify', spotifyTabStatus(row, box, !!(row && (row.refused || (row.blocked && row.blocked.length)))));
+  setServiceStatus('spotify', spotifyTabStatus(row, box, spotifyOwnRefused(row)));
   foldPlayFor(row, box);
 }
 
@@ -317,11 +317,11 @@ async function refreshSpotifyState() {
   if (mine !== spotifyStateGen) return;
   // The same answer marks the speaker's keys whose account is blocked (#2353).
   noteSpotifyInfo(box.host, reply);
-  const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '');
+  const row = accountRow({ ...box, offline }, reply, state.spotifyAccountNames || {}, '', keysKnownFor(box));
   const refusal = refusalFromReply(reply);
   setSpotifyState(spotifyStateLine(row, box, t));
   showRefusal(refusal, row.blocked);
-  setServiceStatus('spotify', spotifyTabStatus(row, box, !!refusal || row.blocked.length > 0));
+  setServiceStatus('spotify', spotifyTabStatus(row, box, !!refusal || spotifyOwnRefused(row)));
   foldPlayFor(row, box);
 }
 

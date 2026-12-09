@@ -16,13 +16,17 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
-import { ROSTER } from '../../testkit/demo-data.mjs';
+import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
 // A modern Spotify account id: opaque, never drawn, and no speaker has
 // learned its name.
 const OPAQUE = 'abcdefghijklmnopqrstuvw1';
+// Two older accounts of the household Spotify refuses, names never learned.
+const OLD = 'bcdefghijklmnopqrstuvwx2';
+const GONE = 'cdefghijklmnopqrstuvwxy3';
+
 const SHOTS = process.env.E2E_SHOTS || '';
 const PHASE = process.env.E2E_PHASE || 'after';
 
@@ -123,6 +127,38 @@ for (const ui2 of [false, true]) {
       await openView(page, ui2);
       await expect(page.locator('#msSpotifyState')).toContainText('anna');
       await expect(panel(page)).toBeHidden();
+    });
+  });
+
+  // #2318: the logged-in account plays; two other accounts of the household,
+  // whose names the speaker never learned, are refused. One holds keys 2, 4
+  // and 5, the other no key on this speaker.
+  test.describe(`Music services Spotify, ${layout}: another account refused`, () => {
+    const spKey = (slot, account) => ({ slot, name: `Mix ${slot}`, type: 'spotify', stream_url: '', uri: 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M', account });
+    const KEYS = [PRESETS[0], spKey(2, OLD), spKey(3, 'anna'), spKey(4, OLD), spKey(5, OLD), spKey(6, 'anna')];
+    test.use({
+      ui2,
+      viewport: { width: 1240, height: 900 },
+      scenario: { ...net({ blockedAccounts: [{ account: OLD, kind: 'refused' }, { account: GONE, kind: 'refused' }] }), presets: { livingRoom: KEYS } },
+    });
+
+    test('6. the tab names the playing login, the panel names the refused ones by their keys', async ({ app }) => {
+      const { page } = app;
+      await openView(page, ui2);
+      await expect(panel(page)).toBeVisible();
+      await expect(panel(page).locator('.spotify-blocked-name')).toHaveText([
+        en('spotify.blocked.namelessKeys', { keys: '2, 4, 5' }),
+        en('spotify.blocked.namelessNoKey'),
+      ]);
+      await expect(page.locator('#msTab-spotify .ms-tab-state')).toHaveText(en('ui2.spotify.acct.pillIn'));
+      await expect(page.locator('#msTab-spotify')).not.toContainText(en('musicServices.tab.refused'));
+      const text = await page.locator('#msSpotify').innerText();
+      expect(text).not.toContain(OLD);
+      expect(text).not.toContain(GONE);
+      if (SHOTS) {
+        await page.locator('#msSpotify details').evaluateAll((els) => els.forEach((d) => { d.open = true; }));
+        await page.screenshot({ path: `${SHOTS}/ms-spotify-other-refused-${ui2 ? 'ui2' : 'classic'}-${PHASE}.png`, animations: 'disabled', fullPage: true });
+      }
     });
   });
 }
