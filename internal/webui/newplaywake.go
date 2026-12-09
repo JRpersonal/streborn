@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"net/http"
 	"sync"
 	"time"
 
@@ -203,6 +204,15 @@ type newPlayLevelState struct {
 	echoFirmware int
 	echoPrev     int
 	echoFixes    int
+	// The last level a client wrote through STR's volume API while a muted
+	// wake for a new play had not put its level back yet, and who wrote it
+	// (noteClientVolumeWrite). The restore names it when it leaves a level
+	// it found: a bundle then says whether a client or something STR never
+	// sees (a volume key, an app on the speaker's own API) changed it.
+	clientLevel int
+	clientBy    string
+	// clientLogAt is when a client volume write was last logged at Info.
+	clientLogAt time.Time
 }
 
 const newPlayMaxRemutes = 3
@@ -258,8 +268,56 @@ func (l *newPlayLevelState) arm() {
 	l.muting = true
 	l.remutes = 0
 	l.powerOn = 0
+	l.clientLevel, l.clientBy = 0, ""
 	l.episodes++
 	l.mu.Unlock()
+}
+
+// clientVolumeLogQuiet is how long after one client volume write the next is
+// logged at Debug only: a slider drag sends a level every few hundred
+// milliseconds, and its first one names the writer well enough. While a
+// muted wake holds the level every write is logged.
+const clientVolumeLogQuiet = 5 * time.Second
+
+// noteClientVolumeWrite logs a level a client writes through STR's volume API
+// (PUT /api/box/volume) with its address and user agent, and records it for
+// the restore of a muted wake for a new play that is still ahead. Before this
+// line nothing in a bundle named such a write: an ST20 with a start volume of
+// 30 was found at 19 before the restore, and only the speaker's own syslog
+// (EVT_SYSTEM_BROWSER_SET_VOLUME) showed that something had written it
+// (#2181, bundle of 2026-12-09 09:48: the app sending its slider's last level
+// again after the play).
+func (s *Server) noteClientVolumeWrite(r *http.Request, level int) {
+	by := r.RemoteAddr + " " + r.UserAgent()
+	l := &s.newPlayLevel
+	now := time.Now()
+	l.mu.Lock()
+	episode := l.episodes > 0
+	if episode {
+		l.clientLevel, l.clientBy = level, by
+	}
+	info := episode || now.Sub(l.clientLogAt) >= clientVolumeLogQuiet
+	if info {
+		l.clientLogAt = now
+	}
+	l.mu.Unlock()
+	log := s.logger.Debug
+	if info {
+		log = s.logger.Info
+	}
+	log("volume set by a client", "vol", level, "remote", r.RemoteAddr, "userAgent", r.UserAgent(),
+		"duringWake", episode)
+}
+
+// clientWriteOf names the client that wrote level during the current muted
+// wake, "" when no client wrote that level.
+func (l *newPlayLevelState) clientWriteOf(level int) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.clientBy == "" || l.clientLevel != level {
+		return ""
+	}
+	return l.clientBy
 }
 
 // powerOnLevel returns the power-on level seen while muting, 0 when none.
@@ -463,7 +521,12 @@ func (s *Server) restoreAfterNewPlay(in wakeLevelInputs, resumed nowPlayingSnaps
 	if v, err := s.ownVolume(ctx); err == nil && v.Actual != 0 {
 		if !s.speakerPutOwnLevelBack(in, powerOn, v.Actual, vol) {
 			s.noteAwakeLevel(v.Actual)
-			s.logger.Info("wake: the level was changed during the new play, leaving it", "vol", v.Actual, "restoreTo", vol)
+			changedBy := "not through STR's volume API (the speaker itself, a volume key, the remote, or an app on the speaker's own API)"
+			if c := s.newPlayLevel.clientWriteOf(v.Actual); c != "" {
+				changedBy = "a client through STR's volume API: " + c
+			}
+			s.logger.Info("wake: the level was changed during the new play, leaving it", "vol", v.Actual, "restoreTo", vol,
+				"changedBy", changedBy)
 			return
 		}
 		s.logger.Info("wake: the speaker put its own level back before the restore, setting the start volume",
