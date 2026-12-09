@@ -12,6 +12,10 @@
 // main speaker sends it (#2300, a follower on another mesh access point than
 // the main speaker). The group plays on, so that one is a notice, not an
 // error.
+// The third: a speaker whose own Bose software never finished starting (#2396,
+// an ST10 that answered "not ready" for days and played nothing, AirPlay
+// included). Unplugging it is the cure, so a Portable, whose battery stays in,
+// gets its AUX restart instead (textPortable).
 //
 // A code this app does not know (a newer agent) is ignored: it is never
 // shown as raw text. No buttons: what the owner can do is in the sentence.
@@ -28,6 +32,12 @@ export const FAULTS = Object.freeze({
     title: 'speaker.faultGroupAudioTitle',
     text: 'speaker.faultGroupAudioText',
     blocking: false,
+  }),
+  'bose-not-started': Object.freeze({
+    title: 'speaker.faultBootTitle',
+    text: 'speaker.faultBootText',
+    textPortable: 'speaker.faultBootTextPortable',
+    blocking: true,
   }),
 });
 
@@ -63,4 +73,12 @@ export function faultBlocking(code) {
 // null for a code this app does not know.
 export function faultText(code) {
   return known(code) ? FAULTS[code] : null;
+}
+
+// faultTextKey: the i18n key of a code's text for one speaker: the Portable's
+// own sentence where the code has one, the common one otherwise.
+export function faultTextKey(code, portable) {
+  if (!known(code)) return '';
+  const f = FAULTS[code];
+  return portable && f.textPortable ? f.textPortable : f.text;
 }

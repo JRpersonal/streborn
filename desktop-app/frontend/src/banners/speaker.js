@@ -14,7 +14,8 @@ import { wedgeBannerLines } from '../powercycle.js';
 import { localizeStillRestarting, restarts } from '../restartwait.js';
 import { speakerIssuesFrom } from '../shell2/attention.js';
 import { renderShellSpeakers } from '../shell2/mount.js';
-import { speakerFaultBoxes, speakerFaultCodes, faultText } from '../speakerfaults.js';
+import { isPortableSpeaker } from '../speakercheck.js';
+import { speakerFaultBoxes, speakerFaultCodes, faultText, faultTextKey } from '../speakerfaults.js';
 import { unsafeNameBoxes } from '../speakername.js';
 import { state } from '../state.js';
 import {
@@ -127,7 +128,8 @@ export function checkBoxIssueBanner() {
   for (const b of fault) {
     for (const code of speakerFaultCodes(b)) {
       const keys = faultText(code);
-      msgs.push(`<b>${escapeHtml(t(keys.title, { name: getBoxLabel(b) }))}</b> ${escapeHtml(t(keys.text))}`);
+      const text = t(faultTextKey(code, isPortableSpeaker(b)));
+      msgs.push(`<b>${escapeHtml(t(keys.title, { name: getBoxLabel(b) }))}</b> ${escapeHtml(text)}`);
     }
   }
   if (noNet.length) {

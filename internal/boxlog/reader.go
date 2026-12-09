@@ -115,6 +115,9 @@ type Reader struct {
 	minuteHandler func(at time.Time)
 	// usbDiskHandler hears the kernel's USB disk lines (usbdisk.go).
 	usbDiskHandler USBDiskHandler
+	// sysCtlrBootHandler hears the system controller's boot lines
+	// (sysctlrboot.go).
+	sysCtlrBootHandler SysCtlrBootHandler
 }
 
 // New returns a reader that will call handler for every key event.
@@ -267,6 +270,7 @@ func (r *Reader) handleLine(line string, now time.Time) {
 	r.linesSeen++
 	r.mu.Unlock()
 	r.noteDisplayLine(line)
+	r.noteSysCtlrLine(line, now)
 	if fev, logIt, ok := r.forensics.observe(line, now); ok {
 		if logIt {
 			r.logger.Info("box syslog: "+string(fev.Class), "process", fev.Process, "facility", fev.Facility, "msg", fev.Message)

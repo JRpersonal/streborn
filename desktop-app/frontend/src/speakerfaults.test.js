@@ -3,7 +3,7 @@
 // and a speaker whose reading is not fresh shows none.
 import { describe, it, expect } from 'vitest';
 import { setLocale, t } from './i18n/index.js';
-import { FAULTS, faultBlocking, faultText, speakerFaultBoxes, speakerFaultCodes } from './speakerfaults.js';
+import { FAULTS, faultBlocking, faultText, faultTextKey, speakerFaultBoxes, speakerFaultCodes } from './speakerfaults.js';
 import en from './i18n/bundles/en.json';
 import de from './i18n/bundles/de.json';
 
@@ -69,6 +69,25 @@ describe('the words', () => {
     expect(t(keys.text)).not.toMatch(/cable|ethernet|LAN/i);
   });
 
+  it('Bose software that did not finish starting blocks playing and says to cut the power', () => {
+    expect(faultBlocking('bose-not-started')).toBe(true);
+    expect(speakerFaultCodes(portable({ speakerFaults: 'bose-not-started' }))).toEqual(['bose-not-started']);
+    setLocale('en');
+    const keys = faultText('bose-not-started');
+    expect(t(keys.title, { name: 'Kitchen' })).toBe('The Bose software of Kitchen did not finish starting.');
+    expect(t(faultTextKey('bose-not-started', false))).toBe('The speaker\'s own software got stuck while starting up, '
+      + 'so it plays nothing. Unplug it from power for a minute, then plug it back in. If it still does not play, '
+      + 'leave it unplugged for a few hours and try again.');
+    // A Portable's battery stays in: it gets its AUX restart instead.
+    expect(t(faultTextKey('bose-not-started', true))).toContain('hold AUX for about ten seconds');
+    // The other codes have one sentence for every speaker.
+    expect(faultTextKey('battery-no-answer', true)).toBe('speaker.faultBatteryText');
+    expect(faultTextKey('some-future-fault', false)).toBe('');
+    expect(de['speaker.faultBootTitle']).toBe('Die Bose-Software von {{name}} ist nicht fertig gestartet.');
+    expect(de['speaker.faultBootText']).toContain('Zieh den Stecker für eine Minute');
+    expect(de['speaker.faultBootText']).toContain('ein paar Stunden ohne Strom');
+  });
+
   it('German says du, with real umlauts', () => {
     expect(de['speaker.faultGroupAudioTitle']).toBe('{{name}} verliert immer wieder den Ton der Gruppe.');
     expect(de['speaker.faultGroupAudioText']).toContain('über dein Netzwerk');
@@ -90,6 +109,10 @@ describe('the words', () => {
         expect(bundle[def.title], `${file} ${def.title}`).toContain('{{name}}');
         expect(bundle[def.text], `${file} ${def.text}`).toBeTruthy();
         expect(`${bundle[def.title]} ${bundle[def.text]}`, file).not.toMatch(/[–—]| - /);
+        if (def.textPortable) {
+          expect(bundle[def.textPortable], `${file} ${def.textPortable}`).toBeTruthy();
+          expect(bundle[def.textPortable], file).not.toMatch(/[–—]| - /);
+        }
       }
     }
     // What each one says to try, in every language: Bluetooth for the
@@ -97,6 +120,10 @@ describe('the words', () => {
     for (const [file, bundle] of Object.entries(BUNDLES)) {
       expect(bundle['speaker.faultBatteryText'], file).toContain('Bluetooth');
       expect(bundle['speaker.faultGroupAudioText'], file).toMatch(/Wi-Fi|WLAN|wifi/);
+      // The Portable restarts with AUX on its charger, never by its plug.
+      expect(bundle['speaker.faultBootTextPortable'], file).toContain('AUX');
+      expect(bundle['speaker.faultBootTextPortable'], file).toContain('Portable');
+      expect(bundle['speaker.faultBootText'], file).not.toContain('AUX');
     }
   });
 });

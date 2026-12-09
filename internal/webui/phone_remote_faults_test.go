@@ -18,6 +18,9 @@ func TestPhoneRemoteSpeakerFaultCard(t *testing.T) {
 		`var baseF = I18NF.en, selF = I18NF[code] || baseF;`,
 		`'` + FaultBatteryNoAnswer + `': ['faultBatteryTitle', 'faultBatteryText']`,
 		`'` + FaultGroupAudioLost + `': ['faultGroupAudioTitle', 'faultGroupAudioText']`,
+		`'` + FaultBoseNotStarted + `': ['faultBootTitle', 'faultBootText', 'faultBootTextPortable']`,
+		// A Portable gets its own sentence where a code has one.
+		`(fw[2] && av.batteryPowered === 'true' && T[fw[2]]) ? T[fw[2]] : T[fw[1]]`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("index.html misses %s", want)
@@ -42,7 +45,8 @@ func TestPhoneRemoteSpeakerFaultCard(t *testing.T) {
 			continue
 		}
 		seen++
-		for _, k := range []string{"faultBatteryTitle", "faultBatteryText", "faultGroupAudioTitle", "faultGroupAudioText"} {
+		for _, k := range []string{"faultBatteryTitle", "faultBatteryText", "faultGroupAudioTitle", "faultGroupAudioText",
+			"faultBootTitle", "faultBootText", "faultBootTextPortable"} {
 			v := regexp.MustCompile(k + `:"([^"]*)"`).FindStringSubmatch(line)
 			if v == nil || v[1] == "" {
 				t.Errorf("language %q: %s missing", m[1], k)
@@ -57,6 +61,12 @@ func TestPhoneRemoteSpeakerFaultCard(t *testing.T) {
 			if k == "faultGroupAudioText" && !regexp.MustCompile(`Wi-Fi|WLAN|wifi`).MatchString(v[1]) {
 				t.Errorf("language %q: the group text does not name the Wi-Fi access point: %q", m[1], v[1])
 			}
+			if k == "faultBootTextPortable" && !strings.Contains(v[1], "AUX") {
+				t.Errorf("language %q: the Portable's text does not give its AUX restart: %q", m[1], v[1])
+			}
+			if k == "faultBootText" && strings.Contains(v[1], "AUX") {
+				t.Errorf("language %q: the plug text gives the Portable's restart: %q", m[1], v[1])
+			}
 		}
 	}
 	if seen < 12 {
@@ -64,6 +74,9 @@ func TestPhoneRemoteSpeakerFaultCard(t *testing.T) {
 	}
 	if !strings.Contains(page, `faultBatteryText:"Der Akku antwortet nicht. Bei einer Portable heißt das meist, dass der Akku verbraucht ist, und der Lautsprecher kann dann stumm bleiben, obwohl das Display funktioniert. Probier Bluetooth von deinem Handy aus: Bleibt er auch dann stumm, muss der Akku ersetzt werden."`) {
 		t.Error("the German text is missing or changed")
+	}
+	if !strings.Contains(page, `faultBootTitle:"Bose-Software ist nicht fertig gestartet",faultBootText:"Die eigene Software des Lautsprechers ist beim Starten hängen geblieben, deshalb spielt er nichts ab. Zieh den Stecker für eine Minute und steck ihn wieder ein.`) {
+		t.Error("the German bose-not-started words are missing or changed")
 	}
 	if !strings.Contains(page, `faultGroupAudioTitle:"Dieser Lautsprecher verliert immer wieder den Ton der Gruppe",faultGroupAudioText:"Die Musik kommt vom Hauptlautsprecher der Gruppe über dein Netzwerk zu ihm, und dieser Weg reißt immer wieder ab.`) {
 		t.Error("the German group-audio words are missing or changed")

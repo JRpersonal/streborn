@@ -1533,6 +1533,11 @@ func (a *agent) buildBoxLink() error {
 	// stopped answering is noticed without a probe of its own and turns into
 	// boxHealth "firmware-unresponsive" (the power-cycle hint).
 	boxapi.ObserveReachability(a.flags.boxHost, webuiSrv.NoteBoseAppReach)
+	// The same reads tell a speaker whose Bose software never finished
+	// starting: its webserver answers, but /info says 1037 "not ready" days
+	// after the power-on (#2396). That becomes the speaker fault
+	// "bose-not-started" (webui/bootstuck.go).
+	boxapi.ObserveInfoReadiness(a.flags.boxHost, webuiSrv.NoteBoseInfoReady)
 	// What drawing the playback screen costs: how long STR held the panel,
 	// how often it drew, and the CPU time of BoseApp and the agent, so two
 	// readings a few minutes apart (screen on, screen off) give the
@@ -1729,6 +1734,12 @@ func (a *agent) buildBoxLink() error {
 	}
 	// The same failure feeds the group-audio fault: a follower that keeps
 	// losing its group's sound says so (#2300, webui/groupaudiofault.go).
+	// The system controller's own boot lines feed the same fault as the
+	// /info readings: still in Bootup long after the power-on, or past it
+	// (#2396, webui/bootstuck.go).
+	keyTrace.SetSysCtlrBootHandler(func(ev boxlog.SysCtlrBoot) {
+		webuiSrv.NoteSysCtlrBoot(ev.Stuck, ev.Backlog)
+	})
 	keyTrace.SetPlayFailureHandler(func(ev boxlog.PlayFailure) {
 		wsHandler.OnPlayFailure(ev)
 		webuiSrv.NoteBoxPlayFailure(ev.Message, ev.Backlog)

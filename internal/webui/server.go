@@ -683,6 +683,8 @@ type Server struct {
 	keyOutcomes keyOutcomes
 	// groupAudio is the evidence of the group-audio fault (groupaudiofault.go).
 	groupAudio groupAudioState
+	// bootStuck is the evidence of the bose-not-started fault (bootstuck.go).
+	bootStuck bootStuckState
 	// holdSaveTestFn is the agent's test-only switch that lets keys sent over
 	// :8090/key count for the hold-to-save (POST /api/debug/hold-save-test).
 	holdSaveTestFn func(on bool, d time.Duration) time.Time

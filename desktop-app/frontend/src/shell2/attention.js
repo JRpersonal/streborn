@@ -30,7 +30,7 @@ import { labelOf } from '../boxes.js';
 import { groupKeyErrorBanners } from '../groupkeys.js';
 import { restarts } from '../restartwait.js';
 import { isPortableSpeaker } from '../speakercheck.js';
-import { faultBlocking, faultText, speakerFaultCodes } from '../speakerfaults.js';
+import { faultBlocking, faultText, faultTextKey, speakerFaultCodes } from '../speakerfaults.js';
 
 // The order the items show in, the classic banner's own order (the wedge
 // banner sits above the issue banner).
@@ -59,7 +59,7 @@ export function speakerIssuesFrom(parts = {}, label = labelOf) {
   for (const b of parts.fwDead || []) add(b, { kind: 'fwDead', portable: isPortableSpeaker(b) });
   for (const b of parts.wedged || []) add(b, { kind: 'wedged' });
   for (const b of parts.fault || []) {
-    for (const code of speakerFaultCodes(b)) add(b, { kind: 'fault', code });
+    for (const code of speakerFaultCodes(b)) add(b, { kind: 'fault', code, portable: isPortableSpeaker(b) });
   }
   for (const b of parts.noNet || []) add(b, { kind: 'noNet' });
   for (const b of parts.conflict || []) add(b, { kind: 'conflict', mod: b.conflictingMod || '' });
@@ -100,7 +100,7 @@ export function itemText(item) {
     case 'wedged': return { title: t('speaker.wedgedTitle'), text: t('speaker.wedgedBanner', { name }) };
     case 'fault': {
       const keys = faultText(item.code);
-      return keys ? { title: t(keys.title, { name }), text: t(keys.text) } : { text: '' };
+      return keys ? { title: t(keys.title, { name }), text: t(faultTextKey(item.code, item.portable)) } : { text: '' };
     }
     case 'noNet': return { title: t('speaker.noInternetBanner', { name }), text: t('speaker.noInternetHint') };
     case 'conflict': return { text: t('speaker.conflictModBanner', { name, mod: item.mod }) };
