@@ -3,8 +3,12 @@
 //    already says it (the rows' accessible names still do);
 //  - a playing speaker outside the group shows the classic layout's small
 //    green speaker with sound waves after its name, not the word "Playing";
-//  - the whole card of a group you control wears the selected tint, and the
-//    speaker whose keys you see keeps its accent bar and aria-current.
+//  - the whole card of a group you control wears the green tint of "Playing"
+//    while it plays, and the speaker whose keys you see keeps its accent bar
+//    and aria-current;
+//  - the same green on the row of a single speaker you control that plays
+//    (after the group was taken apart, 2026-12-09), and no green on a paused
+//    group you control.
 //
 //   E2E_PORT=4184 npx playwright test specs/desktop-ui2-group-as-one.spec.mjs --project=desktop
 
@@ -51,6 +55,22 @@ async function shot(page, name) {
   await page.mouse.move(0, 0);
   await page.locator('#ui2SpkLists').screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` });
 }
+
+// The colours a row or card is compared with, read in the page's own theme.
+async function colours(page) {
+  return page.locator('#ui2SpkLists').evaluate((root) => {
+    const probe = document.createElement('div');
+    root.appendChild(probe);
+    const bg = () => getComputedStyle(probe).backgroundColor;
+    probe.style.background = 'color-mix(in srgb, var(--u-ok) 14%, var(--u-surface))';
+    const tint = bg();
+    probe.style.background = 'var(--u-selected)';
+    const selected = bg();
+    probe.remove();
+    return { tint, selected };
+  });
+}
+const bgOf = (loc) => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
 
 test.describe('UI 2.0 sidebar: a group that plays together', () => {
   test.use({ ui2: true, fakeClock: true, scenario: SCENARIO });
@@ -171,4 +191,77 @@ test.describe('UI 2.0 sidebar: a group that plays together', () => {
       });
     });
   }
+});
+
+// Discussion #2296, 2026-12-09: green means "the speaker you control plays",
+// alone or in a group. Taking the group apart left the speaker you control
+// playing on its own, and its row turned the selected blue.
+test.describe('UI 2.0 sidebar: green follows playback, not the group', () => {
+  test.describe('a single speaker you control that plays', () => {
+    test.use({
+      ui2: true,
+      fakeClock: true,
+      scenario: {
+        boxes: ['livingRoom', 'dining', 'hall', 'bedroom', 'terraceLeft'],
+        current: 'livingRoom',
+        playing: { livingRoom: 'PLAY_STATE' },
+      },
+    });
+
+    test('5. wears the green of a playing group, with the speaker mark and its bar', async ({ app }) => {
+      const { page } = app;
+      await settle(page, 10_000);
+      await expect(pinned(page)).not.toHaveClass(/\bis-group\b/);
+      const row = page.locator(`#ui2SpkLists .ui2-spk-row:has(.ui2-spk-pick[data-host="${LR.host}"])`);
+      await expect(row).toHaveClass(/\bis-current\b/);
+      await expect(row).toHaveClass(/\bis-playing\b/);
+      await expect(pick(page, LR).locator('.ui2-spk-playing')).toBeVisible();
+      await shot(page, 'ui2-sidebar-solo-playing-dark');
+      const c = await colours(page);
+      expect(await bgOf(pick(page, LR)), JSON.stringify(c)).toBe(c.tint);
+      const bar = await pick(page, LR).evaluate((el) => getComputedStyle(el, '::before').content);
+      expect(bar).not.toBe('none');
+      // Another speaker is not tinted.
+      expect(await bgOf(pick(page, DR))).not.toBe(c.tint);
+    });
+  });
+
+  test.describe('a single speaker you control that does not play', () => {
+    test.use({
+      ui2: true,
+      fakeClock: true,
+      scenario: { boxes: ['livingRoom', 'dining', 'hall', 'bedroom', 'terraceLeft'], current: 'livingRoom', playing: { livingRoom: 'STOP_STATE' } },
+    });
+
+    test('6. keeps the selected blue', async ({ app }) => {
+      const { page } = app;
+      await settle(page, 10_000);
+      await expect(pick(page, LR)).toHaveAttribute('aria-current', 'true');
+      const c = await colours(page);
+      expect(await bgOf(pick(page, LR)), JSON.stringify(c)).toBe(c.selected);
+    });
+  });
+
+  test.describe('a paused group you control', () => {
+    test.use({
+      ui2: true,
+      fakeClock: true,
+      scenario: {
+        ...SCENARIO,
+        playing: { livingRoom: 'PAUSE_STATE', dining: 'PAUSE_STATE', hall: 'PAUSE_STATE' },
+      },
+    });
+
+    test('7. shows the plain card with your row selected, not the green', async ({ app }) => {
+      const { page } = app;
+      await groupShown(page);
+      await expect(pinned(page)).toHaveClass(/\bhas-current\b/);
+      await expect(pinned(page)).not.toHaveClass(/\bis-playing\b/);
+      await shot(page, 'ui2-sidebar-group-paused-dark');
+      const c = await colours(page);
+      const card = await bgOf(pinned(page).locator('.ui2-spk-list'));
+      expect(card, JSON.stringify(c)).not.toBe(c.tint);
+      expect(await bgOf(pick(page, DR)), JSON.stringify(c)).toBe(c.selected);
+    });
+  });
 });

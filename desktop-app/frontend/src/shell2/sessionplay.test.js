@@ -138,7 +138,7 @@ describe('the Play/Pause button', () => {
 
   it('marks its row, so the drawing under it can give way and its glyph find the name line', () => {
     const li = (m, b) => sidebarHTML(m).split('<li ').find((s) => s.includes(`data-host="${b.host}"`));
-    expect(li(model(), I1)).toMatch(/^class="ui2-spk-row has-tp"/);
+    expect(li(model(), I1)).toMatch(/^class="ui2-spk-row is-playing has-tp"/);
     // An idle row has no button and keeps its drawing.
     expect(li(model(), I2)).not.toMatch(/has-tp/);
     // Waiting, the row says so too: the button stays in sight, the drawing away.

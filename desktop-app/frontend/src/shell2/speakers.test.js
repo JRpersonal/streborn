@@ -502,28 +502,55 @@ describe('playing rows and the group as one (discussion #2296)', () => {
     expect(pickOf(html, O)).toContain(`<span class="u-pill-text">${en['ui2.pill.offline']}</span>`);
   });
 
-  it('tints the whole card of a group you control, and only that one', () => {
+  it('tints the whole card of a group you control while it plays, and only that one', () => {
     const own = sidebarHTML(model());
-    expect(own).toContain('<div class="ui2-spk-pinned is-group has-current"');
+    expect(own).toContain('<div class="ui2-spk-pinned is-group has-current is-playing"');
     // Still exactly one row is yours.
     expect(own.match(/aria-current="true"/g)).toHaveLength(1);
     expect(pinnedOf(own).match(/ui2-spk-row is-current/g)).toHaveLength(1);
     // A follower you control: the same group, the same tint.
-    expect(sidebarHTML(model({ currentBox: F }))).toContain('ui2-spk-pinned is-group has-current"');
+    expect(sidebarHTML(model({ currentBox: F }))).toContain('ui2-spk-pinned is-group has-current is-playing"');
     // The group plays while you control a speaker outside it: no tint.
     const outside = sidebarHTML(model({ currentBox: I1 }));
-    expect(outside).toContain('<div class="ui2-spk-pinned is-group"');
+    expect(outside).toContain('<div class="ui2-spk-pinned is-group is-playing"');
+    // A paused group you control is still yours, but not green: it shows the
+    // plain card with your row selected.
+    const paused = sidebarHTML(model({ boxPlaying: { ...PLAYING, MMM: false, FFF: false } }));
+    expect(paused).toContain('<div class="ui2-spk-pinned is-group has-current"');
+    expect(pinnedOf(paused)).not.toContain('is-playing');
     // A single speaker is no group.
     const solo = sidebarHTML(model({ currentBox: I1, boxPlaying: { ...PLAYING, MMM: false, FFF: false } }));
     expect(solo).not.toContain('has-current');
     // shell2.css: the card wears the green tint of "Playing", not the
-    // selected blue of a playing key (#1587), your row keeps its bar on it,
-    // and the contrast theme outlines it as well.
-    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-list \{ background: color-mix\(in srgb, var\(--u-ok\) 14%, var\(--u-surface\)\); \}/);
-    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-row\.is-current \.ui2-spk-pick:not\(:hover\) \{ background: transparent; \}/);
+    // selected blue of a playing key (#1587), only while it plays; your row
+    // keeps its bar on it, and the contrast theme outlines it as well.
+    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current\.is-playing \.ui2-spk-list \{ background: color-mix\(in srgb, var\(--u-ok\) 14%, var\(--u-surface\)\); \}/);
+    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current\.is-playing \.ui2-spk-row\.is-current \.ui2-spk-pick:not\(:hover\) \{ background: transparent; \}/);
     expect(css).toMatch(/\.ui2-spk-row\.is-current \.ui2-spk-pick::before \{[^}]*background: var\(--u-accent\)/);
-    expect(css).toMatch(/html\.ui2\.a11y-contrast \.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-row\.is-current \.ui2-spk-pick \{[^}]*outline: 1px solid var\(--u-accent\)/);
+    expect(css).toMatch(/html\.ui2\.a11y-contrast \.ui2-spk-pinned\.is-group\.has-current\.is-playing \.ui2-spk-row\.is-current \.ui2-spk-pick \{[^}]*outline: 1px solid var\(--u-accent\)/);
+    expect(css).not.toMatch(/\.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-list \{/);
     expect(css).toMatch(/\.ui2-spk-playing \{[^}]*color: var\(--u-ok\)/);
+  });
+
+  it('gives a single speaker you control that plays the same green as a playing group', () => {
+    // The group was taken apart and Office, the speaker you control, plays on
+    // its own (discussion #2296, 2026-12-09): green row and green speaker
+    // mark, never the selected blue.
+    const solo = model({ currentBox: I1, boxPlaying: { ...PLAYING, MMM: false, FFF: false, II1: true } });
+    const html = sidebarHTML(solo);
+    expect(html).toMatch(/<li class="ui2-spk-row is-current is-playing[ "]/);
+    expect(pickOf(html, I1)).toContain('data-kind="playing" role="img"');
+    // The same speaker idle: selected, not playing.
+    const idle = sidebarHTML(model({ currentBox: I1, boxPlaying: { ...PLAYING, MMM: false, FFF: false } }));
+    expect(idle).toMatch(/<li class="ui2-spk-row is-current[ "]/);
+    expect(idle).not.toContain('is-current is-playing');
+    // Another speaker that plays is marked playing, but only the speaker you
+    // control is tinted (shell2.css needs is-current as well).
+    const other = sidebarHTML(model({ boxPlaying: { ...PLAYING, II2: true } }));
+    expect(other).toMatch(/<li class="ui2-spk-row is-playing[ "]/);
+    // shell2.css: the row's tint is the group's tint, the green of "Playing".
+    const tint = 'color-mix\\(in srgb, var\\(--u-ok\\) 14%, var\\(--u-surface\\)\\)';
+    expect(css).toMatch(new RegExp(`html\\.ui2 \\.ui2-spk-row\\.is-current\\.is-playing \\.ui2-spk-pick \\{ background: ${tint}; \\}`));
   });
 });
 
