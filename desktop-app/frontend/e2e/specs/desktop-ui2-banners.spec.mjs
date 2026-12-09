@@ -301,7 +301,7 @@ test.describe('attention buttons', () => {
     fakeClock: true,
     scenario: {
       boxPatches: { livingRoom: { wlanCredsMissing: true }, bedroom: { storm1036: true } },
-      bindings: { RebootBox: { error: 'refused' } },
+      bindings: { RestartSpeaker: { error: 'refused' } },
     },
   });
 
@@ -313,7 +313,10 @@ test.describe('attention buttons', () => {
     // A refused restart: a line in the Bedroom item, no dialog, no toast.
     const bed = listCard(page, BR.host).locator('.spl-attn');
     await bed.getByRole('button', { name: en('speaker.stormRestartBtn') }).click();
-    await mock.expectCalled('RebootBox', { pred: onHost(BR.host) });
+    // The chassis-aware restart (restartspeaker.js); a refusal never falls
+    // back to the plain reboot.
+    await mock.expectCalled('RestartSpeaker', { pred: onHost(BR.host) });
+    expect(await mock.count('RebootBox')).toBe(0);
     const line = bed.locator('.spl-attn-item[data-kind="storm"] .u-report');
     await expect(line).toHaveAttribute('role', 'alert');
     await expect(line).toContainText('refused');
