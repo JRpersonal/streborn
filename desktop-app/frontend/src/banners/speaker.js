@@ -4,7 +4,8 @@
 // UI 2.0 preview (noteSpeakerIssues) and the cloud restore run. Extracted from
 // the main.js monolith; main.js-local helpers arrive through deps.js.
 
-import { EventsOn, KeepSpeakerWiFiCopy, RebootBox, RemoveConflictingMod, RepairSpeakerName, RestoreSTRCloud } from '../api.js';
+import { EventsOn, KeepSpeakerWiFiCopy, RebootBox, RemoveConflictingMod, RepairSpeakerName, RestartSpeaker, RestoreSTRCloud, isMissingBinding } from '../api.js';
+import { RESTART_HINT_MS, restartAgentOnly, restartDoneText, restartSpeaker } from '../restartspeaker.js';
 import { needsPowerCycle } from '../boxes.js';
 import { runConflictCleanup } from '../conflictcleanup.js';
 import { groupKeyErrorBanners } from '../groupkeys.js';
@@ -233,8 +234,11 @@ export function checkBoxIssueBanner() {
     sb.disabled = true;
     showToast(t('speaker.stormRestarting', { name: getBoxLabel(box) }));
     try {
-      await RebootBox(box.host, box.port);
+      // Chassis-aware (restartspeaker.js): ST Reborn alone where a software
+      // reboot can leave the speaker dark for hours, and then says so.
+      const res = await restartSpeaker(box, { restart: RestartSpeaker, reboot: RebootBox, isMissingBinding });
       noteRestartRequested(box.host);
+      if (restartAgentOnly(res)) showToast(restartDoneText(t, res, getBoxLabel(box), ''), RESTART_HINT_MS);
       sb.textContent = t('speaker.restartingBtn');
     } catch (e) {
       sb.disabled = false;

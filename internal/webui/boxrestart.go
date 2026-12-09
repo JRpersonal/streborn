@@ -159,7 +159,7 @@ func (s *Server) handleSpeakerRestart(w http.ResponseWriter, r *http.Request) {
 	} else {
 		s.logger.Info("speaker restart requested from the phone page: rebooting the box")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"status": "restarting", "mode": plan.Mode})
+	writeJSON(w, http.StatusOK, map[string]any{"status": "restarting", "mode": plan.Mode, "battery": plan.Battery})
 	// The answer has to reach the phone before anything goes down.
 	go func() {
 		s.otaFx().sleep(time.Second)

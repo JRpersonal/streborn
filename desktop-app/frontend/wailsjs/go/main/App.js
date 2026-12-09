@@ -634,6 +634,10 @@ export function ResolveUpdateAsset(arg1) {
   return window['go']['main']['App']['ResolveUpdateAsset'](arg1);
 }
 
+export function RestartSpeaker(arg1, arg2) {
+  return window['go']['main']['App']['RestartSpeaker'](arg1, arg2);
+}
+
 export function RestoreBoxSnapshot(arg1, arg2, arg3) {
   return window['go']['main']['App']['RestoreBoxSnapshot'](arg1, arg2, arg3);
 }
@@ -848,6 +852,10 @@ export function SetUSServicesOptIn(arg1, arg2, arg3) {
 
 export function SetWebhooks(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
   return window['go']['main']['App']['SetWebhooks'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+}
+
+export function SpeakerRestartPlan(arg1, arg2) {
+  return window['go']['main']['App']['SpeakerRestartPlan'](arg1, arg2);
 }
 
 export function SpotifyBitrate(arg1, arg2) {

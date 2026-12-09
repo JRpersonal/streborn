@@ -3,7 +3,8 @@
 // handlers, for that one speaker. main.js registers runSpeakerAttention with
 // setSpeakerAttentionRunner. Extracted from the main.js monolith.
 
-import { RebootBox, RemoveConflictingMod, RepairSpeakerName } from '../api.js';
+import { RebootBox, RemoveConflictingMod, RepairSpeakerName, RestartSpeaker, isMissingBinding } from '../api.js';
+import { restartDoneText, restartSpeaker } from '../restartspeaker.js';
 import { runConflictCleanup } from '../conflictcleanup.js';
 import { t } from '../i18n/index.js';
 import { localizeStillRestarting, restarts } from '../restartwait.js';
@@ -55,10 +56,12 @@ export async function runSpeakerAttention(host, act, btn, dismissKind) {
       }
       btn.disabled = true;
       try {
-        await RebootBox(box.host, box.port);
+        // Chassis-aware (restartspeaker.js): ST Reborn alone where a
+        // software reboot can leave the speaker dark for hours.
+        const res = await restartSpeaker(box, { restart: RestartSpeaker, reboot: RebootBox, isMissingBinding });
         noteRestartRequested(box.host);
         btn.textContent = t('speaker.restartingBtn');
-        sectionReport(btn, { tone: 'busy', text: t('speaker.stormRestarting', { name: getBoxLabel(box) }) });
+        sectionReport(btn, { tone: 'busy', text: restartDoneText(t, res, getBoxLabel(box), t('speaker.stormRestarting', { name: getBoxLabel(box) })) });
       } catch (e) {
         // Off until the speaker is back on success; on a failure the
         // button is the way to try again.
