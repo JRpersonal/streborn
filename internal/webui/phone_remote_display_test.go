@@ -74,7 +74,7 @@ func TestPhoneRemoteStartVolumeCard(t *testing.T) {
 		// the keyboard through 'change'.
 		"scrollSafeSlider(sl, saveStartVol, svPaint, { settings: true });",
 		"sl.addEventListener('change', function(){ if (!sliderJustTouched(sl)) saveStartVol(sl.value); });",
-		"['bassCard', 'identCard', 'svCard', 'dispCard']",
+		"['bassCard', 'identCard', 'svCard', 'dispCard', 'rsCard']",
 		"if (name === 'More') loadStartVol();",
 	} {
 		if !strings.Contains(indexHTML, want) {

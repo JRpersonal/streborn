@@ -53,6 +53,8 @@ type Server struct {
 	// otaEffects is the update's outside world: restart, helper, exit, clock,
 	// paths (otarestart.go); nil = productionOTAEffects.
 	otaEffects *otaEffects
+	// restart is the phone page's "Restart speaker" (boxrestart.go).
+	restart speakerRestart
 	// wlanClear is what "forget the Wi-Fi" reads off the speaker and does to
 	// it (wlanclear.go); nil = productionWLANClearEffects.
 	wlanClear *wlanClearEffects
@@ -2165,6 +2167,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/wlan/networks", s.handleBoxWLANNetworks)
 	mux.HandleFunc("/api/box/wlan/forget-others", s.handleBoxWLANForgetOthers)
 	mux.HandleFunc("/api/box/reboot", s.handleBoxReboot)
+	mux.HandleFunc("/api/box/restart", s.handleSpeakerRestart)
 	mux.HandleFunc("/api/box/remove-conflicting-mod", s.handleRemoveConflictingMod)
 	mux.HandleFunc("/api/box/restore-cloud-url", s.handleRestoreCloudURL)
 	mux.HandleFunc("/api/box/start-volume", s.handleStartVolume)
