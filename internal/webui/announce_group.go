@@ -122,7 +122,7 @@ func planGroupAnnouncement(selfID string, doc zones.Zone, hasDoc bool, live boxa
 			p.leaderIP = doc.MasterIP
 		}
 		return p
-	case pair.Follower && !(hasDoc && !doc.Stereo && is(doc.Master)):
+	case pair.Follower && (!hasDoc || doc.Stereo || !is(doc.Master)):
 		// The following half of a stereo pair, which does not lead a
 		// multiroom group of its own (followerLeadsZone).
 		p.grouped, p.stereo, p.leaderID, p.leaderIP = true, true, pair.MasterID, pair.MasterIP
