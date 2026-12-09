@@ -303,9 +303,10 @@ func (s *Server) libraryServerNameFor(fileURL string) string {
 }
 
 // samePresetItems reports whether two queue presets carry the same tracks in
-// the same order.
+// the same order, with the same mode (a key keeps its mode, #2269).
 func samePresetItems(a, b presets.Preset) bool {
-	if len(a.Items) != len(b.Items) || a.Shuffle != b.Shuffle {
+	if len(a.Items) != len(b.Items) || a.Shuffle != b.Shuffle ||
+		normalizeKeyRepeatMode(a.RepeatMode) != normalizeKeyRepeatMode(b.RepeatMode) {
 		return false
 	}
 	for i := range a.Items {

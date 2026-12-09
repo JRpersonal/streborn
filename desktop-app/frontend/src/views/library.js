@@ -1426,10 +1426,9 @@ async function libraryPlayFolder(fromId) {
 
 // librarySaveFolderAsPreset saves the CURRENTLY OPEN container as a queue preset
 // (type=queue) on a hardware slot, mirroring libraryPlayFolder's item mapping
-// and the current shuffle toggle. A later recall (app tile or hardware button)
-// restarts the whole folder as an auto-advancing queue. Repeat is intentionally
-// not persisted: the preset stores the folder + its shuffle setting, matching
-// the product scope ("save a DLNA folder as a preset including shuffle").
+// and the current shuffle and repeat. A later recall (app tile or hardware
+// button) restarts the whole folder as an auto-advancing queue with that mode:
+// the key keeps the mode it was saved with (#2269).
 //
 // A folder of folders (#1682) collects the tracks below it first; the key
 // then names the folder it was saved from, and the speaker reads that folder's
@@ -1496,6 +1495,10 @@ async function librarySaveFolderAsPreset() {
         name,
         type: 'queue',
         shuffle: !!libState.shuffle,
+        // The key keeps the Library's mode as it is now (#2269): every press
+        // starts the folder with this shuffle and repeat. An older agent
+        // ignores the field and keeps following the speaker's sticky mode.
+        repeat_mode: libState.repeat || 'off',
         source,
         items: queueItems,
       };

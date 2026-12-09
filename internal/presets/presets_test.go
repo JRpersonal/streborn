@@ -142,6 +142,34 @@ func TestSaveLoadKeepsSpotifyRepeatAndShuffle(t *testing.T) {
 	}
 }
 
+// A folder key keeps the repeat it was saved with (#2269) across a reload,
+// through rawPreset like every other field; a key saved before that loads
+// without one.
+func TestSaveLoadKeepsAFolderKeysRepeatMode(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "presets.json")
+	s, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load(new): %v", err)
+	}
+	items := []PresetItem{{URL: "http://192.0.2.10/1.mp3"}, {URL: "http://192.0.2.10/2.mp3"}}
+	if err := s.SetSlot(Preset{Slot: 8, Name: "Rush favorites", Type: "queue", RepeatMode: "one", Items: items}); err != nil {
+		t.Fatalf("SetSlot: %v", err)
+	}
+	if err := s.SetSlot(Preset{Slot: 2, Name: "Old key", Type: "queue", Shuffle: true, Items: items}); err != nil {
+		t.Fatalf("SetSlot: %v", err)
+	}
+	reloaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load(reload): %v", err)
+	}
+	if got, _ := reloaded.Get(8); got.RepeatMode != "one" {
+		t.Errorf("repeat mode lost across the reload: %+v", got)
+	}
+	if got, _ := reloaded.Get(2); got.RepeatMode != "" || !got.Shuffle {
+		t.Errorf("a key saved without a mode came back as %+v", got)
+	}
+}
+
 // A preset saved before Repeat existed carries no such key. It must load as a
 // plain non-looping preset, which is the behaviour it already had.
 func TestLoadPresetWithoutRepeatKeyIsNotLooping(t *testing.T) {

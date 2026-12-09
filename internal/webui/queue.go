@@ -200,6 +200,13 @@ func (q *playQueue) contents() (items []queueItem, shuffle, active bool) {
 	return append([]queueItem(nil), q.items...), q.shuffle, q.active
 }
 
+// mode returns the queue's shuffle flag and repeat mode.
+func (q *playQueue) mode() (shuffle bool, rep repeatMode) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.shuffle, q.repeat
+}
+
 func (q *playQueue) isActive() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()

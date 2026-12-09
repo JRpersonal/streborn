@@ -185,7 +185,16 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 // a folder on a key, so a key with more than one track starts with repeat off
 // instead; Repeat-all and shuffle still carry over. A one-track key keeps it,
 // where it means the same as Repeat-all.
+//
+// A key saved with a mode of its own (Preset.RepeatMode, the Library's mode at
+// "Save to key") keeps that mode, Repeat-one included: the owner saw it in the
+// Library when saving, and its Recently-played card, which plays the key, then
+// plays the same way the key does (#2269, "the key keeps the mode"). Only keys
+// saved before keys kept a mode follow the sticky mode above.
 func (s *Server) folderKeyPlayMode(p presets.Preset) (shuffle bool, rep repeatMode) {
+	if m, ok := keyRepeatMode(p); ok {
+		return p.Shuffle, m
+	}
 	shuffle, rep = p.Shuffle, repeatOff
 	if ps, pr, ok := s.loadPlayMode(); ok {
 		shuffle, rep = ps, pr

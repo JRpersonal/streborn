@@ -105,6 +105,7 @@ func (s *Server) LiveQueuePreset(slot int) (presets.Preset, bool) {
 		if n, err := strconv.Atoi(rest); err == nil {
 			if src, have := s.presets.Get(n); have && presetHoldsQueueTracks(src, items) {
 				src.Slot = slot
+				src.Shuffle, src.RepeatMode = s.liveKeyMode()
 				return src, true
 			}
 		}
@@ -114,11 +115,19 @@ func (s *Server) LiveQueuePreset(slot int) (presets.Preset, bool) {
 	}
 	p, ok := queuePresetFromLive(slot, items, shuffle, folder)
 	if ok {
+		p.Shuffle, p.RepeatMode = s.liveKeyMode()
 		p.Folder = s.queueFolderRef(folder.key)
 		// Each track's object id where this agent listed it (#919).
 		s.fillLibraryRefs(&p)
 	}
 	return p, ok
+}
+
+// liveKeyMode is the mode a key saved from the folder that plays keeps: the
+// shuffle and repeat it plays with (#2269, folderkeymode.go).
+func (s *Server) liveKeyMode() (shuffle bool, repeat string) {
+	shuffle, rep := s.queue.mode()
+	return shuffle, rep.String()
 }
 
 // queueFolderRef is the server and container a folder card key
