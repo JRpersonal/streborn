@@ -160,6 +160,9 @@ func (s *Server) handleGroupMemberStarted(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		from = r.RemoteAddr
 	}
+	// A member of the group this speaker leads that restarted has lost the
+	// track it was told to show (grouppanel.go).
+	s.groupPanelMemberStarted()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "member": s.noteMemberStarted(from, strings.TrimSpace(in.DeviceID))})
 }
 

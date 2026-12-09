@@ -145,6 +145,17 @@ type panelState struct {
 	// title), from its own now-playing documents; empty when the phone sends
 	// none. Forgotten when the speaker leaves Bluetooth.
 	btNow [2]string
+	// The zone as the speaker's own firmware last announced it
+	// (NoteBoxZoneMembers): the master's deviceID ("" alone) and the members
+	// it lists. zoneKnown is false until the first announcement since the
+	// agent started.
+	zoneKnown   bool
+	zoneMaster  string
+	zoneMembers []boxapi.ZoneMember
+	// groupNote is what the main speaker of this speaker's group last said
+	// plays (grouppanel.go); drawn instead of panel while this speaker
+	// follows that main speaker.
+	groupNote groupPanelNote
 
 	hour12Mu    sync.Mutex
 	hour12      bool
@@ -336,11 +347,18 @@ func (s *Server) panelText() (oled.TrackText, bool) {
 	}
 	s.panelMu.Lock()
 	m := s.panel
+	// A member of a group shows what the main speaker plays (#1465): its own
+	// model holds whatever it played before it joined. The main speaker has
+	// already put its station's name in.
+	fromMain := s.followingGroupNoteLocked()
+	if fromMain {
+		m = s.groupNote.model
+	}
 	s.panelMu.Unlock()
 	if m.ended || m.kind == "" {
 		return oled.TrackText{}, false
 	}
-	if m.kind == panelRadio {
+	if m.kind == panelRadio && !fromMain {
 		if lp := s.play.current(); lp != nil {
 			m.station = lp.title
 		}
@@ -389,6 +407,10 @@ func (s *Server) refreshTrackPanel() { s.refreshTrackPanelBecause("nothing to sh
 // refreshTrackPanelBecause is refreshTrackPanel with the reason logged when
 // the panel is let go.
 func (s *Server) refreshTrackPanelBecause(reason string) {
+	// The members of a group this speaker leads draw the same model on
+	// their panels (grouppanel.go); told only when it changed. First, and on
+	// a speaker without a panel too: its members may have one.
+	s.shareGroupPanel()
 	p := s.panelSink()
 	if !p.Supported() {
 		return
@@ -651,7 +673,16 @@ func (s *Server) HandleStreamEnded() {
 	if radio {
 		s.panel.ended = true
 	}
+	// A member of a group shows the main speaker's track, not its own
+	// stream's: the stream it played before it joined ending is no reason to
+	// take that off (#1465).
+	following := s.followingGroupNoteLocked()
 	s.panelMu.Unlock()
+	// The members of a group this speaker leads let the song go too.
+	s.shareGroupPanel()
+	if following {
+		return
+	}
 	if _, _, onInput := s.panelInput(); onInput {
 		// the speaker left the stream for Bluetooth or AUX: whatever the
 		// panel shows there is not the radio's to end
