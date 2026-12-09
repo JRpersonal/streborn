@@ -1277,6 +1277,7 @@
   "usServices.connectFailed": "L'altoparlante non ha accettato l'account: {{err}}",
   "usServices.iheartProfileTooLarge": "Il client iHeartRadio integrato nell'altoparlante non gestisce i nuovi account iHeart, quindi questo account non può essere aggiunto. L'account in sé non ha nessun problema.",
   "usServices.connectAccountExists": "L'altoparlante conserva ancora un vecchio accesso di questo account, probabilmente dall'app Bose, e non ne accetta uno nuovo sopra. Rimuovi il vecchio accesso e accedi di nuovo.",
+  "usServices.connectAccountBlocked": "L'altoparlante continua a rifiutare questo account, anche se non resta alcun vecchio accesso che STR possa rimuovere. Il blocco si trova nel firmware dell'altoparlante, quindi rimuovere e accedere di nuovo non serve. Prova un altro account di questo servizio su questo altoparlante.",
   "usServices.removeOldSignIn": "Rimuovi il vecchio accesso e accedi di nuovo",
   "usServices.oldSignInRemoved": "Il vecchio accesso è stato rimosso. Accedi di nuovo ora.",
   "usServices.disconnectTitle": "Disconnettere {{service}}?",

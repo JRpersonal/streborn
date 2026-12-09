@@ -874,3 +874,68 @@ func TestConfirmedRemovalLeavesTheFirmwareStoreAlone(t *testing.T) {
 		t.Fatalf("status %d, removals %v", w.Code, box.removedUsers)
 	}
 }
+
+// #2324 as reported: a freshly rebooted ST10 calls every candidate already
+// removed, its own store holds no iHeartRadio entry at all (only AUX,
+// LOCAL_INTERNET_RADIO and PANDORA), and still refuses the sign-in with
+// SOURCE_ALREADY_EXISTS. Nothing STR can remove is left, so the answer is
+// account-blocked, never account-exists, whose removal offer only loops.
+func TestSignInBlockedWithNothingLeftAnswersAccountBlocked(t *testing.T) {
+	t.Parallel()
+	exists := firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "This account with this source already exists")
+	s, p, box := nativeTestServer(true)
+	s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+	p.carried = map[string]string{"IHEART": "old@example.com"}
+	writeSourcesStore(t, s, [2]string{"AUX", "AUX"}, [2]string{"LOCAL_INTERNET_RADIO", ""}, [2]string{"PANDORA", "p@example.com"})
+	box.removeErr = firmwareError("/removeMusicServiceAccount", "1047", "SOURCE_ALREADY_REMOVED", "")
+	box.setErr = exists
+	w := httptest.NewRecorder()
+	s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+	body := w.Body.String()
+	if w.Code != http.StatusBadGateway || !strings.Contains(body, `"`+codeAccountBlocked+`"`) || strings.Contains(body, codeAccountExists) {
+		t.Fatalf("status %d: %s", w.Code, body)
+	}
+	if !strings.Contains(body, "firmware") {
+		t.Fatalf("the answer should say where the block sits: %s", body)
+	}
+	if want := []string{"u@example.com", "old@example.com"}; !slices.Equal(box.removedUsers, want) {
+		t.Fatalf("removals for %v, want %v (no entry of another service)", box.removedUsers, want)
+	}
+	if box.setCalls != 3 {
+		t.Fatalf("sign-in calls %d, want the first and one per candidate", box.setCalls)
+	}
+	assertNoFirmwareLeak(t, body)
+}
+
+// The same refusal stays account-exists whenever an entry may still be
+// there: the store names one of the service, the store could not be found,
+// or a removal really removed something.
+func TestSignInBlockedWithAnEntryLeftStaysAccountExists(t *testing.T) {
+	t.Parallel()
+	exists := firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "")
+	gone := firmwareError("/removeMusicServiceAccount", "1047", "SOURCE_ALREADY_REMOVED", "")
+	cases := map[string]func(t *testing.T, s *Server, box *fakeNativeBox){
+		"store names an entry": func(t *testing.T, s *Server, box *fakeNativeBox) {
+			writeSourcesStore(t, s, [2]string{"IHEART", "1234567"})
+			box.removeErr = gone
+		},
+		"no store found": func(t *testing.T, s *Server, box *fakeNativeBox) {
+			s.sourcesStoreGlob = filepath.Join(t.TempDir(), "*", "Sources.xml")
+			box.removeErr = gone
+		},
+		"a removal removed something": func(t *testing.T, s *Server, box *fakeNativeBox) {
+			writeSourcesStore(t, s, [2]string{"AUX", "AUX"})
+		},
+	}
+	for name, setup := range cases {
+		s, _, box := nativeTestServer(true)
+		s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+		box.setErr = exists
+		setup(t, s, box)
+		w := httptest.NewRecorder()
+		s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+		if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), `"`+codeAccountExists+`"`) {
+			t.Fatalf("%s: status %d: %s", name, w.Code, w.Body.String())
+		}
+	}
+}

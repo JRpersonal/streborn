@@ -149,6 +149,7 @@ export function usDisconnectError(err) {
 // Returns [i18n key, params].
 export function usConnectError(err) {
   if (agentErrorCode(err) === 'iheart-profileid-too-large') return ['usServices.iheartProfileTooLarge', {}];
+  if (agentErrorCode(err) === 'account-blocked') return ['usServices.connectAccountBlocked', {}];
   if (usConnectBlockedByOldSignIn(err)) return ['usServices.connectAccountExists', {}];
   return ['usServices.connectFailed', { err: agentErrorText(err) }];
 }
@@ -158,9 +159,13 @@ export function usConnectError(err) {
 // 1024 SOURCE_ALREADY_EXISTS, #2324). An agent that already removed it once
 // and still got the refusal answers "account-exists"; an older agent passes
 // the firmware's name on in its "account-refused" text. Either way the
-// message offers to remove the old sign-in and sign in again.
+// message offers to remove the old sign-in and sign in again. An agent that
+// found nothing left to remove answers "account-blocked" instead: the block
+// sits in the firmware, and offering the removal again only loops.
 export function usConnectBlockedByOldSignIn(err) {
-  if (agentErrorCode(err) === 'account-exists') return true;
+  const code = agentErrorCode(err);
+  if (code === 'account-blocked') return false;
+  if (code === 'account-exists') return true;
   return /SOURCE_ALREADY_EXISTS/i.test(agentErrorText(err));
 }
 

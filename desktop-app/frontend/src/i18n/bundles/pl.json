@@ -1153,6 +1153,7 @@
   "usServices.connectFailed": "Głośnik nie przyjął konta: {{err}}",
   "usServices.iheartProfileTooLarge": "Wbudowany w głośnik klient iHeartRadio nie obsługuje nowszych kont iHeart, więc tego konta nie da się dodać. Z samym kontem wszystko jest w porządku.",
   "usServices.connectAccountExists": "Głośnik wciąż ma starsze logowanie tego konta, prawdopodobnie z aplikacji Bose, i nie przyjmuje nowego na nie. Usuń stare logowanie i zaloguj się ponownie.",
+  "usServices.connectAccountBlocked": "Głośnik nadal odrzuca to konto, choć nie zostało już żadne starsze logowanie, które STR mógłby usunąć. Blokada siedzi w oprogramowaniu głośnika, więc usunięcie i ponowne logowanie nie pomoże. Spróbuj innego konta tej usługi na tym głośniku.",
   "usServices.removeOldSignIn": "Usuń stare logowanie i zaloguj się ponownie",
   "usServices.oldSignInRemoved": "Stare logowanie zostało usunięte. Zaloguj się teraz ponownie.",
   "usServices.disconnectTitle": "Rozłączyć {{service}}?",

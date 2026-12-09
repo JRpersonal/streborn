@@ -1153,6 +1153,7 @@
   "usServices.connectFailed": "Garsiakalbis nepriėmė paskyros: {{err}}",
   "usServices.iheartProfileTooLarge": "Garsiakalbio integruotas iHeartRadio klientas nepalaiko naujesnių iHeart paskyrų, todėl šios paskyros pridėti negalima. Su pačia paskyra viskas gerai.",
   "usServices.connectAccountExists": "Garsiakalbyje vis dar yra senesnis šios paskyros prisijungimas, greičiausiai iš Bose programėlės, ir naujo ant jo jis nepriima. Pašalinkite seną prisijungimą ir prisijunkite iš naujo.",
+  "usServices.connectAccountBlocked": "Garsiakalbis ir toliau atmeta šią paskyrą, nors neliko jokio senesnio prisijungimo, kurį STR galėtų pašalinti. Blokavimas yra garsiakalbio programinėje įrangoje, todėl pašalinimas ir prisijungimas iš naujo nepadės. Išbandykite kitą šios paslaugos paskyrą šiame garsiakalbyje.",
   "usServices.removeOldSignIn": "Pašalinti seną prisijungimą ir prisijungti iš naujo",
   "usServices.oldSignInRemoved": "Senas prisijungimas pašalintas. Dabar prisijunkite iš naujo.",
   "usServices.disconnectTitle": "Atjungti {{service}}?",
