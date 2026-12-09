@@ -19,6 +19,9 @@ import (
 func TestMain(m *testing.M) {
 	defaultPrearmProbe = func(context.Context, string) (time.Duration, bool) { return 0, false }
 	defaultKeyLengthClient = func() *http.Client { return nil }
+	// No save reads a station homepage from a test: the homepage icon lookup
+	// answers "none" unless a test sets its own.
+	homepageIconLookup = func(context.Context, string) string { return "" }
 	// No test sees the test machine's own disks as a music stick: a CI runner
 	// has a /sys/block/sda. The USB music tests point these at a fake tree.
 	noSticks, err := os.MkdirTemp("", "str-nosticks-")

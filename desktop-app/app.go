@@ -15,6 +15,7 @@ import (
 	"streborn-app/agentbin"
 
 	"github.com/JRpersonal/streborn/dlna"
+	"github.com/JRpersonal/streborn/stationicon"
 	"github.com/JRpersonal/streborn/sticksetup"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -223,6 +224,11 @@ type App struct {
 	// already (noteUnconfirmedLogo), so each is logged once per run. Guarded
 	// by logoMu.
 	logoUnconfirmed map[string]bool
+	// homeIcons caches, per station homepage host, the large icon the page
+	// declares (stationicon, homepageIcon). Created on first use, guarded by
+	// logoMu; homeIconFind replaces the lookup in tests.
+	homeIcons    *stationicon.Cache
+	homeIconFind stationicon.FindFunc
 
 	// lanArtLog remembers which media-server covers already logged their
 	// failure, so a broken cover is explained once, not on every redraw.

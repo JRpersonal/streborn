@@ -22,19 +22,22 @@ func TestCompleteStationArt(t *testing.T) {
 	const stream = "https://stream.jazzlounge.example/live.mp3"
 	const home = "https://www.jazzlounge.example/"
 	ddg := func(h string) string { return ddgIconPrefix + h + ".ico" }
+	// The homepage's own favicon goes ahead of the icon service (Jens,
+	// 2026-12-10: the station's own logos first).
+	const homeIco = "https://www.jazzlounge.example/favicon.ico|"
 	cases := []struct {
 		name, art, home, stream, want string
 	}{
-		{"no favicon: the icon chain alone, homepage hosts first", "", home, stream,
-			ddg("www.jazzlounge.example") + "|" + ddg("jazzlounge.example") + "|" + ddg("stream.jazzlounge.example")},
+		{"no favicon: the homepage favicon, then the icon chain, homepage hosts first", "", home, stream,
+			homeIco + ddg("www.jazzlounge.example") + "|" + ddg("jazzlounge.example") + "|" + ddg("stream.jazzlounge.example")},
 		{"https favicon stays first", "https://cdn.example/jl.png", home, "",
-			"https://cdn.example/jl.png|" + ddg("www.jazzlounge.example") + "|" + ddg("jazzlounge.example")},
+			"https://cdn.example/jl.png|" + homeIco + ddg("www.jazzlounge.example") + "|" + ddg("jazzlounge.example")},
 		{"http favicon goes last", "http://jazzlounge.example/fav.ico", home, "",
-			ddg("www.jazzlounge.example") + "|" + ddg("jazzlounge.example") + "|http://jazzlounge.example/fav.ico"},
+			homeIco + ddg("www.jazzlounge.example") + "|" + ddg("jazzlounge.example") + "|http://jazzlounge.example/fav.ico"},
 		{"a chain the app built is left alone", "https://cdn.example/jl.png|" + ddg("x.example"), home, stream,
 			"https://cdn.example/jl.png|" + ddg("x.example")},
 		{"two-label host has no separate root", "", "https://radio.example", "",
-			ddg("radio.example")},
+			"https://radio.example/favicon.ico|" + ddg("radio.example")},
 		{"LAN hosts are never looked up", "http://192.0.2.60:8200/a.jpg", "", "http://192.0.2.60:8200/s.mp3",
 			"http://192.0.2.60:8200/a.jpg"},
 		{"local names are never looked up", "", "http://nas.local/", "http://nas:8000/live",
@@ -42,7 +45,7 @@ func TestCompleteStationArt(t *testing.T) {
 		// #1773: "Radio Eure du Blues" streams from a *.ddns.net host and got
 		// ddns.net's favicon. Neither the host nor its root domain is looked up.
 		{"a dynamic-DNS stream host is never looked up", "", "https://www.radio-eure.example/", "http://radioeure.ddns.net:8000/stream",
-			ddg("www.radio-eure.example") + "|" + ddg("radio-eure.example")},
+			"https://www.radio-eure.example/favicon.ico|" + ddg("www.radio-eure.example") + "|" + ddg("radio-eure.example")},
 		{"only dynamic-DNS hosts: nothing to look up", "", "", "http://blues.duckdns.org/live",
 			""},
 		{"the dyndns family under any top-level domain", "", "http://radio.dyndns.info/", "http://x.dnsalias.net/live",
@@ -104,7 +107,7 @@ func TestPresetSaveCompletesAPhoneStationsLogoChain(t *testing.T) {
 	if ref != nil {
 		t.Fatalf("refused: %+v", ref)
 	}
-	want := ddgIconPrefix + "www.jazzlounge.example.ico|" + ddgIconPrefix + "jazzlounge.example.ico|http://www.jazzlounge.example/fav.png"
+	want := "https://www.jazzlounge.example/favicon.ico|" + ddgIconPrefix + "www.jazzlounge.example.ico|" + ddgIconPrefix + "jazzlounge.example.ico|http://www.jazzlounge.example/fav.png"
 	if saved.Art != want {
 		t.Fatalf("art %q, want %q", saved.Art, want)
 	}
@@ -139,7 +142,7 @@ func TestSavePlayingCompletesTheStationLogoChain(t *testing.T) {
 	if rec, _ := postSavePlaying(t, s, 4); rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 	}
-	want := ddgIconPrefix + "www.jazzlounge.example.ico|" + ddgIconPrefix + "jazzlounge.example.ico"
+	want := "https://www.jazzlounge.example/favicon.ico|" + ddgIconPrefix + "www.jazzlounge.example.ico|" + ddgIconPrefix + "jazzlounge.example.ico"
 	if p, _ := s.presets.Get(4); p.Art != want || p.Name != "Jazz Lounge" {
 		t.Fatalf("stored %+v, want art %q", p, want)
 	}

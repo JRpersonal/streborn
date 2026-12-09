@@ -289,6 +289,10 @@ func (s *Server) savePresetSlot(ctx context.Context, req presetSaveRequest) (pre
 	// (Source set) keeps the cover it came with.
 	if p.Type == "radio" && p.Source == "" && p.StreamURL != "" {
 		p.Art = completeStationArt(p.Art, p.Homepage, p.StreamURL)
+		// The icon the station's homepage declares goes in front: STR tries
+		// the station's own logos first, and a large one draws sharp where the
+		// icon service's 48 px favicon came out blurry (stationart.go).
+		p.Art = withHomepageIcon(ctx, p.Art, p.Homepage)
 	}
 	// Stamp the account a Spotify preset belongs to (go-librespot's current
 	// login) so a later recall can switch back to it on a multi-account box

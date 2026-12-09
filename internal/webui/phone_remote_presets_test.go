@@ -64,13 +64,16 @@ func TestPhoneRemotePresetKeysShowCover(t *testing.T) {
 		// folder key whose track covers moved (#1366): the signature holds
 		// the art the tile draws and the first track, like the app's.
 		"presetOwnArt(p), first].join(",
-		// The desktop app's order (#1467): the first stored image the app can
-		// draw, the DuckDuckGo icon of each public station host derived from
-		// homepage and stream, the homepage's favicon, then the rest.
+		// The desktop app's order (#1467), the station's own pictures first
+		// (2026-12-10): the icon the homepage declares (through the agent),
+		// the first stored image the app can draw, the homepage's favicon,
+		// the DuckDuckGo icon of each public station host derived from
+		// homepage and stream, then the rest.
+		"if (brand) push('/art?home=' + encodeURIComponent(brand) + '&to=browser');",
 		"if (direct && (direct.u.protocol === 'https:' || lanArtHost(direct.u.hostname))) push(direct.src);",
 		"var hosts = presetLogoHosts(p);",
 		"[p.homepage, p.stream_url].forEach(",
-		"push('https://' + brand + '/favicon.ico');",
+		"if (brand) push('https://' + brand + '/favicon.ico');",
 		"if (!p || p.type === 'spotify') return stored.map(",
 	} {
 		if !strings.Contains(indexHTML, want) {

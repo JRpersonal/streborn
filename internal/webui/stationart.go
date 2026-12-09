@@ -1,11 +1,14 @@
 package webui
 
 import (
+	"context"
 	"net"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/JRpersonal/streborn/stationhost"
+	"github.com/JRpersonal/streborn/stationicon"
 )
 
 // Station logo chains on saved keys (#1467).
@@ -25,11 +28,13 @@ const ddgIconPrefix = "https://icons.duckduckgo.com/ip3/"
 
 // completeStationArt returns art as the desktop app's stationLogoCandidates
 // would have built it for a station with this homepage and stream: https
-// candidates first, then the DuckDuckGo icon of each public station host (host,
-// then root domain, homepage before stream), then everything else in its
-// original order. A chain that already carries a DuckDuckGo entry was built by
-// a client that knows the rule and comes back as it was, as does a station
-// with no public host to look up.
+// candidates first, then the homepage's own /favicon.ico, then the DuckDuckGo
+// icon of each public station host (host, then root domain, homepage before
+// stream), then everything else in its original order. A chain that already
+// carries a DuckDuckGo entry was built by a client that knows the rule and
+// comes back as it was, as does a station with no public host to look up. The
+// icon the homepage declares goes in front of all of it at save time
+// (withHomepageIcon).
 //
 // A DuckDuckGo entry for a shared or dynamic-DNS host (stationhost.Shared) is
 // dropped from the chain first, whoever built it: an older app saved one, and
@@ -59,7 +64,7 @@ func completeStationArt(art, homepage, stream string) string {
 	if len(hosts) == 0 {
 		return art
 	}
-	out := make([]string, 0, len(cands)+len(hosts))
+	out := make([]string, 0, len(cands)+len(hosts)+1)
 	push := func(c string) {
 		if !containsString(out, c) {
 			out = append(out, c)
@@ -70,11 +75,66 @@ func completeStationArt(art, homepage, stream string) string {
 			push(c)
 		}
 	}
+	// The homepage's own favicon is still the station's picture, so it goes
+	// ahead of the icon service (Jens, 2026-12-10).
+	if brand := stationicon.HostOf(homepage); brand != "" {
+		push("https://" + brand + "/favicon.ico")
+	}
 	for _, h := range hosts {
 		push(ddgIconPrefix + h + ".ico")
 	}
 	for _, c := range cands {
 		push(c)
+	}
+	return strings.Join(out, "|")
+}
+
+// homeIconCache remembers, per station homepage host, the large icon the page
+// declares (stationicon). A settled answer stands for a day, one that got no
+// reply for two minutes; at most two homepages are read at once, so the
+// speaker's memory is not spent on a burst of page heads.
+var homeIconCache = stationicon.NewCache(func(ctx context.Context, host string) (string, bool) {
+	// artFetchClient: the public-only dialer, so a homepage name that resolves
+	// into the user's network is never fetched (see publicOnlyControl).
+	return stationicon.Find(ctx, artFetchClient, host, "STReborn")
+}, 24*time.Hour, 2*time.Minute, 2)
+
+// homepageIconLookup returns the icon the homepage at host declares, or "".
+// Tests replace it, so a save never reaches the network from a test.
+var homepageIconLookup = func(ctx context.Context, host string) string {
+	icon, _ := homeIconCache.Lookup(ctx, host)
+	return icon
+}
+
+// homepageIconSaveTimeout bounds the homepage lookup a save waits for.
+const homepageIconSaveTimeout = 8 * time.Second
+
+// withHomepageIcon puts the large icon the station's homepage declares (an
+// apple-touch-icon, a rel="icon" of 120 px or more, or its manifest icon) at
+// the front of a radio key's logo chain. STR tries the station's own logos
+// first (Jens, 2026-12-10): a key that fell back to DuckDuckGo's 48 px favicon
+// looked blurry on the tile (WDR 2 on an ST30), while the station's site
+// declares a sharp 180 px icon. Only the homepage host is asked, never a
+// stream host nor a shared or dynamic-DNS one (stationicon.HostOf); the icon
+// is https and checked to be an image of at least 120 px. With no homepage,
+// or nothing declared, art comes back as it was.
+func withHomepageIcon(ctx context.Context, art, homepage string) string {
+	host := stationicon.HostOf(homepage)
+	if host == "" {
+		return art
+	}
+	ctx, cancel := context.WithTimeout(ctx, homepageIconSaveTimeout)
+	defer cancel()
+	icon := homepageIconLookup(ctx, host)
+	if icon == "" {
+		return art
+	}
+	out := []string{icon}
+	for _, c := range strings.Split(art, "|") {
+		c = strings.TrimSpace(c)
+		if c != "" && !containsString(out, c) {
+			out = append(out, c)
+		}
 	}
 	return strings.Join(out, "|")
 }
