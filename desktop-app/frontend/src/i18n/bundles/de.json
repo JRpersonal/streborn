@@ -3144,7 +3144,7 @@
   "alarms.unreachable": "Der Lautsprecher hat nicht geantwortet. Versuch es gleich noch einmal.",
   "alarms.enabledAria": "Wecker um {{time}} ein oder aus",
   "alarms.edit": "Bearbeiten",
-  "alarms.help": "Der Lautsprecher weckt von selbst, die App muss dafür nicht offen sein. Die Handyseite des Lautsprechers zeigt dieselben Wecker.",
+  "alarms.help": "Der Lautsprecher weckt von selbst, die App muss dafür nicht offen sein. Die Handyseite des Lautsprechers zeigt dieselben Wecker. Ein Wecker weckt nur diesen Lautsprecher, auch wenn er der Hauptlautsprecher einer Gruppe ist, also stell auf jedem Lautsprecher, der wecken soll, einen eigenen Wecker ein.",
   "sleepTimer.heading": "Einschlaf-Timer",
   "sleepTimer.idle": "Läuft nicht. Wähle eine Zeit und drücke Start.",
   "sleepTimer.off": "Aus",

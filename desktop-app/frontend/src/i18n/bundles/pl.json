@@ -3144,7 +3144,7 @@
   "alarms.unreachable": "Głośnik nie odpowiedział. Spróbuj ponownie za chwilę.",
   "alarms.enabledAria": "Budzik o {{time}} włączony lub wyłączony",
   "alarms.edit": "Edytuj",
-  "alarms.help": "Głośnik budzi sam, aplikacja nie musi być otwarta. Strona głośnika na telefonie pokazuje te same budziki.",
+  "alarms.help": "Głośnik budzi sam, aplikacja nie musi być otwarta. Strona głośnika na telefonie pokazuje te same budziki. Budzik budzi tylko ten głośnik, nawet jeśli jest on głównym głośnikiem grupy, więc ustaw osobny budzik na każdym głośniku, który ma budzić.",
   "sleepTimer.heading": "Wyłącznik czasowy",
   "sleepTimer.idle": "Nie działa. Wybierz czas i naciśnij Start.",
   "sleepTimer.off": "Wyłączony",

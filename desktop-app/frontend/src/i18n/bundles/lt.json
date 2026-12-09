@@ -3144,7 +3144,7 @@
   "alarms.unreachable": "Garsiakalbis neatsakė. Netrukus bandykite dar kartą.",
   "alarms.enabledAria": "Žadintuvas {{time}} įjungtas arba išjungtas",
   "alarms.edit": "Redaguoti",
-  "alarms.help": "Garsiakalbis žadina pats, programa neturi būti atidaryta. Garsiakalbio telefono puslapyje rodomi tie patys žadintuvai.",
+  "alarms.help": "Garsiakalbis žadina pats, programa neturi būti atidaryta. Garsiakalbio telefono puslapyje rodomi tie patys žadintuvai. Žadintuvas žadina tik šį garsiakalbį, net jei jis yra pagrindinis grupės garsiakalbis, todėl nustatykite atskirą žadintuvą kiekviename garsiakalbyje, kuris turi žadinti.",
   "sleepTimer.heading": "Miego laikmatis",
   "sleepTimer.idle": "Neįjungtas. Pasirinkite laiką ir paspauskite Pradėti.",
   "sleepTimer.off": "Išjungtas",

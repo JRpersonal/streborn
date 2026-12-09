@@ -3144,7 +3144,7 @@
   "alarms.unreachable": "The speaker did not answer. Try again in a moment.",
   "alarms.enabledAria": "Alarm at {{time}} on or off",
   "alarms.edit": "Edit",
-  "alarms.help": "The speaker rings by itself, the app does not have to be open. The speaker's phone page shows the same alarms.",
+  "alarms.help": "The speaker rings by itself, the app does not have to be open. The speaker's phone page shows the same alarms. An alarm wakes only this speaker, even when it is the main speaker of a group, so set one on each speaker that should wake.",
   "sleepTimer.heading": "Sleep timer",
   "sleepTimer.idle": "Not running. Pick a time and press Start.",
   "sleepTimer.off": "Off",

@@ -57,6 +57,13 @@ func newBoxError(path string, status int, body []byte) *BoxError {
 	return e
 }
 
+// ParseBoxError is newBoxError for a reply read outside a Client: the wake in
+// boxcli reads /now_playing with its own short-timeout HTTP client and needs
+// the firmware's own words when the speaker refuses the read.
+func ParseBoxError(path string, status int, body []byte) *BoxError {
+	return newBoxError(path, status, body)
+}
+
 // errorElement is one <error> element: the value/name/severity attributes
 // plus the element text. Shared by the >=400 envelope parse and the 2xx
 // detection below.

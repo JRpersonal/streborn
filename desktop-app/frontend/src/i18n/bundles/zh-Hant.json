@@ -3144,7 +3144,7 @@
   "alarms.unreachable": "喇叭沒有回應。請稍後再試一次。",
   "alarms.enabledAria": "{{time}} 的鬧鐘開啟或關閉",
   "alarms.edit": "編輯",
-  "alarms.help": "鬧鐘由喇叭自己響起，不需要開著應用程式。喇叭的手機頁面也會顯示相同的鬧鐘。",
+  "alarms.help": "鬧鐘由喇叭自己響起，不需要開著應用程式。喇叭的手機頁面也會顯示相同的鬧鐘。鬧鐘只會讓這台喇叭響起，即使它是群組的主喇叭也一樣，所以請在每台要響的喇叭上各設定一個鬧鐘。",
   "sleepTimer.heading": "睡眠定時器",
   "sleepTimer.idle": "未啟動。選擇時間後按「開始」。",
   "sleepTimer.off": "關閉",

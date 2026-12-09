@@ -3144,7 +3144,7 @@
   "alarms.unreachable": "El altavoz no ha respondido. Inténtalo de nuevo en un momento.",
   "alarms.enabledAria": "Alarma de las {{time}} activada o desactivada",
   "alarms.edit": "Editar",
-  "alarms.help": "El altavoz suena por sí solo, la aplicación no tiene que estar abierta. La página del móvil del altavoz muestra las mismas alarmas.",
+  "alarms.help": "El altavoz suena por sí solo, la aplicación no tiene que estar abierta. La página del móvil del altavoz muestra las mismas alarmas. Una alarma solo despierta este altavoz, aunque sea el altavoz principal de un grupo, así que pon una alarma en cada altavoz que deba sonar.",
   "sleepTimer.heading": "Temporizador de apagado",
   "sleepTimer.idle": "No está activo. Elige un tiempo y pulsa Iniciar.",
   "sleepTimer.off": "Apagado",

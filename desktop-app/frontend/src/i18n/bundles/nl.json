@@ -3144,7 +3144,7 @@
   "alarms.unreachable": "De speaker antwoordde niet. Probeer het zo opnieuw.",
   "alarms.enabledAria": "Wekker om {{time}} aan of uit",
   "alarms.edit": "Bewerken",
-  "alarms.help": "De speaker wekt zelf, de app hoeft niet open te zijn. De telefoonpagina van de speaker toont dezelfde wekkers.",
+  "alarms.help": "De speaker wekt zelf, de app hoeft niet open te zijn. De telefoonpagina van de speaker toont dezelfde wekkers. Een wekker wekt alleen deze speaker, ook als die de hoofdspeaker van een groep is, dus stel op elke speaker die moet wekken een eigen wekker in.",
   "sleepTimer.heading": "Slaaptimer",
   "sleepTimer.idle": "Staat niet aan. Kies een tijd en druk op Start.",
   "sleepTimer.off": "Uit",

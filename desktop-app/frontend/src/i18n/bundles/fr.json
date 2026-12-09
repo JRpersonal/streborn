@@ -3144,7 +3144,7 @@
   "alarms.unreachable": "L'enceinte n'a pas répondu. Réessaie dans un instant.",
   "alarms.enabledAria": "Réveil de {{time}} activé ou désactivé",
   "alarms.edit": "Modifier",
-  "alarms.help": "L'enceinte sonne d'elle-même, l'application n'a pas besoin d'être ouverte. La page téléphone de l'enceinte affiche les mêmes réveils.",
+  "alarms.help": "L'enceinte sonne d'elle-même, l'application n'a pas besoin d'être ouverte. La page téléphone de l'enceinte affiche les mêmes réveils. Un réveil ne réveille que cette enceinte, même si c'est l'enceinte principale d'un groupe, alors règle un réveil sur chaque enceinte qui doit sonner.",
   "sleepTimer.heading": "Minuterie de veille",
   "sleepTimer.idle": "Inactive. Choisis une durée et appuie sur Démarrer.",
   "sleepTimer.off": "Désactivée",
