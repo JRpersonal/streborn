@@ -1153,6 +1153,10 @@ type Server struct {
 	announceAudio []byte
 	announceMime  string
 
+	// spotifyAPIPlay is the last Spotify start of POST /api/spotify/play and
+	// how it ended, for its GET (spotifyplay_http.go).
+	spotifyAPIPlay spotifyAPIPlayState
+
 	// recent is the capped, debounced recently-played ring (#135). nil when not
 	// wired (dev builds / Spotify-less boxes still work): the /api/recent
 	// endpoint then serves an empty list and the play handlers skip recording.
@@ -2123,6 +2127,9 @@ func (s *Server) Run(ctx context.Context) error {
 	// Same rule: the app's shuffle and repeat buttons for a Spotify playlist
 	// (#2058) get a 409 from a speaker without the engine, never the index.
 	mux.HandleFunc("/api/spotify/playmode", s.handleSpotifyPlayMode)
+	// Same rule: an app's start of a Spotify playlist, album or artist
+	// without a key (#2016) gets a 503 spotify-no-engine, never the index.
+	mux.HandleFunc("/api/spotify/play", s.handleSpotifyPlay)
 	mux.HandleFunc("/api/recent", s.handleRecent)
 	// Radio search/browse moved app-side (the app queries radio-browser
 	// directly; see the app-first direction). The box no longer serves

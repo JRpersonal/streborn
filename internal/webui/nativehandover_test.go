@@ -259,14 +259,14 @@ func TestHandoverKeepsThePushError(t *testing.T) {
 }
 
 // Every app path that pushes a UPnP stream must go through the handover. The
-// Spotify key and the auto-attach need a live engine to drive end to end, so
+// Spotify key (spotifystart.go, shared with /api/spotify/play) and the auto-attach need a live engine to drive end to end, so
 // they are pinned against the source like undoWakeAutoResume's stop order.
 func TestEveryUPnPPushPathUsesTheHandover(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		file, fn, want string
 	}{
-		{"playback.go", "func (s *Server) playSlot", "s.pushOverNativeStation(playCtx, p.Name"},
+		{"spotifystart.go", "func (s *Server) startSpotifyContextLocked", "s.pushOverNativeStation(playCtx, st.name"},
 		{"boxsettings_http.go", "func (s *Server) playTrackWithWrongStateRepair", "s.pushOverNativeStation("},
 		{"librarykey.go", "func (s *Server) playLibraryFilePresetLocked", "s.pushOverNativeStation("},
 		{"queueplay.go", "func (s *Server) pushStream", "s.pushOverNativeStation("},
