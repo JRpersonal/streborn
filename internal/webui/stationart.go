@@ -106,8 +106,15 @@ var homepageIconLookup = func(ctx context.Context, host string) string {
 	return icon
 }
 
-// homepageIconSaveTimeout bounds the homepage lookup a save waits for.
-const homepageIconSaveTimeout = 8 * time.Second
+// homepageIconSaveTimeout bounds the homepage lookup a save waits for. Short:
+// a hold on a key must not feel stuck, and a key saved without the icon still
+// gets it on the phone page (/art?home=) and in the desktop app on its next
+// draw. A lookup cut short is asked again after the cache's retry window.
+const homepageIconSaveTimeout = 5 * time.Second
+
+// homepageIconServeTimeout bounds the lookup behind /art?home=, where the
+// phone page waits for the image anyway.
+const homepageIconServeTimeout = 8 * time.Second
 
 // withHomepageIcon puts the large icon the station's homepage declares (an
 // apple-touch-icon, a rel="icon" of 120 px or more, or its manifest icon) at

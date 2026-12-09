@@ -66,7 +66,7 @@ func (s *Server) handleArt(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "not a station homepage host", http.StatusNotFound)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), homepageIconSaveTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), homepageIconServeTimeout)
 		icon := homepageIconLookup(ctx, home)
 		cancel()
 		if icon == "" {

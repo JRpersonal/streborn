@@ -226,7 +226,9 @@ func (a *App) homepageIcon(host string) (icon string, answered bool) {
 				return stationicon.Find(ctx, client, h, "STReborn-Desktop")
 			}
 		}
-		a.homeIcons = stationicon.NewCache(find, 365*24*time.Hour, logoSoftTTL, 4)
+		// Eight homepages at once: a search list draws dozens of tiles, and
+		// each waits for its homepage before the next step.
+		a.homeIcons = stationicon.NewCache(find, 365*24*time.Hour, logoSoftTTL, 8)
 	}
 	cache := a.homeIcons
 	a.logoMu.Unlock()
