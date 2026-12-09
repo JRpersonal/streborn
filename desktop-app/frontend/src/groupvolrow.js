@@ -13,6 +13,7 @@
 // does on hover.
 
 import { escapeAttr, escapeHtml } from './utils.js';
+import { GROUP_MUTE_ID, groupMuteView, muteButtonHTML } from './groupmute.js';
 
 // GROUP_VOLUME_ID is the slider's id; group.js wires it and the player's
 // slot is checked for it.
@@ -26,10 +27,14 @@ export function groupVolumeTitle(t, ui2) {
   return ui2 ? `${what}\n${t('ui2.slider.wheelHint')}` : what;
 }
 
-// groupVolumeRowHTML is the row: the speaker glyph, the slider and its label.
+// groupVolumeRowHTML is the row: the group's mute, the slider and its label.
+// The speaker glyph in front of the slider used to be a picture only; it is
+// the group's mute now (#2113), drawn as not muted until group.js has read
+// the speakers (paintGroupMute). UI 2.0 hides it in the player, where the
+// player's own mute button beside the slot is the group's mute instead.
 export function groupVolumeRowHTML(t, ui2) {
   const name = t('group.volumeLabel');
-  return `<div class="group-vol-row"><span class="vol-icon" aria-hidden="true">&#128266;</span>`
+  return `<div class="group-vol-row">${muteButtonHTML(groupMuteView(t, false), 'group-mute', `id="${GROUP_MUTE_ID}"`)}`
     + `<input type="range" id="${GROUP_VOLUME_ID}" min="0" max="100" step="1" aria-label="${escapeAttr(name)}" title="${escapeAttr(groupVolumeTitle(t, ui2))}" />`
     + `<label class="group-vol-label muted small" for="${GROUP_VOLUME_ID}">${escapeHtml(name)}</label></div>`;
 }

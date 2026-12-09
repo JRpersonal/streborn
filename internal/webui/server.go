@@ -343,6 +343,11 @@ type Server struct {
 	// groupremotekey.go and zones_member_started.go in the tests.
 	groupKeyNoticeFn      func(ctx context.Context, ip string, body []byte) bool
 	memberStartedNoticeFn func(ctx context.Context, ip string, body []byte) (member, ok bool)
+	// pressMemberMuteFn and zoneMuteWaitFn replace the MUTE key press on a
+	// member's Bose port and the pause before the second look of a group mute
+	// (zonemute.go).
+	pressMemberMuteFn func(ctx context.Context, host string) error
+	zoneMuteWaitFn    func()
 	// networkChangedFn is the post-switch state refresh, fired after a
 	// CONFIRMED live Wi-Fi switch (see SetNetworkChangedFn). nil = no refresh.
 	networkChangedFn func(reason string)
@@ -2222,6 +2227,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/zone", s.handleBoxZone)
 	mux.HandleFunc("/api/box/balance", s.handleBoxBalance)
 	mux.HandleFunc("/api/box/zone/volume", s.handleZoneVolume)
+	mux.HandleFunc("/api/box/zone/mute", s.handleZoneMute)
 	mux.HandleFunc("/api/box/sleep", s.handleSleep)
 	mux.HandleFunc("/api/box/zone/member", s.handleZoneMember)
 	mux.HandleFunc("/api/box/zone/purge", s.handleZonePurge)

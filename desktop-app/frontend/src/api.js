@@ -707,6 +707,22 @@ export async function setBoxMute(box, muted) {
   } catch { return null; }
 }
 
+// setZoneMute mutes or unmutes every speaker of the group box leads, through
+// box's agent (#2113). The answer carries each speaker's flag afterwards
+// ({ok, muted, members:[{ip, isSelf, muted, answered}]}); null when the agent
+// could not be reached or is too old to have the endpoint.
+export async function setZoneMute(box, muted) {
+  try {
+    const r = await boxFetch(box, '/api/box/zone/mute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ muted: !!muted }),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
 // writeBoxBalance moves the balance of the pair this speaker masters.
 //
 // Always addressed to the MASTER: only the master reports a balance and only the
