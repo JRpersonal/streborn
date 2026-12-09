@@ -26,13 +26,27 @@ package main
 // so a single-AP home simply reassociates to the same one, and STR clears the
 // entry again as soon as the lease is back.
 //
+// A second, rarer state is a speaker that lost the association itself and
+// never got it back (stepNoCarrier): the interface has no carrier, the
+// supplicant sits in DISCONNECTED or INACTIVE and nothing on the box asks it
+// to try again. Measured on an ST10 (rhino, wpa_supplicant 2.5-devel under
+// NetManager): after "wpa_cli disconnect" the supplicant stayed DISCONNECTED
+// with carrier 0 and the network still enabled for a full minute, NetManager
+// did not step in, and "wpa_cli reconnect" had it COMPLETED again within
+// seconds and the firmware's DHCP client renewed the address at once. After
+// carrierLossThreshold STR sends that reconnect.
+//
 // Hands-off rules, because the radio belongs to the firmware:
-//   - never touches /etc/wpa_supplicant.conf, never adds, removes or selects a
-//     network, never touches the setup access point;
-//   - acts only while wpa_supplicant reports COMPLETED in station mode on a
-//     configured network, the interface has carrier, the speaker is not in its
-//     own setup (hostapd / setupAPUpdated / source SETUP) and no STR Wi-Fi
-//     change is running;
+//   - never touches /etc/wpa_supplicant.conf, never adds, removes, enables or
+//     selects a network, never touches the setup access point;
+//   - reassociates only while wpa_supplicant reports COMPLETED in station mode
+//     on a configured network and the interface has carrier;
+//   - reconnects only while the interface has had no carrier for
+//     carrierLossThreshold, the supplicant reports DISCONNECTED or INACTIVE
+//     (never while it is still SCANNING, AUTHENTICATING, ASSOCIATING or in a
+//     handshake) in station mode, and an enabled configured network exists;
+//   - neither while the speaker is in its own setup (hostapd /
+//     setupAPUpdated / source SETUP) or an STR Wi-Fi change is running;
 //   - only after the lease has been missing for leaseLossThreshold;
 //   - at most once per leaseAttemptGap, and once per leaseBackoffGap after
 //     leaseBackoffAfter attempts in a row that did not bring the lease back.
@@ -70,6 +84,22 @@ const (
 	leaseBackoffGap   = 2 * time.Hour
 	// leaseHistoryLen bounds the attempt history kept for the debug section.
 	leaseHistoryLen = 8
+	// carrierLossThreshold is how long the Wi-Fi interface must have been
+	// without carrier (not associated at all) before STR asks a supplicant
+	// that has stopped trying to reconnect. Much longer than
+	// leaseLossThreshold: a lost association is first the firmware's own
+	// business, and an access point that reboots or a router that restarts
+	// its radios is back well inside half an hour.
+	carrierLossThreshold = 30 * time.Minute
+	// wpaStateLogGap rate-limits the Info line that records what a supplicant
+	// that is still trying on its own is doing during a long carrier loss.
+	wpaStateLogGap = 30 * time.Minute
+)
+
+// Attempt kinds in the history.
+const (
+	attemptReassociate = "reassociate" // associated, no lease
+	attemptReconnect   = "reconnect"   // not associated, supplicant gave up
 )
 
 // leaseObservation is one cheap reading of the Wi-Fi lease, taken without exec.
@@ -113,6 +143,32 @@ func parseWPAStatus(raw string) wpaStatus {
 	return st
 }
 
+// enabledNetworks counts the configured networks in "wpa_cli list_networks"
+// output that are not disabled. The header line and anything that does not
+// start with a numeric network id are skipped.
+func enabledNetworks(raw string) int {
+	n := 0
+	for _, line := range strings.Split(raw, "\n") {
+		f := strings.Split(strings.TrimRight(line, "\r"), "\t")
+		if len(f) < 2 || f[0] == "" || strings.Trim(f[0], "0123456789") != "" {
+			continue
+		}
+		if len(f) >= 4 && strings.Contains(f[3], "[DISABLED]") {
+			continue
+		}
+		n++
+	}
+	return n
+}
+
+// wpaGaveUp reports whether a wpa_state means the supplicant is not trying to
+// connect any more. SCANNING, AUTHENTICATING, ASSOCIATING, ASSOCIATED,
+// 4WAY_HANDSHAKE and GROUP_HANDSHAKE mean it still is; INTERFACE_DISABLED
+// means the radio was switched off on purpose.
+func wpaGaveUp(state string) bool {
+	return state == "DISCONNECTED" || state == "INACTIVE"
+}
+
 // wpaCommandOK reports whether a wpa_cli control command was accepted. wpa_cli
 // exits 0 even for "FAIL" and "UNKNOWN COMMAND", so the output decides.
 func wpaCommandOK(out string, err error) bool {
@@ -121,12 +177,18 @@ func wpaCommandOK(out string, err error) bool {
 
 // leaseAttempt is one reassociation, kept for the debug section.
 type leaseAttempt struct {
-	At          time.Time `json:"at"`
-	NoLeaseMin  int       `json:"noLeaseMin"`
-	IgnoredAP   bool      `json:"ignoredStuckAP"` // the stuck AP was put on the ignore list first
-	CommandOK   bool      `json:"commandOK"`
-	Outcome     string    `json:"outcome"` // pending | lease back | still no lease | command failed
-	OutcomeAtIn int       `json:"outcomeAfterSec,omitempty"`
+	At           time.Time `json:"at"`
+	Kind         string    `json:"kind"` // reassociate | reconnect
+	NoLeaseMin   int       `json:"noLeaseMin"`
+	NoCarrierMin int       `json:"noCarrierMin,omitempty"`
+	WPAState     string    `json:"wpaState,omitempty"` // the supplicant state the reconnect answered
+	Command      string    `json:"command,omitempty"`  // reconnect attempts: the wpa_cli command sent
+	IgnoredAP    bool      `json:"ignoredStuckAP"`     // the stuck AP was put on the ignore list first
+	CommandOK    bool      `json:"commandOK"`
+	// Outcome: pending | lease back | associated again | still no lease |
+	// still not associated | command failed
+	Outcome     string `json:"outcome"`
+	OutcomeAtIn int    `json:"outcomeAfterSec,omitempty"`
 }
 
 // leaseRecovery holds the in-memory state of the watcher. All decisions go
@@ -163,6 +225,14 @@ type leaseRecovery struct {
 	ignoredIface string
 	lastSkip     string
 	history      []leaseAttempt
+	// noCarrierSince is the first tick of the current stretch without
+	// carrier on the Wi-Fi interface.
+	noCarrierSince time.Time
+	// lastWPAState is the supplicant state last read during a carrier loss,
+	// loggedWPAState / loggedWPAAt the one last written at Info and when.
+	lastWPAState   string
+	loggedWPAState string
+	loggedWPAAt    time.Time
 }
 
 var errWPAMissing = errors.New("no wpa_cli on this speaker")
@@ -203,9 +273,27 @@ func (r *leaseRecovery) step(obs leaseObservation) {
 	}
 	now := r.now()
 
+	if obs.Carrier {
+		if !r.noCarrierSince.IsZero() {
+			r.logger.Info("wifi lease recovery: Wi-Fi is associated again", "iface", obs.Iface,
+				"noCarrierFor", now.Sub(r.noCarrierSince).Round(time.Second).String(), "lastWPAState", r.lastWPAState)
+			// The association is back, so a run of reconnects that did not
+			// help is over; a missing lease from here on is a new problem
+			// for the reassociate path with a fresh back-off. A pending
+			// reconnect is judged below instead.
+			if n := len(r.history); !r.pending && n > 0 && r.history[n-1].Kind == attemptReconnect {
+				r.failedInARow = 0
+			}
+		}
+		r.noCarrierSince = time.Time{}
+		r.lastWPAState, r.loggedWPAState, r.loggedWPAAt = "", "", time.Time{}
+	} else if r.noCarrierSince.IsZero() {
+		r.noCarrierSince = now
+	}
+
 	if obs.HasLease {
 		if r.pending {
-			r.judgeLast(now, true)
+			r.judgeLast(now, obs)
 		}
 		if r.ignoredBSSID {
 			out, err := r.wpa(r.ignoredIface, "blacklist", "clear")
@@ -233,7 +321,7 @@ func (r *leaseRecovery) step(obs leaseObservation) {
 		return
 	}
 	if r.pending {
-		r.judgeLast(now, false)
+		r.judgeLast(now, obs)
 	}
 	without := now.Sub(r.noLeaseSince)
 	if without < leaseLossThreshold {
@@ -248,7 +336,7 @@ func (r *leaseRecovery) step(obs leaseObservation) {
 		return
 	}
 	if !obs.Carrier {
-		r.skip("interface has no carrier (not associated; the firmware's own reconnect is in charge)", slog.LevelInfo, obs)
+		r.stepNoCarrier(now, obs, without)
 		return
 	}
 	if r.inSetup() {
@@ -284,12 +372,119 @@ func (r *leaseRecovery) step(obs leaseObservation) {
 	r.attempt(now, obs, st, without)
 }
 
+// stepNoCarrier is the decision for a due tick while the Wi-Fi interface has
+// no carrier at all. Caller holds r.mu; the lease threshold and the attempt gap
+// have already passed.
+//
+// Field case (SoundTouch 10, agent v1.14.0, bundle 2026-12-09): the box lost
+// its association at 01:33, NetManager logged "Error getting SIGNAL_POLL"
+// every ten minutes, and nothing brought it back for 13 hours until the owner
+// entered setup by key combination. The stored network was intact. Up to
+// v1.14.0 this watcher stood down on "no carrier" and left it to the firmware,
+// which here never reconnected.
+func (r *leaseRecovery) stepNoCarrier(now time.Time, obs leaseObservation, without time.Duration) {
+	lost := now.Sub(r.noCarrierSince)
+	if lost < carrierLossThreshold {
+		r.skip("interface has no carrier (not associated); the firmware's own reconnect gets "+
+			carrierLossThreshold.String()+" first", slog.LevelInfo, obs)
+		return
+	}
+	if r.inSetup() {
+		r.skip("speaker is in setup mode, hands off the radio", slog.LevelInfo, obs)
+		return
+	}
+	if r.wlanBusy() {
+		r.skip("an STR Wi-Fi change is running", slog.LevelInfo, obs)
+		return
+	}
+	raw, err := r.wpa(obs.Iface, "status")
+	if errors.Is(err, errWPAMissing) {
+		r.markUnsupported("no wpa_cli on this speaker, the radio is not driven by wpa_supplicant here")
+		return
+	}
+	if err != nil || strings.Contains(raw, "Failed to connect") {
+		r.skip("wpa_cli status did not answer", slog.LevelWarn, obs)
+		return
+	}
+	st := parseWPAStatus(raw)
+	r.lastWPAState = st.State
+	if st.Mode != "" && !strings.EqualFold(st.Mode, "station") {
+		r.skip("Wi-Fi interface is not in station mode ("+st.Mode+"), hands off", slog.LevelInfo, obs)
+		return
+	}
+	if !wpaGaveUp(st.State) {
+		r.noteWPAState(now, st.State, lost, obs)
+		r.skip("no carrier, wpa_supplicant is still trying on its own (wpa_state="+st.State+")", slog.LevelDebug, obs)
+		return
+	}
+	// A disconnected supplicant no longer names a network in its status, so
+	// ask for the list. Only enabled networks count: STR never enables,
+	// selects or adds one.
+	nets, err := r.wpa(obs.Iface, "list_networks")
+	if err != nil || enabledNetworks(nets) == 0 {
+		r.skip("no enabled configured network, nothing to reconnect to", slog.LevelInfo, obs)
+		return
+	}
+	r.reconnect(now, obs, st, without, lost)
+}
+
+// noteWPAState writes the supplicant state at Info when it changed, at most
+// once per wpaStateLogGap, so a long carrier loss leaves a trace of what the
+// supplicant was doing without a line per tick. Caller holds r.mu.
+func (r *leaseRecovery) noteWPAState(now time.Time, state string, lost time.Duration, obs leaseObservation) {
+	if state == r.loggedWPAState {
+		return
+	}
+	if !r.loggedWPAAt.IsZero() && now.Sub(r.loggedWPAAt) < wpaStateLogGap {
+		return
+	}
+	r.loggedWPAState, r.loggedWPAAt = state, now
+	r.logger.Info("wifi lease recovery: no carrier, wpa_supplicant is still trying on its own, not acting",
+		"iface", obs.Iface, "wpaState", state, "noCarrierFor", lost.Round(time.Minute).String())
+}
+
+// reconnect asks a supplicant that has given up to connect again. Caller
+// holds r.mu.
+func (r *leaseRecovery) reconnect(now time.Time, obs leaseObservation, st wpaStatus, without, lost time.Duration) {
+	r.attempts++
+	r.lastAttempt = now
+	r.lastSkip = ""
+	rec := leaseAttempt{At: now, Kind: attemptReconnect, NoLeaseMin: int(without.Minutes()),
+		NoCarrierMin: int(lost.Minutes()), WPAState: st.State}
+	// "reconnect" is the gentle form and the one measured to bring a
+	// disconnected rhino back. wpa_supplicant only acts on it while its own
+	// "disconnected" flag is set (an explicit disconnect), though, and
+	// answers OK as a no-op otherwise. So once a reconnect did not bring the
+	// association back, the next attempt is "reassociate", which requests a
+	// connection in any state; also measured from DISCONNECTED on the same
+	// ST10. Neither touches the network list.
+	cmd := "reconnect"
+	if r.failedInARow >= 1 {
+		cmd = "reassociate"
+	}
+	rec.Command = cmd
+	out, err := r.wpa(obs.Iface, cmd)
+	rec.CommandOK = wpaCommandOK(out, err)
+	if rec.CommandOK {
+		rec.Outcome = "pending"
+		r.pending = true
+	} else {
+		rec.Outcome = "command failed"
+		r.failedInARow++
+	}
+	r.pushHistory(rec)
+	r.logger.Warn("wifi lease recovery: Wi-Fi has not been associated for "+lost.Round(time.Minute).String()+
+		" and wpa_supplicant stopped trying, asked it to connect again",
+		"iface", obs.Iface, "wpaState", st.State, "command", cmd, "attempt", r.attempts, "failedInARow", r.failedInARow,
+		"commandOK", rec.CommandOK, "reply", strings.TrimSpace(out), "err", errString(err))
+}
+
 // attempt performs one reassociation. Caller holds r.mu.
 func (r *leaseRecovery) attempt(now time.Time, obs leaseObservation, st wpaStatus, without time.Duration) {
 	r.attempts++
 	r.lastAttempt = now
 	r.lastSkip = ""
-	rec := leaseAttempt{At: now, NoLeaseMin: int(without.Minutes())}
+	rec := leaseAttempt{At: now, Kind: attemptReassociate, NoLeaseMin: int(without.Minutes())}
 
 	// From the second attempt in a row on, the plain reassociation has already
 	// failed to move the box off the access point it is stuck on, so put that
@@ -326,27 +521,41 @@ func (r *leaseRecovery) attempt(now time.Time, obs leaseObservation, st wpaStatu
 }
 
 // judgeLast records how the pending attempt ended. Caller holds r.mu.
-func (r *leaseRecovery) judgeLast(now time.Time, leaseBack bool) {
+func (r *leaseRecovery) judgeLast(now time.Time, obs leaseObservation) {
 	r.pending = false
 	if len(r.history) == 0 {
 		return
 	}
 	last := &r.history[len(r.history)-1]
 	last.OutcomeAtIn = int(now.Sub(last.At).Seconds())
-	if leaseBack {
+	if obs.HasLease {
 		last.Outcome = "lease back"
 		r.recovered++
-		r.logger.Warn("wifi lease recovery: the speaker has an address again after the reassociation",
+		r.logger.Warn("wifi lease recovery: the speaker has an address again after the "+last.Kind,
 			"attempt", r.attempts, "after", now.Sub(last.At).Round(time.Second).String())
 		return
 	}
+	if last.Kind == attemptReconnect && obs.Carrier {
+		// The reconnect did its job: the radio is associated again. A lease
+		// that is still missing is the reassociate path's business from here,
+		// on its own clock, so this does not count as a failure.
+		last.Outcome = "associated again"
+		r.recovered++
+		r.failedInARow = 0
+		r.logger.Warn("wifi lease recovery: Wi-Fi is associated again after the reconnect, no address yet",
+			"attempt", r.attempts, "after", now.Sub(last.At).Round(time.Second).String(), "reason", obs.Reason)
+		return
+	}
 	last.Outcome = "still no lease"
+	if last.Kind == attemptReconnect {
+		last.Outcome = "still not associated"
+	}
 	r.failedInARow++
 	next := leaseAttemptGap
 	if r.failedInARow >= leaseBackoffAfter {
 		next = leaseBackoffGap
 	}
-	r.logger.Warn("wifi lease recovery: still no address after the reassociation",
+	r.logger.Warn("wifi lease recovery: "+last.Outcome+" after the "+last.Kind,
 		"attempt", r.attempts, "failedInARow", r.failedInARow, "nextGap", next.String())
 }
 
@@ -391,6 +600,16 @@ func (r *leaseRecovery) debugSection() any {
 		"backoff":      r.failedInARow >= leaseBackoffAfter,
 		"pending":      r.pending,
 		"thresholdMin": int(leaseLossThreshold.Minutes()),
+		// carrierThresholdMin: how long the Wi-Fi may be without any
+		// association before a supplicant that stopped trying is asked to
+		// reconnect.
+		"carrierThresholdMin": int(carrierLossThreshold.Minutes()),
+	}
+	if !r.noCarrierSince.IsZero() {
+		out["noCarrierForSec"] = int(now.Sub(r.noCarrierSince).Seconds())
+	}
+	if r.lastWPAState != "" {
+		out["wpaStateWithoutCarrier"] = r.lastWPAState
 	}
 	if r.unsupported != "" {
 		out["unsupportedReason"] = r.unsupported
@@ -494,7 +713,7 @@ func observeLease() leaseObservation {
 			otherUsable = anyUsableV4(ifaceV4(ifc))
 		}
 	}
-	obs.HasLease, obs.Reason = leaseVerdict(iface, wifiV4, gw, gwIface, gatewayARPState(gw), otherUsable)
+	obs.HasLease, obs.Reason = leaseVerdict(iface, obs.Carrier, wifiV4, gw, gwIface, gatewayARPState(gw), otherUsable)
 	return obs
 }
 
@@ -531,9 +750,15 @@ func anyUsableV4(v4s []string) bool {
 // not STR's business then. A gateway entry that is merely "absent" from the ARP
 // table does not count as a failure on its own, because an idle box may simply
 // not have talked to it; "incomplete" means it was asked and did not answer.
-func leaseVerdict(iface string, wifiV4 []string, gw, gwIface, gwARP string, otherIfaceUsable bool) (bool, string) {
+// An interface without carrier keeps its address and route after the
+// association is lost, and on an idle speaker the gateway entry can simply
+// drop out of the ARP table, so no carrier is a missing lease on its own.
+func leaseVerdict(iface string, carrier bool, wifiV4 []string, gw, gwIface, gwARP string, otherIfaceUsable bool) (bool, string) {
 	if gwIface != "" && gwIface != iface && otherIfaceUsable {
 		return true, "default route via " + gwIface
+	}
+	if !carrier {
+		return false, iface + " has no carrier (not associated)"
 	}
 	if !anyUsableV4(wifiV4) {
 		return false, "no usable IPv4 address on " + iface

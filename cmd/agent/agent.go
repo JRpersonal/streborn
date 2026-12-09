@@ -2047,7 +2047,9 @@ func (a *agent) startBackground() error {
 	}()
 	// Wi-Fi lease recovery rides the same tick as the network forensics: a
 	// speaker that stays associated but gets no address for 10 minutes asks
-	// wpa_supplicant to reassociate (wifilease.go). In memory only, no timer of
+	// wpa_supplicant to reassociate, and one whose Wi-Fi has not been
+	// associated for 30 minutes while the supplicant stopped trying asks it to
+	// reconnect (wifilease.go). In memory only, no timer of
 	// its own; the wifi_lease_recovery debug section shows every attempt.
 	var leaseInSetup, leaseWLANBusy func() bool
 	if ws := a.webuiSrv; ws != nil {

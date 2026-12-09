@@ -282,17 +282,20 @@ func TestLeaseVerdict(t *testing.T) {
 		arp         string
 		other       bool
 		want        bool
+		noCarrier   bool
 	}{
-		{"healthy", []string{"192.0.2.10"}, "192.0.2.1", "wlan0", "reachable", false, true},
-		{"idle gateway absent from arp is fine", []string{"192.0.2.10"}, "192.0.2.1", "wlan0", "absent", false, true},
-		{"field case: address gone", nil, "", "", "unknown", false, false},
-		{"link-local fallback only", []string{"169.254.3.4"}, "", "", "unknown", false, false},
-		{"address but no default route", []string{"192.0.2.10"}, "", "", "unknown", false, false},
-		{"gateway does not answer", []string{"192.0.2.10"}, "192.0.2.1", "wlan0", "incomplete", false, false},
-		{"cable carries the box", nil, "192.0.2.1", "eth0", "reachable", true, true},
+		{"healthy", []string{"192.0.2.10"}, "192.0.2.1", "wlan0", "reachable", false, true, false},
+		{"idle gateway absent from arp is fine", []string{"192.0.2.10"}, "192.0.2.1", "wlan0", "absent", false, true, false},
+		{"field case: address gone", nil, "", "", "unknown", false, false, false},
+		{"link-local fallback only", []string{"169.254.3.4"}, "", "", "unknown", false, false, false},
+		{"address but no default route", []string{"192.0.2.10"}, "", "", "unknown", false, false, false},
+		{"gateway does not answer", []string{"192.0.2.10"}, "192.0.2.1", "wlan0", "incomplete", false, false, false},
+		{"cable carries the box", nil, "192.0.2.1", "eth0", "reachable", true, true, false},
+		{"no carrier, address and route kept, gateway aged out of arp", []string{"192.0.2.10"}, "192.0.2.1", "wlan0", "absent", false, false, true},
+		{"no carrier on wifi but cable carries the box", nil, "192.0.2.1", "eth0", "reachable", true, true, true},
 	}
 	for _, c := range cases {
-		got, why := leaseVerdict("wlan0", c.wifiV4, c.gw, c.gwIface, c.arp, c.other)
+		got, why := leaseVerdict("wlan0", !c.noCarrier, c.wifiV4, c.gw, c.gwIface, c.arp, c.other)
 		if got != c.want {
 			t.Errorf("%s: got %v (%s), want %v", c.name, got, why, c.want)
 		}
@@ -325,5 +328,285 @@ func TestHostapdRunning(t *testing.T) {
 	mk("300", "hostapd")
 	if !hostapdRunning(dir) {
 		t.Fatal("hostapd should be detected")
+	}
+}
+
+// ---- carrier loss: the supplicant gave up ----------------------------------
+
+const wpaStatusDisconnected = "wpa_state=DISCONNECTED\naddress=aa:bb:cc:dd:ee:00\n"
+
+const wpaListOneNetwork = "network id / ssid / bssid / flags\n0\texample-network\tany\t\n"
+
+// obsNoCarrier is the field case: the association is gone, the address and
+// route are still on the interface.
+var obsNoCarrier = leaseObservation{Iface: "wlan0", Carrier: false, HasLease: false, Reason: "wlan0 has no carrier (not associated)"}
+
+// recordingLog collects every log line at Info and above.
+type recordingLog struct{ lines []string }
+
+func (l *recordingLog) Write(p []byte) (int, error) {
+	l.lines = append(l.lines, string(p))
+	return len(p), nil
+}
+
+func (l *recordingLog) count(substr string) int {
+	n := 0
+	for _, s := range l.lines {
+		if strings.Contains(s, substr) {
+			n++
+		}
+	}
+	return n
+}
+
+func newCarrierHarness(status string) (*leaseHarness, *recordingLog) {
+	h := newLeaseHarness()
+	h.wpa.status = status
+	h.wpa.reply = map[string]string{"list_networks": wpaListOneNetwork}
+	rec := &recordingLog{}
+	h.r.logger = slog.New(slog.NewTextHandler(rec, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	return h, rec
+}
+
+func TestLeaseRecoveryReconnectsAfterHalfAnHourWithoutCarrier(t *testing.T) {
+	h, _ := newCarrierHarness(wpaStatusDisconnected)
+	h.tick(0, obsLease)
+	h.tick(5*time.Minute, obsNoCarrier) // association lost: both clocks start
+	for i := 0; i < 5; i++ {            // 25 min without carrier
+		h.tick(5*time.Minute, obsNoCarrier)
+	}
+	if len(h.wpa.calls) != 0 {
+		t.Fatalf("under %v without carrier STR must not even ask wpa_cli, got %v", carrierLossThreshold, h.wpa.calls)
+	}
+	h.tick(5*time.Minute, obsNoCarrier) // 30 min
+	if n := h.wpa.count("reconnect"); n != 1 {
+		t.Fatalf("want one reconnect after %v without carrier, got %d (calls %v)", carrierLossThreshold, n, h.wpa.calls)
+	}
+	for _, c := range h.wpa.calls {
+		for _, banned := range []string{"remove_network", "add_network", "select_network", "enable_network", "save_config", "reconfigure", "set_network", "disable_network", "reassociate", "blacklist"} {
+			if strings.Contains(c, banned) {
+				t.Fatalf("the first carrier recovery must be a plain reconnect, ran %q", c)
+			}
+		}
+	}
+	sec := h.r.debugSection().(map[string]any)
+	hist := sec["history"].([]leaseAttempt)
+	if len(hist) != 1 || hist[0].Kind != attemptReconnect || hist[0].WPAState != "DISCONNECTED" ||
+		hist[0].Command != "reconnect" || hist[0].NoCarrierMin != 30 || hist[0].Outcome != "pending" {
+		t.Fatalf("history after the reconnect: %+v", hist)
+	}
+	if sec["wpaStateWithoutCarrier"] != "DISCONNECTED" || sec["carrierThresholdMin"] != 30 {
+		t.Fatalf("debug section during the outage: %v", sec)
+	}
+
+	// Associated again, the firmware's DHCP client renews the lease.
+	h.tick(5*time.Minute, obsLease)
+	sec = h.r.debugSection().(map[string]any)
+	hist = sec["history"].([]leaseAttempt)
+	if hist[0].Outcome != "lease back" || sec["recovered"] != 1 || sec["failedInARow"] != 0 {
+		t.Fatalf("after the association came back: %v", sec)
+	}
+	if _, ok := sec["noCarrierForSec"]; ok {
+		t.Fatalf("carrier clock must reset once associated: %v", sec)
+	}
+}
+
+func TestLeaseRecoveryReconnectAlsoActsOnInactive(t *testing.T) {
+	h, _ := newCarrierHarness("wpa_state=INACTIVE\n")
+	h.tick(0, obsNoCarrier)
+	for i := 0; i < 6; i++ {
+		h.tick(5*time.Minute, obsNoCarrier)
+	}
+	if n := h.wpa.count("reconnect"); n != 1 {
+		t.Fatalf("INACTIVE means the supplicant gave up, want a reconnect, got %d (calls %v)", n, h.wpa.calls)
+	}
+}
+
+func TestLeaseRecoveryLeavesAScanningSupplicantAloneAndLogsItOnce(t *testing.T) {
+	for _, state := range []string{"SCANNING", "ASSOCIATING", "AUTHENTICATING", "4WAY_HANDSHAKE"} {
+		t.Run(state, func(t *testing.T) {
+			h, logs := newCarrierHarness("wpa_state=" + state + "\n")
+			h.tick(0, obsNoCarrier)
+			for i := 0; i < 24; i++ { // two hours
+				h.tick(5*time.Minute, obsNoCarrier)
+			}
+			for _, c := range h.wpa.calls {
+				if !strings.HasSuffix(c, " status") {
+					t.Fatalf("a supplicant that is still trying (%s) must only be read, ran %q", state, c)
+				}
+			}
+			if n := logs.count("still trying on its own, not acting"); n != 1 {
+				t.Fatalf("want the %s state logged once at Info, got %d lines", state, n)
+			}
+			if n := logs.count("wpaState=" + state); n != 1 {
+				t.Fatalf("the Info line must name the state %s: %v", state, logs.lines)
+			}
+			if got := h.r.debugSection().(map[string]any)["wpaStateWithoutCarrier"]; got != state {
+				t.Fatalf("debug section should show the state, got %v", got)
+			}
+		})
+	}
+}
+
+func TestLeaseRecoveryLogsAChangedSupplicantStateRateLimited(t *testing.T) {
+	h, logs := newCarrierHarness("wpa_state=SCANNING\n")
+	h.tick(0, obsNoCarrier)
+	for i := 0; i < 6; i++ {
+		h.tick(5*time.Minute, obsNoCarrier) // 30 min: SCANNING logged
+	}
+	h.wpa.status = "wpa_state=ASSOCIATING\n"
+	h.tick(5*time.Minute, obsNoCarrier) // changed, but inside the log gap
+	h.wpa.status = "wpa_state=SCANNING\n"
+	h.tick(5*time.Minute, obsNoCarrier)
+	if n := logs.count("still trying on its own"); n != 1 {
+		t.Fatalf("state changes inside %v must not add lines, got %d", wpaStateLogGap, n)
+	}
+	h.wpa.status = "wpa_state=ASSOCIATING\n"
+	for i := 0; i < 6; i++ {
+		h.tick(5*time.Minute, obsNoCarrier)
+	}
+	if n := logs.count("wpaState=ASSOCIATING"); n != 1 {
+		t.Fatalf("a changed state must be logged once the gap has passed, got %d (%v)", n, logs.lines)
+	}
+}
+
+func TestLeaseRecoveryNoCarrierHandsOff(t *testing.T) {
+	cases := []struct {
+		name   string
+		status string
+		nets   string
+		setup  bool
+		busy   bool
+	}{
+		{"setup mode", wpaStatusDisconnected, wpaListOneNetwork, true, false},
+		{"str wifi change running", wpaStatusDisconnected, wpaListOneNetwork, false, true},
+		{"access point mode", "wpa_state=DISCONNECTED\nmode=AP\n", wpaListOneNetwork, false, false},
+		{"no configured network", wpaStatusDisconnected, "network id / ssid / bssid / flags\n", false, false},
+		{"only a disabled network", wpaStatusDisconnected, "network id / ssid / bssid / flags\n0\texample-network\tany\t[DISABLED]\n", false, false},
+		{"radio switched off", "wpa_state=INTERFACE_DISABLED\n", wpaListOneNetwork, false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			h, _ := newCarrierHarness(c.status)
+			h.wpa.reply["list_networks"] = c.nets
+			h.setup, h.busy = c.setup, c.busy
+			h.tick(0, obsNoCarrier)
+			for i := 0; i < 12; i++ {
+				h.tick(5*time.Minute, obsNoCarrier)
+			}
+			if n := h.wpa.count("reconnect") + h.wpa.count("reassociate"); n != 0 {
+				t.Fatalf("must not touch the radio (%s), calls %v", c.name, h.wpa.calls)
+			}
+			if (c.setup || c.busy) && len(h.wpa.calls) != 0 {
+				t.Fatalf("setup or an STR Wi-Fi change must keep STR off wpa_cli entirely, got %v", h.wpa.calls)
+			}
+		})
+	}
+}
+
+func TestLeaseRecoveryNoCarrierBriefOutageIsLeftToTheFirmware(t *testing.T) {
+	h, _ := newCarrierHarness(wpaStatusDisconnected)
+	h.tick(0, obsLease)
+	for i := 0; i < 5; i++ {
+		h.tick(5*time.Minute, obsNoCarrier)
+	}
+	h.tick(5*time.Minute, obsLease) // back by itself after 25 min
+	for i := 0; i < 5; i++ {        // a new 25-minute loss: clock restarted
+		h.tick(5*time.Minute, obsNoCarrier)
+	}
+	if len(h.wpa.calls) != 0 {
+		t.Fatalf("losses shorter than %v must not run wpa_cli, got %v", carrierLossThreshold, h.wpa.calls)
+	}
+}
+
+func TestLeaseRecoveryReconnectBackoffAndEscalation(t *testing.T) {
+	h, _ := newCarrierHarness(wpaStatusDisconnected)
+	start := h.clock
+	h.tick(0, obsNoCarrier)
+	var times []time.Time
+	var cmds []string
+	last := 0
+	for i := 0; i < 12*12; i++ { // 12 hours, the association never comes back
+		h.tick(5*time.Minute, obsNoCarrier)
+		n := h.wpa.count("reconnect") + h.wpa.count("reassociate")
+		if n != last {
+			last = n
+			times = append(times, h.clock)
+			cmds = append(cmds, h.wpa.calls[len(h.wpa.calls)-1])
+		}
+	}
+	if len(times) < 4 || len(times) > 8 {
+		t.Fatalf("want between 4 and 8 attempts in 12 h, got %d", len(times))
+	}
+	if times[0].Sub(start) < carrierLossThreshold {
+		t.Fatalf("first attempt came %v into the loss, before %v", times[0].Sub(start), carrierLossThreshold)
+	}
+	for i := 1; i < len(times); i++ {
+		gap := times[i].Sub(times[i-1])
+		if gap < leaseAttemptGap {
+			t.Fatalf("attempts %d and %d only %v apart", i, i+1, gap)
+		}
+		if i >= leaseBackoffAfter && gap < leaseBackoffGap {
+			t.Fatalf("attempt %d came %v after the previous one; after %d failures the gap must be >= %v",
+				i+1, gap, leaseBackoffAfter, leaseBackoffGap)
+		}
+	}
+	if cmds[0] != "wlan0 reconnect" {
+		t.Fatalf("the first attempt must be a reconnect, got %q", cmds[0])
+	}
+	for _, c := range cmds[1:] {
+		if c != "wlan0 reassociate" {
+			t.Fatalf("after a reconnect that did not help the next attempts reassociate, got %v", cmds)
+		}
+	}
+	sec := h.r.debugSection().(map[string]any)
+	if sec["backoff"] != true {
+		t.Fatalf("debug section should report back-off, got %v", sec)
+	}
+	hist := sec["history"].([]leaseAttempt)
+	if hist[0].Outcome != "still not associated" {
+		t.Fatalf("judged attempts should read still not associated: %+v", hist)
+	}
+
+	// The association comes back long after the last attempt was judged:
+	// the reconnect run is over, the back-off resets.
+	h.tick(5*time.Minute, obsNoLease)
+	if sec := h.r.debugSection().(map[string]any); sec["failedInARow"] != 0 || sec["backoff"] != false {
+		t.Fatalf("an association that came back must reset the back-off: %v", sec)
+	}
+}
+
+func TestLeaseRecoveryReconnectJudgedAssociatedAgainWithoutLease(t *testing.T) {
+	h, _ := newCarrierHarness(wpaStatusDisconnected)
+	h.tick(0, obsNoCarrier)
+	for i := 0; i < 6; i++ {
+		h.tick(5*time.Minute, obsNoCarrier)
+	}
+	if n := h.wpa.count("reconnect"); n != 1 {
+		t.Fatalf("want a reconnect, got %d", n)
+	}
+	// Associated again, DHCP not done yet: the reconnect did its job and the
+	// reassociate path takes over on its own clock.
+	h.tick(5*time.Minute, obsNoLease)
+	sec := h.r.debugSection().(map[string]any)
+	hist := sec["history"].([]leaseAttempt)
+	if hist[0].Outcome != "associated again" || sec["recovered"] != 1 || sec["failedInARow"] != 0 {
+		t.Fatalf("judgement of a reconnect that brought the association back: %v", sec)
+	}
+}
+
+func TestEnabledNetworks(t *testing.T) {
+	cases := map[string]int{
+		"":                                    0,
+		"OK\n":                                0,
+		"network id / ssid / bssid / flags\n": 0,
+		wpaListOneNetwork:                     1,
+		"network id / ssid / bssid / flags\n0\ta\tany\t[CURRENT]\n1\tb\tany\t[DISABLED]\n": 1,
+		"network id / ssid / bssid / flags\r\n0\ta\tany\t[DISABLED]\r\n":                   0,
+	}
+	for in, want := range cases {
+		if got := enabledNetworks(in); got != want {
+			t.Errorf("enabledNetworks(%q) = %d, want %d", in, got, want)
+		}
 	}
 }
