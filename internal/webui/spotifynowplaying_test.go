@@ -54,6 +54,7 @@ var (
 	reTrack   = regexp.MustCompile(`<track>([^<]*)</track>`)
 	reArtist  = regexp.MustCompile(`<artist>([^<]*)</artist>`)
 	reStation = regexp.MustCompile(`<stationName>([^<]*)</stationName>`)
+	reAlbum   = regexp.MustCompile(`<album>([^<]*)</album>`)
 )
 
 func songFromBox(xml string) string {
@@ -77,10 +78,15 @@ func songFromBox(xml string) string {
 		strings.EqualFold(strings.TrimSpace(m[1]), strings.TrimSpace(track)) {
 		return ""
 	}
+	song := track
 	if m := reArtist.FindStringSubmatch(xml); m != nil && m[1] != "" {
-		return m[1] + " · " + track
+		song = m[1] + " · " + track
 	}
-	return track
+	// Pandora's album follows the song, as the Bose app shows it.
+	if m := reAlbum.FindStringSubmatch(xml); src == "PANDORA" && m != nil && strings.TrimSpace(m[1]) != "" {
+		song += " · " + strings.TrimSpace(m[1])
+	}
+	return song
 }
 
 func TestTheSpeakersOwnSpotifySourceNamesTheSong(t *testing.T) {
@@ -130,7 +136,7 @@ func TestThePhonePageReadsTheSongFromTheSpeakersOwnSpotifySource(t *testing.T) {
 // Pandora's "Shuffle" showed only "Shuffle" while the speaker named the song
 // all along (discussion #2374). A <track> that repeats the station is no song.
 func TestTheSpeakersOwnPandoraClientNamesTheSong(t *testing.T) {
-	if got, want := songFromBox(nativePandoraNowPlaying), "CeCe Winans · I Have A Savior (Live)"; got != want {
+	if got, want := songFromBox(nativePandoraNowPlaying), "CeCe Winans · I Have A Savior (Live) · Believe For It (Deluxe Edition)"; got != want {
 		t.Errorf("song = %q, want %q", got, want)
 	}
 	repeat := strings.Replace(nativePandoraNowPlaying, "<track>I Have A Savior (Live)</track>", "<track>Shuffle</track>", 1)
@@ -147,6 +153,9 @@ func TestThePhonePageReadsTheSongFromTheSpeakersOwnPandoraClient(t *testing.T) {
 	}
 	if !strings.Contains(page, "const repeatsStation = upSrc === 'PANDORA'") {
 		t.Error("the Pandora branch lost its guard against a <track> that repeats the station")
+	}
+	if !strings.Contains(page, "const bal = upSrc === 'PANDORA' ? decodeEntities((t.match(/<album>") {
+		t.Error("the Pandora branch no longer adds the album the Bose app shows (#2374)")
 	}
 }
 

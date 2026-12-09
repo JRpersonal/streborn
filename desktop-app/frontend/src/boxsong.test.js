@@ -3,7 +3,7 @@
 // song, the artist and the album in its now-playing answer (and the phone
 // remote showed them).
 import { describe, it, expect } from 'vitest';
-import { BOX_SONG_SOURCES, boxSongFromStatus, boxSongText } from './boxsong.js';
+import { BOX_SONG_SOURCES, boxSongFromStatus, boxSongText, isPandoraShuffle } from './boxsong.js';
 import { beginLibraryNowPlaying } from './utils.js';
 import { srcOf } from './test/source.js';
 
@@ -24,7 +24,7 @@ const RADIO = '<nowPlaying source="LOCAL_INTERNET_RADIO"><ContentItem source="LO
 describe('boxSongFromStatus', () => {
   it('reads the song the speaker\'s own Pandora client names', () => {
     expect(boxSongFromStatus(PANDORA, 'PANDORA')).toEqual({
-      track: 'I Have A Savior (Live)', artist: 'CeCe Winans', album: 'Believe For It (Deluxe Edition)',
+      track: 'I Have A Savior (Live)', artist: 'CeCe Winans', album: 'Believe For It (Deluxe Edition)', shuffle: true,
     });
     expect(boxSongFromStatus(PANDORA, 'pandora')).not.toBe(null);
   });
@@ -55,12 +55,42 @@ describe('boxSongFromStatus', () => {
   });
 });
 
+// A Pandora station of the listener's own, not Shuffle.
+const STATION = PANDORA
+  .replace('<itemName>Shuffle</itemName>', '<itemName>Lang Lang Radio</itemName>')
+  .replace('https://www.pandora.com/img/shuffle_art_500W_500H.png', 'https://content-images.p-cdn.com/images/art-here_500W_500H.jpg')
+  .replace('<stationName>Shuffle</stationName>', '<stationName>Lang Lang Radio</stationName>');
+
+describe('isPandoraShuffle', () => {
+  it('knows Shuffle by its own cover, or by its name without one', () => {
+    expect(isPandoraShuffle(PANDORA)).toBe(true);
+    const noArt = PANDORA.replace(/<containerArt>[^<]*<\/containerArt>/, '');
+    expect(isPandoraShuffle(noArt)).toBe(true);
+    const renamed = PANDORA.replace('<itemName>Shuffle</itemName>', '<itemName>Mix</itemName>');
+    expect(isPandoraShuffle(renamed)).toBe(true);
+  });
+
+  it('takes a real station for a station', () => {
+    expect(isPandoraShuffle(STATION)).toBe(false);
+    expect(boxSongFromStatus(STATION, 'PANDORA').shuffle).toBe(false);
+    expect(isPandoraShuffle('')).toBe(false);
+    expect(isPandoraShuffle(null)).toBe(false);
+  });
+});
+
 describe('boxSongText', () => {
   it('reads "Artist - Title", or the title alone', () => {
     expect(boxSongText({ track: 'I Have A Savior (Live)', artist: 'CeCe Winans' })).toBe('CeCe Winans - I Have A Savior (Live)');
     expect(boxSongText({ track: 'Untitled', artist: '' })).toBe('Untitled');
     expect(boxSongText(null)).toBe('');
     expect(boxSongText({ track: '' })).toBe('');
+  });
+
+  it('adds the album where the speaker names one, as the Bose app shows it', () => {
+    expect(boxSongText(boxSongFromStatus(PANDORA, 'PANDORA')))
+      .toBe('CeCe Winans - I Have A Savior (Live) · Believe For It (Deluxe Edition)');
+    expect(boxSongText({ track: 'Untitled', artist: '', album: 'B-Sides' })).toBe('Untitled · B-Sides');
+    expect(boxSongText({ track: 'Untitled', artist: 'A', album: '' })).toBe('A - Untitled');
   });
 });
 
@@ -75,6 +105,12 @@ describe('the now-playing line', () => {
     const branch = bar.slice(bar.indexOf('state.nowBoxSong && !optimistic'), bar.indexOf('proxiedRadioPlaying(loc) && state.nowTitle'));
     expect(branch).toContain('boxSongText(state.nowBoxSong)');
     expect(branch).toContain("t('status.stationLabel')");
+  });
+
+  it('names no station for Pandora\'s Shuffle, which is a play mode', () => {
+    const bar = srcOf('renderNowPlayingBar');
+    const branch = bar.slice(bar.indexOf('state.nowBoxSong && !optimistic'), bar.indexOf('proxiedRadioPlaying(loc) && state.nowTitle'));
+    expect(branch).toContain('(name && !state.nowBoxSong.shuffle) ?');
   });
 
   it('starts the track clock over on a new song of the same station', () => {
