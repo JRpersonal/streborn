@@ -247,7 +247,8 @@ func TestStandbyDuringASkipKeepsTheTrackThatPlayed(t *testing.T) {
 
 // The speaker resumes its last key on power-on and says so as a selection of
 // that key: the folder the standby ended continues at its track. A person
-// pressing the key starts the folder from the top, as before.
+// pressing the key continues it there too, since a folder key continues
+// where it stopped (#1745); it used to start the folder from the top.
 func TestSpeakerReselectingTheKeyAtPowerOnContinuesTheKeptFolder(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -255,8 +256,8 @@ func TestSpeakerReselectingTheKeyAtPowerOnContinuesTheKeptFolder(t *testing.T) {
 		want  string
 	}{
 		{"speaker by itself", func() SlotPress { return SlotPress{At: time.Now(), KeyTrace: noKeyPress} }, "Song 2"},
-		{"person pressing", func() SlotPress { return SlotPress{At: time.Now(), KeyTrace: keyPressAt(time.Now())} }, "Song 0"},
-		{"no key trace", func() SlotPress { return SlotPress{At: time.Now()} }, "Song 0"},
+		{"person pressing", func() SlotPress { return SlotPress{At: time.Now(), KeyTrace: keyPressAt(time.Now())} }, "Song 2"},
+		{"no key trace", func() SlotPress { return SlotPress{At: time.Now()} }, "Song 2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, _ := folderResumeServer(t)

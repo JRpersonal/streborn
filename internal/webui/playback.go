@@ -552,6 +552,9 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 	// first otherwise. We already hold boxCmdMu, so use the *Locked variant
 	// (startQueue would re-lock and deadlock).
 	if p.Type == "queue" {
+		// A press of the key whose folder plays starts it from the top;
+		// any other continues it where it stopped (#1745).
+		playing := s.queuePlaysSlot(slot)
 		// Emptiness was answered before the wake, in recallRefusal.
 		// The tracks carry the music server's address, so a server that moved
 		// takes every folder key with it (#977). Put the key on the address the
@@ -569,11 +572,11 @@ func (s *Server) playSlot(ctx context.Context, slot int) (playResult, *playRefus
 		// (mirrors the hardware RecallSlot path).
 		s.armQueueRecall(slot)
 		card := slotQueueCard(slot, p)
-		// -1 = the whole preset, no track picked: with shuffle on the queue
-		// starts on a random song, as the hardware key does (#490). Passing 0
-		// here pinned the folder's first song to the front of every shuffled
-		// start from the app and the phone (#1701).
-		if err := s.startQueueLocked(playCtx, items, -1, shuffle, rep, card); err != nil {
+		// No track picked: the folder continues where it stopped, else with
+		// shuffle on it starts on a random song, as the hardware key does
+		// (#490, #1745). Pinning the first song to the front of every
+		// shuffled start from the app and the phone was #1701.
+		if err := s.startFolderKeyLocked(playCtx, "preset slot recall (app)", slot, p, items, shuffle, rep, card, playing); err != nil {
 			if ref := usbFolderRefusal(err); ref != nil {
 				return playResult{}, ref
 			}
