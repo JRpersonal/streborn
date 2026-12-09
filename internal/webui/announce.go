@@ -138,12 +138,14 @@ func (s *Server) handleAnnounceAudio(w http.ResponseWriter, r *http.Request) {
 // handleAnnounce plays a short spoken/audio notification on the speaker and then
 // restores whatever was playing (or returns it to standby). Body:
 //
-//	POST /api/announce {"text":"...", "lang":"de", "url":"...", "volume":20}
+//	POST /api/announce {"text":"...", "lang":"de", "url":"...", "volume":20, "group":true}
 //
 // Either text (spoken via Google Translate TTS) or url (any audio URL, http or
 // https) is required. lang defaults to en; volume (1..100) is optional and is
-// restored afterwards. This is the expert/automation entry point (Home Assistant,
-// scripts); the desktop app wraps it.
+// restored afterwards. group plays it on every speaker of this speaker's group
+// (announce_group.go); without it only this speaker plays it, as always. This
+// is the expert/automation entry point (Home Assistant, scripts); the desktop
+// app wraps it.
 func (s *Server) handleAnnounce(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
@@ -157,6 +159,7 @@ func (s *Server) handleAnnounce(w http.ResponseWriter, r *http.Request) {
 		Lang   string `json:"lang"`
 		URL    string `json:"url"`
 		Volume int    `json:"volume"`
+		Group  bool   `json:"group"`
 	}
 	if !decodeJSONRequest(w, r, 8<<10, &body) {
 		return
@@ -181,17 +184,15 @@ func (s *Server) handleAnnounce(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "could not fetch announcement audio", "detail": err.Error()})
 		return
 	}
-	// Silence in front of the speech, so the speaker's late amplifier unmute
-	// does not swallow the first word (#826). Covers TTS and MP3 url clips;
-	// any other format is left untouched.
-	audio = withSilentLeadIn(audio, mime, announceLeadIn)
 	title := body.Text
 	if title == "" {
 		title = "Announcement"
 	}
-	title = announceTitle(title)
-	volume := body.Volume
-
+	clip := announceClip{audio: audio, mime: mime, title: announceTitle(title), volume: body.Volume}
+	if body.Group {
+		s.announceToGroup(w, r, clip, false)
+		return
+	}
 	// Respond now and run the interrupt/play/resume cycle in the background. The
 	// cycle takes ~5 s (play + resume), and holding the HTTP response open that
 	// long made the desktop app's POST connection drop on BCO boxes: it arrives
@@ -200,9 +201,25 @@ func (s *Server) handleAnnounce(w http.ResponseWriter, r *http.Request) {
 	// surfaced "connection refused" even though the announcement had played fine
 	// (Jens, 2026-06-17, taigan Portable). The audio fetch above stays
 	// synchronous so a bad URL / TTS failure is still reported to the caller.
-	durMs := announceDurationMs(audio, mime)
-	writeJSON(w, http.StatusOK, announceAnswer(len(audio), durMs))
+	writeJSON(w, http.StatusOK, s.startAnnouncement(clip, nil, false))
+}
 
+// startAnnouncement plays clip on this speaker in the background and returns
+// the answer for the caller. carried are the volumes of the members of a live
+// group that hear this speaker's clip (nil outside a group announcement).
+// group holds the play-triggered group re-form off while the members play
+// clips of their own, so a woken main speaker does not pull them into its
+// group mid-clip.
+func (s *Server) startAnnouncement(clip announceClip, carried *carriedVolumes, group bool) map[string]any {
+	// Silence in front of the speech, so the speaker's late amplifier unmute
+	// does not swallow the first word (#826). Covers TTS and MP3 url clips;
+	// any other format is left untouched.
+	audio := withSilentLeadIn(clip.audio, clip.mime, announceLeadIn)
+	mime, title, volume := clip.mime, clip.title, clip.volume
+	durMs := announceDurationMs(audio, mime)
+	if group {
+		s.hushGroupForm(groupAnnounceHush(durMs))
+	}
 	go func() {
 		// Serialise against other box commands (play, volume) for the whole
 		// interrupt/resume cycle so nothing interleaves mid-sequence. Publish the
@@ -219,8 +236,23 @@ func (s *Server) handleAnnounce(w http.ResponseWriter, r *http.Request) {
 		// returned above, so use a fresh background context for the whole cycle.
 		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 		defer cancel()
-		s.runAnnouncement(ctx, audio, mime, title, volume, durMs)
+		s.runAnnouncementWith(ctx, audio, mime, title, volume, durMs, carried)
 	}()
+	return announceAnswer(len(audio), durMs)
+}
+
+// groupAnnounceHush is how long a group announcement holds the group re-form
+// off: the clip, the wake before it and the restore after it, never less than
+// an alarm's window.
+func groupAnnounceHush(durMs int64) time.Duration {
+	d := time.Duration(durMs)*time.Millisecond + 45*time.Second
+	if durMs <= 0 {
+		d = productionAnnounceTiming.unknownWait + 45*time.Second
+	}
+	if d < groupFormHushWindow {
+		d = groupFormHushWindow
+	}
+	return d
 }
 
 // announceAnswer is the POST /api/announce reply, sent once the audio is
@@ -240,6 +272,14 @@ func announceAnswer(size int, durMs int64) map[string]any {
 // The caller holds boxCmdMu and has published the audio. durMs is the clip's
 // length from its frame walk; 0 falls back to the first-header estimate.
 func (s *Server) runAnnouncement(ctx context.Context, audio []byte, mime, title string, volume int, durMs int64) {
+	s.runAnnouncementWith(ctx, audio, mime, title, volume, durMs, nil)
+}
+
+// runAnnouncementWith is runAnnouncement for a group announcement's main
+// speaker: carried (nil-safe) are the members that hear this clip through the
+// firmware group, set to the announcement volume with this speaker and put
+// back with it.
+func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, title string, volume int, durMs int64, carried *carriedVolumes) {
 	prev := s.snapshotNowPlaying(ctx)
 	wasStandby := prev.Source == "STANDBY" || prev.Source == ""
 	changedVol := volume > 0
@@ -254,7 +294,7 @@ func (s *Server) runAnnouncement(ctx context.Context, audio []byte, mime, title 
 		}
 	}
 
-	if err := s.startAnnouncementClip(ctx, prev, title, mime, changedVol, volume); err != nil {
+	if err := s.startAnnouncementClip(ctx, prev, title, mime, changedVol, volume, carried); err != nil {
 		s.logger.Warn("announce: play failed", "err", err,
 			"prevSource", prev.Source, "prevLocation", truncateLoc(prev.Location))
 		if errors.Is(err, errNativeStationKept) {
@@ -263,9 +303,10 @@ func (s *Server) runAnnouncement(ctx context.Context, audio []byte, mime, title 
 			if changedVol && prevVol >= 0 {
 				_ = s.announceSetVolume(ctx, prevVol)
 			}
+			carried.restore(ctx, s)
 			return
 		}
-		s.restoreAfterAnnounce(ctx, prev, prevVol, wasStandby, changedVol)
+		s.restoreAfterAnnounceWith(ctx, prev, prevVol, wasStandby, changedVol, carried)
 		return
 	}
 	estDur := float64(durMs) / 1000
@@ -277,7 +318,7 @@ func (s *Server) runAnnouncement(ctx context.Context, audio []byte, mime, title 
 		"prevLocation", truncateLoc(prev.Location))
 
 	s.waitAnnounceDone(ctx, estDur)
-	s.restoreAfterAnnounce(ctx, prev, prevVol, wasStandby, changedVol)
+	s.restoreAfterAnnounceWith(ctx, prev, prevVol, wasStandby, changedVol, carried)
 }
 
 // startAnnouncementClip stops what is playing, then sets the announcement
@@ -291,8 +332,10 @@ func (s *Server) runAnnouncement(ctx context.Context, audio []byte, mime, title 
 // (pushOverNativeStation for LOCAL_INTERNET_RADIO, which also checks that the
 // speaker let go of it). The volume is only set once the clip is loaded and
 // nothing else is audible. A push the box refuses in the wrong transport state
-// is cleared and tried once more, like every other play.
-func (s *Server) startAnnouncementClip(ctx context.Context, prev nowPlayingSnapshot, title, mime string, changedVol bool, volume int) error {
+// is cleared and tried once more, like every other play. The carried members
+// of a group announcement (nil-safe) get the announcement volume at the same
+// moment as this speaker.
+func (s *Server) startAnnouncementClip(ctx context.Context, prev nowPlayingSnapshot, title, mime string, changedVol bool, volume int, carried *carriedVolumes) error {
 	src := strings.TrimSpace(prev.Source)
 	switch {
 	case strings.EqualFold(src, "UPNP"):
@@ -313,6 +356,7 @@ func (s *Server) startAnnouncementClip(ctx context.Context, prev nowPlayingSnaps
 			if err := s.announceSetVolume(ctx, s.capVolume(clampVolume(volume))); err != nil {
 				s.logger.Warn("announce: setting the announcement volume failed", "err", err)
 			}
+			carried.raise(ctx, s)
 		}
 		if err := s.renderer.Play(ctx); err != nil {
 			return fmt.Errorf("announce clip play: %w", err)
@@ -446,6 +490,12 @@ func mp3DurationSec(b []byte) float64 {
 // the speaker returns to standby (it was asleep before) or the previous source
 // is resumed, see resumeAfterAnnounce.
 func (s *Server) restoreAfterAnnounce(ctx context.Context, prev nowPlayingSnapshot, prevVol int, wasStandby, changedVol bool) {
+	s.restoreAfterAnnounceWith(ctx, prev, prevVol, wasStandby, changedVol, nil)
+}
+
+// restoreAfterAnnounceWith is restoreAfterAnnounce that also puts the carried
+// members' volumes back (nil-safe), right after this speaker's own.
+func (s *Server) restoreAfterAnnounceWith(ctx context.Context, prev nowPlayingSnapshot, prevVol int, wasStandby, changedVol bool, carried *carriedVolumes) {
 	if s.renderer != nil {
 		if err := s.renderer.Stop(ctx); err != nil {
 			s.logger.Debug("announce: transport stop after the clip returned", "err", err)
@@ -459,6 +509,7 @@ func (s *Server) restoreAfterAnnounce(ctx context.Context, prev nowPlayingSnapsh
 			s.logger.Warn("announce: volume restore failed", "err", err, "volume", prevVol)
 		}
 	}
+	carried.restore(ctx, s)
 	if wasStandby {
 		if _, err := boxcli.Send(ctx, s.boxHost, "sys power"); err != nil {
 			s.logger.Warn("announce: standby restore failed", "err", err)

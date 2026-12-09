@@ -141,3 +141,8 @@ privacy simply do not use announcements.
   200-character cap keeps announcements in safe territory while that is improved.
 - `url` may be used instead of `text` to play any reachable audio file (http, or
   https which the agent fetches and re-serves) as the announcement.
+- `"group":true` plays the announcement on every speaker of the group (#2007).
+  The speaker that takes the request fetches the clip once and hands the bytes
+  to the others through `POST /api/announce/clip`; a speaker that already plays
+  along in the firmware's group hears the main speaker's clip instead. See
+  `docs/CONTROL-API.md`, "An announcement on a whole group".
