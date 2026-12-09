@@ -110,6 +110,11 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 	if s.spotifyToggleShuffle != nil && s.spotifyCycleRepeat != nil {
 		out["spotifyPlayModes"] = "true"
 	}
+	// This agent starts a Spotify playlist, album or artist that no key
+	// holds (POST /api/spotify/play, spotifyplay_http.go, #2016).
+	if s.spotifyPlay != nil {
+		out["spotifyContextPlay"] = "true"
+	}
 	// The speaker's effective country and where it came from ("str": the
 	// wizard or app setting, "box": the firmware's countryCode). A US speaker
 	// gets the firmware's own Pandora and iHeartRadio back (usservices.go).

@@ -88,11 +88,38 @@ func (s *Server) recallRefusal(slot int, pp *presets.Preset) *playRefusal {
 	if p.Type != "spotify" || p.URI == "" {
 		return nil
 	}
+	return s.spotifyStartRefusal(slot, p)
+}
+
+// spotifyStartRefusal answers the three preconditions of a Spotify start that
+// need no speaker: an engine, a login it can use, and Premium. A key's recall
+// (slot 1..12) and an app's start without a key (slot 0, POST
+// /api/spotify/play) ask the same. A key's answer names the slot and the
+// key's name, exactly as before; slot 0 names the URI and always carries a
+// code.
+func (s *Server) spotifyStartRefusal(slot int, p presets.Preset) *playRefusal {
+	where := func(body map[string]any) map[string]any {
+		if slot > 0 {
+			body["slot"], body["name"] = slot, p.Name
+			return body
+		}
+		body["uri"] = p.URI
+		if p.Name != "" {
+			body["name"] = p.Name
+		}
+		return body
+	}
+	what := "A Spotify preset needs"
+	if slot == 0 {
+		what = "Playing Spotify on this speaker needs"
+	}
 	if s.spotifyPlay == nil {
 		s.logger.Warn("spotify preset recall (app): Spotify not configured on this box, not waking the speaker", "slot", slot)
-		return jsonRefusal(http.StatusServiceUnavailable, map[string]any{
-			"error": "Spotify not configured", "slot": slot, "name": p.Name,
-		})
+		body := map[string]any{"error": "Spotify not configured"}
+		if slot == 0 {
+			body["code"] = "spotify-no-engine"
+		}
+		return jsonRefusal(http.StatusServiceUnavailable, where(body))
 	}
 	// A speaker that has never been logged into Spotify AND holds no live
 	// session has no way for go-librespot to start playback on its own, so the
@@ -118,11 +145,10 @@ func (s *Server) recallRefusal(slot int, pp *presets.Preset) *playRefusal {
 			// speaker has to be picked in Spotify once so it stores a credential.
 			// The desktop app branches on the code, so this wording is free to be
 			// the accurate, non-Bose-linking instruction.
-			return jsonRefusal(http.StatusUnprocessableEntity, map[string]any{
-				"error": "A Spotify preset needs two things: a Spotify Premium account, and this speaker picked once in Spotify. In the Spotify app on a device on the same Wi-Fi, tap the Connect/devices icon, choose the entry for this speaker ending in (STR), and play any track. A free Spotify account cannot pick that entry.",
+			return jsonRefusal(http.StatusUnprocessableEntity, where(map[string]any{
+				"error": what + " two things: a Spotify Premium account, and this speaker picked once in Spotify. In the Spotify app on a device on the same Wi-Fi, tap the Connect/devices icon, choose the entry for this speaker ending in (STR), and play any track. A free Spotify account cannot pick that entry.",
 				"code":  "spotify-not-logged-in",
-				"slot":  slot, "name": p.Name,
-			})
+			}))
 		}
 	}
 	// A free/open Spotify account cannot do the autonomous on-demand playback a
@@ -141,11 +167,14 @@ func (s *Server) recallRefusal(slot int, pp *presets.Preset) *playRefusal {
 		// like every other account in the log, and the case that decided.
 		s.logger.Info("spotify preset recall (app): account is free/open, recall needs Premium, not waking the speaker",
 			"slot", slot, "account", anonymise.MaskAccount(p.Account), "why", why)
-		return jsonRefusal(http.StatusUnprocessableEntity, map[string]any{
-			"error": "The Spotify account on this speaker is a free account. Spotify presets only play with Spotify Premium.",
+		msg := "The Spotify account on this speaker is a free account. Spotify presets only play with Spotify Premium."
+		if slot == 0 {
+			msg = "The Spotify account on this speaker is a free account. Playlists and albums only start on the speaker with Spotify Premium."
+		}
+		return jsonRefusal(http.StatusUnprocessableEntity, where(map[string]any{
+			"error": msg,
 			"code":  "spotify-premium-required",
-			"slot":  slot, "name": p.Name,
-		})
+		}))
 	}
 	return nil
 }
