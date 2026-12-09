@@ -337,9 +337,13 @@ func (s *Server) formDefaultGroupOnPlay(z zones.Zone) {
 	// window the real start's kick needs. Before this, that retry's kick
 	// landed inside the cooldown and the group never formed (#1353).
 	s.defaultFormMu.Lock()
-	cooling := time.Since(s.lastDefaultFormAt) < defaultGroupFormCooldown
+	since := time.Since(s.lastDefaultFormAt)
 	s.defaultFormMu.Unlock()
-	if cooling {
+	if since < defaultGroupFormCooldown {
+		// Logged: a skipped re-form used to leave no trace at all, and a member
+		// that stayed behind read as a bug with no cause in the bundle.
+		s.logger.Info("default group: formed moments ago, not forming again",
+			"sinceMs", since.Milliseconds(), "cooldownMs", defaultGroupFormCooldown.Milliseconds())
 		return
 	}
 
@@ -670,6 +674,16 @@ func (s *Server) noteZoneDissolved() {
 	s.zoneLossMu.Lock()
 	s.zoneDissolvedAt = time.Now()
 	s.zoneLossMu.Unlock()
+	// The group the last play formed is gone (the main speaker was switched
+	// off, or the firmware ended the zone), so the next play must form it
+	// again even inside the cooldown. The cooldown only exists to keep a user
+	// zapping through presets in a LIVE group from driving back-to-back
+	// setZone rounds. Field bundle 2026-12-09: key 4, off 20 s later, key 4
+	// again 5 s after that, and the member stayed behind because the second
+	// play landed 25 s after the first form.
+	s.defaultFormMu.Lock()
+	s.lastDefaultFormAt = time.Time{}
+	s.defaultFormMu.Unlock()
 }
 
 // reformAfterMemberReboot covers what rejoinMissingMembers cannot: the zone is

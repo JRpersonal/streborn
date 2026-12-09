@@ -282,6 +282,60 @@ func TestFormDefaultGroupOnPlayAfterFailedStart(t *testing.T) {
 	}
 }
 
+// A group that dissolved after it formed (the main speaker switched off) forms
+// again on the next play, even inside the cooldown: the cooldown is for
+// zapping through presets in a live group, not for a group that is gone
+// (field bundle 2026-12-09, key, off, key again within 30 s).
+func TestFormDefaultGroupOnPlayAgainAfterTheGroupDissolved(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	setCalls := 0
+	s := newRejoinServer()
+	s.rejoinReadNowPlayingFn = func(_ context.Context, ip string) nowPlayingSnapshot {
+		if ip != "10.0.0.1" {
+			return nowPlayingSnapshot{Source: "STANDBY"}
+		}
+		return nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", PlayStatus: "PLAY_STATE"}
+	}
+	s.rejoinReadZoneMasterFn = func(context.Context, string) string { return "" }
+	s.rejoinWakeMemberFn = func(context.Context, string, *slog.Logger) {}
+	live := false
+	s.rejoinLiveZoneFn = func(context.Context, string) (boxapi.Zone, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if !live {
+			return boxapi.Zone{}, nil
+		}
+		return boxapi.Zone{Master: "MASTER01", Members: []boxapi.ZoneMember{{DeviceID: "IDLE"}}}, nil
+	}
+	s.rejoinSetZoneFn = func(context.Context, string, boxapi.ZoneMember, []boxapi.ZoneMember) error {
+		mu.Lock()
+		setCalls++
+		live = true
+		mu.Unlock()
+		return nil
+	}
+	z := zones.Zone{Master: "MASTER01", MasterIP: "10.0.0.1", Permanent: true,
+		Slaves: []zones.Member{{DeviceID: "IDLE", IP: "10.0.0.4"}}}
+
+	s.formDefaultGroupOnPlay(z)
+	if setCalls != 1 {
+		t.Fatalf("first play: setZone calls = %d, want 1", setCalls)
+	}
+	s.formDefaultGroupOnPlay(z) // zapping inside a live group: cooldown holds
+	if setCalls != 1 {
+		t.Fatalf("second play in a live group: setZone calls = %d, want 1", setCalls)
+	}
+	mu.Lock()
+	live = false // the main speaker was switched off: the firmware ends the zone
+	mu.Unlock()
+	s.noteZoneDissolved()
+	s.formDefaultGroupOnPlay(z)
+	if setCalls != 2 {
+		t.Errorf("play after the group dissolved: setZone calls = %d, want 2", setCalls)
+	}
+}
+
 // The periodic rejoin: a permanent group whose master plays takes a member
 // back that rebooted (fresh agent uptime, standby) or sits idle, leaves a
 // member alone that somebody switched off (standby, long uptime), and does
