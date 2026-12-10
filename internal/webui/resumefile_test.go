@@ -161,6 +161,8 @@ type pausedFileBox struct {
 	seekTo  []string
 	// refuseSeek answers every Seek with a UPnP fault.
 	refuseSeek bool
+	// setURIs is the body of every SetAVTransportURI, in order.
+	setURIs []string
 }
 
 func (b *pausedFileBox) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -173,6 +175,8 @@ func (b *pausedFileBox) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer b.mu.Unlock()
 	b.actions = append(b.actions, action)
 	switch action {
+	case "SetAVTransportURI":
+		b.setURIs = append(b.setURIs, string(body))
 	case "GetTransportInfo":
 		_, _ = w.Write([]byte("<CurrentTransportState>" + b.state + "</CurrentTransportState>"))
 	case "GetPositionInfo":

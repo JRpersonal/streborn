@@ -301,7 +301,7 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	}
 	var meta upnp.TrackMeta
 	if playDirect && req.DurationSec > 0 {
-		meta = upnp.TrackMeta{Duration: time.Duration(req.DurationSec) * time.Second, Seekable: true}
+		meta = upnp.TrackMeta{Duration: time.Duration(req.DurationSec) * time.Second, Seekable: s.announceSeekable(playURL)}
 	}
 	// The same for artist and album: a client that names neither (a replay
 	// from Recently played or Favourites recorded before they were kept, an
