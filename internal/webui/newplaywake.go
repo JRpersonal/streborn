@@ -377,6 +377,9 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 		// Switched off: the next power-on is a new one and gets its start
 		// level, also when it comes within startVolumeOnce of the last.
 		s.forgetStartVolumeOnStandby()
+	} else {
+		// A power-on watch looks again at once instead of at its next poll.
+		s.kickStartVolumeWatch()
 	}
 	if slot, grab := s.nativeGuard.nativeRegrabOf(from, to, time.Now()); grab && s.boxHost != "" {
 		go s.undoNativeRegrab(slot)
