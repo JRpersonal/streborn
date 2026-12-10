@@ -415,6 +415,9 @@ function keyStatusLine(tile, box, slot) {
   const st = box ? keyStatus.get(keyStatusId(box.host, slot)) : null;
   line.className = `ui2-key-status${st && st.kind ? ` is-${st.kind}` : ''}`;
   line.textContent = (st && st.text) || '';
+  // The line stops after four lines (ui2radio.css); the whole of a longer
+  // one is its tooltip.
+  if (st && st.text) line.title = st.text; else line.removeAttribute('title');
 }
 
 // keyReport is the report hook a key action takes in the preview: report(text,

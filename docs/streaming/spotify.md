@@ -156,6 +156,29 @@ red "Blocked" with the Spotify support request: the key has no account of its
 own, and playing the playlist once on the (STR) entry and saving the key again
 gives it one (`spotifykeyblock.js`, the phone page's copy too, #2318).
 
+Since discussion #2434 such a key is not created in the first place. A save
+of what plays (`PUT /api/presets/<n>?save=live`, used by the desktop app, the
+phone page and a held hardware key) asks the agent's save gate
+(`webui/spotifysavegate.go`) after the account is stamped and before anything
+is written, and refuses with `422`:
+
+| code | when |
+|---|---|
+| `spotify-key-no-login` | no account to stamp (`no-account`), no live session and no usable stored login (`no-usable-login`, the recall's `CanRecall`), or Spotify rejected the account's saved login (`login-rejected`) |
+| `spotify-key-account-cannot-play` | `KeySaveBlock` (`keysave.go`): the account is refused or free/open and `chooseKeyAccount` finds no account to fall back to (or the key holds that account's own Liked Songs), or the recall's plan gate (`PremiumRequiredForKeyWhy`) says the free account logged in now would play it |
+
+The gate reads the same facts as the recall and the badge, so a key is
+refused exactly when it would come up silent; an unknown plan never refuses,
+and a key the speaker's fallback plays with another household account is
+stored as before. The apps say what helps (connect once to the speaker's
+"(STR)" entry, with a Premium account for the second code, then save again;
+`preset.spotifyKeyNoLogin`, `preset.spotifyKeyNoPlayableAccount`, the phone
+page's `spKeyNoLogin`, `spKeyNoPlay`). A `PUT` without `?save=live` (restore,
+copy between speakers, move, rename) is never judged: the key keeps working
+the moment its account plays again. The app's notices after a stored save
+(`needs-login`, `needs-premium`, `views/music/save.js`) stay for older agents,
+which store such a key and only warn afterwards.
+
 Both records (`refused.json` and `rejected-credential.json`) are wiped once
 per speaker by the first agent start with `ResetStaleRefusalsOnce`
 (`refusalreset.go`, marker `/mnt/nv/streborn/spotify-refusals-reset-v1`):

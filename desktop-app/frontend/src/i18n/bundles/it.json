@@ -552,6 +552,8 @@
   "preset.savedToKey": "Salvato sul tasto {{n}}: {{name}}",
   "preset.spotifyKeyNeedsLogin": "Salvato. Il tasto non suonerà ancora: questo altoparlante non è mai stato scelto in Spotify. Apri Spotify, scegli la voce di questo altoparlante che termina con (STR) e riproduci un brano qualsiasi. Un account Spotify gratuito non può scegliere quella voce.",
   "preset.spotifyKeyNeedsPremium": "Salvato. Il tasto non suonerà: l'account Spotify su questo altoparlante è gratuito e per riprodurre un tasto Spotify serve Spotify Premium.",
+  "preset.spotifyKeyNoLogin": "Questo altoparlante non ha nessun account Spotify che possa riprodurre questo tasto. Nell'app Spotify collegati una volta alla voce di questo altoparlante che ha (STR) nel nome e riproduci qualcosa, poi salva di nuovo il tasto.",
+  "preset.spotifyKeyNoPlayableAccount": "L'account Spotify di questo altoparlante non può riprodurre i tasti qui: è un account gratuito, oppure Spotify lo blocca su questo altoparlante. Nell'app Spotify collegati una volta con un account Premium alla voce di questo altoparlante che ha (STR) nel nome e riproduci qualcosa, poi salva di nuovo il tasto.",
   "preset.spotifyKeyPlanUnknown": "Salvato. In questo momento STR non è riuscito a verificare il piano Spotify su questo altoparlante. I tasti Spotify richiedono Spotify Premium; con Premium il tasto suonerà.",
   "preset.alreadyOnKey": "Questa stazione è già sul tasto {{n}}.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" è già sul tasto {{n}}. Avvia prima sull'altoparlante quella che vuoi, poi salvala.",

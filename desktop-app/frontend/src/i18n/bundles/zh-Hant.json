@@ -552,6 +552,8 @@
   "preset.savedToKey": "已存到預設鍵 {{n}}：{{name}}",
   "preset.spotifyKeyNeedsLogin": "已儲存。這個按鍵還不能播放：這台喇叭還沒有在 Spotify 裡被選過一次。開啟 Spotify，選擇結尾是 (STR) 的這台喇叭項目，播放任一首歌。免費的 Spotify 帳號無法選取該項目。",
   "preset.spotifyKeyNeedsPremium": "已儲存。這個按鍵不能播放：這台喇叭上的 Spotify 帳號是免費版，Spotify 按鍵需要 Spotify Premium。",
+  "preset.spotifyKeyNoLogin": "這台喇叭沒有能播放這個按鍵的 Spotify 帳號。請在 Spotify App 中連線一次到這台喇叭名稱含有 (STR) 的項目並播放任一內容，然後重新儲存這個按鍵。",
+  "preset.spotifyKeyNoPlayableAccount": "這台喇叭上的 Spotify 帳號無法在這裡播放按鍵：它是免費帳號，或 Spotify 在這台喇叭上封鎖了它。請在 Spotify App 中以 Premium 帳號連線一次到這台喇叭名稱含有 (STR) 的項目並播放任一內容，然後重新儲存這個按鍵。",
   "preset.spotifyKeyPlanUnknown": "已儲存。STR 目前無法確認這台喇叭上的 Spotify 方案。Spotify 按鍵需要 Spotify Premium；有 Premium 就能播放。",
   "preset.alreadyOnKey": "此電台已設定在按鍵 {{n}}。",
   "preset.alreadyOnKeyNamed": "「{{name}}」已經在按鍵 {{n}} 上了。請先在喇叭上播放你想儲存的內容，再儲存。",
