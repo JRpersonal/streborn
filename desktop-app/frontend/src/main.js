@@ -186,6 +186,7 @@ import {
   clearNoticeDismissal,
 } from './utils.js';
 import { isPlaying, strBoxes } from './boxes.js';
+import { playButtonAction } from './playbutton.js';
 import { statusNowItem } from './shell2/playclaim.js';
 import { boxRecordChange } from './boxstate.js';
 
@@ -2014,6 +2015,10 @@ async function refreshBoxPlaying(force) {
     // paused speaker, so its row keeps a way back to the music. The classic
     // picker does not read it.
     const paused = {};
+    // What the player's Play would do on each speaker (playbutton.js), from
+    // the same answer: the UI 2.0 sidebar offers Play on a speaker in standby
+    // or stopped too, and does there what the player does (#2433).
+    const playAction = {};
     // When this round started, per speaker it read successfully. A failed
     // read lands as "not playing" here, so the UI 2.0 sidebar confirms a
     // pause only with a read that worked (shell2/sessionplay.js).
@@ -2038,6 +2043,7 @@ async function refreshBoxPlaying(force) {
         const src = (xml.match(/nowPlaying[^>]*source="([^"]*)"/) || [])[1] || '';
         playing = isPlaying(ps) && src !== 'STANDBY';
         isPaused = ps === 'PAUSE_STATE' && src !== 'STANDBY';
+        playAction[polled[i].deviceID] = playButtonAction(ps, src);
         if (playing || isPaused) items[polled[i].deviceID] = statusNowItem(xml);
         const line = nowLineOf(xml);
         if (line) lines[polled[i].deviceID] = line;
@@ -2047,6 +2053,7 @@ async function refreshBoxPlaying(force) {
     });
     state.boxPlaying = map;
     state.boxPaused = paused;
+    state.boxPlayAction = playAction;
     state.boxPlayReadAt = readAt;
     state.boxNow = items;
     state.boxNowLine = lines;

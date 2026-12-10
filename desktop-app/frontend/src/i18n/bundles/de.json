@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Wiedergabe auf {{name}} und den mitspielenden Lautsprechern fortsetzen",
   "ui2.side.pausing": "Wiedergabe auf {{name}} wird pausiert ...",
   "ui2.side.resuming": "Wiedergabe auf {{name}} wird fortgesetzt ...",
+  "ui2.side.wake": "{{name}} einschalten und dort weiterspielen, wo die Wiedergabe aufgehört hat",
+  "ui2.side.waking": "{{name}} wird eingeschaltet ...",
   "ui2.side.paused": "{{name}} ist pausiert.",
   "ui2.side.resumed": "{{name}} spielt wieder.",
   "ui2.side.noConfirm": "{{name}} hat es noch nicht bestätigt. Die Zeile zeigt, was der Lautsprecher meldet.",

@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Reprendre la lecture sur {{name}} et les enceintes qui jouent avec",
   "ui2.side.pausing": "Mise en pause de {{name}}...",
   "ui2.side.resuming": "Reprise de {{name}}...",
+  "ui2.side.wake": "Allumer {{name}} et reprendre là où la lecture s'est arrêtée",
+  "ui2.side.waking": "Allumage de {{name}}...",
   "ui2.side.paused": "{{name}} est en pause.",
   "ui2.side.resumed": "{{name}} joue à nouveau.",
   "ui2.side.noConfirm": "{{name}} ne l’a pas encore confirmé. La ligne affiche ce que l’enceinte signale.",

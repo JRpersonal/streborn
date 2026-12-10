@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "{{name}} と一緒に再生中のスピーカーを再開",
   "ui2.side.pausing": "{{name}} を一時停止しています...",
   "ui2.side.resuming": "{{name}} を再開しています...",
+  "ui2.side.wake": "{{name}} の電源を入れて、止めたところから再生",
+  "ui2.side.waking": "{{name}} の電源を入れています...",
   "ui2.side.paused": "{{name}} は一時停止中です。",
   "ui2.side.resumed": "{{name}} が再び再生しています。",
   "ui2.side.noConfirm": "{{name}} からまだ確認がありません。行にはスピーカーが報告する状態が表示されます。",

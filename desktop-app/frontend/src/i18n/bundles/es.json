@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Reanudar {{name}} y los altavoces que suenan a la vez",
   "ui2.side.pausing": "Pausando {{name}}...",
   "ui2.side.resuming": "Reanudando {{name}}...",
+  "ui2.side.wake": "Encender {{name}} y seguir donde se quedó",
+  "ui2.side.waking": "Encendiendo {{name}}...",
   "ui2.side.paused": "{{name}} está en pausa.",
   "ui2.side.resumed": "{{name}} vuelve a sonar.",
   "ui2.side.noConfirm": "{{name}} aún no lo ha confirmado. La fila muestra lo que indica el altavoz.",

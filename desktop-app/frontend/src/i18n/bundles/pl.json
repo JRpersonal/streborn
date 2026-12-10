@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Wznów {{name}} i głośniki, które grają razem",
   "ui2.side.pausing": "Wstrzymywanie {{name}}...",
   "ui2.side.resuming": "Wznawianie {{name}}...",
+  "ui2.side.wake": "Włącz {{name}} i graj dalej od miejsca, w którym przerwano",
+  "ui2.side.waking": "Włączanie {{name}}...",
   "ui2.side.paused": "{{name}}: odtwarzanie wstrzymane.",
   "ui2.side.resumed": "{{name}}: odtwarzanie wznowione.",
   "ui2.side.noConfirm": "{{name}}: brak potwierdzenia. Wiersz pokazuje to, co zgłasza głośnik.",

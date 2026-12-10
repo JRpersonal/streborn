@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Tęsti {{name}} ir kartu grojančius garsiakalbius",
   "ui2.side.pausing": "Pristabdomas {{name}}...",
   "ui2.side.resuming": "Tęsiamas {{name}}...",
+  "ui2.side.wake": "Įjungti {{name}} ir tęsti nuo ten, kur sustojo",
+  "ui2.side.waking": "Įjungiamas {{name}}...",
   "ui2.side.paused": "{{name}} pristabdytas.",
   "ui2.side.resumed": "{{name}} vėl groja.",
   "ui2.side.noConfirm": "{{name}} dar nepatvirtino. Eilutė rodo, ką praneša garsiakalbis.",

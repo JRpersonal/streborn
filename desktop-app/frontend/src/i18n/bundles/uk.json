@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Продовжити на {{name}} і колонках, що грають разом",
   "ui2.side.pausing": "Ставлю {{name}} на паузу...",
   "ui2.side.resuming": "Продовжую на {{name}}...",
+  "ui2.side.wake": "Увімкнути {{name}} і продовжити з місця, де зупинилося",
+  "ui2.side.waking": "Вмикаю {{name}}...",
   "ui2.side.paused": "{{name}} на паузі.",
   "ui2.side.resumed": "{{name}} знову грає.",
   "ui2.side.noConfirm": "{{name}} ще не підтвердила. Рядок показує те, що повідомляє колонка.",

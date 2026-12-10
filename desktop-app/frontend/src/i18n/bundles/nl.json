@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "{{name}} en de meespelende speakers hervatten",
   "ui2.side.pausing": "{{name}} wordt gepauzeerd...",
   "ui2.side.resuming": "{{name}} wordt hervat...",
+  "ui2.side.wake": "{{name}} aanzetten en verder spelen waar het stopte",
+  "ui2.side.waking": "{{name}} wordt aangezet...",
   "ui2.side.paused": "{{name}} is gepauzeerd.",
   "ui2.side.resumed": "{{name}} speelt weer.",
   "ui2.side.noConfirm": "{{name}} heeft het nog niet bevestigd. De rij toont wat de speaker meldt.",

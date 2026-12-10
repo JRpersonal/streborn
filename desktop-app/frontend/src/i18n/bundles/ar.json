@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "استئناف التشغيل على {{name}} والسمّاعات التي تعمل معها",
   "ui2.side.pausing": "جارٍ إيقاف {{name}} مؤقتًا...",
   "ui2.side.resuming": "جارٍ استئناف {{name}}...",
+  "ui2.side.wake": "تشغيل {{name}} ومتابعة التشغيل من حيث توقف",
+  "ui2.side.waking": "جارٍ تشغيل {{name}}...",
   "ui2.side.paused": "{{name}} متوقفة مؤقتًا.",
   "ui2.side.resumed": "{{name}} تعمل من جديد.",
   "ui2.side.noConfirm": "لم تؤكد {{name}} ذلك بعد. يعرض الصف ما تبلّغ عنه السمّاعة.",
