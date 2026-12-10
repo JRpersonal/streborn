@@ -460,7 +460,7 @@ describe('resume per speaker', () => {
     const store = memStore();
     saveLadderState('dev1', { started: true, ack: true, stepId: s0700.id, screen: 'C', busy: true, drives: [1] }, store);
     const back = loadLadderState('dev1', store);
-    expect(back).toEqual({ started: true, ack: true, stepId: s0700.id, screen: 'C', fallbackFor: '', finalByStick: false, seen: '' });
+    expect(back).toEqual({ started: true, ack: true, stepId: s0700.id, screen: 'C', fallbackFor: '', finalByStick: false, seen: '', stickDrive: '' });
     expect(persistable({ screen: 'X' }).screen).toBe('B');
     const st = resumeState(plan5x, back);
     expect(ladderView(plan5x, st)).toBe('C');
@@ -485,7 +485,7 @@ describe('every bundle has every ladder string', () => {
     const keys = Object.keys(en).filter(k => k.startsWith('fwLadder.'));
     expect(keys.length).toBeGreaterThan(80);
     for (const k of keys) expect(de[k], k).toBeTruthy();
-    const added = ['w4Scm', 'startedQ', 'startedWhy', 'startedYes', 'startedNo', 'notStarted', 'nsKeys', 'nsKeysBattery', 'nsPort', 'nsStick', 'nsReset'];
+    const added = ['w4Scm', 'startedQ', 'startedWhy', 'startedYes', 'startedNo', 'notStarted', 'nsKeys', 'nsKeysBattery', 'nsPort', 'nsStick', 'nsReset', 'stickReady', 'stickReadyNoDrive'];
     for (const loc of ['de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant']) {
       const b = (await import(`./i18n/bundles/${loc}.json`)).default;
       for (const k of added) {
@@ -583,6 +583,45 @@ describe('the SoundTouch 10 ladder', () => {
     expect(html).not.toContain(esc(en['fwLadder.c3Unconfirmed']));
     expect(en['fwLadder.c3Ten']).toMatch(/^Plug the power back in first/);
     expect(en['fwLadder.nsKeysLights']).toMatch(/Plug the power back in, then press/);
+  });
+  // Support mail 2026-12-10: this owner stood on step 1's screen C with the
+  // stick written, and nothing on the card said so. With the STR install
+  // stick's section open below, he went to prepare a stick all over again.
+  it('screen C opens by saying the stick is ready, with its drive and the update on it', () => {
+    const st = { started: true, screen: 'C', stepId: 'st10-sm2-14.00.33', stickDrive: 'G:\\' };
+    const html = ladderHtml(id10, plan941, st);
+    const line = en['fwLadder.stickReady'].replace('{{drive}}', 'G:\\').replace('{{version}}', '14.00.33');
+    expect(line).toBe("The stick is ready. G:\\ now holds Bose's update 14.00.33.");
+    expect(html).toContain('data-ladder-note="stick-ready"');
+    expect(html).toContain(esc(line));
+    // At the top of the part after Prepare: before "install it on the speaker".
+    expect(html.indexOf('data-ladder-note="stick-ready"')).toBeLessThan(html.indexOf(esc(en['fwLadder.installTitle'])));
+    // Still there while the owner is asked whether the update ran.
+    const asked = ladderHtml(id10, plan941, { ...st, recheck: { state: 'same', version: '9.0.41' } });
+    expect(asked).toContain(esc(line));
+  });
+  it('the ready line says it in German too', async () => {
+    const de = (await import('./i18n/bundles/de.json')).default;
+    expect(de['fwLadder.stickReady'].replace('{{drive}}', 'G:\\').replace('{{version}}', '14.00.33'))
+      .toBe('Der Stick ist fertig. Auf G:\\ liegt jetzt Boses Update 14.00.33.');
+  });
+  it('a screen C restored without its drive still says the stick is ready', () => {
+    const html = ladderHtml(id10, plan941, { started: true, screen: 'C', stepId: 'st10-sm2-14.00.33' });
+    expect(html).toContain(esc(en['fwLadder.stickReadyNoDrive'].replace('{{version}}', '14.00.33')));
+    expect(html).not.toContain('{{drive}}');
+  });
+  it('the drive survives a restart with screen C', () => {
+    expect(persistable({ screen: 'C', stickDrive: 'G:\\' }).stickDrive).toBe('G:\\');
+    const store = memStore();
+    saveLadderState('dev10', { started: true, stepId: 'st10-sm2-14.00.33', screen: 'C', stickDrive: 'G:\\' }, store);
+    expect(loadLadderState('dev10', store).stickDrive).toBe('G:\\');
+  });
+  it('a stick to eject by hand gets the eject line under the ready line, without saying ready twice', () => {
+    const html = ladderHtml(id10, plan941, { started: true, screen: 'C', stepId: 'st10-sm2-14.00.33', stickDrive: 'G:\\', ejectedByHand: true });
+    expect(html).toContain(esc(en['fwLadder.ejectByHand']));
+    expect(en['fwLadder.ejectByHand']).not.toMatch(/ready/);
+    expect(html.match(/The stick is ready/g)).toHaveLength(1);
+    expect(html.indexOf(esc(en['fwLadder.ejectByHand']))).toBeGreaterThan(html.indexOf('data-ladder-note="stick-ready"'));
   });
   it('never asks about a hand or a display on a speaker without one', () => {
     expect(hasNoDisplay('SoundTouch 10')).toBe(true);

@@ -28,9 +28,10 @@ vi.mock('../../api.js', () => ({
   CurrentWiFi: vi.fn(),
 }));
 // The guide's buttons are wired against the real document; not part of this.
-vi.mock('./installhelp.js', () => ({ wireOutdatedFirmwareLinks: vi.fn() }));
+vi.mock('./installhelp.js', () => ({ wireOutdatedFirmwareLinks: vi.fn(), foldStickSection: vi.fn() }));
 
 const api = await import('../../api.js');
+const installhelp = await import('./installhelp.js');
 const { doSetup, refreshDrives, showGoNote, clearGoNote } = await import('./stick.js');
 const { state } = await import('../../state.js');
 const { setLocale } = await import('../../i18n/index.js');
@@ -79,6 +80,8 @@ beforeEach(() => {
     querySelectorAll: () => [],
   };
   for (const fn of Object.values(api)) fn.mockReset();
+  installhelp.wireOutdatedFirmwareLinks.mockReset();
+  installhelp.foldStickSection.mockReset();
   api.CheckStick.mockResolvedValue({ ok: true, reason: '' });
   api.StickInstallFirmwareGate.mockResolvedValue({ blocked: false });
   state.drives = [fat32];
@@ -108,6 +111,27 @@ describe('Prepare refused by the firmware gate', () => {
     note().jump.onclick({ preventDefault: prevent });
     expect(prevent).toHaveBeenCalled();
     expect(els.setupResult.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  // The same owner, an hour later: with the ladder's step card on screen and
+  // the STR stick section still open under it, he took that section's Prepare
+  // for the firmware step. The section stays open for this note, and folds
+  // once he turns to the guide: by its link here, or by using the guide
+  // (installhelp.js foldStickOnGuideUse).
+  it('keeps the STR stick section open for the note, and folds it on the way to the guide', async () => {
+    api.StickInstallFirmwareGate.mockResolvedValue(blocked);
+    await doSetup();
+    expect(installhelp.wireOutdatedFirmwareLinks).toHaveBeenCalledWith({ keepStickOpen: true });
+    expect(installhelp.foldStickSection).not.toHaveBeenCalled();
+    note().jump.onclick({ preventDefault: () => {} });
+    expect(installhelp.foldStickSection).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refusal for the stick itself leaves the section open', async () => {
+    state.drives = [{ ...fat32, filesystem: 'exFAT' }];
+    await doSetup();
+    note().jump.onclick({ preventDefault: () => {} });
+    expect(installhelp.foldStickSection).not.toHaveBeenCalled();
   });
 
   it('is cleared by a new attempt that gets through the gate', async () => {

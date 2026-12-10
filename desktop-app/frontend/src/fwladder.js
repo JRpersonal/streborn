@@ -454,6 +454,7 @@ export function persistable(st) {
     fallbackFor: s.fallbackFor || '',
     finalByStick: !!s.finalByStick,
     seen: s.seen || '',
+    stickDrive: s.stickDrive || '',
   };
 }
 
@@ -630,6 +631,21 @@ function stalledHelp(plan, st, step, model) {
     + '</div>';
 }
 
+// stickReadyHtml opens screen C by saying what the last click did: the stick
+// is written. Screen C used to start straight with "install it on the
+// speaker", and an ST10 owner on 9.0.41 (2026-12-10) read that card, with the
+// STR install stick section open below it, as "the stick is still to be
+// prepared" and went for the STR stick's button instead. The drive is the one
+// the stick was written on; a state saved before it was kept has none.
+function stickReadyHtml(st, step) {
+  const drive = st.stickDrive || '';
+  const line = drive
+    ? t('fwLadder.stickReady', { drive, version: step.version })
+    : t('fwLadder.stickReadyNoDrive', { version: step.version });
+  return `<div class="small fw-ladder-ok" data-ladder-note="stick-ready">${esc(line)}</div>`
+    + (st.ejectedByHand ? `<div class="small fw-ladder-note">${esc(t('fwLadder.ejectByHand'))}</div>` : '');
+}
+
 function screenC(plan, st, step, ident) {
   const model = plan.model || (ident && ident.model) || '';
   let check = '';
@@ -641,8 +657,8 @@ function screenC(plan, st, step, ident) {
     check = `<div class="small">${esc(t('fwLadder.notFoundAfter'))}</div>` + versionPicker('recheck-version');
   }
   return stepHeader(plan, st, step)
+    + stickReadyHtml(st, step)
     + `<div><b>${esc(t('fwLadder.installTitle'))}</b></div>`
-    + (st.ejectedByHand ? `<div class="small fw-ladder-note">${esc(t('fwLadder.ejectByHand'))}</div>` : '')
     + '<ol class="fw-guide-steps">'
     + `<li>${esc(t(powerOffKey(model)))}</li>`
     + `<li>${esc(t('fwLadder.c2'))}`
@@ -1072,7 +1088,7 @@ class LadderController {
     }
     this.st.busy = false;
     if (res && res.ok) {
-      this.set({ screen: 'C', result: res, recheck: null, ejectedByHand: !res.ejected, drives: null, check: null });
+      this.set({ screen: 'C', result: res, recheck: null, ejectedByHand: !res.ejected, stickDrive: this.st.drive, drives: null, check: null });
     } else {
       this.set({ result: res || { ok: false, code: 'other' } });
     }

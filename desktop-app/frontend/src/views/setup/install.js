@@ -577,9 +577,10 @@ function verifyInstalledState(box, onState) {
     // <details id="setupStickDetails">) so the user has an immediate next step.
     // Not on a model that never reads a stick at boot: the section would offer
     // a route that speaker cannot take (a Wave owner wrote a stick for nothing,
-    // 2026-10-22).
+    // 2026-10-22). Nor beside a firmware guide: that speaker needs Bose's
+    // update first, and wireOutdatedFirmwareLinks has just folded the section.
     if (result && ['install-window-closed', 'not-reachable', 'control-unresponsive'].indexOf(result.code) >= 0
-        && !neverReadsStick(foundBox, result)) {
+        && !fwBlock && !neverReadsStick(foundBox, result)) {
       const stickDetails = $('setupStickDetails');
       if (stickDetails) stickDetails.open = true;
     }

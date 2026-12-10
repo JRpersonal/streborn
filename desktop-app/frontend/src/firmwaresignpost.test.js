@@ -52,8 +52,11 @@ describe('the firmware route is rendered where a stock speaker can reach it', ()
     expect(all.match(/\+ \(fwBlock \|\| ''\)/g) || []).toHaveLength(2);
     // 1 definition + 3 install screens + the stick wait + the stick's
     // firmware gate in doSetup (stickfwgate.js), which shows the guide instead of
-    // preparing the stick for a speaker whose firmware is too old
-    expect(all.match(/wireOutdatedFirmwareLinks\(\)/g) || []).toHaveLength(6);
+    // preparing the stick for a speaker whose firmware is too old (with the
+    // option that keeps the stick section open for the note under its button)
+    expect(all.match(/wireOutdatedFirmwareLinks\(\)/g) || []).toHaveLength(4);
+    expect(all).toContain('export function wireOutdatedFirmwareLinks(opts)');
+    expect(all).toContain('wireOutdatedFirmwareLinks({ keepStickOpen: true });');
   });
 
   it('renders nothing for a speaker whose firmware is current', () => {
