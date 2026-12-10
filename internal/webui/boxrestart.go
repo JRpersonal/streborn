@@ -15,8 +15,8 @@ package webui
 // This endpoint is the restart the phone page offers, and it makes the same
 // call per speaker instead of rebooting blind:
 //
-//   - A speaker that may have the fault (coprocessor Wi-Fi chassis, scm module,
-//     or the SMSC bridge in /info) restarts the STR agent only, by the same
+//   - A speaker that may have the fault (coprocessor Wi-Fi chassis or scm
+//     module) restarts the STR agent only, by the same
 //     hand-over the update uses: a helper waits for this agent to exit, starts
 //     it again and supervises it. The page says so, and that a full restart
 //     there is a power cut, which is the restart such a module survives.
@@ -65,9 +65,12 @@ func planSpeakerRestart(wlanMode string, info *boxapi.Info) speakerRestartPlan {
 		p.Reason = "coprocessor Wi-Fi chassis (wlan-mode " + wlanMode + ")"
 	case info != nil && strings.EqualFold(info.ModuleType, "scm"):
 		p.Reason = "scm module"
-	case info != nil && info.SMSC:
-		p.Reason = "SMSC bridge in /info"
 	default:
+		// The SMSC bridge alone is no reason: an sm2 SoundTouch 10 (rhino)
+		// reports it and has always come back from a software reboot (every
+		// update rebooted it until v1.3.0). The warm-reset hang is an
+		// scm/coprocessor-Wi-Fi fault (Jens, 2026-12-10, after the first live
+		// run showed his three ST10s refusing a real restart).
 		return p
 	}
 	p.Mode, p.Battery = restartModeAgent, battery
