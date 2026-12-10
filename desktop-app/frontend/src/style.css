@@ -3188,6 +3188,12 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
 #wlanSection input:focus, #wlanSection select:focus { outline: none; border-color: var(--brand); }
 #wlanSection h3 small { color: var(--c-muted); font-weight: normal; font-size: 11px; }
 .setup-result { margin-top: 12px; font-size: 13px; }
+/* Every line of the install and stick wait screens starts at one left edge.
+   The global .muted carries a 10px padding (for empty-state blocks): a muted
+   note sat 10px in from the green and red lines around it, and the watcher's
+   status line, an inline span, took the indent on its first line only and
+   wrapped back to the edge (#2096). The vertical padding stays as spacing. */
+.setup-result .muted { padding-left: 0; padding-right: 0; }
 
 /* OTA-first setup: the network-install hero is the prominent primary action for
    a reachable speaker; the USB-stick wizard is demoted into a collapsed
