@@ -197,3 +197,65 @@ func TestAnnotateWifiSignalCachesAndSkips(t *testing.T) {
 		t.Fatalf("a reading older than wifiReadKeep survived: (%q, %q)", fourth[0].WifiSignal, fourth[0].WifiLink)
 	}
 }
+
+func TestAgentWifiOverride(t *testing.T) {
+	cases := []struct {
+		firmware, link, agent, want string
+	}{
+		{"POOR_SIGNAL", "wifi", "EXCELLENT_SIGNAL", "EXCELLENT_SIGNAL"}, // #1587: playing ST10
+		{"POOR_SIGNAL", "wifi", "UNKNOWN_SIGNAL", ""},                   // agent cannot tell: draw nothing
+		{"GOOD_SIGNAL", "wifi", "POOR_SIGNAL", "POOR_SIGNAL"},           // weak in standby too
+		{"POOR_SIGNAL", "wifi", "", "POOR_SIGNAL"},                      // older agent: firmware's
+		{"", "wired", "GOOD_SIGNAL", ""},                                // a cable stays a cable
+		{"", "", "GOOD_SIGNAL", ""},                                     // link unknown: nothing
+	}
+	for _, c := range cases {
+		if got := agentWifiOverride(c.firmware, c.link, c.agent); got != c.want {
+			t.Errorf("agentWifiOverride(%q, %q, %q) = %q, want %q", c.firmware, c.link, c.agent, got, c.want)
+		}
+	}
+}
+
+// The agent's class wins over the firmware's on a Wi-Fi speaker, and is kept
+// across a cycle whose record carries none (no agent probe this time) until
+// wifiReadKeep is up.
+func TestAnnotateWifiSignalPrefersTheAgentsClass(t *testing.T) {
+	poor := strings.ReplaceAll(netInfoWpaWifi, `signal="GOOD_SIGNAL"`, `signal="POOR_SIGNAL"`)
+	a := &App{}
+	a.wifiFetchFn = func(context.Context, string, string) ([]byte, error) { return []byte(poor), nil }
+
+	first := []BoxInfo{{Host: "192.0.2.10", AgentWifiSignal: "EXCELLENT_SIGNAL"}}
+	a.annotateWifiSignal(context.Background(), first)
+	if first[0].WifiSignal != "EXCELLENT_SIGNAL" || first[0].WifiLink != "wifi" {
+		t.Fatalf("first: got (%q, %q), want the agent's EXCELLENT_SIGNAL on wifi", first[0].WifiSignal, first[0].WifiLink)
+	}
+	second := []BoxInfo{{Host: "192.0.2.10"}}
+	a.annotateWifiSignal(context.Background(), second)
+	if second[0].WifiSignal != "EXCELLENT_SIGNAL" {
+		t.Fatalf("a cycle without the agent's class flipped back to %q", second[0].WifiSignal)
+	}
+	// Age the agent's class past wifiReadKeep and the firmware reading past
+	// wifiReadMaxAge: the firmware's class is all there is.
+	a.wifiMu.Lock()
+	r := a.wifiReads["192.0.2.10"]
+	r.agentAt = r.agentAt.Add(-wifiReadKeep - time.Second)
+	r.at = r.at.Add(-wifiReadMaxAge - time.Second)
+	a.wifiReads["192.0.2.10"] = r
+	a.wifiMu.Unlock()
+	third := []BoxInfo{{Host: "192.0.2.10"}}
+	a.annotateWifiSignal(context.Background(), third)
+	if third[0].WifiSignal != "POOR_SIGNAL" {
+		t.Fatalf("an expired agent class still won: %q", third[0].WifiSignal)
+	}
+	// And a fresh re-read keeps a fresh agent class.
+	fourth := []BoxInfo{{Host: "192.0.2.10", AgentWifiSignal: "UNKNOWN_SIGNAL"}}
+	a.wifiMu.Lock()
+	r = a.wifiReads["192.0.2.10"]
+	r.at = r.at.Add(-wifiReadMaxAge - time.Second)
+	a.wifiReads["192.0.2.10"] = r
+	a.wifiMu.Unlock()
+	a.annotateWifiSignal(context.Background(), fourth)
+	if fourth[0].WifiSignal != "" || fourth[0].WifiLink != "wifi" {
+		t.Fatalf("UNKNOWN_SIGNAL: got (%q, %q), want no class on wifi", fourth[0].WifiSignal, fourth[0].WifiLink)
+	}
+}

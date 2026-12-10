@@ -65,6 +65,7 @@ func (s *Server) handleBoseFirmware(w http.ResponseWriter, r *http.Request) {
 	// Same preparation as an agent update: STR's own playback stops and a
 	// speaker in standby lifts wireless power-save for the transfer.
 	defer s.boostUploadThroughput("bose-firmware")()
+	defer s.wifiUploadBusy()()
 	s.hushForUpload("bose-firmware")
 	// The firmware goes down on purpose while it flashes: the :8090 outage
 	// must not turn into "unplug the speaker" meanwhile.

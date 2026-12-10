@@ -23,6 +23,17 @@ package main
 // costs the agent nothing. When /netStats does not clearly say Wi-Fi or cable,
 // the list draws nothing, which is the honest answer (netview.js has the same
 // rules for the settings screen).
+//
+// One correction on top, from the speaker's STR agent where there is one. A
+// SoundTouch 10's firmware reads its own signal as garbage while it plays: -79
+// to -108 dBm next to the router, where the same speaker reads -40 in standby
+// (discussion #1587), and the list drew the playing speaker red. The agent
+// files the firmware's once-a-minute readings with what the speaker was doing
+// then and reports the class its idle readings support (version envelope
+// wifiSignal, internal/webui/wifiquality.go; BoxInfo.AgentWifiSignal). Where
+// the firmware says the speaker is on Wi-Fi, that class wins; UNKNOWN_SIGNAL
+// draws nothing. A speaker without STR, or with an older agent, keeps the
+// firmware's class as before.
 
 import (
 	"context"
@@ -56,6 +67,41 @@ type wifiReading struct {
 	link   string
 	at     time.Time // when this reading was taken (or last attempted)
 	got    time.Time // when signal/link were last actually read
+	// agent is the last class the speaker's agent reported and agentAt when;
+	// it counts for wifiReadKeep, so a cycle without an agent probe does not
+	// flip the symbol back to the firmware's reading.
+	agent   string
+	agentAt time.Time
+}
+
+// agentWifiUnknown is the agent's "readings, but none I can stand behind".
+const agentWifiUnknown = "UNKNOWN_SIGNAL"
+
+// agentWifiOverride is the class to draw: the agent's where the firmware says
+// the speaker is on Wi-Fi and the agent has one, else the firmware's.
+func agentWifiOverride(firmware, link, agent string) string {
+	if link != "wifi" || agent == "" {
+		return firmware
+	}
+	if agent == agentWifiUnknown {
+		return ""
+	}
+	return agent
+}
+
+// applyAgentWifiLocked notes the agent's class from this cycle's record and
+// applies the one still current to b. Called with a.wifiMu held, after b's
+// firmware reading is set.
+func (a *App) applyAgentWifiLocked(b *BoxInfo, now time.Time) {
+	r := a.wifiReads[b.Host]
+	if b.AgentWifiSignal != "" {
+		r.agent, r.agentAt = b.AgentWifiSignal, now
+		a.wifiReads[b.Host] = r
+	}
+	if r.agent == "" || now.Sub(r.agentAt) >= wifiReadKeep {
+		return
+	}
+	b.WifiSignal = agentWifiOverride(b.WifiSignal, b.WifiLink, r.agent)
 }
 
 // parseWifiLink reads a /networkInfo document into the signal class and the
@@ -177,6 +223,7 @@ func (a *App) annotateWifiSignal(ctx context.Context, boxes []BoxInfo) {
 		}
 		if r, ok := a.wifiReads[b.Host]; ok && now.Sub(r.at) < wifiReadMaxAge {
 			b.WifiSignal, b.WifiLink = r.signal, r.link
+			a.applyAgentWifiLocked(b, now)
 			continue
 		}
 		due = append(due, i)
@@ -196,7 +243,7 @@ func (a *App) annotateWifiSignal(ctx context.Context, boxes []BoxInfo) {
 			a.wifiMu.Lock()
 			defer a.wifiMu.Unlock()
 			prev, had := a.wifiReads[b.Host]
-			r := wifiReading{at: now}
+			r := wifiReading{at: now, agent: prev.agent, agentAt: prev.agentAt}
 			if err == nil {
 				r.signal, r.link = signal, link
 				r.got = now
@@ -205,6 +252,7 @@ func (a *App) annotateWifiSignal(ctx context.Context, boxes []BoxInfo) {
 			}
 			a.wifiReads[b.Host] = r
 			b.WifiSignal, b.WifiLink = r.signal, r.link
+			a.applyAgentWifiLocked(b, now)
 		}(&boxes[i])
 	}
 	wg.Wait()

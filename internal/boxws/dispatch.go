@@ -156,7 +156,18 @@ func (c *Client) trackSource(ctx context.Context, s string, f *gabboFrame) {
 			// the retry as a new start (#1353).
 			fireSourcePlaying := false
 			firePlayingEdge, playingEdge := false, false
+			fireAudioEdge, audioEdge := false, false
 			if f.NowPlaying != nil {
+				// Whether audio flows at all, on ANY source: AirPlay and
+				// Bluetooth included, which the streaming edge below leaves
+				// out. The Wi-Fi signal history needs it, because a speaker
+				// that plays reports a signal reading that is not one
+				// (webui/wifiquality.go).
+				if ps := f.NowPlaying.playStatus(); ps != "" || src == "INVALID_SOURCE" || src == "STANDBY" {
+					audioNow := (ps == "PLAY_STATE" || ps == "BUFFERING_STATE") && src != "INVALID_SOURCE" && src != "STANDBY"
+					fireAudioEdge, audioEdge = audioNow != c.audioPlaying, audioNow
+					c.audioPlaying = audioNow
+				}
 				if ps := f.NowPlaying.playStatus(); ps == "" && (src == "INVALID_SOURCE" || src == "STANDBY") {
 					firePlayingEdge, playingEdge = c.sourcePlaying, false
 					c.sourcePlaying = false
@@ -197,6 +208,11 @@ func (c *Client) trackSource(ctx context.Context, s string, f *gabboFrame) {
 			if firePlayingEdge {
 				if h, ok := c.handler.(interface{ OnPlayingChanged(context.Context, bool) }); ok {
 					h.OnPlayingChanged(ctx, playingEdge)
+				}
+			}
+			if fireAudioEdge {
+				if h, ok := c.handler.(interface{ OnAudioPlaying(context.Context, bool) }); ok {
+					h.OnAudioPlaying(ctx, audioEdge)
 				}
 			}
 			if changed {

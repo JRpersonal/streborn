@@ -100,6 +100,9 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 	// box idling in standby (see boostUploadThroughput); the update's reboot
 	// resets the toggle, the deferred restore covers the failure paths.
 	defer s.boostUploadThroughput("agent-update")()
+	// The speaker's own signal reading is garbage while an upload runs
+	// (wifiquality.go).
+	defer s.wifiUploadBusy()()
 	// Quieten the speaker before the transfer starts (hushforupload.go).
 	// A speaker that was playing carries on after the restart; decided here,
 	// from what it reported before it went quiet (resume_update.go).
@@ -383,6 +386,7 @@ func (s *Server) installEngineUpload(up upload) (engineInstalled, *uploadRefusal
 	// deliberately still buffers, because its fallback tiers need the bytes
 	// again after the write.
 	defer s.boostUploadThroughput("sidecar")()
+	defer s.wifiUploadBusy()()
 	// An engine that arrives after an update's restart quietens a speaker
 	// that has just carried on; it gets its music back when the transfer is
 	// over (resume_update.go).

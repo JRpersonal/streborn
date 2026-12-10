@@ -1030,6 +1030,7 @@ func classifyKnownBox(cached, probed BoxInfo, probeOK, bosePortOpen bool) (recor
 	cached.WeakWifiDropout = ""
 	cached.WeakWifiDropoutAgeSec = 0
 	cached.SpeakerFaults = ""
+	cached.AgentWifiSignal = ""
 	if bosePortOpen {
 		return cached, true, false
 	}

@@ -992,6 +992,10 @@ type Server struct {
 	// weakWifi is the "playback dropped out while the Wi-Fi signal was weak"
 	// marker (weakwifidropout.go). Zero value ready.
 	weakWifi weakWifiDropout
+	// wifiQ is the history of the firmware's once-a-minute Wi-Fi readings,
+	// each with what the speaker was doing then (wifiquality.go). Zero value
+	// ready.
+	wifiQ wifiQuality
 	// heldRefusalClearFn forgets that refusal once the slot it names has been
 	// stored or deleted through the app, so the banner does not outlive the
 	// save that fixed it (#1217). nil = not wired.

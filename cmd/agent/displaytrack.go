@@ -245,3 +245,12 @@ func (h *presetWsHandler) OnVolumeMute(_ context.Context, muted bool) {
 func (h *presetWsHandler) OnPlayingChanged(_ context.Context, playing bool) {
 	setTrackPlaying(playing)
 }
+
+// OnAudioPlaying is the boxws hook for audio playing on any source: the Wi-Fi
+// signal history needs it, because a playing speaker's own signal reading is
+// not one (webui/wifiquality.go). Non-blocking.
+func (h *presetWsHandler) OnAudioPlaying(_ context.Context, playing bool) {
+	if h.onAudioPlaying != nil {
+		h.onAudioPlaying(playing)
+	}
+}

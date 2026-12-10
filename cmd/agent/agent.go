@@ -1371,6 +1371,7 @@ func (a *agent) buildBoxLink() error {
 		onBoxSource:    webuiSrv.NoteBoxSourceChanged,
 		onBoxVolume:    webuiSrv.NoteBoxVolumeLevel,
 		onBoxMute:      webuiSrv.NoteBoxMute,
+		onAudioPlaying: webuiSrv.NoteWifiAudioPlaying,
 		onVolumeKey:    webuiSrv.NoteBoxVolumeKey,
 		// A pair torn down anywhere (the Bose app included) clears STR's record
 		// on the speaker that reports it, so no speaker is left believing it is
@@ -1664,6 +1665,13 @@ func (a *agent) buildBoxLink() error {
 	// The firmware's once-a-minute line carries the look at the standby
 	// clock in a long standby, so it needs no timer of its own (#841).
 	keyTrace.SetMinuteHandler(oled.StandbyMinute)
+	// The same line carries the firmware's dBm reading: the Wi-Fi signal
+	// history files it with what the speaker was doing then, so the app's
+	// Wi-Fi symbol no longer turns red on a speaker that merely plays (#1587).
+	keyTrace.SetWiFiQualityHandler(func(q boxlog.WiFiQuality) {
+		webuiSrv.NoteWifiReading(q.At, q.DBM, q.Backlog)
+	})
+	webui.RegisterDebugSection("wifi_quality", webuiSrv.WifiQualitySnapshot)
 	// The kernel logs into the same ring: its USB disk lines are when a music
 	// stick goes in or out, so the agent looks at it then (and switches the
 	// firmware's read-write mount of a music stick to read-only) instead of

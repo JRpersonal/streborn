@@ -292,6 +292,14 @@ type BoxInfo struct {
 	// only, never cached: a signal is a moment, not an identity.
 	WifiSignal string `json:"wifiSignal,omitempty"`
 	WifiLink   string `json:"wifiLink,omitempty"`
+	// AgentWifiSignal is the signal class the speaker's STR agent reports
+	// (version envelope wifiSignal, internal/webui/wifiquality.go): built from
+	// the firmware's readings taken while the speaker was idle, because a
+	// SoundTouch 10's own reading while it plays is garbage (-108 dBm next to
+	// the router, discussion #1587). UNKNOWN_SIGNAL when the agent has only
+	// readings it cannot stand behind; empty from an older agent or one with
+	// no reading yet. annotateWifiSignal prefers it over the firmware's class.
+	AgentWifiSignal string `json:"agentWifiSignal,omitempty"`
 	// SerialNumber is the human-readable Bose PackagedProduct serial
 	// (the sticker on the bottom of the speaker, e.g.
 	// "000000P00000000AA"). Pulled from /info on 8090; empty if the

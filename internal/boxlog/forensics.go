@@ -750,9 +750,11 @@ func (f *forensics) observe(line string, now time.Time) (ev Event, logIt bool, o
 	// resume, so a line logread -f replays from the ring at its (re)start
 	// must not land there as if it had just been logged (see lineIsBacklog).
 	// The play failure joins them because the group-audio fault counts its
-	// slave failures over time (webui/groupaudiofault.go).
+	// slave failures over time (webui/groupaudiofault.go), and the Wi-Fi
+	// quality line because the signal history pairs each reading with what
+	// the speaker was doing when it arrived (webui/wifiquality.go).
 	backlog := (isOffset || class == ClassPlayStaleURL || class == ClassPlayUnderrun || class == ClassUSBDisk ||
-		class == ClassPlayFailure) && lineIsBacklog(l.Stamp, now)
+		class == ClassPlayFailure || class == ClassWiFiQuality) && lineIsBacklog(l.Stamp, now)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.tail.push(tailLine)
