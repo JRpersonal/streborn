@@ -117,6 +117,9 @@ const (
 	fwErrRefused       = "refused"
 	fwErrNoRestart     = "noRestart"
 	fwErrNotBack       = "notBack"
+	// fwErrNotNext: a ladder step that is not the next one for the version
+	// the speaker reports now (FlashFirmwareStep), so it is not sent.
+	fwErrNotNext = "notNext"
 )
 
 // fwError is a flash error with the code the frontend translates.
@@ -460,6 +463,13 @@ func updateFormField(page string) string {
 // file name unchanged (the page reads the version from it). The body is streamed with an exact length so the
 // agent can pass it on without holding it.
 func (a *App) uploadBoseFile(ctx context.Context, host, target, field, path, name string) error {
+	return a.uploadBoseFileWith(ctx, host, target, field, path, name, nil)
+}
+
+// uploadBoseFileWith is uploadBoseFile with the byte count going to
+// onProgress instead of the "firmware:progress" event (a ladder step reports
+// on the ladder's own event).
+func (a *App) uploadBoseFileWith(ctx context.Context, host, target, field, path, name string, onProgress func(int64)) error {
 	fh, err := os.Open(path)
 	if err != nil {
 		return err
@@ -477,12 +487,14 @@ func (a *App) uploadBoseFile(ctx context.Context, host, target, field, path, nam
 
 	uctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	prog := a.newPhaseProgress(host, fwPhaseUpload, total)
+	if onProgress == nil {
+		onProgress = a.newPhaseProgress(host, fwPhaseUpload, total).report
+	}
 	var sent atomic.Int64
 	body := io.MultiReader(bytes.NewReader(head), fh, bytes.NewReader(tail))
 	counted := &countingReader{r: body, onProgress: func(n int64) {
 		sent.Store(n)
-		prog.report(n)
+		onProgress(n)
 	}}
 	// Same trickle guard as the agent upload (streamPostBinary): every 30 s the
 	// count must have grown by a real amount while the body is still going.

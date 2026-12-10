@@ -67,6 +67,7 @@ import {
   firmwareGuideMount, fwFlashStatus, fwGuideFlash, fwGuidePlan, watchFwGuideFlash, wireFirmwareGuides,
 } from '../../fwguide.js';
 import { isBatteryModel } from '../../fwladder.js';
+import { boseAppHtml } from '../../fwcommon.js';
 import { firmwareLadderDeps } from '../../fwladderdeps.js';
 import {
   STICK_ROUTE_URL,
@@ -279,11 +280,14 @@ export function renderCheckStep(container, ctx) {
         return `<p class="u-check-line">${escapeHtml(t('ui2.setup.check.guideIntro', { name, version: v, required: LATEST_BOSE_FIRMWARE }))}</p>`
           + `<p class="u-check-line u-check-muted">${escapeHtml(t('ui2.setup.check.noSkip', { name }))}</p>`;
       }
-      // routeA: the one-click update is the main action.
+      // routeA: the one-click update is the main action, after the first way,
+      // Bose's own SoundTouch app (fwcommon.js). The guide in "Other ways"
+      // below hides its own copy of that block (check.css).
       const plan = view.guide ? fwGuidePlan(identOf(view.fw, box), view.guide) : null;
       const fl = view.flash;
       const running = fl && fl.phase !== 'error' && fl.phase !== 'done';
-      let out = '<div class="u-check-routea">'
+      let out = `<div class="u-check-app">${boseAppHtml()}</div>`
+        + '<div class="u-check-routea">'
         + `<h3 class="u-check-routea-title">${escapeHtml(t('ui2.setup.check.routeATitle', { required: LATEST_BOSE_FIRMWARE }))}</h3>`
         + `<p class="u-check-line">${escapeHtml(t('ui2.setup.check.routeABody', { name }))}</p>`;
       if (!plan) {

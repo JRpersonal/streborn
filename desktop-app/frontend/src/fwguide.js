@@ -18,6 +18,11 @@
 // (downloads.bose.com). STR never mirrors or redistributes a firmware image:
 // GetFirmwareGuide in the Go backend reads Bose's catalogue and returns links.
 //
+// Since 2026-12-10 the guide leads through three ways in a fixed order: Bose's
+// SoundTouch app first (fwcommon.js boseAppHtml), then over the network
+// through the speaker's update page (Update now, the page on the home network,
+// Bose's setup-network steps), and last, folded, a USB stick.
+//
 // Rendering decisions are pure functions (fwGuidePlan, firmwareGuideHtml) so
 // they can be tested without a DOM; wireFirmwareGuides does the clicking and the
 // one backend call, with the Wails functions passed in.
@@ -25,13 +30,18 @@ import { t } from './i18n/index.js';
 import { escapeHtml } from './utils.js';
 import { busyRefusalText } from './update/shared.js';
 import { LATEST_BOSE_FIRMWARE, boseFwArticles, firmwareOlderThanLatest } from './firmware.js';
+import { FW_ERR_CODES, FW_ERR_TOKEN, boseAppHtml, fwErrorText } from './fwcommon.js';
 import {
+  FIRMWARE_DOCS_URL,
   FIRMWARE_LADDER_URL,
   FIRMWARE_STALL_URL,
   LADDER_BELOW_MAJOR,
   firmwareLadderMount,
   isBatteryModel,
+  powerOffKey,
   stepsNeeded,
+  usbUpdateKey,
+  usbUpdateUnconfirmed,
   wireFirmwareLadders,
 } from './fwladder.js';
 
@@ -61,26 +71,12 @@ export function lanUpdatePage(host) {
   return `http://${bracketed}/update.html`;
 }
 
-// A flash error from the backend reads "FW_ERR:<code>: <English detail>"
-// (fwErrToken in app_fwflash.go). The line on screen shows the sentence for
-// the code in the user's language, never the English detail, which stays in
-// the app log. Keep the codes in step with the fwErr* constants there.
-export const FW_ERR_TOKEN = 'FW_ERR:';
-export const FW_ERR_CODES = [
-  'unreachable', 'alreadyLatest', 'tooOld', 'noFile', 'noChecksum', 'download', 'badFile',
-  'agentNoPage', 'strTooOld', 'noPage', 'uploadStopped', 'refused', 'noRestart', 'notBack',
-];
+// The coded flash errors and their translation live in fwcommon.js, shared
+// with the ladder; re-exported here for the screens that import the guide.
+export { FW_ERR_TOKEN, FW_ERR_CODES, fwErrorText };
 
-// fwErrorText is the translated reason for a failed flash.
-export function fwErrorText(err) {
-  const msg = String((err && err.message) || err || '');
-  const at = msg.indexOf(FW_ERR_TOKEN);
-  if (at >= 0) {
-    const code = msg.slice(at + FW_ERR_TOKEN.length).split(':')[0].trim();
-    if (FW_ERR_CODES.includes(code)) return t(`fwGuide.err.${code}`);
-  }
-  return t('fwGuide.err.unknown');
-}
+// The stick route by hand, in the firmware guide.
+const STICK_ROUTE_DOCS_URL = `${FIRMWARE_DOCS_URL}#5-route-c-usb-stick`;
 
 // setupModeKey picks the setup-mode instruction for a model. Each specific one
 // is quoted from Bose's update article for that model; everything else gets the
@@ -141,6 +137,12 @@ export function fwGuidePlan(ident, guide) {
     // lanPage: the speaker's own update page on the home network, offered by
     // hand before the setup-network route ('' without a host).
     lanPage: lanUpdatePage(id.host),
+    // inLadder: the guide is the firmware ladder's last step. Its stick route
+    // is then the ladder's own "prepare the stick", not the steps by hand.
+    inLadder: !!id.inLadder,
+    // app: Bose's SoundTouch app is shown as the first way. Not again inside a
+    // ladder that is already under way.
+    app: !id.noApp,
   };
 }
 
@@ -236,11 +238,46 @@ function lanHtml(plan) {
 function tooOldHtml(plan) {
   return `<b>${escapeHtml(t('fwGuide.title'))}</b>`
     + `<div>${escapeHtml(t('fwGuide.versions', { current: plan.current, required: plan.required }))}</div>`
+    + (plan.app ? boseAppHtml() : '')
     + `<div class="fw-ladder-warn" data-fwnote="too-old">${escapeHtml(t('fwGuide.tooOld'))}</div>`
     + `<div class="fw-guide-dl">${btn(t('fwLadder.docs'), FIRMWARE_LADDER_URL, 'btn-primary')}</div>`;
 }
 
-// firmwareGuideHtml renders the guide body for a plan.
+// stickHtml is the last way, folded: a USB stick. Inside the ladder it is the
+// ladder's own stick preparation for Bose's file; on its own it is the stick
+// by hand with the file from the download step and the button steps for the
+// model (the ladder's own sentences, docs/FIRMWARE-UPDATE.md, section 5).
+function stickHtml(plan, ident) {
+  const model = (ident && ident.model) || '';
+  let body;
+  if (plan.inLadder) {
+    body = `<div class="muted small">${escapeHtml(t('fwGuide.stickByApp'))}</div>`
+      + `<div class="fw-guide-dl"><button type="button" class="btn btn-mini" data-ladder="final-stick">${escapeHtml(t('fwLadder.prepTitle'))}</button></div>`;
+  } else {
+    body = '<ol class="fw-guide-stick-steps">'
+      + `<li>${escapeHtml(t('fwGuide.stickFile'))}</li>`
+      + `<li>${escapeHtml(t(powerOffKey(model)))}</li>`
+      + `<li>${escapeHtml(t('fwLadder.c2'))}</li>`
+      + `<li>${escapeHtml(t(usbUpdateKey(model)))}`
+      + (usbUpdateUnconfirmed(model) ? `<div class="muted small">${escapeHtml(t('fwLadder.c3Unconfirmed'))}</div>` : '')
+      + '</li>'
+      + `<li>${escapeHtml(t('fwLadder.c4'))}</li>`
+      + `<li>${escapeHtml(t('fwLadder.c5'))}</li>`
+      + '</ol>'
+      + `<div class="fw-ladder-warn">${escapeHtml(t('fwLadder.w2'))}</div>`
+      + `<div class="fw-guide-dl">${btn(t('fwLadder.docs'), STICK_ROUTE_DOCS_URL, '')}</div>`;
+  }
+  return '<details class="fw-guide-route fw-guide-stick" data-fwroute="stick">'
+    + `<summary><b>${escapeHtml(t('fwGuide.r3Sum'))}</b></summary>`
+    + body
+    + '</details>';
+}
+
+// firmwareGuideHtml renders the guide body for a plan: the three ways in the
+// maintainer's order. First Bose's SoundTouch app; then over the network
+// through the speaker's own update page (ST Reborn's Update now, the page on
+// the home network by hand, or Bose's setup-network steps); last, folded, a
+// USB stick.
 export function firmwareGuideHtml(ident, guide) {
   const plan = fwGuidePlan(ident, guide);
   if (!plan.direct) return tooOldHtml(plan);
@@ -248,7 +285,9 @@ export function firmwareGuideHtml(ident, guide) {
     btn(series ? `${t('fw.boseGuideLink')} (${series})` : t('fw.boseGuideLink'), url, 'fw-guide-link')).join(' ');
   return `<b>${escapeHtml(t('fwGuide.title'))}</b>`
     + `<div>${escapeHtml(t('fwGuide.versions', { current: plan.current, required: plan.required }))}</div>`
-    + `<div class="muted small">${escapeHtml(t('fwGuide.why'))}</div>`
+    + (plan.app ? boseAppHtml() : '')
+    + '<div class="fw-guide-route fw-guide-net" data-fwroute="network">'
+    + `<div><b>${escapeHtml(t(plan.app ? 'fwGuide.r2Title' : 'fwGuide.r2TitleFirst'))}</b></div>`
     + autoHtml(plan)
     + lanHtml(plan)
     + '<ol class="fw-guide-steps">'
@@ -265,6 +304,8 @@ export function firmwareGuideHtml(ident, guide) {
     + `<a href="#" class="link" data-fwopen="${escapeHtml(FIRMWARE_STALL_URL)}">${escapeHtml(t('fwLadder.docs'))}</a></div>`
     + `<div>${escapeHtml(t(plan.afterKey))}</div>`
     + `<div class="muted small fw-guide-usb">${escapeHtml(t('fwGuide.usb', { url: UPDATE_PAGE_USB }))}</div>`
+    + '</div>'
+    + stickHtml(plan, ident)
     + (articles ? `<p>${articles}</p>` : '');
 }
 
@@ -320,6 +361,8 @@ export function plainGuideMount(ident) {
     context: (ident && ident.context) || '',
     host: (ident && ident.host) || '',
   };
+  if (ident && ident.inLadder) id.inLadder = true;
+  if (ident && ident.noApp) id.noApp = true;
   const cached = guideCache.get(identKey(id)) || null;
   return `<div class="fw-guide" data-fwguide="${escapeHtml(JSON.stringify(id))}">${firmwareGuideHtml(id, cached)}</div>`;
 }
