@@ -899,9 +899,6 @@ func anonymizeSnapshot(s boxSnapshot) boxSnapshot {
 	return s
 }
 
-// accountKeys are the snapshot fields holding a linked-service account id.
-var accountKeys = map[string]bool{"sourceAccount": true, "account": true}
-
 // anonymizeBoxSnapshotJSON hashes the linked-account identities in the
 // pre-takeover capture and leaves everything else, so the bundle still says
 // which services and presets the box had.
@@ -935,19 +932,18 @@ func anonymizeBoxSnapshotJSON(s string) string {
 // "name" is the station or playlist title rather than a nickname, so it is
 // judged on its own merits and normally survives, which is what lets a bundle
 // still show WHICH preset was lost.
+//
+// An account field is judged by its KEY (anonymise.AccountValueIsPersonal), the
+// rule every other pass uses: a short legacy Spotify username has no shape a
+// value-only judgement can see (#2451).
 func hashAccountFields(v any) any {
 	switch t := v.(type) {
 	case map[string]any:
-		personal := false
-		for k := range accountKeys {
-			if s, ok := t[k].(string); ok && looksLikeAccountIdentity(s) {
-				personal = true
-			}
-		}
+		personal := anonymise.ObjectNamesAccount(t)
 		for k, inner := range t {
 			s, isStr := inner.(string)
 			switch {
-			case isStr && accountKeys[k] && looksLikeAccountIdentity(s):
+			case isStr && anonymise.IsAccountKey(k) && anonymise.AccountValueIsPersonal(k, s):
 				t[k] = maskAccount(s)
 			case isStr && k == "displayName" && (personal || looksLikeAccountIdentity(s)):
 				t[k] = maskAccount(s)
@@ -1086,14 +1082,20 @@ func anonymizeBoseSourcesXML(xml string) string {
 		}
 		// The display name alone rarely looks personal ("DeezerUser" is a
 		// nickname that no pattern catches), so the account decides for both.
-		if !looksLikeAccountIdentity(acct) && !looksLikeAccountIdentity(displayNameOf(item)) {
+		// Judged by the key, like every other account field (#2451).
+		if !anonymise.AccountValueIsPersonal("sourceAccount", acct) && !looksLikeAccountIdentity(displayNameOf(item)) {
 			return item
 		}
+		// maskAccount, not "ACCT#"+hashShort: scrubPII above has already
+		// turned the account into its token, and hashing that token again gave
+		// /sources a different ACCT# than the log lines naming the same account.
+		// maskAccount hands a token back unchanged and hashes a raw value the
+		// same way the log pass does (lower-cased), so one account is one token.
 		item = sourceAccountAttrRegex.ReplaceAllString(item,
-			`sourceAccount="ACCT#`+hashShort(acct)+`"`)
+			`sourceAccount="`+maskAccount(acct)+`"`)
 		return sourceItemTextRegex.ReplaceAllStringFunc(item, func(m string) string {
 			v := sourceItemTextRegex.FindStringSubmatch(m)[1]
-			return `>ACCT#` + hashShort(v) + `</sourceItem>`
+			return `>` + maskAccount(v) + `</sourceItem>`
 		})
 	})
 }

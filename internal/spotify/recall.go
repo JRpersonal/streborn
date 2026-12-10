@@ -1130,8 +1130,11 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 	// Diagnostic: log the live session state at the recall boundary so a bundle
 	// disambiguates "never logged in" vs "dead session" vs "playing fine" without
 	// guesswork (every Spotify-recall investigation hit this blind spot).
-	m.logger.Info("spotify: recall start", "uri", uri, "wantAccount", account,
-		"sessionUser", cur, "loggedIn", m.LoggedIn())
+	// Both accounts masked here, with the same token every other Spotify line
+	// on this speaker uses for them, so the line reads against its neighbours
+	// and the NAND log holds no account name (#2451).
+	m.logger.Info("spotify: recall start", "uri", uri, "wantAccount", anonymise.MaskAccount(account),
+		"sessionUser", anonymise.MaskAccount(cur), "loggedIn", m.LoggedIn())
 	m.mu.Lock()
 	m.recallTrackArmed = true
 	m.mu.Unlock()

@@ -48,8 +48,8 @@ func TestSpotifyAccountIdentityIsMaskedUnderEveryAttributeNameWeEmit(t *testing.
 }
 
 // A socket label is not an identity, and masking it would cost the bundle the
-// thing it is read for. This is why `account` is judged rather than masked
-// outright, and the widening above must not have changed that.
+// thing it is read for. `account` is masked by key since #2451, with socket
+// labels as the named exception, and that exception must hold.
 func TestASocketLabelOnAccountStaysReadable(t *testing.T) {
 	for _, label := range []string{"AUX", "TV", "CBL-Sat"} {
 		line := `msg="source changed" account=` + label

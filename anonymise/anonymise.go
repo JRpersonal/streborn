@@ -30,6 +30,7 @@ import (
 	"encoding/hex"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -356,10 +357,26 @@ var spotifyUserRegex = regexp.MustCompile(`(?i)(spotify:user:)([A-Z0-9._%+#-]+)`
 // end of the line, so a match cannot swallow the rest of a log entry.
 // Two families, because they carry different risks. account / sourceAccount
 // also hold a physical socket label (AUX, TV, CBL-Sat) that the bundle is read
-// for, so those are judged by LooksLikeAccountIdentity. The second family never
-// labels a socket, so it is masked whatever it holds.
+// for, and owner / canonical / loggedIn are plain words that also turn up in
+// prose. The second family is never anything but an identity, so it is masked
+// whatever it holds.
 // The KEY only: the value is read by maskAttrValues, which stops at the next
 // attribute without swallowing it.
+//
+// The first family is masked by KEY too, not by the shape of the value, and
+// only a closed list of impersonal values survives (socket labels, firmware
+// placeholders, the shape words STR logs instead of an account). It used to be
+// the other way round: a value was masked only when LooksLikeAccountIdentity
+// said it was one, and that rule cannot see a legacy Spotify username. Those
+// are short lower-case handles with no dot, no '@' and no digits-only form,
+// exactly the shape of a socket label to a value-only judgement, so
+//
+//	spotify preset save: stored host=... slot=2 name="X" account=<handle>
+//
+// shipped the handle in clear, twice, in a bundle exported with
+// "Anonymized: true" (#2451). The shape rule still runs where the key is
+// written as prose ("no account: ...") rather than as an attribute, because
+// there the "value" is the rest of a sentence.
 //
 // The opening quote after the separator may be escaped (\" or \\\"): a
 // forwarded engine line is a quoted slog value, so its own attributes arrive
@@ -367,7 +384,7 @@ var spotifyUserRegex = regexp.MustCompile(`(?i)(spotify:user:)([A-Z0-9._%+#-]+)`
 // was then read as that lone backslash, and the account id went out with only
 // the backslash masked and its escape broken (#1314). The escape now belongs
 // to the key, and maskAttrValues leaves the closing one in place.
-var accountLogKeyRegex = regexp.MustCompile(`(?im)"?\b(?:account|sourceAccount)"?\s*[:=]\s*(?:\\*")?`)
+var accountLogKeyRegex = regexp.MustCompile(`(?im)"?\b(?:account|sourceAccount|owner|canonical|loggedIn)"?\s*[:=]\s*(?:\\*")?`)
 
 // The second family. Every name here is one the code actually emits, and the
 // list is the whole protection: a key that is not in it is not masked, however
@@ -387,7 +404,119 @@ var accountLogKeyRegex = regexp.MustCompile(`(?im)"?\b(?:account|sourceAccount)"
 // whole tree returns three lines, all three of them a Spotify identity, so
 // masking unconditionally costs no debug value. Keep this list and the
 // emitters in step; anonymise_spotify_test.go pins each name.
-var userNameLogKeyRegex = regexp.MustCompile(`(?im)"?\b(?:username|userName|user_name|userId|user_id|canonicalUsername|canonical_username|canonical_user_name|sessionUser|wantAccount|login|user)"?\s*[:=]\s*(?:\\*")?`)
+//
+// The names after `user` are the ones the Spotify and Deezer code uses for an
+// account under a more specific key (keyaccount.go: keyAccount, playsAs), plus
+// the service-prefixed spellings, so a new emitter that picks the obvious name
+// is covered before anybody remembers this list.
+var userNameLogKeyRegex = regexp.MustCompile(`(?im)"?\b(?:username|userName|user_name|userId|user_id|canonicalUsername|canonical_username|canonical_user_name|sessionUser|wantAccount|login|user|keyAccount|playsAs|spotifyUser|spotifyUsername|spotify_user|spotifyAccount|deezerUser|deezerAccount|accountName|account_name)"?\s*[:=]\s*(?:\\*")?`)
+
+// labelAccountKeys and identityAccountKeys are the same two families for a
+// STRUCTURED document, where the key is a JSON field name rather than text in
+// front of an '=' (lower-cased). The debug-state walker and the desktop app's
+// snapshot pass use them, so a log line and a JSON field holding the same
+// account are judged by one rule and come out as one token.
+var (
+	labelAccountKeys = map[string]bool{
+		"account": true, "sourceaccount": true, "owner": true, "canonical": true, "loggedin": true,
+	}
+	identityAccountKeys = map[string]bool{
+		"username": true, "user_name": true, "userid": true, "user_id": true,
+		"canonicalusername": true, "canonical_username": true, "canonical_user_name": true,
+		"sessionuser": true, "wantaccount": true, "login": true, "user": true,
+		"keyaccount": true, "playsas": true, "spotifyuser": true, "spotifyusername": true,
+		"spotify_user": true, "spotifyaccount": true, "deezeruser": true, "deezeraccount": true,
+		"accountname": true, "account_name": true,
+	}
+)
+
+// impersonalAccountValues are the values an account key carries when it names
+// nobody: empty and boolean values, the shape and origin words STR logs in
+// place of an account (boxsources.AccountShape, usservices.go), and the
+// placeholders for "no account". Lower-case.
+var impersonalAccountValues = map[string]bool{
+	"true": true, "false": true, "null": true, "(null)": true, "nil": true, "<nil>": true,
+	"none": true, "(none)": true, "unknown": true, "<unknown>": true, "-": true, "n/a": true,
+	"empty": true, "email": true, "digits": true, "text": true,
+	"registration": true, "sources": true, "carried-over": true,
+}
+
+// socketLabelRegex is a physical input's own label as a speaker or soundbar
+// reports it for sourceAccount: AUX, AUX1, TV, CBL-Sat, HDMI_1 and their kin.
+// Case-sensitive on purpose: the labels are upper case (CBL-Sat aside), and a
+// legacy Spotify username is lower case, so the two can never be confused. An
+// unknown label is masked, which costs a little readability and nothing else.
+var socketLabelRegex = regexp.MustCompile(`^(?:AUX[0-9]?|TV|CBL-Sat|CBL-SAT|BD-DVD|GAME|HDMI(?:[_ -]?(?:[0-9]|ARC))?|SLOT[_ ]?[0-9]|OPTICAL|COAXIAL|ANALOG|PRODUCT|BLUETOOTH)$`)
+
+// otherTokenPrefixes are the pseudonyms the other passes write. A value that is
+// already one of them was masked by the pass that knows what it is (a media
+// server's UUID, a device id), so the account pass leaves it to that pass.
+var otherTokenPrefixes = []string{"NAME#", "UUID#", "DEV#", "MAC#", "HOST#", "SSID#", "SERIAL#", "MARGE#"}
+
+// isImpersonalAccountValue reports whether v, held under an account key, names
+// nobody and so stays readable.
+func isImpersonalAccountValue(v string) bool {
+	t := strings.TrimSpace(v)
+	if t == "" || t == ssidRedacted || t == "<REDACTED>" || t == "<user>" {
+		return true
+	}
+	lt := strings.ToLower(t)
+	if impersonalAccountValues[lt] || genericAccountNames[lt] {
+		return true
+	}
+	// Firmware placeholders for an unlinked slot (SpotifyConnectUserName).
+	if strings.HasSuffix(t, "UserName") {
+		return true
+	}
+	for _, p := range otherTokenPrefixes {
+		if strings.HasPrefix(t, p) {
+			return true
+		}
+	}
+	// A component's own partial mask (usservices.go maskForLog: "li***"). Two
+	// letters are what it was designed to show. Anything longer is hashed: with
+	// an '@' the domain is still there, and the Spotify engine's own mask
+	// ("31****...ui") keeps both ends of the id.
+	return partialMaskRegex.MatchString(t)
+}
+
+// partialMaskRegex is the two-letter partial mask STR's own components write.
+var partialMaskRegex = regexp.MustCompile(`^[^*@\s]{0,2}\*{3}$`)
+
+// IsAccountKey reports whether a structured field named key holds an account
+// identity (either family).
+func IsAccountKey(key string) bool {
+	k := strings.ToLower(key)
+	return labelAccountKeys[k] || identityAccountKeys[k]
+}
+
+// AccountValueIsPersonal reports whether v, held under key, names a person.
+//
+// An account key decides by the KEY: everything is personal except a closed
+// list of impersonal values, and for the label family a socket label. Any
+// other key falls back to the value-shape judgement, the second net.
+func AccountValueIsPersonal(key, v string) bool {
+	k := strings.ToLower(key)
+	switch {
+	case identityAccountKeys[k]:
+		return !isImpersonalAccountValue(v)
+	case labelAccountKeys[k]:
+		return !isImpersonalAccountValue(v) && !socketLabelRegex.MatchString(strings.TrimSpace(v))
+	}
+	return LooksLikeAccountIdentity(v)
+}
+
+// keyIsProse reports whether a key match from accountLogKeyRegex is a word in a
+// sentence ("no account: the speaker refused") rather than an attribute
+// (account=x, "account":"x", Account:x from a %+v struct): a colon followed by
+// whitespace, with neither the key nor the value quoted.
+func keyIsProse(keyMatch string) bool {
+	if strings.HasPrefix(keyMatch, `"`) || strings.HasSuffix(keyMatch, `"`) || strings.Contains(keyMatch, "=") {
+		return false
+	}
+	i := strings.LastIndex(keyMatch, ":")
+	return i >= 0 && i < len(keyMatch)-1
+}
 
 // firmwareReturnedAccountRegex catches an account identity in the shape the
 // speaker FIRMWARE logs it, which is neither an attribute nor a URI: its
@@ -440,6 +569,10 @@ func scrubFirmwareReturnedAccounts(s string) string {
 // begins. Values may contain spaces, so whitespace alone cannot end one.
 var attrBoundary = regexp.MustCompile(`\s+[A-Za-z][A-Za-z0-9_]*\s*[:=]`)
 
+// bareJSONKeyRegex is a key match that is a quoted JSON field name with no
+// opening quote after it, i.e. a field whose value is not a string.
+var bareJSONKeyRegex = regexp.MustCompile(`^"[A-Za-z_]+"\s*:\s*$`)
+
 // maskAttrValues masks the value of every attribute whose key matches keyRe,
 // and is the reason this is not one regular expression any more.
 //
@@ -458,7 +591,17 @@ var attrBoundary = regexp.MustCompile(`\s+[A-Za-z][A-Za-z0-9_]*\s*[:=]`)
 //
 // Finding the keys first and reading each value up to the next boundary removes
 // the question. Nothing is consumed that was not masked.
-func maskAttrValues(s string, keyRe *regexp.Regexp, mask func(string) string) string {
+//
+// mask gets the key as matched (with its quotes and separator) as well as the
+// value, because whether the key was written as an attribute or as prose
+// decides how the value is judged.
+//
+// A quoted JSON key whose value is NOT a string ("account":12345) is a bare
+// literal: it ends at the next , } ] or whitespace, and a masked one is written
+// back as a quoted string, so the document stays valid JSON: a scrub over
+// encoded JSON must never cost the document its syntax. Objects, arrays,
+// booleans and null are handed back as they are.
+func maskAttrValues(s string, keyRe *regexp.Regexp, mask func(key, val string) string) string {
 	locs := keyRe.FindAllStringIndex(s, -1)
 	if len(locs) == 0 {
 		return s
@@ -471,8 +614,25 @@ func maskAttrValues(s string, keyRe *regexp.Regexp, mask func(string) string) st
 		if loc[0] < prev {
 			continue
 		}
+		key := s[loc[0]:loc[1]]
 		b.WriteString(s[prev:loc[1]])
 		rest := s[loc[1]:]
+		if bareJSONKeyRegex.MatchString(key) {
+			end := len(rest)
+			if i := strings.IndexAny(rest, ",}] \t\r\n"); i >= 0 {
+				end = i
+			}
+			val := rest[:end]
+			out := val
+			if val != "" && !strings.ContainsAny(val[:1], `{["\`) {
+				if m := mask(key, val); m != val {
+					out = `"` + m + `"`
+				}
+			}
+			b.WriteString(out)
+			prev = loc[1] + end
+			continue
+		}
 		end := len(rest)
 		if i := strings.IndexAny(rest, "\"\n"); i >= 0 && i < end {
 			end = i
@@ -486,7 +646,13 @@ func maskAttrValues(s string, keyRe *regexp.Regexp, mask func(string) string) st
 		if end < len(rest) && rest[end] == '"' {
 			val = strings.TrimRight(val, `\`)
 		}
-		b.WriteString(mask(val))
+		// An unquoted value inside a %+v struct or a bracketed list ends
+		// before the closing brackets: {Slot:2 Account:x} masked "x}" and
+		// took the struct's brace with it.
+		if !strings.HasSuffix(key, `"`) {
+			val = strings.TrimRight(val, "})],;")
+		}
+		b.WriteString(mask(key, val))
 		b.WriteString(rest[len(val):end])
 		prev = loc[1] + end
 	}
@@ -633,6 +799,12 @@ var allDigitsRegex = regexp.MustCompile(`^[0-9]+$`)
 // written as an attribute and nothing structured ever sees it: that is hole 4 of
 // #971, 7 of 72 bundles. One predicate, two callers, for the same reason the
 // rest of this package exists.
+//
+// Since #2451 it is the SECOND net. A value under a known account key is
+// masked by the key (AccountValueIsPersonal), because a legacy Spotify
+// username is a short lower-case handle this predicate cannot tell from a
+// socket label. It still decides where no key says what a value is: prose,
+// display names, keys nobody listed.
 func LooksLikeAccountIdentity(v string) bool {
 	v = strings.TrimSpace(v)
 	if v == "" || strings.HasSuffix(v, "UserName") {
@@ -701,13 +873,22 @@ func scrubAccounts(s string) string {
 		}
 		return "ACCT#" + hashShort(strings.ToLower(m))
 	})
-	s = maskAttrValues(s, accountLogKeyRegex, func(v string) string {
-		if !LooksLikeAccountIdentity(v) {
+	s = maskAttrValues(s, accountLogKeyRegex, func(key, v string) string {
+		personal := AccountValueIsPersonal("account", v)
+		if keyIsProse(key) {
+			personal = LooksLikeAccountIdentity(v)
+		}
+		if !personal {
 			return v
 		}
 		return maskAccountValue(v)
 	})
-	s = maskAttrValues(s, userNameLogKeyRegex, maskAccountValue)
+	s = maskAttrValues(s, userNameLogKeyRegex, func(_, v string) string {
+		if !AccountValueIsPersonal("user", v) {
+			return v
+		}
+		return maskAccountValue(v)
+	})
 	s = scrubFirmwareReturnedAccounts(s)
 	s = firmwareLoginPasswordRegex.ReplaceAllString(s, "${1}<secret-redacted>")
 	s = boseHostnameRegex.ReplaceAllStringFunc(s, func(m string) string {
@@ -989,16 +1170,43 @@ func looksLikeSpeaker(m map[string]any) bool {
 	return false
 }
 
+// ObjectNamesAccount reports whether a decoded JSON object describes a linked
+// account: one of its account fields holds a personal value, or it says
+// hasAccount. Its displayName is then the account's nickname, which belongs to
+// the same person and no pattern recognises on its own ("DeezerUser").
+func ObjectNamesAccount(m map[string]any) bool {
+	for k, v := range m {
+		if !IsAccountKey(k) {
+			continue
+		}
+		if s, ok := v.(string); ok && AccountValueIsPersonal(k, s) {
+			return true
+		}
+	}
+	switch h := m["hasAccount"].(type) {
+	case bool:
+		return h
+	case string:
+		return strings.EqualFold(h, "true")
+	}
+	return false
+}
+
 // DebugState anonymises a speaker's /api/debug/state in place of the flat
 // text scrub, which cannot see a secret that sits as a bare value under a
 // key. Nested maps and slices are walked; numbers and booleans are left
-// alone.
+// alone, except a number under an account key, which is an account id.
+//
+// An account field is masked by its KEY (AccountValueIsPersonal), the same
+// rule the text pass applies to account=..., and with the same token, so a
+// log line and a JSON field naming one account agree within a bundle.
 func DebugState(in map[string]any) map[string]any {
 	if in == nil {
 		return nil
 	}
 	out := make(map[string]any, len(in))
 	speaker := looksLikeSpeaker(in)
+	namesAccount := ObjectNamesAccount(in)
 	for k, v := range in {
 		if str, ok := v.(string); ok && str != "" {
 			switch {
@@ -1008,7 +1216,17 @@ func DebugState(in map[string]any) map[string]any {
 			case speaker && speakerNameKeys[k]:
 				out[k] = "NAME#" + hashShort(str)
 				continue
+			case IsAccountKey(k) && AccountValueIsPersonal(k, str):
+				out[k] = maskAccountValue(str)
+				continue
+			case namesAccount && strings.EqualFold(k, "displayName"):
+				out[k] = maskAccountValue(str)
+				continue
 			}
+		}
+		if f, ok := v.(float64); ok && IsAccountKey(k) {
+			out[k] = maskAccountValue(strconv.FormatFloat(f, 'f', -1, 64))
+			continue
 		}
 		out[k] = anonymizeAny(v)
 	}
