@@ -239,6 +239,13 @@ type Manager struct {
 	// has already asked /v1/me for, on an engine that reports the plan itself,
 	// so a name Spotify does not send is not asked for every five minutes.
 	productNameAsked string
+	// nameRetryAt is when the plan check asks /v1/me for the display name
+	// once more after a try that got no answer (a 429, an error, Spotify's
+	// quiet window); zero when nothing is due. nameRetries counts the retries
+	// this engine process has scheduled, bounded by nameRetryBackoff
+	// (accountnameretry.go).
+	nameRetryAt time.Time
+	nameRetries int
 	// engineFeatures is the optional API behaviour the running engine build
 	// reports on GET / (enginefeatures.go); nil until read for this process.
 	// engineFeaturesGen counts engine starts, so a read that began under an
