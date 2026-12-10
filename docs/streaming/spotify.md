@@ -175,9 +175,26 @@ stored as before. The apps say what helps (connect once to the speaker's
 `preset.spotifyKeyNoLogin`, `preset.spotifyKeyNoPlayableAccount`, the phone
 page's `spKeyNoLogin`, `spKeyNoPlay`). A `PUT` without `?save=live` (restore,
 copy between speakers, move, rename) is never judged: the key keeps working
-the moment its account plays again. The app's notices after a stored save
-(`needs-login`, `needs-premium`, `views/music/save.js`) stay for older agents,
-which store such a key and only warn afterwards.
+the moment its account plays again.
+
+`/spotify/info` says `"keySaveGate": true` on an agent with this gate. The
+desktop app then trusts a save that went through and adds no warning of its
+own after it (only the once-per-run hint when the plan could not be read,
+which the gate lets through). An older agent stores such a key, and the app
+judges the stored key as the badge does (`keySaveNotice`,
+`spotifykeyblock.js`): no login at all is `needs-login`; a key the badge
+marks is the gate's own wording (`no-login`, `cannot-play`); the logged-in
+account's `premiumRequired` counts only when that account is the key's (or the
+key has none) and the speaker does not list it with a fallback
+(`needs-premium`). Before this, "needs Premium" read only the account logged
+in now and showed for a key another household account plays.
+
+A notice in a key's line (UI 2.0 key tiles, `ui2radio.js keyReport`) and in
+the key editor's outcome line answers one action: a done leaves after 6 s, a
+warning or an error after 20 s (`KEY_NOTE_FADE_MS`, as on the phone page),
+and a tile's line also leaves as soon as the key's content or badge changes.
+The badge is what stays while it is true (#2434: a save notice was still on
+the key half an hour later).
 
 Both records (`refused.json` and `rejected-credential.json`) are wiped once
 per speaker by the first agent start with `ResetStaleRefusalsOnce`

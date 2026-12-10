@@ -99,3 +99,26 @@ func TestSpotifyNowPlayingCarriesThePlayModes(t *testing.T) {
 		}
 	}
 }
+
+// SpotifyNowPlaying carries what the key save and the key badge read from
+// /spotify/info: whether the agent judges a key before storing it (#2434), and
+// which refused accounts read Premium. Both were dropped by the decode before.
+func TestSpotifyNowPlayingCarriesTheKeySaveGate(t *testing.T) {
+	for body, want := range map[string]bool{
+		`{"keySaveGate":true,"blockedAccounts":[{"account":"a","kind":"refused","premium":true}]}`: true,
+		`{"blockedAccounts":[{"account":"a","kind":"refused","premium":true}]}`:                    false,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(body))
+		}))
+		np := newPlayModeTestApp().SpotifyNowPlaying("127.0.0.1", listenPort(t, srv))
+		srv.Close()
+		if np.KeySaveGate != want {
+			t.Errorf("%s: keySaveGate = %v, want %v", body, np.KeySaveGate, want)
+		}
+		if len(np.BlockedAccounts) != 1 || !np.BlockedAccounts[0].Premium {
+			t.Errorf("%s: blockedAccounts = %+v, want one with premium", body, np.BlockedAccounts)
+		}
+	}
+}

@@ -39,6 +39,7 @@ import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../../
 import { decodeProxyUrl, loadPresets } from './presets.js';
 import { refreshStatus } from './status.js';
 import { noteSpotifyInfo } from './keyblocks.js';
+import { KEY_SAVE_NOTICE_TEXT, blockInfoFromReply, keySaveNotice } from '../../spotifykeyblock.js';
 
 // keyWords names a key and its speaker for the report lines of the UI 2.0
 // preview ("key 3", "Kitchen"). A key of a stereo pair is named with the pair,
@@ -525,6 +526,11 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
   // the common one, #1314), and only np.product tells them apart. undefined =
   // the speaker was not readable, which stays silent like every other gate.
   let planKnown;
+  // Whether the agent judges the key itself before storing it (#2434), and
+  // what the speaker said about its blocked accounts: the facts the key's
+  // badge is drawn from (keySaveNotice).
+  let gate = false;
+  let info = null;
   let gateRead = 'unknown';
   try {
     const np = await SpotifyNowPlaying(box.host, box.port);
@@ -536,6 +542,8 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
       if (np.canRecall !== null && np.canRecall !== undefined) canRecall = !!np.canRecall;
       if (np.premiumRequired !== null && np.premiumRequired !== undefined) premiumRequired = !!np.premiumRequired;
       planKnown = !!np.product;
+      gate = np.keySaveGate === true;
+      info = blockInfoFromReply(np);
     }
   } catch { gateRead = 'no'; }
   if (!sameBoxIdentity(state.currentBox, box)) {
@@ -591,34 +599,27 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
           if (again.canRecall !== null && again.canRecall !== undefined) canRecall = !!again.canRecall;
           if (again.premiumRequired !== null && again.premiumRequired !== undefined) premiumRequired = !!again.premiumRequired;
           planKnown = !!again.product;
+          if (again.canRecall !== null && again.canRecall !== undefined) {
+            gate = again.keySaveGate === true;
+            info = blockInfoFromReply(again);
+          }
         }
       } catch {}
     }
-    // The speaker already knows this key will be refused when it is pressed:
-    // both recall paths gate on the same question, and only the SAVE side had
-    // no gate, so the app reported success for a key that cannot play (#976).
-    // Said after the save, not instead of it: an agent since #2434 refuses a
-    // key no account on the speaker could play before anything is written
-    // (the catch below); these notices stay for an older agent, which stores
-    // the key either way.
-    // Same order the speaker applies when the key is pressed (recallgate.go):
-    // picked-once first, then the plan. Both stay silent when the speaker could
-    // not be asked, because "cannot tell" must never become a warning.
-    let notice = 'none';
-    if (canRecall === false) {
-      notice = 'needs-login';
-      report.notice('preset.spotifyKeyNeedsLogin', 12000);
-    } else if (premiumRequired === true) {
-      notice = 'needs-premium';
-      report.notice('preset.spotifyKeyNeedsPremium', 12000);
-    } else if (canRecall === true && premiumRequired === false && planKnown === false && !spotifyPlanHintShown) {
-      spotifyPlanHintShown = true;
-      // The speaker answered but could not read the plan. Not a warning, a
-      // hint: the key may well be fine, but a free account would make it
-      // silent and nothing else would say so.
-      notice = 'plan-unknown';
-      report.notice('preset.spotifyKeyPlanUnknown', 10000);
-    }
+    // Whether the key just stored will play when it is pressed (#976). An
+    // agent since #2434 refuses a key no account on the speaker could play
+    // before anything is written (the catch below), so a key it stored plays
+    // and the app adds nothing. An older agent stores the key either way, and
+    // the app then judges the key as its badge does: by the key's account and
+    // the speaker's fallback, not by the account logged in now, which told a
+    // key another household account plays that it needed Premium.
+    // keySaveNotice (spotifykeyblock.js) decides; "cannot tell" stays silent.
+    // The plan hint is not a warning but a hint, once per app run: the key
+    // may well be fine, but a free account would make it silent and nothing
+    // else would say so.
+    const notice = keySaveNotice({ gate, canRecall, premiumRequired, planKnown, info, account: acct, uri: ctxUri, planHintShown: spotifyPlanHintShown });
+    if (notice === 'plan-unknown') spotifyPlanHintShown = true;
+    if (notice !== 'none') report.notice(KEY_SAVE_NOTICE_TEXT[notice], notice === 'plan-unknown' ? 10000 : 12000);
     // Which notice was shown, and what it was decided from. Without this a
     // report of "two different notices for one long press" cannot be read out
     // of a bundle at all (#976).
@@ -628,7 +629,7 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
       LogSpotifySaveGate(box.host, slot,
         canRecall === undefined ? 'unknown' : (canRecall ? 'yes' : 'no'),
         premiumRequired === undefined ? 'unknown' : (premiumRequired ? 'yes' : 'no'),
-        gateRead === 'yes' ? notice : notice + ' (speaker not readable)')?.catch(() => {});
+        (gateRead === 'yes' ? notice : notice + ' (speaker not readable)') + (gate ? ' (agent judged the key)' : ''))?.catch(() => {});
     } catch {}
     await loadPresets();
     return true;

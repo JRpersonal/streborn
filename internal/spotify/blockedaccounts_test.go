@@ -153,6 +153,27 @@ func TestSpotifyInfoCarriesBlockedAccounts(t *testing.T) {
 	}
 }
 
+// /spotify/info says the agent judges a Spotify key before storing it (#2434),
+// so the desktop app trusts a save that went through instead of guessing from
+// the account logged in now.
+func TestSpotifyInfoSaysKeySavesAreJudged(t *testing.T) {
+	m, _, cleanup := mockLibrespot(t)
+	defer cleanup()
+	noBackgroundRead(m)
+
+	w := httptest.NewRecorder()
+	m.ServeInfo(w, httptest.NewRequest("GET", "/spotify/info", nil))
+	var got struct {
+		KeySaveGate *bool `json:"keySaveGate"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("not JSON: %v (%s)", err, w.Body.String())
+	}
+	if got.KeySaveGate == nil || !*got.KeySaveGate {
+		t.Fatalf("keySaveGate = %v, want true", got.KeySaveGate)
+	}
+}
+
 // keysPlay says whether a key saved under a blocked account plays anyway, with
 // another account the speaker knows to work, so the desktop app's red badge on
 // a key (#2353) goes only on keys that stay silent.

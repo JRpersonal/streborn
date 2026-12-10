@@ -593,6 +593,14 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		// id itself never goes on screen. Absent when nothing is blocked, and
 		// on an agent older than this, which the apps read as "no badge".
 		BlockedAccounts []BlockedAccount `json:"blockedAccounts,omitempty"`
+		// KeySaveGate says this agent judges a Spotify key before it stores
+		// it: a live save of a key no account here could play is refused
+		// with 422 (internal/webui/spotifysavegate.go, #2434). The apps then
+		// trust a save that went through and drop their own after-save
+		// guesses, which read the account logged in now and not the one the
+		// key plays with (the fallback of keyaccount.go). Always true here;
+		// absent on an older agent, which the apps read as "no gate".
+		KeySaveGate bool `json:"keySaveGate"`
 		// GroupedRefusal is true when this speaker has just refused to be driven
 		// because it is a MEMBER of a multiroom group: the firmware answers
 		// SetAVTransportURI with 501 "Can't control member of group", nothing
@@ -648,6 +656,7 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		AccountRefused:     refused,
 		AccountRefusedName: refusedName,
 		BlockedAccounts:    m.blockedAccounts(refusedUser),
+		KeySaveGate:        true,
 		GroupedRefusal:     m.GroupedRefusal(),
 		Stereo:             m.StereoStatusNow(),
 	}
