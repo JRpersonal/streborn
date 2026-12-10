@@ -138,13 +138,15 @@ func (s *Server) applyStartVolume(reason string) {
 // That delay cost every power-on seconds at the old level: a Portable switched
 // on with a preset key played its station at its own 30 for about three
 // seconds before the start volume 5 came (live 2026-12-10: 0.9 s, 1.9 s and
-// 3.0 s at 30, 4.0 s at 5). Written at once instead, the firmware may still
-// put its own level back while the source comes up; the echo watch of the
-// muted wake for a new play (armEcho) sees that jump and sets the start level
-// again, at most twice. Any other change of the level within the window is a
-// person's and ends the watch, so a volume key pressed after the write is
-// never undone. One read a moment later covers a speaker that put its level
-// back without a volume frame (recheckStartVolume).
+// 3.0 s at 30, 4.0 s at 5). Written at once instead, the firmware still sets
+// levels of its own while the source comes up: the level it woke at, and on a
+// preset key the level stored with that preset (live 2026-12-10, start volume
+// 3 written 188 ms after the edge, then 30 from about two seconds after the
+// key until the speaker was switched off). So the write opens a settle window
+// (settleStartVolume) in which any level that is not STR's own and not a
+// change a person was seen making gets the start level again, at most three
+// times. A person's change STR can see (its volume API, a volume key the key
+// trace names) ends it at once; after the window, any change is a person's.
 func (s *Server) applyStartVolumeAtPowerOn(wokeAt time.Time, trigger string) {
 	vol, ok := s.startVolumeLevel()
 	if !ok || !s.claimStartVolume("power-on") {
@@ -164,13 +166,13 @@ func (s *Server) writeStartVolumeAtPowerOn(vol int, wokeAt time.Time, trigger st
 			"trigger", trigger)
 		return
 	}
-	s.newPlayLevel.armEcho(vol, firmware, s.newPlayRestoreTimes().echo)
+	times := s.startVolumeTimes()
+	window := max(s.newPlayRestoreTimes().echo, times.settleMax)
+	gen := s.newPlayLevel.armEcho(vol, firmware, window, times.settleMax)
 	s.logger.Info("start volume: set the speaker to its start level at the power-on", "vol", vol,
 		"speakerLevel", firmware, "sinceWakeMs", time.Since(wokeAt).Milliseconds(), "reason", "power-on",
 		"trigger", trigger)
-	if firmware > 0 && firmware != vol {
-		go s.recheckStartVolume()
-	}
+	go s.settleStartVolume(gen, vol)
 }
 
 // levelBeforeStartVolume is the level the speaker woke at: the one its own
@@ -277,21 +279,68 @@ func (s *Server) startVolumeWatchPlayState() (standby, busy bool) {
 	return np.IsStandby(), np.IsBusy()
 }
 
-// recheckStartVolume reads the level once, a moment after the power-on write,
-// and sets the start level again when the speaker put its own level back
-// without a volume frame saying so. It is the same decision a frame gets
-// (echoOf): a level a person set meanwhile ends the watch and is left alone.
-func (s *Server) recheckStartVolume() {
-	time.Sleep(s.startVolumeTimes().recheck)
-	ctx, cancel := quietWakeStepCtx()
-	v, err := s.ownVolume(ctx)
-	cancel()
+// settleStartVolume ends the settle window of the power-on write of vol (watch
+// generation gen) once the speaker has settled: settleMin after the write and
+// the speaker in PLAY_STATE for settlePlaying, at the latest settleMax after
+// the write. Until then the volume frames decide (NoteBoxVolumeLevel, echoOf).
+// At the end the level is read once and set again when the speaker moved it
+// without a frame saying so; then the window closes.
+func (s *Server) settleStartVolume(gen uint64, vol int) {
+	t := s.startVolumeTimes()
+	start := time.Now()
+	var playingSince time.Time
+	for {
+		if !s.newPlayLevel.echoActive(gen) {
+			return // a person's change, a standby or a newer restore ended it
+		}
+		now := time.Now()
+		if s.startVolumePlaying() {
+			if playingSince.IsZero() {
+				playingSince = now
+			}
+		} else {
+			playingSince = time.Time{}
+		}
+		el := now.Sub(start)
+		if el >= t.settleMax || (el >= t.settleMin && !playingSince.IsZero() && now.Sub(playingSince) >= t.settlePlaying) {
+			break
+		}
+		time.Sleep(t.settlePoll)
+	}
+	if s.ownVolumeFn != nil || s.boxHost != "" {
+		ctx, cancel := quietWakeStepCtx()
+		v, err := s.ownVolume(ctx)
+		cancel()
+		if err == nil {
+			if again, to := s.newPlayLevel.echoOf(v.Actual, s.ownVolumeWritePending(v.Actual)); again {
+				s.restoreOverEcho(v.Actual, to)
+			}
+		}
+	}
+	s.newPlayLevel.endEchoSettle(gen)
+	s.logger.Info("start volume: the speaker settled after the power-on, a level change is a person's from here",
+		"vol", vol, "afterMs", time.Since(start).Milliseconds())
+}
+
+// startVolumePlaying reports whether the speaker plays (PLAY_STATE, not
+// buffering), for the settle window. An unreadable speaker does not.
+func (s *Server) startVolumePlaying() bool {
+	if s.playStateDetailFn != nil {
+		standby, busy, buffering := s.playStateDetailFn()
+		return !standby && busy && !buffering
+	}
+	if s.playStateFn != nil {
+		standby, busy := s.playStateFn()
+		return !standby && busy
+	}
+	if s.boxHost == "" {
+		return false
+	}
+	np, err := s.readBoxNowWithin(2 * time.Second)
 	if err != nil {
-		return
+		return false
 	}
-	if echo, again := s.newPlayLevel.echoOf(v.Actual); echo {
-		s.restoreOverEcho(v.Actual, again)
-	}
+	return !np.IsStandby() && np.PlayStatus == "PLAY_STATE"
 }
 
 // startVolumeOnce is how long after one start level another is not applied:
@@ -311,22 +360,31 @@ func (s *Server) forgetStartVolumeOnStandby() {
 }
 
 // startVolumeTiming is how long the power-on watch waits for the speaker to
-// play, how often it looks, and when it reads the level once more after its
-// write. The tests install a faster copy on the Server instead of mutating
-// package state, so they can run in parallel.
+// play, how often it looks, and the settle window after its write
+// (settleStartVolume). The tests install a faster copy on the Server instead
+// of mutating package state, so they can run in parallel.
 type startVolumeTiming struct {
 	watchFor  time.Duration
 	watchPoll time.Duration
-	recheck   time.Duration
+	// The settle window: at least settleMin, until the speaker has played
+	// for settlePlaying, at most settleMax; looked at every settlePoll.
+	settleMin     time.Duration
+	settlePlaying time.Duration
+	settleMax     time.Duration
+	settlePoll    time.Duration
 }
 
 // productionStartVolumeTiming holds the real values; the tests shrink copies.
 // The poll is short because every look it saves is time at the old level; a
 // gabbo source edge makes the watch look at once anyway (kickStartVolumeWatch).
+// The preset key's own level came about two seconds after the key.
 var productionStartVolumeTiming = startVolumeTiming{
-	watchFor:  15 * time.Second,
-	watchPoll: 300 * time.Millisecond,
-	recheck:   2 * time.Second,
+	watchFor:      15 * time.Second,
+	watchPoll:     300 * time.Millisecond,
+	settleMin:     4 * time.Second,
+	settlePlaying: 1500 * time.Millisecond,
+	settleMax:     15 * time.Second,
+	settlePoll:    300 * time.Millisecond,
 }
 
 // startVolumeTimes is the power-on watch clock: the production values unless a

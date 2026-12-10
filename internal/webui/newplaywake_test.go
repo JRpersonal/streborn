@@ -389,3 +389,32 @@ func TestNewPlayWakeLeavesAPersonsLevelWithAStartVolume(t *testing.T) {
 		t.Fatalf("level %d, the person's 12 was overwritten", lvl)
 	}
 }
+
+// A muted wake's restore to the start volume (a preset picked in the app, a
+// folder key that switched the speaker on, #2425) can be followed by the level
+// stored with the preset, which is neither the level the speaker woke at nor
+// a person's: live on a Portable 2026-12-10, a preset's 30 replaced the start
+// volume for good. In the settle window it is undone too.
+func TestNewPlayWakeUndoesAPresetsOwnLevelAfterAStartVolumeRestore(t *testing.T) {
+	t.Parallel()
+	box := &fakeWakingBox{level: 50}
+	s := newWakingServer(t, box)
+	s.startVolumePath = filepath.Join(t.TempDir(), "start-volume")
+	if err := os.WriteFile(s.startVolumePath, []byte("25"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.newPlayRestoreT = &newPlayRestoreTiming{wait: 50 * time.Millisecond, poll: 5 * time.Millisecond,
+		echo: 2 * time.Second, settle: 2 * time.Second}
+	s.noteAwakeLevel(50)
+	playSent := s.ensureBoxReadyForNewPlay(context.Background(), nowPlayingSnapshot{Source: "STANDBY"}, radioTarget)
+	box.play(nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", ItemName: "Gold", Location: "new-loc", PlayStatus: "PLAY_STATE"})
+	playSent(true)
+	waitForLevel(t, box, 25)
+	s.NoteBoxVolumeLevel(25) // the frame of the restore
+	box.setLevel(30)         // the preset's own stored level
+	s.NoteBoxVolumeLevel(30)
+	waitForLevel(t, box, 25)
+	if got := countWrites(box, 25); got != 2 {
+		t.Fatalf("25 written %d times, want the restore and once more (writes %v)", got, box.levelWrites())
+	}
+}
