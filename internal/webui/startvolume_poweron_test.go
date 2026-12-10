@@ -210,6 +210,98 @@ func TestStartVolumeAtPowerOnLeavesOwnWakesAlone(t *testing.T) {
 	}
 }
 
+// Live retest 2026-12-10, Portable: the box ws edge STANDBY -> station came
+// 1.3 s before the syslog power event and 2.1 s before the write, which only
+// the later power-on report started. The edge alone writes it now, and the
+// later report does not write it again.
+func TestStartVolumeWrittenOnTheBoxWsEdgeAlone(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenServer(t, true)
+	s.NoteBoxVolumeLevel(30) // the level the speaker last reported
+	start := time.Now()
+	s.NoteBoxSourceChanged("STANDBY", "LOCAL_INTERNET_RADIO")
+	waitWrites(t, b, []int{5}, time.Second)
+	// Nothing on this path waits or reads the speaker (checked below); the
+	// bound only leaves room for a loaded test machine.
+	if took := time.Since(start); took > 300*time.Millisecond {
+		t.Fatalf("start volume written %v after the box ws edge, want at once", took)
+	}
+	if _, looks, reads := b.snapshot(); looks != 0 || reads != 0 {
+		t.Fatalf("the edge write read the speaker first (play state %d, level %d), want it straight away", looks, reads)
+	}
+	// The power-on report of the same wake, from gabbo or the syslog.
+	s.RunDeferredResume()
+	s.startVolumeMu.Lock()
+	watching := s.startVolumeWatching
+	s.startVolumeMu.Unlock()
+	if watching {
+		t.Fatal("the power-on report started a watch for a start level already set")
+	}
+	if w, _, _ := b.snapshot(); !slices.Equal(w, []int{5}) {
+		t.Fatalf("level writes %v, want the start level once", w)
+	}
+	// The echo watch is armed from the level the frame reported.
+	s.NoteBoxVolumeLevel(5)
+	_ = b.set(30)
+	s.NoteBoxVolumeLevel(30)
+	waitWrites(t, b, []int{5, 30, 5}, time.Second)
+}
+
+// The same edge onto STR's own source can be a sleeping speaker answering
+// STR's transport commands (phantomwake.go), and Bluetooth may stay silent:
+// those are left to the power-on watch, which asks the speaker first.
+func TestStartVolumeBoxWsEdgeLeavesUncertainSourcesToTheWatch(t *testing.T) {
+	t.Parallel()
+	for _, src := range []string{"UPNP", "BLUETOOTH", "INVALID_SOURCE"} {
+		s, b := keyWokenServer(t, false)
+		s.NoteBoxSourceChanged("STANDBY", src)
+		if s.startVolumeClaimed() {
+			t.Fatalf("%s: the edge took the start level", src)
+		}
+		if w, _, _ := b.snapshot(); len(w) != 0 {
+			t.Fatalf("%s: level writes %v on the edge, want none", src, w)
+		}
+	}
+}
+
+// The wakes that set their own level keep the box ws edge away too.
+func TestStartVolumeBoxWsEdgeLeavesOwnWakesAlone(t *testing.T) {
+	t.Parallel()
+	for name, mark := range map[string]func(s *Server){
+		"new play": func(s *Server) { s.newPlayLevel.arm() },
+		"group":    func(s *Server) { s.groupWake.noteEpisode(time.Minute) },
+		"alarm": func(s *Server) {
+			s.ring.mu.Lock()
+			s.ring.active, s.ring.since = true, time.Now()
+			s.ring.mu.Unlock()
+		},
+	} {
+		s, b := keyWokenServer(t, true)
+		mark(s)
+		s.NoteBoxSourceChanged("STANDBY", "LOCAL_INTERNET_RADIO")
+		if s.startVolumeClaimed() {
+			t.Fatalf("%s: the edge took the start level", name)
+		}
+		if w, _, _ := b.snapshot(); len(w) != 0 {
+			t.Fatalf("%s: level writes %v, want none", name, w)
+		}
+	}
+}
+
+// Off, on, off and on again: each power-on gets its start level on its edge.
+func TestStartVolumeBoxWsEdgeOncePerPowerOn(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenServer(t, true)
+	s.NoteBoxSourceChanged("STANDBY", "LOCAL_INTERNET_RADIO")
+	waitWrites(t, b, []int{5}, time.Second)
+	s.NoteBoxSourceChanged("LOCAL_INTERNET_RADIO", "TUNEIN")  // a source change while on
+	s.NoteBoxSourceChanged("STANDBY", "LOCAL_INTERNET_RADIO") // a repeated frame of the same wake
+	s.NoteBoxSourceChanged("LOCAL_INTERNET_RADIO", "STANDBY")
+	_ = b.set(30)
+	s.NoteBoxSourceChanged("STANDBY", "LOCAL_INTERNET_RADIO")
+	waitWrites(t, b, []int{5, 30, 5}, time.Second)
+}
+
 // An alarm that rang long ago is no reason to skip a later power-on.
 func TestStartVolumeAtPowerOnAfterAnOldAlarm(t *testing.T) {
 	t.Parallel()

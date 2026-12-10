@@ -130,8 +130,10 @@ func (s *Server) applyStartVolume(reason string) {
 	}()
 }
 
-// applyStartVolumeAtPowerOn sets the start level the moment the power-on watch
-// sees the speaker play, without the settle delay of applyStartVolume.
+// applyStartVolumeAtPowerOn sets the start level the moment the speaker is
+// known to play after a power-on, without the settle delay of
+// applyStartVolume. trigger names what noticed it: the box ws edge
+// (startVolumeOnWakeEdge) or the power-on watch.
 //
 // That delay cost every power-on seconds at the old level: a Portable switched
 // on with a preset key played its station at its own 30 for about three
@@ -143,32 +145,136 @@ func (s *Server) applyStartVolume(reason string) {
 // person's and ends the watch, so a volume key pressed after the write is
 // never undone. One read a moment later covers a speaker that put its level
 // back without a volume frame (recheckStartVolume).
-func (s *Server) applyStartVolumeAtPowerOn(wokeAt time.Time) {
+func (s *Server) applyStartVolumeAtPowerOn(wokeAt time.Time, trigger string) {
 	vol, ok := s.startVolumeLevel()
 	if !ok || !s.claimStartVolume("power-on") {
 		return
 	}
-	// The level the speaker woke at: the one its own restore would put back.
-	firmware := 0
-	if s.ownVolumeFn != nil || s.boxHost != "" {
-		readCtx, readCancel := quietWakeStepCtx()
-		if v, err := s.ownVolume(readCtx); err == nil {
-			firmware = v.Actual
-		}
-		readCancel()
-	}
+	s.writeStartVolumeAtPowerOn(vol, wokeAt, trigger)
+}
+
+// writeStartVolumeAtPowerOn is the write of applyStartVolumeAtPowerOn, for a
+// caller that has claimed this power-on's start level already.
+func (s *Server) writeStartVolumeAtPowerOn(vol int, wokeAt time.Time, trigger string) {
+	firmware := s.levelBeforeStartVolume()
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
 	if err := s.writeStartVolume(ctx, vol); err != nil {
-		s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "reason", "power-on")
+		s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "reason", "power-on",
+			"trigger", trigger)
 		return
 	}
 	s.newPlayLevel.armEcho(vol, firmware, s.newPlayRestoreTimes().echo)
 	s.logger.Info("start volume: set the speaker to its start level at the power-on", "vol", vol,
-		"speakerLevel", firmware, "sinceWakeMs", time.Since(wokeAt).Milliseconds(), "reason", "power-on")
+		"speakerLevel", firmware, "sinceWakeMs", time.Since(wokeAt).Milliseconds(), "reason", "power-on",
+		"trigger", trigger)
 	if firmware > 0 && firmware != vol {
 		go s.recheckStartVolume()
 	}
+}
+
+// levelBeforeStartVolume is the level the speaker woke at: the one its own
+// restore would put back over the start level. The newest level a volume frame
+// reported comes first, because it costs nothing, while a speaker still coming
+// up can take a while to answer a read. A read is the fallback when no frame
+// has said.
+func (s *Server) levelBeforeStartVolume() int {
+	s.boxMute.mu.Lock()
+	known, level := s.boxMute.levelKnown, s.boxMute.level
+	s.boxMute.mu.Unlock()
+	if known && level > 0 {
+		return level
+	}
+	if s.ownVolumeFn == nil && s.boxHost == "" {
+		return 0
+	}
+	ctx, cancel := quietWakeStepCtx()
+	defer cancel()
+	if v, err := s.ownVolume(ctx); err == nil {
+		return v.Actual
+	}
+	return 0
+}
+
+// startVolumeClaimed reports whether this power-on's start level was taken
+// already (claimStartVolume).
+func (s *Server) startVolumeClaimed() bool {
+	at := s.startVolumeSetAt()
+	return !at.IsZero() && time.Since(at) < startVolumeOnce
+}
+
+// startVolumeOnWakeEdge is the box ws edge out of standby
+// (NoteBoxSourceChanged), the first sign of a power-on. On the Portable it
+// came 1.3 s before the firmware's own power event in the syslog, with the
+// preset key's station already playing, and the power-on watch that only the
+// later report started wrote the start level 2.1 s after this edge (live
+// retest 2026-12-10: edge 26.565, standby exit 27.004, syslog wake 27.839,
+// write 28.657). For a source the firmware brings back playing by itself, the
+// start level is written right here, and the later power-on report finds this
+// power-on's start level taken (applyStartVolumeAfterPowerOn).
+//
+// Any other source is left to the power-on watch, which asks the speaker
+// first: STR's own UPNP, which a sleeping speaker can report while answering
+// STR's transport commands (phantomwake.go), and Bluetooth or AUX, which may
+// stay silent. The edge then only makes a running watch look at once.
+//
+// Called on the gabbo read loop: the write runs in its own goroutine.
+func (s *Server) startVolumeOnWakeEdge(to string) {
+	now := time.Now()
+	s.startVolumeMu.Lock()
+	s.startVolumeEdgeAt = now
+	s.startVolumeMu.Unlock()
+	if _, ok := s.startVolume(); !ok {
+		return
+	}
+	if !startVolumeEdgePlays(to) {
+		return
+	}
+	if why := s.ownWakeForPlay(); why != "" {
+		s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
+		return
+	}
+	vol, ok := s.startVolumeLevel()
+	if !ok || !s.claimStartVolume("power-on") {
+		return
+	}
+	go s.writeStartVolumeAtPowerOn(vol, now, "box ws edge")
+}
+
+// startVolumeEdgePlays reports whether a speaker that left standby for source
+// plays by itself: the firmware's own resume, a preset key's station.
+func startVolumeEdgePlays(source string) bool {
+	switch source {
+	case "", "STANDBY", "INVALID_SOURCE", "UPNP", "BLUETOOTH", "AUX", "PRODUCT", "NOTIFICATION":
+		return false
+	}
+	return true
+}
+
+// startVolumeWokeAt is when the speaker left standby for a power-on whose
+// watch starts now: the box ws edge when it came moments before, else now.
+func (s *Server) startVolumeWokeAt(now time.Time, within time.Duration) time.Time {
+	s.startVolumeMu.Lock()
+	edge := s.startVolumeEdgeAt
+	s.startVolumeMu.Unlock()
+	if !edge.IsZero() && !edge.After(now) && now.Sub(edge) < within {
+		return edge
+	}
+	return now
+}
+
+// startVolumeWatchPlayState is boxPlayState for the power-on watch: one read
+// and no retry wait, because the watch looks again anyway and every wait is
+// time at the old level. An unreadable speaker counts as not playing yet.
+func (s *Server) startVolumeWatchPlayState() (standby, busy bool) {
+	if s.playStateDetailFn != nil || s.playStateFn != nil || s.boxHost == "" {
+		return s.boxPlayState()
+	}
+	np, err := s.readBoxNowWithin(2 * time.Second)
+	if err != nil {
+		return true, false
+	}
+	return np.IsStandby(), np.IsBusy()
 }
 
 // recheckStartVolume reads the level once, a moment after the power-on write,
@@ -286,6 +392,11 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 	if _, ok := s.startVolume(); !ok {
 		return
 	}
+	if s.startVolumeClaimed() {
+		// The box ws edge of this power-on set it already.
+		s.logger.Info("start volume: already set for this power-on, the power-on report leaves it")
+		return
+	}
 	if why := s.ownWakeForPlay(); why != "" {
 		s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
 		return
@@ -295,13 +406,16 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 		s.logger.Debug("start volume: a power-on watch already runs")
 		return
 	}
-	wokeAt := time.Now()
+	times := s.startVolumeTimes()
+	wokeAt := s.startVolumeWokeAt(time.Now(), times.watchFor)
 	go func() {
 		defer s.endStartVolumeWatch()
-		times := s.startVolumeTimes()
-		deadline := wokeAt.Add(times.watchFor)
+		deadline := time.Now().Add(times.watchFor)
 		for {
-			standby, busy := s.boxPlayState()
+			if s.startVolumeClaimed() {
+				return // the box ws edge or STR's resume took it meanwhile
+			}
+			standby, busy := s.startVolumeWatchPlayState()
 			// Looked at after the play state, not before: a play started
 			// while the watch runs can still have taken the standby wake (the
 			// speaker answered STANDBY to it while already coming up), and
@@ -311,7 +425,7 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 				return
 			}
 			if busy && !standby {
-				s.applyStartVolumeAtPowerOn(wokeAt)
+				s.applyStartVolumeAtPowerOn(wokeAt, "power-on watch")
 				return
 			}
 			if !time.Now().Before(deadline) {
