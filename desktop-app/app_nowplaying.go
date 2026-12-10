@@ -263,6 +263,11 @@ type SpotifyNow struct {
 	// AccountNames on the Spotify page. nil on an older agent and when nothing
 	// is blocked: no badge then.
 	BlockedAccounts []SpotifyBlockedAccount `json:"blockedAccounts,omitempty"`
+	// KeySaveGate is true on an agent that refuses to store a Spotify key no
+	// account on the speaker could play (#2434). A save that went through on
+	// such an agent was judged there, so the app drops its own after-save
+	// notices. false on an older agent.
+	KeySaveGate bool `json:"keySaveGate"`
 	// CanRecall reports whether a Spotify preset key on this speaker could play
 	// at all (a live session or a stored credential). A POINTER on purpose: an
 	// agent older than this field sends nothing, and nil has to stay
@@ -288,6 +293,10 @@ type SpotifyBlockedAccount struct {
 	Account string `json:"account"`
 	Kind    string `json:"kind"`
 	Free    bool   `json:"free,omitempty"`
+	// Premium: a refused account whose stored plan reads Premium. The key
+	// badge's tooltip then adds that a Premium that ran out looks the same
+	// (spotifykeyblock.js); without the field here the decode dropped it.
+	Premium bool `json:"premium,omitempty"`
 	// KeysPlay: a key saved under the account plays anyway, with another
 	// account the speaker knows to work. The key cards leave the red badge
 	// off such a key (#2353).

@@ -1394,6 +1394,7 @@ export namespace main {
 	    account: string;
 	    kind: string;
 	    free?: boolean;
+	    premium?: boolean;
 	    keysPlay?: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -1405,6 +1406,7 @@ export namespace main {
 	        this.account = source["account"];
 	        this.kind = source["kind"];
 	        this.free = source["free"];
+	        this.premium = source["premium"];
 	        this.keysPlay = source["keysPlay"];
 	    }
 	}
@@ -1435,6 +1437,7 @@ export namespace main {
 	    accountRefused: boolean;
 	    accountRefusedName?: string;
 	    blockedAccounts?: SpotifyBlockedAccount[];
+	    keySaveGate: boolean;
 	    canRecall?: boolean;
 	    product: string;
 	    playModes?: SpotifyPlayModes;
@@ -1457,6 +1460,7 @@ export namespace main {
 	        this.accountRefused = source["accountRefused"];
 	        this.accountRefusedName = source["accountRefusedName"];
 	        this.blockedAccounts = this.convertValues(source["blockedAccounts"], SpotifyBlockedAccount);
+	        this.keySaveGate = source["keySaveGate"];
 	        this.canRecall = source["canRecall"];
 	        this.product = source["product"];
 	        this.playModes = this.convertValues(source["playModes"], SpotifyPlayModes);

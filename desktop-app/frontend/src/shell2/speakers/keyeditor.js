@@ -69,7 +69,7 @@ import {
   defaultWebhookBody, keyWebhookKind, keyWebhookSlots, normalizeWebhooks, sameKeyWebhook,
   webhookAction, webhookDraft, webhookDraftError, webhookKeyId, withKeyWebhook,
 } from './keywebhook.js';
-import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../feedback.js';
+import { KEY_NOTE_FADE_MS, keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../feedback.js';
 import { errorText } from './sectionmsg.js';
 import { tabIndexFor } from '../../tabrow.js';
 import { askKeyBlocks, keyBlockOn, keyBlocksSigOn, onKeyBlocksChange } from '../../views/music/keyblocks.js';
@@ -1100,6 +1100,22 @@ async function runSave(doSave) {
   ed.busy = false;
   ed.result = result;
   paint();
+  fadeResult(result, g);
+}
+
+// fadeResult takes a key save's outcome off the editor's line after
+// KEY_NOTE_FADE_MS, as the key tiles do (ui2radio.js): it answers one save,
+// and a Spotify notice that stayed read as a state of the key long after it
+// was true (discussion #2434). The key's badge in the list beside it is what
+// lasts. Not an outcome that offers the move: that one waits for the user's
+// choice. A newer outcome, another key or another speaker keeps its own line.
+function fadeResult(result, g) {
+  if (!result || result.move || result.tone === 'busy') return;
+  setTimeout(() => {
+    if (g !== gen || ed.result !== result || ed.busy) return;
+    ed.result = null;
+    paint();
+  }, KEY_NOTE_FADE_MS);
 }
 
 // confirmKey reads the speaker's keys back and says done only when the key

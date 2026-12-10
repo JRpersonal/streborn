@@ -111,9 +111,13 @@ test.describe('UI 2.0 key tiles', () => {
       await expect(line(page, 4)).toHaveText(en('ui2.radio.notConfirmed', { n: 4, speaker: LR.friendlyName }));
       await expect(line(page, 4)).toHaveClass(/is-warn/);
       await expect(page.locator('#toast')).not.toHaveClass(/show/);
-      // A warning stays until the next action on the key, unlike a done.
+      // A warning stays longer than a done, long enough to read it...
       await runFor(page, 7_000);
       await expect(line(page, 4)).toHaveText(en('ui2.radio.notConfirmed', { n: 4, speaker: LR.friendlyName }));
+      // ...and then goes: it answers one save and is no state of the key
+      // (discussion #2434, a save notice still on the key half an hour later).
+      await runFor(page, 14_000);
+      await expect(line(page, 4)).toHaveText('');
     });
   });
 

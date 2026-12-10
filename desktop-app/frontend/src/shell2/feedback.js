@@ -15,6 +15,13 @@
 
 import { t } from '../i18n/index.js';
 
+// KEY_NOTE_FADE_MS is how long a warning or an error about one key action
+// stays in a key's line (the Radio key tiles, ui2radio.js) and in the key
+// editor's outcome line (shell2/speakers/keyeditor.js): long enough to read
+// four lines, as on the phone page, and then gone. It answers one action;
+// what lasts about a key is its badge (discussion #2434).
+export const KEY_NOTE_FADE_MS = 20000;
+
 // startingVerdict is the line while a play is on its way to the speaker.
 export function startingVerdict(speaker) {
   return { kind: 'busy', text: t('ui2.radio.starting', { speaker }) };

@@ -113,6 +113,58 @@ export function keyBlock(preset, info) {
   return entry.premium ? { kind: 'refused', premium: true } : { kind: 'refused' };
 }
 
+// The notices a Spotify save adds after "saved" (keySaveNotice), and the
+// message each one shows.
+export const KEY_SAVE_NOTICE_TEXT = {
+  'needs-login': 'preset.spotifyKeyNeedsLogin',
+  'no-login': 'preset.spotifyKeyNoLogin',
+  'cannot-play': 'preset.spotifyKeyNoPlayableAccount',
+  'needs-premium': 'preset.spotifyKeyNeedsPremium',
+  'plan-unknown': 'preset.spotifyKeyPlanUnknown',
+};
+
+// keySaveNotice decides what a Spotify save says after the speaker STORED the
+// key: 'none', or one of KEY_SAVE_NOTICE_TEXT. Never a guess: a fact the
+// speaker could not give ("cannot tell") never becomes a warning.
+//
+// f holds what the save read from /spotify/info (the later read when the save
+// asked twice): canRecall, premiumRequired and planKnown (undefined when the
+// speaker did not say), gate (keySaveGate), info (blockInfoFromReply of that
+// reply), and the key as stored, account and uri. planHintShown is whether
+// the plan hint was already given in this app run.
+//
+//   - An agent with the save gate (#2434) has already judged the key with
+//     everything it knows (the key's account, the refusals, the plans, its
+//     own fallback) and refuses one that could not play before anything is
+//     written. A save that went through there plays, so the app adds no
+//     warning of its own; only the plan hint stays, since an unknown plan is
+//     the one thing the agent lets through.
+//   - An older agent stores every key. Then the app judges the key the way
+//     the badge does: no login at all (canRecall false), else the key's badge
+//     (keyBlock: its own account, or the logged-in one for a key without
+//     one, and the speaker's fallback through keysPlay). premiumRequired is
+//     the plan of the account logged in NOW, so it speaks for the key only
+//     when that is the key's account (or the key has none) and the speaker
+//     has not listed that account with a fallback: before this, a key that
+//     another household account plays was told it needed Premium.
+export function keySaveNotice(f) {
+  const planHint = f.canRecall === true && f.premiumRequired === false && f.planKnown === false && !f.planHintShown;
+  if (f.gate === true) return planHint ? 'plan-unknown' : 'none';
+  if (f.canRecall === false) return 'needs-login';
+  const account = String(f.account || '').trim();
+  const block = keyBlock({ type: 'spotify', account, uri: f.uri || '' }, f.info);
+  if (block) return block.kind === 'login' || block.kind === 'noAccount' ? 'no-login' : 'cannot-play';
+  if (f.premiumRequired === true) {
+    const active = String((f.info && f.info.account) || '').trim();
+    const plays = account || active;
+    const anotherAccount = !!account && !!active && account !== active;
+    const listed = !!plays && !!f.info && Array.isArray(f.info.blocked) && f.info.blocked.some((b) => b.account === plays);
+    if (!anotherAccount && !listed) return 'needs-premium';
+    return 'none';
+  }
+  return planHint ? 'plan-unknown' : 'none';
+}
+
 // keyBlockSignature is a short string of every badge on a key list, so a
 // fresh reply repaints the keys only when a badge comes or goes.
 export function keyBlockSignature(presets, info) {

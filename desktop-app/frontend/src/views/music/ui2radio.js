@@ -28,7 +28,7 @@ import { keyLabel, keyNum } from '../../presetrows.js';
 import { state } from '../../state.js';
 import { speakerUnitName } from '../../unitname.js';
 import { $, escapeHtml, friendlyErrorText, getBoxLabel } from '../../utils.js';
-import { playVerdict, startingVerdict, verdictFromPlayState } from '../../shell2/feedback.js';
+import { KEY_NOTE_FADE_MS, playVerdict, startingVerdict, verdictFromPlayState } from '../../shell2/feedback.js';
 import { folderKeyFromPresets, isFolderKeyRefusal, isLibraryFav, libraryFavCard } from '../../libraryfav.js';
 import { strBoxes } from '../../boxes.js';
 import { replayLibraryCard } from '../recent.js';
@@ -36,6 +36,7 @@ import { nowPlayingSig, waitForPlayState } from '../library.js';
 import { claimPlay, onPlayClaim, ownsPlay, playLine, playLineOutdated, playLinesToDrop } from '../../shell2/playclaim.js';
 import { closeKeyCopyReview, keyCopyReviewSource } from '../../shell2/keycopyreview.js';
 import { isFav, loadFavStore, moveFavoriteTo, toggleFav } from './favorites.js';
+import { keyBlockOn } from './keyblocks.js';
 import { isPandoraFav, pandoraRowFromFav } from '../../pandorafav.js';
 import { openPandoraPick, playPandoraRow } from './pandora.js';
 import { putStationOnKey, showSlotPicker } from './picker.js';
@@ -52,11 +53,18 @@ import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/sta
 // does on every status change, so an answer stays until it was read. A done
 // ("Key 4 on Kitchen saved") leaves after KEY_OK_FADE_MS: the key's own station
 // and logo already say it, and a done that stayed for good read as a notice
-// stuck on the key (discussion #2122). A warning or an error stays until the
-// next action on that key replaces it.
+// stuck on the key (discussion #2122). A warning or an error leaves after
+// KEY_NOTE_FADE_MS, long enough to read a four-line notice: it is the answer
+// to one action, not a state of the key. A warning that stayed for good was
+// still on the key half an hour after a Spotify save (discussion #2434), next
+// to the "Blocked" badge that does describe the key and stays while it is
+// true (spotifykeyblock.js). Any answer also leaves the moment the key's
+// content or its badge changes (keyContentSig): it was about what the key
+// held then. Only "saving" stays, until its verdict replaces it.
 const keyStatus = new Map();
 const keyStatusId = (host, slot) => `${host}|${slot}`;
 export const KEY_OK_FADE_MS = 6000;
+export { KEY_NOTE_FADE_MS };
 
 let built = false;
 // The list the rows were drawn from, for the delegated row handler.
@@ -404,20 +412,49 @@ export function restoreKeyFocus(mark) {
 
 // keyStatusLine gives a tile its status line (role=status), filled with what
 // that key of that speaker last reported. Each rebuilt tile gets a new line;
-// the words in it are the kept ones, so nothing is read out twice.
-function keyStatusLine(tile, box, slot) {
+// the words in it are the kept ones, so nothing is read out twice. Exported
+// for the checks.
+export function keyStatusLine(tile, box, slot) {
   let line = tile.querySelector('.ui2-key-status');
   if (!line) {
     line = document.createElement('p');
     line.setAttribute('role', 'status');
     tile.appendChild(line);
   }
-  const st = box ? keyStatus.get(keyStatusId(box.host, slot)) : null;
+  const id = box ? keyStatusId(box.host, slot) : '';
+  let st = box ? keyStatus.get(id) : null;
+  // An answer is about what the key held when it came: it takes the key's
+  // content and badge with it on its first draw, and leaves when they differ
+  // (a poll brought a new station, another app saved the key, a badge came or
+  // went). "Saving" waits for its verdict, which is drawn with the new key.
+  if (st && st.kind !== 'busy') {
+    const sig = keyContentSig(box.host, slot);
+    if (st.sig === undefined) st.sig = sig;
+    else if (st.sig !== sig) {
+      keyStatus.delete(id);
+      st = null;
+    }
+  }
   line.className = `ui2-key-status${st && st.kind ? ` is-${st.kind}` : ''}`;
   line.textContent = (st && st.text) || '';
   // The line stops after four lines (ui2radio.css); the whole of a longer
   // one is its tooltip.
   if (st && st.text) line.title = st.text; else line.removeAttribute('title');
+}
+
+// keyContentSig is what key slot of the chosen speaker (host) holds and
+// shows, as one string: STR's key (name, kind, stream, Spotify list and
+// account) or the speaker's own preset on it, and the key's badge. Not the
+// Playing / Buffering line or the logo: those change while the key stays the
+// same.
+export function keyContentSig(host, slot, presets = state.presets, boxPresets = state.boxPresets) {
+  const p = (presets || []).find((x) => x && x.slot === slot) || null;
+  if (p) {
+    const b = keyBlockOn(host, p);
+    return JSON.stringify(['str', p.type || '', p.name || '', p.stream_url || '', p.uri || '', p.account || '', b ? `${b.kind}${b.premium ? '+premium' : ''}` : '']);
+  }
+  const bp = (boxPresets || []).find((x) => x && x.slot === slot) || null;
+  return bp ? JSON.stringify(['box', bp.name || '', bp.source || '', bp.location || '']) : 'empty';
 }
 
 // keyReport is the report hook a key action takes in the preview: report(text,
@@ -439,14 +476,14 @@ export function keyReport(slot, box = state.currentBox) {
     const entry = text ? { kind, text } : null;
     if (entry) keyStatus.set(id, entry); else keyStatus.delete(id);
     paint();
-    // Only this done leaves: a newer answer on the key has replaced the entry
-    // and keeps its own time.
-    if (entry && kind === 'ok') {
+    // Only this answer leaves: a newer answer on the key has replaced the
+    // entry and keeps its own time. "Saving" has no time of its own.
+    if (entry && kind !== 'busy') {
       setTimeout(() => {
         if (keyStatus.get(id) !== entry) return;
         keyStatus.delete(id);
         paint();
-      }, KEY_OK_FADE_MS);
+      }, kind === 'ok' ? KEY_OK_FADE_MS : KEY_NOTE_FADE_MS);
     }
   };
 }
