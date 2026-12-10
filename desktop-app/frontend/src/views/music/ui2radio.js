@@ -42,7 +42,7 @@ import { putStationOnKey, showSlotPicker } from './picker.js';
 import { openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
 import { dropIndex, gapShift, gapTop, isReorderKey, keyHoldsStation, reorderTarget, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
 import { isKeyEditGesture, keyEditorSlot, openKeyEditor, syncKeyEditor } from './ui2keyedit.js';
-import { KEY_ACTIONS_BOX, TRANSFER_BTN, TRANSFER_ICON, UI2_RADIO_TRANSFER_BTN } from './keysmenu.js';
+import { KEY_ACTIONS_BOX, KEY_ACTIONS_MENU, TRANSFER_BTN, UI2_RADIO_TRANSFER_ITEM, radioTransferItemHTML } from './keysmenu.js';
 import './ui2radio.css';
 import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/state.js';
 
@@ -80,32 +80,36 @@ const on = () => !!state.ui2Shell;
 // when it lands.
 const speakerName = (box = state.currentBox) => speakerUnitName(box, () => syncUi2Keys());
 
-// ui2KeysHeadHTML is the head line over the keys: the heading "Keys",
-// Transfer (hidden until presets.js updatePresetTransferRow knows a speaker
-// to copy to; off by aria-disabled while a copy runs, like the classic
-// button) and the keys' description for a screen reader. The "More key
-// actions" menu joins it right after Transfer (placeRadioKeyActions).
+// ui2KeysHeadHTML is the head line over the keys: the heading "Keys" and the
+// keys' description for a screen reader. The "More key actions" menu
+// (Transfer, Print stickers) joins it before the description and so ends the
+// line (placeRadioKeyActions).
 export function ui2KeysHeadHTML() {
   return '<h2 class="ui2-keys-title" id="ui2KeysTitle"></h2>'
-    + `<button type="button" class="u-btn u-btn--secondary ui2-keys-transfer" id="${UI2_RADIO_TRANSFER_BTN}" title="" aria-disabled="true" hidden>${TRANSFER_ICON}<span class="preset-transfer-label">${escapeHtml(t('presets.transferBtn'))}</span></button>`
     + `<span class="visually-hidden" id="ui2KeysHint"><span>${escapeHtml(t('ui2.radio.keysHint'))}</span> <span>${escapeHtml(t('ui2.radio.keysEditHint'))}</span></span>`;
 }
 
-// placeRadioKeyActions moves the "More key actions" menu (#keyActions, Print
-// stickers; keysmenu.js) from the classic row under the keys to the end of
-// the keys' head line, right after Radio's Transfer. It is the one menu of
-// the page, moved and not copied: its ids, its keyboard handling
-// (wireKeyActionsMenu) and its out-of-date dot (stickers/dialog.js
-// syncStickerEntry) stay one, and the key editor no longer takes it (it shows
-// Print stickers as a button of its own). A call that finds it there moves
-// nothing, so a menu that has the keyboard keeps it.
+// placeRadioKeyActions moves the "More key actions" menu (#keyActions;
+// keysmenu.js) from the classic row under the keys to the end of the keys'
+// head line and puts Transfer into it as its first entry, before Print
+// stickers. It is the one menu of the page, moved and not copied: its ids,
+// its keyboard handling (wireKeyActionsMenu) and its out-of-date dot
+// (stickers/dialog.js syncStickerEntry) stay one, and the key editor does not
+// take it (it shows Transfer and Print stickers as buttons of their own).
+// Transfer is an entry here, not a button: one menu at the end of the line
+// keeps the page quiet, and the entry runs the same flow as Transfer on
+// Speakers > Keys and alarms (presets.js startTransfer, wired by
+// wirePresetTransferRow). A call that finds the menu there moves nothing, so
+// a menu that has the keyboard keeps it.
 export function placeRadioKeyActions() {
   const head = document.querySelector('#view-box .ui2-keys-head');
   const menu = $(KEY_ACTIONS_BOX);
-  const transfer = $(UI2_RADIO_TRANSFER_BTN);
-  if (!head || !menu || !transfer || transfer.parentNode !== head) return;
-  if (menu.parentNode === head && menu.previousElementSibling === transfer) return;
-  head.insertBefore(menu, transfer.nextSibling);
+  const list = $(KEY_ACTIONS_MENU);
+  if (!head || !menu || !list) return;
+  if (!$(UI2_RADIO_TRANSFER_ITEM)) list.insertAdjacentHTML('afterbegin', radioTransferItemHTML());
+  if (menu.parentNode === head) return;
+  const hint = $('ui2KeysHint');
+  head.insertBefore(menu, hint && hint.parentNode === head ? hint : null);
 }
 
 // ensureUi2Radio builds the preview's additions to the Radio view once the
@@ -140,15 +144,11 @@ export function ensureUi2Radio() {
   fillUi2RadioState();
 
   // One line over the keys: the heading, on a two-row speaker its Once |
-  // Twice tabs, and Transfer and the "More key actions" menu at its end, so
-  // the keys take two rows of tiles and one line. Transfer (copy these keys
-  // to other speakers) is a button of its own here because people did not
-  // find it in a menu on another page; it runs the same flow as Transfer on
-  // Speakers > Keys and alarms (presets.js startTransfer, wired by
-  // wirePresetTransferRow) and shows only when there is another speaker to
-  // copy to. The menu (Print stickers) is the classic row's own, moved here
+  // Twice tabs, and the "More key actions" menu at its end, so the keys take
+  // two rows of tiles and one line. The menu is the classic row's own, moved
+  // here with Transfer added as its first entry, before Print stickers
   // (placeRadioKeyActions); the rest of that row stays hidden (ui2radio.css),
-  // its Transfer goes to the key editor (shell2/speakers/keyeditor.js
+  // its Transfer button goes to the key editor (shell2/speakers/keyeditor.js
   // placeKeyActions, discussion #2350). How the keys work (what they are,
   // hold to save, right-click or Shift+Enter to change one) is onboarding: it
   // lives in Help and info (discussion #2272). The tiles keep it as their
@@ -162,8 +162,7 @@ export function ensureUi2Radio() {
   // the empty-row explainer stays between the line and the keys.
   const rowTabs = $('presetRowTabs');
   presets.parentNode.insertBefore(keys, rowTabs || presets);
-  const transfer = keys.querySelector(`#${UI2_RADIO_TRANSFER_BTN}`);
-  if (rowTabs) keys.insertBefore(rowTabs, transfer);
+  if (rowTabs) keys.insertBefore(rowTabs, keys.querySelector('#ui2KeysHint'));
   placeRadioKeyActions();
   presets.setAttribute('role', 'group');
   presets.setAttribute('aria-labelledby', 'ui2KeysTitle');

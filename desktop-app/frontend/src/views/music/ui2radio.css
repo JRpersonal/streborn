@@ -95,22 +95,14 @@ html.ui2 .ui2-keys-title {
 }
 /* The classic row under the keys is not on Radio in the preview: its Transfer
    sits by the keys on Speakers > Keys and alarms (shell2/speakers/keyeditor.js,
-   #2350) and its "More key actions" menu (Print stickers, keysmenu.js) at the
-   end of the keys' head line here (ui2radio.js placeRadioKeyActions), next to
-   Radio's own Transfer. The row stays out of sight also before either has
-   been moved. */
+   #2350) and its "More key actions" menu (keysmenu.js) at the end of the
+   keys' head line here, with Transfer and Print stickers as its entries
+   (ui2radio.js placeRadioKeyActions). The row stays out of sight also before
+   either has been moved. */
 html.ui2 #view-box .preset-copy-row { display: none; }
 html.ui2 .ui2-keys-head { align-items: center; }
-html.ui2 .ui2-keys-head .ui2-keys-transfer {
-  margin-inline-start: auto;
-  padding-inline: var(--u-space-3);
-}
-/* .u-btn's display would otherwise win over the hidden attribute: without
-   another speaker to copy to there is no Transfer on Radio, and the menu
-   alone ends the line. */
-html.ui2 .ui2-keys-head .ui2-keys-transfer[hidden] { display: none; }
-html.ui2 .ui2-keys-head .ui2-keys-transfer[hidden] + .key-actions { margin-inline-start: auto; }
-/* The menu button in the quiet button's look, as tall as Transfer; the yellow
+html.ui2 .ui2-keys-head .key-actions { margin-inline-start: auto; }
+/* The menu button in the quiet button's look, a full target tall; the yellow
    dot of out-of-date stickers on it (#keyActionsStaleDot), so it shows with
    the menu closed. Its list opens under it, aligned to its end edge: the
    button ends the line. */

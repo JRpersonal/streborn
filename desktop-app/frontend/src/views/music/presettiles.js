@@ -86,8 +86,8 @@ function wireKeyBlocks() {
 
 // syncKeyActions brings the Transfer buttons, the "More key actions" menu and
 // every Print stickers way in up to date and wires them on first sight. Every
-// draw of the keys calls it, after the UI 2.0 Radio head line (with its own
-// Transfer and the menu) is in place; so does the UI 2.0 key editor once it
+// draw of the keys calls it, after the UI 2.0 Radio head line (with the menu
+// and its Transfer entry) is in place; so does the UI 2.0 key editor once it
 // has moved Transfer next to its keys or drawn its own Print stickers button
 // (shell2/speakers/keyeditor.js, #2350).
 export function syncKeyActions() {
@@ -491,7 +491,7 @@ export function renderPresets() {
   noteKeysNamed(state.currentBox);
   syncUi2Keys();
   // The transfer row follows the selection; after syncUi2Keys, which builds
-  // Radio's own Transfer in the preview on its first call.
+  // Radio's Transfer menu entry in the preview on its first call.
   syncKeyActions();
   restoreKeyFocus(keyFocus);
   syncKeyBlockTip();
