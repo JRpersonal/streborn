@@ -2289,6 +2289,7 @@
   "spotify.blocked.titleLogin": "Wylogowane na tym głośniku:",
   "spotify.blocked.otherAccount": "Inne konto",
   "spotify.blocked.loginOld": "Starsze logowanie, odrzucone przez Spotify",
+  "spotify.blocked.premiumLapsed": "Wygasła subskrypcja Premium wygląda tak samo i wtedy konto znów potrzebuje Premium.",
   "spotify.qualityTitle": "Jakość strumieniowania",
   "spotify.qualityDesc": "Ustawiana dla każdego głośnika. Tryb automatyczny strumieniuje w 320 kbps ze Spotify Premium, a w pozostałych przypadkach w 160 kbps. Zmiana podczas odtwarzania zostanie zastosowana, gdy głośnik przestanie grać.",
   "spotify.qualityNoBoxes": "Nie znaleziono głośników STR.",

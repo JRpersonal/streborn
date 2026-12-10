@@ -2289,6 +2289,7 @@
   "spotify.blocked.titleLogin": "Déconnecté sur cette enceinte :",
   "spotify.blocked.otherAccount": "Un autre compte",
   "spotify.blocked.loginOld": "Une ancienne connexion, refusée par Spotify",
+  "spotify.blocked.premiumLapsed": "Un abonnement Premium expiré apparaît aussi ainsi, et le compte a alors de nouveau besoin de Premium.",
   "spotify.qualityTitle": "Qualité de streaming",
   "spotify.qualityDesc": "Réglable par enceinte. En mode automatique, le streaming se fait à 320 kbps avec Spotify Premium et à 160 kbps sinon. Un changement pendant la lecture est appliqué dès que l'enceinte s'arrête.",
   "spotify.qualityNoBoxes": "Aucune enceinte STR trouvée.",

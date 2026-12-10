@@ -24,7 +24,12 @@ import (
 //	               engine and it has not played here since (refused.json,
 //	               accountrefused.go). Free marks one whose plan the speaker
 //	               knows to be free or open: Premium is the cure for that one,
-//	               not Spotify support.
+//	               not Spotify support. Premium marks one whose stored plan
+//	               reads Premium. The speaker learns an account's plan only
+//	               when that account is logged in on it, so an account whose
+//	               Premium ran out while another one was logged in still
+//	               reads Premium; the apps then add that a lapsed Premium
+//	               looks the same.
 //	loginRejected  Spotify refused the account's saved login and the speaker
 //	               set it aside (credreject.go). One tap on the speaker's
 //	               (STR) entry in the Spotify app with that account logs it in
@@ -53,6 +58,10 @@ type BlockedAccount struct {
 	Account string `json:"account"`
 	Kind    string `json:"kind"`
 	Free    bool   `json:"free,omitempty"`
+	// Premium marks a refused account whose stored plan is Premium. That plan
+	// may be out of date (it is read only while the account is logged in),
+	// so the apps say a lapsed Premium shows up the same way.
+	Premium bool `json:"premium,omitempty"`
 	// KeysPlay is true when a key saved under this account plays anyway, with
 	// another account the speaker knows to work: the choice a recall makes
 	// now (chooseKeyAccount). It does not hold for a key with the account's
@@ -88,6 +97,7 @@ func (m *Manager) blockedAccounts(active string) []BlockedAccount {
 			Account: id,
 			Kind:    blockedRefused,
 			Free:    plan == keyAcctFree || plan == keyAcctOpen,
+			Premium: plan == keyAcctPremium,
 		})
 	}
 	m.mu.Unlock()

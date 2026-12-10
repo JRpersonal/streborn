@@ -39,6 +39,16 @@
 //
 // No answer from the speaker (an older agent without blockedAccounts, an
 // offline speaker, the info not fetched yet) is no badge: never a guess.
+//
+// A refused account whose stored plan reads Premium (premium) gets one more
+// sentence in the tooltip: the speaker learns an account's plan only while
+// that account is logged in on it, so a Premium that ran out while another
+// account was logged in still reads Premium, and looks exactly like Spotify's
+// block (#2318).
+//
+// The phone remote (internal/webui/assets/index.html) carries copies of
+// accountBoundURI, blockInfoFromReply and keyBlock for its own key marker;
+// spotifykeyblock.test.js runs them against these.
 
 import { escapeAttr, escapeHtml } from './utils.js';
 
@@ -67,14 +77,18 @@ export function blockInfoFromReply(np) {
     const id = String((b && b.account) || '').trim();
     const kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
     if (!id || !kind) continue;
-    blocked.push({ account: id, kind, free: kind === 'refused' && !!b.free, keysPlay: !!b.keysPlay });
+    const free = kind === 'refused' && !!b.free;
+    const entry = { account: id, kind, free, keysPlay: !!b.keysPlay };
+    if (kind === 'refused' && !free && b.premium) entry.premium = true;
+    blocked.push(entry);
   }
   return { account: String(np.account || '').trim(), blocked };
 }
 
 // keyBlock answers for one key: null when it plays (or nobody can tell), else
-// { kind: 'refused' | 'free' | 'login' }. info is blockInfoFromReply's answer
-// for the key's speaker.
+// { kind: 'refused' | 'free' | 'login' }, plus premium: true for a refused
+// account whose stored plan reads Premium. info is blockInfoFromReply's
+// answer for the key's speaker.
 export function keyBlock(preset, info) {
   if (!preset || preset.type !== 'spotify' || !info || !info.blocked || !info.blocked.length) return null;
   const own = String(preset.account || '').trim();
@@ -86,7 +100,8 @@ export function keyBlock(preset, info) {
   // without one already plays with the logged-in account and nothing else.
   if (own && entry.keysPlay && !accountBoundURI(preset.uri)) return null;
   if (entry.kind === 'login') return { kind: 'login' };
-  return { kind: entry.free ? 'free' : 'refused' };
+  if (entry.free) return { kind: 'free' };
+  return entry.premium ? { kind: 'refused', premium: true } : { kind: 'refused' };
 }
 
 // keyBlockSignature is a short string of every badge on a key list, so a
@@ -94,7 +109,7 @@ export function keyBlock(preset, info) {
 export function keyBlockSignature(presets, info) {
   return (presets || []).map((p) => {
     const b = p ? keyBlock(p, info) : null;
-    return b ? `${p.slot}:${b.kind}` : '';
+    return b ? `${p.slot}:${b.kind}${b.premium ? '+premium' : ''}` : '';
   }).filter(Boolean).join(',');
 }
 
@@ -114,6 +129,7 @@ export function keyBlockTip(block, t) {
       services: t('nav.spotify'),
       copy: t('spotify.refusedSupportCopy'),
     }));
+    if (block.premium) parts.push(t('spotify.blocked.premiumLapsed'));
   }
   parts.push(t('preset.spotifyBlocked.reassign'));
   return parts.join(' ');

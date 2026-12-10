@@ -186,6 +186,102 @@ describe('the tooltip and the badge', () => {
   });
 });
 
+// A refused account whose stored plan reads Premium may have lapsed to free
+// while another account was logged in: the speaker reads a plan only while
+// its account is logged in. The tooltip says a lapsed Premium looks the same
+// (#2318).
+describe('a refused account whose stored plan reads Premium', () => {
+  beforeEach(() => setLocale('en'));
+  const info = blockInfoFromReply(reply([
+    { account: ANNA, kind: 'refused', premium: true },
+    { account: BEN, kind: 'refused', free: true, premium: true },
+    { account: CARL, kind: 'loginRejected', premium: true },
+  ], ''));
+
+  it('carries the plan on a refused key only', () => {
+    expect(keyBlock(key(1, ANNA), info)).toEqual({ kind: 'refused', premium: true });
+    expect(keyBlock(key(2, BEN), info)).toEqual({ kind: 'free' });
+    expect(keyBlock(key(3, CARL), info)).toEqual({ kind: 'login' });
+    expect(keyBlockSignature([key(1, ANNA), key(2, BEN)], info)).toBe('1:refused+premium,2:free');
+  });
+
+  it('adds one sentence to the tooltip, after the support step', () => {
+    const tip = keyBlockTip({ kind: 'refused', premium: true }, t);
+    expect(tip).toContain('"Copy a message for Spotify" gives you a message to send. '
+      + 'A Premium subscription that has run out shows up like this too, and then the account needs Premium again. '
+      + 'You can also put something else on this key.');
+    expect(keyBlockTip({ kind: 'refused' }, t)).not.toContain('run out');
+    setLocale('de');
+    expect(keyBlockTip({ kind: 'refused', premium: true }, t)).toContain('Ein abgelaufenes Premium-Abo zeigt sich genauso, dann braucht das Konto wieder Premium.');
+    setLocale('en');
+  });
+
+  it('is one plain sentence in every bundle', () => {
+    for (const l of LANGS) {
+      const v = bundle(l)['spotify.blocked.premiumLapsed'];
+      expect(typeof v, l).toBe('string');
+      expect(v.trim(), l).not.toBe('');
+      expect(v, l).not.toMatch(/[–—]| - /);
+      expect(v, l).toContain('Premium');
+      if (l !== 'en') expect(v, l).not.toBe(bundle('en')['spotify.blocked.premiumLapsed']);
+    }
+    expect(bundle('de')['spotify.blocked.premiumLapsed']).not.toMatch(/\b(Sie|Ihr)\b/);
+  });
+});
+
+// The phone remote marks the same keys by the same rule (#2318). The speaker
+// serves that page without a bundler, so it carries copies of
+// accountBoundURI, blockInfoFromReply and keyBlock; these run the copies
+// against the originals, so one cannot change without the other.
+describe('phone remote copy of the key rule', () => {
+  const page = readFileSync(join(here, '..', '..', '..', 'internal', 'webui', 'assets', 'index.html'), 'utf8');
+  const extract = (name) => {
+    const start = page.indexOf(`function ${name}(`);
+    expect(start, `${name} missing from the phone page`).toBeGreaterThan(-1);
+    const end = page.indexOf('\n}', start);
+    return page.slice(start, end + 2);
+  };
+  const phone = new Function(`var SP_LIKED_SONGS = '37i9dQZF1F5p3rmiWPIYgZ';
+    ${extract('spAccountBoundURI')}
+    ${extract('spBlockInfoFromReply')}
+    ${extract('spKeyBlock')}
+    return { bound: spAccountBoundURI, info: spBlockInfoFromReply, block: spKeyBlock };`)();
+
+  const replies = [
+    null,
+    { account: ANNA, canRecall: true },
+    reply([]),
+    reply([{ account: ANNA, kind: 'refused' }, { account: BEN, kind: 'refused', free: true }, { account: CARL, kind: 'loginRejected' }], BEN),
+    reply([{ account: ANNA, kind: 'refused', keysPlay: true }, { account: BEN, kind: 'refused', keysPlay: true }], BEN),
+    reply([{ account: ANNA, kind: 'refused', premium: true }, { account: BEN, kind: 'refused', free: true, premium: true }], ''),
+    reply([{ account: ANNA, kind: 'refused' }, { account: BEN, kind: 'refused' }], ''),
+    reply([{ account: '', kind: 'refused' }, { account: ANNA, kind: 'new-kind' }, null], ANNA),
+  ];
+  const keys = [
+    null, key(1, ANNA), key(2, BEN), key(3, CARL), key(4, ''), key(5, 'someoneelse'),
+    key(6, ANNA, LIKED), key(7, ANNA, 'spotify:user:anna:collection'), key(8, BEN, 'https://open.spotify.com/collection/tracks'),
+    { slot: 9, type: 'radio', name: 'Radio', stream_url: 'http://example.com/x', account: ANNA },
+  ];
+
+  it('reads every reply like the app', () => {
+    for (const r of replies) expect(phone.info(r), JSON.stringify(r)).toEqual(blockInfoFromReply(r));
+  });
+
+  it('marks exactly the keys the app badges, with the same kind', () => {
+    for (const r of replies) {
+      for (const k of keys) {
+        expect(phone.block(k, phone.info(r)), `${JSON.stringify(k)} on ${JSON.stringify(r)}`).toEqual(keyBlock(k, blockInfoFromReply(r)));
+      }
+    }
+  });
+
+  it('knows the same account-bound lists', () => {
+    for (const u of [LIKED, LIST, 'spotify:collection', 'https://open.spotify.com/collection/tracks', '', null]) {
+      expect(phone.bound(u), String(u)).toBe(accountBoundURI(u));
+    }
+  });
+});
+
 describe('keyblocks: what each speaker said, and when it is asked', () => {
   const BOX = { host: '192.0.2.10', port: 8888 };
   beforeEach(() => resetKeyBlocks());

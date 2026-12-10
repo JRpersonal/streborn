@@ -2289,6 +2289,7 @@
   "spotify.blocked.titleLogin": "Sesión cerrada en este altavoz:",
   "spotify.blocked.otherAccount": "Otra cuenta",
   "spotify.blocked.loginOld": "Un inicio de sesión anterior, rechazado por Spotify",
+  "spotify.blocked.premiumLapsed": "Una suscripción Premium caducada también aparece así, y entonces la cuenta vuelve a necesitar Premium.",
   "spotify.qualityTitle": "Calidad de streaming",
   "spotify.qualityDesc": "Se ajusta por altavoz. En automático se transmite a 320 kbps con Spotify Premium y a 160 kbps en los demás casos. Un cambio durante la reproducción se aplica en cuanto el altavoz se detiene.",
   "spotify.qualityNoBoxes": "No se encontraron altavoces STR.",

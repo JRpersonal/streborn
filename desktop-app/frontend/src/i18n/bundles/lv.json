@@ -2289,6 +2289,7 @@
   "spotify.blocked.titleLogin": "Izrakstīts šajā skaļrunī:",
   "spotify.blocked.otherAccount": "Cits konts",
   "spotify.blocked.loginOld": "Vecāka pierakstīšanās, Spotify to noraidīja",
+  "spotify.blocked.premiumLapsed": "Beidzies Premium abonements izskatās tāpat, un tad kontam atkal vajag Premium.",
   "spotify.qualityTitle": "Straumēšanas kvalitāte",
   "spotify.qualityDesc": "Iestatāma katram skaļrunim. Automātiskajā režīmā ar Spotify Premium straumē 320 kbps, citādi 160 kbps. Izmaiņa atskaņošanas laikā tiek piemērota, tiklīdz skaļrunis apstājas.",
   "spotify.qualityNoBoxes": "STR skaļruņi nav atrasti.",
