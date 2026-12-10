@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Riproduci {{name}} e gli altoparlanti che riproducono insieme",
   "ui2.side.pausing": "Metto in pausa {{name}}...",
   "ui2.side.resuming": "Riprendo {{name}}...",
+  "ui2.side.wake": "Accendi {{name}} e riprendi da dove si era fermato",
+  "ui2.side.waking": "Accendo {{name}}...",
   "ui2.side.paused": "{{name}} è in pausa.",
   "ui2.side.resumed": "{{name}} sta riproducendo di nuovo.",
   "ui2.side.noConfirm": "{{name}} non ha ancora confermato. La riga mostra ciò che riporta l'altoparlante.",

@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "繼續播放 {{name}} 及一起播放的喇叭",
   "ui2.side.pausing": "正在暫停 {{name}}...",
   "ui2.side.resuming": "正在繼續播放 {{name}}...",
+  "ui2.side.wake": "開啟 {{name}} 並從上次停止處繼續播放",
+  "ui2.side.waking": "正在開啟 {{name}}...",
   "ui2.side.paused": "{{name}} 已暫停。",
   "ui2.side.resumed": "{{name}} 已恢復播放。",
   "ui2.side.noConfirm": "{{name}} 尚未確認。這一列顯示喇叭回報的狀態。",

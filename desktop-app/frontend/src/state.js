@@ -149,6 +149,7 @@ export const state = {
   boxNowLine: undefined,      // deviceID -> { source, station } of what it plays, from the same round (UI 2.0 sidebar search)
   boxPlayingBusy: false,      // a refreshBoxPlaying round is in flight
   boxPaused: undefined,       // deviceID -> paused (not in standby), read in the same round; the UI 2.0 sidebar offers Play on it
+  boxPlayAction: undefined,   // deviceID -> what the player's Play would do there ('pause' | 'wake' | 'resume', playbutton.js), same round; the UI 2.0 sidebar's Play follows it
   boxPlayReadAt: undefined,   // deviceID -> start (ms) of the last refreshBoxPlaying round that read it successfully
   speakerIssueParts: null,    // the parts speakerIssues is built from, merged per reporter
   speakerIssues: undefined,   // per-speaker attention items (shell2/attention.js speakerIssuesFrom)

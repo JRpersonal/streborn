@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Turpināt {{name}} un līdzi spēlējošos skaļruņus",
   "ui2.side.pausing": "Pauzē {{name}}...",
   "ui2.side.resuming": "Turpina {{name}}...",
+  "ui2.side.wake": "Ieslēgt {{name}} un turpināt no vietas, kur apstājās",
+  "ui2.side.waking": "Ieslēdz {{name}}...",
   "ui2.side.paused": "{{name}} ir pauzēts.",
   "ui2.side.resumed": "{{name}} atkal atskaņo.",
   "ui2.side.noConfirm": "{{name}} vēl nav apstiprinājis. Rinda rāda, ko ziņo skaļrunis.",

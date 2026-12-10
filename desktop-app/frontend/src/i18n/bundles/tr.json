@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "{{name}} ve birlikte çalan hoparlörleri devam ettir",
   "ui2.side.pausing": "{{name}} duraklatılıyor...",
   "ui2.side.resuming": "{{name}} devam ettiriliyor...",
+  "ui2.side.wake": "{{name}} cihazını aç ve kaldığı yerden devam et",
+  "ui2.side.waking": "{{name}} açılıyor...",
   "ui2.side.paused": "{{name}} duraklatıldı.",
   "ui2.side.resumed": "{{name}} yeniden çalıyor.",
   "ui2.side.noConfirm": "{{name}} henüz onaylamadı. Satır, hoparlörün bildirdiğini gösteriyor.",

@@ -2911,6 +2911,8 @@
   "ui2.side.playGroup": "Play {{name}} and the speakers playing along",
   "ui2.side.pausing": "Pausing {{name}}...",
   "ui2.side.resuming": "Resuming {{name}}...",
+  "ui2.side.wake": "Switch on {{name}} and continue where it stopped",
+  "ui2.side.waking": "Switching on {{name}}...",
   "ui2.side.paused": "{{name}} is paused.",
   "ui2.side.resumed": "{{name}} is playing again.",
   "ui2.side.noConfirm": "{{name}} has not confirmed it yet. The row shows what the speaker reports.",
