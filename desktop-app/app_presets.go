@@ -308,7 +308,9 @@ func (a *App) SaveSpotifyPreset(host string, port int, slot int, name, uri, acco
 		if err != nil {
 			a.logger.Info("spotify preset save: refused", "host", host, "slot", slot, "name", name, "err", err)
 		} else {
-			a.logger.Info("spotify preset save: stored", "host", host, "slot", slot, "name", name, "uri", uri, "account", account)
+			// Masked here as well as at export: the export pass catches the
+			// key, but app.log sits on disk in clear until then (#2451).
+			a.logger.Info("spotify preset save: stored", "host", host, "slot", slot, "name", name, "uri", uri, "account", maskAccount(account))
 		}
 	}
 	return err
