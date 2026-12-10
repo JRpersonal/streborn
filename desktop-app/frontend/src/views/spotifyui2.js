@@ -22,7 +22,8 @@ import { $, escapeHtml, escapeAttr } from '../utils.js';
 import { t } from '../i18n/index.js';
 import { state } from '../state.js';
 import { labelOf, strBoxes } from '../boxes.js';
-import { SpotifyNowPlaying, SpotifyStoredLogins } from '../api.js';
+import { GetPresets, SpotifyNowPlaying, SpotifyStoredLogins } from '../api.js';
+import { keysKnownFor, readSpeakerKeys, speakersNeedingKeys } from './spotifykeysknown.js';
 import { pairUnitName, sameBoxIdentity } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { parsePresetConflict, presetConflictNote } from '../presetmove.js';
@@ -346,15 +347,10 @@ export async function saveToChosenKey() {
 
 // ---------- accounts ----------
 
-// keysKnownFor is box's keys for naming the accounts Spotify blocks there by
-// the keys that play with them (spotifyrefused.js blockedName): the selected
-// speaker's keys once read, undefined for any other speaker and before they
-// were read (an empty list would read as "no key uses it").
-export function keysKnownFor(box) {
-  const cur = state.currentBox;
-  if (!box || !cur || box.host !== cur.host || (box.port && cur.port && box.port !== cur.port)) return undefined;
-  return Array.isArray(state.presets) && state.presets.length ? state.presets : undefined;
-}
+// keysKnownFor (spotifykeysknown.js) is a speaker's keys for naming the
+// accounts Spotify blocks there by the keys that play with them: the selected
+// speaker's, and every other speaker's the accounts list read.
+export { keysKnownFor };
 
 // refreshAccounts asks every STR speaker for its Spotify login, all at once,
 // offline ones excepted. The answers also feed the names a preset tile draws.
@@ -374,6 +370,10 @@ export async function refreshAccounts() {
     ? Promise.resolve().then(() => SpotifyStoredLogins(online)).catch(() => [])
     : Promise.resolve([]);
   const replies = await Promise.allSettled(boxes.map((b) => (b.offline ? Promise.resolve(null) : SpotifyNowPlaying(b.host, b.port))));
+  // The keys of each speaker that reports a blocked account, read once here,
+  // so its accounts without a known name are named by their keys on every
+  // speaker of the list, not only the selected one (#2318).
+  if (gen === accounts.gen) await readSpeakerKeys(speakersNeedingKeys(boxes, replies), GetPresets);
   const stored = {};
   for (const s of (await storedAsk) || []) {
     if (s && s.host && s.account) stored[s.host] = String(s.account);
