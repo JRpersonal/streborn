@@ -701,13 +701,30 @@ html.ui2 #view-box #boxHint { display: none; }
 
 /* What a key reports (recall, save, rename, clear, pick), in its own tile.
    Empty, the line takes no room; the words say the outcome, the colour only
-   repeats it. */
+   repeats it.
+
+   The line spans the tile's whole width (both grid columns) and stops after
+   four lines; the rest is in its tooltip (ui2radio.js keyStatusLine) and a
+   screen reader reads all of it. Without the span it fell into the first
+   column, the one "Key n" sits in, and a badge in the head (#2353) shrinks
+   that column to a few words: a long save notice then ran down the tile one
+   or two words per line and stretched it to several times its height
+   (discussion #2434). break-word, not anywhere: a word only breaks when it is
+   wider than the tile, not to fit a narrow column. */
 html.ui2 #view-box .preset .ui2-key-status {
+  grid-column: 1 / -1;
+  min-width: 0;
   margin: var(--u-space-1) 0 0;
+  padding-inline-end: 10px;
   font-size: var(--u-fs-xs);
   line-height: 1.3;
   color: var(--u-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
 }
 html.ui2 #view-box .preset .ui2-key-status:empty { display: none; }
 html.ui2 #view-box .preset .ui2-key-status.is-ok { color: var(--u-ok); }
