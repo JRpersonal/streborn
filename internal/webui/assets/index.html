@@ -318,6 +318,20 @@ button.btn:active { background:var(--press); }
 .preset.empty { color:var(--muted); border-style:dashed; cursor:default; }
 .preset.active { border-color:transparent; box-shadow:0 0 0 2px var(--accent) inset; }
 .preset.active .num { color:var(--accent); }
+/* A Spotify key that stays silent (#2318): a small "no entry" mark after the
+   key's number, red for an account Spotify refuses (or a free one), amber for
+   a login Spotify rejected, the desktop app's two colours. It adds no height
+   and no button; the words are in the key's editor (the pencil), and a screen
+   reader hears the word with the key's number. */
+:root { --kbred:#f87171; --kbamber:#fbbf24; }
+html.a11y-light { --kbred:#b91c1c; --kbamber:#b45309; }
+html.a11y-contrast { --kbred:#ff8a8a; --kbamber:#ffe066; }
+.preset .kb { display:inline-block; margin-inline-start:5px; vertical-align:-2px; line-height:0; color:var(--kbred); }
+.preset .kb[data-kind="login"] { color:var(--kbamber); }
+.preset .kbwhy { margin-top:8px; padding-inline-start:8px; border-inline-start:3px solid var(--kbred); font-size:12px; font-weight:400; line-height:1.4; color:var(--fg); }
+.preset .kbwhy[data-kind="login"] { border-inline-start-color:var(--kbamber); }
+.preset .kbwhy p { margin:0; }
+.preset .kbwhy p + p { margin-top:4px; }
 /* The second row of keys (#1110): a hardware key pressed twice quickly plays
    slot 6+n. One compact "1x | 2x" switch picks which six the grid shows; the
    grid itself stays 2x3. The switch shares the heading line, so the keys keep
@@ -1476,18 +1490,18 @@ var I18NF = {
 // pickDict merges it with the same per-key English fall-through; every
 // locale carries every key.
 var I18NK = {
-  en:{knKey:"Key {n}",knNoLogin:"Spotify did not play: this speaker has no Spotify login it can use. Pick it once in the Spotify app: tap the devices icon and choose the entry ending in (STR).",knNotReachable:"Spotify was not reachable, so the key did not play. Press it again in a moment.",knRefusedNamed:"Spotify refused {account}'s login on this speaker, so the key played with the speaker's current account instead. {account} can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",knRefused:"Spotify refused another account's login on this speaker, so the key played with the speaker's current account instead. Whoever saved the key can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",knDismiss:"Dismiss the note on {key}"},
-  de:{knKey:"Taste {n}",knNoLogin:"Spotify hat nicht gespielt: Dieser Lautsprecher hat keine Spotify-Anmeldung, die er nutzen kann. Wähl ihn einmal in der Spotify-App aus: Tipp auf das Geräte-Symbol und wähl den Eintrag, der auf (STR) endet.",knNotReachable:"Spotify war nicht erreichbar, deshalb hat die Taste nicht gespielt. Drück sie gleich noch einmal.",knRefusedNamed:"Spotify hat die Anmeldung von {account} auf diesem Lautsprecher abgelehnt, deshalb hat die Taste stattdessen mit dem aktuellen Konto des Lautsprechers gespielt. {account} kann in der Spotify-App den Eintrag des Lautsprechers wählen, der auf (STR) endet, um das eigene Konto zurückzuholen.",knRefused:"Spotify hat die Anmeldung eines anderen Kontos auf diesem Lautsprecher abgelehnt, deshalb hat die Taste stattdessen mit dem aktuellen Konto des Lautsprechers gespielt. Wer die Taste gespeichert hat, kann in der Spotify-App den Eintrag des Lautsprechers wählen, der auf (STR) endet, um das eigene Konto zurückzuholen.",knDismiss:"Hinweis zu {key} schließen"},
-  nl:{knKey:"Toets {n}",knNoLogin:"Spotify speelde niet: deze speaker heeft geen Spotify-aanmelding die hij kan gebruiken. Kies hem één keer in de Spotify-app: tik op het apparatenpictogram en kies de vermelding die eindigt op (STR).",knNotReachable:"Spotify was niet bereikbaar, dus de toets speelde niet. Druk er zo meteen nog eens op.",knRefusedNamed:"Spotify weigerde de aanmelding van {account} op deze speaker, dus de toets speelde in plaats daarvan met het huidige account van de speaker. {account} kan in de Spotify-app de vermelding van de speaker kiezen die eindigt op (STR) om het eigen account terug te halen.",knRefused:"Spotify weigerde de aanmelding van een ander account op deze speaker, dus de toets speelde in plaats daarvan met het huidige account van de speaker. Wie de toets heeft opgeslagen, kan in de Spotify-app de vermelding van de speaker kiezen die eindigt op (STR) om het eigen account terug te halen.",knDismiss:"Melding bij {key} sluiten"},
-  fr:{knKey:"Touche {n}",knNoLogin:"Spotify n'a pas joué : cette enceinte n'a aucune connexion Spotify utilisable. Choisis-la une fois dans l'app Spotify : touche l'icône des appareils et choisis l'entrée qui se termine par (STR).",knNotReachable:"Spotify n'était pas joignable, la touche n'a donc pas joué. Appuie de nouveau dans un instant.",knRefusedNamed:"Spotify a refusé la connexion de {account} sur cette enceinte, la touche a donc joué avec le compte actuel de l'enceinte. {account} peut choisir dans l'app Spotify l'entrée de l'enceinte qui se termine par (STR) pour récupérer son compte.",knRefused:"Spotify a refusé la connexion d'un autre compte sur cette enceinte, la touche a donc joué avec le compte actuel de l'enceinte. La personne qui a enregistré la touche peut choisir dans l'app Spotify l'entrée de l'enceinte qui se termine par (STR) pour récupérer son compte.",knDismiss:"Fermer la remarque sur {key}"},
-  es:{knKey:"Tecla {n}",knNoLogin:"Spotify no reprodujo nada: este altavoz no tiene un inicio de sesión de Spotify que pueda usar. Elígelo una vez en la app de Spotify: toca el icono de dispositivos y elige la entrada que termina en (STR).",knNotReachable:"Spotify no estaba disponible, así que la tecla no reprodujo nada. Vuelve a pulsarla en un momento.",knRefusedNamed:"Spotify rechazó el inicio de sesión de {account} en este altavoz, así que la tecla reprodujo con la cuenta actual del altavoz. {account} puede elegir en la app de Spotify la entrada del altavoz que termina en (STR) para recuperar su cuenta.",knRefused:"Spotify rechazó el inicio de sesión de otra cuenta en este altavoz, así que la tecla reprodujo con la cuenta actual del altavoz. Quien guardó la tecla puede elegir en la app de Spotify la entrada del altavoz que termina en (STR) para recuperar su cuenta.",knDismiss:"Cerrar el aviso de {key}"},
-  pl:{knKey:"Przycisk {n}",knNoLogin:"Spotify nie zagrał: ten głośnik nie ma logowania Spotify, którego mógłby użyć. Wybierz go raz w aplikacji Spotify: stuknij ikonę urządzeń i wybierz pozycję kończącą się na (STR).",knNotReachable:"Spotify był nieosiągalny, więc przycisk nie zagrał. Naciśnij go ponownie za chwilę.",knRefusedNamed:"Spotify odrzucił logowanie {account} na tym głośniku, więc przycisk zagrał z bieżącym kontem głośnika. {account} może wybrać w aplikacji Spotify pozycję głośnika kończącą się na (STR), aby odzyskać swoje konto.",knRefused:"Spotify odrzucił logowanie innego konta na tym głośniku, więc przycisk zagrał z bieżącym kontem głośnika. Osoba, która zapisała przycisk, może wybrać w aplikacji Spotify pozycję głośnika kończącą się na (STR), aby odzyskać swoje konto.",knDismiss:"Zamknij uwagę o {key}"},
-  tr:{knKey:"Tuş {n}",knNoLogin:"Spotify çalmadı: bu hoparlörün kullanabileceği bir Spotify oturumu yok. Spotify uygulamasında onu bir kez seçin: cihazlar simgesine dokunun ve (STR) ile biten girişi seçin.",knNotReachable:"Spotify'a ulaşılamadı, bu yüzden tuş çalmadı. Birazdan tuşa yeniden basın.",knRefusedNamed:"Spotify bu hoparlörde {account} oturumunu reddetti, bu yüzden tuş hoparlörün geçerli hesabıyla çaldı. {account}, kendi hesabını geri almak için Spotify uygulamasında hoparlörün (STR) ile biten girişini seçebilir.",knRefused:"Spotify bu hoparlörde başka bir hesabın oturumunu reddetti, bu yüzden tuş hoparlörün geçerli hesabıyla çaldı. Tuşu kaydeden kişi, kendi hesabını geri almak için Spotify uygulamasında hoparlörün (STR) ile biten girişini seçebilir.",knDismiss:"{key} notunu kapat"},
-  ar:{knKey:"الزر {n}",knNoLogin:"لم يشغّل Spotify شيئًا: لا تملك هذه السمّاعة تسجيل دخول إلى Spotify يمكنها استخدامه. اخترها مرة واحدة في تطبيق Spotify: انقر رمز الأجهزة واختر الإدخال الذي ينتهي بـ (STR).",knNotReachable:"تعذّر الوصول إلى Spotify، لذلك لم يشغّل الزر شيئًا. اضغطه مرة أخرى بعد لحظة.",knRefusedNamed:"رفض Spotify تسجيل دخول {account} على هذه السمّاعة، لذلك شغّل الزر بالحساب الحالي للسمّاعة. يمكن لـ {account} اختيار إدخال السمّاعة الذي ينتهي بـ (STR) في تطبيق Spotify لاستعادة ذلك الحساب.",knRefused:"رفض Spotify تسجيل دخول حساب آخر على هذه السمّاعة، لذلك شغّل الزر بالحساب الحالي للسمّاعة. يمكن لمن حفظ الزر اختيار إدخال السمّاعة الذي ينتهي بـ (STR) في تطبيق Spotify لاستعادة ذلك الحساب.",knDismiss:"إغلاق الملاحظة حول {key}"},
-  ja:{knKey:"キー {n}",knNoLogin:"Spotify は再生されませんでした。このスピーカーには使える Spotify ログインがありません。Spotify アプリで一度このスピーカーを選んでください。デバイスアイコンをタップし、(STR) で終わる項目を選びます。",knNotReachable:"Spotify に接続できなかったため、キーは再生されませんでした。少ししてからもう一度押してください。",knRefusedNamed:"Spotify がこのスピーカーで {account} のログインを拒否したため、キーはスピーカーの現在のアカウントで再生されました。{account} は Spotify アプリでスピーカーの (STR) で終わる項目を選ぶと、自分のアカウントに戻せます。",knRefused:"Spotify がこのスピーカーで別のアカウントのログインを拒否したため、キーはスピーカーの現在のアカウントで再生されました。このキーを保存した人は、Spotify アプリでスピーカーの (STR) で終わる項目を選ぶと、自分のアカウントに戻せます。",knDismiss:"{key} のお知らせを閉じる"},
-  lt:{knKey:"Mygtukas {n}",knNoLogin:"Spotify negrojo: šis garsiakalbis neturi Spotify prisijungimo, kurį galėtų naudoti. Vieną kartą pasirinkite jį Spotify programėlėje: bakstelėkite įrenginių piktogramą ir pasirinkite įrašą, kuris baigiasi (STR).",knNotReachable:"Spotify nebuvo pasiekiamas, todėl mygtukas negrojo. Po akimirkos paspauskite jį dar kartą.",knRefusedNamed:"Spotify atmetė {account} prisijungimą šiame garsiakalbyje, todėl mygtukas grojo su dabartine garsiakalbio paskyra. {account} gali Spotify programėlėje pasirinkti garsiakalbio įrašą, kuris baigiasi (STR), kad susigrąžintų savo paskyrą.",knRefused:"Spotify atmetė kitos paskyros prisijungimą šiame garsiakalbyje, todėl mygtukas grojo su dabartine garsiakalbio paskyra. Tas, kas išsaugojo mygtuką, gali Spotify programėlėje pasirinkti garsiakalbio įrašą, kuris baigiasi (STR), kad susigrąžintų savo paskyrą.",knDismiss:"Uždaryti pastabą apie {key}"},
-  lv:{knKey:"Poga {n}",knNoLogin:"Spotify neatskaņoja: šim skaļrunim nav Spotify pieteikšanās, ko tas varētu izmantot. Vienreiz izvēlieties to Spotify lietotnē: pieskarieties ierīču ikonai un izvēlieties ierakstu, kas beidzas ar (STR).",knNotReachable:"Spotify nebija sasniedzams, tāpēc poga neatskaņoja. Pēc brīža nospiediet to vēlreiz.",knRefusedNamed:"Spotify noraidīja {account} pieteikšanos šajā skaļrunī, tāpēc poga atskaņoja ar skaļruņa pašreizējo kontu. {account} var Spotify lietotnē izvēlēties skaļruņa ierakstu, kas beidzas ar (STR), lai atgūtu savu kontu.",knRefused:"Spotify noraidīja cita konta pieteikšanos šajā skaļrunī, tāpēc poga atskaņoja ar skaļruņa pašreizējo kontu. Tas, kurš saglabāja pogu, var Spotify lietotnē izvēlēties skaļruņa ierakstu, kas beidzas ar (STR), lai atgūtu savu kontu.",knDismiss:"Aizvērt piezīmi par {key}"},
-  uk:{knKey:"Кнопка {n}",knNoLogin:"Spotify не заграв: ця колонка не має входу Spotify, яким вона може скористатися. Виберіть її один раз у застосунку Spotify: торкніться значка пристроїв і виберіть запис, що закінчується на (STR).",knNotReachable:"Spotify був недоступний, тому кнопка не заграла. Натисніть її ще раз за мить.",knRefusedNamed:"Spotify відхилив вхід {account} на цій колонці, тому кнопка заграла з поточним обліковим записом колонки. {account} може вибрати в застосунку Spotify запис колонки, що закінчується на (STR), щоб повернути свій обліковий запис.",knRefused:"Spotify відхилив вхід іншого облікового запису на цій колонці, тому кнопка заграла з поточним обліковим записом колонки. Той, хто зберіг кнопку, може вибрати в застосунку Spotify запис колонки, що закінчується на (STR), щоб повернути свій обліковий запис.",knDismiss:"Закрити примітку до {key}"}
+  en:{knKey:"Key {n}",knNoLogin:"Spotify did not play: this speaker has no Spotify login it can use. Pick it once in the Spotify app: tap the devices icon and choose the entry ending in (STR).",knNotReachable:"Spotify was not reachable, so the key did not play. Press it again in a moment.",knRefusedNamed:"Spotify refused {account}'s login on this speaker, so the key played with the speaker's current account instead. {account} can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",knRefused:"Spotify refused another account's login on this speaker, so the key played with the speaker's current account instead. Whoever saved the key can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",knDismiss:"Dismiss the note on {key}",kbBlocked:"Blocked",kbSignIn:"Sign in again",kbRefused:"This key stays silent: Spotify blocks its account on (STR) speakers.",kbFree:"This key stays silent: its account is a free account, and Spotify on (STR) needs Premium.",kbLogin:"This key stays silent: Spotify rejected the login of its account.",kbLoginStep:"To log it in again, open the Spotify app with this account and tap the speaker's entry ending in (STR) once.",kbLapsed:"A Premium subscription that has run out shows up like this too, and then the account needs Premium again."},
+  de:{knKey:"Taste {n}",knNoLogin:"Spotify hat nicht gespielt: Dieser Lautsprecher hat keine Spotify-Anmeldung, die er nutzen kann. Wähl ihn einmal in der Spotify-App aus: Tipp auf das Geräte-Symbol und wähl den Eintrag, der auf (STR) endet.",knNotReachable:"Spotify war nicht erreichbar, deshalb hat die Taste nicht gespielt. Drück sie gleich noch einmal.",knRefusedNamed:"Spotify hat die Anmeldung von {account} auf diesem Lautsprecher abgelehnt, deshalb hat die Taste stattdessen mit dem aktuellen Konto des Lautsprechers gespielt. {account} kann in der Spotify-App den Eintrag des Lautsprechers wählen, der auf (STR) endet, um das eigene Konto zurückzuholen.",knRefused:"Spotify hat die Anmeldung eines anderen Kontos auf diesem Lautsprecher abgelehnt, deshalb hat die Taste stattdessen mit dem aktuellen Konto des Lautsprechers gespielt. Wer die Taste gespeichert hat, kann in der Spotify-App den Eintrag des Lautsprechers wählen, der auf (STR) endet, um das eigene Konto zurückzuholen.",knDismiss:"Hinweis zu {key} schließen",kbBlocked:"Gesperrt",kbSignIn:"Neu anmelden",kbRefused:"Diese Taste bleibt stumm: Spotify sperrt ihr Konto auf (STR)-Lautsprechern.",kbFree:"Diese Taste bleibt stumm, denn ihr Konto ist ein kostenloses Konto und Spotify auf (STR) braucht Premium.",kbLogin:"Diese Taste bleibt stumm: Spotify hat die Anmeldung ihres Kontos abgelehnt.",kbLoginStep:"Um es wieder anzumelden, öffne die Spotify-App mit diesem Konto und tippe einmal auf den Eintrag des Lautsprechers mit (STR) am Ende.",kbLapsed:"Ein abgelaufenes Premium-Abo zeigt sich genauso, dann braucht das Konto wieder Premium."},
+  nl:{knKey:"Toets {n}",knNoLogin:"Spotify speelde niet: deze speaker heeft geen Spotify-aanmelding die hij kan gebruiken. Kies hem één keer in de Spotify-app: tik op het apparatenpictogram en kies de vermelding die eindigt op (STR).",knNotReachable:"Spotify was niet bereikbaar, dus de toets speelde niet. Druk er zo meteen nog eens op.",knRefusedNamed:"Spotify weigerde de aanmelding van {account} op deze speaker, dus de toets speelde in plaats daarvan met het huidige account van de speaker. {account} kan in de Spotify-app de vermelding van de speaker kiezen die eindigt op (STR) om het eigen account terug te halen.",knRefused:"Spotify weigerde de aanmelding van een ander account op deze speaker, dus de toets speelde in plaats daarvan met het huidige account van de speaker. Wie de toets heeft opgeslagen, kan in de Spotify-app de vermelding van de speaker kiezen die eindigt op (STR) om het eigen account terug te halen.",knDismiss:"Melding bij {key} sluiten",kbBlocked:"Geblokkeerd",kbSignIn:"Opnieuw inloggen",kbRefused:"Deze toets blijft stil: Spotify blokkeert het account ervan op (STR)-speakers.",kbFree:"Deze toets blijft stil: het account ervan is gratis, en Spotify op (STR) vereist Premium.",kbLogin:"Deze toets blijft stil: Spotify heeft de aanmelding van het account ervan geweigerd.",kbLoginStep:"Om het opnieuw aan te melden, open je de Spotify-app met dit account en tik je één keer op de ingang van de speaker die eindigt op (STR).",kbLapsed:"Een verlopen Premium-abonnement ziet er ook zo uit, en dan heeft het account weer Premium nodig."},
+  fr:{knKey:"Touche {n}",knNoLogin:"Spotify n'a pas joué : cette enceinte n'a aucune connexion Spotify utilisable. Choisis-la une fois dans l'app Spotify : touche l'icône des appareils et choisis l'entrée qui se termine par (STR).",knNotReachable:"Spotify n'était pas joignable, la touche n'a donc pas joué. Appuie de nouveau dans un instant.",knRefusedNamed:"Spotify a refusé la connexion de {account} sur cette enceinte, la touche a donc joué avec le compte actuel de l'enceinte. {account} peut choisir dans l'app Spotify l'entrée de l'enceinte qui se termine par (STR) pour récupérer son compte.",knRefused:"Spotify a refusé la connexion d'un autre compte sur cette enceinte, la touche a donc joué avec le compte actuel de l'enceinte. La personne qui a enregistré la touche peut choisir dans l'app Spotify l'entrée de l'enceinte qui se termine par (STR) pour récupérer son compte.",knDismiss:"Fermer la remarque sur {key}",kbBlocked:"Bloquée",kbSignIn:"Reconnecte-toi",kbRefused:"Cette touche reste muette : Spotify bloque son compte sur les enceintes (STR).",kbFree:"Cette touche reste muette : son compte est gratuit, et Spotify sur (STR) exige Premium.",kbLogin:"Cette touche reste muette : Spotify a refusé la connexion de son compte.",kbLoginStep:"Pour le reconnecter, ouvre l'app Spotify avec ce compte et touche une fois l'entrée de l'enceinte qui se termine par (STR).",kbLapsed:"Un abonnement Premium expiré apparaît aussi ainsi, et le compte a alors de nouveau besoin de Premium."},
+  es:{knKey:"Tecla {n}",knNoLogin:"Spotify no reprodujo nada: este altavoz no tiene un inicio de sesión de Spotify que pueda usar. Elígelo una vez en la app de Spotify: toca el icono de dispositivos y elige la entrada que termina en (STR).",knNotReachable:"Spotify no estaba disponible, así que la tecla no reprodujo nada. Vuelve a pulsarla en un momento.",knRefusedNamed:"Spotify rechazó el inicio de sesión de {account} en este altavoz, así que la tecla reprodujo con la cuenta actual del altavoz. {account} puede elegir en la app de Spotify la entrada del altavoz que termina en (STR) para recuperar su cuenta.",knRefused:"Spotify rechazó el inicio de sesión de otra cuenta en este altavoz, así que la tecla reprodujo con la cuenta actual del altavoz. Quien guardó la tecla puede elegir en la app de Spotify la entrada del altavoz que termina en (STR) para recuperar su cuenta.",knDismiss:"Cerrar el aviso de {key}",kbBlocked:"Bloqueada",kbSignIn:"Vuelve a iniciar sesión",kbRefused:"Esta tecla no suena: Spotify bloquea su cuenta en los altavoces (STR).",kbFree:"Esta tecla no suena: su cuenta es gratuita y Spotify en (STR) necesita Premium.",kbLogin:"Esta tecla no suena: Spotify rechazó el inicio de sesión de su cuenta.",kbLoginStep:"Para volver a iniciar sesión, abre la app de Spotify con esta cuenta y toca una vez la entrada del altavoz que termina en (STR).",kbLapsed:"Una suscripción Premium caducada también aparece así, y entonces la cuenta vuelve a necesitar Premium."},
+  pl:{knKey:"Przycisk {n}",knNoLogin:"Spotify nie zagrał: ten głośnik nie ma logowania Spotify, którego mógłby użyć. Wybierz go raz w aplikacji Spotify: stuknij ikonę urządzeń i wybierz pozycję kończącą się na (STR).",knNotReachable:"Spotify był nieosiągalny, więc przycisk nie zagrał. Naciśnij go ponownie za chwilę.",knRefusedNamed:"Spotify odrzucił logowanie {account} na tym głośniku, więc przycisk zagrał z bieżącym kontem głośnika. {account} może wybrać w aplikacji Spotify pozycję głośnika kończącą się na (STR), aby odzyskać swoje konto.",knRefused:"Spotify odrzucił logowanie innego konta na tym głośniku, więc przycisk zagrał z bieżącym kontem głośnika. Osoba, która zapisała przycisk, może wybrać w aplikacji Spotify pozycję głośnika kończącą się na (STR), aby odzyskać swoje konto.",knDismiss:"Zamknij uwagę o {key}",kbBlocked:"Zablokowany",kbSignIn:"Zaloguj się ponownie",kbRefused:"Ten przycisk milczy: Spotify blokuje jego konto na głośnikach (STR).",kbFree:"Ten przycisk milczy: jego konto jest darmowe, a Spotify na (STR) wymaga Premium.",kbLogin:"Ten przycisk milczy: Spotify odrzuciło logowanie jego konta.",kbLoginStep:"Aby zalogować je ponownie, otwórz aplikację Spotify na tym koncie i stuknij raz wejście głośnika kończące się na (STR).",kbLapsed:"Wygasła subskrypcja Premium wygląda tak samo i wtedy konto znów potrzebuje Premium."},
+  tr:{knKey:"Tuş {n}",knNoLogin:"Spotify çalmadı: bu hoparlörün kullanabileceği bir Spotify oturumu yok. Spotify uygulamasında onu bir kez seçin: cihazlar simgesine dokunun ve (STR) ile biten girişi seçin.",knNotReachable:"Spotify'a ulaşılamadı, bu yüzden tuş çalmadı. Birazdan tuşa yeniden basın.",knRefusedNamed:"Spotify bu hoparlörde {account} oturumunu reddetti, bu yüzden tuş hoparlörün geçerli hesabıyla çaldı. {account}, kendi hesabını geri almak için Spotify uygulamasında hoparlörün (STR) ile biten girişini seçebilir.",knRefused:"Spotify bu hoparlörde başka bir hesabın oturumunu reddetti, bu yüzden tuş hoparlörün geçerli hesabıyla çaldı. Tuşu kaydeden kişi, kendi hesabını geri almak için Spotify uygulamasında hoparlörün (STR) ile biten girişini seçebilir.",knDismiss:"{key} notunu kapat",kbBlocked:"Engelli",kbSignIn:"Yeniden giriş yap",kbRefused:"Bu tuş ses vermez: Spotify, (STR) hoparlörlerinde bu tuşun hesabını engelliyor.",kbFree:"Bu tuş ses vermez: hesabı ücretsiz bir hesap ve (STR) üzerinde Spotify, Premium gerektirir.",kbLogin:"Bu tuş ses vermez: Spotify bu tuşun hesabının girişini reddetti.",kbLoginStep:"Yeniden giriş yapmak için Spotify uygulamasını bu hesapla aç ve hoparlörün (STR) ile biten girişine bir kez dokun.",kbLapsed:"Süresi dolmuş bir Premium aboneliği de böyle görünür, o zaman hesabın yeniden Premium'a ihtiyacı vardır."},
+  ar:{knKey:"الزر {n}",knNoLogin:"لم يشغّل Spotify شيئًا: لا تملك هذه السمّاعة تسجيل دخول إلى Spotify يمكنها استخدامه. اخترها مرة واحدة في تطبيق Spotify: انقر رمز الأجهزة واختر الإدخال الذي ينتهي بـ (STR).",knNotReachable:"تعذّر الوصول إلى Spotify، لذلك لم يشغّل الزر شيئًا. اضغطه مرة أخرى بعد لحظة.",knRefusedNamed:"رفض Spotify تسجيل دخول {account} على هذه السمّاعة، لذلك شغّل الزر بالحساب الحالي للسمّاعة. يمكن لـ {account} اختيار إدخال السمّاعة الذي ينتهي بـ (STR) في تطبيق Spotify لاستعادة ذلك الحساب.",knRefused:"رفض Spotify تسجيل دخول حساب آخر على هذه السمّاعة، لذلك شغّل الزر بالحساب الحالي للسمّاعة. يمكن لمن حفظ الزر اختيار إدخال السمّاعة الذي ينتهي بـ (STR) في تطبيق Spotify لاستعادة ذلك الحساب.",knDismiss:"إغلاق الملاحظة حول {key}",kbBlocked:"محظور",kbSignIn:"سجّل الدخول من جديد",kbRefused:"هذا المفتاح لا يصدر صوتًا: يحظر Spotify حسابه على سمّاعات (STR).",kbFree:"هذا المفتاح لا يصدر صوتًا: حسابه مجاني، وSpotify على (STR) يحتاج إلى Premium.",kbLogin:"هذا المفتاح لا يصدر صوتًا: رفض Spotify تسجيل دخول حسابه.",kbLoginStep:"لتسجيل الدخول من جديد، افتح تطبيق Spotify بهذا الحساب واضغط مرة واحدة على إدخال السمّاعة الذي ينتهي بـ (STR).",kbLapsed:"يظهر اشتراك Premium المنتهي بهذا الشكل أيضًا، وعندها يحتاج الحساب إلى Premium من جديد."},
+  ja:{knKey:"キー {n}",knNoLogin:"Spotify は再生されませんでした。このスピーカーには使える Spotify ログインがありません。Spotify アプリで一度このスピーカーを選んでください。デバイスアイコンをタップし、(STR) で終わる項目を選びます。",knNotReachable:"Spotify に接続できなかったため、キーは再生されませんでした。少ししてからもう一度押してください。",knRefusedNamed:"Spotify がこのスピーカーで {account} のログインを拒否したため、キーはスピーカーの現在のアカウントで再生されました。{account} は Spotify アプリでスピーカーの (STR) で終わる項目を選ぶと、自分のアカウントに戻せます。",knRefused:"Spotify がこのスピーカーで別のアカウントのログインを拒否したため、キーはスピーカーの現在のアカウントで再生されました。このキーを保存した人は、Spotify アプリでスピーカーの (STR) で終わる項目を選ぶと、自分のアカウントに戻せます。",knDismiss:"{key} のお知らせを閉じる",kbBlocked:"ブロック中",kbSignIn:"もう一度サインイン",kbRefused:"このキーは鳴りません。Spotify がこのキーのアカウントを (STR) スピーカーでブロックしています。",kbFree:"このキーは鳴りません。このキーのアカウントは無料アカウントで、(STR) での Spotify には Premium が必要です。",kbLogin:"このキーは鳴りません。Spotify がこのキーのアカウントのログインを拒否しました。",kbLoginStep:"もう一度ログインするには、このアカウントで Spotify アプリを開き、スピーカーの (STR) で終わる項目を一度タップしてください。",kbLapsed:"Premium の期限が切れた場合も同じように表示され、そのアカウントには再び Premium が必要です。"},
+  lt:{knKey:"Mygtukas {n}",knNoLogin:"Spotify negrojo: šis garsiakalbis neturi Spotify prisijungimo, kurį galėtų naudoti. Vieną kartą pasirinkite jį Spotify programėlėje: bakstelėkite įrenginių piktogramą ir pasirinkite įrašą, kuris baigiasi (STR).",knNotReachable:"Spotify nebuvo pasiekiamas, todėl mygtukas negrojo. Po akimirkos paspauskite jį dar kartą.",knRefusedNamed:"Spotify atmetė {account} prisijungimą šiame garsiakalbyje, todėl mygtukas grojo su dabartine garsiakalbio paskyra. {account} gali Spotify programėlėje pasirinkti garsiakalbio įrašą, kuris baigiasi (STR), kad susigrąžintų savo paskyrą.",knRefused:"Spotify atmetė kitos paskyros prisijungimą šiame garsiakalbyje, todėl mygtukas grojo su dabartine garsiakalbio paskyra. Tas, kas išsaugojo mygtuką, gali Spotify programėlėje pasirinkti garsiakalbio įrašą, kuris baigiasi (STR), kad susigrąžintų savo paskyrą.",knDismiss:"Uždaryti pastabą apie {key}",kbBlocked:"Užblokuota",kbSignIn:"Prisijunk iš naujo",kbRefused:"Šis mygtukas tyli: Spotify blokuoja jo paskyrą (STR) garsiakalbiuose.",kbFree:"Šis mygtukas tyli: jo paskyra nemokama, o Spotify per (STR) reikia Premium.",kbLogin:"Šis mygtukas tyli: Spotify atmetė jo paskyros prisijungimą.",kbLoginStep:"Kad prisijungtum iš naujo, atidaryk Spotify programėlę su šia paskyra ir vieną kartą bakstelėk garsiakalbio įrašą, kuris baigiasi (STR).",kbLapsed:"Pasibaigusi Premium prenumerata atrodo taip pat, ir tada paskyrai vėl reikia Premium."},
+  lv:{knKey:"Poga {n}",knNoLogin:"Spotify neatskaņoja: šim skaļrunim nav Spotify pieteikšanās, ko tas varētu izmantot. Vienreiz izvēlieties to Spotify lietotnē: pieskarieties ierīču ikonai un izvēlieties ierakstu, kas beidzas ar (STR).",knNotReachable:"Spotify nebija sasniedzams, tāpēc poga neatskaņoja. Pēc brīža nospiediet to vēlreiz.",knRefusedNamed:"Spotify noraidīja {account} pieteikšanos šajā skaļrunī, tāpēc poga atskaņoja ar skaļruņa pašreizējo kontu. {account} var Spotify lietotnē izvēlēties skaļruņa ierakstu, kas beidzas ar (STR), lai atgūtu savu kontu.",knRefused:"Spotify noraidīja cita konta pieteikšanos šajā skaļrunī, tāpēc poga atskaņoja ar skaļruņa pašreizējo kontu. Tas, kurš saglabāja pogu, var Spotify lietotnē izvēlēties skaļruņa ierakstu, kas beidzas ar (STR), lai atgūtu savu kontu.",knDismiss:"Aizvērt piezīmi par {key}",kbBlocked:"Bloķēts",kbSignIn:"Piesakies vēlreiz",kbRefused:"Šis taustiņš klusē: Spotify bloķē tā kontu (STR) skaļruņos.",kbFree:"Šis taustiņš klusē: tā konts ir bezmaksas, un Spotify caur (STR) vajag Premium.",kbLogin:"Šis taustiņš klusē: Spotify noraidīja tā konta pieteikšanos.",kbLoginStep:"Lai pieteiktos atkal, atver Spotify lietotni ar šo kontu un vienreiz pieskaries skaļruņa ierakstam, kas beidzas ar (STR).",kbLapsed:"Beidzies Premium abonements izskatās tāpat, un tad kontam atkal vajag Premium."},
+  uk:{knKey:"Кнопка {n}",knNoLogin:"Spotify не заграв: ця колонка не має входу Spotify, яким вона може скористатися. Виберіть її один раз у застосунку Spotify: торкніться значка пристроїв і виберіть запис, що закінчується на (STR).",knNotReachable:"Spotify був недоступний, тому кнопка не заграла. Натисніть її ще раз за мить.",knRefusedNamed:"Spotify відхилив вхід {account} на цій колонці, тому кнопка заграла з поточним обліковим записом колонки. {account} може вибрати в застосунку Spotify запис колонки, що закінчується на (STR), щоб повернути свій обліковий запис.",knRefused:"Spotify відхилив вхід іншого облікового запису на цій колонці, тому кнопка заграла з поточним обліковим записом колонки. Той, хто зберіг кнопку, може вибрати в застосунку Spotify запис колонки, що закінчується на (STR), щоб повернути свій обліковий запис.",knDismiss:"Закрити примітку до {key}",kbBlocked:"Заблоковано",kbSignIn:"Увійди знову",kbRefused:"Ця клавіша мовчить: Spotify блокує її обліковий запис на колонках (STR).",kbFree:"Ця клавіша мовчить: її обліковий запис безкоштовний, а Spotify на (STR) потребує Premium.",kbLogin:"Ця клавіша мовчить: Spotify відхилив вхід її облікового запису.",kbLoginStep:"Щоб увійти знову, відкрийте застосунок Spotify з цим обліковим записом і один раз торкніться запису колонки, що закінчується на (STR).",kbLapsed:"Так само виглядає і підписка Premium, що закінчилася, і тоді обліковому запису знову потрібен Premium."}
 };
 // The restart dictionary (#1893, internal/webui/boxrestart.go): the phone
 // page's Restart speaker card, one locale per line like I18NF. pickDict merges
@@ -3171,7 +3185,7 @@ function presetArtRetry() {
 function presetSig(list) {
   return (list || []).map(function (p) {
     var first = Array.isArray(p.items) && p.items[0] && typeof p.items[0].url === 'string' ? p.items[0].url : '';
-    return [p.slot, p.type || '', p.name || '', p.stream_url || '', p.homepage || '', presetOwnArt(p), first].join('\u001f');
+    return [p.slot, p.type || '', p.name || '', p.stream_url || '', p.homepage || '', presetOwnArt(p), first, p.uri || '', p.account || ''].join('\u001f');
   }).join('\u001e');
 }
 var lastPresetSig = null;
@@ -3216,12 +3230,14 @@ async function loadPresets() {
     // Nothing changed: the tiles stay as they are. A missing cover is asked
     // for again behind its stand-in; one that still fails sets this anew.
     if (presetArtRetryDue(presetArtMissingAt, Date.now())) { presetArtMissingAt = 0; presetArtRetry(); }
+    askKeyBlocks(false);
     return;
   }
   lastPresetSig = sig;
   lastPresetList = list;
   renderPresetGrid();
   paintXferBtn();
+  askKeyBlocks(false);
 }
 
 /* The second row of keys (#1110)
@@ -3339,12 +3355,121 @@ function notePresetRows(av) {
   else paintPresetRowSwitch();
 }
 
+/* A Spotify key that stays silent (#2318)
+   =========================================================================
+   The desktop app marks a Spotify key whose account Spotify blocks on the
+   speaker (spotifykeyblock.js): red for an account Spotify refuses or a free
+   one, amber for a login Spotify rejected. The phone page marks the same keys
+   by the same rule, read from the same /spotify/info answer (blockedAccounts,
+   plus each key's account): a key whose account is listed, unless the speaker
+   plays such a key with another account (keysPlay) and the key holds a list
+   any account can play. A key saved without an account goes by the account
+   logged in now; nobody logged in, or no answer, is no mark: never a guess.
+   spAccountBoundURI, spBlockInfoFromReply and spKeyBlock are copies of the
+   app's accountBoundURI, blockInfoFromReply and keyBlock (this page has no
+   bundler); spotifykeyblock.test.js runs them against the originals.
+
+   No poll of its own: every /spotify/info answer the page reads anyway is
+   noted (noteSpotifyInfo), and a page whose keys hold a Spotify key asks once
+   more only when it has heard nothing for five minutes, or right after a key
+   press ended in a note (paintKeyNotes). */
+var SP_LIKED_SONGS = '37i9dQZF1F5p3rmiWPIYgZ';
+var SP_BLOCK_MAX_AGE_MS = 5 * 60 * 1000;
+var spBlockInfo = null, spBlockAt = 0, spBlockAsking = false, spBlockPainted = '';
+function spAccountBoundURI(uri) {
+  var raw = String(uri || '').trim();
+  var u = raw.toLowerCase();
+  return raw.indexOf(SP_LIKED_SONGS) >= 0 || u.indexOf(':collection') >= 0 || u.indexOf('/collection') >= 0;
+}
+function spBlockInfoFromReply(np) {
+  if (!np) return null;
+  var list = Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
+  var blocked = [];
+  for (var i = 0; i < list.length; i++) {
+    var b = list[i];
+    var id = String((b && b.account) || '').trim();
+    var kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
+    if (!id || !kind) continue;
+    var free = kind === 'refused' && !!b.free;
+    var entry = { account: id, kind: kind, free: free, keysPlay: !!b.keysPlay };
+    if (kind === 'refused' && !free && b.premium) entry.premium = true;
+    blocked.push(entry);
+  }
+  return { account: String(np.account || '').trim(), blocked: blocked };
+}
+function spKeyBlock(preset, info) {
+  if (!preset || preset.type !== 'spotify' || !info || !info.blocked || !info.blocked.length) return null;
+  var own = String(preset.account || '').trim();
+  var account = own || info.account;
+  if (!account) return null;
+  var entry = null;
+  for (var i = 0; i < info.blocked.length; i++) if (info.blocked[i].account === account) { entry = info.blocked[i]; break; }
+  if (!entry) return null;
+  if (own && entry.keysPlay && !spAccountBoundURI(preset.uri)) return null;
+  if (entry.kind === 'login') return { kind: 'login' };
+  if (entry.free) return { kind: 'free' };
+  return entry.premium ? { kind: 'refused', premium: true } : { kind: 'refused' };
+}
+// spKeyBlockSig is every mark on a key list as one string, so an answer
+// repaints the keys only when a mark comes, goes or changes its words.
+function spKeyBlockSig(list) {
+  return (list || []).map(function (p) {
+    var b = p ? spKeyBlock(p, spBlockInfo) : null;
+    return b ? p.slot + ':' + b.kind + (b.premium ? '+premium' : '') : '';
+  }).filter(Boolean).join(',');
+}
+// noteKeyBlocks keeps what one /spotify/info answer says about blocked
+// accounts. A failed read is no answer and changes nothing; canRecall is the
+// field every agent that lists blocked accounts always sends.
+function noteKeyBlocks(np) {
+  if (!np || typeof np !== 'object' || np.canRecall === null || np.canRecall === undefined) return;
+  spBlockInfo = spBlockInfoFromReply(np);
+  spBlockAt = Date.now();
+  if (lastPresetSig !== null && spKeyBlockSig(lastPresetList) !== spBlockPainted) renderPresetGrid();
+}
+// askKeyBlocks reads /spotify/info once when the keys hold a Spotify key and
+// the page has heard nothing for five minutes (force: right away). Never two
+// reads at once; a speaker that does not answer is not asked again before the
+// five minutes are over either.
+async function askKeyBlocks(force) {
+  if (spBlockAsking) return;
+  if (!(lastPresetList || []).some(function (p) { return p && p.type === 'spotify'; })) return;
+  if (!force && spBlockAt && Date.now() - spBlockAt < SP_BLOCK_MAX_AGE_MS) return;
+  spBlockAsking = true;
+  spBlockAt = Date.now();
+  try { noteSpotifyInfo(await api('/spotify/info')); } finally { spBlockAsking = false; }
+}
+// keyBlockMarkHTML is the mark after a key's number: the "no entry" circle in
+// the mark's colour, and the word for a screen reader. '' for a key that plays.
+function keyBlockMarkHTML(block) {
+  if (!block) return '';
+  var word = block.kind === 'login' ? T.kbSignIn : T.kbBlocked;
+  return '<span class="kb" data-kind="' + block.kind + '" aria-hidden="true">'
+    + '<svg viewBox="0 0 16 16" width="12" height="12" focusable="false">'
+    + '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.75"/>'
+    + '<line x1="3.6" y1="12.4" x2="12.4" y2="3.6" stroke="currentColor" stroke-width="1.75"/></svg></span>'
+    + '<span class="vh">, ' + escapeHtml(word) + ',</span>';
+}
+// keyBlockWhy is what the key's editor says about a marked key, one line per
+// sentence: why it stays silent and what helps. The support line is the
+// refusal notice's own; a refused account whose stored plan reads Premium
+// adds that a Premium that ran out looks the same.
+function keyBlockWhy(block) {
+  if (!block) return [];
+  if (block.kind === 'login') return [T.kbLogin, T.kbLoginStep];
+  if (block.kind === 'free') return [T.kbFree];
+  var lines = [T.kbRefused, T.spRefusedSupport];
+  if (block.premium) lines.push(T.kbLapsed);
+  return lines;
+}
+
 // renderPresetGrid paints the six keys of the row shown from lastPresetList.
 function renderPresetGrid() {
   const grid = document.getElementById('presets');
   if (!grid || renamingSlot) return;
   const list = lastPresetList || [];
   const row = presetRowsOK ? presetRow : 1;
+  spBlockPainted = spKeyBlockSig(list);
   paintPresetRowSwitch();
   grid.innerHTML = '';
   // Nothing on the second row yet: one line over its six empty keys says
@@ -3378,7 +3503,9 @@ function renderPresetGrid() {
       div.setAttribute('role','button'); div.tabIndex = 0;
       div.onclick = () => { if (consumeHold(div)) return; playSlot(i, div, nm); };
       div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
-      div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(nm) + '</div>' +
+      const kb = spKeyBlock(p, spBlockInfo);
+      if (kb) div.dataset.kb = kb.kind;
+      div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(nm) + '</div>' +
         // A Pandora or iHeartRadio key names its service (a brand name, the
         // same in every language): the speaker's own client plays it.
         (p.type === 'native' && p.source ? '<div class="num">' + escapeHtml(p.source) + '</div>' : '') + '</div>';
@@ -3688,6 +3815,19 @@ function startRename(tile, slot, current) {
   lab.className = 'num';
   lab.textContent = keyNum(slot) + ' ' + T.ren;
   box.appendChild(lab);
+  // A marked Spotify key says here why it stays silent (#2318).
+  var kb = spKeyBlock((lastPresetList || []).find(function (x) { return x && x.slot === slot; }), spBlockInfo);
+  if (kb) {
+    var why = document.createElement('div');
+    why.className = 'kbwhy';
+    why.setAttribute('data-kind', kb.kind);
+    keyBlockWhy(kb).forEach(function (line) {
+      var wp = document.createElement('p');
+      wp.textContent = line;
+      why.appendChild(wp);
+    });
+    box.appendChild(why);
+  }
 
   var input = document.createElement('input');
   input.type = 'text';
@@ -4685,8 +4825,12 @@ function paintKeyNotes(t) {
   for (var sk in keyNoteSeen) {
     if (keyNoteSeen[sk] === 'showing' && !now[sk]) keyNoteSeen[sk] = 'done';
   }
-  for (var nk in now) keyNoteSeen[nk] = 'showing';
+  var fresh = false;
+  for (var nk in now) { if (keyNoteSeen[nk] !== 'showing') fresh = true; keyNoteSeen[nk] = 'showing'; }
   saveKeyNoteSeen();
+  // A Spotify key press just ended in a note: what the speaker knows about
+  // blocked accounts may have changed with it, so the marks ask once now.
+  if (fresh) askKeyBlocks(true);
   card.textContent = '';
   shown.forEach(function (n, idx) {
     var row = document.createElement('div');
@@ -9472,6 +9616,7 @@ function noteSpotifyInfo(info) {
     for (var k in info.accountNames) spotifyAccountNames[k] = info.accountNames[k];
   }
   noteSpotifyRefusal(info);
+  noteKeyBlocks(info);
 }
 // Spotify refusing this speaker's account on (STR) (#1671). Free accounts and
 // Premium accounts in Spotify's newer-DRM cohort never play through STR's

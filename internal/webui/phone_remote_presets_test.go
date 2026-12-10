@@ -63,7 +63,9 @@ func TestPhoneRemotePresetKeysShowCover(t *testing.T) {
 		// A cover filled in after the save repaints the grid, and so does a
 		// folder key whose track covers moved (#1366): the signature holds
 		// the art the tile draws and the first track, like the app's.
-		"presetOwnArt(p), first].join(",
+		// A Spotify key saved again under another account repaints too: its
+		// mark depends on the account (#2318).
+		"presetOwnArt(p), first, p.uri || '', p.account || ''].join(",
 		// The desktop app's order (#1467), the station's own pictures first
 		// (2026-12-10): the icon the homepage declares (through the agent),
 		// the first stored image the app can draw, the homepage's favicon,
