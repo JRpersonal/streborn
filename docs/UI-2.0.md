@@ -268,11 +268,18 @@ releases later.
   from its handle, so the search field and the row's buttons keep their own
   keys, and the handle stays the row's one extra Tab stop. While a row is
   dragged by its handle, the rows between its old place and the pointer
-  slide aside and a dashed slot as tall as the row opens where it will land;
+  slide aside and an empty gap as tall as the row opens where it will land;
   after a drop or a key press the neighbours glide to their new places. With
-  less motion asked for, the slot opens and the rows stand at once
+  less motion asked for, the gap opens and the rows stand at once
   (`views/music/ui2radio.js wireReorder`, the model in `ui2stations.js`).
   The classic layout keeps its own up and down buttons.
+  Follow-up (2026-12-10): in the macOS app (WebKit) every arrow threw the
+  main pane back to its top, and the gap had a dashed frame that read as a
+  rendering fault. A move by the keys now keeps the page where it was and
+  scrolls only as far as the moved row needs to stay whole in sight
+  (`revealScroll`); every key the list acts on is taken from the page
+  (`reorderKeyAction`), and the gap is empty. `E2E_WEBKIT=1` runs the
+  reorder spec in WebKit too.
 - **Copying keys and printing stickers sit with the keys (2026-12-07,
   discussion #2350).** On Radio the "More key actions" menu (Transfer, Print
   stickers) was found only by those who play radio; who mostly listens to
