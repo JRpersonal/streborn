@@ -192,11 +192,13 @@ html.ui2 #view-box .preset .key-blocked:focus-visible { outline: var(--u-focus-r
 html.ui2.a11y-contrast #view-box .preset .key-blocked { border-color: var(--u-danger); background: transparent; }
 /* "Sign in again" (a rejected login, usually cleared by one tap): the warning
    colour; the danger colour stays for an account Spotify refuses (#2318). */
+html.ui2 #view-box .preset .key-blocked[data-kind="noAccount"],
 html.ui2 #view-box .preset .key-blocked[data-kind="login"] {
   border-color: color-mix(in srgb, var(--u-warn) 55%, transparent);
   background: color-mix(in srgb, var(--u-warn) 12%, transparent);
   color: var(--u-warn);
 }
+html.ui2.a11y-contrast #view-box .preset .key-blocked[data-kind="noAccount"],
 html.ui2.a11y-contrast #view-box .preset .key-blocked[data-kind="login"] { border-color: var(--u-warn); background: transparent; }
 html.ui2 .key-blocked-tip {
   border-color: var(--u-raised-edge);

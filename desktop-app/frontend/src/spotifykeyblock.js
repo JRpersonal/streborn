@@ -32,6 +32,11 @@
 //                         the key holds that account's own list;
 //   key without one       the account logged in now is listed (the speaker
 //                         plays such a key with it and with nothing else).
+//                         Its badge is its own, amber "No account": the key
+//                         has no account of its own (saved while the phone
+//                         played to the speaker's native entry, not the
+//                         "(STR)" one), and the cure is saving it again from
+//                         the (STR) entry, never Spotify support (#2318).
 //                         Nobody logged in: no badge. That is not "every
 //                         account is blocked", it is "the speaker cannot tell
 //                         which account would play it", and the Spotify page
@@ -100,6 +105,10 @@ export function keyBlock(preset, info) {
   // without one already plays with the logged-in account and nothing else.
   if (own && entry.keysPlay && !accountBoundURI(preset.uri)) return null;
   if (entry.kind === 'login') return { kind: 'login' };
+  // A key without an account is silent because of the account that happens
+  // to be logged in, not its own: saving it again from the (STR) entry gives
+  // it one. Never "ask Spotify support" for it (#2318).
+  if (!own) return { kind: 'noAccount' };
   if (entry.free) return { kind: 'free' };
   return entry.premium ? { kind: 'refused', premium: true } : { kind: 'refused' };
 }
@@ -120,6 +129,8 @@ export function keyBlockTip(block, t) {
   const parts = [];
   if (block.kind === 'login') {
     parts.push(t('preset.spotifyBlocked.login'), t('spotify.blocked.loginStep'));
+  } else if (block.kind === 'noAccount') {
+    parts.push(t('preset.spotifyNoAccount.why'), t('preset.spotifyNoAccount.step'));
   } else if (block.kind === 'free') {
     parts.push(t('preset.spotifyBlocked.free'));
   } else {
@@ -142,10 +153,13 @@ const BLOCKED_ICON = '<svg class="key-blocked-icon" viewBox="0 0 16 16" width="1
   + '<line x1="3.6" y1="12.4" x2="12.4" y2="3.6" stroke="currentColor" stroke-width="1.5"/></svg>';
 
 // keyBlockWord is the badge's word: "Sign in again" for a rejected login, the
-// step that usually clears it, "Blocked" for an account Spotify refuses.
+// step that usually clears it, "No account" for a key saved without one,
+// "Blocked" for an account Spotify refuses.
 export function keyBlockWord(block, t) {
   if (!block) return '';
-  return block.kind === 'login' ? t('musicServices.tab.signInAgain') : t('preset.spotifyBlocked.badge');
+  if (block.kind === 'login') return t('musicServices.tab.signInAgain');
+  if (block.kind === 'noAccount') return t('preset.spotifyNoAccount.badge');
+  return t('preset.spotifyBlocked.badge');
 }
 
 // keyBlockBadgeHTML is the badge in a key tile's head: the word "Blocked" on

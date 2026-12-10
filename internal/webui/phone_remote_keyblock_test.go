@@ -32,7 +32,11 @@ func TestPhoneRemoteMarksSilentSpotifyKeys(t *testing.T) {
 		"why.className = 'kbwhy';",
 		"wp.textContent = line;",
 		// Red for a refusal, amber for a rejected login, in every theme.
-		`.preset .kb[data-kind="login"] { color:var(--kbamber); }`,
+		`.preset .kb[data-kind="login"], .preset .kb[data-kind="noAccount"] { color:var(--kbamber); }`,
+		// A key saved without an account says so and how to fix it, never
+		// "ask Spotify support" (#2318).
+		"if (!own) return { kind: 'noAccount' };",
+		"if (block.kind === 'noAccount') return [T.kbNoAccountWhy, T.kbNoAccountStep];",
 		"html.a11y-light { --kbred:",
 		"html.a11y-contrast { --kbred:",
 		// A key saved again under another account repaints.
@@ -79,7 +83,7 @@ func TestPhoneRemoteKeyBlockStrings(t *testing.T) {
 	end := strings.Index(page[start:], "\n};")
 	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
 	dash := regexp.MustCompile(`[\x{2013}\x{2014}]| - `)
-	keys := []string{"kbBlocked", "kbSignIn", "kbRefused", "kbFree", "kbLogin", "kbLoginStep", "kbLapsed"}
+	keys := []string{"kbBlocked", "kbSignIn", "kbRefused", "kbFree", "kbLogin", "kbLoginStep", "kbLapsed", "kbNoAccount", "kbNoAccountWhy", "kbNoAccountStep"}
 	english := map[string]string{}
 	seen := 0
 	for _, line := range strings.Split(page[start:start+end], "\n") {

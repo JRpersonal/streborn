@@ -60,11 +60,18 @@ describe('keyBlock: which key gets a badge', () => {
   });
 
   it('judges a key saved without an account by the account logged in now, which plays it', () => {
-    expect(keyBlock(key(4, ''), info)).toEqual({ kind: 'free' });
+    // Its badge says the key has no account, never that Spotify blocks the
+    // key's account (#2318): it has none, and saving it again from the (STR)
+    // entry is the cure, not Spotify support.
+    expect(keyBlock(key(4, ''), info)).toEqual({ kind: 'noAccount' });
     // The fallback is for keys that name their account: a key without one
     // plays with the logged-in account and nothing else.
     const i = blockInfoFromReply(reply([{ account: BEN, kind: 'refused', keysPlay: true }], BEN));
-    expect(keyBlock(key(4, ''), i)).toEqual({ kind: 'refused' });
+    expect(keyBlock(key(4, ''), i)).toEqual({ kind: 'noAccount' });
+    const premium = blockInfoFromReply(reply([{ account: BEN, kind: 'refused', premium: true }], BEN));
+    expect(keyBlock(key(4, ''), premium)).toEqual({ kind: 'noAccount' });
+    // While the account logged in now plays, the key plays too: no badge.
+    expect(keyBlock(key(4, ''), blockInfoFromReply(reply([{ account: ANNA, kind: 'refused' }], CARL)))).toBeNull();
   });
 
   it('does not guess for a key without an account while nobody is logged in', () => {
@@ -118,6 +125,34 @@ describe('the tooltip and the badge', () => {
     expect(keyBlockTip(null, t)).toBe('');
   });
 
+  it('tells how to give a key without an account one, and never sends to Spotify support (#2318)', () => {
+    const tip = keyBlockTip({ kind: 'noAccount' }, t);
+    expect(tip).toBe(
+      'This key was saved without a Spotify account, so it plays with the account logged in on the speaker right now, and that account does not play here. '
+      + 'To fix it, play the playlist once from the Spotify app on the speaker\'s entry ending in (STR), then save the key again. '
+      + 'You can also put something else on this key.',
+    );
+    expect(tip).not.toMatch(/support/i);
+    expect(keyBlockWord({ kind: 'noAccount' }, t)).toBe('No account');
+    const html = keyBlockBadgeHTML({ kind: 'noAccount' }, t, { slot: 4, scope: 'tiles' });
+    expect(html).toContain('data-kind="noAccount"');
+    expect(html).toContain('<span class="key-blocked-word">No account</span>');
+    setLocale('de');
+    expect(keyBlockWord({ kind: 'noAccount' }, t)).toBe('Ohne Konto');
+    expect(keyBlockTip({ kind: 'noAccount' }, t)).not.toMatch(/\b(Sie|Ihr|Ihre)\b|Support/);
+    setLocale('en');
+    for (const l of LANGS) {
+      const b = bundle(l);
+      for (const k of ['badge', 'why', 'step'].map((s) => `preset.spotifyNoAccount.${s}`)) {
+        expect(typeof b[k], `${l} ${k}`).toBe('string');
+        expect(b[k].trim(), `${l} ${k}`).not.toBe('');
+        expect(b[k], `${l} ${k}`).not.toMatch(/[–—!]| - /);
+        if (l !== 'en') expect(b[k], `${l} ${k}`).not.toBe(bundle('en')[k]);
+      }
+      expect(b['preset.spotifyNoAccount.step'], l).toContain('(STR)');
+    }
+  });
+
   it('speaks German in du-form', () => {
     setLocale('de');
     const tip = keyBlockTip({ kind: 'refused' }, t);
@@ -169,6 +204,11 @@ describe('the tooltip and the badge', () => {
     expect(css).toMatch(/\.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--signal-yellow\)/);
     expect(css).toMatch(/#view-box \.preset \.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--u-warn\)/);
     expect(css).toMatch(/#ui2KeyEditor \.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--u-warn\)/);
+    // A key without an account is fixed by the user, like a rejected login:
+    // the same warning colour, never the red of a refusal (#2318).
+    expect(css).toMatch(/\.key-blocked\[data-kind="noAccount"\],\s*\.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--signal-yellow\)/);
+    expect(css).toMatch(/#view-box \.preset \.key-blocked\[data-kind="noAccount"\],\s*html\.ui2 #view-box \.preset \.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--u-warn\)/);
+    expect(css).toMatch(/#ui2KeyEditor \.key-blocked\[data-kind="noAccount"\],\s*html\.ui2 #ui2KeyEditor \.key-blocked\[data-kind="login"\] \{[^}]*color: var\(--u-warn\)/);
   });
 
   it('is worded in every bundle, without em dashes or exclamation marks', () => {
