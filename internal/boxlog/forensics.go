@@ -120,7 +120,8 @@ const (
 	// any other EVT_KEY_PRESET_* variant a chassis may log. Ring only: the
 	// hold-to-save code logs its reading of each verdict already (#1217).
 	ClassPresetGesture Class = "preset_gesture" // HSM: EVT_KEY_PRESET_*
-	// Wi-Fi (once a minute on the sm2 chassis; ring only, never the agent log).
+	// Wi-Fi (once a minute on the sm2 chassis; ring only, never the agent log,
+	// and kept there as changes and summaries, wifiring.go).
 	ClassWiFiStatus  Class = "wifi_status"
 	ClassWiFiQuality Class = "wifi_quality"
 	// The setup / network state machine (#873). None of these had a class, so
@@ -700,6 +701,9 @@ type forensics struct {
 	lastPower        PowerEvent
 	powerTransitions uint64
 	powerDuplicates  uint64
+	// wifi decides which of the once-a-minute Wi-Fi lines the event ring
+	// keeps (wifiring.go).
+	wifi wifiRingGate
 
 	// The frozen setup tail (#873). tailRingLen is 150 lines, which a busy box
 	// overwrites in seconds, so a fifteen-minute setup episode rolled straight
@@ -799,7 +803,11 @@ func (f *forensics) observe(line string, now time.Time) (ev Event, logIt bool, o
 	}
 	f.classified++
 	ev = Event{Class: class, At: now, Process: l.Process, Facility: l.Facility, Message: msg, Backlog: backlog}
-	f.pushEventLocked(ev)
+	// The Wi-Fi lines reach the ring as changes and summaries; ev itself goes
+	// back to the reader unchanged, so every hook still hears every line.
+	if stored, keep := f.wifi.gateLocked(ev, now); keep {
+		f.pushEventLocked(stored)
+	}
 	if class.Playback() {
 		f.lastPlayErr = ev
 	}
@@ -1033,9 +1041,10 @@ func (f *forensics) eventsSnapshot() map[string]any {
 		out = append(out, m)
 	}
 	return map[string]any{
-		"classified": f.classified,
-		"noiseLines": f.dropped,
-		"events":     out,
+		"classified":  f.classified,
+		"noiseLines":  f.dropped,
+		"events":      out,
+		"wifiPending": f.wifi.snapshotLocked(),
 	}
 }
 
