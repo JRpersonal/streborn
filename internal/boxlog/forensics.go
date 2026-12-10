@@ -356,15 +356,24 @@ func ringOnlyLine(c Class, msg string) bool {
 }
 
 // setupStateQuery reports whether a setup_state line is the firmware being
-// ASKED about its setup state rather than changing it. All four shapes were
-// measured in one second of the same burst, answering SETUP_INACTIVE.
+// ASKED about its setup state rather than changing it. The first five shapes
+// were measured in one second of the same burst, answering SETUP_INACTIVE.
+//
+// The HSM line names the state that handled the poll, and that state is
+// whatever the speaker is in: "WifiConfig: ... >> IdleState > Top" on the ST10
+// of #960, "SysCtlr: ... >> Standby > StdOp" and "SysCtlr: ... >> On > StdOpOn >
+// StdOp" on an ST300 (field bundle 2026-12-10, every ten minutes for a whole
+// day, the commonest line in its 32 KB NAND log). So any HSM handling of
+// EVT_SYSTEM_SETUP that does not change state is the poll; a real setup entry
+// or exit carries a ChangeState clause and still reaches the log.
 func setupStateQuery(m string) bool {
 	switch {
 	case strings.Contains(m, "ROM_GET"),
 		strings.Contains(m, "GET(SETUP_ENTER)"),
 		strings.Contains(m, "SETUP_ENTER, RequestType =1"),
-		strings.Contains(m, `state="SETUP_INACTIVE"`),
-		strings.Contains(m, "HandleMessage(EVT_SYSTEM_SETUP) >> IdleState"):
+		strings.Contains(m, `state="SETUP_INACTIVE"`):
+		return true
+	case strings.Contains(m, "HandleMessage(EVT_SYSTEM_SETUP) >> ") && !strings.Contains(m, "ChangeState("):
 		return true
 	}
 	return false
