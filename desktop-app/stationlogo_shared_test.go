@@ -21,14 +21,14 @@ func TestResolveStationLogoSkipsSharedHosts(t *testing.T) {
 			Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 	})}}
 
-	if got := a.ResolveStationLogo("", "", []string{"radioeure.ddns.net", "ddns.net", "192.0.2.7", "x.dyndns.org"}); got != "" {
+	if got := a.ResolveStationLogo("", "", []string{"radioeure.ddns.net", "ddns.net", "192.0.2.7", "x.dyndns.org"}, false); got != "" {
 		t.Fatalf("got %q, want no logo (the letter tile)", got)
 	}
 	if len(asked) != 0 {
 		t.Fatalf("asked about shared hosts: %v", asked)
 	}
 
-	got := a.ResolveStationLogo("", "", []string{"radioeure.ddns.net", "www.radio-eure.example"})
+	got := a.ResolveStationLogo("", "", []string{"radioeure.ddns.net", "www.radio-eure.example"}, false)
 	if got != "https://icons.duckduckgo.com/ip3/www.radio-eure.example.ico" {
 		t.Fatalf("got %q, want the station's own host's icon", got)
 	}

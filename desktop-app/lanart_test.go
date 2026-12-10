@@ -224,10 +224,10 @@ func TestResolveStationLogoLANArtMissNotCachedForever(t *testing.T) {
 	var logged bytes.Buffer
 	a := &App{logger: slog.New(slog.NewTextHandler(&logged, nil))}
 	const art = "http://192.168.1.20:9790/minimserver/*/a.m4a/$!picture-1.jpg"
-	if got := a.ResolveStationLogo(art, "", nil); got != "" {
+	if got := a.ResolveStationLogo(art, "", nil, false); got != "" {
 		t.Fatalf("failed fetch returned %.30q", got)
 	}
-	if got := a.ResolveStationLogo(art, "", nil); got != "" || calls != 1 {
+	if got := a.ResolveStationLogo(art, "", nil, false); got != "" || calls != 1 {
 		t.Fatalf("within the miss window: got %.30q after %d fetches, want \"\" after 1", got, calls)
 	}
 	if !strings.Contains(logged.String(), "library cover: not shown") || !strings.Contains(logged.String(), "connection reset") {
@@ -240,12 +240,12 @@ func TestResolveStationLogoLANArtMissNotCachedForever(t *testing.T) {
 		a.lanArtMiss[k] = time.Now().Add(-time.Second)
 	}
 	a.logoMu.Unlock()
-	got := a.ResolveStationLogo(art, "", nil)
+	got := a.ResolveStationLogo(art, "", nil, false)
 	if !strings.HasPrefix(got, "data:image/jpeg;base64,") || calls != 2 {
 		t.Fatalf("after the miss window: got %.30q after %d fetches", got, calls)
 	}
 	// A cover that loaded is cached as before.
-	if again := a.ResolveStationLogo(art, "", nil); again != got || calls != 2 {
+	if again := a.ResolveStationLogo(art, "", nil, false); again != got || calls != 2 {
 		t.Errorf("success not cached: %d fetches", calls)
 	}
 }

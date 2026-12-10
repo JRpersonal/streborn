@@ -4,11 +4,14 @@
 // The order, the same in the Go resolver (ResolveStationLogo), on the
 // phone page and in a saved key's chain:
 //   1. the large icon the station's homepage declares (apple-touch-icon,
-//      a rel="icon" of 120 px or more, or its manifest icon). Finding it
-//      means reading the page head, so only Go does that: the desktop's
-//      ResolveStationLogo when a tile is drawn, and the speaker's agent
-//      when a key is saved (it puts the icon at the front of the chain)
-//      and for the phone page (/art?home=);
+//      a rel="icon" of 120 px or more, or its manifest icon), ONLY for a
+//      station the user plays or keeps: a key, a Recently-played entry
+//      (logoImgTag's allowHomepage; Jens, 2026-12-10, privacy). Search,
+//      browse and favorites tiles skip this step. Finding it means reading
+//      the page head, so only Go does that: the desktop's
+//      ResolveStationLogo when such a tile is drawn, and the speaker's
+//      agent when a key is saved (it puts the icon at the front of the
+//      chain) and for the phone page's keys (/art?home=);
 //   2. the station's HTTPS favicon from radio-browser;
 //   3. the homepage's own /favicon.ico;
 //   4. the DuckDuckGo icon service, per station host, a 48 px favicon;
@@ -205,13 +208,18 @@ export function logoHostsFor(s) {
 // is the immediate src, so a tile shows instantly with no network and no
 // blank or placeholder flash. The real logo, if any, is resolved
 // asynchronously by the Go backend (ResolveStationLogo, driven by the
-// MutationObserver in main.js) and swapped in. data-logo-brand, the
-// homepage host, is what Go reads the declared icon from, so it is set
-// whenever the station has a homepage, favicon or not. Resolution must run in Go
+// MutationObserver in main.js) and swapped in. data-logo-brand is the
+// homepage host. Go reads the icon the homepage declares (step 1 of the
+// order) ONLY when the caller passes { allowHomepage: true }, which marks
+// the tile with data-logo-home="1": a station the user plays or keeps (a
+// preset key, a Recently-played entry). The station learns the user's
+// address anyway once its stream plays. A search result, a browse list or a
+// favorites list leaves it off (Jens, 2026-12-10, privacy), so a station the
+// user never played is not asked; its tile keeps the order without that step. Resolution must run in Go
 // because DuckDuckGo serves its "no icon" 404 as a grey chevron image
 // that the webview would otherwise display; only Go can read the HTTP
 // status to reject it. The data- attributes carry what Go needs.
-export function logoImgTag(s, cssClass) {
+export function logoImgTag(s, cssClass, { allowHomepage = false } = {}) {
   const mono = monogramDataUri(s && s.name);
   const fav = (s && typeof s.favicon === 'string') ? s.favicon : '';
   const brand = extractHost(s && s.homepage);
@@ -220,7 +228,8 @@ export function logoImgTag(s, cssClass) {
             src="${escapeAttr(mono)}"
             data-logo-mono="${escapeAttr(mono)}"
             data-logo-fav="${escapeAttr(fav)}"
-            data-logo-brand="${escapeAttr(brand)}"
+            data-logo-brand="${escapeAttr(brand)}"${allowHomepage ? `
+            data-logo-home="1"` : ''}
             data-logo-hosts="${escapeAttr(hosts)}"/>`;
 }
 

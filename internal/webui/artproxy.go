@@ -54,7 +54,9 @@ func ArtProxyURL(base, imageURL string) string {
 // home=<host> instead of u asks for the large icon the station homepage at
 // host declares (stationicon, withHomepageIcon): the phone page puts it first
 // on a key, ahead of the stored chain, so a key saved before the lookup existed
-// gets the sharp station icon too. A homepage that declares none answers 404,
+// gets the sharp station icon too. The page asks it only for its keys, stations
+// the user keeps (presetArtCands' allowHome), never for a list of stations the
+// user may not have played (Jens, 2026-12-10, privacy). A homepage that declares none answers 404,
 // and the page moves on to the key's next candidate.
 func (s *Server) handleArt(w http.ResponseWriter, r *http.Request) {
 	raw := r.URL.Query().Get("u")

@@ -3032,7 +3032,7 @@ function presetLogoHosts(p) {
 function ddgViaAgent(c) {
   return '/art?u=' + btoa(c).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '&to=browser';
 }
-function presetArtCands(p) {
+function presetArtCands(p, allowHome) {
   var stored = presetStoredArt(presetOwnArt(p));
   if (!p || p.type === 'spotify') return stored.map(function (s) { return s.src; });
   var out = [];
@@ -3041,8 +3041,11 @@ function presetArtCands(p) {
   try { brand = new URL(p.homepage).hostname.toLowerCase(); } catch (e) {}
   if (!publicLogoHost(brand)) brand = '';
   // The homepage's declared icon, found by the agent (it refuses shared and
-  // dynamic-DNS hosts and answers 404 when the page declares none).
-  if (brand) push('/art?home=' + encodeURIComponent(brand) + '&to=browser');
+  // dynamic-DNS hosts and answers 404 when the page declares none). Only for
+  // a station the user keeps on a key (allowHome): a list of stations the
+  // user may never have played does not have their homepages read (Jens,
+  // 2026-12-10, privacy).
+  if (brand && allowHome === true) push('/art?home=' + encodeURIComponent(brand) + '&to=browser');
   var direct = null;
   for (var i = 0; i < stored.length; i++) {
     if (!stored[i].ddg) { direct = stored[i]; break; }
@@ -3516,7 +3519,7 @@ function renderPresetGrid() {
         // A Pandora or iHeartRadio key names its service (a brand name, the
         // same in every language): the speaker's own client plays it.
         (p.type === 'native' && p.source ? '<div class="num">' + escapeHtml(p.source) + '</div>' : '') + '</div>';
-      var art = presetArtImg(presetArtCands(p), p.name, p.type === 'spotify');
+      var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');
       div.classList.add('has-art'); div.insertBefore(art, div.firstChild);
       div.appendChild(renameButton(div, i, nm));
     }

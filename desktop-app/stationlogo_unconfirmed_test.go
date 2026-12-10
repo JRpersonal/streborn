@@ -44,7 +44,7 @@ func TestResolveStationLogoUnconfirmedLogoTriedFirst(t *testing.T) {
 				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"image/x-icon"}},
 					Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 			})}}
-			if got := a.ResolveStationLogo(fav, "", []string{"stream.example"}); got != c.want {
+			if got := a.ResolveStationLogo(fav, "", []string{"stream.example"}, false); got != c.want {
 				t.Fatalf("got %q, want %q", got, c.want)
 			}
 		})
@@ -58,7 +58,7 @@ func TestResolveStationLogoUnconfirmedLogoWithoutFallback(t *testing.T) {
 	a := &App{logger: slog.New(slog.DiscardHandler), httpClient: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusForbidden, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 	})}}
-	if got := a.ResolveStationLogo(fav, "", nil); got != fav {
+	if got := a.ResolveStationLogo(fav, "", nil, false); got != fav {
 		t.Fatalf("got %q, want the cover itself", got)
 	}
 }

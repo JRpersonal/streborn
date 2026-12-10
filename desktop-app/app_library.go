@@ -29,6 +29,15 @@ import (
 // homepage's /favicon.ico, DuckDuckGo's icon of the station hosts, and in the
 // window the monogram. The station's own pictures always come first.
 //
+// allowHomepage gates the first step, the read of the station's homepage
+// (Jens, 2026-12-10, privacy): it is true only for a station the user plays or
+// keeps, a preset key, a sticker of a key, a Recently-played entry. The
+// station learns the user's address anyway once its stream plays. A search
+// result, a browse list or a favorites list is a station the user may never
+// have played, so its homepage is not asked and the tile keeps the order
+// without that step (radio-browser favicon, homepage /favicon.ico,
+// DuckDuckGo, monogram).
+//
 // It exists because DuckDuckGo's icon service answers HTTP 404 with a
 // grey "no icon" placeholder image (a chevron) for hosts it does not
 // know. The Wails webview renders that 404 body instead of firing the
@@ -39,8 +48,11 @@ import (
 // media-server cover that failed: that miss is kept only for lanArtMissTTL.
 // Neither is an answer reached while a lookup got no reply at all: it is kept
 // only for logoSoftTTL (see softLogo).
-func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []string) string {
+func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []string, allowHomepage bool) string {
 	key := faviconURL + "\x1f" + brandHost + "\x1f" + strings.Join(hosts, ",")
+	if allowHomepage {
+		key += "\x1fhome"
+	}
 	a.logoMu.Lock()
 	if a.logoCache == nil {
 		a.logoCache = map[string]string{}
@@ -93,7 +105,8 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 	//    asked, never a stream host and never a shared or dynamic-DNS one
 	//    (stationicon.Eligible); only an https icon that answers as an image of
 	//    at least 120 px counts. One lookup per host and run (homepageIcon).
-	if best == "" {
+	//    Only for a station the user plays or keeps (allowHomepage).
+	if best == "" && allowHomepage {
 		if icon, answered := a.homepageIcon(brandHost); icon != "" {
 			best = icon
 		} else if !answered {

@@ -6,7 +6,10 @@
 // the case this is about.
 import { describe, it, expect } from 'vitest';
 import { logoImgTag, stationLogoCandidates, stationLogoChain } from './logos.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { logoRequest } from './stickers/data.js';
+import { logoImg } from './views/recent.js';
 
 const wdr2 = {
   name: 'WDR 2 Rhein und Ruhr',
@@ -70,5 +73,45 @@ describe('the homepage host reaches the Go resolver', () => {
       art: `${icon}|https://wdr2.de/favicon.ico|https://icons.duckduckgo.com/ip3/wdr2.de.ico`,
     };
     expect(logoRequest(key).direct).toBe(icon);
+  });
+});
+
+// Jens, 2026-12-10 (privacy): a station's homepage is read for its declared
+// icon only for a station the user plays or keeps. A search result, browse
+// list or favorites list never asks for it.
+describe('the homepage is read only for stations the user plays or keeps', () => {
+  it('a search or browse tile does not mark the homepage lookup', () => {
+    expect(logoImgTag(wdr2, 'fav')).not.toContain('data-logo-home');
+  });
+
+  it('a key or Recently-played tile marks it', () => {
+    expect(logoImgTag(wdr2, 'preset-logo', { allowHomepage: true })).toContain('data-logo-home="1"');
+  });
+
+  it('a Recently-played entry asks with the homepage allowed', () => {
+    const tag = logoImg({ source: 'radio', name: 'WDR 2', url: wdr2.url, homepage: wdr2.homepage, art: '' });
+    expect(tag).toContain('data-logo-home="1"');
+    expect(tag).toContain('data-logo-brand="wdr2.de"');
+  });
+
+  it('a sticker of a key asks with the homepage allowed', () => {
+    expect(logoRequest({ type: 'radio', name: 'WDR 2', homepage: wdr2.homepage, stream_url: wdr2.url, art: '' })
+      .lookup.allowHomepage).toBe(true);
+  });
+
+  // The search and station lists render through logoImgTag without the
+  // option; the key tiles and Recently played pass it. Read from the sources so
+  // a later edit cannot switch a list of unplayed stations over unnoticed.
+  it('only the key tiles and Recently played pass allowHomepage', () => {
+    const src = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
+    for (const p of ['./views/music/search.js', './views/music/ui2stations.js']) {
+      expect(src(p), p).toContain('logoImgTag(');
+      expect(src(p), p).not.toContain('allowHomepage');
+    }
+    expect(src('./views/music/presettiles.js')).toContain("'preset-logo', { allowHomepage: true }");
+    expect(src('./views/recent.js')).toContain("'rc-logo', { allowHomepage: true }");
+    // The window hands the mark to Go as the resolver's fourth argument.
+    expect(src('./main.js')).toContain("const allowHomepage = img.dataset.logoHome === '1';");
+    expect(src('./main.js')).toContain('ResolveStationLogo(fav, brand, hosts, allowHomepage)');
   });
 });

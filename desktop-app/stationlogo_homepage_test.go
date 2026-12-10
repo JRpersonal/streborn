@@ -49,7 +49,7 @@ func TestResolveStationLogoHomepageIconFirst(t *testing.T) {
 	const fav = "https://cdn.example/wdr2-favicon.png"
 	a, asked, homes := homepageTestApp(func(string) (string, bool) { return touch, true },
 		fav, "https://icons.duckduckgo.com/ip3/wdr2.de.ico")
-	got := a.ResolveStationLogo(fav, "wdr2.de", []string{"wdr2.de", "wdr-wdr2-rheinruhr.icecastssl.wdr.de"})
+	got := a.ResolveStationLogo(fav, "wdr2.de", []string{"wdr2.de", "wdr-wdr2-rheinruhr.icecastssl.wdr.de"}, true)
 	if got != touch {
 		t.Fatalf("got %q, want the homepage's declared icon", got)
 	}
@@ -71,19 +71,19 @@ func TestResolveStationLogoOrderAfterTheHomepageIcon(t *testing.T) {
 	hosts := []string{"radio.example"}
 
 	a, _, _ := homepageTestApp(none, fav, brandIco, ddg)
-	if got := a.ResolveStationLogo(fav, "radio.example", hosts); got != fav {
+	if got := a.ResolveStationLogo(fav, "radio.example", hosts, true); got != fav {
 		t.Errorf("favicon serves: got %q, want %q", got, fav)
 	}
 	a, _, _ = homepageTestApp(none, brandIco, ddg)
-	if got := a.ResolveStationLogo(fav, "radio.example", hosts); got != brandIco {
+	if got := a.ResolveStationLogo(fav, "radio.example", hosts, true); got != brandIco {
 		t.Errorf("favicon gone: got %q, want the homepage's /favicon.ico ahead of DuckDuckGo", got)
 	}
 	a, _, _ = homepageTestApp(none, ddg)
-	if got := a.ResolveStationLogo("", "radio.example", hosts); got != ddg {
+	if got := a.ResolveStationLogo("", "radio.example", hosts, true); got != ddg {
 		t.Errorf("nothing of the station's own: got %q, want DuckDuckGo", got)
 	}
 	a, _, _ = homepageTestApp(none)
-	if got := a.ResolveStationLogo("", "radio.example", hosts); got != "" {
+	if got := a.ResolveStationLogo("", "radio.example", hosts, true); got != "" {
 		t.Errorf("nothing at all: got %q, want the monogram (empty)", got)
 	}
 }
@@ -95,7 +95,7 @@ func TestResolveStationLogoExistingKeyOneLookup(t *testing.T) {
 	const touch = "https://radio.example/apple-touch-icon.png"
 	a, _, homes := homepageTestApp(func(string) (string, bool) { return touch, true })
 	for _, hosts := range [][]string{{"radio.example"}, {"radio.example", "stream.radio.example"}} {
-		if got := a.ResolveStationLogo("", "radio.example", hosts); got != touch {
+		if got := a.ResolveStationLogo("", "radio.example", hosts, true); got != touch {
 			t.Fatalf("got %q, want %q", got, touch)
 		}
 	}
@@ -108,7 +108,7 @@ func TestResolveStationLogoExistingKeyOneLookup(t *testing.T) {
 func TestResolveStationLogoHomepageIconNeverForSharedHost(t *testing.T) {
 	for _, brand := range []string{"radio.ddns.net", "192.0.2.1", "nas.local"} {
 		a, asked, homes := homepageTestApp(func(string) (string, bool) { return "https://x.example/t.png", true })
-		_ = a.ResolveStationLogo("", brand, nil)
+		_ = a.ResolveStationLogo("", brand, nil, true)
 		if len(*homes) != 0 {
 			t.Errorf("%s: homepage looked up", brand)
 		}
@@ -123,10 +123,59 @@ func TestResolveStationLogoHomepageIconNeverForSharedHost(t *testing.T) {
 // A homepage lookup that got no answer keeps the result soft (#1898 rule).
 func TestResolveStationLogoHomepageUnansweredIsSoft(t *testing.T) {
 	a, _, _ := homepageTestApp(func(string) (string, bool) { return "", false })
-	_ = a.ResolveStationLogo("", "radio.example", nil)
+	_ = a.ResolveStationLogo("", "radio.example", nil, true)
 	a.logoMu.Lock()
 	defer a.logoMu.Unlock()
 	if len(a.logoSoft) != 1 || len(a.logoCache) != 0 {
 		t.Errorf("soft=%d cached=%d, want the answer kept soft, not for the run", len(a.logoSoft), len(a.logoCache))
+	}
+}
+
+// Jens, 2026-12-10 (privacy): a station's homepage is read only for a station
+// the user plays or keeps. A search result, browse or favorites tile
+// (allowHomepage false) never triggers the lookup and keeps the old order: the
+// radio-browser favicon, the homepage's /favicon.ico, DuckDuckGo.
+func TestResolveStationLogoSearchTileNeverReadsTheHomepage(t *testing.T) {
+	const fav = "https://cdn.example/logo.png"
+	const brandIco = "https://radio.example/favicon.ico"
+	const ddg = "https://icons.duckduckgo.com/ip3/radio.example.ico"
+	touch := func(string) (string, bool) { return "https://radio.example/apple-touch-icon.png", true }
+	hosts := []string{"radio.example"}
+
+	for _, c := range []struct {
+		name, fav string
+		ok        []string
+		want      string
+	}{
+		{"favicon serves", fav, []string{fav, brandIco, ddg}, fav},
+		{"favicon gone", fav, []string{brandIco, ddg}, brandIco},
+		{"only DuckDuckGo", "", []string{ddg}, ddg},
+		{"nothing", "", nil, ""},
+	} {
+		a, asked, homes := homepageTestApp(touch, c.ok...)
+		if got := a.ResolveStationLogo(c.fav, "radio.example", hosts, false); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+		if len(*homes) != 0 {
+			t.Errorf("%s: a search tile read the homepage %v", c.name, *homes)
+		}
+		for _, u := range *asked {
+			if u == "https://radio.example/" {
+				t.Errorf("%s: fetched the homepage page", c.name)
+			}
+		}
+	}
+
+	// The same station on a key reads it, and the two answers are cached
+	// apart: the search tile's answer never stands in for the key's.
+	a, _, homes := homepageTestApp(touch, fav)
+	if got := a.ResolveStationLogo(fav, "radio.example", hosts, false); got != fav {
+		t.Fatalf("search tile: got %q", got)
+	}
+	if got := a.ResolveStationLogo(fav, "radio.example", hosts, true); got != "https://radio.example/apple-touch-icon.png" {
+		t.Fatalf("key tile after the search tile: got %q, want the homepage icon", got)
+	}
+	if len(*homes) != 1 {
+		t.Errorf("%d homepage lookups, want 1 (the key only)", len(*homes))
 	}
 }

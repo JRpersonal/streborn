@@ -317,7 +317,7 @@ export function renderPresets() {
           homepage: p.homepage || '',
           url: p.stream_url || '',
           url_resolved: p.stream_url || '',
-        }, 'preset-logo');
+        }, 'preset-logo', { allowHomepage: true }); // a key: the user keeps this station, so its homepage may be asked
       }
       // The active tile mirrors the live now-playing bitrate even when the
       // stored preset bitrate is still 0 (preset saved before the bitrate

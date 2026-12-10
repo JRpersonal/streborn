@@ -53,7 +53,8 @@ export function stickerKeys(box, presets) {
 // station the hosts its logo can be looked up by.
 //   inline  a data: URI the key already carries, usable as it is
 //   direct  the first real image address
-//   lookup  { fav, brand, hosts } for ResolveStationLogo, null for a Spotify
+//   lookup  { fav, brand, hosts, allowHomepage } for ResolveStationLogo (a
+//           sticker shows a key, so the homepage may be asked), null for a Spotify
 //           key (its cover is the only candidate, as on the tile)
 export function logoRequest(p) {
   if (!p) return { inline: '', direct: '', lookup: null };
@@ -63,7 +64,7 @@ export function logoRequest(p) {
   const direct = cands.find((c) => /^https?:\/\//i.test(c) && !c.startsWith('https://icons.duckduckgo.com/')) || '';
   if (spotify) return { inline, direct, lookup: null };
   const station = { homepage: p.homepage || '', url: p.stream_url || '', url_resolved: p.stream_url || '' };
-  return { inline, direct, lookup: { fav: direct, brand: extractHost(station.homepage), hosts: logoHostsFor(station) } };
+  return { inline, direct, lookup: { fav: direct, brand: extractHost(station.homepage), hosts: logoHostsFor(station), allowHomepage: true } };
 }
 
 // keysFingerprint is the key assignment as one short string: equal for two

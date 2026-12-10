@@ -124,7 +124,9 @@ const homepageIconServeTimeout = 8 * time.Second
 // declares a sharp 180 px icon. Only the homepage host is asked, never a
 // stream host nor a shared or dynamic-DNS one (stationicon.HostOf); the icon
 // is https and checked to be an image of at least 120 px. With no homepage,
-// or nothing declared, art comes back as it was.
+// or nothing declared, art comes back as it was. Called on a preset save only:
+// a key is a station the user keeps, the one case besides playing it where
+// STR may read the station's homepage (Jens, 2026-12-10, privacy).
 func withHomepageIcon(ctx context.Context, art, homepage string) string {
 	host := stationicon.HostOf(homepage)
 	if host == "" {

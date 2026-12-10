@@ -30,10 +30,10 @@ func TestResolveStationLogoUnansweredNotCachedForever(t *testing.T) {
 	})}}
 
 	// The window tries the station's own logo first, the fallback behind it.
-	if got := a.ResolveStationLogo(fav, "", []string{"station.example"}); got != fav+"|"+ddg {
+	if got := a.ResolveStationLogo(fav, "", []string{"station.example"}, false); got != fav+"|"+ddg {
 		t.Fatalf("while the logo times out: got %q, want the logo, then the icon-service fallback", got)
 	}
-	if got := a.ResolveStationLogo(fav, "", []string{"station.example"}); got != fav+"|"+ddg || calls != 2 {
+	if got := a.ResolveStationLogo(fav, "", []string{"station.example"}, false); got != fav+"|"+ddg || calls != 2 {
 		t.Fatalf("inside the soft window: got %q after %d lookups, want the same answer after 2", got, calls)
 	}
 
@@ -45,12 +45,12 @@ func TestResolveStationLogoUnansweredNotCachedForever(t *testing.T) {
 		a.logoSoft[k] = s
 	}
 	a.logoMu.Unlock()
-	if got := a.ResolveStationLogo(fav, "", []string{"station.example"}); got != fav {
+	if got := a.ResolveStationLogo(fav, "", []string{"station.example"}, false); got != fav {
 		t.Fatalf("after the soft window: got %q, want the station's own logo", got)
 	}
 	// A definite answer is cached for the run.
 	before := calls
-	if got := a.ResolveStationLogo(fav, "", []string{"station.example"}); got != fav || calls != before {
+	if got := a.ResolveStationLogo(fav, "", []string{"station.example"}, false); got != fav || calls != before {
 		t.Errorf("definite answer not cached: got %q, %d new lookups", got, calls-before)
 	}
 }
@@ -65,7 +65,7 @@ func TestResolveStationLogoAnsweredMissCached(t *testing.T) {
 			Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 	})}}
 	for i := 0; i < 2; i++ {
-		if got := a.ResolveStationLogo("https://www.station.example/logo.png", "", []string{"station.example"}); got != "" {
+		if got := a.ResolveStationLogo("https://www.station.example/logo.png", "", []string{"station.example"}, false); got != "" {
 			t.Fatalf("got %q, want no logo", got)
 		}
 	}
