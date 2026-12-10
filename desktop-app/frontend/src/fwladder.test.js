@@ -549,7 +549,9 @@ describe('the SoundTouch 10 ladder', () => {
   it('screen A lists the three steps untested, and names the OTG adapter before the start', () => {
     const html = ladderHtml(id10, plan941, {});
     expect(ladderView(plan941, {})).toBe('A');
-    expect(html.match(/fw-ladder-untested/g)).toHaveLength(3);
+    // Three step badges, plus the network route's own "not tested" mark.
+    expect(html.match(/fw-ladder-untested">/g)).toHaveLength(3);
+    expect(html).toContain('data-ladder-note="net-untested"');
     expect(html).not.toContain('fw-ladder-tested');
     expect(html).toContain(esc(en['fwLadder.untested']));
     expect(html).toContain('data-ladder-note="micro-usb"');
@@ -692,7 +694,7 @@ describe('the rest of the Bluetooth chassis', () => {
   it('a SoundTouch 20 with Bluetooth gets the stick ladder with the known buttons and no extra note', () => {
     const plan = planFor('bt-sm2', 'SoundTouch 20', { 'bt-sm2-15.00.20': [{ ...sm2('bt-sm2', '16.00.09'), fallback: true }] });
     const a = ladderHtml(idOf('SoundTouch 20'), plan, {});
-    expect(a.match(/fw-ladder-untested/g)).toHaveLength(3);
+    expect(a.match(/fw-ladder-untested">/g)).toHaveLength(3);
     expect(a).not.toContain('data-ladder-note="no-stick"');
     const c = ladderHtml(idOf('SoundTouch 20'), plan, { started: true, screen: 'C', stepId: 'bt-sm2-14.00.33' });
     expect(c).toContain(esc(en['fwLadder.c3FourVol']));

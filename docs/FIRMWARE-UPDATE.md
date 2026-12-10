@@ -245,7 +245,20 @@ single jump stalls ([section 2](#2-pick-your-route)).
 
 For a speaker on firmware **14 or older**, where the app has a checked
 list of in-between updates ([section 2](#what-st-reborn-can-do-for-your-speaker-today)
-says which). Each step is one update from a USB stick. You need an
+says which).
+
+**Over the network first.** When the app reaches the speaker on your
+home network, each step opens with **Update over the network**: the app
+downloads that step's file, checks it, and sends it to the speaker's own
+update page, the same way as **Update now**. The speaker installs it and
+restarts, and the app reads the new version and shows the next step.
+Only when the update page does not answer or does not take the file
+does that step go by USB stick, as below; the stick is also folded
+under every network step if you prefer it. Sending the in-between steps
+over the network is **not tested on a real speaker yet**, and the app
+says so.
+
+By USB stick, each step is one update from the stick. You need an
 empty USB stick of 2 to 8 GB, and for a SoundTouch 10 or a Portable an
 OTG adapter ([section 5](#the-port)).
 
@@ -501,7 +514,10 @@ Bluetooth chassis (SoundTouch 10, SoundTouch 20 and 30 with a Bluetooth
 button, SA-5, SoundTouch 300, Wireless Link adapter, and the Wave
 SoundTouch IV from 14.0.33), ST Reborn walks you through the ladder.
 When such a speaker reports a firmware older than 15, the firmware
-notice turns into a numbered list of updates. The app prepares each USB
+notice turns into a numbered list of updates. Each step is first offered
+over the network, through the speaker's own update page (untested on a
+real speaker so far, [section 3](#when-the-app-shows-numbered-steps)).
+Where that page does not take the file, the app prepares each USB
 stick, shows the button steps for your speaker, and after **Done, check
 again** moves on to the next step. The last step is Bose's own 27.0.6,
 over the network or by stick. The app remembers the step per speaker,
@@ -962,6 +978,10 @@ address in a public discussion.
   route, and every model other than the first generation SoundTouch 20.
 - Whether Route A or B works on 15.x (the update page exists on 27.x;
   on 15.x it is expected but untested).
+- Any in-between ladder step sent over the network by the app (the
+  update page exists on 14.00.33 in setup mode; whether older firmware
+  serves it on the home network, and whether a step goes in that way,
+  is untested).
 - The button combinations (1, 4 and 5 with Volume minus) on any model
   other than SoundTouch 20 Series I and II.
 - How long each step takes, and what the lights show on models without

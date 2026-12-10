@@ -4,7 +4,10 @@ package main
 // too old to take Bose's last file in one jump (bosefw/ladder.go has the why
 // and the table).
 //
-// Each in-between step goes by USB stick. When the user clicks "Prepare
+// Each step is first offered over the network, through the speaker's own
+// update page (FlashFirmwareStep, app_fwstep.go). This file is the USB stick
+// route, for a step whose update page does not answer or refuses the file,
+// or for an owner who picks the stick. When the user clicks "Prepare
 // stick", the user's own PC downloads the step's zip from the Internet Archive
 // (archive.org, the only host besides Bose's that the app fetches firmware
 // from), checks the zip's size and sha1 against the archive's own metadata,

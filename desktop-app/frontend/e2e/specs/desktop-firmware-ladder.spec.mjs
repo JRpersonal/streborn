@@ -16,8 +16,14 @@
 //   5. The guide resumes on the same step after a reload.
 //   6. "Can't find the speaker?" asks for the version and plans from it.
 //   7. "Another model" plans without the detected model.
-// The screen walk also checks the Portable's own screen C (power button, no
-// unplugging).
+//   8. Each step goes over the network first (screen N): the step is sent to
+//      the speaker's update page, the version read back moves the ladder on.
+//      8b: an update page that does not answer sends the step to the stick,
+//      with the reason, and back again. 8c: a speaker back on its old version
+//      gets "check again" and the stick unfolded, never smaller steps.
+// The stick tests reach screen B through the folded "USB stick" under the
+// network screen. The screen walk also checks the Portable's own screen C
+// (power button, no unplugging).
 //
 // Nothing here downloads anything: every backend call is answered by the mock.
 // With FWLADDER_SHOTS=<folder> the screens are also saved there, light and
@@ -93,10 +99,23 @@ async function shot(lad, name) {
   await lad.screenshot({ path: join(dir, `${name}.png`), animations: 'disabled' });
 }
 
-async function startLadder(lad) {
+// startNet ticks the warning and starts: the step opens over the network.
+async function startNet(lad) {
   await lad.locator('[data-ladder="ack"]').check();
   await lad.locator('[data-ladder="start"]').click();
+  await expect(lad).toContainText(en('fwLadder.netTitle'));
+}
+
+// toStick takes the folded last way under the network screen: the stick.
+async function toStick(lad) {
+  await lad.locator('.fw-ladder-stickfold > summary').click();
+  await lad.locator('[data-ladder="use-stick"]').click();
   await expect(lad).toContainText(en('fwLadder.prepTitle'));
+}
+
+async function startLadder(lad) {
+  await startNet(lad);
+  await toStick(lad);
 }
 
 test.describe('the firmware ladder', () => {
@@ -130,7 +149,8 @@ test.describe('the firmware ladder', () => {
     await mock.expectCalled('GetFirmwareLadderManual', { pred: (c) => c.args[2] === '6.2.1', times: 1 });
     await expect(lad).toContainText(en('fwLadder.reached', { version: '6.2.1' }));
     await expect(lad).toContainText(en('fwLadder.stepTitle', { k: 1, n: 4, version: '07.00.37' }));
-    await expect(lad).toContainText(en('fwLadder.prepTitle'));
+    // The next step is offered over the network first again.
+    await expect(lad).toContainText(en('fwLadder.netTitle'));
   });
 
   test('2b. a stick with other files gets a hint, and Prepare stays on', async ({ app, mock }) => {
@@ -194,6 +214,94 @@ test.describe('the firmware ladder', () => {
   });
 });
 
+// Over the network: FlashFirmwareStep sends the step to the speaker's update
+// page; the mock answers like the backend. The speaker comes back on 6.2.1.
+test.describe('each step over the network first', () => {
+  test.use({
+    ui2: false,
+    scenario: scenario({
+      FlashFirmwareStep: { value: { before: '5.2.0', after: '6.2.1', via: 'page' } },
+    }),
+  });
+
+  test('8. the step goes to the update page, the version read back moves on to the next step', async ({ app, mock }) => {
+    const { page } = app;
+    const lad = await openLadder(page);
+    // Screen A: Bose's app first, then the steps, the network marked untested.
+    await expect(lad.locator('[data-fwroute="app"]')).toContainText(en('fwGuide.r1Title'));
+    await expect(lad.locator('[data-ladder-note="net"]')).toContainText(en('fwLadder.netNote'));
+    await expect(lad.locator('[data-ladder-note="net-untested"]')).toHaveText(en('fwLadder.netUntested'));
+    await shot(lad, 'net-A-plan');
+    await startNet(lad);
+    await expect(lad).toContainText(en('fwLadder.stepTitle', { k: 1, n: 5, version: '06.02.01' }));
+    await expect(lad.locator('.fw-ladder-stickfold')).not.toHaveAttribute('open', '');
+    await expect(lad.locator('[data-ladder="use-stick"]')).toBeHidden();
+    await shot(lad, 'net-N-step');
+    await lad.locator('[data-ladder="net-go"]').click();
+    await expect(page.locator('#warnModal .warn-title')).toContainText(en('fwGuide.autoConfirmTitle'));
+    await page.locator('#warnConfirm').click();
+    await mock.expectCalled('FlashFirmwareStep', { pred: (c) => c.args[0] === 'demobox.local' && c.args[1] === 'st-scm-06.02.01', times: 1 });
+    await mock.expectCalled('RecheckFirmware', { pred: (c) => c.args[0] === 'demobox.local', times: 1 });
+    await expect(lad).toContainText(en('fwLadder.reachedNet', { version: '6.2.1' }));
+    await expect(lad).toContainText(en('fwLadder.stepTitle', { k: 1, n: 4, version: '07.00.37' }));
+    await expect(lad).toContainText(en('fwLadder.netTitle'));
+    await mock.expectCalled('PrepareFirmwareStick', { times: 0 });
+  });
+});
+
+test.describe('an update page that does not answer', () => {
+  test.use({
+    ui2: false,
+    scenario: scenario({
+      FlashFirmwareStep: { error: "FW_ERR:noPage: the speaker's update page does not answer (tried http://192.0.2.10:17008/update.html)" },
+    }),
+  });
+
+  test('8b. sends the step to the stick, with the reason, and back again', async ({ app, mock }) => {
+    const { page } = app;
+    const lad = await openLadder(page);
+    await startNet(lad);
+    await lad.locator('[data-ladder="net-go"]').click();
+    await page.locator('#warnConfirm').click();
+    await mock.expectCalled('FlashFirmwareStep', { times: 1 });
+    const why = lad.locator('[data-ladder-note="net-to-stick"]');
+    await expect(why).toHaveText(en('fwLadder.netToStick', { error: en('fwGuide.err.noPage') }));
+    await expect(lad).toContainText(en('fwLadder.prepTitle'));
+    await expect(lad).toContainText(en('fwLadder.stickOk'));
+    await shot(lad, 'net-B-fallback');
+    await lad.locator('[data-ladder="net-retry"]').click();
+    await expect(lad).toContainText(en('fwLadder.netTitle'));
+    await expect(lad.locator('[data-ladder-note="net-to-stick"]')).toHaveCount(0);
+  });
+});
+
+test.describe('a speaker back on its old version after the network step', () => {
+  test.use({
+    ui2: false,
+    scenario: scenario({
+      FlashFirmwareStep: { value: { before: '7.0.37', after: '7.0.37', via: 'page' } },
+      RecheckFirmware: { value: { found: true, version: '7.0.37', via: 'lan', model: 'SoundTouch 20', moduleType: '', deviceId: 'device-id-here' } },
+    }, PLAN_7X),
+  });
+
+  test('8c. gets "check again" and the stick unfolded, no smaller steps', async ({ app, mock }) => {
+    const { page } = app;
+    const lad = await openLadder(page);
+    await startNet(lad);
+    await lad.locator('[data-ladder="net-go"]').click();
+    await page.locator('#warnConfirm').click();
+    await expect(lad.locator('[data-ladder-note="net-same"]')).toHaveText(en('fwLadder.netSame', { version: '7.0.37' }));
+    await expect(lad.locator('[data-ladder="net-recheck"]')).toBeVisible();
+    await expect(lad.locator('.fw-ladder-stickfold')).toHaveAttribute('open', '');
+    await expect(lad.locator('[data-ladder="smaller"]')).toHaveCount(0);
+    await shot(lad, 'net-N-same');
+    await lad.locator('[data-ladder="net-recheck"]').click();
+    await mock.expectCalled('RecheckFirmware', { times: 2 });
+    await lad.locator('[data-ladder="use-stick"]').click();
+    await expect(lad).toContainText(en('fwLadder.prepTitle'));
+  });
+});
+
 test.describe('a stall on a plan built from a picked version', () => {
   // The user picked "7 to 13"; the speaker really is on 12.x and stays there.
   // Smaller steps from 9.x would be a downgrade, so none are offered.
@@ -242,6 +350,7 @@ test.describe('a step that leaves the version unchanged', () => {
     await expect(lad).toContainText(en('fwLadder.w6'));
     await lad.locator('[data-ladder="smaller"]').click();
     await expect(lad).toContainText(en('fwLadder.stepTitle', { k: 1, n: 5, version: '09.00.41' }));
+    await toStick(lad);
     await expect(lad).toContainText(en('fwLadder.stickOk'));
     await lad.locator('[data-ladder="prepare"]').click();
     await mock.expectCalled('PrepareFirmwareStick', { pred: (c) => c.args[0] === 'st-scm-09.00.41', times: 1 });
@@ -355,9 +464,13 @@ for (const theme of ['light', 'dark']) {
       await lad.locator('[data-ladder="manual-go"]').click();
       await expect(lad).toContainText(en('fwLadder.finalTitle'));
       await expect(lad.locator('.fw-guide[data-fwguide]')).toBeVisible();
-      await expect(lad.locator('[data-ladder="final-stick"]')).toBeVisible();
-      // The last step is the one-click network update the normal guide offers.
+      // Bose's app first, then the one-click network update the normal guide
+      // offers, and the stick folded last: the ladder's own stick preparation.
+      await expect(lad.locator('[data-fwroute="app"]')).toBeVisible();
       await expect(lad.locator('[data-fwflash]')).toBeVisible();
+      await expect(lad.locator('[data-ladder="final-stick"]')).toBeHidden();
+      await lad.locator('.fw-guide-stick > summary').click();
+      await expect(lad.locator('[data-ladder="final-stick"]')).toBeVisible();
       await shot(lad, `${theme}-D-final`);
     });
   });
