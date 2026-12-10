@@ -3,13 +3,16 @@
 //
 // Transfer (copy this speaker's keys to other speakers) is a button of its
 // own beside the menu: people looked for it and did not find it in a menu.
-// Print stickers is done now and then, so it stays in the menu button (the
-// two used to be buttons under the keys and made the Radio page busier,
-// discussion #2272). Both sit together in both layouts: under the keys in the
-// current layout, next to the keys' heading on Speakers > Keys and alarms in
-// the UI 2.0 preview (shell2/speakers/keyeditor.js placeKeyActions, #2350),
-// and Radio in the preview has a Transfer button of its own in the keys' head
-// line (ui2radio.js) that runs the very same flow (presets.js startTransfer).
+// Print stickers is done now and then, so where space is tight it stays in
+// the menu button (the two used to be buttons under the keys and made the
+// Radio page busier, discussion #2272):
+//   - the current layout: Transfer and the menu under the keys;
+//   - Radio in the UI 2.0 preview: Radio's own Transfer (same flow, presets.js
+//     startTransfer) and this menu, moved there, at the end of the keys' head
+//     line (ui2radio.js placeRadioKeyActions);
+//   - Speakers > Keys and alarms in the preview has room, so no menu there:
+//     Transfer (moved, shell2/speakers/keyeditor.js placeKeyActions, #2350)
+//     and a Print stickers button of its own (stickers/dialog.js).
 //
 // Transfer and Print stickers keep their ids (#presetTransferBtn,
 // #stickerPrintBtn) and their own handlers (presets.js, stickers/dialog.js).
@@ -32,6 +35,11 @@ import { escapeAttr, escapeHtml } from '../../utils.js';
 
 const $ = (id) => (typeof document === 'undefined' ? null : document.getElementById(id));
 
+// The menu's box (button and list), its button and its list. There is one
+// menu in the page: the UI 2.0 Radio head line takes this very box
+// (ui2radio.js placeRadioKeyActions), so ids, handlers and the out-of-date
+// dot stay one.
+export const KEY_ACTIONS_BOX = 'keyActions';
 export const KEY_ACTIONS_BTN = 'keyActionsBtn';
 export const KEY_ACTIONS_MENU = 'keyActionsMenu';
 
@@ -55,7 +63,7 @@ export function transferButtonHTML() {
 // entries' own markup.
 export function keyActionsMenuHTML(itemsHTML) {
   const name = t('presets.keyActions');
-  return `<div class="key-actions" id="keyActions">`
+  return `<div class="key-actions" id="${KEY_ACTIONS_BOX}">`
     + `<button type="button" class="btn btn-mini key-actions-btn" id="${KEY_ACTIONS_BTN}" aria-haspopup="menu" aria-expanded="false" aria-controls="${KEY_ACTIONS_MENU}" aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}">`
     + '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>'
     + '<span class="sticker-stale-dot key-actions-dot hidden" id="keyActionsStaleDot" aria-hidden="true"></span>'
@@ -129,7 +137,7 @@ export function openKeyActions(where = 'first') {
   else if (where === 'last') focusItem(list[list.length - 1]);
   if (!outside) {
     outside = (e) => {
-      const box = $('keyActions');
+      const box = $(KEY_ACTIONS_BOX);
       if (box && box.contains(e.target)) return;
       closeKeyActions(false);
     };

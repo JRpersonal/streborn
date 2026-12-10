@@ -147,14 +147,25 @@ describe('Transfer keeps its behaviour as a button of its own', () => {
   });
 });
 
-describe('the UI 2.0 key editor takes Transfer along with the menu', () => {
+describe('the UI 2.0 key editor shows Transfer and Print stickers as buttons, no menu', () => {
   const src = readFileSync(new URL('../../shell2/speakers/keyeditor.js', import.meta.url), 'utf8');
   const at = src.indexOf('function placeKeyActions()');
   const fn = src.slice(at, src.indexOf('\n}', at));
 
-  it('moves Transfer first, then the menu, into the slot by the keys\' heading', () => {
+  it('moves Transfer first into the slot by the keys\' heading, before its own Print stickers', () => {
     expect(fn).toContain("getElementById('presetTransferBtn')");
     expect(fn).toContain('slot.insertBefore(transferBtn, slot.firstChild)');
-    expect(fn).toContain('slot.appendChild(keyActions)');
+    expect(src).toContain('<div class="kae-key-actions" id="kaeKeyActions">$' + '{stickerEditorButtonHTML()}</div>');
+  });
+
+  it('leaves the "More key actions" menu where it is (Radio takes it)', () => {
+    expect(fn).not.toContain("'keyActions'");
+    expect(fn).not.toContain('KEY_ACTIONS');
+    expect(src).not.toContain('keyActionsMenuHTML');
+  });
+
+  it('brings a freshly drawn Print stickers up to date (its dot, its handler)', () => {
+    expect(fn).toContain("slot.querySelector('#kaeStickerBtn')");
+    expect(fn).toMatch(/\(moved \|\| fresh\) && typeof deps\.syncKeyActions === 'function'\) deps\.syncKeyActions\(\)/);
   });
 });

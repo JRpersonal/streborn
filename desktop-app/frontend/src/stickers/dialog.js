@@ -43,13 +43,36 @@ const $ = (id) => (typeof document === 'undefined' ? null : document.getElementB
 
 // ---------- the button and the hint in the keys view ----------
 
-// stickerButtonHTML is the entry in the "More key actions" menu by the keys
-// (views/music/keysmenu.js), next to Transfer, in both layouts. The dot and the
-// hidden sentence are filled by syncStickerEntry when a printed sticker is out
-// of date; the menu button wears the same dot, so the closed menu still says
-// so.
+// The ways into the dialog by the keys, each with its own out-of-date dot and
+// hidden sentence, both filled by syncStickerEntry:
+//   - #stickerPrintBtn, the entry in the "More key actions" menu
+//     (views/music/keysmenu.js) where space is tight: under the keys in the
+//     current layout, and at the end of the keys' head line on Radio in the
+//     UI 2.0 preview (ui2radio.js). The menu button wears the same dot
+//     (#keyActionsStaleDot), so the closed menu still says so;
+//   - #kaeStickerBtn, a button of its own next to Transfer by the heading of
+//     Speakers > Keys and alarms in the preview (shell2/speakers/keyeditor.js),
+//     where there is room for both and no menu.
+export const STICKER_MENU_ENTRY = 'stickerPrintBtn';
+export const STICKER_EDITOR_BTN = 'kaeStickerBtn';
+export const STICKER_ENTRIES = [
+  { id: STICKER_MENU_ENTRY, dot: 'stickerStaleDot', text: 'stickerStaleText' },
+  { id: STICKER_EDITOR_BTN, dot: 'kaeStickerStaleDot', text: 'kaeStickerStaleText' },
+];
+
+const stickerEntryInner = (e) => `${PRINTER_ICON} <span class="key-actions-label">${escapeHtml(t('stickers.btn'))}</span><span class="sticker-stale-dot hidden" id="${e.dot}" aria-hidden="true"></span><span class="visually-hidden" id="${e.text}"></span>`;
+
+// stickerButtonHTML is the entry in the "More key actions" menu.
 export function stickerButtonHTML() {
-  return `<button class="key-actions-item sticker-print-btn" id="stickerPrintBtn" type="button" role="menuitem" tabindex="-1" title="${escapeAttr(t('stickers.btnTitle'))}">${PRINTER_ICON} <span class="key-actions-label">${escapeHtml(t('stickers.btn'))}</span><span class="sticker-stale-dot hidden" id="stickerStaleDot" aria-hidden="true"></span><span class="visually-hidden" id="stickerStaleText"></span></button>`;
+  const e = STICKER_ENTRIES[0];
+  return `<button class="key-actions-item sticker-print-btn" id="${e.id}" type="button" role="menuitem" tabindex="-1" title="${escapeAttr(t('stickers.btnTitle'))}">${stickerEntryInner(e)}</button>`;
+}
+
+// stickerEditorButtonHTML is Print stickers as a button of its own, by the
+// heading of Speakers > Keys and alarms in the UI 2.0 preview.
+export function stickerEditorButtonHTML() {
+  const e = STICKER_ENTRIES[1];
+  return `<button class="btn btn-mini sticker-print-btn kae-sticker-btn" id="${e.id}" type="button" title="${escapeAttr(t('stickers.btnTitle'))}">${stickerEntryInner(e)}</button>`;
 }
 
 // stickerHintHTML is the one-time pointer to the feature, shown under the keys
@@ -62,25 +85,29 @@ export function stickerHintHTML() {
     </div>`;
 }
 
-// syncStickerEntry brings the button's out-of-date marker and the hint in
-// line with what is remembered. Called whenever the keys are drawn; wires the
-// two on first sight.
+// syncStickerEntry brings the out-of-date marker of every way in by the keys
+// that is on the page (the menu entry and its menu button, the key editor's
+// button) and the hint in line with what is remembered. Called whenever the
+// keys are drawn and whenever the key editor draws its button; wires each way
+// in on first sight.
 export function syncStickerEntry() {
-  const btn = $('stickerPrintBtn');
-  if (btn) {
+  let stale = null;
+  for (const e of STICKER_ENTRIES) {
+    const btn = $(e.id);
+    if (!btn) continue;
     if (!btn.dataset.wired) {
       btn.dataset.wired = '1';
       btn.onclick = () => { openStickerDialog(); };
     }
-    const stale = stickersStale();
-    const dot = $('stickerStaleDot');
-    const text = $('stickerStaleText');
+    if (stale === null) stale = stickersStale();
+    const dot = $(e.dot);
+    const text = $(e.text);
     if (dot) dot.classList.toggle('hidden', !stale);
-    const menuDot = $('keyActionsStaleDot');
-    if (menuDot) menuDot.classList.toggle('hidden', !stale);
     if (text) text.textContent = stale ? ` (${t('stickers.stale')})` : '';
     btn.title = stale ? t('stickers.stale') : t('stickers.btnTitle');
   }
+  const menuDot = $('keyActionsStaleDot');
+  if (menuDot) menuDot.classList.toggle('hidden', !(stale === null ? stickersStale() : stale));
   const hint = $('stickerHint');
   if (hint) {
     if (!hint.dataset.wired) {

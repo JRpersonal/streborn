@@ -1,14 +1,16 @@
 // A calmer Radio page (discussion #2272), and Transfer easy to find:
 //   - Transfer is a small button of its own next to the "More key actions"
-//     menu (src/views/music/keysmenu.js), which holds Print stickers, in both
-//     layouts (in the UI 2.0 preview by the keys on Speakers > Keys and alarms,
-//     #2350). The menu keeps the menu button pattern: aria-haspopup,
+//     menu (src/views/music/keysmenu.js), which holds Print stickers, where
+//     space is tight: under the keys in the classic layout, at the end of the
+//     keys' head line on Radio in the UI 2.0 preview (Radio's own Transfer
+//     there). The menu keeps the menu button pattern: aria-haspopup,
 //     aria-expanded, role=menu/menuitem, arrow keys, Escape back to the
 //     button, a click outside closes it. Transfer without another speaker is
 //     off by aria-disabled, and the keyboard still reaches it;
-//   - Radio in the preview has a Transfer of its own at the end of the keys'
-//     head line that runs the same flow, its review and result line under
-//     that line;
+//   - Speakers > Keys and alarms in the preview has room: Transfer and Print
+//     stickers are two buttons by its heading, no menu (#2350);
+//   - Radio's own Transfer runs the same flow, its review and result line
+//     under the head line;
 //   - the line on how the keys work left the Radio page for Help and info,
 //     and stays the keys' description for a screen reader;
 //   - with half of a stereo pair chosen before the first zone round, the
@@ -18,17 +20,26 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
-import { keyActionsBtn, keyActionsMenu, openKeyActions, radioTransferBtn, reachKeyActions } from '../helpers/keyactions.mjs';
+import {
+  editorStickerBtn, keyActionsBtn, keyActionsMenu, openKeyActions, openUi2KeysTab, radioTransferBtn, reachKeyActions, reachTransfer,
+} from '../helpers/keyactions.mjs';
 import { speakersScenario, mergeScenario } from '../../testkit/scenario.mjs';
 import { SPEAKERS3, ROSTER } from '../../testkit/demo-data.mjs';
 
-const transfer = (page) => page.locator('#presetTransferBtn');
+const classicTransfer = (page) => page.locator('#presetTransferBtn');
 const stickers = (page) => page.locator('#stickerPrintBtn');
 const items = (page) => keyActionsMenu(page).getByRole('menuitem');
+
+// The stickers of the living room were saved with other keys on them: the
+// out-of-date dot is on from the first read of its keys.
+const STALE_STICKERS = { seed: { extraStorage: { 'str.stickerPrinted': JSON.stringify({ [ROSTER.livingRoom.deviceID]: 'an-older-sheet' }) } } };
 
 for (const ui2 of [false, true]) {
   test.describe(ui2 ? 'UI 2.0 preview' : 'classic layout', () => {
     test.use({ ui2 });
+    // The Transfer beside the menu: the classic one under the keys, Radio's
+    // own in the preview's head line.
+    const transfer = ui2 ? radioTransferBtn : classicTransfer;
 
     test('1. Transfer is a button next to the menu, which holds Print stickers', async ({ app }) => {
       const { page } = app;
@@ -107,7 +118,7 @@ for (const ui2 of [false, true]) {
     test('3. a click outside closes the menu, and Transfer opens its dialog', async ({ app }) => {
       const { page } = app;
       await openKeyActions(page);
-      await page.locator(ui2 ? '#kaeTitle' : '.topbar-title').click();
+      await page.locator(ui2 ? '#ui2KeysTitle' : '.topbar-title').click();
       await expect(keyActionsMenu(page)).toBeHidden();
       // Transfer opens the same dialog it always did, with one click.
       await transfer(page).click();
@@ -119,19 +130,30 @@ for (const ui2 of [false, true]) {
 
       test('4. Transfer is off, the keyboard still reaches it, and it does nothing', async ({ app }) => {
         const { page } = app;
-        await reachKeyActions(page);
-        await transfer(page).focus();
-        await expect(transfer(page)).toBeFocused();
-        await expect(transfer(page)).toHaveAttribute('aria-disabled', 'true');
-        await expect(transfer(page)).toBeDisabled();
-        await expect(transfer(page)).not.toHaveAttribute('disabled', /.*/);
-        await expect(transfer(page)).toHaveAttribute('title', en('presets.transferNoTargets'));
-        await expect(transfer(page)).toHaveAccessibleDescription(en('presets.transferNoTargets'));
+        // Radio in the preview shows no Transfer then (5d); the one that is
+        // off sits on Speakers > Keys and alarms.
+        if (ui2) await expect(radioTransferBtn(page)).toBeHidden();
+        await reachTransfer(page);
+        const off = classicTransfer(page);
+        await off.focus();
+        await expect(off).toBeFocused();
+        await expect(off).toHaveAttribute('aria-disabled', 'true');
+        await expect(off).toBeDisabled();
+        await expect(off).not.toHaveAttribute('disabled', /.*/);
+        await expect(off).toHaveAttribute('title', en('presets.transferNoTargets'));
+        await expect(off).toHaveAccessibleDescription(en('presets.transferNoTargets'));
         await page.keyboard.press('Enter');
         // force: Playwright itself waits for an aria-disabled button to turn on.
-        await transfer(page).click({ force: true });
+        await off.click({ force: true });
         await expect(page.locator('#presetXferTarget')).toHaveCount(0);
-        // Print stickers in the menu works.
+        // Print stickers in the menu works; on Radio in the preview the menu
+        // alone ends the keys' head line.
+        await reachKeyActions(page);
+        if (ui2) {
+          const head = await page.locator('#view-box .ui2-keys-head').boundingBox();
+          const mb = await keyActionsBtn(page).boundingBox();
+          expect(head.x + head.width - (mb.x + mb.width)).toBeLessThanOrEqual(2);
+        }
         await keyActionsBtn(page).focus();
         await page.keyboard.press('Enter');
         await expect(stickers(page)).toBeFocused();
@@ -144,13 +166,15 @@ for (const ui2 of [false, true]) {
 test.describe('UI 2.0 Radio, calmer', () => {
   test.use({ ui2: true });
 
-  test('5. Radio has no menu and no hint line; the keys still say how they work', async ({ app }) => {
+  test('5. Radio has no classic row and no hint line; the keys still say how they work', async ({ app }) => {
     const { page } = app;
     await expect(page.locator('#ui2KeysTitle')).toBeVisible();
-    // The row with Transfer and the menu moved to Speakers > Keys and alarms
-    // (#2350); Radio has its own Transfer in the keys' head line.
-    await expect(page.locator('#view-box #keyActionsBtn')).toBeHidden();
+    // The classic row is gone from Radio: its menu sits in the keys' head
+    // line, after Radio's own Transfer (5e); its Transfer on Speakers > Keys
+    // and alarms (#2350).
     await expect(page.locator('#view-box .preset-copy-row')).toBeHidden();
+    await expect(page.locator('#view-box .preset-copy-row #keyActionsBtn')).toHaveCount(0);
+    await expect(page.locator('#keyActionsBtn')).toHaveCount(1);
     // No visible line on how the keys work; the keys keep it as their
     // description for a screen reader.
     for (const k of ['ui2.radio.keysHint', 'ui2.radio.keysEditHint']) {
@@ -161,18 +185,27 @@ test.describe('UI 2.0 Radio, calmer', () => {
     await expect(body).toHaveAccessibleDescription(`${en('ui2.radio.keysHint')} ${en('ui2.radio.keysEditHint')}`);
   });
 
-  test('5b. Transfer and the menu sit right beside the one heading of Speakers > Keys and alarms', async ({ app }) => {
+  test('5b. Transfer and Print stickers are two buttons right beside the one heading of Speakers > Keys and alarms', async ({ app }) => {
     const { page } = app;
-    await reachKeyActions(page);
+    await openUi2KeysTab(page);
+    const own = editorStickerBtn(page);
     await expect(page.locator('#ui2KeyEditor .kae-keys-head #presetTransferBtn')).toBeVisible();
-    await expect(page.locator('#ui2KeyEditor .kae-keys-head #keyActionsBtn')).toBeVisible();
+    await expect(page.locator('#ui2KeyEditor .kae-keys-head #kaeStickerBtn')).toBeVisible();
+    // No menu here: there is room for both.
+    await expect(page.locator('#ui2KeyEditor #keyActionsBtn')).toHaveCount(0);
+    await expect(keyActionsBtn(page)).toBeHidden();
+    await expect(own).toHaveAccessibleName(en('stickers.btn'));
+    await expect(own).not.toHaveAttribute('role', /.*/);
+    await expect(own.locator('.sticker-stale-dot')).toBeHidden();
     const title = await page.locator('#kaeTitle').boundingBox();
     const tb = await page.locator('#presetTransferBtn').boundingBox();
-    const btn = await keyActionsBtn(page).boundingBox();
+    const sb = await own.boundingBox();
     expect(tb.x).toBeGreaterThan(title.x + title.width);
     expect(tb.x - (title.x + title.width)).toBeLessThanOrEqual(32);
-    expect(btn.x).toBeGreaterThan(tb.x + tb.width);
-    for (const b of [tb, btn]) expect(Math.abs((b.y + b.height / 2) - (title.y + title.height / 2))).toBeLessThanOrEqual(8);
+    expect(sb.x).toBeGreaterThan(tb.x + tb.width);
+    expect(sb.x - (tb.x + tb.width)).toBeLessThanOrEqual(24);
+    expect(sb.height).toBeGreaterThanOrEqual(40);
+    for (const b of [tb, sb]) expect(Math.abs((b.y + b.height / 2) - (title.y + title.height / 2))).toBeLessThanOrEqual(8);
     // "Keys of ..." no longer repeats the heading on screen; it still names
     // the keys' group for a screen reader.
     await expect(page.locator('#kaeKeysLabel')).toHaveClass(/\bu-sr-only\b/);
@@ -180,9 +213,76 @@ test.describe('UI 2.0 Radio, calmer', () => {
     await page.locator('#ui2SpkTab-sound').click();
     await page.locator('#ui2SpkTab-keys').click();
     await expect(page.locator('#ui2KeyEditor .kae-keys-head #presetTransferBtn')).toBeVisible();
-    await expect(page.locator('#ui2KeyEditor .kae-keys-head #keyActionsBtn')).toBeVisible();
+    await expect(page.locator('#ui2KeyEditor .kae-keys-head #kaeStickerBtn')).toBeVisible();
+    // One click opens the sheet; Escape gives the keyboard back to the button.
+    await own.click();
+    await expect(page.locator('#stickerModal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#stickerModal')).toBeHidden();
+    await expect(own).toBeFocused();
+  });
+
+  test('5e. the "More key actions" menu ends Radio\'s head line after Transfer and opens Print stickers', async ({ app }) => {
+    const { page } = app;
+    const radioBtn = radioTransferBtn(page);
+    const btn = keyActionsBtn(page);
+    await expect(radioBtn).toBeVisible();
+    await expect(page.locator('#view-box .ui2-keys-head #keyActionsBtn')).toBeVisible();
+    await expect(btn).toHaveAccessibleName(en('presets.keyActions'));
+    // Right after Transfer, on its line, at the end of the head line.
+    const head = await page.locator('#view-box .ui2-keys-head').boundingBox();
+    const rb = await radioBtn.boundingBox();
+    const mb = await btn.boundingBox();
+    expect(mb.x).toBeGreaterThan(rb.x + rb.width);
+    expect(mb.x - (rb.x + rb.width)).toBeLessThanOrEqual(24);
+    expect(Math.abs((rb.y + rb.height / 2) - (mb.y + mb.height / 2))).toBeLessThanOrEqual(4);
+    expect(head.x + head.width - (mb.x + mb.width)).toBeLessThanOrEqual(2);
+    expect(mb.width).toBeGreaterThanOrEqual(40);
+    expect(mb.height).toBeGreaterThanOrEqual(40);
+    // Transfer, then the menu button, in the Tab order.
+    await radioBtn.focus();
+    await page.keyboard.press('Tab');
+    await expect(btn).toBeFocused();
+    // The keyboard opens it on Print stickers; Escape goes back.
+    await page.keyboard.press('Enter');
+    await expect(keyActionsMenu(page)).toBeVisible();
+    await expect(stickers(page)).toBeFocused();
+    await expect(items(page)).toHaveCount(1);
+    // The list opens under the button and stays inside the window.
+    const list = await keyActionsMenu(page).boundingBox();
+    expect(list.y).toBeGreaterThanOrEqual(mb.y + mb.height);
+    expect(list.x + list.width).toBeLessThanOrEqual(page.viewportSize().width);
+    await page.keyboard.press('Escape');
+    await expect(keyActionsMenu(page)).toBeHidden();
+    await expect(btn).toBeFocused();
+    // Print stickers opens the sheet; Escape gives the keyboard back to the
+    // menu button.
     await openKeyActions(page);
-    await expect(page.locator('#stickerPrintBtn')).toBeVisible();
+    await stickers(page).click();
+    await expect(page.locator('#stickerModal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#stickerModal')).toBeHidden();
+    await expect(keyActionsMenu(page)).toBeHidden();
+    await expect(btn).toBeFocused();
+  });
+
+  test.describe('with stickers that are out of date', () => {
+    test.use({ scenario: STALE_STICKERS });
+
+    test('5f. the yellow dot is on Radio\'s menu button, on its Print stickers and on the key editor\'s button', async ({ app }) => {
+      const { page } = app;
+      // On the closed menu's button, without opening it.
+      await expect(page.locator('#view-box .ui2-keys-head #keyActionsStaleDot')).toBeVisible();
+      await openKeyActions(page);
+      await expect(page.locator('#stickerStaleDot')).toBeVisible();
+      await expect(stickers(page)).toHaveAccessibleName(new RegExp(en('stickers.stale')));
+      await page.keyboard.press('Escape');
+      // Speakers > Keys and alarms: on its own Print stickers button.
+      await openUi2KeysTab(page);
+      await expect(page.locator('#kaeStickerStaleDot')).toBeVisible();
+      await expect(editorStickerBtn(page)).toHaveAccessibleName(new RegExp(en('stickers.stale')));
+      await expect(editorStickerBtn(page)).toHaveAttribute('title', en('stickers.stale'));
+    });
   });
 
   test('5c. Radio\'s own Transfer ends the keys\' head line and runs the same flow there', async ({ app, mock }) => {

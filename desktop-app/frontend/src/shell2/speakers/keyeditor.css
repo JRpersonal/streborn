@@ -295,11 +295,12 @@ html.ui2 #ui2KeyEditor .u-btn:focus-visible {
   outline-offset: var(--u-focus-offset);
 }
 
-/* The editor's heading with Transfer and the "More key actions" menu (Print
-   stickers; views/music/keysmenu.js) right beside it, moved here from the
-   Music view (placeKeyActions, discussion #2350). Transfer is a button of its
-   own, in the quiet button's look, so it is found without opening a menu.
-   The intro under it brings its own top margin. */
+/* The editor's heading with Transfer and Print stickers right beside it, two
+   buttons in plain sight and no "More key actions" menu: there is room here
+   (discussion #2350). Transfer is moved here from the Music view
+   (placeKeyActions); Print stickers is the frame's own (#kaeStickerBtn) and
+   wears the yellow dot when the printed stickers are out of date. Both in the
+   quiet button's look. The intro under them brings its own top margin. */
 html.ui2 #ui2KeyEditor .kae-keys-head {
   display: flex;
   flex-wrap: wrap;
@@ -313,28 +314,23 @@ html.ui2 #ui2KeyEditor .kae-key-actions {
   align-items: center;
   gap: var(--u-space-2);
 }
-html.ui2 #ui2KeyEditor .kae-key-actions:empty { display: none; }
-html.ui2 #ui2KeyEditor :is(.key-actions-btn, .preset-transfer-btn) {
+html.ui2 #ui2KeyEditor :is(.preset-transfer-btn, .kae-sticker-btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u-space-2);
   min-width: var(--u-target);
   min-height: var(--u-target);
-  padding-inline: var(--u-space-2);
+  padding-inline: var(--u-space-3);
   border: 1px solid var(--u-raised-edge);
   border-radius: var(--u-radius);
   background: var(--u-raised);
   color: var(--u-text);
-}
-html.ui2 #ui2KeyEditor .preset-transfer-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--u-space-2);
-  padding-inline: var(--u-space-3);
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
   font-weight: var(--u-fw-semibold);
 }
-html.ui2 #ui2KeyEditor .key-actions-btn:hover,
-html.ui2 #ui2KeyEditor .preset-transfer-btn:not([aria-disabled="true"]):hover,
-html.ui2 #ui2KeyEditor .key-actions-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
+html.ui2 #ui2KeyEditor .kae-sticker-btn:hover,
+html.ui2 #ui2KeyEditor .preset-transfer-btn:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
 /* Off (no other speaker, or a copy runs): the preview's disabled look, the
    words in the muted colour and a dashed edge (shell2.css .u-btn). */
 html.ui2 #ui2KeyEditor .preset-transfer-btn[aria-disabled="true"] {
@@ -344,28 +340,7 @@ html.ui2 #ui2KeyEditor .preset-transfer-btn[aria-disabled="true"] {
   color: var(--u-muted);
   cursor: not-allowed;
 }
-html.ui2 #ui2KeyEditor .key-actions-menu {
-  z-index: 60;
-  min-width: 220px;
-  padding: var(--u-space-1);
-  border: 1px solid var(--u-hairline);
-  border-radius: var(--u-radius);
-  background: var(--u-surface);
-  /* Its shadow is style.css's .key-actions-menu one. */
-}
-html.ui2 #ui2KeyEditor .key-actions-item {
-  min-height: var(--u-target);
-  padding-inline: var(--u-space-3);
-  border-radius: var(--u-radius);
-  color: var(--u-text);
-  font-family: var(--u-font);
-  font-size: var(--u-fs-md);
-}
-html.ui2 #ui2KeyEditor .key-actions-item:hover,
-html.ui2 #ui2KeyEditor .key-actions-item:focus-visible { background: var(--u-selected); }
-html.ui2 #ui2KeyEditor .key-actions-item[aria-disabled="true"] { color: var(--u-muted); }
-html.ui2 #ui2KeyEditor .key-actions-item[aria-disabled="true"]:hover { background: transparent; }
-html.ui2 #ui2KeyEditor :is(.key-actions-btn, .key-actions-item, .preset-transfer-btn):focus-visible {
+html.ui2 #ui2KeyEditor :is(.preset-transfer-btn, .kae-sticker-btn):focus-visible {
   outline: var(--u-focus-ring) !important;
   outline-offset: var(--u-focus-offset) !important;
   box-shadow: 0 0 0 2px var(--u-bg), 0 0 0 4px var(--u-focus);
