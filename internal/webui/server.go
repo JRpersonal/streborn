@@ -1060,6 +1060,10 @@ type Server struct {
 	// (startvolume.go). Guarded by startVolumeMu.
 	startVolumeWatching bool
 	startVolumeKick     chan struct{}
+	// startVolumeEdgeAt is when the box ws last reported the speaker leaving
+	// standby, the moment a power-on's sinceWakeMs counts from. Guarded by
+	// startVolumeMu.
+	startVolumeEdgeAt time.Time
 	// maxVolumePath overrides the NAND file holding the per-box ceiling, so a
 	// test can point it at a temp tree (maxvolume.go).
 	maxVolumePath string

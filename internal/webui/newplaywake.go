@@ -378,6 +378,11 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 		// level, also when it comes within startVolumeOnce of the last.
 		s.forgetStartVolumeOnStandby()
 	} else {
+		if from == "STANDBY" {
+			// Switched on: the start level is written on this edge when
+			// the speaker came back playing by itself (startvolume.go).
+			s.startVolumeOnWakeEdge(to)
+		}
 		// A power-on watch looks again at once instead of at its next poll.
 		s.kickStartVolumeWatch()
 	}
