@@ -152,6 +152,16 @@ because clearing that other key without being asked is how presets got lost.
 and frees the old one in a single store write. The rule spans both rows, so the
 `slot` in that answer can be `7`-`12`.
 
+A Spotify key saved with `?save=live` that no account on the speaker could
+play is refused with `422` before anything is written:
+`{"code":"spotify-key-no-login","reason":"...","error":"..."}` when the speaker
+has no Spotify login that could play it (`reason` `no-account`,
+`no-usable-login` or `login-rejected`), and
+`{"code":"spotify-key-account-cannot-play",...}` when the account it would play
+with is free or refused by Spotify and no other stored account plays it
+(`reason` `free`, `open` or `refused`). A `PUT` without `?save=live` (restore,
+copy, rewrite) is never refused for this.
+
 ### The second row (slots 7-12)
 
 Slots `7`-`12` are a second row of six presets: slot `6+n` is preset key `n`

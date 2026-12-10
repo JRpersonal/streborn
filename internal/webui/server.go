@@ -368,6 +368,11 @@ type Server struct {
 	// which is the case for the seconds the engine spends logging back in
 	// after the Spotify app moved playback away (#2254). nil = unknown.
 	spotifyStartingAccount func() string
+	// spotifyKeySaveBlock says why a Spotify key saved under account and
+	// holding uri would stay silent ("login-rejected", "refused", "free",
+	// "open"), "" when it plays. A save of what plays is refused on it
+	// (spotifysavegate.go, #2434). nil = never refused for this.
+	spotifyKeySaveBlock func(account, uri string) string
 	// pairPartnerGone names the missing half of a restored stereo pair, so
 	// the zone answer can say why a speaker refuses to play.
 	pairPartnerGone func() (ip, deviceID string)

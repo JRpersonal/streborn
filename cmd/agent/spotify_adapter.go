@@ -39,7 +39,13 @@ var (
 	_ webui.SpotifyAttachClock     = (*spotifyEngine)(nil)
 
 	_ webui.SpotifyKeyAccountRefusal = (*spotifyEngine)(nil)
+	_ webui.SpotifyKeySaveCheck      = (*spotifyEngine)(nil)
 )
+
+// webui.SpotifyKeySaveCheck
+func (e *spotifyEngine) KeySaveBlock(account, uri string) string {
+	return e.m.KeySaveBlock(account, uri)
+}
 
 // webui.SpotifyKeyAccountRefusal
 func (e *spotifyEngine) KeyAccountRefusedSince(t time.Time) (string, bool) {
