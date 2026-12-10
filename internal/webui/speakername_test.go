@@ -189,3 +189,67 @@ func TestHandleBoxNameRefusesNameThatSanitisesToNothing(t *testing.T) {
 		t.Fatalf("status %d, want 400", w.Code)
 	}
 }
+
+// nameRepairRequest runs the one-tap name repair on a speaker of wlan-mode
+// mode reporting info, and returns its answer, the name it wrote and a
+// channel that carries the reboot, if it made one.
+func nameRepairRequest(t *testing.T, mode string, info boxapi.Info) (map[string]any, string, chan struct{}) {
+	t.Helper()
+	_, s := newOTASeamServer(t, mode, testAgentBin)
+	var wrote string
+	rebooted := make(chan struct{}, 1)
+	s.speakerName.readInfo = func(context.Context) (boxapi.Info, error) { return info, nil }
+	s.speakerName.setName = func(_ context.Context, name string) error { wrote = name; return nil }
+	s.speakerName.reboot = func() { rebooted <- struct{}{} }
+	r := httptest.NewRequest(http.MethodPost, "/api/box/name/repair", nil)
+	r.RemoteAddr = "127.0.0.1:5000"
+	w := httptest.NewRecorder()
+	s.handleBoxNameRepair(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	var got map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	return got, wrote, rebooted
+}
+
+// An sm2 speaker is renamed and restarted, as before.
+func TestNameRepairRebootsSM2(t *testing.T) {
+	got, wrote, rebooted := nameRepairRequest(t, "wlan0", boxapi.Info{Name: "Tom & Jerry", ModuleType: "sm2", Variant: "rhino"})
+	if got["status"] != "rebooting" || got["name"] != wrote || wrote == "" || strings.Contains(wrote, "&") {
+		t.Fatalf("answer %v, wrote %q", got, wrote)
+	}
+	select {
+	case <-rebooted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the speaker was not restarted")
+	}
+}
+
+// A speaker a software reboot can leave dark is renamed and NOT restarted:
+// the answer asks the owner to unplug it, a Portable to use its buttons.
+func TestNameRepairAsksToUnplugSensitiveSpeakers(t *testing.T) {
+	cases := []struct {
+		name    string
+		mode    string
+		info    boxapi.Info
+		battery bool
+	}{
+		{"scm SoundTouch 20", "bco", boxapi.Info{Name: "Tom & Jerry", ModuleType: "scm", Variant: "spotty"}, false},
+		{"Portable", "taigan-bco", boxapi.Info{Name: "Tom & Jerry", ModuleType: "scm", Variant: "taigan"}, true},
+		{"SMSC bridge", "wlan0", boxapi.Info{Name: "Tom & Jerry", ModuleType: "sm2", Variant: "rhino", SMSC: true}, false},
+	}
+	for _, c := range cases {
+		got, wrote, rebooted := nameRepairRequest(t, c.mode, c.info)
+		if got["status"] != "unplug" || got["name"] != wrote || wrote == "" || got["battery"] != c.battery {
+			t.Errorf("%s: answer %v, wrote %q", c.name, got, wrote)
+		}
+		select {
+		case <-rebooted:
+			t.Errorf("%s: the speaker was restarted by software", c.name)
+		case <-time.After(2500 * time.Millisecond):
+		}
+	}
+}

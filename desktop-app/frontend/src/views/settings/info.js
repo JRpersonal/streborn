@@ -32,11 +32,13 @@ import {
   SetBoxSpeakerLevel,
   BoxForeignInfluence,
   UndoForeignFinding,
+  SpeakerRestartPlan,
   ListBoxMediaServers,
   EnableBoxMediaServer,
   DisableBoxMediaServer,
 } from '../../api.js';
 import { deps, helpBlock, revealInSettings, formatRel, confirmFor, wireSettingToggle } from './shared.js';
+import { restartPlanFor, unplugNeeded, unplugText } from '../../restartspeaker.js';
 
 export function renderInfoSections(ctx) {
   const { s, info, box } = ctx;
@@ -510,10 +512,17 @@ async function undoForeign(box, f, btn) {
   // A restart is the cure for the runtime shape, so say so before doing it,
   // and say the thing that matters more: while the other app runs it sets its
   // address again the moment the speaker comes back.
+  //
+  // Where a software restart can leave the speaker dark for hours
+  // (restartspeaker.js) it is not restarted from here: the confirmation says
+  // so, and the result tells the owner to unplug it.
+  let plan;
   if (f.undo === 'reboot' || f.undo === 'rewrite') {
+    plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
     const ok = await confirmFor(box, 
       t('speaker.cloudRestoreTitle'),
       `<p>${escapeHtml(t('speaker.cloudRestoreBody', { name: getBoxLabel(box), n: 1 }))}</p>`
+      + (unplugNeeded(plan) ? `<p>${escapeHtml(t('speaker.cloudRestoreUnplugNote', { name: getBoxLabel(box), n: 1 }))}</p>` : '')
       + `<p><b>${escapeHtml(t('speaker.cloudRestoreAppWarning'))}</b></p>`,
     );
     if (!ok) return;
@@ -529,6 +538,11 @@ async function undoForeign(box, f, btn) {
       return;
     }
     if (res && res.rebootRequired) {
+      if (plan === undefined) plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
+      if (unplugNeeded(plan)) {
+        say(unplugText(t, plan, getBoxLabel(box), 'settingsView.foreignUnplugPending'));
+        return;
+      }
       await RebootBox(box.host, box.port);
       say(t('settingsView.foreignRestarting', { name: getBoxLabel(box) }));
       setTimeout(() => refreshForeignInfluence(box).catch(() => {}), 90000);

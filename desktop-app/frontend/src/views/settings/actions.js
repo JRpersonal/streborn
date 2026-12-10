@@ -266,6 +266,7 @@ export function wireActionSections(ctx) {
         showError: (e) => reportError(rmConflictBtn, e),
         removeConflictingMod: RemoveConflictingMod,
         rebootBox: RebootBox,
+        restartPlan: SpeakerRestartPlan,
         rediscover: (afterMs) => {
           if (!deps.discoverBoxes) return;
           if (afterMs > 0) setTimeout(deps.discoverBoxes, afterMs);

@@ -4,8 +4,8 @@
 // UI 2.0 preview (noteSpeakerIssues) and the cloud restore run. Extracted from
 // the main.js monolith; main.js-local helpers arrive through deps.js.
 
-import { EventsOn, KeepSpeakerWiFiCopy, RebootBox, RemoveConflictingMod, RepairSpeakerName, RestartSpeaker, RestoreSTRCloud, isMissingBinding } from '../api.js';
-import { RESTART_HINT_MS, restartAgentOnly, restartDoneText, restartSpeaker } from '../restartspeaker.js';
+import { EventsOn, KeepSpeakerWiFiCopy, RebootBox, RemoveConflictingMod, RepairSpeakerName, RestartSpeaker, RestoreSTRCloud, SpeakerRestartPlan, isMissingBinding } from '../api.js';
+import { RESTART_HINT_MS, UNPLUG_HINT_MS, restartAgentOnly, restartDoneText, restartPlanFor, restartPlansFor, restartSpeaker, unplugNeeded, unplugText } from '../restartspeaker.js';
 import { needsPowerCycle } from '../boxes.js';
 import { runConflictCleanup } from '../conflictcleanup.js';
 import { groupKeyErrorBanners } from '../groupkeys.js';
@@ -252,8 +252,12 @@ export function checkBoxIssueBanner() {
     bnb.disabled = true;
     try {
       for (const box of badName) {
+        // Asked first: where a software restart can leave the speaker dark,
+        // the agent renames it without a restart and the owner unplugs it.
+        const plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
         const name = await RepairSpeakerName(box.host, box.port, box.friendlyName || '');
-        showToast(t('speaker.badNameFixing', { name: name || getBoxLabel(box) }));
+        if (unplugNeeded(plan)) showToast(unplugText(t, plan, name || getBoxLabel(box), 'speaker.badNameUnplugPending'), UNPLUG_HINT_MS);
+        else showToast(t('speaker.badNameFixing', { name: name || getBoxLabel(box) }));
         box.friendlyName = name || box.friendlyName;
         box.speakerNameUnsafe = false;
         const idx = (state.boxes || []).findIndex(b => b && b.deviceID === box.deviceID);
@@ -276,6 +280,7 @@ export function checkBoxIssueBanner() {
       t, confirmWarn, showToast, showError,
       removeConflictingMod: RemoveConflictingMod,
       rebootBox: RebootBox,
+      restartPlan: SpeakerRestartPlan,
       rediscover: (afterMs) => {
         if (afterMs > 0) setTimeout(deps.discoverBoxes, afterMs);
         else deps.discoverBoxes();
@@ -323,9 +328,14 @@ function noteSpeakerIssues(part) {
 export async function runCloudRestore(boxes, btn) {
   if (!boxes || !boxes.length) return;
   const names = boxes.map(b => getBoxLabel(b)).join(', ');
+  // A speaker a software restart can leave dark for hours is not restarted
+  // from here (restartspeaker.js): the confirmation names it, and the result
+  // tells the owner to unplug it.
+  const plans = await restartPlansFor(boxes, { plan: SpeakerRestartPlan });
   const ok = await confirmWarn(
     t('speaker.cloudRestoreTitle'),
     `<p>${escapeHtml(t('speaker.cloudRestoreBody', { name: names, n: boxes.length }))}</p>`
+    + cloudRestoreUnplugNote(boxes, plans)
     + `<p><b>${escapeHtml(t('speaker.cloudRestoreAppWarning'))}</b></p>`,
   );
   if (!ok) return;
@@ -343,8 +353,13 @@ export async function runCloudRestore(boxes, btn) {
       host: b.host, port: b.port, name: getBoxLabel(b),
     })));
     const done = (results || []).filter(r => r && r.restored);
-    const failed = (results || []).filter(r => r && !r.restored);
-    if (!failed.length) {
+    const unplug = (results || []).filter(r => r && !r.restored && r.unplugNeeded);
+    const failed = (results || []).filter(r => r && !r.restored && !r.unplugNeeded);
+    const unplugLines = unplug.map(r => unplugText(t, { battery: !!r.battery }, r.name || r.host, 'speaker.cloudRestoreUnplugPending'));
+    if (!failed.length && unplug.length) {
+      // STR's part is done everywhere; the restart is the owner's on these.
+      showToast([...(done.length ? [t('speaker.cloudRestoreDone', { n: done.length })] : []), ...unplugLines].join(' '), UNPLUG_HINT_MS);
+    } else if (!failed.length) {
       showToast(t('speaker.cloudRestoreDone', { n: done.length }));
     } else {
       // Name the speakers that are still wrong and why. A partial repair
@@ -352,9 +367,9 @@ export async function runCloudRestore(boxes, btn) {
       const detail = failed
         .map(r => `${r.name || r.host}: ${r.error || r.stillForeign || '?'}`)
         .join('; ');
-      showError(t('speaker.cloudRestorePartial', {
+      showError([t('speaker.cloudRestorePartial', {
         ok: done.length, bad: failed.length, detail,
-      }));
+      }), ...unplugLines].join('\n'));
     }
     deps.discoverBoxes();
   } catch (e) {
@@ -363,4 +378,13 @@ export async function runCloudRestore(boxes, btn) {
     try { off(); } catch {}
     btn.disabled = false;
   }
+}
+
+// cloudRestoreUnplugNote is the confirmation's line for the speakers the
+// restore does not restart by software (plans from restartPlansFor, in the
+// order of boxes); '' when there are none.
+export function cloudRestoreUnplugNote(boxes, plans) {
+  const held = (boxes || []).filter((b, i) => unplugNeeded(plans && plans[i]));
+  if (!held.length) return '';
+  return `<p>${escapeHtml(t('speaker.cloudRestoreUnplugNote', { name: held.map(b => getBoxLabel(b)).join(', '), n: held.length }))}</p>`;
 }

@@ -16,6 +16,7 @@ import {
   SetPreset,
   RestoreBoxSnapshot,
   RebootBox,
+  SpeakerRestartPlan,
   BrowserOpenURL,
   AnnounceExample,
   SendAnnounce,
@@ -30,8 +31,9 @@ import {
 } from '../../api.js';
 import {
   deps, helpBlock, discussLink, revealInSettings, confirmFor,
-  reportError, reportDone, reportFieldError, clearFieldErrors,
+  reportError, reportDone, reportFieldError, clearFieldErrors, settingsBoxLabel,
 } from './shared.js';
+import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from '../../restartspeaker.js';
 
 // Where the voice-control explanation lives. In the repo for now so the link
 // works the day the button ships; move it to the website page when that exists
@@ -382,6 +384,15 @@ export function wireAdvancedSections(ctx) {
         out.textContent = parts.join('\n');
       }
       if (r && r.rebootRecommended) {
+        // Not by software where that can leave the speaker dark for hours
+        // (restartspeaker.js): the result says the restart is the owner's.
+        const plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
+        if (unplugNeeded(plan)) {
+          const msg = unplugText(t, plan, settingsBoxLabel(box), 'settingsView.restoreUnplugPending');
+          if (out) out.textContent = [out.textContent, msg].filter(Boolean).join('\n');
+          reportDone(out || 'boxRestoreBtn', msg, UNPLUG_HINT_MS);
+          return;
+        }
         const ok = await confirmFor(box, t('speaker.rebootConfirmTitle'), t('settingsView.restoreRebootBody'));
         if (ok) {
           try {

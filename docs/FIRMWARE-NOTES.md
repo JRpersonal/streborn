@@ -255,7 +255,11 @@ UTF-8 is read as Latin-1), and the agent recognises a bad name the Bose app
 or the stock web UI set (`internal/webui/speakername.go`): it reports
 `speakerNameUnsafe` on `/api/agent/version`, probes the description once
 after a renderer 404, and offers a rename-and-restart on
-`POST /api/box/name/repair`.
+`POST /api/box/name/repair`. On a speaker whose restart plan
+(`GET /api/box/restart`) is agent-only, the repair renames without the
+restart and answers `{"status":"unplug","name":...,"battery":bool}`: a
+software reboot can leave that chassis dark for hours, so the owner unplugs
+it (a Portable: charger, hold AUX), and the app and the phone page say so.
 
 ## The `:8090` HTTP API vs the official doc
 

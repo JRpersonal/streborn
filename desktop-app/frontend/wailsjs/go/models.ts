@@ -329,6 +329,8 @@ export namespace main {
 	    host: string;
 	    name: string;
 	    rebooted: boolean;
+	    unplugNeeded?: boolean;
+	    battery?: boolean;
 	    cameBack: boolean;
 	    restored: boolean;
 	    stillForeign?: string;
@@ -343,6 +345,8 @@ export namespace main {
 	        this.host = source["host"];
 	        this.name = source["name"];
 	        this.rebooted = source["rebooted"];
+	        this.unplugNeeded = source["unplugNeeded"];
+	        this.battery = source["battery"];
 	        this.cameBack = source["cameBack"];
 	        this.restored = source["restored"];
 	        this.stillForeign = source["stillForeign"];

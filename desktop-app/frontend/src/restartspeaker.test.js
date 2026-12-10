@@ -4,7 +4,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   restartPlanFor, restartConfirmBody, restartSpeaker, restartDoneText, restartAgentOnly,
+  unplugNeeded, unplugText, restartPlansFor, UNPLUG_HINT_MS,
 } from './restartspeaker.js';
+import { srcOf, srcContaining } from './test/source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const box = { host: '192.0.2.1', port: 8888 };
@@ -82,5 +84,85 @@ describe('restart speaker (chassis-aware)', () => {
       const storm = src.slice(src.indexOf('storm'));
       expect(storm, f).toContain('restartSpeaker(box, { restart: RestartSpeaker, reboot: RebootBox, isMissingBinding })');
     }
+  });
+});
+
+// The flows that end in a restart (2026-12-10): on a speaker whose plan says
+// ST Reborn alone, none of them restarts it by software; each says what waits
+// for the restart and how the owner makes it.
+describe('flows that end in a restart, on a speaker that must not reboot by software', () => {
+  it('needs the owner only where the plan says ST Reborn alone', () => {
+    expect(unplugNeeded({ mode: 'agent' })).toBe(true);
+    expect(unplugNeeded({ mode: 'speaker' })).toBe(false);
+    expect(unplugNeeded({ mode: '' })).toBe(false);
+    expect(unplugNeeded(null)).toBe(false);
+  });
+
+  it('says what waits for the restart, then how to make it', () => {
+    expect(unplugText(t, { mode: 'agent' }, 'Kitchen', 'speaker.badNameUnplugPending'))
+      .toBe('speaker.badNameUnplugPending(Kitchen) speaker.unplugToFinish(Kitchen)');
+    expect(unplugText(t, { mode: 'agent', battery: true }, 'Kitchen', ''))
+      .toBe('speaker.unplugToFinishBattery(Kitchen)');
+    expect(UNPLUG_HINT_MS).toBeGreaterThanOrEqual(15000);
+  });
+
+  it('asks every speaker at once and never throws', async () => {
+    const plans = await restartPlansFor([box, { host: '192.0.2.2', port: 8888 }], {
+      plan: async (host) => { if (host === '192.0.2.2') throw new Error('timeout'); return { mode: 'agent' }; },
+    });
+    expect(plans).toEqual([{ mode: 'agent' }, null]);
+  });
+
+  it('has the words in every bundle, without dashes', () => {
+    const dir = join(here, 'i18n', 'bundles');
+    const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+    expect(files.length).toBe(14);
+    const keys = ['speaker.unplugToFinish', 'speaker.unplugToFinishBattery', 'settingsView.restoreUnplugPending',
+      'speaker.cloudRestoreUnplugPending', 'speaker.cloudRestoreUnplugNote', 'speaker.badNameUnplugPending',
+      'settingsView.removeConflictUnplugPending', 'speaker.sshCloseUnplugPending', 'settingsView.foreignUnplugPending'];
+    const named = ['speaker.unplugToFinish', 'speaker.unplugToFinishBattery', 'speaker.cloudRestoreUnplugPending', 'speaker.cloudRestoreUnplugNote', 'speaker.badNameUnplugPending'];
+    for (const f of files) {
+      const b = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      for (const k of keys) {
+        const v = b[k];
+        expect(v, `${f}: ${k}`).toBeTruthy();
+        expect(v, `${f}: ${k} uses a dash`).not.toMatch(/[–—]| - /);
+        if (named.includes(k)) expect(v, `${f}: ${k}`).toContain('{{name}}');
+      }
+      expect(b['speaker.unplugToFinishBattery'], f).toContain('AUX');
+    }
+  });
+
+  it('each flow asks the plan before it restarts, and does not restart where it says no', () => {
+    const flows = {
+      'preset store restore': srcContaining("t('settingsView.restoreRebootBody')"),
+      'foreign address undo': srcOf('undoForeign'),
+      'SSH close (settings)': srcContaining("$('securityRebootBtn')"),
+      'SSH close (banner)': srcContaining('if (gsb) gsb.onclick'),
+    };
+    for (const [name, src] of Object.entries(flows)) {
+      const asked = src.indexOf('if (unplugNeeded(plan)) {');
+      expect(asked, name).toBeGreaterThan(-1);
+      expect(src.indexOf('restartPlanFor(box, { plan: SpeakerRestartPlan })'), name).toBeGreaterThan(-1);
+      expect(asked, `${name}: asks after rebooting`).toBeLessThan(src.indexOf('await RebootBox('));
+      expect(src.slice(asked, src.indexOf('return;', asked)), name).toContain('unplugText(t, plan,');
+    }
+    expect(srcContaining("$('securityRebootBtn')")).toContain("'speaker.sshCloseUnplugPending'");
+    expect(srcContaining('if (gsb) gsb.onclick')).toContain("'speaker.sshCloseUnplugPending'");
+    expect(srcOf('undoForeign')).toContain("'settingsView.foreignUnplugPending'");
+    expect(srcContaining("t('settingsView.restoreRebootBody')")).toContain("'settingsView.restoreUnplugPending'");
+  });
+
+  it('the name repair and the cloud restore say it too', () => {
+    for (const src of [srcOf('runSpeakerAttention'), srcOf('checkBoxIssueBanner')]) {
+      const fix = src.slice(src.indexOf('RepairSpeakerName(') - 400);
+      expect(fix).toContain('restartPlanFor(box, { plan: SpeakerRestartPlan })');
+      expect(fix).toContain("unplugText(t, plan, name || getBoxLabel(box), 'speaker.badNameUnplugPending')");
+    }
+    const cloud = srcOf('runCloudRestore');
+    expect(cloud).toContain('restartPlansFor(boxes, { plan: SpeakerRestartPlan })');
+    expect(cloud).toContain('cloudRestoreUnplugNote(boxes, plans)');
+    expect(cloud).toContain('r.unplugNeeded');
+    expect(cloud).toContain("'speaker.cloudRestoreUnplugPending'");
   });
 });

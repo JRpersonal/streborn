@@ -43,6 +43,11 @@ type CloudRestoreResult struct {
 	Name string `json:"name"`
 	// Rebooted is true when the speaker was restarted for this.
 	Rebooted bool `json:"rebooted"`
+	// UnplugNeeded is set on a speaker a software restart can leave dark: STR
+	// did its part and did not restart it, the owner has to (unplug it, or on
+	// a battery speaker, Battery, hold AUX). Restored stays false until then.
+	UnplugNeeded bool `json:"unplugNeeded,omitempty"`
+	Battery      bool `json:"battery,omitempty"`
 	// CameBack is true when it answered again afterwards.
 	CameBack bool `json:"cameBack"`
 	// Restored is the only field that means success: the speaker no longer
@@ -130,6 +135,15 @@ func (a *App) restoreOneCloudURL(t CloudRestoreTarget) CloudRestoreResult {
 
 	// 2. The restart. This is the actual cure and there is no quieter one: the
 	// firmware reads the cloud address once, at boot.
+	//
+	// Not by software on a speaker that a soft reboot can leave dark for hours
+	// (the agent's restart plan, app_restart.go): there the owner unplugs it,
+	// and the app says so with this speaker's name.
+	if unplug, battery := a.restartNeedsUnplug(t.Host, t.Port); unplug {
+		a.recordOTA(t.Host, "cloud restore: the address is put right; no restart from STR on this chassis (a software reboot can leave it dark), the user is asked to unplug the speaker to finish")
+		res.UnplugNeeded, res.Battery = true, battery
+		return res
+	}
 	// Through the shared door, so this restart is in the journal like every
 	// other one. It used to be a bare POST: no record, and no SSH invalidation
 	// either, so the next SSH command after it failed once for no visible
