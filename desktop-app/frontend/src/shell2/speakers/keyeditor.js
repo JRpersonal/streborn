@@ -294,7 +294,9 @@ function paint(force = false) {
 }
 
 // placeKeyActions moves Transfer and the "More key actions" menu (Print
-// stickers) from wherever they are into their slot beside the keys' heading,
+// stickers) from wherever they are into their slot beside the editor's
+// heading ("Assign keys on ..."; the keys' own "Keys of ..." only names their
+// group for a screen reader, so the card does not say the same thing twice),
 // Transfer first, once per frame: a repaint that finds them there moves
 // nothing, so a button or a menu that has the keyboard keeps it.
 // deps.syncKeyActions brings them up to date right away (Transfer is off
@@ -403,14 +405,14 @@ function paintSearchForm() {
 function frameHTML() {
   return `
     <section class="u-card kae" aria-labelledby="kaeTitle">
-      <h3 class="kae-title" id="kaeTitle"></h3>
+      <div class="kae-keys-head">
+        <h3 class="kae-title" id="kaeTitle"></h3>
+        <div class="kae-key-actions" id="kaeKeyActions"></div>
+      </div>
       <p class="kae-intro">${escapeHtml(L('intro'))}</p>
       <div class="kae-grid">
         <div class="kae-keys">
-          <div class="kae-keys-head">
-            <h4 class="kae-sub" id="kaeKeysLabel"></h4>
-            <div class="kae-key-actions" id="kaeKeyActions"></div>
-          </div>
+          <h4 class="u-sr-only" id="kaeKeysLabel"></h4>
           <div class="kae-keyarea" id="kaeKeyArea"></div>
           <div class="kae-now">
             <p class="kae-now-text" id="kaeNowText"></p>

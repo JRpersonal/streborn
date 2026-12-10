@@ -2200,6 +2200,7 @@
   "presets.transferBtn": "Przenieś",
   "presets.keyActions": "Więcej działań dla przycisków",
   "presets.transferNoTargets": "Nie znaleziono innego głośnika do przeniesienia",
+  "presets.transferTooltip": "Skopiuj przyciski na inny głośnik",
   "presets.transferReplacesBoth": "Na wybranym głośniku każdy przycisk ustawiony tutaj, na jedno lub na dwa naciśnięcia, zastąpi ten sam przycisk. Pozostałe przyciski na nim zostają bez zmian.",
   "presets.transferIntro": "Kopiuje przyciski głośnika {{name}} na inny głośnik w twojej sieci, żeby nie trzeba było ustawiać każdego ręcznie.",
   "presets.transferReplacesRow": "Na wybranym głośniku przyciski od 1 do 6 ustawione tutaj zastąpią te same przyciski. Pozostałe przyciski na nim zostają bez zmian.",

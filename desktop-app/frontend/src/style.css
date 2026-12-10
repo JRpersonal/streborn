@@ -567,8 +567,11 @@ body {
 .sticker-speaker.is-left-out strong,
 .sticker-speaker.is-left-out .sticker-housing { opacity: 0.5; }
 .sticker-speaker.is-left-out .sticker-housing label { cursor: default; }
-.sticker-speaker-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.sticker-speaker-name .muted { padding: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* The name wins the room: the model starts from zero width and only fills
+   what the name leaves, so it is the model that gets the ellipsis. The name
+   is cut only when it alone is wider than the card. */
+.sticker-speaker-name strong { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sticker-speaker-name .muted { padding: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sticker-housing { display: inline-flex; gap: 14px; }
 .sticker-housing label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .sticker-large { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; cursor: pointer; align-self: flex-start; }

@@ -2200,6 +2200,7 @@
   "presets.transferBtn": "Overzetten",
   "presets.keyActions": "Meer acties voor de toetsen",
   "presets.transferNoTargets": "Geen andere speaker gevonden om naar over te zetten",
+  "presets.transferTooltip": "De toetsen naar een andere speaker kopiëren",
   "presets.transferReplacesBoth": "Op de speaker die je kiest, overschrijft elke toets die hier is ingesteld, voor één keer en twee keer drukken, dezelfde toets daar. Alle andere toetsen daar blijven zoals ze zijn.",
   "presets.transferIntro": "Kopieert de toetsen van {{name}} naar een andere speaker in je netwerk, zodat je ze niet allemaal met de hand hoeft in te stellen.",
   "presets.transferReplacesRow": "Op de speaker die je kiest, overschrijven de toetsen 1 tot en met 6 die hier zijn ingesteld dezelfde toetsen daar. Alle andere toetsen daar blijven zoals ze zijn.",

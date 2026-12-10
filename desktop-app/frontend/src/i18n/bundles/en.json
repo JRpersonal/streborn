@@ -2200,6 +2200,7 @@
   "presets.transferBtn": "Transfer",
   "presets.keyActions": "More key actions",
   "presets.transferNoTargets": "No other speaker found to transfer to",
+  "presets.transferTooltip": "Copy the keys to another speaker",
   "presets.transferReplacesBoth": "On the speaker you choose, every key set here, pressed once or twice, overwrites the same key there. All other keys there stay as they are.",
   "presets.transferIntro": "Copies the keys of {{name}} to another speaker on your network, so you do not have to set up each one by hand.",
   "presets.transferReplacesRow": "On the speaker you choose, keys 1 to 6 that are set here overwrite the same keys there. All other keys there stay as they are.",
