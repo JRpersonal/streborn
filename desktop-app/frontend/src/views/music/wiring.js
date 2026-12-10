@@ -11,7 +11,7 @@ import { $, clearNoticeDismissal, showError } from '../../utils.js';
 import { streamSourceOpened } from '../streamsource.js';
 import { deps } from './deps.js';
 import { action, loneRepeatOn, mountTrackSeek, queueAction, refreshQueue, renderNowPlayingBar, spotifyPlayModeAction, spotifyPlayModesOn } from './nowplaying.js';
-import { nextLoneRepeat } from '../../playmodeinuse.js';
+import { nextRepeat } from '../../playmodeinuse.js';
 
 // tellSpeakersServerAlive passes a returning music server on to every STR
 // speaker, so a queue it ended stops saying "music server not responding" in
@@ -108,7 +108,7 @@ export function mountWiring() {
     if (spotifyPlayModesOn()) { spotifyPlayModeAction('repeat'); return; }
     const cur = (state.queue && state.queue.repeat) || 'off';
     // A single track steps between off and Repeat-one only (#2376).
-    const nextMode = loneRepeatOn() ? nextLoneRepeat(cur) : cur === 'off' ? 'all' : cur === 'all' ? 'one' : 'off';
+    const nextMode = nextRepeat(cur, loneRepeatOn());
     queueAction((h, p) => QueueRepeat(h, p, nextMode));
   };
 }

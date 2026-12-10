@@ -52,7 +52,7 @@ import { libraryTrackRef, saveLibraryTrackPreset } from '../librarytrackref.js';
 import { withoutMacMetadata, speakerRefusingPushes } from '../libraryplayfail.js';
 import { parsePresetConflict } from '../presetmove.js';
 import { libraryRowStatus } from '../librarynow.js';
-import { playModeInUse } from '../playmodeinuse.js';
+import { nextRepeat, playModeInUse, shownRepeat } from '../playmodeinuse.js';
 import { folderStack, sharedAlbum, splitCardFolder } from '../shell2/gotosource.js';
 import { PLAY_ICON } from '../glyphs.js';
 
@@ -102,6 +102,11 @@ const libState = {
   nudged: new Set(),  // "box|udn|address" the speaker was told to look up (nudgeBoxLibrary)
   shuffle: false,     // "Play folder" shuffle toggle (UI state, default off)
   repeat: 'off',      // "Play folder" repeat mode: "off" | "all" | "one" (default off)
+  // A lone library track plays now, as the player's More row last said
+  // (loneRepeatOn, handed over with libraryNowPlaying): the repeat buttons
+  // show what repeat does to it (shownRepeat), while repeat above stays the
+  // mode the next folder play takes (#2376 follow-up).
+  loneTrack: false,
   // The order folders and loose files are listed in (#1257): the server's, or
   // A to Z. This viewer's choice, remembered in the app (librarysort.js).
   sort: SORT_SERVER,
@@ -365,24 +370,55 @@ let playModePressAt = 0;
 // leaves a sticky Repeat-one out for its run, #2269) or a single track, they
 // showed something other than what played (#2269, #2376). An older agent's
 // idle answer does not say, and the buttons keep what they showed.
-function followPlayModeInUse() {
+//
+// A lone library track plays on the sticky mode, and the player's More row
+// shows what that does to the track: Repeat-one for a sticky Repeat-all. The
+// buttons here showed the sticky Repeat-all beside it (#2376 follow-up), so
+// they now draw the same shownRepeat while such a track plays, and keep the
+// sticky mode itself for the next folder play. lone is More's own verdict
+// (loneRepeatOn), so the two never disagree on what plays.
+function followPlayModeInUse(lone) {
   if (Date.now() - playModePressAt < PLAY_MODE_PRESS_HOLD_MS) return;
   const m = playModeInUse(state.queue);
-  if (!m || (m.shuffle === libState.shuffle && m.repeat === libState.repeat)) return;
-  libState.shuffle = m.shuffle;
-  libState.repeat = m.repeat;
+  const modeMoved = !!m && (m.shuffle !== libState.shuffle || m.repeat !== libState.repeat);
+  if (!modeMoved && lone === libState.loneTrack) return;
+  if (modeMoved) {
+    libState.shuffle = m.shuffle;
+    libState.repeat = m.repeat;
+  }
+  libState.loneTrack = lone;
   paintPlayModeButtons();
+}
+
+// libRepeatShown is the repeat the Library's buttons draw: the one the
+// player's More row draws for the same stream.
+function libRepeatShown() {
+  return shownRepeat(libState.repeat, libState.loneTrack);
+}
+
+// pressLibRepeat steps the repeat after a press on one of the Library's
+// buttons, the way a press in More steps it, and sends it to the speaker.
+function pressLibRepeat() {
+  libState.repeat = nextRepeat(libState.repeat, libState.loneTrack);
+  pushQueueMode('/api/queue/repeat', { mode: libState.repeat });
+  paintPlayModeButtons();
+}
+
+// classicRepeatLabel is the classic layout's repeat button text for mode.
+function classicRepeatLabel(mode) {
+  return `&#128257; ${escapeHtml(t('controls.repeat'))}${mode === 'one' ? ' ¹' : ''}`;
 }
 
 // paintPlayModeButtons brings the drawn shuffle and repeat buttons of both
 // layouts to libState in place, without drawing the folder again.
 function paintPlayModeButtons() {
+  const repeat = libRepeatShown();
   for (const b of document.querySelectorAll('.lib2-shuffle')) b.setAttribute('aria-pressed', libState.shuffle ? 'true' : 'false');
-  for (const b of document.querySelectorAll('.lib2-repeat')) setRepeatButton(b, libState.repeat);
+  for (const b of document.querySelectorAll('.lib2-repeat')) setRepeatButton(b, repeat);
   for (const b of document.querySelectorAll('.lib-queue-shuffle')) b.classList.toggle('active', libState.shuffle);
   for (const b of document.querySelectorAll('.lib-queue-repeat')) {
-    b.classList.toggle('active', libState.repeat !== 'off');
-    b.innerHTML = `&#128257; ${escapeHtml(t('controls.repeat'))}${libState.repeat === 'one' ? ' ¹' : ''}`;
+    b.classList.toggle('active', repeat !== 'off');
+    b.innerHTML = classicRepeatLabel(repeat);
   }
 }
 
@@ -978,9 +1014,11 @@ function rowStatusFor(key) {
 // after a skip it moves to the new track, and a Library drawn again later
 // draws it from the same list. The marker used to be the one-off answer to a
 // click on a row, so it stayed on that row while a folder played on, and was
-// gone once the Library was drawn again (#1874).
-export function libraryNowPlaying(urls) {
-  followPlayModeInUse();
+// gone once the Library was drawn again (#1874). opts.loneTrack is the
+// player's verdict that a lone library track plays (loneRepeatOn), for the
+// shuffle and repeat buttons (followPlayModeInUse).
+export function libraryNowPlaying(urls, opts = {}) {
+  followPlayModeInUse(opts.loneTrack === true);
   const next = Array.isArray(urls) ? urls.filter(Boolean) : [];
   if (next.length === libNowURLs.length && next.every((u, i) => u === libNowURLs[i])) return;
   const touched = new Set([...libNowURLs, ...next].map((u) => `u:${u}`));
@@ -2009,7 +2047,7 @@ function ui2FolderHTML() {
       speaker: speakerName(),
       folder: title,
       shuffle: !!libState.shuffle,
-      repeat: libState.repeat || 'off',
+      repeat: libRepeatShown(),
       status: libState.ui2.status.get('folder'),
       hint: subs ? t('library.subfoldersHint', { depth: LIB_TREE_MAX_DEPTH }) : '',
       note: libState.ui2.status.get('folderCut'),
@@ -2249,12 +2287,7 @@ function wireLibraryUi2(el) {
       pushQueueMode('/api/queue/shuffle', { on: libState.shuffle });
       return;
     }
-    if ((b = hit('.lib2-repeat'))) {
-      libState.repeat = libState.repeat === 'off' ? 'all' : libState.repeat === 'all' ? 'one' : 'off';
-      setRepeatButton(b, libState.repeat);
-      pushQueueMode('/api/queue/repeat', { mode: libState.repeat });
-      return;
-    }
+    if (hit('.lib2-repeat')) { pressLibRepeat(); return; }
     if (hit('#lib2Retry')) { libState.ui2.focus = 'heading'; libraryBrowseCurrent(); return; }
     // The search that did not run, again with the same words and field.
     if (hit('#lib2SearchRetry')) {
@@ -2424,7 +2457,7 @@ function renderLibrary() {
         <button class="btn lib-play-folder-btn">${PLAY_ICON} ${escapeHtml(t('controls.playFolder'))}</button>
         <button class="btn lib-save-folder-btn" title="${escapeAttr(t('controls.saveFolderPreset'))}"><span aria-hidden="true">&#10133;</span> ${escapeHtml(t('controls.saveFolderPreset'))}</button>
         <button class="btn btn-mini toggle-btn lib-queue-shuffle${libState.shuffle ? ' active' : ''}" title="${escapeAttr(t('controls.shuffle'))}">&#128256; ${escapeHtml(t('controls.shuffle'))}</button>
-        <button class="btn btn-mini toggle-btn lib-queue-repeat${libState.repeat !== 'off' ? ' active' : ''}" title="${escapeAttr(t('controls.repeat'))}">&#128257; ${escapeHtml(t('controls.repeat'))}${libState.repeat === 'one' ? ' ¹' : ''}</button>
+        <button class="btn btn-mini toggle-btn lib-queue-repeat${libRepeatShown() !== 'off' ? ' active' : ''}" title="${escapeAttr(t('controls.repeat'))}">${classicRepeatLabel(libRepeatShown())}</button>
       </div>${subs ? `
       <p class="library-subfolders-hint">${escapeHtml(t('library.subfoldersHint', { depth: LIB_TREE_MAX_DEPTH }))}</p>` : ''}` : '';
     // The search row used to be tied to nItems, so a folder holding only
@@ -2514,12 +2547,7 @@ function renderLibrary() {
     pushMode('/api/queue/shuffle', { on: libState.shuffle });
   };
   const qRepeatBtn = el.querySelector('.lib-queue-repeat');
-  if (qRepeatBtn) qRepeatBtn.onclick = () => {
-    libState.repeat = libState.repeat === 'off' ? 'all' : libState.repeat === 'all' ? 'one' : 'off';
-    qRepeatBtn.classList.toggle('active', libState.repeat !== 'off');
-    qRepeatBtn.innerHTML = `&#128257; ${escapeHtml(t('controls.repeat'))}${libState.repeat === 'one' ? ' ¹' : ''}`;
-    pushMode('/api/queue/repeat', { mode: libState.repeat });
-  };
+  if (qRepeatBtn) qRepeatBtn.onclick = () => pressLibRepeat();
   wireLibraryRows(el);
   const libSort = $('libSort');
   if (libSort) libSort.onchange = () => librarySetSort(libSort.value);

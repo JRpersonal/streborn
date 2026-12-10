@@ -16,7 +16,8 @@ export let deps = {
   discoverBoxes() {},
   // The Library marks the row of the track that plays; the now-playing line
   // hands it the URLs that count as playing whenever it is redrawn
-  // (nowplaying.js, #1874).
+  // (nowplaying.js, #1874), with the player's lone-track verdict for its
+  // shuffle and repeat buttons (#2376).
   libraryNowPlaying() {},
   // The world map invite rides the status poll (status.js).
   maybeInviteWorldMap() {},

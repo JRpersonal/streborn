@@ -11,6 +11,9 @@
 //     after a key started a folder (which drops a sticky Repeat-one for a
 //     folder of many tracks, #2269) or a track, they said something other
 //     than what played.
+//   - After that, a lone track looping on a sticky Repeat-all showed
+//     Repeat-one in More and Repeat-all in the Library (follow-up): both now
+//     draw through shownRepeat below.
 //
 // A lone track is a list of one: "one" and "all" both play it again at its
 // end (internal/webui/singletrackend.go). So its control offers just off and
@@ -53,4 +56,23 @@ export function loneRepeatMode(repeat) {
 // Repeat-one, never Repeat-all.
 export function nextLoneRepeat(repeat) {
   return loneRepeatMode(repeat) === 'off' ? 'one' : 'off';
+}
+
+// shownRepeat is the repeat a control draws: what it does to what plays. A
+// lone track shows loneRepeatMode, anything else the mode itself. The player's
+// queue row (More) and the Library's folder bar both draw through it, so they
+// never show two different modes for one stream: a sticky Repeat-all looped a
+// lone track as Repeat-one in More while the Library still said Repeat-all
+// (#2376 follow-up).
+export function shownRepeat(repeat, lone) {
+  return lone ? loneRepeatMode(repeat) : repeatWord(repeat);
+}
+
+// nextRepeat is the mode a press on a repeat control sends: off, Repeat-all,
+// Repeat-one in turn, and for a lone track off and Repeat-one only, so every
+// press changes what the control shows.
+export function nextRepeat(repeat, lone) {
+  if (lone) return nextLoneRepeat(repeat);
+  const r = repeatWord(repeat);
+  return r === 'off' ? 'all' : r === 'all' ? 'one' : 'off';
 }
