@@ -205,6 +205,26 @@ func TestStartVolumeOncePerPowerOn(t *testing.T) {
 	}
 }
 
+// Off and on again within the once-window: the second power-on is a new one
+// and gets its start level too (live 2026-12-10, the Portable stayed at 30).
+func TestStartVolumeAgainAfterStandbyWithinTheWindow(t *testing.T) {
+	t.Parallel()
+	var playing atomic.Bool
+	playing.Store(true)
+	s, calls, _ := powerOnServer(t, &playing)
+	s.applyStartVolume("power-on")
+	time.Sleep(startVolumeApplyDelay + 300*time.Millisecond)
+	if calls.Load() != 1 {
+		t.Fatalf("first power-on: %d writes, want 1", calls.Load())
+	}
+	s.NoteBoxSourceChanged("LOCAL_INTERNET_RADIO", "STANDBY") // switched off
+	s.applyStartVolume("power-on")                            // and on again
+	time.Sleep(startVolumeApplyDelay + 300*time.Millisecond)
+	if calls.Load() != 2 {
+		t.Errorf("power-on after standby within the window: %d writes, want 2", calls.Load())
+	}
+}
+
 // #1774: a preset picked in the app for a speaker in standby makes STR wake it
 // itself, and the wake's standby exit is the very edge the power-on watch
 // listens on. The watch must never write on top of the wake's own restore:

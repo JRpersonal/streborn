@@ -75,7 +75,12 @@ func (s *Server) applyStartVolume(reason string) {
 	// notice the same start
 	s.startVolumeMu.Lock()
 	if !s.startVolumeAt.IsZero() && time.Since(s.startVolumeAt) < startVolumeOnce {
+		since := time.Since(s.startVolumeAt)
 		s.startVolumeMu.Unlock()
+		// Logged: a skipped start level used to leave no trace, and a speaker
+		// that came back loud read as a bug with no cause in the bundle.
+		s.logger.Info("start volume: set moments ago for this power-on, not setting it again",
+			"sinceMs", since.Milliseconds(), "reason", reason)
 		return
 	}
 	s.startVolumeAt = time.Now()
@@ -103,6 +108,18 @@ func (s *Server) applyStartVolume(reason string) {
 // startVolumeOnce is how long after one start level another is not applied:
 // one power-on, one level.
 const startVolumeOnce = 30 * time.Second
+
+// forgetStartVolumeOnStandby ends the once-per-power-on window when the speaker
+// goes to standby. Without it, switching the speaker off and on again within
+// startVolumeOnce skipped the start level of the second power-on, and the
+// speaker played at its own power-on level (30 on a Portable) instead of the
+// start volume (live on Jens' Portable, 2026-12-10: on at 04:19:39 got 5, off
+// at 04:19:52, on at 04:19:57 stayed at 30).
+func (s *Server) forgetStartVolumeOnStandby() {
+	s.startVolumeMu.Lock()
+	s.startVolumeAt = time.Time{}
+	s.startVolumeMu.Unlock()
+}
 
 // startVolumeTiming is how long the power-on watch waits for the speaker to
 // play, and how often it looks. The tests install a faster copy on the Server
