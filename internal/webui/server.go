@@ -2101,6 +2101,9 @@ func New(addr string, logger *slog.Logger, opts ...Option) *Server {
 		o(s)
 	}
 	s.loadLastPlay()
+	// A speaker that was refusing STR's stream before an agent restart still
+	// is: the restart hint must not start counting from zero (#2451).
+	s.loadRefusal()
 	// The folder a standby ended comes back with the track it played (#1765).
 	s.loadQueueResume()
 	// Where each folder key's folder stopped (#1745).

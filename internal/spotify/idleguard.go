@@ -100,7 +100,36 @@ func (m *Manager) forgiveRefusedRecall() {
 
 // warnIdleGuard is the one line per trip. It names the counts so a bundle shows
 // how far the loop got before the guard closed it.
+//
+// It is also the engine's verdict that the speaker refuses the stream, which
+// the agent counts toward the speaker's restart hint (SetOnSpeakerRefusing).
+// Some callers hold m.mu here, so the hook runs in its own goroutine.
 func (m *Manager) warnIdleGuard(what string) {
 	m.logger.Warn("spotify: the speaker has not taken any audio after repeated attempts, so STR stops keeping the Spotify engine playing and stops switching the speaker over until it does (or two quiet minutes pass)",
 		"blocked", what, "attempts", idleGuardMax+1)
+	if fn := m.onSpeakerRefusing.Load(); fn != nil {
+		go m.reportSpeakerRefusing(*fn)
+	}
+}
+
+// SetOnSpeakerRefusing registers the hook told when the no-audio guard closes:
+// the speaker was switched to the Spotify stream repeatedly and never took any
+// audio (#2451, webui.NoteSpeakerRefusedStream). nil unregisters it.
+func (m *Manager) SetOnSpeakerRefusing(fn func()) {
+	if fn == nil {
+		m.onSpeakerRefusing.Store(nil)
+		return
+	}
+	m.onSpeakerRefusing.Store(&fn)
+}
+
+// reportSpeakerRefusing tells the hook, unless the silence has a cause that is
+// not the speaker: Spotify refusing the account's audio keys, or the speaker
+// being a group member the firmware will not point at the stream. A restart
+// cures neither, and both already have a notice of their own.
+func (m *Manager) reportSpeakerRefusing(fn func()) {
+	if m.AudioKeyRefused() || m.GroupedRefusal() {
+		return
+	}
+	fn()
 }

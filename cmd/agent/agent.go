@@ -1195,6 +1195,9 @@ func (a *agent) buildWebui() error {
 	// a reporter's speaker lost the Wi-Fi for two seconds at half past one in
 	// the morning and stayed silent until he pressed a button.
 	spotifyMgr.SetOnSinkDetach(webuiSrv.HandleSpotifyStreamDetach)
+	// The engine's verdict that the speaker takes no audio however often it is
+	// switched over counts toward the speaker's restart hint (#2451).
+	spotifyMgr.SetOnSpeakerRefusing(func() { webuiSrv.NoteSpeakerRefusedStream(webui.RefusalKindSpotifyGuard) })
 	// A station that broke off mid-stream: the webui reads the speaker's Wi-Fi
 	// signal at that moment and, when it is weak, reports it for an hour so the
 	// app can say the dropouts probably come from the reception at the speaker
@@ -1410,6 +1413,9 @@ func (a *agent) buildBoxLink() error {
 		// models only; the webui applies every guard).
 		showDisplayMessage: webuiSrv.ShowKeyMessage,
 		noteBoxHealthy:     webuiSrv.NoteBoxHealthy,
+		// A Spotify key the speaker refused counts toward the restart hint
+		// (#2451).
+		noteSpeakerRefusal: webuiSrv.NoteSpeakerRefusedStream,
 		// Record hardware-preset presses into Recently-played (#135); the hardware
 		// recall bypasses the webui play handlers that capture app-driven plays.
 		noteRecentPreset: webuiSrv.NoteRecentPreset,

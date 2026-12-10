@@ -70,6 +70,9 @@ func (s *Server) verifyRecall(gen uint64, started time.Time, expectedLocation st
 		if s.recentLoginError() {
 			s.logger.Warn("recall verify: box reported not-logged-in; standing down the retry (a re-login was triggered) instead of re-pushing and risking a wedge",
 				"attempt", attempt)
+			// Standing down is not a verdict: look once more, and count the
+			// play toward the restart hint if it still did not start (#2451).
+			s.confirmRefusedRecall(gen, started, expectedLocation, working)
 			return
 		}
 		if busy {
