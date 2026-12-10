@@ -735,6 +735,18 @@ func (s *Server) displayClockAfterBrief() bool {
 	return readBoolFlag(clockPathFor(s.displayTrackPath), false)
 }
 
+// displayClockReported is the clock setting as the apps' toggle shows it.
+// With the track on and brief, a clock that is only on by default never
+// shows after the window (displayClockAfterBrief), so the toggle says off to
+// match the dark panel; switching it on writes "1" and the clock stays.
+// Everywhere else it is displayClockEnabled.
+func (s *Server) displayClockReported() bool {
+	if s.displayTrackEnabled() && s.displayTrackBrief() {
+		return s.displayClockAfterBrief()
+	}
+	return s.displayClockEnabled()
+}
+
 // defaultDisplayTrackBriefPath is the NAND flag file for the track setting's
 // "only for a few seconds at each change" choice (#2230); "1" means brief,
 // absent or "0" the track stays on the panel.
@@ -836,7 +848,7 @@ func (s *Server) handleDisplayClock(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		writeJSON(w, http.StatusOK, map[string]any{"supported": s.trackOnPanel(), "enabled": s.displayClockEnabled()})
+		writeJSON(w, http.StatusOK, map[string]any{"supported": s.trackOnPanel(), "enabled": s.displayClockReported()})
 	case http.MethodPost:
 		var body struct {
 			Enabled bool `json:"enabled"`

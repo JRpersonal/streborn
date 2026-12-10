@@ -190,6 +190,44 @@ func TestBriefTrackOnBluetoothClock(t *testing.T) {
 	}
 }
 
+// The clock endpoint reports what the panel does: in brief mode a clock that
+// is only on by default reads off, a clock switched on by hand reads on, and
+// outside brief mode the default reads on as before.
+func TestDisplayClockEndpointInBriefMode(t *testing.T) {
+	s, _, _ := newTrackServer(t, true)
+	get := func() bool {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/box/display-clock", nil)
+		req.RemoteAddr = "127.0.0.1:1234"
+		s.handleDisplayClock(rr, req)
+		var got struct{ Enabled bool }
+		if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got.Enabled
+	}
+	if err := os.Remove(clockPathFor(s.displayTrackPath)); err != nil {
+		t.Fatal(err)
+	}
+	if !get() {
+		t.Fatal("not brief, default clock: GET says off, want on")
+	}
+	setFlag(t, briefPathFor(s.displayTrackPath), true)
+	if get() {
+		t.Fatal("brief, default clock: GET says on, want off")
+	}
+	setFlag(t, s.displayTrackPath, false)
+	if !get() {
+		t.Fatal("brief stored but the track off: GET says off, want the default on")
+	}
+	setFlag(t, s.displayTrackPath, true)
+	setFlag(t, clockPathFor(s.displayTrackPath), true)
+	if !get() {
+		t.Fatal("brief, clock on by hand: GET says off, want on")
+	}
+}
+
 // The endpoint: GET reports brief, a POST with brief alone keeps the track
 // switched on, and the stored choice survives the next on/off write.
 func TestDisplayTrackEndpointBrief(t *testing.T) {
