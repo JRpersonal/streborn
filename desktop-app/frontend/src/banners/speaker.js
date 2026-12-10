@@ -5,7 +5,7 @@
 // the main.js monolith; main.js-local helpers arrive through deps.js.
 
 import { EventsOn, KeepSpeakerWiFiCopy, RebootBox, RemoveConflictingMod, RepairSpeakerName, RestartSpeaker, RestoreSTRCloud, SpeakerRestartPlan, isMissingBinding } from '../api.js';
-import { RESTART_HINT_MS, UNPLUG_HINT_MS, restartAgentOnly, restartDoneText, restartPlanFor, restartPlansFor, restartSpeaker, unplugNeeded, unplugText } from '../restartspeaker.js';
+import { RESTART_HINT_MS, UNPLUG_HINT_MS, restartAgentOnly, restartDoneText, restartPlanFor, restartPlansFor, restartSpeaker, splitByRestart, unplugNeeded, unplugText } from '../restartspeaker.js';
 import { needsPowerCycle } from '../boxes.js';
 import { runConflictCleanup } from '../conflictcleanup.js';
 import { groupKeyErrorBanners } from '../groupkeys.js';
@@ -327,15 +327,13 @@ function noteSpeakerIssues(part) {
 // them while it runs and the whole thing simply repeats.
 export async function runCloudRestore(boxes, btn) {
   if (!boxes || !boxes.length) return;
-  const names = boxes.map(b => getBoxLabel(b)).join(', ');
   // A speaker a software restart can leave dark for hours is not restarted
   // from here (restartspeaker.js): the confirmation names it, and the result
   // tells the owner to unplug it.
   const plans = await restartPlansFor(boxes, { plan: SpeakerRestartPlan });
   const ok = await confirmWarn(
     t('speaker.cloudRestoreTitle'),
-    `<p>${escapeHtml(t('speaker.cloudRestoreBody', { name: names, n: boxes.length }))}</p>`
-    + cloudRestoreUnplugNote(boxes, plans)
+    cloudRestoreConfirmBody(boxes, plans)
     + `<p><b>${escapeHtml(t('speaker.cloudRestoreAppWarning'))}</b></p>`,
   );
   if (!ok) return;
@@ -380,11 +378,16 @@ export async function runCloudRestore(boxes, btn) {
   }
 }
 
-// cloudRestoreUnplugNote is the confirmation's line for the speakers the
-// restore does not restart by software (plans from restartPlansFor, in the
-// order of boxes); '' when there are none.
-export function cloudRestoreUnplugNote(boxes, plans) {
-  const held = (boxes || []).filter((b, i) => unplugNeeded(plans && plans[i]));
-  if (!held.length) return '';
-  return `<p>${escapeHtml(t('speaker.cloudRestoreUnplugNote', { name: held.map(b => getBoxLabel(b)).join(', '), n: held.length }))}</p>`;
+// cloudRestoreConfirmBody is what the confirmation says about the speakers
+// (plans from restartPlansFor, in the order of boxes): "this restarts" names
+// only the speakers that really restart, and the ones the restore does not
+// restart by software get their own line. When every speaker is one of
+// those, the restart line is left out altogether.
+export function cloudRestoreConfirmBody(boxes, plans) {
+  const { restarting, held } = splitByRestart(boxes, plans);
+  const names = (bs) => bs.map(b => getBoxLabel(b)).join(', ');
+  return (restarting.length
+    ? `<p>${escapeHtml(t('speaker.cloudRestoreBody', { name: names(restarting), n: restarting.length }))}</p>` : '')
+    + (held.length
+      ? `<p>${escapeHtml(t('speaker.cloudRestoreUnplugNote', { name: names(held), n: held.length }))}</p>` : '');
 }

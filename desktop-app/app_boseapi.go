@@ -333,18 +333,33 @@ func (a *App) GetAirplayOpt(host string, port int) (map[string]bool, error) {
 // rewrites BCOResetTimerEnabled and reboots the speaker to apply it
 // (BoseApp reads the value at boot, like the iOS app), so the box drops
 // off the LAN for ~60-120s after this returns.
-func (a *App) SetAirplayOpt(host string, port int, enabled bool) error {
+//
+// Except where its restart plan says ST Reborn alone (a software reboot can
+// leave that chassis dark for hours): there it only saves the value and
+// answers "unplug": true (and "battery" on a Portable), and the app asks the
+// owner to restart the speaker by hand. The answer goes to the frontend as
+// it came; an older agent answers "rebooting": true.
+func (a *App) SetAirplayOpt(host string, port int, enabled bool) (map[string]any, error) {
 	body, _ := json.Marshal(map[string]bool{"enabled": enabled})
 	resp, err := a.boxDo(host, port, http.MethodPost, "/api/box/airplay-opt", "application/json", string(body))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 	if resp.StatusCode >= 400 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		return nil, fmt.Errorf("status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
 	}
-	return nil
+	out := map[string]any{}
+	_ = json.Unmarshal(b, &out)
+	if out["unplug"] == true {
+		a.recordOTA(host, "airplay-opt: saved; no restart from STR on this chassis (a software reboot can leave it dark), the user is asked to unplug the speaker to apply it")
+	} else {
+		a.recordOTA(host, "reboot: the speaker restarts to apply the AirPlay optimization (the user changed it)")
+		a.noteRestartRequested(host)
+		boxSSHClients.invalidateHost(host)
+	}
+	return out, nil
 }
 
 // GetResumeOnPowerOn reads the per-box "resume the last station on power-on"

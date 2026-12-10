@@ -569,6 +569,10 @@ func (s *Server) handleBoxReboot(w http.ResponseWriter, r *http.Request) {
 	}()
 }
 
+// airplayOptGlob is where handleBoxAirplayOpt looks for the file, a var so
+// the tests can move it.
+var airplayOptGlob = airplayConfigGlob
+
 // handleBoxAirplayOpt reads or sets the "AirPlay optimization" setting,
 // which is the iOS app's advanced toggle stored as the
 // BCOResetTimerEnabled attribute on the <AirplayConfiguration> root in
@@ -577,13 +581,19 @@ func (s *Server) handleBoxReboot(w http.ResponseWriter, r *http.Request) {
 // ST20-spotty); on other models the file is absent and GET reports
 // supported=false. The value is read by BoseApp at boot, so a POST
 // rewrites the attribute and reboots, exactly like the iOS app.
+//
+// Not by software where the restart plan says ST Reborn alone (boxrestart.go):
+// a soft reboot can leave such a speaker dark for hours, and every speaker
+// with this file is a coprocessor Wi-Fi chassis. There the POST saves the
+// value and answers "unplug" (with battery), and the app asks the owner to
+// unplug the speaker (a Portable: charger, hold AUX). Jens, 2026-12-10.
 func (s *Server) handleBoxAirplayOpt(w http.ResponseWriter, r *http.Request) {
 	if !isLocalRequest(r) {
 		refuseLANOnly(w, r, "only allowed from LAN")
 		return
 	}
 	var path string
-	if m, _ := filepath.Glob("/mnt/nv/BoseApp-Persistence/*/AirplayConfiguration.xml"); len(m) > 0 {
+	if m, _ := filepath.Glob(airplayOptGlob); len(m) > 0 {
 		path = m[0]
 	}
 	switch r.Method {
@@ -638,13 +648,20 @@ func (s *Server) handleBoxAirplayOpt(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = exec.Command("sync").Run()
+		if plan := s.restartPlan(r.Context()); plan.Mode == restartModeAgent {
+			s.logger.Info("airplay-opt set; no restart from here (a software reboot can leave this chassis dark), the owner is asked to unplug the speaker to apply it",
+				"enabled", body.Enabled, "why", plan.Reason)
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": body.Enabled, "rebooting": false, "unplug": true, "battery": plan.Battery})
+			return
+		}
 		s.logger.Info("airplay-opt set, rebooting to apply", "enabled", body.Enabled)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": body.Enabled, "rebooting": true})
 		// BoseApp reads BCOResetTimerEnabled at boot, so reboot to apply
 		// (the iOS app does the same). Delay so the response flushes.
+		reboot := s.otaFx().reboot
 		go func() {
 			time.Sleep(1500 * time.Millisecond)
-			_ = exec.Command("reboot").Run()
+			_ = reboot()
 		}()
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

@@ -21,6 +21,7 @@ type fakeFlowAgent struct {
 	plan    string
 	heal    string
 	name    string
+	airplay string
 }
 
 func (f *fakeFlowAgent) server(t *testing.T) *httptest.Server {
@@ -42,6 +43,8 @@ func (f *fakeFlowAgent) server(t *testing.T) *httptest.Server {
 			answer(f.heal)
 		case r.URL.Path == "/api/box/name/repair" && r.Method == http.MethodPost:
 			answer(f.name)
+		case r.URL.Path == "/api/box/airplay-opt" && r.Method == http.MethodPost:
+			answer(f.airplay)
 		default:
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte("<!DOCTYPE html><title>ST Reborn</title>"))
@@ -139,5 +142,36 @@ func TestRepairSpeakerNameJournal(t *testing.T) {
 	}
 	if j := readJournal(t, journal); !strings.Contains(j, "and restarted it") {
 		t.Errorf("journal:\n%s", j)
+	}
+}
+
+// The AirPlay optimization switch hands the agent's answer to the frontend:
+// "unplug" on a speaker that must not restart by software, journaled as such,
+// "rebooting" elsewhere, journaled as the restart it is.
+func TestSetAirplayOptPassesTheAnswerOn(t *testing.T) {
+	journal := useTempJournal(t)
+	f := &fakeFlowAgent{airplay: `{"ok":true,"enabled":false,"rebooting":false,"unplug":true,"battery":true}`}
+	srv := f.server(t)
+	got, err := fastTestApp().SetAirplayOpt("127.0.0.1", listenPort(t, srv), false)
+	if err != nil || got["unplug"] != true || got["battery"] != true {
+		t.Fatalf("answer %v, err %v", got, err)
+	}
+	if j := readJournal(t, journal); !strings.Contains(j, "asked to unplug") {
+		t.Errorf("journal:\n%s", j)
+	}
+
+	journal = useTempJournal(t)
+	f = &fakeFlowAgent{airplay: `{"ok":true,"enabled":true,"rebooting":true}`}
+	srv = f.server(t)
+	a := fastTestApp()
+	got, err = a.SetAirplayOpt("127.0.0.1", listenPort(t, srv), true)
+	if err != nil || got["rebooting"] != true || got["unplug"] != nil {
+		t.Fatalf("answer %v, err %v", got, err)
+	}
+	if j := readJournal(t, journal); !strings.Contains(j, "restarts to apply the AirPlay optimization") {
+		t.Errorf("journal:\n%s", j)
+	}
+	if a.restartRequestedAt("127.0.0.1").IsZero() {
+		t.Error("the restart is not noted")
 	}
 }

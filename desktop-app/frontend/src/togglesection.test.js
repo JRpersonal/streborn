@@ -61,6 +61,18 @@ describe('wireToggleSection', () => {
     expect(ctl.state()).toBe(true);
   });
 
+  it('doneText replaces the toast for an answer that says so, and only then', async () => {
+    const doneText = (r, enabled) => (r && r.unplug ? { text: `unplug ${enabled}`, ms: 20000 } : null);
+    const a = harness({ set: vi.fn(async () => ({ ok: true, unplug: true })), doneText });
+    await a.ctl.ready;
+    await a.els.on.onclick();
+    expect(a.deps.showToast).toHaveBeenCalledWith('unplug true', 20000);
+    const b = harness({ set: vi.fn(async () => ({ ok: true, rebooting: true })), doneText });
+    await b.ctl.ready;
+    await b.els.on.onclick();
+    expect(b.deps.showToast).toHaveBeenCalledWith('T(saved)');
+  });
+
   it('failure path: a refused write repaints the state the press came from', async () => {
     const err = new Error('HTTP 500');
     const { els, deps, ctl } = harness({ set: vi.fn(async () => { throw err; }) });

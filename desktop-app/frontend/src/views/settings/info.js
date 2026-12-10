@@ -521,8 +521,10 @@ async function undoForeign(box, f, btn) {
     plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
     const ok = await confirmFor(box, 
       t('speaker.cloudRestoreTitle'),
-      `<p>${escapeHtml(t('speaker.cloudRestoreBody', { name: getBoxLabel(box), n: 1 }))}</p>`
-      + (unplugNeeded(plan) ? `<p>${escapeHtml(t('speaker.cloudRestoreUnplugNote', { name: getBoxLabel(box), n: 1 }))}</p>` : '')
+      // Only a speaker that really restarts is told "this restarts".
+      (unplugNeeded(plan)
+        ? `<p>${escapeHtml(t('speaker.cloudRestoreUnplugNote', { name: getBoxLabel(box), n: 1 }))}</p>`
+        : `<p>${escapeHtml(t('speaker.cloudRestoreBody', { name: getBoxLabel(box), n: 1 }))}</p>`)
       + `<p><b>${escapeHtml(t('speaker.cloudRestoreAppWarning'))}</b></p>`,
     );
     if (!ok) return;

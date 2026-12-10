@@ -89,6 +89,16 @@ export function unplugText(t, plan, name, pendingKey, vars) {
 // walk to the speaker with it in mind.
 export const UNPLUG_HINT_MS = 20000;
 
+// splitByRestart sorts boxes by their plans (restartPlansFor, same order):
+// restarting are the ones a flow restarts by software, held the ones whose
+// restart is left to the owner.
+export function splitByRestart(boxes, plans) {
+  const restarting = [];
+  const held = [];
+  (boxes || []).forEach((b, i) => (unplugNeeded(plans && plans[i]) ? held : restarting).push(b));
+  return { restarting, held };
+}
+
 // restartPlansFor asks the plan of every box at once: one entry per box, in
 // order, null where nobody can tell.
 export function restartPlansFor(boxes, deps) {
