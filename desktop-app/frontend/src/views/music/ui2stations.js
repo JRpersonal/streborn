@@ -218,6 +218,43 @@ export function isReorderKey(key) {
   return !!reorderStep(key) || key === 'Home' || key === 'End';
 }
 
+// reorderKeyAction is what a key pressed on a favourite's handle does (e: the
+// key and its modifiers; dragging: a row is carried; selected: a row is
+// selected): 'move' for a moving key without a modifier, 'drop' for Escape
+// during a drag (the row goes back), 'deselect' for Escape on a selected row,
+// '' for every other key. Every action but '' takes the key from the page, so
+// a moving key never also scrolls the page under the row (discussion #2278:
+// in the macOS app the arrows moved the row AND scrolled the whole pane),
+// also where the row cannot go further. A key with a modifier keeps its own
+// meaning (Shift+Arrow, Cmd+Up).
+export function reorderKeyAction(e, dragging, selected) {
+  if (!e) return '';
+  if (e.key === 'Escape') {
+    if (dragging) return 'drop';
+    return selected ? 'deselect' : '';
+  }
+  if (!isReorderKey(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return '';
+  return 'move';
+}
+
+// revealScroll is how far a scroll box has to scroll so a row stands whole in
+// its visible band (row and view: their top and bottom on screen; margin: room
+// kept at each edge of the view), and not one pixel more (discussion #2278: a
+// favourite moved by the keys stays where the eye is, and the list scrolls
+// only when it would leave the view). 0 when it already stands there;
+// negative scrolls up, positive down. A row taller than the band shows its
+// top.
+export function revealScroll(row, view, margin = 0) {
+  if (!row || !view) return 0;
+  const m = Math.max(0, Number(margin) || 0);
+  const top = view.top + m;
+  const bottom = view.bottom - m;
+  if (![row.top, row.bottom, top, bottom].every(Number.isFinite) || bottom <= top) return 0;
+  if (row.top < top) return row.top - top;
+  if (row.bottom > bottom) return Math.min(row.bottom - bottom, row.top - top);
+  return 0;
+}
+
 // gapShift is how far the row at index i slides while the row at index from
 // is carried towards index to (discussion #2278): the rows between the two
 // places close up the carried row's old place by its height h, which opens a
@@ -227,16 +264,6 @@ export function gapShift(i, from, to, h) {
   if (from < to && i > from && i <= to) return -h;
   if (to < from && i >= to && i < from) return h;
   return 0;
-}
-
-// gapTop is where that gap starts, from the top of every row and the bottom
-// of every row as they stood before the drag (tops, bottoms) and the carried
-// row's height h: at the top of the row it lands above, or the height of the
-// carried row above the bottom of the row it lands below. Carried nowhere
-// yet, it is the row's own place.
-export function gapTop(tops, bottoms, from, to, h) {
-  if (to <= from) return (tops || [])[to] || 0;
-  return ((bottoms || [])[to] || 0) - h;
 }
 
 // dropIndex is where a dragged row lands: the index it takes in the list when

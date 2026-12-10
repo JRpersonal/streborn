@@ -34,7 +34,7 @@ import { transportGlyph, transportLabel } from './transport.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { morphHTML } from './morph.js';
 import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sessionplay.js';
-import { Pause, Resume } from '../api.js';
+import { Pause, Resume, SetBoxPower } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
 import { playerOnScreen } from '../statusrefreshscope.js';
 import {
@@ -84,9 +84,9 @@ const awaiting = new Map();
 const CONFIRM_AFTER_MS = 1000;
 const CONFIRM_WITHIN_MS = 20000;
 // A row's own Play/Pause press (sessionplay.js) that waits for the speaker:
-// host -> { want: 'pause' | 'resume', at, sent, sentAt, name, verdict }. The
-// row stays pending until the poll shows the change (honest feedback, as a
-// group edit).
+// host -> { want: 'pause' | 'resume' | 'wake', at, sent, sentAt, name,
+// verdict }. The row stays pending until the poll shows the change (honest
+// feedback, as a group edit).
 const transportWait = new Map();
 // The latest press per row, settled or not: a binding that answers after its
 // press timed out only speaks for the row while no newer press replaced it.
@@ -737,9 +737,13 @@ function confirmAwaiting() {
 
 // rowTransportPress is a row's own Play/Pause: Pause or Resume on that row's
 // host and port (a group's master, a pair's master, a single speaker), never
-// through the speaker you control, which stays the one it was. The row waits
-// for the speaker (settleTransport); a refusal is an alert in the row itself
-// ("Kitchen did not pause: ..."), never a toast across the window.
+// through the speaker you control, which stays the one it was. On a speaker
+// in standby or with nothing loaded ('wake') it is the player's own Play
+// there (nowplaying.js action('wake'), sources.js powerOnFromPlay): the power
+// button's "on", which wakes the speaker and brings back what it played last
+// (#1920, #2433). The row waits for the speaker (settleTransport); a refusal
+// is an alert in the row itself ("Kitchen did not pause: ..."), never a toast
+// across the window.
 function rowTransportPress(host, port, want, name) {
   if (!host || transportWait.has(host)) return;
   // The note of an earlier failed press goes with the next one.
@@ -749,7 +753,9 @@ function rowTransportPress(host, port, want, name) {
   transportWait.set(host, w);
   lastTransportPress.set(host, w);
   paintSpeakers(true);
-  const fn = want === 'pause' ? Pause : Resume;
+  const fn = want === 'pause' ? Pause
+    : want === 'wake' ? (h, p) => SetBoxPower(h, p, true)
+      : Resume;
   // A press that settleTransport already gave up on while the binding had
   // not answered yet, with no newer press on the row since: its late answer
   // still belongs to it.
@@ -776,7 +782,9 @@ function rowTransportPress(host, port, want, name) {
     if (own) transportWait.delete(host);
     // A late refusal takes the place of the "has not confirmed it yet"
     // warning: the speaker did answer, and with a no (rule 3).
-    const text = transportErrorText(want, name, err);
+    // A wake the speaker refused reads like any Play it did not take, as in
+    // the player.
+    const text = transportErrorText(want === 'wake' ? 'resume' : want, name, err);
     rowNotes.set(host, { tone: 'error', text, kind: 'transport', host });
     paintSpeakers(true);
     // News about one press: it goes after a while, unless something newer
@@ -917,7 +925,8 @@ function wireSpeakerList(root) {
       const nameEl = li && li.querySelector('.ui2-spk-name');
       const box = boxFor(tp);
       const name = (nameEl && (nameEl.dataset.name || nameEl.textContent)) || (box ? label(box) : tp.dataset.host);
-      rowTransportPress(tp.dataset.host, parseInt(tp.dataset.port, 10), tp.dataset.tp === 'play' ? 'resume' : 'pause', name);
+      const want = tp.dataset.tp !== 'play' ? 'pause' : tp.dataset.wake === '1' ? 'wake' : 'resume';
+      rowTransportPress(tp.dataset.host, parseInt(tp.dataset.port, 10), want, name);
       return;
     }
     const act = e.target.closest('.ui2-spk-act');
@@ -1364,6 +1373,7 @@ function paintSpeakers(force) {
     offlineTitle: deps.offlineTitle,
     pairName: deps.pairName,
     boxPaused: state.boxPaused,
+    boxPlayAction: state.boxPlayAction,
     // The version this app installs: the "Update" chip's tooltip names it.
     appVersion: (state.appInfo && state.appInfo.version) || '',
   };

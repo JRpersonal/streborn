@@ -599,9 +599,8 @@ html.ui2 .ui2-st-grip:hover { background: var(--u-raised); color: var(--u-text);
 /* While a row is carried: it floats over the others, and the rows between
    its old place and the one under the pointer slide aside (ui2radio.js
    wireReorder), so a gap as tall as the row opens where it will land. The
-   gap is outlined, dashed in the accent colour (--ui2-slot-top and
-   --ui2-slot-h, set by the drag), so it reads as the row's slot with less
-   motion too. */
+   gap itself stays empty: an outline around it read as a rendering fault
+   (discussion #2278). */
 html.ui2 #searchResults.is-reordering { user-select: none; }
 html.ui2 #searchResults.is-reordering,
 html.ui2 #searchResults.is-reordering .ui2-st-grip { cursor: grabbing; }
@@ -611,18 +610,6 @@ html.ui2 .ui2-st.is-dragging {
   z-index: 2;
   background: var(--u-surface);
   box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
-}
-html.ui2 #searchResults.is-reordering .ui2-st-list::before {
-  content: '';
-  position: absolute;
-  top: var(--ui2-slot-top, 0);
-  right: 0;
-  left: 0;
-  height: var(--ui2-slot-h, 0);
-  box-sizing: border-box;
-  border: 2px dashed var(--u-accent);
-  border-radius: var(--u-radius);
-  pointer-events: none;
 }
 /* A selected favourite (a click on its row, or its handle with the
    keyboard): the arrow keys move it. Tinted and marked at its start edge, in
@@ -637,7 +624,6 @@ html.ui2 .ui2-st.is-selected > .ui2-st-main {
 @media (prefers-reduced-motion: no-preference) {
   html.ui2 .ui2-st { transition: transform 160ms ease-out; }
   html.ui2 .ui2-st.is-dragging { transition: none; }
-  html.ui2 #searchResults.is-reordering .ui2-st-list::before { transition: top 160ms ease-out; }
 }
 html.ui2 .ui2-st.is-open .ui2-st-more { background: var(--u-selected); }
 html.ui2 .ui2-st-details {
@@ -701,13 +687,30 @@ html.ui2 #view-box #boxHint { display: none; }
 
 /* What a key reports (recall, save, rename, clear, pick), in its own tile.
    Empty, the line takes no room; the words say the outcome, the colour only
-   repeats it. */
+   repeats it.
+
+   The line spans the tile's whole width (both grid columns) and stops after
+   four lines; the rest is in its tooltip (ui2radio.js keyStatusLine) and a
+   screen reader reads all of it. Without the span it fell into the first
+   column, the one "Key n" sits in, and a badge in the head (#2353) shrinks
+   that column to a few words: a long save notice then ran down the tile one
+   or two words per line and stretched it to several times its height
+   (discussion #2434). break-word, not anywhere: a word only breaks when it is
+   wider than the tile, not to fit a narrow column. */
 html.ui2 #view-box .preset .ui2-key-status {
+  grid-column: 1 / -1;
+  min-width: 0;
   margin: var(--u-space-1) 0 0;
+  padding-inline-end: 10px;
   font-size: var(--u-fs-xs);
   line-height: 1.3;
   color: var(--u-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
 }
 html.ui2 #view-box .preset .ui2-key-status:empty { display: none; }
 html.ui2 #view-box .preset .ui2-key-status.is-ok { color: var(--u-ok); }

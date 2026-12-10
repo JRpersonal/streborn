@@ -182,15 +182,22 @@ test.describe('UI 2.0 sidebar speaker list', () => {
     );
   });
 
-  test('ArrowRight reaches the row\'s "+", ArrowLeft returns to the row', async ({ app }) => {
+  test('ArrowRight reaches the row\'s Play, then its "+", ArrowLeft returns to the row', async ({ app }) => {
     const { page } = app;
     await settle(page, 20_000);
     const pick = page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${BEDROOM}"]`);
+    // Bedroom is in standby: its row's Play switches it on (#2433), between
+    // the name and "+".
+    const tp = page.locator(`#ui2SpkLists .ui2-spk-tp[data-host="${BEDROOM}"]`);
     const act = page.locator(`#ui2SpkLists .ui2-spk-act[data-host="${BEDROOM}"]`);
     await expect(act).toBeVisible();
     await pick.focus();
     await page.keyboard.press('ArrowRight');
+    await expect(tp).toBeFocused();
+    await page.keyboard.press('ArrowRight');
     await expect(act).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(tp).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(pick).toBeFocused();
   });
@@ -221,18 +228,25 @@ test.describe('UI 2.0 sidebar speaker list', () => {
 test.describe('UI 2.0 sidebar speaker list, right to left', () => {
   test.use({ ui2: true, fakeClock: true, appLocale: 'ar' });
 
-  test('ArrowLeft reaches the row\'s "+", ArrowRight returns to the row', async ({ app }) => {
+  test('ArrowLeft reaches the row\'s Play, then its "+", ArrowRight returns to the row', async ({ app }) => {
     const { page } = app;
     await settle(page, 20_000);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const pick = page.locator(`#ui2SpkLists .ui2-spk-pick[data-host="${BEDROOM}"]`);
+    // Bedroom is in standby: its row's Play switches it on (#2433), between
+    // the name and "+".
+    const tp = page.locator(`#ui2SpkLists .ui2-spk-tp[data-host="${BEDROOM}"]`);
     const act = page.locator(`#ui2SpkLists .ui2-spk-act[data-host="${BEDROOM}"]`);
     await expect(act).toBeVisible();
     await pick.focus();
     await page.keyboard.press('ArrowRight'); // the wrong way in rtl: stays
     await expect(pick).toBeFocused();
     await page.keyboard.press('ArrowLeft');
+    await expect(tp).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(act).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(tp).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(pick).toBeFocused();
   });

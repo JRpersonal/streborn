@@ -10,7 +10,8 @@
 //   E2E_PORT=4180 npx playwright test specs/desktop-smoke.spec.mjs
 //   ($env:E2E_PORT=4180; npx playwright test ...   in PowerShell)
 //   E2E_SKIP_BUILD=1 ...   reuses dist-<PORT> from an earlier run
-//   E2E_WEBKIT=1 ...       adds the webkit-smoke project
+//   E2E_WEBKIT=1 ...       adds the webkit-smoke project (the smoke and the
+//                          favourites reorder specs in the macOS app's engine)
 
 import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -71,7 +72,7 @@ export default defineConfig({
       testMatch: /[\\/]phone-[^\\/]*\.spec\.mjs$/,
     },
     ...(process.env.E2E_WEBKIT
-      ? [{ name: 'webkit-smoke', use: { ...devices['Desktop Safari'], viewport: { width: 1240, height: 740 } }, testMatch: /[\\/]desktop-smoke\.spec\.mjs$/ }]
+      ? [{ name: 'webkit-smoke', use: { ...devices['Desktop Safari'], viewport: { width: 1240, height: 740 } }, testMatch: /[\\/]desktop-(smoke|favorites-reorder)\.spec\.mjs$/ }]
       : []),
   ],
 });

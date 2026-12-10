@@ -4,6 +4,8 @@
 // row's speaker through Pause and Resume, never changes the speaker you
 // control, waits for the speaker before it says done, and reports a refusal
 // in its own row instead of a toast. A group is paused through its master.
+// A speaker in standby gets Play in the same slot, which switches it on the
+// way the player's Play does (#2433).
 //
 //   E2E_PORT=4181 npx playwright test specs/desktop-ui2-session-transport.spec.mjs --project=desktop
 
@@ -36,7 +38,7 @@ const opacity = (loc) => loc.evaluate((el) => getComputedStyle(el).opacity);
 test.describe('UI 2.0 sidebar: Play/Pause per playing row', () => {
   test.use({ ui2: true, fakeClock: true, scenario: { playing: { livingRoom: 'PLAY_STATE', bedroom: 'PLAY_STATE' } } });
 
-  test('1. every playing row has its own Play/Pause; idle, offline and Bose original rows have none', async ({ app }) => {
+  test('1. every playing row has its own Play/Pause; offline and Bose original rows have none', async ({ app }) => {
     const { page } = app;
     await settle(page, 9_000);
     await expect(tp(page, LR.host)).toHaveCount(1);
@@ -514,6 +516,36 @@ test.describe('UI 2.0 sidebar: a Resume refused after 15 s', () => {
     await expect(note).toHaveText(en('ui2.state.player.failResume', { name: 'Bedroom', err: 'context deadline exceeded' }));
     await expect(tp(page, BR.host)).toHaveAttribute('data-tp', 'play');
     await expect(page.locator('#toast')).not.toHaveClass(/\bshow\b/);
+  });
+});
+
+// Discussion #2433: a speaker in standby gets Play in the same slot, and it is
+// the player's own Play there: the power button's "on" (SetBoxPower), which
+// wakes the speaker and brings back what it played last.
+test.describe('UI 2.0 sidebar: Play on a speaker in standby', () => {
+  test.use({ ui2: true, fakeClock: true, scenario: { playing: { livingRoom: 'PLAY_STATE', bedroom: 'STANDBY' } } });
+
+  test('18. switches it on like the player\'s Play, keeps the speaker you control, and turns into Pause once it plays', async ({ app, mock }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await expect(tp(page, BR.host)).toHaveCount(1);
+    await expect(tp(page, BR.host)).toHaveAttribute('data-tp', 'play');
+    await expect(tp(page, BR.host)).toHaveAttribute('data-wake', '1');
+    await expect(tp(page, BR.host)).toHaveAttribute('aria-label', en('ui2.side.wake', { name: 'Bedroom' }));
+    await expect(pick(page, LR.host)).toHaveAttribute('aria-current', 'true');
+    await mock.resetCalls();
+    await tp(page, BR.host).click();
+    await mock.expectCalled('SetBoxPower', { pred: (c) => c.args[0] === BR.host && c.args[2] === true, times: 1 });
+    expect(await mock.count('Resume')).toBe(0);
+    expect(await mock.count('SetBoxPower', onHost(LR.host))).toBe(0);
+    await expect(tp(page, BR.host)).toHaveAttribute('aria-label', en('ui2.side.waking', { name: 'Bedroom' }));
+    // Never a pick: the speaker you control stays.
+    await expect(pick(page, LR.host)).toHaveAttribute('aria-current', 'true');
+    await runFor(page, 3_500);
+    await expect(tp(page, BR.host)).toHaveAttribute('data-tp', 'pause');
+    await expect(tp(page, BR.host)).not.toHaveAttribute('data-wake', '1');
+    await expect(page.locator('#ui2SpkLive')).toHaveText(en('ui2.side.resumed', { name: 'Bedroom' }));
+    await expect(pick(page, LR.host)).toHaveAttribute('aria-current', 'true');
   });
 });
 

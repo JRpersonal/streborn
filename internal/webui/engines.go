@@ -213,6 +213,17 @@ type SpotifyStartingAccount interface {
 	StartingAccount() string
 }
 
+// SpotifyKeySaveCheck says whether a Spotify key about to be saved would play
+// (#2434). Without it a save of what plays is only refused for a key with no
+// account or no login at all.
+type SpotifyKeySaveCheck interface {
+	// KeySaveBlock (spotifyKeySaveBlock): why a key saved under account and
+	// holding uri would stay silent ("login-rejected", "refused", "free",
+	// "open"), "" when it plays or nothing is known against it. Never asks
+	// the engine.
+	KeySaveBlock(account, uri string) string
+}
+
 // SpotifyKeyAccountRefusal tells a key that played with the speaker's current
 // account because Spotify refused the key's own (#2318). Without it the app is
 // never told why a key played with another account.
@@ -310,6 +321,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if a, ok := e.(SpotifyStartingAccount); ok {
 			s.spotifyStartingAccount = a.StartingAccount
+		}
+		if k, ok := e.(SpotifyKeySaveCheck); ok {
+			s.spotifyKeySaveBlock = k.KeySaveBlock
 		}
 		if c, ok := e.(SpotifyAttachClock); ok {
 			s.spotifyLastAttach = c.LastSinkAttach

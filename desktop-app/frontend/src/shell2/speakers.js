@@ -60,8 +60,11 @@ const has = (o, k) => !!o && !!k && Object.prototype.hasOwnProperty.call(o, k);
 //        boxPaused   { deviceID: bool } from the every-speaker poll: a paused
 //                    row offers Play (sessionplay.js), and its "+" opens
 //                    the join review, since joining ends the paused session
-//        transportPending  Map or object host -> 'pause' | 'resume': a row's
-//                    own Play/Pause press that waits for the speaker
+//        boxPlayAction { deviceID: 'pause' | 'wake' | 'resume' } from the
+//                    every-speaker poll: a row in standby or stopped offers
+//                    Play too, the player's own Play there (sessionplay.js)
+//        transportPending  Map or object host -> 'pause' | 'resume' | 'wake':
+//                    a row's own Play/Pause press that waits for the speaker
 //        nowName     what the speaker you control plays (state.nowName), with
 //        nowSource   its source (state.nowSource) and
 //        nowLocation its stream (state.nowLocation)
@@ -137,12 +140,12 @@ export function sidebarModel(boxes, ctx = {}) {
     return '';
   };
   // A sidebar Play/Pause press that waits for the speaker: Map or object host
-  // -> 'pause' | 'resume'.
+  // -> 'pause' | 'resume' | 'wake'.
   const transportPendingOf = (host) => {
     const tw = ctx.transportPending;
     if (!tw || !host) return '';
     const v = typeof tw.get === 'function' ? tw.get(host) : tw[host];
-    return v === 'pause' || v === 'resume' ? v : '';
+    return v === 'pause' || v === 'resume' || v === 'wake' ? v : '';
   };
   // The main speaker of every fixed group carries a star after its name, while
   // the group plays and while it is idle (#2357): a fixed group forms when its
@@ -257,10 +260,13 @@ export function sidebarModel(boxes, ctx = {}) {
       nowPlayState: ctx.nowPlayState,
       nowSource: ctx.nowSource,
       boxPaused: ctx.boxPaused,
+      boxPlayAction: ctx.boxPlayAction,
     });
     if (tp.kind) {
       row.transport = tp.kind;
       row.transportGroup = tp.group;
+      // Play on a speaker in standby switches it on first (#2433).
+      if (tp.wake) row.transportWake = true;
       const want = transportPendingOf(r.host);
       if (want) row.transportPending = want;
     }
@@ -573,6 +579,7 @@ function rowHTML(row, tabHost) {
     const name = rowTransportLabel(row);
     const draw = speakerIconsWidth(row.models || [row.model]);
     tp = `<button type="button" class="u-btn u-btn--icon ui2-spk-tp${row.transportPending ? ' pending' : ''}" data-tp="${row.transport}"`
+      + (row.transportWake ? ' data-wake="1"' : '')
       + ` data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
       + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.transportPending ? ' aria-busy="true"' : ''}`
       + (draw > SPEAKER_ICONS_MIN_PX ? ` style="--ui2-spk-draw: ${draw}px"` : '')

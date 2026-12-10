@@ -364,6 +364,13 @@ func (s *Server) savePresetSlot(ctx context.Context, req presetSaveRequest) (pre
 		// the preset rules run, so a refusal line can still follow it.
 		s.logger.Info("preset save: Spotify key about to be stored (the preset rules may still refuse it)", "slot", slot, "account", anonymise.MaskAccount(p.Account),
 			"liveSave", liveSave, "playingNow", savingLiveContext)
+		// A save of what plays that no account on this speaker could play is
+		// refused before anything is written (#2434, spotifysavegate.go).
+		if liveSave {
+			if ref := s.spotifyKeySaveRefusal(slot, p); ref != nil {
+				return presets.Preset{}, ref
+			}
+		}
 	}
 	// Carry the LIVE shuffle state onto a preset saved from the running
 	// playback, so a playlist the user listens to shuffled recalls

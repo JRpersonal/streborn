@@ -439,6 +439,23 @@ export async function saveCurrentToSlot(slot, report = null, { onConflict = null
   }
 }
 
+// SPOTIFY_KEY_SAVE_REFUSALS are the speaker agent's refusals of a Spotify key
+// that no account on the speaker could play (#2434, the agent's
+// spotifysavegate.go). The agent decides: only it knows the stored logins,
+// the refusals, the plans and which account its fallback would play a key
+// with. Nothing is stored, so the app says what to do instead of "saved".
+const SPOTIFY_KEY_SAVE_REFUSALS = {
+  'spotify-key-no-login': 'preset.spotifyKeyNoLogin',
+  'spotify-key-account-cannot-play': 'preset.spotifyKeyNoPlayableAccount',
+};
+
+// spotifyKeySaveRefusalKey is the message key for such a refusal ("status
+// 422: {"code":"spotify-key-no-login",...}"), '' for anything else.
+export function spotifyKeySaveRefusalKey(err) {
+  const m = /status 422: .*"code"\s*:\s*"([a-z-]+)"/.exec(String(err && err.message ? err.message : err || ''));
+  return m && Object.hasOwn(SPOTIFY_KEY_SAVE_REFUSALS, m[1]) ? SPOTIFY_KEY_SAVE_REFUSALS[m[1]] : '';
+}
+
 // keySpotifyReport is how a Spotify save speaks in the UI 2.0 preview's key
 // line: the errors there, the notices collected for the verdict that follows
 // the read-back, and nothing at all for a speaker switched meanwhile.
@@ -580,9 +597,10 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
     // The speaker already knows this key will be refused when it is pressed:
     // both recall paths gate on the same question, and only the SAVE side had
     // no gate, so the app reported success for a key that cannot play (#976).
-    // Said after the save, not instead of it: the key becomes good the moment
-    // the speaker is picked in Spotify once, so refusing to store it would
-    // throw away work the user will want.
+    // Said after the save, not instead of it: an agent since #2434 refuses a
+    // key no account on the speaker could play before anything is written
+    // (the catch below); these notices stay for an older agent, which stores
+    // the key either way.
     // Same order the speaker applies when the key is pressed (recallgate.go):
     // picked-once first, then the plan. Both stay silent when the speaker could
     // not be asked, because "cannot tell" must never become a warning.
@@ -620,7 +638,10 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
     // the precise "no replayable playlist" message for that; a generic failure
     // otherwise.
     const msg = String(err);
-    if (/spotify-uri-unplayable|replayable playlist/i.test(msg)) {
+    const refused = spotifyKeySaveRefusalKey(msg);
+    if (refused) {
+      report.error(refused);
+    } else if (/spotify-uri-unplayable|replayable playlist/i.test(msg)) {
       report.error('preset.spotifyNotSaveable');
     } else {
       report.failed(err);

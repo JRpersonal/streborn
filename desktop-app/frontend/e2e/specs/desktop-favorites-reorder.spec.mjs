@@ -7,6 +7,7 @@
 // less motion asked for the gap opens at once.
 //
 //   E2E_PORT=4201 npx playwright test specs/desktop-favorites-reorder.spec.mjs
+//   E2E_WEBKIT=1 ... also runs it in WebKit (the macOS app's engine)
 //   E2E_SHOTS=../../../docs/screenshots ... writes the screenshots
 
 import { test, expect } from '../fixtures.mjs';
@@ -160,6 +161,67 @@ test.describe('UI 2.0 Favorites, keyboard', () => {
   });
 });
 
+// A list longer than the window, scrolled down to its middle: the moves by
+// the keys must leave the page where it was (discussion #2278: in the macOS
+// app every arrow threw the pane back to its top), and scroll only as far as
+// the moved row needs to stay in sight.
+const LONG = Array.from({ length: 16 }, (_, i) => `Station ${String(i + 1).padStart(2, '0')}`);
+const LONG_SEED = {
+  seed: {
+    extraStorage: {
+      'str.favStations': JSON.stringify(LONG.map((name, i) => ({
+        stationuuid: `l-${i + 1}`, name, url: `http://example.com/l${i + 1}`, bitrate: 128, starredAt: i + 1,
+      }))),
+    },
+  },
+};
+const mainTop = (page) => page.locator('#ui2Main').evaluate((el) => el.scrollTop);
+// The visible band of the main pane, and where row n stands in it.
+const inView = (page, n) => row(page, n).evaluate((li) => {
+  const v = document.getElementById('ui2Main').getBoundingClientRect();
+  const r = li.getBoundingClientRect();
+  return r.top >= v.top - 1 && r.bottom <= Math.min(v.bottom, window.innerHeight) + 1;
+});
+
+test.describe('UI 2.0 Favorites, a long list', () => {
+  test.use({ ui2: true, scenario: LONG_SEED });
+
+  test('the arrows move the row without moving the page, and scroll only to keep it in sight', async ({ app }) => {
+    const { page } = app;
+    await page.locator('#favModeBtn').click();
+    await expect(names(page)).toHaveText(LONG);
+    await row(page, 12).scrollIntoViewIfNeeded();
+    const start = await mainTop(page);
+    expect(start).toBeGreaterThan(0);
+
+    // A row in the middle of the view: up and down leave the page alone.
+    await clickBody(page, 9);
+    await expectSelected(page, 9);
+    const y = (await row(page, 9).boundingBox()).y;
+    await page.keyboard.press('ArrowDown');
+    await expectSelected(page, 10);
+    expect(await mainTop(page)).toBe(start);
+    await page.keyboard.press('ArrowUp');
+    await expectSelected(page, 9);
+    expect(await mainTop(page)).toBe(start);
+    await expect.poll(async () => Math.round((await row(page, 9).boundingBox()).y)).toBe(Math.round(y));
+
+    // End takes it far out of sight: the list follows only as far as needed,
+    // so the row stands whole at the bottom edge, and Home brings it back up.
+    await page.keyboard.press('End');
+    await expectSelected(page, LONG.length - 1);
+    await expect.poll(() => inView(page, LONG.length - 1)).toBe(true);
+    await page.keyboard.press('Home');
+    await expectSelected(page, 0);
+    await expect.poll(() => inView(page, 0)).toBe(true);
+    const top = await mainTop(page);
+    // Down once from the top: still in sight, so nothing scrolls.
+    await page.keyboard.press('ArrowDown');
+    await expectSelected(page, 1);
+    expect(await mainTop(page)).toBe(top);
+  });
+});
+
 // dragTo carries row from by its handle until the pointer is a few pixels
 // into row over (above its middle when going up, below it when going down),
 // and leaves the button pressed.
@@ -194,12 +256,9 @@ test.describe('UI 2.0 Favorites, drag by the handle', () => {
     expect(await shiftOf(row(page, 4))).toBe(0);
     // Nothing is stored before the drop.
     expect(await storedIds(page)).toEqual(['u-1', 'u-2', 'u-3', 'u-4', 'u-5']);
-    // The dashed slot stands where the row will land: the top of row 1's old
-    // place, as tall as the carried row.
-    await expect.poll(() => list.evaluate((el) => {
-      const slot = getComputedStyle(el, '::before');
-      return [Math.round(parseFloat(slot.top)), Math.round(parseFloat(slot.height))];
-    })).toEqual([h, h]);
+    // The gap is empty: no frame drawn around it (discussion #2278, the
+    // dashed outline read as a rendering fault).
+    expect(await list.evaluate((el) => getComputedStyle(el, '::before').content)).toMatch(/^(none|normal)$/);
     await shot(page.locator('#searchResults'), 'ui2-favorites-drag-gap.png');
 
     // Back down to its own place first: the gap follows the pointer.
