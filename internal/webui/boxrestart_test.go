@@ -30,7 +30,7 @@ func TestPlanSpeakerRestart(t *testing.T) {
 		{"Portable", "taigan-bco", nil, restartModeAgent, true},
 		{"Portable by variant", "", &boxapi.Info{ModuleType: "scm", Variant: "taigan"}, restartModeAgent, true},
 		{"scm without a wlan-mode record", "", &boxapi.Info{ModuleType: "SCM", Variant: "mojo"}, restartModeAgent, false},
-		{"SoundTouch 10 with the SMSC bridge", "wlan0", &boxapi.Info{ModuleType: "sm2", Variant: "rhino", SMSC: true}, restartModeAgent, false},
+		{"SoundTouch 10 (sm2) with the SMSC bridge reboots fully", "wlan0", &boxapi.Info{ModuleType: "sm2", Variant: "rhino", SMSC: true}, restartModeSpeaker, false},
 	}
 	for _, c := range cases {
 		p := planSpeakerRestart(c.mode, c.info)

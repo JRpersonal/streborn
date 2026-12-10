@@ -8,7 +8,7 @@ package main
 // in the boot after any software reboot until it has been without power for
 // hours. The agent's /api/box/restart (internal/webui/boxrestart.go) decides
 // per speaker: a full reboot, or on that chassis (coprocessor Wi-Fi, scm
-// module, SMSC bridge) a restart of the agent alone. These two methods are
+// module) a restart of the agent alone. These two methods are
 // the app's side of it, with RebootBox as the fallback for an agent that
 // predates the endpoint.
 //

@@ -215,16 +215,19 @@ func nameRepairRequest(t *testing.T, mode string, info boxapi.Info) (map[string]
 	return got, wrote, rebooted
 }
 
-// An sm2 speaker is renamed and restarted, as before.
+// An sm2 speaker is renamed and restarted, as before, also one whose /info
+// lists the SMSC bridge (every sm2 SoundTouch 10 in the field).
 func TestNameRepairRebootsSM2(t *testing.T) {
-	got, wrote, rebooted := nameRepairRequest(t, "wlan0", boxapi.Info{Name: "Tom & Jerry", ModuleType: "sm2", Variant: "rhino"})
-	if got["status"] != "rebooting" || got["name"] != wrote || wrote == "" || strings.Contains(wrote, "&") {
-		t.Fatalf("answer %v, wrote %q", got, wrote)
-	}
-	select {
-	case <-rebooted:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the speaker was not restarted")
+	for _, smsc := range []bool{false, true} {
+		got, wrote, rebooted := nameRepairRequest(t, "wlan0", boxapi.Info{Name: "Tom & Jerry", ModuleType: "sm2", Variant: "rhino", SMSC: smsc})
+		if got["status"] != "rebooting" || got["name"] != wrote || wrote == "" || strings.Contains(wrote, "&") {
+			t.Fatalf("smsc=%v: answer %v, wrote %q", smsc, got, wrote)
+		}
+		select {
+		case <-rebooted:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("smsc=%v: the speaker was not restarted", smsc)
+		}
 	}
 }
 
@@ -239,7 +242,6 @@ func TestNameRepairAsksToUnplugSensitiveSpeakers(t *testing.T) {
 	}{
 		{"scm SoundTouch 20", "bco", boxapi.Info{Name: "Tom & Jerry", ModuleType: "scm", Variant: "spotty"}, false},
 		{"Portable", "taigan-bco", boxapi.Info{Name: "Tom & Jerry", ModuleType: "scm", Variant: "taigan"}, true},
-		{"SMSC bridge", "wlan0", boxapi.Info{Name: "Tom & Jerry", ModuleType: "sm2", Variant: "rhino", SMSC: true}, false},
 	}
 	for _, c := range cases {
 		got, wrote, rebooted := nameRepairRequest(t, c.mode, c.info)
