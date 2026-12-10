@@ -120,7 +120,8 @@ const (
 	// any other EVT_KEY_PRESET_* variant a chassis may log. Ring only: the
 	// hold-to-save code logs its reading of each verdict already (#1217).
 	ClassPresetGesture Class = "preset_gesture" // HSM: EVT_KEY_PRESET_*
-	// Wi-Fi (once a minute on the sm2 chassis; ring only, never the agent log).
+	// Wi-Fi (once a minute on the sm2 chassis; ring only, never the agent log,
+	// and kept there as changes and summaries, wifiring.go).
 	ClassWiFiStatus  Class = "wifi_status"
 	ClassWiFiQuality Class = "wifi_quality"
 	// The setup / network state machine (#873). None of these had a class, so
@@ -356,15 +357,24 @@ func ringOnlyLine(c Class, msg string) bool {
 }
 
 // setupStateQuery reports whether a setup_state line is the firmware being
-// ASKED about its setup state rather than changing it. All four shapes were
-// measured in one second of the same burst, answering SETUP_INACTIVE.
+// ASKED about its setup state rather than changing it. The first five shapes
+// were measured in one second of the same burst, answering SETUP_INACTIVE.
+//
+// The HSM line names the state that handled the poll, and that state is
+// whatever the speaker is in: "WifiConfig: ... >> IdleState > Top" on the ST10
+// of #960, "SysCtlr: ... >> Standby > StdOp" and "SysCtlr: ... >> On > StdOpOn >
+// StdOp" on an ST300 (field bundle 2026-12-10, every ten minutes for a whole
+// day, the commonest line in its 32 KB NAND log). So any HSM handling of
+// EVT_SYSTEM_SETUP that does not change state is the poll; a real setup entry
+// or exit carries a ChangeState clause and still reaches the log.
 func setupStateQuery(m string) bool {
 	switch {
 	case strings.Contains(m, "ROM_GET"),
 		strings.Contains(m, "GET(SETUP_ENTER)"),
 		strings.Contains(m, "SETUP_ENTER, RequestType =1"),
-		strings.Contains(m, `state="SETUP_INACTIVE"`),
-		strings.Contains(m, "HandleMessage(EVT_SYSTEM_SETUP) >> IdleState"):
+		strings.Contains(m, `state="SETUP_INACTIVE"`):
+		return true
+	case strings.Contains(m, "HandleMessage(EVT_SYSTEM_SETUP) >> ") && !strings.Contains(m, "ChangeState("):
 		return true
 	}
 	return false
@@ -691,6 +701,9 @@ type forensics struct {
 	lastPower        PowerEvent
 	powerTransitions uint64
 	powerDuplicates  uint64
+	// wifi decides which of the once-a-minute Wi-Fi lines the event ring
+	// keeps (wifiring.go).
+	wifi wifiRingGate
 
 	// The frozen setup tail (#873). tailRingLen is 150 lines, which a busy box
 	// overwrites in seconds, so a fifteen-minute setup episode rolled straight
@@ -790,7 +803,11 @@ func (f *forensics) observe(line string, now time.Time) (ev Event, logIt bool, o
 	}
 	f.classified++
 	ev = Event{Class: class, At: now, Process: l.Process, Facility: l.Facility, Message: msg, Backlog: backlog}
-	f.pushEventLocked(ev)
+	// The Wi-Fi lines reach the ring as changes and summaries; ev itself goes
+	// back to the reader unchanged, so every hook still hears every line.
+	if stored, keep := f.wifi.gateLocked(ev, now); keep {
+		f.pushEventLocked(stored)
+	}
 	if class.Playback() {
 		f.lastPlayErr = ev
 	}
@@ -1024,9 +1041,10 @@ func (f *forensics) eventsSnapshot() map[string]any {
 		out = append(out, m)
 	}
 	return map[string]any{
-		"classified": f.classified,
-		"noiseLines": f.dropped,
-		"events":     out,
+		"classified":  f.classified,
+		"noiseLines":  f.dropped,
+		"events":      out,
+		"wifiPending": f.wifi.snapshotLocked(),
 	}
 }
 

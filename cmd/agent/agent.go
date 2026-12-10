@@ -2092,13 +2092,19 @@ func (a *agent) startBackground() error {
 		leaseInSetup = func() bool { st, _, _ := ws.BoxSetup(); return st == "active" }
 		leaseWLANBusy = ws.WLANChangeInProgress
 	}
+	// The reachability lines carry the Wi-Fi signal of the moment, so a
+	// gateway lost on a weak link can be told from one lost on a strong one.
+	var reachWifi func() []any
+	if ws := a.webuiSrv; ws != nil {
+		reachWifi = ws.WifiSignalLogAttrs
+	}
 	leaseRec := newLeaseRecovery(logger.With("comp", "wifilease"), leaseInSetup, leaseWLANBusy)
 	webui.RegisterDebugSection("wifi_lease_recovery", leaseRec.debugSection)
 	a.wg.Add(1)
 	go func() {
 		defer a.wg.Done()
 		logResourceHealth(logger, spotifyMgr)
-		checkNetworkReachability(logger)
+		checkNetworkReachability(logger, reachWifi)
 		leaseRec.check()
 		health := time.NewTicker(5 * time.Minute)
 		defer health.Stop()
@@ -2112,7 +2118,7 @@ func (a *agent) startBackground() error {
 				return
 			case <-health.C:
 				logResourceHealth(logger, spotifyMgr)
-				checkNetworkReachability(logger)
+				checkNetworkReachability(logger, reachWifi)
 				leaseRec.check()
 			case <-guard.C:
 				memoryGuardCheck(logger, spotifyMgr, a.flags.boxHost)

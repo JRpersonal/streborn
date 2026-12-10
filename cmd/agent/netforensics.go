@@ -215,11 +215,65 @@ func lanAddrChange(last, cur netForensicsSnapshot) (from, to string, changed boo
 	return from, to, from != to
 }
 
+// parseProcNetWireless reads iface's signal level in dBm out of the kernel's
+// /proc/net/wireless table:
+//
+//	Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
+//	 face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
+//	 wlan0: 0000   54.  -56.  -256        0      0      0      0      0        0
+//
+// Only a negative figure a link can have is taken; a driver that fills the
+// column with something else (0, or an unsigned scale) yields nothing. Pure,
+// for the tests.
+func parseProcNetWireless(content, iface string) (int, bool) {
+	if iface == "" {
+		return 0, false
+	}
+	for _, line := range strings.Split(content, "\n") {
+		name, rest, found := strings.Cut(strings.TrimSpace(line), ":")
+		if !found || strings.TrimSpace(name) != iface {
+			continue
+		}
+		f := strings.Fields(rest)
+		if len(f) < 3 {
+			return 0, false
+		}
+		n, err := strconv.Atoi(strings.TrimSuffix(f[2], "."))
+		if err != nil || n >= 0 || n < -120 {
+			return 0, false
+		}
+		return n, true
+	}
+	return 0, false
+}
+
+// reachabilitySignalAttrs is the Wi-Fi signal for a degradation or recovery
+// line: a gateway that falls out of the ARP table on a weak link is a
+// different story from one on a strong link. The kernel's own figure when the
+// driver reports one (one /proc read, only on these rare lines), and the
+// firmware's newest once-a-minute reading (fw, webui.WifiSignalLogAttrs).
+func reachabilitySignalAttrs(iface string, fw func() []any) []any {
+	var out []any
+	if strings.HasPrefix(iface, "wlan") {
+		if b, err := os.ReadFile("/proc/net/wireless"); err == nil {
+			if dbm, ok := parseProcNetWireless(string(b), iface); ok {
+				out = append(out, "kernelSignalDbm", dbm)
+			}
+		}
+	}
+	if fw != nil {
+		out = append(out, fw()...)
+	}
+	return out
+}
+
 // checkNetworkReachability rides the resource-health tick. It logs the first
 // reading and any degradation or recovery at INFO so the evidence lands in the
 // NAND log that survives the recovery reboot; a quiet reading costs nothing
-// (Debug only, no NAND write), matching the resource-health philosophy.
-func checkNetworkReachability(logger *slog.Logger) {
+// (Debug only, no NAND write), matching the resource-health philosophy. wifi,
+// when set, adds the firmware's newest Wi-Fi reading to the degradation and
+// recovery lines.
+func checkNetworkReachability(logger *slog.Logger, wifi func() []any) {
 	cur := readNetForensics()
 	netForensicsMu.Lock()
 	last, have := netForensicsLast, netForensicsHave
@@ -251,12 +305,13 @@ func checkNetworkReachability(logger *slog.Logger) {
 	if deg := netDegradations(last, cur); len(deg) > 0 {
 		logger.Info("network forensics: reachability DEGRADED - "+strings.Join(deg, "; ")+
 			" (the 'plays but unreachable' signature; kept in the NAND log across the reboot)",
-			append(attrs, "prevCarrier", last.IfaceCarrier, "prevHasLANIP", last.HasLANIP,
-				"prevGatewayARP", last.GatewayARP)...)
+			append(append(attrs, "prevCarrier", last.IfaceCarrier, "prevHasLANIP", last.HasLANIP,
+				"prevGatewayARP", last.GatewayARP), reachabilitySignalAttrs(cur.IfaceName, wifi)...)...)
 		return
 	}
 	if netRecovered(last, cur) {
-		logger.Info("network forensics: reachability recovered on its own", attrs...)
+		logger.Info("network forensics: reachability recovered on its own",
+			append(attrs, reachabilitySignalAttrs(cur.IfaceName, wifi)...)...)
 		return
 	}
 	logger.Debug("network forensics", attrs...)

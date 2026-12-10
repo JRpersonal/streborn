@@ -17,6 +17,11 @@ func TestSetupStatePollStaysOutOfTheAgentLog(t *testing.T) {
 		`Sep 13 19:50:22 rhino user.info BoseApp[512]: [(1234):WifiConfigTopState:INFO]WifiConfigTopState rsp(<?xml version="1.0" encoding="UTF-8" ?><setupStateResponse state="SETUP_INACTIVE" systemstate="SETUP_LANG_SET" />)`,
 		`Sep 13 19:50:22 rhino user.info BoseApp[512]: [(1234):SYSCTRL-STD-OP-STATE:INFO]EVT_SYSTEM_SETUP: GET(SETUP_ENTER)`,
 		`Sep 13 19:50:22 rhino user.info BoseApp[512]: [(1234):HSM:INFO]WifiConfig: HandleMessage(EVT_SYSTEM_SETUP) >> IdleState > Top`,
+		// The same poll on an ST300 (field bundle 2026-12-10): the system
+		// controller handles it in whatever state the speaker is in, standby
+		// or on, every ten minutes all day.
+		`Dec 10 15:11:58 ginger user.info BoseApp[512]: [(1234):HSM:INFO]SysCtlr: HandleMessage(EVT_SYSTEM_SETUP) >> Standby > StdOp`,
+		`Dec  9 18:21:04 ginger user.info BoseApp[512]: [(1234):HSM:INFO]SysCtlr: HandleMessage(EVT_SYSTEM_SETUP) >> On > StdOpOn > StdOp`,
 	}
 	f := newForensics()
 	now := time.Now()
@@ -50,5 +55,20 @@ func TestARealSetupLineStillReachesTheAgentLog(t *testing.T) {
 	}
 	if !logIt {
 		t.Error("a setup_state line that is not a query must still be logged")
+	}
+}
+
+// The HSM shape of the poll is a query only while it changes nothing. The
+// same EVT_SYSTEM_SETUP handled with a state change is the speaker entering
+// or leaving setup, the #873 evidence, and must still reach the agent log.
+func TestASetupStateChangeOnTheHSMStillReachesTheAgentLog(t *testing.T) {
+	f := newForensics()
+	line := `Dec 10 15:11:58 ginger user.info BoseApp[512]: [(1234):HSM:INFO]SysCtlr: HandleMessage(EVT_SYSTEM_SETUP) >> Standby > StdOp [ChangeState(StdOp >> SetupMode), StdOp(EXIT)] [SetupMode(ENTER)]`
+	ev, logIt, ok := f.observe(line, time.Now())
+	if !ok || ev.Class != ClassSetupState {
+		t.Fatalf("class = %q ok=%v, want %q", ev.Class, ok, ClassSetupState)
+	}
+	if !logIt {
+		t.Error("an EVT_SYSTEM_SETUP that changes state must still be logged")
 	}
 }
