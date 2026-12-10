@@ -370,8 +370,22 @@ func TestStationVolumeLearnsAndAppliesOnce(t *testing.T) {
 	if w := h.writesNow(); len(w) != 2 || w[1] != 36 {
 		t.Fatalf("want exactly one more write of 36, got %v", w)
 	}
-	// The file holds it.
-	b, err := os.ReadFile(h.s.stationVolumePath)
+	// The file holds it. The save is debounced (saveDebounce) and runs on a
+	// timer, so under a loaded CI runner it can land a moment after settle:
+	// wait for it instead of reading once (main build 2026-12-10 failed here).
+	var b []byte
+	var err error
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		b, err = os.ReadFile(h.s.stationVolumePath)
+		if err == nil && strings.Contains(string(b), `"offset":6`) {
+			break
+		}
+		if time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	if err != nil {
 		t.Fatalf("the offsets were not written: %v", err)
 	}
