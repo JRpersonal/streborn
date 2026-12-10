@@ -427,8 +427,10 @@ test.describe('UI 2.0 Radio', () => {
       await expect(page.locator('#refreshBtn')).toBeHidden();
       await expect(page.locator('#ui2Sidebar #ui2SpkRescan')).toBeVisible();
       await expect(page.locator('#ui2SpkRescan')).toHaveAttribute('aria-label', /.+/);
-      // Transfer and Print stickers are in the "More key actions" menu by the
-      // keys of Speakers > Keys and alarms (discussions #2272, #2350).
+      // Transfer and the "More key actions" menu (Print stickers) sit by the
+      // keys of Speakers > Keys and alarms (discussions #2272, #2350); Radio
+      // has its own Transfer in the keys' head line.
+      await expect(page.locator('#ui2KeysTransferBtn')).toBeVisible();
       await openKeyActions(page);
       for (const sel of ['#presetTransferBtn', '#stickerPrintBtn']) await expect(page.locator(sel), sel).toBeVisible();
     });

@@ -3236,9 +3236,15 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
 /* The group volume is a separate control, so set it apart from the chips above. */
 .group-vol-row { display: flex; align-items: center; gap: 8px; max-width: 360px; margin-top: 6px; }
 .group-vol-row input[type=range] { flex: 1; min-width: 120px; }
+/* Transfer (views/music/keysmenu.js): a small button of its own under the
+   keys, as tall as the menu button beside it. Off (no other speaker, or a copy
+   runs) by aria-disabled, so its tooltip still says why. Two classes: the
+   shared min-height of .btn-mini further down must not win. */
+.preset-copy-row .preset-transfer-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.preset-copy-row .preset-transfer-btn[aria-disabled="true"] { color: var(--c-muted); cursor: default; }
 /* "More key actions" (views/music/keysmenu.js): one menu button by the keys,
-   Transfer and Print stickers in its list. 40 px to hit, the dot of an
-   out-of-date sticker on the button too, so the closed menu still shows it. */
+   Print stickers in its list. 40 px to hit, the dot of an out-of-date sticker
+   on the button too, so the closed menu still shows it. */
 .key-actions { position: relative; display: inline-flex; }
 /* Two classes: the shared min-height of .btn-mini further down must not win. */
 .key-actions .key-actions-btn {

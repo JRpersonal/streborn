@@ -84,9 +84,10 @@ function wireKeyBlocks() {
   });
 }
 
-// syncKeyActions brings the "More key actions" menu and its entries
-// (Transfer, Print stickers) up to date and wires them on first sight. Every
-// draw of the keys calls it; so does the UI 2.0 key editor once it has moved
+// syncKeyActions brings the Transfer buttons and the "More key actions" menu
+// (Print stickers) up to date and wires them on first sight. Every draw of
+// the keys calls it, after the UI 2.0 Radio head line (with its own Transfer)
+// is in place; so does the UI 2.0 key editor once it has moved Transfer and
 // the menu next to its keys (shell2/speakers/keyeditor.js, #2350).
 export function syncKeyActions() {
   wireKeyActionsMenu();
@@ -112,8 +113,6 @@ export function renderPresets() {
   const shownRow = state.presetRow;
   // Which rows hold the key that is playing, for the tab's playing marker.
   const playingRows = new Set();
-  // The transfer row lives right under the grid and follows the selection.
-  syncKeyActions();
   renderGroupControl();
   const activeSlot = activeSlotFromLocation(state.nowLocation);
   // Remember the active Spotify slot from the per-slot /spotify/stream-<slot>.ogg
@@ -490,6 +489,9 @@ export function renderPresets() {
   // rebuilt grid needs no measuring frame.
   noteKeysNamed(state.currentBox);
   syncUi2Keys();
+  // The transfer row follows the selection; after syncUi2Keys, which builds
+  // Radio's own Transfer in the preview on its first call.
+  syncKeyActions();
   restoreKeyFocus(keyFocus);
   syncKeyBlockTip();
 }

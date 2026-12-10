@@ -13,7 +13,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
 import { en } from '../helpers/i18n.mjs';
-import { chooseKeyAction } from '../helpers/keyactions.mjs';
+import { pressTransfer } from '../helpers/keyactions.mjs';
 import { PRESETS, PRESETS_ROW2, STATIONS } from '../../testkit/demo-data.mjs';
 
 const LIVING = 'demobox.local';
@@ -149,7 +149,7 @@ test.describe('copying to a speaker with the second row', () => {
   test('carries both rows and says both are replaced', async ({ app, mock }) => {
     const { page } = app;
     await mock.resetCalls();
-    await chooseKeyAction(page, 'presetTransferBtn');
+    await pressTransfer(page);
     await expect(page.locator('#warnBody')).toContainText(en('presets.transferIntro', { name: 'Living Room' }));
     await expect(page.locator('#warnBody')).toContainText(en('presets.transferReplacesBoth'));
     await page.locator('#presetXferTarget').selectOption('192.0.2.52|8888');
@@ -165,7 +165,7 @@ test.describe('copying to a speaker without the second row', () => {
 
   test('copies row 1 only and says so', async ({ app, mock }) => {
     const { page } = app;
-    await chooseKeyAction(page, 'presetTransferBtn');
+    await pressTransfer(page);
     await page.locator('#presetXferTarget').selectOption('192.0.2.52|8888');
     await page.locator('#warnConfirm').click();
     await mock.expectCalled('CopyPresetsAcrossBoxes', { times: 1 });

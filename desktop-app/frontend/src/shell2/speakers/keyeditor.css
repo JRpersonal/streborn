@@ -295,9 +295,10 @@ html.ui2 #ui2KeyEditor .u-btn:focus-visible {
   outline-offset: var(--u-focus-offset);
 }
 
-/* The keys' heading with the "More key actions" menu (views/music/keysmenu.js:
-   Transfer, Print stickers) right beside it, moved here from Radio
-   (placeKeyActions, discussion #2350). */
+/* The keys' heading with Transfer and the "More key actions" menu (Print
+   stickers; views/music/keysmenu.js) right beside it, moved here from the
+   Music view (placeKeyActions, discussion #2350). Transfer is a button of its
+   own, in the quiet button's look, so it is found without opening a menu. */
 html.ui2 #ui2KeyEditor .kae-keys-head {
   display: flex;
   flex-wrap: wrap;
@@ -306,8 +307,13 @@ html.ui2 #ui2KeyEditor .kae-keys-head {
   margin: 0 0 var(--u-space-2);
 }
 html.ui2 #ui2KeyEditor .kae-keys-head .kae-sub { margin: 0; }
+html.ui2 #ui2KeyEditor .kae-key-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u-space-2);
+}
 html.ui2 #ui2KeyEditor .kae-key-actions:empty { display: none; }
-html.ui2 #ui2KeyEditor .key-actions-btn {
+html.ui2 #ui2KeyEditor :is(.key-actions-btn, .preset-transfer-btn) {
   min-width: var(--u-target);
   min-height: var(--u-target);
   padding-inline: var(--u-space-2);
@@ -316,8 +322,27 @@ html.ui2 #ui2KeyEditor .key-actions-btn {
   background: var(--u-raised);
   color: var(--u-text);
 }
+html.ui2 #ui2KeyEditor .preset-transfer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u-space-2);
+  padding-inline: var(--u-space-3);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-md);
+  font-weight: var(--u-fw-semibold);
+}
 html.ui2 #ui2KeyEditor .key-actions-btn:hover,
+html.ui2 #ui2KeyEditor .preset-transfer-btn:not([aria-disabled="true"]):hover,
 html.ui2 #ui2KeyEditor .key-actions-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
+/* Off (no other speaker, or a copy runs): the preview's disabled look, the
+   words in the muted colour and a dashed edge (shell2.css .u-btn). */
+html.ui2 #ui2KeyEditor .preset-transfer-btn[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--u-border);
+  background: var(--u-surface);
+  color: var(--u-muted);
+  cursor: not-allowed;
+}
 html.ui2 #ui2KeyEditor .key-actions-menu {
   z-index: 60;
   min-width: 220px;
@@ -339,26 +364,28 @@ html.ui2 #ui2KeyEditor .key-actions-item:hover,
 html.ui2 #ui2KeyEditor .key-actions-item:focus-visible { background: var(--u-selected); }
 html.ui2 #ui2KeyEditor .key-actions-item[aria-disabled="true"] { color: var(--u-muted); }
 html.ui2 #ui2KeyEditor .key-actions-item[aria-disabled="true"]:hover { background: transparent; }
-html.ui2 #ui2KeyEditor :is(.key-actions-btn, .key-actions-item):focus-visible {
+html.ui2 #ui2KeyEditor :is(.key-actions-btn, .key-actions-item, .preset-transfer-btn):focus-visible {
   outline: var(--u-focus-ring) !important;
   outline-offset: var(--u-focus-offset) !important;
   box-shadow: 0 0 0 2px var(--u-bg), 0 0 0 4px var(--u-focus);
 }
-/* The Transfer result, a line of its own under the keys' heading. */
-html.ui2 #ui2KeyEditor .ui2-xfer-status {
+/* The Transfer result, a line of its own under the keys' heading, here and
+   on Radio under the head line over the keys (ui2radio.js transferReport);
+   the review below likewise. */
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-status {
   margin: 0 0 var(--u-space-2);
   font-size: var(--u-fs-sm);
   color: var(--u-muted);
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-status:empty { display: none; }
-html.ui2 #ui2KeyEditor .ui2-xfer-status.is-ok { color: var(--u-ok); }
-html.ui2 #ui2KeyEditor .ui2-xfer-status.is-warn { color: var(--u-warn); }
-html.ui2 #ui2KeyEditor .ui2-xfer-status.is-error { color: var(--u-danger); }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-status:empty { display: none; }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-status.is-ok { color: var(--u-ok); }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-status.is-warn { color: var(--u-warn); }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-status.is-error { color: var(--u-danger); }
 /* The review before a copy of keys (shell2/keycopyreview.js): a card under
    the keys' heading row, one block per speaker, one line per key. The words
    say what happens to each key; the edge mark only repeats it, and a key that
    replaces another station gets the warn colour so it is seen twice. */
-html.ui2 #ui2KeyEditor .ui2-xfer-review {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review {
   margin: var(--u-space-2) 0 var(--u-space-3);
   padding: var(--u-space-3) var(--u-space-4);
   border: 1px solid var(--u-hairline);
@@ -368,49 +395,49 @@ html.ui2 #ui2KeyEditor .ui2-xfer-review {
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-title {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-title {
   margin: 0 0 var(--u-space-1);
   font-size: var(--u-fs-lg);
   font-weight: var(--u-fw-semibold);
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-title:focus-visible {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-title:focus-visible {
   outline: var(--u-focus-ring);
   outline-offset: var(--u-focus-offset);
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-intro,
-html.ui2 #ui2KeyEditor .ui2-xfer-review-status {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-intro,
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-status {
   margin: 0 0 var(--u-space-2);
   color: var(--u-muted);
   font-size: var(--u-fs-sm);
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-status:empty { display: none; }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-target h4 {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-status:empty { display: none; }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-target h4 {
   margin: var(--u-space-2) 0 var(--u-space-1);
   font-size: var(--u-fs-md);
   font-weight: var(--u-fw-semibold);
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-target ul {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-target ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-line {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-line {
   margin: 0 0 var(--u-space-1);
   padding-inline-start: var(--u-space-2);
   border-inline-start: 3px solid var(--u-hairline);
   overflow-wrap: anywhere;
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-line.is-change { border-inline-start-color: var(--u-ok); }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-line.is-replace { border-inline-start-color: var(--u-warn); color: var(--u-warn); }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-line:is(.is-skip, .is-unchecked) { color: var(--u-muted); }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-actions {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-line.is-change { border-inline-start-color: var(--u-ok); }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-line.is-replace { border-inline-start-color: var(--u-warn); color: var(--u-warn); }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-line:is(.is-skip, .is-unchecked) { color: var(--u-muted); }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--u-space-2);
   margin-top: var(--u-space-3);
 }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-actions .u-btn[hidden] { display: none; }
-html.ui2 #ui2KeyEditor .ui2-xfer-review-actions .u-btn:focus-visible {
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-actions .u-btn[hidden] { display: none; }
+html.ui2 :is(#ui2KeyEditor, #view-box) .ui2-xfer-review-actions .u-btn:focus-visible {
   outline: var(--u-focus-ring);
   outline-offset: var(--u-focus-offset);
 }

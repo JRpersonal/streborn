@@ -93,12 +93,24 @@ html.ui2 .ui2-keys-title {
   font-size: var(--u-fs-lg);
   font-weight: var(--u-fw-bold);
 }
-/* The "More key actions" menu (keysmenu.js: Transfer, Print stickers) is not
-   on Radio in the preview: it sits by the keys on Speakers > Keys and alarms
-   (shell2/speakers/keyeditor.js, #2350). Its classic row under the keys stays
-   out of sight here, also before the key editor has taken the menu. */
+/* The classic row under the keys (Transfer and the "More key actions" menu
+   with Print stickers, keysmenu.js) is not on Radio in the preview: it sits
+   by the keys on Speakers > Keys and alarms (shell2/speakers/keyeditor.js,
+   #2350), and stays out of sight here also before the key editor has taken
+   it. Radio has its own Transfer at the end of the keys' head line instead. */
 html.ui2 #view-box .preset-copy-row { display: none; }
 html.ui2 .ui2-keys-head { align-items: center; }
+html.ui2 .ui2-keys-head .ui2-keys-transfer {
+  margin-inline-start: auto;
+  padding-inline: var(--u-space-3);
+}
+/* .u-btn's display would otherwise win over the hidden attribute: without
+   another speaker to copy to there is no Transfer on Radio. */
+html.ui2 .ui2-keys-head .ui2-keys-transfer[hidden] { display: none; }
+html.ui2 .ui2-keys-head .ui2-keys-transfer:focus-visible {
+  outline: var(--u-focus-ring);
+  outline-offset: var(--u-focus-offset);
+}
 /* Once | Twice of a two-row speaker (#1110), moved into this line
    (ui2radio.js): a segmented pair instead of the classic tab strip. The chosen
    one keeps its weight and underline, so it is never told by fill alone. */

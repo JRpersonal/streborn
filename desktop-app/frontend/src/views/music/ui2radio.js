@@ -42,6 +42,7 @@ import { putStationOnKey, showSlotPicker } from './picker.js';
 import { openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
 import { dropIndex, gapShift, gapTop, isReorderKey, keyHoldsStation, reorderTarget, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
 import { isKeyEditGesture, keyEditorSlot, openKeyEditor, syncKeyEditor } from './ui2keyedit.js';
+import { TRANSFER_BTN, TRANSFER_ICON, UI2_RADIO_TRANSFER_BTN } from './keysmenu.js';
 import './ui2radio.css';
 import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/state.js';
 
@@ -79,6 +80,16 @@ const on = () => !!state.ui2Shell;
 // when it lands.
 const speakerName = (box = state.currentBox) => speakerUnitName(box, () => syncUi2Keys());
 
+// ui2KeysHeadHTML is the head line over the keys: the heading "Keys",
+// Transfer (hidden until presets.js updatePresetTransferRow knows a speaker
+// to copy to; off by aria-disabled while a copy runs, like the classic
+// button) and the keys' description for a screen reader.
+export function ui2KeysHeadHTML() {
+  return '<h2 class="ui2-keys-title" id="ui2KeysTitle"></h2>'
+    + `<button type="button" class="u-btn u-btn--secondary ui2-keys-transfer" id="${UI2_RADIO_TRANSFER_BTN}" title="" aria-disabled="true" hidden>${TRANSFER_ICON}<span class="preset-transfer-label">${escapeHtml(t('presets.transferBtn'))}</span></button>`
+    + `<span class="visually-hidden" id="ui2KeysHint"><span>${escapeHtml(t('ui2.radio.keysHint'))}</span> <span>${escapeHtml(t('ui2.radio.keysEditHint'))}</span></span>`;
+}
+
 // ensureUi2Radio builds the preview's additions to the Radio view once the
 // shell is mounted. Safe to call from any render path.
 export function ensureUi2Radio() {
@@ -110,27 +121,30 @@ export function ensureUi2Radio() {
   onStatesChange(fillUi2RadioState);
   fillUi2RadioState();
 
-  // One line over the keys: the heading and, on a two-row speaker, its
-  // Once | Twice tabs, so the keys take two rows of tiles and one line. The
-  // "More key actions" menu (Transfer, Print stickers; keysmenu.js) is not on
-  // Radio in the preview: it sits with the speaker's keys on Speakers > Keys
-  // and alarms (shell2/speakers/keyeditor.js placeKeyActions, discussion
-  // #2350), and its classic row under the keys stays hidden here
-  // (ui2radio.css). How the keys work (what they are, hold to save, right-click
-  // or Shift+Enter to change one) is onboarding: it lives in Help and info
-  // (discussion #2272). The tiles keep it as their description for a screen
-  // reader, out of sight; ui2radio.css hides the tiles' own line too.
+  // One line over the keys: the heading, on a two-row speaker its Once |
+  // Twice tabs, and Transfer at its end, so the keys take two rows of tiles
+  // and one line. Transfer (copy these keys to other speakers) is a button of
+  // its own here because people did not find it in a menu on another page; it
+  // runs the same flow as Transfer on Speakers > Keys and alarms (presets.js
+  // startTransfer, wired by wirePresetTransferRow) and shows only when there
+  // is another speaker to copy to. The classic row under the keys (Transfer
+  // and the "More key actions" menu with Print stickers) stays hidden here
+  // (ui2radio.css): the key editor takes it (shell2/speakers/keyeditor.js
+  // placeKeyActions, discussion #2350). How the keys work (what they are,
+  // hold to save, right-click or Shift+Enter to change one) is onboarding: it
+  // lives in Help and info (discussion #2272). The tiles keep it as their
+  // description for a screen reader, out of sight; ui2radio.css hides the
+  // tiles' own line too.
   const keys = document.createElement('div');
   keys.className = 'ui2-keys-head';
-  keys.innerHTML = '<h2 class="ui2-keys-title" id="ui2KeysTitle"></h2>'
-    + `<span class="visually-hidden" id="ui2KeysHint"><span>${escapeHtml(t('ui2.radio.keysHint'))}</span> <span>${escapeHtml(t('ui2.radio.keysEditHint'))}</span></span>`;
+  keys.innerHTML = ui2KeysHeadHTML();
   // A speaker with the second row of keys (#1110) shows its Once | Twice tabs
   // in this same line, after the heading, so the second row costs no height;
   // the empty-row explainer stays between the line and the keys.
   const rowTabs = $('presetRowTabs');
   presets.parentNode.insertBefore(keys, rowTabs || presets);
-  const hint = keys.querySelector('#ui2KeysHint');
-  if (rowTabs) keys.insertBefore(rowTabs, hint);
+  const transfer = keys.querySelector(`#${UI2_RADIO_TRANSFER_BTN}`);
+  if (rowTabs) keys.insertBefore(rowTabs, transfer);
   presets.setAttribute('role', 'group');
   presets.setAttribute('aria-labelledby', 'ui2KeysTitle');
   presets.setAttribute('aria-describedby', 'ui2KeysHint');
@@ -420,26 +434,38 @@ export function keyStatusOf(slot, box = state.currentBox) {
   return box ? keyStatus.get(keyStatusId(box.host, slot)) || null : null;
 }
 
-// transferReport is the report hook of the Transfer entry in the preview:
-// report(text, kind) writes the result into a line of its own under the keys'
-// heading on Speakers > Keys and alarms, where the menu sits since #2350
-// (role=status), instead of a toast or the error dialog. Not inside the
-// "More key actions" menu: the menu is closed while the copy runs. Null
-// without the shell.
-export function transferReport() {
+// transferRow is the row a Transfer button sits in, the place its result line
+// and its review go under: the keys' heading on Speakers > Keys and alarms
+// (#2350), the keys' head line on Radio, the classic row under the keys.
+export function transferRow(btn) {
+  if (!btn || typeof btn.closest !== 'function') return btn || null;
+  return btn.closest('.kae-keys-head') || btn.closest('.ui2-keys-head') || btn.closest('.preset-copy-row') || btn;
+}
+
+// transferReport is the report hook of a Transfer button in the preview
+// (origin: the button pressed, Transfer on Speakers > Keys and alarms when
+// none is given): report(text, kind) writes the result into a line of its own
+// (role=status) right under the row that button sits in, instead of a toast
+// or the error dialog, so the answer shows on the page the copy started from.
+// One line: a copy started from the other page takes it along. Null without
+// the shell.
+export function transferReport(origin = null) {
   if (!on()) return null;
-  const btn = $('presetTransferBtn');
+  const btn = origin || $(TRANSFER_BTN);
   if (!btn) return null;
+  const row = transferRow(btn);
+  let line = $('ui2XferStatus');
+  if (!line) {
+    line = document.createElement('p');
+    line.id = 'ui2XferStatus';
+    line.setAttribute('role', 'status');
+    line.className = 'ui2-xfer-status';
+  }
+  if (line.previousElementSibling !== row) {
+    line.textContent = '';
+    row.insertAdjacentElement('afterend', line);
+  }
   return (text, kind = 'ok') => {
-    let line = $('ui2XferStatus');
-    if (!line) {
-      line = document.createElement('p');
-      line.id = 'ui2XferStatus';
-      line.setAttribute('role', 'status');
-      const head = btn.closest('.kae-keys-head');
-      const row = btn.closest('.preset-copy-row');
-      (head || row || btn).insertAdjacentElement('afterend', line);
-    }
     line.className = `ui2-xfer-status${kind ? ` is-${kind}` : ''}`;
     line.textContent = text || '';
   };

@@ -43,7 +43,7 @@ const $ = (id) => (typeof document === 'undefined' ? null : document.getElementB
 // ---------- the button and the hint in the keys view ----------
 
 // stickerButtonHTML is the entry in the "More key actions" menu by the keys
-// (views/music/keysmenu.js), under Transfer, in both layouts. The dot and the
+// (views/music/keysmenu.js), next to Transfer, in both layouts. The dot and the
 // hidden sentence are filled by syncStickerEntry when a printed sticker is out
 // of date; the menu button wears the same dot, so the closed menu still says
 // so.
