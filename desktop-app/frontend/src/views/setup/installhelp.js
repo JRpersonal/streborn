@@ -180,9 +180,48 @@ export function outdatedFirmwareHtml(box, short, result) {
     + `</div>`;
 }
 
+// foldStickSection closes the "prepare a USB stick instead" section (the STR
+// install stick). It is closed, never removed: the summary stays one click away.
+export function foldStickSection() {
+  const details = $('setupStickDetails');
+  if (details) details.open = false;
+}
+
+// foldStickOnGuideUse folds the STR install stick section as soon as the user
+// works with the firmware guide or ladder in #setupResult. Both write a stick,
+// and with the STR stick's own five steps and Prepare button open right below
+// the ladder's card, an ST10 owner on 9.0.41 (2026-12-10) took that button for
+// the next step of the firmware update. Listened to in the capture phase: the
+// ladder redraws itself on a click, which detaches the clicked element before
+// a bubbling listener up here would see where it came from.
+export function foldStickOnGuideUse(result) {
+  const el = result || $('setupResult');
+  if (!el || el.dataset.foldStickOnGuide === '1') return;
+  el.dataset.foldStickOnGuide = '1';
+  el.addEventListener('click', (e) => {
+    const target = e && e.target;
+    if (!target || typeof target.closest !== 'function') return;
+    if (!target.closest('.fw-guide')) return;
+    if (!target.closest('button, a, select, input, label')) return;
+    foldStickSection();
+  }, true);
+}
+
 // wireOutdatedFirmwareLinks wires the guide's buttons (Bose download, copy and
 // open the update page) and looks up Bose's file for the speaker.
-export function wireOutdatedFirmwareLinks() {
+//
+// A firmware guide in #setupResult also folds the STR install stick section
+// below it, so the two do not compete: the speaker cannot take STR before the
+// firmware update anyway. opts.keepStickOpen leaves it open for now, for the
+// stick's own Prepare button, whose note right below it explains why nothing
+// was written (stick.js showGoNote); the section then folds once the user
+// turns to the guide.
+export function wireOutdatedFirmwareLinks(opts) {
+  const result = $('setupResult');
+  if (result && result.querySelector('.fw-guide')) {
+    foldStickOnGuideUse(result);
+    if (!(opts && opts.keepStickOpen)) foldStickSection();
+  }
   wireFirmwareGuides(document, {
     getGuide: GetFirmwareGuide,
     openURL: BrowserOpenURL,

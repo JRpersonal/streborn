@@ -122,6 +122,8 @@ test.describe('the firmware ladder', () => {
     await lad.locator('[data-ladder="prepare"]').click();
     await mock.expectCalled('PrepareFirmwareStick', { pred: (c) => c.args[0] === 'st-scm-06.02.01' && c.args[1] === 'E:\\', times: 1 });
     await expect(lad).toContainText(en('fwLadder.installTitle'));
+    // Screen C opens by saying the stick is written: drive and update.
+    await expect(lad.locator('[data-ladder-note="stick-ready"]')).toHaveText(en('fwLadder.stickReady', { drive: 'E:\\', version: '06.02.01' }));
     await expect(lad).toContainText(en('fwLadder.c3FourVol'));
     await expect(lad).toContainText(en('fwLadder.w2'));
     await lad.locator('[data-ladder="recheck"]').click();
@@ -163,6 +165,8 @@ test.describe('the firmware ladder', () => {
     lad = await openLadder(page);
     await expect(lad).toContainText(en('fwLadder.installTitle'));
     await expect(lad).toContainText(en('fwLadder.stepTitle', { k: 1, n: 5, version: '06.02.01' }));
+    // The drive the stick was written on comes back with the step.
+    await expect(lad.locator('[data-ladder-note="stick-ready"]')).toHaveText(en('fwLadder.stickReady', { drive: 'E:\\', version: '06.02.01' }));
   });
 
   test('6. "Can\'t find the speaker?" asks for the version and plans from it', async ({ app, mock }) => {

@@ -27,7 +27,7 @@ import {
 } from '../../api.js';
 import { deps } from './deps.js';
 import { isMacOS } from './shared.js';
-import { wireOutdatedFirmwareLinks } from './installhelp.js';
+import { wireOutdatedFirmwareLinks, foldStickSection } from './installhelp.js';
 import { showAwaitBoxReadyPanel } from './await.js';
 
 export function togglePasswordVisibility() {
@@ -377,6 +377,9 @@ export function showGoNote(kind) {
   if (jump) {
     jump.onclick = (e) => {
       if (e && e.preventDefault) e.preventDefault();
+      // Off to the firmware guide: the STR stick's steps fold away so they
+      // do not sit under the guide's own stick step as a second Prepare.
+      if (firmware) foldStickSection();
       const result = $('setupResult');
       try { if (result) result.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* older webview */ }
     };
@@ -406,7 +409,9 @@ export async function doSetup() {
   if (fwGate) {
     const result = $('setupResult');
     result.innerHTML = stickFwTooOldHtml(fwGate, state.setupTarget && state.setupTarget.box);
-    wireOutdatedFirmwareLinks();
+    // The section stays open for the note under this button; it folds as soon
+    // as the user turns to the guide (installhelp.js foldStickOnGuideUse).
+    wireOutdatedFirmwareLinks({ keepStickOpen: true });
     // No automatic scroll up any more: it moved the button and the note below
     // out of view and read as "nothing happened" (2026-12-10). The note's link
     // scrolls up to the guide when the user wants it.
