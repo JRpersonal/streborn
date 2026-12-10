@@ -17,8 +17,9 @@ import {
   discoverFiltersApply,
   dropIndex,
   gapShift,
-  gapTop,
   isReorderKey,
+  reorderKeyAction,
+  revealScroll,
   reorderStep,
   reorderTarget,
 } from './ui2stations.js';
@@ -326,6 +327,56 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     for (const k of ['ArrowLeft', 'Enter', ' ', 'Tab', 'PageUp']) expect(isReorderKey(k), k).toBe(false);
   });
 
+  it('takes every moving key from the page, so the list never scrolls under the row (discussion #2278)', () => {
+    const key = (k, mods = {}) => ({ key: k, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods });
+    // The moving keys move, even at an end of the list (reorderTarget -1):
+    // claimed all the same, or WebKit scrolls the whole pane on the arrow.
+    for (const k of ['ArrowUp', 'ArrowDown', 'Home', 'End']) {
+      expect(reorderKeyAction(key(k), false, true), k).toBe('move');
+      expect(reorderKeyAction(key(k), false, false), k).toBe('move');
+      // A key during a drag ends the drag and moves by the key.
+      expect(reorderKeyAction(key(k), true, true), k).toBe('move');
+    }
+    // With a modifier the key keeps its own meaning (Shift+Arrow, Cmd+Up).
+    for (const m of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+      expect(reorderKeyAction(key('ArrowDown', { [m]: true }), false, true), m).toBe('');
+    }
+    // Escape drops a drag where it started, or else ends the selection; with
+    // nothing to end it is the page's.
+    expect(reorderKeyAction(key('Escape'), true, true)).toBe('drop');
+    expect(reorderKeyAction(key('Escape'), false, true)).toBe('deselect');
+    expect(reorderKeyAction(key('Escape'), false, false)).toBe('');
+    // Every other key stays the page's (Tab, Enter, Space on the handle).
+    for (const k of ['ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Tab', 'PageUp', 'PageDown', '']) {
+      expect(reorderKeyAction(key(k), false, true), k).toBe('');
+    }
+    expect(reorderKeyAction(null, false, true)).toBe('');
+  });
+
+  it('scrolls only as far as it takes to show the moved row whole (discussion #2278)', () => {
+    const view = { top: 100, bottom: 600 };
+    // A row in sight: no scroll at all, wherever in the view it stands.
+    expect(revealScroll({ top: 120, bottom: 180 }, view, 8)).toBe(0);
+    expect(revealScroll({ top: 530, bottom: 590 }, view, 8)).toBe(0);
+    // Moved down past the bottom edge (the fifth of five rows in sight, cut by
+    // the player): exactly the part that is hidden, plus the margin.
+    expect(revealScroll({ top: 560, bottom: 620 }, view, 8)).toBe(28);
+    // Moved up past the top edge: negative, by the hidden part and the margin.
+    expect(revealScroll({ top: 80, bottom: 140 }, view, 8)).toBe(-28);
+    // Far out of sight (End on a long list): it lands at the bottom edge.
+    expect(revealScroll({ top: 2000, bottom: 2060 }, view, 8)).toBe(1468);
+    // A row taller than the view shows its top.
+    expect(revealScroll({ top: 300, bottom: 900 }, view, 0)).toBe(200);
+    // No margin by default, and a bad one counts as none.
+    expect(revealScroll({ top: 560, bottom: 620 }, view)).toBe(20);
+    expect(revealScroll({ top: 560, bottom: 620 }, view, -5)).toBe(20);
+    // Nothing to measure against: no scroll.
+    expect(revealScroll(null, view)).toBe(0);
+    expect(revealScroll({ top: 560, bottom: 620 }, null)).toBe(0);
+    expect(revealScroll({ top: NaN, bottom: 620 }, view)).toBe(0);
+    expect(revealScroll({ top: 560, bottom: 620 }, { top: 100, bottom: 100 })).toBe(0);
+  });
+
   it('keeps the moved favourite selected, wherever the keys take it', () => {
     const favs = ['a', 'b', 'c', 'd'].map((id) => ({ stationuuid: id, name: id.toUpperCase(), url: `http://example.com/${id}` }));
     const id = (s) => s.stationuuid;
@@ -359,15 +410,6 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     // Not carried anywhere yet: nothing moves.
     expect([0, 1, 2].map((i) => gapShift(i, 1, 1, 50))).toEqual([0, 0, 0]);
     expect(gapShift(0, 2, 0, 0)).toBe(0);
-    // Rows of 50px, the second one 80px tall (its details open).
-    const tops = [0, 50, 130, 180];
-    const bottoms = [50, 130, 180, 230];
-    // Row 0 (50px) down to index 2: the gap ends at the bottom of row 2.
-    expect(gapTop(tops, bottoms, 0, 2, 50)).toBe(130);
-    // Row 3 up to index 1: the gap starts at the top of row 1.
-    expect(gapTop(tops, bottoms, 3, 1, 50)).toBe(50);
-    // Row 1 (80px) where it was.
-    expect(gapTop(tops, bottoms, 1, 1, 80)).toBe(50);
   });
 
   it('drops a dragged row where the pointer is, past the middle of the rows it crossed', () => {
@@ -391,14 +433,28 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     // A click on a row's body selects it and hands the keyboard to its
     // handle; it never plays.
     const body = srcOf('rowBodyClick', { file: 'views/music/ui2radio.js' });
-    expect(body).toContain('grip.focus(');
+    expect(body).toContain('focusQuiet(grip)');
     expect(body).not.toMatch(/playRow|playStation/);
     // The keyboard stays on the moved row's handle, and its new place is said.
-    expect(srcOf('moveFavRow', { file: 'views/music/ui2radio.js' })).toMatch(/\.ui2-st-grip\[data-i="\$\{at\}"\][\s\S]*grip\.focus\(\)[\s\S]*announce\(t\('ui2\.radio\.reorderMoved'/);
+    const move = srcOf('moveFavRow', { file: 'views/music/ui2radio.js' });
+    expect(move).toMatch(/\.ui2-st-grip\[data-i="\$\{at\}"\][\s\S]*focusQuiet\(grip\)[\s\S]*announce\(t\('ui2\.radio\.reorderMoved'/);
+    // The page stays where it was (discussion #2278): the scroll position is
+    // taken before the repaint and given back after it, the list then scrolls
+    // only as far as the moved row needs, and only then do the rows glide.
+    expect(move).toMatch(/const kept = box \? box\.scrollTop : 0;[\s\S]*renderSearchResults\(\)[\s\S]*box\.scrollTop = kept;[\s\S]*revealIn\(box, li\)[\s\S]*slideRows\(res, before\)/);
+    // No handle takes the keyboard in a way that scrolls (a bare .focus()).
+    const reorder = srcOf('wireReorder', { file: 'views/music/ui2radio.js' });
+    for (const fn of [body, move, reorder]) expect(fn).not.toMatch(/grip\.focus\(/);
+    expect(srcOf('focusQuiet', { file: 'views/music/ui2radio.js' })).toContain('preventScroll: true');
+    // Every key the list acts on is taken from the page before anything moves.
+    expect(reorder).toMatch(/const act = reorderKeyAction\(e, !!drag, !!selectedKey\);\s*if \(!act\) return;[\s\S]*?e\.preventDefault\(\);[\s\S]*?moveFavRow\(/);
     expect(src).toContain("live.setAttribute('aria-live', 'polite');");
     // A finger drags the row instead of scrolling the page.
     const css = readFileSync(new URL('./ui2radio.css', import.meta.url), 'utf8');
     expect(css).toMatch(/html\.ui2 \.ui2-st-grip \{[^}]*touch-action: none;/);
+    // The gap a carried row opens is empty: no dashed frame around it.
+    expect(css).not.toMatch(/ui2-st-list::before/);
+    expect(css).not.toContain('--ui2-slot-');
   });
 
   it('shows a Pandora favourite as Pandora, never as unreachable, without stream details', () => {
