@@ -18,9 +18,14 @@ import {
   UPDATE_PAGE_USB,
   BOSE_SUPPORT_URL,
   directJumpOK,
+  lanUpdatePage,
+  fwErrorText,
+  FW_ERR_CODES,
+  FW_ERR_TOKEN,
 } from './fwguide.js';
 import { FIRMWARE_LADDER_URL, FIRMWARE_STALL_URL } from './fwladder.js';
 import en from './i18n/bundles/en.json';
+import de from './i18n/bundles/de.json';
 
 const BASE = 'https://downloads.bose.com/ced/soundtouch/downloads_stockholm/';
 const scm = { name: 'Update_ti_27.0.6.46330.5043500.scm.stu', url: BASE + 'Update_ti_27.0.6.46330.5043500.scm.stu', generation: 'scm' };
@@ -208,8 +213,63 @@ describe('one-click firmware update', () => {
     expect(fwFlashStatus({ phase: 'download', pct: 42 })).toBe('Downloading from Bose: 42 %');
     expect(fwFlashStatus({ phase: 'upload', pct: -1 })).toBe('Sending the update to the speaker:');
     expect(fwFlashStatus({ phase: 'done', version: '27.0.6' })).toContain('27.0.6');
-    expect(fwFlashStatus({ phase: 'error', error: 'boom' })).toContain('boom');
+    expect(fwFlashStatus({ phase: 'error', error: 'boom' })).toContain(en['fwGuide.err.unknown']);
     for (const ph of ['start', 'verify', 'install']) expect(fwFlashStatus({ phase: ph })).not.toMatch(/fwGuide\./);
+  });
+});
+
+// #2439: a SoundTouch 10 on 22.0.3 serves its update page on port 80, not on
+// :17008, and the German screen showed the backend's English error inside the
+// German sentence.
+describe('the update page on the home network and the failure reason', () => {
+  const one = { required: '27.0.6', files: [{ name: 'Update_x.sm2.stu', url: 'https://downloads.bose.com/x' }] };
+  const st10 = { host: '192.0.2.10', current: '22.0.3.1234.567', model: 'SoundTouch 10' };
+
+  it('names the speaker\'s own address on port 80', () => {
+    expect(lanUpdatePage('192.0.2.10')).toBe('http://192.0.2.10/update.html');
+    expect(lanUpdatePage(' 192.0.2.10 ')).toBe('http://192.0.2.10/update.html');
+    expect(lanUpdatePage('2001:db8::1')).toBe('http://[2001:db8::1]/update.html');
+    for (const bad of ['', null, undefined, '<x>', 'a b', 'x/y']) expect(lanUpdatePage(bad), String(bad)).toBe('');
+  });
+
+  it('offers it first by hand, before the setup-mode steps, and keeps the setup network as the fallback', () => {
+    const html = firmwareGuideHtml(st10, one);
+    const lan = 'http://192.0.2.10/update.html';
+    expect(html).toContain(`<code>${lan}</code>`);
+    expect(html).toContain(`data-fwcopy="${lan}"`);
+    expect(html).toContain(`data-fwopen="${lan}"`);
+    expect(html.indexOf(lan)).toBeLessThan(html.indexOf('fw-guide-steps'));
+    expect(html.indexOf(lan)).toBeLessThan(html.indexOf(esc(en['fwGuide.setupTwoVol'])));
+    expect(html).toContain(UPDATE_PAGE);
+    expect(html).toContain(UPDATE_PAGE_ALT);
+    expect(html).toContain(esc(en['fwGuide.lanHint']));
+  });
+
+  it('shows no home-network address without a host', () => {
+    expect(firmwareGuideHtml({ ...st10, host: '' }, one)).not.toContain('fw-guide-lan');
+  });
+
+  it('translates every coded backend error and never shows the English detail', () => {
+    for (const code of FW_ERR_CODES) {
+      expect(en[`fwGuide.err.${code}`], code).toBeTruthy();
+      expect(fwErrorText(`FW_ERR:${code}: english detail`)).toBe(en[`fwGuide.err.${code}`]);
+    }
+    setLocale('de');
+    try {
+      const out = fwFlashStatus({ phase: 'error', error: "FW_ERR:noPage: the speaker's update page does not answer (tried http://192.0.2.10:17008/update.html)" });
+      expect(out).toContain(de['fwGuide.err.noPage']);
+      expect(out).not.toContain('does not answer');
+      expect(fwErrorText(new Error('something only Go says'))).toBe(de['fwGuide.err.unknown']);
+    } finally {
+      setLocale('en');
+    }
+  });
+
+  it('keeps the codes in step with the backend', () => {
+    const go = readFileSync(new URL('../../app_fwflash.go', import.meta.url), 'utf8');
+    const goCodes = [...go.matchAll(/^\s*fwErr\w+\s*=\s*"(\w+)"/gm)].map(m => m[1]).sort();
+    expect(goCodes).toEqual([...FW_ERR_CODES].sort());
+    expect(go).toContain(`const fwErrToken = "${FW_ERR_TOKEN}"`);
   });
 });
 
