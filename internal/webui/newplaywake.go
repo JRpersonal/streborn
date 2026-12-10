@@ -367,6 +367,11 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 	// (groupvolumefollow.go) follows every edge.
 	s.noteGroupFollowSource(from, to)
 	s.noteStationVolumeSource(from, to)
+	if to == "STANDBY" {
+		// Switched off: the next power-on is a new one and gets its start
+		// level, also when it comes within startVolumeOnce of the last.
+		s.forgetStartVolumeOnStandby()
+	}
 	if slot, grab := s.nativeGuard.nativeRegrabOf(from, to, time.Now()); grab && s.boxHost != "" {
 		go s.undoNativeRegrab(slot)
 	}
