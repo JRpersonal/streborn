@@ -459,12 +459,18 @@ func (s *Server) stopEngineForRestart() {
 // 0: there is no helper and run.sh's watchdog takes over), stop the engine,
 // and shut down cleanly.
 func (s *Server) handOverAndExit(helperPID int, then string) {
+	s.handOverAndExitFor(helperPID, "an agent update", then)
+}
+
+// handOverAndExitFor is handOverAndExit with the reason the exit is logged
+// under, for the agent-only restart the phone page asks for (boxrestart.go).
+func (s *Server) handOverAndExitFor(helperPID int, why, then string) {
 	if helperPID > 0 {
 		s.claimAgentPIDFile(helperPID)
 		s.markHandOver()
 	}
 	s.stopEngineForRestart()
-	s.logger.Info("exiting for an agent update, not a crash; "+then, "helperPID", helperPID)
+	s.logger.Info("exiting for "+why+", not a crash; "+then, "helperPID", helperPID)
 	s.otaFx().shutdown()
 }
 

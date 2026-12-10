@@ -100,6 +100,10 @@ type Info struct {
 	// breaks its UPnP renderer just like an "&" does (#1582). Name carries the
 	// Latin-1 reading, which is what a rename should write back.
 	NameNotUTF8 bool `json:"nameNotUTF8,omitempty"`
+	// SMSC is set when /info lists the SMSC2014 USB-Ethernet bridge, as a
+	// component (the scm chassis) or as a second networkInfo entry (some
+	// SoundTouch 10 and Lifestyle units). docs/MODEL-VARIANTS.md.
+	SMSC bool `json:"smsc,omitempty"`
 }
 
 // SetupStatus is the response from /setup. State is e.g. "SETUP_AP_OOB"
@@ -307,10 +311,18 @@ func (c *Client) GetInfo(ctx context.Context) (Info, error) {
 		CountryCode:      strings.TrimSpace(raw.CountryCode),
 	}
 	for _, comp := range raw.Components {
+		if comp.Category == "SMSC" {
+			info.SMSC = true
+		}
 		if comp.Category == "SCM" || info.Version == "" {
 			// Software version often has trailing build info —
 			// keep only the leading numbers.dots.numbers.
 			info.Version = stripBuildSuffix(comp.SwVer)
+		}
+	}
+	for _, n := range raw.NetworkInfo {
+		if n.Type == "SMSC" {
+			info.SMSC = true
 		}
 	}
 	for _, n := range raw.NetworkInfo {

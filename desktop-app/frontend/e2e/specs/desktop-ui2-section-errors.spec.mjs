@@ -34,7 +34,7 @@ const FAILING = {
   SetDisplayMessages: { error: 'refused' },
   // The splash setting does not answer at all (not a 404: the agent has it).
   GetDisplaySplash: { error: 'timeout' },
-  RebootBox: { error: 'refused' },
+  RestartSpeaker: { error: 'refused' },
 };
 
 test.describe('UI 2.0 preview: errors where they happen', () => {
@@ -83,7 +83,7 @@ test.describe('UI 2.0 preview: errors where they happen', () => {
     await tab(page, 'maintenance').click();
     await page.locator('#boxRebootBtn').click();
     await page.locator('#warnConfirm').click();
-    await mock.expectCalled('RebootBox', { pred: onHost(LR.host) });
+    await mock.expectCalled('RestartSpeaker', { pred: onHost(LR.host) });
     const line = card(page, 'actions').locator('.sps-msg[role="alert"]');
     await expect(line).toContainText(LR.friendlyName);
     await expect(line).toContainText('refused');

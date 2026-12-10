@@ -322,6 +322,8 @@ export function ResolveStationLogo(arg1:string,arg2:string,arg3:Array<string>):P
 
 export function ResolveUpdateAsset(arg1:string):Promise<main.UpdateAsset>;
 
+export function RestartSpeaker(arg1:string,arg2:number):Promise<Record<string, any>>;
+
 export function RestoreBoxSnapshot(arg1:string,arg2:number,arg3:string):Promise<Record<string, any>>;
 
 export function RestoreGroupAfterUpdate(arg1:string,arg2:number):Promise<void>;
@@ -431,6 +433,8 @@ export function SetStreamTitleSwap(arg1:string,arg2:number,arg3:boolean):Promise
 export function SetUSServicesOptIn(arg1:string,arg2:number,arg3:boolean):Promise<void>;
 
 export function SetWebhooks(arg1:string,arg2:number,arg3:boolean,arg4:string,arg5:string,arg6:string,arg7:string):Promise<void>;
+
+export function SpeakerRestartPlan(arg1:string,arg2:number):Promise<Record<string, any>>;
 
 export function SpotifyBitrate(arg1:string,arg2:number):Promise<number>;
 

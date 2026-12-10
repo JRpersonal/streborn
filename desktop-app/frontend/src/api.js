@@ -561,6 +561,18 @@ export function SetBoxSpeakerLevel(host, port, level, value) {
   return callOptionalBinding('SetBoxSpeakerLevel', [host, port, level, value]);
 }
 
+// SpeakerRestartPlan / RestartSpeaker are the chassis-aware "Restart speaker"
+// (app_restart.go): a full reboot, or on a speaker a software reboot can leave
+// dark, a restart of ST Reborn alone. Optional bindings, per the note above;
+// restartspeaker.js falls back to RebootBox when they are missing.
+export function SpeakerRestartPlan(host, port) {
+  return callOptionalBinding('SpeakerRestartPlan', [host, port]);
+}
+
+export function RestartSpeaker(host, port) {
+  return callOptionalBinding('RestartSpeaker', [host, port]);
+}
+
 // SetBoxPower drives the music tab's power toggle: off sends the speaker to
 // standby, on wakes it and resumes the last station (#1644). Optional binding,
 // per the note above: brand new, so a named re-export would break the frontend

@@ -161,11 +161,38 @@ test.describe('UI 2.0 one speaker page', () => {
       await page.locator('#warnCancel').click();
       await expect(page.locator('#warnModal')).toBeHidden();
     }
-    for (const b of ['RebootBox', 'TrueFactoryReset', 'UninstallSTR']) expect(await mock.count(b), b).toBe(0);
-    // Confirmed, the restart goes to this speaker and nowhere else.
+    for (const b of ['RebootBox', 'RestartSpeaker', 'TrueFactoryReset', 'UninstallSTR']) expect(await mock.count(b), b).toBe(0);
+    // Confirmed, the restart goes to this speaker and nowhere else, through
+    // the chassis-aware restart (restartspeaker.js).
     await page.locator('#boxRebootBtn').click();
     await page.locator('#warnConfirm').click();
-    await mock.expectCalled('RebootBox', { pred: onHost(LR.host) });
+    await mock.expectCalled('RestartSpeaker', { pred: onHost(LR.host) });
+    expect(await mock.count('RebootBox')).toBe(0);
+  });
+
+  test.describe('a speaker a full restart can leave dark', () => {
+    test.use({
+      scenario: mergeScenario(speakersScenario(), {
+        bindings: {
+          SpeakerRestartPlan: { value: { mode: 'agent', battery: false, fallback: false } },
+          RestartSpeaker: { value: { mode: 'agent', battery: false, fallback: false } },
+        },
+      }),
+    });
+
+    test('11. Restart says first and after that only ST Reborn restarts, and how to restart it fully', async ({ app, mock }) => {
+      const { page } = app;
+      await openSpeaker(page, LR.host, LR.friendlyName);
+      await tab(page, 'maintenance').click();
+      await page.locator('#boxRebootBtn').click();
+      await expect(page.locator('#warnModal')).toBeVisible();
+      await expect(page.locator('#warnModal')).toContainText('only ST Reborn restarts');
+      await expect(page.locator('#warnModal')).toContainText('unplug the speaker for ten seconds');
+      await page.locator('#warnConfirm').click();
+      await mock.expectCalled('RestartSpeaker', { pred: onHost(LR.host) });
+      await expect(page.locator('#toast')).toContainText(`Only ST Reborn is restarting on ${LR.friendlyName}`);
+      expect(await mock.count('RebootBox')).toBe(0);
+    });
   });
 
   test('5. the tab stays when the sidebar moves the page to another speaker', async ({ app, mock }) => {
@@ -223,8 +250,8 @@ test.describe('UI 2.0 one speaker page', () => {
     await page.locator('#boxRebootBtn').click();
     await expect(page.locator('#warnModal .warn-title')).toContainText(`${TR.friendlyName}: `);
     await page.locator('#warnConfirm').click();
-    await mock.expectCalled('RebootBox', { pred: onHost(TR.host) });
-    expect(await mock.count('RebootBox', (c) => c.args[0] !== TR.host)).toBe(0);
+    await mock.expectCalled('RestartSpeaker', { pred: onHost(TR.host) });
+    expect(await mock.count('RestartSpeaker', (c) => c.args[0] !== TR.host)).toBe(0);
     // A speaker outside a pair has no such way.
     await openSpeaker(page, LR.host, LR.friendlyName);
     await expect(page.locator('#ui2SpkPageHalf')).toBeHidden();
@@ -254,6 +281,7 @@ test.describe('classic Speaker settings with the phase 3 network', () => {
     await expect(page.locator('#warnModal .warn-title')).not.toContainText(`${LR.friendlyName}:`);
     await page.locator('#warnCancel').click();
     expect(await mock.count('RebootBox')).toBe(0);
+    expect(await mock.count('RestartSpeaker')).toBe(0);
   });
 
   test('10. the preview switched on late sorts the open settings into the tabs', async ({ app }) => {

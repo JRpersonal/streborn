@@ -21,7 +21,11 @@ import {
   RemoveConflictingMod,
   IdentifyBox,
   CheckSpeaker,
+  SpeakerRestartPlan,
+  RestartSpeaker,
+  isMissingBinding,
 } from '../../api.js';
+import { restartPlanFor, restartConfirmBody, restartSpeaker, restartDoneText, restartAgentOnly, RESTART_HINT_MS } from '../../restartspeaker.js';
 import { deps, helpBlock, renderSTRRemovedPanel, confirmFor, reportError, reportDone, settingsBoxLabel } from './shared.js';
 import { busyRefusalText } from '../../update/shared.js';
 
@@ -213,18 +217,25 @@ export function wireActionSections(ctx) {
     };
   }
 
-  // Speaker reboot button.
+  // Speaker reboot button. The agent decides per speaker whether this is a
+  // full reboot or, where a software reboot can leave the speaker dark for
+  // hours, a restart of ST Reborn alone; the confirmation says which
+  // (restartspeaker.js).
   const rebootBtn = $('boxRebootBtn');
   if (rebootBtn) {
     rebootBtn.onclick = async () => {
-      const ok = await confirmFor(box, 
+      const restartDeps = { plan: SpeakerRestartPlan, restart: RestartSpeaker, reboot: RebootBox, isMissingBinding };
+      const plan = await restartPlanFor(box, restartDeps);
+      const ok = await confirmFor(box,
         t('speaker.reboot'),
-        t('speaker.rebootGenericBody')
+        restartConfirmBody(t, plan)
       );
       if (!ok) return;
       try {
-        await RebootBox(box.host, box.port);
-        reportDone(rebootBtn, t('speaker.rebootingToast'));
+        const res = await restartSpeaker(box, restartDeps);
+        reportDone(rebootBtn,
+          restartDoneText(t, res, settingsBoxLabel(box), t('speaker.rebootingToast')),
+          restartAgentOnly(res) ? RESTART_HINT_MS : undefined);
         // The speaker is gone for ~30 s, then trigger discovery again.
         setTimeout(deps.discoverBoxes, 35000);
       } catch (e) { reportError(rebootBtn, e); }
