@@ -4144,6 +4144,26 @@ html.a11y-contrast *:focus-visible { outline-color: #fff !important; }
   color: var(--c-faint);
 }
 .group-member-vol input[type=range] { flex: 1; }
+/* The group's mute in front of the group slider and each speaker's own mute
+   in its row (#2113): the same speaker glyph as the music slider's mute, a
+   button only by its cursor and hover. */
+.group-vol-row button.vol-mute,
+.group-member-vol button.vol-mute {
+  flex: 0 0 auto;
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  margin: 0;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.group-vol-row button.vol-mute:hover,
+.group-member-vol button.vol-mute:hover { opacity: 1; }
+.group-vol-row button.vol-mute.is-muted,
+.group-member-vol button.vol-mute.is-muted { opacity: 1; color: var(--brand); }
 .group-member-vol .vol-val { min-width: 26px; text-align: right; font-size: 12px; }
 
 /* Copyable report for an update that could not reach the state it was meant to.

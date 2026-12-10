@@ -20,9 +20,14 @@ function lift(signature) {
   return page.slice(start, end + 2);
 }
 
-const src = [lift('function renderMute('), lift('function shownMuted('), lift('function statusMute(')].join('\n');
+// renderMute names the button for what it acts on, and statusMute leaves the
+// group's button alone (#2113), so the scope helpers come along.
+const src = [
+  lift('function renderMute('), lift('function shownMuted('), lift('function statusMute('),
+  lift('function groupMuteScope('), lift('function paintMuteLabel('),
+].join('\n');
 
-function load(muteUntil = 0) {
+function load(muteUntil = 0, scope = { grouped: false, volScope: 'one' }) {
   const attrs = { 'aria-pressed': 'false' };
   const button = {
     innerHTML: '',
@@ -34,11 +39,14 @@ function load(muteUntil = 0) {
     getAttribute: (k) => attrs[k],
     classList: { toggle() {} },
   };
-  const fns = new Function('document', 'env', `var muteUntil = env.muteUntil; ${src}; return { statusMute, shownMuted };`)(
+  const fns = new Function('document', 'env',
+    `var muteUntil = env.muteUntil; var zone = { grouped: env.grouped }; var volScope = env.volScope;
+     var T = { mute: 'Mute', grpMuteAria: 'Mute the whole group', grpUnmuteAria: 'Unmute the whole group' };
+     ${src}; return { statusMute, shownMuted, renderMute };`)(
     { getElementById: (id) => (id === 'volMute' ? button : null) },
-    { muteUntil },
+    { muteUntil, grouped: scope.grouped, volScope: scope.volScope },
   );
-  return { ...fns, button };
+  return { ...fns, button, attrs };
 }
 
 describe('phone page mute glyph from the status poll', () => {
@@ -65,10 +73,55 @@ describe('phone page mute glyph from the status poll', () => {
     expect(p.button.paints).toBe(0);
   });
 
+  // On the group slider the button is the group's (#2113): this speaker's own
+  // flag from the status header must not paint over the group's state.
+  it('leaves the group button to the group', () => {
+    const p = load(0, { grouped: true, volScope: 'group' });
+    p.statusMute('1');
+    expect(p.shownMuted()).toBe(false);
+    p.renderMute(true);
+    expect(p.attrs['aria-label']).toBe('Unmute the whole group');
+    p.renderMute(false);
+    expect(p.attrs['aria-label']).toBe('Mute the whole group');
+  });
+
+  it('names the button for this speaker on its own slider', () => {
+    const p = load(0, { grouped: true, volScope: 'one' });
+    p.statusMute('1');
+    expect(p.shownMuted()).toBe(true);
+    expect(p.attrs['aria-label']).toBe('Mute');
+  });
+
   it('does not repaint every poll when nothing changed', () => {
     const p = load();
     p.statusMute('0');
     p.statusMute('0');
     expect(p.button.paints).toBe(0);
+  });
+});
+
+// The group's mute button reads "muted" only when every speaker of the group
+// is (#2113). A member this page has just muted counts at once, before the
+// zone poll has caught up; a member that did not answer says nothing.
+describe('phone page group mute state', () => {
+  const groupSrc = [lift('function groupAllMuted('), lift('function memberShownMuted(')].join('\n');
+  const load = () => new Function(
+    `var MEMBER_SETTLE_MS = 2500; var memberMuteAt = {}, memberMuteVal = {};
+     ${groupSrc}; return { groupAllMuted, memberMuteAt, memberMuteVal };`)();
+
+  it('is muted only when every speaker that answered is', () => {
+    const p = load();
+    expect(p.groupAllMuted([{ ip: 'a', volume: 20, muted: true }, { ip: 'b', volume: 30, muted: true }])).toBe(true);
+    expect(p.groupAllMuted([{ ip: 'a', volume: 20, muted: true }, { ip: 'b', volume: 30, muted: false }])).toBe(false);
+    expect(p.groupAllMuted([{ ip: 'a', volume: 20, muted: true }, { ip: 'b', volume: -1, muted: false }])).toBe(true);
+    expect(p.groupAllMuted([{ ip: 'a', volume: -1, muted: false }])).toBe(false);
+    expect(p.groupAllMuted([])).toBe(false);
+  });
+
+  it('counts a member muted here a moment ago', () => {
+    const p = load();
+    p.memberMuteAt.b = Date.now();
+    p.memberMuteVal.b = true;
+    expect(p.groupAllMuted([{ ip: 'a', volume: 20, muted: true }, { ip: 'b', volume: 30, muted: false }])).toBe(true);
   });
 });

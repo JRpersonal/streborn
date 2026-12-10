@@ -1,7 +1,7 @@
 // views/music/group.js: the group control panel of the Music view (member chips,
 // group volume, the effective play target of a grouped speaker).
 
-import { BoxSettings, DissolveZone, FormZone, SetBoxVolume, Stop, WakeBox } from '../../api.js';
+import { BoxSettings, DissolveZone, FormZone, SetBoxVolume, Stop, WakeBox, setBoxMute, setZoneMute } from '../../api.js';
 import {
   applyOptimisticZone,
   groupCandidates,
@@ -24,6 +24,18 @@ import { deps } from './deps.js';
 // The stored display name of a stereo pair, for its one group chip.
 import { pairDisplayName } from '../../stereoNames.js';
 import { groupVolumeRowHTML } from '../../groupvolrow.js';
+import {
+  GROUP_MUTE_ID,
+  groupAllMuted,
+  groupMuteAfterPress,
+  groupMuteView,
+  memberMuteView,
+  muteButtonHTML,
+  zoneMuteAnswered,
+} from '../../groupmute.js';
+import { muteAfterPress } from '../../mutebutton.js';
+import { setHTMLIfChanged } from '../../domwrite.js';
+import { paintMainMute, setMainMuteDelegate } from './mainmute.js';
 
 // ---- Group control (below the presets, next to Transfer) ----
 // Chips to add/remove the other speakers to a multiroom group led by the
@@ -82,7 +94,7 @@ let _groupVolTimer = null;
 // members that hit 0 or 100 would silently lose their spacing and never get it
 // back. Computing from the baseline means returning the slider to where it was
 // restores exactly the levels the user dialled in.
-const groupVol = { base: {}, at: null, members: {} };
+const groupVol = { base: {}, at: null, members: {}, muted: {} };
 
 // captureGroupBaseline snapshots the members' current levels as the reference
 // the group slider offsets from.
@@ -125,6 +137,111 @@ function setMemberVolume(host, port, pct) {
   SetBoxVolume(host, port, pct).catch(() => {});
 }
 
+// ---- Group mute (#2113) ----
+// The mute beside the group volume mutes every speaker of the group and
+// brings every one back; the mute in a speaker's own row of the per-speaker
+// list mutes that speaker alone. groupVol.muted holds each speaker's flag as
+// its own settings last said (loadGroupMemberVolumes) or as a press left it,
+// and the group's button shows "muted" only when every speaker is
+// (groupmute.js). groupMuteUntil keeps a read that left before a press from
+// painting the old state over it.
+let groupMuteUntil = 0;
+let groupMuteBusy = false;
+
+// groupMuteBoxes are the speakers the group's mute acts on: the group's main
+// speaker and its members, or none without a group.
+function groupMuteBoxes() {
+  const box = groupControlBox();
+  const slaves = currentGroupSlaves();
+  return box && slaves.length ? [box, ...slaves] : [];
+}
+
+function groupMutedNow() {
+  return groupAllMuted(groupMuteBoxes().map((b) => groupVol.muted[b.host]));
+}
+
+// mainMuteIsGroupMute reports whether the player's own mute button stands
+// beside the GROUP volume: UI 2.0 with a group playing, where the group slider
+// takes the place of the speaker's own (shell2/mount.js applyPlayerGroup).
+function mainMuteIsGroupMute() {
+  if (!state.ui2Shell) return false;
+  const player = $('ui2Player');
+  const slot = $('ui2GroupVolSlot');
+  return !!(player && player.classList.contains('is-grouped') && slot && slot.querySelector('#groupVolume'));
+}
+
+// The player's mute button is the group's while it stands beside the group
+// slider (mainmute.js).
+setMainMuteDelegate({ active: mainMuteIsGroupMute, press: () => setGroupMute(!groupMutedNow()) });
+
+function applyMuteView(el, v) {
+  setHTMLIfChanged(el, v.glyph);
+  el.setAttribute('aria-pressed', v.pressed ? 'true' : 'false');
+  if (el.getAttribute('aria-label') !== v.label) {
+    el.setAttribute('aria-label', v.label);
+    el.title = v.label;
+  }
+  el.classList.toggle('is-muted', v.pressed);
+}
+
+// paintGroupMute draws every mute button of the group from groupVol.muted:
+// the group's, each speaker's, and the player's own while it is the group's.
+function paintGroupMute() {
+  const all = groupMutedNow();
+  const btn = $(GROUP_MUTE_ID);
+  if (btn) applyMuteView(btn, groupMuteView(t, all));
+  document.querySelectorAll('.group-member-mute').forEach((el) => {
+    applyMuteView(el, memberMuteView(t, el.dataset.name || el.dataset.host, groupVol.muted[el.dataset.host] === true));
+  });
+  if (mainMuteIsGroupMute()) paintMainMute(all);
+}
+
+// setGroupMute brings every speaker of the group to want, through the main
+// speaker's agent, which reaches every member on the member's own port. An
+// agent too old for that is answered by each speaker's own agent instead.
+async function setGroupMute(want) {
+  if (groupMuteBusy) return;
+  const boxes = groupMuteBoxes();
+  if (!boxes.length) return;
+  const hosts = boxes.map((b) => b.host);
+  const before = Object.fromEntries(hosts.map((h) => [h, groupVol.muted[h]]));
+  groupMuteBusy = true;
+  // Drawn at once: a button that looks dead for a second gets pressed twice.
+  hosts.forEach((h) => { groupVol.muted[h] = want; });
+  groupMuteUntil = Date.now() + 1500;
+  paintGroupMute();
+  try {
+    const res = await setZoneMute(boxes[0], want);
+    let after;
+    if (zoneMuteAnswered(res)) {
+      after = groupMuteAfterPress(res, hosts, boxes[0].host, before);
+    } else {
+      const rs = await Promise.all(boxes.map((b) => setBoxMute(b, want)));
+      after = Object.fromEntries(hosts.map((h, i) => [h, rs[i] ? muteAfterPress(rs[i], want) : before[h]]));
+    }
+    Object.assign(groupVol.muted, after);
+  } catch {
+    Object.assign(groupVol.muted, before);
+  } finally {
+    groupMuteBusy = false;
+    groupMuteUntil = Date.now() + 1500;
+    paintGroupMute();
+  }
+}
+
+// setMemberMute mutes or unmutes ONE speaker of the group, through its own
+// agent, and no other.
+async function setMemberMute(host, port, want) {
+  const box = (state.boxes || []).find((b) => b && b.host === host) || { host, port };
+  groupVol.muted[host] = want;
+  groupMuteUntil = Date.now() + 1500;
+  paintGroupMute();
+  const res = await setBoxMute(box, want);
+  groupVol.muted[host] = muteAfterPress(res, want);
+  groupMuteUntil = Date.now() + 1500;
+  paintGroupMute();
+}
+
 // cssId makes a host safe to embed in an element id.
 function cssId(host) { return String(host).replace(/[^a-zA-Z0-9]/g, '_'); }
 
@@ -134,6 +251,8 @@ async function loadGroupMemberVolumes(members) {
   await Promise.all(members.map(async b => {
     try {
       const data = await BoxSettings(b.host, b.port);
+      const mu = data && data.volume && data.volume.muted;
+      if (typeof mu === 'boolean' && Date.now() >= groupMuteUntil) groupVol.muted[b.host] = mu;
       const v = data && data.volume && data.volume.actual;
       if (typeof v !== 'number') return;
       groupVol.members[b.host] = v;
@@ -145,6 +264,7 @@ async function loadGroupMemberVolumes(members) {
       }
     } catch {}
   }));
+  paintGroupMute();
   // Re-anchor from the freshly read levels, but never while the user is
   // touching the panel: doing that mid-drag measured the next move against
   // levels our own writes had already changed, which is how a drag gave away
@@ -630,8 +750,13 @@ export function renderGroupControl() {
     const id = cssId(b.host);
     const v = typeof groupVol.members[b.host] === 'number' ? groupVol.members[b.host] : 0;
     const name = groupUnitLabel(b);
+    // The speaker's own mute (#2113): the one way to mute a single speaker
+    // inside a group. paintGroupMute keeps its state.
+    const mute = muteButtonHTML(memberMuteView(t, name, groupVol.muted[b.host] === true), 'group-member-mute',
+      `data-host="${escapeAttr(b.host)}" data-port="${escapeAttr(String(b.port))}" data-name="${escapeAttr(name)}"`);
     return `<div class="group-member-vol">`
       + `<span class="group-member-name" title="${escapeAttr(name)}">${escapeHtml(name)}</span>`
+      + mute
       + `<input type="range" id="memberVol-${id}" data-host="${b.host}" data-port="${b.port}" min="0" max="100" step="1" value="${v}" aria-label="${escapeAttr(t('group.memberVolumeLabel', { name }))}" />`
       + `<span class="vol-val" id="memberVolVal-${id}">${v}</span></div>`;
   }).join('');
@@ -695,8 +820,19 @@ export function renderGroupControl() {
       captureGroupBaseline(parseInt(vol.value, 10));
     });
     vol.addEventListener(WHEEL_END, endDrag);
-    vol.oninput = () => { noteGroupPanelWrite(); setGroupVolume(parseInt(vol.value, 10)); };
+    vol.oninput = () => {
+      noteGroupPanelWrite();
+      // Moving a muted group means "I want to hear it", as on the speaker's
+      // own slider: the group's mute goes, once per gesture.
+      if (groupMutedNow()) setGroupMute(false);
+      setGroupVolume(parseInt(vol.value, 10));
+    };
   }
+  const gm = $(GROUP_MUTE_ID);
+  if (gm) gm.onclick = () => setGroupMute(!groupMutedNow());
+  cont.querySelectorAll('.group-member-mute').forEach((el) => {
+    el.onclick = () => setMemberMute(el.dataset.host, parseInt(el.dataset.port, 10), groupVol.muted[el.dataset.host] !== true);
+  });
   cont.querySelectorAll('.group-member-vol input[type=range]').forEach(el => {
     el.onpointerdown = () => { groupPanelState.dragging = true; };
     const endMemberDrag = () => { groupPanelState.dragging = false; noteGroupPanelWrite(); };
@@ -709,9 +845,12 @@ export function renderGroupControl() {
       noteGroupPanelWrite();
       const lbl = document.getElementById('memberVolVal-' + cssId(el.dataset.host));
       if (lbl) lbl.textContent = el.value;
+      // A muted speaker's level moved: its own mute goes, once per gesture.
+      if (groupVol.muted[el.dataset.host] === true) setMemberMute(el.dataset.host, parseInt(el.dataset.port, 10), false);
       setMemberVolume(el.dataset.host, parseInt(el.dataset.port, 10), parseInt(el.value, 10));
     };
   });
+  paintGroupMute();
   if (members.length) loadGroupMemberVolumes(members);
 }
 

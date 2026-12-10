@@ -1458,7 +1458,8 @@ html.ui2 .ui2-player .volume-control .vol-val {
   white-space: nowrap;
 }
 /* The mute glyph keeps its look; only its hit area grows to the 40px target. */
-html.ui2 .ui2-player .volume-control button.vol-mute {
+html.ui2 .ui2-player .volume-control button.vol-mute,
+html.ui2 .ui2-player-pop .group-member-vol button.vol-mute {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -1473,17 +1474,20 @@ html.ui2 .ui2-player .volume-control button.vol-mute {
    theme. In the player it is drawn in the text colour instead (a mask over
    currentcolor), so it reaches 3:1 in every theme; muted shows the struck
    speaker. The button's name (aria-label) says it either way. */
-html.ui2 .ui2-player .volume-control button.vol-mute::before {
+html.ui2 .ui2-player .volume-control button.vol-mute::before,
+html.ui2 .ui2-player-pop .group-member-vol button.vol-mute::before {
   content: '';
   width: 22px;
   height: 22px;
   background: currentcolor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z' fill='black'/%3E%3Cpath d='M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-html.ui2 .ui2-player .volume-control button.vol-mute[aria-pressed="true"]::before {
+html.ui2 .ui2-player .volume-control button.vol-mute[aria-pressed="true"]::before,
+html.ui2 .ui2-player-pop .group-member-vol button.vol-mute[aria-pressed="true"]::before {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z' fill='black'/%3E%3Cpath d='M16 9l6 6M22 9l-6 6'/%3E%3C/svg%3E");
 }
-html.ui2 .ui2-player .volume-control button.vol-mute[aria-pressed="true"] { color: var(--u-accent); }
+html.ui2 .ui2-player .volume-control button.vol-mute[aria-pressed="true"],
+html.ui2 .ui2-player-pop .group-member-vol button.vol-mute[aria-pressed="true"] { color: var(--u-accent); }
 /* Power sits apart from the music (Jens, 2026-12-06): at the right end of
    the bar, after the volume and past a hairline, a small quiet round icon
    button in the look of More, so it is neither taken for a transport control

@@ -5,6 +5,7 @@ import { BoxSettings, setBoxMute, SetBoxVolume } from '../../api.js';
 import { sameBoxIdentity } from '../../groups.js';
 import { t } from '../../i18n/index.js';
 import { muteAfterPress, muteView } from '../../mutebutton.js';
+import { mainMuteIsGroups, pressGroupMute, setMainMutePainter } from './mainmute.js';
 import {
   createPairVolume,
   makePerHostThrottle,
@@ -150,18 +151,25 @@ let volMuteEl = null;
 // as a button that does not work.
 state.muteUntil = 0;
 // renderMuteState draws what the SPEAKER says, not what we last clicked.
-function renderMuteState(muted) {
+// labelKey names the button for the group instead (paintMainMute).
+function renderMuteState(muted, labelKey) {
   if (!volMuteEl) return;
   const v = muteView(muted);
   // Only on a change: the status poll calls this every few seconds
   // (domwrite.js, #2227).
   setHTMLIfChanged(volMuteEl, v.glyph);
   volMuteEl.setAttribute('aria-pressed', v.pressed ? 'true' : 'false');
-  const label = t(v.labelKey);
+  const label = t(labelKey || v.labelKey);
   volMuteEl.setAttribute('aria-label', label);
   volMuteEl.title = label;
   volMuteEl.classList.toggle('is-muted', v.pressed);
 }
+// The group's mute on this button (#2113): in UI 2.0, beside the group
+// slider, a press mutes every speaker and the glyph shows the group
+// (mainmute.js). group.js decides when, and paints the group's state through
+// the painter registered here.
+setMainMutePainter((muted) => renderMuteState(muted, muted ? 'group.unmuteAll' : 'group.muteAll'));
+
 // Moving the volume while the speaker is muted means "I want to hear this".
 //
 // The firmware does not draw that conclusion. Measured on a speaker: mute, then
@@ -176,6 +184,8 @@ function renderMuteState(muted) {
 function liftMuteForVolumeGesture() {
   const box = state.currentBox;
   if (!box || !volMuteEl) return;
+  // The button shows the group then; the group slider lifts its own mute.
+  if (mainMuteIsGroups()) return;
   if (volMuteEl.getAttribute('aria-pressed') !== 'true') return;
   // Drawn first, which also disarms this for the rest of the drag: a slider
   // sends an event per pixel and this must fire once, not forty times.
@@ -218,7 +228,7 @@ export async function syncMusicTabVolumeFromBox() {
     // Mute first, and on its own guard: it has to follow the speaker's own
     // remote and buttons, and it must still update on a speaker whose volume
     // the poll is holding off or whose level has not changed.
-    if (data && Date.now() >= (state.muteUntil || 0)) {
+    if (data && Date.now() >= (state.muteUntil || 0) && !mainMuteIsGroups()) {
       renderMuteState(data.volume && data.volume.muted);
     }
     // The user may have started dragging during the round trip; re-check the
@@ -265,7 +275,7 @@ export async function loadMusicTabVolume() {
     musicVolSyncedAt = Date.now();
     musicVolEl.value = String(vol);
     showVolumeValue(musicVolValEl, String(vol), t);
-    if (data) renderMuteState(data.volume && data.volume.muted);
+    if (data && !mainMuteIsGroups()) renderMuteState(data.volume && data.volume.muted);
   } catch {}
 }
 
@@ -292,6 +302,7 @@ export function mountVolume() {
     volMuteEl.onclick = async () => {
       const box = state.currentBox;
       if (!box) return;
+      if (mainMuteIsGroups()) { pressGroupMute(); return; }
       // Optimistic: the speaker takes a moment to answer, and a button that
       // looks dead for half a second gets pressed a second time.
       const want = volMuteEl.getAttribute('aria-pressed') !== 'true';
