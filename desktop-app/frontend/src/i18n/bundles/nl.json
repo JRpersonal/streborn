@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "Op {{n}} speakers toegevoegd. Blijft na een herstart staan.",
   "library.onSpeakersPartly": "Op {{ok}} speakers toegevoegd. Niet bereikt: {{failed}}.",
   "library.onSpeakersNoBoxes": "Geen ST Reborn speaker in het netwerk gevonden.",
+  "library.notOnSpeakers": "Nog niet op je speakers, dus de telefoonpagina toont hem ook niet.",
   "library.removeServerBtn": "Deze handmatig toegevoegde server verwijderen",
   "library.addServerError": "Geen mediaserver gevonden op dit adres",
   "library.addServerNoAnswer": "Op dit adres reageert niets. Controleer of de mediaserver aanstaat en of adres en poort kloppen.",

@@ -305,6 +305,7 @@
   "library.onSpeakersDone": "Auf {{n}} Lautsprechern eingetragen. Bleibt auch nach einem Neustart.",
   "library.onSpeakersPartly": "Auf {{ok}} Lautsprechern eingetragen. Nicht erreicht: {{failed}}.",
   "library.onSpeakersNoBoxes": "Kein ST Reborn Lautsprecher im Netzwerk gefunden.",
+  "library.notOnSpeakers": "Noch nicht auf deinen Lautsprechern, darum zeigt ihn auch die Handyseite nicht.",
   "library.removeServerBtn": "Diesen manuell hinzugefügten Server entfernen",
   "library.addServerError": "Unter dieser Adresse wurde kein Medienserver gefunden",
   "library.addServerNoAnswer": "An dieser Adresse antwortet nichts. Prüf, ob der Medienserver eingeschaltet ist und ob Adresse und Port stimmen.",

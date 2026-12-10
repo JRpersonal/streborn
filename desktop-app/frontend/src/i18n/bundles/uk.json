@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "Додано на {{n}} колонок. Лишається після перезапуску.",
   "library.onSpeakersPartly": "Додано на {{ok}} колонок. Не досягнуто: {{failed}}.",
   "library.onSpeakersNoBoxes": "У мережі не знайдено жодної колонки ST Reborn.",
+  "library.notOnSpeakers": "Ще не додано на ваші колонки, тож сторінка для телефона його теж не показує.",
   "library.removeServerBtn": "Видалити цей доданий вручну сервер",
   "library.addServerError": "За цією адресою медіасервер не знайдено",
   "library.addServerNoAnswer": "За цією адресою ніщо не відповідає. Перевір, чи медіасервер увімкнено і чи правильні адреса та порт.",

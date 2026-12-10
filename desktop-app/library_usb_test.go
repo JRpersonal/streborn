@@ -45,7 +45,8 @@ func fakeUSBAgent(t *testing.T, entry string) BoxInfo {
 
 func TestASpeakersMusicStickJoinsTheLibrary(t *testing.T) {
 	box := fakeUSBAgent(t, "served")
-	sticks, notices := fetchSpeakerUSB(context.Background(), http.DefaultClient, box)
+	l := fetchSpeakerLibrary(context.Background(), http.DefaultClient, box)
+	sticks, notices := l.Sticks, l.Notices
 	if len(notices) != 0 || len(sticks) != 1 {
 		t.Fatalf("sticks %+v notices %+v", sticks, notices)
 	}
@@ -64,7 +65,7 @@ func TestASpeakersMusicStickJoinsTheLibrary(t *testing.T) {
 func TestTheStickIsListedUnderTheSpeakersNameNotThePlaceholder(t *testing.T) {
 	box := fakeUSBAgent(t, "served")
 	box.Name, box.FriendlyName = "str-"+box.Host, "Wohnzimmer"
-	sticks, _ := fetchSpeakerUSB(context.Background(), http.DefaultClient, box)
+	sticks := fetchSpeakerLibrary(context.Background(), http.DefaultClient, box).Sticks
 	if len(sticks) != 1 || sticks[0].Speaker != "Wohnzimmer" {
 		t.Fatalf("sticks %+v", sticks)
 	}
@@ -93,7 +94,7 @@ func TestTheStickIsListedUnderTheSpeakersNameNotThePlaceholder(t *testing.T) {
 func TestTheStickCarriesItsVolumeLabel(t *testing.T) {
 	box := fakeUSBAgent(t, "served-label")
 	box.Name = "str-" + box.Host
-	sticks, _ := fetchSpeakerUSB(context.Background(), http.DefaultClient, box)
+	sticks := fetchSpeakerLibrary(context.Background(), http.DefaultClient, box).Sticks
 	if len(sticks) != 1 || sticks[0].Speaker != "Küche" || sticks[0].Label != "MUSIK" {
 		t.Fatalf("sticks %+v", sticks)
 	}
@@ -101,7 +102,8 @@ func TestTheStickCarriesItsVolumeLabel(t *testing.T) {
 
 func TestARefusedStickBecomesANotice(t *testing.T) {
 	box := fakeUSBAgent(t, `{"udn":"","name":"USB stick (Kitchen)","kind":"usb","refusal":"not-fat32"}`)
-	sticks, notices := fetchSpeakerUSB(context.Background(), http.DefaultClient, box)
+	l := fetchSpeakerLibrary(context.Background(), http.DefaultClient, box)
+	sticks, notices := l.Sticks, l.Notices
 	if len(sticks) != 0 || len(notices) != 1 || notices[0] != (LibraryUSBNotice{Speaker: "Kitchen", Code: "not-fat32"}) {
 		t.Fatalf("sticks %+v notices %+v", sticks, notices)
 	}
@@ -110,13 +112,51 @@ func TestARefusedStickBecomesANotice(t *testing.T) {
 // An agent older than the feature lists only its registered servers.
 func TestAnOlderAgentListsNoStick(t *testing.T) {
 	box := fakeUSBAgent(t, "")
-	sticks, notices := fetchSpeakerUSB(context.Background(), http.DefaultClient, box)
+	l := fetchSpeakerLibrary(context.Background(), http.DefaultClient, box)
+	sticks, notices := l.Sticks, l.Notices
 	if len(sticks) != 0 || len(notices) != 0 {
 		t.Fatalf("sticks %+v notices %+v", sticks, notices)
 	}
 	// And a speaker that is off costs nothing but its timeout.
 	off := BoxInfo{Name: "Off", Host: "127.0.0.1", Port: 1}
-	if s, n := fetchSpeakerUSB(context.Background(), http.DefaultClient, off); len(s) != 0 || len(n) != 0 {
-		t.Fatalf("off: %+v %+v", s, n)
+	if l := fetchSpeakerLibrary(context.Background(), http.DefaultClient, off); len(l.Sticks) != 0 || len(l.Notices) != 0 || l.Answered {
+		t.Fatalf("off: %+v", l)
+	}
+}
+
+// Three owners on 2026-12-10 browsed a server here and never pressed "Add to
+// speakers", so it never showed on the phone page. The list the stick comes
+// from also names the servers added to the speaker, which is how the Library
+// knows a server is on none of them.
+func TestTheSpeakersListNamesTheServersAddedToIt(t *testing.T) {
+	box := fakeUSBAgent(t, "served")
+	l := fetchSpeakerLibrary(context.Background(), http.DefaultClient, box)
+	if !l.Answered || len(l.Registered) != 1 || l.Registered[0] != "uuid:nas" {
+		t.Fatalf("library %+v", l)
+	}
+	empty := fakeUSBAgentList(t, `[]`)
+	if l := fetchSpeakerLibrary(context.Background(), http.DefaultClient, empty); !l.Answered || len(l.Registered) != 0 {
+		t.Fatalf("an empty list is still an answer: %+v", l)
+	}
+}
+
+func fakeUSBAgentList(t *testing.T, body string) BoxInfo {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	host, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	p, _ := strconv.Atoi(port)
+	return BoxInfo{Name: "Empty", Host: host, Port: p}
+}
+
+// The PC sees "uuid:4d696e69-..." while "Add to speakers" stores the id
+// without the prefix, and servers differ in case.
+func TestMediaServerKeyIgnoresThePrefixAndCase(t *testing.T) {
+	for _, id := range []string{"uuid:4d696e69-abcd", "UUID:4D696E69-ABCD", "4d696e69-abcd", " 4D696E69-abcd "} {
+		if got := mediaServerKey(id); got != "4D696E69-ABCD" {
+			t.Errorf("%q: got %q", id, got)
+		}
 	}
 }

@@ -944,6 +944,7 @@ export namespace main {
 	    notAnswering: boolean;
 	    usbSpeaker?: string;
 	    usbLabel?: string;
+	    notOnSpeakers?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new LibraryServer(source);
@@ -961,6 +962,7 @@ export namespace main {
 	        this.notAnswering = source["notAnswering"];
 	        this.usbSpeaker = source["usbSpeaker"];
 	        this.usbLabel = source["usbLabel"];
+	        this.notOnSpeakers = source["notOnSpeakers"];
 	    }
 	}
 	export class LibraryUSBNotice {

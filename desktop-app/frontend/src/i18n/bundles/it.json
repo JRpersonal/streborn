@@ -305,6 +305,7 @@
   "library.onSpeakersDone": "Aggiunto a {{n}} altoparlanti. Resta lì anche dopo un riavvio.",
   "library.onSpeakersPartly": "Aggiunto a {{ok}} altoparlanti. Non raggiunti: {{failed}}.",
   "library.onSpeakersNoBoxes": "Nessun altoparlante ST Reborn trovato in rete.",
+  "library.notOnSpeakers": "Non è ancora sui tuoi altoparlanti, quindi nemmeno la pagina per il telefono lo mostra.",
   "library.removeServerBtn": "Rimuovi questo server aggiunto manualmente",
   "library.addServerError": "Nessun server multimediale trovato a questo indirizzo",
   "library.addServerNoAnswer": "A questo indirizzo non risponde nulla. Controlla che il server multimediale sia acceso e che indirizzo e porta siano giusti.",

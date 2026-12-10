@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "Įtraukta į {{n}} garsiakalbius. Išlieka ir po paleidimo iš naujo.",
   "library.onSpeakersPartly": "Įtraukta į {{ok}} garsiakalbius. Nepasiekti: {{failed}}.",
   "library.onSpeakersNoBoxes": "Tinkle nerasta nė vieno ST Reborn garsiakalbio.",
+  "library.notOnSpeakers": "Dar nėra jūsų garsiakalbiuose, todėl telefono puslapyje jo irgi nėra.",
   "library.removeServerBtn": "Pašalinti šį rankiniu būdu pridėtą serverį",
   "library.addServerError": "Šiuo adresu medijos serverio nerasta",
   "library.addServerNoAnswer": "Šiuo adresu niekas neatsako. Patikrink, ar medijos serveris įjungtas ir ar adresas bei prievadas teisingi.",
