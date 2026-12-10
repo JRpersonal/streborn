@@ -323,6 +323,17 @@ func (m *Manager) PremiumRequired() bool {
 	fresh := m.productType
 	tried := m.productTriedAt
 	m.mu.Unlock()
+	if fresh != "" && m.takeNameRetryDue(time.Now()) {
+		// The plan is settled, but the account's name is still owed after a
+		// try Spotify did not answer (accountnameretry.go). Before the free
+		// return below, so a free account's name is asked for too. The same
+		// budget as the plan read.
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			m.retryAccountName(ctx, nameRetryMeURL)
+		}()
+	}
 	if free {
 		return true
 	}
@@ -344,14 +355,6 @@ func (m *Manager) PremiumRequired() bool {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			m.accountProduct(ctx)
-		}()
-	} else if fresh != "" && m.takeNameRetryDue(time.Now()) {
-		// The plan is settled, but the account's name is still owed after a
-		// try Spotify did not answer (accountnameretry.go). Same budget.
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
-			m.retryAccountName(ctx, nameRetryMeURL)
 		}()
 	}
 	return fresh == "free" || fresh == "open"
