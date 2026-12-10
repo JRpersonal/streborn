@@ -2,8 +2,11 @@ package webui
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,14 +23,27 @@ type keyWokenBox struct {
 	writes  []int
 	looks   int // play-state reads by the power-on watch
 	reads   int // level reads
+	// looks and reads made before the first write
+	looksBefore, readsBefore int
 }
 
 func (b *keyWokenBox) set(v int) error {
 	b.mu.Lock()
+	if len(b.writes) == 0 {
+		b.looksBefore, b.readsBefore = b.looks, b.reads
+	}
 	b.level = v
 	b.writes = append(b.writes, v)
 	b.mu.Unlock()
 	return nil
+}
+
+// setSilently moves the level the way the firmware or a key does: no write
+// through STR.
+func (b *keyWokenBox) setSilently(v int) {
+	b.mu.Lock()
+	b.level = v
+	b.mu.Unlock()
 }
 
 func (b *keyWokenBox) snapshot() (writes []int, looks, reads int) {
@@ -60,7 +76,13 @@ func keyWokenServer(t *testing.T, playing bool) (*Server, *keyWokenBox) {
 		b.reads++
 		return boxapi.Volume{Target: b.level, Actual: b.level}, nil
 	}
-	s.startVolumeTiming = &startVolumeTiming{watchFor: 3 * time.Second, watchPoll: 2 * time.Second, recheck: time.Minute}
+	// A settle window of at least 4 s, as in production; the speaker counts
+	// as settled after 100 ms of play once that has passed.
+	s.startVolumeTiming = &startVolumeTiming{
+		watchFor: 3 * time.Second, watchPoll: 2 * time.Second,
+		settleMin: 4 * time.Second, settlePlaying: 100 * time.Millisecond,
+		settleMax: 8 * time.Second, settlePoll: 50 * time.Millisecond,
+	}
 	s.newPlayRestoreT = &newPlayRestoreTiming{echo: 5 * time.Second}
 	return s, b
 }
@@ -120,43 +142,130 @@ func TestStartVolumeSetAgainWhenTheSpeakerPutsItsOwnLevelBack(t *testing.T) {
 	waitWrites(t, b, []int{5, 30, 5}, time.Second)
 }
 
-// A speaker that puts its level back without a volume frame is caught by the
-// one read after the write.
-func TestStartVolumeRecheckCatchesARestoreWithoutAFrame(t *testing.T) {
+// A speaker that moves its level without a volume frame is caught by the one
+// read when the settle window closes.
+func TestStartVolumeSettleReadCatchesARestoreWithoutAFrame(t *testing.T) {
 	t.Parallel()
 	s, b := keyWokenServer(t, true)
-	s.startVolumeTiming.recheck = 200 * time.Millisecond
+	s.startVolumeTiming.settleMin = 200 * time.Millisecond
 	s.RunDeferredResume()
 	waitWrites(t, b, []int{5}, time.Second)
-	b.mu.Lock()
-	b.level = 30 // silently, no frame
-	b.mu.Unlock()
+	b.setSilently(30)
 	waitWrites(t, b, []int{5, 5}, 2*time.Second)
 }
 
-// A volume key pressed after the write is the user's: neither a later jump to
-// the firmware's level nor the read after the write sets the start level again.
-func TestStartVolumeDoesNotFightTheUserAfterTheWrite(t *testing.T) {
+// A volume key the key trace names, pressed after the write, is the user's:
+// no later level is undone, not even a jump to the level the speaker woke at,
+// and not by the read when the window closes.
+func TestStartVolumeDoesNotFightAVolumeKeyAfterTheWrite(t *testing.T) {
 	t.Parallel()
 	s, b := keyWokenServer(t, true)
-	s.startVolumeTiming.recheck = 100 * time.Millisecond
+	s.startVolumeTiming.settleMin = 100 * time.Millisecond
 	s.RunDeferredResume()
 	waitWrites(t, b, []int{5}, time.Second)
 	s.NoteBoxVolumeLevel(5)
-	b.mu.Lock()
-	b.level = 6 // the volume key
-	b.mu.Unlock()
+	s.NoteBoxVolumeKey("VOLUME_UP", false, true, time.Time{})
+	b.setSilently(6)
 	s.NoteBoxVolumeLevel(6)
-	b.mu.Lock()
-	b.level = 30 // and up again, to the level the speaker woke at
-	b.mu.Unlock()
+	b.setSilently(30)
 	s.NoteBoxVolumeLevel(30)
-	// The read before the write and the recheck after it.
-	if !waitForStartVol(func() bool { _, _, reads := b.snapshot(); return reads >= 2 }, 2*time.Second) {
-		t.Fatal("the read after the write never came")
-	}
+	time.Sleep(400 * time.Millisecond) // past the window and its closing read
 	if w, _, _ := b.snapshot(); !slices.Equal(w, []int{5}) {
 		t.Fatalf("level writes %v, the user's level must be left alone", w)
+	}
+}
+
+// keyWokenEdge is the live retest that lost the start volume: level 5 before
+// standby, start volume 3, the preset key's station on the box ws edge.
+func keyWokenEdge(t *testing.T) (*Server, *keyWokenBox) {
+	t.Helper()
+	s, b := keyWokenServer(t, true)
+	if err := os.WriteFile(s.startVolumePath, []byte("3"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b.setSilently(5)
+	s.NoteBoxVolumeLevel(5) // the level the speaker last reported
+	s.NoteBoxSourceChanged("STANDBY", "LOCAL_INTERNET_RADIO")
+	waitWrites(t, b, []int{3}, time.Second)
+	s.NoteBoxVolumeLevel(3) // the frame of the write
+	return s, b
+}
+
+// Live 2026-12-10, Portable: start volume 3 written 188 ms after the edge,
+// then the speaker put the level stored with preset 2 (30) over it about two
+// seconds after the key and stayed there, because the watch only knew the
+// level it woke at (5). Any level in the settle window that is neither STR's
+// own nor a person's seen change is the speaker's.
+func TestStartVolumeSurvivesThePresetKeysOwnLevel(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenEdge(t)
+	time.Sleep(1800 * time.Millisecond) // the preset's level came at about +1.8 s
+	b.setSilently(30)
+	s.NoteBoxVolumeLevel(30)
+	waitWrites(t, b, []int{3, 3}, time.Second)
+}
+
+// The same sequence with the app's slider at +2 s: a change through STR's own
+// volume API is a person's, and the speaker keeps it.
+func TestStartVolumeLeavesALevelSetThroughTheAPIInTheWindow(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenEdge(t)
+	time.Sleep(2 * time.Second)
+	r := httptest.NewRequest(http.MethodPut, "/api/box/volume", strings.NewReader(`{"value":12}`))
+	r.RemoteAddr = "192.168.1.20:5555"
+	w := httptest.NewRecorder()
+	s.handleBoxVolume(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("volume PUT: %d %s", w.Code, w.Body.String())
+	}
+	s.NoteBoxVolumeLevel(12)
+	// And the speaker's own level after it is no reason to fight either.
+	b.setSilently(30)
+	s.NoteBoxVolumeLevel(30)
+	time.Sleep(300 * time.Millisecond)
+	if wr, _, _ := b.snapshot(); !slices.Equal(wr, []int{3, 12}) {
+		t.Fatalf("level writes %v, want the start volume and the slider's 12 only", wr)
+	}
+}
+
+// After the settle window a level change STR cannot see the cause of is a
+// person's again (a remote's volume key on a speaker without a key trace).
+func TestStartVolumeLeavesALevelChangeAfterTheWindow(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenServer(t, true)
+	s.startVolumeTiming.settleMin = 100 * time.Millisecond
+	s.RunDeferredResume()
+	waitWrites(t, b, []int{5}, time.Second)
+	s.NoteBoxVolumeLevel(5)
+	if !waitForStartVol(func() bool {
+		s.newPlayLevel.mu.Lock()
+		defer s.newPlayLevel.mu.Unlock()
+		return s.newPlayLevel.echoSettleUntil.IsZero()
+	}, 2*time.Second) {
+		t.Fatal("the settle window never closed")
+	}
+	b.setSilently(7)
+	s.NoteBoxVolumeLevel(7)
+	time.Sleep(100 * time.Millisecond)
+	if w, _, _ := b.snapshot(); !slices.Equal(w, []int{5}) {
+		t.Fatalf("level writes %v, a change after the window must stay", w)
+	}
+}
+
+// The re-asserts are bounded: a speaker that keeps raising its level wins
+// after three.
+func TestStartVolumeReassertsAtMostThreeTimes(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenEdge(t)
+	for range 5 {
+		b.setSilently(30)
+		s.NoteBoxVolumeLevel(30)
+		time.Sleep(50 * time.Millisecond)
+		s.NoteBoxVolumeLevel(3)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if w, _, _ := b.snapshot(); !slices.Equal(w, []int{3, 3, 3, 3}) {
+		t.Fatalf("level writes %v, want the start volume and three re-asserts", w)
 	}
 }
 
@@ -226,7 +335,10 @@ func TestStartVolumeWrittenOnTheBoxWsEdgeAlone(t *testing.T) {
 	if took := time.Since(start); took > 300*time.Millisecond {
 		t.Fatalf("start volume written %v after the box ws edge, want at once", took)
 	}
-	if _, looks, reads := b.snapshot(); looks != 0 || reads != 0 {
+	b.mu.Lock()
+	looks, reads := b.looksBefore, b.readsBefore
+	b.mu.Unlock()
+	if looks != 0 || reads != 0 {
 		t.Fatalf("the edge write read the speaker first (play state %d, level %d), want it straight away", looks, reads)
 	}
 	// The power-on report of the same wake, from gabbo or the syslog.

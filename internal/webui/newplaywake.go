@@ -210,6 +210,21 @@ type newPlayLevelState struct {
 	echoFirmware int
 	echoPrev     int
 	echoFixes    int
+	// echoSettleUntil is the start of that watch in which ANY level that is
+	// not STR's own write counts as the speaker's, unless a person was seen
+	// changing the volume (userAt): a speaker switched on with a preset key
+	// put that preset's own stored level (30) over the start volume 3 about
+	// two seconds after the key, and the watch, which knew only the level it
+	// woke at (5), took the 30 for a person's and left it (live on a
+	// Portable, 2026-12-10). echoArmedAt and echoGen tell one watch from the
+	// next.
+	echoSettleUntil time.Time
+	echoArmedAt     time.Time
+	echoGen         uint64
+	// userAt is when a person was last seen changing this speaker's volume:
+	// a write through STR's volume API (the app's slider, the phone page) or
+	// a volume key the key trace named (noteUserVolumeAction).
+	userAt time.Time
 	// The last level a client wrote through STR's volume API while a muted
 	// wake for a new play had not put its level back yet, and who wrote it
 	// (noteClientVolumeWrite). The restore names it when it leaves a level
@@ -225,33 +240,47 @@ const newPlayMaxRemutes = 3
 
 // newPlayMaxEchoFixes bounds how often the watch after a restore puts the
 // level back (armEcho).
-const newPlayMaxEchoFixes = 2
+const newPlayMaxEchoFixes = 3
 
-// armEcho starts the watch after a restore to restored. firmware is the level
-// the speaker woke at on its own; without one, or when it is the level put
-// back, there is nothing to watch for.
-func (l *newPlayLevelState) armEcho(restored, firmware int, window time.Duration) {
+// armEcho starts the watch after a restore to restored and returns its
+// generation. firmware is the level the speaker woke at on its own: for
+// window, a jump straight back to it is undone. For the first settle of the
+// window, any level that is not STR's own is undone, unless a person was seen
+// changing the volume (echoOf). Without either there is nothing to watch for.
+func (l *newPlayLevelState) armEcho(restored, firmware int, window, settle time.Duration) uint64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if firmware <= 0 || firmware == restored || window <= 0 {
-		l.echoUntil = time.Time{}
-		return
+	l.echoGen++
+	if window <= 0 || (settle <= 0 && (firmware <= 0 || firmware == restored)) {
+		l.echoUntil, l.echoSettleUntil = time.Time{}, time.Time{}
+		return l.echoGen
 	}
-	l.echoUntil = time.Now().Add(window)
+	now := time.Now()
+	l.echoUntil = now.Add(window)
+	l.echoSettleUntil = time.Time{}
+	if settle > 0 {
+		l.echoSettleUntil = now.Add(settle)
+	}
+	l.echoArmedAt = now
 	l.echoRestored, l.echoFirmware, l.echoPrev, l.echoFixes = restored, firmware, restored, 0
+	return l.echoGen
 }
 
-// echoOf reports whether a volume frame is the speaker putting its power-on
-// level back over the restore, and the level to set again when it is. Any
-// other change of the level ends the watch: from then on it is a person's.
-func (l *newPlayLevelState) echoOf(level int) (bool, int) {
+// echoOf reports whether a volume level is the speaker putting a level of its
+// own over the restore, and the level to set again when it is. own says the
+// level is one STR itself wrote. In the settle part of the watch that is any
+// other level, while no person was seen changing the volume; after it, only a
+// jump straight back to the level the speaker woke at. Any other change of
+// the level ends the watch: from then on it is a person's.
+func (l *newPlayLevelState) echoOf(level int, own bool) (bool, int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.echoUntil.IsZero() {
 		return false, 0
 	}
-	if time.Now().After(l.echoUntil) {
-		l.echoUntil = time.Time{}
+	now := time.Now()
+	if now.After(l.echoUntil) || l.userAt.After(l.echoArmedAt) {
+		l.echoUntil, l.echoSettleUntil = time.Time{}, time.Time{}
 		return false, 0
 	}
 	prev := l.echoPrev
@@ -259,14 +288,52 @@ func (l *newPlayLevelState) echoOf(level int) (bool, int) {
 	switch {
 	case level == l.echoRestored:
 		return false, 0
-	case level == l.echoFirmware && prev == l.echoRestored && l.echoFixes < newPlayMaxEchoFixes:
+	case own || level == 0:
+		// STR's own write (a mute, a group's level, a station's offset):
+		// the level is STR's business from here, not this watch's.
+	case l.echoFixes >= newPlayMaxEchoFixes:
+	case now.Before(l.echoSettleUntil),
+		level == l.echoFirmware && prev == l.echoRestored:
 		l.echoFixes++
 		l.echoPrev = l.echoRestored
 		return true, l.echoRestored
-	default:
-		l.echoUntil = time.Time{}
-		return false, 0
 	}
+	l.echoUntil, l.echoSettleUntil = time.Time{}, time.Time{}
+	return false, 0
+}
+
+// echoActive reports whether the watch of generation gen still runs.
+func (l *newPlayLevelState) echoActive(gen uint64) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.echoGen == gen && !l.echoUntil.IsZero() && time.Now().Before(l.echoUntil) &&
+		!l.userAt.After(l.echoArmedAt)
+}
+
+// endEchoSettle ends the settle part of the watch of generation gen: from
+// now on only a jump back to the level the speaker woke at is undone.
+func (l *newPlayLevelState) endEchoSettle(gen uint64) {
+	l.mu.Lock()
+	if l.echoGen == gen {
+		l.echoSettleUntil = time.Time{}
+	}
+	l.mu.Unlock()
+}
+
+// endEcho ends the watch: the speaker went to standby.
+func (l *newPlayLevelState) endEcho() {
+	l.mu.Lock()
+	l.echoUntil, l.echoSettleUntil = time.Time{}, time.Time{}
+	l.mu.Unlock()
+}
+
+// noteUserVolumeAction records a person changing this speaker's volume in a
+// way STR can see: through STR's volume API or with a volume key the key
+// trace named. A watch after a restore leaves the level alone from then on.
+func (l *newPlayLevelState) noteUserVolumeAction() {
+	l.mu.Lock()
+	l.userAt = time.Now()
+	l.mu.Unlock()
 }
 
 func (l *newPlayLevelState) arm() {
@@ -298,6 +365,8 @@ func (s *Server) noteClientVolumeWrite(r *http.Request, level int) {
 	l := &s.newPlayLevel
 	now := time.Now()
 	l.mu.Lock()
+	// A person's level: a watch after a restore leaves it (echoOf).
+	l.userAt = now
 	episode := l.episodes > 0
 	if episode {
 		l.clientLevel, l.clientBy = level, by
@@ -377,6 +446,8 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 		// Switched off: the next power-on is a new one and gets its start
 		// level, also when it comes within startVolumeOnce of the last.
 		s.forgetStartVolumeOnStandby()
+		// Nothing a restore put back is to be held on a speaker that is off.
+		s.newPlayLevel.endEcho()
 	} else {
 		if from == "STANDBY" {
 			// Switched on: the start level is written on this edge when
@@ -429,8 +500,9 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 	groupHeld := s.groupWake.noteLevel(level)
 	l := &s.newPlayLevel
 	// The speaker putting its power-on level back over a restore is STR's to
-	// undo, and nobody's volume change (armEcho).
-	echo, again := l.echoOf(level)
+	// undo, and nobody's volume change (armEcho). Looked at before the group
+	// follow uses up the mark of STR's own write below.
+	echo, again := l.echoOf(level, s.ownVolumeWritePending(level))
 	// In a permanent group the main speaker's volume keys move the members
 	// (groupvolumefollow.go). It sees every frame, and is told when the level
 	// is STR's to hold, so a muted wake never reaches a member.
@@ -483,12 +555,16 @@ type newPlayRestoreTiming struct {
 	// echo is how long after the restore the speaker's own power-on level
 	// coming back is undone (armEcho).
 	echo time.Duration
+	// settle is how long after a restore to the start volume any level that
+	// is not STR's own and not a person's seen change is undone (armEcho).
+	settle time.Duration
 }
 
 var productionNewPlayRestoreTiming = newPlayRestoreTiming{
-	wait: 2 * time.Second,
-	poll: 200 * time.Millisecond,
-	echo: 10 * time.Second,
+	wait:   2 * time.Second,
+	poll:   200 * time.Millisecond,
+	echo:   10 * time.Second,
+	settle: 4 * time.Second,
 }
 
 func (s *Server) newPlayRestoreTimes() newPlayRestoreTiming {
@@ -561,7 +637,14 @@ func (s *Server) restoreAfterNewPlay(in wakeLevelInputs, resumed nowPlayingSnaps
 	}
 	stationLevelSet()
 	s.noteAwakeLevel(vol)
-	s.newPlayLevel.armEcho(vol, firmware, t.echo)
+	// Put back to the start volume, a level the speaker sets of its own in
+	// the first seconds (a preset key's stored level among them) is undone
+	// too; the level from before standby keeps the narrow watch.
+	settle := time.Duration(0)
+	if _, startSet := s.startVolume(); startSet && in.forPlay {
+		settle = t.settle
+	}
+	s.newPlayLevel.armEcho(vol, firmware, t.echo, settle)
 	s.logger.Info("wake: level restored after the new play", "vol", vol, "from", from)
 }
 

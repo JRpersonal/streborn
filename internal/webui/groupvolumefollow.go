@@ -258,6 +258,22 @@ func pruneOwnVolumeMarks(list []ownVolumeMark, now time.Time) []ownVolumeMark {
 	return keep
 }
 
+// ownVolumeWritePending reports whether level is the echo of one of STR's own
+// writes, without using its mark up (takeOwnMarkLocked does that).
+func (s *Server) ownVolumeWritePending(level int) bool {
+	now := time.Now()
+	f := &s.groupFollow
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ownWrites = pruneOwnVolumeMarks(f.ownWrites, now)
+	for _, mk := range f.ownWrites {
+		if mk.level == level {
+			return true
+		}
+	}
+	return false
+}
+
 // takeOwnMarkLocked reports whether level is the echo of one of STR's own
 // writes and uses that mark up. Caller holds f.mu.
 func (f *groupFollowState) takeOwnMarkLocked(level int, now time.Time) bool {
@@ -286,6 +302,9 @@ func (s *Server) NoteBoxVolumeKey(name string, released, hasRelease bool, at tim
 	if at.IsZero() {
 		at = time.Now()
 	}
+	// A person's hand on the volume: a watch after a restore leaves the
+	// level alone from here (echoOf).
+	s.newPlayLevel.noteUserVolumeAction()
 	f := &s.groupFollow
 	f.mu.Lock()
 	first := !f.keysTraced
