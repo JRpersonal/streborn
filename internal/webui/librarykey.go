@@ -9,6 +9,7 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/netutil"
 	"github.com/JRpersonal/streborn/internal/presets"
+	"github.com/JRpersonal/streborn/internal/streamproxy"
 	"github.com/JRpersonal/streborn/internal/upnp"
 )
 
@@ -471,7 +472,14 @@ func (s *Server) recallLibraryFileSlot(ctx context.Context, slot int, p presets.
 	// later (the same reasons NoteLastPlay gives for the radio keys).
 	s.bumpRecallGen()
 	s.stopQueue("a hardware preset key was pressed")
-	s.ensureBoxReady(ctx)
+	// Muted through the wake like the folder key and the app's recall
+	// (#1557, newplaywake.go): the speaker's power-on resume of its previous
+	// station is not heard before the file. The level comes back after the
+	// handover, or after a failed one. Deferred before the lock below, so it
+	// runs after the lock is released.
+	delivered := false
+	playSent := s.ensureBoxReadyForNewPlayRead(ctx, streamproxy.NewPlayTarget{Slot: slot, URLs: []string{p.StreamURL}})
+	defer func() { playSent(delivered) }()
 	recallStart := time.Now()
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
@@ -479,6 +487,8 @@ func (s *Server) recallLibraryFileSlot(ctx context.Context, slot int, p presets.
 		"slot", slot, "mime", mime, "custom", p.Source == "")
 	if err := s.playLibraryFilePresetLocked(ctx, p, mime, length, recallStart); err != nil {
 		s.logger.Warn("hardware library track recall failed", "slot", slot, "err", err)
+		return true
 	}
+	delivered = true
 	return true
 }
