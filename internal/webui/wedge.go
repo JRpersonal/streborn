@@ -236,17 +236,29 @@ func (s *Server) NoteBoxHealthy() {
 	if wasWedged {
 		s.logger.Info("box wedge cleared: playback observed")
 	}
+	if wasRefusing, _ := s.clearRefusal(); wasRefusing {
+		s.logger.Info("recall refusal cleared: playback observed")
+	}
+}
+
+// clearRefusal forgets every refusal strike and the latch, and reports whether
+// the latch was up and whether there was anything to forget at all. The NAND
+// copy goes with it, so the next agent start does not bring the hint back.
+func (s *Server) clearRefusal() (wasLatched, hadStrikes bool) {
 	s.refusal.mu.Lock()
-	wasRefusing := s.refusal.latched
+	defer s.refusal.mu.Unlock()
+	wasLatched = s.refusal.latched
+	hadStrikes = s.refusal.strikes > 0 || wasLatched
 	s.refusal.strikes = 0
 	s.refusal.latched = false
 	s.refusal.since = time.Time{}
 	s.refusal.lastStrike = time.Time{}
+	s.refusal.lastKind = ""
 	s.refusal.lastNonUserDrop = time.Time{}
-	s.refusal.mu.Unlock()
-	if wasRefusing {
-		s.logger.Info("silent recall refusal cleared: playback observed")
+	if hadStrikes {
+		s.persistRefusalLocked()
 	}
+	return wasLatched, hadStrikes
 }
 
 // refusalState tracks recalls that exhausted while the box dropped its source
@@ -259,11 +271,15 @@ func (s *Server) NoteBoxHealthy() {
 // button is the right remedy (a plug pull also clears it but poisons the box
 // clock, #419 F4).
 type refusalState struct {
-	mu              sync.Mutex
-	strikes         int
-	latched         bool
-	since           time.Time
-	lastStrike      time.Time // the most recent strike, for refusalDecay
+	mu         sync.Mutex
+	strikes    int
+	latched    bool
+	since      time.Time
+	lastStrike time.Time // the most recent strike, for refusalDecay
+	// lastKind is the flavour of the most recent strike, so one failed play
+	// seen from two sides (the recall verify and the Spotify engine's no-audio
+	// guard) counts once, see sameRefusalEpisode.
+	lastKind        string
 	lastNonUserDrop time.Time
 }
 
@@ -324,10 +340,13 @@ func (s *Server) noteSilentRefusalCandidate() {
 	s.noteRefusalStrike("silent")
 }
 
-// noteRefusalStrike counts one refused recall toward the restart hint and
-// latches it on the second consecutive one. kind names the observed flavour
-// for the bundle: "silent" (source self-dropped, no 1036) or "login" (the box
-// answered 1036). Both end in the same advice, so they share one latch.
+// noteRefusalStrike counts one refused play toward the restart hint and
+// latches it on the second one. kind names the observed flavour for the
+// bundle: "silent" (source self-dropped, no 1036), "login" (the box answered
+// 1036), "track", "handover", "spotify-recall" (a Spotify key the box refused)
+// or "spotify-guard" (the Spotify engine's no-audio verdict). All end in the
+// same advice, so they share one latch, and this is the one place that counts
+// them.
 func (s *Server) noteRefusalStrike(kind string) {
 	s.refusal.mu.Lock()
 	now := time.Now()
@@ -337,8 +356,21 @@ func (s *Server) noteRefusalStrike(kind string) {
 		s.refusal.strikes = 0
 		s.refusal.latched = false
 		s.refusal.since = time.Time{}
+		s.refusal.lastKind = ""
+	}
+	if sameRefusalEpisode(s.refusal.lastKind, kind, s.refusal.lastStrike, now) {
+		// The same failed play, reported a second time from the other side:
+		// still news (it keeps the hint from decaying), but not a second strike.
+		s.refusal.lastStrike = now
+		s.refusal.lastKind = kind
+		strikes := s.refusal.strikes
+		s.persistRefusalLocked()
+		s.refusal.mu.Unlock()
+		s.logger.Info("recall refusal: the same failed play seen once more, not counted twice", "kind", kind, "strikes", strikes)
+		return
 	}
 	s.refusal.lastStrike = now
+	s.refusal.lastKind = kind
 	s.refusal.strikes++
 	latch := s.refusal.strikes >= refusalStrikesToLatch && !s.refusal.latched
 	if latch {
@@ -346,6 +378,10 @@ func (s *Server) noteRefusalStrike(kind string) {
 		s.refusal.since = time.Now()
 	}
 	strikes := s.refusal.strikes
+	// On NAND, so an agent restart (an update, a crash) does not wipe a count
+	// the user is halfway through (#2451: an update two failed plays in reset
+	// it, and the hint never came).
+	s.persistRefusalLocked()
 	s.refusal.mu.Unlock()
 	if latch {
 		// Bundle-forensics marker: this line separates the refusal family
@@ -364,7 +400,18 @@ func (s *Server) noteRefusalStrike(kind string) {
 // inactive and is reset, so the banner goes away once the user stops running
 // into refusals (a native radio station playing meanwhile does not count either
 // way, see refusalDecay).
+//
+// It also clears once the speaker has held STR's Spotify stream for
+// refusalPlayProof after the last strike: a Spotify Connect play started from
+// the Spotify app passes no recall verify, so without this a speaker that
+// recovered on its own kept the hint until it decayed.
 func (s *Server) RecallRefusal() (active bool, since time.Time) {
+	// Read before taking refusal.mu: the engine has its own lock.
+	var attachAt time.Time
+	attached := false
+	if s.spotifyLastAttach != nil {
+		attachAt, attached = s.spotifyLastAttach()
+	}
 	s.refusal.mu.Lock()
 	expired := s.refusal.latched && !s.refusal.lastStrike.IsZero() &&
 		time.Since(s.refusal.lastStrike) >= refusalDecay
@@ -372,11 +419,21 @@ func (s *Server) RecallRefusal() (active bool, since time.Time) {
 		s.refusal.strikes = 0
 		s.refusal.latched = false
 		s.refusal.since = time.Time{}
+		s.refusal.lastKind = ""
+		s.persistRefusalLocked()
 	}
+	played := s.refusal.strikes > 0 &&
+		refusalPlaybackProof(attached, attachAt, s.refusal.lastStrike, time.Now())
 	active, since = s.refusal.latched, s.refusal.since
 	s.refusal.mu.Unlock()
 	if expired {
 		s.logger.Info("recall refusal hint cleared: no refused push for a while", "after", refusalDecay)
+	}
+	if played {
+		if wasLatched, _ := s.clearRefusal(); wasLatched {
+			s.logger.Info("recall refusal cleared: the speaker plays STR's Spotify stream again")
+		}
+		return false, time.Time{}
 	}
 	return active, since
 }

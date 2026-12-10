@@ -294,3 +294,33 @@ func TestGuardResetsAfterQuietMinutes(t *testing.T) {
 		t.Fatal("the guard stayed closed after two quiet minutes")
 	}
 }
+
+// #2451: the guard closing is the engine's verdict that the speaker refuses the
+// stream, and the agent counts it toward the speaker's restart hint. Once per
+// trip, and not when the silence is a group member's (a restart cures nothing).
+func TestGuardTripTellsTheSpeakerRefusingHook(t *testing.T) {
+	m, _ := guardManager(t)
+	var told atomic.Int32
+	m.SetOnSpeakerRefusing(func() { told.Add(1) })
+	for i := 0; i < 5; i++ {
+		m.SetRecalling()
+		age(m, 10*time.Second)
+	}
+	time.Sleep(50 * time.Millisecond) // the hook runs in a goroutine
+	if got := told.Load(); got != 1 {
+		t.Fatalf("hook told %d times for one trip, want 1", got)
+	}
+
+	g, _ := guardManager(t)
+	var gTold atomic.Int32
+	g.SetOnSpeakerRefusing(func() { gTold.Add(1) })
+	g.NoteGroupedRefusal()
+	for i := 0; i < 3; i++ {
+		g.SetRecalling()
+		age(g, 10*time.Second)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := gTold.Load(); got != 0 {
+		t.Fatalf("a grouped speaker's silence was reported as a refusal (%d)", got)
+	}
+}

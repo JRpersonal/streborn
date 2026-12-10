@@ -47,6 +47,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
@@ -474,6 +475,9 @@ type Manager struct {
 	idleActivations  int
 	idleActivationAt time.Time
 	idleGuardWarned  bool
+	// onSpeakerRefusing is told when the guard closes (SetOnSpeakerRefusing).
+	// Atomic rather than under mu: one caller of warnIdleGuard holds mu.
+	onSpeakerRefusing atomic.Pointer[func()]
 	// bosLineLimit keeps the per-track "track boundary (BOS)" line bounded
 	// while no box is attached (#1065: a wedged speaker filled the 32 KB NAND
 	// log tail in three minutes). Not guarded by mu, it has its own lock; the

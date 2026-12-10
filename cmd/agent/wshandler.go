@@ -239,6 +239,10 @@ type presetWsHandler struct {
 	// display model, standby, something playing, repeat limit). nil = off.
 	showDisplayMessage func(kind webui.DisplayMsgKind)
 	noteBoxHealthy     func()
+	// noteSpeakerRefusal counts a Spotify key the speaker refused (1036) and
+	// never played toward the restart hint (webui.NoteSpeakerRefusedStream,
+	// #2451). nil-safe.
+	noteSpeakerRefusal func(kind string)
 	// noteRecentPreset records a hardware-preset press into the recently-played
 	// ring (#135). Wired to webui.NoteRecentPreset. nil-safe.
 	noteRecentPreset func(presets.Preset)
@@ -2242,6 +2246,12 @@ func (h *presetWsHandler) verifySpotifyPlaying(seq, gen uint64, pressAt time.Tim
 		// BUFFERING); only re-point a box that is stuck.
 		if (h.spotify.Streaming() || boxPlayingSpotify(h.boxHost)) &&
 			(!freshReject || boxReallyPlayingSpotify(h.boxHost)) {
+			// The speaker plays STR's stream: a restart hint from earlier
+			// refusals no longer stands (the radio verify and the app path
+			// have always said so; this one did not).
+			if h.noteBoxHealthy != nil {
+				h.noteBoxHealthy()
+			}
 			return
 		}
 		// Stand down if the user powered the box off mid-recall, so the re-point
@@ -2295,11 +2305,45 @@ func (h *presetWsHandler) verifySpotifyPlaying(seq, gen uint64, pressAt time.Tim
 			h.logger.Warn("spotify recall still not playing after retries (engine pause failed)", "slot", slot, "err", perr)
 		}
 		pcancel()
+		h.noteSpotifyRecallRefused(slot, pressAt)
 		// Only worth a word on the display when the cause is the connection.
 		h.displayMessage(webui.DisplayMsgIfOffline)
 		return
 	}
 	h.logger.Warn("spotify recall still not playing after retries", append([]any{"slot", slot}, h.boxFailureAttrs()...)...)
+}
+
+// noteSpotifyRecallRefused counts a Spotify key that ran out of retries toward
+// the restart hint when the speaker itself refused it: it answered the press
+// with a 1036 and took nothing since. Until now this exhaustion counted nowhere,
+// so a speaker refusing every Spotify key never got the hint (#2451: the 1036
+// storm built up instead, and an agent update wiped it before anyone saw it).
+//
+// A key Spotify refused (the account, not the speaker) is not counted: the
+// restart would not help, and the Spotify notice already says what does.
+func (h *presetWsHandler) noteSpotifyRecallRefused(slot int, pressAt time.Time) {
+	if h.noteSpeakerRefusal == nil {
+		return
+	}
+	accountRefused := false
+	if h.spotify != nil {
+		_, keyAccountRefused := h.spotify.KeyAccountRefusedSince(pressAt)
+		accountRefused = keyAccountRefused || h.spotify.AudioKeyRefused() || h.spotify.GroupedRefusal()
+	}
+	if !spotifyRecallRefusedBySpeaker(h.lastSourceRejectTime().After(pressAt), accountRefused) {
+		return
+	}
+	h.logger.Warn("spotify recall: the speaker refused the key (1036) and took no audio after every retry; counting it toward the restart hint", "slot", slot)
+	h.noteSpeakerRefusal(webui.RefusalKindSpotifyRecall)
+}
+
+// spotifyRecallRefusedBySpeaker decides whether an exhausted Spotify recall the
+// box fetched nothing for was the SPEAKER refusing it: the box rejected the
+// press (1036) and neither Spotify nor a group refused it on the engine side.
+// Without a 1036 the cause is unknown, and telling someone to restart a speaker
+// that did nothing wrong is the worse mistake.
+func spotifyRecallRefusedBySpeaker(boxRejected, engineRefused bool) bool {
+	return boxRejected && !engineRefused
 }
 
 // nowPlayingSummary is the seam-aware wrapper over boxNowPlayingSummary.
