@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "{{n}} 台のスピーカーに追加しました。再起動後も残ります。",
   "library.onSpeakersPartly": "{{ok}} 台に追加しました。到達できず: {{failed}}。",
   "library.onSpeakersNoBoxes": "ネットワークに ST Reborn スピーカーが見つかりません。",
+  "library.notOnSpeakers": "まだスピーカーに追加されていないため、スマートフォン用ページにも表示されません。",
   "library.removeServerBtn": "手動で追加したこのサーバーを削除",
   "library.addServerError": "このアドレスにメディアサーバーが見つかりませんでした",
   "library.addServerNoAnswer": "このアドレスでは何も応答しません。メディアサーバーの電源が入っているか、アドレスとポートが正しいか確認してください。",

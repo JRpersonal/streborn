@@ -305,6 +305,7 @@
   "library.onSpeakersDone": "已加到 {{n}} 台喇叭。重新啟動後也還在。",
   "library.onSpeakersPartly": "已加到 {{ok}} 台喇叭。沒有連到：{{failed}}。",
   "library.onSpeakersNoBoxes": "網路上找不到 ST Reborn 喇叭。",
+  "library.notOnSpeakers": "還沒加到你的喇叭上，所以手機頁面也不會顯示。",
   "library.removeServerBtn": "移除這個手動加入的伺服器",
   "library.addServerError": "這個位址上找不到媒體伺服器",
   "library.addServerNoAnswer": "這個位址沒有任何回應。請確認媒體伺服器已開啟，且位址與連接埠正確。",

@@ -44,7 +44,8 @@ type usbStick struct {
 	Label string
 }
 
-// usbAgentEntry is the stick's entry in an agent's /api/library/servers.
+// usbAgentEntry is one entry in an agent's /api/library/servers: the stick's,
+// or (without a kind) a media server the user added to that speaker.
 type usbAgentEntry struct {
 	UDN      string `json:"udn"`
 	Name     string `json:"name"`
@@ -103,16 +104,18 @@ func isPlaceholderBoxName(name string) bool {
 // for at least 5 s, so a speaker that is off costs nothing extra.
 const usbAskTimeout = 4 * time.Second
 
-// speakerUSBSticks asks every STR speaker this app knows for its stick, in
-// parallel.
-func (a *App) speakerUSBSticks(ctx context.Context) ([]usbStick, []LibraryUSBNotice) {
+// speakerLibraries asks every STR speaker this app knows for its library list,
+// in parallel: its music stick, and the media servers the user added to it.
+// The stick joins the Library; the added servers tell the Library which of its
+// servers is on no speaker yet. answered counts the speakers that sent a list,
+// so "on none of them" is only ever said when at least one could be asked.
+func (a *App) speakerLibraries(ctx context.Context) (sticks []usbStick, notices []LibraryUSBNotice, onSpeakers map[string]bool, answered int) {
 	boxes := a.backupBoxes()
 	var (
-		mu      sync.Mutex
-		sticks  []usbStick
-		notices []LibraryUSBNotice
-		wg      sync.WaitGroup
+		mu sync.Mutex
+		wg sync.WaitGroup
 	)
+	onSpeakers = map[string]bool{}
 	client := &http.Client{Timeout: usbAskTimeout}
 	for _, b := range boxes {
 		if b.Host == "" || b.Port == 0 {
@@ -121,50 +124,80 @@ func (a *App) speakerUSBSticks(ctx context.Context) ([]usbStick, []LibraryUSBNot
 		wg.Add(1)
 		go func(b BoxInfo) {
 			defer wg.Done()
-			s, n := fetchSpeakerUSB(ctx, client, b)
+			l := fetchSpeakerLibrary(ctx, client, b)
 			mu.Lock()
-			sticks = append(sticks, s...)
-			notices = append(notices, n...)
+			sticks = append(sticks, l.Sticks...)
+			notices = append(notices, l.Notices...)
+			for _, id := range l.Registered {
+				onSpeakers[mediaServerKey(id)] = true
+			}
+			if l.Answered {
+				answered++
+			}
 			mu.Unlock()
 		}(b)
 	}
 	wg.Wait()
-	return sticks, notices
+	return sticks, notices, onSpeakers, answered
 }
 
-// fetchSpeakerUSB reads one speaker's stick entry and describes a served
-// stick. An older agent lists no stick entry and is simply skipped.
-func fetchSpeakerUSB(ctx context.Context, client *http.Client, b BoxInfo) ([]usbStick, []LibraryUSBNotice) {
+// speakerLibrary is one speaker's /api/library/servers, read once per scan.
+type speakerLibrary struct {
+	Sticks  []usbStick
+	Notices []LibraryUSBNotice
+	// Registered holds the ids of the media servers added to this speaker
+	// ("Add to speakers" here, or on the phone page): exactly the servers its
+	// phone page lists.
+	Registered []string
+	// Answered is true when the speaker sent a list at all, even an empty one.
+	Answered bool
+}
+
+// mediaServerKey is the form two media server ids are compared in. The PC's
+// discovery reports a UDN as "uuid:...", the speakers keep it without the
+// prefix, and the case is not reliable either.
+func mediaServerKey(id string) string {
+	id = strings.TrimSpace(id)
+	if len(id) >= 5 && strings.EqualFold(id[:5], "uuid:") {
+		id = id[5:]
+	}
+	return strings.ToUpper(id)
+}
+
+// fetchSpeakerLibrary reads one speaker's library list and describes a served
+// stick. An older agent lists no stick entry, which simply yields no stick.
+func fetchSpeakerLibrary(ctx context.Context, client *http.Client, b BoxInfo) speakerLibrary {
+	var out speakerLibrary
 	cctx, cancel := context.WithTimeout(ctx, usbAskTimeout)
 	defer cancel()
 	url := fmt.Sprintf("http://%s:%d/api/library/servers", b.Host, b.Port)
 	req, err := http.NewRequestWithContext(cctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, nil
+		return out
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, nil
+		return out
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, nil
+		return out
 	}
 	var entries []usbAgentEntry
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&entries); err != nil {
-		return nil, nil
+		return out
 	}
-	var (
-		sticks  []usbStick
-		notices []LibraryUSBNotice
-	)
+	out.Answered = true
 	for _, e := range entries {
 		if e.Kind != "usb" {
+			if strings.TrimSpace(e.UDN) != "" {
+				out.Registered = append(out.Registered, e.UDN)
+			}
 			continue
 		}
 		speaker := usbSpeakerName(b, e.Speaker)
 		if e.Refusal != "" {
-			notices = append(notices, LibraryUSBNotice{Speaker: speaker, Code: e.Refusal})
+			out.Notices = append(out.Notices, LibraryUSBNotice{Speaker: speaker, Code: e.Refusal})
 			continue
 		}
 		if e.UDN == "" || e.Location == "" {
@@ -174,9 +207,9 @@ func fetchSpeakerUSB(ctx context.Context, client *http.Client, b BoxInfo) ([]usb
 		if err != nil || srv.UDN == "" {
 			continue
 		}
-		sticks = append(sticks, usbStick{Server: srv, Speaker: speaker, Label: strings.TrimSpace(e.Label)})
+		out.Sticks = append(out.Sticks, usbStick{Server: srv, Speaker: speaker, Label: strings.TrimSpace(e.Label)})
 	}
-	return sticks, notices
+	return out
 }
 
 // LibraryUSBNotices lists the sticks the last Library scan found in a speaker

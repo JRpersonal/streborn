@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "Pievienots {{n}} skaļruņiem. Saglabājas arī pēc restarta.",
   "library.onSpeakersPartly": "Pievienots {{ok}} skaļruņiem. Nesasniegti: {{failed}}.",
   "library.onSpeakersNoBoxes": "Tīklā nav atrasts neviens ST Reborn skaļrunis.",
+  "library.notOnSpeakers": "Vēl nav jūsu skaļruņos, tāpēc tālruņa lapā tas arī netiek rādīts.",
   "library.removeServerBtn": "Noņemt šo manuāli pievienoto serveri",
   "library.addServerError": "Šajā adresē multivides serveris netika atrasts",
   "library.addServerNoAnswer": "Šajā adresē nekas neatbild. Pārbaudi, vai multivides serveris ir ieslēgts un vai adrese un ports ir pareizi.",

@@ -361,6 +361,12 @@ type LibraryServer struct {
 	USBSpeaker string `json:"usbSpeaker,omitempty"`
 	// USBLabel is that stick's volume label, empty when it has none.
 	USBLabel string `json:"usbLabel,omitempty"`
+	// NotOnSpeakers is true when the speakers asked during this scan listed
+	// the server as added to none of them. Without "Add to speakers" a server
+	// never shows on the phone page or in the speaker's own menu, and owners
+	// browsing here did not notice the button (2026-12-10). False when no
+	// speaker answered, since then nothing is known.
+	NotOnSpeakers bool `json:"notOnSpeakers,omitempty"`
 }
 
 // libraryEntry is one server on its way to the frontend list: the
@@ -482,13 +488,15 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 		timeoutSec = 5
 	}
 	var (
-		wg      sync.WaitGroup
-		ssdp    []dlna.Server
-		ssdpErr error
-		known   []dlna.Server
-		local   []dlna.Server
-		sticks  []usbStick
-		notices []LibraryUSBNotice
+		wg         sync.WaitGroup
+		ssdp       []dlna.Server
+		ssdpErr    error
+		known      []dlna.Server
+		local      []dlna.Server
+		sticks     []usbStick
+		notices    []LibraryUSBNotice
+		onSpeakers map[string]bool
+		answered   int
 	)
 	wg.Add(4)
 	go func() {
@@ -503,10 +511,11 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 		defer wg.Done()
 		local = a.probeWellKnownLocalServers(a.appCtx())
 	}()
-	// The music sticks in the speakers: no SSDP, each agent lists its own.
+	// The music sticks in the speakers: no SSDP, each agent lists its own,
+	// next to the servers the user added to that speaker.
 	go func() {
 		defer wg.Done()
-		sticks, notices = a.speakerUSBSticks(a.appCtx())
+		sticks, notices, onSpeakers, answered = a.speakerLibraries(a.appCtx())
 	}()
 	wg.Wait()
 
@@ -570,6 +579,7 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 
 	out := make([]LibraryServer, 0, len(entries))
 	for _, e := range entries {
+		_, isStick := usbAt[e.Server.UDN]
 		out = append(out, LibraryServer{
 			UDN:          e.Server.UDN,
 			FriendlyName: e.Server.FriendlyName,
@@ -581,6 +591,8 @@ func (a *App) ListMediaServers(timeoutSec int) ([]LibraryServer, error) {
 			NotAnswering: e.NotAnswering,
 			USBSpeaker:   usbAt[e.Server.UDN].Speaker,
 			USBLabel:     usbAt[e.Server.UDN].Label,
+			NotOnSpeakers: !isStick && answered > 0 &&
+				!onSpeakers[mediaServerKey(e.Server.UDN)],
 		})
 	}
 	return out, nil

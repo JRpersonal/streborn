@@ -601,6 +601,17 @@ export function libraryServerLabel(srv) {
   return `${name}${model}${mark}`;
 }
 
+// libraryNotOnSpeakersNote is one muted line at "Add to speakers" for a server
+// the last scan found on none of the speakers it could ask (the backend reads
+// each speaker's list once per scan, notOnSpeakers). Three owners on 2026-12-10
+// browsed straight into a server's folders, never pressed the button, and the
+// server never showed on the phone page. '' for any other server, a speaker's
+// stick included, and for one whose state is unknown.
+export function libraryNotOnSpeakersNote(srv, cls) {
+  if (!srv || !srv.notOnSpeakers || srv.usbSpeaker) return '';
+  return `<p class="${cls}" id="libNotOnSpeakers">${escapeHtml(t('library.notOnSpeakers'))}</p>`;
+}
+
 // libraryPutServerOnSpeakers registers the selected media server as a music
 // source on every ST Reborn speaker, so it appears in the speaker's own menu
 // (and therefore in the Bose app too) whether or not this app is running.
@@ -648,6 +659,12 @@ export async function libraryPutServerOnSpeakers(btn, server) {
     }
   }
   btn.disabled = false;
+  // On at least one speaker now: the "not on your speakers yet" line goes.
+  if (ok > 0) {
+    srv.notOnSpeakers = false;
+    const note = $('libNotOnSpeakers');
+    if (note) note.remove();
+  }
   if (msg) {
     msg.innerHTML = failed.length
       ? `<span class="setup-warn">${escapeHtml(t('library.onSpeakersPartly', { ok, failed: failed.join(', ') }))}</span>`
@@ -1970,6 +1987,7 @@ function ui2ServerToolsHTML() {
           <button type="button" class="u-btn u-btn--secondary" id="libOnSpeakersBtn" aria-describedby="lib2OnSpeakersHint">${escapeHtml(t('library.onSpeakersBtn'))}</button>
           ${remove}
         </div>
+        ${libraryNotOnSpeakersNote(cur, 'lib2-hint')}
         <p class="lib2-hint" id="lib2OnSpeakersHint">${escapeHtml(t('library.onSpeakersHint'))}</p>
         <div class="library-onspeakers-msg lib2-msg" id="libOnSpeakersMsg" role="status"></div>
         ${libraryUMSNote(cur)}
@@ -2364,6 +2382,7 @@ function renderLibrary() {
         ${onSpeakersBtn}
         ${removeBtn}
       </div>
+      ${onSpeakersBtn ? libraryNotOnSpeakersNote(cur, 'library-not-on-speakers') : ''}
       ${notAnsweringNote}
       ${libraryUMSNote(cur)}
       <div class="library-onspeakers-msg" id="libOnSpeakersMsg"></div>`;

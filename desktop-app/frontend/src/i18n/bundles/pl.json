@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "Dodano na {{n}} głośnikach. Zostaje po restarcie.",
   "library.onSpeakersPartly": "Dodano na {{ok}} głośnikach. Nieosiągnięte: {{failed}}.",
   "library.onSpeakersNoBoxes": "Nie znaleziono głośnika ST Reborn w sieci.",
+  "library.notOnSpeakers": "Jeszcze nie ma go na Twoich głośnikach, więc strona na telefonie też go nie pokazuje.",
   "library.removeServerBtn": "Usuń ten ręcznie dodany serwer",
   "library.addServerError": "Nie znaleziono serwera multimediów pod tym adresem",
   "library.addServerNoAnswer": "Pod tym adresem nic nie odpowiada. Sprawdź, czy serwer multimediów jest włączony oraz czy adres i port są poprawne.",

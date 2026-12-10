@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "{{n}} hoparlöre eklendi. Yeniden başlatmadan sonra da kalır.",
   "library.onSpeakersPartly": "{{ok}} hoparlöre eklendi. Ulaşılamayan: {{failed}}.",
   "library.onSpeakersNoBoxes": "Ağda ST Reborn hoparlörü bulunamadı.",
+  "library.notOnSpeakers": "Henüz hoparlörlerinde değil, bu yüzden telefon sayfası da göstermiyor.",
   "library.removeServerBtn": "Elle eklenen bu sunucuyu kaldır",
   "library.addServerError": "Bu adreste medya sunucusu bulunamadı",
   "library.addServerNoAnswer": "Bu adreste hiçbir şey yanıt vermiyor. Medya sunucusunun açık olduğunu ve adres ile bağlantı noktasının doğru olduğunu kontrol et.",

@@ -305,6 +305,7 @@
   "library.onSpeakersDone": "Added to {{n}} speakers. It stays there after a restart.",
   "library.onSpeakersPartly": "Added to {{ok}} speakers. Not reached: {{failed}}.",
   "library.onSpeakersNoBoxes": "No ST Reborn speaker found on the network.",
+  "library.notOnSpeakers": "Not on your speakers yet, so the phone page does not show it either.",
   "library.removeServerBtn": "Remove this manually added server",
   "library.addServerError": "No media server found at this address",
   "library.addServerNoAnswer": "Nothing answers at this address. Check that the media server is switched on and that the address and port are right.",

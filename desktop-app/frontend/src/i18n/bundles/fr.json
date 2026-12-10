@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "Ajouté à {{n}} enceintes. Conservé après un redémarrage.",
   "library.onSpeakersPartly": "Ajouté à {{ok}} enceintes. Non joignables : {{failed}}.",
   "library.onSpeakersNoBoxes": "Aucune enceinte ST Reborn trouvée sur le réseau.",
+  "library.notOnSpeakers": "Pas encore sur tes enceintes, donc la page téléphone ne l'affiche pas non plus.",
   "library.removeServerBtn": "Supprimer ce serveur ajouté manuellement",
   "library.addServerError": "Aucun serveur multimédia trouvé à cette adresse",
   "library.addServerNoAnswer": "Rien ne répond à cette adresse. Vérifie que le serveur multimédia est allumé et que l’adresse et le port sont corrects.",

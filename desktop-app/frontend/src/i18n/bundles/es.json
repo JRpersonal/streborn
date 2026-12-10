@@ -292,6 +292,7 @@
   "library.onSpeakersDone": "Añadido a {{n}} altavoces. Se mantiene tras reiniciar.",
   "library.onSpeakersPartly": "Añadido a {{ok}} altavoces. No alcanzados: {{failed}}.",
   "library.onSpeakersNoBoxes": "No se encontró ningún altavoz ST Reborn en la red.",
+  "library.notOnSpeakers": "Aún no está en tus altavoces, así que la página del móvil tampoco lo muestra.",
   "library.removeServerBtn": "Quitar este servidor añadido manualmente",
   "library.addServerError": "No se encontró ningún servidor multimedia en esta dirección",
   "library.addServerNoAnswer": "Nada responde en esta dirección. Comprueba que el servidor multimedia está encendido y que la dirección y el puerto son correctos.",
