@@ -195,6 +195,7 @@ export namespace main {
 	    wiredAddrs?: string;
 	    wifiSignal?: string;
 	    wifiLink?: string;
+	    agentWifiSignal?: string;
 	    serialNumber: string;
 	    kind: string;
 	    portVerified: boolean;
@@ -248,6 +249,7 @@ export namespace main {
 	        this.wiredAddrs = source["wiredAddrs"];
 	        this.wifiSignal = source["wifiSignal"];
 	        this.wifiLink = source["wifiLink"];
+	        this.agentWifiSignal = source["agentWifiSignal"];
 	        this.serialNumber = source["serialNumber"];
 	        this.kind = source["kind"];
 	        this.portVerified = source["portVerified"];

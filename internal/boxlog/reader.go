@@ -113,6 +113,8 @@ type Reader struct {
 	// minuteHandler hears the firmware's once-a-minute Wi-Fi quality line
 	// (minute.go).
 	minuteHandler func(at time.Time)
+	// wifiQualityHandler hears the same line with its dBm read (minute.go).
+	wifiQualityHandler WiFiQualityHandler
 	// usbDiskHandler hears the kernel's USB disk lines (usbdisk.go).
 	usbDiskHandler USBDiskHandler
 	// sysCtlrBootHandler hears the system controller's boot lines

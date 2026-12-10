@@ -268,6 +268,14 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 		out["weakWifiDropoutSource"] = src
 		out["weakWifiDropoutAgeSec"] = strconv.FormatInt(int64(age.Seconds()), 10)
 	}
+	// The Wi-Fi signal class the app's speaker list should draw, from the
+	// firmware's readings taken while the speaker was idle (wifiquality.go):
+	// its own reading while it plays is garbage on a SoundTouch 10 (#1587).
+	// Emitted only once the agent has a reading; without it the app keeps the
+	// firmware's /networkInfo class.
+	if c := s.WifiSignalClass(); c != "" {
+		out["wifiSignal"] = c
+	}
 	// Speaker faults STR is certain of (speakerfaults.go), as stable codes the
 	// app and the phone page put into words: a Portable whose battery no
 	// longer answers stayed silent with nothing anywhere saying why

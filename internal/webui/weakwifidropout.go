@@ -39,6 +39,11 @@ package webui
 //
 // No timer, no polling: the reading is taken only when a dropout happens, at
 // most once per weakWifiCheckEvery, and a reconnect storm costs one read.
+//
+// The reading stays the live one, but a weak reading is vetted against the
+// speaker's idle readings first (trustDropoutSignal): a playing speaker's own
+// signal figure can be garbage (discussion #1587), and a speaker that reads
+// a good signal in standby is not blamed for one taken mid-playback.
 
 import (
 	"context"
@@ -171,7 +176,7 @@ func (s *Server) noteDropoutAt(source string, now time.Time, async bool) {
 	run := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), weakWifiReadTimeout)
 		defer cancel()
-		sig := s.readDropoutWifiSignal(ctx)
+		sig := s.trustDropoutSignal(s.readDropoutWifiSignal(ctx), source, now)
 		s.recordDropoutSignal(source, sig, now)
 	}
 	if async {
@@ -179,6 +184,29 @@ func (s *Server) noteDropoutAt(source string, now time.Time, async bool) {
 		return
 	}
 	run()
+}
+
+// trustDropoutSignal vets a weak reading taken at a dropout against the
+// speaker's idle readings (wifiquality.go). A dropout happens while the
+// speaker plays, and that is exactly when a SoundTouch 10's firmware reads its
+// own signal as -79 to -108 dBm next to the router (discussion #1587): a weak
+// reading then proves nothing when the same speaker read a good signal in
+// standby. It becomes "no reading", which leaves the marker as it was. A weak
+// reading on a speaker whose idle readings are weak too, or that has none,
+// stands as before.
+func (s *Server) trustDropoutSignal(sig, source string, at time.Time) string {
+	if !weakSignalClass(sig) {
+		return sig
+	}
+	base, ok := s.idleWifiBaseline(at)
+	if !ok || weakSignalClass(base) {
+		return sig
+	}
+	if s.logger != nil {
+		s.logger.Debug("playback dropout: weak signal reading not trusted, the speaker's idle readings say the signal is fine",
+			"source", source, "reading", sig, "idleClass", base)
+	}
+	return ""
 }
 
 // recordDropoutSignal stores what the reading for a dropout at `at` found.

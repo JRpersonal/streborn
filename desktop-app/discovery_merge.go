@@ -255,6 +255,11 @@ var boxFieldPolicy = []fieldPolicy{
 	// into a merge.
 	{"WifiSignal", keepBase, keepBase},
 	{"WifiLink", keepBase, keepBase},
+	// The agent's own verdict on the signal is a live reading like the other
+	// envelope warnings: only a live probe carries it, the cache never fills
+	// it. annotateWifiSignal keeps the last one per speaker for a while, so a
+	// cycle without a probe does not flip the symbol back to the firmware's.
+	{"AgentWifiSignal", keepBase, verifiedReading},
 	// BoxHealth: a fresh verdict wins; an empty one (stock sighting or an
 	// older agent) keeps the last known state so the pull-the-plug hint does
 	// not flicker between discovery cycles.
@@ -399,6 +404,7 @@ func degradeToSTRNotRunning(b BoxInfo) BoxInfo {
 	b.WeakWifiDropout = ""
 	b.WeakWifiDropoutAgeSec = 0
 	b.SpeakerFaults = ""
+	b.AgentWifiSignal = ""
 	b.STRSilent = false
 	b.STRNotRunning = true
 	return b

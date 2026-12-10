@@ -149,6 +149,10 @@ type presetWsHandler struct {
 	// serves it to the phone remote on /api/status (webui.NoteBoxMute,
 	// #1748). Must not block. nil-safe.
 	onBoxMute func(muted bool)
+	// onAudioPlaying hands the play-state edge on any source to the webui's
+	// Wi-Fi signal history (webui.NoteWifiAudioPlaying, #1587). Must not
+	// block. nil-safe.
+	onAudioPlaying func(playing bool)
 	// onVolumeKey hands a volume key a person pressed on the speaker or its
 	// remote, as the key trace decoded it, to the webui
 	// (webui.NoteBoxVolumeKey): in a permanent group the main speaker's volume

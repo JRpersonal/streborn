@@ -107,6 +107,9 @@ type Client struct {
 	// in STOP_STATE while its presets are re-registered, and that flip woke a
 	// whole permanent group at 3 in the morning (2026-09-06).
 	sourcePlaying bool
+	// audioPlaying is whether the last now-playing frame showed audio
+	// playing on any source (OnAudioPlaying). Guarded by mu.
+	audioPlaying bool
 
 	// unknownFrames counts the frame shapes STR does not handle, keyed by the
 	// element name, so the first of each shape can be logged in full and the

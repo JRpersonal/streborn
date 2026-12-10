@@ -186,6 +186,7 @@ func strBoxFromVersion(ctx context.Context, ip string, port int, body []byte) Bo
 			n, _ := strconv.Atoi(jsonStringField(s, "weakWifiDropoutAgeSec"))
 			return n
 		}(),
+		AgentWifiSignal:  jsonStringField(s, "wifiSignal"),
 		SpeakerFaults:    jsonStringField(s, "speakerFaults"),
 		WLANCredsMissing: jsonStringField(s, "wlanCreds") == "missing",
 		LANAddrs:         jsonStringField(s, "lanAddrs"),

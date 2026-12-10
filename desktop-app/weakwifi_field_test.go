@@ -32,3 +32,23 @@ func TestWeakWifiDropoutReachesTheBoxRecord(t *testing.T) {
 		t.Fatalf("a speaker whose agent is gone kept the marker: %q / %d", gone.WeakWifiDropout, gone.WeakWifiDropoutAgeSec)
 	}
 }
+
+// The agent's Wi-Fi class (#1587) reaches the box record; neither a cached
+// record nor a speaker whose agent is gone carries one.
+func TestAgentWifiSignalReachesTheBoxRecord(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	b := strBoxFromVersion(ctx, "192.0.2.1", 8888, []byte(`{"version":"v1.15.0","wifiSignal":"EXCELLENT_SIGNAL"}`))
+	if b.AgentWifiSignal != "EXCELLENT_SIGNAL" {
+		t.Fatalf("got %q, want EXCELLENT_SIGNAL", b.AgentWifiSignal)
+	}
+	if old := strBoxFromVersion(ctx, "192.0.2.1", 8888, []byte(`{"version":"v1.14.0"}`)); old.AgentWifiSignal != "" {
+		t.Fatalf("an older agent must leave it empty, got %q", old.AgentWifiSignal)
+	}
+	if record, _, _ := classifyKnownBox(b, BoxInfo{}, false, true); record.AgentWifiSignal != "" {
+		t.Fatalf("cached record kept the class: %q", record.AgentWifiSignal)
+	}
+	if gone := degradeToSTRNotRunning(b); gone.AgentWifiSignal != "" {
+		t.Fatalf("a speaker whose agent is gone kept the class: %q", gone.AgentWifiSignal)
+	}
+}
