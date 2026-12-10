@@ -752,6 +752,11 @@ func (a *agent) buildMarge() error {
 	// (usb0 on a Lifestyle 650), and what it asks the SoundTouch part and the
 	// internet for (#2091). Empty on a speaker without such a link.
 	webui.RegisterDebugSection("internal_link", internalLinkDebugSection)
+	// console_traffic (inside internal_link): on a speaker with a console
+	// behind it, record passively which names the console looks up and where
+	// it connects (#2091). Looks for the link three times after start, then
+	// does nothing on a speaker without one.
+	go runConsoleRecorder(ctx, logger.With("comp", "consoletraffic"))
 	// internet: the passive "can this speaker reach the internet" verdict
 	// (internal/internet) behind /api/agent/version's internet field, with
 	// the evidence: last success, last failure, its reason and source. Fed by

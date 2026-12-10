@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // internal_link: what talks to the SoundTouch part over a network that is
@@ -87,7 +88,11 @@ func (v netView) where(addr string) string {
 	if ip == nil || ip.To4() == nil {
 		return "unknown"
 	}
-	ip = ip.To4()
+	return v.whereIP(ip.To4())
+}
+
+// whereIP is where for an address that is already parsed.
+func (v netView) whereIP(ip net.IP) string {
 	if ip.IsUnspecified() {
 		return "any"
 	}
@@ -277,7 +282,7 @@ func addressHelpers() []string {
 func internalLinkDebugSection() any {
 	v := readNetView()
 	if len(v.links) == 0 {
-		return map[string]any{"links": []any{}}
+		return map[string]any{"links": []any{}, "console_traffic": consoleRec.snapshot(time.Now())}
 	}
 	run := func(name string, args ...string) string {
 		out, err := exec.Command(name, args...).CombinedOutput()
@@ -327,5 +332,8 @@ func internalLinkDebugSection() any {
 		"iptables_forward":         run("iptables", "-w", "-S", "FORWARD"),
 		"iptables_nat_postrouting": run("iptables", "-w", "-t", "nat", "-S", "POSTROUTING"),
 		"address_helpers":          addressHelpers(),
+		// console_traffic: the names the console looked up and the places
+		// it tried to reach, recorded passively on the link (consolesniff.go).
+		"console_traffic": consoleRec.snapshot(time.Now()),
 	}
 }

@@ -1,0 +1,954 @@
+package main
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"log/slog"
+	"net"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// console_traffic: what the screen side of a console looks up and connects to.
+//
+// A Lifestyle 650 console hangs on its "Loading" page (discussion #2091). Its
+// screen computer sits behind the SoundTouch part on a two-address USB network
+// (usb0): the SoundTouch part hands it an address and answers its name
+// lookups with dnsmasq, which reads /etc/hosts, where STR points the Bose
+// cloud names at 127.0.0.1. Which names the screen side asks for, and where it
+// then tries to connect, is invisible from the home network, because the
+// SoundTouch part masquerades it. The connection table (internal_link.flows)
+// turned out not to exist on that kernel.
+//
+// So the agent listens on that one link, passively, with a packet socket:
+// nothing is sent, no firewall rule, no dnsmasq setting and no interface flag
+// is changed. It keeps, per name and per destination, a counter and the last
+// outcome, logs each new one once, and hands the table to the diagnostic.
+//
+// Like internal_link it names every address by its side (module, console,
+// lan, internet, loopback), never by its number: the anonymiser folds them all
+// onto one placeholder, and "the answer was the console's own loopback" is the
+// fact this recorder exists to show.
+
+const (
+	// consoleMaxNames and consoleMaxDests bound the tables (256 entries in
+	// all). Beyond them new entries are counted, not kept.
+	consoleMaxNames = 128
+	consoleMaxDests = 128
+	// consoleMaxIPNames bounds the address-to-name memory that labels a
+	// connection with the name the console looked up before it.
+	consoleMaxIPNames = 256
+	// consoleNoAnswerAfter is how long a query or a connection attempt may
+	// stay unanswered before it counts as "no-answer". It is judged lazily,
+	// when the next packet arrives or a diagnostic is taken: no timer.
+	consoleNoAnswerAfter = 3 * time.Second
+	// consoleLogBurst and consoleLogRefill rate-limit the INFO lines: a burst
+	// of 40, then one line per 15 s.
+	consoleLogBurst  = 40
+	consoleLogRefill = 15 * time.Second
+	// consoleBusyBatch packets arriving faster than consoleBusyWindow, for
+	// consoleBusyStrikes batches in a row, switch the recorder off: the link
+	// carries bulk traffic and copying every packet would cost the weak CPU
+	// more than the diagnosis is worth.
+	consoleBusyBatch   = 512
+	consoleBusyWindow  = time.Second
+	consoleBusyStrikes = 10
+	// consoleMaxReadErrors in a row (no packet in between) end the recorder.
+	consoleMaxReadErrors = 50
+)
+
+// consoleNameRow is one name the console looked up, per record type.
+type consoleNameRow struct {
+	Name      string    `json:"name"`
+	Type      string    `json:"type"`
+	Queries   int       `json:"queries"`
+	Answers   int       `json:"answers"`
+	NoAnswer  int       `json:"noAnswer,omitempty"`
+	Answer    string    `json:"answer"`
+	FirstSeen time.Time `json:"firstSeen"`
+	LastSeen  time.Time `json:"lastSeen"`
+
+	seq          int
+	pending      bool
+	pendingSince time.Time
+	logged       string
+}
+
+// consoleDestRow is one destination (side, port, protocol) the console
+// started a conversation with.
+type consoleDestRow struct {
+	Proto       string    `json:"proto"`
+	To          string    `json:"to"`
+	Name        string    `json:"name,omitempty"`
+	Port        int       `json:"port"`
+	Attempts    int       `json:"attempts"`
+	Replies     int       `json:"replies"`
+	Resets      int       `json:"resets,omitempty"`
+	Unreachable int       `json:"unreachable,omitempty"`
+	NoAnswer    int       `json:"noAnswer,omitempty"`
+	Result      string    `json:"result"`
+	FirstSeen   time.Time `json:"firstSeen"`
+	LastSeen    time.Time `json:"lastSeen"`
+
+	seq          int
+	pending      bool
+	pendingSince time.Time
+	logged       string
+	broadcast    bool
+	ip           [4]byte
+}
+
+// consoleTrafficSnapshot is the console_traffic part of internal_link.
+type consoleTrafficSnapshot struct {
+	// State says whether the recorder runs, and why not if it does not.
+	State      string           `json:"state"`
+	Iface      string           `json:"iface,omitempty"`
+	Since      *time.Time       `json:"since,omitempty"`
+	LastPacket *time.Time       `json:"lastPacket,omitempty"`
+	Packets    uint64           `json:"packets"`
+	Dropped    uint64           `json:"droppedFull,omitempty"`
+	Names      []consoleNameRow `json:"names"`
+	Dests      []consoleDestRow `json:"destinations"`
+}
+
+type consoleDestKey struct {
+	proto uint8
+	ip    [4]byte
+	port  uint16
+}
+
+// consoleRecorder aggregates the packets seen on the console link.
+type consoleRecorder struct {
+	mu sync.Mutex
+
+	state string
+	iface string
+	since time.Time
+	last  time.Time
+
+	view                 netView
+	netw, mask, self, bc uint32
+	linkSet              bool
+
+	packets uint64
+	dropped uint64
+	seq     int
+	names   map[string]*consoleNameRow
+	dests   map[consoleDestKey]*consoleDestRow
+	ipNames map[[4]byte]string
+
+	lastSweep time.Time
+
+	logger     *slog.Logger
+	tokens     float64
+	refilledAt time.Time
+	suppressed int
+
+	busyMark    time.Time
+	busyCount   int
+	busyStrikes int
+}
+
+func newConsoleRecorder() *consoleRecorder {
+	return &consoleRecorder{
+		state:   "not started",
+		names:   map[string]*consoleNameRow{},
+		dests:   map[consoleDestKey]*consoleDestRow{},
+		ipNames: map[[4]byte]string{},
+		tokens:  consoleLogBurst,
+	}
+}
+
+// consoleRec is the agent's one recorder; internal_link reads it.
+var consoleRec = newConsoleRecorder()
+
+func ip4u(ip net.IP) uint32 {
+	if v4 := ip.To4(); v4 != nil {
+		return binary.BigEndian.Uint32(v4)
+	}
+	return 0
+}
+
+// start points the recorder at one link. view supplies the sides.
+func (r *consoleRecorder) start(view netView, link linkNet, logger *slog.Logger, now time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.view = view
+	r.iface = link.name
+	r.mask = binary.BigEndian.Uint32(net.IP(link.ipn.Mask).To4())
+	r.netw = ip4u(link.ipn.IP) & r.mask
+	r.self = ip4u(link.self)
+	r.bc = r.netw | ^r.mask
+	r.linkSet = true
+	r.logger = logger
+	r.since = now
+	r.refilledAt = now
+	r.state = "recording on " + link.name
+}
+
+func (r *consoleRecorder) setState(s string) {
+	r.mu.Lock()
+	r.state = s
+	r.mu.Unlock()
+}
+
+// isConsole reports whether a is the console's address on the link: inside
+// the link's network, and neither the module, the network nor the broadcast
+// address.
+func (r *consoleRecorder) isConsole(a uint32) bool {
+	return a&r.mask == r.netw && a != r.self && a != r.netw && a != r.bc
+}
+
+// side names an address the console talks to.
+func (r *consoleRecorder) side(ip [4]byte) string {
+	return r.view.whereIP(net.IP(ip[:]))
+}
+
+// answerSide names an address a name lookup returned. Loopback is the
+// console's OWN loopback here, which is what STR's hosts entries hand out.
+func (r *consoleRecorder) answerSide(ip [4]byte) string {
+	switch {
+	case ip[0] == 127:
+		return "loopback"
+	case ip == [4]byte{}:
+		return "zero"
+	}
+	s := r.side(ip)
+	if strings.HasPrefix(s, "console:") {
+		return "console"
+	}
+	return s
+}
+
+// observe takes one IPv4 packet seen on the link. It returns quickly for
+// everything that does not start or answer a conversation of the console.
+func (r *consoleRecorder) observe(pkt []byte, now time.Time) {
+	if len(pkt) < 20 || pkt[0]>>4 != 4 {
+		return
+	}
+	proto := pkt[9]
+	if proto != 6 && proto != 17 && proto != 1 {
+		return
+	}
+	if binary.BigEndian.Uint16(pkt[6:8])&0x1fff != 0 {
+		return // a later fragment carries no header
+	}
+	if total := int(binary.BigEndian.Uint16(pkt[2:4])); total >= 20 && total < len(pkt) {
+		pkt = pkt[:total] // drop link padding
+	}
+	ihl := int(pkt[0]&0x0f) * 4
+	if ihl < 20 || len(pkt) < ihl+8 {
+		return
+	}
+	src := binary.BigEndian.Uint32(pkt[12:16])
+	dst := binary.BigEndian.Uint32(pkt[16:20])
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.linkSet {
+		return
+	}
+	r.packets++
+	r.last = now
+	from, to := r.isConsole(src), r.isConsole(dst)
+	if !from && !to {
+		return
+	}
+	r.sweepIfDue(now)
+	var srcIP, dstIP [4]byte
+	copy(srcIP[:], pkt[12:16])
+	copy(dstIP[:], pkt[16:20])
+	l4 := pkt[ihl:]
+	switch proto {
+	case 17:
+		sport := binary.BigEndian.Uint16(l4[0:2])
+		dport := binary.BigEndian.Uint16(l4[2:4])
+		payload := l4[8:]
+		switch {
+		case from && dport == 53:
+			if m, ok := parseDNS(payload); ok && !m.response {
+				r.dnsQuery(m, now)
+			}
+		case to && sport == 53:
+			if m, ok := parseDNS(payload); ok && m.response {
+				r.dnsAnswer(m, now)
+			}
+		case from && dport <= sport:
+			// The console starts a conversation from a port at or above
+			// the one it talks to; the reverse is a reply to the module.
+			r.attempt(consoleDestKey{17, dstIP, dport}, dst == r.bc || dstIP[0] >= 224, now)
+		case to:
+			r.reply(consoleDestKey{17, srcIP, sport}, "reply", now)
+		}
+	case 6:
+		if len(l4) < 20 {
+			return
+		}
+		sport := binary.BigEndian.Uint16(l4[0:2])
+		dport := binary.BigEndian.Uint16(l4[2:4])
+		flags := l4[13]
+		const syn, rst, ack = 0x02, 0x04, 0x10
+		off := int(l4[12]>>4) * 4
+		var payload []byte
+		if off >= 20 && off <= len(l4) {
+			payload = l4[off:]
+		}
+		if from {
+			if flags&syn != 0 && flags&ack == 0 {
+				r.attempt(consoleDestKey{6, dstIP, dport}, false, now)
+			}
+			if dport == 53 {
+				if m, ok := parseDNSTCP(payload); ok && !m.response {
+					r.dnsQuery(m, now)
+				}
+			}
+			return
+		}
+		switch {
+		case flags&syn != 0 && flags&ack != 0:
+			r.reply(consoleDestKey{6, srcIP, sport}, "syn-ack", now)
+		case flags&rst != 0:
+			r.reply(consoleDestKey{6, srcIP, sport}, "rst", now)
+		}
+		if sport == 53 {
+			if m, ok := parseDNSTCP(payload); ok && m.response {
+				r.dnsAnswer(m, now)
+			}
+		}
+	case 1:
+		// Destination unreachable (3) or time exceeded (11) for something the
+		// console sent: the quoted header names the destination it tried.
+		if !to || (l4[0] != 3 && l4[0] != 11) {
+			return
+		}
+		inner := l4[8:]
+		if len(inner) < 20 || inner[0]>>4 != 4 {
+			return
+		}
+		iihl := int(inner[0]&0x0f) * 4
+		if iihl < 20 || len(inner) < iihl+4 {
+			return
+		}
+		var ip [4]byte
+		copy(ip[:], inner[16:20])
+		dport := binary.BigEndian.Uint16(inner[iihl+2 : iihl+4])
+		r.reply(consoleDestKey{inner[9], ip, dport}, "unreachable", now)
+	}
+}
+
+func (r *consoleRecorder) dnsQuery(m dnsMsg, now time.Time) {
+	key := m.qname + "/" + m.qtype
+	row := r.names[key]
+	if row == nil {
+		if len(r.names) >= consoleMaxNames {
+			r.dropped++
+			return
+		}
+		r.seq++
+		row = &consoleNameRow{Name: r.nameLabel(m), Type: m.qtype, FirstSeen: now, seq: r.seq}
+		r.names[key] = row
+	}
+	row.Queries++
+	row.LastSeen = now
+	if !row.pending {
+		row.pending, row.pendingSince = true, now
+	}
+}
+
+func (r *consoleRecorder) dnsAnswer(m dnsMsg, now time.Time) {
+	key := m.qname + "/" + m.qtype
+	row := r.names[key]
+	if row == nil {
+		if len(r.names) >= consoleMaxNames {
+			r.dropped++
+			return
+		}
+		r.seq++
+		row = &consoleNameRow{Name: r.nameLabel(m), Type: m.qtype, FirstSeen: now, seq: r.seq}
+		r.names[key] = row
+	}
+	row.Answers++
+	row.LastSeen = now
+	row.pending = false
+	row.Name = r.nameLabel(m)
+	row.Answer = r.summariseAnswer(m)
+	for _, a := range m.a {
+		if _, ok := r.ipNames[a]; ok || len(r.ipNames) < consoleMaxIPNames {
+			r.ipNames[a] = row.Name
+		}
+	}
+	r.logName(row, now)
+}
+
+// nameLabel is the name as the table shows it. A reverse lookup is shown by
+// the side of the address it asks about, and a name that resolves into the
+// home network is not shown at all: both would carry the household's own
+// addresses or machine names.
+func (r *consoleRecorder) nameLabel(m dnsMsg) string {
+	if ip, ok := reverseName(m.qname); ok {
+		return "reverse lookup of " + r.answerSide(ip)
+	}
+	if strings.HasSuffix(m.qname, ".in-addr.arpa") {
+		return "reverse lookup"
+	}
+	for _, a := range m.a {
+		if r.answerSide(a) == "lan" {
+			return "(a home-network name)"
+		}
+	}
+	if !strings.Contains(m.qname, ".") && m.qname != "" {
+		return "(a single-label name)"
+	}
+	if len(m.qname) > 100 {
+		return m.qname[:100] + "..."
+	}
+	return m.qname
+}
+
+func (r *consoleRecorder) summariseAnswer(m dnsMsg) string {
+	if m.rcode != 0 {
+		return rcodeName(m.rcode)
+	}
+	sides := map[string]bool{}
+	for _, a := range m.a {
+		sides[r.answerSide(a)] = true
+	}
+	var parts []string
+	if len(sides) > 0 {
+		list := make([]string, 0, len(sides))
+		for s := range sides {
+			list = append(list, s)
+		}
+		sort.Strings(list)
+		parts = append(parts, "A:"+strings.Join(list, "+"))
+	}
+	if m.aaaa > 0 {
+		parts = append(parts, "AAAA")
+	}
+	if m.cname > 0 {
+		parts = append(parts, "CNAME")
+	}
+	if m.other > 0 {
+		parts = append(parts, "other")
+	}
+	if len(parts) == 0 {
+		return "empty"
+	}
+	return strings.Join(parts, " ")
+}
+
+func (r *consoleRecorder) attempt(k consoleDestKey, broadcast bool, now time.Time) {
+	row := r.dests[k]
+	if row == nil {
+		if len(r.dests) >= consoleMaxDests {
+			r.dropped++
+			return
+		}
+		r.seq++
+		proto := "tcp"
+		if k.proto == 17 {
+			proto = "udp"
+		}
+		row = &consoleDestRow{Proto: proto, To: r.side(k.ip), Port: int(k.port), FirstSeen: now, seq: r.seq, broadcast: broadcast, ip: k.ip}
+		switch {
+		case broadcast:
+			row.To = "broadcast"
+		case strings.HasPrefix(row.To, "console:"):
+			row.To = "console"
+		}
+		r.dests[k] = row
+	}
+	if row.Name == "" {
+		row.Name = r.ipNames[k.ip]
+	}
+	row.Attempts++
+	row.LastSeen = now
+	if broadcast {
+		row.Result = "sent"
+		r.logDest(row, now)
+		return
+	}
+	if !row.pending {
+		row.pending, row.pendingSince = true, now
+	}
+}
+
+// reply records what came back from a destination. A reset or an
+// unreachable only counts against an attempt still waiting, so the RST that
+// ends a finished connection does not turn a working destination red.
+func (r *consoleRecorder) reply(k consoleDestKey, outcome string, now time.Time) {
+	row := r.dests[k]
+	if row == nil {
+		return
+	}
+	switch outcome {
+	case "rst", "unreachable":
+		if !row.pending {
+			return
+		}
+		if outcome == "rst" {
+			row.Resets++
+		} else {
+			row.Unreachable++
+		}
+	default:
+		row.Replies++
+	}
+	row.pending = false
+	row.Result = outcome
+	row.LastSeen = now
+	r.logDest(row, now)
+}
+
+func (r *consoleRecorder) sweepIfDue(now time.Time) {
+	if now.Sub(r.lastSweep) < time.Second {
+		return
+	}
+	r.sweep(now)
+}
+
+// sweep turns what waited longer than consoleNoAnswerAfter into "no-answer".
+func (r *consoleRecorder) sweep(now time.Time) {
+	r.lastSweep = now
+	for _, row := range r.names {
+		if row.pending && now.Sub(row.pendingSince) >= consoleNoAnswerAfter {
+			row.pending = false
+			row.NoAnswer++
+			if row.Answer == "" {
+				row.Answer = "no-answer"
+			}
+			r.logName(row, now)
+		}
+	}
+	for _, row := range r.dests {
+		if row.pending && now.Sub(row.pendingSince) >= consoleNoAnswerAfter {
+			row.pending = false
+			row.NoAnswer++
+			row.Result = "no-answer"
+			r.logDest(row, now)
+		}
+	}
+}
+
+// allowLog spends one token of the INFO budget.
+func (r *consoleRecorder) allowLog(now time.Time) bool {
+	if el := now.Sub(r.refilledAt); el > 0 {
+		r.tokens += float64(el) / float64(consoleLogRefill)
+		if r.tokens > consoleLogBurst {
+			r.tokens = consoleLogBurst
+		}
+		r.refilledAt = now
+	}
+	if r.tokens < 1 {
+		r.suppressed++
+		return false
+	}
+	r.tokens--
+	return true
+}
+
+func (r *consoleRecorder) logArgs(args ...any) []any {
+	if r.suppressed > 0 {
+		args = append(args, "suppressed", r.suppressed)
+		r.suppressed = 0
+	}
+	return args
+}
+
+// logName logs a name the first time it gets an outcome, and again only
+// when that outcome changes.
+func (r *consoleRecorder) logName(row *consoleNameRow, now time.Time) {
+	if row.Answer == row.logged || r.logger == nil {
+		return
+	}
+	if !r.allowLog(now) {
+		return
+	}
+	row.logged = row.Answer
+	r.logger.Info("console asked", r.logArgs("name", row.Name, "type", row.Type, "answer", row.Answer, "queries", row.Queries)...)
+}
+
+func (r *consoleRecorder) logDest(row *consoleDestRow, now time.Time) {
+	if row.Result == row.logged || r.logger == nil {
+		return
+	}
+	if !r.allowLog(now) {
+		return
+	}
+	row.logged = row.Result
+	name := row.Name
+	if name == "" {
+		name = "-"
+	}
+	r.logger.Info("console connects", r.logArgs("proto", row.Proto, "dst", row.To, "name", name, "port", row.Port, "result", row.Result, "attempts", row.Attempts)...)
+}
+
+// busy is called once per packet with the packet's time and reports whether
+// the link has carried more than consoleBusyBatch packets per
+// consoleBusyWindow for consoleBusyStrikes batches in a row.
+func (r *consoleRecorder) busy(now time.Time) bool {
+	r.busyCount++
+	if r.busyCount < consoleBusyBatch {
+		return false
+	}
+	r.busyCount = 0
+	if !r.busyMark.IsZero() && now.Sub(r.busyMark) < consoleBusyWindow {
+		r.busyStrikes++
+	} else {
+		r.busyStrikes = 0
+	}
+	r.busyMark = now
+	return r.busyStrikes >= consoleBusyStrikes
+}
+
+func (r *consoleRecorder) snapshot(now time.Time) consoleTrafficSnapshot {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.linkSet {
+		r.sweep(now)
+	}
+	s := consoleTrafficSnapshot{
+		State:   r.state,
+		Iface:   r.iface,
+		Packets: r.packets,
+		Dropped: r.dropped,
+		Names:   make([]consoleNameRow, 0, len(r.names)),
+		Dests:   make([]consoleDestRow, 0, len(r.dests)),
+	}
+	if !r.since.IsZero() {
+		t := r.since
+		s.Since = &t
+	}
+	if !r.last.IsZero() {
+		t := r.last
+		s.LastPacket = &t
+	}
+	for _, row := range r.names {
+		s.Names = append(s.Names, *row)
+	}
+	for _, row := range r.dests {
+		c := *row
+		if c.Name == "" {
+			c.Name = r.ipNames[row.ip]
+		}
+		s.Dests = append(s.Dests, c)
+	}
+	sort.Slice(s.Names, func(i, j int) bool { return s.Names[i].seq < s.Names[j].seq })
+	sort.Slice(s.Dests, func(i, j int) bool { return s.Dests[i].seq < s.Dests[j].seq })
+	return s
+}
+
+// packetSource delivers the IPv4 packets seen on one interface.
+type packetSource interface {
+	Read(buf []byte) (int, error)
+	Close() error
+}
+
+// errCaptureUnsupported is what openLinkCapture returns off Linux.
+var errCaptureUnsupported = errors.New("packet capture needs Linux")
+
+// run reads packets until the source fails, ctx ends, or the link turns out
+// too busy to watch cheaply.
+func (r *consoleRecorder) run(ctx context.Context, src packetSource, now func() time.Time) string {
+	buf := make([]byte, 2048)
+	errs := 0
+	for {
+		n, err := src.Read(buf)
+		if err != nil {
+			if ctx.Err() != nil {
+				return "stopped: agent shutting down"
+			}
+			if errors.Is(err, os.ErrClosed) {
+				return "stopped: capture closed"
+			}
+			errs++
+			if errs >= consoleMaxReadErrors {
+				return "stopped: " + strconv.Itoa(errs) + " read errors in a row, last " + err.Error()
+			}
+			continue
+		}
+		errs = 0
+		t := now()
+		r.observe(buf[:n], t)
+		if r.busy(t) {
+			return "stopped: the link carries more than " + strconv.Itoa(consoleBusyBatch) + " packets per second, recording switched itself off"
+		}
+	}
+}
+
+// consoleLinkFrom picks the internal link a console sits on: one whose name
+// dnsmasq serves (-i usb0, --interface=usb0), or a usb link with a neighbour
+// in the ARP table. Empty when there is none.
+func consoleLinkFrom(v netView, helpers []string, arp string) (linkNet, bool) {
+	for _, l := range v.links {
+		for _, h := range helpers {
+			f := strings.Fields(h)
+			for i, tok := range f {
+				if tok == "--interface="+l.name || tok == "-i"+l.name ||
+					(tok == "-i" || tok == "--interface") && i+1 < len(f) && f[i+1] == l.name {
+					return l, true
+				}
+			}
+		}
+	}
+	for _, l := range v.links {
+		if !strings.HasPrefix(l.name, "usb") {
+			continue
+		}
+		for _, line := range strings.Split(arp, "\n") {
+			if f := strings.Fields(line); len(f) >= 6 && f[5] == l.name && f[2] != "0x0" {
+				return l, true
+			}
+		}
+	}
+	return linkNet{}, false
+}
+
+// consoleRecheck are the one-shot moments after agent start at which the
+// recorder looks for a console link. A console's screen side may come up
+// after the agent; after the last check the recorder gives up for this run.
+var consoleRecheck = []time.Duration{20 * time.Second, 2 * time.Minute, 8 * time.Minute}
+
+// runConsoleRecorder finds the console link and records on it until the
+// agent stops. On a speaker without a console it looks three times and then
+// does nothing more.
+func runConsoleRecorder(ctx context.Context, logger *slog.Logger) {
+	r := consoleRec
+	for _, wait := range consoleRecheck {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		v := readNetView()
+		if len(v.links) == 0 {
+			r.setState("waiting: no internal link")
+			continue
+		}
+		arp, _ := os.ReadFile("/proc/net/arp")
+		link, ok := consoleLinkFrom(v, addressHelpers(), string(arp))
+		if !ok {
+			r.setState("waiting: internal link without a console")
+			continue
+		}
+		src, err := openLinkCapture(link.name)
+		if err != nil {
+			r.setState("unavailable: " + err.Error())
+			logger.Info("console traffic recorder unavailable", "iface", link.name, "err", err)
+			return
+		}
+		r.start(v, link, logger, time.Now())
+		logger.Info("console traffic recorder started", "iface", link.name)
+		go func() {
+			<-ctx.Done()
+			_ = src.Close()
+		}()
+		why := r.run(ctx, src, time.Now)
+		_ = src.Close()
+		r.setState(why)
+		logger.Info("console traffic recorder ended", "iface", link.name, "why", why)
+		return
+	}
+	r.setState("off: no console link on this speaker")
+}
+
+// dnsMsg is the part of a DNS message the recorder keeps.
+type dnsMsg struct {
+	response bool
+	rcode    int
+	qname    string
+	qtype    string
+	a        [][4]byte
+	aaaa     int
+	cname    int
+	other    int
+}
+
+// parseDNSTCP parses a DNS message carried over TCP (two-byte length first),
+// only when the whole message sits in this one segment.
+func parseDNSTCP(b []byte) (dnsMsg, bool) {
+	if len(b) < 2 {
+		return dnsMsg{}, false
+	}
+	n := int(binary.BigEndian.Uint16(b))
+	if n == 0 || len(b) < 2+n {
+		return dnsMsg{}, false
+	}
+	return parseDNS(b[2 : 2+n])
+}
+
+// parseDNS reads the first question and the answer records of a DNS
+// message. It never panics on short or hostile input.
+func parseDNS(b []byte) (dnsMsg, bool) {
+	var m dnsMsg
+	if len(b) < 12 {
+		return m, false
+	}
+	flags := binary.BigEndian.Uint16(b[2:4])
+	m.response = flags&0x8000 != 0
+	if op := (flags >> 11) & 0x0f; op != 0 {
+		return m, false // not a standard query
+	}
+	m.rcode = int(flags & 0x0f)
+	qd := int(binary.BigEndian.Uint16(b[4:6]))
+	an := int(binary.BigEndian.Uint16(b[6:8]))
+	if qd < 1 {
+		return m, false
+	}
+	name, off, ok := dnsName(b, 12)
+	if !ok || off+4 > len(b) {
+		return m, false
+	}
+	m.qname = name
+	m.qtype = dnsTypeName(binary.BigEndian.Uint16(b[off : off+2]))
+	off += 4
+	for i := 1; i < qd; i++ {
+		if _, off, ok = dnsName(b, off); !ok || off+4 > len(b) {
+			return m, true
+		}
+		off += 4
+	}
+	if !m.response {
+		return m, true
+	}
+	for i := 0; i < an && i < 32; i++ {
+		_, next, ok := dnsName(b, off)
+		if !ok || next+10 > len(b) {
+			break
+		}
+		typ := binary.BigEndian.Uint16(b[next : next+2])
+		rdlen := int(binary.BigEndian.Uint16(b[next+8 : next+10]))
+		rd := next + 10
+		if rd+rdlen > len(b) {
+			break
+		}
+		switch {
+		case typ == 1 && rdlen == 4:
+			var ip [4]byte
+			copy(ip[:], b[rd:rd+4])
+			m.a = append(m.a, ip)
+		case typ == 28:
+			m.aaaa++
+		case typ == 5:
+			m.cname++
+		default:
+			m.other++
+		}
+		off = rd + rdlen
+	}
+	return m, true
+}
+
+// dnsName decodes a (possibly compressed) name at off. It returns the name in
+// lower case without the trailing dot, and the offset just past the name as
+// it is written at off.
+func dnsName(b []byte, off int) (string, int, bool) {
+	var sb strings.Builder
+	end := -1
+	for jumps := 0; jumps < 16; {
+		if off >= len(b) {
+			return "", 0, false
+		}
+		l := int(b[off])
+		switch {
+		case l == 0:
+			if end < 0 {
+				end = off + 1
+			}
+			return sb.String(), end, true
+		case l&0xc0 == 0xc0:
+			if off+1 >= len(b) {
+				return "", 0, false
+			}
+			if end < 0 {
+				end = off + 2
+			}
+			off = int(binary.BigEndian.Uint16(b[off:off+2]) & 0x3fff)
+			jumps++
+		case l&0xc0 != 0:
+			return "", 0, false
+		default:
+			if off+1+l > len(b) || sb.Len()+l+1 > 255 {
+				return "", 0, false
+			}
+			if sb.Len() > 0 {
+				sb.WriteByte('.')
+			}
+			sb.WriteString(strings.ToLower(string(b[off+1 : off+1+l])))
+			off += 1 + l
+		}
+	}
+	return "", 0, false
+}
+
+func dnsTypeName(t uint16) string {
+	switch t {
+	case 1:
+		return "A"
+	case 2:
+		return "NS"
+	case 5:
+		return "CNAME"
+	case 6:
+		return "SOA"
+	case 12:
+		return "PTR"
+	case 15:
+		return "MX"
+	case 16:
+		return "TXT"
+	case 28:
+		return "AAAA"
+	case 33:
+		return "SRV"
+	case 64:
+		return "SVCB"
+	case 65:
+		return "HTTPS"
+	case 255:
+		return "ANY"
+	}
+	return "TYPE" + strconv.Itoa(int(t))
+}
+
+func rcodeName(c int) string {
+	switch c {
+	case 1:
+		return "FORMERR"
+	case 2:
+		return "SERVFAIL"
+	case 3:
+		return "NXDOMAIN"
+	case 4:
+		return "NOTIMP"
+	case 5:
+		return "REFUSED"
+	}
+	return "RCODE" + strconv.Itoa(c)
+}
+
+// reverseName reads "d.c.b.a.in-addr.arpa" back into a.b.c.d.
+func reverseName(name string) ([4]byte, bool) {
+	var ip [4]byte
+	rest, ok := strings.CutSuffix(name, ".in-addr.arpa")
+	if !ok {
+		return ip, false
+	}
+	parts := strings.Split(rest, ".")
+	if len(parts) != 4 {
+		return ip, false
+	}
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 || n > 255 {
+			return ip, false
+		}
+		ip[3-i] = byte(n)
+	}
+	return ip, true
+}
