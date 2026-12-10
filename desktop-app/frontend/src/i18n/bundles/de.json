@@ -2289,6 +2289,7 @@
   "spotify.blocked.titleLogin": "Auf diesem Lautsprecher abgemeldet:",
   "spotify.blocked.otherAccount": "Ein weiteres Konto",
   "spotify.blocked.loginOld": "Eine ältere Anmeldung, von Spotify abgelehnt",
+  "spotify.blocked.premiumLapsed": "Ein abgelaufenes Premium-Abo zeigt sich genauso, dann braucht das Konto wieder Premium.",
   "spotify.qualityTitle": "Streaming-Qualität",
   "spotify.qualityDesc": "Gilt je Lautsprecher. Automatisch streamt mit Spotify Premium in 320 kbps, sonst in 160 kbps. Eine Änderung während der Wiedergabe wird übernommen, sobald die Box stoppt.",
   "spotify.qualityNoBoxes": "Keine STR-Lautsprecher gefunden.",

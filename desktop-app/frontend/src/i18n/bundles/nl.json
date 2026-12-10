@@ -2289,6 +2289,7 @@
   "spotify.blocked.titleLogin": "Afgemeld op deze speaker:",
   "spotify.blocked.otherAccount": "Een ander account",
   "spotify.blocked.loginOld": "Een oudere aanmelding, door Spotify geweigerd",
+  "spotify.blocked.premiumLapsed": "Een verlopen Premium-abonnement ziet er ook zo uit, en dan heeft het account weer Premium nodig.",
   "spotify.qualityTitle": "Streamingkwaliteit",
   "spotify.qualityDesc": "Per speaker in te stellen. Automatisch streamt met Spotify Premium op 320 kbps, anders op 160 kbps. Een wijziging tijdens het afspelen wordt toegepast zodra de speaker stopt.",
   "spotify.qualityNoBoxes": "Geen STR-speakers gevonden.",

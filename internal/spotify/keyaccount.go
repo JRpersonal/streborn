@@ -75,6 +75,9 @@ const (
 	keyAcctRefused = "refused" // Spotify refused its audio keys (refused.json)
 	keyAcctFree    = "free"    // plan free
 	keyAcctOpen    = "open"    // plan open (Spotify's other free tier)
+	// keyAcctPremium is not a reason an account cannot play: blockedAccounts
+	// marks a refused account with it, because that plan may have run out.
+	keyAcctPremium = "premium"
 )
 
 // keyAccountChoice is the answer for one key.

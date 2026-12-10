@@ -2289,6 +2289,7 @@
   "spotify.blocked.titleLogin": "Disconnesso su questo altoparlante:",
   "spotify.blocked.otherAccount": "Un altro account",
   "spotify.blocked.loginOld": "Un accesso precedente, rifiutato da Spotify",
+  "spotify.blocked.premiumLapsed": "Anche un abbonamento Premium scaduto appare così, e allora l'account ha di nuovo bisogno di Premium.",
   "spotify.qualityTitle": "Qualità dello streaming",
   "spotify.qualityDesc": "Si imposta per altoparlante. In automatico lo streaming è a 320 kbps con Spotify Premium e a 160 kbps negli altri casi. Una modifica fatta durante la riproduzione viene applicata non appena l'altoparlante smette di riprodurre.",
   "spotify.qualityNoBoxes": "Nessun altoparlante STR trovato.",

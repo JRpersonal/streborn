@@ -162,6 +162,10 @@ export function refusalPanelHTML(ref, t) {
 //            speaker's (STR) entry in the Spotify app with that account
 //            logs it in again.
 //
+// A refused account whose stored plan reads Premium (premium) also gets the
+// sentence that a Premium that ran out looks the same: the speaker reads an
+// account's plan only while that account is logged in on it (#2318).
+//
 // An older agent sends no list: nothing is drawn, as before.
 
 // blockedAccountIds are the ids of the accounts a /spotify/info reply lists
@@ -196,6 +200,7 @@ export function blockedAccountsFromReply(np, names, presets) {
     if (!id || !kind || seen.has(id)) continue;
     seen.add(id);
     const entry = { name: spotifyAccountName(id, known), kind, free: kind === 'refused' && !!b.free, current: !!current && id === current };
+    if (kind === 'refused' && !entry.free && b.premium) entry.premium = true;
     if (Array.isArray(presets)) entry.keys = accountKeys(presets, id, current);
     out.push(entry);
   }
@@ -301,6 +306,8 @@ export function blockedHelpHTML(list, t, covered = null) {
   if (list.some((b) => b.kind === 'login')) html += `<p class="spotify-blocked-step">${escapeHtml(t('spotify.blocked.loginStep'))}</p>`;
   if (list.some((b) => b.kind === 'refused' && !b.free) && !(covered && !covered.free)) html += refusalBodyHTML({ free: false }, t);
   if (list.some((b) => b.kind === 'refused' && b.free) && !(covered && covered.free)) html += refusalBodyHTML({ free: true }, t);
+  // Said for the listed accounts even when the notice above covers the why.
+  if (list.some((b) => b.kind === 'refused' && !b.free && b.premium)) html += `<p class="spotify-blocked-step">${escapeHtml(t('spotify.blocked.premiumLapsed'))}</p>`;
   return html;
 }
 

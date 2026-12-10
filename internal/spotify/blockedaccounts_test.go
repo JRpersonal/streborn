@@ -29,7 +29,7 @@ func TestBlockedAccountsListsEveryBlockedAccount(t *testing.T) {
 				refused: []string{keyOwner},
 				plans:   map[string]string{keyOwner: "premium"},
 			},
-			want: []BlockedAccount{{Account: keyOwner, Kind: blockedRefused}},
+			want: []BlockedAccount{{Account: keyOwner, Kind: blockedRefused, Premium: true}},
 		},
 		{
 			name: "the logged-in account and another, in id order, the free one marked",
@@ -41,6 +41,21 @@ func TestBlockedAccountsListsEveryBlockedAccount(t *testing.T) {
 			want: []BlockedAccount{
 				{Account: loggedIn, Kind: blockedRefused},
 				{Account: thirdAcct, Kind: blockedRefused, Free: true},
+			},
+		},
+		{
+			// The plan is read only while an account is logged in, so a
+			// Premium that ran out since still reads Premium: the apps say
+			// a lapsed Premium looks the same (#2318).
+			name: "a refused account whose stored plan is Premium is marked so, a fresh free plan wins",
+			world: keyAcctWorld{
+				active: loggedIn, fresh: "free", copies: []string{loggedIn, keyOwner},
+				refused: []string{keyOwner, loggedIn},
+				plans:   map[string]string{keyOwner: "premium", loggedIn: "premium"},
+			},
+			want: []BlockedAccount{
+				{Account: keyOwner, Kind: blockedRefused, Premium: true},
+				{Account: loggedIn, Kind: blockedRefused, Free: true},
 			},
 		},
 		{

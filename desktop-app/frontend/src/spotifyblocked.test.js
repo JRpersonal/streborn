@@ -152,6 +152,24 @@ describe('the list and its help', () => {
     expect(html).toContain('spotify.blocked.loginStep');
   });
 
+  it('says once that a lapsed Premium looks the same, for a refused account whose plan reads Premium (#2318)', () => {
+    const premium = { name: 'Dora', kind: 'refused', free: false, premium: true, current: false };
+    const html = blockedHelpHTML([premium, { ...premium, name: 'Finn' }], t);
+    expect(html.split('spotify.blocked.premiumLapsed').length).toBe(2);
+    expect(blockedHelpHTML(list, t)).not.toContain('spotify.blocked.premiumLapsed');
+    // Also when the notice about the logged-in account covers the why.
+    const covered = refusalFromReply({ accountRefused: true, product: 'premium' });
+    expect(blockedHelpHTML([premium], t, covered)).toContain('spotify.blocked.premiumLapsed');
+    const got = blockedAccountsFromReply({ blockedAccounts: [
+      { account: ANNA, kind: 'refused', premium: true },
+      { account: BEN, kind: 'refused', free: true, premium: true },
+    ] }, { [ANNA]: 'Anna', [BEN]: 'Ben' });
+    expect(got).toEqual([
+      { name: 'Anna', kind: 'refused', free: false, premium: true, current: false },
+      { name: 'Ben', kind: 'refused', free: true, current: false },
+    ]);
+  });
+
   it('does not repeat what the notice about the logged-in account already says', () => {
     const covered = refusalFromReply({ accountRefused: true, product: 'premium' });
     const html = blockedHelpHTML([list[1]], t, covered);
