@@ -3,7 +3,7 @@
 
 import { GetQueue, Next, Pause, Prev, readBoxBalance, Resume, SeekTrack, SpotifyPlayMode, Stop, TrackPosition } from '../../api.js';
 import { buttonRepeatMode, mergePlayModeAnswer, playModeUnsupported, spotifyPlayModesShown } from '../../spotifyplaymode.js';
-import { loneRepeatMode, loneRepeatShown } from '../../playmodeinuse.js';
+import { loneRepeatShown, shownRepeat } from '../../playmodeinuse.js';
 import { balanceSourceBox, inStereoPair, stereoPairsOf } from '../../groups.js';
 import { t } from '../../i18n/index.js';
 import { nowKeyTag, nowKeyTitle } from '../../presetrows.js';
@@ -224,7 +224,7 @@ export function renderQueueControls() {
   if (shuffleBtn && !lone) shuffleBtn.classList.toggle('active', spotify ? !!pm.shuffle : !!q.shuffle);
   const repeatBtn = $('queueRepeatBtn');
   if (repeatBtn) {
-    const mode = spotify ? buttonRepeatMode(pm.repeat) : lone ? loneRepeatMode(q.repeat) : (q.repeat || 'off');
+    const mode = spotify ? buttonRepeatMode(pm.repeat) : shownRepeat(q.repeat, lone);
     repeatBtn.classList.toggle('active', mode !== 'off');
     // "Repeat one" gets a small superscript 1 so the two repeat modes are
     // distinguishable at a glance.
@@ -370,14 +370,15 @@ export function renderNowPlayingBar() {
     if (libMeta) displayName = name ? `${name} · ${libMeta}` : libMeta;
   }
   // The Library marks the row of the track that plays (#1874); it follows
-  // this line, which is redrawn on every change of what plays.
+  // this line, which is redrawn on every change of what plays. Its shuffle
+  // and repeat buttons take the same lone-track verdict as More (#2376).
   deps.libraryNowPlaying(playingLibraryURLs({
     queue: state.queue,
     location: loc,
     decodedLocation: decodeProxyUrl(loc),
     playState: ps,
     optimistic,
-  }));
+  }), { loneTrack: loneRepeatOn() });
   // The per-station "artist and title are the wrong way round" switch, only
   // while a proxied station plays a two-part title (titleswap.js).
   const swapRow = $('titleSwapRow');
