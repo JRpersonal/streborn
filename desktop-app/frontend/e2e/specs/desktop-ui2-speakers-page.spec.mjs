@@ -205,8 +205,23 @@ test.describe('UI 2.0 one speaker page', () => {
         bindings: {
           SpeakerRestartPlan: { value: { mode: 'agent', battery: false, fallback: false } },
           RemoveConflictingMod: { value: JSON.stringify({ removed: ['/mnt/nv/opencloudtouch'] }) },
+          GetAirplayOpt: { value: { supported: true, enabled: true } },
+          SetAirplayOpt: { value: { ok: true, enabled: false, rebooting: false, unplug: true, battery: true } },
         },
       }),
+    });
+
+    test('13. the AirPlay optimization saves without a restart question and says how to restart a Portable', async ({ app, mock }) => {
+      const { page } = app;
+      await openSpeaker(page, LR.host, LR.friendlyName);
+      await tab(page, 'sound').click();
+      await mock.resetCalls();
+      await page.locator('#airplayOptOff').click();
+      await mock.expectCalled('SetAirplayOpt', { pred: onHost(LR.host) });
+      await expect(page.locator('#warnModal')).toBeHidden();
+      await expect(page.locator('#toast')).toContainText('applies the setting only after a restart');
+      await expect(page.locator('#toast')).toContainText('hold AUX for about ten seconds');
+      expect(await mock.count('RebootBox')).toBe(0);
     });
 
     test('12. the rival-tool cleanup asks no restart and says to unplug the speaker', async ({ app, mock }) => {

@@ -36,8 +36,10 @@ import {
   ClipboardSetText,
   GetAirplayOpt,
   SetAirplayOpt,
+  SpeakerRestartPlan,
 } from '../../api.js';
-import { deps, withButtonPending, confirmFor, reportError, reportDone, wireSettingToggle } from './shared.js';
+import { deps, withButtonPending, confirmFor, reportError, reportDone, wireSettingToggle, settingsBoxLabel } from './shared.js';
+import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from '../../restartspeaker.js';
 import { displayPreviewName } from './displaypreview.js';
 import previewBoth from '../../assets/images/display/preview-both.png';
 import previewBothClock from '../../assets/images/display/preview-both-clock.png';
@@ -618,6 +620,11 @@ export function wireSoundSections(ctx) {
   // at boot, same as the Bose app), so confirm first.
   // Same active-highlight pattern as the clock toggle: the lit button
   // is the state, no separate status line. null = unknown (neither lit).
+  //
+  // Where the restart plan says ST Reborn alone (a software reboot can leave
+  // the speaker dark for hours, restartspeaker.js), the agent only saves the
+  // value and answers "unplug": no restart question, and the toast says the
+  // setting waits for a restart and how the owner makes it.
   wireSettingToggle({
     sectionId: 'airplayOptSection', onId: 'airplayOptOn', offId: 'airplayOptOff',
     get: () => GetAirplayOpt(box.host, box.port),
@@ -625,12 +632,18 @@ export function wireSoundSections(ctx) {
       show: !!(r && r.supported),
       enabled: r && r.enabled === true ? true : (r && r.enabled === false ? false : null),
     }),
-    confirm: () => confirmFor(box, 
-      t('settingsView.airplayOptConfirmTitle'),
-      t('settingsView.airplayOptConfirmBody'),
-    ),
+    confirm: async () => {
+      if (unplugNeeded(await restartPlanFor(box, { plan: SpeakerRestartPlan }))) return true;
+      return confirmFor(box, 
+        t('settingsView.airplayOptConfirmTitle'),
+        t('settingsView.airplayOptConfirmBody'),
+      );
+    },
     set: (enabled) => SetAirplayOpt(box.host, box.port, enabled),
-    afterSet: () => { setTimeout(deps.discoverBoxes, 60000); },
+    afterSet: (r) => { if (!(r && r.unplug)) setTimeout(deps.discoverBoxes, 60000); },
+    doneText: (r) => (r && r.unplug
+      ? { text: unplugText(t, { battery: !!r.battery }, settingsBoxLabel(box), 'settingsView.airplayOptUnplugPending'), ms: UNPLUG_HINT_MS }
+      : null),
     toastKey: 'settingsView.airplayOptSavedToast',
   });
 }

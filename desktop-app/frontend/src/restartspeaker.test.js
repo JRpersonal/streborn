@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   restartPlanFor, restartConfirmBody, restartSpeaker, restartDoneText, restartAgentOnly,
-  unplugNeeded, unplugText, restartPlansFor, UNPLUG_HINT_MS,
+  unplugNeeded, unplugText, restartPlansFor, splitByRestart, UNPLUG_HINT_MS,
 } from './restartspeaker.js';
 import { srcOf, srcContaining } from './test/source.js';
 
@@ -161,8 +161,57 @@ describe('flows that end in a restart, on a speaker that must not reboot by soft
     }
     const cloud = srcOf('runCloudRestore');
     expect(cloud).toContain('restartPlansFor(boxes, { plan: SpeakerRestartPlan })');
-    expect(cloud).toContain('cloudRestoreUnplugNote(boxes, plans)');
+    expect(cloud).toContain('cloudRestoreConfirmBody(boxes, plans)');
     expect(cloud).toContain('r.unplugNeeded');
     expect(cloud).toContain("'speaker.cloudRestoreUnplugPending'");
+  });
+});
+
+// Follow-up (2026-12-10): the AirPlay optimization switch takes the same rule,
+// and the cloud-restore confirmation says "this restarts" only of the
+// speakers that really restart.
+describe('the AirPlay switch and the cloud-restore confirmation', () => {
+  it('sorts speakers into the ones that restart and the ones the owner restarts', () => {
+    const a = { host: 'a' }; const b = { host: 'b' }; const c = { host: 'c' };
+    expect(splitByRestart([a, b, c], [{ mode: 'agent' }, { mode: 'speaker' }, null]))
+      .toEqual({ restarting: [b, c], held: [a] });
+    expect(splitByRestart([a, b], [{ mode: 'agent' }, { mode: 'agent', battery: true }]))
+      .toEqual({ restarting: [], held: [a, b] });
+  });
+
+  it('names in "this restarts" only the speakers that restart, and leaves it out when none does', () => {
+    const body = srcOf('cloudRestoreConfirmBody');
+    expect(body).toContain('splitByRestart(boxes, plans)');
+    expect(body).toMatch(/restarting\.length\s*\?[^:]*'speaker\.cloudRestoreBody', \{ name: names\(restarting\), n: restarting\.length \}/);
+    expect(body).toContain("'speaker.cloudRestoreUnplugNote', { name: names(held), n: held.length }");
+    const undo = srcOf('undoForeign');
+    const ask = undo.slice(undo.indexOf('(unplugNeeded(plan)'), undo.indexOf("'speaker.cloudRestoreAppWarning'"));
+    expect(ask.indexOf('cloudRestoreUnplugNote')).toBeLessThan(ask.indexOf('cloudRestoreBody'));
+    expect(ask).toMatch(/\?\s*`<p>\$\{escapeHtml\(t\('speaker\.cloudRestoreUnplugNote'[\s\S]*:\s*`<p>\$\{escapeHtml\(t\('speaker\.cloudRestoreBody'/);
+  });
+
+  it('the AirPlay switch asks no restart question and says how to finish where the speaker must not reboot', () => {
+    const src = srcContaining("sectionId: 'airplayOptSection'");
+    const airplay = src.slice(src.indexOf("sectionId: 'airplayOptSection'"));
+    expect(airplay).toContain('if (unplugNeeded(await restartPlanFor(box, { plan: SpeakerRestartPlan }))) return true;');
+    expect(airplay).toContain("unplugText(t, { battery: !!r.battery }, settingsBoxLabel(box), 'settingsView.airplayOptUnplugPending')");
+    expect(airplay).toContain('ms: UNPLUG_HINT_MS');
+    expect(airplay).toContain('if (!(r && r.unplug)) setTimeout(deps.discoverBoxes, 60000)');
+  });
+
+  it('has the AirPlay words in every bundle, and the help no longer promises a restart', () => {
+    const dir = join(here, 'i18n', 'bundles');
+    const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+    expect(files.length).toBe(14);
+    const en = JSON.parse(readFileSync(join(dir, 'en.json'), 'utf8'));
+    expect(en['settingsView.airplayOptHelp']).toContain('takes effect after the speaker restarts');
+    for (const f of files) {
+      const b = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      for (const k of ['settingsView.airplayOptUnplugPending', 'settingsView.airplayOptHelp']) {
+        expect(b[k], `${f}: ${k}`).toBeTruthy();
+        expect(b[k], `${f}: ${k} uses a dash`).not.toMatch(/[–—]| - /);
+      }
+      if (f !== 'en.json') expect(b['settingsView.airplayOptHelp'], f).not.toBe(en['settingsView.airplayOptHelp']);
+    }
   });
 });

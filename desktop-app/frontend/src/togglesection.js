@@ -37,6 +37,9 @@
 //                    that follow the state
 //   afterSet         optional (answer, enabled) => void after a successful
 //                    write, before the toast
+//   doneText         optional (answer, enabled) => { text, ms } or null: what
+//                    the toast says for this answer instead of toastKey (a
+//                    write whose effect waits for the owner to act)
 //   onGetError       optional state to paint when the read throws; left out,
 //                    the read failure hides the section
 // deps: { $, t, showToast, showError }
@@ -47,7 +50,7 @@ export function wireToggleSection(opts, deps) {
   const { $, t, showToast, showError } = deps;
   const {
     sectionId, onId, offId, get, set, stateFn, toastKey,
-    onLabelKey, offLabelKey, confirm, onLoaded, onPaint, afterSet, onGetError,
+    onLabelKey, offLabelKey, confirm, onLoaded, onPaint, afterSet, onGetError, doneText,
   } = opts;
   const section = $(sectionId);
   const onBtn = $(onId);
@@ -90,7 +93,9 @@ export function wireToggleSection(opts, deps) {
     try {
       const r = await set(enabled);
       if (afterSet) afterSet(r, enabled);
-      showToast(t(typeof toastKey === 'function' ? toastKey(enabled) : toastKey));
+      const done = doneText ? doneText(r, enabled) : null;
+      if (done && done.text) showToast(done.text, done.ms);
+      else showToast(t(typeof toastKey === 'function' ? toastKey(enabled) : toastKey));
     } catch (e) {
       paint(before);
       showError(e);
