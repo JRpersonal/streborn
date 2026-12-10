@@ -153,13 +153,13 @@ test.describe('UI 2.0 setup check: firmware', () => {
   });
 
   test.describe('on 15.x, the update fails', () => {
-    test.use({ scenario: fwScenario(SETUP_CHECK.routeA, { FlashBoseFirmware: { error: 'the speaker does not answer', delayMs: 100 } }) });
+    test.use({ scenario: fwScenario(SETUP_CHECK.routeA, { FlashBoseFirmware: { error: 'FW_ERR:unreachable: the speaker does not answer', delayMs: 100 } }) });
 
     test('4. shows the error in the step and offers to try again', async ({ app }) => {
       const step = await mount(app.page);
       await step.locator('[data-check="flash"]').click();
       await app.page.locator('#warnConfirm').click();
-      await expect(step.locator('.u-check-progress')).toHaveText(en('fwGuide.autoFailed', { error: 'the speaker does not answer' }));
+      await expect(step.locator('.u-check-progress')).toHaveText(en('fwGuide.autoFailed', { error: en('fwGuide.err.unreachable') }));
       await expect(step.locator('[data-check="flash"]')).toHaveText(en('ui2.setup.check.retry', { name: NAME }));
       await expect(step.locator('[data-check="flash"]')).toBeEnabled();
       await expect(step).toHaveAttribute('data-phase', 'failed');

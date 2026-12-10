@@ -89,9 +89,9 @@ describe('a refused firmware flash', () => {
     expect(out).not.toContain(BOX_BUSY_TOKEN);
   });
 
-  it('keeps the failure line for a flash that really failed', () => {
-    expect(fwFlashStatus({ phase: 'error', error: 'the speaker does not answer' }))
-      .toBe(en['fwGuide.autoFailed'].replace('{{error}}', 'the speaker does not answer'));
+  it('keeps the failure line for a flash that really failed, with the translated reason', () => {
+    expect(fwFlashStatus({ phase: 'error', error: 'FW_ERR:unreachable: the speaker does not answer: dial tcp' }))
+      .toBe(en['fwGuide.autoFailed'].replace('{{error}}', en['fwGuide.err.unreachable']));
   });
 
   it('hands the flash error to the status line with a name for the sentence', () => {

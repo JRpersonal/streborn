@@ -40,7 +40,7 @@ import { isPandoraFav, pandoraRowFromFav } from '../../pandorafav.js';
 import { openPandoraPick, playPandoraRow } from './pandora.js';
 import { putStationOnKey, showSlotPicker } from './picker.js';
 import { openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
-import { dropIndex, gapShift, gapTop, isReorderKey, keyHoldsStation, reorderTarget, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
+import { dropIndex, gapShift, keyHoldsStation, reorderKeyAction, reorderTarget, revealScroll, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
 import { isKeyEditGesture, keyEditorSlot, openKeyEditor, syncKeyEditor } from './ui2keyedit.js';
 import { KEY_ACTIONS_BOX, KEY_ACTIONS_MENU, TRANSFER_BTN, UI2_RADIO_TRANSFER_ITEM, radioTransferItemHTML } from './keysmenu.js';
 import './ui2radio.css';
@@ -415,6 +415,9 @@ function keyStatusLine(tile, box, slot) {
   const st = box ? keyStatus.get(keyStatusId(box.host, slot)) : null;
   line.className = `ui2-key-status${st && st.kind ? ` is-${st.kind}` : ''}`;
   line.textContent = (st && st.text) || '';
+  // The line stops after four lines (ui2radio.css); the whole of a longer
+  // one is its tooltip.
+  if (st && st.text) line.title = st.text; else line.removeAttribute('title');
 }
 
 // keyReport is the report hook a key action takes in the preview: report(text,
@@ -516,11 +519,17 @@ export function renderUi2Stations(res, list, hintHtml) {
   // of one has nothing to reorder.
   const favTab = state.searchLastMode === 'favorites' && list.length > 1;
   if (!favTab) selectedKey = '';
+  // A repaint leaves the page where it was: WebKit (the macOS app) threw the
+  // pane back to its top when the rows under the eye were replaced
+  // (discussion #2278). Elsewhere this changes nothing.
+  const box = scrollBoxOf(res);
+  const kept = box ? box.scrollTop : 0;
   res.innerHTML = `${hintHtml}<ul class="ui2-st-list">${list.map((s, i) => {
     const key = stationKey(s);
     return stationRowHTML(s, i, { speaker, fav: isFav(s), open: open.has(key), status: status.get(key) || null, move: favTab, selected: !!selectedKey && key === selectedKey });
   }).join('')}</ul>`;
   res.querySelectorAll('.ui2-st').forEach((li) => rowFix(li, status.get(li.dataset.key) || null));
+  if (box && box.scrollTop !== kept) box.scrollTop = kept;
 }
 
 // uniqueStations drops every later row of a station already in the list
@@ -637,7 +646,7 @@ function rowBodyClick(res, e) {
   const sel = window.getSelection ? window.getSelection() : null;
   if (sel && !sel.isCollapsed && String(sel).trim()) return;
   // The handle taking the keyboard selects its row (wireReorder, focusin).
-  grip.focus({ preventScroll: true });
+  focusQuiet(grip);
   selectRow(res, li);
 }
 
@@ -721,8 +730,6 @@ function wireReorder(res) {
     d.li.classList.remove('is-dragging');
     d.items.forEach((el) => { el.style.transform = ''; });
     res.classList.remove('is-reordering');
-    d.list.style.removeProperty('--ui2-slot-top');
-    d.list.style.removeProperty('--ui2-slot-h');
     delete d.list.dataset.dropAt;
     try { d.grip.releasePointerCapture(d.id); } catch { /* already released */ }
     if (move) moveFavRow(d.from, d.to, tops);
@@ -750,12 +757,14 @@ function wireReorder(res) {
   res.addEventListener('keydown', (e) => {
     const grip = gripOf(e);
     if (!grip) return;
-    if (e.key === 'Escape') {
-      if (drag) { e.preventDefault(); endDrag(false); } else if (selectedKey) { e.preventDefault(); selectRow(res, null); }
-      return;
-    }
-    if (!isReorderKey(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const act = reorderKeyAction(e, !!drag, !!selectedKey);
+    if (!act) return;
+    // The key is the list's: the page under it must not scroll as well
+    // (WebKit scrolled the whole pane on an arrow, discussion #2278).
     e.preventDefault();
+    e.stopPropagation();
+    if (act === 'drop') { endDrag(false); return; }
+    if (act === 'deselect') { selectRow(res, null); return; }
     if (drag) endDrag(false);
     const i = parseInt(grip.dataset.i, 10);
     // -1 (Up on the first, Down on the last): the row stays and says where
@@ -773,18 +782,16 @@ function wireReorder(res) {
     // No text selection and no scroll while the row is carried; the handle
     // keeps the keyboard, so the arrows go on from where the drag left it.
     e.preventDefault();
-    grip.focus();
+    focusQuiet(grip);
     try { grip.setPointerCapture(e.pointerId); } catch { /* a synthetic event */ }
     // The rows' middles and the carried row's height, taken once against the
     // list's top: the rows that slide aside must not move the targets, and
     // the page may scroll under a long drag.
     const top = list.getBoundingClientRect().top;
     const rects = items.map((el) => el.getBoundingClientRect());
-    const tops = rects.map((r) => r.top - top);
-    const bottoms = rects.map((r) => r.bottom - top);
     const mids = rects.map((r, i) => (i === from ? null : r.top - top + r.height / 2));
     const h = rects[from].height;
-    drag = { grip, li, list, items, tops, bottoms, mids, h, top, from, to: from, startY: e.clientY, id: e.pointerId, live: false };
+    drag = { grip, li, list, items, mids, h, top, from, to: from, startY: e.clientY, id: e.pointerId, live: false };
   });
   res.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -816,11 +823,11 @@ function wireReorder(res) {
   res.addEventListener('lostpointercapture', (e) => { if (drag && e.pointerId === drag.id) endDrag(false); });
 }
 
-// showSlot outlines the gap a carried row will land in (ui2radio.css), and
-// names its place on the list (data-drop-at) for the tests.
+// showSlot names the place a carried row will land on the list
+// (data-drop-at, for the tests). The gap the other rows open is the only
+// picture of it: no outline (discussion #2278, the dashed frame read as a
+// rendering fault in the macOS app).
 function showSlot(d) {
-  d.list.style.setProperty('--ui2-slot-top', `${gapTop(d.tops, d.bottoms, d.from, d.to, d.h)}px`);
-  d.list.style.setProperty('--ui2-slot-h', `${d.h}px`);
   d.list.dataset.dropAt = String(d.to);
 }
 
@@ -830,23 +837,69 @@ function showSlot(d) {
 // default where they are now), keeps the row selected and the keyboard on its
 // handle, and says where it went. A row that cannot go further (to -1) stays
 // and says where it is.
+//
+// The page stays where it was (discussion #2278): the repaint replaces the
+// handle that had the keyboard, and WebKit (the macOS app) moved the whole
+// pane when the new handle took it. So the scroll position is kept by hand,
+// the handle takes the keyboard without scrolling, and the list then scrolls
+// only as far as it must to show the moved row whole.
 function moveFavRow(from, to, tops) {
   const s = rows[from];
   if (!s) return;
   const res = $('searchResults');
   const name = s.name || t('search.unnamed');
   const before = tops || rowTops(res);
+  const box = scrollBoxOf(res);
+  const kept = box ? box.scrollTop : 0;
   selectedKey = stationKey(s);
   const next = to >= 0 && to < rows.length && to !== from ? moveFavoriteTo(rows, from, to) : null;
   if (next) {
     state.searchResults = next;
     renderSearchResults();
-    slideRows(res, before);
   }
   const at = rows.findIndex((r) => stationKey(r) === stationKey(s));
   const grip = document.querySelector(`#searchResults .ui2-st-grip[data-i="${at}"]`);
-  if (grip) grip.focus();
+  if (grip) focusQuiet(grip);
+  if (box && box.scrollTop !== kept) box.scrollTop = kept;
+  // Shown whole before the rows glide: they start from where the eye saw
+  // them, after this scroll.
+  const li = grip ? grip.closest('.ui2-st') : null;
+  if (box && li) revealIn(box, li);
+  if (next) slideRows(res, before);
   announce(t('ui2.radio.reorderMoved', { name, n: at + 1, total: rows.length }));
+}
+
+// focusQuiet gives el the keyboard without scrolling anything. A webview
+// that ignores preventScroll (WebKit before Safari 15) would scroll it into
+// view, so every scroll box around el gets its position back.
+function focusQuiet(el) {
+  const kept = [];
+  for (let p = el.parentElement; p; p = p.parentElement) kept.push([p, p.scrollTop]);
+  const doc = document.scrollingElement;
+  const docTop = doc ? doc.scrollTop : 0;
+  try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+  kept.forEach(([p, top]) => { if (p.scrollTop !== top) p.scrollTop = top; });
+  if (doc && doc.scrollTop !== docTop) doc.scrollTop = docTop;
+}
+
+// scrollBoxOf is the box that scrolls el (in the new layout the main pane,
+// #ui2Main), or the page itself.
+function scrollBoxOf(el) {
+  for (let p = el ? el.parentElement : null; p; p = p.parentElement) {
+    const y = getComputedStyle(p).overflowY;
+    if ((y === 'auto' || y === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement || null;
+}
+
+// revealIn scrolls box only as far as it takes to show li whole, with a
+// little room at the edge it was going past (revealScroll).
+function revealIn(box, li) {
+  const isPage = box === document.scrollingElement;
+  const r = isPage ? { top: 0, bottom: window.innerHeight } : box.getBoundingClientRect();
+  const view = { top: Math.max(r.top, 0), bottom: Math.min(r.bottom, window.innerHeight) };
+  const dy = revealScroll(li.getBoundingClientRect(), view, 8);
+  if (dy) box.scrollTop += dy;
 }
 
 // announce says a reorder's outcome in the polite live region under the list.

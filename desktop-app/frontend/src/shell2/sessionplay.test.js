@@ -2,7 +2,7 @@
 // what it acts on, what it says, and when a press counts as done.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { rowTransport, rowTransportLabel, transportVerdict, TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS } from './sessionplay.js';
+import { playActionOf, rowTransport, rowTransportLabel, transportVerdict, TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS } from './sessionplay.js';
 import { sidebarHTML, sidebarModel } from './speakers.js';
 import { stereoPairsOf } from '../groups.js';
 import { setLocale } from '../i18n/index.js';
@@ -82,9 +82,10 @@ describe('which sidebar rows get Play/Pause', () => {
   it('reads the speaker you control from the status poll, not the slower every-speaker poll', () => {
     const cur = model({ currentBox: I1, boxPlaying: { ...PLAYING, II1: false }, boxPaused: {}, nowPlayState: 'PAUSE_STATE', nowSource: 'UPNP' });
     expect(byHost(cur, I1).transport).toBe('play');
-    // Paused in standby is asleep: nothing to resume from the row.
+    // Paused in standby is asleep: Play switches it on first, as the
+    // player's Play does there (#2433), whatever the slower poll still says.
     const asleep = model({ currentBox: I1, boxPlaying: { ...PLAYING, II1: false }, boxPaused: { II1: true }, nowPlayState: 'PAUSE_STATE', nowSource: 'STANDBY' });
-    expect(byHost(asleep, I1).transport).toBeUndefined();
+    expect(byHost(asleep, I1)).toMatchObject({ transport: 'play', transportWake: true });
   });
 
   it('leaves the speaker you control alone: the model still marks the same row current', () => {
@@ -93,8 +94,82 @@ describe('which sidebar rows get Play/Pause', () => {
   });
 
   it('rowTransport is safe on missing input', () => {
-    expect(rowTransport(null)).toEqual({ kind: '', group: false });
-    expect(rowTransport({ host: 'x', hosts: ['x'], playing: true }, {})).toEqual({ kind: '', group: false });
+    expect(rowTransport(null)).toEqual({ kind: '', group: false, wake: false });
+    expect(rowTransport({ host: 'x', hosts: ['x'], playing: true }, {})).toEqual({ kind: '', group: false, wake: false });
+    expect(playActionOf(null)).toBe('');
+  });
+});
+
+// Discussion #2433: one slot, Pause while the row plays, Play otherwise. On a
+// speaker in standby that Play is the player's own Play there
+// (playbutton.js 'wake'): the power button's "on", which brings back what it
+// played last.
+describe('Play on a speaker in standby, stopped, or with nothing loaded', () => {
+  const idle = { ...PLAYING, II1: false };
+  const liOf = (m, b) => sidebarHTML(m).split('<li ').find((s) => s.includes(`data-host="${b.host}"`));
+
+  it('a speaker in standby offers Play that switches it on, in the place of Pause', () => {
+    const m = model({ boxPlaying: idle, boxPlayAction: { II1: 'wake' } });
+    const r = byHost(m, I1);
+    expect(r).toMatchObject({ transport: 'play', transportWake: true, transportGroup: false });
+    expect(rowTransportLabel(r)).toBe('Switch on Office and continue where it stopped');
+    const li = liOf(m, I1);
+    // One button, the same slot and glyph as Pause and Play.
+    expect(li.match(/ui2-spk-tp"/g)).toHaveLength(1);
+    expect(li).toMatch(/ui2-spk-tp" data-tp="play" data-wake="1" data-host="192\.0\.2\.26"/);
+  });
+
+  it('once it plays, the same slot is Pause again', () => {
+    const m = model({ boxPlayAction: { II1: 'pause' } });
+    const r = byHost(m, I1);
+    expect(r.transport).toBe('pause');
+    expect(r.transportWake).toBeUndefined();
+    expect(liOf(m, I1)).not.toMatch(/data-wake/);
+  });
+
+  it('a stopped speaker on a real source offers Play that resumes, as the player does', () => {
+    const r = byHost(model({ boxPlaying: idle, boxPlayAction: { II1: 'resume' } }), I1);
+    expect(r).toMatchObject({ transport: 'play' });
+    expect(r.transportWake).toBeUndefined();
+    expect(rowTransportLabel(r)).toBe('Play Office');
+  });
+
+  it('a paused speaker stays a resume', () => {
+    const r = byHost(model({ boxPlaying: idle, boxPaused: { II1: true }, boxPlayAction: { II1: 'resume' } }), I1);
+    expect(r).toMatchObject({ transport: 'play' });
+    expect(r.transportWake).toBeUndefined();
+  });
+
+  it('offers nothing before the speaker answered once', () => {
+    expect(byHost(model({ boxPlaying: idle }), I1).transport).toBeUndefined();
+    expect(byHost(model({ boxPlaying: idle, boxPlayAction: { II1: 'bogus' } }), I1).transport).toBeUndefined();
+  });
+
+  it('reads the speaker you control from the status poll', () => {
+    const asleep = model({ currentBox: I1, boxPlaying: idle, boxPlayAction: { II1: 'resume' }, nowPlayState: '', nowSource: 'STANDBY' });
+    expect(byHost(asleep, I1)).toMatchObject({ transport: 'play', transportWake: true });
+    const stopped = model({ currentBox: I1, boxPlaying: idle, boxPlayAction: { II1: 'wake' }, nowPlayState: 'STOP_STATE', nowSource: 'INTERNET_RADIO' });
+    expect(byHost(stopped, I1).transport).toBe('play');
+    expect(byHost(stopped, I1).transportWake).toBeUndefined();
+  });
+
+  it('never on a follower, an offline or a Bose original row; a group wakes through its master', () => {
+    const all = { MMM: 'wake', FFF: 'wake', OOO: 'wake', SSS: 'wake' };
+    const m = model({ boxPlaying: { ...PLAYING, MMM: false, FFF: false }, boxPlayAction: all });
+    expect(byHost(m, F).transport).toBeUndefined();
+    for (const b of [O, S]) expect(byHost(m, b).transport, b.friendlyName).toBeUndefined();
+    expect(byHost(m, M)).toMatchObject({ transport: 'play', transportWake: true });
+  });
+
+  it('says it switches the speaker on while the press waits, and counts as done once it plays', () => {
+    const m = model({ boxPlaying: idle, boxPlayAction: { II1: 'wake' }, transportPending: new Map([[I1.host, 'wake']]) });
+    const r = byHost(m, I1);
+    expect(r.transportPending).toBe('wake');
+    expect(rowTransportLabel(r)).toBe('Switching on Office...');
+    const now = 1_000_000;
+    const w = { want: 'wake', at: now, sent: true, sentAt: now + 300 };
+    expect(transportVerdict(w, { host: 'h', kind: 'str', transport: 'pause' }, now + 900)).toBe('confirmed');
+    expect(transportVerdict(w, { host: 'h', kind: 'str', transport: 'play' }, now + 900)).toBe('wait');
   });
 });
 
