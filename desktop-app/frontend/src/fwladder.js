@@ -11,8 +11,16 @@
 // stick. The last step is Bose's own file, through the normal guide's one-click
 // update (fwguide.js).
 //
+// The order of the ways (maintainer, 2026-12-10): Bose's SoundTouch app
+// first (screen A says so before the steps), then each step over the network
+// through the speaker's own update page (screen N, FlashFirmwareStep), and
+// only when that page does not answer or refuses the file, the USB stick for
+// that step (screens B and C). The network steps are not tried on a real
+// speaker yet, and screens A and N say so.
+//
 // Screens, as in the design:
 //   A  the plan: "Your speaker needs an update in N steps", the warning, Start
+//   N  send one step over the network; the stick folded below it
 //   B  prepare the USB stick for one step
 //   C  install it on the speaker, then "Done, check again"
 //   D  the last step: the normal guide (one click over the network), with the
@@ -38,6 +46,8 @@
 // the backend calls passed in.
 import { t } from './i18n/index.js';
 import { escapeHtml, neverReadsStick } from './utils.js';
+import { boseAppHtml, fwErrorCode, fwErrorText } from './fwcommon.js';
+import { busyRefusalText } from './update/shared.js';
 
 export const LADDER_MODELS = ['soundtouch 20', 'soundtouch 30', 'soundtouch portable'];
 // SM2_LADDER_MODELS have a checked ladder on the newer (sm2) hardware, and
@@ -314,8 +324,10 @@ export function currentStep(plan, st) {
   return saved || steps[0];
 }
 
-// ladderView decides which screen shows.
-export function ladderView(plan, st) {
+// ladderView decides which screen shows. net is false when the step cannot go
+// over the network (no address for the speaker): a saved network screen then
+// shows the stick screen.
+export function ladderView(plan, st, net) {
   if (!plan) return 'loading';
   const s = st || {};
   if (s.manual) return 'manual';
@@ -333,7 +345,22 @@ export function ladderView(plan, st) {
   const step = currentStep(plan, s);
   if (!step) return 'done';
   if (step.source === 'bose' && !s.finalByStick) return 'D';
-  return s.screen === 'C' ? 'C' : 'B';
+  if (s.screen === 'C') return 'C';
+  return s.screen === 'N' && net !== false ? 'N' : 'B';
+}
+
+// NET_TO_STICK are the network failures that send a step to the USB stick:
+// the update page did not answer, or did not take the file. Everything else
+// (a download that broke off, a speaker still restarting) is tried again or
+// checked again first, with the stick still one click away.
+export const NET_TO_STICK = ['unreachable', 'noPage', 'agentNoPage', 'strTooOld', 'refused', 'uploadStopped'];
+
+// netFallsBackToStick: whether a failed network step goes on by stick at once.
+// A missing backend call (an older build) counts as "no update page".
+export function netFallsBackToStick(err) {
+  const code = fwErrorCode(err);
+  if (code) return NET_TO_STICK.includes(code);
+  return /not available in this build/.test(String((err && err.message) || err || ''));
 }
 
 // ladderClickCount is the design's click budget, without the speaker's own
@@ -387,6 +414,10 @@ export function ladderProgressText(p) {
     case 'extract': return t('fwLadder.pExtract', { pct }).trim();
     case 'write': return t('fwLadder.pWrite', { pct }).trim();
     case 'eject': return t('fwLadder.pEject');
+    // The network step's own phases, worded as the one-click update's.
+    case 'upload': return t('fwGuide.autoUpload', { pct }).trim();
+    case 'install': return t('fwGuide.autoInstall');
+    case 'checking': return t('fwLadder.checking');
     case 'done': return t('fwLadder.pDone');
     default: return t('fwLadder.pStart');
   }
@@ -450,7 +481,7 @@ export function persistable(st) {
     started: !!s.started,
     ack: !!s.ack,
     stepId: s.stepId || '',
-    screen: s.screen === 'C' ? 'C' : 'B',
+    screen: s.screen === 'C' || s.screen === 'N' ? s.screen : 'B',
     fallbackFor: s.fallbackFor || '',
     finalByStick: !!s.finalByStick,
     seen: s.seen || '',
@@ -511,7 +542,13 @@ function stepLabel(step) {
   return step.source === 'bose' ? t('fwLadder.stepBose', { version: step.version }) : step.version;
 }
 
-function screenA(plan, st) {
+// netBadge marks the network route as untried on real hardware, in the same
+// badge style as a step's own "not tested" mark.
+function netBadge() {
+  return `<span class="fw-ladder-badge fw-ladder-untested" data-ladder-note="net-untested">${esc(t('fwLadder.netUntested'))}</span>`;
+}
+
+function screenA(plan, st, net) {
   const steps = plan.steps || [];
   const n = steps.length;
   const mins = ladderMinutes(plan);
@@ -519,7 +556,11 @@ function screenA(plan, st) {
   const now = plan.versionFrom === 'manual' ? 'fwLadder.nowManual' : 'fwLadder.now';
   return `<b>${esc(t('fwLadder.title', { n }))}</b>`
     + `<div>${esc(t(now, { version: plan.current || '?' }))}</div>`
+    // The first way is Bose's own app; the steps below are the second.
+    + boseAppHtml()
+    + `<div class="fw-guide-route" data-fwroute="steps"><b>${esc(t('fwLadder.r2Title'))}</b></div>`
     + `<ol class="fw-ladder-steps">${list}</ol>`
+    + (net ? `<div class="small" data-ladder-note="net">${esc(t('fwLadder.netNote'))} ${netBadge()}</div>` : '')
     + `<div class="muted small">${esc(t('fwLadder.time', { min: mins.min, max: mins.max }))}</div>`
     + (plan.oldStart ? `<div class="fw-ladder-note">${esc(t('fwLadder.oldStart'))}</div>` : '')
     // Said before the start, so the owner has the adapter at hand for step 1.
@@ -532,7 +573,10 @@ function screenA(plan, st) {
 }
 
 function justDoneHtml(st) {
-  return st && st.justDone ? `<div class="small fw-ladder-ok">${esc(t('fwLadder.reached', { version: st.justDone }))}</div>` : '';
+  if (!st || !st.justDone) return '';
+  // Over the network there is no stick to take out.
+  const key = st.justDoneNet ? 'fwLadder.reachedNet' : 'fwLadder.reached';
+  return `<div class="small fw-ladder-ok">${esc(t(key, { version: st.justDone }))}</div>`;
 }
 
 function stepHeader(plan, st, step) {
@@ -567,7 +611,43 @@ function stickStatusHtml(st, step) {
   return out;
 }
 
-function screenB(plan, st, step) {
+// screenN sends one step over the network: ST Reborn downloads and checks the
+// step's file, and the speaker's own update page takes it (FlashFirmwareStep).
+// The USB stick for the same step stays folded below, the last way.
+function screenN(plan, st, step, ident) {
+  const model = plan.model || (ident && ident.model) || '';
+  const busy = !!st.netBusy;
+  let status = '';
+  if (busy) status = esc(ladderProgressText(st.progress));
+  else if (st.netError) status = `<span class="setup-err">${esc(st.netError)}</span>`;
+  let same = '';
+  if (st.netSame) {
+    // The speaker answered again on its old version. It may still be busy
+    // installing (several restarts are normal), so check again before the
+    // stick is suggested.
+    same = `<div class="small setup-err" data-ladder-note="net-same">${esc(t('fwLadder.netSame', { version: st.netSame }))}</div>`;
+  }
+  const again = st.netSame || st.netWait;
+  return justDoneHtml(st) + stepHeader(plan, st, step)
+    + `<div><b>${esc(t('fwLadder.netTitle'))}</b> ${netBadge()}</div>`
+    + `<div class="muted small">${esc(t(step.source === 'archive' ? 'fwLadder.netIntro' : 'fwLadder.netIntroBose'))}</div>`
+    + (isBatteryModel(model) ? `<div class="small"><b>${esc(t('fwGuide.autoConfirmBattery'))}</b></div>` : '')
+    + '<div class="fw-guide-dl">'
+    + `<button type="button" class="btn btn-mini btn-primary" data-ladder="net-go"${busy ? ' disabled' : ''}>${esc(t(st.netError ? 'fwLadder.netRetry' : 'fwLadder.netGo'))}</button>`
+    + (again && !busy ? ` <button type="button" class="btn btn-mini" data-ladder="net-recheck">${esc(t('fwLadder.recheck'))}</button>` : '')
+    + '</div>'
+    + `<div class="fw-ladder-status small" aria-live="polite">${status}</div>`
+    + same
+    + `<div class="fw-ladder-warn">${esc(t('fwLadder.netWarn'))}</div>`
+    + `<details class="fw-ladder-stickfold"${st.netSame ? ' open' : ''}>`
+    + `<summary><b>${esc(t('fwGuide.r3Sum'))}</b></summary>`
+    + `<div class="muted small">${esc(t('fwLadder.stickFoldBody'))}</div>`
+    + noStickNote(model)
+    + `<div class="fw-guide-dl"><button type="button" class="btn btn-mini" data-ladder="use-stick"${busy ? ' disabled' : ''}>${esc(t('fwLadder.prepTitle'))}</button></div>`
+    + '</details>';
+}
+
+function screenB(plan, st, step, net) {
   const v = st.check ? stickVerdict(st.check, step.innerSize) : { ok: false };
   const busy = !!st.busy;
   const drives = driveOptions(st);
@@ -578,7 +658,12 @@ function screenB(plan, st, step) {
   if (busy) status = esc(ladderProgressText(st.progress));
   else if (st.result && !st.result.ok) status = `<span class="setup-err">${esc(ladderErrorText(st.result))}</span>`;
   const archive = step.source === 'archive';
+  // Why this step is on the stick: the update page did not take it.
+  const why = st.netToStick
+    ? `<div class="small setup-err" data-ladder-note="net-to-stick">${esc(t('fwLadder.netToStick', { error: st.netToStick }))}</div>`
+    : '';
   return justDoneHtml(st) + stepHeader(plan, st, step)
+    + why
     + `<div><b>${esc(t('fwLadder.prepTitle'))}</b></div>`
     + `<div class="muted small">${esc(t(archive ? 'fwLadder.prepIntro' : 'fwLadder.prepIntroBose'))}</div>`
     + `<div class="fw-guide-dl"><label class="small">${esc(t('fwLadder.drive'))}</label> ${picker} `
@@ -591,7 +676,8 @@ function screenB(plan, st, step) {
     + `<div class="fw-ladder-status small" aria-live="polite">${status}</div>`
     + `<div class="small"><a href="#" class="link" data-ladder="have-file">${esc(t('fwLadder.haveFile'))}</a>`
     + (archive ? ` · <a href="#" class="link" data-ladder="open-source">${esc(t('fwLadder.openArchive'))}</a>` : '')
-    + '</div>';
+    + '</div>'
+    + (net && !busy && !st.finalByStick ? `<div class="small"><a href="#" class="link" data-ladder="net-retry">${esc(t('fwLadder.netBack'))}</a></div>` : '');
 }
 
 // stalledHelp is what follows "the speaker still reports firmware X". An
@@ -723,6 +809,7 @@ function screenRoute(plan) {
   const avoid = Array.isArray(plan.avoid) ? plan.avoid : [];
   return `<b>${esc(t('fwLadder.routeTitle', { n: steps.length }))}</b>`
     + `<div>${esc(t(now, { version: plan.current || '?' }))}</div>`
+    + boseAppHtml()
     + `<ol class="fw-ladder-steps">${list}</ol>`
     + `<div class="fw-ladder-warn" data-ladder-note="route">${esc(t('fwLadder.routeWhy'))}</div>`
     + (plan.folder ? `<div class="small" data-ladder-note="folder">${esc(t('fwLadder.routeFolder', { folder: plan.folder }))}</div>` : '')
@@ -753,6 +840,7 @@ function screenNoPath(plan) {
   return '<div class="fw-ladder-none">'
     + `<b>${esc(t('fwLadder.noPathTitle'))}</b>`
     + (plan.current ? `<div>${esc(t('fwLadder.now', { version: plan.current }))}</div>` : '')
+    + boseAppHtml()
     + `<div>${esc(t(noPathKey(plan.reason)))}</div>`
     + `<div class="fw-ladder-warn">${esc(t('fwLadder.noDirect'))}</div>`
     + `<div class="small">${esc(t('fwLadder.noPathAsk'))}</div>`
@@ -775,7 +863,10 @@ function screenBluetooth() {
 //   the unsupported case (passed in so this module does not import fwguide.js).
 export function ladderHtml(ident, plan, st, guideMount) {
   const s = st || {};
-  const view = ladderView(plan, s);
+  // A step goes over the network only to a speaker with an address; the
+  // controller also says false when the backend has no such call.
+  const net = ident && typeof ident.net === 'boolean' ? ident.net : !!(ident && ident.host);
+  const view = ladderView(plan, s, net);
   const gm = typeof guideMount === 'function' ? guideMount : () => '';
   const plainIdent = { ...(ident || {}), current: (plan && plan.current) || (ident && ident.current) || '' };
   switch (view) {
@@ -794,19 +885,26 @@ export function ladderHtml(ident, plan, st, guideMount) {
     case 'done':
       return `<div class="fw-ladder-ok">${esc(t(s.started ? 'fwLadder.doneAll' : 'fwLadder.upToDate'))}</div>`;
     case 'A':
-      return screenA(plan, s);
+      return screenA(plan, s, net);
     case 'D': {
+      // The guide's own last way, the folded USB stick, is this ladder's
+      // stick preparation for Bose's file (data-ladder="final-stick"). Bose's
+      // app is not offered again once the steps are under way.
       const fin = currentStep(plan, s) || {};
-      const gid = { ...plainIdent, moduleType: plan.moduleType || (ident && ident.moduleType) || '' };
+      const gid = {
+        ...plainIdent, moduleType: plan.moduleType || (ident && ident.moduleType) || '', inLadder: true, noApp: !!s.started,
+      };
+      delete gid.net;
       return justDoneHtml(s) + (plan.status === 'ladder' ? stepHeader(plan, s, fin) : `<b>${esc(t('fwLadder.finalTitle'))}</b>`)
-        + gm(gid)
-        + `<div class="small"><a href="#" class="link" data-ladder="final-stick">${esc(t('fwLadder.finalStick'))}</a></div>`;
+        + gm(gid);
     }
+    case 'N':
     case 'B':
     case 'C': {
       const step = currentStep(plan, s);
       if (!step) return '';
-      return view === 'B' ? screenB(plan, s, step) : screenC(plan, s, step, ident);
+      if (view === 'N') return screenN(plan, s, step, ident);
+      return view === 'B' ? screenB(plan, s, step, net) : screenC(plan, s, step, ident);
     }
     default:
       return '';
@@ -840,7 +938,9 @@ export function firmwareLadderMount(ident, guideMount) {
 //   deps.ladder: { getLadder(host), getLadderManual(model, moduleType, version,
 //     bluetooth), prepareStick(stepId, drive), prepareStickFromFile(stepId,
 //     drive, path), pickFile(), cancelStick(), recheck(host), listDrives(),
-//     checkStick(path), formatStick(path), onProgress(cb) -> off }
+//     checkStick(path), formatStick(path), onProgress(cb) -> off,
+//     flashStep(host, stepId) -> Promise<{ before, after, via }> (optional:
+//     without it every step goes by stick) }
 //   deps.openURL(url), deps.confirm(title, html, opts)
 //   hooks.guideMount(ident) -> html, hooks.wireGuides(el)
 export function wireFirmwareLadders(root, deps, hooks) {
@@ -866,6 +966,9 @@ export function wireFirmwareLadders(root, deps, hooks) {
 
 const MANUAL_BY_ID = Object.fromEntries(MANUAL_VERSIONS.map(v => [v.id, v.version]));
 
+// NET_CLEAR resets what the network screen says about its last try.
+const NET_CLEAR = { netError: '', netSame: '', netWait: false, netToStick: '' };
+
 class LadderController {
   constructor(el, id, sess, deps, hooks) {
     this.el = el;
@@ -874,9 +977,16 @@ class LadderController {
     this.deps = deps;
     this.L = deps.ladder;
     this.hooks = hooks;
+    // A step goes over the network when the speaker has an address and the
+    // backend has the call (FlashFirmwareStep); otherwise straight by stick.
+    this.net = !!id.host && typeof this.L.flashStep === 'function';
   }
 
   get st() { return this.sess.st; }
+
+  // firstScreen is where a step starts: over the network when it can,
+  // otherwise on the stick.
+  firstScreen() { return this.net ? 'N' : 'B'; }
 
   set(patch) {
     Object.assign(this.sess.st, patch);
@@ -889,8 +999,8 @@ class LadderController {
   render() {
     if (this.el.isConnected === false) return;
     const prevView = this.view;
-    this.view = ladderView(this.sess.plan, this.st);
-    this.el.innerHTML = ladderHtml(this.id, this.sess.plan, this.st, this.hooks.guideMount);
+    this.view = ladderView(this.sess.plan, this.st, this.net);
+    this.el.innerHTML = ladderHtml({ ...this.id, net: this.net }, this.sess.plan, this.st, this.hooks.guideMount);
     if (this.hooks.wireGuides && (this.view === 'D' || this.view === 'error')) {
       this.hooks.wireGuides(this.el);
     }
@@ -956,9 +1066,17 @@ class LadderController {
     switch (a) {
       case 'start': {
         const first = currentStep(plan, this.st);
-        this.set({ started: true, stepId: first ? first.id : '', screen: 'B', result: null, recheck: null });
+        this.set({ started: true, stepId: first ? first.id : '', screen: this.firstScreen(), result: null, recheck: null, ...NET_CLEAR });
         break;
       }
+      case 'net-go': this.netGo(); break;
+      case 'net-recheck': this.netRecheck(''); break;
+      case 'use-stick':
+        this.set({ screen: 'B', ...NET_CLEAR, result: null, recheck: null, drives: null, check: null });
+        break;
+      case 'net-retry':
+        this.set({ screen: 'N', ...NET_CLEAR, result: null, recheck: null });
+        break;
       case 'manual': this.set({ manual: true }); break;
       case 'manual-go': {
         // "Another model" sends no model: the backend then plans the
@@ -1003,7 +1121,7 @@ class LadderController {
         const s = currentStep(plan, this.st);
         const fb = s ? fallbacksFor(plan, s.id) : [];
         if (fb.length) {
-          this.set({ fallbackFor: s.id, stepId: fb[0].id, screen: 'B', recheck: null, result: null, check: null, drives: null });
+          this.set({ fallbackFor: s.id, stepId: fb[0].id, screen: this.firstScreen(), recheck: null, result: null, check: null, drives: null, ...NET_CLEAR });
         }
         break;
       }
@@ -1127,15 +1245,99 @@ class LadderController {
         const now = currentStep(this.sess.plan, this.st);
         if (!now || now.id !== step.id) {
           // The new plan has no such step: go on with its own next one.
-          this.set({ stepId: now ? now.id : '', screen: 'B', recheck: null, result: null, drives: null, check: null });
+          this.set({ stepId: now ? now.id : '', screen: this.firstScreen(), recheck: null, result: null, drives: null, check: null, ...NET_CLEAR });
           return;
         }
+      }
+      if (from === 'net') {
+        // Over the network the speaker may still be installing: the network
+        // screen says so and offers a check again and the stick.
+        this.set({ ...NET_CLEAR, netSame: version });
+        return;
       }
       this.set({ recheck: { state: 'same', version, from } });
       return;
     }
     await this.load(() => this.L.getLadderManual(model, moduleType, version, ''));
     const next = currentStep(this.sess.plan, { ...this.st, stepId: '' });
-    this.set({ stepId: next ? next.id : '', screen: 'B', recheck: null, result: null, justDone: version, drives: null, check: null });
+    this.set({
+      stepId: next ? next.id : '', screen: this.firstScreen(), recheck: null, result: null, justDone: version,
+      justDoneNet: from === 'net', drives: null, check: null, ...NET_CLEAR,
+    });
+  }
+
+  // netGo sends the step on screen over the network (FlashFirmwareStep):
+  // download and check, upload to the speaker's update page, wait for the
+  // restart, read the version. When the page does not answer or does not take
+  // the file, the step goes on by USB stick (netFallsBackToStick).
+  async netGo() {
+    const plan = this.sess.plan;
+    const step = currentStep(plan, this.st);
+    if (!step || this.st.netBusy || !this.net) return;
+    const model = (plan && plan.model) || this.id.model;
+    if (this.deps.confirm) {
+      const body = `<p>${esc(t('fwLadder.netConfirmBody', { version: step.version }))}</p>`
+        + (isBatteryModel(model) ? `<p><b>${esc(t('fwGuide.autoConfirmBattery'))}</b></p>` : '');
+      let ok = false;
+      try {
+        ok = await this.deps.confirm(t('fwGuide.autoConfirmTitle'), body,
+          { calm: true, confirmLabel: t('fwLadder.netGo'), confirmClass: 'btn btn-primary' });
+      } catch { ok = false; }
+      if (!ok) return;
+    }
+    Object.assign(this.st, { netBusy: true, progress: { phase: 'start' }, ...NET_CLEAR, justDone: '' });
+    this.render();
+    const off = this.L.onProgress ? this.L.onProgress((p) => {
+      if (!p || p.stepId !== step.id || !this.st.netBusy || p.phase === 'done') return;
+      this.st.progress = p;
+      const line = this.el.querySelector('.fw-ladder-status');
+      if (line) line.textContent = ladderProgressText(p);
+    }) : null;
+    let res = null;
+    let err = null;
+    try {
+      res = await this.L.flashStep(this.id.host, step.id);
+    } catch (e) {
+      err = e || 'error';
+    } finally {
+      if (typeof off === 'function') off();
+    }
+    this.st.netBusy = false;
+    if (err) {
+      const busy = busyRefusalText(err, model || this.id.host);
+      if (!busy && netFallsBackToStick(err)) {
+        this.set({ screen: 'B', ...NET_CLEAR, netToStick: fwErrorText(err), result: null, recheck: null, drives: null, check: null });
+        return;
+      }
+      const code = fwErrorCode(err);
+      this.set({
+        ...NET_CLEAR,
+        netError: busy || t('fwLadder.netFailed', { error: fwErrorText(err) }),
+        netWait: code === 'noRestart' || code === 'notBack',
+      });
+      return;
+    }
+    await this.netRecheck((res && res.after) || '');
+  }
+
+  // netRecheck reads the version after a network step, the same way as the
+  // stick's "Done, check again" (RecheckFirmware), with the version the update
+  // itself read back as the fallback.
+  async netRecheck(after) {
+    Object.assign(this.st, { netBusy: true, progress: { phase: 'checking' } });
+    this.render();
+    let version = '';
+    try {
+      const r = await this.L.recheck(this.id.host || '');
+      if (r && r.found && r.version) version = r.version;
+    } catch { /* falls back to what the update read */ }
+    this.st.netBusy = false;
+    if (!version) version = after || '';
+    if (!version) {
+      this.set({ ...NET_CLEAR, netError: t('fwLadder.netFailed', { error: t('fwGuide.err.notBack') }), netWait: true });
+      return;
+    }
+    this.st.seen = version;
+    await this.applyVersion(version, 'net');
   }
 }

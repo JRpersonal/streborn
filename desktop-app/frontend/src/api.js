@@ -326,6 +326,12 @@ export function CancelFirmwareStick() {
 export function RecheckFirmware(host) {
   return callOptionalBinding('RecheckFirmware', [host || '']);
 }
+// FlashFirmwareStep sends one ladder step over the network through the
+// speaker's own update page. Optional, per the note above: an older backend
+// rejects it as missing, and the ladder then takes the stick.
+export function FlashFirmwareStep(host, stepId) {
+  return callOptionalBinding('FlashFirmwareStep', [host || '', stepId || '']);
+}
 // StickInstallFirmwareGate says whether the setup wizard may write STR's
 // install stick for the speaker at host: { blocked, firmware, model,
 // moduleType, variant, source }. Blocked when the speaker needs the firmware

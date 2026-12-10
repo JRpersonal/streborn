@@ -226,6 +226,10 @@ export function FlashBoseFirmware(arg1, arg2) {
   return window['go']['main']['App']['FlashBoseFirmware'](arg1, arg2);
 }
 
+export function FlashFirmwareStep(arg1, arg2) {
+  return window['go']['main']['App']['FlashFirmwareStep'](arg1, arg2);
+}
+
 export function ForgetPermanentGroup(arg1, arg2) {
   return window['go']['main']['App']['ForgetPermanentGroup'](arg1, arg2);
 }
