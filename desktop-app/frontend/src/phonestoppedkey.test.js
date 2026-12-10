@@ -23,6 +23,7 @@ function lift(signature) {
 const src = [
   lift('function playingSlot('),
   lift('function queueSlot('),
+  lift('function queueTrackLoc('),
   lift('function nativeSlot('),
   lift('function markPlaying('),
 ].join('\n');

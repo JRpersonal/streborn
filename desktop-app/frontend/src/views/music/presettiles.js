@@ -41,6 +41,7 @@ import {
   presetAddress,
   presetBitrateLine,
   presetOwnArt,
+  queueKeyOwningLight,
   queueSlotActive,
   shouldAdoptPresetArt,
   showError,
@@ -175,6 +176,18 @@ export function renderPresets() {
   }
   // The lit tile, for the stuck-buffering check in refreshStatus (#1077).
   state.activePresetSlot = null;
+  // A stopped speaker still reports the selected station's location, but its
+  // key is not playing and must not read as lit (#1526). A key click's
+  // optimistic window lights it before the speaker has left STOP_STATE.
+  const mayLight = presetMayLight(state.nowPlayState, state.optimisticUntil, Date.now());
+  const optimistic = Date.now() < (state.optimisticUntil || 0);
+  // While a folder a key started plays, that key alone is lit: a song of the
+  // folder that another key holds on its own lit that key as well (#2446).
+  // A press on any other key is excluded for its optimistic window, since the
+  // queue reply says active until the agent has stopped the folder.
+  const queueKey = mayLight && (!!state.nowLocation || optimistic)
+    ? queueKeyOwningLight(state.presets, state.queue, state.nowLocation, optimistic && state.optimisticQueueSlot == null)
+    : null;
   // Every key of every row is checked for "playing" (the tab of the hidden row
   // shows it), but only the shown row is drawn.
   for (let i = 1; i <= rows * ROW_SIZE; i++) {
@@ -191,13 +204,9 @@ export function renderPresets() {
     // empty (the key stores no stream URL) and only the optimistic queue card
     // names the key (#978). Outside that window it still needs a location, so
     // a queue left active on a speaker that went quiet lights nothing.
-    // A stopped speaker still reports the selected station's location, but its
-    // key is not playing and must not read as lit (#1526). A key click's
-    // optimistic window lights it before the speaker has left STOP_STATE.
-    const mayLight = presetMayLight(state.nowPlayState, state.optimisticUntil, Date.now());
-    const queueLit = mayLight && (!!state.nowLocation || Date.now() < (state.optimisticUntil || 0))
+    const queueLit = mayLight && (!!state.nowLocation || optimistic)
       && queueSlotActive(p, state.queue, state.nowLocation);
-    const baseActive = p && (queueLit || (mayLight && state.nowLocation && (
+    const baseActive = p && (queueLit || (queueKey === null && mayLight && state.nowLocation && (
       p.stream_url === state.nowLocation ||
       (activeSlot !== null && p.slot === activeSlot) ||
       (activeStreamURL && p.stream_url === activeStreamURL) ||
@@ -225,7 +234,7 @@ export function renderPresets() {
       playingUrl: playingURL,
     }));
     if (isActive && p && state.activePresetSlot === null) state.activePresetSlot = i;
-    const bpActive = !!bp && !!state.nowLocation && !!bp.location && state.nowLocation === bp.location;
+    const bpActive = !!bp && queueKey === null && !!state.nowLocation && !!bp.location && state.nowLocation === bp.location;
     if ((isActive && p) || (bpActive && !lostStrKey(bp))) playingRows.add(slotRow(i));
     if (slotRow(i) !== shownRow) continue;
     const label = keyLabel(i, t);

@@ -25,8 +25,15 @@ func TestPhoneRemoteLightsTheQueueKey(t *testing.T) {
 			t.Errorf("queueSlot lost %q: it must only name a folder key of a running queue", want)
 		}
 	}
-	if !strings.Contains(indexHTML, "|| queueSlot(queue, lastPresetList);") {
-		t.Error("markPlaying does not fall back to the queue card")
+	// #2446: the queue's key comes first while one of its tracks plays, so a
+	// key holding that track on its own does not take the light, and stays
+	// the fallback after the location matches otherwise.
+	mp := indexHTML[strings.Index(indexHTML, "function markPlaying("):]
+	mp = mp[:strings.Index(mp, "\n}\n")]
+	for _, want := range []string{"var qn = queueSlot(queue, lastPresetList);", "(qn && queueTrackLoc(loc) ? qn : 0) ||", "|| qn;"} {
+		if !strings.Contains(mp, want) {
+			t.Errorf("markPlaying lost %q: the key that started the queue must win while it plays", want)
+		}
 	}
 
 	rs := indexHTML[strings.Index(indexHTML, "async function refreshStatus("):]
