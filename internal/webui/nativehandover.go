@@ -167,6 +167,9 @@ func (s *Server) pushOverNativeStation(ctx context.Context, title string, push f
 	s.noteRefusalStrike("handover")
 	resumed := false
 	if everStopped {
+		// The station put back plays for real: a folder key's own station is
+		// no silent stand-in from here on (queuestandin.go).
+		s.releaseQueueStandIn("the speaker refused the hand-over, its own station is put back")
 		resumed = s.resumeNativeStation(ctx)
 	}
 	s.logger.Warn("play: the speaker ignored the UPnP push twice and kept its native station, reporting the play as failed",
