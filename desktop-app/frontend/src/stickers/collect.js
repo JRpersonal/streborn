@@ -30,7 +30,7 @@ async function keyLogo(preset, api) {
   const tried = new Set();
   if (req.lookup) {
     let chain = '';
-    try { chain = await api.ResolveStationLogo(req.lookup.fav, req.lookup.brand, req.lookup.hosts); } catch { chain = ''; }
+    try { chain = await api.ResolveStationLogo(req.lookup.fav, req.lookup.brand, req.lookup.hosts, req.lookup.allowHomepage === true); } catch { chain = ''; }
     for (const cand of String(chain || '').split('|').map((c) => c.trim()).filter(Boolean)) {
       // A media server's cover already comes back as a data: URI.
       if (isDataImage(cand)) return cand;

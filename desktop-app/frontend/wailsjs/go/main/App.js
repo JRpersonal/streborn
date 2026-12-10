@@ -626,8 +626,8 @@ export function RescuedSpeakerCount() {
   return window['go']['main']['App']['RescuedSpeakerCount']();
 }
 
-export function ResolveStationLogo(arg1, arg2, arg3) {
-  return window['go']['main']['App']['ResolveStationLogo'](arg1, arg2, arg3);
+export function ResolveStationLogo(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ResolveStationLogo'](arg1, arg2, arg3, arg4);
 }
 
 export function ResolveUpdateAsset(arg1) {

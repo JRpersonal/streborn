@@ -318,7 +318,7 @@ export function ReplayFolderCard(arg1:string,arg2:number,arg3:string,arg4:string
 
 export function RescuedSpeakerCount():Promise<number>;
 
-export function ResolveStationLogo(arg1:string,arg2:string,arg3:Array<string>):Promise<string>;
+export function ResolveStationLogo(arg1:string,arg2:string,arg3:Array<string>,arg4:boolean):Promise<string>;
 
 export function ResolveUpdateAsset(arg1:string):Promise<main.UpdateAsset>;
 

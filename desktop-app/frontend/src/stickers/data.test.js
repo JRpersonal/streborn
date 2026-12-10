@@ -378,7 +378,7 @@ describe('collectSpeakers', () => {
     expect(sp.keys.every((k) => !('preset' in k))).toBe(true);
     // The Spotify cover goes straight to the fetch, a station through the lookup first.
     expect(a.StickerImage).toHaveBeenCalledWith('https://covers.example.com/road.jpg');
-    expect(a.ResolveStationLogo).toHaveBeenCalledWith('https://jazz.example.com/logo.png', 'jazz.example.com', expect.any(Array));
+    expect(a.ResolveStationLogo).toHaveBeenCalledWith('https://jazz.example.com/logo.png', 'jazz.example.com', expect.any(Array), true);
   });
 
   it('takes a cover the lookup already returned as a data URI without fetching it', async () => {

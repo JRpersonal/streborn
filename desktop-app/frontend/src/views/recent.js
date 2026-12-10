@@ -306,7 +306,9 @@ export function logoImg(c) {
   // validates the favicon and rejects DuckDuckGo's grey "no icon" chevron. The
   // previous raw data-fallbacks cascade could not reject that chevron and showed
   // the wrong favicon derived from the stream CDN host (the SWR3 case).
-  const tag = logoImgTag(cardStation(c), 'rc-logo');
+  // A Recently-played entry is a station the user played, so its homepage
+  // may be asked for the icon it declares (logoImgTag).
+  const tag = logoImgTag(cardStation(c), 'rc-logo', { allowHomepage: true });
   // UI 2.0: the station's name sits next to its logo, so the logo is
   // decoration and says so (an empty alt), instead of an unnamed image.
   return shell2Mounted() ? tag.replace('<img ', '<img alt="" ') : tag;

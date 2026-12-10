@@ -537,11 +537,14 @@ function hydrateLogo(img) {
   const hosts = (img.dataset.logoHosts || '').split('|').filter(Boolean);
   const fav = img.dataset.logoFav || '';
   const brand = img.dataset.logoBrand || '';
+  // Only a station the user plays or keeps has its homepage read for the icon
+  // it declares (logoImgTag's allowHomepage); a search or browse tile never.
+  const allowHomepage = img.dataset.logoHome === '1';
   if (!fav && !brand && hosts.length === 0) return; // nothing to resolve, monogram stays
   // The answer can be a short list: the station's own logo that the check in
   // Go could not confirm, then the fallback it found (#1898). The window tries
   // them in order and ends on the monogram.
-  ResolveStationLogo(fav, brand, hosts).then((url) => {
+  ResolveStationLogo(fav, brand, hosts, allowHomepage).then((url) => {
     if (typeof url !== 'string' || !url) return;
     const chain = url.split('|').map((c) => c.trim()).filter(Boolean);
     if (chain.length === 0) return;

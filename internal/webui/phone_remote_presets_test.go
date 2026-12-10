@@ -44,7 +44,7 @@ func TestPhoneRemoteLocalesCarryNoPresets(t *testing.T) {
 func TestPhoneRemotePresetKeysShowCover(t *testing.T) {
 	for _, want := range []string{
 		// The tile builds the image from the key's art and marks itself.
-		"var art = presetArtImg(presetArtCands(p), p.name, p.type === 'spotify');",
+		"var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');",
 		"div.classList.add('has-art');",
 		// Library album or folder keys fall back to the first track's cover.
 		"p.type === 'queue' && Array.isArray(p.items)",
@@ -69,7 +69,7 @@ func TestPhoneRemotePresetKeysShowCover(t *testing.T) {
 		// the first stored image the app can draw, the homepage's favicon,
 		// the DuckDuckGo icon of each public station host derived from
 		// homepage and stream, then the rest.
-		"if (brand) push('/art?home=' + encodeURIComponent(brand) + '&to=browser');",
+		"if (brand && allowHome === true) push('/art?home=' + encodeURIComponent(brand) + '&to=browser');",
 		"if (direct && (direct.u.protocol === 'https:' || lanArtHost(direct.u.hostname))) push(direct.src);",
 		"var hosts = presetLogoHosts(p);",
 		"[p.homepage, p.stream_url].forEach(",

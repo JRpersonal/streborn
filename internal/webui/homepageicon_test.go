@@ -117,7 +117,7 @@ func TestArtProxyServesTheHomepageIcon(t *testing.T) {
 // The phone page's key order matches the app's: homepage icon, stored image,
 // homepage favicon, DuckDuckGo.
 func TestPhoneRemotePresetArtOrderStationFirst(t *testing.T) {
-	i := strings.Index(indexHTML, "function presetArtCands(p)")
+	i := strings.Index(indexHTML, "function presetArtCands(p, allowHome)")
 	if i < 0 {
 		t.Fatal("presetArtCands not found")
 	}
@@ -140,5 +140,20 @@ func TestPhoneRemotePresetArtOrderStationFirst(t *testing.T) {
 			t.Errorf("%q comes too early", st)
 		}
 		last = at
+	}
+}
+
+// Jens, 2026-12-10 (privacy): the phone page asks the agent for a homepage's
+// icon only for its keys. The favorites list (stations the user may never have
+// played) builds its candidates without allowHome, so no /art?home= request.
+func TestPhoneRemoteHomepageIconOnlyForKeys(t *testing.T) {
+	if n := strings.Count(indexHTML, "presetArtCands(p, true)"); n != 1 {
+		t.Errorf("%d key calls with the homepage allowed, want exactly the preset grid's", n)
+	}
+	if n := strings.Count(indexHTML, "presetArtCands("); n != 3 {
+		t.Errorf("%d presetArtCands occurrences (definition + calls), want 3: check a new caller's allowHome", n)
+	}
+	if !strings.Contains(indexHTML, "presetArtCands({ art: st.art || '' })") {
+		t.Error("the favorites list must not pass allowHome")
 	}
 }
