@@ -9,11 +9,19 @@
 // Pure apart from what the caller injects, so it runs under vitest without
 // the Wails bindings.
 
+import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from './restartspeaker.js';
+
 // runConflictCleanup asks, removes, reports what actually happened and offers
 // the restart that finishes the job.
 //
 // deps: { t, confirmWarn, showToast, showError, removeConflictingMod(host, port),
-//   rebootBox(host, port), rediscover(afterMs), setBusy(busy) }
+//   rebootBox(host, port), restartPlan(host, port), rediscover(afterMs),
+//   setBusy(busy) }
+//
+// restartPlan is SpeakerRestartPlan. On a speaker a software reboot can leave
+// dark for hours it says ST Reborn alone: the cleanup then offers no restart
+// and tells the owner to unplug the speaker to finish (restartspeaker.js).
+// Without it, or without an answer, the restart is offered as always.
 export async function runConflictCleanup(box, deps) {
   const { t, confirmWarn, showToast, showError } = deps;
   const mod = (box && box.conflictingMod) || '';
@@ -56,11 +64,22 @@ export async function runConflictCleanup(box, deps) {
         detail: res.foreignCloudURL || res.cloudURLNote || res.mod || '',
       }));
     }
+    const plan = deps.restartPlan ? await restartPlanFor(box, { plan: deps.restartPlan }) : null;
+    const unplug = unplugNeeded(plan);
+    // No restart from here on this speaker: the restart that finishes the
+    // job is the owner's, and the outcome says how.
+    if (unplug) notes.push(unplugText(t, plan, name, 'settingsView.removeConflictUnplugPending'));
     // Bad news gets the modal the user has to dismiss, good news a toast.
     if (res.stillDetected || (!removed.length && !res.cloudURLHealed && !res.cloudURLRestartPending)) {
       showError(notes.join('\n'));
+    } else if (unplug) {
+      showToast(notes.join(' '), UNPLUG_HINT_MS);
     } else {
       showToast(notes.join(' '));
+    }
+    if (unplug) {
+      if (deps.rediscover) deps.rediscover(0);
+      return true;
     }
     // A reboot fully clears the rival tool's already-running processes, and
     // a healed cloud address only takes effect when the firmware re-reads

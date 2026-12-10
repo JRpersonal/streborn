@@ -73,3 +73,46 @@ func TestPhoneRestartCard(t *testing.T) {
 		t.Errorf("only %d languages in I18N8", len(seen))
 	}
 }
+
+// The phone page's name repair on a speaker a software restart can leave
+// dark: the agent answers status "unplug" and the card says how to finish by
+// hand, in every language, the Portable's way on a battery speaker.
+func TestPhoneNameRepairAsksToUnplug(t *testing.T) {
+	page := readIndexHTML(t)
+	for _, want := range []string{
+		`if (r && r.name && r.status === 'unplug') {`,
+		`(r.battery ? T.badNameUnplugBatt : T.badNameUnplug).replace('{name}', r.name)`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("index.html misses %s", want)
+		}
+	}
+	start := strings.Index(page, "var I18N8 = {")
+	end := strings.Index(page[start:], "\n};")
+	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	dash := regexp.MustCompile(`[\x{2013}\x{2014}]| - `)
+	n := 0
+	for _, line := range strings.Split(page[start:start+end], "\n") {
+		m := lang.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		n++
+		for _, k := range []string{"badNameUnplug", "badNameUnplugBatt"} {
+			v := regexp.MustCompile(`\b` + k + `:"([^"]*)"`).FindStringSubmatch(line)
+			if v == nil || !strings.Contains(v[1], "{name}") {
+				t.Errorf("language %q: %s missing or without {name}", m[1], k)
+				continue
+			}
+			if dash.MatchString(v[1]) {
+				t.Errorf("language %q: %s uses a dash as punctuation: %q", m[1], k, v[1])
+			}
+			if k == "badNameUnplugBatt" && !strings.Contains(v[1], "AUX") {
+				t.Errorf("language %q: %s does not name AUX: %q", m[1], k, v[1])
+			}
+		}
+	}
+	if n < 12 {
+		t.Errorf("only %d languages in I18N8", n)
+	}
+}

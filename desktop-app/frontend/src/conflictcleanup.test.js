@@ -64,6 +64,55 @@ describe('runConflictCleanup', () => {
   });
 });
 
+// A speaker a software restart can leave dark for hours (2026-12-10): the
+// cleanup does its part, offers no restart and tells the owner to unplug it.
+describe('runConflictCleanup on a speaker that must not restart by software', () => {
+  it('asks no restart question and says how to finish by hand', async () => {
+    const d = fakes({ confirm: [true, true] });
+    d.restartPlan = vi.fn(async () => ({ mode: 'agent', battery: false }));
+    expect(await runConflictCleanup(box, d)).toBe(true);
+    expect(d.restartPlan).toHaveBeenCalledWith('192.0.2.1', 8888);
+    expect(d.confirmWarn).toHaveBeenCalledTimes(1);
+    expect(d.rebootBox).not.toHaveBeenCalled();
+    const [msg, ms] = d.showToast.mock.calls.at(-1);
+    expect(msg).toContain('settingsView.removeConflictDoneToast');
+    expect(msg).toContain('settingsView.removeConflictUnplugPending');
+    expect(msg).toContain('speaker.unplugToFinish');
+    expect(ms).toBeGreaterThanOrEqual(12000);
+    expect(d.rediscover).toHaveBeenCalledWith(0);
+  });
+
+  it('gives a Portable the AUX way, and puts it into the error dialog when the cleanup fell short', async () => {
+    const d = fakes({ confirm: [true, true], reply: { removed: [], stillDetected: true, mod: 'OpenCloudTouch' } });
+    d.restartPlan = vi.fn(async () => ({ mode: 'agent', battery: true }));
+    await runConflictCleanup(box, d);
+    expect(d.rebootBox).not.toHaveBeenCalled();
+    expect(String(d.showError.mock.calls.at(-1)[0])).toContain('speaker.unplugToFinishBattery');
+  });
+
+  it('keeps the restart offer on a speaker that reboots, and on an agent without the plan', async () => {
+    for (const plan of [{ mode: 'speaker' }, { mode: '' }, null]) {
+      const d = fakes({ confirm: [true, true] });
+      d.restartPlan = vi.fn(async () => plan);
+      await runConflictCleanup(box, d);
+      expect(d.confirmWarn).toHaveBeenCalledTimes(2);
+      expect(d.rebootBox).toHaveBeenCalledWith('192.0.2.1', 8888);
+    }
+    const d = fakes({ confirm: [true, true] });
+    d.restartPlan = vi.fn(async () => { throw new Error('MISSING_BINDING: SpeakerRestartPlan'); });
+    await runConflictCleanup(box, d);
+    expect(d.rebootBox).toHaveBeenCalledTimes(1);
+  });
+
+  it('every caller hands it the plan', () => {
+    const src = allSource();
+    const calls = src.split('runConflictCleanup(').length - 1;
+    // One definition, three callers (the banner, the attention note, Speaker settings).
+    expect(calls).toBeGreaterThanOrEqual(4);
+    expect(src.split('restartPlan: SpeakerRestartPlan,').length - 1).toBe(calls - 1);
+  });
+});
+
 describe('both buttons run the same flow', () => {
   it('the banner button removes, it does not just switch pages', () => {
     const banner = srcOf('checkBoxIssueBanner');

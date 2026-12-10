@@ -12,10 +12,15 @@ package main
 // the app's side of it, with RebootBox as the fallback for an agent that
 // predates the endpoint.
 //
-// The other callers of RebootBox stay on the full reboot on purpose: each of
-// them needs the Bose firmware itself to start again (a restored preset
-// store, a cloud address, a repaired name, the SSH close after the stick is
-// out), which an agent restart cannot give them.
+// The other flows that end in a restart (a restored preset store, a cloud
+// address, a repaired name, the rival-tool cleanup, the SSH close after the
+// stick is out) need the Bose firmware itself to start again, which an agent
+// restart cannot give them. On a speaker the plan marks agent-only they do not
+// restart it by software at all (Jens' decision of 2026-12-10): each finishes
+// its own part and the app asks the owner to unplug the speaker for about ten
+// seconds (a Portable: charger, hold AUX), the restart such a module survives.
+// restartNeedsUnplug is that question; an agent without the plan keeps the
+// full reboot it always got.
 
 import (
 	"encoding/json"
@@ -86,6 +91,19 @@ func (a *App) SpeakerRestartPlan(host string, port int) (map[string]any, error) 
 		return nil, err
 	}
 	return restartResult(ra.Mode, ra.Battery, false), nil
+}
+
+// restartNeedsUnplug reports whether a flow that ends in a restart must leave
+// the restart to the owner on this speaker (unplug, or on a battery speaker
+// the AUX key), because the agent's plan restarts ST Reborn alone there. No
+// answer and an agent without the plan both mean the old full reboot.
+func (a *App) restartNeedsUnplug(host string, port int) (unplug, battery bool) {
+	plan, err := a.SpeakerRestartPlan(host, port)
+	if err != nil || plan == nil || plan["mode"] != restartModeAgent {
+		return false, false
+	}
+	b, _ := plan["battery"].(bool)
+	return true, b
 }
 
 // RestartSpeaker restarts a speaker the way the agent decides for its chassis

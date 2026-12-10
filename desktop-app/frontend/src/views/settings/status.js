@@ -7,8 +7,9 @@ import { state } from '../../state.js';
 import { strBoxes } from '../../boxes.js';
 import { $, escapeHtml, escapeAttr, compareVerBuild } from '../../utils.js';
 import { t } from '../../i18n/index.js';
-import { BoxAgentVersion, PhoneQR, PhoneAddressFor, RebootBox, boxFetch } from '../../api.js';
-import { deps, confirmFor, reportError, reportDone } from './shared.js';
+import { BoxAgentVersion, PhoneQR, PhoneAddressFor, RebootBox, SpeakerRestartPlan, boxFetch } from '../../api.js';
+import { deps, confirmFor, reportError, reportDone, settingsBoxLabel } from './shared.js';
+import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from '../../restartspeaker.js';
 import { inLiveGroup, anyInLiveGroup } from '../../groups.js';
 import { isUpdateRunning, updateRunningNoticeHTML } from '../../updaterunning.js';
 import { openStickerDialog } from '../../stickers/dialog.js';
@@ -367,6 +368,13 @@ export function wireStatusSections(ctx) {
     if (uaAll && deps.updateAllBoxes) uaAll.onclick = () => deps.updateAllBoxes();
     const sb = $('securityRebootBtn');
     if (sb) sb.onclick = async () => {
+      // Where a software restart can leave the speaker dark for hours
+      // (restartspeaker.js), closing SSH is the owner's restart: say how.
+      const plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
+      if (unplugNeeded(plan)) {
+        reportDone(sb, unplugText(t, plan, settingsBoxLabel(box), 'speaker.sshCloseUnplugPending'), UNPLUG_HINT_MS);
+        return;
+      }
       const ok = await confirmFor(box, 
         t('speaker.rebootConfirmTitle'),
         t('speaker.rebootConfirmDetailedBody')

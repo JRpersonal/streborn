@@ -67,10 +67,17 @@ func (a *App) RepairSpeakerName(host string, port int, knownName string) (string
 		return "", readHTTPError(resp)
 	}
 	var out struct {
-		Name string `json:"name"`
+		Name   string `json:"name"`
+		Status string `json:"status"`
 	}
 	isJSON := strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json")
 	if resp.StatusCode < 400 && isJSON && json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&out) == nil && out.Name != "" {
+		if out.Status == "unplug" {
+			// A speaker a software reboot can leave dark: the agent renamed
+			// it and left the restart to the owner (the app asks for it).
+			a.recordOTA(host, "name repair: STR renamed the speaker to a name its firmware can handle; no restart from STR on this chassis, the user is asked to unplug it")
+			return out.Name, nil
+		}
 		a.recordOTA(host, "reboot: STR renamed the speaker to a name its firmware can handle and restarted it (the user asked for it)")
 		boxSSHClients.invalidateHost(host)
 		return out.Name, nil

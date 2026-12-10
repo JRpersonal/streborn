@@ -13,12 +13,14 @@ import { boxCannotReachInternet } from './nointernet.js';
 import { onUpdateRunningChange } from './updaterunning.js';
 import { checkTargets, failingSpeakers, needsAttention, precheckHTML, runSpeakerChecks } from './speakercheck.js';
 import { wantsFastPoll } from './trackprogress.js';
+import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from './restartspeaker.js';
 import {
   DiscoverBoxes,
   RefreshKnownBoxes,
   AddBoxByIP,
   RemoveSpeakerFromList,
   RebootBox,
+  SpeakerRestartPlan,
   CheckSpeaker,
   PendingUpdateIntent,
   SyncBoxPresets,
@@ -1556,6 +1558,13 @@ const gsb = $('globalSecurityRebootBtn');
 if (gsb) gsb.onclick = async () => {
   const box = state.currentBox || (state.boxes && state.boxes[0]);
   if (!box) { showToast(t('speaker.noneSelected')); return; }
+  // Where a software restart can leave the speaker dark for hours
+  // (restartspeaker.js), closing SSH is the owner's restart: say how.
+  const plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
+  if (unplugNeeded(plan)) {
+    showToast(unplugText(t, plan, getBoxLabel(box), 'speaker.sshCloseUnplugPending'), UNPLUG_HINT_MS);
+    return;
+  }
   const ok = await confirmWarn(
     t('speaker.rebootConfirmTitle'),
     t('speaker.rebootConfirmBody')

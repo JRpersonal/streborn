@@ -67,6 +67,7 @@ type speakerNameHealth struct {
 	// Test seams; nil means the real speaker.
 	readInfo  func(ctx context.Context) (boxapi.Info, error)
 	probeDesc func(ctx context.Context, deviceID string) (int, error)
+	setName   func(ctx context.Context, name string) error
 	reboot    func()
 }
 
@@ -218,6 +219,12 @@ func (s *Server) SpeakerNameForensics() any {
 // handleBoxNameRepair POST renames the speaker to the sanitised form of its
 // current name and restarts it, which is what brings the renderer back. Only
 // ever on the user's tap.
+//
+// Not on a speaker a software reboot can leave dark for hours (boxrestart.go
+// decides, the same plan as "Restart speaker"): there it renames and answers
+// status "unplug", and the app or the phone page asks the owner to unplug the
+// speaker for about ten seconds (on a Portable: charger, hold AUX), the restart
+// such a module survives. Jens' decision of 2026-12-10.
 func (s *Server) handleBoxNameRepair(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
@@ -228,8 +235,17 @@ func (s *Server) handleBoxNameRepair(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	c := boxapi.New(s.boxHost)
-	info, err := c.GetInfo(ctx)
+	readInfo, setName := s.speakerName.readInfo, s.speakerName.setName
+	if readInfo == nil || setName == nil {
+		c := boxapi.New(s.boxHost)
+		if readInfo == nil {
+			readInfo = c.GetInfo
+		}
+		if setName == nil {
+			setName = c.SetName
+		}
+	}
+	info, err := readInfo(ctx)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -238,13 +254,19 @@ func (s *Server) handleBoxNameRepair(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "SoundTouch"
 	}
-	if err := c.SetName(ctx, name); err != nil {
+	if err := setName(ctx, name); err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	s.NoteBoxName(name, false)
+	if plan := planSpeakerRestart(s.otaFx().wlanMode(), &info); plan.Mode == restartModeAgent {
+		s.logger.Info("speaker name repaired on the user's request; no restart from here (a software reboot can leave this chassis dark), the owner is asked to unplug it",
+			"old", info.Name, "new", name, "why", plan.Reason)
+		writeJSON(w, http.StatusOK, map[string]any{"status": "unplug", "name": name, "battery": plan.Battery})
 		return
 	}
 	s.logger.Info("speaker name repaired on the user's request, restarting the speaker",
 		"old", info.Name, "new", name)
-	s.NoteBoxName(name, false)
 	writeJSON(w, http.StatusOK, map[string]string{"status": "rebooting", "name": name})
 	reboot := s.speakerName.reboot
 	if reboot == nil {

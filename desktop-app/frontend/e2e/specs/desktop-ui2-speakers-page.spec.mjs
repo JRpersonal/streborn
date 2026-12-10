@@ -195,6 +195,38 @@ test.describe('UI 2.0 one speaker page', () => {
     });
   });
 
+  // The flows that end in a restart do not restart such a speaker by
+  // software either (2026-12-10): they do their part and ask the owner to
+  // unplug it.
+  test.describe('a flow that ends in a restart, on a speaker a full restart can leave dark', () => {
+    test.use({
+      scenario: mergeScenario(speakersScenario(), {
+        boxPatches: { livingRoom: { conflictingMod: 'OpenCloudTouch' } },
+        bindings: {
+          SpeakerRestartPlan: { value: { mode: 'agent', battery: false, fallback: false } },
+          RemoveConflictingMod: { value: JSON.stringify({ removed: ['/mnt/nv/opencloudtouch'] }) },
+        },
+      }),
+    });
+
+    test('12. the rival-tool cleanup asks no restart and says to unplug the speaker', async ({ app, mock }) => {
+      const { page } = app;
+      await openSpeaker(page, LR.host, LR.friendlyName);
+      await tab(page, 'maintenance').click();
+      await mock.resetCalls();
+      await page.locator('#boxRemoveConflictBtn').click();
+      await expect(page.locator('#warnModal')).toBeVisible();
+      await page.locator('#warnConfirm').click();
+      await mock.expectCalled('RemoveConflictingMod', { pred: onHost(LR.host) });
+      await mock.expectCalled('SpeakerRestartPlan', { pred: onHost(LR.host) });
+      await expect(page.locator('#toast')).toContainText(`unplug ${LR.friendlyName} for about ten seconds`);
+      // No second question: the restart is the owner's.
+      await expect(page.locator('#warnModal')).toBeHidden();
+      expect(await mock.count('RebootBox')).toBe(0);
+      expect(await mock.count('RestartSpeaker')).toBe(0);
+    });
+  });
+
   test('5. the tab stays when the sidebar moves the page to another speaker', async ({ app, mock }) => {
     const { page } = app;
     await openSpeaker(page, LR.host, LR.friendlyName);
