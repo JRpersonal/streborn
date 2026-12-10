@@ -192,6 +192,10 @@ type presetWsHandler struct {
 	// withdraws that doubt again, because the firmware also emits a dissolve on
 	// its way through a group change. See webui.NoteBoxZoneState. nil-safe.
 	zoneChanged func(master string)
+	// zoneMembers hands the same frame on with the members it lists, so the
+	// main speaker of a group can tell them what plays and a member knows
+	// whose track to show (webui.NoteBoxZoneMembers, #1465).
+	zoneMembers func(master string, members []boxapi.ZoneMember)
 	// noteLastPlay records a hardware-preset recall as the webui's lastPlay so
 	// the auto-re-push and the wake-resume know what to resume (the hardware path
 	// plays straight through the renderer, bypassing the webui's own lastPlay).
@@ -1586,6 +1590,13 @@ func (h *presetWsHandler) OnZoneChanged(_ context.Context, z boxws.ZoneState) {
 	}
 	if h.zoneChanged != nil {
 		h.zoneChanged(z.Master)
+	}
+	if h.zoneMembers != nil {
+		members := make([]boxapi.ZoneMember, 0, len(z.Members))
+		for _, m := range z.Members {
+			members = append(members, boxapi.ZoneMember{DeviceID: m.DeviceID, IP: m.IP, Role: m.Role})
+		}
+		h.zoneMembers(z.Master, members)
 	}
 }
 

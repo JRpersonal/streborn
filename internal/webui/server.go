@@ -350,6 +350,11 @@ type Server struct {
 	// (zonemute.go).
 	pressMemberMuteFn func(ctx context.Context, host string) error
 	zoneMuteWaitFn    func()
+	// groupPanelNoticeFn replaces the post of the main speaker's track to a
+	// member's agent (grouppanel.go) in the tests.
+	groupPanelNoticeFn func(ctx context.Context, ip string, body []byte) bool
+	// groupShare is the main speaker's side of grouppanel.go.
+	groupShare groupPanelShare
 	// networkChangedFn is the post-switch state refresh, fired after a
 	// CONFIRMED live Wi-Fi switch (see SetNetworkChangedFn). nil = no refresh.
 	networkChangedFn func(reason string)
@@ -2250,6 +2255,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/zone/purge", s.handleZonePurge)
 	mux.HandleFunc("/api/group/master-key", s.handleGroupMasterKey)
 	mux.HandleFunc("/api/group/member-started", s.handleGroupMemberStarted)
+	mux.HandleFunc("/api/group/now-playing", s.handleGroupNowPlaying)
 	mux.HandleFunc("/api/box/zone/stereo-name", s.handleStereoName)
 	mux.HandleFunc("/api/box/group", s.handleBoxGroup)
 	mux.HandleFunc("/api/marge/group", s.handleMargeGroupDoc)

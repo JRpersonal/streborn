@@ -2173,6 +2173,11 @@ func (s *Server) HandleStreamTitle(title string) {
 		}
 		return
 	}
+	// No panel of its own to draw on, but the model still takes the song: the
+	// members of a group this speaker leads draw it on theirs (#1465).
+	if title != "" || placeholder {
+		s.panelRadioTitle(title)
+	}
 	if !enabled || s.renderer == nil || title == "" {
 		// Log the silent skip so a "title missing on model X" report shows which
 		// leg was taken (feature off vs no renderer vs empty title) instead of

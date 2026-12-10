@@ -82,16 +82,21 @@ as a DNS server for any other device, and does not phone home.
   Disconnect deletes STR's kept copy and its backups. The firmware log lines in a diagnostic file have e-mail
   addresses masked and token, secret and password values dropped, in case
   the firmware prints one while it logs in.
-- **Group coordination between speakers.** Two LAN-only, unauthenticated
-  calls let speakers of one permanent group coordinate:
+- **Group coordination between speakers.** Three LAN-only, unauthenticated
+  calls let speakers of a group coordinate:
   `POST /api/group/master-key` (the main speaker tells its members that it
   just took a remote key, so a member that caught the same infrared press
-  does not act on it) and `POST /api/group/member-started` (a member tells
+  does not act on it), `POST /api/group/member-started` (a member tells
   its main speaker that its agent came up, so the group re-forms after an
-  update). Both carry no secret and change no stored setting. A LAN device
-  sending them can at worst make a member ignore its own remote presses for
-  about two seconds, or make a main speaker re-form its stored group once
-  (repeats from the same address within 30 s are ignored).
+  update) and `POST /api/group/now-playing` (the main speaker tells its
+  members which station and song it plays, so their displays show it).
+  None carries a secret or changes a stored setting. A LAN device sending
+  them can at worst make a member ignore its own remote presses for about
+  two seconds, make a main speaker re-form its stored group once (repeats
+  from the same address within 30 s are ignored), or put a made-up song
+  title on the display of a speaker that is in a group, until the main
+  speaker's next song or the group's end (each text is capped at 512
+  characters and only drawn, never played or stored).
 
 Each boundary is covered in detail in
 [`SECURITY.md`](../SECURITY.md).

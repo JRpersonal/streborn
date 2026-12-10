@@ -1368,6 +1368,7 @@ func (a *agent) buildBoxLink() error {
 		// The forming frame goes to the same place so a dissolve the firmware
 		// emits mid-change is not held against the group it then forms.
 		zoneChanged: webuiSrv.NoteBoxZoneState,
+		zoneMembers: webuiSrv.NoteBoxZoneMembers,
 		// Every now-playing frame reaches the woken-stop mark, so a group
 		// member's switch to the master's item is decided on the speaker,
 		// not by whichever app happens to poll it (#1629).
