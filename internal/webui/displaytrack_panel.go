@@ -365,8 +365,11 @@ func (s *Server) panelText() (oled.TrackText, bool) {
 	}
 	if trackOn && s.displayTrackBrief() {
 		// the track only for a few seconds after each change: then the
-		// clock alone, or nothing at all
+		// clock alone when it was switched on by hand, or nothing at all
 		trackOn = s.briefTrackShowing(strings.Join([]string{m.kind, strconv.FormatUint(m.start, 10), m.station, m.artist, m.title, m.raw}, "\x00"))
+		if !trackOn {
+			clockOn = s.displayClockAfterBrief()
+		}
 		if !trackOn && !clockOn {
 			return oled.TrackText{}, false
 		}
@@ -538,6 +541,9 @@ func (s *Server) inputPanelKind(src string) (kind inputScreen, artist, title str
 		if trackOn && (artist != "" || title != "") && s.displayTrackBrief() {
 			// the phone's song only for a few seconds after each change
 			trackOn = s.briefTrackShowing(strings.Join([]string{src, artist, title}, "\x00"))
+			if !trackOn {
+				clockOn = s.displayClockAfterBrief()
+			}
 		}
 	}
 	return inputScreenFor(src, clockOn, trackOn, artist != "" || title != ""), artist, title, clockOn
@@ -718,6 +724,15 @@ func (s *Server) displayClockEnabled() bool {
 	// On by default where STR draws on the panel, like the track itself
 	// (displayTrackEnabled); "0" keeps a user's "off".
 	return readBoolFlag(clockPathFor(s.displayTrackPath), s.trackOnPanel())
+}
+
+// displayClockAfterBrief reports whether the clock stays on the panel once
+// the brief track's window has closed (#2230). The brief choice promises a
+// dark panel after the song, so the clock's default-on does not count there:
+// only a clock the user switched on by hand (the flag file holding "1")
+// stays. Everywhere else displayClockEnabled decides as before.
+func (s *Server) displayClockAfterBrief() bool {
+	return readBoolFlag(clockPathFor(s.displayTrackPath), false)
 }
 
 // defaultDisplayTrackBriefPath is the NAND flag file for the track setting's

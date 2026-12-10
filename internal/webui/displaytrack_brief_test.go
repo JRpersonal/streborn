@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +70,55 @@ func TestBriefTrackKeepsTheClock(t *testing.T) {
 	}
 }
 
+// The clock is on by default where STR draws the panel, but the brief choice
+// promises a dark panel after the song: a default clock shows in the corner
+// during the window and does not take the panel over afterwards. Only a clock
+// switched on by hand stays (TestBriefTrackKeepsTheClock).
+func TestBriefTrackDefaultClockGoesDark(t *testing.T) {
+	s, fp, _ := newTrackServer(t, true)
+	s.hour12Read = func() (bool, bool) { return false, true }
+	setFlag(t, briefPathFor(s.displayTrackPath), true)
+	if err := os.Remove(clockPathFor(s.displayTrackPath)); err != nil {
+		t.Fatal(err)
+	}
+	if !s.displayClockEnabled() {
+		t.Fatal("precondition: the clock should be on by default on a panel")
+	}
+	s.briefDur = 40 * time.Millisecond
+
+	s.HandleStreamTitle("Queen - Under Pressure")
+	waitUntil(t, func() bool { _, cleared := fp.snapshot(); return len(cleared) == 1 })
+	shown, cleared := fp.snapshot()
+	if len(shown) != 1 || shown[0].Title != "Under Pressure" || !shown[0].Clock {
+		t.Fatalf("screens %+v, want only the song with the clock in the corner", shown)
+	}
+	if cleared[0] != "brief track shown" {
+		t.Fatalf("cleared %v, want the brief reason", cleared)
+	}
+	if _, ok := s.panelText(); ok {
+		t.Fatal("after the window the default clock still holds the panel")
+	}
+}
+
+// Without the brief choice the default clock behaves as before: in the
+// corner with the track, large on its own with the track off.
+func TestDefaultClockUnchangedWithoutBrief(t *testing.T) {
+	s, _, _ := newTrackServer(t, true)
+	s.hour12Read = func() (bool, bool) { return false, true }
+	if err := os.Remove(clockPathFor(s.displayTrackPath)); err != nil {
+		t.Fatal(err)
+	}
+	s.HandleStreamTitle("Queen - Under Pressure")
+	if got, ok := s.panelText(); !ok || got.Title != "Under Pressure" || !got.Clock {
+		t.Fatalf("track on: %+v %v, want the song with the clock", got, ok)
+	}
+	setFlag(t, s.displayTrackPath, false)
+	want := oled.TrackText{Station: "Radio Bob", Clock: true}
+	if got, ok := s.panelText(); !ok || got != want {
+		t.Fatalf("track off: %+v %v, want %+v", got, ok, want)
+	}
+}
+
 // The same station started again is a change: its name shows again.
 func TestBriefTrackSameStationAgainIsAChange(t *testing.T) {
 	s, _, _ := newTrackServer(t, true)
@@ -107,6 +157,36 @@ func TestBriefTrackOnBluetooth(t *testing.T) {
 	s.panelMu.Unlock()
 	if kind, _, _, _ := s.inputPanelKind(bluetoothSource); kind != onInputFirmware {
 		t.Fatalf("after the window: %v, want the firmware's screen", kind)
+	}
+}
+
+// On Bluetooth too: after the window a default clock gives the panel back
+// to the firmware, a clock switched on by hand puts the input clock up.
+func TestBriefTrackOnBluetoothClock(t *testing.T) {
+	s, _, _ := newTrackServer(t, true)
+	setFlag(t, briefPathFor(s.displayTrackPath), true)
+	s.briefDur = time.Hour
+	s.panelMu.Lock()
+	s.boxSource, s.btNow = bluetoothSource, [2]string{"Queen", "Under Pressure"}
+	s.panelMu.Unlock()
+	closeWindow := func() {
+		s.panelMu.Lock()
+		s.briefUntil = time.Now().Add(-time.Second)
+		s.panelMu.Unlock()
+	}
+	if err := os.Remove(clockPathFor(s.displayTrackPath)); err != nil {
+		t.Fatal(err)
+	}
+	if kind, _, _, clockOn := s.inputPanelKind(bluetoothSource); kind != onInputTrack || !clockOn {
+		t.Fatalf("new Bluetooth song: %v clock %v, want the track with the clock", kind, clockOn)
+	}
+	closeWindow()
+	if kind, _, _, _ := s.inputPanelKind(bluetoothSource); kind != onInputFirmware {
+		t.Fatalf("default clock after the window: %v, want the firmware's screen", kind)
+	}
+	setFlag(t, clockPathFor(s.displayTrackPath), true)
+	if kind, _, _, _ := s.inputPanelKind(bluetoothSource); kind != onInputClock {
+		t.Fatalf("clock on by hand after the window: %v, want the input clock", kind)
 	}
 }
 
