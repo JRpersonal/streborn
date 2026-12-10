@@ -289,7 +289,7 @@ func (s *Server) repairResume(ctx context.Context) {
 	s.logger.Info("resume repair: pushing the last item back", "title", lp.title, "seekTo", at.String())
 	if err := s.renderer.PlayURLTrack(ctx, lp.boxURL, lp.title, lp.art, lp.mime, upnp.TrackMeta{
 		Duration: s.queueTrackLength(),
-		Seekable: isPlainHTTPURL(lp.boxURL) && lp.mime != "",
+		Seekable: isPlainHTTPURL(lp.boxURL) && lp.mime != "" && s.announceSeekable(lp.boxURL),
 	}); err != nil {
 		s.logger.Warn("resume repair: the re-push failed", "err", err, "title", lp.title)
 		return

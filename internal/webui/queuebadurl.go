@@ -217,6 +217,9 @@ func (s *Server) NoteBoxError(value, name, detail string) {
 	// A file on this speaker's USB stick the speaker could not decode is
 	// shown to the user (usbhires.go).
 	s.usbNoteDecoderError(name)
+	// Kept for the log line of a jump the speaker could not follow
+	// (seekfail.go: 3102 AUDIO_ERROR_DECODER in the field).
+	s.noteLastBoxError(value, name)
 	if strings.TrimSpace(value) != "3101" || s.queue == nil || !s.queue.isActive() {
 		return
 	}

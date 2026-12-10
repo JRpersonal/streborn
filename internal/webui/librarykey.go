@@ -57,7 +57,7 @@ func (s *Server) playLibraryFilePresetLocked(ctx context.Context, p presets.Pres
 	// without it the box reports total=0 and nothing can see the track end.
 	var meta upnp.TrackMeta
 	if dur > 0 {
-		meta = upnp.TrackMeta{Duration: dur, Seekable: true}
+		meta = upnp.TrackMeta{Duration: dur, Seekable: s.announceSeekable(directURL)}
 	}
 	// A native station the speaker plays swallows a bare push (#1065), so the
 	// push, and the verify's re-push below, go through the handover helper.

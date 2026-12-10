@@ -564,9 +564,11 @@ func (s *Server) pushStream(ctx context.Context, url, title, art, mime, artist, 
 			// length and a server that serves byte ranges, and saying so is what
 			// gives the box a real total time and a position it can return to; a
 			// proxied stream has neither, so it keeps the old stream-shaped metadata.
+			// A server that failed a jump does not get the byte-range claim
+			// again (seekfail.go).
 			return s.renderer.PlayURLTrack(ctx, playURL, title, art, mime, upnp.TrackMeta{
 				Duration: dur,
-				Seekable: playDirect,
+				Seekable: playDirect && s.announceSeekable(url),
 			})
 		}
 		return s.renderer.PlayURL(ctx, playURL, title, art)
@@ -1199,6 +1201,11 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 		seekSeen uint64
 		seekAt   time.Time
 		seekBase time.Time
+		// seekDropped: the jump of this track that a dropped source is blamed
+		// on (seekfail.go), zero when none. seekReplayed: this track was
+		// already handed over again for it, so a second drop is not.
+		seekDropped  seekDrop
+		seekReplayed bool
 	)
 	for {
 		woke = false
@@ -1229,6 +1236,7 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 			zoneChecked, inZone = false, false
 			ranAhead, aligned, hint = false, false, 0
 			seekAt, seekBase = time.Time{}, time.Time{}
+			seekDropped, seekReplayed = seekDrop{}, false
 		}
 		// The listener jumped inside this track (seek.go). The watcher times a
 		// track from its push and follows the highest position it saw, so
@@ -1242,6 +1250,7 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 			seekSeen = sk.seq
 			if sk.queue && sk.queueGen == curGen {
 				seekAt, seekBase = sk.at, sk.at.Add(-sk.pos)
+				seekDropped = seekDrop{at: sk.at, from: sk.from, to: sk.pos, repair: sk.repair}
 				lastPos, lastPosAt = sk.pos, sk.at
 				ranAhead, aligned = false, false
 				s.logger.Debug("queue watcher: the listener jumped inside the track, timing its end from there",
@@ -1251,12 +1260,29 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 		if !seekBase.IsZero() {
 			start = seekBase
 		}
+		// A track the speaker dropped right after a jump was not dead: the
+		// speaker could not follow the jump (seekfail.go). The same track
+		// goes on instead of the next one.
+		seekFailed := func() bool {
+			if seekReplayed || !seekDropApplies(seekDropped, time.Now()) {
+				return false
+			}
+			seekReplayed = true
+			if !s.replayAfterFailedSeek(curGen, seekDropped) {
+				s.logger.Info("queue watcher: the track dropped after a jump was not handed over again",
+					"title", s.queueCurrentTitle())
+			}
+			return true
+		}
 		// A track the media server no longer has, or the box could not
 		// fetch, ends now instead of after the stall timeout. Only before it
 		// was heard: a track that played and then failed is the teardown
 		// path's, below.
 		if lastPos == 0 {
 			if ev, ok := s.takeQueueBadURL(qt.badURLSettle); ok {
+				if seekFailed() {
+					continue
+				}
 				if s.queueFailFast(curGen, start, dur, ev, &deadInARow) {
 					return
 				}
@@ -1324,6 +1350,9 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 		// then logs the dead track as a natural end (11 m 43 s of silence inside one
 		// 33-minute queue, 2026-09-28), and with repeat=all that never stops.
 		if tornDown && sawPlay {
+			if seekFailed() {
+				continue
+			}
 			if s.queueNextServerGone() {
 				s.logger.Info("queue watcher: the speaker dropped the track and the media server of the next one does not answer, stopping the queue",
 					"deadInARow", deadInARow)
@@ -1796,7 +1825,10 @@ func (s *Server) pollNowPlayingAt() (status string, pos, total time.Duration, st
 		if s.nowPlayingLocationFn != nil {
 			location = s.nowPlayingLocationFn()
 		}
-		return st, p, t, sb, false, source, location
+		if s.nowPlayingTornDownFn != nil {
+			tornDown = s.nowPlayingTornDownFn()
+		}
+		return st, p, t, sb, tornDown, source, location
 	}
 	np, err := s.readBoxNowWithin(3 * time.Second)
 	if err != nil {

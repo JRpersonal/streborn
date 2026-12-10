@@ -55,6 +55,12 @@ type userSeekNote struct {
 	seq uint64
 	at  time.Time
 	pos time.Duration
+	// from is where the track was before the jump, 0 when not known: where a
+	// track the speaker dropped on the jump continues (seekfail.go).
+	from time.Duration
+	// repair: the jump was STR's own, continuing a track the speaker dropped
+	// on the listener's jump (seekfail.go).
+	repair bool
 	// queue says which watch it is for; queueGen and fileGen name the very
 	// play it happened in, so a watch never applies it to another track.
 	queue    bool
@@ -113,6 +119,9 @@ func (s *Server) currentSeekablePlay() (seekablePlay, string) {
 		if !queuePlaysDirect(it.URL, it.Mime) {
 			return seekablePlay{}, "this track reaches the speaker as a stream, which has no position to jump to"
 		}
+		if s.seekBlocked.has(it.URL) {
+			return seekablePlay{}, seekBlockedWhy
+		}
 		s.queueMu.Lock()
 		sp := seekablePlay{title: it.Title, dur: s.queueTrackDur, queue: true, queueGen: s.queueGen}
 		s.queueMu.Unlock()
@@ -121,6 +130,9 @@ func (s *Server) currentSeekablePlay() (seekablePlay, string) {
 	tr, ok := s.currentDirectFile()
 	if !ok {
 		return seekablePlay{}, "what is playing is not a music-library file with a known length"
+	}
+	if s.seekBlocked.has(tr.boxURL) {
+		return seekablePlay{}, seekBlockedWhy
 	}
 	return seekablePlay{title: tr.title, dur: tr.dur, fileGen: s.RecallGeneration()}, ""
 }
@@ -227,7 +239,7 @@ func (s *Server) seekTo(ctx context.Context, target time.Duration) (seekResult, 
 		return seekResult{}, &seekRefusal{http.StatusBadGateway, "seek-refused",
 			"the speaker refused the jump: " + err.Error()}
 	}
-	s.userSeek.record(userSeekNote{at: time.Now(), pos: to, queue: sp.queue, queueGen: sp.queueGen, fileGen: sp.fileGen})
+	s.userSeek.record(userSeekNote{at: time.Now(), pos: to, from: from, queue: sp.queue, queueGen: sp.queueGen, fileGen: sp.fileGen})
 	s.logger.Info("seek: jumped inside the playing track", "title", sp.title,
 		"from", from.String(), "to", to.String(), "length", length.String(), "folder", sp.queue)
 	return seekResult{to: to, length: length}, nil

@@ -935,6 +935,13 @@ type Server struct {
 	// userSeek is the listener's last jump inside the playing file, which the
 	// two end watches pick up (seek.go, own mutex).
 	userSeek userSeekState
+	// seekBlocked is the media servers that failed a jump; their tracks are
+	// not seekable for the agent's lifetime (seekfail.go, own mutex).
+	seekBlocked unseekableHosts
+	// boxErrLast is the speaker's newest <errorUpdate>, for the log line of a
+	// failed jump (seekfail.go).
+	boxErrMu   sync.Mutex
+	boxErrLast boxErrorNote
 
 	// standbyStop is the power-off bookkeeping: the #197 standby-bounce
 	// stamps and rate limits, the last user play and the spontaneous-off
@@ -1067,6 +1074,9 @@ type Server struct {
 	// to nowPlayingFn. nil means "", which the single-track end watch reads as
 	// unknown, never as another file.
 	nowPlayingLocationFn func() string
+	// nowPlayingTornDownFn scripts the torn-down verdict (INVALID_SOURCE)
+	// next to nowPlayingFn. nil means never torn down.
+	nowPlayingTornDownFn func() bool
 	// relPositionFn scripts the renderer's own position (GetPositionInfo
 	// RelTime) that confirms a frozen file resume before it is repaired
 	// (resumefile.go). nil reads the renderer.
