@@ -11,6 +11,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/JRpersonal/streborn/stationicon"
 )
 
 // Station artwork proxy.
@@ -48,20 +50,43 @@ func ArtProxyURL(base, imageURL string) string {
 }
 
 // handleArt fetches the upstream image and streams it back.
+//
+// home=<host> instead of u asks for the large icon the station homepage at
+// host declares (stationicon, withHomepageIcon): the phone page puts it first
+// on a key, ahead of the stored chain, so a key saved before the lookup existed
+// gets the sharp station icon too. A homepage that declares none answers 404,
+// and the page moves on to the key's next candidate.
 func (s *Server) handleArt(w http.ResponseWriter, r *http.Request) {
 	raw := r.URL.Query().Get("u")
-	if raw == "" {
-		http.Error(w, "u parameter required", http.StatusBadRequest)
-		return
-	}
-	dec, err := base64.RawURLEncoding.DecodeString(raw)
-	if err != nil {
-		if dec, err = base64.URLEncoding.DecodeString(raw); err != nil {
-			http.Error(w, "u is not base64", http.StatusBadRequest)
+	home := strings.TrimSpace(r.URL.Query().Get("home"))
+	var target string
+	switch {
+	case raw == "" && home != "":
+		if !stationicon.Eligible(home) {
+			http.Error(w, "not a station homepage host", http.StatusNotFound)
 			return
 		}
+		ctx, cancel := context.WithTimeout(r.Context(), homepageIconServeTimeout)
+		icon := homepageIconLookup(ctx, home)
+		cancel()
+		if icon == "" {
+			http.Error(w, "the station homepage declares no large icon", http.StatusNotFound)
+			return
+		}
+		target = icon
+	case raw == "":
+		http.Error(w, "u parameter required", http.StatusBadRequest)
+		return
+	default:
+		dec, err := base64.RawURLEncoding.DecodeString(raw)
+		if err != nil {
+			if dec, err = base64.URLEncoding.DecodeString(raw); err != nil {
+				http.Error(w, "u is not base64", http.StatusBadRequest)
+				return
+			}
+		}
+		target = string(dec)
 	}
-	target := string(dec)
 	if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") {
 		http.Error(w, "only http(s) images", http.StatusBadRequest)
 		return

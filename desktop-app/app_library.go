@@ -17,11 +17,17 @@ import (
 
 	"github.com/JRpersonal/streborn/dlna"
 	"github.com/JRpersonal/streborn/stationhost"
+	"github.com/JRpersonal/streborn/stationicon"
 	"github.com/JRpersonal/streborn/sticksetup"
 )
 
 // ResolveStationLogo returns the best real logo URL for a station, or ""
 // when none exists (the frontend then draws a local monogram instead).
+//
+// The order, the same as on the phone page and in a saved key's chain: the
+// large icon the station's homepage declares, the radio-browser favicon, the
+// homepage's /favicon.ico, DuckDuckGo's icon of the station hosts, and in the
+// window the monogram. The station's own pictures always come first.
 //
 // It exists because DuckDuckGo's icon service answers HTTP 404 with a
 // grey "no icon" placeholder image (a chevron) for hosts it does not
@@ -77,8 +83,25 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 	if isLANArtURL(faviconURL) {
 		best = a.lanArtDataURI(faviconURL)
 	}
-	// 1. The station's own HTTPS favicon, if it really serves an image.
-	//    HTTP favicons are skipped: the secure webview blocks them as
+	// 1. The large icon the station's own homepage declares (an
+	//    apple-touch-icon, a rel="icon" of 120 px or more, or its manifest
+	//    icon). STR asks the station itself first, ahead of the radio-browser
+	//    favicon and long before the icon service (Jens, 2026-12-10): the
+	//    station's own picture, and a sharp one. DuckDuckGo hands out a 48 px
+	//    favicon that the tile scales up into a blur (WDR 2 on an ST30), while
+	//    most station sites declare a 180 px one. Only the homepage host is
+	//    asked, never a stream host and never a shared or dynamic-DNS one
+	//    (stationicon.Eligible); only an https icon that answers as an image of
+	//    at least 120 px counts. One lookup per host and run (homepageIcon).
+	if best == "" {
+		if icon, answered := a.homepageIcon(brandHost); icon != "" {
+			best = icon
+		} else if !answered {
+			unanswered = true
+		}
+	}
+	// 2. The station's HTTPS favicon from radio-browser, if it really serves
+	//    an image. HTTP favicons are skipped: the secure webview blocks them as
 	//    mixed content anyway.
 	//
 	//    A logo the check could not confirm, for any reason but a definite
@@ -89,7 +112,7 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 	//    own logo failed the check on every restart while the phone page drew
 	//    it, and the keys wore the stream host's icon instead (#1898).
 	favTry := ""
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(faviconURL)), "https://") {
+	if best == "" && strings.HasPrefix(strings.ToLower(strings.TrimSpace(faviconURL)), "https://") {
 		status, ctype, err := a.headStatusTypeErr(faviconURL)
 		if status == 0 {
 			unanswered = true
@@ -104,11 +127,23 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 			a.noteUnconfirmedLogo(faviconURL, status, ctype, err)
 		}
 	}
-	// 2. DuckDuckGo per host. 200 = real icon; 404 = grey placeholder, so
-	//    only a 200 counts. Never for a shared or dynamic-DNS host, nor an IP
-	//    literal (stationhost.Shared): its icon is the provider's, so a
-	//    station on a *.ddns.net stream host wore ddns.net's favicon (#1773).
-	//    The frontend leaves them out already; this holds for any caller.
+	// 3. The homepage's own /favicon.ico at the standard path, still the
+	//    station's own picture, so ahead of the icon service. DuckDuckGo also
+	//    does not know many smaller brand domains (e.g. epic-classical.com)
+	//    that serve one. Only the homepage host is tried, never a stream CDN,
+	//    nor a shared or dynamic-DNS host, so a provider logo cannot leak in.
+	if brand := strings.TrimSpace(brandHost); best == "" && brand != "" && !stationhost.Shared(brand) {
+		u := "https://" + brand + "/favicon.ico"
+		if status, ctype := probe(u); status == http.StatusOK && strings.HasPrefix(ctype, "image/") {
+			best = u
+		}
+	}
+	// 4. DuckDuckGo per host, the last network step. 200 = real icon; 404 =
+	//    grey placeholder, so only a 200 counts. Never for a shared or
+	//    dynamic-DNS host, nor an IP literal (stationhost.Shared): its icon is
+	//    the provider's, so a station on a *.ddns.net stream host wore
+	//    ddns.net's favicon (#1773). The frontend leaves them out already; this
+	//    holds for any caller.
 	if best == "" {
 		for _, h := range hosts {
 			h = strings.TrimSpace(h)
@@ -120,18 +155,6 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 				best = u
 				break
 			}
-		}
-	}
-	// 3. The brand site's own /favicon.ico at the standard path. DuckDuckGo
-	//    often does not know smaller brand domains (e.g. epic-classical.com)
-	//    even though they serve a favicon. Only the homepage host is tried,
-	//    never a stream CDN, so a shared provider logo cannot leak in. Last
-	//    because brand sites can be slow; this runs only for the minority
-	//    that the favicon field and DuckDuckGo both missed.
-	if best == "" && strings.TrimSpace(brandHost) != "" {
-		u := "https://" + strings.TrimSpace(brandHost) + "/favicon.ico"
-		if status, ctype := probe(u); status == http.StatusOK && strings.HasPrefix(ctype, "image/") {
-			best = u
 		}
 	}
 
@@ -175,6 +198,43 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 	}
 	a.logoCache[key] = best
 	return best
+}
+
+// homepageIconTimeout bounds one homepage icon lookup: the page head, up to
+// three icon checks and the manifest.
+const homepageIconTimeout = 8 * time.Second
+
+// homepageIcon returns the large icon the station homepage at host declares
+// (stationicon.Find), or "" when it declares none. answered is false when the
+// lookup could not be settled (no reply in time), so the caller does not keep
+// the miss for the run. Answers are cached per host for the app run, an
+// unsettled one for logoSoftTTL; stations sharing a homepage share the lookup.
+func (a *App) homepageIcon(host string) (icon string, answered bool) {
+	host = strings.TrimSpace(host)
+	if !stationicon.Eligible(host) {
+		return "", true
+	}
+	a.logoMu.Lock()
+	if a.homeIcons == nil {
+		find := a.homeIconFind
+		if find == nil {
+			client := a.httpClient
+			find = func(ctx context.Context, h string) (string, bool) {
+				if client == nil {
+					return "", true
+				}
+				return stationicon.Find(ctx, client, h, "STReborn-Desktop")
+			}
+		}
+		// Eight homepages at once: a search list draws dozens of tiles, and
+		// each waits for its homepage before the next step.
+		a.homeIcons = stationicon.NewCache(find, 365*24*time.Hour, logoSoftTTL, 8)
+	}
+	cache := a.homeIcons
+	a.logoMu.Unlock()
+	ctx, cancel := context.WithTimeout(a.appCtx(), homepageIconTimeout)
+	defer cancel()
+	return cache.Lookup(ctx, host)
 }
 
 // softLogo is a ResolveStationLogo answer that is not final, because one of

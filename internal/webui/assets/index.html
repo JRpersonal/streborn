@@ -2959,12 +2959,15 @@ async function repairSpeakerName() {
    The ORDER is the desktop app's (presettiles.js logoImgTag and the app's
    ResolveStationLogo), so a key wears the same picture in both (#1467: the
    app and the phone showed different covers on the same keys). A Spotify key
-   keeps its stored cover. Every other key tries: the first stored image the
-   app can draw (https, or a media server's http cover on the LAN); the
-   DuckDuckGo icon of each station host, derived from the key's homepage and
-   stream like the app derives them, not only the ones stored; the homepage's
-   own /favicon.ico; and only then the rest of the stored chain, which the app
-   cannot draw (an http favicon on the internet). */
+   keeps its stored cover. Every other key tries the station's own pictures
+   first (Jens, 2026-12-10): the large icon the station's homepage declares,
+   which the agent reads from the page head (/art?home=, the apple-touch-icon
+   that made WDR 2 sharp instead of a blurry 48 px favicon); the first stored
+   image the app can draw (https, or a media server's http cover on the LAN);
+   the homepage's own /favicon.ico; then the DuckDuckGo icon of each station
+   host, derived from the key's homepage and stream like the app derives them,
+   not only the ones stored; and only then the rest of the stored chain, which
+   the app cannot draw (an http favicon on the internet). */
 function presetOwnArt(p) {
   var art = (p && p.art) || '';
   if (!art && p && p.type === 'queue' && Array.isArray(p.items)) {
@@ -3013,17 +3016,21 @@ function presetArtCands(p) {
   if (!p || p.type === 'spotify') return stored.map(function (s) { return s.src; });
   var out = [];
   var push = function (c) { if (c && out.indexOf(c) < 0) out.push(c); };
+  var brand = '';
+  try { brand = new URL(p.homepage).hostname.toLowerCase(); } catch (e) {}
+  if (!publicLogoHost(brand)) brand = '';
+  // The homepage's declared icon, found by the agent (it refuses shared and
+  // dynamic-DNS hosts and answers 404 when the page declares none).
+  if (brand) push('/art?home=' + encodeURIComponent(brand) + '&to=browser');
   var direct = null;
   for (var i = 0; i < stored.length; i++) {
     if (!stored[i].ddg) { direct = stored[i]; break; }
   }
   if (direct && (direct.u.protocol === 'https:' || lanArtHost(direct.u.hostname))) push(direct.src);
+  if (brand) push('https://' + brand + '/favicon.ico');
   stored.forEach(function (s) { if (s.ddg) push(s.src); });
   var hosts = presetLogoHosts(p);
   hosts.forEach(function (h) { push(ddgViaAgent('https://icons.duckduckgo.com/ip3/' + h + '.ico')); });
-  var brand = '';
-  try { brand = new URL(p.homepage).hostname.toLowerCase(); } catch (e) {}
-  if (publicLogoHost(brand)) push('https://' + brand + '/favicon.ico');
   stored.forEach(function (s) { push(s.src); });
   return out;
 }

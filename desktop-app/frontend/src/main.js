@@ -524,8 +524,9 @@ window.addEventListener('error', (e) => {
 // ---------- Station logo hydration ----------
 // logoImgTag renders a tile with the local monogram as the immediate
 // src. Here we upgrade each such tile to a real logo asynchronously:
-// the Go backend (ResolveStationLogo) validates the station's own HTTPS
-// favicon and then DuckDuckGo by HTTP status, returning a real URL or ""
+// the Go backend (ResolveStationLogo) tries the station's own pictures
+// first (the icon its homepage declares, its HTTPS favicon, the homepage
+// /favicon.ico) and then DuckDuckGo by HTTP status, returning a real URL or ""
 // (keep the monogram). Resolution runs in Go because DuckDuckGo serves
 // its "no icon" 404 as a grey chevron that the webview would otherwise
 // display. A MutationObserver catches every tile any view renders, so no

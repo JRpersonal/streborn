@@ -1,9 +1,10 @@
 // phone-preset-art: the phone remote draws a key's picture from the same
 // source and in the same order as the desktop app (#1467: the two showed
-// different covers on the same keys). A station whose stored favicon is http
-// (which the app cannot draw) wears its host's icon first, fetched through the
-// agent's /art proxy; a library folder key wears its first track's cover; an
-// https logo and a Spotify cover stay what they are.
+// different covers on the same keys). A station with a homepage wears the
+// large icon that homepage declares first, found and fetched by the agent
+// (/art?home=, the station's own logos first, 2026-12-10); a library folder
+// key wears its first track's cover; an https logo and a Spotify cover stay
+// what they are.
 //
 //   E2E_PORT=4191 npx playwright test specs/phone-preset-art.spec.mjs
 
@@ -21,9 +22,6 @@ const PRESETS = [
   { slot: 4, name: 'Mix', type: 'spotify', uri: 'spotify:playlist:demo', art: `${PHONE.ART_HOST}/rock.svg` },
 ];
 
-const viaAgent = (u) => '/art?u=' + Buffer.from(u).toString('base64')
-  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '&to=browser';
-
 test.use({
   phoneOverrides: {
     '/api/presets': { status: 200, body: PRESETS },
@@ -37,10 +35,10 @@ test('a key draws the picture the desktop app draws', async ({ phone }) => {
   const { page } = phone;
   await expect(page.locator('#presets .preset')).toHaveCount(6);
 
-  // http favicon on the internet: the app skips it and asks DuckDuckGo for
-  // the homepage host first. So does the phone, through the agent.
-  await expect(keyArt(page, 1)).toHaveAttribute('src',
-    viaAgent('https://icons.duckduckgo.com/ip3/www.jazzlounge.example.ico'));
+  // A station with a homepage: the icon the homepage declares comes first,
+  // ahead of its http favicon (which the app cannot draw) and of DuckDuckGo.
+  // The agent reads the page and serves the icon.
+  await expect(keyArt(page, 1)).toHaveAttribute('src', '/art?home=www.jazzlounge.example&to=browser');
   // A folder key: its first track's cover.
   await expect(keyArt(page, 2)).toHaveAttribute('src', `${PHONE.ART_HOST}/kexp.svg`);
   // An https logo and a Spotify cover are drawn as stored.

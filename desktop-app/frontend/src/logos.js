@@ -1,14 +1,22 @@
 // logos.js — station logo / icon resolution.
 //
-// Many radio-browser entries ship without a usable favicon. The cascade
-// (see stationLogoCandidates + logoImgTag) tries, in order: the
-// station's own HTTPS favicon, the DuckDuckGo icon service derived from
-// the station's hostnames, an HTTP-only favicon as a late attempt, and
-// finally a locally generated monogram (a data: URI, no network). On
-// each load failure the img element walks to the next candidate via
-// onerror. DuckDuckGo is the only external favicon service and is hit
-// only when the station has no usable logo of its own; Google's was
-// deliberately excluded (data mining).
+// STR always tries the station's own pictures first (Jens, 2026-12-10).
+// The order, the same in the Go resolver (ResolveStationLogo), on the
+// phone page and in a saved key's chain:
+//   1. the large icon the station's homepage declares (apple-touch-icon,
+//      a rel="icon" of 120 px or more, or its manifest icon). Finding it
+//      means reading the page head, so only Go does that: the desktop's
+//      ResolveStationLogo when a tile is drawn, and the speaker's agent
+//      when a key is saved (it puts the icon at the front of the chain)
+//      and for the phone page (/art?home=);
+//   2. the station's HTTPS favicon from radio-browser;
+//   3. the homepage's own /favicon.ico;
+//   4. the DuckDuckGo icon service, per station host, a 48 px favicon;
+//   5. an HTTP-only favicon as a late attempt, and finally a locally
+//      generated monogram (a data: URI, no network).
+// DuckDuckGo is the only external favicon service and is hit only when
+// the station has no usable logo of its own; Google's was deliberately
+// excluded (data mining).
 
 import { escapeAttr } from './utils.js';
 
@@ -99,7 +107,8 @@ export function monogramDataUri(name) {
 // for a station. The browser's onerror cascade walks the list and
 // keeps the first one that loads.
 //
-// Ordering rationale:
+// Ordering rationale (the homepage's declared icon, which goes ahead of
+// all of these, is looked up in Go, see the header of this file):
 //   1. The station's own radio-browser `favicon`, but ONLY when it is
 //      HTTPS. That is the authentic, often highest-quality logo, so it
 //      goes first when it can actually load. The reason it was not
@@ -108,10 +117,13 @@ export function monogramDataUri(name) {
 //      webview, and some return 402/403 (e.g. REYFM behind a Cloudflare
 //      paywall). Gating on HTTPS removes the most common failure (mixed
 //      content) so the true logo wins whenever it is servable.
-//   2. DuckDuckGo's privacy-friendly icon service, derived from the
+//   2. The homepage's own /favicon.ico: still the station's picture, so
+//      ahead of any third party. Never for a shared or dynamic-DNS host.
+//   3. DuckDuckGo's privacy-friendly icon service, derived from the
 //      station's hostnames. Reliable clean 200/404 and a normalised
-//      square favicon, so it is the dependable middle of the cascade.
-//   3. An HTTP-only radio-browser favicon as a late attempt (blocked
+//      square favicon, but only 48 px, so it comes after everything the
+//      station serves itself.
+//   4. An HTTP-only radio-browser favicon as a late attempt (blocked
 //      today, harmless to keep for non-secure contexts).
 //   (The terminal fallback, a locally generated monogram, is appended
 //    in logoImgTag, not here, see monogramDataUri.)
@@ -146,12 +158,16 @@ export function stationLogoCandidates(s) {
   const faviconHttps = s.favicon && /^https:/i.test(s.favicon);
   if (faviconHttps) push(s.favicon);
 
-  // 2. DuckDuckGo icon service per host.
+  // 2. The homepage's own /favicon.ico, never for a shared host (#1773).
+  const brand = extractHost(s.homepage).toLowerCase();
+  if (brand && brand.includes('.') && !sharedLogoHost(brand)) push(`https://${brand}/favicon.ico`);
+
+  // 3. DuckDuckGo icon service per host.
   for (const h of hosts) {
     for (const svc of iconServicesFor(h)) push(svc);
   }
 
-  // 3. An HTTP-only radio-browser favicon, deferred to the end.
+  // 4. An HTTP-only radio-browser favicon, deferred to the end.
   if (s.favicon && !faviconHttps) push(s.favicon);
 
   // Note: the local monogram terminal fallback is appended only in the
@@ -189,7 +205,9 @@ export function logoHostsFor(s) {
 // is the immediate src, so a tile shows instantly with no network and no
 // blank or placeholder flash. The real logo, if any, is resolved
 // asynchronously by the Go backend (ResolveStationLogo, driven by the
-// MutationObserver in main.js) and swapped in. Resolution must run in Go
+// MutationObserver in main.js) and swapped in. data-logo-brand, the
+// homepage host, is what Go reads the declared icon from, so it is set
+// whenever the station has a homepage, favicon or not. Resolution must run in Go
 // because DuckDuckGo serves its "no icon" 404 as a grey chevron image
 // that the webview would otherwise display; only Go can read the HTTP
 // status to reject it. The data- attributes carry what Go needs.

@@ -334,7 +334,7 @@ func TestSavePlayingUsesTheRecordOfAUPnPPlay(t *testing.T) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 	}
 	p, _ := s.presets.Get(4)
-	if p.Name != "Radio One" || p.Art != "https://img.example/r1.png|"+ddgIconPrefix+"radio-one.example.ico" ||
+	if p.Name != "Radio One" || p.Art != "https://img.example/r1.png|https://radio-one.example/favicon.ico|"+ddgIconPrefix+"radio-one.example.ico" ||
 		p.Homepage != "https://radio-one.example/" || p.Codec != "AAC" {
 		t.Fatalf("stored %+v", p)
 	}
