@@ -14,6 +14,9 @@
 //                     twice: { name, kind } | null }], qr }]
 //         Every speaker also gets the 40 x 75 mm sticker for the back of its
 //         remote: there is no remote it would not fit, so it is not optional.
+//         Only a sheet of what changed since the last one leaves parts out:
+//         remote: false drops the remote sticker, keysOnly: true the code
+//         piece of the ST10 and the Portable.
 // Output: { pages: [{ header, pieces, scissors, control, guide }] }
 //         guide holds the text lines of the home screen steps (texts.homeScreen):
 //         on the last page under the control line, or on a page of its own.
@@ -899,16 +902,22 @@ function buildGroups(speakers, measure, remoteLabel) {
   speakers.forEach((sp, idx) => {
     const kind = stickerKind(sp.model);
     const pal = stickerPalette(kind, sp.housing);
+    // keysOnly (a sheet of only what changed) leaves out the code piece of
+    // the ST10 and the Portable: it does not show the keys.
+    const withQr = !sp.keysOnly;
     if (kind === 'st10') {
+      // Both arcs are one sticker: their six names share one size, so both
+      // are printed again when one key changed.
+      const arcs = evenly(() => [at(st10Arc(sp, idx, true, pal, measure), 0, 0), at(st10Arc(sp, idx, false, pal, measure), 0, 105)]);
       groups.push({
-        // Both arcs are one sticker: their six names share one size.
-        pieces: [...evenly(() => [at(st10Arc(sp, idx, true, pal, measure), 0, 0), at(st10Arc(sp, idx, false, pal, measure), 0, 105)]), at(qrPiece(sp, idx, 118, 140, 98, 16, pal, measure), 720, 27)],
-        scissors: [{ x: -5, y: u(105), rot: 0 }, { x: u(720), y: 1.5, rot: 90 }],
+        pieces: withQr ? [...arcs, at(qrPiece(sp, idx, 118, 140, 98, 16, pal, measure), 720, 27)] : arcs,
+        scissors: withQr ? [{ x: -5, y: u(105), rot: 0 }, { x: u(720), y: 1.5, rot: 90 }] : [{ x: -5, y: u(105), rot: 0 }],
       });
     } else if (kind === 'portable') {
+      const grid = at(evenly(() => portableGrid(sp, idx, pal, measure)), 0, 0);
       groups.push({
-        pieces: [at(evenly(() => portableGrid(sp, idx, pal, measure)), 0, 0), at(qrPiece(sp, idx, 132, 158, 108, 20, pal, measure), 480, 0)],
-        scissors: [{ x: u(480), y: u(309) + 5, rot: -90 }],
+        pieces: withQr ? [grid, at(qrPiece(sp, idx, 132, 158, 108, 20, pal, measure), 480, 0)] : [grid],
+        scissors: withQr ? [{ x: u(480), y: u(309) + 5, rot: -90 }] : [],
       });
     } else {
       const piece = evenly(() => wideSticker(sp, idx, kind, pal, measure));
@@ -932,7 +941,9 @@ function buildGroups(speakers, measure, remoteLabel) {
   // the stickers. Rows on one page lie edge to edge as well (layoutStickers
   // joins them), so two neighbours always share one cut line, never two with
   // a gap. A row is a group of its own, so a page break falls between rows.
-  const remotes = speakers.map((sp, idx) => remoteSticker(sp, idx, remoteLabel, measure));
+  // A speaker with remote: false (a sheet of only what changed, where the
+  // names on its remote did not) has none.
+  const remotes = speakers.map((sp, idx) => (sp.remote === false ? null : remoteSticker(sp, idx, remoteLabel, measure))).filter(Boolean);
   for (let i = 0; i < remotes.length; i += REMOTES_PER_ROW) {
     const row = remotes.slice(i, i + REMOTES_PER_ROW).map((p, j) => Object.assign(p, { x: j * REMOTE.w, y: 0, rot: 0 }));
     groups.push({

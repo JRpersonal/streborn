@@ -193,6 +193,41 @@ describe('model to sticker', () => {
   });
 });
 
+describe('a sheet of only what changed', () => {
+  // How the dialog hands over a speaker for that sheet (changedPlan).
+  const changed = (sp, remote) => ({ ...sp, keysOnly: true, remote });
+
+  it('leaves the code piece of the ST10 and the Portable off, and its scissors with it', () => {
+    const page = lay([changed(speaker('Kitchen', 'SoundTouch 10'), false), changed(speaker('Office', 'SoundTouch Portable'), false)]).pages[0];
+    expect(page.pieces.map((p) => [p.speaker, p.part])).toEqual([[0, 'back'], [0, 'front'], [1, 'grid']]);
+    const [back, front] = page.pieces;
+    // Only the cut between the two arcs is left.
+    expect(page.scissors).toHaveLength(1);
+    expect(page.scissors[0].y).toBeCloseTo(front.y, 5);
+    expect(page.scissors[0].x).toBeLessThan(back.x);
+  });
+
+  it('builds the key sticker exactly as on the full sheet, in normal and in large text', () => {
+    for (const model of ['SoundTouch 10', 'SoundTouch 20', 'SoundTouch 30', 'SoundTouch Portable', 'Wave SoundTouch']) {
+      for (const large of [false, true]) {
+        const full = layoutStickers([speaker('Kitchen', model)], { measure, texts, large }).pages[0];
+        const only = layoutStickers([changed(speaker('Kitchen', model), false)], { measure, texts, large }).pages[0];
+        const strip = (p) => ({ part: p.part, w: p.w, h: p.h, texts: p.texts, tiles: p.tiles, icons: p.icons, rules: p.rules });
+        const keyParts = (page) => page.pieces.filter((p) => p.part !== 'remote' && p.part !== 'qr').map(strip);
+        expect(keyParts(only)).toEqual(keyParts(full));
+      }
+    }
+  });
+
+  it('adds the remote sticker only for a speaker whose remote changed', () => {
+    const { pages } = lay([changed(speaker('Kitchen', 'SoundTouch 20'), false), changed(speaker('Office', 'SoundTouch 20'), true)]);
+    const remotes = pages.flatMap((p) => p.pieces).filter((p) => p.part === 'remote');
+    expect(remotes.map((p) => p.speaker)).toEqual([1]);
+    // The full sheet still gives every speaker one.
+    expect(lay([speaker('Kitchen', 'SoundTouch 20'), speaker('Office', 'SoundTouch 20')]).pages.flatMap((p) => p.pieces).filter((p) => p.part === 'remote')).toHaveLength(2);
+  });
+});
+
 describe('housing colour', () => {
   it('uses the shades of the approved print', () => {
     expect(stickerPalette('st10', 'white').paper).toBe('#E5DCC8');

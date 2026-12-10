@@ -16,12 +16,13 @@ import { state } from '../state.js';
 import { escapeAttr, escapeHtml, friendlyErrorText } from '../utils.js';
 import { collectSpeakers } from './collect.js';
 import {
+  changedPlan,
   chosenSpeakers,
   clearStale,
   finishHint,
   hintState,
-  keysFingerprint,
   largeTextOn,
+  printedRecord,
   rememberPrinted,
   setHousing,
   setLargeText,
@@ -105,6 +106,8 @@ export function stickerModalHTML() {
       <div class="sticker-preview" id="stickerPreview"></div>
       <div class="share-foot">
         <button class="btn" id="stickerClose" type="button">${escapeHtml(t('common.close'))}</button>
+        <span class="sticker-changed hidden" id="stickerChangedCount"></span>
+        <button class="btn hidden" id="stickerSaveChanged" type="button" title="${escapeAttr(t('stickers.saveChangedTitle'))}">${escapeHtml(t('stickers.saveChanged'))}</button>
         <button class="btn btn-primary" id="stickerSave" type="button" disabled>${escapeHtml(t('stickers.save'))}</button>
       </div>
     </div>
@@ -154,6 +157,22 @@ function syncChoice() {
   else if (el && el.textContent === hint) say('');
 }
 
+// syncChanged shows the button that saves a sheet of only what changed since
+// the last saved one, with the number of changed keys beside it, when there
+// is such a sheet (changedPlan, worked out after every redraw).
+function syncChanged() {
+  const m = model;
+  const btn = $('stickerSaveChanged');
+  const count = $('stickerChangedCount');
+  if (!btn || !count) return;
+  const plan = m && m.changed;
+  const show = !!(plan && plan.offered);
+  btn.classList.toggle('hidden', !show);
+  count.classList.toggle('hidden', !show);
+  count.textContent = show ? t('stickers.changedCount', { n: plan.count }) : '';
+  btn.disabled = !show || !!(m && m.saving);
+}
+
 // skippedHTML names the speakers that did not answer, under the grid.
 function skippedHTML(skipped) {
   return skipped.map((name) => `<p class="sticker-skipped">${escapeHtml(t('stickers.skipped', { name }))}</p>`).join('');
@@ -174,6 +193,12 @@ function homeScreenTexts() {
   };
 }
 
+// sheetTexts are the translated words on a sheet. A sheet of only what
+// changed leaves out the home screen steps: they are on the sheet before.
+function sheetTexts(withGuide) {
+  return { instruction: t('stickers.sheetInstruction'), control: t('stickers.sheetControl'), remote: t('stickers.remoteHeader'), homeScreen: withGuide ? homeScreenTexts() : null };
+}
+
 // redraw lays the sheet out again and paints the preview. Called after the
 // speakers were read, after every colour switch, when a speaker is ticked or
 // unticked and when Large text changes. Only the ticked speakers go on the
@@ -181,15 +206,23 @@ function homeScreenTexts() {
 async function redraw(mine) {
   const m = model;
   if (!m) return;
+  // Until the logos are loaded again, what changed is not known.
+  m.changed = null;
+  syncChanged();
   m.sheet = chosenSpeakers(m.speakers);
   m.layout = layoutStickers(m.sheet, {
     measure: m.measure,
     squeeze: m.squeeze,
     large: m.large,
-    texts: { instruction: t('stickers.sheetInstruction'), control: t('stickers.sheetControl'), remote: t('stickers.remoteHeader'), homeScreen: homeScreenTexts() },
+    texts: sheetTexts(true),
   });
   m.images = await loadImages(m.layout);
   if (mine !== run || model !== m) return;
+  // What changed is compared with the logos as they are painted now: one
+  // that does not decode prints as its letter tile.
+  const images = m.images;
+  m.changed = changedPlan(m.speakers, (src) => images.has(src));
+  syncChanged();
   const preview = $('stickerPreview');
   if (!preview) return;
   preview.innerHTML = '';
@@ -209,43 +242,59 @@ function pagePNGs(m, images) {
   return m.layout.pages.map((page) => drawPage(canvas, page, { dpi: PRINT_DPI, images }).toDataURL('image/png'));
 }
 
-async function save(mine) {
+// save saves the sheet as a PDF: the whole sheet, or with changedOnly the
+// sheet of only what changed since the last saved one (changedPlan).
+async function save(mine, changedOnly = false) {
   const m = model;
   const btn = $('stickerSave');
-  if (!m || !m.layout || !m.layout.pages.length || !btn) return;
-  // What is on this sheet, even if the ticks change while it is saved.
-  const sheet = m.sheet;
-  const drawn = { layout: m.layout };
-  const images = m.images;
+  const btnChanged = $('stickerSaveChanged');
+  if (!m || !m.layout || !m.layout.pages.length || !btn || m.saving) return;
+  if (changedOnly && !(m.changed && m.changed.offered)) return;
   m.saving = true;
   btn.disabled = true;
+  if (btnChanged) btnChanged.disabled = true;
   say(t('stickers.saving'));
-  // Let the line appear before the pages are painted, which blocks for a moment.
-  await new Promise((r) => setTimeout(r, 30));
   try {
+    // What is on this sheet, even if the ticks change while it is saved.
+    let sheet = m.sheet;
+    let drawn = { layout: m.layout };
+    let images = m.images;
+    if (changedOnly) {
+      sheet = m.changed.sheet;
+      drawn = { layout: layoutStickers(sheet, { measure: m.measure, squeeze: m.squeeze, large: m.large, texts: sheetTexts(false) }) };
+      images = await loadImages(drawn.layout);
+      if (mine !== run) return;
+    }
+    // Let the line appear before the pages are painted, which blocks for a moment.
+    await new Promise((r) => setTimeout(r, 30));
     let pages;
+    let used = images;
     try {
-      pages = pagePNGs(drawn, images);
+      pages = pagePNGs(drawn, used);
     } catch {
       // A webview that treats a logo as foreign content refuses to hand the
       // page back. The codes are plain PNGs it never objects to, so the sheet
       // is painted again with letter tiles instead of failing.
-      pages = pagePNGs(drawn, new Map([...images].filter(([src]) => /^data:image\/png/i.test(src))));
+      used = new Map([...images].filter(([src]) => /^data:image\/png/i.test(src)));
+      pages = pagePNGs(drawn, used);
     }
     const path = await SaveStickerPDF(pages);
     if (mine !== run) return;
     if (!path) { say(''); return; } // cancelled in the save dialog
     // A speaker left off the sheet keeps its old sticker, and with it its
-    // out-of-date marker.
-    rememberPrinted(Object.fromEntries(sheet.map((sp) => [sp.id, keysFingerprint(sp.keys)])));
+    // out-of-date marker. What is remembered is what was painted: a logo
+    // that fell back to its letter tile is remembered as the letter.
+    const rec = printedRecord(sheet, (src) => used.has(src));
+    rememberPrinted(rec.fingerprints, undefined, rec.looks);
     clearStale(sheet.map((sp) => sp.id));
     syncStickerEntry();
+    m.changed = changedPlan(m.speakers, (src) => m.images.has(src));
     say(t('stickers.saved', { path }), 'ok');
   } catch (e) {
     if (mine === run) say(t('stickers.failed', { err: friendlyErrorText(e) }), 'error');
   } finally {
     m.saving = false;
-    if (mine === run) syncChoice();
+    if (mine === run) { syncChoice(); syncChanged(); }
   }
 }
 
@@ -273,6 +322,10 @@ export async function openStickerDialog() {
     redraw(run);
   };
   saveBtn.onclick = () => { save(run); };
+  const changedBtn = $('stickerSaveChanged');
+  changedBtn.classList.add('hidden');
+  $('stickerChangedCount').classList.add('hidden');
+  changedBtn.onclick = () => { save(run, true); };
   $('stickerClose').onclick = closeStickerDialog;
   modal.onclick = (e) => { if (e.target === modal) closeStickerDialog(); };
   modal.onkeydown = (e) => {
@@ -292,7 +345,7 @@ export async function openStickerDialog() {
 
   const { speakers, skipped } = await collectSpeakers(state.boxes, { GetPresets, PhoneAddressFor, PhoneQR, ResolveStationLogo, StickerImage });
   if (mine !== run || modal.classList.contains('hidden')) return;
-  model = { speakers, skipped, measure: makeMeasure(), squeeze: squeezeFor(), large: largeBox.checked, layout: null, images: new Map(), sheet: [], saving: false };
+  model = { speakers, skipped, measure: makeMeasure(), squeeze: squeezeFor(), large: largeBox.checked, layout: null, images: new Map(), sheet: [], changed: null, saving: false };
   const list = $('stickerSpeakers');
   list.innerHTML = speakersHTML(speakers);
   $('stickerSkipped').innerHTML = skippedHTML(skipped);

@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { collectSpeakers } from './collect.js';
 import { layoutStickers } from './layout.js';
 import {
+  changedKeys,
+  changedPlan,
   chosenSpeakers,
   forgetReadings,
   finishHint,
   hintState,
   housingOf,
+  keyLook,
   keysFingerprint,
   largeTextOn,
   logoRequest,
@@ -16,6 +19,8 @@ import {
   offerHint,
   presetKind,
   printedFingerprints,
+  printedLooks,
+  printedRecord,
   rememberPrinted,
   setHousing,
   setLargeText,
@@ -433,5 +438,153 @@ describe('collectSpeakers', () => {
     expect(skipped).toEqual(['Office', 'Den']);
     expect(a.GetPresets).not.toHaveBeenCalledWith('192.0.2.3', expect.anything());
     expect(a.GetPresets).not.toHaveBeenCalledWith('192.0.2.4', expect.anything());
+  });
+});
+
+describe('only what changed since the last sheet', () => {
+  beforeEach(() => forgetReadings());
+
+  const LOGO = 'data:image/png;base64,AAAA';
+  const OTHER_LOGO = 'data:image/png;base64,BBBB';
+  const all = () => true;
+  // A speaker as the dialog has it: its keys with their logos resolved.
+  const sp = (box, presets, logos = {}) => ({
+    id: speakerId(box), name: box.friendlyName, model: box.model, housing: 'white', chosen: true, qr: LOGO,
+    keys: stickerKeys(box, presets).map(({ preset: _preset, ...k }) => ({ ...k, logo: logos[k.n] || null })),
+  });
+  const printed = (sheet, storage, drawn = all) => {
+    const rec = printedRecord(sheet, drawn);
+    rememberPrinted(rec.fingerprints, storage, rec.looks);
+  };
+  const rename = (slot, name) => PRESETS.map((p) => (p.slot === slot ? { ...p, name } : p));
+
+  it('describes a key by what its cell shows: the logo when it is painted, else the list symbol or the letter', () => {
+    const k = { n: 3, name: 'Road Trip', kind: 'playlist', logo: LOGO, twice: { name: 'Evening', kind: 'playlist' } };
+    const look = keyLook(k, all);
+    expect(look[0]).toBe('Road Trip');
+    expect(look[1]).toMatch(/^logo:/);
+    expect(look.slice(2)).toEqual(['Evening', 'list']);
+    // A logo that does not decode prints as the list symbol, a station's as its letter.
+    expect(keyLook(k, () => false)[1]).toBe('list');
+    expect(keyLook({ ...k, kind: 'station' }, () => false)[1]).toBe('letter');
+    expect(keyLook({ ...k, logo: OTHER_LOGO }, all)[1]).not.toBe(look[1]);
+    expect(keyLook({ n: 2, name: '', kind: 'station', logo: null, twice: null }, all)).toEqual(['', 'letter', '', '']);
+  });
+
+  it('is not offered before a sheet was saved', () => {
+    const storage = fakeStorage();
+    const kitchen = sp(KITCHEN, rename(1, 'Jazz 24'));
+    expect(changedKeys(kitchen, all, storage)).toBeNull();
+    expect(changedPlan([kitchen], all, storage)).toEqual({ offered: false, count: 0, sheet: [] });
+  });
+
+  it('is not offered when nothing changed since the sheet', () => {
+    const storage = fakeStorage();
+    const kitchen = sp(KITCHEN, PRESETS, { 1: LOGO });
+    printed([kitchen], storage);
+    expect(changedKeys(kitchen, all, storage).keys).toEqual([]);
+    expect(changedPlan([kitchen], all, storage).offered).toBe(false);
+  });
+
+  it('is never offered for a sheet saved by a version that kept only the fingerprint', () => {
+    const storage = fakeStorage();
+    // What earlier versions remembered: the fingerprint and nothing per key.
+    rememberPrinted({ [speakerId(KITCHEN)]: keysFingerprint(stickerKeys(KITCHEN, PRESETS)) }, storage);
+    const kitchen = sp(KITCHEN, rename(1, 'Jazz 24'));
+    expect(printedLooks(kitchen.id, storage)).toBeNull();
+    expect(changedPlan([kitchen], all, storage).offered).toBe(false);
+    // Nor when such a version saved a sheet again after this one: its
+    // fingerprint no longer matches the one kept with the keys.
+    printed([sp(KITCHEN, PRESETS)], storage);
+    expect(printedLooks(kitchen.id, storage)).not.toBeNull();
+    rememberPrinted({ [kitchen.id]: keysFingerprint(kitchen.keys) }, storage);
+    expect(printedLooks(kitchen.id, storage)).toBeNull();
+  });
+
+  it('ignores what it cannot read', () => {
+    const storage = fakeStorage();
+    printed([sp(KITCHEN, PRESETS)], storage);
+    storage.setItem('str.stickerPrintedKeys', JSON.stringify({ [speakerId(KITCHEN)]: { v: 1, fp: printedFingerprints(storage)[speakerId(KITCHEN)], keys: [['a']] } }));
+    expect(printedLooks(speakerId(KITCHEN), storage)).toBeNull();
+    storage.setItem('str.stickerPrintedKeys', '{not json');
+    expect(printedLooks(speakerId(KITCHEN), storage)).toBeNull();
+    expect(changedPlan([sp(KITCHEN, PRESETS)], all, broken).offered).toBe(false);
+  });
+
+  it('finds exactly the keys whose cell would print differently', () => {
+    const storage = fakeStorage();
+    printed([sp(KITCHEN, PRESETS, { 1: LOGO, 3: LOGO })], storage);
+    // Key 1 renamed, key 2 filled, key 3 another cover; the rest unchanged
+    // but read in another order.
+    const now = [...rename(1, 'Jazz 24'), { slot: 2, name: 'Talk', type: 'radio' }].reverse();
+    const ch = changedKeys(sp(KITCHEN, now, { 1: LOGO, 3: OTHER_LOGO }), all, storage);
+    expect(ch.keys).toEqual([1, 2, 3]);
+  });
+
+  it('does not count a change the sticker does not show', () => {
+    const storage = fakeStorage();
+    printed([sp(KITCHEN, PRESETS, { 1: LOGO })], storage);
+    // Another stream behind the same name and logo prints the same cell.
+    const now = PRESETS.map((p) => (p.slot === 1 ? { ...p, stream_url: 'https://other.example.com/jazz' } : p));
+    expect(changedKeys(sp(KITCHEN, now, { 1: LOGO }), all, storage).keys).toEqual([]);
+  });
+
+  it('counts a logo that no longer decodes, which prints as the letter', () => {
+    const storage = fakeStorage();
+    printed([sp(KITCHEN, PRESETS, { 1: LOGO })], storage);
+    expect(changedKeys(sp(KITCHEN, PRESETS, { 1: LOGO }), () => false, storage).keys).toEqual([1]);
+  });
+
+  it('puts only the speakers with a changed key on the sheet, their remote sticker only when a name changed', () => {
+    const storage = fakeStorage();
+    const DEN = { ...OFFICE, deviceID: 'den', friendlyName: 'Den' };
+    printed([sp(KITCHEN, PRESETS, { 1: LOGO }), sp(OFFICE, []), sp(DEN, [])], storage);
+    const renamed = sp(KITCHEN, rename(3, 'Long Drive'), { 1: LOGO });
+    const den = sp(DEN, [{ slot: 2, name: 'Jazz', type: 'radio' }]);
+    let plan = changedPlan([renamed, sp(OFFICE, []), den], all, storage);
+    expect(plan.sheet.map((s) => [s.name, s.changed, s.remote, s.keysOnly])).toEqual([['Kitchen', [3], true, true], ['Den', [2], true, true]]);
+    expect(plan.count).toBe(2);
+    expect(plan.offered).toBe(true);
+    // Only a new logo: the key sticker again, not the remote sticker, which
+    // shows no logos.
+    plan = changedPlan([sp(KITCHEN, PRESETS, { 1: OTHER_LOGO })], all, storage);
+    expect(plan.sheet.map((s) => [s.changed, s.remote])).toEqual([[[1], false]]);
+    // A speaker left off the sheet is not on this one either.
+    expect(changedPlan([{ ...renamed, chosen: false }], all, storage).offered).toBe(false);
+  });
+
+  it('is up to date after the sheet of only what changed was saved, and the marker clears', () => {
+    const storage = fakeStorage();
+    const office = sp(OFFICE, [{ slot: 1, name: 'News', type: 'radio' }]);
+    printed([sp(KITCHEN, PRESETS, { 1: LOGO }), office], storage);
+    const changed = rename(1, 'Jazz 24');
+    noteSpeakerKeys(KITCHEN, changed, storage);
+    expect(stickersStale()).toBe(true);
+    const now = [sp(KITCHEN, changed, { 1: LOGO }), office];
+    const plan = changedPlan(now, all, storage);
+    expect(plan.sheet.map((s) => s.id)).toEqual([speakerId(KITCHEN)]);
+    const officeLooks = printedLooks(office.id, storage);
+    // What the dialog does once that sheet is saved.
+    printed(plan.sheet, storage);
+    expect(changedPlan(now, all, storage).offered).toBe(false);
+    expect(printedLooks(office.id, storage)).toEqual(officeLooks);
+    noteSpeakerKeys(KITCHEN, changed, storage);
+    expect(stickersStale()).toBe(false);
+  });
+
+  it('lays out only the key stickers and the remote stickers that changed', () => {
+    const measure = (text, { size }) => String(text).length * size * 0.5;
+    const storage = fakeStorage();
+    printed([sp(KITCHEN, PRESETS, { 1: LOGO }), sp(OFFICE, [{ slot: 1, name: 'News', type: 'radio' }])], storage);
+    const plan = changedPlan([sp(KITCHEN, PRESETS, { 1: OTHER_LOGO }), sp(OFFICE, [{ slot: 1, name: 'Talk', type: 'radio' }])], all, storage);
+    for (const large of [false, true]) {
+      const { pages } = layoutStickers(plan.sheet, { measure, large, texts: { instruction: 'Cut', control: '100 mm' } });
+      const pieces = pages.flatMap((p) => p.pieces).map((p) => [plan.sheet[p.speaker].name, p.part]);
+      // Kitchen: a new logo, so its sticker but not its remote sticker.
+      // Office: a new name, so both arcs (one sticker) and its remote
+      // sticker, never its code piece.
+      expect(pieces).toEqual([['Kitchen', 'main'], ['Office', 'back'], ['Office', 'front'], ['Office', 'remote']]);
+      expect(pages.every((p) => p.guide.length === 0)).toBe(true);
+    }
   });
 });

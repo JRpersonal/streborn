@@ -71,8 +71,12 @@ export function logoRequest(p) {
 // readings that would print the same names on the same keys. Logos and the
 // housing colour are not part of it.
 export function keysFingerprint(keys) {
-  const text = JSON.stringify((keys || []).map((k) => [k.n, k.name, k.kind, k.twice ? k.twice.name : '', k.twice ? k.twice.kind : '']));
-  // FNV-1a, 32 bit: a fingerprint to compare, not a secret.
+  return fnv1a(JSON.stringify((keys || []).map((k) => [k.n, k.name, k.kind, k.twice ? k.twice.name : '', k.twice ? k.twice.kind : ''])));
+}
+
+// fnv1a: FNV-1a, 32 bit, as 8 hex digits: a fingerprint to compare, not a
+// secret.
+function fnv1a(text) {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -81,10 +85,54 @@ export function keysFingerprint(keys) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+// keyLook is what one key's cell shows on the printed sticker, as plain data
+// that can be kept and compared: [name, tile, pressed-twice name, pressed-twice
+// symbol]. The tile is what draw.js paints on it: the logo (kept as its
+// length and fingerprint, not the picture), else the list symbol for a
+// playlist, else the first letter of the name, which the name already says.
+// The number is the key's place in the list. drawn(src) tells whether a logo
+// was really painted: one that did not decode prints as the letter tile.
+export function keyLook(key, drawn) {
+  const k = key || {};
+  const name = String(k.name || '');
+  let tile = 'letter';
+  if (k.logo && drawn(k.logo)) tile = `logo:${String(k.logo).length}:${fnv1a(String(k.logo))}`;
+  else if (name && k.kind === 'playlist') tile = 'list';
+  const twice = k.twice && k.twice.name ? k.twice : null;
+  return [name, tile, twice ? String(twice.name) : '', twice && twice.kind === 'playlist' ? 'list' : ''];
+}
+
+// keyLooks is keyLook for keys 1 to 6 of a speaker, in that order.
+export function keyLooks(keys, drawn) {
+  const list = Array.isArray(keys) ? keys : [];
+  const out = [];
+  for (let n = 1; n <= ROW_SIZE; n++) out.push(keyLook(list.find((k) => k && k.n === n), drawn));
+  return out;
+}
+
+// printedRecord is what is remembered about a saved sheet, by speaker: the
+// fingerprint the out-of-date marker compares, and what every key's cell
+// showed. drawn(src) tells which logos were really painted.
+export function printedRecord(sheet, drawn) {
+  const fingerprints = {};
+  const looks = {};
+  for (const sp of sheet || []) {
+    if (!sp || !sp.id) continue;
+    const fp = keysFingerprint(sp.keys);
+    fingerprints[sp.id] = fp;
+    looks[sp.id] = { v: 1, fp, keys: keyLooks(sp.keys, drawn) };
+  }
+  return { fingerprints, looks };
+}
+
 // ---------- remembered on this computer ----------
 
 const HOUSING_KEY = 'str.stickerHousing';
 const PRINTED_KEY = 'str.stickerPrinted';
+// What every key's cell showed on the last saved sheet, by speaker. Kept
+// apart from PRINTED_KEY, whose values stay plain fingerprints for the
+// versions that only know those.
+const PRINTED_LOOKS_KEY = 'str.stickerPrintedKeys';
 const HINT_KEY = 'str.stickerHint';
 const LARGE_KEY = 'str.stickerLarge';
 const LEFT_OUT_KEY = 'str.stickerLeftOut';
@@ -158,10 +206,60 @@ export function printedFingerprints(storage) {
   return readMap(PRINTED_KEY, storage);
 }
 
-// rememberPrinted records a saved sheet. Speakers that were not on it keep
+// rememberPrinted records a saved sheet: the fingerprints, and with looks
+// (printedRecord) what each key showed. Speakers that were not on it keep
 // what was remembered for them.
-export function rememberPrinted(fingerprints, storage) {
+export function rememberPrinted(fingerprints, storage, looks = null) {
   writeMap(PRINTED_KEY, { ...readMap(PRINTED_KEY, storage), ...fingerprints }, storage);
+  if (looks) writeMap(PRINTED_LOOKS_KEY, { ...readMap(PRINTED_LOOKS_KEY, storage), ...looks }, storage);
+}
+
+const isLook = (l) => Array.isArray(l) && l.length === 4 && l.every((v) => typeof v === 'string');
+
+// printedLooks is what each key of speaker id showed on its last saved
+// sheet, or null when that is not known for sure: never saved, saved by a
+// version that kept only the fingerprint, or saved again since by such a
+// version (the fingerprint kept beside the looks no longer matches the one
+// the out-of-date marker uses).
+export function printedLooks(id, storage) {
+  const rec = readMap(PRINTED_LOOKS_KEY, storage)[id];
+  if (!rec || rec.v !== 1 || !Array.isArray(rec.keys) || rec.keys.length !== ROW_SIZE || !rec.keys.every(isLook)) return null;
+  const fp = printedFingerprints(storage)[id];
+  if (!fp || rec.fp !== fp) return null;
+  return rec.keys;
+}
+
+// changedKeys is the numbers of the keys of a speaker whose cell would print
+// differently from its last saved sheet, or null when that sheet is not known
+// key by key (printedLooks). drawn as for keyLook.
+export function changedKeys(sp, drawn, storage) {
+  const before = sp && sp.id ? printedLooks(sp.id, storage) : null;
+  if (!before) return null;
+  const now = keyLooks(sp.keys, drawn);
+  const out = [];
+  now.forEach((look, i) => {
+    if (look.some((v, j) => v !== before[i][j])) out.push(i + 1);
+  });
+  return { keys: out, before, now };
+}
+
+// changedPlan is the sheet of only what changed since the last saved sheet,
+// for the chosen speakers: every speaker with a changed key, with its key
+// sticker, and its remote sticker only when that changed as well (the remote
+// sticker shows each key's names, no logos or symbols). A speaker whose last
+// sheet is not known key by key is never on it. count is the number of
+// changed keys; offered is false when there is nothing to print.
+export function changedPlan(speakers, drawn, storage) {
+  const sheet = [];
+  let count = 0;
+  for (const sp of chosenSpeakers(speakers)) {
+    const ch = changedKeys(sp, drawn, storage);
+    if (!ch || !ch.keys.length) continue;
+    count += ch.keys.length;
+    const remote = ch.keys.some((n) => ch.now[n - 1][0] !== ch.before[n - 1][0] || ch.now[n - 1][2] !== ch.before[n - 1][2]);
+    sheet.push({ ...sp, keysOnly: true, remote, changed: ch.keys });
+  }
+  return { offered: sheet.length > 0, count, sheet };
 }
 
 // The stale set: speakers whose keys were seen to differ from their printed
