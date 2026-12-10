@@ -33,13 +33,14 @@
 // A poll never rebuilds the search field under the user's fingers, and the
 // outcome line stays one live region that a screen reader hears change.
 //
-// Next to the heading of the keys sits the "More key actions" menu
-// (Transfer, Print stickers; views/music/keysmenu.js): copying this speaker's
-// keys to other speakers and printing key stickers belong with the keys, not
-// with Radio, where people who mostly listen to the Library never looked
-// (discussion #2350). It is the Music view's own menu node, moved here
-// (placeKeyActions), so its entries keep their ids, their handlers and their
-// flows; the copy's source is the page's speaker, the one you control.
+// Next to the heading of the keys sit Transfer, a button of its own, and the
+// "More key actions" menu (Print stickers; views/music/keysmenu.js): copying
+// this speaker's keys to other speakers and printing key stickers belong with
+// the keys, not only with Radio, where people who mostly listen to the
+// Library never looked (discussion #2350). They are the Music view's own
+// nodes, moved here (placeKeyActions), so they keep their ids, their handlers
+// and their flows; the copy's source is the page's speaker, the one you
+// control.
 //
 // The editor sits in its own slot of the Keys panel (speaker.js), outside the
 // classic settings body, so a reload of the settings never takes it down. It
@@ -126,8 +127,10 @@ let aimFocus = '';
 // at once; a visit much later must not land on an old choice.
 export const AIM_MS = 30000;
 
-// The "More key actions" menu (#keyActions), once found: a rebuilt frame
-// takes it down with the old slot, and the next paint puts it into the new one.
+// Transfer (#presetTransferBtn) and the "More key actions" menu (#keyActions),
+// once found: a rebuilt frame takes them down with the old slot, and the next
+// paint puts them into the new one.
+let transferBtn = null;
 let keyActions = null;
 
 const L = (k, v) => t(`ui2.speakers.keyEditor.${k}`, v);
@@ -290,20 +293,30 @@ function paint(force = false) {
   if (aimFocus) focusAim();
 }
 
-// placeKeyActions moves the "More key actions" menu (Transfer, Print
-// stickers) from wherever it is into its slot beside the keys' heading, once
-// per frame: a repaint that finds it there moves nothing, so a menu that has
-// the keyboard keeps it. deps.syncKeyActions brings its entries up to date
-// right away (Transfer is off without another speaker) instead of at the next
-// status poll.
+// placeKeyActions moves Transfer and the "More key actions" menu (Print
+// stickers) from wherever they are into their slot beside the keys' heading,
+// Transfer first, once per frame: a repaint that finds them there moves
+// nothing, so a button or a menu that has the keyboard keeps it.
+// deps.syncKeyActions brings them up to date right away (Transfer is off
+// without another speaker) instead of at the next status poll.
 function placeKeyActions() {
   const slot = root.querySelector('#kaeKeyActions');
   if (!slot) return;
-  const found = typeof document !== 'undefined' ? document.getElementById('keyActions') : null;
+  const doc = typeof document !== 'undefined' ? document : null;
+  const foundTransfer = doc ? doc.getElementById('presetTransferBtn') : null;
+  if (foundTransfer) transferBtn = foundTransfer;
+  const found = doc ? doc.getElementById('keyActions') : null;
   if (found) keyActions = found;
-  if (!keyActions || keyActions.parentNode === slot) return;
-  slot.appendChild(keyActions);
-  if (typeof deps.syncKeyActions === 'function') deps.syncKeyActions();
+  let moved = false;
+  if (transferBtn && transferBtn.parentNode !== slot) {
+    slot.insertBefore(transferBtn, slot.firstChild);
+    moved = true;
+  }
+  if (keyActions && keyActions.parentNode !== slot) {
+    slot.appendChild(keyActions);
+    moved = true;
+  }
+  if (moved && typeof deps.syncKeyActions === 'function') deps.syncKeyActions();
 }
 
 // part redraws one part of the frame when what it shows changed.

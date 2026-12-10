@@ -148,6 +148,16 @@ export function closeKeyCopyReview(reason = 'closed') {
   if (cur) cur.settle(reason);
 }
 
+// closeKeyCopyReviewOutside closes the open review unless it sits inside
+// view, the node of the view now shown: a review lives under the keys it was
+// opened from (Speakers > Keys and alarms, or Radio in the preview) and does
+// not wait, unseen, on another view for an answer.
+export function closeKeyCopyReviewOutside(view) {
+  const node = typeof document !== 'undefined' ? document.getElementById(PANEL_ID) : null;
+  if (node && view && typeof view.contains === 'function' && view.contains(node)) return;
+  closeKeyCopyReview();
+}
+
 // keyCopyReviewSource is the host of the speaker whose keys the open review
 // is about, '' when none is open. The page closes a review whose source is no
 // longer the chosen speaker.
@@ -156,9 +166,9 @@ export function keyCopyReviewSource() {
 }
 
 // mountPanel puts the review under the row that holds anchor (the Transfer
-// entry: the keys' heading row of the key editor on Speakers > Keys and
-// alarms, #2350), full width, with its heading, the "checking" line and the
-// buttons.
+// button pressed: the keys' heading row of the key editor on Speakers > Keys
+// and alarms, #2350, or the keys' head line on Radio), full width, with its
+// heading, the "checking" line and the buttons.
 function mountPanel(anchor, t, checkingText, sourceName) {
   closeKeyCopyReview();
   const panel = el('section', { id: PANEL_ID, class: 'ui2-xfer-review', 'aria-labelledby': `${PANEL_ID}Title` });
@@ -172,7 +182,7 @@ function mountPanel(anchor, t, checkingText, sourceName) {
   const cancel = el('button', { type: 'button', id: `${PANEL_ID}Cancel`, class: 'u-btn u-btn--secondary' }, t('common.cancel'));
   actions.append(copy, cancel);
   panel.append(title, intro, status, list, actions);
-  const row = anchor && anchor.closest ? (anchor.closest('.kae-keys-head') || anchor) : null;
+  const row = anchor && anchor.closest ? (anchor.closest('.kae-keys-head') || anchor.closest('.ui2-keys-head') || anchor) : null;
   if (row && row.parentNode) row.insertAdjacentElement('afterend', panel);
   else document.body.appendChild(panel);
   return { panel, title, status, list, copy, cancel };

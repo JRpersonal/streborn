@@ -1,12 +1,12 @@
-// The "More key actions" menu by the keys (discussion #2272): Transfer and
-// Print stickers as entries of one menu button instead of two buttons under
-// the keys. Checked here without a DOM: the markup's menu semantics, the
-// arrow-key arithmetic, the aria-disabled switch, and that both entries keep
-// their ids and handlers.
+// Transfer and the "More key actions" menu by the keys: Transfer is a small
+// button of its own, the menu holds Print stickers (discussion #2272, then
+// Transfer out of the menu so people find it). Checked here without a DOM:
+// the markup, the menu semantics, the arrow-key arithmetic, the aria-disabled
+// switch, and that both keep their ids and handlers.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { setLocale, t } from '../../i18n/index.js';
-import { isItemDisabled, keyActionsMenuHTML, nextIndex, setItemDisabled } from './keysmenu.js';
+import { TRANSFER_BTN, isItemDisabled, keyActionsMenuHTML, nextIndex, setItemDisabled, transferButtonHTML } from './keysmenu.js';
 import { musicViewMarkup } from './markup.js';
 
 setLocale('en');
@@ -38,21 +38,37 @@ describe('keyActionsMenuHTML', () => {
   });
 });
 
-describe('the Music view holds Transfer and Print stickers in the menu', () => {
+describe('the Music view shows Transfer as a button and keeps Print stickers in the menu', () => {
   const view = musicViewMarkup();
-  const menu = view.slice(view.indexOf('id="keyActionsMenu"'), view.indexOf('</div>', view.indexOf('id="keyActionsMenu"')));
+  const rowAt = view.indexOf('<div class="preset-copy-row">');
+  const row = view.slice(rowAt, view.indexOf('id="stickerHint"'));
+  const menuAt = view.indexOf('id="keyActionsMenu"');
+  const menu = view.slice(menuAt, view.indexOf('</div>', menuAt));
+  const transferTag = () => {
+    const at = view.indexOf('id="presetTransferBtn"');
+    return view.slice(view.lastIndexOf('<button', at), view.indexOf('>', at) + 1);
+  };
 
-  it('as menu entries with their old ids, out of the Tab order', () => {
-    expect(menu).toMatch(/<button type="button" role="menuitem" tabindex="-1" class="key-actions-item" id="presetTransferBtn"/);
+  it('Transfer is a visible small button under the keys, before the menu, not in it', () => {
+    expect(rowAt).toBeGreaterThan(-1);
+    expect(row).toContain('id="presetTransferBtn"');
+    expect(row.indexOf('id="presetTransferBtn"')).toBeLessThan(row.indexOf('id="keyActions"'));
+    expect(menu).not.toContain('presetTransferBtn');
+    const tag = transferTag();
+    expect(tag).toMatch(/class="btn btn-mini preset-transfer-btn"/);
+    expect(tag).not.toContain('role="menuitem"');
+    expect(tag).not.toContain('tabindex="-1"');
+    expect(row).toContain(`>${t('presets.transferBtn')}</span>`);
+  });
+
+  it('the menu holds Print stickers only, with its old id, out of the Tab order', () => {
+    expect(menu.match(/role="menuitem"/g)).toHaveLength(1);
     expect(menu).toMatch(/<button class="key-actions-item sticker-print-btn" id="stickerPrintBtn" type="button" role="menuitem" tabindex="-1"/);
-    expect(menu.indexOf('presetTransferBtn')).toBeLessThan(menu.indexOf('stickerPrintBtn'));
-    expect(menu).toContain(`>${t('presets.transferBtn')}</span>`);
     expect(menu).toContain(`>${t('stickers.btn')}</span>`);
   });
 
-  it('Transfer starts off the menu way (aria-disabled), never with the disabled attribute', () => {
-    const at = menu.indexOf('id="presetTransferBtn"');
-    const tag = menu.slice(menu.lastIndexOf('<button', at), menu.indexOf('>', at));
+  it('Transfer starts off by aria-disabled, never with the disabled attribute', () => {
+    const tag = transferTag();
     expect(tag).toContain('aria-disabled="true"');
     expect(tag).not.toMatch(/\sdisabled(\s|>|$)/);
   });
@@ -62,9 +78,14 @@ describe('the Music view holds Transfer and Print stickers in the menu', () => {
     expect(view).toContain('id="stickerHint"');
   });
 
-  it('shows no second Transfer or Print stickers button outside the menu', () => {
+  it('shows one Transfer and one Print stickers button', () => {
     expect(view.match(/id="presetTransferBtn"/g)).toHaveLength(1);
     expect(view.match(/id="stickerPrintBtn"/g)).toHaveLength(1);
+  });
+
+  it('transferButtonHTML is that button', () => {
+    expect(row).toContain(transferButtonHTML());
+    expect(transferButtonHTML()).toContain(`id="${TRANSFER_BTN}"`);
   });
 });
 
@@ -103,7 +124,7 @@ describe('setItemDisabled', () => {
   });
 });
 
-describe('Transfer keeps its behaviour as a menu entry', () => {
+describe('Transfer keeps its behaviour as a button of its own', () => {
   const src = readFileSync(new URL('./presets.js', import.meta.url), 'utf8');
   const fn = (name) => {
     const at = src.indexOf(name);
@@ -115,11 +136,25 @@ describe('Transfer keeps its behaviour as a menu entry', () => {
     expect(src).not.toMatch(/btn\.disabled\s*=/);
   });
 
-  it('does nothing when chosen while off', () => {
-    expect(fn('export function wirePresetTransferRow')).toContain('if (transferBusy || isItemDisabled(btn)) return;');
+  it('does nothing when pressed while off', () => {
+    expect(fn('export async function startTransfer')).toContain('if (transferBusy || isItemDisabled(btn)) return;');
   });
 
-  it('gives the keyboard back to the menu button after the review', () => {
-    expect(fn('export function wirePresetTransferRow')).toContain('const back = $(KEY_ACTIONS_BTN) || btn;');
+  it('gives the keyboard back to the Transfer button pressed after the review', () => {
+    const flow = fn('export async function startTransfer');
+    expect(flow).not.toContain('KEY_ACTIONS_BTN');
+    expect(flow).toMatch(/reviewed !== 'closed'[^\n]*btn\.focus\(\)/);
+  });
+});
+
+describe('the UI 2.0 key editor takes Transfer along with the menu', () => {
+  const src = readFileSync(new URL('../../shell2/speakers/keyeditor.js', import.meta.url), 'utf8');
+  const at = src.indexOf('function placeKeyActions()');
+  const fn = src.slice(at, src.indexOf('\n}', at));
+
+  it('moves Transfer first, then the menu, into the slot by the keys\' heading', () => {
+    expect(fn).toContain("getElementById('presetTransferBtn')");
+    expect(fn).toContain('slot.insertBefore(transferBtn, slot.firstChild)');
+    expect(fn).toContain('slot.appendChild(keyActions)');
   });
 });

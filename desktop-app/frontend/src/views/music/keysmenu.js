@@ -1,33 +1,55 @@
-// views/music/keysmenu.js: the "More key actions" menu next to the keys.
+// views/music/keysmenu.js: Transfer and the "More key actions" menu next to
+// the keys.
 //
-// Transfer and Print stickers are things done now and then, not on every
-// visit, and as two buttons under the keys they made the Radio page busier
-// than it needs to be (discussion #2272). They sit in one menu button
-// instead, in both layouts: next to the keys' heading in the UI 2.0 preview
-// (ui2radio.js moves the row there), under the keys in the current layout.
+// Transfer (copy this speaker's keys to other speakers) is a button of its
+// own beside the menu: people looked for it and did not find it in a menu.
+// Print stickers is done now and then, so it stays in the menu button (the
+// two used to be buttons under the keys and made the Radio page busier,
+// discussion #2272). Both sit together in both layouts: under the keys in the
+// current layout, next to the keys' heading on Speakers > Keys and alarms in
+// the UI 2.0 preview (shell2/speakers/keyeditor.js placeKeyActions, #2350),
+// and Radio in the preview has a Transfer button of its own in the keys' head
+// line (ui2radio.js) that runs the very same flow (presets.js startTransfer).
 //
-// The entries are the very buttons they were (#presetTransferBtn,
-// #stickerPrintBtn), with their own handlers (presets.js, stickers/dialog.js),
-// so each one does exactly what it did. Only the way to them changed:
+// Transfer and Print stickers keep their ids (#presetTransferBtn,
+// #stickerPrintBtn) and their own handlers (presets.js, stickers/dialog.js).
+// The menu:
 //   - a menu button (aria-haspopup="menu", aria-expanded) opens a role=menu
 //     list of role=menuitem entries;
 //   - Enter, Space and Arrow Down open it on the first entry, Arrow Up on the
 //     last; in it the arrows move (wrapping), Home and End jump, Escape closes
 //     it and puts the keyboard back on the button, Tab closes it and moves on;
 //   - a click outside closes it;
-//   - an entry that cannot be used (Transfer with no other speaker, or while
-//     a transfer runs) stays in the list for the keyboard, marked
+//   - an entry that cannot be used stays in the list for the keyboard, marked
 //     aria-disabled, and does nothing when chosen.
 // Choosing an entry closes the menu first and puts the keyboard on the menu
 // button, so a dialog the entry opens gives the keyboard back there.
+// Transfer, a plain button, is switched off the same way (aria-disabled), so
+// the keyboard still reaches it and its tooltip says why it is off.
 
 import { t } from '../../i18n/index.js';
-import { escapeAttr } from '../../utils.js';
+import { escapeAttr, escapeHtml } from '../../utils.js';
 
 const $ = (id) => (typeof document === 'undefined' ? null : document.getElementById(id));
 
 export const KEY_ACTIONS_BTN = 'keyActionsBtn';
 export const KEY_ACTIONS_MENU = 'keyActionsMenu';
+
+export const TRANSFER_BTN = 'presetTransferBtn';
+// Radio's own Transfer in the keys' head line of the UI 2.0 preview
+// (ui2radio.js ui2KeysHeadHTML).
+export const UI2_RADIO_TRANSFER_BTN = 'ui2KeysTransferBtn';
+
+// TRANSFER_ICON is the Transfer buttons' icon: a box with an arrow out of it.
+export const TRANSFER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>';
+
+// transferButtonHTML is Transfer, a small button of its own next to the menu.
+// It starts off (aria-disabled) until presets.js updatePresetTransferRow
+// knows there is another speaker to copy to; the words are its name, its
+// tooltip (set there) says what it does or why it is off.
+export function transferButtonHTML() {
+  return `<button type="button" class="btn btn-mini preset-transfer-btn" id="${TRANSFER_BTN}" title="" aria-disabled="true">${TRANSFER_ICON} <span class="preset-transfer-label" id="presetTransferLabel">${escapeHtml(t('presets.transferBtn'))}</span></button>`;
+}
 
 // keyActionsMenuHTML is the menu button and its (closed) list around the
 // entries' own markup.

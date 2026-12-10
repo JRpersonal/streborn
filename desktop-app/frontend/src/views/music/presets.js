@@ -25,7 +25,7 @@ import { state } from '../../state.js';
 import { strBoxes } from '../../boxes.js';
 import { noteSpeakerKeys } from '../../stickers/data.js';
 import { speakerUnitName } from '../../unitname.js';
-import { KEY_ACTIONS_BTN, isItemDisabled, setItemDisabled } from './keysmenu.js';
+import { TRANSFER_BTN, UI2_RADIO_TRANSFER_BTN, isItemDisabled, setItemDisabled } from './keysmenu.js';
 import {
   $,
   appArtFromBoxArt,
@@ -535,110 +535,129 @@ function presetTransferTargets() {
 // mid-copy and under an open review, and a second press started a second run.
 let transferBusy = false;
 
+// The Transfer buttons: #presetTransferBtn next to the "More key actions"
+// menu (keysmenu.js; under the keys in the current layout, on Speakers > Keys
+// and alarms in the UI 2.0 preview) and, in the preview, the one in the keys'
+// head line on Radio (ui2radio.js). Both run startTransfer.
+const transferButtons = () => [$(TRANSFER_BTN), $(UI2_RADIO_TRANSFER_BTN)].filter(Boolean);
+
 export function updatePresetTransferRow() {
-  const btn = $('presetTransferBtn');
-  if (!btn) return;
   const targets = presetTransferTargets();
   const ok = targets.length > 0;
-  // An entry of the "More key actions" menu (keysmenu.js): off by
-  // aria-disabled, so the keyboard still finds it in the list.
-  setItemDisabled(btn, !ok || transferBusy);
-  // The words it shows ("Transfer") are its name; what it does, or why it
-  // is off, is its tooltip and so its description. An aria-label with the
-  // tooltip's words hid the visible name from voice control (WCAG 2.5.3).
-  btn.title = ok ? t('settingsView.copyPresetsHeading') : t('presets.transferNoTargets');
-  btn.removeAttribute('aria-label');
+  for (const btn of transferButtons()) {
+    // Off by aria-disabled, never the disabled attribute: the keyboard still
+    // reaches it and its tooltip says why it is off.
+    setItemDisabled(btn, !ok || transferBusy);
+    // The words it shows ("Transfer") are its name; what it does, or why it
+    // is off, is its tooltip and so its description. An aria-label with the
+    // tooltip's words hid the visible name from voice control (WCAG 2.5.3).
+    btn.title = ok ? t('settingsView.copyPresetsHeading') : t('presets.transferNoTargets');
+    btn.removeAttribute('aria-label');
+  }
+  // Radio's own Transfer only shows when there is a speaker to copy to: on a
+  // one-speaker home it would be a button that can never do anything, on the
+  // page people use most.
+  const radio = $(UI2_RADIO_TRANSFER_BTN);
+  if (radio) radio.hidden = !ok;
 }
 
 export function wirePresetTransferRow() {
-  const btn = $('presetTransferBtn');
-  if (!btn || btn.dataset.wired) return;
-  btn.dataset.wired = '1';
-  btn.onclick = async () => {
-    if (transferBusy || isItemDisabled(btn)) return;
-    const box = state.currentBox;
-    if (!box || box.kind === 'stock') return;
-    const targets = presetTransferTargets();
-    if (!targets.length) { showToast(t('presets.transferNoTargets')); return; }
-    const opts = targets
-      .map(b => `<option value="${escapeAttr(b.host)}|${b.port || 0}">${escapeHtml(getBoxLabel(b))}</option>`)
-      .join('');
-    const allOpt = targets.length > 1
-      ? `<option value="__ALL__">${escapeHtml(t('settingsView.copyPresetsAllTargets'))}</option>`
-      : '';
-    // A speaker with the second row of keys (#1110) copies both rows. The
-    // intro is neutral; the line under it follows the key choice (#1551): all
-    // ticked replaces the keys on the target, some ticked keeps the others.
-    const twoRows = boxPresetRows(box, state.presets) >= 2;
-    const sourcePresets = state.presets.slice();
-    const sourceKeys = transferableKeys(sourcePresets, boxMaxSlot(box, sourcePresets));
-    const intro = sourceKeys.length
-      ? t('presets.transferIntro', { name: getBoxLabel(box) })
-      : t(twoRows ? 'settingsView.copyPresetsHelpAll' : 'settingsView.copyPresetsHelp');
-    const body = `<p>${escapeHtml(intro)}</p>`
-      + `<p id="presetXferScope">${escapeHtml(transferScopeText(twoRows, true))}</p>`
-      + transferKeysMarkup(sourceKeys)
-      + `<select id="presetXferTarget" class="preset-xfer-select" style="width:100%;box-sizing:border-box;">${opts}${allOpt}</select>`;
-    const asked = confirmWarn(t('settingsView.copyPresetsHeading'), body, {
-      confirmLabel: t('presets.transferBtn'),
-      confirmClass: 'btn btn-warning',
-    });
-    // The dialog body is in place as soon as confirmWarn returns.
-    wireTransferKeys(twoRows);
-    const ok = await asked;
-    if (!ok) return;
-    const sel = document.querySelector('#presetXferTarget');
-    const val = sel ? sel.value : '';
-    if (!val) return;
-    // Every key ticked is the whole-set copy it has always been. A choice of
-    // keys copies only those and leaves the target's other keys alone (#1551).
-    const slots = chosenSlots(document.querySelectorAll('#presetXferKeys input[type="checkbox"]'));
-    const report = transferReport();
-    if (sourceKeys.length && !slots.length) {
-      if (report) report(t('presets.transferKeysNone'), 'warn');
-      else showToast(t('presets.transferKeysNone'));
+  for (const btn of transferButtons()) {
+    if (btn.dataset.wired) continue;
+    btn.dataset.wired = '1';
+    btn.onclick = () => startTransfer(btn);
+  }
+}
+
+// startTransfer is the whole Transfer flow, started from the button origin:
+// the dialog (target, keys), in the UI 2.0 preview the review and the result
+// line (ui2radio.js transferReport), then the copy. The review and the result
+// line go under the keys' heading origin sits in, and the keyboard comes back
+// to origin after the review.
+export async function startTransfer(origin) {
+  const btn = origin || $(TRANSFER_BTN);
+  if (!btn) return;
+  if (transferBusy || isItemDisabled(btn)) return;
+  const box = state.currentBox;
+  if (!box || box.kind === 'stock') return;
+  const targets = presetTransferTargets();
+  if (!targets.length) { showToast(t('presets.transferNoTargets')); return; }
+  const opts = targets
+    .map(b => `<option value="${escapeAttr(b.host)}|${b.port || 0}">${escapeHtml(getBoxLabel(b))}</option>`)
+    .join('');
+  const allOpt = targets.length > 1
+    ? `<option value="__ALL__">${escapeHtml(t('settingsView.copyPresetsAllTargets'))}</option>`
+    : '';
+  // A speaker with the second row of keys (#1110) copies both rows. The
+  // intro is neutral; the line under it follows the key choice (#1551): all
+  // ticked replaces the keys on the target, some ticked keeps the others.
+  const twoRows = boxPresetRows(box, state.presets) >= 2;
+  const sourcePresets = state.presets.slice();
+  const sourceKeys = transferableKeys(sourcePresets, boxMaxSlot(box, sourcePresets));
+  const intro = sourceKeys.length
+    ? t('presets.transferIntro', { name: getBoxLabel(box) })
+    : t(twoRows ? 'settingsView.copyPresetsHelpAll' : 'settingsView.copyPresetsHelp');
+  const body = `<p>${escapeHtml(intro)}</p>`
+    + `<p id="presetXferScope">${escapeHtml(transferScopeText(twoRows, true))}</p>`
+    + transferKeysMarkup(sourceKeys)
+    + `<select id="presetXferTarget" class="preset-xfer-select" style="width:100%;box-sizing:border-box;">${opts}${allOpt}</select>`;
+  const asked = confirmWarn(t('settingsView.copyPresetsHeading'), body, {
+    confirmLabel: t('presets.transferBtn'),
+    confirmClass: 'btn btn-warning',
+  });
+  // The dialog body is in place as soon as confirmWarn returns.
+  wireTransferKeys(twoRows);
+  const ok = await asked;
+  if (!ok) return;
+  const sel = document.querySelector('#presetXferTarget');
+  const val = sel ? sel.value : '';
+  if (!val) return;
+  // Every key ticked is the whole-set copy it has always been. A choice of
+  // keys copies only those and leaves the target's other keys alone (#1551).
+  const slots = chosenSlots(document.querySelectorAll('#presetXferKeys input[type="checkbox"]'));
+  const report = transferReport(btn);
+  if (sourceKeys.length && !slots.length) {
+    if (report) report(t('presets.transferKeysNone'), 'warn');
+    else showToast(t('presets.transferKeysNone'));
+    return;
+  }
+  let someKeys = sourceKeys.length > 0 && slots.length < sourceKeys.length;
+  transferBusy = true;
+  for (const b of transferButtons()) setItemDisabled(b, true);
+  let reviewed = 'skip';
+  try {
+    // UI 2.0 first shows what the copy will do on each speaker, key by key,
+    // and copies only after Copy. What it reviewed is the copy of exactly
+    // those keys, all ticked or not, so that copy runs: the whole-set copy
+    // judges a collision differently (it refuses the whole set) and would
+    // not match the review. An unchanged key still goes along in that copy,
+    // so the target's own buttons are set again as the whole-set copy's
+    // key sync did.
+    reviewed = await reviewBeforeCopy({ box, targets, val, slots, report, anchor: btn });
+    if (reviewed === 'cancel' || reviewed === 'closed') {
+      if (report) report(t('ui2.keyReview.cancelled'), '');
       return;
     }
-    let someKeys = sourceKeys.length > 0 && slots.length < sourceKeys.length;
-    transferBusy = true;
-    setItemDisabled(btn, true);
-    let reviewed = 'skip';
+    if (reviewed === 'copy') someKeys = true;
+    // Only the button's words: its icon stays.
+    const label = btn.querySelector('.preset-transfer-label') || btn;
+    const origLabel = label.textContent;
+    label.textContent = t('settingsView.copyPresetsBusyBtn');
     try {
-      // UI 2.0 first shows what the copy will do on each speaker, key by key,
-      // and copies only after Copy. What it reviewed is the copy of exactly
-      // those keys, all ticked or not, so that copy runs: the whole-set copy
-      // judges a collision differently (it refuses the whole set) and would
-      // not match the review. An unchanged key still goes along in that copy,
-      // so the target's own buttons are set again as the whole-set copy's
-      // key sync did.
-      reviewed = await reviewBeforeCopy({ box, targets, val, slots, report });
-      if (reviewed === 'cancel' || reviewed === 'closed') {
-        if (report) report(t('ui2.keyReview.cancelled'), '');
-        return;
-      }
-      if (reviewed === 'copy') someKeys = true;
-      // Only the entry's words: its icon stays.
-      const label = $('presetTransferLabel') || btn;
-      const origLabel = label.textContent;
-      label.textContent = t('settingsView.copyPresetsBusyBtn');
-      try {
-        if (someKeys) await runKeyTransfer({ box, targets, val, slots, report });
-        else await runPresetTransfer({ box, targets, val, twoRows, sourcePresets, report });
-      } finally {
-        label.textContent = origLabel;
-      }
+      if (someKeys) await runKeyTransfer({ box, targets, val, slots, report });
+      else await runPresetTransfer({ box, targets, val, twoRows, sourcePresets, report });
     } finally {
-      transferBusy = false;
-      updatePresetTransferRow();
-      // The review had the keyboard; it goes back to where the copy started:
-      // the menu button Transfer was chosen from (the closed menu's entry
-      // cannot take it). Not when the review was closed because the page
-      // moved on (another speaker, another view): the keyboard is wherever
-      // the user went.
-      const back = $(KEY_ACTIONS_BTN) || btn;
-      if (reviewed !== 'skip' && reviewed !== 'closed' && typeof back.focus === 'function') back.focus();
+      label.textContent = origLabel;
     }
-  };
+  } finally {
+    transferBusy = false;
+    updatePresetTransferRow();
+    // The review had the keyboard; it goes back to the Transfer button the
+    // copy started from. Not when the review was closed because the page
+    // moved on (another speaker, another view): the keyboard is wherever
+    // the user went.
+    if (reviewed !== 'skip' && reviewed !== 'closed' && typeof btn.focus === 'function') btn.focus();
+  }
 }
 
 // transferTargets is the speakers a transfer goes to: the chosen one for
@@ -660,7 +679,7 @@ function transferTargets(targets, val) {
 // two cases the copy runs as it always did. The caller keeps Transfer off
 // (transferBusy) while the review is open, so a second press cannot start a
 // second review.
-async function reviewBeforeCopy({ box, targets, val, slots, report }) {
+async function reviewBeforeCopy({ box, targets, val, slots, report, anchor }) {
   if (!report || !slots.length) return 'skip';
   const chosen = transferTargets(targets, val);
   return reviewKeyCopy({
@@ -668,7 +687,7 @@ async function reviewBeforeCopy({ box, targets, val, slots, report }) {
     sourceName: getBoxLabel(box),
     targets: chosen.map((b) => ({ host: b.host, port: b.port || 0, label: getBoxLabel(b) || b.host })),
     slots,
-    anchor: $('presetTransferBtn'),
+    anchor: anchor || $(TRANSFER_BTN),
     t,
     preview: PreviewPresetKeyCopy,
     isMissing: isMissingBinding,
