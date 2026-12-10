@@ -143,6 +143,28 @@ panel for the selected speaker (below the logged-in account's own notice,
 which keeps that account) with the why, what still plays and the Spotify
 support request with its two buttons, once, and on every speaker's row of
 the UI 2.0 accounts list. The phone page lists no accounts and is unchanged.
+An entry without a known name is named by the keys that play with it ("Account
+of keys 2, 5"): the accounts list reads the keys (`GetPresets`) of every
+speaker that reports a blocked account, once per read of the list, so this
+works on every speaker's row, not only the selected one's
+(`views/spotifykeysknown.js`).
+
+A key saved without an account (saved while the phone played to the speaker's
+native entry, not the "(STR)" one) plays with the account logged in now. When
+that account is blocked, the key's badge is the amber "No account", never the
+red "Blocked" with the Spotify support request: the key has no account of its
+own, and playing the playlist once on the (STR) entry and saving the key again
+gives it one (`spotifykeyblock.js`, the phone page's copy too, #2318).
+
+Both records (`refused.json` and `rejected-credential.json`) are wiped once
+per speaker by the first agent start with `ResetStaleRefusalsOnce`
+(`refusalreset.go`, marker `/mnt/nv/streborn/spotify-refusals-reset-v1`):
+many were written by engines before the Login5 fix (v1.14.0) for accounts that
+play with the fixed engine, and neither record expires on its own. The
+set-aside login is renamed to `rejected-credential.json.before-reset-v1`, not
+deleted. A real refusal is recorded again on the next press of a key of that
+account. "Check again" in the app only re-reads `/spotify/info`; it does not
+re-test a refusal, because the only proof is audio playing under that account.
 
 While a recall switches accounts the refusal fields (`premiumRequired`,
 `audioKeyRefused`, `accountRefused`, `accountRefusedName`) are reported empty,
@@ -983,6 +1005,15 @@ remembered for that account, the check makes one `/v1/me` call per
 engine process for the name alone (honouring the 429 quiet window). The
 `product` in that answer is ignored: the engine's report gates. Once the
 name is known, the engine path makes no Web API call at all.
+
+A call that gets no answer (a 429, an error, or Spotify's quiet window still
+running) schedules a retry (`accountnameretry.go`, #2318: three ST10s kept
+"unknown" names because their one try per engine process got a 429): after
+2 min, 10 min, then 1 h, never sooner than the quiet window (which honours
+`Retry-After`), at most three retries per engine process. No timer: the next
+`/spotify/info` read (`PremiumRequired`) starts a retry once it is due, so a
+speaker nobody looks at asks nobody. Each retry and the give-up are logged
+with the masked account.
 
 ### Where a key's name and cover come from (`serve.go`, `webui/spotify_key_label.go`)
 
