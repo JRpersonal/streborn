@@ -427,12 +427,12 @@ test.describe('UI 2.0 Radio', () => {
       await expect(page.locator('#refreshBtn')).toBeHidden();
       await expect(page.locator('#ui2Sidebar #ui2SpkRescan')).toBeVisible();
       await expect(page.locator('#ui2SpkRescan')).toHaveAttribute('aria-label', /.+/);
-      // Radio's keys' head line ends with its own Transfer and the "More key
-      // actions" menu (Print stickers); Speakers > Keys and alarms has both
-      // as buttons (discussions #2272, #2350).
-      await expect(page.locator('#ui2KeysTransferBtn')).toBeVisible();
+      // Radio's keys' head line ends with the "More key actions" menu, which
+      // holds Transfer and Print stickers; Speakers > Keys and alarms has
+      // both as buttons (discussions #2272, #2350).
       await expect(page.locator('#view-box .ui2-keys-head #keyActionsBtn')).toBeVisible();
       await openKeyActions(page);
+      await expect(page.locator('#view-box .ui2-keys-head #ui2KeysTransferItem')).toBeVisible();
       await expect(page.locator('#view-box .ui2-keys-head #stickerPrintBtn')).toBeVisible();
       await page.keyboard.press('Escape');
       await openUi2KeysTab(page);

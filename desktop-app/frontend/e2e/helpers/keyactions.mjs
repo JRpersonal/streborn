@@ -1,10 +1,12 @@
 // helpers/keyactions.mjs: Transfer and the "More key actions" menu by the
-// keys (src/views/music/keysmenu.js). Transfer is a button of its own next to
-// the menu; the menu holds Print stickers (discussion #2272, Transfer out of
-// the menu afterwards so people find it). Where they are:
-//   - the classic layout: both under the Radio keys;
-//   - Radio in the UI 2.0 preview: its own Transfer (#ui2KeysTransferBtn) and
-//     the menu at the end of the keys' head line;
+// keys (src/views/music/keysmenu.js). Where they are:
+//   - the classic layout: under the Radio keys, Transfer (#presetTransferBtn)
+//     as a button of its own next to the menu, which holds Print stickers
+//     (discussion #2272, Transfer out of the menu afterwards so people find
+//     it);
+//   - Radio in the UI 2.0 preview: the menu alone at the end of the keys' head
+//     line, with two entries, Transfer (#ui2KeysTransferItem) and Print
+//     stickers;
 //   - Speakers > Keys and alarms in the preview (#2350,
 //     src/shell2/speakers/keyeditor.js): Transfer (#presetTransferBtn) and
 //     Print stickers (#kaeStickerBtn) as two buttons, no menu.
@@ -14,7 +16,7 @@ import { expect } from '@playwright/test';
 export const keyActionsBtn = (page) => page.locator('#keyActionsBtn');
 export const keyActionsMenu = (page) => page.locator('#keyActionsMenu');
 export const transferBtn = (page) => page.locator('#presetTransferBtn');
-export const radioTransferBtn = (page) => page.locator('#ui2KeysTransferBtn');
+export const radioTransferItem = (page) => page.locator('#ui2KeysTransferItem');
 export const editorStickerBtn = (page) => page.locator('#kaeStickerBtn');
 
 const isUi2 = async (page) => (await page.locator('html.ui2').count()) > 0;
@@ -59,7 +61,7 @@ export async function pressTransfer(page) {
 }
 
 // chooseKeyAction opens the menu and chooses one entry by its id
-// ('stickerPrintBtn'). Transfer is no menu entry: pressTransfer.
+// ('stickerPrintBtn'; on Radio in the preview also 'ui2KeysTransferItem').
 export async function chooseKeyAction(page, id) {
   await openKeyActions(page);
   await page.locator(`#keyActionsMenu #${id}`).click();

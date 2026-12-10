@@ -25,7 +25,7 @@ import { state } from '../../state.js';
 import { strBoxes } from '../../boxes.js';
 import { noteSpeakerKeys } from '../../stickers/data.js';
 import { speakerUnitName } from '../../unitname.js';
-import { TRANSFER_BTN, UI2_RADIO_TRANSFER_BTN, isItemDisabled, setItemDisabled } from './keysmenu.js';
+import { KEY_ACTIONS_BTN, TRANSFER_BTN, UI2_RADIO_TRANSFER_ITEM, isItemDisabled, setItemDisabled } from './keysmenu.js';
 import {
   $,
   appArtFromBoxArt,
@@ -535,18 +535,20 @@ function presetTransferTargets() {
 // mid-copy and under an open review, and a second press started a second run.
 let transferBusy = false;
 
-// The Transfer buttons: #presetTransferBtn next to the "More key actions"
-// menu (keysmenu.js; under the keys in the current layout, on Speakers > Keys
-// and alarms in the UI 2.0 preview) and, in the preview, the one in the keys'
-// head line on Radio (ui2radio.js). Both run startTransfer.
-const transferButtons = () => [$(TRANSFER_BTN), $(UI2_RADIO_TRANSFER_BTN)].filter(Boolean);
+// The ways into Transfer: the #presetTransferBtn button next to the "More key
+// actions" menu (keysmenu.js; under the keys in the current layout, on
+// Speakers > Keys and alarms in the UI 2.0 preview) and, in the preview, the
+// Transfer entry of that menu at the end of the keys' head line on Radio
+// (ui2radio.js placeRadioKeyActions). Both run startTransfer.
+const transferButtons = () => [$(TRANSFER_BTN), $(UI2_RADIO_TRANSFER_ITEM)].filter(Boolean);
 
 export function updatePresetTransferRow() {
   const targets = presetTransferTargets();
   const ok = targets.length > 0;
   for (const btn of transferButtons()) {
     // Off by aria-disabled, never the disabled attribute: the keyboard still
-    // reaches it and its tooltip says why it is off.
+    // reaches it (Radio's entry stays in the menu's list) and its tooltip
+    // says why it is off, on a one-speaker home "no other speaker".
     setItemDisabled(btn, !ok || transferBusy);
     // The words it shows ("Transfer") are its name; what it does, or why it
     // is off, is its tooltip and so its description. An aria-label with the
@@ -554,11 +556,14 @@ export function updatePresetTransferRow() {
     btn.title = ok ? t('presets.transferTooltip') : t('presets.transferNoTargets');
     btn.removeAttribute('aria-label');
   }
-  // Radio's own Transfer only shows when there is a speaker to copy to: on a
-  // one-speaker home it would be a button that can never do anything, on the
-  // page people use most.
-  const radio = $(UI2_RADIO_TRANSFER_BTN);
-  if (radio) radio.hidden = !ok;
+}
+
+// transferFocusHome is where the keyboard goes back to after a review of a
+// transfer started from origin: the button itself, or for Radio's entry the
+// "More key actions" menu button, since the entry sits in a closed list.
+function transferFocusHome(origin) {
+  const inMenu = origin && typeof origin.closest === 'function' && origin.closest('[role="menu"]');
+  return inMenu ? ($(KEY_ACTIONS_BTN) || origin) : origin;
 }
 
 export function wirePresetTransferRow() {
@@ -573,7 +578,8 @@ export function wirePresetTransferRow() {
 // the dialog (target, keys), in the UI 2.0 preview the review and the result
 // line (ui2radio.js transferReport), then the copy. The review and the result
 // line go under the keys' heading origin sits in, and the keyboard comes back
-// to origin after the review.
+// to origin after the review (to the menu button for Radio's menu entry,
+// transferFocusHome).
 export async function startTransfer(origin) {
   const btn = origin || $(TRANSFER_BTN);
   if (!btn) return;
@@ -653,10 +659,12 @@ export async function startTransfer(origin) {
     transferBusy = false;
     updatePresetTransferRow();
     // The review had the keyboard; it goes back to the Transfer button the
-    // copy started from. Not when the review was closed because the page
-    // moved on (another speaker, another view): the keyboard is wherever
-    // the user went.
-    if (reviewed !== 'skip' && reviewed !== 'closed' && typeof btn.focus === 'function') btn.focus();
+    // copy started from, or to the menu button that holds Radio's Transfer
+    // entry. Not when the review was closed because the page moved on
+    // (another speaker, another view): the keyboard is wherever the user
+    // went.
+    const home = transferFocusHome(btn);
+    if (reviewed !== 'skip' && reviewed !== 'closed' && home && typeof home.focus === 'function') home.focus();
   }
 }
 

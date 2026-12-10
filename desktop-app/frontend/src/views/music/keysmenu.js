@@ -1,15 +1,17 @@
 // views/music/keysmenu.js: Transfer and the "More key actions" menu next to
 // the keys.
 //
-// Transfer (copy this speaker's keys to other speakers) is a button of its
-// own beside the menu: people looked for it and did not find it in a menu.
-// Print stickers is done now and then, so where space is tight it stays in
-// the menu button (the two used to be buttons under the keys and made the
-// Radio page busier, discussion #2272):
-//   - the current layout: Transfer and the menu under the keys;
-//   - Radio in the UI 2.0 preview: Radio's own Transfer (same flow, presets.js
-//     startTransfer) and this menu, moved there, at the end of the keys' head
-//     line (ui2radio.js placeRadioKeyActions);
+// Where the keys have room, Transfer (copy this speaker's keys to other
+// speakers) is a button of its own beside the menu: people looked for it and
+// did not find it in a menu. Where space is tight the menu holds the key
+// actions (the two used to be buttons under the keys and made the Radio page
+// busier, discussion #2272):
+//   - the current layout: Transfer as a button and the menu (Print stickers)
+//     under the keys;
+//   - Radio in the UI 2.0 preview: this menu, moved to the end of the keys'
+//     head line, with two entries, Transfer (#ui2KeysTransferItem, the same
+//     flow, presets.js startTransfer) and Print stickers (ui2radio.js
+//     placeRadioKeyActions);
 //   - Speakers > Keys and alarms in the preview has room, so no menu there:
 //     Transfer (moved, shell2/speakers/keyeditor.js placeKeyActions, #2350)
 //     and a Print stickers button of its own (stickers/dialog.js).
@@ -27,8 +29,9 @@
 //     aria-disabled, and does nothing when chosen.
 // Choosing an entry closes the menu first and puts the keyboard on the menu
 // button, so a dialog the entry opens gives the keyboard back there.
-// Transfer, a plain button, is switched off the same way (aria-disabled), so
-// the keyboard still reaches it and its tooltip says why it is off.
+// The Transfer button and Radio's Transfer entry are switched off the same way
+// (aria-disabled), so the keyboard still reaches them and their tooltip says
+// why they are off.
 
 import { t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../../utils.js';
@@ -36,17 +39,17 @@ import { escapeAttr, escapeHtml } from '../../utils.js';
 const $ = (id) => (typeof document === 'undefined' ? null : document.getElementById(id));
 
 // The menu's box (button and list), its button and its list. There is one
-// menu in the page: the UI 2.0 Radio head line takes this very box
-// (ui2radio.js placeRadioKeyActions), so ids, handlers and the out-of-date
-// dot stay one.
+// menu in the page: the UI 2.0 Radio head line takes this very box and adds
+// its Transfer entry to it (ui2radio.js placeRadioKeyActions), so ids,
+// handlers and the out-of-date dot stay one.
 export const KEY_ACTIONS_BOX = 'keyActions';
 export const KEY_ACTIONS_BTN = 'keyActionsBtn';
 export const KEY_ACTIONS_MENU = 'keyActionsMenu';
 
 export const TRANSFER_BTN = 'presetTransferBtn';
-// Radio's own Transfer in the keys' head line of the UI 2.0 preview
-// (ui2radio.js ui2KeysHeadHTML).
-export const UI2_RADIO_TRANSFER_BTN = 'ui2KeysTransferBtn';
+// Radio's Transfer entry in the "More key actions" menu of the UI 2.0 preview
+// (radioTransferItemHTML, added by ui2radio.js placeRadioKeyActions).
+export const UI2_RADIO_TRANSFER_ITEM = 'ui2KeysTransferItem';
 
 // TRANSFER_ICON is the Transfer buttons' icon: a box with an arrow out of it.
 export const TRANSFER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>';
@@ -57,6 +60,15 @@ export const TRANSFER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="curre
 // tooltip (set there) says what it does or why it is off.
 export function transferButtonHTML() {
   return `<button type="button" class="btn btn-mini preset-transfer-btn" id="${TRANSFER_BTN}" title="" aria-disabled="true">${TRANSFER_ICON} <span class="preset-transfer-label" id="presetTransferLabel">${escapeHtml(t('presets.transferBtn'))}</span></button>`;
+}
+
+// radioTransferItemHTML is Transfer as an entry of the "More key actions" menu,
+// on Radio in the UI 2.0 preview, before Print stickers. Like the button it
+// starts off (aria-disabled) until presets.js updatePresetTransferRow knows a
+// speaker to copy to, and stays in the list for the keyboard while off; its
+// tooltip says what it does or why it is off.
+export function radioTransferItemHTML() {
+  return `<button type="button" class="key-actions-item preset-transfer-item" id="${UI2_RADIO_TRANSFER_ITEM}" role="menuitem" tabindex="-1" title="" aria-disabled="true">${TRANSFER_ICON} <span class="key-actions-label preset-transfer-label">${escapeHtml(t('presets.transferBtn'))}</span></button>`;
 }
 
 // keyActionsMenuHTML is the menu button and its (closed) list around the

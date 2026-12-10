@@ -1,9 +1,10 @@
-// The two Transfer buttons of the keys: #presetTransferBtn next to the "More
-// key actions" menu (under the keys in the current layout, on Speakers > Keys
-// and alarms in the UI 2.0 preview) and Radio's own one in the preview's keys
-// head line. Both are switched on and off together and both run the very same
-// flow (presets.js startTransfer), with the result line placed by the button
-// that was pressed. Checked with stand-in elements, no DOM.
+// The two ways into Transfer by the keys: the #presetTransferBtn button next to
+// the "More key actions" menu (under the keys in the current layout, on
+// Speakers > Keys and alarms in the UI 2.0 preview) and, in the preview,
+// Radio's Transfer entry of that menu (#ui2KeysTransferItem). Both are
+// switched on and off together and both run the very same flow (presets.js
+// startTransfer), with the result line placed by the one that was pressed.
+// Checked with stand-in elements, no DOM.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const api = vi.hoisted(() => ({
@@ -34,12 +35,13 @@ const KITCHEN = { host: '192.0.2.1', port: 8888, friendlyName: 'Kitchen' };
 const OFFICE = { host: '192.0.2.2', port: 8888, friendlyName: 'Office' };
 
 // A stand-in for a button: attributes, a dataset, hidden, title, onclick.
-const fakeBtn = (id) => {
+// inMenu: it sits in the menu's list (closest('[role="menu"]')).
+const fakeBtn = (id, inMenu = false) => {
   const attrs = new Map([['aria-disabled', 'true']]);
   return {
     id,
     dataset: {},
-    hidden: true,
+    hidden: false,
     title: '',
     onclick: null,
     getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
@@ -47,6 +49,7 @@ const fakeBtn = (id) => {
     removeAttribute: (k) => attrs.delete(k),
     hasAttribute: (k) => attrs.has(k),
     querySelector: () => null,
+    closest: (sel) => (inMenu && sel === '[role="menu"]' ? { id: 'keyActionsMenu' } : null),
     focus: vi.fn(),
   };
 };
@@ -66,7 +69,7 @@ beforeEach(async () => {
   keysmenu = await import('./keysmenu.js');
   buttons = {
     [keysmenu.TRANSFER_BTN]: fakeBtn(keysmenu.TRANSFER_BTN),
-    [keysmenu.UI2_RADIO_TRANSFER_BTN]: fakeBtn(keysmenu.UI2_RADIO_TRANSFER_BTN),
+    [keysmenu.UI2_RADIO_TRANSFER_ITEM]: fakeBtn(keysmenu.UI2_RADIO_TRANSFER_ITEM, true),
   };
   vi.stubGlobal('document', {
     getElementById: (id) => buttons[id] || null,
@@ -88,19 +91,19 @@ afterEach(() => {
 });
 
 const classic = () => buttons.presetTransferBtn;
-const radioBtn = () => buttons.ui2KeysTransferBtn;
+const radioBtn = () => buttons.ui2KeysTransferItem;
 
 describe('the Transfer buttons are on and off together', () => {
-  it('without another speaker: both off, Radio\'s one hidden, the tooltip says why', () => {
+  it('without another speaker: both off, the tooltip says why; Radio\'s entry stays in the menu', () => {
     presets.updatePresetTransferRow();
     for (const b of [classic(), radioBtn()]) {
       expect(b.getAttribute('aria-disabled')).toBe('true');
       expect(b.title).toBe(t('presets.transferNoTargets'));
     }
-    expect(radioBtn().hidden).toBe(true);
+    expect(radioBtn().hidden).toBe(false);
   });
 
-  it('with another speaker: both on, Radio\'s one shown', () => {
+  it('with another speaker: both on', () => {
     state.boxes = [KITCHEN, OFFICE];
     presets.updatePresetTransferRow();
     for (const b of [classic(), radioBtn()]) {
@@ -128,7 +131,7 @@ describe('both Transfer buttons run the same flow', () => {
     expect(radioBtn().onclick).toBe(first);
   });
 
-  it.each([['the classic button', classic], ['Radio\'s button', radioBtn]])('%s opens the same dialog and reports by itself', async (_, pick) => {
+  it.each([['the classic button', classic], ['Radio\'s menu entry', radioBtn]])('%s opens the same dialog and reports by itself', async (_, pick) => {
     ui.confirmWarn.mockResolvedValue(true);
     api.CopyPresetsAcrossBoxes.mockResolvedValue(0);
     // The chosen target of the dialog.

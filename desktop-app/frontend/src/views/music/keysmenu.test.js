@@ -1,12 +1,15 @@
 // Transfer and the "More key actions" menu by the keys: Transfer is a small
 // button of its own, the menu holds Print stickers (discussion #2272, then
-// Transfer out of the menu so people find it). Checked here without a DOM:
-// the markup, the menu semantics, the arrow-key arithmetic, the aria-disabled
-// switch, and that both keep their ids and handlers.
+// Transfer out of the menu so people find it); on Radio in the UI 2.0 preview
+// the menu holds Transfer too, as an entry of its own. Checked here without a
+// DOM: the markup, the menu semantics, the arrow-key arithmetic, the
+// aria-disabled switch, and that both keep their ids and handlers.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { setLocale, t } from '../../i18n/index.js';
-import { TRANSFER_BTN, isItemDisabled, keyActionsMenuHTML, nextIndex, setItemDisabled, transferButtonHTML } from './keysmenu.js';
+import {
+  TRANSFER_BTN, TRANSFER_ICON, UI2_RADIO_TRANSFER_ITEM, isItemDisabled, keyActionsMenuHTML, nextIndex, radioTransferItemHTML, setItemDisabled, transferButtonHTML,
+} from './keysmenu.js';
 import { musicViewMarkup } from './markup.js';
 
 setLocale('en');
@@ -140,10 +143,39 @@ describe('Transfer keeps its behaviour as a button of its own', () => {
     expect(fn('export async function startTransfer')).toContain('if (transferBusy || isItemDisabled(btn)) return;');
   });
 
-  it('gives the keyboard back to the Transfer button pressed after the review', () => {
+  it('gives the keyboard back to the Transfer button pressed after the review, or to the menu button for a menu entry', () => {
     const flow = fn('export async function startTransfer');
-    expect(flow).not.toContain('KEY_ACTIONS_BTN');
-    expect(flow).toMatch(/reviewed !== 'closed'[^\n]*btn\.focus\(\)/);
+    expect(flow).toContain('const home = transferFocusHome(btn);');
+    expect(flow).toMatch(/reviewed !== 'closed'[^\n]*home\.focus\(\)/);
+    const home = fn('function transferFocusHome');
+    expect(home).toContain("origin.closest('[role=\"menu\"]')");
+    expect(home).toContain('$(KEY_ACTIONS_BTN)');
+  });
+});
+
+describe('Radio\'s Transfer entry in the menu (UI 2.0 preview)', () => {
+  const html = radioTransferItemHTML();
+  const tag = html.slice(0, html.indexOf('>') + 1);
+
+  it('is a menu entry with its own id, the Transfer icon and words', () => {
+    expect(tag).toContain(`id="${UI2_RADIO_TRANSFER_ITEM}"`);
+    expect(tag).toContain('role="menuitem"');
+    expect(tag).toContain('tabindex="-1"');
+    expect(tag).toMatch(/class="key-actions-item preset-transfer-item"/);
+    expect(html).toContain(TRANSFER_ICON);
+    expect(html).toContain(`<span class="key-actions-label preset-transfer-label">${t('presets.transferBtn')}</span>`);
+    expect(UI2_RADIO_TRANSFER_ITEM).not.toBe(TRANSFER_BTN);
+    expect(html).not.toContain(`id="${TRANSFER_BTN}"`);
+  });
+
+  it('starts off by aria-disabled, never with the disabled attribute, and is not hidden', () => {
+    expect(tag).toContain('aria-disabled="true"');
+    expect(tag).not.toMatch(/\sdisabled(\s|>|$)/);
+    expect(tag).not.toMatch(/\shidden(\s|>|$)/);
+  });
+
+  it('is not in the classic layout\'s menu', () => {
+    expect(musicViewMarkup()).not.toContain(UI2_RADIO_TRANSFER_ITEM);
   });
 });
 
