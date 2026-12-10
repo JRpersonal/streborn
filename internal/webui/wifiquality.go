@@ -115,6 +115,11 @@ type wifiQuality struct {
 	uploads   int       // uploads being received right now
 	uploadEnd time.Time // when the last upload ended
 
+	// last is the newest reading as the firmware gave it, implausible ones
+	// included, for the log lines that want the signal of the moment
+	// (WifiSignalLogAttrs).
+	last wifiSample
+
 	discarded int // implausible readings since the agent started
 	setAside  int // busy readings that were not good, since the agent started
 	// pendingLog counts the readings left out since the last debug line.
@@ -239,6 +244,7 @@ func (q *wifiQuality) note(at time.Time, dbm int) (why string, logNow bool, pend
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	why = q.contextAtLocked(at)
+	q.last = wifiSample{at: at, dbm: dbm, why: why}
 	switch {
 	case wifiImplausible(dbm):
 		q.discarded++
@@ -296,6 +302,36 @@ func (q *wifiQuality) classAt(now time.Time) string {
 	busy := wifiSamplesWithin(q.busy, now, wifiBusyKeep)
 	q.mu.Unlock()
 	return pickWifiClass(idle, busy)
+}
+
+// wifiSignalLogMaxAge is how old the newest reading may be and still be
+// quoted as the signal of the moment. The firmware reads once a minute; a
+// gap of a few minutes means the lines stopped, and an old figure would be
+// read as a current one.
+const wifiSignalLogMaxAge = 5 * time.Minute
+
+// WifiSignalLogAttrs is the Wi-Fi signal for a log line about the speaker's
+// link (the reachability forensics in cmd/agent): the firmware's newest dBm
+// reading with its age and what the speaker was doing then (a reading taken
+// while playing reads low, see the file comment), and the class the app is
+// shown. rssi=none when there is no reading recent enough.
+func (s *Server) WifiSignalLogAttrs() []any {
+	return s.wifiQ.logAttrs(time.Now())
+}
+
+func (q *wifiQuality) logAttrs(now time.Time) []any {
+	q.mu.Lock()
+	last := q.last
+	q.mu.Unlock()
+	cls := q.classAt(now)
+	if cls == "" {
+		cls = "none"
+	}
+	if last.at.IsZero() || now.Sub(last.at) > wifiSignalLogMaxAge {
+		return []any{"rssi", "none", "wifiClass", cls}
+	}
+	return []any{"rssiDbm", last.dbm, "rssiAgeSec", int(now.Sub(last.at).Seconds()),
+		"rssiContext", last.why, "wifiClass", cls}
 }
 
 // idleWifiBaseline is the class the idle readings alone support, for the

@@ -96,3 +96,31 @@ func TestIsRFC1918(t *testing.T) {
 		}
 	}
 }
+
+// The kernel's /proc/net/wireless figure for the degradation lines: the
+// level column of the interface's row, negative dBm only.
+func TestParseProcNetWireless(t *testing.T) {
+	table := "Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n" +
+		" face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22\n" +
+		" wlan0: 0000   54.  -56.  -256        0      0      0      0      0        0\n" +
+		"  eth9: 0000   70.  200.  0        0      0      0      0      0        0\n"
+	cases := []struct {
+		iface string
+		want  int
+		ok    bool
+	}{
+		{"wlan0", -56, true},
+		{"eth9", 0, false}, // an unsigned scale is no dBm figure
+		{"wlan1", 0, false},
+		{"", 0, false},
+	}
+	for _, c := range cases {
+		got, ok := parseProcNetWireless(table, c.iface)
+		if got != c.want || ok != c.ok {
+			t.Errorf("%q: got %d, %v; want %d, %v", c.iface, got, ok, c.want, c.ok)
+		}
+	}
+	if _, ok := parseProcNetWireless("Inter-| sta-|\n face | tus |\n", "wlan0"); ok {
+		t.Error("a table without the interface must yield nothing")
+	}
+}

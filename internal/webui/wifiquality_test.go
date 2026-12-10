@@ -277,3 +277,33 @@ func TestWifiPlayStateUnknownUntilSeeded(t *testing.T) {
 		t.Fatalf("after a failed seed read: context %q, want idle", why)
 	}
 }
+
+// The reachability lines in the agent log quote the newest reading with its
+// age and context, implausible ones included, and say rssi=none once the
+// firmware's lines stopped.
+func TestWifiSignalLogAttrs(t *testing.T) {
+	q := knownQ()
+	t0 := time.Date(2026, 12, 10, 9, 50, 0, 0, time.UTC)
+	if got := q.logAttrs(t0); len(got) != 4 || got[0] != "rssi" || got[1] != "none" || got[3] != "none" {
+		t.Fatalf("no reading: %v", got)
+	}
+	t1 := feed(q, t0, -70, -74, -76)
+	got := q.logAttrs(t1.Add(-30 * time.Second))
+	want := []any{"rssiDbm", -76, "rssiAgeSec", 30, "rssiContext", "idle", "wifiClass", "MARGINAL_SIGNAL"}
+	if len(got) != len(want) {
+		t.Fatalf("attrs = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("attrs = %v, want %v", got, want)
+		}
+	}
+	q.notePlaying(true, t1)
+	q.note(t1, -108)
+	if got := q.logAttrs(t1.Add(time.Second)); got[1] != -108 || got[5] != "playing" {
+		t.Errorf("an implausible reading while playing must still be quoted as it was: %v", got)
+	}
+	if got := q.logAttrs(t1.Add(wifiSignalLogMaxAge + time.Minute)); got[1] != "none" {
+		t.Errorf("a reading older than %v must not be quoted: %v", wifiSignalLogMaxAge, got)
+	}
+}
