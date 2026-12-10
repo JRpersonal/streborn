@@ -869,6 +869,10 @@ func (a *agent) buildMedia() error {
 	// kernel + NEON as the Portable where Spotify works).
 	syscheck.Run(logger, goLibrespotPath)
 	spotifyMgr := spotify.New(goLibrespotPath, "/mnt/nv/streborn/sp-cache", "ST Reborn", spotifyBox, logger.With("comp", "spotify"))
+	// Once per speaker: forget the account refusals that engines before the
+	// Login5 fix recorded, so they stop sending owners to Spotify support
+	// (#2318). A real refusal is recorded again on the next press.
+	spotifyMgr.ResetStaleRefusalsOnce()
 	// The Ogg chain seam (internal/spotify/oggchain.go) reads the box's free
 	// memory to split a long track before the memory guard fires, and stamps
 	// the engine's RSS onto its seam lines so a bundle can tell firmware
