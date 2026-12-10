@@ -101,8 +101,15 @@ func (m *Manager) accountProduct(ctx context.Context) string {
 // accountProductAt is accountProduct with the endpoint as a parameter, so a test
 // can answer as Spotify without the test being a copy of the logic.
 func (m *Manager) accountProductAt(ctx context.Context, meURL string) string {
+	return m.accountProductRead(ctx, meURL, false)
+}
+
+// accountProductRead is the plan check. nameRetry is a scheduled try for the
+// display name (accountnameretry.go): it skips the five minute cache, which
+// would answer from the engine's plan without asking Spotify.
+func (m *Manager) accountProductRead(ctx context.Context, meURL string, nameRetry bool) string {
 	m.mu.Lock()
-	if m.productType != "" && time.Since(m.productCheckedAt) < 5*time.Minute {
+	if !nameRetry && m.productType != "" && time.Since(m.productCheckedAt) < 5*time.Minute {
 		p := m.productType
 		m.mu.Unlock()
 		return p
@@ -154,6 +161,10 @@ func (m *Manager) accountProductAt(ctx context.Context, meURL string) string {
 		return m.productPlan()
 	}
 	if time.Now().Before(quiet) {
+		if nameOnly {
+			// Not asked at all: try again once Spotify's window is over.
+			m.scheduleNameRetry(user, gen, "spotify asked to wait")
+		}
 		return fallback()
 	}
 	data, err := m.spotifyWebGet(ctx, meURL)
@@ -188,6 +199,11 @@ func (m *Manager) accountProductAt(ctx context.Context, meURL string) string {
 		}
 		if nameOnly {
 			m.logger.Info("spotify: could not read the account name from Spotify", "err", err)
+			why := "error"
+			if errors.As(err, &limited) {
+				why = "429"
+			}
+			m.scheduleNameRetry(user, gen, why)
 		} else {
 			m.logger.Info("spotify: could not read the account plan from Spotify", "err", err)
 		}
@@ -232,8 +248,14 @@ func (m *Manager) accountProductAt(ctx context.Context, meURL string) string {
 		m.productQuietFor = 0
 		if m.productGen == gen && owner != "" {
 			m.productNameAsked = owner
+			m.nameRetryAt = time.Time{}
 		}
 		m.mu.Unlock()
+		if owner == "" {
+			// The answer could not be tied to the account, so nothing was
+			// learned; with the engine's plan in hand nothing else asks again.
+			m.scheduleNameRetry(user, gen, "account changed during the read")
+		}
 		return enginePlan
 	}
 	if err := json.Unmarshal(data, &me); err != nil || me.Product == "" {
@@ -301,6 +323,17 @@ func (m *Manager) PremiumRequired() bool {
 	fresh := m.productType
 	tried := m.productTriedAt
 	m.mu.Unlock()
+	if fresh != "" && m.takeNameRetryDue(time.Now()) {
+		// The plan is settled, but the account's name is still owed after a
+		// try Spotify did not answer (accountnameretry.go). Before the free
+		// return below, so a free account's name is asked for too. The same
+		// budget as the plan read.
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			m.retryAccountName(ctx, nameRetryMeURL)
+		}()
+	}
 	if free {
 		return true
 	}

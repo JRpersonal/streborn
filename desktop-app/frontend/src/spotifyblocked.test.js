@@ -101,11 +101,16 @@ describe('a blocked account by its keys', () => {
     expect(html).toContain('spotify.blocked.namelessNoKey</span>');
   });
 
-  it('reads the keys of the selected speaker only, once they were read', () => {
+  it('reads the keys of the selected speaker, and of every other speaker the accounts list read', () => {
     const src = srcOf('keysKnownFor');
-    expect(src).toContain('state.currentBox');
     expect(src).toContain('state.presets.length');
-    expect(srcOf('refreshAccounts')).toContain('keysKnownFor(b)');
+    expect(src).toContain('keysByHost.get(box.host)');
+    const refresh = srcOf('refreshAccounts');
+    expect(refresh).toContain('keysKnownFor(b)');
+    // Read once per read of the list, before the rows are made, and only for
+    // the speakers that report a blocked account (#2318).
+    expect(refresh).toContain('readSpeakerKeys(speakersNeedingKeys(boxes, replies), GetPresets)');
+    expect(refresh.indexOf('readSpeakerKeys(')).toBeLessThan(refresh.indexOf('accounts.rows = '));
     expect(srcOf('refreshSpotifyState')).toContain('keysKnownFor(box)');
   });
 

@@ -125,3 +125,30 @@ test.describe('phone: no answer', () => {
     await expect(page.locator('#presets .kb')).toHaveCount(0);
   });
 });
+
+// Key 6 has no account and plays with the account logged in now. With that
+// account refused, its mark is the amber "No account" and its editor says how
+// to give it one, never "tell Spotify support" (#2318).
+test.describe('phone: a key without an account', () => {
+  test.use({ phoneOverrides: { '/api/presets': { body: PRESETS }, '/spotify/info': { body: { ...INFO, account: ANNA } } } });
+
+  test('says it has no account and how to fix it', async ({ phone }) => {
+    const { page } = phone;
+    await expect(mark(page, 6)).toHaveAttribute('data-kind', 'noAccount');
+    await expect(tile(page, 6).locator('.num .vh')).toHaveText(', No account,');
+    const color = (slot) => mark(page, slot).evaluate((el) => getComputedStyle(el).color);
+    expect(await color(6)).toBe(await color(3));
+    expect(await color(6)).not.toBe(await color(2));
+    await tile(page, 6).locator('.ren').click();
+    const why = page.locator('#presets .preset.renaming .kbwhy');
+    await expect(why).toHaveAttribute('data-kind', 'noAccount');
+    await expect(why.locator('p')).toHaveText([
+      'This key was saved without a Spotify account, so it plays with the account logged in on the speaker right now, and that account does not play here.',
+      'To fix it, play the playlist once from the Spotify app on the speaker\'s entry ending in (STR), then save the key again.',
+    ]);
+    await expect(why).not.toContainText('support');
+    if (process.env.SHOOT_DIR) {
+      await page.locator('#presets').screenshot({ path: `${process.env.SHOOT_DIR}/spotify-key-mark-phone-no-account.png`, animations: 'disabled' });
+    }
+  });
+});

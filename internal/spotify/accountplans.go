@@ -189,6 +189,7 @@ func (m *Manager) resetProductStateLocked() {
 	m.productType, m.sawFreeAccountLog, m.productTriedAt = "", false, time.Time{}
 	m.productUser, m.productFreshLogged, m.productRememberedLogged = "", false, false
 	m.productNameAsked = ""
+	m.nameRetryAt, m.nameRetries = time.Time{}, 0
 	m.productGen++
 }
 

@@ -259,3 +259,65 @@ test.describe('Blocked Spotify keys in the UI 2.0 key editor', () => {
     if (SHOTS) await page.locator('#ui2KeyEditor .kae-keyrows').screenshot({ path: `${SHOTS}/after-ui2-editor-en.png`, animations: 'disabled' });
   });
 });
+
+// A key saved without an account (while the phone played to the speaker's
+// native entry, not the "(STR)" one) plays with the account logged in now.
+// With that account refused, it used to read "Blocked" and send its owner to
+// Spotify support, although the key has no account of its own (#2318). It
+// now reads "No account", amber, and its tooltip says how to give it one.
+const NO_ACCOUNT_KEYS = [
+  PRESETS[0],
+  spotify(2, 'Morning Mix', BEN),
+  spotify(3, 'Saved from the native entry', ''),
+  PRESETS[3],
+];
+const noAccountScenario = () => mergeScenario({}, {
+  presets: { livingRoom: NO_ACCOUNT_KEYS },
+  bindings: {
+    SpotifyNowPlaying: {
+      value: {
+        account: BEN, canRecall: true, product: 'premium', accountNames: { [BEN]: 'Ben' },
+        blockedAccounts: [{ account: BEN, kind: 'refused' }],
+      },
+    },
+  },
+});
+const noAccountTip = (lang = 'en') => {
+  const b = bundle(lang);
+  return [b['preset.spotifyNoAccount.why'], b['preset.spotifyNoAccount.step'], b['preset.spotifyBlocked.reassign']].join(' ');
+};
+
+for (const ui2 of [true, false]) {
+  test.describe(`A Spotify key without an account, ${ui2 ? 'UI 2.0' : 'classic'}`, () => {
+    test.use({ ui2, viewport: { width: 1240, height: 900 }, scenario: noAccountScenario() });
+
+    test('11. says "No account" and how to fix it, never Spotify support', async ({ app }) => {
+      const { page } = app;
+      await expect(badge(page, 3)).toBeVisible();
+      await expect(badge(page, 3)).toHaveAttribute('data-kind', 'noAccount');
+      await expect(badge(page, 3).locator('.key-blocked-word')).toHaveText(en('preset.spotifyNoAccount.badge'));
+      // The key of the refused account itself keeps its own badge.
+      await expect(badge(page, 2)).toHaveAttribute('data-kind', 'refused');
+      await badge(page, 3).hover();
+      await expect(tip(page)).toHaveText(noAccountTip());
+      await expect(tip(page)).not.toContainText(en('spotify.refusedSupportCopy'));
+      // Amber like a rejected login, not the red of a refusal.
+      const [own, refused] = await Promise.all([3, 2].map((s) => badge(page, s).evaluate((el) => getComputedStyle(el).color)));
+      expect(own).not.toBe(refused);
+      await shot(page, `after-${ui2 ? 'ui2' : 'classic'}-en-no-account`);
+    });
+  });
+}
+
+test.describe('A Spotify key without an account, in German', () => {
+  test.use({ ui2: true, appLocale: 'de', viewport: { width: 1240, height: 900 }, scenario: noAccountScenario() });
+
+  test('12. says it in German, du-form', async ({ app }) => {
+    const { page } = app;
+    await expect(badge(page, 3).locator('.key-blocked-word')).toHaveText('Ohne Konto');
+    await badge(page, 3).hover();
+    await expect(tip(page)).toHaveText(noAccountTip('de'));
+    await expect(tip(page)).toContainText('speichere die Taste dann neu');
+    await shot(page, 'after-ui2-de-no-account');
+  });
+});

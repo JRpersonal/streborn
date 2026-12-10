@@ -182,8 +182,8 @@ export function blockedAccountIds(np) {
 // current marks the account logged in now. names are the account names the
 // app already knows, merged under the reply's own.
 //
-// presets are the speaker's keys when the app has them (the selected
-// speaker's): each entry then also carries keys, the numbers of the Spotify
+// presets are the speaker's keys when the app has them (keysKnownFor in
+// views/spotifykeysknown.js): each entry then also carries keys, the numbers of the Spotify
 // keys that play with the account (accountKeys), so an account without a
 // known name is told apart by its keys instead of reading like any other
 // (#2318). Without presets there is no keys field at all.

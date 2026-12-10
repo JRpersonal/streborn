@@ -114,8 +114,8 @@ export function keySlots(presets, uri, rows = 1, account = '') {
 // said "a login is saved" without whose (Jens, 2026-11-29). A stored login
 // is a saved one whatever else the speaker answered.
 //
-// presets are the speaker's keys when the app has them (the selected
-// speaker's, state.presets), undefined otherwise: with them, each blocked
+// presets are the speaker's keys when the app has them (spotifykeysknown.js
+// keysKnownFor), undefined otherwise: with them, each blocked
 // account also says which keys play with it (blockedAccountsFromReply), so
 // one without a known name is named by its keys.
 export function accountRow(box, reply, names, stored, presets) {
