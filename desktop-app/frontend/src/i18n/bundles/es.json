@@ -2200,6 +2200,7 @@
   "presets.transferBtn": "Transferir",
   "presets.keyActions": "Más acciones de las teclas",
   "presets.transferNoTargets": "No se encontró otro altavoz al que transferir",
+  "presets.transferTooltip": "Copiar las teclas a otro altavoz",
   "presets.transferReplacesBoth": "En el altavoz que elijas, cada tecla configurada aquí, de una o de dos pulsaciones, sustituye a la misma tecla allí. Las demás teclas de allí se quedan como están.",
   "presets.transferIntro": "Copia las teclas de {{name}} a otro altavoz de tu red, para que no tengas que configurar cada uno a mano.",
   "presets.transferReplacesRow": "En el altavoz que elijas, las teclas 1 a 6 configuradas aquí sustituyen a las mismas teclas allí. Las demás teclas de allí se quedan como están.",

@@ -295,18 +295,19 @@ html.ui2 #ui2KeyEditor .u-btn:focus-visible {
   outline-offset: var(--u-focus-offset);
 }
 
-/* The keys' heading with Transfer and the "More key actions" menu (Print
+/* The editor's heading with Transfer and the "More key actions" menu (Print
    stickers; views/music/keysmenu.js) right beside it, moved here from the
    Music view (placeKeyActions, discussion #2350). Transfer is a button of its
-   own, in the quiet button's look, so it is found without opening a menu. */
+   own, in the quiet button's look, so it is found without opening a menu.
+   The intro under it brings its own top margin. */
 html.ui2 #ui2KeyEditor .kae-keys-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--u-space-1) var(--u-space-3);
-  margin: 0 0 var(--u-space-2);
+  margin: 0;
 }
-html.ui2 #ui2KeyEditor .kae-keys-head .kae-sub { margin: 0; }
+html.ui2 #ui2KeyEditor .kae-keys-head .kae-title { min-width: 0; overflow-wrap: anywhere; }
 html.ui2 #ui2KeyEditor .kae-key-actions {
   display: inline-flex;
   align-items: center;

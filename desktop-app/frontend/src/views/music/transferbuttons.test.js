@@ -106,6 +106,8 @@ describe('the Transfer buttons are on and off together', () => {
     for (const b of [classic(), radioBtn()]) {
       expect(b.getAttribute('aria-disabled')).toBe(null);
       expect(b.hasAttribute('aria-label')).toBe(false);
+      // Its own tooltip, in the words of keys and speakers.
+      expect(b.title).toBe(t('presets.transferTooltip'));
     }
     expect(radioBtn().hidden).toBe(false);
   });

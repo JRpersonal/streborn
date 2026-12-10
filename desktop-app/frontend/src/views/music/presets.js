@@ -551,7 +551,7 @@ export function updatePresetTransferRow() {
     // The words it shows ("Transfer") are its name; what it does, or why it
     // is off, is its tooltip and so its description. An aria-label with the
     // tooltip's words hid the visible name from voice control (WCAG 2.5.3).
-    btn.title = ok ? t('settingsView.copyPresetsHeading') : t('presets.transferNoTargets');
+    btn.title = ok ? t('presets.transferTooltip') : t('presets.transferNoTargets');
     btn.removeAttribute('aria-label');
   }
   // Radio's own Transfer only shows when there is a speaker to copy to: on a

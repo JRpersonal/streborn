@@ -55,7 +55,7 @@ for (const ui2 of [false, true]) {
       // Named by the words it shows (WCAG 2.5.3); what it does is its
       // tooltip and description.
       await expect(transfer(page)).toHaveAccessibleName(en('presets.transferBtn'));
-      await expect(transfer(page)).toHaveAccessibleDescription(en('settingsView.copyPresetsHeading'));
+      await expect(transfer(page)).toHaveAccessibleDescription(en('presets.transferTooltip'));
 
       await btn.click();
       await expect(btn).toHaveAttribute('aria-expanded', 'true');
@@ -107,7 +107,7 @@ for (const ui2 of [false, true]) {
     test('3. a click outside closes the menu, and Transfer opens its dialog', async ({ app }) => {
       const { page } = app;
       await openKeyActions(page);
-      await page.locator(ui2 ? '#kaeKeysLabel' : '.topbar-title').click();
+      await page.locator(ui2 ? '#kaeTitle' : '.topbar-title').click();
       await expect(keyActionsMenu(page)).toBeHidden();
       // Transfer opens the same dialog it always did, with one click.
       await transfer(page).click();
@@ -161,18 +161,21 @@ test.describe('UI 2.0 Radio, calmer', () => {
     await expect(body).toHaveAccessibleDescription(`${en('ui2.radio.keysHint')} ${en('ui2.radio.keysEditHint')}`);
   });
 
-  test('5b. Transfer and the menu sit right beside the keys heading of Speakers > Keys and alarms', async ({ app }) => {
+  test('5b. Transfer and the menu sit right beside the one heading of Speakers > Keys and alarms', async ({ app }) => {
     const { page } = app;
     await reachKeyActions(page);
     await expect(page.locator('#ui2KeyEditor .kae-keys-head #presetTransferBtn')).toBeVisible();
     await expect(page.locator('#ui2KeyEditor .kae-keys-head #keyActionsBtn')).toBeVisible();
-    const title = await page.locator('#kaeKeysLabel').boundingBox();
+    const title = await page.locator('#kaeTitle').boundingBox();
     const tb = await page.locator('#presetTransferBtn').boundingBox();
     const btn = await keyActionsBtn(page).boundingBox();
     expect(tb.x).toBeGreaterThan(title.x + title.width);
     expect(tb.x - (title.x + title.width)).toBeLessThanOrEqual(32);
     expect(btn.x).toBeGreaterThan(tb.x + tb.width);
     for (const b of [tb, btn]) expect(Math.abs((b.y + b.height / 2) - (title.y + title.height / 2))).toBeLessThanOrEqual(8);
+    // "Keys of ..." no longer repeats the heading on screen; it still names
+    // the keys' group for a screen reader.
+    await expect(page.locator('#kaeKeysLabel')).toHaveClass(/\bu-sr-only\b/);
     // They stay there across the page's repaints and a trip to another tab.
     await page.locator('#ui2SpkTab-sound').click();
     await page.locator('#ui2SpkTab-keys').click();
@@ -188,7 +191,7 @@ test.describe('UI 2.0 Radio, calmer', () => {
     await expect(radioBtn).toBeVisible();
     await expect(page.locator('#view-box .ui2-keys-head #ui2KeysTransferBtn')).toBeVisible();
     await expect(radioBtn).toHaveAccessibleName(en('presets.transferBtn'));
-    await expect(radioBtn).toHaveAccessibleDescription(en('settingsView.copyPresetsHeading'));
+    await expect(radioBtn).toHaveAccessibleDescription(en('presets.transferTooltip'));
     const title = await page.locator('#ui2KeysTitle').boundingBox();
     const rb = await radioBtn.boundingBox();
     expect(rb.x).toBeGreaterThan(title.x + title.width);
