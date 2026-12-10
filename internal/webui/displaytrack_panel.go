@@ -365,8 +365,11 @@ func (s *Server) panelText() (oled.TrackText, bool) {
 	}
 	if trackOn && s.displayTrackBrief() {
 		// the track only for a few seconds after each change: then the
-		// clock alone, or nothing at all
+		// clock alone when it was switched on by hand, or nothing at all
 		trackOn = s.briefTrackShowing(strings.Join([]string{m.kind, strconv.FormatUint(m.start, 10), m.station, m.artist, m.title, m.raw}, "\x00"))
+		if !trackOn {
+			clockOn = s.displayClockAfterBrief()
+		}
 		if !trackOn && !clockOn {
 			return oled.TrackText{}, false
 		}
@@ -538,6 +541,9 @@ func (s *Server) inputPanelKind(src string) (kind inputScreen, artist, title str
 		if trackOn && (artist != "" || title != "") && s.displayTrackBrief() {
 			// the phone's song only for a few seconds after each change
 			trackOn = s.briefTrackShowing(strings.Join([]string{src, artist, title}, "\x00"))
+			if !trackOn {
+				clockOn = s.displayClockAfterBrief()
+			}
 		}
 	}
 	return inputScreenFor(src, clockOn, trackOn, artist != "" || title != ""), artist, title, clockOn
@@ -720,6 +726,27 @@ func (s *Server) displayClockEnabled() bool {
 	return readBoolFlag(clockPathFor(s.displayTrackPath), s.trackOnPanel())
 }
 
+// displayClockAfterBrief reports whether the clock stays on the panel once
+// the brief track's window has closed (#2230). The brief choice promises a
+// dark panel after the song, so the clock's default-on does not count there:
+// only a clock the user switched on by hand (the flag file holding "1")
+// stays. Everywhere else displayClockEnabled decides as before.
+func (s *Server) displayClockAfterBrief() bool {
+	return readBoolFlag(clockPathFor(s.displayTrackPath), false)
+}
+
+// displayClockReported is the clock setting as the apps' toggle shows it.
+// With the track on and brief, a clock that is only on by default never
+// shows after the window (displayClockAfterBrief), so the toggle says off to
+// match the dark panel; switching it on writes "1" and the clock stays.
+// Everywhere else it is displayClockEnabled.
+func (s *Server) displayClockReported() bool {
+	if s.displayTrackEnabled() && s.displayTrackBrief() {
+		return s.displayClockAfterBrief()
+	}
+	return s.displayClockEnabled()
+}
+
 // defaultDisplayTrackBriefPath is the NAND flag file for the track setting's
 // "only for a few seconds at each change" choice (#2230); "1" means brief,
 // absent or "0" the track stays on the panel.
@@ -821,7 +848,7 @@ func (s *Server) handleDisplayClock(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		writeJSON(w, http.StatusOK, map[string]any{"supported": s.trackOnPanel(), "enabled": s.displayClockEnabled()})
+		writeJSON(w, http.StatusOK, map[string]any{"supported": s.trackOnPanel(), "enabled": s.displayClockReported()})
 	case http.MethodPost:
 		var body struct {
 			Enabled bool `json:"enabled"`
