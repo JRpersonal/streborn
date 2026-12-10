@@ -107,6 +107,12 @@ func (s *Server) ensureBoxReadyForNewPlay(ctx context.Context, before nowPlaying
 	return func(delivered bool) {
 		once.Do(func() {
 			s.newPlayLevel.stopMuting()
+			if !delivered {
+				// The level still comes back below: a failed play never
+				// leaves the speaker muted.
+				s.logger.Warn("wake: the play after a muted wake was not delivered, putting the level back",
+					"restoreTo", restoreTo, "from", restoreFrom)
+			}
 			if gate != nil {
 				switch {
 				case !delivered:

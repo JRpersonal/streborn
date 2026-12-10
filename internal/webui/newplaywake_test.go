@@ -239,13 +239,16 @@ func TestMovedOnFromOnlyCountsWhatTheResumedReadCarried(t *testing.T) {
 
 // Every play that starts something new from standby takes the muted wake: the
 // station URL play (Recently played, radio search, a library file), a preset
-// recall and a library folder. Spotify has its own (WakeSilentlyForPlay).
+// recall and a library folder, and the speaker's own keys for a folder or a
+// single library track. Spotify has its own (WakeSilentlyForPlay).
 func TestNewPlayEntryPointsUseTheMutedWake(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ file, fn string }{
 		{"playback.go", "func (s *Server) handlePlay("},
 		{"playback.go", "func (s *Server) playSlot("},
 		{"queueplay.go", "func (s *Server) runQueueStartLocked("},
+		{"queueplay.go", "func (s *Server) RecallSlotPress("},
+		{"librarykey.go", "func (s *Server) recallLibraryFileSlot("},
 	} {
 		src, err := readSourceFile(c.file)
 		if err != nil {

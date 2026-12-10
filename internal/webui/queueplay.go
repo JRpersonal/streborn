@@ -155,7 +155,17 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 	// and until then a stale verify loop from an earlier press would keep
 	// re-pushing its old URL over this queue start.
 	s.bumpRecallGen()
-	s.ensureBoxReady(ctx)
+	// Muted through the wake, the way the app's recall of the same key wakes
+	// (playSlot, #1557, newplaywake.go). The plain wake this used to take let
+	// the speaker's power-on resume of its previous station play at the
+	// speaker's own level for about five seconds before the folder's first
+	// track took over (Portable, v1.15.0). The queue start below finds the
+	// speaker awake and leaves this wake's gate and level alone; the level
+	// comes back once the first track was handed over, and on a failed start
+	// too, so the speaker is never left at 0.
+	delivered := false
+	playSent := s.ensureBoxReadyForNewPlayRead(ctx, streamproxy.NewPlayTarget{Slot: slot, URLs: []string{p.StreamURL}})
+	defer func() { playSent(delivered) }()
 	shuffle, rep := s.folderKeyPlayMode(p)
 	s.logger.Info("preset slot recall (hardware): queue", "slot", slot, "tracks", len(items), "shuffle", shuffle, "repeat", rep.String())
 	// Record the saved folder as a Recently-played card (#220), keyed on the slot
@@ -168,7 +178,9 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 	s.boxCmdMu.Unlock()
 	if err != nil {
 		s.logger.Warn("hardware queue recall failed", "slot", slot, "err", err)
+		return true
 	}
+	delivered = true
 	return true
 }
 

@@ -669,7 +669,10 @@ type Server struct {
 	// the level write and the stream proxy gate. nil = production
 	// (boxcli.WakeAndWait, boxapi, s.streamProxy). ownLevelSetFn is also what
 	// setVolumeOnFirstLife writes through.
-	newPlayWakeFn   func(ctx context.Context) error
+	newPlayWakeFn func(ctx context.Context) error
+	// plainWakeFn seams the plain standby wake of ensureBoxReady, the one that
+	// does not mute. nil = production (boxcli.WakeAndWait).
+	plainWakeFn     func(ctx context.Context) error
 	ownVolumeFn     func(ctx context.Context) (boxapi.Volume, error)
 	ownLevelSetFn   func(ctx context.Context, vol int) error
 	newPlayGateFn   newPlayGater
@@ -2024,7 +2027,11 @@ func (s *Server) ensureBoxReadyErr(ctx context.Context) error {
 		// already-cancelled context and failed instantly with "context
 		// cancelled" - every preset recall dead on ST20/ST30 (bernd, #252).
 		wakeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
-		if err := boxcli.WakeAndWait(wakeCtx, s.boxHost, 6*time.Second, s.logger); err != nil {
+		wake := func(ctx context.Context) error { return boxcli.WakeAndWait(ctx, s.boxHost, 6*time.Second, s.logger) }
+		if s.plainWakeFn != nil {
+			wake = s.plainWakeFn
+		}
+		if err := wake(wakeCtx); err != nil {
 			s.logger.Warn("Box could not be woken from STANDBY", "err", err)
 			wakeErr = err
 		}
