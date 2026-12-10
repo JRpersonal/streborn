@@ -32,12 +32,15 @@ import (
 // means off, which is the default.
 const defaultStartVolumePath = "/mnt/nv/streborn/start-volume"
 
-// startVolumeApplyDelay is how long after playback starts the level is set.
+// startVolumeApplyDelay is how long after STR's own resume push the level is
+// set (applyStartVolume).
 //
 // Not before: the firmware settles its own volume as the source comes up, and
 // a value written into that window is overwritten by the box itself. This is
 // the same lesson the fleet tests learned the hard way, where a volume set
-// before play simply did not stick.
+// before play simply did not stick. The power-on watch does not wait like
+// this: it writes at once and puts the level back if the speaker overwrites
+// it (applyStartVolumeAtPowerOn).
 const startVolumeApplyDelay = 1200 * time.Millisecond
 
 // startVolume returns the configured level and whether it is set at all.
@@ -59,20 +62,21 @@ func (s *Server) startVolume() (int, bool) {
 	return v, true
 }
 
-// applyStartVolume sets the configured level shortly after an automatic resume
-// has started playing. A no-op when the feature is off, which is the default.
-//
-// Called only from the wake/resume paths. It must never run on a play the user
-// started, because then it would fight their own volume knob.
-func (s *Server) applyStartVolume(reason string) {
+// startVolumeLevel is the level a start-volume write sets, capped at the
+// volume ceiling, and whether there is one to set at all.
+func (s *Server) startVolumeLevel() (int, bool) {
 	vol, ok := s.startVolume()
 	if !ok || (s.boxHost == "" && s.setVolumeFn == nil) {
-		return
+		return 0, false
 	}
 	// A start level above the ceiling starts at the ceiling instead.
-	vol = s.capVolume(vol)
-	// once per power-on: STR's resume and the power-on watch below can both
-	// notice the same start
+	return s.capVolume(vol), true
+}
+
+// claimStartVolume takes this power-on's one start level; false when it was
+// set moments ago. STR's resume and the power-on watch below can both notice
+// the same start.
+func (s *Server) claimStartVolume(reason string) bool {
 	s.startVolumeMu.Lock()
 	if !s.startVolumeAt.IsZero() && time.Since(s.startVolumeAt) < startVolumeOnce {
 		since := time.Since(s.startVolumeAt)
@@ -81,28 +85,107 @@ func (s *Server) applyStartVolume(reason string) {
 		// that came back loud read as a bug with no cause in the bundle.
 		s.logger.Info("start volume: set moments ago for this power-on, not setting it again",
 			"sinceMs", since.Milliseconds(), "reason", reason)
-		return
+		return false
 	}
 	s.startVolumeAt = time.Now()
 	s.startVolumeMu.Unlock()
+	return true
+}
+
+// writeStartVolume writes the start level into the speaker.
+func (s *Server) writeStartVolume(ctx context.Context, vol int) error {
+	set := s.setVolumeFn
+	if set == nil {
+		set = func(ctx context.Context, v int) error { return levelsClient(s.boxHost).SetVolume(ctx, v) }
+	}
+	s.noteOwnVolumeWrite(vol)
+	if err := set(ctx, vol); err != nil {
+		return err
+	}
+	// The start level is the listener's own: no station has a share in it
+	// (stationvolume.go).
+	s.stationVolumeListenerLevelSet("the start volume set the level")
+	return nil
+}
+
+// applyStartVolume sets the configured level shortly after an automatic resume
+// has started playing. A no-op when the feature is off, which is the default.
+//
+// Called only from the wake/resume paths. It must never run on a play the user
+// started, because then it would fight their own volume knob.
+func (s *Server) applyStartVolume(reason string) {
+	vol, ok := s.startVolumeLevel()
+	if !ok || !s.claimStartVolume(reason) {
+		return
+	}
 	go func() {
 		time.Sleep(startVolumeApplyDelay)
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
-		set := s.setVolumeFn
-		if set == nil {
-			set = func(ctx context.Context, v int) error { return levelsClient(s.boxHost).SetVolume(ctx, v) }
-		}
-		s.noteOwnVolumeWrite(vol)
-		if err := set(ctx, vol); err != nil {
+		if err := s.writeStartVolume(ctx, vol); err != nil {
 			s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "reason", reason)
 			return
 		}
-		// The start level is the listener's own: no station has a share in
-		// it (stationvolume.go).
-		s.stationVolumeListenerLevelSet("the start volume set the level")
 		s.logger.Info("start volume: set the speaker to its start level", "vol", vol, "reason", reason)
 	}()
+}
+
+// applyStartVolumeAtPowerOn sets the start level the moment the power-on watch
+// sees the speaker play, without the settle delay of applyStartVolume.
+//
+// That delay cost every power-on seconds at the old level: a Portable switched
+// on with a preset key played its station at its own 30 for about three
+// seconds before the start volume 5 came (live 2026-12-10: 0.9 s, 1.9 s and
+// 3.0 s at 30, 4.0 s at 5). Written at once instead, the firmware may still
+// put its own level back while the source comes up; the echo watch of the
+// muted wake for a new play (armEcho) sees that jump and sets the start level
+// again, at most twice. Any other change of the level within the window is a
+// person's and ends the watch, so a volume key pressed after the write is
+// never undone. One read a moment later covers a speaker that put its level
+// back without a volume frame (recheckStartVolume).
+func (s *Server) applyStartVolumeAtPowerOn(wokeAt time.Time) {
+	vol, ok := s.startVolumeLevel()
+	if !ok || !s.claimStartVolume("power-on") {
+		return
+	}
+	// The level the speaker woke at: the one its own restore would put back.
+	firmware := 0
+	if s.ownVolumeFn != nil || s.boxHost != "" {
+		readCtx, readCancel := quietWakeStepCtx()
+		if v, err := s.ownVolume(readCtx); err == nil {
+			firmware = v.Actual
+		}
+		readCancel()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	if err := s.writeStartVolume(ctx, vol); err != nil {
+		s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "reason", "power-on")
+		return
+	}
+	s.newPlayLevel.armEcho(vol, firmware, s.newPlayRestoreTimes().echo)
+	s.logger.Info("start volume: set the speaker to its start level at the power-on", "vol", vol,
+		"speakerLevel", firmware, "sinceWakeMs", time.Since(wokeAt).Milliseconds(), "reason", "power-on")
+	if firmware > 0 && firmware != vol {
+		go s.recheckStartVolume()
+	}
+}
+
+// recheckStartVolume reads the level once, a moment after the power-on write,
+// and sets the start level again when the speaker put its own level back
+// without a volume frame saying so. It is the same decision a frame gets
+// (echoOf): a level a person set meanwhile ends the watch and is left alone.
+func (s *Server) recheckStartVolume() {
+	time.Sleep(s.startVolumeTimes().recheck)
+	ctx, cancel := quietWakeStepCtx()
+	v, err := s.ownVolume(ctx)
+	cancel()
+	if err != nil {
+		return
+	}
+	if echo, again := s.newPlayLevel.echoOf(v.Actual); echo {
+		s.restoreOverEcho(v.Actual, again)
+	}
 }
 
 // startVolumeOnce is how long after one start level another is not applied:
@@ -122,17 +205,22 @@ func (s *Server) forgetStartVolumeOnStandby() {
 }
 
 // startVolumeTiming is how long the power-on watch waits for the speaker to
-// play, and how often it looks. The tests install a faster copy on the Server
-// instead of mutating package state, so they can run in parallel.
+// play, how often it looks, and when it reads the level once more after its
+// write. The tests install a faster copy on the Server instead of mutating
+// package state, so they can run in parallel.
 type startVolumeTiming struct {
 	watchFor  time.Duration
 	watchPoll time.Duration
+	recheck   time.Duration
 }
 
 // productionStartVolumeTiming holds the real values; the tests shrink copies.
+// The poll is short because every look it saves is time at the old level; a
+// gabbo source edge makes the watch look at once anyway (kickStartVolumeWatch).
 var productionStartVolumeTiming = startVolumeTiming{
 	watchFor:  15 * time.Second,
-	watchPoll: time.Second,
+	watchPoll: 300 * time.Millisecond,
+	recheck:   2 * time.Second,
 }
 
 // startVolumeTimes is the power-on watch clock: the production values unless a
@@ -144,18 +232,56 @@ func (s *Server) startVolumeTimes() *startVolumeTiming {
 	return &productionStartVolumeTiming
 }
 
+// beginStartVolumeWatch registers a power-on watch and returns the channel the
+// source edges nudge it on; false when one already runs, which then covers
+// this power-on too.
+func (s *Server) beginStartVolumeWatch() (<-chan struct{}, bool) {
+	s.startVolumeMu.Lock()
+	defer s.startVolumeMu.Unlock()
+	if s.startVolumeWatching {
+		return nil, false
+	}
+	s.startVolumeWatching = true
+	s.startVolumeKick = make(chan struct{}, 1)
+	return s.startVolumeKick, true
+}
+
+func (s *Server) endStartVolumeWatch() {
+	s.startVolumeMu.Lock()
+	s.startVolumeWatching = false
+	s.startVolumeKick = nil
+	s.startVolumeMu.Unlock()
+}
+
+// kickStartVolumeWatch makes a running power-on watch look at the speaker now
+// instead of at its next poll. Called on the gabbo read loop: it never blocks.
+func (s *Server) kickStartVolumeWatch() {
+	s.startVolumeMu.Lock()
+	defer s.startVolumeMu.Unlock()
+	if s.startVolumeKick == nil {
+		return
+	}
+	select {
+	case s.startVolumeKick <- struct{}{}:
+	default:
+	}
+}
+
 // applyStartVolumeAfterPowerOn watches the first seconds after the speaker
 // was switched on and sets the start level once it plays. A speaker that
-// stays silent gets nothing.
+// stays silent gets nothing. It looks the moment the power-on is reported,
+// again on every gabbo source edge and otherwise every watchPoll, and writes
+// at once (applyStartVolumeAtPowerOn).
 //
-// "Switched on" here means by the user: the power key, the remote, the app's
-// power button. A standby exit that is STR's own wake for a play the user just
-// started (a preset, a station, a Spotify hand-over, a group join) is left to
-// that wake, which sets the level itself once: the start volume for a play
-// (wakeRestoreTarget, #2181), the level from before standby for a group join.
-// Writing the start level on top of the wake's own restore made the level
-// jump a second later: an ST10 woken for a preset picked in the app came back
-// at 12 and then jumped to 71 (#1774).
+// "Switched on" here means by the user: the power key, the remote, a preset
+// key, the app's power button. A standby exit that is STR's own wake for a
+// play the user just started (a preset, a station, a Spotify hand-over, a
+// group join) is left to that wake, which sets the level itself once: the
+// start volume for a play (wakeRestoreTarget, #2181), the level from before
+// standby for a group join. Writing the start level on top of the wake's own
+// restore made the level jump a second later: an ST10 woken for a preset
+// picked in the app came back at 12 and then jumped to 71 (#1774). An alarm
+// that woke the speaker keeps the alarm's own level.
 func (s *Server) applyStartVolumeAfterPowerOn() {
 	if _, ok := s.startVolume(); !ok {
 		return
@@ -164,21 +290,36 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 		s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
 		return
 	}
+	kick, ok := s.beginStartVolumeWatch()
+	if !ok {
+		s.logger.Debug("start volume: a power-on watch already runs")
+		return
+	}
+	wokeAt := time.Now()
 	go func() {
+		defer s.endStartVolumeWatch()
 		times := s.startVolumeTimes()
-		deadline := time.Now().Add(times.watchFor)
-		for time.Now().Before(deadline) {
-			time.Sleep(times.watchPoll)
-			// A play started while the watch runs can still have taken the
-			// standby wake (the speaker answered STANDBY to it while already
-			// coming up), so look again before each decision.
+		deadline := wokeAt.Add(times.watchFor)
+		for {
+			standby, busy := s.boxPlayState()
+			// Looked at after the play state, not before: a play started
+			// while the watch runs can still have taken the standby wake (the
+			// speaker answered STANDBY to it while already coming up), and
+			// such a wake is armed before the speaker plays for it.
 			if why := s.ownWakeForPlay(); why != "" {
 				s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
 				return
 			}
-			if standby, busy := s.boxPlayState(); busy && !standby {
-				s.applyStartVolume("power-on")
+			if busy && !standby {
+				s.applyStartVolumeAtPowerOn(wokeAt)
 				return
+			}
+			if !time.Now().Before(deadline) {
+				break
+			}
+			select {
+			case <-kick:
+			case <-time.After(times.watchPoll):
 			}
 		}
 		s.logger.Info("start volume: the speaker did not start playing after the power-on, nothing to set")
@@ -191,13 +332,21 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 //   - a muted wake for a new play (newplaywake.go) whose level restore has not
 //     finished: a preset, a station, a library item picked in the app;
 //   - the settling window of a quiet wake for a group join or a silent wake
-//     for a play (a Spotify hand-over), which both stamp groupWake's episode.
+//     for a play (a Spotify hand-over), which both stamp groupWake's episode;
+//   - an alarm that started moments ago: it wakes the speaker at its own
+//     level (wakeForAlarm), and the start level must not land on top of it.
 func (s *Server) ownWakeForPlay() string {
 	if s.newPlayLevel.inEpisode() {
 		return "new play"
 	}
 	if s.groupWake.episodeActive() {
 		return "group or silent wake"
+	}
+	s.ring.mu.Lock()
+	alarm := s.ring.active && time.Since(s.ring.since) < stationVolumeAlarmStart
+	s.ring.mu.Unlock()
+	if alarm {
+		return "alarm"
 	}
 	return ""
 }

@@ -1055,6 +1055,11 @@ type Server struct {
 	// scheduled, so one power-on sets it once however many paths notice it.
 	startVolumeMu sync.Mutex
 	startVolumeAt time.Time
+	// startVolumeWatching is set while a power-on watch runs, and
+	// startVolumeKick is how the gabbo source edges make it look at once
+	// (startvolume.go). Guarded by startVolumeMu.
+	startVolumeWatching bool
+	startVolumeKick     chan struct{}
 	// maxVolumePath overrides the NAND file holding the per-box ceiling, so a
 	// test can point it at a temp tree (maxvolume.go).
 	maxVolumePath string
