@@ -6,6 +6,7 @@ import { layoutStickers } from './layout.js';
 import {
   changedKeys,
   changedPlan,
+  checkSheet,
   chosenSpeakers,
   forgetReadings,
   finishHint,
@@ -529,10 +530,98 @@ describe('only what changed since the last sheet', () => {
     expect(changedKeys(sp(KITCHEN, now, { 1: LOGO }), all, storage).keys).toEqual([]);
   });
 
-  it('counts a logo that no longer decodes, which prints as the letter', () => {
+  it('does not count a logo that cannot be loaded now: that says nothing about the picture', () => {
     const storage = fakeStorage();
     printed([sp(KITCHEN, PRESETS, { 1: LOGO })], storage);
-    expect(changedKeys(sp(KITCHEN, PRESETS, { 1: LOGO }), () => false, storage).keys).toEqual([1]);
+    expect(changedKeys(sp(KITCHEN, PRESETS, { 1: LOGO }), () => false, storage).keys).toEqual([]);
+    expect(changedKeys(sp(KITCHEN, PRESETS), all, storage).keys).toEqual([]);
+    // The rest of such a key is still compared.
+    expect(changedKeys(sp(KITCHEN, rename(1, 'Jazz 24')), all, storage).keys).toEqual([1]);
+  });
+
+  it('counts a logo that loads now where the last sheet printed the letter', () => {
+    const storage = fakeStorage();
+    // The logo did not load when the sheet was saved: the letter was printed.
+    printed([sp(KITCHEN, PRESETS, { 1: LOGO })], storage, () => false);
+    expect(changedKeys(sp(KITCHEN, PRESETS, { 1: LOGO }), all, storage).keys).toEqual([1]);
+  });
+
+  it('compares a key with nothing to look up by its letter or list symbol', () => {
+    const storage = fakeStorage();
+    // A Spotify key without a cover has no picture to load: its symbol is certain.
+    // Printed as a station whose logo did not load: its letter.
+    const asStation = PRESETS.map((p) => (p.slot === 3 ? { ...p, type: 'radio', uri: '', art: '' } : p));
+    printed([sp(KITCHEN, asStation)], storage, () => false);
+    const bare = PRESETS.map((p) => (p.slot === 3 ? { ...p, art: '' } : p));
+    expect(changedKeys(sp(KITCHEN, bare), all, storage).keys).toEqual([3]);
+    // The keys view knows it too, without any logo.
+    expect(changedKeys({ id: speakerId(KITCHEN), keys: stickerKeys(KITCHEN, bare) }, undefined, storage).keys).toEqual([3]);
+  });
+
+  describe('the out-of-date marker agrees with the button', () => {
+    it('lights for a logo that changed, once the dialog has seen it, and stays lit in the keys view', () => {
+      const storage = fakeStorage();
+      printed([sp(KITCHEN, PRESETS, { 1: LOGO })], storage);
+      // The keys view has no logos: it cannot know yet.
+      noteSpeakerKeys(KITCHEN, PRESETS, storage);
+      expect(stickersStale()).toBe(false);
+      const plan = checkSheet([sp(KITCHEN, PRESETS, { 1: OTHER_LOGO })], all, storage);
+      expect(plan.count).toBe(1);
+      expect(stickersStale()).toBe(true);
+      noteSpeakerKeys(KITCHEN, PRESETS, storage);
+      expect(stickersStale()).toBe(true);
+    });
+
+    it('stays dark for a logo that could not be loaded, as the button does not count it', () => {
+      const storage = fakeStorage();
+      printed([sp(KITCHEN, PRESETS, { 1: LOGO })], storage);
+      checkSheet([sp(KITCHEN, PRESETS, { 1: OTHER_LOGO })], all, storage);
+      expect(stickersStale()).toBe(true);
+      // The next check cannot load it: unknown again, for both.
+      const plan = checkSheet([sp(KITCHEN, PRESETS, { 1: OTHER_LOGO })], () => false, storage);
+      expect(plan.offered).toBe(false);
+      expect(stickersStale()).toBe(false);
+      noteSpeakerKeys(KITCHEN, PRESETS, storage);
+      expect(stickersStale()).toBe(false);
+    });
+
+    it('never lights while the button would count no key, also where the fingerprint differs', () => {
+      const storage = fakeStorage();
+      printed([sp(KITCHEN, PRESETS, { 1: LOGO })], storage);
+      // A station turned into a library album under the same name and logo:
+      // another fingerprint, the same cell.
+      const now = PRESETS.map((p) => (p.slot === 1 ? { ...p, type: 'queue' } : p));
+      expect(keysFingerprint(stickerKeys(KITCHEN, now))).not.toBe(printedFingerprints(storage)[speakerId(KITCHEN)]);
+      const plan = checkSheet([sp(KITCHEN, now, { 1: LOGO })], all, storage);
+      expect(plan.offered).toBe(false);
+      expect(stickersStale()).toBe(false);
+      noteSpeakerKeys(KITCHEN, now, storage);
+      expect(stickersStale()).toBe(false);
+    });
+
+    it('lights in the keys view for a renamed key, with the button counting it', () => {
+      const storage = fakeStorage();
+      printed([sp(KITCHEN, PRESETS, { 1: LOGO })], storage);
+      const now = [...PRESETS, { slot: 2, name: 'Talk', type: 'radio' }];
+      noteSpeakerKeys(KITCHEN, now, storage);
+      expect(stickersStale()).toBe(true);
+      expect(checkSheet([sp(KITCHEN, now, { 1: LOGO })], all, storage).count).toBe(1);
+      expect(stickersStale()).toBe(true);
+    });
+
+    it('keeps the fingerprint for a sheet saved by an earlier version, and leaves unticked speakers alone', () => {
+      const storage = fakeStorage();
+      rememberPrinted({ [speakerId(KITCHEN)]: keysFingerprint(stickerKeys(KITCHEN, PRESETS)) }, storage);
+      const now = PRESETS.map((p) => (p.slot === 1 ? { ...p, type: 'queue' } : p));
+      noteSpeakerKeys(KITCHEN, now, storage);
+      expect(stickersStale()).toBe(true);
+      // Not on the sheet: no logos were loaded for it, its marker stays.
+      checkSheet([{ ...sp(KITCHEN, now, { 1: LOGO }), chosen: false }], all, storage);
+      expect(stickersStale()).toBe(true);
+      // On the sheet: still the fingerprint, the button is not offered.
+      expect(checkSheet([sp(KITCHEN, now, { 1: LOGO })], all, storage).offered).toBe(false);
+      expect(stickersStale()).toBe(true);
+    });
   });
 
   it('puts only the speakers with a changed key on the sheet, their remote sticker only when a name changed', () => {

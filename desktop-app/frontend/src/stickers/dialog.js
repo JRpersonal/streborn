@@ -16,7 +16,7 @@ import { state } from '../state.js';
 import { escapeAttr, escapeHtml, friendlyErrorText } from '../utils.js';
 import { collectSpeakers } from './collect.js';
 import {
-  changedPlan,
+  checkSheet,
   chosenSpeakers,
   clearStale,
   finishHint,
@@ -119,6 +119,14 @@ export function stickerModalHTML() {
 let run = 0;
 let model = null;
 let returnFocus = null;
+// Set once this webview refused a page with a logo that is not a PNG (see
+// save): from then on such logos print as their letter, and the check of
+// what changed counts them so.
+let pngOnly = false;
+
+// paintable tells which logos the sheet of m paints: those that decoded,
+// only the PNGs once pngOnly is set.
+const paintable = (m) => (src) => m.images.has(src) && (!pngOnly || /^data:image\/png/i.test(src));
 
 const say = (text, kind = '') => {
   const el = $('stickerStatus');
@@ -218,11 +226,12 @@ async function redraw(mine) {
   });
   m.images = await loadImages(m.layout);
   if (mine !== run || model !== m) return;
-  // What changed is compared with the logos as they are painted now: one
-  // that does not decode prints as its letter tile.
-  const images = m.images;
-  m.changed = changedPlan(m.speakers, (src) => images.has(src));
+  // What changed is compared with the logos as they are painted now; a logo
+  // that could not be loaded is not compared (checkSheet). The out-of-date
+  // marker takes the same answer.
+  m.changed = checkSheet(m.speakers, paintable(m));
   syncChanged();
+  syncStickerEntry();
   const preview = $('stickerPreview');
   if (!preview) return;
   preview.innerHTML = '';
@@ -277,6 +286,7 @@ async function save(mine, changedOnly = false) {
       // is painted again with letter tiles instead of failing.
       used = new Map([...images].filter(([src]) => /^data:image\/png/i.test(src)));
       pages = pagePNGs(drawn, used);
+      pngOnly = true;
     }
     const path = await SaveStickerPDF(pages);
     if (mine !== run) return;
@@ -287,8 +297,8 @@ async function save(mine, changedOnly = false) {
     const rec = printedRecord(sheet, (src) => used.has(src));
     rememberPrinted(rec.fingerprints, undefined, rec.looks);
     clearStale(sheet.map((sp) => sp.id));
+    m.changed = checkSheet(m.speakers, paintable(m));
     syncStickerEntry();
-    m.changed = changedPlan(m.speakers, (src) => m.images.has(src));
     say(t('stickers.saved', { path }), 'ok');
   } catch (e) {
     if (mine === run) say(t('stickers.failed', { err: friendlyErrorText(e) }), 'error');

@@ -40,6 +40,7 @@ export function stickerKeys(box, presets) {
       name: once ? String(once.name) : '',
       kind: once ? presetKind(once) : 'station',
       logo: null,
+      logoRef: once ? logoRef(once) : '',
       preset: once,
       twice: twice ? { name: String(twice.name), kind: presetKind(twice) } : null,
     });
@@ -65,6 +66,17 @@ export function logoRequest(p) {
   if (spotify) return { inline, direct, lookup: null };
   const station = { homepage: p.homepage || '', url: p.stream_url || '', url_resolved: p.stream_url || '' };
   return { inline, direct, lookup: { fav: direct, brand: extractHost(station.homepage), hosts: logoHostsFor(station), allowHomepage: true } };
+}
+
+// logoRef names where a key's picture comes from (logoRequest), as a short
+// string, without asking anyone: '' when there is nothing to look up, and the
+// tile then is the list symbol or the letter for sure. Two keys with the same
+// reference get the same picture from the same lookup.
+export function logoRef(p) {
+  const r = logoRequest(p);
+  if (!r.inline && !r.direct && !r.lookup) return '';
+  const text = JSON.stringify([r.inline, r.direct, r.lookup]);
+  return `${text.length}:${fnv1a(text)}`;
 }
 
 // keysFingerprint is the key assignment as one short string: equal for two
@@ -95,11 +107,42 @@ function fnv1a(text) {
 export function keyLook(key, drawn) {
   const k = key || {};
   const name = String(k.name || '');
-  let tile = 'letter';
-  if (k.logo && drawn(k.logo)) tile = `logo:${String(k.logo).length}:${fnv1a(String(k.logo))}`;
-  else if (name && k.kind === 'playlist') tile = 'list';
+  const tile = k.logo && drawn(k.logo) ? logoTile(k.logo) : plainTile(k);
   const twice = k.twice && k.twice.name ? k.twice : null;
   return [name, tile, twice ? String(twice.name) : '', twice && twice.kind === 'playlist' ? 'list' : ''];
+}
+
+const logoTile = (src) => `logo:${String(src).length}:${fnv1a(String(src))}`;
+const plainTile = (k) => (k.name && k.kind === 'playlist' ? 'list' : 'letter');
+
+// What the dialog last saw on the tile of each logo reference (logoRef), for
+// the out-of-date marker, which reads the keys without their pictures.
+// Learned when the dialog has loaded the logos (checkSheet); a reference
+// whose picture could not be loaded then is forgotten again.
+const tiles = new Map();
+
+// tileNow is what a key's tile shows now, or null when that is not known.
+// With drawn (the dialog, logos loaded): the logo when it was painted, the
+// list symbol or letter for a key with nothing to look up, and null for a
+// key whose logo could not be loaded at this check: a network or lookup
+// hiccup says nothing about the picture, so such a tile is not compared and
+// never makes a key count as changed. Without drawn (the keys view, no
+// logos): what the dialog last saw for this reference, else null.
+function tileNow(k, drawn) {
+  if (drawn) {
+    if (k.logo && drawn(k.logo)) return logoTile(k.logo);
+    return k.logoRef ? null : plainTile(k);
+  }
+  if (!k.logoRef) return plainTile(k);
+  return tiles.has(k.logoRef) ? tiles.get(k.logoRef) : null;
+}
+
+// lookNow is keyLook for the check against the last sheet: the tile may be
+// null, not known (tileNow).
+function lookNow(key, drawn) {
+  const k = key || {};
+  const twice = k.twice && k.twice.name ? k.twice : null;
+  return [String(k.name || ''), tileNow(k, drawn), twice ? String(twice.name) : '', twice && twice.kind === 'playlist' ? 'list' : ''];
 }
 
 // keyLooks is keyLook for keys 1 to 6 of a speaker, in that order.
@@ -231,16 +274,50 @@ export function printedLooks(id, storage) {
 
 // changedKeys is the numbers of the keys of a speaker whose cell would print
 // differently from its last saved sheet, or null when that sheet is not known
-// key by key (printedLooks). drawn as for keyLook.
+// key by key (printedLooks). A tile that is not known now (tileNow) is not
+// compared. drawn(src) tells which logos the dialog could paint; without it
+// the tiles come from what the dialog last saw (the keys view).
 export function changedKeys(sp, drawn, storage) {
   const before = sp && sp.id ? printedLooks(sp.id, storage) : null;
   if (!before) return null;
-  const now = keyLooks(sp.keys, drawn);
+  const list = Array.isArray(sp.keys) ? sp.keys : [];
+  const now = [];
+  for (let n = 1; n <= ROW_SIZE; n++) now.push(lookNow(list.find((k) => k && k.n === n), drawn));
   const out = [];
   now.forEach((look, i) => {
-    if (look.some((v, j) => v !== before[i][j])) out.push(i + 1);
+    if (look.some((v, j) => v !== null && v !== before[i][j])) out.push(i + 1);
   });
   return { keys: out, before, now };
+}
+
+// isStale tells whether a speaker's printed sticker is out of date. With a
+// sheet known key by key it is exactly when a key changed (changedKeys), the
+// same check the "changed only" button makes; otherwise, for a sheet saved by
+// a version that kept only the fingerprint, when the fingerprint differs.
+function isStale(id, keys, drawn, storage) {
+  const ch = changedKeys({ id, keys }, drawn, storage);
+  if (ch) return ch.keys.length > 0;
+  const printed = printedFingerprints(storage)[id];
+  return !!printed && printed !== keysFingerprint(keys);
+}
+
+// checkSheet is the dialog's check once the logos of the chosen speakers are
+// loaded: it learns their tiles for the out-of-date marker, brings the marker
+// of each of them in line with the same comparison, and returns changedPlan.
+// Speakers left off the sheet had no logos loaded and keep their marker.
+export function checkSheet(speakers, drawn, storage) {
+  for (const sp of chosenSpeakers(speakers)) {
+    if (!sp.id) continue;
+    for (const k of sp.keys || []) {
+      if (!k || !k.logoRef) continue;
+      const tile = tileNow(k, drawn);
+      if (tile === null) tiles.delete(k.logoRef);
+      else tiles.set(k.logoRef, tile);
+    }
+    if (isStale(sp.id, sp.keys, drawn, storage)) stale.add(sp.id);
+    else stale.delete(sp.id);
+  }
+  return changedPlan(speakers, drawn, storage);
 }
 
 // changedPlan is the sheet of only what changed since the last saved sheet,
@@ -282,7 +359,8 @@ function slotSources(presets) {
 
 // noteSpeakerKeys takes every fresh reading of a speaker's presets for the
 // keys view and does two things with it. It compares the keys with what was
-// printed for that speaker (one that was never printed is never stale). And
+// printed for that speaker (isStale; one that was never printed is never
+// stale). It has no logos: a tile counts as the dialog last saw it. And
 // it notices a save: every way of putting something on a key (the search, a
 // hold, the library, Spotify, the phone) ends in such a reading, so a slot
 // that was empty at the reading before, or played something else, is a key
@@ -296,8 +374,7 @@ export function noteSpeakerKeys(box, presets, storage) {
   const before = lastSeen.get(id);
   lastSeen.set(id, now);
   if (before && [...now].some(([slot, src]) => before.get(slot) !== src)) offerHint(storage);
-  const printed = printedFingerprints(storage)[id];
-  if (printed && printed !== keysFingerprint(keys)) stale.add(id);
+  if (isStale(id, keys, undefined, storage)) stale.add(id);
   else stale.delete(id);
 }
 
@@ -313,6 +390,7 @@ export function clearStale(ids) {
 export function forgetReadings() {
   stale.clear();
   lastSeen.clear();
+  tiles.clear();
 }
 
 // The one-time hint: 'show' from the first preset saved since the feature
