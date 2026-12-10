@@ -101,6 +101,12 @@ type Server struct {
 	// natively activated as /stream/<slot>, plus whether a queue (re)call for
 	// that slot is still landing. Wired to webui.QueueLiveURL. nil-safe.
 	queueLiveURLFn func(slot int) (url string, recalling bool)
+	// queueStandInFn reports that a folder start for slot is in flight and
+	// the key's box-native /stream/<slot> station is only a stand-in the
+	// start replaces: the returned channel closes when the folder's first
+	// song was handed over. nil: no start in flight. Wired to
+	// webui.QueueStandInSilence (queuestandin.go). nil-safe.
+	queueStandInFn func(slot int) <-chan struct{}
 	// holdMissingSlotFn reports that STR is waking this speaker for a group
 	// right now. A fetch for a slot with nothing playable is then fed silence
 	// instead of a 404 (see silence.go). Nil: always 404.
@@ -259,6 +265,10 @@ func (s *Server) SetOnUpstreamDrop(fn func()) { s.onUpstreamDrop = fn }
 // SetQueueLiveURLFn wires the queue-preset live-track resolver (see queueLiveURLFn).
 func (s *Server) SetQueueLiveURLFn(fn func(slot int) (string, bool)) { s.queueLiveURLFn = fn }
 
+// SetQueueStandInFn wires the folder-start check of the stand-in silence (see
+// queueStandInFn and queuestandin.go).
+func (s *Server) SetQueueStandInFn(fn func(slot int) <-chan struct{}) { s.queueStandInFn = fn }
+
 const (
 	queueRecallHold  = 3 * time.Second        // max hold while a queue recall is in flight
 	queueRecallGrace = 750 * time.Millisecond // idle/spurious fetch bails after this
@@ -276,6 +286,11 @@ func (s *Server) awaitQueueLiveURL(ctx context.Context, slot int) string {
 	start := time.Now()
 	deadline := start.Add(queueRecallHold)
 	for {
+		if s.queueStandInFn != nil && s.queueStandInFn(slot) != nil {
+			// A folder start for the slot began meanwhile: the caller serves
+			// its stand-in silence now instead of waiting for the first song.
+			return ""
+		}
 		url, recalling := s.queueLiveURLFn(slot)
 		if url != "" {
 			return url
@@ -627,7 +642,19 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		// BRIEFLY for the live track instead of 404-ing into silence, which
 		// strands the box on the old station. Only for a queue preset; a
 		// non-queue empty slot still 404s at once.
+		//
+		// While the folder is being started, though, the station is only a
+		// stand-in: the start stops it and hands the first song over through
+		// UPnP a moment later. Its real audio then is the first song played
+		// once too early, at whatever level the speaker woke at
+		// (queuestandin.go), so it gets silence instead.
+		if s.serveQueueStandIn(r.Context(), w, slot) {
+			return
+		}
 		streamURL = s.awaitQueueLiveURL(r.Context(), slot)
+		if s.serveQueueStandIn(r.Context(), w, slot) {
+			return
+		}
 	}
 	if !ok || streamURL == "" {
 		// Log before 404ing: the box fetching a slot the store cannot serve is

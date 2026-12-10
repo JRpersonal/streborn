@@ -55,6 +55,9 @@ func (s *Server) armQueueRecall(slot int) {
 	s.queueRecallSlot = slot
 	s.queueRecallAt = time.Now()
 	s.queueMu.Unlock()
+	// The key's own station is only a stand-in until the folder's first song
+	// was handed over: silent meanwhile (queuestandin.go).
+	s.hushQueueStandIn(slot)
 }
 
 // QueueLiveURL resolves the current track URL for a queue preset the box has
@@ -163,8 +166,13 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 	// speaker awake and leaves this wake's gate and level alone; the level
 	// comes back once the first track was handed over, and on a failed start
 	// too, so the speaker is never left at 0.
+	//
+	// A press on a sleeping speaker usually makes the firmware switch it on by
+	// itself, at its own level, before this runs: the speaker is awake here
+	// and the muted wake has nothing to do. Such a speaker is muted where it
+	// stands instead, and its level comes back the same way (queuestandin.go).
 	delivered := false
-	playSent := s.ensureBoxReadyForNewPlayRead(ctx, streamproxy.NewPlayTarget{Slot: slot, URLs: []string{p.StreamURL}})
+	playSent := s.ensureBoxReadyForNewPlayFolderKey(ctx, press, streamproxy.NewPlayTarget{Slot: slot, URLs: []string{p.StreamURL}})
 	defer func() { playSent(delivered) }()
 	shuffle, rep := s.folderKeyPlayMode(p)
 	s.logger.Info("preset slot recall (hardware): queue", "slot", slot, "tracks", len(items), "shuffle", shuffle, "repeat", rep.String())
@@ -673,6 +681,10 @@ type queueStartSpec struct {
 // runQueueStartLocked loads the queue and plays its first track. The caller
 // holds boxCmdMu.
 func (s *Server) runQueueStartLocked(ctx context.Context, spec queueStartSpec) error {
+	// However the start ends, the key's own station is no stand-in any more
+	// (queuestandin.go). A delivered start ends the silence at the hand-over
+	// already.
+	defer s.releaseQueueStandIn("the folder start ended")
 	items, start, shuffle, rep, card := spec.items, spec.start, spec.shuffle, spec.rep, spec.card
 	if s.renderer == nil {
 		return errors.New("renderer not configured")
@@ -804,6 +816,7 @@ func (s *Server) runQueueStartLocked(ctx context.Context, spec queueStartSpec) e
 	delivered = true
 	s.setQueueTiming(it.Duration)
 	s.endQueueStarting()
+	s.releaseQueueStandIn("the folder's first song was handed over")
 	s.ensureWatcher()
 	s.prearmNextLength()
 	// A folder started from the Library names its server and carries the

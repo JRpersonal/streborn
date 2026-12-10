@@ -1304,6 +1304,13 @@ type Server struct {
 	// Guarded by queueMu.
 	queueRecallSlot int
 	queueRecallAt   time.Time
+	// queueStandIn is the silence of a folder key's own station while the
+	// folder is being started (queuestandin.go): the slot, the channel that
+	// closes when it ends, and the bound on how long it may last. Guarded by
+	// queueMu.
+	queueStandInSlot  int
+	queueStandInDone  chan struct{}
+	queueStandInTimer *time.Timer
 	// queueFolder is the folder identity (card key, name, media server) of the
 	// queue started last, so a key saved while it plays stores the same folder
 	// preset the Library star button would (#1030). Guarded by queueMu.

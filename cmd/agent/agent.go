@@ -1228,6 +1228,10 @@ func (a *agent) buildWebui() error {
 	// current track and briefly hold for it, instead of 404-ing into the old
 	// station (the ST20 folder-preset race).
 	streamProxySrv.SetQueueLiveURLFn(webuiSrv.QueueLiveURL)
+	// While a folder start is in flight that very station is only a stand-in
+	// the start replaces through UPnP: it gets silence instead of the folder's
+	// first song at the level the speaker woke at (queuestandin.go).
+	streamProxySrv.SetQueueStandInFn(webuiSrv.QueueStandInSilence)
 	// A speaker woken for a group resumes its own last station; when that key
 	// is gone, a 404 would surface as a firmware error after the zone join and
 	// take the group down. During the wake the proxy serves silence instead.
