@@ -2368,7 +2368,7 @@
   "ui2.spotify.acct.unknown": "{{name}} did not answer. Check that it is switched on, or update it under Speaker settings.",
   "ui2.spotify.acct.offline": "Switch {{name}} on to see its Spotify login.",
   "ui2.spotify.acct.premium": "Premium",
-  "ui2.spotify.acct.free": "Free account: keys need Premium",
+  "ui2.spotify.acct.free": "The account logged in right now is Free. Keys saved with a Premium account still play.",
   "ui2.spotify.acct.others": "Also saved here: {{accounts}}",
   "ui2.spotify.acct.savedAs": "The login of {{account}} is saved. The speaker uses it the next time a key or the Spotify app needs it.",
   "ui2.spotify.sync.desc": "Copies the login of the account you choose to all your other speakers, over your own network. Saved Spotify presets then play on all of them.",

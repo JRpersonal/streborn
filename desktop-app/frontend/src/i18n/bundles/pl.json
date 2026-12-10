@@ -2368,7 +2368,7 @@
   "ui2.spotify.acct.unknown": "{{name}} nie odpowiedział. Sprawdź, czy jest włączony, albo zaktualizuj go w Ustawieniach głośnika.",
   "ui2.spotify.acct.offline": "Włącz {{name}}, aby zobaczyć jego logowanie do Spotify.",
   "ui2.spotify.acct.premium": "Premium",
-  "ui2.spotify.acct.free": "Konto darmowe: przyciski wymagają Premium",
+  "ui2.spotify.acct.free": "Konto zalogowane teraz jest darmowe. Przyciski zapisane z kontem Premium nadal grają.",
   "ui2.spotify.acct.others": "Zapisane tu również: {{accounts}}",
   "ui2.spotify.acct.savedAs": "Logowanie konta {{account}} jest zapisane. Głośnik użyje go, gdy będzie potrzebne przyciskowi lub aplikacji Spotify.",
   "ui2.spotify.sync.desc": "Kopiuje logowanie wybranego konta na wszystkie pozostałe głośniki przez twoją własną sieć. Zapisane presety Spotify grają potem na wszystkich.",

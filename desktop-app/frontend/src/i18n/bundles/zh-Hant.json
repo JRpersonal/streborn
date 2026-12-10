@@ -2368,7 +2368,7 @@
   "ui2.spotify.acct.unknown": "{{name}}沒有回應。請確認它已開啟，或在喇叭設定中更新它。",
   "ui2.spotify.acct.offline": "開啟{{name}}以查看它的 Spotify 登入。",
   "ui2.spotify.acct.premium": "Premium",
-  "ui2.spotify.acct.free": "免費帳號：按鍵需要 Premium",
+  "ui2.spotify.acct.free": "目前登入的帳號是免費帳號。用 Premium 帳號儲存的按鍵仍然可以播放。",
   "ui2.spotify.acct.others": "這裡也儲存了：{{accounts}}",
   "ui2.spotify.acct.savedAs": "已儲存 {{account}} 的登入。按鍵或 Spotify App 需要時，喇叭就會使用它。",
   "ui2.spotify.sync.desc": "透過你自己的網路，把所選帳號的登入複製到其他所有喇叭。之後已儲存的 Spotify 預設就能在所有喇叭上播放。",

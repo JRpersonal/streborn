@@ -2368,7 +2368,7 @@
   "ui2.spotify.acct.unknown": "{{name}} antwoordde niet. Controleer of hij aan staat, of werk hem bij onder Speakerinstellingen.",
   "ui2.spotify.acct.offline": "Zet {{name}} aan om zijn Spotify-login te zien.",
   "ui2.spotify.acct.premium": "Premium",
-  "ui2.spotify.acct.free": "Gratis account: toetsen hebben Premium nodig",
+  "ui2.spotify.acct.free": "Het account dat nu is aangemeld, is gratis. Toetsen die met een Premium-account zijn opgeslagen, spelen gewoon.",
   "ui2.spotify.acct.others": "Ook hier opgeslagen: {{accounts}}",
   "ui2.spotify.acct.savedAs": "De login van {{account}} is opgeslagen. De speaker gebruikt hem zodra een toets of de Spotify-app hem nodig heeft.",
   "ui2.spotify.sync.desc": "Kopieert de login van het gekozen account naar al je andere speakers, via je eigen netwerk. Opgeslagen Spotify-presets spelen daarna op allemaal.",

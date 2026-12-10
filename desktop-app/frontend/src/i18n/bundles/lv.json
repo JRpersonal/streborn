@@ -2368,7 +2368,7 @@
   "ui2.spotify.acct.unknown": "{{name}} neatbildēja. Pārbaudi, vai tas ir ieslēgts, vai atjaunini to sadaļā Skaļruņa iestatījumi.",
   "ui2.spotify.acct.offline": "Ieslēdz {{name}}, lai redzētu tā Spotify pieteikšanos.",
   "ui2.spotify.acct.premium": "Premium",
-  "ui2.spotify.acct.free": "Bezmaksas konts: pogām vajag Premium",
+  "ui2.spotify.acct.free": "Tagad pieteiktais konts ir bezmaksas. Pogas, kas saglabātas ar Premium kontu, joprojām atskaņo.",
   "ui2.spotify.acct.others": "Šeit saglabāti arī: {{accounts}}",
   "ui2.spotify.acct.savedAs": "{{account}} pieteikšanās ir saglabāta. Skaļrunis to izmantos, kad tā būs vajadzīga pogai vai Spotify lietotnei.",
   "ui2.spotify.sync.desc": "Nokopē izvēlētā konta pieteikšanos uz visiem pārējiem taviem skaļruņiem caur tavu paša tīklu. Pēc tam saglabātie Spotify taustiņi skan visos.",

@@ -2368,7 +2368,7 @@
   "ui2.spotify.acct.unknown": "{{name}} neatsakė. Patikrink, ar jis įjungtas, arba atnaujink jį skiltyje Garsiakalbio nustatymai.",
   "ui2.spotify.acct.offline": "Įjunk {{name}}, kad matytum jo Spotify prisijungimą.",
   "ui2.spotify.acct.premium": "Premium",
-  "ui2.spotify.acct.free": "Nemokama paskyra: mygtukams reikia Premium",
+  "ui2.spotify.acct.free": "Dabar prisijungusi paskyra yra nemokama. Mygtukai, išsaugoti su Premium paskyra, vis tiek groja.",
   "ui2.spotify.acct.others": "Čia taip pat išsaugota: {{accounts}}",
   "ui2.spotify.acct.savedAs": "{{account}} prisijungimas išsaugotas. Garsiakalbis jį panaudos, kai jo prireiks mygtukui ar Spotify programėlei.",
   "ui2.spotify.sync.desc": "Nukopijuoja pasirinktos paskyros prisijungimą į visus kitus tavo garsiakalbius per tavo paties tinklą. Tada išsaugoti Spotify mygtukai groja visuose.",

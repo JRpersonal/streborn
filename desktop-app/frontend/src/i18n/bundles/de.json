@@ -2368,7 +2368,7 @@
   "ui2.spotify.acct.unknown": "{{name}} hat nicht geantwortet. Prüf, ob er eingeschaltet ist, oder aktualisiere ihn unter Lautsprecher-Einstellungen.",
   "ui2.spotify.acct.offline": "Schalte {{name}} ein, um seinen Spotify-Login zu sehen.",
   "ui2.spotify.acct.premium": "Premium",
-  "ui2.spotify.acct.free": "Kostenloses Konto: Tasten brauchen Premium",
+  "ui2.spotify.acct.free": "Das gerade angemeldete Konto ist kostenlos. Tasten, die mit einem Premium-Konto gespeichert wurden, spielen trotzdem.",
   "ui2.spotify.acct.others": "Hier auch gespeichert: {{accounts}}",
   "ui2.spotify.acct.savedAs": "Der Login von {{account}} ist gespeichert. Der Lautsprecher nutzt ihn, sobald eine Taste oder die Spotify-App ihn braucht.",
   "ui2.spotify.sync.desc": "Kopiert den Login des gewählten Kontos auf alle anderen Lautsprecher, über dein eigenes Netzwerk. Gespeicherte Spotify-Presets spielen dann auf allen.",
