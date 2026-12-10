@@ -104,6 +104,7 @@ async function prefillWizardFromStick(path) {
 export async function refreshDrives(clearResult) {
   deps.mountSetupShell(); // entry from switchView too; ensure the shell exists
   state.selectedDrive = null;
+  clearGoNote();
   // Manual "Neu suchen" click clears the just-ejected guard so the
   // wizard returns to its normal listing behaviour.
   if (clearResult) {
@@ -183,6 +184,7 @@ async function renderDrives() {
   document.querySelectorAll('.drive-row').forEach(el => {
     el.onclick = async () => {
       state.selectedDrive = parseInt(el.dataset.i, 10);
+      clearGoNote();
       await renderDrives();
       await updateDrivePanels();
     };
@@ -356,9 +358,45 @@ async function updateDrivePanels() {
   }
 }
 
+// The line right under the Prepare button (#setupGoNote). doSetup's early
+// refusals (firmware too old, stick too small, not writable, not FAT32) write
+// their message into #setupResult, which sits ABOVE the stick section, so from
+// the button nothing seemed to happen. An ST10 owner on old firmware clicked
+// Prepare, saw the view jump and never noticed the firmware guide (support
+// mail 2026-12-10). The note says, where the click was, that nothing was
+// written and where the reason is, with a link that scrolls up to it.
+export function showGoNote(kind) {
+  const note = $('setupGoNote');
+  if (!note) return;
+  const firmware = kind === 'firmware';
+  note.innerHTML = escapeHtml(t(firmware ? 'setup.goNoteFirmware' : 'setup.goNoteRefused'))
+    + ` <a href="#" class="setup-go-note-jump">${escapeHtml(t(firmware ? 'setup.goNoteToGuide' : 'setup.goNoteToReason'))}</a>`;
+  note.dataset.goNote = firmware ? 'firmware' : 'refused';
+  note.classList.remove('hidden');
+  const jump = note.querySelector('.setup-go-note-jump');
+  if (jump) {
+    jump.onclick = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      const result = $('setupResult');
+      try { if (result) result.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* older webview */ }
+    };
+  }
+}
+
+// clearGoNote takes the note down: on a new attempt, a different stick, or a
+// fresh drive search.
+export function clearGoNote() {
+  const note = $('setupGoNote');
+  if (!note) return;
+  note.innerHTML = '';
+  delete note.dataset.goNote;
+  note.classList.add('hidden');
+}
+
 export async function doSetup() {
   const drive = state.drives[state.selectedDrive];
   if (!drive) return;
+  clearGoNote();
   // Firmware first: a speaker the install over the network stopped at
   // "firmware-too-old" (or that reports such a firmware now) gets the firmware
   // update guide, not STR's install files. Those files on the stick were what
@@ -369,7 +407,10 @@ export async function doSetup() {
     const result = $('setupResult');
     result.innerHTML = stickFwTooOldHtml(fwGate, state.setupTarget && state.setupTarget.box);
     wireOutdatedFirmwareLinks();
-    try { result.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* older webview */ }
+    // No automatic scroll up any more: it moved the button and the note below
+    // out of view and read as "nothing happened" (2026-12-10). The note's link
+    // scrolls up to the guide when the user wants it.
+    showGoNote('firmware');
     return;
   }
   // Hard technical gate: a too-small or write-protected stick cannot be
@@ -380,6 +421,7 @@ export async function doSetup() {
     const chk = await CheckStick(drive.path);
     if (chk && chk.reason === 'too-small' && !drive.hasStick) {
       $('setupResult').innerHTML = `<div class="setup-err">${escapeHtml(t('setup.stickTooSmall', { gb: (chk.totalBytes / 1e9).toFixed(1) }))}</div>`;
+      showGoNote('refused');
       return;
     }
     if (chk && (chk.reason === 'not-writable' || chk.reason === 'read-only' || chk.reason === 'macos-privacy')) {
@@ -387,6 +429,7 @@ export async function doSetup() {
         chk.reason === 'read-only' ? 'setup.stickReadOnly'
           : chk.reason === 'macos-privacy' ? 'setup.stickMacPrivacy'
           : 'setup.stickNotWritable'))}</div>`;
+      showGoNote('refused');
       return;
     }
   } catch {}
@@ -412,6 +455,7 @@ export async function doSetup() {
     $('setupResult').innerHTML =
       `<div class="setup-err"><b>${escapeHtml(t('setup.stickFsLine', { fs: drive.filesystem || t('common.unknown') }))}</b> ` +
       t('setup.errFat32Required') + `</div>`;
+    showGoNote('refused');
     return;
   }
   if (!drive.hasStick && !wantFormat) {

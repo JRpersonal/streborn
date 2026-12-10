@@ -127,6 +127,7 @@ function mountSetupShell() {
         <div>${t('setup.formatWarnBody')}</div>
       </div>
       <button class="btn btn-primary" id="setupGo" disabled>${escapeHtml(t('setup.goBtn'))}</button>
+      <div id="setupGoNote" class="setup-go-note setup-err hidden" role="status" aria-live="polite"></div>
     </div>
     <div class="setup-section setup-skip-section" id="setupSkipSection">
       <button class="btn" id="setupSkipToInstall">${escapeHtml(t('setup.skipToInstallBtn'))}</button>
