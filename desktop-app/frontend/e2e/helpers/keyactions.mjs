@@ -1,11 +1,13 @@
 // helpers/keyactions.mjs: Transfer and the "More key actions" menu by the
 // keys (src/views/music/keysmenu.js). Transfer is a button of its own next to
 // the menu; the menu holds Print stickers (discussion #2272, Transfer out of
-// the menu afterwards so people find it). The classic layout keeps both under
-// the Radio keys; the UI 2.0 preview has them beside the keys' heading on
-// Speakers > Keys and alarms since discussion #2350
-// (src/shell2/speakers/keyeditor.js), and Radio in the preview has a Transfer
-// of its own in the keys' head line (#ui2KeysTransferBtn).
+// the menu afterwards so people find it). Where they are:
+//   - the classic layout: both under the Radio keys;
+//   - Radio in the UI 2.0 preview: its own Transfer (#ui2KeysTransferBtn) and
+//     the menu at the end of the keys' head line;
+//   - Speakers > Keys and alarms in the preview (#2350,
+//     src/shell2/speakers/keyeditor.js): Transfer (#presetTransferBtn) and
+//     Print stickers (#kaeStickerBtn) as two buttons, no menu.
 
 import { expect } from '@playwright/test';
 
@@ -13,21 +15,33 @@ export const keyActionsBtn = (page) => page.locator('#keyActionsBtn');
 export const keyActionsMenu = (page) => page.locator('#keyActionsMenu');
 export const transferBtn = (page) => page.locator('#presetTransferBtn');
 export const radioTransferBtn = (page) => page.locator('#ui2KeysTransferBtn');
+export const editorStickerBtn = (page) => page.locator('#kaeStickerBtn');
+
+const isUi2 = async (page) => (await page.locator('html.ui2').count()) > 0;
 
 // openUi2KeysTab opens Speakers > Keys and alarms on the speaker you control,
-// where the preview shows Transfer and the menu.
+// where the preview shows Transfer and Print stickers as buttons.
 export async function openUi2KeysTab(page) {
   await page.locator('#ui2Tabs .ui2-nav-item[data-view="speakers"]').click();
   await page.locator('#ui2SpkTab-keys').click();
-  await expect(page.locator('#ui2KeyEditor #kaeKeyActions #keyActionsBtn')).toBeVisible();
+  await expect(page.locator('#ui2KeyEditor #kaeKeyActions #presetTransferBtn')).toBeVisible();
+  await expect(page.locator('#ui2KeyEditor #kaeKeyActions #kaeStickerBtn')).toBeVisible();
 }
 
-// reachKeyActions brings Transfer and the menu button on screen: nothing to
-// do in the classic layout, Speakers > Keys and alarms in the preview.
+// reachKeyActions brings the menu button on screen: nothing to do in the
+// classic layout, Radio in the preview.
 export async function reachKeyActions(page) {
   if (await keyActionsBtn(page).isVisible()) return;
-  if (await page.locator('html.ui2').count()) await openUi2KeysTab(page);
+  if (await isUi2(page)) await page.locator('#ui2Tabs .ui2-nav-item[data-view="box"]').click();
   await expect(keyActionsBtn(page)).toBeVisible();
+}
+
+// reachTransfer brings Transfer (#presetTransferBtn) on screen: nothing to do
+// in the classic layout, Speakers > Keys and alarms in the preview.
+export async function reachTransfer(page) {
+  if (await transferBtn(page).isVisible()) return;
+  if (await isUi2(page)) await openUi2KeysTab(page);
+  await expect(transferBtn(page)).toBeVisible();
 }
 
 // openKeyActions opens the menu with a click, the way a mouse user does.
@@ -37,10 +51,10 @@ export async function openKeyActions(page) {
   await expect(keyActionsMenu(page)).toBeVisible();
 }
 
-// pressTransfer presses Transfer next to the menu (in the preview on Speakers
-// > Keys and alarms), the way a mouse user does.
+// pressTransfer presses Transfer (in the preview on Speakers > Keys and
+// alarms), the way a mouse user does.
 export async function pressTransfer(page) {
-  await reachKeyActions(page);
+  await reachTransfer(page);
   await transferBtn(page).click();
 }
 

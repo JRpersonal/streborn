@@ -84,11 +84,12 @@ function wireKeyBlocks() {
   });
 }
 
-// syncKeyActions brings the Transfer buttons and the "More key actions" menu
-// (Print stickers) up to date and wires them on first sight. Every draw of
-// the keys calls it, after the UI 2.0 Radio head line (with its own Transfer)
-// is in place; so does the UI 2.0 key editor once it has moved Transfer and
-// the menu next to its keys (shell2/speakers/keyeditor.js, #2350).
+// syncKeyActions brings the Transfer buttons, the "More key actions" menu and
+// every Print stickers way in up to date and wires them on first sight. Every
+// draw of the keys calls it, after the UI 2.0 Radio head line (with its own
+// Transfer and the menu) is in place; so does the UI 2.0 key editor once it
+// has moved Transfer next to its keys or drawn its own Print stickers button
+// (shell2/speakers/keyeditor.js, #2350).
 export function syncKeyActions() {
   wireKeyActionsMenu();
   wirePresetTransferRow();

@@ -2,11 +2,12 @@
 // the keys' head line ("Keys", then the Once | Twice tabs), wired to the same
 // flow as Transfer by the key editor, and its result line and review under
 // that head line. Checked without a DOM.
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { setLocale, t } from '../../i18n/index.js';
 import { fileSource } from '../../test/source.js';
-import { TRANSFER_BTN, TRANSFER_ICON, UI2_RADIO_TRANSFER_BTN } from './keysmenu.js';
-import { transferRow, ui2KeysHeadHTML } from './ui2radio.js';
+import { KEY_ACTIONS_BOX, TRANSFER_BTN, TRANSFER_ICON, UI2_RADIO_TRANSFER_BTN, keyActionsMenuHTML } from './keysmenu.js';
+import { placeRadioKeyActions, transferRow, ui2KeysHeadHTML } from './ui2radio.js';
 
 setLocale('en');
 
@@ -33,6 +34,71 @@ describe('the keys\' head line on Radio', () => {
 
   it('puts the Once | Twice tabs between the heading and Transfer', () => {
     expect(fileSource('views/music/ui2radio.js')).toContain('if (rowTabs) keys.insertBefore(rowTabs, transfer);');
+  });
+});
+
+// A minimal stand-in for a parent node with ordered children.
+function fakeParent(name) {
+  const p = { name, children: [] };
+  p.insertBefore = (node, ref) => {
+    if (node.parentNode) node.parentNode.children.splice(node.parentNode.children.indexOf(node), 1);
+    const at = ref ? p.children.indexOf(ref) : -1;
+    if (at < 0) p.children.push(node);
+    else p.children.splice(at, 0, node);
+    node.parentNode = p;
+  };
+  return p;
+}
+const fakeNode = (id) => ({
+  id,
+  parentNode: null,
+  get nextSibling() { const c = this.parentNode.children; return c[c.indexOf(this) + 1] || null; },
+  get previousElementSibling() { const c = this.parentNode.children; return c[c.indexOf(this) - 1] || null; },
+});
+
+describe('the "More key actions" menu on Radio', () => {
+  it('is the one menu of the page, moved right after Transfer in the keys\' head line', () => {
+    const row = fakeParent('classic row');
+    const head = fakeParent('head');
+    const title = fakeNode('ui2KeysTitle');
+    const transfer = fakeNode(UI2_RADIO_TRANSFER_BTN);
+    const hint = fakeNode('ui2KeysHint');
+    const menu = fakeNode(KEY_ACTIONS_BOX);
+    for (const n of [title, transfer, hint]) head.insertBefore(n, null);
+    row.insertBefore(fakeNode(TRANSFER_BTN), null);
+    row.insertBefore(menu, null);
+    const byId = Object.fromEntries([title, transfer, hint, menu].map((n) => [n.id, n]));
+    globalThis.document = {
+      getElementById: (id) => byId[id] || null,
+      querySelector: (sel) => (sel === '#view-box .ui2-keys-head' ? head : null),
+    };
+    try {
+      placeRadioKeyActions();
+      expect(head.children.map((n) => n.id)).toEqual(['ui2KeysTitle', UI2_RADIO_TRANSFER_BTN, KEY_ACTIONS_BOX, 'ui2KeysHint']);
+      expect(row.children.map((n) => n.id)).toEqual([TRANSFER_BTN]);
+      // A second call moves nothing (a menu that has the keyboard keeps it).
+      let moves = 0;
+      const insert = head.insertBefore;
+      head.insertBefore = (...a) => { moves++; insert(...a); };
+      placeRadioKeyActions();
+      expect(moves).toBe(0);
+    } finally {
+      delete globalThis.document;
+    }
+  });
+
+  it('is placed whenever Radio draws its keys, and the key editor no longer takes it', () => {
+    const src = fileSource('views/music/ui2radio.js');
+    const sync = src.slice(src.indexOf('export function syncUi2Keys()'));
+    expect(sync.slice(0, sync.indexOf('\n}'))).toContain('placeRadioKeyActions();');
+    expect(fileSource('shell2/speakers/keyeditor.js')).not.toContain("getElementById('keyActions')");
+  });
+
+  it('opens its list toward the line\'s end and keeps its dot on the button', () => {
+    const css = readFileSync(new URL('./ui2radio.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.ui2-keys-head \.key-actions-menu \{[^}]*inset-inline-end: 0;/);
+    expect(css).toContain('.ui2-keys-transfer[hidden] + .key-actions { margin-inline-start: auto; }');
+    expect(keyActionsMenuHTML('')).toContain('id="keyActionsStaleDot"');
   });
 });
 

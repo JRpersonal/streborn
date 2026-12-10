@@ -1534,8 +1534,9 @@ function safeMountShell2() {
         loadFavStore,
         loadPresets,
         refreshStatus,
-        // The "More key actions" menu (Transfer, Print stickers) sits by the
-        // editor's keys (#2350); this refreshes its entries once it moved there.
+        // Transfer and Print stickers sit by the editor's keys (#2350); this
+        // refreshes them (Transfer on or off, the stickers' out-of-date dot)
+        // once Transfer moved there or the editor drew its stickers button.
         syncKeyActions,
       },
       reportProblem: reportProblemWithCheck,

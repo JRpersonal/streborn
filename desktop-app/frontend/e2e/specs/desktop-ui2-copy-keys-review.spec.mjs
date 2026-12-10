@@ -12,7 +12,7 @@
 
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
-import { pressTransfer, reachKeyActions } from '../helpers/keyactions.mjs';
+import { pressTransfer, reachTransfer } from '../helpers/keyactions.mjs';
 import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -163,7 +163,7 @@ test.describe('UI 2.0', () => {
       await expect(page.locator('#ui2KeyEditor #ui2XferReview')).toBeVisible();
       await page.locator('#ui2Tabs .ui2-nav-item[data-view="library"]').click();
       await expect(review(page)).toHaveCount(0);
-      await reachKeyActions(page);
+      await reachTransfer(page);
       await expect(page.locator('#presetTransferBtn')).toBeEnabled();
       await expect(review(page)).toHaveCount(0);
       // Another tab of the speaker's page closes it too.

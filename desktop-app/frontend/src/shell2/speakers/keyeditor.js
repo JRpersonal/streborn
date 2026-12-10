@@ -33,14 +33,17 @@
 // A poll never rebuilds the search field under the user's fingers, and the
 // outcome line stays one live region that a screen reader hears change.
 //
-// Next to the heading of the keys sit Transfer, a button of its own, and the
-// "More key actions" menu (Print stickers; views/music/keysmenu.js): copying
-// this speaker's keys to other speakers and printing key stickers belong with
-// the keys, not only with Radio, where people who mostly listen to the
-// Library never looked (discussion #2350). They are the Music view's own
-// nodes, moved here (placeKeyActions), so they keep their ids, their handlers
-// and their flows; the copy's source is the page's speaker, the one you
-// control.
+// Next to the heading of the keys sit Transfer and Print stickers, two
+// buttons in plain sight: copying this speaker's keys to other speakers and
+// printing key stickers belong with the keys, not only with Radio, where
+// people who mostly listen to the Library never looked (discussion #2350).
+// There is room for both here, so no "More key actions" menu: that one stays
+// where space is tight (Radio's head line, the current layout's row).
+// Transfer is the Music view's own node, moved here (placeKeyActions), so it
+// keeps its id, its handler and its flow; the copy's source is the page's
+// speaker, the one you control. Print stickers is a button of this frame
+// (#kaeStickerBtn, stickers/dialog.js stickerEditorButtonHTML) that opens the
+// same dialog and wears the same out-of-date dot (syncStickerEntry).
 //
 // The editor sits in its own slot of the Keys panel (speaker.js), outside the
 // classic settings body, so a reload of the settings never takes it down. It
@@ -56,6 +59,7 @@ import { sameBoxIdentity } from '../../groups.js';
 import { keyNum } from '../../presetrows.js';
 import { nativeServiceLabel } from '../../nativeservice.js';
 import { libraryTrackRef, saveLibraryTrackPreset } from '../../librarytrackref.js';
+import { stickerEditorButtonHTML } from '../../stickers/dialog.js';
 import {
   BrowseLibrary, GetPresets, GetWebhooks, ListMediaServers, MovePreset, RadioSearch, RecentPlayed,
   SaveFolderPreset, SaveNativePreset, SavePlayingPreset, SaveSpotifyPreset, SaveWebhookConfig, TestWebhookAction,
@@ -127,11 +131,9 @@ let aimFocus = '';
 // at once; a visit much later must not land on an old choice.
 export const AIM_MS = 30000;
 
-// Transfer (#presetTransferBtn) and the "More key actions" menu (#keyActions),
-// once found: a rebuilt frame takes them down with the old slot, and the next
-// paint puts them into the new one.
+// Transfer (#presetTransferBtn), once found: a rebuilt frame takes it down with
+// the old slot, and the next paint puts it into the new one.
 let transferBtn = null;
-let keyActions = null;
 
 const L = (k, v) => t(`ui2.speakers.keyEditor.${k}`, v);
 const n = () => keyNum(ed.slot, t);
@@ -293,32 +295,28 @@ function paint(force = false) {
   if (aimFocus) focusAim();
 }
 
-// placeKeyActions moves Transfer and the "More key actions" menu (Print
-// stickers) from wherever they are into their slot beside the editor's
-// heading ("Assign keys on ..."; the keys' own "Keys of ..." only names their
-// group for a screen reader, so the card does not say the same thing twice),
-// Transfer first, once per frame: a repaint that finds them there moves
-// nothing, so a button or a menu that has the keyboard keeps it.
-// deps.syncKeyActions brings them up to date right away (Transfer is off
-// without another speaker) instead of at the next status poll.
+// placeKeyActions moves Transfer from wherever it is into its slot beside the
+// editor's heading ("Assign keys on ..."; the keys' own "Keys of ..." only
+// names their group for a screen reader, so the card does not say the same
+// thing twice), before the frame's own Print stickers, once per frame: a
+// repaint that finds it there moves nothing, so a button that has the
+// keyboard keeps it. deps.syncKeyActions brings both up to date right away
+// (Transfer is off without another speaker; Print stickers wears its
+// out-of-date dot and gets its handler) instead of at the next status poll.
 function placeKeyActions() {
   const slot = root.querySelector('#kaeKeyActions');
   if (!slot) return;
   const doc = typeof document !== 'undefined' ? document : null;
   const foundTransfer = doc ? doc.getElementById('presetTransferBtn') : null;
   if (foundTransfer) transferBtn = foundTransfer;
-  const found = doc ? doc.getElementById('keyActions') : null;
-  if (found) keyActions = found;
   let moved = false;
   if (transferBtn && transferBtn.parentNode !== slot) {
     slot.insertBefore(transferBtn, slot.firstChild);
     moved = true;
   }
-  if (keyActions && keyActions.parentNode !== slot) {
-    slot.appendChild(keyActions);
-    moved = true;
-  }
-  if (moved && typeof deps.syncKeyActions === 'function') deps.syncKeyActions();
+  const stickers = slot.querySelector('#kaeStickerBtn');
+  const fresh = !!stickers && !stickers.dataset.wired;
+  if ((moved || fresh) && typeof deps.syncKeyActions === 'function') deps.syncKeyActions();
 }
 
 // part redraws one part of the frame when what it shows changed.
@@ -407,7 +405,7 @@ function frameHTML() {
     <section class="u-card kae" aria-labelledby="kaeTitle">
       <div class="kae-keys-head">
         <h3 class="kae-title" id="kaeTitle"></h3>
-        <div class="kae-key-actions" id="kaeKeyActions"></div>
+        <div class="kae-key-actions" id="kaeKeyActions">${stickerEditorButtonHTML()}</div>
       </div>
       <p class="kae-intro">${escapeHtml(L('intro'))}</p>
       <div class="kae-grid">

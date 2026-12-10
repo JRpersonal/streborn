@@ -15,7 +15,7 @@ import { settle, runFor } from '../helpers/clock.mjs';
 import { KILL_ANIM, WCAG_TAGS } from '../helpers/a11y.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { openTopList } from '../helpers/ui2radio.mjs';
-import { openKeyActions } from '../helpers/keyactions.mjs';
+import { openKeyActions, openUi2KeysTab } from '../helpers/keyactions.mjs';
 import { ROSTER, STATIONS } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
@@ -427,12 +427,16 @@ test.describe('UI 2.0 Radio', () => {
       await expect(page.locator('#refreshBtn')).toBeHidden();
       await expect(page.locator('#ui2Sidebar #ui2SpkRescan')).toBeVisible();
       await expect(page.locator('#ui2SpkRescan')).toHaveAttribute('aria-label', /.+/);
-      // Transfer and the "More key actions" menu (Print stickers) sit by the
-      // keys of Speakers > Keys and alarms (discussions #2272, #2350); Radio
-      // has its own Transfer in the keys' head line.
+      // Radio's keys' head line ends with its own Transfer and the "More key
+      // actions" menu (Print stickers); Speakers > Keys and alarms has both
+      // as buttons (discussions #2272, #2350).
       await expect(page.locator('#ui2KeysTransferBtn')).toBeVisible();
+      await expect(page.locator('#view-box .ui2-keys-head #keyActionsBtn')).toBeVisible();
       await openKeyActions(page);
-      for (const sel of ['#presetTransferBtn', '#stickerPrintBtn']) await expect(page.locator(sel), sel).toBeVisible();
+      await expect(page.locator('#view-box .ui2-keys-head #stickerPrintBtn')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await openUi2KeysTab(page);
+      for (const sel of ['#presetTransferBtn', '#kaeStickerBtn']) await expect(page.locator(sel), sel).toBeVisible();
     });
   });
 

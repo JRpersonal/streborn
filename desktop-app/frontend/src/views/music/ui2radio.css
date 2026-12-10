@@ -93,11 +93,12 @@ html.ui2 .ui2-keys-title {
   font-size: var(--u-fs-lg);
   font-weight: var(--u-fw-bold);
 }
-/* The classic row under the keys (Transfer and the "More key actions" menu
-   with Print stickers, keysmenu.js) is not on Radio in the preview: it sits
-   by the keys on Speakers > Keys and alarms (shell2/speakers/keyeditor.js,
-   #2350), and stays out of sight here also before the key editor has taken
-   it. Radio has its own Transfer at the end of the keys' head line instead. */
+/* The classic row under the keys is not on Radio in the preview: its Transfer
+   sits by the keys on Speakers > Keys and alarms (shell2/speakers/keyeditor.js,
+   #2350) and its "More key actions" menu (Print stickers, keysmenu.js) at the
+   end of the keys' head line here (ui2radio.js placeRadioKeyActions), next to
+   Radio's own Transfer. The row stays out of sight also before either has
+   been moved. */
 html.ui2 #view-box .preset-copy-row { display: none; }
 html.ui2 .ui2-keys-head { align-items: center; }
 html.ui2 .ui2-keys-head .ui2-keys-transfer {
@@ -105,11 +106,53 @@ html.ui2 .ui2-keys-head .ui2-keys-transfer {
   padding-inline: var(--u-space-3);
 }
 /* .u-btn's display would otherwise win over the hidden attribute: without
-   another speaker to copy to there is no Transfer on Radio. */
+   another speaker to copy to there is no Transfer on Radio, and the menu
+   alone ends the line. */
 html.ui2 .ui2-keys-head .ui2-keys-transfer[hidden] { display: none; }
-html.ui2 .ui2-keys-head .ui2-keys-transfer:focus-visible {
-  outline: var(--u-focus-ring);
-  outline-offset: var(--u-focus-offset);
+html.ui2 .ui2-keys-head .ui2-keys-transfer[hidden] + .key-actions { margin-inline-start: auto; }
+/* The menu button in the quiet button's look, as tall as Transfer; the yellow
+   dot of out-of-date stickers on it (#keyActionsStaleDot), so it shows with
+   the menu closed. Its list opens under it, aligned to its end edge: the
+   button ends the line. */
+html.ui2 .ui2-keys-head .key-actions-btn {
+  min-width: var(--u-target);
+  min-height: var(--u-target);
+  padding-inline: var(--u-space-2);
+  border: 1px solid var(--u-raised-edge);
+  border-radius: var(--u-radius);
+  background: var(--u-raised);
+  color: var(--u-text);
+}
+html.ui2 .ui2-keys-head .key-actions-btn:hover,
+html.ui2 .ui2-keys-head .key-actions-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
+html.ui2 .ui2-keys-head .key-actions-menu {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  z-index: 60;
+  min-width: 220px;
+  padding: var(--u-space-1);
+  border: 1px solid var(--u-hairline);
+  border-radius: var(--u-radius);
+  background: var(--u-surface);
+  /* Its shadow is style.css's .key-actions-menu one. */
+}
+html.ui2 .ui2-keys-head .key-actions-item {
+  min-height: var(--u-target);
+  padding-inline: var(--u-space-3);
+  border-radius: var(--u-radius);
+  color: var(--u-text);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-md);
+}
+html.ui2 .ui2-keys-head .key-actions-item:hover,
+html.ui2 .ui2-keys-head .key-actions-item:focus-visible { background: var(--u-selected); }
+html.ui2 .ui2-keys-head .key-actions-item[aria-disabled="true"] { color: var(--u-muted); }
+html.ui2 .ui2-keys-head .key-actions-item[aria-disabled="true"]:hover { background: transparent; }
+/* The classic .btn focus look must not win (as in the key editor). */
+html.ui2 .ui2-keys-head :is(.key-actions-btn, .key-actions-item):focus-visible {
+  outline: var(--u-focus-ring) !important;
+  outline-offset: var(--u-focus-offset) !important;
+  box-shadow: 0 0 0 2px var(--u-bg), 0 0 0 4px var(--u-focus);
 }
 /* Once | Twice of a two-row speaker (#1110), moved into this line
    (ui2radio.js): a segmented pair instead of the classic tab strip. The chosen
