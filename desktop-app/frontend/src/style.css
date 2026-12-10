@@ -3502,6 +3502,7 @@ select option { background-color: var(--c-bg); color: var(--c-text); }
 .fw-guide .fw-guide-addr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
 .fw-guide .fw-guide-addr code { user-select: all; word-break: break-all; background: rgba(0,0,0,0.25); padding: 1px 5px; border-radius: 3px; }
 .fw-guide .fw-guide-usb { margin-top: 6px; }
+.fw-guide .fw-guide-lan { margin: 6px 0 8px; }
 /* The banner is a dark amber box in every theme; the light theme gets a light
    amber one so the firmware guide and ladder stay readable on white. */
 html.a11y-light .fw-update-banner { background: #fbf4dc; border-color: #c9b26a; color: #3b3317; }

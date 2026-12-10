@@ -12,6 +12,13 @@ package main
 // page, and wait for the speaker to come back on the new version. Verified
 // 27.0.3 -> 27.0.6 on a stock Portable on 2026-10-13.
 //
+// Not every speaker serves the page on :17008 from the home network. A stock
+// SoundTouch 10 on Bose firmware 22.0.3 does not (#2439), but its web server on
+// port 80 serves the same page at /update.html; on 27.0.6 the two are the same
+// 9420-byte page, "Bonjour Update", whose form posts the file to the page's own
+// address in the field "filename". The app tries :17008 first and port 80
+// second, and posts to whatever the page's form names.
+//
 // On a speaker that runs STR, :17008 is redirected to the agent on the BCO
 // chassis, so the file goes to the agent's /api/agent/bose-firmware, which
 // hands it on to the update page over loopback. A flash rewrites the firmware
@@ -33,8 +40,10 @@ import (
 	"net"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -86,6 +95,53 @@ var fwCacheDir = func() (string, error) {
 	return filepath.Join(base, "streborn", "bosefw"), nil
 }
 
+// fwErrToken marks a flash error the frontend translates: the error reads
+// "FW_ERR:<code>: <English detail for the log>", and fwguide.js
+// (FW_ERR_TOKEN) shows the sentence for <code> in the user's language instead
+// of the English text (#2439). Keep the codes in step with FW_ERR_CODES there.
+const fwErrToken = "FW_ERR:"
+
+// Error codes of a flash, see fwErrToken.
+const (
+	fwErrUnreachable   = "unreachable"
+	fwErrAlreadyLatest = "alreadyLatest"
+	fwErrTooOld        = "tooOld"
+	fwErrNoFile        = "noFile"
+	fwErrNoChecksum    = "noChecksum"
+	fwErrDownload      = "download"
+	fwErrBadFile       = "badFile"
+	fwErrAgentNoPage   = "agentNoPage"
+	fwErrStrTooOld     = "strTooOld"
+	fwErrNoPage        = "noPage"
+	fwErrUploadStopped = "uploadStopped"
+	fwErrRefused       = "refused"
+	fwErrNoRestart     = "noRestart"
+	fwErrNotBack       = "notBack"
+)
+
+// fwError is a flash error with the code the frontend translates.
+type fwError struct {
+	code string
+	err  error
+}
+
+func (e *fwError) Error() string { return fwErrToken + e.code + ": " + e.err.Error() }
+func (e *fwError) Unwrap() error { return e.err }
+
+// fwErrf builds a coded flash error; %w in format wraps as in fmt.Errorf.
+func fwErrf(code, format string, args ...any) error {
+	return &fwError{code: code, err: fmt.Errorf(format, args...)}
+}
+
+// fwErrWrap gives err a code unless it already carries one.
+func fwErrWrap(code string, err error) error {
+	var fe *fwError
+	if err == nil || errors.As(err, &fe) {
+		return err
+	}
+	return &fwError{code: code, err: err}
+}
+
 // FlashBoseFirmware brings a speaker on the LAN to Bose's last firmware.
 // force also reflashes a speaker that is already on it (used for testing; the
 // app offers the update only to an outdated speaker).
@@ -115,45 +171,48 @@ func (a *App) flashBoseFirmware(ctx context.Context, host string, force bool) (F
 	defer release()
 	fi, err := a.GetBoxFirmware(host)
 	if err != nil {
-		return res, fmt.Errorf("the speaker does not answer: %w", err)
+		return res, fwErrf(fwErrUnreachable, "the speaker does not answer: %w", err)
 	}
 	if !fi.Reachable {
-		return res, fmt.Errorf("the speaker does not answer")
+		return res, fwErrf(fwErrUnreachable, "the speaker does not answer")
 	}
 	res.Before = fi.Short
 	if !fi.Outdated && !force {
-		return res, fmt.Errorf("the speaker already runs Bose's last firmware %s", latestBoseFirmware)
+		return res, fwErrf(fwErrAlreadyLatest, "the speaker already runs Bose's last firmware %s", latestBoseFirmware)
 	}
 	// Below 15 Bose's last file stalls on an empty progress bar or ends in a
 	// restart loop (docs/FIRMWARE-UPDATE.md, section 2), whatever the guide
 	// on screen offered: refuse before anything is downloaded or sent.
 	if !bosefw.DirectJumpOK(fi.Firmware) {
-		return res, fmt.Errorf("firmware %s is too old to take Bose's last firmware in one go: it needs in-between updates first, as the firmware guide shows", fi.Short)
+		return res, fwErrf(fwErrTooOld, "firmware %s is too old to take Bose's last firmware in one go: it needs in-between updates first, as the firmware guide shows", fi.Short)
 	}
 	entries, _ := boseCatalogue.Entries(ctx)
 	files := bosefw.Match(entries, fi.Model, fi.ModuleType, fi.Variant)
 	if len(files) != 1 {
-		return res, fmt.Errorf("no single Bose file matches this speaker (%s, %s, %s): use the steps in the guide", fi.Model, fi.ModuleType, fi.Variant)
+		return res, fwErrf(fwErrNoFile, "no single Bose file matches this speaker (%s, %s, %s): use the steps in the guide", fi.Model, fi.ModuleType, fi.Variant)
 	}
 	file := files[0]
 	if file.Length <= 0 || file.CRC == 0 {
-		return res, fmt.Errorf("the catalogue from Bose gives no size and checksum for %s, so the app cannot check the download", file.Name)
+		return res, fwErrf(fwErrNoChecksum, "the catalogue from Bose gives no size and checksum for %s, so the app cannot check the download", file.Name)
 	}
 	a.fwLog().Info("bose firmware: update started", "host", host, "model", fi.Model, "moduleType", fi.ModuleType,
 		"variant", fi.Variant, "from", fi.Firmware, "file", file.Name, "force", force)
 
 	path, err := a.fetchBoseFile(ctx, host, file)
 	if err != nil {
-		return res, err
+		if errors.Is(err, errBoseFileMismatch) {
+			return res, fwErrWrap(fwErrBadFile, err)
+		}
+		return res, fwErrWrap(fwErrDownload, err)
 	}
 
-	target, via, err := a.firmwareUploadTarget(ctx, host)
+	target, err := a.firmwareUploadTarget(ctx, host)
 	if err != nil {
 		return res, err
 	}
-	res.Via = via
-	a.fwLog().Info("bose firmware: uploading", "host", host, "via", via)
-	if err := a.uploadBoseFile(ctx, host, target, path, file.Name); err != nil {
+	res.Via = target.via
+	a.fwLog().Info("bose firmware: uploading", "host", host, "via", target.via, "url", target.url, "field", target.field)
+	if err := a.uploadBoseFile(ctx, host, target.url, target.field, path, file.Name); err != nil {
 		return res, err
 	}
 
@@ -275,54 +334,132 @@ func (a *App) fetchBoseFileWith(ctx context.Context, host string, f bosefw.File,
 	return path, nil
 }
 
+// fwTarget is where the update file goes and in which form field.
+type fwTarget struct {
+	url   string
+	field string
+	via   string // "agent" or "page"
+}
+
+// fwUploadField is the update page's file field, as Bose's form names it.
+const fwUploadField = "filename"
+
+// fwUpdatePageURLs lists where Bose's update page may answer on the home
+// network, in the order they are tried: :17008, which Bose's own articles
+// name, then port 80, where a SoundTouch 10 on 22.0.3 serves it (#2439). A var
+// for tests.
+var fwUpdatePageURLs = func(host string) []string {
+	h := host
+	if strings.Contains(h, ":") {
+		h = "[" + h + "]"
+	}
+	return []string{
+		"http://" + net.JoinHostPort(host, "17008") + "/update.html",
+		"http://" + h + "/update.html",
+	}
+}
+
 // firmwareUploadTarget picks where the file goes: the agent's hand-over
 // endpoint when STR runs on the speaker and the update page answers behind it,
-// otherwise Bose's update page itself.
-func (a *App) firmwareUploadTarget(ctx context.Context, host string) (url, via string, err error) {
+// otherwise Bose's update page itself, on :17008 or on port 80.
+func (a *App) firmwareUploadTarget(ctx context.Context, host string) (fwTarget, error) {
 	if resp, err := a.boxDoTimeout(host, 8888, http.MethodGet, "/api/agent/bose-firmware", "", "", 8*time.Second); err == nil {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		resp.Body.Close()
 		if resp.StatusCode == http.StatusOK && strings.Contains(string(b), `"available":true`) {
-			return a.baseURL(host, 8888) + "/api/agent/bose-firmware", "agent", nil
+			return fwTarget{url: a.baseURL(host, 8888) + "/api/agent/bose-firmware", field: fwUploadField, via: "agent"}, nil
 		}
 		if resp.StatusCode == http.StatusOK && strings.HasPrefix(strings.TrimSpace(string(b)), "{") {
-			return "", "", fmt.Errorf("STR answers on the speaker, but Bose's update page behind it does not")
+			return fwTarget{}, fwErrf(fwErrAgentNoPage, "STR answers on the speaker, but Bose's update page behind it does not")
 		}
 		if resp.StatusCode == http.StatusOK {
 			// An agent from before this endpoint serves its web UI for any
 			// unknown path, and its port 17008 is not Bose's page any more.
-			return "", "", fmt.Errorf("STR on this speaker is too old for the firmware update from the app: update STR first")
+			return fwTarget{}, fwErrf(fwErrStrTooOld, "STR on this speaker is too old for the firmware update from the app: update STR first")
 		}
 	}
-	page := fmt.Sprintf("http://%s:17008/update.html", host)
-	if updatePageAnswers(ctx, page) {
-		return page, "page", nil
+	pages := fwUpdatePageURLs(host)
+	for _, page := range pages {
+		post, field, ok := probeUpdatePage(ctx, page)
+		if !ok {
+			a.fwLog().Info("bose firmware: no update page here", "host", host, "page", page)
+			continue
+		}
+		a.fwLog().Info("bose firmware: update page found", "host", host, "page", page, "post", post, "field", field)
+		return fwTarget{url: post, field: field, via: "page"}, nil
 	}
-	return "", "", fmt.Errorf("the speaker's update page does not answer; if STR is installed on it, update STR first")
+	return fwTarget{}, fwErrf(fwErrNoPage, "the speaker's update page does not answer (tried %s); if STR is installed on it, update STR first", strings.Join(pages, ", "))
 }
 
-// updatePageAnswers reports whether url serves Bose's update page.
-func updatePageAnswers(ctx context.Context, url string) bool {
+// probeUpdatePage reads the page at pageURL and, when it is Bose's update
+// page, returns where its form sends the file and in which field. Bose's form
+// has no action (its script posts to the page's own address), so the page's
+// address is the default; an action that leads to another host is ignored.
+func probeUpdatePage(ctx context.Context, pageURL string) (post, field string, ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
 	if err != nil {
-		return false
+		return "", "", false
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return false
+		return "", "", false
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-	return resp.StatusCode == http.StatusOK && strings.Contains(string(b), "Update")
+	// The form sits in the page's script, past several KB of styles.
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	page := string(b)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(page, "Update") {
+		return "", "", false
+	}
+	return updateFormTarget(pageURL, page), updateFormField(page), true
+}
+
+var (
+	reFormTag   = regexp.MustCompile(`(?is)<form\b[^>]*>`)
+	reInputTag  = regexp.MustCompile(`(?is)<input\b[^>]*>`)
+	reActionAt  = regexp.MustCompile(`(?is)\baction\s*=\s*["']([^"']*)["']`)
+	reNameAt    = regexp.MustCompile(`(?is)\bname\s*=\s*["']([^"']+)["']`)
+	reFileInput = regexp.MustCompile(`(?is)\btype\s*=\s*["']?file\b`)
+)
+
+// updateFormTarget is the address the page's upload form posts to.
+func updateFormTarget(pageURL, page string) string {
+	m := reActionAt.FindStringSubmatch(reFormTag.FindString(page))
+	if m == nil || strings.TrimSpace(m[1]) == "" {
+		return pageURL
+	}
+	base, err := url.Parse(pageURL)
+	if err != nil {
+		return pageURL
+	}
+	to, err := base.Parse(strings.TrimSpace(m[1]))
+	if err != nil || to.Scheme != base.Scheme || to.Host != base.Host {
+		return pageURL
+	}
+	return to.String()
+}
+
+// updateFormField is the name of the page's file field, Bose's "filename"
+// when the page does not say.
+func updateFormField(page string) string {
+	for _, in := range reInputTag.FindAllString(page, -1) {
+		if !reFileInput.MatchString(in) {
+			continue
+		}
+		if m := reNameAt.FindStringSubmatch(in); m != nil {
+			return m[1]
+		}
+	}
+	return fwUploadField
 }
 
 // uploadBoseFile posts the file the way the update page's own form does:
-// multipart/form-data, field "filename", Bose's file name unchanged (the page
-// reads the version from it). The body is streamed with an exact length so the
+// multipart/form-data, in the page's file field (Bose's "filename"), Bose's
+// file name unchanged (the page reads the version from it). The body is streamed with an exact length so the
 // agent can pass it on without holding it.
-func (a *App) uploadBoseFile(ctx context.Context, host, url, path, name string) error {
+func (a *App) uploadBoseFile(ctx context.Context, host, target, field, path, name string) error {
 	fh, err := os.Open(path)
 	if err != nil {
 		return err
@@ -332,7 +469,10 @@ func (a *App) uploadBoseFile(ctx context.Context, host, url, path, name string) 
 	if err != nil {
 		return err
 	}
-	head, tail, ctype := multipartFrame("filename", name)
+	if field == "" {
+		field = fwUploadField
+	}
+	head, tail, ctype := multipartFrame(field, name)
 	total := int64(len(head)) + st.Size() + int64(len(tail))
 
 	uctx, cancel := context.WithCancel(ctx)
@@ -367,7 +507,7 @@ func (a *App) uploadBoseFile(ctx context.Context, host, url, path, name string) 
 			}
 		}
 	}()
-	req, err := http.NewRequestWithContext(uctx, http.MethodPost, url, counted)
+	req, err := http.NewRequestWithContext(uctx, http.MethodPost, target, counted)
 	if err != nil {
 		return err
 	}
@@ -385,12 +525,12 @@ func (a *App) uploadBoseFile(ctx context.Context, host, url, path, name string) 
 			a.fwLog().Info("bose firmware: file sent, the update page did not answer", "host", host, "err", err)
 			return nil
 		}
-		return fmt.Errorf("upload to the speaker stopped after %d of %d bytes: %w", sent.Load(), total, err)
+		return fwErrf(fwErrUploadStopped, "upload to the speaker stopped after %d of %d bytes: %w", sent.Load(), total, err)
 	}
 	defer resp.Body.Close()
 	reply, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("the speaker refused the file (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(reply)))
+		return fwErrf(fwErrRefused, "the speaker refused the file (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(reply)))
 	}
 	a.fwLog().Info("bose firmware: file accepted", "host", host, "status", resp.StatusCode, "bytes", total)
 	return nil
@@ -443,7 +583,7 @@ func (a *App) waitFirmwareRestart(ctx context.Context, host string) (string, err
 			misses = 0
 		}
 		if time.Now().After(down) {
-			return "", fmt.Errorf("the speaker took the file but did not restart; leave it powered for a few minutes and check its version")
+			return "", fwErrf(fwErrNoRestart, "the speaker took the file but did not restart; leave it powered for a few minutes and check its version")
 		}
 		if err := sleepCtx(ctx, fwPollEvery); err != nil {
 			return "", err
@@ -458,7 +598,7 @@ func (a *App) waitFirmwareRestart(ctx context.Context, host string) (string, err
 			return fi.Short, nil
 		}
 		if time.Now().After(up) {
-			return "", fmt.Errorf("the speaker has not come back after its restart yet; leave it powered, it may still be installing")
+			return "", fwErrf(fwErrNotBack, "the speaker has not come back after its restart yet; leave it powered, it may still be installing")
 		}
 		if err := sleepCtx(ctx, fwPollEvery); err != nil {
 			return "", err

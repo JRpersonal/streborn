@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"io"
 	"mime"
@@ -152,7 +153,7 @@ func writeTemp(t *testing.T, b []byte) string {
 func TestUploadBoseFileSendsTheFormField(t *testing.T) {
 	payload := bytes.Repeat([]byte{1, 2, 3}, 100000)
 	srv, rec := fakeUpdatePage(t, func(w http.ResponseWriter) { w.WriteHeader(http.StatusOK) })
-	err := (&App{}).uploadBoseFile(context.Background(), "h", srv.URL+"/update.html", writeTemp(t, payload), "Update_x.stu")
+	err := (&App{}).uploadBoseFile(context.Background(), "h", srv.URL+"/update.html", "filename", writeTemp(t, payload), "Update_x.stu")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +172,7 @@ func TestUploadBoseFileClosedWithoutReplyIsSent(t *testing.T) {
 		_ = c.Close()
 	})
 	payload := bytes.Repeat([]byte{9}, 200000)
-	if err := (&App{}).uploadBoseFile(context.Background(), "h", srv.URL, writeTemp(t, payload), "Update_x.stu"); err != nil {
+	if err := (&App{}).uploadBoseFile(context.Background(), "h", srv.URL, "filename", writeTemp(t, payload), "Update_x.stu"); err != nil {
 		t.Fatalf("all bytes in and the page hung up: that is not a failure, got %v", err)
 	}
 	if got := rec.body(); len(got) != len(payload) {
@@ -181,7 +182,7 @@ func TestUploadBoseFileClosedWithoutReplyIsSent(t *testing.T) {
 
 func TestUploadBoseFileRefusal(t *testing.T) {
 	srv, _ := fakeUpdatePage(t, func(w http.ResponseWriter) { http.Error(w, "wrong file", http.StatusBadRequest) })
-	err := (&App{}).uploadBoseFile(context.Background(), "h", srv.URL, writeTemp(t, []byte("abc")), "Update_x.stu")
+	err := (&App{}).uploadBoseFile(context.Background(), "h", srv.URL, "filename", writeTemp(t, []byte("abc")), "Update_x.stu")
 	if err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("want a refusal, got %v", err)
 	}
@@ -221,5 +222,118 @@ func TestFlashRefusesTheOneJumpBelow15(t *testing.T) {
 	}
 	if asked {
 		t.Error("the catalogue was asked: a download had started")
+	}
+}
+
+// boseStylePage is shaped like the update page a SoundTouch serves: styles
+// first, the form only inside the page script, with no action (the script
+// posts to the page's own address) and the file field "filename".
+var boseStylePage = "<html><head><title>SoundTouch Update</title><style>" + strings.Repeat("p{color:#fff}\n", 700) + "</style>" +
+	`<script>$('#fileinputs').html('<form id="fileupload" name="input" enctype="multipart/form-data" method="POST">` +
+	`<input id="filebox" type="file" name="filename" class="hiddenFileChoose"/></form>');</script></head><body></body></html>`
+
+// agentlessApp is an App whose agent check finds no STR on the speaker.
+func agentlessApp() *App {
+	return &App{httpClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("dial tcp: connection refused")
+	})}}
+}
+
+func withUpdatePages(t *testing.T, urls ...string) {
+	t.Helper()
+	saved := fwUpdatePageURLs
+	fwUpdatePageURLs = func(string) []string { return urls }
+	t.Cleanup(func() { fwUpdatePageURLs = saved })
+}
+
+// #2439: a stock SoundTouch 10 on 22.0.3 does not answer on :17008, but serves
+// the update page on port 80. The upload must go there.
+func TestFirmwareUploadTargetFallsBackToPort80(t *testing.T) {
+	dead := httptest.NewServer(http.NotFoundHandler())
+	deadURL := dead.URL + "/update.html"
+	dead.Close()
+	port80 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/update.html" {
+			t.Errorf("probe: %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, boseStylePage)
+	}))
+	t.Cleanup(port80.Close)
+	withUpdatePages(t, deadURL, port80.URL+"/update.html")
+
+	got, err := agentlessApp().firmwareUploadTarget(context.Background(), "192.0.2.10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.url != port80.URL+"/update.html" || got.field != "filename" || got.via != "page" {
+		t.Fatalf("target %+v", got)
+	}
+}
+
+func TestFirmwareUploadTargetPrefers17008(t *testing.T) {
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, boseStylePage) }))
+	t.Cleanup(first.Close)
+	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("the second page must not be asked when the first answers")
+	}))
+	t.Cleanup(second.Close)
+	withUpdatePages(t, first.URL+"/update.html", second.URL+"/update.html")
+	got, err := agentlessApp().firmwareUploadTarget(context.Background(), "192.0.2.10")
+	if err != nil || got.url != first.URL+"/update.html" {
+		t.Fatalf("target %+v, err %v", got, err)
+	}
+}
+
+// Neither page answers: the error carries the code the frontend translates.
+func TestFirmwareUploadTargetNoPageIsCoded(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "<html>router</html>") }))
+	t.Cleanup(other.Close)
+	withUpdatePages(t, other.URL+"/update.html")
+	_, err := agentlessApp().firmwareUploadTarget(context.Background(), "192.0.2.10")
+	if err == nil || !strings.HasPrefix(err.Error(), fwErrToken+fwErrNoPage+":") {
+		t.Fatalf("want a coded no-page error, got %v", err)
+	}
+}
+
+func TestFwUpdatePageURLsTriesPort80Second(t *testing.T) {
+	got := fwUpdatePageURLs("192.0.2.10")
+	want := []string{"http://192.0.2.10:17008/update.html", "http://192.0.2.10/update.html"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestUpdateFormTargetAndField(t *testing.T) {
+	const page = "http://192.0.2.10/update.html"
+	cases := []struct{ html, url, field string }{
+		{boseStylePage, page, "filename"},
+		{`<form action="/upload.cgi" method="post"><input name="fw" type='file'></form>`, "http://192.0.2.10/upload.cgi", "fw"},
+		{`<form action="upload.cgi"><input type="file" name="image"></form>`, "http://192.0.2.10/upload.cgi", "image"},
+		// An action on another host is not followed.
+		{`<form action="http://198.51.100.7/x"><input type="file" name="f"></form>`, page, "f"},
+		{`<form><input type="text" name="other"></form>`, page, "filename"},
+	}
+	for _, c := range cases {
+		if got := updateFormTarget(page, c.html); got != c.url {
+			t.Errorf("target %q, want %q", got, c.url)
+		}
+		if got := updateFormField(c.html); got != c.field {
+			t.Errorf("field %q, want %q", got, c.field)
+		}
+	}
+}
+
+func TestFwErrorCodes(t *testing.T) {
+	err := fwErrf(fwErrRefused, "the speaker refused the file (HTTP %d)", 400)
+	if err.Error() != "FW_ERR:refused: the speaker refused the file (HTTP 400)" {
+		t.Fatalf("got %q", err.Error())
+	}
+	base := errors.New("boom")
+	wrapped := fwErrWrap(fwErrDownload, fmt.Errorf("x: %w", base))
+	if !errors.Is(wrapped, base) || !strings.HasPrefix(wrapped.Error(), "FW_ERR:download: ") {
+		t.Fatalf("wrap: %v", wrapped)
+	}
+	if again := fwErrWrap(fwErrBadFile, wrapped); again.Error() != wrapped.Error() {
+		t.Fatalf("a coded error must keep its code: %v", again)
 	}
 }

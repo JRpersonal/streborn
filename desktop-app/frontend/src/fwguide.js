@@ -49,6 +49,39 @@ export const UPDATE_PAGE_USB = 'http://203.0.113.1:17008/update.html';
 // Last resort for a model that has neither a matched file nor an article.
 export const BOSE_SUPPORT_URL = 'https://support.bose.com/';
 
+// lanUpdatePage is the update page of a speaker the app reaches on the home
+// network: its own address, port 80. A stock SoundTouch 10 on 22.0.3 serves the
+// page there and not on :17008 (#2439), and on 27.0.6 port 80 serves the same
+// page as :17008, so it is the first thing to try by hand, before any setup
+// mode. '' for no host or one that is not a plain host name or address.
+export function lanUpdatePage(host) {
+  const h = String(host || '').trim();
+  if (!h || !/^[A-Za-z0-9.:\-[\]]+$/.test(h)) return '';
+  const bracketed = h.includes(':') && !h.startsWith('[') ? `[${h}]` : h;
+  return `http://${bracketed}/update.html`;
+}
+
+// A flash error from the backend reads "FW_ERR:<code>: <English detail>"
+// (fwErrToken in app_fwflash.go). The line on screen shows the sentence for
+// the code in the user's language, never the English detail, which stays in
+// the app log. Keep the codes in step with the fwErr* constants there.
+export const FW_ERR_TOKEN = 'FW_ERR:';
+export const FW_ERR_CODES = [
+  'unreachable', 'alreadyLatest', 'tooOld', 'noFile', 'noChecksum', 'download', 'badFile',
+  'agentNoPage', 'strTooOld', 'noPage', 'uploadStopped', 'refused', 'noRestart', 'notBack',
+];
+
+// fwErrorText is the translated reason for a failed flash.
+export function fwErrorText(err) {
+  const msg = String((err && err.message) || err || '');
+  const at = msg.indexOf(FW_ERR_TOKEN);
+  if (at >= 0) {
+    const code = msg.slice(at + FW_ERR_TOKEN.length).split(':')[0].trim();
+    if (FW_ERR_CODES.includes(code)) return t(`fwGuide.err.${code}`);
+  }
+  return t('fwGuide.err.unknown');
+}
+
 // setupModeKey picks the setup-mode instruction for a model. Each specific one
 // is quoted from Bose's update article for that model; everything else gets the
 // generic sentence rather than invented buttons.
@@ -105,6 +138,9 @@ export function fwGuidePlan(ident, guide) {
     // The app can do the update itself for a speaker it reaches on the home
     // network and whose file is known for certain (FlashBoseFirmware).
     auto: direct && !!String(id.host || '').trim() && download === 'one',
+    // lanPage: the speaker's own update page on the home network, offered by
+    // hand before the setup-network route ('' without a host).
+    lanPage: lanUpdatePage(id.host),
   };
 }
 
@@ -166,7 +202,7 @@ export function fwFlashStatus(p) {
       // A flash the one-write-per-speaker guard turned away did not fail: an
       // install, update or removal is still running on the speaker. The plain
       // "still busy" sentence, not the raw STR_BUSY error in a failure line.
-      return busyRefusalText(e.error, e.name) || t('fwGuide.autoFailed', { error: e.error || '?' });
+      return busyRefusalText(e.error, e.name) || t('fwGuide.autoFailed', { error: fwErrorText(e.error) });
     default: return t('fwGuide.autoStarting');
   }
 }
@@ -178,6 +214,18 @@ function autoHtml(plan) {
     + `<div class="fw-guide-dl"><button type="button" class="btn btn-mini btn-primary" data-fwflash="1">${escapeHtml(t('fwGuide.autoBtn'))}</button></div>`
     + '<div class="fw-guide-autostatus small" aria-live="polite"></div>'
     + `<div class="muted small">${escapeHtml(t('fwGuide.manualIntro'))}</div>`
+    + '</div>';
+}
+
+// lanHtml offers the speaker's own update page on the home network as the
+// first route by hand: no setup mode, no change of network. The numbered
+// steps below stay the fallback for when it does not open.
+function lanHtml(plan) {
+  if (!plan.lanPage) return '';
+  return '<div class="fw-guide-lan">'
+    + `<div>${escapeHtml(t('fwGuide.lanIntro'))}</div>`
+    + addressRow(plan.lanPage)
+    + `<div class="muted small">${escapeHtml(t('fwGuide.lanHint'))}</div>`
     + '</div>';
 }
 
@@ -202,6 +250,7 @@ export function firmwareGuideHtml(ident, guide) {
     + `<div>${escapeHtml(t('fwGuide.versions', { current: plan.current, required: plan.required }))}</div>`
     + `<div class="muted small">${escapeHtml(t('fwGuide.why'))}</div>`
     + autoHtml(plan)
+    + lanHtml(plan)
     + '<ol class="fw-guide-steps">'
     + `<li>${escapeHtml(t('fwGuide.step1'))}${downloadHtml(plan)}</li>`
     + `<li>${escapeHtml(t(plan.setupKey))}</li>`
