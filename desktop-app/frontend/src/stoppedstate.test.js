@@ -140,7 +140,7 @@ describe('wiring', () => {
     const grid = srcOf('renderPresets');
     expect(grid).toContain('presetMayLight(state.nowPlayState, state.optimisticUntil, Date.now())');
     expect(grid).toMatch(/const queueLit = mayLight &&/);
-    expect(grid).toMatch(/queueLit \|\| \(mayLight && state\.nowLocation/);
+    expect(grid).toMatch(/queueLit \|\| \(queueKey === null && mayLight && state\.nowLocation/);
   });
 
   it('a stopped line is not drawn in the playing green', () => {

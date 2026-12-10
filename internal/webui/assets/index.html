@@ -4714,6 +4714,18 @@ function queueSlot(q, list) {
   return 0;
 }
 
+// queueTrackLoc reports whether the speaker's location can be a track of the
+// agent's queue: the media server's own address or the agent's /stream/raw
+// wrapper of it, or none yet. A key's proxy slot (/stream/<n>), Spotify and a
+// station descriptor never are. Same rule as the desktop app's
+// queueTrackLocation, with an empty location allowed.
+function queueTrackLoc(loc) {
+  if (!loc) return true;
+  if (/\/stream\/\d+(?:[/?#]|$)/.test(loc)) return false;
+  if (/\/spotify\/|\/playback\/container/.test(loc)) return false;
+  return !/[?&]data=/.test(loc);
+}
+
 // nativeSlot names the Pandora or iHeartRadio key the speaker is playing: such
 // a key has no stream URL, only the station's location, which is what the
 // speaker reports as playing. Without it the key lost its light once the tap
@@ -4750,8 +4762,14 @@ function markPlaying(loc, queue, spKey, state) {
   var grid = document.getElementById('presets');
   if (!grid) return;
   // Keys 7..12 are the second row (#1110); an agent without it never names them.
-  var n = playingSlot(loc, lastPresetList) || nativeSlot(loc, lastPresetList) ||
-    (spKey >= 1 && spKey <= 12 ? spKey : 0) || queueSlot(queue, lastPresetList);
+  // While a folder a key started plays, that key wins over a key holding the
+  // folder's current song on its own: the address match lit key 3 for a song
+  // of key 2's folder (#2446). Only for a media-server track, so a station
+  // started from another key is not hidden behind the folder.
+  var qn = queueSlot(queue, lastPresetList);
+  var n = (qn && queueTrackLoc(loc) ? qn : 0) ||
+    playingSlot(loc, lastPresetList) || nativeSlot(loc, lastPresetList) ||
+    (spKey >= 1 && spKey <= 12 ? spKey : 0) || qn;
   if (state !== 'PLAY_STATE' && state !== 'BUFFERING_STATE' && state !== 'PAUSE_STATE') n = 0;
   if (pendingStart.slot) {
     if (n === pendingStart.slot) {

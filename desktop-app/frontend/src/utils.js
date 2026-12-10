@@ -888,6 +888,27 @@ export function queueSlotActive(p, queue, nowLocation) {
   return card !== '' && card === 'queue:slot:' + p.slot;
 }
 
+// queueKeyOwningLight returns the key that started the playing queue (or the
+// one it was saved on) while that queue is what the speaker plays, null when
+// no such key is known. While it returns a key, that key alone is lit: the
+// folder of key 2 reaching a song that key 3 holds on its own lit key 3 next
+// to key 2, because key 3's address matched what played (#2446). Without a
+// known key (a folder started from the Library, an older agent) the address
+// match decides as before.
+//
+// Only while the location can be a queue track (queueTrackLocation), or is
+// still empty in a folder key's optimistic window: a station from another key
+// is never hidden behind the folder. otherKeyPressed is true during the
+// optimistic window of a press on a key that is not a folder key: the queue
+// reply still says active until the agent stopped it, and the pressed key must
+// light at once.
+export function queueKeyOwningLight(presets, queue, nowLocation, otherKeyPressed = false) {
+  if (otherKeyPressed || (nowLocation && !queueTrackLocation(nowLocation))) return null;
+  const list = Array.isArray(presets) ? presets : [];
+  const p = list.find((x) => queueSlotActive(x, queue, nowLocation));
+  return p ? p.slot : null;
+}
+
 // presetRevChanged reports whether the agent's preset store was written since
 // the last GET /api/queue reply, so the app re-reads the presets at once
 // instead of waiting out its slow recheck timer (#1217). prev is the revision
