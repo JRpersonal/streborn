@@ -51,7 +51,7 @@ func TestBriefTrackShowsEachSongOnceThenGoesDark(t *testing.T) {
 // clock screen stays.
 func TestBriefTrackKeepsTheClock(t *testing.T) {
 	s, fp, _ := newTrackServer(t, true)
-	s.hour12Read = func() (bool, bool) { return false, true }
+	s.clockRead = func() (speakerClockSetting, bool) { return speakerClockSetting{}, true }
 	setFlag(t, briefPathFor(s.displayTrackPath), true)
 	setFlag(t, clockPathFor(s.displayTrackPath), true)
 	s.briefDur = 40 * time.Millisecond
@@ -76,7 +76,7 @@ func TestBriefTrackKeepsTheClock(t *testing.T) {
 // switched on by hand stays (TestBriefTrackKeepsTheClock).
 func TestBriefTrackDefaultClockGoesDark(t *testing.T) {
 	s, fp, _ := newTrackServer(t, true)
-	s.hour12Read = func() (bool, bool) { return false, true }
+	s.clockRead = func() (speakerClockSetting, bool) { return speakerClockSetting{}, true }
 	setFlag(t, briefPathFor(s.displayTrackPath), true)
 	if err := os.Remove(clockPathFor(s.displayTrackPath)); err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestBriefTrackDefaultClockGoesDark(t *testing.T) {
 // corner with the track, large on its own with the track off.
 func TestDefaultClockUnchangedWithoutBrief(t *testing.T) {
 	s, _, _ := newTrackServer(t, true)
-	s.hour12Read = func() (bool, bool) { return false, true }
+	s.clockRead = func() (speakerClockSetting, bool) { return speakerClockSetting{}, true }
 	if err := os.Remove(clockPathFor(s.displayTrackPath)); err != nil {
 		t.Fatal(err)
 	}

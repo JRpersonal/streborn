@@ -122,7 +122,7 @@ type trackCache struct {
 func (tc *trackCache) prepare(t TrackText, now time.Time, dx, dy int) trackFrame {
 	hm := ""
 	if t.Clock {
-		h, ap := clockText(now, t.Hour12)
+		h, ap := t.clockText(now)
 		hm = h + ap
 	}
 	if !tc.valid || tc.t != t || tc.hm != hm || tc.dx != dx || tc.dy != dy {

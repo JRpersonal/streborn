@@ -87,7 +87,7 @@ func TestPanelBluetoothScreens(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s, fp, _ := newTrackServer(t, true)
-			s.hour12Read = func() (bool, bool) { return true, true }
+			s.clockRead = func() (speakerClockSetting, bool) { return speakerClockSetting{hour12: true}, true }
 			setFlag(t, s.displayTrackPath, c.track)
 			setFlag(t, clockPathFor(s.displayTrackPath), c.clock)
 			// the bus carries the document before the source change (boxws)

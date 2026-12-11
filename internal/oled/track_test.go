@@ -430,6 +430,56 @@ func TestClockText(t *testing.T) {
 	}
 }
 
+// The time is drawn in the speaker's own zone, not the agent's: the
+// Vancouver report, a standby clock at 4:06 PM (a fixed UTC-7) and STR's
+// track screen at 11:06 PM, UTC.
+func TestTrackClockInTheSpeakerZone(t *testing.T) {
+	at := time.Date(2026, 12, 10, 23, 6, 0, 0, time.UTC)
+	vancouver := ClockZone{Loc: time.FixedZone("UTC-07:00", -7*3600)}
+	if hm, ap := (TrackText{Hour12: true, Zone: vancouver}).clockText(at); hm != "4:06" || ap != "PM" {
+		t.Errorf("fixed zone: %q %q, want 4:06 PM", hm, ap)
+	}
+	if hm, _ := (TrackText{}).clockText(at); hm != "23:06" {
+		t.Errorf("no zone: %q, want the time as given", hm)
+	}
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err == nil {
+		// a named zone plus the firmware's userOffsetMinute on top
+		if hm, _ := (TrackText{Zone: ClockZone{Loc: berlin, ShiftMin: 120}}).clockText(at); hm != "02:06" {
+			t.Errorf("named zone plus shift: %q, want 02:06", hm)
+		}
+	}
+	hasLine := func(f trackFrame, s string) bool {
+		for _, l := range f.lines {
+			if l.s == s {
+				return true
+			}
+		}
+		return false
+	}
+	// every layout with a clock: the top line beside a track, the large
+	// clock alone, and the small time over an input's name
+	for name, tt := range map[string]TrackText{
+		"track": {Station: "1LIVE", Title: "X", Clock: true, Hour12: true, Zone: vancouver},
+		"big":   {Station: "1LIVE", Clock: true, Hour12: true, Zone: vancouver},
+		"input": {Station: "AUX", Clock: true, Hour12: true, Zone: vancouver, still: true},
+	} {
+		f := trackLayout(tt.sanitized(), at)
+		if !hasLine(f, "4:06") && !hasLine(f, "4:06 PM") {
+			t.Errorf("%s: no 4:06 in the layout: %+v", name, f.lines)
+		}
+		if hasLine(f, "11:06") || hasLine(f, "11:06 PM") {
+			t.Errorf("%s: the agent's UTC time drawn", name)
+		}
+	}
+	// the marquee cache rebuilds on the zone's minute, not the agent's
+	var tc trackCache
+	f := tc.prepare(TrackText{Title: "X", Clock: true, Hour12: true, Zone: vancouver}.sanitized(), at, 0, 0)
+	if !hasLine(f, "4:06") || tc.hm != "4:06PM" {
+		t.Errorf("cache: hm %q, lines %+v", tc.hm, f.lines)
+	}
+}
+
 func TestTrackNextDraw(t *testing.T) {
 	now := time.Date(2026, 10, 13, 15, 42, 20, 0, time.UTC)
 	s := newTrackScreen()

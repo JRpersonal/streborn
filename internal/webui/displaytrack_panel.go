@@ -52,6 +52,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"net/http"
 	"os/exec"
@@ -63,6 +64,7 @@ import (
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/oled"
 	"github.com/JRpersonal/streborn/internal/streamproxy"
+	"github.com/JRpersonal/streborn/internal/tzrules"
 )
 
 // trackPanelSink is the panel side of the setting.
@@ -157,11 +159,14 @@ type panelState struct {
 	// follows that main speaker.
 	groupNote groupPanelNote
 
-	hour12Mu    sync.Mutex
-	hour12      bool
-	hour12Known bool
-	hour12Tried time.Time
-	hour12Read  func() (hour12, ok bool) // test seam; nil reads the speaker
+	// The speaker's own clock setting (time format and zone), read from
+	// /clockDisplay for the time STR draws (speakerClock).
+	clockMu    sync.Mutex
+	clock      speakerClockSetting
+	clockKnown bool
+	clockAt    time.Time // the last successful read
+	clockTried time.Time
+	clockRead  func() (speakerClockSetting, bool) // test seam; nil reads the speaker
 
 	// The brief track (#2230): with the track setting's "at each change"
 	// choice the song stands on the panel for briefTrackShow after each
@@ -394,7 +399,8 @@ func (s *Server) panelText() (oled.TrackText, bool) {
 		}
 	}
 	if clockOn {
-		t.Clock, t.Hour12 = true, s.speakerHour12()
+		c := s.speakerClock()
+		t.Clock, t.Hour12, t.Zone = true, c.hour12, c.zone
 	}
 	if t.Station == "" && t.Artist == "" && t.Title == "" && !t.Clock {
 		return oled.TrackText{}, false
@@ -572,7 +578,8 @@ func (s *Server) inputPanelText(src, label string) (inputScreen, oled.TrackText)
 		}
 	}
 	if clockOn {
-		t.Clock, t.Hour12 = true, s.speakerHour12()
+		c := s.speakerClock()
+		t.Clock, t.Hour12, t.Zone = true, c.hour12, c.zone
 	}
 	return kind, t
 }
@@ -768,73 +775,157 @@ func (s *Server) displayTrackBrief() bool {
 	return readBoolFlag(briefPathFor(s.displayTrackPath), false)
 }
 
-// hour12Retry spaces out reads of the speaker's time format after one failed.
-const hour12Retry = 5 * time.Minute
+// clockRetry spaces out reads of the speaker's clock setting after one failed.
+const clockRetry = 5 * time.Minute
 
-// speakerHour12 reports whether the speaker's own clock is set to 12 hours,
-// so STR's time reads the same as the speaker's standby clock. Read from the
-// firmware once and kept; a failed read counts as 24 hours and is tried again
-// at most every few minutes, never in a loop.
-func (s *Server) speakerHour12() bool {
-	s.hour12Mu.Lock()
-	defer s.hour12Mu.Unlock()
-	if s.hour12Known || (!s.hour12Tried.IsZero() && time.Since(s.hour12Tried) < hour12Retry) {
-		return s.hour12
+// clockReread is how long a clock setting read from the speaker is kept
+// before the next draw reads it again. The standby clock keeper rewrites a
+// fixed offset at the next standby or wake once a zone's daylight saving
+// moves it (internal/standbyclock), and the Bose app can change the zone; an
+// hour keeps STR's time with those without reading on every song.
+const clockReread = time.Hour
+
+// speakerClockSetting is the part of the speaker's /clockDisplay setting the
+// time STR draws follows.
+type speakerClockSetting struct {
+	hour12 bool
+	zone   oled.ClockZone
+	// zoneKey is timezoneInfo and userOffsetMinute as read, so a read that
+	// changed nothing keeps the same zone (and the panel's cache with it).
+	zoneKey string
+}
+
+// speakerClock reports the speaker's own clock setting (12 or 24 hours, and
+// its zone), so STR's time reads the same as the speaker's standby clock.
+// Read from the firmware once and kept for clockReread; a failed first read
+// counts as 24 hours in the agent's time.Local and is tried again at most
+// every few minutes, never in a loop. A failed re-read keeps the last one.
+func (s *Server) speakerClock() speakerClockSetting {
+	s.clockMu.Lock()
+	defer s.clockMu.Unlock()
+	if s.clockKnown && time.Since(s.clockAt) < clockReread {
+		return s.clock
 	}
-	s.hour12Tried = time.Now()
-	read := s.hour12Read
+	if !s.clockTried.IsZero() && time.Since(s.clockTried) < clockRetry {
+		return s.clock
+	}
+	s.clockTried = time.Now()
+	read := s.clockRead
 	if read == nil {
-		read = s.readSpeakerHour12
+		read = s.readSpeakerClock
 	}
-	if h12, ok := read(); ok {
-		s.hour12, s.hour12Known = h12, true
+	if c, ok := read(); ok {
+		if s.clockKnown && c.zoneKey == s.clock.zoneKey {
+			c.zone = s.clock.zone
+		}
+		if !s.clockKnown || c.zoneKey != s.clock.zoneKey {
+			s.logger.Debug("display clock: the speaker's clock setting", "hour12", c.hour12, "zone", c.zoneKey)
+		}
+		s.clock, s.clockKnown, s.clockAt = c, true, s.clockTried
 	}
-	return s.hour12
+	return s.clock
 }
 
-// forgetSpeakerHour12 makes the next clock draw read the format again: the
+// forgetSpeakerClock makes the next clock draw read the setting again: the
 // clock setting was just switched, a cheap moment to pick up a change.
-func (s *Server) forgetSpeakerHour12() {
-	s.hour12Mu.Lock()
-	s.hour12Known, s.hour12Tried = false, time.Time{}
-	s.hour12Mu.Unlock()
+func (s *Server) forgetSpeakerClock() {
+	s.clockMu.Lock()
+	s.clockKnown, s.clockTried = false, time.Time{}
+	s.clockMu.Unlock()
 }
 
-// readSpeakerHour12 asks the firmware's /clockDisplay for its time format.
-func (s *Server) readSpeakerHour12() (hour12, ok bool) {
+// readSpeakerClock asks the firmware's /clockDisplay for its clock setting.
+func (s *Server) readSpeakerClock() (speakerClockSetting, bool) {
 	if s.boxHost == "" {
-		return false, false
+		return speakerClockSetting{}, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+s.boxHost+":8090/clockDisplay", nil)
 	if err != nil {
-		return false, false
+		return speakerClockSetting{}, false
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return false, false
+		return speakerClockSetting{}, false
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if err != nil || resp.StatusCode != http.StatusOK {
-		return false, false
+		return speakerClockSetting{}, false
 	}
-	return parseClockHour12(body)
+	return parseClockDisplay(body)
 }
 
-// parseClockHour12 reads timeFormat from a /clockDisplay answer:
-// TIME_FORMAT_12HOUR_ID or TIME_FORMAT_24HOUR_ID.
-func parseClockHour12(body []byte) (hour12, ok bool) {
+// parseClockDisplay reads a /clockDisplay answer: timeFormat
+// (TIME_FORMAT_12HOUR_ID or TIME_FORMAT_24HOUR_ID) and the zone
+// (clockDisplayZone). ok is false without a timeFormat.
+func parseClockDisplay(body []byte) (speakerClockSetting, bool) {
 	var cd struct {
 		Config struct {
-			TimeFormat string `xml:"timeFormat,attr"`
+			UserEnable       string `xml:"userEnable,attr"`
+			TimeFormat       string `xml:"timeFormat,attr"`
+			TimezoneInfo     string `xml:"timezoneInfo,attr"`
+			UserOffsetMinute string `xml:"userOffsetMinute,attr"`
 		} `xml:"clockConfig"`
 	}
 	if xml.Unmarshal(body, &cd) != nil || cd.Config.TimeFormat == "" {
-		return false, false
+		return speakerClockSetting{}, false
 	}
-	return strings.Contains(cd.Config.TimeFormat, "12"), true
+	c := cd.Config
+	return speakerClockSetting{
+		hour12:  strings.Contains(c.TimeFormat, "12"),
+		zone:    clockDisplayZone(c.TimezoneInfo, c.UserOffsetMinute, strings.TrimSpace(c.UserEnable) == "true"),
+		zoneKey: strings.TrimSpace(c.TimezoneInfo) + " " + strings.TrimSpace(c.UserOffsetMinute),
+	}, true
+}
+
+// clockDisplayZone is the zone the speaker's standby clock shows its time in,
+// from its timezoneInfo and userOffsetMinute (minutes east of UTC), worked
+// out the way the firmware does it:
+//
+//   - a real zone ("America/Vancouver") is resolved from STR's own zone data
+//     (internal/tzrules), as the standby clock keeper measures it; where the
+//     firmware's own rules for it are outdated the keeper has already
+//     replaced it with a fixed offset. The firmware adds userOffsetMinute on
+//     top even then (live 2026-06-01; desktop-app clockDisplayXML), so this
+//     does too. STR and the Bose app write 0 there.
+//   - NOT_SET is the raw UTC clock shifted by userOffsetMinute, which is how
+//     the keeper writes the stand-in for an outdated zone (-420 for
+//     Vancouver's permanent UTC-7).
+//
+// The zero ClockZone (the agent's time.Local, as before) when the setting
+// says nothing usable: an unknown zone, an unreadable or implausible offset,
+// or NOT_SET with no offset on a clock that is switched off, which is the
+// firmware's out-of-box state and no setting of the owner's.
+func clockDisplayZone(timezoneInfo, userOffsetMinute string, enabled bool) oled.ClockZone {
+	tz := strings.TrimSpace(timezoneInfo)
+	off, err := strconv.Atoi(strings.TrimSpace(userOffsetMinute))
+	offOK := err == nil && off >= -14*60 && off <= 14*60
+	if tz != "" && !strings.EqualFold(tz, "NOT_SET") {
+		loc, lerr := tzrules.Load(tz)
+		if lerr != nil {
+			return oled.ClockZone{}
+		}
+		z := oled.ClockZone{Loc: loc}
+		if offOK {
+			z.ShiftMin = off
+		}
+		return z
+	}
+	if !offOK || (off == 0 && !enabled) {
+		return oled.ClockZone{}
+	}
+	return oled.ClockZone{Loc: time.FixedZone(fixedZoneName(off), off*60)}
+}
+
+// fixedZoneName names a fixed offset the way a log reads it: "UTC-07:00".
+func fixedZoneName(off int) string {
+	sign := "+"
+	if off < 0 {
+		sign, off = "-", -off
+	}
+	return fmt.Sprintf("UTC%s%02d:%02d", sign, off/60, off%60)
 }
 
 // handleDisplayClock reads or sets "show the time on the speaker display
@@ -866,7 +957,7 @@ func (s *Server) handleDisplayClock(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = exec.Command("sync").Run()
 		s.logger.Info("display-clock set", "enabled", body.Enabled)
-		s.forgetSpeakerHour12()
+		s.forgetSpeakerClock()
 		s.applyPanelSetting()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": body.Enabled})
 	default:
