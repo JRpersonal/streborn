@@ -127,6 +127,9 @@ func (s *Server) handleStandbyClock(w http.ResponseWriter, r *http.Request) {
 			c.Brightness = &b
 		}
 		res, err := k.Apply(ctx, c)
+		// The time STR draws during playback follows the standby clock's
+		// format and zone: read them again at the next draw.
+		s.forgetSpeakerClock()
 		if err != nil {
 			// The speaker refusing or not answering is a gateway failure; a
 			// write that reached the speaker but could not be stored is ours.
@@ -137,6 +140,7 @@ func (s *Server) handleStandbyClock(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), status)
 			return
 		}
+		s.applyPanelSetting()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "result": res})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

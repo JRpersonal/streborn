@@ -262,7 +262,7 @@ func TestPanelTrackAndClockCombinations(t *testing.T) {
 	}
 	for _, c := range cases {
 		s, _, _ := newTrackServer(t, true)
-		s.hour12Read = func() (bool, bool) { return true, true }
+		s.clockRead = func() (speakerClockSetting, bool) { return speakerClockSetting{hour12: true}, true }
 		setFlag(t, s.displayTrackPath, c.track)
 		setFlag(t, clockPathFor(s.displayTrackPath), c.clock)
 		s.panelRadioTitle("Queen - Under Pressure")
@@ -328,7 +328,7 @@ func TestPanelLibrary(t *testing.T) {
 	}
 }
 
-func TestParseClockHour12(t *testing.T) {
+func TestParseClockDisplayFormat(t *testing.T) {
 	for _, c := range []struct {
 		body    string
 		h12, ok bool
@@ -338,33 +338,108 @@ func TestParseClockHour12(t *testing.T) {
 		{`<clockDisplay/>`, false, false},
 		{`garbage`, false, false},
 	} {
-		if h12, ok := parseClockHour12([]byte(c.body)); h12 != c.h12 || ok != c.ok {
-			t.Errorf("%s: %v %v", c.body, h12, ok)
+		if got, ok := parseClockDisplay([]byte(c.body)); got.hour12 != c.h12 || ok != c.ok {
+			t.Errorf("%s: %v %v", c.body, got.hour12, ok)
 		}
 	}
 }
 
-// A failed format read is retried after a pause, not on every draw.
-func TestSpeakerHour12ReadsOnce(t *testing.T) {
-	s, _, _ := newTrackServer(t, true)
-	reads := 0
-	s.hour12Read = func() (bool, bool) { reads++; return false, false }
-	s.speakerHour12()
-	s.speakerHour12()
-	if reads != 1 {
-		t.Fatalf("failed read retried at once: %d reads", reads)
+// The zone the track screen's time is drawn in is the one the speaker's own
+// standby clock shows (the Vancouver report: the standby clock said 4:06 PM,
+// STR's track screen 11:06 PM, the agent's UTC).
+func TestParseClockDisplayZone(t *testing.T) {
+	at := time.Date(2026, 12, 10, 0, 6, 0, 0, time.UTC) // 4:06 PM on the 9th in UTC-8, 5:06 PM in UTC-7
+	wall := func(body string) (string, bool) {
+		c, ok := parseClockDisplay([]byte(body))
+		if !ok {
+			return "", false
+		}
+		if c.zone.Loc == nil {
+			return "local", true
+		}
+		return c.zone.Wall(at).Format("15:04"), true
 	}
-	s.hour12Read = func() (bool, bool) { reads++; return true, true }
-	s.forgetSpeakerHour12()
-	first, second := s.speakerHour12(), s.speakerHour12()
-	if !first || !second || reads != 2 {
-		t.Fatalf("reads %d", reads)
+	for _, c := range []struct {
+		name, body, want string
+	}{
+		// STR's standby clock keeper's stand-in for Vancouver's permanent UTC-7
+		{"NOT_SET with an offset", `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="true" userOffsetMinute="-420" timeFormat="TIME_FORMAT_12HOUR_ID" brightnessLevel="70" /></clockDisplay>`, "17:06"},
+		{"NOT_SET with an offset, clock off", `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="false" userOffsetMinute="-420" timeFormat="TIME_FORMAT_12HOUR_ID" /></clockDisplay>`, "17:06"},
+		{"NOT_SET, UTC on purpose", `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="true" userOffsetMinute="0" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "00:06"},
+		{"a half-hour offset", `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="true" userOffsetMinute="330" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "05:36"},
+		{"a real zone", `<clockDisplay><clockConfig timezoneInfo="Europe/Berlin" userEnable="true" userOffsetMinute="0" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "01:06"},
+		{"a real zone with daylight saving", `<clockDisplay><clockConfig timezoneInfo="America/New_York" userEnable="true" userOffsetMinute="0" timeFormat="TIME_FORMAT_12HOUR_ID" /></clockDisplay>`, "19:06"},
+		// the firmware adds the offset on top of a named zone (live 2026-06-01)
+		{"a real zone plus an offset", `<clockDisplay><clockConfig timezoneInfo="Europe/Berlin" userEnable="true" userOffsetMinute="120" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "03:06"},
+		{"the out-of-box state", `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="false" userOffsetMinute="0" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "local"},
+		{"an unknown zone", `<clockDisplay><clockConfig timezoneInfo="Mars/Olympus_Mons" userEnable="true" userOffsetMinute="0" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "local"},
+		{"a garbage offset", `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="true" userOffsetMinute="soon" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "local"},
+		{"an implausible offset", `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="true" userOffsetMinute="9000" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "local"},
+		{"no zone attributes", `<clockDisplay><clockConfig userEnable="true" timeFormat="TIME_FORMAT_24HOUR_ID" /></clockDisplay>`, "local"},
+	} {
+		got, ok := wall(c.body)
+		if !ok || got != c.want {
+			t.Errorf("%s: %q %v, want %q", c.name, got, ok, c.want)
+		}
+	}
+	if _, ok := parseClockDisplay([]byte(`garbage`)); ok {
+		t.Error("garbage parsed")
 	}
 }
 
+// The zone reaches the panel with the clock, on STR's own sources and on the
+// speaker's inputs.
+func TestPanelClockCarriesTheSpeakerZone(t *testing.T) {
+	s, _, _ := newTrackServer(t, true)
+	body := `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="true" userOffsetMinute="-420" timeFormat="TIME_FORMAT_12HOUR_ID" /></clockDisplay>`
+	s.clockRead = func() (speakerClockSetting, bool) { return parseClockDisplay([]byte(body)) }
+	setFlag(t, s.displayTrackPath, true)
+	setFlag(t, clockPathFor(s.displayTrackPath), true)
+	s.panelRadioTitle("Queen - Under Pressure")
+	got, ok := s.panelText()
+	if !ok || !got.Clock || !got.Hour12 || got.Zone.Loc == nil {
+		t.Fatalf("panel text without the speaker's zone: %+v %v", got, ok)
+	}
+	at := time.Date(2026, 12, 11, 0, 6, 0, 0, time.UTC)
+	if w := got.Zone.Wall(at).Format("3:04 PM"); w != "5:06 PM" {
+		t.Fatalf("wall time %s, want 5:06 PM", w)
+	}
+	if _, in := s.inputPanelText("AUX", "AUX"); in.Zone != got.Zone {
+		t.Fatalf("input screen zone %+v, want %+v", in.Zone, got.Zone)
+	}
+}
+
+// A failed read is retried after a pause, not on every draw; a known setting
+// is kept, and an unchanged re-read keeps the same zone.
+func TestSpeakerClockReadsOnce(t *testing.T) {
+	s, _, _ := newTrackServer(t, true)
+	reads := 0
+	s.clockRead = func() (speakerClockSetting, bool) { reads++; return speakerClockSetting{}, false }
+	s.speakerClock()
+	s.speakerClock()
+	if reads != 1 {
+		t.Fatalf("failed read retried at once: %d reads", reads)
+	}
+	body := `<clockDisplay><clockConfig timezoneInfo="NOT_SET" userEnable="true" userOffsetMinute="-420" timeFormat="TIME_FORMAT_12HOUR_ID" /></clockDisplay>`
+	s.clockRead = func() (speakerClockSetting, bool) { reads++; return parseClockDisplay([]byte(body)) }
+	s.forgetSpeakerClock()
+	first, second := s.speakerClock(), s.speakerClock()
+	if !first.hour12 || !second.hour12 || reads != 2 {
+		t.Fatalf("reads %d", reads)
+	}
+	// an hour on, the setting is read again; the same zone stays the same value
+	s.clockMu.Lock()
+	s.clockAt = s.clockAt.Add(-clockReread)
+	s.clockTried = s.clockAt
+	s.clockMu.Unlock()
+	third := s.speakerClock()
+	if reads != 3 || third.zone != first.zone {
+		t.Fatalf("re-read: reads %d, zone %+v vs %+v", reads, third.zone, first.zone)
+	}
+}
 func TestDisplayClockEndpoint(t *testing.T) {
 	s, fp, _ := newTrackServer(t, true)
-	s.hour12Read = func() (bool, bool) { return false, true }
+	s.clockRead = func() (speakerClockSetting, bool) { return speakerClockSetting{}, true }
 	s.playStateDetailFn = func() (bool, bool, bool) { return false, true, false }
 	s.HandleStreamTitle("Queen - Under Pressure")
 	call := func(method, body string) map[string]any {
@@ -531,7 +606,7 @@ func waitUntil(t *testing.T, cond func() bool) {
 // left alone; back on STR's source the normal screen returns.
 func TestPanelClockOnSpeakerInputs(t *testing.T) {
 	s, fp, _ := newTrackServer(t, true)
-	s.hour12Read = func() (bool, bool) { return false, true }
+	s.clockRead = func() (speakerClockSetting, bool) { return speakerClockSetting{}, true }
 	setFlag(t, clockPathFor(s.displayTrackPath), true)
 	s.panelRadioTitle("Queen - Under Pressure")
 	shownBefore, _ := fp.snapshot()

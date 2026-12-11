@@ -52,10 +52,12 @@ import (
 // Title may be empty (the per-speaker mode shows only one of them). Clock
 // adds the time: in the top line when there is a track, large on its own when
 // Artist and Title are both empty. Hour12 draws it as "3:42 PM", as the
-// speaker's own clock setting says.
+// speaker's own clock setting says, and Zone puts it in the speaker's own
+// time zone (the zero value is the agent's time.Local).
 type TrackText struct {
 	Station, Artist, Title string
 	Clock, Hour12          bool
+	Zone                   ClockZone
 
 	// still marks a screen on one of the speaker's own inputs
 	// (ShowSourceClock, ShowSourceTrack): no playing symbol, nothing moves.
@@ -84,6 +86,7 @@ func (t TrackText) sanitized() TrackText {
 		Title:   sanitizeSmooth(t.Title, trackTextMax),
 		Clock:   t.Clock,
 		Hour12:  t.Hour12,
+		Zone:    t.Zone,
 		still:   t.still,
 	}
 }
@@ -401,11 +404,11 @@ func (s *trackScreen) show(t TrackText) {
 }
 
 func (s *trackScreen) showSourceClock(source string, t TrackText) {
-	s.showOnInput(source, TrackText{Station: t.Station, Clock: true, Hour12: t.Hour12, still: true}.sanitized())
+	s.showOnInput(source, TrackText{Station: t.Station, Clock: true, Hour12: t.Hour12, Zone: t.Zone, still: true}.sanitized())
 }
 
 func (s *trackScreen) showSourceTrack(source string, t TrackText) {
-	t = TrackText{Station: t.Station, Artist: t.Artist, Title: t.Title, Clock: t.Clock, Hour12: t.Hour12, still: true}.sanitized()
+	t = TrackText{Station: t.Station, Artist: t.Artist, Title: t.Title, Clock: t.Clock, Hour12: t.Hour12, Zone: t.Zone, still: true}.sanitized()
 	if t.empty() {
 		// text the font cannot draw and no clock: nothing of STR's to show
 		s.clearSourceClock(source, "no track text")
@@ -935,6 +938,35 @@ func clockText(now time.Time, hour12 bool) (hm, ampm string) {
 	return now.Format("15:04"), ""
 }
 
+// clockText is clockText for t: the time now in the speaker's own zone and
+// format, so it reads the same as the speaker's standby clock.
+func (t TrackText) clockText(now time.Time) (hm, ampm string) {
+	return clockText(t.Zone.Wall(now), t.Hour12)
+}
+
+// ClockZone is the time zone the speaker's own standby clock shows its time
+// in, as its /clockDisplay setting says. The agent's time.Local is not that
+// zone: on the speaker it is UTC (a SoundTouch 20 in Vancouver showed 11:06 PM
+// on STR's track screen while its standby clock said 4:06 PM, agent v1.16.0).
+type ClockZone struct {
+	// Loc is the zone; nil keeps the time as given (the agent's time.Local),
+	// for a speaker whose clock setting is unknown.
+	Loc *time.Location
+	// ShiftMin is the minutes the firmware adds on top of a named zone: it
+	// applies userOffsetMinute even with a real timezoneInfo (live
+	// 2026-06-01, Europe/Berlin plus 120 showed two hours too late), so the
+	// standby clock does too. 0 with a fixed zone, whose offset is in Loc.
+	ShiftMin int
+}
+
+// Wall returns now as the speaker's standby clock shows it.
+func (z ClockZone) Wall(now time.Time) time.Time {
+	if z.Loc == nil {
+		return now
+	}
+	return now.In(z.Loc).Add(time.Duration(z.ShiftMin) * time.Minute)
+}
+
 // trackFrame is the whole track screen laid out, unshifted: every text line
 // in its box, where the playing symbol sits and where the rule runs.
 type trackFrame struct {
@@ -1041,7 +1073,7 @@ func trackLayout(t TrackText, now time.Time) trackFrame {
 // small on the left in the room left, all on one baseline, and the rule
 // under them. Returns where the text block below may start.
 func (f *trackFrame) clockHeader(t TrackText, now time.Time) int {
-	hm, ampm := clockText(now, t.Hour12)
+	hm, ampm := t.clockText(now)
 	w := textWidth(hm, smoothLarge)
 	if ampm != "" {
 		w += ampmGap + textWidth(ampm, smoothSmall)
@@ -1113,7 +1145,7 @@ func plainAreaY() int { return trackTopY + smoothSmall.capH + trackRuleGap + tra
 // bigClock lays out the time large below the header, "AM"/"PM" small under
 // it: the screen without a track.
 func (f *trackFrame) bigClock(t TrackText, now time.Time) {
-	hm, ampm := clockText(now, t.Hour12)
+	hm, ampm := t.clockText(now)
 	areaY := plainAreaY()
 	h := smoothClock.capH
 	if ampm != "" {
@@ -1134,7 +1166,7 @@ func (f *trackFrame) bigClock(t TrackText, now time.Time) {
 // The name has its own large face (smoothInput); a name it cannot draw whole
 // or that does not fit the panel falls back to the title's face.
 func (f *trackFrame) inputName(t TrackText, now time.Time) {
-	hm, ampm := clockText(now, t.Hour12)
+	hm, ampm := t.clockText(now)
 	top := t
 	top.Station = hm
 	if ampm != "" {
