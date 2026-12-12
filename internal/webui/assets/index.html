@@ -10390,11 +10390,18 @@ function spotifyPresetSlot(e, list) {
   var p = (list || []).find(function(x){ return x && x.type === 'spotify' && x.uri === e.cardKey; });
   return p ? p.slot : 0;
 }
+// recentSeq numbers the reads of the list. Two can overlap: the page reads it
+// when it opens, and the first status poll of a playing speaker reads it again
+// a moment later. Only the newest read draws, so an older answer that arrives
+// late never puts an outdated list back.
+var recentSeq = 0;
 async function loadRecent() {
   var card = document.getElementById('recentCard');
   var box = document.getElementById('recentList');
   if (!card || !box) return;
+  var seq = ++recentSeq;
   var list = await api('/api/recent');
+  if (seq !== recentSeq) return;
   if (!Array.isArray(list) || !list.length) { card.style.display = 'none'; return; }
   /* The ring arrives oldest-first (the desktop app reverses it too). Without
      this the page showed the OLDEST six cards, so a fresh NAS or Spotify
@@ -10426,87 +10433,117 @@ async function loadRecent() {
     // An account still unnamed after asking is remembered as such, so the next
     // re-read does not ask again; a later answer that names it still wins.
     spCards.forEach(function(e){ if (e.account && !(e.account in spotifyAccountNames)) spotifyAccountNames[e.account] = ''; });
+    if (seq !== recentSeq) return;
   }
   var presetList = lastPresetList;
   if (spCards.length && !presetList.length) {
     var pl = await api('/api/presets');
+    if (seq !== recentSeq) return;
     if (Array.isArray(pl)) presetList = pl;
   }
-  box.innerHTML = '';
-  cards.forEach(function(e, idx){
-    var row = document.createElement('div'); row.className = 'station'; row.dataset.idx = String(idx);
-    var nm = document.createElement('div'); nm.className = 'sname';
-    // The name stops after two lines (#1783); the line under it stays whole.
-    var nmT = document.createElement('span'); nmT.className = 'clamp2';
-    nmT.textContent = e.cardName || e.cardURL || '';
-    nmT.title = nmT.textContent;
-    nm.appendChild(nmT);
-    var sub = document.createElement('small');
-    var acct = e.source === 'spotify' ? spotifyAccountName(e.account, spotifyAccountNames) : '';
-    sub.textContent = [e.track, acct].filter(Boolean).join(' \u00b7 ');
-    nm.appendChild(sub);
-    row.appendChild(nm);
-    /* Replay what this page can honestly start: a radio card carries a stream
-       URL the /api/play path accepts, and a media-server (upnp) card carries its
-       NAS HTTP location, which replays through the very same mime-less path the
-       desktop app already uses for these cards (true parity, so no new server
-       behaviour). Spotify needs the engine recall, which only a key can do, so
-       a Spotify row gets Play when its playlist sits on a key, exactly the
-       rule the app's Recently played uses (#1077), and stays history otherwise. */
-    var btns = stationBtns(row);
-    var spSlot = spotifyPresetSlot(e, presetList);
-    if (spSlot) {
-      var sb = document.createElement('button');
-      sb.className = 'btn'; sb.type = 'button';
-      sb.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-      sb.textContent = T.play;
-      sb.addEventListener('click', function(){
-        press(sb);
-        playSlot(spSlot, null, e.cardName || '');
-        setTimeout(loadRecent, 4000);
-      });
-      btns.appendChild(sb);
-    } else if (e.source === 'pandora' && e.cardURL) {
-      /* The speaker's own Pandora client plays it, the same call the
-         Pandora list makes (#1101). */
-      var pb = document.createElement('button');
-      pb.className = 'btn'; pb.type = 'button';
-      pb.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-      pb.textContent = T.play;
-      pb.addEventListener('click', function(){
-        startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, pb);
-        setTimeout(loadRecent, 4000);
-      });
-      btns.appendChild(pb);
-    } else if ((e.source === 'radio' || e.source === 'upnp') && e.cardURL && e.cardURL.indexOf('http') === 0) {
-      var b = document.createElement('button');
-      b.className = 'btn'; b.type = 'button';
-      b.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-      b.textContent = T.play;
-      b.addEventListener('click', function(){ playRecent(idx, b); });
-      btns.appendChild(b);
-    }
-    /* A filled star on a card that is one of the favourites, as the desktop
-       app's Recently played shows one (#1339). Tapping it takes the star off
-       and nothing else: the card stays. The phone cannot set a star (the
-       desktop app owns the list), so a card that is no favourite shows none. */
-    var slot = document.createElement('span'); slot.className = 'rec-star-slot';
-    renderRecentStar(slot, row, e);
-    btns.appendChild(slot);
-    /* Remove this station from the list, the same call the desktop app's
-       per-card x makes. This is the only control here that touches the list;
-       the star above never does (#1339). */
-    var db = document.createElement('button');
-    db.className = 'btn rec-del'; db.type = 'button';
-    db.setAttribute('aria-label', (T.recDel || 'Remove from the list') + ': ' + (e.cardName || ''));
-    db.title = T.recDel || 'Remove from the list';
-    db.innerHTML = '&times;';
-    db.addEventListener('click', function(){ deleteRecent(e, db); });
-    btns.appendChild(db);
-    box.appendChild(row);
+  /* A row whose content did not change stays the very element it was. The
+     list is read again on every song change and twice while the page opens,
+     and it used to be drawn from scratch each time: a tap that landed on Play
+     or x in that moment hit a row that was gone, an open "Clear the list?"
+     question snapped shut and an open star question vanished. Now only a
+     changed row is drawn again. The signature holds everything a row shows or
+     its buttons send, its position included (Play replays recentCards[idx]). */
+  var kept = {};
+  Array.prototype.forEach.call(box.children, function(n){
+    var r = n.recentRow || n; // a row swapped for its star question stands in it
+    var s = r.dataset ? r.dataset.sig : '';
+    if (s && !kept[s]) kept[s] = n;
   });
-  renderRecentFoot(false, '');
+  var nodes = cards.map(function(e, idx){
+    var acct = e.source === 'spotify' ? spotifyAccountName(e.account, spotifyAccountNames) : '';
+    var spSlot = spotifyPresetSlot(e, presetList);
+    var sig = JSON.stringify([idx, e, acct, spSlot, T.play, T.recDel || '']);
+    if (kept[sig]) { var n = kept[sig]; delete kept[sig]; return n; }
+    var row = recentRow(e, idx, acct, spSlot);
+    row.dataset.sig = sig;
+    return row;
+  });
+  // Only what is not already in its place moves; what is left over goes.
+  nodes.forEach(function(n, i){ if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
+  while (box.children.length > nodes.length) box.removeChild(box.lastElementChild);
+  // An open "Clear the list?" stays open over a re-read; once answered (its
+  // buttons are off while the speaker clears) the plain control comes back.
+  var asking = document.getElementById('btnRecentClearNo');
+  if (!asking || asking.disabled) renderRecentFoot(false, '');
   card.style.display = cards.length ? '' : 'none';
+}
+// recentRow draws one Recently played row: the name, the line under it and the
+// buttons. acct is what the row may print about the Spotify account, spSlot the
+// key a Spotify card replays from (0: none).
+function recentRow(e, idx, acct, spSlot) {
+  var row = document.createElement('div'); row.className = 'station'; row.dataset.idx = String(idx);
+  var nm = document.createElement('div'); nm.className = 'sname';
+  // The name stops after two lines (#1783); the line under it stays whole.
+  var nmT = document.createElement('span'); nmT.className = 'clamp2';
+  nmT.textContent = e.cardName || e.cardURL || '';
+  nmT.title = nmT.textContent;
+  nm.appendChild(nmT);
+  var sub = document.createElement('small');
+  sub.textContent = [e.track, acct].filter(Boolean).join(' \u00b7 ');
+  nm.appendChild(sub);
+  row.appendChild(nm);
+  /* Replay what this page can honestly start: a radio card carries a stream
+     URL the /api/play path accepts, and a media-server (upnp) card carries its
+     NAS HTTP location, which replays through the very same mime-less path the
+     desktop app already uses for these cards (true parity, so no new server
+     behaviour). Spotify needs the engine recall, which only a key can do, so
+     a Spotify row gets Play when its playlist sits on a key, exactly the
+     rule the app's Recently played uses (#1077), and stays history otherwise. */
+  var btns = stationBtns(row);
+  if (spSlot) {
+    var sb = document.createElement('button');
+    sb.className = 'btn'; sb.type = 'button';
+    sb.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
+    sb.textContent = T.play;
+    sb.addEventListener('click', function(){
+      press(sb);
+      playSlot(spSlot, null, e.cardName || '');
+      setTimeout(loadRecent, 4000);
+    });
+    btns.appendChild(sb);
+  } else if (e.source === 'pandora' && e.cardURL) {
+    /* The speaker's own Pandora client plays it, the same call the
+       Pandora list makes (#1101). */
+    var pb = document.createElement('button');
+    pb.className = 'btn'; pb.type = 'button';
+    pb.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
+    pb.textContent = T.play;
+    pb.addEventListener('click', function(){
+      startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, pb);
+      setTimeout(loadRecent, 4000);
+    });
+    btns.appendChild(pb);
+  } else if ((e.source === 'radio' || e.source === 'upnp') && e.cardURL && e.cardURL.indexOf('http') === 0) {
+    var b = document.createElement('button');
+    b.className = 'btn'; b.type = 'button';
+    b.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
+    b.textContent = T.play;
+    b.addEventListener('click', function(){ playRecent(idx, b); });
+    btns.appendChild(b);
+  }
+  /* A filled star on a card that is one of the favourites, as the desktop
+     app's Recently played shows one (#1339). Tapping it takes the star off
+     and nothing else: the card stays. The phone cannot set a star (the
+     desktop app owns the list), so a card that is no favourite shows none. */
+  var slot = document.createElement('span'); slot.className = 'rec-star-slot';
+  renderRecentStar(slot, row, e);
+  btns.appendChild(slot);
+  /* Remove this station from the list, the same call the desktop app's
+     per-card x makes. This is the only control here that touches the list;
+     the star above never does (#1339). */
+  var db = document.createElement('button');
+  db.className = 'btn rec-del'; db.type = 'button';
+  db.setAttribute('aria-label', (T.recDel || 'Remove from the list') + ': ' + (e.cardName || ''));
+  db.title = T.recDel || 'Remove from the list';
+  db.innerHTML = '&times;';
+  db.addEventListener('click', function(){ deleteRecent(e, db); });
+  btns.appendChild(db);
+  return row;
 }
 // favForRecent finds the favourite a Recently played card stands for. The
 // desktop app stars a card under its cardKey, and a station starred from a
@@ -10533,6 +10570,8 @@ function renderRecentStar(slot, row, e) {
   if (!f) return;
   slot.appendChild(unstarButton(f, function () {
     var conf = document.createElement('div'); conf.className = 'fav-confirm';
+    // A re-read of the list keeps the question while its row is unchanged.
+    conf.recentRow = row;
     row.replaceWith(conf);
     var ask = function (err) {
       renderUnstarConfirm(conf, f, err,
