@@ -69,7 +69,7 @@ import {
   defaultWebhookBody, keyWebhookKind, keyWebhookSlots, normalizeWebhooks, sameKeyWebhook,
   webhookAction, webhookDraft, webhookDraftError, webhookKeyId, withKeyWebhook,
 } from './keywebhook.js';
-import { KEY_NOTE_FADE_MS, keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../feedback.js';
+import { KEY_NOTE_FADE_MS, OK_FADE_MS, isOkTone, keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../feedback.js';
 import { errorText } from './sectionmsg.js';
 import { tabIndexFor } from '../../tabrow.js';
 import { askKeyBlocks, keyBlockOn, keyBlocksSigOn, onKeyBlocksChange } from '../../views/music/keyblocks.js';
@@ -1020,6 +1020,8 @@ async function saveWebhook() {
   ed.busy = false;
   ed.result = result;
   paint();
+  // A webhook's success leaves on its own; its warning or error stays.
+  if (result && isOkTone(result.tone)) fadeResult(result, g);
 }
 
 // testWebhook has the speaker send the request as the form shows it, once,
@@ -1053,6 +1055,7 @@ async function testWebhook() {
   ed.busy = false;
   ed.result = result;
   paint();
+  if (result && isOkTone(result.tone)) fadeResult(result, g);
 }
 
 // openKeyMap opens the remote key map (the expert section on this tab, below
@@ -1104,7 +1107,8 @@ async function runSave(doSave) {
 }
 
 // fadeResult takes a key save's outcome off the editor's line after
-// KEY_NOTE_FADE_MS, as the key tiles do (ui2radio.js): it answers one save,
+// KEY_NOTE_FADE_MS, a plain success after OK_FADE_MS (discussion #1587), as
+// the key tiles do (ui2radio.js): it answers one save,
 // and a Spotify notice that stayed read as a state of the key long after it
 // was true (discussion #2434). The key's badge in the list beside it is what
 // lasts. Not an outcome that offers the move: that one waits for the user's
@@ -1115,7 +1119,7 @@ function fadeResult(result, g) {
     if (g !== gen || ed.result !== result || ed.busy) return;
     ed.result = null;
     paint();
-  }, KEY_NOTE_FADE_MS);
+  }, isOkTone(result.tone) ? OK_FADE_MS : KEY_NOTE_FADE_MS);
 }
 
 // confirmKey reads the speaker's keys back and says done only when the key

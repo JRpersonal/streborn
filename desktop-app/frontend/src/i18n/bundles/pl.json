@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Odtwórz folder na: {{name}}",
   "ui2.library.playTrack": "Odtwórz „{{title}}”",
   "ui2.library.playTrackOn": "Odtwórz „{{title}}” na: {{name}}",
-  "ui2.library.playingOn": "Gra na: {{name}}",
   "ui2.library.playsOn": "Gra na: {{name}}. Inny głośnik wybierzesz na liście głośników.",
   "ui2.library.repeatAll": "Powtarzaj: wszystko",
   "ui2.library.repeatOff": "Powtarzaj: wył.",

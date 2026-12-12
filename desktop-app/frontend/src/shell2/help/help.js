@@ -31,6 +31,7 @@ import { VOTE_URL, SUGGEST_URL } from '../../views/wishes.js';
 import { strFaqURL } from '../../views/settings/info.js';
 import { imprintURL, privacyURL, repoURL, websiteURL } from './about.js';
 import { openSpeakersHome } from '../speakers/index.js';
+import { OK_FADE_MS, fadeOk } from '../feedback.js';
 import './help.css';
 
 // The sections, top to bottom. Each one is a <section> labelled by its
@@ -244,6 +245,22 @@ let logs = { state: 'idle' };
 let update = { state: 'idle' };
 let checking = false;
 
+// LOGS_DONE_FADE_MS is how long "Saved 120 KB to <path>" stays: twice a
+// plain success (feedback.js OK_FADE_MS), as it carries a file path to read.
+export const LOGS_DONE_FADE_MS = 2 * OK_FADE_MS;
+
+// helpAnswersLeft forgets the answers to this page's two buttons once Help
+// and info is left: "Saved to <path>" and "The app is up to date" answered a
+// press on an earlier visit, so a later visit opens without them (discussion
+// #1587). What still matters stays: an error, a save still running, an update
+// that is available.
+export function helpAnswersLeft(l, u) {
+  return {
+    logs: l && l.state === 'done' ? { state: 'idle' } : l,
+    update: u && u.state === 'current' ? { state: 'idle' } : u,
+  };
+}
+
 const currentModel = () => helpModel({
   appInfo: state.appInfo,
   locale: getLocale(),
@@ -297,6 +314,12 @@ async function saveLogs() {
     logs = { state: 'error', error: String(err) };
   }
   paintLogs();
+  // The success leaves on its own; an error stays until the next try.
+  const shown = logs;
+  fadeOk(logsStatus(shown, tr).kind, () => logs === shown, () => {
+    logs = { state: 'idle' };
+    paintLogs();
+  }, LOGS_DONE_FADE_MS);
 }
 
 // paintUpdate updates the line under Check for app update only.
@@ -335,6 +358,15 @@ function checkUpdate(btn) {
       again.textContent = label;
     }
     paintUpdate();
+    // "The app is up to date" leaves on its own; an available update and a
+    // failed check stay, they are something to act on.
+    const shown = update;
+    if (shown.state === 'current') {
+      fadeOk('done', () => update === shown, () => {
+        update = { state: 'idle' };
+        paintUpdate();
+      });
+    }
   };
   Promise.resolve().then(() => deps.checkAppUpdate(true)).then(done, () => done({ outcome: 'failed' }));
 }
@@ -369,9 +401,14 @@ export function mountHelp(el, d) {
 }
 
 // syncHelpView paints the page each time Help and info opens, so the version
-// and the links follow what the app knows by then. The save-logs line keeps
-// its state across visits.
+// and the links follow what the app knows by then. Any other view forgets
+// the answers to this page's buttons (helpAnswersLeft); a save still running
+// or a failure keeps its line across visits.
 export function syncHelpView(view) {
-  if (view !== 'help' || !root) return;
+  if (view !== 'help') {
+    ({ logs, update } = helpAnswersLeft(logs, update));
+    return;
+  }
+  if (!root) return;
   paint();
 }

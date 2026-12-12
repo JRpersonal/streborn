@@ -222,6 +222,47 @@ test.describe('UI 2.0 Help and info', () => {
     await expect(line).toHaveAttribute('data-kind', 'error');
   });
 
+  // Discussion #1587: "Saved ... to <path>" stayed until the page was left,
+  // and was back on the next visit. A success line now leaves on its own; an
+  // error stays (test 3).
+  test.describe('green answers leave on their own', () => {
+    test.use({ fakeClock: true });
+
+    test('3b. the saved-logs and up-to-date lines fade, and a later visit opens without them', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 2_000);
+      await openHelp(page);
+      const status = page.locator('#hlpLogsStatus');
+      const saved = en('footer.saveLogsDone', { path: 'C:\\Users\\me\\str-diagnostic.zip', size: 20 });
+      await mock.set('SaveDiagnosticBundle', { value: { savePath: 'C:\\Users\\me\\str-diagnostic.zip', bytes: 20480 } });
+      const btn = page.locator('#hlpSaveLogs');
+      await btn.click();
+      await expect(status).toHaveText(saved);
+      // Long enough to read the path, then gone.
+      await runFor(page, 4_500);
+      await expect(status).toHaveText(saved);
+      await runFor(page, 4_000);
+      await expect(status).toHaveText('');
+      await expect(status).toBeHidden();
+
+      // Saved again, then off to another view and back before it faded.
+      await btn.click();
+      await expect(status).toHaveText(saved);
+      await page.locator('#ui2Tabs .ui2-nav-item[data-view="library"]').click();
+      await expect(page.locator('#ui2MainInner > #view-library')).toBeVisible();
+      await openHelp(page);
+      await expect(page.locator('#hlpLogsStatus')).toHaveText('');
+
+      // "The app is up to date" leaves too.
+      await page.locator('#hlpCheckUpdate').click();
+      const line = page.locator('#hlpUpdateStatus');
+      await runFor(page, 100);
+      await expect(line).toHaveText(en('banner.appIsCurrent'));
+      await runFor(page, 4_500);
+      await expect(line).toHaveText('');
+    });
+  });
+
   test.describe('with an app update waiting', () => {
     test.use({ fakeClock: true, scenario: { banners: { appUpdate: true } } });
 

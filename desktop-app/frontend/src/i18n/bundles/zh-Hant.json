@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "在 {{name}} 上播放資料夾",
   "ui2.library.playTrack": "播放「{{title}}」",
   "ui2.library.playTrackOn": "在 {{name}} 上播放「{{title}}」",
-  "ui2.library.playingOn": "正在 {{name}} 上播放",
   "ui2.library.playsOn": "在 {{name}} 上播放。可在喇叭清單中選擇其他喇叭。",
   "ui2.library.repeatAll": "重複：全部",
   "ui2.library.repeatOff": "重複：關閉",

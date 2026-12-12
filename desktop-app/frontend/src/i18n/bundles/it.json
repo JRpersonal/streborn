@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Riproduci la cartella su {{name}}",
   "ui2.library.playTrack": "Riproduci “{{title}}”",
   "ui2.library.playTrackOn": "Riproduci “{{title}}” su {{name}}",
-  "ui2.library.playingOn": "In riproduzione su {{name}}",
   "ui2.library.playsOn": "Suona su {{name}}. Scegli un altro altoparlante nell'elenco degli altoparlanti.",
   "ui2.library.repeatAll": "Ripeti: tutto",
   "ui2.library.repeatOff": "Ripeti: no",

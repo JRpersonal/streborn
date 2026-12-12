@@ -22,6 +22,35 @@ import { t } from '../i18n/index.js';
 // what lasts about a key is its badge (discussion #2434).
 export const KEY_NOTE_FADE_MS = 20000;
 
+// OK_FADE_MS is how long a success line stays in place: "Saved on key 3 of
+// Kitchen", "Diagnostic logs saved", a folder on a key. It confirms one
+// action, and a green line that stayed until the view was left made every
+// screen busier after each click (discussion #1587). The words are in a live
+// region the moment they appear, so a screen reader still hears them; then
+// the line empties itself. Errors and warnings stay (or keep their own, longer
+// time): they say something is still wrong or still to do.
+export const OK_FADE_MS = 4000;
+
+// isOkTone says whether a line is a plain success: the tones and kinds the
+// views use for it ('ok', and 'done' on Help and info).
+export function isOkTone(tone) {
+  return tone === 'ok' || tone === 'done';
+}
+
+// fadeOk takes a success line away on its own: OK_FADE_MS (or ms) after it
+// was shown it calls clear(), but only while current() still says the line
+// on screen is that success. A newer line (a new press, an error after it)
+// keeps its own time. Anything that is not a success does not fade here.
+// Returns whether a fade was scheduled.
+export function fadeOk(tone, current, clear, ms = OK_FADE_MS) {
+  if (!isOkTone(tone) || typeof clear !== 'function') return false;
+  setTimeout(() => {
+    if (typeof current === 'function' && !current()) return;
+    clear();
+  }, ms);
+  return true;
+}
+
 // startingVerdict is the line while a play is on its way to the speaker.
 export function startingVerdict(speaker) {
   return { kind: 'busy', text: t('ui2.radio.starting', { speaker }) };

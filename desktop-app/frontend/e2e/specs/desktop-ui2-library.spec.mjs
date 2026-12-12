@@ -132,9 +132,12 @@ test.describe('UI 2.0 Library', () => {
     await expect(rowStatus(page, BLUE)).toHaveText(en('ui2.library.starting', { name: LR.friendlyName }));
     // The speaker is asked two seconds later and reports PLAY_STATE.
     await runFor(page, 2_500);
-    await expect(rowStatus(page, BLUE)).toHaveText(en('ui2.library.playingOn', { name: LR.friendlyName }));
-    await expect(rowStatus(page, BLUE)).toHaveClass(/lib2-status--ok/);
-    // Only this row says so.
+    // The row's playing colour and bars say it plays, the sidebar names the
+    // speaker: no "Playing on" line under it as well (discussion #1587).
+    await expect(track(page, BLUE)).toHaveClass(/is-now/);
+    await expect(rowStatus(page, BLUE)).toHaveText('');
+    // Only this row is marked.
+    await expect(lib(page).locator('.lib2-track.is-now')).toHaveCount(1);
     await expect(rowStatus(page, LATE)).toHaveText('');
   });
 
@@ -149,14 +152,14 @@ test.describe('UI 2.0 Library', () => {
     await expect(track(page, BLUE)).toHaveClass(/is-now/);
     await expect(track(page, BLUE)).toHaveAttribute('aria-current', 'true');
     await expect(lib(page).locator('.lib2-track.is-now')).toHaveCount(1);
-    // Bars stand where the note icon was, and the title takes the colour of
-    // the "Playing on ..." line under it.
+    // Bars stand where the note icon was, and the title takes the playing
+    // colour, which a row that does not play does not wear.
     await expect(track(page, BLUE).locator('.lib2-icon svg')).toBeHidden();
-    const colours = await track(page, BLUE).evaluate((row) => [
-      getComputedStyle(row.querySelector('.lib2-name')).color,
-      getComputedStyle(row.querySelector('.lib2-status')).color,
-    ]);
-    expect(colours[0]).toBe(colours[1]);
+    const colours = await page.evaluate(([a, b]) => [a, b].map((url) => {
+      const row = document.querySelector(`#view-library .lib2-track[data-skey="u:${url}"]`);
+      return getComputedStyle(row.querySelector('.lib2-name')).color;
+    }), [BLUE.streamURL, LATE.streamURL]);
+    expect(colours[0]).not.toBe(colours[1]);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/desktop-ui2-library-playing-track.png` });
     // The speaker moves on to the next track by itself: the open list
     // follows without being drawn again.
@@ -190,7 +193,10 @@ test.describe('UI 2.0 Library', () => {
     const status = lib(page).locator('.lib2-folder-acts .lib2-status');
     await expect(status).toHaveText(en('ui2.library.folderStarting', { name: BR.friendlyName }));
     await runFor(page, 2_500);
-    await expect(status).toHaveText(en('ui2.library.folderPlaying', { name: BR.friendlyName }));
+    // Once it plays, the line under the button has nothing more to say: the
+    // running track's row and the player show it (discussion #1587).
+    await expect(status).toHaveText('');
+    await expect(status).not.toHaveClass(/lib2-status--/);
   });
 
   test.describe('a play the speaker refuses', () => {
@@ -256,12 +262,17 @@ test.describe('UI 2.0 Library', () => {
       pred: (c) => c.args[0] === LR.host && c.args[2] === 1 && JSON.parse(c.args[3]).stream_url === OPENING.streamURL && !!JSON.parse(c.args[3]).track,
     });
     await expect(rowStatus(page, OPENING)).toHaveText(en('ui2.library.onKey', { n: 1, name: LR.friendlyName }));
+    // The green confirmation leaves on its own after a few seconds (#1587).
+    await runFor(page, 4_500);
+    await expect(rowStatus(page, OPENING)).toHaveText('');
 
     await lib(page).locator('.lib2-key-folder').click();
     await expect(page.locator('#pickTitle')).toHaveText(en('ui2.library.keyFolderTitle', { name: LR.friendlyName }));
     await page.locator('#pickGrid .pick-slot').nth(1).click();
     await mock.expectCalled('SaveFolderPreset', { times: 1, pred: (c) => c.args[0] === LR.host && c.args[2] === 2 });
     await expect(lib(page).locator('.lib2-folder-acts .lib2-status')).toHaveText(en('ui2.library.onKey', { n: 2, name: LR.friendlyName }));
+    await runFor(page, 4_500);
+    await expect(lib(page).locator('.lib2-folder-acts .lib2-status')).toHaveText('');
   });
 
   test('8b. a folder already on another key is not saved twice: the note offers to move it', async ({ app, mock }) => {
@@ -435,7 +446,7 @@ test.describe('UI 2.0 Library', () => {
         await walkToTracks(page);
         await track(page, OPENING).locator('.lib2-play').click();
         await runFor(page, 2_500);
-        await expect(rowStatus(page, OPENING)).toHaveText(en('ui2.library.playingOn', { name: LR.friendlyName }));
+        await expect(track(page, OPENING)).toHaveClass(/is-now/);
         await page.addStyleTag({ content: KILL_ANIM });
         // axe batches its rules with setTimeout, which the paused clock never
         // fires; nothing of this view is still waiting on a timer here.

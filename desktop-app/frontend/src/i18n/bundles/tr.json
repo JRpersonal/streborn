@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Klasörü {{name}} üzerinde çal",
   "ui2.library.playTrack": "“{{title}}” çal",
   "ui2.library.playTrackOn": "“{{title}}” parçasını {{name}} üzerinde çal",
-  "ui2.library.playingOn": "{{name}} üzerinde çalıyor",
   "ui2.library.playsOn": "{{name}} üzerinde çalar. Başka bir hoparlörü hoparlör listesinden seçin.",
   "ui2.library.repeatAll": "Tekrarla: tümü",
   "ui2.library.repeatOff": "Tekrarla: kapalı",
