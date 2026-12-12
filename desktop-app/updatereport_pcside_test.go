@@ -226,12 +226,46 @@ func TestApplyPCSideDiagnosisLeavesAWorkingHomeNetworkAlone(t *testing.T) {
 	if got := applyPCSideDiagnosis([]string{carried, "keep me"}, others); len(got) != 2 || got[0] != firewallAdvice || got[1] != "keep me" {
 		t.Fatalf("a dropped VPN paragraph falls back to the firewall advice, got %v", got)
 	}
-	// A tunnel that carries the speaker connection itself is still the
-	// VPN's, whatever the ping says.
+	// A tunnel that takes the speaker connection away from the home network
+	// (here: it pushes the home range while the Wi-Fi sits next to the
+	// speaker) is still the VPN's, whatever the ping says.
 	route := vpnReport(true)
 	route.Facts.PingAlive = true
+	clash := localIface{Name: "utun6", CIDR: "192.0.2.50/24", Up: true, Virtual: true}
+	route.Facts.Ifaces = []localIface{testWiFi, clash}
+	route.Facts.Routes = pcRoutes{OS: "windows", SpeakerSrc: "192.0.2.50", DefaultSrc: testPCAddr}
+	v, ok := findVPN(testSpeaker, route.Facts.Ifaces, route.Facts.Routes)
+	if !ok || v.DefaultPath {
+		t.Fatalf("setup: want a subnet-clash tunnel, got %+v ok=%v", v, ok)
+	}
+	route.Facts.VPN = &v
 	if got := applyPCSideDiagnosis([]string{firewallAdvice}, route); len(got) != 1 || !strings.HasPrefix(got[0], vpnAdvice) {
 		t.Fatalf("speaker route in the tunnel: the VPN leads, got %v", got)
+	}
+	// A tunnel that carries the speaker AND the default route is this PC's
+	// normal path: a ping that came back through it proves the path works.
+	normal := vpnReport(true)
+	normal.Facts.PingAlive = true
+	if !normal.Facts.VPN.DefaultPath {
+		t.Fatal("setup: want a tunnel that is the default path")
+	}
+	if got := applyPCSideDiagnosis([]string{firewallAdvice}, normal); len(got) != 1 || got[0] != firewallAdvice {
+		t.Fatalf("ping alive through the PC's normal tunnel: firewall stays, got %v", got)
+	}
+	// Another speaker answering over the same route rules out any tunnel,
+	// the subnet clash included.
+	samePath := route
+	samePath.Facts.PingAlive = false
+	samePath.Facts.OtherSpeakerAnswered = true
+	samePath.Facts.SamePathAnswered = true
+	if got := applyPCSideDiagnosis([]string{notReachableAdvice}, samePath); len(got) != 1 || got[0] != notReachableAdvice {
+		t.Fatalf("another speaker answered over the same route: not the VPN, got %v", got)
+	}
+	// Nobody answers and nothing shows the speaker alive: the tunnel that is
+	// the normal path is named.
+	silent := vpnReport(true)
+	if got := applyPCSideDiagnosis([]string{firewallAdvice}, silent); len(got) != 1 || !strings.HasPrefix(got[0], vpnAdvice) {
+		t.Fatalf("nothing answers through the tunnel: the VPN leads, got %v", got)
 	}
 }
 

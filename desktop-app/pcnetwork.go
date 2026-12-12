@@ -30,6 +30,7 @@ import (
 	"net"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -136,6 +137,16 @@ type vpnFinding struct {
 	// (which is how a VPN with a kill switch or without LAN access keeps the
 	// app off the home network while the route to it still looks local).
 	SpeakerRoute bool
+	// DefaultPath is set when the tunnel that carries the speaker connection
+	// is ALSO the source of this PC's default route: the tunnel is simply the
+	// way this PC reaches everything, speakers that work included (a router
+	// VPN such as a WireGuard profile into the home network, or a full-tunnel
+	// VPN). That shape on its own proves nothing about this one speaker, so
+	// it needs evidence that the path is broken before the VPN is named
+	// (2026-12-12: a speaker that was factory-reset and gone, and two that
+	// were rebooting after an OTA, were all blamed on such a tunnel while the
+	// other speakers answered through it).
+	DefaultPath bool
 }
 
 // describe names the finding the way the report prints it.
@@ -203,7 +214,7 @@ func tunnelTakesAway(in localIface, host string, ifaces []localIface) bool {
 // no exit node, and the utun interfaces macOS keeps up for its own services.
 func findVPN(host string, ifaces []localIface, r pcRoutes) (vpnFinding, bool) {
 	if in, ok := ifaceByIP(r.SpeakerSrc, ifaces); ok && in.Up && tunnelIface(in) && tunnelTakesAway(in, host, ifaces) {
-		return vpnFinding{Iface: in, SpeakerRoute: true}, true
+		return vpnFinding{Iface: in, SpeakerRoute: true, DefaultPath: r.SpeakerSrc == r.DefaultSrc}, true
 	}
 	if in, ok := ifaceByIP(r.DefaultSrc, ifaces); ok && in.Up && tunnelIface(in) && tunnelTakesAway(in, host, ifaces) {
 		return vpnFinding{Iface: in}, true
@@ -350,6 +361,11 @@ type pcEvidence struct {
 	// stopped that one too: with another speaker answering, the silent one is
 	// most likely off or asleep.
 	OtherAnswered bool
+	// SamePathAnswered is the stronger form: another speaker answered AND the
+	// routing table sends it out from the same local address as this one. The
+	// path from this PC works then, through whatever tunnel it takes, so a
+	// silent speaker on it is off, rebooting or gone, never the PC's doing.
+	SamePathAnswered bool
 	// TargetAlive is set when something other than this app's connection says
 	// the speaker is on the network right now (a fresh discovery sighting, an
 	// ARP entry, a ping reply).
@@ -357,25 +373,41 @@ type pcEvidence struct {
 }
 
 // vpnMayExplain reports whether a failed speaker request is one a VPN in the
-// given position produces. A tunnel that carries the speaker connection
-// explains any failure short of an answer. A tunnel that only holds the
-// default route is also the normal shape of a full-tunnel VPN that still lets
-// the home network through, so it explains on its own only what such a VPN
-// cannot leave behind: a local block, no local address, no route to the
-// network. A timeout or "no route to host" is also what a switched-off speaker
-// gives, so those count only when no other speaker has answered this app
-// either.
+// given position produces.
+//
+// What only the PC itself produces (a local block, no local address, no route
+// to the network) always counts. Everything else, a timeout above all, is also
+// what a speaker that is off, rebooting or gone gives, so it needs evidence
+// that the PC's path is the broken part:
+//
+//   - Another speaker answered over the same local address: the path works,
+//     the VPN is ruled out.
+//   - A tunnel that takes the speaker connection away from the home network
+//     (a subnet clash, a tunnel that does not hold the default route)
+//     explains any failure short of an answer.
+//   - A tunnel that carries the speaker connection AND the default route is
+//     this PC's normal path (DefaultPath), and one that only holds the default
+//     route is also the normal shape of a full-tunnel VPN that lets the home
+//     network through. Either counts for a timeout or "no route to host" only
+//     when the other speakers do not answer either, or (DefaultPath) answer
+//     over a different path.
 func vpnMayExplain(err error, v vpnFinding, ev pcEvidence) bool {
 	if err == nil || refusedOrReset(err) {
 		return false
 	}
-	if v.SpeakerRoute {
-		return true
-	}
 	if noLocalAddr(err) || netUnreachable(err) || blockedLocally(err) {
 		return true
 	}
-	return !ev.OtherAnswered && (noRouteToHost(err) || isTimeoutErr(err))
+	if ev.SamePathAnswered {
+		return false
+	}
+	soft := noRouteToHost(err) || isTimeoutErr(err)
+	if v.SpeakerRoute {
+		// With DefaultPath, nobody answering or the answering speakers taking
+		// another way (SamePathAnswered is ruled out above) is the evidence.
+		return !v.DefaultPath || soft
+	}
+	return !ev.OtherAnswered && soft
 }
 
 // macLocalNetworkDenied is the macOS Local Network permission fingerprint: the
@@ -460,22 +492,103 @@ const recentAnswerWindow = 5 * time.Minute
 // sighting does not count: an mDNS announcement alone can be the host OS
 // replaying a cached one.
 func (a *App) otherSpeakerAnswered(host string) bool {
+	return len(a.otherSpeakersAnswered(host)) > 0
+}
+
+// otherSpeakersAnswered lists the speakers other than host that answered this
+// app within recentAnswerWindow (see otherSpeakerAnswered).
+func (a *App) otherSpeakersAnswered(host string) []string {
 	if a == nil {
-		return false
+		return nil
 	}
 	a.portMu.Lock()
 	defer a.portMu.Unlock()
 	now := time.Now()
+	var out []string
 	for h, at := range a.portAt {
 		if h == host {
 			continue
 		}
 		if _, live := a.portCache[h]; live && now.Sub(at) <= recentAnswerWindow {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// probeRouteSrc is routeSource behind a variable, so tests can hand in a fake
+// routing table for the other speakers.
+var probeRouteSrc = routeSource
+
+// samePathAnswered reports whether another speaker answered this app recently
+// over the same local source address the routing table picks for host
+// (speakerSrc). Then the PC's path into the home network demonstrably works,
+// tunnel or not, and the silent speaker is the one at fault.
+func (a *App) samePathAnswered(host, speakerSrc string) bool {
+	if speakerSrc == "" {
+		return false
+	}
+	for _, h := range a.otherSpeakersAnswered(host) {
+		if probeRouteSrc(h) == speakerSrc {
 			return true
 		}
 	}
 	return false
 }
+
+// pcSideEvidence gathers pcEvidence for host, whose route leaves from
+// speakerSrc.
+func (a *App) pcSideEvidence(host, speakerSrc string) pcEvidence {
+	return pcEvidence{
+		OtherAnswered:    a.otherSpeakerAnswered(host),
+		SamePathAnswered: a.samePathAnswered(host, speakerSrc),
+		TargetAlive:      a.speakerSightedFresh(host),
+	}
+}
+
+// pcSideLogRepeat is how long an unchanged PC-side verdict for one speaker
+// stays out of the log. reachabilityHintFor runs on every failed request, and
+// a speaker that is gone for good fails on every poll: dozens of identical
+// lines a minute before this gate (2026-12-12).
+const pcSideLogRepeat = 10 * time.Minute
+
+// verdictLogGate lets one log line through per host per change of verdict,
+// and repeats an unchanged verdict at most once per pcSideLogRepeat.
+type verdictLogGate struct {
+	mu   sync.Mutex
+	last map[string]verdictLogEntry
+}
+
+type verdictLogEntry struct {
+	verdict string
+	at      time.Time
+}
+
+// allow reports whether the verdict for host is worth a log line now, and
+// records it when it is. An empty verdict ("no PC-side cause") is recorded
+// silently, so the next PC-side verdict for that host logs again.
+func (g *verdictLogGate) allow(host, verdict string, now time.Time) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.last == nil {
+		g.last = map[string]verdictLogEntry{}
+	}
+	prev, seen := g.last[host]
+	if verdict == "" {
+		if seen {
+			delete(g.last, host)
+		}
+		return false
+	}
+	if seen && prev.verdict == verdict && now.Sub(prev.at) < pcSideLogRepeat {
+		return false
+	}
+	g.last[host] = verdictLogEntry{verdict: verdict, at: now}
+	return true
+}
+
+// pcSideLog gates reachabilityHintFor's verdict lines.
+var pcSideLog = &verdictLogGate{}
 
 // speakerSightedFresh reports whether discovery saw host in a recent cycle
 // with no miss since: the one sign, short of a connection, that the speaker is
@@ -509,15 +622,32 @@ func (a *App) reachabilityHintFor(host string, err error) error {
 	}
 	ifaces := listPCIfaces()
 	routes := probePCRoutes(host)
-	ev := pcEvidence{OtherAnswered: a.otherSpeakerAnswered(host), TargetAlive: a.speakerSightedFresh(host)}
-	if adv, why := pcSideAdvice(host, err, ifaces, routes, ev); adv != "" {
-		logger := slog.Default()
-		if a != nil && a.logger != nil {
-			logger = a.logger
+	ev := a.pcSideEvidence(host, routes.SpeakerSrc)
+	logger := slog.Default()
+	if a != nil && a.logger != nil {
+		logger = a.logger
+	}
+	adv, why := pcSideAdvice(host, err, ifaces, routes, ev)
+	verdict := why
+	if adv == "" {
+		// A VPN that is there but cleared by the evidence is worth one line
+		// too: it is what a "the app blamed my VPN" report gets checked
+		// against.
+		if v, ok := findVPN(host, ifaces, routes); ok {
+			verdict = "vpn cleared: " + v.describe()
 		}
-		logger.Info("speaker unreachable: PC-side cause found", "host", host, "why", why,
+	}
+	if pcSideLog.allow(host, verdict, time.Now()) {
+		msg := "speaker unreachable: PC-side cause found"
+		if adv == "" {
+			msg = "speaker unreachable: VPN present but not the cause"
+		}
+		logger.Info(msg, "host", host, "why", verdict,
 			"speakerSrc", routes.SpeakerSrc, "defaultSrc", routes.DefaultSrc,
-			"otherAnswered", ev.OtherAnswered, "targetAlive", ev.TargetAlive, "err", err)
+			"otherAnswered", ev.OtherAnswered, "samePathAnswered", ev.SamePathAnswered,
+			"targetAlive", ev.TargetAlive, "err", err)
+	}
+	if adv != "" {
 		return fmt.Errorf("%w\n\n%s", err, adv)
 	}
 	return reachabilityHint(err)
