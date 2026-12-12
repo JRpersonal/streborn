@@ -55,7 +55,9 @@ package main
 // two os.Stat calls, two /proc reads and one interface lookup, no exec and no
 // log line above Debug. wpa_cli runs only once a decision is due. State lives in
 // memory only (no NAND write); every attempt and its outcome is logged at WARN
-// and exposed as the wifi_lease_recovery debug section.
+// and exposed as the wifi_lease_recovery debug section. How long an outage
+// really lasted comes from the kernel's carrier changes (carrierwatch.go), not
+// from the tick spacing; without them the log gives the tick bounds.
 
 import (
 	"context"
@@ -233,6 +235,20 @@ type leaseRecovery struct {
 	lastWPAState   string
 	loggedWPAState string
 	loggedWPAAt    time.Time
+	// lastCarrierTick and lastNoCarrierTick are the last ticks that saw the
+	// interface with and without carrier: the bounds of an outage when the
+	// carrier listener has nothing.
+	lastCarrierTick   time.Time
+	lastNoCarrierTick time.Time
+	// carrier reads the kernel's carrier changes (carrierwatch.go); nil or
+	// an unknown view means only the ticks are known.
+	carrier func(iface string) carrierView
+	// outagesReportedTo is the end of the last outage already logged, so
+	// each one is written once.
+	outagesReportedTo time.Time
+	// lastCarrierIface is the Wi-Fi interface of the last tick, for the
+	// debug section's carrier view.
+	lastCarrierIface string
 }
 
 var errWPAMissing = errors.New("no wpa_cli on this speaker")
@@ -272,11 +288,11 @@ func (r *leaseRecovery) step(obs leaseObservation) {
 		return
 	}
 	now := r.now()
+	r.lastCarrierIface = obs.Iface
 
 	if obs.Carrier {
 		if !r.noCarrierSince.IsZero() {
-			r.logger.Info("wifi lease recovery: Wi-Fi is associated again", "iface", obs.Iface,
-				"noCarrierFor", now.Sub(r.noCarrierSince).Round(time.Second).String(), "lastWPAState", r.lastWPAState)
+			r.logCarrierBack(now, obs)
 			// The association is back, so a run of reconnects that did not
 			// help is over; a missing lease from here on is a new problem
 			// for the reassociate path with a fresh back-off. A pending
@@ -284,11 +300,17 @@ func (r *leaseRecovery) step(obs leaseObservation) {
 			if n := len(r.history); !r.pending && n > 0 && r.history[n-1].Kind == attemptReconnect {
 				r.failedInARow = 0
 			}
+		} else {
+			r.logMissedOutages(now, obs)
 		}
 		r.noCarrierSince = time.Time{}
+		r.lastCarrierTick = now
 		r.lastWPAState, r.loggedWPAState, r.loggedWPAAt = "", "", time.Time{}
-	} else if r.noCarrierSince.IsZero() {
-		r.noCarrierSince = now
+	} else {
+		if r.noCarrierSince.IsZero() {
+			r.noCarrierSince = now
+		}
+		r.lastNoCarrierTick = now
 	}
 
 	if obs.HasLease {
@@ -370,6 +392,94 @@ func (r *leaseRecovery) step(obs leaseObservation) {
 	}
 
 	r.attempt(now, obs, st, without)
+}
+
+// leaseCheckEvery is the network forensics tick this watcher rides, named
+// in the outage lines that only have the ticks to go by.
+const leaseCheckEvery = 5 * time.Minute
+
+func (r *leaseRecovery) carrierView(iface string) carrierView {
+	if r.carrier == nil {
+		return carrierView{}
+	}
+	return r.carrier(iface)
+}
+
+// endedOutages returns the outages the listener recorded for iface that ended
+// after the last one already logged, and their total and longest length.
+func (r *leaseRecovery) endedOutages(v carrierView) (ended []carrierOutage, total, longest time.Duration) {
+	for _, o := range v.Outages {
+		if !o.To.After(r.outagesReportedTo) {
+			continue
+		}
+		ended = append(ended, o)
+		d := o.To.Sub(o.From)
+		total += d
+		longest = max(longest, d)
+	}
+	return ended, total, longest
+}
+
+// logCarrierBack writes the line for an outage a tick saw and that has now
+// ended. With the kernel's carrier changes it gives the real length and when
+// the association came back; without them it gives the bounds the ticks
+// allow and says so, instead of the tick spacing as if it were the outage.
+// Caller holds r.mu.
+func (r *leaseRecovery) logCarrierBack(now time.Time, obs leaseObservation) {
+	v := r.carrierView(obs.Iface)
+	if ended, total, longest := r.endedOutages(v); v.Known && v.Up && len(ended) > 0 {
+		last := ended[len(ended)-1]
+		r.outagesReportedTo = last.To
+		attrs := []any{"iface", obs.Iface,
+			"notAssociatedFor", total.Round(time.Second).String(),
+			"associatedAgainAt", last.To.Format(time.RFC3339),
+			"associatedAgainFor", now.Sub(last.To).Round(time.Second).String()}
+		if r.lastWPAState != "" {
+			attrs = append(attrs, "lastWPAState", r.lastWPAState)
+		}
+		if len(ended) > 1 {
+			attrs = append(attrs, "outages", len(ended), "longest", longest.Round(time.Second).String())
+		}
+		if ended[0].FromStart {
+			attrs = append(attrs, "beganBeforeAgentStart", true)
+		}
+		r.logger.Info("wifi lease recovery: Wi-Fi was not associated for "+total.Round(time.Second).String()+
+			" and is associated again", attrs...)
+		return
+	}
+	attrs := []any{"iface", obs.Iface, "checkedEvery", leaseCheckEvery.String()}
+	if r.lastWPAState != "" {
+		attrs = append(attrs, "lastWPAState", r.lastWPAState)
+	}
+	if seen := r.lastNoCarrierTick.Sub(r.noCarrierSince); seen > 0 {
+		attrs = append(attrs, "notAssociatedAtLeast", seen.Round(time.Second).String())
+	}
+	if r.lastCarrierTick.IsZero() {
+		attrs = append(attrs, "notAssociatedAtMost", "unknown, no carrier since the agent started")
+	} else {
+		attrs = append(attrs, "notAssociatedAtMost", now.Sub(r.lastCarrierTick).Round(time.Second).String())
+	}
+	r.logger.Info("wifi lease recovery: Wi-Fi is associated again; the outage ended at some point since the last check, "+
+		"which runs every "+leaseCheckEvery.String()+", so its length is only known within these bounds", attrs...)
+}
+
+// logMissedOutages writes one line for outages the listener saw between two
+// ticks that both found the carrier there. Caller holds r.mu.
+func (r *leaseRecovery) logMissedOutages(now time.Time, obs leaseObservation) {
+	v := r.carrierView(obs.Iface)
+	if !v.Known {
+		return
+	}
+	ended, total, longest := r.endedOutages(v)
+	if len(ended) == 0 {
+		return
+	}
+	last := ended[len(ended)-1]
+	r.outagesReportedTo = last.To
+	r.logger.Info("wifi lease recovery: Wi-Fi was briefly not associated between two checks and came back by itself",
+		"iface", obs.Iface, "outages", len(ended), "notAssociatedFor", total.Round(time.Second).String(),
+		"longest", longest.Round(time.Second).String(), "associatedAgainAt", last.To.Format(time.RFC3339),
+		"associatedAgainFor", now.Sub(last.To).Round(time.Second).String())
 }
 
 // stepNoCarrier is the decision for a due tick while the Wi-Fi interface has
@@ -605,8 +715,31 @@ func (r *leaseRecovery) debugSection() any {
 		// reconnect.
 		"carrierThresholdMin": int(carrierLossThreshold.Minutes()),
 	}
-	if !r.noCarrierSince.IsZero() {
+	// The tick-based clock says "no carrier since the last tick that saw
+	// none"; the kernel's carrier changes, when the listener runs, say
+	// whether that is still true and since when exactly.
+	v := carrierView{}
+	if r.lastCarrierIface != "" {
+		v = r.carrierView(r.lastCarrierIface)
+	}
+	out["carrierWatch"] = v.Known
+	switch {
+	case v.Known && !v.Up && !v.DownSince.IsZero():
+		out["noCarrierForSec"] = int(now.Sub(v.DownSince).Seconds())
+	case v.Known && v.Up:
+		if n := len(v.Outages); n > 0 && !r.noCarrierSince.IsZero() {
+			out["carrierBackForSec"] = int(now.Sub(v.Outages[n-1].To).Seconds())
+		}
+	case !r.noCarrierSince.IsZero():
 		out["noCarrierForSec"] = int(now.Sub(r.noCarrierSince).Seconds())
+	}
+	if len(v.Outages) > 0 {
+		recent := make([]map[string]any, 0, len(v.Outages))
+		for _, o := range v.Outages {
+			recent = append(recent, map[string]any{"from": o.From.Format(time.RFC3339), "to": o.To.Format(time.RFC3339),
+				"sec": int(o.To.Sub(o.From).Seconds()), "beganBeforeAgentStart": o.FromStart})
+		}
+		out["recentCarrierOutages"] = recent
 	}
 	if r.lastWPAState != "" {
 		out["wpaStateWithoutCarrier"] = r.lastWPAState

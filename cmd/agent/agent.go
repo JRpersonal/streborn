@@ -2127,6 +2127,12 @@ func (a *agent) startBackground() error {
 		reachWifi = ws.WifiSignalLogAttrs
 	}
 	leaseRec := newLeaseRecovery(logger.With("comp", "wifilease"), leaseInSetup, leaseWLANBusy)
+	// The kernel's carrier changes give the lease recovery the real length of
+	// a Wi-Fi outage instead of the 5-minute tick spacing (carrierwatch.go).
+	// Only where the recovery has a Wi-Fi interface to look at.
+	if wpaInterface("/sys/class/net") != "" {
+		leaseRec.carrier = startCarrierWatch(ctx, logger.With("comp", "wifilease")).view
+	}
 	webui.RegisterDebugSection("wifi_lease_recovery", leaseRec.debugSection)
 	a.wg.Add(1)
 	go func() {
