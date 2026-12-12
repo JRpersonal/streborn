@@ -137,7 +137,11 @@ test.describe('UI 2.0 preview', () => {
   test('the keys and the Find summary name the speaker', async ({ phone }) => {
     const { page } = phone;
     await preview(page);
-    await expect(page.locator('#lblPresets')).toHaveText(`Keys on ${NAME}`);
+    // The heading reads just "Keys", as in the desktop app's UI 2.0 (#1587);
+    // a screen reader still hears whose keys they are.
+    await expect(page.locator('#lblPresets')).toHaveText('Keys');
+    await expect(page.locator('#lblPresets')).toHaveAttribute('role', 'heading');
+    await expect(page.locator('#lblPresets')).toHaveAccessibleName(`Keys on ${NAME}`);
     await openTab(page, 'Browse');
     await expect(page.locator('#lblFindSum')).toHaveText(`Search the worldwide station directory and play it on ${NAME}.`);
   });
@@ -259,7 +263,8 @@ test.describe('UI 2.0 preview in German', () => {
     await preview(page);
     await expect(page.locator('#tlPlay')).toHaveText('Hören');
     await expect(page.locator('#tlSpeakers')).toHaveText('Lautsprecher');
-    await expect(page.locator('#lblPresets')).toHaveText(`Tasten auf ${NAME}`);
+    await expect(page.locator('#lblPresets')).toHaveText('Tasten');
+    await expect(page.locator('#lblPresets')).toHaveAccessibleName(`Tasten auf ${NAME}`);
     await openTab(page, 'More');
     await expect(page.locator('#u2lHelp')).toHaveText('Hilfe und Infos');
     await expect(page.locator('#u2WorldMap')).toHaveAttribute('href', 'https://st-reborn.de/de/?share&src=app#community');
