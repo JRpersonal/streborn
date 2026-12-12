@@ -15,7 +15,7 @@ import { isRadioPreset, stationDnsKey, watchStationDns } from '../../stationdns.
 import {
   optimisticQueue, optimisticSpotifyLocation, QUEUE_PRESS_HOLD_MS, QUEUE_PRESS_REARM_MS, showToast,
 } from '../../utils.js';
-import { escalationForCount, noteNotReady, noteWakeSucceeded } from '../../wakeescalation.js';
+import { notReadyMessageKey, noteWakeSucceeded } from '../../wakeescalation.js';
 import { throttledSetVolume } from '../settings.js';
 import { deps } from './deps.js';
 import { effectivePlayTarget } from './group.js';
@@ -116,6 +116,11 @@ export async function play(slot) {
   // so we re-apply the user's chosen level afterwards only in that case
   // (a normal preset switch while already playing keeps the live volume).
   const wasIdle = !state.nowPlayState || state.nowSource === 'STANDBY';
+  // Was it playing? A press the speaker then does not answer gets a sentence
+  // about a busy speaker, not the standby advice (#2376): "switch it on at the
+  // speaker" reads as nonsense while its music goes on.
+  const wasPlaying = state.nowSource !== 'STANDBY' &&
+    (state.nowPlayState === 'PLAY_STATE' || state.nowPlayState === 'BUFFERING_STATE');
   // A preset recall supersedes any ad-hoc station the app started: drop the
   // record so a later long-press save goes back to trusting the box report.
   state.lastAppPlay = null;
@@ -239,7 +244,7 @@ export async function play(slot) {
     const goneServer = libraryFileGoneName(errStr);
     state.presetErrors[slot] = goneServer !== null
       ? t('play.errMusicFileGone')
-      : friendlyPlayError(errStr, (state.currentBox && state.currentBox.host) || "");
+      : friendlyPlayError(errStr, (state.currentBox && state.currentBox.host) || "", wasPlaying);
     // A server-off mark clears itself when that server announces itself
     // again (#1890, serveralive.js).
     state.presetServerOff[slot] = isServerOffRefusal(errStr);
@@ -310,8 +315,9 @@ function queuePressReturned(gen) {
 // host is passed so a speaker that keeps refusing to wake gets a DIFFERENT
 // sentence on the third attempt than on the first. One sentence for every
 // attempt is a dead end: a reporter read the same line over eighty times
-// (2026-09-29) and had nowhere to go from it.
-function friendlyPlayError(s, host) {
+// (2026-09-29) and had nowhere to go from it. wasPlaying says the speaker was
+// playing when the key was pressed, which takes the standby ladder out of it.
+function friendlyPlayError(s, host, wasPlaying) {
   const l = String(s).toLowerCase();
   // First: this refusal is the agent's raw JSON body, and the preset's name in
   // it could hold any of the words the checks below look for (#1339).
@@ -322,7 +328,7 @@ function friendlyPlayError(s, host) {
   // "not ready" forever, and the escalation ladder below would send its owner to
   // pull the plug and mail logs, neither of which helps.
   if (deps.stereoStaleForError(s, host)) return t('play.errStereoStale');
-  if (l.includes('box_not_ready')) return t(escalationForCount(noteNotReady(host)));
+  if (l.includes('box_not_ready')) return t(notReadyMessageKey(host, wasPlaying));
   // A Pandora or iHeartRadio key the speaker's own client cannot start right
   // now (#1763). Ahead of the "refused" check below, which the code itself
   // would match.

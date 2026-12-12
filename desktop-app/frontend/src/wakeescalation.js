@@ -59,3 +59,16 @@ export function escalationForCount(n) {
   if (n <= 4) return 'play.errBoxStuckTryPower';
   return 'play.errBoxStuckSendLog';
 }
+
+// notReadyMessageKey picks the message for a press the speaker did not answer.
+//
+// The ladder above is about a speaker that will not come out of standby. A
+// speaker that was PLAYING when the key was pressed is not in standby, and
+// "switch it on at the speaker itself" or "it will not come out of standby"
+// is plainly wrong while its music goes on (#2376). Such a miss says the
+// speaker was too busy to answer in time, and it does not count towards the
+// standby ladder either: the next miss on a sleeping speaker is still a first.
+export function notReadyMessageKey(host, wasPlaying) {
+  if (wasPlaying) return 'play.errNoAnswerWhilePlaying';
+  return escalationForCount(noteNotReady(host));
+}

@@ -588,6 +588,7 @@
   "play.errNoInternet": "沒有網路？",
   "play.errSpeakerTimeout": "喇叭沒有回應",
   "play.errBoxStarting": "揚聲器還沒有回應。請稍候，不要馬上再按一次：重複按可能會讓它再次關閉。若仍無效，請直接在揚聲器上開機。",
+  "play.errNoAnswerWhilePlaying": "揚聲器沒有及時回應。音樂會繼續播放；請稍後再按一次按鍵。",
   "play.errSpeakerRefused": "喇叭拒絕了",
   "play.errPandoraUnavailable": "這台喇叭上的 Pandora 目前沒有回應，請稍後再試。",
   "play.errNativeServiceUnavailable": "這台喇叭上的此服務目前沒有回應，請稍後再試。",

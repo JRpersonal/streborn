@@ -588,6 +588,7 @@
   "play.errNoInternet": "no internet?",
   "play.errSpeakerTimeout": "speaker not responding",
   "play.errBoxStarting": "The speaker is not responding yet. Give it a moment rather than pressing again: repeated presses can switch it back off. If that does not help, switch it on at the speaker itself.",
+  "play.errNoAnswerWhilePlaying": "The speaker did not answer in time. Its music goes on; press the key again in a moment.",
   "play.errSpeakerRefused": "speaker refused",
   "play.errPandoraUnavailable": "Pandora isn't answering on this speaker right now. Try again later.",
   "play.errNativeServiceUnavailable": "This service isn't answering on this speaker right now. Try again later.",

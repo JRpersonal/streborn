@@ -550,6 +550,7 @@
   "play.errNoInternet": "¿sin internet?",
   "play.errSpeakerTimeout": "el altavoz no responde",
   "play.errBoxStarting": "El altavoz aún no responde. Dale un momento en vez de volver a pulsar: pulsar repetidamente puede apagarlo de nuevo. Si eso no ayuda, enciéndelo en el propio altavoz.",
+  "play.errNoAnswerWhilePlaying": "El altavoz no respondió a tiempo. La música sigue; vuelve a pulsar la tecla en un momento.",
   "play.errSpeakerRefused": "el altavoz rechazó la conexión",
   "play.errPandoraUnavailable": "Pandora no responde en este altavoz ahora mismo. Inténtalo más tarde.",
   "play.errNativeServiceUnavailable": "Este servicio no responde en este altavoz ahora mismo. Inténtalo más tarde.",

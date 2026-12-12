@@ -550,6 +550,7 @@
   "play.errNoInternet": "internet yok mu?",
   "play.errSpeakerTimeout": "hoparlör yanıt vermiyor",
   "play.errBoxStarting": "Hoparlör henüz yanıt vermiyor. Tekrar basmak yerine ona bir an tanı: art arda basmak onu yeniden kapatabilir. Bu yardımcı olmazsa hoparlörün kendi üzerinden aç.",
+  "play.errNoAnswerWhilePlaying": "Hoparlör zamanında yanıt vermedi. Müzik çalmaya devam ediyor; birazdan tuşa yeniden bas.",
   "play.errSpeakerRefused": "hoparlör reddetti",
   "play.errPandoraUnavailable": "Pandora bu hoparlörde şu anda yanıt vermiyor. Daha sonra tekrar dene.",
   "play.errNativeServiceUnavailable": "Bu hizmet bu hoparlörde şu anda yanıt vermiyor. Daha sonra tekrar dene.",
