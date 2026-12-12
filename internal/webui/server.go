@@ -1726,6 +1726,10 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool) error {
 	}
 	watchStart := time.Now()
 	s.stopQuietWakeResumeWithin(watch)
+	// The speaker is on now, switched on for its group: a configured start
+	// volume is the level it comes back to (wakeRestoreTarget). Not on the
+	// failed wake above, which may not have switched anything on.
+	in.forGroup = true
 	// Always armed, whatever is known: the speaker was muted above, and a
 	// hold that is not armed is one nothing ever releases.
 	s.armQuietWakeRestore(in)

@@ -336,6 +336,15 @@ func (l *newPlayLevelState) noteUserVolumeAction() {
 	l.mu.Unlock()
 }
 
+// userChangedSince reports whether a person was seen changing this speaker's
+// volume after t (noteUserVolumeAction, noteClientVolumeWrite). A zero t
+// counts every change ever seen, so an unknown start errs on the person's side.
+func (l *newPlayLevelState) userChangedSince(t time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return !l.userAt.IsZero() && !l.userAt.Before(t)
+}
+
 func (l *newPlayLevelState) arm() {
 	l.mu.Lock()
 	l.muting = true

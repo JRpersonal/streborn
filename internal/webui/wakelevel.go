@@ -52,6 +52,21 @@ import (
 //     at, not at its start volume 30). It is the wake's own single restore
 //     write; the start volume's power-on watch still stands down for such a
 //     wake, so the level never lands twice (#1774: 12, then 71).
+//   - A quiet wake that switched the speaker on for its group (forGroup) is
+//     a power-on just the same, and comes back at the start volume too. And
+//     the level the speaker shows at the release is not taken for somebody's
+//     unless a person was seen changing it during the hold (a volume key the
+//     key trace named, a write through STR's volume API, which is also how
+//     the group volume reaches a member): the firmware sets a level of its
+//     own when the speaker joins the zone. Field case (mail 2026-12-11): a
+//     SoundTouch 10 in a permanent group with a SoundTouch 20, start volume
+//     35 on both; the ST10 was muted for the quiet wake, showed 10 a third
+//     of a second after every zone join (three joins that day, from
+//     remembered levels 35, 41 and 41), and the release left that 10 as "set
+//     since the mute". The start volume's own power-on watch had stood down
+//     for the wake, so the member always started at 10. Without a start
+//     volume such a level is left as before: nothing says which level the
+//     listener wants instead.
 
 // wakeLevelInputs is what is known before a muted wake about the level the
 // speaker played at. 0 in a field means unknown.
@@ -70,6 +85,11 @@ type wakeLevelInputs struct {
 	// on, so a configured start volume is the level it comes back to (#2181).
 	// A quiet wake for a group operation leaves it false.
 	forPlay bool
+	// forGroup marks a quiet wake that switched the speaker on out of standby
+	// for its group (quietWakeFor, set once the wake succeeded). Like a play,
+	// it comes back at a configured start volume, and a level the firmware
+	// set on its own during the hold (the zone join's) is replaced by it.
+	forGroup bool
 }
 
 // defaultWakeRestoreLevel is the level a speaker STR muted for a wake comes
@@ -149,6 +169,8 @@ func (s *Server) wakeRestoreTarget(in wakeLevelInputs, powerOn int) (vol int, fr
 	switch {
 	case in.forPlay && startSet:
 		vol, from = start, "the start volume, the play switched the speaker on"
+	case in.forGroup && startSet:
+		vol, from = start, "the start volume, the group switched the speaker on"
 	case in.remembered > 0:
 		vol, from = in.remembered, "the level before standby"
 	case powerOn > 0:
@@ -172,18 +194,28 @@ func (s *Server) wakeRestoreTarget(in wakeLevelInputs, powerOn int) (vol int, fr
 // kind names the wake for the log ("quiet wake", "silent wake"), why the
 // reason of the release. A level that is no longer 0 was set by somebody
 // since and is left; it is also the level the speaker plays at from now on.
-// A level that cannot be read is treated as still muted, so a failed read
-// never leaves the speaker at 0.
+// The exception is a group wake that restores the start volume
+// (groupWakeStartsAtStartVolume): there a level nobody was seen setting is
+// the firmware's and the start volume replaces it. A level that cannot be
+// read is treated as still muted, so a failed read never leaves the speaker
+// at 0.
 func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn int) {
 	ctx, cancel := quietWakeStepCtx()
 	defer cancel()
-	if v, err := s.ownVolume(ctx); err == nil && v.Actual != 0 {
-		s.noteAwakeLevel(v.Actual)
-		s.logger.Info("wake: level released after a "+kind, "restored", false,
-			"reason", "the level was set since the mute, leaving it", "vol", v.Actual, "why", why)
-		return
-	}
 	vol, from := s.wakeRestoreTarget(in, powerOn)
+	startOnPowerOn := s.groupWakeStartsAtStartVolume(in)
+	firmware := powerOn
+	if v, err := s.ownVolume(ctx); err == nil && v.Actual != 0 {
+		if !startOnPowerOn || s.newPlayLevel.userChangedSince(s.groupWake.heldSince()) {
+			s.noteAwakeLevel(v.Actual)
+			s.logger.Info("wake: level released after a "+kind, "restored", false,
+				"reason", "the level was set since the mute, leaving it", "vol", v.Actual, "why", why)
+			return
+		}
+		s.logger.Info("wake: the speaker set a level of its own while it was held for its group (nobody changed it), setting the start volume",
+			"speakerLevel", v.Actual, "vol", vol, "why", why)
+		firmware = v.Actual
+	}
 	if err := s.setOwnLevel(ctx, vol); err != nil {
 		s.logger.Warn("wake: could not restore the level after a "+kind, "vol", vol, "from", from, "why", why, "err", err)
 		return
@@ -192,5 +224,26 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	// the wake, not a station (stationvolume.go).
 	s.stationVolumeListenerLevelSet("the level came from a wake restore")
 	s.noteAwakeLevel(vol)
+	if startOnPowerOn {
+		// The zone join's own level may also land a moment after this write:
+		// the watch the new play arms undoes a level the speaker sets of its
+		// own in the first seconds, and stands down the moment a person
+		// changes the volume (the group volume included, it reaches a member
+		// through its volume API).
+		t := s.newPlayRestoreTimes()
+		s.newPlayLevel.armEcho(vol, firmware, t.echo, t.settle)
+	}
 	s.logger.Info("wake: level restored after a "+kind, "restored", true, "vol", vol, "from", from, "why", why)
+}
+
+// groupWakeStartsAtStartVolume reports whether the restore of a wake puts
+// back the start volume because the wake switched the speaker on for its
+// group. The silent wake for a play keeps its own rules: a level found there
+// is left, as it always was.
+func (s *Server) groupWakeStartsAtStartVolume(in wakeLevelInputs) bool {
+	if !in.forGroup || in.forPlay {
+		return false
+	}
+	_, set := s.startVolume()
+	return set
 }
