@@ -1373,6 +1373,7 @@
   "settingsView.trueFactoryResetConfirmBody": "{{name}} perderà il profilo Wi-Fi, il nome del dispositivo, l'account Marge associato, la casa AirPlay e i collegamenti a Spotify Connect. STR resta installato. L'altoparlante si riavvia in uno stato da appena uscito dalla scatola. Continuare?",
   "settingsView.trueFactoryResetRunning": "Cancellazione...",
   "settingsView.trueFactoryResetDoneToast": "Altoparlante cancellato ({{n}} voci) e in riavvio. Apri l'app Bose per iOS per configurarlo da zero.",
+  "settingsView.trueFactoryResetRemovedToast": "{{name}} è stato ripristinato e rimosso dal tuo elenco di altoparlanti. Dopo averlo configurato con l'app Bose, ricomparirà come nuovo altoparlante.",
   "settingsView.trueFactoryResetButtonNeeded": "{{name}} conserva il Wi-Fi nel chip radio, che solo il ripristino dell'altoparlante stesso cancella. Tieni premuti Preset 1 e Volume − per circa 10 secondi finché non si riavvia, poi configuralo con l'app Bose. STR resta installato.",
   "settingsView.trueFactoryResetFailed": "Ripristino di fabbrica completo non riuscito: {{msg}}",
   "settingsView.removeSTRBtn": "Rimuovi STR (l'altoparlante torna Bose puro)",

@@ -26,7 +26,8 @@ import {
   isMissingBinding,
 } from '../../api.js';
 import { restartPlanFor, restartConfirmBody, restartSpeaker, restartDoneText, restartAgentOnly, RESTART_HINT_MS } from '../../restartspeaker.js';
-import { deps, helpBlock, renderSTRRemovedPanel, confirmFor, reportError, reportDone, settingsBoxLabel } from './shared.js';
+import { deps, helpBlock, renderSTRRemovedPanel, confirmFor, reportError, reportDone, settingsBoxLabel, openSpeakerListAt } from './shared.js';
+import { resetLeftTheList } from '../../speakerremove.js';
 import { busyRefusalText } from '../../update/shared.js';
 
 export function renderActionSections(ctx) {
@@ -303,6 +304,22 @@ export function wireActionSections(ctx) {
           // Portable): only Bose's own button reset clears it, so the last
           // step is the owner's, and the speaker has not restarted.
           reportDone(tfrBtn, t('settingsView.trueFactoryResetButtonNeeded', { name: box.friendlyName || box.name || box.host }));
+        } else if (resetLeftTheList(r)) {
+          // Wiped and restarted: the speaker comes up in setup mode and leaves
+          // the network, and the backend already forgot its entry. Drop it
+          // here too, at once, so no view keeps polling a speaker that is gone
+          // (2026-12-12, an ST10 listed as unreachable for good), and leave
+          // its settings for the speaker list. The Bose app sets it up again,
+          // and discovery then finds it as a new speaker.
+          if (state.settingsReconnect && state.settingsReconnect.timer) clearTimeout(state.settingsReconnect.timer);
+          state.settingsReconnect = null;
+          deps.dropSpeakerEntry(box.host);
+          showToast(t('settingsView.trueFactoryResetRemovedToast', { name: settingsBoxLabel(box) }));
+          if (state.ui2Shell) openSpeakerListAt('');
+          else deps.switchView('box');
+          // Only a speaker that is really back on the network can come of
+          // this: the backend's cache and saved list no longer hold it.
+          setTimeout(deps.discoverBoxes, 60000);
         } else if (r && r.ok) {
           reportDone(tfrBtn, t('settingsView.trueFactoryResetDoneToast', { n: (r.wipedFiles || []).length }));
           // Speaker reboots into OOB, will not be on the LAN for a

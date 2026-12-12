@@ -53,6 +53,32 @@ export function dropEntrySelections(state, host) {
   if (state.setupTarget && at(state.setupTarget.box)) state.setupTarget = null;
 }
 
+// dropEntry takes the entry at host off the list the backend already forgot it
+// from: RemoveSpeakerFromList's "removed", and a true factory reset that
+// restarted the speaker into setup mode (TrueFactoryResetResult.removed).
+//
+//   env.boxes()          the current speaker list
+//   env.applyList(list)  main.js applyBoxList (repaints, rewrites the cache)
+//   env.state            the shared state, for the selections
+export function dropEntry(host, env = {}) {
+  if (!host) return;
+  const list = withoutEntry(typeof env.boxes === 'function' ? env.boxes() : [], host);
+  dropEntrySelections(env.state, host);
+  if (typeof env.applyList === 'function') env.applyList(list);
+  // After the list was applied: it re-points the Settings speaker by
+  // deviceID only when it finds one, and leaves the old record otherwise.
+  dropEntrySelections(env.state, host);
+}
+
+// resetLeftTheList reports whether a true factory reset took the speaker off
+// the list (Go: TrueFactoryReset in true_factory_reset.go). Only a speaker
+// that was wiped AND restarted goes: one whose Wi-Fi sits in its radio chip
+// waits for Bose's button reset and is still on the network, and a failed
+// reset leaves the speaker where it was.
+export function resetLeftTheList(r) {
+  return !!(r && r.ok && r.removed && !r.buttonReset);
+}
+
 // removeEntry asks the backend to forget the entry and brings the list in
 // line with its answer. Never throws; resolves { status, error? } with status
 // 'removed', 'reachable' (the address answers after all: the list is searched
@@ -73,12 +99,7 @@ export async function removeEntry(box, env = {}) {
     return { status: 'failed', error: String((e && e.message) || e || '') };
   }
   if (status === 'removed') {
-    const list = withoutEntry(typeof env.boxes === 'function' ? env.boxes() : [], host);
-    dropEntrySelections(env.state, host);
-    if (typeof env.applyList === 'function') env.applyList(list);
-    // After the list was applied: it re-points the Settings speaker by
-    // deviceID only when it finds one, and leaves the old record otherwise.
-    dropEntrySelections(env.state, host);
+    dropEntry(host, env);
     return { status };
   }
   if (status === 'reachable' && typeof env.discover === 'function') {

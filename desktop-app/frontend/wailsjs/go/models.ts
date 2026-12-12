@@ -1730,6 +1730,7 @@ export namespace main {
 	    log: string;
 	    wipedFiles: string[];
 	    buttonReset?: boolean;
+	    removed?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new TrueFactoryResetResult(source);
@@ -1743,6 +1744,7 @@ export namespace main {
 	        this.log = source["log"];
 	        this.wipedFiles = source["wipedFiles"];
 	        this.buttonReset = source["buttonReset"];
+	        this.removed = source["removed"];
 	    }
 	}
 	export class UninstallSTRResult {

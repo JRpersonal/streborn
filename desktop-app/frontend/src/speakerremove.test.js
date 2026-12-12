@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  canRemoveFromList, dropEntrySelections, removeEntry, removeOutcomeText, withoutEntry,
+  canRemoveFromList, dropEntry, dropEntrySelections, removeEntry, removeOutcomeText, resetLeftTheList, withoutEntry,
 } from './speakerremove.js';
 import { fileSource } from './test/source.js';
 
@@ -219,5 +219,64 @@ describe('main.js', () => {
     expect(src).toMatch(/initBoxPicker\(\{[^}]*\bremoveSpeakerEntry\b/);
     expect(src).toContain('removeSpeaker: removeSpeakerEntry,');
     expect(src).toMatch(/function removeSpeakerEntry\(box\) \{\s*return removeEntry\(box, \{\s*remove: RemoveSpeakerFromList,/);
+  });
+});
+
+// A true factory reset that wiped and restarted the speaker takes its entry
+// off the list at once (2026-12-12: an ST10 in setup mode stayed listed as
+// unreachable and kept being polled). The backend already forgot it; the
+// frontend drops it through the same list plumbing as "Remove from list".
+describe('true factory reset leaves the list', () => {
+  it('only a wiped and restarted speaker leaves', () => {
+    expect(resetLeftTheList({ ok: true, removed: true })).toBe(true);
+    expect(resetLeftTheList({ ok: true, buttonReset: true })).toBe(false);
+    expect(resetLeftTheList({ ok: true, removed: true, buttonReset: true })).toBe(false);
+    expect(resetLeftTheList({ ok: true })).toBe(false);
+    expect(resetLeftTheList({ ok: false, removed: true })).toBe(false);
+    expect(resetLeftTheList(null)).toBe(false);
+  });
+
+  it('drops the entry and the selections without asking the backend again', () => {
+    const state = { settingsBox: BATH, currentBox: { host: BATH.host }, setupTarget: { box: BATH } };
+    let applied = null;
+    dropEntry(BATH.host, { boxes: () => [OLD, NEW, BATH], applyList: (l) => { applied = l; }, state });
+    expect(applied).toEqual([OLD, NEW]);
+    expect(state.settingsBox).toBeNull();
+    expect(state.currentBox).toBeNull();
+    expect(state.setupTarget).toBeNull();
+  });
+
+  it('tolerates a missing address and a missing env', () => {
+    const applyList = vi.fn();
+    dropEntry('', { boxes: () => [OLD], applyList, state: {} });
+    expect(applyList).not.toHaveBeenCalled();
+    expect(() => dropEntry(OLD.host)).not.toThrow();
+  });
+
+  it('is wired into Speaker Settings: drop, toast, back to the list, no stale rescan', () => {
+    const src = fileSource('views/settings/actions.js', import.meta.url);
+    const fn = src.slice(src.indexOf("const tfrBtn = $('boxTrueFactoryResetBtn');"), src.indexOf("const rmBtn = $('boxRemoveSTRBtn');"));
+    const branch = fn.slice(fn.indexOf('} else if (resetLeftTheList(r)) {'), fn.indexOf('} else if (r && r.ok) {'));
+    expect(fn.indexOf('r.buttonReset')).toBeLessThan(fn.indexOf('resetLeftTheList(r)'));
+    expect(branch).toContain('deps.dropSpeakerEntry(box.host);');
+    expect(branch).toContain("showToast(t('settingsView.trueFactoryResetRemovedToast', { name: settingsBoxLabel(box) }));");
+    expect(branch).toContain("if (state.ui2Shell) openSpeakerListAt('');");
+    expect(branch).toContain("else deps.switchView('box');");
+    const main = fileSource('main.js', import.meta.url);
+    expect(main).toMatch(/initSettingsView\(\{[^}]*\bdropSpeakerEntry\b/);
+    expect(main).toMatch(/function dropSpeakerEntry\(host\) \{\s*dropEntry\(host, \{ boxes: \(\) => state\.boxes, applyList: applyBoxList, state \}\);/);
+  });
+
+  it('says so in all fourteen languages, German informally with real umlauts', () => {
+    const k = 'settingsView.trueFactoryResetRemovedToast';
+    for (const [code, b] of Object.entries(bundles)) {
+      expect(typeof b[k] === 'string' && b[k].trim().length > 0, code).toBe(true);
+      expect(placeholders(b[k]), code).toEqual(['name']);
+      expect(b[k], code).not.toMatch(/[–—]| - /);
+      if (code !== 'en') expect(b[k], code).not.toBe(en[k]);
+    }
+    expect(tEn(k, { name: 'Bath' })).toBe('Bath was reset and removed from your speaker list. Once you have set it up with the Bose app, it shows up again as a new speaker.');
+    expect(bundles.de[k]).toContain('zurückgesetzt');
+    expect(bundles.de[k]).not.toMatch(/\b(Sie|Ihr|Ihre|Ihren)\b/);
   });
 });
