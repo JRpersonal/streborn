@@ -121,6 +121,78 @@ test.describe('UI 2.0 key tiles', () => {
     });
   });
 
+  test.describe('a Spotify stream no account on the speaker can play', () => {
+    // Discussion #2434: the agent refuses the key before anything is stored
+    // (spotifysavegate.go). The tile says so in two short lines, without
+    // "Key 3 of Living Room was not changed" (the note sits in key 3), and
+    // the steps are its tooltip and are read out by a screen reader.
+    test.use({ fakeClock: true });
+
+    test('3b. says so in two short lines in the key, with the steps as the tooltip and for a screen reader', async ({ app, mock }) => {
+      const { page } = app;
+      const PLAYLIST = 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M';
+      const location = `/playback/container/${Buffer.from(PLAYLIST).toString('base64')}`;
+      await page.evaluate(([h, it]) => {
+        window.__strMock.state.playing[h] = 'PLAY_STATE';
+        window.__strMock.state.item[h] = it;
+      }, [LR.host, { source: 'SPOTIFY', location, name: 'Creed Popular', art: '' }]);
+      await mock.set('SpotifyNowPlaying', { value: { context: PLAYLIST, account: 'acct', canRecall: true, premiumRequired: true, product: 'free', keySaveGate: true } });
+      await mock.set('SaveSpotifyPreset', { error: 'status 422: {"code":"spotify-key-account-cannot-play","error":"The Spotify account on this speaker cannot play keys here.","reason":"free"}' });
+      await settle(page, 9_000);
+      await holdToSave(page, 3);
+      await mock.expectCalled('SaveSpotifyPreset', { pred: (c) => onHost(LR.host)(c) && c.args[2] === 3 && c.args[4] === PLAYLIST });
+      await runFor(page, 500);
+      const short = en('preset.spotifyKeyRefused');
+      const full = `${en('preset.spotifyKeyRefusedAccount')} ${en('preset.spotifyKeyRefusedHelp')}`;
+      expect(short).toBe("Stream not saved to key: Connect a Spotify Premium account to the speaker's (STR) entry.");
+      // What shows: the short words only, in the error colour.
+      await expect(line(page, 3)).toHaveClass(/is-error/);
+      await expect(line(page, 3)).toHaveAttribute('role', 'status');
+      await expect(line(page, 3)).toHaveAttribute('title', full);
+      expect(await line(page, 3).evaluate((el) => el.firstChild.nodeValue)).toBe(short);
+      await expect(line(page, 3)).not.toContainText(LR.friendlyName);
+      // What a screen reader reads: the short words and then the steps.
+      await expect(line(page, 3).locator('.u-sr-only')).toHaveText(full);
+      await expect(line(page, 3)).toHaveText(`${short} ${full}`);
+      const access = await line(page, 3).evaluate((el) => el.innerText);
+      expect(access).toContain(short);
+      // No more than two lines of the tile, whatever the length.
+      const fit = await line(page, 3).evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { h: el.getBoundingClientRect().height, lh: parseFloat(cs.lineHeight) };
+      });
+      expect(fit.h).toBeLessThanOrEqual(2 * fit.lh + 1);
+      if (process.env.STR_SHOT) await tile(page, 3).screenshot({ path: process.env.STR_SHOT });
+      await expect(page.locator('#errorModal')).toBeHidden();
+      // The key is untouched.
+      await expect(tile(page, 3)).not.toContainText('Creed Popular');
+    });
+
+    test('3c. any long key note stops after two lines, the whole text stays its tooltip', async ({ app }) => {
+      const { page } = app;
+      await settle(page, 9_000);
+      const long = 'A long note about this key. '.repeat(12).trim();
+      // Any note goes through the same line (keyReport); a note this long is
+      // put there the way a key action does it.
+      await page.evaluate(([text]) => {
+        const l = document.querySelector('#presets .preset[data-slot="2"]');
+        const p = document.createElement('p');
+        p.className = 'ui2-key-status is-warn';
+        p.setAttribute('role', 'status');
+        p.textContent = text;
+        p.title = text;
+        l.appendChild(p);
+      }, [long]);
+      const fit = await line(page, 2).last().evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { h: el.getBoundingClientRect().height, lh: parseFloat(cs.lineHeight), full: el.scrollHeight };
+      });
+      expect(fit.full).toBeGreaterThan(2 * fit.lh + 1);
+      expect(fit.h).toBeLessThanOrEqual(2 * fit.lh + 1);
+      await expect(line(page, 2).last()).toHaveAttribute('title', long);
+    });
+  });
+
   test('4. a rename from the keyboard is confirmed in the key, and the keyboard is back on its rename icon', async ({ app, mock }) => {
     const { page } = app;
     // The mock has no rename of its own: the speaker's list takes the new name

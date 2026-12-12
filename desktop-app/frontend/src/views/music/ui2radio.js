@@ -55,7 +55,7 @@ import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/sta
 // for a success (feedback.js OK_FADE_MS, discussion #1587): the key's own station
 // and logo already say it, and a done that stayed for good read as a notice
 // stuck on the key (discussion #2122). A warning or an error leaves after
-// KEY_NOTE_FADE_MS, long enough to read a four-line notice: it is the answer
+// KEY_NOTE_FADE_MS, long enough to read a key's notice: it is the answer
 // to one action, not a state of the key. A warning that stayed for good was
 // still on the key half an hour after a Spotify save (discussion #2434), next
 // to the "Blocked" badge that does describe the key and stays while it is
@@ -438,9 +438,20 @@ export function keyStatusLine(tile, box, slot) {
   }
   line.className = `ui2-key-status${st && st.kind ? ` is-${st.kind}` : ''}`;
   line.textContent = (st && st.text) || '';
-  // The line stops after four lines (ui2radio.css); the whole of a longer
-  // one is its tooltip.
-  if (st && st.text) line.title = st.text; else line.removeAttribute('title');
+  // The line stops after two lines (ui2radio.css, discussion #2434); the
+  // whole of a longer one is its tooltip, and a screen reader reads all of
+  // it. A note with a full text of its own (the steps behind a short note,
+  // keyReport's third argument) shows that as the tooltip and reads it out
+  // after the short words, from a part only a screen reader sees: a tooltip
+  // alone is hover-only.
+  const full = (st && st.text && st.full) || '';
+  if (full) {
+    const more = document.createElement('span');
+    more.className = 'u-sr-only';
+    more.textContent = ` ${full}`;
+    line.appendChild(more);
+  }
+  if (st && st.text) line.title = full || st.text; else line.removeAttribute('title');
 }
 
 // keyContentSig is what key slot of the chosen speaker (host) holds and
@@ -459,8 +470,10 @@ export function keyContentSig(host, slot, presets = state.presets, boxPresets = 
 }
 
 // keyReport is the report hook a key action takes in the preview: report(text,
-// kind) writes the answer into that key's status line (kind busy, ok, warn or
-// error; a null text clears it). The line belongs to the speaker the action
+// kind, full) writes the answer into that key's status line (kind busy, ok,
+// warn or error; a null text clears it). full, when given, is the whole of a
+// note whose text is only its short form: the tooltip and what a screen
+// reader reads after it. The line belongs to the speaker the action
 // was for, so an answer that arrives after another speaker was chosen waits
 // for that speaker's tiles. Null without the shell: every key action then
 // keeps its toasts and dialogs exactly as before.
@@ -473,8 +486,8 @@ export function keyReport(slot, box = state.currentBox) {
     const tile = [...document.querySelectorAll('#presets .preset')].find((el) => parseInt(el.dataset.slot, 10) === slot);
     if (tile) keyStatusLine(tile, state.currentBox, slot);
   };
-  return (text, kind = 'ok') => {
-    const entry = text ? { kind, text } : null;
+  return (text, kind = 'ok', full = '') => {
+    const entry = text ? (full ? { kind, text, full } : { kind, text }) : null;
     if (entry) keyStatus.set(id, entry); else keyStatus.delete(id);
     paint();
     // Only this answer leaves: a newer answer on the key has replaced the

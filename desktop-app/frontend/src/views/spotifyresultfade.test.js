@@ -53,7 +53,7 @@ describe('the save result fades', () => {
   });
 
   it('the result line stays a live region, an alert for a failure', () => {
-    const html = srcOf('resultHTML');
+    const html = srcOf('resultHTML', { file: 'views/spotifyui2.js' });
     expect(html).toContain('role="status" aria-live="polite"');
     expect(html).toContain("r.tone === 'error' ? 'role=\"alert\"'");
   });
