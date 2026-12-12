@@ -215,11 +215,28 @@ A real setup entry carries a `ChangeState(...)` clause (for example
 `ChangeState(StdOp >> SetupMode)`), and the box-log forensics keep only
 those in the agent log (#2479).
 
-What the boot-time account re-assert (`setMargeAccount`) does cost is a
-few seconds in which `/presets` reads empty: the firmware re-onboards
-with marge, drops its preset list and hardware-key registrations, and
-reads the account document again. STR's preset forensics wait that
-window out (keyed to STR's own POST) and decide on the read after it.
+What the boot-time account re-assert (`setMargeAccount`) does cost is
+the speaker's preset list: the firmware re-onboards with marge, reads
+the account document again, and drops its preset list and hardware-key
+registrations when it does. It does **not** rebuild them from the
+account document. A field test on a Portable in standby (2026-12-12)
+read the list empty 5.9 s after STR's POST went out and still empty
+16 s after it, with a single account read in between; only STR's full
+re-sync brought the six keys back, and a Portable and an ST30 showed
+the same after that day's updates. So `/presets` stays empty after the
+re-assert until STR writes the keys back.
+
+STR treats that as the expected consequence of its own re-assert (keyed
+to STR's POST, for two minutes after it): the reconcile writes every key
+back as soon as it reads the empty list and logs one INFO line, "the
+speaker dropped its keys when STR re-asserted its account; writing them
+back". The `box reports an EMPTY preset list` WARN is kept for an empty
+list no recent re-assert explains. For about 15 s after the POST's
+answer the empty list also does not make a pressed key "dead", does not
+count as keys missing at a playback hold ceiling, and the initial sync
+does not write every slot a second time behind the reconcile's pass. A
+second account read of the same boot can wipe the keys again; the
+account-read recheck (`accountresync.go`) writes them back after it.
 
 ## Reaching the agent on BCO speakers (chipset whitelist)
 
