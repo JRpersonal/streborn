@@ -94,6 +94,18 @@ test.describe('UI 2.0 Radio states', () => {
     await expect(loading).toHaveAttribute('role', 'status');
     await expect(loading).toHaveText(en('search.loadingStations'));
     await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('aria-busy', 'true');
+    // A spinner that is seen to work (discussion #1587): a 20px ring, half of
+    // it in the accent, that turns; with reduced motion it breathes in place
+    // instead, and keeps doing so (style.css cuts other animations to one run).
+    const spinner = loading.locator('.lib2-spinner');
+    const look = () => spinner.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { w: cs.width, name: cs.animationName, runs: cs.animationIterationCount, arc: cs.borderTopColor === cs.borderRightColor && cs.borderTopColor !== cs.borderBottomColor };
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    expect(await look()).toEqual({ w: '20px', name: 'spin', runs: 'infinite', arc: true });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await look()).toEqual({ w: '20px', name: 'pulse', runs: 'infinite', arc: true });
     await expect(rows(page)).toHaveCount(STATIONS.length, { timeout: 10_000 });
     await expect(page.locator('#ui2RadioPanel')).toHaveAttribute('aria-busy', 'false');
   });

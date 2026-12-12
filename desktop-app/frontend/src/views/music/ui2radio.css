@@ -780,18 +780,7 @@ html.ui2 #view-box #searchResults .lib2-loading {
   color: var(--u-muted);
   font-size: var(--u-fs-md);
 }
-html.ui2 #view-box #searchResults .lib2-spinner {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--u-border);
-  border-top-color: var(--u-accent);
-  border-radius: 50%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  html.ui2 #view-box #searchResults .lib2-spinner,
-  html.ui2 #view-recent .lib2-spinner { animation: lib2-spin 900ms linear infinite; }
-}
+/* The spinner itself is shell2.css's, shared by every view. */
 
 /* The Spotify tools' row and result lines (views/spotify.js, preview only):
    one status line per speaker row and one under the copy-login button. They

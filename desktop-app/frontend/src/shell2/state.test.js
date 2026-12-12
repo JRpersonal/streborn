@@ -18,6 +18,7 @@ import { setLocale } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import en from '../i18n/bundles/en.json';
 import { fileSource } from '../test/source.js';
+import { readFileSync } from 'node:fs';
 
 setLocale('en');
 
@@ -332,5 +333,44 @@ describe('connectBusy', () => {
   it('is not busy for an empty field with focus', () => {
     const f = field('');
     withActive(f, () => expect(connectBusy(root([form('cbTest3', f)]))).toBe(false));
+  });
+});
+
+// Discussion #1587: the loading spinner was a 16px grey ring with a quarter
+// arc, so slight that a tester could not tell it turned. One rule in
+// shell2.css now draws it for every view, half the ring in the accent, and
+// with reduced motion it breathes in place instead of turning.
+describe('the loading spinner', () => {
+  const raw = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const read = (p) => raw(p).replace(/\/\*[\s\S]*?\*\//g, '');
+  const shell = read('shell2/shell2.css');
+
+  it('is one rule for every view, with half its ring in the accent', () => {
+    expect(loadingHTML('x')).toContain('<span class="lib2-spinner" aria-hidden="true"></span>');
+    const rule = shell.match(/\nhtml\.ui2 \.lib2-spinner \{([^}]*)\}/);
+    expect(rule).toBeTruthy();
+    expect(rule[1]).toMatch(/width: 20px;\s*height: 20px;/);
+    expect(rule[1]).toMatch(/border: 3px solid color-mix\(in srgb, var\(--u-accent\) 22%, transparent\);/);
+    expect(rule[1]).toContain('border-top-color: var(--u-accent);');
+    expect(rule[1]).toContain('border-right-color: var(--u-accent);');
+    // No view keeps a fainter copy of its own.
+    for (const p of ['shell2/library.css', 'shell2/recent.css', 'views/music/ui2radio.css']) {
+      expect(read(p), p).not.toMatch(/\.lib2-spinner/);
+    }
+  });
+
+  it('turns only with motion welcome, and breathes in place without it', () => {
+    expect(shell).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*html\.ui2 \.lib2-spinner \{ animation: spin 0\.8s linear infinite; \}/);
+    // !important, or style.css's global reduced-motion rule stops it dead.
+    expect(shell).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*html\.ui2 \.lib2-spinner \{ animation: pulse [^;]*infinite !important; \}/);
+    const style = raw('style.css');
+    expect(style).toMatch(/@keyframes spin \{/);
+    expect(style).toMatch(/@keyframes pulse \{[^}]*opacity/);
+  });
+
+  it('gives the setup checklist spinner the same half ring and calm fallback', () => {
+    const style = raw('style.css');
+    expect(style).toMatch(/\.chk-ico\.chk-spin::before \{[^}]*border-top-color: var\(--brand, #58a\); border-right-color: var\(--brand, #58a\);/);
+    expect(style).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.chk-ico\.chk-spin::before \{ animation: pulse [^;]*infinite !important; \}/);
   });
 });
