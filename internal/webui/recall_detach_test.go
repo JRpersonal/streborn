@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/JRpersonal/streborn/internal/presets"
 	"github.com/JRpersonal/streborn/internal/upnp"
@@ -20,6 +21,7 @@ import (
 type soapRecorder struct {
 	mu      sync.Mutex
 	actions []string
+	first   time.Time // when the first action arrived
 }
 
 func (rec *soapRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -29,9 +31,19 @@ func (rec *soapRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		action = strings.Trim(action[i+1:], `"`)
 	}
 	rec.mu.Lock()
+	if len(rec.actions) == 0 {
+		rec.first = time.Now()
+	}
 	rec.actions = append(rec.actions, action)
 	rec.mu.Unlock()
 	w.WriteHeader(http.StatusOK)
+}
+
+// firstAt is when the speaker received its first action, zero when none.
+func (rec *soapRecorder) firstAt() time.Time {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return rec.first
 }
 
 func (rec *soapRecorder) count() int {

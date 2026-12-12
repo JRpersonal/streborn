@@ -41,6 +41,13 @@ type resumeTiming struct {
 	// caught the speaker between two items (a source, no play state), before
 	// it judges the resume (#2253).
 	handoverGrace time.Duration
+	// netWaitCap and netWaitStep are how long the power-on resume and the
+	// reconnect recovery wait at most for the network after a cold start
+	// (resumenet.go), and how often they look again meanwhile. A speaker
+	// back from a power cut has its Wi-Fi and DHCP lease within about a
+	// minute.
+	netWaitCap  time.Duration
+	netWaitStep time.Duration
 }
 
 // productionResumeTiming holds the real values; the tests shrink copies of it.
@@ -50,6 +57,8 @@ var productionResumeTiming = resumeTiming{
 	settleWindow:         6 * time.Second,
 	settleStep:           750 * time.Millisecond,
 	handoverGrace:        4500 * time.Millisecond,
+	netWaitCap:           90 * time.Second,
+	netWaitStep:          2 * time.Second,
 }
 
 // resumeTimes is the resume clock: the production values unless a test
@@ -222,6 +231,16 @@ func (s *Server) ResumeLastPlay() {
 			return
 		}
 
+		// After a power cut the wake comes seconds after boot, before the
+		// Wi-Fi and DNS are up, and a push then only earns a decoder error
+		// (resumenet.go). Wait for the network first; a wait long enough to
+		// let the listener act re-asks the guards that could have changed.
+		if waited, _ := s.waitResumeNetwork("wake resume", boxURL); waited > 0 {
+			if s.resumeOvertakenWhileWaiting("wake resume", time.Now().Add(-waited)) {
+				return
+			}
+		}
+
 		// Genuine power-on: an explicit "play it again", so drop the recent
 		// user-stop (the power-off emitted STOP_STATE) that would otherwise
 		// suppress this resume and the auto-re-push.
@@ -373,6 +392,14 @@ func (s *Server) RecoverAfterReconnect() {
 		// we decide (the box can flip through transient states right after a
 		// reconnect/wake).
 		time.Sleep(2 * time.Second)
+		// The reconnect after a power cut lands before the network is up
+		// (resumenet.go); a push then fails with a decoder error. Wait for it,
+		// then let the guards below look at the speaker as it is now.
+		if waited, _ := s.waitResumeNetwork("reconnect recovery", boxURL); waited > 0 {
+			if s.resumeOvertakenWhileWaiting("reconnect recovery", time.Now().Add(-waited)) {
+				return
+			}
+		}
 		if s.boxInZone() {
 			s.logger.Info("reconnect recovery: box in a zone / stereo pair, standing down (self-wake guard)")
 			return

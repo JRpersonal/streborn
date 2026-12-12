@@ -22,6 +22,10 @@ func TestMain(m *testing.M) {
 	// No save reads a station homepage from a test: the homepage icon lookup
 	// answers "none" unless a test sets its own.
 	homepageIconLookup = func(context.Context, string) string { return "" }
+	// No resume waits for the test machine's network or resolves a station
+	// host: the readiness probe answers "ready". The network wait tests set
+	// their own Server.resumeNetProbeFn.
+	defaultResumeNetProbe = func(context.Context, string) (bool, string) { return true, "" }
 	// No test sees the test machine's own disks as a music stick: a CI runner
 	// has a /sys/block/sda. The USB music tests point these at a fake tree.
 	noSticks, err := os.MkdirTemp("", "str-nosticks-")
