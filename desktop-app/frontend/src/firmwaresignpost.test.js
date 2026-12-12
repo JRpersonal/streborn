@@ -53,8 +53,10 @@ describe('the firmware route is rendered where a stock speaker can reach it', ()
     // 1 definition + 3 install screens + the stick wait + the stick's
     // firmware gate in doSetup (stickfwgate.js), which shows the guide instead of
     // preparing the stick for a speaker whose firmware is too old (with the
-    // option that keeps the stick section open for the note under its button)
-    expect(all.match(/wireOutdatedFirmwareLinks\(\)/g) || []).toHaveLength(4);
+    // option that keeps the stick section open for the note under its button),
+    // and the network-install card's own firmware gate (hero.js,
+    // installfwgate.js), which shows the guide before any install starts
+    expect(all.match(/wireOutdatedFirmwareLinks\(\)/g) || []).toHaveLength(5);
     expect(all).toContain('export function wireOutdatedFirmwareLinks(opts)');
     expect(all).toContain('wireOutdatedFirmwareLinks({ keepStickOpen: true });');
   });
