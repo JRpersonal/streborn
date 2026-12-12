@@ -2,7 +2,7 @@
 // long-press and drag handling.
 
 import { DeletePreset, GetPresets, RenamePreset } from '../../api.js';
-import { keyFailedVerdict, keyHolds } from '../../shell2/feedback.js';
+import { keyFailedNote, keyHolds, keyTileError } from '../../shell2/feedback.js';
 import { t } from '../../i18n/index.js';
 import { logoImgTag, monogramDataUri, spotifyCoverImgTag } from '../../logos.js';
 import { isNativeServicePreset, nativeServiceActive, nativeServiceBadge } from '../../nativeservice.js';
@@ -565,7 +565,9 @@ export async function clearPresetKey(slot, report = null, mark = null) {
     if (!report) { loadPresets(); return; }
   } catch (err) {
     if (!report) { showError(err); return; }
-    report(t('ui2.feedback.keyClearFailed', { n, speaker, reason: friendlyErrorText(String((err && err.message) || err)) }), 'error');
+    const reason = friendlyErrorText(String((err && err.message) || err));
+    const note = keyTileError('ui2.feedback.keyClearFailedShort', t('ui2.feedback.keyClearFailed', { n, speaker, reason }), reason);
+    report(note.text, 'error', note.full);
     restoreKeyFocus(mark);
     return;
   }
@@ -592,7 +594,8 @@ export async function renameOutcome(slot, name, err, report = null, box = state.
   }
   const speaker = speakerUnitName(box);
   if (err) {
-    report(keyFailedVerdict(n, speaker, friendlyErrorText(String((err && err.message) || err))).text, 'error');
+    const note = keyFailedNote(n, speaker, friendlyErrorText(String((err && err.message) || err)));
+    report(note.text, 'error', note.full);
     return;
   }
   await loadPresets();

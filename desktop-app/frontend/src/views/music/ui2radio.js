@@ -473,7 +473,9 @@ export function keyContentSig(host, slot, presets = state.presets, boxPresets = 
 // kind, full) writes the answer into that key's status line (kind busy, ok,
 // warn or error; a null text clears it). full, when given, is the whole of a
 // note whose text is only its short form: the tooltip and what a screen
-// reader reads after it. The line belongs to the speaker the action
+// reader reads after it. A fourth argument (whole) is for report hooks of
+// lines that are no tile (the key editor's): the note said in full there; a
+// tile has its tooltip instead. The line belongs to the speaker the action
 // was for, so an answer that arrives after another speaker was chosen waits
 // for that speaker's tiles. Null without the shell: every key action then
 // keeps its toasts and dialogs exactly as before.

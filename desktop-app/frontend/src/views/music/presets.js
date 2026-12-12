@@ -19,6 +19,7 @@ import { presetCopyConflict } from '../../copyreport.js';
 import { chosenSlots, classicKeyCopyResult, summarizeKeyCopy } from '../../keycopyreport.js';
 import { boxMaxSlot, boxPresetRows, copyRowsNote, keyLabel, keyNum } from '../../presetrows.js';
 import { t } from '../../i18n/index.js';
+import { keyTileError } from '../../shell2/feedback.js';
 import { extractHost, stationLogoChain } from '../../logos.js';
 import { isNativeServicePreset, nativeServiceLabel } from '../../nativeservice.js';
 import { state } from '../../state.js';
@@ -377,7 +378,12 @@ export async function recallBoxPreset(slot, report = null) {
     if (report) report(null);
   } catch (err) {
     const raw = String((err && err.message) || err);
-    if (report) report(t('ui2.feedback.keyNotStarted', { n, speaker, reason: friendlyErrorText(raw) }), 'error');
+    if (report) {
+      // The reason first on the tile, key and speaker in its full text.
+      const reason = friendlyErrorText(raw);
+      const note = keyTileError('ui2.feedback.keyNotStartedShort', t('ui2.feedback.keyNotStarted', { n, speaker, reason }), reason);
+      report(note.text, 'error', note.full);
+    }
     else showError(t('preset.boxRecallFailed', { err: raw }));
   }
 }

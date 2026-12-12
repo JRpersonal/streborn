@@ -108,3 +108,20 @@ export function keyVerdict(n, speaker, confirmed) {
 export function keyFailedVerdict(n, speaker, reason, kind = 'error') {
   return { kind, text: t('ui2.radio.saveFailed', { n, speaker, error: reason || t('modal.unknownError') }) };
 }
+
+// keyFailedNote is keyFailedVerdict as a key tile says it: the reason first
+// ("Not changed: The speaker is busy."), since the note already sits in that
+// key and a tile shows only two lines of it (discussion #2434). full is the
+// whole sentence with the key and the speaker, for the tile's tooltip and its
+// screen reader, and for any line that is no tile.
+export function keyFailedNote(n, speaker, reason, kind = 'error') {
+  const error = reason || t('modal.unknownError');
+  return { kind, text: t('ui2.radio.notChanged', { error }), full: t('ui2.radio.saveFailed', { n, speaker, error }) };
+}
+
+// keyTileError is any other failed key action the same way: shortKey with the
+// reason for the tile, full the sentence that names key and speaker. Without
+// a reason there is nothing to put first, and the whole sentence shows.
+export function keyTileError(shortKey, full, reason) {
+  return reason ? { text: t(shortKey, { reason }), full } : { text: full, full: '' };
+}

@@ -88,7 +88,9 @@ describe('rename', () => {
     await tiles.renameOutcome(2, 'Morning', 'status 500: busy', report);
     expect(ui.showError).not.toHaveBeenCalled();
     expect(report.mock.calls[0][1]).toBe('error');
-    expect(report.mock.calls[0][0]).toMatch(/^Key 2 of Kitchen was not changed: /);
+    // The reason first on the tile; key and speaker in its full text (#2434).
+    expect(report.mock.calls[0][0]).toMatch(/^Not changed: /);
+    expect(report.mock.calls[0][2]).toMatch(/^Key 2 of Kitchen was not changed: /);
   });
 });
 
@@ -124,7 +126,7 @@ describe('clear', () => {
     const report = vi.fn();
     await tiles.clearPresetKey(2, report);
     expect(ui.showError).not.toHaveBeenCalled();
-    expect(report).toHaveBeenCalledWith(expect.stringMatching(/^Key 2 of Kitchen was not cleared\. /), 'error');
+    expect(report).toHaveBeenCalledWith(expect.stringMatching(/^Not cleared: /), 'error', expect.stringMatching(/^Key 2 of Kitchen was not cleared\. /));
   });
 });
 

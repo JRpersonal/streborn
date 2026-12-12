@@ -63,6 +63,13 @@ test.describe('UI 2.0 key tiles', () => {
       await mock.expectCalled('RecallBoxPreset', { pred: (c) => onHost(LR.host)(c) && c.args[2] === 6 });
       await expect(line(page, 6)).toContainText(`Key 6 did not start on ${LR.friendlyName}.`);
       await expect(line(page, 6)).toHaveClass(/is-error/);
+      // The reason shows first in the tile (discussion #2434); the sentence
+      // with key and speaker is the tooltip and is read out by a screen reader.
+      const shown = await line(page, 6).evaluate((el) => el.firstChild.nodeValue);
+      expect(shown).toMatch(/^Did not start: \S/);
+      expect(shown).not.toContain(LR.friendlyName);
+      await expect(line(page, 6)).toHaveAttribute('title', new RegExp(`^Key 6 did not start on ${LR.friendlyName}\\. `));
+      await expect(line(page, 6).locator('.u-sr-only')).toContainText(`Key 6 did not start on ${LR.friendlyName}.`);
       await expect(page.locator('#errorModal')).toBeHidden();
       await expect.poll(() => page.evaluate(() => {
         const a = document.activeElement;
@@ -190,6 +197,28 @@ test.describe('UI 2.0 key tiles', () => {
       expect(fit.full).toBeGreaterThan(2 * fit.lh + 1);
       expect(fit.h).toBeLessThanOrEqual(2 * fit.lh + 1);
       await expect(line(page, 2).last()).toHaveAttribute('title', long);
+    });
+  });
+
+  test.describe('a save the speaker refuses', () => {
+    test.use({ fakeClock: true, scenario: { bindings: { SetPreset: { error: 'status 500: speaker busy' } } } });
+
+    test('3d. shows the reason first in the key, the key and speaker in the tooltip and for a screen reader', async ({ app }) => {
+      const { page } = app;
+      await settle(page, 9_000);
+      await holdToSave(page, 4);
+      await runFor(page, 500);
+      await expect(line(page, 4)).toHaveClass(/is-error/);
+      const shown = await line(page, 4).evaluate((el) => el.firstChild.nodeValue);
+      expect(shown).toMatch(/^Not changed: \S/);
+      expect(shown).not.toContain(LR.friendlyName);
+      const full = await line(page, 4).getAttribute('title');
+      expect(full).toMatch(new RegExp(`^Key 4 of ${LR.friendlyName} was not changed: \\S`));
+      await expect(line(page, 4).locator('.u-sr-only')).toHaveText(full);
+      const fit = await line(page, 4).evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) }));
+      expect(fit.h).toBeLessThanOrEqual(2 * fit.lh + 1);
+      if (process.env.STR_SHOT) await tile(page, 4).screenshot({ path: process.env.STR_SHOT });
+      await expect(page.locator('#errorModal')).toBeHidden();
     });
   });
 

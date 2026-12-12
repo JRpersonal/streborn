@@ -58,7 +58,8 @@ describe('recalling a speaker\'s own key', () => {
     await presets.recallBoxPreset(5, report);
     expect(ui.showError).not.toHaveBeenCalled();
     expect(report).toHaveBeenNthCalledWith(1, 'Starting key 5 on Kitchen...', 'busy');
-    expect(report).toHaveBeenLastCalledWith(expect.stringMatching(/^Key 5 did not start on Kitchen\. /), 'error');
+    // The reason first on the tile; key and speaker in its full text (#2434).
+    expect(report).toHaveBeenLastCalledWith(expect.stringMatching(/^Did not start: /), 'error', expect.stringMatching(/^Key 5 did not start on Kitchen\. /));
   });
 
   it('with a report: a recall the speaker took clears the line', async () => {
