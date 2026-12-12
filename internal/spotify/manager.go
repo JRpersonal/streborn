@@ -358,6 +358,11 @@ type Manager struct {
 	// device. A recall that loses its session that way while it is still
 	// starting plays nothing (recallReclaim).
 	lastTransferAwayAt time.Time
+	// lastTransferNamed: that transfer line named the device the session went
+	// to ("<unknown>" when the device is not in the account's cluster).
+	lastTransferNamed bool
+	// busy is the busy-account check's memory (busyaccount.go).
+	busy busyState
 	// desyncAt collects recent Connect-desync markers from the engine's
 	// stderr (put-state failures, dealer receive failures); lastDesyncHeal
 	// rate-limits the self-heal restart. See noteDesyncSignature.

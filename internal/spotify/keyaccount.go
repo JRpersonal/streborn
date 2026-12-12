@@ -96,6 +96,9 @@ type keyAccountChoice struct {
 	// reason is why the key's account was passed over ("refused", "free",
 	// "open"), "" in the keyAcctOwn case.
 	reason string
+	// busy is the account that was playing on another device when the key
+	// played with another one instead (busyaccount.go), "" otherwise.
+	busy string
 }
 
 // fallback reports whether the key plays with an account other than its own
@@ -299,7 +302,8 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 	m.mu.Unlock()
 	sort.Strings(refused)
 	sort.Strings(plans)
-	return map[string]any{
+	out := m.busySnapshot()
+	for k, v := range map[string]any{
 		"keyAccountChoiceAt":      fmtTime(at),
 		"keyAccountChoiceCase":    last.kase,
 		"keyAccountChoiceKey":     anonymise.MaskAccount(last.key),
@@ -307,5 +311,8 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 		"keyAccountChoiceReason":  last.reason,
 		"refusedAccounts":         strings.Join(refused, ","),
 		"accountPlans":            strings.Join(plans, ","),
+	} {
+		out[k] = v
 	}
+	return out
 }

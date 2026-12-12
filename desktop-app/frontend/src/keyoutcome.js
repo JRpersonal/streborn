@@ -18,6 +18,12 @@
 //   spotify-refused                 Spotify refuses the account on (STR): the
 //                                   same words as the refusal notice
 //                                   (spotifyrefused.js)
+//   account-busy-played-other       the key's account was playing on another
+//                                   device, so the key played with another
+//                                   household account (playsAs="Sam")
+//   account-busy-continued-other    the key's account started playing on
+//                                   another device, so the speaker went on
+//                                   with another household account
 //
 // A code this app does not know is shown as nothing. A note is shown once,
 // close to the keys, until it is dismissed: once it has been on screen and
@@ -43,10 +49,18 @@ const CODES = Object.freeze({
   // services. ctx.speaker names the speaker's entry in the Spotify app
   // (#2464).
   'spotify-refused': (n, t, ctx) => refusalText({ name: '', free: false, speaker: (ctx && ctx.speaker) || '' }, t),
+  // Named only when both names are known; one name alone reads oddly.
+  'account-busy-played-other': (n, t) => (n.account && n.playsAs
+    ? t('keyNote.accountBusyNamed', { account: n.account, playsAs: n.playsAs })
+    : t('keyNote.accountBusy')),
+  'account-busy-continued-other': (n, t) => (n.account && n.playsAs
+    ? t('keyNote.accountBusyContinuedNamed', { account: n.account, playsAs: n.playsAs })
+    : t('keyNote.accountBusyContinued')),
 });
 
 // PRESS_FAILED are the codes that say a press did not play at all. The
-// fourth, account-refused-played-current, played (with another account).
+// others (account-refused-played-current, the two busy codes) played, with
+// another account.
 const PRESS_FAILED = new Set(['no-login', 'not-reachable', 'spotify-refused']);
 
 const known = (code) => Object.prototype.hasOwnProperty.call(CODES, code);
@@ -80,7 +94,11 @@ export function keyNotesFromStatus(xml) {
     const ageSec = parseInt(attr(tag, 'ageSec'), 10);
     if (!(slot >= 1 && slot <= 12) || !known(code) || !id) continue;
     if (!(ageSec >= 0 && ageSec <= KEY_NOTE_MAX_AGE_SEC)) continue;
-    out.push({ slot, code, id, ageSec, account: decodeAttr(attr(tag, 'account')).trim() });
+    out.push({
+      slot, code, id, ageSec,
+      account: decodeAttr(attr(tag, 'account')).trim(),
+      playsAs: decodeAttr(attr(tag, 'playsAs')).trim(),
+    });
   }
   return out.sort((a, b) => a.slot - b.slot);
 }

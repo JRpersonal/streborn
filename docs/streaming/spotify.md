@@ -996,6 +996,8 @@ such outcome per slot, only for outcomes it is certain of:
 | `not-reachable` | a login is there, no session came up in time, also not on the second try (`ErrSpotifyNotReachable`) |
 | `account-refused-played-current` | Spotify refused the key account's login, the previous login went back and the key played with it (`switchrefused.go`, `KeyAccountRefusedSince`), with the account's display name or none, never its id |
 | `spotify-refused` | the audio key was refused (PlayPlay); the apps reuse the refusal notice's first line |
+| `account-busy-played-other` | the key's account was playing on another device, so the key played with another household account (`busyaccount.go`); `account` and `playsAs` carry both display names |
+| `account-busy-continued-other` | the key's account started playing on another device while the speaker played the key, and the speaker went on with another household account; the note goes to the lowest key holding that context |
 
 Nothing is recorded when a newer press or play took over first. The next
 press of the slot clears its outcome. `/api/status` carries the outcomes of
@@ -1518,6 +1520,98 @@ Each recall that passes over a key's account writes one INFO line
 open). The `spotify_auth` debug section carries the last such choice
 (`keyAccountChoice*`) and what the speaker knows against each account
 (`refusedAccounts`, `accountPlans`), masked.
+
+### A key whose account is listening elsewhere (`busyaccount.go`)
+
+Spotify streams an account on ONE device at a time. A key saved under person
+A's account, pressed at home, took A's session over and stopped A's phone; and
+when A started Spotify on the phone, Spotify took the session off the speaker
+and the music at home stopped. Both directions now leave A alone where another
+household account can play instead.
+
+**Forward (a key press, from the speaker, the app or the phone page).** In
+`PlayAccount`, after `chooseKeyAccount` and before any account switch,
+`avoidBusyKeyAccount` asks whether the account the key is about to play with
+is PLAYING on another device. Paused is not busy. If it plays, the key's list
+allows it and another household account is free, the key plays with that one:
+the logged-in account first (no switch, no restart), otherwise the first stored
+account in name order that is known to work (keyaccount.go's rule: not
+refused, a plan known and not free) and is itself confirmed not playing
+anywhere. Otherwise nothing changes. One INFO line per decision, accounts
+masked, the playing device by type only (`smartphone`), never by name.
+
+**Reverse (the session moves away).** The engine logs `playback was
+transferred to <device>` when another device of the same account takes the
+session. When the speaker was playing a key STR started (not a context picked
+in the Spotify app), the device that took it is a person's device
+(smartphone, computer, tablet, car, watch) and plays now, the speaker switches
+to another free household account and starts the same list on the same song at
+about the place the room had reached (`/player/play` with `skip_to_uri` and
+`position`). A move to another speaker or a TV is somebody moving the music
+and is left alone; so is a context only the account can play, and a second
+hop (the account it went on with being taken too). It never touches the busy
+account's session. The box, which STR stopped on the transfer's stop event, is
+pointed back at the stream.
+
+**`recallReclaim` no longer steals.** A recall that loses its session while it
+is still starting used to be repeated once, unconditionally. It now asks first:
+a device that PLAYS the account is its owner listening, and the recall leaves
+it alone (and goes on with another account as above, or stays stopped). Only a
+session that went astray (nothing plays, the 2026-10-16 case of another
+speaker letting go) is taken back. When nobody can be asked, a device the
+engine named is taken to be a person's; `<unknown>` is reclaimed as before.
+
+**How "playing elsewhere" is found out, and what it costs.**
+
+| Account | Source | Cost |
+|---|---|---|
+| the one the engine is logged in as | the engine's Connect cluster, `GET /connect/devices` (fork since 2026-10-24) | a local call, no Web API, no rate limit |
+| another stored account | `GET /v1/me/player` with a token the engine mints from that account's stored login, `POST /token/account` (fork, feature `token_for_account`) | one Login5 + one Web API call (a TLS handshake on the speaker), only when the key's account is busy or a stored account is a candidate |
+
+The minted token comes from a Login5 of its own (`login5.Login5.Fork`) with
+the engine's device id and client token: no access point connection for that
+account, no Connect device registered under it, nothing persisted, so that
+person's phone sees nothing. Option (b), switching the engine to the key's
+account and reading the cluster before the transfer, was not taken: it costs
+an engine restart (3 s or more) on every cross-account press and a second one
+when the account turns out busy, and a restart into the busy account already
+registers a device under it.
+
+A key press reads the cluster only (no Web API fallback for the logged-in
+account): the usual press must not wait for a TLS handshake that changes
+nothing. Every candidate check is bounded (`busyCheckBudget`, 8 s for the
+whole decision); the reverse path may use the Web API with the engine's own
+token when the cluster is missing. A 429 starts the same quiet window the plan
+read honours.
+
+**What a key's list allows.** Albums, artists, tracks, shows and episodes play
+for anyone. A playlist only when Spotify's public oEmbed knows it (a private
+playlist of A may not play under B; positive answers are remembered for the
+agent's run). Liked Songs and any collection URI never.
+
+**Degrades to today's behaviour** whenever something cannot be confirmed: an
+engine without `token_for_account` (it cannot clear a stored account, so the
+key switches to its own account as before), an engine without a cluster yet,
+the Web API rate-limiting, no free household account.
+
+**Switch.** On by default. `POST /api/debug/spotify-busy-check
+{"enabled": false}` (LAN only) writes `sp-accounts/busy-account-check-off` and
+turns both directions off on that speaker; `GET` reads it. The `spotify_auth`
+debug section carries `busyCheckEnabled`, the last decision and its reason,
+and the last forward and reverse choices (masked).
+
+**Notice.** The apps show the key note `account-busy-played-other` ("Played
+with Sam because Alex is listening elsewhere.") or
+`account-busy-continued-other` ("Alex started listening elsewhere, so this
+speaker went on with Sam."), with display names from the names store, never
+ids; the unnamed wording when either name is unknown.
+
+**Field test still open**: two Premium accounts on the speaker (both tapped in
+once, plans read); (1) A plays on a phone, press a key of A with a public
+playlist: the phone keeps playing, the speaker plays with B, the note names
+both; (2) the speaker plays A's key, A starts something on the phone: the
+speaker goes on with B on the same song; (3) as (1) with A paused on the phone:
+the key plays with A.
 
 ## Before shipping (mandatory gates)
 

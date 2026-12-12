@@ -691,9 +691,9 @@ func (m *Manager) noteLibrespotLine(line string) {
 		m.mu.Unlock()
 	}
 	if strings.Contains(lc, "playback was transferred to") {
-		m.mu.Lock()
-		m.lastTransferAwayAt = time.Now()
-		m.mu.Unlock()
+		// Stamps the transfer and, when the speaker was playing a key, starts
+		// the decision whether it goes on with another account (busyaccount.go).
+		m.noteTransferAway(line)
 	}
 	// The engine could not work out what to play after the current context ran
 	// out. It stops afterwards, and that stop must not be read as the listener

@@ -300,6 +300,14 @@ type Server struct {
 	// refused at or after t, after which the key played with the speaker's
 	// current account, with the key account's display name (keyoutcome.go).
 	spotifyKeyAccountRefusedSince func(t time.Time) (name string, ok bool)
+	// spotifyKeyAccountBusySince reports a key press at or after t that played
+	// with another household account because the key's account was playing
+	// elsewhere, with both display names (keyoutcome.go).
+	spotifyKeyAccountBusySince func(t time.Time) (busyName, playsName string, ok bool)
+	// spotifyBusyCheckEnabled / spotifySetBusyCheck read and switch the
+	// busy-account check (/api/debug/spotify-busy-check). nil without Spotify.
+	spotifyBusyCheckEnabled func() bool
+	spotifySetBusyCheck     func(on bool) error
 	// peerSeedFn accepts speakers pushed from the desktop app (see WithPeerSeed).
 	peerSeedFn func([]PeerSeed)
 	// peerForgetFn removes one sticky-picker entry (see WithPeerForget).
@@ -2368,6 +2376,7 @@ func (s *Server) Run(ctx context.Context) error {
 	// Station artwork over plain HTTP: the speaker cannot fetch https itself.
 	mux.HandleFunc(artProxyPath, s.handleArt)
 	mux.HandleFunc("/api/debug/probe", s.handleDebugProbe)
+	mux.HandleFunc("/api/debug/spotify-busy-check", s.handleSpotifyBusyCheck)
 
 	// Stream proxy: stable URLs for radio streams with token expiry.
 	// See internal/streamproxy for details.

@@ -19,9 +19,15 @@ package webui
 //	spotify-refused                 Spotify refuses the account on (STR) (the
 //	                                audio key refusal, the same notice the apps
 //	                                show for accountRefused)
+//	account-busy-played-other       the key's account was playing on another
+//	                                device, so the key played with another
+//	                                household account (spotify busyaccount.go)
+//	account-busy-continued-other    the key's account started playing on
+//	                                another device, so the speaker went on
+//	                                with another household account
 //
-// For the account case it keeps what the account is CALLED (the speaker's
-// remembered display name), or nothing when that is unknown; an account id
+// For the account cases it keeps what the accounts are CALLED (the speaker's
+// remembered display names), or nothing when that is unknown; an account id
 // never gets here. The next press of the slot clears its outcome, so a note
 // is always about the press that came last.
 //
@@ -49,7 +55,18 @@ const (
 	KeyOutcomeNotReachable                = "not-reachable"
 	KeyOutcomeAccountRefusedPlayedCurrent = "account-refused-played-current"
 	KeyOutcomeSpotifyRefused              = "spotify-refused"
+	KeyOutcomeAccountBusyPlayedOther      = "account-busy-played-other"
+	KeyOutcomeAccountBusyContinued        = "account-busy-continued-other"
 )
+
+// keyOutcomeNamesAccounts reports whether code carries account names.
+func keyOutcomeNamesAccounts(code string) bool {
+	switch code {
+	case KeyOutcomeAccountRefusedPlayedCurrent, KeyOutcomeAccountBusyPlayedOther, KeyOutcomeAccountBusyContinued:
+		return true
+	}
+	return false
+}
 
 // keyOutcomeFresh is how long an outcome rides on /api/status: the apps show
 // it for a press of the last two minutes, and only once.
@@ -61,8 +78,12 @@ type KeyOutcome struct {
 	Code string    `json:"code"`
 	At   time.Time `json:"at"`
 	// Account is the display name of the key's account for
-	// account-refused-played-current, "" when the speaker does not know it.
+	// account-refused-played-current and the busy codes, "" when the speaker
+	// does not know it.
 	Account string `json:"account,omitempty"`
+	// PlaysAs is the display name of the account the key played with instead,
+	// for the busy codes; "" when unknown.
+	PlaysAs string `json:"playsAs,omitempty"`
 }
 
 // keyOutcomes is the per-slot book. Zero value ready to use; its lock is a
@@ -77,13 +98,20 @@ var keyOutcomeClock = time.Now
 
 // noteKeyOutcome records code as the outcome of slot's latest press.
 func (s *Server) noteKeyOutcome(slot int, code, account string) {
+	s.noteKeyOutcomeNames(slot, code, account, "")
+}
+
+// noteKeyOutcomeNames is noteKeyOutcome with the name of the account the key
+// played with instead (the busy codes).
+func (s *Server) noteKeyOutcomeNames(slot int, code, account, playsAs string) {
 	if slot < 1 || code == "" {
 		return
 	}
-	if code != KeyOutcomeAccountRefusedPlayedCurrent {
-		account = ""
+	if !keyOutcomeNamesAccounts(code) {
+		account, playsAs = "", ""
 	}
-	o := KeyOutcome{Slot: slot, Code: code, At: keyOutcomeClock(), Account: cleanKeyOutcomeName(account)}
+	o := KeyOutcome{Slot: slot, Code: code, At: keyOutcomeClock(), Account: cleanKeyOutcomeName(account),
+		PlaysAs: cleanKeyOutcomeName(playsAs)}
 	b := &s.keyOutcomes
 	b.mu.Lock()
 	if b.bySlot == nil {
@@ -124,11 +152,16 @@ func cleanKeyOutcomeName(v string) string {
 func (s *Server) NoteSpotifyKeyOutcome(slot int, playErr error, since time.Time) {
 	switch {
 	case playErr == nil:
-		if s.spotifyKeyAccountRefusedSince == nil {
-			return
+		if s.spotifyKeyAccountRefusedSince != nil {
+			if name, ok := s.spotifyKeyAccountRefusedSince(since); ok {
+				s.noteKeyOutcome(slot, KeyOutcomeAccountRefusedPlayedCurrent, name)
+				return
+			}
 		}
-		if name, ok := s.spotifyKeyAccountRefusedSince(since); ok {
-			s.noteKeyOutcome(slot, KeyOutcomeAccountRefusedPlayedCurrent, name)
+		if s.spotifyKeyAccountBusySince != nil {
+			if busy, plays, ok := s.spotifyKeyAccountBusySince(since); ok {
+				s.noteKeyOutcomeNames(slot, KeyOutcomeAccountBusyPlayedOther, busy, plays)
+			}
 		}
 	case isSpotifyNotReachable(playErr):
 		s.noteKeyOutcome(slot, KeyOutcomeNotReachable, "")
@@ -137,6 +170,40 @@ func (s *Server) NoteSpotifyKeyOutcome(slot int, playErr error, since time.Time)
 	case isSpotifyKeyDenied(playErr):
 		s.noteKeyOutcome(slot, KeyOutcomeSpotifyRefused, "")
 	}
+}
+
+// NoteSpotifyBusyContinued records that the speaker went on playing the key
+// holding uri with another household account, because the key's account
+// started playing on another device (spotify busyaccount.go). The note goes
+// to the key holding that context; a context no key holds gets none (only the
+// log says it). busyName and playsName are display names, "" when unknown.
+func (s *Server) NoteSpotifyBusyContinued(uri, busyName, playsName string) {
+	slot := s.spotifySlotFor(uri)
+	if slot < 1 {
+		if s.logger != nil {
+			s.logger.Info("preset press outcome: the speaker went on with another Spotify account, but no key holds the context; no note")
+		}
+		return
+	}
+	s.noteKeyOutcomeNames(slot, KeyOutcomeAccountBusyContinued, busyName, playsName)
+}
+
+// spotifySlotFor is the lowest slot of a Spotify key holding uri, 0 for none.
+func (s *Server) spotifySlotFor(uri string) int {
+	want := normalizeSpotifyURI(uri)
+	if want == "" || s.presets == nil {
+		return 0
+	}
+	best := 0
+	for _, p := range s.presets.All() {
+		if p.Type != "spotify" || normalizeSpotifyURI(p.URI) != want {
+			continue
+		}
+		if best == 0 || p.Slot < best {
+			best = p.Slot
+		}
+	}
+	return best
 }
 
 // NoteSpotifyKeyNoLogin records that a hardware press of a Spotify key found
@@ -167,11 +234,13 @@ func (s *Server) KeyOutcomesSnapshot() any {
 		Code  string    `json:"code"`
 		At    time.Time `json:"at"`
 		Named bool      `json:"named,omitempty"`
+		// PlaysAsNamed: the busy codes knew the other account's name.
+		PlaysAsNamed bool `json:"playsAsNamed,omitempty"`
 	}
 	all := s.KeyOutcomes()
 	out := make([]row, len(all))
 	for i, o := range all {
-		out[i] = row{Slot: o.Slot, Code: o.Code, At: o.At, Named: o.Account != ""}
+		out[i] = row{Slot: o.Slot, Code: o.Code, At: o.At, Named: o.Account != "", PlaysAsNamed: o.PlaysAs != ""}
 	}
 	return map[string]any{"last": out}
 }
@@ -190,7 +259,7 @@ func (s *Server) freshKeyOutcomes(now time.Time) []KeyOutcome {
 }
 
 // withKeyNotes puts the fresh outcomes into a now_playing body as
-// <strKeyNote slot="12" code="..." id="..." ageSec="14" account="..."/>,
+// <strKeyNote slot="12" code="..." id="..." ageSec="14" account="..." playsAs="..."/>,
 // just before </nowPlaying>. id (the outcome's time in unix milliseconds) is
 // what the apps remember a note by so it is shown once; ageSec is computed
 // here, so a speaker clock that is off does not age a note on the phone. A
@@ -220,6 +289,11 @@ func (s *Server) withKeyNotes(body []byte) []byte {
 		if o.Account != "" {
 			b.WriteString(` account="`)
 			writeXMLAttr(&b, o.Account)
+			b.WriteString(`"`)
+		}
+		if o.PlaysAs != "" {
+			b.WriteString(` playsAs="`)
+			writeXMLAttr(&b, o.PlaysAs)
 			b.WriteString(`"`)
 		}
 		b.WriteString(`/>`)

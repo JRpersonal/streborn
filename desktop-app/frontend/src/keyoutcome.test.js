@@ -18,7 +18,8 @@ import de from './i18n/bundles/de.json';
 import en from './i18n/bundles/en.json';
 
 const BUNDLES = import.meta.glob('./i18n/bundles/*.json', { eager: true, import: 'default' });
-const KEYS = ['keyNote.noLogin', 'keyNote.notReachable', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused', 'keyNote.dismiss'];
+const KEYS = ['keyNote.noLogin', 'keyNote.notReachable', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused', 'keyNote.dismiss',
+  'keyNote.accountBusyNamed', 'keyNote.accountBusy', 'keyNote.accountBusyContinuedNamed', 'keyNote.accountBusyContinued'];
 
 const note = (slot, code, extra = '') => `<strKeyNote slot="${slot}" code="${code}" id="17650${slot}" ageSec="14"${extra}/>`;
 const status = (...notes) => `<nowPlaying deviceID="device-id-here" source="UPNP"><playStatus>STOP_STATE</playStatus>${notes.join('')}</nowPlaying>`;
@@ -51,6 +52,31 @@ describe('keyNotesFromStatus', () => {
     expect(keyNotesFromStatus(status('<strKeyNote slot="2" code="no-login" id="1" ageSec="120"/>'))).toHaveLength(1);
     expect(keyNotesFromStatus(status('<strKeyNote slot="2" code="no-login" ageSec="3"/>'))).toEqual([]);
     expect(KEY_NOTE_MAX_AGE_SEC).toBe(120);
+  });
+});
+
+describe('the busy-account notes', () => {
+  it('reads both names and says who played', () => {
+    const [n] = keyNotesFromStatus(status(note(7, 'account-busy-played-other', ' account="Alex" playsAs="Sam &amp; Kim"')));
+    expect(n.playsAs).toBe('Sam & Kim');
+    expect(keyNoteText(n, t).text).toBe('Played with Sam & Kim because Alex is listening elsewhere.');
+  });
+
+  it('says the speaker went on with another account', () => {
+    const [n] = keyNotesFromStatus(status(note(2, 'account-busy-continued-other', ' account="Alex" playsAs="Sam"')));
+    expect(keyNoteText(n, t).text).toBe('Alex started listening elsewhere, so this speaker went on with Sam.');
+  });
+
+  it('names nobody when a name is missing', () => {
+    const [n] = keyNotesFromStatus(status(note(7, 'account-busy-played-other', ' account="Alex"')));
+    expect(keyNoteText(n, t).text).toBe(en['keyNote.accountBusy']);
+    const [c] = keyNotesFromStatus(status(note(7, 'account-busy-continued-other')));
+    expect(keyNoteText(c, t).text).toBe(en['keyNote.accountBusyContinued']);
+  });
+
+  it('is no failed press', () => {
+    const xml = status(note(7, 'account-busy-played-other', ' account="Alex" playsAs="Sam"'));
+    expect(keyNoteForPress(xml, 7, Date.now() - 1000, Date.now())).toBeNull();
   });
 });
 

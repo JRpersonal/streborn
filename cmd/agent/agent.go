@@ -1601,6 +1601,10 @@ func (a *agent) buildBoxLink() error {
 	// When the user starts playback from the Spotify app (selecting this device)
 	// while the box is on another source, point the box at the Spotify stream so
 	// it actually plays instead of staying on the current source (#14).
+	// The speaker went on with another household account after the key's
+	// account started playing on another device: the key's note says so in the
+	// apps (internal/spotify/busyaccount.go).
+	spotifyMgr.SetOnAccountContinued(webuiSrv.NoteSpotifyBusyContinued)
 	spotifyMgr.SetOnActivate(func(cbCtx context.Context) {
 		// A sleeping speaker resumes its own last station on power-on, which
 		// played for seconds before the push took over: muted through the
