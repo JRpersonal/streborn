@@ -100,6 +100,14 @@ test.describe('UI 2.0 Spotify', () => {
     await expect(card.locator('#sp2Save')).toBeDisabled();
     // The window-wide toast is not how this view answers.
     await expect(page.locator('.toast', { hasText: en('preset.savedToKey', { n: 4, name: 'Discover Weekly' }) })).toHaveCount(0);
+    // The Save button is disabled now, so the keyboard waits on the result.
+    await expect(card.locator('#sp2Result')).toBeFocused();
+    // The green confirmation leaves on its own after a few seconds (#1587),
+    // and the keyboard lands on the key the playlist went on, not the page.
+    await tick(page, 4_500);
+    await expect(card.locator('#sp2Result')).toHaveText('');
+    await expect(key(page, 4)).toBeFocused();
+    await expect(key(page, 4)).toContainText(en('ui2.spotify.keyHere'));
   });
 
   test('3. a refused save is reported in the card, naming the speaker', async ({ app, mock }) => {
@@ -235,10 +243,17 @@ test.describe('UI 2.0 Spotify', () => {
     await keysCard(page).locator('#sp2Save').click();
     await tick(page, 70_000);
     await expect.poll(() => mock.count('RefreshKnownBoxes')).toBeGreaterThan(0);
-    await tick(page, 70_000);
-    await mock.expectCalled('SaveSpotifyPreset', { pred: (c) => c.args[0] === LR.host && c.args[2] === 4, times: 1 });
-    await expect(keysCard(page).locator('#sp2Result')).toContainText(en('ui2.spotify.saved', { n: 4, name: LR.friendlyName, title: 'Discover Weekly' }));
+    // The Spotify read answers 65 s after the status read, so about 130 s in.
+    await tick(page, 55_000);
+    // A second at a time: the green result leaves a few seconds after it
+    // came (#1587), so it is read while it is there.
+    const saved = en('ui2.spotify.saved', { n: 4, name: LR.friendlyName, title: 'Discover Weekly' });
+    await expect.poll(async () => {
+      await tick(page, 1_000);
+      return (await keysCard(page).locator('#sp2Result').textContent()) || '';
+    }, { timeout: 30_000 }).toContain(saved);
     await expect(keysCard(page).locator('#sp2Result')).not.toContainText(en('ui2.spotify.speakerChanged', { name: LR.friendlyName }));
+    await mock.expectCalled('SaveSpotifyPreset', { pred: (c) => c.args[0] === LR.host && c.args[2] === 4, times: 1 });
   });
 
   test('11. another speaker chosen during the save: nothing is saved on either', async ({ app, mock }) => {
