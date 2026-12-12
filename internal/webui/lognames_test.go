@@ -8,12 +8,12 @@ import (
 // Found in a PUBLIC GitHub attachment on 2026-09-13: the reporter's household
 // network name sat in the exported setup_log_prev as
 //
-//	wlan.conf parsed: SSID='TGM21stCenturyNet' password_length=37
+//	wlan.conf parsed: SSID='ExampleHomeNet42' password_length=37
 //
 // while the structured wlan_configured list in the same file was properly
 // redacted. The password was never in there; the name was.
 func TestTheNetworkNameNeverLeavesTheSpeakerInALog(t *testing.T) {
-	const secret = "TGM21stCenturyNet"
+	const secret = "ExampleHomeNet42"
 	cases := []string{
 		"wlan.conf parsed: SSID='" + secret + "' password_length=37",
 		`goform_wlan_push @ 192.0.2.1 ssid='` + secret + `' rc=0 resp='ok'`,
