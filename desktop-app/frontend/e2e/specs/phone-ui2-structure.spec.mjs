@@ -334,11 +334,22 @@ test.describe('current layout in German', () => {
 // Inside the ST Reborn mobile app the web view's user agent ends with
 // "STRebornApp/<version>". The app is the home-screen icon and has its own
 // title bar, so the page drops the "Add to Home screen" tip and its logo tile,
-// in both layouts. A browser keeps both.
+// in both layouts. It also drops the donate card: App Store 3.1.1 and Google
+// Play's Payments policy forbid tip and donation link-outs in a store app.
+// A browser keeps all three.
+const DONATE = 'a[href*="ko-fi.com"], a[href*="paypal.me"], a[href*="github.com/sponsors"]';
+
+// The rest of Help and info stays in the app.
+async function helpStays(page) {
+  await expect(page.locator('#btnDiag')).toBeVisible();
+  await expect(page.locator('#lnkVoteIdeas')).toBeVisible();
+  await expect(page.locator('footer #langPick')).toBeVisible();
+}
+
 test.describe('inside the mobile app', () => {
   test.use({ userAgent: `${PHONE.USER_AGENT} STRebornApp/0.1.0` });
 
-  test('the current layout hides the home-screen tip and the logo tile', async ({ phone }) => {
+  test('the current layout hides the home-screen tip, the logo tile and the donate card', async ({ phone }) => {
     const { page } = phone;
     await bootDone(page);
     await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
@@ -347,9 +358,13 @@ test.describe('inside the mobile app', () => {
     await openTab(page, 'More');
     await expect(page.locator('footer #langPick')).toBeVisible();
     await expect(page.locator('#lblTip')).toBeHidden();
+    await expect(page.locator(DONATE)).toHaveCount(3);
+    for (const a of await page.locator(DONATE).all()) await expect(a).toBeHidden();
+    await expect(page.locator('#donateCard')).toBeHidden();
+    await helpStays(page);
   });
 
-  test('the preview hides the home-screen tip too', async ({ phone }) => {
+  test('the preview hides the home-screen tip and the donate card too', async ({ phone }) => {
     const { page } = phone;
     await preview(page);
     await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
@@ -357,16 +372,33 @@ test.describe('inside the mobile app', () => {
     await openTab(page, 'More');
     await expect(page.locator('footer #langPick')).toBeVisible();
     await expect(page.locator('#lblTip')).toBeHidden();
+    await expect(page.locator('#donateCard')).toBeHidden();
+    for (const a of await page.locator(DONATE).all()) await expect(a).toBeHidden();
+    await expect(page.locator('#u2Issues')).toBeVisible();
+    await expect(page.locator('#u2About')).toBeVisible();
+    await helpStays(page);
   });
 });
 
 test.describe('in a browser', () => {
-  test('keeps the home-screen tip and the logo tile', async ({ phone }) => {
+  test('keeps the home-screen tip, the logo tile and the donate buttons', async ({ phone }) => {
     const { page } = phone;
     await bootDone(page);
     await expect(page.locator('html')).not.toHaveClass(/(^|\s)inapp(\s|$)/);
     await expect(page.locator('header img')).toBeVisible();
     await openTab(page, 'More');
     await expect(page.locator('#lblTip')).toBeVisible();
+    await expect(page.locator('#donateCard')).toBeVisible();
+    await expect(page.locator(DONATE)).toHaveCount(3);
+    for (const a of await page.locator(DONATE).all()) await expect(a).toBeVisible();
+  });
+
+  test('the preview keeps the donate buttons', async ({ phone }) => {
+    const { page } = phone;
+    await preview(page);
+    await expect(page.locator('html')).not.toHaveClass(/(^|\s)inapp(\s|$)/);
+    await openTab(page, 'More');
+    await expect(page.locator('#donateCard')).toBeVisible();
+    for (const a of await page.locator(DONATE).all()) await expect(a).toBeVisible();
   });
 });
