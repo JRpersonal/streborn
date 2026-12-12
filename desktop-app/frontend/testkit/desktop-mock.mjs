@@ -36,7 +36,7 @@ export const MODELLED_BINDINGS = [
   'CurrentWiFi', 'DeezerHousehold', 'DiscoverBoxes', 'DissolvePairBeforeInstall', 'DissolveZone', 'FavoriteRemovals', 'FormZone',
   'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
   'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetPresets', 'GetQueue', 'GetWebhooks',
-  'GetZoneState', 'InstallHolds', 'InstallSTROnBox', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
+  'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSTROnBox', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
   'LogClientError', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
   'RecentPlayed', 'RefreshKnownBoxes', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
@@ -402,6 +402,10 @@ export function installDesktopMock({ scenario, demo }) {
     CheckStereoBeforeInstall: () => ({ known: false, paired: false, status: '', partnerIP: '', partnerOnline: false, partnerHasSTR: false }),
     DissolvePairBeforeInstall: () => ({ allClear: true, results: {} }),
     // No speaker is finishing an update in the demo; an empty list, never null.
+    // The network-install card's firmware gate (install_fwgate.go): every
+    // speaker is on 27.0.6 (GetBoxFirmware above), so nothing is blocked.
+    // The too-old case is a binding override (desktop-setup-fw-first).
+    InstallFirmwareGate: () => ({ blocked: false }),
     InstallHolds: () => [],
     InstallSTROnBox: ([, model]) => ({ step: 'done', code: '', ok: true, message: '', log: '', firmware: '27.0.6', model: model || '', moduleType: '', variant: '' }),
     RunSpeakerUpdate: ([h, , , name]) => ({ host: h, name: name || '', engineOnly: false, outcome: 'done', version: {}, confirmed: true, verdict: '', engineDelivered: true, engineTooFull: false, quiet: false, unmet: '', attempts: 1, err: '' }),
