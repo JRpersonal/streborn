@@ -664,6 +664,12 @@ func (m *Manager) noteLibrespotLine(line string) {
 			}
 			m.loadSinceBoundary = true
 			m.mu.Unlock()
+			// A load that plays and whose boundary the drain has not handed on
+			// yet: the queue in front of it is read ahead instead of played out
+			// first, in case it is a skip (lookahead.go).
+			if loadStartsLookAhead(lc, lateOwn) {
+				m.requestLookAhead(lookAheadLoad, 0, time.Now())
+			}
 		}
 	}
 	if strings.Contains(lc, "free") && (strings.Contains(lc, "not support") || strings.Contains(lc, "premium")) {

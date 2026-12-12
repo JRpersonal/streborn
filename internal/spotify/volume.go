@@ -362,6 +362,15 @@ func (m *Manager) volumeStream(ctx context.Context, url string) error {
 			// later default recall continues here instead of restarting the
 			// playlist (the events stream covers the no-desktop-app case).
 			m.noteResume()
+		case "seek":
+			// A jump inside the playing song. The audio queued from before it
+			// is read ahead instead of played out first (lookahead.go).
+			var sd struct {
+				Position *int64 `json:"position"`
+			}
+			if json.Unmarshal(ev.Data, &sd) == nil && sd.Position != nil {
+				m.noteEngineSeek(*sd.Position)
+			}
 		case "volume":
 			var vd struct {
 				Value int `json:"value"`

@@ -703,6 +703,14 @@ Key points and their rationale:
   bytes unchanged and the box decodes them. Decoding to PCM on the ARM
   CPU was too heavy. The proxy batches the pipe at 256 KB to bound a
   Bose firmware RAM leak (per-page flush leaked ~0.4 MB/min).
+- **Paced drain, queue in front of it.** The drain feeds the box at real
+  time plus a ~10 s lead, so the engine's pipe (its pending write, the
+  kernel pipe, the drain's read buffer, ~144 KiB) is read at the music's
+  pace. A skip or seek therefore never waits for that queue: STR's own arm
+  the skip cut before the engine moves, and one made in the Spotify app
+  starts a look-ahead on the engine's load line or seek event that drops
+  the queued old audio once the new song's BOS or the jump shows up
+  (`lookahead.go`, see `docs/streaming/spotify.md`).
 - **Header replay for late join.** The box self-activates the preset and
   fetches the stream before go-librespot has audio; the proxy replays
   the current track's cached Ogg headers (and a NAND-persisted set on a

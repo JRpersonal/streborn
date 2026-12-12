@@ -674,6 +674,9 @@ type Manager struct {
 	// (pauseskip.go): until then the engine's "playing" for the song it
 	// skipped to is the skip's own doing, not somebody starting playback.
 	pausedSkipUntil time.Time
+	// lookAheadReq is the engine's latest announcement of a song change or a
+	// jump the drain has not reached yet (lookahead.go).
+	lookAheadReq lookAheadReq
 	// lowDisk is set when the configDir filesystem is below spotifyMinFreeBytes, so
 	// go-librespot is not started (it cannot persist its credential on a full NAND).
 	// Surfaced in ServeInfo so the desktop app shows "box NAND full" instead of
