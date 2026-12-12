@@ -35,14 +35,14 @@ export const MODELLED_BINDINGS = [
   'CopyPresetKeysAcrossBoxes', 'CopyPresetsAcrossBoxes', 'DeletePreset',
   'CurrentWiFi', 'DeezerHousehold', 'DiscoverBoxes', 'DissolvePairBeforeInstall', 'DissolveZone', 'FavoriteRemovals', 'FormZone',
   'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
-  'GetDisplayTrack', 'GetGroupKeys', 'GetKeyActions', 'GetPresets', 'GetQueue', 'GetWebhooks',
+  'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetPresets', 'GetQueue', 'GetWebhooks',
   'GetZoneState', 'InstallHolds', 'InstallSTROnBox', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
   'LogClientError', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
   'RecentPlayed', 'RefreshKnownBoxes', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
-  'SetAppFlag', 'SetAppLocale', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetPreset', 'SetStandbyClock',
+  'SetAppFlag', 'SetAppLocale', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
   'SpotifyNowPlaying', 'StartQueue', 'Status', 'Stop', 'StickConfigs', 'StickVersion', 'StoreSpeakerWiFiCopy', 'StreamBitrate', 'StreamTitleInfo',
   'SuggestBoxLanguage', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'WakeBox',
 ];
@@ -98,6 +98,7 @@ export function installDesktopMock({ scenario, demo }) {
     zones: clone(sc.zones) || {},       // host -> GetZoneState document
     keyNotes: clone(sc.keyNotes) || {}, // host -> [{ slot, code, ageSec, id?, account? }] (keyoutcome.go)
     webhooks: {},                       // host -> webhook document (copied on first read)
+    folderKeysFromTop: {},              // host -> library keys from track 1 (#2488)
   });
   let state = fresh();
   if (reloaded) {
@@ -377,6 +378,13 @@ export function installDesktopMock({ scenario, demo }) {
     GetClockBrightness: () => 40,
     SetClockBrightness: () => ({ ok: true, result: { brightnessHonoured: true } }),
     SetDisplayClock: () => undefined,
+    // Library keys always start at track 1 (#2488): every speaker's agent
+    // knows the switch, off by default; a write reads back per host.
+    GetFolderKeysFromTop: ([h]) => ({ supported: true, enabled: state.folderKeysFromTop[h] === true }),
+    SetFolderKeysFromTop: ([h, , on]) => {
+      state.folderKeysFromTop[h] = !!on;
+      return undefined;
+    },
     GetClockFormat24: () => true,
     BoxInstallReachable: () => true,
     // The Bose firmware (app_firmware.go FirmwareInfo), which the setup

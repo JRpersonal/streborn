@@ -200,7 +200,14 @@ func (s *Server) RecallSlotPress(ctx context.Context, slot int, press SlotPress)
 func (s *Server) startFolderKeyLocked(ctx context.Context, label string, slot int, p presets.Preset, items []queueItem,
 	shuffle bool, rep repeatMode, card recentCardCtx, playing bool) error {
 	start, order, why := -1, (*playQueueState)(nil), ""
-	if !playing {
+	switch {
+	case playing:
+	case s.folderKeysFromTop():
+		// The speaker's setting starts every folder key at track 1, or on a
+		// random track with shuffle on (folderkeysfromtop.go, #2488).
+		s.logger.Info(label+": starting from the top, this speaker's library keys always start at track 1",
+			"slot", slot, "tracks", len(items), "shuffle", shuffle)
+	default:
 		start, order, why = s.folderKeyStart(slot, p, items, shuffle, rep)
 	}
 	if why != "" {

@@ -99,22 +99,24 @@ func fullSpeaker() *fakeSpeaker {
 		"/api/box/start-volume":       `{"supported":true,"volume":25}`,
 		"/api/box/standby-clock":      `{"supported":true,"brightnessSupported":true,"hasClock":true,"stored":{"enabled":true,"timezone":"Europe/Berlin","format24":true,"brightness":40},"firmware":{"enabled":false,"format24":false}}`,
 		"/api/box/resume-on-power-on": `{"supported":true,"enabled":false}`,
-		"/api/box/display-track":      `{"supported":true,"enabled":true,"mode":"title","brief":true,"onPanel":true}`,
-		"/api/box/display-clock":      `{"supported":true,"enabled":true}`,
-		"/api/box/display-messages":   `{"enabled":false,"hasDisplay":true,"lastShown":"x"}`,
-		"/api/box/display-splash":     `{"supported":true,"enabled":false}`,
-		"/api/box/display-notices":    `{"supported":true,"enabled":true}`,
-		"/api/box/battery":            `{"supported":true,"known":true,"percent":80,"warnTone":false}`,
-		"/api/box/airplay-opt":        `{"supported":true,"enabled":true}`,
-		"/spotify/quality":            `{"ok":true,"bitrate":320,"choice":320,"applied":true}`,
-		"/api/us-services":            `{"region":{"country":"DE"},"standIn":{"region":"DE","us":false,"optIn":true,"services":[{"type":"PANDORA","username":"u***@example.com","credentialType":"token","hasCredential":true}]}}`,
-		"/api/stream/title-swap":      `{"stations":["http://radio.example/stream"],"swapped":false}`,
-		"/api/box/mediaservers":       `{"servers":[{"id":"uuid:server-1","friendlyName":"NAS","enabled":true},{"id":"uuid:server-2","friendlyName":"PC","enabled":false}]}`,
-		"/api/webhooks":               `{"thumb":{"enabled":true,"method":"POST","url":"http://192.0.2.50/hook"}}`,
-		"/api/groupkeys":              `{"templates":[{"name":"Downstairs","master":{"deviceID":"` + idKitchen + `","ip":"192.0.2.10","name":"Küche"},"members":[{"deviceID":"` + idBedroom + `","ip":"192.0.2.11","name":"Schlafzimmer"}]}],"bindings":{"thumbsUp":"Downstairs"}}`,
-		"/api/keyactions":             `{"keys":{"thumbsDown":"sleep"}}`,
-		"/api/alarms":                 `{"zone":"Europe/Berlin","alarms":[{"id":"a1","time":"06:30","days":["mon"],"key":1,"enabled":true}],"skipDates":["2027-01-01"],"rev":7,"status":{"clockTrusted":true}}`,
-		"/api/box/zone":               `{"master":"` + idKitchen + `","members":[{"deviceID":"` + idKitchen + `","ip":"192.0.2.10"},{"deviceID":"` + idBedroom + `","ip":"192.0.2.11"}],"permanent":true}`,
+		// Library keys from track 1 (#2488), switched on: off is the default.
+		"/api/box/folder-keys-from-top": `{"supported":true,"enabled":true}`,
+		"/api/box/display-track":        `{"supported":true,"enabled":true,"mode":"title","brief":true,"onPanel":true}`,
+		"/api/box/display-clock":        `{"supported":true,"enabled":true}`,
+		"/api/box/display-messages":     `{"enabled":false,"hasDisplay":true,"lastShown":"x"}`,
+		"/api/box/display-splash":       `{"supported":true,"enabled":false}`,
+		"/api/box/display-notices":      `{"supported":true,"enabled":true}`,
+		"/api/box/battery":              `{"supported":true,"known":true,"percent":80,"warnTone":false}`,
+		"/api/box/airplay-opt":          `{"supported":true,"enabled":true}`,
+		"/spotify/quality":              `{"ok":true,"bitrate":320,"choice":320,"applied":true}`,
+		"/api/us-services":              `{"region":{"country":"DE"},"standIn":{"region":"DE","us":false,"optIn":true,"services":[{"type":"PANDORA","username":"u***@example.com","credentialType":"token","hasCredential":true}]}}`,
+		"/api/stream/title-swap":        `{"stations":["http://radio.example/stream"],"swapped":false}`,
+		"/api/box/mediaservers":         `{"servers":[{"id":"uuid:server-1","friendlyName":"NAS","enabled":true},{"id":"uuid:server-2","friendlyName":"PC","enabled":false}]}`,
+		"/api/webhooks":                 `{"thumb":{"enabled":true,"method":"POST","url":"http://192.0.2.50/hook"}}`,
+		"/api/groupkeys":                `{"templates":[{"name":"Downstairs","master":{"deviceID":"` + idKitchen + `","ip":"192.0.2.10","name":"Küche"},"members":[{"deviceID":"` + idBedroom + `","ip":"192.0.2.11","name":"Schlafzimmer"}]}],"bindings":{"thumbsUp":"Downstairs"}}`,
+		"/api/keyactions":               `{"keys":{"thumbsDown":"sleep"}}`,
+		"/api/alarms":                   `{"zone":"Europe/Berlin","alarms":[{"id":"a1","time":"06:30","days":["mon"],"key":1,"enabled":true}],"skipDates":["2027-01-01"],"rev":7,"status":{"clockTrusted":true}}`,
+		"/api/box/zone":                 `{"master":"` + idKitchen + `","members":[{"deviceID":"` + idKitchen + `","ip":"192.0.2.10"},{"deviceID":"` + idBedroom + `","ip":"192.0.2.11"}],"permanent":true}`,
 		// Endpoints the reader must never touch: a credential and the Wi-Fi.
 		"/api/spotify/credential": `{"credential":"SECRET-SPOTIFY-BLOB"}`,
 		"/api/box/wlan":           `{"ssid":"SECRET-SSID","password":"SECRET-WIFI-PASSWORD"}`,
@@ -129,6 +131,7 @@ func targetSpeaker(name string) *fakeSpeaker {
 	f.gets["/api/box/settings"] = `{"info":{"name":"` + name + `"},"bass":{"target":0,"min":-9,"max":0,"available":true}}`
 	f.gets["/api/box/language"] = `{"sysLanguage":1}`
 	f.gets["/api/box/airplay-opt"] = `{"supported":true,"enabled":false}`
+	f.gets["/api/box/folder-keys-from-top"] = `{"supported":true,"enabled":false}`
 	f.gets["/api/us-services"] = `{"standIn":{"optIn":false}}`
 	f.gets["/api/stream/title-swap"] = `{"stations":[]}`
 	f.gets["/api/box/mediaservers"] = `{"servers":[]}`
@@ -223,7 +226,7 @@ func TestBackupRoundTripRestoresEverySettingOntoTheSameSpeaker(t *testing.T) {
 	}
 	s := doc.Speakers[0].Settings
 	want := []string{setName, setRegion, setLanguage, setBass, setSpeakerLevels, setMaxVolume, setStartVolume,
-		setStandbyClock, setResumeOnPowerOn, setDisplayTrack, setDisplayClock, setDisplayMessages, setDisplaySplash,
+		setStandbyClock, setResumeOnPowerOn, setFolderKeysFromTop, setDisplayTrack, setDisplayClock, setDisplayMessages, setDisplaySplash,
 		setDisplayNotices, setBatteryWarnTone, setSpotifyQuality, setUSServices, setTitleSwap, setMediaServers,
 		setWebhooks, setGroupKeys, setKeyActions, setAlarms, setPermanentGroup, setAirplayOpt}
 	if got := s.keys(); !reflect.DeepEqual(got, want) {
@@ -288,6 +291,7 @@ func TestBackupRoundTripRestoresEverySettingOntoTheSameSpeaker(t *testing.T) {
 	check("/api/box/start-volume", map[string]any{"volume": float64(25)})
 	check("/api/box/standby-clock", map[string]any{"enabled": true, "timezone": "Europe/Berlin", "offsetMinutes": float64(0), "format24": true, "brightness": float64(40)})
 	check("/api/box/resume-on-power-on", map[string]any{"enabled": false})
+	check("/api/box/folder-keys-from-top", map[string]any{"enabled": true})
 	check("/api/box/display-messages", map[string]any{"enabled": false})
 	check("/api/box/battery", map[string]any{"warnTone": false})
 	check("/spotify/quality", map[string]any{"bitrate": float64(320)})
@@ -478,14 +482,16 @@ func TestBackupModelMismatchSkipsWhatTheTargetLacks(t *testing.T) {
 		setDisplayMessages: reasonUnsupported,
 		setDisplaySplash:   reasonUnsupported,
 		setDisplayNotices:  reasonUnsupported,
-		setBatteryWarnTone: reasonUnsupported,
-		setSpotifyQuality:  reasonUnsupported,
-		setUSServices:      reasonUnsupported,
-		setTitleSwap:       reasonUnsupported,
-		setMediaServers:    reasonUnsupported,
-		setGroupKeys:       reasonMissingSpeakers,
-		setPermanentGroup:  reasonMissingSpeakers,
-		setAirplayOpt:      reasonUnsupported,
+		// An agent from before the setting answers 404.
+		setFolderKeysFromTop: reasonUnsupported,
+		setBatteryWarnTone:   reasonUnsupported,
+		setSpotifyQuality:    reasonUnsupported,
+		setUSServices:        reasonUnsupported,
+		setTitleSwap:         reasonUnsupported,
+		setMediaServers:      reasonUnsupported,
+		setGroupKeys:         reasonMissingSpeakers,
+		setPermanentGroup:    reasonMissingSpeakers,
+		setAirplayOpt:        reasonUnsupported,
 	}
 	for k, reason := range wantSkipped {
 		if o := oc[k]; o.Status != settingSkipped || o.Reason != reason {

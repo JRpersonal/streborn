@@ -310,6 +310,10 @@ export function GetFirmwareLadderManual(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['GetFirmwareLadderManual'](arg1, arg2, arg3, arg4);
 }
 
+export function GetFolderKeysFromTop(arg1, arg2) {
+  return window['go']['main']['App']['GetFolderKeysFromTop'](arg1, arg2);
+}
+
 export function GetGroupKeys(arg1, arg2) {
   return window['go']['main']['App']['GetGroupKeys'](arg1, arg2);
 }
@@ -820,6 +824,10 @@ export function SetDisplayTrack(arg1, arg2, arg3, arg4) {
 
 export function SetDisplayTrackBrief(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetDisplayTrackBrief'](arg1, arg2, arg3);
+}
+
+export function SetFolderKeysFromTop(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetFolderKeysFromTop'](arg1, arg2, arg3);
 }
 
 export function SetMaxVolume(arg1, arg2, arg3) {

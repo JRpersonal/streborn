@@ -1,11 +1,11 @@
 // views/settings/sound.js: the Sound & display group of Speaker settings. The
-// clock display, resume on power-on, what the speaker's display shows (the
-// track, its clock, STR's messages, splash and notices), the hidden games and
-// the AirPlay optimisation.
+// clock display, resume on power-on, library keys from track 1, what the
+// speaker's display shows (the track, its clock, STR's messages, splash and
+// notices), the hidden games and the AirPlay optimisation.
 
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
-import { displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, batteryState, arcadeState, modelWithoutDisplay } from '../../boxstate.js';
+import { displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, folderKeysFromTopState, batteryState, arcadeState, modelWithoutDisplay } from '../../boxstate.js';
 // The On/Off pair every switchable speaker setting is drawn with: one paint,
 // one read that hides the section, one write that repaints the old state when
 // the speaker refuses it (togglesection.js, vitest-covered), wired through
@@ -17,6 +17,8 @@ import {
   SetStandbyClock,
   GetResumeOnPowerOn,
   SetResumeOnPowerOn,
+  GetFolderKeysFromTop,
+  SetFolderKeysFromTop,
   GetDisplayTrack,
   SetDisplayTrack,
   SetDisplayTrackBrief,
@@ -86,6 +88,19 @@ export function renderSoundSections() {
         <button class="btn btn-mini toggle-btn" id="resumeOnPowerOff">${escapeHtml(t('settingsView.clockOff'))}</button>
       </div>
       <small class="muted small">${escapeHtml(t('settingsView.resumeOnPowerHelp'))}</small>
+    </div>
+
+    <!-- Library keys from track 1 (#2488): off by default, a folder or
+         playlist key continues at the track where it stopped (#1745). Hidden
+         until the agent answers that it knows the setting. UI 2.0 shows it on
+         Keys and alarms (shell2/speakers/speaker.js). -->
+    <div data-ui2-sec="folderKeysFromTop" class="settings-section hidden" id="folderKeysFromTopSection">
+      <h3>${escapeHtml(t('settingsView.folderKeysFromTopHeading'))}</h3>
+      <div class="setting-row">
+        <button class="btn btn-mini toggle-btn" id="folderKeysFromTopOn">${escapeHtml(t('settingsView.clockOn'))}</button>
+        <button class="btn btn-mini toggle-btn" id="folderKeysFromTopOff">${escapeHtml(t('settingsView.clockOff'))}</button>
+      </div>
+      <small class="muted small">${escapeHtml(t('settingsView.folderKeysFromTopHelp'))}</small>
     </div>
 
     <div data-ui2-sec="displayTrack" class="settings-section" id="displayTrackSection">
@@ -344,6 +359,19 @@ export function wireSoundSections(ctx) {
     onGetError: { show: true, enabled: true },
     set: (enabled) => SetResumeOnPowerOn(box.host, box.port, enabled),
     toastKey: 'settingsView.resumeOnPowerSavedToast',
+  });
+
+  // Library keys always start at track 1 (#2488, default off): every press
+  // of a music folder or playlist key, and its second-row double press,
+  // starts the folder from the top, or on a random track with shuffle on,
+  // instead of continuing at the track where it stopped. Hidden on an agent
+  // that does not know the setting (404).
+  wireSettingToggle({
+    sectionId: 'folderKeysFromTopSection', onId: 'folderKeysFromTopOn', offId: 'folderKeysFromTopOff',
+    get: () => GetFolderKeysFromTop(box.host, box.port),
+    stateFn: folderKeysFromTopState,
+    set: (enabled) => SetFolderKeysFromTop(box.host, box.port, enabled),
+    toastKey: 'settingsView.folderKeysFromTopSavedToast',
   });
 
   // Show the live radio track on the speaker display (on by default where

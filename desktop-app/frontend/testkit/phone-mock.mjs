@@ -88,6 +88,16 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     if (p === '/api/box/start-volume') {
       return json(req.method() === 'POST' ? { ok: true } : { supported: true, volume: 30 });
     }
+    // Library keys from track 1 (#2488): off until the page switches it.
+    if (p === '/api/box/folder-keys-from-top') {
+      if (req.method() === 'POST') {
+        let on = false;
+        try { on = JSON.parse(req.postData() || '{}').enabled === true; } catch (e) { on = false; }
+        options.folderKeysFromTop = on;
+        return json({ ok: true, enabled: on });
+      }
+      return json({ supported: true, enabled: options.folderKeysFromTop === true });
+    }
     if (p === '/api/box/restart') {
       return json(req.method() === 'POST' ? { status: 'restarting', mode: 'speaker' } : { mode: 'speaker' });
     }
