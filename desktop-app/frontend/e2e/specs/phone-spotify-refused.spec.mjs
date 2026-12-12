@@ -16,7 +16,9 @@ const INFO = {
   accountNames: { a1b2c3d4e5f6a7b8c9d0e1f2a3: 'Anna' }, audioKeyRefused: false,
   accountRefused: true, accountRefusedName: 'Anna',
 };
-const NAMED = "Spotify won't stream the account Anna on (STR). If the speaker also shows its own Spotify entry, the one without (STR), that one still plays it.";
+// The speaker's entries by name (#2464): the page's own name for the
+// speaker until /spotify/info says what the engine advertises.
+const NAMED = "Spotify won't stream the account Anna on “Living Room (STR)”. If the Spotify app also lists “Living Room” without (STR), that one still plays it.";
 
 const notice = (page) => page.locator('#statusCard #spRefused');
 const lead = (page) => page.locator('#statusCard #spRefused .sp-refused-lead');
@@ -79,7 +81,18 @@ test.describe('phone: German', () => {
   test.use({ phoneLang: 'de', phonePlaying: STR_SPOTIFY, phoneOverrides: { '/spotify/info': { body: { ...INFO, accountRefusedName: '' } } } });
 
   test('without a name it speaks about this account', async ({ phone }) => {
-    await expect(lead(phone.page)).toHaveText('Spotify sperrt dieses Konto für (STR). Zeigt der Lautsprecher auch seinen eigenen Spotify-Eintrag ohne (STR), spielt der es weiterhin.');
+    await expect(lead(phone.page)).toHaveText('Spotify sperrt dieses Konto für „Living Room (STR)“. Zeigt die Spotify-App auch „Living Room“ ohne (STR), spielt dieser Eintrag es weiterhin.');
+  });
+});
+
+test.describe('phone: the name the engine advertises', () => {
+  // A stereo pair's leader advertises the pair (#976); the notice names what
+  // the Spotify app lists (#2464).
+  const PAIR = { ...INFO, stereo: { role: 'master', pairName: 'Grace pair', advertise: 'Grace pair (STR)' } };
+  test.use({ phonePlaying: STR_SPOTIFY, phoneOverrides: { '/spotify/info': { body: PAIR } } });
+
+  test('wins over the page\'s own name', async ({ phone }) => {
+    await expect(lead(phone.page)).toHaveText("Spotify won't stream the account Anna on “Grace pair (STR)”. If the Spotify app also lists “Grace pair” without (STR), that one still plays it.");
   });
 });
 

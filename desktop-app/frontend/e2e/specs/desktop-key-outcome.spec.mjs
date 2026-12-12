@@ -27,8 +27,9 @@ const TEXT = {
   'no-login': 'Spotify did not play: this speaker has no Spotify login it can use. Pick it once in the Spotify app: '
     + 'tap the devices icon and choose the entry ending in (STR).',
   'not-reachable': 'Spotify was not reachable, so the key did not play. Press it again in a moment.',
-  'spotify-refused': "Spotify won't stream this account on (STR). If the speaker also shows its own Spotify entry, "
-    + 'the one without (STR), that one still plays it.',
+  // The speaker's entries by name (#2464).
+  'spotify-refused': "Spotify won't stream this account on “Living Room (STR)”. If the Spotify app also lists "
+    + '“Living Room” without (STR), that one still plays it.',
   'account-refused-played-current': "Spotify refused Grace's login on this speaker, so the key played with the speaker's "
     + "current account instead. Grace can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",
 };

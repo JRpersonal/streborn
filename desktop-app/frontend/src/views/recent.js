@@ -33,6 +33,7 @@ import { loadingHTML } from '../shell2/library.js';
 import { keyHolds, keySavingVerdict, keyVerdict, startingVerdict, verdictFromPlayState } from '../shell2/feedback.js';
 import { claimPlay, onPlayClaim, ownsPlay, playLine, playLinesToDrop, speakerStopped, stoppedPlayLines } from '../shell2/playclaim.js';
 import { nowPlayingSig, waitForPlayState } from './library.js';
+import { keyNoteForPress, keyNoteText } from '../keyoutcome.js';
 import { groupCardsByDay } from './recentdays.js';
 // The preview's look of this view; every rule sits under html.ui2.
 import '../shell2/recent.css';
@@ -588,6 +589,20 @@ function dropOutdatedPlayLines(playing) {
   }
 }
 
+// spotifyPressVerdict is the line of a replayed Spotify card once the wait is
+// over: the speaker's own word on the key press when it refused it (note,
+// keyNoteForPress: Spotify refuses the account, no login, Spotify not
+// reachable), else the play verdict. Without the note, a refused start kept
+// "Sent to Kitchen. It has not started yet." on the card until the view was
+// left (discussion #2464).
+export function spotifyPressVerdict(speaker, verdict, note, tr = t) {
+  if (note) {
+    const words = keyNoteText(note, tr, { speaker });
+    if (words) return { kind: 'error', text: words.text };
+  }
+  return verdictFromPlayState(speaker, verdict);
+}
+
 // cardStatusReport is the report hook a card hands to a play or key action in
 // the preview: report(text, kind) lands in the card's line.
 function cardStatusReport(c) {
@@ -713,6 +728,7 @@ function wireCard(c, i) {
       // What the speaker plays before the press: "Playing on X" is said only
       // once it plays this card, not because it plays on (waitForPlayState).
       const before = busy && box ? await nowPlayingSig(box) : '';
+      const pressedAt = Date.now();
       try {
         if (c.source === 'spotify') {
           // Token present (matched a preset slot): recall it, same as a preset.
@@ -754,9 +770,19 @@ function wireCard(c, i) {
         if (busy) { playsInFlight.delete(c.cardKey); setPlayBusy(c, playBtn, false); }
       }
       if (busy && took && box) {
-        const verdict = await waitForPlayState(box, Date.now() + 26000, { before, url: c.url || '', name: c.name || '' });
+        // A Spotify card plays through its key: the speaker notes it when that
+        // press was refused, and the wait stops there (keyNoteForPress).
+        let note = null;
+        const stopOn = c.source === 'spotify'
+          ? (xml) => { note = keyNoteForPress(xml, c.playSlot, pressedAt, Date.now()); return !!note; }
+          : undefined;
+        const verdict = await waitForPlayState(box, Date.now() + 26000, { before, url: c.url || '', name: c.name || '', stopOn });
+        // The speaker gave up before its note was read: one more look.
+        if (stopOn && !note && verdict !== 'playing' && verdict !== 'gone') {
+          try { stopOn(await Status(box.host, box.port)); } catch { /* no answer: the play verdict stands */ }
+        }
         // A later play on the same speaker owns its line now: this card says nothing.
-        setCardStatus(c, ownsPlay(host, owner) ? playLine(verdictFromPlayState(speaker, verdict), host, what) : null);
+        setCardStatus(c, ownsPlay(host, owner) ? playLine(spotifyPressVerdict(speaker, verdict, note), host, what) : null);
       }
     };
   }

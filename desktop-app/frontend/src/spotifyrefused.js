@@ -50,17 +50,30 @@ export const SPOTIFY_SUPPORT_URL = 'https://support.spotify.com/contact-spotify-
 // SPOTIFY_SUPPORT_MESSAGE is what "Copy a message for Spotify" puts on the
 // clipboard. English on purpose, whatever the app's language: it goes to
 // Spotify support, not to the user, and English reaches every Spotify agent.
-// Short, polite, factual, no period named and no claim about the account's
-// age.
-export const SPOTIFY_SUPPORT_MESSAGE = [
-  'Hello Spotify Support,',
-  '',
-  'my Spotify account cannot play on my speaker through Spotify Connect. The speaker is a Bose SoundTouch. Since Bose shut down the SoundTouch cloud in May 2026, it runs a Spotify Connect device built on librespot (go-librespot). Spotify accepts my login there, but refuses the audio key for every track, so nothing plays.',
-  '',
-  'Please enable my account for this Spotify Connect device.',
-  '',
-  'Thank you',
-].join('\n');
+// Polite, factual, no period named and no claim about the account's age.
+//
+// One line of at most SPOTIFY_SUPPORT_MESSAGE_MAX characters: Spotify's
+// support chat cuts a pasted message at 150, and the longer letter this used
+// to be arrived as "...Since Bose shut down t" (discussion #2464). It names
+// the error code the engine logs for every refused track ("failed retrieving
+// aes key with code 1"), because that is what support asks for first. The
+// phone remote copies the same text (SP_SUPPORT_MESSAGE in
+// internal/webui/assets/index.html).
+export const SPOTIFY_SUPPORT_MESSAGE_MAX = 150;
+export const SPOTIFY_SUPPORT_MESSAGE = "My account can't play on my Bose speaker's Spotify Connect (go-librespot). It logs in, but audio keys are refused (error code 1). Please enable it.";
+
+// STR_ENTRY_SUFFIX is what the engine adds to the speaker's name in the
+// Spotify app's speaker list (internal/spotify/config.go strDeviceNameSuffix).
+const STR_ENTRY_SUFFIX = /\s*\(STR\)\s*$/;
+
+// entryNameFromReply is the speaker's name in the Spotify app's speaker list
+// without the " (STR)" the engine adds: the speaker's own name, or the pair's
+// for a stereo pair (stereo.advertise in /spotify/info). '' when the reply
+// does not say (an older agent, a pair's follower, which advertises nothing).
+export function entryNameFromReply(np) {
+  const adv = np && np.stereo && typeof np.stereo.advertise === 'string' ? np.stereo.advertise : '';
+  return adv.replace(STR_ENTRY_SUFFIX, '').trim();
+}
 
 // isFreePlan reads the plan from one /spotify/info reply: the explicit
 // product when the speaker knows it, otherwise its premiumRequired flag.
@@ -79,6 +92,7 @@ export function refusalFromReply(np) {
     free: isFreePlan(np),
     premium: String(np.product || '').toLowerCase() === 'premium',
     sticky: !!np.accountRefused,
+    speaker: entryNameFromReply(np),
   };
 }
 
@@ -94,11 +108,20 @@ export function refusalSupportFor(ref) {
 }
 
 // refusalText is the notice itself: with the account's name when the speaker
-// knows it, otherwise about "this account".
+// knows it, otherwise about "this account". With the speaker's name in the
+// Spotify app (ref.speaker) it names both entries, so nobody has to guess
+// which one is meant (#2464): "Bose (Kitchen) (STR)" is refused, "Bose
+// (Kitchen)" without (STR) still plays where the app lists it.
 export function refusalText(ref, t) {
   if (!ref) return '';
   if (ref.free) {
     return ref.name ? t('spotify.accountRefusedFreeNamed', { account: ref.name }) : t('spotify.accountRefusedFree');
+  }
+  const speaker = String(ref.speaker || '').trim();
+  if (speaker) {
+    return ref.name
+      ? t('spotify.accountRefusedNamedAt', { account: ref.name, speaker })
+      : t('spotify.accountRefusedAt', { speaker });
   }
   return ref.name ? t('spotify.accountRefusedNamed', { account: ref.name }) : t('spotify.accountRefused');
 }

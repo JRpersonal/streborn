@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  SPOTIFY_SUPPORT_MESSAGE, SPOTIFY_SUPPORT_URL,
+  SPOTIFY_SUPPORT_MESSAGE, SPOTIFY_SUPPORT_MESSAGE_MAX, SPOTIFY_SUPPORT_URL, entryNameFromReply,
   refusalFor, refusalFromReply, refusalHelp, refusalHTML, refusalNoticeFor, refusalPanelHTML, refusalSupportFor, refusalText,
   strSpotifyLocation,
 } from './spotifyrefused.js';
 import { COPIED_MS, refusalSupportAction } from './spotifyrefusedsupport.js';
 import { accountRow } from './views/spotifyui2model.js';
 import { srcOf } from './test/source.js';
+import { tIn } from './i18n/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant'];
@@ -27,13 +28,23 @@ describe('refusalFromReply', () => {
   });
 
   it('takes the sticky flag and the account name', () => {
-    expect(refusalFromReply({ accountRefused: true, accountRefusedName: ' Alex ' })).toEqual({ name: 'Alex', free: false, premium: false, sticky: true });
-    expect(refusalFromReply({ accountRefused: true })).toEqual({ name: '', free: false, premium: false, sticky: true });
-    expect(refusalFromReply({ accountRefused: true, product: 'PREMIUM' })).toEqual({ name: '', free: false, premium: true, sticky: true });
+    expect(refusalFromReply({ accountRefused: true, accountRefusedName: ' Alex ' })).toEqual({ name: 'Alex', free: false, premium: false, sticky: true, speaker: '' });
+    expect(refusalFromReply({ accountRefused: true })).toEqual({ name: '', free: false, premium: false, sticky: true, speaker: '' });
+    expect(refusalFromReply({ accountRefused: true, product: 'PREMIUM' })).toEqual({ name: '', free: false, premium: true, sticky: true, speaker: '' });
+  });
+
+  it('keeps the name the speaker has in the Spotify app, without (STR) (#2464)', () => {
+    expect(refusalFromReply({ accountRefused: true, stereo: { role: 'none', advertise: 'Bose (Grace right) (STR)' } }).speaker).toBe('Bose (Grace right)');
+    // A pair's leader advertises the pair.
+    expect(entryNameFromReply({ stereo: { role: 'master', pairName: 'Grace pair', advertise: 'Grace pair (STR)' } })).toBe('Grace pair');
+    // A follower advertises nothing; an older agent says nothing.
+    expect(entryNameFromReply({ stereo: { role: 'follower', advertise: '' } })).toBe('');
+    expect(entryNameFromReply({})).toBe('');
+    expect(entryNameFromReply(null)).toBe('');
   });
 
   it('falls back to the short-lived flag of an older agent, without a name', () => {
-    expect(refusalFromReply({ audioKeyRefused: true })).toEqual({ name: '', free: false, premium: false, sticky: false });
+    expect(refusalFromReply({ audioKeyRefused: true })).toEqual({ name: '', free: false, premium: false, sticky: false, speaker: '' });
   });
 
   it('tells a free account from a Premium or unknown one', () => {
@@ -74,6 +85,7 @@ describe('refusalHelp', () => {
 describe('the words, in every language', () => {
   const keys = [
     'spotify.accountRefused', 'spotify.accountRefusedNamed', 'spotify.accountRefusedFree', 'spotify.accountRefusedFreeNamed',
+    'spotify.accountRefusedAt', 'spotify.accountRefusedNamedAt',
     'spotify.refusedMore', 'spotify.refusedWhy', 'spotify.refusedTry', 'spotify.refusedFreeWhy', 'spotify.refusedFreeTry',
   ];
   it('has every key in all 14 bundles', () => {
@@ -82,6 +94,12 @@ describe('the words, in every language', () => {
       for (const k of keys) expect(b[k], `${l} ${k}`).toBeTruthy();
       expect(b['spotify.accountRefusedFreeNamed'], l).toContain('{{account}}');
       expect(b['spotify.accountRefusedNamed'], l).toContain('{{account}}');
+      // The forms with the speaker name both of its entries (#2464).
+      expect(b['spotify.accountRefusedNamedAt'], l).toContain('{{account}}');
+      for (const k of ['spotify.accountRefusedAt', 'spotify.accountRefusedNamedAt']) {
+        expect(b[k], `${l} ${k}`).toContain('{{speaker}} (STR)');
+        expect(b[k].split('{{speaker}}').length - 1, `${l} ${k}`).toBe(2);
+      }
       // What to do and the cure point at the (STR) entry.
       expect(b['spotify.refusedTry'], l).toContain('(STR)');
       expect(b['spotify.refusedFreeTry'], l).toContain('(STR)');
@@ -105,6 +123,10 @@ describe('the words, in every language', () => {
     // What still plays, and what does not: the keys.
     expect(en['spotify.refusedTry']).toBe('In the Spotify app, the speaker\'s own entry is the one with just its name, without (STR). Spotify keys on the speaker use the (STR) way, so they stay silent with this account.');
     expect(en['spotify.refusedFreeTry']).toContain('then save your Spotify presets again.');
+    // The plainer words of #2464: the Spotify app's list, and the entry
+    // without (STR), by its name when the app knows it.
+    expect(en['spotify.accountRefused']).toBe("Spotify won't stream this account on (STR). If the Spotify app also lists this speaker without (STR), that entry still plays it.");
+    expect(en['spotify.accountRefusedAt']).toBe("Spotify won't stream this account on “{{speaker}} (STR)”. If the Spotify app also lists “{{speaker}}” without (STR), that one still plays it.");
     // A free account is never promised the speaker's own entry.
     for (const k of ['spotify.accountRefusedFree', 'spotify.accountRefusedFreeNamed', 'spotify.refusedFreeWhy', 'spotify.refusedFreeTry']) {
       expect(en[k], k).not.toContain('without (STR)');
@@ -117,6 +139,20 @@ describe('refusalText', () => {
     expect(refusalText({ name: 'Alex' }, t)).toBe('spotify.accountRefusedNamed|{"account":"Alex"}');
     expect(refusalText({ name: '' }, t)).toBe('spotify.accountRefused');
     expect(refusalText(null, t)).toBe('');
+  });
+
+  it('names the speaker\'s entries when it knows the name (#2464)', () => {
+    expect(refusalText({ name: '', speaker: 'Kitchen' }, t)).toBe('spotify.accountRefusedAt|{"speaker":"Kitchen"}');
+    expect(refusalText({ name: 'Alex', speaker: 'Kitchen' }, t)).toBe('spotify.accountRefusedNamedAt|{"account":"Alex","speaker":"Kitchen"}');
+    // A free account keeps its own words.
+    expect(refusalText({ name: '', free: true, speaker: 'Kitchen' }, t)).toBe('spotify.accountRefusedFree');
+  });
+
+  it('reads well in English and German', () => {
+    const en = (k, p) => tIn('en', k, p);
+    expect(refusalText({ name: '', speaker: 'Bose (Grace right)' }, en)).toBe("Spotify won't stream this account on “Bose (Grace right) (STR)”. If the Spotify app also lists “Bose (Grace right)” without (STR), that one still plays it.");
+    const de = (k, p) => tIn('de', k, p);
+    expect(refusalText({ name: 'Anna', speaker: 'Küche' }, de)).toBe('Spotify sperrt das Konto Anna für „Küche (STR)“. Zeigt die Spotify-App auch „Küche“ ohne (STR), spielt dieser Eintrag es weiterhin.');
   });
 });
 
@@ -151,7 +187,7 @@ describe('UI 2.0 accounts row', () => {
   it('marks the speaker whose logged-in account Spotify refuses', () => {
     const r = accountRow({ host: BOX.host, port: BOX.port, name: 'Kitchen' }, { account: 'id1', accountRefused: true, canRecall: true }, {});
     expect(r.refused).toBe(true);
-    expect(r.refusal).toEqual({ name: '', free: false, premium: false, sticky: true });
+    expect(r.refusal).toEqual({ name: '', free: false, premium: false, sticky: true, speaker: '' });
     const free = accountRow({ host: BOX.host, port: BOX.port, name: 'Kitchen' }, { account: 'id1', accountRefused: true, canRecall: true, product: 'free' }, {});
     expect(free.refusal.free).toBe(true);
     const paint = srcOf('paintAccounts');
@@ -240,13 +276,25 @@ describe('Spotify support, for every refusal that is not a free account\'s', () 
 
   it('the message for Spotify is short, polite, English and names no period', () => {
     const msg = SPOTIFY_SUPPORT_MESSAGE;
-    expect(msg.startsWith('Hello Spotify Support,')).toBe(true);
     expect(msg).toContain('librespot');
     expect(msg).toContain('Spotify Connect');
-    expect(msg).toContain('Please enable my account');
-    expect(msg.trim().endsWith('Thank you')).toBe(true);
-    expect(msg.length).toBeLessThan(700);
+    expect(msg).toContain('Please enable it.');
     expect(msg).not.toMatch(/year|month|[–—]/i);
+  });
+
+  it('fits Spotify\'s support chat whole, capitalised, with the error code (#2464)', () => {
+    const msg = SPOTIFY_SUPPORT_MESSAGE;
+    // The chat cut the old letter at 150 characters: "...shut down t".
+    expect(SPOTIFY_SUPPORT_MESSAGE_MAX).toBe(150);
+    expect(msg.length).toBeLessThanOrEqual(SPOTIFY_SUPPORT_MESSAGE_MAX);
+    expect(msg).not.toContain('\n');
+    expect(msg).toMatch(/^[A-Z]/);
+    expect(msg).toMatch(/[.!]$/);
+    // The code the engine logs for each refused track.
+    expect(msg).toContain('error code 1');
+    // The phone remote copies the very same words.
+    const page = readFileSync(new URL('../../../internal/webui/assets/index.html', import.meta.url), 'utf8');
+    expect(page).toContain(`var SP_SUPPORT_MESSAGE = ${JSON.stringify(msg)};`);
   });
 });
 

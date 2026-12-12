@@ -103,4 +103,22 @@ describe('waitForPlayState', () => {
     await vi.advanceTimersByTimeAsync(4000);
     await expect(p).resolves.toBe('playing');
   });
+
+  it('stops at what stopOn notes, before anything else is judged (#2464)', async () => {
+    const refused = xml({ ps: 'BUFFERING_STATE', src: 'UPNP' }).replace('</nowPlaying>', '<strKeyNote slot="6" code="spotify-refused" id="1" ageSec="1"/></nowPlaying>');
+    status.mockResolvedValueOnce(xml({ ps: 'BUFFERING_STATE', src: 'UPNP' })).mockResolvedValue(refused);
+    const seen = [];
+    const stopOn = (x) => { seen.push(x); return x.includes('<strKeyNote'); };
+    const p = waitForPlayState(box, Date.now() + 26000, { before: statusSig(A), stopOn });
+    await vi.advanceTimersByTimeAsync(4000);
+    await expect(p).resolves.toBe('noted');
+    expect(seen).toHaveLength(2);
+  });
+
+  it('a stopOn that notes nothing changes nothing', async () => {
+    status.mockResolvedValue(B);
+    const p = waitForPlayState(box, Date.now() + 26000, { before: statusSig(A), stopOn: () => false });
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(p).resolves.toBe('playing');
+  });
 });

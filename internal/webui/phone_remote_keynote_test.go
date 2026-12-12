@@ -19,8 +19,12 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 		`case '` + KeyOutcomeNoLogin + `': return T.knNoLogin;`,
 		`case '` + KeyOutcomeNotReachable + `': return T.knNotReachable;`,
 		`case '` + KeyOutcomeAccountRefusedPlayedCurrent + `': return n.account ? fmt(T.knRefusedNamed, { account: n.account }) : T.knRefused;`,
-		// The PlayPlay refusal keeps the words of the refusal notice (#2306).
-		`case '` + KeyOutcomeSpotifyRefused + `': return T.spRefused;`,
+		// The PlayPlay refusal keeps the words of the refusal notice (#2306),
+		// with the speaker's entry by name (#2464); a key saved without an
+		// account gets its own cure instead (#2318).
+		`case '` + KeyOutcomeSpotifyRefused + `':`,
+		`return spRefusedLead({ name: '', free: false });`,
+		`if (keyNoteNoAccount(n)) return T.kbNoAccountWhy + ' ' + T.kbNoAccountStep;`,
 		`var KEY_NOTE_MAX_AGE_SEC = 120;`,
 		`keyNoteSeen[k] === 'done'`,
 	} {

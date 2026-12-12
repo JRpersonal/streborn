@@ -145,10 +145,11 @@ for (const ui2 of [false, true]) {
         .toEqual(['https://support.spotify.com/contact-spotify-support/']);
 
       await copyBtn.click();
-      await expect.poll(async () => (await mock.calls('runtime.ClipboardSetText')).map((c) => c.args[0].split('\n')[0]))
-        .toEqual(['Hello Spotify Support,']);
+      await expect.poll(async () => (await mock.calls('runtime.ClipboardSetText')).length).toBe(1);
       const copied = (await mock.calls('runtime.ClipboardSetText'))[0].args[0];
-      expect(copied).toContain('Please enable my account');
+      // One line that fits Spotify's support chat whole, with the code (#2464).
+      expect(copied).toContain('(error code 1). Please enable it.');
+      expect(copied.length).toBeLessThanOrEqual(150);
       await expect(copyBtn).toHaveText(en('spotify.refusedSupportCopied'));
       await runFor(page, 2_500);
       await expect(copyBtn).toHaveText(en('spotify.refusedSupportCopy'));

@@ -224,12 +224,8 @@ func TestPhoneSpotifySupportForEveryNonFreeRefusal(t *testing.T) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	i := strings.Index(page, "var SP_SUPPORT_MESSAGE = '")
-	if i < 0 {
-		t.Fatal("SP_SUPPORT_MESSAGE not found")
-	}
-	msg := page[i : i+strings.Index(page[i:], "';\n")]
-	for _, want := range []string{"Hello Spotify Support,", "Spotify Connect", "librespot", "Please enable my account", "Thank you"} {
+	msg := spSupportMessage(t, page)
+	for _, want := range []string{"Spotify Connect", "librespot", "error code 1", "Please enable it."} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("the message for Spotify lacks %q", want)
 		}

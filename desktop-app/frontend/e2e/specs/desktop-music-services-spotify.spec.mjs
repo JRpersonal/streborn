@@ -87,8 +87,9 @@ for (const ui2 of [false, true]) {
       await copy.click();
       await expect.poll(async () => (await mock.calls('runtime.ClipboardSetText')).length).toBe(1);
       const text = (await mock.calls('runtime.ClipboardSetText'))[0].args[0];
-      expect(text.startsWith('Hello Spotify Support,')).toBe(true);
-      expect(text).toContain('Please enable my account for this Spotify Connect device.');
+      // One line that fits Spotify's support chat whole (#2464).
+      expect(text.startsWith("My account can't play on my Bose speaker's Spotify Connect")).toBe(true);
+      expect(text.length).toBeLessThanOrEqual(150);
       await expect(copy).toHaveText(en('spotify.refusedSupportCopied'));
 
       // Keyboard: the two buttons are reached with Tab.
