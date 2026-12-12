@@ -403,9 +403,17 @@ func (s *Server) SetHoldSaveTestFn(fn func(on bool, d time.Duration) time.Time) 
 // the speaker's own :8090/key counts for the hold-to-save as a physical one
 // does, so the path can be verified without a hand on the speaker. Test only:
 // it lives in RAM, switches itself off after the given minutes (at most 30)
-// and is gone after a restart.
+// and is gone after a restart. Like every test harness it sits behind the
+// developer switch (devtools.go) and only answers a request from the LAN.
 func (s *Server) handleHoldSaveTest(w http.ResponseWriter, r *http.Request) {
+	if !s.requireDevTools(w, r) {
+		return
+	}
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	if !isLocalRequest(r) {
+		refuseLANOnly(w, r, "debug only from LAN")
 		return
 	}
 	if s.holdSaveTestFn == nil {

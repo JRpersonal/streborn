@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -26,6 +27,7 @@ func hookStore(t *testing.T, replaceSlots []int, additionalSlots []int) *webhook
 	if err != nil {
 		t.Fatalf("load webhooks store: %v", err)
 	}
+	s.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 	cfg := webhooks.Config{Buttons: map[string]webhooks.Trigger{}}
 	add := func(slots []int, mode string) {
 		for _, slot := range slots {

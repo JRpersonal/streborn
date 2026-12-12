@@ -604,7 +604,7 @@ func (a *App) enableSSHViaAgent(host string) bool {
 		return false
 	}
 	a.logger.Info("ssh via agent: SSH closed but the STR agent is reachable; asking it to open SSH", "host", host, "port", bi.Port)
-	resp, err := a.boxDo(host, bi.Port, http.MethodPost, "/api/agent/enable-ssh", "", "")
+	resp, err := a.boxDo(host, bi.Port, http.MethodPost, "/api/agent/enable-ssh", "application/json", "{}")
 	if err != nil {
 		a.logger.Warn("ssh via agent: enable-ssh request failed", "host", host, "err", err)
 		return false

@@ -75,6 +75,13 @@ func (s *Server) handleWebhooks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "webhooks not configured", http.StatusServiceUnavailable)
 		return
 	}
+	// LAN-only, reading included: a stored URL can carry a secret (a Home
+	// Assistant webhook id is the whole credential), and a webhook fires a
+	// request from the speaker.
+	if !isLocalRequest(r) {
+		refuseLANOnly(w, r, "webhooks only from LAN")
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
 		writeJSON(w, http.StatusOK, s.webhooks.Get())
@@ -107,6 +114,10 @@ func (s *Server) handleWebhooksTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	if !isLocalRequest(r) {
+		refuseLANOnly(w, r, "webhooks only from LAN")
 		return
 	}
 	var a webhooks.Action

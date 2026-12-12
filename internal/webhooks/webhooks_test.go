@@ -198,6 +198,7 @@ func TestFireKeyFallsBackToLegacyThumb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.SetHTTPClient(srv.Client()) // the target listens on loopback
 	s.cfg = Config{
 		Thumb:   Action{Enabled: true, URL: srv.URL + "/thumb"},
 		Buttons: map[string]Trigger{KeyThumbsDown: {Action: Action{Enabled: true, URL: srv.URL + "/down"}}},

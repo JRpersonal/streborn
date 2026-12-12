@@ -2435,7 +2435,7 @@ func (s *Server) Run(ctx context.Context) error {
 	// keep alive requests.
 	srv := &http.Server{
 		Addr:              s.addr,
-		Handler:           corsMiddleware(mux),
+		Handler:           corsMiddleware(newCrossOriginGuard(s.logger).handler(mux)),
 		ReadHeaderTimeout: agentReadHeaderTimeout,
 		IdleTimeout:       agentIdleTimeout,
 	}

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The two write-capable debug endpoints must be invisible unless explicitly
@@ -27,13 +28,19 @@ func TestWriteCapableDebugEndpointsAreOffByDefault(t *testing.T) {
 	}{
 		{"/api/debug/native-preset-probe", `{"slot":6}`, s.handleNativeProbe},
 		{"/api/debug/marge-lab", `{"target":"192.168.0.2:9080"}`, s.handleMargeLab},
+		{"/api/debug/probe?url=http://192.0.2.1/", ``, s.handleDebugProbe},
+		{"/api/debug/hold-save-test", `{"acceptAppKeys":true}`, s.handleHoldSaveTest},
 	}
 	for _, c := range cases {
 		t.Run(c.path, func(t *testing.T) {
-			w := httptest.NewRecorder()
-			c.fn(w, httptest.NewRequest(http.MethodPost, c.path, strings.NewReader(c.body)))
-			if w.Code != http.StatusNotFound {
-				t.Fatalf("%s answered %d, want 404 so it is not even discoverable", c.path, w.Code)
+			for _, method := range []string{http.MethodGet, http.MethodPost} {
+				req := httptest.NewRequest(method, c.path, strings.NewReader(c.body))
+				req.RemoteAddr = "127.0.0.1:40000"
+				w := httptest.NewRecorder()
+				c.fn(w, req)
+				if w.Code != http.StatusNotFound {
+					t.Fatalf("%s %s answered %d, want 404 so it is not even discoverable", method, c.path, w.Code)
+				}
 			}
 		})
 	}
@@ -92,5 +99,39 @@ func TestDevToolsOptIn(t *testing.T) {
 	t.Setenv("STR_DEV_TOOLS", "0")
 	if devToolsEnabled() {
 		t.Fatal("STR_DEV_TOOLS=0 must not enable them")
+	}
+}
+
+// With the developer switch on, the hold-to-save test switch still answers
+// only a request sent from the LAN directly.
+func TestHoldSaveTestSwitchIsLANOnlyEvenWithDevTools(t *testing.T) {
+	t.Setenv("STR_DEV_TOOLS", "1")
+	s := New(":0", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	calls := 0
+	s.SetHoldSaveTestFn(func(bool, time.Duration) time.Time {
+		calls++
+		return time.Now()
+	})
+	post := func(remote string, hdr map[string]string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/debug/hold-save-test", strings.NewReader(`{"acceptAppKeys":true}`))
+		req.RemoteAddr = remote
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		s.handleHoldSaveTest(w, req)
+		return w.Code
+	}
+	if code := post("203.0.113.9:4000", nil); code != http.StatusForbidden {
+		t.Fatalf("non-LAN caller: %d, want 403", code)
+	}
+	if code := post("192.168.1.20:4000", map[string]string{"X-Forwarded-For": "203.0.113.9"}); code != http.StatusForbidden {
+		t.Fatalf("proxied caller: %d, want 403", code)
+	}
+	if calls != 0 {
+		t.Fatalf("switch flipped %d times by refused callers", calls)
+	}
+	if code := post("192.168.1.20:4000", nil); code != http.StatusOK {
+		t.Fatalf("LAN caller: %d, want 200", code)
 	}
 }

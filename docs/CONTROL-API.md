@@ -13,10 +13,21 @@ Two rules do apply. Calls that change the speaker's configuration (alarms,
 Wi-Fi, max and start volume, favourites, display, Pandora, Deezer, key and
 group bindings, reboot) answer `403` unless the caller is in a private address
 range or in the speaker's own subnet; playback, volume, power, presets, groups
-and announcements have no such check. And a web page on another origin cannot
-use the API from a browser: its preflight is refused with `403` and answers
-carry no CORS permission. Call the API from a server or script (Home
-Assistant, Node-RED, curl), not from JavaScript in a dashboard page.
+and announcements have no such check. The same LAN rule covers the webhook
+settings (`/api/webhooks`, reading included, and `/api/webhooks/test`), and a
+request that came through a proxy (it carries `Forwarded`, `X-Forwarded-For`,
+`Via` or a similar header) counts as not being from the LAN.
+
+And a web page on another origin cannot use the API from a browser: every
+state-changing request (`POST`, `PUT`, `DELETE`, ...) that a browser sends for
+a page from another origin is refused with `403` before it does anything, its
+preflight is refused with `403`, and answers carry no CORS permission. Reading
+with `GET` is not refused, but the page is not allowed to see the answer. This
+applies to a browser dashboard served from another host or port too. Clients
+that are not web pages (Home Assistant, Node-RED, ioBroker, curl, scripts,
+native apps) send no `Origin` header and are not affected, and neither is the
+speaker's own page or the ST Reborn app. Call the API from a server or script,
+not from JavaScript in a dashboard page.
 
 ## Base URL and discovery
 

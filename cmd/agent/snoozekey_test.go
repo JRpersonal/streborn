@@ -30,6 +30,7 @@ func TestSnoozeKeySkipsWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 	if err := wh.Set(webhooks.Config{Buttons: map[string]webhooks.Trigger{
 		webhooks.KeyThumbsDown: {Action: webhooks.Action{Enabled: true, URL: target.URL + "/down"}},
 	}}); err != nil {
@@ -113,6 +114,7 @@ func TestAuxSnoozeSkipsWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 	if err := wh.Set(webhooks.Config{Buttons: map[string]webhooks.Trigger{
 		"aux": {Action: webhooks.Action{Enabled: true, URL: target.URL + "/aux"}},
 	}}); err != nil {

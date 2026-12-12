@@ -39,6 +39,9 @@ func sendUDPPacket(host string, port int, payload []byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if err := checkUDPTarget(raddr.IP); err != nil {
+		return 0, err
+	}
 	_ = pc.SetWriteDeadline(time.Now().Add(4 * time.Second))
 	return pc.WriteTo(payload, raddr)
 }

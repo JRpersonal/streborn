@@ -146,7 +146,8 @@ Each boundary is covered in detail in
   restricted to `http`/`https` schemes (`safeHTTPURL`), so `file://`
   and friends never reach the Bose renderer.
 - State-changing and diagnostic webui endpoints (agent OTA update,
-  reboot, WLAN reconfigure, AirPlay toggle, debug state/probe) only
+  reboot, WLAN reconfigure, AirPlay toggle, debug state, the webhook
+  settings and their test button) only
   accept requests from private LAN source addresses, or from an
   address on one of the speaker's own subnets (`isLocalLAN`), and only
   when the request carries no proxy header (`Forwarded`,
@@ -159,6 +160,54 @@ Each boundary is covered in detail in
   source-gated. The desktop app never sends speaker traffic through an
   HTTP(S)_PROXY (`speakerProxy`), so a proxy set on the PC cannot get
   the app refused.
+- Development harnesses that act or fetch on request
+  (`/api/debug/native-preset-probe`, `/api/debug/marge-lab`,
+  `/api/debug/probe`, `/api/debug/hold-save-test`) are off on every
+  speaker and answer `404` unless the developer switch is set
+  (`STR_DEV_TOOLS=1` or the `/mnt/nv/streborn/devtools` marker,
+  `devtools.go`). Even then they stay LAN-only.
+- **Other websites cannot change the speaker.** The LAN gate does not
+  stop a web page the owner opens: its JavaScript runs in a browser that
+  is on the LAN. So every state-changing request (anything but `GET`,
+  `HEAD`, `OPTIONS`) passes Go's `http.CrossOriginProtection` first
+  (`crossorigin.go`): a browser request whose `Sec-Fetch-Site` says it is
+  not same-origin, or whose `Origin` host differs from the `Host` it was
+  sent to, is refused with `403` before any handler runs. Allowed are
+  the speaker's own page (same-origin on `:8888`, `:17008` and its
+  `.local` name), the desktop app's webview origins
+  (`allowedCORSOrigins`), `/api/agent/self-update` (its own origin
+  check, see below), a page a reverse proxy serves for its own host
+  (`Origin` equal to `X-Forwarded-Host`, a header a foreign page cannot
+  add without a preflight that is refused), and every client that sends
+  no `Origin` (the desktop app's Go code, Home Assistant, the mobile
+  apps, curl). `/api/agent/ssh` and `/api/agent/enable-ssh` also require
+  a JSON content type. Limits: a browser dashboard served from another
+  origin cannot drive the speaker (native clients are unaffected); and a
+  page whose own host name resolves to the speaker's address is
+  same-origin to the guard, as it always was to CORS, so the LAN gate
+  is what still applies there.
+- **Webhooks cannot reach the speaker's own services.** A webhook is a
+  request the speaker sends to an address the owner typed in. Its client
+  refuses loopback, unspecified, link-local, multicast and every address
+  of the speaker itself at dial time (`netutil.DialGuardOutbound`),
+  follows no redirect, and every request carries
+  `Via: 1.1 str-webhook`, so any STR speaker it reaches treats it as
+  proxied and keeps its LAN-only endpoints shut. UDP and Wake-on-LAN
+  targets refuse loopback, unspecified, link-local and the speaker's own
+  addresses; broadcast and other LAN devices stay allowed. The stream
+  proxy's guard (`DialGuardSSRF`) is unchanged: it still allows the LAN,
+  including other speakers, because that is where users' own streams
+  and the group peers live.
+- **The app updates only from STR's own releases.** The update check
+  accepts only a release tag (`v1.2.3`, optionally `-preview.N`), the
+  release manifest must name that same version, every artifact URL must
+  sit directly under
+  `https://github.com/JRpersonal/streborn/releases/download/<version>/`,
+  its file name must be a plain name, and the download is verified
+  against the manifest's SHA-256 (macOS additionally checks the code
+  signature and Team ID before an in-place swap). The notice's manual
+  download link opens only `st-reborn.de` or the project's GitHub
+  releases.
 - A speaker that updates itself (the phone remote's "Software update",
   `/api/agent/self-update`) installs only what the release's
   `update.json` lists, and only when its Ed25519 signature verifies
@@ -373,6 +422,9 @@ those paths require coordinated review per `.github/CODEOWNERS`.
 - STR does not authenticate clients of the agent web UI. Any device
   on the LAN that can reach the agent (`:8888`, or `:17008` on
   whitelisted/BCO-chassis boxes) can edit presets and trigger playback.
+  What it does refuse is a state-changing request a browser sends for a
+  page from another origin (see "Other websites cannot change the
+  speaker" above).
 - STR does not sandbox the desktop application. It runs with the
   privileges of the user who launched it.
 - STR does not attempt to verify the integrity of the stock speaker
