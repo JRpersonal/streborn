@@ -215,8 +215,11 @@ echo "TFR_WIPED:$WIPED"
 	// it (2026-12-12, an ST10). Forgotten without RemoveSpeakerFromList's
 	// "does it answer" refusal: it may answer for a few seconds yet while it
 	// goes down. An OTA pin would keep it shown as mid-update, so it goes too.
-	// Once the Bose app has set it up again, discovery finds it as a new one.
+	// The tombstone keeps discovery from bringing it straight back while it is
+	// still answering on its way down. Once the Bose app has set it up again,
+	// discovery finds it as a new one.
 	a.clearPostOTA(host)
+	a.tombstoneResetSpeaker(host)
 	a.forgetSpeakerEntry(host)
 	res.Removed = true
 	a.logger.Info("true_factory_reset: speaker taken off the list", "host", host)

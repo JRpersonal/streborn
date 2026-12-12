@@ -444,6 +444,9 @@ func (a *App) AddBoxByIP(host string) (BoxInfo, error) {
 		a.discCache = map[string]discEntry{}
 	}
 	a.discCache[box.Host] = discEntry{box: box, seen: now}
+	// Connecting by address is the owner's own word that the speaker is back:
+	// a reset tombstone would only grey the entry out again on the next cycle.
+	delete(a.resetTombstones, box.Host)
 	a.discMu.Unlock()
 	a.logger.Info("AddBoxByIP: added speaker", "host", box.Host, "kind", box.Kind, "name", box.Name, "version", box.Version)
 	return box, nil
