@@ -17,6 +17,7 @@ import {
 } from './api.js';
 import { maybeShowSpeakerUpdateCard } from './banners/speakerupdate.js';
 import { fmtRate } from './format.js';
+import { safeAppDownloadUrl } from './update/downloadurl.js';
 import { t } from './i18n/index.js';
 import { state } from './state.js';
 import { noteCheckFailed, noteCheckSucceeded, shouldSayChecksAreFailing } from './updatecheckhealth.js';
@@ -112,9 +113,10 @@ export async function checkAppUpdate(manual) {
     // Keep the banner discreet: version, a single "What's new" LINK to
     // the release notes (not the notes inline, which took too much space
     // and does not interest every user), and the download button.
-    // Only treat a real http(s) URL as a download link; anything else is
-    // ignored so we never hand junk to the system browser.
-    const dlUrl = (typeof m.downloadUrl === 'string' && /^https?:\/\//i.test(m.downloadUrl)) ? m.downloadUrl : '';
+    // Only STR's own website or its GitHub releases count as a download
+    // link (update/downloadurl.js); anything else is ignored so the system
+    // browser is never sent anywhere else.
+    const dlUrl = safeAppDownloadUrl(m.downloadUrl);
     const repo = ((state.appInfo && state.appInfo.githubUrl) || 'https://github.com/JRpersonal/streborn').replace(/\/+$/, '');
     // /releases/latest always resolves to the newest PUBLISHED release, so it
     // never 404s on a draft/just-published tag (the "page not found" a user hit).
