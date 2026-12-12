@@ -21,6 +21,7 @@
 import { t } from '../../i18n/index.js';
 import { escapeHtml, escapeAttr, boxModelSupport, modelNoteKey } from '../../utils.js';
 import { connectBusy, connectFocus, connectHTML, restoreConnectFocus } from '../state.js';
+import { isStrStarting } from '../../strstarting.js';
 
 // FACTORY is the radio value of "not on the network yet".
 export const FACTORY = '__factory';
@@ -56,6 +57,9 @@ export function findModel(boxes, { label, selected = '' } = {}) {
         modelNote: modelNoteKey(b.model || b.type),
         // STR is on it but does not answer: installing again repairs it.
         strNotRunning: !!b.strNotRunning,
+        // ... or it is only starting up again after a restart (#2096): no
+        // repair yet, it may answer in a moment (strstarting.js).
+        starting: !!b.strNotRunning && !b.offline && isStrStarting(b),
         selected: selected === b.host && !b.offline,
       });
     } else {
@@ -80,15 +84,16 @@ export function selectedCandidate(model) {
 }
 
 function candidateHTML(c) {
-  const pill = c.offline
-    ? `<span class="u-pill u-pill--danger"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t('ui2.pill.offline'))}</span>`
-    : c.strNotRunning
-      ? `<span class="u-pill u-pill--warn"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t('speaker.strNotRunningBadge'))}</span>`
-      : `<span class="u-pill u-pill--accent"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t('speaker.needsInstallBadge'))}</span>`;
+  const pillOf = (tone, key) => `<span class="u-pill u-pill--${tone}"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t(key))}</span>`;
+  const pill = c.offline ? pillOf('danger', 'ui2.pill.offline')
+    : c.starting ? pillOf('muted', 'speaker.strStartingBadge')
+      : c.strNotRunning ? pillOf('warn', 'speaker.strNotRunningBadge')
+        : pillOf('accent', 'speaker.needsInstallBadge');
   const meta = [c.model, c.host].filter(Boolean).join(' · ');
   const notes = [];
   if (c.offline) notes.push(t('ui2.setup.wizard.find.offlineNote', { name: c.name }));
-  if (c.strNotRunning) notes.push(t('ui2.setup.wizard.find.repairNote'));
+  if (c.starting) notes.push(t('ui2.speakers.list.startingUpNote'));
+  else if (c.strNotRunning) notes.push(t('ui2.setup.wizard.find.repairNote'));
   if (c.modelNote) notes.push(t(c.modelNote));
   return `<li class="w2-row${c.selected ? ' is-selected' : ''}${c.offline ? ' is-offline' : ''}" data-host="${escapeAttr(c.host)}">`
     + '<label class="w2-choice">'

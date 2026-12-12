@@ -1286,8 +1286,11 @@ html.a11y-contrast .speaker-update-card .suc-ver { color: #fff; }
   letter-spacing: 0.3px;
 }
 /* "STR not running": a box STR once ran on whose agent is gone while the stock
-   firmware still answers. Grey, not red: it is a repair hint, not an invite. */
-.box-stock-badge.box-stock-badge-gone {
+   firmware still answers. Grey, not red: it is a repair hint, not an invite.
+   "STR starting" is the same box inside its start-up window (#2096): grey as
+   well, it is no fault and asks nothing of anyone. */
+.box-stock-badge.box-stock-badge-gone,
+.box-stock-badge.box-stock-badge-starting {
   color: var(--c-muted);
 }
 

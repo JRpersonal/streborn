@@ -11,6 +11,7 @@ import { firewallBannerView, firewallUnblockToast, firewallSuspectGate } from '.
 import { wingetFailureView } from './wingetupdate.js';
 import { boxCannotReachInternet } from './nointernet.js';
 import { onUpdateRunningChange } from './updaterunning.js';
+import { noteStrStarting } from './strstarting.js';
 import { checkTargets, failingSpeakers, needsAttention, precheckHTML, runSpeakerChecks } from './speakercheck.js';
 import { wantsFastPoll } from './trackprogress.js';
 import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from './restartspeaker.js';
@@ -1751,6 +1752,9 @@ function refreshEverySpeaker() {
 // identically (current-box re-bind, speaker select, badges, setup picker).
 function applyBoxList(list) {
   state.boxes = applyPendingNames(list || []);
+  // Which speakers that ran STR are only starting up again (strstarting.js):
+  // their lists say "STR starting", not "STR not running" (#2096).
+  noteStrStarting(state.boxes);
   // A round of a display game finished since the last look: tell the player
   // when it set a new highscore (arcadeshare.js).
   announceHighscores(state.boxes, {

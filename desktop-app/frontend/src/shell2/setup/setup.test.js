@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { setLocale } from '../../i18n/index.js';
 import { FACTORY, findHTML, findModel, selectedCandidate } from './find.js';
+import { noteStrStarting } from '../../strstarting.js';
 import { installBusy, installIntroHTML, installNoteHTML, installOutcome, outcomeStepState } from './install.js';
 import { confirmHTML, confirmLiveText, confirmLoop, newStrHost, strSnapshot } from './confirm.js';
 import { EXTERNAL_FLASH_QUIET_MS, clearFlashMark, flashMark, markFlash } from './check.js';
@@ -79,6 +80,19 @@ describe('Find', () => {
     expect(html).toContain('Ready for STR');
     expect(html).toContain('Offline');
     expect(html).toContain('On STR');
+  });
+
+  it('says "STR starting" for a speaker STR ran on that is only starting up again (#2096)', () => {
+    const den = STOCK(55, 'Den', { strNotRunning: true });
+    noteStrStarting([{ ...den, offline: true }], Date.now() - 1000);
+    noteStrStarting([den], Date.now());
+    const m = findModel([den], {});
+    expect(m.candidates[0].starting).toBe(true);
+    const html = findHTML(m);
+    expect(html).toContain('u-pill--muted');
+    expect(html).toContain('STR starting');
+    expect(html).toContain('STR is starting on this speaker.');
+    expect(html).not.toContain('STR not running');
   });
 
   it('explains an empty list and still offers the speaker that is not on the network', () => {
