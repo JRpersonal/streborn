@@ -76,13 +76,14 @@ test('an older answer that arrives late does not put an outdated list back', asy
     }
     await route.fulfill({ json: newer });
   });
-  await page.evaluate(() => { window.loadRecent(); });
+  await page.evaluate(() => { window.olderRead = window.loadRecent(); });
   await expect.poll(() => n).toBe(1);
   await page.evaluate(() => window.loadRecent());
   await expect(page.locator(ROWS)).toHaveCount(4);
   releaseOld();
-  await page.waitForTimeout(300);
-  await expect(page.locator(ROWS)).toHaveCount(4);
+  // The older read has run to its end, with the old list in hand.
+  await page.evaluate(() => window.olderRead);
+  expect(await page.locator(ROWS).count()).toBe(4);
   await expect(page.locator(ROWS).first()).toContainText('Fresh Demo FM');
 });
 
