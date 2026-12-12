@@ -1249,11 +1249,13 @@ async function saveThroughApp(b, slot) {
   let last = null;
   let cleared = false;
   let conflict = null;
-  // A short note with steps of its own (full, the Spotify key refusal of
-  // #2434) says both here: the editor's line is no key tile it could stretch.
-  await deps.saveCurrentToSlot(slot, (text, kind, full = '') => {
+  // A tile's short note says all of it here, the editor's line is no key tile
+  // it could stretch: whole when the note has one (a failed save, the full
+  // sentence with key and speaker), else the short words and their steps
+  // (full, the Spotify key refusal of #2434).
+  await deps.saveCurrentToSlot(slot, (text, kind, full = '', whole = '') => {
     if (text == null) { cleared = true; last = null; return; }
-    last = { tone: kind, text: full ? `${text} ${full}` : text };
+    last = { tone: kind, text: whole || (full ? `${text} ${full}` : text) };
   }, { onConflict: (err) => { conflict = err; } });
   if (conflict) throw conflict;
   // A cleared line is a speaker switched while the save was out: it said

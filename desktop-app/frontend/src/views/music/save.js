@@ -35,7 +35,7 @@ import {
   showToast,
   spotifySaveContextURI,
 } from '../../utils.js';
-import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../../shell2/feedback.js';
+import { keyFailedNote, keyHolds, keySavingVerdict, keyVerdict } from '../../shell2/feedback.js';
 import { decodeProxyUrl, loadPresets } from './presets.js';
 import { refreshStatus } from './status.js';
 import { noteSpotifyInfo } from './keyblocks.js';
@@ -49,10 +49,13 @@ function keyWords(slot, box = state.currentBox) {
 }
 
 // reportKeyFailed puts a save that did not happen into the key's own line,
-// with the reason in the app's words.
+// with the reason in the app's words: first on the tile, the whole sentence
+// with key and speaker as its full text and for any line that is no tile
+// (keyFailedNote; report's third and fourth argument).
 function reportKeyFailed(report, slot, reason, kind = 'error') {
   const { n, speaker } = keyWords(slot);
-  report(keyFailedVerdict(n, speaker, reason).text, kind);
+  const note = keyFailedNote(n, speaker, reason);
+  report(note.text, kind, note.full, note.full);
 }
 
 // announceSaved is the end of every successful save. The current layout

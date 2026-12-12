@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict, playVerdict, sentVerdict, startingVerdict,
+  keyFailedNote, keyFailedVerdict, keyHolds, keySavingVerdict, keyTileError, keyVerdict, playVerdict, sentVerdict, startingVerdict,
   verdictFromPlayState,
 } from './feedback.js';
 import { setLocale } from '../i18n/index.js';
@@ -62,6 +62,41 @@ describe('key verdicts', () => {
     expect(keyFailedVerdict(2, 'Office', 'The speaker is busy.')).toEqual({ kind: 'error', text: 'Key 2 of Office was not changed: The speaker is busy.' });
     expect(keyFailedVerdict(2, 'Office', 'Nothing plays.', 'warn').kind).toBe('warn');
     expect(keyFailedVerdict(2, 'Office', '').text).toContain('Key 2 of Office');
+  });
+
+  // Discussion #2434: a key tile shows two lines of a note, and the note
+  // already sits in that key, so the reason comes first there.
+  it('puts the reason first for a key tile, key and speaker in the full text', () => {
+    expect(keyFailedNote(2, 'Office', 'The speaker is busy.')).toEqual({
+      kind: 'error',
+      text: 'Not changed: The speaker is busy.',
+      full: 'Key 2 of Office was not changed: The speaker is busy.',
+    });
+    expect(keyFailedNote(2, 'Office', 'Nothing plays.', 'warn').kind).toBe('warn');
+    const none = keyFailedNote(2, 'Office', '');
+    expect(none.text).toMatch(/^Not changed: \S/);
+    expect(none.full).toContain('Key 2 of Office');
+  });
+
+  it('says any other failed key action the same way, and whole without a reason', () => {
+    expect(keyTileError('ui2.feedback.keyClearFailedShort', 'Key 2 of Office was not cleared. Busy.', 'Busy.'))
+      .toEqual({ text: 'Not cleared: Busy.', full: 'Key 2 of Office was not cleared. Busy.' });
+    expect(keyTileError('ui2.feedback.keyNotStartedShort', 'Key 2 did not start on Office. Busy.', 'Busy.').text).toBe('Did not start: Busy.');
+    expect(keyTileError('ui2.feedback.keyNotStartedShort', 'Key 2 did not start on Office. ', '')).toEqual({ text: 'Key 2 did not start on Office. ', full: '' });
+  });
+
+  it('has the short forms in every language, each with its reason', () => {
+    const dir = new URL('../i18n/bundles/', import.meta.url);
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+      const b = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+      expect(b['ui2.radio.notChanged'], f).toContain('{{error}}');
+      expect(b['ui2.feedback.keyNotStartedShort'], f).toContain('{{reason}}');
+      expect(b['ui2.feedback.keyClearFailedShort'], f).toContain('{{reason}}');
+      for (const k of ['ui2.radio.notChanged', 'ui2.feedback.keyNotStartedShort', 'ui2.feedback.keyClearFailedShort']) {
+        expect(b[k], `${f} ${k}`).not.toContain('{{n}}');
+        expect(b[k], `${f} ${k}`).not.toContain('{{speaker}}');
+      }
+    }
   });
 });
 

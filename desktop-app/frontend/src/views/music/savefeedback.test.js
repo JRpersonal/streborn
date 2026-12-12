@@ -110,9 +110,13 @@ describe('a hold-to-save with the preview\'s report hook', () => {
     const report = vi.fn();
     await save.saveCurrentToSlot(3, report);
     expect(ui.showError).not.toHaveBeenCalled();
-    const [text, kind] = report.mock.calls[report.mock.calls.length - 1];
+    const [text, kind, full, whole] = report.mock.calls[report.mock.calls.length - 1];
     expect(kind).toBe('error');
-    expect(text).toMatch(/^Key 3 of Kitchen was not changed: /);
+    // The reason first on the tile (#2434), key and speaker in the full text,
+    // which a line that is no tile shows whole.
+    expect(text).toBe('Not changed: status 500: disk full');
+    expect(full).toMatch(/^Key 3 of Kitchen was not changed: /);
+    expect(whole).toBe(full);
   });
 
   it('says in the key that nothing plays', async () => {
@@ -120,9 +124,10 @@ describe('a hold-to-save with the preview\'s report hook', () => {
     const report = vi.fn();
     await save.saveCurrentToSlot(2, report);
     expect(ui.showToast).not.toHaveBeenCalled();
-    const [text, kind] = report.mock.calls[report.mock.calls.length - 1];
+    const [text, kind, full] = report.mock.calls[report.mock.calls.length - 1];
     expect(kind).toBe('warn');
-    expect(text).toMatch(/^Key 2 of Kitchen was not changed: /);
+    expect(text).toMatch(/^Not changed: /);
+    expect(full).toMatch(/^Key 2 of Kitchen was not changed: /);
   });
 
   it('names a stereo pair as the pair, for the Spotify stream it plays (#1587, #1077 issue 27)', async () => {

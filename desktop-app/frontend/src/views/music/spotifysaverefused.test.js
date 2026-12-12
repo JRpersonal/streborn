@@ -113,14 +113,15 @@ describe('the agent refuses a Spotify key no account could play', () => {
     expect(save.spotifyKeyRefusalNote('')).toBeNull();
   });
 
-  it('keeps other errors in the key line as before, named with the key', async () => {
+  it('puts the reason of other errors first, the key and speaker in the full text', async () => {
     api.SaveSpotifyPreset.mockRejectedValue('status 422: {"code":"spotify-uri-unplayable"}');
     const report = vi.fn();
     await save.saveCurrentToSlot(2, report);
-    const [text, kind, full] = report.mock.calls.at(-1);
+    const [text, kind, full, whole] = report.mock.calls.at(-1);
     expect(kind).toBe('error');
-    expect(text).toMatch(/^Key 2 of Bose 1 was not changed: /);
-    expect(full).toBeUndefined();
+    expect(text).toBe(`Not changed: ${en['preset.spotifyNotSaveable']}`);
+    expect(full).toBe(`Key 2 of Bose 1 was not changed: ${en['preset.spotifyNotSaveable']}`);
+    expect(whole).toBe(full);
   });
 
   it('every language says where to connect', () => {
