@@ -26,8 +26,6 @@ const folder = {
   ],
 };
 
-const t = (key, vars) => `${key}:${vars ? vars.name : ''}`;
-
 describe('queueNowItem', () => {
   it('is the track the agent handed the speaker, even while the speaker still names the one before', () => {
     // The speaker lags: its location is still track A, the queue is on B.
@@ -104,22 +102,22 @@ describe('playingLibraryURLs', () => {
 });
 
 describe('libraryRowStatus', () => {
-  it('marks the row that plays, on the selected speaker', () => {
-    expect(libraryRowStatus(null, true, 'Kitchen', t)).toEqual({ tone: 'ok', text: 'ui2.library.playingOn:Kitchen' });
-    expect(libraryRowStatus(null, false, 'Kitchen', t)).toBe(null);
+  it('a row that plays has no line of its own: its colour and bars say it (#1587)', () => {
+    expect(libraryRowStatus(null, true)).toBe(null);
+    expect(libraryRowStatus(null, false)).toBe(null);
   });
 
   it('keeps the answer to a press first: a click still starting, a key just saved', () => {
     const busy = { tone: 'busy', text: 'Starting on Kitchen' };
     const saved = { tone: 'ok', text: 'On key 3 of Kitchen' };
-    expect(libraryRowStatus(busy, true, 'Kitchen', t)).toBe(busy);
-    expect(libraryRowStatus(saved, true, 'Kitchen', t)).toBe(saved);
+    expect(libraryRowStatus(busy, true)).toBe(busy);
+    expect(libraryRowStatus(saved, true)).toBe(saved);
   });
 
   it('a failure stays until the row plays after all', () => {
     const err = { tone: 'error', text: 'did not start' };
-    expect(libraryRowStatus(err, false, 'Kitchen', t)).toBe(err);
-    expect(libraryRowStatus(err, true, 'Kitchen', t).tone).toBe('ok');
+    expect(libraryRowStatus(err, false)).toBe(err);
+    expect(libraryRowStatus(err, true)).toBe(null);
   });
 });
 

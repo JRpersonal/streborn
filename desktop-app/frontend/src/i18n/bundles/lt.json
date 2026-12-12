@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Groti aplanką: {{name}}",
   "ui2.library.playTrack": "Groti „{{title}}“",
   "ui2.library.playTrackOn": "Groti „{{title}}“: {{name}}",
-  "ui2.library.playingOn": "Groja: {{name}}",
   "ui2.library.playsOn": "Groja: {{name}}. Kitą garsiakalbį pasirinkite garsiakalbių sąraše.",
   "ui2.library.repeatAll": "Kartoti: visus",
   "ui2.library.repeatOff": "Kartoti: išjungta",

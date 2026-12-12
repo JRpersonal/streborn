@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "フォルダーを {{name}} で再生",
   "ui2.library.playTrack": "「{{title}}」を再生",
   "ui2.library.playTrackOn": "「{{title}}」を {{name}} で再生",
-  "ui2.library.playingOn": "{{name}} で再生中",
   "ui2.library.playsOn": "{{name}} で再生します。別のスピーカーはスピーカー一覧で選べます。",
   "ui2.library.repeatAll": "リピート: すべて",
   "ui2.library.repeatOff": "リピート: オフ",

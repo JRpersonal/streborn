@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Відтворити теку на: {{name}}",
   "ui2.library.playTrack": "Відтворити «{{title}}»",
   "ui2.library.playTrackOn": "Відтворити «{{title}}» на: {{name}}",
-  "ui2.library.playingOn": "Грає на: {{name}}",
   "ui2.library.playsOn": "Грає на: {{name}}. Іншу колонку можна вибрати у списку колонок.",
   "ui2.library.repeatAll": "Повтор: усе",
   "ui2.library.repeatOff": "Повтор: вимк.",

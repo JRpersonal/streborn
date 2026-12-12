@@ -28,7 +28,7 @@ import { keyLabel, keyNum } from '../../presetrows.js';
 import { state } from '../../state.js';
 import { speakerUnitName } from '../../unitname.js';
 import { $, escapeHtml, friendlyErrorText, getBoxLabel } from '../../utils.js';
-import { KEY_NOTE_FADE_MS, playVerdict, startingVerdict, verdictFromPlayState } from '../../shell2/feedback.js';
+import { KEY_NOTE_FADE_MS, OK_FADE_MS, fadeOk, playVerdict, startingVerdict, verdictFromPlayState } from '../../shell2/feedback.js';
 import { folderKeyFromPresets, isFolderKeyRefusal, isLibraryFav, libraryFavCard } from '../../libraryfav.js';
 import { strBoxes } from '../../boxes.js';
 import { replayLibraryCard } from '../recent.js';
@@ -51,7 +51,8 @@ import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/sta
 // recall, save, rename, clear or pick of that key, per speaker and slot, in
 // the tile's own status line. Kept across the tile rebuilds renderPresets
 // does on every status change, so an answer stays until it was read. A done
-// ("Key 4 on Kitchen saved") leaves after KEY_OK_FADE_MS: the key's own station
+// ("Key 4 on Kitchen saved") leaves after KEY_OK_FADE_MS, the app's one time
+// for a success (feedback.js OK_FADE_MS, discussion #1587): the key's own station
 // and logo already say it, and a done that stayed for good read as a notice
 // stuck on the key (discussion #2122). A warning or an error leaves after
 // KEY_NOTE_FADE_MS, long enough to read a four-line notice: it is the answer
@@ -63,7 +64,7 @@ import { noSpeakersState, onStatesChange, speakersPhase } from '../../shell2/sta
 // held then. Only "saving" stays, until its verdict replaces it.
 const keyStatus = new Map();
 const keyStatusId = (host, slot) => `${host}|${slot}`;
-export const KEY_OK_FADE_MS = 6000;
+export const KEY_OK_FADE_MS = OK_FADE_MS;
 export { KEY_NOTE_FADE_MS };
 
 let built = false;
@@ -586,10 +587,14 @@ export function uniqueStations(list) {
 const rowOwner = (key) => `radio:${key}`;
 
 // setStatus records what a station's row reports and repaints only that line,
-// so focus and the open details stay where they are.
+// so focus and the open details stay where they are. A success ("Playing on
+// Kitchen", a station on a key) leaves on its own after a few seconds
+// (feedback.js fadeOk, discussion #1587): the player says what plays. A newer
+// line on the row keeps its own time.
 function setStatus(key, st) {
   if (st) status.set(key, st);
   else status.delete(key);
+  if (st) fadeOk(st.kind, () => status.get(key) === st, () => setStatus(key, null));
   const li = [...document.querySelectorAll('#searchResults .ui2-st')].find((el) => el.dataset.key === key);
   const line = li && li.querySelector('.ui2-st-status');
   if (!line) return;

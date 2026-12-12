@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Atskaņot mapi: {{name}}",
   "ui2.library.playTrack": "Atskaņot “{{title}}”",
   "ui2.library.playTrackOn": "Atskaņot “{{title}}”: {{name}}",
-  "ui2.library.playingOn": "Skan: {{name}}",
   "ui2.library.playsOn": "Skan: {{name}}. Citu skaļruni izvēlieties skaļruņu sarakstā.",
   "ui2.library.repeatAll": "Atkārtot: visus",
   "ui2.library.repeatOff": "Atkārtot: izslēgts",

@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Map afspelen op {{name}}",
   "ui2.library.playTrack": "„{{title}}” afspelen",
   "ui2.library.playTrackOn": "„{{title}}” afspelen op {{name}}",
-  "ui2.library.playingOn": "Speelt op {{name}}",
   "ui2.library.playsOn": "Speelt af op {{name}}. Kies een andere speaker in de speakerlijst.",
   "ui2.library.repeatAll": "Herhalen: alles",
   "ui2.library.repeatOff": "Herhalen: uit",

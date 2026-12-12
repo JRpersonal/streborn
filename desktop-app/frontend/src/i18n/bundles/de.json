@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Ordner auf {{name}} abspielen",
   "ui2.library.playTrack": "„{{title}}“ abspielen",
   "ui2.library.playTrackOn": "„{{title}}“ auf {{name}} abspielen",
-  "ui2.library.playingOn": "Läuft auf {{name}}",
   "ui2.library.playsOn": "Spielt auf {{name}}. Einen anderen Lautsprecher wählst du in der Lautsprecherliste.",
   "ui2.library.repeatAll": "Wiederholen: alle",
   "ui2.library.repeatOff": "Wiederholen: aus",

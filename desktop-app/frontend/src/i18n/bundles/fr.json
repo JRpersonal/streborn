@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Lire le dossier sur {{name}}",
   "ui2.library.playTrack": "Lire « {{title}} »",
   "ui2.library.playTrackOn": "Lire « {{title}} » sur {{name}}",
-  "ui2.library.playingOn": "En lecture sur {{name}}",
   "ui2.library.playsOn": "Lecture sur {{name}}. Choisis une autre enceinte dans la liste des enceintes.",
   "ui2.library.repeatAll": "Répéter : tout",
   "ui2.library.repeatOff": "Répéter : non",

@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "تشغيل المجلد على {{name}}",
   "ui2.library.playTrack": "تشغيل «{{title}}»",
   "ui2.library.playTrackOn": "تشغيل «{{title}}» على {{name}}",
-  "ui2.library.playingOn": "قيد التشغيل على {{name}}",
   "ui2.library.playsOn": "يعمل على {{name}}. اختر سماعة أخرى من قائمة السماعات.",
   "ui2.library.repeatAll": "التكرار: الكل",
   "ui2.library.repeatOff": "التكرار: متوقف",

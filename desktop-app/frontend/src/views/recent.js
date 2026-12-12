@@ -30,7 +30,7 @@ import { shell2Mounted } from '../shell2/mount.js';
 import { keyButtonHTML } from '../shell2/keybtn.js';
 import { listStateNow, noSpeakersState } from '../shell2/state.js';
 import { loadingHTML } from '../shell2/library.js';
-import { keyHolds, keySavingVerdict, keyVerdict, startingVerdict, verdictFromPlayState } from '../shell2/feedback.js';
+import { fadeOk, keyHolds, keySavingVerdict, keyVerdict, startingVerdict, verdictFromPlayState } from '../shell2/feedback.js';
 import { claimPlay, onPlayClaim, ownsPlay, playLine, playLinesToDrop, speakerStopped, stoppedPlayLines } from '../shell2/playclaim.js';
 import { nowPlayingSig, waitForPlayState } from './library.js';
 import { keyNoteForPress, keyNoteText } from '../keyoutcome.js';
@@ -534,13 +534,17 @@ const cardStatus = new Map();
 // setCardStatus writes a verdict into the card's line (the error line, with
 // a tone): "Starting on Kitchen...", then "Playing on Kitchen" only once the
 // speaker reported it, or "Sent to Kitchen. It has not started yet." A
-// status, not an alert, unless it is an error.
+// status, not an alert, unless it is an error. A success leaves on its own
+// after a few seconds (feedback.js fadeOk, discussion #1587): the card's
+// now-playing badge and the player say what plays; a newer line keeps its own
+// time.
 function setCardStatus(c, st) {
   cardErrors.delete(c.cardKey);
   // A "Playing on" line remembers when it was set, so a stop seen before it
   // does not take it away (stoppedPlayLines).
   if (st && st.kind === 'ok' && st.playHost && typeof st.okAt !== 'number') st = { ...st, okAt: Date.now() };
   if (st) cardStatus.set(c.cardKey, st); else cardStatus.delete(c.cardKey);
+  if (st) fadeOk(st.kind, () => cardStatus.get(c.cardKey) === st, () => setCardStatus(c, null));
   const line = cardErrLine(c);
   if (!line) return;
   line.className = `rc-err${st && st.kind ? ` rc-err--${st.kind}` : ''}`;

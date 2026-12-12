@@ -30,6 +30,7 @@ import { t } from '../i18n/index.js';
 import { state } from '../state.js';
 import { labelVia } from '../boxes.js';
 import { escapeAttr, escapeHtml, showError, showToast } from '../utils.js';
+import { fadeOk } from './feedback.js';
 
 // ---- the library helpers (moved from shell2/library.js) ---------------------
 
@@ -549,9 +550,15 @@ export function wireStates(doc = typeof document !== 'undefined' ? document : nu
 
 const REPORT_HOSTS = 'li, .u-card, .ui2-player, [data-report]';
 
+// The report each section line shows now, so a success that fades takes only
+// itself away, never a newer report in the same line.
+const shownReport = new WeakMap();
+
 // sectionReport writes a result into the row, card or player anchorEl sits in:
 // one line, role=status (role=alert for an error), kept in that section until
-// the next report replaces it. Outside the preview it is the classic feedback,
+// the next report replaces it. A success empties the line on its own after a
+// few seconds (feedback.js fadeOk, discussion #1587); a warning, an error or
+// a line still busy stays. Outside the preview it is the classic feedback,
 // unchanged: a toast, or the error dialog for an error.
 //   r  { tone: 'ok' | 'warn' | 'busy' | 'error', text }
 export function sectionReport(anchorEl, r = {}) {
@@ -577,6 +584,13 @@ export function sectionReport(anchorEl, r = {}) {
   line.setAttribute('role', tone === 'error' ? 'alert' : 'status');
   line.dataset.tone = tone;
   line.textContent = text;
+  const shown = {};
+  shownReport.set(line, shown);
+  fadeOk(tone, () => shownReport.get(line) === shown, () => {
+    shownReport.delete(line);
+    line.textContent = '';
+    delete line.dataset.tone;
+  });
   return line;
 }
 

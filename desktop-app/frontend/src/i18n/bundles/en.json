@@ -2591,7 +2591,6 @@
   "ui2.library.playFolderOn": "Play folder on {{name}}",
   "ui2.library.playTrack": "Play “{{title}}”",
   "ui2.library.playTrackOn": "Play “{{title}}” on {{name}}",
-  "ui2.library.playingOn": "Playing on {{name}}",
   "ui2.library.playsOn": "Plays on {{name}}. Choose another speaker in the speaker list.",
   "ui2.library.repeatAll": "Repeat: all",
   "ui2.library.repeatOff": "Repeat: off",

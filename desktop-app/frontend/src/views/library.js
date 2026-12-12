@@ -52,6 +52,7 @@ import { libraryTrackRef, saveLibraryTrackPreset } from '../librarytrackref.js';
 import { withoutMacMetadata, speakerRefusingPushes } from '../libraryplayfail.js';
 import { parsePresetConflict } from '../presetmove.js';
 import { libraryRowStatus } from '../librarynow.js';
+import { fadeOk } from '../shell2/feedback.js';
 import { nextRepeat, playModeInUse, shownRepeat } from '../playmodeinuse.js';
 import { folderStack, sharedAlbum, splitCardFolder } from '../shell2/gotosource.js';
 import { PLAY_ICON } from '../glyphs.js';
@@ -947,10 +948,14 @@ export function statusKey(item) {
 
 // setLibStatus stores a row's feedback and writes it into the row if the row
 // is on screen, without redrawing the list (focus and scroll stay). null
-// clears it. Only the preview draws these lines.
+// clears it. Only the preview draws these lines. A success ("On key 3 of
+// Kitchen") leaves on its own after a few seconds (feedback.js fadeOk,
+// discussion #1587), from the store too, so the Library drawn again later
+// does not bring it back; a newer line on the same key keeps its own time.
 function setLibStatus(key, st) {
   if (st) libState.ui2.status.set(key, st); else libState.ui2.status.delete(key);
   paintLibStatus(key);
+  if (st) fadeOk(st.tone, () => libState.ui2.status.get(key) === st, () => setLibStatus(key, null));
 }
 
 // rowPlays says whether a status key names the track that plays right now
@@ -1005,7 +1010,7 @@ function rowStatusFor(key) {
   const stored = libState.ui2.status.get(key) || null;
   if (!key.startsWith('u:')) return stored;
   const url = key.slice(2);
-  return libraryRowStatus(stored, !!url && libNowURLs.includes(url), speakerName(), t);
+  return libraryRowStatus(stored, !!url && libNowURLs.includes(url));
 }
 
 // libraryNowPlaying is told by the now-playing line which URLs play now
@@ -1024,8 +1029,8 @@ export function libraryNowPlaying(urls, opts = {}) {
   const touched = new Set([...libNowURLs, ...next].map((u) => `u:${u}`));
   libNowURLs = next;
   for (const key of touched) {
-    // The row itself is marked in both layouts; only the preview has the
-    // "Playing on Kitchen" line under it.
+    // The row itself is marked in both layouts; the preview's line under it
+    // follows too (a failure of a row that plays now is dropped).
     paintLibNow(key);
     if (ui2()) paintLibStatus(key);
   }
@@ -1195,8 +1200,8 @@ async function libraryPlay(item) {
     setTimeout(deps.refreshStatus, 1500);
     if (ui2()) {
       verifyLibraryPlayback(item, target, (r) => {
-        // Once the speaker plays it, the live marker says "Playing on X"
-        // (libraryNowPlaying) and moves on with the music; a stored line
+        // Once the speaker plays it, the row's playing colour and bars say so
+        // (libraryNowPlaying) and move on with the music; a stored line
         // here stayed on this row after the next track had started (#1874).
         if (!r || r.ok) setLibStatus(key, null);
         else setLibStatus(key, { tone: 'error', text: r.msg });
@@ -1468,9 +1473,13 @@ async function libraryPlayFolder(fromId) {
         if (openFolderId() !== folder) return; // another folder is open by now
         if (v === 'gone') setLibStatus('folder', null);
         else if (v === 'playing') {
+          // The running track's row (its colour and bars) and the player say
+          // that it plays; a "The folder is playing" line under the button
+          // only repeated them (discussion #1587). Only the note about
+          // stepped-over hi-res songs is news.
           setLibStatus('folder', hiResNote
             ? { tone: 'warn', text: `${t('ui2.library.folderPlaying', { name: spk })} ${hiResNote}` }
-            : { tone: 'ok', text: t('ui2.library.folderPlaying', { name: spk }) });
+            : null);
         } else setLibStatus('folder', { tone: 'warn', text: t('ui2.library.folderNotStarted', { name: spk }) });
       });
       return;

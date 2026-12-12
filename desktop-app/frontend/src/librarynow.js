@@ -78,17 +78,18 @@ export function playingLibraryURLs({ queue = null, location = '', decodedLocatio
 
 // libraryRowStatus is the line under a Library track row. stored is the
 // row's own feedback (views/library.js setLibStatus): "Starting on X" while a
-// click waits for the speaker, "On key 3 of X" after a save, a failure when a
-// track did not start. playing says whether the row is the track that plays
-// now.
+// click waits for the speaker, "On key 3 of X" after a save (it leaves on its
+// own, feedback.js OK_FADE_MS), a failure when a track did not start. playing
+// says whether the row is the track that plays now.
 //
-// The answer to a press comes first: a click still waiting ("Playing on X" is
-// said only once the speaker plays it) or a save that just landed. Then the
-// live marker, which follows the running track. A stored failure stays only
-// while that row does not play: a track that failed once and plays now is
-// playing.
-export function libraryRowStatus(stored, playing, speaker, t) {
+// The row that plays says so with its colour and its moving bars (#1874), and
+// the sidebar names the speaker: a "Playing on X" line under it as well only
+// made the list busier (discussion #1587), so a playing row has no line of
+// its own. The answer to a press still comes first: a click still waiting or
+// a save that just landed. A stored failure stays only while that row does
+// not play: a track that failed once and plays now is playing.
+export function libraryRowStatus(stored, playing) {
   if (stored && (stored.tone === 'busy' || stored.tone === 'ok')) return stored;
-  if (playing) return { tone: 'ok', text: t('ui2.library.playingOn', { name: speaker }) };
+  if (playing) return null;
   return stored || null;
 }
