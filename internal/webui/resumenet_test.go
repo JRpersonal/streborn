@@ -13,30 +13,55 @@ import (
 	"github.com/JRpersonal/streborn/internal/presets"
 )
 
-// fakeNet is a network that comes up at a set moment: until then the probe
-// answers "not ready" the way a speaker straight out of a power cut does.
+// fakeNet is a network the test switches on: until then the probe answers
+// "not ready" the way a speaker straight out of a power cut does. Driven by
+// the test, not by a clock, so a loaded machine cannot let the network come
+// up before the resume even looked.
 type fakeNet struct {
 	mu      sync.Mutex
-	readyAt time.Time // zero = never
-	hosts   []string
+	ready   bool
+	upAt    time.Time
 	probes  int
+	probed  chan struct{} // closed on the first probe
+	onceCls sync.Once
 }
 
-func (f *fakeNet) probe(_ context.Context, host string) (bool, string) {
+func newFakeNet(ready bool) *fakeNet {
+	return &fakeNet{ready: ready, probed: make(chan struct{})}
+}
+
+func (f *fakeNet) probe(_ context.Context, _ string) (bool, string) {
+	f.onceCls.Do(func() { close(f.probed) })
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.probes++
-	f.hosts = append(f.hosts, host)
-	if !f.readyAt.IsZero() && !time.Now().Before(f.readyAt) {
+	if f.ready {
 		return true, ""
 	}
 	return false, "no network interface with carrier and an address yet"
 }
 
+// comeUp switches the network on.
+func (f *fakeNet) comeUp() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ready, f.upAt = true, time.Now()
+}
+
 func (f *fakeNet) cameUp() time.Time {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.readyAt
+	return f.upAt
+}
+
+// awaitProbe waits until the resume asked for the network the first time.
+func (f *fakeNet) awaitProbe(t *testing.T, d time.Duration) {
+	t.Helper()
+	select {
+	case <-f.probed:
+	case <-time.After(d):
+		t.Fatal("the resume never checked the network")
+	}
 }
 
 // netWaitServer is resumeTestServer with a fast network wait and a captured
@@ -60,11 +85,16 @@ func netWaitServer(t *testing.T, nowPlaying string, fn *fakeNet, waitCap time.Du
 // must wait until the network is up, and say once that it is waiting.
 func TestTheWakeResumeWaitsForTheNetworkAfterAPowerCut(t *testing.T) {
 	t.Parallel()
-	fn := &fakeNet{readyAt: time.Now().Add(700 * time.Millisecond)}
-	s, rec, logs := netWaitServer(t, `<nowPlaying source="INVALID_SOURCE"/>`, fn, 10*time.Second)
+	fn := newFakeNet(false)
+	s, rec, logs := netWaitServer(t, `<nowPlaying source="INVALID_SOURCE"/>`, fn, 30*time.Second)
 
 	s.ResumeLastPlay()
-	if !waitForSOAP(rec, 8*time.Second) {
+	fn.awaitProbe(t, 10*time.Second)
+	if waitForSOAP(rec, 500*time.Millisecond) {
+		t.Fatalf("pushed while the network was down: %v\n%s", rec.list(), logs.String())
+	}
+	fn.comeUp()
+	if !waitForSOAP(rec, 10*time.Second) {
 		t.Fatalf("the resume never pushed once the network was up:\n%s", logs.String())
 	}
 	if first := rec.firstAt(); first.Before(fn.cameUp()) {
@@ -82,7 +112,7 @@ func TestTheWakeResumeWaitsForTheNetworkAfterAPowerCut(t *testing.T) {
 // A speaker whose network is already up resumes without waiting or logging.
 func TestTheWakeResumeDoesNotWaitOnAWorkingNetwork(t *testing.T) {
 	t.Parallel()
-	fn := &fakeNet{readyAt: time.Now().Add(-time.Second)}
+	fn := newFakeNet(true)
 	s, rec, logs := netWaitServer(t, `<nowPlaying source="INVALID_SOURCE"/>`, fn, 10*time.Second)
 	s.ResumeLastPlay()
 	if !waitForSOAP(rec, 6*time.Second) {
@@ -96,11 +126,13 @@ func TestTheWakeResumeDoesNotWaitOnAWorkingNetwork(t *testing.T) {
 // The listener switching the speaker off while the resume waits wins.
 func TestTheWakeResumeStandsDownWhenStoppedDuringTheNetworkWait(t *testing.T) {
 	t.Parallel()
-	fn := &fakeNet{readyAt: time.Now().Add(800 * time.Millisecond)}
-	s, rec, logs := netWaitServer(t, `<nowPlaying source="INVALID_SOURCE"/>`, fn, 10*time.Second)
+	fn := newFakeNet(false)
+	s, rec, logs := netWaitServer(t, `<nowPlaying source="INVALID_SOURCE"/>`, fn, 30*time.Second)
 	s.ResumeLastPlay()
-	time.Sleep(400 * time.Millisecond)
+	fn.awaitProbe(t, 10*time.Second)
+	time.Sleep(50 * time.Millisecond)
 	s.NoteUserStop()
+	fn.comeUp()
 	if waitForSOAP(rec, 2*time.Second) {
 		t.Fatalf("resumed a speaker the listener stopped during the wait: %v\n%s", rec.list(), logs.String())
 	}
@@ -113,10 +145,10 @@ func TestTheWakeResumeStandsDownWhenStoppedDuringTheNetworkWait(t *testing.T) {
 // cap STR pushes as it always did and says so.
 func TestTheWakeResumeGoesAheadAfterTheCap(t *testing.T) {
 	t.Parallel()
-	fn := &fakeNet{}
+	fn := newFakeNet(false)
 	s, rec, logs := netWaitServer(t, `<nowPlaying source="INVALID_SOURCE"/>`, fn, 300*time.Millisecond)
 	s.ResumeLastPlay()
-	if !waitForSOAP(rec, 6*time.Second) {
+	if !waitForSOAP(rec, 15*time.Second) {
 		t.Fatalf("the resume gave up instead of going ahead after the cap:\n%s", logs.String())
 	}
 	if !strings.Contains(logs.String(), "the network is still not ready, resuming anyway") {
@@ -128,9 +160,14 @@ func TestTheWakeResumeGoesAheadAfterTheCap(t *testing.T) {
 // frame beat the agent's first gabbo connect: same wait.
 func TestTheReconnectRecoveryWaitsForTheNetwork(t *testing.T) {
 	t.Parallel()
-	fn := &fakeNet{readyAt: time.Now().Add(2500 * time.Millisecond)}
-	s, rec, logs := netWaitServer(t, `<nowPlaying source="INVALID_SOURCE"/>`, fn, 10*time.Second)
+	fn := newFakeNet(false)
+	s, rec, logs := netWaitServer(t, `<nowPlaying source="INVALID_SOURCE"/>`, fn, 30*time.Second)
 	s.RecoverAfterReconnect()
+	fn.awaitProbe(t, 15*time.Second)
+	if waitForSOAP(rec, 500*time.Millisecond) {
+		t.Fatalf("pushed while the network was down: %v", rec.list())
+	}
+	fn.comeUp()
 	if !waitForSOAP(rec, 10*time.Second) {
 		t.Fatalf("the reconnect recovery never pushed:\n%s", logs.String())
 	}
