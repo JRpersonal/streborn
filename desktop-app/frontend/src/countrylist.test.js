@@ -5,7 +5,7 @@
 // These tests pin the six added entries and the translated bundle coverage
 // behind them, so the gap cannot silently reopen.
 import { describe, it, expect } from 'vitest';
-import { getCountries } from './localization.js';
+import { COUNTRIES_TOP, getCountries, ownCountry } from './localization.js';
 import { setLocale, getLocale } from './i18n/index.js';
 import en from './i18n/bundles/en.json';
 import de from './i18n/bundles/de.json';
@@ -71,5 +71,50 @@ describe('language and region placeholder wording', () => {
       expect(bundle['settingsView.langUnreachable'], loc).toBeTruthy();
     }
     expect(de['settingsView.langUnreachable']).toBe('noch nicht gemeldet');
+  });
+});
+
+// The head of the dropdown (discussion #1587): the user's own country first,
+// then the countries with the most STR users as the website's user map ranks
+// them. The old hardcoded DE/AT/CH had Switzerland ahead of the Netherlands.
+describe('the pinned countries at the top of the dropdown', () => {
+  const head = (lang) => getCountries(lang).slice(0, 6).map((c) => c.cc);
+
+  it('follows the user map ranking: Germany, the Netherlands, Austria, Belgium', () => {
+    expect(COUNTRIES_TOP).toEqual(['DE', 'NL', 'AT', 'BE']);
+    expect(head('')).toEqual(['', 'DE', 'NL', 'AT', 'BE', expect.any(String)]);
+  });
+
+  it('puts the country of the system language first, once', () => {
+    expect(head('fr-CH').slice(0, 6)).toEqual(['', 'CH', 'DE', 'NL', 'AT', 'BE']);
+    expect(head('nl-NL').slice(0, 5)).toEqual(['', 'NL', 'DE', 'AT', 'BE']);
+    expect(head('de-DE').slice(0, 5)).toEqual(['', 'DE', 'NL', 'AT', 'BE']);
+    expect(head('en-US').slice(0, 6)).toEqual(['', 'US', 'DE', 'NL', 'AT', 'BE']);
+    for (const lang of ['fr-CH', 'nl-NL', 'en-US', '']) {
+      const ccs = getCountries(lang).map((c) => c.cc);
+      expect(new Set(ccs).size, lang).toBe(ccs.length);
+    }
+  });
+
+  it('reads the region of a language tag, and only an offered one', () => {
+    expect(ownCountry('nl-BE')).toBe('BE');
+    expect(ownCountry('de_AT')).toBe('AT');
+    expect(ownCountry('zh-Hant-TW')).toBe('TW');
+    // A bare language names no country; "en" is not the United States.
+    expect(ownCountry('de')).toBe('');
+    expect(ownCountry('en')).toBe('');
+    // A region the dropdown does not offer, or none at all.
+    expect(ownCountry('es-419')).toBe('');
+    expect(ownCountry('xx-ZZ')).toBe('');
+    expect(ownCountry(undefined)).toBe('');
+  });
+
+  it('sorts everything after the pinned ones by name', () => {
+    const before = getLocale();
+    setLocale('en');
+    const rest = getCountries('').slice(1 + COUNTRIES_TOP.length).map((c) => c.name);
+    setLocale(before);
+    expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b)));
+    expect(rest).not.toContain('Germany');
   });
 });
