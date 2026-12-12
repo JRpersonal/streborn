@@ -738,6 +738,63 @@ A box that is not re-pointed (a second seek within the 5 s re-point debounce)
 receives the jump as a discontinuity inside its stream. libvorbis and FFmpeg
 decode that with a warning and no gap (checked on a real libvorbis file).
 
+### A change in the Spotify app does not wait for the queue (`lookahead.go`, #2351)
+
+Field case (ST10 pair, 2026-12-08 08:48:44): a skip in the Spotify app. The
+engine logged `loaded track ... (paused: false, ... prefetched: false)` at
+44.966, the drain met the new song's BOS at 51.247, and only then did the
+app-skip detector re-point the speaker, which started the song about two
+seconds later. The 6.3 s in between were the old song still queued in front
+of the drain, read at the music's pace:
+
+- the engine's pending pipe write (go-librespot's passthrough output reads
+  16 KiB from the source and writes it to the pipe in one call);
+- the kernel pipe between the engine's stdout and the agent (64 KiB);
+- the drain's read buffer (`newOggPageReader`, a `bufio.Reader` that holds
+  what one pipe read returned, up to another 64 KiB).
+
+About 144 KiB at most; 87 KiB in the field case, 6.3 s at that song's 114
+kbps (524 KB over 37.6 s on its boundary line). The pacing (lead cap) keeps
+the drain reading at real time once the speaker is ten seconds ahead, so
+whatever the engine writes last waits for all of that.
+STR's own skips never had the problem (their skip cut drops the old song up
+to its BOS unpaced); a change made in the Spotify app was only seen at the
+boundary.
+
+Now the engine's announcement starts a look-ahead: a "loaded track/episode"
+line that plays (`paused: false`) and is not the late line of a boundary
+already handed on, or the engine's `seek` event. The drain then reads on
+unpaced and HOLDS the pages, nothing goes to the speaker, until the queue
+shows what happened. A new song's BOS after a song cut clearly short of its
+length (`cutShortOfDuration`, the detector's own rule) drops the held pages
+and the BOS takes the normal path, where the detector re-points as before. An
+audio page that jumps (`seekJump`) drops them and the jump takes the normal
+path (`noteSeekJump`). Anything else hands the held pages on unchanged, in
+order and paced: a song that ran to its end (its last seconds are what the
+room is about to hear), a jump of under three seconds, 192 KiB held or 3 s
+spent without a verdict, a speaker that leaves, or one of STR's own flows
+taking over (skip or recall cut, recall, STR's pause and resume). None of
+those flows start a look-ahead either.
+
+Dropped pages count as produced for the track's books (the detector and the
+seek rebase read them) but not for the pacing timeline, so the new song is
+paced from where the speaker's audio stopped, as it was before after the old
+pages had played out: no extra lead, no gap. They were never delivered, so
+the buffer-lag and playing-time books are untouched. A drop is logged once at
+INFO, `spotify: dropped the audio still queued from before the change in the
+Spotify app, so the change is heard at once`, with `kind`, `droppedKB`,
+`droppedSec` and `heldMs` (and `toSec`/`targetSec` for a jump). In a bundle
+that line should sit within milliseconds of the engine's `loaded track` line,
+and the BOS and re-point lines right behind it.
+
+What remains after a skip from the app: the engine's own load (it logs
+`loaded track` once the song is fetched), the speaker's re-fetch after the
+re-point, and the speaker's start-up. The speaker's buffer of up to the lead
+cap is dropped by the re-point as before. Not measured yet: how much of the
+two seconds between the re-attach and the speaker's first audio
+(`firstAudioAfterMs` on the detach line, 2229 in the field case) is the
+speaker and how much the drain's batch age bound (`maxFlushAge`).
+
 ### Pause and resume from STR keep the song's place (`pausekeep.go`)
 
 Field case (Portable, 2026-12-04): a Spotify preset paused in the app at about
