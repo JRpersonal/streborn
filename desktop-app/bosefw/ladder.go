@@ -66,8 +66,19 @@ type Step struct {
 	// Confidence is "high", "medium-high", "medium" or "low".
 	Confidence   string `json:"confidence"`
 	LiveVerified bool   `json:"liveVerified"` // seen working on a real speaker
-	NetworkOK    bool   `json:"networkOk"`    // may go over the network (only Bose's last file)
-	Fallback     bool   `json:"fallback"`     // a smaller in-between step, offered only after a stall
+	// NetworkVerified: this step was seen going in over the network, through
+	// the speaker's own update page (FlashFirmwareStep), on a real speaker.
+	// Implies LiveVerified. The screens drop their "over the network: not
+	// tested yet" mark for such a step.
+	NetworkVerified bool `json:"networkVerified"`
+	// NetworkOK marks Bose's last file, the one the one-click update
+	// (FlashBoseFirmware) may send on its own. It is not what decides the
+	// network route of the ladder: every step, the in-between archive files
+	// included, may go over the network as a ladder step (FlashFirmwareStep),
+	// and goes by USB stick only when the update page does not answer or does
+	// not take the file.
+	NetworkOK bool `json:"networkOk"`
+	Fallback  bool `json:"fallback"` // a smaller in-between step, offered only after a stall
 }
 
 // LadderPlan is what the guide shows for one speaker.

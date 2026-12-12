@@ -117,3 +117,61 @@ func TestPreflightRecordsTheFirmwareVerdict(t *testing.T) {
 		t.Error("a read of a new enough firmware must clear the verdict")
 	}
 }
+
+// The network-install card's gate (InstallFirmwareGate). Field bundle
+// 2026-12-12: the card had read 9.0.41 (outdated) from an ST10 and still
+// started the install, which stopped at firmware-too-old seven seconds later,
+// nine times in a week. The card now asks first and shows the firmware update.
+func TestInstallGateRoutesAnOldSpeakerToTheFirmwareUpdate(t *testing.T) {
+	ssh := false
+	answer := FirmwareInfo{Reachable: true, Model: "SoundTouch 10", ModuleType: "sm2", Short: "9.0.41", Firmware: "9.0.41.23338.1383271", Outdated: true}
+	a, _ := gateEnv(t, func(string) (FirmwareInfo, error) { return answer, nil })
+	a.instSeams.sshOpen = func(string) bool { return ssh }
+
+	g := a.InstallFirmwareGate("192.0.2.1")
+	if !g.Blocked || g.Firmware != "9.0.41" || g.Model != "SoundTouch 10" || g.ModuleType != "sm2" || g.Source != "speaker" {
+		t.Fatalf("9.0.41 goes to the firmware update first: %+v", g)
+	}
+	// The verdict is remembered, so the stick section does not write STR's
+	// files for it either.
+	if _, ok := a.recentFirmwareTooOld("192.0.2.1"); !ok {
+		t.Error("the card's verdict must stop the stick too")
+	}
+
+	// SSH already open: the install needs no unlock and may go ahead, as in
+	// installPreflight.
+	ssh = true
+	if g := a.InstallFirmwareGate("192.0.2.1"); g.Blocked {
+		t.Fatalf("an open SSH port lets the install go ahead: %+v", g)
+	}
+	ssh = false
+
+	// Once the ladder has brought it up, Install is the way again, and the
+	// remembered verdict goes.
+	for _, v := range []string{"15.0.20", "27.0.6"} {
+		answer = FirmwareInfo{Reachable: true, Model: "SoundTouch 10", ModuleType: "sm2", Short: v, Firmware: v + ".1", Outdated: v != "27.0.6"}
+		if g := a.InstallFirmwareGate("192.0.2.1"); g.Blocked {
+			t.Fatalf("%s: the install is possible again: %+v", v, g)
+		}
+		if _, ok := a.recentFirmwareTooOld("192.0.2.1"); ok {
+			t.Errorf("%s: the old verdict must be gone", v)
+		}
+	}
+}
+
+// A speaker that does not answer is not held back by the card, unless the
+// install already said firmware-too-old for it.
+func TestInstallGateSilentSpeaker(t *testing.T) {
+	a, _ := gateEnv(t, func(string) (FirmwareInfo, error) { return FirmwareInfo{}, errGone })
+	a.instSeams.sshOpen = func(string) bool { return false }
+	if g := a.InstallFirmwareGate("192.0.2.1"); g.Blocked {
+		t.Fatalf("no answer, no verdict: not blocked: %+v", g)
+	}
+	if g := a.InstallFirmwareGate(""); g.Blocked {
+		t.Fatalf("no host: not blocked: %+v", g)
+	}
+	a.rememberFirmwareTooOld("192.0.2.1", fwTooOldVerdict{firmware: "9.0.41", model: "SoundTouch 10", moduleType: "sm2"})
+	if g := a.InstallFirmwareGate("192.0.2.1"); !g.Blocked || g.Source != "install" {
+		t.Fatalf("the install's own verdict stands: %+v", g)
+	}
+}

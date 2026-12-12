@@ -131,7 +131,7 @@ checked for some models so far:
 | Your speaker | On firmware 14 or older, today |
 |---|---|
 | SoundTouch 20 or 30 without a Bluetooth button (first generation), SoundTouch Portable | **Numbered steps in the app.** The app prepares every USB stick for you. Each step up to 16.00.09 worked on one SoundTouch 20. The last step from there is not tested yet. |
-| SoundTouch 10 | **Numbered steps in the app.** The app prepares every USB stick for you: below 14.0.33 it starts with 14.00.33, then 15.00.20, then Bose's 27.0.6. No step has run on a real SoundTouch 10 yet, so the app marks each one as not tested. |
+| SoundTouch 10 | **Numbered steps in the app**, each one over your home network first: below 14.0.33 it starts with 14.00.33, then 15.00.20, then Bose's 27.0.6. One SoundTouch 10 went from 9.0.41 to 27.0.6 this way, all three steps over the network (about 25 minutes), so the app marks them as tested. The USB stick stays the way for a step the speaker's update page does not take. |
 | SoundTouch 20 or 30 with a Bluetooth button | **Numbered steps in the app.** The app prepares every USB stick for you: below 14.0.33 it starts with 14.00.33, then 15.00.20, then Bose's 27.0.6. No step has run on one of these speakers yet, so the app marks each one as not tested. |
 | SA-5, SoundTouch 300, Wireless Link adapter | **Numbered steps in the app**, the same three steps with each model's own files. Not tested on a real speaker yet. These models do not read a USB stick when they start, so the stick step is not confirmed on them: the app says so and names the speaker's own update page ([Route B](#4-route-b-boses-update-page-on-the-speakers-own-wi-fi)) as the other way to put the same file on. |
 | Wave SoundTouch IV | From 14.0.33: **numbered steps in the app** (15.00.20, then Bose's 27.0.6), not tested, with the same note about the stick. Below 14.0.33: no known source for the first step. |
@@ -254,9 +254,18 @@ update page, the same way as **Update now**. The speaker installs it and
 restarts, and the app reads the new version and shows the next step.
 Only when the update page does not answer or does not take the file
 does that step go by USB stick, as below; the stick is also folded
-under every network step if you prefer it. Sending the in-between steps
-over the network is **not tested on a real speaker yet**, and the app
-says so.
+under every network step if you prefer it. One SoundTouch 10 went
+from 9.0.41 to 27.0.6 this way (2026-12-12), all three steps over the
+network; for every other model sending the in-between steps over the
+network is **not tested on a real speaker yet**, and the app says so.
+
+Each step over the network takes roughly 5 to 10 minutes: the download,
+the upload into the speaker's update page (about 250 to 300 kB/s, so
+around 5 minutes for an 80 MB file) and a restart of about a minute.
+Three steps come to about 20 to 30 minutes. The app shows the estimate
+before you start and, while a step runs, how much is sent and how long
+it has been running. Keep the speaker switched on and on your network
+the whole time.
 
 By USB stick, each step is one update from the stick. You need an
 empty USB stick of 2 to 8 GB, and for a SoundTouch 10 or a Portable an
@@ -515,8 +524,9 @@ button, SA-5, SoundTouch 300, Wireless Link adapter, and the Wave
 SoundTouch IV from 14.0.33), ST Reborn walks you through the ladder.
 When such a speaker reports a firmware older than 15, the firmware
 notice turns into a numbered list of updates. Each step is first offered
-over the network, through the speaker's own update page (untested on a
-real speaker so far, [section 3](#when-the-app-shows-numbered-steps)).
+over the network, through the speaker's own update page (tested on one
+SoundTouch 10, untested on the other models so far,
+[section 3](#when-the-app-shows-numbered-steps)).
 Where that page does not take the file, the app prepares each USB
 stick, shows the button steps for your speaker, and after **Done, check
 again** moves on to the next step. The last step is Bose's own 27.0.6,
@@ -972,20 +982,30 @@ address in a public discussion.
 - 14.00.33 to 15.00.20 stalled on an empty bar, by USB stick and on the
   speaker's own update page.
 
+**Live-verified on one SoundTouch 10** (rhino, 2026-12-12, with a
+diagnostic bundle), every step over the network through the speaker's
+own update page by the app:
+
+- 9.0.41 to 14.0.33, 14.0.33 to 15.0.20, 15.0.20 to 27.0.6, about 24
+  minutes for the three. The upload ran at about 300 kB/s, each restart
+  took about 40 seconds. 15.00.20 went in without a stall here, unlike
+  the first generation SoundTouch 20 above.
+
 **Unverified:**
 
 - The step from 16.00.09 to 27.0.6, the fallback steps, the 2.x
-  route, and every model other than the first generation SoundTouch 20.
+  route, and every model other than the first generation SoundTouch 20
+  and the SoundTouch 10.
 - Whether Route A or B works on 15.x (the update page exists on 27.x;
   on 15.x it is expected but untested).
-- Any in-between ladder step sent over the network by the app (the
-  update page exists on 14.00.33 in setup mode; whether older firmware
-  serves it on the home network, and whether a step goes in that way,
-  is untested).
+- Any in-between ladder step sent over the network by the app on a
+  model other than the SoundTouch 10 (the update page exists on
+  14.00.33 in setup mode; on the SoundTouch 10 it answered on the home
+  network from 9.0.41 on).
 - The button combinations (1, 4 and 5 with Volume minus) on any model
   other than SoundTouch 20 Series I and II.
-- How long each step takes, and what the lights show on models without
-  a display.
+- How long each step takes by USB stick, and what the lights show on
+  models without a display.
 - Whether the speaker checks a signature on the file. If it does, a
   damaged file is refused. If it does not, the size and checksum
   checks in section 8 are what protect you.

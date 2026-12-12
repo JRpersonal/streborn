@@ -206,8 +206,12 @@ func (a *App) GetFirmwareLadderManual(model, moduleType, version, bluetooth stri
 func (a *App) RecheckFirmware(host string) FirmwareRecheck {
 	fi, via, ok := a.readLadderSpeaker(host)
 	if !ok {
+		fwJournal(a, orDash(host), "firmware-recheck found=false")
 		return FirmwareRecheck{Via: "unknown"}
 	}
+	// After a step by stick this is the only record of where the speaker got
+	// to (app_fwjournal.go).
+	fwJournal(a, orDash(host), fmt.Sprintf("firmware-recheck found=true version=%s via=%s", orDash(fi.Short), via))
 	if via == "lan" && fi.Short != "" && !firmwareTooOldForInstall(fi) {
 		// The ladder has brought the speaker far enough: the setup wizard may
 		// write the STR install stick for it again.
@@ -271,10 +275,12 @@ func (a *App) prepareFirmwareStick(stepID, drivePath, localPath string) Firmware
 	}()
 
 	a.fwLog().Info("firmware ladder: preparing stick", "step", step.ID, "drive", drivePath, "fromFile", localPath != "")
+	start := fwNow()
 	res := a.runPrepareStick(ctx, step, drivePath, localPath)
 	if ctx.Err() != nil && !res.OK {
 		res = FirmwareStickResult{Code: "cancelled"}
 	}
+	fwJournal(a, "-", fwStickJournalLine(step, localPath != "", res, start))
 	if res.OK {
 		a.fwLog().Info("firmware ladder: stick ready", "step", step.ID, "ejected", res.Ejected)
 	} else {

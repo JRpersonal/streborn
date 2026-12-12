@@ -26,7 +26,14 @@ package bosefw
 // 16.00.09 in place of 15.00.20; it carries the same new installer generation
 // (the format change at 15) and is the smallest file of that line. (A Portable
 // went 27.0.3 -> 27.0.6 over the network, which says nothing about the hop from
-// 16.00.09.) Every other step is unverified on real hardware.
+// 16.00.09.)
+//
+// The second field report, 2026-12-12, is the SoundTouch 10 ladder in full: a
+// rhino ST10 went 9.0.41 -> 14.0.33 -> 15.0.20 -> 27.0.6, every step over the
+// network through the speaker's own :17008/update.html (FlashFirmwareStep),
+// about 24 minutes for the three, the upload at about 300 kB/s and each
+// restart about 40 s. Its three steps carry LiveVerified and NetworkVerified.
+// Every other step is unverified on real hardware.
 
 // ArchiveItemBase is the only Internet Archive address a ladder file is
 // fetched from.
@@ -64,7 +71,9 @@ func archiveStep(family, folder, version, zip string, zipSize int64, zipSHA1 str
 }
 
 // stScmLadder is the main ladder, oldest first. The last step is Bose's own
-// file and is the only one the app may also send over the network.
+// file, the one the one-click update may send (NetworkOK). Every step may go
+// over the network as a ladder step (FlashFirmwareStep); the USB stick is the
+// way when the speaker's update page does not answer or does not take it.
 var stScmLadder = []Step{
 	stScmArchive("06.02.01", "Airplay-1_ST20-30-Portable_06.02.01.zip", 56867812, "70c0cb5b436c1b33fb9e52371f53f7b2b32b9fdb",
 		80559847, 0xa70e1564, "20058e4632b866bf08f61593e09ab2823a36b886", "high", true, false),
@@ -149,8 +158,13 @@ var stScmFallback = []Step{
 //     same swap that worked on the scm ladder (15.00.20 stalled there twice,
 //     16.00.09 went in). It is the smallest file of the rhino line.
 //
-// Nothing here is tried on a real SoundTouch 10 yet: every step stays
-// LiveVerified false until a field report with a diagnostic bundle.
+// Tested on a real SoundTouch 10 (field report with a diagnostic bundle,
+// 2026-12-12): 9.0.41 -> 14.0.33 -> 15.0.20 -> 27.0.6, all three steps over
+// the network through the speaker's own update page, so all three are
+// LiveVerified and NetworkVerified. 15.00.20 went in there without a stall,
+// while the same generation's 15.00.20 stalled twice on a SoundTouch 20
+// Series I (scm, see the top of this file), by stick and on that speaker's
+// update page alike; the 16.00.09 fallback stays untested on the ST10.
 
 // FamilyST10Sm2 is the SoundTouch 10 ladder.
 const FamilyST10Sm2 = "st10-sm2"
@@ -161,26 +175,39 @@ const (
 )
 
 // st10Ladder is the SoundTouch 10's main ladder, oldest first. The last step
-// is Bose's own file and is the only one the app may also send over the
-// network.
+// is Bose's own file, the one the one-click update may send (NetworkOK).
+// Every step may go over the network as a ladder step (FlashFirmwareStep),
+// and on the one ST10 of the field report all three did.
 var st10Ladder = []Step{
 	// The shared sm2 image Bose's 14.0.33 catalogue gives the SoundTouch 10.
-	archiveStep(FamilyST10Sm2, sm2Folder, "14.00.33", "Bluetooth_ST20-30_or_ST_WLA_Update_ti_14.00.33.34225.2189603.sm2.zip", 60560964, "0d70632bfd53b04253d9ca473dacad03bcbd71fe",
-		79892339, 0xb5300c87, "ed8365e8daa97ee9c3a995c598d61fd76ccbfdd4", "medium", false, false),
-	archiveStep(FamilyST10Sm2, st10Folder, "15.00.20", "Bluetooth_ST10_Update_ti_15.00.20.37272.2363762.rhino.sm2.zip", 71036950, "0fb7424457eccd8fcc5c0dc91f7993ff378ab850",
-		91956244, 0x3f6c9be3, "505cc0066d41251e4c1efbdfa0cb24afaddc3464", "medium", false, false),
+	netTested(archiveStep(FamilyST10Sm2, sm2Folder, "14.00.33", "Bluetooth_ST20-30_or_ST_WLA_Update_ti_14.00.33.34225.2189603.sm2.zip", 60560964, "0d70632bfd53b04253d9ca473dacad03bcbd71fe",
+		79892339, 0xb5300c87, "ed8365e8daa97ee9c3a995c598d61fd76ccbfdd4", "medium", true, false)),
+	// Went in over the update page on a rhino ST10 (2026-12-12), where the
+	// scm 15.00.20 stalled on an ST20 Series I.
+	netTested(archiveStep(FamilyST10Sm2, st10Folder, "15.00.20", "Bluetooth_ST10_Update_ti_15.00.20.37272.2363762.rhino.sm2.zip", 71036950, "0fb7424457eccd8fcc5c0dc91f7993ff378ab850",
+		91956244, 0x3f6c9be3, "505cc0066d41251e4c1efbdfa0cb24afaddc3464", "medium", true, false)),
 	{
-		ID:         FamilyST10Sm2 + "-27.0.6",
-		Version:    "27.0.6",
-		Family:     FamilyST10Sm2,
-		Source:     SourceBose,
-		URL:        DownloadBase + "Update_ti_27.0.6.46330.5043500.rhino.sm2.stu",
-		FileName:   "Update_ti_27.0.6.46330.5043500.rhino.sm2.stu",
-		InnerSize:  95906856,
-		InnerCRC32: 0xf18fe026,
-		Confidence: "high",
-		NetworkOK:  true,
+		ID:              FamilyST10Sm2 + "-27.0.6",
+		Version:         "27.0.6",
+		Family:          FamilyST10Sm2,
+		Source:          SourceBose,
+		URL:             DownloadBase + "Update_ti_27.0.6.46330.5043500.rhino.sm2.stu",
+		FileName:        "Update_ti_27.0.6.46330.5043500.rhino.sm2.stu",
+		InnerSize:       95906856,
+		InnerCRC32:      0xf18fe026,
+		Confidence:      "high",
+		LiveVerified:    true,
+		NetworkVerified: true,
+		NetworkOK:       true,
 	},
+}
+
+// netTested marks an archive step as seen going in over the network on a real
+// speaker (and so as tested at all).
+func netTested(s Step) Step {
+	s.LiveVerified = true
+	s.NetworkVerified = true
+	return s
 }
 
 // st10Fallback holds the SoundTouch 10's alternative steps.
@@ -242,7 +269,8 @@ const (
 )
 
 // boseFinal is Bose's own 27.0.6 for a family: the file of the built-in
-// catalogue (Builtin), and the only step that may also go over the network.
+// catalogue (Builtin), and the step the one-click update may send on its own
+// (NetworkOK). Like every step, it goes over the network as a ladder step too.
 func boseFinal(family, file string, size int64, crc uint32) Step {
 	return Step{
 		ID:         family + "-" + LatestShort,

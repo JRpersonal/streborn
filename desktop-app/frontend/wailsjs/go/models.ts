@@ -36,6 +36,7 @@ export namespace bosefw {
 	    innerSha1: string;
 	    confidence: string;
 	    liveVerified: boolean;
+	    networkVerified: boolean;
 	    networkOk: boolean;
 	    fallback: boolean;
 	
@@ -58,6 +59,7 @@ export namespace bosefw {
 	        this.innerSha1 = source["innerSha1"];
 	        this.confidence = source["confidence"];
 	        this.liveVerified = source["liveVerified"];
+	        this.networkVerified = source["networkVerified"];
 	        this.networkOk = source["networkOk"];
 	        this.fallback = source["fallback"];
 	    }
