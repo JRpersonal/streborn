@@ -82,8 +82,11 @@ describe('labels', () => {
 
   it('reads "Taste 1 · 2×" in German', () => {
     expect(keyLabel(7, translator('de'))).toBe('Taste 1 · 2×');
-    expect(translator('de')('preset.row2.tabTwice')).toBe('Zweimal');
-    expect(translator('de')('preset.row2.tabOnce')).toBe('Einmal');
+    // The two banks read "1×" and "2×" in every language, as on the phone
+    // remote (#1587); the words are in the tabs' accessible names.
+    expect(translator('de')('preset.row2.tabTwice')).toBe('2×');
+    expect(translator('de')('preset.row2.tabOnce')).toBe('1×');
+    expect(translator('de')('preset.row2.tabTwiceName', { speaker: 'Küche' })).toBe('Tasten 1 bis 6 auf Küche, zweimal gedrückt');
   });
 
   it('is translated in every bundle, with the same placeholders and no dashes', () => {
@@ -99,7 +102,7 @@ describe('labels', () => {
         expect(b[k], `${l} ${k}`).toBeTruthy();
         expect(ph(b[k]), `${l} ${k}`).toBe(ph(en[k]));
         expect(b[k], `${l} ${k}`).not.toMatch(/[–—]| - /);
-        if (l !== 'en' && !['preset.row2.num', 'preset.row2.badge'].includes(k)) {
+        if (l !== 'en' && !['preset.row2.num', 'preset.row2.badge', 'preset.row2.tabOnce', 'preset.row2.tabTwice'].includes(k)) {
           expect(b[k], `${l} ${k} is still English`).not.toBe(en[k]);
         }
       }

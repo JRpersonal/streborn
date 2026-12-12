@@ -3,7 +3,7 @@
 // shows 7 to 12, it says "Key 1 · 2×".
 //
 // Covered in the classic layout (the UI 2.0 preview wraps the same grid):
-// the Once | Twice tabs and their keyboard model, the explainer of an empty
+// the 1× | 2× tabs and their keyboard model, the explainer of an empty
 // second row and its way to the station search, the "New" marker, putting a
 // station on "Key 2 · 2×" from the search, the lit key and the now-playing
 // line while a row-2 key plays, copying both rows to another speaker (and row
@@ -27,7 +27,7 @@ const twiceTab = (page) => page.locator('#presetRowTab2');
 const names = (page) => page.locator('#presets .preset .name');
 
 test.describe('a speaker with the second row of keys', () => {
-  test('Once | Twice are tabs named with the speaker, and the keyboard moves between them', async ({ app }) => {
+  test('1× | 2× are tabs named with the speaker, and the keyboard moves between them', async ({ app }) => {
     const { page } = app;
     const list = page.getByRole('tablist', { name: en('preset.row2.tablistName', { speaker: SPEAKER }) });
     await expect(list).toBeVisible();
@@ -178,7 +178,7 @@ test.describe('copying to a speaker without the second row', () => {
 test.describe('an empty second row', () => {
   test.use({ scenario: { presets: { livingRoom: PRESETS } } });
 
-  test('the Twice tab is marked New until opened, explains itself and leads to the search', async ({ app }) => {
+  test('the 2× tab is marked New until opened, explains itself and leads to the search', async ({ app }) => {
     const { page } = app;
     await expect(twiceTab(page).locator('.prt-new')).toHaveText(en('preset.row2.new'));
     await expect(twiceTab(page).locator('.prt-count')).toHaveCount(0);

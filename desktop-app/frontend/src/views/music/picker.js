@@ -38,7 +38,7 @@ export function showSlotPicker({ title, subtitle, onPick, box, report = null }) 
   $('pickTitle').textContent = title;
   $('pickSub').textContent = subtitle || '';
   // The second row of keys (#1110): the window opens on the row the key grid
-  // shows, and the Once | Twice switch above the slots changes it. A picker
+  // shows, and the 1× | 2× switch above the slots changes it. A picker
   // for another speaker than the selected one asks that speaker's record; the
   // store on screen belongs to the selected one.
   const target = box || state.currentBox;

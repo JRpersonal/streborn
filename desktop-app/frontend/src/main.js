@@ -4,6 +4,7 @@ import './style.css';
 // changes nothing.
 import './shell2/shell2.css';
 import { pinPromptKey, worldMapURL } from './worldmapinvite.js';
+import { installRangeFill } from './rangefill.js';
 import { maybeShowStableNameNotice } from './stablenamenotice.js';
 import { announceHighscores } from './arcadeshare.js';
 import { openHighscorePopup } from './arcadepopup.js';
@@ -577,6 +578,10 @@ function hydrateLogo(img) {
   scan(document.body);
 })();
 
+// The sliders draw their own track; this keeps its filled part on the value
+// (rangefill.js, #1587). Before the skeleton, so its sliders are painted too.
+installRangeFill();
+
 // ---------- DOM Skeleton ----------
 
 document.querySelector('#app').innerHTML = `
@@ -584,13 +589,16 @@ document.querySelector('#app').innerHTML = `
     <div class="app-header-row">
       <span class="app-logo" aria-hidden="true">
         <svg viewBox="0 0 64 64" fill="none">
-          <g fill="currentColor">
-            <circle cx="22" cy="14" r="3"/><circle cx="32" cy="14" r="3"/><circle cx="42" cy="14" r="3"/>
-            <circle cx="22" cy="26" r="3"/><circle cx="32" cy="26" r="3"/><circle cx="42" cy="26" r="3"/>
+          <rect width="64" height="64" rx="10" fill="#1b2636"/>
+          <g transform="translate(32 32) scale(0.81) translate(-32 -34.2)">
+            <g fill="#eef2f6">
+              <circle cx="22" cy="14" r="3"/><circle cx="32" cy="14" r="3"/><circle cx="42" cy="14" r="3"/>
+              <circle cx="22" cy="26" r="3"/><circle cx="32" cy="26" r="3"/><circle cx="42" cy="26" r="3"/>
+            </g>
+            <path d="M 4 44 L 22 44" stroke="#eef2f6" stroke-width="3" stroke-linecap="round"/>
+            <path d="M 22 44 L 26 48 L 30 32 L 34 54 L 38 40 L 42 44" stroke="#cc0000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 42 44 L 60 44" stroke="#eef2f6" stroke-width="3" stroke-linecap="round"/>
           </g>
-          <path d="M 4 44 L 22 44" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-          <path d="M 22 44 L 26 48 L 30 32 L 34 54 L 38 40 L 42 44" stroke="#cc0000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M 42 44 L 60 44" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
         </svg>
       </span>
       <div class="app-brand">ST <span class="app-brand-accent">Reborn</span></div>

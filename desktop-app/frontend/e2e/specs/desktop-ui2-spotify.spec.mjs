@@ -281,7 +281,7 @@ test.describe('UI 2.0 Spotify', () => {
     await expect(result).not.toContainText(en('preset.alreadyOnKeyNamed', { name: 'Discover Weekly', n: 2 }));
   });
 
-  test('13. a key pressed twice takes the playlist too, behind the Once | Twice switch', async ({ app, mock }) => {
+  test('13. a key pressed twice takes the playlist too, behind the 1× | 2× switch', async ({ app, mock }) => {
     const { page } = app;
     await settle(page, 9_000);
     await playSpotify(page, LR.host);

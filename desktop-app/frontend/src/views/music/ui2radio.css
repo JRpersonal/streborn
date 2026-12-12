@@ -245,9 +245,12 @@ html.ui2 .key-blocked-tip {
 }
 html.ui2 #view-box .preset:not(.empty) .preset-body { grid-area: body; align-self: start; margin-top: 0; padding-inline-end: 10px; }
 html.ui2 #view-box .preset .preset-hint { display: none; }
+/* The tile is a control, so its edge is a control's edge: 3:1 against the
+   page (--u-raised-edge, WCAG 1.4.11), not the decorative hairline that
+   measured 1.41:1 in the dark theme (discussion #1587). */
 html.ui2 #view-box .preset {
   background: var(--u-surface);
-  border: 1px solid var(--u-hairline);
+  border: 1px solid var(--u-raised-edge);
   border-radius: var(--u-radius-card);
   color: var(--u-text);
   box-shadow: none;

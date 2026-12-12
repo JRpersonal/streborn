@@ -510,7 +510,7 @@ export function renderPresets() {
 let lastLitKey = null;
 
 // keysNamed is the speaker the keys were last drawn for ({ host, name }), with
-// the name everything over and on them carries: the Once | Twice tabs and each
+// the name everything over and on them carries: the 1× | 2× tabs and each
 // key's name (speakerUnitName). The UI 2.0 heading over them is "Keys" alone
 // since discussion #2272.
 let keysNamed = null;
@@ -611,7 +611,7 @@ function keyNumHTML(slot) {
     + `<span class="visually-hidden">${escapeHtml(keyLabel(slot, t))}</span>`;
 }
 
-// renderPresetRowChrome draws the Once | Twice tabs above the grid and the
+// renderPresetRowChrome draws the 1× | 2× tabs above the grid and the
 // one-sentence explainer of an empty second row. On a speaker with one row
 // both stay hidden and the grid carries no tab semantics, so the classic
 // layout is exactly what it was.
@@ -636,7 +636,7 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
     const playing = playingRows.has(row) && !selected;
     const count = row === 2 ? count2 : 0;
     // The name comes from the content, so it always starts with what the tab
-    // shows ("Twice 2 New", WCAG 2.5.3) and goes on, for a screen reader, with
+    // shows ("2× 2 New", WCAG 2.5.3) and goes on, for a screen reader, with
     // the speaker, how many keys are in use and whether one of them plays.
     const more = [t(row === 2 ? 'preset.row2.tabTwiceName' : 'preset.row2.tabOnceName', { speaker })];
     if (count) more.push(t('preset.row2.tabCountName', { n: count }));
