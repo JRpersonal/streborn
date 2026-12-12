@@ -9785,7 +9785,7 @@ function spFreePlan(info) {
 }
 // spRefusedLead is the notice's first line, with the account's name when the
 // speaker knows it, and the speaker's own entry in the Spotify app by its
-// name (#2464): "Bose (Kitchen) (STR)" is refused, "Bose (Kitchen)" without
+// name (#2464): "Bose (Office) (STR)" is refused, "Bose (Office)" without
 // (STR) still plays where the app lists it.
 function spRefusedLead(ref) {
   if (ref.free) return ref.name ? fmt(T.spRefusedFreeNamed, { account: ref.name }) : T.spRefusedFree;
