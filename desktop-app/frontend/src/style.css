@@ -620,13 +620,20 @@ body {
   align-items: center;
   gap: 10px;
 }
+/* The mark is the app icon (desktop-app/build/appicon.png): light dots and
+   line with the red heartbeat on its own dark tile. Its colours are fixed in
+   the SVG, so it looks the same in every theme (#1587). On a dark page the
+   tile would melt into the background, so the dark and high-contrast themes
+   add a thin light ring around it; the ring sits outside the tile and changes
+   neither its shape nor its colours. */
 .app-logo {
   display: inline-flex;
+  flex: none;
   width: 28px;
   height: 28px;
-  color: var(--c-text); /* drives the dots + horizontal lines via currentColor;
-                 the red heartbeat stays #cc0000 in the SVG itself */
+  border-radius: 16%; /* the tile's rx="10" of 64 */
 }
+html:not(.a11y-light) .app-logo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28); }
 .app-logo svg {
   width: 100%;
   height: 100%;

@@ -530,7 +530,6 @@ html.ui2 .ui2-brand {
   column-gap: var(--u-space-2);
   padding-inline: var(--u-space-2);
 }
-html.ui2 .ui2-brand .app-logo { color: var(--u-text); }
 html.ui2 .ui2-brand .app-brand { color: var(--u-text); font-family: var(--u-font); font-size: var(--u-fs-xl); }
 html.ui2 .ui2-brand .app-brand-accent { color: var(--u-accent); }
 /* The tagline lines stay in the page (the current layout shows them) but not
