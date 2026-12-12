@@ -52,3 +52,36 @@ func TestPhoneRemoteReportAProblemSaysWhere(t *testing.T) {
 		t.Error("the German diagOk lost its informal du form")
 	}
 }
+
+// Inside the ST Reborn store app the web view silently ignores the blob
+// download the diagnostic save uses. The app's JavaScript channel
+// (STRebornApp, streborn-mobile lib/src/ui/page_bridge.dart) takes the file
+// as {"type":"save","name","mime","text"}; the page hands it over there
+// first, reports success, and skips the blob download. Browsers have no
+// STRebornApp and keep the download.
+func TestPhoneRemoteDiagSaveGoesToStoreApp(t *testing.T) {
+	start := strings.Index(indexHTML, "(function wireDiag(){")
+	if start < 0 {
+		t.Fatal("wireDiag is gone from the phone page")
+	}
+	body := indexHTML[start:]
+	body = body[:strings.Index(body, "})();")]
+	bridge := strings.Index(body, "if (window.STRebornApp && window.STRebornApp.postMessage) {")
+	if bridge < 0 {
+		t.Fatal("the diagnostic save no longer checks for the store app's channel")
+	}
+	blob := strings.Index(body, "URL.createObjectURL(")
+	if blob < 0 || bridge > blob {
+		t.Fatal("the store app check must come before the blob download")
+	}
+	branch := body[bridge:blob]
+	for _, want := range []string{
+		"window.STRebornApp.postMessage(JSON.stringify({ type: 'save', name: name, mime: 'application/json', text: txt }));",
+		"msg.textContent = T.diagOk;",
+		"return;",
+	} {
+		if !strings.Contains(branch, want) {
+			t.Errorf("the store app branch lacks %q", want)
+		}
+	}
+}

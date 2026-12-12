@@ -10127,6 +10127,15 @@ function renderDeezerLink(q, link) {
          model is inside it anyway. */
       var stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
       var name = 'str-diagnostic-' + stamp + '.json';
+      /* Inside the ST Reborn store app the web view ignores a blob download.
+         The app offers a JavaScript channel (STRebornApp) that takes the file
+         as plain text and opens the phone's share sheet, so hand it over
+         there directly instead of relying on the app catching the click. */
+      if (window.STRebornApp && window.STRebornApp.postMessage) {
+        window.STRebornApp.postMessage(JSON.stringify({ type: 'save', name: name, mime: 'application/json', text: txt }));
+        if (msg) { msg.className = 'msg'; msg.textContent = T.diagOk; }
+        return;
+      }
       var url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
       var a = document.createElement('a');
       a.href = url; a.download = name;
