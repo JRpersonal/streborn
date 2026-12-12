@@ -101,13 +101,29 @@ func (m *Manager) accountProduct(ctx context.Context) string {
 // accountProductAt is accountProduct with the endpoint as a parameter, so a test
 // can answer as Spotify without the test being a copy of the logic.
 func (m *Manager) accountProductAt(ctx context.Context, meURL string) string {
-	return m.accountProductRead(ctx, meURL, false)
+	return m.accountProductRead(ctx, meURL, readPlan)
 }
 
-// accountProductRead is the plan check. nameRetry is a scheduled try for the
-// display name (accountnameretry.go): it skips the five minute cache, which
-// would answer from the engine's plan without asking Spotify.
-func (m *Manager) accountProductRead(ctx context.Context, meURL string, nameRetry bool) string {
+// planRead says which kind of read accountProductRead is.
+type planRead int
+
+const (
+	// readPlan is the plan check itself.
+	readPlan planRead = iota
+	// readNameRetry is a scheduled try for the display name
+	// (accountnameretry.go): it skips the five minute cache, which would
+	// answer from the engine's plan without asking Spotify.
+	readNameRetry
+	// readNameBurst is one try of the short burst after the engine had no
+	// access token (accountnameretry.go). Like readNameRetry, and a failure
+	// schedules nothing: the burst decides what comes next.
+	readNameBurst
+)
+
+// accountProductRead is the plan check; kind says whether it is the check
+// itself or a later try for the display name.
+func (m *Manager) accountProductRead(ctx context.Context, meURL string, kind planRead) string {
+	nameRetry := kind != readPlan
 	m.mu.Lock()
 	if !nameRetry && m.productType != "" && time.Since(m.productCheckedAt) < 5*time.Minute {
 		p := m.productType
@@ -161,7 +177,7 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, nameRetr
 		return m.productPlan()
 	}
 	if time.Now().Before(quiet) {
-		if nameOnly {
+		if nameOnly && kind != readNameBurst {
 			// Not asked at all: try again once Spotify's window is over.
 			m.scheduleNameRetry(user, gen, "spotify asked to wait")
 		}
@@ -199,13 +215,23 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, nameRetr
 		}
 		if nameOnly {
 			m.logger.Info("spotify: could not read the account name from Spotify", "err", err)
+		} else {
+			m.logger.Info("spotify: could not read the account plan from Spotify", "err", err)
+		}
+		var noToken engineTokenError
+		switch {
+		case kind == readNameBurst:
+			// The burst decides what comes next.
+		case errors.As(err, &noToken) && userOK && m.wantsAccountName(user) && m.startNameTokenBurst(user, gen, meURL):
+			// The engine had no access token yet, typically right after an
+			// account connected: a few tries within the next minute, not
+			// minutes later (accountnameretry.go).
+		case nameOnly:
 			why := "error"
 			if errors.As(err, &limited) {
 				why = "429"
 			}
 			m.scheduleNameRetry(user, gen, why)
-		} else {
-			m.logger.Info("spotify: could not read the account plan from Spotify", "err", err)
 		}
 		return fallback()
 	}
@@ -251,9 +277,11 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, nameRetr
 			m.nameRetryAt = time.Time{}
 		}
 		m.mu.Unlock()
-		if owner == "" {
+		if owner == "" && kind != readNameBurst && !m.startNameTokenBurst(user, gen, meURL) {
 			// The answer could not be tied to the account, so nothing was
 			// learned; with the engine's plan in hand nothing else asks again.
+			// That happens right after a login, so the short burst goes first
+			// when it has not run yet.
 			m.scheduleNameRetry(user, gen, "account changed during the read")
 		}
 		return enginePlan
@@ -1022,13 +1050,13 @@ func (m *Manager) spotifyWebGet(ctx context.Context, url string) ([]byte, error)
 	// right, which is the sort of thing only a real speaker says out loud.
 	raw, err := m.apiPostJSON(ctx, "/token")
 	if err != nil {
-		return nil, fmt.Errorf("no access token from the engine: %w", err)
+		return nil, engineTokenError{err: err}
 	}
 	var tok struct {
 		Token string `json:"token"`
 	}
 	if err := json.Unmarshal(raw, &tok); err != nil || tok.Token == "" {
-		return nil, fmt.Errorf("the engine returned no usable access token")
+		return nil, engineTokenError{}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -1044,7 +1072,29 @@ func (m *Manager) spotifyWebGet(ctx context.Context, url string) ([]byte, error)
 		return nil, rateLimitError{after: parseRetryAfter(resp.Header.Get("Retry-After"))}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("spotify answered %d", resp.StatusCode)
+		return nil, webStatusError{code: resp.StatusCode}
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 }
+
+// engineTokenError is a Web API call that never left the speaker because the
+// engine handed out no access token: it did not answer in time (busy logging
+// in, right after an account connected from the Spotify app) or answered
+// without a token. err is the engine call's own error, nil for an answer
+// without a token. The text is what it always was.
+type engineTokenError struct{ err error }
+
+func (e engineTokenError) Error() string {
+	if e.err == nil {
+		return "the engine returned no usable access token"
+	}
+	return "no access token from the engine: " + e.err.Error()
+}
+func (e engineTokenError) Unwrap() error { return e.err }
+
+// webStatusError is a Web API answer other than 200 and 429, typed so a caller
+// can tell "Spotify said no" (a 4xx, final) from "Spotify could not answer"
+// (a 5xx, worth another try later). The text is what it always was.
+type webStatusError struct{ code int }
+
+func (e webStatusError) Error() string { return fmt.Sprintf("spotify answered %d", e.code) }

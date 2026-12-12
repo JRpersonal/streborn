@@ -247,6 +247,10 @@ type Manager struct {
 	// (accountnameretry.go).
 	nameRetryAt time.Time
 	nameRetries int
+	// nameBurstStarted is set once this engine process has started the short
+	// burst of name tries after the engine had no access token
+	// (accountnameretry.go).
+	nameBurstStarted bool
 	// engineFeatures is the optional API behaviour the running engine build
 	// reports on GET / (enginefeatures.go); nil until read for this process.
 	// engineFeaturesGen counts engine starts, so a read that began under an

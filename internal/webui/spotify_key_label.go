@@ -81,29 +81,44 @@ func (s *Server) noteSpotifySongForKeys(np SpotifyNowPlaying, ctxURI string) {
 	if !needName && !needArt {
 		return
 	}
-	metaCover, metaTitle := "", ""
-	if s.spotifyMeta != nil && s.spotifyKeyMetaFirstTry(ctxURI) {
+	metaCover, metaTitle, retry := "", "", false
+	if (s.spotifyMeta != nil || s.spotifyMetaRetry != nil) && s.spotifyKeyMetaFirstTry(ctxURI) {
 		timeout := s.recentSpotifyMetaTimeout
 		if timeout <= 0 {
 			timeout = recentSpotifyMetaDefaultTimeout
 		}
 		mctx, cancel := context.WithTimeout(context.Background(), timeout)
-		metaCover, metaTitle = s.spotifyMeta(mctx, p.URI)
+		metaCover, metaTitle, retry = s.spotifyMetaLookup(mctx, p.URI)
 		cancel()
 	}
+	s.completeSpotifyKey(p, metaCover, metaTitle, cover)
+	// The lookup got no answer at all (the engine had no token yet, right
+	// after an account connected): a few later tries name the key and the
+	// card in the background (spotify_meta_retry.go).
+	if strings.TrimSpace(metaTitle) == "" && retry {
+		s.scheduleSpotifyMetaRetry(ctxURI)
+	}
+}
+
+// completeSpotifyKey gives the key p the name and cover it lacks: metaTitle
+// only replaces a missing or placeholder name, metaCover (else songCover, ""
+// for none) only a missing cover. Nothing else of the key changes, and the
+// store is written only when a field actually changed. It reports whether the
+// key was written.
+func (s *Server) completeSpotifyKey(p presets.Preset, metaCover, metaTitle, songCover string) bool {
 	// Read the key again: the lookup took a moment, and a save, a rename or a
 	// delete from an app must win over what was read before it.
 	cur, ok := s.presets.Get(p.Slot)
 	if !ok || cur.Type != "spotify" || cur.URI != p.URI {
-		return
+		return false
 	}
 	artFrom, renamed := "", false
 	if strings.TrimSpace(cur.Art) == "" {
 		switch {
 		case isHTTPURL(metaCover):
 			cur.Art, artFrom = metaCover, "playlist"
-		case cover != "":
-			cur.Art, artFrom = cover, "playing song"
+		case songCover != "":
+			cur.Art, artFrom = songCover, "playing song"
 		}
 	}
 	prevName := cur.Name
@@ -111,13 +126,13 @@ func (s *Server) noteSpotifySongForKeys(np SpotifyNowPlaying, ctxURI string) {
 		cur.Name, renamed = title, true
 	}
 	if artFrom == "" && !renamed {
-		return
+		return false
 	}
 	if err := s.presets.SetSlot(cur); err != nil {
 		if s.logger != nil {
 			s.logger.Warn("spotify key: could not store the cover or name learned while it played", "slot", cur.Slot, "err", err)
 		}
-		return
+		return false
 	}
 	if s.logger != nil {
 		s.logger.Info("spotify key: completed from what plays, it was stored without a cover or a name",
@@ -148,6 +163,7 @@ func (s *Server) noteSpotifySongForKeys(np SpotifyNowPlaying, ctxURI string) {
 			}
 		}(cur)
 	}
+	return true
 }
 
 // spotifyKeyForContext is the lowest Spotify key holding the context uri. The

@@ -1063,6 +1063,16 @@ running) schedules a retry (`accountnameretry.go`, #2318: three ST10s kept
 speaker nobody looks at asks nobody. Each retry and the give-up are logged
 with the masked account.
 
+A call that never reached Spotify because the engine handed out no access
+token (its `/token` ran into the deadline, typically right after another
+account connected from the Spotify app and the engine was still logging in),
+or whose answer could not be tied to the account because it changed during
+the read, first gets a short burst instead: tries after 5 s, 15 s and 45 s,
+once per engine process, ending at the first name or answer. Only if the burst
+ends without one does the schedule above take over. This is the one place the
+name is asked for without a `/spotify/info` read: the person who just
+connected the account is looking at the accounts card right then.
+
 ### Where a key's name and cover come from (`serve.go`, `webui/spotify_key_label.go`)
 
 A Spotify key stores a name and a cover URL beside its context URI. The apps
@@ -1088,6 +1098,18 @@ is written only when a field changed (at most twice in a key's life), a name
 the user typed is never replaced, and only a new name is pushed to the
 speaker's own key entry. The apps pick the change up through the preset
 revision. The live now-playing art is still never drawn on a key.
+
+That one lookup can fail without Spotify ever being asked: the engine had no
+access token in time (an ST30, 2026-12-12: a playlist started four seconds
+after a second account connected, `/token` ran past the lookup's deadline).
+`PlaylistMetaRetry` reports that case apart from a final "Spotify does not
+know it" (a 4xx), and the webui then asks again in the background after 5 s,
+15 s and 45 s, once per playlist per agent run (`webui/spotify_meta_retry.go`).
+The first answer with a name renames the open Recently played card and its
+rows already in the history (a song cover the card took as a stand-in is
+replaced by the playlist's cover), and gives a key that still carries the
+placeholder its name, under the same rules as above: a name the user typed
+stays, a cover the key has stays, and nothing is written when nothing changed.
 
 ### Streaming quality: Premium defaults to 320 kbps (`quality.go`)
 

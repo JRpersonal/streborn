@@ -190,6 +190,7 @@ func (m *Manager) resetProductStateLocked() {
 	m.productUser, m.productFreshLogged, m.productRememberedLogged = "", false, false
 	m.productNameAsked = ""
 	m.nameRetryAt, m.nameRetries = time.Time{}, 0
+	m.nameBurstStarted = false
 	m.productGen++
 }
 

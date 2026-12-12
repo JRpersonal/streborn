@@ -75,5 +75,71 @@ func (m *Manager) takeNameRetryDue(now time.Time) bool {
 // minute cache, which would otherwise answer from the engine's plan and ask
 // Spotify nothing.
 func (m *Manager) retryAccountName(ctx context.Context, meURL string) {
-	m.accountProductRead(ctx, meURL, true)
+	m.accountProductRead(ctx, meURL, readNameRetry)
+}
+
+// The short burst after the engine had no access token.
+//
+// The retries above are minutes apart because they wait out Spotify. A try
+// that never reached Spotify because the engine handed out no token is a
+// different case: the engine was still busy logging in, typically right after
+// another account connected from the Spotify app (an ST30, 2026-12-12: the
+// token call ran into its deadline four seconds after the new login). The
+// token comes within seconds there, so the account's name is asked for again
+// after 5, 15 and 45 seconds, once per engine process. This is the one place a
+// goroutine waits on its own instead of the next /spotify/info read: the apps
+// showed "an account whose name is not known yet" right after the person
+// connected, which is exactly when they look. When the burst ends without a
+// name, the minutes-apart schedule above takes over.
+
+// nameTokenBurst are the waits before each try of the burst; a variable only
+// so a test can shorten them.
+var nameTokenBurst = []time.Duration{5 * time.Second, 15 * time.Second, 45 * time.Second}
+
+// startNameTokenBurst starts the burst for user's name in engine process gen,
+// and reports whether it did: false when one already ran or runs in this
+// engine process, or the process changed since the read began.
+func (m *Manager) startNameTokenBurst(user string, gen uint64, meURL string) bool {
+	if user == "" {
+		return false
+	}
+	m.mu.Lock()
+	if m.productGen != gen || m.nameBurstStarted {
+		m.mu.Unlock()
+		return false
+	}
+	m.nameBurstStarted = true
+	m.mu.Unlock()
+	m.logger.Info("spotify: the engine had no access token for the account name, asking again shortly",
+		"in", nameTokenBurst[0], "tries", len(nameTokenBurst), "user", anonymise.MaskAccount(user))
+	go m.runNameTokenBurst(user, gen, meURL)
+	return true
+}
+
+// runNameTokenBurst is the burst itself. It stops as soon as the name is known
+// or the question was answered, and when the engine process changes (a new
+// process starts its own reads).
+func (m *Manager) runNameTokenBurst(user string, gen uint64, meURL string) {
+	for i, wait := range nameTokenBurst {
+		time.Sleep(wait)
+		m.mu.Lock()
+		same := m.productGen == gen
+		m.mu.Unlock()
+		if !same || !m.wantsAccountName(user) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		m.accountProductRead(ctx, meURL, readNameBurst)
+		cancel()
+		if m.AccountNames()[user] != "" {
+			m.logger.Info("spotify: learned the account name on a later try, the engine had no access token for the first",
+				"try", i+1, "user", anonymise.MaskAccount(user))
+			return
+		}
+		if !m.wantsAccountName(user) {
+			// Spotify answered without a name (a token without the scope).
+			return
+		}
+	}
+	m.scheduleNameRetry(user, gen, "no access token from the engine")
 }

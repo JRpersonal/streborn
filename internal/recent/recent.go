@@ -431,6 +431,41 @@ func (s *Store) DeleteCardAt(key, ts string) int {
 	return removed
 }
 
+// RelabelCard gives the rows of the card key a name and a cover that were not
+// known when they were written: toName replaces a row's name only when it is
+// fromName or empty, toArt replaces a row's cover only when it is empty or
+// fromArt ("" matches only an empty cover). Everything else of the rows stays.
+// It reports how many rows changed and marks the ring dirty only then, so a
+// name that is already there costs no write.
+func (s *Store) RelabelCard(key, fromName, toName, fromArt, toArt string) int {
+	if key == "" || (toName == "" && toArt == "") {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := 0
+	for i := range s.data {
+		r := &s.data[i]
+		if r.CardKey != key {
+			continue
+		}
+		hit := false
+		if toName != "" && r.CardName != toName && (r.CardName == "" || r.CardName == fromName) {
+			r.CardName, hit = toName, true
+		}
+		if toArt != "" && r.CardArt != toArt && (r.CardArt == "" || (fromArt != "" && r.CardArt == fromArt)) {
+			r.CardArt, hit = toArt, true
+		}
+		if hit {
+			changed++
+		}
+	}
+	if changed > 0 {
+		s.markDirtyLocked()
+	}
+	return changed
+}
+
 // All returns a copy of the ring, oldest-first. The /api/recent handler serves
 // this; the app reverses/groups it.
 func (s *Store) All() []Entry {

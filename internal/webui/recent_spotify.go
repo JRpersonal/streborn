@@ -167,6 +167,7 @@ func (s *Server) recentSpotifyAccountChanged(c recentCardCtx, ctxURI string) boo
 func (s *Server) recentOpenSpotifyCard(np SpotifyNowPlaying, ctxURI string) recentCardCtx {
 	var c recentCardCtx
 	how := "session"
+	retryMeta := false
 	// The account first: for Liked Songs it decides which key, if any, names
 	// the card (recentSpotifyPlaylistCard).
 	account := s.engineAccountNow()
@@ -176,15 +177,17 @@ func (s *Server) recentOpenSpotifyCard(np SpotifyNowPlaying, ctxURI string) rece
 		// apps show no Play button because no key holds "spotify:session".
 		c = recentCardCtx{key: recentSpotifySessionKey, name: recentSpotifySessionName, art: np.Cover, url: np.TrackURI}
 	} else {
-		key, name, art, src := s.recentSpotifyPlaylistCard(ctxURI, account)
+		key, name, art, src, retry := s.recentSpotifyPlaylistCard(ctxURI, account)
 		how = src
 		if name == "" {
 			name = recentSpotifySessionName
 		}
-		if art == "" {
-			art = np.Cover
+		artFromSong := false
+		if art == "" && np.Cover != "" {
+			art, artFromSong = np.Cover, true
 		}
-		c = recentCardCtx{key: key, name: name, art: art, url: key, spotifyCtx: ctxURI}
+		c = recentCardCtx{key: key, name: name, art: art, url: key, spotifyCtx: ctxURI, spotifyArtFromSong: artFromSong}
+		retryMeta = retry
 	}
 	c.account = account
 	s.recentMu.Lock()
@@ -192,14 +195,21 @@ func (s *Server) recentOpenSpotifyCard(np SpotifyNowPlaying, ctxURI string) rece
 	s.recentMu.Unlock()
 	if s.logger != nil {
 		s.logger.Info("recently played: Spotify is playing without an STR recall, card opened from the engine's context",
-			"card", c.key, "name", c.name, "namedBy", how, "track", np.Track)
+			"card", c.key, "name", c.name, "namedBy", how, "track", np.Track, "retry", retryMeta)
+	}
+	// After the card is stored, so a later try that names the playlist finds
+	// the card it has to rename (spotify_meta_retry.go).
+	if retryMeta {
+		s.scheduleSpotifyMetaRetry(ctxURI)
 	}
 	return c
 }
 
 // recentSpotifyPlaylistCard names a playlist card: the key to file it under,
 // its title and cover, and where they came from ("preset", "oembed", "cache"
-// or "fallback" when nothing answered). A preset holding the same playlist
+// or "fallback" when nothing answered); retry is true when the lookup got no
+// answer at all and a later try may name the playlist (spotify_meta_retry.go).
+// A preset holding the same playlist
 // wins, so the card carries the preset's URI spelling as its key and merges
 // with the recall card of that key; without one the engine's oEmbed lookup is
 // asked once per playlist and cached.
@@ -211,34 +221,48 @@ func (s *Server) recentOpenSpotifyCard(np SpotifyNowPlaying, ctxURI string) rece
 // a save from what plays stores on a key. With the URI alone, a reporter's
 // own Liked Songs came out as another household member's "Liked Songs (GW)",
 // and so did the key he saved it to (#2229).
-func (s *Server) recentSpotifyPlaylistCard(ctxURI, account string) (key, name, art, src string) {
+func (s *Server) recentSpotifyPlaylistCard(ctxURI, account string) (key, name, art, src string, retry bool) {
 	if s.presets != nil {
 		if p, ok := spotifyKeyForContext(s.presets.All(), ctxURI, func() string { return account }); ok {
-			return p.URI, p.Name, p.Art, "preset"
+			return p.URI, p.Name, p.Art, "preset", false
 		}
 	}
 	s.recentMu.Lock()
 	m, ok := s.recentSpotifyMetaCache[ctxURI]
 	s.recentMu.Unlock()
 	if ok {
-		return ctxURI, m.name, m.art, "cache"
+		return ctxURI, m.name, m.art, "cache", false
 	}
-	if s.spotifyMeta == nil {
-		return ctxURI, "", "", "fallback"
+	if s.spotifyMeta == nil && s.spotifyMetaRetry == nil {
+		return ctxURI, "", "", "fallback", false
 	}
 	timeout := s.recentSpotifyMetaTimeout
 	if timeout <= 0 {
 		timeout = recentSpotifyMetaDefaultTimeout
 	}
 	mctx, cancel := context.WithTimeout(context.Background(), timeout)
-	art, name = s.spotifyMeta(mctx, ctxURI)
+	art, name, retry = s.spotifyMetaLookup(mctx, ctxURI)
 	cancel()
-	if name == "" && art == "" {
-		// Not cached: the next song of this playlist asks again, so a blip
-		// during the first song does not leave the card nameless for good.
-		return ctxURI, "", "", "fallback"
+	if name != "" {
+		retry = false
 	}
+	if name == "" && art == "" {
+		// Not cached: the next card of this playlist asks again, so a blip
+		// during the first song does not leave the card nameless for good. The
+		// card that is open now stays open for the following songs, though, so
+		// a lookup that got no answer at all is tried again in the background
+		// (retry, spotify_meta_retry.go).
+		return ctxURI, "", "", "fallback", retry
+	}
+	s.rememberSpotifyMeta(ctxURI, name, art)
+	return ctxURI, name, art, "oembed", retry
+}
+
+// rememberSpotifyMeta caches a playlist's resolved title and cover for the
+// next card of it.
+func (s *Server) rememberSpotifyMeta(ctxURI, name, art string) {
 	s.recentMu.Lock()
+	defer s.recentMu.Unlock()
 	if len(s.recentSpotifyMetaCache) >= recentSpotifyMetaCacheMax {
 		s.recentSpotifyMetaCache = nil
 	}
@@ -246,6 +270,4 @@ func (s *Server) recentSpotifyPlaylistCard(ctxURI, account string) (key, name, a
 		s.recentSpotifyMetaCache = make(map[string]recentSpotifyMeta)
 	}
 	s.recentSpotifyMetaCache[ctxURI] = recentSpotifyMeta{name: name, art: art}
-	s.recentMu.Unlock()
-	return ctxURI, name, art, "oembed"
 }
