@@ -1446,6 +1446,9 @@ html.ui2 .ui2-player .volume-control {
    zone asks only its natural size of the grid) and never below 120px, so
    even a large thumb keeps 80px of track. No margin of its own, so minus
    and plus sit at the same distance from it. */
+/* The sliders' drawn track (style.css, #1587) in this layout's colours: the
+   unfilled part in --u-border, 3:1 against the page, the bar and a card. */
+html.ui2 input[type=range] { --range-fill: var(--u-accent); --range-track: var(--u-border); --range-thumb: var(--u-accent); }
 html.ui2 .ui2-player .volume-control input[type=range] { flex: 1 1 0; width: auto; min-width: 120px; max-width: 180px; margin: 0; }
 /* The level keeps room for "100" in digits of one width, so nothing beside
    it moves while the volume goes from 0 to 100, and it is never cut. */

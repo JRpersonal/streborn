@@ -18,7 +18,11 @@
   --brand-hover: #8df;
   --brand-bg: #1f2a35;
   --brand-bg-soft: #2a3a4a;
-  --brand-border: #3a5a7a;
+  /* 3:1 against the page and every card (WCAG 1.4.11): it is the edge of the
+     refresh button, the library search and sort, the recent chips. #3a5a7a
+     measured 2.42:1 on the page (discussion #1587); #5682ad is 4.30:1 there
+     and 3.55:1 on --c-surface-2. */
+  --brand-border: #5682ad;
   --brand-text: #cef;
   --brand-text-mid: #9cd;
   --signal-green: #6c6;
@@ -41,6 +45,21 @@
   --c-surface-3: #333;      /* highest surface / hover */
   --c-border: #444;         /* default borders / dividers */
   --c-border-2: #555;       /* stronger borders */
+  /* The edge of a control: a button, a field, a speaker or key tile, a chip,
+     the track of a slider. --c-border is a divider and measured 1.5 to 1.8:1
+     there, under the 3:1 WCAG 1.4.11 asks of a control's boundary (discussion
+     #1587). #808080 is 4.41:1 on the page, 3.63:1 on --c-surface-2 and 3.69:1
+     on --brand-bg; listencontrast.test.js holds every pair. */
+  --c-edge: #808080;
+  /* A field's placeholder. The engine's own grey (#757575) measured 3.78:1 on
+     the dark field; this one is 6.19:1. */
+  --c-placeholder: #9a9a9a;
+  /* The sliders draw their own track (rangefill.js says why): the filled part
+     and the thumb in the brand colour, the rest of the track in the control
+     edge colour. The UI 2.0 preview sets the same three from its tokens. */
+  --range-fill: var(--brand);
+  --range-track: var(--c-edge);
+  --range-thumb: var(--brand);
   --c-text: #eee;           /* primary text */
   --c-text-2: #ccc;         /* secondary text */
   --c-muted: #b5b5b5;       /* muted / sublabels */
@@ -103,6 +122,10 @@ html.a11y-light {
   --c-surface-3: #e2e2e5;
   --c-border: #cccccf;
   --c-border-2: #b5b5ba;
+  /* 1.39 to 1.60:1 with --c-border; this edge is 4.17:1 on white and 3.53:1
+     on --c-surface-2. */
+  --c-edge: #7a7c83;
+  --c-placeholder: #65686f;
   --c-text: #16181d;
   --c-text-2: #2a2d33;
   /* Darkened 2026-10-20: #6b6f77 hints measured 4.27:1 on a preset tile and
@@ -118,7 +141,7 @@ html.a11y-light {
   --brand-hover: #0f4f80;
   --brand-bg: #e6f0f8;
   --brand-bg-soft: #d4e6f4;
-  --brand-border: #9cc3e0;
+  --brand-border: #4f86b8; /* #9cc3e0 was 1.86:1 on white; 3.86:1 now */
   --brand-text: #0f3a5a;
   --brand-text-mid: #1f5a87;
   --signal-green: #146c2e;
@@ -154,6 +177,8 @@ html.a11y-contrast {
   --c-surface-3: #1a1a1a;
   --c-border: #ffffff;
   --c-border-2: #ffffff;
+  --c-edge: #ffffff;
+  --c-placeholder: #e6e6e6;
   --c-text: #ffffff;
   --c-text-2: #ffffff;
   --c-muted: #ffffff;
@@ -181,6 +206,42 @@ html.a11y-contrast {
    white-on-white / pale-text selects on Linux (Brice, Zorin). */
 select { color: var(--c-text); background-color: var(--c-bg); }
 select option { color: var(--c-text); background-color: var(--c-bg); }
+input::placeholder, textarea::placeholder { color: var(--c-placeholder); opacity: 1; }
+
+/* Every slider draws its own track (#1587). The engine's track left the part
+   right of the thumb at 1.4 to 1.6:1 against the page, under the 3:1 a slider
+   track needs (WCAG 1.4.11). rangefill.js keeps --fill, the share left of the
+   thumb, in step with the value. The thumb is 16px, the size startvolmark.js
+   reckons with (THUMB_PX), so the fill ends under the thumb's centre. */
+input[type=range] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type=range]:disabled { cursor: default; }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right,
+    var(--range-fill) 0 calc(8px + (100% - 16px) * var(--fill, 0.5)),
+    var(--range-track) calc(8px + (100% - 16px) * var(--fill, 0.5)) 100%);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--range-thumb);
+}
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--range-track); }
+input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--range-fill); }
+input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--range-thumb); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; }
@@ -662,7 +723,7 @@ html:not(.a11y-light) .app-logo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28
   align-items: center;
   gap: 6px;
   background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--c-edge);
   border-radius: 6px;
   padding: 4px 8px;
   cursor: pointer;
@@ -996,7 +1057,7 @@ html:not(.a11y-light) .app-logo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28
 .box-btn {
   background: var(--c-surface-2);
   color: var(--c-text);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--c-edge);
   border-radius: 4px;
   padding: 5px 28px 5px 10px;
   cursor: pointer;
@@ -1268,7 +1329,7 @@ html.a11y-contrast .speaker-update-card .suc-ver { color: #fff; }
 .box-btn.stock {
   background: var(--c-surface);
   border-style: dashed;
-  border-color: var(--c-border-2);
+  border-color: var(--c-edge);
   color: var(--c-muted);
   padding-right: 10px;
 }
@@ -1985,7 +2046,7 @@ details.ms-service { display: block; }
 /* Compact square +/- volume steppers: precise, accident-free adjustment that
    also works on touch, flanking the slider. */
 .volume-control .vol-step { flex: 0 0 auto; padding: 4px 8px; min-width: 26px; line-height: 1; font-size: 15px; font-weight: 600; }
-.btn { background: var(--c-surface-2); color: var(--c-text); border: 1px solid var(--c-border); border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
+.btn { background: var(--c-surface-2); color: var(--c-text); border: 1px solid var(--c-edge); border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
 .btn:hover { background: var(--c-border); }
 .btn-mini { padding: 4px 10px; font-size: 13px; }
 /* A button is a label, never a status display.
@@ -2088,7 +2149,7 @@ html.a11y-contrast .btn-warning:disabled {
 .preset-row-tab:hover { background: var(--c-surface-2); color: var(--c-text); }
 .preset-row-tab[aria-selected="true"] {
   background: var(--brand-bg); color: var(--brand-text);
-  border-color: var(--c-border); border-bottom-color: var(--brand);
+  border-color: var(--c-edge); border-bottom-color: var(--brand);
   font-weight: 700;
 }
 .prt-count {
@@ -2121,7 +2182,7 @@ html.a11y-contrast .btn-warning:disabled {
 .status-bar .now-key { color: var(--c-text-2); font-weight: 600; }
 .preset {
   background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
+  border: 1px solid var(--c-edge);
   border-radius: 6px;
   padding: 10px;
   cursor: pointer;
@@ -2376,7 +2437,7 @@ html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-
    contrast, which showed up first on macOS (discussion #597). */
 .search h3 small { color: var(--c-muted); font-weight: normal; font-size: 11px; }
 .search-input-row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
-.search-input-row input { flex: 1; min-width: 130px; background: var(--c-bg); border: 1px solid var(--c-border); color: var(--c-text); border-radius: 4px; padding: 8px; font-size: 13px; }
+.search-input-row input { flex: 1; min-width: 130px; background: var(--c-bg); border: 1px solid var(--c-edge); color: var(--c-text); border-radius: 4px; padding: 8px; font-size: 13px; }
 .search-input-row input:focus { outline: none; border-color: var(--brand); }
 /* A search field that is not empty (an active filter) is highlighted. */
 .search-input-row input.has-query {
@@ -3243,7 +3304,7 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
    The clicks are collected for a moment so several speakers join together
    instead of one zone form per click, and without this the chip would look
    unchanged and invite a second click. */
-.group-chip.pending { outline: 2px solid var(--brand); outline-offset: 1px; opacity: .85; }.group-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; font-size: 12px; line-height: 1.5; border: 1px solid var(--c-border); border-radius: 14px; background: var(--c-surface); color: var(--c-text); cursor: pointer; }
+.group-chip.pending { outline: 2px solid var(--brand); outline-offset: 1px; opacity: .85; }.group-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; font-size: 12px; line-height: 1.5; border: 1px solid var(--c-edge); border-radius: 14px; background: var(--c-surface); color: var(--c-text); cursor: pointer; }
 .group-chip:hover { border-color: var(--brand); }
 /* Membership is a SELECTION, not a success and not a status. --signal-green is
    reserved for "playing / online ok / success", and on this very tab
@@ -4048,7 +4109,7 @@ html.a11y-contrast *:focus-visible { outline-color: #fff !important; }
 .a11y-dd { position: relative; }
 .a11y-dd-trigger {
   display: inline-flex; align-items: center; gap: 6px;
-  background: var(--c-surface); border: 1px solid var(--c-border);
+  background: var(--c-surface); border: 1px solid var(--c-edge);
   border-radius: 6px; padding: 4px 9px; cursor: pointer;
   font-size: 14px; line-height: 1; color: var(--c-text);
 }

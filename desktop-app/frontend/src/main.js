@@ -4,6 +4,7 @@ import './style.css';
 // changes nothing.
 import './shell2/shell2.css';
 import { pinPromptKey, worldMapURL } from './worldmapinvite.js';
+import { installRangeFill } from './rangefill.js';
 import { maybeShowStableNameNotice } from './stablenamenotice.js';
 import { announceHighscores } from './arcadeshare.js';
 import { openHighscorePopup } from './arcadepopup.js';
@@ -575,6 +576,10 @@ function hydrateLogo(img) {
   // Catch any tiles already present before the observer attached.
   scan(document.body);
 })();
+
+// The sliders draw their own track; this keeps its filled part on the value
+// (rangefill.js, #1587). Before the skeleton, so its sliders are painted too.
+installRangeFill();
 
 // ---------- DOM Skeleton ----------
 
