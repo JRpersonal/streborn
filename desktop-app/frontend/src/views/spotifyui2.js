@@ -37,6 +37,7 @@ import { wireRowTabs } from './music/presettiles.js';
 import { blockedHelpHTML, blockedListHTML, blockedOthers, blockedReasonsFromReply, refusalHTML } from '../spotifyrefused.js';
 import { installRefusalSupport } from '../spotifyrefusedsupport.js';
 import { listStateNow, noSpeakersState } from '../shell2/state.js';
+import { fadeOk } from '../shell2/feedback.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 
 let deps = { strBoxes: () => [] };
@@ -326,13 +327,16 @@ export async function saveToChosenKey() {
   const result = { tone, lines, uri: startUri };
   results.set(key, result);
   paintKeys(true);
+  fadeSaveResult(key, result, slot);
   if (moveOffer) {
     moveOffer.then((moved) => {
       // Only while this is still the card's last result: a newer save or a
       // change of what plays has its own line by then.
       if (!moved || results.get(key) !== result) return;
-      results.set(key, { tone: 'ok', lines: [{ tone: 'ok', text: t('ui2.spotify.moved', { from: keyNum(moved.from, t), n: keyNum(slot, t), name, title: moved.title }) }], uri: startUri });
+      const movedResult = { tone: 'ok', lines: [{ tone: 'ok', text: t('ui2.spotify.moved', { from: keyNum(moved.from, t), n: keyNum(slot, t), name, title: moved.title }) }], uri: startUri };
+      results.set(key, movedResult);
       paintKeys(true);
+      fadeSaveResult(key, movedResult, slot);
     });
   }
   // The button the user pressed is gone after a repaint when the key now holds
@@ -343,6 +347,41 @@ export async function saveToChosenKey() {
     res.focus();
   }
   return ok;
+}
+
+// fadeSaveResult takes a save's success off the card after a few seconds, as
+// every other green confirmation leaves (feedback.js fadeOk, discussion
+// #1587): the key itself now shows the playlist and "On this key". A note or a
+// failure stays until the next save. A newer result keeps its own time.
+//
+// The keyboard may be on the result: after a save the Save button is disabled
+// (the key holds the playlist now), so saveToChosenKey put the focus on the
+// result line. That line empties on the repaint, and an empty paragraph cannot
+// hold the focus, so the focus goes to the key the playlist was saved on, the
+// control that started it (resultFocusTarget). The words were already read
+// out: the result line is a live region from the moment it is drawn.
+function fadeSaveResult(key, result, slot) {
+  fadeOk(result.tone, () => results.get(key) === result, () => {
+    const res = $('sp2Result');
+    const hadFocus = !!res && document.activeElement === res;
+    results.delete(key);
+    paintKeys(true);
+    if (!hadFocus) return;
+    const target = resultFocusTarget($('sp2Keys'), slot);
+    if (!target) return;
+    if (target.id === 'sp2KeysTitle') target.tabIndex = -1;
+    target.focus();
+  });
+}
+
+// resultFocusTarget is where the keyboard goes when a focused save result
+// leaves: the key it was saved on, else the Save button when it can be
+// pressed, else the card's heading (always there). root is the card.
+export function resultFocusTarget(root, slot) {
+  if (!root || typeof root.querySelector !== 'function') return null;
+  return root.querySelector(`.sp2-key[data-slot="${Number(slot) || 0}"]:not([disabled])`)
+    || root.querySelector('#sp2Save:not([disabled])')
+    || root.querySelector('#sp2KeysTitle');
 }
 
 // ---------- accounts ----------
