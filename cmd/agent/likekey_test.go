@@ -31,6 +31,7 @@ func TestThumbsUpReachesTheLikeHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 	var likes atomic.Int32
 	h := &presetWsHandler{logger: slog.Default(), webhooks: wh, onLikeKey: func() { likes.Add(1) }}
 
@@ -78,6 +79,7 @@ func TestThumbsUpKeepsWhatItCarries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 		if err := wh.Set(webhooks.Config{Buttons: map[string]webhooks.Trigger{
 			webhooks.KeyThumbsUp: {Action: webhooks.Action{Enabled: true, URL: target.URL + "/up"}},
 		}}); err != nil {
@@ -101,6 +103,7 @@ func TestThumbsUpKeepsWhatItCarries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 		if err := wh.Set(webhooks.Config{Thumb: webhooks.Action{Enabled: true, URL: target.URL + "/thumb"}}); err != nil {
 			t.Fatal(err)
 		}
@@ -122,6 +125,7 @@ func TestThumbsUpKeepsWhatItCarries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 		if err := wh.Set(webhooks.Config{Buttons: map[string]webhooks.Trigger{
 			webhooks.KeyThumbsDown: {Action: webhooks.Action{Enabled: true, URL: target.URL + "/down"}},
 		}}); err != nil {
@@ -163,6 +167,7 @@ func TestThumbsDownReachesTheUnlikeHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 	var likes, unlikes atomic.Int32
 	h := &presetWsHandler{logger: slog.Default(), webhooks: wh,
 		onLikeKey: func() { likes.Add(1) }, onUnlikeKey: func() { unlikes.Add(1) }}
@@ -215,6 +220,7 @@ func TestThumbsDownKeepsWhatItCarries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 		if err := wh.Set(cfg); err != nil {
 			t.Fatal(err)
 		}

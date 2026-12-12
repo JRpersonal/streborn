@@ -1849,7 +1849,7 @@ func (a *App) closeAgentSSH(host string, port int) {
 // handshake and has its own :17000 escalation, so a failure here costs
 // nothing.
 func (a *App) enableAgentSSH(host string, port int) {
-	resp, err := a.boxDo(host, port, http.MethodPost, "/api/agent/enable-ssh", "", "")
+	resp, err := a.boxDo(host, port, http.MethodPost, "/api/agent/enable-ssh", "application/json", "{}")
 	if err != nil {
 		a.logger.Info("enable-ssh: agent endpoint not reachable", "host", host, "err", err)
 		return

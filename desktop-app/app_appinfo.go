@@ -221,6 +221,14 @@ func (a *App) CheckAppUpdate() (result map[string]string, err error) {
 		return nil, err
 	}
 	rv := m["version"]
+	// Only a release tag counts. Anything else is not something STR
+	// published, and the version is later used to build download addresses.
+	if rv != "" && !validReleaseVersion(rv) {
+		if a.logger != nil {
+			a.logger.Warn("app update check: ignoring a version that is not a release tag", "version", rv)
+		}
+		return map[string]string{}, nil
+	}
 	// Only surface the banner when the remote version is strictly newer
 	// than the running one; equal or older (e.g. a dev build ahead of the
 	// published tag) stays silent.

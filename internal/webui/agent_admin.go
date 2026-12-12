@@ -655,6 +655,13 @@ func (s *Server) handleAgentEnableSSH(w http.ResponseWriter, r *http.Request) {
 		refuseLANOnly(w, r, "enable-ssh only allowed from LAN")
 		return
 	}
+	// A JSON content type, as for /api/agent/ssh (sshsetting.go): a web page
+	// cannot send one to another origin without a preflight, which a foreign
+	// origin does not survive. The body itself is not read.
+	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		http.Error(w, "enable-ssh needs a JSON request (Content-Type: application/json)", http.StatusUnsupportedMediaType)
+		return
+	}
 	// Bose's /etc/init.d/sshd only starts sshd when this marker is present.
 	if err := os.WriteFile("/tmp/remote_services", nil, 0o644); err != nil {
 		s.logger.Warn("enable-ssh: could not write remote_services marker", "err", err)

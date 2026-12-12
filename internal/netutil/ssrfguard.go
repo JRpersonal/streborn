@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -85,5 +86,96 @@ func GuardedClient(timeout time.Duration) *http.Client {
 		Transport: &http.Transport{
 			DialContext: (&net.Dialer{Timeout: timeout, Control: DialGuardSSRF}).DialContext,
 		},
+	}
+}
+
+// ownAddrTTL bounds how long the speaker's own interface addresses are
+// cached. A DHCP renewal can move the speaker; a minute is short enough.
+const ownAddrTTL = time.Minute
+
+var (
+	ownAddrMu   sync.Mutex
+	ownAddrList []net.IP
+	ownAddrAt   time.Time
+
+	// interfaceAddrs is a seam for the tests.
+	interfaceAddrs = net.InterfaceAddrs
+)
+
+// IsOwnAddress reports whether ip is one of this machine's own interface
+// addresses (any interface: Wi-Fi, Ethernet, the USB gadget).
+func IsOwnAddress(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	ownAddrMu.Lock()
+	if ownAddrList == nil || time.Since(ownAddrAt) > ownAddrTTL {
+		// A fresh slice every time: a caller may still be reading the old one
+		// outside the lock.
+		fresh := []net.IP{}
+		if addrs, err := interfaceAddrs(); err == nil {
+			for _, a := range addrs {
+				switch v := a.(type) {
+				case *net.IPNet:
+					fresh = append(fresh, v.IP)
+				case *net.IPAddr:
+					fresh = append(fresh, v.IP)
+				}
+			}
+		}
+		ownAddrList = fresh
+		ownAddrAt = time.Now()
+	}
+	list := ownAddrList
+	ownAddrMu.Unlock()
+	for _, own := range list {
+		if own.Equal(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// resetOwnAddrCache forgets the cached addresses (tests).
+func resetOwnAddrCache() {
+	ownAddrMu.Lock()
+	ownAddrList = nil
+	ownAddrMu.Unlock()
+}
+
+// DialGuardOutbound is the stricter dial guard for requests whose target a
+// user typed in and that are sent on the user's behalf (webhooks): on top of
+// DialGuardSSRF it refuses multicast and every address of the speaker itself,
+// so such a request can never reach the speaker's own services by its LAN
+// address. Other devices on the LAN (Home Assistant, a NAS) stay reachable.
+func DialGuardOutbound(network, address string, c syscall.RawConn) error {
+	if err := DialGuardSSRF(network, address, c); err != nil {
+		return err
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		host = address
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return nil
+	}
+	if ip.IsMulticast() || IsOwnAddress(ip) {
+		return &BlockedTargetError{IP: ip}
+	}
+	return nil
+}
+
+// OutboundClient returns an *http.Client for user-configured outbound
+// requests: DialGuardOutbound at dial time, no proxy from the environment,
+// and no redirect followed (the first answer is returned as it is), so a
+// target cannot bounce the request to an address the guard would refuse.
+func OutboundClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			DialContext: (&net.Dialer{Timeout: timeout, Control: DialGuardOutbound}).DialContext,
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }

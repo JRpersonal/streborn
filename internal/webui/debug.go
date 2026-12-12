@@ -619,12 +619,18 @@ func xmlRootName(b []byte) string {
 // but the chipset may intercept lo traffic too). LAN-only, 5 s
 // timeout, body capped to keep the JSON small.
 //
+// It is a development tool, so it sits behind the developer switch
+// (devtools.go) and answers 404 on a speaker where that is off.
+//
 // Query parameters:
 //
 //	url     full URL to probe (required)
 //	method  HTTP method (default GET)
 //	body    request body, sent verbatim
 func (s *Server) handleDebugProbe(w http.ResponseWriter, r *http.Request) {
+	if !s.requireDevTools(w, r) {
+		return
+	}
 	if !isLocalRequest(r) {
 		refuseLANOnly(w, r, "debug only from LAN")
 		return

@@ -110,6 +110,7 @@ func TestBoundKeySkipsWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 	if err := wh.Set(webhooks.Config{Buttons: map[string]webhooks.Trigger{
 		webhooks.KeyThumbsUp:   {Action: webhooks.Action{Enabled: true, URL: target.URL + "/up"}},
 		webhooks.KeyThumbsDown: {Action: webhooks.Action{Enabled: true, URL: target.URL + "/down"}},
@@ -175,6 +176,7 @@ func TestSleepKeySkipsWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 	if err := wh.Set(webhooks.Config{Buttons: map[string]webhooks.Trigger{
 		webhooks.KeyThumbsUp:   {Action: webhooks.Action{Enabled: true, URL: target.URL + "/up"}},
 		webhooks.KeyThumbsDown: {Action: webhooks.Action{Enabled: true, URL: target.URL + "/down"}},
@@ -227,6 +229,7 @@ func TestKeyEventBassKeyStepsBass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wh.SetHTTPClient(http.DefaultClient) // test targets listen on loopback
 	if err := wh.Set(webhooks.Config{Buttons: map[string]webhooks.Trigger{
 		webhooks.KeyThumbsUp:   {Action: webhooks.Action{Enabled: true, URL: target.URL + "/up"}},
 		webhooks.KeyThumbsDown: {Action: webhooks.Action{Enabled: true, URL: target.URL + "/down"}},

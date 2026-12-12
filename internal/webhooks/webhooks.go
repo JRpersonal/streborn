@@ -16,6 +16,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -27,7 +28,14 @@ import (
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/atomicfile"
+	"github.com/JRpersonal/streborn/internal/netutil"
 )
+
+// ViaHeader is what every outbound webhook request carries. A proxy header
+// makes every STR agent treat the request as not coming from the LAN
+// directly (internal/webui isLocalRequest), so a webhook pointed at an STR
+// speaker reaches only its open endpoints, never a LAN-only one.
+const ViaHeader = "1.1 str-webhook"
 
 // Action is one configured trigger action. Type selects the transport: an HTTP
 // request (the original and default), a generic UDP packet, or a Wake-on-LAN
@@ -223,7 +231,7 @@ func Load(path string, logger *slog.Logger) (*Store, error) {
 	s := &Store{
 		path:       path,
 		logger:     logger,
-		client:     &http.Client{Timeout: 8 * time.Second},
+		client:     netutil.OutboundClient(8 * time.Second),
 		lastFireAt: make(map[string]time.Time),
 	}
 	b, err := os.ReadFile(path)
@@ -240,6 +248,12 @@ func Load(path string, logger *slog.Logger) (*Store, error) {
 		return s, fmt.Errorf("parse webhooks config: %w", err)
 	}
 	return s, nil
+}
+
+// SetHTTPClient replaces the client webhooks are fired with. For tests whose
+// target listens on loopback, which the default client refuses.
+func (s *Store) SetHTTPClient(c *http.Client) {
+	s.client = c
 }
 
 // Get returns a copy of the current config.
@@ -483,8 +497,13 @@ func (s *Store) fireHTTP(ctx context.Context, a Action) (int, error) {
 		}
 		req.Header.Set("Content-Type", ct)
 	}
+	req.Header.Set("Via", ViaHeader)
 	resp, err := s.client.Do(req)
 	if err != nil {
+		var b *netutil.BlockedTargetError
+		if errors.As(err, &b) {
+			return 0, fmt.Errorf("webhook target %s refused: a webhook may not call this speaker itself or a loopback, link-local or multicast address", b.IP)
+		}
 		return 0, err
 	}
 	defer resp.Body.Close()
@@ -503,6 +522,21 @@ func fireUDP(a Action) (int, error) {
 		return 0, err
 	}
 	return sendUDPPacket(a.Host, a.Port, payload)
+}
+
+// checkUDPTarget refuses a UDP or Wake-on-LAN destination that is the speaker
+// itself: loopback, the unspecified address, a link-local unicast address, or
+// one of its own interface addresses. Broadcast (255.255.255.255 or the
+// subnet's), multicast and every other device on the LAN stay allowed, so a
+// Wake-on-LAN broadcast keeps working.
+func checkUDPTarget(ip net.IP) error {
+	if ip == nil {
+		return fmt.Errorf("udp: no target address")
+	}
+	if ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || netutil.IsOwnAddress(ip) {
+		return fmt.Errorf("udp: target %s refused: a webhook may not send to this speaker itself", ip)
+	}
+	return nil
 }
 
 // fireWOL sends a Wake-on-LAN magic packet (6x 0xFF then the MAC repeated 16

@@ -254,6 +254,48 @@ func releaseManifestLatestURL() string {
 	return "https://github.com/JRpersonal/streborn/releases/latest/download/manifest.json"
 }
 
+// releaseManifest is the part of a release's manifest.json the app reads.
+type releaseManifest struct {
+	Version   string `json:"version"`
+	Artifacts map[string]struct {
+		URL      string `json:"url"`
+		SHA256   string `json:"sha256"`
+		Filename string `json:"filename"`
+	} `json:"artifacts"`
+}
+
+// pickReleaseAsset returns the host OS's download from manifest m, which must
+// be the manifest of release version. The first key that the release actually
+// carries wins, so a macOS app asking for the swappable .zip still updates
+// from a release that only published the .dmg.
+func pickReleaseAsset(m releaseManifest, version string, keys []string) (UpdateAsset, error) {
+	// The manifest must be the one for the version the user was offered,
+	// and the file one of that release's own.
+	if m.Version != version {
+		return UpdateAsset{}, fmt.Errorf("release manifest is for %q, not %s", m.Version, version)
+	}
+	for _, k := range keys {
+		art, ok := m.Artifacts[k]
+		if !ok || art.URL == "" || art.SHA256 == "" {
+			continue
+		}
+		if err := checkReleaseAsset(version, art.URL, art.Filename); err != nil {
+			return UpdateAsset{}, err
+		}
+		return UpdateAsset{
+			Version:  m.Version,
+			SHA256:   strings.ToLower(strings.TrimSpace(art.SHA256)),
+			URL:      art.URL,
+			Filename: art.Filename,
+		}, nil
+	}
+	first := ""
+	if len(keys) > 0 {
+		first = keys[0]
+	}
+	return UpdateAsset{}, fmt.Errorf("release %s has no %s asset", m.Version, first)
+}
+
 // ResolveUpdateAsset fetches the release manifest for version and returns the
 // download for the host OS. Errors when the OS is unsupported or the manifest
 // lacks the asset (a malformed/old release).
@@ -261,6 +303,9 @@ func (a *App) ResolveUpdateAsset(version string) (UpdateAsset, error) {
 	keys := updateAssetKeys()
 	if len(keys) == 0 {
 		return UpdateAsset{}, fmt.Errorf("unsupported OS %q", runtime.GOOS)
+	}
+	if !validReleaseVersion(version) {
+		return UpdateAsset{}, fmt.Errorf("%q is not a release version", version)
 	}
 	fetch := func(url string) (UpdateAsset, error) {
 		ctx, cancel := context.WithTimeout(a.appCtx(), 15*time.Second)
@@ -279,42 +324,16 @@ func (a *App) ResolveUpdateAsset(version string) (UpdateAsset, error) {
 		if resp.StatusCode != 200 {
 			return UpdateAsset{}, fmt.Errorf("manifest status %d", resp.StatusCode)
 		}
-		var m struct {
-			Version   string `json:"version"`
-			Artifacts map[string]struct {
-				URL      string `json:"url"`
-				SHA256   string `json:"sha256"`
-				Filename string `json:"filename"`
-			} `json:"artifacts"`
-		}
+		var m releaseManifest
 		if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m); err != nil {
 			return UpdateAsset{}, err
 		}
-		// First key that the release actually carries wins, so a macOS app
-		// asking for the swappable .zip still updates from a release that only
-		// published the .dmg.
-		var art struct {
-			URL      string `json:"url"`
-			SHA256   string `json:"sha256"`
-			Filename string `json:"filename"`
+		asset, err := pickReleaseAsset(m, version, keys)
+		if err != nil {
+			return UpdateAsset{}, err
 		}
-		var picked string
-		for _, k := range keys {
-			if a, ok := m.Artifacts[k]; ok && a.URL != "" && a.SHA256 != "" {
-				art, picked = a, k
-				break
-			}
-		}
-		if picked == "" {
-			return UpdateAsset{}, fmt.Errorf("release %s has no %s asset", m.Version, keys[0])
-		}
-		return UpdateAsset{
-			Version:     m.Version,
-			SHA256:      strings.ToLower(strings.TrimSpace(art.SHA256)),
-			URL:         art.URL,
-			Filename:    art.Filename,
-			AutoInstall: canSelfReplace(),
-		}, nil
+		asset.AutoInstall = canSelfReplace()
+		return asset, nil
 	}
 	// Try the version-pinned manifest first; if it is unreachable (a draft tag, a
 	// case mismatch, or a publish still propagating), fall back to /releases/latest
