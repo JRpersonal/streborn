@@ -713,8 +713,10 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 html:not(.ui2) .ui2-only { display:none !important; }
 html.ui2 header img, html.ui2 header .brand { display:none !important; }
 /* In the mobile app (html.inapp, set in <head>): no home-screen tip and no
-   logo tile, in either layout. */
-html.inapp header img, html.inapp #lblTip { display:none !important; }
+   logo tile, in either layout. Nor the donate card: the App Store (3.1.1) and
+   Google Play (Payments policy) forbid tip and donation link-outs in a store
+   app. A browser, the home-screen web app and the desktop app keep it. */
+html.inapp header img, html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
 html.ui2 header .devwrap { margin-left:0; flex:1 1 auto; }
 html.ui2 header .dev, html.ui2 header .dev.haspeers { display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:8px; align-items:center; width:100%; min-height:48px; padding:6px 10px; text-align:start; cursor:pointer; border:1px solid var(--line); border-radius:10px; background:var(--card); }
 html.ui2 header .dev .spk { display:inline; grid-column:1; grid-row:1 / span 2; color:var(--accent); }
@@ -830,8 +832,9 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
   // Inside the ST Reborn mobile app the web view's user agent ends with
   // "STRebornApp/<version>". The app already is the home-screen icon and shows
   // its own title bar, so the page drops what only makes sense in a browser:
-  // the "Add to Home screen" tip and its own logo tile. Set here with the
-  // theme, so neither flashes on first paint. Browsers see no change.
+  // the "Add to Home screen" tip and its own logo tile. It also drops the
+  // donate card, which store rules forbid in an app. Set here with the
+  // theme, so none of them flashes on first paint. Browsers see no change.
   try { if (/\bSTRebornApp\//.test(navigator.userAgent)) document.documentElement.classList.add('inapp'); } catch (e) {}
 })();
 </script>
@@ -1279,7 +1282,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <a class="btn ui2-only" id="u2WorldMap" href="https://st-reborn.de/?share&amp;src=app#community" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lWorldMap">World map</span></a>
 </div>
 
-<div class="card">
+<div class="card" id="donateCard">
 <div class="label" id="lblSupport" style="margin-bottom:8px">You like ST Reborn?</div>
 <div class="sponsors">
 <a class="btn" href="https://github.com/sponsors/JRpersonal" target="_blank" rel="noopener">&#9829; GitHub</a>
