@@ -29,7 +29,9 @@ func writeRouteFacts(b *strings.Builder, f installFacts) {
 	}
 	if f.VPN != nil || f.Routes.OS == "darwin" {
 		answered := "no"
-		if f.OtherSpeakerAnswered {
+		if f.SamePathAnswered {
+			answered = "yes, in the last few minutes, over the same route"
+		} else if f.OtherSpeakerAnswered {
 			answered = "yes, in the last few minutes"
 		}
 		fmt.Fprintf(b, "%-*s %s\n", factCol, "another speaker answered", answered)
@@ -86,11 +88,20 @@ func macPortsDenied(f installFacts) bool {
 // looks, so it counts only when nothing shows the home network getting
 // through: a kill switch would have stopped the ping and the ARP traffic as
 // well, and every other speaker with them.
+//
+// Another speaker answering over the same local address rules the VPN out
+// whatever its position: the path works. A tunnel that carries the speaker
+// connection and the default route alike is this PC's normal path, so it
+// counts like the default-route case, except that speakers answering over a
+// different path leave this route the odd one out.
 func vpnReportExplains(f installFacts) bool {
-	if f.VPN == nil {
+	if f.VPN == nil || f.SamePathAnswered {
 		return false
 	}
-	if f.VPN.SpeakerRoute {
+	if f.VPN.SpeakerRoute && !f.VPN.DefaultPath {
+		return true
+	}
+	if f.VPN.SpeakerRoute && f.OtherSpeakerAnswered {
 		return true
 	}
 	return !f.OtherSpeakerAnswered && !targetAliveElsewhere(f)

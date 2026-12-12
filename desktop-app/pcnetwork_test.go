@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -24,10 +26,22 @@ var testWiFi = localIface{Name: "Wi-Fi", CIDR: testPCAddr + "/24", Up: true}
 // withFakePC swaps the interface list and the routing table for the test.
 func withFakePC(t *testing.T, ifaces []localIface, r pcRoutes) {
 	t.Helper()
-	oldIfaces, oldRoutes := listPCIfaces, probePCRoutes
+	oldIfaces, oldRoutes, oldSrc := listPCIfaces, probePCRoutes, probeRouteSrc
 	listPCIfaces = func() []localIface { return ifaces }
 	probePCRoutes = func(string) pcRoutes { return r }
-	t.Cleanup(func() { listPCIfaces, probePCRoutes = oldIfaces, oldRoutes })
+	// Every other speaker sits on the same path as the one under test unless
+	// a test says otherwise (withOtherSpeakerSrc).
+	probeRouteSrc = func(string) string { return r.SpeakerSrc }
+	t.Cleanup(func() { listPCIfaces, probePCRoutes, probeRouteSrc = oldIfaces, oldRoutes, oldSrc })
+}
+
+// withOtherSpeakerSrc makes the routing table send every speaker except the
+// one under test out from src.
+func withOtherSpeakerSrc(t *testing.T, src string) {
+	t.Helper()
+	old := probeRouteSrc
+	probeRouteSrc = func(string) string { return src }
+	t.Cleanup(func() { probeRouteSrc = old })
 }
 
 func TestTunnelIfaceRecognisesVPNAdaptersAndNothingElse(t *testing.T) {
@@ -492,4 +506,183 @@ func TestPCSideAdviceTextFollowsTheWordingRules(t *testing.T) {
 	if !strings.Contains(vpnAdvice, "split tunnelling") || !strings.Contains(vpnAdvice, "Disconnect the VPN") {
 		t.Error("the VPN advice must name both ways out")
 	}
+}
+
+// The 2026-12-12 log: a WireGuard profile on the PC holds an address in the
+// home network's own range, and the routing table sends the speakers AND the
+// internet through it. Every working speaker answers through that tunnel.
+var (
+	testWG         = localIface{Name: "wg_config", CIDR: "192.0.2.204/24", Up: true, Virtual: true}
+	testWGRoutes   = pcRoutes{OS: "windows", SpeakerSrc: "192.0.2.204", DefaultSrc: "192.0.2.204"}
+	errTestTimeout = errors.New("get \"http://192.0.2.34:8888/info\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)")
+)
+
+func TestFindVPNMarksATunnelThatIsTheDefaultPath(t *testing.T) {
+	v, ok := findVPN(testSpeaker, []localIface{testWiFi, testWG}, testWGRoutes)
+	if !ok || !v.SpeakerRoute || !v.DefaultPath {
+		t.Fatalf("a tunnel carrying the speaker and the default route: want SpeakerRoute+DefaultPath, got %+v ok=%v", v, ok)
+	}
+	clash := pcRoutes{OS: "windows", SpeakerSrc: "192.0.2.204", DefaultSrc: testPCAddr}
+	if v, ok := findVPN(testSpeaker, []localIface{testWiFi, testWG}, clash); !ok || v.DefaultPath {
+		t.Fatalf("a tunnel that takes only the speaker away is not the default path, got %+v ok=%v", v, ok)
+	}
+}
+
+func TestOtherSpeakersAnsweringOnTheSamePathClearTheVPN(t *testing.T) {
+	ifaces := []localIface{testWiFi, testWG}
+	samePath := pcEvidence{OtherAnswered: true, SamePathAnswered: true}
+
+	// The live case: others answer over the same source address, only this
+	// speaker is silent. It is off, rebooting or gone, not blocked.
+	for _, err := range []error{
+		errTestTimeout,
+		errors.New("dial tcp 192.0.2.34:8888: connect: no route to host"),
+		errors.New("unexpected EOF"),
+	} {
+		if adv, why := pcSideAdvice(testSpeaker, err, ifaces, testWGRoutes, samePath); adv != "" {
+			t.Errorf("others answer on the same path, %q: no PC-side cause, got %q (%s)", err, adv, why)
+		}
+	}
+	// The same holds for a tunnel that takes the speaker away (subnet clash)
+	// and for one that only holds the default route: a working path is a
+	// working path.
+	clash := pcRoutes{OS: "windows", SpeakerSrc: "192.0.2.204", DefaultSrc: testPCAddr}
+	if adv, _ := pcSideAdvice(testSpeaker, errTestTimeout, ifaces, clash, samePath); adv != "" {
+		t.Errorf("subnet clash, others answer through the tunnel too: not the VPN, got %q", adv)
+	}
+	nord := []localIface{testWiFi, {Name: "NordLynx", CIDR: "10.5.0.2/32", Up: true, Virtual: true}}
+	if adv, _ := pcSideAdvice(testSpeaker, errTestTimeout, nord, pcRoutes{SpeakerSrc: "10.5.0.2", DefaultSrc: "10.5.0.2"}, samePath); adv != "" {
+		t.Errorf("full-tunnel VPN that others answer through: not the VPN, got %q", adv)
+	}
+	// What only the PC itself produces still names the VPN.
+	block := errors.New("dial tcp 192.0.2.34:8888: connectex: An attempt was made to access a socket in a way forbidden by its access permissions.")
+	if adv, _ := pcSideAdvice(testSpeaker, block, ifaces, testWGRoutes, samePath); !strings.HasPrefix(adv, vpnAdvice) {
+		t.Errorf("a local block is the PC's own doing, got %q", adv)
+	}
+}
+
+func TestNobodyAnsweringNamesTheVPNThatCarriesTheSubnet(t *testing.T) {
+	ifaces := []localIface{testWiFi, testWG}
+	adv, why := pcSideAdvice(testSpeaker, errTestTimeout, ifaces, testWGRoutes, pcEvidence{})
+	if !strings.HasPrefix(adv, vpnAdvice) || !strings.Contains(adv, "wg_config") || !strings.HasPrefix(why, "vpn: ") {
+		t.Fatalf("no speaker answers through the tunnel: name it, got %q (%s)", adv, why)
+	}
+	// The speakers that answer take another way than this one: the route to
+	// this speaker is the odd one out, so the tunnel is named.
+	otherPath := pcEvidence{OtherAnswered: true}
+	if adv, _ := pcSideAdvice(testSpeaker, errTestTimeout, ifaces, testWGRoutes, otherPath); !strings.HasPrefix(adv, vpnAdvice) {
+		t.Fatalf("others answer over a different path: name the tunnel, got %q", adv)
+	}
+	clash := pcRoutes{OS: "windows", SpeakerSrc: "192.0.2.204", DefaultSrc: testPCAddr}
+	if adv, _ := pcSideAdvice(testSpeaker, errTestTimeout, ifaces, clash, otherPath); !strings.HasPrefix(adv, vpnAdvice) {
+		t.Fatalf("subnet clash, others answer over the Wi-Fi: name the tunnel, got %q", adv)
+	}
+}
+
+func TestATunnelThatIsTheDefaultPathIsNotBlamedOnThatAlone(t *testing.T) {
+	normal := vpnFinding{Iface: testWG, SpeakerRoute: true, DefaultPath: true}
+	away := vpnFinding{Iface: testWG, SpeakerRoute: true}
+	// An error that is not a VPN's signature: a tunnel that takes the speaker
+	// away explains it, the PC's normal path does not.
+	odd := errors.New("unexpected EOF")
+	if vpnMayExplain(odd, normal, pcEvidence{}) {
+		t.Error("the tunnel being the default path is no evidence on its own")
+	}
+	if !vpnMayExplain(odd, away, pcEvidence{}) {
+		t.Error("a tunnel that takes the speaker away still explains any failure short of an answer")
+	}
+	// A speaker that answered refuses; never the tunnel's doing.
+	if vpnMayExplain(errors.New("connect: connection refused"), normal, pcEvidence{}) {
+		t.Error("a refusal is an answer")
+	}
+	// Discovery seeing the speaker says nothing about the path either way;
+	// with others answering on the same path it stays cleared.
+	if vpnMayExplain(errTestTimeout, normal, pcEvidence{OtherAnswered: true, SamePathAnswered: true, TargetAlive: true}) {
+		t.Error("the same path works for others: not the tunnel")
+	}
+}
+
+func TestReachabilityHintForClearsAVPNOthersAnswerThrough(t *testing.T) {
+	withFakePC(t, []localIface{testWiFi, testWG}, testWGRoutes)
+	pcSideLog = &verdictLogGate{}
+	b := &App{}
+	b.rememberPort("192.0.2.35", 8888)
+
+	got := b.reachabilityHintFor(testSpeaker, errTestTimeout).Error()
+	if strings.Contains(got, vpnAdvice) {
+		t.Fatalf("another speaker answers over the same tunnel: not the VPN, got %q", got)
+	}
+	if !strings.Contains(got, firewallAdvice) {
+		t.Errorf("without a PC-side cause the old advice stays, got %q", got)
+	}
+
+	// The other speaker answers over a different address: this route is the
+	// odd one out and the tunnel is named.
+	withOtherSpeakerSrc(t, testPCAddr)
+	if got := b.reachabilityHintFor(testSpeaker, errTestTimeout).Error(); !strings.Contains(got, vpnAdvice) {
+		t.Fatalf("others answer over another path: name the tunnel, got %q", got)
+	}
+}
+
+func TestVerdictLogGateLogsOncePerChange(t *testing.T) {
+	g := &verdictLogGate{}
+	t0 := time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)
+	steps := []struct {
+		host, verdict string
+		at            time.Duration
+		want          bool
+	}{
+		{testSpeaker, "vpn: a", 0, true},
+		{testSpeaker, "vpn: a", time.Second, false},
+		{testSpeaker, "vpn: a", 5 * time.Minute, false},
+		{"192.0.2.35", "vpn: a", 5 * time.Minute, true}, // per host
+		{testSpeaker, "vpn cleared: a", 6 * time.Minute, true},
+		{testSpeaker, "vpn cleared: a", 7 * time.Minute, false},
+		{testSpeaker, "", 8 * time.Minute, false}, // no verdict: silent, resets
+		{testSpeaker, "vpn cleared: a", 9 * time.Minute, true},
+		{testSpeaker, "vpn cleared: a", 9*time.Minute + pcSideLogRepeat, true},
+	}
+	for i, s := range steps {
+		if got := g.allow(s.host, s.verdict, t0.Add(s.at)); got != s.want {
+			t.Errorf("step %d (%s %q at %v): allow=%v, want %v", i, s.host, s.verdict, s.at, got, s.want)
+		}
+	}
+}
+
+func TestReachabilityHintForLogsAPersistentVerdictOnce(t *testing.T) {
+	withFakePC(t, []localIface{testWiFi, testWG}, testWGRoutes)
+	pcSideLog = &verdictLogGate{}
+	var buf strings.Builder
+	a := &App{logger: slog.New(slog.NewTextHandler(&lockedWriter{w: &buf}, nil))}
+	for i := 0; i < 30; i++ {
+		_ = a.reachabilityHintFor(testSpeaker, errTestTimeout)
+	}
+	if n := strings.Count(buf.String(), "speaker unreachable"); n != 1 {
+		t.Fatalf("a speaker that stays unreachable must log its verdict once, got %d lines:\n%s", n, buf.String())
+	}
+	// The verdict changes (another speaker now answers through the tunnel):
+	// one more line, naming the cleared VPN.
+	a.rememberPort("192.0.2.35", 8888)
+	for i := 0; i < 30; i++ {
+		_ = a.reachabilityHintFor(testSpeaker, errTestTimeout)
+	}
+	out := buf.String()
+	if n := strings.Count(out, "speaker unreachable"); n != 2 {
+		t.Fatalf("a changed verdict logs once more, got %d lines:\n%s", n, out)
+	}
+	if !strings.Contains(out, "VPN present but not the cause") || !strings.Contains(out, "samePathAnswered=true") {
+		t.Errorf("the cleared verdict must say so and carry the evidence:\n%s", out)
+	}
+}
+
+// lockedWriter serialises writes for a strings.Builder.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  *strings.Builder
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
 }

@@ -131,6 +131,10 @@ type installFacts struct {
 	// off a speaker that is simply switched off (see pcEvidence).
 	OtherSpeakerAnswered bool
 	TargetFresh          bool
+	// SamePathAnswered is set when one of those other speakers is reached
+	// from the same local address as this one (see pcEvidence): the PC's path
+	// works, so no VPN on it is to blame for this speaker's silence.
+	SamePathAnswered bool
 
 	// SameSubnet is filled only when the verdict could be reached at all
 	// (a parseable host address and at least one interface with an IPv4).
@@ -634,8 +638,10 @@ func (a *App) gatherInstallFacts(ctx context.Context, host string) installFacts 
 	if v, ok := findVPN(host, f.Ifaces, f.Routes); ok {
 		f.VPN = &v
 	}
-	f.OtherSpeakerAnswered = a.otherSpeakerAnswered(host)
-	f.TargetFresh = a.speakerSightedFresh(host)
+	ev := a.pcSideEvidence(host, f.Routes.SpeakerSrc)
+	f.OtherSpeakerAnswered = ev.OtherAnswered
+	f.SamePathAnswered = ev.SamePathAnswered
+	f.TargetFresh = ev.TargetAlive
 	f.Firewall = firewallReportLine(localFirewallState(), a.cachedFirewallCheck())
 	f.LAN = a.lanSightings(12)
 	for _, s := range f.LAN {
