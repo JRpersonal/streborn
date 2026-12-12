@@ -1,28 +1,36 @@
 package main
 
 // Backup and restore of the user's STR configuration (#778): the radio
-// favorites kept by the desktop app and the six preset slots of every
-// speaker, written to one JSON file the user chooses. The point is peace of
-// mind before an update and a way back after a mishap, so the file format is
-// plain JSON a person can read, and restoring is additive: it writes the
-// backed-up slots and touches nothing else.
+// favorites kept by the desktop app, the preset keys of every speaker and,
+// since 2026-12-12, every speaker's settings (backup_settings.go), written to
+// one JSON file the user chooses. The point is peace of mind before an update,
+// a way back after a mishap, and a way to hand a speaker's setup to the
+// speaker that replaces it. The file format is plain JSON a person can read.
+//
+// Restoring is two steps: OpenBackup reads the file and proposes which
+// backed-up speaker goes onto which speaker today (its own one, matched by
+// device ID), the user can point a backed-up speaker at another speaker, and
+// RestoreBackup writes what the user confirmed and reports every setting.
 
 import (
 	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// backupKind is the file's self-identification; ImportBackup refuses anything
+// backupKind is the file's self-identification; OpenBackup refuses anything
 // else so a random JSON file cannot be "restored" into the speakers.
 const backupKind = "str-backup"
 
 // backupVersion is bumped only when the format changes incompatibly. Import
-// accepts files up to and including this version.
+// accepts files up to and including this version. The per-speaker settings
+// section is additive and carries its own schema (speakerSettingsSchema), so
+// an older app keeps restoring favorites and presets from a newer file.
 const backupVersion = 1
 
 // backupMaxBytes caps the import read. A real backup is a few hundred KB at
@@ -32,13 +40,15 @@ const backupMaxBytes = 8 << 20
 
 // backupSpeaker is one speaker's share of a backup: enough identity to find
 // the speaker again later (the deviceID is stable, the name is what the user
-// recognizes, the host is informational) and the preset slots verbatim.
+// recognizes, the host is informational), the preset slots verbatim, and its
+// settings.
 type backupSpeaker struct {
-	Name     string   `json:"name"`
-	Model    string   `json:"model,omitempty"`
-	DeviceID string   `json:"deviceId,omitempty"`
-	Host     string   `json:"host,omitempty"`
-	Presets  []Preset `json:"presets"`
+	Name     string           `json:"name"`
+	Model    string           `json:"model,omitempty"`
+	DeviceID string           `json:"deviceId,omitempty"`
+	Host     string           `json:"host,omitempty"`
+	Presets  []Preset         `json:"presets"`
+	Settings *speakerSettings `json:"settings,omitempty"`
 }
 
 // backupFile is the whole on-disk document. Favorites stay raw JSON on
@@ -71,12 +81,18 @@ func (a *App) backupBoxes() []BoxInfo {
 	return out
 }
 
-// ExportBackup gathers the favorites (handed in by the frontend, which owns
-// them) and every reachable speaker's presets, then writes the backup file
-// wherever the user points the save dialog. Speakers that could not be read
-// are reported by name rather than silently left out: a backup whose gaps are
-// invisible is worse than none.
-func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
+// backupReader is what building a backup needs from one speaker.
+type backupReader struct {
+	presets  func(b BoxInfo) ([]Preset, error)
+	settings func(b BoxInfo, household []BoxInfo) *speakerSettings
+}
+
+// buildBackup assembles the document from the speakers known now. Speakers
+// are read at the same time, each on its own: one slow speaker costs its own
+// time, not everybody's. Offline speakers and speakers whose keys cannot be
+// read are returned by name rather than silently left out: a backup whose
+// gaps are invisible is worse than none.
+func buildBackup(favoritesJSON string, boxes []BoxInfo, rd backupReader) (backupFile, int, []string, error) {
 	doc := backupFile{
 		Kind:       backupKind,
 		Version:    backupVersion,
@@ -87,40 +103,77 @@ func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
 	if s := strings.TrimSpace(favoritesJSON); s != "" {
 		var favs []json.RawMessage
 		if err := json.Unmarshal([]byte(s), &favs); err != nil {
-			return nil, fmt.Errorf("favorites payload is not a JSON list: %w", err)
+			return doc, 0, nil, fmt.Errorf("favorites payload is not a JSON list: %w", err)
 		}
 		favCount = len(favs)
 		doc.Favorites = json.RawMessage(s)
 	}
-	var skipped []string
-	for _, b := range a.backupBoxes() {
-		label := b.FriendlyName
-		if label == "" {
-			label = b.Name
-		}
-		// An offline speaker cannot be asked for its presets, and waiting for
-		// its transport timeouts would stall the whole export (one unplugged
-		// box, field 2026-08-29). It goes on the skipped list up front.
+	type slot struct {
+		sp *backupSpeaker
+	}
+	slots := make([]slot, len(boxes))
+	var wg sync.WaitGroup
+	for i, b := range boxes {
+		// An offline speaker cannot be asked, and waiting for its transport
+		// timeouts would stall the whole export (one unplugged box, field
+		// 2026-08-29).
 		if b.Offline {
-			skipped = append(skipped, label)
 			continue
 		}
-		presets, err := a.GetPresets(b.Host, b.Port)
-		if err != nil {
-			a.logger.Warn("backup: reading presets failed", "host", b.Host, "err", err)
-			skipped = append(skipped, label)
+		wg.Add(1)
+		go func(i int, b BoxInfo) {
+			defer wg.Done()
+			presets, err := rd.presets(b)
+			if err != nil {
+				return
+			}
+			sp := &backupSpeaker{
+				Name:     boxLabel(b),
+				Model:    b.Model,
+				DeviceID: b.DeviceID,
+				Host:     b.Host,
+				Presets:  presets,
+			}
+			if rd.settings != nil {
+				sp.Settings = rd.settings(b, boxes)
+			}
+			slots[i].sp = sp
+		}(i, b)
+	}
+	wg.Wait()
+	var skipped []string
+	for i, b := range boxes {
+		if slots[i].sp == nil {
+			skipped = append(skipped, boxLabel(b))
 			continue
 		}
-		doc.Speakers = append(doc.Speakers, backupSpeaker{
-			Name:     label,
-			Model:    b.Model,
-			DeviceID: b.DeviceID,
-			Host:     b.Host,
-			Presets:  presets,
-		})
+		doc.Speakers = append(doc.Speakers, *slots[i].sp)
 	}
 	if favCount == 0 && len(doc.Speakers) == 0 {
-		return nil, fmt.Errorf("nothing to back up: no favorites and no reachable speaker")
+		return doc, 0, skipped, fmt.Errorf("nothing to back up: no favorites and no reachable speaker")
+	}
+	return doc, favCount, skipped, nil
+}
+
+// ExportBackup gathers the favorites (handed in by the frontend, which owns
+// them), every reachable speaker's presets and settings, then writes the
+// backup file wherever the user points the save dialog.
+func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
+	rd := backupReader{
+		presets: func(b BoxInfo) ([]Preset, error) {
+			ps, err := a.GetPresets(b.Host, b.Port)
+			if err != nil {
+				a.logger.Warn("backup: reading presets failed", "host", b.Host, "err", err)
+			}
+			return ps, err
+		},
+		settings: func(b BoxInfo, household []BoxInfo) *speakerSettings {
+			return readSpeakerSettings(appSettingsIO{a: a, host: b.Host, port: b.Port}, b, household)
+		},
+	}
+	doc, favCount, skipped, err := buildBackup(favoritesJSON, a.backupBoxes(), rd)
+	if err != nil {
+		return nil, err
 	}
 	path, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
 		DefaultFilename: "str-backup-" + time.Now().Format("2006-01-02") + ".json",
@@ -142,19 +195,38 @@ func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
 	if err := os.WriteFile(path, blob, 0o600); err != nil {
 		return nil, err
 	}
-	presetCount := 0
+	presetCount, withSettings := 0, 0
 	for _, s := range doc.Speakers {
 		presetCount += len(s.Presets)
+		if len(s.Settings.keys()) > 0 {
+			withSettings++
+		}
 	}
-	a.logger.Info("backup: written", "path", path,
-		"favorites", favCount, "speakers", len(doc.Speakers), "presets", presetCount, "skipped", len(skipped))
+	a.logger.Info("backup: written", "path", path, "favorites", favCount, "speakers", len(doc.Speakers),
+		"presets", presetCount, "withSettings", withSettings, "skipped", len(skipped))
 	return map[string]any{
 		"path":      path,
 		"favorites": favCount,
 		"speakers":  len(doc.Speakers),
 		"presets":   presetCount,
+		"settings":  withSettings,
 		"skipped":   skipped,
 	}, nil
+}
+
+// parseBackup checks and decodes a backup file's bytes.
+func parseBackup(blob []byte) (backupFile, error) {
+	var doc backupFile
+	if len(blob) > backupMaxBytes {
+		return doc, fmt.Errorf("this file is too large to be an STR backup")
+	}
+	if err := json.Unmarshal(blob, &doc); err != nil || doc.Kind != backupKind {
+		return backupFile{}, fmt.Errorf("this is not an STR backup file")
+	}
+	if doc.Version > backupVersion {
+		return backupFile{}, fmt.Errorf("this backup was written by a newer STR version; update the app first")
+	}
+	return doc, nil
 }
 
 // backupMatchTarget finds the current speaker a backed-up entry belongs to:
@@ -162,36 +234,105 @@ func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
 // fallback (a reinstalled agent can change how the id was recorded, but the
 // user keeps calling the kitchen speaker "Küche").
 func backupMatchTarget(s backupSpeaker, boxes []BoxInfo) *BoxInfo {
-	for i := range boxes {
-		if s.DeviceID != "" && strings.EqualFold(boxes[i].DeviceID, s.DeviceID) {
-			return &boxes[i]
-		}
+	if b := boxByDeviceID(boxes, s.DeviceID); b != nil {
+		return b
 	}
 	name := strings.TrimSpace(strings.ToLower(s.Name))
 	if name == "" {
 		return nil
 	}
 	for i := range boxes {
-		label := boxes[i].FriendlyName
-		if label == "" {
-			label = boxes[i].Name
-		}
-		if strings.TrimSpace(strings.ToLower(label)) == name {
+		if strings.TrimSpace(strings.ToLower(boxLabel(boxes[i]))) == name {
 			return &boxes[i]
 		}
 	}
 	return nil
 }
 
-// ImportBackup lets the user pick a backup file, restores each backed-up
-// speaker's presets onto the speaker it matches today, and hands the
-// favorites back to the frontend (which merges them into its own store).
-//
-// Restore semantics are write-only: every backed-up slot is PUT verbatim
-// (the same round-trip the box-to-box copy uses), slots the backup does not
-// name are left as they are, and a speaker that is offline or no longer part
-// of the household is reported, not guessed at.
-func (a *App) ImportBackup() (map[string]any, error) {
+// backupBoxView is a speaker as the restore dialog shows it.
+type backupBoxView struct {
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Name     string `json:"name"`
+	Model    string `json:"model,omitempty"`
+	DeviceID string `json:"deviceId,omitempty"`
+	Offline  bool   `json:"offline,omitempty"`
+}
+
+func boxView(b BoxInfo) backupBoxView {
+	return backupBoxView{Host: b.Host, Port: b.Port, Name: boxLabel(b), Model: b.Model, DeviceID: b.DeviceID, Offline: b.Offline}
+}
+
+// backupSpeakerView is one backed-up speaker in the restore dialog: what is in
+// the file for it, and the speaker it goes to unless the user picks another.
+type backupSpeakerView struct {
+	Index    int            `json:"index"`
+	Name     string         `json:"name"`
+	Model    string         `json:"model,omitempty"`
+	DeviceID string         `json:"deviceId,omitempty"`
+	Presets  int            `json:"presets"`
+	Settings []string       `json:"settings"`
+	Newer    bool           `json:"newer,omitempty"`
+	Match    *backupBoxView `json:"match,omitempty"`
+}
+
+// backupPreview describes an opened backup for the restore dialog.
+func backupPreview(doc backupFile, boxes []BoxInfo) map[string]any {
+	favCount := 0
+	if len(doc.Favorites) > 0 {
+		var favs []json.RawMessage
+		if json.Unmarshal(doc.Favorites, &favs) == nil {
+			favCount = len(favs)
+		}
+	}
+	speakers := make([]backupSpeakerView, 0, len(doc.Speakers))
+	for i, s := range doc.Speakers {
+		v := backupSpeakerView{
+			Index:    i,
+			Name:     s.Name,
+			Model:    s.Model,
+			DeviceID: s.DeviceID,
+			Presets:  len(presetsUpTo(s.Presets, presetRowSize*2)),
+			Settings: s.Settings.keys(),
+		}
+		if v.Settings == nil {
+			v.Settings = []string{}
+		}
+		if s.Settings != nil && !backupSettingsUsable(s.Settings) {
+			v.Newer = true
+		}
+		if m := backupMatchTarget(s, boxes); m != nil {
+			bv := boxView(*m)
+			v.Match = &bv
+		}
+		speakers = append(speakers, v)
+	}
+	views := make([]backupBoxView, 0, len(boxes))
+	for _, b := range boxes {
+		views = append(views, boxView(b))
+	}
+	return map[string]any{
+		"createdAt":  doc.CreatedAt,
+		"appVersion": doc.AppVersion,
+		"favorites":  string(doc.Favorites),
+		"favCount":   favCount,
+		"speakers":   speakers,
+		"boxes":      views,
+	}
+}
+
+// openedBackup is the backup the restore dialog is showing. Kept here rather
+// than sent through the frontend and back, so what is restored is exactly the
+// file the user opened.
+var openedBackup struct {
+	mu   sync.Mutex
+	doc  *backupFile
+	path string
+}
+
+// OpenBackup lets the user pick a backup file and describes it for the
+// restore dialog. Nothing is written to any speaker yet.
+func (a *App) OpenBackup() (map[string]any, error) {
 	path, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title: "Open STR backup",
 		Filters: []wailsruntime.FileFilter{
@@ -215,57 +356,175 @@ func (a *App) ImportBackup() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var doc backupFile
-	if err := json.Unmarshal(blob, &doc); err != nil || doc.Kind != backupKind {
-		return nil, fmt.Errorf("this is not an STR backup file")
+	doc, err := parseBackup(blob)
+	if err != nil {
+		return nil, err
 	}
-	if doc.Version > backupVersion {
-		return nil, fmt.Errorf("this backup was written by a newer STR version; update the app first")
-	}
-	boxes := a.backupBoxes()
-	restored := 0
-	restoredSpeakers := 0
-	var missed []string
-	for _, s := range doc.Speakers {
-		if len(s.Presets) == 0 {
+	openedBackup.mu.Lock()
+	openedBackup.doc, openedBackup.path = &doc, path
+	openedBackup.mu.Unlock()
+	a.logger.Info("backup: opened for restore", "path", path, "speakers", len(doc.Speakers), "created", doc.CreatedAt)
+	return backupPreview(doc, a.backupBoxes()), nil
+}
+
+// restoreRow is one line of the user's restore choice: which backed-up speaker
+// goes onto which speaker, and what of it.
+type restoreRow struct {
+	Index    int    `json:"index"`
+	Host     string `json:"host"`
+	Presets  bool   `json:"presets"`
+	Settings bool   `json:"settings"`
+	Name     bool   `json:"name"`
+}
+
+// speakerRestoreResult is one speaker's outcome, for the result list.
+type speakerRestoreResult struct {
+	Source         string           `json:"source"`
+	SourceModel    string           `json:"sourceModel,omitempty"`
+	Target         string           `json:"target"`
+	TargetModel    string           `json:"targetModel,omitempty"`
+	Transfer       bool             `json:"transfer"`
+	ModelDiffers   bool             `json:"modelDiffers"`
+	PresetsWritten int              `json:"presetsWritten"`
+	PresetsSkipped int              `json:"presetsSkipped"`
+	PresetsError   string           `json:"presetsError,omitempty"`
+	Settings       []settingOutcome `json:"settings"`
+	Error          string           `json:"error,omitempty"`
+}
+
+// restoreDeps is what writing a restore needs from the app: the preset keys
+// and the per-speaker settings I/O. Behind functions so the whole restore is
+// tested against fake speakers.
+type restoreDeps struct {
+	maxSlot      func(b BoxInfo) int
+	writePresets func(b BoxInfo, ps []Preset) (int, error)
+	io           func(b BoxInfo) settingsIO
+}
+
+// validateRestoreRows refuses a choice that would write two backed-up
+// speakers onto the same speaker: the second would silently undo the first.
+func validateRestoreRows(rows []restoreRow, doc backupFile) error {
+	seen := map[string]bool{}
+	for _, r := range rows {
+		if r.Index < 0 || r.Index >= len(doc.Speakers) {
+			return fmt.Errorf("the restore names a speaker that is not in the backup")
+		}
+		if r.Host == "" {
 			continue
 		}
-		target := backupMatchTarget(s, boxes)
-		if target == nil || target.Offline {
-			missed = append(missed, s.Name)
+		if seen[r.Host] {
+			return fmt.Errorf("two backed-up speakers point at the same speaker; pick one for each")
+		}
+		seen[r.Host] = true
+	}
+	return nil
+}
+
+// restoreBackup writes the chosen rows. Presets first (alarms need their
+// keys), then the settings; every speaker reports on its own, and one that
+// is offline or gone is reported, not guessed at.
+func restoreBackup(doc backupFile, rows []restoreRow, boxes []BoxInfo, deps restoreDeps) []speakerRestoreResult {
+	var out []speakerRestoreResult
+	for _, r := range rows {
+		if r.Host == "" || (!r.Presets && !r.Settings && !r.Name) {
 			continue
 		}
-		wrote := 0
-		var slotErr error
-		// Both rows of keys (#1110) where the speaker keeps them, row 1 on one
-		// whose agent predates the second row.
-		for _, p := range presetsUpTo(s.Presets, a.boxPresetMaxSlot(target.Host, target.Port)) {
-			if err := a.boxPut(target.Host, target.Port, fmt.Sprintf("%s/%d", presetAPIPath, p.Slot), p); err != nil {
-				a.logger.Warn("backup: restoring a preset failed",
-					"host", target.Host, "slot", p.Slot, "err", err)
-				slotErr = err
-				continue
+		src := doc.Speakers[r.Index]
+		res := speakerRestoreResult{Source: src.Name, SourceModel: src.Model, Settings: []settingOutcome{}}
+		var target *BoxInfo
+		for i := range boxes {
+			if boxes[i].Host == r.Host {
+				target = &boxes[i]
+				break
 			}
-			wrote++
 		}
-		if wrote > 0 {
-			restored += wrote
-			restoredSpeakers++
-			// Hardware keys 1-6 must match what was just written, same step as
-			// the box-to-box copy. Best effort: the presets themselves landed.
-			if _, err := a.SyncBoxPresets(target.Host, target.Port); err != nil {
-				a.logger.Warn("backup: hardware key sync failed", "host", target.Host, "err", err)
+		if target == nil {
+			res.Target, res.Error = r.Host, "not found"
+			out = append(out, res)
+			continue
+		}
+		res.Target, res.TargetModel = boxLabel(*target), target.Model
+		res.Transfer = src.DeviceID == "" || !strings.EqualFold(src.DeviceID, target.DeviceID)
+		res.ModelDiffers = src.Model != "" && target.Model != "" && !strings.EqualFold(src.Model, target.Model)
+		if target.Offline {
+			res.Error = "offline"
+			out = append(out, res)
+			continue
+		}
+		if r.Presets && len(src.Presets) > 0 {
+			all := presetsUpTo(src.Presets, presetRowSize*2)
+			fit := presetsUpTo(src.Presets, deps.maxSlot(*target))
+			res.PresetsSkipped = len(all) - len(fit)
+			n, err := deps.writePresets(*target, fit)
+			res.PresetsWritten = n
+			if err != nil {
+				res.PresetsError = settingErrLine(err)
 			}
-		} else if slotErr != nil {
-			missed = append(missed, s.Name)
 		}
+		if (r.Settings || r.Name) && src.Settings != nil {
+			s := *src.Settings
+			if !r.Settings {
+				// Only the name: everything else stays as the target has it.
+				s = speakerSettings{Schema: src.Settings.Schema, Name: src.Settings.Name}
+			}
+			tr := settingsTransfer{SourceID: src.DeviceID, Target: *target, Household: boxes, WithName: r.Name}
+			res.Settings = applySpeakerSettings(deps.io(*target), &s, tr)
+		}
+		out = append(out, res)
 	}
-	a.logger.Info("backup: restored", "path", path,
-		"speakers", restoredSpeakers, "presets", restored, "missed", len(missed))
-	return map[string]any{
-		"favorites": string(doc.Favorites),
-		"speakers":  restoredSpeakers,
-		"presets":   restored,
-		"missed":    missed,
-	}, nil
+	return out
+}
+
+// RestoreBackup writes the opened backup as the user chose in the restore
+// dialog (rowsJSON: a list of restoreRow) and answers every speaker's result.
+func (a *App) RestoreBackup(rowsJSON string) (map[string]any, error) {
+	openedBackup.mu.Lock()
+	doc, path := openedBackup.doc, openedBackup.path
+	openedBackup.mu.Unlock()
+	if doc == nil {
+		return nil, fmt.Errorf("open the backup file again")
+	}
+	var rows []restoreRow
+	if err := json.Unmarshal([]byte(rowsJSON), &rows); err != nil {
+		return nil, fmt.Errorf("restore choice unreadable: %w", err)
+	}
+	if err := validateRestoreRows(rows, *doc); err != nil {
+		return nil, err
+	}
+	deps := restoreDeps{
+		maxSlot: func(b BoxInfo) int { return a.boxPresetMaxSlot(b.Host, b.Port) },
+		writePresets: func(b BoxInfo, ps []Preset) (int, error) {
+			wrote := 0
+			var slotErr error
+			for _, p := range ps {
+				if err := a.boxPut(b.Host, b.Port, fmt.Sprintf("%s/%d", presetAPIPath, p.Slot), p); err != nil {
+					a.logger.Warn("backup: restoring a preset failed", "host", b.Host, "slot", p.Slot, "err", err)
+					slotErr = err
+					continue
+				}
+				wrote++
+			}
+			if wrote > 0 {
+				// Hardware keys 1-6 must match what was just written, same step
+				// as the box-to-box copy. Best effort: the presets landed.
+				if _, err := a.SyncBoxPresets(b.Host, b.Port); err != nil {
+					a.logger.Warn("backup: hardware key sync failed", "host", b.Host, "err", err)
+				}
+			}
+			return wrote, slotErr
+		},
+		io: func(b BoxInfo) settingsIO { return appSettingsIO{a: a, host: b.Host, port: b.Port} },
+	}
+	results := restoreBackup(*doc, rows, a.backupBoxes(), deps)
+	for _, r := range results {
+		counts := map[string]int{}
+		for _, s := range r.Settings {
+			counts[s.Status]++
+		}
+		a.logger.Info("backup: restored onto a speaker", "path", path, "source", r.Source, "target", r.Target,
+			"transfer", r.Transfer, "modelDiffers", r.ModelDiffers, "presets", r.PresetsWritten,
+			"presetsSkipped", r.PresetsSkipped, "applied", counts[settingApplied], "unchanged", counts[settingUnchanged],
+			"skipped", counts[settingSkipped], "failed", counts[settingFailed], "err", r.Error)
+	}
+	return map[string]any{"results": results}, nil
 }
