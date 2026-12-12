@@ -470,6 +470,56 @@ func (r *reconciler) noteFullWrite(forceFull, reassertDrop bool) {
 	}
 }
 
+// pairedAskSatisfied reports whether a pending "paired" ask has nothing left
+// to do, and how long ago the write that did it landed. The asker stands for
+// the key wipe of STR's own account re-assert (autopair fires it once the
+// setMargeAccount POST lands). On every boot the reconcile's first pass reads
+// the dropped list a few seconds after that POST and writes every key back
+// (the reassert-drop pass); the urgent ask queued beside it then asked for the
+// same full write again, and in standby the #119 guard dropped it with a WARN
+// on every standby boot (ST10 field check, 2026-12-12).
+//
+// Satisfied means: a full write of every slot landed within
+// fullPresetWriteWindow AND strictly after STR's last account POST went out,
+// so the write came after the wipe it answers. A full write from before that
+// POST, a pairing STR did not post (no stamp), or a write too old leaves the
+// ask as it was. Seconds granularity on fullPresetWriteAt makes "same second
+// as the POST" count as before it, the conservative side.
+func (r *reconciler) pairedAskSatisfied() (ago time.Duration, ok bool) {
+	if asker, _ := r.asks.asker.Load().(string); asker != "paired" {
+		return 0, false
+	}
+	last := r.fullPresetWriteAt.Load()
+	if last == 0 {
+		return 0, false
+	}
+	ago = time.Since(time.Unix(last, 0))
+	if ago < 0 || ago >= fullPresetWriteWindow {
+		return 0, false
+	}
+	sent, _ := lastAccountPostFn()
+	if sent.IsZero() || last <= sent.Unix() {
+		return 0, false
+	}
+	return ago, true
+}
+
+// skipSatisfiedPairedAsk drops a consumed "paired" ask that a full write has
+// already answered (pairedAskSatisfied): no forced pass, no standby deferral
+// and its WARN, and no budget reset that would make the wake run it again. The
+// ask's dead-key evidence goes with it. The caller has taken the ask off the
+// scheduler. It reports whether the ask was dropped.
+func (r *reconciler) skipSatisfiedPairedAsk() bool {
+	ago, ok := r.pairedAskSatisfied()
+	if !ok {
+		return false
+	}
+	r.asks.keysDead.Store(false)
+	r.logger.Info("preset re-sync skipped: every key was already written back after the account re-assert",
+		"asker", "paired", "writtenAgo", ago.Round(time.Second).String())
+	return true
+}
+
 // initialSyncShouldStandDown reports whether a full pass has just written every
 // slot this sync would write.
 func (r *reconciler) initialSyncShouldStandDown() bool {
@@ -839,6 +889,9 @@ func (r *reconciler) consumeAsk() (force bool) {
 		r.asks.last.CompareAndSwap(0, lastConsumed)
 		r.forceKeysDead = r.asks.keysDead.Swap(false) || r.forceKeysDead
 		force = true
+	} else if r.skipSatisfiedPairedAsk() {
+		// Already written; the consumed ask's routine budget stands as it was.
+		r.asks.last.CompareAndSwap(0, lastConsumed)
 	} else if src := r.nowPlayingSource(r.boxHost); src == "STANDBY" || src == "" {
 		r.asks.deferForStandby(r.logger, src)
 	} else {
@@ -917,7 +970,7 @@ func (r *reconciler) awakeInsurance(force bool) bool {
 // asker that re-arms straight after the deferral (its budget was
 // just reset) must not shorten it to zero.
 func (r *reconciler) waitOutRetryHold(retryHeldSrc string) {
-	if r.asks.ask.CompareAndSwap(true, false) {
+	if r.asks.ask.CompareAndSwap(true, false) && !r.skipSatisfiedPairedAsk() {
 		r.asks.deferForStandby(r.logger, retryHeldSrc)
 	}
 	// The ceiling bounds a wait on STR's own playback. A night in
