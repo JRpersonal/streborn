@@ -63,10 +63,13 @@ describe('the words', () => {
     const keys = faultText('group-audio-lost');
     expect(t(keys.title, { name: 'Hi-fi' })).toBe('Hi-fi keeps losing the group\'s sound.');
     expect(t(keys.text)).toBe('The music reaches it from the group\'s main speaker over your network, and that path '
-      + 'keeps breaking. This often happens when the two speakers are connected to different Wi-Fi access points '
-      + '(mesh or repeater): put them on the same one.');
-    // No cable advice: a Wireless Link Adapter has no network socket.
-    expect(t(keys.text)).not.toMatch(/cable|ethernet|LAN/i);
+      + 'keeps breaking. This often happens when the path between the two speakers runs over a mesh node or '
+      + 'repeater, also when one of them is on a cable. Connect both to the same access point, or connect the mesh '
+      + 'node or repeater to your router by cable.');
+    // The cable goes to the mesh node or repeater, never to the speaker: a
+    // Wireless Link Adapter has no network socket, and a wired follower
+    // (field screenshot 2026-12-11) already has one.
+    expect(t(keys.text)).not.toMatch(/ethernet|connect (it|the speaker) .*cable/i);
   });
 
   it('Bose software that did not finish starting blocks playing and says to cut the power', () => {
@@ -92,7 +95,8 @@ describe('the words', () => {
     expect(de['speaker.faultGroupAudioTitle']).toBe('{{name}} verliert immer wieder den Ton der Gruppe.');
     expect(de['speaker.faultGroupAudioText']).toContain('über dein Netzwerk');
     expect(de['speaker.faultGroupAudioText']).toContain('reißt');
-    expect(de['speaker.faultGroupAudioText']).toContain('Verbinde sie');
+    expect(de['speaker.faultGroupAudioText']).toContain('Verbinde beide');
+    expect(de['speaker.faultGroupAudioText']).toContain('schließ den Mesh-Knoten');
     expect(de['speaker.faultGroupAudioText']).not.toMatch(/ueber|reisst|Ihr |Sie mit/);
     expect(de['speaker.faultBatteryTitle']).toBe('Prüf den Akku von {{name}}.');
     expect(de['speaker.faultBatteryText']).toContain('deinem Handy');
@@ -116,10 +120,10 @@ describe('the words', () => {
       }
     }
     // What each one says to try, in every language: Bluetooth for the
-    // battery, the Wi-Fi access point for the group's sound.
+    // battery, the mesh node or repeater for the group's sound.
     for (const [file, bundle] of Object.entries(BUNDLES)) {
       expect(bundle['speaker.faultBatteryText'], file).toContain('Bluetooth');
-      expect(bundle['speaker.faultGroupAudioText'], file).toMatch(/Wi-Fi|WLAN|wifi/);
+      expect(bundle['speaker.faultGroupAudioText'], file).toMatch(/mesh|メッシュ/i);
       // The Portable restarts with AUX on its charger, never by its plug.
       expect(bundle['speaker.faultBootTextPortable'], file).toContain('AUX');
       expect(bundle['speaker.faultBootTextPortable'], file).toContain('Portable');

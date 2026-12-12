@@ -2231,7 +2231,7 @@
   "speaker.faultBatteryTitle": "{{name}}: pārbaudiet akumulatoru.",
   "speaker.faultBatteryText": "Akumulators neatbild. Portable skaļrunim tas parasti nozīmē, ka akumulators ir nolietojies, un skaļrunis tad var klusēt, lai gan displejs darbojas. Izmēģiniet Bluetooth no sava tālruņa: ja arī tad ir klusums, akumulators jānomaina.",
   "speaker.faultGroupAudioTitle": "{{name}} atkārtoti zaudē grupas skaņu.",
-  "speaker.faultGroupAudioText": "Mūzika tam nonāk no grupas galvenā skaļruņa pa jūsu tīklu, un šis ceļš atkārtoti pārtrūkst. Tas bieži notiek, ja abi skaļruņi ir savienoti ar dažādiem Wi-Fi piekļuves punktiem (mesh vai atkārtotājs): savienojiet tos ar vienu un to pašu.",
+  "speaker.faultGroupAudioText": "Mūzika tam nonāk no grupas galvenā skaļruņa pa jūsu tīklu, un šis ceļš atkārtoti pārtrūkst. Tas bieži notiek, ja ceļš starp abiem skaļruņiem iet caur mesh mezglu vai atkārtotāju, arī tad, ja viens no tiem ir pievienots ar kabeli. Savienojiet abus ar vienu un to pašu piekļuves punktu vai ar kabeli pievienojiet mesh mezglu vai atkārtotāju maršrutētājam.",
   "speaker.faultBootTitle": "{{name}}: Bose programmatūra nav līdz galam startējusies.",
   "speaker.faultBootText": "Skaļruņa paša programmatūra ir iestrēgusi startēšanas laikā, tāpēc tas neko neatskaņo. Atvieno to no strāvas uz minūti, tad pievieno atkal. Ja tas joprojām neskan, atstāj to bez strāvas uz dažām stundām un pēc tam mēģini vēlreiz.",
   "speaker.faultBootTextPortable": "Skaļruņa paša programmatūra ir iestrēgusi startēšanas laikā, tāpēc tas neko neatskaņo. Pievieno Portable lādētājam un turi nospiestu AUX apmēram desmit sekundes, līdz tā restartējas.",

@@ -2231,7 +2231,7 @@
   "speaker.faultBatteryTitle": "{{name}}: patikrinkite akumuliatorių.",
   "speaker.faultBatteryText": "Akumuliatorius neatsako. Portable garsiakalbyje tai paprastai reiškia, kad akumuliatorius nusidėvėjo, ir garsiakalbis gali tylėti, nors ekranas veikia. Pabandykite Bluetooth iš savo telefono: jei ir tada tylu, akumuliatorių reikia pakeisti.",
   "speaker.faultGroupAudioTitle": "{{name}} vis praranda grupės garsą.",
-  "speaker.faultGroupAudioText": "Muzika į jį ateina iš pagrindinio grupės garsiakalbio per jūsų tinklą, o šis kelias vis nutrūksta. Taip dažnai nutinka, kai abu garsiakalbiai prijungti prie skirtingų Wi-Fi prieigos taškų (mesh arba kartotuvo): prijunkite juos prie to paties.",
+  "speaker.faultGroupAudioText": "Muzika į jį ateina iš pagrindinio grupės garsiakalbio per jūsų tinklą, o šis kelias vis nutrūksta. Taip dažnai nutinka, kai kelias tarp abiejų garsiakalbių eina per mesh mazgą arba kartotuvą, net jei vienas iš jų prijungtas kabeliu. Prijunkite abu prie to paties prieigos taško arba kabeliu prijunkite mesh mazgą ar kartotuvą prie maršruto parinktuvo.",
   "speaker.faultBootTitle": "{{name}}: Bose programinė įranga nepasileido iki galo.",
   "speaker.faultBootText": "Garsiakalbio programinė įranga užstrigo paleidžiant, todėl jis nieko negroja. Ištrauk kištuką minutei, tada vėl jį įkišk. Jei ir tada negroja, palik jį be maitinimo kelioms valandoms ir bandyk dar kartą.",
   "speaker.faultBootTextPortable": "Garsiakalbio programinė įranga užstrigo paleidžiant, todėl jis nieko negroja. Prijunk Portable prie įkroviklio ir palaikyk nuspaustą AUX apie dešimt sekundžių, kol ji pasileis iš naujo.",

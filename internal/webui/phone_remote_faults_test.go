@@ -58,8 +58,8 @@ func TestPhoneRemoteSpeakerFaultCard(t *testing.T) {
 			if k == "faultBatteryText" && !strings.Contains(v[1], "Bluetooth") {
 				t.Errorf("language %q: the battery text does not say to try Bluetooth: %q", m[1], v[1])
 			}
-			if k == "faultGroupAudioText" && !regexp.MustCompile(`Wi-Fi|WLAN|wifi`).MatchString(v[1]) {
-				t.Errorf("language %q: the group text does not name the Wi-Fi access point: %q", m[1], v[1])
+			if k == "faultGroupAudioText" && !regexp.MustCompile(`(?i)mesh|メッシュ`).MatchString(v[1]) {
+				t.Errorf("language %q: the group text does not name the mesh node or repeater: %q", m[1], v[1])
 			}
 			if k == "faultBootTextPortable" && !strings.Contains(v[1], "AUX") {
 				t.Errorf("language %q: the Portable's text does not give its AUX restart: %q", m[1], v[1])
@@ -78,7 +78,7 @@ func TestPhoneRemoteSpeakerFaultCard(t *testing.T) {
 	if !strings.Contains(page, `faultBootTitle:"Bose-Software ist nicht fertig gestartet",faultBootText:"Die eigene Software des Lautsprechers ist beim Starten hängen geblieben, deshalb spielt er nichts ab. Zieh den Stecker für eine Minute und steck ihn wieder ein.`) {
 		t.Error("the German bose-not-started words are missing or changed")
 	}
-	if !strings.Contains(page, `faultGroupAudioTitle:"Dieser Lautsprecher verliert immer wieder den Ton der Gruppe",faultGroupAudioText:"Die Musik kommt vom Hauptlautsprecher der Gruppe über dein Netzwerk zu ihm, und dieser Weg reißt immer wieder ab.`) {
+	if !strings.Contains(page, `faultGroupAudioTitle:"Dieser Lautsprecher verliert immer wieder den Ton der Gruppe",faultGroupAudioText:"Die Musik kommt vom Hauptlautsprecher der Gruppe über dein Netzwerk zu ihm, und dieser Weg reißt immer wieder ab. Das passiert oft, wenn der Weg zwischen den beiden Lautsprechern über einen Mesh-Knoten oder Repeater führt, auch wenn einer davon am Kabel hängt. Verbinde beide mit demselben Zugangspunkt, oder schließ den Mesh-Knoten oder Repeater per Kabel an deinen Router an."`) {
 		t.Error("the German group-audio words are missing or changed")
 	}
 }
