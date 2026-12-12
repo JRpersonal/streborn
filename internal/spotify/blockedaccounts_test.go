@@ -76,6 +76,44 @@ func TestBlockedAccountsListsEveryBlockedAccount(t *testing.T) {
 			world: keyAcctWorld{active: keyOwner, rejected: keyOwner},
 			want:  nil,
 		},
+		{
+			// #2318: the recall gate refuses the logged-in free account's
+			// keys before the engine is asked, so refused.json never lists
+			// it again once emptied, and its keys lost their badge.
+			name:  "the logged-in account read free in this run is listed free without a recorded refusal",
+			world: keyAcctWorld{active: loggedIn, fresh: "free", copies: []string{loggedIn}, plans: map[string]string{loggedIn: "free"}},
+			want:  []BlockedAccount{{Account: loggedIn, Kind: blockedRefused, Free: true}},
+		},
+		{
+			name:  "the logged-in account remembered as open is listed free, after the refused ones",
+			world: keyAcctWorld{active: loggedIn, refused: []string{thirdAcct}, plans: map[string]string{loggedIn: "open", thirdAcct: "premium"}},
+			want: []BlockedAccount{
+				{Account: thirdAcct, Kind: blockedRefused, Premium: true},
+				{Account: loggedIn, Kind: blockedRefused, Free: true},
+			},
+		},
+		{
+			name:  "the free-account log line alone lists the logged-in account free",
+			world: keyAcctWorld{active: loggedIn, freeLog: true},
+			want:  []BlockedAccount{{Account: loggedIn, Kind: blockedRefused, Free: true}},
+		},
+		{
+			name:  "a fresh Premium read wins over a remembered free plan",
+			world: keyAcctWorld{active: loggedIn, fresh: "premium", plans: map[string]string{loggedIn: "free"}},
+			want:  nil,
+		},
+		{
+			// Only the logged-in account: another one's free plan is a
+			// remembered one, and pressing its key records the refusal.
+			name:  "another account's remembered free plan is not listed",
+			world: keyAcctWorld{active: loggedIn, fresh: "premium", copies: []string{loggedIn, keyOwner}, plans: map[string]string{keyOwner: "free", loggedIn: "premium"}},
+			want:  nil,
+		},
+		{
+			name:  "nobody logged in: nothing listed for a free plan",
+			world: keyAcctWorld{plans: map[string]string{keyOwner: "free"}},
+			want:  nil,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -230,6 +268,39 @@ func TestBlockedAccountsSayWhetherTheirKeysPlay(t *testing.T) {
 			}
 			if got.KeysPlay != tc.want {
 				t.Errorf("keysPlay = %v, want %v (%+v)", got.KeysPlay, tc.want, list)
+			}
+		})
+	}
+}
+
+// #2318, "Bose 1": a key saved under the free account logged in now carries
+// the badge exactly while no other account here would play it.
+func TestFreeLoggedInAccountSaysWhetherItsKeysPlay(t *testing.T) {
+	cases := []struct {
+		name  string
+		world keyAcctWorld
+		want  bool
+	}{
+		{
+			name:  "no other account known to work: silent",
+			world: keyAcctWorld{active: keyOwner, fresh: "free", copies: []string{keyOwner}, plans: map[string]string{keyOwner: "free"}},
+			want:  false,
+		},
+		{
+			name:  "a stored Premium account plays the key instead",
+			world: keyAcctWorld{active: keyOwner, fresh: "free", copies: []string{keyOwner, thirdAcct}, plans: map[string]string{keyOwner: "free", thirdAcct: "premium"}},
+			want:  true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := keyAcctManager(t, tc.world)
+			list := m.blockedAccounts(tc.world.active)
+			if len(list) != 1 || list[0].Account != keyOwner || !list[0].Free {
+				t.Fatalf("blockedAccounts = %+v, want the free logged-in account alone", list)
+			}
+			if list[0].KeysPlay != tc.want {
+				t.Errorf("keysPlay = %v, want %v", list[0].KeysPlay, tc.want)
 			}
 		})
 	}

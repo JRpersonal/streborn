@@ -129,7 +129,8 @@ two. The third is closed since 2026-12-07 by `blockedAccounts`
 (`internal/spotify/blockedaccounts.go`): `/spotify/info` lists every account
 the speaker knows Spotify blocks, logged in or not, as `{account, kind,
 free}` by id. `kind` is `refused` (in `refused.json`; `free` when the
-remembered plan is free/open) or `loginRejected` (the login set aside in
+remembered plan is free/open; also the account logged in now while its plan
+is free/open and `refused.json` does not list it, see below) or `loginRejected` (the login set aside in
 `rejected-credential.json` by `credreject.go`, while no newer login of that
 account is on the speaker and the engine is not logged in as it; only the
 most recently rejected login is kept, so this names one account at most, and
@@ -203,7 +204,14 @@ many were written by engines before the Login5 fix (v1.14.0) for accounts that
 play with the fixed engine, and neither record expires on its own. The
 set-aside login is renamed to `rejected-credential.json.before-reset-v1`, not
 deleted. A real refusal is recorded again on the next press of a key of that
-account. "Check again" in the app only re-reads `/spotify/info`; it does not
+account. Not so for the account logged in now when its plan is free/open: the
+recall gate refuses its keys before the speaker is woken ("recall needs
+Premium, not waking the speaker"), the engine is never asked for an audio key,
+and nothing is recorded. After the wipe such a key had lost its badge for good
+and a press only showed the short "needs Premium" outcome (#2318, v1.16.0), so
+`blockedAccounts` lists that account as `refused` + `free` from its plan alone
+(`freeActiveAccountLocked`); the entry leaves by itself once Spotify reports
+Premium for it. "Check again" in the app only re-reads `/spotify/info`; it does not
 re-test a refusal, because the only proof is audio playing under that account.
 
 While a recall switches accounts the refusal fields (`premiumRequired`,
