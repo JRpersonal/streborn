@@ -99,8 +99,14 @@ func (a *App) mergeDiscoveryCacheWith(seen map[string]BoxInfo, presenceOnly map[
 	// write the journal line that says so (otaverify.go). presenceOnly hosts
 	// are excluded there: for those, seen carries the CACHED record (old
 	// build) because only the stock :8090 answered, not a sighting.
-	a.confirmLateOTA(seen, presenceOnly)
+	//
+	// A speaker this app just reset to factory settings leaves seen first: it
+	// must not take part in any of this while it restarts into setup mode.
 	now := time.Now()
+	a.discMu.Lock()
+	a.dropResetSpeakersLocked(now, seen, presenceOnly)
+	a.discMu.Unlock()
+	a.confirmLateOTA(seen, presenceOnly)
 	a.discMu.Lock()
 	defer a.discMu.Unlock()
 	a.mergeDiscoveryCacheLocked(now, seen, presenceOnly)
@@ -115,6 +121,7 @@ func (a *App) mergeDiscoveryCacheLocked(now time.Time, seen map[string]BoxInfo, 
 	if a.discCache == nil {
 		a.discCache = map[string]discEntry{}
 	}
+	a.dropResetSpeakersLocked(now, seen, presenceOnly)
 	a.mergeSeenLocked(now, seen, presenceOnly)
 	freshDevices := freshDeviceHosts(seen)
 	movedAway := a.readdOrEvictLocked(now, seen, freshDevices)

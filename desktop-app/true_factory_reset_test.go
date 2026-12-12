@@ -98,6 +98,13 @@ func TestTrueFactoryResetTakesTheRestartedSpeakerOffTheList(t *testing.T) {
 	if _, ok := seen[host]; ok {
 		t.Error("the reset speaker came back from the cache on the next cycle")
 	}
+	// Still answering on its way down: a live sighting does not bring it back
+	// either (the reset tombstone, discovery_tombstone.go).
+	seen = map[string]BoxInfo{host: {Host: host, DeviceID: "DEV-RESET", Kind: "str", Port: 8888, PortVerified: true}}
+	a.mergeDiscoveryCache(seen)
+	if _, ok := seen[host]; ok || a.tfrListed(host) {
+		t.Error("a sighting during the restart brought the reset speaker back")
+	}
 }
 
 // A radio-chip speaker has not restarted and is still on the network: the

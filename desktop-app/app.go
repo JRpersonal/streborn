@@ -197,6 +197,12 @@ type App struct {
 	// actually answers (a reinstall) lifts the pin early. Guarded by discMu.
 	stockPinned map[string]time.Time
 
+	// resetTombstones maps the address of a speaker this app just reset to
+	// factory settings (TrueFactoryReset) to when, and to the speaker's ids.
+	// For resetTombstoneTTL discovery ignores that speaker while it goes down
+	// into setup mode (see discovery_tombstone.go). Guarded by discMu.
+	resetTombstones map[string]resetTombstone
+
 	// wifiReads is the last Wi-Fi reading (/networkInfo, and /netStats on a
 	// coprocessor speaker) per speaker address, so the speaker list's Wi-Fi
 	// symbol asks each speaker at most every wifiReadMaxAge (wifisignal.go).
