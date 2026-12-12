@@ -149,7 +149,9 @@ export function stationRowHTML(s, i, ctx = {}) {
     + (ctx.move ? gripHTML(i, name) : '')
     + `<div class="result-logo ui2-st-logo">${logo}</div>`
     + '<div class="ui2-st-text">'
-    + `<span class="ui2-st-name" id="${nid}">${escapeHtml(name)}</span>`
+    // One line with an ellipsis (ui2radio.css, discussion #2478); the title
+    // shows the whole name on hover.
+    + `<span class="ui2-st-name" id="${nid}" title="${escapeAttr(name)}">${escapeHtml(name)}</span>`
     + (genre ? `<span class="ui2-st-genre">${escapeHtml(genre)}</span>` : '')
     + broken
     + rowStatusHTML(ctx.status)

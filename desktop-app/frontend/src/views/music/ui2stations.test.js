@@ -67,6 +67,15 @@ describe('station rows', () => {
     expect(open).toContain('aria-label="Remove Best Of Rock.FM from favorites"');
   });
 
+  // Discussion #2478: a long name stays on one line (ui2radio.css), so the
+  // row keeps the whole name for hover (title) and a screen reader (text).
+  it('keeps the whole name in the row, in its text and its title', () => {
+    const long = { ...ROCK, name: '- TOP 100 - DJ Charts - / - REMIX DEEJAY RADIO - CLUB "RADIO" & HOUSE' };
+    const row = stationRowHTML(long, 2, { speaker: 'X', fav: true, move: true });
+    expect(row).toContain('<span class="ui2-st-name" id="ui2StName2" title="- TOP 100 - DJ Charts - / - REMIX DEEJAY RADIO - CLUB &quot;RADIO&quot; &amp; HOUSE">');
+    expect(row).toContain('>- TOP 100 - DJ Charts - / - REMIX DEEJAY RADIO - CLUB &quot;RADIO&quot; &amp; HOUSE</span>');
+  });
+
   it('shows the genres, at most two', () => {
     expect(genreLine(ROCK)).toBe('Rock, Alternative');
     expect(genreLine({ synthetic: true })).toBe('Play this stream URL');
@@ -200,6 +209,22 @@ describe('the current layout stays as it was', () => {
     expect(selectors.length).toBeGreaterThan(30);
     for (const s of selectors) expect(s, s).toMatch(/^html\.ui2($|[\s.:])/);
     expect(css).not.toMatch(/var\(--c-/);
+  });
+
+  // Discussion #2478: every station row is as tall as its buttons. The name
+  // and the genre line stay on one line with an ellipsis instead of wrapping;
+  // an open row (details shown) unfolds the name again.
+  it('keeps a station name on one line, and unfolds it in an open row', () => {
+    const lf = css.replace(/\r\n/g, '\n');
+    const rule = (sel) => {
+      const at = lf.indexOf(`${sel} {`);
+      expect(at, sel).toBeGreaterThan(-1);
+      return lf.slice(at, lf.indexOf('}', at));
+    };
+    const oneLine = rule('html.ui2 .ui2-st-name,\nhtml.ui2 .ui2-st-genre');
+    for (const decl of ['overflow: hidden;', 'white-space: nowrap;', 'text-overflow: ellipsis;']) expect(oneLine).toContain(decl);
+    expect(rule('html.ui2 .ui2-st-name')).not.toContain('overflow-wrap');
+    expect(rule('html.ui2 .ui2-st.is-open .ui2-st-name')).toContain('white-space: normal;');
   });
 
   // Discussion #2278: Search, Top list, Favorites and Pandora each wore the
