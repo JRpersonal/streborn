@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Restaurer la sauvegarde",
   "settingsView.backupExportDone": "Sauvegardé : {{favs}} favoris, {{presets}} présélections de {{speakers}} enceintes, les réglages de {{settings}} enceintes.",
   "settingsView.backupNotReached": "Non inclus : {{names}}. Allumez ces enceintes et réessayez pour elles.",
+  "settingsView.backupPrivateNote": "Ce fichier contient aussi vos adresses de webhook. Gardez-le pour vous et ne le partagez pas.",
   "backup.restoreIntro": "Chaque enceinte de la sauvegarde revient sur elle-même. Pour en transférer une sur une autre enceinte, par exemple un appareil de remplacement, choisissez cette enceinte.",
   "backup.fileFrom": "Sauvegarde du {{date}}",
   "backup.colTarget": "Restaurer sur",

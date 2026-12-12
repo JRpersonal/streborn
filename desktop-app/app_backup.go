@@ -195,7 +195,7 @@ func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
 	if err := os.WriteFile(path, blob, 0o600); err != nil {
 		return nil, err
 	}
-	presetCount, withSettings := 0, 0
+	presetCount, withSettings, withWebhooks := 0, 0, backupWebhookSpeakers(doc)
 	for _, s := range doc.Speakers {
 		presetCount += len(s.Presets)
 		if len(s.Settings.keys()) > 0 {
@@ -203,15 +203,30 @@ func (a *App) ExportBackup(favoritesJSON string) (map[string]any, error) {
 		}
 	}
 	a.logger.Info("backup: written", "path", path, "favorites", favCount, "speakers", len(doc.Speakers),
-		"presets", presetCount, "withSettings", withSettings, "skipped", len(skipped))
+		"presets", presetCount, "withSettings", withSettings, "withWebhooks", withWebhooks, "skipped", len(skipped))
 	return map[string]any{
 		"path":      path,
 		"favorites": favCount,
 		"speakers":  len(doc.Speakers),
 		"presets":   presetCount,
 		"settings":  withSettings,
+		"webhooks":  withWebhooks,
 		"skipped":   skipped,
 	}, nil
+}
+
+// backupWebhookSpeakers counts the speakers whose webhooks went into the
+// file. Their addresses are kept verbatim (a Home Assistant webhook URL holds
+// its webhook ID, which works like a password), so the card tells the user to
+// keep such a file private.
+func backupWebhookSpeakers(doc backupFile) int {
+	n := 0
+	for _, s := range doc.Speakers {
+		if s.Settings != nil && len(s.Settings.Webhooks) > 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // parseBackup checks and decodes a backup file's bytes.

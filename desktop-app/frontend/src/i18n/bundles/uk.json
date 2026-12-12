@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Відновити копію",
   "settingsView.backupExportDone": "Збережено: {{favs}} улюблених, {{presets}} пресетів із {{speakers}} колонок, налаштування {{settings}} колонок.",
   "settingsView.backupNotReached": "Не включено: {{names}}. Увімкніть ці колонки та спробуйте ще раз.",
+  "settingsView.backupPrivateNote": "Цей файл також містить ваші адреси вебхуків. Зберігайте його приватно й не діліться ним.",
   "backup.restoreIntro": "Кожна колонка з копії повертається сама на себе. Щоб перенести одну на іншу колонку, наприклад на заміну, виберіть цю колонку.",
   "backup.fileFrom": "Копія від {{date}}",
   "backup.colTarget": "Відновити на",

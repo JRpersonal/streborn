@@ -177,9 +177,9 @@ function skippedLabel(o) {
   return reason ? `${settingLabel(o.key)} (${reason})` : settingLabel(o.key);
 }
 
-// resultHTML draws RestoreBackup's per-speaker outcome: what was written,
+// restoreResultHTML draws RestoreBackup's per-speaker outcome: what was written,
 // what already matched, what was skipped and why, what failed.
-export function resultHTML(results, favAdded = 0) {
+export function restoreResultHTML(results, favAdded = 0) {
   const parts = (results || []).map((r) => {
     const head = r.transfer
       ? t('backup.resultTransfer', { from: r.source, to: r.target })
@@ -206,4 +206,24 @@ export function resultHTML(results, favAdded = 0) {
   if (favAdded) parts.push(`<div class="setup-ok">${escapeHtml(t('backup.resultFavs', { n: favAdded }))}</div>`);
   if (!parts.length) parts.push(`<div class="muted small">${escapeHtml(t('backup.nothingChosen'))}</div>`);
   return `<div class="backup-results" id="backupResults"><h4 style="margin:6px 0">${escapeHtml(t('backup.resultTitle'))}</h4>${parts.join('')}</div>`;
+}
+
+// exportDoneHTML is what the card says after a backup was saved: the counts,
+// the speakers left out, and, when a speaker's webhooks went into the file,
+// that the file holds their addresses and is best kept private.
+export function exportDoneHTML(r) {
+  const res = r || {};
+  const skipped = res.skipped || [];
+  let html = `<div class="setup-ok">${escapeHtml(t('settingsView.backupExportDone', {
+    favs: res.favorites || 0, speakers: res.speakers || 0, presets: res.presets || 0, settings: res.settings || 0,
+  }))}</div>`;
+  if (skipped.length) html += `<div class="setup-warn">${escapeHtml(t('settingsView.backupNotReached', { names: skipped.join(', ') }))}</div>`;
+  if ((res.webhooks || 0) > 0) html += `<div class="setup-warn" data-bk-private>${escapeHtml(t('settingsView.backupPrivateNote'))}</div>`;
+  return html;
+}
+
+// exportDoneTone: a plain success fades, a line to be read does not.
+export function exportDoneTone(r) {
+  const res = r || {};
+  return (res.skipped && res.skipped.length) || (res.webhooks || 0) > 0 ? 'warn' : 'ok';
 }

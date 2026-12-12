@@ -688,3 +688,22 @@ func newSettingsAgent(t *testing.T, h func(method, path, body string) (int, stri
 	t.Cleanup(srv.Close)
 	return listenPort(t, srv)
 }
+
+// The card tells the user to keep the file private when webhook addresses are
+// in it, so ExportBackup reports how many speakers' webhooks went in.
+func TestBackupWebhookSpeakers(t *testing.T) {
+	withHooks := fullSpeaker()
+	noHooks := fullSpeaker()
+	noHooks.gets["/api/webhooks"] = `{"thumb":{"enabled":false}}`
+	blob := exportWith(t, household(), map[string]*fakeSpeaker{"192.0.2.10": withHooks, "192.0.2.11": noHooks})
+	doc, err := parseBackup(blob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := backupWebhookSpeakers(doc); n != 1 {
+		t.Errorf("webhook speakers = %d, want 1", n)
+	}
+	if n := backupWebhookSpeakers(backupFile{Speakers: []backupSpeaker{{Name: "old, no settings"}}}); n != 0 {
+		t.Errorf("an old-format speaker counted as having webhooks: %d", n)
+	}
+}

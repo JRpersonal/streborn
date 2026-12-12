@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Ripristina backup",
   "settingsView.backupExportDone": "Salvato: {{favs}} preferiti, {{presets}} preset da {{speakers}} altoparlanti, le impostazioni di {{settings}} altoparlanti.",
   "settingsView.backupNotReached": "Non inclusi: {{names}}. Accendi questi altoparlanti e riprova per loro.",
+  "settingsView.backupPrivateNote": "Questo file contiene anche i tuoi indirizzi webhook. Tienilo per te e non condividerlo.",
   "backup.restoreIntro": "Ogni altoparlante del backup torna su sé stesso. Per trasferirne uno su un altro altoparlante, per esempio uno sostitutivo, scegli quell’altoparlante.",
   "backup.fileFrom": "Backup del {{date}}",
   "backup.colTarget": "Ripristina su",

@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "還原備份",
   "settingsView.backupExportDone": "已備份：{{favs}} 個最愛，{{speakers}} 台喇叭的 {{presets}} 個預設，{{settings}} 台喇叭的設定。",
   "settingsView.backupNotReached": "未包含：{{names}}。請開啟這些喇叭後再試一次。",
+  "settingsView.backupPrivateNote": "此檔案也包含你的 Webhook 位址。請妥善保管，不要分享給他人。",
   "backup.restoreIntro": "備份中的每台喇叭都會還原到它自己。若要移到另一台喇叭（例如替換機），請選擇那台喇叭。",
   "backup.fileFrom": "{{date}} 的備份",
   "backup.colTarget": "還原到",

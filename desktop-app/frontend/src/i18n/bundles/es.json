@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Restaurar copia",
   "settingsView.backupExportDone": "Guardado: {{favs}} favoritos, {{presets}} presintonías de {{speakers}} altavoces, los ajustes de {{settings}} altavoces.",
   "settingsView.backupNotReached": "No incluidos: {{names}}. Enciende estos altavoces y vuelve a intentarlo.",
+  "settingsView.backupPrivateNote": "Este archivo también contiene tus direcciones de webhook. Guárdalo en privado y no lo compartas.",
   "backup.restoreIntro": "Cada altavoz de la copia vuelve a sí mismo. Para trasladar uno a otro altavoz, por ejemplo uno de reemplazo, elige ese altavoz.",
   "backup.fileFrom": "Copia del {{date}}",
   "backup.colTarget": "Restaurar en",

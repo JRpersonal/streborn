@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "استعادة النسخة",
   "settingsView.backupExportDone": "تم الحفظ: {{favs}} من المفضلة، و{{presets}} من الإعدادات المسبقة من {{speakers}} من مكبرات الصوت، وإعدادات {{settings}} من مكبرات الصوت.",
   "settingsView.backupNotReached": "غير مشمول: {{names}}. شغّل مكبرات الصوت هذه وحاول مرة أخرى.",
+  "settingsView.backupPrivateNote": "يحتوي هذا الملف أيضًا على عناوين Webhooks الخاصة بك. احتفظ به لنفسك ولا تشاركه.",
   "backup.restoreIntro": "يعود كل مكبر صوت في النسخة إلى نفسه. لنقل أحدها إلى مكبر صوت آخر، مثل جهاز بديل، اختر ذلك المكبر.",
   "backup.fileFrom": "نسخة بتاريخ {{date}}",
   "backup.colTarget": "الاستعادة إلى",

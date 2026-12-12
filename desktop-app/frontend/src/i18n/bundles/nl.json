@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Back-up herstellen",
   "settingsView.backupExportDone": "Opgeslagen: {{favs}} favorieten, {{presets}} presets van {{speakers}} speakers, de instellingen van {{settings}} speakers.",
   "settingsView.backupNotReached": "Niet meegenomen: {{names}}. Zet deze speakers aan en probeer het opnieuw.",
+  "settingsView.backupPrivateNote": "Dit bestand bevat ook je webhookadressen. Houd het privé en deel het niet.",
   "backup.restoreIntro": "Elke speaker uit de back-up gaat terug naar zichzelf. Om er een over te zetten op een andere speaker, bijvoorbeeld een vervanger, kies je die speaker.",
   "backup.fileFrom": "Back-up van {{date}}",
   "backup.colTarget": "Herstellen op",

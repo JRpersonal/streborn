@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "バックアップを復元",
   "settingsView.backupExportDone": "{{favs}} 件のお気に入り、{{speakers}} 台のスピーカーの {{presets}} 件のプリセット、{{settings}} 台の設定を保存しました。",
   "settingsView.backupNotReached": "対象外: {{names}}。これらのスピーカーの電源を入れて、もう一度お試しください。",
+  "settingsView.backupPrivateNote": "このファイルには Webhook のアドレスも含まれています。他人と共有せず、大切に保管してください。",
   "backup.restoreIntro": "バックアップ内の各スピーカーは自分自身に戻ります。交換用など別のスピーカーに移すには、そのスピーカーを選んでください。",
   "backup.fileFrom": "{{date}} のバックアップ",
   "backup.colTarget": "復元先",
