@@ -86,17 +86,66 @@ The first time STR starts on a speaker it records the speaker's own
 `/sources` list (`internal/boxsnapshot`). Any `PANDORA` or `IHEART`
 entry in it, with its account name, is written to the reflect file
 (`/mnt/nv/streborn/reflect-sources.json`), and `/full` names it from the
-first boot on, the same mechanism that keeps Deezer accounts alive. The
-firmware keeps its own login for the service, so nothing has to be
-entered again as long as it still holds it.
+first boot on, the same mechanism that keeps Deezer accounts alive.
 
-The snapshot never contains a password or token (`/sources` does not
-expose one). When the firmware registers the source again with the
-stand-in (step 2), the stored registration replaces the carried-over
-entry, so `/full` never names a service twice.
+**Builds before the kept-login change carried the account over by its
+name only.** `/sources` never shows the login, so `/full` named the
+carried-over source with an empty `<credential>`. The firmware rebuilds
+the source from `/full` at every boot, so after the first restart under
+STR it lost the login: a field report (#2273, an ST10 on v1.11.1, 4
+speakers) showed every Pandora play answering `1036 "Pandora currently
+logging in"` and then `1007 PANDORA_LOGIN_ERROR` until the account was
+signed in again in the STR app. Two plain Connect attempts did not help on
+that build; Disconnect followed by Connect did. That is most likely the
+`1024 SOURCE_ALREADY_EXISTS` refusal described below, which Connect
+handles by itself since v1.13.0 (removal of the old entry, then a second
+sign-in), for Pandora and iHeartRadio alike.
 
-If the speaker lost the account anyway, re-link it. In the Bose app if it
-still offers that, or through the agent:
+**Since the kept-login change** the agent also keeps the login the
+speaker's own `Sources.xml` holds for the service, the way it keeps a
+Deezer login (`internal/marge/keptlogins.go`):
+
+- Once per start, before the stand-in answers the firmware, the agent
+  reads `Sources.xml` and keeps every `PANDORA`, `IHEART` (and other
+  carried-over cloud service, except Deezer, which has its own store)
+  entry that has both an account and a secret in
+  `/mnt/nv/streborn/kept-logins.json` (mode 0600, on the speaker only).
+  An unchanged login is not rewritten; a login the firmware later drops
+  from its file stays kept, since the kept copy may then be the only one.
+- `/full` hands the kept login back as the `<credential>` of the
+  carried-over entry with the same service and account, to the speaker
+  itself only (loopback); any other LAN client sees `***`. A kept login
+  never adds a source by itself: without a carried-over entry, or for
+  another account, `/full` is unchanged.
+- Disconnect (and the removal a Connect makes over an older entry)
+  deletes the kept login of that service.
+- Once the firmware registers the source with the stand-in (step 2), the
+  stored registration replaces the carried-over entry, as before.
+
+It is not proven yet that the secret in `Sources.xml` is what the
+firmware posts when it registers the source. Two checks settle it, and
+each logs only a yes or no (never a value or a hash):
+
+1. When the firmware registers a service and account STR keeps a login
+   for, the posted credential is compared with the kept one
+   (`kept logins: the speaker registered a service it had a kept login
+   for, compared the two` with `match` and `sameType`).
+2. At the agent start, when the firmware registered that service and
+   account with the stand-in before, the `Sources.xml` secret is compared
+   with the registered credential (`kept logins: the speaker's own login
+   compared with the one it registered`). This one compares the same
+   login and outranks check 1, which may compare a fresh login with an
+   older one.
+
+A `no` turns the hand-back off for that service, which is the behaviour
+of the builds before this change. Each outcome is logged once and kept in
+the store, and both show in the `kept_logins` debug section.
+
+So an account the speaker already had should play right after the first
+restart under STR, but until a field bundle shows `match: true` for a
+service this is expected, not confirmed. If the speaker lost the account
+anyway, re-link it. In the Bose app if it still offers that, or through
+the agent:
 
 ```
 curl -s -X POST -H "Content-Type: application/json" \
@@ -273,6 +322,11 @@ envelope holds the unmasked deviceID. The full reply goes to the agent log.
   whether a credential was present, and whether it was accepted.
 - The agent's request log (`/__spy/log`) masks every `<credential>`
   value of these requests.
+- The `kept_logins` section lists each login kept from `Sources.xml`
+  (`type`, masked `account`, `secretType`, `from`, `keptAt`, and
+  `handedBack`: whether `/full` hands it back right now) and the checks
+  (`type`, `basis` `registration` or `sources-file`, `match`, `sameType`,
+  `at`). It never carries a login or a hash of one.
 
 ## What a US tester should check
 
@@ -308,3 +362,7 @@ How to read the result:
   partner login.
 - `posts` has entries but the source does not reach `READY`: the firmware
   wants something more from the stand-in; the logged paths tell us what.
+- `kept_logins.checks` with `match: false` for a service: the secret in
+  `Sources.xml` is not what the firmware registers, so STR stopped
+  handing it back for that service and a carried-over account needs one
+  Connect after the first restart, as before.

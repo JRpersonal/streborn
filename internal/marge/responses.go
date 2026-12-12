@@ -334,19 +334,29 @@ var numericProviderID = map[string]string{
 // known numeric id is skipped rather than guessed: a wrong reference risks the
 // whole account document.
 //
-// A carried-over DEEZER source whose account matches the login the speaker
-// held before STR (deezerlogin.go) carries that login as its credential,
-// revealed only when reveal is set (the speaker itself asking over loopback).
-// Every other source keeps the empty credential it always had.
+// A carried-over source whose account matches a login the speaker held
+// before STR carries that login as its credential: Deezer from its own store
+// (deezerlogin.go), Pandora, iHeartRadio and the other cloud services from
+// the kept logins (keptlogins.go). It is revealed only when reveal is set
+// (the speaker itself asking over loopback). A source without a kept login,
+// or one whose check said the kept secret is not the registered one, keeps
+// the empty credential it always had.
 func (s *Server) reflectedFullSourcesXML(reveal bool) string {
 	const ts = "2020-01-01T00:00:00.000+00:00"
 	var b strings.Builder
 	for _, r := range s.reflectedAccountSources() {
 		cred := `<credential type="token"></credential>`
+		var (
+			typ, val string
+			ok       bool
+		)
 		if r.typ == "DEEZER" {
-			if typ, val, ok := s.keptDeezerFor(r.account, reveal); ok {
-				cred = `<credential type="` + xmlEscapeText(typ) + `">` + xmlEscapeText(val) + `</credential>`
-			}
+			typ, val, ok = s.keptDeezerFor(r.account, reveal)
+		} else {
+			typ, val, ok = s.keptLoginFor(r.typ, r.account, reveal)
+		}
+		if ok {
+			cred = `<credential type="` + xmlEscapeText(typ) + `">` + xmlEscapeText(val) + `</credential>`
 		}
 		b.WriteString(`<source id="` + r.id + `" type="Audio">` +
 			`<createdOn>` + ts + `</createdOn>` +
@@ -758,6 +768,12 @@ func (s *Server) respondConfigStatus(w http.ResponseWriter) {
 // box asked for.
 func (s *Server) respondAddSource(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 8*1024))
+	// Whether a login kept from Sources.xml is the one the firmware posts
+	// now (keptlogins.go): a yes or no in the log and the debug state.
+	if typ := registrationSourceType(string(body)); typ != "" {
+		credType, cred := credentialOf(string(body))
+		s.checkRegistrationAgainstKept(typ, firstXMLValue(string(body), "username"), credType, cred)
+	}
 	// Pandora and iHeartRadio (usservices.go): kept where enabled, and every
 	// registration for them is recorded either way, so a bundle shows what
 	// the firmware tried.
@@ -777,8 +793,15 @@ func (s *Server) respondAddSource(w http.ResponseWriter, r *http.Request) {
 	}
 	username := firstXMLValue(string(body), "username")
 	providerID := firstXMLValue(string(body), "sourceproviderid")
+	// A music-service account (an e-mail address, a Pandora account on a
+	// speaker without the US services) is logged masked; a media-server
+	// registration's device account stays readable for the forensics.
+	logged := username
+	if strings.Contains(username, "@") || keptLoginType(registrationSourceType(string(body))) != "" {
+		logged = maskAccount(username)
+	}
 	s.logger.Info("addSource callback answered", slog.String("comp", "marge"),
-		slog.String("path", r.URL.Path), slog.String("username", username),
+		slog.String("path", r.URL.Path), slog.String("username", logged),
 		slog.String("askedProvider", providerID))
 	s.mu.Lock()
 	s.registered = append(s.registered, registeredSource{
@@ -795,6 +818,28 @@ func (s *Server) respondAddSource(w http.ResponseWriter, r *http.Request) {
 		`<source id="1" type="Audio"><credential type="" text=""/>` +
 		`<name>Stored Music</name><username>` + xmlEscapeText(username) + `</username>` +
 		`<sourceproviderid>7</sourceproviderid><sourcename>STORED_MUSIC</sourcename></source>`))
+}
+
+// registrationSourceType names the source type an addSource body registers:
+// a US service as usservices.go reads it, else the sourcename, else the type
+// its numeric provider id stands for. "" when the body names none.
+func registrationSourceType(body string) string {
+	if t := nativeRegistrationType(body); t != "" {
+		return t
+	}
+	if name := strings.ToUpper(strings.TrimSpace(firstXMLValue(body, "sourcename"))); name != "" {
+		return name
+	}
+	pid := strings.TrimSpace(firstXMLValue(body, "sourceproviderid"))
+	if pid == "" {
+		return ""
+	}
+	for typ, id := range numericProviderID {
+		if id == pid {
+			return typ
+		}
+	}
+	return ""
 }
 
 // firstXMLValue pulls the text of the first <tag>...</tag> out of a body

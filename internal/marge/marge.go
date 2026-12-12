@@ -86,6 +86,13 @@ type Server struct {
 	// (deezerlogin.go). Empty = feature off; a missing file = nothing kept.
 	deezerLoginPath string
 
+	// keptLoginsPath is the file the speaker's own logins of the other
+	// account-linked services (Pandora, iHeartRadio, ...) are kept in
+	// (keptlogins.go). Empty = feature off. keptLoginsMu serialises its
+	// read-modify-write between the start-up capture and a registration.
+	keptLoginsPath string
+	keptLoginsMu   sync.Mutex
+
 	// deezerAttempt is the last Deezer account step (a recreate of the kept
 	// login, or a removal) STR handed to the firmware, with what the
 	// firmware did next (deezernewlogin.go). In memory only: the question is

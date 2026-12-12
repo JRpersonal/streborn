@@ -32,8 +32,10 @@
 //
 // An account the speaker held before STR is carried over by the reflect file
 // boxsnapshot seeds from the first /sources snapshot (Deezer "Path A"): /full
-// names it from the first boot on. Once the firmware registers the source
-// itself, the stored registration replaces the reflected entry.
+// names it from the first boot on, and with the login the speaker's own
+// Sources.xml holds for it (keptlogins.go), so the firmware stays logged in.
+// Once the firmware registers the source itself, the stored registration
+// replaces the reflected entry.
 //
 // iHeart's own GetCountry lookup at api2.iheart.com is deliberately left alone
 // (docs/FIRMWARE-NOTES.md): it goes to iHeart directly and is never answered
@@ -257,8 +259,8 @@ func (s *Server) saveNative(typ string, rec nativeRecord) error {
 }
 
 // ClearNative forgets one service: the source the firmware registered with
-// the stand-in, and the account carried over from before STR in the reflect
-// file. Without the second, /full would keep naming a Bose-app account and the
+// the stand-in, the login kept from the speaker's Sources.xml, and the
+// account carried over from before STR in the reflect file. Without the second, /full would keep naming a Bose-app account and the
 // firmware would pick it up again at the next account sync (#1101).
 func (s *Server) ClearNative(typ string) error {
 	n, ok := nativeByType(typ)
@@ -269,6 +271,11 @@ func (s *Server) ClearNative(typ string) error {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return err
 		}
+	}
+	// The login kept from the speaker's Sources.xml (keptlogins.go) goes
+	// too: Disconnect means STR no longer hands it back.
+	if err := s.forgetKeptLogins(n.Type); err != nil {
+		return err
 	}
 	if s.reflectPath != "" {
 		removed, err := boxsnapshot.RemoveReflect(s.reflectPath, n.Type)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -936,6 +937,62 @@ func TestSignInBlockedWithAnEntryLeftStaysAccountExists(t *testing.T) {
 		s.handleNativeAccount("IHEART")(w, nativeReq(http.MethodPost, "/api/iheart/account", `{"user":"u@example.com","password":"pw"}`, "192.168.1.5:5000", "application/json"))
 		if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), `"`+codeAccountExists+`"`) {
 			t.Fatalf("%s: status %d: %s", name, w.Code, w.Body.String())
+		}
+	}
+}
+
+// #2273: a Pandora (or iHeartRadio) account the speaker held before STR now
+// keeps its login (marge keptlogins.go). Connect with that same account must
+// still work without a Disconnect first: the speaker answers 1024
+// SOURCE_ALREADY_EXISTS, the agent removes the old entry and signs in again,
+// and the stand-in forgets the kept copy, so the fresh registration is the
+// only login /full hands back from then on.
+func TestConnectOverAKeptLoginWorksWithoutDisconnect(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ typ, provider string }{{"PANDORA", "Pandora"}, {"IHEART", "iHeartRadio"}} {
+		dir := t.TempDir()
+		const account = "listener@example.com"
+		write := func(path, body string) {
+			t.Helper()
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(filepath.Join(dir, "persist", "1", "Sources.xml"),
+			`<sources><source displayName="x" secret="kept-secret-marker" secretType="token"><sourceKey type="`+tc.typ+`" account="`+account+`"/></source></sources>`)
+		reflect := filepath.Join(dir, "streborn", "reflect-sources.json")
+		write(reflect, `[{"source":"`+tc.typ+`","account":"`+account+`","name":"`+tc.provider+`"}]`)
+		glob := filepath.Join(dir, "persist", "*", "Sources.xml")
+		m := marge.New(slog.New(slog.NewTextHandler(io.Discard, nil)),
+			marge.WithReflectSourcesPath(reflect),
+			marge.WithPandora(filepath.Join(dir, "streborn", "pandora-optin"), filepath.Join(dir, "streborn", "pandora-source.json")),
+			marge.WithIHeart(filepath.Join(dir, "streborn", "iheart-source.json")),
+			marge.WithRegion(func() string { return "US" }),
+			marge.WithKeptLogins(filepath.Join(dir, "streborn", "kept-logins.json")))
+		if n := m.CaptureKeptLogins(glob); n != 1 {
+			t.Fatalf("%s: kept %d logins", tc.typ, n)
+		}
+
+		s := quietServer("127.0.0.1")
+		box := &fakeNativeBox{}
+		s.native = m
+		s.nativeBoxOverride = box
+		s.sourcesStoreGlob = glob
+		s.nativeRemoveTiming = &nativeRemoveTiming{settle: 0}
+		box.setErrs = []error{firmwareError("/setMusicServiceAccount", "1024", "SOURCE_ALREADY_EXISTS", "This account with this source already exists")}
+		w := httptest.NewRecorder()
+		s.handleNativeAccount(tc.typ)(w, nativeReq(http.MethodPost, "/api/x/account", `{"user":"`+account+`","password":"pw"}`, "192.168.1.5:5000", "application/json"))
+		if w.Code != http.StatusOK || box.setCalls != 2 {
+			t.Fatalf("%s: status %d, sign-in calls %d: %s", tc.typ, w.Code, box.setCalls, w.Body.String())
+		}
+		if box.removeCalls != 1 || box.removedUser != account {
+			t.Fatalf("%s: removals %d for %q", tc.typ, box.removeCalls, box.removedUser)
+		}
+		if st := m.KeptLoginsSnapshot(); len(st.Logins) != 0 {
+			t.Fatalf("%s: the kept login outlived the new sign-in: %+v", tc.typ, st.Logins)
 		}
 	}
 }

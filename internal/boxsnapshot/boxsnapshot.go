@@ -81,6 +81,10 @@ var cloudServices = map[string]bool{
 	"TIDAL":    true,
 }
 
+// IsCloudService reports whether source is one of the account-linked cloud
+// services the reflect file carries over (cloudServices).
+func IsCloudService(source string) bool { return isCloudService(source) }
+
 func isCloudService(source string) bool {
 	s := strings.ToUpper(strings.TrimSpace(source))
 	if s == "" {

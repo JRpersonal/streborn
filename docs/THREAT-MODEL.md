@@ -79,7 +79,13 @@ as a DNS server for any other device, and does not phone home.
   share one (a salted hash compared agent side). A kept login that another
   one replaces is backed up beside it (`deezer-login-previous.json`, 0600,
   at most three), never dropped, since no new Deezer login can be made.
-  Disconnect deletes STR's kept copy and its backups. The firmware log lines in a diagnostic file have e-mail
+  Disconnect deletes STR's kept copy and its backups. A Pandora,
+  iHeartRadio or other cloud-service login the speaker's own `Sources.xml`
+  already held is kept the same way (`kept-logins.json`, 0600, handed back
+  only over loopback, never copied to another speaker); the diagnostic
+  file says only whether it matched the credential the firmware
+  registers, never the login or a hash of it, and Disconnect deletes it.
+  The firmware log lines in a diagnostic file have e-mail
   addresses masked and token, secret and password values dropped, in case
   the firmware prints one while it logs in.
 - **Group coordination between speakers.** Three LAN-only, unauthenticated
@@ -311,7 +317,9 @@ per-speaker CA and its private key, the preset store, the persisted Spotify
 credential, the speaker's own Deezer login if it had one (kept from the
 firmware's `Sources.xml`, registered by the firmware, or copied from another
 speaker on the owner's press, plus up to three older ones it replaced, see
-`docs/streaming/deezer.md`) and the SSH opt-in
+`docs/streaming/deezer.md`), the Pandora, iHeartRadio and other
+cloud-service logins kept from that same file (`kept-logins.json`, see
+`docs/streaming/us-services.md`) and the SSH opt-in
 marker if one was set. After a factory reset the
 speaker boots straight back into STR.
 

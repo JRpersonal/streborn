@@ -466,6 +466,11 @@ func (a *agent) buildStores() error {
 // 0600, never leaves the speaker; see internal/marge/deezerlogin.go).
 const keptDeezerLoginPath = "/mnt/nv/streborn/deezer-login.json"
 
+// keptLoginsPath is where the speaker's own Pandora, iHeartRadio and other
+// cloud-service logins are kept (mode 0600, never leaves the speaker; see
+// internal/marge/keptlogins.go).
+const keptLoginsPath = "/mnt/nv/streborn/kept-logins.json"
+
 // deezerRecreateStartWait is how long after the first box read the start-up
 // recreate looks at the speaker's Deezer source: long enough for a firmware
 // that holds a working token to have logged in with Deezer by itself.
@@ -499,6 +504,7 @@ func (a *agent) buildMarge() error {
 		marge.WithAccountFetchHook(bootAccountResync.noteAccountRead),
 		marge.WithReflectSourcesPath(boxsnapshot.ReflectPath()),
 		marge.WithKeptDeezerLogin(keptDeezerLoginPath),
+		marge.WithKeptLogins(keptLoginsPath),
 		// Persist the stereo-pair record so the firmware's group poll keeps
 		// getting the same answer across agent restarts (a "not grouped"
 		// fallback after a restart is what invited the firmware to re-create
@@ -576,6 +582,11 @@ func (a *agent) buildMarge() error {
 	// 1036 rejections on fresh installs (boxes with a cached pre-shutdown Bose
 	// account never ask). Matches the ACTIVE account respondMargeAccountFull
 	// already reports on the /streaming paths.
+	// Keep the Pandora, iHeartRadio and other cloud-service logins the
+	// speaker already holds (internal/marge/keptlogins.go), read like the
+	// Deezer one above before the stand-in listens, after New so the
+	// comparison with a registration the firmware made before can run.
+	margeSrv.CaptureKeptLogins(boxsources.Glob)
 	margeSrv.SetAccount(&marge.AccountInfo{
 		AccountUUID:  "streborn-local-account",
 		AccountEmail: "stick@local",
@@ -615,6 +626,12 @@ func (a *agent) buildMarge() error {
 	// firmware did next (lastAttempt): never the login, never the account.
 	webui.RegisterDebugSection("deezer_login", func() any {
 		return margeSrv.DeezerLoginSnapshot()
+	})
+	// The kept Pandora/iHeartRadio/... logins (type, masked account, origin,
+	// whether /full hands each back) and whether a kept secret matched the
+	// one the firmware registered: yes or no only, never a login or a hash.
+	webui.RegisterDebugSection("kept_logins", func() any {
+		return margeSrv.KeptLoginsSnapshot()
 	})
 	// The stereo-pair record as THIS box's marge stores it. A bundle from each
 	// member shows in one glance whether the pair view diverged (the RIGHT box
