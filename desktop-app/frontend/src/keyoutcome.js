@@ -40,9 +40,14 @@ const CODES = Object.freeze({
     : t('keyNote.accountRefused')),
   // The refusal notice's own first line, unnamed: the note is about the
   // press, the full notice with its why and the support step stays in Music
-  // services.
-  'spotify-refused': (n, t) => refusalText({ name: '', free: false }, t),
+  // services. ctx.speaker names the speaker's entry in the Spotify app
+  // (#2464).
+  'spotify-refused': (n, t, ctx) => refusalText({ name: '', free: false, speaker: (ctx && ctx.speaker) || '' }, t),
 });
+
+// PRESS_FAILED are the codes that say a press did not play at all. The
+// fourth, account-refused-played-current, played (with another account).
+const PRESS_FAILED = new Set(['no-login', 'not-reachable', 'spotify-refused']);
 
 const known = (code) => Object.prototype.hasOwnProperty.call(CODES, code);
 
@@ -135,8 +140,25 @@ function pruneSeen(seen) {
 }
 
 // keyNoteText is a note in words: the key ("Key 12", "Key 6 · 2×") and the
-// sentence about it. Null for a code this app does not know.
-export function keyNoteText(note, t) {
+// sentence about it. Null for a code this app does not know. ctx.speaker is
+// the speaker's name in the Spotify app, for the refusal's words.
+export function keyNoteText(note, t, ctx = {}) {
   if (!note || !known(note.code)) return null;
-  return { key: keyLabel(note.slot, t), text: CODES[note.code](note, t) };
+  return { key: keyLabel(note.slot, t), text: CODES[note.code](note, t, ctx) };
+}
+
+// keyNoteForPress finds, in one /api/status body, the note that says a press
+// of key slot made at pressedAt (ms, this app's clock) did not play: a note
+// of a failing code, no older than the press. ageSec counts on the speaker,
+// so only the time since the press is compared, with a second or two of
+// slack for the rounding. null when there is none (yet).
+//
+// Recently played asks it while it waits for a replayed Spotify card to
+// start, so a refused start says so instead of "Sent to Kitchen. It has not
+// started yet." standing on the card for good (discussion #2464).
+export function keyNoteForPress(xml, slot, pressedAt, nowMs) {
+  if (!(slot >= 1) || !(pressedAt > 0)) return null;
+  const sinceSec = Math.max(0, (nowMs - pressedAt) / 1000);
+  return keyNotesFromStatus(xml)
+    .find((n) => n.slot === slot && PRESS_FAILED.has(n.code) && n.ageSec <= sinceSec + 2) || null;
 }

@@ -75,6 +75,33 @@ describe('the note above the list (preview)', () => {
   });
 });
 
+describe('a replayed Spotify card that was refused (#2464)', () => {
+  it('says the speaker\'s refusal instead of "has not started yet"', async () => {
+    const { t } = await import('../i18n/index.js');
+    const note = { slot: 6, code: 'spotify-refused', id: '1', ageSec: 1, account: '' };
+    const st = recent.spotifyPressVerdict('Bose (Grace right)', 'noted', note);
+    expect(st.kind).toBe('error');
+    expect(st.text).toContain('“Bose (Grace right) (STR)”');
+    expect(st.text).not.toBe(t('ui2.feedback.sentNotStarted', { speaker: 'Bose (Grace right)' }));
+    const noLogin = recent.spotifyPressVerdict('Kitchen', 'rejected', { ...note, code: 'no-login' });
+    expect(noLogin).toEqual({ kind: 'error', text: t('keyNote.noLogin') });
+  });
+
+  it('without a note it keeps the play verdict', async () => {
+    const { t } = await import('../i18n/index.js');
+    expect(recent.spotifyPressVerdict('Kitchen', 'playing', null)).toEqual({ kind: 'ok', text: t('ui2.radio.playing', { speaker: 'Kitchen' }) });
+    expect(recent.spotifyPressVerdict('Kitchen', 'timeout', null)).toEqual({ kind: 'warn', text: t('ui2.feedback.sentNotStarted', { speaker: 'Kitchen' }) });
+    expect(recent.spotifyPressVerdict('Kitchen', 'gone', null)).toBeNull();
+  });
+
+  it('the play button waits for the speaker\'s note on a Spotify card', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./recent.js', import.meta.url), 'utf8');
+    expect(src).toContain('note = keyNoteForPress(xml, c.playSlot, pressedAt, Date.now()); return !!note;');
+    expect(src).toContain('playLine(spotifyPressVerdict(speaker, verdict, note), host, what)');
+  });
+});
+
 describe('the current layout', () => {
   it('draws the same list whether a speaker failed or answered empty', async () => {
     api.RecentPlayed.mockImplementation(async (host) => {

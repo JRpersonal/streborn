@@ -38,6 +38,16 @@ function saveSeen(seen) {
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* see loadSeen */ }
 }
 
+// keyNoteSpeaker is the speaker's name in the Spotify app, for the words of
+// a refusal note (#2464): what the engine advertises when the app has read
+// it, else the speaker's own name.
+export function keyNoteSpeaker(box, st = state) {
+  if (!box) return '';
+  const r = st.spotifyRefusal;
+  if (r && r.host === box.host && r.speaker) return r.speaker;
+  return String(box.name || box.friendlyName || '').trim();
+}
+
 // noteKeyOutcomes takes one /api/status body of the speaker in view and
 // draws its notes. xml null (no answer) keeps what is on screen.
 export function noteKeyOutcomes(xml, box = state.currentBox) {
@@ -73,8 +83,9 @@ export function renderKeyNotes() {
   }
   // Right under the grid, wherever the layout put it.
   if (grid.nextElementSibling !== el) grid.insertAdjacentElement('afterend', el);
+  const speaker = keyNoteSpeaker(box);
   el.innerHTML = shown.map((n) => {
-    const words = keyNoteText(n, t);
+    const words = keyNoteText(n, t, { speaker });
     return `<div class="loss-notice key-note-item" data-slot="${n.slot}" data-code="${escapeAttr(n.code)}">`
       + '<div class="loss-notice-body">'
       + `<strong>${escapeHtml(words.key)}</strong>`

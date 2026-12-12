@@ -7,6 +7,7 @@ import {
   KEY_NOTE_MAX_AGE_SEC,
   dismissKeyNote,
   keyNoteSeenKey,
+  keyNoteForPress,
   keyNoteText,
   keyNotesFromStatus,
   keyNotesToShow,
@@ -74,9 +75,49 @@ describe('keyNoteText', () => {
     expect(keyNoteText(n, t).text).toBe(en['spotify.accountRefused']);
   });
 
+  it('names the speaker\'s entries when it knows the speaker (#2464)', () => {
+    const [n] = keyNotesFromStatus(status(note(6, 'spotify-refused')));
+    expect(keyNoteText(n, t, { speaker: 'Bose (Grace right)' }).text)
+      .toBe("Spotify won't stream this account on “Bose (Grace right) (STR)”. If the Spotify app also lists “Bose (Grace right)” without (STR), that one still plays it.");
+  });
+
   it('a code it does not know has no words', () => {
     expect(keyNoteText({ slot: 1, code: 'some-future-code' }, t)).toBeNull();
     expect(keyNoteText(null, t)).toBeNull();
+  });
+});
+
+describe('keyNoteSpeaker (#2464)', () => {
+  it('is the name the engine advertises, else the speaker\'s own', async () => {
+    const { keyNoteSpeaker } = await import('./views/music/keynote.js');
+    const box = { host: '192.0.2.40', name: 'Grace right' };
+    expect(keyNoteSpeaker(box, { spotifyRefusal: { host: '192.0.2.40', speaker: 'Bose (Grace right)' } })).toBe('Bose (Grace right)');
+    expect(keyNoteSpeaker(box, { spotifyRefusal: { host: '192.0.2.41', speaker: 'Office' } })).toBe('Grace right');
+    expect(keyNoteSpeaker(box, { spotifyRefusal: null })).toBe('Grace right');
+    expect(keyNoteSpeaker(null, {})).toBe('');
+  });
+});
+
+describe('keyNoteForPress (#2464)', () => {
+  const at = 1_765_000_000_000;
+  const aged = (slot, code, ageSec) => `<strKeyNote slot="${slot}" code="${code}" id="9${slot}${ageSec}" ageSec="${ageSec}"/>`;
+
+  it('finds the note of this press that says it did not play', () => {
+    const xml = status(aged(6, 'spotify-refused', 1));
+    expect(keyNoteForPress(xml, 6, at, at + 3000)).toMatchObject({ slot: 6, code: 'spotify-refused' });
+    expect(keyNoteForPress(status(aged(6, 'no-login', 2)), 6, at, at + 2000)).toMatchObject({ code: 'no-login' });
+    expect(keyNoteForPress(status(aged(6, 'not-reachable', 2)), 6, at, at + 2000)).toMatchObject({ code: 'not-reachable' });
+  });
+
+  it('never a note about another key, an older press, or a press that played', () => {
+    expect(keyNoteForPress(status(aged(5, 'spotify-refused', 1)), 6, at, at + 3000)).toBeNull();
+    // Pressed a minute earlier: the card's play is not what it is about.
+    expect(keyNoteForPress(status(aged(6, 'spotify-refused', 60)), 6, at, at + 3000)).toBeNull();
+    // The key played, with the speaker's current account.
+    expect(keyNoteForPress(status(aged(6, 'account-refused-played-current', 1)), 6, at, at + 3000)).toBeNull();
+    expect(keyNoteForPress(status(), 6, at, at + 3000)).toBeNull();
+    expect(keyNoteForPress('', 6, at, at + 3000)).toBeNull();
+    expect(keyNoteForPress(status(aged(6, 'spotify-refused', 1)), 0, at, at + 3000)).toBeNull();
   });
 });
 

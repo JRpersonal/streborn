@@ -1285,6 +1285,10 @@ async function verifyLibraryPlayback(item, target, report) {
 // A PLAY_STATE counts once the speaker plays url or name, or once its
 // now-playing differs from before or passed through another state since the
 // press (playConfirmed). Without expect, any PLAY_STATE counts, as always.
+//
+// expect.stopOn (optional) sees every answer first: when it returns true, the
+// wait ends with 'noted' (Recently played stops at the speaker's own note
+// that a Spotify key press was refused, keyNoteForPress).
 export async function waitForPlayState(box, deadline, expect) {
   let moved = false;
   while (Date.now() < deadline) {
@@ -1297,6 +1301,7 @@ export async function waitForPlayState(box, deadline, expect) {
     } catch {
       continue;
     }
+    if (expect && typeof expect.stopOn === 'function' && expect.stopOn(xml)) return 'noted';
     const ps = (xml.match(/<playStatus>([^<]+)<\/playStatus>/) || [])[1] || '';
     const src = (xml.match(/source="([^"]+)"/) || [])[1] || '';
     if (src === 'INVALID_SOURCE' || /ERROR/.test(ps)) return 'rejected'; // box rejected it
