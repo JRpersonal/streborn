@@ -41,6 +41,15 @@ async function openFavorites(page) {
 // Clicks a row's name: part of its body, no control.
 const clickBody = (page, n) => row(page, n).locator('.ui2-st-name').click();
 
+// A handle that draws no focus ring: no outline and no ring shadow.
+async function expectUnlit(loc) {
+  const look = await loc.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { outline: cs.outlineStyle, shadow: cs.boxShadow };
+  });
+  expect(look).toEqual({ outline: 'none', shadow: 'none' });
+}
+
 async function expectSelected(page, n) {
   await expect(row(page, n)).toHaveClass(/is-selected/);
   await expect(row(page, n)).toHaveAttribute('aria-current', 'true');
@@ -73,10 +82,15 @@ test.describe('UI 2.0 Favorites, keyboard', () => {
     await page.keyboard.press('ArrowUp');
     await expect(names(page)).toHaveText(order([1, 0, 2, 3, 4]));
     await expectSelected(page, 0);
-    // Up on the first does nothing.
+    // Up on the first does nothing: no move, no push, and the handle is not
+    // lit up (discussion #2278); the row's selection tint is the only mark.
+    const pushes = await mock.count('PushFavoritesAt');
     await page.keyboard.press('ArrowUp');
     await expect(names(page)).toHaveText(order([1, 0, 2, 3, 4]));
     await expectSelected(page, 0);
+    await expectUnlit(grip(page, 0));
+    await expect(page.locator('#ui2FavLive')).toHaveText('Jazz Lounge is now at position 1 of 5');
+    expect(await mock.count('PushFavoritesAt')).toBe(pushes);
 
     // End and Home take it to the ends; Down on the last does nothing.
     await page.keyboard.press('End');
@@ -85,6 +99,7 @@ test.describe('UI 2.0 Favorites, keyboard', () => {
     await page.keyboard.press('ArrowDown');
     await expect(names(page)).toHaveText(order([0, 2, 3, 4, 1]));
     await expectSelected(page, 4);
+    await expectUnlit(grip(page, 4));
     await page.keyboard.press('Home');
     await expect(names(page)).toHaveText(order([1, 0, 2, 3, 4]));
     await expectSelected(page, 0);

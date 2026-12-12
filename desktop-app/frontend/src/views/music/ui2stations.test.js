@@ -428,6 +428,10 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     const src = fileSource('views/music/ui2radio.js');
     expect(src).toContain('moveFavoriteTo(rows, from, to)');
     expect(src).toContain('reorderTarget(e.key, i, rows.length)');
+    // A key that cannot move the row (Up on the first, Down on the last) is
+    // ignored: no move, no repaint, no focus or scroll (discussion #2278).
+    expect(srcOf('wireReorder', { file: 'views/music/ui2radio.js' }))
+      .toMatch(/const to = reorderTarget\(e\.key, i, rows\.length\);\s*[\s\S]*?if \(to < 0\) \{[^}]*announce\([\s\S]*?return;\s*\}\s*moveFavRow\(i, to\);/);
     expect(src).toContain('dropIndex(drag.mids, e.clientY - top, drag.from)');
     expect(src).toContain('gapShift(i, drag.from, to, drag.h)');
     // A click on a row's body selects it and hands the keyboard to its
@@ -452,6 +456,9 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     // A finger drags the row instead of scrolling the page.
     const css = readFileSync(new URL('./ui2radio.css', import.meta.url), 'utf8');
     expect(css).toMatch(/html\.ui2 \.ui2-st-grip \{[^}]*touch-action: none;/);
+    // The selected row's handle draws no focus ring (its row's tint says it),
+    // so an arrow that cannot move the row lights nothing up.
+    expect(css).toMatch(/html\.ui2 #view-box #searchResults \.ui2-st\.is-selected \.ui2-st-grip:focus-visible \{\s*outline: none !important;\s*box-shadow: none;/);
     // The gap a carried row opens is empty: no dashed frame around it.
     expect(css).not.toMatch(/ui2-st-list::before/);
     expect(css).not.toContain('--ui2-slot-');

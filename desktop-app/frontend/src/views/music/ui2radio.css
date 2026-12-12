@@ -668,6 +668,16 @@ html.ui2 #pickModal .pick-slot:focus-visible {
   outline-offset: var(--u-focus-offset) !important;
   box-shadow: 0 0 0 2px var(--u-bg), 0 0 0 4px var(--u-focus);
 }
+/* The handle of the selected favourite draws no ring of its own: the row's
+   tint and accent edge (.is-selected) already show where the arrow keys act.
+   An arrow that cannot move the row (Up on the first, Down on the last) so
+   leaves nothing lit (discussion #2278). Tab onto a handle selects its row,
+   and Escape clears the selection, which brings the ring back. Two ids, so
+   it outranks the shared ring above. */
+html.ui2 #view-box #searchResults .ui2-st.is-selected .ui2-st-grip:focus-visible {
+  outline: none !important;
+  box-shadow: none;
+}
 /* A key on its way to the speaker keeps the focus (aria-disabled, not
    disabled) and looks taken. */
 html.ui2 #pickModal .pick-slot[aria-disabled="true"] { opacity: .6; cursor: progress; }

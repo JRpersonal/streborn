@@ -804,9 +804,16 @@ function wireReorder(res) {
     if (act === 'deselect') { selectRow(res, null); return; }
     if (drag) endDrag(false);
     const i = parseInt(grip.dataset.i, 10);
-    // -1 (Up on the first, Down on the last): the row stays and says where
-    // it is.
-    moveFavRow(i, reorderTarget(e.key, i, rows.length));
+    const to = reorderTarget(e.key, i, rows.length);
+    // -1 (Up on the first, Down on the last, Home on the first, End on the
+    // last): the key is ignored (discussion #2278). Nothing is redrawn,
+    // focused or scrolled; a screen reader only hears where the row is.
+    if (to < 0) {
+      const s = rows[i];
+      if (s) announce(t('ui2.radio.reorderMoved', { name: s.name || t('search.unnamed'), n: i + 1, total: rows.length }));
+      return;
+    }
+    moveFavRow(i, to);
   });
   res.addEventListener('pointerdown', (e) => {
     const grip = gripOf(e);
@@ -873,7 +880,8 @@ function showSlot(d) {
 // list with the rows gliding to their new places (tops: where they stood, by
 // default where they are now), keeps the row selected and the keyboard on its
 // handle, and says where it went. A row that cannot go further (to -1) stays
-// and says where it is.
+// and says where it is; the keys never get here with -1 (wireReorder ignores
+// them), only a drag that ends where it started does not either.
 //
 // The page stays where it was (discussion #2278): the repaint replaces the
 // handle that had the keyboard, and WebKit (the macOS app) moved the whole
