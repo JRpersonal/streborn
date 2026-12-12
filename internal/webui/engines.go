@@ -244,6 +244,21 @@ type SpotifyMetaRetry interface {
 	MetaRetry(ctx context.Context, uri string) (cover, title string, retry bool)
 }
 
+// SpotifyKeyAccountBusy tells a key that played with another household account
+// because the key's own was playing on another device (spotify busyaccount.go),
+// and lets the busy-account check be switched. Without it the app is never told
+// and the debug switch answers 404.
+type SpotifyKeyAccountBusy interface {
+	// KeyAccountBusySince (spotifyKeyAccountBusySince): a key press at or
+	// after t played with another account because the key's account was
+	// playing elsewhere; both are display names, "" when unknown.
+	KeyAccountBusySince(t time.Time) (busyName, playsName string, ok bool)
+	// BusyCheckEnabled / SetBusyCheckEnabled (spotifyBusyCheckEnabled,
+	// spotifySetBusyCheck): whether the speaker checks at all.
+	BusyCheckEnabled() bool
+	SetBusyCheckEnabled(on bool) error
+}
+
 // SpotifyAttachClock says when the speaker attached the Spotify stream.
 // Without it the early signal of a pair master waiting for its partner
 // (spotify_pair_wait.go) stays off.
@@ -343,6 +358,11 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if r, ok := e.(SpotifyKeyAccountRefusal); ok {
 			s.spotifyKeyAccountRefusedSince = r.KeyAccountRefusedSince
+		}
+		if b, ok := e.(SpotifyKeyAccountBusy); ok {
+			s.spotifyKeyAccountBusySince = b.KeyAccountBusySince
+			s.spotifyBusyCheckEnabled = b.BusyCheckEnabled
+			s.spotifySetBusyCheck = b.SetBusyCheckEnabled
 		}
 		if p, ok := e.(SpotifyPauseKeeper); ok {
 			s.spotifyPauseForUser = p.PauseForUser

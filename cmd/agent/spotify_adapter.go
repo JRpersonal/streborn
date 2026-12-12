@@ -40,6 +40,7 @@ var (
 	_ webui.SpotifyMetaRetry       = (*spotifyEngine)(nil)
 
 	_ webui.SpotifyKeyAccountRefusal = (*spotifyEngine)(nil)
+	_ webui.SpotifyKeyAccountBusy    = (*spotifyEngine)(nil)
 	_ webui.SpotifyKeySaveCheck      = (*spotifyEngine)(nil)
 )
 
@@ -57,6 +58,13 @@ func (e *spotifyEngine) KeyAccountRefusedSince(t time.Time) (string, bool) {
 func (e *spotifyEngine) MetaRetry(ctx context.Context, uri string) (cover, title string, retry bool) {
 	return e.m.PlaylistMetaRetry(ctx, uri)
 }
+
+// webui.SpotifyKeyAccountBusy
+func (e *spotifyEngine) KeyAccountBusySince(t time.Time) (string, string, bool) {
+	return e.m.KeyAccountBusySince(t)
+}
+func (e *spotifyEngine) BusyCheckEnabled() bool            { return e.m.BusyCheckEnabled() }
+func (e *spotifyEngine) SetBusyCheckEnabled(on bool) error { return e.m.SetBusyCheckEnabled(on) }
 
 // webui.SpotifyAttachClock
 func (e *spotifyEngine) LastSinkAttach() (time.Time, bool) { return e.m.LastSinkAttach() }
