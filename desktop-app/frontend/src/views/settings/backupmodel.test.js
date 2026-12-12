@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
   SETTING_KEYS, REASON_CODES, defaultRows, rowFor, duplicateHosts, restorePayload, canRestore,
-  planHTML, resultHTML, isTransfer, modelDiffers, settingsCount,
+  planHTML, restoreResultHTML, isTransfer, modelDiffers, settingsCount, exportDoneHTML, exportDoneTone,
 } from './backupmodel.js';
 import { setLocale } from '../../i18n/index.js';
 
@@ -146,7 +146,7 @@ describe('the dialog', () => {
 
 describe('the result', () => {
   it('lists applied, unchanged, skipped with the reason, and failed, per speaker', () => {
-    const html = resultHTML([
+    const html = restoreResultHTML([
       {
         source: 'Bedroom', target: 'SoundTouch', transfer: true, presetsWritten: 6, presetsSkipped: 0,
         settings: [
@@ -173,17 +173,46 @@ describe('the result', () => {
   });
 
   it('names the restart the AirPlay switch causes', () => {
-    const html = resultHTML([{ source: 'K', target: 'Kitchen', settings: [{ key: 'airplayOpt', status: 'applied', detail: 'unplug' }] }]);
+    const html = restoreResultHTML([{ source: 'K', target: 'Kitchen', settings: [{ key: 'airplayOpt', status: 'applied', detail: 'unplug' }] }]);
     expect(html).toContain('Unplug Kitchen for a moment');
   });
 
   it('says so when nothing was chosen', () => {
-    expect(resultHTML([], 0)).toContain('Nothing was chosen to restore.');
+    expect(restoreResultHTML([], 0)).toContain('Nothing was chosen to restore.');
   });
 
   it('the second-row keys a one-row speaker cannot take are named', () => {
-    expect(resultHTML([{ source: 'A', target: 'B', presetsWritten: 6, presetsSkipped: 3, settings: [] }]))
+    expect(restoreResultHTML([{ source: 'A', target: 'B', presetsWritten: 6, presetsSkipped: 3, settings: [] }]))
       .toContain('3 keys of the second row left out');
+  });
+});
+
+describe('after a backup was saved', () => {
+  const done = { favorites: 3, speakers: 2, presets: 14, settings: 2, skipped: [] };
+
+  it('says to keep the file private when a speaker\'s webhooks are in it', () => {
+    const html = exportDoneHTML({ ...done, webhooks: 1 });
+    expect(html).toContain('Backed up: 3 favorites, 14 presets from 2 speakers');
+    expect(html).toContain('data-bk-private');
+    expect(html).toContain('This file also holds your webhook addresses. Keep it private and do not share it.');
+    expect(exportDoneTone({ ...done, webhooks: 1 })).toBe('warn');
+  });
+
+  it('says nothing about privacy without webhooks, and the success fades', () => {
+    expect(exportDoneHTML({ ...done, webhooks: 0 })).not.toContain('data-bk-private');
+    expect(exportDoneHTML(done)).not.toContain('webhook');
+    expect(exportDoneTone(done)).toBe('ok');
+  });
+
+  it('keeps the speakers left out on screen', () => {
+    const r = { ...done, skipped: ['Office'] };
+    expect(exportDoneHTML(r)).toContain('Not included: Office.');
+    expect(exportDoneTone(r)).toBe('warn');
+  });
+
+  it('the note speaks German with du and real umlauts', () => {
+    setLocale('de');
+    expect(exportDoneHTML({ ...done, webhooks: 2 })).toContain('Die Datei enthält auch deine Webhook-Adressen. Behalte sie für dich und gib sie nicht weiter.');
   });
 });
 

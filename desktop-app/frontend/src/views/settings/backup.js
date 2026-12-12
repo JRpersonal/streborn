@@ -13,7 +13,7 @@ import { t } from '../../i18n/index.js';
 import { ExportBackup, OpenBackup, RestoreBackup } from '../../api.js';
 import { deps, helpBlock } from './shared.js';
 import { fadeOk } from '../../shell2/feedback.js';
-import { defaultRows, rowFor, planHTML, resultHTML, restorePayload, canRestore } from './backupmodel.js';
+import { defaultRows, rowFor, planHTML, restoreResultHTML, restorePayload, canRestore, exportDoneHTML, exportDoneTone } from './backupmodel.js';
 
 export function renderBackupSection() {
   return `
@@ -45,17 +45,12 @@ export function wireBackupSection() {
         if (out) {
           if (r && r.canceled) { out.innerHTML = ''; }
           else {
-            const skipped = (r && r.skipped) || [];
-            out.innerHTML = `<div class="setup-ok">${escapeHtml(t('settingsView.backupExportDone', {
-              favs: (r && r.favorites) || 0, speakers: (r && r.speakers) || 0, presets: (r && r.presets) || 0,
-              settings: (r && r.settings) || 0,
-            }))}</div>` + (skipped.length
-              ? `<div class="setup-warn">${escapeHtml(t('settingsView.backupNotReached', { names: skipped.join(', ') }))}</div>` : '');
+            out.innerHTML = exportDoneHTML(r);
             // A plain success leaves on its own (feedback.js); a line naming
-            // speakers that were left out stays to be read.
+            // speakers that were left out, or the privacy note, stays to be read.
             const shown = String(Date.now());
             out.dataset.bkShown = shown;
-            fadeOk(skipped.length ? 'warn' : 'ok', () => out.dataset.bkShown === shown, () => { out.innerHTML = ''; });
+            fadeOk(exportDoneTone(r), () => out.dataset.bkShown === shown, () => { out.innerHTML = ''; });
           }
         }
       } catch (e) {
@@ -132,7 +127,7 @@ function showPlan(out, preview, importBtn) {
           if (favChecked && deps.mergeFavStations && typeof preview.favorites === 'string' && preview.favorites) {
             favAdded = (deps.mergeFavStations(preview.favorites) || {}).added || 0;
           }
-          out.innerHTML = resultHTML((r && r.results) || [], favAdded);
+          out.innerHTML = restoreResultHTML((r && r.results) || [], favAdded);
           deps.loadPresets && deps.loadPresets();
         } catch (e) {
           out.innerHTML = errorHTML(e);

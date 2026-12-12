@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Sicherung wiederherstellen",
   "settingsView.backupExportDone": "Gesichert: {{favs}} Favoriten, {{presets}} Presets von {{speakers}} Lautsprechern, die Einstellungen von {{settings}} Lautsprechern.",
   "settingsView.backupNotReached": "Nicht dabei: {{names}}. Schalte diese Lautsprecher ein und versuch es dort noch einmal.",
+  "settingsView.backupPrivateNote": "Die Datei enthält auch deine Webhook-Adressen. Behalte sie für dich und gib sie nicht weiter.",
   "backup.restoreIntro": "Jeder Lautsprecher aus der Sicherung kommt auf sich selbst zurück. Um einen auf einen anderen Lautsprecher zu übertragen, etwa ein Ersatzgerät, wähle diesen aus.",
   "backup.fileFrom": "Sicherung vom {{date}}",
   "backup.colTarget": "Wiederherstellen auf",

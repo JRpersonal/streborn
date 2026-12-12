@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Yedeği geri yükle",
   "settingsView.backupExportDone": "Kaydedildi: {{favs}} favori, {{speakers}} hoparlörden {{presets}} ön ayar, {{settings}} hoparlörün ayarları.",
   "settingsView.backupNotReached": "Dahil edilmedi: {{names}}. Bu hoparlörleri açıp yeniden deneyin.",
+  "settingsView.backupPrivateNote": "Bu dosya webhook adreslerinizi de içerir. Kendinize saklayın ve paylaşmayın.",
   "backup.restoreIntro": "Yedekteki her hoparlör kendine geri döner. Birini başka bir hoparlöre, örneğin yedek bir cihaza taşımak için o hoparlörü seçin.",
   "backup.fileFrom": "{{date}} tarihli yedek",
   "backup.colTarget": "Şuraya geri yükle",

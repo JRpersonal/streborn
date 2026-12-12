@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Przywróć kopię",
   "settingsView.backupExportDone": "Zapisano: {{favs}} ulubionych, {{presets}} presetów z {{speakers}} głośników, ustawienia {{settings}} głośników.",
   "settingsView.backupNotReached": "Pominięto: {{names}}. Włącz te głośniki i spróbuj ponownie.",
+  "settingsView.backupPrivateNote": "Ten plik zawiera też Twoje adresy webhooków. Zachowaj go dla siebie i nie udostępniaj.",
   "backup.restoreIntro": "Każdy głośnik z kopii wraca na siebie. Aby przenieść jeden na inny głośnik, na przykład zastępczy, wybierz ten głośnik.",
   "backup.fileFrom": "Kopia z {{date}}",
   "backup.colTarget": "Przywróć na",

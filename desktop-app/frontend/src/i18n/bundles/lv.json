@@ -2459,6 +2459,7 @@
   "settingsView.backupImportBtn": "Atjaunot kopiju",
   "settingsView.backupExportDone": "Saglabāts: {{favs}} izlases ieraksti, {{presets}} iestatījumi no {{speakers}} skaļruņiem, {{settings}} skaļruņu iestatījumi.",
   "settingsView.backupNotReached": "Nav iekļauts: {{names}}. Ieslēdziet šos skaļruņus un mēģiniet vēlreiz.",
+  "settingsView.backupPrivateNote": "Šajā failā ir arī jūsu tīmekļa āķu adreses. Glabājiet to privāti un nedalieties ar to.",
   "backup.restoreIntro": "Katrs kopijas skaļrunis atgriežas pats uz sevi. Lai pārnestu vienu uz citu skaļruni, piemēram, aizstājēju, izvēlieties šo skaļruni.",
   "backup.fileFrom": "Kopija no {{date}}",
   "backup.colTarget": "Atjaunot uz",
