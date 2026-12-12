@@ -2234,7 +2234,7 @@
   "speaker.faultBatteryTitle": "Vérifie la batterie de {{name}}.",
   "speaker.faultBatteryText": "La batterie ne répond pas. Sur une Portable, cela signifie généralement que la batterie est usée, et l'enceinte peut alors rester muette même si l'écran fonctionne. Essaie le Bluetooth depuis ton téléphone : si elle reste muette aussi, la batterie doit être remplacée.",
   "speaker.faultGroupAudioTitle": "{{name}} perd sans cesse le son du groupe.",
-  "speaker.faultGroupAudioText": "La musique lui arrive de l'enceinte principale du groupe par ton réseau, et ce chemin ne cesse de se rompre. Cela arrive souvent quand les deux enceintes sont connectées à des points d'accès Wi-Fi différents (mesh ou répéteur) : connecte-les au même.",
+  "speaker.faultGroupAudioText": "La musique lui arrive de l'enceinte principale du groupe par ton réseau, et ce chemin ne cesse de se rompre. Cela arrive souvent quand le chemin entre les deux enceintes passe par un nœud mesh ou un répéteur, même si l'une d'elles est branchée par câble. Connecte les deux au même point d'accès, ou relie le nœud mesh ou le répéteur à ton routeur par câble.",
   "speaker.faultBootTitle": "Le logiciel Bose de {{name}} n'a pas fini de démarrer.",
   "speaker.faultBootText": "Le logiciel de l'enceinte est resté bloqué au démarrage, elle ne joue donc rien. Débranche-la pendant une minute, puis rebranche-la. Si elle ne joue toujours pas, laisse-la débranchée quelques heures, puis réessaie.",
   "speaker.faultBootTextPortable": "Le logiciel de l'enceinte est resté bloqué au démarrage, elle ne joue donc rien. Mets la Portable sur son chargeur, puis maintiens AUX enfoncé une dizaine de secondes jusqu'à ce qu'elle redémarre.",

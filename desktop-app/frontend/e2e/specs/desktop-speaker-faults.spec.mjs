@@ -128,12 +128,13 @@ test.describe('German', () => {
 });
 
 // The second fault (#2300): a speaker in a group that keeps losing the sound
-// its group's main speaker sends it, typically because the two hang on
-// different Wi-Fi access points. The group plays on, so a notice in the warn
-// colour, not an error. The garden roster speaker reports it here.
+// its group's main speaker sends it, typically because the path between the
+// two runs over a mesh node or repeater. The group plays on, so a notice in
+// the warn colour, not an error. The garden roster speaker reports it here.
 const GROUP_TITLE = `${GARDEN.friendlyName} keeps losing the group's sound.`;
 const GROUP_TEXT = 'The music reaches it from the group\'s main speaker over your network, and that path keeps breaking. '
-  + 'This often happens when the two speakers are connected to different Wi-Fi access points (mesh or repeater): put them on the same one.';
+  + 'This often happens when the path between the two speakers runs over a mesh node or repeater, also when one of them is on a cable. '
+  + 'Connect both to the same access point, or connect the mesh node or repeater to your router by cable.';
 const withCodes = (codes) => ({ banners: { speakerFault: true }, boxPatches: { garden: { speakerFaults: codes } } });
 
 test.describe('UI 2.0, a speaker that keeps losing the group\'s sound', () => {
@@ -211,6 +212,6 @@ test.describe('German, a speaker that keeps losing the group\'s sound', () => {
     const note = listCard(page, GARDEN.host).locator('.spl-attn');
     await expect(note).toContainText(`${GARDEN.friendlyName} verliert immer wieder den Ton der Gruppe.`);
     await expect(note).toContainText('über dein Netzwerk');
-    await expect(note).toContainText('Verbinde sie mit demselben.');
+    await expect(note).toContainText('Verbinde beide mit demselben Zugangspunkt');
   });
 });

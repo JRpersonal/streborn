@@ -2234,7 +2234,7 @@
   "speaker.faultBatteryTitle": "Controlla la batteria di {{name}}.",
   "speaker.faultBatteryText": "La batteria non risponde. Su un Portable di solito significa che la batteria è esaurita, e l'altoparlante può restare muto anche se il display funziona. Prova il Bluetooth dal tuo telefono: se resta muto anche così, la batteria va sostituita.",
   "speaker.faultGroupAudioTitle": "{{name}} continua a perdere il suono del gruppo.",
-  "speaker.faultGroupAudioText": "La musica gli arriva dall'altoparlante principale del gruppo attraverso la tua rete, e quel collegamento continua a interrompersi. Succede spesso quando i due altoparlanti sono collegati a punti di accesso Wi-Fi diversi (mesh o ripetitore): collegali allo stesso.",
+  "speaker.faultGroupAudioText": "La musica gli arriva dall'altoparlante principale del gruppo attraverso la tua rete, e quel collegamento continua a interrompersi. Succede spesso quando il percorso tra i due altoparlanti passa per un nodo mesh o un ripetitore, anche se uno dei due è collegato via cavo. Collega entrambi allo stesso punto di accesso, oppure collega il nodo mesh o il ripetitore al tuo router via cavo.",
   "speaker.faultBootTitle": "Il software Bose di {{name}} non ha finito di avviarsi.",
   "speaker.faultBootText": "Il software dell'altoparlante si è bloccato durante l'avvio, quindi non riproduce nulla. Scollegalo dalla corrente per un minuto, poi ricollegalo. Se ancora non suona, lascialo scollegato per qualche ora e riprova.",
   "speaker.faultBootTextPortable": "Il software dell'altoparlante si è bloccato durante l'avvio, quindi non riproduce nulla. Metti il Portable sul caricabatterie, poi tieni premuto AUX per circa dieci secondi finché non si riavvia.",

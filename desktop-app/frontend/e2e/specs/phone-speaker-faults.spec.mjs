@@ -58,7 +58,8 @@ for (const [label, ui2] of [['current layout', false], ['preview', true]]) {
       const T = await page.evaluate(() => ({ title: window.T.faultGroupAudioTitle, text: window.T.faultGroupAudioText }));
       expect(T.title).toBe('This speaker keeps losing the group\'s sound');
       expect(T.text).toBe('The music reaches it from the group\'s main speaker over your network, and that path keeps breaking. '
-        + 'This often happens when the two speakers are connected to different Wi-Fi access points (mesh or repeater): put them on the same one.');
+        + 'This often happens when the path between the two speakers runs over a mesh node or repeater, also when one of them is on a cable. '
+        + 'Connect both to the same access point, or connect the mesh node or repeater to your router by cable.');
       const card = page.locator('#faultCard');
       await expect(card).toBeVisible();
       await expect(card.locator('.label')).toHaveText(T.title);

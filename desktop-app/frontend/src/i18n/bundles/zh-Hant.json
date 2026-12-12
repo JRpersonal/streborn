@@ -2234,7 +2234,7 @@
   "speaker.faultBatteryTitle": "{{name}}：請檢查電池。",
   "speaker.faultBatteryText": "電池沒有回應。在 Portable 上，這通常表示電池已經老化，喇叭可能會在螢幕正常的情況下仍然沒有聲音。請用手機透過 Bluetooth 播放試試：如果還是沒有聲音，就需要更換電池。",
   "speaker.faultGroupAudioTitle": "{{name}} 一直失去群組的聲音。",
-  "speaker.faultGroupAudioText": "音樂是透過你的網路從群組的主喇叭傳到它這裡，而這條路徑一直中斷。當兩台喇叭連到不同的 Wi-Fi 存取點（Mesh 或中繼器）時，常會發生這種情況：請把它們連到同一個存取點。",
+  "speaker.faultGroupAudioText": "音樂是透過你的網路從群組的主喇叭傳到它這裡，而這條路徑一直中斷。當兩台喇叭之間的路徑經過 Mesh 節點或中繼器時，常會發生這種情況，其中一台接網路線時也一樣。請把兩台連到同一個存取點，或用網路線把 Mesh 節點或中繼器接到你的路由器。",
   "speaker.faultBootTitle": "{{name}} 的 Bose 軟體沒有完成啟動。",
   "speaker.faultBootText": "喇叭本身的軟體在啟動時卡住了，所以什麼都無法播放。把電源拔掉一分鐘，再插回去。如果還是無法播放，就讓它斷電幾個小時，然後再試一次。",
   "speaker.faultBootTextPortable": "喇叭本身的軟體在啟動時卡住了，所以什麼都無法播放。把 Portable 接上充電器，長按 AUX 約十秒直到它重新啟動。",

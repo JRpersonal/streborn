@@ -2234,7 +2234,7 @@
   "speaker.faultBatteryTitle": "Controleer de accu van {{name}}.",
   "speaker.faultBatteryText": "De accu reageert niet. Bij een Portable betekent dit meestal dat de accu versleten is, en de speaker kan dan stil blijven terwijl het display werkt. Probeer Bluetooth vanaf je telefoon: blijft hij ook dan stil, dan moet de accu worden vervangen.",
   "speaker.faultGroupAudioTitle": "{{name}} verliest steeds het geluid van de groep.",
-  "speaker.faultGroupAudioText": "De muziek komt via je netwerk van de hoofdspeaker van de groep, en die verbinding valt steeds weg. Dat gebeurt vaak als de twee speakers met verschillende wifi-toegangspunten verbonden zijn (mesh of repeater): verbind ze met hetzelfde.",
+  "speaker.faultGroupAudioText": "De muziek komt via je netwerk van de hoofdspeaker van de groep, en die verbinding valt steeds weg. Dat gebeurt vaak als de weg tussen de twee speakers via een mesh-knooppunt of repeater loopt, ook als een van beide met een kabel is aangesloten. Verbind beide met hetzelfde toegangspunt, of sluit het mesh-knooppunt of de repeater met een kabel aan op je router.",
   "speaker.faultBootTitle": "De Bose-software van {{name}} is niet volledig opgestart.",
   "speaker.faultBootText": "De eigen software van de speaker is tijdens het opstarten blijven hangen, daarom speelt hij niets af. Haal de stekker een minuut uit het stopcontact en steek hem er weer in. Speelt hij daarna nog steeds niet, laat hem dan een paar uur zonder stroom en probeer het opnieuw.",
   "speaker.faultBootTextPortable": "De eigen software van de speaker is tijdens het opstarten blijven hangen, daarom speelt hij niets af. Zet de Portable aan de lader en houd AUX ongeveer tien seconden ingedrukt tot hij opnieuw opstart.",

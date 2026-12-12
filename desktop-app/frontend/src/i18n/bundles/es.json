@@ -2234,7 +2234,7 @@
   "speaker.faultBatteryTitle": "Revisa la batería de {{name}}.",
   "speaker.faultBatteryText": "La batería no responde. En un Portable esto suele significar que la batería está gastada, y el altavoz puede quedarse en silencio aunque la pantalla funcione. Prueba con Bluetooth desde tu teléfono: si también sigue en silencio, hay que cambiar la batería.",
   "speaker.faultGroupAudioTitle": "{{name}} pierde una y otra vez el sonido del grupo.",
-  "speaker.faultGroupAudioText": "La música le llega del altavoz principal del grupo a través de tu red, y ese camino se corta una y otra vez. Suele pasar cuando los dos altavoces están conectados a puntos de acceso Wi-Fi distintos (mesh o repetidor): conéctalos al mismo.",
+  "speaker.faultGroupAudioText": "La música le llega del altavoz principal del grupo a través de tu red, y ese camino se corta una y otra vez. Suele pasar cuando el camino entre los dos altavoces pasa por un nodo mesh o un repetidor, también si uno de ellos está conectado por cable. Conecta los dos al mismo punto de acceso, o conecta el nodo mesh o el repetidor a tu router por cable.",
   "speaker.faultBootTitle": "El software de Bose de {{name}} no terminó de arrancar.",
   "speaker.faultBootText": "El software del propio altavoz se quedó atascado al arrancar, así que no reproduce nada. Desenchúfalo durante un minuto y vuelve a enchufarlo. Si sigue sin sonar, déjalo desenchufado unas horas y vuelve a intentarlo.",
   "speaker.faultBootTextPortable": "El software del propio altavoz se quedó atascado al arrancar, así que no reproduce nada. Pon la Portable en su cargador y mantén pulsado AUX unos diez segundos hasta que se reinicie.",
