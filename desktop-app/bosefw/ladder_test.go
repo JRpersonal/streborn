@@ -1,6 +1,7 @@
 package bosefw
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -183,8 +184,13 @@ func TestLadderDataInvariants(t *testing.T) {
 			if last && (s.Version != LatestShort || !s.NetworkOK) {
 				t.Errorf("%s: the last step is Bose's %s, which may go over the network", s.ID, LatestShort)
 			}
+			// NetworkOK is the one-click update's file, Bose's own; every
+			// step may still go over the network as a ladder step.
 			if s.NetworkOK && s.Source != SourceBose {
-				t.Errorf("%s: an archive step must never go over the network", s.ID)
+				t.Errorf("%s: only Bose's last file is the one-click update's", s.ID)
+			}
+			if s.NetworkVerified && !s.LiveVerified {
+				t.Errorf("%s: seen going in over the network is seen working", s.ID)
 			}
 			if s.Fallback {
 				t.Errorf("%s: a main step is not a fallback", s.ID)
@@ -253,17 +259,25 @@ func TestLadderDataInvariants(t *testing.T) {
 			t.Errorf("%s: fallback steps are marked as such and untested", s.ID)
 		}
 	}
-	// Live evidence so far: only 06.02.01, 07.00.37, 14.00.33 and 16.00.09, by
-	// stick, on a SoundTouch 20 Series I (15.00.20 stalled there). The network
-	// flash to 27.0.6 was seen from 27.0.3 only, so no ladder's last step is
-	// "tested" yet, and nothing of the SoundTouch 10 ladder is.
+	// Live evidence so far: 06.02.01, 07.00.37, 14.00.33 and 16.00.09, by
+	// stick, on a SoundTouch 20 Series I (15.00.20 stalled there), and the
+	// whole SoundTouch 10 ladder over the network (9.0.41 -> 14.0.33 ->
+	// 15.0.20 -> 27.0.6, 2026-12-12). The scm network flash to 27.0.6 was seen
+	// from 27.0.3 only, so that ladder's last step is not "tested" yet.
 	live := map[string]bool{
 		FamilySTScm + "-06.02.01": true, FamilySTScm + "-07.00.37": true,
 		FamilySTScm + "-14.00.33": true, FamilySTScm + "-16.00.09": true,
+		FamilyST10Sm2 + "-14.00.33": true, FamilyST10Sm2 + "-15.00.20": true, FamilyST10Sm2 + "-27.0.6": true,
+	}
+	net := map[string]bool{
+		FamilyST10Sm2 + "-14.00.33": true, FamilyST10Sm2 + "-15.00.20": true, FamilyST10Sm2 + "-27.0.6": true,
 	}
 	for _, s := range AllSteps() {
 		if s.LiveVerified != live[s.ID] {
 			t.Errorf("%s: LiveVerified %v without a field report", s.ID, s.LiveVerified)
+		}
+		if s.NetworkVerified != net[s.ID] {
+			t.Errorf("%s: NetworkVerified %v without a field report", s.ID, s.NetworkVerified)
 		}
 	}
 }
@@ -324,8 +338,10 @@ func TestPlanST10(t *testing.T) {
 				t.Errorf("family %q moduleType %q", p.Family, p.ModuleType)
 			}
 			for _, s := range p.Steps {
-				if s.Family != FamilyST10Sm2 || s.LiveVerified {
-					t.Errorf("%s: an ST10 step, not tested on a speaker yet", s.ID)
+				// The field report of 2026-12-12 took a rhino ST10 through
+				// every main step over the network.
+				if s.Family != FamilyST10Sm2 || !s.LiveVerified || !s.NetworkVerified {
+					t.Errorf("%s: an ST10 step, tested over the network on a speaker", s.ID)
 				}
 				// The app prepares the stick from the step ID alone.
 				if got, ok := StepByID(s.ID); !ok || got != s {
@@ -504,5 +520,39 @@ func TestPlanSm2(t *testing.T) {
 	// only below 15.
 	if FallbackFor(FamilyST300Sm2+"-15.00.20", "14.0.33") != nil || FallbackFor(FamilyBTSm2+"-15.00.20", "15.0.20") != nil {
 		t.Error("no swap for the 300, none from 15 on")
+	}
+}
+
+// The first field report with a bundle for the SoundTouch 10 (2026-12-12): a
+// rhino ST10 went 9.0.41 -> 14.0.33 -> 15.0.20 -> 27.0.6, all over the network.
+// The screens read the flags from the plan's JSON: "liveVerified" drops the
+// "not tested" badge, "networkVerified" the "over the network: not tested" one.
+// The ST10's 16.00.09 fallback and the other Bluetooth chassis stay untested.
+func TestST10LadderTestedInTheField(t *testing.T) {
+	p := Plan("SoundTouch 10", "sm2", "", "9.0.41.23338.1383271", nil)
+	if got := versions(p.Steps); got != "14.00.33 15.00.20 27.0.6" {
+		t.Fatalf("steps %q", got)
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(raw), `"liveVerified":true`); n != 3 {
+		t.Errorf("%d steps marked tested in the plan's JSON, want 3: %s", n, raw)
+	}
+	if n := strings.Count(string(raw), `"networkVerified":true`); n != 3 {
+		t.Errorf("%d steps marked tested over the network, want 3", n)
+	}
+	for _, fb := range p.Fallbacks[FamilyST10Sm2+"-15.00.20"] {
+		if fb.LiveVerified || fb.NetworkVerified {
+			t.Errorf("%s: the fallback was not part of the field run", fb.ID)
+		}
+	}
+	// The SoundTouch 20 with Bluetooth shares the 14.00.33 file, but not this
+	// report: its own ladder stays untested.
+	for _, s := range Plan("SoundTouch 20", "sm2", "", "9.0.41", nil).Steps {
+		if s.LiveVerified || s.NetworkVerified {
+			t.Errorf("%s: no field report for the SoundTouch 20 with Bluetooth", s.ID)
+		}
 	}
 }

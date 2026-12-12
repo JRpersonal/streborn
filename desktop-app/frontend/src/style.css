@@ -3274,6 +3274,12 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
 .setup-hero { background: var(--brand-bg, #1f2c3a); border: 1px solid var(--brand, #58a); border-radius: 8px; padding: 16px; }
 .setup-hero h3 { margin: 0 0 6px 0; font-size: 16px; color: var(--c-text); font-weight: 600; }
 .setup-hero-body { color: var(--c-muted); font-size: 13px; margin: 0 0 12px 0; }
+/* The card's firmware gate (installfwgate.js): the reason and the firmware
+   update in place of the install form, a note under the button. */
+.setup-hero-fw { margin: 0 0 12px 0; }
+.setup-hero-fw .fw-update-banner { margin-top: 10px; }
+.setup-hero-fwnote { margin-top: 8px; color: var(--c-muted); }
+.setup-hero-fwnote:empty { display: none; }
 .setup-stick-details { margin-bottom: 10px; }
 .setup-stick-details > summary { cursor: pointer; padding: 10px 12px; background: var(--c-surface); border-radius: 6px; color: var(--c-text-2); font-size: 13px; }
 .setup-stick-details > summary:hover { background: var(--c-surface-2); }

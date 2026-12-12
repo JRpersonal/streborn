@@ -338,6 +338,13 @@ export function FlashFirmwareStep(host, stepId) {
 export function StickInstallFirmwareGate(host) {
   return callOptionalBinding('StickInstallFirmwareGate', [host || '']);
 }
+// InstallFirmwareGate is the network-install card's question before Install
+// STR: the same answer, blocked when the speaker needs the firmware update
+// first (an open SSH port lets the install through, as its preflight does).
+// Optional binding, per the note above.
+export function InstallFirmwareGate(host) {
+  return callOptionalBinding('InstallFirmwareGate', [host || '']);
+}
 export function AllowThroughFirewall(includePublic) {
   return callOptionalBinding('AllowThroughFirewall', [!!includePublic]);
 }

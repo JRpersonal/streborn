@@ -15,8 +15,16 @@
 // first (screen A says so before the steps), then each step over the network
 // through the speaker's own update page (screen N, FlashFirmwareStep), and
 // only when that page does not answer or refuses the file, the USB stick for
-// that step (screens B and C). The network steps are not tried on a real
-// speaker yet, and screens A and N say so.
+// that step (screens B and C). The network route is marked untested on
+// screens A and N except for the steps a field report saw going in over the
+// network (networkVerified): the whole SoundTouch 10 ladder, 2026-12-12.
+//
+// How long it takes (same report): about 25 minutes for three steps, each one
+// downloading its file, sending it to the speaker's update page at about 300
+// kB/s and waiting for a restart of about 40 s. Screens A and N give the
+// estimate from the file sizes before the start (ladderNetMinutes,
+// netStepMinutes), and screen N counts the bytes sent and the time since the
+// start while a step runs.
 //
 // Screens, as in the design:
 //   A  the plan: "Your speaker needs an update in N steps", the warning, Start
@@ -377,6 +385,80 @@ export function ladderMinutes(plan) {
   return { min: n * 10, max: n * 20 };
 }
 
+// The network route's pace, as measured in the field (2026-12-12, an ST10
+// from 9.0.41 to 27.0.6 in three steps, about 24 minutes): the speaker's
+// update page takes the file at about 300 kB/s; 250 kB/s is the slow end the
+// estimate allows for. Around the upload each step downloads and checks its
+// file and waits for the speaker's restart (about 40 s there): 2 to 4 minutes.
+export const NET_UPLOAD_FAST_BPS = 300_000;
+export const NET_UPLOAD_SLOW_BPS = 250_000;
+const NET_STEP_EXTRA_MIN = { min: 2, max: 4 };
+// A step whose size the plan does not give is counted as large as the
+// largest file of the ladders (Bose's 27.0.6 for the scm family, 106 MB).
+const NET_STEP_DEFAULT_BYTES = 106_000_000;
+
+function netStepRaw(step) {
+  const size = step && Number(step.innerSize) > 0 ? Number(step.innerSize) : NET_STEP_DEFAULT_BYTES;
+  return {
+    min: size / NET_UPLOAD_FAST_BPS / 60 + NET_STEP_EXTRA_MIN.min,
+    max: size / NET_UPLOAD_SLOW_BPS / 60 + NET_STEP_EXTRA_MIN.max,
+  };
+}
+
+// netStepMinutes is one network step's range in whole minutes: an 80 MB step
+// takes 6 to 10, a 96 MB one 7 to 11.
+export function netStepMinutes(step) {
+  const r = netStepRaw(step);
+  return { min: Math.max(1, Math.floor(r.min)), max: Math.ceil(r.max) };
+}
+
+// ladderNetMinutes is the whole ladder over the network, rounded out to five
+// minutes so it promises no precision it does not have: the ST10's three steps
+// (80, 92 and 96 MB) come to 20 to 30 minutes.
+export function ladderNetMinutes(steps) {
+  const list = Array.isArray(steps) ? steps : [];
+  if (!list.length) return { min: 0, max: 0 };
+  let lo = 0;
+  let hi = 0;
+  for (const s of list) {
+    const r = netStepRaw(s);
+    lo += r.min;
+    hi += r.max;
+  }
+  return { min: Math.max(5, Math.floor(lo / 5) * 5), max: Math.ceil(hi / 5) * 5 };
+}
+
+// netTested: every one of the steps was seen going in over the network on a
+// real speaker.
+export function netTested(steps) {
+  const list = Array.isArray(steps) ? steps : [];
+  return list.length > 0 && list.every(s => s && s.networkVerified);
+}
+
+// uploadMinutesLeft is the time still to go for the upload, in whole minutes,
+// from the pace so far. Until that pace means anything (the first 20 seconds
+// or the first megabyte) it assumes the slow end, 250 kB/s. null without a
+// size.
+export function uploadMinutesLeft(done, total, elapsedMs) {
+  const d = Number(done) || 0;
+  const n = Number(total) || 0;
+  if (n <= 0) return null;
+  const left = Math.max(0, n - d);
+  const secs = (Number(elapsedMs) || 0) / 1000;
+  let bps = NET_UPLOAD_SLOW_BPS;
+  if (secs >= 20 && d >= 1_000_000) bps = d / secs;
+  return Math.max(1, Math.ceil(left / bps / 60));
+}
+
+// formatElapsed: "0:42", "7:05", "1:02:10".
+export function formatElapsed(ms) {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
 // stickVerdict mirrors sticksetup.FirmwareStickProblem for the screen: the
 // backend checks again before it writes anything. An Update.stu already on the
 // stick is replaced by the write, and STR's own install files come off the
@@ -404,10 +486,18 @@ export function formatBytes(n) {
 }
 
 // ladderProgressText turns one "fwladder:progress" event into the line under
-// the Prepare button.
-export function ladderProgressText(p) {
+// the Prepare button. opts.uploadMs is how long the upload has been running:
+// with it and the event's byte counts, the upload line says how much is sent
+// and about how many minutes are left.
+export function ladderProgressText(p, opts) {
   const e = p || {};
   const pct = typeof e.pct === 'number' && e.pct >= 0 ? `${e.pct} %` : '';
+  if (e.phase === 'upload' && opts && typeof opts.uploadMs === 'number' && Number(e.total) > 0 && Number(e.done) > 0) {
+    const left = uploadMinutesLeft(e.done, e.total, opts.uploadMs);
+    return t('fwLadder.pUploadLeft', {
+      pct: pct || '0 %', done: formatBytes(Math.min(e.done, e.total)), total: formatBytes(e.total), min: left,
+    });
+  }
   switch (e.phase) {
     case 'verify': return t('fwLadder.pVerify');
     case 'download': return t('fwLadder.pDownload', { pct }).trim();
@@ -565,15 +655,32 @@ function stepLabel(step) {
 }
 
 // netBadge marks the network route as untried on real hardware, in the same
-// badge style as a step's own "not tested" mark.
-function netBadge() {
+// badge style as a step's own "not tested" mark, or as tried when a field
+// report saw the step(s) go in over the network.
+function netBadge(tested) {
+  if (tested) {
+    return `<span class="fw-ladder-badge fw-ladder-tested" data-ladder-note="net-tested">${esc(t('fwLadder.netTested'))}</span>`;
+  }
   return `<span class="fw-ladder-badge fw-ladder-untested" data-ladder-note="net-untested">${esc(t('fwLadder.netUntested'))}</span>`;
+}
+
+// keepPoweredHtml is said before every network start: the speaker restarts on
+// its own, and power or Wi-Fi lost mid-step is the one way to break it.
+function keepPoweredHtml() {
+  return `<div class="fw-ladder-warn" data-ladder-note="keep-powered">${esc(t('fwLadder.keepPowered'))}</div>`;
 }
 
 function screenA(plan, st, net) {
   const steps = plan.steps || [];
   const n = steps.length;
   const mins = ladderMinutes(plan);
+  const netMins = ladderNetMinutes(steps);
+  // Over the network the estimate comes from the file sizes; by stick it is
+  // the old honest range, plus the stick's own minutes.
+  const time = net
+    ? `<div class="small" data-ladder-note="net-time">${esc(t('fwLadder.netTime', { min: netMins.min, max: netMins.max }))}</div>`
+      + keepPoweredHtml()
+    : `<div class="muted small">${esc(t('fwLadder.time', { min: mins.min, max: mins.max }))}</div>`;
   const list = steps.map(s => `<li><b>${esc(stepLabel(s))}</b> ${badge(s)}</li>`).join('');
   const now = plan.versionFrom === 'manual' ? 'fwLadder.nowManual' : 'fwLadder.now';
   return `<b>${esc(t('fwLadder.title', { n }))}</b>`
@@ -582,8 +689,8 @@ function screenA(plan, st, net) {
     + boseAppHtml()
     + `<div class="fw-guide-route" data-fwroute="steps"><b>${esc(t('fwLadder.r2Title'))}</b></div>`
     + `<ol class="fw-ladder-steps">${list}</ol>`
-    + (net ? `<div class="small" data-ladder-note="net">${esc(t('fwLadder.netNote'))} ${netBadge()}</div>` : '')
-    + `<div class="muted small">${esc(t('fwLadder.time', { min: mins.min, max: mins.max }))}</div>`
+    + (net ? `<div class="small" data-ladder-note="net">${esc(t('fwLadder.netNote'))} ${netBadge(netTested(steps))}</div>` : '')
+    + time
     + (plan.oldStart ? `<div class="fw-ladder-note">${esc(t('fwLadder.oldStart'))}</div>` : '')
     // Said before the start, so the owner has the adapter at hand for step 1.
     + (isMicroUsbOnly(plan.model) ? `<div class="fw-ladder-note" data-ladder-note="micro-usb">${esc(t('fwLadder.w4St10'))}</div>` : '')
@@ -633,6 +740,20 @@ function stickStatusHtml(st, step) {
   return out;
 }
 
+// uploadOpts is what the upload line needs from the session: how long the
+// upload has run (the first upload event set uploadStartedAt).
+function uploadOpts(st, now) {
+  if (!st || !st.uploadStartedAt) return undefined;
+  return { uploadMs: (now || Date.now()) - st.uploadStartedAt };
+}
+
+// elapsedText is the line under a running network step: the time since its
+// start.
+export function elapsedText(st, now) {
+  if (!st || !st.netStartedAt) return '';
+  return t('fwLadder.elapsed', { time: formatElapsed((now || Date.now()) - st.netStartedAt) });
+}
+
 // screenN sends one step over the network: ST Reborn downloads and checks the
 // step's file, and the speaker's own update page takes it (FlashFirmwareStep).
 // The USB stick for the same step stays folded below, the last way.
@@ -640,7 +761,7 @@ function screenN(plan, st, step, ident) {
   const model = plan.model || (ident && ident.model) || '';
   const busy = !!st.netBusy;
   let status = '';
-  if (busy) status = esc(ladderProgressText(st.progress));
+  if (busy) status = esc(ladderProgressText(st.progress, uploadOpts(st)));
   else if (st.netError) status = `<span class="setup-err">${esc(st.netError)}</span>`;
   let same = '';
   if (st.netSame) {
@@ -650,17 +771,22 @@ function screenN(plan, st, step, ident) {
     same = `<div class="small setup-err" data-ladder-note="net-same">${esc(t('fwLadder.netSame', { version: st.netSame }))}</div>`;
   }
   const again = st.netSame || st.netWait;
+  const mins = netStepMinutes(step);
   return justDoneHtml(st) + stepHeader(plan, st, step)
-    + `<div><b>${esc(t('fwLadder.netTitle'))}</b> ${netBadge()}</div>`
+    + `<div><b>${esc(t('fwLadder.netTitle'))}</b> ${netBadge(!!step.networkVerified)}</div>`
     + `<div class="muted small">${esc(t(step.source === 'archive' ? 'fwLadder.netIntro' : 'fwLadder.netIntroBose'))}</div>`
+    + `<div class="small" data-ladder-note="net-step-time">${esc(t('fwLadder.netStepTime', {
+      min: mins.min, max: mins.max, size: formatBytes(step.innerSize || NET_STEP_DEFAULT_BYTES),
+    }))}</div>`
     + (isBatteryModel(model) ? `<div class="small"><b>${esc(t('fwGuide.autoConfirmBattery'))}</b></div>` : '')
     + '<div class="fw-guide-dl">'
     + `<button type="button" class="btn btn-mini btn-primary" data-ladder="net-go"${busy ? ' disabled' : ''}>${esc(t(st.netError ? 'fwLadder.netRetry' : 'fwLadder.netGo'))}</button>`
     + (again && !busy ? ` <button type="button" class="btn btn-mini" data-ladder="net-recheck">${esc(t('fwLadder.recheck'))}</button>` : '')
     + '</div>'
     + `<div class="fw-ladder-status small" aria-live="polite">${status}</div>`
+    + (busy && st.netStartedAt ? `<div class="muted small fw-ladder-elapsed" data-ladder-note="elapsed">${esc(elapsedText(st))}</div>` : '')
     + same
-    + `<div class="fw-ladder-warn">${esc(t('fwLadder.netWarn'))}</div>`
+    + keepPoweredHtml()
     + `<details class="fw-ladder-stickfold"${st.netSame ? ' open' : ''}>`
     + `<summary><b>${esc(t('fwGuide.r3Sum'))}</b></summary>`
     + `<div class="muted small">${esc(t('fwLadder.stickFoldBody'))}</div>`
@@ -1312,7 +1438,9 @@ class LadderController {
     if (!step || this.st.netBusy || !this.net) return;
     const model = (plan && plan.model) || this.id.model;
     if (this.deps.confirm) {
-      const body = `<p>${esc(t('fwLadder.netConfirmBody', { version: step.version }))}</p>`
+      const mins = netStepMinutes(step);
+      const body = `<p>${esc(t(step.networkVerified ? 'fwLadder.netConfirmBodyTested' : 'fwLadder.netConfirmBody', { version: step.version }))}</p>`
+        + `<p>${esc(t('fwLadder.netStepTime', { min: mins.min, max: mins.max, size: formatBytes(step.innerSize || NET_STEP_DEFAULT_BYTES) }))}</p>`
         + (isBatteryModel(model) ? `<p><b>${esc(t('fwGuide.autoConfirmBattery'))}</b></p>` : '');
       let ok = false;
       try {
@@ -1321,14 +1449,19 @@ class LadderController {
       } catch { ok = false; }
       if (!ok) return;
     }
-    Object.assign(this.st, { netBusy: true, progress: { phase: 'start' }, ...NET_CLEAR, justDone: '' });
+    Object.assign(this.st, {
+      netBusy: true, progress: { phase: 'start' }, ...NET_CLEAR, justDone: '', netStartedAt: Date.now(), uploadStartedAt: 0,
+    });
     this.render();
     const off = this.L.onProgress ? this.L.onProgress((p) => {
       if (!p || p.stepId !== step.id || !this.st.netBusy || p.phase === 'done') return;
+      if (p.phase === 'upload' && !this.st.uploadStartedAt) this.st.uploadStartedAt = Date.now();
       this.st.progress = p;
-      const line = this.el.querySelector('.fw-ladder-status');
-      if (line) line.textContent = ladderProgressText(p);
+      this.paintNetStatus();
     }) : null;
+    // The time since the start goes on while nothing reports: the download
+    // from the archive, and the minute or so the speaker spends restarting.
+    const tick = setInterval(() => this.paintNetStatus(), 1000);
     let res = null;
     let err = null;
     try {
@@ -1337,6 +1470,7 @@ class LadderController {
       err = e || 'error';
     } finally {
       if (typeof off === 'function') off();
+      clearInterval(tick);
     }
     this.st.netBusy = false;
     if (err) {
@@ -1354,6 +1488,18 @@ class LadderController {
       return;
     }
     await this.netRecheck((res && res.after) || '');
+  }
+
+  // paintNetStatus updates the running step's two lines in place: what it
+  // does (with the bytes sent and the minutes left during the upload) and the
+  // time since the start. In place, so the confirm button or a link under the
+  // pointer is not redrawn every second.
+  paintNetStatus() {
+    if (!this.st.netBusy || this.el.isConnected === false) return;
+    const line = this.el.querySelector('.fw-ladder-status');
+    if (line) line.textContent = ladderProgressText(this.st.progress, uploadOpts(this.st));
+    const el = this.el.querySelector('.fw-ladder-elapsed');
+    if (el) el.textContent = elapsedText(this.st);
   }
 
   // netRecheck reads the version after a network step, the same way as the

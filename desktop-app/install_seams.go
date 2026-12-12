@@ -90,6 +90,10 @@ type installSeams struct {
 	// firmware gate (install_fwgate.go).
 	now          func() time.Time
 	readFirmware func(host string) (FirmwareInfo, error)
+	// sshOpen says whether the speaker's SSH port answers now: the install
+	// card's gate lets an old firmware through when it does, as the install's
+	// preflight does (install_fwgate.go).
+	sshOpen func(host string) bool
 }
 
 // newInstallSeams wires the install to the real speaker.
@@ -118,6 +122,7 @@ func newInstallSeams(a *App) *installSeams {
 
 		now:          time.Now,
 		readFirmware: a.GetBoxFirmware,
+		sshOpen:      func(host string) bool { return tcpReachable(host, 22, 3*time.Second) },
 	}
 }
 

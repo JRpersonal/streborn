@@ -186,6 +186,8 @@ export function GetZoneState(arg1:string,arg2:number):Promise<Record<string, any
 
 export function IdentifyBox(arg1:string,arg2:number):Promise<Record<string, any>>;
 
+export function InstallFirmwareGate(arg1:string):Promise<main.StickFirmwareGate>;
+
 export function InstallHolds(arg1:Array<string>):Promise<Array<main.InstallHold>>;
 
 export function InstallSTROnBox(arg1:string,arg2:string):Promise<main.InstallResult>;

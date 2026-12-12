@@ -362,6 +362,10 @@ export function IdentifyBox(arg1, arg2) {
   return window['go']['main']['App']['IdentifyBox'](arg1, arg2);
 }
 
+export function InstallFirmwareGate(arg1) {
+  return window['go']['main']['App']['InstallFirmwareGate'](arg1);
+}
+
 export function InstallHolds(arg1) {
   return window['go']['main']['App']['InstallHolds'](arg1);
 }

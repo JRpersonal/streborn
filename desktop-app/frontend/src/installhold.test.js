@@ -123,7 +123,9 @@ describe('the network install card of a held speaker', () => {
     const sync = srcOf('syncHeroInstallHold');
     expect(sync).toContain('heldInstallNote(hold)');
     expect(sync).toContain('note.hidden = !hold');
-    expect(sync).toContain('btn.disabled = networkInstallRunning || installWaitPanelLive || !!hold');
+    // heroGateBusy: a press waiting for the firmware gate's answer
+    // (installfwgate.js) holds the button too.
+    expect(sync).toContain('btn.disabled = networkInstallRunning || installWaitPanelLive || heroGateBusy || !!hold');
   });
 
   it('is not re-enabled under the hold when an install run ends', () => {

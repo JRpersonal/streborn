@@ -9,8 +9,12 @@ import { state } from '../../state.js';
 import { $, escapeHtml, escapeAttr } from '../../utils.js';
 import { t, getLocale } from '../../i18n/index.js';
 import { langOptionsHtml } from '../settings.js';
-import { ListWiFiProfiles, TryWiFiPassword, CurrentWiFi, SuggestBoxLanguage } from '../../api.js';
+import { ListWiFiProfiles, TryWiFiPassword, CurrentWiFi, SuggestBoxLanguage, InstallFirmwareGate } from '../../api.js';
 import { heldInstallNote } from '../../installhold.js';
+import { stickFirmwareGate } from '../../stickfwgate.js';
+import { watchFwGuideFlash } from '../../fwguide.js';
+import { heroGateFresh, heroInstallRoute, heroFwGateHtml, heroFwStillText } from '../../installfwgate.js';
+import { wireOutdatedFirmwareLinks } from './installhelp.js';
 import { deps } from './deps.js';
 import { isMacOS, currentHeroHold } from './shared.js';
 import { askAboutStereoPair } from './stereopair.js';
@@ -71,7 +75,7 @@ export function syncHeroInstallHold() {
     note.hidden = !hold;
   }
   const btn = $('setupHeroInstall');
-  if (btn) btn.disabled = networkInstallRunning || installWaitPanelLive || !!hold;
+  if (btn) btn.disabled = networkInstallRunning || installWaitPanelLive || heroGateBusy || !!hold;
 }
 
 // networkInstallRunning guards against a second network install being started
@@ -128,6 +132,10 @@ export function renderPrimaryAction() {
         // Up front, not after the click: while an update from this app is still
         // finishing on the speaker, the install is refused anyway.
         `<div class="setup-warn setup-hero-hold" id="setupHeroHold" role="status" hidden></div>` +
+        // Filled when the speaker's firmware is too old for STR (installfwgate.js):
+        // the reason and the firmware update, in place of the form below.
+        `<div class="setup-hero-fw" id="setupHeroFw" hidden></div>` +
+        `<div class="setup-hero-form" id="setupHeroForm">` +
         `<p class="setup-hero-body">${escapeHtml(t('setup.cardPitch', { model }))}</p>` +
         `<div class="setup-hero-field">` +
           `<label class="setup-hero-wifi-label" for="netBoxName">${escapeHtml(t('setup.cardNameLabel'))}</label>` +
@@ -156,11 +164,16 @@ export function renderPrimaryAction() {
             `<button type="button" class="btn btn-icon-sm" id="netWlanShowPass" title="${escapeAttr(t('settingsView.wlanShowPass'))}">&#128065;</button>` +
           `</div>` +
         `</div>` +
+        `</div>` +
         `<button class="btn btn-primary" id="setupHeroInstall"${networkInstallRunning ? ' disabled' : ''}>${escapeHtml(t('setup.netInstallBtn'))}</button>` +
+        `<div class="small setup-hero-fwnote" id="setupHeroFwNote" role="status" aria-live="polite"></div>` +
       `</div>`;
     const btn = $('setupHeroInstall');
-    if (btn) btn.onclick = () => startNetworkInstall(b);
+    if (btn) btn.onclick = () => onHeroInstall(b);
     syncHeroInstallHold();
+    // Asked once when the card is drawn, so a speaker whose firmware is too
+    // old shows the firmware update before anyone presses Install.
+    checkHeroGate(b);
     const showPass = $('netWlanShowPass');
     if (showPass) showPass.onclick = () => {
       const inp = $('netWlanPass');
@@ -262,6 +275,131 @@ async function onCardWifiSelect() {
     if (pw && passEl) passEl.value = pw;
   } catch {}
 }
+
+// ---- the card's firmware gate (installfwgate.js) ----
+
+// heroGate is the last gate answer, { host, at, gate }; gate is null when the
+// speaker may take the install. heroGateBusy holds the button while a press
+// waits for a fresh answer.
+let heroGate = null;
+let heroGateBusy = false;
+
+async function readHeroGate(host) {
+  const gate = await stickFirmwareGate(InstallFirmwareGate, host);
+  heroGate = { host, at: Date.now(), gate };
+  return gate;
+}
+
+// heroFor is the card while it still shows the stock speaker at host.
+function heroFor(host) {
+  const area = $('setupPrimaryAction');
+  const hero = area && area.querySelector('.setup-hero[data-kind="stock"]');
+  return hero && hero.getAttribute('data-host') === host ? hero : null;
+}
+
+async function checkHeroGate(b) {
+  let gate = null;
+  try { gate = await readHeroGate(b.host); } catch { gate = null; }
+  if (gate && heroFor(b.host)) showHeroFwGate(b, gate);
+}
+
+// showHeroFwGate puts the reason and the firmware update in place of the
+// install form, once: a guide already on the card stays where the owner is in
+// it (a ladder halfway through must not start over).
+function showHeroFwGate(b, gate) {
+  const hero = heroFor(b.host);
+  if (!hero || hero.dataset.fwGate === 'too-old') return;
+  hero.dataset.fwGate = 'too-old';
+  const fw = $('setupHeroFw');
+  if (fw) {
+    fw.innerHTML = heroFwGateHtml(gate, b);
+    fw.hidden = false;
+  }
+  const form = $('setupHeroForm');
+  if (form) form.hidden = true;
+  const btn = $('setupHeroInstall');
+  if (btn) {
+    btn.textContent = t('setup.heroFwRecheckBtn');
+    btn.classList.remove('btn-primary');
+  }
+  const note = $('setupHeroFwNote');
+  if (note) note.textContent = '';
+  wireOutdatedFirmwareLinks();
+}
+
+// clearHeroFwGate brings the install form back once the firmware is new
+// enough. The owner checks the name and Wi-Fi, then presses Install.
+function clearHeroFwGate(b) {
+  const hero = heroFor(b.host);
+  if (!hero) return;
+  delete hero.dataset.fwGate;
+  const fw = $('setupHeroFw');
+  if (fw) {
+    fw.innerHTML = '';
+    fw.hidden = true;
+  }
+  const form = $('setupHeroForm');
+  if (form) form.hidden = false;
+  const btn = $('setupHeroInstall');
+  if (btn) {
+    btn.textContent = t('setup.netInstallBtn');
+    btn.classList.add('btn-primary');
+  }
+  const note = $('setupHeroFwNote');
+  if (note) note.textContent = t('setup.heroFwNowOk');
+}
+
+// onHeroInstall is the card's button: the install when the firmware allows
+// it, otherwise the firmware update. The answer from drawing the card stands
+// for a press right after; a card that shows the firmware update always asks
+// again, since that press means "I have updated it".
+async function onHeroInstall(b) {
+  if (!b || networkInstallRunning || heroGateBusy) return;
+  const hero = heroFor(b.host);
+  const shown = !!(hero && hero.dataset.fwGate === 'too-old');
+  let gate;
+  if (!shown && heroGateFresh(heroGate, b.host, Date.now())) {
+    gate = heroGate.gate;
+  } else {
+    heroGateBusy = true;
+    syncHeroInstallHold();
+    try { gate = await readHeroGate(b.host); } catch { gate = null; } finally {
+      heroGateBusy = false;
+      syncHeroInstallHold();
+    }
+  }
+  const route = heroInstallRoute(gate, shown);
+  if (route === 'guide') {
+    if (shown) {
+      const note = $('setupHeroFwNote');
+      if (note) note.textContent = heroFwStillText(gate);
+    } else {
+      showHeroFwGate(b, gate);
+    }
+    const fw = $('setupHeroFw');
+    try { if (fw && fw.scrollIntoView) fw.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* older webview */ }
+    return;
+  }
+  if (route === 'reveal') {
+    clearHeroFwGate(b);
+    return;
+  }
+  const note = $('setupHeroFwNote');
+  if (note) note.textContent = '';
+  startNetworkInstall(b);
+}
+
+// The one-click update in the card's guide (also the ladder's last step)
+// ends with the speaker on Bose's last firmware: the card asks again, and the
+// install form comes back without another press.
+watchFwGuideFlash((host, st) => {
+  if (!st || st.phase !== 'done') return;
+  const hero = heroFor(host);
+  if (!hero || hero.dataset.fwGate !== 'too-old') return;
+  readHeroGate(host).then((gate) => {
+    if (!gate) clearHeroFwGate({ host });
+  }).catch(() => {});
+});
 
 // startNetworkInstall installs STR over the network on an already-reachable box:
 // it pins the target and hands the known box straight to waitForBoxAfterSetup,

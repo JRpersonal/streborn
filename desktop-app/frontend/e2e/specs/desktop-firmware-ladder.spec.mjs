@@ -21,6 +21,8 @@
 //      8b: an update page that does not answer sends the step to the stick,
 //      with the reason, and back again. 8c: a speaker back on its old version
 //      gets "check again" and the stick unfolded, never smaller steps.
+//   9. The SoundTouch 10 ladder, tested in the field: no "untested" marks, the
+//      time it takes before the start, the bytes and the time while it runs.
 // The stick tests reach screen B through the folded "USB stick" under the
 // network screen. The screen walk also checks the Portable's own screen C
 // (power button, no unplugging).
@@ -246,6 +248,61 @@ test.describe('each step over the network first', () => {
     await expect(lad).toContainText(en('fwLadder.stepTitle', { k: 1, n: 4, version: '07.00.37' }));
     await expect(lad).toContainText(en('fwLadder.netTitle'));
     await mock.expectCalled('PrepareFirmwareStick', { times: 0 });
+  });
+});
+
+// The SoundTouch 10 ladder as a field report ran it (2026-12-12: 9.0.41 ->
+// 14.0.33 -> 15.0.20 -> 27.0.6 over the network, about 24 minutes): the steps
+// and the network route are marked tested, the screens say how long it takes,
+// and a running step counts the bytes sent and the time since its start.
+const ST10_STEP = (v, size, source = 'archive') => ({
+  id: `st10-sm2-${v}`, version: v, family: 'st10-sm2', source, fileName: `${v}.zip`, innerSize: size,
+  url: source === 'bose' ? 'https://downloads.bose.com/x.rhino.sm2.stu' : `${ARCHIVE}${v}.zip`,
+  liveVerified: true, networkVerified: true, networkOk: source === 'bose', fallback: false,
+});
+const ST10_PLAN = {
+  status: 'ladder', family: 'st10-sm2', model: 'SoundTouch 10', moduleType: 'sm2', current: '9.0.41', deviceId: 'device-id-here',
+  versionFrom: 'lan', oldStart: false, fallbacks: {},
+  steps: [ST10_STEP('14.00.33', 79_892_339), ST10_STEP('15.00.20', 91_956_244), ST10_STEP('27.0.6', 95_906_856, 'bose')],
+};
+
+test.describe('the SoundTouch 10 ladder, tested in the field', () => {
+  test.use({
+    ui2: false,
+    scenario: scenario({
+      FlashFirmwareStep: { value: { before: '9.0.41', after: '14.0.33', via: 'page' }, delayMs: 6000 },
+      RecheckFirmware: { value: { found: true, version: '14.0.33', via: 'lan', model: 'SoundTouch 10', moduleType: 'sm2', deviceId: 'device-id-here' } },
+      GetFirmwareLadderManual: { value: { ...ST10_PLAN, current: '14.0.33', steps: ST10_PLAN.steps.slice(1) } },
+    }, ST10_PLAN),
+  });
+
+  test('9. says how long it takes, and counts the upload and the time while a step runs', async ({ app, mock }) => {
+    const { page } = app;
+    const lad = await openLadder(page);
+    // Screen A: tested, the estimate from the file sizes, keep it powered.
+    await expect(lad.locator('[data-ladder-note="net-tested"]')).toHaveText(en('fwLadder.netTested'));
+    await expect(lad.locator('[data-ladder-note="net-untested"]')).toHaveCount(0);
+    await expect(lad.locator('.fw-ladder-untested')).toHaveCount(0);
+    await expect(lad.locator('[data-ladder-note="net-time"]')).toHaveText(en('fwLadder.netTime', { min: 20, max: 30 }));
+    await expect(lad.locator('[data-ladder-note="keep-powered"]')).toHaveText(en('fwLadder.keepPowered'));
+    await shot(lad, 'st10-A-plan');
+    await startNet(lad);
+    // Screen N: the step's own estimate with its size.
+    await expect(lad.locator('[data-ladder-note="net-step-time"]')).toHaveText(en('fwLadder.netStepTime', { min: 6, max: 10, size: '80 MB' }));
+    await expect(lad.locator('[data-ladder-note="net-tested"]')).toBeVisible();
+    await shot(lad, 'st10-N-step');
+    await lad.locator('[data-ladder="net-go"]').click();
+    await expect(page.locator('#warnModal')).toContainText(en('fwLadder.netConfirmBodyTested', { version: '14.00.33' }));
+    await page.locator('#warnConfirm').click();
+    await mock.expectCalled('FlashFirmwareStep', { times: 1 });
+    await expect(lad.locator('[data-ladder-note="elapsed"]')).toBeVisible();
+    await expect(lad.locator('[data-ladder-note="elapsed"]')).toContainText(/\d:\d\d/);
+    await mock.emit('fwladder:progress', { stepId: 'st10-sm2-14.00.33', phase: 'upload', pct: 40, done: 32_000_000, total: 79_892_339 });
+    // The pace is not known yet in the first seconds: the slow end, 250 kB/s.
+    await expect(lad.locator('.fw-ladder-status')).toHaveText(en('fwLadder.pUploadLeft', { pct: '40 %', done: '32 MB', total: '80 MB', min: 4 }));
+    await shot(lad, 'st10-N-running');
+    await expect(lad).toContainText(en('fwLadder.reachedNet', { version: '14.0.33' }), { timeout: 15_000 });
+    await expect(lad.locator('[data-ladder-note="elapsed"]')).toHaveCount(0);
   });
 });
 
