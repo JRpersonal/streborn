@@ -88,7 +88,6 @@ export {
   NewerCopyNextToThisOne,
   ConsumeStableNameNotice,
   ExportBackup,
-  ImportBackup,
   ResolveStationLogo,
   BoxSettings,
   SetBoxName,
@@ -559,6 +558,17 @@ export function RestoreSTRCloud(targets) {
 // The rejection is also the right behaviour at runtime. An app whose bindings
 // predate these methods simply shows no surround section, which is the same
 // thing every speaker without surrounds shows.
+// OpenBackup reads a backup file the user picks and describes it for the
+// restore dialog; RestoreBackup writes what the user chose there (a JSON list
+// of {index, host, presets, settings, name}). Optional bindings: both are new.
+export function OpenBackup() {
+  return callOptionalBinding('OpenBackup', []);
+}
+
+export function RestoreBackup(rowsJSON) {
+  return callOptionalBinding('RestoreBackup', [rowsJSON]);
+}
+
 export function BoxSpeakerLevels(host, port) {
   return callOptionalBinding('BoxSpeakerLevels', [host, port]);
 }

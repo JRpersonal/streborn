@@ -184,8 +184,6 @@ export function GetZoneState(arg1:string,arg2:number):Promise<Record<string, any
 
 export function IdentifyBox(arg1:string,arg2:number):Promise<Record<string, any>>;
 
-export function ImportBackup():Promise<Record<string, any>>;
-
 export function InstallHolds(arg1:Array<string>):Promise<Array<main.InstallHold>>;
 
 export function InstallSTROnBox(arg1:string,arg2:string):Promise<main.InstallResult>;
@@ -223,6 +221,8 @@ export function NewerCopyNextToThisOne():Promise<string>;
 export function Next(arg1:string,arg2:number):Promise<void>;
 
 export function OpenArcadeThread():Promise<void>;
+
+export function OpenBackup():Promise<Record<string, any>>;
 
 export function PandoraStations(arg1:string,arg2:number):Promise<main.PandoraStationList>;
 
@@ -325,6 +325,8 @@ export function ResolveStationLogo(arg1:string,arg2:string,arg3:Array<string>,ar
 export function ResolveUpdateAsset(arg1:string):Promise<main.UpdateAsset>;
 
 export function RestartSpeaker(arg1:string,arg2:number):Promise<Record<string, any>>;
+
+export function RestoreBackup(arg1:string):Promise<Record<string, any>>;
 
 export function RestoreBoxSnapshot(arg1:string,arg2:number,arg3:string):Promise<Record<string, any>>;
 

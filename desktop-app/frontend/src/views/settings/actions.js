@@ -1,10 +1,10 @@
 // views/settings/actions.js: the Actions group of Speaker settings. Find the
 // speaker, save the logs, email support, reboot, the rival-tool cleanup, the
-// true factory reset, removing STR, and backup and restore of favorites and
-// presets. Repairing the hardware keys lives in the expert area (advanced.js).
+// true factory reset, removing STR, and the backup card (backup.js). Repairing
+// the hardware keys lives in the expert area (advanced.js).
 
 import { state } from '../../state.js';
-import { $, escapeHtml, escapeAttr, showToast, encodeURIStrict } from '../../utils.js';
+import { $, escapeHtml, showToast, encodeURIStrict } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { purgeSpeakerLocalState } from '../../speakerPurge.js';
 import { identifyOutcome } from '../../boxstate.js';
@@ -12,8 +12,6 @@ import { runConflictCleanup } from '../../conflictcleanup.js';
 import { checkTargets, needsAttention, precheckHTML, runSpeakerChecks, supportMailBody } from '../../speakercheck.js';
 import {
   RebootBox,
-  ExportBackup,
-  ImportBackup,
   SaveDiagnosticBundle,
   BrowserOpenURL,
   TrueFactoryReset,
@@ -26,9 +24,10 @@ import {
   isMissingBinding,
 } from '../../api.js';
 import { restartPlanFor, restartConfirmBody, restartSpeaker, restartDoneText, restartAgentOnly, RESTART_HINT_MS } from '../../restartspeaker.js';
-import { deps, helpBlock, renderSTRRemovedPanel, confirmFor, reportError, reportDone, settingsBoxLabel, openSpeakerListAt } from './shared.js';
+import { deps, renderSTRRemovedPanel, confirmFor, reportError, reportDone, settingsBoxLabel, openSpeakerListAt } from './shared.js';
 import { resetLeftTheList } from '../../speakerremove.js';
 import { busyRefusalText } from '../../update/shared.js';
+import { renderBackupSection, wireBackupSection } from './backup.js';
 
 export function renderActionSections(ctx) {
   const { box } = ctx;
@@ -58,15 +57,7 @@ export function renderActionSections(ctx) {
       </div>
     </div>
 
-    <div data-ui2-sec="backup" class="settings-section" id="backupSection">
-      <h3>${escapeHtml(t('settingsView.backupHeading'))}<span class="str-badge" title="${escapeAttr(t('common.strOnlyHint'))}">${escapeHtml(t('common.strOnly'))}</span></h3>
-      ${helpBlock(t('settingsView.backupHelp'), 'p', 'muted small')}
-      <div class="setting-row">
-        <button class="btn btn-mini" id="backupExportBtn">${escapeHtml(t('settingsView.backupExportBtn'))}</button>
-        <button class="btn btn-mini" id="backupImportBtn">${escapeHtml(t('settingsView.backupImportBtn'))}</button>
-      </div>
-      <div id="backupResult" class="muted small" style="margin-top:8px"></div>
-    </div>
+    ${renderBackupSection()}
   `,
   };
 }
@@ -74,61 +65,8 @@ export function renderActionSections(ctx) {
 export function wireActionSections(ctx) {
   const { box } = ctx;
 
-  // Backup and restore (#778): favorites + every speaker's presets into one
-  // JSON file, and back. The heavy lifting is Go-side (ExportBackup /
-  // ImportBackup own the dialogs, the preset reads and the restore writes);
-  // this wiring only contributes the favorites, which live in the frontend's
-  // localStorage, and renders the outcome.
-  const bkExport = $('backupExportBtn');
-  if (bkExport) {
-    bkExport.onclick = async () => {
-      const out = $('backupResult');
-      bkExport.disabled = true;
-      if (out) out.innerHTML = `<div class="muted small">${escapeHtml(t('common.loading'))}</div>`;
-      try {
-        const favs = deps.favStationsJSON ? deps.favStationsJSON() : '[]';
-        const r = await ExportBackup(favs);
-        if (out) {
-          if (r && r.canceled) { out.innerHTML = ''; }
-          else {
-            out.innerHTML = `<div class="setup-ok">${escapeHtml(t('settingsView.backupExportDone', {
-              favs: (r && r.favorites) || 0, speakers: (r && r.speakers) || 0, presets: (r && r.presets) || 0,
-            }))}</div>` + ((r && r.skipped && r.skipped.length)
-              ? `<div class="setup-warn">${escapeHtml(t('settingsView.backupNotReached', { names: r.skipped.join(', ') }))}</div>` : '');
-          }
-        }
-      } catch (e) {
-        if (out) out.innerHTML = `<div class="setup-err">${escapeHtml(String(e))}</div>`;
-      }
-      bkExport.disabled = false;
-    };
-  }
-  const bkImport = $('backupImportBtn');
-  if (bkImport) {
-    bkImport.onclick = async () => {
-      const out = $('backupResult');
-      bkImport.disabled = true;
-      if (out) out.innerHTML = `<div class="muted small">${escapeHtml(t('common.loading'))}</div>`;
-      try {
-        const r = await ImportBackup();
-        if (r && r.canceled) { if (out) out.innerHTML = ''; }
-        else {
-          const merged = (deps.mergeFavStations && r && typeof r.favorites === 'string' && r.favorites)
-            ? deps.mergeFavStations(r.favorites) : { added: 0 };
-          if (out) {
-            out.innerHTML = `<div class="setup-ok">${escapeHtml(t('settingsView.backupImportDone', {
-              favs: merged.added || 0, presets: (r && r.presets) || 0, speakers: (r && r.speakers) || 0,
-            }))}</div>` + ((r && r.missed && r.missed.length)
-              ? `<div class="setup-warn">${escapeHtml(t('settingsView.backupNotReached', { names: r.missed.join(', ') }))}</div>` : '');
-          }
-          deps.loadPresets && deps.loadPresets();
-        }
-      } catch (e) {
-        if (out) out.innerHTML = `<div class="setup-err">${escapeHtml(String(e))}</div>`;
-      }
-      bkImport.disabled = false;
-    };
-  }
+  // Backup and restore (#778), favorites, keys and settings: backup.js.
+  wireBackupSection();
 
   // Save diagnostic logs, the same bundle the footer link saves. Surfaced in
   // Speaker Settings too because the install-timeout message points users here,

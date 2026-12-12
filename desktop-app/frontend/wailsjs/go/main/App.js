@@ -358,10 +358,6 @@ export function IdentifyBox(arg1, arg2) {
   return window['go']['main']['App']['IdentifyBox'](arg1, arg2);
 }
 
-export function ImportBackup() {
-  return window['go']['main']['App']['ImportBackup']();
-}
-
 export function InstallHolds(arg1) {
   return window['go']['main']['App']['InstallHolds'](arg1);
 }
@@ -436,6 +432,10 @@ export function Next(arg1, arg2) {
 
 export function OpenArcadeThread() {
   return window['go']['main']['App']['OpenArcadeThread']();
+}
+
+export function OpenBackup() {
+  return window['go']['main']['App']['OpenBackup']();
 }
 
 export function PandoraStations(arg1, arg2) {
@@ -640,6 +640,10 @@ export function ResolveUpdateAsset(arg1) {
 
 export function RestartSpeaker(arg1, arg2) {
   return window['go']['main']['App']['RestartSpeaker'](arg1, arg2);
+}
+
+export function RestoreBackup(arg1) {
+  return window['go']['main']['App']['RestoreBackup'](arg1);
 }
 
 export function RestoreBoxSnapshot(arg1, arg2, arg3) {
