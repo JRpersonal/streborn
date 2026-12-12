@@ -1,18 +1,41 @@
 # Pandora
 
-Status: **route A is automatic on US speakers, untested against
-Pandora.** Tracking issue #243, call for testers in idea #1101.
+Status: **route A is automatic on US speakers and plays in the field;
+the carry-over of an existing login still needs confirmation.** Tracking
+issue #243, call for testers in idea #1101.
 
 Pandora only serves listeners in the United States and checks this by
 IP address. Nobody on the STR team can test it from Europe, so both
-routes below need a tester with a US internet connection, a Pandora
+routes below depend on testers with a US internet connection, a Pandora
 account, and a SoundTouch speaker running STR.
+
+### Field report (2026-12-12, ST10, agent v1.11.1)
+
+A US owner with four ST10s sent a diagnostic file (#2273). What it
+showed:
+
+- Route A works: after the account was signed in again through STR, the
+  firmware registered `PANDORA` with a credential, STR stored it, the
+  speaker listed Pandora `READY`, and stations and presets played for days.
+- The account the speaker had before STR moved over by its name only.
+  After the first restart under STR every Pandora play answered `1036
+  "Pandora currently logging in"` and then `1007 PANDORA_LOGIN_ERROR`
+  until the owner pressed Disconnect and then Connect; two plain Connect
+  attempts on that build registered nothing (most likely the `1024
+  SOURCE_ALREADY_EXISTS` case Connect handles by itself since v1.13.0).
+- The speaker's `Sources.xml` held a secret for both `PANDORA` and
+  `IHEART`. STR now keeps it and hands it back
+  ([`us-services.md`](us-services.md), "Accounts the speaker already
+  had"); whether it is the credential the firmware itself registers is
+  checked on the next bundle (`kept_logins.checks`).
+- Not shown yet: a speaker restart with the stored registration, since
+  that speaker had run without one.
 
 There are two ways to bring Pandora back:
 
 | Route | What plays the music | State |
 |---|---|---|
-| A | the speaker firmware's own Pandora client | automatic on US speakers, needs a US tester |
+| A | the speaker firmware's own Pandora client | automatic on US speakers, plays (field report 2026-12-12) |
 | B | an engine in STR (like go-librespot for Spotify) | research only |
 
 ## Route A: the speaker's own Pandora client
