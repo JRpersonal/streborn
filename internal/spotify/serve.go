@@ -42,9 +42,26 @@ func (m *Manager) PlaylistMeta(ctx context.Context, uri string) (cover, title st
 	return m.playlistMetaAt(ctx, uri, spotifyOEmbedURL, spotifyWebAPIBase)
 }
 
+// PlaylistMetaRetry is PlaylistMeta plus whether a missing title is worth
+// asking about again a little later. retry is true only when the account's own
+// lookup did not get an answer at all: the engine had no access token in time
+// (it was still logging in, typically right after another account connected
+// from the Spotify app), Spotify was throttling, or the request failed on the
+// way. A lookup Spotify answered, even with "not found", is final and reports
+// false, so a playlist Spotify does not name is not asked about again.
+func (m *Manager) PlaylistMetaRetry(ctx context.Context, uri string) (cover, title string, retry bool) {
+	return m.playlistLookupAt(ctx, uri, spotifyOEmbedURL, spotifyWebAPIBase)
+}
+
 // playlistMetaAt is PlaylistMeta with both endpoints as parameters, so a test
 // can answer as Spotify.
 func (m *Manager) playlistMetaAt(ctx context.Context, uri, oembedURL, webAPIBase string) (cover, title string) {
+	cover, title, _ = m.playlistLookupAt(ctx, uri, oembedURL, webAPIBase)
+	return cover, title
+}
+
+// playlistLookupAt is PlaylistMetaRetry with both endpoints as parameters.
+func (m *Manager) playlistLookupAt(ctx context.Context, uri, oembedURL, webAPIBase string) (cover, title string, retry bool) {
 	page := metaPageURI(uri)
 	askedEngine := false
 	if page != uri {
@@ -61,15 +78,15 @@ func (m *Manager) playlistMetaAt(ctx context.Context, uri, oembedURL, webAPIBase
 		title = ot
 	}
 	if cover != "" && title != "" {
-		return cover, title
+		return cover, title, false
 	}
 	if title == "" && !askedEngine {
 		title = m.engineContextName(ctx, uri)
 	}
 	if cover != "" && title != "" {
-		return cover, title
+		return cover, title, false
 	}
-	wc, wt := m.webAPIMeta(ctx, page, webAPIBase)
+	wc, wt, unanswered := m.webAPIMeta(ctx, page, webAPIBase)
 	if cover == "" {
 		cover = wc
 	}
@@ -77,15 +94,17 @@ func (m *Manager) playlistMetaAt(ctx context.Context, uri, oembedURL, webAPIBase
 		title = wt
 	}
 	if title == "" {
+		retry = unanswered
 		// Every lookup came back empty, so the key keeps the placeholder.
 		// Without this line a bundle could not tell a context nobody was asked
 		// about from one Spotify did not answer for (#1940). Bounded: each
-		// caller asks once per playlist and run. The URI is a public
+		// caller asks once per playlist and run, plus the few later tries a
+		// lookup that got no answer at all earns (retry). The URI is a public
 		// identifier, not an account detail.
 		m.logger.Info("spotify: found no name for a Spotify context, its key keeps the placeholder",
-			"uri", uri, "page", page, "cover", cover != "")
+			"uri", uri, "page", page, "cover", cover != "", "retry", retry)
 	}
-	return cover, title
+	return cover, title, retry
 }
 
 // metaPageURI is the URI whose public page names a context. Most contexts are
@@ -153,10 +172,22 @@ func (m *Manager) engineContextName(ctx context.Context, uri string) string {
 // to ask for a token) and while Spotify has asked the speaker to leave its Web
 // API alone (the quiet window the plan read keeps, accounts.go): this lookup
 // is cosmetic and must not prolong a throttle the plan read is waiting out.
-func (m *Manager) webAPIMeta(ctx context.Context, uri, base string) (cover, title string) {
+//
+// unanswered is true when the question never got an answer from Spotify: no
+// access token from the engine in time, the quiet window, a 429, a 5xx or a
+// request that failed on the way. That is what a later try can fix. A 4xx
+// other than 429, a context the Web API has no page for, no engine at all and
+// an answer that was read are final (false).
+//
+// The token is the case that matters in the field: an ST30 on 2026-12-12 had a
+// second account connect from the Spotify app, the engine logged in as it and
+// started a private playlist, and the lookup four seconds later found the
+// engine's /token busy past the deadline. The card and the key stayed
+// "Spotify" with no cover for good, since nothing asked again.
+func (m *Manager) webAPIMeta(ctx context.Context, uri, base string) (cover, title string, unanswered bool) {
 	parts := strings.Split(uri, ":")
 	if len(parts) != 3 || parts[0] != "spotify" || parts[2] == "" {
-		return "", ""
+		return "", "", false
 	}
 	var path string
 	switch parts[1] {
@@ -171,16 +202,16 @@ func (m *Manager) webAPIMeta(ctx context.Context, uri, base string) (cover, titl
 	case "artist":
 		path = "/artists/" + url.PathEscape(parts[2])
 	default:
-		return "", ""
+		return "", "", false
 	}
 	if !m.Ready() {
-		return "", ""
+		return "", "", false
 	}
 	m.mu.Lock()
 	quiet := m.productQuietUntil
 	m.mu.Unlock()
 	if time.Now().Before(quiet) {
-		return "", ""
+		return "", "", true
 	}
 	data, err := m.spotifyWebGet(ctx, base+path)
 	if err != nil {
@@ -197,7 +228,9 @@ func (m *Manager) webAPIMeta(ctx context.Context, uri, base string) (cover, titl
 		}
 		// The URI is a public identifier, not an account detail.
 		m.logger.Info("spotify: could not read a playlist's name and cover from Spotify", "uri", uri, "err", err)
-		return "", ""
+		var status webStatusError
+		final := errors.As(err, &status) && status.code >= 400 && status.code < 500
+		return "", "", !final
 	}
 	type image struct {
 		URL   string `json:"url"`
@@ -212,7 +245,7 @@ func (m *Manager) webAPIMeta(ctx context.Context, uri, base string) (cover, titl
 		} `json:"album"`
 	}
 	if json.Unmarshal(data, &doc) != nil {
-		return "", ""
+		return "", "", false
 	}
 	images := doc.Images
 	if len(images) == 0 {
@@ -237,7 +270,7 @@ func (m *Manager) webAPIMeta(ctx context.Context, uri, base string) (cover, titl
 		m.logger.Info("spotify: read a playlist's name and cover with the account's own access, the public lookup had no answer",
 			"uri", uri, "named", doc.Name != "", "cover", cover != "")
 	}
-	return cover, strings.TrimSpace(doc.Name)
+	return cover, strings.TrimSpace(doc.Name), false
 }
 
 // oembedMeta is the public half of PlaylistMeta: Spotify's oEmbed endpoint,

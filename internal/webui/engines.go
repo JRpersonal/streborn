@@ -234,6 +234,16 @@ type SpotifyKeyAccountRefusal interface {
 	KeyAccountRefusedSince(t time.Time) (name string, ok bool)
 }
 
+// SpotifyMetaRetry is Meta plus whether a missing title is worth asking about
+// again later (spotify_meta_retry.go). Without it a lookup that came back
+// without a name is final, as it always was.
+type SpotifyMetaRetry interface {
+	// MetaRetry (spotifyMetaRetry): Meta, and retry true when the account's
+	// own lookup got no answer at all (no access token from the engine in
+	// time, a throttle, a failed request), so a later try could name it.
+	MetaRetry(ctx context.Context, uri string) (cover, title string, retry bool)
+}
+
 // SpotifyAttachClock says when the speaker attached the Spotify stream.
 // Without it the early signal of a pair master waiting for its partner
 // (spotify_pair_wait.go) stays off.
@@ -327,6 +337,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if c, ok := e.(SpotifyAttachClock); ok {
 			s.spotifyLastAttach = c.LastSinkAttach
+		}
+		if r, ok := e.(SpotifyMetaRetry); ok {
+			s.spotifyMetaRetry = r.MetaRetry
 		}
 		if r, ok := e.(SpotifyKeyAccountRefusal); ok {
 			s.spotifyKeyAccountRefusedSince = r.KeyAccountRefusedSince

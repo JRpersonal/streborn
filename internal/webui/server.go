@@ -418,6 +418,10 @@ type Server struct {
 	// saved Spotify preset so its tile has a steady logo and a real name (not a
 	// bare "Spotify"). nil when Spotify is not configured.
 	spotifyMeta func(ctx context.Context, uri string) (cover, title string)
+	// spotifyMetaRetry is spotifyMeta plus whether a missing title is worth a
+	// later try (spotify_meta_retry.go). nil when the engine cannot tell; the
+	// lookup is then final, as before.
+	spotifyMetaRetry func(ctx context.Context, uri string) (cover, title string, retry bool)
 	// spotifyStreaming reports whether the box is currently pulling the Ogg
 	// stream, the definitive "Spotify is playing" signal for verifyRecall.
 	// nil when Spotify is not configured.
@@ -1245,6 +1249,14 @@ type Server struct {
 	spotifySongCtx      string
 	spotifySongCover    string
 	spotifyKeyMetaTried map[string]struct{}
+	// spotifyMetaRetried holds the contexts whose name lookup got no answer
+	// and were handed to the background retry in this agent run, so a
+	// context gets one round of later tries at most (spotify_meta_retry.go).
+	// Under recentMu; bounded by spotifyKeyMetaTriedMax.
+	spotifyMetaRetried map[string]struct{}
+	// spotifyMetaRetryDelays are the waits before each later try; nil means
+	// the default. Tests shorten them.
+	spotifyMetaRetryDelays []time.Duration
 	// recentRadioLastTrack is the last ICY title recorded under the CURRENT
 	// radio card, and recentRadioStaleTrack is the PREVIOUS card's last title,
 	// carried across a station change so the first ICY title after the switch is
@@ -1467,6 +1479,11 @@ type recentCardCtx struct {
 	// switched playlists in the Spotify app, and it opens a new card
 	// (recent_spotify.go).
 	spotifyCtx string
+	// spotifyArtFromSong marks a Spotify playlist card whose art is the first
+	// song's album cover because the playlist's own cover could not be read
+	// yet; a later lookup that finds the playlist's cover replaces it
+	// (spotify_meta_retry.go).
+	spotifyArtFromSong bool
 	// itemType is a Pandora station's ContentItem type, carried onto its song
 	// rows so a replay from any of them can rebuild the item (#1101).
 	itemType string
