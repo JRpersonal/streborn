@@ -91,8 +91,8 @@ for (const c of CASES) {
       }
       const w = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(w, 'the Browse tab scrolls sideways').toBeLessThanOrEqual(c.width);
-      // The favourites above the results carry a star and two move buttons
-      // (#1519). They must stay inside their card, not only inside the page:
+      // The favourites above the results carry a drag handle and a star
+      // (#2476). They must stay inside their card, not only inside the page:
       // CI's wider Linux fonts turned an overhang of a few pixels into a
       // sideways scroll that a Windows run never showed.
       const over = await page.evaluate(() => [...document.querySelectorAll('#favResults .row .btn')]

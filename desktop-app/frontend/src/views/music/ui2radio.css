@@ -553,14 +553,30 @@ html.ui2 .ui2-st-text {
   gap: 2px;
   min-width: 0;
 }
+/* A station's name and its genre line stay on one line each and give way to
+   an ellipsis (discussion #2478): a long name wrapped onto up to five lines
+   and made its row taller than the others, which broke the list's rhythm.
+   Every row is now as tall as its buttons. The whole name stays in the
+   markup (a screen reader reads it, every button's name carries it), its
+   title shows it on hover, and the details button (i) unfolds it: an open
+   row wraps its name again. */
+html.ui2 .ui2-st-name,
+html.ui2 .ui2-st-genre {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 html.ui2 .ui2-st-name {
   color: var(--u-text);
   font-family: var(--u-font);
   font-size: var(--u-fs-md-plus);
   font-weight: var(--u-fw-semibold);
-  overflow-wrap: anywhere;
 }
 html.ui2 .ui2-st-genre { color: var(--u-muted); font-size: var(--u-fs-sm); }
+html.ui2 .ui2-st.is-open .ui2-st-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 html.ui2 .ui2-st-broken { color: var(--u-warn); font-size: var(--u-fs-sm); }
 html.ui2 .ui2-st-broken::before { content: '\26A0\FE0E  '; }
 html.ui2 .ui2-st-status { font-size: var(--u-fs-sm); color: var(--u-muted); }
