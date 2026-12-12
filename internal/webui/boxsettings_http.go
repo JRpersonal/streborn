@@ -339,6 +339,9 @@ func (s *Server) handleBoxVolume(w http.ResponseWriter, r *http.Request) {
 	defer s.boxCmdMu.Unlock()
 	var req struct {
 		Value int `json:"value"`
+		// AfterUpdate: the desktop app puts back the level the speaker had
+		// before an STR update restarted it (updatelevel.go).
+		AfterUpdate bool `json:"afterUpdate"`
 	}
 	if !decodeJSONRequest(w, r, 256, &req) {
 		return
@@ -348,6 +351,10 @@ func (s *Server) handleBoxVolume(w http.ResponseWriter, r *http.Request) {
 	// A slider pushed past the ceiling stops at it, and the reply says where,
 	// so the app and the phone page can show the level the speaker really has.
 	req.Value = s.capVolume(req.Value)
+	if req.AfterUpdate {
+		s.putBackUpdateLevel(ctx, w, r, req.Value)
+		return
+	}
 	// Names the writer in the log, and tells a wake's restore who changed the
 	// level meanwhile (noteClientVolumeWrite).
 	s.noteClientVolumeWrite(r, req.Value)
@@ -365,6 +372,8 @@ func (s *Server) handleBoxVolume(w http.ResponseWriter, r *http.Request) {
 	// also when it was set while the speaker sleeps: it is what a later wake
 	// of STR's own puts back (noteLevelWritten).
 	s.noteLevelWritten(req.Value)
+	// A level set now is newer than the one an update handed over.
+	s.dropUpdateLevel("a newer level was set through STR's volume API")
 	writeJSON(w, http.StatusOK, map[string]int{"value": req.Value})
 }
 

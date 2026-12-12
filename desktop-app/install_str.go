@@ -88,6 +88,9 @@ func (a *App) InstallSTROnBox(host, model string) (InstallResult, error) {
 	// user-initiated install, so it costs the box nothing and this PC a few
 	// bytes.
 	a.recordOTA(host, "install: started (model="+model+")")
+	// The level the speaker plays at, before the install restarts it: put
+	// back afterwards like after an update (otavolume.go).
+	volBefore, volErr := a.readSpeakerVolume(host)
 	res, err := a.installSTROnBox(host, model)
 	switch {
 	case err == nil && (res.Code == installCodeUpdateFinishing || res.Code == installCodeSTRRunning):
@@ -136,6 +139,15 @@ func (a *App) InstallSTROnBox(host, model string) (InstallResult, error) {
 		// so verify it and push it when it is missing (installengine.go).
 		if why := a.ensureEngineAfterInstall(host); why != "" {
 			res.Message += " Spotify could not be set up yet (" + why + "); updating the speaker once delivers it."
+		}
+		// The install restarted the speaker, which can bring it back at the
+		// level its firmware stored instead of the one it played at.
+		var before *speakerVolume
+		if volErr == nil {
+			before = &volBefore
+		}
+		if line := a.volumeKeeper().keep(host, 8888, before, volErr); line != "" {
+			a.recordOTA(host, "install: "+line)
 		}
 	}
 	return res, err

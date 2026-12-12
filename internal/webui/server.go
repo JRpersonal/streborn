@@ -1076,6 +1076,12 @@ type Server struct {
 	// standby, the moment a power-on's sinceWakeMs counts from. Guarded by
 	// startVolumeMu.
 	startVolumeEdgeAt time.Time
+	// updateLevel is the level the desktop app handed over after an STR
+	// update restarted this speaker while it was in standby, for the next
+	// power-on to set (updatelevel.go); updateLevelSet whether there is one.
+	// Guarded by startVolumeMu.
+	updateLevel    int
+	updateLevelSet bool
 	// maxVolumePath overrides the NAND file holding the per-box ceiling, so a
 	// test can point it at a temp tree (maxvolume.go).
 	maxVolumePath string

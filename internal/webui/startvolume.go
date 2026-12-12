@@ -62,15 +62,33 @@ func (s *Server) startVolume() (int, bool) {
 	return v, true
 }
 
-// startVolumeLevel is the level a start-volume write sets, capped at the
-// volume ceiling, and whether there is one to set at all.
-func (s *Server) startVolumeLevel() (int, bool) {
-	vol, ok := s.startVolume()
-	if !ok || (s.boxHost == "" && s.setVolumeFn == nil) {
-		return 0, false
+// startVolumeLevel is the level a power-on sets, capped at the volume
+// ceiling, where it comes from, and whether there is one to set at all: the
+// configured start volume, else the level an STR update handed over for the
+// next power-on (updatelevel.go). The start volume wins: it is the owner's
+// own choice of the level the speaker starts at.
+func (s *Server) startVolumeLevel() (vol int, from string, ok bool) {
+	if s.boxHost == "" && s.setVolumeFn == nil {
+		return 0, "", false
 	}
-	// A start level above the ceiling starts at the ceiling instead.
-	return s.capVolume(vol), true
+	if v, set := s.startVolume(); set {
+		// A start level above the ceiling starts at the ceiling instead.
+		return s.capVolume(v), startLevelFromStartVolume, true
+	}
+	if v, held := s.updateLevelHeld(); held {
+		return s.capVolume(v), startLevelFromUpdate, true
+	}
+	return 0, "", false
+}
+
+// powerOnLevelSet reports whether a power-on has a level to set at all: a
+// start volume, or a level an update handed over.
+func (s *Server) powerOnLevelSet() bool {
+	if _, ok := s.startVolume(); ok {
+		return true
+	}
+	_, held := s.updateLevelHeld()
+	return held
 }
 
 // claimStartVolume takes this power-on's one start level; false when it was
@@ -114,7 +132,7 @@ func (s *Server) writeStartVolume(ctx context.Context, vol int) error {
 // Called only from the wake/resume paths. It must never run on a play the user
 // started, because then it would fight their own volume knob.
 func (s *Server) applyStartVolume(reason string) {
-	vol, ok := s.startVolumeLevel()
+	vol, from, ok := s.startVolumeLevel()
 	if !ok || !s.claimStartVolume(reason) {
 		return
 	}
@@ -123,10 +141,11 @@ func (s *Server) applyStartVolume(reason string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
 		if err := s.writeStartVolume(ctx, vol); err != nil {
-			s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "reason", reason)
+			s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "from", from, "reason", reason)
 			return
 		}
-		s.logger.Info("start volume: set the speaker to its start level", "vol", vol, "reason", reason)
+		s.dropUpdateLevel("set at this power-on")
+		s.logger.Info("start volume: set the speaker to its start level", "vol", vol, "from", from, "reason", reason)
 	}()
 }
 
@@ -148,28 +167,29 @@ func (s *Server) applyStartVolume(reason string) {
 // times. A person's change STR can see (its volume API, a volume key the key
 // trace names) ends it at once; after the window, any change is a person's.
 func (s *Server) applyStartVolumeAtPowerOn(wokeAt time.Time, trigger string) {
-	vol, ok := s.startVolumeLevel()
+	vol, from, ok := s.startVolumeLevel()
 	if !ok || !s.claimStartVolume("power-on") {
 		return
 	}
-	s.writeStartVolumeAtPowerOn(vol, wokeAt, trigger)
+	s.writeStartVolumeAtPowerOn(vol, from, wokeAt, trigger)
 }
 
 // writeStartVolumeAtPowerOn is the write of applyStartVolumeAtPowerOn, for a
 // caller that has claimed this power-on's start level already.
-func (s *Server) writeStartVolumeAtPowerOn(vol int, wokeAt time.Time, trigger string) {
+func (s *Server) writeStartVolumeAtPowerOn(vol int, from string, wokeAt time.Time, trigger string) {
 	firmware := s.levelBeforeStartVolume()
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
 	if err := s.writeStartVolume(ctx, vol); err != nil {
-		s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "reason", "power-on",
+		s.logger.Warn("start volume: could not set the level", "err", err, "vol", vol, "from", from, "reason", "power-on",
 			"trigger", trigger)
 		return
 	}
+	s.dropUpdateLevel("set at this power-on")
 	times := s.startVolumeTimes()
 	window := max(s.newPlayRestoreTimes().echo, times.settleMax)
 	gen := s.newPlayLevel.armEcho(vol, firmware, window, times.settleMax)
-	s.logger.Info("start volume: set the speaker to its start level at the power-on", "vol", vol,
+	s.logger.Info("start volume: set the speaker to its start level at the power-on", "vol", vol, "from", from,
 		"speakerLevel", firmware, "sinceWakeMs", time.Since(wokeAt).Milliseconds(), "reason", "power-on",
 		"trigger", trigger)
 	go s.settleStartVolume(gen, vol)
@@ -226,7 +246,7 @@ func (s *Server) startVolumeOnWakeEdge(to string) {
 	s.startVolumeMu.Lock()
 	s.startVolumeEdgeAt = now
 	s.startVolumeMu.Unlock()
-	if _, ok := s.startVolume(); !ok {
+	if !s.powerOnLevelSet() {
 		return
 	}
 	if !startVolumeEdgePlays(to) {
@@ -234,13 +254,14 @@ func (s *Server) startVolumeOnWakeEdge(to string) {
 	}
 	if why := s.ownWakeForPlay(); why != "" {
 		s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
+		s.dropUpdateLevel("STR woke the speaker for a play, that wake sets the level")
 		return
 	}
-	vol, ok := s.startVolumeLevel()
+	vol, from, ok := s.startVolumeLevel()
 	if !ok || !s.claimStartVolume("power-on") {
 		return
 	}
-	go s.writeStartVolumeAtPowerOn(vol, now, "box ws edge")
+	go s.writeStartVolumeAtPowerOn(vol, from, now, "box ws edge")
 }
 
 // startVolumeEdgePlays reports whether a speaker that left standby for source
@@ -447,7 +468,7 @@ func (s *Server) kickStartVolumeWatch() {
 // picked in the app came back at 12 and then jumped to 71 (#1774). An alarm
 // that woke the speaker keeps the alarm's own level.
 func (s *Server) applyStartVolumeAfterPowerOn() {
-	if _, ok := s.startVolume(); !ok {
+	if !s.powerOnLevelSet() {
 		return
 	}
 	if s.startVolumeClaimed() {
@@ -457,6 +478,7 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 	}
 	if why := s.ownWakeForPlay(); why != "" {
 		s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
+		s.dropUpdateLevel("STR woke the speaker for a play, that wake sets the level")
 		return
 	}
 	kick, ok := s.beginStartVolumeWatch()
@@ -480,6 +502,7 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 			// such a wake is armed before the speaker plays for it.
 			if why := s.ownWakeForPlay(); why != "" {
 				s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
+				s.dropUpdateLevel("STR woke the speaker for a play, that wake sets the level")
 				return
 			}
 			if busy && !standby {
