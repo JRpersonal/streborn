@@ -198,6 +198,9 @@ type otaSeams struct {
 	classify      func(host string, port int) string
 	recordOutcome func(host, verdict string)
 	restoreGroup  func(host string, port int)
+	// volume reads the speaker's level before the upload and puts it back
+	// once the update is confirmed (otavolume.go); nil keeps nothing.
+	volume *volumeKeeper
 	// locate finds the address a speaker is on now (otafollow.go); nil
 	// disables following. noteUnconfirmed hands an address-change verdict to
 	// the late-confirmation memo, which ClassifyOTAResult does for the others.
@@ -489,6 +492,39 @@ type speakerUpdater struct {
 	intentHost    string
 	intentPort    int
 	intentCleared bool
+	// volRead is set once the level was read before the first upload;
+	// volBefore is that reading (nil when it failed, volErr says why). A
+	// retry keeps the first reading: by then the speaker has restarted once.
+	volRead   bool
+	volBefore *speakerVolume
+	volErr    error
+}
+
+// noteVolumeBefore reads the speaker's level right before its first upload.
+func (u *speakerUpdater) noteVolumeBefore() {
+	if u.volRead || u.seams.volume == nil {
+		return
+	}
+	u.volRead = true
+	host, _ := u.addr()
+	v, err := u.seams.volume.read(host)
+	if err != nil {
+		u.volErr = err
+		return
+	}
+	u.volBefore = &v
+}
+
+// keepVolume puts the level from before the upload back on the confirmed
+// speaker when its restart changed it, and journals before and after.
+func (u *speakerUpdater) keepVolume() {
+	if !u.volRead || u.seams.volume == nil {
+		return
+	}
+	host, port := u.addr()
+	if line := u.seams.volume.keep(host, port, u.volBefore, u.volErr); line != "" {
+		u.record(line)
+	}
 }
 
 // addr is the address the speaker is on now.
@@ -748,6 +784,8 @@ func (u *speakerUpdater) run(attempt int) UpdateOutcome {
 		u.record("agent upload skipped: the speaker already runs build " + b + ", only the Spotify engine is missing")
 		return u.deliverEngine(base, pv, target)
 	}
+	// The level the speaker plays at, before the restart can change it.
+	u.noteVolumeBefore()
 	u.phase(updatePhase{Phase: phaseUploading, Attempt: attempt})
 	err := u.gatedPush()
 	u.agentPushSettled()
@@ -903,7 +941,14 @@ func (u *speakerUpdater) run(attempt int) UpdateOutcome {
 		host, port := u.host, u.port
 		u.seams.spawn(func() { u.seams.restoreGroup(host, port) })
 	}
-	return u.deliverEngine(base, confirmed, target)
+	out := u.deliverEngine(base, confirmed, target)
+	// The restart may have brought the speaker back at the level its firmware
+	// stored instead of the one it played at (otavolume.go). After the engine
+	// step, so a restart that step may still cost is behind it too.
+	if out.Confirmed {
+		u.keepVolume()
+	}
+	return out
 }
 
 // unconfirmedOutcome is the outcome of a run that ended without a confirmed
@@ -1382,6 +1427,7 @@ func (a *App) otaSeams() *otaSeams {
 		classify:      a.ClassifyOTAResult,
 		recordOutcome: a.RecordOTAOutcome,
 		restoreGroup:  a.RestoreGroupAfterUpdate,
+		volume:        a.volumeKeeper(),
 		locate: func(id speakerIdentity, exclude string, sweep bool) (string, int, bool) {
 			return a.locateSpeaker(id, exclude, sweep, a.BoxAgentVersion)
 		},

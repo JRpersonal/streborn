@@ -455,6 +455,11 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 		// Switched off: the next power-on is a new one and gets its start
 		// level, also when it comes within startVolumeOnce of the last.
 		s.forgetStartVolumeOnStandby()
+		// A speaker that was on and is switched off had its power-on: a
+		// level an update handed over for it is used up or outdated.
+		if from != "" && from != "STANDBY" {
+			s.dropUpdateLevel("the speaker was switched off")
+		}
 		// Nothing a restore put back is to be held on a speaker that is off.
 		s.newPlayLevel.endEcho()
 	} else {
