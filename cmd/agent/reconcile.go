@@ -489,6 +489,10 @@ func (r *reconciler) initialSync() {
 	if len(specs) == 0 {
 		return
 	}
+	// The speaker may still be re-reading its account after the start-up
+	// re-assert, and the reconcile may be waiting that out to write every
+	// slot itself: let it, then see below whether anything is left to do.
+	r.waitOutReonboardingPass()
 	// A full pass in the last couple of minutes has already written every slot
 	// this would write, and writing them again is pure NAND wear on hardware
 	// nobody can replace. The retry runway below is untouched: it exists for a
@@ -610,6 +614,11 @@ type reconciler struct {
 	// Atomic because the pass stamps it on the run goroutine and initialSync
 	// reads it on its own.
 	fullPresetWriteAt atomic.Int64
+	// reonboardHold is set while a pass waits out the speaker's account
+	// re-onboarding before it reads the preset list again (reonboardwindow.go),
+	// and until that pass ends. initialSync waits on it, so the two do not
+	// both write every slot. Shared like fullPresetWriteAt, hence atomic.
+	reonboardHold atomic.Bool
 
 	// Loop state. Only the run goroutine touches anything below.
 	//
@@ -649,6 +658,11 @@ type reconciler struct {
 	// default gateway in the current stretch; zero while it has none. Only that
 	// time counts towards forcedSetupHoldCeiling (see setupWriteHold).
 	setupNetSince time.Time
+	// setupEmptySince is when a pass first read an empty preset list while the
+	// speaker's /setup reported a setup in progress; zero otherwise. Such a
+	// list is not counted until forcedSetupHoldCeiling has passed
+	// (presetListEvidence).
+	setupEmptySince time.Time
 	// groupWakeHeld keeps the group-wake hold line to one per episode, the
 	// same way retryHoldLogged does for the playback hold.
 	groupWakeHeld bool
@@ -1547,6 +1561,12 @@ func (r *reconciler) keysMissingOnBox() ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Inside the account re-onboarding every key reads missing (#2479); at
+	// a hold ceiling that would run the pass into the music for keys the
+	// speaker is about to list again. Unreadable instead: the pass waits.
+	if emptyListIsNoEvidence(entries, nil) {
+		return nil, errReonboarding
+	}
 	all := r.store.All()
 	return slotsMissingOnBox(boxRowPresets(all), placeholderSlots(r.wh, all), entries), nil
 }
@@ -1605,13 +1625,32 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 	// spams BoseApp's log (and ours) once per cycle. Wait until the box
 	// has joined a network. Live-observed on a taigan Portable in OOB,
 	// 2026-05-31.
-	if boxInSetupOOB(boxHost) {
+	setupState, oob := boxSetupReadFn(boxHost)
+	if oob {
 		logger.Debug("preset reconcile: box still in OOB setup (MargeHSM not associated), skipping until it joins a network")
 		return false
 	}
 	entries, err := fetchBoxPresetsFullFn(boxHost)
 	if err != nil {
 		logger.Debug("preset reconcile: box presets not readable", "err", err)
+		return false
+	}
+	// An empty list read while the speaker re-reads its account after STR's
+	// own re-assert, or while it reports a setup in progress, is no evidence
+	// of anything (#2479): wait it out and decide on the read after it. The
+	// hold flag keeps initialSync from writing every slot meanwhile; it stays
+	// set until this pass is done, so the full-write stamp below is in place
+	// before initialSync looks at it.
+	if len(entries) == 0 {
+		r.reonboardHold.Store(true)
+		defer r.reonboardHold.Store(false)
+	}
+	entries, setupHold, settled, err := r.presetListEvidence(entries, setupState)
+	if err != nil {
+		logger.Debug("preset reconcile: box presets not readable after the account re-onboarding", "err", err)
+		return false
+	}
+	if setupHold {
 		return false
 	}
 	// The read this pass makes anyway refreshes the webui's box-preset cache
@@ -1630,7 +1669,7 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 	// the per-slot AddPreset failures explain why the keys stayed dead.
 	if len(boxLocs) == 0 {
 		logger.Warn("preset forensics: box reports an EMPTY preset list while the STR store has presets (box lost its key registrations; re-registering now)",
-			"storeCount", len(stick))
+			"storeCount", len(stick), "afterReonboarding", settled)
 	}
 	// Add the STR store presets the box is missing (or all, on a forced full
 	// re-sync). strSlots also drives the prune pass below.

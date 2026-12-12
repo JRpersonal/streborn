@@ -68,6 +68,10 @@ type deadKeyVerdict struct {
 	Source string
 	// Why says why the key is (or is not) dead, for the log.
 	Why string
+	// Reonboarding is set when the speaker's list was read inside its account
+	// re-onboarding after STR's own re-assert (reonboardwindow.go): the read
+	// proves nothing, so the press is neither a dead key nor a hold.
+	Reonboarding bool
 	// Double is set when the press was the second of two quick presses of
 	// the key (doublePressWindow): the listener asked for the key's second
 	// row, exactly as on a key the speaker still holds (#1110). Gap is the
@@ -130,6 +134,14 @@ func deadKeyOnBox(store *presets.Store, boxHost string, slot int) deadKeyVerdict
 		return deadKeyFromList(slot, p, have, nil, nil)
 	}
 	entries, err := fetchBoxPresetsFullFn(boxHost)
+	if emptyListIsNoEvidence(entries, err) {
+		// The speaker is re-reading its account after STR's own re-assert and
+		// lists no key at all for those seconds (#2479). That says nothing
+		// about this key, and playing it now would only be refused 1036 by a
+		// speaker mid-login, whose 1036 asks for yet another re-login.
+		return deadKeyVerdict{Name: p.Name, Type: p.Type, Reonboarding: true,
+			Why: "the speaker's key list read empty while it re-reads its account after STR's account re-assert; not evidence of a lost key"}
+	}
 	v := deadKeyFromList(slot, p, have, entries, err)
 	if v.Dead {
 		v.Source = boxNowPlayingSourceFn(boxHost)
@@ -190,6 +202,19 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 		return false
 	}
 	v := h.deadKey(p.slot)
+	if v.Reonboarding {
+		// No evidence either way while the speaker re-reads its account
+		// (#2479). The press is answered as decided, so statsHold does not
+		// read it as a hold and save what plays over a key that is fine.
+		h.mu.Lock()
+		if h.press.seq == p.seq {
+			h.press.used = true
+		}
+		h.mu.Unlock()
+		h.logger.Info("dead key: the press came while the speaker re-reads its account after STR's account re-assert, read neither as a dead key nor as a hold",
+			"slot", p.slot, "why", v.Why)
+		return true
+	}
 	if !v.Dead {
 		return false
 	}

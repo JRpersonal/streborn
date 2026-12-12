@@ -236,6 +236,33 @@ func hasMargeUUID(body []byte) bool {
 	return len(m) == 2 && len(strings.TrimSpace(string(m[1]))) > 0
 }
 
+// accountPostSent and accountPostDone (unix nanos, 0 = never) stamp the most
+// recent setMargeAccount POST: when it went out and when it came back, whatever
+// the outcome (a POST that timed out may still have landed on the speaker).
+//
+// The POST re-onboards the speaker with marge: the firmware drops its own
+// preset list and its hardware-key registrations, reads the account document
+// (/full) again and rebuilds them over the next seconds. A preset list read in
+// that window reads EMPTY on a speaker that has lost nothing, so the agent's
+// preset forensics read these stamps to tell that window from a real loss
+// (#2479: every boot logged "box reports an EMPTY preset list" a few seconds
+// after the start-up re-assert). Package-level, like boxcli's wake stamp,
+// because every Manager in the process talks to the same speaker.
+var accountPostSent, accountPostDone atomic.Int64
+
+// LastAccountPost returns when the most recent setMargeAccount POST was sent
+// and when it returned. done is before sent (or zero) while that POST is still
+// in flight; both are zero when none was sent in this process.
+func LastAccountPost() (sent, done time.Time) {
+	if ns := accountPostSent.Load(); ns != 0 {
+		sent = time.Unix(0, ns)
+	}
+	if ns := accountPostDone.Load(); ns != 0 {
+		done = time.Unix(0, ns)
+	}
+	return sent, done
+}
+
 // Pair triggers the pair flow via POST to /setMargeAccount.
 // Success = box answers 200 OK (margeAccountUUID is set afterwards).
 func (m *Manager) Pair(ctx context.Context) error {
@@ -244,6 +271,8 @@ func (m *Manager) Pair(ctx context.Context) error {
 	// counted (source unknown here; the timestamped log line beside the
 	// ledger carries the context).
 	boxwrites.Note("setmarge", "")
+	accountPostSent.Store(time.Now().UnixNano())
+	defer func() { accountPostDone.Store(time.Now().UnixNano()) }()
 	body := buildPairXML(m.cfg.AccountID, m.cfg.AuthToken, m.cfg.Email)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.base+"/setMargeAccount", strings.NewReader(body))
 	if err != nil {
@@ -287,6 +316,17 @@ func (m *Manager) EnsurePaired(ctx context.Context) error {
 // on; the setMargeAccount -> marge round trip is the documented clearer
 // (#270, v0.5.26 finding). (b) Some firmwares keep the UUID but drop the
 // login state (SoundTouch 300).
+//
+// So the force cannot be skipped on "/info already names STR's account": every
+// boot in the field reads paired=true with that UUID before the re-assert,
+// which is exactly the stale state (a) and (b) hide (#2479 looked at it). The
+// re-assert does not put the speaker into setup mode either: the
+// "EVT_SYSTEM_SETUP: SETUP_ENTER, RequestType =1" lines beside it in a bundle
+// are the firmware logging a GET /setup (the reconcile reads /setup before
+// every /presets read), answered SETUP_INACTIVE. What the re-assert does cost
+// is a few seconds in which the speaker's preset list reads empty while the
+// firmware re-reads its account; LastAccountPost lets the preset forensics
+// wait that window out.
 func (m *Manager) ensure(ctx context.Context, force bool) error {
 	if !m.inFlight.CompareAndSwap(false, true) {
 		// Another trigger's cycle is already running; it answers for this
