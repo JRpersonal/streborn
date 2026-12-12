@@ -68,9 +68,10 @@ type deadKeyVerdict struct {
 	Source string
 	// Why says why the key is (or is not) dead, for the log.
 	Why string
-	// Reonboarding is set when the speaker's list was read inside its account
-	// re-onboarding after STR's own re-assert (reonboardwindow.go): the read
-	// proves nothing, so the press is neither a dead key nor a hold.
+	// Reonboarding is set when the speaker's list was read empty inside the
+	// window after STR's own account re-assert (reonboardwindow.go): the
+	// re-assert dropped the keys and the reconcile is writing them back, so
+	// the press is neither a dead key nor a hold.
 	Reonboarding bool
 	// Double is set when the press was the second of two quick presses of
 	// the key (doublePressWindow): the listener asked for the key's second
@@ -135,12 +136,12 @@ func deadKeyOnBox(store *presets.Store, boxHost string, slot int) deadKeyVerdict
 	}
 	entries, err := fetchBoxPresetsFullFn(boxHost)
 	if emptyListIsNoEvidence(entries, err) {
-		// The speaker is re-reading its account after STR's own re-assert and
-		// lists no key at all for those seconds (#2479). That says nothing
-		// about this key, and playing it now would only be refused 1036 by a
+		// STR's own re-assert just made the speaker drop every key, and the
+		// reconcile is writing them back (#2479). That says nothing about
+		// this key, and playing it now would only be refused 1036 by a
 		// speaker mid-login, whose 1036 asks for yet another re-login.
 		return deadKeyVerdict{Name: p.Name, Type: p.Type, Reonboarding: true,
-			Why: "the speaker's key list read empty while it re-reads its account after STR's account re-assert; not evidence of a lost key"}
+			Why: "the speaker's key list read empty right after STR's account re-assert, which drops the keys until STR writes them back; not evidence of a lost key"}
 	}
 	v := deadKeyFromList(slot, p, have, entries, err)
 	if v.Dead {
@@ -203,7 +204,7 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 	}
 	v := h.deadKey(p.slot)
 	if v.Reonboarding {
-		// No evidence either way while the speaker re-reads its account
+		// No evidence either way right after STR's account re-assert
 		// (#2479). The press is answered as decided, so statsHold does not
 		// read it as a hold and save what plays over a key that is fine.
 		h.mu.Lock()
@@ -211,7 +212,7 @@ func (h *holdSaver) deadKeyPress(p holdPress) bool {
 			h.press.used = true
 		}
 		h.mu.Unlock()
-		h.logger.Info("dead key: the press came while the speaker re-reads its account after STR's account re-assert, read neither as a dead key nor as a hold",
+		h.logger.Info("dead key: the press came right after STR's account re-assert, while STR writes the dropped keys back; read neither as a dead key nor as a hold",
 			"slot", p.slot, "why", v.Why)
 		return true
 	}

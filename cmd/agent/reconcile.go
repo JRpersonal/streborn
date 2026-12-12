@@ -460,6 +460,16 @@ func boxPresetURL(p presets.Preset) string {
 // would suppress a legitimate sync after a reboot.
 const fullPresetWriteWindow = 120 * time.Second
 
+// noteFullWrite tells the initial sync it has nothing left to do when the pass
+// about to write wrote every slot: a forced pass, or one whose list was empty
+// because STR's own account re-assert dropped the keys (reassertDrop), forced
+// or not.
+func (r *reconciler) noteFullWrite(forceFull, reassertDrop bool) {
+	if forceFull || reassertDrop {
+		r.fullPresetWriteAt.Store(time.Now().Unix())
+	}
+}
+
 // initialSyncShouldStandDown reports whether a full pass has just written every
 // slot this sync would write.
 func (r *reconciler) initialSyncShouldStandDown() bool {
@@ -489,9 +499,9 @@ func (r *reconciler) initialSync() {
 	if len(specs) == 0 {
 		return
 	}
-	// The speaker may still be re-reading its account after the start-up
-	// re-assert, and the reconcile may be waiting that out to write every
-	// slot itself: let it, then see below whether anything is left to do.
+	// The start-up account re-assert drops the speaker's keys, and the
+	// reconcile may be writing every slot back right now or be about to:
+	// let it, then see below whether anything is left to do.
 	r.waitOutReonboardingPass()
 	// A full pass in the last couple of minutes has already written every slot
 	// this would write, and writing them again is pure NAND wear on hardware
@@ -614,10 +624,10 @@ type reconciler struct {
 	// Atomic because the pass stamps it on the run goroutine and initialSync
 	// reads it on its own.
 	fullPresetWriteAt atomic.Int64
-	// reonboardHold is set while a pass waits out the speaker's account
-	// re-onboarding before it reads the preset list again (reonboardwindow.go),
-	// and until that pass ends. initialSync waits on it, so the two do not
-	// both write every slot. Shared like fullPresetWriteAt, hence atomic.
+	// reonboardHold is set while a pass that read an empty preset list runs
+	// (reonboardwindow.go), until it ends: it is writing every key back.
+	// initialSync waits on it, so the two do not both write every slot.
+	// Shared like fullPresetWriteAt, hence atomic.
 	reonboardHold atomic.Bool
 
 	// Loop state. Only the run goroutine touches anything below.
@@ -1561,9 +1571,10 @@ func (r *reconciler) keysMissingOnBox() ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Inside the account re-onboarding every key reads missing (#2479); at
-	// a hold ceiling that would run the pass into the music for keys the
-	// speaker is about to list again. Unreadable instead: the pass waits.
+	// Right after STR's account re-assert every key reads missing (#2479):
+	// the re-assert dropped them and the reconcile's own pass writes them
+	// back. At a hold ceiling that would run the forced pass into the music
+	// for them. Unreadable instead: the pass waits.
 	if emptyListIsNoEvidence(entries, nil) {
 		return nil, errReonboarding
 	}
@@ -1635,21 +1646,18 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 		logger.Debug("preset reconcile: box presets not readable", "err", err)
 		return false
 	}
-	// An empty list read while the speaker re-reads its account after STR's
-	// own re-assert, or while it reports a setup in progress, is no evidence
-	// of anything (#2479): wait it out and decide on the read after it. The
-	// hold flag keeps initialSync from writing every slot meanwhile; it stays
-	// set until this pass is done, so the full-write stamp below is in place
-	// before initialSync looks at it.
+	// An empty list right after STR's own account re-assert is that
+	// re-assert's doing: the speaker dropped its keys and this pass writes them
+	// back at once, logged as such rather than as a loss (#2479). An empty list
+	// while the speaker reports a setup in progress holds the pass. The hold
+	// flag keeps initialSync from writing every slot meanwhile; it stays set
+	// until this pass is done, so the full-write stamp below is in place before
+	// initialSync looks at it.
 	if len(entries) == 0 {
 		r.reonboardHold.Store(true)
 		defer r.reonboardHold.Store(false)
 	}
-	entries, setupHold, settled, err := r.presetListEvidence(entries, setupState)
-	if err != nil {
-		logger.Debug("preset reconcile: box presets not readable after the account re-onboarding", "err", err)
-		return false
-	}
+	setupHold, reassertDrop := r.presetListEvidence(entries, setupState, len(stick))
 	if setupHold {
 		return false
 	}
@@ -1661,15 +1669,6 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 	boxLocs := make(map[int]string, len(entries))
 	for _, e := range entries {
 		boxLocs[e.Slot] = e.Location
-	}
-	// A box-side EMPTY list while STR's store has presets is the "all presets
-	// suddenly empty" field state (Wave 2026-07-25: keys dead by evening, a
-	// plug pull did not restore them). WARN with both counts so the bundle
-	// shows the loss moment and whether the re-registration below healed it or
-	// the per-slot AddPreset failures explain why the keys stayed dead.
-	if len(boxLocs) == 0 {
-		logger.Warn("preset forensics: box reports an EMPTY preset list while the STR store has presets (box lost its key registrations; re-registering now)",
-			"storeCount", len(stick), "afterReonboarding", settled)
 	}
 	// Add the STR store presets the box is missing (or all, on a forced full
 	// re-sync). strSlots also drives the prune pass below.
@@ -1822,10 +1821,9 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 		restored += len(writeNativeSlots(boxHost, nativeWrites, logger))
 	}
 	if len(missing) > 0 {
+		r.noteFullWrite(forceFull, reassertDrop)
 		if forceFull {
 			logger.Info("preset reconcile: full re-sync after box became ready (registers hardware buttons)", "slots", len(missing))
-			// Tell the initial sync it has nothing left to do.
-			r.fullPresetWriteAt.Store(time.Now().Unix())
 		} else {
 			logger.Info("preset reconcile: missing slots on box, syncing", "missing", len(missing))
 		}

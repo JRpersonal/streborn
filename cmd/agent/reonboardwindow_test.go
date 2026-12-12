@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"log/slog"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -90,87 +89,106 @@ func TestReonboardWindowLeft(t *testing.T) {
 	}
 }
 
-// TestEmptyListAfterOwnReassertIsReadAgain replays the boot of #2479: STR
-// re-asserts the account, the POST comes back two seconds later, and the
-// reconcile's first pass reads the speaker's preset list four seconds after
-// that. The empty list must not count: the pass waits the window out, reads
-// once more, and goes on with what that read says.
-func TestEmptyListAfterOwnReassertIsReadAgain(t *testing.T) {
+// TestEmptyListAfterOwnReassertIsWrittenBackAtOnce replays the field test of
+// #2479 (Portable in standby, 2026-12-12): STR re-asserts the account, the
+// POST comes back, and the reconcile's first pass reads the speaker's preset
+// list 5.9 s after the POST went out. The speaker has dropped its keys and will
+// not rebuild them, so the pass goes on with the empty list at once (it writes
+// every key back), with no wait, no second read, one INFO line, and no WARN.
+func TestEmptyListAfterOwnReassertIsWrittenBackAtOnce(t *testing.T) {
 	g := newReonboardRig(t)
-	g.assertedAgo(6*time.Second, 2*time.Second)
-	g.reread = sixKeys()
+	g.assertedAgo(5900*time.Millisecond, 2*time.Second)
 	var log bytes.Buffer
 	r := g.reconciler(t, &log)
 
-	out, hold, settled, err := r.presetListEvidence(nil, "SETUP_INACTIVE")
-	if err != nil || hold {
-		t.Fatalf("err=%v hold=%v, want neither", err, hold)
+	hold, drop := r.presetListEvidence(nil, "SETUP_INACTIVE", 6)
+	if hold || !drop {
+		t.Fatalf("hold=%v reassertDrop=%v, want the re-assert drop and no hold", hold, drop)
 	}
-	if !settled || !reflect.DeepEqual(out, sixKeys()) {
-		t.Fatalf("settled=%v out=%v, want the re-read's six keys", settled, out)
+	if g.reads != 0 || g.slept != 0 {
+		t.Errorf("reads=%d slept=%v, want the write-back to start at once", g.reads, g.slept)
 	}
-	if g.reads != 1 {
-		t.Errorf("list read %d times after the window, want exactly once", g.reads)
-	}
-	if want := accountReonboardSettle - 4*time.Second; g.slept != want {
-		t.Errorf("waited %v, want the rest of the window (%v)", g.slept, want)
-	}
-	for _, want := range []string{"not counted as a loss", "sinceAssert=6s", "read the speaker's preset list again", "listed=6"} {
+	for _, want := range []string{"level=INFO", "the speaker dropped its keys when STR re-asserted its account; writing them back", "sinceAssert=5.9s", "storeCount=6"} {
 		if !strings.Contains(log.String(), want) {
 			t.Errorf("log lacks %q:\n%s", want, log.String())
 		}
 	}
+	if strings.Contains(log.String(), "level=WARN") || strings.Contains(log.String(), "EMPTY") {
+		t.Errorf("the expected drop after STR's own re-assert must not log the loss WARN:\n%s", log.String())
+	}
+	if n := strings.Count(log.String(), "\n"); n != 1 {
+		t.Errorf("logged %d lines, want one:\n%s", n, log.String())
+	}
+
+	// Past the short guard window the drop is still the re-assert's: the
+	// first pass can be held, and a second account read wipes the keys again.
+	log.Reset()
+	g.now = g.now.Add(accountReonboardSettle + 30*time.Second)
+	if _, drop := r.presetListEvidence(nil, "SETUP_INACTIVE", 6); !drop || strings.Contains(log.String(), "level=WARN") {
+		t.Fatalf("a minute after the re-assert: reassertDrop=%v, log:\n%s", drop, log.String())
+	}
 }
 
-// TestEmptyListAfterTheWindowStillCounts: a list that is still empty after the
-// window is the real thing, and so is one read when STR sent no account POST
-// at all. Neither waits, and the second is not even read again.
-func TestEmptyListAfterTheWindowStillCounts(t *testing.T) {
-	g := newReonboardRig(t)
-	g.assertedAgo(6*time.Second, 2*time.Second)
-	var log bytes.Buffer
-	r := g.reconciler(t, &log)
-	out, hold, settled, err := r.presetListEvidence(nil, "SETUP_INACTIVE")
-	if err != nil || hold || !settled || len(out) != 0 {
-		t.Fatalf("still empty after the window: out=%v hold=%v settled=%v err=%v, want an empty settled list", out, hold, settled, err)
-	}
-
-	g = newReonboardRig(t)
-	log.Reset()
-	r = g.reconciler(t, &log)
-	out, hold, settled, err = r.presetListEvidence(nil, "SETUP_INACTIVE")
-	if err != nil || hold || settled || len(out) != 0 || g.reads != 0 || g.slept != 0 {
-		t.Fatalf("no POST: out=%v hold=%v settled=%v err=%v reads=%d slept=%v, want the empty list at once", out, hold, settled, err, g.reads, g.slept)
-	}
-	if log.Len() != 0 {
-		t.Errorf("an ordinary empty list must leave the logging to the pass:\n%s", log.String())
+// TestEmptyListWithoutReassertWarns: an empty list no re-assert explains is
+// the real loss and keeps the WARN: none was sent in this process, the last one
+// is long past, or it lies in the future of the read.
+func TestEmptyListWithoutReassertWarns(t *testing.T) {
+	for name, setup := range map[string]func(g *reonboardRig){
+		"no re-assert in this process": func(*reonboardRig) {},
+		"the re-assert is long past": func(g *reonboardRig) {
+			g.assertedAgo(reassertExplainsEmptyFor+time.Second, 2*time.Second)
+		},
+		"a read before the re-assert": func(g *reonboardRig) {
+			g.sent, g.done = g.now.Add(time.Second), time.Time{}
+		},
+	} {
+		g := newReonboardRig(t)
+		setup(g)
+		var log bytes.Buffer
+		r := g.reconciler(t, &log)
+		hold, drop := r.presetListEvidence(nil, "SETUP_INACTIVE", 6)
+		if hold || drop || g.reads != 0 || g.slept != 0 {
+			t.Errorf("%s: hold=%v reassertDrop=%v reads=%d slept=%v, want the empty list counted at once", name, hold, drop, g.reads, g.slept)
+		}
+		if !strings.Contains(log.String(), "level=WARN") || !strings.Contains(log.String(), "box reports an EMPTY preset list") || !strings.Contains(log.String(), "storeCount=6") {
+			t.Errorf("%s: want the loss WARN:\n%s", name, log.String())
+		}
+		if strings.Contains(log.String(), "re-asserted its account") {
+			t.Errorf("%s: a loss must not be put down to a re-assert:\n%s", name, log.String())
+		}
 	}
 }
 
 // TestNonEmptyListIsTakenAsIs: a list with keys on it is evidence whatever the
-// window says, and costs no second read.
+// window says, logs nothing and costs no second read.
 func TestNonEmptyListIsTakenAsIs(t *testing.T) {
 	g := newReonboardRig(t)
 	g.assertedAgo(3*time.Second, time.Second)
 	var log bytes.Buffer
 	r := g.reconciler(t, &log)
-	in := sixKeys()[:2]
-	out, hold, settled, err := r.presetListEvidence(in, "SETUP_INACTIVE")
-	if err != nil || hold || settled || !reflect.DeepEqual(out, in) || g.reads != 0 || g.slept != 0 {
-		t.Fatalf("out=%v hold=%v settled=%v err=%v reads=%d slept=%v", out, hold, settled, err, g.reads, g.slept)
+	hold, drop := r.presetListEvidence(sixKeys()[:2], "SETUP_INACTIVE", 6)
+	if hold || drop || g.reads != 0 || g.slept != 0 || log.Len() != 0 {
+		t.Fatalf("hold=%v reassertDrop=%v reads=%d slept=%v log=%q", hold, drop, g.reads, g.slept, log.String())
 	}
 }
 
-// TestEmptyListReReadErrorIsReported: the read after the window can fail like
-// any other; the pass must see the error, not an empty list.
-func TestEmptyListReReadErrorIsReported(t *testing.T) {
-	g := newReonboardRig(t)
-	g.assertedAgo(3*time.Second, time.Second)
-	fetchBoxPresetsFullFn = func(string) ([]boxPresetEntry, error) { return nil, errors.New("timeout") }
-	var log bytes.Buffer
-	r := g.reconciler(t, &log)
-	if _, _, _, err := r.presetListEvidence(nil, "SETUP_INACTIVE"); err == nil {
-		t.Fatal("a failed re-read must be reported")
+// TestReassertDropPassStampsTheFullWrite: the pass that writes the dropped keys
+// back writes every slot, forced or not, so the initial sync behind it must
+// stand down instead of writing them all a second time.
+func TestReassertDropPassStampsTheFullWrite(t *testing.T) {
+	r := newTestReconciler(t)
+	r.noteFullWrite(false, false)
+	if r.initialSyncShouldStandDown() {
+		t.Fatal("a missing-only pass must not stand the initial sync down")
+	}
+	r.noteFullWrite(false, true)
+	if !r.initialSyncShouldStandDown() {
+		t.Fatal("after the re-assert drop's write-back the initial sync must stand down")
+	}
+	r.fullPresetWriteAt.Store(0)
+	r.noteFullWrite(true, false)
+	if !r.initialSyncShouldStandDown() {
+		t.Fatal("after a forced full pass the initial sync must stand down")
 	}
 }
 
@@ -183,34 +201,34 @@ func TestEmptyListWhileTheSpeakerIsInSetupHolds(t *testing.T) {
 	var log bytes.Buffer
 	r := g.reconciler(t, &log)
 	for _, st := range []string{"SETUP_INACTIVE", ""} {
-		if _, hold, _, _ := r.presetListEvidence(nil, st); hold {
+		if hold, _ := r.presetListEvidence(nil, st, 6); hold {
 			t.Errorf("state %q held the pass", st)
 		}
 	}
-	if _, hold, _, _ := r.presetListEvidence(nil, "SETUP_WIFI"); !hold {
+	if hold, _ := r.presetListEvidence(nil, "SETUP_WIFI", 6); !hold {
 		t.Fatal("an empty list in setup must hold the pass")
 	}
 	g.now = g.now.Add(forcedSetupHoldCeiling - time.Second)
-	if _, hold, _, _ := r.presetListEvidence(nil, "SETUP_WIFI"); !hold {
+	if hold, _ := r.presetListEvidence(nil, "SETUP_WIFI", 6); !hold {
 		t.Fatal("still inside the setup ceiling, the pass must hold")
 	}
 	if n := strings.Count(log.String(), "reports a setup in progress"); n != 1 {
 		t.Errorf("the setup hold logged %d times, want once per stretch:\n%s", n, log.String())
 	}
 	g.now = g.now.Add(2 * time.Second)
-	if _, hold, _, _ := r.presetListEvidence(nil, "SETUP_WIFI"); hold {
+	if hold, _ := r.presetListEvidence(nil, "SETUP_WIFI", 6); hold {
 		t.Fatal("past the setup ceiling the empty list must count")
 	}
 	// A list with keys on it is never held, setup or not.
-	if _, hold, _, _ := r.presetListEvidence(sixKeys(), "SETUP_WIFI"); hold {
+	if hold, _ := r.presetListEvidence(sixKeys(), "SETUP_WIFI", 6); hold {
 		t.Fatal("a list with keys must not be held")
 	}
 }
 
 // TestKeysMissingInsideReonboardingIsUnreadable: at a hold ceiling, an empty
 // list inside the window would run the forced pass into the music for keys
-// the speaker is about to list again. It reads as unreadable instead, which
-// makes the pass wait (ceilingRunsPass).
+// the re-assert dropped and the reconcile's own pass writes back. It reads as
+// unreadable instead, which makes the pass wait (ceilingRunsPass).
 func TestKeysMissingInsideReonboardingIsUnreadable(t *testing.T) {
 	g := newReonboardRig(t)
 	g.assertedAgo(3*time.Second, time.Second)
@@ -230,8 +248,10 @@ func TestKeysMissingInsideReonboardingIsUnreadable(t *testing.T) {
 	}
 }
 
-// TestDeadKeyInsideReonboardingIsNoEvidence: a press while the speaker
-// re-reads its account finds an empty list. That is not a dead key.
+// TestDeadKeyInsideReonboardingIsNoEvidence: a press right after STR's account
+// re-assert finds the empty list the re-assert left. That is not a dead key:
+// the reconcile is writing the keys back, and playing one now would be
+// refused 1036 by a speaker mid-login.
 func TestDeadKeyInsideReonboardingIsNoEvidence(t *testing.T) {
 	g := newReonboardRig(t)
 	origSrc := boxNowPlayingSourceFn

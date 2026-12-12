@@ -240,13 +240,12 @@ func hasMargeUUID(body []byte) bool {
 // recent setMargeAccount POST: when it went out and when it came back, whatever
 // the outcome (a POST that timed out may still have landed on the speaker).
 //
-// The POST re-onboards the speaker with marge: the firmware drops its own
-// preset list and its hardware-key registrations, reads the account document
-// (/full) again and rebuilds them over the next seconds. A preset list read in
-// that window reads EMPTY on a speaker that has lost nothing, so the agent's
-// preset forensics read these stamps to tell that window from a real loss
-// (#2479: every boot logged "box reports an EMPTY preset list" a few seconds
-// after the start-up re-assert). Package-level, like boxcli's wake stamp,
+// The POST re-onboards the speaker with marge: the firmware reads the account
+// document (/full) again and drops its own preset list and its hardware-key
+// registrations. It does not rebuild them by itself: the list stays EMPTY
+// until the agent writes the keys back (field test 2026-12-12, #2479). The
+// agent reads these stamps to tell that expected drop from a real loss, which
+// every boot used to log as "box reports an EMPTY preset list". Package-level, like boxcli's wake stamp,
 // because every Manager in the process talks to the same speaker.
 var accountPostSent, accountPostDone atomic.Int64
 
@@ -324,9 +323,9 @@ func (m *Manager) EnsurePaired(ctx context.Context) error {
 // "EVT_SYSTEM_SETUP: SETUP_ENTER, RequestType =1" lines beside it in a bundle
 // are the firmware logging a GET /setup (the reconcile reads /setup before
 // every /presets read), answered SETUP_INACTIVE. What the re-assert does cost
-// is a few seconds in which the speaker's preset list reads empty while the
-// firmware re-reads its account; LastAccountPost lets the preset forensics
-// wait that window out.
+// is the speaker's preset list: the firmware drops it when it re-reads its
+// account, and the agent writes it back right away; LastAccountPost lets the
+// preset forensics tell that drop from a real loss.
 func (m *Manager) ensure(ctx context.Context, force bool) error {
 	if !m.inFlight.CompareAndSwap(false, true) {
 		// Another trigger's cycle is already running; it answers for this
