@@ -22,7 +22,9 @@ import (
 //
 //	refused        Spotify refused the audio keys for the account on this
 //	               engine and it has not played here since (refused.json,
-//	               accountrefused.go). Free marks one whose plan the speaker
+//	               accountrefused.go), or the account logged in now while
+//	               its plan is free or open, which never gets as far as a
+//	               refusal (freeActiveAccountLocked). Free marks one whose plan the speaker
 //	               knows to be free or open: Premium is the cure for that one,
 //	               not Spotify support. Premium marks one whose stored plan
 //	               reads Premium. The speaker learns an account's plan only
@@ -71,8 +73,8 @@ type BlockedAccount struct {
 
 // blockedAccounts lists what the speaker knows Spotify blocks, the login
 // refusal first (its step is the one the owner can take at once), then the
-// refused accounts in id order, so two replies list the same thing the same
-// way. active is the account the engine is logged in as now ("" for none or
+// refused accounts in id order, then the logged-in account when only its free
+// plan stands in its way, so two replies list the same thing the same way. active is the account the engine is logged in as now ("" for none or
 // unknown). An account whose login Spotify rejected is not listed again as
 // refused: until it is logged in again, the login is what stands in its way.
 func (m *Manager) blockedAccounts(active string) []BlockedAccount {
@@ -100,12 +102,47 @@ func (m *Manager) blockedAccounts(active string) []BlockedAccount {
 			Premium: plan == keyAcctPremium,
 		})
 	}
+	if free := m.freeActiveAccountLocked(active, rejected); free != "" {
+		out = append(out, BlockedAccount{Account: free, Kind: blockedRefused, Free: true})
+	}
 	m.mu.Unlock()
 	// After the unlock: chooseKeyAccount and accountWorks take m.mu.
 	for i := range out {
 		out[i].KeysPlay = m.keyPlaysElsewhere(out[i].Account, active)
 	}
 	return out
+}
+
+// freeActiveAccountLocked names the account logged in now when the speaker
+// knows its plan to be free or open and refused.json does not list it yet: ""
+// otherwise. Caller holds m.mu, with the refusals loaded.
+//
+// refused.json alone was not enough for a free account (#2318). The recall
+// gate refuses a key of the logged-in free account before the speaker is
+// woken (PremiumRequired, "recall needs Premium, not waking the speaker"), so
+// the engine never asks for an audio key and the refusal is never recorded.
+// Once refused.json was emptied (the one-time reset of refusalreset.go after
+// v1.16.0, or an account that played once and lapsed to free since), that key
+// lost its badge for good, and a press only brought back the short "needs
+// Premium" outcome. The plan is the speaker's own knowledge, so the entry goes
+// by itself the moment Spotify reports Premium for the account.
+//
+// Only the logged-in account: its plan is the one the gate judges, and the
+// one the speaker read in this engine run. Another account's free plan is a
+// remembered one that may be out of date; a press of its key switches the
+// engine to it, which then either records the refusal in refused.json or
+// makes it the logged-in account this function reads.
+func (m *Manager) freeActiveAccountLocked(active, rejected string) string {
+	if active == "" || active == rejected {
+		return ""
+	}
+	if _, listed := m.refusedAccounts[active]; listed {
+		return ""
+	}
+	if plan := m.accountPlanLocked(active, active); plan != keyAcctFree && plan != keyAcctOpen {
+		return ""
+	}
+	return active
 }
 
 // keyPlaysElsewhere reports whether a key saved under account, holding a list
