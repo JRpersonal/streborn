@@ -6,7 +6,7 @@
 // current layout never sees them:
 //
 //   - "Save the playing playlist to a key": what the selected speaker plays from
-//     Spotify, its keys (six, or twelve behind the same Once | Twice switch the
+//     Spotify, its keys (six, or twelve behind the same 1× | 2× switch the
 //     Radio view's keys have, #1110/#1587), and one named action that stores it through the
 //     same save path a long press on a key in the Music view takes
 //     (saveSpotifyToSlot). Done is said only after the speaker stored it; every
@@ -219,7 +219,7 @@ function sp2KeyNumHTML(slot) {
   return `<span class="sp2-key-n is-row2" aria-hidden="true"><span class="row2-badge">${escapeHtml(t('preset.row2.badge'))}</span>${slotKey(slot)}</span>`;
 }
 
-// rowTabsHTML is the Once | Twice switch over the keys, the same one the Radio
+// rowTabsHTML is the 1× | 2× switch over the keys, the same one the Radio
 // view and the key picker have, on a speaker that keeps the second row only.
 function rowTabsHTML(m) {
   if (m.rows < 2) return '';
