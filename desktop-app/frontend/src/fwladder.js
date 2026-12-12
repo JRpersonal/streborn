@@ -486,6 +486,7 @@ export function persistable(st) {
     finalByStick: !!s.finalByStick,
     seen: s.seen || '',
     stickDrive: s.stickDrive || '',
+    viaStick: s.viaStick || '',
   };
 }
 
@@ -525,6 +526,27 @@ export function resumeState(plan, saved) {
   }
   if (st.fallbackFor && !fallbacksFor(plan, st.fallbackFor).length) st.fallbackFor = '';
   return st;
+}
+
+// resumeOnNet sends a resumed step back to the network screen when nothing
+// says the stick was chosen for it in a build that offers the network route.
+// viaStick holds the step a stick screen was opened for; a state saved before
+// the network route existed has none. An ST10 owner on 9.0.41 (2026-12-11)
+// had prepared a stick for 14.00.33 in v1.15.0, and v1.16.0 resumed him on
+// "the stick is ready" (screen C) for a stick wiped since, with the network
+// update for the same step two screens away and never seen. A deliberate
+// stick choice in this build (the stick fold, a page that did not take the
+// file, "Prepare the stick again") records the step and stays on the stick.
+//   net: whether this speaker can take a step over the network
+export function resumeOnNet(plan, st, net) {
+  const s = st || {};
+  if (!net || !s.started || s.finalByStick) return s;
+  if (s.screen !== 'B' && s.screen !== 'C') return s;
+  if (!plan || plan.status !== 'ladder') return s;
+  const step = currentStep(plan, s);
+  if (!step || step.source === 'bose') return s;
+  if (s.viaStick === step.id) return s;
+  return { ...s, screen: 'N' };
 }
 
 // ---- rendering ----
@@ -732,7 +754,7 @@ function stickReadyHtml(st, step) {
     + (st.ejectedByHand ? `<div class="small fw-ladder-note">${esc(t('fwLadder.ejectByHand'))}</div>` : '');
 }
 
-function screenC(plan, st, step, ident) {
+function screenC(plan, st, step, ident, net) {
   const model = plan.model || (ident && ident.model) || '';
   let check = '';
   if (st.rechecking) check = `<div class="small">${esc(t('fwLadder.checking'))}</div>`;
@@ -744,6 +766,12 @@ function screenC(plan, st, step, ident) {
   }
   return stepHeader(plan, st, step)
     + stickReadyHtml(st, step)
+    // The network route stays one click away here too: the stick may have
+    // been wiped or lent since it was written, and screen C was the only
+    // screen without a way back to it (an ST10 owner, 2026-12-11).
+    + (net && !st.finalByStick && !st.rechecking
+      ? `<div class="small" data-ladder-note="net-from-c"><a href="#" class="link" data-ladder="net-retry">${esc(t('fwLadder.netBack'))}</a></div>`
+      : '')
     + `<div><b>${esc(t('fwLadder.installTitle'))}</b></div>`
     + '<ol class="fw-guide-steps">'
     + `<li>${esc(t(powerOffKey(model)))}</li>`
@@ -904,7 +932,7 @@ export function ladderHtml(ident, plan, st, guideMount) {
       const step = currentStep(plan, s);
       if (!step) return '';
       if (view === 'N') return screenN(plan, s, step, ident);
-      return view === 'B' ? screenB(plan, s, step, net) : screenC(plan, s, step, ident);
+      return view === 'B' ? screenB(plan, s, step, net) : screenC(plan, s, step, ident, net);
     }
     default:
       return '';
@@ -990,6 +1018,14 @@ class LadderController {
 
   set(patch) {
     Object.assign(this.sess.st, patch);
+    // Which step the stick was chosen for (resumeOnNet): a stick screen
+    // records it, the network screen clears it.
+    if (patch && (patch.screen === 'B' || patch.screen === 'C')) {
+      const step = this.sess.plan ? currentStep(this.sess.plan, this.sess.st) : null;
+      this.sess.st.viaStick = step ? step.id : (this.sess.st.stepId || '');
+    } else if (patch && patch.screen === 'N') {
+      this.sess.st.viaStick = '';
+    }
     if (this.sess.plan) {
       for (const k of ladderKeys(this.sess.plan, this.id)) saveLadderState(k, this.sess.st);
     }
@@ -1031,7 +1067,7 @@ class LadderController {
     if (prevDevice && !plan.deviceId) plan.deviceId = prevDevice;
     this.sess.plan = plan;
     if (!planner) {
-      this.sess.st = { ...resumeState(plan, loadLadderStateAny(ladderKeys(plan, this.id))) };
+      this.sess.st = { ...resumeOnNet(plan, resumeState(plan, loadLadderStateAny(ladderKeys(plan, this.id))), this.net) };
     } else {
       this.sess.st = { ...this.st, ...resumeState(plan, persistable(this.st)), manual: false };
     }
