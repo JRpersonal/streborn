@@ -2488,6 +2488,13 @@ var allowedCORSOrigins = map[string]bool{
 	// foreign as one on the open web.
 	"http://localhost:34115": true,
 	"http://127.0.0.1:34115": true,
+	// Inside the `wails dev` WINDOW (not a browser tab on the dev server)
+	// Wails appends the dev-server port to the webview host, so the window's
+	// origin is wails.localhost:34115 (WebView2) or wails://wails.localhost:34115
+	// (WKWebView, WebKitGTK). Without these the dev window's direct writes to a
+	// speaker (mute, zone mute, every boxFetch POST/PUT) answer 403.
+	"http://wails.localhost:34115":  true,
+	"wails://wails.localhost:34115": true,
 }
 
 // corsMiddleware lets the desktop app's webview read this agent's answers, and
