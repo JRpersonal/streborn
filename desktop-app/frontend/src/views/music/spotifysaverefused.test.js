@@ -80,23 +80,60 @@ describe('the agent refuses a Spotify key no account could play', () => {
     expect(api.LogSpotifySaveGate).not.toHaveBeenCalled();
   });
 
-  it('says it in the key line of the UI 2.0 layout', async () => {
+  it('says it in the key line of the UI 2.0 layout: short, with the steps as the full text', async () => {
     api.SaveSpotifyPreset.mockRejectedValue(NO_LOGIN);
     const report = vi.fn();
     await save.saveCurrentToSlot(2, report);
-    const [text, kind] = report.mock.calls.at(-1);
+    const [text, kind, full] = report.mock.calls.at(-1);
     expect(kind).toBe('error');
-    expect(text).toContain(en['preset.spotifyKeyNoLogin']);
+    // Discussion #2434: the note sits in key 2 already, so it does not say
+    // "Key 2 of Bose 1 was not changed", and it fits in two lines.
+    expect(text).toBe(en['preset.spotifyKeyRefused']);
+    expect(text).toBe("Stream not saved to key: Connect a Spotify Premium account to the speaker's (STR) entry.");
+    expect(text).not.toContain('Bose 1');
     expect(text).not.toContain('confirmed');
+    expect(full).toBe(en['preset.spotifyKeyRefusedHelp']);
+    expect(full).toContain('(STR) in its name');
+  });
+
+  it('adds why to the steps for a free or blocked account', async () => {
+    api.SaveSpotifyPreset.mockRejectedValue(CANNOT_PLAY);
+    const report = vi.fn();
+    await save.saveCurrentToSlot(2, report);
+    const [text, kind, full] = report.mock.calls.at(-1);
+    expect(kind).toBe('error');
+    expect(text).toBe(en['preset.spotifyKeyRefused']);
+    expect(full).toBe(`${en['preset.spotifyKeyRefusedAccount']} ${en['preset.spotifyKeyRefusedHelp']}`);
+  });
+
+  it('gives a note only for the two refusals', () => {
+    expect(save.spotifyKeyRefusalNote('preset.spotifyKeyNoLogin')).toEqual({ text: en['preset.spotifyKeyRefused'], full: en['preset.spotifyKeyRefusedHelp'] });
+    expect(save.spotifyKeyRefusalNote('preset.spotifyKeyNoPlayableAccount').full).toContain(en['preset.spotifyKeyRefusedAccount']);
+    expect(save.spotifyKeyRefusalNote('preset.spotifyNotSaveable')).toBeNull();
+    expect(save.spotifyKeyRefusalNote('')).toBeNull();
+  });
+
+  it('keeps other errors in the key line as before, named with the key', async () => {
+    api.SaveSpotifyPreset.mockRejectedValue('status 422: {"code":"spotify-uri-unplayable"}');
+    const report = vi.fn();
+    await save.saveCurrentToSlot(2, report);
+    const [text, kind, full] = report.mock.calls.at(-1);
+    expect(kind).toBe('error');
+    expect(text).toMatch(/^Key 2 of Bose 1 was not changed: /);
+    expect(full).toBeUndefined();
   });
 
   it('every language says where to connect', () => {
     for (const code of ['en', 'de', 'fr', 'es', 'it', 'ja', 'uk', 'nl', 'pl', 'lt', 'lv', 'tr', 'ar', 'zh-Hant']) {
       const b = JSON.parse(readFileSync(join(here, `../../i18n/bundles/${code}.json`), 'utf8'));
-      for (const k of ['preset.spotifyKeyNoLogin', 'preset.spotifyKeyNoPlayableAccount']) {
+      for (const k of ['preset.spotifyKeyNoLogin', 'preset.spotifyKeyNoPlayableAccount', 'preset.spotifyKeyRefused', 'preset.spotifyKeyRefusedHelp']) {
         expect(b[k], `${code} ${k}`).toBeTruthy();
         expect(b[k], `${code} ${k}`).toContain('(STR)');
       }
+      expect(b['preset.spotifyKeyRefusedAccount'], `${code} preset.spotifyKeyRefusedAccount`).toBeTruthy();
+      // Two lines of a key tile: the short note stays short in every language.
+      expect(b['preset.spotifyKeyRefused'].length, `${code} short note`).toBeLessThanOrEqual(120);
+      expect(b['preset.spotifyKeyRefused'], `${code} short note`).toContain('Premium');
     }
   });
 });

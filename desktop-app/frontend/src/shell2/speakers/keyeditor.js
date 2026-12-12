@@ -1249,9 +1249,11 @@ async function saveThroughApp(b, slot) {
   let last = null;
   let cleared = false;
   let conflict = null;
-  await deps.saveCurrentToSlot(slot, (text, kind) => {
+  // A short note with steps of its own (full, the Spotify key refusal of
+  // #2434) says both here: the editor's line is no key tile it could stretch.
+  await deps.saveCurrentToSlot(slot, (text, kind, full = '') => {
     if (text == null) { cleared = true; last = null; return; }
-    last = { tone: kind, text };
+    last = { tone: kind, text: full ? `${text} ${full}` : text };
   }, { onConflict: (err) => { conflict = err; } });
   if (conflict) throw conflict;
   // A cleared line is a speaker switched while the save was out: it said

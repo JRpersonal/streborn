@@ -719,7 +719,8 @@ html.ui2 #view-box #boxHint { display: none; }
    repeats it.
 
    The line spans the tile's whole width (both grid columns) and stops after
-   four lines; the rest is in its tooltip (ui2radio.js keyStatusLine) and a
+   two lines, so no note stretches its tile by more than that (discussion
+   #2434); the rest is in its tooltip (ui2radio.js keyStatusLine) and a
    screen reader reads all of it. Without the span it fell into the first
    column, the one "Key n" sits in, and a badge in the head (#2353) shrinks
    that column to a few words: a long save notice then ran down the tile one
@@ -737,8 +738,8 @@ html.ui2 #view-box .preset .ui2-key-status {
   overflow-wrap: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
 }
 html.ui2 #view-box .preset .ui2-key-status:empty { display: none; }

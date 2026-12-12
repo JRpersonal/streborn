@@ -457,16 +457,35 @@ export function spotifyKeySaveRefusalKey(err) {
   return m && Object.hasOwn(SPOTIFY_KEY_SAVE_REFUSALS, m[1]) ? SPOTIFY_KEY_SAVE_REFUSALS[m[1]] : '';
 }
 
+// spotifyKeyRefusalNote is such a refusal as a key tile says it (discussion
+// #2434): text, two short lines in the key itself, without "Key 3 of Kitchen
+// was not changed", since the note already sits in key 3; full, the steps,
+// for the tooltip and the screen reader. A free or blocked account adds why.
+// refusalKey is a spotifyKeySaveRefusalKey answer; null for anything else.
+export function spotifyKeyRefusalNote(refusalKey) {
+  if (!Object.values(SPOTIFY_KEY_SAVE_REFUSALS).includes(refusalKey)) return null;
+  const why = refusalKey === SPOTIFY_KEY_SAVE_REFUSALS['spotify-key-account-cannot-play']
+    ? `${t('preset.spotifyKeyRefusedAccount')} `
+    : '';
+  return { text: t('preset.spotifyKeyRefused'), full: why + t('preset.spotifyKeyRefusedHelp') };
+}
+
 // keySpotifyReport is how a Spotify save speaks in the UI 2.0 preview's key
 // line: the errors there, the notices collected for the verdict that follows
-// the read-back, and nothing at all for a speaker switched meanwhile.
+// the read-back, and nothing at all for a speaker switched meanwhile. The
+// agent's refusal of a key no account could play says so in two short lines
+// and hands its steps over as the line's full text (report's third argument).
 function keySpotifyReport(slot, report, onConflict = null) {
   const notes = [];
   return {
     notes,
     saved: () => {},
     notice: (key) => { notes.push(t(key)); },
-    error: (key) => reportKeyFailed(report, slot, t(key)),
+    error: (key) => {
+      const refusal = spotifyKeyRefusalNote(key);
+      if (refusal) report(refusal.text, 'error', refusal.full);
+      else reportKeyFailed(report, slot, t(key));
+    },
     failed: (err) => showPresetSaveError(err, slot, report, onConflict),
     switched: () => report(null),
   };
