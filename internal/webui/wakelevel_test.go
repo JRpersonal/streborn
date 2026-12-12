@@ -376,8 +376,8 @@ func TestWakeRestoreTargetIsNeverZero(t *testing.T) {
 }
 
 // #2181: a wake for a play switches the speaker on, so a configured start
-// volume beats everything known about its earlier level. A group wake keeps
-// that earlier level, and without a start volume nothing changes.
+// volume beats everything known about its earlier level. So does a group
+// wake that switched the speaker on; without a start volume nothing changes.
 func TestWakeRestoreTargetForAPlayIsTheStartVolume(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -397,7 +397,9 @@ func TestWakeRestoreTargetForAPlayIsTheStartVolume(t *testing.T) {
 		{"play over the level before standby", wakeLevelInputs{remembered: 45, forPlay: true}, 25, 30},
 		{"play over the power-on level", wakeLevelInputs{forPlay: true}, 25, 30},
 		{"play with nothing known", wakeLevelInputs{forPlay: true}, 0, 30},
-		{"group wake keeps the level before standby", wakeLevelInputs{remembered: 45}, 25, 45},
+		{"a wake that switched nothing on keeps the level before standby", wakeLevelInputs{remembered: 45}, 25, 45},
+		{"group wake that switched the speaker on", wakeLevelInputs{remembered: 45, forGroup: true}, 25, 30},
+		{"group wake with only a standby read", wakeLevelInputs{standby: 41, forGroup: true}, 0, 30},
 	}
 	for _, c := range cases {
 		if got, _ := s.wakeRestoreTarget(c.in, c.powerOn); got != c.want {

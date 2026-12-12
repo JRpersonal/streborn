@@ -34,6 +34,11 @@ type quietWakeState struct {
 	// took it down. The restore falls back to it when nothing better is
 	// known (wakelevel.go). Guarded by mu.
 	powerOn int
+	// since is when the current hold began: the first muting wake that found
+	// the level free (begin). A person's volume change after it is the
+	// listener's level for the restore to leave (restoreWokenLevel); anything
+	// else the speaker shows by then is its own. Guarded by mu.
+	since time.Time
 	// episodeUntil is how long this speaker counts as "STR woke me for
 	// a group operation", independently of the mute. until answers a
 	// different question (is the level still held down) and the zone join
@@ -96,6 +101,7 @@ func (q *quietWakeState) begin() {
 	defer q.mu.Unlock()
 	if !q.holdingLocked() {
 		q.powerOn = 0
+		q.since = time.Now()
 	}
 	q.waking++
 }
@@ -132,6 +138,14 @@ func (q *quietWakeState) heldPowerOn() int {
 	return q.powerOn
 }
 
+// heldSince returns when the current (or the last) hold began, zero when
+// none ever did.
+func (q *quietWakeState) heldSince() time.Time {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.since
+}
+
 // arm remembers what is known about the level a quiet wake muted from and
 // sets the deadline of the bounded fallback restore. What the first arming
 // knew wins, and a later one only fills in what the first did not know: the
@@ -157,6 +171,9 @@ func (q *quietWakeState) arm(in wakeLevelInputs, window time.Duration) {
 		if q.in.standby <= 0 {
 			q.in.standby = in.standby
 		}
+		// A group wake that switched the speaker on stays one, whichever
+		// arming said so first.
+		q.in.forGroup = q.in.forGroup || in.forGroup
 	}
 	q.until = time.Now().Add(window)
 }
