@@ -411,11 +411,50 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 	// re-issued Stop, then an honest answer, so callers can escalate (reboot
 	// hint) instead of trusting a blind 200.
 	if state, ok := s.verifyRendererStopped(r.Context()); !ok {
+		if why, off := s.stopTransportStale(r.Context()); off {
+			s.logger.Info("stop: the UPnP transport still reports PLAYING but "+why+"; not a control wedge", "transportState", state)
+			writeJSON(w, http.StatusOK, map[string]string{"status": "stopped"})
+			return
+		}
 		s.logger.Warn("stop: renderer ignored Stop and keeps playing (control wedge, a reboot usually clears it)", "transportState", state)
 		writeJSON(w, http.StatusOK, map[string]string{"status": "stopped", "renderer": "still-playing"})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "stopped"})
+}
+
+// stopTransportStale reports whether a transport that still says PLAYING
+// after a Stop is only a stale reading, and why. The UPnP transport state is
+// not updated when the speaker leaves playback through its own source
+// machine: a speaker that went to STANDBY (switched off, or dropped there by
+// a group dissolve) keeps answering PLAYING on :8091. Field case (ST10 + ST30,
+// agent v1.16.0, 2026-12-12): a group was dissolved, the speaker had already
+// gone to STANDBY, and the stop sent 3 s later was reported as a control
+// wedge. A speaker that is simply off is never wedged.
+//
+// The speaker's own now_playing decides: STANDBY is off. Right after a zone
+// change the transport may still carry the group's stream, so a speaker that
+// left a group moments ago and does not report itself as playing is not
+// judged either. An unreadable speaker keeps the wedge verdict.
+func (s *Server) stopTransportStale(ctx context.Context) (string, bool) {
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
+	np, err := s.readBoxNow(rctx)
+	if err != nil || np == nil {
+		return "", false
+	}
+	if np.IsStandby() {
+		return "the speaker is in standby", true
+	}
+	if changed, age := s.zoneJustChanged(); changed && !np.IsPlaying() {
+		status := np.Status()
+		if status == "" {
+			status = "no play state"
+		}
+		return "the speaker left or changed a group " + age.Round(time.Second).String() +
+			" ago and itself reports " + status, true
+	}
+	return "", false
 }
 
 // verifyRendererStopped polls the renderer's transport state briefly after a
