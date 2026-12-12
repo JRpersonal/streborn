@@ -123,6 +123,37 @@ func TestPhoneRemoteRecentCanDeleteAndClear(t *testing.T) {
 	}
 }
 
+// A re-read of the phone page's Recently played keeps the rows that did not
+// change and lets only the newest read draw. It used to wipe the list on every
+// read (twice while the page opens, once per song change), so a tap on a row in
+// that moment was lost. phone-recent-refresh.spec.mjs checks the behaviour;
+// this keeps the wipe from coming back unnoticed.
+func TestPhoneRemoteRecentKeepsUnchangedRows(t *testing.T) {
+	at := strings.Index(indexHTML, "async function loadRecent(")
+	end := strings.Index(indexHTML, "function recentRow(")
+	if at < 0 || end < at {
+		t.Fatal("could not find the phone page's loadRecent and recentRow")
+	}
+	code := indexHTML[at:end]
+	for _, want := range []string{
+		"var seq = ++recentSeq;",
+		"if (seq !== recentSeq) return;",
+		"row.dataset.sig = sig;",
+		"box.insertBefore(n,",
+		"n.recentRow || n",
+	} {
+		if !strings.Contains(code, want) {
+			t.Errorf("loadRecent is missing %q", want)
+		}
+	}
+	if strings.Contains(code, "box.innerHTML = ''") {
+		t.Error("loadRecent wipes the list again; a re-read must keep the unchanged rows")
+	}
+	if !strings.Contains(indexHTML, "conf.recentRow = row;") {
+		t.Error("an open star question no longer names its row, so a re-read drops it")
+	}
+}
+
 // Every new Recently-played string exists in every locale bundle.
 func TestPhoneRemoteLocalesCarryRecentDelete(t *testing.T) {
 	bundles := strings.Count(indexHTML, "now:\"")
