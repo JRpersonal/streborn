@@ -196,6 +196,31 @@ bundle can tell a real `SETUP_AP_OOB` from #367's merely stuck source
 (`SETUP_INACTIVE` with `now_playing source=SETUP`). Nothing in STR can
 stop the firmware re-entering setup, and nothing should try.
 
+## `SETUP_ENTER, RequestType =1` is a read, not a setup
+
+Every `GET /setup` leaves this in the box syslog, in the same second:
+
+```
+WifiConfigTopState:INFO HandleMessage: EVT_SYSTEM_SETUP: SETUP_ENTER, RequestType =1
+WifiConfigTopState:INFO HandleMessage: EVT_SYSTEM_SETUP: ROM_GET , so sending response
+WifiConfigTopState:INFO WifiConfigTopState rsp(<setupStateResponse state="SETUP_INACTIVE" systemstate="SETUP_LANG_SET" />)
+SYSCTRL-STD-OP-STATE:INFO EVT_SYSTEM_SETUP: GET(SETUP_ENTER)
+```
+
+The `SETUP_ENTER` is the request's default enum value, not a state
+change: the answer is `SETUP_INACTIVE`, and nothing changes state. STR's
+reconcile reads `/setup` before every `/presets` read, so this block
+shows up every five minutes and right beside the boot-time preset check.
+A real setup entry carries a `ChangeState(...)` clause (for example
+`ChangeState(StdOp >> SetupMode)`), and the box-log forensics keep only
+those in the agent log (#2479).
+
+What the boot-time account re-assert (`setMargeAccount`) does cost is a
+few seconds in which `/presets` reads empty: the firmware re-onboards
+with marge, drops its preset list and hardware-key registrations, and
+reads the account document again. STR's preset forensics wait that
+window out (keyed to STR's own POST) and decide on the read after it.
+
 ## Reaching the agent on BCO speakers (chipset whitelist)
 
 On the newer "BCO" chassis (the Portable, and every `scm`-module

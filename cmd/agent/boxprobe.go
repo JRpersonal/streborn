@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -46,14 +47,40 @@ func fetchNowPlaying(boxHost string) (np *boxapi.NowPlaying, ok bool) {
 // read error we return false (proceed) so a firmware whose /setup
 // differs never silently stops reconciling on a working box.
 func boxInSetupOOB(boxHost string) bool {
+	_, oob := readBoxSetup(boxHost)
+	return oob
+}
+
+// readBoxSetup is boxInSetupOOB's one GET /setup, also returning the state
+// attribute ("" when unreadable), so the reconcile can tell a speaker that is
+// really in setup from one that is not without a second read.
+//
+// Note for whoever reads a bundle: the firmware logs this GET as
+// "EVT_SYSTEM_SETUP: SETUP_ENTER, RequestType =1" and "GET(SETUP_ENTER)",
+// followed by its answer (SETUP_INACTIVE on a speaker in normal use). Those
+// lines are a read, not the speaker entering setup (#2479).
+func readBoxSetup(boxHost string) (state string, oob bool) {
 	client := http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get(fmt.Sprintf("http://%s:8090/setup", boxHost))
 	if err != nil {
-		return false
+		return "", false
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-	return strings.Contains(string(body), "SETUP_AP_OOB")
+	return setupStateAttr(string(body)), strings.Contains(string(body), "SETUP_AP_OOB")
+}
+
+// setupStateRe matches the state attribute of a setupStateResponse, and only
+// that one: the whitespace in front keeps it off "systemstate".
+var setupStateRe = regexp.MustCompile(`\sstate="([^"]*)"`)
+
+// setupStateAttr returns the state attribute of a /setup answer, "" when it
+// has none.
+func setupStateAttr(body string) string {
+	if m := setupStateRe.FindStringSubmatch(body); m != nil {
+		return strings.TrimSpace(m[1])
+	}
+	return ""
 }
 
 // boxNowPlayingSource returns the source attribute of the box's now_playing

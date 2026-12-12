@@ -616,3 +616,34 @@ func TestStartupReassertDefersOnActiveStatus(t *testing.T) {
 		})
 	}
 }
+
+// #2479: the preset forensics wait out the seconds after a setMargeAccount in
+// which the speaker's preset list reads empty, so Pair has to stamp when the
+// POST went out and when it came back, on a failed POST too (a POST that did
+// not answer cleanly may still have landed on the speaker).
+func TestPairStampsTheAccountPost(t *testing.T) {
+	box := &fakeBox{infoBody: unpairedInfo, pairDelay: 30 * time.Millisecond}
+	m := newTestManager(t, box)
+	before := time.Now()
+	if err := m.Pair(context.Background()); err != nil {
+		t.Fatalf("Pair: %v", err)
+	}
+	sent, done := LastAccountPost()
+	if sent.Before(before) || done.Before(sent) {
+		t.Fatalf("stamps sent=%v done=%v, want before <= sent <= done (before=%v)", sent, done, before)
+	}
+	if done.Sub(sent) < 30*time.Millisecond {
+		t.Errorf("done must be stamped when the POST came back, got %v after sent", done.Sub(sent))
+	}
+
+	box.mu.Lock()
+	box.pairStatus = http.StatusInternalServerError
+	box.mu.Unlock()
+	if err := m.Pair(context.Background()); err == nil {
+		t.Fatal("a refused setMargeAccount must report an error")
+	}
+	sent2, done2 := LastAccountPost()
+	if !sent2.After(sent) || done2.Before(sent2) {
+		t.Errorf("a refused POST must still be stamped: sent=%v done=%v (previous sent=%v)", sent2, done2, sent)
+	}
+}
