@@ -4,7 +4,6 @@ package main
 // playback: slot recall, direct URL play, and the play queue.
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -141,11 +140,39 @@ func agentVersionAnswered(body []byte) bool {
 // busy is worth waiting for. Deliberately the same values discovery arrived
 // at independently (probeDialTimeout / probeAnswerBudget), because it is the
 // same question asked of the same endpoint.
+//
+// readyDialTimeout is not passed to the request: connecting is capped by
+// probeTransport's own dialer (probeDialTimeout, the same 1.2 s), and the
+// request itself gets readyAnswerBudget. It remains as the floor of an
+// attempt's budget, so an attempt that starts just before the overall deadline
+// still gets the time to connect.
 const (
 	readyDialTimeout   = 1200 * time.Millisecond
 	readyAnswerBudget  = 8 * time.Second
 	readyOverallBudget = 12 * time.Second
 )
+
+// readyAttemptBudget is how long one readiness attempt may take: the full
+// answer budget, cut to what is left of the overall budget so the attempts of
+// one round cannot run far past it, but never below the dial timeout.
+func readyAttemptBudget(left time.Duration) time.Duration {
+	if left > readyAnswerBudget {
+		return readyAnswerBudget
+	}
+	if left < readyDialTimeout {
+		return readyDialTimeout
+	}
+	return left
+}
+
+// probeFailedAtConnect reports whether a readiness attempt failed before the
+// speaker accepted the connection (the address did not answer at all), as
+// opposed to a speaker that took the connection and then answered too slowly.
+// The give-up line counts both, so a bundle says which of the two it was.
+func probeFailedAtConnect(err error) bool {
+	var operr *net.OpError
+	return errors.As(err, &operr) && operr.Op == "dial"
+}
 
 // waitAgentReady probes the agent's version endpoint (the same cheap
 // endpoint discovery uses), briefly retrying so a box whose :17008->:8888
@@ -182,13 +209,16 @@ func (a *App) waitAgentReady(host string, port int) bool {
 	var tried []int
 	var lastErr error
 	var lastBody string
+	// How the attempts failed: never connected, or connected and then no
+	// answer within the attempt's budget. Without the split the give-up line
+	// could not tell a speaker that was gone from one that was busy.
+	connectFails, answerFails := 0, 0
 	for {
 		// Try each candidate port; the one that answers is cached so the
 		// subsequent play (and every later call) goes straight to it. This
 		// is where a box that switched ports (reboot/freeze) gets re-pinned.
 		for _, p := range a.candidatePorts(host, port) {
 			url := fmt.Sprintf("http://%s:%d/api/agent/version", host, p)
-			ctx, cancel := context.WithTimeout(a.appCtx(), readyAnswerBudget)
 			// 8 KB, and the readiness test decodes the answer instead of
 			// searching a truncated prefix for a key name. At 512 bytes the
 			// probe depended on where encoding/json happened to place
@@ -200,14 +230,34 @@ func (a *App) waitAgentReady(host string, port int) bool {
 			// play on the one box that needed help was refused as "still
 			// starting" (2026-09-25). The agent now emits version first as
 			// well; this side stops the whole class.
-			body, err := httpGetSmall(ctx, url, readyDialTimeout, 8192)
-			cancel()
+			//
+			// The budget passed here is the WHOLE request's, not the dial's:
+			// httpGetSmall puts it on the context and on the client. It used to
+			// be readyDialTimeout, so the split described above never took
+			// effect and every attempt was cut off at 1.2 s, answer or not. A
+			// playing ST10 that took a little longer than that to answer was
+			// refused ten times in a row (5 rounds x 2 ports x 1.2 s + 4 x
+			// 0.4 s = 13.6 s, the exact elapsedMs of both refusals in the
+			// reporter's log) and the key turned red with "the speaker is not
+			// responding" while the music went on (#2376, #2446). Its power
+			// button, sent through the ordinary client in the middle of that
+			// run, reached the same speaker 3.4 s later. Connecting is still
+			// capped at probeDialTimeout by probeTransport's dialer, so a
+			// speaker that is really gone still fails each attempt in 1.2 s.
+			body, err := httpGetSmall(a.appCtx(), url, readyAttemptBudget(time.Until(deadline)), 8192)
 			if err == nil && agentVersionAnswered(body) {
 				a.rememberPort(host, p)
 				return true
 			}
 			tried = append(tried, p)
 			lastErr = err
+			if err != nil {
+				if probeFailedAtConnect(err) {
+					connectFails++
+				} else {
+					answerFails++
+				}
+			}
 			if err == nil {
 				// Answered, but not with an agent version: a bare 400 from the
 				// box's own :17008 listener while the agent is not up yet, or a
@@ -219,12 +269,13 @@ func (a *App) waitAgentReady(host string, port int) bool {
 			a.logger.Warn("play: agent readiness probe gave up, reporting the box as not ready",
 				"host", host, "port", port, "portsTried", tried,
 				"elapsedMs", time.Since(started).Milliseconds(),
+				"connectFails", connectFails, "answerFails", answerFails,
 				"lastErr", lastErr, "lastBody", truncForLog(lastBody, 120))
 			return false
 		}
 		select {
 		case <-time.After(400 * time.Millisecond):
-		case <-a.ctx.Done():
+		case <-a.appCtx().Done():
 			return false
 		}
 	}

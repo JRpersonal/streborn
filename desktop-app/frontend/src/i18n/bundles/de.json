@@ -585,6 +585,7 @@
   "play.errNoInternet": "kein Internet?",
   "play.errSpeakerTimeout": "Lautsprecher reagiert nicht",
   "play.errBoxStarting": "Der Lautsprecher reagiert noch nicht. Warte einen Moment, statt gleich noch einmal zu drücken: mehrfaches Drücken kann ihn wieder ausschalten. Hilft das nicht, schalte ihn am Gerät selbst ein.",
+  "play.errNoAnswerWhilePlaying": "Der Lautsprecher hat nicht rechtzeitig geantwortet. Die Musik läuft weiter; drück die Taste gleich noch einmal.",
   "play.errSpeakerRefused": "Lautsprecher lehnt ab",
   "play.errPandoraUnavailable": "Pandora antwortet auf diesem Lautsprecher gerade nicht. Versuch es später noch einmal.",
   "play.errNativeServiceUnavailable": "Dieser Dienst antwortet auf diesem Lautsprecher gerade nicht. Versuch es später noch einmal.",

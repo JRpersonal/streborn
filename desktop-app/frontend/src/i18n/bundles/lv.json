@@ -547,6 +547,7 @@
   "play.errNoInternet": "nav interneta?",
   "play.errSpeakerTimeout": "skaļrunis neatbild",
   "play.errBoxStarting": "Skaļrunis vēl neatbild. Dod tam mirkli, nevis spied vēlreiz: atkārtota spiešana var to atkal izslēgt. Ja tas nelīdz, ieslēdz to uz paša skaļruņa.",
+  "play.errNoAnswerWhilePlaying": "Skaļrunis neatbildēja laikā. Mūzika turpina skanēt; pēc mirkļa nospied taustiņu vēlreiz.",
   "play.errSpeakerRefused": "skaļrunis noraidīja",
   "play.errPandoraUnavailable": "Pandora šajā skaļrunī pašlaik neatbild. Mēģiniet vēlāk vēlreiz.",
   "play.errNativeServiceUnavailable": "Šis pakalpojums šajā skaļrunī pašlaik neatbild. Mēģiniet vēlāk vēlreiz.",

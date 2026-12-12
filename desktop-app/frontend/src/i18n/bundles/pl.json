@@ -547,6 +547,7 @@
   "play.errNoInternet": "brak internetu?",
   "play.errSpeakerTimeout": "głośnik nie odpowiada",
   "play.errBoxStarting": "Głośnik jeszcze nie reaguje. Daj mu chwilę zamiast naciskać ponownie: wielokrotne naciśnięcie może go znowu wyłączyć. Jeśli to nie pomoże, włącz go na samym głośniku.",
+  "play.errNoAnswerWhilePlaying": "Głośnik nie odpowiedział na czas. Muzyka gra dalej; naciśnij przycisk ponownie za chwilę.",
   "play.errSpeakerRefused": "głośnik odrzucił połączenie",
   "play.errPandoraUnavailable": "Pandora na tym głośniku teraz nie odpowiada. Spróbuj ponownie później.",
   "play.errNativeServiceUnavailable": "Ta usługa na tym głośniku teraz nie odpowiada. Spróbuj ponownie później.",

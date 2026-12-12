@@ -547,6 +547,7 @@
   "play.errNoInternet": "pas d'internet ?",
   "play.errSpeakerTimeout": "l'enceinte ne répond pas",
   "play.errBoxStarting": "L'enceinte ne répond pas encore. Laissez-lui un instant plutôt que d'appuyer à nouveau : des appuis répétés peuvent la rééteindre. Si cela ne suffit pas, allumez-la directement sur l'enceinte.",
+  "play.errNoAnswerWhilePlaying": "L'enceinte n'a pas répondu à temps. La musique continue ; appuyez de nouveau sur la touche dans un instant.",
   "play.errSpeakerRefused": "l'enceinte a refusé",
   "play.errPandoraUnavailable": "Pandora ne répond pas sur cette enceinte pour le moment. Réessaie plus tard.",
   "play.errNativeServiceUnavailable": "Ce service ne répond pas sur cette enceinte pour le moment. Réessaie plus tard.",
