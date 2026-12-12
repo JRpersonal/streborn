@@ -212,6 +212,6 @@ test.describe('German, a speaker that keeps losing the group\'s sound', () => {
     const note = listCard(page, GARDEN.host).locator('.spl-attn');
     await expect(note).toContainText(`${GARDEN.friendlyName} verliert immer wieder den Ton der Gruppe.`);
     await expect(note).toContainText('über dein Netzwerk');
-    await expect(note).toContainText('Verbinde sie mit demselben.');
+    await expect(note).toContainText('Verbinde beide mit demselben Zugangspunkt');
   });
 });
