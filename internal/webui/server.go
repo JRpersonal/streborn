@@ -1035,6 +1035,9 @@ type Server struct {
 	startVolumeTiming      *startVolumeTiming
 	resumeReadNowPlayingFn func(ctx context.Context, host string) nowPlayingSnapshot
 	resumeRepairFn         func(ctx context.Context)
+	// resumeNetProbeFn is the network readiness check of the automatic
+	// resumes (resumenet.go); nil = defaultResumeNetProbe.
+	resumeNetProbeFn resumeNetProbeFunc
 	// File resume, native handover, native account removal, exhausted recall
 	// and upload hush seams; nil = production (see fileResumeTimes,
 	// nativeHandoverTimes, nativeRemoveTimes, exhaustedStandbySend,
