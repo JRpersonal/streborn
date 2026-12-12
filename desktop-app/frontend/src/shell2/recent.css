@@ -209,16 +209,7 @@ html.ui2 #view-recent .lib2-loading {
   color: var(--u-muted);
   font-size: var(--u-fs-md);
 }
-html.ui2 #view-recent .lib2-spinner {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--u-border);
-  border-top-color: var(--u-accent);
-  border-radius: 50%;
-}
-/* Its turning, with motion allowed, sits with the Radio list's in
-   views/music/ui2radio.css (this file holds no media blocks). */
+/* The spinner itself is shell2.css's, shared by every view. */
 
 /* Keyboard focus: the shell's double ring, on every control of the view. */
 html.ui2 #view-recent :is(button, select, a):focus-visible {

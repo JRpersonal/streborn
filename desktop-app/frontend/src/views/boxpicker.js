@@ -383,18 +383,25 @@ export function renderBoxSelect() {
       // its tooltip offers no install: the guard would refuse it (field case
       // 2026-10-30, the badge said "STR not running" and the tooltip "Click
       // to install STR again" while the update was still coming up).
-      const gone = tile.strNotRunning;
+      //
+      // A speaker STR ran on that is only starting up again (its Bose side
+      // answers, the agent not yet, inside the start-up window) says "STR
+      // starting" in grey instead (strstarting.js, #2096).
+      const starting = tile.strStarting && !tile.updateFinishing;
+      const gone = tile.strNotRunning && !starting;
       const finishing = tile.updateFinishing;
-      const badgeKey = finishing ? 'speaker.updateFinishingBadge' : gone ? 'speaker.strNotRunningBadge' : 'speaker.needsInstallBadge';
+      const badgeKey = finishing ? 'speaker.updateFinishingBadge' : starting ? 'speaker.strStartingBadge'
+        : gone ? 'speaker.strNotRunningBadge' : 'speaker.needsInstallBadge';
       // A speaker an update is running or finishing on is marked so nobody
       // uses it meanwhile: bold, the accent colour, a turning ring (#1764).
       // While the update runs its agent is silent, so it looks stock here.
       const badge = tile.updateRunning ? updateRunningChipHTML()
         : finishing ? `<span class="box-stock-badge box-updating"><span class="update-running-spin" aria-hidden="true"></span>${escapeHtml(t(badgeKey))}</span>`
-          : `<span class="box-stock-badge${gone ? ' box-stock-badge-gone' : ''}">${escapeHtml(t(badgeKey))}</span>`;
+          : `<span class="box-stock-badge${gone ? ' box-stock-badge-gone' : starting ? ' box-stock-badge-starting' : ''}">${escapeHtml(t(badgeKey))}</span>`;
       const stockTitle = off ? offTitle
         : tile.updateRunning ? t('speaker.updateRunningHint')
-          : t(finishing ? 'speaker.updateFinishingTooltip' : gone ? 'speaker.strNotRunningTooltip' : 'speaker.stockTooltip');
+          : t(finishing ? 'speaker.updateFinishingTooltip' : starting ? 'ui2.speakers.list.startingUpNote'
+            : gone ? 'speaker.strNotRunningTooltip' : 'speaker.stockTooltip');
       return withRemove(`<span class="box-btn${stockCls}${offCls}${rmCls}" data-host="${b.host}" data-port="${b.port}" data-stock="1"${off ? ' data-offline="1"' : ''} role="button" tabindex="0" title="${escapeAttr(stockTitle)}">${offMark}${escapeHtml(label)}${model} <small>${b.host}</small><span class="box-foot">${badge}${wifi}${speakerIconHTML(b.model)}</span></span>`);
     }
     // An offline tile keeps showing the last CONFIRMED self-report, marked

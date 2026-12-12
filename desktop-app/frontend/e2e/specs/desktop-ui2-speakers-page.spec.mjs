@@ -280,7 +280,7 @@ test.describe('UI 2.0 one speaker page', () => {
   test('7. a speaker starting up says so in its head', async ({ app }) => {
     const { page } = app;
     await openSpeaker(page, NURSERY.host, NURSERY.friendlyName);
-    await expect(page.locator('#ui2SpkPageState .u-pill')).toHaveText('Starting up');
+    await expect(page.locator('#ui2SpkPageState .u-pill')).toHaveText('STR starting');
   });
 
   test('9. both halves of a stereo pair have their page; the restart names the half', async ({ app, mock }) => {

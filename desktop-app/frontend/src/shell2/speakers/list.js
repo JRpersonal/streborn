@@ -190,7 +190,10 @@ export function speakerListModel(boxes, ctx = {}) {
     const stock = r.kind === 'stock';
     const pair = r.kind === 'pair';
     const offline = !!r.offline;
-    const startingUp = !stock && !offline && own.some((b) => b.strSilent && !b.offline);
+    // The agent is not up yet: an STR speaker whose Bose side answers, or one
+    // STR ran on that is starting up again after a restart (the sidebar's
+    // "STR starting", strstarting.js, #2096).
+    const startingUp = (!stock && !offline && own.some((b) => b.strSilent && !b.offline)) || r.pill === 'startingUp';
     const chips = r.chips || [];
     const updateReady = chips.includes('update');
     const role = pair ? null : roles.get(r.host) || null;
@@ -240,6 +243,8 @@ export function speakerListModel(boxes, ctx = {}) {
     // A speaker an update runs or finishes on says so where its button would
     // be, and offers nothing to press (#1764).
     if (updateRunning || updateFinishing) action = 'updating';
+    // Starting up: nothing to set up or check yet, the note says to wait.
+    else if (startingUp) action = '';
     else if (stock && !offline && kind === 'strNotRunning') action = allowsInstallAgain(check) ? 'setup' : 'check';
     else if (stock && !offline) action = 'setup';
     else if (r.kind === 'str' && updateReady && !offline && !startingUp) {

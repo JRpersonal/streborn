@@ -20,10 +20,12 @@
 //                           is still finishing on (installhold.js)
 //
 // Whether an update from this app runs on a speaker right now comes from
-// updaterunning.js, which main.js keeps (#1764).
+// updaterunning.js, which main.js keeps (#1764); whether one is still starting
+// up comes from strstarting.js, which main.js feeds as well (#2096).
 
 import { inStereoPair } from './groups.js';
 import { isUpdateRunning } from './updaterunning.js';
+import { isStrStarting } from './strstarting.js';
 import { isPlaying } from './boxes.js';
 
 export function speakerTileState(b, ctx = {}) {
@@ -54,6 +56,10 @@ export function speakerTileState(b, ctx = {}) {
     // still answers: a repair, not a first install. Not while an update is
     // finishing on it, which is neither.
     strNotRunning: stock && !updateFinishing && !!box.strNotRunning,
+    // A speaker STR ran on whose Bose side answers again while its agent is
+    // not up yet, inside the start-up window (strstarting.js, #2096): it says
+    // "STR starting", not "STR not running", and offers no install.
+    strStarting: !offline && !updateFinishing && !isUpdateRunning(box.host) && isStrStarting(box),
     updateFinishing,
     // An update from this app runs on it right now: it uploads and restarts,
     // so it may look offline or stock for a while, and must not be used.

@@ -400,20 +400,45 @@ const COUNTRIES_RAW = [
   { cc: 'ZA', key: 'south africa' },
 ];
 
-// COUNTRIES_TOP pin to the head of the dropdown. STR has a meaningful
-// DACH user base, so DE/AT/CH always come first; everything else is
+// COUNTRIES_TOP pin to the head of the dropdown: the countries with the most
+// STR users, in the order of the user map's country ranking on st-reborn.de
+// (speakers pinned per country; snapshot 2026-12-12: DE 3744, NL 468, AT 387,
+// BE 376, then CH 254 and FR 249). The old DE/AT/CH guess had Switzerland
+// ahead of the Netherlands and Belgium (discussion #1587). Everything else is
 // sorted alphabetically by display name in the active locale.
-const COUNTRIES_TOP = ['DE', 'AT', 'CH'];
+export const COUNTRIES_TOP = ['DE', 'NL', 'AT', 'BE'];
 
-// getCountries returns the dropdown content for the active locale.
+// ownCountry is the country of the system's language setting (the region of
+// navigator.language, "nl-BE" -> "BE"), or '' when it names none ("de") or
+// one the dropdown does not offer. A bare language is not stretched to a
+// country: "en" would say US for everyone who reads English.
+export function ownCountry(lang) {
+  const tag = typeof lang === 'string' ? lang.trim() : '';
+  if (!tag) return '';
+  let region = '';
+  try { region = new Intl.Locale(tag).region || ''; } catch {
+    const m = tag.match(/[-_]([A-Za-z]{2})(?:[-_]|$)/);
+    region = m ? m[1] : '';
+  }
+  region = region.toUpperCase();
+  return COUNTRIES_RAW.some((c) => c.cc === region) ? region : '';
+}
+
+const systemLanguage = () => (typeof navigator !== 'undefined' && navigator.language) || '';
+
+// getCountries returns the dropdown content for the active locale: "all
+// countries", then the user's own country (ownCountry of lang, by default the
+// system's language), then the top countries above, then the rest.
 // Recomputed on every call so a locale switch reflects immediately.
-export function getCountries() {
+export function getCountries(lang = systemLanguage()) {
   const enriched = COUNTRIES_RAW.map(c => ({ cc: c.cc, name: regionName(c.cc, c.key) }));
-  const top = COUNTRIES_TOP
+  const own = ownCountry(lang);
+  const pinned = [...new Set([own, ...COUNTRIES_TOP].filter(Boolean))];
+  const top = pinned
     .map(cc => enriched.find(c => c.cc === cc))
     .filter(Boolean);
   const rest = enriched
-    .filter(c => !COUNTRIES_TOP.includes(c.cc))
+    .filter(c => !pinned.includes(c.cc))
     .sort((a, b) => a.name.localeCompare(b.name));
   return [{ cc: '', name: t('common.allCountries') }, ...top, ...rest];
 }

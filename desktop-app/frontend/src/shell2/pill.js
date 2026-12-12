@@ -12,9 +12,10 @@
 import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 
-// Every state the pill knows. startingUp and installFailed are components
-// only in phase 1: nothing in the app derives them yet (the install flow keeps
-// its own wording until the setup wizard of phase 4).
+// Every state the pill knows. installFailed is a component only in phase 1:
+// nothing in the app derives it yet (the install flow keeps its own wording
+// until the setup wizard of phase 4). startingUp ("STR starting") is a speaker
+// STR ran on whose agent is not up yet after a restart (#2096).
 export const PILL_KINDS = Object.freeze([
   'playing', 'standby', 'updateRunning', 'updateFinishing', 'strNotRunning', 'boseOriginal',
   'notReachable', 'stereoPair', 'startingUp', 'installFailed',
@@ -31,7 +32,7 @@ export const PILL_LABEL_KEYS = Object.freeze({
   boseOriginal: 'speaker.needsInstallBadge',
   notReachable: 'ui2.pill.offline',
   stereoPair: 'ui2.pill.stereoPair',
-  startingUp: 'ui2.pill.startingUp',
+  startingUp: 'speaker.strStartingBadge',
   installFailed: 'ui2.pill.installFailed',
 });
 
@@ -74,8 +75,11 @@ export function speakerPillKind(tile) {
     // a repair nor a first install, and saying either invites the install the
     // guard refuses (field case 2026-10-30).
     if (tile.updateFinishing) return 'updateFinishing';
+    // STR ran on it and is only starting up again (#2096).
+    if (tile.strStarting) return 'startingUp';
     return tile.strNotRunning ? 'strNotRunning' : 'boseOriginal';
   }
+  if (tile.strStarting) return 'startingUp';
   if (tile.playing) return 'playing';
   if (tile.isCurrent && tile.standby) return 'standby';
   if (tile.inStereoPair) return 'stereoPair';

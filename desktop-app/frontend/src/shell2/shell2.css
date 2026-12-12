@@ -858,6 +858,32 @@ html.ui2 .ui2-spk-act {
 html.ui2 .ui2-spk-act { border-color: transparent; color: var(--u-muted); }
 html.ui2.a11y-contrast .ui2-spk-act { border-color: var(--u-border); color: var(--u-text); }
 html.ui2 .ui2-spk-act:hover { background: var(--u-raised); color: var(--u-text); }
+/* The loading line's spinner (shell2/state.js loadingHTML: Library, Radio,
+   Recent). One look for every view: a 20px ring whose track is a faint tint
+   of the accent and whose upper half is the full accent, so the turning
+   reads at a glance in all three themes (discussion #1587: the 16px grey
+   ring with a quarter arc was hard to tell from a still icon). With reduced
+   motion it does not turn; the arc breathes in place instead (opacity only,
+   no movement), so the line still shows that something is under way, and
+   the words say it. That needs !important: style.css's reduced-motion rule
+   cuts every animation to one 0.001ms run. spin and pulse are style.css's
+   keyframes: this file holds rules only. */
+html.ui2 .lib2-spinner {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 3px solid color-mix(in srgb, var(--u-accent) 22%, transparent);
+  border-top-color: var(--u-accent);
+  border-right-color: var(--u-accent);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.ui2 .lib2-spinner { animation: spin 0.8s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ui2 .lib2-spinner { animation: pulse 1.6s ease-in-out infinite !important; }
+}
 /* While the speaker joins or leaves (speakers.js): the glyph becomes a spinner
    in the accent, the button keeps its place and takes no click (aria-disabled,
    mount.js), and the row says it in words under the name. A dotted outline on

@@ -8,6 +8,7 @@ import {
 } from './list.js';
 import { setLocale } from '../../i18n/index.js';
 import { setUpdateRunning } from '../../updaterunning.js';
+import { noteStrStarting } from '../../strstarting.js';
 
 setLocale('en');
 
@@ -392,5 +393,35 @@ describe('remove from list', () => {
     // A note for a speaker that answers is not shown.
     const other = speakerListModel(BOXES, ctx({ removals: new Map([[LR.host, 'x']]) }));
     expect(rowOf(other, LR.host).removeNote).toBe('');
+  });
+});
+
+// Discussion #2096: a speaker STR ran on that is only starting up again after
+// a restart says so on its card, offers no install and no check, and says
+// "STR not running" again once the start-up window has passed.
+describe('a speaker STR ran on that is starting up again', () => {
+  const REP = { host: '192.0.2.61', port: 8090, deviceID: 'RRR', friendlyName: 'Den', model: 'SoundTouch 10', kind: 'stock', strNotRunning: true };
+  const cardOf = (now) => {
+    noteStrStarting([REP], now);
+    return speakerListModel([REP], ctx()).rows[0];
+  };
+
+  it('says "STR starting" with the wait note, and nothing to press', () => {
+    noteStrStarting([{ ...REP, offline: true }], Date.now() - 1000);
+    const card = cardOf(Date.now());
+    expect(card.pill).toBe('startingUp');
+    expect(card.startingUp).toBe(true);
+    expect(card.action).toBe('');
+    expect(card.check).toBe('');
+    const html = speakerListHTML(speakerListModel([REP], ctx()));
+    expect(html).toContain('STR starting');
+    expect(html).toContain('STR is starting on this speaker.');
+    expect(html).not.toContain('STR not running');
+  });
+
+  it('says "STR not running" again after the window', () => {
+    noteStrStarting([{ ...REP, offline: true }], Date.now() - 10 * 60 * 1000);
+    const card = cardOf(Date.now() - 9 * 60 * 1000);
+    expect(card.pill).toBe('strNotRunning');
   });
 });

@@ -39,7 +39,7 @@ test.describe('UI 2.0 Speakers list', () => {
     const expected = [
       [R.livingRoom, 'Playing'],
       [R.oldAgent, 'Update ready'],
-      [R.nursery, 'Starting up'],
+      [R.nursery, 'STR starting'],
       [R.office, 'Offline'],
       [R.terraceLeft, 'Stereo pair'],
       [R.dining, 'Fixed group'],
@@ -65,6 +65,10 @@ test.describe('UI 2.0 Speakers list', () => {
     await expect(card(page, R.oldAgent.host)).toContainText('STR v1.0.10 installed, v1.0.19 is ready.');
     await expect(card(page, R.kitchen.host)).toContainText('Bose original');
     await expect(card(page, R.nursery.host)).toContainText('STR is starting on this speaker.');
+    // The sidebar row says the same, in grey, never "STR not running" (#2096).
+    const side = page.locator(`.ui2-spk-pick[data-host="${R.nursery.host}"] .u-pill`);
+    await expect(side).toHaveText('STR starting');
+    await expect(side).toHaveClass(/u-pill--muted/);
     // The speaker you control is marked, by aria-current too.
     await expect(page.locator('#view-speakers .spl-open[aria-current="true"]')).toHaveCount(1);
     await expect(card(page, R.livingRoom.host).locator('.spl-open')).toHaveAttribute('aria-current', 'true');
