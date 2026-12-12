@@ -86,6 +86,11 @@ type presetWsHandler struct {
 	// is actually stuck on that rejection and never plays (ST30 4->5, 2026-07-14).
 	sourceRejectMu   sync.Mutex
 	lastSourceReject time.Time
+	// lastOwnWake reports when STR itself last sent `sys power` to wake the
+	// speaker out of standby (boxcli.LastWakeToggle). OnSourceRejected reads it
+	// to tell the firmware's own power-on resume 1036 from a lost Bose session.
+	// nil-safe: without it every 1036 is treated as a lost session.
+	lastOwnWake func() time.Time
 	// onRemoteSkip advances playback on a hardware remote Next/Prev key, source-
 	// aware (Spotify or the STR play queue). Wired to webui.TransportSkip so the
 	// hardware keys use the same skip logic as the phone remote; without it a
@@ -1206,16 +1211,58 @@ func (h *presetWsHandler) userStoppedSince(start time.Time) bool {
 // STR's SetURI lands, refuses it, and can hang attached-but-buffering on the
 // Spotify stream without ever playing. verifySpotifyPlaying reads the timestamp
 // to re-point in that case instead of trusting the stuck state.
+//
+// The stamp is kept for every 1036. What the rejection asks of the preset
+// re-sync depends on when it lands: see wakeResume1036.
 func (h *presetWsHandler) OnSourceRejected(_ context.Context) {
+	now := time.Now()
 	h.sourceRejectMu.Lock()
-	h.lastSourceReject = time.Now()
+	h.lastSourceReject = now
 	h.sourceRejectMu.Unlock()
-	// A 1036 rejection precedes the forced re-login, and the re-onboarding
-	// that follows is when the firmware wipes its hardware-key preset
-	// registrations (field bundles: "missing=5/6" healed right after every
-	// "forced re-login sent"). Schedule the heal proactively; own short
-	// budget, so a routine ask cannot starve it.
+	if h.lastOwnWake != nil {
+		if wakeAt := h.lastOwnWake(); wakeResume1036(wakeAt, now) {
+			// The firmware's own power-on resume, answering the wake STR just
+			// sent: it restarts the source it had before standby and refuses
+			// that within about a second (field bundles 2026-12, ST10: 0.2 to
+			// 1.4 s after the toggle). Nothing says a key is gone, so this is
+			// a routine ask: at the hold ceiling it reads the speaker's key
+			// list and writes into the music only if a key is missing. The
+			// urgent ask, which writes into the music unread, cut a library
+			// folder key off five minutes after every such wake and rewrote
+			// six keys the speaker still held (#2269).
+			if h.logger != nil {
+				h.logger.Info("1036 right after STR's own wake: the speaker's power-on resume, routine preset check instead of a forced rewrite",
+					"sinceWake", now.Sub(wakeAt).Round(time.Millisecond).String())
+			}
+			h.resync.request(h.logger, "1036-wake")
+			return
+		}
+	}
+	// Any other 1036 says the speaker lost its Bose session (deep standby, a
+	// power-off from the remote, the #435 family). The re-onboarding that
+	// follows is when the firmware wipes its hardware-key preset
+	// registrations while /presets can still list them (field bundles:
+	// "missing=5/6" healed right after it). Schedule the heal proactively;
+	// own short budget, so a routine ask cannot starve it.
 	h.resync.requestUrgent(h.logger, "1036")
+}
+
+// wake1036Window is how long after STR's own wake toggle a 1036 still counts
+// as the firmware's answer to that wake. The field rejections landed 0.2 to
+// 1.4 s after the toggle; ten seconds leaves room for a slow box without
+// reaching into the next minute, where a 1036 is the speaker speaking for
+// itself.
+const wake1036Window = 10 * time.Second
+
+// wakeResume1036 reports whether a 1036 at now answers STR's own wake toggle
+// at wakeAt. Deliberately keyed to STR's own send and not to the bus: the
+// source frames around a wake can name a source the speaker was not on
+// (field 2026-12: from=PANDORA to=UPNP while it was really in standby).
+func wakeResume1036(wakeAt, now time.Time) bool {
+	if wakeAt.IsZero() || now.Before(wakeAt) {
+		return false
+	}
+	return now.Sub(wakeAt) <= wake1036Window
 }
 
 // lastSourceRejectTime returns when the box last rejected STR's source (zero if

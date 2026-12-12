@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
@@ -107,6 +108,27 @@ func powerToggleHook() func() {
 	powerHookMu.Lock()
 	defer powerHookMu.Unlock()
 	return beforePowerToggle
+}
+
+// lastWakeToggle (unix nanos) is when the wake helper last sent a `sys power`
+// toggle to wake a speaker it had read as STANDBY. Only that wake stamps it:
+// the recall verify's power nudge and the announce standby restore toggle the
+// power too, but neither is a wake out of standby.
+//
+// The firmware answers its own power-on resume with errorUpdate 1036 within
+// about a second of the wake (field bundles 2026-12, ST10: 0.2 to 1.4 s). The
+// agent reads this stamp to tell that self-inflicted 1036 from one that says
+// the speaker lost its Bose session, which is what wipes the hardware keys.
+var lastWakeToggle atomic.Int64
+
+// LastWakeToggle returns when the wake helper last toggled a sleeping speaker
+// on, or the zero time if it never has in this process.
+func LastWakeToggle() time.Time {
+	ns := lastWakeToggle.Load()
+	if ns == 0 {
+		return time.Time{}
+	}
+	return time.Unix(0, ns)
 }
 
 // selfWakeGrace is how long WakeAndWait first watches for the box to leave
@@ -293,6 +315,7 @@ func wakeAndWait(ctx context.Context, host string, maxWait time.Duration, logger
 			logPhase("wake phase: abort signalled (caller stood down), not toggling", "attempt", i)
 			return nil
 		}
+		lastWakeToggle.Store(time.Now().UnixNano())
 		if pwrErr := PowerOn(ctx, host); pwrErr != nil {
 			logPhase("wake phase: sys power write failed", "attempt", i, "err", pwrErr.Error())
 		}

@@ -183,7 +183,7 @@ func placeholderWrites(keys []keyPlaceholder, boxLocs map[int]string, forceFull 
 // (the #342 dead-key self-heal). last rate-limits the routine requests so
 // repeated thumbs presses cannot cause a re-sync storm; urgentLast is a
 // SEPARATE, shorter budget for the deterministic wipe moments (a 1036 source
-// rejection precedes a forced re-login, and the re-onboarding is when the
+// rejection that says the speaker lost its Bose session, and the re-onboarding is when the
 // firmware drops its key registrations) so a routine ask consumed minutes
 // earlier cannot starve the heal that is actually needed now (field bundles
 // 2026-07-22: five dead-key presses produced no resync because the boot-time
@@ -234,7 +234,8 @@ func newResyncAsks() *resyncAsks { return &resyncAsks{} }
 // pairing moments that wipe the key registrations (1036, paired). For those
 // the forced pass runs at its hold ceiling even into STR's own music, because
 // the list cannot show what is wrong. Every other asker (refused-rewrite,
-// missing-slots-held, the wake and reconnect re-asks, the insurance pass) only
+// missing-slots-held, 1036-wake, the firmware's own power-on resume answering
+// STR's wake toggle, #2269; the wake and reconnect re-asks, the insurance pass) only
 // runs at the ceiling when a key is actually missing from the list.
 func askerExpectsDeadKeys(asker string) bool {
 	switch asker {
@@ -282,7 +283,7 @@ func (a *resyncAsks) request(logger *slog.Logger, asker string) {
 }
 
 // requestUrgent is request for the moments where a box-side key wipe is
-// EXPECTED (a 1036 rejection / forced re-login, a fresh pairing): it uses its
+// EXPECTED (a 1036 from a lost Bose session, a fresh pairing): it uses its
 // own short budget so it cannot be starved by a routine ask, and the
 // reconcile's 10s wake bounds how often the forced pass can run.
 func (a *resyncAsks) requestUrgent(logger *slog.Logger, asker string) {

@@ -1919,6 +1919,11 @@ func (a *agent) buildBoxLink() error {
 			"why", "power toggle", "for", powerToggle1036Window.String())
 	})
 	webuiSrv.SetSuppress1036Fn(wsClient.Suppress1036Until)
+	// The same self-resume 1036 must not count as a lost Bose session either:
+	// that would arm the urgent preset re-sync, which writes into the music at
+	// its hold ceiling without reading the key list (#2269). Every STR wake,
+	// from the app, a recall or an alarm, goes through boxcli's wake helper.
+	wsHandler.lastOwnWake = boxcli.LastWakeToggle
 	// The stereo balance is the one setting the firmware will not take over
 	// HTTP, so its write goes out on this socket instead (gesellix on #70; the
 	// envelope and the evidence are in internal/boxws/send.go). Wired here
