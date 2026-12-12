@@ -149,7 +149,15 @@ func fwErrWrap(code string, err error) error {
 // force also reflashes a speaker that is already on it (used for testing; the
 // app offers the update only to an outdated speaker).
 func (a *App) FlashBoseFirmware(host string, force bool) (FirmwareFlashResult, error) {
-	res, err := a.flashBoseFirmware(a.appCtx(), host, force)
+	tr := newFwTrace("network")
+	res, err := a.flashBoseFirmwareTraced(a.appCtx(), host, force, tr)
+	// The journal line (app_fwjournal.go), so the one-click update is in the
+	// diagnostic file and not only in the rolling app log.
+	kind := "firmware-bose"
+	if force {
+		kind = "firmware-bose-forced"
+	}
+	a.journalFirmware(host, kind, "bose-"+latestBoseFirmware, latestBoseFirmware, res, tr, err)
 	if err != nil {
 		a.fwLog().Warn("bose firmware: update failed", "host", host, "err", err)
 	} else {
@@ -159,6 +167,12 @@ func (a *App) FlashBoseFirmware(host string, force bool) (FirmwareFlashResult, e
 }
 
 func (a *App) flashBoseFirmware(ctx context.Context, host string, force bool) (FirmwareFlashResult, error) {
+	return a.flashBoseFirmwareTraced(ctx, host, force, nil)
+}
+
+// flashBoseFirmwareTraced is flashBoseFirmware with what the journal records
+// going into tr (nil: nothing).
+func (a *App) flashBoseFirmwareTraced(ctx context.Context, host string, force bool, tr *fwTrace) (FirmwareFlashResult, error) {
 	var res FirmwareFlashResult
 	host = strings.TrimSpace(host)
 	if host == "" {
@@ -200,6 +214,8 @@ func (a *App) flashBoseFirmware(ctx context.Context, host string, force bool) (F
 	}
 	a.fwLog().Info("bose firmware: update started", "host", host, "model", fi.Model, "moduleType", fi.ModuleType,
 		"variant", fi.Variant, "from", fi.Firmware, "file", file.Name, "force", force)
+	tr.setFile(file.Name, file.Length)
+	tr.setPhase(fwPhaseDownload)
 
 	path, err := a.fetchBoseFile(ctx, host, file)
 	if err != nil {
@@ -209,22 +225,29 @@ func (a *App) flashBoseFirmware(ctx context.Context, host string, force bool) (F
 		return res, fwErrWrap(fwErrDownload, err)
 	}
 
+	tr.setPhase("page")
 	target, err := a.firmwareUploadTarget(ctx, host)
 	if err != nil {
 		return res, err
 	}
 	res.Via = target.via
+	tr.setPhase(fwPhaseUpload)
 	a.fwLog().Info("bose firmware: uploading", "host", host, "via", target.via, "url", target.url, "field", target.field)
-	if err := a.uploadBoseFile(ctx, host, target.url, target.field, path, file.Name); err != nil {
+	// The same "firmware:progress" events as uploadBoseFile sends on its own,
+	// with the byte count going to the journal's trace as well.
+	pp := a.newPhaseProgress(host, fwPhaseUpload, uploadBodySize(target.field, file.Name, file.Length))
+	if err := a.uploadBoseFileWith(ctx, host, target.url, target.field, path, file.Name, tr.observe(pp.report)); err != nil {
 		return res, err
 	}
 
+	tr.setPhase(fwPhaseInstall)
 	a.emitFirmwareProgress(host, fwPhaseInstall, 0, 0)
 	after, err := a.waitFirmwareRestart(ctx, host)
 	if err != nil {
 		return res, err
 	}
 	res.After = after
+	tr.setPhase(fwPhaseDone)
 	a.emitFirmwareProgress(host, fwPhaseDone, 0, 0)
 	return res, nil
 }
@@ -546,6 +569,16 @@ func (a *App) uploadBoseFileWith(ctx context.Context, host, target, field, path,
 	}
 	a.fwLog().Info("bose firmware: file accepted", "host", host, "status", resp.StatusCode, "bytes", total)
 	return nil
+}
+
+// uploadBodySize is the size of the request body uploadBoseFileWith sends for
+// a file of fileSize bytes: the file and the form's framing around it.
+func uploadBodySize(field, name string, fileSize int64) int64 {
+	if field == "" {
+		field = fwUploadField
+	}
+	head, tail, _ := multipartFrame(field, name)
+	return int64(len(head)) + fileSize + int64(len(tail))
 }
 
 // uploadReplyLost reports whether err is the update page going quiet or

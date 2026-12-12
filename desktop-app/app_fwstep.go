@@ -10,8 +10,14 @@ package main
 // 7, seen in setup mode on a SoundTouch 20 Series I), and on the home network
 // on 22.0.3 and 27.x (#2439). So the ladder first offers every step over the
 // network and keeps the stick for a step whose update page does not answer or
-// refuses the file. Not tried on a real speaker yet for any in-between step:
-// the screen says so.
+// refuses the file. Tried on a real speaker on 2026-12-12: a SoundTouch 10
+// went 9.0.41 -> 14.0.33 -> 15.0.20 -> 27.0.6 this way, about 24 minutes for
+// the three steps (the upload at about 300 kB/s, each restart about 40 s).
+// The steps seen going in like that carry NetworkVerified; for every other
+// step the screen still says the network route is untested.
+//
+// Every step ends in one line of the OTA journal (app_fwjournal.go), so a
+// ladder run is in the diagnostic file and not only in the rolling app log.
 //
 // The file is the same one the stick route uses, from the same place: the
 // Internet Archive's zip for an in-between step (checked against the archive's
@@ -46,7 +52,13 @@ var fwStepRead = func(a *App, host string) (FirmwareInfo, error) { return a.GetB
 // it against the step. Errors carry the FW_ERR codes FlashBoseFirmware uses.
 // Progress goes out as "fwladder:progress" with the step's ID.
 func (a *App) FlashFirmwareStep(host, stepID string) (FirmwareFlashResult, error) {
-	res, err := a.flashFirmwareStep(a.appCtx(), host, stepID)
+	tr := newFwTrace("network")
+	res, err := a.flashFirmwareStepTraced(a.appCtx(), host, stepID, tr)
+	target := ""
+	if step, ok := bosefw.StepByID(stepID); ok {
+		target = step.Version
+	}
+	a.journalFirmware(host, "firmware-step", stepID, target, res, tr, err)
 	if err != nil {
 		a.fwLog().Warn("firmware ladder: network step failed", "host", host, "step", stepID, "err", err)
 	} else {
@@ -57,6 +69,12 @@ func (a *App) FlashFirmwareStep(host, stepID string) (FirmwareFlashResult, error
 }
 
 func (a *App) flashFirmwareStep(ctx context.Context, host, stepID string) (FirmwareFlashResult, error) {
+	return a.flashFirmwareStepTraced(ctx, host, stepID, nil)
+}
+
+// flashFirmwareStepTraced is flashFirmwareStep with what the journal records
+// going into tr (nil: nothing).
+func (a *App) flashFirmwareStepTraced(ctx context.Context, host, stepID string, tr *fwTrace) (FirmwareFlashResult, error) {
 	var res FirmwareFlashResult
 	host = strings.TrimSpace(host)
 	if host == "" {
@@ -84,7 +102,7 @@ func (a *App) flashFirmwareStep(ctx context.Context, host, stepID string) (Firmw
 	}
 	a.fwLog().Info("firmware ladder: network step started", "host", host, "model", fi.Model, "moduleType", fi.ModuleType,
 		"from", fi.Firmware, "step", step.ID, "source", step.Source)
-	return a.runFlashStep(ctx, host, step, res)
+	return a.runFlashStepTraced(ctx, host, step, res, tr)
 }
 
 // firmwareStepAllowed checks that step is the one to take next on the plan
@@ -134,28 +152,38 @@ func firmwareStepAllowed(fi FirmwareInfo, step bosefw.Step) error {
 // the step goes by stick, and the screen should say so before a download of
 // several minutes, not after. res carries Before in and the rest out.
 func (a *App) runFlashStep(ctx context.Context, host string, step bosefw.Step, res FirmwareFlashResult) (FirmwareFlashResult, error) {
+	return a.runFlashStepTraced(ctx, host, step, res, nil)
+}
+
+func (a *App) runFlashStepTraced(ctx context.Context, host string, step bosefw.Step, res FirmwareFlashResult, tr *fwTrace) (FirmwareFlashResult, error) {
+	tr.setPhase("page")
 	target, err := a.firmwareUploadTarget(ctx, host)
 	if err != nil {
 		return res, err
 	}
 	res.Via = target.via
+	tr.setPhase(fwPhaseDownload)
 	path, name, cleanup, err := a.firmwareStepFile(ctx, step)
 	if err != nil {
 		return res, err
 	}
 	defer cleanup()
+	tr.setFile(name, step.InnerSize)
+	tr.setPhase(fwPhaseUpload)
 	a.fwLog().Info("firmware ladder: uploading the step", "host", host, "step", step.ID, "via", target.via, "url", target.url, "field", target.field)
 	a.emitLadder(step.ID, fwPhaseUpload, 0, step.InnerSize)
 	if err := a.uploadBoseFileWith(ctx, host, target.url, target.field, path, name,
-		a.ladderProgress(step.ID, fwPhaseUpload, step.InnerSize)); err != nil {
+		tr.observe(a.ladderProgress(step.ID, fwPhaseUpload, step.InnerSize))); err != nil {
 		return res, err
 	}
+	tr.setPhase(fwPhaseInstall)
 	a.emitLadder(step.ID, fwPhaseInstall, 0, 0)
 	after, err := a.waitFirmwareRestart(ctx, host)
 	if err != nil {
 		return res, err
 	}
 	res.After = after
+	tr.setPhase(fwPhaseDone)
 	a.emitLadder(step.ID, fwPhaseDone, 0, 0)
 	return res, nil
 }
