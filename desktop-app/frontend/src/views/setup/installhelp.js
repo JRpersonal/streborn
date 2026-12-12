@@ -254,6 +254,31 @@ export function wireInstallDarkChecklist() {
   wireDarkChecklist($('setupResult'), { openURL: BrowserOpenURL });
 }
 
+// INSTALL_FAIL_TEXT names the failure codes whose result message is replaced
+// on screen by a sentence from the language bundle. The install's own message
+// (install_str.go) is English only: an ST10 owner on 9.0.41 with the German
+// interface read "Installation fehlgeschlagen: The speaker at ... runs Bose
+// firmware 9.0.41, which is too old ..." (2026-12-11). Only codes whose advice
+// the checklist and the firmware guide on the same screen already give in full
+// (or that the sentence itself carries) are here; every other code keeps the
+// English message, which says more than a short sentence could. The English
+// message still goes into the failure report and the install log below.
+const INSTALL_FAIL_TEXT = {
+  'firmware-too-old': 'setup.fail.firmwareTooOld',
+  'speaker-starting': 'setup.fail.speakerStarting',
+  'speaker-not-set-up': 'setup.fail.speakerNotSetUp',
+};
+
+// installFailureText is the localized sentence for a failed install's result
+// (InstallResult: code, firmware), or '' when the code has none and the
+// English message stays the headline.
+export function installFailureText(result) {
+  const r = result || {};
+  const key = INSTALL_FAIL_TEXT[r.code];
+  if (!key) return '';
+  return t(key, { version: r.firmware || '?' });
+}
+
 // installHelpHtml renders the localized help checklist for a failure code.
 // isNetwork picks the OTA-appropriate step list (no USB-stick advice), and box
 // is needed because on one model the code alone gives the wrong instructions.

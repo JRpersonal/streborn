@@ -57,6 +57,7 @@ import {
   installDarkChecklistHtml,
   wireInstallDarkChecklist,
   installHelpHtml,
+  installFailureText,
 } from './installhelp.js';
 import { showPairAfterInstall } from './stereopair.js';
 
@@ -526,8 +527,14 @@ function verifyInstalledState(box, onState) {
   if (!result || !result.ok) {
     const msg = (result && result.message) || 'unknown';
     const help = installHelpHtml(result && result.code, !!knownBox, foundBox);
-    const log = (result && result.log)
-      ? `<details class="setup-log"><summary>${escapeHtml(t('setup.installLogToggle'))}</summary><pre>${escapeHtml(result.log)}</pre></details>`
+    // A code with a sentence in the language bundle shows that sentence; the
+    // English message then opens the install log, so it is still there to
+    // read and to copy (installFailureText).
+    const localMsg = installFailureText(result);
+    const logText = [localMsg && result.message ? result.message : '', (result && result.log) || '']
+      .filter(Boolean).join('\n\n');
+    const log = logText
+      ? `<details class="setup-log"><summary>${escapeHtml(t('setup.installLogToggle'))}</summary><pre>${escapeHtml(logText)}</pre></details>`
       : '';
     // SSH repair fallback (F): offer it when the install failed in a way the
     // SSH-copy-to-NAND path can rescue (an unreadable/faulty stick, an install
@@ -563,7 +570,7 @@ function verifyInstalledState(box, onState) {
         outdatedFirmwareHtml(foundBox, result && result.firmware, result));
       return;
     }
-    const headline = t('setup.installFailed', { msg });
+    const headline = t('setup.installFailed', { msg: localMsg || msg });
     // The firmware route, right here, because a stock speaker cannot open the
     // settings section the message points at (see outdatedFirmwareHtml).
     const fwBlock = outdatedFirmwareHtml(foundBox, result && result.firmware, result);
