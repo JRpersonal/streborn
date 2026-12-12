@@ -23,6 +23,7 @@ export const deps = {
   switchView: () => {},
   updateFilterIndicators: () => {},
   discoverBoxes: async () => {},
+  dropSpeakerEntry: () => {},
   renderBoxSelect: () => {},
   localizeLanguageName: (n) => n,
   doBoxUpdate: async () => {},

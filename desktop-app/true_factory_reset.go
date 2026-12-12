@@ -39,7 +39,21 @@ type TrueFactoryResetResult struct {
 	// so the agent cannot put the old network back, the speaker is not
 	// restarted, and the owner is told to press the buttons.
 	ButtonReset bool `json:"buttonReset,omitempty"`
+	// Removed is true when the speaker was wiped and restarted, and the app
+	// therefore took its entry off the speaker list: it comes up in setup
+	// mode and leaves the network, and the Bose app sets it up again as a
+	// new speaker, usually at another address. Kept on the button-reset path
+	// and on every failure, where the speaker stays where it was.
+	Removed bool `json:"removed,omitempty"`
 }
+
+// The seams of TrueFactoryReset, so a test can run it without a speaker.
+var (
+	tfrHandshake = sshHandshake
+	tfrSSHOutput = boxSSHOutput
+	tfrReboot    = boxReboot
+	tfrEnableSSH = func(a *App, host string) bool { return a.enableSSHViaAgent(host) }
+)
 
 // TrueFactoryReset performs a deeper reset than Bose's hardware
 // reset (Preset 1 + Vol-). SSH must be available — that requires
@@ -78,15 +92,15 @@ func (a *App) TrueFactoryReset(host string) TrueFactoryResetResult {
 	// idiom as install_str.go so the error classification is
 	// consistent with the install flow.
 	res.Step = "ssh-handshake"
-	hello, helloErr := sshHandshake(host, 4)
+	hello, helloErr := tfrHandshake(host, 4)
 	if helloErr != nil || !strings.Contains(hello, "STR_SSH_OK") {
 		// Since v0.8.1 an installed speaker keeps SSH closed unless the stick
 		// is in, so this reset failed on nearly every speaker with "SSH
 		// handshake failed" (2026-11-15, a fresh ST20). The STR agent is root
 		// there and opens SSH on request, exactly as Remove STR does; the
 		// reboot at the end closes it again (the marker lives in /tmp).
-		if a.enableSSHViaAgent(host) {
-			hello, helloErr = sshHandshake(host, 4)
+		if tfrEnableSSH(a, host) {
+			hello, helloErr = tfrHandshake(host, 4)
 		}
 	}
 	if helloErr != nil || !strings.Contains(hello, "STR_SSH_OK") {
@@ -151,7 +165,7 @@ done
 sync
 echo "TFR_WIPED:$WIPED"
 `
-	out, err := boxSSHOutput(host, wipeScript, 30*time.Second)
+	out, err := tfrSSHOutput(host, wipeScript, 30*time.Second)
 	res.Log = out
 	if err != nil {
 		res.Message = "wipe failed: " + classifySSHError(out, err)
@@ -194,7 +208,18 @@ echo "TFR_WIPED:$WIPED"
 	// the expected non-zero exit — use fire-and-forget so we don't
 	// treat the drop as failure.
 	res.Step = "reboot"
-	_ = boxReboot(host)
+	_ = tfrReboot(host)
+
+	// The speaker comes up in setup mode and leaves the network, so its entry
+	// would only sit in the list as unreachable while the app keeps polling
+	// it (2026-12-12, an ST10). Forgotten without RemoveSpeakerFromList's
+	// "does it answer" refusal: it may answer for a few seconds yet while it
+	// goes down. An OTA pin would keep it shown as mid-update, so it goes too.
+	// Once the Bose app has set it up again, discovery finds it as a new one.
+	a.clearPostOTA(host)
+	a.forgetSpeakerEntry(host)
+	res.Removed = true
+	a.logger.Info("true_factory_reset: speaker taken off the list", "host", host)
 
 	res.Step = "done"
 	res.OK = true

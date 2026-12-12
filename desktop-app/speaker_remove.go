@@ -64,12 +64,21 @@ func (a *App) RemoveSpeakerFromList(host string) (string, error) {
 		a.logger.Info("remove speaker from list: refused, the address answers", "host", host)
 		return speakerRemoveAnswers, nil
 	}
+	a.forgetSpeakerEntry(host)
+	a.logger.Info("remove speaker from list: entry forgotten", "host", host, "deviceID", rec.DeviceID)
+	return speakerRemoved, nil
+}
+
+// forgetSpeakerEntry forgets the entry at host everywhere it could come back
+// from: the discovery cache and the STR identity memory, the agent port and
+// the SSH slot remembered for the address, and its line in
+// known-speakers.json. It asks nothing and refuses nothing; the callers decide
+// whether the entry may go (RemoveSpeakerFromList, TrueFactoryReset).
+func (a *App) forgetSpeakerEntry(host string) {
 	a.forgetSTRDeviceByHost(host)
 	a.forgetPort(host)
 	boxSSHClients.forgetHost(host)
 	// Forced, like after an uninstall: taking the last entry off must write an
 	// empty list, or the next start probes the dead address again.
 	a.persistKnownSpeakersWith(true)
-	a.logger.Info("remove speaker from list: entry forgotten", "host", host, "deviceID", rec.DeviceID)
-	return speakerRemoved, nil
 }

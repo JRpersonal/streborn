@@ -329,7 +329,7 @@ import { closeKeyCopyReviewOutside } from './shell2/keycopyreview.js';
 // and box issue banners, the update failure report); preview only.
 import { setSpeakerAttentionRunner, speakerAttention } from './shell2/attention.js';
 import { onSpeakerPurge } from './speakerPurge.js';
-import { removeEntry } from './speakerremove.js';
+import { dropEntry, removeEntry } from './speakerremove.js';
 // The Music view ("Listen": now playing, presets, volume, sources, search,
 // favourites, Pandora, the group panel and the status poll), extracted from
 // this monolith into src/views/music/. Same pattern as the views above:
@@ -441,7 +441,7 @@ initSpotifyView({
     .filter(b => b.deviceID && b.host)
     .map(b => ({ host: b.host, port: b.port, name: getBoxLabel(b) })),
 });
-initSettingsView({ switchView, updateFilterIndicators, discoverBoxes, renderBoxSelect, localizeLanguageName, doBoxUpdate, updateAllBoxes, boxNeedsUpdate, loadPresets, getRoomNames, speakerPicked: speakerPickedInTab, favStationsJSON, mergeFavStations });
+initSettingsView({ switchView, updateFilterIndicators, discoverBoxes, dropSpeakerEntry, renderBoxSelect, localizeLanguageName, doBoxUpdate, updateAllBoxes, boxNeedsUpdate, loadPresets, getRoomNames, speakerPicked: speakerPickedInTab, favStationsJSON, mergeFavStations });
 initLibraryView({ showSlotPicker, effectivePlayTarget, speakerPicked: speakerPickedInTab, renderNowPlayingBar, refreshStatus, presetMoveOffer });
 initSetupView({
   switchView, discoverBoxes, doBoxUpdate, getRoomNames, celebrateProvision: inviteWorldMapAfterProvision, speakerPicked: speakerPickedInTab,
@@ -1889,6 +1889,13 @@ function removeSpeakerEntry(box) {
     state,
     discover: discoverBoxes,
   });
+}
+
+// dropSpeakerEntry takes the entry at host off the list when the backend has
+// already forgotten it: a true factory reset restarted the speaker into setup
+// mode, so it left the network (Speaker Settings, views/settings/actions.js).
+function dropSpeakerEntry(host) {
+  dropEntry(host, { boxes: () => state.boxes, applyList: applyBoxList, state });
 }
 
 // Stock self-heal: a speaker captured mid-reboot classifies as "stock" (its
