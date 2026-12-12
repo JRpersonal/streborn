@@ -1,9 +1,11 @@
-// phone-favorites-order: the phone remote's favourites move up and down
-// (#1519), and its Pandora list shows each station's cover (#1409) and a star
-// that keeps the station in Favourites (#1663), where it plays through the
-// Pandora call.
+// phone-favorites-order: the phone remote's favourites move by a drag handle
+// and by the arrow keys on it (discussion #2476, in place of the up and down
+// buttons of #1519), their names stay on one line (discussion #2478), and its
+// Pandora list shows each station's cover (#1409) and a star that keeps the
+// station in Favourites (#1663), where it plays through the Pandora call.
 //
 //   E2E_PORT=4194 npx playwright test specs/phone-favorites-order.spec.mjs
+//   E2E_SHOTS=../../../docs/screenshots ... writes the screenshots
 
 import { test, expect } from '../fixtures.mjs';
 import { PHONE } from '../../testkit/demo-data.mjs';
@@ -19,59 +21,273 @@ const PANDORA = {
     { name: 'Rock Radio', location: '222', type: 'stationurl' },
   ],
 };
+// A list longer than the screen, with names too long for one line.
+const LONG = [
+  'Rush favorites', 'Shuffle', 'Gypsy Soul: New Flamenco', 'We Are Messengers Radio', 'Scott Stapp Collection',
+  'Lang Lang Radio', 'Josiah Queen Radio', 'Gypsy Passion: New Flamenco', 'Synchronicity', 'Itzhak Perlman Radio',
+  'Favourite Chopin', 'Shepherd Moons', '- TOP 100 - DJ Charts - / - REMIX DEEJAY RADIO - CLUB RADIO - HOUSE - EDM',
+  'Bayern 3', 'Deutschlandfunk Kultur', 'Radio Paradise Main Mix', 'SomaFM Groove Salad', 'FIP', 'BBC Radio 6 Music', 'KCRW Eclectic 24',
+].map((name, i) => ({ stationuuid: `l${i}`, name, url: `http://example.com/l${i}`, bitrate: 128 }));
 
-test.use({
-  phoneOverrides: {
-    '/api/favorites': { status: 200, body: FAVS },
-    '/api/favorites/order': { status: 200, body: { ok: true, count: 3, at: 1 } },
-    '/api/pandora/stations': { status: 200, body: PANDORA },
-    '/api/pandora/play': { status: 200, body: { ok: true } },
-  },
-});
+const shot = (loc, name) => (process.env.E2E_SHOTS ? loc.screenshot({ path: `${process.env.E2E_SHOTS}/${name}` }) : null);
+const rows = (page) => page.locator('#favResults .fav-row');
+const grip = (page, n) => rows(page).nth(n).locator('.fav-grip');
+const names = (page) => page.locator('#favResults .fav-row .fav-name');
+const orderPosts = (phone) => phone.handler.calls.filter((c) => c.method === 'POST' && c.url.endsWith('/api/favorites/order'));
 
-async function openBrowse(page) {
+async function openBrowse(page, count) {
   await expect(page.locator('#presets .preset')).toHaveCount(6);
   await page.locator('#tabBrowse').click();
   await expect(page.locator('#panelBrowse')).toBeVisible();
-  await expect(page.locator('#favResults .fav-row')).toHaveCount(FAVS.length);
+  await expect(rows(page)).toHaveCount(count);
 }
 
-test('a favourite moves up and down, sent to the speaker as the new order', async ({ phone }) => {
-  const { page } = phone;
-  await openBrowse(page);
-  const rows = page.locator('#favResults .fav-row');
-  // The first cannot go up, the last cannot go down.
-  await expect(rows.nth(0).locator('.fav-move[data-dir="-1"]')).toBeDisabled();
-  await expect(rows.nth(2).locator('.fav-move[data-dir="1"]')).toBeDisabled();
-  await expect(rows.nth(1).locator('.fav-move[data-dir="-1"]')).toHaveAttribute('aria-label', 'Move up: Classic FM');
+// The middle of an element on screen.
+async function centre(loc) {
+  const b = await loc.boundingBox();
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
 
-  const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
-  await rows.nth(1).locator('.fav-move[data-dir="-1"]').click();
-  const req = await sent;
-  expect(JSON.parse(req.postData())).toEqual({ ids: ['s8', 's7', 'pandora:111'] });
-});
-
-test('the Pandora list shows covers and stars, and a Pandora favourite plays through Pandora', async ({ phone }) => {
-  const { page } = phone;
-  await openBrowse(page);
-  const pandora = page.locator('#pandoraResults .station');
-  await expect(pandora).toHaveCount(2);
-  // The cover the speaker listed, drawn like a key's cover; none listed, the
-  // letter tile the keys use (#1799), so the row never stands without a picture.
-  await expect(pandora.nth(0).locator('img.art')).toHaveAttribute('src', `${PHONE.ART_HOST}/jazz.svg`);
-  await expect(pandora.nth(1).locator('img.art')).toHaveCount(1);
-  await expect(pandora.nth(1).locator('img.art')).toHaveAttribute('src', /^data:image\//);
-  // Jazz Radio is a favourite already, Rock Radio is not.
-  await expect(pandora.nth(0).locator('.fav-star')).toHaveAttribute('title', 'Remove from favourites');
-  await expect(pandora.nth(1).locator('.fav-star')).toHaveAttribute('title', 'Add to favourites');
-
-  const starred = page.waitForRequest((r) => r.url().endsWith('/api/favorites') && r.method() === 'POST');
-  await pandora.nth(1).locator('.fav-star').click();
-  expect(JSON.parse((await starred).postData())).toEqual({
-    source: 'pandora', name: 'Rock Radio', location: '222', itemType: 'stationurl', favicon: '',
+test.describe('favourites, short list', () => {
+  test.use({
+    phoneOverrides: {
+      '/api/favorites': { status: 200, body: FAVS },
+      '/api/favorites/order': { status: 200, body: { ok: true, count: 3, at: 1 } },
+      '/api/pandora/stations': { status: 200, body: PANDORA },
+      '/api/pandora/play': { status: 200, body: { ok: true } },
+    },
   });
 
-  const played = page.waitForRequest((r) => r.url().endsWith('/api/pandora/play') && r.method() === 'POST');
-  await page.locator('#favResults .fav-row').nth(2).locator('button').first().click();
-  expect(JSON.parse((await played).postData())).toEqual({ location: '111', name: 'Jazz Radio', type: 'stationurl' });
+  test('every favourite has a handle and no arrow buttons', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    await expect(page.locator('#favResults .fav-move')).toHaveCount(0);
+    await expect(page.locator('#favResults .fav-grip')).toHaveCount(FAVS.length);
+    await expect(grip(page, 1)).toHaveAttribute('aria-label', 'Move Classic FM');
+    await expect(grip(page, 1)).toHaveAttribute('aria-describedby', 'favGripHint');
+    await expect(page.locator('#favGripHint')).toHaveText('Drag to reorder, or use the arrow keys');
+    // Only the handle takes the touch from scrolling.
+    expect(await grip(page, 1).evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
+    expect(await rows(page).nth(1).locator('.fav-play').evaluate((el) => getComputedStyle(el).touchAction)).not.toBe('none');
+  });
+
+  test('the arrow keys on a handle move the favourite, save the order and say where it went', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    await grip(page, 1).focus();
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    await page.keyboard.press('ArrowUp');
+    expect(JSON.parse((await sent).postData())).toEqual({ ids: ['s8', 's7', 'pandora:111'] });
+    await expect(names(page)).toHaveText(['Classic FM', 'KEXP', 'Jazz Radio']);
+    // The keyboard stays on the moved favourite's handle.
+    await expect(grip(page, 0)).toBeFocused();
+    await expect(page.locator('#favLive')).toHaveText('Classic FM is now at position 1 of 3');
+
+    // Up on the first does nothing: no move, no save.
+    const before = orderPosts(phone).length;
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#favLive')).toHaveText('Classic FM is now at position 1 of 3');
+    await expect(names(page)).toHaveText(['Classic FM', 'KEXP', 'Jazz Radio']);
+    expect(orderPosts(phone).length).toBe(before);
+
+    // Down on the last does nothing either.
+    await grip(page, 2).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('#favLive')).toHaveText('Jazz Radio is now at position 3 of 3');
+    expect(orderPosts(phone).length).toBe(before);
+
+    // End takes a row to the bottom.
+    await grip(page, 0).focus();
+    const sent2 = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    await page.keyboard.press('End');
+    expect(JSON.parse((await sent2).postData())).toEqual({ ids: ['s7', 'pandora:111', 's8'] });
+    await expect(grip(page, 2)).toBeFocused();
+  });
+
+  test('a mouse drag on the handle moves the favourite and saves the order', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    const from = await centre(grip(page, 0));
+    const last = await rows(page).nth(2).boundingBox();
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 10, { steps: 2 });
+    await page.mouse.move(from.x, last.y + last.height * 0.8, { steps: 8 });
+    await expect(rows(page).nth(0)).toHaveClass(/is-dragging/);
+    await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '2');
+    await expect(page.locator('#favResults .fav-slot')).toHaveCount(1);
+    await page.mouse.up();
+    expect(JSON.parse((await sent).postData())).toEqual({ ids: ['s8', 'pandora:111', 's7'] });
+    await expect(names(page)).toHaveText(['Classic FM', 'Jazz Radio', 'KEXP']);
+    await expect(page.locator('#favResults .fav-slot')).toHaveCount(0);
+    await expect(page.locator('#favLive')).toHaveText('KEXP is now at position 3 of 3');
+  });
+
+  test('a drag that comes back to its place, or Escape, saves nothing', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    const from = await centre(grip(page, 1));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 60, { steps: 4 });
+    await page.mouse.move(from.x, from.y, { steps: 4 });
+    await page.mouse.up();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - 60, { steps: 4 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(names(page)).toHaveText(['KEXP', 'Classic FM', 'Jazz Radio']);
+    await expect(rows(page).nth(1)).not.toHaveClass(/is-dragging/);
+    expect(orderPosts(phone).length).toBe(0);
+  });
+
+  test('the Pandora list shows covers and stars, and a Pandora favourite plays through Pandora', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    const pandora = page.locator('#pandoraResults .station');
+    await expect(pandora).toHaveCount(2);
+    // The cover the speaker listed, drawn like a key's cover; none listed, the
+    // letter tile the keys use (#1799), so the row never stands without a picture.
+    await expect(pandora.nth(0).locator('img.art')).toHaveAttribute('src', `${PHONE.ART_HOST}/jazz.svg`);
+    await expect(pandora.nth(1).locator('img.art')).toHaveCount(1);
+    await expect(pandora.nth(1).locator('img.art')).toHaveAttribute('src', /^data:image\//);
+    // Jazz Radio is a favourite already, Rock Radio is not.
+    await expect(pandora.nth(0).locator('.fav-star')).toHaveAttribute('title', 'Remove from favourites');
+    await expect(pandora.nth(1).locator('.fav-star')).toHaveAttribute('title', 'Add to favourites');
+
+    const starred = page.waitForRequest((r) => r.url().endsWith('/api/favorites') && r.method() === 'POST');
+    await pandora.nth(1).locator('.fav-star').click();
+    expect(JSON.parse((await starred).postData())).toEqual({
+      source: 'pandora', name: 'Rock Radio', location: '222', itemType: 'stationurl', favicon: '',
+    });
+
+    const played = page.waitForRequest((r) => r.url().endsWith('/api/pandora/play') && r.method() === 'POST');
+    await page.locator('#favResults .fav-row').nth(2).locator('.fav-play').click();
+    expect(JSON.parse((await played).postData())).toEqual({ location: '111', name: 'Jazz Radio', type: 'stationurl' });
+  });
+});
+
+// A touch as the phone sends it, through the browser's input pipeline, so the
+// pointer events, touch-action and scrolling are the real ones.
+// nextFrames resolves after two frames: what a pointer event set off has run.
+const nextFrames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+async function touchDrag(page, from, to, { steps = 12 } = {}) {
+  const cdp = await page.context().newCDPSession(page);
+  const pt = (p) => [{ x: Math.round(p.x), y: Math.round(p.y), id: 1, radiusX: 2, radiusY: 2, force: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(from) });
+  for (let i = 1; i <= steps; i++) {
+    const p = { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(p) });
+    await nextFrames(page);
+  }
+  return {
+    end: async () => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+    },
+  };
+}
+
+test.describe('favourites, a list longer than the screen', () => {
+  test.use({
+    phoneOverrides: {
+      '/api/favorites': { status: 200, body: LONG },
+      '/api/favorites/order': { status: 200, body: { ok: true, count: LONG.length, at: 1 } },
+    },
+  });
+
+  test('every row is as tall as the others, long names end in an ellipsis', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, LONG.length);
+    const look = await page.evaluate(() => [...document.querySelectorAll('#favResults .fav-row')].map((r) => {
+      const n = r.querySelector('.fav-name');
+      return { h: Math.round(r.getBoundingClientRect().height), cut: n.scrollWidth > n.clientWidth + 1, title: r.querySelector('.fav-play').title };
+    }));
+    expect(new Set(look.map((l) => l.h)).size, JSON.stringify(look.map((l) => l.h))).toBe(1);
+    expect(look[12].cut).toBe(true);
+    expect(look[12].title).toBe(LONG[12].name);
+    // The whole name is still the button's text, for a screen reader.
+    await expect(rows(page).nth(12).locator('.fav-play')).toHaveAccessibleName(LONG[12].name);
+    await rows(page).nth(0).scrollIntoViewIfNeeded();
+    await shot(page, 'phone-favorites-handles.png');
+  });
+
+  test('a finger on the handle drags the row; a finger on the rest of the row scrolls the list', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, LONG.length);
+    await page.evaluate(() => {
+      const r = document.querySelector('#favResults .fav-row');
+      window.scrollTo(0, r.getBoundingClientRect().top + window.scrollY - 140);
+    });
+    // A swipe up over a name scrolls the page and moves nothing.
+    const y0 = await page.evaluate(() => window.scrollY);
+    const name = await centre(rows(page).nth(3).locator('.fav-play'));
+    const swipe = await touchDrag(page, name, { x: name.x, y: name.y - 220 });
+    await swipe.end();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y0 + 50);
+    await expect(rows(page).nth(3)).not.toHaveClass(/is-dragging/);
+    await nextFrames(page);
+    expect(orderPosts(phone).length).toBe(0);
+    await expect(names(page).nth(0)).toHaveText(LONG[0].name);
+
+    // The same swipe on a handle carries the row; the page stays.
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('#favResults').getBoundingClientRect().top + window.scrollY - 140));
+    const y1 = await page.evaluate(() => window.scrollY);
+    const from = await centre(grip(page, 0));
+    const third = await rows(page).nth(2).boundingBox();
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    const drag = await touchDrag(page, from, { x: from.x, y: third.y + third.height * 0.75 });
+    await expect(rows(page).nth(0)).toHaveClass(/is-dragging/);
+    await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '2');
+    await shot(page, 'phone-favorites-dragging.png');
+    await drag.end();
+    const ids = JSON.parse((await sent).postData()).ids;
+    expect(ids.slice(0, 4)).toEqual(['l1', 'l2', 'l0', 'l3']);
+    expect(await page.evaluate(() => window.scrollY)).toBe(y1);
+  });
+
+  // The largest text size zooms the page: the carried row must still stay
+  // under the finger and land where the slot is.
+  test('at the largest text size the carried row stays under the pointer', async ({ phone }) => {
+    const { page } = phone;
+    await expect(page.locator('#presets .preset')).toHaveCount(6);
+    await page.evaluate(() => { localStorage.setItem('a11yScale', '1.3'); window.a11yApply(); });
+    await openBrowse(page, LONG.length);
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('#favResults').getBoundingClientRect().top + window.scrollY - 140));
+    const from = await centre(grip(page, 1));
+    const target = await rows(page).nth(3).boundingBox();
+    const y = target.y + target.height * 0.75;
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 10, { steps: 2 });
+    await page.mouse.move(from.x, y, { steps: 8 });
+    await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '3');
+    const carried = await centre(rows(page).nth(1));
+    expect(Math.abs(carried.y - y)).toBeLessThan(6);
+    const slot = await page.locator('#favResults .fav-slot').boundingBox();
+    expect(Math.abs(slot.y - target.y)).toBeLessThan(3);
+    await page.mouse.up();
+    await expect(names(page).nth(3)).toHaveText(LONG[1].name);
+  });
+
+  test('a row carried to the bottom edge scrolls the page along and lands further down', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, LONG.length);
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('#favResults').getBoundingClientRect().top + window.scrollY - 140));
+    const y0 = await page.evaluate(() => window.scrollY);
+    const from = await centre(grip(page, 0));
+    const edge = await page.evaluate(() => document.querySelector('.tabbar').getBoundingClientRect().top - 12);
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 10, { steps: 2 });
+    await page.mouse.move(from.x, edge, { steps: 10 });
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeGreaterThan(y0 + 200);
+    await page.mouse.up();
+    const ids = JSON.parse((await sent).postData()).ids;
+    expect(ids.indexOf('l0')).toBeGreaterThan(10);
+  });
 });
