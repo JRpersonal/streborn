@@ -70,6 +70,11 @@ test('1. the network install stops at firmware-too-old: the ladder shows, the st
   const ladder = page.locator('#setupResult .fw-ladder');
   await expect(ladder).toBeVisible();
   await expect(ladder).toContainText(en('fwLadder.title', { n: 3 }));
+  // The headline comes from the language bundle, with the version; the
+  // install's own English message opens the install log.
+  await expect(page.locator('#setupResult > .setup-err').first())
+    .toHaveText(en('setup.installFailed', { msg: en('setup.fail.firmwareTooOld', { version: '9.0.41' }) }));
+  await expect(page.locator('#setupResult .setup-log pre')).toHaveText('firmware too old');
   await expect(details).not.toHaveAttribute('open', '');
   // Folded, not gone.
   await expect(page.locator('#setupStickDetails > summary')).toBeVisible();

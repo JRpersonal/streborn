@@ -3,7 +3,7 @@
 // Background: a SoundTouch 20 Series I on 5.x went 5.x -> 06.02.01 -> 07.00.37
 // by USB stick, while 06.02.01 -> 27.0.6 in one jump stalled on an empty bar.
 // The ladder walks such a speaker through the in-between updates.
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { setLocale } from './i18n/index.js';
 import {
   activeSteps,
@@ -34,11 +34,13 @@ import {
   persistable,
   portSetupB,
   powerOffKey,
+  resumeOnNet,
   resumeState,
   saveLadderState,
   stepsNeeded,
   stickVerdict,
   usbUpdateKey,
+  wireFirmwareLadders,
   usbUpdateUnconfirmed,
   versionReached,
   ARCHIVE_COLLECTION_URL,
@@ -460,7 +462,7 @@ describe('resume per speaker', () => {
     const store = memStore();
     saveLadderState('dev1', { started: true, ack: true, stepId: s0700.id, screen: 'C', busy: true, drives: [1] }, store);
     const back = loadLadderState('dev1', store);
-    expect(back).toEqual({ started: true, ack: true, stepId: s0700.id, screen: 'C', fallbackFor: '', finalByStick: false, seen: '', stickDrive: '' });
+    expect(back).toEqual({ started: true, ack: true, stepId: s0700.id, screen: 'C', fallbackFor: '', finalByStick: false, seen: '', stickDrive: '', viaStick: '' });
     expect(persistable({ screen: 'X' }).screen).toBe('B');
     const st = resumeState(plan5x, back);
     expect(ladderView(plan5x, st)).toBe('C');
@@ -652,6 +654,123 @@ describe('the SoundTouch 10 ladder', () => {
   it('the manual picker offers the SoundTouch 10', () => {
     const html = ladderHtml(id10, { status: 'needs-version', model: 'SoundTouch 10', steps: [] }, {});
     expect(html).toContain('<option value="SoundTouch 10" selected>');
+  });
+
+  // Support mail 2026-12-11: the same owner, now on v1.16.0, was resumed on
+  // step 1's screen C ("the stick is ready", saved by v1.15.0) for a stick
+  // wiped since. The network update for that step, new in v1.16.0, sat two
+  // screens away behind "Prepare the stick again", and he never saw it.
+  describe('the network route from the stick screens', () => {
+    const step1 = 'st10-sm2-14.00.33';
+    it('screen C offers the network for the step, under the ready line', () => {
+      const html = ladderHtml(id10, plan941, { started: true, screen: 'C', stepId: step1 });
+      expect(html).toContain('data-ladder-note="net-from-c"');
+      expect(html).toContain('data-ladder="net-retry"');
+      expect(html).toContain(esc(en['fwLadder.netBack']));
+      expect(html.indexOf('data-ladder-note="net-from-c"')).toBeGreaterThan(html.indexOf('data-ladder-note="stick-ready"'));
+      expect(html.indexOf('data-ladder-note="net-from-c"')).toBeLessThan(html.indexOf(esc(en['fwLadder.installTitle'])));
+      // The stick way stays as it was.
+      expect(html).toContain('data-ladder="recheck"');
+      expect(html).toContain('data-ladder="back-stick"');
+    });
+    it('screen C offers no network without a way to the speaker, for Bose\'s file by stick, or mid-check', () => {
+      expect(ladderHtml({ ...id10, net: false }, plan941, { started: true, screen: 'C', stepId: step1 })).not.toContain('data-ladder="net-retry"');
+      expect(ladderHtml({ ...id10, host: '' }, plan941, { started: true, screen: 'C', stepId: step1 })).not.toContain('data-ladder="net-retry"');
+      const fin = { started: true, screen: 'C', stepId: 'st10-sm2-27.0.6', finalByStick: true };
+      expect(ladderView(plan941, fin)).toBe('C');
+      expect(ladderHtml(id10, plan941, fin)).not.toContain('data-ladder="net-retry"');
+      expect(ladderHtml(id10, plan941, { started: true, screen: 'C', stepId: step1, rechecking: true })).not.toContain('data-ladder="net-retry"');
+    });
+    it('a stick screen saved before the network route resumes on the network screen', () => {
+      const legacy = { started: true, screen: 'C', stepId: step1 };
+      expect(resumeOnNet(plan941, legacy, true).screen).toBe('N');
+      expect(resumeOnNet(plan941, { ...legacy, screen: 'B' }, true).screen).toBe('N');
+      expect(ladderView(plan941, resumeOnNet(plan941, legacy, true), true)).toBe('N');
+      // The rest of the state is kept, the input is not changed.
+      expect(resumeOnNet(plan941, legacy, true).stepId).toBe(step1);
+      expect(legacy.screen).toBe('C');
+    });
+    it('a stick chosen in this build for this step stays on the stick', () => {
+      const chosen = { started: true, screen: 'C', stepId: step1, viaStick: step1 };
+      expect(resumeOnNet(plan941, chosen, true).screen).toBe('C');
+      expect(resumeOnNet(plan941, { ...chosen, screen: 'B' }, true).screen).toBe('B');
+      // Chosen for another step: this one has not had the network offered.
+      expect(resumeOnNet(plan941, { ...chosen, viaStick: 'st10-sm2-15.00.20' }, true).screen).toBe('N');
+      expect(persistable(chosen).viaStick).toBe(step1);
+    });
+    it('without the network, for Bose\'s file by stick, or before the start, nothing moves', () => {
+      const legacy = { started: true, screen: 'C', stepId: step1 };
+      expect(resumeOnNet(plan941, legacy, false).screen).toBe('C');
+      const fin = { started: true, screen: 'C', stepId: 'st10-sm2-27.0.6', finalByStick: true };
+      expect(resumeOnNet(plan941, fin, true).screen).toBe('C');
+      expect(resumeOnNet(plan941, { screen: 'B' }, true).screen).toBe('B');
+      expect(resumeOnNet({ ...plan941, status: 'final' }, legacy, true).screen).toBe('C');
+      expect(resumeOnNet(plan941, null, true)).toEqual({});
+    });
+  });
+
+  // The controller end to end, on a stand-in element: what is saved, where a
+  // saved state resumes, and the clicks between the network and the stick.
+  describe('the controller resumes and records the route', () => {
+    const step1 = 'st10-sm2-14.00.33';
+    let store;
+    let n = 0;
+    const tick = () => new Promise(r => setTimeout(r, 0));
+    const mount = async (saved, withNet = true) => {
+      n += 1;
+      const id = { ...id10, host: `192.0.2.${100 + n}` };
+      store = memStore();
+      globalThis.localStorage = store;
+      if (saved) store.setItem('str.fwladder.device-id-here', JSON.stringify(saved));
+      const el = {
+        dataset: { fwladder: JSON.stringify({ ...id, context: '' }) },
+        innerHTML: '',
+        isConnected: true,
+        on: {},
+        addEventListener(type, fn) { this.on[type] = fn; },
+        querySelector: () => null,
+        contains: () => true,
+      };
+      const ladder = {
+        getLadder: async () => ({ ...plan941 }),
+        getLadderManual: async () => null,
+        listDrives: async () => [],
+        recheck: async () => null,
+      };
+      if (withNet) ladder.flashStep = async () => ({});
+      wireFirmwareLadders({ querySelectorAll: () => [el] }, { ladder, openURL: () => {} }, {});
+      for (let i = 0; i < 5; i++) await tick();
+      const click = async (a) => {
+        el.on.click({ target: { closest: () => ({ dataset: { ladder: a } }) }, preventDefault() {} });
+        for (let i = 0; i < 3; i++) await tick();
+      };
+      const saved2 = () => JSON.parse(store.getItem('str.fwladder.device-id-here') || 'null');
+      return { el, click, saved: saved2 };
+    };
+    afterEach(() => { delete globalThis.localStorage; });
+
+    it('the field case: a screen C from before the network route opens on the network screen', async () => {
+      const { el } = await mount({ started: true, ack: true, stepId: step1, screen: 'C' });
+      expect(el.innerHTML).toContain(esc(en['fwLadder.netTitle']));
+      expect(el.innerHTML).toContain('data-ladder="net-go"');
+      expect(el.innerHTML).not.toContain('data-ladder-note="stick-ready"');
+    });
+    it('the same saved state without the network stays on screen C', async () => {
+      const { el } = await mount({ started: true, ack: true, stepId: step1, screen: 'C' }, false);
+      expect(el.innerHTML).toContain('data-ladder-note="stick-ready"');
+      expect(el.innerHTML).not.toContain('data-ladder="net-retry"');
+    });
+    it('a stick written in this build resumes on screen C, and its network link opens the network screen', async () => {
+      const { el, click, saved } = await mount({ started: true, ack: true, stepId: step1, screen: 'C', viaStick: step1 });
+      expect(el.innerHTML).toContain('data-ladder-note="stick-ready"');
+      expect(el.innerHTML).toContain('data-ladder="net-retry"');
+      await click('net-retry');
+      expect(el.innerHTML).toContain(esc(en['fwLadder.netTitle']));
+      expect(saved()).toMatchObject({ screen: 'N', viaStick: '' });
+      await click('use-stick');
+      expect(el.innerHTML).toContain(esc(en['fwLadder.prepTitle']));
+      expect(saved()).toMatchObject({ screen: 'B', viaStick: step1 });
+    });
   });
 });
 
