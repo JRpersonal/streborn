@@ -491,6 +491,17 @@ func TestRecallReclaimLeavesAPlayingPhoneAlone(t *testing.T) {
 	}
 }
 
+// A cluster whose active device is not among its devices is the session going
+// astray ("transferred to <unknown>"), not somebody listening: not busy, so a
+// starting recall still takes it back.
+func TestClusterWithAnUnlistedActiveDeviceIsNotBusy(t *testing.T) {
+	m, _, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: []string{busyKeyAcct}, plans: busyPremium,
+		clusters: map[string]string{busyKeyAcct: strings.Replace(phonePlaying, `"active_device_id":"phone"`, `"active_device_id":"gone"`, 1)}})
+	if a := m.accountBusyElsewhere(context.Background(), busyKeyAcct, busyKeyAcct, false); a.verdict != busyNo {
+		t.Fatalf("verdict %v, want free", a.verdict)
+	}
+}
+
 // The reclaim rule on its own: a device that plays is left alone, a session
 // that went astray is taken back, and when nobody can be asked a device the
 // engine named is a person's.

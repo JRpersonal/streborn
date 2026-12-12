@@ -288,7 +288,6 @@ func (m *Manager) clusterBusy(ctx context.Context) (busyAnswer, bool) {
 		return a, true
 	}
 	a.contextURI, a.trackURI = c.NowPlaying.ContextURI, c.NowPlaying.TrackURI
-	a.deviceType = "unknown"
 	for _, d := range c.Devices {
 		if d.ID != c.ActiveDeviceID {
 			continue
@@ -298,8 +297,14 @@ func (m *Manager) clusterBusy(ctx context.Context) (busyAnswer, bool) {
 			return a, true
 		}
 		a.deviceType = strings.ToLower(d.Type)
+		a.verdict = busyYes
+		return a, true
 	}
-	a.verdict = busyYes
+	// The active device is not in the account's cluster: the case the engine
+	// logs as "transferred to <unknown>", a session that went astray when
+	// another speaker let go of it (2026-10-16). Nobody listens there, and
+	// recallReclaim must still take such a session back.
+	a.why = "active device not in the cluster"
 	return a, true
 }
 
