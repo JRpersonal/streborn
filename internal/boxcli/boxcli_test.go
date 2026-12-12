@@ -156,6 +156,11 @@ func TestWakeAndWaitRequestedTogglesWithoutTheGrace(t *testing.T) {
 	if n := b.powerCmd.Load(); n != 1 {
 		t.Fatalf("WakeAndWaitRequested sent %d `sys power` toggle(s), want exactly 1", n)
 	}
+	// The agent tells the firmware's power-on resume 1036 from a lost session
+	// by this stamp (#2269), so the wake toggle must set it.
+	if at := LastWakeToggle(); at.Before(start) || at.After(time.Now()) {
+		t.Fatalf("LastWakeToggle = %v, want the toggle just sent (after %v)", at, start)
+	}
 	// One toggle, then the first 400 ms poll sees it awake.
 	if took := time.Since(start); took >= selfWakeGrace {
 		t.Fatalf("the requested wake took %s, not shorter than the self-wake grace %s it should skip", took, selfWakeGrace)
@@ -168,10 +173,14 @@ func TestWakeAndWaitRequestedTogglesWithoutTheGrace(t *testing.T) {
 func TestWakeAndWaitRequestedStillReadsBeforeTheToggle(t *testing.T) {
 	b := startFakeBox(t)
 	b.selfWoke.Store(true)
+	stampBefore := LastWakeToggle()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := WakeAndWaitRequested(ctx, "127.0.0.1", 8*time.Second, nil); err != nil {
 		t.Fatalf("WakeAndWaitRequested returned error on an awake box: %v", err)
+	}
+	if !LastWakeToggle().Equal(stampBefore) {
+		t.Fatal("a wake that sent no toggle moved the wake stamp")
 	}
 	if n := b.powerCmd.Load(); n != 0 {
 		t.Fatalf("WakeAndWaitRequested toggled an awake box %d time(s); want 0 (the toggle would switch it off)", n)
