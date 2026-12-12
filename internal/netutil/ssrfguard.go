@@ -110,20 +110,20 @@ func IsOwnAddress(ip net.IP) bool {
 	}
 	ownAddrMu.Lock()
 	if ownAddrList == nil || time.Since(ownAddrAt) > ownAddrTTL {
-		ownAddrList = ownAddrList[:0]
+		// A fresh slice every time: a caller may still be reading the old one
+		// outside the lock.
+		fresh := []net.IP{}
 		if addrs, err := interfaceAddrs(); err == nil {
 			for _, a := range addrs {
 				switch v := a.(type) {
 				case *net.IPNet:
-					ownAddrList = append(ownAddrList, v.IP)
+					fresh = append(fresh, v.IP)
 				case *net.IPAddr:
-					ownAddrList = append(ownAddrList, v.IP)
+					fresh = append(fresh, v.IP)
 				}
 			}
 		}
-		if ownAddrList == nil {
-			ownAddrList = []net.IP{}
-		}
+		ownAddrList = fresh
 		ownAddrAt = time.Now()
 	}
 	list := ownAddrList

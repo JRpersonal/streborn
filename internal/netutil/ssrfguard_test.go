@@ -67,3 +67,22 @@ func TestOutboundClientFollowsNoRedirectAndRefusesLoopback(t *testing.T) {
 		t.Fatal("OutboundClient must hand back the first answer instead of following a redirect")
 	}
 }
+
+func TestIsOwnAddressIsSafeForConcurrentUse(t *testing.T) {
+	withOwnAddrs(t, "192.168.1.10")
+	done := make(chan struct{})
+	for i := 0; i < 8; i++ {
+		go func() {
+			defer func() { done <- struct{}{} }()
+			for j := 0; j < 200; j++ {
+				if j%50 == 0 {
+					resetOwnAddrCache()
+				}
+				_ = IsOwnAddress(net.ParseIP("192.168.1.10"))
+			}
+		}()
+	}
+	for i := 0; i < 8; i++ {
+		<-done
+	}
+}
