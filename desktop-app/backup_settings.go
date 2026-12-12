@@ -87,22 +87,25 @@ type speakerSettings struct {
 	StartVolume     *int                   `json:"startVolume,omitempty"`
 	StandbyClock    *standbyClockValue     `json:"standbyClock,omitempty"`
 	ResumeOnPowerOn *bool                  `json:"resumeOnPowerOn,omitempty"`
-	DisplayTrack    *displayTrackValue     `json:"displayTrack,omitempty"`
-	DisplayClock    *bool                  `json:"displayClock,omitempty"`
-	DisplayMessages *bool                  `json:"displayMessages,omitempty"`
-	DisplaySplash   *bool                  `json:"displaySplash,omitempty"`
-	DisplayNotices  *bool                  `json:"displayNotices,omitempty"`
-	BatteryWarnTone *bool                  `json:"batteryWarnTone,omitempty"`
-	SpotifyQuality  *int                   `json:"spotifyQuality,omitempty"`
-	USServices      *bool                  `json:"usServicesOptIn,omitempty"`
-	TitleSwap       []string               `json:"titleSwap,omitempty"`
-	MediaServers    []mediaServerValue     `json:"mediaServers,omitempty"`
-	Webhooks        json.RawMessage        `json:"webhooks,omitempty"`
-	GroupKeys       json.RawMessage        `json:"groupKeys,omitempty"`
-	KeyActions      json.RawMessage        `json:"keyActions,omitempty"`
-	Alarms          json.RawMessage        `json:"alarms,omitempty"`
-	PermanentGroup  *permanentGroupValue   `json:"permanentGroup,omitempty"`
-	AirplayOpt      *bool                  `json:"airplayOpt,omitempty"`
+	// FolderKeysFromTop: every folder or playlist key starts at track 1
+	// (#2488).
+	FolderKeysFromTop *bool                `json:"folderKeysFromTop,omitempty"`
+	DisplayTrack      *displayTrackValue   `json:"displayTrack,omitempty"`
+	DisplayClock      *bool                `json:"displayClock,omitempty"`
+	DisplayMessages   *bool                `json:"displayMessages,omitempty"`
+	DisplaySplash     *bool                `json:"displaySplash,omitempty"`
+	DisplayNotices    *bool                `json:"displayNotices,omitempty"`
+	BatteryWarnTone   *bool                `json:"batteryWarnTone,omitempty"`
+	SpotifyQuality    *int                 `json:"spotifyQuality,omitempty"`
+	USServices        *bool                `json:"usServicesOptIn,omitempty"`
+	TitleSwap         []string             `json:"titleSwap,omitempty"`
+	MediaServers      []mediaServerValue   `json:"mediaServers,omitempty"`
+	Webhooks          json.RawMessage      `json:"webhooks,omitempty"`
+	GroupKeys         json.RawMessage      `json:"groupKeys,omitempty"`
+	KeyActions        json.RawMessage      `json:"keyActions,omitempty"`
+	Alarms            json.RawMessage      `json:"alarms,omitempty"`
+	PermanentGroup    *permanentGroupValue `json:"permanentGroup,omitempty"`
+	AirplayOpt        *bool                `json:"airplayOpt,omitempty"`
 }
 
 // Setting keys, shared with the frontend (backup.setting.<key> labels). The
@@ -110,31 +113,32 @@ type speakerSettings struct {
 // ceiling before the start volume, documents after the scalars, and the
 // AirPlay switch last because it restarts the speaker.
 const (
-	setName            = "name"
-	setRegion          = "region"
-	setLanguage        = "language"
-	setBass            = "bass"
-	setSpeakerLevels   = "speakerLevels"
-	setMaxVolume       = "maxVolume"
-	setStartVolume     = "startVolume"
-	setStandbyClock    = "standbyClock"
-	setResumeOnPowerOn = "resumeOnPowerOn"
-	setDisplayTrack    = "displayTrack"
-	setDisplayClock    = "displayClock"
-	setDisplayMessages = "displayMessages"
-	setDisplaySplash   = "displaySplash"
-	setDisplayNotices  = "displayNotices"
-	setBatteryWarnTone = "batteryWarnTone"
-	setSpotifyQuality  = "spotifyQuality"
-	setUSServices      = "usServices"
-	setTitleSwap       = "titleSwap"
-	setMediaServers    = "mediaServers"
-	setWebhooks        = "webhooks"
-	setGroupKeys       = "groupKeys"
-	setKeyActions      = "keyActions"
-	setAlarms          = "alarms"
-	setPermanentGroup  = "permanentGroup"
-	setAirplayOpt      = "airplayOpt"
+	setName              = "name"
+	setRegion            = "region"
+	setLanguage          = "language"
+	setBass              = "bass"
+	setSpeakerLevels     = "speakerLevels"
+	setMaxVolume         = "maxVolume"
+	setStartVolume       = "startVolume"
+	setStandbyClock      = "standbyClock"
+	setResumeOnPowerOn   = "resumeOnPowerOn"
+	setFolderKeysFromTop = "folderKeysFromTop"
+	setDisplayTrack      = "displayTrack"
+	setDisplayClock      = "displayClock"
+	setDisplayMessages   = "displayMessages"
+	setDisplaySplash     = "displaySplash"
+	setDisplayNotices    = "displayNotices"
+	setBatteryWarnTone   = "batteryWarnTone"
+	setSpotifyQuality    = "spotifyQuality"
+	setUSServices        = "usServices"
+	setTitleSwap         = "titleSwap"
+	setMediaServers      = "mediaServers"
+	setWebhooks          = "webhooks"
+	setGroupKeys         = "groupKeys"
+	setKeyActions        = "keyActions"
+	setAlarms            = "alarms"
+	setPermanentGroup    = "permanentGroup"
+	setAirplayOpt        = "airplayOpt"
 )
 
 // Skip reasons, shared with the frontend (backup.reason.<code>).
@@ -166,6 +170,7 @@ func (s *speakerSettings) keys() []string {
 	add(s.StartVolume != nil, setStartVolume)
 	add(s.StandbyClock != nil, setStandbyClock)
 	add(s.ResumeOnPowerOn != nil, setResumeOnPowerOn)
+	add(s.FolderKeysFromTop != nil, setFolderKeysFromTop)
 	add(s.DisplayTrack != nil, setDisplayTrack)
 	add(s.DisplayClock != nil, setDisplayClock)
 	add(s.DisplayMessages != nil, setDisplayMessages)
@@ -358,6 +363,7 @@ func readSpeakerSettings(sio settingsIO, self BoxInfo, household []BoxInfo) *spe
 	}
 
 	s.ResumeOnPowerOn = readSupportedBool(sio, "/api/box/resume-on-power-on", "supported", "enabled")
+	s.FolderKeysFromTop = readSupportedBool(sio, "/api/box/folder-keys-from-top", "supported", "enabled")
 
 	var dt struct {
 		Supported bool   `json:"supported"`
@@ -752,6 +758,7 @@ func applySpeakerSettings(sio settingsIO, s *speakerSettings, tr settingsTransfe
 		done(key, err)
 	}
 	applySwitch(setResumeOnPowerOn, "/api/box/resume-on-power-on", "supported", "enabled", s.ResumeOnPowerOn)
+	applySwitch(setFolderKeysFromTop, "/api/box/folder-keys-from-top", "supported", "enabled", s.FolderKeysFromTop)
 
 	if d := s.DisplayTrack; d != nil {
 		var st map[string]any

@@ -362,6 +362,16 @@ export function SetBatteryWarnTone(host, port, enabled) {
   return callOptionalBinding('SetBatteryWarnTone', [host, port, !!enabled]);
 }
 
+// GetFolderKeysFromTop / SetFolderKeysFromTop read and switch whether every
+// music folder or playlist key starts at track 1 instead of the track it
+// stopped on (#2488). Optional bindings, per the note above.
+export function GetFolderKeysFromTop(host, port) {
+  return callOptionalBinding('GetFolderKeysFromTop', [host, port]);
+}
+export function SetFolderKeysFromTop(host, port, enabled) {
+  return callOptionalBinding('SetFolderKeysFromTop', [host, port, !!enabled]);
+}
+
 // GetDisplayNotices / SetDisplayNotices read and switch STR's short notices on
 // the speaker display (a saved key, an empty key, ...); IdentifyBox shows
 // HELLO and the speaker's name there. Optional bindings, per the note above.

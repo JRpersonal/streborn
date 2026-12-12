@@ -160,6 +160,8 @@ export function GetFirmwareLadder(arg1:string):Promise<bosefw.LadderPlan>;
 
 export function GetFirmwareLadderManual(arg1:string,arg2:string,arg3:string,arg4:string):Promise<bosefw.LadderPlan>;
 
+export function GetFolderKeysFromTop(arg1:string,arg2:number):Promise<Record<string, any>>;
+
 export function GetGroupKeys(arg1:string,arg2:number):Promise<Record<string, any>>;
 
 export function GetKeyActions(arg1:string,arg2:number):Promise<Record<string, any>>;
@@ -415,6 +417,8 @@ export function SetDisplaySplash(arg1:string,arg2:number,arg3:boolean):Promise<v
 export function SetDisplayTrack(arg1:string,arg2:number,arg3:boolean,arg4:string):Promise<void>;
 
 export function SetDisplayTrackBrief(arg1:string,arg2:number,arg3:boolean):Promise<void>;
+
+export function SetFolderKeysFromTop(arg1:string,arg2:number,arg3:boolean):Promise<void>;
 
 export function SetMaxVolume(arg1:string,arg2:number,arg3:number):Promise<void>;
 

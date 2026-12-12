@@ -383,6 +383,44 @@ func (a *App) GetResumeOnPowerOn(host string, port int) (map[string]bool, error)
 	return out, nil
 }
 
+// GetFolderKeysFromTop reads the per-box switch that starts every music
+// folder or playlist key at track 1 instead of the track it stopped on
+// (#2488; default off). Returns {"supported":bool,"enabled":bool}; an agent
+// that predates the setting answers 404, which reaches the frontend as an
+// error and keeps the switch out of sight. See internal/webui
+// handleFolderKeysFromTop.
+func (a *App) GetFolderKeysFromTop(host string, port int) (map[string]any, error) {
+	resp, err := a.boxDo(host, port, http.MethodGet, "/api/box/folder-keys-from-top", "", "")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	}
+	var out map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SetFolderKeysFromTop switches it on or off for one box. The agent keeps it
+// on NAND and applies it to the next key press.
+func (a *App) SetFolderKeysFromTop(host string, port int, enabled bool) error {
+	body, _ := json.Marshal(map[string]bool{"enabled": enabled})
+	resp, err := a.boxDo(host, port, http.MethodPost, "/api/box/folder-keys-from-top", "application/json", string(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return fmt.Errorf("status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
+	return nil
+}
+
 // SetResumeOnPowerOn flips the power-on resume toggle on the box. The agent
 // persists it to NAND and applies it live (no reboot needed): the next real
 // power-on either resumes the last station or stays silent.

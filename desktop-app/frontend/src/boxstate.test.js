@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { allSource } from './test/source.js';
-import { answersWithoutSTR, displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, batteryState, identifyOutcome, arcadeState } from './boxstate.js';
+import { answersWithoutSTR, displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, folderKeysFromTopState, batteryState, identifyOutcome, arcadeState } from './boxstate.js';
 
 describe('answersWithoutSTR', () => {
   it('is false for a missing or offline record: nothing answers, that is the dead case', () => {
@@ -143,6 +143,17 @@ describe('displayNoticesState', () => {
     expect(displayNoticesState({ enabled: true, supported: true })).toEqual({ show: true, enabled: true });
     expect(displayNoticesState({ enabled: false, supported: false }).show).toBe(false);
     expect(displayNoticesState(undefined)).toEqual({ show: false, enabled: null });
+  });
+});
+
+describe('folderKeysFromTopState', () => {
+  it('shows the switch only where the agent knows it, off by default', () => {
+    expect(folderKeysFromTopState({ supported: true, enabled: false })).toEqual({ show: true, enabled: false });
+    expect(folderKeysFromTopState({ supported: true, enabled: true })).toEqual({ show: true, enabled: true });
+    // An unreadable value lights neither button rather than guessing.
+    expect(folderKeysFromTopState({ supported: true })).toEqual({ show: true, enabled: null });
+    expect(folderKeysFromTopState(null)).toEqual({ show: false, enabled: null });
+    expect(folderKeysFromTopState({ enabled: true }).show).toBe(false);
   });
 });
 

@@ -73,6 +73,10 @@ describe('the classic-section checklist', () => {
     for (const k of ['volume', 'bass', 'levels']) expect(sectionTab(k), k).toBe('sound');
     for (const k of ['wifi', 'region']) expect(sectionTab(k), k).toBe('network');
     for (const k of ['hwKeys', 'syncKeys', 'keyMap']) expect(sectionTab(k), k).toBe('keys');
+    // Library keys from track 1 (#2488) is about what a key does, so it sits
+    // with the keys, also on a speaker without a display.
+    expect(sectionTab('folderKeysFromTop')).toBe('keys');
+    expect(sectionTab('folderKeysFromTop', speakerTabs({ model: 'SoundTouch 10' }))).toBe('keys');
   });
 
   it('gives what the speaker display shows a Display tab of its own, and keeps what you hear on Sound', () => {

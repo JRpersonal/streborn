@@ -69,7 +69,8 @@
 //   keys         (above the sections: the key assignment editor, keyeditor.js,
 //                in a slot of its own), hwKeys (new: the "Repair speaker
 //                buttons" action, taken out
-//                of the classic syncKeys expert section), keyMap (remote key
+//                of the classic syncKeys expert section), folderKeysFromTop
+//                (library keys always start at track 1, #2488), keyMap (remote key
 //                map, key actions incl. sleep, snooze and bass, webhooks; a
 //                line leads to the key editor's Webhook tab for keys 1 to 6),
 //                urlPreset, voice;
@@ -139,6 +140,7 @@ export const SPEAKER_SECTIONS = Object.freeze([
   ['musicLib', 'network'],
   ['usServices', 'network'],
   ['hwKeys', 'keys'],
+  ['folderKeysFromTop', 'keys'],
   ['alarms', 'keys'],
   ['sleepTimer', 'keys'],
   ['syncKeys', 'keys'],

@@ -1164,6 +1164,10 @@ type Server struct {
 	// station when the speaker is switched on" (default on; file absent or "1").
 	// Empty falls back to defaultResumeOnPowerOnPath.
 	resumeOnPowerOnPath string
+	// folderKeysFromTopPath persists the per-box switch that starts every
+	// folder key at track 1 (default off, folderkeysfromtop.go). Empty falls
+	// back to defaultFolderKeysFromTopPath.
+	folderKeysFromTopPath string
 
 	// playModePath persists the sticky queue play mode (shuffle/repeat), see
 	// playmode.go. Empty falls back to defaultPlayModePath.
@@ -2259,6 +2263,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/wake", s.handleBoxWake)
 	mux.HandleFunc("/api/box/airplay-opt", s.handleBoxAirplayOpt)
 	mux.HandleFunc("/api/box/resume-on-power-on", s.handleResumeOnPowerOn)
+	mux.HandleFunc("/api/box/folder-keys-from-top", s.handleFolderKeysFromTop)
 	mux.HandleFunc("/api/box/display-track", s.handleDisplayTrack)
 	mux.HandleFunc("/api/box/display-clock", s.handleDisplayClock)
 	mux.HandleFunc("/api/box/standby-clock", s.handleStandbyClock)

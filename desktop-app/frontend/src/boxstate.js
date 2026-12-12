@@ -87,6 +87,15 @@ export function displayNoticesState(r) {
   return displaySplashState(r);
 }
 
+// folderKeysFromTopState reads the agent's /api/box/folder-keys-from-top
+// answer: whether every music folder or playlist key starts at track 1
+// (#2488). Every agent that knows the setting says supported; an older one
+// answers 404 and the section stays hidden. enabled is true/false, or null
+// when unreadable.
+export function folderKeysFromTopState(r) {
+  return displaySplashState(r);
+}
+
 // batteryState reads the agent's /api/box/battery answer. show only on a
 // speaker with a battery (the Portable); enabled is the low-battery chime,
 // true/false or null when unreadable. percent is null until the agent has a

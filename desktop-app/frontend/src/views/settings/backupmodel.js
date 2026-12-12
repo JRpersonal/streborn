@@ -15,7 +15,7 @@ import { t, getLocale } from '../../i18n/index.js';
 // (backup_settings.go). Each has a backup.setting.<key> label.
 export const SETTING_KEYS = [
   'name', 'region', 'language', 'bass', 'speakerLevels', 'maxVolume', 'startVolume',
-  'standbyClock', 'resumeOnPowerOn', 'displayTrack', 'displayClock', 'displayMessages',
+  'standbyClock', 'resumeOnPowerOn', 'folderKeysFromTop', 'displayTrack', 'displayClock', 'displayMessages',
   'displaySplash', 'displayNotices', 'batteryWarnTone', 'spotifyQuality', 'usServices',
   'titleSwap', 'mediaServers', 'webhooks', 'groupKeys', 'keyActions', 'alarms',
   'permanentGroup', 'airplayOpt',
