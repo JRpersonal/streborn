@@ -38,13 +38,17 @@ const ddgIconPrefix = "https://icons.duckduckgo.com/ip3/"
 //
 // A DuckDuckGo entry for a shared or dynamic-DNS host (stationhost.Shared) is
 // dropped from the chain first, whoever built it: an older app saved one, and
-// it shows the provider's icon instead of the station's (#1773).
+// it shows the provider's icon instead of the station's (#1773). So is one for
+// a host off the homepage's site: older apps also looked a logo up by the
+// stream host, and a stream hosting company's icon is not the station's
+// (stationhost.StreamHostOfStation).
 func completeStationArt(art, homepage, stream string) string {
 	var cands []string
 	dropped := false
+	homeHost := logoURLHost(homepage)
 	for _, c := range strings.Split(art, "|") {
 		c = strings.TrimSpace(c)
-		if ddgSharedHostIcon(c) {
+		if ddgSharedHostIcon(c) || ddgOffSiteIcon(c, homeHost) {
 			dropped = true
 			continue
 		}
@@ -149,32 +153,57 @@ func withHomepageIcon(ctx context.Context, art, homepage string) string {
 }
 
 // stationLogoHosts lists the hosts a station logo is looked up by: each URL's
-// host, then its root domain (logos.js extractHost + rootDomain). A LAN host
-// (an IP literal, a single label, .local and the other home suffixes) is left
-// out: it has no public icon, and asking a third party about it would hand
-// over a private address for nothing. So is a host under a shared or
-// dynamic-DNS domain, with its root domain (stationhost.Shared, #1773): its
-// icon is the provider's, never the station's.
-func stationLogoHosts(urls ...string) []string {
+// host, then its root domain (logos.js extractHost + rootDomain), the
+// homepage's first. A LAN host (an IP literal, a single label, .local and the
+// other home suffixes) is left out: it has no public icon, and asking a third
+// party about it would hand over a private address for nothing. So is a host
+// under a shared or dynamic-DNS domain, with its root domain
+// (stationhost.Shared, #1773): its icon is the provider's, never the
+// station's. A stream host counts only when it sits on the homepage's site
+// (stationhost.StreamHostOfStation): a stream hosting company's icon is the
+// company's.
+func stationLogoHosts(homepage string, streams ...string) []string {
 	var hosts []string
 	push := func(h string) {
 		if h != "" && !containsString(hosts, h) {
 			hosts = append(hosts, h)
 		}
 	}
-	for _, raw := range urls {
-		u, err := url.Parse(strings.TrimSpace(raw))
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
-			continue
-		}
-		h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	homeHost := logoURLHost(homepage)
+	add := func(h string) {
 		if !publicLogoHost(h) || stationhost.Shared(h) {
-			continue
+			return
 		}
 		push(h)
 		push(logoRootDomain(h))
 	}
+	add(homeHost)
+	for _, raw := range streams {
+		if h := logoURLHost(raw); stationhost.StreamHostOfStation(h, homeHost) {
+			add(h)
+		}
+	}
 	return hosts
+}
+
+// logoURLHost returns the lower-case host of an http(s) URL, or "".
+func logoURLHost(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return ""
+	}
+	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+}
+
+// ddgOffSiteIcon reports whether u is a DuckDuckGo icon URL for a host that is
+// not on the site of the station's homepage host (all of them when the station
+// has no homepage): an older app looked logos up by the stream host too.
+func ddgOffSiteIcon(u, homeHost string) bool {
+	if !strings.HasPrefix(u, ddgIconPrefix) {
+		return false
+	}
+	host := strings.TrimSuffix(strings.TrimPrefix(u, ddgIconPrefix), ".ico")
+	return homeHost == "" || stationhost.SiteDomain(host) != stationhost.SiteDomain(homeHost)
 }
 
 // ddgSharedHostIcon reports whether u is a DuckDuckGo icon URL for a host

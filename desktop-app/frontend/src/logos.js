@@ -68,6 +68,35 @@ export function sharedLogoHost(host) {
   return labels.length >= 2 && SHARED_HOST_APEX_LABELS.includes(labels[labels.length - 2]);
 }
 
+// SITE_SECOND_LEVEL_LABELS mirror stationhost's secondLevelLabels: under a
+// two-letter country code they form a public suffix of their own (co.uk,
+// com.au, or.at), so a site there is three labels long.
+export const SITE_SECOND_LEVEL_LABELS = ['co', 'com', 'net', 'org', 'ac', 'gov', 'edu', 'or', 'ne', 'go', 'gv', 'gob', 'mil', 'nom', 'ltd', 'plc', 'sch'];
+
+// siteDomain returns the registered domain a host belongs to, as
+// stationhost.SiteDomain: "bestofrockfm.stream.vip" -> "stream.vip",
+// "www.bbc.co.uk" -> "bbc.co.uk".
+export function siteDomain(host) {
+  const h = String(host || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!h || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(':')) return h;
+  const l = h.split('.');
+  const n = l.length;
+  if (n < 3) return h;
+  if (l[n - 1].length === 2 && SITE_SECOND_LEVEL_LABELS.includes(l[n - 2])) return l.slice(n - 3).join('.');
+  return l.slice(n - 2).join('.');
+}
+
+// streamHostOfStation reports whether a stream host may be used to look up the
+// station's logo, as stationhost.StreamHostOfStation: only on the homepage's
+// site. A stream hosting company's icon is the company's: every "Best Of
+// Rock.FM" station streams from bestofrockfm.stream.vip and wore stream.vip's
+// thin black icon, invisible on the dark theme (2026-12-13).
+export function streamHostOfStation(streamHost, homepageHost) {
+  const s = siteDomain(streamHost);
+  const h = siteDomain(homepageHost);
+  return !!s && !!h && s === h && !sharedLogoHost(streamHost);
+}
+
 // iconServicesFor yields favicon-service URLs for a host. We only
 // query DuckDuckGo's privacy-friendly icon service. The Google
 // equivalent (www.google.com/s2/favicons) used to live in this list
@@ -148,10 +177,13 @@ export function stationLogoCandidates(s) {
   const push = (u) => { if (u && !out.includes(u)) out.push(u); };
 
   const hosts = [];
+  const homeHost = extractHost(s.homepage);
   for (const u of [s.homepage, s.url, s.url_resolved]) {
     const h = extractHost(u);
-    // Not by a shared or dynamic-DNS host, nor its root domain (#1773).
+    // Not by a shared or dynamic-DNS host, nor its root domain (#1773), and a
+    // stream host only on the homepage's site (streamHostOfStation).
     if (sharedLogoHost(h)) continue;
+    if (u !== s.homepage && !streamHostOfStation(h, homeHost)) continue;
     if (h && !hosts.includes(h)) hosts.push(h);
     const r = rootDomain(h);
     if (r && !hosts.includes(r)) hosts.push(r);
@@ -185,10 +217,13 @@ export function logoHostsFor(s) {
   const hosts = [];
   if (!s) return hosts;
   const push = (h) => { if (h && !hosts.includes(h)) hosts.push(h); };
+  const homeHost = extractHost(s.homepage);
   for (const u of [s.homepage, s.url, s.url_resolved]) {
     const h = extractHost(u);
-    // Not by a shared or dynamic-DNS host, nor its root domain (#1773).
+    // Not by a shared or dynamic-DNS host, nor its root domain (#1773), and a
+    // stream host only on the homepage's site (streamHostOfStation).
     if (!h || sharedLogoHost(h)) continue;
+    if (u !== s.homepage && !streamHostOfStation(h, homeHost)) continue;
     push(h);
     push(rootDomain(h));
     // Try the www. and apex variants too: DuckDuckGo's icon service knows some

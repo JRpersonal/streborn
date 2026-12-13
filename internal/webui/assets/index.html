@@ -3104,16 +3104,32 @@ function publicLogoHost(h) {
   return !!h && h.indexOf('.') > 0 && !/^[\d.]+$/.test(h) && h.indexOf(':') < 0 &&
     !/\.(local|lan|home|internal|localdomain|home\.arpa|fritz\.box)$/.test(h);
 }
+// logoSiteDomain mirrors stationhost.SiteDomain: the registered domain a host
+// belongs to ("bestofrockfm.stream.vip" -> "stream.vip", "www.bbc.co.uk" ->
+// "bbc.co.uk").
+function logoSiteDomain(h) {
+  var l = String(h || '').toLowerCase().split('.');
+  var n = l.length;
+  if (n < 3) return l.join('.');
+  var sld = ['co', 'com', 'net', 'org', 'ac', 'gov', 'edu', 'or', 'ne', 'go', 'gv', 'gob', 'mil', 'nom', 'ltd', 'plc', 'sch'];
+  if (l[n - 1].length === 2 && sld.indexOf(l[n - 2]) >= 0) return l.slice(n - 3).join('.');
+  return l.slice(n - 2).join('.');
+}
 // presetLogoHosts mirrors the app's logoHostsFor: each URL's host, its root
-// domain, and the www./apex twin DuckDuckGo sometimes knows instead.
+// domain, and the www./apex twin DuckDuckGo sometimes knows instead. A stream
+// host counts only on the homepage's site: a stream hosting company's icon is
+// the company's (stationhost.StreamHostOfStation).
 function presetLogoHosts(p) {
   var hosts = [];
   var push = function (h) { if (publicLogoHost(h) && hosts.indexOf(h) < 0) hosts.push(h); };
   var root = function (h) { var parts = h.split('.'); return parts.length < 3 ? h : parts.slice(1).join('.'); };
-  [p.homepage, p.stream_url].forEach(function (raw) {
+  var homeHost = '';
+  try { homeHost = new URL(p.homepage).hostname.toLowerCase(); } catch (e) {}
+  [p.homepage, p.stream_url].forEach(function (raw, idx) {
     var h = '';
     try { h = new URL(raw).hostname.toLowerCase(); } catch (e) { return; }
     if (!publicLogoHost(h)) return;
+    if (idx > 0 && (!homeHost || logoSiteDomain(h) !== logoSiteDomain(homeHost))) return;
     push(h);
     var r = root(h);
     push(r);
