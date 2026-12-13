@@ -24,7 +24,17 @@ const (
 	defaultWindowW = 1240
 	defaultWindowH = 740
 	minWindowW     = 1000
-	minWindowH     = 600
+	// minWindowH lets the window shrink to the speaker list, the six keys
+	// and the player (discussion #2513: a short window docked at the top of
+	// the screen as a daily remote). Measured in the UI 2.0 frame at the
+	// normal text size: the tab row is 49 px, the second row of keys ends 344
+	// px below it, the player is 76 px, so 480 px of page show both rows of
+	// keys whole with a little room under them. The minimum counts the
+	// window's frame (Windows and macOS set the frame's size, wails
+	// SetMinSize), so 32 px of title bar come on top. Everything below the
+	// keys stays reachable: the main pane and the sidebar's speaker list
+	// scroll on their own above the player (shell2.css). It used to be 600.
+	minWindowH = 512
 	// maxWindowSide guards against a damaged file asking for an absurd window.
 	maxWindowSide = 10000
 )

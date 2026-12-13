@@ -35,6 +35,9 @@ func TestWindowSizeNeverBelowTheMinimumOrAbsurd(t *testing.T) {
 		`{"width":99999,"height":800}`: {Width: defaultWindowW, Height: defaultWindowH},
 		`not json`:                     {Width: defaultWindowW, Height: defaultWindowH},
 		`{"width":1111,"height":622}`:  {Width: 1111, Height: 622},
+		// #2513: a short window docked as a remote is kept, not raised to
+		// the old 600 minimum on the next start.
+		`{"width":1000,"height":520}`: {Width: 1000, Height: 520},
 	}
 	for body, want := range cases {
 		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {

@@ -461,6 +461,22 @@ html.ui2 .ui2-sidebar {
   border-inline-end: 1px solid var(--u-hairline);
   font-family: var(--u-font);
 }
+/* The speakers and Support STR between the logo's row and the foot. In a
+   window too short for both (the window can be made as short as the six
+   keys, discussion #2513, and a large text size takes more of it), this box
+   scrolls instead of squeezing the speaker list to nothing or running over
+   the player: the speaker section keeps three rows' height and Support STR
+   moves below the fold. At the normal text size it never scrolls, the
+   speaker list is the sidebar's one scroll box. The logo's row and the foot
+   (Aa, the language) stay outside it, so the foot's menus are never clipped. */
+html.ui2 .ui2-side-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
 /* The logo, and at the end of its row the sidebar's Search speakers again
    (sidetools.js): the row has room to spare, the speaker list none. */
 html.ui2 .ui2-side-top {
@@ -554,7 +570,7 @@ html.ui2 .ui2-spk {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  min-height: 0;
+  min-height: calc(var(--u-spk-row) * 3);
   overflow: hidden auto;
   padding: 2px var(--u-space-1);
 }
@@ -663,7 +679,7 @@ html.ui2 .ui2-spk-scroll {
 }
 /* Thin scrollbars: the lists and the main pane scroll, and Windows draws a
    wide bar that is always there. */
-html.ui2 :is(.ui2-spk-scroll, .ui2-spk-pinned .ui2-spk-list, .ui2-main) {
+html.ui2 :is(.ui2-spk-scroll, .ui2-spk-pinned .ui2-spk-list, .ui2-main, .ui2-side-body) {
   scrollbar-width: thin;
   scrollbar-color: var(--u-border) transparent;
 }
