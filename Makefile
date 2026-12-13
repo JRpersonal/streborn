@@ -52,6 +52,14 @@ BUILD_STAMP ?= $(shell date '+%Y-%m-%d-%H%M')
 VERSION     := $(VERSION)
 BUILD_STAMP := $(BUILD_STAMP)
 LDFLAGS     := -s -w -X main.version=$(VERSION) -X main.buildStamp=$(BUILD_STAMP)
+# The speaker agent is built with the json/v2 experiment switched OFF. Since
+# Go 1.27 encoding/json is layered on encoding/json/v2 by default, which adds
+# about 450 KB to the stripped armv7l agent, and speakers with 27 MB of NAND
+# are down to ~2 MB free. The agent uses only the encoding/json v1 API, so
+# nothing is lost. Keep in sync with build.yml / release.yml (agent builds).
+# Revisit if Go drops the experiment: an unknown GOEXPERIMENT then fails the
+# build loudly rather than silently growing the binary.
+AGENT_GOEXPERIMENT := nojsonv2
 # Do not try to keep symbols in the desktop app by removing -s -w here: Wails
 # appends its own "-w -s" after ours whenever it builds in production mode
 # (wails v2.13.0 pkg/commands/build/base.go:255), so the flags come back and the
@@ -99,7 +107,7 @@ all: build
 
 build:
 	@mkdir -p $(BIN_DIR)
-	$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(PKG)
+	GOEXPERIMENT=$(AGENT_GOEXPERIMENT) $(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(PKG)
 
 # GOARM=5, not 7, on purpose. Some early SoundTouch units (seen on an
 # older ST20 on 2017 firmware, issue #302) have a CPU/kernel without
@@ -112,12 +120,12 @@ build:
 # in sync with release.yml / build.yml (goarm matrix) and agent-embed.
 build-arm:
 	@mkdir -p $(BIN_DIR)
-	GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 \
+	GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
 		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY)-armv7l $(PKG)
 
 build-arm64:
 	@mkdir -p $(BIN_DIR)
-	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
 		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY)-arm64 $(PKG)
 
 build-all: build build-arm build-arm64
@@ -137,7 +145,7 @@ winformat-embed:
 # picks it up. Required for OTA-from-app to actually push a binary.
 agent-embed:
 	@mkdir -p $(dir $(AGENT_EMBED_OUT))
-	GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 \
+	GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
 		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(AGENT_EMBED_OUT) $(PKG)
 	@echo "embedded $$(stat -c %s $(AGENT_EMBED_OUT) 2>/dev/null || stat -f %z $(AGENT_EMBED_OUT)) bytes into $(AGENT_EMBED_OUT)"
 

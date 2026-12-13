@@ -573,6 +573,13 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           GOARM: ${{ matrix.goarm }}
           CGO_ENABLED: "0"
+          # json/v2 experiment OFF for the agent: since Go 1.27 encoding/json is
+          # layered on encoding/json/v2 by default, ~450 KB more on the
+          # stripped armv7l agent, and 27 MB-NAND speakers are down to ~2 MB
+          # free. The agent uses only the v1 API. Keep in sync with the
+          # Makefile (AGENT_GOEXPERIMENT) and release.yml. Revisit if Go drops the
+          # experiment (the build then fails on an unknown GOEXPERIMENT).
+          GOEXPERIMENT: nojsonv2
           VERSION: ${{ steps.vars.outputs.version }}
         run: |
           mkdir -p dist
