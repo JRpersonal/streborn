@@ -48,6 +48,15 @@ jobs:
       - name: go test
         run: go test ./... -count=1
 
+      # The speaker agent ships built with GOEXPERIMENT=nojsonv2 (binary size,
+      # see the Cross Compile job), so its packages are also tested that way:
+      # the default run above uses the json/v2-backed encoding/json, which is
+      # not what runs on the speaker.
+      - name: go test (agent as shipped, nojsonv2)
+        env:
+          GOEXPERIMENT: nojsonv2
+        run: go test ./cmd/... ./internal/... -count=1
+
   # The race detector, scoped to the packages where goroutines actually
   # share state (stream proxying, webui zone-verify fan-out, marge
   # emulation, radiobrowser failover). The plain `test` job keeps
