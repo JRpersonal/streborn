@@ -307,7 +307,13 @@ Costs accepted with go-librespot:
   `CGO_ENABLED=0 GOARM=5` (softfloat, #302), static, no container.
   `go-librespot.yml` (manual) and the release workflow's engine job share the
   script. (The first builds were a cgo cross build in an emulated Alpine
-  container.)
+  container.) The same script also stubs the MPRIS server, the avahi
+  zeroconf backend and the PulseAudio driver so godbus/dbus and
+  jfreymuth/pulse drop out of the binary (16.8 MB to 13.5 MB; dbus'
+  `reflect.Value.Method` call had disabled the linker's dead-method
+  elimination). `mpris_enabled: true` then only logs a warning and
+  `zeroconf_backend: avahi` or `audio_backend: pulseaudio` fail with a clear
+  error; STR writes none of them.
 
 Implementation landed (commit pivoting the manager): `internal/spotify`
 supervises go-librespot (config: pipe -> /dev/stdout raw Ogg passthrough
