@@ -456,7 +456,7 @@ function footHTML(model) {
   if (model.waiting > 0) {
     // "7 need an update" beside the blue "Update all speakers" (Jens,
     // 2026-12-06: "7 warten" under "Jeden Lautsprecher aktualisieren" was
-    // unclear). The same words as the area head and the sidebar (updateall.js).
+    // unclear). The same words as the area head (updateall.js).
     const w = updateAllTexts(model.waiting);
     lines.push('<div class="spl-foot-row">'
       + `<span class="spl-foot-text">${escapeHtml(w.due)}</span>`

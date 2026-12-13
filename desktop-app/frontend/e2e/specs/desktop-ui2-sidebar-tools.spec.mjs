@@ -6,9 +6,11 @@
 //    what was found; with reduced motion the arrow stands still;
 //  - the speakers you control stand apart from the others: a panel of their
 //    own, and a heading "Other speakers" with a divider over the rest;
-//  - "Update all speakers" with "n need an update" in the sidebar and in the
-//    Speakers head, while speakers are behind, as the blue button of "Update
-//    now"; it runs the same update-all path as the list's foot.
+//  - "Update all speakers" with "n need an update" in the Speakers head,
+//    while speakers are behind, as the blue button of "Update now"; it runs
+//    the same update-all path as the list's foot. It is NOT in the sidebar
+//    (discussion #1587): the update card, the Update badge on every row and
+//    the count on the Speakers tab already say it there.
 //
 //   E2E_PORT=4196 npx playwright test specs/desktop-ui2-sidebar-tools.spec.mjs --project=desktop
 //   E2E_SHOTS=<dir> also saves the sidebar, dark and light.
@@ -159,17 +161,28 @@ test.describe('Update all speakers, while speakers are behind', () => {
         },
       });
 
-      test('shows in the sidebar with its count and starts the update-all path', async ({ app, mock }) => {
+      // Discussion #1587: the sidebar's own big blue "Update all speakers"
+      // repeated the card, the badges and the Speakers area, and dominated
+      // the screen. After "Later" on the card the way to update every
+      // speaker is the Speakers tab (it carries the count) and its head.
+      test('is not in the sidebar; after Later the Speakers tab still leads to it', async ({ app, mock }) => {
         const { page } = app;
-        const btn = page.locator('#ui2Sidebar #ui2SideUpdAllBtn');
+        const card = page.locator('#ui2Banners #speakerUpdateCard');
+        await expect(card).toBeVisible();
+        await expect(page.locator('#ui2Sidebar [data-chip="update"]')).toHaveCount(2);
+        await expect(page.locator('#ui2Sidebar .ui2-upd-all')).toHaveCount(0);
+        await expect(page.locator('#ui2SideUpdAllBtn')).toHaveCount(0);
+        await card.locator('#sucLater').click();
+        await expect(card).toBeHidden();
+        // Still said in the sidebar, by every row's own Update badge.
+        await expect(page.locator('#ui2Sidebar [data-chip="update"]').first()).toBeVisible();
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/ui2-sidebar-no-update-all-${theme}.png` });
+        const badge = page.locator('#ui2SpeakersBadge');
+        await expect(badge).toBeVisible();
+        await expect(badge).toHaveText('2');
+        await nav(page, 'speakers').click();
+        const btn = page.locator('#ui2SpkArea #ui2SpkUpdAllBtn');
         await expect(btn).toBeVisible();
-        await expect(btn).toHaveAccessibleName(en('ui2.updateAll.label.many', { n: 2 }));
-        await expect(btn).toContainText(en('updateAll.title'));
-        await expect(btn).toContainText(en('ui2.updateAll.due.many', { n: 2 }));
-        // The blue gradient of "Update now" (style.css .btn-primary).
-        const bg = await btn.evaluate((el) => getComputedStyle(el).backgroundImage);
-        expect(bg).toContain('linear-gradient');
-        if (SHOTS) await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/ui2-sidebar-update-all-${theme}.png` });
         await btn.click();
         const body = page.locator('#warnBody');
         await expect(body).toContainText(en('updateAll.confirmLead'));
@@ -211,10 +224,9 @@ test.describe('Update all speakers, while speakers are behind', () => {
 test.describe('Update all speakers, with every speaker current', () => {
   test.use({ ui2: true });
 
-  test('is not offered in the sidebar or the Speakers head', async ({ app }) => {
+  test('is not offered in the Speakers head', async ({ app }) => {
     const { page } = app;
     await expect(page.locator('#ui2SpkRescan')).toBeVisible();
-    await expect(page.locator('#ui2SideUpdAllBtn')).toBeHidden();
     await nav(page, 'speakers').click();
     await expect(page.locator('#ui2SpkAll')).toBeVisible();
     await expect(page.locator('#ui2SpkUpdAllBtn')).toBeHidden();

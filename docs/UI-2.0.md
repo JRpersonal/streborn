@@ -420,9 +420,15 @@ releases later.
   classic update-all path with its pre-scan, notes and confirmation. Hidden
   when nothing is behind; while an update runs they say so and do not start
   another. The Overview's "Update all (7)" reads "Update all speakers (7)".
-  `shell2/updateall.js`; screenshots `screenshots/ui2-sidebar-update-all-*.png`
-  and `screenshots/ui2-speakers-head-update-all-*.png` (dark and light).
-
+  `shell2/updateall.js`; screenshots
+  `screenshots/ui2-speakers-head-update-all-*.png` (dark and light).
+- **No Update all speakers in the sidebar (2026-12-13, discussion #1587).**
+  The sidebar's copy repeated the speaker update card at the top, the
+  Update badge on every speaker row and the count on the Speakers tab, and
+  its big blue button dominated the sidebar. It is gone, also before "Later".
+  Update all speakers stays in the Speakers head and at the foot of All
+  speakers; the update card comes back at the next app start. Screenshots
+  `screenshots/ui2-sidebar-no-update-all-*.png` (dark and light).
 ## What we add
 
 - **Firmware check in the setup wizard.** A speaker below firmware 27.0.6 is

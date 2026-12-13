@@ -1,11 +1,11 @@
 // The sidebar's own speaker actions (sidetools.js): Search speakers again,
 // moved from the Radio title to the end of the logo's row, with its busy
-// state and its minimum time on screen; and Update all speakers under the
-// speaker list.
+// state and its minimum time on screen. Update all speakers is no longer in
+// the sidebar (discussion #1587).
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  RESCAN_MIN_MS, paintSideTools, rescanHTML, resetSideTools, sideUpdateHTML, wireSideTools,
+  RESCAN_MIN_MS, paintSideTools, rescanHTML, resetSideTools, wireSideTools,
 } from './sidetools.js';
 import { configureStates, stateSearchAgain, stateSearchBusy } from './state.js';
 import { shellMarkup } from './markup.js';
@@ -18,27 +18,31 @@ const radioCss = readFileSync(new URL('../views/music/ui2radio.css', import.meta
 beforeAll(() => setLocale('en'));
 
 describe('the markup', () => {
-  it('is an icon button named Search speakers again, and a hidden blue Update all', () => {
+  it('is an icon button named Search speakers again', () => {
     const html = rescanHTML();
     expect(html).toContain(`id="ui2SpkRescan" aria-label="${en['topbar.refreshTitle']}" title="${en['topbar.refreshTitle']}"`);
     expect(html).toContain('<span class="ui2-spk-rescan-icon"><svg');
-    const upd = sideUpdateHTML();
-    expect(upd).toContain('<div class="ui2-side-upd" id="ui2SideUpdAll" hidden>');
-    expect(upd).toContain('class="btn btn-mini btn-primary ui2-upd-all" id="ui2SideUpdAllBtn"');
   });
 
-  it('puts Search again in the logo\'s row and Update all under the lists, outside what the repaint replaces', () => {
+  it('puts Search again in the logo\'s row, outside what the repaint replaces', () => {
     const html = shellMarkup();
     const top = html.indexOf('<div class="ui2-side-top">');
     const rescan = html.indexOf('id="ui2SpkRescan"');
     const speakers = html.indexOf('id="ui2Speakers"');
-    const lists = html.indexOf('id="ui2SpkLists"></div>');
-    const upd = html.indexOf('id="ui2SideUpdAll"');
-    const support = html.indexOf('id="ui2Support"');
     expect(rescan).toBeGreaterThan(top);
     expect(rescan).toBeLessThan(speakers);
-    expect(upd).toBeGreaterThan(lists);
-    expect(upd).toBeLessThan(support);
+  });
+
+  // Discussion #1587: the sidebar's big blue "Update all speakers" repeated
+  // the update card, the Speakers area's own button and every row's Update
+  // badge, and dominated the screen. It must not come back.
+  it('has no Update all speakers in the sidebar, it stays in the Speakers area', () => {
+    const html = shellMarkup();
+    const side = html.slice(html.indexOf('id="ui2Sidebar"'), html.indexOf('id="ui2Tabs"'));
+    expect(side).not.toContain('ui2-upd-all');
+    expect(side).not.toContain('ui2SideUpdAll');
+    const area = html.slice(html.indexOf('id="ui2SpkArea"'));
+    expect(area).toContain('id="ui2SpkUpdAllBtn"');
   });
 });
 
@@ -72,31 +76,21 @@ describe('Search speakers again', () => {
   let resolveDiscover;
   let boxes;
   let checks;
-  let updates;
-  let count;
   let ids;
   beforeEach(() => {
     vi.useFakeTimers();
     const icon = fakeEl();
-    const updBtn = fakeEl({ '.ui2-upd-all-act': fakeEl(), '.ui2-upd-all-due': fakeEl() });
     ids = {
       ui2SpkLists: fakeEl(),
       ui2SpkRescan: fakeEl({ '.ui2-spk-rescan-icon': icon }),
-      ui2SideUpdAll: fakeEl(),
-      ui2SideUpdAllBtn: updBtn,
     };
-    ids.ui2SideUpdAll.hidden = true;
     const root = { querySelector: (sel) => ids[sel.slice(1)] || null };
     boxes = [];
     checks = 0;
-    updates = 0;
-    count = 0;
     discover = vi.fn(() => new Promise((r) => { resolveDiscover = r; }));
     configureStates({ discoverBoxes: discover, boxes: () => boxes, repaint: () => paintSideTools() });
     wireSideTools(root, {
       checkAppUpdate: () => { checks += 1; },
-      updateAll: () => { updates += 1; },
-      updateCount: () => count,
       lists: () => ids.ui2SpkLists,
     });
   });
@@ -152,19 +146,6 @@ describe('Search speakers again', () => {
     const run = stateSearchAgain({ minMs: RESCAN_MIN_MS });
     await vi.advanceTimersByTimeAsync(RESCAN_MIN_MS + 10);
     expect((await run).failed).toBe(true);
-  });
-
-  it('offers Update all speakers only while speakers need one, and runs the update-all path', () => {
-    expect(ids.ui2SideUpdAll.hidden).toBe(true);
-    count = 2;
-    paintSideTools();
-    expect(ids.ui2SideUpdAll.hidden).toBe(false);
-    expect(ids.ui2SideUpdAllBtn.getAttribute('aria-label')).toBe('Update all speakers, 2 need an update');
-    ids.ui2SideUpdAllBtn.click();
-    expect(updates).toBe(1);
-    count = 0;
-    paintSideTools();
-    expect(ids.ui2SideUpdAll.hidden).toBe(true);
   });
 });
 

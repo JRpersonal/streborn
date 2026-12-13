@@ -1,13 +1,20 @@
 // shell2/updateall.js: "Update all speakers" in the UI 2.0 frame.
 //
-// The action is offered in three places, all calling the classic update-all
-// path (update/all.js updateAllBoxes, with its pre-scan, its notes and its one
-// confirmation): the foot of Speakers > All speakers (speakers/list.js), the
-// head of the Speakers area next to "All speakers", and the sidebar under the
-// speaker list (Jens, 2026-12-06: since the Speakers entry opens one speaker's
-// settings, the action behind "All speakers" was out of sight).
+// The action is offered in two places of the UI 2.0 frame, both calling the
+// classic update-all path (update/all.js updateAllBoxes, with its pre-scan,
+// its notes and its one confirmation): the foot of Speakers > All speakers
+// (speakers/list.js) and the head of the Speakers area next to "All speakers"
+// (Jens, 2026-12-06: since the Speakers entry opens one speaker's settings,
+// the action behind "All speakers" was out of sight). Next to them stand the
+// speaker update card at the top (banners/speakerupdate.js, once per app
+// start, "Later" puts it away until the next start), the count on the
+// Speakers tab and the Update badge on every speaker row.
 //
-// All three count the same speakers and say it with the same words: the
+// A third copy under the sidebar's speaker list is gone: it repeated all of
+// the above and its big blue button dominated the sidebar (discussion #1587,
+// 2026-12-13).
+//
+// Both count the same speakers and say it with the same words: the
 // button is "Update all speakers", the count beside it "7 need an update".
 // The button is the blue one (u-btn--primary), like "Update now".
 
@@ -35,7 +42,7 @@ export function updateAllTexts(n) {
 }
 
 // paintUpdateAll shows or hides one painted copy of the action (the area
-// head's or the sidebar's): wrap is hidden at 0; btn gets the name and, while
+// head's): wrap is hidden at 0; btn gets the name and, while
 // an update runs, says so and is not pressable (the list does the same).
 //   els      { wrap, btn, act, due }   act and due are the spans with words
 //   n        speakers due an update

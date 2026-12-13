@@ -374,13 +374,12 @@ function wire(frame, skip) {
   // The Speakers area (phase 3): its row of places and its routes.
   initSpeakersArea(frame, deps);
   wireStatesEnv(frame);
-  // The foot of the speaker list: Update all speakers and Search speakers
-  // again (sidetools.js; the latter left the Radio title, Jens 2026-12-06).
+  // Search speakers again in the logo's row (sidetools.js; it left the Radio
+  // title, Jens 2026-12-06). Update all speakers is no longer in the sidebar
+  // (discussion #1587): the Speakers area's head and its All speakers list
+  // offer it, next to the update card and every row's Update badge.
   wireSideTools(frame, {
-    updateAll: () => { if (typeof deps.updateAllBoxes === 'function') deps.updateAllBoxes(); },
     checkAppUpdate: () => { if (typeof deps.checkAppUpdate === 'function') deps.checkAppUpdate(); },
-    updateCount: updateAllDue,
-    updateRunning: () => !!state.otaInProgress,
     lists: () => byId('ui2SpkLists'),
   });
   wireSliders(frame);
@@ -1316,8 +1315,8 @@ function updateAllDue() {
   return updateAllCount(state.boxes || [], deps.boxNeedsUpdate);
 }
 
-// paintUpdateAllActions repaints Update all speakers in the Speakers head and
-// the sidebar's foot, and the sidebar's Search speakers again with them.
+// paintUpdateAllActions repaints Update all speakers in the Speakers head,
+// and the sidebar's Search speakers again with it.
 function paintUpdateAllActions() {
   setAreaUpdateAll(updateAllDue(), !!state.otaInProgress);
   paintSideTools();

@@ -920,24 +920,9 @@ html.ui2 .ui2-spk-busy {
   font-weight: var(--u-fw-semibold);
   line-height: 1.35;
 }
-/* Update all speakers under the speaker list while speakers are due one
-   (sidetools.js, updateall.js). The blue button is the classic .btn-primary
-   of "Update now" (its gradient, style.css); here only its shape: two lines,
-   the sidebar's width. */
-html.ui2 .ui2-side-upd {
-  flex: 0 0 auto;
-  padding: 6px var(--u-space-1) 2px;
-}
-html.ui2 #ui2Sidebar .ui2-upd-all {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  width: 100%;
-  min-height: var(--u-target);
-  padding: 5px 10px;
-  text-align: start;
-}
+/* Update all speakers (updateall.js), in the Speakers area's head and at the
+   foot of All speakers; no longer in the sidebar (discussion #1587). The blue
+   button is the classic .btn-primary of "Update now" (style.css). */
 html.ui2 .ui2-upd-all {
   font-family: var(--u-font);
   font-weight: var(--u-fw-semibold);
