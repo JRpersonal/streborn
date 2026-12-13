@@ -311,13 +311,14 @@ jobs:
       # See usb-stick/shim/README.md for the chipset-whitelist story.
       #
       # It is built BEFORE the agent, on every matrix leg, and copied over
-      # usb-stick/str-shim.so: the agent embeds the usb-stick folder
-      # (usb-stick/files.go, `*.so`) and writes the shim onto the speaker
-      # during the network install and OTA. Until 2026-10-04 the shim was
-      # built after the agent, so every agent embedded the copy committed to
-      # the repo instead of this attested build. Only the armv7l leg attests
+      # usb-stick/str-shim.so: usb-stick/files.go embeds the folder
+      # (`*.so` included) for the desktop app, which writes the shim onto the
+      # speaker during the network install. Until 2026-10-04 the shim was
+      # built after the agent, so builds embedded the copy committed to the
+      # repo instead of this attested build. Only the armv7l leg attests
       # and uploads it; the desktop jobs take that artifact for their own
-      # embed (sticksetup reads the same folder).
+      # embed (sticksetup reads the same folder). The agent itself embeds
+      # only run.sh and rc.local (usbstick.BootFiles), not the shim.
       - name: Setup zig (for shim cross-compile)
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
@@ -335,7 +336,7 @@ jobs:
             echo "::error::shim build produced something that is not ELF"
             exit 1
           fi
-          # The agent embeds usb-stick/*.so; make it embed THIS build.
+          # The desktop app embeds usb-stick/*.so; make it embed THIS build.
           cp out/str-shim.so usb-stick/str-shim.so
 
       - name: Build agent
