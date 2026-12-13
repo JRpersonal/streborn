@@ -11,6 +11,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { bundle, en } from '../helpers/i18n.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
+import { mergeScenario } from '../../testkit/scenario.mjs';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
@@ -156,6 +157,35 @@ for (const ui2 of [false, true]) {
       });
     }
   }
+
+  // #2516: an account in the speaker's refused list whose keys the speaker
+  // plays with the account logged in (keysPlay). Its key carries no badge, so
+  // Music services names no blocked account either, also after "Check again".
+  test.describe(`Spotify blocked accounts, ${layout}: keys that play anyway (#2516)`, () => {
+    const GRACE = 'a6873ed0a6873ed0a6873ed0a6';
+    test.use({
+      ui2, viewport: { width: 1240, height: 900 },
+      scenario: mergeScenario(scenario([{ account: GRACE, kind: 'refused', premium: true, keysPlay: true }]), {
+        presets: { livingRoom: [{ slot: 1, name: 'Eclectic mix2', type: 'spotify', stream_url: '', uri: 'spotify:playlist:7kHQB3AmJfrtQhXIICdJzX', account: GRACE }] },
+      }),
+    });
+
+    test('4. calls no account blocked whose keys play', async ({ app }) => {
+      const { page } = app;
+      await openView(page, ui2);
+      await expect(page.locator('#msSpotifyState')).toContainText('anna');
+      await expect(panel(page)).toBeHidden();
+      if (ui2) {
+        const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
+        await expect(lr).toBeVisible();
+        await expect(lr.locator('.sp2-acct-blocked')).toHaveCount(0);
+        await page.locator('#sp2AcctRefresh').click();
+        await expect(page.locator('#sp2AcctRefresh')).toHaveText(en('ui2.spotify.acct.refresh'));
+        await expect(lr.locator('.sp2-acct-blocked')).toHaveCount(0);
+        await expect(panel(page)).toBeHidden();
+      }
+    });
+  });
 
   test.describe(`Spotify blocked accounts, ${layout}: an older agent`, () => {
     test.use({ ui2, scenario: scenario(undefined) });

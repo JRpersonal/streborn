@@ -44,14 +44,77 @@ func (m *Manager) refusalResetMarkerPath() string {
 	return filepath.Join(filepath.Dir(m.configDir), refusalResetMarker)
 }
 
+// The second wipe, of refused.json alone (discussion #2516). Up to v1.17.1 a
+// refusal was filed under whichever account the engine named a moment AFTER
+// the refusal, and a recall that switched accounts in that moment (the next
+// key pressed because nothing played) got the refusal of the account before
+// it. Its keys then played with another account (keyaccount.go), so the
+// account never played here again to clear the record, and Music services
+// called it blocked for good while its keys played. The account is now the
+// one of the engine run the refusal happened in (accountrefused.go
+// accountOfRun); records written before that cannot be told apart, so they go
+// once. A refusal that is real is recorded again, under the right account, by
+// the next press of a key of that account. The set-aside login is not
+// touched: a refused login is filed by the login itself, not by a lookup.
+const refusedResetMarker = "spotify-refused-reset-v2"
+
+func (m *Manager) refusedResetMarkerPath() string {
+	return filepath.Join(filepath.Dir(m.configDir), refusedResetMarker)
+}
+
 // ResetStaleRefusalsOnce forgets the recorded refusals and the set-aside login
-// once per speaker, the first time an agent with this code starts. Called by
-// the agent before the engine's first start. Returns whether it ran now.
+// once per speaker, the first time an agent with this code starts, and the
+// recorded refusals once more for the second wipe (refusedResetMarker).
+// Called by the agent before the engine's first start. Returns whether either
+// ran now.
 //
-// The marker is written only after both records are gone, so a failure is
+// Each marker is written only after its records are gone, so a failure is
 // tried again on the next start; a speaker with nothing recorded gets the
-// marker too and is never asked again.
+// markers too and is never asked again.
 func (m *Manager) ResetStaleRefusalsOnce() bool {
+	first := m.resetRefusalsV1()
+	second := m.resetRefusedV2()
+	return first || second
+}
+
+// resetRefusedV2 is the second wipe: refused.json only, once.
+func (m *Manager) resetRefusedV2() bool {
+	if m.configDir == "" {
+		return false
+	}
+	marker := m.refusedResetMarkerPath()
+	if _, err := os.Stat(marker); err == nil {
+		return false
+	}
+	m.storeWriteMu.Lock()
+	defer m.storeWriteMu.Unlock()
+
+	m.mu.Lock()
+	m.loadRefusedAccountsLocked()
+	refused := len(m.refusedAccounts)
+	m.mu.Unlock()
+	if err := m.writeRefusedAccounts(nil); err != nil {
+		m.logger.Warn("spotify: could not forget the refused accounts recorded before the account fix; trying again on the next start", "err", err)
+		return false
+	}
+	m.mu.Lock()
+	m.refusedAccounts = map[string]time.Time{}
+	m.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err == nil {
+		err = writeFileAtomic(marker, []byte(fmt.Sprintf("%s\n", time.Now().UTC().Format(time.RFC3339))), 0o644)
+		if err != nil {
+			m.logger.Warn("spotify: could not write the refused-account reset marker; the reset runs again on the next start", "err", err)
+		}
+	}
+	if refused > 0 {
+		m.logger.Info("spotify: forgot the account refusals recorded before they were tied to the engine run; a refusal that is real is recorded again on the next key press",
+			"refusedAccounts", refused)
+	}
+	return true
+}
+
+// resetRefusalsV1 is the first wipe: both records, once.
+func (m *Manager) resetRefusalsV1() bool {
 	if m.configDir == "" {
 		return false
 	}

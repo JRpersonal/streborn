@@ -174,11 +174,49 @@ func (m *Manager) refusalAccount() string {
 	return m.productUser
 }
 
+// engineRunAccount is the engine run an event happened in, and the account
+// that run was seen logged in as at that moment ("" when not known yet).
+// Taken on the event's own path, under m.mu, before anything else can restart
+// the engine.
+type engineRunAccount struct {
+	run  uint64
+	user string
+}
+
+// accountOfRun names the account of an event that happened in the engine run
+// at: the engine's fresh answer (refusalAccount) while that run is still the
+// one that answers, otherwise the account at had already seen, "" when it had
+// seen none.
+//
+// The lookup runs in the background, a moment after the event. A recall that
+// switches accounts restarts the engine in that moment (a key of another
+// household account pressed right after a refusal, the usual next step when
+// nothing plays), and the fresh answer then names the account the recall
+// switched TO. A refusal of the account before was recorded against it, and
+// since its keys then fell back to an account that works (keyaccount.go), it
+// never played again to clear it (discussion #2516: a key's account listed as
+// blocked with no refusal behind it while the key played).
+func (m *Manager) accountOfRun(at engineRunAccount) string {
+	user := m.refusalAccount()
+	m.mu.Lock()
+	same := m.engineRun == at.run
+	m.mu.Unlock()
+	if same {
+		return user
+	}
+	if user != at.user {
+		m.logger.Info("spotify: the engine restarted before it said which account the event was about; going by the account it ran as",
+			"ran", anonymise.MaskAccount(at.user), "now", anonymise.MaskAccount(user))
+	}
+	return at.user
+}
+
 // noteKeyRefusalEpisode is called ONCE per refusal episode, from both places
 // that decide one has happened: the newer engine's own key-denied report
 // (keydenied.go) and the agent's run counter for older engines (engine.go). It
 // works out the account in the background, because both callers sit on the
-// engine's log path, and records it.
+// engine's log path, and records it: the account of the engine run the
+// refusal happened in, never one a restart since has logged in (accountOfRun).
 //
 // The two callers can both fire for one episode (an engine that logs each
 // refused track AND reports the stop), so a second call within the run gap of
@@ -190,12 +228,13 @@ func (m *Manager) noteKeyRefusalEpisode() {
 	same := !m.refusalEpisodeAt.IsZero() && now.Sub(m.refusalEpisodeAt) < keyRefusalRunGap &&
 		m.refusalEpisodeAt.After(m.keyRefusalClearedAt)
 	m.refusalEpisodeAt = now
+	at := engineRunAccount{run: m.engineRun, user: m.productUser}
 	m.mu.Unlock()
 	if same {
 		return
 	}
 	go func() {
-		user := m.refusalAccount()
+		user := m.accountOfRun(at)
 		if user == "" {
 			m.logger.Info("spotify: Spotify refused the audio keys, but the engine did not say which account it is logged in as")
 			return
@@ -216,6 +255,10 @@ func (m *Manager) noteKeyRefusalEpisode() {
 // Cheap on the common path: an empty store is one map length under the lock.
 // Only while something is recorded does it ask the engine who is logged in,
 // once per track start at most, and never two lookups at a time.
+//
+// The account is the one of the engine run that delivered the audio
+// (accountOfRun): a recall that switched accounts right after the first page
+// must not clear the refusal of the account it switched to.
 func (m *Manager) noteAccountStreamed() {
 	m.mu.Lock()
 	noticeCleared := m.noteKeyRefusalStreamedLocked(time.Now())
@@ -224,6 +267,7 @@ func (m *Manager) noteAccountStreamed() {
 	if ask {
 		m.refusedClearBusy = true
 	}
+	at := engineRunAccount{run: m.engineRun, user: m.productUser}
 	m.mu.Unlock()
 	if noticeCleared {
 		m.logger.Info("spotify: the engine plays audio again after Spotify refused the audio key; the refusal notice is cleared")
@@ -237,7 +281,7 @@ func (m *Manager) noteAccountStreamed() {
 			m.refusedClearBusy = false
 			m.mu.Unlock()
 		}()
-		if user := m.refusalAccount(); user != "" {
+		if user := m.accountOfRun(at); user != "" {
 			m.clearAccountRefused(user)
 		}
 	}()

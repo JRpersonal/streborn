@@ -11,6 +11,7 @@ import {
   blockedReasonsFromReply, blockedReasonText, refusalFromReply,
 } from './spotifyrefused.js';
 import { accountRow, syncOptionLabel, syncSources, syncWarning } from './views/spotifyui2model.js';
+import { blockInfoFromReply, keyBlock } from './spotifykeyblock.js';
 import { srcOf } from './test/source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -259,6 +260,71 @@ describe('UI 2.0 accounts row', () => {
     const src = srcOf('paintAccounts');
     expect(src).toContain('blockedListHTML(blocked, t)');
     expect(src).toContain('r.blocked && r.blocked.length');
+  });
+});
+
+// #2516 (ST10 "Grace left", v1.17.1): Key 1 is saved under an account the
+// speaker has in refused.json, the account logged in plays the key instead
+// (keysPlay), the key carries no badge and plays. Music services called its
+// account blocked all the same, also after "Check again". The list and the
+// badge now come from the same rule (keyBlock).
+describe('a refused account whose keys play anyway (#2516)', () => {
+  const box = { host: '192.0.2.239', port: 8888, name: 'Bose (Grace left)' };
+  const LOGGED = 'd00dd00dd00dd00dd00dd00dd0';
+  const KEY1 = 'a6873ed0a6873ed0a6873ed0a6';
+  const sp = (slot, account, uri = 'spotify:playlist:7kHQB3AmJfrtQhXIICdJzX') => ({ slot, type: 'spotify', name: `Key ${slot}`, uri, account });
+  const keys = [sp(1, KEY1), sp(3, LOGGED), { slot: 2, type: 'radio', name: 'Station' }];
+  const reply = (blocked) => ({
+    account: LOGGED, canRecall: true, product: 'premium', accountNames: {},
+    blockedAccounts: blocked,
+  });
+  const field = reply([{ account: KEY1, kind: 'refused', premium: true, keysPlay: true }]);
+
+  it('lists nothing as blocked where the key badge shows nothing, with the keys at hand or not', () => {
+    const info = blockInfoFromReply(field);
+    expect(keys.map((p) => keyBlock(p, info))).toEqual([null, null, null]);
+    expect(blockedAccountsFromReply(field, {}, keys)).toEqual([]);
+    expect(blockedAccountsFromReply(field, {})).toEqual([]);
+    const row = accountRow(box, field, {}, LOGGED, keys);
+    expect(row.blocked).toEqual([]);
+    expect(blockedPanelHTML(row.refused ? row.refusal : null, row.blocked, t)).toBe('');
+  });
+
+  it('is what "Check again" shows: a re-read with the record gone or still there lists nothing either way', () => {
+    const before = accountRow(box, field, {}, LOGGED, keys);
+    const after = accountRow(box, reply([]), {}, LOGGED, keys);
+    expect(before.blocked).toEqual(after.blocked);
+  });
+
+  it('names such an account under "also saved here" instead of hiding it', () => {
+    const named = { ...field, accountNames: { [KEY1]: 'Grace' } };
+    const row = accountRow(box, named, {}, LOGGED, keys);
+    expect(row.blocked).toEqual([]);
+    expect(row.others).toEqual(['Grace']);
+  });
+
+  it('keeps an account one of whose keys still gets the badge: its own Liked Songs', () => {
+    const liked = [sp(1, KEY1), sp(4, KEY1, 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ')];
+    const info = blockInfoFromReply(field);
+    expect(keyBlock(liked[1], info)).toEqual({ kind: 'refused', premium: true });
+    expect(blockedAccountsFromReply(field, {}, liked)).toEqual([
+      { name: '', kind: 'refused', free: false, premium: true, current: false, keys: [1, 4] },
+    ]);
+  });
+
+  it('still lists a refused account whose keys stay silent, and the account logged in now', () => {
+    const silent = reply([{ account: KEY1, kind: 'refused' }]);
+    expect(keyBlock(keys[0], blockInfoFromReply(silent))).toEqual({ kind: 'refused' });
+    expect(blockedAccountsFromReply(silent, {}, keys).map((b) => b.keys)).toEqual([[1]]);
+    const self = { ...reply([{ account: LOGGED, kind: 'refused', keysPlay: true }]), accountRefused: true };
+    expect(blockedAccountsFromReply(self, {}, keys)).toEqual([
+      { name: '', kind: 'refused', free: false, current: true, keys: [3] },
+    ]);
+  });
+
+  it('leaves a rejected login listed: "sign in again" is a step, not a block', () => {
+    const login = reply([{ account: KEY1, kind: 'loginRejected', keysPlay: true }]);
+    expect(blockedAccountsFromReply(login, {}, keys).map((b) => b.kind)).toEqual(['login']);
   });
 });
 

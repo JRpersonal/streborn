@@ -42,6 +42,7 @@
 
 import { escapeHtml } from './utils.js';
 import { spotifyAccountName } from './spotifyaccountlabel.js';
+import { blockInfoFromReply, keyBlock } from './spotifykeyblock.js';
 
 // SPOTIFY_SUPPORT_URL is Spotify's contact page. Spotify publishes no support
 // mail address; this page leads to the chat and the contact form.
@@ -192,11 +193,16 @@ export function refusalPanelHTML(ref, t) {
 // An older agent sends no list: nothing is drawn, as before.
 
 // blockedAccountIds are the ids of the accounts a /spotify/info reply lists
-// as blocked, for telling accounts apart only (the accounts row leaves a
-// blocked one out of its "also saved here" line). Never drawn.
-export function blockedAccountIds(np) {
+// as blocked and the app draws as blocked (blockedAccountsFromReply, with the
+// same presets), for telling accounts apart only (the accounts row leaves a
+// blocked one out of its "also saved here" line, and names one whose keys
+// play anyway there instead). Never drawn.
+export function blockedAccountIds(np, presets) {
   const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
-  return new Set(list.map((b) => String((b && b.account) || '').trim()).filter(Boolean));
+  const current = String((np && np.account) || '').trim();
+  const info = blockInfoFromReply(np);
+  return new Set(list.filter((b) => !keysPlayAnyway(b, current, presets, info))
+    .map((b) => String((b && b.account) || '').trim()).filter(Boolean));
 }
 
 // blockedAccountsFromReply reads the list from one /spotify/info reply:
@@ -210,11 +216,22 @@ export function blockedAccountIds(np) {
 // keys that play with the account (accountKeys), so an account without a
 // known name is told apart by its keys instead of reading like any other
 // (#2318). Without presets there is no keys field at all.
+//
+// A refused account whose keys the speaker plays anyway, with another account
+// it knows to work (keysPlay), is left out (#2516): no key of it carries the
+// "Blocked" badge, so the list called an account blocked and asked its owner
+// to write to Spotify while every key of it played. Kept are the account
+// logged in now (its notice is about what plays now, not about keys) and an
+// account one of whose keys still gets the badge here (keyBlock, the badge's
+// own rule: a key holding the account's own Liked Songs never plays with
+// another account). Without the speaker's keys at hand keysPlay alone
+// decides, as it does for the badge of a key that holds any other list.
 export function blockedAccountsFromReply(np, names, presets) {
   const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
   if (!list.length) return [];
   const known = { ...(names || {}), ...((np && np.accountNames) || {}) };
   const current = String((np && np.account) || '').trim();
+  const info = blockInfoFromReply(np);
   const seen = new Set();
   const out = [];
   for (const b of list) {
@@ -222,12 +239,25 @@ export function blockedAccountsFromReply(np, names, presets) {
     const kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
     if (!id || !kind || seen.has(id)) continue;
     seen.add(id);
+    if (keysPlayAnyway(b, current, presets, info)) continue;
     const entry = { name: spotifyAccountName(id, known), kind, free: kind === 'refused' && !!b.free, current: !!current && id === current };
     if (kind === 'refused' && !entry.free && b.premium) entry.premium = true;
     if (Array.isArray(presets)) entry.keys = accountKeys(presets, id, current);
     out.push(entry);
   }
   return out;
+}
+
+// keysPlayAnyway reports whether b, one entry of a reply's blockedAccounts,
+// is a refused account other than the one logged in now (current) whose keys
+// the speaker plays with another account (keysPlay) and none of whose keys
+// among presets still gets the badge (spotifykeyblock.js keyBlock). info is
+// blockInfoFromReply of the same reply.
+function keysPlayAnyway(b, current, presets, info) {
+  const id = String((b && b.account) || '').trim();
+  if (!id || b.kind !== 'refused' || id === current || !b.keysPlay) return false;
+  if (!Array.isArray(presets)) return true;
+  return !presets.some((p) => p && p.type === 'spotify' && String(p.account || '').trim() === id && !!keyBlock(p, info));
 }
 
 // accountKeys are the numbers of the Spotify keys among presets that play
