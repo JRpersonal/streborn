@@ -145,10 +145,16 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 	//    does not know many smaller brand domains (e.g. epic-classical.com)
 	//    that serve one. Only the homepage host is tried, never a stream CDN,
 	//    nor a shared or dynamic-DNS host, so a provider logo cannot leak in.
+	//    Then its /favicon.svg at the same place: some stations offer only a
+	//    vector logo (best-of-rock.fm declares nothing else, 2026-12-13). The
+	//    window draws an SVG; the speaker's display cannot, so it is found
+	//    here, for the app's tiles, and never put into a key's saved chain.
 	if brand := strings.TrimSpace(brandHost); best == "" && brand != "" && !stationhost.Shared(brand) {
 		u := "https://" + brand + "/favicon.ico"
 		if status, ctype := probe(u); status == http.StatusOK && strings.HasPrefix(ctype, "image/") {
 			best = u
+		} else if svg := "https://" + brand + "/favicon.svg"; isSVGLogo(probe(svg)) {
+			best = svg
 		}
 	}
 	// 4. DuckDuckGo per host, the last network step. 200 = real icon; 404 =
@@ -211,6 +217,11 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 	}
 	a.logoCache[key] = best
 	return best
+}
+
+// isSVGLogo reports whether a probe answered with an SVG image.
+func isSVGLogo(status int, ctype string) bool {
+	return status == http.StatusOK && strings.HasPrefix(strings.ToLower(ctype), "image/svg")
 }
 
 // homepageIconTimeout bounds one homepage icon lookup: the page head, up to

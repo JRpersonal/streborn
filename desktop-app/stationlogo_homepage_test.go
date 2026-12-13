@@ -179,3 +179,32 @@ func TestResolveStationLogoSearchTileNeverReadsTheHomepage(t *testing.T) {
 		t.Errorf("%d homepage lookups, want 1 (the key only)", len(*homes))
 	}
 }
+
+// best-of-rock.fm (2026-12-13) offers its logo only as /favicon.svg: the
+// radio-browser favicon and /favicon.ico answer 404. The window draws an SVG,
+// so the app's tile gets it after /favicon.ico and ahead of DuckDuckGo.
+func TestResolveStationLogoFaviconSVG(t *testing.T) {
+	none := func(string) (string, bool) { return "", true }
+	const svg = "https://www.best-of-rock.example/favicon.svg"
+	var asked []string
+	a, _, _ := homepageTestApp(none)
+	a.httpClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		asked = append(asked, r.URL.String())
+		status, ct := http.StatusNotFound, "text/html"
+		if r.URL.String() == svg {
+			status, ct = http.StatusOK, "image/svg+xml"
+		}
+		return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": []string{ct}},
+			Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+	})}
+	got := a.ResolveStationLogo("https://www.best-of-rock.example/favicons/apple-touch-icon.png", "www.best-of-rock.example",
+		[]string{"www.best-of-rock.example", "best-of-rock.example"}, false)
+	if got != svg {
+		t.Fatalf("got %q, want the homepage's /favicon.svg; asked %v", got, asked)
+	}
+	for _, u := range asked {
+		if strings.Contains(u, "duckduckgo") {
+			t.Errorf("asked DuckDuckGo %s although the station's own SVG answered", u)
+		}
+	}
+}

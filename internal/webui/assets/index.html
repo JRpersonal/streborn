@@ -3162,6 +3162,9 @@ function presetArtCands(p, allowHome) {
   }
   if (direct && (direct.u.protocol === 'https:' || lanArtHost(direct.u.hostname))) push(direct.src);
   if (brand) push('https://' + brand + '/favicon.ico');
+  // A station that offers only a vector logo (best-of-rock.fm, 2026-12-13):
+  // the browser draws it, the speaker's display never sees this list.
+  if (brand) push('https://' + brand + '/favicon.svg');
   stored.forEach(function (s) { if (s.ddg) push(s.src); });
   var hosts = presetLogoHosts(p);
   hosts.forEach(function (h) { push(ddgViaAgent('https://icons.duckduckgo.com/ip3/' + h + '.ico')); });
