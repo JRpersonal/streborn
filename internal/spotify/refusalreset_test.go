@@ -78,3 +78,43 @@ func TestRefusalResetOnACleanSpeakerOnlyLeavesTheMarker(t *testing.T) {
 		t.Fatal("the reset ran twice")
 	}
 }
+
+// #2516: the second wipe. A speaker that already ran the first one still
+// holds refused.json records filed before a refusal was tied to the engine run
+// it happened in; they go once, the set-aside login stays where it is.
+func TestRefusedAccountsAreForgottenOnceMoreAfterTheRunFix(t *testing.T) {
+	m, root := resetManager(t)
+	if err := os.WriteFile(filepath.Join(root, refusalResetMarker), []byte("2026-12-01T00:00:00Z\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.markAccountRefused(refusedUser)
+	rejected := filepath.Join(m.configDir, rejectedCredentialFile)
+	if err := os.WriteFile(rejected, []byte(`{"username":"`+otherUser+`","data":"AQID"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if !m.ResetStaleRefusalsOnce() {
+		t.Fatal("the second wipe did not run")
+	}
+	if ok, _ := m.accountRefusedFor(refusedUser); ok {
+		t.Error("the refused account is still recorded after the second wipe")
+	}
+	if _, err := os.Stat(m.accountRefusedPath()); !os.IsNotExist(err) {
+		t.Errorf("refused.json still on the NAND: %v", err)
+	}
+	if got := m.rejectedLoginAccount(""); got != otherUser {
+		t.Errorf("set-aside login after the second wipe = %q, want it kept", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, refusedResetMarker)); err != nil {
+		t.Fatalf("no marker for the second wipe: %v", err)
+	}
+
+	m.markAccountRefused(refusedUser)
+	again := New(m.binPath, m.configDir, "", nil, m.logger)
+	if again.ResetStaleRefusalsOnce() {
+		t.Fatal("a wipe ran a second time")
+	}
+	if ok, _ := again.accountRefusedFor(refusedUser); !ok {
+		t.Error("a refusal recorded after the second wipe was forgotten on the next start")
+	}
+}

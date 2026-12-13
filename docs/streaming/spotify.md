@@ -106,7 +106,15 @@ within the 30 s run gap) asks the engine once which account is logged in
 and stores it in `sp-accounts/refused.json` beside `names.json` and
 `plans.json`, written only when an account is added or removed. The first
 audio page the Ogg drain sees for that account (real decoded audio, which a
-refused account never produces) removes it again. `/spotify/info` reports
+refused account never produces) removes it again. Both lookups run in the
+background a moment after the event, and both keep to the engine run the
+event happened in (`accountOfRun`): when the engine restarted in that moment
+(a recall switching to another account's key, the usual next press after a
+refusal), the account that run was seen as is used, or nothing, never the
+account the restart logged in. Up to v1.17.1 the refusal went to the account
+switched to, and since that account's keys then fell back to an account that
+works, it never played here again to clear the record (discussion #2516). The
+debug section's `refusedAccountsSince` says when each record was written. `/spotify/info` reports
 `accountRefused` (true only for the account logged in now) and
 `accountRefusedName`. The desktop app shows a short notice in the
 now-playing area while STR's Spotify is the source, in the UI 2.0 Spotify
@@ -207,12 +215,27 @@ deleted. A real refusal is recorded again on the next press of a key of that
 account. Not so for the account logged in now when its plan is free/open: the
 recall gate refuses its keys before the speaker is woken ("recall needs
 Premium, not waking the speaker"), the engine is never asked for an audio key,
-and nothing is recorded. After the wipe such a key had lost its badge for good
+and nothing is recorded. A second wipe, of `refused.json` alone (marker
+`spotify-refused-reset-v2`), runs once on the first start with the run-bound
+lookup above, because records filed under the wrong account before it cannot
+be told apart. After the first wipe such a key had lost its badge for good
 and a press only showed the short "needs Premium" outcome (#2318, v1.16.0), so
 `blockedAccounts` lists that account as `refused` + `free` from its plan alone
 (`freeActiveAccountLocked`); the entry leaves by itself once Spotify reports
 Premium for it. "Check again" in the app only re-reads `/spotify/info`; it does not
 re-test a refusal, because the only proof is audio playing under that account.
+
+The desktop app's list of blocked accounts (Music services and the UI 2.0
+accounts card, `blockedAccountsFromReply`) uses the key badge's own rule
+since discussion #2516: a refused account other than the one logged in whose
+keys the speaker plays with another account (`keysPlay`) is not listed, unless
+one of its keys still gets the badge (`keyBlock`: a key holding the account's
+own Liked Songs). Before, the list called the account of a key blocked and
+asked its owner to write to Spotify while the key, with no badge, played; a
+key played that way proves nothing about its own account, so "Check again"
+found the same record every time. Such an account is named under "also saved
+here" instead. The account logged in now keeps its notice whatever its keys
+do.
 
 While a recall switches accounts the refusal fields (`premiumRequired`,
 `audioKeyRefused`, `accountRefused`, `accountRefusedName`) are reported empty,

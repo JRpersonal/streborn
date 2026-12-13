@@ -291,8 +291,12 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 	last, at := m.keyAcctLast, m.keyAcctLastAt
 	m.loadRefusedAccountsLocked()
 	refused := make([]string, 0, len(m.refusedAccounts))
-	for id := range m.refusedAccounts {
+	// When each refusal was recorded: a bundle could not tell a refusal of
+	// this morning from one an older agent left behind (#2516).
+	refusedSince := make([]string, 0, len(m.refusedAccounts))
+	for id, at := range m.refusedAccounts {
 		refused = append(refused, anonymise.MaskAccount(id))
+		refusedSince = append(refusedSince, anonymise.MaskAccount(id)+"="+fmtTime(at))
 	}
 	m.loadAccountPlansLocked()
 	plans := make([]string, 0, len(m.accountPlans))
@@ -301,6 +305,7 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 	}
 	m.mu.Unlock()
 	sort.Strings(refused)
+	sort.Strings(refusedSince)
 	sort.Strings(plans)
 	out := m.busySnapshot()
 	for k, v := range map[string]any{
@@ -310,6 +315,7 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 		"keyAccountChoicePlaysAs": anonymise.MaskAccount(last.plays),
 		"keyAccountChoiceReason":  last.reason,
 		"refusedAccounts":         strings.Join(refused, ","),
+		"refusedAccountsSince":    strings.Join(refusedSince, ","),
 		"accountPlans":            strings.Join(plans, ","),
 	} {
 		out[k] = v
