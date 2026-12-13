@@ -65,7 +65,19 @@ test.describe('favourites, short list', () => {
     await expect(page.locator('#favResults .fav-grip')).toHaveCount(FAVS.length);
     await expect(grip(page, 1)).toHaveAttribute('aria-label', 'Move Classic FM');
     await expect(grip(page, 1)).toHaveAttribute('aria-describedby', 'favGripHint');
-    await expect(page.locator('#favGripHint')).toHaveText('Drag to reorder, or use the arrow keys');
+    await expect(page.locator('#favGripHint')).toHaveText('Drag handle to reorder, or click entry and use ↑ / ↓ arrows');
+    // Discussion #2476: the tooltip says both ways, the handle is the desktop
+    // app's six dots on a 44 by 44 target, and the section reads as a heading.
+    await expect(grip(page, 1)).toHaveAttribute('title', 'Drag handle to reorder, or click entry and use ↑ / ↓ arrows');
+    await expect(grip(page, 1).locator('svg circle')).toHaveCount(6);
+    const gb = await grip(page, 1).boundingBox();
+    expect(gb.width).toBeGreaterThanOrEqual(44);
+    expect(gb.height).toBeGreaterThanOrEqual(44);
+    const head = await page.locator('#lblFavSec').evaluate((el) => {
+      const c = getComputedStyle(el);
+      return { text: el.textContent, transform: c.textTransform, size: parseFloat(c.fontSize), weight: Number(c.fontWeight), spacing: c.letterSpacing };
+    });
+    expect(head).toEqual({ text: 'Your favourites', transform: 'none', size: 17, weight: 600, spacing: 'normal' });
     // Only the handle takes the touch from scrolling.
     expect(await grip(page, 1).evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
     expect(await rows(page).nth(1).locator('.fav-play').evaluate((el) => getComputedStyle(el).touchAction)).not.toBe('none');
@@ -116,12 +128,39 @@ test.describe('favourites, short list', () => {
     await page.mouse.move(from.x, last.y + last.height * 0.8, { steps: 8 });
     await expect(rows(page).nth(0)).toHaveClass(/is-dragging/);
     await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '2');
-    await expect(page.locator('#favResults .fav-slot')).toHaveCount(1);
+    // No frame around the landing place and no focus ring on the carried
+    // row's handle (discussion #2476: the orange outline).
+    await expect(page.locator('#favResults .fav-slot')).toHaveCount(0);
+    expect(await grip(page, 0).evaluate((el) => el === document.activeElement && getComputedStyle(el).outlineStyle)).toBe('none');
     await page.mouse.up();
     expect(JSON.parse((await sent).postData())).toEqual({ ids: ['s8', 'pandora:111', 's7'] });
     await expect(names(page)).toHaveText(['Classic FM', 'Jazz Radio', 'KEXP']);
-    await expect(page.locator('#favResults .fav-slot')).toHaveCount(0);
     await expect(page.locator('#favLive')).toHaveText('KEXP is now at position 3 of 3');
+    // The moved row's handle has the keyboard, still without a ring; the
+    // first key brings the ring back.
+    await expect(grip(page, 2)).toBeFocused();
+    expect(await grip(page, 2).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+    await page.keyboard.press('ArrowUp');
+    await expect(grip(page, 1)).toBeFocused();
+    expect(await grip(page, 1).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+  });
+
+  test('a clicked entry moves with the up and down arrows', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    await rows(page).nth(0).locator('.fav-play').focus();
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    await page.keyboard.press('ArrowDown');
+    expect(JSON.parse((await sent).postData())).toEqual({ ids: ['s8', 's7', 'pandora:111'] });
+    await expect(names(page)).toHaveText(['Classic FM', 'KEXP', 'Jazz Radio']);
+    // The keyboard stays on the moved entry, so the next arrow goes on.
+    await expect(rows(page).nth(1).locator('.fav-play')).toBeFocused();
+    await expect(page.locator('#favLive')).toHaveText('KEXP is now at position 2 of 3');
+    // Home and End stay the page's on an entry: nothing moves.
+    const before = orderPosts(phone).length;
+    await page.keyboard.press('End');
+    await expect(names(page)).toHaveText(['Classic FM', 'KEXP', 'Jazz Radio']);
+    expect(orderPosts(phone).length).toBe(before);
   });
 
   test('a drag that comes back to its place, or Escape, saves nothing', async ({ phone }) => {
@@ -250,7 +289,7 @@ test.describe('favourites, a list longer than the screen', () => {
   });
 
   // The largest text size zooms the page: the carried row must still stay
-  // under the finger and land where the slot is.
+  // under the finger, and the rows it passes close up by its height.
   test('at the largest text size the carried row stays under the pointer', async ({ phone }) => {
     const { page } = phone;
     await expect(page.locator('#presets .preset')).toHaveCount(6);
@@ -259,6 +298,7 @@ test.describe('favourites, a list longer than the screen', () => {
     await page.evaluate(() => window.scrollTo(0, document.querySelector('#favResults').getBoundingClientRect().top + window.scrollY - 140));
     const from = await centre(grip(page, 1));
     const target = await rows(page).nth(3).boundingBox();
+    const passed = await rows(page).nth(2).boundingBox();
     const y = target.y + target.height * 0.75;
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -267,8 +307,9 @@ test.describe('favourites, a list longer than the screen', () => {
     await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '3');
     const carried = await centre(rows(page).nth(1));
     expect(Math.abs(carried.y - y)).toBeLessThan(6);
-    const slot = await page.locator('#favResults .fav-slot').boundingBox();
-    expect(Math.abs(slot.y - target.y)).toBeLessThan(3);
+    // The row at the landing place moved up into the place of the one
+    // before it, which opens the gap there.
+    await expect.poll(async () => Math.abs((await rows(page).nth(3).boundingBox()).y - passed.y)).toBeLessThan(3);
     await page.mouse.up();
     await expect(names(page).nth(3)).toHaveText(LONG[1].name);
   });
