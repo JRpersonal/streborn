@@ -18,7 +18,7 @@ import { donateButtonsHTML } from '../donate.js';
 import { NAV } from './nav.js';
 import { SUBNAV, subnavIds } from './speakers/routes.js';
 import { tabHTML, tabRowHTML } from '../tabrow.js';
-import { rescanHTML, sideUpdateHTML } from './sidetools.js';
+import { rescanHTML } from './sidetools.js';
 import { searchFieldHTML } from './spksearch.js';
 import { SLEEP_CHOICES, choiceLabel } from '../views/settings/sleeptimermodel.js';
 
@@ -108,16 +108,17 @@ export function shellMarkup() {
       <div class="ui2-brand"></div>
       ${rescanHTML()}
     </div>
+    <div class="ui2-side-body" id="ui2SideBody">
     <section class="ui2-spk" id="ui2Speakers" aria-labelledby="ui2SpkHead">
       <h2 class="u-sr-only" id="ui2SpkHead">${escapeHtml(t('ui2.side.speakers'))}</h2>
       ${searchFieldHTML()}
       <div class="ui2-spk-lists" id="ui2SpkLists"></div>
-      ${sideUpdateHTML()}
     </section>
     <section class="ui2-support" id="ui2Support" aria-label="${escapeAttr(t('ui2.help.support'))}">
       <p class="ui2-support-head"><span class="ui2-support-cup" aria-hidden="true">&#9749;</span> ${escapeHtml(t('footer.donateSlogan'))}</p>
       <div class="ui2-donate">${donateButtonsHTML()}</div>
     </section>
+    </div>
     <div class="ui2-side-bottom">
       <div class="ui2-side-update" id="ui2Version" hidden><button type="button" class="ui2-update-line" id="ui2UpdateLine"></button></div>
       <div class="ui2-app-settings" id="ui2AppSettings" role="group" aria-label="${escapeAttr(t('ui2.nav.appSettings'))}"></div>

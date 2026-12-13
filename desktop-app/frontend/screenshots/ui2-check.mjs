@@ -6,9 +6,9 @@
 // the sidebar promises: every speaker listed once, the pair as one row,
 // Offline in words, "+" and "-" where the group edit acts, the keyboard, every
 // speaker shown whole in the default window and the other speakers as the
-// sidebar's one scroll box in the smallest, the tabs above the page, the
-// player's Levels, the version line in the frame, and that "+" sends the edit
-// to the right group.
+// sidebar's one scroll box in a short window and the smallest (#2513), the
+// tabs above the page, the player's Levels, the version line in the frame,
+// and that "+" sends the edit to the right group.
 //
 // Runs in CI (build.yml, job "UI 2.0 preview"). Locally:
 //   cd desktop-app/frontend && npm ci
@@ -156,33 +156,44 @@ async function run(page) {
   check(big.tabs.length === 7 && big.tabs.every((x) => x.inside), `every tab is on screen above the page (${big.tabs.filter((x) => !x.inside).map((x) => x.view).join(', ') || 'all'})`);
   check(big.bottomIn, 'Aa and the language stay at the foot of the sidebar');
 
-  // The smallest window: the other speakers are the sidebar's one scroll box;
-  // the pinned group and the tabs stay put while it scrolls.
-  await page.setViewportSize({ width: 1000, height: 600 });
-  await page.waitForTimeout(400);
-  const small = await sideGeo();
-  check(small.scrolling.length === 1 && /\bui2-spk-scroll\b/.test(small.scrolling[0]), `exactly one vertical scroll box in the sidebar at 1000 x 600, the other speakers (${small.scrolling.join(', ') || 'none'})`);
-  check(small.tabs.length === 7 && small.tabs.every((x) => x.inside), `every tab is on screen at 1000 x 600 (${small.tabs.filter((x) => !x.inside).map((x) => x.view).join(', ') || 'all'})`);
-  check(small.bottomIn, 'Aa and the language stay at the foot of the sidebar at 1000 x 600');
-  const before = await page.evaluate(() => ({
-    pinned: document.querySelector('.ui2-spk-pinned').getBoundingClientRect().top,
-    radio: document.querySelector('#ui2Tabs .ui2-nav-item[data-view="box"]').getBoundingClientRect().top,
-  }));
-  const scrolled = await page.evaluate(() => {
-    const s = document.querySelector('.ui2-spk-scroll');
-    s.scrollTop = 0;
-    const can = s.scrollHeight > s.clientHeight;
-    s.scrollTop = s.scrollHeight;
-    return can && s.scrollTop > 0;
-  });
-  const after = await page.evaluate(() => ({
-    pinned: document.querySelector('.ui2-spk-pinned').getBoundingClientRect().top,
-    radio: document.querySelector('#ui2Tabs .ui2-nav-item[data-view="box"]').getBoundingClientRect().top,
-  }));
-  check(scrolled, 'in the smallest window the eleven speakers scroll on their own');
-  check(before.pinned === after.pinned && before.radio === after.radio, 'the pinned group and the tabs stay put while it scrolls');
-  check(small.whole >= 5, `the smallest window still shows at least five whole rows (${small.whole})`);
-  await page.evaluate(() => { document.querySelector('.ui2-spk-scroll').scrollTop = 0; });
+  // A short window (1000 x 600, the smallest before #2513) and the smallest
+  // (1000 x 536: windowsize.go allows 568 with the title bar, #2513): the
+  // other speakers are the sidebar's one scroll box; the pinned group and the
+  // tabs stay put while it scrolls. At 536, where the fonts leave less room
+  // (Linux CI), the group of two plus a row and a half of the others may no
+  // longer fit, and the speaker section then scrolls as a whole as well
+  // (shell2.css .ui2-spk); the box around it and Support STR
+  // (.ui2-side-body) never does.
+  for (const [h, rows] of [[600, 5], [536, 3]]) {
+    await page.setViewportSize({ width: 1000, height: h });
+    await page.waitForTimeout(400);
+    const small = await sideGeo();
+    const spkOnly = h === 600
+      ? small.scrolling.length === 1 && /\bui2-spk-scroll\b/.test(small.scrolling[0])
+      : small.scrolling.some((c) => /\bui2-spk-scroll\b/.test(c)) && small.scrolling.every((c) => /^ui2-spk(-scroll)?\b/.test(c));
+    check(spkOnly, `only the speaker list scrolls in the sidebar at 1000 x ${h} (${small.scrolling.join(', ') || 'none'})`);
+    check(small.tabs.length === 7 && small.tabs.every((x) => x.inside), `every tab is on screen at 1000 x ${h} (${small.tabs.filter((x) => !x.inside).map((x) => x.view).join(', ') || 'all'})`);
+    check(small.bottomIn, `Aa and the language stay at the foot of the sidebar at 1000 x ${h}`);
+    const before = await page.evaluate(() => ({
+      pinned: document.querySelector('.ui2-spk-pinned').getBoundingClientRect().top,
+      radio: document.querySelector('#ui2Tabs .ui2-nav-item[data-view="box"]').getBoundingClientRect().top,
+    }));
+    const scrolled = await page.evaluate(() => {
+      const s = document.querySelector('.ui2-spk-scroll');
+      s.scrollTop = 0;
+      const can = s.scrollHeight > s.clientHeight;
+      s.scrollTop = s.scrollHeight;
+      return can && s.scrollTop > 0;
+    });
+    const after = await page.evaluate(() => ({
+      pinned: document.querySelector('.ui2-spk-pinned').getBoundingClientRect().top,
+      radio: document.querySelector('#ui2Tabs .ui2-nav-item[data-view="box"]').getBoundingClientRect().top,
+    }));
+    check(scrolled, `at 1000 x ${h} the eleven speakers scroll on their own`);
+    check(before.pinned === after.pinned && before.radio === after.radio, `at 1000 x ${h} the pinned group and the tabs stay put while it scrolls`);
+    check(small.whole >= rows, `at 1000 x ${h} the sidebar still shows at least ${rows} whole rows (${small.whole})`);
+    await page.evaluate(() => { document.querySelector('.ui2-spk-scroll').scrollTop = 0; });
+  }
   await page.setViewportSize({ width: 1240, height: 740 });
   await page.waitForTimeout(400);
 

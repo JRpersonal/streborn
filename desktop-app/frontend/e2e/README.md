@@ -57,7 +57,7 @@ A failed test keeps its trace: `npx playwright show-trace <results dir>/.../trac
 | project | viewport | runs |
 |---|---|---|
 | `desktop` | 1240 x 740, the app's default window | `desktop-*.spec.mjs` |
-| `desktop-min` | 1000 x 600, the smallest window | `desktop-layout`, `desktop-i18n`, `desktop-banners` |
+| `desktop-min` | 1000 x 536, the smallest window (568 with its title bar, #2513) | `desktop-layout`, `desktop-i18n`, `desktop-banners` |
 | `phone` | 390 x 844, iPhone UA, touch | `phone-*.spec.mjs` |
 | `webkit-smoke` | Desktop Safari, only with `E2E_WEBKIT=1` | `desktop-smoke.spec.mjs` |
 

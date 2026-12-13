@@ -258,7 +258,10 @@ describe('sidebar speaker model', () => {
     expect(css).toMatch(/\.ui2-spk-pinned\.is-fixed \.ui2-spk-list \{[^}]*border-color: var\(--u-accent\)/);
     // The others fill what the sidebar has left and scroll there.
     expect(css).toMatch(/\.ui2-spk-scroll \{[^}]*flex: 1 1 0;[^}]*overflow-y: auto/);
-    expect(css).toMatch(/html\.ui2 \.ui2-spk \{[^}]*flex: 1 1 0;[^}]*min-height: 0/);
+    expect(css).toMatch(/html\.ui2 \.ui2-spk \{[^}]*flex: 1 1 0;[^}]*min-height: calc\(var\(--u-spk-row\) \* 3\)/);
+    // #2513: in a window too short for the speakers and Support STR, the box
+    // holding both scrolls rather than squeezing the list to nothing.
+    expect(css).toMatch(/html\.ui2 \.ui2-side-body \{[^}]*flex: 1 1 0;[^}]*min-height: 0;[^}]*overflow: hidden auto/);
   });
 });
 

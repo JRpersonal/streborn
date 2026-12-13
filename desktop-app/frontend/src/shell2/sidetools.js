@@ -1,6 +1,11 @@
-// shell2/sidetools.js: the sidebar's own speaker actions. "Search speakers
-// again" at the end of the logo's row, over the speaker list, and "Update all
-// speakers" under the list while speakers are due one (updateall.js).
+// shell2/sidetools.js: the sidebar's own speaker action, "Search speakers
+// again" at the end of the logo's row, over the speaker list.
+//
+// The sidebar used to carry "Update all speakers" under the list as well. It
+// was the third copy of an action the Speakers area already offers (its head
+// and the foot of All speakers, updateall.js) next to the speaker update card
+// at the top and the Update badge on every speaker row, and the big blue
+// button dominated the sidebar (discussion #1587, 2026-12-13). It is gone.
 //
 // Search speakers again used to be the round arrow next to the Radio title
 // (views/music/markup.js #refreshBtn, still there in the classic layout).
@@ -19,13 +24,12 @@
 // a fast answer does not flash. With reduced motion the arrow stands still on
 // a tinted disc (shell2.css).
 //
-// Both live outside the repainted lists (morph.js), so a poll never touches
-// them; mount.js paints them on every speaker repaint.
+// It lives outside the repainted lists (morph.js), so a poll never touches
+// it; mount.js paints it on every speaker repaint.
 
 import { t } from '../i18n/index.js';
 import { escapeAttr } from '../utils.js';
 import { stateSearchAgain, stateSearchBusy } from './state.js';
-import { paintUpdateAll } from './updateall.js';
 
 // How long the searching state shows at the least.
 export const RESCAN_MIN_MS = 600;
@@ -44,38 +48,19 @@ export function rescanHTML() {
     + `<span class="ui2-spk-rescan-icon">${RESCAN_ICON}</span></button>`;
 }
 
-// sideUpdateHTML is Update all speakers, once, under the speaker lists
-// (markup.js); hidden until speakers are due an update.
-export function sideUpdateHTML() {
-  return '<div class="ui2-side-upd" id="ui2SideUpdAll" hidden>'
-    + '<button type="button" class="btn btn-mini btn-primary ui2-upd-all" id="ui2SideUpdAllBtn">'
-    + '<span class="ui2-upd-all-act"></span><span class="ui2-upd-all-due"></span></button>'
-    + '</div>';
-}
-
 let env = {};
 let root = null;
 let spinning = false;
 let stopTimer = 0;
 
-// wireSideTools wires both once. e:
-//   updateAll()       update/all.js updateAllBoxes
+// wireSideTools wires Search speakers again once. e:
 //   checkAppUpdate()  main.js, clears a "not now" and asks again (#597)
-//   updateCount()     speakers due an update (updateall.js updateAllCount)
-//   updateRunning()   an update runs now
 //   lists()           the repainted lists (#ui2SpkLists), busy while searching
 export function wireSideTools(frame, e = {}) {
   env = e;
   root = frame || null;
   const rescan = el('ui2SpkRescan');
   if (rescan) rescan.addEventListener('click', onRescan);
-  const upd = el('ui2SideUpdAllBtn');
-  if (upd) {
-    upd.addEventListener('click', () => {
-      if (upd.getAttribute('aria-disabled') === 'true') return;
-      if (typeof env.updateAll === 'function') env.updateAll();
-    });
-  }
   paintSideTools();
 }
 
@@ -89,16 +74,8 @@ function onRescan() {
   return stateSearchAgain({ minMs: RESCAN_MIN_MS, announceStart: true });
 }
 
-// paintSideTools brings both up to date: the count on Update all and the
-// busy state of Search again.
+// paintSideTools brings the busy state of Search again up to date.
 export function paintSideTools() {
-  const n = typeof env.updateCount === 'function' ? env.updateCount() : 0;
-  const running = typeof env.updateRunning === 'function' ? !!env.updateRunning() : false;
-  const btn = el('ui2SideUpdAllBtn');
-  paintUpdateAll({
-    wrap: el('ui2SideUpdAll'), btn, act: btn && btn.querySelector('.ui2-upd-all-act'), due: btn && btn.querySelector('.ui2-upd-all-due'),
-  }, n, running);
-
   const rescan = el('ui2SpkRescan');
   if (!rescan) return;
   const busy = stateSearchBusy();

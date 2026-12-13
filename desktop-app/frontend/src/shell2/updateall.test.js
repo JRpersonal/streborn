@@ -1,5 +1,5 @@
 // "Update all speakers" in the UI 2.0 frame (updateall.js): one count and one
-// set of words for the list's foot, the Speakers head and the sidebar.
+// set of words for the list's foot, the Speakers head (no longer the sidebar, #1587).
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { paintUpdateAll, updateAllCount, updateAllTexts } from './updateall.js';
@@ -84,11 +84,13 @@ function fakeEl(kids = {}) {
 }
 
 describe('paintUpdateAll', () => {
-  it('is in the head and the sidebar as the gradient blue button of "Update now", hidden at first', () => {
+  it('is in the Speakers head as the gradient blue button of "Update now", hidden at first, and not in the sidebar', () => {
     for (const html of [speakersAreaHTML(), shellMarkup()]) {
-      expect(html).toMatch(/<div class="(?:spa-upd|ui2-side-upd)" id="ui2(?:SpkUpdAll|SideUpdAll)" hidden><button type="button" class="btn (?:btn-mini )?btn-primary ui2-upd-all"/);
+      expect(html).toContain('<div class="spa-upd" id="ui2SpkUpdAll" hidden><button type="button" class="btn btn-primary ui2-upd-all" id="ui2SpkUpdAllBtn">');
       expect(html).toContain('<span class="ui2-upd-all-act"></span><span class="ui2-upd-all-due"></span>');
     }
+    // Discussion #1587: one copy fewer, the sidebar's.
+    expect(shellMarkup().match(/ui2-upd-all"/g)).toHaveLength(1);
   });
 
   it('is hidden at 0 and shows the words and the name with a count', () => {

@@ -420,8 +420,27 @@ releases later.
   classic update-all path with its pre-scan, notes and confirmation. Hidden
   when nothing is behind; while an update runs they say so and do not start
   another. The Overview's "Update all (7)" reads "Update all speakers (7)".
-  `shell2/updateall.js`; screenshots `screenshots/ui2-sidebar-update-all-*.png`
-  and `screenshots/ui2-speakers-head-update-all-*.png` (dark and light).
+  `shell2/updateall.js`; screenshots
+  `screenshots/ui2-speakers-head-update-all-*.png` (dark and light).
+- **No Update all speakers in the sidebar (2026-12-13, discussion #1587).**
+  The sidebar's copy repeated the speaker update card at the top, the
+  Update badge on every speaker row and the count on the Speakers tab, and
+  its big blue button dominated the sidebar. It is gone, also before "Later".
+  Update all speakers stays in the Speakers head and at the foot of All
+  speakers; the update card comes back at the next app start. Screenshots
+  `screenshots/ui2-sidebar-no-update-all-*.png` (dark and light).
+- **The short window (2026-12-13, discussion #2513).** The window can be
+  made as short as the speaker list, the six keys and the player: 568 px
+  with its title bar (`windowsize.go` minWindowH, it was 600), a 536 px
+  page, enough for both rows of keys also where the tab row wraps to two
+  lines at 1000 px (Linux fonts) and for three stacked notices. The main pane and the sidebar's speaker list scroll on their own
+  above the player, which stays at the foot. Between the logo's row and the
+  sidebar's foot, the speakers and Support STR sit in one box
+  (`.ui2-side-body`) that scrolls only when both do not fit (Extra large
+  text in the shortest window): the speaker section keeps three rows'
+  height, Support STR moves below the fold, Aa and the language stay put.
+  Screenshots `screenshots/ui2-short-window-top.png` and
+  `ui2-short-window-scrolled.png`; `e2e/specs/desktop-ui2-short-window.spec.mjs`.
 
 ## What we add
 
