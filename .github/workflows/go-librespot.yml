@@ -30,6 +30,13 @@ name: go-librespot
 #     into a stripped decoder (FLAC requests fall back to the nearest-bitrate
 #     Vorbis file; a residual FLAC stream errors out cleanly, it cannot
 #     crash).
+#   - for size alone (tight speakers have about 2 MB of NAND left), the same
+#     script also stubs the MPRIS server, the avahi zeroconf backend and the
+#     PulseAudio driver, so godbus/dbus and jfreymuth/pulse are no longer
+#     linked. dbus' reflect.Value.Method use disabled the linker's
+#     dead-method elimination for the whole binary; dropping it took the
+#     engine from 16.8 MB to 13.5 MB. STR uses none of the three (pipe
+#     passthrough output, built-in mDNS, local API).
 # With the last cgo dependency gone the build is CGO_ENABLED=0 GOARM=5
 # (softfloat): fully static without any Alpine/musl machinery, and immune to
 # the latent-SIGILL class on early SoundTouch CPUs without working VFP that
