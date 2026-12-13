@@ -626,6 +626,12 @@ func TestSpeakerUpdateEngineStep(t *testing.T) {
 			want{outcomePartial, false, true, false, unmetSpotifyEngine, 1, 1}},
 		{"stream drop then delivered", "missing", []engineReply{{err: errors.New("write tcp: wsarecv: connection reset by peer")}, {res: engineInstalled}}, presentAfterSecondEngine,
 			want{outcomeDone, true, false, false, "", 1, 2}},
+		// v1.17.0 on the 27 MB boxes: the engine lands and is reported
+		// present, but the agent never starts it for lack of NAND.
+		{"delivered but no room to start it", "missing", []engineReply{{res: engineInstalled}}, lowDiskAfterEngine,
+			want{outcomePartial, true, true, false, unmetSpotifyEngine, 1, 1}},
+		{"present from the start but held for space", "missing", nil, lowDiskFromStart,
+			want{outcomePartial, false, true, false, unmetSpotifyEngine, 1, 0}},
 		{"window over: partial, intent kept", "missing", []engineReply{{err: errors.New("status 500: agent busy")}}, nil,
 			want{outcomePartial, false, false, false, unmetSpotifyEngine, 0, -1}},
 	}
@@ -656,6 +662,31 @@ func TestSpeakerUpdateEngineStep(t *testing.T) {
 			}
 		})
 	}
+}
+
+// lowDiskAfterEngine makes the box report the engine present but held back
+// for space once the first engine call happened.
+func lowDiskAfterEngine(fb *otaFakeBox) {
+	fb.rebootsTo(60*time.Second, func(time.Time) map[string]string {
+		fb.mu.Lock()
+		calls := len(fb.engineCalls)
+		fb.mu.Unlock()
+		if calls >= 1 {
+			return lowDiskVersion()
+		}
+		return newVersion("missing")
+	})
+}
+
+func lowDiskFromStart(fb *otaFakeBox) {
+	fb.rebootsTo(60*time.Second, func(time.Time) map[string]string { return lowDiskVersion() })
+}
+
+func lowDiskVersion() map[string]string {
+	v := newVersion("present")
+	v["goLibrespotLowDisk"] = "true"
+	v["goLibrespotLowDiskFreeKB"] = "1924"
+	return v
 }
 
 // presentAfterEngine makes the box report the engine present once the first

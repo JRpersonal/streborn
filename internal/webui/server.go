@@ -585,6 +585,9 @@ type Server struct {
 	// write; returns whether a running engine was restarted. nil when Spotify is
 	// not configured. See Manager.ReloadBinary (#240).
 	spotifyReload func() bool
+	// spotifyLowDisk reports whether the engine is held back for lack of NAND
+	// space (SpotifyEngineSpace); nil when Spotify is not configured.
+	spotifyLowDisk func() (bool, int64)
 	// spotifyStop stops the supervised go-librespot and waits for it to exit, so
 	// the space-pressed OTA write can actually free the engine's NAND blocks before
 	// dropping it (a running binary's blocks stay pinned through an unlink). nil

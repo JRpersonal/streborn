@@ -1218,6 +1218,9 @@ func (u *speakerUpdater) deliverEngine(base UpdateOutcome, confirmedVer map[stri
 			}
 		}
 		if reached, _ := target.reached(live, true); reached {
+			if engineHeldForSpace(live) {
+				return u.engineCannotStart(base, live)
+			}
 			u.clearIntent()
 			base.Outcome = outcomeDone
 			base.Version = live
@@ -1285,6 +1288,10 @@ func (u *speakerUpdater) deliverEngine(base UpdateOutcome, confirmedVer map[stri
 						return out
 					}
 				}
+				if engineHeldForSpace(check) {
+					base.EngineDelivered = engineDelivered
+					return u.engineCannotStart(base, check)
+				}
 				u.clearIntent()
 				base.Outcome = outcomeDone
 				base.Version = check
@@ -1329,6 +1336,30 @@ func (u *speakerUpdater) deliverEngine(base UpdateOutcome, confirmedVer map[stri
 	base.Version = confirmedVer
 	base.Unmet = unmetSpotifyEngine
 	base.EngineTooFull = engineTooFull
+	return u.finish(base)
+}
+
+// engineHeldForSpace reports whether the speaker has the Spotify engine on
+// disk but does not start it because its NAND is too full (the agent's
+// goLibrespotLowDisk). "present" alone was taken as a finished update, and
+// after v1.17.0 two 27 MB speakers of the test fleet reported exactly that
+// while every Spotify key on them stayed silent.
+func engineHeldForSpace(v map[string]string) bool {
+	return v != nil && v["goLibrespot"] == "present" && v["goLibrespotLowDisk"] == "true"
+}
+
+// engineCannotStart ends the update as partial with the "not enough room for
+// the Spotify engine" result. The agent half is done; another delivery cannot
+// help, so the intent is cleared like the refused-for-room path below.
+func (u *speakerUpdater) engineCannotStart(base UpdateOutcome, live map[string]string) UpdateOutcome {
+	u.log().Warn("speaker update: the Spotify engine is on the speaker but too little NAND is free to start it",
+		"host", u.host, "freeKB", live["goLibrespotLowDiskFreeKB"])
+	u.record("engine present but not started: NAND too full (" + live["goLibrespotLowDiskFreeKB"] + " KB free)")
+	u.clearIntent()
+	base.Outcome = outcomePartial
+	base.Version = live
+	base.Unmet = unmetSpotifyEngine
+	base.EngineTooFull = true
 	return u.finish(base)
 }
 
@@ -1671,6 +1702,15 @@ func (u *speakerUpdater) runEngineOnly() UpdateOutcome {
 	if fv, ferr := u.read(); ferr == nil && fv != nil {
 		out.Version = fv
 		stillMissing = fv["goLibrespot"] == "missing"
+		// On disk but never started for lack of NAND: the row says "not
+		// enough room for the engine", the same text a refused push gets.
+		if engineHeldForSpace(fv) {
+			u.record("engine present but not started: NAND too full (" + fv["goLibrespotLowDiskFreeKB"] + " KB free)")
+			out.Outcome = outcomeFailed
+			out.EngineTooFull = true
+			u.clearIntent()
+			return u.finish(out)
+		}
 	}
 	if stillMissing {
 		out.Outcome = outcomePartial
