@@ -233,3 +233,80 @@ func (s *Server) replayAfterFailedSeek(gen int, sd seekDrop) bool {
 	s.logger.Info("seek: the track continues where it was before the jump", "title", it.Title, "at", at.String())
 	return true
 }
+
+// The same drop on a file played on its own.
+//
+// Field diagnostic, ST20, v1.17.2, the same Livebox: the listener started one
+// concert file by itself (no folder), dragged the bar from 0:29 to 8:40, and
+// the speaker dropped the file 1.5 s later with the same 3102 decoder error.
+// The repair above lives in the queue watcher only, so the lone file's end
+// watch read the drop as a track the speaker never played and ended: the
+// display froze on the title, the room went silent, and Play started the
+// concert from its beginning. The server was not remembered either, so the
+// bar stayed offered for the next jump.
+//
+// replayFileAfterFailedSeek is that repair for the lone file: the server is
+// remembered, the file is handed over again without DLNA.ORG_OP=01 and
+// continued where it was before the jump, or from its start when the drop
+// came after the repair's own jump. It re-checks under boxCmdMu that nothing
+// newer took the speaker and nobody stopped it. It returns the new play's
+// generation, the position the file continues from (0: its start) and whether
+// the file was handed over again.
+func (s *Server) replayFileAfterFailedSeek(tr singleTrack, gen uint64, sd seekDrop) (uint64, time.Duration, bool) {
+	s.boxCmdMu.Lock()
+	defer s.boxCmdMu.Unlock()
+	if s.RecallGeneration() != gen || (s.queue != nil && s.queue.isActive()) || s.userStoppedRecently() {
+		return 0, 0, false
+	}
+	host, _ := s.seekBlocked.mark(tr.boxURL)
+	at := sd.from
+	if sd.repair {
+		at = 0
+	}
+	attrs := []any{"title", tr.title, "host", host, "fromSec", int(sd.from.Seconds()),
+		"jumpedToSec", int(sd.to.Seconds()), "afterSec", time.Since(sd.at).Seconds(), "folder", false}
+	if be := s.boxErrorSince(sd.at); be != "" {
+		attrs = append(attrs, "boxError", be)
+	}
+	if sd.repair || at <= 0 {
+		s.logger.Warn("seek: the speaker could not continue this track from where it was either, playing it again from the start", attrs...)
+	} else {
+		s.logger.Warn("seek: the speaker could not continue this track from the new position, playing it again from where it was", attrs...)
+	}
+	// Detached and bounded: a hand-over cut off between the Play and the Seek
+	// leaves silence behind.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.queueCtx()), 20*time.Second)
+	defer cancel()
+	times := s.fileResumeTimes()
+	unmute := func(bool) {}
+	if at > 0 {
+		unmute = s.muteForFileRestart(ctx, tr.title)
+	}
+	seeked := false
+	defer func() { unmute(seeked) }()
+	s.ClearUserStop()
+	meta := tr.meta
+	meta.Seekable = s.announceSeekable(tr.boxURL)
+	if err := s.playTrackWithWrongStateRepair(ctx, tr.boxURL, tr.title, tr.art, tr.mime, meta); err != nil {
+		s.logger.Warn("seek: handing the track over again failed", "title", tr.title, "err", err)
+		return 0, 0, false
+	}
+	newGen := s.setLastPlayFile(tr)
+	if at <= 0 {
+		return newGen, 0, true
+	}
+	time.Sleep(times.seekDelay)
+	err := s.renderer.Seek(ctx, at)
+	if err != nil {
+		time.Sleep(times.seekRetry)
+		err = s.renderer.Seek(ctx, at)
+	}
+	if err != nil {
+		s.logger.Warn("seek: the speaker refused the jump back, the track plays from its start",
+			"title", tr.title, "at", at.String(), "err", err)
+		return newGen, 0, true
+	}
+	seeked = true
+	s.logger.Info("seek: the track continues where it was before the jump", "title", tr.title, "at", at.String())
+	return newGen, at, true
+}
