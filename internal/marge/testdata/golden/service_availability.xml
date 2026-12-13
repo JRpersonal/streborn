@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serviceAvailability>
+  <services>
+    <service type="PANDORA" isAvailable="false" reason="PANDORA_GEO_RESTRICTION_ERROR"/>
+    <service type="AIRPLAY" isAvailable="true"/>
+    <service type="AMAZON" isAvailable="true"/>
+    <service type="BLUETOOTH" isAvailable="false" reason="INVALID_SOURCE_TYPE"/>
+    <service type="BMX" isAvailable="false"/>
+    <service type="DEEZER" isAvailable="true"/>
+    <service type="LOCAL_MUSIC" isAvailable="true"/>
+    <service type="NOTIFICATION" isAvailable="false"/>
+    <service type="QPLAY" isAvailable="false"/>
+    <service type="SPOTIFY" isAvailable="true"/>
+    <service type="STORED_MUSIC_MEDIA_RENDERER" isAvailable="false"/>
+    <service type="UPNP" isAvailable="false"/>
+  </services>
+</serviceAvailability>
