@@ -17,7 +17,15 @@
   color-scheme:dark;
   --bg:#1a1a1a; --card:#242424; --card2:#2a2a2a; --line:#3a3a3a; --fg:#eee; --muted:#9e9e9e; --accent:#e88; --beta:#ffb74d;
   --hover:#333; --press:#3d3d3d; --nowgrad1:#2c2c2c; --nowgrad2:#242424;
+  --ph:#9e9e9e; --ctl-edge:#7a7a7a;
 }
+/* --ph is the placeholder text of a field, --ctl-edge the border of a control
+   (a field, a button, a picker) where its edge is what tells it from the card
+   around it (discussion #2476, WCAG 2.1 AA on the Find tab): the placeholder
+   reaches 4.5:1 on the field and the edge 3:1 on the card and on the field's
+   own fill in every theme. Dark: placeholder 5.4:1 on #2a2a2a, edge 3.6:1 on
+   the card and 3.3:1 on the fill. --line stays for the dividers, which only
+   decorate. */
 /* Light theme: the greyscale tokens flip to a light palette and the coral
    accent is darkened so it keeps contrast on white. color-scheme:light also
    makes the native volume slider track render light. Muted text and the
@@ -27,6 +35,7 @@ html.a11y-light {
   color-scheme:light;
   --bg:#f4f4f5; --card:#ffffff; --card2:#ececef; --line:#d4d4d8; --fg:#1a1a1a; --muted:#44474d; --accent:#a8321f; --beta:#8a4b00;
   --hover:#e6e6ea; --press:#dadade; --nowgrad1:#ffffff; --nowgrad2:#f0f0f3;
+  --ph:#5f6168; --ctl-edge:#85858b;
 }
 /* High-contrast theme: black base, pure-white text and borders, a bright
    accent. Also seeded automatically on first run when the OS asks for more
@@ -34,6 +43,7 @@ html.a11y-light {
 html.a11y-contrast {
   --bg:#000; --card:#000; --card2:#000; --line:#fff; --fg:#fff; --muted:#fff; --accent:#ffe066; --beta:#ffe066;
   --hover:#1a1a1a; --press:#333; --nowgrad1:#000; --nowgrad2:#000;
+  --ph:#bdbdbd; --ctl-edge:#fff;
 }
 /* Text size. The page uses pixel sizes throughout, so scaling root font-size
    would not reach them; zoom scales the whole rendered page (text, controls,
@@ -579,7 +589,17 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 
 /* Radio search results. */
 .srch { display:flex; gap:8px; margin-bottom:10px; }
-.srch input[type=search] { flex:1; min-width:0; min-height:44px; padding:10px 12px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:15px; }
+.srch input[type=search] { flex:1; min-width:0; min-height:44px; padding:10px 12px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:15px; }
+/* The placeholder in its own colour at full strength: the browsers' grey
+   (#757575, and Firefox at half opacity on top) stayed at 3.1:1 on the dark
+   field and 3.9:1 on the light one (discussion #2476). */
+.srch input[type=search]::placeholder { color:var(--ph); opacity:1; }
+/* The controls of the Find tab show their edge at 3:1 against the card
+   (WCAG 2.1 AA, 1.4.11; discussion #2476): --line was 1.4:1 there. A pressed,
+   active or armed button keeps its accent edge, and the drag handle, which
+   has no frame, keeps none. */
+#panelBrowse button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip),
+#panelBrowse a.btn:not(.active), #panelBrowse select, #panelBrowse .slotpick button { border-color:var(--ctl-edge); }
 /* A row is the name plus ONE flex item, .sbtns, that holds all its buttons.
    The row wraps: once the name would get narrower than its 5em basis, the
    whole button group moves to its own right-aligned line beneath it, so Play,
@@ -1080,7 +1100,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
      artist or track. Shown only while a music server is known. -->
 <div class="row" id="libFieldRow" style="margin:0 0 10px;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px" hidden>
 <label class="sum" for="libField" id="lblLibIn" style="margin:0">Search in</label>
-<select id="libField" style="min-width:0;min-height:44px;padding:6px 8px;font-size:15px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)">
+<select id="libField" style="min-width:0;min-height:44px;padding:6px 8px;font-size:15px;border-radius:8px;border:1px solid var(--ctl-edge);background:var(--card);color:var(--fg)">
 <option value="any">Stations and music library</option>
 <option value="stations">Stations only</option>
 <option value="lib">Music library only</option>
@@ -1111,7 +1131,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 </div>
 <div class="row" id="browseSortRow" style="margin:0 0 8px;grid-template-columns:auto 1fr;align-items:center;gap:8px" hidden>
 <label class="sum" for="browseSort" id="lblBrowseSort" style="margin:0">Order</label>
-<select id="browseSort" style="min-height:44px;padding:6px 8px;font-size:15px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)">
+<select id="browseSort" style="min-height:44px;padding:6px 8px;font-size:15px;border-radius:8px;border:1px solid var(--ctl-edge);background:var(--card);color:var(--fg)">
 <option value="server">As the server sends it</option>
 <option value="az">A to Z</option>
 </select>
