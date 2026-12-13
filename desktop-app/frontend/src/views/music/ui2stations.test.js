@@ -303,12 +303,22 @@ describe('strings', () => {
     expect(bundles.de['ui2.radio.pickSub']).toBe('Wähle eine der sechs Tasten auf {{speaker}}.');
     expect(bundles.de['ui2.radio.favAdd']).toContain('hinzufügen');
   });
+
+  // Discussion #2476: the handle's tooltip shows the two arrows instead of
+  // spelling out "arrow keys", in every language, like the phone remote's.
+  it('says the reorder keys with the arrow symbols in every language', () => {
+    expect(bundles.en['ui2.radio.reorderHint']).toBe('Drag handle to reorder, or click entry and use ↑ / ↓ arrows');
+    expect(bundles.de['ui2.radio.reorderHint']).toBe('Am Griff ziehen zum Umsortieren, oder Eintrag anklicken und mit ↑ / ↓ verschieben');
+    for (const [code, b] of Object.entries(bundles)) {
+      expect(b['ui2.radio.reorderHint'], code).toContain('↑ / ↓');
+    }
+  });
 });
 
 describe('favourite rows (#1519, #1663, #2278)', () => {
   it('moves a favourite by a drag handle left of its logo, named with the station', () => {
     const html = stationRowHTML(ROCK, 2, { speaker: 'X', fav: true, move: true });
-    expect(html).toMatch(/<button type="button" class="ui2-st-grip" data-act="grip" data-i="2" aria-label="Move Best Of Rock.FM" title="Drag to reorder, or click the entry and use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown Home End">/);
+    expect(html).toMatch(/<button type="button" class="ui2-st-grip" data-act="grip" data-i="2" aria-label="Move Best Of Rock.FM" title="Drag handle to reorder, or click entry and use ↑ \/ ↓ arrows" aria-keyshortcuts="ArrowUp ArrowDown Home End">/);
     // The six dots, decorative.
     const grip = html.slice(html.indexOf('class="ui2-st-grip"'), html.indexOf('</button>', html.indexOf('class="ui2-st-grip"')));
     expect((grip.match(/<circle /g) || []).length).toBe(6);

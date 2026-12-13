@@ -19,19 +19,20 @@ func pageSection(t *testing.T, from, to string) string {
 	return rest
 }
 
-// Discussion #2476 on the phone: a favourite row moves by a drag handle (three
-// lines) instead of the up and down buttons of #1519. Pointer events drive the
-// drag, so a finger, a pen and the mouse do the same; only the handle takes no
-// touch scrolling; the page scrolls along near the edges; a slot marks where
-// the row lands; and a move goes to the order endpoint with every favourite's
-// key, the way the desktop app and the agent name them.
+// Discussion #2476 on the phone: a favourite row moves by a drag handle (the
+// desktop app's six dots) instead of the up and down buttons of #1519.
+// Pointer events drive the drag, so a finger, a pen and the mouse do the same;
+// only the handle takes no touch scrolling; the page scrolls along near the
+// edges; the rows open a gap where the row lands, with no frame drawn around
+// it; and a move goes to the order endpoint with every favourite's key, the
+// way the desktop app and the agent name them.
 func TestPhoneRemoteFavouritesMoveByHandle(t *testing.T) {
 	row := pageSection(t, "function renderFavRow(", "function unstarButton(")
 	for _, want := range []string{
 		"if (favStations.length > 1) row.appendChild(favGripButton(st, i));",
 		"function favGripButton(",
 		"b.className = 'btn fav-grip'",
-		"<rect x=\"0\" y=\"6\" width=\"20\" height=\"2\" rx=\"1\"/>",
+		"<circle cx=\"3\" cy=\"10\" r=\"1.6\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/>",
 		"T.favGrip",
 		"T.favGripHint",
 		"aria-describedby', 'favGripHint'",
@@ -42,7 +43,7 @@ func TestPhoneRemoteFavouritesMoveByHandle(t *testing.T) {
 		"g.setPointerCapture(e.pointerId)",
 		"function favAutoScroll(",
 		"window.scrollBy(0, speed)",
-		"d.slot.className = 'fav-slot'",
+		"favMarkDrop(d);",
 		"var ids = next.map(favKey);",
 		"api('/api/favorites/order', 'POST', { ids: ids })",
 		"favAnnounce(favPosition(st, to + 1, next.length))",
@@ -51,8 +52,9 @@ func TestPhoneRemoteFavouritesMoveByHandle(t *testing.T) {
 			t.Errorf("the favourite row is missing %q", want)
 		}
 	}
-	// The arrow buttons are gone.
-	for _, gone := range []string{"favMoveButton", "fav-move", "T.favUp", "T.favDown"} {
+	// The arrow buttons are gone, and so is the framed slot: its accent
+	// border was the orange outline drawn over a carried row.
+	for _, gone := range []string{"favMoveButton", "fav-move", "T.favUp", "T.favDown", "fav-slot", "<rect x=\"0\" y=\"6\""} {
 		if strings.Contains(indexHTML, gone) {
 			t.Errorf("the phone page still has %q", gone)
 		}
@@ -96,7 +98,7 @@ func TestPhoneRemoteFavouritesKeys(t *testing.T) {
 		"if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;",
 		"e.preventDefault();",
 		"if (to < 0) { favAnnounce(favPosition(favStations[i], i + 1, favStations.length)); return; }",
-		"favMoveTo(i, to);",
+		"favMoveTo(i, to, false, p ? 'play' : '');",
 	} {
 		if !strings.Contains(wire, want) {
 			t.Errorf("the handle's keys are missing %q", want)
@@ -147,5 +149,80 @@ func TestPhoneRemoteFavouriteMoveStringsInEveryLanguage(t *testing.T) {
 				t.Errorf("%s: favMoved does not say the position: %q", lang, v[1])
 			}
 		}
+	}
+}
+
+// Discussion #2476: a handle the pointer took draws no focus ring, while the
+// keyboard keeps it. The pointer marks the handle is-quiet; the first key on
+// it and the focus leaving it take the mark away again, and a move by a drag
+// hands the mark on to the moved row's new handle.
+func TestPhoneRemoteFavouriteGripNoRingForThePointer(t *testing.T) {
+	if !strings.Contains(indexHTML, "#favResults .fav-grip.is-quiet:focus-visible { outline:none; }") {
+		t.Error("a handle taken by the pointer still draws the focus ring")
+	}
+	// The ring for the keyboard is the page's own :focus-visible rule; no rule
+	// may take it off a handle that is not marked.
+	if regexp.MustCompile(`\.fav-grip:focus-visible\s*\{[^}]*outline:\s*none`).MatchString(indexHTML) {
+		t.Error("the handle's focus ring is gone for the keyboard as well")
+	}
+	wire := pageSection(t, "function wireFavReorder(", "// favDragUpdate puts")
+	for _, want := range []string{
+		"g.classList.add('is-quiet');\n    try { g.focus({ preventScroll: true }); }",
+		"if (g) g.classList.remove('is-quiet');\n    if (e.key === 'Escape' && favDrag)",
+		"box.addEventListener('focusout'",
+	} {
+		if !strings.Contains(wire, want) {
+			t.Errorf("wireFavReorder is missing %q", want)
+		}
+	}
+	if !strings.Contains(indexHTML, "favMoveTo(d.from, d.to, true);") ||
+		!strings.Contains(indexHTML, "if (quiet) g.classList.add('is-quiet');") {
+		t.Error("the handle of a row moved by a drag draws the focus ring")
+	}
+}
+
+// Discussion #2476: the handle's tooltip says both ways to move a favourite,
+// in the words the desktop app uses, and the arrows on the entry itself do
+// what it says.
+func TestPhoneRemoteFavouriteGripTooltip(t *testing.T) {
+	const hint = "Drag handle to reorder, or click entry and use ↑ / ↓ arrows"
+	for _, want := range []string{
+		`<div class="vh" id="favGripHint">` + hint + `</div>`,
+		`favGripHint:"` + hint + `"`,
+		"b.title = T.favGripHint || '" + hint + "';",
+		"b.setAttribute('aria-describedby', 'favGripHint');",
+	} {
+		if !strings.Contains(indexHTML, want) {
+			t.Errorf("the phone page is missing %q", want)
+		}
+	}
+	// Every language says it with the two arrows.
+	block := pageSection(t, "var I18N8 = {", "\n};")
+	for _, m := range regexp.MustCompile(`favGripHint:"([^"]*)"`).FindAllStringSubmatch(block, -1) {
+		if !strings.Contains(m[1], "↑ / ↓") {
+			t.Errorf("favGripHint without the arrows: %q", m[1])
+		}
+	}
+	wire := pageSection(t, "function wireFavReorder(", "// favDragUpdate puts")
+	if !strings.Contains(wire, "if (!g && !(p && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))) return;") ||
+		!strings.Contains(wire, "favMoveTo(i, to, false, p ? 'play' : '');") {
+		t.Error("the arrows on a clicked entry do not move it")
+	}
+}
+
+// Discussion #2476: the Find tab's section headings read as headings: the
+// sentence case the strings are written in, larger and bolder than the
+// buttons, no caption spacing.
+func TestPhoneRemoteFindSectionHeadings(t *testing.T) {
+	if !strings.Contains(indexHTML, ".label.sec { font-size:17px; font-weight:600; line-height:1.3; text-transform:none; letter-spacing:normal;") {
+		t.Error("the section heading style is missing")
+	}
+	for _, id := range []string{"lblFavSec", "lblPandoraSec", "lblLibSec", "lblBrowseHead"} {
+		if !strings.Contains(indexHTML, `<div class="label sec" id="`+id+`"`) {
+			t.Errorf("%s is no section heading", id)
+		}
+	}
+	if !strings.Contains(indexHTML, `favSec:"Your favourites"`) {
+		t.Error("the English favourites heading is not in sentence case")
 	}
 }
