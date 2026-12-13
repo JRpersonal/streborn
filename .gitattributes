@@ -45,6 +45,7 @@ usb-stick/rc.local text eol=lf
 *.jpg          binary
 *.ico          binary
 *.dmg          binary
+*.gz           binary
 
 # The embedded ARM agent stub and winformat helper are tracked
 # binaries even when they happen to be empty stubs on a clean
