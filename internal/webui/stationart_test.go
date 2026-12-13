@@ -34,8 +34,18 @@ func TestCompleteStationArt(t *testing.T) {
 			"https://cdn.example/jl.png|" + homeIco + ddg("www.jazzlounge.example") + "|" + ddg("jazzlounge.example")},
 		{"http favicon goes last", "http://jazzlounge.example/fav.ico", home, "",
 			homeIco + ddg("www.jazzlounge.example") + "|" + ddg("jazzlounge.example") + "|http://jazzlounge.example/fav.ico"},
-		{"a chain the app built is left alone", "https://cdn.example/jl.png|" + ddg("x.example"), home, stream,
-			"https://cdn.example/jl.png|" + ddg("x.example")},
+		{"a chain the app built is left alone", "https://cdn.example/jl.png|" + ddg("jazzlounge.example"), home, stream,
+			"https://cdn.example/jl.png|" + ddg("jazzlounge.example")},
+		// 2026-12-13: every "Best Of Rock.FM" station streams from
+		// bestofrockfm.stream.vip and wore stream.vip's icon, the hosting
+		// company's, once its own logo went missing. A stream host counts only
+		// on the homepage's site.
+		{"a stream hosting company is never looked up", "", "https://www.best-of-rock.example/", "https://bestofrockfm.stream.example/altrock/mp3-256",
+			"https://www.best-of-rock.example/favicon.ico|" + ddg("www.best-of-rock.example") + "|" + ddg("best-of-rock.example")},
+		{"without a homepage the stream host is not looked up", "", "", "https://bestofrockfm.stream.example/altrock",
+			""},
+		{"a chain an older app saved loses the hosting company's icon", "https://cdn.example/jl.png|" + ddg("stream.example"), "https://www.best-of-rock.example/", "https://bestofrockfm.stream.example/altrock",
+			"https://cdn.example/jl.png|https://www.best-of-rock.example/favicon.ico|" + ddg("www.best-of-rock.example") + "|" + ddg("best-of-rock.example")},
 		{"two-label host has no separate root", "", "https://radio.example", "",
 			"https://radio.example/favicon.ico|" + ddg("radio.example")},
 		{"LAN hosts are never looked up", "http://192.0.2.60:8200/a.jpg", "", "http://192.0.2.60:8200/s.mp3",

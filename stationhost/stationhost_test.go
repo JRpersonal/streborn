@@ -68,4 +68,46 @@ func TestFrontendCopyMatches(t *testing.T) {
 	if got, want := sorted(read("SHARED_HOST_APEX_LABELS")), sorted(SharedApexLabels); !slices.Equal(got, want) {
 		t.Errorf("logos.js SHARED_HOST_APEX_LABELS drifted: js %v, go %v", got, want)
 	}
+	var labels []string
+	for l := range secondLevelLabels {
+		labels = append(labels, l)
+	}
+	if got, want := sorted(read("SITE_SECOND_LEVEL_LABELS")), sorted(labels); !slices.Equal(got, want) {
+		t.Errorf("logos.js SITE_SECOND_LEVEL_LABELS drifted: js %v, go %v", got, want)
+	}
+}
+
+func TestSiteDomain(t *testing.T) {
+	for host, want := range map[string]string{
+		"bestofrockfm.stream.vip": "stream.vip",
+		"icecast.wdr.de":          "wdr.de",
+		"www.bbc.co.uk":           "bbc.co.uk",
+		"stream.radio.or.at":      "radio.or.at",
+		"radio.example":           "radio.example",
+		"WWW.Example.COM.":        "example.com",
+		"192.0.2.7":               "192.0.2.7",
+		"":                        "",
+	} {
+		if got := SiteDomain(host); got != want {
+			t.Errorf("SiteDomain(%q) = %q, want %q", host, got, want)
+		}
+	}
+}
+
+func TestStreamHostOfStation(t *testing.T) {
+	cases := []struct {
+		stream, home string
+		want         bool
+	}{
+		{"icecast.wdr.de", "www1.wdr.de", true},
+		{"stream.jazzlounge.example", "www.jazzlounge.example", true},
+		{"bestofrockfm.stream.vip", "www.best-of-rock.fm", false},
+		{"bestofrockfm.stream.vip", "", false},
+		{"radio.ddns.net", "radio.ddns.net", false},
+	}
+	for _, c := range cases {
+		if got := StreamHostOfStation(c.stream, c.home); got != c.want {
+			t.Errorf("StreamHostOfStation(%q, %q) = %v, want %v", c.stream, c.home, got, c.want)
+		}
+	}
 }
