@@ -339,6 +339,10 @@ func (s *Server) handleDebugState(w http.ResponseWriter, r *http.Request) {
 		// answer "is this box genuinely tighter or carrying foreign firmware
 		// leftovers" without needing SSH (#ST30 OTA no-space, 2026-06-24).
 		"disk_usage": nandInventory(),
+		// How the flash is divided (MTD table, UBI devices and volumes): the
+		// same model on the same firmware comes with a 27 MB or a 33 MB
+		// /mnt/nv, and only this says which and why (nandlayout.go).
+		"nand_layout": nandLayout(),
 		// The firmware's own view of its setup and its network, read once here
 		// and nowhere else (#873). Every one of these is a plain GET against
 		// the speaker's :8090 at bundle time: no polling, no standing timer.
