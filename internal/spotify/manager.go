@@ -690,6 +690,10 @@ type Manager struct {
 	lowDisk          bool
 	lowDiskFreeKB    int64
 	lastLowDiskLogAt time.Time
+	// lowDiskReclaim frees regenerable NAND (webui.ReclaimNAND) before a start
+	// is refused for space; lastLowDiskReclaimAt throttles it (engine.go).
+	lowDiskReclaim       func()
+	lastLowDiskReclaimAt time.Time
 	// stereoFn reports whether this speaker is half of a stereo pair, and which
 	// half. Set by the agent, which owns the zone store. See stereoidentity.go:
 	// a pair has to appear in the Spotify app as one device, the way the Bose

@@ -69,6 +69,16 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 		if fi, err := os.Stat(goLibrespotBinPath); err == nil {
 			out["goLibrespotSizeBytes"] = strconv.FormatInt(fi.Size(), 10)
 		}
+		// Present is not running: on a speaker whose NAND is too full the
+		// engine sits on disk and is never started (v1.17.0 on the 27 MB
+		// boxes). Said here so the app's update run reports it instead of
+		// finishing as if Spotify were back.
+		if s.spotifyLowDisk != nil {
+			if low, freeKB := s.spotifyLowDisk(); low {
+				out["goLibrespotLowDisk"] = "true"
+				out["goLibrespotLowDiskFreeKB"] = strconv.FormatInt(freeKB, 10)
+			}
+		}
 	} else {
 		out["goLibrespot"] = "missing"
 		if engineDroppedForUpdate() {

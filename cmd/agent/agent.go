@@ -890,6 +890,9 @@ func (a *agent) buildMedia() error {
 	// Login5 fix recorded, so they stop sending owners to Spotify support
 	// (#2318). A real refusal is recorded again on the next press.
 	spotifyMgr.ResetStaleRefusalsOnce()
+	// A box too full to start the engine first frees what is regenerable
+	// (oversized logs, stale OTA temps) before the start is refused.
+	spotifyMgr.SetLowDiskReclaim(webui.ReclaimNAND)
 	// The Ogg chain seam (internal/spotify/oggchain.go) reads the box's free
 	// memory to split a long track before the memory guard fires, and stamps
 	// the engine's RSS onto its seam lines so a bundle can tell firmware

@@ -119,6 +119,14 @@ type SpotifyStatusPages interface {
 // an OTA sidecar write. Without it the version endpoint does not advertise
 // engineHotSwap and the space-pressed OTA write cannot free the engine's NAND
 // blocks (it falls back to a best-effort os.Remove).
+// SpotifyEngineSpace reports whether the engine is held back because the
+// speaker's NAND is too full to start it (spotify.Manager.LowDiskState).
+// /api/agent/version carries it so the desktop app's update run does not count
+// a delivered engine that cannot start as a finished update.
+type SpotifyEngineSpace interface {
+	LowDiskState() (low bool, freeKB int64)
+}
+
 type SpotifyEngineLifecycle interface {
 	// Reload (spotifyReload): re-exec the engine from its just-overwritten
 	// binary; reports whether a running engine was restarted (#240).
@@ -369,6 +377,9 @@ func WithSpotify(e SpotifyEngine) Option {
 			s.spotifySpeakerPaused = p.SpeakerPaused
 			s.spotifyResumeForUser = p.ResumeForUser
 			s.spotifyPauseStands = p.PauseStands
+		}
+		if sp, ok := e.(SpotifyEngineSpace); ok {
+			s.spotifyLowDisk = sp.LowDiskState
 		}
 		if l, ok := e.(SpotifyEngineLifecycle); ok {
 			s.spotifyReload = l.Reload

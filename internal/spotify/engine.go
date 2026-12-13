@@ -130,11 +130,27 @@ func (m *Manager) consumeStoppedForUpdate() bool {
 
 // spotifyMinFreeBytes is the minimum free NAND below which go-librespot is not
 // started. The engine binary is already on disk by this point (waitForBinary
-// passed); this covers the small files the engine must still write — config.yml,
-// the zeroconf credential/state, sp-resume.json, stream-headers.ogg — plus a
-// margin so it can persist its login (which otherwise never sticks on a full
-// /mnt/nv) without competing with the Bose firmware for the last blocks (#ST30).
-const spotifyMinFreeBytes = 2 * 1024 * 1024
+// passed); this covers the small files the engine must still write (config.yml,
+// the zeroconf credential/state, sp-resume.json, stream-headers.ogg, about 10 KB
+// together on a live box) plus a margin so it can persist its login (which
+// otherwise never sticks on a full /mnt/nv) without competing with the Bose
+// firmware for the last blocks (#ST30).
+//
+// It was 2 MiB until v1.17.0, two hundred times what the engine writes, and
+// that turned into a regression of its own: the agent binary grows by roughly
+// 130 KB per release, and v1.17.0 took both 27 MB-NAND speakers of the test
+// fleet (an ST30 and a Portable) from just over 2 MiB free to 1.9 MiB. Each
+// had the engine delivered and reported present, and neither ever started it,
+// so every Spotify key on them stayed silent while the update counted as done.
+// statfs on UBIFS also under-reports what still fits (compressed data), so the
+// real headroom at this threshold is larger than the figure says.
+const spotifyMinFreeBytes = 512 * 1024
+
+// lowDiskReclaimEvery bounds how often a box below spotifyMinFreeBytes runs the
+// reclaim hook (log trimming, stale OTA temps) before giving up on a start. The
+// supervise loop re-checks every 30 s; the hook reads and rewrites a few files,
+// which is cheap but not something to do twice a minute on a box that stays full.
+const lowDiskReclaimEvery = 30 * time.Minute
 
 // errLowDisk is returned by runOnce when the NAND is too full to start the
 // engine, so the supervise loop backs off and re-checks instead of treating it
@@ -173,12 +189,15 @@ func classifyRunExit(waitErr error, runCancelled, managerDone bool) error {
 // real statfs, other hosts fail open so the package stays testable on dev
 // machines.
 
+// freeBytesFn is the free-space probe diskSpaceOK reads; a test replaces it.
+var freeBytesFn = freeBytes
+
 // diskSpaceOK reports whether configDir's filesystem has the minimum free space
 // go-librespot needs. It records the low-disk state for ServeInfo and throttles
 // the warning. Fails OPEN when statfs is unavailable (an unknown free figure
 // never blocks), matching the OTA gate (webui.nandHasRoom).
 func (m *Manager) diskSpaceOK() bool {
-	free, ok := freeBytes(m.configDir)
+	free, ok := freeBytesFn(m.configDir)
 	if !ok {
 		// statfs unavailable: do not block (fail open, like webui.nandHasRoom).
 		m.setLowDisk(false, 0)
@@ -188,8 +207,58 @@ func (m *Manager) diskSpaceOK() bool {
 		m.setLowDisk(false, 0)
 		return true
 	}
+	// Below the line: free what is regenerable (oversized logs, stale OTA
+	// temps) once in a while before refusing, so a box that drifted under the
+	// threshold through its own logs heals without a reboot or an update.
+	if m.reclaimForEngine() {
+		if f2, ok2 := freeBytesFn(m.configDir); ok2 {
+			free = f2
+			if free >= spotifyMinFreeBytes {
+				m.logger.Info("spotify: freed NAND space so the engine can start", "freeKB", free/1024)
+				m.setLowDisk(false, 0)
+				return true
+			}
+		}
+	}
 	m.setLowDisk(true, free/1024)
 	return false
+}
+
+// SetLowDiskReclaim installs the hook diskSpaceOK runs on a box that is too
+// full to start the engine (the agent passes webui.ReclaimNAND). nil disables
+// it.
+func (m *Manager) SetLowDiskReclaim(fn func()) {
+	m.mu.Lock()
+	m.lowDiskReclaim = fn
+	m.mu.Unlock()
+}
+
+// reclaimForEngine runs the reclaim hook at most once per lowDiskReclaimEvery
+// and reports whether it ran.
+func (m *Manager) reclaimForEngine() bool {
+	m.mu.Lock()
+	fn := m.lowDiskReclaim
+	due := fn != nil && (m.lastLowDiskReclaimAt.IsZero() || time.Since(m.lastLowDiskReclaimAt) >= lowDiskReclaimEvery)
+	if due {
+		m.lastLowDiskReclaimAt = time.Now()
+	}
+	m.mu.Unlock()
+	if !due {
+		return false
+	}
+	fn()
+	return true
+}
+
+// LowDiskState reports whether the engine is being held back because the NAND
+// is too full to start it, with the free space at the last check. The agent's
+// /api/agent/version carries it, so the desktop app's update run can say "no
+// room for the Spotify engine" instead of counting a delivered engine that will
+// never start as a finished update.
+func (m *Manager) LowDiskState() (bool, int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lowDisk, m.lowDiskFreeKB
 }
 
 // setLowDisk updates the surfaced low-disk state and logs the warning at most
