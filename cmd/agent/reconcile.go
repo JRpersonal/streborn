@@ -2117,7 +2117,7 @@ var xmlEntityReplacer = strings.NewReplacer(
 func xmlEntityUnescape(s string) string { return xmlEntityReplacer.Replace(s) }
 
 // margeXMLEscape escapes user-provided text (station names, art URLs) for the
-// marge preset template, which is a text/template and does not escape XML.
+// marge preset answer, which inserts field values verbatim and does not escape XML.
 var margeXMLEscaper = strings.NewReplacer(
 	"&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
 

@@ -12,7 +12,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"text/template"
 	"time"
 )
 
@@ -557,12 +556,7 @@ func (s *Server) respondPresets(w http.ResponseWriter) {
 		_, _ = w.Write([]byte(EmptyPresetsXML))
 		return
 	}
-	tpl, err := template.New("presets").Parse(PresetsXMLTemplate)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	_ = tpl.Execute(w, struct{ Presets []Preset }{Presets: presets})
+	_, _ = io.WriteString(w, presetsXML(presets))
 }
 
 func (s *Server) respondRecents(w http.ResponseWriter) {
@@ -686,12 +680,7 @@ func innerText(doc []byte, tag string) string {
 
 func (s *Server) respondServiceAvailability(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	tpl, err := template.New("svc").Parse(ServiceAvailabilityXMLTemplate)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	_ = tpl.Execute(w, struct{ Services []ServiceAvailability }{Services: s.services()})
+	_, _ = io.WriteString(w, serviceAvailabilityXML(s.services()))
 }
 
 func (s *Server) respondSources(w http.ResponseWriter) {
@@ -705,16 +694,8 @@ func (s *Server) respondSources(w http.ResponseWriter) {
 		_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?><sources deviceID="%s"/>`, deviceID)
 		return
 	}
-	tpl, err := template.New("sources").Parse(SourcesXMLTemplate)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	_ = tpl.Execute(w, struct {
-		DeviceID string
-		Items    []SourceItem
-	}{DeviceID: deviceID, Items: sources})
+	_, _ = io.WriteString(w, sourcesXML(deviceID, sources))
 }
 
 func (s *Server) respondAccount(w http.ResponseWriter) {
@@ -728,12 +709,7 @@ func (s *Server) respondAccount(w http.ResponseWriter) {
 		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><MargeAccount status="UNCONFIGURED"/>`))
 		return
 	}
-	tpl, err := template.New("acc").Parse(AccountConfiguredXMLTemplate)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	_ = tpl.Execute(w, acc)
+	_, _ = io.WriteString(w, accountConfiguredXML(acc))
 }
 
 func (s *Server) respondConfigStatus(w http.ResponseWriter) {
