@@ -1,5 +1,10 @@
 package marge
 
+import (
+	"strconv"
+	"strings"
+)
+
 // XML templates and constants for Marge responses.
 //
 // Source: docs/probe-api-ST10.txt, pulled from the real BoseApp HTTP API
@@ -7,11 +12,16 @@ package marge
 // We build our responses so that the box can derive the same
 // (or a richer) configuration in the end.
 //
-// Caution: all templates defined here are read only and contain
-// placeholders like {{.DeviceID}}, which are filled at runtime.
+// The list and account answers are rendered by hand-written functions, not
+// text/template: text/template calls reflect's MethodByName, and a single such
+// call disables the linker's dead-method elimination for the WHOLE agent
+// binary (about 1.8 MB on armv7l), which matters on speakers whose NAND has
+// only a few MB left. Field values are inserted VERBATIM, exactly as the old
+// templates did (text/template does not escape); callers escape, see the
+// Preset escaping contract. testdata/golden pins the exact bytes.
 
-// AccountConfigured describes the skeleton of a response that signals to the box
-// "You are connected to a Bose account".
+// accountConfiguredXML describes the skeleton of a response that signals to
+// the box "You are connected to a Bose account".
 //
 // We do not yet know which concrete endpoint of the box returns this
 // information. Guess based on the BoseApp API:
@@ -19,53 +29,112 @@ package marge
 //   - /soundTouchConfigurationStatus switches to SOUNDTOUCH_CONFIGURED
 //
 // Once spy mode reveals the real requests, this will become concrete here.
-const AccountConfiguredXMLTemplate = `<?xml version="1.0" encoding="UTF-8"?>
-<MargeAccount>
-  <accountUUID>{{.AccountUUID}}</accountUUID>
-  <accountEmail>{{.AccountEmail}}</accountEmail>
-  <token>{{.AuthToken}}</token>
-  <status>ACTIVE</status>
-  <created>{{.CreatedAt}}</created>
-</MargeAccount>`
+func accountConfiguredXML(acc *AccountInfo) string {
+	var b strings.Builder
+	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MargeAccount>\n  <accountUUID>")
+	b.WriteString(acc.AccountUUID)
+	b.WriteString("</accountUUID>\n  <accountEmail>")
+	b.WriteString(acc.AccountEmail)
+	b.WriteString("</accountEmail>\n  <token>")
+	b.WriteString(acc.AuthToken)
+	b.WriteString("</token>\n  <status>ACTIVE</status>\n  <created>")
+	b.WriteString(acc.CreatedAt)
+	b.WriteString("</created>\n</MargeAccount>")
+	return b.String()
+}
 
 // EmptyPresetsXML is the response when the account has no presets yet.
 // Matches the /presets response of the box in factory state.
 const EmptyPresetsXML = `<?xml version="1.0" encoding="UTF-8"?>
 <presets/>`
 
-// PresetsXMLTemplate is the response when the account has presets.
+// presetsXML is the response when the account has presets.
 // Each preset contains a ContentItem which in turn carries source, sourceAccount
 // and source-specific fields.
-const PresetsXMLTemplate = `<?xml version="1.0" encoding="UTF-8"?>
-<presets>{{range .Presets}}
-  <preset id="{{.ID}}" createdOn="{{.CreatedOn}}" updatedOn="{{.UpdatedOn}}">
-    <ContentItem source="{{.Source}}" type="{{.Type}}" location="{{.Location}}" sourceAccount="{{.SourceAccount}}" isPresetable="true">
-      <itemName>{{.ItemName}}</itemName>
-      <containerArt>{{.ContainerArt}}</containerArt>
-    </ContentItem>
-  </preset>{{end}}
-</presets>`
+func presetsXML(presets []Preset) string {
+	var b strings.Builder
+	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<presets>")
+	for _, p := range presets {
+		b.WriteString("\n  <preset id=\"")
+		b.WriteString(strconv.Itoa(p.ID))
+		b.WriteString("\" createdOn=\"")
+		b.WriteString(strconv.FormatInt(p.CreatedOn, 10))
+		b.WriteString("\" updatedOn=\"")
+		b.WriteString(strconv.FormatInt(p.UpdatedOn, 10))
+		b.WriteString("\">\n    <ContentItem source=\"")
+		b.WriteString(p.Source)
+		b.WriteString("\" type=\"")
+		b.WriteString(p.Type)
+		b.WriteString("\" location=\"")
+		b.WriteString(p.Location)
+		b.WriteString("\" sourceAccount=\"")
+		b.WriteString(p.SourceAccount)
+		b.WriteString("\" isPresetable=\"true\">\n      <itemName>")
+		b.WriteString(p.ItemName)
+		b.WriteString("</itemName>\n      <containerArt>")
+		b.WriteString(p.ContainerArt)
+		b.WriteString("</containerArt>\n    </ContentItem>\n  </preset>")
+	}
+	b.WriteString("\n</presets>")
+	return b.String()
+}
 
 // EmptyRecentsXML when no recents are present.
 const EmptyRecentsXML = `<?xml version="1.0" encoding="UTF-8"?>
 <recents/>`
 
-// ServiceAvailabilityXMLTemplate lists which streaming providers are available.
+// serviceAvailabilityXML lists which streaming providers are available.
 // Observation from the box: PANDORA has a geo restriction reason,
 // AMAZON/DEEZER/SPOTIFY/AIRPLAY/LOCAL_MUSIC are available.
-const ServiceAvailabilityXMLTemplate = `<?xml version="1.0" encoding="UTF-8"?>
-<serviceAvailability>
-  <services>{{range .Services}}
-    <service type="{{.Type}}" isAvailable="{{.Available}}"{{if .Reason}} reason="{{.Reason}}"{{end}}/>{{end}}
-  </services>
-</serviceAvailability>`
+func serviceAvailabilityXML(services []ServiceAvailability) string {
+	var b strings.Builder
+	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<serviceAvailability>\n  <services>")
+	for _, sv := range services {
+		b.WriteString("\n    <service type=\"")
+		b.WriteString(sv.Type)
+		b.WriteString("\" isAvailable=\"")
+		b.WriteString(strconv.FormatBool(sv.Available))
+		b.WriteString("\"")
+		if sv.Reason != "" {
+			b.WriteString(" reason=\"")
+			b.WriteString(sv.Reason)
+			b.WriteString("\"")
+		}
+		b.WriteString("/>")
+	}
+	b.WriteString("\n  </services>\n</serviceAvailability>")
+	return b.String()
+}
 
-// SourcesXMLTemplate is the format the box emits via /sources.
+// sourcesXML is the format the box emits via /sources.
 // We return the same structure when Marge pushes the source list.
-const SourcesXMLTemplate = `<?xml version="1.0" encoding="UTF-8"?>
-<sources deviceID="{{.DeviceID}}">{{range .Items}}
-  <sourceItem source="{{.Source}}"{{if .Account}} sourceAccount="{{.Account}}"{{end}} status="{{.Status}}" isLocal="{{.IsLocal}}" multiroomallowed="{{.MultiroomAllowed}}">{{.DisplayName}}</sourceItem>{{end}}
-</sources>`
+func sourcesXML(deviceID string, items []SourceItem) string {
+	var b strings.Builder
+	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sources deviceID=\"")
+	b.WriteString(deviceID)
+	b.WriteString("\">")
+	for _, it := range items {
+		b.WriteString("\n  <sourceItem source=\"")
+		b.WriteString(it.Source)
+		b.WriteString("\"")
+		if it.Account != "" {
+			b.WriteString(" sourceAccount=\"")
+			b.WriteString(it.Account)
+			b.WriteString("\"")
+		}
+		b.WriteString(" status=\"")
+		b.WriteString(it.Status)
+		b.WriteString("\" isLocal=\"")
+		b.WriteString(strconv.FormatBool(it.IsLocal))
+		b.WriteString("\" multiroomallowed=\"")
+		b.WriteString(strconv.FormatBool(it.MultiroomAllowed))
+		b.WriteString("\">")
+		b.WriteString(it.DisplayName)
+		b.WriteString("</sourceItem>")
+	}
+	b.WriteString("\n</sources>")
+	return b.String()
+}
 
 // SoundTouchConfiguredXML signals a successfully configured box.
 const SoundTouchConfiguredXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -102,7 +171,7 @@ type ServiceAvailability struct {
 // Preset represents a single preset entry.
 //
 // Escaping contract: every string field is inserted VERBATIM into the presets
-// XML (see PresetsXML) - the caller must XML-escape user-controlled values
+// XML (see presetsXML) - the caller must XML-escape user-controlled values
 // (station names, art URLs) before handing them over. The agent's preset
 // source does this via its margeXMLEscape helper; keep any new producer to the
 // same rule or a station name containing '&' breaks the box's preset parse.

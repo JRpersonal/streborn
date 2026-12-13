@@ -167,7 +167,7 @@ func (s *foreignPresetStore) persistLocked() {
 }
 
 // MargePresets returns the foreign slots as marge presets, escaped for the
-// text/template (see the marge.Preset escaping contract), skipping any slot in
+// verbatim preset renderer (see the marge.Preset escaping contract), skipping any slot in
 // taken (the STR store owns those). Sorted by slot for a stable answer.
 func (s *foreignPresetStore) MargePresets(taken map[int]bool) []marge.Preset {
 	s.mu.Lock()

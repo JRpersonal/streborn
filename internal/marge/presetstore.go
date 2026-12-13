@@ -258,7 +258,7 @@ func (s *Server) sourceNameForID(id string) string {
 }
 
 // presetElementXML renders the single <preset> element the firmware expects
-// back from a preset PUT, in the same dialect as PresetsXMLTemplate (which the
+// back from a preset PUT, in the same dialect as presetsXML (which the
 // firmware provably parses on the list read). The item is echoed as sent, so a
 // firmware that compares the answer with its request sees its own item.
 func presetElementXML(item HeldItem, now time.Time) string {

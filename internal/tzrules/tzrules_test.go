@@ -1,9 +1,30 @@
 package tzrules
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"testing"
 	"time"
 )
+
+// zoneinfoZipSHA256 is the SHA-256 of Go's lib/time/zoneinfo.zip (IANA
+// DataVersion) that zoneinfo.zip.gz wraps. Update it together with the file.
+const zoneinfoZipSHA256 = "b2d18a7c8fa8142097a48c99609fb3c92db5ee98bc740294e57eab8ae9f94779"
+
+// The gzip wrapper must hand back the archive byte for byte.
+func TestEmbeddedArchiveInflatesToTheOriginalZip(t *testing.T) {
+	data, err := zoneinfoZip()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	if got := hex.EncodeToString(sum[:]); got != zoneinfoZipSHA256 {
+		t.Fatalf("inflated zoneinfo.zip: sha256 %s (%d bytes), want %s", got, len(data), zoneinfoZipSHA256)
+	}
+	if len(zoneinfoZipGz) >= len(data)/2 {
+		t.Fatalf("embedded archive is %d bytes for %d inflated: not gzip-compressed?", len(zoneinfoZipGz), len(data))
+	}
+}
 
 // British Columbia stays on UTC-7 from November 2026 (IANA 2026b). This is the
 // change the speaker's own 2022 zone files do not know, so it is the one that

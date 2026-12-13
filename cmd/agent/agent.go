@@ -213,7 +213,7 @@ func (a *agent) bootstrap() error {
 	// Live-verified on a scm/spotty ST20 on 2026-05-30: an SSH-OTA to
 	// the v0.5.23 agent left the v2 (15.05.2026) run-override.sh in
 	// place because nothing replaced it. The agent embeds the matching
-	// run.sh and rc.local via usbstick.Files() and writes them out on
+	// run.sh and rc.local via usbstick.BootFiles() and writes them out on
 	// startup whenever the disk copies differ from the embedded ones.
 	// Best-effort: any write failure is logged and the agent continues.
 	if webui.RunningAsRescue() {

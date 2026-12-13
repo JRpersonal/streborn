@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sources deviceID="dev&<"id">">
+  <sourceItem source="AUX" status="READY" isLocal="true" multiroomallowed="true">AUX IN</sourceItem>
+  <sourceItem source="SPOTIFY" sourceAccount="user@example.com" status="UNAVAILABLE" isLocal="false" multiroomallowed="true">Rock & Roll <"Live"> 'n' Bl&uuml;es</sourceItem>
+  <sourceItem source="INTERNET_RADIO" status="READY" isLocal="false" multiroomallowed="false"></sourceItem>
+</sources>

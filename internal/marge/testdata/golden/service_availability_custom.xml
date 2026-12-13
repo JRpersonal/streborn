@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serviceAvailability>
+  <services>
+    <service type="PANDORA" isAvailable="false" reason="GEO & <"X">"/>
+    <service type="SPOTIFY" isAvailable="true"/>
+    <service type="" isAvailable="false"/>
+  </services>
+</serviceAvailability>

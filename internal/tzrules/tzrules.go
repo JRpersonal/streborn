@@ -10,16 +10,22 @@
 // Columbia has been UTC-7 since November 2026, so the standby clock check
 // saw nothing to correct and alarms would have gone off an hour late.
 //
-// zoneinfo.zip is Go's lib/time/zoneinfo.zip, the IANA database in the form
-// time/tzdata embeds. To refresh it, take the file from the newest Go release
-// (lib/time/update.bash in that release names the IANA version) and update
-// DataVersion; TestVancouverIsPermanentUTCMinus7 fails on data older than
-// 2026b.
+// zoneinfo.zip.gz is Go's lib/time/zoneinfo.zip, the IANA database in the
+// form time/tzdata embeds, gzip-compressed as a whole file. The zip itself is
+// stored (uncompressed), so the gzip wrapper shrinks it from ~400 KB to ~95 KB
+// in the agent binary, which matters on speakers with only a few MB of NAND
+// left; it is inflated once, on the first lookup. (Deflating each zip entry
+// instead compresses far worse: every zone file is small.) To refresh it,
+// take zoneinfo.zip from the newest Go release (lib/time/update.bash in that
+// release names the IANA version), run `gzip -9 -n zoneinfo.zip`, and update
+// DataVersion and zoneinfoZipSHA256 in the test;
+// TestVancouverIsPermanentUTCMinus7 fails on data older than 2026b.
 package tzrules
 
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	_ "embed"
 	"fmt"
 	"io"
@@ -31,8 +37,8 @@ import (
 // DataVersion is the IANA release zoneinfo.zip was built from.
 const DataVersion = "2026c"
 
-//go:embed zoneinfo.zip
-var zoneinfoZip []byte
+//go:embed zoneinfo.zip.gz
+var zoneinfoZipGz []byte
 
 var (
 	indexOnce sync.Once
@@ -43,8 +49,24 @@ var (
 	cache   = map[string]*time.Location{}
 )
 
+// zoneinfoZip inflates the embedded archive. Called once, from loadIndex;
+// the result stays referenced by the index for the life of the process.
+func zoneinfoZip() ([]byte, error) {
+	zr, err := gzip.NewReader(bytes.NewReader(zoneinfoZipGz))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = zr.Close() }()
+	return io.ReadAll(io.LimitReader(zr, 8<<20))
+}
+
 func loadIndex() {
-	r, err := zip.NewReader(bytes.NewReader(zoneinfoZip), int64(len(zoneinfoZip)))
+	data, err := zoneinfoZip()
+	if err != nil {
+		indexErr = fmt.Errorf("tzrules: embedded zone data unreadable: %w", err)
+		return
+	}
+	r, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		indexErr = fmt.Errorf("tzrules: embedded zone data unreadable: %w", err)
 		return

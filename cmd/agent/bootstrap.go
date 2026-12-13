@@ -287,7 +287,7 @@ func syncBootstrapFromEmbedded(logger *slog.Logger) (changed bool) {
 		// Not on the box (developer machine, CI). No-op.
 		return false
 	}
-	stickFS := usbstick.Files()
+	stickFS := usbstick.BootFiles()
 	for _, t := range bootstrapTargets {
 		embedded, err := fs.ReadFile(stickFS, t.embedded)
 		if err != nil {
@@ -349,7 +349,7 @@ const bootstrapRebootStampPath = "/mnt/nv/streborn/.str-bootstrap-reboot-stamp"
 // which case the caller must not reboot (it cannot guard the loop).
 func embeddedBootstrapStamp() string {
 	h := sha256.New()
-	stickFS := usbstick.Files()
+	stickFS := usbstick.BootFiles()
 	for _, t := range bootstrapTargets {
 		b, err := fs.ReadFile(stickFS, t.embedded)
 		if err != nil {

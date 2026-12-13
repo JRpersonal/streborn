@@ -48,6 +48,15 @@ jobs:
       - name: go test
         run: go test ./... -count=1
 
+      # The speaker agent ships built with GOEXPERIMENT=nojsonv2 (binary size,
+      # see the Cross Compile job), so its packages are also tested that way:
+      # the default run above uses the json/v2-backed encoding/json, which is
+      # not what runs on the speaker.
+      - name: go test (agent as shipped, nojsonv2)
+        env:
+          GOEXPERIMENT: nojsonv2
+        run: go test ./cmd/... ./internal/... -count=1
+
   # The race detector, scoped to the packages where goroutines actually
   # share state (stream proxying, webui zone-verify fan-out, marge
   # emulation, radiobrowser failover). The plain `test` job keeps
@@ -573,6 +582,13 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           GOARM: ${{ matrix.goarm }}
           CGO_ENABLED: "0"
+          # json/v2 experiment OFF for the agent: since Go 1.27 encoding/json is
+          # layered on encoding/json/v2 by default, ~450 KB more on the
+          # stripped armv7l agent, and 27 MB-NAND speakers are down to ~2 MB
+          # free. The agent uses only the v1 API. Keep in sync with the
+          # Makefile (AGENT_GOEXPERIMENT) and release.yml. Revisit if Go drops the
+          # experiment (the build then fails on an unknown GOEXPERIMENT).
+          GOEXPERIMENT: nojsonv2
           VERSION: ${{ steps.vars.outputs.version }}
         run: |
           mkdir -p dist
@@ -582,6 +598,28 @@ jobs:
             ./cmd/agent
           sha256sum "dist/streborn-${{ matrix.suffix }}" \
             > "dist/streborn-${{ matrix.suffix }}.sha256"
+
+      # Size guard for the binary that actually ships to speakers. Models
+      # with 27 MB of NAND are down to ~2 MB free, and v1.17.0 already broke
+      # Spotify on them once because the agent plus the engine no longer
+      # fit. The ceiling is the size measured when the guard was added
+      # (18,677,920 bytes, go1.27.5, 2026-12-13) plus 256 KiB of headroom.
+      # Raising it is a deliberate decision, not a reflex: first check what
+      # grew (`go tool nm -size -sort size` on an unstripped build, or
+      # `go version -m` for new modules), and only then bump AGENT_MAX_BYTES
+      # here in a commit that says why.
+      - name: Agent size guard (armv7l)
+        if: matrix.suffix == 'armv7l'
+        env:
+          AGENT_MAX_BYTES: "18940064"
+        run: |
+          size=$(stat -c %s "dist/streborn-armv7l")
+          echo "streborn-armv7l: ${size} bytes (ceiling ${AGENT_MAX_BYTES}, headroom $((AGENT_MAX_BYTES - size)))"
+          echo "streborn-armv7l: **${size}** bytes, ceiling ${AGENT_MAX_BYTES}, headroom $((AGENT_MAX_BYTES - size))" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${size}" -gt "${AGENT_MAX_BYTES}" ]; then
+            echo "::error::stripped armv7l agent is ${size} bytes, over the ${AGENT_MAX_BYTES} ceiling; speakers with tight NAND may no longer fit it (see the comment on this step)"
+            exit 1
+          fi
 
       - name: Generate model aliases for armv7l
         if: matrix.suffix == 'armv7l'

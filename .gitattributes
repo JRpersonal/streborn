@@ -45,6 +45,7 @@ usb-stick/rc.local text eol=lf
 *.jpg          binary
 *.ico          binary
 *.dmg          binary
+*.gz           binary
 
 # The embedded ARM agent stub and winformat helper are tracked
 # binaries even when they happen to be empty stubs on a clean
@@ -54,3 +55,6 @@ desktop-app/agentbin/streborn-armv7l binary
 desktop-app/agentbin/go-librespot-armv7l binary
 sticksetup/embedded/winformat.exe    binary
 *.html text eol=lf
+
+# Golden files pin exact response bytes; never line-ending transform them.
+internal/marge/testdata/golden/*.xml -text

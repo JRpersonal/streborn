@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MargeAccount>
+  <accountUUID>1234567</accountUUID>
+  <accountEmail>user@example.com</accountEmail>
+  <token>tok&<"en"></token>
+  <status>ACTIVE</status>
+  <created>2026-01-01T00:00:00Z</created>
+</MargeAccount>
