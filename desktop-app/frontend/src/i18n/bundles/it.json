@@ -2063,7 +2063,7 @@
   "ui2.radio.favAdd": "Aggiungi {{name}} ai preferiti",
   "ui2.radio.favRemove": "Rimuovi {{name}} dai preferiti",
   "ui2.radio.reorderName": "Sposta {{name}}",
-  "ui2.radio.reorderHint": "Trascina per riordinare oppure fai clic sulla voce e usa i tasti freccia",
+  "ui2.radio.reorderHint": "Trascina la maniglia per riordinare, oppure fai clic sulla voce e usa ↑ / ↓",
   "ui2.radio.reorderMoved": "{{name}} è ora in posizione {{n}} di {{total}}",
   "ui2.radio.putOnKey": "Salva su un tasto",
   "ui2.radio.putOnKeyLabel": "Salva {{name}} su un tasto di {{speaker}}",
