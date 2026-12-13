@@ -157,13 +157,14 @@ async function run(page) {
   check(big.bottomIn, 'Aa and the language stay at the foot of the sidebar');
 
   // A short window (1000 x 600, the smallest before #2513) and the smallest
-  // (1000 x 480: windowsize.go allows 512 with the title bar, #2513): the
+  // (1000 x 536: windowsize.go allows 568 with the title bar, #2513): the
   // other speakers are the sidebar's one scroll box; the pinned group and the
-  // tabs stay put while it scrolls. At 480 the group of two plus a row and a
-  // half of the others no longer fit, so the speaker section scrolls as a
-  // whole as well (shell2.css .ui2-spk); the box around it and Support STR
-  // (.ui2-side-body) still does not.
-  for (const [h, rows] of [[600, 5], [480, 3]]) {
+  // tabs stay put while it scrolls. At 536, where the fonts leave less room
+  // (Linux CI), the group of two plus a row and a half of the others may no
+  // longer fit, and the speaker section then scrolls as a whole as well
+  // (shell2.css .ui2-spk); the box around it and Support STR
+  // (.ui2-side-body) never does.
+  for (const [h, rows] of [[600, 5], [536, 3]]) {
     await page.setViewportSize({ width: 1000, height: h });
     await page.waitForTimeout(400);
     const small = await sideGeo();

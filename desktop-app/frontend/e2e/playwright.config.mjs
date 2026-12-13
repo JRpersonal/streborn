@@ -64,10 +64,10 @@ export default defineConfig({
   // "desktop-app/" directory and would pull in every spec, phone ones included.
   projects: [
     // The app's default window (main.go) and the smallest one it allows: a
-    // 512 px window (windowsize.go minWindowH, #2513) is a 480 px page under
+    // 568 px window (windowsize.go minWindowH, #2513) is a 536 px page under
     // its title bar.
     { name: 'desktop', use: { viewport: { width: 1240, height: 740 } }, testMatch: /[\\/]desktop-[^\\/]*\.spec\.mjs$/ },
-    { name: 'desktop-min', use: { viewport: { width: 1000, height: 480 } }, testMatch: /[\\/]desktop-(layout|i18n|banners)\.spec\.mjs$/ },
+    { name: 'desktop-min', use: { viewport: { width: 1000, height: 536 } }, testMatch: /[\\/]desktop-(layout|i18n|banners)\.spec\.mjs$/ },
     {
       name: 'phone',
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE.USER_AGENT },

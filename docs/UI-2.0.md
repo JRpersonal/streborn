@@ -430,9 +430,10 @@ releases later.
   speakers; the update card comes back at the next app start. Screenshots
   `screenshots/ui2-sidebar-no-update-all-*.png` (dark and light).
 - **The short window (2026-12-13, discussion #2513).** The window can be
-  made as short as the speaker list, the six keys and the player: 512 px
-  with its title bar (`windowsize.go` minWindowH, it was 600), a 480 px
-  page. The main pane and the sidebar's speaker list scroll on their own
+  made as short as the speaker list, the six keys and the player: 568 px
+  with its title bar (`windowsize.go` minWindowH, it was 600), a 536 px
+  page, enough for both rows of keys also where the tab row wraps to two
+  lines at 1000 px (Linux fonts) and for three stacked notices. The main pane and the sidebar's speaker list scroll on their own
   above the player, which stays at the foot. Between the logo's row and the
   sidebar's foot, the speakers and Support STR sit in one box
   (`.ui2-side-body`) that scrolls only when both do not fit (Extra large

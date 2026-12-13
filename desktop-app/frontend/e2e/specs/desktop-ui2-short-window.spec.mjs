@@ -1,7 +1,9 @@
 // The short window, discussion #2513: the app as a daily remote docked at the
 // top of the screen, shrunk to the speaker list, the six keys and the player.
-// windowsize.go lets the window go down to 512 px including its title bar,
-// which leaves a page of 480 px (SHORT below).
+// windowsize.go lets the window go down to 568 px including its title bar,
+// which leaves a page of 536 px (SHORT below). The tab row takes one line
+// or two at 1000 px depending on the fonts (Windows and macOS one, the Linux
+// CI two); both rows of keys show whole either way.
 //
 // At that height, in the UI 2.0 frame:
 //   - both rows of keys show whole above the player, which keeps its place
@@ -24,7 +26,7 @@ import { disjoint, inside, noHorizontalOverflow } from '../helpers/layout.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
 
 const SHOTS = process.env.E2E_SHOTS || '';
-const SHORT = { width: 1000, height: 480 };
+const SHORT = { width: 1000, height: 536 };
 
 // Fifteen speakers, none grouped or paired (#2513: "15 ungrouped and unpaired
 // SoundTouch devices"): Living room playing, fourteen more in standby.

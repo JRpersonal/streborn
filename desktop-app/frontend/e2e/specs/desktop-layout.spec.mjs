@@ -1,5 +1,5 @@
 // Layout geometry of the desktop app, in the default window (project desktop,
-// 1240 x 740) and the smallest one it allows (desktop-min, 1000 x 480, #2513).
+// 1240 x 740) and the smallest one it allows (desktop-min, 1000 x 536, #2513).
 //
 // Matrix: text size (1 normal, 2 large, 3 extra large) x layout (classic,
 // UI 2.0 preview). For every cell:
@@ -351,7 +351,7 @@ test.describe('wide window, UI 2.0 preview, the Radio keys', () => {
 });
 
 // The app's default window (desktop, 1240 x 740) and its smallest one
-// (desktop-min, 1000 x 480), #1587: the volume stays usable (the slider
+// (desktop-min, 1000 x 536), #1587: the volume stays usable (the slider
 // keeps at least 120px, so 80px of track beyond even a large thumb), its
 // level is never cut and keeps room for "100" so nothing beside it moves,
 // minus and plus sit at the same distance from the slider, and the Radio
