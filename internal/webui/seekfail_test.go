@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/upnp"
 )
 
 // Field diagnostic, ST20, v1.15.0: a jump inside a song from a media server
@@ -258,5 +260,83 @@ func TestATrackDroppedWithoutAJumpStillMovesOn(t *testing.T) {
 	}
 	if !strings.Contains(box.setURIs[0], "DLNA.ORG_OP=01") {
 		t.Fatal("a server that never failed a jump lost the byte-range claim")
+	}
+}
+
+// Field diagnostic, ST20, v1.17.2: the same server, but one concert file played
+// on its own, without a folder. The listener jumped from 0:29 to 8:40, the
+// speaker dropped the file, and the lone file's end watch ended: silence, the
+// title frozen on the display, and Play started the concert over. The lone
+// file now gets the folder's ladder: again where it was, then from its start,
+// and only a drop after that ends the watch.
+func TestALoneFileDroppedOnAJumpIsPlayedAgainWhereItWas(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("real-time watcher test")
+	}
+	sc := &seekScript{length: 4 * time.Minute}
+	s, box := seekWatchServer(t, sc)
+	s.fileResumeTiming.seekDelay = 50 * time.Millisecond
+	s.fileResumeTiming.seekRetry = 50 * time.Millisecond
+	logs := &syncBuf{}
+	s.logger = slog.New(slog.NewTextHandler(logs, nil))
+	box.mu.Lock()
+	box.rel = "0:00:42" // where the file is when the listener jumps
+	box.mu.Unlock()
+	const fileURL = "http://192.0.2.10:55555/content/03.mp3"
+	tr := singleTrack{boxURL: fileURL, title: "Concert", mime: "audio/mpeg",
+		meta: upnp.TrackMeta{Duration: 4 * time.Minute, Seekable: true}, dur: 4 * time.Minute}
+	gen := s.setLastPlay(fileURL, "Concert", "", "audio/mpeg")
+	var dropped atomic.Bool
+	s.nowPlayingTornDownFn = dropped.Load
+	sc.jump(0, 0)
+	s.armSingleTrackEnd(tr, gen)
+
+	time.Sleep(600 * time.Millisecond) // a few polls: the file plays
+	if code, out := postSeek(t, s, `{"positionSec":120}`); code != http.StatusOK {
+		t.Fatalf("seek answered %d %v", code, out)
+	}
+	sc.jump(120*time.Second, 0)
+	s.NoteBoxError("3102", "AUDIO_ERROR_DECODER", "")
+	dropped.Store(true)
+
+	waitForTrackEnd(t, "the watch to end after the ladder", func() bool {
+		return strings.Contains(logs.String(), "single track: the speaker dropped the track while it played, ending the watch")
+	})
+	box.mu.Lock()
+	uris := append([]string(nil), box.setURIs...)
+	seeks := append([]string(nil), box.seekTo...)
+	box.mu.Unlock()
+	if len(uris) != 2 {
+		t.Fatalf("%d hand-overs, want 2 (the file where it was, then from its start): %v", len(uris), uris)
+	}
+	for i, u := range uris {
+		if !strings.Contains(u, "03.mp3") {
+			t.Fatalf("hand-over %d is not the same file: %.200s", i+1, u)
+		}
+		if strings.Contains(u, "DLNA.ORG_OP=01") {
+			t.Fatalf("hand-over %d still claims byte ranges for a server that failed a jump", i+1)
+		}
+	}
+	if strings.Join(seeks, ",") != "0:02:00.000,0:00:42.000" {
+		t.Fatalf("seeks = %v, want the listener's jump and then back to where the file was", seeks)
+	}
+	out := logs.String()
+	for _, want := range []string{
+		"seek: the speaker could not continue this track from the new position, playing it again from where it was",
+		"host=192.0.2.10:55555",
+		`boxError="3102 AUDIO_ERROR_DECODER"`,
+		"seek: the track continues where it was before the jump",
+		"from where it was either, playing it again from the start",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("log lacks %q:\n%s", want, out)
+		}
+	}
+	if !s.seekBlocked.has(fileURL) {
+		t.Fatal("the server is not remembered as one that cannot jump")
+	}
+	if code, res := postSeek(t, s, `{"positionSec":30}`); code != http.StatusConflict {
+		t.Fatalf("a second jump on that server answered %d %v, want it refused", code, res)
 	}
 }

@@ -222,6 +222,11 @@ func (s *Server) watchOneSingleTrackPlay(tr singleTrack, gen uint64) (bool, uint
 		// applied, and when it happened (seek.go).
 		seekSeen uint64
 		seekAt   time.Time
+		// seekDropped: the jump a dropped source is blamed on (seekfail.go),
+		// zero when none. seekReplayed: this play was already handed over
+		// again for it, so a second drop is not.
+		seekDropped  seekDrop
+		seekReplayed bool
 	)
 	for {
 		select {
@@ -260,6 +265,7 @@ func (s *Server) watchOneSingleTrackPlay(tr singleTrack, gen uint64) (bool, uint
 			seekSeen = sk.seq
 			if !sk.queue && sk.fileGen == gen {
 				seekAt = sk.at
+				seekDropped, seekReplayed = seekDrop{at: sk.at, from: sk.from, to: sk.pos, repair: sk.repair}, false
 				start = sk.at.Add(-sk.pos)
 				lastPos, lastPosAt, ranAhead = sk.pos, sk.at, false
 				pausedSince, resumeUnmoved = time.Time{}, false
@@ -311,12 +317,41 @@ func (s *Server) watchOneSingleTrackPlay(tr singleTrack, gen uint64) (bool, uint
 				continue
 			}
 		}
+		if tornDown && !seekReplayed && seekDropApplies(seekDropped, time.Now()) {
+			// Dropped right after the listener's jump: the media server could
+			// not follow it, the file is not dead (seekfail.go).
+			seekReplayed = true
+			next, at, ok := s.replayFileAfterFailedSeek(tr, gen, seekDropped)
+			if ok {
+				tr.meta.Seekable = s.announceSeekable(tr.boxURL)
+				gen = next
+				s.noteActiveFile(tr, gen)
+				now := time.Now()
+				seekAt, start = now, now.Add(-at)
+				lastPos, lastPosAt, ranAhead, resumeUnmoved = at, now, false, false
+				pausedSince = time.Time{}
+				resume.jumped()
+				// A drop after the repair's own jump plays the file from its
+				// start; a drop after that ends the watch.
+				seekDropped, seekReplayed = seekDrop{}, false
+				if at > 0 {
+					seekDropped = seekDrop{at: now, to: at, repair: true}
+				}
+				continue
+			}
+			s.logger.Info("single track: the file dropped after a jump was not handed over again", "title", title)
+		}
 		if tornDown {
 			// The box dropped the source instead of playing. Same shape as the
 			// queue case: nothing was heard, and waiting out the rest of the
 			// track's nominal length would just be silence with a ticking
 			// progress bar. There is no next track here, so end the watch.
-			s.logger.Info("single track: the speaker dropped the track without playing it, ending the watch")
+			if sawPlay {
+				s.logger.Info("single track: the speaker dropped the track while it played, ending the watch",
+					"title", title, "posSec", int(lastPos.Seconds()))
+			} else {
+				s.logger.Info("single track: the speaker dropped the track without playing it, ending the watch")
+			}
 			s.demoteCustomFile(tr.boxURL, "the speaker dropped the source", time.Since(start))
 			s.noteSingleTrackRefused(title, firstStart)
 			return false, gen
