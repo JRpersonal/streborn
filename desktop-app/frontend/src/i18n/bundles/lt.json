@@ -364,6 +364,8 @@
   "speaker.updateBadgeTitle": "Galimas šio garsiakalbio atnaujinimas",
   "speakerUpdate.title": "Tavo kolonėlėms vis dar reikia atnaujinimo",
   "speakerUpdate.text": "Programėlės versija {{version}}. Kolonėlė turi savo programinę įrangą, kuri turi atitikti. Atnaujinimas paprastai trunka nuo keturių iki šešių minučių vienam įrenginiui ir bent kartą iš naujo paleidžia kolonėlę.",
+  "speakerUpdate.textMany": "Programėlės versija {{version}}. Kolonėlės turi savo programinę įrangą, kuri turi atitikti. Atnaujinimas paprastai trunka nuo keturių iki šešių minučių vienam įrenginiui ir bent kartą iš naujo paleidžia kiekvieną kolonėlę.",
+  "speakerUpdate.titleOne": "Tavo kolonėlei vis dar reikia atnaujinimo",
   "speakerUpdate.btnOne": "Atnaujinti dabar",
   "speakerUpdate.btnAll": "Atnaujinti visas {{n}} dabar",
   "speakerUpdate.later": "Vėliau",

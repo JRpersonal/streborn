@@ -390,6 +390,8 @@
   "speaker.updateBadgeTitle": "Update available for this speaker",
   "speakerUpdate.title": "Your speakers still need an update",
   "speakerUpdate.text": "The app is on version {{version}}. Your speaker runs its own software that needs to match. The update usually takes four to six minutes per device and restarts the speaker at least once.",
+  "speakerUpdate.textMany": "The app is on version {{version}}. Your speakers run their own software that needs to match. The update usually takes four to six minutes per device and restarts each speaker at least once.",
+  "speakerUpdate.titleOne": "Your speaker still needs an update",
   "speakerUpdate.btnOne": "Update now",
   "speakerUpdate.btnAll": "Update all {{n}} now",
   "speakerUpdate.later": "Later",

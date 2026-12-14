@@ -364,6 +364,8 @@
   "speaker.updateBadgeTitle": "このスピーカーのアップデートがあります",
   "speakerUpdate.title": "スピーカーの更新がまだ必要です",
   "speakerUpdate.text": "アプリはバージョン {{version}} です。スピーカーには合わせる必要のある独自のソフトウェアがあります。更新は通常 1 台あたり 4～6 分かかり、スピーカーは少なくとも 1 回再起動します。",
+  "speakerUpdate.textMany": "アプリはバージョン {{version}} です。各スピーカーには合わせる必要のある独自のソフトウェアがあります。更新は通常 1 台あたり 4～6 分かかり、各スピーカーは少なくとも 1 回再起動します。",
+  "speakerUpdate.titleOne": "スピーカーの更新がまだ必要です",
   "speakerUpdate.btnOne": "今すぐ更新",
   "speakerUpdate.btnAll": "{{n}} 台すべてを今すぐ更新",
   "speakerUpdate.later": "あとで",

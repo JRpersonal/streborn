@@ -364,6 +364,8 @@
   "speaker.updateBadgeTitle": "Pieejams šī skaļruņa atjauninājums",
   "speakerUpdate.title": "Taviem skaļruņiem joprojām nepieciešams atjauninājums",
   "speakerUpdate.text": "Lietotnes versija ir {{version}}. Skaļrunim ir sava programmatūra, kurai jāatbilst. Atjaunināšana parasti ilgst četras līdz sešas minūtes vienai ierīcei un vismaz vienreiz restartē skaļruni.",
+  "speakerUpdate.textMany": "Lietotnes versija ir {{version}}. Skaļruņiem ir sava programmatūra, kurai jāatbilst. Atjaunināšana parasti ilgst četras līdz sešas minūtes vienai ierīcei un vismaz vienreiz restartē katru skaļruni.",
+  "speakerUpdate.titleOne": "Tavam skaļrunim joprojām nepieciešams atjauninājums",
   "speakerUpdate.btnOne": "Atjaunināt tagad",
   "speakerUpdate.btnAll": "Atjaunināt visus {{n}} tagad",
   "speakerUpdate.later": "Vēlāk",

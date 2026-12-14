@@ -390,6 +390,8 @@
   "speaker.updateBadgeTitle": "Update für diesen Lautsprecher verfügbar",
   "speakerUpdate.title": "Deine Lautsprecher brauchen noch ein Update",
   "speakerUpdate.text": "Die App ist auf Version {{version}}. Dein Lautsprecher hat eine eigene Software, die dazu passen muss. Das Update dauert meist vier bis sechs Minuten pro Gerät und startet den Lautsprecher mindestens einmal neu.",
+  "speakerUpdate.textMany": "Die App ist auf Version {{version}}. Deine Lautsprecher haben eine eigene Software, die dazu passen muss. Das Update dauert meist vier bis sechs Minuten pro Gerät und startet jeden Lautsprecher mindestens einmal neu.",
+  "speakerUpdate.titleOne": "Dein Lautsprecher braucht noch ein Update",
   "speakerUpdate.btnOne": "Jetzt aktualisieren",
   "speakerUpdate.btnAll": "Alle {{n}} jetzt aktualisieren",
   "speakerUpdate.later": "Später",

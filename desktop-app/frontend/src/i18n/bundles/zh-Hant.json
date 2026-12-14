@@ -390,6 +390,8 @@
   "speaker.updateBadgeTitle": "這台喇叭有可用的更新",
   "speakerUpdate.title": "你的喇叭還需要更新",
   "speakerUpdate.text": "應用程式版本為 {{version}}。喇叭有自己的軟體，必須與之相符。更新通常每台需要四到六分鐘，並至少重新啟動喇叭一次。",
+  "speakerUpdate.textMany": "應用程式版本為 {{version}}。每台喇叭都有自己的軟體，必須與之相符。更新通常每台需要四到六分鐘，並至少重新啟動每台喇叭一次。",
+  "speakerUpdate.titleOne": "你的喇叭還需要更新",
   "speakerUpdate.btnOne": "立即更新",
   "speakerUpdate.btnAll": "立即更新全部 {{n}} 台",
   "speakerUpdate.later": "稍後",

@@ -364,6 +364,8 @@
   "speaker.updateBadgeTitle": "Dostępna aktualizacja dla tego głośnika",
   "speakerUpdate.title": "Twoje głośniki wciąż wymagają aktualizacji",
   "speakerUpdate.text": "Aplikacja jest w wersji {{version}}. Głośnik ma własne oprogramowanie, które musi do niej pasować. Aktualizacja trwa zwykle od czterech do sześciu minut na urządzenie i przynajmniej raz uruchamia głośnik ponownie.",
+  "speakerUpdate.textMany": "Aplikacja jest w wersji {{version}}. Głośniki mają własne oprogramowanie, które musi do niej pasować. Aktualizacja trwa zwykle od czterech do sześciu minut na urządzenie i przynajmniej raz uruchamia ponownie każdy głośnik.",
+  "speakerUpdate.titleOne": "Twój głośnik wciąż wymaga aktualizacji",
   "speakerUpdate.btnOne": "Zaktualizuj teraz",
   "speakerUpdate.btnAll": "Zaktualizuj wszystkie {{n}} teraz",
   "speakerUpdate.later": "Później",

@@ -364,6 +364,8 @@
   "speaker.updateBadgeTitle": "Bu hoparlör için güncelleme mevcut",
   "speakerUpdate.title": "Hoparlörlerinin hâlâ güncellemeye ihtiyacı var",
   "speakerUpdate.text": "Uygulama {{version}} sürümünde. Hoparlörünüzün buna uyması gereken kendi yazılımı vardır. Güncelleme genellikle cihaz başına dört ila altı dakika sürer ve hoparlörü en az bir kez yeniden başlatır.",
+  "speakerUpdate.textMany": "Uygulama {{version}} sürümünde. Hoparlörlerinizin buna uyması gereken kendi yazılımı vardır. Güncelleme genellikle cihaz başına dört ila altı dakika sürer ve her hoparlörü en az bir kez yeniden başlatır.",
+  "speakerUpdate.titleOne": "Hoparlörünün hâlâ güncellemeye ihtiyacı var",
   "speakerUpdate.btnOne": "Şimdi güncelle",
   "speakerUpdate.btnAll": "{{n}} cihazın hepsini şimdi güncelle",
   "speakerUpdate.later": "Daha sonra",
