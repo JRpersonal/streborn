@@ -119,7 +119,8 @@ it logs the result into the speaker's syslog, a RAM-only ring buffer
 (`syslogd -C512`, nothing reaches NAND). The agent raises the two key
 facilities over the TAP port (`loglevel IrDevice on 4`,
 `loglevel ConsoleButtons on 4`, forgotten at reboot and re-sent on every
-agent start) and follows the ring with one `logread -f` child. Every press
+agent start, and again whenever a new `BoseApp[pid]` shows up in the ring
+because the Bose software restarted under the running agent) and follows the ring with one `logread -f` child. Every press
 and release then arrives as
 
 ```

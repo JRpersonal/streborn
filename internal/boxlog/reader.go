@@ -47,8 +47,9 @@ var traceCommands = []string{
 // "Command not found" (seen live on the Portable at boot+60 s, 2026-09-06), so
 // the first attempt usually fails. The delays add up to about ten minutes, then
 // the reader stops trying: the analytics line and the gabbo fallback still
-// work without the DEBUG trace, and a later press re-asserts once via
-// NeedsReassert. Bounded on purpose, no standing timer.
+// work without the DEBUG trace. A new BoseApp instance seen later (a restart
+// of the Bose software under the running agent) runs the same round again
+// (traceraise.go). Bounded on purpose, no standing timer.
 var traceRetryDelays = []time.Duration{
 	10 * time.Second, 20 * time.Second, 40 * time.Second, 60 * time.Second,
 	120 * time.Second, 120 * time.Second, 240 * time.Second,
@@ -91,6 +92,18 @@ type Reader struct {
 	// presetTraced: the trace has read a person pressing a preset key since
 	// the agent started, so on this speaker it reports preset presses.
 	presetTraced bool
+
+	// runCtx is Run's context, for the re-raise a BoseApp restart asks for
+	// from the line handler (traceraise.go).
+	runCtx context.Context
+	// boseAppPID is the process id of the BoseApp instance whose lines
+	// arrive; boseAppRestarts counts the new instances seen since the agent
+	// started. raising/raiseAgain keep the trace raise to one round at a time
+	// (raiseTrace).
+	boseAppPID      string
+	boseAppRestarts int
+	raising         bool
+	raiseAgain      bool
 
 	// forensics keeps the classified firmware events and the redacted tail
 	// for the diagnostic bundle (see forensics.go). Own lock.
@@ -152,9 +165,12 @@ func (r *Reader) Run(ctx context.Context) {
 		r.logger.Info("box log: logread not present on this host, key trace disabled")
 		return
 	}
+	r.mu.Lock()
+	r.runCtx = ctx
+	r.mu.Unlock()
 	backoff := time.Second
 	for {
-		go r.enableTraceWithRetry(ctx)
+		r.raiseTrace(ctx)
 		start := time.Now()
 		err := r.follow(ctx)
 		if ctx.Err() != nil {
@@ -272,6 +288,7 @@ func (r *Reader) handleLine(line string, now time.Time) {
 	r.linesSeen++
 	r.mu.Unlock()
 	r.noteDisplayLine(line)
+	r.noteBoseAppPID(line)
 	r.noteSysCtlrLine(line, now)
 	if fev, logIt, ok := r.forensics.observe(line, now); ok {
 		if logIt {
@@ -518,5 +535,9 @@ func (r *Reader) Snapshot() map[string]any {
 		"eventsSeen":   r.eventsSeen,
 		"restarts":     r.restarts,
 		"recentKeys":   events,
+		// A BoseApp restart under the running agent drops the trace level;
+		// these say whether one happened and the trace was raised again.
+		"boseAppPid":      r.boseAppPID,
+		"boseAppRestarts": r.boseAppRestarts,
 	}
 }
