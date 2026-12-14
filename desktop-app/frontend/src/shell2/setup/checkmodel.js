@@ -14,6 +14,7 @@
 // 15 the install over the network refuses to start, so the step offers no
 // "continue without updating" there.
 
+import { labelOf } from '../../boxes.js';
 import { t } from '../../i18n/index.js';
 import { escapeHtml } from '../../utils.js';
 import { LATEST_BOSE_FIRMWARE } from '../../firmware.js';
@@ -92,10 +93,11 @@ export function firmwareConfirmed(fw) {
   return !!(fw && fw.reachable) && versionReached(shortOf(fw), LATEST_BOSE_FIRMWARE);
 }
 
-// speakerLabel is the name every line of the step uses for the speaker.
+// speakerLabel is the name every line of the step uses for the speaker: the
+// one the rest of the app shows (boxes.js labelOf), friendly name first, not
+// the agent name "str-<ip>" (#2534).
 export function speakerLabel(box) {
-  const b = box || {};
-  return String(b.name || b.friendlyName || b.host || '').trim();
+  return String(labelOf(box)).trim();
 }
 
 // hardwareKey names the chassis where the speaker says which one it is

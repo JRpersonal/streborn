@@ -6,6 +6,7 @@
 // 2.0, docs/UI-2.0.md). Fed by the status poll the Music view runs anyway; it
 // asks the speaker nothing of its own.
 
+import { labelOf } from '../../boxes.js';
 import { t } from '../../i18n/index.js';
 import {
   dismissKeyNote,
@@ -40,12 +41,15 @@ function saveSeen(seen) {
 
 // keyNoteSpeaker is the speaker's name in the Spotify app, for the words of
 // a refusal note (#2464): what the engine advertises when the app has read
-// it, else the speaker's own name.
+// it, else the speaker's own name (boxes.js labelOf, friendly name first).
+// It read the agent name first, which is "str-<ip>" on most speakers, so the
+// note said "str-192.0.2.239 (STR)" where the Spotify app listed
+// "Bose (Grace left) (STR)" (discussion #2534).
 export function keyNoteSpeaker(box, st = state) {
   if (!box) return '';
   const r = st.spotifyRefusal;
   if (r && r.host === box.host && r.speaker) return r.speaker;
-  return String(box.name || box.friendlyName || '').trim();
+  return String(labelOf(box)).trim();
 }
 
 // noteKeyOutcomes takes one /api/status body of the speaker in view and

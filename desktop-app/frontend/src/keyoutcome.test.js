@@ -122,6 +122,16 @@ describe('keyNoteSpeaker (#2464)', () => {
     expect(keyNoteSpeaker(box, { spotifyRefusal: null })).toBe('Grace right');
     expect(keyNoteSpeaker(null, {})).toBe('');
   });
+
+  it('is the speaker\'s friendly name, not the agent name "str-<ip>" (#2534)', async () => {
+    const { keyNoteSpeaker } = await import('./views/music/keynote.js');
+    const box = { host: '192.0.2.239', name: 'str-192.0.2.239', friendlyName: 'Bose (Grace left)' };
+    expect(keyNoteSpeaker(box, { spotifyRefusal: null })).toBe('Bose (Grace left)');
+    expect(keyNoteText({ slot: 1, code: 'spotify-refused', id: '1' }, t, { speaker: keyNoteSpeaker(box, {}) }).text)
+      .toBe("Spotify won't stream this account on “Bose (Grace left) (STR)”. If the Spotify app also lists “Bose (Grace left)” without (STR), that one still plays it.");
+    // No friendly name known yet: the agent name is still better than nothing.
+    expect(keyNoteSpeaker({ host: '192.0.2.239', name: 'str-192.0.2.239' }, {})).toBe('str-192.0.2.239');
+  });
 });
 
 describe('keyNoteForPress (#2464)', () => {
