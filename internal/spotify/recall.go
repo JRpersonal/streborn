@@ -1202,6 +1202,10 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 	m.mu.Lock()
 	m.recallTrackArmed = true
 	m.mu.Unlock()
+	// The account choice, kept for the one replay with another account when
+	// Spotify refuses the key's own account on this very press
+	// (keyrefusedreplay.go).
+	var choice keyAccountChoice
 	if account != "" {
 		// The key's own account, unless that account is known not to stream on
 		// (STR) and another one is known to (keyaccount.go). The same choice
@@ -1210,7 +1214,7 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 		if active == "" {
 			active = m.activeAccount()
 		}
-		choice := m.chooseKeyAccount(account, uri, active)
+		choice = m.chooseKeyAccount(account, uri, active)
 		m.noteKeyAccountChoice(choice)
 		// The account it would play with is listening on another device:
 		// another free household account plays the key instead, where the
@@ -1243,7 +1247,12 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 		m.clearSkipCut()
 		return err
 	}
-	return m.Play(ctx, uri, opts)
+	run := m.engineRunNow()
+	err := m.Play(ctx, uri, opts)
+	if replayed, rerr := m.replayKeyAfterOwnAccountRefused(ctx, uri, account, choice, run, opts, err); replayed {
+		return rerr
+	}
+	return err
 }
 
 // ensureSessionWith is ensureSession fed with an already-probed username, so

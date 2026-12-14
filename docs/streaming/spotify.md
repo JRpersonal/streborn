@@ -1544,6 +1544,19 @@ key's URI for the Liked Songs case) answers "not required" for a key that
 falls back, also for a key of the free account logged in now, with the case
 `key-account-cannot-play-uses-another` and the account it plays as in `why`.
 
+The press that first MEETS the refusal (nothing was recorded against the
+key's account yet: its first refused press ever, or the first one after a
+`refusalreset.go` wipe) used to stay silent, and only the next press fell
+back (discussion #2534). Now `PlayAccount` replays it once
+(`keyrefusedreplay.go`): when the play of the key's own account comes back
+as a refused audio key and the engine run that refused it was logged in as
+that account (`accountOfRun`), the refusal is recorded at once and the
+account is chosen again; if that now gives `fallback-to-stored-account`, the
+same press switches to that account and plays the key. Never a second play
+under the refused account, and only once per press: the replay's result is
+final. Log line: "Spotify refused the key's own account on this press;
+playing the key once more with a stored account that can".
+
 Each recall that passes over a key's account writes one INFO line
 (`case`, `keyAccount`, `playsAs`, `loggedIn` masked, `reason` refused/free/
 open). The `spotify_auth` debug section carries the last such choice
