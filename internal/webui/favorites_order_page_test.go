@@ -106,12 +106,26 @@ func TestPhoneRemoteFavouritesKeys(t *testing.T) {
 	}
 }
 
-// Discussion #2478 on the phone: a favourite's name stays on one line with an
-// ellipsis, so every row is as tall as its buttons, and the button keeps the
-// whole name for a screen reader and in its title.
+// Discussion #2478 on the phone: where a pointer can hover a favourite's name
+// stays on one line with an ellipsis, so every row is as tall as its buttons,
+// and the button keeps the whole name for a screen reader and in its title.
+// A phone or a tablet cannot hover, so the title tooltip could never show the
+// cut name there: on a touch screen the name wraps instead.
 func TestPhoneRemoteFavouriteNamesStayOnOneLine(t *testing.T) {
-	if !strings.Contains(indexHTML, ".row.fav-row .fav-name { display:block; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }") {
-		t.Error("a favourite's name may wrap")
+	if !strings.Contains(indexHTML, "@media (hover:hover) { .row.fav-row .fav-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; } }") {
+		t.Error("a favourite's name may wrap where a pointer can hover")
+	}
+	base := ".row.fav-row .fav-name { display:block; min-width:0; max-width:100%; overflow-wrap:break-word; }"
+	if !strings.Contains(indexHTML, base) {
+		t.Error("a favourite's name does not wrap on a touch screen")
+	}
+	// The one-line cut lives only inside the hover query: no rule outside it
+	// cuts the name, or a phone would never show it whole.
+	outside := strings.ReplaceAll(indexHTML, "@media (hover:hover) { .row.fav-row .fav-name {", "")
+	for _, m := range regexp.MustCompile(`\.fav-name \{[^}]*\}`).FindAllString(outside, -1) {
+		if strings.Contains(m, "nowrap") || strings.Contains(m, "ellipsis") {
+			t.Errorf("a rule outside the hover query cuts the name: %s", m)
+		}
 	}
 	row := pageSection(t, "function renderFavRow(", "// paintFavRows draws")
 	for _, want := range []string{"nm.textContent = st.name || '?';", "b.title = st.name || '';"} {

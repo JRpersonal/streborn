@@ -8,6 +8,7 @@ import { test, expect } from '../fixtures.mjs';
 import { PHONE } from '../../testkit/demo-data.mjs';
 
 const NAME = PHONE.SETTINGS.info.name; // 'Living Room'
+const shot = (page, name) => (process.env.E2E_SHOTS ? page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}`, clip: { x: 0, y: 0, width: 390, height: 120 } }) : null);
 
 async function bootDone(page) {
   await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
@@ -34,13 +35,23 @@ const before = (page, a, b) => page.evaluate(([x, y]) => {
 }, [a, b]);
 
 test.describe('UI 2.0 preview', () => {
-  test('the speaker card names the speaker with one status line; no logo, power and Aa stay', async ({ phone }) => {
+  // Discussion #1587: the logo shows on a phone too, a little smaller, at the
+  // start of the card's row; the "ST Reborn" wordmark stays away.
+  test('the speaker card names the speaker with one status line; the logo, power and Aa stay', async ({ phone }) => {
     const { page } = phone;
     await preview(page);
     await expect(page.locator('header #devName')).toHaveText(NAME);
     await expect(page.locator('#u2Status')).toHaveText('Playing');
-    await expect(page.locator('header img')).toBeHidden();
+    await expect(page.locator('header img')).toBeVisible();
     await expect(page.locator('header .brand')).toBeHidden();
+    const logo = await page.locator('header img').boundingBox();
+    const card = await page.locator('#dev').boundingBox();
+    expect(Math.round(logo.width)).toBe(26);
+    expect(Math.round(logo.height)).toBe(26);
+    expect(logo.x + logo.width).toBeLessThanOrEqual(card.x);
+    // The card keeps the room for the name.
+    expect(card.width).toBeGreaterThan(180);
+    await shot(page, 'phone-ui2-header-logo.png');
     await expect(page.locator('#powerBtn')).toBeVisible();
     await expect(page.locator('#a11yTrigger')).toBeVisible();
     await expect(page.locator('#dev')).toHaveAttribute('aria-expanded', 'false');

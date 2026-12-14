@@ -31,15 +31,23 @@ export function stationKey(s) {
 }
 
 // genreLine is the short genre text of a row: the first two translated tags.
-// A pasted stream address has none and says what it is instead.
-export function genreLine(s) {
+// A pasted stream address has none and says what it is instead. withKind is
+// set on the Favorites tab, where radio stations, library items and Pandora
+// stations stand side by side: there a radio station names its kind too,
+// "Radio" before its genres, the way a library item says "Library" and a
+// Pandora station "Pandora" (discussion #2478: a station without genres
+// had an empty second line, the only entry that did not say what it was).
+export function genreLine(s, { withKind = false } = {}) {
   if (!s) return '';
   if (s.synthetic) return t('search.playUrlCard');
   if (isPandoraFav(s)) return 'Pandora';
   // A music-library favourite says where it comes from, in the words of its
   // Recently-played card (discussion #2332).
   if (isLibraryFav(s)) return t('recent.srcLibrary');
-  return translateTags(s.tags || '').slice(0, 2).join(', ');
+  const genres = translateTags(s.tags || '').slice(0, 2).join(', ');
+  if (!withKind) return genres;
+  const kind = t('recent.srcRadio');
+  return genres ? `${kind} · ${genres}` : kind;
 }
 
 // stationBroken reports whether the directory's last check could not reach
@@ -128,7 +136,7 @@ export function stationRowHTML(s, i, ctx = {}) {
   const speaker = ctx.speaker || '';
   const did = `ui2StDetails${i}`;
   const nid = `ui2StName${i}`;
-  const genre = genreLine(s);
+  const genre = genreLine(s, { withKind: !!ctx.move });
   const broken = stationBroken(s)
     ? `<span class="ui2-st-broken">${escapeHtml(t('ui2.radio.checkBad'))}</span>`
     : '';

@@ -645,10 +645,18 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
    #1519, which made the Find tab look busy). The name stays on ONE line and
    gives way to an ellipsis (discussion #2478), so every row is as tall as its
    buttons: a name wrapped onto two lines made its row taller than the others.
-   The button's text and title keep the whole name. */
+   The button's text and title keep the whole name.
+   Only where a pointer can hover, though: the title is a hover tooltip, and a
+   phone or a tablet (hover:none) has no way to show it, so there a cut name
+   could not be read in full at all (discussion #2478, an iPhone). On a touch
+   screen the name wraps onto as many lines as it needs instead; the handle
+   and the star stay centred beside it. A laptop with a touch screen and a
+   trackpad matches hover:hover by its primary pointer and keeps the one
+   line. */
 .row.fav-row { display:flex; align-items:center; gap:8px; position:relative; }
 .row.fav-row > .fav-play { flex:1 1 auto; min-width:0; }
-.row.fav-row .fav-name { display:block; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.row.fav-row .fav-name { display:block; min-width:0; max-width:100%; overflow-wrap:break-word; }
+@media (hover:hover) { .row.fav-row .fav-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; } }
 /* The name reads as a list entry, from the left like the desktop app's. */
 .row.fav-row > .fav-play { justify-content:flex-start; text-align:left; padding:10px 12px; }
 /* Rows 8px apart, so each one stands on its own and none touches the next. */
@@ -750,7 +758,14 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
    Listen, Find, Speakers and More (Help and info).
    --------------------------------------------------------------------------- */
 html:not(.ui2) .ui2-only { display:none !important; }
-html.ui2 header img, html.ui2 header .brand { display:none !important; }
+html.ui2 header .brand { display:none !important; }
+/* The STR logo stays at the start of the speaker card's row (discussion
+   #1587): the preview hid it, so on an iPhone, whose Safari shows no tab
+   icon either, the page carried no STR mark at all, while a MacBook's Safari
+   still had the icon on its tab. It never shrinks under the card, and on a
+   phone-width screen it is a little smaller so the card keeps its room. */
+html.ui2 header img { flex:none; }
+@media (max-width:440px) { html.ui2 header img { width:26px; height:26px; border-radius:6px; } }
 /* In the mobile app (html.inapp, set in <head>): no home-screen tip and no
    logo tile, in either layout. Nor the donate card: the App Store (3.1.1) and
    Google Play (Payments policy) forbid tip and donation link-outs in a store
@@ -7229,11 +7244,12 @@ function favKey(st) {
 // speakers, and the desktop app drops the star too. Inline, never a browser
 // dialog, like Recently played.
 //
-// The name stays on one line and gives way to an ellipsis (discussion #2478):
-// a long name wrapped onto two lines and made its row taller than the others,
-// which broke the list's rhythm. The button's text is the whole name, so a
-// screen reader reads it in full, and its title shows it on hover; a tap
-// plays the station and Now Playing then shows the name in full.
+// Where a pointer can hover the name stays on one line and gives way to an
+// ellipsis (discussion #2478): a long name wrapped onto two lines and made its
+// row taller than the others, which broke the list's rhythm. The button's text
+// is the whole name, so a screen reader reads it in full, and its title shows
+// it on hover. A phone or a tablet cannot hover, so there the name wraps and
+// is read in full in the row (the .fav-name rule).
 function renderFavRow(row, st, i, confirming, err) {
   row.innerHTML = '';
   row.style.transform = '';
