@@ -82,6 +82,24 @@ describe('station rows', () => {
     expect(genreLine({ name: 'x' })).toBe('');
   });
 
+  // Discussion #2478: on the Favorites tab a radio station says "Radio", as a
+  // library item says "Library" and a Pandora station "Pandora"; one without
+  // genres had an empty second line.
+  it('names a radio favourite\'s kind on the Favorites tab', () => {
+    expect(genreLine(ROCK, { withKind: true })).toBe('Radio · Rock, Alternative');
+    expect(genreLine({ name: 'x', url: 'http://example.com/x' }, { withKind: true })).toBe('Radio');
+    expect(genreLine({ source: 'upnp', stationuuid: 'upnp:folder:1', name: 'x' }, { withKind: true })).toBe('Library');
+    expect(genreLine({ source: 'pandora', location: '123', name: 'x' }, { withKind: true })).toBe('Pandora');
+    const bare = { name: '- TOP 100 - DJ Charts -', url: 'http://example.com/top', stationuuid: 'top' };
+    expect(stationRowHTML(bare, 0, { speaker: 'X', fav: true, move: true })).toContain('<span class="ui2-st-genre">Radio</span>');
+    // Search results and the top list are all radio: no kind there.
+    expect(stationRowHTML(bare, 0, { speaker: 'X', fav: true })).not.toContain('ui2-st-genre');
+    expect(stationRowHTML(ROCK, 0, { speaker: 'X' })).toContain('<span class="ui2-st-genre">Rock, Alternative</span>');
+    setLocale('de');
+    expect(genreLine(bare, { withKind: true })).toBe('Radio');
+    setLocale('en');
+  });
+
   it('says in the row when the directory could not reach a station, in words', () => {
     const bad = { ...ROCK, lastcheckok: 0 };
     expect(stationBroken(bad)).toBe(true);
