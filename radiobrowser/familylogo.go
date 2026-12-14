@@ -215,7 +215,7 @@ func borrowFamilyLogos(stations, pool []Station) []Station {
 			// or tunein for NDR, Sveriges Radio's image CDN) only for the very
 			// same name in the same country: "Radio 1" is a different station
 			// in every country that has one.
-			if !sameSite && !(exact && country != "" && d.country == country) {
+			if !sameSite && (!exact || country == "" || d.country != country) {
 				continue
 			}
 			// The closer name first; at the same name, the broadcaster's own
