@@ -253,6 +253,7 @@ import {
   iconServicesFor,
   stationLogoCandidates,
   bestLogoForStation,
+  isOffSquareLogo,
 } from './logos.js';
 
 // First view extracted out of this monolith into its own module (#135). The view
