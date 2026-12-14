@@ -40,6 +40,7 @@ import {
   orionStationPayload,
   presetAddress,
   presetBitrateLine,
+  presetNameTitle,
   presetOwnArt,
   queueKeyOwningLight,
   queueSlotActive,
@@ -347,13 +348,15 @@ export function renderPresets() {
           setPresetIfUnchanged(state.currentBox, p, { bitrate: state.nowBitrate });
         }
       }
-      // No bitrate line on a native Pandora / iHeartRadio key, nor on a media-server
-      // key that has no rate (presetBitrateLine, #1065).
+      // No bitrate line on a native Pandora / iHeartRadio key, nor on any key
+      // whose rate is not known (presetBitrateLine, #1065, #1587).
       const bitrateLine = isNativeServicePreset(p) ? '' : presetBitrateLine(p, tileBitrate);
       // The station address rides on the bitrate line as a hover title (#2103),
-      // so the tile itself shows nothing new.
+      // so the tile itself shows nothing new. A key with no bitrate line carries
+      // it on its name's hover title instead (presetNameTitle).
       const address = isNativeServicePreset(p) ? '' : presetAddress(p, decodeProxyUrl);
       const addressAttr = address ? ` title="${escapeAttr(address)}"` : '';
+      const nameTitle = presetNameTitle(p.name || label, bitrateLine, address);
       // A key shows what is SAVED on it: a short, static name, plus the markers
       // that say it is the one playing (the green .playing tile and the
       // Playing/Buffering/Paused line from presetStateLabel). It deliberately
@@ -374,7 +377,7 @@ export function renderPresets() {
         <div class="preset-body">
           ${logo}
           <div class="preset-text">
-            <div class="name clamp-2" title="${escapeAttr(p.name || label)}">${escapeHtml(p.name || label)}</div>
+            <div class="name clamp-2" title="${escapeAttr(nameTitle)}">${escapeHtml(p.name || label)}</div>
             ${p.type === 'spotify' && spotifyAccountName(p.account, state.spotifyAccountNames) ? `<div class="preset-account">${escapeHtml(spotifyAccountName(p.account, state.spotifyAccountNames))}</div>` : ''}
             ${tileBadge ? `<div class="preset-source" title="${escapeAttr(tileBadge)}">${escapeHtml(t('preset.sourceBadge', { source: tileBadge }))}</div>` : ''}
             ${bitrateLine ? `<div class="preset-bitrate"${addressAttr}>${bitrateLine}</div>` : ''}

@@ -386,20 +386,27 @@ export function presetAddress(p, decode) {
   return /^https?:\/\//i.test(real || '') ? real : '';
 }
 
-// presetBitrateLine is the bitrate line of a preset key: "<n> kbit/s", the
-// "- kbit/s" placeholder of a radio key with no rate yet, or '' for no line at
-// all. A key that plays from a media server (a single library track, a saved
-// folder, the speaker's queue) carries no measured rate: since v1.0.6 such a
-// track goes straight from the server to the speaker, nothing is measured, and
-// the placeholder read as a broken key (#1065). A rate that IS stored on such a
-// key (saved before that change) is still shown. A Spotify key has no stored
-// rate either (only radio saves record one), so a playlist or album key read
-// "- kbit/s" under its cover like a station whose rate is still unknown
-// (discussion #1077).
+// presetBitrateLine is the bitrate line of a preset key: "<n> kbit/s", or ''
+// for no line at all. Only a known rate gets a line. A radio key whose rate is
+// not known (radio-browser lists none for the station, and it has not played
+// long enough on this speaker to be measured) used to show a "- kbit/s"
+// placeholder, which read as a unit with its number missing (discussion
+// #1587). A key that plays from a media server (a single library track, a
+// saved folder, the speaker's queue) carries no measured rate either: since
+// v1.0.6 such a track goes straight from the server to the speaker (#1065),
+// and a Spotify key has no stored rate (discussion #1077). A rate that IS
+// stored on any key is shown. p stays in the signature for the callers.
 export function presetBitrateLine(p, tileBitrate) {
-  if (tileBitrate > 0) return `${tileBitrate} kbit/s`;
-  if (p && (p.type === 'spotify' || p.source || p.type === 'queue' || (p.items && p.items.length))) return '';
-  return '- kbit/s';
+  const n = Number(tileBitrate);
+  return Number.isFinite(n) && n > 0 ? `${Math.round(n)} kbit/s` : '';
+}
+
+// presetNameTitle is the hover title of a preset key's name. The station
+// address normally rides on the bitrate line (#2103); a key with no known rate
+// has no such line, so the address moves onto the name's title instead of
+// being lost.
+export function presetNameTitle(name, bitrateLine, address) {
+  return !bitrateLine && address ? `${name}\n${address}` : name;
 }
 
 // queueSaveFallsThrough reports whether a failed folder save (SaveQueuePreset)

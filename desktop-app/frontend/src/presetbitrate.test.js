@@ -1,8 +1,11 @@
 // A key holding a single music-library track showed "- kbit/s". Since v1.0.6
 // such a track plays straight from the media server, so there is no measured
-// rate and the placeholder only made the key look broken (#1065).
+// rate and the placeholder only made the key look broken (#1065). A radio key
+// whose rate is not known showed the same bare "- kbit/s" (discussion #1587):
+// no rate, no line, on every key.
 import { describe, it, expect } from 'vitest';
-import { presetBitrateLine } from './utils.js';
+import { presetBitrateLine, presetNameTitle } from './utils.js';
+import { fileSource } from './test/source.js';
 
 describe('presetBitrateLine', () => {
   it('leaves the line out for a library track with no rate', () => {
@@ -23,8 +26,45 @@ describe('presetBitrateLine', () => {
     expect(presetBitrateLine({ source: 'Synology' }, 320)).toBe('320 kbit/s');
   });
 
-  it('keeps the placeholder on a radio key that has no rate yet', () => {
-    expect(presetBitrateLine({ type: 'radio', stream_url: 'http://s/x' }, 0)).toBe('- kbit/s');
+  it('leaves the line out on a radio key whose rate is not known (#1587)', () => {
+    // A bare "- kbit/s" read as a unit with its number missing.
+    for (const rate of [0, undefined, null, '', NaN, -1, 'abc']) {
+      expect(presetBitrateLine({ type: 'radio', stream_url: 'http://s/x' }, rate)).toBe('');
+    }
+    expect(presetBitrateLine(null, 0)).toBe('');
+  });
+
+  it('shows a known rate of a radio key', () => {
     expect(presetBitrateLine({ type: 'radio', stream_url: 'http://s/x' }, 128)).toBe('128 kbit/s');
+    expect(presetBitrateLine({ type: 'radio', stream_url: 'http://s/x' }, '96')).toBe('96 kbit/s');
+  });
+
+  it('never renders a stray kbit/s without a number', () => {
+    for (const rate of [0, undefined, null, '', NaN, -5]) {
+      expect(presetBitrateLine({ type: 'radio' }, rate)).not.toMatch(/kbit/);
+    }
+  });
+});
+
+// A key with no bitrate line still names its station address on hover (#2103):
+// the address moves onto the name's title.
+describe('presetNameTitle', () => {
+  it('is just the name while the bitrate line carries the address', () => {
+    expect(presetNameTitle('NPR Newscast', '128 kbit/s', 'https://edge.example.com/npr')).toBe('NPR Newscast');
+  });
+
+  it('adds the address when there is no bitrate line', () => {
+    expect(presetNameTitle('NPR Newscast', '', 'https://edge.example.com/npr'))
+      .toBe('NPR Newscast\nhttps://edge.example.com/npr');
+  });
+
+  it('is just the name when there is no address either', () => {
+    expect(presetNameTitle('My Playlist', '', '')).toBe('My Playlist');
+  });
+
+  it('is what the key tile puts on the name, in both layouts', () => {
+    const tiles = fileSource('views/music/presettiles.js');
+    expect(tiles).toContain('const nameTitle = presetNameTitle(p.name || label, bitrateLine, address);');
+    expect(tiles).toContain('<div class="name clamp-2" title="$' + '{escapeAttr(nameTitle)}">');
   });
 });
