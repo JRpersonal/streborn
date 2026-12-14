@@ -7,13 +7,16 @@
 // ordinary hold-to-save (Deezer is a native service, nativeservice.js).
 
 import { PlayDeezerLink } from '../../api.js';
+import { labelOf } from '../../boxes.js';
 import { t } from '../../i18n/index.js';
 import { state } from '../../state.js';
 import { $, escapeHtml, escapeAttr } from '../../utils.js';
 import { deezerLinkKindKey, deezerPlayError, parseDeezerLink } from '../../deezer.js';
 
+// speakerName is the speaker as the rest of the app names it (boxes.js
+// labelOf), friendly name first, not the agent name "str-<ip>" (#2534).
 function speakerName(box) {
-  return (box && (box.name || box.friendlyName || box.host)) || '';
+  return labelOf(box);
 }
 
 // renderDeezerLinkCard draws the card for a pasted link into the result list.

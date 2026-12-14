@@ -115,10 +115,12 @@ describe('helpers', () => {
     });
   });
 
-  it('speakerLabel prefers the name', () => {
+  it('speakerLabel prefers the friendly name', () => {
     expect(speakerLabel(BOX)).toBe('Guest room');
     expect(speakerLabel({ friendlyName: 'Kitchen', host: '192.0.2.1' })).toBe('Kitchen');
     expect(speakerLabel({ host: '192.0.2.1' })).toBe('192.0.2.1');
+    // The agent name "str-<ip>" is not the speaker's name (#2534).
+    expect(speakerLabel({ host: '192.0.2.1', name: 'str-192.0.2.1', friendlyName: 'Kitchen' })).toBe('Kitchen');
   });
 
   it('hardwareKey names the chassis only where the speaker says it', () => {
