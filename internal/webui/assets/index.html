@@ -680,6 +680,9 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 }
 /* A Pandora station's cover (#1409), the size of a key's cover. */
 .station .art { width:40px; height:40px; flex:none; border-radius:6px; object-fit:cover; background:var(--card); }
+/* A wide or tall logo (a wordmark such as WDR's) is drawn whole on a light
+   tile instead of being cropped to the square (artOffSquare). */
+img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:border-box; }
 /* The star of a favourite, on the Find tab and on a Recently played row. In
    the accent colour, not muted: it is a state (starred), not a delete (#1339). */
 .row .btn.fav-star, .station .btn.fav-star { min-width:44px; min-height:44px; padding:8px; font-size:18px; line-height:1; color:var(--accent); }
@@ -3253,12 +3256,26 @@ function presetArtImg(cands, name, spotify) {
     if (st && st.src) { st.src = ''; presetArtMissed(st); }
     img.src = ph;
   };
+  // Far from square (a wide wordmark): drawn whole instead of cropped. The
+  // square stand-in takes the class off again.
+  img.onload = function () {
+    img.classList.toggle('fit', artOffSquare(img.naturalWidth, img.naturalHeight));
+  };
   img.src = st && st.src ? st.src : ph;
   if (st) {
     st.imgs.push(img);
     if (!st.src && !st.walking && !st.failedAt) presetArtWalk(st);
   }
   return img;
+}
+// artOffSquare reports whether a w x h image is wide or tall enough (more than
+// 1.2 : 1) that its tile draws it whole. WDR's own station logos are 170 x 75
+// or 256 x 144 and read "DR" when cropped to a square (2026-12-14). The desktop
+// app uses the same bound (logos.js isOffSquareLogo).
+function artOffSquare(w, h) {
+  if (!(w > 0) || !(h > 0)) return false;
+  var r = w / h;
+  return r > 1.2 || r < 1 / 1.2;
 }
 // presetArtWalk tries the chain in order and hands the first cover that loads
 // to every image showing the chain.

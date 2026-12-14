@@ -253,6 +253,7 @@ import {
   iconServicesFor,
   stationLogoCandidates,
   bestLogoForStation,
+  isOffSquareLogo,
 } from './logos.js';
 
 // First view extracted out of this monolith into its own module (#135). The view
@@ -524,6 +525,19 @@ window.addEventListener('error', (e) => {
   if (img && img.tagName === 'IMG' && img.getAttribute && img.getAttribute('data-fallbacks')) {
     window.__nextLogoFallback(img);
   }
+}, true);
+
+// A station logo that is far from square (a wide wordmark such as WDR's) is
+// drawn whole on a light tile instead of being cropped to the square
+// (isOffSquareLogo). One capture-phase 'load' listener covers every logo tile,
+// the hydrated ones and the data-fallbacks cascade alike; 'load' does not
+// bubble, so it is caught on the way down. A square image (the monogram a
+// failed logo falls back to) takes the class off again.
+window.addEventListener('load', (e) => {
+  const img = e && e.target;
+  if (!img || img.tagName !== 'IMG' || !img.getAttribute) return;
+  if (!img.hasAttribute('data-logo-mono') && !img.hasAttribute('data-fallbacks')) return;
+  img.classList.toggle('logo-fit', isOffSquareLogo(img.naturalWidth, img.naturalHeight));
 }, true);
 
 // ---------- Station logo hydration ----------

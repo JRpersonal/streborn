@@ -2503,6 +2503,15 @@ html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-
   object-fit: cover;
   display: block;
 }
+/* A wide or tall station logo (a wordmark) is drawn whole on a light tile
+   instead of being cropped to the square (main.js, isOffSquareLogo). Light,
+   because such logos are nearly always dark lettering made for a white page. */
+img.logo-fit {
+  object-fit: contain;
+  background: #fff;
+  padding: 2px;
+  box-sizing: border-box;
+}
 .fav-empty { background: var(--c-bg) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='1.4'><path d='M9 18V5l12-2v13'/><circle cx='6' cy='18' r='3'/><circle cx='18' cy='16' r='3'/></svg>") center/22px no-repeat; }
 .fav-flag {
   position: absolute;
