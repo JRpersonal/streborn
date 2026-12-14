@@ -1,6 +1,7 @@
 // phone-favorites-order: the phone remote's favourites move by a drag handle
 // and by the arrow keys on it (discussion #2476, in place of the up and down
-// buttons of #1519), their names stay on one line (discussion #2478), and its
+// buttons of #1519), their names stay on one line where a pointer can hover
+// and wrap on a touch screen (discussion #2478), and its
 // Pandora list shows each station's cover (#1409) and a star that keeps the
 // station in Favourites (#1663), where it plays through the Pandora call.
 //
@@ -238,18 +239,36 @@ test.describe('favourites, a list longer than the screen', () => {
     },
   });
 
-  test('every row is as tall as the others, long names end in an ellipsis', async ({ phone }) => {
+  // Discussion #2478: a phone cannot hover, so the title tooltip of a cut
+  // name could never be shown there. On a touch screen (hover:none, this
+  // project) a long name wraps and is read in full in its row.
+  test('on a touch screen a long name wraps and is shown in full', async ({ phone }) => {
     const { page } = phone;
     await openBrowse(page, LONG.length);
+    expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
     const look = await page.evaluate(() => [...document.querySelectorAll('#favResults .fav-row')].map((r) => {
       const n = r.querySelector('.fav-name');
-      return { h: Math.round(r.getBoundingClientRect().height), cut: n.scrollWidth > n.clientWidth + 1, title: r.querySelector('.fav-play').title };
+      const g = r.querySelector('.fav-grip').getBoundingClientRect();
+      const s = r.querySelector('.fav-star').getBoundingClientRect();
+      const b = r.getBoundingClientRect();
+      return {
+        h: Math.round(b.height),
+        cut: n.scrollWidth > n.clientWidth + 1,
+        // The handle and the star stay centred beside a wrapped name.
+        gripMid: Math.abs((g.top + g.bottom) / 2 - (b.top + b.bottom) / 2) <= 1,
+        starMid: Math.abs((s.top + s.bottom) / 2 - (b.top + b.bottom) / 2) <= 1,
+        inside: n.getBoundingClientRect().right <= r.querySelector('.fav-play').getBoundingClientRect().right + 0.5,
+      };
     }));
-    expect(new Set(look.map((l) => l.h)).size, JSON.stringify(look.map((l) => l.h))).toBe(1);
-    expect(look[12].cut).toBe(true);
-    expect(look[12].title).toBe(LONG[12].name);
-    // The whole name is still the button's text, for a screen reader.
+    expect(look[12].cut).toBe(false);
+    expect(look[12].h).toBeGreaterThan(look[0].h);
+    expect(look[12].gripMid && look[12].starMid).toBe(true);
+    for (const l of look) expect(l.inside).toBe(true);
+    // Short names keep the one-line row height.
+    expect(look[0].h).toBe(look[1].h);
     await expect(rows(page).nth(12).locator('.fav-play')).toHaveAccessibleName(LONG[12].name);
+    await rows(page).nth(12).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await shot(page, 'phone-favorites-wrap-touch.png');
     await rows(page).nth(0).scrollIntoViewIfNeeded();
     await shot(page, 'phone-favorites-handles.png');
   });
@@ -330,5 +349,33 @@ test.describe('favourites, a list longer than the screen', () => {
     await page.mouse.up();
     const ids = JSON.parse((await sent).postData()).ids;
     expect(ids.indexOf('l0')).toBeGreaterThan(10);
+  });
+});
+
+// Discussion #2478: where a pointer can hover (a laptop's trackpad or mouse,
+// hover:hover) every row stays as tall as the others, a long name ends in an
+// ellipsis and its title shows it whole on hover.
+test.describe('favourites, a pointer that can hover', () => {
+  test.use({
+    isMobile: false,
+    hasTouch: false,
+    phoneOverrides: {
+      '/api/favorites': { status: 200, body: LONG },
+    },
+  });
+
+  test('every row is as tall as the others, long names end in an ellipsis', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, LONG.length);
+    expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(true);
+    const look = await page.evaluate(() => [...document.querySelectorAll('#favResults .fav-row')].map((r) => {
+      const n = r.querySelector('.fav-name');
+      return { h: Math.round(r.getBoundingClientRect().height), cut: n.scrollWidth > n.clientWidth + 1, title: r.querySelector('.fav-play').title };
+    }));
+    expect(new Set(look.map((l) => l.h)).size, JSON.stringify(look.map((l) => l.h))).toBe(1);
+    expect(look[12].cut).toBe(true);
+    expect(look[12].title).toBe(LONG[12].name);
+    // The whole name is still the button's text, for a screen reader.
+    await expect(rows(page).nth(12).locator('.fav-play')).toHaveAccessibleName(LONG[12].name);
   });
 });
