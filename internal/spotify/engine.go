@@ -520,6 +520,19 @@ func (m *Manager) runOnce(ctx context.Context) error {
 	if !m.diskSpaceOK() {
 		return errLowDisk
 	}
+	// No start while the owner's forget runs (forgetlogins.go): the engine
+	// would read the login that is about to be removed. Held until the
+	// process is recorded in m.cmd, so a forget always finds the engine it
+	// has to stop.
+	m.credMu.Lock()
+	gateOpen := false
+	openGate := func() {
+		if !gateOpen {
+			gateOpen = true
+			m.credMu.Unlock()
+		}
+	}
+	defer openGate()
 	// A state.json cut off mid-write makes the engine exit on every start; set
 	// it aside and put the saved login back before launching (staterepair.go).
 	m.repairCorruptState()
@@ -578,6 +591,7 @@ func (m *Manager) runOnce(ctx context.Context) error {
 	m.engineRun++
 	m.engineStartedAt = time.Now()
 	m.mu.Unlock()
+	openGate()
 
 	// flushBytes is how much is batched before each write+flush to the box
 	// (see flushThreshold). Tunable at runtime via a NAND file so the leak can

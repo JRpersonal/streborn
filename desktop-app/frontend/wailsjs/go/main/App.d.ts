@@ -122,6 +122,8 @@ export function FlashFirmwareStep(arg1:string,arg2:string):Promise<main.Firmware
 
 export function ForgetPermanentGroup(arg1:string,arg2:number):Promise<Record<string, any>>;
 
+export function ForgetSpotifyLogins(arg1:string,arg2:number):Promise<Record<string, any>>;
+
 export function FormZone(arg1:string,arg2:number,arg3:main.ZoneSpec):Promise<Record<string, any>>;
 
 export function FormatStick(arg1:string):Promise<void>;

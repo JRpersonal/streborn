@@ -105,6 +105,17 @@ type Manager struct {
 	// tests can count/observe fan-outs without a network.
 	groupVolumeSetFn func(ctx context.Context, ip string, pct int) error
 	credStore        string // per-account credential copies for multi-account swap
+	// credMu serialises everything that writes a Spotify login to disk (the
+	// active login in state.json, the per-account copies, the refusal backup)
+	// with ForgetLogins, and holds the next engine start back while a forget
+	// runs, so no login written from an earlier read survives the forget
+	// (forgetlogins.go). Lock order: credMu, then storeWriteMu, then mu.
+	credMu sync.Mutex
+	// loginGen counts ForgetLogins calls. A write of a login read from disk
+	// earlier (an account switch, its restore, staging a stored copy) carries
+	// the generation of that read and is dropped when a forget came between.
+	// Guarded by mu.
+	loginGen uint64
 	// accountNames maps a Spotify account id to what that account is CALLED,
 	// so the apps never have to print the id. Filled from the /v1/me answer the
 	// Premium check already fetches, kept on the NAND beside the credential

@@ -758,6 +758,28 @@ func (m *Manager) readStateCredential() (storedCredential, bool) {
 // instead would be ignored whenever the target's state.json already names an
 // account, which is why an account switch must land here.
 func (m *Manager) writeActiveCredential(cred storedCredential) error {
+	m.credMu.Lock()
+	defer m.credMu.Unlock()
+	return m.writeActiveCredentialLocked(cred)
+}
+
+// writeActiveCredentialFrom is writeActiveCredential for a login read from
+// disk earlier (a stored copy, or the login a switch replaced): gen is
+// loginGeneration() from before that read. When the owner removed every login
+// from the speaker in between (ForgetLogins), the write is dropped with
+// errLoginsForgotten, so a switch that was under way cannot bring a removed
+// login back.
+func (m *Manager) writeActiveCredentialFrom(cred storedCredential, gen uint64) error {
+	m.credMu.Lock()
+	defer m.credMu.Unlock()
+	if m.loginGeneration() != gen {
+		return errLoginsForgotten
+	}
+	return m.writeActiveCredentialLocked(cred)
+}
+
+// writeActiveCredentialLocked is the write itself. Caller holds credMu.
+func (m *Manager) writeActiveCredentialLocked(cred storedCredential) error {
 	if err := os.MkdirAll(m.configDir, 0o755); err != nil {
 		return err
 	}
@@ -788,6 +810,10 @@ func (m *Manager) captureCredential(user string) error {
 	if user == "" {
 		return nil
 	}
+	// Read and copy under credMu: a forget between the two would otherwise
+	// leave a copy of a login the owner just removed.
+	m.credMu.Lock()
+	defer m.credMu.Unlock()
 	cred, ok := m.readStateCredential()
 	if !ok {
 		return fmt.Errorf("no spotify credential to capture")
@@ -867,6 +893,9 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 			return false, nil
 		}
 	}
+	// Taken before anything is read from disk: a forget after this point
+	// drops the writes below (writeActiveCredentialFrom).
+	gen := m.loginGeneration()
 	// The same read PremiumRequiredFor makes: a key it let past the plan gate
 	// because it would switch must be one this actually switches for.
 	cred, found, err := m.readAccountCredential(username)
@@ -882,7 +911,7 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 	// login, this one goes back (switchrefused.go), so a refused switch does
 	// not leave the speaker with no login at all (#2318).
 	prev, hadPrev := m.readStateCredential()
-	if err := m.writeActiveCredential(cred); err != nil {
+	if err := m.writeActiveCredentialFrom(cred, gen); err != nil {
 		return false, err
 	}
 	start := time.Now()
@@ -916,11 +945,11 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 		// Spotify refused the key's login and the supervisor has set it
 		// aside: no point waiting out the rest of the window.
 		if m.credRefusalHandledSince(start) {
-			return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev)
+			return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev, gen)
 		}
 	}
 	if m.credRefusalHandledSince(start) {
-		return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev)
+		return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev, gen)
 	}
 	// Masked at the source, not only in the bundle scrubber: this line and
 	// the error it returns reached a public issue with a raw user name on

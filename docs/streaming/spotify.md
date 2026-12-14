@@ -1011,6 +1011,34 @@ moved, consecutive refusals back off 1, 2, 4 ... minutes up to 30.
 `ImportCredential` refuses to stage the refused blob again. The
 `spotify_auth` debug section shows the state (no account names).
 
+### Removing the Spotify logins from a speaker (`internal/spotify/forgetlogins.go`, #2533)
+
+A speaker keeps the login of everybody who picked its "(STR)" entry: the
+active one in `sp-cache/state.json`, a copy per account in `sp-accounts/`,
+what each account is called and which plan it is on (`names.json`,
+`plans.json`, `refused.json`), and a login Spotify refused
+(`rejected-credential.json`). Keys play with these logins, also keys saved by
+another person (`keyaccount.go`, `busyaccount.go`). Until v1.17.2 the only way
+to take a login off a speaker was Remove STR: a Bose factory reset does not
+touch `/mnt/nv/streborn` (docs/THREAT-MODEL.md), and nothing in the apps
+removed it (discussions #2434, #2533: a login added by accident, and a key
+saved by one account that played with another person's stored login).
+
+`DELETE /spotify/credential` (LAN only, like the export) removes all of them,
+on the desktop app's Spotify tab: **Spotify accounts → Remove Spotify logins**
+on the speaker's row. The engine is stopped and held back until the files are
+gone (`credMu`), then starts without a login, exactly like a fresh install:
+the "(STR)" entry stays in the Spotify app and the next tap logs it in again.
+A write of a login that was read before the removal (an account switch under
+way, the restore after a refused switch, staging a stored copy) is dropped
+(`loginGen`), so nothing brings a removed login back. What stays: the keys
+(with the account id they were saved under), the streaming quality choice,
+the busy-account switch, and the engine's device id and volume. The log line
+names counts only, never an account.
+
+Only this speaker is cleared: a login copied to other speakers with "Copy the
+Spotify login" stays there until it is removed on each of them.
+
 ### Telling the apps what a key press ended with (`webui/keyoutcome.go`, #2318)
 
 A Spotify key answers the press at once and loads the playlist afterwards.

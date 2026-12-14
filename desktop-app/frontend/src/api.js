@@ -229,6 +229,13 @@ export function RemoveGroupMember(masterHost, masterPort, memberIP) {
   return callOptionalBinding('RemoveGroupMember', [masterHost, masterPort, memberIP]);
 }
 
+// ForgetSpotifyLogins removes every Spotify login one speaker holds (#2533) and
+// resolves to { accounts } or { tooOld: true } for an agent without the
+// removal. Optional binding, per the note above.
+export function ForgetSpotifyLogins(host, port) {
+  return callOptionalBinding('ForgetSpotifyLogins', [host, port]);
+}
+
 // SetDisplayTrackBrief sets how long the track stays on the speaker's panel:
 // only a few seconds after each change, or always (#2230). Optional binding,
 // per the note above.

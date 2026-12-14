@@ -18,11 +18,11 @@
 // Everything else of the view (how to play, the steps, quality, copying the
 // login, the notes) stays below, unchanged.
 
-import { $, escapeHtml, escapeAttr } from '../utils.js';
+import { $, escapeHtml, escapeAttr, confirmWarn, showError, showToast } from '../utils.js';
 import { t } from '../i18n/index.js';
 import { state } from '../state.js';
 import { labelOf, strBoxes } from '../boxes.js';
-import { GetPresets, SpotifyNowPlaying, SpotifyStoredLogins } from '../api.js';
+import { ForgetSpotifyLogins, GetPresets, SpotifyNowPlaying, SpotifyStoredLogins, isMissingBinding } from '../api.js';
 import { keysKnownFor, readSpeakerKeys, speakersNeedingKeys } from './spotifykeysknown.js';
 import { pairUnitName, sameBoxIdentity } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
@@ -463,6 +463,36 @@ function acctOpenHTML(r) {
   return `<button type="button" class="u-btn u-btn--secondary sp2-acct-open" data-host="${escapeAttr(r.host)}">${escapeHtml(t('ui2.feedback.openSpeaker', { name: r.name }))}</button>`;
 }
 
+// acctForgetHTML is the way to take every Spotify login off a speaker that
+// holds one (#2434, #2533): somebody logged it in by accident, or does not want
+// keys saved by somebody else to play with their account. Only on a speaker
+// that holds a login; the speaker's keys stay.
+function acctForgetHTML(r) {
+  if (r.state !== 'in' && r.state !== 'saved') return '';
+  return `<button type="button" class="u-btn u-btn--secondary sp2-acct-forget" data-host="${escapeAttr(r.host)}" data-port="${escapeAttr(String(r.port || ''))}" data-name="${escapeAttr(r.name)}">${escapeHtml(t('ui2.spotify.acct.forget'))}</button>`;
+}
+
+// forgetLogins asks before it removes, then reads the list again so the row
+// says "Not logged in".
+async function forgetLogins(host, port, name) {
+  const ok = await confirmWarn(t('ui2.spotify.acct.forgetConfirmTitle', { name }),
+    `<p>${escapeHtml(t('ui2.spotify.acct.forgetConfirmBody', { name }))}</p>`,
+    { confirmLabel: t('ui2.spotify.acct.forgetConfirm') });
+  if (!ok) return;
+  try {
+    const res = await ForgetSpotifyLogins(host, Number(port) || 0);
+    if (res && res.tooOld) {
+      showError(t('ui2.spotify.acct.forgetTooOld', { name }));
+      return;
+    }
+    showToast(t('ui2.spotify.acct.forgetDone', { name }));
+  } catch (e) {
+    if (!isMissingBinding(e)) showError(t('ui2.spotify.acct.forgetFailed', { name, msg: String((e && e.message) || e) }));
+  } finally {
+    refreshAccounts();
+  }
+}
+
 // syncSource is the speaker whose login the copy button spreads, as chosen in
 // the selector; '' until the user chose, which means the first one offered.
 let syncSource = '';
@@ -555,6 +585,7 @@ function paintAccounts() {
           ${blockedLine}
           ${others}
           ${acctOpenHTML(r)}
+          ${acctForgetHTML(r)}
         </li>`;
     }).join('')}</ul>`;
   }
@@ -588,6 +619,9 @@ function paintAccounts() {
   }
   root.querySelectorAll('.sp2-acct-open').forEach((b) => {
     b.addEventListener('click', () => openSpeakers('speaker', { host: b.dataset.host, tab: 'overview' }));
+  });
+  root.querySelectorAll('.sp2-acct-forget').forEach((b) => {
+    b.addEventListener('click', () => forgetLogins(b.dataset.host, b.dataset.port, b.dataset.name));
   });
   // The Spotify heading of the Music services view names the selected
   // speaker's login from the same list (spotify.js spotifyStateFromRows).

@@ -27,6 +27,7 @@ type spotifyEngine struct {
 var (
 	_ webui.SpotifyEngine          = (*spotifyEngine)(nil)
 	_ webui.SpotifyCredentialSync  = (*spotifyEngine)(nil)
+	_ webui.SpotifyLoginForget     = (*spotifyEngine)(nil)
 	_ webui.SpotifyStatusPages     = (*spotifyEngine)(nil)
 	_ webui.SpotifyEngineLifecycle = (*spotifyEngine)(nil)
 	_ webui.SpotifyRemoteKeys      = (*spotifyEngine)(nil)
@@ -134,6 +135,12 @@ func (e *spotifyEngine) ExpectReattach(window time.Duration) { e.m.ExpectReattac
 func (e *spotifyEngine) ExportCred() ([]byte, error) { return e.m.ExportCredential() }
 func (e *spotifyEngine) ImportCred(ctx context.Context, data []byte) error {
 	return e.m.ImportCredential(ctx, data)
+}
+
+// webui.SpotifyLoginForget
+func (e *spotifyEngine) ForgetLogins() (int, bool, error) {
+	res, err := e.m.ForgetLogins()
+	return res.Accounts, res.EngineRestarted, err
 }
 
 // webui.SpotifyStatusPages

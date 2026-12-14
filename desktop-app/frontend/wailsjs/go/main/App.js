@@ -234,6 +234,10 @@ export function ForgetPermanentGroup(arg1, arg2) {
   return window['go']['main']['App']['ForgetPermanentGroup'](arg1, arg2);
 }
 
+export function ForgetSpotifyLogins(arg1, arg2) {
+  return window['go']['main']['App']['ForgetSpotifyLogins'](arg1, arg2);
+}
+
 export function FormZone(arg1, arg2, arg3) {
   return window['go']['main']['App']['FormZone'](arg1, arg2, arg3);
 }
