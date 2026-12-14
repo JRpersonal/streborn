@@ -122,6 +122,22 @@ function monogramColor(seed) {
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   return `hsl(${h % 360} 40% 38%)`;
 }
+// LOGO_FIT_RATIO is how far from square a logo may be before its tile stops
+// cropping it. A station tile is square and crops to fill it (object-fit:
+// cover), which suits a square icon. Many broadcasters' own logos are wide
+// wordmarks instead: WDR's per-station logos are 170 x 75 or 256 x 144, and
+// cropped to a square every one of them read "DR" or "/DR" (Jens, 2026-12-14).
+export const LOGO_FIT_RATIO = 1.2;
+
+// isOffSquareLogo reports whether an image of w x h pixels is wide or tall
+// enough that the tile draws it whole (main.js adds the logo-fit class) rather
+// than cropping it. Unknown sizes count as square.
+export function isOffSquareLogo(w, h) {
+  if (!(w > 0) || !(h > 0)) return false;
+  const r = w / h;
+  return r > LOGO_FIT_RATIO || r < 1 / LOGO_FIT_RATIO;
+}
+
 export function monogramDataUri(name) {
   const raw = (name || '?').trim();
   const ch = (raw.charAt(0) || '?').toUpperCase()
