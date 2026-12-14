@@ -259,7 +259,8 @@ func isPrivateHost(host string) bool {
 
 // handleSpotifyCredential moves the go-librespot Spotify login between speakers
 // (#45): GET returns this box's active credential blob, POST installs a blob
-// exported from another box and restarts go-librespot to log in with it. LAN-only,
+// exported from another box and restarts go-librespot to log in with it, and
+// DELETE removes every Spotify login from this box (#2533). LAN-only,
 // same trust model as the rest of the agent API; the blob is a reusable Spotify
 // Connect credential, so the desktop app should only move it between the user's
 // own speakers.
@@ -301,6 +302,22 @@ func (s *Server) handleSpotifyCredential(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	case http.MethodDelete:
+		// The owner takes every Spotify login off this speaker (#2434, #2533):
+		// the desktop app's "Remove Spotify logins". Same LAN trust as the
+		// export above, which hands the login itself out.
+		if s.spotifyForgetLogins == nil {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		accounts, restarted, err := s.spotifyForgetLogins()
+		s.logger.Info("spotify: removing every Spotify login was asked for", "from", r.RemoteAddr, "ua", r.UserAgent(),
+			"accounts", accounts, "engineRestarted", restarted, "ok", err == nil)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "some Spotify logins could not be removed", "detail": err.Error(), "accounts": accounts})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "accounts": accounts, "engineRestarted": restarted})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}

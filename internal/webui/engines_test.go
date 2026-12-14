@@ -40,6 +40,7 @@ type fullSpotifyFake struct {
 
 func (f *fullSpotifyFake) ExportCred() ([]byte, error)                     { return []byte("cred"), nil }
 func (f *fullSpotifyFake) ImportCred(context.Context, []byte) error        { return nil }
+func (f *fullSpotifyFake) ForgetLogins() (int, bool, error)                { return 0, false, nil }
 func (f *fullSpotifyFake) ServeInfo(http.ResponseWriter, *http.Request)    {}
 func (f *fullSpotifyFake) ServeQuality(http.ResponseWriter, *http.Request) {}
 func (f *fullSpotifyFake) Reload() bool                                    { return true }
@@ -49,6 +50,7 @@ var (
 	_ SpotifyEngine          = baseSpotifyFake{}
 	_ SpotifyEngine          = (*fullSpotifyFake)(nil)
 	_ SpotifyCredentialSync  = (*fullSpotifyFake)(nil)
+	_ SpotifyLoginForget     = (*fullSpotifyFake)(nil)
 	_ SpotifyStatusPages     = (*fullSpotifyFake)(nil)
 	_ SpotifyEngineLifecycle = (*fullSpotifyFake)(nil)
 )
@@ -84,6 +86,7 @@ func spotifyOptionalFields(s *Server) map[string]bool {
 	return map[string]bool{
 		"spotifyExportCred": s.spotifyExportCred != nil,
 		"spotifyImportCred": s.spotifyImportCred != nil,
+		"spotifyForget":     s.spotifyForgetLogins != nil,
 		"spotifyInfo":       s.spotifyInfo != nil,
 		"spotifyQuality":    s.spotifyQuality != nil,
 		"spotifyReload":     s.spotifyReload != nil,

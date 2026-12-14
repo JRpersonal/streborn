@@ -150,3 +150,58 @@ func TestSyncSpotifyLoginStillTakesTheFirstLogin(t *testing.T) {
 		t.Errorf("second speaker received %q, want the first speaker's login", boxes[1].received())
 	}
 }
+
+// forgetBox answers DELETE /spotify/credential with status and body.
+func forgetBox(t *testing.T, status int, body string) (*App, string, int, *int) {
+	t.Helper()
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/spotify/credential" || r.Method != http.MethodDelete {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	a := newTestApp()
+	a.logger = slog.New(slog.DiscardHandler)
+	return a, "127.0.0.1", listenPort(t, srv), &calls
+}
+
+// The owner removes the Spotify logins from one speaker (#2533).
+func TestForgetSpotifyLoginsAsksTheSpeaker(t *testing.T) {
+	a, host, port, calls := forgetBox(t, http.StatusOK, `{"ok":true,"accounts":2,"engineRestarted":true}`)
+	out, err := a.ForgetSpotifyLogins(host, port)
+	if err != nil {
+		t.Fatalf("ForgetSpotifyLogins: %v", err)
+	}
+	if *calls != 1 {
+		t.Fatalf("the speaker was asked %d times", *calls)
+	}
+	if out["accounts"] != float64(2) || out["tooOld"] != nil {
+		t.Fatalf("answer = %v", out)
+	}
+}
+
+// An agent without the removal answers 405: the app asks for an update.
+func TestForgetSpotifyLoginsOnAnOlderAgent(t *testing.T) {
+	a, host, port, _ := forgetBox(t, http.StatusMethodNotAllowed, `method not allowed`)
+	out, err := a.ForgetSpotifyLogins(host, port)
+	if err != nil {
+		t.Fatalf("an older agent is not a failure: %v", err)
+	}
+	if out["tooOld"] != true {
+		t.Fatalf("answer = %v, want tooOld", out)
+	}
+}
+
+// A removal that left files behind is reported with the speaker's reason.
+func TestForgetSpotifyLoginsReportsAPartialRemoval(t *testing.T) {
+	a, host, port, _ := forgetBox(t, http.StatusInternalServerError, `{"error":"some Spotify logins could not be removed"}`)
+	if _, err := a.ForgetSpotifyLogins(host, port); err == nil || !strings.Contains(err.Error(), "could not be removed") {
+		t.Fatalf("err = %v", err)
+	}
+}

@@ -52,8 +52,9 @@ func (m *Manager) credRefusalHandledSince(t time.Time) bool {
 // restoreLoginAfterRefusedSwitch puts prev, the login the engine ran on
 // before the switch to want, back as the active login and restarts the engine
 // for it. It returns the error the switch reports either way: the switch to
-// want did not happen.
-func (m *Manager) restoreLoginAfterRefusedSwitch(want string, prev storedCredential, hadPrev bool) error {
+// want did not happen. gen is the login generation the switch began with: a
+// forget since then (ForgetLogins) leaves the speaker without a login.
+func (m *Manager) restoreLoginAfterRefusedSwitch(want string, prev storedCredential, hadPrev bool, gen uint64) error {
 	refused := fmt.Errorf("account switch to %s refused by Spotify", anonymise.MaskAccount(want))
 	if !hadPrev || strings.TrimSpace(prev.Username) == want || m.isRejectedCredential(prev) {
 		m.logger.Warn("spotify: Spotify refused the stored login of the key's account, and the speaker had no other login to go back to; one tap on the speaker in the Spotify app logs it back in",
@@ -62,7 +63,7 @@ func (m *Manager) restoreLoginAfterRefusedSwitch(want string, prev storedCredent
 	}
 	// The set-aside has finished (credRefusalHandledSince), so nothing takes
 	// this write out again.
-	if err := m.writeActiveCredential(prev); err != nil {
+	if err := m.writeActiveCredentialFrom(prev, gen); err != nil {
 		m.logger.Warn("spotify: Spotify refused the stored login of the key's account, and putting the previous login back failed",
 			"want", anonymise.MaskAccount(want), "back", anonymise.MaskAccount(prev.Username), "err", err)
 		return refused
@@ -109,6 +110,7 @@ func (m *Manager) KeyAccountRefusedSince(t time.Time) (name string, ok bool) {
 // audio for is never staged. It reports whether it staged
 // one; the caller then restarts the engine so it reads it.
 func (m *Manager) stageStoredLoginIfNone() bool {
+	gen := m.loginGeneration()
 	if _, ok := m.readStateCredential(); ok {
 		return false
 	}
@@ -150,7 +152,7 @@ func (m *Manager) stageStoredLoginIfNone() bool {
 		return cands[i].at.After(cands[j].at)
 	})
 	pick := cands[0].cred
-	if err := m.writeActiveCredential(pick); err != nil {
+	if err := m.writeActiveCredentialFrom(pick, gen); err != nil {
 		m.logger.Warn("spotify: the engine has no login to start from, and staging a stored one failed",
 			"user", anonymise.MaskAccount(pick.Username), "err", err)
 		return false

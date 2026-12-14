@@ -105,6 +105,16 @@ type SpotifyCredentialSync interface {
 	ImportCred(ctx context.Context, data []byte) error
 }
 
+// SpotifyLoginForget removes every Spotify login the speaker holds (the
+// owner's "log out", #2533). Without it DELETE /spotify/credential answers
+// 405 as before.
+type SpotifyLoginForget interface {
+	// ForgetLogins (spotifyForgetLogins): accounts is how many accounts had a
+	// login on the speaker, engineRestarted whether a running engine was
+	// restarted without one.
+	ForgetLogins() (accounts int, engineRestarted bool, err error)
+}
+
 // SpotifyStatusPages serves the engine's own HTTP pages. Without it
 // /spotify/info and /spotify/quality are not registered.
 type SpotifyStatusPages interface {
@@ -329,6 +339,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		if c, ok := e.(SpotifyCredentialSync); ok {
 			s.spotifyExportCred = c.ExportCred
 			s.spotifyImportCred = c.ImportCred
+		}
+		if f, ok := e.(SpotifyLoginForget); ok {
+			s.spotifyForgetLogins = f.ForgetLogins
 		}
 		if p, ok := e.(SpotifyStatusPages); ok {
 			s.spotifyInfo = p.ServeInfo

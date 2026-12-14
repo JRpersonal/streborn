@@ -217,6 +217,10 @@ func credRejectBackoff(streak int, quarantined bool) time.Duration {
 // moved reports whether anything was set aside. The engine is not running when
 // this is called (its run has exited), so nothing races the rewrite.
 func (m *Manager) quarantineRejectedCredential() (moved bool, err error) {
+	// A forget (forgetlogins.go) must not interleave: a backup written from a
+	// state.json read before the forget would bring the login back after it.
+	m.credMu.Lock()
+	defer m.credMu.Unlock()
 	statePath := filepath.Join(m.configDir, "state.json")
 	backupPath := filepath.Join(m.configDir, rejectedCredentialFile)
 	var rejected storedCredential

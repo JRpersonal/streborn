@@ -540,6 +540,9 @@ type Server struct {
 	// the other boxes (#45 root cause: account=""). nil until wired.
 	spotifyExportCred func() ([]byte, error)
 	spotifyImportCred func(ctx context.Context, data []byte) error
+	// spotifyForgetLogins removes every Spotify login from this speaker
+	// (DELETE /spotify/credential, #2533). nil until wired.
+	spotifyForgetLogins func() (accounts int, engineRestarted bool, err error)
 	// margeGroupGet/Set/Clear bridge the marge stereo-pair record so the
 	// pairing flow can install the SAME canonical pair document on both
 	// members' marges (each box's firmware otherwise re-creates the record
@@ -2414,7 +2417,7 @@ func (s *Server) Run(ctx context.Context) error {
 	if s.spotifyQuality != nil {
 		mux.HandleFunc("/spotify/quality", s.spotifyQuality)
 	}
-	if s.spotifyExportCred != nil || s.spotifyImportCred != nil {
+	if s.spotifyExportCred != nil || s.spotifyImportCred != nil || s.spotifyForgetLogins != nil {
 		mux.HandleFunc("/spotify/credential", s.handleSpotifyCredential)
 		// Alias: the desktop app's preset-copy flow called this spelling for
 		// weeks while only /spotify/credential was served; the catch-all index

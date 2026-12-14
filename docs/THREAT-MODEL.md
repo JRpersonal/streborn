@@ -374,6 +374,11 @@ speaker boots straight back into STR.
 
 What that means for an owner:
 
+- **Taking a Spotify login off a speaker.** The desktop app's Spotify tab
+  has **Spotify accounts → Remove Spotify logins** on each speaker's row. It
+  deletes every Spotify login the speaker keeps (the active one, the copies
+  per account and the refused one) without removing STR; the next tap in the
+  Spotify app logs the speaker in again (docs/streaming/spotify.md, #2533).
 - **Passing a speaker on.** A factory reset alone hands the next owner a
   speaker that still runs STR, with the previous owner's presets and, if
   Spotify was used, a stored Spotify credential on its NAND, and a kept Deezer

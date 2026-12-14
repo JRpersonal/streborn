@@ -760,6 +760,49 @@ func (a *App) syncSpotifyLogin(only string, boxes []SpotifySyncTarget) (map[stri
 	return map[string]any{"source": sourceName, "synced": synced, "failed": failed}, nil
 }
 
+// spotifyForgetTimeout bounds the removal: the speaker stops its Spotify engine
+// and waits up to 5 s for it to exit before the files go.
+const spotifyForgetTimeout = 15 * time.Second
+
+// ForgetSpotifyLogins removes every Spotify login one speaker holds (#2434,
+// #2533): the login it plays with, the copies it keeps per account for keys
+// saved by another account, and what it knows about those accounts. The
+// speaker's Spotify engine starts again without a login, so the next person
+// who picks the speaker in the Spotify app logs it in again. Keys stay.
+//
+// The answer carries "accounts" (how many accounts had a login there) on
+// success, or "tooOld": true when the speaker's agent has no removal yet, so
+// the app can ask for an update instead of reporting a failure. Nothing about
+// the accounts is logged.
+func (a *App) ForgetSpotifyLogins(host string, port int) (map[string]any, error) {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return nil, fmt.Errorf("no speaker named")
+	}
+	resp, err := a.boxDoTimeout(host, port, http.MethodDelete, "/spotify/credential", "", "", spotifyForgetTimeout)
+	if err != nil {
+		a.logger.Info("spotify: removing the logins from a speaker failed", "host", host, "err", err)
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotFound {
+		a.logger.Info("spotify: this speaker's agent cannot remove its Spotify logins yet", "host", host, "status", resp.StatusCode)
+		return map[string]any{"tooOld": true}, nil
+	}
+	var out map[string]any
+	derr := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&out)
+	if resp.StatusCode != http.StatusOK || derr != nil {
+		msg := resp.Status
+		if e, ok := out["error"].(string); ok && e != "" {
+			msg = e
+		}
+		a.logger.Info("spotify: removing the logins from a speaker was not completed", "host", host, "status", resp.StatusCode, "err", msg)
+		return nil, fmt.Errorf("%s", msg)
+	}
+	a.logger.Info("spotify: removed the Spotify logins from a speaker", "host", host, "accounts", out["accounts"])
+	return out, nil
+}
+
 // RemoveGroupMember takes ONE speaker out of a saved permanent group, leaving
 // the rest of the group as it is.
 //
