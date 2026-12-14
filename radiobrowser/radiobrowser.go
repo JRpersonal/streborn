@@ -60,6 +60,12 @@ type Station struct {
 	URL         string `json:"url"`
 	URLResolved string `json:"url_resolved"`
 	Favicon     string `json:"favicon"`
+	// SiteFavicon is the broadcaster's site icon an entry carried before
+	// FamilyLogos gave it a sister entry's station logo (familylogo.go). It
+	// stays in the saved logo chain behind that logo: the station logos are
+	// often SVG, which a speaker display cannot draw, and the site icon is the
+	// raster picture it falls back to. Not a radio-browser field.
+	SiteFavicon string `json:"site_favicon,omitempty"`
 	Homepage    string `json:"homepage"`
 	Tags        string `json:"tags"`
 	Country     string `json:"country"`
@@ -123,6 +129,10 @@ type Client struct {
 	UA      string
 	mu      sync.Mutex
 	mirrors []string
+
+	// families caches the entries of a broadcaster's whole family, the donors
+	// FamilyLogos borrows station logos from (familylogo.go).
+	families familyCache
 }
 
 // New creates a Client with defaults and all mirrors.

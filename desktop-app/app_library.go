@@ -105,8 +105,11 @@ func (a *App) ResolveStationLogo(faviconURL string, brandHost string, hosts []st
 	//    asked, never a stream host and never a shared or dynamic-DNS one
 	//    (stationicon.Eligible); only an https icon that answers as an image of
 	//    at least 120 px counts. One lookup per host and run (homepageIcon).
-	//    Only for a station the user plays or keeps (allowHomepage).
-	if best == "" && allowHomepage {
+	//    Only for a station the user plays or keeps (allowHomepage). Not when
+	//    the favicon is the station's own logo file on the same site: the
+	//    homepage then declares only the broadcaster's site icon, the plain
+	//    "WDR" for every WDR station (ownSiteStationLogo).
+	if best == "" && allowHomepage && !ownSiteStationLogo(faviconURL, brandHost) {
 		if icon, answered := a.homepageIcon(brandHost); icon != "" {
 			best = icon
 		} else if !answered {

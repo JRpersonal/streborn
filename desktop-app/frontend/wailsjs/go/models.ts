@@ -1995,6 +1995,7 @@ export namespace radiobrowser {
 	    url: string;
 	    url_resolved: string;
 	    favicon: string;
+	    site_favicon?: string;
 	    homepage: string;
 	    tags: string;
 	    country: string;
@@ -2021,6 +2022,7 @@ export namespace radiobrowser {
 	        this.url = source["url"];
 	        this.url_resolved = source["url_resolved"];
 	        this.favicon = source["favicon"];
+	        this.site_favicon = source["site_favicon"];
 	        this.homepage = source["homepage"];
 	        this.tags = source["tags"];
 	        this.country = source["country"];
