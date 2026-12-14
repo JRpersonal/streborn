@@ -1492,7 +1492,10 @@ func (a *agent) buildBoxLink() error {
 		// (the box's re-login source bounce serves the stream ~3s then drops it with
 		// no audio). slotFetchLive tells a still-open pull from that bounce;
 		// loginErrorSinceFn tells whether a 1036 landed for this recall.
-		slotFetchLive:     streamProxySrv.SlotFetchLive,
+		slotFetchLive: streamProxySrv.SlotFetchLive,
+		// A replace-mode webhook press also refuses the speaker's own start of
+		// the station stored on the key (streamproxy withhold.go).
+		withholdSlot:      streamProxySrv.WithholdSlot,
 		loginErrorSinceFn: webuiSrv.LoginErrorSince,
 		// A folder key found stale for this press already showed its own
 		// "save the folder again" notice; no generic FAILED after it.

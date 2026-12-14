@@ -516,6 +516,42 @@ func TestReplaceWebhookOnRowTwoOnlyKeyWithholdsTheSinglePress(t *testing.T) {
 	}
 }
 
+// A replace-mode key that still holds a station: the speaker starts the
+// stored station by itself, so holding back STR's recall is not enough. The
+// press must also tell the stream proxy to refuse that start (found on a
+// Portable on 2026-12-14, the station played beside the webhook).
+func TestReplaceWebhookOnStationKeyWithholdsTheSpeakersOwnStart(t *testing.T) {
+	rig := newDoublePressRig(t, twoRowStore(t, false))
+	wh, hits := webhookHits(t, []int{1}, nil)
+	rig.h.webhooks = wh
+	var withheld []int
+	rig.h.withholdSlot = func(slot int) { withheld = append(withheld, slot) }
+	rig.h.OnPresetSelected(context.Background(), 1, key1Location, "One")
+	if len(withheld) != 1 || withheld[0] != 1 {
+		t.Fatalf("withheld slots %v, want [1]: the speaker's own start of the station must be refused", withheld)
+	}
+	waitHit(t, hits)
+	time.Sleep(100 * time.Millisecond)
+	if row1, row2 := rig.counts(); row1 != 0 || row2 != 0 {
+		t.Fatalf("row-1 recalls %d, row-2 recalls %d, want nothing played", row1, row2)
+	}
+}
+
+// An additional-mode key plays its station, so nothing is withheld.
+func TestAdditionalWebhookOnStationKeyWithholdsNothing(t *testing.T) {
+	rig := newDoublePressRig(t, twoRowStore(t, false))
+	wh, hits := webhookHits(t, nil, []int{1})
+	rig.h.webhooks = wh
+	var withheld []int
+	rig.h.withholdSlot = func(slot int) { withheld = append(withheld, slot) }
+	rig.h.OnPresetSelected(context.Background(), 1, key1Location, "One")
+	waitHit(t, hits)
+	rig.waitRow1(t)
+	if len(withheld) != 0 {
+		t.Fatalf("withheld slots %v, want none for an additional-mode key", withheld)
+	}
+}
+
 func TestForeignKeyWithRowTwoIsNoPlaceholder(t *testing.T) {
 	// A speaker-cached entry STR did not write occupies row 1 from the
 	// speaker's point of view: the key plays what it holds, as before.
