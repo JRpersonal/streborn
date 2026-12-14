@@ -138,6 +138,27 @@ export function isOffSquareLogo(w, h) {
   return r > LOGO_FIT_RATIO || r < 1 / LOGO_FIT_RATIO;
 }
 
+// logoFitOnLoad sets or clears the logo-fit class on a logo tile that just
+// finished loading. Only station logo tiles (data-logo-mono or data-fallbacks)
+// are touched; a square image, such as the monogram a failed logo falls back
+// to, takes the class off again.
+export function logoFitOnLoad(e) {
+  const img = e && e.target;
+  if (!img || img.tagName !== 'IMG' || !img.hasAttribute) return;
+  if (!img.hasAttribute('data-logo-mono') && !img.hasAttribute('data-fallbacks')) return;
+  img.classList.toggle('logo-fit', isOffSquareLogo(img.naturalWidth, img.naturalHeight));
+}
+
+// installLogoFitListener registers logoFitOnLoad as ONE capture-phase 'load'
+// listener on root, which must be the document. 'load' does not bubble, and
+// unlike 'error' an element's 'load' event never reaches window at all (the
+// DOM spec cuts the event path at the document for 'load'), so a listener on
+// window never fires: the first version of this fix did exactly that and
+// changed nothing on screen (2026-12-14).
+export function installLogoFitListener(root) {
+  root.addEventListener('load', logoFitOnLoad, true);
+}
+
 export function monogramDataUri(name) {
   const raw = (name || '?').trim();
   const ch = (raw.charAt(0) || '?').toUpperCase()
