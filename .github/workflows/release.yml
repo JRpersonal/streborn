@@ -2072,7 +2072,7 @@ jobs:
            (github.event_name == 'workflow_dispatch' && github.event.inputs.version != '')) &&
           env.VT_API_KEY != ''
         continue-on-error: true
-        uses: crazy-max/ghaction-virustotal@936d8c5c00afe97d3d9a1af26d017cfdf26800a2 # v5.0.0
+        uses: crazy-max/ghaction-virustotal@f1336121fcf007c1be06694d681d6ed959ed2ac4 # v5.1.0
         with:
           vt_api_key: ${{ secrets.VT_API_KEY }}
           update_release_body: false
