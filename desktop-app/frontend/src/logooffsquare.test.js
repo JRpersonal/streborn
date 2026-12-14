@@ -53,6 +53,11 @@ describe('logoFitOnLoad', () => {
     logoFitOnLoad({ target: img });
     expect(img.classList.contains('logo-fit')).toBe(false);
   });
+  it('an album cover keeps filling its square, whatever its shape (#2229)', () => {
+    const img = fakeImg({ w: 900, h: 300, attrs: ['data-logo-mono', 'data-logo-cover'] });
+    logoFitOnLoad({ target: img });
+    expect(img.classList.contains('logo-fit')).toBe(false);
+  });
   it('images that are not station logo tiles are left alone', () => {
     const img = fakeImg({ w: 400, h: 100, attrs: [] });
     logoFitOnLoad({ target: img });
