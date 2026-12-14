@@ -373,6 +373,9 @@ type presetWsHandler struct {
 	// station by itself, so holding back STR's recall alone let the station
 	// play anyway. nil-safe.
 	withholdSlot func(slot int)
+	// takeover holds the webhook of a replace-mode press back until the
+	// speaker has given up its own start of the key (takeoversettle.go).
+	takeover takeoverSettle
 	// loginErrorSinceFn reports whether the box rejected a source as
 	// NOT_LOGGED_IN (1036) after t (webui.Server.LoginErrorSince). Wired so the
 	// recall verify does not trust a now-closed short slot pull as success while
@@ -715,10 +718,22 @@ func (h *presetWsHandler) ordinaryPress(ctx context.Context, pressAt time.Time, 
 	if h.webhooks != nil && presets.IsBoxSlot(slot) {
 		id := fmt.Sprintf("preset%d", slot)
 		replace := h.webhooks.ButtonReplaceEnabled(id)
-		if fireHook {
+		if fireHook && replace {
+			// Whatever the webhook starts on this speaker has to come after
+			// the speaker's own start of the key has failed, or that failure
+			// takes it down too (takeoversettle.go).
+			settled := h.takeover.arm()
+			go func() {
+				waited, seen := waitTakeoverSettled(settled, ctx.Done())
+				if h.webhooks.FireButton(ctx, id) {
+					h.logger.Info("preset webhook fired", "slot", slot, "replace", true,
+						"waitedMs", waited.Milliseconds(), "speakerGaveUp", seen)
+				}
+			}()
+		} else if fireHook {
 			go func() {
 				if h.webhooks.FireButton(ctx, id) {
-					h.logger.Info("preset webhook fired", "slot", slot, "replace", replace)
+					h.logger.Info("preset webhook fired", "slot", slot, "replace", false)
 				}
 			}()
 		}
