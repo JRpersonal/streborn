@@ -20,6 +20,9 @@ const bundleDir = join(here, 'i18n', 'bundles');
 const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant'];
 
 const watcher = srcOf('watchForSpeakerReady');
+// The verdict for a listed speaker moved into a pure function (awaitverdict.js,
+// #2096) that the watcher calls with both timestamps.
+const verdict = srcOf('stockCandidateVerdict');
 
 describe('the watcher separates being on the network from answering', () => {
   it('keeps two timestamps', () => {
@@ -32,8 +35,9 @@ describe('the watcher separates being on the network from answering', () => {
     expect(watcher).not.toMatch(/firstSeenOnNetwork = 0;\s*\}?\s*\/\/ discovery listed it/);
     expect(watcher).toContain('if (!firstSeenOnNetwork) firstSeenOnNetwork = Date.now();');
     // and the grace no longer treats "no timestamp" as "booting"
-    expect(watcher).toContain('if ((Date.now() - firstSeenOnNetwork) < GRACE_MS)');
-    expect(watcher).not.toContain('if (!firstSeenOnNetwork || (Date.now() - firstSeenOnNetwork) < GRACE_MS)');
+    expect(watcher).toContain('firstSeenOnNetwork, lastAnsweredBosePort, tracker: strTrack');
+    expect(verdict).toContain('if ((now - firstSeenOnNetwork) < AWAIT_GRACE_MS)');
+    expect(verdict).not.toContain('!firstSeenOnNetwork ||');
   });
 
   it('has a state for a speaker that is listed but silent', () => {
@@ -44,7 +48,7 @@ describe('the watcher separates being on the network from answering', () => {
   it('still calls a speaker that has only just gone quiet a restart', () => {
     // A speaker whose :8090 answered a moment ago and stopped IS rebooting, and
     // gets another grace window rather than the warning.
-    expect(watcher).toContain('if (lastAnsweredBosePort && (Date.now() - lastAnsweredBosePort) < GRACE_MS)');
+    expect(verdict).toContain('if (lastAnsweredBosePort && (now - lastAnsweredBosePort) < AWAIT_GRACE_MS)');
   });
 
   it('counts the silent state as having been on the network at timeout', () => {
@@ -54,9 +58,10 @@ describe('the watcher separates being on the network from answering', () => {
   });
 
   it('leaves the firmware and no-stick verdicts to a speaker that answered', () => {
-    const after = watcher.slice(watcher.indexOf("lastSeenState = 'silent'"));
-    expect(after).toContain('if (f && (f.outdated || !f.short))');
-    expect(after).toContain("lastSeenState = 'no-stick'");
+    const after = verdict.slice(verdict.indexOf("return 'silent';"));
+    expect(after).toContain("if (fw.outdated || !fw.short) return 'firmware';");
+    expect(after).toContain("return 'no-stick';");
+    expect(watcher).toContain("lastSeenState = 'no-stick'");
   });
 });
 

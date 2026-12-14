@@ -13,8 +13,9 @@ import { wireOutdatedFirmwareLinks } from './installhelp.js';
 import { waitForBoxAfterSetup } from './install.js';
 import {
   newStrRestartTracker, trackStrRestarts, markStrBackSettled, strRestartDeadline,
-  stickOnStrVerdict, stickOnStrMessage,
+  stickOnStrVerdict, stickOnStrMessage, STR_RESTART_BUDGET_MS,
 } from './strrestart.js';
+import { stockCandidateVerdict, strRestartingSince } from './awaitverdict.js';
 
 // Where an owner gets an older app, to prepare a stick with an older STR.
 const RELEASES_URL = 'https://github.com/JRpersonal/streborn/releases';
@@ -68,6 +69,10 @@ let watchGeneration = 0;
 // only unlocks when the speaker is genuinely ready. Key cases it tells apart:
 //   - still searching / stalled (speaker not on the network yet),
 //   - found but just booting (grace window, do not blame the stick yet),
+//   - an STR speaker restarting (discovery lists it as stock with
+//     strNotRunning, or the restart tracker saw it go quiet): neutral for the
+//     whole restart budget, since a stick boot takes minutes and it never
+//     opens SSH (awaitverdict.js),
 //   - on the network but silent (listed by discovery, :8090 never answered past
 //     the grace): nothing can be said about its firmware, so say that instead of
 //     repeating "still booting" for six minutes,
@@ -96,7 +101,6 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
   // restarting (strRestartDeadline).
   let deadline = watcherStart + 6 * 60 * 1000;
   const strTrack = newStrRestartTracker();
-  const GRACE_MS = 90 * 1000;
   const fwCache = {}; // host -> { at, info }; firmware does not change mid-watch
   // TWO timestamps, and the difference between them is the whole point.
   //
@@ -250,14 +254,34 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
       if (f) lastAnsweredBosePort = Date.now();
       let sshOk = false;
       try { sshOk = await BoxInstallReachable(cand.host); } catch {}
-      if (sshOk) {
+      // The decision itself lives in awaitverdict.js, where vitest covers it.
+      const verdict = stockCandidateVerdict({
+        cand, fw: f, sshOk, now: Date.now(), firstSeenOnNetwork, lastAnsweredBosePort, tracker: strTrack,
+      });
+      liveSearchKey = null;
+      if (verdict === 'ready') {
         lastSeenState = 'ready';
         setStatus('setup-ok', t('setup.awaitFoundReady', { model }));
         arm(t('setup.awaitConfirmBtn'), handoff);
         ready = true; break;
       }
-      if ((Date.now() - firstSeenOnNetwork) < GRACE_MS) {
-        liveSearchKey = null; lastSeenState = 'booting';
+      // An STR speaker restarting, most likely reading the stick (#2096). It
+      // never opens SSH, so the grace and the "started without the stick"
+      // verdict below would turn red while it copies from the stick, and that
+      // text tells the owner to switch it off mid-copy. When its agent answers
+      // again the restart tracker above shows the green outcome.
+      if (verdict === 'str-restarting') {
+        lastSeenState = 'str-restarting';
+        // The wait does not run out while the restart is still within its
+        // budget, also for a speaker that was already quiet when it began.
+        const since = strRestartingSince({ cand, tracker: strTrack, firstSeenOnNetwork });
+        if (since != null) deadline = Math.max(deadline, since + STR_RESTART_BUDGET_MS);
+        const name = cand.friendlyName || cand.name || model;
+        setStatus('muted small', t('setup.awaitStrRestarting', { name }));
+        await sleep(3000); continue;
+      }
+      if (verdict === 'booting') {
+        lastSeenState = 'booting';
         setStatus('muted small', t('setup.awaitStillBooting'));
         await sleep(3000); continue;
       }
@@ -265,20 +289,12 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
       // invisible: the speaker is listed but its Bose port never answered, so
       // nothing can be said about its firmware and "still booting" is no longer
       // an honest reading after a minute and a half.
-      liveSearchKey = null;
-      if (!f) {
-        // It answered a moment ago and has gone quiet: that is a restart, and
-        // the reassuring message is the right one for another grace window.
-        if (lastAnsweredBosePort && (Date.now() - lastAnsweredBosePort) < GRACE_MS) {
-          liveSearchKey = null; lastSeenState = 'booting';
-          setStatus('muted small', t('setup.awaitStillBooting'));
-          await sleep(3000); continue;
-        }
+      if (verdict === 'silent') {
         lastSeenState = 'silent';
         setStatus('setup-warn', t('setup.awaitOnNetworkSilent', { model }));
         await sleep(3000); continue;
       }
-      if (f && (f.outdated || !f.short)) {
+      if (verdict === 'firmware') {
         // The status is re-set every pass of this loop; the guide is only
         // rendered when it is not already on screen, so a user halfway through
         // copying the update page address does not see it redrawn under them.
@@ -326,7 +342,7 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
   // Timeout: context-aware recovery based on whether we ever saw it on the network.
   stopTicker();
   const wasOnNetwork = lastSeenState === 'no-stick' || lastSeenState === 'firmware'
-    || lastSeenState === 'booting' || lastSeenState === 'silent';
+    || lastSeenState === 'booting' || lastSeenState === 'silent' || lastSeenState === 'str-restarting';
   setStatus('setup-warn', t(wasOnNetwork ? 'setup.awaitTimeoutWasOnNetwork' : 'setup.awaitTimeoutNeverSeen'));
   btn.textContent = t('setup.awaitSearchAgain');
   btn.disabled = false;
