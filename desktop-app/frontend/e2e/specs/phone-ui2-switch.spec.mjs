@@ -120,3 +120,43 @@ test('a page opened from the preview list as #ui2 keeps the preview and drops th
   expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBe('1');
   expect(phone.errors).toEqual([]);
 });
+
+// The way back has to be reachable at every text size. At Large the header's
+// larger-size rules reordered the preview's speaker card behind Power and Aa,
+// so both buttons sat at the left edge and the menu, which opens leftwards
+// from Aa, ran off the screen: Current could not be tapped (Galaxy A54).
+for (const width of [360, 412]) {
+  for (const [scale, size] of [[1, 'Normal'], [2, 'Large'], [3, 'Extra large']]) {
+    test.describe(`${width} px wide at ${size}`, () => {
+      test.use({ viewport: { width, height: 900 } });
+
+      test('the Aa menu stays on screen and Current goes back from the preview', async ({ phone }) => {
+        const { page } = phone;
+        await bootDone(page);
+        await page.evaluate((s) => {
+          localStorage.setItem('str.ui2Preview', '1');
+          localStorage.setItem('a11yScale', String(s));
+        }, scale);
+        await page.reload();
+        await expect(page.locator('html')).toHaveClass(/(^|\s)ui2(\s|$)/);
+        await bootDone(page);
+        await openMenu(page);
+        const box = await page.evaluate(() => {
+          const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+          const menu = r('#a11yMenu'); const trig = r('#a11yTrigger'); const card = r('header .devwrap');
+          return { left: menu.left, right: menu.right, vw: innerWidth, trigLeft: trig.left, cardRight: card.right };
+        });
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(box.vw);
+        // The speaker card comes first, the buttons after it at the right.
+        expect(box.cardRight).toBeLessThanOrEqual(box.trigLeft);
+        const current = page.locator('#a11yMenu button[data-layout="classic"]');
+        await expect(current).toBeInViewport({ ratio: 1 });
+        await Promise.all([page.waitForEvent('load'), current.click()]);
+        await expect(page.locator('html')).not.toHaveClass(/(^|\s)ui2(\s|$)/);
+        expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBe('0');
+        expect(phone.errors).toEqual([]);
+      });
+    });
+  }
+}
