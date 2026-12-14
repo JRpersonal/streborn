@@ -997,6 +997,20 @@ func (s *Server) noteOwnKeyPress() {
 	}
 }
 
+// SetOwnKeyEchoHook wires the gabbo classifier's echo-only stamp
+// (boxws.NoteOwnKeyEcho). Every key STR presses on its own speaker makes the
+// firmware emit the lone userActivityUpdate a thumbs key makes; unstamped, the
+// thumb heuristic fired the thumb webhook and a "thumb" key re-sync for it.
+func (s *Server) SetOwnKeyEchoHook(fn func()) { s.ownKeyEchoHook = fn }
+
+// noteOwnKeyEcho marks the next userActivityUpdate as the echo of STR's own
+// key. No-op where no hook is wired.
+func (s *Server) noteOwnKeyEcho() {
+	if s.ownKeyEchoHook != nil {
+		s.ownKeyEchoHook()
+	}
+}
+
 // --- Recently played (#135) ---
 //
 // These record the user's listening history into the capped, debounced ring.

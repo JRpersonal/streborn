@@ -88,7 +88,7 @@ func (s *Server) handleBoxMute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := c.Key(ctx, "MUTE"); err != nil {
+	if err := s.ownBoxKey(ctx, "MUTE"); err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}

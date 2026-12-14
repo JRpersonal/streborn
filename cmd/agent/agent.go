@@ -1867,6 +1867,10 @@ func (a *agent) buildBoxLink() error {
 	// UPnP push) also make the box emit a userActivityUpdate, which must not
 	// veto that excusal as if a person had pressed stop (#1394).
 	webuiSrv.SetOwnKeyHook(wsClient.NoteOwnKeyPress)
+	// Every other key STR presses on this speaker (a UI transport button on a
+	// source the speaker plays itself, mute, the quiet wake's STOP) gets the
+	// same userActivityUpdate echo; it must not read as a thumbs key.
+	webuiSrv.SetOwnKeyEchoHook(wsClient.NoteOwnKeyEcho)
 	// bmx_adapter answers the two questions a failed hardware preset press
 	// raises and no bundle could answer before (#600): what the speaker itself
 	// complained about and what it was acting on at the time, and whether it

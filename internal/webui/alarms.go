@@ -638,6 +638,6 @@ func (s *Server) wakeForAlarm(ctx context.Context, vol int) {
 	// minute of yesterday's station, at the alarm's level, before the recall
 	// lands.
 	if np := s.quietWakeNowPlaying(ctx, s.boxHost); np.PlayStatus != "" && np.PlayStatus != "STOP_STATE" && np.Source != "STANDBY" {
-		_ = c.Key(ctx, "STOP")
+		_ = s.ownBoxKey(ctx, "STOP")
 	}
 }

@@ -4,8 +4,6 @@ import (
 	"context"
 	"sync"
 	"time"
-
-	"github.com/JRpersonal/streborn/internal/boxapi"
 )
 
 // The speaker's own Bose Spotify client (source SPOTIFY, the "<name>" entry
@@ -134,7 +132,7 @@ func (s *Server) nativePauseKey(ctx context.Context) error {
 	if s.nativePauseKeyFn != nil {
 		return s.nativePauseKeyFn(ctx)
 	}
-	return boxapi.New(s.boxHost).Key(ctx, "PAUSE")
+	return s.ownBoxKey(ctx, "PAUSE")
 }
 
 func (s *Server) nativeGuardRead(ctx context.Context) nowPlayingSnapshot {

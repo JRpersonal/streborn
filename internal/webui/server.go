@@ -733,6 +733,10 @@ type Server struct {
 	// a key on the speaker (boxws.NoteOwnKeyPress), so the userActivityUpdate
 	// the firmware answers with is not read as a person (#1394).
 	ownKeyHook func()
+	// ownKeyEchoHook marks STR's other key presses on its own speaker (UI
+	// transport keys, mute, the quiet wake's STOP) as STR's echo for the
+	// thumb heuristic only (boxws.NoteOwnKeyEcho).
+	ownKeyEchoHook func()
 	// selectFn seams the speaker's own /select (postSelect), for the tests.
 	// It gets the ContentItem body. nil = the real :8090 call.
 	selectFn func(ctx context.Context, body string) error
@@ -1813,6 +1817,9 @@ func quietWakeStepCtx() (context.Context, context.CancelFunc) {
 func (s *Server) quietWakeStop(ctx context.Context, host string) error {
 	if s.quietWakeStopFn != nil {
 		return s.quietWakeStopFn(ctx, host)
+	}
+	if host == s.boxHost {
+		s.noteOwnKeyEcho()
 	}
 	return boxapi.New(host).Key(ctx, "STOP")
 }
