@@ -191,6 +191,10 @@ type Server struct {
 	// for at once. Set once at wiring time.
 	onUpstreamFailure func(url string, code int)
 
+	// withheld holds the slots whose fetch the proxy refuses for a moment
+	// because a replace-mode webhook took the key's press over (withhold.go).
+	withheld withheldSlots
+
 	// gapMu guards lastByteToBox, the wall-clock time the proxy last handed
 	// audio bytes to the box on the current stream. The reconnect loops read it
 	// at the top of each retry to log how long the box went without audio: a gap
@@ -625,6 +629,14 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	slot, err := strconv.Atoi(slotStr)
 	if err != nil || !presets.ValidSlot(slot) {
 		http.Error(w, "invalid slot", http.StatusBadRequest)
+		return
+	}
+	if s.slotWithheld(slot, time.Now()) {
+		// A replace-mode webhook took this key's press over (withhold.go): the
+		// speaker is starting the station stored on the key by itself.
+		s.logger.Info("stream proxy: the key's webhook runs in replace mode, refusing the speaker's own start of its station", "slot", slot)
+		noteSlotMiss(slot)
+		http.Error(w, "withheld: the key's webhook replaces its station", http.StatusNotFound)
 		return
 	}
 	p, ok := s.store.Get(slot)

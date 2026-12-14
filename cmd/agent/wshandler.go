@@ -367,6 +367,12 @@ type presetWsHandler struct {
 	// recall verify can tell "still pulling audio" from a login error's brief
 	// source bounce that opened the stream and closed. nil-safe.
 	slotFetchLive func(slot int) bool
+	// withholdSlot makes the stream proxy refuse the speaker's own fetch of a
+	// key's station for a moment (streamproxy.Server.WithholdSlot). A
+	// replace-mode press calls it: the speaker starts a key that holds a
+	// station by itself, so holding back STR's recall alone let the station
+	// play anyway. nil-safe.
+	withholdSlot func(slot int)
 	// loginErrorSinceFn reports whether the box rejected a source as
 	// NOT_LOGGED_IN (1036) after t (webui.Server.LoginErrorSince). Wired so the
 	// recall verify does not trust a now-closed short slot pull as success while
@@ -718,6 +724,9 @@ func (h *presetWsHandler) ordinaryPress(ctx context.Context, pressAt time.Time, 
 		}
 		if replace {
 			h.logger.Info("preset webhook replace mode: withholding preset playback", "slot", slot)
+			if h.withholdSlot != nil {
+				h.withholdSlot(slot)
+			}
 			return
 		}
 	}
