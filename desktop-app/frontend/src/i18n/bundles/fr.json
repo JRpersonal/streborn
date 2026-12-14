@@ -364,6 +364,8 @@
   "speaker.updateBadgeTitle": "Mise à jour disponible pour cette enceinte",
   "speakerUpdate.title": "Tes enceintes ont encore besoin d’une mise à jour",
   "speakerUpdate.text": "L'application est en version {{version}}. Votre enceinte a son propre logiciel qui doit correspondre. La mise à jour prend généralement quatre à six minutes par appareil et redémarre l'enceinte au moins une fois.",
+  "speakerUpdate.textMany": "L'application est en version {{version}}. Tes enceintes ont leur propre logiciel qui doit correspondre. La mise à jour prend généralement quatre à six minutes par appareil et redémarre chaque enceinte au moins une fois.",
+  "speakerUpdate.titleOne": "Ton enceinte a encore besoin d’une mise à jour",
   "speakerUpdate.btnOne": "Mettre à jour maintenant",
   "speakerUpdate.btnAll": "Mettre à jour les {{n}} maintenant",
   "speakerUpdate.later": "Plus tard",

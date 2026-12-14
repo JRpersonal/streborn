@@ -364,6 +364,8 @@
   "speaker.updateBadgeTitle": "Actualización disponible para este altavoz",
   "speakerUpdate.title": "Tus altavoces todavía necesitan una actualización",
   "speakerUpdate.text": "La app está en la versión {{version}}. Tu altavoz tiene su propio software que debe coincidir. La actualización suele tardar de cuatro a seis minutos por dispositivo y reinicia el altavoz al menos una vez.",
+  "speakerUpdate.textMany": "La app está en la versión {{version}}. Tus altavoces tienen su propio software que debe coincidir. La actualización suele tardar de cuatro a seis minutos por dispositivo y reinicia cada altavoz al menos una vez.",
+  "speakerUpdate.titleOne": "Tu altavoz todavía necesita una actualización",
   "speakerUpdate.btnOne": "Actualizar ahora",
   "speakerUpdate.btnAll": "Actualizar los {{n}} ahora",
   "speakerUpdate.later": "Más tarde",

@@ -27,6 +27,22 @@ import { deps } from './deps.js';
 // it disappears by itself as soon as the speakers are current, because it is
 // driven purely by boxNeedsUpdate.
 let speakerUpdateCardShown = false;
+
+// speakerUpdateCopy is the card's title and text for count speakers behind:
+// singular for one, plural for several. The text was always singular ("Your
+// speaker runs its own software") under a plural title, and the classic title
+// was always plural, even with one speaker listed (discussion #1587). UI 2.0
+// names a single speaker in the title (rule 1, the speaker is always named).
+export function speakerUpdateCopy(count, { ui2 = false, name = '', version = '' } = {}) {
+  const many = count > 1;
+  let title;
+  if (many) title = t('speakerUpdate.title');
+  else if (ui2) title = t('ui2.speakerUpdate.titleOne', { name });
+  else title = t('speakerUpdate.titleOne');
+  const text = t(many ? 'speakerUpdate.textMany' : 'speakerUpdate.text', { version });
+  return { title, text };
+}
+
 export function maybeShowSpeakerUpdateCard() {
   const el = $('speakerUpdateCard');
   if (!el) return;
@@ -56,16 +72,16 @@ export function maybeShowSpeakerUpdateCard() {
   const btnLabel = outdated.length > 1
     ? t('speakerUpdate.btnAll', { n: outdated.length })
     : t('speakerUpdate.btnOne');
-  // UI 2.0 preview: one speaker behind is named in the title (rule 1, the
-  // speaker is always named). The classic layout keeps its title.
-  const sucTitle = state.ui2Shell && outdated.length === 1
-    ? t('ui2.speakerUpdate.titleOne', { name: getBoxLabel(outdated[0]) })
-    : t('speakerUpdate.title');
+  const { title: sucTitle, text: sucText } = speakerUpdateCopy(outdated.length, {
+    ui2: state.ui2Shell,
+    name: getBoxLabel(outdated[0]),
+    version: state.appInfo.version,
+  });
   if (state.ui2Shell) el.setAttribute('aria-label', sucTitle);
   el.innerHTML =
     `<div class="suc-body">` +
       `<div class="suc-title">${escapeHtml(sucTitle)}</div>` +
-      `<div class="suc-text">${escapeHtml(t('speakerUpdate.text', { version: state.appInfo.version }))}</div>` +
+      `<div class="suc-text">${escapeHtml(sucText)}</div>` +
       `<ul class="suc-list">${list}</ul>` +
       // Several speakers at once restart one after the other; any of them in
       // a live group leaves it (#1339). One speaker goes through doBoxUpdate,

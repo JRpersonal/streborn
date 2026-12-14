@@ -364,6 +364,8 @@
   "speaker.updateBadgeTitle": "Update beschikbaar voor deze speaker",
   "speakerUpdate.title": "Je luidsprekers hebben nog een update nodig",
   "speakerUpdate.text": "De app heeft versie {{version}}. Je speaker heeft eigen software die daarbij moet passen. De update duurt meestal vier tot zes minuten per apparaat en herstart de speaker minstens één keer.",
+  "speakerUpdate.textMany": "De app heeft versie {{version}}. Je speakers hebben eigen software die daarbij moet passen. De update duurt meestal vier tot zes minuten per apparaat en herstart elke speaker minstens één keer.",
+  "speakerUpdate.titleOne": "Je luidspreker heeft nog een update nodig",
   "speakerUpdate.btnOne": "Nu bijwerken",
   "speakerUpdate.btnAll": "Alle {{n}} nu bijwerken",
   "speakerUpdate.later": "Later",
