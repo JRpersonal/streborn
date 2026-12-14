@@ -32,6 +32,10 @@ import (
 //  3. otherwise nothing changes: the recall switches to the key's account as
 //     it always did, and the refusal or free-account notice explains it.
 //
+// The press that first meets Spotify's refusal of the key's account, before
+// anything is recorded against it, plays the key once more with an account
+// that works instead of staying silent (keyrefusedreplay.go, #2534).
+//
 // "Known not to work" is what the speaker has seen for that account, not a
 // guess: the refusal recorded in refused.json (accountrefused.go, cleared by
 // the first audio that account plays), or a free/open plan, fresh for the
