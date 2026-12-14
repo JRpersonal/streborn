@@ -115,3 +115,26 @@ describe('the homepage is read only for stations the user plays or keeps', () =>
     expect(src('./main.js')).toContain('ResolveStationLogo(fav, brand, hosts, allowHomepage)');
   });
 });
+
+// A station logo borrowed from a sister entry (radiobrowser familylogo.go) is
+// often an SVG the speaker display cannot draw. The broadcaster's site icon it
+// replaced stays right behind it, the raster picture the agent hands the
+// display instead.
+describe('stationLogoCandidates with a borrowed station logo', () => {
+  it('keeps the site icon second, before the homepage favicon.ico', () => {
+    const got = stationLogoCandidates({
+      favicon: 'https://www1.wdr.de/resources/img/wdr/logo/epgmodule/wdr2_logo_claim.svg',
+      site_favicon: 'https://www1.wdr.de/resources-v5.139.1/img/favicon/apple-touch-icon.png',
+      homepage: 'https://www1.wdr.de/radio/wdr2/',
+    });
+    expect(got.slice(0, 3)).toEqual([
+      'https://www1.wdr.de/resources/img/wdr/logo/epgmodule/wdr2_logo_claim.svg',
+      'https://www1.wdr.de/resources-v5.139.1/img/favicon/apple-touch-icon.png',
+      'https://www1.wdr.de/favicon.ico',
+    ]);
+  });
+  it('a plain http site icon is not carried', () => {
+    const got = stationLogoCandidates({ favicon: 'https://a.example/logo.svg', site_favicon: 'http://a.example/favicon.ico' });
+    expect(got).not.toContain('http://a.example/favicon.ico');
+  });
+});

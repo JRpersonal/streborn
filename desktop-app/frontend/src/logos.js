@@ -232,6 +232,10 @@ export function stationLogoCandidates(s) {
   // 1. The station's own favicon, first, but only if HTTPS.
   const faviconHttps = s.favicon && /^https:/i.test(s.favicon);
   if (faviconHttps) push(s.favicon);
+  // 1b. The broadcaster's site icon the favicon replaced (radiobrowser
+  //     familylogo.go): the station logo is often an SVG the speaker display
+  //     cannot draw, and the agent hands the display the first raster entry.
+  if (s.site_favicon && /^https:/i.test(s.site_favicon)) push(s.site_favicon);
 
   // 2. The homepage's own /favicon.ico, never for a shared host (#1773).
   const brand = extractHost(s.homepage).toLowerCase();

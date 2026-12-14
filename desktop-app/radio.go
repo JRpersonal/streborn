@@ -82,11 +82,11 @@ func (a *App) RadioSearch(o RadioSearchOpts) ([]radiobrowser.Station, error) {
 		// vote-leading entry with an empty favicon (e.g. Couleur 3) still shows
 		// one. Runs before the frontend renders AND saves from the list, so a
 		// preset saved from search also keeps the borrowed logo.
-		return radiobrowser.EnrichSiblingLogos(nonNilStations(st)), err
+		return radioClient.FamilyLogos(ctx, radiobrowser.EnrichSiblingLogos(nonNilStations(st))), err
 	}
 	st, err := radioClient.Search(ctx, opts)
 	logRadioErr("top list", err)
-	return radiobrowser.EnrichSiblingLogos(nonNilStations(st)), err
+	return radioClient.FamilyLogos(ctx, radiobrowser.EnrichSiblingLogos(nonNilStations(st))), err
 }
 
 // RadioSearchResult is the detailed search reply for the frontend: the station
@@ -117,7 +117,9 @@ func (a *App) RadioSearchDetailed(o RadioSearchOpts) (RadioSearchResult, error) 
 	}
 	logRadioErr("search", err)
 	return RadioSearchResult{
-		Stations: radiobrowser.EnrichSiblingLogos(nonNilStations(res.Stations)),
+		// A station whose entry carries only its broadcaster's site icon
+		// borrows the station logo from a sister entry (WDR, 2026-12-14).
+		Stations: radioClient.FamilyLogos(ctx, radiobrowser.EnrichSiblingLogos(nonNilStations(res.Stations))),
 		Relaxed:  res.Relaxed,
 	}, err
 }
