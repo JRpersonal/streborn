@@ -2701,7 +2701,7 @@ const ROOM_NAMES_BY_LOCALE = {
     'Sala hobby', 'Cantina', 'Soffitta', 'Garage',
   ],
   es: [
-    'Salón', 'Dormitorio', 'Cocina', 'Comedor',
+    'Sala de estar', 'Dormitorio', 'Cocina', 'Comedor',
     'Baño', 'Estudio', 'Oficina', 'Habitación infantil',
     'Habitación de invitados', 'Pasillo', 'Entrada',
     'Jardín', 'Patio', 'Balcón', 'Taller',

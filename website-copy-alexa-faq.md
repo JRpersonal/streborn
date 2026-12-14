@@ -108,7 +108,7 @@ enciende cocina preset 2". Frases libres como "pon la emisora X" no son
 posibles.
 
 Esto es para quien no le importe montar un pequeño servidor. Si no es tu caso,
-no pierdes nada: la aplicación y el mando del móvil lo controlan todo sin eso.
+no pierdes nada: la aplicación y el control remoto del teléfono lo controlan todo sin eso.
 
 **Guía:** [Configurar el control por voz](LINK)
 

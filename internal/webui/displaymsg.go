@@ -140,7 +140,7 @@ var displayMsgTexts = map[int]map[DisplayMsgKind]string{
 	},
 	4: {
 		DisplayMsgSpotifyLogin:       "Spotify: toca este altavoz una vez en la app de Spotify",
-		DisplayMsgSpotifyUnreachable: "Spotify aún no responde, pulsa la tecla otra vez",
+		DisplayMsgSpotifyUnreachable: "Spotify aún no responde, presiona la tecla otra vez",
 		DisplayMsgStationDown:        "La emisora no responde, inténtalo más tarde",
 		DisplayMsgNoInternet:         "Sin conexión a Internet",
 		DisplayMsgUSBHiRes:           "No se puede reproducir: más de 48 kHz",
