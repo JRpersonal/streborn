@@ -42,6 +42,13 @@ func boxOwnedSource(src string) bool {
 	}
 }
 
+// ownBoxKey presses a key on this agent's own speaker, stamped as STR's own
+// key first so its userActivityUpdate echo is not read as a thumbs key.
+func (s *Server) ownBoxKey(ctx context.Context, key string) error {
+	s.noteOwnKeyEcho()
+	return boxapi.New(s.boxHost).Key(ctx, key)
+}
+
 // transportKeyFallback sends the Bose remote key for a transport action when
 // the speaker owns the playback. Returns true when it handled the request.
 //
@@ -67,7 +74,7 @@ func (s *Server) transportKeyFallbackFor(ctx context.Context, key, src string) b
 	}
 	kctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 6*time.Second)
 	defer cancel()
-	if err := boxapi.New(s.boxHost).Key(kctx, key); err != nil {
+	if err := s.ownBoxKey(kctx, key); err != nil {
 		s.logger.Warn("transport: the speaker plays this source itself and did not take the remote key",
 			"source", src, "key", key, "err", err)
 		return false
@@ -112,7 +119,7 @@ func (s *Server) transportSkipKey(ctx context.Context, forward bool) bool {
 	}
 	kctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 6*time.Second)
 	defer cancel()
-	if err := boxapi.New(s.boxHost).Key(kctx, key); err != nil {
+	if err := s.ownBoxKey(kctx, key); err != nil {
 		s.logger.Warn("transport skip: the speaker did not take the remote key",
 			"source", src, "key", key, "err", err)
 		return false

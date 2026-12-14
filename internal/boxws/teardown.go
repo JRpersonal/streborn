@@ -175,6 +175,21 @@ func (c *Client) NoteOwnKeyPress() {
 	c.mu.Unlock()
 }
 
+// NoteOwnKeyEcho stamps that STR itself is about to press a key on the
+// speaker, for a key that is NOT a transport command STR drives on its own
+// behalf: a transport button in STR's UI on a source the speaker plays itself,
+// the mute key, the quiet wake's STOP. It marks only the userActivityUpdate
+// the firmware answers with as STR's echo, so the thumb heuristic does not
+// read it as a thumbs key (no thumb webhook, no "thumb" key re-sync that runs
+// into the music minutes later). Unlike NoteOwnKeyPress it does not by itself
+// excuse the STOP_STATE that follows: a stop the listener asked for in the UI
+// stays a user stop. Call it BEFORE sending the key. Safe for concurrent use.
+func (c *Client) NoteOwnKeyEcho() {
+	c.mu.Lock()
+	c.lastOwnKeyAt = time.Now()
+	c.mu.Unlock()
+}
+
 // ownKeyEcho reports whether a userActivityUpdate arriving now is the echo of
 // one of STR's own key presses.
 func (c *Client) ownKeyEcho() bool {

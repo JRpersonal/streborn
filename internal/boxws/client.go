@@ -154,7 +154,7 @@ type Client struct {
 	lastOwnCmdAt time.Time
 
 	// lastOwnKeyAt is when STR itself last pressed a key on the speaker through
-	// its /key API (NoteOwnKeyPress). Unlike a SOAP command, a key press makes
+	// its /key API (NoteOwnKeyPress, NoteOwnKeyEcho). Unlike a SOAP command, a key press makes
 	// the firmware emit a userActivityUpdate exactly like a person at the box
 	// does, so without this stamp STR's own STOP key vetoed its own excusal
 	// (#1394). Guarded by mu.

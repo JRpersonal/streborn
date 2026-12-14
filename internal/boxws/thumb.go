@@ -42,7 +42,8 @@ func (c *Client) noteExplainedActivity() {
 // arrives during the settle window either, it fires OnThumbActivity once
 // (debounced). Both the before- and after-cases are covered, so a volume key
 // (which emits volumeUpdated alongside userActivity, in either order) does not
-// misfire.
+// misfire. A frame that is the echo of one of STR's own key presses
+// (NoteOwnKeyPress, NoteOwnKeyEcho) never arms the fire.
 func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
 	// Read before taking thumbMu: c.mu and thumbMu are never held together.
 	own := c.ownKeyEcho()
@@ -65,6 +66,18 @@ func (c *Client) noteUserActivity(ctx context.Context, raw []byte) {
 	}
 	if time.Since(c.thumbExplained) < thumbExplainWindow {
 		return // explained by a recent volume/preset/now-playing event
+	}
+	// The firmware answers every key, including the ones STR itself presses
+	// over /key (the STOP that ends a native station before a UPnP push, the
+	// remote key of a transport button on a source the speaker plays), with
+	// the same lone userActivityUpdate a thumbs key makes. That echo is no
+	// person: as a thumb it fired the thumb webhook and asked for a "thumb"
+	// key re-sync, which expects dead keys and so ran its forced pass into
+	// the music STR had just started, minutes later. The teardown classifier
+	// already ignored the echo (#1394); the thumb heuristic must too.
+	if own {
+		c.logger.Info("box ws: user-activity frame is the echo of STR's own key press, ignored for the thumb trigger")
+		return
 	}
 	if c.thumbPending != nil {
 		return // already waiting to fire
