@@ -757,6 +757,16 @@ html.ui2 header img, html.ui2 header .brand { display:none !important; }
    app. A browser, the home-screen web app and the desktop app keep it. */
 html.inapp header img, html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
 html.ui2 header .devwrap { margin-left:0; flex:1 1 auto; }
+/* The speaker card stays first and Power and Aa stay at the right edge at every
+   text size. The current layout's larger-size rules (max-width:440px above)
+   move the name pill to a row of its own with order:9 and flex-basis 100%; the
+   card's flex here overrode the basis but not the order, so at Large the card
+   stayed on row one AFTER the buttons and pushed them to the left edge. The Aa
+   menu opens leftwards from its button, so it then ran off the screen and its
+   left-hand buttons (Normal, Dark, Current: the way back from the preview)
+   could not be tapped. One row instead, the card's grid wraps the name. */
+html.ui2 header { flex-wrap:nowrap; }
+html.ui2 header .devwrap { order:0; }
 html.ui2 header .dev, html.ui2 header .dev.haspeers { display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:8px; align-items:center; width:100%; min-height:48px; padding:6px 10px; text-align:start; cursor:pointer; border:1px solid var(--line); border-radius:10px; background:var(--card); }
 html.ui2 header .dev .spk { display:inline; grid-column:1; grid-row:1 / span 2; color:var(--accent); }
 html.ui2 header #devName { grid-column:2; grid-row:1; }
