@@ -66,6 +66,49 @@ func TestHoldSaveLiveSpotify(t *testing.T) {
 	}
 }
 
+// #2532: a key that already holds the playing playlist, saved without repeat
+// (before keys kept it), takes the live repeat on a hold instead of reading as
+// unchanged. A mode the key has is never cleared by a hold that plays without
+// it.
+func TestHoldSaveLiveSpotifyTakesTheLiveRepeat(t *testing.T) {
+	s := newHoldTestServer(t, "UPNP", holdTestSpotifyLoc)
+	s.spotifyContext = func() string { return holdTestSpotifyURI }
+	repeat, shuffle := false, false
+	s.spotifyRepeat = func(context.Context) bool { return repeat }
+	s.spotifyShuffle = func(context.Context) bool { return shuffle }
+	if _, err := s.HoldSaveLive(context.Background(), 4); err != nil {
+		t.Fatalf("first save: %v", err)
+	}
+	if p, _ := s.presets.Get(4); p.Repeat || p.Shuffle {
+		t.Fatalf("first save stored modes %+v, want none", p)
+	}
+	repeat = true
+	saved, err := s.HoldSaveLive(context.Background(), 4)
+	if err != nil || saved.Unchanged {
+		t.Fatalf("hold with repeat on read as unchanged: %+v %v", saved, err)
+	}
+	if p, _ := s.presets.Get(4); !p.Repeat {
+		t.Fatalf("key after the hold %+v, want repeat kept", p)
+	}
+	// Same playlist, same repeat: unchanged again.
+	if again, err := s.HoldSaveLive(context.Background(), 4); err != nil || !again.Unchanged {
+		t.Fatalf("re-hold: %+v %v", again, err)
+	}
+	// Shuffle on is a change too.
+	shuffle = true
+	if again, err := s.HoldSaveLive(context.Background(), 4); err != nil || again.Unchanged {
+		t.Fatalf("hold with shuffle on read as unchanged: %+v %v", again, err)
+	}
+	// Playing without the modes does not clear them from the key.
+	repeat, shuffle = false, false
+	if again, err := s.HoldSaveLive(context.Background(), 4); err != nil || !again.Unchanged {
+		t.Fatalf("hold without modes: %+v %v", again, err)
+	}
+	if p, _ := s.presets.Get(4); !p.Repeat || !p.Shuffle {
+		t.Fatalf("key lost its modes: %+v", p)
+	}
+}
+
 func TestHoldSaveLiveQueue(t *testing.T) {
 	s := newHoldTestServer(t, "UPNP", queueSaveTracks[0].URL)
 	s.queue.load(queueSaveTracks, 0, true, repeatOff)

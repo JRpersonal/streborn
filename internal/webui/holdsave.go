@@ -114,6 +114,12 @@ func (s *Server) HoldSaveLive(ctx context.Context, slot int) (HoldSaved, error) 
 		// "Spotify" is the placeholder the per-slot save replaces with the
 		// playlist's own title, exactly as for the app's save.
 		p := presets.Preset{Slot: slot, Name: "Spotify", Type: "spotify", URI: uri}
+		// The live repeat and shuffle ride along, so a key that already holds
+		// this playlist without the mode it now plays in takes the mode on a
+		// hold (#2532: a key saved before keys kept their repeat could never
+		// get it). Upgrade-only, like the save itself: a mode that is off or
+		// cannot be read never clears one the key has.
+		p.Repeat, p.Shuffle = s.liveSpotifyModes(ctx)
 		return s.holdSaveOrSwap(ctx, p, "spotify", true)
 	}
 	if q, ok := s.LiveQueuePreset(slot); ok {
@@ -362,9 +368,28 @@ func holdSaveSameItem(cur, p presets.Preset) bool {
 		return false
 	}
 	if p.Type == "spotify" {
-		return p.URI != "" && cur.URI == p.URI
+		// A mode the save asks for that the key lacks is a change (#2532);
+		// one the key has and the save does not ask for stays, as in the
+		// save itself (presetsave.go carries modes upgrade-only).
+		return p.URI != "" && cur.URI == p.URI &&
+			(!p.Repeat || cur.Repeat) && (!p.Shuffle || cur.Shuffle)
 	}
 	return p.StreamURL != "" && cur.StreamURL == p.StreamURL
+}
+
+// liveSpotifyModes reads whether the Spotify engine plays on repeat and on
+// shuffle right now. A reader that is not wired or does not answer reads as
+// off.
+func (s *Server) liveSpotifyModes(ctx context.Context) (repeat, shuffle bool) {
+	c, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if s.spotifyRepeat != nil {
+		repeat = s.spotifyRepeat(c)
+	}
+	if s.spotifyShuffle != nil {
+		shuffle = s.spotifyShuffle(c)
+	}
+	return repeat, shuffle
 }
 
 // boxNowPlaying reads the speaker's active source and the location it plays
