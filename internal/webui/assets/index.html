@@ -758,7 +758,14 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
    Listen, Find, Speakers and More (Help and info).
    --------------------------------------------------------------------------- */
 html:not(.ui2) .ui2-only { display:none !important; }
-html.ui2 header img, html.ui2 header .brand { display:none !important; }
+html.ui2 header .brand { display:none !important; }
+/* The STR logo stays at the start of the speaker card's row (discussion
+   #1587): the preview hid it, so on an iPhone, whose Safari shows no tab
+   icon either, the page carried no STR mark at all, while a MacBook's Safari
+   still had the icon on its tab. It never shrinks under the card, and on a
+   phone-width screen it is a little smaller so the card keeps its room. */
+html.ui2 header img { flex:none; }
+@media (max-width:440px) { html.ui2 header img { width:26px; height:26px; border-radius:6px; } }
 /* In the mobile app (html.inapp, set in <head>): no home-screen tip and no
    logo tile, in either layout. Nor the donate card: the App Store (3.1.1) and
    Google Play (Payments policy) forbid tip and donation link-outs in a store

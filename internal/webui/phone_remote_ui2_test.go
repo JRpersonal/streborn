@@ -176,3 +176,30 @@ func TestPhoneRemoteUI2SupportLinksOnlyInHelp(t *testing.T) {
 		}
 	}
 }
+
+// TestPhoneRemoteUI2ShowsTheLogo: the preview hid the header's logo, so on an
+// iPhone the page carried no STR mark at all (discussion #1587; a MacBook's
+// Safari still showed the icon on its tab). The logo stays in the preview, a
+// little smaller on a phone-width screen; only the "ST Reborn" wordmark goes,
+// and the store app still drops the logo (html.inapp).
+func TestPhoneRemoteUI2ShowsTheLogo(t *testing.T) {
+	if !strings.Contains(indexHTML, "<header>\n<img src=\"/icon.png\" alt=\"STR\">") {
+		t.Error("the header no longer opens with the logo")
+	}
+	for _, want := range []string{
+		"html.ui2 header .brand { display:none !important; }",
+		"html.ui2 header img { flex:none; }",
+		"@media (max-width:440px) { html.ui2 header img { width:26px; height:26px; border-radius:6px; } }",
+	} {
+		if !strings.Contains(indexHTML, want) {
+			t.Errorf("the preview's header lost %q", want)
+		}
+	}
+	// No rule other than the store app's hides the logo.
+	hide := regexp.MustCompile(`(?m)^[^\n{}]*header img[^\n{]*\{[^}]*display:none[^}]*\}`)
+	for _, r := range hide.FindAllString(indexHTML, -1) {
+		if !strings.HasPrefix(r, "html.inapp header img,") {
+			t.Errorf("a rule hides the header logo outside the store app: %s", r)
+		}
+	}
+}
