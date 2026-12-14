@@ -495,6 +495,7 @@ func TestAdditionalWebhookOnRowTwoOnlyKeyFiresAndPlaysRowTwo(t *testing.T) {
 }
 
 func TestReplaceWebhookOnRowTwoOnlyKeyWithholdsTheSinglePress(t *testing.T) {
+	shortTakeoverSettle(t)
 	rig := newDoublePressRig(t, row2OnlyStore(t))
 	wh, hits := webhookHits(t, []int{3}, nil)
 	rig.h.webhooks = wh
@@ -530,6 +531,8 @@ func TestReplaceWebhookOnStationKeyWithholdsTheSpeakersOwnStart(t *testing.T) {
 	if len(withheld) != 1 || withheld[0] != 1 {
 		t.Fatalf("withheld slots %v, want [1]: the speaker's own start of the station must be refused", withheld)
 	}
+	// The speaker gives up the refused station; the webhook goes out then.
+	rig.h.OnSourceChanged(context.Background(), "LOCAL_INTERNET_RADIO", "INVALID_SOURCE")
 	waitHit(t, hits)
 	time.Sleep(100 * time.Millisecond)
 	if row1, row2 := rig.counts(); row1 != 0 || row2 != 0 {

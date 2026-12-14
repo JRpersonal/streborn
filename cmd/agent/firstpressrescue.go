@@ -284,6 +284,9 @@ func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {
 	// coming back out of standby is checked with the speaker first
 	// (phantomwake.go)
 	trackOnSourceChanged(from, to, h.beginWakeCheck(from, to))
+	// a takeover key's webhook waits for the speaker to give up its own
+	// start of the key (takeoversettle.go)
+	h.takeover.sourceChanged(to)
 	// the alarm clock: STANDBY ends a ringing alarm, AUX may snooze it
 	if h.onAlarmSource != nil {
 		h.onAlarmSource(from, to)
