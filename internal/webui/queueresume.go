@@ -122,7 +122,7 @@ func (s *Server) keepQueueForResume(why string) {
 	}
 	cur := st.items[st.order[st.pos]]
 	lp, ok := s.play.snapshot()
-	if ok && lp.boxURL != queueBoxURL(cur.URL, cur.Mime) {
+	if ok && !queueBoxURLIs(lp.boxURL, cur.URL, cur.Mime) {
 		// The folder moved on and the speaker has not been handed that track
 		// yet: a skip or an advance whose push was still under way when the
 		// speaker went off (the play record follows the push). What played is
@@ -134,7 +134,7 @@ func (s *Server) keepQueueForResume(why string) {
 			cur = st.items[st.order[pos]]
 		}
 	}
-	if !ok || lp.boxURL != queueBoxURL(cur.URL, cur.Mime) {
+	if !ok || !queueBoxURLIs(lp.boxURL, cur.URL, cur.Mime) {
 		// The play on record is not the folder's track, so a power-on resume
 		// would not be about this folder either.
 		s.logger.Info("queue resume: not keeping the folder, the play on record is not one of its tracks",
@@ -170,7 +170,7 @@ func (s *Server) keepQueueForResume(why string) {
 func queuePosOfBoxURL(st playQueueState, boxURL string) (int, bool) {
 	match := func(p int) bool {
 		i := st.order[p]
-		return i >= 0 && i < len(st.items) && queueBoxURL(st.items[i].URL, st.items[i].Mime) == boxURL
+		return i >= 0 && i < len(st.items) && queueBoxURLIs(boxURL, st.items[i].URL, st.items[i].Mime)
 	}
 	for p := st.pos - 1; p >= 0; p-- {
 		if match(p) {

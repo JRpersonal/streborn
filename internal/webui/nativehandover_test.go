@@ -269,7 +269,7 @@ func TestEveryUPnPPushPathUsesTheHandover(t *testing.T) {
 		{"spotifystart.go", "func (s *Server) startSpotifyContextLocked", "s.pushOverNativeStation(playCtx, st.name"},
 		{"boxsettings_http.go", "func (s *Server) playTrackWithWrongStateRepair", "s.pushOverNativeStation("},
 		{"librarykey.go", "func (s *Server) playLibraryFilePresetLocked", "s.pushOverNativeStation("},
-		{"queueplay.go", "func (s *Server) pushStream", "s.pushOverNativeStation("},
+		{"queueplay.go", "func (s *Server) pushStreamSized", "s.pushOverNativeStation("},
 		{"../../cmd/agent/agent.go", "spotifyMgr.SetOnActivate(", "webuiSrv.PushOverNativeStation("},
 	}
 	for _, tc := range cases {

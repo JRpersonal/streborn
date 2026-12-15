@@ -161,10 +161,17 @@ func nativeStationURLFor(slotURL, streamURL string, masterResolves bool) string 
 var rawStreamProxyPath = regexp.MustCompile(`^/stream/raw$`)
 
 // unwrapRawStreamProxy unwinds "/stream/raw?u=<base64 URL>" wrappers (an
-// ad-hoc app play routes the station through it) back to the origin URL, a few
-// levels deep in case of a double wrap. Any other URL comes back unchanged.
+// ad-hoc app play routes the station through it) and the library file relay
+// back to the origin URL, a few levels deep in case of a double wrap. Any
+// other URL comes back unchanged.
 func unwrapRawStreamProxy(raw string) string {
 	for i := 0; i < 5; i++ {
+		// The agent's relay of a library file (filerelay.go) unwinds to the
+		// file the same way.
+		if t, ok := parseFileRelayURL(raw); ok {
+			raw = t.origin
+			continue
+		}
 		u, err := url.Parse(raw)
 		if err != nil || !rawStreamProxyPath.MatchString(u.Path) {
 			return raw

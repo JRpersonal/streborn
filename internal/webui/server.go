@@ -786,6 +786,13 @@ type Server struct {
 	// keyLengthClientFn overrides the HTTP client of that check for tests.
 	// nil means defaultKeyLengthClient; a nil client skips the check.
 	keyLengthClientFn func() *http.Client
+	// fileServeProbes caches, per URL, how a media server serves a library
+	// file: with a length (handed over directly) or without one (played
+	// through the agent's file relay, #2563). See filerelay.go.
+	fileServeProbes fileServeProbes
+	// fileServeClientFn overrides the HTTP client of that probe for tests.
+	// nil means defaultFileServeProbeClient; a nil client skips the probe.
+	fileServeClientFn func() *http.Client
 
 	// play is the stream STR last told the box to play and the bookkeeping
 	// that travels with it: recall generation, re-push latch, stuck-buffer
@@ -2339,6 +2346,9 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/library/play-folder", s.handleLibraryPlayFolder)
 	// A music stick in the speaker, served as a ContentDirectory (usbmusic.go).
 	mux.HandleFunc("/usb/", s.handleUSB)
+	// A library file whose media server sends no length, served to the
+	// speaker with one (filerelay.go, #2563).
+	mux.HandleFunc(fileRelayPath, s.handleFileRelay)
 	mux.HandleFunc("/api/box/presets", s.handleBoxPresets)
 	mux.HandleFunc("/api/box/presets/recall", s.handleBoxPresetRecall)
 	mux.HandleFunc("/api/box/snapshot", s.handleBoxSnapshot)

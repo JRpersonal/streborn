@@ -65,6 +65,11 @@ type playRequest struct {
 	// 0 when unknown. Only recorded, so a hold that saves what plays keeps it
 	// like the "+" button does (#1467).
 	Bitrate int `json:"bitrate"`
+	// Size is the library file's size in bytes as its media server listed it
+	// (DIDL res@size), 0 when unknown. Optional: it only matters for a server
+	// that streams the file without a Content-Length, which the agent then
+	// relays to the speaker with this length (filerelay.go, #2563).
+	Size int64 `json:"size"`
 }
 
 // handleWebhooks gets (GET) or replaces (PUT) the webhook config. The config
@@ -166,6 +171,15 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	// ...and always played directly with the MIME of its extension, whether
 	// the caller named one or not (usbFileMIME).
 	req.Mime = usbFileMIME(req.URL, req.Mime)
+	// A client that replays what the speaker reports gets the file itself
+	// when that was the agent's relay of it (filerelay.go, #2563): the play
+	// below decides afresh how the speaker fetches it.
+	if t, ok := parseFileRelayURL(req.URL); ok {
+		req.URL = t.origin
+		if req.Size <= 0 {
+			req.Size = t.size
+		}
+	}
 	if req.URL == "" {
 		http.Error(w, "url required", http.StatusBadRequest)
 		return
@@ -258,7 +272,9 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	playDirect := req.Mime != "" && isPlainHTTPURL(req.URL)
 	playURL := boxurl.RawStream(req.URL)
 	if playDirect {
-		playURL = req.URL
+		// The file itself, or the agent's relay of it with a length when its
+		// server streams it without one (filerelay.go, #2563).
+		playURL = s.speakerFileURL(playCtx, req.URL, req.Mime, req.Size)
 	}
 	s.logger.Info("play request", "direct", playDirect, "mime", req.Mime, "codec", req.Codec, "url", req.URL)
 	// An explicit app play overrides any earlier stop latch and anchors the
@@ -313,7 +329,7 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	}
 	var meta upnp.TrackMeta
 	if playDirect && req.DurationSec > 0 {
-		meta = upnp.TrackMeta{Duration: time.Duration(req.DurationSec) * time.Second, Seekable: s.announceSeekable(playURL)}
+		meta = upnp.TrackMeta{Duration: time.Duration(req.DurationSec) * time.Second, Seekable: s.announceSeekable(req.URL)}
 	}
 	// The same for artist and album: a client that names neither (a replay
 	// from Recently played or Favourites recorded before they were kept, an

@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -939,6 +940,11 @@ type Item struct {
 	// DiscNumber is the disc of a multi-disc album (upnp:originalDiscNumber
 	// and the like), 0 when the server sends none.
 	DiscNumber int
+	// SizeBytes is the file size the server names in res@size, 0 when it
+	// names none. A server that streams the file without a Content-Length
+	// still often lists it here, and the agent hands the speaker that length
+	// through its own file relay (#2563).
+	SizeBytes int64
 }
 
 // Browse calls ContentDirectory:Browse on the server. objectID "0"
@@ -1251,6 +1257,7 @@ type didlItem struct {
 type didlR struct {
 	ProtocolInfo string `xml:"protocolInfo,attr"`
 	Duration     string `xml:"duration,attr"`
+	Size         string `xml:"size,attr"`
 	Value        string `xml:",chardata"`
 }
 
@@ -1326,17 +1333,19 @@ func didlToResult(res string, total, returned int) (BrowseResult, error) {
 		stream := ""
 		mime := ""
 		duration := 0
+		var size int64
 		if len(it.Res) > 0 {
 			r := pickPlayableRes(it.Res)
 			stream = r.Value
 			mime = mimeFromProtocolInfo(r.ProtocolInfo)
 			duration = parseHMS(r.Duration)
+			size = parseResSize(r.Size)
 		}
 		out.Items = append(out.Items, Item{
 			ID: it.ID, ParentID: it.ParentID, Title: it.Title,
 			Class: it.Class, Artist: it.Artist, Album: it.Album,
 			AlbumArtURL: it.AlbumArt, StreamURL: stream,
-			MimeType: mime, DurationSec: duration,
+			MimeType: mime, DurationSec: duration, SizeBytes: size,
 			TrackNumber: firstNumber(it.TrackNumber),
 			DiscNumber:  firstNumber(it.DiscNumbers, it.DiscNumbers2),
 		})
@@ -1397,6 +1406,16 @@ func mimeFromProtocolInfo(pi string) string {
 		return ""
 	}
 	return parts[2]
+}
+
+// parseResSize reads res@size, 0 when it is missing, malformed or not
+// positive.
+func parseResSize(v string) int64 {
+	n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
 }
 
 func parseHMS(d string) int {

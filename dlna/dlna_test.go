@@ -477,3 +477,30 @@ func TestSearchCriteriaCoversArtistAndAlbum(t *testing.T) {
 		t.Errorf("SearchTitleOnly must not widen the criteria: %s", got)
 	}
 }
+
+// #2563: res@size is kept, so a file whose server streams it without a
+// Content-Length can still reach the speaker with its length.
+func TestParseBrowseResponse_ResSize(t *testing.T) {
+	didl := `&lt;DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" ` +
+		`xmlns:dc="http://purl.org/dc/elements/1.1/"&gt;` +
+		`&lt;item id="1" parentID="0"&gt;&lt;dc:title&gt;Concert&lt;/dc:title&gt;` +
+		`&lt;res protocolInfo="http-get:*:audio/mpeg:*" duration="1:00:00" size="86400000"&gt;http://192.0.2.1:55555/content/01.mp3&lt;/res&gt;&lt;/item&gt;` +
+		`&lt;item id="2" parentID="0"&gt;&lt;dc:title&gt;No size&lt;/dc:title&gt;` +
+		`&lt;res protocolInfo="http-get:*:audio/mpeg:*" size="?"&gt;http://192.0.2.1:55555/content/02.mp3&lt;/res&gt;&lt;/item&gt;` +
+		`&lt;/DIDL-Lite&gt;`
+	soap := "<?xml version=\"1.0\"?>\n<Envelope><Body><BrowseResponse><Result>" + didl +
+		"</Result><NumberReturned>2</NumberReturned><TotalMatches>2</TotalMatches></BrowseResponse></Body></Envelope>"
+	res, err := parseBrowseResponse([]byte(soap))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Items) != 2 {
+		t.Fatalf("want 2 items, got %d", len(res.Items))
+	}
+	if got := res.Items[0].SizeBytes; got != 86400000 {
+		t.Errorf("size = %d, want 86400000", got)
+	}
+	if got := res.Items[1].SizeBytes; got != 0 {
+		t.Errorf("malformed size = %d, want 0", got)
+	}
+}

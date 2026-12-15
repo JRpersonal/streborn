@@ -258,7 +258,7 @@ func (s *Server) noteFolderPlace(why string) {
 	// as it stopped: what played is the track on record (keepQueueForResume).
 	if lp, ok := s.play.snapshot(); ok {
 		cur := st.items[st.order[pos]]
-		if lp.boxURL != queueBoxURL(cur.URL, cur.Mime) {
+		if !queueBoxURLIs(lp.boxURL, cur.URL, cur.Mime) {
 			if found, ok := queuePosOfBoxURL(st, lp.boxURL); ok {
 				pos = found
 			}

@@ -577,8 +577,25 @@ func (s *Server) queueBoxInZone() bool {
 // exactly like handlePlay, and records it as the last play. The caller must
 // hold boxCmdMu.
 func (s *Server) pushStream(ctx context.Context, url, title, art, mime, artist, album string, dur time.Duration) error {
+	return s.pushStreamSized(ctx, url, title, art, mime, artist, album, dur, 0)
+}
+
+// pushQueueItem is pushStream for a queue track, with the size its media
+// server listed for it.
+func (s *Server) pushQueueItem(ctx context.Context, it queueItem) error {
+	return s.pushStreamSized(ctx, it.URL, it.Title, it.Art, it.Mime, it.Artist, it.Album, it.Duration, it.Size)
+}
+
+// pushStreamSized is pushStream with the file's listed size (DIDL res@size, 0
+// when unknown): a direct file whose server streams it without a length goes
+// to the speaker through the agent's relay with that length (filerelay.go,
+// #2563).
+func (s *Server) pushStreamSized(ctx context.Context, url, title, art, mime, artist, album string, dur time.Duration, size int64) error {
 	playDirect := queuePlaysDirect(url, mime)
 	playURL := queueBoxURL(url, mime)
+	if playDirect {
+		playURL = s.speakerFileURL(ctx, url, mime, size)
+	}
 	// A folder started while the speaker plays a native station must stop
 	// that station first, or the firmware swallows the push (#1065).
 	err := s.pushOverNativeStation(ctx, title, func() error {
@@ -637,12 +654,24 @@ func queuePlaysDirect(url, mime string) bool {
 }
 
 // queueBoxURL is the address pushStream hands the box for a queue track, and
-// so the URL the play record (setLastPlay) holds while that track plays.
+// so the URL the play record (setLastPlay) holds while that track plays. A
+// file whose server sends no length is handed over through the agent's relay
+// instead (filerelay.go); queueBoxURLIs matches both.
 func queueBoxURL(url, mime string) string {
 	if queuePlaysDirect(url, mime) {
 		return url
 	}
 	return boxurl.RawStream(url)
+}
+
+// queueBoxURLIs reports whether boxURL is the address pushStream handed the
+// box for the queue track url: its queueBoxURL, or the agent's relay of the
+// file (#2563).
+func queueBoxURLIs(boxURL, url, mime string) bool {
+	if boxURL == queueBoxURL(url, mime) {
+		return true
+	}
+	return queuePlaysDirect(url, mime) && isFileRelayURL(boxURL) && fileRelayOrigin(boxURL) == url
 }
 
 func (s *Server) queueCtx() context.Context {
@@ -819,7 +848,7 @@ func (s *Server) runQueueStartLocked(ctx context.Context, spec queueStartSpec) e
 		s.recentClearQueueCard()
 	}
 	s.noteQueueStart(len(items), start, shuffle, rep, it.Title, it.Duration, "resumed", spec.resume != nil)
-	if err := s.pushStream(ctx, it.URL, it.Title, it.Art, it.Mime, it.Artist, it.Album, it.Duration); err != nil {
+	if err := s.pushQueueItem(ctx, it); err != nil {
 		s.noteQueueEnd("the first track could not be pushed to the box")
 		return err
 	}
@@ -1046,7 +1075,7 @@ func (s *Server) advanceAndPlayEnded(natural bool, gen int, why string, ended tr
 	}
 	s.ClearUserStop()
 	it = s.withStickLength(s.queueCtx(), it)
-	if err := s.pushStream(s.queueCtx(), it.URL, it.Title, it.Art, it.Mime, it.Artist, it.Album, it.Duration); err != nil {
+	if err := s.pushQueueItem(s.queueCtx(), it); err != nil {
 		s.noteQueuePushFailed()
 		s.logger.Warn("queue advance: play failed", "why", why, "title", it.Title, "err", err)
 		return
@@ -1079,7 +1108,7 @@ func (s *Server) retryQueueTrackStart(gen int, trackStart time.Time) bool {
 	s.ensureBoxReady(ctx)
 	s.ClearUserStop()
 	it = s.withStickLength(ctx, it)
-	if err := s.pushStream(ctx, it.URL, it.Title, it.Art, it.Mime, it.Artist, it.Album, it.Duration); err != nil {
+	if err := s.pushQueueItem(ctx, it); err != nil {
 		s.logger.Warn("queue watcher: the second start failed too", "title", it.Title, "err", err)
 		return false
 	}
@@ -1150,7 +1179,7 @@ func (s *Server) queueSkipLocked(forward bool) (queueItem, bool, error) {
 	}
 	s.ClearUserStop()
 	it = s.withStickLength(s.queueCtx(), it)
-	if err := s.pushStream(s.queueCtx(), it.URL, it.Title, it.Art, it.Mime, it.Artist, it.Album, it.Duration); err != nil {
+	if err := s.pushQueueItem(s.queueCtx(), it); err != nil {
 		s.noteQueuePushFailed()
 		return queueItem{}, false, err
 	}
@@ -1882,6 +1911,9 @@ type queueStartItem struct {
 	DurationSec int    `json:"duration_sec"`
 	Artist      string `json:"artist"`
 	Album       string `json:"album"`
+	// Size is the file size the media server listed (DIDL res@size), 0 or
+	// absent when unknown (filerelay.go, #2563).
+	Size int64 `json:"size"`
 }
 
 // queueCard is the optional Recently-played folder identity the desktop app
@@ -1925,6 +1957,7 @@ func toQueueItems(in []queueStartItem) []queueItem {
 			Duration: time.Duration(it.DurationSec) * time.Second,
 			Artist:   it.Artist,
 			Album:    it.Album,
+			Size:     it.Size,
 		})
 	}
 	return out

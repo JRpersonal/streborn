@@ -19,6 +19,9 @@ import (
 func TestMain(m *testing.M) {
 	defaultPrearmProbe = func(context.Context, string) (time.Duration, bool) { return 0, false }
 	defaultKeyLengthClient = func() *http.Client { return nil }
+	// Nor does a library play ask a placeholder media server how it serves a
+	// file (filerelay.go); a test that exercises it sets fileServeClientFn.
+	defaultFileServeProbeClient = func() *http.Client { return nil }
 	// No save reads a station homepage from a test: the homepage icon lookup
 	// answers "none" unless a test sets its own.
 	homepageIconLookup = func(context.Context, string) string { return "" }

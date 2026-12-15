@@ -50,6 +50,9 @@ const seekBlockedWhy = "the media server of this track could not continue a song
 // mediaHostKey is the server part (host:port, lower case) of a track URL, ""
 // when the URL has none.
 func mediaHostKey(raw string) string {
+	// A file the speaker fetches through the agent's relay belongs to its
+	// media server, not to the agent (filerelay.go).
+	raw = fileRelayOrigin(raw)
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Host == "" {
 		return ""
@@ -204,7 +207,7 @@ func (s *Server) replayAfterFailedSeek(gen int, sd seekDrop) bool {
 	defer func() { unmute(seeked) }()
 	s.ClearUserStop()
 	it = s.withStickLength(ctx, it)
-	if err := s.pushStream(ctx, it.URL, it.Title, it.Art, it.Mime, it.Artist, it.Album, it.Duration); err != nil {
+	if err := s.pushQueueItem(ctx, it); err != nil {
 		s.logger.Warn("seek: handing the track over again failed", "title", it.Title, "err", err)
 		return false
 	}

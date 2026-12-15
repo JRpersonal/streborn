@@ -19,6 +19,10 @@ type queueItem struct {
 	Duration time.Duration // 0 when the DLNA server did not report one
 	Artist   string        // "" when the media server named none
 	Album    string        // "" when the media server named none
+	// Size is the file size the media server listed (DIDL res@size), 0 when
+	// unknown. Only used when the server streams the file without a length
+	// (filerelay.go, #2563).
+	Size int64
 	// Skip is a track the queue steps over instead of handing it to the
 	// speaker: a file on this speaker's own USB stick whose sample rate the
 	// speaker cannot play (usbhires.go). It stays in the list, so the folder
