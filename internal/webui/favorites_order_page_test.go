@@ -291,7 +291,7 @@ func TestPhoneRemoteFavouritesEditMode(t *testing.T) {
 	}
 	block := pageSection(t, "var I18N8 = {", "\n};")
 	for _, key := range []string{"favEdit", "favDone", "favUp", "favDown"} {
-		if n := len(regexp.MustCompile(`\b` + key + `:"[^"]+"`).FindAllString(block, -1)); n < 12 {
+		if n := len(regexp.MustCompile(`\b`+key+`:"[^"]+"`).FindAllString(block, -1)); n < 12 {
 			t.Errorf("%s is in %d language tables, want every one", key, n)
 		}
 	}
