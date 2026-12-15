@@ -44,7 +44,7 @@ export function worldMapURL(locale) {
     try { loc = getLocale(); } catch { /* default en */ }
   }
   // The site's own code for the language (zh-Hant is /zh-tw/), English for a
-  // language the site does not have: /it/ would be a dead page.
+  // language the site does not have: a path it lacks would be a dead page.
   const site = siteLang(loc || 'en');
   const prefix = site === 'en' ? '' : '/' + site;
   return 'https://st-reborn.de' + prefix + '/?share&src=app#community';

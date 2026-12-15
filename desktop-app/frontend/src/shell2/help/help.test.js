@@ -197,8 +197,8 @@ describe('About links', () => {
     expect(websiteURL({ websiteUrl: 'https://st-reborn.de' }, 'de')).toBe('https://st-reborn.de/de/');
     expect(websiteURL({}, 'zh-Hant')).toBe('https://st-reborn.de/zh-tw/');
     expect(websiteURL({}, 'zh-Hans')).toBe('https://st-reborn.de/zh-cn/');
-    expect(websiteURL({}, 'pt-BR')).toBe('https://st-reborn.de');
-    expect(websiteURL({}, 'it')).toBe('https://st-reborn.de');
+    expect(websiteURL({}, 'pt-BR')).toBe('https://st-reborn.de/pt-br/');
+    expect(websiteURL({}, 'it')).toBe('https://st-reborn.de/it/');
     expect(websiteURL({ websiteUrl: 'https://example.org' }, 'de')).toBe('https://example.org');
   });
 
