@@ -5,10 +5,8 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
-	"strings"
 	"syscall"
 	"time"
 )
@@ -70,22 +68,4 @@ func (a *App) runWingetUpgrade(exe, version string) WingetUpdateResult {
 		"winget", winget, "command", wingetManualCommand(), "exe", exe)
 	a.quitAfterRelaunchArmed(pid)
 	return wingetOutcome(wingetReasonStarted)
-}
-
-// createShortcut writes lnk pointing at exe through WScript.Shell in a hidden
-// PowerShell. No COM binding in Go: go-ole is only an indirect dependency, and
-// the retargeter after a rename already goes this way.
-func createShortcut(lnk, exe string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
-		"-Command", startMenuShortcutScript(lnk, exe))
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
-	}
-	if !fileExists(lnk) {
-		return errors.New("shortcut missing although PowerShell reported success")
-	}
-	return nil
 }

@@ -119,41 +119,6 @@ func TestWingetOutcome(t *testing.T) {
 	}
 }
 
-func TestDecideWingetShortcut(t *testing.T) {
-	cases := []struct {
-		managed, done, exists bool
-		want                  shortcutDecision
-	}{
-		{false, false, false, shortcutSkip},         // not winget: never
-		{false, false, true, shortcutSkip},          // not winget, even with an entry
-		{true, false, false, shortcutCreate},        // first winget start
-		{true, false, true, shortcutRecordExisting}, // entry already there: keep it, remember
-		{true, true, false, shortcutSkip},           // user deleted it: stays deleted
-		{true, true, true, shortcutSkip},            // done
-	}
-	for _, c := range cases {
-		if got := decideWingetShortcut(c.managed, c.done, c.exists); got != c.want {
-			t.Errorf("decideWingetShortcut(%v,%v,%v) = %v, want %v", c.managed, c.done, c.exists, got, c.want)
-		}
-	}
-}
-
-func TestStartMenuShortcut(t *testing.T) {
-	if got := startMenuShortcutPath(""); got != "" {
-		t.Errorf("no APPDATA should give no path, got %q", got)
-	}
-	want := filepath.Join("AD", "Microsoft", "Windows", "Start Menu", "Programs", "ST Reborn.lnk")
-	if got := startMenuShortcutPath("AD"); got != want {
-		t.Errorf("path = %q, want %q", got, want)
-	}
-	s := startMenuShortcutScript(`C:\x\ST Reborn.lnk`, `C:\pkg\o'k\STR-Windows.exe`)
-	for _, w := range []string{"WScript.Shell", `$l.TargetPath='C:\pkg\o''k\STR-Windows.exe'`, `$l.IconLocation='C:\pkg\o''k\STR-Windows.exe,0'`, "$l.Save()"} {
-		if !strings.Contains(s, w) {
-			t.Errorf("shortcut script lacks %q:\n%s", w, s)
-		}
-	}
-}
-
 func TestReadWingetFailMarker(t *testing.T) {
 	p := filepath.Join(t.TempDir(), wingetFailMarkerName)
 	if _, ok := readWingetFailMarker(p); ok {
