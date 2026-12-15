@@ -72,6 +72,16 @@ type updateResumeMarker struct {
 	// have no battery clock, so the reader waits for a plausible clock
 	// before it judges the age.
 	At time.Time `json:"at"`
+	// Why is what restarts the speaker: "" for an agent update,
+	// restartWhyMemory for the memory guard (resume_restart.go). Absent in
+	// markers from older agents, which were all updates.
+	Why string `json:"why,omitempty"`
+	// PosSec and DurSec: where a music file played on its own was when the
+	// marker was written, and its length. The resume continues the file
+	// there instead of from its start (resume_restart.go). Zero for a
+	// station and for every update marker.
+	PosSec int `json:"posSec,omitempty"`
+	DurSec int `json:"durSec,omitempty"`
 	// followUp marks the second resume, after the engine delivery that
 	// followed the restart. Never on the NAND.
 	followUp bool
@@ -163,6 +173,9 @@ type updateResumeState struct {
 	// engine delivery that quietens the speaker afterwards can put it back.
 	resumed   *updateResumeMarker
 	resumedAt time.Time
+	// restartPlanned: this agent wrote a memory-guard marker and the restart
+	// has not reached it yet (resume_restart.go, CancelRestartResume).
+	restartPlanned bool
 }
 
 func (s *Server) updateResumeFile() string {
@@ -333,7 +346,7 @@ func updateResumeSkipReason(in updateResumeInput) string {
 		return "STR has no record of what the speaker is playing"
 	}
 	if isSpotifyBoxURL(in.last.boxURL) {
-		return "Spotify is not started again after an update: its engine is replaced along with the agent"
+		return "Spotify is not started again after a restart: its engine starts afresh with the agent"
 	}
 	if live && in.np.Source == "UPNP" && !locationServedBySTR(in.np.Location, in.last.boxURL) {
 		return "the speaker is playing something STR did not start"
@@ -387,24 +400,26 @@ func (s *Server) planUpdateResume(np nowPlayingSnapshot) *updateResumeMarker {
 // writeUpdateResumeMarker puts the marker on the NAND right before the
 // restart. The write is synced (atomicfile), so it is also safe in front of
 // the exit that hands over to the swap helper. A nil marker writes nothing
-// and clears one a failed earlier attempt may have left.
-func (s *Server) writeUpdateResumeMarker(m *updateResumeMarker) {
+// and clears one a failed earlier attempt may have left. It reports whether
+// a marker is on the NAND now.
+func (s *Server) writeUpdateResumeMarker(m *updateResumeMarker) bool {
 	path := s.updateResumeFile()
 	if m == nil {
 		_ = os.Remove(path)
-		return
+		return false
 	}
 	m.At = s.updateResumeEffects().now().UTC()
 	b, err := json.Marshal(m)
 	if err != nil {
-		return
+		return false
 	}
 	if err := atomicfile.WriteFile(path, b, 0o644); err != nil {
-		s.logger.Warn("resume after update: could not write the marker, the speaker stays silent after this update", "err", err)
-		return
+		s.logger.Warn(m.label()+": could not write the marker, the speaker stays silent after this restart", "err", err)
+		return false
 	}
-	s.logger.Info("resume after update: the speaker was playing, it carries on after the restart",
+	s.logger.Info(m.label()+": the speaker was playing, it carries on after the restart",
 		"title", s.updateResumeTitle(m.BoxURL), "volume", m.Volume)
+	return true
 }
 
 // updateResumeTitle is the title of the play on record when it is still url.
@@ -497,6 +512,8 @@ func (s *Server) runUpdateResume(m updateResumeMarker) {
 func updateResumeStaleReason(m updateResumeMarker, now time.Time) string {
 	age := now.Sub(m.At)
 	switch {
+	case m.Why == restartWhyMemory && age > restartResumeMaxAge:
+		return "the restart was too long ago"
 	case age > updateResumeMaxAge:
 		return "the update was too long ago"
 	case age < -time.Minute:
@@ -510,8 +527,9 @@ func updateResumeStaleReason(m updateResumeMarker, now time.Time) string {
 // outcome uses the marker up.
 func (s *Server) attemptUpdateResume(m updateResumeMarker) (keep bool) {
 	fx, tm := s.updateResumeEffects(), s.updateResumeTimes()
+	lbl := m.label()
 	skip := func(reason string, args ...any) bool {
-		s.logger.Info("resume after update: not starting the speaker again", append([]any{"reason", reason}, args...)...)
+		s.logger.Info(lbl+": not starting the speaker again", append([]any{"reason", reason}, args...)...)
 		return false
 	}
 	// The wall clock starts in the past on every boot and is corrected from
@@ -530,7 +548,7 @@ func (s *Server) attemptUpdateResume(m updateResumeMarker) (keep bool) {
 	}
 	fx.sleep(tm.settle)
 	if s.engineUploads.Load() > 0 {
-		s.logger.Info("resume after update: the Spotify engine is being delivered, starting the speaker again once that is done")
+		s.logger.Info(lbl + ": the Spotify engine is being delivered, starting the speaker again once that is done")
 		return true
 	}
 	if cur := s.play.current(); updateResumeSuperseded(m, cur) {
@@ -541,6 +559,9 @@ func (s *Server) attemptUpdateResume(m updateResumeMarker) (keep bool) {
 	// before it was armed.)
 	if !m.followUp && s.explicitStopAfter(time.Time{}) {
 		return skip("playback was stopped or paused after the restart")
+	}
+	if m.Why == restartWhyMemory && s.standbyStoppedRecently() {
+		return skip("the speaker was switched off after the restart")
 	}
 	var np nowPlayingSnapshot
 	for i := 0; ; i++ {
@@ -557,7 +578,7 @@ func (s *Server) attemptUpdateResume(m updateResumeMarker) (keep bool) {
 		// Not playing for long: the stream died with the old agent and only
 		// the speaker's buffer is left (updateResumeFeedLost). The station is
 		// started again before the buffer runs dry.
-		s.logger.Info("resume after update: the speaker plays out the buffer of the stream the old agent fed, starting it again",
+		s.logger.Info(lbl+": the speaker plays out the buffer of the stream the old agent fed, starting it again",
 			"source", np.Source, "playStatus", np.PlayStatus, "signal", "this agent's stream proxy has served nothing since it started")
 		m.feedLost = true
 	case isPlayingStatus(np.PlayStatus) || np.PlayStatus == "PAUSE_STATE":
@@ -594,26 +615,26 @@ func (s *Server) attemptUpdateResume(m updateResumeMarker) (keep bool) {
 		}
 		if done, err = fx.push(m); err == nil {
 			if done {
-				s.logger.Info("resume after update: the speaker started the station again by itself, nothing to push", "url", m.BoxURL)
+				s.logger.Info(lbl+": the speaker started the station again by itself, nothing to push", "url", m.BoxURL)
 			}
 			break
 		}
 		if errors.Is(err, errUpdateResumeSuperseded) {
 			return skip("another station was started while the speaker woke up", s.updateResumeRecordArgs(m, s.play.current())...)
 		}
-		s.logger.Info("resume after update: the speaker did not take the stream yet", "attempt", i+1, "err", err)
+		s.logger.Info(lbl+": the speaker did not take the stream yet", "attempt", i+1, "err", err)
 	}
 	if err != nil {
-		s.logger.Warn("resume after update: could not start the speaker again", "err", err, "url", m.BoxURL)
+		s.logger.Warn(lbl+": could not start the speaker again", "err", err, "url", m.BoxURL)
 		return false
 	}
 	switch {
 	case done:
 		// logged above
 	case m.followUp:
-		s.logger.Info("resume after update: carried on again after the Spotify engine delivery", "url", m.BoxURL)
+		s.logger.Info(lbl+": carried on again after the Spotify engine delivery", "url", m.BoxURL)
 	default:
-		s.logger.Info("resume after update: the speaker carries on with what it was playing before the update",
+		s.logger.Info(lbl+": the speaker carries on with what it was playing before the restart",
 			"url", m.BoxURL, "title", s.updateResumeTitle(m.BoxURL), "ageSec", int(fx.now().Sub(m.At).Seconds()))
 	}
 	st := &s.updResume
@@ -712,6 +733,9 @@ func (s *Server) pushUpdateResume(m updateResumeMarker) (done bool, err error) {
 	if s.renderer == nil {
 		return false, errNoRenderer
 	}
+	if m.Why == restartWhyMemory && m.PosSec > 0 {
+		return s.pushRestartFile(m)
+	}
 	cur := s.play.current()
 	if updateResumeSuperseded(m, cur) {
 		return false, errUpdateResumeSuperseded
@@ -756,7 +780,7 @@ func (s *Server) pushUpdateResume(m updateResumeMarker) (done bool, err error) {
 	s.noteAutoResumeAttempt()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	_, err = s.resumePushLocked(ctx, "resume after update", true, cur.boxURL, cur.title, cur.art, cur.mime, cur.ts)
+	_, err = s.resumePushLocked(ctx, m.label(), true, cur.boxURL, cur.title, cur.art, cur.mime, cur.ts)
 	return false, err
 }
 

@@ -1122,6 +1122,22 @@ of times an hour instead of rebooting at minute 20. Kill switch:
 `/mnt/nv/streborn/spotify-chain-mb` = `0`. The memory guard stays as the
 backstop.
 
+**The same drain outside Spotify.** A single hour-long MP3 played directly
+from a router's media server drained an ST20 the same way (2026-12-15,
+FW 27.0.6: 33.5 MB to 13.9 MB in the first 32 minutes of the file, about
+0.5 to 0.6 MB per minute, down to 3.9 MB later the same afternoon), and STR
+cannot seam a file the speaker fetches itself. There the guard's restart is
+the only way out, so it no longer ends the music: right before the reboot it
+writes the update resume's NAND marker (`resume-after-update` with `"why":"memory"`,
+`internal/webui/resume_restart.go`) with the file's position and length and
+the level, and the agent after the reboot wakes the speaker, hands the file
+over again and seeks 5 s before the saved position (a station simply starts
+again). The marker is used once, only within 10 minutes, and not after a
+stop or a power-off in the minute before the reboot reaches the firmware.
+Field test without waiting for the leak: `touch /mnt/nv/streborn/memguard-test`
+on a speaker that plays; the next guard check (within 60 s) removes the flag
+and acts as if memory were critically low.
+
 ## Play after Pause freezes a directly played file
 
 **Symptom.** A finite file handed to the UPnP renderer directly (a music

@@ -94,6 +94,8 @@ func snapshotOf(np *boxapi.NowPlaying) nowPlayingSnapshot {
 		Location:   np.ContentItem.Location,
 		ItemName:   np.ContentItem.ItemName,
 		PlayStatus: np.PlayStatus,
+		Position:   np.Position,
+		Total:      np.Total,
 	}
 }
 

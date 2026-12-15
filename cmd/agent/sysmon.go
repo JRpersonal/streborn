@@ -397,22 +397,41 @@ const (
 	memGuardMinUptimeSec = 900 // never reboot in the first 15 min (boot-loop guard)
 )
 
+// memGuardTestFlag is a one-shot NAND flag for a field test of the guard and
+// of the resume after it: while it exists, the next check acts as if memory
+// were critically low (uptime gate included) and removes it first, so it can
+// never cause a second restart. Create it over SSH on a speaker that plays.
+var memGuardTestFlag = "/mnt/nv/streborn/memguard-test"
+
+// consumeMemGuardTestFlag reports whether the test flag was there, removing it.
+func consumeMemGuardTestFlag(logger *slog.Logger) bool {
+	if os.Remove(memGuardTestFlag) != nil {
+		return false
+	}
+	logger.Warn("memory guard: test flag found and removed, acting as if memory were critically low", "flag", memGuardTestFlag)
+	return true
+}
+
 // memoryGuardCheck reboots the box when free memory is critically low and the
 // box is idle, to clear the accumulated firmware leak from Spotify playback.
 // Conservative and heavily logged: it skips while Spotify streams, while the
 // box is playing anything (do not interrupt radio either), and early after
 // boot. The reboot itself clears the condition, so no loop stamp is needed.
-func memoryGuardCheck(logger *slog.Logger, sp *spotify.Manager, boxHost string) {
+// A box that plays gets a resume marker first (webui.PlanRestartResume), so
+// the agent after the reboot carries on with the station or the file, at the
+// position the file had.
+func memoryGuardCheck(logger *slog.Logger, sp *spotify.Manager, boxHost string, srv *webui.Server) {
 	avail, _ := readMemKB()
-	if avail < 0 || avail > memGuardThresholdKB {
+	forced := consumeMemGuardTestFlag(logger)
+	if !forced && (avail < 0 || avail > memGuardThresholdKB) {
 		return // healthy
 	}
-	if up := readUptimeSec(); up >= 0 && up < memGuardMinUptimeSec {
+	if up := readUptimeSec(); !forced && up >= 0 && up < memGuardMinUptimeSec {
 		logger.Warn("memory guard: low memAvail but uptime too short, holding off", "memAvailKB", avail, "uptimeSec", up)
 		return
 	}
 	playing := (sp != nil && sp.Streaming()) || boxIsPlaying(boxHost)
-	if playing && avail > memGuardCriticalKB {
+	if !forced && playing && avail > memGuardCriticalKB {
 		// Tolerate low memory during playback to avoid interrupting, but only down
 		// to the critical floor. The Spotify manager's single-connection invariant
 		// should keep steady playback stable; this is a last-resort net for any
@@ -426,9 +445,15 @@ func memoryGuardCheck(logger *slog.Logger, sp *spotify.Manager, boxHost string) 
 		return
 	}
 	logger.Warn("memory guard: memAvail critically low, rebooting box to clear firmware leak", "memAvailKB", avail, "playing", playing)
+	if playing && srv != nil {
+		srv.PlanRestartResume()
+	}
 	_ = exec.Command("sync").Run()
 	if err := exec.Command("reboot").Run(); err != nil {
 		logger.Error("memory guard: reboot failed", "err", err)
+		if srv != nil {
+			srv.CancelRestartResume("the restart failed")
+		}
 	}
 }
 

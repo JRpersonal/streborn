@@ -2169,7 +2169,7 @@ func (a *agent) startBackground() error {
 				checkNetworkReachability(logger, reachWifi)
 				leaseRec.check()
 			case <-guard.C:
-				memoryGuardCheck(logger, spotifyMgr, a.flags.boxHost)
+				memoryGuardCheck(logger, spotifyMgr, a.flags.boxHost, a.webuiSrv)
 			}
 		}
 	}()
