@@ -1106,6 +1106,9 @@ func (s *Server) NoteExplicitStop() {
 	s.lastExplicitStop = time.Now()
 	s.lastExplicitStopMu.Unlock()
 	s.noteStationVolumeStopped()
+	// Stopped in the minute before a memory restart reaches the speaker:
+	// the speaker stays silent after it (resume_restart.go).
+	s.CancelRestartResume("playback was stopped or paused before the restart")
 	// A stop or pause asked for in the app or on the phone ends a ringing
 	// alarm and cancels its pending snooze (alarmsnooze.go).
 	s.endRing(0, "playback was stopped or paused in the app or on the phone")
@@ -1178,6 +1181,7 @@ func (s *Server) RecentlyPoweredOff() bool { return s.standbyStoppedRecently() }
 func (s *Server) noteStandbyStop() {
 	s.standbyStop.noteStop()
 	s.NoteUserStop()
+	s.CancelRestartResume("the speaker was switched off before the restart")
 	// Switched off at the speaker: an engine kept running by a recall window
 	// must not decode on to nobody and bring the speaker back.
 	s.tellSpotifyUserStopped("power-off")

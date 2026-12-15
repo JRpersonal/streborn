@@ -147,6 +147,92 @@ func (s *Server) retrySingleTrackStart(tr singleTrack, gen uint64, playStart tim
 	return s.setLastPlayFile(tr), true
 }
 
+// midFileDropReplayGap bounds the mid-file drop repair to one per this much
+// play, so a file or server that keeps failing ends the watch as before.
+const midFileDropReplayGap = 5 * time.Minute
+
+// midFileDropMargin is how far from either end of the file a drop has to be
+// to count as mid-file: near the start a plain retry is the same thing, and
+// near the end the file was as good as over.
+const midFileDropMargin = 30 * time.Second
+
+// midFileDrop reports whether a drop at pos of a file of length end is worth
+// continuing: the length is known and the position is well inside it.
+func midFileDrop(pos, end time.Duration) bool {
+	return end > 0 && pos >= midFileDropMargin && end-pos >= midFileDropMargin
+}
+
+// replayFileAfterDrop hands a lone file that the speaker dropped in its middle
+// over again and continues it a few seconds before where it was. It re-checks
+// under boxCmdMu that nothing newer took the speaker, nobody stopped it, no
+// key was pressed on it since the file last played on (since), and it is not
+// busy with anything else. It returns the new play's generation, where the file
+// continues (0: its start, when the speaker refused the jump) and whether it
+// was handed over again.
+func (s *Server) replayFileAfterDrop(tr singleTrack, gen uint64, pos time.Duration, since time.Time) (uint64, time.Duration, bool) {
+	s.boxCmdMu.Lock()
+	defer s.boxCmdMu.Unlock()
+	if s.RecallGeneration() != gen || s.queue.isActive() || s.userStoppedRecently() {
+		return 0, 0, false
+	}
+	if s.userActivityFn != nil && s.userActivityFn().After(since) {
+		s.logger.Info("single track: not continuing the dropped file, a key was pressed on the speaker meanwhile", "title", tr.title)
+		return 0, 0, false
+	}
+	if standby, busy := s.boxPlayState(); standby || busy {
+		s.logger.Info("single track: not continuing the dropped file, the speaker is off or plays something else",
+			"title", tr.title, "standby", standby)
+		return 0, 0, false
+	}
+	at := restartSeekTarget(int(pos / time.Second))
+	s.logger.Warn("single track: the speaker dropped the file in its middle, handing it over again to continue where it was",
+		"title", tr.title, "posSec", int(pos.Seconds()), "atSec", int(at.Seconds()))
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.queueCtx()), 25*time.Second)
+	defer cancel()
+	times := s.fileResumeTimes()
+	unmute := s.muteForFileRestart(ctx, tr.title)
+	seeked := false
+	defer func() { unmute(seeked) }()
+	s.ClearUserStop()
+	meta := tr.meta
+	meta.Seekable = s.announceSeekable(tr.boxURL)
+	err := s.playTrackWithWrongStateRepair(ctx, tr.boxURL, tr.title, tr.art, tr.mime, meta)
+	if err != nil {
+		// The Wi-Fi that dropped the file may need a moment more.
+		time.Sleep(times.seekDelay)
+		err = s.playTrackWithWrongStateRepair(ctx, tr.boxURL, tr.title, tr.art, tr.mime, meta)
+	}
+	if err != nil {
+		s.logger.Warn("single track: handing the dropped file over again failed", "title", tr.title, "err", err)
+		return 0, 0, false
+	}
+	newGen := s.setLastPlayFile(tr)
+	time.Sleep(times.seekDelay)
+	err = s.renderer.Seek(ctx, at)
+	if err != nil {
+		time.Sleep(times.seekRetry)
+		err = s.renderer.Seek(ctx, at)
+	}
+	if err != nil {
+		s.logger.Warn("single track: the speaker refused the jump back, the file plays from its start",
+			"title", tr.title, "at", at.String(), "err", err)
+		return newGen, 0, true
+	}
+	seeked = true
+	s.logger.Info("single track: the dropped file continues where it was", "title", tr.title, "at", at.String())
+	return newGen, at, true
+}
+
+// dropSince is the moment a key press counts against the mid-file repair
+// from: the last poll that saw the file play on, or one poll back. A volume
+// key pressed half an hour into the file is no choice against it.
+func dropSince(lastPosAt time.Time, poll time.Duration) time.Time {
+	if !lastPosAt.IsZero() {
+		return lastPosAt
+	}
+	return time.Now().Add(-poll)
+}
+
 func (s *Server) watchSingleTrackEnd(tr singleTrack, gen uint64) {
 	// gen moves with every replay and start retry; the record is marked under
 	// the generation the watch ended on.
@@ -227,6 +313,9 @@ func (s *Server) watchOneSingleTrackPlay(tr singleTrack, gen uint64) (bool, uint
 		// again for it, so a second drop is not.
 		seekDropped  seekDrop
 		seekReplayed bool
+		// dropReplayedAt: when this watch last handed the file over again
+		// after the speaker dropped it mid-file (replayFileAfterDrop).
+		dropReplayedAt time.Time
 	)
 	for {
 		select {
@@ -340,6 +429,30 @@ func (s *Server) watchOneSingleTrackPlay(tr singleTrack, gen uint64) (bool, uint
 				continue
 			}
 			s.logger.Info("single track: the file dropped after a jump was not handed over again", "title", title)
+		}
+		if tornDown && sawPlay && midFileDrop(lastPos, max(tr.dur, obsTotal)) &&
+			(dropReplayedAt.IsZero() || time.Since(dropReplayedAt) >= midFileDropReplayGap) {
+			// Dropped in the middle of the file, after it played: a short
+			// Wi-Fi outage does this (field, ST20, 2026-12-15: a 3 s outage
+			// ended a concert file at 37:15, and Play started it from 0:00).
+			// The file is handed over again and continues where it was.
+			dropReplayedAt = time.Now()
+			if next, at, ok := s.replayFileAfterDrop(tr, gen, lastPos, dropSince(lastPosAt, qt.pollInterval)); ok {
+				gen = next
+				s.noteActiveFile(tr, gen)
+				now := time.Now()
+				seekAt, start = now, now.Add(-at)
+				lastPos, lastPosAt, ranAhead, resumeUnmoved = at, now, false, false
+				pausedSince = time.Time{}
+				resume.jumped()
+				// A drop right after this jump is a server that cannot follow
+				// one (seekfail.go): the file then plays from its start.
+				seekDropped, seekReplayed = seekDrop{}, false
+				if at > 0 {
+					seekDropped = seekDrop{at: now, to: at, repair: true}
+				}
+				continue
+			}
 		}
 		if tornDown {
 			// The box dropped the source instead of playing. Same shape as the

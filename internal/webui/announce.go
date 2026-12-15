@@ -110,6 +110,9 @@ type nowPlayingSnapshot struct {
 	Location   string
 	ItemName   string
 	PlayStatus string
+	// Position and Total: the track's position and length as the speaker
+	// reports them, zero for a station or when it reports none.
+	Position, Total time.Duration
 }
 
 // handleAnnounceAudio serves the most recently fetched announcement audio to the
