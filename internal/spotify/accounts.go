@@ -40,11 +40,60 @@ const spotifyMeURL = "https://api.spotify.com/v1/me"
 // rather than merely be logged.
 var errSpotifyRateLimited = errors.New("spotify answered 429, too many requests")
 
-// rateLimitError carries how long Spotify asked to be left alone.
-type rateLimitError struct{ after time.Duration }
+// rateLimitError carries how long Spotify asked to be left alone, and what the
+// answer's body said about why (rateLimitBody): reason and message are "" when
+// it said nothing.
+type rateLimitError struct {
+	after   time.Duration
+	reason  string
+	message string
+}
 
 func (e rateLimitError) Error() string {
-	return fmt.Sprintf("%v (retry after %s)", errSpotifyRateLimited, e.after)
+	s := fmt.Sprintf("%v (retry after %s", errSpotifyRateLimited, e.after)
+	if e.reason != "" {
+		s += ", reason " + e.reason
+	}
+	if e.message != "" {
+		s += fmt.Sprintf(", message %q", e.message)
+	}
+	return s + ")"
+}
+
+// rateLimitBody reads why Spotify answered 429, from the body of that answer:
+// the Web API's error object, {"error":{"status":429,"message":...}}, and the
+// reason a quota refusal adds to it ("QUOTA_EXCEEDED" for an application over
+// its quota; none for the short-term limit). Every account name tried on one
+// field household's speakers was answered 429 for days, three speakers and
+// several accounts alike, with nothing in the log to tell the two apart
+// (discussion #1077, 2026-12-15). Both values are Spotify's own words about
+// the client, never about the account, and are bounded to one short line, so
+// they are fit for the log. "" for a body that carries neither.
+func rateLimitBody(r io.Reader) (reason, message string) {
+	var body struct {
+		Error struct {
+			Message string `json:"message"`
+			Reason  string `json:"reason"`
+		} `json:"error"`
+	}
+	data, _ := io.ReadAll(io.LimitReader(r, 4<<10))
+	if json.Unmarshal(data, &body) != nil {
+		return "", ""
+	}
+	return logField(body.Error.Reason), logField(body.Error.Message)
+}
+
+// logField makes a value from the network fit for one log line: the first
+// line, trimmed, at most 120 characters.
+func logField(v string) string {
+	if i := strings.IndexAny(v, "\r\n"); i >= 0 {
+		v = v[:i]
+	}
+	v = strings.TrimSpace(v)
+	if r := []rune(v); len(r) > 120 {
+		v = string(r[:120])
+	}
+	return v
 }
 func (e rateLimitError) Unwrap() error { return errSpotifyRateLimited }
 
@@ -356,7 +405,9 @@ func (m *Manager) PremiumRequired() bool {
 		// try Spotify did not answer (accountnameretry.go). Before the free
 		// return below, so a free account's name is asked for too. The same
 		// budget as the plan read.
+		m.bg.Add(1)
 		go func() {
+			defer m.bg.Done()
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			m.retryAccountName(ctx, nameRetryMeURL)
@@ -372,7 +423,9 @@ func (m *Manager) PremiumRequired() bool {
 		m.mu.Lock()
 		m.productTriedAt = time.Now()
 		m.mu.Unlock()
+		m.bg.Add(1)
 		go func() {
+			defer m.bg.Done()
 			// Generous, and it has to be: this is no longer a call into the
 			// engine next door but the speaker's own TLS handshake with
 			// Spotify, on a CPU that does softfloat arithmetic. Four seconds
@@ -1098,7 +1151,8 @@ func (m *Manager) spotifyWebGet(ctx context.Context, url string) ([]byte, error)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return nil, rateLimitError{after: parseRetryAfter(resp.Header.Get("Retry-After"))}
+		reason, message := rateLimitBody(resp.Body)
+		return nil, rateLimitError{after: parseRetryAfter(resp.Header.Get("Retry-After")), reason: reason, message: message}
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, webStatusError{code: resp.StatusCode}

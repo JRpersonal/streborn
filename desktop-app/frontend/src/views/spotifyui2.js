@@ -30,7 +30,7 @@ import { parsePresetConflict, presetConflictNote } from '../presetmove.js';
 import { saveSpotifyToSlot, presetMoveOffer } from './music/save.js';
 import { loadPresets } from './music/presets.js';
 import { refreshStatus } from './music/status.js';
-import { accountRow, keySlots, spotifyPlaying, syncOptionLabel, syncSources, syncWarning } from './spotifyui2model.js';
+import { accountLineHTML, accountRow, accountText, keySlots, spotifyPlaying, syncOptionLabel, syncSources, syncWarning } from './spotifyui2model.js';
 import { noteSpotifyInfo } from './music/keyblocks.js';
 import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
@@ -444,18 +444,6 @@ const PILL = {
   offline: ['muted', 'ui2.spotify.acct.pillOffline'],
 };
 
-function accountText(r) {
-  switch (r.state) {
-    case 'in': return r.account ? t('ui2.spotify.acct.inAs', { account: r.account }) : t('ui2.spotify.acct.inNameless');
-    case 'saved': return r.account ? t('ui2.spotify.acct.savedAs', { account: r.account }) : t('ui2.spotify.acct.saved');
-    case 'none': return t('ui2.spotify.acct.none', { name: r.name });
-    case 'offline': return t('ui2.spotify.acct.offline', { name: r.name });
-    // No answer: said plainly, with the speaker's own page as the way on
-    // (acctOpenHTML), never a pointer to settings somewhere else.
-    default: return t('ui2.feedback.acctUnknown', { name: r.name });
-  }
-}
-
 // acctOpenHTML is the way on from a speaker that did not answer: its own page
 // in Speakers, where its state and its update are.
 function acctOpenHTML(r) {
@@ -580,7 +568,7 @@ function paintAccounts() {
             <span class="sp2-acct-name">${escapeHtml(r.name)}</span>
             <span class="u-pill u-pill--${tone}"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t(pill))}</span>
           </div>
-          <p class="sp2-acct-line">${escapeHtml(accountText(r))}${plan ? `<span class="sp2-acct-plan${r.plan === 'free' ? ' is-free' : ''}"> · ${escapeHtml(plan)}</span>` : ''}</p>
+          ${accountLineHTML(accountText(r, t), plan, r.plan === 'free')}
           ${refused}
           ${blockedLine}
           ${others}

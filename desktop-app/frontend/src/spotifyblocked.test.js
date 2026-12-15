@@ -265,45 +265,70 @@ describe('UI 2.0 accounts row', () => {
 
 // #2516 (ST10 "Grace left", v1.17.1): Key 1 is saved under an account the
 // speaker has in refused.json, the account logged in plays the key instead
-// (keysPlay), the key carries no badge and plays. Music services called its
-// account blocked all the same, also after "Check again". The list and the
-// badge now come from the same rule (keyBlock).
-describe('a refused account whose keys play anyway (#2516)', () => {
+// (keysPlay), the key carries no badge and plays. #2516 then left such an
+// account out of the list, which made the notice come and go with the account
+// logged in (discussion #1077, issue 31): while the refused account was logged
+// in the panel asked its owner to write to Spotify, one press of Key 1 played
+// with another account and the notice was gone, although Spotify still
+// refused the account. It now stays listed, with a line saying its keys play
+// anyway; the key itself still carries no badge.
+describe('a refused account whose keys play anyway (#2516, #1077)', () => {
   const box = { host: '192.0.2.239', port: 8888, name: 'Bose (Grace left)' };
   const LOGGED = 'd00dd00dd00dd00dd00dd00dd0';
   const KEY1 = 'a6873ed0a6873ed0a6873ed0a6';
   const sp = (slot, account, uri = 'spotify:playlist:7kHQB3AmJfrtQhXIICdJzX') => ({ slot, type: 'spotify', name: `Key ${slot}`, uri, account });
   const keys = [sp(1, KEY1), sp(3, LOGGED), { slot: 2, type: 'radio', name: 'Station' }];
-  const reply = (blocked) => ({
-    account: LOGGED, canRecall: true, product: 'premium', accountNames: {},
-    blockedAccounts: blocked,
+  const reply = (blocked, account = LOGGED, extra = {}) => ({
+    account, canRecall: true, product: 'premium', accountNames: {},
+    blockedAccounts: blocked, ...extra,
   });
   const field = reply([{ account: KEY1, kind: 'refused', premium: true, keysPlay: true }]);
 
-  it('lists nothing as blocked where the key badge shows nothing, with the keys at hand or not', () => {
+  it('keeps the key free of the badge and lists the account, saying its keys play', () => {
     const info = blockInfoFromReply(field);
     expect(keys.map((p) => keyBlock(p, info))).toEqual([null, null, null]);
-    expect(blockedAccountsFromReply(field, {}, keys)).toEqual([]);
-    expect(blockedAccountsFromReply(field, {})).toEqual([]);
-    const row = accountRow(box, field, {}, LOGGED, keys);
-    expect(row.blocked).toEqual([]);
-    expect(blockedPanelHTML(row.refused ? row.refusal : null, row.blocked, t)).toBe('');
+    expect(blockedAccountsFromReply(field, {}, keys)).toEqual([
+      { name: '', kind: 'refused', free: false, premium: true, current: false, keys: [1], keysPlay: true },
+    ]);
+    expect(blockedAccountsFromReply(field, {})).toEqual([
+      { name: '', kind: 'refused', free: false, premium: true, current: false, keysPlay: true },
+    ]);
+    const html = blockedListHTML(blockedAccountsFromReply(field, {}, keys), t);
+    expect(html).toContain('spotify.blocked.namelessKey|{&quot;key&quot;:1}');
+    expect(html).toContain('spotify.blocked.refused');
+    expect(html).toContain('<span class="spotify-blocked-plays">spotify.blocked.keysPlay</span>');
   });
 
-  it('is what "Check again" shows: a re-read with the record gone or still there lists nothing either way', () => {
-    const before = accountRow(box, field, {}, LOGGED, keys);
-    const after = accountRow(box, reply([]), {}, LOGGED, keys);
-    expect(before.blocked).toEqual(after.blocked);
+  // The two bundles of issue 31: before Key 1, the refused account itself
+  // logged in; after Key 1, the account the key played with logged in.
+  it('asks for Spotify support before and after a press of the key alike (#1077)', () => {
+    const before = reply([{ account: KEY1, kind: 'refused', premium: true, keysPlay: true }], KEY1, { accountRefused: true });
+    const after = field;
+    const panel = (np) => {
+      const row = accountRow(box, np, {}, np.account, keys);
+      return blockedPanelHTML(row.refused ? row.refusal : null, row.blocked, t);
+    };
+    for (const np of [before, after]) {
+      const html = panel(np);
+      expect(html).toContain('spotify.refusedWhy');
+      expect(html).toContain('spotify-refused-support');
+    }
+    expect(panel(after)).toContain('spotify.blocked.keysPlay');
   });
 
-  it('names such an account under "also saved here" instead of hiding it', () => {
+  it('does not name such an account under "also saved here" as well', () => {
     const named = { ...field, accountNames: { [KEY1]: 'Grace' } };
     const row = accountRow(box, named, {}, LOGGED, keys);
-    expect(row.blocked).toEqual([]);
-    expect(row.others).toEqual(['Grace']);
+    expect(row.blocked.map((b) => b.name)).toEqual(['Grace']);
+    expect(row.others).toEqual([]);
   });
 
-  it('keeps an account one of whose keys still gets the badge: its own Liked Songs', () => {
+  it('says nothing about keys for an account no key here uses', () => {
+    const none = blockedAccountsFromReply(field, {}, [sp(3, LOGGED)]);
+    expect(none).toEqual([{ name: '', kind: 'refused', free: false, premium: true, current: false, keys: [] }]);
+  });
+
+  it('marks no keys line on an account one of whose keys still gets the badge: its own Liked Songs', () => {
     const liked = [sp(1, KEY1), sp(4, KEY1, 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ')];
     const info = blockInfoFromReply(field);
     expect(keyBlock(liked[1], info)).toEqual({ kind: 'refused', premium: true });
@@ -312,10 +337,12 @@ describe('a refused account whose keys play anyway (#2516)', () => {
     ]);
   });
 
-  it('still lists a refused account whose keys stay silent, and the account logged in now', () => {
+  it('marks no keys line on a refused account whose keys stay silent, nor on the account logged in now', () => {
     const silent = reply([{ account: KEY1, kind: 'refused' }]);
     expect(keyBlock(keys[0], blockInfoFromReply(silent))).toEqual({ kind: 'refused' });
-    expect(blockedAccountsFromReply(silent, {}, keys).map((b) => b.keys)).toEqual([[1]]);
+    expect(blockedAccountsFromReply(silent, {}, keys)).toEqual([
+      { name: '', kind: 'refused', free: false, current: false, keys: [1] },
+    ]);
     const self = { ...reply([{ account: LOGGED, kind: 'refused', keysPlay: true }]), accountRefused: true };
     expect(blockedAccountsFromReply(self, {}, keys)).toEqual([
       { name: '', kind: 'refused', free: false, current: true, keys: [3] },
@@ -329,7 +356,7 @@ describe('a refused account whose keys play anyway (#2516)', () => {
 });
 
 describe('the words, in every language', () => {
-  const keys = ['title', 'titleAlso', 'refused', 'free', 'login', 'loginStep', 'nameless', 'namelessKey', 'namelessKeys', 'namelessNoKey'].map((k) => `spotify.blocked.${k}`);
+  const keys = ['title', 'titleAlso', 'refused', 'free', 'login', 'loginStep', 'nameless', 'namelessKey', 'namelessKeys', 'namelessNoKey', 'keysPlay'].map((k) => `spotify.blocked.${k}`);
 
   it('has every key in all 14 bundles, Spotify and (STR) kept, no dash', () => {
     for (const l of LANGS) {

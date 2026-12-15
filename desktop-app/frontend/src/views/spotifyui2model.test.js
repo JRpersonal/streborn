@@ -384,3 +384,57 @@ describe('syncOptionLabel', () => {
     expect(syncSources(rows, { a: id, b: id }, { [id]: 'Xena' })).toEqual([{ host: 'a', speaker: 'Bath', account: 'Xena' }]);
   });
 });
+
+// Discussion #1077 (issue 29): a speaker logged in under an account whose
+// name Spotify never told it (every /v1/me answered 429 for days) said
+// "Logged in. The account name appears once Spotify has told the speaker."
+// under its green "Logged in" pill, on every speaker, every time. The line
+// now says nothing extra: the name when it is known, the plan alone, or no
+// line at all.
+describe('the account line under the pill (#1077)', async () => {
+  const { accountLineHTML, accountText } = await import('./spotifyui2model.js');
+  const tr = (k, v) => (v ? `${k}:${JSON.stringify(v)}` : k);
+
+  it('names a known account and says nothing for an unknown one', () => {
+    expect(accountText({ state: 'in', account: 'Grace' }, tr)).toBe('ui2.spotify.acct.inAs:{"account":"Grace"}');
+    expect(accountText({ state: 'in', account: '' }, tr)).toBe('');
+  });
+
+  it('draws the plan alone without a leading dot, and no line when there is nothing', () => {
+    expect(accountLineHTML('', '', false)).toBe('');
+    expect(accountLineHTML('', 'Premium', false)).toBe('<p class="sp2-acct-line"><span class="sp2-acct-plan">Premium</span></p>');
+    expect(accountLineHTML('Logged in as Grace', 'Premium', false))
+      .toBe('<p class="sp2-acct-line">Logged in as Grace<span class="sp2-acct-plan"> · Premium</span></p>');
+    expect(accountLineHTML('', 'Free', true)).toContain('sp2-acct-plan is-free');
+  });
+
+  it('has no sentence promising a name left in any bundle', () => {
+    for (const f of readdirSync(new URL('../i18n/bundles/', import.meta.url))) {
+      const b = JSON.parse(readFileSync(new URL(`../i18n/bundles/${f}`, import.meta.url), 'utf8'));
+      expect(b['ui2.spotify.acct.inNameless'], f).toBeUndefined();
+    }
+  });
+});
+
+// Discussion #1077 (issue 30): the help for saving a Spotify stream to a key
+// said "choose {{name}} as the speaker", and the Spotify app lists two
+// entries for a speaker. Only the one ending in (STR) is STR's engine: its
+// stream shows up for saving and the key keeps the login of whoever played
+// it. The native entry shows nothing here and saves nobody's login.
+describe('the Spotify help names the (STR) entry (#1077)', () => {
+  const all = Object.fromEntries(readdirSync(new URL('../i18n/bundles/', import.meta.url))
+    .map((f) => [f.replace(/\.json$/, ''), JSON.parse(readFileSync(new URL(`../i18n/bundles/${f}`, import.meta.url), 'utf8'))]));
+
+  it('says which entry to pick, in every language', () => {
+    for (const [l, b] of Object.entries(all)) {
+      expect(b['ui2.spotify.notPlayingHow'], l).toContain('{{name}} (STR)');
+      expect(b['ui2.spotify.acct.none'], l).toContain('{{name}} (STR)');
+      expect(b['spotify.nativeIntro'], l).toContain('(STR)');
+    }
+  });
+
+  it('says in English and German that the key keeps your own login', () => {
+    expect(all.en['ui2.spotify.notPlayingHow']).toMatch(/entry ending in \(STR\).*together with your Spotify login/);
+    expect(all.de['ui2.spotify.notPlayingHow']).toMatch(/Eintrag mit \(STR\) am Ende.*zusammen mit deiner Spotify-Anmeldung/);
+  });
+});

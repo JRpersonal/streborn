@@ -158,10 +158,12 @@ for (const ui2 of [false, true]) {
     }
   }
 
-  // #2516: an account in the speaker's refused list whose keys the speaker
-  // plays with the account logged in (keysPlay). Its key carries no badge, so
-  // Music services names no blocked account either, also after "Check again".
-  test.describe(`Spotify blocked accounts, ${layout}: keys that play anyway (#2516)`, () => {
+  // #2516 / #1077: an account in the speaker's refused list whose keys the
+  // speaker plays with the account logged in (keysPlay). Its key carries no
+  // badge, and Music services still names the account as blocked, with a line
+  // saying its keys play anyway, also after "Check again": a press of its key
+  // that plays with another account no longer takes the notice away.
+  test.describe(`Spotify blocked accounts, ${layout}: keys that play anyway (#2516, #1077)`, () => {
     const GRACE = 'a6873ed0a6873ed0a6873ed0a6';
     test.use({
       ui2, viewport: { width: 1240, height: 900 },
@@ -170,19 +172,24 @@ for (const ui2 of [false, true]) {
       }),
     });
 
-    test('4. calls no account blocked whose keys play', async ({ app }) => {
+    test('4. keeps naming the account, and says its keys play', async ({ app }) => {
       const { page } = app;
       await openView(page, ui2);
       await expect(page.locator('#msSpotifyState')).toContainText('anna');
-      await expect(panel(page)).toBeHidden();
+      await expect(panel(page)).toBeVisible();
+      const item = panel(page).locator('.spotify-blocked-item');
+      await expect(item).toHaveCount(1);
+      await expect(item.locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.refused'));
+      await expect(item.locator('.spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlay'));
+      await expect(panel(page).locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));
       if (ui2) {
         const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
         await expect(lr).toBeVisible();
-        await expect(lr.locator('.sp2-acct-blocked')).toHaveCount(0);
+        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlay'));
         await page.locator('#sp2AcctRefresh').click();
         await expect(page.locator('#sp2AcctRefresh')).toHaveText(en('ui2.spotify.acct.refresh'));
-        await expect(lr.locator('.sp2-acct-blocked')).toHaveCount(0);
-        await expect(panel(page)).toBeHidden();
+        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlay'));
+        await expect(panel(page)).toBeVisible();
       }
     });
   });
