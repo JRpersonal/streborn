@@ -415,3 +415,26 @@ describe('the account line under the pill (#1077)', async () => {
     }
   });
 });
+
+// Discussion #1077 (issue 30): the help for saving a Spotify stream to a key
+// said "choose {{name}} as the speaker", and the Spotify app lists two
+// entries for a speaker. Only the one ending in (STR) is STR's engine: its
+// stream shows up for saving and the key keeps the login of whoever played
+// it. The native entry shows nothing here and saves nobody's login.
+describe('the Spotify help names the (STR) entry (#1077)', () => {
+  const all = Object.fromEntries(readdirSync(new URL('../i18n/bundles/', import.meta.url))
+    .map((f) => [f.replace(/\.json$/, ''), JSON.parse(readFileSync(new URL(`../i18n/bundles/${f}`, import.meta.url), 'utf8'))]));
+
+  it('says which entry to pick, in every language', () => {
+    for (const [l, b] of Object.entries(all)) {
+      expect(b['ui2.spotify.notPlayingHow'], l).toContain('{{name}} (STR)');
+      expect(b['ui2.spotify.acct.none'], l).toContain('{{name}} (STR)');
+      expect(b['spotify.nativeIntro'], l).toContain('(STR)');
+    }
+  });
+
+  it('says in English and German that the key keeps your own login', () => {
+    expect(all.en['ui2.spotify.notPlayingHow']).toMatch(/entry ending in \(STR\).*together with your Spotify login/);
+    expect(all.de['ui2.spotify.notPlayingHow']).toMatch(/Eintrag mit \(STR\) am Ende.*zusammen mit deiner Spotify-Anmeldung/);
+  });
+});
