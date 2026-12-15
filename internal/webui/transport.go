@@ -124,6 +124,7 @@ func (s *Server) resumePlayback(ctx context.Context) (status string, paused paus
 	// auto-re-push is allowed again for the rest of the session; it also anchors
 	// the standby-flip discriminator like any other explicit play (#419).
 	s.NoteUserPlay()
+	s.noteRequestedPlay()
 	before := s.readBoxSnapshot(ctx)
 	paused = s.pausedItemFor(before)
 	// A native station paused by a remote key resumes with one too: the UPnP

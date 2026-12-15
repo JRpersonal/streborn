@@ -264,6 +264,7 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	// An explicit app play overrides any earlier stop latch and anchors the
 	// standby-flip discriminator (#419).
 	s.NoteUserPlay()
+	s.noteRequestedPlay()
 	// Advertise the real codec to the box when the caller knows it (a network
 	// library track carries its DLNA-reported MIME, e.g. audio/flac, audio/mp4).
 	// The box keys its decoder off this protocolInfo MIME, so a FLAC/ALAC/M4A
@@ -408,6 +409,7 @@ func (s *Server) handlePlaySlot(w http.ResponseWriter, r *http.Request) {
 	// nobody remembered starting could not be tied to an app or a phone (#1339).
 	s.logger.Info("preset slot recall (app): request", "slot", slot,
 		"from", r.RemoteAddr, "ua", r.UserAgent())
+	s.noteRequestedPlay()
 	res, ref := s.playSlot(r.Context(), slot)
 	if ref != nil {
 		writePlayRefusal(w, ref)
@@ -421,6 +423,9 @@ func (s *Server) handlePlaySlot(w http.ResponseWriter, r *http.Request) {
 // hold: the second row (slots 7..12, #1110), reached by pressing a key twice.
 // It returns the preset's name on success, or the refusal as an error.
 func (s *Server) PlaySlotForKey(ctx context.Context, slot int) (string, error) {
+	// A double press: two key frames, which the firmware's own resume never
+	// sends, so this one is the user's.
+	s.noteRequestedPlay()
 	res, ref := s.playSlot(ctx, slot)
 	if ref != nil {
 		if ref.Code != "" {

@@ -561,22 +561,24 @@ func (s *Server) handleBoxPower(w http.ResponseWriter, r *http.Request) {
 // back ("" when there is none, which pushes nothing anyway).
 //
 // Newer than the power-on, and so the speaker's to keep:
-//   - a key press that arrived (stamped before it waits for the command lock,
-//     so a press still pushing counts as much as one that is done),
-//   - any other play the user asked for (a station, Spotify, an alarm),
+//   - a play asked for from outside the speaker: a key in the app, the phone
+//     page or Home Assistant, a station, Spotify, a folder, an alarm
+//     (stamped before it waits for the command lock, so a press still
+//     pushing counts as much as one that is done),
 //   - a play on record for another stream, a hardware key for example.
 //
-// The firmware's own resume of a station during the wake is not a newer
-// play: that record is marked fromBox and the power-on brings back what the
-// user last chose, as before.
+// Not newer: the firmware's own resume of a station during the wake. It
+// arrives as a preset frame, the same frame a key on the speaker sends, and
+// that frame calls NoteUserPlay; asked through userPlayedAfter, a plain
+// power-on with no key pressed stood down and left the speaker to whatever
+// the firmware resumed (field test, Portable, 2026-12-15). Its record is
+// marked fromBox, so the URL check passes it too. Nor STR's own recoveries
+// that recall a key through playSlot: they stamp no requested play.
 func (s *Server) powerOnResumeStandDown(started time.Time, boxURL string) string {
 	if boxURL == "" {
 		return ""
 	}
-	if s.SlotPressSince(started) {
-		return "a key was pressed while the speaker woke"
-	}
-	if s.standbyStop.userPlayedAfter(started) {
+	if s.requestedPlaySince(started) {
 		return "another play was asked for while the speaker woke"
 	}
 	if cur, ok := s.play.snapshot(); ok && cur.boxURL != boxURL && !cur.fromBox {
