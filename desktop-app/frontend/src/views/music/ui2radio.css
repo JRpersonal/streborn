@@ -322,8 +322,24 @@ html.ui2 #view-box .preset :is(.ren, .del) { min-width: 36px; }
    153px, which fits it in both. */
 html.ui2 #view-box .preset .preset-body { gap: var(--u-space-3); }
 html.ui2 #view-box .preset:not(.empty) { padding-bottom: var(--u-space-2); }
+/* The picture keeps its place on every key of a row, the playing one
+   included (discussion #2513). The body used to centre the picture against
+   the words beside it, so the playing key, whose name, bitrate and "now
+   playing" ran to more lines than the picture is tall, showed its picture
+   lower than its neighbours. Now the picture stands at the top of the body,
+   and the words are centred against the picture while they are shorter
+   than it (one line of name looks as before) and run on downwards when
+   they are taller. The size lives on the tile, so the words' block reads
+   the same size the picture has. */
+html.ui2 #view-box .preset { --ui2-key-logo: 48px; }
+html.ui2 #view-box .preset:not(.empty) .preset-body { align-items: flex-start; }
+html.ui2 #view-box .preset:not(.empty) .preset-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--ui2-key-logo);
+}
 html.ui2 #view-box .preset .preset-logo {
-  --ui2-key-logo: 48px;
   flex: 0 0 var(--ui2-key-logo);
   width: var(--ui2-key-logo);
   height: var(--ui2-key-logo);
@@ -348,11 +364,11 @@ html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source,
 }
 html.ui2 #view-box .preset .preset-state { font-size: var(--u-fs-sm); }
 @container ui2keys (width >= 1200px) {
-  html.ui2 #view-box .preset .preset-logo { --ui2-key-logo: 56px; }
+  html.ui2 #view-box .preset { --ui2-key-logo: 56px; }
   html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source, .preset-box-hint) { font-size: var(--u-fs-sm); }
 }
 @container ui2keys (width < 760px) {
-  html.ui2 #view-box .preset .preset-logo { --ui2-key-logo: 40px; }
+  html.ui2 #view-box .preset { --ui2-key-logo: 40px; }
   html.ui2 #view-box .preset .preset-body { gap: var(--u-space-2); }
 }
 

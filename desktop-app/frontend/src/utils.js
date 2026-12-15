@@ -401,6 +401,17 @@ export function presetBitrateLine(p, tileBitrate) {
   return Number.isFinite(n) && n > 0 ? `${Math.round(n)} kbit/s` : '';
 }
 
+// keyBitrate is the rate a key tile shows: the one saved on the key, 0 for
+// none. Never the live measurement of the running stream (state.nowBitrate):
+// that one is shown in the player bar, and on a key it came and went with
+// the measurement, so the playing key changed its height mid-stream
+// (discussion #2513). A radio key gets the measured rate saved onto it
+// (presettiles.js, live.js), and shows it from then on.
+export function keyBitrate(p) {
+  const n = Number(p && p.bitrate);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 // presetNameTitle is the hover title of a preset key's name. The station
 // address normally rides on the bitrate line (#2103); a key with no known rate
 // has no such line, so the address moves onto the name's title instead of
