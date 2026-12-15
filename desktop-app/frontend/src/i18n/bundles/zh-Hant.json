@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}，{{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}，{{state}}。開啟設定",
   "ui2.side.add": "也在 {{name}} 播放",
+  "ui2.side.updateLabel": "更新 {{name}} 上的 STR",
   "ui2.side.remove": "移除 {{name}}",
   "ui2.side.adding": "正在加入 {{name}}...",
   "ui2.side.removing": "正在移除 {{name}}...",

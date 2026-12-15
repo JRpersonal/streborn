@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}, {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}, {{state}}. Відкриває налаштування",
   "ui2.side.add": "Грати також на {{name}}",
+  "ui2.side.updateLabel": "Оновлення STR на {{name}}",
   "ui2.side.remove": "Вилучити {{name}}",
   "ui2.side.adding": "Додаю {{name}}...",
   "ui2.side.removing": "Вилучаю {{name}}...",

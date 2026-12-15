@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}، {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}، {{state}}. يفتح الإعداد",
   "ui2.side.add": "شغّل على {{name}} أيضًا",
+  "ui2.side.updateLabel": "تحديث STR على {{name}}",
   "ui2.side.remove": "أخرج {{name}}",
   "ui2.side.adding": "جارٍ إضافة {{name}}...",
   "ui2.side.removing": "جارٍ إخراج {{name}}...",

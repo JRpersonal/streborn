@@ -92,8 +92,12 @@ const transportWait = new Map();
 // press timed out only speaks for the row while no newer press replaced it.
 const lastTransportPress = new Map();
 // The buttons of one sidebar row, in their order on screen: the name (pick),
-// the row's own Play/Pause, "+" or "-".
-const ROW_BUTTONS = '.ui2-spk-pick, .ui2-spk-tp, .ui2-spk-act';
+// the row's own Play/Pause, "Update", "+" or "-".
+const ROW_BUTTONS = '.ui2-spk-pick, .ui2-spk-tp, .ui2-spk-upd, .ui2-spk-act';
+// A row's "Update" was pressed and its update has not ended yet: its checks
+// and questions (a stick in the speaker, weak Wi-Fi, little space) come before
+// the update itself, and a second press meanwhile must not start another.
+let rowUpdateRunning = false;
 // The speaker the player's error line spoke about.
 let playerStatusHost = '';
 // The sidebar row whose join review is open (host, '' for none): "+" on a
@@ -855,6 +859,41 @@ function settleTransport(model) {
   return changed;
 }
 
+// startRowUpdate runs the update a row's "Update" button stands for
+// (discussion #1587): the classic single-speaker path (update/single.js
+// doBoxUpdate, with its checks, its questions and its progress), the same one
+// the update card takes for one speaker and Speakers > All speakers takes for
+// its "Update". The progress shows on the speaker's page, so that opens first
+// on the speaker being updated, the way the update card does it: the page
+// only, never a pick, so the speaker you control and its player stay as they
+// were (a press on "Update" is not a press on the row). A second press while
+// it is on its way does nothing, and the button says why (aria-disabled, its
+// tooltip); with an update already running, doBoxUpdate itself says which one
+// and starts nothing.
+function startRowUpdate(btn) {
+  if (rowUpdateRunning || typeof deps.doBoxUpdate !== 'function') return;
+  const host = btn.dataset.updateHost || btn.dataset.host;
+  const port = parseInt(btn.dataset.updatePort || btn.dataset.port, 10);
+  const box = (state.boxes || []).find((b) => b && b.host === host && b.port === port)
+    || (state.boxes || []).find((b) => b && b.host === host) || null;
+  if (!box) return;
+  if (state.otaInProgress) {
+    Promise.resolve(deps.doBoxUpdate(box)).catch(() => {});
+    return;
+  }
+  rowUpdateRunning = true;
+  paintSpeakers(true);
+  state.settingsBox = box;
+  if (typeof deps.switchView === 'function') deps.switchView('settings');
+  Promise.resolve()
+    .then(() => deps.doBoxUpdate(box))
+    .catch(() => {})
+    .finally(() => {
+      rowUpdateRunning = false;
+      paintSpeakers(true);
+    });
+}
+
 // wireSpeakerList handles the sidebar list, delegated, so a repaint never
 // loses a handler. A row's pick button chooses the speaker you control
 // (pickBox: an offline speaker explains itself and rediscovers, a Bose
@@ -914,6 +953,13 @@ function wireSpeakerList(root) {
           if (target) target.focus();
         }, 0);
       }
+      return;
+    }
+    // A row's "Update": updates that speaker, never a pick of its own.
+    const upd = e.target.closest('.ui2-spk-upd');
+    if (upd) {
+      rovingHost = upd.dataset.host;
+      startRowUpdate(upd);
       return;
     }
     // A row's own Play/Pause: never a pick, so the speaker you control stays.
@@ -1375,6 +1421,9 @@ function paintSpeakers(force) {
     boxPlayAction: state.boxPlayAction,
     // The version this app installs: the "Update" chip's tooltip names it.
     appVersion: (state.appInfo && state.appInfo.version) || '',
+    // A row's "Update" takes no press while an update runs or one it
+    // started is on its way (startRowUpdate).
+    updateBusy: rowUpdateRunning || !!state.otaInProgress,
   };
   const waiting = () => new Map([...transportWait].map(([h, w]) => [h, w.want]));
   ctx.transportPending = waiting();
@@ -1417,6 +1466,7 @@ function paintSpeakers(force) {
     let keepCls = '';
     if (inList && active.classList.contains('ui2-spk-act')) keepCls = '.ui2-spk-act';
     else if (inList && active.classList.contains('ui2-spk-tp')) keepCls = '.ui2-spk-tp';
+    else if (inList && active.classList.contains('ui2-spk-upd')) keepCls = '.ui2-spk-upd';
     const keepJoin = inList && active.classList.contains('ui2-spk-join-btn') ? active.dataset.join : '';
     if (keepJoin) keepCls = '.ui2-spk-act';
     // A new search starts the list at its top; a poll keeps where it was.
@@ -1486,6 +1536,25 @@ function fitSpeakerLists(lists) {
   }
   lists.querySelectorAll(SPK_LISTS).forEach(endOnRow);
   alignRowTransport(lists);
+  alignRowUpdate(lists);
+}
+
+// alignRowUpdate lays each row's "Update" button exactly over the "Update"
+// chip on the row's state line (speakers.js updateButtonHTML). Where the chip
+// stands depends on the name's length, the state beside it and the system's
+// font, so it is measured after every paint and every resize, like the
+// Play/Pause glyph above. Layout units (offsets), so the text-size zoom does
+// not skew it; physical left and top, so a right-to-left list lines up too.
+function alignRowUpdate(lists) {
+  for (const li of lists.querySelectorAll('.ui2-spk-row.has-upd')) {
+    const btn = li.querySelector(':scope > .ui2-spk-upd');
+    const pick = li.querySelector(':scope > .ui2-spk-pick');
+    const chip = pick && pick.querySelector('[data-chip="update"]');
+    if (!btn || !chip || chip.offsetParent !== pick || !chip.offsetWidth) continue;
+    btn.style.inset = `${pick.offsetTop + chip.offsetTop}px auto auto ${pick.offsetLeft + chip.offsetLeft}px`;
+    btn.style.width = `${chip.offsetWidth}px`;
+    btn.style.height = `${chip.offsetHeight}px`;
+  }
 }
 
 // alignRowTransport puts each row's Play/Pause glyph on the middle of the

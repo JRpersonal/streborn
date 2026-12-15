@@ -25,7 +25,7 @@ import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { fixedGroupRoles, groupCandidates, groupMemberBoxes, groupMembersOf, inAnyStereoPair, masterOf, resolvePlayTarget } from '../groups.js';
 import { roomItems } from './rooms.js';
-import { CHIP_LABEL_KEYS, chipHTML, pillLabel, pillTitle, statusPillHTML } from './pill.js';
+import { CHIP_LABEL_KEYS, chipHTML, pillLabel, pillTitle, statusPillHTML, updateTitle } from './pill.js';
 import { discoveryPhase, noSpeakersState } from './state.js';
 import { pausedNow, rowTransport, rowTransportLabel } from './sessionplay.js';
 import { joinReview } from './playclaim.js';
@@ -72,6 +72,8 @@ const has = (o, k) => !!o && !!k && Object.prototype.hasOwnProperty.call(o, k);
 //                    other speaker plays, from the every-speaker poll
 //                    (state.boxNow, shell2/playclaim.js statusNowItem)
 //        review      the host whose join review is open ('' for none)
+//        updateBusy  an update runs, or one a row's "Update" started is still
+//                    on its way: every row's "Update" takes no press
 //
 // The pinned group is the group that plays (#1284: "the playing group stays
 // pinned on top", "`+` on the idle ones ... adding it to what's playing"):
@@ -288,6 +290,10 @@ export function sidebarModel(boxes, ctx = {}) {
     }
     const attention = r.hosts.map(attentionOf).find(Boolean) || '';
     if (attention) row.attention = attention;
+    // "Update" is a button that updates this speaker (discussion #1587).
+    // While any update runs, or one pressed here is still starting (its
+    // checks and questions come first), it takes no press.
+    if (rowUpdates(row) && ctx.updateBusy) row.updateBusy = true;
     // The Wi-Fi symbol (wifisignal.js): the speaker's own signal reading, a
     // stereo pair's weaker half. An offline row shows none.
     if (!r.offline) {
@@ -518,6 +524,42 @@ function wifiMarkHTML(row) {
   };
 }
 
+// rowUpdates reports whether a row's "Update" chip is a button that updates
+// the speaker (discussion #1587: the blue chip looked exactly like "Update
+// all 3 now" on the update card, and pressing it only chose the speaker). A
+// speaker that is not reachable cannot be updated, so its chip stays words.
+export function rowUpdates(row) {
+  return !!row && row.kind !== 'stock' && !row.offline && !!row.updateHost
+    && (row.chips || []).includes('update');
+}
+
+// updateLabel is the accessible name of a row's "Update" button: the chip's
+// own word, then the speaker it updates.
+export function updateLabel(row) {
+  return row ? t('ui2.side.updateLabel', { name: row.name }) : '';
+}
+
+// updateButtonHTML is the button behind a row's "Update" chip. The chip
+// stays where it was, on the state line inside the pick button, and keeps
+// its look; a button cannot sit inside another button, so this one is the
+// pick's sibling, laid exactly over the chip (mount.js alignRowUpdate
+// measures it after every paint and resize), and draws nothing of its own
+// but the hover and the focus ring (shell2.css). A press on it updates the
+// speaker; a press anywhere else on the row still chooses it. Its tooltip is
+// the chip's: which version runs and which one the app brings.
+function updateButtonHTML(row, tab) {
+  if (!rowUpdates(row)) return '';
+  const tip = row.updateBusy
+    ? t('ui2.speakers.list.updateRunning')
+    : updateTitle({ name: row.name, ...(row.update || {}) });
+  return `<button type="button" class="ui2-spk-upd" data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}"`
+    + ` data-update-host="${escapeAttr(row.updateHost)}" data-update-port="${escapeAttr(row.updatePort)}" tabindex="${tab}"`
+    + ` aria-label="${escapeAttr(updateLabel(row))}"`
+    + (tip ? ` title="${escapeAttr(tip)}"` : '')
+    + (row.updateBusy ? ' aria-disabled="true"' : '')
+    + '></button>';
+}
+
 // rowPlays is the one read of "this row plays" the sidebar draws from: the
 // green speaker mark, the green tint of the speaker you control and the
 // tint of a group you control all follow it.
@@ -548,6 +590,8 @@ function rowHTML(row, tabHost) {
   // Play/Pause, laid over the drawing; tp-pending: it waits and stays in sight.
   if (pill || chips) cls.push('has-state');
   if (row.transport) cls.push('has-tp', row.transportPending ? 'tp-pending' : '');
+  const upd = updateButtonHTML(row, tab);
+  if (upd) cls.push('has-upd');
   const liCls = cls.filter(Boolean).join(' ');
   const wifi = wifiMarkHTML(row);
   const pick = `<button type="button" class="ui2-spk-pick" data-host="${escapeAttr(row.host)}" data-port="${escapeAttr(row.port)}" tabindex="${tab}"`
@@ -606,7 +650,7 @@ function rowHTML(row, tabHost) {
       + ` aria-label="${escapeAttr(name)}" title="${escapeAttr(name)}"${row.pending ? ' aria-busy="true" aria-disabled="true"' : ''}${expand}>`
       + `${glyph}</button>`;
   }
-  return `<li class="${liCls}">${pick}${tp}${act}${reviews && row.reviewOpen ? joinHTML(row) : ''}${noteHTML(row)}</li>`;
+  return `<li class="${liCls}">${pick}${tp}${upd}${act}${reviews && row.reviewOpen ? joinHTML(row) : ''}${noteHTML(row)}</li>`;
 }
 
 // joinId is the id of a row's join review, from its host (an address or a

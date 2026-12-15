@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}, {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}, {{state}}. Opens the setup",
   "ui2.side.add": "Play on {{name}} too",
+  "ui2.side.updateLabel": "Update STR on {{name}}",
   "ui2.side.remove": "Take {{name}} out",
   "ui2.side.adding": "Adding {{name}}...",
   "ui2.side.removing": "Taking {{name}} out...",
