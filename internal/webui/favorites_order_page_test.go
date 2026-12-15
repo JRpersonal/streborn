@@ -29,7 +29,7 @@ func pageSection(t *testing.T, from, to string) string {
 func TestPhoneRemoteFavouritesMoveByHandle(t *testing.T) {
 	row := pageSection(t, "function renderFavRow(", "function unstarButton(")
 	for _, want := range []string{
-		"if (favStations.length > 1) row.appendChild(favGripButton(st, i));",
+		"if (favEdit) row.appendChild(favGripButton(st, i));",
 		"function favGripButton(",
 		"b.className = 'btn fav-grip'",
 		"<circle cx=\"3\" cy=\"10\" r=\"1.6\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/>",
@@ -52,9 +52,9 @@ func TestPhoneRemoteFavouritesMoveByHandle(t *testing.T) {
 			t.Errorf("the favourite row is missing %q", want)
 		}
 	}
-	// The arrow buttons are gone, and so is the framed slot: its accent
-	// border was the orange outline drawn over a carried row.
-	for _, gone := range []string{"favMoveButton", "fav-move", "T.favUp", "T.favDown", "fav-slot", "<rect x=\"0\" y=\"6\""} {
+	// The always-on arrow buttons of #1519 are gone, and so is the framed
+	// slot: its accent border was the orange outline drawn over a carried row.
+	for _, gone := range []string{"favMoveButton", "fav-move", "fav-slot", "<rect x=\"0\" y=\"6\""} {
 		if strings.Contains(indexHTML, gone) {
 			t.Errorf("the phone page still has %q", gone)
 		}
@@ -238,5 +238,61 @@ func TestPhoneRemoteFindSectionHeadings(t *testing.T) {
 	}
 	if !strings.Contains(indexHTML, `favSec:"Your favourites"`) {
 		t.Error("the English favourites heading is not in sentence case")
+	}
+}
+
+// Discussion #2476, tester's report on v1.18.0: a tap on a favourite plays it,
+// so on the phone there was no way to pick one to move without playing it.
+// Outside Edit mode a tap plays and there is no handle and no move; in Edit
+// mode (Edit beside the heading, Done to leave) the handles show, a tap
+// selects the row without playing, and the selected row carries up and down
+// arrow buttons that save the order through the same call as a drag.
+func TestPhoneRemoteFavouritesEditMode(t *testing.T) {
+	if !strings.Contains(indexHTML, `<div class="fav-head" id="favHead" hidden><div class="label sec" id="lblFavSec" hidden></div><button class="btn" id="favEdit" type="button" hidden>Edit</button></div>`) {
+		t.Error("the favourites heading has no Edit button")
+	}
+	row := pageSection(t, "function renderFavRow(", "// paintFavRows draws")
+	for _, want := range []string{
+		"if (favEdit) row.appendChild(favGripButton(st, i));",
+		"b.addEventListener('click', function () { if (favEdit) favSelect(st, i); else playFavorite(i, b); });",
+		"b.setAttribute('aria-pressed', sel ? 'true' : 'false');",
+		"if (sel) { row.appendChild(favArrowButton(st, i, -1)); row.appendChild(favArrowButton(st, i, 1)); return; }",
+	} {
+		if !strings.Contains(row, want) {
+			t.Errorf("the favourite row is missing %q", want)
+		}
+	}
+	// The arrow keys on an entry move it only in Edit mode: data-i is set
+	// there alone, and the key handler looks for it.
+	if strings.Count(row, "b.dataset.i = String(i);") != 1 || !strings.Contains(row, "if (favEdit) {\n      b.dataset.i = String(i);") {
+		t.Error("an entry outside Edit mode may move by the arrow keys")
+	}
+	arrow := pageSection(t, "function favArrowButton(", "// The handle's six dots")
+	for _, want := range []string{
+		"if (to < 0 || to >= favStations.length) b.setAttribute('aria-disabled', 'true');",
+		"favMoveTo(i, to, false, dir < 0 ? 'up' : 'down');",
+		"T.favUp", "T.favDown",
+	} {
+		if !strings.Contains(arrow, want) {
+			t.Errorf("favArrowButton is missing %q", want)
+		}
+	}
+	move := pageSection(t, "function favMoveTo(", "// favReveal scrolls")
+	for _, want := range []string{"favSel = favKey(st);", "(keep ? '.fav-' + keep : '.fav-grip')", "api('/api/favorites/order', 'POST', { ids: ids })"} {
+		if !strings.Contains(move, want) {
+			t.Errorf("favMoveTo is missing %q", want)
+		}
+	}
+	paint := pageSection(t, "function favEditPaint(", "// renderFavRow paints")
+	for _, want := range []string{"if (n < 2) favEdit = false;", "T.favDone || 'Done'", "T.favEdit || 'Edit'", "h.className = favEdit ? 'msg' : 'vh';"} {
+		if !strings.Contains(paint, want) {
+			t.Errorf("Edit mode is missing %q", want)
+		}
+	}
+	block := pageSection(t, "var I18N8 = {", "\n};")
+	for _, key := range []string{"favEdit", "favDone", "favUp", "favDown"} {
+		if n := len(regexp.MustCompile(`\b`+key+`:"[^"]+"`).FindAllString(block, -1)); n < 12 {
+			t.Errorf("%s is in %d language tables, want every one", key, n)
+		}
 	}
 }
