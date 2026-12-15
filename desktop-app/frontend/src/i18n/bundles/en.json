@@ -3005,6 +3005,7 @@
   "stickers.stale": "The keys have changed since you last saved the stickers",
   "stickers.title": "Stickers for your speakers",
   "stickers.intro": "Every speaker gets a sticker that shows what is on its keys, and a QR code that opens its remote on a phone. Save the PDF, print it on plain paper, cut the pieces out and fix them with tape.",
+  "stickers.twiceNote": "Keys pressed twice are on the same sticker: under the name of each key, after 2×.",
   "stickers.housing": "Housing colour",
   "stickers.white": "White",
   "stickers.dark": "Dark",

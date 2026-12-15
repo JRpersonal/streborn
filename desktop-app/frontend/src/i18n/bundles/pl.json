@@ -3005,6 +3005,7 @@
   "stickers.stale": "Przyciski zmieniły się od ostatniego zapisania naklejek",
   "stickers.title": "Naklejki na głośniki",
   "stickers.intro": "Każdy głośnik dostaje naklejkę, która pokazuje, co jest pod jego przyciskami, oraz kod QR otwierający jego pilota w telefonie. Zapisz plik PDF, wydrukuj go na zwykłym papierze, wytnij elementy i przymocuj je taśmą klejącą.",
+  "stickers.twiceNote": "Przyciski naciskane dwa razy są na tej samej naklejce: pod nazwą każdego przycisku, po 2×.",
   "stickers.housing": "Kolor obudowy",
   "stickers.white": "Biały",
   "stickers.dark": "Ciemny",

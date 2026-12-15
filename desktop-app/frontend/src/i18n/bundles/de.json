@@ -3005,6 +3005,7 @@
   "stickers.stale": "Die Tasten haben sich geändert, seit du die Sticker zuletzt gespeichert hast",
   "stickers.title": "Sticker für deine Lautsprecher",
   "stickers.intro": "Jeder Lautsprecher bekommt einen Sticker, der zeigt, was auf seinen Tasten liegt, und einen QR-Code, der seine Fernbedienung am Smartphone öffnet. Speichere das PDF, drucke es auf normales Papier, schneide die Teile aus und befestige sie mit Klebeband.",
+  "stickers.twiceNote": "Zweimal gedrückte Tasten stehen auf demselben Sticker: unter dem Namen der jeweiligen Taste, hinter 2×.",
   "stickers.housing": "Gehäusefarbe",
   "stickers.white": "Weiß",
   "stickers.dark": "Dunkel",
