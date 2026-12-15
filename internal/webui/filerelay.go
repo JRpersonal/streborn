@@ -222,6 +222,20 @@ func (s *Server) speakerFileURL(ctx context.Context, raw, mime string, didlSize 
 		return raw
 	}
 	relay := fileRelayURL(raw, size, fs.ranged, mime)
+	if !fs.ranged {
+		// A jump makes the speaker ask for the file from another byte. A
+		// server without ranges makes the relay read up to that byte, which
+		// over the speaker's Wi-Fi runs at well under a megabyte a second
+		// (Portable, 2026-12-16), and the speaker gives up after ten seconds:
+		// a jump past the first few minutes cannot land. So the server is
+		// taken as one that cannot jump, the way a failed jump marks it
+		// (seekfail.go): the clients hide the bar, a jump is refused with a
+		// reason, and the speaker is not told the file is seekable.
+		if host, fresh := s.seekBlocked.mark(raw); fresh {
+			s.logger.Info("library file: its media server serves no byte ranges, jumping is off for its songs",
+				"server", host)
+		}
+	}
 	s.logger.Info("library file: its media server sends no length, playing it through the agent with one",
 		"url", raw, "size", size, "serverRanges", fs.ranged, "relay", relay)
 	return relay

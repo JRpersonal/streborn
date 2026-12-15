@@ -148,6 +148,14 @@ func TestALengthlessLibraryFileReachesTheSpeakerWithALength(t *testing.T) {
 			if target.origin != fileURL || target.size != tc.wantSize || target.ranged != tc.wantR {
 				t.Errorf("relay target = %+v, want %s size %d ranged %v", target, fileURL, tc.wantSize, tc.wantR)
 			}
+			// A server without ranges cannot follow a jump through the relay
+			// in time, so jumping is off for it; one with ranges keeps it.
+			if got := s.announceSeekable(fileURL); got != tc.wantR {
+				t.Errorf("announceSeekable = %v, want %v", got, tc.wantR)
+			}
+			if tr.meta.Seekable != tc.wantR {
+				t.Errorf("the speaker was told seekable=%v, want %v", tr.meta.Seekable, tc.wantR)
+			}
 			if !strings.HasPrefix(tr.boxURL, "http://127.0.0.1:8888/libfile/concert.mp3?") {
 				t.Errorf("relay address %q does not keep the file's name on the agent's loopback", tr.boxURL)
 			}
