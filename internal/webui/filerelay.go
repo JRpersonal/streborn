@@ -78,6 +78,10 @@ const (
 	// fileRelayHeaderWait bounds how long the relay waits for the server's
 	// answer headers. The body has no deadline: a file plays for an hour.
 	fileRelayHeaderWait = 10 * time.Second
+	// fileRelaySkipBuffer is the read size while the relay reads past the
+	// part of a file a seek skipped on a server without ranges: large reads
+	// cost the speaker's CPU far less than io.Discard's small ones.
+	fileRelaySkipBuffer = 256 << 10
 )
 
 // fileServing is what the probe learned about how a server serves one URL.
@@ -614,24 +618,37 @@ func (s *Server) handleFileRelay(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "upstream status: "+resp.Status, http.StatusBadGateway)
 		return
 	}
-	if skip > 0 {
-		if n, err := io.CopyN(io.Discard, resp.Body, skip); err != nil {
-			s.logger.Warn("library file relay: could not read up to the requested position",
-				"url", t.origin, "from", span.from, "read", n, "err", err)
-			http.Error(w, "upstream ended before the requested position", http.StatusBadGateway)
-			return
-		}
-	}
 	ctype := resp.Header.Get("Content-Type")
 	if !strings.HasPrefix(strings.ToLower(ctype), "audio/") {
 		ctype = ""
 	}
+	// The headers go out before any skip: the speaker gives a request about
+	// ten seconds to answer, and reading past a large part of a file on a
+	// server without ranges takes longer than that over its Wi-Fi.
 	writeHead(ctype)
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
 	s.logger.Info("library file relay: start", "url", t.origin, "size", t.size,
 		"range", r.Header.Get("Range"), "from", span.from, "bytes", want,
-		"upstreamStatus", resp.StatusCode, "skipped", skip,
+		"upstreamStatus", resp.StatusCode, "skip", skip,
 		"upstreamLength", resp.ContentLength, "upstreamTransferEncoding", strings.Join(resp.TransferEncoding, ","),
 		"waitMs", time.Since(start).Milliseconds())
+	if skip > 0 {
+		skipStart := time.Now()
+		n, err := io.CopyBuffer(io.Discard, io.LimitReader(resp.Body, skip), make([]byte, fileRelaySkipBuffer))
+		if err == nil && n < skip {
+			err = io.ErrUnexpectedEOF
+		}
+		if err != nil {
+			s.logger.Warn("library file relay: could not read up to the requested position",
+				"url", t.origin, "from", span.from, "read", n, "err", err,
+				"skipMs", time.Since(skipStart).Milliseconds())
+			return
+		}
+		s.logger.Info("library file relay: read up to the requested position (the server has no ranges)",
+			"url", t.origin, "from", span.from, "skipMs", time.Since(skipStart).Milliseconds())
+	}
 	sent, err := io.CopyN(w, resp.Body, want)
 	why := "complete"
 	switch {

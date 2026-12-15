@@ -63,18 +63,14 @@ func (m *lengthlessMedia) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.(http.Flusher).Flush()
 	for off := 0; off < len(m.body); off += 4096 {
 		end := min(off+4096, len(m.body))
-		if _, err := w.Write(m.body[off:end]); err != nil {
-			break
-		}
-		w.(http.Flusher).Flush()
-		select {
-		case <-r.Context().Done():
+		if _, err := w.Write(m.body[off:end]); err != nil || r.Context().Err() != nil {
+			// The client went away: the transfer stops here.
 			if m.gone != nil {
 				close(m.gone)
 			}
 			return
-		default:
 		}
+		w.(http.Flusher).Flush()
 	}
 }
 
