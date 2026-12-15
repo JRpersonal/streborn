@@ -25,7 +25,8 @@ package webui
 // (/libfile/...): the speaker fetches it from the agent, which streams it from
 // the server and answers WITH a Content-Length. The size is the Content-Range
 // total when the server named one (its own byte count for exactly this URL),
-// else the res@size the media server listed while browsing. The relay never
+// else the res@size the media server listed while browsing (sent by the client
+// with the play, or remembered from the agent's own listings). The relay never
 // holds more than a copy buffer of the file, follows the speaker's byte ranges
 // (by asking the server for the same range, or by reading past the skipped
 // part when the server has no ranges), and stops the server's transfer when the
@@ -130,6 +131,43 @@ func (c *fileServeProbes) put(u string, fs fileServing) {
 	c.byURL[u] = fs
 }
 
+// listedSizeCacheCap bounds the remembered listing sizes, like the object
+// ids beside them (libraryRefCacheCap).
+const listedSizeCacheCap = 1024
+
+// listedSizeCache maps a track URL the agent listed to the size its media
+// server named for it. The zero value is ready to use.
+type listedSizeCache struct {
+	mu    sync.Mutex
+	byURL map[string]int64
+	order []string
+}
+
+func (c *listedSizeCache) put(u string, size int64) {
+	if u == "" || size <= 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byURL == nil {
+		c.byURL = make(map[string]int64)
+	}
+	if _, have := c.byURL[u]; !have {
+		c.order = append(c.order, u)
+		if len(c.order) > listedSizeCacheCap {
+			delete(c.byURL, c.order[0])
+			c.order = c.order[1:]
+		}
+	}
+	c.byURL[u] = size
+}
+
+func (c *listedSizeCache) get(u string) int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.byURL[u]
+}
+
 // defaultFileServeProbeClient is the client the serving probe asks with when
 // a Server sets no fileServeClientFn. The package tests replace it (TestMain)
 // with one that returns nil, which skips the probe, so a test with a
@@ -163,6 +201,9 @@ func (s *Server) speakerFileURL(ctx context.Context, raw, mime string, didlSize 
 	}
 	if !fs.answered || fs.length > 0 {
 		return raw
+	}
+	if didlSize <= 0 {
+		didlSize = s.listedSizes.get(raw)
 	}
 	size := fs.total
 	if size <= 0 {
@@ -221,7 +262,7 @@ func (s *Server) probeFileServing(ctx context.Context, cl *http.Client, raw stri
 	case fs.length <= 0 && fs.total > 0:
 		verdict = "no length, relay with the served size"
 	case fs.length <= 0:
-		verdict = "no length and no size"
+		verdict = "no length, no size from a range"
 	}
 	s.logger.Info("library file: how its media server serves it", append(attrs,
 		"verdict", verdict, "probeMs", time.Since(start).Milliseconds())...)

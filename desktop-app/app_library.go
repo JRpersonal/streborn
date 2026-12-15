@@ -462,6 +462,9 @@ type LibraryItem struct {
 	// album folder in track order by them (#1487).
 	TrackNumber int `json:"trackNumber,omitempty"`
 	DiscNumber  int `json:"discNumber,omitempty"`
+	// SizeBytes is the file size the media server listed (res@size), 0 when
+	// it named none (#2563).
+	SizeBytes int64 `json:"sizeBytes,omitempty"`
 }
 
 // LibraryPage is one page of a browse call.
@@ -1064,7 +1067,9 @@ func libraryPageFrom(res dlna.BrowseResult) LibraryPage {
 			StreamURL: it.StreamURL, AlbumArtURL: it.AlbumArtURL,
 			DurationSec: it.DurationSec,
 			TrackNumber: it.TrackNumber, DiscNumber: it.DiscNumber,
+			SizeBytes: it.SizeBytes,
 		})
+		noteListedSize(it.StreamURL, it.SizeBytes)
 	}
 	return page
 }

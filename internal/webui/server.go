@@ -793,6 +793,9 @@ type Server struct {
 	// fileServeClientFn overrides the HTTP client of that probe for tests.
 	// nil means defaultFileServeProbeClient; a nil client skips the probe.
 	fileServeClientFn func() *http.Client
+	// listedSizes remembers the res@size of every track URL this agent
+	// listed, for a play whose client sends no size (filerelay.go).
+	listedSizes listedSizeCache
 
 	// play is the stream STR last told the box to play and the bookkeeping
 	// that travels with it: recall generation, re-push latch, stuck-buffer

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JRpersonal/streborn/dlna"
 	"github.com/JRpersonal/streborn/internal/presets"
 )
 
@@ -395,5 +396,21 @@ func TestALibraryKeyOfALengthlessFilePlaysThroughTheRelayAndKeepsItsAddress(t *t
 	got, ok := s.liveLibraryFilePreset(3, tr.boxURL)
 	if !ok || got.StreamURL != p.StreamURL {
 		t.Errorf("save of the playing file = %+v %v, want StreamURL %s", got, ok, p.StreamURL)
+	}
+}
+
+func TestASizeFromTheAgentsOwnListingIsUsedWhenThePlayNamesNone(t *testing.T) {
+	s, _ := relayTestServer(t)
+	audio := testAudio(40_000)
+	srv := httptest.NewServer(&lengthlessMedia{body: audio, chunked: true})
+	defer srv.Close()
+	fileURL := srv.URL + "/listed.mp3"
+	s.noteLibraryItems("uuid:media", []dlna.Item{{ID: "7", StreamURL: fileURL, SizeBytes: int64(len(audio))}})
+
+	if w := postPlayBody(t, s, `{"url":"`+fileURL+`","title":"Listed","mime":"audio/mpeg"}`); w.Code != http.StatusOK {
+		t.Fatalf("play: status %d", w.Code)
+	}
+	if target, ok := parseFileRelayURL(s.play.current().boxURL); !ok || target.size != int64(len(audio)) {
+		t.Fatalf("handed %q, want the relay with the listed size", s.play.current().boxURL)
 	}
 }

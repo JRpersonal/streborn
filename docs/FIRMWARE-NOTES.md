@@ -1247,6 +1247,31 @@ pause on these speakers ended in a restart that re-anchored it; a resume that
 needs none would otherwise have cut the file short by the pause's length once
 `now_playing` stopped climbing.
 
+## A file served without a length fills APServer (#2563)
+
+**Symptom.** A long library file (a one-hour MP3 from a router's media
+server) played on its own; `MemAvailable` fell steadily until STR's memory
+guard restarted the speaker after about 40 minutes.
+
+**Measured (2026-12-14, SoundTouch Portable taigan, FW 27.0.6, the same
+60-minute 192 kbps MP3, 20 minutes per serving style):** the speaker fetches
+a file it is handed with one plain GET (no Range, no HEAD, User-Agent
+`Bose/7.22.0`). Answered with `Transfer-Encoding: chunked` and no
+Content-Length, APServer read ahead without bound (36.8 MB fetched against
+29.3 MB played) and kept it: RSS 15.2 to 23.2 MB, not freed after Stop,
+about 270 KB per MB of audio. The same file WITH a Content-Length (with
+byte ranges, or with `Accept-Ranges: none` and DLNA OP=00) stayed flat.
+
+**What STR does.** Before a library file goes to the speaker directly, the
+agent asks the server once per URL how it serves it (`speakerFileURL` in
+`internal/webui/filerelay.go`, log line "library file: how its media server
+serves it" with Content-Length, Transfer-Encoding, Accept-Ranges,
+Content-Range and the DLNA headers). A file without a length is played
+through the agent's `/libfile/` relay, which answers WITH a Content-Length
+(the server's Content-Range total, else the DIDL `res@size`) and follows the
+speaker's byte ranges. A server that names no size anywhere stays direct,
+with the memory guard's resume as the backstop.
+
 ## NetManager owns wpa_supplicant, and the conf file holds no credential
 
 Measured on a SoundTouch 10 (rhino/sm2, FW 27.0.6) on 2026-09-30.

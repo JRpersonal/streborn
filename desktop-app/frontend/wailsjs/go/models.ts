@@ -826,6 +826,7 @@ export namespace main {
 	    server?: string;
 	    trackNumber?: number;
 	    discNumber?: number;
+	    sizeBytes?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new LibraryItem(source);
@@ -845,6 +846,7 @@ export namespace main {
 	        this.server = source["server"];
 	        this.trackNumber = source["trackNumber"];
 	        this.discNumber = source["discNumber"];
+	        this.sizeBytes = source["sizeBytes"];
 	    }
 	}
 	export class LibraryPage {
