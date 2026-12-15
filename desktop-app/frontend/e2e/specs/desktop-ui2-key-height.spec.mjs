@@ -72,9 +72,16 @@ test.describe('the playing key in the smallest window, UI 2.0', () => {
     await settle(page, 9_000);
     await page.addStyleTag({ content: KILL_ANIM });
     await playSlot3(page);
-    await runFor(page, 4_000);
+    // The app reads the speaker every 5 s while it plays on Radio, so the key
+    // lights at the next read, up to one full interval later: where that read
+    // falls depends on how long the boot took. Step the page clock until it
+    // has (a fixed 4 s missed it whenever the last read fell just before the
+    // change, which a slower boot in CI made the rule).
     const key3 = page.locator('#presets .preset[data-slot="3"]');
-    await expect(key3).toHaveClass(/\bplaying\b/);
+    await expect.poll(async () => {
+      await runFor(page, 1_000);
+      return key3.evaluate((el) => el.classList.contains('playing'));
+    }, { timeout: 20_000, intervals: [0] }).toBe(true);
     const before = await geometry(page);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/key-height-before-rate.png` });
 
