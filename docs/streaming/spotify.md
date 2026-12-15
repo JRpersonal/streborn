@@ -226,15 +226,19 @@ Premium for it. "Check again" in the app only re-reads `/spotify/info`; it does 
 re-test a refusal, because the only proof is audio playing under that account.
 
 The desktop app's list of blocked accounts (Music services and the UI 2.0
-accounts card, `blockedAccountsFromReply`) uses the key badge's own rule
-since discussion #2516: a refused account other than the one logged in whose
-keys the speaker plays with another account (`keysPlay`) is not listed, unless
-one of its keys still gets the badge (`keyBlock`: a key holding the account's
-own Liked Songs). Before, the list called the account of a key blocked and
-asked its owner to write to Spotify while the key, with no badge, played; a
-key played that way proves nothing about its own account, so "Check again"
-found the same record every time. Such an account is named under "also saved
-here" instead. The account logged in now keeps its notice whatever its keys
+accounts card, `blockedAccountsFromReply`) names every account the speaker
+lists, and marks a refused account other than the one logged in whose keys the
+speaker plays with another account (`keysPlay`, none of its keys getting the
+badge from `keyBlock`) with a line saying its keys play anyway. Discussion
+#2516 had left such an account out, because the list called the account of a
+key blocked and asked its owner to write to Spotify while the key, with no
+badge, played. That made the notice depend on which account happened to be
+logged in (discussion #1077, 2026-12-15): with the refused account logged in
+the panel asked for Spotify support, one press of its key played with another
+account and the whole notice went, although Spotify still refused the account.
+Spotify's refusal is about the account, so the notice now stays as long as the
+speaker records it, and the keys line keeps it from reading as if the keys
+were silent. The account logged in now keeps its own notice whatever its keys
 do.
 
 While a recall switches accounts the refusal fields (`premiumRequired`,

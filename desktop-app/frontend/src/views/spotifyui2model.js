@@ -165,7 +165,7 @@ export function accountRow(box, reply, names, stored, presets) {
   row.refusal = refusalFromReply(np);
   row.refused = !!row.refusal;
   row.blocked = blockedAccountsFromReply(np, known, presets);
-  const blockedIds = blockedAccountIds(np, presets);
+  const blockedIds = blockedAccountIds(np);
   const product = String(np.product || '').toLowerCase();
   if (product === 'premium') row.plan = 'premium';
   else if (product === 'free' || product === 'open' || np.premiumRequired) row.plan = 'free';

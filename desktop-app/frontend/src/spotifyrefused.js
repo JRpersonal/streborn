@@ -193,20 +193,17 @@ export function refusalPanelHTML(ref, t) {
 // An older agent sends no list: nothing is drawn, as before.
 
 // blockedAccountIds are the ids of the accounts a /spotify/info reply lists
-// as blocked and the app draws as blocked (blockedAccountsFromReply, with the
-// same presets), for telling accounts apart only (the accounts row leaves a
-// blocked one out of its "also saved here" line, and names one whose keys
-// play anyway there instead). Never drawn.
-export function blockedAccountIds(np, presets) {
+// as blocked, which the app draws as blocked (blockedAccountsFromReply), for
+// telling accounts apart only (the accounts row leaves a blocked one out of
+// its "also saved here" line). Never drawn. Every listed account is drawn
+// (#1077), so the speaker's keys no longer take one out.
+export function blockedAccountIds(np) {
   const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
-  const current = String((np && np.account) || '').trim();
-  const info = blockInfoFromReply(np);
-  return new Set(list.filter((b) => !keysPlayAnyway(b, current, presets, info))
-    .map((b) => String((b && b.account) || '').trim()).filter(Boolean));
+  return new Set(list.map((b) => String((b && b.account) || '').trim()).filter(Boolean));
 }
 
 // blockedAccountsFromReply reads the list from one /spotify/info reply:
-// [{ name, kind: 'refused'|'login', free, current }], [] for none. name is
+// [{ name, kind: 'refused'|'login', free, current, keysPlay? }], [] for none. name is
 // what goes on screen, '' when the speaker knows none; the id stays behind.
 // current marks the account logged in now. names are the account names the
 // app already knows, merged under the reply's own.
@@ -218,14 +215,22 @@ export function blockedAccountIds(np, presets) {
 // (#2318). Without presets there is no keys field at all.
 //
 // A refused account whose keys the speaker plays anyway, with another account
-// it knows to work (keysPlay), is left out (#2516): no key of it carries the
-// "Blocked" badge, so the list called an account blocked and asked its owner
-// to write to Spotify while every key of it played. Kept are the account
-// logged in now (its notice is about what plays now, not about keys) and an
-// account one of whose keys still gets the badge here (keyBlock, the badge's
-// own rule: a key holding the account's own Liked Songs never plays with
-// another account). Without the speaker's keys at hand keysPlay alone
-// decides, as it does for the badge of a key that holds any other list.
+// it knows to work (keysPlay), stays listed and carries keysPlay: true, and
+// its line says that its keys play with another account (blockedListHTML).
+// #2516 left it out, because the list called an account blocked and asked its
+// owner to write to Spotify while every key of it played. That made the
+// notice come and go with the account that happened to be logged in
+// (discussion #1077, issue 31): while the refused account was logged in the
+// panel asked its owner to write to Spotify, and one press of its key, which
+// played with another account, took the whole notice away although Spotify
+// still refused the account. Spotify's refusal is about the account, so the
+// notice stays for as long as the speaker knows it, and the keys line keeps
+// it from reading as if the keys were silent. Not marked: the account logged
+// in now (its own notice is about what plays now) and an account one of
+// whose keys still gets the badge here (keyBlock, the badge's own rule: a
+// key holding the account's own Liked Songs never plays with another
+// account). Without the speaker's keys at hand keysPlay alone decides, as it
+// does for the badge of a key that holds any other list.
 export function blockedAccountsFromReply(np, names, presets) {
   const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
   if (!list.length) return [];
@@ -239,10 +244,12 @@ export function blockedAccountsFromReply(np, names, presets) {
     const kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
     if (!id || !kind || seen.has(id)) continue;
     seen.add(id);
-    if (keysPlayAnyway(b, current, presets, info)) continue;
     const entry = { name: spotifyAccountName(id, known), kind, free: kind === 'refused' && !!b.free, current: !!current && id === current };
     if (kind === 'refused' && !entry.free && b.premium) entry.premium = true;
     if (Array.isArray(presets)) entry.keys = accountKeys(presets, id, current);
+    // Said only where there is a key to say it about: an account no key
+    // here uses gets no "its keys play anyway".
+    if (keysPlayAnyway(b, current, presets, info) && (!entry.keys || entry.keys.length)) entry.keysPlay = true;
     out.push(entry);
   }
   return out;
@@ -341,12 +348,15 @@ function blockedBadge(b, t) {
 }
 
 // blockedListHTML is one line per blocked account: its name and a badge
-// saying what Spotify does to it. '' for an empty list.
+// saying what Spotify does to it, and for an account whose keys play anyway
+// with another account (keysPlay) a line saying so. '' for an empty list.
 export function blockedListHTML(list, t) {
   if (!list || !list.length) return '';
   return '<ul class="spotify-blocked-list">' + list.map((b) => `<li class="spotify-blocked-item" data-kind="${b.kind}${b.free ? '-free' : ''}">`
     + `<span class="spotify-blocked-name">${escapeHtml(blockedName(b, t))}</span> `
-    + `<span class="spotify-blocked-badge">${escapeHtml(blockedBadge(b, t))}</span></li>`).join('') + '</ul>';
+    + `<span class="spotify-blocked-badge">${escapeHtml(blockedBadge(b, t))}</span>`
+    + (b.keysPlay ? `<span class="spotify-blocked-plays">${escapeHtml(t('spotify.blocked.keysPlay'))}</span>` : '')
+    + '</li>').join('') + '</ul>';
 }
 
 // blockedHelpHTML is what the accounts in list need said once each: the login

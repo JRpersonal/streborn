@@ -2386,6 +2386,7 @@
   "spotify.blocked.otherAccount": "Kita paskyra",
   "spotify.blocked.loginOld": "Senesnis prisijungimas, Spotify jį atmetė",
   "spotify.blocked.premiumLapsed": "Pasibaigusi Premium prenumerata atrodo taip pat, ir tada paskyrai vėl reikia Premium.",
+  "spotify.blocked.keysPlay": "Šia paskyra išsaugoti mygtukai vis tiek groja, su kita šio garsiakalbio Spotify paskyra.",
   "spotify.qualityTitle": "Transliavimo kokybė",
   "spotify.qualityDesc": "Nustatoma kiekvienai kolonėlei. Automatiniu režimu su „Spotify Premium“ transliuojama 320 kbps, kitais atvejais 160 kbps. Pakeitimas grojant pritaikomas kolonėlei sustojus.",
   "spotify.qualityNoBoxes": "STR kolonėlių nerasta.",
