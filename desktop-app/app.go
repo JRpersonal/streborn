@@ -280,10 +280,10 @@ func (a *App) startup(ctx context.Context) {
 	// and the installers the update cache no longer needs.
 	a.cleanupOldBinary()
 	a.pruneStagedUpdates(appVersion)
-	// winget makes no Start menu entry for a portable app; a winget install
-	// gets one here, once (see winget.go). Off the startup path: it runs a
-	// hidden PowerShell.
-	go a.ensureWingetShortcut()
+	// Neither the downloaded portable exe nor winget makes a Start menu entry;
+	// every Windows copy gets one here, once (see startmenu.go). Off the
+	// startup path: it runs a hidden PowerShell.
+	go a.ensureStartMenuShortcut()
 	// Whether Windows Firewall blocks this app (firewall.go), once, off the
 	// startup path: it walks the whole rule list. The UI reads the cached result.
 	go a.CheckFirewall(false)

@@ -17,8 +17,8 @@ package main
 //
 // So the self-update's exe swap would leave winget's record on the old version:
 // `winget list` shows it, and `winget upgrade` installs the same release again.
-// Such a copy updates through `winget upgrade` instead, and gets the Start menu
-// entry winget never makes.
+// Such a copy updates through `winget upgrade` instead. The Start menu entry
+// winget never makes comes from startmenu.go, as for every other Windows copy.
 
 import (
 	"errors"
@@ -230,56 +230,6 @@ func (a *App) ConsumeWingetUpgradeFailure() WingetUpgradeFailure {
 	return WingetUpgradeFailure{Failed: true, ExitCode: code, Command: wingetManualCommand()}
 }
 
-// wingetShortcutFlag remembers in app-state.json that the Start menu entry was
-// made (or found), so an entry the user deletes stays deleted.
-const wingetShortcutFlag = "wingetStartMenuShortcut"
-
-type shortcutDecision int
-
-const (
-	shortcutSkip           shortcutDecision = iota // nothing to do
-	shortcutCreate                                 // make the entry, then remember it
-	shortcutRecordExisting                         // an entry is there already: only remember it
-)
-
-// decideWingetShortcut decides about the Start menu entry once per start. Only
-// a winget-managed install gets one, and only once ever: after it was created,
-// or found already there, the flag is set and a deleted entry is never
-// recreated.
-func decideWingetShortcut(managed, alreadyDone, exists bool) shortcutDecision {
-	switch {
-	case !managed || alreadyDone:
-		return shortcutSkip
-	case exists:
-		return shortcutRecordExisting
-	default:
-		return shortcutCreate
-	}
-}
-
-// startMenuShortcutPath is the per-user Start menu entry, in %APPDATA%.
-func startMenuShortcutPath(appData string) string {
-	if appData == "" {
-		return ""
-	}
-	return filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "ST Reborn.lnk")
-}
-
-// startMenuShortcutScript writes the .lnk through WScript.Shell, the same COM
-// object the shortcut retargeter after a rename already uses (see
-// shortcutRetargetScript). The icon is the one embedded in the exe.
-func startMenuShortcutScript(lnk, exe string) string {
-	return "$ErrorActionPreference='Stop';" +
-		"New-Item -ItemType Directory -Force -Path " + psQuote(filepath.Dir(lnk)) + " | Out-Null;" +
-		"$sh=New-Object -ComObject WScript.Shell;" +
-		"$l=$sh.CreateShortcut(" + psQuote(lnk) + ");" +
-		"$l.TargetPath=" + psQuote(exe) + ";" +
-		"$l.WorkingDirectory=" + psQuote(filepath.Dir(exe)) + ";" +
-		"$l.IconLocation=" + psQuote(exe+",0") + ";" +
-		"$l.Description='ST Reborn';" +
-		"$l.Save()"
-}
-
 // wingetUpgradeScript is the hidden PowerShell helper: wait for this process to
 // end (the exe is locked while it runs), run the upgrade, leave the exit code
 // in failMarker when winget reports an error, and start the app again from the
@@ -295,37 +245,6 @@ func wingetUpgradeScript(pid int, winget, exe, failMarker string) string {
 		"Start-Process -FilePath %s",
 		pid, psQuote(winget), strings.Join(quoted, " "),
 		psQuote(filepath.Dir(failMarker)), psQuote(failMarker), psQuote(exe))
-}
-
-// ensureWingetShortcut gives a winget-managed install its Start menu entry,
-// once. Called in the background at startup; every step is best effort.
-func (a *App) ensureWingetShortcut() {
-	exe, managed := wingetManagedExe()
-	if !managed {
-		return
-	}
-	lnk := startMenuShortcutPath(os.Getenv("APPDATA"))
-	if lnk == "" {
-		return
-	}
-	switch decideWingetShortcut(managed, a.GetAppFlag(wingetShortcutFlag), fileExists(lnk)) {
-	case shortcutSkip:
-		return
-	case shortcutRecordExisting:
-		a.logger.Info("winget install: Start menu entry already exists, leaving it alone", "shortcut", lnk)
-		if err := a.SetAppFlag(wingetShortcutFlag); err != nil {
-			a.logger.Info("winget install: could not remember the Start menu entry", "err", err)
-		}
-	case shortcutCreate:
-		if err := createShortcut(lnk, exe); err != nil {
-			a.logger.Info("winget install: could not create the Start menu entry, trying again next start", "shortcut", lnk, "err", err)
-			return
-		}
-		a.logger.Info("winget install: created the Start menu entry", "shortcut", lnk, "target", exe)
-		if err := a.SetAppFlag(wingetShortcutFlag); err != nil {
-			a.logger.Info("winget install: could not remember the Start menu entry", "err", err)
-		}
-	}
 }
 
 // wingetManagedFlag is wingetManagedExe's yes/no, for log lines.
