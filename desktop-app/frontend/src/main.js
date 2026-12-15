@@ -248,6 +248,11 @@ const LOCALE_FLAG_CC = {
   ja: 'JP',
   uk: 'UA',
   'pt-BR': 'BR',
+  // sv would upper-case to SV (El Salvador), da and nb to no country at all.
+  sv: 'SE',
+  da: 'DK',
+  nb: 'NO',
+  fi: 'FI',
 };
 
 import {
@@ -899,6 +904,10 @@ const SUPPORTED_LINE = {
   ar: 'لجميع طُرز SoundTouch',
   'zh-Hant': '適用於所有 SoundTouch 型號',
   'zh-Hans': '适用于所有 SoundTouch 型号',
+  sv: 'för alla SoundTouch-modeller',
+  da: 'til alle SoundTouch-modeller',
+  nb: 'for alle SoundTouch-modeller',
+  fi: 'kaikille SoundTouch-malleille',
   en: 'for every SoundTouch model',
 };
 
@@ -918,6 +927,10 @@ const TAGLINES = {
   ar: 'واصِل استخدام مكبرات صوت Bose SoundTouch دون سحابة Bose.',
   'zh-Hant': '不靠 Bose 雲端，繼續使用你的 Bose SoundTouch 喇叭。',
   'zh-Hans': '无需 Bose 云服务，继续使用你的 Bose SoundTouch 音箱。',
+  sv: 'Fortsätt använda dina Bose SoundTouch-högtalare, utan Bose-molnet.',
+  da: 'Bliv ved med at bruge dine Bose SoundTouch-højttalere, uden Bose-skyen.',
+  nb: 'Fortsett å bruke Bose SoundTouch-høyttalerne dine, uten Bose-skyen.',
+  fi: 'Käytä Bose SoundTouch -kaiuttimiasi edelleen, ilman Bosen pilveä.',
   en: 'Keep using your Bose SoundTouch speakers, without the Bose cloud.',
 };
 
@@ -2787,6 +2800,34 @@ const ROOM_NAMES_BY_LOCALE = {
     'Quarto de Hóspedes', 'Corredor', 'Entrada',
     'Jardim', 'Varanda Gourmet', 'Varanda', 'Oficina',
     'Sala de Hobbies', 'Porão', 'Sótão', 'Garagem',
+  ],
+  sv: [
+    'Vardagsrum', 'Sovrum', 'Kök', 'Matsal',
+    'Badrum', 'Arbetsrum', 'Kontor', 'Barnrum',
+    'Gästrum', 'Hall', 'Entré',
+    'Trädgård', 'Uteplats', 'Balkong', 'Verkstad',
+    'Hobbyrum', 'Källare', 'Vind', 'Garage',
+  ],
+  da: [
+    'Stue', 'Soveværelse', 'Køkken', 'Spisestue',
+    'Badeværelse', 'Arbejdsværelse', 'Kontor', 'Børneværelse',
+    'Gæsteværelse', 'Gang', 'Entré',
+    'Have', 'Terrasse', 'Altan', 'Værksted',
+    'Hobbyrum', 'Kælder', 'Loft', 'Garage',
+  ],
+  nb: [
+    'Stue', 'Soverom', 'Kjøkken', 'Spisestue',
+    'Bad', 'Arbeidsrom', 'Kontor', 'Barnerom',
+    'Gjesterom', 'Gang', 'Entré',
+    'Hage', 'Terrasse', 'Balkong', 'Verksted',
+    'Hobbyrom', 'Kjeller', 'Loft', 'Garasje',
+  ],
+  fi: [
+    'Olohuone', 'Makuuhuone', 'Keittiö', 'Ruokailuhuone',
+    'Kylpyhuone', 'Työhuone', 'Toimisto', 'Lastenhuone',
+    'Vierashuone', 'Käytävä', 'Eteinen',
+    'Puutarha', 'Terassi', 'Parveke', 'Verstas',
+    'Harrastehuone', 'Kellari', 'Ullakko', 'Autotalli',
   ],
   en: [
     'Living Room', 'Bedroom', 'Kitchen', 'Dining Room',

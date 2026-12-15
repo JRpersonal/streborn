@@ -34,11 +34,11 @@ export const SITE_LANGS = [
 ];
 const SITE_ROOT = 'https://st-reborn.de';
 
-// The app and the website use the same language codes except for Chinese and
-// Portuguese: the app bundles are zh-Hant, zh-Hans and pt-BR, the website
-// paths /zh-tw/, /zh-cn/ and /pt-br/.
-const APP_TO_SITE = { 'zh-Hant': 'zh-tw', 'zh-Hans': 'zh-cn', 'pt-BR': 'pt-br' };
-const SITE_TO_APP = { 'zh-tw': 'zh-Hant', 'zh-cn': 'zh-Hans', 'pt-br': 'pt-BR' };
+// The app and the website use the same language codes except for Chinese,
+// Portuguese and Norwegian: the app bundles are zh-Hant, zh-Hans, pt-BR and nb
+// (Bokmål), the website paths /zh-tw/, /zh-cn/, /pt-br/ and /no/.
+const APP_TO_SITE = { 'zh-Hant': 'zh-tw', 'zh-Hans': 'zh-cn', 'pt-BR': 'pt-br', nb: 'no' };
+const SITE_TO_APP = { 'zh-tw': 'zh-Hant', 'zh-cn': 'zh-Hans', 'pt-br': 'pt-BR', no: 'nb' };
 
 export function siteLang(appLocale) {
   const l = APP_TO_SITE[appLocale] || appLocale;

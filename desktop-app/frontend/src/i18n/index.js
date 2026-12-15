@@ -30,6 +30,10 @@ import ar from './bundles/ar.json';
 import zhHant from './bundles/zh-Hant.json';
 import zhHans from './bundles/zh-Hans.json';
 import ptBR from './bundles/pt-BR.json';
+import sv from './bundles/sv.json';
+import da from './bundles/da.json';
+import nb from './bundles/nb.json';
+import fi from './bundles/fi.json';
 
 // Each bundle covers the full UI chrome; missing keys fall back to
 // English. The large country/genre/lang reference tables are not
@@ -41,6 +45,7 @@ import ptBR from './bundles/pt-BR.json';
 const BUNDLES = {
   en, de, fr, es, it, ja, uk, nl, pl, lt, lv, tr, ar,
   'zh-Hant': zhHant, 'zh-Hans': zhHans, 'pt-BR': ptBR,
+  sv, da, nb, fi,
 };
 
 // RTL_LOCALES drive the document text direction. Arabic is right-to-left; every
@@ -80,6 +85,9 @@ export const AVAILABLE_LOCALES = Object.freeze(
 //   region, so zh-Hans-HK is Simplified and zh-Hant-CN is Traditional.
 //   Portuguese has one bundle, Brazilian: pt-BR, a bare "pt" and every other
 //   pt-* region land on it rather than on English (there is no pt-PT bundle).
+//   Norwegian has one bundle, Bokmål (nb). A bare "no", Nynorsk (nn) and every
+//   nb-*/no-*/nn-* region land on it: a Nynorsk reader reads Bokmål far more
+//   easily than English.
 //
 // Anything else is cut at the dash ("de-AT" -> "de") and must name a bundle;
 // an unknown tag returns '' so the caller can fall back.
@@ -95,6 +103,7 @@ export function localeForTag(tag) {
     return parts.slice(1).some((p) => TRADITIONAL_REGIONS.has(p)) ? 'zh-Hant' : 'zh-Hans';
   }
   if (lang === 'pt') return 'pt-BR';
+  if (lang === 'no' || lang === 'nn' || lang === 'nb') return 'nb';
   return Object.prototype.hasOwnProperty.call(BUNDLES, lang) ? lang : '';
 }
 
