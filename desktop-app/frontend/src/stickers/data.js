@@ -231,6 +231,15 @@ export function chosenSpeakers(speakers) {
   return (speakers || []).filter((sp) => sp && sp.chosen !== false);
 }
 
+// sheetHasTwice tells whether a speaker on the sheet has something on a key
+// pressed twice. Those keys print on the same sticker, as the "2×" line under
+// the key's name, never on a sticker or page of their own; the dialog then
+// says where they are, so nobody looks for keys 7 to 12 on a second page
+// (#2560).
+export function sheetHasTwice(speakers) {
+  return chosenSpeakers(speakers).some((sp) => (sp.keys || []).some((k) => k && k.twice && k.twice.name));
+}
+
 // Large text is one choice for the whole sheet, not per speaker: whoever
 // needs it needs it on every sticker. On until unticked, and kept on this
 // computer: only a stored "off" turns it off, so storage that cannot be read

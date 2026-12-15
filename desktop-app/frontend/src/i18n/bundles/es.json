@@ -3005,6 +3005,7 @@
   "stickers.stale": "Las teclas han cambiado desde la última vez que guardaste las etiquetas",
   "stickers.title": "Etiquetas para tus altavoces",
   "stickers.intro": "Cada altavoz recibe una etiqueta adhesiva que muestra lo que hay en sus teclas y un código QR que abre su control remoto en el teléfono. Guarda el PDF, imprímelo en papel normal, recorta las piezas y fíjalas con cinta adhesiva.",
+  "stickers.twiceNote": "Las teclas con dos pulsaciones están en la misma etiqueta: bajo el nombre de cada tecla, después de 2×.",
   "stickers.housing": "Color de la carcasa",
   "stickers.white": "Blanco",
   "stickers.dark": "Oscuro",

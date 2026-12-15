@@ -3005,6 +3005,7 @@
   "stickers.stale": "Les touches ont changé depuis le dernier enregistrement des étiquettes",
   "stickers.title": "Des étiquettes pour vos enceintes",
   "stickers.intro": "Chaque enceinte reçoit une étiquette qui montre ce qui se trouve sur ses touches, et un code QR qui ouvre sa télécommande sur un téléphone. Enregistrez le PDF, imprimez-le sur du papier ordinaire, découpez les pièces et fixez-les avec du ruban adhésif.",
+  "stickers.twiceNote": "Les touches en double appui figurent sur la même étiquette : sous le nom de chaque touche, après 2×.",
   "stickers.housing": "Couleur du boîtier",
   "stickers.white": "Blanc",
   "stickers.dark": "Sombre",

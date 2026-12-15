@@ -27,6 +27,7 @@ import {
   setHousing,
   setLargeText,
   setStickerChosen,
+  sheetHasTwice,
   stickersStale,
 } from './data.js';
 import { PRINT_DPI, drawPage, loadImages, makeMeasure, squeezeFor } from './draw.js';
@@ -126,6 +127,7 @@ export function stickerModalHTML() {
     <div class="modal-content sticker-modal" role="dialog" aria-modal="true" aria-labelledby="stickerTitle">
       <h3 id="stickerTitle">${escapeHtml(t('stickers.title'))}</h3>
       <p class="modal-sub">${escapeHtml(t('stickers.intro'))}</p>
+      <p class="modal-sub hidden" id="stickerTwiceNote">${escapeHtml(t('stickers.twiceNote'))}</p>
       <label class="sticker-large" title="${escapeAttr(t('stickers.largeTitle'))}"><input type="checkbox" id="stickerLarge"> ${escapeHtml(t('stickers.large'))}</label>
       <div class="sticker-speakers" id="stickerSpeakers"></div>
       <div class="sticker-skipped-list" id="stickerSkipped"></div>
@@ -245,6 +247,10 @@ async function redraw(mine) {
   m.changed = null;
   syncChanged();
   m.sheet = chosenSpeakers(m.speakers);
+  // Keys pressed twice print under the key's name on the same sticker; the
+  // note says so while a speaker on the sheet has any (#2560).
+  const twiceNote = $('stickerTwiceNote');
+  if (twiceNote) twiceNote.classList.toggle('hidden', !sheetHasTwice(m.sheet));
   m.layout = layoutStickers(m.sheet, {
     measure: m.measure,
     squeeze: m.squeeze,

@@ -26,6 +26,7 @@ import {
   setHousing,
   setLargeText,
   setStickerChosen,
+  sheetHasTwice,
   speakerId,
   stickerChosen,
   stickerKeys,
@@ -439,6 +440,59 @@ describe('collectSpeakers', () => {
     expect(skipped).toEqual(['Office', 'Den']);
     expect(a.GetPresets).not.toHaveBeenCalledWith('192.0.2.3', expect.anything());
     expect(a.GetPresets).not.toHaveBeenCalledWith('192.0.2.4', expect.anything());
+  });
+});
+
+// #2560: "only presets 1-6 when all 12 are assigned" on a Wave SoundTouch.
+// Keys 7 to 12 are the six keys pressed twice: they print on the same sticker,
+// as the "2×" line under each key's name, on every model's sticker and on the
+// remote sticker, never on a page of their own.
+describe('keys pressed twice on the sheet (#2560)', () => {
+  const measure = (text, { size }) => Array.from(String(text)).length * size * 0.5;
+  const NAMES = ['BBC Radio 1', 'Rock FM', 'NPR News', 'Jazz24', 'Radio Paradise', 'FIP',
+    'Radio Swiss Jazz', 'Deutschlandfunk', 'KEXP', 'Classic FM', 'WDR 2', 'SWR3'];
+  const TWELVE = NAMES.map((name, i) => ({ slot: i + 1, name, type: 'radio', stream_url: `https://stream.example.com/${i + 1}` }));
+  const api = (presets) => ({
+    GetPresets: async () => presets,
+    PhoneAddressFor: async () => null,
+    PhoneQR: async () => 'data:image/png;base64,AAAA',
+    ResolveStationLogo: async () => '',
+    StickerImage: async () => '',
+  });
+  const MODELS = ['Wave SoundTouch', 'Wave SoundTouch music system IV', 'SoundTouch 300', 'SoundTouch 10', 'SoundTouch 20', 'SoundTouch 30', 'SoundTouch Portable'];
+
+  for (const model of MODELS) {
+    for (const large of [false, true]) {
+      it(`prints all twelve on the ${model} sticker and its remote sticker${large ? ' in large text' : ''}`, async () => {
+        // An agent that keeps both rows; the Wave's record as discovery has it.
+        const box = { host: '192.0.2.7', port: 8888, deviceID: 'device-id-here', friendlyName: 'Wave', model, kind: 'STR', presetRows: '2' };
+        const { speakers } = await collectSpeakers([box], api(TWELVE), fakeStorage());
+        expect(speakers[0].keys.map((k) => [k.name, k.twice && k.twice.name])).toEqual(NAMES.slice(0, 6).map((n, i) => [n, NAMES[i + 6]]));
+        const { pages } = layoutStickers(speakers, { measure, large, texts: { remote: 'Remote' } });
+        const pieces = pages.flatMap((pg) => pg.pieces);
+        for (const part of [pieces.filter((p) => p.part !== 'remote'), pieces.filter((p) => p.part === 'remote')]) {
+          const texts = part.flatMap((p) => p.texts.map((x) => x.text)).join(' ');
+          // A long name may be cut with an ellipsis in a narrow cell; it is there.
+          for (const name of NAMES) expect(texts).toContain(name.slice(0, 10));
+          expect(part.flatMap((p) => p.texts).filter((x) => x.text === '2×')).toHaveLength(6);
+        }
+      });
+    }
+  }
+
+  it('the dialog says where they are while a speaker on the sheet has one', async () => {
+    const { speakers } = await collectSpeakers([KITCHEN, OFFICE], {
+      ...api([]),
+      GetPresets: async (host) => (host === KITCHEN.host ? TWELVE : TWELVE.slice(0, 6)),
+    }, fakeStorage());
+    expect(sheetHasTwice(speakers)).toBe(true);
+    // Only the speaker without keys pressed twice on the sheet: no note.
+    expect(sheetHasTwice(speakers.map((sp) => ({ ...sp, chosen: sp.name !== 'Kitchen' })))).toBe(false);
+    expect(sheetHasTwice([])).toBe(false);
+    expect(sheetHasTwice(null)).toBe(false);
+    // A key that holds something only when pressed twice counts too.
+    const onlyTwice = await collectSpeakers([KITCHEN], api([{ slot: 8, name: 'News', type: 'radio' }]), fakeStorage());
+    expect(sheetHasTwice(onlyTwice.speakers)).toBe(true);
   });
 });
 

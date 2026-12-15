@@ -3005,6 +3005,7 @@
   "stickers.stale": "上次儲存貼紙之後，預設鍵的內容已經變更",
   "stickers.title": "給喇叭用的貼紙",
   "stickers.intro": "每台喇叭都會有一張貼紙，顯示各個預設鍵上存了什麼，還有一個可以在手機上開啟遙控器的 QR 碼。儲存 PDF，用一般紙張列印，把各部分剪下來，再用膠帶固定。",
+  "stickers.twiceNote": "按兩下的預設鍵也在同一張貼紙上：在每個鍵的名稱下方，2× 之後。",
   "stickers.housing": "機身顏色",
   "stickers.white": "白色",
   "stickers.dark": "深色",

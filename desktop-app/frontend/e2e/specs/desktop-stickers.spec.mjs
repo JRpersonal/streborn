@@ -262,6 +262,23 @@ test('the button is marked once a key differs from the saved sheet', async ({ ap
   await expect(dot).toBeHidden();
 });
 
+// #2560: keys pressed twice print on the same sticker, under each key's name.
+// While a speaker on the sheet has one, the dialog says so; the Living Room
+// keeps keys 1 and 3 pressed twice, the Bedroom none.
+test('the dialog says where the keys pressed twice are, only while a speaker on the sheet has one', async ({ app }) => {
+  const { page } = app;
+  const note = page.locator('#stickerTwiceNote');
+  await openFromKeys(page);
+  await expect(note).toBeVisible();
+  await expect(note).toHaveText(en('stickers.twiceNote'));
+  if (process.env.SHOOT_DIR) await modal(page).locator('.sticker-modal').screenshot({ path: `${process.env.SHOOT_DIR}/dialog-twice-note.png`, animations: 'disabled' });
+  const living = page.locator('.sticker-speaker').filter({ hasText: 'Living Room' });
+  await living.getByRole('checkbox').uncheck();
+  await expect(note).toBeHidden();
+  await living.getByRole('checkbox').check();
+  await expect(note).toBeVisible();
+});
+
 test('Escape closes the dialog and gives the focus back to the menu it was chosen from', async ({ app }) => {
   const { page } = app;
   await openFromKeys(page);
