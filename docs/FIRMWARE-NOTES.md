@@ -1272,6 +1272,13 @@ through the agent's `/libfile/` relay, which answers WITH a Content-Length
 speaker's byte ranges. A server that names no size anywhere stays direct,
 with the memory guard's resume as the backstop.
 
+A jump through the relay makes the speaker ask for `Range: bytes=<n>-`. A
+server with ranges answers it at once (measured: 1:00 to 40:00 played on
+within 5 s). A server without them makes the relay read up to byte n, which
+ran at ~600 KB/s to the Portable, and the speaker abandons a ranged request
+after 10 s, headers sent or not. So the relay marks such a server as one
+that cannot jump (the state a failed jump leaves, `seekfail.go`).
+
 ## NetManager owns wpa_supplicant, and the conf file holds no credential
 
 Measured on a SoundTouch 10 (rhino/sm2, FW 27.0.6) on 2026-09-30.
