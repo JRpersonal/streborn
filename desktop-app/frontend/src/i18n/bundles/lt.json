@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}, {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}, {{state}}. Atveria sąranką",
   "ui2.side.add": "Groti ir per {{name}}",
+  "ui2.side.updateLabel": "Atnaujinimas: STR per {{name}}",
   "ui2.side.remove": "Išimti {{name}}",
   "ui2.side.adding": "Pridedamas {{name}}...",
   "ui2.side.removing": "Išimamas {{name}}...",

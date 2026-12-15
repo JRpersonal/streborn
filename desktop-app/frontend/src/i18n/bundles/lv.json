@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}, {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}, {{state}}. Atver iestatīšanu",
   "ui2.side.add": "Atskaņot arī {{name}}",
+  "ui2.side.updateLabel": "Atjauninājums: STR uz {{name}}",
   "ui2.side.remove": "Izņemt {{name}}",
   "ui2.side.adding": "Pievieno {{name}}...",
   "ui2.side.removing": "Izņem {{name}}...",

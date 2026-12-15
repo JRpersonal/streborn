@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}、{{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}、{{state}}。セットアップを開きます",
   "ui2.side.add": "{{name}} でも再生",
+  "ui2.side.updateLabel": "{{name}} の STR を更新",
   "ui2.side.remove": "{{name}} を外す",
   "ui2.side.adding": "{{name}} を追加中...",
   "ui2.side.removing": "{{name}} を外しています...",

@@ -105,6 +105,10 @@ function rowOf(box, tile, name, ctx, hosts, behind = box) {
     // What the "Update" chip's tooltip names (pill.js updateTitle): the
     // version the speaker runs and the one this app brings.
     update: tile.needsUpdate ? { from: behind.version || '', to: ctx.appVersion || '' } : null,
+    // The speaker a press on "Update" updates (speakers.js): the row's own,
+    // or the half of a stereo pair that is behind.
+    updateHost: tile.needsUpdate ? behind.host : '',
+    updatePort: tile.needsUpdate ? behind.port : '',
     isCurrent: tile.isCurrent && !tile.stock,
     title: tile.updateRunning ? t('speaker.updateRunningHint')
       : tile.offline && typeof ctx.offlineTitle === 'function' ? ctx.offlineTitle(box)

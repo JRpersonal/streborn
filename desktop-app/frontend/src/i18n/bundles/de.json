@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}, {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}, {{state}}. Öffnet die Einrichtung",
   "ui2.side.add": "Auch auf {{name}} spielen",
+  "ui2.side.updateLabel": "Update für {{name}} starten",
   "ui2.side.remove": "{{name}} herausnehmen",
   "ui2.side.adding": "{{name}} kommt dazu ...",
   "ui2.side.removing": "{{name}} wird herausgenommen ...",

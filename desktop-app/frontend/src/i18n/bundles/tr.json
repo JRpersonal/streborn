@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}, {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}, {{state}}. Kurulumu açar",
   "ui2.side.add": "{{name}} üzerinde de çal",
+  "ui2.side.updateLabel": "Güncelleme: {{name}} üzerindeki STR",
   "ui2.side.remove": "{{name}} çıkar",
   "ui2.side.adding": "{{name}} ekleniyor...",
   "ui2.side.removing": "{{name}} çıkarılıyor...",

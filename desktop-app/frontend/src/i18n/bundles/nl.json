@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}, {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}, {{state}}. Opent de installatie",
   "ui2.side.add": "Ook op {{name}} afspelen",
+  "ui2.side.updateLabel": "Update voor {{name}} starten",
   "ui2.side.remove": "{{name}} eruit halen",
   "ui2.side.adding": "{{name}} wordt toegevoegd...",
   "ui2.side.removing": "{{name}} wordt eruit gehaald...",

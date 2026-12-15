@@ -859,6 +859,37 @@ html.ui2 .ui2-spk-text {
    long names put "Update" in two different places (Jens, 2026-12-06). */
 html.ui2 .ui2-spk-pick .ui2-room-badges { flex: 1 0 100%; padding-inline-start: 34px; }
 html.ui2 .ui2-spk-pick .u-chip { height: 20px; }
+/* "Update" updates its speaker (discussion #1587: it looked like the update
+   card's "Update all 3 now" and only chose the speaker). The chip keeps its
+   place and look on the state line; the button is the pick's sibling, laid
+   over the chip (speakers.js updateButtonHTML, mount.js alignRowUpdate
+   measures where), so a press there updates and a press anywhere else on
+   the row still chooses the speaker. Taken out of the flow, it moves
+   nothing. It draws no chip of its own: the chip under it is underlined and
+   outlined while the pointer is on it, and the focus ring frames it. Until it is measured it
+   stands where a lone chip does, on the row's last line after the drawing's
+   slot. It reaches 2px past the chip on every side, so the 20px chip is a
+   24px target (WCAG 2.5.8). */
+html.ui2 .ui2-spk-upd {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: calc(var(--u-space-3) + 34px);
+  width: 56px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+html.ui2 .ui2-spk-upd::after { content: ''; position: absolute; inset: -2px; }
+html.ui2 .ui2-spk-upd[aria-disabled="true"] { cursor: progress; }
+html.ui2 .ui2-spk-row:has(> .ui2-spk-upd:not([aria-disabled="true"]):hover) .ui2-spk-pick [data-chip="update"] {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  box-shadow: 0 0 0 1px var(--u-text);
+}
 /* Offline: greyed by colour, never by opacity, so the words keep their 4.5:1;
    the pill says "Offline" in words. */
 html.ui2 .ui2-spk-row.is-offline .ui2-spk-name { color: var(--u-muted); font-weight: var(--u-fw-regular); }

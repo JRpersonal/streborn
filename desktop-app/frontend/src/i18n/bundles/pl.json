@@ -2159,6 +2159,7 @@
   "ui2.side.rowLabel": "{{name}}, {{state}}",
   "ui2.side.rowLabelSetUp": "{{name}}, {{state}}. Otwiera konfigurację",
   "ui2.side.add": "Graj też na {{name}}",
+  "ui2.side.updateLabel": "Aktualizacja STR na {{name}}",
   "ui2.side.remove": "Wyłącz {{name}} z grupy",
   "ui2.side.adding": "Dodawanie {{name}}...",
   "ui2.side.removing": "Wyłączanie {{name}} z grupy...",
