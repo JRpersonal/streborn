@@ -1,6 +1,7 @@
-// phone-favorites-order: the phone remote's favourites move by a drag handle
-// and by the arrow keys on it (discussion #2476, in place of the up and down
-// buttons of #1519), their names stay on one line where a pointer can hover
+// phone-favorites-order: the phone remote's favourites move in an Edit mode
+// (discussion #2476: outside it a tap plays), by a drag handle, by the arrow
+// keys on it, and by up and down arrow buttons on the row a tap selected;
+// their names stay on one line where a pointer can hover
 // and wrap on a touch screen (discussion #2478), and its
 // Pandora list shows each station's cover (#1409) and a star that keeps the
 // station in Favourites (#1663), where it plays through the Pandora call.
@@ -36,11 +37,14 @@ const grip = (page, n) => rows(page).nth(n).locator('.fav-grip');
 const names = (page) => page.locator('#favResults .fav-row .fav-name');
 const orderPosts = (phone) => phone.handler.calls.filter((c) => c.method === 'POST' && c.url.endsWith('/api/favorites/order'));
 
-async function openBrowse(page, count) {
+async function openBrowse(page, count, { edit = true } = {}) {
   await expect(page.locator('#presets .preset')).toHaveCount(6);
   await page.locator('#tabBrowse').click();
   await expect(page.locator('#panelBrowse')).toBeVisible();
   await expect(rows(page)).toHaveCount(count);
+  if (!edit) return;
+  await page.locator('#favEdit').click();
+  await expect(page.locator('#favEdit')).toHaveText('Done');
 }
 
 // The middle of an element on screen.
@@ -59,7 +63,62 @@ test.describe('favourites, short list', () => {
     },
   });
 
-  test('every favourite has a handle and no arrow buttons', async ({ phone }) => {
+  // Discussion #2476, v1.18.0: a tap on a favourite plays it, so the list
+  // shows no handle and moves nothing until Edit is on.
+  test('outside Edit mode a tap plays and nothing can move', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length, { edit: false });
+    await expect(page.locator('#favEdit')).toHaveText('Edit');
+    await expect(page.locator('#favResults .fav-grip, #favResults .fav-arrow')).toHaveCount(0);
+    await expect(page.locator('#favGripHint')).toHaveClass('vh');
+    await shot(page.locator('#panelBrowse'), 'phone-favorites-normal.png');
+    await rows(page).nth(0).locator('.fav-play').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(names(page)).toHaveText(['KEXP', 'Classic FM', 'Jazz Radio']);
+    const played = page.waitForRequest((r) => r.url().endsWith('/api/play') && r.method() === 'POST');
+    await rows(page).nth(0).locator('.fav-play').click();
+    expect(JSON.parse((await played).postData()).url).toBe('http://example.com/kexp');
+    expect(orderPosts(phone).length).toBe(0);
+  });
+
+  test('in Edit mode a tap selects without playing, the arrows move it, Done leaves', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    await expect(page.locator('#favGripHint')).toHaveClass('msg');
+    await expect(page.locator('#favGripHint')).toBeVisible();
+    await rows(page).nth(0).locator('.fav-play').click();
+    await expect(rows(page).nth(0).locator('.fav-play')).toHaveAttribute('aria-pressed', 'true');
+    // The selected row carries the arrows in place of its star; the others keep theirs.
+    await expect(rows(page).nth(0).locator('.fav-star')).toHaveCount(0);
+    await expect(rows(page).nth(0).locator('.fav-up')).toHaveAttribute('aria-label', 'Move KEXP up');
+    await expect(rows(page).nth(0).locator('.fav-up')).toHaveAttribute('aria-disabled', 'true');
+    await expect(rows(page).nth(1).locator('.fav-star')).toHaveCount(1);
+    await shot(page.locator('#panelBrowse'), 'phone-favorites-edit.png');
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    await rows(page).nth(0).locator('.fav-down').click();
+    expect(JSON.parse((await sent).postData())).toEqual({ ids: ['s8', 's7', 'pandora:111'] });
+    await expect(names(page)).toHaveText(['Classic FM', 'KEXP', 'Jazz Radio']);
+    // The moved row stays selected and its down arrow keeps the focus.
+    await expect(rows(page).nth(1).locator('.fav-down')).toBeFocused();
+    await expect(page.locator('#favLive')).toHaveText('KEXP is now at position 2 of 3');
+    // Up on the top row says where it is and saves nothing.
+    await rows(page).nth(1).locator('.fav-up').click();
+    await expect(names(page)).toHaveText(['KEXP', 'Classic FM', 'Jazz Radio']);
+    await expect.poll(() => orderPosts(phone).length).toBe(2);
+    // aria-disabled keeps it focusable and tappable, Playwright calls it not enabled.
+    await rows(page).nth(0).locator('.fav-up').click({ force: true });
+    await expect(page.locator('#favLive')).toHaveText('KEXP is now at position 1 of 3');
+    expect(orderPosts(phone).length).toBe(2);
+    // A second tap lets the row go again.
+    await rows(page).nth(0).locator('.fav-play').click();
+    await expect(page.locator('#favResults .fav-arrow')).toHaveCount(0);
+    expect(phone.handler.calls.filter((c) => c.url.endsWith('/api/play')).length).toBe(0);
+    await page.locator('#favEdit').click();
+    await expect(page.locator('#favEdit')).toHaveText('Edit');
+    await expect(page.locator('#favResults .fav-grip')).toHaveCount(0);
+  });
+
+  test('in Edit mode every favourite has a handle', async ({ phone }) => {
     const { page } = phone;
     await openBrowse(page, FAVS.length);
     await expect(page.locator('#favResults .fav-move')).toHaveCount(0);
@@ -146,7 +205,7 @@ test.describe('favourites, short list', () => {
     expect(await grip(page, 1).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
   });
 
-  test('a clicked entry moves with the up and down arrows', async ({ phone }) => {
+  test('a focused entry in Edit mode moves with the up and down arrow keys', async ({ phone }) => {
     const { page } = phone;
     await openBrowse(page, FAVS.length);
     await rows(page).nth(0).locator('.fav-play').focus();
@@ -185,7 +244,7 @@ test.describe('favourites, short list', () => {
 
   test('the Pandora list shows covers and stars, and a Pandora favourite plays through Pandora', async ({ phone }) => {
     const { page } = phone;
-    await openBrowse(page, FAVS.length);
+    await openBrowse(page, FAVS.length, { edit: false });
     const pandora = page.locator('#pandoraResults .station');
     await expect(pandora).toHaveCount(2);
     // The cover the speaker listed, drawn like a key's cover; none listed, the
