@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -179,9 +180,25 @@ func TestCustomURLToAStationEndingInMP3StaysOnTheProxy(t *testing.T) {
 // again on the next press.
 func TestCustomURLProbeFailureKeepsTheProxy(t *testing.T) {
 	useLoopbackProbeClient(t)
-	dead := httptest.NewServer(http.NotFoundHandler())
-	url := dead.URL + "/gone.mp3"
-	dead.Close()
+	// A listener that hangs up on every connection, held open for the whole
+	// test. Closing an httptest server instead frees its port, and a test
+	// running in parallel could start a real server on it before the probe
+	// dials (seen in CI: the "dead" URL answered and got a direct verdict).
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	}()
+	url := "http://" + ln.Addr().String() + "/gone.mp3"
 	s, _ := newPlayTestServer(t)
 
 	if got := s.directFileMime(context.Background(), customPreset(1, url)); got != "" {
