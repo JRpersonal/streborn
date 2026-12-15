@@ -4,7 +4,7 @@
 // whose rate is not known showed the same bare "- kbit/s" (discussion #1587):
 // no rate, no line, on every key.
 import { describe, it, expect } from 'vitest';
-import { presetBitrateLine, presetNameTitle } from './utils.js';
+import { keyBitrate, presetBitrateLine, presetNameTitle } from './utils.js';
 import { fileSource } from './test/source.js';
 
 describe('presetBitrateLine', () => {
@@ -66,5 +66,30 @@ describe('presetNameTitle', () => {
     const tiles = fileSource('views/music/presettiles.js');
     expect(tiles).toContain('const nameTitle = presetNameTitle(p.name || label, bitrateLine, address);');
     expect(tiles).toContain('<div class="name clamp-2" title="$' + '{escapeAttr(nameTitle)}">');
+  });
+});
+
+// The playing key used to show the live measurement of its stream instead of
+// the rate saved on it: a Spotify key, which saves none, grew a "320 kbit/s"
+// line once the measurement arrived and lost it when it reset, so the key and
+// both rows of keys changed height in the middle of a stream (discussion
+// #2513). The live rate is the player bar's; a key shows its saved one.
+describe('keyBitrate', () => {
+  it('is the rate saved on the key', () => {
+    expect(keyBitrate({ type: 'radio', bitrate: 128 })).toBe(128);
+    expect(keyBitrate({ type: 'radio', bitrate: '96' })).toBe(96);
+  });
+
+  it('is 0 for a key without one, a Spotify key among them', () => {
+    for (const p of [{ type: 'spotify', uri: 'spotify:playlist:abc' }, { type: 'radio' }, { bitrate: -1 }, { bitrate: 'x' }, null, undefined]) {
+      expect(keyBitrate(p)).toBe(0);
+    }
+  });
+
+  it('is what the key tile shows, never the live measurement', () => {
+    const tiles = fileSource('views/music/presettiles.js');
+    expect(tiles).toContain('presetBitrateLine(p, keyBitrate(p))');
+    expect(tiles).not.toMatch(/presetBitrateLine\([^)]*nowBitrate/);
+    expect(tiles).not.toContain('tileBitrate');
   });
 });

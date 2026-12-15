@@ -38,6 +38,7 @@ import {
   isKeyChrome,
   nativeSlotStale,
   orionStationPayload,
+  keyBitrate,
   presetAddress,
   presetBitrateLine,
   presetNameTitle,
@@ -329,28 +330,28 @@ export function renderPresets() {
           url_resolved: p.stream_url || '',
         }, 'preset-logo', { allowHomepage: true }); // a key: the user keeps this station, so its homepage may be asked
       }
-      // The active tile mirrors the live now-playing bitrate even when the
-      // stored preset bitrate is still 0 (preset saved before the bitrate
-      // feature, or radio-browser had none). Persist it so the tile keeps
-      // the value after a reload and the other clients see it too.
-      let tileBitrate = p.bitrate || 0;
       // The "from" badge: a media server's name, or for a Pandora or
       // iHeartRadio key the service (the bitrate line is left out there, the
       // speaker's own client plays it and STR measures nothing).
       const tileBadge = p.source || nativeServiceBadge(p);
-      if (isActive && state.nowBitrate > 0) {
-        tileBitrate = state.nowBitrate;
-        // Persist the corrected bitrate, but NEVER for Spotify presets:
-        // SetPreset is radio-only and would overwrite the Spotify URI.
-        if ((p.bitrate || 0) !== state.nowBitrate && isMeasurableStreamPreset(p)) {
-          p.bitrate = state.nowBitrate;
-          // Guarded: never rewrite a slot another client changed meanwhile (#758).
-          setPresetIfUnchanged(state.currentBox, p, { bitrate: state.nowBitrate });
-        }
+      // The rate measured on the running stream corrects the station's stored
+      // one (radio-browser's is often missing or wrong), so the key keeps the
+      // real value after a reload and the other clients see it too. Never for
+      // Spotify presets: SetPreset is radio-only and would overwrite the URI.
+      if (isActive && state.nowBitrate > 0 && (p.bitrate || 0) !== state.nowBitrate && isMeasurableStreamPreset(p)) {
+        p.bitrate = state.nowBitrate;
+        // Guarded: never rewrite a slot another client changed meanwhile (#758).
+        setPresetIfUnchanged(state.currentBox, p, { bitrate: state.nowBitrate });
       }
+      // The key shows the rate SAVED on it (keyBitrate), never the live
+      // measurement: that one lives in the player bar beside the playing time.
+      // A Spotify key saves none, and its playing tile used to grow a
+      // "320 kbit/s" line the moment the measurement arrived (and lose it when
+      // the measurement reset), which made the playing key, and with it every
+      // row, change height in the middle of a stream (discussion #2513).
       // No bitrate line on a native Pandora / iHeartRadio key, nor on any key
       // whose rate is not known (presetBitrateLine, #1065, #1587).
-      const bitrateLine = isNativeServicePreset(p) ? '' : presetBitrateLine(p, tileBitrate);
+      const bitrateLine = isNativeServicePreset(p) ? '' : presetBitrateLine(p, keyBitrate(p));
       // The station address rides on the bitrate line as a hover title (#2103),
       // so the tile itself shows nothing new. A key with no bitrate line carries
       // it on its name's hover title instead (presetNameTitle).
