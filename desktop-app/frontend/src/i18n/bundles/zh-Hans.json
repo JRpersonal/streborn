@@ -3005,6 +3005,7 @@
   "stickers.stale": "自你上次保存贴纸以来，按键已有变化",
   "stickers.title": "为你的音箱制作贴纸",
   "stickers.intro": "每台音箱都会得到一张贴纸，显示其按键上的内容，以及一个可在手机上打开其遥控页的二维码。保存 PDF，用普通纸打印，剪下各部分，再用胶带固定。",
+  "stickers.twiceNote": "按两次的按键印在同一张贴纸上：在每个按键的名称下方，2× 之后。",
   "stickers.housing": "外壳颜色",
   "stickers.white": "白色",
   "stickers.dark": "深色",
