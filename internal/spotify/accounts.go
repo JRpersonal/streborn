@@ -405,7 +405,9 @@ func (m *Manager) PremiumRequired() bool {
 		// try Spotify did not answer (accountnameretry.go). Before the free
 		// return below, so a free account's name is asked for too. The same
 		// budget as the plan read.
+		m.bg.Add(1)
 		go func() {
+			defer m.bg.Done()
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			m.retryAccountName(ctx, nameRetryMeURL)
@@ -421,7 +423,9 @@ func (m *Manager) PremiumRequired() bool {
 		m.mu.Lock()
 		m.productTriedAt = time.Now()
 		m.mu.Unlock()
+		m.bg.Add(1)
 		go func() {
+			defer m.bg.Done()
 			// Generous, and it has to be: this is no longer a call into the
 			// engine next door but the speaker's own TLS handshake with
 			// Spotify, on a CPU that does softfloat arithmetic. Four seconds

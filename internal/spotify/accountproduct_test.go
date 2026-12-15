@@ -180,6 +180,10 @@ func productTestManager(t *testing.T, engineURL string) *Manager {
 	}
 	m := New(bin, filepath.Join(dir, "cfg"), "", nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	m.apiAddr = strings.TrimPrefix(engineURL, "http://")
+	// Registered after t.TempDir, so it runs first: a background read still
+	// persisting into dir would otherwise race the temp dir's removal
+	// ("directory not empty", seen in CI on TestAThrottledNameIsAskedForAgainLater).
+	t.Cleanup(m.bg.Wait)
 	return m
 }
 
