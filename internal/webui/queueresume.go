@@ -371,6 +371,11 @@ func (s *Server) resumePushLocked(ctx context.Context, label string, auto bool, 
 func (s *Server) resumeQueue(ctx context.Context, label string, qr *queueResume) error {
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
+	return s.resumeQueueLocked(ctx, label, qr)
+}
+
+// resumeQueueLocked is resumeQueue for a caller that holds boxCmdMu.
+func (s *Server) resumeQueueLocked(ctx context.Context, label string, qr *queueResume) error {
 	if err := s.restartQueueLocked(ctx, label, qr, false); err != nil {
 		s.stopQueue("the folder could not be started again after power-on")
 		return err

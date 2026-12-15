@@ -490,6 +490,9 @@ func (s *Server) handleBoxPower(w http.ResponseWriter, r *http.Request) {
 	// (and anchor the standby-flip discriminator, #419), wake the box, then
 	// re-push the last station from under the lock.
 	s.NoteUserPlay()
+	// Anchors the stand-down below: a key press or another play that arrives
+	// while the speaker wakes is newer than this power-on (#2550).
+	started := time.Now()
 	var boxURL, title, art, mime string
 	// folder is the music folder the power-off ended, when the last station is
 	// still its track: it plays on from there instead of that one track
@@ -510,11 +513,27 @@ func (s *Server) handleBoxPower(w http.ResponseWriter, r *http.Request) {
 		undo = s.play.noteRepushed(boxURL)
 	}
 	s.ensureBoxReady(r.Context())
+	// The wake takes seconds, and the user may press a key in the meantime
+	// (the app's power button and then key 3, #2550). That press pushes its
+	// own stream while this one is still waiting; pushing the last station
+	// after it put the speaker back on key 1 while key 3's playlist played
+	// under key 1's name. So the push runs under the box command lock, the
+	// one every recall holds while it pushes, and only when nothing newer
+	// came in since the power-on was asked for.
+	s.boxCmdMu.Lock()
+	defer s.boxCmdMu.Unlock()
+	if why := s.powerOnResumeStandDown(started, boxURL); why != "" {
+		undo()
+		s.logger.Info("power on: a newer play took over while the speaker woke, not bringing the last station back",
+			"reason", why, "title", title)
+		writeJSON(w, http.StatusOK, map[string]bool{"on": true})
+		return
+	}
 	if folder != nil {
 		// Detached like every queue start (#252): the folder's first push must
 		// reach the speaker also when the caller gave up waiting.
 		playCtx, playCancel := context.WithTimeout(context.WithoutCancel(r.Context()), playDetachTimeout)
-		err := s.resumeQueue(playCtx, "power on", folder)
+		err := s.resumeQueueLocked(playCtx, "power on", folder)
 		playCancel()
 		if err == nil {
 			s.logger.Info("power on: continued the folder the speaker was playing", "url", boxURL, "title", title)
@@ -534,6 +553,36 @@ func (s *Server) handleBoxPower(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"on": true})
+}
+
+// powerOnResumeStandDown reports why the power-on endpoint must not push the
+// last station it read before the wake (empty: push it). started is the
+// moment the power-on was asked for, boxURL the station it means to bring
+// back ("" when there is none, which pushes nothing anyway).
+//
+// Newer than the power-on, and so the speaker's to keep:
+//   - a key press that arrived (stamped before it waits for the command lock,
+//     so a press still pushing counts as much as one that is done),
+//   - any other play the user asked for (a station, Spotify, an alarm),
+//   - a play on record for another stream, a hardware key for example.
+//
+// The firmware's own resume of a station during the wake is not a newer
+// play: that record is marked fromBox and the power-on brings back what the
+// user last chose, as before.
+func (s *Server) powerOnResumeStandDown(started time.Time, boxURL string) string {
+	if boxURL == "" {
+		return ""
+	}
+	if s.SlotPressSince(started) {
+		return "a key was pressed while the speaker woke"
+	}
+	if s.standbyStop.userPlayedAfter(started) {
+		return "another play was asked for while the speaker woke"
+	}
+	if cur, ok := s.play.snapshot(); ok && cur.boxURL != boxURL && !cur.fromBox {
+		return "another stream was started while the speaker woke"
+	}
+	return ""
 }
 
 // handleBoxBass PUT sets the bass value. Body {"value":N}.
