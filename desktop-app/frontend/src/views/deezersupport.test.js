@@ -67,7 +67,7 @@ describe('Deezer support', () => {
   });
 
   it('has its texts in every language', () => {
-    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
+    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi']) {
       const b = JSON.parse(readFileSync(new URL(`../i18n/bundles/${lang}.json`, import.meta.url), 'utf8'));
       for (const k of ['deezer.support', 'deezer.supportVote', 'deezer.voteTitle', 'deezer.voteStep1', 'deezer.voteStep2',
         'deezer.voteStep3', 'deezer.voteStep4', 'deezer.supportIdeaLine', 'deezer.supportOpen', 'deezer.supportCopy', 'deezer.supportCopied', 'deezer.supportMessage']) {

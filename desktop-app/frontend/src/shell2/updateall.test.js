@@ -8,7 +8,7 @@ import { setLocale } from '../i18n/index.js';
 import en from '../i18n/bundles/en.json';
 import de from '../i18n/bundles/de.json';
 
-const BUNDLES = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+const BUNDLES = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const bundle = (l) => JSON.parse(readFileSync(new URL(`../i18n/bundles/${l}.json`, import.meta.url), 'utf8'));
 
 beforeAll(() => setLocale('en'));

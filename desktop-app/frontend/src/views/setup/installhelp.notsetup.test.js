@@ -23,7 +23,7 @@ describe('speaker-not-set-up', () => {
   }
 
   it('is in every language bundle', () => {
-    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
+    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi']) {
       const b = JSON.parse(readFileSync(new URL(`../../i18n/bundles/${lang}.json`, import.meta.url), 'utf8'));
       expect(b['setup.help.boseAppSetup'], lang).toBeTruthy();
       expect(b['setup.help.boseAppRetry'], lang).toBeTruthy();

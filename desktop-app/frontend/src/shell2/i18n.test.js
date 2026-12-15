@@ -34,8 +34,8 @@ const KEYS = [...new Set([
 const placeholders = (s) => [...String(s).matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
 
 describe('UI 2.0 strings', () => {
-  it('ships all sixteen bundles', () => {
-    expect(Object.keys(bundles)).toHaveLength(16);
+  it('ships all twenty bundles', () => {
+    expect(Object.keys(bundles)).toHaveLength(20);
   });
 
   it('finds the new keys in the code', () => {

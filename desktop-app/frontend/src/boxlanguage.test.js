@@ -95,7 +95,7 @@ describe('Speaker settings language save', () => {
 
   it('carries the warning in every bundle', () => {
     const dir = join(here, 'i18n', 'bundles');
-    const locales = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+    const locales = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
     for (const loc of locales) {
       const b = JSON.parse(readFileSync(join(dir, `${loc}.json`), 'utf8'));
       const s = b['settingsView.langNotKept'];

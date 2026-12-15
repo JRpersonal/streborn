@@ -35,7 +35,7 @@ const firmwareGo = readFileSync(join(here, '..', '..', 'app_firmware.go'), 'utf8
 // firmware.js by file: the importability test below is about this one module.
 const firmware = fileSource('firmware.js');
 const bundleDir = join(here, 'i18n', 'bundles');
-const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 
 describe('the firmware route is rendered where a stock speaker can reach it', () => {
   it('lives in the setup view, next to the failure', () => {

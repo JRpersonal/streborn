@@ -123,7 +123,7 @@ describe('the group frame never shows a raw id', () => {
 // the firmware kept the group standing behind the fresh pair (field 2026-09-07).
 // The agent is the authority; the app says it before the request goes out.
 describe('a group cannot become a stereo pair', () => {
-  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
   const load = (loc) => JSON.parse(
     readFileSync(new URL(`./i18n/bundles/${loc}.json`, import.meta.url), 'utf8'));
 

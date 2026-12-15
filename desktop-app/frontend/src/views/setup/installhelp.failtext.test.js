@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { installFailureText } from './installhelp.js';
 import { setLocale } from '../../i18n/index.js';
 
-const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const KEYS = ['setup.fail.firmwareTooOld', 'setup.fail.speakerStarting', 'setup.fail.speakerNotSetUp'];
 
 afterEach(() => { setLocale('en'); });

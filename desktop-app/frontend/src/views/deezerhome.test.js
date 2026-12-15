@@ -82,7 +82,7 @@ describe('Deezer logins of the home', () => {
     const en = JSON.parse(readFileSync(new URL('../i18n/bundles/en.json', import.meta.url), 'utf8'));
     const keys = Object.keys(en).filter((k) => k.startsWith('deezer.home.'));
     expect(keys.length).toBeGreaterThan(30);
-    for (const lang of ['ar', 'de', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
+    for (const lang of ['ar', 'de', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi']) {
       const b = JSON.parse(readFileSync(new URL(`../i18n/bundles/${lang}.json`, import.meta.url), 'utf8'));
       for (const k of keys) {
         expect(b[k], `${lang} ${k}`).toBeTruthy();

@@ -22,8 +22,12 @@ import ar from './i18n/bundles/ar.json';
 import zhHant from './i18n/bundles/zh-Hant.json';
 import zhHans from './i18n/bundles/zh-Hans.json';
 import ptBR from './i18n/bundles/pt-BR.json';
+import sv from './i18n/bundles/sv.json';
+import da from './i18n/bundles/da.json';
+import nb from './i18n/bundles/nb.json';
+import fi from './i18n/bundles/fi.json';
 
-const BUNDLES = { en, de, fr, es, ja, uk, nl, pl, lt, lv, tr, ar, 'zh-Hant': zhHant, 'zh-Hans': zhHans, 'pt-BR': ptBR };
+const BUNDLES = { en, de, fr, es, ja, uk, nl, pl, lt, lv, tr, ar, 'zh-Hant': zhHant, 'zh-Hans': zhHans, 'pt-BR': ptBR, sv, da, nb, fi };
 
 const BALKAN_KEYS = [
   'country.serbia',

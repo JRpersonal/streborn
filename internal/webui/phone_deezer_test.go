@@ -57,7 +57,7 @@ func TestPhonePageDeezer(t *testing.T) {
 		}
 	}
 	// Every locale carries the overview's strings, translated.
-	for _, loc := range []string{"nl", "fr", "es", "pl", "tr", "ar", "ja", "lt", "lv", "uk", "zh", "pt"} {
+	for _, loc := range []string{"nl", "fr", "es", "pl", "tr", "ar", "ja", "lt", "lv", "uk", "zh", "pt", "sv", "da", "nb", "fi"} {
 		line := regexp.MustCompile(`(?m)^  ` + loc + `:\{.*$`).FindString(dict)
 		for _, k := range []string{"dzHomeTitle", "dzHomeCopyTo", "dzHomeUseOlder", "dzHomeHint", "dzHomeCopied"} {
 			got := regexp.MustCompile(`[,{]` + k + `:"([^"]+)"`).FindStringSubmatch(line)

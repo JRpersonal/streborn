@@ -488,7 +488,7 @@ describe('every bundle has every ladder string', () => {
     expect(keys.length).toBeGreaterThan(80);
     for (const k of keys) expect(de[k], k).toBeTruthy();
     const added = ['w4Scm', 'startedQ', 'startedWhy', 'startedYes', 'startedNo', 'notStarted', 'nsKeys', 'nsKeysBattery', 'nsPort', 'nsStick', 'nsReset', 'stickReady', 'stickReadyNoDrive'];
-    for (const loc of ['de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
+    for (const loc of ['de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi']) {
       const b = (await import(`./i18n/bundles/${loc}.json`)).default;
       for (const k of added) {
         expect(b[`fwLadder.${k}`], `${loc} ${k}`).toBeTruthy();

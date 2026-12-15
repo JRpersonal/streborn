@@ -199,6 +199,11 @@ describe('About links', () => {
     expect(websiteURL({}, 'zh-Hans')).toBe('https://st-reborn.de/zh-cn/');
     expect(websiteURL({}, 'pt-BR')).toBe('https://st-reborn.de/pt-br/');
     expect(websiteURL({}, 'it')).toBe('https://st-reborn.de/it/');
+    // Norwegian Bokmål is the app's nb and the site's /no/.
+    expect(websiteURL({}, 'nb')).toBe('https://st-reborn.de/no/');
+    expect(websiteURL({}, 'sv')).toBe('https://st-reborn.de/sv/');
+    expect(websiteURL({}, 'da')).toBe('https://st-reborn.de/da/');
+    expect(websiteURL({}, 'fi')).toBe('https://st-reborn.de/fi/');
     expect(websiteURL({ websiteUrl: 'https://example.org' }, 'de')).toBe('https://example.org');
   });
 
