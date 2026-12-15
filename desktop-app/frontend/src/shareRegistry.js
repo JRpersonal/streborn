@@ -34,10 +34,11 @@ export const SITE_LANGS = [
 ];
 const SITE_ROOT = 'https://st-reborn.de';
 
-// The app and the website use the same language codes except for Traditional
-// Chinese: the app bundle is zh-Hant, the website path is /zh-tw/.
-const APP_TO_SITE = { 'zh-Hant': 'zh-tw' };
-const SITE_TO_APP = { 'zh-tw': 'zh-Hant' };
+// The app and the website use the same language codes except for Chinese:
+// the app bundles are zh-Hant and zh-Hans, the website paths /zh-tw/ and
+// /zh-cn/. The app's pt-BR has no site language yet and opens the English root.
+const APP_TO_SITE = { 'zh-Hant': 'zh-tw', 'zh-Hans': 'zh-cn' };
+const SITE_TO_APP = { 'zh-tw': 'zh-Hant', 'zh-cn': 'zh-Hans' };
 
 export function siteLang(appLocale) {
   const l = APP_TO_SITE[appLocale] || appLocale;
@@ -168,8 +169,11 @@ export function buildRemoteShareData(registry, bundles, remoteLocales, icons) {
   };
   const langs = {};
   const used = new Set(['native']);
-  for (const loc of remoteLocales) {
-    if (!bundles[loc]) throw new Error(`phone remote language "${loc}" has no app bundle`);
+  for (const remoteLoc of remoteLocales) {
+    // The remote files its dictionaries under the bare language; the app
+    // bundle may carry the script or region (zh -> zh-Hans, pt -> pt-BR).
+    const loc = REMOTE_TO_APP[remoteLoc] || remoteLoc;
+    if (!bundles[loc]) throw new Error(`phone remote language "${remoteLoc}" has no app bundle`);
     const groups = resolveShareTargets(registry.targets, loc, tr).map((g) => ({
       group: g.group,
       title: tr(loc, `share.groups.${g.group}`),
@@ -184,7 +188,7 @@ export function buildRemoteShareData(registry, bundles, remoteLocales, icons) {
         return out;
       }),
     }));
-    langs[loc] = {
+    langs[remoteLoc] = {
       ui: {
         menu: tr(loc, 'share.menu'),
         copied: tr(loc, 'share.copied'),
@@ -206,6 +210,11 @@ export function buildRemoteShareData(registry, bundles, remoteLocales, icons) {
     langs,
   };
 }
+
+// REMOTE_TO_APP maps a phone remote dictionary code to the app bundle that
+// holds its texts. The remote has one Chinese (Simplified) and one Portuguese
+// (Brazilian) dictionary and files them under the bare language.
+export const REMOTE_TO_APP = Object.freeze({ zh: 'zh-Hans', pt: 'pt-BR' });
 
 // remoteLocalesOf reads the language codes of the phone remote's own
 // dictionary (the `  xx:{langAuto:` lines of I18N in index.html).

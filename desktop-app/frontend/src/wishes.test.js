@@ -62,6 +62,12 @@ describe('wishTitle', () => {
     expect(wishTitle(w, 'zh-Hant')).toBe('串流時在螢幕上顯示時鐘');
   });
 
+  it('maps the app zh-Hans to the site zh-cn, never to the Traditional title', () => {
+    expect(wishTitle({ ...w, titles: { ...w.titles, 'zh-cn': '串流时在屏幕上显示时钟' } }, 'zh-Hans')).toBe('串流时在屏幕上显示时钟');
+    expect(wishTitle(w, 'zh-Hans')).toBe(w.title);
+    expect(wishTitle(w, 'pt-BR')).toBe(w.title);
+  });
+
   it('falls back to English when a language is missing or the list is old', () => {
     expect(wishTitle(w, 'fr')).toBe(w.title);
     expect(wishTitle({ title: 'X' }, 'de')).toBe('X');

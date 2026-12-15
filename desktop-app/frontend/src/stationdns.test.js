@@ -13,7 +13,7 @@ import { allSource } from './test/source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const bundleDir = join(here, 'i18n', 'bundles');
-const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant'];
+const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
 const station = 'http://stream.example.org/live.mp3';
 
 // A fake clock: sleep advances it, so a watch runs without real timers.

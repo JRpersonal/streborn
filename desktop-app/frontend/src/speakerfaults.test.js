@@ -106,7 +106,7 @@ describe('the words', () => {
 
   it('every bundle carries every fault\'s words, names the speaker, and uses no dash as punctuation', () => {
     const langs = Object.keys(BUNDLES);
-    expect(langs.length).toBe(14);
+    expect(langs.length).toBe(16);
     for (const def of Object.values(FAULTS)) {
       expect(en[def.title]).toBeTruthy();
       for (const [file, bundle] of Object.entries(BUNDLES)) {

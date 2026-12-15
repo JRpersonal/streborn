@@ -239,6 +239,7 @@ import {
 const LOCALE_FLAG_CC = {
   ar: '',
   'zh-Hant': '',
+  'zh-Hans': '',
   en: 'GB',
   de: 'DE',
   fr: 'FR',
@@ -246,6 +247,7 @@ const LOCALE_FLAG_CC = {
   it: 'IT',
   ja: 'JP',
   uk: 'UA',
+  'pt-BR': 'BR',
 };
 
 import {
@@ -887,7 +889,7 @@ const SUPPORTED_LINE = {
   it: 'per tutti i modelli SoundTouch',
   es: 'para todos los modelos SoundTouch',
   nl: 'voor alle SoundTouch modellen',
-  pt: 'para todos os modelos SoundTouch',
+  'pt-BR': 'para todos os modelos SoundTouch',
   ja: 'すべての SoundTouch モデルに対応',
   uk: 'для всіх моделей SoundTouch',
   pl: 'dla wszystkich modeli SoundTouch',
@@ -896,6 +898,7 @@ const SUPPORTED_LINE = {
   tr: 'tüm SoundTouch modelleri için',
   ar: 'لجميع طُرز SoundTouch',
   'zh-Hant': '適用於所有 SoundTouch 型號',
+  'zh-Hans': '适用于所有 SoundTouch 型号',
   en: 'for every SoundTouch model',
 };
 
@@ -905,7 +908,7 @@ const TAGLINES = {
   it: 'Continua a usare gli altoparlanti Bose SoundTouch senza il cloud di Bose.',
   es: 'Sigue usando tus altavoces Bose SoundTouch sin la nube de Bose.',
   nl: 'Blijf je Bose SoundTouch speakers gebruiken, zonder de Bose cloud.',
-  pt: 'Continua a usar os teus altifalantes Bose SoundTouch sem a cloud Bose.',
+  'pt-BR': 'Continue usando suas caixas de som Bose SoundTouch, sem a nuvem da Bose.',
   ja: 'Bose SoundTouch スピーカーを Bose クラウドなしで使い続けられます。',
   uk: 'Користуйтеся колонками Bose SoundTouch і далі, без хмари Bose.',
   pl: 'Korzystaj dalej z głośników Bose SoundTouch, bez chmury Bose.',
@@ -914,6 +917,7 @@ const TAGLINES = {
   tr: 'Bose SoundTouch hoparlörlerinizi Bose bulutu olmadan kullanmaya devam edin.',
   ar: 'واصِل استخدام مكبرات صوت Bose SoundTouch دون سحابة Bose.',
   'zh-Hant': '不靠 Bose 雲端，繼續使用你的 Bose SoundTouch 喇叭。',
+  'zh-Hans': '无需 Bose 云服务，继续使用你的 Bose SoundTouch 音箱。',
   en: 'Keep using your Bose SoundTouch speakers, without the Bose cloud.',
 };
 
@@ -2769,6 +2773,20 @@ const ROOM_NAMES_BY_LOCALE = {
     '客房', '走廊', '玄關',
     '花園', '露臺', '陽台', '工作室',
     '休閒室', '地下室', '閣樓', '車庫',
+  ],
+  'zh-Hans': [
+    '客厅', '卧室', '厨房', '餐厅',
+    '浴室', '书房', '办公室', '儿童房',
+    '客房', '走廊', '玄关',
+    '花园', '露台', '阳台', '工作间',
+    '娱乐室', '地下室', '阁楼', '车库',
+  ],
+  'pt-BR': [
+    'Sala de Estar', 'Quarto', 'Cozinha', 'Sala de Jantar',
+    'Banheiro', 'Escritório', 'Home Office', 'Quarto das Crianças',
+    'Quarto de Hóspedes', 'Corredor', 'Entrada',
+    'Jardim', 'Varanda Gourmet', 'Varanda', 'Oficina',
+    'Sala de Hobbies', 'Porão', 'Sótão', 'Garagem',
   ],
   en: [
     'Living Room', 'Bedroom', 'Kitchen', 'Dining Room',

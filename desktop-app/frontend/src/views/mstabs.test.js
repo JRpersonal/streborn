@@ -147,14 +147,14 @@ describe('the status on each tab', () => {
     }
   });
 
-  it('every new word in all 14 languages, translated, without an em dash', () => {
+  it('every new word in all 16 languages, translated, without an em dash', () => {
     const dir = new URL('../i18n/bundles/', import.meta.url);
     const bundles = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json'))
       .map((f) => [f.replace('.json', ''), JSON.parse(readFileSync(new URL(f, dir), 'utf8'))]));
     const keys = Object.keys(bundles.en).filter((k) => k.startsWith('musicServices.tab.'));
     expect(keys.sort()).toEqual(['connected', 'noAnswer', 'notConnected', 'ownServer', 'refused', 'settingUp', 'signInAgain', 'usOnly']
       .map((k) => `musicServices.tab.${k}`));
-    expect(Object.keys(bundles)).toHaveLength(14);
+    expect(Object.keys(bundles)).toHaveLength(16);
     for (const [lang, b] of Object.entries(bundles)) {
       for (const k of keys) {
         expect(b[k], `${lang} ${k}`).toBeTruthy();

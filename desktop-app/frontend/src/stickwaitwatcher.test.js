@@ -17,7 +17,7 @@ import { allSource, srcOf } from './test/source.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const setup = allSource();
 const bundleDir = join(here, 'i18n', 'bundles');
-const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant'];
+const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
 
 const watcher = srcOf('watchForSpeakerReady');
 // The verdict for a listed speaker moved into a pure function (awaitverdict.js,

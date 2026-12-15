@@ -20,8 +20,10 @@ import lv from './i18n/bundles/lv.json';
 import tr from './i18n/bundles/tr.json';
 import ar from './i18n/bundles/ar.json';
 import zhHant from './i18n/bundles/zh-Hant.json';
+import zhHans from './i18n/bundles/zh-Hans.json';
+import ptBR from './i18n/bundles/pt-BR.json';
 
-const BUNDLES = { en, de, fr, es, ja, uk, nl, pl, lt, lv, tr, ar, 'zh-Hant': zhHant };
+const BUNDLES = { en, de, fr, es, ja, uk, nl, pl, lt, lv, tr, ar, 'zh-Hant': zhHant, 'zh-Hans': zhHans, 'pt-BR': ptBR };
 
 const BALKAN_KEYS = [
   'country.serbia',

@@ -44,7 +44,7 @@ describe('install failure screen', () => {
     expect(n).toBe(2);
   });
   it('every bundle carries setup.help.firmwareFirst', () => {
-    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant']) {
+    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
       const b = JSON.parse(readFileSync(join(bundleDir, lang + '.json'), 'utf8'));
       expect(b['setup.help.firmwareFirst'], lang).toBeTruthy();
     }

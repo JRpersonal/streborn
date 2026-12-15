@@ -60,8 +60,8 @@ describe('the tab is called Music services', () => {
     expect(bundles.en['musicServices.title']).toBe(bundles.en['nav.spotify']);
   });
 
-  it('in all 14 languages, translated, never the old name', () => {
-    expect(Object.keys(bundles)).toHaveLength(14);
+  it('in all 16 languages, translated, never the old name', () => {
+    expect(Object.keys(bundles)).toHaveLength(16);
     for (const [lang, b] of Object.entries(bundles)) {
       for (const k of ['nav.spotify', 'ui2.feedback.openSpotify', 'musicServices.title']) {
         expect(b[k], `${lang} ${k}`).toBeTruthy();

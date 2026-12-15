@@ -28,6 +28,8 @@ import lv from './bundles/lv.json';
 import tr from './bundles/tr.json';
 import ar from './bundles/ar.json';
 import zhHant from './bundles/zh-Hant.json';
+import zhHans from './bundles/zh-Hans.json';
+import ptBR from './bundles/pt-BR.json';
 
 // Each bundle covers the full UI chrome; missing keys fall back to
 // English. The large country/genre/lang reference tables are not
@@ -36,7 +38,10 @@ import zhHant from './bundles/zh-Hant.json';
 // language; the Bose box sysLanguage enum has no Ukrainian, so a UA box
 // display falls back to English (deliberately NOT Russian). See
 // project_bose_language_enum.
-const BUNDLES = { en, de, fr, es, it, ja, uk, nl, pl, lt, lv, tr, ar, 'zh-Hant': zhHant };
+const BUNDLES = {
+  en, de, fr, es, it, ja, uk, nl, pl, lt, lv, tr, ar,
+  'zh-Hant': zhHant, 'zh-Hans': zhHans, 'pt-BR': ptBR,
+};
 
 // RTL_LOCALES drive the document text direction. Arabic is right-to-left; every
 // other shipped locale is left-to-right. applyDirection mirrors the whole UI by
@@ -65,19 +70,33 @@ export const AVAILABLE_LOCALES = Object.freeze(
     .sort((a, b) => a.label.localeCompare(b.label)),
 );
 
-// REGION_LOCALES maps a full navigator.language to a bundle whose code is not
-// just the language part. Chinese is the case that needs it: the bundle is
-// zh-Hant (Traditional, as written in Taiwan and Hong Kong), and the plain
-// "cut at the dash" lookup below turns zh-TW into "zh", which matches no
-// bundle at all, so a Taiwanese user would have silently landed on English.
-// Simplified is deliberately NOT aliased here: zh-CN is a different script and
-// gets English until someone contributes zh-Hans.
-const REGION_LOCALES = Object.freeze({
-  'zh-tw': 'zh-Hant',
-  'zh-hk': 'zh-Hant',
-  'zh-mo': 'zh-Hant',
-  'zh-hant': 'zh-Hant',
-});
+// localeForTag maps a system or browser language tag (navigator.language) to a
+// bundle code. The plain "cut at the dash" lookup is not enough for the bundles
+// whose code is not a bare language:
+//
+//   Chinese comes in two scripts. zh-TW, zh-HK, zh-MO and any zh-Hant* tag are
+//   Traditional (zh-Hant); zh-CN, zh-SG, zh-MY, any zh-Hans* tag and a bare
+//   "zh" are Simplified (zh-Hans). An explicit script subtag wins over the
+//   region, so zh-Hans-HK is Simplified and zh-Hant-CN is Traditional.
+//   Portuguese has one bundle, Brazilian: pt-BR, a bare "pt" and every other
+//   pt-* region land on it rather than on English (there is no pt-PT bundle).
+//
+// Anything else is cut at the dash ("de-AT" -> "de") and must name a bundle;
+// an unknown tag returns '' so the caller can fall back.
+const TRADITIONAL_REGIONS = new Set(['tw', 'hk', 'mo']);
+
+export function localeForTag(tag) {
+  const parts = String(tag || '').trim().toLowerCase().replace(/_/g, '-').split('-').filter(Boolean);
+  if (parts.length === 0) return '';
+  const lang = parts[0];
+  if (lang === 'zh') {
+    if (parts.includes('hant')) return 'zh-Hant';
+    if (parts.includes('hans')) return 'zh-Hans';
+    return parts.slice(1).some((p) => TRADITIONAL_REGIONS.has(p)) ? 'zh-Hant' : 'zh-Hans';
+  }
+  if (lang === 'pt') return 'pt-BR';
+  return Object.prototype.hasOwnProperty.call(BUNDLES, lang) ? lang : '';
+}
 
 const LS_KEY = 'locale';
 const FALLBACK = 'en';
@@ -91,10 +110,8 @@ function detectInitialLocale() {
     // through to navigator detection.
   }
   const nav = (typeof navigator !== 'undefined' && navigator.language) || '';
-  const region = REGION_LOCALES[nav.toLowerCase()];
-  if (region && BUNDLES[region]) return region;
-  const short = nav.toLowerCase().split('-')[0];
-  if (short && BUNDLES[short]) return short;
+  const code = localeForTag(nav);
+  if (code && BUNDLES[code]) return code;
   return FALLBACK;
 }
 

@@ -29,9 +29,10 @@ let filterText = '';
 // The website translates each title once per build into its own languages
 // (titles: { de, fr, 'zh-tw', ... }); the app reads them from the same
 // ideas.json, so no translation service is ever contacted from here. The app's
-// zh-Hant is the site's zh-tw. A missing language falls back to the English
+// zh-Hant is the site's zh-tw and zh-Hans its zh-cn; pt-BR reads the site's
+// pt-br if it ever has one. A missing language falls back to the English
 // original.
-const SITE_LANG = { 'zh-Hant': 'zh-tw' };
+const SITE_LANG = { 'zh-Hant': 'zh-tw', 'zh-Hans': 'zh-cn', 'pt-BR': 'pt-br' };
 
 // foldSearch lowercases and drops accents, so "musica" finds "Música".
 function foldSearch(s) {

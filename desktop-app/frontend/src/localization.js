@@ -295,6 +295,7 @@ const LOCALE_FLAG_SVG = {
   PL: '<svg class="loc-flag-svg" viewBox="0 0 8 5" width="20" height="13" aria-hidden="true"><rect width="8" height="5" fill="#fff"/><rect y="2.5" width="8" height="2.5" fill="#DC143C"/></svg>',
   LT: '<svg class="loc-flag-svg" viewBox="0 0 3 3" width="20" height="13" aria-hidden="true"><rect width="3" height="3" fill="#FDB913"/><rect y="1" width="3" height="1" fill="#006A44"/><rect y="2" width="3" height="1" fill="#C1272D"/></svg>',
   LV: '<svg class="loc-flag-svg" viewBox="0 0 3 2" width="20" height="13" aria-hidden="true"><rect width="3" height="2" fill="#9E3039"/><rect y="0.8" width="3" height="0.4" fill="#fff"/></svg>',
+  BR: '<svg class="loc-flag-svg" viewBox="0 0 20 14" width="20" height="13" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><polygon points="10,1.7 18.3,7 10,12.3 1.7,7" fill="#FFDF00"/><circle cx="10" cy="7" r="3.5" fill="#002776"/></svg>',
   TR: '<svg class="loc-flag-svg" viewBox="0 0 30 20" width="20" height="13" aria-hidden="true"><rect width="30" height="20" fill="#E30A17"/><circle cx="11" cy="10" r="5" fill="#fff"/><circle cx="12.5" cy="10" r="4" fill="#E30A17"/><polygon points="19.5,7.4 20.3,9.6 22.6,9.6 20.8,11.0 21.5,13.2 19.5,11.9 17.5,13.2 18.2,11.0 16.4,9.6 18.7,9.6" fill="#fff"/></svg>',
 };
 
@@ -306,9 +307,13 @@ const LOCALE_FLAG_SVG = {
 // Without this both were blank in the picker on Windows: ar fell through to
 // "AR" and drew Argentina (an emoji Segoe UI Emoji cannot render anyway), and
 // zh-Hant is not two letters so flagFromCC returned nothing at all.
+//
+// Simplified Chinese gets the same treatment with its own script mark: it is
+// written in mainland China, Singapore and Malaysia, so no flag either.
 const LOCALE_MARK_SVG = {
   ar: '<svg class="loc-flag-svg loc-mark-svg" viewBox="0 0 20 13" width="20" height="13" aria-hidden="true"><rect width="20" height="13" rx="2" fill="currentColor" opacity=".12"/><text x="10" y="10" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">ع</text></svg>',
   'zh-Hant': '<svg class="loc-flag-svg loc-mark-svg" viewBox="0 0 20 13" width="20" height="13" aria-hidden="true"><rect width="20" height="13" rx="2" fill="currentColor" opacity=".12"/><text x="10" y="10" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">繁</text></svg>',
+  'zh-Hans': '<svg class="loc-flag-svg loc-mark-svg" viewBox="0 0 20 13" width="20" height="13" aria-hidden="true"><rect width="20" height="13" rx="2" fill="currentColor" opacity=".12"/><text x="10" y="10" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">简</text></svg>',
 };
 
 export function flagSvg(cc) {
