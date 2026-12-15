@@ -119,8 +119,8 @@ func (s *Server) currentSeekablePlay() (seekablePlay, string) {
 		if !queuePlaysDirect(it.URL, it.Mime) {
 			return seekablePlay{}, "this track reaches the speaker as a stream, which has no position to jump to"
 		}
-		if s.seekBlocked.has(it.URL) {
-			return seekablePlay{}, seekBlockedWhy
+		if why := s.jumpRefusal(it.URL); why != "" {
+			return seekablePlay{}, why
 		}
 		s.queueMu.Lock()
 		sp := seekablePlay{title: it.Title, dur: s.queueTrackDur, queue: true, queueGen: s.queueGen}
@@ -131,8 +131,8 @@ func (s *Server) currentSeekablePlay() (seekablePlay, string) {
 	if !ok {
 		return seekablePlay{}, "what is playing is not a music-library file with a known length"
 	}
-	if s.seekBlocked.has(tr.boxURL) {
-		return seekablePlay{}, seekBlockedWhy
+	if why := s.jumpRefusal(tr.boxURL); why != "" {
+		return seekablePlay{}, why
 	}
 	return seekablePlay{title: tr.title, dur: tr.dur, fileGen: s.RecallGeneration()}, ""
 }

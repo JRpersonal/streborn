@@ -796,6 +796,13 @@ type Server struct {
 	// listedSizes remembers the res@size of every track URL this agent
 	// listed, for a play whose client sends no size (filerelay.go).
 	listedSizes listedSizeCache
+	// fileRelays are the files the relay may serve, by token; relayNoJump
+	// the relayed files whose server serves no byte ranges (filerelay.go).
+	fileRelays  fileRelayTable
+	relayNoJump urlSet
+	// relaySizeWrong holds the relayed files whose server sent another
+	// number of bytes than the size the relay promised.
+	relaySizeWrong urlSet
 
 	// play is the stream STR last told the box to play and the bookkeeping
 	// that travels with it: recall generation, re-push latch, stuck-buffer

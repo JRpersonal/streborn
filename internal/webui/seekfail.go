@@ -47,6 +47,21 @@ const unseekableHostsKeep = 64
 // seekBlockedWhy is the refusal for a track whose server failed a jump.
 const seekBlockedWhy = "the media server of this track could not continue a song from another position, so jumping is off for its songs"
 
+// relayNoJumpWhy is the refusal for a relayed file whose server serves no
+// byte ranges (filerelay.go).
+const relayNoJumpWhy = "the media server of this track cannot send it from another position, so jumping is off for it"
+
+// jumpRefusal is why the file at rawURL cannot be jumped in, "" when it can.
+func (s *Server) jumpRefusal(rawURL string) string {
+	switch {
+	case s.seekBlocked.has(rawURL):
+		return seekBlockedWhy
+	case s.relayNoJump.has(fileRelayOrigin(rawURL)):
+		return relayNoJumpWhy
+	}
+	return ""
+}
+
 // mediaHostKey is the server part (host:port, lower case) of a track URL, ""
 // when the URL has none.
 func mediaHostKey(raw string) string {
@@ -110,7 +125,9 @@ func (u *unseekableHosts) has(rawURL string) bool {
 // announceSeekable reports whether a directly played file at rawURL may go to
 // the speaker with DLNA.ORG_OP=01: not when its server failed a jump.
 func (s *Server) announceSeekable(rawURL string) bool {
-	return !s.seekBlocked.has(rawURL)
+	// A relayed file whose server serves no byte ranges cannot jump either
+	// (filerelay.go); that is the file's own state, not its server's.
+	return !s.seekBlocked.has(rawURL) && !s.relayNoJump.has(fileRelayOrigin(rawURL))
 }
 
 // boxErrorNote is the newest <errorUpdate> the speaker sent.

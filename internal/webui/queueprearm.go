@@ -49,6 +49,11 @@ func (s *Server) prearmNextLength() {
 		return
 	}
 	it, ok := s.queue.peekNatural()
+	// How the next track's server serves it is asked now, in the background,
+	// so the push at the track change reads it from the cache (filerelay.go).
+	if ok && relayCandidate(it.URL, it.Mime) {
+		go s.warmFileServing(s.queueCtx(), it.URL, it.Mime)
+	}
 	if !ok || it.Duration > 0 || it.Mime == "" || !isPlainHTTPURL(it.URL) {
 		return
 	}

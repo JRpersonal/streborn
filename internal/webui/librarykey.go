@@ -56,7 +56,7 @@ func (s *Server) playLibraryFilePresetLocked(ctx context.Context, p presets.Pres
 	// The file itself, or the agent's relay of it with a length when its
 	// server streams it without one (filerelay.go, #2563). The hardware press
 	// asked the server before it took the lock, so this is a cache read there.
-	directURL := s.speakerFileURL(ctx, fileURL, mime, 0)
+	directURL := s.speakerFileURL(ctx, fileURL, mime, 0, length.d)
 	dur := length.d
 	// The length goes to the speaker as well, the way the plain play sends it:
 	// without it the box reports total=0 and nothing can see the track end.
@@ -474,7 +474,7 @@ func (s *Server) recallLibraryFileSlot(ctx context.Context, slot int, p presets.
 	// and so is how its server serves it (filerelay.go): the push under the
 	// lock then reads the answer from the cache.
 	length := s.keyRecallLength(ctx, p, mime)
-	_ = s.speakerFileURL(ctx, p.StreamURL, mime, 0)
+	s.warmFileServing(ctx, p.StreamURL, mime)
 	// The press supersedes any verify still running from an earlier one, and a
 	// library queue that is still playing must not advance over this track
 	// later (the same reasons NoteLastPlay gives for the radio keys).

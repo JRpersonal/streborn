@@ -156,8 +156,6 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
-	s.boxCmdMu.Lock()
-	defer s.boxCmdMu.Unlock()
 	if s.renderer == nil {
 		http.Error(w, "renderer not configured (set --box-host)", http.StatusServiceUnavailable)
 		return
@@ -166,6 +164,14 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONRequest(w, r, 1<<16, &req) {
 		return
 	}
+	// How a library file's server serves it is asked before the box lock
+	// (filerelay.go): a slow media server must not hold up other presses.
+	// The push below then reads the answer from the cache.
+	if req.Mime != "" {
+		s.warmFileServing(r.Context(), fileRelayOrigin(usbLoopbackURL(req.URL)), req.Mime)
+	}
+	s.boxCmdMu.Lock()
+	defer s.boxCmdMu.Unlock()
 	// A file on this speaker's own USB stick is fetched over loopback.
 	req.URL, req.Icon = usbLoopbackURL(req.URL), usbLoopbackURL(req.Icon)
 	// ...and always played directly with the MIME of its extension, whether
@@ -274,7 +280,7 @@ func (s *Server) handlePlay(w http.ResponseWriter, r *http.Request) {
 	if playDirect {
 		// The file itself, or the agent's relay of it with a length when its
 		// server streams it without one (filerelay.go, #2563).
-		playURL = s.speakerFileURL(playCtx, req.URL, req.Mime, req.Size)
+		playURL = s.speakerFileURL(playCtx, req.URL, req.Mime, req.Size, time.Duration(req.DurationSec)*time.Second)
 	}
 	s.logger.Info("play request", "direct", playDirect, "mime", req.Mime, "codec", req.Codec, "url", req.URL)
 	// An explicit app play overrides any earlier stop latch and anchors the
@@ -908,6 +914,9 @@ func (s *Server) loadLastPlay() {
 	}
 	// The auto-resume guard count comes back with it (#381): after a
 	// crash-caused reboot this is what tells the automatic resume it is looping.
+	// A file played through the relay before the restart can be resumed
+	// through it again (filerelay.go): the relay serves registered files only.
+	s.adoptFileRelay(p.BoxURL)
 	s.play.restore(&lastPlayInfo{boxURL: p.BoxURL, title: p.Title, art: p.Art, mime: p.Mime, ts: p.TS,
 		homepage: p.Homepage, codec: p.Codec, bitrate: p.Bitrate,
 		artist: cleanTrackText(p.Artist), album: cleanTrackText(p.Album)}, p.ResumeAttempts, p.LastResumeAt)

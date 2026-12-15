@@ -594,7 +594,7 @@ func (s *Server) pushStreamSized(ctx context.Context, url, title, art, mime, art
 	playDirect := queuePlaysDirect(url, mime)
 	playURL := queueBoxURL(url, mime)
 	if playDirect {
-		playURL = s.speakerFileURL(ctx, url, mime, size)
+		playURL = s.speakerFileURL(ctx, url, mime, size, dur)
 	}
 	// A folder started while the speaker plays a native station must stop
 	// that station first, or the firmware swallows the push (#1065).

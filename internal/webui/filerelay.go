@@ -41,7 +41,9 @@ package webui
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -65,7 +67,11 @@ const (
 	fileRelayPath = "/libfile/"
 	// fileServeProbeStep bounds each request of the serving probe. A media
 	// server on the LAN answers headers in milliseconds.
-	fileServeProbeStep = 3 * time.Second
+	fileServeProbeStep = 1500 * time.Millisecond
+	// fileServeProbeBudget bounds the whole probe (both requests). A server
+	// slower than that is handed over directly, as before, and asked again
+	// after fileServeRetryAfter.
+	fileServeProbeBudget = 1500 * time.Millisecond
 	// fileServeRetryAfter is how long a probe that got no answer is trusted
 	// before the next play asks again. A definite answer is kept for the run.
 	fileServeRetryAfter = 10 * time.Minute
@@ -96,7 +102,10 @@ type fileServing struct {
 	total int64
 	// ranged: the server answered bytes=0-0 with a 206.
 	ranged bool
-	at     time.Time
+	// ctype and features are the plain answer's Content-Type and
+	// contentFeatures.dlna.org: what tells a transcode from the file itself.
+	ctype, features string
+	at              time.Time
 }
 
 // fileServeProbes caches the probe per URL. The zero value is ready to use.
@@ -176,69 +185,185 @@ func (c *listedSizeCache) get(u string) int64 {
 // a Server sets no fileServeClientFn. The package tests replace it (TestMain)
 // with one that returns nil, which skips the probe, so a test with a
 // placeholder media server address never dials it.
-var defaultFileServeProbeClient = func() *http.Client { return customFileProbeClient() }
+var defaultFileServeProbeClient = func() *http.Client { return libraryLANClient(fileServeProbeStep, fileServeProbeStep) }
 
 // speakerFileURL returns the address the speaker is handed for the library
-// file at raw: raw itself when its server sends a length (or cannot be asked),
-// the agent's file relay with a length when it does not. didlSize is the
-// res@size the media server listed for the file, 0 when unknown. May ask the
-// server once per URL; call it where a press may wait a few seconds.
-func (s *Server) speakerFileURL(ctx context.Context, raw, mime string, didlSize int64) string {
-	if mime == "" || !isPlainHTTPURL(raw) || isUSBLoopbackFile(raw) || isFileRelayURL(raw) {
+// file at raw: raw itself when its server sends a length (or cannot be asked,
+// or names no size that can be trusted), the agent's file relay with a length
+// when it does not. didlSize is the res@size the media server listed for the
+// file, 0 when unknown; dur its play length, 0 when unknown. May ask the
+// server once per URL (fileServeProbeBudget); a caller that holds boxCmdMu
+// should have called warmFileServing before taking it.
+func (s *Server) speakerFileURL(ctx context.Context, raw, mime string, didlSize int64, dur time.Duration) string {
+	if !relayCandidate(raw, mime) {
 		return raw
 	}
-	if netutil.SafeHTTPURL(raw) != nil {
+	fs, ok := s.fileServing(ctx, raw)
+	if !ok || !fs.answered || fs.length > 0 {
 		return raw
 	}
-	fs, ok := s.fileServeProbes.get(raw, time.Now())
-	if !ok {
-		clientFn := s.fileServeClientFn
-		if clientFn == nil {
-			clientFn = defaultFileServeProbeClient
-		}
-		cl := clientFn()
-		if cl == nil {
-			return raw
-		}
-		fs = s.probeFileServing(ctx, cl, raw)
-		s.fileServeProbes.put(raw, fs)
-	}
-	if !fs.answered || fs.length > 0 {
+	if s.relaySizeWrong.has(raw) {
+		s.logger.Info("library file: its size did not match what its server sent last time, handing it to the speaker directly",
+			"url", raw)
 		return raw
 	}
 	if didlSize <= 0 {
 		didlSize = s.listedSizes.get(raw)
 	}
-	size := fs.total
+	if dur <= 0 {
+		dur = s.trackLens.get(raw)
+	}
+	size, from := fs.total, "the server's Content-Range total"
 	if size <= 0 {
-		size = didlSize
+		if why := listedSizeDistrust(fs, mime, didlSize, dur); why != "" {
+			s.logger.Warn("library file: its media server sends no length and no size it can be trusted with, handing it to the speaker directly (the memory guard is the backstop)",
+				"url", raw, "listedSize", didlSize, "durationSec", int(dur.Seconds()), "why", why)
+			return raw
+		}
+		size, from = didlSize, "the listed size"
 	} else if didlSize > 0 && didlSize != size {
 		s.logger.Info("library file: the media server's listed size differs from what it serves, using the served one",
 			"url", raw, "listedSize", didlSize, "servedSize", size)
 	}
-	if size <= 0 {
-		s.logger.Warn("library file: its media server sends no length and names no size, handing it to the speaker directly (the memory guard is the backstop)",
-			"url", raw)
-		return raw
-	}
-	relay := fileRelayURL(raw, size, fs.ranged, mime)
+	relay := s.fileRelays.register(fileRelayTarget{origin: raw, size: size, ranged: fs.ranged}, mime)
 	if !fs.ranged {
 		// A jump makes the speaker ask for the file from another byte. A
 		// server without ranges makes the relay read up to that byte, which
-		// over the speaker's Wi-Fi runs at well under a megabyte a second
-		// (Portable, 2026-12-16), and the speaker gives up after ten seconds:
-		// a jump past the first few minutes cannot land. So the server is
-		// taken as one that cannot jump, the way a failed jump marks it
-		// (seekfail.go): the clients hide the bar, a jump is refused with a
-		// reason, and the speaker is not told the file is seekable.
-		if host, fresh := s.seekBlocked.mark(raw); fresh {
-			s.logger.Info("library file: its media server serves no byte ranges, jumping is off for its songs",
-				"server", host)
-		}
+		// over the speaker's Wi-Fi ran at ~600 KB/s (Portable, 2026-12-16),
+		// and the speaker gives up a request after ten seconds: a jump past
+		// the first minutes cannot land. So jumping is off for this file (not
+		// for its whole server: other files there may well serve ranges): the
+		// clients hide the bar, a jump is refused with a reason, and the
+		// speaker is not told the file is seekable.
+		s.relayNoJump.put(raw)
 	}
 	s.logger.Info("library file: its media server sends no length, playing it through the agent with one",
-		"url", raw, "size", size, "serverRanges", fs.ranged, "relay", relay)
+		"url", raw, "size", size, "sizeFrom", from, "serverRanges", fs.ranged, "relay", relay)
 	return relay
+}
+
+// relayCandidate reports whether raw is a library file the serving probe
+// applies to: a plain-HTTP file with a MIME on a media server, not a stick
+// file, not already the relay.
+func relayCandidate(raw, mime string) bool {
+	if mime == "" || !isPlainHTTPURL(raw) || isUSBLoopbackFile(raw) || isFileRelayURL(raw) {
+		return false
+	}
+	return libraryURLAllowed(raw)
+}
+
+// fileServing returns the cached probe of raw, probing it first when there
+// is none. ok is false when no probe could be taken (no client in tests).
+func (s *Server) fileServing(ctx context.Context, raw string) (fileServing, bool) {
+	if fs, ok := s.fileServeProbes.get(raw, time.Now()); ok {
+		return fs, true
+	}
+	clientFn := s.fileServeClientFn
+	if clientFn == nil {
+		clientFn = defaultFileServeProbeClient
+	}
+	cl := clientFn()
+	if cl == nil {
+		return fileServing{}, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, fileServeProbeBudget)
+	defer cancel()
+	fs := s.probeFileServing(ctx, cl, raw)
+	s.fileServeProbes.put(raw, fs)
+	return fs, true
+}
+
+// warmFileServing asks the server of a library file how it serves it, so the
+// push that follows (under boxCmdMu, or at the next track change) reads the
+// answer from the cache instead of waiting on the network.
+func (s *Server) warmFileServing(ctx context.Context, raw, mime string) {
+	if relayCandidate(raw, mime) {
+		_, _ = s.fileServing(ctx, raw)
+	}
+}
+
+// listedSizeDistrust says why the res@size a media server listed cannot be
+// used as the length of what it serves, "" when it can. A server that
+// transcodes (FLAC to LPCM, say) streams without a length and without ranges
+// and lists the SOURCE file's size: a Content-Length from it would cut the
+// song short or leave the speaker waiting for bytes that never come.
+func listedSizeDistrust(fs fileServing, mime string, size int64, dur time.Duration) string {
+	if size <= 0 {
+		return "no size listed"
+	}
+	if strings.Contains(strings.ToUpper(fs.features), "DLNA.ORG_CI=1") {
+		return "the server says it converts the file (DLNA.ORG_CI=1)"
+	}
+	served := strings.ToLower(strings.TrimSpace(strings.SplitN(fs.ctype, ";", 2)[0]))
+	listed := strings.ToLower(strings.TrimSpace(strings.SplitN(mime, ";", 2)[0]))
+	if strings.HasPrefix(served, "audio/") && listed != "" && extForMime(served) != extForMime(listed) {
+		return "the server sends " + served + " for a file listed as " + listed
+	}
+	kind := served
+	if !strings.HasPrefix(kind, "audio/") {
+		kind = listed
+	}
+	pcm := isPCMMime(kind)
+	if dur <= 0 {
+		if pcm {
+			// Uncompressed audio is what a transcode produces; without a
+			// length there is no way to tell its size from the source's.
+			return "uncompressed audio of unknown length"
+		}
+		return ""
+	}
+	bps := float64(size) * 8 / dur.Seconds()
+	if pcm {
+		if !nearPCMRate(bps) {
+			return fmt.Sprintf("%.0f kbit/s is no uncompressed rate", bps/1000)
+		}
+		return ""
+	}
+	lo, hi := plausibleBitrate(kind)
+	if bps < lo || bps > hi {
+		return fmt.Sprintf("%.0f kbit/s is implausible for %s", bps/1000, kind)
+	}
+	return ""
+}
+
+// isPCMMime reports an uncompressed audio MIME.
+func isPCMMime(m string) bool {
+	switch m {
+	case "audio/wav", "audio/x-wav", "audio/wave", "audio/l16", "audio/l24", "audio/aiff", "audio/x-aiff":
+		return true
+	}
+	return false
+}
+
+// nearPCMRate reports whether bps lies within 3 % of a common uncompressed
+// rate (sample rate x 16 or 24 bit x 1 or 2 channels).
+func nearPCMRate(bps float64) bool {
+	for _, rate := range []float64{22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000} {
+		for _, bits := range []float64{16, 24} {
+			for _, ch := range []float64{1, 2} {
+				want := rate * bits * ch
+				if bps >= want*0.97 && bps <= want*1.03 {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// plausibleBitrate is the range of average bit rates a file of the compressed
+// format m can have, in bit/s; generous, it only catches a size that belongs
+// to another file.
+func plausibleBitrate(m string) (lo, hi float64) {
+	switch m {
+	case "audio/mpeg", "audio/mp3", "audio/x-mpeg":
+		return 7_000, 340_000
+	case "audio/ogg", "application/ogg":
+		return 20_000, 520_000
+	case "audio/flac", "audio/x-flac":
+		return 90_000, 5_000_000
+	}
+	return 7_000, 5_000_000 // AAC/ALAC in MP4 and the rest
 }
 
 // probeFileServing asks the server how it serves raw and logs the answer
@@ -258,6 +383,7 @@ func (s *Server) probeFileServing(ctx context.Context, cl *http.Client, raw stri
 	if fs.answered && plain.length > 0 {
 		fs.length = plain.length
 	}
+	fs.ctype, fs.features = plain.ctype, plain.contentFeats
 	attrs = append(attrs, plain.attrs("")...)
 	if fs.answered && fs.length <= 0 {
 		if ranged, err := fileServeStep(ctx, cl, raw, true); err == nil {
@@ -361,6 +487,7 @@ func fileServeStep(ctx context.Context, cl *http.Client, raw string, ranged bool
 // which file and which format it is.
 func fileRelayURL(raw string, size int64, ranged bool, mime string) string {
 	q := url.Values{}
+	q.Set("t", fileRelayToken(raw, size, ranged))
 	q.Set("u", base64.RawURLEncoding.EncodeToString([]byte(raw)))
 	q.Set("n", strconv.FormatInt(size, 10))
 	if ranged {
@@ -411,7 +538,7 @@ func extForMime(mime string) string {
 		return ".mp3"
 	case "audio/flac", "audio/x-flac":
 		return ".flac"
-	case "audio/wav", "audio/x-wav", "audio/wave", "audio/l16":
+	case "audio/wav", "audio/x-wav", "audio/wave":
 		return ".wav"
 	case "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac":
 		return ".m4a"
@@ -477,19 +604,159 @@ func fileRelayOrigin(raw string) string {
 	return raw
 }
 
-// fileRelayClient fetches the file for the relay: the SSRF dial guard of every
-// other upstream fetch, a bound on the wait for headers, none on the body.
-var fileRelayClient = func() *http.Client {
+// libraryURLAllowed is the address half of the relay's and the probe's guard
+// (the dial half is netutil.DialGuardLAN): plain http with a host, never the
+// agent's own relay path, and a LAN address when the host is an IP literal.
+// A library file lives on a media server in the household; the speaker's own
+// services, the agent itself and the internet are never one.
+func libraryURLAllowed(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || !strings.EqualFold(u.Scheme, "http") || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+	if strings.HasPrefix(path.Clean("/"+u.Path), strings.TrimSuffix(fileRelayPath, "/")) {
+		return false
+	}
+	if net.ParseIP(u.Hostname()) != nil && !libraryHostAllowed(u.Hostname()) {
+		return false
+	}
+	return true
+}
+
+// libraryHostAllowed decides an IP-literal media server host: a private LAN
+// address (RFC 1918, IPv6 unique-local), the same rule netutil.DialGuardLAN
+// applies at dial time; isLANPeer's link-local addresses are left out, the
+// cloud metadata address lives there. A seam for the tests, whose media
+// servers are loopback.
+var libraryHostAllowed = func(host string) bool {
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsPrivate()
+}
+
+// libraryLANClient is the HTTP client of the probe and the relay: every dial
+// goes through netutil.DialGuardLAN (another device on the LAN, never the
+// speaker itself), a redirect is followed only to an address
+// libraryURLAllowed accepts, and headerWait bounds the wait for an answer.
+// total bounds the whole request; 0 leaves the body unbounded (a relayed file
+// plays for an hour).
+func libraryLANClient(headerWait, total time.Duration) *http.Client {
 	return &http.Client{
+		Timeout: total,
 		Transport: &http.Transport{
-			DialContext:           (&net.Dialer{Timeout: fileRelayHeaderWait, Control: netutil.DialGuardSSRF}).DialContext,
-			ResponseHeaderTimeout: fileRelayHeaderWait,
+			DialContext:           (&net.Dialer{Timeout: headerWait, Control: netutil.DialGuardLAN}).DialContext,
+			ResponseHeaderTimeout: headerWait,
 			DisableCompression:    true,
 			MaxIdleConns:          2,
 			IdleConnTimeout:       30 * time.Second,
 		},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 3 || !libraryURLAllowed(req.URL.String()) {
+				return errors.New("redirect refused: not a media server on the LAN")
+			}
+			return nil
+		},
 	}
-}()
+}
+
+// fileRelayClient fetches the file for the relay. A seam for the tests, whose
+// media servers are loopback.
+var fileRelayClient = libraryLANClient(fileRelayHeaderWait, 0)
+
+// fileRelayToken names one relayed file (its address, size and range
+// support). The relay serves only files the agent registered under their
+// token itself, never an address taken from the request.
+func fileRelayToken(origin string, size int64, ranged bool) string {
+	sum := sha256.Sum256([]byte(origin + "\x00" + strconv.FormatInt(size, 10) + "\x00" + strconv.FormatBool(ranged)))
+	return hex.EncodeToString(sum[:12])
+}
+
+// fileRelayTableCap bounds the registered files; the oldest goes first. A
+// relay address only lives as long as something may still fetch it: the
+// current play, a resume, the next tracks of a folder.
+const fileRelayTableCap = 256
+
+// fileRelayTable holds the files the relay may serve, by token. The zero
+// value is ready to use.
+type fileRelayTable struct {
+	mu      sync.Mutex
+	byToken map[string]fileRelayTarget
+	order   []string
+}
+
+// register makes t servable and returns its relay address.
+func (ft *fileRelayTable) register(t fileRelayTarget, mime string) string {
+	token := fileRelayToken(t.origin, t.size, t.ranged)
+	ft.mu.Lock()
+	defer ft.mu.Unlock()
+	if ft.byToken == nil {
+		ft.byToken = make(map[string]fileRelayTarget)
+	}
+	if _, have := ft.byToken[token]; !have {
+		ft.order = append(ft.order, token)
+		if len(ft.order) > fileRelayTableCap {
+			delete(ft.byToken, ft.order[0])
+			ft.order = ft.order[1:]
+		}
+	}
+	ft.byToken[token] = t
+	return fileRelayURL(t.origin, t.size, t.ranged, mime)
+}
+
+func (ft *fileRelayTable) get(token string) (fileRelayTarget, bool) {
+	ft.mu.Lock()
+	defer ft.mu.Unlock()
+	t, ok := ft.byToken[token]
+	return t, ok
+}
+
+// adoptFileRelay registers the file behind a relay address the agent itself
+// recorded earlier (the persisted last play or folder position), so a resume
+// after an agent restart can still be served. Anything else is ignored.
+func (s *Server) adoptFileRelay(boxURL string) {
+	t, ok := parseFileRelayURL(boxURL)
+	if !ok || !libraryURLAllowed(t.origin) {
+		return
+	}
+	u, err := url.Parse(boxURL)
+	if err != nil || u.Query().Get("t") != fileRelayToken(t.origin, t.size, t.ranged) {
+		return
+	}
+	s.fileRelays.register(t, mimeFromURL(u.Path))
+	if !t.ranged {
+		s.relayNoJump.put(t.origin)
+	}
+}
+
+// urlSet is a capped set of URLs. The zero value is ready to use.
+type urlSet struct {
+	mu    sync.Mutex
+	set   map[string]struct{}
+	order []string
+}
+
+func (u *urlSet) put(v string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.set == nil {
+		u.set = make(map[string]struct{})
+	}
+	if _, have := u.set[v]; have {
+		return
+	}
+	u.set[v] = struct{}{}
+	u.order = append(u.order, v)
+	if len(u.order) > fileRelayTableCap {
+		delete(u.set, u.order[0])
+		u.order = u.order[1:]
+	}
+}
+
+func (u *urlSet) has(v string) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	_, ok := u.set[v]
+	return ok
+}
 
 // byteSpan is one byte range of a file, both ends inclusive.
 type byteSpan struct{ from, to int64 }
@@ -551,9 +818,11 @@ func (s *Server) handleFileRelay(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodGet, http.MethodHead) {
 		return
 	}
-	t, ok := fileRelayTargetFromQuery(r.URL.Query())
+	// Only a file the agent registered itself is served: the address in the
+	// request names it by token, and nothing else in the request is fetched.
+	t, ok := s.fileRelays.get(r.URL.Query().Get("t"))
 	if !ok {
-		http.Error(w, "bad file relay address", http.StatusBadRequest)
+		http.Error(w, "unknown file", http.StatusNotFound)
 		return
 	}
 	span, partial, err := parseSingleRange(r.Header.Get("Range"), t.size)
@@ -577,7 +846,14 @@ func (s *Server) handleFileRelay(w http.ResponseWriter, r *http.Request) {
 		}
 		h.Set("Content-Type", ctype)
 		h.Set("Content-Length", strconv.FormatInt(want, 10))
-		h.Set("Accept-Ranges", "bytes")
+		// A server without ranges cannot follow a jump in time (see
+		// speakerFileURL), so the speaker is not invited to ask for one. A
+		// Range it sends anyway (a resume after a pause) is still served.
+		if t.ranged {
+			h.Set("Accept-Ranges", "bytes")
+		} else {
+			h.Set("Accept-Ranges", "none")
+		}
 		if partial {
 			h.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", span.from, span.to, t.size))
 			w.WriteHeader(http.StatusPartialContent)
@@ -669,12 +945,40 @@ func (s *Server) handleFileRelay(w http.ResponseWriter, r *http.Request) {
 	case ctx.Err() != nil:
 		why = "speaker closed the connection"
 	case errors.Is(err, io.EOF):
+		// Fewer bytes than the length the speaker was promised. The answer
+		// cannot be completed; returning ends the connection, which the
+		// speaker reads as the end of the file. The size is not used again.
 		why = "the media server ended early"
+		s.relaySizeWrong.put(t.origin)
 	case err != nil:
 		why = "copy error: " + err.Error()
+	case span.to == t.size-1 && upstreamHasMore(resp.Body):
+		// More bytes than promised: the speaker got exactly the length it
+		// was told and the rest of the file is cut. Not used again either.
+		why = "the media server had more than the size, the rest was cut"
+		s.relaySizeWrong.put(t.origin)
 	}
 	s.logger.Info("library file relay: end", "url", t.origin, "from", span.from, "sent", sent, "of", want,
 		"why", why, "elapsedSec", int(time.Since(start).Seconds()))
+}
+
+// upstreamHasMore reports whether body still yields a byte after the length
+// the relay promised. An honest server ends there at once; the read is bounded
+// so a stalled one cannot hold the handler.
+func upstreamHasMore(body io.ReadCloser) bool {
+	got := make(chan bool, 1)
+	go func() {
+		var b [1]byte
+		n, _ := body.Read(b[:])
+		got <- n > 0
+	}()
+	select {
+	case more := <-got:
+		return more
+	case <-time.After(2 * time.Second):
+		_ = body.Close()
+		return false
+	}
 }
 
 // parseContentRangeSpan reads "bytes a-b/total": the first byte, the total
