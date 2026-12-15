@@ -234,6 +234,7 @@ func (s *Server) startSpotifyForAPI(ctx context.Context, uri, name, art string, 
 		return ref
 	}
 	s.NoteUserPlay()
+	s.noteRequestedPlay()
 	srcBefore := strings.TrimSpace(s.boxSourceNow())
 	wokeFromStandby := strings.EqualFold(srcBefore, "STANDBY")
 	delivered := false

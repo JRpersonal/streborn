@@ -411,6 +411,7 @@ func (s *Server) driveAlarm(a alarm.Alarm, due time.Time) {
 	// Clears the stop latches, so the recall's own verify does not read a
 	// stale user-stop as a reason to stand down (#419).
 	s.NoteUserPlay()
+	s.noteRequestedPlay()
 	// An alarm that fades in wakes at a low level and rises from there once
 	// it rings (alarmfade.go); any other alarm wakes at its volume.
 	fade := s.alarmFadePlanFor(a)
@@ -533,6 +534,7 @@ func (s *Server) verifyAlarm(a alarm.Alarm, due time.Time, gen uint64, firedAt t
 	// it re-opens every group re-form path the first one did.
 	s.hushGroupForm(groupFormHushWindow)
 	s.NoteUserPlay()
+	s.noteRequestedPlay()
 	// The retry is a whole new wake: a fade-in still running from the first
 	// try stops, and the retry fades in afresh from the low level.
 	s.stopAlarmFadeIn()

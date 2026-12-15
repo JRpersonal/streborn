@@ -386,6 +386,7 @@ func (s *Server) replaySlotFolderCard(w http.ResponseWriter, r *http.Request, sl
 		slot, p = moved, mp
 	}
 	s.logger.Info("folder card replay: recalling the key the folder was played from", "slot", slot, "name", p.Name)
+	s.noteRequestedPlay()
 	res, ref := s.playSlot(r.Context(), slot)
 	if ref != nil {
 		writePlayRefusal(w, ref)

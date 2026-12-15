@@ -923,6 +923,13 @@ type Server struct {
 	// giving up in that gap took the newer press for nothing newer and
 	// stopped the speaker under it (#2300). See spotifynosession.go.
 	slotPressAt atomic.Pointer[time.Time]
+	// requestedPlayAt is when a play last arrived from outside the speaker
+	// (the app, the phone page, Home Assistant, an alarm, the second row of
+	// a double press), stamped before it waits for boxCmdMu. Unlike
+	// NoteUserPlay it is never set by a preset frame from the speaker, which
+	// the firmware's own power-on resume sends too, nor by STR's own
+	// recoveries going through playSlot. See requestedplay.go.
+	requestedPlayAt atomic.Pointer[time.Time]
 
 	// lastExplicitStop is the narrower signal: a stop or pause that came in as a
 	// REQUEST (the app, the phone remote, a webhook), never the box's own

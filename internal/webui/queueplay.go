@@ -655,6 +655,9 @@ func (s *Server) queueCtx() context.Context {
 // startQueue replaces the queue with items and starts playing from start. card
 // carries the Recently-played folder identity (#220); a zero card skips recording.
 func (s *Server) startQueue(ctx context.Context, items []queueItem, start int, shuffle bool, rep repeatMode, card recentCardCtx) error {
+	// Only the app's folder starts come here (the queue tab, a library
+	// folder, a folder card).
+	s.noteRequestedPlay()
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	return s.startQueueLocked(ctx, items, start, shuffle, rep, card)

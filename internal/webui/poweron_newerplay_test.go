@@ -25,6 +25,10 @@ import (
 	"github.com/JRpersonal/streborn/internal/upnp"
 )
 
+// clockTick outlasts one tick of the coarsest monotonic clock Go runs on
+// (Windows, 15.6 ms), so two stamps this far apart compare as ordered.
+const clockTick = 20 * time.Millisecond
+
 // powerOnRaceServer is a sleeping speaker whose last play was key 1's Spotify
 // stream. duringWake runs while the power-on wakes it.
 func powerOnRaceServer(t *testing.T, duringWake func(s *Server)) (*Server, *uriRecorder) {
@@ -36,6 +40,10 @@ func powerOnRaceServer(t *testing.T, duringWake func(s *Server)) (*Server, *uriR
 	s.renderer = &upnp.Renderer{ControlURL: srv.URL, Client: srv.Client()}
 	s.setLastPlay(boxurl.SpotifySlot(1), "Key one", "", "audio/ogg")
 	s.plainWakeFn = func(context.Context) error {
+		// A real wake takes seconds. A moment is enough here, and it is
+		// needed: Go's clock on Windows ticks coarsely, and a stamp taken
+		// in the same tick as the power-on's own would not count as newer.
+		time.Sleep(clockTick)
 		if duringWake != nil {
 			duringWake(s)
 		}
@@ -54,11 +62,11 @@ func pressPowerOn(t *testing.T, s *Server) {
 	}
 }
 
-// pressKeyThree is what playSlot does for key 3, reduced to its order: the
-// press is stamped as it arrives, then the stream is pushed and recorded
-// under the box command lock.
+// pressKeyThree is what the app's click on key 3 does, reduced to its order:
+// handlePlaySlot stamps the requested play as it arrives, then playSlot
+// pushes and records the stream under the box command lock.
 func pressKeyThree(s *Server, holdBeforePush time.Duration) {
-	s.noteSlotPress()
+	s.noteRequestedPlay()
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	time.Sleep(holdBeforePush)
@@ -99,7 +107,7 @@ func TestPowerOnWaitsForAKeyStillPushing(t *testing.T) {
 	s, rec := powerOnRaceServer(t, func(s *Server) {
 		locked := make(chan struct{})
 		go func() {
-			s.noteSlotPress()
+			s.noteRequestedPlay()
 			s.boxCmdMu.Lock()
 			close(locked)
 			time.Sleep(50 * time.Millisecond)
@@ -149,5 +157,54 @@ func TestPowerOnPushesOverTheFirmwaresOwnResume(t *testing.T) {
 	pressPowerOn(t, s)
 	if got := pushed(rec); len(got) != 1 || got[0] != boxurl.SpotifySlot(1) {
 		t.Fatalf("pushes %v, want the last station once", got)
+	}
+}
+
+// The field test of #2554 (Portable, 2026-12-15): a plain power-on, no key
+// pressed. The firmware resumed its preset station by itself and announced
+// it with a preset frame, which the agent's key handler takes like a key on
+// the speaker: NoteUserPlay, then the station recorded as the firmware's
+// own (NoteNativeLastPlay). The power-on stood down for "another play was
+// asked for" and left the speaker to the firmware.
+func TestPowerOnPushesOverTheFirmwaresResumeFrame(t *testing.T) {
+	t.Parallel()
+	s, rec := powerOnRaceServer(t, func(s *Server) {
+		s.NoteUserPlay()
+		gen := s.setLastPlay(boxurl.SpotifySlot(1), "Key one", "", "audio/ogg")
+		s.play.markFromBoxIfGen(gen)
+	})
+	pressPowerOn(t, s)
+	if got := pushed(rec); len(got) != 1 || got[0] != boxurl.SpotifySlot(1) {
+		t.Fatalf("pushes %v, want the last station once", got)
+	}
+}
+
+// STR's own recalls through playSlot (a re-push, a rescue) are not a play the
+// user asked for, even when one runs while the speaker wakes.
+func TestPowerOnIsNotStoodDownByASTRRecall(t *testing.T) {
+	t.Parallel()
+	s, rec := powerOnRaceServer(t, func(s *Server) {
+		s.recallSlotClean(context.Background(), 1)
+	})
+	pressPowerOn(t, s)
+	if got := pushed(rec); len(got) != 1 || got[0] != boxurl.SpotifySlot(1) {
+		t.Fatalf("pushes %v, want the last station once", got)
+	}
+}
+
+// The app's click on a key stamps the requested play before playSlot waits
+// for the box command lock, refused or not.
+func TestHandlePlaySlotStampsARequestedPlay(t *testing.T) {
+	t.Parallel()
+	s := &Server{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	before := time.Now()
+	time.Sleep(clockTick)
+	req := httptest.NewRequest(http.MethodPost, "/api/play/3", nil)
+	s.handlePlaySlot(httptest.NewRecorder(), req)
+	if !s.requestedPlaySince(before) {
+		t.Fatal("a key clicked in the app did not count as a requested play")
+	}
+	if s.requestedPlaySince(time.Now()) {
+		t.Fatal("requestedPlaySince counted a play from before t")
 	}
 }
