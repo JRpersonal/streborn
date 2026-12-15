@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Немає відповіді",
   "ui2.spotify.acct.pillOffline": "Недоступна",
   "ui2.spotify.acct.inAs": "Вхід виконано як {{account}}",
-  "ui2.spotify.acct.inNameless": "Вхід виконано. Назва облікового запису з'явиться, щойно Spotify повідомить її колонці.",
   "ui2.spotify.acct.saved": "Вхід збережено. Колонка використає його, коли він знадобиться кнопці або застосунку Spotify.",
   "ui2.spotify.acct.none": "Один раз вибери {{name}} у застосунку Spotify, щоб вона увійшла.",
   "ui2.spotify.acct.unknown": "{{name}} не відповіла. Перевір, чи вона увімкнена, або онови її в розділі Налаштування колонки.",

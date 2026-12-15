@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Nessuna risposta",
   "ui2.spotify.acct.pillOffline": "Offline",
   "ui2.spotify.acct.inAs": "Accesso effettuato come {{account}}",
-  "ui2.spotify.acct.inNameless": "Accesso effettuato. Il nome dell'account compare quando Spotify lo comunica all'altoparlante.",
   "ui2.spotify.acct.saved": "Un accesso è salvato. L'altoparlante lo usa la prossima volta che un tasto o l'app Spotify ne ha bisogno.",
   "ui2.spotify.acct.none": "Scegli {{name}} una volta nell'app Spotify per fargli effettuare l'accesso.",
   "ui2.spotify.acct.unknown": "{{name}} non ha risposto. Controlla che sia acceso, oppure aggiornalo in Impostazioni dell'altoparlante.",

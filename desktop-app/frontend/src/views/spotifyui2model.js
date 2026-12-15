@@ -7,7 +7,7 @@
 // now-playing and the agent's /spotify/info), nothing new is asked.
 
 import { labelOf } from '../boxes.js';
-import { isLibraryPreset, spotifySaveContextURI } from '../utils.js';
+import { escapeHtml, isLibraryPreset, spotifySaveContextURI } from '../utils.js';
 import { ROW_SIZE, slotRow } from '../presetrows.js';
 import { spotifyAccountName } from '../spotifyaccountlabel.js';
 import { blockedAccountIds, blockedAccountsFromReply, blockedReasonText, refusalFromReply } from '../spotifyrefused.js';
@@ -81,6 +81,32 @@ export function keySlots(presets, uri, rows = 1, account = '') {
     });
   }
   return out;
+}
+
+// accountText is the line under a row's pill, '' when there is nothing to add
+// to it: a speaker logged in under an account whose name is not known says
+// "Logged in" in its pill already, and a promise that the name would follow
+// held for nobody whose speaker Spotify kept answering with 429 (discussion
+// #1077).
+export function accountText(r, tr) {
+  switch (r.state) {
+    case 'in': return r.account ? tr('ui2.spotify.acct.inAs', { account: r.account }) : '';
+    case 'saved': return r.account ? tr('ui2.spotify.acct.savedAs', { account: r.account }) : tr('ui2.spotify.acct.saved');
+    case 'none': return tr('ui2.spotify.acct.none', { name: r.name });
+    case 'offline': return tr('ui2.spotify.acct.offline', { name: r.name });
+    // No answer: said plainly, with the speaker's own page as the way on
+    // (acctOpenHTML), never a pointer to settings somewhere else.
+    default: return tr('ui2.feedback.acctUnknown', { name: r.name });
+  }
+}
+
+// accountLineHTML is the line under a row's pill: the account text and the
+// plan after it, the plan alone when there is no text (no leading dot), and
+// nothing at all when both are empty.
+export function accountLineHTML(text, plan, free) {
+  if (!text && !plan) return '';
+  const planHTML = plan ? `<span class="sp2-acct-plan${free ? ' is-free' : ''}">${text ? ' · ' : ''}${escapeHtml(plan)}</span>` : '';
+  return `<p class="sp2-acct-line">${escapeHtml(text)}${planHTML}</p>`;
 }
 
 // accountRow turns one speaker's /spotify/info answer into its row in the

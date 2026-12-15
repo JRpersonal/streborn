@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Yanıt yok",
   "ui2.spotify.acct.pillOffline": "Çevrimdışı",
   "ui2.spotify.acct.inAs": "{{account}} olarak giriş yapıldı",
-  "ui2.spotify.acct.inNameless": "Giriş yapıldı. Hesap adı, Spotify hoparlöre bildirdiğinde görünür.",
   "ui2.spotify.acct.saved": "Kayıtlı bir giriş var. Hoparlör, bir tuş ya da Spotify uygulaması ihtiyaç duyduğunda onu kullanır.",
   "ui2.spotify.acct.none": "Giriş yapması için {{name}} hoparlörünü Spotify uygulamasında bir kez seç.",
   "ui2.spotify.acct.unknown": "{{name}} yanıt vermedi. Açık olduğunu kontrol et ya da Hoparlör ayarları altında güncelle.",

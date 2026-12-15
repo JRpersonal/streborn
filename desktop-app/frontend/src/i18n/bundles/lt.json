@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Nėra atsakymo",
   "ui2.spotify.acct.pillOffline": "Neprisijungęs",
   "ui2.spotify.acct.inAs": "Prisijungta kaip {{account}}",
-  "ui2.spotify.acct.inNameless": "Prisijungta. Paskyros vardas atsiras, kai Spotify jį praneš garsiakalbiui.",
   "ui2.spotify.acct.saved": "Prisijungimas išsaugotas. Garsiakalbis jį panaudos, kai jo prireiks mygtukui ar Spotify programėlei.",
   "ui2.spotify.acct.none": "Vieną kartą pasirink {{name}} Spotify programėlėje, kad jis prisijungtų.",
   "ui2.spotify.acct.unknown": "{{name}} neatsakė. Patikrink, ar jis įjungtas, arba atnaujink jį skiltyje Garsiakalbio nustatymai.",

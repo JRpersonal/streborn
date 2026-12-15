@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Nav atbildes",
   "ui2.spotify.acct.pillOffline": "Bezsaistē",
   "ui2.spotify.acct.inAs": "Pieteicies kā {{account}}",
-  "ui2.spotify.acct.inNameless": "Pieteicies. Konta nosaukums parādīsies, tiklīdz Spotify to būs paziņojis skaļrunim.",
   "ui2.spotify.acct.saved": "Pieteikšanās ir saglabāta. Skaļrunis to izmantos, kad tā būs vajadzīga pogai vai Spotify lietotnei.",
   "ui2.spotify.acct.none": "Vienreiz izvēlies {{name}} Spotify lietotnē, lai tas pieteiktos.",
   "ui2.spotify.acct.unknown": "{{name}} neatbildēja. Pārbaudi, vai tas ir ieslēgts, vai atjaunini to sadaļā Skaļruņa iestatījumi.",

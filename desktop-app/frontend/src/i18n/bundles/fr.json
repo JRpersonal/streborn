@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Pas de réponse",
   "ui2.spotify.acct.pillOffline": "Hors ligne",
   "ui2.spotify.acct.inAs": "Connectée en tant que {{account}}",
-  "ui2.spotify.acct.inNameless": "Connectée. Le nom du compte apparaît dès que Spotify l'a communiqué à l'enceinte.",
   "ui2.spotify.acct.saved": "Une connexion est enregistrée. L'enceinte l'utilise la prochaine fois qu'une touche ou l'app Spotify en a besoin.",
   "ui2.spotify.acct.none": "Choisis {{name}} une fois dans l'app Spotify pour la connecter.",
   "ui2.spotify.acct.unknown": "{{name}} n'a pas répondu. Vérifie qu'elle est allumée, ou mets-la à jour dans Réglages de l'enceinte.",

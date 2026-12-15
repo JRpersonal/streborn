@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "No answer",
   "ui2.spotify.acct.pillOffline": "Offline",
   "ui2.spotify.acct.inAs": "Logged in as {{account}}",
-  "ui2.spotify.acct.inNameless": "Logged in. The account name appears once Spotify has told the speaker.",
   "ui2.spotify.acct.saved": "A login is saved. The speaker uses it the next time a key or the Spotify app needs it.",
   "ui2.spotify.acct.none": "Choose {{name}} in the Spotify app once to log it in.",
   "ui2.spotify.acct.unknown": "{{name}} did not answer. Check that it is switched on, or update it under Speaker settings.",

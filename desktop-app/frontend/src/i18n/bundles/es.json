@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Sin respuesta",
   "ui2.spotify.acct.pillOffline": "Sin conexión",
   "ui2.spotify.acct.inAs": "Sesión iniciada como {{account}}",
-  "ui2.spotify.acct.inNameless": "Sesión iniciada. El nombre de la cuenta aparece en cuanto Spotify se lo haya dicho al altavoz.",
   "ui2.spotify.acct.saved": "Hay un inicio de sesión guardado. El altavoz lo usa la próxima vez que una tecla o la app de Spotify lo necesite.",
   "ui2.spotify.acct.none": "Elige {{name}} una vez en la app de Spotify para que inicie sesión.",
   "ui2.spotify.acct.unknown": "{{name}} no respondió. Comprueba que está encendido, o actualízalo en Ajustes del altavoz.",

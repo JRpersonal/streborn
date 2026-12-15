@@ -384,3 +384,34 @@ describe('syncOptionLabel', () => {
     expect(syncSources(rows, { a: id, b: id }, { [id]: 'Xena' })).toEqual([{ host: 'a', speaker: 'Bath', account: 'Xena' }]);
   });
 });
+
+// Discussion #1077 (issue 29): a speaker logged in under an account whose
+// name Spotify never told it (every /v1/me answered 429 for days) said
+// "Logged in. The account name appears once Spotify has told the speaker."
+// under its green "Logged in" pill, on every speaker, every time. The line
+// now says nothing extra: the name when it is known, the plan alone, or no
+// line at all.
+describe('the account line under the pill (#1077)', async () => {
+  const { accountLineHTML, accountText } = await import('./spotifyui2model.js');
+  const tr = (k, v) => (v ? `${k}:${JSON.stringify(v)}` : k);
+
+  it('names a known account and says nothing for an unknown one', () => {
+    expect(accountText({ state: 'in', account: 'Grace' }, tr)).toBe('ui2.spotify.acct.inAs:{"account":"Grace"}');
+    expect(accountText({ state: 'in', account: '' }, tr)).toBe('');
+  });
+
+  it('draws the plan alone without a leading dot, and no line when there is nothing', () => {
+    expect(accountLineHTML('', '', false)).toBe('');
+    expect(accountLineHTML('', 'Premium', false)).toBe('<p class="sp2-acct-line"><span class="sp2-acct-plan">Premium</span></p>');
+    expect(accountLineHTML('Logged in as Grace', 'Premium', false))
+      .toBe('<p class="sp2-acct-line">Logged in as Grace<span class="sp2-acct-plan"> · Premium</span></p>');
+    expect(accountLineHTML('', 'Free', true)).toContain('sp2-acct-plan is-free');
+  });
+
+  it('has no sentence promising a name left in any bundle', () => {
+    for (const f of readdirSync(new URL('../i18n/bundles/', import.meta.url))) {
+      const b = JSON.parse(readFileSync(new URL(`../i18n/bundles/${f}`, import.meta.url), 'utf8'));
+      expect(b['ui2.spotify.acct.inNameless'], f).toBeUndefined();
+    }
+  });
+});

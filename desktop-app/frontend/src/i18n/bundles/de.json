@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Keine Antwort",
   "ui2.spotify.acct.pillOffline": "Offline",
   "ui2.spotify.acct.inAs": "Angemeldet als {{account}}",
-  "ui2.spotify.acct.inNameless": "Angemeldet. Der Kontoname erscheint, sobald Spotify ihn dem Lautsprecher mitgeteilt hat.",
   "ui2.spotify.acct.saved": "Ein Login ist gespeichert. Der Lautsprecher nutzt ihn, sobald eine Taste oder die Spotify-App ihn braucht.",
   "ui2.spotify.acct.none": "Wähle {{name}} einmal in der Spotify-App aus, damit er sich anmeldet.",
   "ui2.spotify.acct.unknown": "{{name}} hat nicht geantwortet. Prüf, ob er eingeschaltet ist, oder aktualisiere ihn unter Lautsprecher-Einstellungen.",

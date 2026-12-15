@@ -1122,6 +1122,16 @@ running) schedules a retry (`accountnameretry.go`, #2318: three ST10s kept
 speaker nobody looks at asks nobody. Each retry and the give-up are logged
 with the masked account.
 
+A 429 logs what its body says about why (`rateLimitBody`): the Web API's
+`error.reason` (`QUOTA_EXCEEDED` for a client over its quota, absent for the
+short-term limit) and `error.message`, bounded to one short line, in the
+error text of the `could not read the account name/plan` line. Discussion
+#1077 (2026-12-15) is why: three ST10s and several accounts got a 429 on
+every try for days, first try of an engine process included, which no
+per-account limit explains and points at the client id the engine's token is
+issued for. The desktop app's accounts card then shows "Logged in" and
+nothing more, no sentence promising a name.
+
 A call that never reached Spotify because the engine handed out no access
 token (its `/token` ran into the deadline, typically right after another
 account connected from the Spotify app and the engine was still logging in),

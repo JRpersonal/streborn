@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "応答なし",
   "ui2.spotify.acct.pillOffline": "オフライン",
   "ui2.spotify.acct.inAs": "{{account}}でログイン中",
-  "ui2.spotify.acct.inNameless": "ログイン中です。Spotifyがスピーカーに伝えると、アカウント名が表示されます。",
   "ui2.spotify.acct.saved": "ログインが保存されています。キーやSpotifyアプリが必要とするときにスピーカーが使います。",
   "ui2.spotify.acct.none": "ログインするには、Spotifyアプリで{{name}}を一度選んでください。",
   "ui2.spotify.acct.unknown": "{{name}}から応答がありません。電源が入っているか確認するか、スピーカー設定で更新してください。",

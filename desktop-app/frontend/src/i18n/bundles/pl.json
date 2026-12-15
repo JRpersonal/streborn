@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Brak odpowiedzi",
   "ui2.spotify.acct.pillOffline": "Offline",
   "ui2.spotify.acct.inAs": "Zalogowany jako {{account}}",
-  "ui2.spotify.acct.inNameless": "Zalogowany. Nazwa konta pojawi się, gdy Spotify przekaże ją głośnikowi.",
   "ui2.spotify.acct.saved": "Logowanie jest zapisane. Głośnik użyje go, gdy będzie potrzebne przyciskowi lub aplikacji Spotify.",
   "ui2.spotify.acct.none": "Wybierz {{name}} raz w aplikacji Spotify, aby go zalogować.",
   "ui2.spotify.acct.unknown": "{{name}} nie odpowiedział. Sprawdź, czy jest włączony, albo zaktualizuj go w Ustawieniach głośnika.",

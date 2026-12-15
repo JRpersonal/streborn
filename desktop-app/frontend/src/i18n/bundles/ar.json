@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "لا رد",
   "ui2.spotify.acct.pillOffline": "غير متصل",
   "ui2.spotify.acct.inAs": "مسجّل الدخول باسم {{account}}",
-  "ui2.spotify.acct.inNameless": "مسجّل الدخول. يظهر اسم الحساب بعد أن يُبلغه Spotify للسمّاعة.",
   "ui2.spotify.acct.saved": "يوجد تسجيل دخول محفوظ. تستخدمه السمّاعة عندما يحتاجه زر أو تطبيق Spotify.",
   "ui2.spotify.acct.none": "اختر {{name}} مرة واحدة في تطبيق Spotify لتسجيل دخولها.",
   "ui2.spotify.acct.unknown": "لم ترد {{name}}. تأكّد من أنها مشغّلة، أو حدّثها من إعدادات السمّاعة.",

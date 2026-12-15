@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "Geen antwoord",
   "ui2.spotify.acct.pillOffline": "Offline",
   "ui2.spotify.acct.inAs": "Ingelogd als {{account}}",
-  "ui2.spotify.acct.inNameless": "Ingelogd. De accountnaam verschijnt zodra Spotify hem aan de speaker heeft doorgegeven.",
   "ui2.spotify.acct.saved": "Er is een login opgeslagen. De speaker gebruikt hem zodra een toets of de Spotify-app hem nodig heeft.",
   "ui2.spotify.acct.none": "Kies {{name}} één keer in de Spotify-app om hem in te loggen.",
   "ui2.spotify.acct.unknown": "{{name}} antwoordde niet. Controleer of hij aan staat, of werk hem bij onder Speakerinstellingen.",

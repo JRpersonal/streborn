@@ -2439,7 +2439,6 @@
   "ui2.spotify.acct.pillUnknown": "沒有回應",
   "ui2.spotify.acct.pillOffline": "離線",
   "ui2.spotify.acct.inAs": "以 {{account}} 登入",
-  "ui2.spotify.acct.inNameless": "已登入。Spotify 告訴喇叭後就會顯示帳號名稱。",
   "ui2.spotify.acct.saved": "已儲存登入。按鍵或 Spotify App 需要時，喇叭就會使用它。",
   "ui2.spotify.acct.none": "在 Spotify App 裡選擇{{name}}一次，讓它登入。",
   "ui2.spotify.acct.unknown": "{{name}}沒有回應。請確認它已開啟，或在喇叭設定中更新它。",
