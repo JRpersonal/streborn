@@ -93,7 +93,7 @@ describe('a dead network on this machine', () => {
 // median of 4:44, with clusters around 3:50 and 5:35.
 describe('the update duration the app promises', () => {
   it('no longer claims two to four minutes anywhere', () => {
-    for (const l of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'uk', 'lt', 'lv', 'ja', 'zh-Hant', 'ar']) {
+    for (const l of ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'uk', 'lt', 'lv', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'ar']) {
       const b = bundle(l);
       const texts = [b['updateAll.confirmLead'], b['speakerUpdate.text']].join(' ');
       for (const stale of ['two minutes', 'two to four', 'zwei Minuten', 'zwei bis vier', '2～4']) {

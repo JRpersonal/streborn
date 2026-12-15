@@ -13,7 +13,7 @@ const fnSrc = (name) => {
   return src.slice(from, ends.length ? Math.min(...ends) : undefined);
 };
 const bundleDir = new URL('../i18n/bundles/', import.meta.url);
-const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant'];
+const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
 const bundles = Object.fromEntries(LANGS.map((l) => [l, JSON.parse(readFileSync(new URL(`${l}.json`, bundleDir), 'utf8'))]));
 
 describe('stream source address', () => {

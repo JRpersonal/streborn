@@ -111,7 +111,7 @@ describe('adding a server to the speakers', () => {
 });
 
 describe('the not-answering strings', () => {
-  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant'];
+  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
   const read = (loc) => JSON.parse(
     readFileSync(new URL(`./i18n/bundles/${loc}.json`, import.meta.url), 'utf8'));
   const keys = [

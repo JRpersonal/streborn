@@ -30,7 +30,7 @@ func TestPhoneRemoteBassSliderIsLabelledAsAReduction(t *testing.T) {
 		t.Fatalf("found %d locale bass labels, want at least 12", len(labels))
 	}
 	plain := map[string]string{"en": "Bass", "de": "Bass", "nl": "Bas", "fr": "Basses", "es": "Graves",
-		"pl": "Basy", "tr": "Bas", "ar": "الجهير", "ja": "低音", "lt": "Žemieji dažniai", "lv": "Basi", "uk": "Баси"}
+		"pl": "Basy", "tr": "Bas", "ar": "الجهير", "ja": "低音", "lt": "Žemieji dažniai", "lv": "Basi", "uk": "Баси", "zh": "低音", "pt": "Graves"}
 	for _, m := range labels {
 		if old, ok := plain[m[1]]; ok && m[2] == old {
 			t.Errorf("%s: the bass slider is still labelled %q, not as a reduction", m[1], m[2])

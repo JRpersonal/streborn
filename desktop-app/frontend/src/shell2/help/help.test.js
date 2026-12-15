@@ -196,6 +196,8 @@ describe('About links', () => {
     // The project site opens in the app's language (mail 2026-11-30).
     expect(websiteURL({ websiteUrl: 'https://st-reborn.de' }, 'de')).toBe('https://st-reborn.de/de/');
     expect(websiteURL({}, 'zh-Hant')).toBe('https://st-reborn.de/zh-tw/');
+    expect(websiteURL({}, 'zh-Hans')).toBe('https://st-reborn.de/zh-cn/');
+    expect(websiteURL({}, 'pt-BR')).toBe('https://st-reborn.de');
     expect(websiteURL({}, 'it')).toBe('https://st-reborn.de');
     expect(websiteURL({ websiteUrl: 'https://example.org' }, 'de')).toBe('https://example.org');
   });

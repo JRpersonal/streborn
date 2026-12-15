@@ -43,7 +43,7 @@ describe('taking one speaker out of a saved group', () => {
   });
 
   it('has all four strings in every bundle', () => {
-    const langs = ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'uk', 'lt', 'lv', 'ja', 'zh-Hant', 'ar'];
+    const langs = ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'uk', 'lt', 'lv', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'ar'];
     const keys = ['multiroom.removeMemberTip', 'multiroom.memberRemoved',
                   'multiroom.memberRemovedGroupGone', 'multiroom.memberRemoveFailed'];
     for (const l of langs) {

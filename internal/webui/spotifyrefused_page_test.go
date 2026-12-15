@@ -147,6 +147,8 @@ var spSupportText = map[string]string{
 	"lt": "Tai panaikinti gali tik Spotify. Pranešk Spotify pagalbos tarnybai: kuo daugiau žmonių praneš, tuo didesnė tikimybė, kad Spotify imsis veiksmų.",
 	"lv": "To var atcelt tikai Spotify. Pastāsti par to Spotify atbalstam: jo vairāk cilvēku ziņo, jo lielāka iespēja, ka Spotify rīkosies.",
 	"uk": "Зняти це обмеження може лише Spotify. Повідомте службу підтримки Spotify: що більше людей повідомить, то більша ймовірність, що Spotify щось зробить.",
+	"zh": "只有 Spotify 能解除这个限制。请告诉 Spotify 客服，反馈的人越多，他们就越可能采取行动。",
+	"pt": "Só o Spotify pode resolver isso. Avise o suporte do Spotify: quanto mais pessoas relatarem, maior a chance de eles agirem.",
 }
 
 // spPeriodWords catches a year or month count in any of the languages, so the

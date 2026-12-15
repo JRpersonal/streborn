@@ -60,7 +60,7 @@ describe('restart speaker (chassis-aware)', () => {
   it('has the hint in every bundle, naming ST Reborn, without dashes', () => {
     const dir = join(here, 'i18n', 'bundles');
     const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
-    expect(files.length).toBe(14);
+    expect(files.length).toBe(16);
     for (const f of files) {
       const b = JSON.parse(readFileSync(join(dir, f), 'utf8'));
       for (const k of ['speaker.rebootAgentOnlyBody', 'speaker.rebootAgentOnlyBodyBattery', 'speaker.restartingAgentOnlyToast', 'speaker.restartingAgentOnlyToastBattery']) {
@@ -116,7 +116,7 @@ describe('flows that end in a restart, on a speaker that must not reboot by soft
   it('has the words in every bundle, without dashes', () => {
     const dir = join(here, 'i18n', 'bundles');
     const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
-    expect(files.length).toBe(14);
+    expect(files.length).toBe(16);
     const keys = ['speaker.unplugToFinish', 'speaker.unplugToFinishBattery', 'settingsView.restoreUnplugPending',
       'speaker.cloudRestoreUnplugPending', 'speaker.cloudRestoreUnplugNote', 'speaker.badNameUnplugPending',
       'settingsView.removeConflictUnplugPending', 'speaker.sshCloseUnplugPending', 'settingsView.foreignUnplugPending'];
@@ -202,7 +202,7 @@ describe('the AirPlay switch and the cloud-restore confirmation', () => {
   it('has the AirPlay words in every bundle, and the help no longer promises a restart', () => {
     const dir = join(here, 'i18n', 'bundles');
     const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
-    expect(files.length).toBe(14);
+    expect(files.length).toBe(16);
     const en = JSON.parse(readFileSync(join(dir, 'en.json'), 'utf8'));
     expect(en['settingsView.airplayOptHelp']).toContain('takes effect after the speaker restarts');
     for (const f of files) {

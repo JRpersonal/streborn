@@ -175,7 +175,7 @@ describe('the rest of the guide', () => {
 
 describe('the strings', () => {
   it('have no em dash in any language', () => {
-    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant']) {
+    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
       const b = JSON.parse(readFileSync(new URL(`./i18n/bundles/${lang}.json`, import.meta.url), 'utf8'));
       for (const [k, v] of Object.entries(b)) {
         if (k.startsWith('fwGuide.')) expect(v, `${lang} ${k}`).not.toMatch(/\u2014/);

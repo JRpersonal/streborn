@@ -4,9 +4,11 @@
 // detection path cut navigator.language at the dash, so zh-TW resolved to "zh",
 // matched no bundle, and a Taiwanese user silently got English.
 import { describe, it, expect } from 'vitest';
-import { AVAILABLE_LOCALES, t, setLocale, getLocale } from './index.js';
+import { AVAILABLE_LOCALES, t, setLocale, getLocale, localeForTag } from './index.js';
 import en from './bundles/en.json';
 import zhHant from './bundles/zh-Hant.json';
+import zhHans from './bundles/zh-Hans.json';
+import ptBR from './bundles/pt-BR.json';
 
 describe('bundle registry', () => {
   it('offers Traditional Chinese under its own endonym', () => {
@@ -61,7 +63,97 @@ describe('setLocale', () => {
   });
 
   it('refuses a code with no bundle', () => {
-    expect(setLocale('zh-Hans')).toBe(false);
+    expect(setLocale('zh')).toBe(false);
+    expect(setLocale('pt-PT')).toBe(false);
     expect(setLocale('kl')).toBe(false);
+  });
+
+  it('switches to Simplified Chinese and Brazilian Portuguese', () => {
+    const before = getLocale();
+    expect(setLocale('zh-Hans')).toBe(true);
+    expect(t('common.save')).toBe(zhHans['common.save']);
+    expect(t('common.save')).not.toBe(zhHant['common.save']);
+    expect(setLocale('pt-BR')).toBe(true);
+    expect(t('common.save')).toBe(ptBR['common.save']);
+    expect(t('common.save')).not.toBe(en['common.save']);
+    setLocale(before);
+  });
+});
+
+// Simplified Chinese (mainland China) and Brazilian Portuguese joined on
+// 2026-12-15. Every check the Traditional bundle passes holds for them too.
+describe.each([
+  ['zh-Hans', zhHans, '简体中文'],
+  ['pt-BR', ptBR, 'Português (Brasil)'],
+])('the %s bundle', (code, bundle, label) => {
+  it('is offered in the picker under its own endonym', () => {
+    const entry = AVAILABLE_LOCALES.find((l) => l.code === code);
+    expect(entry && entry.label).toBe(label);
+  });
+
+  it('carries exactly the English keys, every one a non-empty string', () => {
+    expect(Object.keys(bundle).filter((k) => !(k in en))).toEqual([]);
+    expect(Object.keys(en).filter((k) => !(k in bundle))).toEqual([]);
+    const empty = Object.keys(bundle).filter((k) => typeof bundle[k] !== 'string' || !bundle[k].trim());
+    expect(empty).toEqual([]);
+  });
+
+  it('keeps every placeholder and HTML tag the English string declares', () => {
+    const ph = (s) => (String(s).match(/\{\{\s*\w+\s*\}\}/g) || []).sort().join('|');
+    const tags = (s) => (String(s).match(/<\/?[a-zA-Z][^>]*>/g) || []).sort().join('|');
+    expect(Object.keys(en).filter((k) => ph(en[k]) !== ph(bundle[k]))).toEqual([]);
+    expect(Object.keys(en).filter((k) => tags(en[k]) !== tags(bundle[k]))).toEqual([]);
+  });
+
+  it('leaves the product names alone', () => {
+    const broken = [];
+    for (const k of Object.keys(en)) {
+      for (const name of ['Bose', 'Spotify', 'SoundTouch', 'ST Reborn', 'Wi-Fi']) {
+        if (String(en[k]).includes(name) && !String(bundle[k]).includes(name)) broken.push(`${k}: ${name}`);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+
+  it('uses no em or en dash as punctuation (house rule)', () => {
+    const dashed = Object.keys(bundle).filter((k) => /[\u2013\u2014]/.test(bundle[k]) && !/[\u2013\u2014]/.test(en[k]));
+    expect(dashed).toEqual([]);
+  });
+
+  it('speaks in the first person singular, never "we"', () => {
+    const re = code === 'zh-Hans' ? /我们|咱们/ : /(^|[^\p{L}])(nós|nosso|nossa|nossos|nossas|vamos|a gente)(?=[^\p{L}]|$)/iu;
+    expect(Object.keys(bundle).filter((k) => re.test(bundle[k]))).toEqual([]);
+  });
+});
+
+describe('the Simplified bundle is not Traditional', () => {
+  it('carries no Traditional-only characters', () => {
+    // Characters that exist only in the Traditional script; a mechanical
+    // conversion left over from zh-Hant would show here first.
+    const trad = /[們這個說對會為與從還過裡點開關機電視時間網絡設資體軟喇]/;
+    expect(Object.keys(zhHans).filter((k) => trad.test(zhHans[k]))).toEqual([]);
+  });
+
+  it('calls the speaker 音箱 and the Brazilian one caixa de som', () => {
+    expect(zhHans['locale.label']).toBe('简体中文');
+    expect(Object.keys(zhHans).filter((k) => /喇叭/.test(zhHans[k]))).toEqual([]);
+    expect(Object.keys(ptBR).filter((k) => /alto-falante|altifalante|telemóvel|ecrã/i.test(ptBR[k]))).toEqual([]);
+  });
+});
+
+// localeForTag is how a system or browser language becomes a bundle on first
+// start. Chinese splits by script (explicit subtag first, region second) and
+// every Portuguese lands on the Brazilian bundle.
+describe('localeForTag', () => {
+  it.each([
+    ['zh-CN', 'zh-Hans'], ['zh-SG', 'zh-Hans'], ['zh-MY', 'zh-Hans'], ['zh', 'zh-Hans'],
+    ['zh-Hans', 'zh-Hans'], ['zh-Hans-CN', 'zh-Hans'], ['zh-Hans-HK', 'zh-Hans'], ['zh_CN', 'zh-Hans'],
+    ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-Hant', 'zh-Hant'],
+    ['zh-Hant-TW', 'zh-Hant'], ['zh-Hant-CN', 'zh-Hant'], ['ZH-tw', 'zh-Hant'],
+    ['pt-BR', 'pt-BR'], ['pt', 'pt-BR'], ['pt-PT', 'pt-BR'], ['pt_BR', 'pt-BR'],
+    ['de-AT', 'de'], ['en-US', 'en'], ['ar-EG', 'ar'], ['it', 'it'],
+    ['kl', ''], ['', ''], [undefined, ''],
+  ])('%s -> %s', (tag, want) => {
+    expect(localeForTag(tag)).toBe(want);
   });
 });

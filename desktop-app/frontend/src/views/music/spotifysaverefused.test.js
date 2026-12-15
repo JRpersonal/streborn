@@ -125,7 +125,7 @@ describe('the agent refuses a Spotify key no account could play', () => {
   });
 
   it('every language says where to connect', () => {
-    for (const code of ['en', 'de', 'fr', 'es', 'it', 'ja', 'uk', 'nl', 'pl', 'lt', 'lv', 'tr', 'ar', 'zh-Hant']) {
+    for (const code of ['en', 'de', 'fr', 'es', 'it', 'ja', 'uk', 'nl', 'pl', 'lt', 'lv', 'tr', 'ar', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
       const b = JSON.parse(readFileSync(join(here, `../../i18n/bundles/${code}.json`), 'utf8'));
       for (const k of ['preset.spotifyKeyNoLogin', 'preset.spotifyKeyNoPlayableAccount', 'preset.spotifyKeyRefused', 'preset.spotifyKeyRefusedHelp']) {
         expect(b[k], `${code} ${k}`).toBeTruthy();

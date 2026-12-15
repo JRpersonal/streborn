@@ -47,6 +47,19 @@ describe('the language picker', () => {
     }
   });
 
+  it('labels Simplified Chinese with its own script mark, not a flag', () => {
+    expect(ccFor('zh-Hans')).toBe('');
+    const svg = localeFlagSvg('zh-Hans', ccFor('zh-Hans'));
+    expect(svg).toContain('\u7b80');
+    expect(svg).not.toBe(localeFlagSvg('zh-Hant', ccFor('zh-Hant')));
+  });
+
+  it('draws Brazil for Brazilian Portuguese', () => {
+    expect(ccFor('pt-BR')).toBe('BR');
+    expect(localeFlagSvg('pt-BR', ccFor('pt-BR'))).toBe(flagSvg('BR'));
+    expect(flagSvg('BR')).toContain('<svg');
+  });
+
   it('still uses the real flag where a language has one country', () => {
     expect(localeFlagSvg('de', ccFor('de'))).toBe(flagSvg('DE'));
     expect(localeFlagSvg('en', ccFor('en'))).toBe(flagSvg('GB'));

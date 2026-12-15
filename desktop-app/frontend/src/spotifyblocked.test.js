@@ -15,7 +15,7 @@ import { blockInfoFromReply, keyBlock } from './spotifykeyblock.js';
 import { srcOf } from './test/source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant'];
+const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
 const bundle = (l) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${l}.json`), 'utf8'));
 const t = (key, p) => (p ? `${key}|${JSON.stringify(p)}` : key);
 

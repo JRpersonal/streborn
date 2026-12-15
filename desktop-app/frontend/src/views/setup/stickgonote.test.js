@@ -209,7 +209,7 @@ describe('markup and strings', () => {
   });
 
   it('is in every language bundle', () => {
-    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant']) {
+    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
       const b = JSON.parse(readFileSync(new URL(`../../i18n/bundles/${lang}.json`, import.meta.url), 'utf8'));
       for (const k of ['setup.goNoteFirmware', 'setup.goNoteRefused', 'setup.goNoteToGuide', 'setup.goNoteToReason']) {
         expect(b[k], `${lang} ${k}`).toBeTruthy();

@@ -158,7 +158,7 @@ describe('phone remote UI 2.0 switch', () => {
     const start = page.indexOf('  var A11Y_I18N = {');
     const block = page.slice(start, page.indexOf('\n  };', start));
     const locales = [...block.matchAll(/^ {4}([a-z]{2}):\{/gm)].map((m) => m[1]);
-    expect(locales.length).toBe(12);
+    expect(locales.length).toBe(14);
     for (const k of ['ly', 'lc', 'ln']) {
       expect([...block.matchAll(new RegExp(`[,{]${k}:"[^"]+"`, 'g'))].length, k).toBe(locales.length);
     }

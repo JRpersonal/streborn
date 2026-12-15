@@ -144,8 +144,8 @@ describe('removeEntry', () => {
 });
 
 describe('remove from list strings', () => {
-  it('has every key in all fourteen languages with the English placeholders', () => {
-    expect(Object.keys(bundles)).toHaveLength(14);
+  it('has every key in all sixteen languages with the English placeholders', () => {
+    expect(Object.keys(bundles)).toHaveLength(16);
     for (const [code, b] of Object.entries(bundles)) {
       for (const k of KEYS) {
         expect(typeof b[k] === 'string' && b[k].trim().length > 0, `${code}: ${k}`).toBe(true);
@@ -267,7 +267,7 @@ describe('true factory reset leaves the list', () => {
     expect(main).toMatch(/function dropSpeakerEntry\(host\) \{\s*dropEntry\(host, \{ boxes: \(\) => state\.boxes, applyList: applyBoxList, state \}\);/);
   });
 
-  it('says so in all fourteen languages, German informally with real umlauts', () => {
+  it('says so in all sixteen languages, German informally with real umlauts', () => {
     const k = 'settingsView.trueFactoryResetRemovedToast';
     for (const [code, b] of Object.entries(bundles)) {
       expect(typeof b[k] === 'string' && b[k].trim().length > 0, code).toBe(true);

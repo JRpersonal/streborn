@@ -16,7 +16,7 @@ import { allSource, srcBetween } from './test/source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const bundleDir = join(here, 'i18n', 'bundles');
-const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant'];
+const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
 
 // The clock block, from the format preselect to the resume-on-power-on section.
 const block = srcBetween("// Preselect the box's current 12/24h format", '// Resume last station on power-on');
