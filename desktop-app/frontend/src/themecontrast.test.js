@@ -8,7 +8,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+// A Windows checkout has CRLF; the patterns below are written for LF.
+const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 function block(selector) {
   const i = css.indexOf(selector + ' {');
