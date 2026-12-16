@@ -1982,10 +1982,21 @@ details.ms-service { display: block; }
 .btn-source:active, .btn-power:active { background: var(--c-border-2); }
 .btn-source.active { background: linear-gradient(135deg, #1f2f1f 0%, #2a3a2a 100%); border-color: var(--signal-green); color: #cfc; box-shadow: 0 0 8px rgba(102, 204, 102, 0.3); }
 /* The power toggle closes the input row but is not an input. It is lit while
-   the speaker is ON, the phone remote's .pwr.on convention: accent outline and
-   glyph only. The green fill above means "playing from this input", and on the
-   old standby button it lit up exactly when the speaker was asleep (#1644). */
-.btn-power.on { border-color: var(--brand); color: var(--brand); }
+   the speaker is ON, the phone remote's .pwr.on convention: a solid brand fill
+   with the glyph in the page colour and a soft halo, so on stands out from
+   the flat grey of standby at a glance (discussion #2209: an outline alone
+   was easy to miss). --c-bg on --brand and on --brand-hover clear 4.5:1 in
+   every theme (themecontrast.test.js). The green fill above means "playing
+   from this input", and on the old standby button it lit up exactly when the
+   speaker was asleep (#1644). */
+.btn-power.on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--c-bg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent), 0 1px 6px color-mix(in srgb, var(--brand) 50%, transparent);
+}
+.btn-power.on:hover,
+html.a11y-contrast .btn-power.on:hover { background: var(--brand-hover); border-color: var(--brand-hover); color: var(--c-bg); }
 .btn-source-icon { display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; }
 .btn-source-icon svg { display: block; }
 /* An icon drawn as SVG where a character would have been (glyphs.js): power,

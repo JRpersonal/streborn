@@ -475,10 +475,16 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
    row was already that tall once the name button grew, so nothing moves. */
 .pwr { display:inline-flex; align-items:center; justify-content:center; flex:none; min-height:44px; min-width:44px; padding:6px 10px; margin-right:8px; background:var(--card2); color:var(--muted); border:1px solid var(--line); border-radius:8px; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
 .pwr svg { display:block; }
-.pwr.on { border-color:var(--accent); color:var(--accent); }
 .pwr.active { background:var(--press); }
 .pwr:active { background:var(--press); }
 @media (hover:hover) { .pwr:hover { background:var(--hover); } }
+/* On: a solid accent fill with the glyph in the page colour and a soft halo,
+   so on stands out from the flat standby button at a glance (discussion
+   #2209: the accent outline alone was easy to miss). After the hover and
+   press rules so they do not grey it out; --bg on --accent clears 4.5:1 in
+   every theme. */
+.pwr.on, .pwr.on:active, .pwr.on.active { background:var(--accent); border-color:var(--accent); color:var(--bg); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), 0 1px 6px color-mix(in srgb, var(--accent) 50%, transparent); }
+@media (hover:hover) { .pwr.on:hover { background:var(--accent); } }
 /* "Aa" display-options menu (text size + theme), pinned to the header's right. */
 .a11y { position:relative; flex:none; }
 .a11y-trigger { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:6px 11px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-size:15px; font-weight:700; letter-spacing:-.5px; cursor:pointer; }

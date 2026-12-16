@@ -78,6 +78,13 @@ describe('UI 2.0 transport buttons', () => {
     expect(power).toContain('width: var(--u-target)');
     expect(power).toContain('color: var(--u-muted)');
     expect(power).toContain('font-size: 0');
-    expect(rule('html.ui2 .ui2-player-power #powerBtn.on')).toContain('var(--u-accent)');
+    expect(power).toContain('background: transparent');
+    // On is a solid disc in the filled-button pair, not a tint (#2209).
+    const on = rule('html.ui2 .ui2-player-power #powerBtn.on');
+    expect(on).toContain('background: var(--u-action)');
+    expect(on).toContain('color: var(--u-on-action)');
+    expect(on).toContain('box-shadow');
+    // A press in flight keeps the lit glyph on the fill.
+    expect(rule('html.ui2 .ui2-player-power #powerBtn.on:disabled')).toContain('color: var(--u-on-action)');
   });
 });
