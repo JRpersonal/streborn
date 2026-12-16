@@ -5,7 +5,8 @@
 // touche") and on a 360px phone in German. The buttons now sit in one group
 // that moves, as a whole, onto its own right-aligned line beneath the name
 // (same failure mode as the header pill, #1336). The group is never split up,
-// and English on a 360 to 412px phone keeps everything on one line.
+// and English on a 360 to 412px phone keeps everything on one line (French
+// and German too at 412px, since Play is an icon, #1587).
 
 import { test, expect } from '../fixtures.mjs';
 import { PHONE } from '../../testkit/demo-data.mjs';
@@ -55,10 +56,10 @@ const CASES = [
   { lang: 'en', width: 390, scale: 1, expect: 'beside' },
   { lang: 'en', width: 412, scale: 1, expect: 'beside' },
   { lang: 'en', width: 320, scale: 1, expect: 'below' },
-  { lang: 'fr', width: 412, scale: 1, expect: 'below' },
+  { lang: 'fr', width: 412, scale: 1, expect: 'beside' },
   { lang: 'fr', width: 360, scale: 1, expect: 'below' },
   { lang: 'fr', width: 320, scale: 1, expect: 'below' },
-  { lang: 'de', width: 412, scale: 1, expect: 'below' },
+  { lang: 'de', width: 412, scale: 1, expect: 'beside' },
   { lang: 'de', width: 360, scale: 1, expect: 'below' },
   { lang: 'de', width: 320, scale: 1, expect: 'below' },
   { lang: 'en', width: 390, scale: 3, expect: 'below' },

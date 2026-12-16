@@ -226,10 +226,15 @@ func TestPhoneRemoteFavouriteGripTooltip(t *testing.T) {
 
 // Discussion #2476: the Find tab's section headings read as headings: the
 // sentence case the strings are written in, larger and bolder than the
-// buttons, no caption spacing.
+// buttons, no caption spacing. Since #1587 every card heading looks like
+// that, and a section heading only gets more room under it.
 func TestPhoneRemoteFindSectionHeadings(t *testing.T) {
-	if !strings.Contains(indexHTML, ".label.sec { font-size:17px; font-weight:600; line-height:1.3; text-transform:none; letter-spacing:normal;") {
+	if !strings.Contains(indexHTML, ".label { font-size:16px; font-weight:600; line-height:1.2; color:var(--fg);") ||
+		!strings.Contains(indexHTML, ".label.sec { line-height:1.3; margin-bottom:10px; }") {
 		t.Error("the section heading style is missing")
+	}
+	if css := pageSection(t, ".label {", "}"); strings.Contains(css, "uppercase") || strings.Contains(css, "letter-spacing") {
+		t.Errorf("the card heading is still a caption: %s", css)
 	}
 	for _, id := range []string{"lblFavSec", "lblPandoraSec", "lblLibSec", "lblBrowseHead"} {
 		if !strings.Contains(indexHTML, `<div class="label sec" id="`+id+`"`) {

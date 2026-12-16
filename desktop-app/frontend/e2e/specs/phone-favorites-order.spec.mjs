@@ -137,7 +137,7 @@ test.describe('favourites, short list', () => {
       const c = getComputedStyle(el);
       return { text: el.textContent, transform: c.textTransform, size: parseFloat(c.fontSize), weight: Number(c.fontWeight), spacing: c.letterSpacing };
     });
-    expect(head).toEqual({ text: 'Your favourites', transform: 'none', size: 17, weight: 600, spacing: 'normal' });
+    expect(head).toEqual({ text: 'Your favourites', transform: 'none', size: 16, weight: 600, spacing: 'normal' });
     // Only the handle takes the touch from scrolling.
     expect(await grip(page, 1).evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
     expect(await rows(page).nth(1).locator('.fav-play').evaluate((el) => getComputedStyle(el).touchAction)).not.toBe('none');

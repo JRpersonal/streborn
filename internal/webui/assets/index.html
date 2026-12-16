@@ -122,6 +122,9 @@ body { min-height:100vh; min-height:100dvh; }
    exactly like the header's own text does. */
 header { position:sticky; top:0; z-index:55; background:var(--bg); display:flex; align-items:center; gap:10px; padding-top:calc(16px + env(safe-area-inset-top)); padding-bottom:8px; margin-bottom:6px; }
 header img { width:30px; height:30px; border-radius:7px; }
+/* A hairline ring so the dark logo does not melt into the dark header, as
+   the desktop app's .app-logo does; the light theme needs none. */
+html:not(.a11y-light) header img { box-shadow:0 0 0 1px rgba(255,255,255,.28); }
 header .brand { font-size:18px; font-weight:700; letter-spacing:.2px; }
 header .brand span { color:var(--accent); }
 /* The speaker name is the page's identity (one saved app per speaker), so it
@@ -167,7 +170,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
    value per theme so it stays readable on white and in high contrast. */
 .phone-beta-pill { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px; border:1px solid var(--beta); color:var(--beta); font-size:9px; font-weight:700; letter-spacing:.4px; vertical-align:middle; white-space:nowrap; cursor:help; }
 .phone-beta-pill:empty { display:none; }
-.nowcard { padding:14px 16px; background:linear-gradient(180deg,var(--nowgrad1),var(--nowgrad2)); }
+.nowcard { padding:12px 16px 14px; background:linear-gradient(180deg,var(--nowgrad1),var(--nowgrad2)); }
 /* The station or stream name in Now Playing is in the normal text colour, bold:
    the red accent read as an error there (#1587). Red stays for buttons,
    selection and sliders. */
@@ -218,13 +221,17 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 .trackprog .tbar.seek:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
 .trackprog .tbar.seeking .tfill { transition:none; }
 @media (prefers-reduced-motion:no-preference) { .nowcard.loading { animation:pulse 1.2s ease-in-out infinite; } @keyframes pulse { 50% { opacity:.3; } } }
-.label { font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin-bottom:8px; }
+/* A card's heading. In the sentence case its words are written in, larger
+   and bolder than the text under it, in the text colour (#1587): in capitals
+   at 11px in the muted grey it read as a caption, not as a heading. The
+   tight line and the 6px under it keep the six keys above the tab bar on a
+   390x844 phone, where #1371 put them: the larger headings of the three cards
+   above the keys cost that height. */
+.label { font-size:16px; font-weight:600; line-height:1.2; color:var(--fg); margin-bottom:6px; }
 /* A section of the Find tab's results (Your favourites, the Pandora stations,
-   the music library): a heading, not a caption. In the sentence case its
-   words are written in, larger and bolder than the buttons under it, in the
-   text colour and without the caption's spacing (discussion #2476: in capitals
-   at 11px it did not read as a heading). */
-.label.sec { font-size:17px; font-weight:600; line-height:1.3; text-transform:none; letter-spacing:normal; color:var(--fg); margin-bottom:10px; }
+   the music library): the same heading with a little more room under it
+   (discussion #2476). */
+.label.sec { line-height:1.3; margin-bottom:10px; }
 /* The hidden attribute must win. The browser's own rule for it is a plain
    display:none, so ANY declared display outranks it: .row below is grid and
    .btn is flex, which means a <div class="row" hidden> and a
@@ -436,7 +443,7 @@ html.a11y-contrast { --kbred:#ff8a8a; --kbamber:#ffe066; }
    brand colour and only tints the icon chip. */
 #shareRow { margin-top:10px; }
 .share-g + .share-g { margin-top:12px; }
-.share-gh { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:0 0 6px; }
+.share-gh { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 6px; }
 .share-list { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
 .share-item { display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:100%; }
 .share-btn { min-height:44px; gap:8px; padding:6px 12px 6px 6px; font-size:13px; text-decoration:none; }
@@ -456,7 +463,7 @@ footer { margin-top:18px; text-align:center; font-size:12px; color:var(--muted);
 /* Its label (#1339): "Automatic" alone did not say what the list chooses. */
 .langlbl { display:block; margin:12px auto 0; font-size:13px; color:var(--muted); text-align:center; }
 #langPick { display:block; margin:4px auto 0; min-height:44px; padding:6px 10px;
-  font-size:14px; border-radius:8px; border:1px solid var(--line);
+  font-size:14px; border-radius:8px; border:1px solid var(--ctl-edge);
   background:var(--card); color:var(--fg); touch-action:manipulation; }
 /* The one link on the page a finger has to find, so it gets a full 44px row of
    its own instead of the bare 18px line of text it used to be. */
@@ -492,7 +499,7 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
 .a11y-menu { position:absolute; top:calc(100% + 6px); right:0; z-index:50; padding:12px; min-width:228px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
 .a11y-menu[hidden] { display:none; }
 .a11y-group + .a11y-group { margin-top:12px; }
-.a11y-glabel { font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin-bottom:6px; }
+.a11y-glabel { font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px; }
 .a11y-seg { display:flex; gap:6px; }
 .a11y-seg button { flex:1; min-height:44px; padding:8px 6px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-size:13px; line-height:1.15; cursor:pointer; }
 .a11y-seg button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
@@ -606,12 +613,13 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
    (#757575, and Firefox at half opacity on top) stayed at 3.1:1 on the dark
    field and 3.9:1 on the light one (discussion #2476). */
 .srch input[type=search]::placeholder { color:var(--ph); opacity:1; }
-/* The controls of the Find tab show their edge at 3:1 against the card
-   (WCAG 2.1 AA, 1.4.11; discussion #2476): --line was 1.4:1 there. A pressed,
-   active or armed button keeps its accent edge, and the drag handle, which
-   has no frame, keeps none. */
-#panelBrowse button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip),
-#panelBrowse a.btn:not(.active), #panelBrowse select, #panelBrowse .slotpick button { border-color:var(--ctl-edge); }
+/* Every control shows its edge at 3:1 against the card (WCAG 2.1 AA, 1.4.11):
+   --line was 1.4:1 there. First only on the Find tab (discussion #2476), now
+   on every tab (#1587). A pressed, active or armed button keeps its accent
+   edge, so do the buttons drawn in a colour of their own (join, delete, move),
+   and the drag handle, which has no frame, keeps none. */
+button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip):not(.joinbtn):not(.danger):not(.xfgo),
+a.btn:not(.active), select, .xfercard .xfsel, .slotpick button { border-color:var(--ctl-edge); }
 /* A row is the name plus ONE flex item, .sbtns, that holds all its buttons.
    The row wraps: once the name would get narrower than its 5em basis, the
    whole button group moves to its own right-aligned line beneath it, so Play,
@@ -635,6 +643,8 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .station .sname small { display:block; color:var(--muted); font-size:12px; margin-top:2px; }
 .station .btn { flex:none; min-height:44px; padding:8px 12px; font-size:13px; text-align:center; }
 .station .btn.fill { flex:1 1 0; }
+.station .btn.play-ic { min-width:44px; padding:8px; }
+.btn.play-ic svg { display:block; }
 /* The track that plays right now in a folder of the music library (#1874):
    its title in bold with three moving bars in front of it, so it is found at
    a glance in a long folder and not told by colour alone. The title keeps the
@@ -809,7 +819,7 @@ html.ui2 header .dev.u2-off .spk { color:var(--muted); }
 #u2List #peersCard { margin-top:0; }
 html.ui2 #u2List a.peer { justify-content:flex-start; }
 /* The donate card's lead is a sentence of fact in the preview, not a shout. */
-html.ui2 #lblSupport { text-transform:none; letter-spacing:0; font-size:13px; line-height:1.4; }
+html.ui2 #lblSupport { font-size:13px; font-weight:400; line-height:1.4; }
 .u2-self { display:flex; align-items:center; gap:8px; min-height:44px; padding:10px; border:1px solid var(--accent); border-radius:8px; background:var(--card2); font-size:14px; }
 .u2-self .u2-pn { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; }
 .u2-tag, .u2-offword { flex:none; font-size:12px; color:var(--muted); }
@@ -1065,7 +1075,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
      same line, so the keys stay where #1371 put them; on any other agent the
      wrapper adds nothing and the heading is exactly what it was. -->
 <div class="phead" id="presetHead">
-<div class="label" id="lblPresets" style="margin:18px 12px 8px">Keys</div>
+<div class="label" id="lblPresets" style="margin:12px 12px 6px">Keys</div>
 <!-- The tools of the heading line: the 1x/2x switch and, at the end of the
      line, the "More key actions" menu (the "..." the desktop app keeps by its
      keys, #1587) holding Transfer (copy these keys to other speakers, #1591).
@@ -7027,6 +7037,16 @@ function rbMerge(first, rest) {
 // stationBtns appends the one item that holds every button of a .station row
 // and returns it. The buttons go into it, never straight into the row: the
 // row wraps them as one group, so they always stay together on one line.
+/* setPlayIcon turns a list row's Play button into the transport's play
+   glyph instead of the word (#1587): the word in every language made the
+   buttons of a row differ in width and pushed long names onto more lines.
+   The caller's aria-label ("Play: <name>") stays what is announced; the title
+   shows the word on hover. */
+function setPlayIcon(b) {
+  b.className += ' play-ic';
+  b.title = T.play;
+  b.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+}
 function stationBtns(row) {
   var g = document.createElement('span'); g.className = 'sbtns';
   row.appendChild(g);
@@ -7052,7 +7072,7 @@ function renderResults() {
     var bPlay = document.createElement('button');
     bPlay.className = 'btn'; bPlay.type = 'button';
     bPlay.setAttribute('aria-label', T.play + ': ' + (st.name || ''));
-    bPlay.textContent = T.play;
+    setPlayIcon(bPlay);
     bPlay.addEventListener('click', function(){ playStation(idx, bPlay); });
     btns.appendChild(bPlay);
     var bSave = document.createElement('button');
@@ -7239,7 +7259,7 @@ async function searchLibrary(q, field) {
     var bPlay = document.createElement('button');
     bPlay.className = 'btn'; bPlay.type = 'button';
     bPlay.setAttribute('aria-label', T.play + ': ' + (it.title || ''));
-    bPlay.textContent = T.play;
+    setPlayIcon(bPlay);
     bPlay.addEventListener('click', function(){ playLibTrack(idx, bPlay); });
     stationBtns(row).appendChild(bPlay);
     box.appendChild(row);
@@ -7864,7 +7884,7 @@ function renderPandora() {
     var bPlay = document.createElement('button');
     bPlay.className = 'btn'; bPlay.type = 'button';
     bPlay.setAttribute('aria-label', T.play + ': ' + (st.name || ''));
-    bPlay.textContent = T.play;
+    setPlayIcon(bPlay);
     bPlay.addEventListener('click', function () { playPandora(idx, bPlay); });
     btns.appendChild(bPlay);
     btns.appendChild(pandoraStar(st, row));
@@ -9479,7 +9499,7 @@ function renderDeezerLink(q, link) {
   row.appendChild(nm);
   var btns = stationBtns(row);
   var b = document.createElement('button');
-  b.className = 'btn'; b.type = 'button'; b.textContent = T.play;
+  b.className = 'btn'; b.type = 'button'; setPlayIcon(b);
   b.setAttribute('aria-label', T.play + ': Deezer ' + kind);
   b.addEventListener('click', async function(){
     b.disabled = true;
@@ -10798,7 +10818,7 @@ function recentRow(e, idx, acct, spSlot) {
     var sb = document.createElement('button');
     sb.className = 'btn'; sb.type = 'button';
     sb.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-    sb.textContent = T.play;
+    setPlayIcon(sb);
     sb.addEventListener('click', function(){
       press(sb);
       playSlot(spSlot, null, e.cardName || '');
@@ -10811,7 +10831,7 @@ function recentRow(e, idx, acct, spSlot) {
     var pb = document.createElement('button');
     pb.className = 'btn'; pb.type = 'button';
     pb.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-    pb.textContent = T.play;
+    setPlayIcon(pb);
     pb.addEventListener('click', function(){
       startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, pb);
       setTimeout(loadRecent, 4000);
@@ -10821,7 +10841,7 @@ function recentRow(e, idx, acct, spSlot) {
     var b = document.createElement('button');
     b.className = 'btn'; b.type = 'button';
     b.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-    b.textContent = T.play;
+    setPlayIcon(b);
     b.addEventListener('click', function(){ playRecent(idx, b); });
     btns.appendChild(b);
   }
@@ -11320,7 +11340,7 @@ function renderBrowseList() {
     var b = document.createElement('button');
     b.className = 'btn'; b.type = 'button';
     b.setAttribute('aria-label', T.play + ': ' + (it.title || ''));
-    b.textContent = T.play;
+    setPlayIcon(b);
     /* In a folder of several tracks, Play starts the folder at this track, so
        next and previous keep going through it (#2250), like From here in the
        desktop Library. A lone track still plays on its own. */
