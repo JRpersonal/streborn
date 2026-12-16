@@ -69,9 +69,10 @@ for (const ui2 of [false, true]) {
       const items = panel(page).locator('.spotify-blocked-item');
       await expect(items).toHaveCount(2);
       // The nameless account holds none of the Living Room's keys and only its
-      // saved login was set aside, so it is "another account" with an older
-      // sign-in, not a blocked one (#2318, Wohnzimmer 2026-12-09).
-      await expect(items.nth(0).locator('.spotify-blocked-name')).toHaveText(en('spotify.blocked.otherAccount'));
+      // saved login was set aside, so it is just that account, named by the
+      // start of its id (2026-12-16), with an older sign-in, not a blocked one
+      // (#2318, Wohnzimmer 2026-12-09).
+      await expect(items.nth(0).locator('.spotify-blocked-name')).toHaveText(en('spotify.accountIdPrefix', { id: `${NONAME.slice(0, 6)}\u2026` }));
       await expect(items.nth(0).locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.loginOld'));
       await expect(items.nth(1).locator('.spotify-blocked-name')).toHaveText('Ben');
       await expect(items.nth(1).locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.refused'));

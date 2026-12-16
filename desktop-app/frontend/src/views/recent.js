@@ -23,7 +23,7 @@ import { RecentPlayed, SaveSpotifyPreset, GetPresets, PlaySlot, PlayURL, Browser
 import { logoImgTag, spotifyCoverImgTag } from '../logos.js';
 import { stereoPairsOf } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
-import { spotifyAccountName } from '../spotifyaccountlabel.js';
+import { spotifyAccountLabel } from '../spotifyaccountlabel.js';
 import { recentSpotifySlots } from '../spotifynowplaying.js';
 import { splitStreamTitle } from '../titleswap.js';
 import { shell2Mounted } from '../shell2/mount.js';
@@ -381,7 +381,7 @@ function recentCardHTML(c, i, nowPlaying) {
   // about to reach a public screenshot, and this card was never touched. It
   // then appeared in a public screenshot anyway, on 2026-10-02. One identifier,
   // two places, and only one of them was looked at.
-  const accountLabel = c.account ? spotifyAccountName(c.account, state.spotifyAccountNames) : '';
+  const accountLabel = c.account ? spotifyAccountLabel(c.account, state.spotifyAccountNames) : '';
   // Every speaker that played this station, the most recent one first.
   const boxNames = [...new Set((c.members && c.members.length ? c.members.map((m) => m.boxName) : [c.boxName]).filter(Boolean))];
   const sub = `<span class="rc-src">${escapeHtml(recentSourceLabel(c.source))}</span>`

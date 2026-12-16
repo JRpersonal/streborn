@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spotifyAccountName, looksOpaque } from './spotifyaccountlabel.js';
+import { spotifyAccountName, spotifyAccountIdPrefix, spotifyAccountLabel, looksOpaque, ID_PREFIX_LEN } from './spotifyaccountlabel.js';
+import en from './i18n/bundles/en.json';
+import { tIn } from './i18n/index.js';
+
+// The English translator, whatever language the machine running the tests uses.
+const enT = (key, p) => tIn('en', key, p);
 
 // Synthetic ids, shaped like the real thing and belonging to nobody.
 //
@@ -72,6 +77,55 @@ describe('spotifyAccountName', () => {
   });
 });
 
+describe('spotifyAccountIdPrefix', () => {
+  it('is the first six characters of an opaque id and an ellipsis', () => {
+    expect(ID_PREFIX_LEN).toBe(6);
+    expect(spotifyAccountIdPrefix(OPAQUE_ID)).toBe('qm4xvp\u2026');
+    expect(spotifyAccountIdPrefix(OPAQUE_ID_LONG)).toBe('48qpzl\u2026');
+    expect(spotifyAccountIdPrefix(`  ${OPAQUE_ID}  `)).toBe('qm4xvp\u2026');
+  });
+
+  it('is nothing for a name or no account', () => {
+    for (const a of ['alex.example', 'Sam', 'bob', '', null, undefined]) {
+      expect(spotifyAccountIdPrefix(a), String(a)).toBe('');
+    }
+  });
+});
+
+describe('spotifyAccountLabel', () => {
+  const tr = (key, p) => `${key}|${JSON.stringify(p || {})}`;
+
+  it('prints the known name, never the id start, when there is one', () => {
+    expect(spotifyAccountLabel(OPAQUE_ID, { [OPAQUE_ID]: 'Alex' }, tr)).toBe('Alex');
+    expect(spotifyAccountLabel('alex.example', {}, tr)).toBe('alex.example');
+  });
+
+  it('names an account without a known name by the start of its id (2026-12-16)', () => {
+    // Spotify answers the name lookup with 429 for long stretches, so many
+    // accounts have no name and a household could not tell its accounts apart.
+    expect(spotifyAccountLabel(OPAQUE_ID, {}, tr)).toBe('spotify.accountIdPrefix|{"id":"qm4xvp\u2026"}');
+    expect(spotifyAccountLabel(OPAQUE_ID_LONG, null, tr)).toBe('spotify.accountIdPrefix|{"id":"48qpzl\u2026"}');
+  });
+
+  it('reads "Account qm4xvp…" in English', () => {
+    expect(en['spotify.accountIdPrefix']).toBe('Account {{id}}');
+    expect(spotifyAccountLabel(OPAQUE_ID, {}, enT)).toBe('Account qm4xvp\u2026');
+  });
+
+  it('never puts more than six characters of the id on screen', () => {
+    for (const names of [{}, null, undefined, { other: 'x' }]) {
+      const out = spotifyAccountLabel(OPAQUE_ID, names);
+      expect(out).not.toContain(OPAQUE_ID.slice(0, ID_PREFIX_LEN + 1));
+      expect(out).toContain(OPAQUE_ID.slice(0, ID_PREFIX_LEN));
+    }
+  });
+
+  it('prints nothing for no account', () => {
+    expect(spotifyAccountLabel('', {}, tr)).toBe('');
+    expect(spotifyAccountLabel(null, {}, tr)).toBe('');
+  });
+});
+
 // The phone remote carries its own copy of this rule, because the speaker
 // serves that page with no bundler (internal/webui/assets/index.html). It
 // printed the raw account id in its Recently-played list for a day after the
@@ -107,6 +161,32 @@ describe('phone remote copy of spotifyAccountName', () => {
     expect(phoneName(OPAQUE_ID, names)).toBe('Sam');
   });
 
+  const phonePrefix = new Function(`${extract('spotifyAccountIdPrefix')}; return spotifyAccountIdPrefix;`)();
+  const fmtSrc = extract('fmt');
+  const phoneLabel = new Function('T', `${fmtSrc}; ${extract('spotifyAccountName')}; ${extract('spotifyAccountIdPrefix')}; ${extract('spotifyAccountLabel')}; return spotifyAccountLabel;`)({ spAcctId: 'Account {id}' });
+
+  it('cuts an opaque id to the same start as the app', () => {
+    for (const a of cases) {
+      expect(phonePrefix(a), String(a)).toBe(spotifyAccountIdPrefix(a));
+    }
+  });
+
+  it('labels an account like the app does', () => {
+    for (const a of cases) {
+      expect(phoneLabel(a, names), String(a)).toBe(spotifyAccountLabel(a, names, enT));
+      expect(phoneLabel(a, {}), String(a)).toBe(spotifyAccountLabel(a, {}, enT));
+    }
+    expect(phoneLabel(OPAQUE_ID_LONG, {})).toBe('Account 48qpzl\u2026');
+  });
+
+  it('carries the label in every phone language', () => {
+    const start = page.indexOf('var I18N8 = {');
+    const end = page.indexOf('\n};', start);
+    const lines = page.slice(start, end).split('\n').slice(1);
+    expect(lines.length).toBeGreaterThan(10);
+    for (const l of lines) expect(l, l.slice(0, 6)).toMatch(/spAcctId:"[^"]*\{id\}[^"]*"/);
+  });
+
   it('finds the key a Spotify card can be replayed from, like the app', () => {
     const list = [
       { slot: 1, type: 'spotify', uri: 'spotify:playlist:abc' },
@@ -118,5 +198,29 @@ describe('phone remote copy of spotifyAccountName', () => {
     expect(phoneSlot({ source: 'spotify', cardKey: 'spotify:album:none' }, list)).toBe(0);
     expect(phoneSlot({ source: 'radio', cardKey: 'spotify:playlist:abc' }, list)).toBe(0);
     expect(phoneSlot({ source: 'spotify', cardKey: 'spotify:playlist:abc' }, null)).toBe(0);
+  });
+});
+// Every place that labels an account on screen goes through the label, so an
+// account without a known name reads "Account 316r7m…" everywhere and not
+// blank in one place and labelled in another (2026-12-16). The blocked list
+// keeps the name and the id start apart (spotifyrefused.js blockedName), so
+// its keys can follow the id start.
+describe('places that label a Spotify account', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const read = (...p) => readFileSync(join(here, ...p), 'utf8');
+
+  it('use spotifyAccountLabel in the app', () => {
+    for (const f of [['views', 'music', 'presettiles.js'], ['views', 'recent.js'], ['views', 'spotifyui2model.js']]) {
+      const src = read(...f);
+      expect(src, f.join('/')).toContain('spotifyAccountLabel(');
+      expect(src, f.join('/')).not.toContain('spotifyAccountName(');
+    }
+    expect(read('spotifyrefused.js')).toContain('spotifyAccountIdPrefix(id)');
+  });
+
+  it('use it on the phone page', () => {
+    const page = read('..', '..', '..', 'internal', 'webui', 'assets', 'index.html');
+    expect(page).toContain("spotifyAccountLabel(e.account, spotifyAccountNames)");
+    expect(page).not.toContain("spotifyAccountName(e.account, spotifyAccountNames)");
   });
 });
