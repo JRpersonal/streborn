@@ -282,3 +282,36 @@ func TestSlotWrittenWithin(t *testing.T) {
 		t.Fatal("hour-old write still reported inside a one-minute window")
 	}
 }
+
+// PresetWrittenWithin sees both kinds of preset write: a whole sweep and a
+// single slot (a native service key, which stamps only its slot). Other
+// writes and expired ones do not count.
+func TestPresetWrittenWithin(t *testing.T) {
+	resetLedger()
+	if PresetWrittenWithin(time.Minute) {
+		t.Fatal("a ledger without writes reports a preset write")
+	}
+	Note("setmarge", "")
+	NoteSlot("presetkey", 3)
+	if PresetWrittenWithin(time.Minute) {
+		t.Fatal("a re-onboarding or a key press counted as a preset write")
+	}
+	NoteN("addpreset", "INVALID_SOURCE", 6)
+	if !PresetWrittenWithin(time.Minute) {
+		t.Fatal("a fresh sweep not seen")
+	}
+	backdate("addpreset", time.Hour)
+	if PresetWrittenWithin(time.Minute) {
+		t.Fatal("an hour-old sweep still seen")
+	}
+	NoteSlot("addpreset", 4)
+	if !PresetWrittenWithin(time.Minute) {
+		t.Fatal("a fresh single-slot write not seen")
+	}
+	mu.Lock()
+	slotAt[slotKey{"addpreset", 4}] = time.Now().Add(-time.Hour)
+	mu.Unlock()
+	if PresetWrittenWithin(time.Minute) {
+		t.Fatal("an hour-old single-slot write still seen")
+	}
+}

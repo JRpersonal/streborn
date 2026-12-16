@@ -6,7 +6,9 @@ package main
 import (
 	"context"
 	"sync"
+	"time"
 
+	"github.com/JRpersonal/streborn/internal/boxwrites"
 	"github.com/JRpersonal/streborn/internal/oled"
 )
 
@@ -31,7 +33,23 @@ var (
 	// notePanelStandby tells the panel code whether the speaker is in
 	// standby, for the look at the clock in a long standby (#841).
 	notePanelStandby = oled.NotePanelStandby
+	// ownPresetWriteRecent reports whether STR wrote a preset key on the
+	// speaker a moment ago (trackOwnWriteWindow), so the source frame the
+	// firmware answers such a write with is not read as STR's source coming
+	// back.
+	ownPresetWriteRecent = func() bool { return boxwrites.PresetWrittenWithin(trackOwnWriteWindow) }
 )
+
+// trackOwnWriteWindow is how long after one of STR's own preset writes a
+// switch from INVALID_SOURCE onto STR's source is taken for the firmware's
+// answer to that write. The same 15 s the native-drop watchdog uses
+// (boxws ownPresetWriteWindow): the firmware activates a source on the first
+// write of a sweep, about 100 ms in, and the sweep runs for several seconds.
+const trackOwnWriteWindow = 15 * time.Second
+
+// trackIdleSource is the firmware's source while nothing plays, after a stop
+// or the end of a library queue.
+const trackIdleSource = "INVALID_SOURCE"
 
 // trackSourceKeeps reports whether a source switch to to can still be STR's
 // radio: its own UPnP push, or a native radio preset streamed through STR.
@@ -128,6 +146,16 @@ func trackOnSourceChanged(from, to string, wake *wakeCheck) {
 		return
 	}
 	if ours && !trackSourceKeeps(from) && k.refresh != nil {
+		if from == trackIdleSource && ownPresetWriteRecent() {
+			// STR's own preset re-sync, not a person: the firmware answers
+			// the write on an idle speaker with INVALID_SOURCE ->
+			// LOCAL_INTERNET_RADIO while nothing plays. Redrawing here put
+			// the last library song and the clock back on the panel of a
+			// speaker that had finished its album (ST20, v1.19.0, three of
+			// three runs). Something that really starts now draws its own
+			// screen (a new stream, its first title), so nothing is lost.
+			return
+		}
 		go k.refresh()
 	}
 }

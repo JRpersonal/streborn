@@ -733,6 +733,9 @@ func (s *Server) finishSingleTrack(title, why string, pos, end time.Duration) bo
 // and the app, the phone remote and the speaker's display all update at once.
 func (s *Server) endSingleTrack(title, why string, pos, end time.Duration) {
 	s.NoteUserStop()
+	// The track is over whether or not the stop lands: its song leaves the
+	// panel and no later redraw brings it back (panelLibraryEnded).
+	defer s.panelLibraryEnded("single track ended")
 	if err := s.renderer.Stop(s.queueCtx()); err != nil {
 		s.logger.Warn("single track: stopping the box at the end of the track failed",
 			"title", title, "why", why, "err", err)
