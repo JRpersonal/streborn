@@ -121,8 +121,10 @@ type panelModel struct {
 	// artist and title of the current song; raw is the whole ICY StreamTitle
 	// for radio, the fallback when the mode's part is missing.
 	artist, title, raw string
-	// ended: the radio stream this belonged to is gone. The panel stays off
-	// until a new title or a new stream.
+	// ended: the radio stream this belonged to is gone (HandleStreamEnded),
+	// or the library queue or single library file played out
+	// (panelLibraryEnded). The panel stays off until a new title or a new
+	// stream.
 	ended bool
 	// start counts the streams started (panelNewStream and its kin), so the
 	// same station started again is a change for the brief track (#2230).
@@ -704,6 +706,40 @@ func (s *Server) HandleStreamEnded() {
 	if radio {
 		s.clearTrackPanel("stream ended")
 	}
+}
+
+// panelLibraryEnded is the library's HandleStreamEnded: the last track of a
+// queue or a single library file finished and STR stopped the speaker. The
+// library model is marked ended, so no later redraw (a source frame read as
+// STR's source coming back, a setting switched, the brief track's timer) puts
+// that song back on the panel; it stays off until something new plays. A
+// field case (ST20, v1.19.0): about 20 s after an album ended, STR's own
+// preset re-sync made the speaker announce LOCAL_INTERNET_RADIO, the redraw
+// that follows found the library model still live, and the last song stood on
+// the panel with the clock until standby. A model of another kind (a radio or
+// Spotify stream started since) is not the library's to end.
+func (s *Server) panelLibraryEnded(reason string) {
+	s.panelMu.Lock()
+	library := s.panel.kind == panelLibrary && !s.panel.ended
+	if library {
+		s.panel.ended = true
+	}
+	following := s.followingGroupNoteLocked()
+	s.panelMu.Unlock()
+	if !library {
+		return
+	}
+	// The members of a group this speaker leads let the song go too.
+	s.shareGroupPanel()
+	if following {
+		return
+	}
+	if _, _, onInput := s.panelInput(); onInput {
+		// the speaker is on Bluetooth or AUX: that screen is not the
+		// library's to end
+		return
+	}
+	s.clearTrackPanel(reason)
 }
 
 // ClearTrackPanel is for the agent's gabbo hooks: a stop, standby or a source

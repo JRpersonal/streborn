@@ -100,6 +100,27 @@ func SlotWrittenWithin(slot int, d time.Duration) bool {
 	return ok && time.Since(t) < d
 }
 
+// PresetWrittenWithin reports whether STR wrote any preset key on the speaker
+// in the last d: a re-sync sweep (NoteN "addpreset") or a single slot
+// (NoteSlot "addpreset", which every AddPreset variant stamps, the native
+// service keys included, while those do not count towards the sweep's
+// lastAt). The firmware answers such a write with a source frame of its own,
+// which a hook reacting to source changes must not read as a person choosing
+// something.
+func PresetWrittenWithin(d time.Duration) bool {
+	mu.Lock()
+	defer mu.Unlock()
+	if t, ok := lastAt["addpreset"]; ok && time.Since(t) < d {
+		return true
+	}
+	for k, t := range slotAt {
+		if k.kind == "addpreset" && time.Since(t) < d {
+			return true
+		}
+	}
+	return false
+}
+
 // SlotNotedWithin reports whether NoteSlot(kind, slot) was called in the last
 // d. The double-press detector asks it whether a preset selection the speaker
 // just announced is the echo of STR's own command ("presetkey": a key STR

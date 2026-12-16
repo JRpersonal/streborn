@@ -1069,6 +1069,9 @@ func (s *Server) advanceAndPlayEnded(natural bool, gen int, why string, ended tr
 		} else {
 			s.noteQueueEnd("skipped past the end of the list")
 		}
+		// The box is stopped either way: the last song leaves the panel and
+		// no later redraw brings it back.
+		s.panelLibraryEnded("queue ended")
 		s.clearFolderPlaceAtEnd()
 		s.cancelWatcher()
 		return
