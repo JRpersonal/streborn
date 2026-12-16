@@ -112,6 +112,10 @@ type oggDrain struct {
 	// collected in gateBuf (gateBytes long) until the speaker is attached again.
 	gateBuf   [][]byte
 	gateBytes int
+	// The look-ahead after a change in the Spotify app (lookahead.go): the
+	// pages read ahead of the pacing until the queue shows a new song, a
+	// jump, or neither.
+	ahead lookAhead
 }
 
 // newOggDrain returns the drain state for one go-librespot run. flushBytes is
@@ -218,6 +222,17 @@ func (d *oggDrain) flushTo(sink io.Writer) {
 // start of the track (delivered in full, in order, through pageNow).
 func (d *oggDrain) page(ctx context.Context, page []byte) {
 	m := d.m
+	// A look-ahead (lookahead.go) yields to STR's own flows and to a speaker
+	// leaving: what it held goes out first, in order, so every gate below
+	// sees the pages in the order the engine wrote them.
+	if d.ahead.active {
+		m.mu.Lock()
+		blocked := m.lookAheadBlockedLocked(d.now())
+		m.mu.Unlock()
+		if blocked {
+			d.endLookAhead(ctx, "STR's own skip, recall or pause took over, or the speaker left")
+		}
+	}
 	// STR's own pause and resume (pausekeep.go) come first: a pause the engine
 	// did not take holds the pipe, and a resume collects the engine's first
 	// audio until the speaker is attached again. A skip made during that
@@ -265,6 +280,11 @@ func (d *oggDrain) page(ctx context.Context, page []byte) {
 			}
 		}
 		break
+	}
+	// A change in the Spotify app the queue still has in front of it
+	// (lookahead.go).
+	if d.lookAheadPage(ctx, page) {
+		return
 	}
 	d.pageNow(ctx, page)
 }
