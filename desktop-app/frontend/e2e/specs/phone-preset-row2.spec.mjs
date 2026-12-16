@@ -303,7 +303,8 @@ test.describe('an agent without the second row', () => {
     await expect.poll(() => phone.handler.calls.some((c) => c.url.endsWith('/api/agent/version'))).toBe(true);
     await expect(page.locator('#presetRowSw')).toBeHidden();
     await expect(page.locator('#presetHead')).not.toHaveClass(/two/);
-    await expect(page.locator('#lblPresets')).toHaveCSS('margin-top', '18px');
+    // 12px since the card headings grew (#1587); before that 18px.
+    await expect(page.locator('#lblPresets')).toHaveCSS('margin-top', '12px');
     expect(await tileSlots(page)).toEqual([1, 2, 3, 4, 5, 6]);
     await expect(page.locator('#presets .preset').first().locator('.num')).toHaveText('#1');
     await page.locator('#alarmList [data-alarm-edit="0"]').click();

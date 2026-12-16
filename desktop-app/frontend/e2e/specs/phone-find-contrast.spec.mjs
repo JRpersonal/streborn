@@ -51,5 +51,17 @@ for (const theme of ['dark', 'light', 'contrast']) {
       expect(c.width).toBe('1px');
       expect(ratio(c.edge, m.card), `${c.what}: edge ${c.edge} on the card ${m.card}`).toBeGreaterThanOrEqual(3);
     }
+    // #1587: the same edge on the other tabs, not only on Find. Buttons drawn
+    // in the accent (pressed, armed, join, delete) keep their own edge.
+    for (const tab of ['Play', 'More']) {
+      await page.locator(`#tab${tab}`).click();
+      const edges = await page.evaluate((id) => [...document.querySelectorAll(`#panel${id} button.btn, #panel${id} select`)]
+        .filter((el) => el.offsetParent && el.getAttribute('aria-pressed') !== 'true' && !el.matches('.active, .armed, .fav-grip, .joinbtn, .danger, .xfgo'))
+        .map((el) => ({ what: el.id || el.className, edge: getComputedStyle(el).borderTopColor })), tab);
+      expect(edges.length, `${tab} has framed controls`).toBeGreaterThan(2);
+      for (const c of edges) {
+        expect(ratio(c.edge, m.card), `${tab} ${c.what}: edge ${c.edge} on the card ${m.card}`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 }

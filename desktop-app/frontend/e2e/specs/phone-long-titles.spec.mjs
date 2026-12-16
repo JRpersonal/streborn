@@ -122,7 +122,7 @@ test.describe('Recently played', () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-recent-title-open.png` });
     // Reading the name started nothing; the button next to it still plays.
     const before = handler.calls.length;
-    await row.locator('button', { hasText: 'Play' }).click();
+    await row.getByRole('button', { name: /^Play: / }).click();
     await expect.poll(() => handler.calls.slice(before)
       .filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/play').length).toBe(1);
   });

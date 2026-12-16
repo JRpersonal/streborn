@@ -47,7 +47,9 @@ func TestPhoneRemoteFindContrast(t *testing.T) {
 	for _, want := range []string{
 		".srch input[type=search]::placeholder { color:var(--ph); opacity:1; }",
 		"border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:15px; }",
-		`#panelBrowse a.btn:not(.active), #panelBrowse select, #panelBrowse .slotpick button { border-color:var(--ctl-edge); }`,
+		// #1587: the edge holds on every tab, not only on Find.
+		`button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip):not(.joinbtn):not(.danger):not(.xfgo),`,
+		`a.btn:not(.active), select, .xfercard .xfsel, .slotpick button { border-color:var(--ctl-edge); }`,
 		`<select id="libField" style="min-width:0;min-height:44px;padding:6px 8px;font-size:15px;border-radius:8px;border:1px solid var(--ctl-edge);`,
 		`<select id="browseSort" style="min-height:44px;padding:6px 8px;font-size:15px;border-radius:8px;border:1px solid var(--ctl-edge);`,
 	} {
