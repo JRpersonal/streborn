@@ -75,7 +75,7 @@ for (const ui2 of [false, true]) {
 
       // One line under each name says where the service stands.
       const name = LR.friendlyName;
-      await expect(page.locator('#msSpotifyState')).toHaveText(en('musicServices.speakerState', { name, state: en('ui2.spotify.acct.inAs', { account: ACCOUNT }) }));
+      await expect(page.locator('#msSpotifyState')).toHaveText(en('musicServices.speakerState', { name, state: en('musicServices.spotify.withPlan', { state: en('ui2.spotify.acct.inAs', { account: ACCOUNT }), plan: en('musicServices.spotify.planPremium') }) }));
       await expect(page.locator('#deezerState')).toHaveText(en('musicServices.speakerState', { name, state: en('musicServices.connectedAs', { account: ACCOUNT }) }));
       await expect(page.locator('#usServicesState')).toHaveText(en('musicServices.us.state', {
         name, pandora: en('musicServices.us.ready', { account: ACCOUNT }), iheart: en('musicServices.us.unlinked'),
@@ -126,7 +126,8 @@ for (const ui2 of [false, true]) {
       const { page } = app;
       await openView(page, ui2);
       await expect(page.locator('#msSpotifyState')).toHaveText(en('musicServices.speakerState', {
-        name: LR.friendlyName, state: en('ui2.spotify.acct.inAs', { account: ACCOUNT }),
+        name: LR.friendlyName,
+        state: en('musicServices.spotify.withPlan', { state: en('ui2.spotify.acct.inAs', { account: ACCOUNT }), plan: en('musicServices.spotify.planPremium') }),
       }));
       const play = page.locator('#spotifyPlayFold');
       const presets = page.locator('#spotifyPresetsFold');
