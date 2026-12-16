@@ -5,6 +5,10 @@
 // look of "More controls" (#2293). It keeps its name, its tooltip, its state
 // and its call; only where it sits and how loud it looks changed.
 //
+// Discussion #2209: on and standby looked too much alike. On is a solid disc
+// in the action colour with a halo now, standby a flat glyph; the classic
+// layout's power button follows the same rule with the brand fill.
+//
 //   E2E_PORT=4194 npx playwright test specs/desktop-ui2-player-power.spec.mjs --project=desktop
 //   E2E_SHOTS=<dir> also saves the player bar at 1240 and 1000 px, light and dark.
 
@@ -16,6 +20,33 @@ import { ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
 const SHOTS = process.env.E2E_SHOTS || '';
+
+// lookOf reads what the button paints, with the theme's action pair resolved
+// to the same rgb() form getComputedStyle answers in.
+const lookOf = (loc) => loc.evaluate((el) => {
+  const cs = getComputedStyle(el);
+  const probe = document.createElement('span');
+  el.parentElement.appendChild(probe);
+  probe.style.color = 'var(--u-action)';
+  const action = getComputedStyle(probe).color;
+  probe.style.color = 'var(--u-on-action)';
+  const onAction = getComputedStyle(probe).color;
+  probe.remove();
+  return { bg: cs.backgroundColor, color: cs.color, border: cs.borderTopColor, shadow: cs.boxShadow, action, onAction };
+});
+
+// contrast is the WCAG ratio of two opaque rgb() colours.
+function contrast(a, b) {
+  const lum = (c) => {
+    const [r, g, bl] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map((v) => {
+      const x = Number(v) / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
 
 const overlaps = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5
   && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
@@ -60,15 +91,23 @@ for (const width of [1240, 1000]) {
         for (const [n, b] of Object.entries({ stop, pause, more, val, up })) {
           expect(overlaps(p, b), `power lies on ${n}: ${msg}`).toBe(false);
         }
-        // Lit while the speaker is on: the accent and a tinted disc, not a ring.
+        // Lit while the speaker is on: a solid disc in the action colour with
+        // the glyph in its on-action colour and a halo, not a tint (#2209).
         await expect(power).toHaveClass(/\bon\b/);
-        const look = await power.evaluate((el) => {
-          const cs = getComputedStyle(el);
-          return { bg: cs.backgroundColor, border: cs.borderTopColor };
-        });
-        expect(look.bg, 'on shows no disc').not.toBe('rgba(0, 0, 0, 0)');
-        expect(look.border, 'on draws a ring').toBe('rgba(0, 0, 0, 0)');
+        await page.mouse.move(0, 0);
+        const on = await lookOf(power);
+        expect(on.bg, 'on is not the solid action fill').toBe(on.action);
+        expect(on.color, 'the lit glyph is not the on-action colour').toBe(on.onAction);
+        expect(on.border, 'on draws a ring').toBe('rgba(0, 0, 0, 0)');
+        expect(on.shadow, 'on has no halo').not.toBe('none');
+        expect(contrast(on.color, on.bg), `glyph on the fill: ${JSON.stringify(on)}`).toBeGreaterThanOrEqual(4.5);
         if (SHOTS) await page.locator('#ui2Player').screenshot({ path: `${SHOTS}/ui2-player-power-${width}-${theme}.png` });
+        // Standby is flat: no fill, no halo, the muted glyph.
+        await power.evaluate((el) => { el.classList.remove('on'); el.setAttribute('aria-pressed', 'false'); });
+        const off = await lookOf(power);
+        expect(off.bg, 'standby is filled').toBe('rgba(0, 0, 0, 0)');
+        expect(off.shadow, 'standby has a halo').toBe('none');
+        expect(off.color).not.toBe(on.color);
       });
     });
   }
@@ -142,7 +181,7 @@ test('a press still switches the speaker, the same call as before', async ({ app
 test.describe('in the contrast theme', () => {
   test.use({ theme: 'contrast' });
 
-  test('the button has a visible edge, lit by the accent while the speaker is on', async ({ app }) => {
+  test('the button has a visible edge, a solid fill while the speaker is on', async ({ app }) => {
     const { page } = app;
     await settle(page, 9_000);
     const power = page.locator('#ui2Player .ui2-player-power > #powerBtn');
@@ -150,6 +189,10 @@ test.describe('in the contrast theme', () => {
     await expect(power).toHaveClass(/\bon\b/);
     const border = await power.evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(border).not.toBe('rgba(0, 0, 0, 0)');
+    await page.mouse.move(0, 0);
+    const on = await lookOf(power);
+    expect(on.bg).toBe(on.action);
+    expect(contrast(on.color, on.bg), JSON.stringify(on)).toBeGreaterThanOrEqual(4.5);
     if (SHOTS) await page.locator('#ui2Player').screenshot({ path: `${SHOTS}/ui2-player-power-contrast.png` });
   });
 });
@@ -174,3 +217,39 @@ test.describe('at a larger text size', () => {
     if (SHOTS) await page.locator('#ui2Player').screenshot({ path: `${SHOTS}/ui2-player-power-scale2.png` });
   });
 });
+
+// The classic layout's power button: the same rule, with the brand fill and
+// the glyph in the page colour.
+for (const theme of ['light', 'dark', 'contrast']) {
+  test.describe(`classic layout, ${theme}`, () => {
+    test.use({ ui2: false, theme });
+
+    test('on is a solid brand fill with a readable glyph, standby is not', async ({ app }) => {
+      const { page } = app;
+      await settle(page, 9_000);
+      const power = page.locator('#powerBtn');
+      await expect(power).toBeVisible();
+      await expect(power).toHaveClass(/\bon\b/);
+      await expect(power).toHaveAttribute('aria-pressed', 'true');
+      await page.mouse.move(0, 0);
+      const read = () => power.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const probe = document.createElement('span');
+        el.parentElement.appendChild(probe);
+        probe.style.color = 'var(--brand)';
+        const brand = getComputedStyle(probe).color;
+        probe.remove();
+        return { bg: cs.backgroundColor, color: cs.color, shadow: cs.boxShadow, brand };
+      });
+      const on = await read();
+      expect(on.bg, JSON.stringify(on)).toBe(on.brand);
+      expect(on.shadow).not.toBe('none');
+      expect(contrast(on.color, on.bg), JSON.stringify(on)).toBeGreaterThanOrEqual(4.5);
+      if (SHOTS) await power.locator('xpath=..').screenshot({ path: `${SHOTS}/classic-power-${theme}-on.png` });
+      await power.evaluate((el) => { el.classList.remove('on'); el.setAttribute('aria-pressed', 'false'); });
+      const off = await read();
+      expect(off.bg).not.toBe(on.bg);
+      expect(off.shadow).toBe('none');
+    });
+  });
+}

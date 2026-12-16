@@ -22,6 +22,8 @@
 //         on the last page under the control line, or on a page of its own.
 
 const u = (px) => px / 6;
+// The marker in front of the name a key plays when pressed twice.
+const MARKER = '2×';
 
 export const PAGE = { w: 210, h: 297 };
 // Everything stays inside this area, centred on the A4 page. It also fits a
@@ -202,7 +204,7 @@ function largestWhole(text, maxW, sizes, maxLines, roomAt, measure) {
 // size: what is left after the marker and, for a playlist, the list symbol
 // (the way addTwice lays the line out).
 function twiceRoom(twice, w, size, measure) {
-  let at = measure('2×', { size, weight: 700 }) + u(4);
+  let at = measure(MARKER, { size, weight: 700 }) + u(4);
   if (twice.kind === 'playlist') at += size + u(4);
   return Math.max(0, w - at);
 }
@@ -358,12 +360,29 @@ function addNumber(piece, n, x, cy, size, pal, measure) {
   return w;
 }
 
+// markerText is the "2×" in front of a pressed-twice name, set as a small
+// pill: the paper colour on an ink-filled capsule, so the marker stands out
+// from the name beside it (#2560: plain, it was easy to overlook). The pill
+// is paint only: it starts where the marker started, is no taller than the
+// line and takes at most PILL_GAP of the gap before the name, so no position
+// or fit in the layout changes. The marker inside is set a step smaller
+// (PILL_TEXT) to leave the capsule an edge. mw is the marker's width at size,
+// gap the room between it and the name.
+const PILL_TEXT = 0.8;
+const PILL_GAP = 0.3;
+function markerText(x, cy, size, mw, gap, pal) {
+  const w = mw + gap * PILL_GAP;
+  return {
+    text: MARKER, x: x + w / 2, y: cy, size: size * PILL_TEXT, weight: 700, color: pal.paper, align: 'center', maxW: mw * PILL_TEXT,
+    pill: { x, w, h: size, fill: pal.ink },
+  };
+}
+
 // addTwice is the line for the key pressed twice: the marker, the list symbol
 // for a playlist, the name on one line.
 function addTwice(piece, twice, x, cy, w, size, pal, measure) {
-  const marker = '2×';
-  const mw = measure(marker, { size, weight: 700 });
-  piece.texts.push({ text: marker, x, y: cy, size, weight: 700, color: pal.ink, align: 'left', maxW: mw });
+  const mw = measure(MARKER, { size, weight: 700 });
+  piece.texts.push(markerText(x, cy, size, mw, u(4), pal));
   let at = x + mw + u(4);
   if (twice.kind === 'playlist') {
     piece.icons.push({ x: at, y: cy - size / 2, size, color: pal.ink });
@@ -698,7 +717,6 @@ const R_COL_GAP = 2;
 // columns are used only where they allow names this much larger.
 export const REMOTE_GRIDS = [{ cols: 1, rows: 6 }, { cols: 2, rows: 3 }];
 export const REMOTE_TWO_COLUMNS_GAIN = 1.1;
-const MARKER = '2×';
 
 // Scripts written without spaces may break between any two characters;
 // everything else breaks only between words.
@@ -869,7 +887,7 @@ function remoteSticker(sp, idx, label, measure) {
     }
     if (pl.twice) {
       const ty = y + pl.twiceH / 2;
-      p.texts.push({ text: MARKER, x: tx, y: ty, size: pl.s2, weight: 700, color: pal.mute, align: 'left', maxW: pl.twice.markerW });
+      p.texts.push(markerText(tx, ty, pl.s2, pl.twice.markerW, pl.twice.at - pl.twice.markerW, pal));
       p.texts.push({ text: pl.twice.text, x: tx + pl.twice.at, y: ty, size: pl.twice.size, weight: 600, color: pal.ink, align: 'left', maxW: pl.twice.w2 });
     }
   });

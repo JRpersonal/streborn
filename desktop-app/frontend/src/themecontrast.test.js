@@ -178,6 +178,29 @@ describe('caution button (.btn-warning) label contrast', () => {
   });
 });
 
+// #2209: the power toggle's on state was an accent outline only and easy to
+// miss. On it is a solid brand fill with the glyph in the page colour; the
+// glyph must read on the fill and on the hover fill in every theme, and the
+// fill must stand apart from the page (3:1, a control's edge).
+describe('power toggle on state (.btn-power.on)', () => {
+  for (const [name, t] of Object.entries(THEMES)) {
+    it(`${name}: glyph on the fill and on the hover fill, fill against the page`, () => {
+      expect(ratio(t['c-bg'], t.brand)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(t['c-bg'], t['brand-hover'])).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(t.brand, t['c-surface'])).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it('the rules fill it from the tokens, hovered too and in high contrast', () => {
+    const on = css.match(/\n\.btn-power\.on \{([^}]*)\}/);
+    expect(on).not.toBeNull();
+    expect(on[1]).toMatch(/background: var\(--brand\);/);
+    expect(on[1]).toMatch(/color: var\(--c-bg\);/);
+    expect(on[1]).toMatch(/box-shadow:/);
+    expect(css).toMatch(/\.btn-power\.on:hover,\nhtml\.a11y-contrast \.btn-power\.on:hover \{ background: var\(--brand-hover\);[^}]*color: var\(--c-bg\); \}/);
+  });
+});
+
 // The track time, the per-speaker names in a group, the open-network badge,
 // the offline mark and two edges read custom properties nobody defined
 // (--c-text-dim, --accent, --err, --border), so every theme drew the fallback:

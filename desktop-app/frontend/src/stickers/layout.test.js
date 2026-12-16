@@ -1224,3 +1224,66 @@ describe('the remote sticker', () => {
     expect(Math.abs(onPaperX(CONTROL_LENGTH) - 100)).toBeLessThan(0.05);
   });
 });
+
+// #2560: the "2×" in front of a pressed-twice name was plain text a size
+// below the name and easy to overlook. It is a small pill now: the paper
+// colour on an ink capsule. The pill is paint only, so the line keeps its
+// height and the name keeps its place.
+describe('the pressed-twice marker', () => {
+  const MODELS = ['SoundTouch 10', 'SoundTouch 20', 'SoundTouch 30', 'SoundTouch Portable'];
+  const sheets = () => {
+    const out = [];
+    for (const large of [false, true]) {
+      for (const housing of ['white', 'dark']) {
+        const sp = MODELS.map((m, i) => speaker(`Room ${i + 1}`, m, housing));
+        out.push({ large, housing, pages: layoutStickers(sp, { measure, texts: { ...texts, remote: 'Remote' }, large }).pages });
+      }
+    }
+    return out;
+  };
+
+  it('is a pill in the paper colour on ink, inside its line and clear of the name', () => {
+    let seen = 0;
+    for (const { large, housing, pages } of sheets()) {
+      for (const p of pages.flatMap((pg) => pg.pieces)) {
+        for (const m of p.texts.filter((x) => x.text === '2×')) {
+          const at = `${p.part} ${large ? 'large' : 'normal'} ${housing}`;
+          seen++;
+          expect(m.color, at).toBe(p.pal.paper);
+          expect(m.pill, at).toBeTruthy();
+          expect(m.pill.fill, at).toBe(p.pal.ink);
+          expect(m.weight, at).toBe(700);
+          // Paper on ink reads: the palettes keep them apart.
+          expect(m.pill.fill).not.toBe(m.color);
+          // The marker is centred in its pill and fits inside it.
+          expect(m.x, at).toBeCloseTo(m.pill.x + m.pill.w / 2, 9);
+          expect(m.maxW, at).toBeLessThan(m.pill.w);
+          expect(m.size, at).toBeLessThan(m.pill.h);
+          // The name on the same line starts past the pill's right edge.
+          const name = p.texts.find((x) => x !== m && Math.abs(x.y - m.y) < 1e-9 && x.x > m.pill.x);
+          expect(name, at).toBeTruthy();
+          const icon = p.icons.find((ic) => Math.abs(ic.y + ic.size / 2 - m.y) < 1e-9 && ic.x > m.pill.x);
+          const next = icon ? icon.x : name.x;
+          expect(next - (m.pill.x + m.pill.w), at).toBeGreaterThan(0.1);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
+  it('leaves the name where the full-size marker put it', () => {
+    // On the speaker stickers the name follows the marker's full-size width
+    // and the 4 px gap, exactly as before the pill: nothing reflows.
+    for (const { pages } of sheets()) {
+      for (const p of pages.flatMap((pg) => pg.pieces).filter((x) => x.part !== 'remote')) {
+        for (const m of p.texts.filter((x) => x.text === '2×')) {
+          const name = p.texts.find((x) => x !== m && Math.abs(x.y - m.y) < 1e-9 && x.x > m.pill.x);
+          const hasIcon = p.icons.some((ic) => Math.abs(ic.y + ic.size / 2 - m.y) < 1e-9);
+          const size = m.pill.h;
+          const want = m.pill.x + measure('2×', { size, weight: 700 }) + 4 / 6 + (hasIcon ? size + 4 / 6 : 0);
+          expect(name.x).toBeCloseTo(want, 9);
+        }
+      }
+    }
+  });
+});
