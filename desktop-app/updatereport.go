@@ -389,18 +389,42 @@ func reachedThisSession(r failureReport) bool {
 }
 
 // reachedMarkers are log lines that can only be written AFTER the app was
-// inside the speaker. Each is a whole message from desktop-app/install_str.go
-// and none of them is a prefix of a line that reports a failure.
+// inside the speaker, or after the speaker answered it. Each is a whole
+// message, or the fixed start of one, and none of them is a prefix of a line
+// that reports a failure.
 //
 // "SSH-staged install ran" is deliberately on the list even though its full
 // line continues "but the agent did not come up in time": the staging did
 // reach the box, and an agent that then failed to start is precisely the case
 // this function exists to re-advise.
+//
+// The update path's lines are on it too. Without them an agent update that
+// read the speaker's version, delivered the whole binary and then lost the
+// speaker to its restart was reported as a firewall problem, on a PC that had
+// just updated three other speakers (a Portable on v1.18.0, 2026-12-16).
 var reachedMarkers = []string{
 	"install_str: ssh ok",
 	"install_str: SSH-staged install ran",
 	"repair_ssh: staged install files",
 	"repair_ssh: install ran",
+	// otaorchestrate.go, written only after the speaker answered the
+	// version read the push is held against.
+	"before the push the speaker reports version ",
+	// uploadrate.go; the failure line reads "upload failed via".
+	"upload ok via ",
+	// ota.go: the whole binary reached the speaker and its restart cut the
+	// reply.
+	"HTTP reply lost after the full binary uploaded",
+	"full binary delivered, HTTP reply lost to the reboot",
+	// ota.go: the speaker accepted the upload with a 200.
+	"outcome: upload accepted",
+}
+
+// isUpdatePhase reports whether the report is for an agent update (the
+// single-speaker "update", "update-all" and "update-all-engine"), not for an
+// install, whose phases all start with "install".
+func isUpdatePhase(phase string) bool {
+	return strings.HasPrefix(phase, "update")
 }
 
 // applyReachedThisSession swaps the network-blame advice for the agent-did-not-
@@ -422,9 +446,18 @@ func applyReachedThisSession(advice []string, r failureReport) []string {
 	// hours without power needs a restart STR knows of and a speaker that is
 	// still not back (restartKnownAndNotBack). "install_str: ssh ok" proves the
 	// app got in, not that the speaker ever restarted afterwards.
+	//
+	// An update is not an install: agentNotUpAdvice speaks of the install
+	// that rebooted the speaker and its stick advice is install advice. An
+	// update that delivered the new agent and then lost the speaker to the
+	// restart that applies it gets the restart paragraph, which names the
+	// cause (the restart, not the network) and the hours without power.
 	lead := agentNotUpNoRestartAdvice
 	if restartKnownAndNotBack(r) {
 		lead = agentNotUpAdvice
+		if isUpdatePhase(r.Phase) {
+			lead = restartedNotBackAdvice
+		}
 	}
 	if hasAdvice(advice, repairBoxRestartedAdvice) {
 		lead = repairBoxRestartedAdvice
@@ -432,6 +465,9 @@ func applyReachedThisSession(advice []string, r failureReport) []string {
 	out := []string{lead}
 	for _, p := range advice {
 		if strings.HasPrefix(p, lead) || strings.HasPrefix(p, agentNotUpAdvice) || strings.HasPrefix(p, agentNotUpNoRestartAdvice) {
+			continue
+		}
+		if strings.HasPrefix(p, restartedNotBackAdvice) {
 			continue
 		}
 		if strings.HasPrefix(p, firewallAdvice) || strings.HasPrefix(p, notReachableAdvice) || strings.HasPrefix(p, isolationAdvice) {
@@ -488,6 +524,7 @@ var restartFailedMarkers = []string{
 // restart logged before one of them is over, the speaker came back from it.
 var backMarkers = []string{
 	"install_str: ssh ok",
+	"before the push the speaker reports version ",
 	"repair_ssh: staged install files",
 	"SSH opened stick-free via :17000",
 	"install: OK",
@@ -672,6 +709,11 @@ func applyBoxInSetupDiagnosis(advice []string, r failureReport) []string {
 // Install, past the three-minute grace, found it still dark. A speaker in a
 // different subnet keeps that diagnosis, it is a real cause on its own, and so
 // does a speaker in its own setup.
+//
+// Only for a speaker the app did NOT reach this run. One it reached (an
+// install, or an update that read its version and delivered the binary) is
+// applyReachedThisSession's, which leads with this same paragraph for an
+// update whose restart the speaker did not come back from.
 func applyRestartedNotBack(advice []string, r failureReport) []string {
 	if !strings.Contains(r.Phase, "not-reachable") || reachedThisSession(r) || !restartKnownAndNotBack(r) {
 		return advice

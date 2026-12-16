@@ -581,10 +581,12 @@ const (
 	// restartedNotBackAdvice closes a not-reachable message when ST Reborn
 	// restarted the speaker itself and it never came back (the install
 	// preflight with a known unlock restart, applyRestartedNotBack in the
-	// failure report). The speaker answered this PC before that restart, so
-	// the Wi-Fi and the firewall are not the cause; the hours without power are
-	// the advice restartingAfterUnlockAdvice gives for the same hang.
-	restartedNotBackAdvice = "ST Reborn restarted your speaker and it has not come back on the network since. Your Wi-Fi and your firewall let ST Reborn through to the speaker before that restart, so neither is the cause. Some speakers hang in the start after a restart, and a short power cut does not free them. Unplug it and leave it without power for several hours, then plug it back in and leave it alone for five minutes. Do not press Install before it plays again."
+	// failure report, and applyReachedThisSession for an agent update the
+	// speaker did not come back from). The speaker answered this PC before
+	// that restart, so the Wi-Fi and the firewall are not the cause; the hours
+	// without power are the advice restartingAfterUnlockAdvice gives for the
+	// same hang.
+	restartedNotBackAdvice = "ST Reborn restarted your speaker and it has not come back on the network since. Your Wi-Fi and your firewall let ST Reborn through to the speaker before that restart, so neither is the cause. Some speakers hang in the start after a restart, and a short power cut does not free them. Unplug it and leave it without power for several hours, then plug it back in and leave it alone for five minutes. Do not press Install or Update before it plays again."
 
 	// speakerNotSetUpAdvice closes the message for a speaker that refused the
 	// stand-in account itself (speaker-not-set-up): reset and never set up
