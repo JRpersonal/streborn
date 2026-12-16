@@ -180,15 +180,15 @@ for (const ui2 of [false, true]) {
       const item = panel(page).locator('.spotify-blocked-item');
       await expect(item).toHaveCount(1);
       await expect(item.locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.refused'));
-      await expect(item.locator('.spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlay'));
+      await expect(item.locator('.spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlayKey', { key: 1 }));
       await expect(panel(page).locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));
       if (ui2) {
         const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
         await expect(lr).toBeVisible();
-        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlay'));
+        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlayKey', { key: 1 }));
         await page.locator('#sp2AcctRefresh').click();
         await expect(page.locator('#sp2AcctRefresh')).toHaveText(en('ui2.spotify.acct.refresh'));
-        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlay'));
+        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlayKey', { key: 1 }));
         await expect(panel(page)).toBeVisible();
       }
     });

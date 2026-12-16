@@ -13,6 +13,7 @@ import { state } from '../state.js';
 import { setUpdateRunning, updateRunningNoticeHTML } from '../updaterunning.js';
 import { $, confirmWarn, formatRemaining, getBoxLabel, showError, showToast } from '../utils.js';
 import { loadBoxSettings, noNetworkHere } from '../views/settings.js';
+import { syncUpdateAllButton } from './allbutton.js';
 import { deps } from './deps.js';
 import {
   showDarkAfterUpdate,
@@ -73,10 +74,13 @@ export async function doBoxUpdate(targetBox) {
     return;
   }
   ustate.boxUpdateBusy = true;
+  // "Update all" on the same card greys out for the whole run (#1587).
+  syncUpdateAllButton();
   try {
     return await runSingleBoxUpdate(targetBox);
   } finally {
     ustate.boxUpdateBusy = false;
+    syncUpdateAllButton();
   }
 }
 
@@ -213,6 +217,8 @@ async function runSingleBoxUpdate(targetBox) {
       if (b.textContent !== busy) b.textContent = busy;
       if (!b.disabled) b.disabled = true;
     });
+    // And "Update all" beside them, on a card drawn after the run began.
+    syncUpdateAllButton();
     statusLines().forEach(el => {
       // Over the progress line, the notice that the speaker restarts and is
       // not to be used meanwhile (#1764). The settings card draws it too when

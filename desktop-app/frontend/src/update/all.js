@@ -30,6 +30,7 @@ import {
   splitUpdateTargets,
 } from '../utils.js';
 import { loadBoxSettings, noNetworkHere } from '../views/settings.js';
+import { syncUpdateAllButton } from './allbutton.js';
 import { deps } from './deps.js';
 import {
   showSt300PowerCycleNotice,
@@ -92,10 +93,14 @@ export async function updateAllBoxes(onStart, opts) {
     return false;
   }
   ustate.updateAllBusy = true;
+  // Greyed out from the press on, through the pre-flight reads and the
+  // confirmation, and given back when the run is over, cancelled or not.
+  syncUpdateAllButton();
   try {
     return await runUpdateAllBoxes(onStart, opts || {});
   } finally {
     ustate.updateAllBusy = false;
+    syncUpdateAllButton();
   }
 }
 

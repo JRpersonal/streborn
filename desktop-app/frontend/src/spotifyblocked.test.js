@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   accountKeys, blockedAccountIds, blockedAccountsFromReply, blockedHelpHTML, blockedListHTML, blockedName, blockedOthers, blockedPanelHTML, blockedReason,
-  blockedReasonsFromReply, blockedReasonText, refusalFromReply,
+  blockedReasonsFromReply, blockedReasonText, keysPlayText, refusalFromReply,
 } from './spotifyrefused.js';
 import { accountRow, syncOptionLabel, syncSources, syncWarning } from './views/spotifyui2model.js';
 import { blockInfoFromReply, keyBlock } from './spotifykeyblock.js';
@@ -296,7 +296,7 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
     const html = blockedListHTML(blockedAccountsFromReply(field, {}, keys), t);
     expect(html).toContain('spotify.blocked.namelessKey|{&quot;key&quot;:1}');
     expect(html).toContain('spotify.blocked.refused');
-    expect(html).toContain('<span class="spotify-blocked-plays">spotify.blocked.keysPlay</span>');
+    expect(html).toContain('<span class="spotify-blocked-plays">spotify.blocked.keysPlayKey|{&quot;key&quot;:1}</span>');
   });
 
   // The two bundles of issue 31: before Key 1, the refused account itself
@@ -313,7 +313,7 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
       expect(html).toContain('spotify.refusedWhy');
       expect(html).toContain('spotify-refused-support');
     }
-    expect(panel(after)).toContain('spotify.blocked.keysPlay');
+    expect(panel(after)).toContain('spotify.blocked.keysPlayKey');
   });
 
   it('does not name such an account under "also saved here" as well', () => {
@@ -355,8 +355,80 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
   });
 });
 
+// Discussion #1077, after #2555: an account whose keys play anyway read like
+// one whose keys stay silent. The "plays anyway" line was small and grey under
+// the warning badge, and the help under the list still ended in "so they stay
+// silent with this account". The line now comes first, in green, naming the
+// keys, and the help leaves that sentence out while no listed account has a
+// key that stays silent.
+describe('a refused account whose keys play anyway says so first (#1077)', () => {
+  const plays = { name: 'Grace', kind: 'refused', free: false, premium: true, current: false, keys: [1, 4], keysPlay: true };
+  const silent = { name: 'Finn', kind: 'refused', free: false, current: false, keys: [2] };
+
+  it('leads with the line naming the keys, before the name and the badge', () => {
+    const html = blockedListHTML([plays], t);
+    const line = html.indexOf('<span class="spotify-blocked-plays">spotify.blocked.keysPlayKeys|{&quot;keys&quot;:&quot;1, 4&quot;}</span>');
+    expect(line).toBeGreaterThan(-1);
+    expect(line).toBeLessThan(html.indexOf('spotify-blocked-name'));
+    expect(line).toBeLessThan(html.indexOf('spotify-blocked-badge'));
+  });
+
+  it('names one key, or none when the speaker\'s keys are not at hand', () => {
+    expect(keysPlayText({ ...plays, keys: [3] }, t)).toBe('spotify.blocked.keysPlayKey|{"key":3}');
+    expect(keysPlayText({ ...plays, keys: [1, 4] }, t)).toBe('spotify.blocked.keysPlayKeys|{"keys":"1, 4"}');
+    const { keys, ...nokeys } = plays;
+    expect(keys).toEqual([1, 4]);
+    expect(keysPlayText(nokeys, t)).toBe('spotify.blocked.keysPlay');
+  });
+
+  it('draws no such line for an account whose keys stay silent', () => {
+    const html = blockedListHTML([silent], t);
+    expect(html).not.toContain('spotify-blocked-plays');
+    expect(html).toContain('Finn</span> <span class="spotify-blocked-badge">spotify.blocked.refused<');
+  });
+
+  it('leaves out "they stay silent" when every listed account\'s keys play, keeps the why and the support step', () => {
+    const html = blockedHelpHTML([plays], t);
+    expect(html).not.toContain('spotify.refusedTry');
+    expect(html).not.toContain('spotify-refused-try');
+    expect(html).toContain('spotify.refusedWhy');
+    expect(html).toContain('data-str-refusal="copy"');
+    expect(html).toContain('spotify.blocked.premiumLapsed');
+    // The whole panel says the same.
+    const panel = blockedPanelHTML(null, [plays], t);
+    expect(panel).not.toContain('spotify.refusedTry');
+    expect(panel).toContain('spotify.blocked.keysPlayKeys');
+  });
+
+  it('keeps "they stay silent" while one listed account has a key that stays silent', () => {
+    expect(blockedHelpHTML([silent], t)).toContain('<p class="spotify-refused-try">spotify.refusedTry</p>');
+    expect(blockedHelpHTML([plays, silent], t)).toContain('spotify.refusedTry');
+    // Without the speaker's keys at hand nobody can say the keys play.
+    const { keys, ...unknown } = silent;
+    expect(keys).toEqual([2]);
+    expect(blockedHelpHTML([unknown], t)).toContain('spotify.refusedTry');
+  });
+
+  it('leaves the free account\'s words alone', () => {
+    const free = { name: 'Eve', kind: 'refused', free: true, current: false, keys: [5] };
+    const html = blockedHelpHTML([plays, free], t);
+    expect(html).toContain('spotify.refusedFreeTry');
+    expect(html).not.toContain('spotify.refusedTry<');
+  });
+
+  it('draws the line in the themes\' "fine" green, not muted grey', () => {
+    const css = (rel) => readFileSync(join(here, rel), 'utf8').replace(/\r\n/g, '\n');
+    const classic = css('style.css').match(/\n\.spotify-blocked-plays \{[^}]*\}/)[0];
+    expect(classic).toContain('var(--signal-green)');
+    expect(classic).not.toContain('--c-muted');
+    const ui2 = css('shell2/shell2.css').match(/#view-spotify \.spotify-blocked-plays \{[^}]*\}/)[0];
+    expect(ui2).toContain('var(--u-ok)');
+    expect(ui2).not.toContain('--u-muted');
+  });
+});
+
 describe('the words, in every language', () => {
-  const keys = ['title', 'titleAlso', 'refused', 'free', 'login', 'loginStep', 'nameless', 'namelessKey', 'namelessKeys', 'namelessNoKey', 'keysPlay'].map((k) => `spotify.blocked.${k}`);
+  const keys = ['title', 'titleAlso', 'refused', 'free', 'login', 'loginStep', 'nameless', 'namelessKey', 'namelessKeys', 'namelessNoKey', 'keysPlay', 'keysPlayKey', 'keysPlayKeys'].map((k) => `spotify.blocked.${k}`);
 
   it('has every key in all 14 bundles, Spotify and (STR) kept, no dash', () => {
     for (const l of LANGS) {
@@ -370,6 +442,16 @@ describe('the words, in every language', () => {
       for (const k of ['refused', 'free', 'loginStep']) expect(b[`spotify.blocked.${k}`], `${l} ${k}`).toContain('(STR)');
       expect(b['spotify.blocked.free'], l).toContain('Premium');
     }
+  });
+
+  it('names the keys in every language', () => {
+    for (const l of LANGS) {
+      const b = bundle(l);
+      expect(b['spotify.blocked.keysPlayKey'], l).toContain('{{key}}');
+      expect(b['spotify.blocked.keysPlayKeys'], l).toContain('{{keys}}');
+    }
+    expect(bundle('en')['spotify.blocked.keysPlayKey']).toBe('Key {{key}} plays anyway, with another Spotify account this speaker holds.');
+    expect(bundle('de')['spotify.blocked.keysPlayKeys']).toBe('Tasten {{keys}} spielen trotzdem, mit einem anderen Spotify-Konto dieses Lautsprechers.');
   });
 
   it('says it in English and German as agreed', () => {

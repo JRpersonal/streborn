@@ -210,6 +210,36 @@ describe('the heading lines', () => {
     expect(spotifyStateLine(null, BOX, t)).toBe('Kitchen did not answer.');
   });
 
+  // Discussion #1077: the Spotify page said Premium or Free for a login, the
+  // Music services heading did not, so a Free account looked like any other.
+  it('name the plan of a login, Premium or Free, the way the accounts list does', () => {
+    expect(spotifyStateLine({ state: 'in', account: '', plan: 'premium' }, BOX, t)).toBe('Kitchen: Logged in · Premium');
+    expect(spotifyStateLine({ state: 'in', account: 'user@example.com', plan: 'free' }, BOX, t)).toBe('Kitchen: Logged in as user@example.com · Free');
+    expect(spotifyStateLine({ state: 'saved', account: '', plan: 'premium' }, BOX, t)).toBe('Kitchen: Login saved · Premium');
+    expect(spotifyStateLine({ state: 'saved', account: 'user@example.com', plan: 'free' }, BOX, t)).toBe('Kitchen: Login of user@example.com saved · Free');
+    // Unknown plan: nothing added.
+    expect(spotifyStateLine({ state: 'in', account: '', plan: '' }, BOX, t)).toBe('Kitchen: Logged in');
+    // No login, no plan, whatever the row carries.
+    expect(spotifyStateLine({ state: 'none', plan: 'premium' }, BOX, t)).toBe('Kitchen: Not logged in');
+    expect(spotifyStateLine({ state: 'offline', plan: 'free' }, BOX, t)).toBe('Kitchen: Offline');
+  });
+
+  it('take the plan from the speaker\'s answer', () => {
+    const row = accountRow(BOX, { account: 'a1b2c3d4e5f6a7b8c9d0e1f2a3', canRecall: true, product: 'premium', accountNames: {} }, {});
+    expect(row.plan).toBe('premium');
+    expect(spotifyStateLine(row, BOX, t)).toMatch(/ · Premium$/);
+  });
+
+  it('say the plan in German too', () => {
+    setLocale('de');
+    try {
+      expect(spotifyStateLine({ state: 'in', account: '', plan: 'premium' }, BOX, t)).toBe('Kitchen: Angemeldet · Premium');
+      expect(spotifyStateLine({ state: 'in', account: '', plan: 'free' }, BOX, t)).toBe('Kitchen: Angemeldet · Free');
+    } finally {
+      setLocale('en');
+    }
+  });
+
   it('say where Deezer stands', () => {
     expect(deezerStateLine(deezerView({ state: 'connected', account: 'user@example.com' }), BOX, t)).toBe('Kitchen: Connected as user@example.com');
     expect(deezerStateLine(deezerView({ state: 'not-connected' }), BOX, t)).toBe('Kitchen: Not connected');

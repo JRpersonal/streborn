@@ -137,10 +137,12 @@ export function refusalHelp(ref, t) {
 
 // refusalBodyHTML is the why, the what-to-do and, for a refusal only Spotify
 // can lift, the request to write to Spotify support with its two buttons.
-function refusalBodyHTML(ref, t) {
+// opts.tryText false leaves the what-to-do out (blockedHelpHTML: its "keys
+// stay silent" would contradict a list whose keys all play).
+function refusalBodyHTML(ref, t, opts = {}) {
   const help = refusalHelp(ref, t);
   return `<p class="spotify-refused-why">${escapeHtml(help.why)}</p>`
-    + `<p class="spotify-refused-try">${escapeHtml(help.tryText)}</p>`
+    + (opts.tryText === false ? '' : `<p class="spotify-refused-try">${escapeHtml(help.tryText)}</p>`)
     + refusalSupportHTML(ref, t);
 }
 
@@ -347,27 +349,52 @@ function blockedBadge(b, t) {
   return blockedReasonText(why, t);
 }
 
+// keysPlayText is the line of an account whose keys play anyway (keysPlay),
+// naming the keys when the speaker's keys are at hand: "Key 1 plays anyway,
+// with another Spotify account this speaker holds."
+export function keysPlayText(b, t) {
+  const keys = b && Array.isArray(b.keys) ? b.keys : [];
+  if (keys.length === 1) return t('spotify.blocked.keysPlayKey', { key: keys[0] });
+  if (keys.length > 1) return t('spotify.blocked.keysPlayKeys', { keys: keys.join(', ') });
+  return t('spotify.blocked.keysPlay');
+}
+
 // blockedListHTML is one line per blocked account: its name and a badge
-// saying what Spotify does to it, and for an account whose keys play anyway
-// with another account (keysPlay) a line saying so. '' for an empty list.
+// saying what Spotify does to it. An account whose keys play anyway with
+// another account (keysPlay) leads with a line saying so, in the theme's
+// "fine" green (discussion #1077: the small grey line under the warning badge
+// read as if the keys stayed silent while they played). '' for an empty list.
 export function blockedListHTML(list, t) {
   if (!list || !list.length) return '';
   return '<ul class="spotify-blocked-list">' + list.map((b) => `<li class="spotify-blocked-item" data-kind="${b.kind}${b.free ? '-free' : ''}">`
+    + (b.keysPlay ? `<span class="spotify-blocked-plays">${escapeHtml(keysPlayText(b, t))}</span>` : '')
     + `<span class="spotify-blocked-name">${escapeHtml(blockedName(b, t))}</span> `
     + `<span class="spotify-blocked-badge">${escapeHtml(blockedBadge(b, t))}</span>`
-    + (b.keysPlay ? `<span class="spotify-blocked-plays">${escapeHtml(t('spotify.blocked.keysPlay'))}</span>` : '')
     + '</li>').join('') + '</ul>';
 }
 
+// keysMayStaySilent reports whether a listed account is refused for its own
+// sake (not a free one) and may have a key here that stays silent: its keys
+// do not play anyway (keysPlay), and it is not known to have no key here.
+function keysMayStaySilent(b) {
+  if (!b || b.kind !== 'refused' || b.free || b.keysPlay) return false;
+  return !(Array.isArray(b.keys) && !b.keys.length);
+}
+
 // blockedHelpHTML is what the accounts in list need said once each: the login
-// step, the why, what works now and the support step for a refused account,
+// step, the why, what works now (only while a key may stay silent) and the
+// support step for a refused account,
 // the Premium words for a free one. covered is a refusal notice already on
 // show (refusalFromReply), whose own why and support step are not repeated.
 export function blockedHelpHTML(list, t, covered = null) {
   if (!list || !list.length) return '';
   let html = '';
   if (list.some((b) => b.kind === 'login')) html += `<p class="spotify-blocked-step">${escapeHtml(t('spotify.blocked.loginStep'))}</p>`;
-  if (list.some((b) => b.kind === 'refused' && !b.free) && !(covered && !covered.free)) html += refusalBodyHTML({ free: false }, t);
+  // The what-to-do ends in "so they stay silent with this account": left out
+  // when no listed account has a key that stays silent (#2516, #1077).
+  if (list.some((b) => b.kind === 'refused' && !b.free) && !(covered && !covered.free)) {
+    html += refusalBodyHTML({ free: false }, t, { tryText: list.some(keysMayStaySilent) });
+  }
   if (list.some((b) => b.kind === 'refused' && b.free) && !(covered && covered.free)) html += refusalBodyHTML({ free: true }, t);
   // Said for the listed accounts even when the notice above covers the why.
   if (list.some((b) => b.kind === 'refused' && !b.free && b.premium)) html += `<p class="spotify-blocked-step">${escapeHtml(t('spotify.blocked.premiumLapsed'))}</p>`;
