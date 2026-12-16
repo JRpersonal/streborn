@@ -46,6 +46,10 @@ describe('worldMapURL', () => {
     expect(worldMapURL('zh-Hans')).toBe('https://st-reborn.de/zh-cn/?share&src=app#community');
     expect(worldMapURL('pt-BR')).toBe('https://st-reborn.de/pt-br/?share&src=app#community');
     expect(worldMapURL('it')).toBe('https://st-reborn.de/it/?share&src=app#community');
+    expect(worldMapURL('nb')).toBe('https://st-reborn.de/no/?share&src=app#community');
+    expect(worldMapURL('sv')).toBe('https://st-reborn.de/sv/?share&src=app#community');
+    expect(worldMapURL('da')).toBe('https://st-reborn.de/da/?share&src=app#community');
+    expect(worldMapURL('fi')).toBe('https://st-reborn.de/fi/?share&src=app#community');
   });
 
   it('follows the app language when called without one, as main.js did', () => {

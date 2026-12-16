@@ -32,7 +32,7 @@ describe('queueEndLabelKey (#1890)', () => {
 
   it('has the words in every language bundle', () => {
     const dir = new URL('./i18n/bundles/', import.meta.url);
-    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR']) {
+    for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi']) {
       const b = JSON.parse(readFileSync(new URL(lang + '.json', dir), 'utf8'));
       expect(b['status.musicServerGone'], lang).toBeTruthy();
     }

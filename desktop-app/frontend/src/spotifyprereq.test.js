@@ -16,7 +16,7 @@ import { srcOf } from './test/source.js';
 const view = srcOf('renderSpotifyAlpha');
 const bundle = (l) =>
   JSON.parse(readFileSync(new URL(`./i18n/bundles/${l}.json`, import.meta.url), 'utf8'));
-const LANGS = ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'uk', 'lt', 'lv', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'ar'];
+const LANGS = ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'uk', 'lt', 'lv', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi', 'ar'];
 const KEYS = ['spotify.presetsNeedTitle', 'spotify.presetsNeedPremium', 'spotify.presetsNeedStr'];
 
 describe('the Spotify presets card states its conditions', () => {

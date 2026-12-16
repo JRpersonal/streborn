@@ -68,6 +68,12 @@ describe('wishTitle', () => {
     expect(wishTitle(w, 'pt-BR')).toBe(w.title);
   });
 
+  it('maps the app nb (Norwegian Bokmål) to the site no', () => {
+    expect(wishTitle({ ...w, titles: { ...w.titles, no: 'Klokke på skjermen under strømming' } }, 'nb')).toBe('Klokke på skjermen under strømming');
+    expect(wishTitle({ ...w, titles: { ...w.titles, sv: 'Klocka på displayen vid streaming' } }, 'sv')).toBe('Klocka på displayen vid streaming');
+    expect(wishTitle(w, 'nb')).toBe(w.title);
+  });
+
   it('falls back to English when a language is missing or the list is old', () => {
     expect(wishTitle(w, 'fr')).toBe(w.title);
     expect(wishTitle({ title: 'X' }, 'de')).toBe('X');

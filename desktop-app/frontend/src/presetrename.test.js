@@ -66,7 +66,7 @@ describe('a preset key can be renamed', () => {
 // Every string the rename can show exists in all bundles, is translated, and
 // keeps its placeholders.
 describe('rename i18n', () => {
-  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
   const read = (loc) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${loc}.json`), 'utf8'));
   const en = read('en');
   const keys = ['preset.renameTitle', 'preset.renameHeading', 'preset.renameBody', 'preset.renamedKey'];

@@ -298,7 +298,7 @@ describe('the classic layout is untouched', () => {
     const dir = new URL('../i18n/bundles/', import.meta.url);
     const bundles = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json'))
       .map((f) => [f.replace(/\.json$/, ''), JSON.parse(readFileSync(new URL(f, dir), 'utf8'))]));
-    expect(Object.keys(bundles)).toHaveLength(16);
+    expect(Object.keys(bundles)).toHaveLength(20);
     for (const [lang, b] of Object.entries(bundles)) {
       expect(b['spotify.presetsTwice'], lang).toContain('{{twice}}');
     }

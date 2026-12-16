@@ -113,8 +113,8 @@ func TestEverySkipOfAnUnheardTrackAsksForTheServerFirst(t *testing.T) {
 // The phone page says it too, in every language it carries, and reads the
 // queue for a speaker left with no source as well as for one on UPnP.
 func TestPhonePageNamesTheGoneMusicServer(t *testing.T) {
-	if n := strings.Count(indexHTML, ",serverGone:\""); n != 14 {
-		t.Errorf("serverGone is in %d language tables, want 14", n)
+	if n := strings.Count(indexHTML, ",serverGone:\""); n != 18 {
+		t.Errorf("serverGone is in %d language tables, want 18", n)
 	}
 	for _, w := range []string{`serverGone:"Music server not responding"`, `serverGone:"Musikserver antwortet nicht"`} {
 		if !strings.Contains(indexHTML, w) {

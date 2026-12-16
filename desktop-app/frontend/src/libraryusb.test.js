@@ -68,7 +68,7 @@ describe('localizeUSBServers', () => {
 });
 
 describe('the USB stick name with its label', () => {
-  const bundles = ['de', 'fr', 'es', 'it', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+  const bundles = ['de', 'fr', 'es', 'it', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 
   it('is in every bundle, with both placeholders, next to the plain name', () => {
     expect(en['library.usbServerNameLabel']).toBe('USB stick {{label}} ({{name}})');
@@ -112,7 +112,7 @@ describe('libraryUSBNote', () => {
 describe('the USB stick strings', () => {
   const keys = ['library.usbServerName', 'library.usbUnsupportedModel', 'library.usbInstallStick',
     'library.usbNotFAT32', 'library.usbBigClusters', 'library.usbUnreadable'];
-  const bundles = ['de', 'fr', 'es', 'it', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+  const bundles = ['de', 'fr', 'es', 'it', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 
   it('are in every bundle, translated, with the speaker placeholder', () => {
     for (const k of keys) {
@@ -174,7 +174,7 @@ describe('hi-res files on the USB stick', () => {
 
   it('has its strings in every bundle, translated, German informal and without dashes', () => {
     const keys = { 'library.usbHiRes': '', 'library.usbHiResSkipped': '{{n}}', 'library.usbCannotDecode': '{{title}}', 'play.errHiRes': '' };
-    const bundles = ['de', 'fr', 'es', 'it', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+    const bundles = ['de', 'fr', 'es', 'it', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
     for (const [k, ph] of Object.entries(keys)) {
       expect(en[k], k).toBeTruthy();
       expect(en[k]).not.toMatch(/[–—]/);

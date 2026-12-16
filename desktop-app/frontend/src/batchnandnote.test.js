@@ -13,7 +13,7 @@ import { srcOf } from './test/source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const bundleDir = join(here, 'i18n', 'bundles');
-const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const KEY = 'updateAll.noteTightNand';
 
 // The pre-scan loop of the batch update, from the notes array to the prompt

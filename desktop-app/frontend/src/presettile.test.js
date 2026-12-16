@@ -170,7 +170,7 @@ describe('isLostStrKey', () => {
 // Every string the lost-key tile and banner can show exists in all bundles and
 // is not left in English in a non-English one.
 describe('lost-key i18n', () => {
-  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
   const read = (loc) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${loc}.json`), 'utf8'));
   const en = read('en');
   const keys = Object.keys(en).filter((k) => k.startsWith('preset.lost'));

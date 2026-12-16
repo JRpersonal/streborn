@@ -8,7 +8,7 @@ import { srcOf } from './test/source.js';
 
 const bundle = (l) =>
   JSON.parse(readFileSync(new URL(`./i18n/bundles/${l}.json`, import.meta.url), 'utf8'));
-const LANGS = ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'uk', 'lt', 'lv', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'ar'];
+const LANGS = ['en', 'de', 'nl', 'fr', 'es', 'pl', 'tr', 'uk', 'lt', 'lv', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi', 'ar'];
 
 // A t() that renders the English bundle, so the expectations read like the UI.
 const en = bundle('en');

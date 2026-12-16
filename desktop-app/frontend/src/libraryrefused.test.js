@@ -53,7 +53,7 @@ describe('libraryRefusedNote', () => {
 });
 
 describe('the refusal string', () => {
-  const bundles = ['de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+  const bundles = ['de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
   const k = 'library.serverRefusesPC';
 
   it('is present and translated in every bundle, placeholder intact', () => {

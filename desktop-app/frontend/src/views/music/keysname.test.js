@@ -94,7 +94,7 @@ describe('the zone round redraws keys whose name changed', () => {
     expect(src).not.toContain('ui2.radio.keysOn');
     const dir = new URL('../../i18n/bundles/', import.meta.url);
     const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
-    expect(files.length).toBe(16);
+    expect(files.length).toBe(20);
     for (const f of files) {
       const bundle = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
       expect(bundle['ui2.radio.keysTitle'], f).toBeTruthy();

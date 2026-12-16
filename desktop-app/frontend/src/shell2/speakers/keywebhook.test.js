@@ -117,7 +117,7 @@ describe('withKeyWebhook: read, change one key, write back', () => {
 });
 
 describe('Webhook tab i18n', () => {
-  const bundles = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'tr', 'uk', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'ar', 'lt', 'lv'];
+  const bundles = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'tr', 'uk', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi', 'ar', 'lt', 'lv'];
   const read = (loc) => JSON.parse(readFileSync(new URL(`../../i18n/bundles/${loc}.json`, import.meta.url), 'utf8'));
   const en = read('en');
   const keys = Object.keys(en).filter((k) => /^ui2\.speakers\.keyEditor\.(wh|srcWebhook)|^ui2\.speakers\.speaker\.keyMapToEditor/.test(k));

@@ -15,7 +15,7 @@ import { placeTip } from './keyblocktip.js';
 import { setLocale, t } from './i18n/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const bundle = (l) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${l}.json`), 'utf8'));
 const KEYS = ['badge', 'refused', 'refusedStep', 'free', 'login', 'reassign'].map((k) => `preset.spotifyBlocked.${k}`);
 

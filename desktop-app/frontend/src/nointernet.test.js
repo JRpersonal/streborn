@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const main = allSource();
 const state = main;
 const bundleDir = join(here, 'i18n', 'bundles');
-const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const keys = ['speaker.noInternetChip', 'speaker.noInternetTitle', 'speaker.noInternetHint', 'speaker.noInternetBanner'];
 
 const live = { host: '192.0.2.1', kind: 'str', internet: 'unreachable', internetReason: 'dns' };

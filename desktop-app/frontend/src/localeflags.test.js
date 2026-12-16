@@ -60,6 +60,15 @@ describe('the language picker', () => {
     expect(flagSvg('BR')).toContain('<svg');
   });
 
+  // sv upper-cases to SV, which is El Salvador; da and nb are no country at
+  // all. Each Nordic language draws its own country's cross.
+  it.each([['sv', 'SE'], ['da', 'DK'], ['nb', 'NO'], ['fi', 'FI']])('draws the %s flag from %s', (code, cc) => {
+    expect(ccFor(code)).toBe(cc);
+    const svg = localeFlagSvg(code, ccFor(code));
+    expect(svg).toBe(flagSvg(cc));
+    expect(svg).toContain('<svg');
+  });
+
   it('still uses the real flag where a language has one country', () => {
     expect(localeFlagSvg('de', ccFor('de'))).toBe(flagSvg('DE'));
     expect(localeFlagSvg('en', ccFor('en'))).toBe(flagSvg('GB'));

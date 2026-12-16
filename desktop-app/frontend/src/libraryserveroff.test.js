@@ -11,7 +11,7 @@ import { libraryServerOffName, libraryServerOffNotice } from './libraryserveroff
 import { srcOf, srcBetween } from './test/source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const bundle = (l) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${l}.json`), 'utf8'));
 
 const raw = JSON.stringify({

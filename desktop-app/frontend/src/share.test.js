@@ -76,7 +76,7 @@ describe('share registry', () => {
   });
 
   it('shares the start page in the UI language, without any parameter', () => {
-    const byLocale = { en: 'https://st-reborn.de/', de: 'https://st-reborn.de/de/', 'zh-Hant': 'https://st-reborn.de/zh-tw/', 'zh-Hans': 'https://st-reborn.de/zh-cn/', 'pt-BR': 'https://st-reborn.de/pt-br/', it: 'https://st-reborn.de/it/' };
+    const byLocale = { en: 'https://st-reborn.de/', de: 'https://st-reborn.de/de/', 'zh-Hant': 'https://st-reborn.de/zh-tw/', 'zh-Hans': 'https://st-reborn.de/zh-cn/', 'pt-BR': 'https://st-reborn.de/pt-br/', it: 'https://st-reborn.de/it/', sv: 'https://st-reborn.de/sv/', da: 'https://st-reborn.de/da/', nb: 'https://st-reborn.de/no/', fi: 'https://st-reborn.de/fi/' };
     for (const [loc, url] of Object.entries(byLocale)) {
       const copy = flat(resolve(registry.targets, loc)).find((x) => x.kind === 'copy');
       expect(copy.shareUrl).toBe(url);

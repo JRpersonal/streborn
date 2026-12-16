@@ -311,7 +311,7 @@ test('every language carries the transfer strings, translated and without dashes
   await bootDone(page);
   const dicts = await page.evaluate(() => window.I18N5);
   const langs = Object.keys(dicts);
-  expect(langs.length).toBe(14);
+  expect(langs.length).toBe(18);
   expect(langs.sort()).toEqual(Object.keys(await page.evaluate(() => window.I18N)).sort());
   const keys = Object.keys(dicts.en);
   for (const lang of langs) {

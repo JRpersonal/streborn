@@ -282,7 +282,7 @@ test('every language carries the row strings, translated and without dashes', as
   const KEYS = ['rowSw', 'rowOnce', 'rowTwice', 'keyTwice', 'row2Empty', 'row2Find', 'rowNew', 'rowPlays'];
   const dicts = await page.evaluate(() => window.I18N2);
   const langs = Object.keys(dicts);
-  expect(langs.length).toBe(14);
+  expect(langs.length).toBe(18);
   for (const lang of langs) {
     for (const k of KEYS) {
       const v = dicts[lang][k];

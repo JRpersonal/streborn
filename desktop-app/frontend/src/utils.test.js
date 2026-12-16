@@ -262,7 +262,7 @@ describe('bassLabelKeys', () => {
     expect(src).toContain('t(bassKeys.help)');
     expect(src).not.toContain("t('settingsView.bassHeading')");
   });
-  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
   const read = (loc) => JSON.parse(
     readFileSync(new URL(`./i18n/bundles/${loc}.json`, import.meta.url), 'utf8'));
   it('has every label in every bundle, translated', () => {
@@ -291,7 +291,7 @@ describe('bassLabelKeys', () => {
 // on 2026-08-23, because a reason line that renders as a raw key or as English
 // on a German speaker's screen is worse than no reason line at all.
 describe('settingsView.bassUnavailable', () => {
-  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+  const bundles = ['en', 'de', 'fr', 'es', 'nl', 'pl', 'tr', 'uk', 'lt', 'lv', 'ar', 'ja', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
   const read = (loc) => JSON.parse(
     readFileSync(new URL(`./i18n/bundles/${loc}.json`, import.meta.url), 'utf8'));
   it('is present in every bundle', () => {

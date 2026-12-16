@@ -26,7 +26,7 @@ import { KEY_SAVE_NOTICE_TEXT, blockInfoFromReply, keySaveNotice } from './spoti
 const here = dirname(fileURLToPath(import.meta.url));
 const main = allSource();
 const bundleDir = join(here, 'i18n', 'bundles');
-const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR'];
+const langs = ['ar', 'de', 'en', 'es', 'fr', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const KEY = 'preset.spotifyKeyNeedsLogin';
 const PREMIUM = 'preset.spotifyKeyNeedsPremium';
 const PLAN = 'preset.spotifyKeyPlanUnknown';

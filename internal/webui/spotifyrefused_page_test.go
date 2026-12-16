@@ -149,11 +149,15 @@ var spSupportText = map[string]string{
 	"uk": "Зняти це обмеження може лише Spotify. Повідомте службу підтримки Spotify: що більше людей повідомить, то більша ймовірність, що Spotify щось зробить.",
 	"zh": "只有 Spotify 能解除这个限制。请告诉 Spotify 客服，反馈的人越多，他们就越可能采取行动。",
 	"pt": "Só o Spotify pode resolver isso. Avise o suporte do Spotify: quanto mais pessoas relatarem, maior a chance de eles agirem.",
+	"sv": "Bara Spotify kan ändra på det här. Säg till Spotifys support, och ju fler som rapporterar det, desto troligare är det att de gör något.",
+	"da": "Kun Spotify kan ophæve dette. Sig det til Spotify-support, og jo flere der melder det, jo større er chancen for, at de gør noget.",
+	"nb": "Bare Spotify kan oppheve dette. Si fra til Spotify-kundestøtten, og jo flere som melder det, jo større sjanse er det for at de gjør noe.",
+	"fi": "Vain Spotify voi poistaa tämän esteen. Kerro siitä Spotifyn asiakastuelle: mitä useampi ilmoittaa, sitä todennäköisemmin Spotify toimii.",
 }
 
 // spPeriodWords catches a year or month count in any of the languages, so the
 // rule text cannot drift back to a fixed period.
-const spPeriodWords = `(?i)year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц`
+const spPeriodWords = `(?i)year|month|Jahr|Monat|jaar|maand|année|mois|año|meses?\b|\banno\b|\bmesi\b|rok|miesi|yıl|ay\b|العام|سنة|شهر|年|月|metai|metus|mėnes|gad[aiu]|mēneš|рік|року|місяц|(?:^|\s)år\b|månad|måned|kuukau|vuosi|vuode`
 
 func TestPhoneSpotifySupportIsTranslatedEverywhere(t *testing.T) {
 	page := readIndexHTML(t)
