@@ -635,7 +635,10 @@ func (r *peerRegistry) browsePeers(ctx context.Context, logger *slog.Logger) []w
 
 	if needBrowse {
 		bctx, cancel := context.WithTimeout(ctx, browseWindow)
-		ch, err := discovery.Browse(bctx, logger)
+		// STR service types only: asking for the stock Bose ones made the
+		// firmware on every SoundTouch on the network answer each round,
+		// and the loop below drops stock speakers anyway.
+		ch, err := discovery.BrowseSTR(bctx, logger)
 		mine := ownIPv4s()
 		type found struct {
 			ip, name, deviceID, boxDeviceID string

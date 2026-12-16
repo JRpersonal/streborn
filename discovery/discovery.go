@@ -557,9 +557,52 @@ type Instance struct {
 // or surfacing on both STR and Bose service types) are deduplicated
 // by instance name. STR announcements win over stock for the same
 // speaker so a flashed speaker never shows up as "needs install".
+//
+// This is the full browse for clients that must see stock speakers too (the
+// desktop app offering to install STR). A speaker looking for its STR peers
+// uses BrowseSTR instead.
 func Browse(ctx context.Context, logger *slog.Logger) (<-chan Instance, error) {
-	out := make(chan Instance, 16)
+	return browse(ctx, logger, true)
+}
 
+// BrowseSTR searches the LAN only for STR agents: it queries the current and
+// the legacy STR service types and never the stock Bose ones, so every result
+// is KindSTR. Same channel, merge and dedupe semantics as Browse.
+//
+// The agent's background peer search runs on every STR speaker once a minute.
+// Querying the stock Bose service types there made the Bose firmware on every
+// SoundTouch on the network answer each round, STR or not, which a user with
+// five speakers on one Wi-Fi measured as needless wake-ups. A peer search has
+// no use for stock speakers (it dropped them anyway), so it does not ask for
+// them.
+func BrowseSTR(ctx context.Context, logger *slog.Logger) (<-chan Instance, error) {
+	return browse(ctx, logger, false)
+}
+
+// strServiceTypes are the service types BrowseSTR queries, current first.
+func strServiceTypes() []string {
+	return []string{ServiceType, LegacyServiceType}
+}
+
+// stockServiceTypes are the stock Bose service types Browse queries on top of
+// strServiceTypes, primary spelling first.
+func stockServiceTypes() []string {
+	return append([]string{StockServiceType}, StockServiceTypeAliases...)
+}
+
+// browseService starts one DNS-SD browse for svc on its own short-lived
+// resolver. zeroconf closes entries when ctx ends. A variable so a test can
+// record which service types a browse asks for without touching the network.
+var browseService = func(ctx context.Context, logger *slog.Logger, svc string, entries chan<- *zeroconf.ServiceEntry) error {
+	r, err := zeroconf.NewResolver(browseResolverOpts(logger)...)
+	if err != nil {
+		return fmt.Errorf("resolver: %w", err)
+	}
+	return r.Browse(ctx, svc, Domain, entries)
+}
+
+// browseResolverOpts are the resolver options every browse uses.
+func browseResolverOpts(logger *slog.Logger) []zeroconf.ClientOption {
 	// Pick the same interface set we announce on. zeroconf's default
 	// (NewResolver(nil)) lets the underlying multicast library choose
 	// one interface and on multi-NIC Windows hosts that pick is
@@ -581,36 +624,31 @@ func Browse(ctx context.Context, logger *slog.Logger) (<-chan Instance, error) {
 	// and the desktop app's home LAN is IPv4 in every realistic
 	// deployment, so pinning the resolver to v4 removes a class of
 	// silent-failure paths without losing any reachable speaker.
-	resolverOpts := func() []zeroconf.ClientOption {
-		opts := []zeroconf.ClientOption{
-			zeroconf.SelectIPTraffic(zeroconf.IPv4),
-		}
-		ifaces := pickAnnounceIfaces(logger)
-		if len(ifaces) > 0 {
-			opts = append(opts, zeroconf.SelectIfaces(ifaces))
-		}
-		return opts
+	opts := []zeroconf.ClientOption{
+		zeroconf.SelectIPTraffic(zeroconf.IPv4),
 	}
+	ifaces := pickAnnounceIfaces(logger)
+	if len(ifaces) > 0 {
+		opts = append(opts, zeroconf.SelectIfaces(ifaces))
+	}
+	return opts
+}
 
-	// One resolver per service type. zeroconf.NewResolver returns a
-	// short-lived resolver tied to a single Browse call.
-	curResolver, err := zeroconf.NewResolver(resolverOpts()...)
-	if err != nil {
-		return nil, fmt.Errorf("resolver (current): %w", err)
-	}
-	legacyResolver, err := zeroconf.NewResolver(resolverOpts()...)
-	if err != nil {
-		return nil, fmt.Errorf("resolver (legacy): %w", err)
-	}
+// browse is Browse and BrowseSTR. includeStock adds the stock Bose service
+// types; without it only the STR ones are queried.
+func browse(ctx context.Context, logger *slog.Logger, includeStock bool) (<-chan Instance, error) {
+	out := make(chan Instance, 16)
 
+	// One resolver per service type (browseService). zeroconf.NewResolver
+	// returns a short-lived resolver tied to a single Browse call.
+	strTypes := strServiceTypes()
 	curEntries := make(chan *zeroconf.ServiceEntry, 8)
 	legacyEntries := make(chan *zeroconf.ServiceEntry, 8)
-	stockEntries := make(chan *zeroconf.ServiceEntry, 16)
 
-	if err := curResolver.Browse(ctx, ServiceType, Domain, curEntries); err != nil {
+	if err := browseService(ctx, logger, strTypes[0], curEntries); err != nil {
 		return nil, fmt.Errorf("browse current: %w", err)
 	}
-	if err := legacyResolver.Browse(ctx, LegacyServiceType, Domain, legacyEntries); err != nil {
+	if err := browseService(ctx, logger, strTypes[1], legacyEntries); err != nil {
 		return nil, fmt.Errorf("browse legacy: %w", err)
 	}
 
@@ -620,38 +658,34 @@ func Browse(ctx context.Context, logger *slog.Logger) (<-chan Instance, error) {
 	// and we cannot have multiple Browse() writing into one channel
 	// without risking a double-close panic. We fan them all into
 	// stockEntries via forwarder goroutines and close stockEntries
-	// when every alias is done.
-	stockNames := append([]string{StockServiceType}, StockServiceTypeAliases...)
-	var stockWG sync.WaitGroup
-	for _, svc := range stockNames {
-		r, err := zeroconf.NewResolver(resolverOpts()...)
-		if err != nil {
-			if logger != nil {
-				logger.Warn("stock mDNS resolver create failed",
-					slog.String("service", svc), slog.Any("err", err))
+	// when every alias is done. An STR-only browse leaves stockEntries
+	// nil, which the merge loop below treats as already drained.
+	var stockEntries chan *zeroconf.ServiceEntry
+	if includeStock {
+		stockEntries = make(chan *zeroconf.ServiceEntry, 16)
+		var stockWG sync.WaitGroup
+		for _, svc := range stockServiceTypes() {
+			per := make(chan *zeroconf.ServiceEntry, 8)
+			if err := browseService(ctx, logger, svc, per); err != nil {
+				if logger != nil {
+					logger.Warn("stock mDNS browse failed, continuing",
+						slog.String("service", svc), slog.Any("err", err))
+				}
+				continue
 			}
-			continue
+			stockWG.Add(1)
+			go func() {
+				defer stockWG.Done()
+				for e := range per {
+					stockEntries <- e
+				}
+			}()
 		}
-		per := make(chan *zeroconf.ServiceEntry, 8)
-		if err := r.Browse(ctx, svc, Domain, per); err != nil {
-			if logger != nil {
-				logger.Warn("stock mDNS browse failed, continuing",
-					slog.String("service", svc), slog.Any("err", err))
-			}
-			continue
-		}
-		stockWG.Add(1)
 		go func() {
-			defer stockWG.Done()
-			for e := range per {
-				stockEntries <- e
-			}
+			stockWG.Wait()
+			close(stockEntries)
 		}()
 	}
-	go func() {
-		stockWG.Wait()
-		close(stockEntries)
-	}()
 
 	go func() {
 		defer close(out)
