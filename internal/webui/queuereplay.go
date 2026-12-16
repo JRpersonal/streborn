@@ -472,6 +472,7 @@ func queueItemsFromLibrary(items []dlna.Item) []queueItem {
 			Duration: time.Duration(it.DurationSec) * time.Second,
 			Artist:   it.Artist,
 			Album:    it.Album,
+			Size:     it.SizeBytes,
 		})
 	}
 	return out

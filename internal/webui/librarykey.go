@@ -52,13 +52,17 @@ func libraryFileMime(p presets.Preset) string {
 // length is keyRecallLength's answer, taken before the caller locked the box.
 // The caller holds boxCmdMu.
 func (s *Server) playLibraryFilePresetLocked(ctx context.Context, p presets.Preset, mime string, length recallLength, recallStart time.Time) error {
-	directURL := p.StreamURL
+	fileURL := p.StreamURL
+	// The file itself, or the agent's relay of it with a length when its
+	// server streams it without one (filerelay.go, #2563). The hardware press
+	// asked the server before it took the lock, so this is a cache read there.
+	directURL := s.speakerFileURL(ctx, fileURL, mime, 0, length.d)
 	dur := length.d
 	// The length goes to the speaker as well, the way the plain play sends it:
 	// without it the box reports total=0 and nothing can see the track end.
 	var meta upnp.TrackMeta
 	if dur > 0 {
-		meta = upnp.TrackMeta{Duration: dur, Seekable: s.announceSeekable(directURL)}
+		meta = upnp.TrackMeta{Duration: dur, Seekable: s.announceSeekable(fileURL)}
 	}
 	// A native station the speaker plays swallows a bare push (#1065), so the
 	// push, and the verify's re-push below, go through the handover helper.
@@ -76,7 +80,7 @@ func (s *Server) playLibraryFilePresetLocked(ctx context.Context, p presets.Pres
 		s.keyLabelWrites.Add(1)
 		go func(slot int) {
 			defer s.keyLabelWrites.Done()
-			s.storeKeyTrackLabel(slot, directURL, artist, album, from)
+			s.storeKeyTrackLabel(slot, fileURL, artist, album, from)
 		}(p.Slot)
 	}
 	name, art := p.Name, p.Art
@@ -364,14 +368,15 @@ func (s *Server) learnSingleTrackLength(tr singleTrack, net endNet, lastPos time
 			"title", tr.title, "posSec", int(lastPos.Seconds()))
 		return
 	}
-	s.trackLens.put(tr.boxURL, lastPos)
+	fileURL := fileRelayOrigin(tr.boxURL)
+	s.trackLens.put(fileURL, lastPos)
 	if s.presets == nil {
 		return
 	}
 	sec := int(lastPos / time.Second)
 	var fill []presets.Preset
 	for _, p := range s.presets.All() {
-		if p.StreamURL != tr.boxURL || p.DurationSec != 0 || libraryFileMime(p) == "" {
+		if p.StreamURL != fileURL || p.DurationSec != 0 || libraryFileMime(p) == "" {
 			continue
 		}
 		p.DurationSec = sec
@@ -465,8 +470,11 @@ func (s *Server) recallLibraryFileSlot(ctx context.Context, slot int, p presets.
 	if mime == "" {
 		return false
 	}
-	// The file's length is asked for here, outside the box lock, like the MIME.
+	// The file's length is asked for here, outside the box lock, like the MIME,
+	// and so is how its server serves it (filerelay.go): the push under the
+	// lock then reads the answer from the cache.
 	length := s.keyRecallLength(ctx, p, mime)
+	s.warmFileServing(ctx, p.StreamURL, mime)
 	// The press supersedes any verify still running from an earlier one, and a
 	// library queue that is still playing must not advance over this track
 	// later (the same reasons NoteLastPlay gives for the radio keys).

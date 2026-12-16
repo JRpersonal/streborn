@@ -241,18 +241,21 @@ func (s *Server) liveLibraryFilePreset(slot int, loc string) (presets.Preset, bo
 	if strings.TrimSpace(loc) != lp.boxURL {
 		return presets.Preset{}, false
 	}
-	source := s.libraryServerNameFor(lp.boxURL)
+	// The key keeps the file's own address, also when the speaker fetched it
+	// through the agent's relay (filerelay.go): a press asks its server again.
+	fileURL := fileRelayOrigin(lp.boxURL)
+	source := s.libraryServerNameFor(fileURL)
 	if source == "" {
 		source = holdLibraryFallbackSource
 	}
 	name := strings.TrimSpace(lp.title)
 	if name == "" {
-		name = libraryFileNameFromURL(lp.boxURL)
+		name = libraryFileNameFromURL(fileURL)
 	}
 	return presets.Preset{
 		Slot:      slot,
 		Name:      name,
-		StreamURL: lp.boxURL,
+		StreamURL: fileURL,
 		Type:      "radio",
 		Art:       lp.art,
 		Source:    source,

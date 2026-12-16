@@ -525,6 +525,9 @@ func (c *libraryRefCache) get(url string) (presets.TrackRef, bool) {
 // server udn handed out.
 func (s *Server) noteLibraryItems(udn string, items []dlna.Item) {
 	for _, it := range items {
+		// And the size it listed, for a server that streams the file
+		// without a length (filerelay.go, #2563).
+		s.listedSizes.put(it.StreamURL, it.SizeBytes)
 		s.libRefs.put(it.StreamURL, presets.TrackRef{
 			ServerUDN: udn, ObjectID: it.ID, ParentID: it.ParentID, Title: it.Title,
 		})

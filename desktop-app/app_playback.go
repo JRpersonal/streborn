@@ -316,6 +316,11 @@ func (a *App) PlayURL(host string, port int, streamURL, title, icon, uuid, mime,
 	if album != "" {
 		fields["album"] = album
 	}
+	// The size the media server listed for a library file, so a speaker can
+	// be handed a file its server streams without a length (#2563).
+	if size := listedSize(streamURL); mime != "" && size > 0 {
+		fields["size"] = size
+	}
 	body, _ := json.Marshal(fields)
 	resp, err := a.playPost(host, port, "/api/play", string(body))
 	if err != nil {
@@ -344,6 +349,7 @@ func (a *App) StartQueue(host string, port int, payloadJSON string) error {
 		Shuffle bool              `json:"shuffle"`
 	}
 	_ = json.Unmarshal([]byte(payloadJSON), &q)
+	payloadJSON = withListedSizes(payloadJSON)
 	resp, err := a.playPost(host, port, "/api/queue", payloadJSON)
 	if err != nil {
 		a.logger.Info("queue: start failed", "host", host, "items", len(q.Items), "err", err)

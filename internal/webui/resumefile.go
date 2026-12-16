@@ -287,7 +287,9 @@ func (s *Server) loneFileInfo() *loneFileInfo {
 		}
 	}
 	// The title is a client's text as well, so it leaves bounded like the rest.
-	return &loneFileInfo{URL: tr.boxURL, Title: cleanTrackText(tr.title), Artist: tr.artist, Album: tr.album,
+	// The media server's address of the file, also when the speaker fetches
+	// it through the agent's relay: the app marks its Library row by it.
+	return &loneFileInfo{URL: fileRelayOrigin(tr.boxURL), Title: cleanTrackText(tr.title), Artist: tr.artist, Album: tr.album,
 		Watched: s.loneFileWatched()}
 }
 

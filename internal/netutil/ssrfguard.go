@@ -166,6 +166,26 @@ func DialGuardOutbound(network, address string, c syscall.RawConn) error {
 	return nil
 }
 
+// DialGuardLAN is DialGuardOutbound restricted to the local network: only a
+// private unicast address (RFC 1918, IPv6 unique-local) of another device
+// passes. For fetches of media on the user's own LAN (a library file the
+// agent relays to the speaker), where an internet host or the speaker itself
+// is never a legitimate target.
+func DialGuardLAN(network, address string, c syscall.RawConn) error {
+	if err := DialGuardOutbound(network, address, c); err != nil {
+		return err
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		host = address
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !ip.IsPrivate() {
+		return &BlockedTargetError{IP: ip}
+	}
+	return nil
+}
+
 // OutboundClient returns an *http.Client for user-configured outbound
 // requests: DialGuardOutbound at dial time, no proxy from the environment,
 // and no redirect followed (the first answer is returned as it is), so a

@@ -186,6 +186,7 @@ const customFileEarlyDrop = time.Minute
 // failing the same way again. A library track (not in the probe cache) and a
 // URL that is not a probed file are left alone.
 func (s *Server) demoteCustomFile(url, why string, playedFor time.Duration) {
+	url = fileRelayOrigin(url)
 	if url == "" || playedFor > customFileEarlyDrop {
 		return
 	}

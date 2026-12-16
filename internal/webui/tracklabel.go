@@ -29,7 +29,7 @@ func (s *Server) knownTrackLabel(fileURL string) (artist, album, from string) {
 	if fileURL == "" {
 		return "", "", ""
 	}
-	if lp, ok := s.play.snapshot(); ok && lp.boxURL == fileURL && (lp.artist != "" || lp.album != "") {
+	if lp, ok := s.play.snapshot(); ok && fileRelayOrigin(lp.boxURL) == fileURL && (lp.artist != "" || lp.album != "") {
 		return lp.artist, lp.album, "the last play"
 	}
 	if s.recent != nil {
