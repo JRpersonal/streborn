@@ -53,9 +53,14 @@ export function noSpeakerLine(box) {
   return null;
 }
 
+// SPOTIFY_PLAN names a login's plan (row.plan) in a word, for the heading.
+const SPOTIFY_PLAN = { premium: 'musicServices.spotify.planPremium', free: 'musicServices.spotify.planFree' };
+
 // spotifyStateLine is the Spotify heading's line for the selected speaker,
 // from its row in the accounts list (spotifyui2model.js accountRow). tr is
-// the translator. Without a row the speaker did not answer.
+// the translator. Without a row the speaker did not answer. A login (logged
+// in or saved) carries its plan after a dot when the speaker named it, the
+// way the Spotify accounts list does: "Kitchen: Logged in · Premium".
 export function spotifyStateLine(row, box, tr) {
   const none = noSpeakerLine(box);
   if (none) return tr(none[0], none[1]);
@@ -69,6 +74,8 @@ export function spotifyStateLine(row, box, tr) {
     case 'offline': st = tr('ui2.spotify.acct.pillOffline'); break;
     default: return tr('ui2.feedback.acctUnknown', { name });
   }
+  const plan = (r.state === 'in' || r.state === 'saved') && SPOTIFY_PLAN[r.plan];
+  if (plan) st = tr('musicServices.spotify.withPlan', { state: st, plan: tr(plan) });
   return tr('musicServices.speakerState', { name, state: st });
 }
 
