@@ -8,7 +8,8 @@
 //     nowhere on this page, and the now-playing notice only while STR's
 //     Spotify was the source, which a failed key press usually is not.
 //   - The "Account to copy" selector names a login whose account name is not
-//     known yet as such, instead of "Login on <speaker>".
+//     known yet by the first six characters of its id ("Account abcdef…",
+//     2026-12-16), instead of "Login on <speaker>".
 //
 //   E2E_PORT=4186 npx playwright test specs/desktop-music-services-spotify.spec.mjs
 //   E2E_SHOTS=<dir> also saves the whole section in each layout, every fold
@@ -20,9 +21,10 @@ import { PRESETS, ROSTER } from '../../testkit/demo-data.mjs';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
-// A modern Spotify account id: opaque, never drawn, and no speaker has
-// learned its name.
+// A modern Spotify account id: opaque, never drawn in full, and no speaker
+// has learned its name. Only its first six characters go on screen.
 const OPAQUE = 'abcdefghijklmnopqrstuvw1';
+const idStart = (id) => `${id.slice(0, 6)}\u2026`;
 // Two older accounts of the household Spotify refuses, names never learned.
 const OLD = 'bcdefghijklmnopqrstuvwx2';
 const GONE = 'cdefghijklmnopqrstuvwxy3';
@@ -143,13 +145,13 @@ for (const ui2 of [false, true]) {
       scenario: { ...net({ blockedAccounts: [{ account: OLD, kind: 'refused' }, { account: GONE, kind: 'refused' }] }), presets: { livingRoom: KEYS } },
     });
 
-    test('6. the tab names the playing login, the panel names the refused ones by their keys', async ({ app }) => {
+    test('6. the tab names the playing login, the panel names the refused ones by their id start and keys', async ({ app }) => {
       const { page } = app;
       await openView(page, ui2);
       await expect(panel(page)).toBeVisible();
       await expect(panel(page).locator('.spotify-blocked-name')).toHaveText([
-        en('spotify.blocked.namelessKeys', { keys: '2, 4, 5' }),
-        en('spotify.blocked.namelessNoKey'),
+        en('spotify.blocked.idKeys', { id: idStart(OLD), keys: '2, 4, 5' }),
+        en('spotify.blocked.idNoKey', { id: idStart(GONE) }),
       ]);
       await expect(page.locator('#msTab-spotify .ms-tab-state')).toHaveText(en('ui2.spotify.acct.pillIn'));
       await expect(page.locator('#msTab-spotify')).not.toContainText(en('musicServices.tab.refused'));
@@ -167,13 +169,13 @@ for (const ui2 of [false, true]) {
 test.describe('Music services Spotify, UI 2.0: the account to copy', () => {
   test.use({ ui2: true, scenario: net({}) });
 
-  test('4. names a login whose account name is not known yet as such', async ({ app }) => {
+  test('4. names a login whose account name is not known yet by the start of its id', async ({ app }) => {
     const { page } = app;
     await openView(page, true);
     const pick = page.locator('#sp2Accounts #sp2SyncSource');
     // The list runs in name order: Bedroom, then Living Room.
     await expect(pick.locator('option')).toHaveText([
-      en('ui2.spotify.sync.optionNameless', { speaker: BR.friendlyName }),
+      en('ui2.spotify.sync.option', { account: en('spotify.accountIdPrefix', { id: idStart(OPAQUE) }), speaker: BR.friendlyName }),
       en('ui2.spotify.sync.option', { account: 'anna', speaker: LR.friendlyName }),
     ]);
     await expect(pick).not.toContainText('Login on');

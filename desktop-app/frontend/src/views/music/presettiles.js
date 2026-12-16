@@ -6,7 +6,7 @@ import { keyFailedNote, keyHolds, keyTileError } from '../../shell2/feedback.js'
 import { t } from '../../i18n/index.js';
 import { logoImgTag, monogramDataUri, spotifyCoverImgTag } from '../../logos.js';
 import { isNativeServicePreset, nativeServiceActive, nativeServiceBadge } from '../../nativeservice.js';
-import { spotifyAccountName } from '../../spotifyaccountlabel.js';
+import { spotifyAccountLabel } from '../../spotifyaccountlabel.js';
 import { nativeSpotifySlot, spotifySlotForContext, spotifySlotStillHolds, spotifyKeyGone } from '../../spotifynowplaying.js';
 import { state } from '../../state.js';
 import { presetMayLight } from '../../stoppedstate.js';
@@ -379,7 +379,7 @@ export function renderPresets() {
           ${logo}
           <div class="preset-text">
             <div class="name clamp-2" title="${escapeAttr(nameTitle)}">${escapeHtml(p.name || label)}</div>
-            ${p.type === 'spotify' && spotifyAccountName(p.account, state.spotifyAccountNames) ? `<div class="preset-account">${escapeHtml(spotifyAccountName(p.account, state.spotifyAccountNames))}</div>` : ''}
+            ${p.type === 'spotify' && spotifyAccountLabel(p.account, state.spotifyAccountNames) ? `<div class="preset-account">${escapeHtml(spotifyAccountLabel(p.account, state.spotifyAccountNames))}</div>` : ''}
             ${tileBadge ? `<div class="preset-source" title="${escapeAttr(tileBadge)}">${escapeHtml(t('preset.sourceBadge', { source: tileBadge }))}</div>` : ''}
             ${bitrateLine ? `<div class="preset-bitrate"${addressAttr}>${bitrateLine}</div>` : ''}
             ${stateLabel}

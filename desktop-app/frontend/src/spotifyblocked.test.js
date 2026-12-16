@@ -13,11 +13,16 @@ import {
 import { accountRow, syncOptionLabel, syncSources, syncWarning } from './views/spotifyui2model.js';
 import { blockInfoFromReply, keyBlock } from './spotifykeyblock.js';
 import { srcOf } from './test/source.js';
+import { t as appT } from './i18n/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LANGS = ['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'lt', 'lv', 'nl', 'pl', 'tr', 'uk', 'zh-Hant', 'zh-Hans', 'pt-BR', 'sv', 'da', 'nb', 'fi'];
 const bundle = (l) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${l}.json`), 'utf8'));
 const t = (key, p) => (p ? `${key}|${JSON.stringify(p)}` : key);
+// What the app labels an account by when it knows no name for it: the first
+// six characters of the id (spotifyaccountlabel.js spotifyAccountLabel), in
+// the language the tests happen to run in.
+const idLabel = (id) => appT('spotify.accountIdPrefix', { id: `${id.slice(0, 6)}\u2026` });
 
 // Opaque ids, the kind a modern Spotify account has: never printed.
 const ANNA = 'a1b2c3d4e5f6a7b8c9d0e1f2a3';
@@ -45,7 +50,7 @@ describe('blockedAccountsFromReply', () => {
     expect(got).toEqual([
       { name: 'Ben', kind: 'login', free: false, current: false },
       { name: 'Anna', kind: 'refused', free: false, current: true },
-      { name: '', kind: 'refused', free: true, current: false },
+      { name: '', short: 'c0ffee\u2026', kind: 'refused', free: true, current: false },
     ]);
     const json = JSON.stringify(got);
     for (const id of [ANNA, BEN, NONAME]) expect(json).not.toContain(id);
@@ -84,8 +89,8 @@ describe('a blocked account by its keys', () => {
 
   it('carries the keys only when the speaker\'s keys were given', () => {
     expect(blockedAccountsFromReply(np, {}, KEYS)).toEqual([
-      { name: '', kind: 'refused', free: false, current: false, keys: [8, 10, 12] },
-      { name: '', kind: 'refused', free: false, current: false, keys: [] },
+      { name: '', short: 'c0ffee\u2026', kind: 'refused', free: false, current: false, keys: [8, 10, 12] },
+      { name: '', short: 'b9c8d7\u2026', kind: 'refused', free: false, current: false, keys: [] },
     ]);
     expect(blockedAccountsFromReply(np, {})[0]).not.toHaveProperty('keys');
     expect(accountRow({ host: '192.0.2.10', port: 8888 }, { ...np, canRecall: true }, {}, '', KEYS).blocked[0].keys).toEqual([8, 10, 12]);
@@ -97,9 +102,38 @@ describe('a blocked account by its keys', () => {
     expect(blockedName({ name: '', keys: [5] }, t)).toBe('spotify.blocked.namelessKey|{"key":5}');
     expect(blockedName({ name: '', keys: [] }, t)).toBe('spotify.blocked.namelessNoKey');
     expect(blockedName({ name: '' }, t)).toBe('spotify.blocked.nameless');
+  });
+
+  // Jens, 2026-12-16: an account without a known name also carries the start
+  // of its id, so a household can tell its accounts apart; its keys follow.
+  it('names a nameless account by the start of its id, with its keys after it', () => {
+    const short = 'c0ffee\u2026';
+    expect(blockedName({ name: 'Ben', short, keys: [1] }, t)).toBe('Ben');
+    expect(blockedName({ name: '', short, keys: [8, 10, 12] }, t)).toBe('spotify.blocked.idKeys|{"id":"c0ffee\u2026","keys":"8, 10, 12"}');
+    expect(blockedName({ name: '', short, keys: [5] }, t)).toBe('spotify.blocked.idKey|{"id":"c0ffee\u2026","key":5}');
+    expect(blockedName({ name: '', short, keys: [] }, t)).toBe('spotify.blocked.idNoKey|{"id":"c0ffee\u2026"}');
+    expect(blockedName({ name: '', short }, t)).toBe('spotify.accountIdPrefix|{"id":"c0ffee\u2026"}');
+    expect(blockedName({ name: '', short, kind: 'login', keys: [] }, t)).toBe('spotify.accountIdPrefix|{"id":"c0ffee\u2026"}');
     const html = blockedListHTML(blockedAccountsFromReply(np, {}, KEYS), t);
-    expect(html).toContain('spotify.blocked.namelessKeys|{&quot;keys&quot;:&quot;8, 10, 12&quot;}</span>');
-    expect(html).toContain('spotify.blocked.namelessNoKey</span>');
+    expect(html).toContain('spotify.blocked.idKeys|{&quot;id&quot;:&quot;c0ffee\u2026&quot;,&quot;keys&quot;:&quot;8, 10, 12&quot;}</span>');
+    expect(html).toContain('spotify.blocked.idNoKey|{&quot;id&quot;:&quot;b9c8d7\u2026&quot;}</span>');
+    expect(html).not.toContain(NONAME.slice(0, 7));
+    expect(html).not.toContain(BEN.slice(0, 7));
+  });
+
+  it('says the id start in every language, with its placeholders', () => {
+    expect(bundle('en')['spotify.accountIdPrefix']).toBe('Account {{id}}');
+    expect(bundle('en')['spotify.blocked.idKeys']).toBe('Account {{id}} (keys {{keys}})');
+    expect(bundle('de')['spotify.accountIdPrefix']).toBe('Konto {{id}}');
+    expect(bundle('de')['spotify.blocked.idKeys']).toBe('Konto {{id}} (Tasten {{keys}})');
+    for (const l of LANGS) {
+      const b = bundle(l);
+      for (const k of ['spotify.accountIdPrefix', 'spotify.blocked.idKey', 'spotify.blocked.idKeys', 'spotify.blocked.idNoKey']) {
+        expect(b[k], `${l} ${k}`).toContain('{{id}}');
+      }
+      expect(b['spotify.blocked.idKey'], l).toContain('{{key}}');
+      expect(b['spotify.blocked.idKeys'], l).toContain('{{keys}}');
+    }
   });
 
   it('reads the keys of the selected speaker, and of every other speaker the accounts list read', () => {
@@ -288,13 +322,13 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
     const info = blockInfoFromReply(field);
     expect(keys.map((p) => keyBlock(p, info))).toEqual([null, null, null]);
     expect(blockedAccountsFromReply(field, {}, keys)).toEqual([
-      { name: '', kind: 'refused', free: false, premium: true, current: false, keys: [1], keysPlay: true },
+      { name: '', short: 'a6873e\u2026', kind: 'refused', free: false, premium: true, current: false, keys: [1], keysPlay: true },
     ]);
     expect(blockedAccountsFromReply(field, {})).toEqual([
-      { name: '', kind: 'refused', free: false, premium: true, current: false, keysPlay: true },
+      { name: '', short: 'a6873e\u2026', kind: 'refused', free: false, premium: true, current: false, keysPlay: true },
     ]);
     const html = blockedListHTML(blockedAccountsFromReply(field, {}, keys), t);
-    expect(html).toContain('spotify.blocked.namelessKey|{&quot;key&quot;:1}');
+    expect(html).toContain('spotify.blocked.idKey|{&quot;id&quot;:&quot;a6873e\u2026&quot;,&quot;key&quot;:1}');
     expect(html).toContain('spotify.blocked.refused');
     expect(html).toContain('<span class="spotify-blocked-plays">spotify.blocked.keysPlayKey|{&quot;key&quot;:1}</span>');
   });
@@ -325,7 +359,7 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
 
   it('says nothing about keys for an account no key here uses', () => {
     const none = blockedAccountsFromReply(field, {}, [sp(3, LOGGED)]);
-    expect(none).toEqual([{ name: '', kind: 'refused', free: false, premium: true, current: false, keys: [] }]);
+    expect(none).toEqual([{ name: '', short: 'a6873e\u2026', kind: 'refused', free: false, premium: true, current: false, keys: [] }]);
   });
 
   it('marks no keys line on an account one of whose keys still gets the badge: its own Liked Songs', () => {
@@ -333,7 +367,7 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
     const info = blockInfoFromReply(field);
     expect(keyBlock(liked[1], info)).toEqual({ kind: 'refused', premium: true });
     expect(blockedAccountsFromReply(field, {}, liked)).toEqual([
-      { name: '', kind: 'refused', free: false, premium: true, current: false, keys: [1, 4] },
+      { name: '', short: 'a6873e\u2026', kind: 'refused', free: false, premium: true, current: false, keys: [1, 4] },
     ]);
   });
 
@@ -341,11 +375,11 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
     const silent = reply([{ account: KEY1, kind: 'refused' }]);
     expect(keyBlock(keys[0], blockInfoFromReply(silent))).toEqual({ kind: 'refused' });
     expect(blockedAccountsFromReply(silent, {}, keys)).toEqual([
-      { name: '', kind: 'refused', free: false, current: false, keys: [1] },
+      { name: '', short: 'a6873e\u2026', kind: 'refused', free: false, current: false, keys: [1] },
     ]);
     const self = { ...reply([{ account: LOGGED, kind: 'refused', keysPlay: true }]), accountRefused: true };
     expect(blockedAccountsFromReply(self, {}, keys)).toEqual([
-      { name: '', kind: 'refused', free: false, current: true, keys: [3] },
+      { name: '', short: 'd00dd0\u2026', kind: 'refused', free: false, current: true, keys: [3] },
     ]);
   });
 
@@ -516,7 +550,7 @@ describe('copy-login selector', () => {
     expect(got).toEqual([
       { host: 'a', speaker: 'Bath', account: 'Anna', blocked: 'refused' },
       { host: 'b', speaker: 'Kitchen', account: 'Ben', blocked: 'login' },
-      { host: 'c', speaker: 'Hall', account: '', blocked: 'free' },
+      { host: 'c', speaker: 'Hall', account: idLabel(NONAME), blocked: 'free' },
     ]);
     expect(JSON.stringify(got)).not.toMatch(new RegExp(`${ANNA}|${BEN}|${NONAME}`));
   });

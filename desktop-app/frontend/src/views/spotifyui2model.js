@@ -9,7 +9,7 @@
 import { labelOf } from '../boxes.js';
 import { escapeHtml, isLibraryPreset, spotifySaveContextURI } from '../utils.js';
 import { ROW_SIZE, slotRow } from '../presetrows.js';
-import { spotifyAccountName } from '../spotifyaccountlabel.js';
+import { spotifyAccountLabel } from '../spotifyaccountlabel.js';
 import { blockedAccountIds, blockedAccountsFromReply, blockedReasonText, refusalFromReply } from '../spotifyrefused.js';
 import { spotifyKeyHoldsContext } from '../spotifynowplaying.js';
 
@@ -114,8 +114,9 @@ export function accountLineHTML(text, plan, free) {
 //
 //   offline  the speaker is offline, it was not asked
 //   unknown  no answer: unreachable, or an agent older than the login fields
-//   in       logged in; account is the display name, '' when the speaker has
-//            not learned the name yet (the id itself never goes on screen)
+//   in       logged in; account is the display name, "Account 316r7m…" when
+//            the speaker has not learned the name yet (spotifyaccountlabel.js
+//            spotifyAccountLabel: the full id never goes on screen)
 //   saved    no live session, but a stored login the speaker signs in with
 //   none     never picked in the Spotify app, nothing stored
 //
@@ -152,15 +153,15 @@ export function accountRow(box, reply, names, stored, presets) {
   const id = np ? String(np.account || '').trim() : '';
   const kept = String(stored || '').trim();
   if (!np || (!id && canRecall === undefined)) {
-    return kept ? { ...row, state: 'saved', account: spotifyAccountName(kept, names) } : row;
+    return kept ? { ...row, state: 'saved', account: spotifyAccountLabel(kept, names) } : row;
   }
   const known = { ...(names || {}), ...(np.accountNames || {}) };
   if (id) {
     row.state = 'in';
-    row.account = spotifyAccountName(id, known);
+    row.account = spotifyAccountLabel(id, known);
   } else {
     row.state = canRecall || kept ? 'saved' : 'none';
-    row.account = spotifyAccountName(kept, known);
+    row.account = spotifyAccountLabel(kept, known);
   }
   row.refusal = refusalFromReply(np);
   row.refused = !!row.refusal;
@@ -183,8 +184,9 @@ export function accountRow(box, reply, names, stored, presets) {
 // choices and one with a single account gets one. ids maps a speaker's host
 // to the id of the account its stored login belongs to; the id only tells
 // accounts apart here and is not handed on. account is the display name of
-// THAT login's account (names, what the speakers learned, id to name), ''
-// when nobody learned it yet. It used to be the row's account, which is the
+// THAT login's account (names, what the speakers learned, id to name), the
+// start of its id ("Account 316r7m…", spotifyAccountLabel) when nobody
+// learned it yet. It used to be the row's account, which is the
 // one the speaker plays under right now: a speaker logged in as one account
 // while its stored login belongs to another named the wrong one, and two
 // entries could read the same.
@@ -204,7 +206,7 @@ export function syncSources(rows, ids, names, blocked) {
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const why = syncBlocked(r.host, id, blocked);
-    out.push({ host: r.host, speaker: r.name, account: spotifyAccountName(id, names), ...(why ? { blocked: why } : {}) });
+    out.push({ host: r.host, speaker: r.name, account: spotifyAccountLabel(id, names), ...(why ? { blocked: why } : {}) });
   }
   return out;
 }
@@ -228,7 +230,8 @@ function syncBlocked(host, id, blocked) {
 
 // syncOptionLabel is one entry of the "Account to copy" selector: the
 // account's name and the speaker it is copied from. A login whose account
-// has no known name says so in words. The name comes only from Spotify's
+// has no known name reads "Account 316r7m…" (syncSources); one with no label
+// at all says so in words. The name comes only from Spotify's
 // /v1/me answer, which a speaker remembers once it got one
 // (internal/spotify/accountnames.go); while Spotify answers that call with
 // 429, as it does for whole households for days (#1077), a modern account

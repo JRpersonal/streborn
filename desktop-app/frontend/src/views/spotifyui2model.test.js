@@ -4,6 +4,12 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { accountRow, keySlots, spotifyContextKind, spotifyPlaying, syncOptionLabel, syncSources } from './spotifyui2model.js';
 import { fileSource, srcOf } from '../test/source.js';
+import { t as appT } from '../i18n/index.js';
+
+// What the app labels an account by when it knows no name for it: the first
+// six characters of the id (spotifyaccountlabel.js spotifyAccountLabel), in
+// the language the tests happen to run in. The full id never goes on screen.
+const idLabel = (id) => appT('spotify.accountIdPrefix', { id: `${id.slice(0, 6)}\u2026` });
 
 const PLAYLIST = 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M';
 const container = (uri) => `/playback/container/${Buffer.from(uri).toString('base64')}`;
@@ -157,8 +163,10 @@ describe('accountRow', () => {
     expect(r).toMatchObject({ state: 'in', account: 'Anna', plan: 'premium', others: [] });
     const nameless = accountRow(box, { account: opaque, canRecall: true }, {});
     expect(nameless.state).toBe('in');
-    expect(nameless.account).toBe('');
-    expect(JSON.stringify(nameless)).not.toContain(opaque);
+    // No known name: the start of the id tells it apart (2026-12-16).
+    expect(nameless.account).toBe(idLabel(opaque));
+    expect(nameless.account).toContain('a1b2c3\u2026');
+    expect(JSON.stringify(nameless)).not.toContain(opaque.slice(0, 7));
   });
 
   it('uses names another speaker taught the app', () => {
@@ -174,9 +182,11 @@ describe('accountRow', () => {
     const r = accountRow(box, { account: '', canRecall: true }, { [opaque]: 'Anna' }, opaque);
     expect(r).toMatchObject({ state: 'saved', account: 'Anna' });
     expect(JSON.stringify(r)).not.toContain(opaque);
-    // A readable id is its own name; an opaque one without a name stays off screen.
+    // A readable id is its own name; an opaque one without a name shows only
+    // its first six characters.
     expect(accountRow(box, { account: '', canRecall: true }, {}, 'anna').account).toBe('anna');
-    expect(accountRow(box, { account: '', canRecall: true }, {}, opaque).account).toBe('');
+    expect(accountRow(box, { account: '', canRecall: true }, {}, opaque).account).toBe(idLabel(opaque));
+    expect(accountRow(box, null, {}, opaque)).toMatchObject({ state: 'saved', account: idLabel(opaque) });
     // A stored login is a saved one, whatever else the speaker said or did not say.
     expect(accountRow(box, { account: '', canRecall: false }, {}, 'anna').state).toBe('saved');
     expect(accountRow(box, null, {}, 'anna')).toMatchObject({ state: 'saved', account: 'anna' });
@@ -337,16 +347,16 @@ describe('syncSources', () => {
     const got = syncSources(rows, { a: ANNA, b: ANNA, c: BEN, d: BEN, e: CLEO }, names);
     expect(got).toEqual([
       { host: 'a', speaker: 'Bath', account: 'Anna' },
-      { host: 'c', speaker: 'Office', account: '' },
+      { host: 'c', speaker: 'Office', account: idLabel(BEN) },
     ]);
-    expect(JSON.stringify(got)).not.toMatch(/anna1|ben2|cleo3/);
+    expect(JSON.stringify(got)).not.toMatch(/anna1|ben2|cleo3|benbenb/);
   });
 
   it('names the login it copies, not the account the speaker plays under now', () => {
     // Bath plays as Anna, but the login it keeps belongs to Ben, whose name
     // nobody learned: the entry must not read "Anna".
     expect(syncSources([{ host: 'a', name: 'Bath', state: 'in', account: 'Anna' }], { a: BEN }, names))
-      .toEqual([{ host: 'a', speaker: 'Bath', account: '' }]);
+      .toEqual([{ host: 'a', speaker: 'Bath', account: idLabel(BEN) }]);
     // An old-style username is a name of its own.
     expect(syncSources([{ host: 'a', name: 'Bath', state: 'in', account: '' }], { a: 'jens_k' }, {}))
       .toEqual([{ host: 'a', speaker: 'Bath', account: 'jens_k' }]);
@@ -380,7 +390,7 @@ describe('syncOptionLabel', () => {
       { host: 'b', name: 'Living Room', state: 'saved', account: '' },
     ];
     const id = 'xxxxxxxxxxxxxxxxxxxxxx9';
-    expect(syncSources(rows, { a: id, b: id })).toEqual([{ host: 'a', speaker: 'Bath', account: '' }]);
+    expect(syncSources(rows, { a: id, b: id })).toEqual([{ host: 'a', speaker: 'Bath', account: idLabel(id) }]);
     expect(syncSources(rows, { a: id, b: id }, { [id]: 'Xena' })).toEqual([{ host: 'a', speaker: 'Bath', account: 'Xena' }]);
   });
 });

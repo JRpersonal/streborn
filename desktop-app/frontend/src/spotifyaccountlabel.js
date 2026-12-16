@@ -25,11 +25,26 @@
 // is the account's DISPLAY NAME, which the speaker remembers the first time
 // Spotify answers for that account and then keeps, so it survives the engine
 // being logged in as somebody else, Spotify being unreachable, and a reboot.
+//
+// Since 2026-12-16 an account the speaker knows no name for is no longer left
+// blank where an account is labelled (spotifyAccountLabel). Spotify answers the
+// name lookup with HTTP 429 "API rate limit exceeded" for long stretches, so
+// many accounts never get a name, and a household could not tell its accounts
+// apart. Such an account now reads "Account 316r7m…": the first six characters
+// of the id. Six characters of a 22-to-28 character id do not lead to a profile
+// page, and the full id still never goes on screen. A known name always wins.
+
+import { t } from './i18n/index.js';
 
 // OPAQUE_MIN_LEN is where "this is a machine-generated id, not a name" starts.
 // Spotify's canonical ids are 22 characters or more; the longest human usernames
 // that show up in the field are well under this.
 const OPAQUE_MIN_LEN = 16;
+
+// ID_PREFIX_LEN is how much of an opaque id may go on screen for an account
+// without a known name: enough to tell a household's accounts apart, far too
+// little to find the profile it belongs to (Jens, 2026-12-16).
+export const ID_PREFIX_LEN = 6;
 
 // looksOpaque reports whether an account string is a machine id rather than a
 // name somebody chose: long, and nothing but lowercase letters and digits. A
@@ -39,15 +54,15 @@ export function looksOpaque(account) {
   return s.length >= OPAQUE_MIN_LEN && /^[a-z0-9]+$/.test(s);
 }
 
-// spotifyAccountName is what the tile prints about the account, or an empty
-// string for nothing at all.
+// spotifyAccountName is the account's name, or an empty string when none is
+// known.
 //
 // names maps account id to the display name the speaker remembered. An old-style
 // username is already a name and stands on its own when nothing was remembered.
 //
-// The id is never a fallback. That is the whole point of this function: an
-// unknown account prints nothing, because nothing is better than an identifier
-// the owner cannot read and a stranger can look up.
+// The id is never a fallback here: an unknown account gives ''. Where an
+// account is labelled on screen, spotifyAccountLabel adds the short id prefix
+// for that case.
 export function spotifyAccountName(account, names) {
   const id = String(account || '').trim();
   if (!id) return '';
@@ -57,4 +72,24 @@ export function spotifyAccountName(account, names) {
   }
   if (!looksOpaque(id)) return id;
   return '';
+}
+
+// spotifyAccountIdPrefix is the start of an opaque account id that may go on
+// screen, ID_PREFIX_LEN characters and an ellipsis ("316r7m…"), or '' for an
+// account that is not an opaque id (a username is a name and shows as such).
+export function spotifyAccountIdPrefix(account) {
+  const id = String(account || '').trim();
+  if (!looksOpaque(id)) return '';
+  return `${id.slice(0, ID_PREFIX_LEN)}\u2026`;
+}
+
+// spotifyAccountLabel is what a place that labels a Spotify account prints:
+// the account's name (spotifyAccountName), otherwise "Account 316r7m…" for an
+// opaque id, '' for no account at all. tr is the translator (the app's t by
+// default).
+export function spotifyAccountLabel(account, names, tr = t) {
+  const name = spotifyAccountName(account, names);
+  if (name) return name;
+  const id = spotifyAccountIdPrefix(account);
+  return id ? tr('spotify.accountIdPrefix', { id }) : '';
 }

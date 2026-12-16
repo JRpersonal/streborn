@@ -41,7 +41,7 @@
 // speaker (blockedPanelHTML, blockedListHTML, below).
 
 import { escapeHtml } from './utils.js';
-import { spotifyAccountName } from './spotifyaccountlabel.js';
+import { spotifyAccountIdPrefix, spotifyAccountName } from './spotifyaccountlabel.js';
 import { blockInfoFromReply, keyBlock } from './spotifykeyblock.js';
 
 // SPOTIFY_SUPPORT_URL is Spotify's contact page. Spotify publishes no support
@@ -205,8 +205,10 @@ export function blockedAccountIds(np) {
 }
 
 // blockedAccountsFromReply reads the list from one /spotify/info reply:
-// [{ name, kind: 'refused'|'login', free, current, keysPlay? }], [] for none. name is
+// [{ name, short?, kind: 'refused'|'login', free, current, keysPlay? }], [] for none. name is
 // what goes on screen, '' when the speaker knows none; the id stays behind.
+// short is then the start of the id ("316r7m…", spotifyAccountIdPrefix), so
+// the line can still tell the account apart (blockedName).
 // current marks the account logged in now. names are the account names the
 // app already knows, merged under the reply's own.
 //
@@ -247,6 +249,8 @@ export function blockedAccountsFromReply(np, names, presets) {
     if (!id || !kind || seen.has(id)) continue;
     seen.add(id);
     const entry = { name: spotifyAccountName(id, known), kind, free: kind === 'refused' && !!b.free, current: !!current && id === current };
+    const short = entry.name ? '' : spotifyAccountIdPrefix(id);
+    if (short) entry.short = short;
     if (kind === 'refused' && !entry.free && b.premium) entry.premium = true;
     if (Array.isArray(presets)) entry.keys = accountKeys(presets, id, current);
     // Said only where there is a key to say it about: an account no key
@@ -289,10 +293,13 @@ export function accountKeys(presets, id, current) {
 // account's name; for one without a known name, the keys that play with it
 // on this speaker, or that no key here uses it (so a household does not take
 // it for one of the accounts its keys play with); without the speaker's keys
-// at hand, "an account without a known name".
+// at hand, "an account without a known name". An account whose id start is
+// known (short) is named by it, with its keys after it: "Account 316r7m…
+// (keys 2, 5)" (Jens, 2026-12-16).
 export function blockedName(b, t) {
   if (b && b.name) return b.name;
   const keys = b && Array.isArray(b.keys) ? b.keys : null;
+  if (b && b.short) return blockedShortName(b, keys, t);
   if (!keys) return t('spotify.blocked.nameless');
   // A set-aside login no key uses is simply another account: "an account
   // that no key uses" under "Signed in as ..." read like a block of the
@@ -301,6 +308,18 @@ export function blockedName(b, t) {
   if (!keys.length) return t('spotify.blocked.namelessNoKey');
   if (keys.length === 1) return t('spotify.blocked.namelessKey', { key: keys[0] });
   return t('spotify.blocked.namelessKeys', { keys: keys.join(', ') });
+}
+
+// blockedShortName is blockedName for an account known only by the start of
+// its id (b.short): the id start alone without the speaker's keys at hand and
+// for a set-aside login no key uses, otherwise with the keys that play with it
+// or that no key here uses it.
+function blockedShortName(b, keys, t) {
+  const id = b.short;
+  if (!keys || (!keys.length && blockedReason(b) === 'login')) return t('spotify.accountIdPrefix', { id });
+  if (!keys.length) return t('spotify.blocked.idNoKey', { id });
+  if (keys.length === 1) return t('spotify.blocked.idKey', { id, key: keys[0] });
+  return t('spotify.blocked.idKeys', { id, keys: keys.join(', ') });
 }
 
 // blockedReason is why one entry of a reply's blockedAccounts is blocked, in
