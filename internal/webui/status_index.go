@@ -23,6 +23,7 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/atomicfile"
 	"github.com/JRpersonal/streborn/internal/boxapi"
+	"github.com/JRpersonal/streborn/internal/gzsplice"
 	"github.com/JRpersonal/streborn/internal/region"
 )
 
@@ -423,13 +424,14 @@ func (s *Server) remoteDisplayName() string {
 	return strings.TrimSpace(name)
 }
 
-// indexPage is the phone remote rendered for one speaker name: the bytes in
-// both encodings the page is served in, each with its own strong ETag. Built
-// once per name and kept, because the page is ~425 KB and the box CPU is slow:
-// hashing it on every open was measurable, compressing it on every open would
-// not be affordable at all.
+// indexPage is the phone remote rendered for one speaker name: the page
+// gzip-compressed, its inflated size, and a strong ETag per encoding. Built
+// once per name and kept. Only the compressed page is held: a client that
+// cannot take gzip is served by inflating it on the fly (handleIndex), which
+// every phone browser makes the rare case.
 type indexPage struct {
-	plain, gzipped    []byte
+	gzipped           []byte
+	size              int
 	etagPlain, etagGz string
 }
 
@@ -438,48 +440,74 @@ type indexPage struct {
 // the cap is hit the whole map is dropped rather than tracking recency.
 const indexPageCap = 4
 
+var (
+	phonePageOnce sync.Once
+	phonePage     *gzsplice.File
+	phonePageErr  error
+)
+
+// loadPhonePage parses the embedded page once. It inflates nothing.
+func loadPhonePage() (*gzsplice.File, error) {
+	phonePageOnce.Do(func() {
+		phonePage, phonePageErr = gzsplice.Parse(indexHTMLGz)
+	})
+	return phonePage, phonePageErr
+}
+
 // renderIndexPage stamps the speaker's name into the page identity so "Add to
 // Home Screen" saves one distinguishable app PER SPEAKER: iOS takes its label
 // from the apple-mobile-web-app-title meta (and the title tag) at save time;
 // each speaker is its own origin, so the phone keeps them apart as separate
 // apps. The generic "ST Reborn" is only the fallback for a box whose name is
 // not known yet.
-func renderIndexPage(name string) *indexPage {
-	page := indexHTML
+//
+// Both strings sit in the head of the embedded file, the part gzsplice keeps
+// stored, so the name goes in by splicing a new head in front of the
+// compressed rest: no inflating and no compressing on the box. Without a name
+// the embedded bytes are served as they are.
+func renderIndexPage(name string) (*indexPage, error) {
+	f, err := loadPhonePage()
+	if err != nil {
+		return nil, err
+	}
+	p := &indexPage{gzipped: f.Gzip(), size: f.Size()}
 	if name != "" {
 		esc := html.EscapeString(name)
-		page = strings.Replace(page, "<title>ST Reborn</title>", "<title>"+esc+"</title>", 1)
-		page = strings.Replace(page,
+		head := string(f.Head())
+		head = strings.Replace(head, "<title>ST Reborn</title>", "<title>"+esc+"</title>", 1)
+		head = strings.Replace(head,
 			`<meta name="apple-mobile-web-app-title" content="ST Reborn">`,
 			`<meta name="apple-mobile-web-app-title" content="`+esc+`">`, 1)
+		p.gzipped = f.WithHead([]byte(head))
+		p.size = f.SizeWithHead([]byte(head))
 	}
-	p := &indexPage{plain: []byte(page), etagPlain: indexETag(page)}
-	var buf bytes.Buffer
-	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
-	_, _ = zw.Write(p.plain)
-	_ = zw.Close()
-	p.gzipped = buf.Bytes()
-	// A different representation gets a different strong tag (RFC 9110
-	// section 8.8.3.1): a cache holding the compressed page must never have
-	// its tag accepted for a client that cannot decompress it.
+	// The tag hashes the compressed bytes: gzip is lossless, so a different
+	// page (another name, another build) always gives different bytes. A
+	// different representation gets a different strong tag (RFC 9110 section
+	// 8.8.3.1): a cache holding the compressed page must never have its tag
+	// accepted for a client that cannot decompress it.
+	p.etagPlain = indexETag(p.gzipped)
 	p.etagGz = strings.TrimSuffix(p.etagPlain, `"`) + `-gz"`
-	return p
+	return p, nil
 }
 
 // indexPageFor returns the rendered page for the speaker's current name,
 // building and remembering it on first use.
-func (s *Server) indexPageFor(name string) *indexPage {
+func (s *Server) indexPageFor(name string) (*indexPage, error) {
 	s.indexMu.Lock()
 	defer s.indexMu.Unlock()
 	if p := s.indexPages[name]; p != nil {
-		return p
+		return p, nil
+	}
+	p, err := renderIndexPage(name)
+	if err != nil {
+		return nil, err
 	}
 	if s.indexPages == nil || len(s.indexPages) >= indexPageCap {
 		s.indexPages = make(map[string]*indexPage, indexPageCap)
 	}
-	p := renderIndexPage(name)
 	s.indexPages[name] = p
-	return p
+	return p, nil
 }
 
 // acceptsGzip reports whether an Accept-Encoding header lets the server send
@@ -506,11 +534,16 @@ func acceptsGzip(accept string) bool {
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	s.noteStrayBoxRequest(r)
 	s.notePhoneLanguage(r.Header.Get("Accept-Language"))
-	p := s.indexPageFor(s.remoteDisplayName())
-	body, etag := p.plain, p.etagPlain
+	p, err := s.indexPageFor(s.remoteDisplayName())
+	if err != nil {
+		s.logger.Error("webui: embedded phone page unreadable", "err", err)
+		http.Error(w, "phone remote unavailable", http.StatusInternalServerError)
+		return
+	}
+	etag := p.etagPlain
 	gz := acceptsGzip(r.Header.Get("Accept-Encoding"))
 	if gz {
-		body, etag = p.gzipped, p.etagGz
+		etag = p.etagGz
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
@@ -539,15 +572,33 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	h.Set("Content-Length", strconv.Itoa(len(body)))
-	_, _ = w.Write(body)
+	if gz {
+		h.Set("Content-Length", strconv.Itoa(len(p.gzipped)))
+		_, _ = w.Write(p.gzipped)
+		return
+	}
+	// No gzip: inflate while writing, through io.Copy's 32 KB buffer, so the
+	// plain page never exists in memory as a whole.
+	h.Set("Content-Length", strconv.Itoa(p.size))
+	if r.Method == http.MethodHead {
+		return
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(p.gzipped))
+	if err != nil {
+		s.logger.Error("webui: embedded phone page unreadable", "err", err)
+		http.Error(w, "phone remote unavailable", http.StatusInternalServerError)
+		return
+	}
+	if _, err := io.Copy(w, zr); err != nil {
+		s.logger.Debug("webui: plain phone page write ended early", "err", err)
+	}
 }
 
-// indexETag is a strong validator for the exact bytes served. It is computed
-// once per rendered page (see indexPage), and it keeps the tag honest when the
-// page is rewritten per speaker.
-func indexETag(page string) string {
-	sum := sha256.Sum256([]byte(page))
+// indexETag is a strong validator for a body: the first 8 bytes of its
+// SHA-256. It is computed once per rendered page (see indexPage), and it keeps
+// the tag honest when the page is rewritten per speaker.
+func indexETag(body []byte) string {
+	sum := sha256.Sum256(body)
 	return `"` + hex.EncodeToString(sum[:8]) + `"`
 }
 

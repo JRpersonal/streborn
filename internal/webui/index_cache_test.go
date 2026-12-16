@@ -83,8 +83,8 @@ func TestIndexServesThePageForAStaleETag(t *testing.T) {
 // carries the speaker's name. Their tags must differ, or one speaker's cached
 // page would be served as valid for the other.
 func TestIndexETagCoversTheSpeakerName(t *testing.T) {
-	a := indexETag("<title>Kitchen</title>")
-	b := indexETag("<title>Bathroom</title>")
+	a := indexETag([]byte("<title>Kitchen</title>"))
+	b := indexETag([]byte("<title>Bathroom</title>"))
 	if a == b {
 		t.Error("two different pages produced the same ETag")
 	}

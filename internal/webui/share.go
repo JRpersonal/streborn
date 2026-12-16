@@ -56,7 +56,7 @@ func (s *Server) handleShare(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	etag := indexETag(string(body))
+	etag := indexETag(body)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "no-cache")
