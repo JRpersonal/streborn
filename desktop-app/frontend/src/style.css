@@ -848,6 +848,11 @@ html:not(.a11y-light) .app-logo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28
   font-size: 14px;
   border-bottom: 2px solid transparent;
   position: relative;
+  /* Chinese and Japanese may break between any two characters, so a squeezed
+     row shrank their tabs to stacks of two-character lines ("听音 / 乐")
+     instead of overflowing and letting tabfit.js step the bar down. keep-all
+     keeps a CJK label in one piece; Latin labels still wrap at their spaces. */
+  word-break: keep-all;
 }
 /* When the labels overflow the column (a long language, Large or Extra large
    text, the 1000px minimum window), tabfit.js steps the bar down: first tighter

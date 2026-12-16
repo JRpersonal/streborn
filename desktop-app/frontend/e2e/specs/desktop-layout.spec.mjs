@@ -192,6 +192,29 @@ for (const scale of SCALES) {
     }
   });
 
+  // Chinese and Japanese may break between any two characters, so a squeezed
+  // classic tab row used to stack each label in two-character lines instead
+  // of overflowing into tabfit.js's compact and wrapping steps.
+  for (const appLocale of ['zh-Hans', 'zh-Hant', 'ja']) {
+    test.describe(`text size ${scale}, classic layout, ${appLocale}`, () => {
+      test.use({ ui2: false, scale, appLocale, fakeClock: true, scenario: SCENARIOS.solo });
+
+      test('every tab name stays on one line', async ({ app }) => {
+        const { page } = app;
+        await prepare(page);
+        const lines = await page.locator('.tabs .tab-btn').evaluateAll((btns) => btns.map((b) => {
+          const r = document.createRange();
+          r.selectNodeContents(b.firstChild);
+          const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
+          return `${b.dataset.view}: ${tops.size}`;
+        }));
+        expect(lines.length).toBe(8);
+        expect(lines.filter((l) => !l.endsWith(': 1')), 'tab names on more than one line').toEqual([]);
+        await noHorizontalOverflow(page);
+      });
+    });
+  }
+
   for (const [scName, sc] of Object.entries(SCENARIOS)) {
     test.describe(`text size ${scale}, UI 2.0 preview, ${scName}`, () => {
       test.use({ ui2: true, scale, fakeClock: true, scenario: sc });
