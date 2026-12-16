@@ -12,6 +12,7 @@ import { deps, confirmFor, reportError, reportDone, settingsBoxLabel } from './s
 import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from '../../restartspeaker.js';
 import { inLiveGroup, anyInLiveGroup } from '../../groups.js';
 import { isUpdateRunning, updateRunningNoticeHTML } from '../../updaterunning.js';
+import { updateAllBtnAttrs } from '../../update/allbutton.js';
 import { openStickerDialog } from '../../stickers/dialog.js';
 
 // renderStatusSection renders the Status block; it is filled by wireStatusSections.
@@ -321,7 +322,9 @@ export function wireStatusSections(ctx) {
       updateAllTargets = strBoxes(state.boxes).filter(b => b.host && deps.boxNeedsUpdate && deps.boxNeedsUpdate(b));
       const n = updateAllTargets.length;
       if (n >= 2 && !state.otaInProgress && deps.updateAllBoxes) {
-        updateAllBtn = `<button class="btn btn-mini btn-primary" id="settingsUpdateAllBtn">${escapeHtml(t('updateAll.button', { count: n }))}</button>`;
+        // Greyed out while an update is on its way, a single speaker's
+        // included (update/allbutton.js, #1587).
+        updateAllBtn = `<button class="btn btn-mini btn-primary" id="settingsUpdateAllBtn"${updateAllBtnAttrs()}>${escapeHtml(t('updateAll.button', { count: n }))}</button>`;
       }
     } catch { /* box list not ready */ }
 
