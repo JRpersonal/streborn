@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "Старіший вхід, відхилений Spotify",
   "spotify.blocked.premiumLapsed": "Так само виглядає і підписка Premium, що закінчилася, і тоді обліковому запису знову потрібен Premium.",
   "spotify.blocked.keysPlay": "Клавіші, збережені з цим обліковим записом, однаково грають, з іншим обліковим записом Spotify цієї колонки.",
+  "spotify.blocked.keysPlayKey": "Клавіша {{key}} однаково грає, з іншим обліковим записом Spotify цієї колонки.",
+  "spotify.blocked.keysPlayKeys": "Клавіші {{keys}} однаково грають, з іншим обліковим записом Spotify цієї колонки.",
   "spotify.qualityTitle": "Якість потоку",
   "spotify.qualityDesc": "Налаштовується для кожної колонки. В автоматичному режимі з Spotify Premium потік іде в 320 кбіт/с, інакше в 160 кбіт/с. Зміна під час відтворення застосується, щойно колонка зупиниться.",
   "spotify.qualityNoBoxes": "Колонок STR не знайдено.",

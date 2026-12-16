@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "En äldre inloggning, avvisad av Spotify",
   "spotify.blocked.premiumLapsed": "Ett Premium-abonnemang som har gått ut visas också så här, och då behöver kontot Premium igen.",
   "spotify.blocked.keysPlay": "Knappar som sparats med det här kontot spelar ändå, med ett annat Spotify-konto som den här högtalaren har.",
+  "spotify.blocked.keysPlayKey": "Knapp {{key}} spelar ändå, med ett annat Spotify-konto som den här högtalaren har.",
+  "spotify.blocked.keysPlayKeys": "Knapparna {{keys}} spelar ändå, med ett annat Spotify-konto som den här högtalaren har.",
   "spotify.qualityTitle": "Strömningskvalitet",
   "spotify.qualityDesc": "Ställs in per högtalare. Automatisk strömmar i 320 kbps med Spotify Premium och annars i 160 kbps. En ändring under uppspelning tillämpas så fort högtalaren slutar spela.",
   "spotify.qualityNoBoxes": "Inga STR-högtalare hittade.",

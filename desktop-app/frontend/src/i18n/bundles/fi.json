@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "Vanhempi kirjautuminen, jonka Spotify hylkäsi",
   "spotify.blocked.premiumLapsed": "Myös päättynyt Premium-tilaus näkyy näin, ja silloin tili tarvitsee taas Premiumin.",
   "spotify.blocked.keysPlay": "Tällä tilillä tallennetut painikkeet soivat silti toisella Spotify-tilillä, joka tällä kaiuttimella on.",
+  "spotify.blocked.keysPlayKey": "Painike {{key}} soi silti toisella Spotify-tilillä, joka tällä kaiuttimella on.",
+  "spotify.blocked.keysPlayKeys": "Painikkeet {{keys}} soivat silti toisella Spotify-tilillä, joka tällä kaiuttimella on.",
   "spotify.qualityTitle": "Suoratoiston laatu",
   "spotify.qualityDesc": "Asetetaan kaiuttimittain. Automaattinen suoratoistaa 320 kbps:llä Spotify Premiumilla ja muuten 160 kbps:llä. Toiston aikana tehty muutos otetaan käyttöön heti, kun kaiutin lopettaa soittamisen.",
   "spotify.qualityNoBoxes": "STR-kaiuttimia ei löytynyt.",

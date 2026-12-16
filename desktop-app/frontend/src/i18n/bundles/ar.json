@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "تسجيل دخول أقدم رفضه Spotify",
   "spotify.blocked.premiumLapsed": "يظهر اشتراك Premium المنتهي بهذا الشكل أيضًا، وعندها يحتاج الحساب إلى Premium من جديد.",
   "spotify.blocked.keysPlay": "الأزرار المحفوظة بهذا الحساب تعمل رغم ذلك، بحساب Spotify آخر على هذه السمّاعة.",
+  "spotify.blocked.keysPlayKey": "الزر {{key}} يعمل رغم ذلك، بحساب Spotify آخر على هذه السمّاعة.",
+  "spotify.blocked.keysPlayKeys": "الأزرار {{keys}} تعمل رغم ذلك، بحساب Spotify آخر على هذه السمّاعة.",
   "spotify.qualityTitle": "جودة البث",
   "spotify.qualityDesc": "تُضبط لكل سمّاعة. في الوضع التلقائي يكون البث بـ 320 كيلوبت/ث مع Spotify Premium وبـ 160 كيلوبت/ث في غير ذلك. التغيير أثناء التشغيل يُطبَّق فور توقف السمّاعة.",
   "spotify.qualityNoBoxes": "لم يتم العثور على سمّاعات STR.",

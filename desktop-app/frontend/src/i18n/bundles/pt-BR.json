@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "Um login mais antigo, recusado pelo Spotify",
   "spotify.blocked.premiumLapsed": "Uma assinatura Premium que venceu também aparece assim, e aí a conta precisa de Premium de novo.",
   "spotify.blocked.keysPlay": "Os botões salvos com esta conta tocam mesmo assim, com outra conta do Spotify que esta caixa de som tem.",
+  "spotify.blocked.keysPlayKey": "O botão {{key}} toca mesmo assim, com outra conta do Spotify que esta caixa de som tem.",
+  "spotify.blocked.keysPlayKeys": "Os botões {{keys}} tocam mesmo assim, com outra conta do Spotify que esta caixa de som tem.",
   "spotify.qualityTitle": "Qualidade do streaming",
   "spotify.qualityDesc": "Definida por caixa de som. O modo automático transmite a 320 kbps com Spotify Premium e a 160 kbps nos outros casos. Uma alteração feita durante a reprodução é aplicada assim que a caixa de som para de tocar.",
   "spotify.qualityNoBoxes": "Nenhuma caixa de som com STR encontrada.",

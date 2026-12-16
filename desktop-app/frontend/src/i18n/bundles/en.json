@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "An older sign-in, refused by Spotify",
   "spotify.blocked.premiumLapsed": "A Premium subscription that has run out shows up like this too, and then the account needs Premium again.",
   "spotify.blocked.keysPlay": "Keys saved with this account play anyway, with another Spotify account this speaker holds.",
+  "spotify.blocked.keysPlayKey": "Key {{key}} plays anyway, with another Spotify account this speaker holds.",
+  "spotify.blocked.keysPlayKeys": "Keys {{keys}} play anyway, with another Spotify account this speaker holds.",
   "spotify.qualityTitle": "Streaming quality",
   "spotify.qualityDesc": "Set per speaker. Automatic streams at 320 kbps with Spotify Premium and at 160 kbps otherwise. A change made during playback is applied as soon as the speaker stops playing.",
   "spotify.qualityNoBoxes": "No STR speakers found.",

@@ -1959,9 +1959,10 @@ details.ms-service { display: block; }
   display: inline-block; padding: 0 8px; border: 1px solid var(--c-warn-bg); border-radius: 999px;
   color: var(--c-text); font-size: 12px; line-height: 1.6;
 }
-/* A blocked account whose keys play anyway, with another account: said on a
-   line of its own under the name and badge (#1077). */
-.spotify-blocked-plays { flex-basis: 100%; color: var(--c-muted); font-size: 13px; }
+/* A blocked account whose keys play anyway, with another account: said first,
+   on a line of its own above the name and badge, in the "fine" green, so it
+   does not read as if the keys stayed silent (#1077). */
+.spotify-blocked-plays { flex-basis: 100%; color: var(--signal-green); font-weight: 600; font-size: 13px; }
 /* Battery indicator in the speaker tile (SoundTouch Portable only).
    Drawn as a real battery: a body with a terminal nub, so it reads
    unmistakably as a charge gauge. Right-aligned just left of the gear;

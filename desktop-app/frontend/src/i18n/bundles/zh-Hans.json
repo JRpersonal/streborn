@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "较早的登录，已被 Spotify 拒绝",
   "spotify.blocked.premiumLapsed": "已过期的 Premium 订阅也会这样显示，此时这个账号需要重新开通 Premium。",
   "spotify.blocked.keysPlay": "用这个账号保存的预设键仍然可以播放，会改用这台音箱上的另一个 Spotify 账号。",
+  "spotify.blocked.keysPlayKey": "预设键 {{key}} 仍然可以播放，会改用这台音箱上的另一个 Spotify 账号。",
+  "spotify.blocked.keysPlayKeys": "预设键 {{keys}} 仍然可以播放，会改用这台音箱上的另一个 Spotify 账号。",
   "spotify.qualityTitle": "串流音质",
   "spotify.qualityDesc": "按音箱分别设置。“自动”在有 Spotify Premium 时以 320 kbps 播放，否则为 160 kbps。播放期间做的更改会在音箱停止播放后生效。",
   "spotify.qualityNoBoxes": "没有找到 STR 音箱。",

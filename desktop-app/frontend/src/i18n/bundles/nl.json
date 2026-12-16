@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "Een oudere aanmelding, door Spotify geweigerd",
   "spotify.blocked.premiumLapsed": "Een verlopen Premium-abonnement ziet er ook zo uit, en dan heeft het account weer Premium nodig.",
   "spotify.blocked.keysPlay": "Toetsen die met dit account zijn opgeslagen spelen toch, met een ander Spotify-account van deze speaker.",
+  "spotify.blocked.keysPlayKey": "Toets {{key}} speelt toch, met een ander Spotify-account van deze speaker.",
+  "spotify.blocked.keysPlayKeys": "Toetsen {{keys}} spelen toch, met een ander Spotify-account van deze speaker.",
   "spotify.qualityTitle": "Streamingkwaliteit",
   "spotify.qualityDesc": "Per speaker in te stellen. Automatisch streamt met Spotify Premium op 320 kbps, anders op 160 kbps. Een wijziging tijdens het afspelen wordt toegepast zodra de speaker stopt.",
   "spotify.qualityNoBoxes": "Geen STR-speakers gevonden.",

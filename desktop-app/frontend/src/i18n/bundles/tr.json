@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "Daha eski bir oturum açma, Spotify tarafından reddedildi",
   "spotify.blocked.premiumLapsed": "Süresi dolmuş bir Premium aboneliği de böyle görünür, o zaman hesabın yeniden Premium'a ihtiyacı vardır.",
   "spotify.blocked.keysPlay": "Bu hesapla kaydedilen tuşlar yine de çalar, bu hoparlördeki başka bir Spotify hesabıyla.",
+  "spotify.blocked.keysPlayKey": "{{key}} tuşu yine de çalar, bu hoparlördeki başka bir Spotify hesabıyla.",
+  "spotify.blocked.keysPlayKeys": "{{keys}} tuşları yine de çalar, bu hoparlördeki başka bir Spotify hesabıyla.",
   "spotify.qualityTitle": "Akış kalitesi",
   "spotify.qualityDesc": "Hoparlör başına ayarlanır. Otomatik modda Spotify Premium ile 320 kbps, aksi halde 160 kbps akış yapılır. Çalma sırasında yapılan değişiklik, hoparlör durduğunda uygulanır.",
   "spotify.qualityNoBoxes": "STR hoparlörü bulunamadı.",

@@ -2388,6 +2388,8 @@
   "spotify.blocked.loginOld": "Et ældre login, afvist af Spotify",
   "spotify.blocked.premiumLapsed": "Et Premium-abonnement, der er udløbet, vises også sådan, og så skal kontoen have Premium igen.",
   "spotify.blocked.keysPlay": "Knapper, der er gemt med denne konto, spiller alligevel, med en anden Spotify-konto, som denne højttaler har.",
+  "spotify.blocked.keysPlayKey": "Knap {{key}} spiller alligevel, med en anden Spotify-konto, som denne højttaler har.",
+  "spotify.blocked.keysPlayKeys": "Knapperne {{keys}} spiller alligevel, med en anden Spotify-konto, som denne højttaler har.",
   "spotify.qualityTitle": "Streamingkvalitet",
   "spotify.qualityDesc": "Indstilles pr. højttaler. Automatisk streamer med 320 kbps med Spotify Premium og ellers med 160 kbps. En ændring under afspilning træder i kraft, så snart højttaleren holder op med at spille.",
   "spotify.qualityNoBoxes": "Ingen STR-højttalere fundet.",
