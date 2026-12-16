@@ -122,6 +122,13 @@ accounts card, and, unfolded and whatever the speaker plays, under the lead
 of the Spotify section of Music services for the selected speaker; the
 phone page under its now-playing line while STR's Spotify is the source.
 
+`/spotify/info` names accounts by their Spotify user ID (`account`, and the
+keys of `accountNames`). A client built on it should not show the full ID: it
+opens the account's public profile page, and it travels on in screenshots and
+support posts. Show the name from `accountNames`, and where no name is known
+the first six characters with an ellipsis ("Account 316r7m…"), as the app does
+(`spotifyAccountLabel` in `desktop-app/frontend/src/spotifyaccountlabel.js`).
+
 The Music services place exists since 2026-12-06 because a reporter (ST20,
 v1.12.1, `audioKeyRefused` true, her account in the ST10's
 `refusedAccounts` too) saw no explanation anywhere. Three gaps can each
