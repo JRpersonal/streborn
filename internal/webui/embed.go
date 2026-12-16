@@ -21,11 +21,21 @@ var iconPNG []byte
 //go:embed assets/icon-large.png
 var iconLargePNG []byte
 
-// indexHTML is the self-contained controller page the agent serves on "/". It is
-// the phone remote: a mobile-first page (no desktop app needed) that drives the
-// box over the same REST API the desktop app uses. It is PWA-capable (save to
-// home screen), shows volume + input + presets + transport, links to the other
-// STR speakers on the network, and is branded as ST Reborn.
+// indexHTMLGz is the self-contained controller page the agent serves on "/",
+// gzip-compressed. It is the phone remote: a mobile-first page (no desktop app
+// needed) that drives the box over the same REST API the desktop app uses. It
+// is PWA-capable (save to home screen), shows volume + input + presets +
+// transport, links to the other STR speakers on the network, and is branded as
+// ST Reborn.
 //
-//go:embed assets/index.html
-var indexHTML string
+// The source is assets/index.html; the agent embeds only the compressed copy,
+// assets/index.html.gz, generated from it by gen_phonepage.go. The page is over
+// 1 MB of text and compresses to under a third, and speakers with 27 MB of NAND
+// have little room left for the agent. The file is laid out by
+// internal/gzsplice so the speaker's name can be stamped into its head without
+// inflating it (renderIndexPage). TestPhonePageGzMatchesTheSource fails when
+// the two files disagree.
+//
+//go:generate go run gen_phonepage.go
+//go:embed assets/index.html.gz
+var indexHTMLGz []byte

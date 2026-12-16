@@ -187,6 +187,15 @@ the shared version stamp.
   `make agent-embed`; both run automatically as dependencies of
   `make wails-build` / `make wails-dev`. (Raw `go build` misses the
   `GOOS`/`GOARCH` pins and the version stamp.)
+- **`internal/webui/assets/index.html.gz`** is what the agent embeds
+  for the phone remote, not `index.html` (over 1 MB of text, ~0.75 MB
+  of agent binary saved). `index.html` stays the file you edit and the
+  one the Playwright and vitest suites read; the `.gz` is generated
+  from it (`go generate ./internal/webui` or `make phone-page`, which
+  the agent build targets run first) and committed alongside, laid out
+  by `internal/gzsplice` so the speaker's name is spliced into the
+  page head without recompressing on the box. A webui test fails while
+  the two disagree.
 - Empty stubs mean `agentbin.Available()` correctly returns `false`
   on dev builds, so the desktop app falls back to a configured
   external path instead of writing zero bytes onto the stick.

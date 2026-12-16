@@ -27,6 +27,10 @@
 #                           SHARE_TARGETS_FILE=<path> reads a local copy.
 #   make display-font       regenerate the speaker display font tables from
 #                           the pinned Inter release (go generate).
+#   make phone-page         regenerate internal/webui/assets/index.html.gz,
+#                           the compressed phone remote the agent embeds,
+#                           from index.html (go generate; a no-op when it is
+#                           current). The agent build targets run it first.
 #   make test               go test ./...
 #   make vet                go vet ./...
 #   make tidy               go mod tidy
@@ -101,11 +105,11 @@ ENGINE_EMBED_OUT := desktop-app/agentbin/go-librespot-armv7l
 
 .PHONY: all build build-arm build-arm64 build-all \
         winformat-embed agent-embed engine-embed winres wails-dev wails-build \
-        share-targets display-font test vet tidy clean
+        share-targets display-font phone-page test vet tidy clean
 
 all: build
 
-build:
+build: phone-page
 	@mkdir -p $(BIN_DIR)
 	GOEXPERIMENT=$(AGENT_GOEXPERIMENT) $(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(PKG)
 
@@ -118,12 +122,12 @@ build:
 # on every SoundTouch CPU revision (a compat superset of GOARM=7). The
 # agent does no heavy FP, so the softfloat cost is negligible. Keep this
 # in sync with release.yml / build.yml (goarm matrix) and agent-embed.
-build-arm:
+build-arm: phone-page
 	@mkdir -p $(BIN_DIR)
 	GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
 		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY)-armv7l $(PKG)
 
-build-arm64:
+build-arm64: phone-page
 	@mkdir -p $(BIN_DIR)
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
 		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY)-arm64 $(PKG)
@@ -143,7 +147,7 @@ winformat-embed:
 # Cross-compile the stick agent for the real ARMv7l target and
 # drop it into desktop-app/agentbin so the desktop app's go:embed
 # picks it up. Required for OTA-from-app to actually push a binary.
-agent-embed:
+agent-embed: phone-page
 	@mkdir -p $(dir $(AGENT_EMBED_OUT))
 	GOOS=linux GOARCH=arm GOARM=5 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
 		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(AGENT_EMBED_OUT) $(PKG)
@@ -214,6 +218,15 @@ ca-roots:
 # rasteriser never reaches the agent binary.
 display-font:
 	$(GO) generate ./internal/oled
+
+# The agent embeds the phone remote gzip-compressed (internal/webui/embed.go):
+# this rebuilds assets/index.html.gz after an edit to assets/index.html, so a
+# local agent build never ships a stale page. It leaves a current file alone.
+# CI builds with plain `go build` from the committed .gz, and the webui tests
+# (TestPhonePageGzMatchesTheSource) fail when it was not regenerated, so commit
+# the .gz together with every index.html change.
+phone-page:
+	$(GO) generate ./internal/webui
 
 
 # The app never fetches the share registry at runtime. This refreshes the
