@@ -598,7 +598,7 @@
   "play.errSpotifyPremium": "Precisa de Spotify Premium",
   "play.errSpotifyPremiumHelp": "A conta do Spotify nesta caixa de som é gratuita, e as predefinições do Spotify só tocam com Spotify Premium. Se você passar esta conta para o Premium, reinicie a caixa de som depois. Para usar outra conta Premium, abra o Spotify com essa conta em um dispositivo na mesma rede Wi-Fi, toque no ícone de dispositivos, escolha a entrada desta caixa de som que termina em (STR), toque qualquer faixa e salve de novo suas predefinições do Spotify.",
   "play.errSpotifyLogin": "Escolha esta caixa de som uma vez no Spotify",
-  "play.errSpotifyLoginHelp": "As predefinições do Spotify precisam de duas coisas: uma conta Spotify Premium e esta caixa de som escolhida uma vez no Spotify. Abra o Spotify em um celular ou computador na mesma rede Wi-Fi, toque no ícone de dispositivos, escolha a entrada desta caixa de som que termina em (STR) e toque qualquer faixa. Com uma conta gratuita do Spotify, essa entrada não pode ser escolhida e as predefinições do Spotify não vão tocar.",
+  "play.errSpotifyLoginHelp": "As predefinições do Spotify precisam de duas coisas: uma conta Spotify Premium e esta caixa de som escolhida uma vez no Spotify. Abra o Spotify em um celular ou computador na mesma rede Wi-Fi, toque no ícone de dispositivos, escolha a entrada desta caixa de som que termina em (STR) e toque qualquer faixa. As predefinições do Spotify não tocam com uma conta gratuita do Spotify.",
   "play.errMusicServerOff": "O servidor de música não responde",
   "play.errMusicServerOffHelp": "O servidor de música {{name}} não está respondendo. Ligue-o e tente de novo.",
   "play.errMusicServerOffHelpAny": "O servidor de música não está respondendo. Ligue-o e tente de novo.",
