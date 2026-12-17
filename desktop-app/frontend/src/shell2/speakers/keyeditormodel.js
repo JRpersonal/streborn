@@ -12,6 +12,7 @@
 
 import { nativeServiceSaveable } from '../../nativeservice.js';
 import { parsePresetConflict } from '../../presetmove.js';
+import { presetDetails } from '../../presetdetails.js';
 import { ROW_SIZE, boxPresetRows, keyLabel, keyNum } from '../../presetrows.js';
 import { spotifyPlaying } from '../../views/spotifyui2model.js';
 import { keyFailedVerdict } from '../feedback.js';
@@ -38,14 +39,22 @@ const IDLE_STATES = new Set(['', 'STANDBY', 'STOP_STATE', 'INVALID_PLAY_STATE'])
 // editorKeys is the speaker's keys as the editor lists them: the six of the
 // first row, and the six pressed twice when the speaker keeps a second row
 // (presetrows.js). An empty key is listed too, it is the likeliest target.
-export function editorKeys(box, presets, t) {
+//
+// Each key carries its details (presetdetails.js): where it plays from
+// ("Pandora", the media server's name), the bitrate saved on a radio key and
+// the Spotify account of a Spotify key. The keys on the Radio screen print
+// only their names since discussion #1587; this map, where keys get
+// assigned, is where the details are printed. names maps Spotify account ids
+// to the names the speaker remembered (state.spotifyAccountNames).
+export function editorKeys(box, presets, t, names = null) {
   const list = Array.isArray(presets) ? presets : [];
   const max = boxPresetRows(box, list) * ROW_SIZE;
   const out = [];
   for (let slot = 1; slot <= max; slot++) {
     const p = list.find((x) => x && x.slot === slot);
     const name = p && p.name ? String(p.name) : '';
-    out.push({ slot, label: keyLabel(slot, t), name, empty: !name, row: slot > ROW_SIZE ? 2 : 1 });
+    const details = name ? presetDetails(p, names, t) : [];
+    out.push({ slot, label: keyLabel(slot, t), name, details, empty: !name, row: slot > ROW_SIZE ? 2 : 1 });
   }
   return out;
 }

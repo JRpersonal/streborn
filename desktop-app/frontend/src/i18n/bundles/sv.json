@@ -567,7 +567,6 @@
   "preset.moveButton": "Flytta den till knapp {{n}}",
   "preset.movedToKey": "Nu på knapp {{n}}. Knapp {{from}} är ledig igen.",
   "preset.moveFailed": "Stationen kunde inte flyttas: {{err}}",
-  "preset.sourceBadge": "från {{source}}",
   "preset.spotifyBlocked.badge": "Blockerad",
   "preset.spotifyBlocked.refused": "Den här knappen förblir tyst: Spotify blockerar dess konto på (STR)-högtalare.",
   "preset.spotifyBlocked.refusedStep": "Bara Spotify kan häva det, så kontakta Spotifys support: i {{services}} ger ”{{copy}}” dig ett meddelande att skicka.",

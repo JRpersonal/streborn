@@ -271,7 +271,7 @@ function paint(force = false) {
   setText('#kaeTitle', L('title', { name: speaker }));
   setText('#kaeKeysLabel', L('keysLabel', { name: speaker }));
   placeKeyActions();
-  part('keys', [speaker, ed.presets, ed.keysErr, ed.slot, keyWebhookSlots(ed.wh.cfg), keyBlocksSigOn(ed.host, ed.presets)], '#kaeKeyArea', keyAreaHTML);
+  part('keys', [speaker, ed.presets, ed.keysErr, ed.slot, keyWebhookSlots(ed.wh.cfg), keyBlocksSigOn(ed.host, ed.presets), state.spotifyAccountNames || null], '#kaeKeyArea', keyAreaHTML);
   syncKeyBlockTip();
   paintNow(what);
   paintResult();
@@ -430,7 +430,7 @@ const busyAttr = () => (ed.busy || !ed.slot ? ' aria-disabled="true"' : '');
 
 // keyAreaHTML is the keys and the hint under them.
 function keyAreaHTML() {
-  const keys = ed.presets ? editorKeys(box, ed.presets, t) : [];
+  const keys = ed.presets ? editorKeys(box, ed.presets, t, state.spotifyAccountNames) : [];
   // A chosen key whose Spotify account is blocked says why under the keys
   // too: the badge on a key button has no focus stop of its own (#2353).
   const block = ed.presets ? blockOf(ed.slot) : null;
@@ -465,10 +465,21 @@ function keysHTML(keys) {
         + keyBlockBadgeHTML(blockOf(k.slot), t, { slot: k.slot, scope: 'editor', inButton: true });
       return `<button type="button" class="kae-key${on ? ' is-chosen' : ''}${k.empty ? ' is-empty' : ''}" data-slot="${k.slot}" data-kf="key-${k.slot}" aria-pressed="${on}">`
         + `<span class="kae-key-top"><span class="kae-key-n">${escapeHtml(k.label)}</span>${badge}</span>`
-        + `<span class="kae-key-name">${escapeHtml(k.empty ? L('keyEmpty') : k.name)}</span></button>`;
+        + `<span class="kae-key-name">${escapeHtml(k.empty ? L('keyEmpty') : k.name)}</span>`
+        + keyDetailsHTML(k.details)
+        + '</button>';
     }).join('')}</div>`;
   }).join('');
   return `<div class="kae-keyrows" role="group" aria-labelledby="kaeKeysLabel">${rows}</div>`;
+}
+
+// keyDetailsHTML is a key's details, one line each, under its name: where it
+// plays from, its bitrate, its Spotify account (keyeditormodel.js
+// editorKeys). In the muted colour of the name, never Spotify green: a
+// coloured line read like a status (discussion #1587). Part of the button's
+// name, so a screen reader hears them with the key.
+function keyDetailsHTML(details) {
+  return (details || []).map((d) => `<span class="kae-key-detail">${escapeHtml(d)}</span>`).join('');
 }
 
 // resultInnerHTML is the words of the outcome line and, after a 409, the move.

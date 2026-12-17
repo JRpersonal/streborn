@@ -567,7 +567,6 @@
   "preset.moveButton": "Move it to key {{n}}",
   "preset.movedToKey": "Now on key {{n}}. Key {{from}} is free again.",
   "preset.moveFailed": "The station could not be moved: {{err}}",
-  "preset.sourceBadge": "from {{source}}",
   "preset.spotifyBlocked.badge": "Blocked",
   "preset.spotifyBlocked.refused": "This key stays silent: Spotify blocks its account on (STR) speakers.",
   "preset.spotifyBlocked.refusedStep": "Only Spotify can lift this, so ask Spotify support: in {{services}}, \"{{copy}}\" gives you a message to send.",

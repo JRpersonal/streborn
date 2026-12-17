@@ -92,11 +92,15 @@ test.describe('the playing key in the smallest window, UI 2.0', () => {
     await expect(page.locator('#ui2Player .now-bitrate')).toHaveText('320 kbit/s');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/key-height-after-rate.png` });
 
-    // The rate is the player bar's, not the key's: the key looks as before.
-    await expect(key3.locator('.preset-bitrate')).toHaveCount(0);
+    // The rate is the player bar's, not the key's: the key looks as before
+    // and names no rate, not even on hover.
+    await expect(key3.locator('.name')).not.toHaveAttribute('title', /kbit\/s/);
     expect(await geometry(page)).toEqual(before);
-    // A rate saved on a key still shows on it.
-    await expect(page.locator('#presets .preset[data-slot="5"] .preset-bitrate')).toHaveText('320 kbit/s');
+    // A rate saved on a key is named on its hover title, not printed on it
+    // (discussion #1587).
+    const key5 = page.locator('#presets .preset[data-slot="5"]');
+    await expect(key5.locator('.name')).toHaveAttribute('title', /\n320 kbit\/s(\n|$)/);
+    await expect(key5).not.toContainText('320 kbit/s', { useInnerText: true });
 
     // Every picture of a row stands at the same place, the playing key's too.
     for (const row of [before.slice(0, 3), before.slice(3, 6)]) {

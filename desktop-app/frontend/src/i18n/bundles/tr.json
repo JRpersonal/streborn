@@ -538,7 +538,6 @@
   "preset.moveButton": "{{n}} numaralı tuşa taşı",
   "preset.movedToKey": "Artık {{n}} numaralı tuşta. {{from}} numaralı tuş yeniden boş.",
   "preset.moveFailed": "İstasyon taşınamadı: {{err}}",
-  "preset.sourceBadge": "kaynak: {{source}}",
   "preset.spotifyBlocked.badge": "Engelli",
   "preset.spotifyBlocked.refused": "Bu tuş ses vermez: Spotify, (STR) hoparlörlerinde bu tuşun hesabını engelliyor.",
   "preset.spotifyBlocked.refusedStep": "Bunu yalnızca Spotify kaldırabilir, bu yüzden Spotify desteğine yaz: {{services}} bölümünde \"{{copy}}\" sana gönderilecek bir mesaj verir.",

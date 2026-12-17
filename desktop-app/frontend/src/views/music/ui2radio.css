@@ -264,7 +264,7 @@ html.ui2 #view-box .preset.playing {
 }
 html.ui2 #view-box .preset.error { background: var(--u-surface); border-color: var(--u-danger); box-shadow: none; }
 html.ui2 #view-box .preset :is(.name, .preset-text .name) { color: var(--u-text); }
-html.ui2 #view-box .preset :is(.num, .preset-bitrate, .preset-source, .preset-box-hint, .preset-hint, .url) { color: var(--u-muted); }
+html.ui2 #view-box .preset :is(.num, .preset-box-hint, .preset-hint, .url) { color: var(--u-muted); }
 html.ui2 #view-box .preset.lost .preset-box-hint { color: var(--u-warn); }
 html.ui2 #view-box .preset .preset-state.state-play { color: var(--u-ok); }
 html.ui2 #view-box .preset .preset-state.state-buf { color: var(--u-warn); }
@@ -357,7 +357,7 @@ html.ui2 #view-box .preset .name {
 @media (width >= 1440px) {
   html.ui2 #view-box .preset .name { font-size: var(--u-fs-lg); }
 }
-html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source, .preset-box-hint) {
+html.ui2 #view-box .preset .preset-box-hint {
   margin-top: 2px;
   font-size: var(--u-fs-xs);
   line-height: 1.3;
@@ -391,7 +391,7 @@ html.ui2 #view-box .preset .preset-state:is(.state-idle, .state-short) {
 }
 @container ui2keys (width >= 1200px) {
   html.ui2 #view-box .preset { --ui2-key-logo: 56px; }
-  html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source, .preset-box-hint) { font-size: var(--u-fs-sm); }
+  html.ui2 #view-box .preset .preset-box-hint { font-size: var(--u-fs-sm); }
 }
 @container ui2keys (width < 760px) {
   html.ui2 #view-box .preset { --ui2-key-logo: 40px; }

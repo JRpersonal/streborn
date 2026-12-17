@@ -567,7 +567,6 @@
   "preset.moveButton": "移到预设键 {{n}}",
   "preset.movedToKey": "现在在预设键 {{n}} 上。预设键 {{from}} 已重新空出。",
   "preset.moveFailed": "无法移动电台：{{err}}",
-  "preset.sourceBadge": "来自 {{source}}",
   "preset.spotifyBlocked.badge": "已封禁",
   "preset.spotifyBlocked.refused": "这个预设键不会出声：Spotify 在 (STR) 音箱上封禁了它的账号。",
   "preset.spotifyBlocked.refusedStep": "只有 Spotify 能解除封禁，所以请联系 Spotify 客服：在 {{services}} 中，“{{copy}}”会给你一段可以发送的消息。",

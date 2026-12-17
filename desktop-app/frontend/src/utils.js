@@ -412,12 +412,13 @@ export function keyBitrate(p) {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-// presetNameTitle is the hover title of a preset key's name. The station
-// address normally rides on the bitrate line (#2103); a key with no known rate
-// has no such line, so the address moves onto the name's title instead of
-// being lost.
-export function presetNameTitle(name, bitrateLine, address) {
-  return !bitrateLine && address ? `${name}\n${address}` : name;
+// presetNameTitle is the hover title of a preset key's name on the Radio
+// screen: the name, then one line per detail the key no longer prints
+// (presetdetails.js: where it plays from, its bitrate, its Spotify account,
+// discussion #1587), then the station address. The address rode on the
+// bitrate line's title (#2103) until that line left the key.
+export function presetNameTitle(name, details, address) {
+  return [name, ...(Array.isArray(details) ? details : []), address].filter(Boolean).join('\n');
 }
 
 // queueSaveFallsThrough reports whether a failed folder save (SaveQueuePreset)

@@ -567,7 +567,6 @@
   "preset.moveButton": "Spostala sul tasto {{n}}",
   "preset.movedToKey": "Ora è sul tasto {{n}}. Il tasto {{from}} è di nuovo libero.",
   "preset.moveFailed": "Non è stato possibile spostare la stazione: {{err}}",
-  "preset.sourceBadge": "da {{source}}",
   "preset.spotifyBlocked.badge": "Bloccato",
   "preset.spotifyBlocked.refused": "Questo tasto resta muto: Spotify blocca il suo account sugli altoparlanti (STR).",
   "preset.spotifyBlocked.refusedStep": "Solo Spotify può sbloccarlo, quindi chiedi al supporto di Spotify: in {{services}}, «{{copy}}» ti dà un messaggio da inviare.",

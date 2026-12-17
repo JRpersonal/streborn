@@ -39,7 +39,6 @@
   --c-bg: #1a1a1a;          /* page background */
   --c-surface: #222;        /* cards, bars, raised surfaces */
   --c-surface-2: #2a2a2a;   /* slightly higher surface / soft fills */
-  --c-spotify-text: #1ED760; /* Spotify green, 7.5:1 on this surface */
   --c-startvol: #f0b429;    /* the start-volume mark, 8.5:1 here and never blue */
   --c-maxvol: #ff7b72;      /* the volume-ceiling mark: red, never amber or blue */
   --c-surface-3: #333;      /* highest surface / hover */
@@ -116,7 +115,6 @@ html.a11y-light {
   --c-bg: #ffffff;
   --c-surface: #f5f5f6;
   --c-surface-2: #ececee;
-  --c-spotify-text: #0F6B3B; /* 5.6:1 here; the brand green measures 1.63:1 */
   --c-startvol: #b06a00;    /* 3.9:1 here; the dark amber washes out on white */
   --c-maxvol: #c62828;
   --c-surface-3: #e2e2e5;
@@ -171,7 +169,6 @@ html.a11y-contrast {
   --c-bg: #000000;
   --c-surface: #000000;
   --c-surface-2: #111111;
-  --c-spotify-text: #1ED760; /* 9.4:1 on this one */
   --c-startvol: #ffc145;    /* loud on black, like everything else in here */
   --c-maxvol: #ff8a80;
   --c-surface-3: #1a1a1a;
@@ -2251,20 +2248,10 @@ html.a11y-light .preset.error .name { color: #991b1b; }
 }
 .preset .num { font-size: 11px; color: var(--c-muted); }
 .preset .name { font-size: 14px; font-weight: 600; margin-top: 2px; }
-.preset-bitrate { font-size: 10px; font-weight: 400; color: var(--c-muted); margin-top: 1px; line-height: 1.1; }
-/* The Spotify account line, at a green that can actually be read.
-   #1ED760 is Spotify's brand green and it works on a dark surface (7.5:1 on
-   #2a2a2a). On the light surface it measures 1.63:1, and 4.5:1 is what 10px
-   text needs, so for half the users this line was a smear. The 0.85 opacity
-   pushed it further down. The same reporter has filed contrast bugs five times
-   before and screenshots in light mode; this is the sixth.
-   So: the brand green stays where it carries, and the light theme gets a darker
-   one that still reads as Spotify (5.6:1 on #ececee). Defined as a token in
-   both palettes, like every other colour here, rather than a literal that only
-   one theme was ever checked against. */
-.preset-account { font-size: 10px; font-weight: 400; color: var(--c-spotify-text); margin-top: 1px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* DLNA preset: small muted "from <server>" badge, same shape as the Spotify account line. */
-.preset-source { font-size: 10px; font-weight: 400; margin-top: 1px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-muted); }
+/* A key prints its name and nothing more about what it holds: where it plays
+   from, its bitrate and its Spotify account (once a green line) made the keys
+   busy (discussion #1587). They stand in the name's hover title and in a
+   visually hidden .preset-details line for screen readers (presetdetails.js). */
 /* Box-native preset (one the box owns, e.g. Deezer): a subtly distinct tile and a
    small hint that tapping recalls it on the speaker. */
 .preset.box-native { border-style: dashed; border-color: var(--c-border); }

@@ -538,7 +538,6 @@
   "preset.moveButton": "Déplacer vers la touche {{n}}",
   "preset.movedToKey": "Maintenant sur la touche {{n}}. La touche {{from}} est de nouveau libre.",
   "preset.moveFailed": "La station n'a pas pu être déplacée : {{err}}",
-  "preset.sourceBadge": "de {{source}}",
   "preset.spotifyBlocked.badge": "Bloquée",
   "preset.spotifyBlocked.refused": "Cette touche reste muette : Spotify bloque son compte sur les enceintes (STR).",
   "preset.spotifyBlocked.refusedStep": "Seul Spotify peut lever ce blocage, alors contacte le support Spotify : dans {{services}}, « {{copy}} » te donne un message à envoyer.",
