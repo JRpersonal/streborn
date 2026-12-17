@@ -98,9 +98,17 @@ func TestSleepFadesOutThenSwitchesOffThenPutsTheLevelBack(t *testing.T) {
 func TestSleepFadeStopsWhenTheVolumeIsTurnedUp(t *testing.T) {
 	t.Parallel()
 	f := &fakeBox{source: "UPNP", levels: map[string]int{selfHost: 20}}
+	// The person's volume key, right after the fade's second step. Counted,
+	// not matched on a level: the fade steps by elapsed time and can skip
+	// any given level on a busy machine (see the turned-down test below).
+	steps := 0
 	f.onSet = func(f *fakeBox, host string, level int) {
-		if host == selfHost && level == 18 {
-			f.levels[host] = 25 // the person's volume key, right after a fade step
+		if host != selfHost {
+			return
+		}
+		steps++
+		if steps == 2 {
+			f.levels[host] = 25
 		}
 	}
 	s := newSleepServer()
@@ -123,8 +131,17 @@ func TestSleepFadeStopsWhenTheVolumeIsTurnedUp(t *testing.T) {
 func TestSleepFadeCarriesOnWhenTheVolumeIsTurnedDown(t *testing.T) {
 	t.Parallel()
 	f := &fakeBox{source: "UPNP", levels: map[string]int{selfHost: 40}}
+	// The person turns it down right after the fade's SECOND step. Counted,
+	// not matched on a level: the fade steps by elapsed time, so on a busy
+	// machine it skips levels, and a trigger on "38" never fired when the
+	// second step happened to be 36 (about 1 run in 10).
+	steps := 0
 	f.onSet = func(f *fakeBox, host string, level int) {
-		if host == selfHost && level == 38 {
+		if host != selfHost {
+			return
+		}
+		steps++
+		if steps == 2 {
 			f.levels[host] = 10
 		}
 	}
@@ -136,7 +153,10 @@ func TestSleepFadeCarriesOnWhenTheVolumeIsTurnedDown(t *testing.T) {
 		t.Fatalf("the speaker was not switched off; events: %v", f.eventList())
 	}
 	before, _, _ := setsFor(f.eventList(), selfHost)
-	for _, n := range before[2:] { // 39, 38, then the person's 10
+	if len(before) < 2 {
+		t.Fatalf("the fade wrote %v, want at least the two steps before the person's change", before)
+	}
+	for _, n := range before[2:] { // two fade steps, then the person's 10
 		if n > 10 {
 			t.Errorf("after the person turned it down to 10 the fade wrote %d: %v", n, before)
 			break

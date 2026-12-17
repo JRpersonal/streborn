@@ -261,6 +261,12 @@ func TestAnnounceResumesTheStationOnlyAfterTheClipIsReleased(t *testing.T) {
 	b := &announceBox{volume: 35, clipHangs: true, stopLag: 3,
 		np: nowPlayingSnapshot{Source: nativeRadioSource, Location: loc, ItemName: "SWR3", PlayStatus: "PLAY_STATE"}}
 	s := newAnnounceServer(t, b)
+	// The fake releases the clip on its third read after the stop. The fast
+	// clock's 50 ms leave wait does not always fit three reads on a loaded
+	// machine (a 1 ms sleep can take 15 ms on Windows), and the resume then
+	// went out "anyway" before the teardown. The wait ends at the release, so
+	// a long bound costs nothing here.
+	s.announceTiming.leaveWait = 10 * time.Second
 	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
 
 	if got, want := b.seen(), "stop,teardown,setvolume:35,select:"+loc; !strings.HasSuffix(got, want) {

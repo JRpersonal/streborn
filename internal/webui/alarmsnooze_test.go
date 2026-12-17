@@ -366,7 +366,10 @@ func TestAuxSnoozesARingingAlarm(t *testing.T) {
 	if p.silenced.Load() != 0 {
 		t.Error("a STOP went out on top of the firmware's switch to AUX")
 	}
-	if !waitFor(func() bool { return h.firedCount() == 2 }) {
+	// The re-ring comes after the snooze AND the AUX leave window (150 ms of
+	// 10 ms polls), which left little of waitFor's half second on a loaded
+	// machine. The wait ends at the re-ring, so a long bound costs nothing.
+	if !waitForLong(5*time.Second, func() bool { return h.firedCount() == 2 }) {
 		t.Fatal("the alarm did not ring again after an AUX snooze, although the speaker sat on AUX")
 	}
 }
