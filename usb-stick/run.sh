@@ -39,21 +39,6 @@
 
 set -u
 
-# STICK path discovery: Bose's udev rule mounts the USB stick at
-# /media/sda1 on every model we have observed (ST10 micro-USB,
-# ST20/30 USB-A — same /etc/udev/scripts/mount.sh). Keep sda1 as
-# the primary path so existing boxes do not change behaviour, and
-# probe /media/sd[a-d]1 as a fallback if a firmware variant ever
-# numbers differently (defensive, no live evidence of this yet).
-STICK="/media/sda1"
-if [ ! -e "$STICK/run.sh" ] && [ ! -e "$STICK/streborn-armv7l" ]; then
-    for cand in /media/sdb1 /media/sdc1 /media/sdd1; do
-        if [ -e "$cand/run.sh" ] || [ -e "$cand/streborn-armv7l" ]; then
-            STICK="$cand"
-            break
-        fi
-    done
-fi
 # Defined HERE, above their first caller, for the same reason as
 # install_boot_script below: sh runs this file top to bottom.
 # usb-stick/tests/foreign_stick_test.sh guards the order.
@@ -104,25 +89,86 @@ usb_stick_mounts() {
     done < "${PROC_MOUNTS:-/proc/mounts}"
 }
 
+stick_partition_unmounted() {
+    # Returns 0 when a USB stick has a partition that is not mounted (yet).
+    #
+    # A GPT stick carries an EFI system partition first and STR's files on the
+    # second (#2597). Bose's udev mounts the two one after the other, so for a
+    # moment only the EFI partition is mounted, carries no marker, and the
+    # stick looked like a user's own; the boot then went on without it. An
+    # extended-partition container (a handful of sectors, the parent of a
+    # logical sda5) is never mounted and is not counted. SYS_BLOCK is a test
+    # seam and nothing else; on the speaker it is /sys/block.
+    for _spu in "${SYS_BLOCK:-/sys/block}"/sd*/sd*[0-9]; do
+        [ -d "$_spu" ] || continue
+        _spu_sz=$(cat "$_spu/size" 2>/dev/null)
+        [ "${_spu_sz:-0}" -gt 64 ] 2>/dev/null || continue
+        awk -v n="${_spu##*/}" '{ d = $1; sub(/.*\//, "", d); if (d == n) f = 1 } END { exit !f }' \
+            "${PROC_MOUNTS:-/proc/mounts}" 2>/dev/null || return 0
+    done
+    return 1
+}
+
 foreign_stick_only() {
     # Returns 0 when at least one USB stick is mounted and none of the mounted
     # ones carries an STR or Bose marker: the only stick in the speaker is the
     # user's own. The boot then goes on as if no stick were in. Returns 1 when
     # nothing is mounted (yet), so a stick that is still mounting is waited on
-    # as before, and when any mounted stick is ours.
+    # as before, when any mounted stick is ours, and while a partition of a
+    # stick is still unmounted (stick_partition_unmounted).
     _fso_rc=1
     for _fso_mnt in $(usb_stick_mounts); do
         stick_has_str_marker "$_fso_mnt" && return 1
         _fso_rc=0
     done
+    [ "$_fso_rc" = 0 ] && stick_partition_unmounted && return 1
     return $_fso_rc
 }
+
+find_str_stick() {
+    # Prints the mount point of the STR stick and returns 0, or returns 1 when
+    # no mounted stick carries the STR program files.
+    #
+    # KEEP BYTE-IDENTICAL to its twin in the other file, like the helpers
+    # above; usb-stick/tests/foreign_stick_test.sh fails if the copies drift.
+    #
+    # Any partition counts, not only the first. A stick partitioned with GPT
+    # (what macOS and some Windows tools write) carries an EFI system partition
+    # first and the STR files on the second, so Bose's udev mounts the EFI
+    # partition at /media/sda1 and STR's files at /media/sda2 (#2597). An EFI
+    # partition never holds run.sh or the agent, so it is passed over by
+    # itself. /media/sda1 is looked at first, so every speaker that found its
+    # stick there before keeps finding it there.
+    for _fss in /media/sda1 /media/sd*; do
+        if [ -e "$_fss/run.sh" ] || [ -e "$_fss/streborn-armv7l" ]; then
+            echo "$_fss"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# STICK path discovery: Bose's udev rule mounts the USB stick at
+# /media/sda1 on every model we have observed (ST10 micro-USB,
+# ST20/30 USB-A — same /etc/udev/scripts/mount.sh), so sda1 stays the
+# default and the first place looked at. find_str_stick also finds the STR
+# files on any other partition or device (/media/sda2 behind an EFI system
+# partition, #2597). A stick that is still mounting is looked for again in
+# the stick wait further down, which re-derives the paths below.
+STICK=$(find_str_stick) || STICK="/media/sda1"
 
 PERSIST="/mnt/nv/streborn"
 # The active log lives in tmpfs (/tmp) so the NAND flash is not worn out
 # in continuous operation. On every start we save the previous log to
 # NAND as previous.log (survives a box reboot).
 LOG="/tmp/streborn-agent.log"
+# STICK_READ_MARK says that THIS boot read STR's files from a stick: where, and
+# which version the stick carried. tmpfs, so a reboot forgets it. The agent
+# reports it on /api/agent/version (stickRead), and the desktop app says "the
+# speaker read the stick" only when it is there (#2597). Written right after
+# the stick -> NAND sync, removed here so a second run in one boot starts clean.
+STICK_READ_MARK="/tmp/streborn-stick-read"
+rm -f "$STICK_READ_MARK" 2>/dev/null
 PREV_LOG="$PERSIST/previous.log"
 PIDFILE="$PERSIST/agent.pid"
 
@@ -133,14 +179,10 @@ if [ -f "$LOG" ] && [ -s "$LOG" ]; then
 fi
 : > "$LOG"
 
-STICK_BIN="$STICK/streborn-armv7l"
-[ -e "$STICK_BIN" ] || STICK_BIN="$STICK/streborn"
 CACHED_BIN="$PERSIST/bin/streborn-armv7l"
 # go-librespot: the Spotify Connect sidecar (#78). Cached stick -> NAND the
 # same way as the agent so it survives stick removal + reboot.
-STICK_GLR="$STICK/go-librespot"
 CACHED_GLR="$PERSIST/bin/go-librespot"
-STICK_VER_FILE="$STICK/version.txt"
 NAND_VER_FILE="$PERSIST/version.txt"
 
 # LD_PRELOAD shim for chipset-whitelist hijack of Bose's SoftwareUpdate
@@ -152,7 +194,6 @@ NAND_VER_FILE="$PERSIST/version.txt"
 # libProtobufMessagingIPC / libIPC / libSoundTouchInternal libraries.
 # See usb-stick/shim/README.md for the full story and
 # project_taigan_chipset_whitelist memory.
-STICK_SHIM="$STICK/str-shim.so"
 NAND_SHIM="$PERSIST/lib/str-shim.so"
 
 mkdir -p "$PERSIST/bin" "$PERSIST/lib" "$PERSIST/logs" "$PERSIST/state" 2>/dev/null
@@ -172,7 +213,21 @@ log() {
 # the Bose clock (which is wrong until WLAN+NTP succeed — early lines
 # read "Mon Jul  6 20:15:06 GMT 2015" and only become real after
 # association). Uptime is monotonic from kernel boot and unaffected.
-SETUP_LOG="$STICK/setup.log"
+#
+# derive_stick_paths sets every path on the stick from $STICK: the agent
+# (STICK_BIN), the Spotify engine (STICK_GLR), the version stamp
+# (STICK_VER_FILE), the shim (STICK_SHIM) and setup.log (SETUP_LOG). It runs
+# here and again after the stick wait, which can find the stick at another
+# mount point than the one known this early (#2597).
+derive_stick_paths() {
+    STICK_BIN="$STICK/streborn-armv7l"
+    [ -e "$STICK_BIN" ] || STICK_BIN="$STICK/streborn"
+    STICK_GLR="$STICK/go-librespot"
+    STICK_VER_FILE="$STICK/version.txt"
+    STICK_SHIM="$STICK/str-shim.so"
+    SETUP_LOG="$STICK/setup.log"
+}
+derive_stick_paths
 # NAND mirror so a stick-less normal-boot (no /media/sda1 mount or
 # stick yanked) still records the WLAN provisioning trace. Without
 # this every reboot without the stick was a black box — we could
@@ -448,17 +503,24 @@ start_stick_log_mirror() {
     (
         sleep 60
         while :; do
+            # The stick wait can find the stick at another mount point after
+            # this loop was started (#2597); the mark holds where it is.
+            _slm_dir="$STICK"
+            if [ -r "$STICK_READ_MARK" ]; then
+                _slm_p=$(sed -n 's/^path=//p' "$STICK_READ_MARK" 2>/dev/null | head -1)
+                [ -n "$_slm_p" ] && _slm_dir="$_slm_p"
+            fi
             # Only onto an STR stick: a music stick left in the speaker is
             # the user's, and gets no setup.log (stick_has_str_marker).
-            if [ -d "$STICK" ] && [ -r "$SETUP_LOG_NAND" ] && stick_has_str_marker "$STICK"; then
+            if [ -d "$_slm_dir" ] && [ -r "$SETUP_LOG_NAND" ] && stick_has_str_marker "$_slm_dir"; then
                 # sync after the rename so the FAT directory entry + cluster
                 # chain actually reach the stick. Without it the write sits in
                 # the OS buffer and a power-cycle (users cut power to reboot the
                 # speaker) corrupts the file that is mid-mirror: Windows then
                 # reports setup.log as "corrupted and unreadable" and the one
                 # diagnostic we need is lost (live-seen on an ST20 install).
-                if cp "$SETUP_LOG_NAND" "$SETUP_LOG.mirror" 2>/dev/null \
-                    && mv "$SETUP_LOG.mirror" "$SETUP_LOG" 2>/dev/null; then
+                if cp "$SETUP_LOG_NAND" "$_slm_dir/setup.log.mirror" 2>/dev/null \
+                    && mv "$_slm_dir/setup.log.mirror" "$_slm_dir/setup.log" 2>/dev/null; then
                     sync 2>/dev/null
                 fi
             fi
@@ -1076,10 +1138,23 @@ stage_ram_binary() {
 # fsck and a second rw mount over Bose's own mount of it. Now the wait stops
 # as soon as foreign_stick_only says so, the recovery below is skipped, and the
 # boot goes on as if no stick were in.
+#
+# The stick is looked for on every partition each second (find_str_stick), not
+# only where it was expected at the top: a GPT stick has STR's files on
+# /media/sda2 behind an EFI system partition at /media/sda1 (#2597). Before,
+# such a stick was waited on for the full 25s, then fscked while mounted and
+# mounted a second time over the EFI partition, and on some boots never read.
 _stick_foreign=""
+_stick_at_top="$STICK"
 if [ -e /sys/block/sda ] || [ -e /dev/sda1 ]; then
     _stick_wait=0
     while [ $_stick_wait -lt 25 ]; do
+        if _stick_found=$(find_str_stick); then
+            STICK="$_stick_found"
+            derive_stick_paths
+            [ $_stick_wait -gt 0 ] && setup_log "stick: filesystem mounted after ${_stick_wait}s wait"
+            break
+        fi
         if [ -e "$STICK_BIN" ] || [ -e "$STICK_VER_FILE" ] || [ -e "$STICK/run.sh" ] || [ -e "$STICK/wlan.conf" ]; then
             [ $_stick_wait -gt 0 ] && setup_log "stick: filesystem mounted after ${_stick_wait}s wait"
             break
@@ -1134,6 +1209,17 @@ if [ -e /sys/block/sda ] || [ -e /dev/sda1 ]; then
                 setup_log "stick: $_dev is mounted at $_dev_mnt and is not an STR stick, leaving it alone"
                 continue
             fi
+            # A mounted STR stick is used where it is. fsck on a mounted file
+            # system, or mounting it a second time, corrupts it.
+            if [ -n "$_dev_mnt" ]; then
+                if [ -e "$_dev_mnt/run.sh" ] || [ -e "$_dev_mnt/streborn-armv7l" ] || [ -e "$_dev_mnt/install.sh" ]; then
+                    STICK="$_dev_mnt"
+                    setup_log "stick: using $_dev where it is mounted ($_dev_mnt)"
+                    break
+                fi
+                setup_log "stick: $_dev is mounted at $_dev_mnt and carries no STR program files, leaving it alone"
+                continue
+            fi
             if [ -z "$_dev_mnt" ] && mount -t vfat -o ro "$_dev" /media/sda1 2>/dev/null; then
                 _dev_str=""
                 stick_has_str_marker /media/sda1 && _dev_str=1
@@ -1162,6 +1248,10 @@ if [ -e /sys/block/sda ] || [ -e /dev/sda1 ]; then
     fi
 else
     setup_log "stick: no USB block device, stickless NAND-only boot (no wait)"
+fi
+if [ "$STICK" != "$_stick_at_top" ]; then
+    derive_stick_paths
+    setup_log "stick: STR's files are at $STICK"
 fi
 
 # Defined HERE, above its first caller, on purpose: sh runs this file top to
@@ -1322,6 +1412,15 @@ fi
 
 cleanup_nand
 sync_stick_to_nand_always
+if [ -e "$STICK/run.sh" ] || [ -e "$STICK_BIN" ]; then
+    _srm_ver=$(head -c 40 "$STICK_VER_FILE" 2>/dev/null | tr -d '\r\n')
+    {
+        echo "path=$STICK"
+        echo "version=$_srm_ver"
+        echo "uptime=$(uptime_s)"
+    } > "$STICK_READ_MARK" 2>/dev/null
+    setup_log "stick: read STR's files from $STICK (stick version ${_srm_ver:-unknown})"
+fi
 
 # === Shim deploy + LATE swap (after Bose mesh stabilizes) ===
 #

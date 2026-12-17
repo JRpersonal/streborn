@@ -1715,6 +1715,8 @@
   "setup.awaitAlreadyStr": "Ten głośnik ma już zainstalowane ST Reborn. Nie musisz instalować ponownie. Możesz kontynuować, a jeśli dostępna będzie nowsza wersja, zostanie Ci zaproponowana aktualizacja.",
   "setup.awaitStickOnStrSame": "{{name}} ma już ST Reborn. Głośnik odczytał pendrive przy starcie i działa z ST Reborn {{now}}. Nie ma nic do instalowania.",
   "setup.awaitStickOnStrChanged": "{{name}} miał już ST Reborn {{before}}. Głośnik odczytał pendrive przy starcie i działa teraz z ST Reborn {{now}}. Nie ma nic do instalowania.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} działa już z ST Reborn {{now}} i uruchomił się ponownie z włożonym pendrive'em. Nie ma nic do instalowania.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} miał ST Reborn {{before}}, a od ponownego uruchomienia działa z ST Reborn {{now}}. Nie ma nic do instalowania.",
   "setup.awaitStickOnStrTakeOut": "Wyjmij teraz pendrive. Dopóki jest włożony, głośnik przy każdym starcie kopiuje na siebie wersję ST Reborn z pendrive'a, więc późniejsza aktualizacja z tej aplikacji zostałaby cofnięta.",
   "setup.awaitStickOnStrOlder": "Chcesz wrócić do starszej wersji? Przygotuj pendrive w tej starszej wersji aplikacji:",
   "setup.awaitStickOnStrOlderLink": "starsze wersje",

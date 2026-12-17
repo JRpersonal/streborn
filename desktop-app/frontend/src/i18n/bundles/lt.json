@@ -1715,6 +1715,8 @@
   "setup.awaitAlreadyStr": "Šioje kolonėlėje jau įdiegta ST Reborn. Diegti iš naujo nereikia. Galite tęsti, o jei bus prieinama naujesnė versija, jums bus pasiūlytas atnaujinimas.",
   "setup.awaitStickOnStrSame": "{{name}} jau veikia ST Reborn. Kolonėlė paleidžiama nuskaitė atmintinę ir veikia su ST Reborn {{now}}. Nieko diegti nereikia.",
   "setup.awaitStickOnStrChanged": "{{name}} jau veikė ST Reborn {{before}}. Kolonėlė paleidžiama nuskaitė atmintinę ir dabar veikia su ST Reborn {{now}}. Nieko diegti nereikia.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} jau veikia ST Reborn {{now}}, o kolonėlė buvo paleista iš naujo su įkišta atmintine. Nieko diegti nereikia.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} veikė ST Reborn {{before}}, o po paleidimo iš naujo veikia ST Reborn {{now}}. Nieko diegti nereikia.",
   "setup.awaitStickOnStrTakeOut": "Dabar ištraukite atmintinę. Kol ji įkišta, kolonėlė kiekvieną kartą paleidžiama nusikopijuoja ST Reborn versiją iš atmintinės, todėl vėlesnis atnaujinimas iš šios programos būtų atšauktas.",
   "setup.awaitStickOnStrOlder": "Norite grįžti prie senesnės versijos? Paruoškite atmintinę su ta senesne programos versija:",
   "setup.awaitStickOnStrOlderLink": "senesnės versijos",

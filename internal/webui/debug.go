@@ -111,20 +111,35 @@ func stickReallyMounted() (bool, string) {
 
 // stickMountDir returns the mount directory of a real, inserted STR stick, or
 // "" when none is present. Same positive-proof contract as stickReallyMounted
-// (#179): a readable STR marker on a mounted /media/<disk>1, never a bare
+// (#179): a readable STR marker on a mounted /media/<disk><n>, never a bare
 // removable/USB block device.
+//
+// Every partition counts, <disk>1 first. A GPT stick carries an EFI system
+// partition first and STR's files on the second (#2597); the boot scripts read
+// STR's files there, so the OTA stick refresh has to write there too, or the
+// stick's old agent undoes the update at the next boot (#381).
 func stickMountDir() string {
 	for _, disk := range []string{"sda", "sdb"} {
 		if !diskIsRemovableUSB(disk) {
 			continue
 		}
-		mnt := filepath.Join(mediaRoot, disk+"1")
-		// Sticks that predate version.txt count via the STR stick layout itself.
-		// All markers only exist on a real, inserted stick, so the #179 phantom
-		// sda with no mount stays false.
-		for _, marker := range []string{"version.txt", "install.sh", "run.sh", "streborn-armv7l"} {
-			if _, err := os.Stat(filepath.Join(mnt, marker)); err == nil {
-				return mnt
+		first := filepath.Join(mediaRoot, disk+"1")
+		mnts := []string{first}
+		if more, err := filepath.Glob(filepath.Join(mediaRoot, disk+"[0-9]*")); err == nil {
+			for _, m := range more {
+				if m != first {
+					mnts = append(mnts, m)
+				}
+			}
+		}
+		for _, mnt := range mnts {
+			// Sticks that predate version.txt count via the STR stick layout
+			// itself. All markers only exist on a real, inserted stick, so the
+			// #179 phantom sda with no mount stays false.
+			for _, marker := range []string{"version.txt", "install.sh", "run.sh", "streborn-armv7l"} {
+				if _, err := os.Stat(filepath.Join(mnt, marker)); err == nil {
+					return mnt
+				}
 			}
 		}
 	}
@@ -284,6 +299,9 @@ func (s *Server) handleDebugState(w http.ResponseWriter, r *http.Request) {
 		"region_txt":    readTail("/mnt/nv/streborn/region.txt"),
 		"name_txt":      readTail("/mnt/nv/streborn/name.txt"),
 		"stick_listing": listDir("/media/sda1"),
+		// Which stick this boot read STR's files from, and its version
+		// (run.sh's mark, usbstick.go). Absent: the boot read no stick (#2597).
+		"stick_read":    readTail(stickReadMark),
 		"media_listing": listDir("/media"),
 		"nv_listing":    listDir("/mnt/nv/streborn"),
 		// The /mnt/nv ROOT, not just STR's own subdir: a stock or STR-only box

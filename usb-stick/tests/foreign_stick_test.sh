@@ -58,7 +58,7 @@ sandbox() {
         -e 's#\[ -b #[ -e #g'
 }
 
-HELPERS="stick_has_str_marker usb_stick_mounts foreign_stick_only"
+HELPERS="stick_has_str_marker usb_stick_mounts stick_partition_unmounted foreign_stick_only find_str_stick"
 
 # ---- the copies must be identical ------------------------------------------
 
@@ -126,7 +126,13 @@ reset_media() {
     mkdir -p "$M/sda1" "$M/sdb1" "$WORK/dev" "$WORK/content"
     : > "$WORK/mounts"
     PROC_MOUNTS="$WORK/mounts"
-    export PROC_MOUNTS
+    SYS_BLOCK="$WORK/sys/block"
+    export PROC_MOUNTS SYS_BLOCK
+}
+# The kernel's view of a partition: /sys/block/<disk>/<part>/size in sectors.
+partition() {
+    mkdir -p "$WORK/sys/block/$1/$2"
+    echo "${3:-409600}" > "$WORK/sys/block/$1/$2/size"
 }
 reset_media
 
@@ -292,7 +298,8 @@ check "rc.local: a marked stick without run.sh is waited on as before" 30 "$(sle
     for fn in $HELPERS; do extract "$RUN" "$fn"; done
     echo "$SLEEP_STUB"
     echo 'setup_log() { echo "$*" >> "$WORK/setup.log"; }'
-    echo 'STICK="/media/sda1"; STICK_BIN="$STICK/streborn-armv7l"; STICK_VER_FILE="$STICK/version.txt"'
+    extract "$RUN" derive_stick_paths
+    echo 'STICK="/media/sda1"; derive_stick_paths'
     awk '$0 == "_stick_foreign=\"\"" { s = 1 } s { print } s && $0 == "fi" { exit }' "$RUN"
     echo 'echo "STICK=$STICK foreign=$_stick_foreign"'
 } | sandbox > "$WORK/run_wait.sh"
@@ -376,15 +383,105 @@ OUT=$(run_wait)
 if called "fsck|mount"; then fail "run.sh touched a music stick on sdb1: $(cat "$WORK/calls")"; else ok; fi
 check "run.sh: a music stick on sdb1 is not waited on" 0 "$(sleeps)"
 
+# ---- a GPT stick: EFI system partition first, STR's files second (#2597) ----
+#
+# Bose's udev mounts both partitions: the EFI one (FAT, label EFI, an EFI
+# folder) at /media/sda1 and STR's files at /media/sda2. Before, rc.local only
+# looked at /media/sd[a-d]1 and run.sh at /media/sda1, so the stick was waited
+# on for the full time, fscked while mounted and mounted again over the EFI
+# partition, or never read at all.
+
+reset_media
+mkdir -p "$M/sda2"
+device sda1 EFI
+device sda2 song.mp3
+partition sda sda1
+partition sda sda2
+mounted sda1
+foreign_stick_only
+check "only the EFI partition mounted, the second still pending: not 'foreign only'" 1 $?
+mounted sda2
+foreign_stick_only
+check "a Mac-formatted music stick (EFI + music, both mounted) is 'foreign only'" 0 $?
+reset_media
+device sda1 song.mp3
+partition sda sda1
+partition sda sda2 2
+mounted sda1
+foreign_stick_only
+check "an extended-partition container is not waited on" 0 $?
+
+reset_media
+mkdir -p "$M/sda2"
+device sda1 EFI
+device sda2 run.sh install.sh streborn-armv7l version.txt rc.local
+partition sda sda1
+partition sda sda2
+mounted sda1
+mounted sda2
+check "find_str_stick: STR's files on the second partition are found" "$M/sda2" "$(find_str_stick)"
+OUT=$(rc_loop)
+check "rc.local: a GPT stick is found on its second partition" "STICK_PATH=$M/sda2" "$OUT"
+check "rc.local: a GPT stick costs no wait" 0 "$(sleeps)"
+OUT=$(run_wait)
+case "$OUT" in *"STICK=$M/sda2 "*) ok ;; *) fail "run.sh: a GPT stick was not found on its second partition: $OUT" ;; esac
+check "run.sh: a GPT stick costs no wait" 0 "$(sleeps)"
+if called "mount|fsck"; then fail "run.sh fscked or mounted a GPT stick it could read where it was: $(cat "$WORK/calls")"; else ok; fi
+
+# The STR partition mounts a few seconds after the EFI one: waited on, then
+# found where it is, with no fsck and no second mount.
+reset_media
+mkdir -p "$M/sda2"
+device sda1 EFI
+device sda2 run.sh streborn-armv7l version.txt
+partition sda sda1
+partition sda sda2
+mounted sda1
+cat > "$STUBS/late-mount" <<EOF
+#!/bin/sh
+n=\$(wc -l < "$WORK/sleeps" 2>/dev/null | tr -d ' \t')
+if [ "\${n:-0}" = 3 ]; then
+    cp -R "$WORK/content/sda2/." "$M/sda2/"
+    echo "$WORK/dev/sda2 $M/sda2 vfat rw 0 0" >> "$WORK/mounts"
+fi
+EOF
+chmod +x "$STUBS/late-mount"
+sed -e 's#^sleep() { echo x >> "$WORK/sleeps"; }$#sleep() { echo x >> "$WORK/sleeps"; "$WORK/stubs/late-mount"; }#' "$WORK/run_wait.sh" > "$WORK/run_wait_late.sh"
+if grep -q 'late-mount' "$WORK/run_wait_late.sh"; then ok; else fail "the late-mount sleep stub could not be put in"; fi
+: > "$WORK/setup.log"
+mkdir -p "$WORK/sys/block/sda"
+OUT=$(WORK="$WORK" PATH="$STUBS:$PATH" sh "$WORK/run_wait_late.sh" 2>&1)
+case "$OUT" in *"STICK=$M/sda2 "*) ok ;; *) fail "run.sh: a late GPT partition was not found: $OUT" ;; esac
+check "run.sh: a late GPT partition is waited on only until it mounts" 3 "$(sleeps)"
+if called "mount|fsck"; then fail "run.sh fscked or mounted a late GPT partition: $(cat "$WORK/calls")"; else ok; fi
+
+# A mounted STR stick outside /media/sd* (the app's /tmp/str-stick) reached by
+# the recovery: used where it is, never fscked or mounted a second time.
+reset_media
+device sda1 run.sh streborn-armv7l
+mkdir -p "$WORK/elsewhere"
+cp -R "$WORK/content/sda1/." "$WORK/elsewhere/"
+echo "$WORK/dev/sda1 $WORK/elsewhere vfat rw 0 0" >> "$PROC_MOUNTS"
+OUT=$(run_wait)
+case "$OUT" in *"STICK=$WORK/elsewhere "*) ok ;; *) fail "run.sh: a mounted STR stick was not used where it is: $OUT" ;; esac
+if called "fsck|mount"; then fail "run.sh fscked or mounted an already mounted STR stick: $(cat "$WORK/calls")"; else ok; fi
+
+# The rest of the stick reads in rc.local and run.sh follow the found path.
+if grep -nE '^[^#]*/media/sda1/(rc\.local|run\.sh)' "$RC" | grep -q .; then
+    fail "rc.local still reads a boot script from /media/sda1 instead of STICK_PATH: $(grep -nE '^[^#]*/media/sda1/(rc\.local|run\.sh)' "$RC")"
+else
+    ok
+fi
+
 # ---- every write to the stick sits behind the marker check -----------------
 #
 # A line that writes setup.log onto the stick must be inside an `if` on
 # "$STICK" whose test includes stick_has_str_marker.
 
-grep -nE '"\$SETUP_LOG"|"\$SETUP_LOG\.mirror"' "$RUN" | grep -v '^[0-9]*:[ \t]*#' | grep -v 'SETUP_LOG="' > "$WORK/writes"
+grep -nE '"\$SETUP_LOG"|"\$SETUP_LOG\.mirror"|"\$_slm_dir/setup\.log' "$RUN" | grep -v '^[0-9]*:[ \t]*#' | grep -v 'SETUP_LOG="' > "$WORK/writes"
 if [ -s "$WORK/writes" ]; then ok; else fail "no setup.log write sites found (anchor moved?)"; fi
 while IFS=: read -r _ln _rest; do
-    _guard=$(awk -v n="$_ln" 'NR < n && /if / && /"\$STICK"/ { g = $0 } NR == n { print g; exit }' "$RUN")
+    _guard=$(awk -v n="$_ln" 'NR < n && /if / && /"\$(STICK|_slm_dir)"/ { g = $0 } NR == n { print g; exit }' "$RUN")
     case "$_guard" in
         *stick_has_str_marker*) ok ;;
         *) fail "run.sh line $_ln writes setup.log to the stick without the marker check (guard: '$_guard')" ;;

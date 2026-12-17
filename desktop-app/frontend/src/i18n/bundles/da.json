@@ -1860,6 +1860,8 @@
   "setup.awaitAlreadyStr": "Denne højttaler har allerede ST Reborn. Du behøver ikke installere igen. Du kan fortsætte, og hvis der findes en nyere version, får du tilbudt en opdatering.",
   "setup.awaitStickOnStrSame": "{{name}} kører allerede ST Reborn. Den læste stikket ved opstart og kører ST Reborn {{now}}. Der er intet at installere.",
   "setup.awaitStickOnStrChanged": "{{name}} kørte allerede ST Reborn {{before}}. Den læste stikket ved opstart og kører nu ST Reborn {{now}}. Der er intet at installere.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} kører allerede ST Reborn {{now}} og er genstartet med stikket i. Der er intet at installere.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} kørte ST Reborn {{before}} og kører ST Reborn {{now}} efter genstarten. Der er intet at installere.",
   "setup.awaitStickOnStrTakeOut": "Tag stikket ud nu. Så længe det sidder i, kopierer højttaleren ST Reborn-versionen fra stikket over i sig selv ved hver opstart, så en senere opdatering fra denne app ville blive gjort om.",
   "setup.awaitStickOnStrOlder": "Vil du have en ældre version tilbage? Klargør stikket med den tilsvarende ældre app:",
   "setup.awaitStickOnStrOlderLink": "ældre udgivelser",

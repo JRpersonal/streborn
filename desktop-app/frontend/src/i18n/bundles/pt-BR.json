@@ -1860,6 +1860,8 @@
   "setup.awaitAlreadyStr": "Esta caixa de som já tem o ST Reborn. Não precisa instalar de novo. Você pode continuar, e se houver uma versão mais nova, vai aparecer a opção de atualizar.",
   "setup.awaitStickOnStrSame": "{{name}} já roda o ST Reborn. Ela leu o pendrive ao iniciar e roda o ST Reborn {{now}}. Não há nada para instalar.",
   "setup.awaitStickOnStrChanged": "{{name}} já rodava o ST Reborn {{before}}. Ela leu o pendrive ao iniciar e agora roda o ST Reborn {{now}}. Não há nada para instalar.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} já roda o ST Reborn {{now}} e reiniciou com o pendrive conectado. Não há nada para instalar.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} rodava o ST Reborn {{before}} e desde que reiniciou roda o ST Reborn {{now}}. Não há nada para instalar.",
   "setup.awaitStickOnStrTakeOut": "Tire o pendrive agora. Enquanto ele estiver conectado, a caixa de som copia para si a versão do ST Reborn do pendrive a cada inicialização, então uma atualização futura por este app seria desfeita.",
   "setup.awaitStickOnStrOlder": "Quer uma versão mais antiga de volta? Prepare o pendrive com o app antigo correspondente:",
   "setup.awaitStickOnStrOlderLink": "versões anteriores",

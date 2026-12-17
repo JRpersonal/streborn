@@ -1419,6 +1419,11 @@ func (a *App) writeStickFiles(host string) {
 // box then boot-syncs its OLD files back onto NAND, reverting the OTA. A
 // fsck.vfat -a clears the dirty FAT first so the whole set writes cleanly
 // (verified live: an 11 MB write that failed before succeeded after fsck).
+// Every partition of a stick is a candidate, not only the first: a GPT stick
+// carries an EFI system partition first and STR's files on the second (#2597).
+// The boot scripts read such a stick, so a refresh that missed it would leave
+// its old files to undo the update at the next boot.
+//
 // A stick that has sat in the box since a previous session is sometimes not
 // re-enumerated as a block node after a reboot/standby, so the device probe
 // found nothing and we wrongly logged "no stick" (Jens, live 2026-06-17:
@@ -1439,7 +1444,7 @@ for h in /sys/class/scsi_host/host*/scan; do [ -e "$h" ] && echo "- - -" > "$h" 
 has_marker() { [ -f "$1/install.sh" ] || [ -f "$1/version.txt" ] || [ -f "$1/run.sh" ] || [ -f "$1/streborn-armv7l" ]; }
 attempt=1
 while [ "$attempt" -le 3 ]; do
-  for dev in /dev/sda1 /dev/sdb1 /dev/sdc1 /dev/sda /dev/sdb; do
+  for dev in /dev/sd[a-d][0-9] /dev/sda /dev/sdb; do
     [ -b "$dev" ] || continue
     case " $SEEN " in *" $dev "*) ;; *) SEEN="$SEEN $dev" ;; esac
     cur=$(grep "^$dev " /proc/mounts | cut -d' ' -f2 | head -1)

@@ -1715,6 +1715,8 @@
   "setup.awaitAlreadyStr": "هذه السمّاعة عليها ST Reborn بالفعل. لا حاجة لإعادة التثبيت. يمكنك المتابعة، وإذا توفّر إصدار أحدث فسيُعرض عليك تحديث.",
   "setup.awaitStickOnStrSame": "يعمل ST Reborn بالفعل على {{name}}. قرأت السمّاعة الذاكرة عند التشغيل وتعمل بالإصدار ST Reborn {{now}}. لا يوجد ما يلزم تثبيته.",
   "setup.awaitStickOnStrChanged": "كان ST Reborn {{before}} يعمل بالفعل على {{name}}. قرأت السمّاعة الذاكرة عند التشغيل وتعمل الآن بالإصدار ST Reborn {{now}}. لا يوجد ما يلزم تثبيته.",
+  "setup.awaitStickOnStrSameRestart": "يعمل ST Reborn {{now}} بالفعل على {{name}}، وقد أُعيد تشغيل السمّاعة والذاكرة موصولة بها. لا يوجد ما يلزم تثبيته.",
+  "setup.awaitStickOnStrChangedRestart": "كان ST Reborn {{before}} يعمل على {{name}}، ومنذ إعادة التشغيل يعمل ST Reborn {{now}}. لا يوجد ما يلزم تثبيته.",
   "setup.awaitStickOnStrTakeOut": "انزع الذاكرة الآن. ما دامت موصولة، تنسخ السمّاعة إصدار ST Reborn الموجود على الذاكرة إلى نفسها عند كل تشغيل، فيُلغى أي تحديث لاحق من هذا التطبيق.",
   "setup.awaitStickOnStrOlder": "تريد العودة إلى إصدار أقدم؟ جهّز الذاكرة بإصدار التطبيق الأقدم ذاك:",
   "setup.awaitStickOnStrOlderLink": "الإصدارات السابقة",

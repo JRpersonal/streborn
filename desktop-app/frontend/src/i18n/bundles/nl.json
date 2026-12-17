@@ -1715,6 +1715,8 @@
   "setup.awaitAlreadyStr": "Op deze speaker staat ST Reborn al. Je hoeft niet opnieuw te installeren. Je kunt verdergaan, en als er een nieuwere versie beschikbaar is, krijg je een update aangeboden.",
   "setup.awaitStickOnStrSame": "Op {{name}} draait ST Reborn al. De speaker heeft de stick bij het opstarten gelezen en draait ST Reborn {{now}}. Er hoeft niets geïnstalleerd te worden.",
   "setup.awaitStickOnStrChanged": "Op {{name}} draaide ST Reborn {{before}} al. De speaker heeft de stick bij het opstarten gelezen en draait nu ST Reborn {{now}}. Er hoeft niets geïnstalleerd te worden.",
+  "setup.awaitStickOnStrSameRestart": "Op {{name}} draait ST Reborn {{now}} al, en de speaker is opnieuw opgestart met de stick erin. Er hoeft niets geïnstalleerd te worden.",
+  "setup.awaitStickOnStrChangedRestart": "Op {{name}} draaide ST Reborn {{before}}, sinds de herstart draait ST Reborn {{now}}. Er hoeft niets geïnstalleerd te worden.",
   "setup.awaitStickOnStrTakeOut": "Haal de stick er nu uit. Zolang hij erin zit, kopieert de speaker bij elke start de ST Reborn-versie van de stick naar zichzelf, en een latere update vanuit deze app zou weer ongedaan worden.",
   "setup.awaitStickOnStrOlder": "Wil je een oudere versie terug? Maak de stick klaar met die oudere app-versie:",
   "setup.awaitStickOnStrOlderLink": "oudere versies",

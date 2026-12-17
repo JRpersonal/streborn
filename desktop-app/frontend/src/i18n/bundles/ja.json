@@ -1715,6 +1715,8 @@
   "setup.awaitAlreadyStr": "このスピーカーにはすでにST Rebornが入っています。もう一度インストールする必要はありません。このまま進められます。新しいバージョンがあれば、更新をご案内します。",
   "setup.awaitStickOnStrSame": "{{name}} にはすでに ST Reborn が入っています。起動時にメモリを読み込み、ST Reborn {{now}} で動いています。インストールするものはありません。",
   "setup.awaitStickOnStrChanged": "{{name}} ではすでに ST Reborn {{before}} が動いていました。起動時にメモリを読み込み、今は ST Reborn {{now}} で動いています。インストールするものはありません。",
+  "setup.awaitStickOnStrSameRestart": "{{name}} ではすでに ST Reborn {{now}} が動いており、メモリを挿したまま再起動しました。インストールするものはありません。",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} では ST Reborn {{before}} が動いていましたが、再起動後は ST Reborn {{now}} で動いています。インストールするものはありません。",
   "setup.awaitStickOnStrTakeOut": "今すぐメモリを抜いてください。挿したままだと、スピーカーは起動のたびにメモリ上の ST Reborn を自分にコピーするため、あとでこのアプリから更新しても元に戻ってしまいます。",
   "setup.awaitStickOnStrOlder": "古いバージョンに戻したい場合は、その古いアプリのリリースでメモリを準備してください：",
   "setup.awaitStickOnStrOlderLink": "過去のリリース",

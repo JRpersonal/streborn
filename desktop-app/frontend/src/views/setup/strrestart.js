@@ -4,15 +4,18 @@
 // The stick wait (await.js) looks for a stock speaker when no target is picked,
 // and an STR speaker is ignored on purpose. An owner who put the install stick
 // into a speaker that already ran STR and restarted it watched the wait run out
-// into "the stick wasn't read at start-up" in red, while the speaker had read
-// the stick and was running STR again. This module tells that case apart from
-// the discovery lists the wait polls anyway, so the wait can say what happened.
+// into "the stick wasn't read at start-up" in red, while the speaker was
+// running STR again. This module tells that case apart from the discovery
+// lists the wait polls anyway, so the wait can say what happened. Whether the
+// speaker actually READ the stick is the agent's to say (stickRead on
+// /api/agent/version, #2597): a stick in the speaker plus a fresh boot is not
+// proof, a GPT stick with STR's files behind an EFI partition went unread.
 //
 // Pure logic, no DOM and no bindings, so vitest covers it (vitest.config.js).
 
 // How long a speaker that went silent mid-wait is waited for beyond the usual
-// six minutes. A speaker booting from an install stick takes about three and a
-// half (field bundle #2096: stick read, files compared, agent copied).
+// six minutes. A speaker restarting with an install stick in it took about
+// three and a half (field bundle #2096, from power cut to answering again).
 export const STR_RESTART_BUDGET_MS = 5 * 60 * 1000;
 
 // How much longer the speaker may have been up than the app has seen it gone.
@@ -111,11 +114,18 @@ export function stickOnStrVerdict({ agent, downAt, now }) {
 }
 
 // stickOnStrMessage picks the text keys and values for the message. before is
-// the version seen before the restart, now the one running now.
-export function stickOnStrMessage({ name, before, now }) {
+// the version seen before the restart, now the one running now, stickRead the
+// agent's own stickRead field. Only "true" lets the text say the speaker read
+// the stick (#2597); "false", or an agent too old to report it, gets the text
+// that says what was seen: a restart with the stick in, and the versions.
+export function stickOnStrMessage({ name, before, now, stickRead }) {
   const b = String(before || '').trim();
   const n = String(now || '').trim();
   const vars = { name: name || 'SoundTouch', before: b || '?', now: n || '?' };
-  const key = (!b || !n || b === n) ? 'setup.awaitStickOnStrSame' : 'setup.awaitStickOnStrChanged';
-  return { key, vars: key === 'setup.awaitStickOnStrSame' ? { ...vars, now: n || b || '?' } : vars };
+  const same = !b || !n || b === n;
+  const read = String(stickRead || '').trim() === 'true';
+  const key = same
+    ? (read ? 'setup.awaitStickOnStrSame' : 'setup.awaitStickOnStrSameRestart')
+    : (read ? 'setup.awaitStickOnStrChanged' : 'setup.awaitStickOnStrChangedRestart');
+  return { key, vars: same ? { ...vars, now: n || b || '?' } : vars };
 }

@@ -1860,6 +1860,8 @@
   "setup.awaitAlreadyStr": "Denne høyttaleren har allerede ST Reborn. Du trenger ikke installere på nytt. Du kan fortsette, og hvis en nyere versjon er tilgjengelig, får du tilbud om en oppdatering.",
   "setup.awaitStickOnStrSame": "{{name}} kjører allerede ST Reborn. Den leste pinnen da den startet og kjører ST Reborn {{now}}. Det er ingenting å installere.",
   "setup.awaitStickOnStrChanged": "{{name}} kjørte allerede ST Reborn {{before}}. Den leste pinnen da den startet og kjører nå ST Reborn {{now}}. Det er ingenting å installere.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} kjører allerede ST Reborn {{now}} og har startet på nytt med pinnen i. Det er ingenting å installere.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} kjørte ST Reborn {{before}} og kjører ST Reborn {{now}} etter omstarten. Det er ingenting å installere.",
   "setup.awaitStickOnStrTakeOut": "Ta ut pinnen nå. Så lenge den står i, kopierer høyttaleren ST Reborn-versjonen på pinnen til seg selv ved hver oppstart, så en senere oppdatering fra denne appen ville bli angret.",
   "setup.awaitStickOnStrOlder": "Vil du ha en eldre versjon tilbake? Klargjør pinnen med den tilsvarende eldre appen:",
   "setup.awaitStickOnStrOlderLink": "eldre versjoner",

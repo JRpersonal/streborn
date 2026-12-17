@@ -1715,6 +1715,8 @@
   "setup.awaitAlreadyStr": "Bu hoparlörde ST Reborn zaten kurulu. Yeniden kurmanıza gerek yok. Devam edebilirsiniz; daha yeni bir sürüm varsa size bir güncelleme sunulur.",
   "setup.awaitStickOnStrSame": "{{name}} zaten ST Reborn çalıştırıyor. Hoparlör açılırken belleği okudu ve ST Reborn {{now}} ile çalışıyor. Kurulacak bir şey yok.",
   "setup.awaitStickOnStrChanged": "{{name}} zaten ST Reborn {{before}} çalıştırıyordu. Hoparlör açılırken belleği okudu ve artık ST Reborn {{now}} ile çalışıyor. Kurulacak bir şey yok.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} zaten ST Reborn {{now}} çalıştırıyor ve bellek takılıyken yeniden başladı. Kurulacak bir şey yok.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} ST Reborn {{before}} çalıştırıyordu, yeniden başladığından beri ST Reborn {{now}} çalıştırıyor. Kurulacak bir şey yok.",
   "setup.awaitStickOnStrTakeOut": "Belleği şimdi çıkarın. Takılı kaldığı sürece hoparlör her açılışta bellekteki ST Reborn sürümünü kendine kopyalar; bu uygulamadan daha sonra yapılan bir güncelleme geri alınır.",
   "setup.awaitStickOnStrOlder": "Eski bir sürüme mi dönmek istiyorsunuz? Belleği o eski uygulama sürümüyle hazırlayın:",
   "setup.awaitStickOnStrOlderLink": "eski sürümler",

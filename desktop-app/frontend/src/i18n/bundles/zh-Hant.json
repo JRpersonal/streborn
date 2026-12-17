@@ -1860,6 +1860,8 @@
   "setup.awaitAlreadyStr": "這台喇叭已經裝了 ST Reborn，不用再安裝一次。你可以繼續，如果有更新的版本，這裡會提供更新。",
   "setup.awaitStickOnStrSame": "{{name}} 已經在執行 ST Reborn。它在開機時讀取了隨身碟，目前執行 ST Reborn {{now}}。不需要安裝任何東西。",
   "setup.awaitStickOnStrChanged": "{{name}} 原本就在執行 ST Reborn {{before}}。它在開機時讀取了隨身碟，現在執行 ST Reborn {{now}}。不需要安裝任何東西。",
+  "setup.awaitStickOnStrSameRestart": "{{name}} 已經在執行 ST Reborn {{now}}，並在插著隨身碟的情況下重新開機。不需要安裝任何東西。",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} 原本執行 ST Reborn {{before}}，重新開機後執行 ST Reborn {{now}}。不需要安裝任何東西。",
   "setup.awaitStickOnStrTakeOut": "請現在拔掉隨身碟。只要隨身碟還插著，喇叭每次開機都會把隨身碟上的 ST Reborn 版本複製到自己身上，之後用這個 App 做的更新就會被還原。",
   "setup.awaitStickOnStrOlder": "想回到舊版本嗎？請用那個舊版 App 來準備隨身碟：",
   "setup.awaitStickOnStrOlderLink": "舊版本",
