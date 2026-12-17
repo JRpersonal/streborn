@@ -1758,8 +1758,13 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool) error {
 	// written while the speaker sleeps is accepted by its API and then
 	// overwritten by the firmware's own remembered level the moment it
 	// powers on (measured 2026-09-06: set to 0 in standby, woke at 30).
-	// So a watcher polls for the first sign of life and mutes right then,
-	// a few hundred milliseconds into the resume instead of seconds.
+	// So the first sign of life mutes it: the gabbo frame that shows the
+	// source leaving STANDBY or the firmware setting its power-on level
+	// (NoteBoxSourceChanged, NoteBoxVolumeLevel, #2477), and a watcher
+	// polling for it as the backstop for a bus that stays quiet. The poll
+	// alone left the power-on level standing for 0.1 to 0.7 s (field
+	// tests 2026-12-12, ST10 and Portable), while the frame carrying that
+	// level had already arrived: it is what logs powerOn.
 	// The wake gets its own deadline and the steps after it get fresh ones.
 	// They used to share one 10 s context, and a SoundTouch 10 needs about
 	// that long to come out of standby: the wake used the whole budget, the
@@ -1767,6 +1772,7 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool) error {
 	// never sent, and the firmware's resumed station became audible the
 	// moment the zone join lifted the mute (fleet run 2026-10-04).
 	start := time.Now()
+	s.groupWake.beginMuting()
 	wakeCtx, wakeCancel := context.WithTimeout(ctx, quietWakeWakeBudget)
 	muteDone := s.setVolumeOnFirstLife(wakeCtx, 0)
 	err := s.quietWakeWake(wakeCtx, joinFollows)
@@ -1774,6 +1780,8 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool) error {
 	<-muteDone
 	wakeTook := time.Since(start)
 	if err != nil {
+		// Closed before the restore below, so its write is not muted again.
+		s.groupWake.endMuting()
 		// The watcher may have muted a speaker that came up only half way.
 		// Released at once: the restore leaves a level that is not 0 alone,
 		// so a speaker that never woke is not touched.
@@ -1786,6 +1794,9 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool) error {
 	stepCtx, stepCancel := quietWakeStepCtx()
 	_ = s.setOwnLevel(stepCtx, 0)
 	stepCancel()
+	// The wake phase ends with that write: what sets the level from here on
+	// is the group being formed or the hold's restore, and neither is muted.
+	s.groupWake.endMuting()
 	// Whatever the firmware resumed on power-on is stopped, so the zone
 	// join meets an idle speaker instead of a station still spinning up.
 	// With a join right behind this answer, one look and at most one STOP:

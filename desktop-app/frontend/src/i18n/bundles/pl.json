@@ -538,7 +538,6 @@
   "preset.moveButton": "Przenieś na przycisk {{n}}",
   "preset.movedToKey": "Jest teraz na przycisku {{n}}. Przycisk {{from}} jest znowu wolny.",
   "preset.moveFailed": "Nie udało się przenieść stacji: {{err}}",
-  "preset.sourceBadge": "z {{source}}",
   "preset.spotifyBlocked.badge": "Zablokowany",
   "preset.spotifyBlocked.refused": "Ten przycisk milczy: Spotify blokuje jego konto na głośnikach (STR).",
   "preset.spotifyBlocked.refusedStep": "Zdjąć blokadę może tylko Spotify, więc napisz do pomocy Spotify: w {{services}} przycisk „{{copy}}” da ci gotową wiadomość.",

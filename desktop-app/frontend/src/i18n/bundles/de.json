@@ -567,7 +567,6 @@
   "preset.moveButton": "Auf Taste {{n}} verschieben",
   "preset.movedToKey": "Liegt jetzt auf Taste {{n}}. Taste {{from}} ist wieder frei.",
   "preset.moveFailed": "Der Sender konnte nicht verschoben werden: {{err}}",
-  "preset.sourceBadge": "von {{source}}",
   "preset.spotifyBlocked.badge": "Gesperrt",
   "preset.spotifyBlocked.refused": "Diese Taste bleibt stumm: Spotify sperrt ihr Konto auf (STR)-Lautsprechern.",
   "preset.spotifyBlocked.refusedStep": "Aufheben kann das nur Spotify, frag also beim Spotify-Support nach: Unter „{{services}}“ gibt dir „{{copy}}“ einen fertigen Text dafür.",

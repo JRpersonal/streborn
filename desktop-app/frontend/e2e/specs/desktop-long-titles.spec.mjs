@@ -15,6 +15,9 @@ const SHOTS = process.env.E2E_SHOTS || '';
 const LONG = '#TOP 100 - DJ CHARTS & REMIX RADIO @ TikTok PROMO Charts, Electronic Music, EDM, House, Deep House, '
   + 'Dance Music, Techno & Hypertechno, Top40, Latin Charts, Reggaeton, Urban, Moombahton, HipHop, Funk, Club & Party Radio';
 const UNBROKEN = 'X'.repeat(160);
+// titleOf matches a key name's hover title: the full name first, then the
+// key's details (its bitrate, the station address), one per line (#1587).
+const titleOf = (name) => new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\n|$)');
 
 // lines is how many lines the element shows, against its own line height,
 // and whether its text was cut (more text than room).
@@ -37,8 +40,8 @@ for (const ui2 of [false, true]) {
       const tiles = page.locator('#presets .preset');
       const long = tiles.nth(0).locator('.name');
       const unbroken = tiles.nth(1).locator('.name');
-      await expect(long).toHaveAttribute('title', LONG);
-      await expect(unbroken).toHaveAttribute('title', UNBROKEN);
+      await expect(long).toHaveAttribute('title', titleOf(LONG));
+      await expect(unbroken).toHaveAttribute('title', titleOf(UNBROKEN));
       for (const name of [long, unbroken]) {
         const m = await name.evaluate(lines);
         expect(m.shown).toBeLessThanOrEqual(2);
@@ -58,7 +61,7 @@ for (const ui2 of [false, true]) {
     test('a click on a key tile name still presses the key and opens nothing', async ({ app, mock }) => {
       const { page } = app;
       const name = page.locator('#presets .preset').nth(0).locator('.name');
-      await expect(name).toHaveAttribute('title', LONG);
+      await expect(name).toHaveAttribute('title', titleOf(LONG));
       await mock.resetCalls();
       await name.click();
       await expect(name).not.toHaveClass(/title-open/);

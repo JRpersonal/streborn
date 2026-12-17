@@ -538,7 +538,6 @@
   "preset.moveButton": "Verplaats naar toets {{n}}",
   "preset.movedToKey": "Staat nu op toets {{n}}. Toets {{from}} is weer vrij.",
   "preset.moveFailed": "De zender kon niet worden verplaatst: {{err}}",
-  "preset.sourceBadge": "van {{source}}",
   "preset.spotifyBlocked.badge": "Geblokkeerd",
   "preset.spotifyBlocked.refused": "Deze toets blijft stil: Spotify blokkeert het account ervan op (STR)-speakers.",
   "preset.spotifyBlocked.refusedStep": "Alleen Spotify kan dit opheffen, dus vraag het de Spotify-support: onder {{services}} geeft \"{{copy}}\" je een bericht om te sturen.",

@@ -170,6 +170,15 @@ func midFileDrop(pos, end time.Duration) bool {
 // continues (0: its start, when the speaker refused the jump) and whether it
 // was handed over again.
 func (s *Server) replayFileAfterDrop(tr singleTrack, gen uint64, pos time.Duration, since time.Time) (uint64, time.Duration, bool) {
+	// The Wi-Fi outage that dropped the file may not be over yet: a hand-over
+	// before its media server answers again only earns the same drop, and the
+	// repair is spent (queuemiddrop.go).
+	wanted := func() bool {
+		return s.RecallGeneration() == gen && !s.queue.isActive() && !s.userStoppedRecently()
+	}
+	if !s.waitTrackServer("single track", tr.title, tr.boxURL, wanted) {
+		return 0, 0, false
+	}
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	if s.RecallGeneration() != gen || s.queue.isActive() || s.userStoppedRecently() {
@@ -184,13 +193,19 @@ func (s *Server) replayFileAfterDrop(tr singleTrack, gen uint64, pos time.Durati
 			"title", tr.title, "standby", standby)
 		return 0, 0, false
 	}
-	at := restartSeekTarget(int(pos / time.Second))
-	s.logger.Warn("single track: the speaker dropped the file in its middle, handing it over again to continue where it was",
-		"title", tr.title, "posSec", int(pos.Seconds()), "atSec", int(at.Seconds()))
+	at, noJump := s.dropContinueAt(tr.boxURL, pos)
+	attrs := []any{"title", tr.title, "posSec", int(pos.Seconds()), "atSec", int(at.Seconds())}
+	if noJump != "" {
+		attrs = append(attrs, "fromStartBecause", noJump)
+	}
+	s.logger.Warn("single track: the speaker dropped the file in its middle, handing it over again to continue where it was", attrs...)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.queueCtx()), 25*time.Second)
 	defer cancel()
 	times := s.fileResumeTimes()
-	unmute := s.muteForFileRestart(ctx, tr.title)
+	unmute := func(bool) {}
+	if at > 0 {
+		unmute = s.muteForFileRestart(ctx, tr.title)
+	}
 	seeked := false
 	defer func() { unmute(seeked) }()
 	s.ClearUserStop()
@@ -207,6 +222,10 @@ func (s *Server) replayFileAfterDrop(tr singleTrack, gen uint64, pos time.Durati
 		return 0, 0, false
 	}
 	newGen := s.setLastPlayFile(tr)
+	if at <= 0 {
+		s.logger.Info("single track: the dropped file plays again from its start", "title", tr.title)
+		return newGen, 0, true
+	}
 	time.Sleep(times.seekDelay)
 	err = s.renderer.Seek(ctx, at)
 	if err != nil {

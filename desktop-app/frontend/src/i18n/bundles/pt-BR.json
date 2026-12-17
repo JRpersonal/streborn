@@ -567,7 +567,6 @@
   "preset.moveButton": "Mover para o botão {{n}}",
   "preset.movedToKey": "Agora no botão {{n}}. O botão {{from}} está livre de novo.",
   "preset.moveFailed": "Não foi possível mover a estação: {{err}}",
-  "preset.sourceBadge": "de {{source}}",
   "preset.spotifyBlocked.badge": "Bloqueado",
   "preset.spotifyBlocked.refused": "Este botão fica mudo: o Spotify bloqueia a conta dele em caixas de som (STR).",
   "preset.spotifyBlocked.refusedStep": "Só o Spotify pode resolver isso, então fale com o suporte do Spotify: em {{services}}, \"{{copy}}\" te dá uma mensagem pronta para enviar.",

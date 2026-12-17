@@ -567,7 +567,6 @@
   "preset.moveButton": "Flyt den til knap {{n}}",
   "preset.movedToKey": "Nu på knap {{n}}. Knap {{from}} er ledig igen.",
   "preset.moveFailed": "Stationen kunne ikke flyttes: {{err}}",
-  "preset.sourceBadge": "fra {{source}}",
   "preset.spotifyBlocked.badge": "Blokeret",
   "preset.spotifyBlocked.refused": "Denne knap forbliver tavs: Spotify blokerer dens konto på (STR)-højttalere.",
   "preset.spotifyBlocked.refusedStep": "Kun Spotify kan ophæve det, så spørg Spotifys support: i {{services}} giver »{{copy}}« dig en besked, du kan sende.",

@@ -5,8 +5,8 @@ import { DeletePreset, GetPresets, RenamePreset } from '../../api.js';
 import { keyFailedNote, keyHolds, keyTileError } from '../../shell2/feedback.js';
 import { t } from '../../i18n/index.js';
 import { logoImgTag, monogramDataUri, spotifyCoverImgTag } from '../../logos.js';
-import { isNativeServicePreset, nativeServiceActive, nativeServiceBadge } from '../../nativeservice.js';
-import { spotifyAccountLabel } from '../../spotifyaccountlabel.js';
+import { isNativeServicePreset, nativeServiceActive } from '../../nativeservice.js';
+import { presetDetails, presetDetailsText } from '../../presetdetails.js';
 import { nativeSpotifySlot, spotifySlotForContext, spotifySlotStillHolds, spotifyKeyGone } from '../../spotifynowplaying.js';
 import { state } from '../../state.js';
 import { presetMayLight } from '../../stoppedstate.js';
@@ -38,9 +38,7 @@ import {
   isKeyChrome,
   nativeSlotStale,
   orionStationPayload,
-  keyBitrate,
   presetAddress,
-  presetBitrateLine,
   presetNameTitle,
   presetOwnArt,
   queueKeyOwningLight,
@@ -330,10 +328,6 @@ export function renderPresets() {
           url_resolved: p.stream_url || '',
         }, 'preset-logo', { allowHomepage: true }); // a key: the user keeps this station, so its homepage may be asked
       }
-      // The "from" badge: a media server's name, or for a Pandora or
-      // iHeartRadio key the service (the bitrate line is left out there, the
-      // speaker's own client plays it and STR measures nothing).
-      const tileBadge = p.source || nativeServiceBadge(p);
       // The rate measured on the running stream corrects the station's stored
       // one (radio-browser's is often missing or wrong), so the key keeps the
       // real value after a reload and the other clients see it too. Never for
@@ -343,21 +337,18 @@ export function renderPresets() {
         // Guarded: never rewrite a slot another client changed meanwhile (#758).
         setPresetIfUnchanged(state.currentBox, p, { bitrate: state.nowBitrate });
       }
-      // The key shows the rate SAVED on it (keyBitrate), never the live
-      // measurement: that one lives in the player bar beside the playing time.
-      // A Spotify key saves none, and its playing tile used to grow a
-      // "320 kbit/s" line the moment the measurement arrived (and lose it when
-      // the measurement reset), which made the playing key, and with it every
-      // row, change height in the middle of a stream (discussion #2513).
-      // No bitrate line on a native Pandora / iHeartRadio key, nor on any key
-      // whose rate is not known (presetBitrateLine, #1065, #1587).
-      const bitrateLine = isNativeServicePreset(p) ? '' : presetBitrateLine(p, keyBitrate(p));
-      // The station address rides on the bitrate line as a hover title (#2103),
-      // so the tile itself shows nothing new. A key with no bitrate line carries
-      // it on its name's hover title instead (presetNameTitle).
+      // The key's details name the rate SAVED on it (keyBitrate), never the
+      // live measurement: that one lives in the player bar beside the playing
+      // time (discussion #2513).
+      // The key prints its name and nothing else about what it holds: where it
+      // plays from ("from MinimServer", "from Pandora"), its bitrate and the
+      // Spotify account it was saved under made the keys busy, the account in
+      // Spotify green most of all (discussion #1587). They are kept in the
+      // name's hover title, with the station address (#2103), and in a line
+      // only a screen reader reads; Speakers > Keys and alarms prints them.
+      const details = presetDetails(p, state.spotifyAccountNames);
       const address = isNativeServicePreset(p) ? '' : presetAddress(p, decodeProxyUrl);
-      const addressAttr = address ? ` title="${escapeAttr(address)}"` : '';
-      const nameTitle = presetNameTitle(p.name || label, bitrateLine, address);
+      const nameTitle = presetNameTitle(p.name || label, details, address);
       // A key shows what is SAVED on it: a short, static name, plus the markers
       // that say it is the one playing (the green .playing tile and the
       // Playing/Buffering/Paused line from presetStateLabel). It deliberately
@@ -379,9 +370,7 @@ export function renderPresets() {
           ${logo}
           <div class="preset-text">
             <div class="name clamp-2" title="${escapeAttr(nameTitle)}">${escapeHtml(p.name || label)}</div>
-            ${p.type === 'spotify' && spotifyAccountLabel(p.account, state.spotifyAccountNames) ? `<div class="preset-account">${escapeHtml(spotifyAccountLabel(p.account, state.spotifyAccountNames))}</div>` : ''}
-            ${tileBadge ? `<div class="preset-source" title="${escapeAttr(tileBadge)}">${escapeHtml(t('preset.sourceBadge', { source: tileBadge }))}</div>` : ''}
-            ${bitrateLine ? `<div class="preset-bitrate"${addressAttr}>${bitrateLine}</div>` : ''}
+            ${presetDetailsSrHTML(details)}
             ${stateLabel}
           </div>
         </div>
@@ -406,8 +395,7 @@ export function renderPresets() {
         <div class="preset-body">
           ${logo}
           <div class="preset-text">
-            <div class="name clamp-2" title="${escapeAttr(bp.name || srcLabel || t('preset.onSpeaker'))}">${escapeHtml(bp.name || srcLabel || t('preset.onSpeaker'))}</div>
-            ${srcLabel ? `<div class="preset-source" title="${escapeAttr(srcLabel)}">${escapeHtml(t('preset.sourceBadge', { source: srcLabel }))}</div>` : ''}
+            ${boxKeyNameHTML(bp, srcLabel)}
             <div class="preset-box-hint">${escapeHtml(t('preset.lostOnSpeaker'))}</div>
           </div>
         </div>
@@ -425,8 +413,7 @@ export function renderPresets() {
         <div class="preset-body">
           ${logo}
           <div class="preset-text">
-            <div class="name clamp-2" title="${escapeAttr(bp.name || srcLabel || t('preset.onSpeaker'))}">${escapeHtml(bp.name || srcLabel || t('preset.onSpeaker'))}</div>
-            ${srcLabel ? `<div class="preset-source" title="${escapeAttr(srcLabel)}">${escapeHtml(t('preset.sourceBadge', { source: srcLabel }))}</div>` : ''}
+            ${boxKeyNameHTML(bp, srcLabel)}
             <div class="preset-box-hint">${escapeHtml(t('preset.boxNativeHint'))}</div>
           </div>
         </div>
@@ -606,6 +593,28 @@ export async function renameOutcome(slot, name, err, report = null, box = state.
   const same = !!box && !!state.currentBox && state.currentBox.host === box.host;
   if (same && keyHolds(state.presets, slot, name)) report(t('ui2.feedback.keyRenamed', { n, speaker, name }), 'ok');
   else report(t('ui2.radio.notConfirmed', { n, speaker }), 'warn');
+}
+
+// presetDetailsSrHTML is the line of a key's details that only a screen
+// reader reads (presetdetails.js): the key prints its name alone, and a
+// screen reader user who cannot hover the name still hears where it plays
+// from, its bitrate and its Spotify account. Visually hidden, so it takes no
+// room and the key keeps its height (discussion #2513). '' for no details.
+function presetDetailsSrHTML(details) {
+  const text = presetDetailsText(details);
+  return text ? `<span class="preset-details visually-hidden">${escapeHtml(text)}</span>` : '';
+}
+
+// boxKeyNameHTML is the name of a key the speaker keeps by itself (a Deezer
+// key, or one left over from before a reinstall), with the service it plays
+// from in its hover title and for a screen reader instead of a "from Deezer"
+// line under it (discussion #1587). A key without a name shows the service as
+// its name.
+function boxKeyNameHTML(bp, srcLabel) {
+  const name = bp.name || srcLabel || t('preset.onSpeaker');
+  const details = bp.name && srcLabel ? [srcLabel] : [];
+  return `<div class="name clamp-2" title="${escapeAttr(presetNameTitle(name, details, ''))}">${escapeHtml(name)}</div>`
+    + presetDetailsSrHTML(details);
 }
 
 // keyNumHTML is the number line of a tile. A row-2 key wears the "2×" badge in

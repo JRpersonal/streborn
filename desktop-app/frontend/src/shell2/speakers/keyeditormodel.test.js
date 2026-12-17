@@ -42,6 +42,34 @@ describe('editorKeys', () => {
     expect(editorKeys({ ...ROW2, kind: 'stock' }, PRESETS, t)).toHaveLength(6);
     expect(editorKeys(BOX, null, t).every((k) => k.empty)).toBe(true);
   });
+  // The Radio keys print their names only (discussion #1587); this map prints
+  // what else a key holds, without the "from" the Radio keys used to say.
+  it('names on each key where it plays from, its bitrate and its Spotify account', () => {
+    const id = 'qm4xvp7k2rjd9ws3tfyb6n8hc';
+    const keys = editorKeys(BOX, [
+      { slot: 1, name: 'Adroit Jazz Underground', type: 'radio', stream_url: 'http://s.example/x', bitrate: 320 },
+      { slot: 2, name: 'Manhattan Project', type: 'queue', source: 'MinimServer[Eileen]' },
+      { slot: 3, name: 'Shuffle', type: 'native', native: { source: 'PANDORA' } },
+      { slot: 4, name: 'Eclectic mix2', type: 'spotify', uri: 'spotify:playlist:x', account: id },
+      { slot: 5, name: 'Liked Songs', type: 'spotify', uri: 'spotify:playlist:y', account: id },
+    ], t, { [id]: 'Alex' });
+    expect(keys.map((k) => k.details)).toEqual([
+      ['320 kbit/s'], ['MinimServer[Eileen]'], ['Pandora'], ['Alex'], ['Alex'], [],
+    ]);
+    expect(editorKeys(BOX, [{ slot: 1, name: 'Mix', type: 'spotify', account: id }], t)[0].details)
+      .toEqual(['Account qm4xvp\u2026']);
+  });
+
+  it('prints the details muted under the name, never in Spotify green', () => {
+    const src = readFileSync(new URL('./keyeditor.js', import.meta.url), 'utf8');
+    expect(src).toContain('editorKeys(box, ed.presets, t, state.spotifyAccountNames)');
+    expect(src).toContain('<span class="kae-key-detail">');
+    const css = readFileSync(new URL('./keyeditor.css', import.meta.url), 'utf8');
+    const rule = css.match(/#ui2KeyEditor \.kae-key-detail \{([^}]*)\}/);
+    expect(rule).not.toBeNull();
+    expect(rule[1]).toMatch(/color: var\(--u-muted\)/);
+    expect(css).not.toMatch(/--[a-z-]*spotify|#1ed760|#0f6b3b/i);
+  });
 });
 
 describe('defaultSlot', () => {

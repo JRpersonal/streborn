@@ -538,7 +538,6 @@
   "preset.moveButton": "Moverla a la tecla {{n}}",
   "preset.movedToKey": "Ahora está en la tecla {{n}}. La tecla {{from}} vuelve a estar libre.",
   "preset.moveFailed": "No se pudo mover la emisora: {{err}}",
-  "preset.sourceBadge": "de {{source}}",
   "preset.spotifyBlocked.badge": "Bloqueada",
   "preset.spotifyBlocked.refused": "Esta tecla no suena: Spotify bloquea su cuenta en los altavoces (STR).",
   "preset.spotifyBlocked.refusedStep": "Solo Spotify puede levantarlo, así que pregunta al soporte de Spotify: en {{services}}, «{{copy}}» te da un mensaje para enviar.",

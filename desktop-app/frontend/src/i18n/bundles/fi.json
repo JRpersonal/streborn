@@ -567,7 +567,6 @@
   "preset.moveButton": "Siirrä se painikkeeseen {{n}}",
   "preset.movedToKey": "Nyt painikkeessa {{n}}. Painike {{from}} on taas vapaa.",
   "preset.moveFailed": "Asemaa ei voitu siirtää: {{err}}",
-  "preset.sourceBadge": "lähteestä {{source}}",
   "preset.spotifyBlocked.badge": "Estetty",
   "preset.spotifyBlocked.refused": "Tämä painike pysyy hiljaa: Spotify estää sen tilin (STR)-kaiuttimissa.",
   "preset.spotifyBlocked.refusedStep": "Vain Spotify voi poistaa eston, joten ota yhteyttä Spotifyn tukeen: kohdasta {{services}} saat ”{{copy}}” -toiminnolla viestin, jonka voit lähettää.",

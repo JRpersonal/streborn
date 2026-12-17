@@ -52,7 +52,7 @@ const SURFACES = ['c-bg', 'c-surface', 'c-surface-2', 'c-surface-3', 'brand-bg',
 const MAIN = ['c-bg', 'c-surface', 'c-surface-2'];
 
 const GREYS = ['c-text', 'c-text-2', 'c-muted', 'c-faint'];
-const ACCENTS = ['brand', 'brand-text-mid', 'signal-green', 'signal-yellow', 'signal-red', 'c-spotify-text', 'c-amber-text'];
+const ACCENTS = ['brand', 'brand-text-mid', 'signal-green', 'signal-yellow', 'signal-red', 'c-amber-text'];
 
 describe('theme text contrast', () => {
   for (const [name, t] of Object.entries(THEMES)) {
@@ -110,7 +110,7 @@ describe('theme text contrast', () => {
 
 describe('small text uses colour tokens, not opacity', () => {
   // opacity over --c-text gave a grey nobody could measure per theme.
-  for (const sel of ['.preset-source', '.preset-box-hint', '.preset-hint', '.preset-bitrate', '.zone-card-host']) {
+  for (const sel of ['.preset-box-hint', '.preset-hint', '.zone-card-host']) {
     it(sel, () => {
       const m = css.match(new RegExp('\\n' + sel.replace('.', '\\.') + ' \\{([^}]*)\\}'));
       expect(m, sel).not.toBeNull();

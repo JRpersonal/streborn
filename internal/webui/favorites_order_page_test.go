@@ -37,9 +37,9 @@ func TestPhoneRemoteFavouritesMoveByHandle(t *testing.T) {
 		"T.favGripHint",
 		"aria-describedby', 'favGripHint'",
 		"box.addEventListener('pointerdown'",
-		"box.addEventListener('pointermove'",
-		"box.addEventListener('pointerup'",
-		"box.addEventListener('pointercancel'",
+		"window.addEventListener('pointermove'",
+		"window.addEventListener('pointerup'",
+		"window.addEventListener('pointercancel'",
 		"g.setPointerCapture(e.pointerId)",
 		"function favAutoScroll(",
 		"window.scrollBy(0, speed)",
@@ -76,6 +76,56 @@ func TestPhoneRemoteFavouritesMoveByHandle(t *testing.T) {
 	// A re-read never paints over a row on its way.
 	if !strings.Contains(indexHTML, "box.querySelector('.fav-confirm') || favDrag || favOrderBusy)) return;") {
 		t.Error("a quiet re-read may repaint the list during a drag or a save")
+	}
+}
+
+// Discussion #2476 (shorty310, v1.20.0): a finger that drifts out of the list
+// while it carries a row does not drop or cancel the drag, the way a list on
+// an iPhone behaves. The row stays inside the list, at the first or the last
+// place and never under the header or the tab bar; the page scrolls along at
+// the edges only as far as the list goes; a lost capture alone ends nothing;
+// and a touch on a handle never scrolls the page (the iPad scrolled it, which
+// cancelled the drag before the row moved).
+func TestPhoneRemoteFavouriteDragLeavesTheList(t *testing.T) {
+	wire := pageSection(t, "function wireFavReorder(", "// favDragUpdate puts")
+	for _, want := range []string{
+		"window.addEventListener('pointermove'",
+		"window.addEventListener('pointerup'",
+		"window.addEventListener('pointercancel'",
+		"if (e.pointerType === 'mouse' && !(e.buttons & 1)) { favEndDrag(true); return; }",
+		"if (favDrag && e.pointerId === favDrag.id && !favDrag.li.isConnected) favEndDrag(false);",
+		"if ((favDrag || gripOf(e)) && e.cancelable) e.preventDefault();",
+		"box.addEventListener('touchstart', holdTouch, { passive: false });",
+		"box.addEventListener('touchmove', holdTouch, { passive: false });",
+		"listTop: rects[0].top - top, listBottom: rects[rects.length - 1].bottom - top,",
+	} {
+		if !strings.Contains(wire, want) {
+			t.Errorf("the drag is missing %q", want)
+		}
+	}
+	for _, gone := range []string{"box.addEventListener('pointermove'", "box.addEventListener('pointerup'", "box.addEventListener('pointercancel'"} {
+		if strings.Contains(wire, gone) {
+			t.Errorf("the drag still listens on the list only: %q", gone)
+		}
+	}
+	upd := pageSection(t, "function favDragUpdate(", "// favMarkDrop names")
+	for _, want := range []string{
+		"var lo = Math.max(d.listTop, v.top - top), hi = Math.min(d.listBottom, v.bottom - top);",
+		"var shift = favClampShift(d.y - d.startY - (top - d.top), d.rowTop, d.rowH, lo, hi);",
+	} {
+		if !strings.Contains(upd, want) {
+			t.Errorf("favDragUpdate is missing %q", want)
+		}
+	}
+	scroll := pageSection(t, "function favScrollSpeed(", "// favEndDrag ends")
+	for _, want := range []string{
+		"if (speed < 0 && top + d.listTop >= v.top) return 0;",
+		"if (speed > 0 && top + d.listBottom <= v.bottom) return 0;",
+		"if (favScrollSpeed(d)) d.raf = requestAnimationFrame(step);",
+	} {
+		if !strings.Contains(scroll, want) {
+			t.Errorf("the edge scroll is missing %q", want)
+		}
 	}
 }
 

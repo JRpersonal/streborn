@@ -28,8 +28,9 @@ describe('two-line names in the desktop app', () => {
     const src = read('./views/music/presettiles.js');
     // The empty tile's own short word ("Empty") needs no clamp.
     const names = (src.match(/<div class="name[^"]*"[^\n]*?<\/div>/g) || []).filter((n) => !n.includes("'preset.empty'"));
-    // An STR key, a key lost on the speaker, a key of the speaker's own.
-    expect(names.length).toBe(3);
+    // An STR key, and the speaker's own and lost keys (boxKeyNameHTML).
+    expect(names.length).toBe(2);
+    expect(src.match(/\$\{boxKeyNameHTML\(bp, srcLabel\)\}/g)).toHaveLength(2);
     for (const n of names) {
       expect(n).toContain('class="name clamp-2"');
       expect(n).toMatch(/title="\$\{escapeAttr\(/);

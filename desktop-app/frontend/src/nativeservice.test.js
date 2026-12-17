@@ -69,10 +69,9 @@ describe('the app wires native keys', () => {
     expect(all).toMatch(/\bSaveNativePreset,/);
   });
 
-  it('shows no bitrate line and runs no directory logo lookup on a native key', () => {
+  it('names no bitrate and runs no directory logo lookup on a native key', () => {
     const tile = srcOf('renderPresets');
-    expect(tile).toContain("isNativeServicePreset(p) ? '' : presetBitrateLine(p, keyBitrate(p))");
-    expect(tile).toContain('${bitrateLine ? `<div class="preset-bitrate"$' + '{addressAttr}>');
+    expect(srcOf('presetDetails')).toContain("isNativeServicePreset(p) ? '' : presetBitrateLine(p, keyBitrate(p))");
     expect(tile).toContain("const address = isNativeServicePreset(p) ? '' : presetAddress(p, decodeProxyUrl)");
     const heal = srcOf('healPresetLogos');
     expect(heal.slice(0, heal.indexOf('RadioSearch('))).toContain('!isNativeServicePreset(p)');

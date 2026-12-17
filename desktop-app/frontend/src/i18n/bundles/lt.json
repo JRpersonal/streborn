@@ -538,7 +538,6 @@
   "preset.moveButton": "Perkelti į klavišą {{n}}",
   "preset.movedToKey": "Dabar ties klavišu {{n}}. Klavišas {{from}} vėl laisvas.",
   "preset.moveFailed": "Stoties nepavyko perkelti: {{err}}",
-  "preset.sourceBadge": "iš {{source}}",
   "preset.spotifyBlocked.badge": "Užblokuota",
   "preset.spotifyBlocked.refused": "Šis mygtukas tyli: Spotify blokuoja jo paskyrą (STR) garsiakalbiuose.",
   "preset.spotifyBlocked.refusedStep": "Panaikinti tai gali tik Spotify, todėl parašyk Spotify pagalbai: skiltyje {{services}} „{{copy}}“ duos tau žinutę išsiųsti.",

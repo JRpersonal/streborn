@@ -567,7 +567,6 @@
   "preset.moveButton": "移到按鍵 {{n}}",
   "preset.movedToKey": "現在在按鍵 {{n}}。按鍵 {{from}} 已空出。",
   "preset.moveFailed": "無法移動此電台：{{err}}",
-  "preset.sourceBadge": "來自 {{source}}",
   "preset.spotifyBlocked.badge": "已封鎖",
   "preset.spotifyBlocked.refused": "這個按鍵不會發聲：Spotify 在 (STR) 喇叭上封鎖了它的帳號。",
   "preset.spotifyBlocked.refusedStep": "只有 Spotify 能解除，請聯絡 Spotify 客服：在「{{services}}」中，「{{copy}}」會給你一則可傳送的訊息。",

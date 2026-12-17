@@ -953,6 +953,12 @@ sync_stick_to_nand_always() {
     # Spotify engine, so a tight NAND can never let go-librespot crowd the
     # agent out (the old order wrote the 16 MB engine first and left no room
     # for the 12 MB agent to commit -> corrupt agent, #302).
+    #
+    # _agent_is_stick's: set to 1 only when, after this step, NAND holds
+    # exactly the stick's agent. The engine below follows the agent: an agent
+    # and an engine from two different releases must never end up side by
+    # side because one copy went through and the other did not (#2538).
+    _agent_is_stick=""
     if [ -r "$STICK_BIN" ]; then
         # Identical binary already cached: no copy. The old code rewrote 12 MB
         # onto NAND on every single stick boot, destroying and re-risking a
@@ -963,6 +969,7 @@ sync_stick_to_nand_always() {
         [ -s "$CACHED_BIN" ] && _pre_cm5=$(md5sum "$CACHED_BIN" 2>/dev/null | awk '{print $1}')
         if [ -n "$_pre_sm5" ] && [ "$_pre_sm5" = "$_pre_cm5" ] && [ -x "$CACHED_BIN" ]; then
             setup_log "binary deploy: the NAND cache is already identical to the stick ($_pre_sm5), no rewrite"
+            _agent_is_stick=1
             NAND_BIN_CORRUPT=0
             rm -f "$BIN_CORRUPT_MARK" 2>/dev/null
         elif cp "$STICK_BIN" "$CACHED_BIN.new" 2>/dev/null && chmod +x "$CACHED_BIN.new" && mv "$CACHED_BIN.new" "$CACHED_BIN" 2>/dev/null; then
@@ -979,6 +986,7 @@ sync_stick_to_nand_always() {
             _nm5=$(md5sum "$CACHED_BIN" 2>/dev/null | awk '{print $1}')
             if [ -n "$_sm5" ] && [ "$_sm5" = "$_nm5" ]; then
                 setup_log "binary deploy: md5 OK (flash-verified) $_nm5 ($(wc -c < "$CACHED_BIN") bytes)"
+                _agent_is_stick=1
                 NAND_BIN_CORRUPT=0
                 rm -f "$BIN_CORRUPT_MARK" 2>/dev/null
                 if [ -r "$STICK_VER_FILE" ]; then
@@ -1020,6 +1028,16 @@ sync_stick_to_nand_always() {
             # Identical engine already cached: no copy, no removal, no flash
             # wear on the steady-state boot.
             :
+        elif [ -n "$_ngm5" ] && [ -z "$_agent_is_stick" ]; then
+            # The speaker keeps an agent that is not the stick's: the copy
+            # above failed (a full NAND), could not be verified, or the stick
+            # carries no agent at all. Its engine then belongs to that agent,
+            # not to the stick. Field case #2538: a SoundTouch 10 on v1.17.3
+            # booted with a v1.16.0 install stick in it, the agent copy failed
+            # for space, and this branch still swapped the v1.17.3 engine for
+            # the stick's older, 3 MB larger one. A speaker WITHOUT an engine
+            # still takes the stick's (the recovery case, the branch below).
+            setup_log "go-librespot: keeping the NAND engine, the speaker's agent is not the stick's this boot (stick engine $_sgm5, NAND engine $_ngm5)"
         else
             if [ -n "$_ngm5" ]; then
                 # The stick carries a DIFFERENT engine. Old + new (~16 MB
@@ -4642,11 +4660,18 @@ wait_ports_clear() {
 # try_http_date_sync best-effort sets the box clock from a public
 # HTTP Date header. Bose's RTC reads 2015 right after power-on which
 # breaks any TLS handshake against the stick before NTP catches up.
-# Runs once, with a tight timeout, before start_agent so the agent's
-# loopback TLS endpoint is reachable for the auto-pair flow. Tries
-# wget first (busybox), then curl, then fails silently — the agent's
-# autopair clock-gate (internal/autopair/autopair.go) is the
-# fallback.
+# Runs once, with a tight timeout, NEXT TO start_agent (in the background,
+# #2212). Tries wget first (busybox), then curl, then fails silently.
+#
+# It used to run BEFORE start_agent and hold the agent back until it was
+# done: three hosts at 4 s each with wget, and the same again with curl, so
+# a speaker whose internet does not answer (dropped, not refused) waited up
+# to 24 s for nothing on every cold boot. The agent repeats the very same
+# correction itself within seconds of starting (internal/clocksync:
+# SyncNowIfImplausible at start, then RunUntilSynced every 30 s, with the IP
+# literals this list lacks), and autopair's clock gate
+# (internal/autopair/autopair.go) waits for it. So a clock this one-shot
+# fixes a moment later is no loss, and the agent is never held up by it.
 try_http_date_sync() {
     # Already past 2024? Nothing to do.
     yr=$(date -u +%Y 2>/dev/null)
@@ -4691,6 +4716,21 @@ agent_resource_line() {
     [ -z "$_mf" ] && _mf=$(awk '/^MemFree/{print $2"kB(MemFree)"}' /proc/meminfo 2>/dev/null)
     _nf=$(df -k /mnt/nv 2>/dev/null | tail -1 | awk '{print $(NF-2)"kB("$(NF-1)")"}')
     echo "memAvail=${_mf:-?} nandFree=${_nf:-?}"
+}
+
+# agent_fingerprint N: logs size and md5 of $BIN for launch #N. Meant to run
+# in the background next to the launch (start_agent), never in front of it:
+# reading the whole binary is slow on a booting speaker. nice where the box
+# has it, so the Bose software and the agent's own start keep the CPU.
+agent_fingerprint() {
+    if command -v nice >/dev/null 2>&1; then
+        _afp_sz=$(nice -n 19 wc -c < "$BIN" 2>/dev/null | tr -d ' \t')
+        _afp_md5=$(nice -n 19 md5sum "$BIN" 2>/dev/null | awk '{print $1}')
+    else
+        _afp_sz=$(wc -c < "$BIN" 2>/dev/null | tr -d ' \t')
+        _afp_md5=$(md5sum "$BIN" 2>/dev/null | awk '{print $1}')
+    fi
+    setup_log "start_agent #$1 binary: bytes=${_afp_sz:-?} md5=${_afp_md5:-?}"
 }
 
 # redeploy_agent_from_stick: self-heal for a crash-looping agent. When the NAND
@@ -4781,10 +4821,18 @@ rescue_oob_display() {
 
 start_agent() {
     START_COUNT=$((${START_COUNT:-0}+1))
+    # The resource line catches an OOM/full-NAND start condition. It is cheap
+    # (two small reads), so it is logged before the launch.
+    setup_log "start_agent #$START_COUNT: bin=$BIN $(agent_resource_line)"
     # Fingerprint the binary on every launch: a corrupt / short NAND copy
-    # ties a later SIGSEGV to a bad binary rather than the environment,
-    # and the resource line catches an OOM/full-NAND start condition.
-    setup_log "start_agent #$START_COUNT: bin=$BIN bytes=$(wc -c < "$BIN" 2>/dev/null) md5=$(md5sum "$BIN" 2>/dev/null | awk '{print $1}') $(agent_resource_line)"
+    # ties a later SIGSEGV to a bad binary rather than the environment.
+    # Done NEXT TO the launch, at the lowest CPU priority, never before it
+    # (#2212): wc -c and md5sum read all ~16 MB of the binary from NAND, and
+    # on an ST10 in the middle of a cold boot that held the agent back by
+    # about 10 s (field bundles: "clock-sync: ..." at uptime 63 s, the
+    # start_agent line it waited for at 73 s, nothing in between) while
+    # competing with the Bose software's own start for the same CPU.
+    agent_fingerprint "$START_COUNT" &
     # The agent runs inside a supervisor subshell ONLY so the shell can
     # wait() for it and record the real exit code / signal. Without this
     # the watchdog just sees the PID vanish and has no idea WHY: a Markus-
@@ -4839,7 +4887,8 @@ start_agent() {
     AGENT_PID=$!   # supervisor PID; the real binary PID is in $PIDFILE
 }
 
-try_http_date_sync
+# Background on purpose, see try_http_date_sync (#2212).
+try_http_date_sync &
 start_agent
 log "agent supervisor started (PID $AGENT_PID); binary PID written to $PIDFILE"
 

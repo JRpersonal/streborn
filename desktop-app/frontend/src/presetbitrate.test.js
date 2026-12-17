@@ -46,25 +46,28 @@ describe('presetBitrateLine', () => {
   });
 });
 
-// A key with no bitrate line still names its station address on hover (#2103):
-// the address moves onto the name's title.
+// The key prints its name only since discussion #1587. Its details (bitrate,
+// where it plays from, the Spotify account) and the station address (#2103)
+// are named on the name's hover title, one per line.
 describe('presetNameTitle', () => {
-  it('is just the name while the bitrate line carries the address', () => {
-    expect(presetNameTitle('NPR Newscast', '128 kbit/s', 'https://edge.example.com/npr')).toBe('NPR Newscast');
+  it('names the details and then the address under the name', () => {
+    expect(presetNameTitle('NPR Newscast', ['128 kbit/s'], 'https://edge.example.com/npr'))
+      .toBe('NPR Newscast\n128 kbit/s\nhttps://edge.example.com/npr');
   });
 
-  it('adds the address when there is no bitrate line', () => {
-    expect(presetNameTitle('NPR Newscast', '', 'https://edge.example.com/npr'))
+  it('names the address when there are no details', () => {
+    expect(presetNameTitle('NPR Newscast', [], 'https://edge.example.com/npr'))
       .toBe('NPR Newscast\nhttps://edge.example.com/npr');
   });
 
-  it('is just the name when there is no address either', () => {
-    expect(presetNameTitle('My Playlist', '', '')).toBe('My Playlist');
+  it('is just the name when there is nothing else', () => {
+    expect(presetNameTitle('My Playlist', [], '')).toBe('My Playlist');
+    expect(presetNameTitle('My Playlist', undefined, '')).toBe('My Playlist');
   });
 
   it('is what the key tile puts on the name, in both layouts', () => {
     const tiles = fileSource('views/music/presettiles.js');
-    expect(tiles).toContain('const nameTitle = presetNameTitle(p.name || label, bitrateLine, address);');
+    expect(tiles).toContain('const nameTitle = presetNameTitle(p.name || label, details, address);');
     expect(tiles).toContain('<div class="name clamp-2" title="$' + '{escapeAttr(nameTitle)}">');
   });
 });
@@ -86,10 +89,11 @@ describe('keyBitrate', () => {
     }
   });
 
-  it('is what the key tile shows, never the live measurement', () => {
-    const tiles = fileSource('views/music/presettiles.js');
-    expect(tiles).toContain('presetBitrateLine(p, keyBitrate(p))');
-    expect(tiles).not.toMatch(/presetBitrateLine\([^)]*nowBitrate/);
-    expect(tiles).not.toContain('tileBitrate');
+  it('is what the details of a key name, never the live measurement', () => {
+    const details = fileSource('presetdetails.js');
+    expect(details).toContain('presetBitrateLine(p, keyBitrate(p))');
+    expect(details).not.toMatch(/presetBitrateLine\([^)]*nowBitrate/);
+    expect(details).not.toContain('nowBitrate');
+    expect(fileSource('views/music/presettiles.js')).toContain('presetDetails(p, state.spotifyAccountNames)');
   });
 });
