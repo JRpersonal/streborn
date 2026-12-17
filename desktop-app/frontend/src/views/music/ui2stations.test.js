@@ -15,7 +15,10 @@ import {
   stationRowHTML,
   tabFor,
   discoverFiltersApply,
+  clampShift,
+  dragScrollSpeed,
   dropIndex,
+  edgeSpeed,
   gapShift,
   isReorderKey,
   reorderKeyAction,
@@ -477,6 +480,50 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     expect(dropIndex([], 100, 0)).toBe(0);
   });
 
+  it('holds a carried row between the list\'s first and last place (discussion #2476)', () => {
+    // Five rows of 50px from 0 to 250; the third (top 100) is carried.
+    expect(clampShift(30, 100, 50, 0, 250)).toBe(30);
+    // Far past the top: its top stops at the first row's top.
+    expect(clampShift(-900, 100, 50, 0, 250)).toBe(-100);
+    // Far past the bottom: its bottom stops at the last row's bottom.
+    expect(clampShift(900, 100, 50, 0, 250)).toBe(100);
+    // Exactly at the edges it stays there.
+    expect(clampShift(-100, 100, 50, 0, 250)).toBe(-100);
+    expect(clampShift(100, 100, 50, 0, 250)).toBe(100);
+    // A band too narrow for the row clamps nothing.
+    expect(clampShift(-900, 100, 50, 0, 40)).toBe(-900);
+  });
+
+  it('scrolls the list at the edges of the visible band, faster further out', () => {
+    // A band from 100 to 600.
+    expect(edgeSpeed(350, 100, 600)).toBe(0);
+    expect(edgeSpeed(165, 100, 600)).toBe(0);
+    expect(edgeSpeed(140, 100, 600)).toBeLessThan(0);
+    expect(edgeSpeed(560, 100, 600)).toBeGreaterThan(0);
+    expect(edgeSpeed(140, 100, 600)).toBeGreaterThan(edgeSpeed(110, 100, 600));
+    // Beyond an edge (the pointer left the pane): the full speed, never more.
+    expect(edgeSpeed(-200, 100, 600)).toBe(-18);
+    expect(edgeSpeed(2000, 100, 600)).toBe(18);
+    // A short band has a smaller zone.
+    expect(edgeSpeed(150, 100, 200)).toBe(0);
+    expect(edgeSpeed(105, 100, 200)).toBeLessThan(0);
+  });
+
+  it('stops scrolling once the end of the list it moves towards is in view', () => {
+    const view = { top: 100, bottom: 600 };
+    // The list runs past both edges: it scrolls both ways.
+    expect(dragScrollSpeed(50, view, -400, 1200)).toBe(-18);
+    expect(dragScrollSpeed(700, view, -400, 1200)).toBe(18);
+    // Its first row is in full view: no further up; down still goes.
+    expect(dragScrollSpeed(50, view, 120, 1200)).toBe(0);
+    expect(dragScrollSpeed(700, view, 120, 1200)).toBe(18);
+    // Its last row is in full view: no further down.
+    expect(dragScrollSpeed(700, view, -400, 580)).toBe(0);
+    expect(dragScrollSpeed(50, view, -400, 580)).toBe(-18);
+    // In the middle nothing scrolls.
+    expect(dragScrollSpeed(350, view, -400, 1200)).toBe(0);
+  });
+
   it('wires the arrows and the drag to the same store move the buttons used', () => {
     const src = fileSource('views/music/ui2radio.js');
     expect(src).toContain('moveFavoriteTo(rows, from, to)');
@@ -485,8 +532,16 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     // ignored: no move, no repaint, no focus or scroll (discussion #2278).
     expect(srcOf('wireReorder', { file: 'views/music/ui2radio.js' }))
       .toMatch(/const to = reorderTarget\(e\.key, i, rows\.length\);\s*[\s\S]*?if \(to < 0\) \{[^}]*announce\([\s\S]*?return;\s*\}\s*moveFavRow\(i, to\);/);
-    expect(src).toContain('dropIndex(drag.mids, e.clientY - top, drag.from)');
-    expect(src).toContain('gapShift(i, drag.from, to, drag.h)');
+    expect(src).toContain('dropIndex(d.mids, d.y - top, d.from)');
+    expect(src).toContain('gapShift(i, d.from, to, d.h)');
+    // The carried row stays inside the list, and the drag is heard on the
+    // window, so a pointer that leaves the list or loses its capture goes on
+    // carrying it (discussion #2476).
+    expect(srcOf('dragUpdate', { file: 'views/music/ui2radio.js' })).toContain('clampShift(');
+    const wire = srcOf('wireReorder', { file: 'views/music/ui2radio.js' });
+    for (const ev of ['pointermove', 'pointerup', 'pointercancel']) expect(wire).toContain(`window.addEventListener('${ev}'`);
+    expect(wire).not.toMatch(/res\.addEventListener\('pointer(move|up|cancel)'/);
+    expect(wire).toMatch(/lostpointercapture[\s\S]*?!drag\.li\.isConnected\) endDrag\(false\)/);
     // A click on a row's body selects it and hands the keyboard to its
     // handle; it never plays.
     const body = srcOf('rowBodyClick', { file: 'views/music/ui2radio.js' });

@@ -288,6 +288,45 @@ export function dropIndex(mids, y, from) {
   return n;
 }
 
+// clampShift is how far the carried row may move (shift, from its own place)
+// so that it stays between lo and hi, both against the list's top: its top no
+// higher than lo, its bottom no lower than hi (discussion #2476: the row went
+// far past the first and the last entry and over the search row). rowTop and
+// rowH are the row's own top and height there. A band too narrow for the row
+// clamps nothing. The phone page's favClampShift does the same.
+export function clampShift(shift, rowTop, rowH, lo, hi) {
+  const min = lo - rowTop;
+  const max = hi - rowH - rowTop;
+  if (!(max >= min)) return shift;
+  return Math.min(max, Math.max(min, shift));
+}
+
+// edgeSpeed is how many pixels a frame the list scrolls while a row is
+// carried at y near an edge of the visible band (top, bottom): up (negative)
+// within 64px of the top or above it, down within 64px of the bottom or below
+// it, faster the closer to (or the further past) the edge, at most 18. 0
+// elsewhere. The phone page's favEdgeSpeed does the same.
+export function edgeSpeed(y, top, bottom) {
+  const max = 18;
+  let zone = 64;
+  if (!(bottom - top > 2 * zone)) zone = Math.max(16, (bottom - top) / 4);
+  if (y < top + zone) return -Math.ceil(max * Math.min(1, (top + zone - y) / zone));
+  if (y > bottom - zone) return Math.ceil(max * Math.min(1, (y - (bottom - zone)) / zone));
+  return 0;
+}
+
+// dragScrollSpeed is how far the list scrolls this frame for a row carried at
+// y: edgeSpeed near or beyond an edge of the visible band (view), but nothing
+// once the list's first row (listTop, scrolling up) or last row (listBottom,
+// scrolling down) is in full view, all on screen. The page above or below the
+// list is no place for the row (the phone page's favScrollSpeed).
+export function dragScrollSpeed(y, view, listTop, listBottom) {
+  const speed = edgeSpeed(y, view.top, view.bottom);
+  if (speed < 0 && listTop >= view.top) return 0;
+  if (speed > 0 && listBottom <= view.bottom) return 0;
+  return speed;
+}
+
 // tabFor maps the search box's mode to the preview's tab: Favorites shows the
 // stored favourites, every other mode (top list, search, Pandora) is Discover.
 export function tabFor(mode) {
