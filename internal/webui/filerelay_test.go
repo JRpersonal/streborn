@@ -632,7 +632,10 @@ func TestTheNextFolderTrackIsAskedAheadOfItsPush(t *testing.T) {
 		{URL: srv.URL + "/2.mp3", Title: "2", Mime: "audio/mpeg", Duration: time.Minute},
 	}, 0, false, repeatOff)
 	s.prearmNextLength()
-	deadline := time.Now().Add(3 * time.Second)
+	// The probe runs in the background with a 1.5 s budget of its own; the
+	// wait ends as soon as it is cached, so the bound is generous for a
+	// loaded machine rather than tight.
+	deadline := time.Now().Add(10 * time.Second)
 	for {
 		if _, ok := s.fileServeProbes.get(srv.URL+"/2.mp3", time.Now()); ok {
 			break
