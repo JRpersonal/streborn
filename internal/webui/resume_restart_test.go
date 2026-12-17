@@ -5,8 +5,10 @@
 package webui
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
+	"net/http"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -334,6 +336,8 @@ func TestALoneFileDroppedInItsMiddleContinuesWhereItWas(t *testing.T) {
 	s.fileResumeTiming.seekDelay = 50 * time.Millisecond
 	s.fileResumeTiming.seekRetry = 50 * time.Millisecond
 	s.playStateFn = func() (bool, bool) { return false, false } // awake, idle
+	// The media server answers: the repair does not wait for it.
+	s.trackProbeFn = func(context.Context, string) (int, error) { return http.StatusPartialContent, nil }
 	logs := &syncBuf{}
 	s.logger = slog.New(slog.NewTextHandler(logs, nil))
 	tr := singleTrack{boxURL: restartFileURL, title: "Concert", mime: "audio/mpeg",
