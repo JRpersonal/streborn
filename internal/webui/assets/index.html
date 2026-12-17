@@ -7566,6 +7566,17 @@ function favGapShift(i, from, to, h) {
   return 0;
 }
 
+// favClampShift is how far the carried row may move (shift, from its own
+// place) so that it stays between lo and hi, both against the list's top: its
+// top no higher than lo, its bottom no lower than hi. rowTop and rowH are the
+// row's own top and height there. A band too narrow for the row clamps
+// nothing.
+function favClampShift(shift, rowTop, rowH, lo, hi) {
+  var min = lo - rowTop, max = hi - rowH - rowTop;
+  if (!(max >= min)) return shift;
+  return Math.min(max, Math.max(min, shift));
+}
+
 // favEdgeSpeed is how many pixels a frame the list scrolls while a row is
 // carried at y near an edge of the visible band (top, bottom): up (negative)
 // within 64px of the top, down within 64px of the bottom, faster the closer
@@ -7744,12 +7755,27 @@ function wireFavReorder(box) {
       box: box, grip: g, li: li, rows: rows, from: from, to: from, id: e.pointerId,
       mids: rects.map(function (r, k) { return k === from ? -1 : r.top - top + r.height / 2; }),
       h: rects[from].height + gap, zoom: zoom || 1,
+      // The carried row and the list's first and last row, against the
+      // list's top: the row is held between the two (favDragUpdate).
+      rowTop: rects[from].top - top, rowH: rects[from].height,
+      listTop: rects[0].top - top, listBottom: rects[rects.length - 1].bottom - top,
       top: top, startY: e.clientY, y: e.clientY, live: false, raf: 0,
     };
   });
-  box.addEventListener('pointermove', function (e) {
+  // A finger or a mouse that leaves the list while it carries a row goes on
+  // carrying it (discussion #2476, the way a list on an iPhone behaves): the
+  // row stays at the first or the last place, the page scrolls along at the
+  // edges, and letting go drops it there. So the moves, the release and the
+  // cancel are heard on the whole window, not on the list: with the pointer
+  // captured by the handle they reach the window through it, and where a
+  // browser did not capture it (or let the capture go) they still arrive from
+  // whatever is under the pointer.
+  window.addEventListener('pointermove', function (e) {
     var d = favDrag;
     if (!d || e.pointerId !== d.id) return;
+    // A mouse let go outside the window sends no pointerup: the first move
+    // without the button pressed ends the drag where the row is.
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) { favEndDrag(true); return; }
     d.y = e.clientY;
     // A press on the handle that does not move lifts nothing.
     if (!d.live) {
@@ -7763,16 +7789,38 @@ function wireFavReorder(box) {
     favDragUpdate(d);
     favAutoScroll(d);
   });
-  box.addEventListener('pointerup', function (e) { if (favDrag && e.pointerId === favDrag.id) favEndDrag(true); });
-  box.addEventListener('pointercancel', function (e) { if (favDrag && e.pointerId === favDrag.id) favEndDrag(false); });
-  box.addEventListener('lostpointercapture', function (e) { if (favDrag && e.pointerId === favDrag.id) favEndDrag(false); });
+  window.addEventListener('pointerup', function (e) { if (favDrag && e.pointerId === favDrag.id) favEndDrag(true); });
+  window.addEventListener('pointercancel', function (e) { if (favDrag && e.pointerId === favDrag.id) favEndDrag(false); });
+  // A capture that ends while the finger is still down is no reason to drop
+  // the row: the window listeners above go on. Only a row the list repainted
+  // away cannot be carried on.
+  box.addEventListener('lostpointercapture', function (e) {
+    if (favDrag && e.pointerId === favDrag.id && !favDrag.li.isConnected) favEndDrag(false);
+  });
+  // Safari on an iPad scrolled the page under a finger on the handle, which
+  // cancelled the drag before the row moved one place (discussion #2476),
+  // although the handle says touch-action:none. A touch that starts on a
+  // handle, or moves while a row is carried, is the list's: refusing its
+  // default stops the scroll in every browser, and the pointer events that
+  // carry the row still come.
+  var holdTouch = function (e) {
+    if ((favDrag || gripOf(e)) && e.cancelable) e.preventDefault();
+  };
+  box.addEventListener('touchstart', holdTouch, { passive: false });
+  box.addEventListener('touchmove', holdTouch, { passive: false });
 }
 
 // favDragUpdate puts the carried row under the pointer, works out where it
-// would land and slides the rows between aside to open the gap there.
+// would land and slides the rows between aside to open the gap there. The
+// row never leaves the list: it stops at the first and the last row's place,
+// and where the list runs under the header or the tab bar, at their edge.
 function favDragUpdate(d) {
   var top = d.box.getBoundingClientRect().top;
-  d.li.style.transform = 'translateY(' + ((d.y - d.startY - (top - d.top)) / d.zoom) + 'px)';
+  var v = favView();
+  var lo = Math.max(d.listTop, v.top - top), hi = Math.min(d.listBottom, v.bottom - top);
+  if (hi - lo < d.rowH) { lo = d.listTop; hi = d.listBottom; }
+  var shift = favClampShift(d.y - d.startY - (top - d.top), d.rowTop, d.rowH, lo, hi);
+  d.li.style.transform = 'translateY(' + (shift / d.zoom) + 'px)';
   var to = favDropIndex(d.mids, d.y - top, d.from);
   if (to === d.to) return;
   d.to = to;
@@ -7791,16 +7839,29 @@ function favMarkDrop(d) {
   d.box.dataset.dropAt = String(d.to);
 }
 
+// favScrollSpeed is how far the page scrolls this frame for the carried row
+// d: favEdgeSpeed near or beyond an edge of the visible band, but nothing
+// once the list's first row (scrolling up) or last row (scrolling down) is
+// in full view. The page above or below the list is no place for the row.
+function favScrollSpeed(d) {
+  var v = favView();
+  var speed = favEdgeSpeed(d.y, v.top, v.bottom);
+  var top = d.box.getBoundingClientRect().top;
+  if (speed < 0 && top + d.listTop >= v.top) return 0;
+  if (speed > 0 && top + d.listBottom <= v.bottom) return 0;
+  return speed;
+}
+
 // favAutoScroll scrolls the page while a carried row is near the top or the
-// bottom of the visible band, a little every frame, and stops at the page's
-// end or once the row leaves the edge.
+// bottom of the visible band, or beyond it, a little every frame, and stops
+// at the page's end, at the list's end (favScrollSpeed) or once the row
+// leaves the edge.
 function favAutoScroll(d) {
   if (d.raf) return;
   var step = function () {
     d.raf = 0;
     if (favDrag !== d || !d.live) return;
-    var v = favView();
-    var speed = favEdgeSpeed(d.y, v.top, v.bottom);
+    var speed = favScrollSpeed(d);
     if (!speed) return;
     var before = window.scrollY;
     window.scrollBy(0, speed);
@@ -7808,8 +7869,7 @@ function favAutoScroll(d) {
     favDragUpdate(d);
     d.raf = requestAnimationFrame(step);
   };
-  var v0 = favView();
-  if (favEdgeSpeed(d.y, v0.top, v0.bottom)) d.raf = requestAnimationFrame(step);
+  if (favScrollSpeed(d)) d.raf = requestAnimationFrame(step);
 }
 
 // favEndDrag ends a drag: commit drops the row where the gap is and saves

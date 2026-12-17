@@ -242,6 +242,53 @@ test.describe('favourites, short list', () => {
     expect(orderPosts(phone).length).toBe(0);
   });
 
+  // Discussion #2476: leaving the list does not end the drag. Below the last
+  // entry and out to the side the row stays at the last place; a capture the
+  // browser lets go of changes nothing; letting go outside drops it there.
+  test('a pointer that leaves the list keeps carrying the row, held at the last place', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    const from = await centre(grip(page, 0));
+    const last = await rows(page).nth(2).boundingBox();
+    const y0 = await page.evaluate(() => window.scrollY);
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 10, { steps: 2 });
+    await page.mouse.move(380, last.y + last.height + 220, { steps: 10 });
+    await expect(rows(page).nth(0)).toHaveClass(/is-dragging/);
+    await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '2');
+    const carried = await rows(page).nth(0).boundingBox();
+    expect(carried.y + carried.height).toBeLessThanOrEqual(last.y + last.height + 1);
+    // The whole list is in view: nothing to scroll to.
+    expect(await page.evaluate(() => window.scrollY)).toBe(y0);
+    // The browser lets the capture go: the row is still carried.
+    await grip(page, 0).evaluate((g) => g.releasePointerCapture(1));
+    await page.mouse.move(370, last.y + last.height + 200, { steps: 2 });
+    await expect(rows(page).nth(0)).toHaveClass(/is-dragging/);
+    await page.mouse.up();
+    expect(JSON.parse((await sent).postData())).toEqual({ ids: ['s8', 'pandora:111', 's7'] });
+    await expect(names(page)).toHaveText(['Classic FM', 'Jazz Radio', 'KEXP']);
+  });
+
+  test('a mouse let go outside the window drops the row at the next move', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, FAVS.length);
+    const from = await centre(grip(page, 2));
+    const first = await rows(page).nth(0).boundingBox();
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - 10, { steps: 2 });
+    await page.mouse.move(from.x, first.y - 40, { steps: 8 });
+    await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '0');
+    // No pointerup ever came; the next move has no button pressed.
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 5, clientY: 5 })));
+    expect(JSON.parse((await sent).postData())).toEqual({ ids: ['pandora:111', 's7', 's8'] });
+    await expect(rows(page).nth(0)).not.toHaveClass(/is-dragging/);
+    await page.mouse.up();
+  });
+
   test('the Pandora list shows covers and stars, and a Pandora favourite plays through Pandora', async ({ phone }) => {
     const { page } = phone;
     await openBrowse(page, FAVS.length, { edit: false });
@@ -364,6 +411,55 @@ test.describe('favourites, a list longer than the screen', () => {
     const ids = JSON.parse((await sent).postData()).ids;
     expect(ids.slice(0, 4)).toEqual(['l1', 'l2', 'l0', 'l3']);
     expect(await page.evaluate(() => window.scrollY)).toBe(y1);
+  });
+
+  // Discussion #2476, v1.20.0 on an iPhone: a row could be carried far past
+  // the first and the last entry, over the header. It now stops at the list's
+  // ends and at the header, and the page scrolls along only until the list's
+  // first row is in view.
+  test('a finger that drifts above the list holds the row at the first place, under the header', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, LONG.length);
+    // The list starts a little under the header, its first row in view.
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('#favResults').getBoundingClientRect().top + window.scrollY - 200));
+    const header = await page.evaluate(() => document.querySelector('header').getBoundingClientRect().bottom);
+    const first = await rows(page).nth(0).boundingBox();
+    const y0 = await page.evaluate(() => window.scrollY);
+    const from = await centre(grip(page, 3));
+    const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+    // Up past the list, over the header, and out to the side.
+    const drag = await touchDrag(page, from, { x: 4, y: 6 }, { steps: 14 });
+    await expect(rows(page).nth(3)).toHaveClass(/is-dragging/);
+    await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '0');
+    const carried = await rows(page).nth(3).boundingBox();
+    expect(carried.y).toBeGreaterThanOrEqual(Math.max(first.y, header) - 1);
+    // The first row was in view: the page did not scroll the list away.
+    expect(await page.evaluate(() => window.scrollY)).toBe(y0);
+    await drag.end();
+    expect(JSON.parse((await sent).postData()).ids.slice(0, 5)).toEqual(['l3', 'l0', 'l1', 'l2', 'l4']);
+  });
+
+  // Safari on an iPad scrolled the page under a finger on the handle, which
+  // cancelled the drag (discussion #2476): a touch on a handle is the list's.
+  test('a touch on a handle never scrolls the page, a touch on a name still does', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, LONG.length);
+    await page.evaluate(() => {
+      window.scrollTo(0, document.querySelector('#favResults').getBoundingClientRect().top + window.scrollY - 140);
+      window.__touch = [];
+      ['touchstart', 'touchmove'].forEach((t) => document.addEventListener(t, (e) => window.__touch.push(`${t}:${e.defaultPrevented}`)));
+    });
+    const from = await centre(grip(page, 1));
+    const drag = await touchDrag(page, from, { x: from.x, y: from.y + 120 }, { steps: 4 });
+    await drag.end();
+    const onGrip = await page.evaluate(() => window.__touch.splice(0));
+    expect(onGrip.length).toBeGreaterThan(1);
+    expect(onGrip.every((s) => s.endsWith(':true'))).toBe(true);
+    const name = await centre(rows(page).nth(6).locator('.fav-play'));
+    const swipe = await touchDrag(page, name, { x: name.x, y: name.y - 120 }, { steps: 4 });
+    await swipe.end();
+    const onName = await page.evaluate(() => window.__touch.splice(0));
+    expect(onName.some((s) => s.endsWith(':true'))).toBe(false);
   });
 
   // The largest text size zooms the page: the carried row must still stay
