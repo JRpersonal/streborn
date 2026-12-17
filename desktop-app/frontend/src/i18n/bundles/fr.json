@@ -1841,7 +1841,7 @@
   "play.errSpotifyPremium": "Nécessite Spotify Premium",
   "play.errSpotifyPremiumHelp": "Le compte Spotify de cette enceinte est un compte gratuit, et les préréglages Spotify ne jouent qu'avec Spotify Premium. Si tu passes ce compte à Premium, redémarre ensuite l'enceinte. Pour utiliser plutôt un autre compte Premium, ouvre Spotify avec ce compte sur un appareil du même Wi-Fi, touche l'icône des appareils, choisis l'entrée de cette enceinte qui se termine par (STR), lis un titre, puis enregistre à nouveau tes préréglages Spotify.",
   "play.errSpotifyLogin": "Sélectionne cette enceinte une fois dans Spotify",
-  "play.errSpotifyLoginHelp": "Les préréglages Spotify demandent deux choses. Un compte Spotify Premium, et cette enceinte choisie une fois dans Spotify. Ouvre Spotify sur un appareil du même Wi-Fi, touche l'icône des appareils, choisis l'entrée de cette enceinte qui se termine par (STR) et lis un titre. Avec un compte Spotify gratuit cette entrée ne peut pas être choisie et les préréglages Spotify ne jouent pas.",
+  "play.errSpotifyLoginHelp": "Les préréglages Spotify demandent deux choses. Un compte Spotify Premium, et cette enceinte choisie une fois dans Spotify. Ouvre Spotify sur un appareil du même Wi-Fi, touche l'icône des appareils, choisis l'entrée de cette enceinte qui se termine par (STR) et lis un titre. Les préréglages Spotify ne jouent pas avec un compte Spotify gratuit.",
   "play.errMusicServerOff": "Le serveur de musique ne répond pas",
   "play.errMusicServerOffHelp": "Le serveur de musique {{name}} ne répond pas. Allume-le et réessaie.",
   "play.errMusicServerOffHelpAny": "Le serveur de musique ne répond pas. Allume-le et réessaie.",

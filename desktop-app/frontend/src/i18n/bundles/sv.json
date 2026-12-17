@@ -598,7 +598,7 @@
   "play.errSpotifyPremium": "Kräver Spotify Premium",
   "play.errSpotifyPremiumHelp": "Spotify-kontot på den här högtalaren är ett gratiskonto, och Spotify-förval spelas bara med Spotify Premium. Om du uppgraderar kontot till Premium, starta om högtalaren efteråt. Vill du använda ett annat Premium-konto i stället: öppna Spotify med det kontot på en enhet i samma Wi-Fi, tryck på enhetsikonen, välj den här högtalarens post som slutar på (STR), spela valfritt spår och spara dina Spotify-förval igen.",
   "play.errSpotifyLogin": "Välj den här högtalaren i Spotify en gång",
-  "play.errSpotifyLoginHelp": "Spotify-förval behöver två saker: ett Spotify Premium-konto, och att den här högtalaren har valts en gång i Spotify. Öppna Spotify på en mobil eller dator i samma Wi-Fi, tryck på enhetsikonen, välj posten för den här högtalaren som slutar på (STR) och spela valfritt spår. Med ett gratiskonto på Spotify går posten inte att välja och Spotify-förval spelas inte.",
+  "play.errSpotifyLoginHelp": "Spotify-förval behöver två saker: ett Spotify Premium-konto, och att den här högtalaren har valts en gång i Spotify. Öppna Spotify på en mobil eller dator i samma Wi-Fi, tryck på enhetsikonen, välj posten för den här högtalaren som slutar på (STR) och spela valfritt spår. Spotify-förval spelas inte med ett gratiskonto på Spotify.",
   "play.errMusicServerOff": "Musikservern svarar inte",
   "play.errMusicServerOffHelp": "Musikservern {{name}} svarar inte. Slå på den och försök igen.",
   "play.errMusicServerOffHelpAny": "Musikservern svarar inte. Slå på den och försök igen.",
