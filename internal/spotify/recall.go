@@ -291,11 +291,18 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	// instead of stalling. Shuffle recalls never set skip_to_uri, so they are
 	// unaffected.
 	if resumeURI != "" && (!loaded || m.seekFailedSince(playAt)) {
-		m.logger.Warn("spotify: resume track not found in context, replaying from the top", "uri", uri, "resumeTrack", resumeURI)
 		// The point is stale for good (the track left the playlist): forget it,
 		// or every later press pays for the failed seek and the second load
-		// again (#1077: about 2 s on every press).
-		m.resume.forget(uri, resumeURI)
+		// again (#1077: about 2 s on every press). Not when the load only
+		// came to nothing because Spotify moved the session away while it
+		// ran: the seek never got its answer, the song is still in the list,
+		// and forgetting it made the key start from the top next time too
+		// (#2534).
+		movedAway := m.transferredAwaySince(playAt) && !m.seekFailedSince(playAt)
+		m.logger.Warn("spotify: resume track not found in context, replaying from the top", "uri", uri, "resumeTrack", resumeURI, "sessionMovedAway", movedAway)
+		if !movedAway {
+			m.resume.forget(uri, resumeURI)
+		}
 		topReq := map[string]any{"uri": uri, "paused": true}
 		if shuffleAtLoad {
 			topReq["shuffle_context"] = opts.Shuffle
@@ -508,7 +515,7 @@ func (m *Manager) confirmRecallPlaying(uri string, opts PlayOptions, seq uint64,
 		if superseded {
 			return
 		}
-		if !confirmed && m.transferredAwaySince(since) {
+		if !confirmed && m.transferredAwaySince(since) && !m.loadedAfterTransfer() {
 			// This check decides about the transfer; the log hook's own
 			// decision (busyaccount.go) stands down.
 			if m.claimTransfer(m.lastTransferAt()) {
@@ -781,6 +788,24 @@ func (m *Manager) transferredAwaySince(t time.Time) bool {
 	return m.lastTransferAwayAt.After(t)
 }
 
+// loadedAfterTransfer reports whether the engine committed a track load after
+// it last reported a transfer away: the session came back and this recall's
+// own load landed in it.
+//
+// The reclaim below exists for a session that went astray and left the engine
+// with nothing to play. A transfer that came while the recall was still
+// loading, and that the recall's own load then outlasted, left nothing to take
+// back. Taking it back anyway re-ran the recall over a playlist that was
+// already playing, and the warm path, which reads that as the key pressed
+// again, moved on to the next song a few seconds into the first (#2534,
+// ST10 2026-12-17: "Chicago - demo" cut off after six seconds for the next
+// track).
+func (m *Manager) loadedAfterTransfer() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return !m.lastTransferAwayAt.IsZero() && m.lastLoadCommitAt.After(m.lastTransferAwayAt)
+}
+
 // recallReclaimSettle gives the engine time to sign back in after Spotify
 // took its session away (about 2 s on a Portable) before the repeat. A var
 // so tests can shorten it.
@@ -855,7 +880,13 @@ func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since 
 	m.logger.Info("spotify: Spotify moved playback to another device while this recall started, taking it back",
 		"uri", uri, "sinceRecallMs", time.Since(since).Milliseconds(), "verdict", ans.verdict.String(), "deviceNamed", named)
 	opts.reclaimed = true
-	pctx, pcancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// The repeat of a press is not a second press: it starts the song the
+	// recall was on again, with a full load that claims the session back,
+	// never the re-press fast path, which moves on to the next song.
+	if track != "" && opts.startTrack == "" {
+		opts.startTrack, opts.startPosMs = track, 0
+	}
+	pctx, pcancel := context.WithTimeout(recallintent.WithKeepTrack(context.Background()), 30*time.Second)
 	defer pcancel()
 	if err := m.Play(pctx, uri, opts); err != nil {
 		m.logger.Warn("spotify: taking the recall back failed", "uri", uri, "err", err)

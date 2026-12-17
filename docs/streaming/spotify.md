@@ -1645,7 +1645,8 @@ What counts:
 Nothing about what is SAVED changes: a key keeps the account it was saved
 under. Once that account plays again (a tap on the (STR) entry from its own
 phone clears the refusal and re-reads the plan), its keys switch back to it
-by themselves. The plan gate (`PremiumRequiredForKeyWhy`, which takes the
+by themselves.
+ The plan gate (`PremiumRequiredForKeyWhy`, which takes the
 key's URI for the Liked Songs case) answers "not required" for a key that
 falls back, also for a key of the free account logged in now, with the case
 `key-account-cannot-play-uses-another` and the account it plays as in `why`.
@@ -1708,6 +1709,20 @@ it alone (and goes on with another account as above, or stays stopped). Only a
 session that went astray (nothing plays, the 2026-10-16 case of another
 speaker letting go) is taken back. When nobody can be asked, a device the
 engine named is taken to be a person's; `<unknown>` is reclaimed as before.
+
+A transfer that came while the recall was still loading, and that the
+recall's own load outlasted (a track load committed after the transfer, so
+the session is back with this recall's playlist), is not taken back at all
+(`loadedAfterTransfer`). Discussion #2534 (ST10, v1.20.0): the session went
+to `<unknown>` one second into a key press, the engine signed in again, the
+recall's load landed and "Chicago - demo" played; the take-back then re-ran
+the recall over the playlist that was playing, the warm fast path read it as
+the key pressed again and moved on to the next song six seconds in. A real
+take-back now also starts on the song the recall was on, with a full load
+that claims the session (`startTrack`, plus `recallintent.WithKeepTrack` for
+the case the song is not known), never with the re-press skip. And a resume
+point whose load only came to nothing because of the transfer is kept
+instead of being forgotten as stale.
 
 **How "playing elsewhere" is found out, and what it costs.**
 
