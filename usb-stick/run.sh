@@ -891,6 +891,12 @@ sync_stick_to_nand_always() {
     # Spotify engine, so a tight NAND can never let go-librespot crowd the
     # agent out (the old order wrote the 16 MB engine first and left no room
     # for the 12 MB agent to commit -> corrupt agent, #302).
+    #
+    # _agent_is_stick's: set to 1 only when, after this step, NAND holds
+    # exactly the stick's agent. The engine below follows the agent: an agent
+    # and an engine from two different releases must never end up side by
+    # side because one copy went through and the other did not (#2538).
+    _agent_is_stick=""
     if [ -r "$STICK_BIN" ]; then
         # Identical binary already cached: no copy. The old code rewrote 12 MB
         # onto NAND on every single stick boot, destroying and re-risking a
@@ -901,6 +907,7 @@ sync_stick_to_nand_always() {
         [ -s "$CACHED_BIN" ] && _pre_cm5=$(md5sum "$CACHED_BIN" 2>/dev/null | awk '{print $1}')
         if [ -n "$_pre_sm5" ] && [ "$_pre_sm5" = "$_pre_cm5" ] && [ -x "$CACHED_BIN" ]; then
             setup_log "binary deploy: the NAND cache is already identical to the stick ($_pre_sm5), no rewrite"
+            _agent_is_stick=1
             NAND_BIN_CORRUPT=0
             rm -f "$BIN_CORRUPT_MARK" 2>/dev/null
         elif cp "$STICK_BIN" "$CACHED_BIN.new" 2>/dev/null && chmod +x "$CACHED_BIN.new" && mv "$CACHED_BIN.new" "$CACHED_BIN" 2>/dev/null; then
@@ -917,6 +924,7 @@ sync_stick_to_nand_always() {
             _nm5=$(md5sum "$CACHED_BIN" 2>/dev/null | awk '{print $1}')
             if [ -n "$_sm5" ] && [ "$_sm5" = "$_nm5" ]; then
                 setup_log "binary deploy: md5 OK (flash-verified) $_nm5 ($(wc -c < "$CACHED_BIN") bytes)"
+                _agent_is_stick=1
                 NAND_BIN_CORRUPT=0
                 rm -f "$BIN_CORRUPT_MARK" 2>/dev/null
                 if [ -r "$STICK_VER_FILE" ]; then
@@ -958,6 +966,16 @@ sync_stick_to_nand_always() {
             # Identical engine already cached: no copy, no removal, no flash
             # wear on the steady-state boot.
             :
+        elif [ -n "$_ngm5" ] && [ -z "$_agent_is_stick" ]; then
+            # The speaker keeps an agent that is not the stick's: the copy
+            # above failed (a full NAND), could not be verified, or the stick
+            # carries no agent at all. Its engine then belongs to that agent,
+            # not to the stick. Field case #2538: a SoundTouch 10 on v1.17.3
+            # booted with a v1.16.0 install stick in it, the agent copy failed
+            # for space, and this branch still swapped the v1.17.3 engine for
+            # the stick's older, 3 MB larger one. A speaker WITHOUT an engine
+            # still takes the stick's (the recovery case, the branch below).
+            setup_log "go-librespot: keeping the NAND engine, the speaker's agent is not the stick's this boot (stick engine $_sgm5, NAND engine $_ngm5)"
         else
             if [ -n "$_ngm5" ]; then
                 # The stick carries a DIFFERENT engine. Old + new (~16 MB
