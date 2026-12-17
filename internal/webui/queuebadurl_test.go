@@ -54,6 +54,9 @@ func badURLWatchServer(t *testing.T, logs *syncBuf) (*Server, *soapRecorder) {
 	s.logger = slog.New(slog.NewTextHandler(logs, nil))
 	s.nowPlayingFn = func() (string, time.Duration, time.Duration, bool) { return "", 0, 0, false }
 	s.staleKeyNoticeFn = func(int) {}
+	// The media servers here are httptest servers on loopback, which the
+	// production probe refuses (queueprobeguard_test.go).
+	s.trackProbeClient = &http.Client{Timeout: trackProbeTimeout}
 	return s, rec
 }
 
