@@ -538,7 +538,6 @@
   "preset.moveButton": "Перенести на кнопку {{n}}",
   "preset.movedToKey": "Тепер на кнопці {{n}}. Кнопка {{from}} знову вільна.",
   "preset.moveFailed": "Не вдалося перенести станцію: {{err}}",
-  "preset.sourceBadge": "з {{source}}",
   "preset.spotifyBlocked.badge": "Заблоковано",
   "preset.spotifyBlocked.refused": "Ця клавіша мовчить: Spotify блокує її обліковий запис на колонках (STR).",
   "preset.spotifyBlocked.refusedStep": "Зняти це може лише Spotify, тож напишіть у підтримку Spotify: у розділі {{services}} кнопка «{{copy}}» дасть вам готове повідомлення.",

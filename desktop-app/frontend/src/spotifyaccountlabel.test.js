@@ -210,7 +210,7 @@ describe('places that label a Spotify account', () => {
   const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 
   it('use spotifyAccountLabel in the app', () => {
-    for (const f of [['views', 'music', 'presettiles.js'], ['views', 'recent.js'], ['views', 'spotifyui2model.js']]) {
+    for (const f of [['presetdetails.js'], ['views', 'recent.js'], ['views', 'spotifyui2model.js']]) {
       const src = read(...f);
       expect(src, f.join('/')).toContain('spotifyAccountLabel(');
       expect(src, f.join('/')).not.toContain('spotifyAccountName(');

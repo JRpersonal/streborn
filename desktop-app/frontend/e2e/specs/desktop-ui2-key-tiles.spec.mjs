@@ -42,7 +42,7 @@ async function measure(page) {
         return { w: Math.round(b.width), h: Math.round(b.height) };
       }),
       nameSize: parseFloat(getComputedStyle(one('#presets .preset .name')).fontSize),
-      metaSize: parseFloat(getComputedStyle(one('#presets .preset-bitrate')).fontSize),
+      metaSize: parseFloat(getComputedStyle(one('#presets .preset .preset-state')).fontSize),
       numSize: parseFloat(getComputedStyle(one('#presets .preset .num')).fontSize),
       mainOverflow: main.scrollWidth - main.clientWidth,
       pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -51,7 +51,7 @@ async function measure(page) {
       // Every key's words end inside its tile.
       textOut: tileEls.filter((t) => {
         const tr = t.getBoundingClientRect();
-        return [...t.querySelectorAll('.name, .preset-bitrate, .num')].some((e) => e.getBoundingClientRect().right > tr.right + 1);
+        return [...t.querySelectorAll('.name, .num')].some((e) => e.getBoundingClientRect().right > tr.right + 1);
       }).map((t) => t.dataset.slot),
       columns: getComputedStyle(one('#presets')).gridTemplateColumns.split(' ').length,
     };
@@ -164,8 +164,8 @@ test.describe('the name at every text size (#2361)', () => {
       await ready(page);
       const name = tiles(page).first().locator('.name');
       await expect(name).toHaveText(DJ);
-      // The full name stays in the tooltip.
-      await expect(name).toHaveAttribute('title', DJ);
+      // The full name stays in the tooltip, first, before the key's details.
+      await expect(name).toHaveAttribute('title', new RegExp('^' + DJ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\n'));
       const seen = [];
       for (const [label, cls] of SCALES) {
         await page.evaluate((c) => {

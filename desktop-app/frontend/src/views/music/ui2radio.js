@@ -24,6 +24,7 @@
 import { BrowserOpenURL, GetPresets } from '../../api.js';
 import { t } from '../../i18n/index.js';
 import { parsePresetConflict } from '../../presetmove.js';
+import { DETAIL_SEP } from '../../presetdetails.js';
 import { keyLabel, keyNum } from '../../presetrows.js';
 import { state } from '../../state.js';
 import { speakerUnitName } from '../../unitname.js';
@@ -309,8 +310,13 @@ export function syncUi2Keys() {
     body.querySelectorAll('img').forEach((img) => { if (!img.hasAttribute('alt')) img.alt = ''; });
     // The button's name holds everything it shows (name, rate, state), so a
     // voice command that reads the tile finds it.
-    const shown = body.textContent.replace(/\s+/g, ' ').trim();
-    body.setAttribute('aria-label', t('ui2.radio.keyLabel', { n, speaker, name: shown }));
+    // The details the key keeps for a screen reader (bitrate, where it plays
+    // from, Spotify account, discussion #1587) come after what it shows, so
+    // the words on the key stay one piece of its name (WCAG 2.5.3).
+    const shown = keyShownText(body);
+    const detailsEl = body.querySelector('.preset-details');
+    const details = detailsEl ? detailsEl.textContent.trim() : '';
+    body.setAttribute('aria-label', t('ui2.radio.keyLabel', { n, speaker, name: details ? shown + DETAIL_SEP + details : shown }));
     if (!fresh) return;
     body.setAttribute('role', 'button');
     // The hint over the grid says how to change the key; it is read with
@@ -452,6 +458,20 @@ export function keyStatusLine(tile, box, slot) {
     line.appendChild(more);
   }
   if (st && st.text) line.title = full || st.text; else line.removeAttribute('title');
+}
+
+// keyShownText is the words a key's body shows, without its line for screen
+// readers only (.preset-details): what the eye reads on the key, in order.
+export function keyShownText(body) {
+  let out = '';
+  const walk = (node) => {
+    for (const c of node.childNodes) {
+      if (c.nodeType === 3) out += c.textContent;
+      else if (c.nodeType === 1 && !c.classList.contains('preset-details')) walk(c);
+    }
+  };
+  walk(body);
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 // keyContentSig is what key slot of the chosen speaker (host) holds and

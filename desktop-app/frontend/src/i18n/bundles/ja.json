@@ -538,7 +538,6 @@
   "preset.moveButton": "キー {{n}} に移動する",
   "preset.movedToKey": "キー {{n}} に移動しました。キー {{from}} は空きになりました。",
   "preset.moveFailed": "局を移動できませんでした: {{err}}",
-  "preset.sourceBadge": "提供元: {{source}}",
   "preset.spotifyBlocked.badge": "ブロック中",
   "preset.spotifyBlocked.refused": "このキーは鳴りません。Spotify がこのキーのアカウントを (STR) スピーカーでブロックしています。",
   "preset.spotifyBlocked.refusedStep": "解除できるのは Spotify だけなので、Spotify サポートに問い合わせてください。{{services}} の「{{copy}}」で送信用のメッセージを用意できます。",
