@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "The login of {{account}} is saved. The speaker uses it the next time a key or the Spotify app needs it.",
   "ui2.spotify.acct.forget": "Remove Spotify logins",
   "ui2.spotify.acct.forgetConfirmTitle": "Remove the Spotify logins from {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} forgets every Spotify account it is logged in with or keeps for its keys. Its keys stay, but a Spotify key plays again only after somebody picks {{name}} in the Spotify app. Spotify music playing on it right now stops.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} forgets every Spotify account it is logged in with or keeps for its keys. Its keys stay, but a Spotify key plays again only after somebody picks \"{{name}} (STR)\" in the Spotify app. Spotify music playing on it right now stops.",
   "ui2.spotify.acct.forgetConfirm": "Remove logins",
   "ui2.spotify.acct.forgetDone": "{{name}} holds no Spotify login any more.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} cannot remove its Spotify logins yet. Update it under Speaker settings, then try again.",

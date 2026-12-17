@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "Вхід {{account}} збережено. Колонка використає його, коли він знадобиться кнопці або застосунку Spotify.",
   "ui2.spotify.acct.forget": "Видалити входи Spotify",
   "ui2.spotify.acct.forgetConfirmTitle": "Видалити входи Spotify з {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} забуває всі облікові записи Spotify, з якими вона увійшла або які зберігає для своїх кнопок. Кнопки залишаються, але кнопка Spotify знову гратиме лише після того, як хтось вибере {{name}} у застосунку Spotify. Музика Spotify, що грає на ній зараз, зупиниться.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} забуває всі облікові записи Spotify, з якими вона увійшла або які зберігає для своїх кнопок. Кнопки залишаються, але кнопка Spotify знову гратиме лише після того, як хтось вибере {{name}} (STR) у застосунку Spotify. Музика Spotify, що грає на ній зараз, зупиниться.",
   "ui2.spotify.acct.forgetConfirm": "Видалити входи",
   "ui2.spotify.acct.forgetDone": "{{name}} більше не зберігає жодного входу Spotify.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} ще не вміє видаляти свої входи Spotify. Онови її в розділі Налаштування колонки й спробуй ще раз.",

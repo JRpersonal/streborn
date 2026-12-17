@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "已保存 {{account}} 的登录。下次预设键或 Spotify App 需要时，音箱会使用它。",
   "ui2.spotify.acct.forget": "移除 Spotify 登录",
   "ui2.spotify.acct.forgetConfirmTitle": "要从 {{name}} 移除 Spotify 登录吗？",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} 会忘记所有已登录或为预设键保存的 Spotify 账号。预设键会保留，但只有在有人在 Spotify App 里选择 {{name}} 之后，Spotify 预设键才能再次播放。它正在播放的 Spotify 音乐会停止。",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} 会忘记所有已登录或为预设键保存的 Spotify 账号。预设键会保留，但只有在有人在 Spotify App 里选择“{{name}} (STR)”之后，Spotify 预设键才能再次播放。它正在播放的 Spotify 音乐会停止。",
   "ui2.spotify.acct.forgetConfirm": "移除登录",
   "ui2.spotify.acct.forgetDone": "{{name}} 上已经没有 Spotify 登录了。",
   "ui2.spotify.acct.forgetTooOld": "{{name}} 还不能移除它的 Spotify 登录。请在“音箱设置”里更新它，然后重试。",

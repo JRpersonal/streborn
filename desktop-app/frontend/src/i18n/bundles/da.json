@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "Login for {{account}} er gemt. Højttaleren bruger det, næste gang en knap eller Spotify-appen har brug for det.",
   "ui2.spotify.acct.forget": "Fjern Spotify-logins",
   "ui2.spotify.acct.forgetConfirmTitle": "Fjern Spotify-logins fra {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} glemmer alle Spotify-konti, den er logget ind med eller gemmer til sine knapper. Knapperne bliver, men en Spotify-knap spiller først igen, når nogen vælger {{name}} i Spotify-appen. Spotify-musik, der spiller på den lige nu, stopper.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} glemmer alle Spotify-konti, den er logget ind med eller gemmer til sine knapper. Knapperne bliver, men en Spotify-knap spiller først igen, når nogen vælger »{{name}} (STR)« i Spotify-appen. Spotify-musik, der spiller på den lige nu, stopper.",
   "ui2.spotify.acct.forgetConfirm": "Fjern logins",
   "ui2.spotify.acct.forgetDone": "{{name}} har ikke længere noget Spotify-login.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} kan ikke fjerne sine Spotify-logins endnu. Opdater den under Højttalerindstillinger, og prøv så igen.",

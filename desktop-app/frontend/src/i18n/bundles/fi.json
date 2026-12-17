@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "Tilin {{account}} kirjautuminen on tallennettu. Kaiutin käyttää sitä, kun painike tai Spotify-sovellus seuraavan kerran tarvitsee sitä.",
   "ui2.spotify.acct.forget": "Poista Spotify-kirjautumiset",
   "ui2.spotify.acct.forgetConfirmTitle": "Poistetaanko Spotify-kirjautumiset kaiuttimesta {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} unohtaa jokaisen Spotify-tilin, jolla se on kirjautunut tai jonka se säilyttää painikkeitaan varten. Painikkeet säilyvät, mutta Spotify-painike soittaa taas vasta, kun joku valitsee kaiuttimen {{name}} Spotify-sovelluksessa. Siinä juuri nyt soiva Spotify-musiikki pysähtyy.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} unohtaa jokaisen Spotify-tilin, jolla se on kirjautunut tai jonka se säilyttää painikkeitaan varten. Painikkeet säilyvät, mutta Spotify-painike soittaa taas vasta, kun joku valitsee kaiuttimen ”{{name}} (STR)” Spotify-sovelluksessa. Siinä juuri nyt soiva Spotify-musiikki pysähtyy.",
   "ui2.spotify.acct.forgetConfirm": "Poista kirjautumiset",
   "ui2.spotify.acct.forgetDone": "Kaiuttimessa {{name}} ei ole enää Spotify-kirjautumista.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} ei voi vielä poistaa Spotify-kirjautumisiaan. Päivitä se kohdassa Kaiuttimen asetukset ja yritä sitten uudelleen.",

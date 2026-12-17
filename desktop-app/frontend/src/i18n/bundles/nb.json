@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "Innloggingen til {{account}} er lagret. Høyttaleren bruker den neste gang en knapp eller Spotify-appen trenger den.",
   "ui2.spotify.acct.forget": "Fjern Spotify-innlogginger",
   "ui2.spotify.acct.forgetConfirmTitle": "Fjerne Spotify-innloggingene fra {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} glemmer alle Spotify-kontoer den er logget inn med eller har lagret for knappene sine. Knappene blir værende, men en Spotify-knapp spiller igjen først når noen velger {{name}} i Spotify-appen. Spotify-musikk som spilles på den akkurat nå, stopper.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} glemmer alle Spotify-kontoer den er logget inn med eller har lagret for knappene sine. Knappene blir værende, men en Spotify-knapp spiller igjen først når noen velger «{{name}} (STR)» i Spotify-appen. Spotify-musikk som spilles på den akkurat nå, stopper.",
   "ui2.spotify.acct.forgetConfirm": "Fjern innlogginger",
   "ui2.spotify.acct.forgetDone": "{{name}} har ikke lenger noen Spotify-innlogging.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} kan ikke fjerne Spotify-innloggingene sine ennå. Oppdater den under Høyttalerinnstillinger, og prøv så igjen.",

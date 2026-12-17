@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "Inloggningen för {{account}} är sparad. Högtalaren använder den nästa gång en knapp eller Spotify-appen behöver den.",
   "ui2.spotify.acct.forget": "Ta bort Spotify-inloggningar",
   "ui2.spotify.acct.forgetConfirmTitle": "Ta bort Spotify-inloggningarna från {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} glömmer alla Spotify-konton som den är inloggad med eller sparar för sina knappar. Knapparna finns kvar, men en Spotify-knapp spelar igen först när någon väljer {{name}} i Spotify-appen. Spotify-musik som spelas på den just nu stoppas.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} glömmer alla Spotify-konton som den är inloggad med eller sparar för sina knappar. Knapparna finns kvar, men en Spotify-knapp spelar igen först när någon väljer ”{{name}} (STR)” i Spotify-appen. Spotify-musik som spelas på den just nu stoppas.",
   "ui2.spotify.acct.forgetConfirm": "Ta bort inloggningar",
   "ui2.spotify.acct.forgetDone": "{{name}} har inga Spotify-inloggningar längre.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} kan inte ta bort sina Spotify-inloggningar än. Uppdatera den under Högtalarinställningar och försök sedan igen.",

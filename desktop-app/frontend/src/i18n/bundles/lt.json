@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "{{account}} prisijungimas išsaugotas. Garsiakalbis jį panaudos, kai jo prireiks mygtukui ar Spotify programėlei.",
   "ui2.spotify.acct.forget": "Pašalinti Spotify prisijungimus",
   "ui2.spotify.acct.forgetConfirmTitle": "Pašalinti Spotify prisijungimus iš {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} pamiršta visas Spotify paskyras, su kuriomis prisijungęs arba kurias saugo savo mygtukams. Mygtukai lieka, bet Spotify mygtukas vėl gros tik tada, kai kas nors Spotify programėlėje pasirinks {{name}}. Dabar jame grojanti Spotify muzika sustos.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} pamiršta visas Spotify paskyras, su kuriomis prisijungęs arba kurias saugo savo mygtukams. Mygtukai lieka, bet Spotify mygtukas vėl gros tik tada, kai kas nors Spotify programėlėje pasirinks {{name}} (STR). Dabar jame grojanti Spotify muzika sustos.",
   "ui2.spotify.acct.forgetConfirm": "Pašalinti prisijungimus",
   "ui2.spotify.acct.forgetDone": "{{name}} nebesaugo jokio Spotify prisijungimo.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} dar negali pašalinti savo Spotify prisijungimų. Atnaujink jį skiltyje Garsiakalbio nustatymai ir bandyk dar kartą.",

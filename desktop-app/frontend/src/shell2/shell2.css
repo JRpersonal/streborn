@@ -2037,6 +2037,9 @@ html.ui2 #view-spotify .sp2-acct-line.sp2-muted { color: var(--u-muted); }
 html.ui2 #view-spotify .sp2-acct-plan.is-free { color: var(--u-warn); }
 html.ui2 #view-spotify .sp2-acct-refused { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
 html.ui2 #view-spotify .sp2-acct-blocked { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
+/* "Remove Spotify logins" and "Open <speaker>" stand 12px under the row's
+   last line; they sat right on it (discussion #2434). */
+html.ui2 #view-spotify .sp2-acct > .u-btn { margin-top: var(--u-space-3); }
 html.ui2 #view-spotify .spotify-blocked-badge { border-color: var(--u-warn); color: var(--u-text); font-size: var(--u-fs-xs); }
 html.ui2 #view-spotify .spotify-blocked-plays { color: var(--u-ok); font-weight: var(--u-fw-bold); font-size: var(--u-fs-sm); }
 
