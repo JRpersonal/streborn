@@ -701,6 +701,10 @@ type forensics struct {
 	lastPower        PowerEvent
 	powerTransitions uint64
 	powerDuplicates  uint64
+	// powerUnconfirmed counts scmmond wakes right after a standby that were
+	// left for the system controller to confirm (power.go, #2591).
+	powerUnconfirmed    uint64
+	lastUnconfirmedWake time.Time
 	// wifi decides which of the once-a-minute Wi-Fi lines the event ring
 	// keeps (wifiring.go).
 	wifi wifiRingGate

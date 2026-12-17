@@ -200,3 +200,45 @@ func TestPowerGateRingStandbyDeliversAtOnceWhileBusDown(t *testing.T) {
 		t.Fatalf("bus down: ring standby must deliver without a hold: %+v", snap)
 	}
 }
+
+// Field case #2591 end to end: the CineMate's power-off lines, read by the
+// real ring reader and handed to the real door. scmmond's WAKEUP between its
+// two NETWORK_STANDBY lines used to reach the wake door 18 ms after the
+// standby (preset self-heal scheduled, wake hooks run against a sleeping
+// speaker) and to cut the standby in two. Now: no standby exit, and the one
+// standby goes through the door once.
+func TestPowerGateCineMateStandbyBounceIsNoWake(t *testing.T) {
+	h, exits, entries := newLiveBusHandler(t)
+	r := boxlog.New(slog.Default(), nil, nil)
+	r.SetPowerHandler(h.OnBoxPowerEvent)
+	const host = "Dec 17 08:32:09 soundtouch local0.info "
+	lines := []string{
+		host + `scmmond[1201]: [(001201):Scmmond:INFO]operator(): Low power notification from client: SCMMOND_NETWORK_STANDBY`,
+		host + `scmmond[1201]: [(001201):Scmmond:INFO]Go Sleep stage 4`,
+		host + `BoseApp[1959]: [(002001):HSM:INFO]DisplayController: HandleMessage(EVT_SYSTEM_STATUS_STANDBY) >> OnShelby > OnPlayable > Main > Top [ChangeState(OnShelby >> StandbyNoClock), OnShelby(EXIT), OnPlayable(EXIT)] [Standby(ENTER), StandbyNoClock(ENTER), StandbyNoClock(START)]`,
+		host + `BoseApp[1959]: [(002001):HSM:INFO]SysCtlr: HandleMessage(EVT_STANDBY) >> On > StdOpOn > StdOp [ChangeState(On >> Standby), On(EXIT), StdOpOn(EXIT)] [Standby(ENTER), Standby(START)]`,
+		host + `scmmond[1201]: [(001201):Scmmond:INFO]operator(): Low power notification from client: SCMMOND_WAKEUP_NETWORK_STANDBY`,
+		host + `scmmond[1201]: [(001201):Scmmond:INFO]Go Sleep stage 5`,
+		host + `scmmond[1201]: [(001201):Scmmond:INFO]SCMMonD sets processor clock to 600000`,
+		host + `scmmond[1201]: [(001201):Scmmond:INFO]operator(): Low power notification from client: SCMMOND_NETWORK_STANDBY`,
+		host + `scmmond[1201]: [(001201):Scmmond:INFO]Go Sleep stage 4`,
+	}
+	for _, l := range lines {
+		r.InjectLine(l, time.Now())
+	}
+	waitCount(t, entries, 1)
+	time.Sleep(3 * standbyHoldForBus)
+	if got := exits.Load(); got != 0 {
+		t.Fatalf("scmmond's bounce at standby reached the wake door %d times", got)
+	}
+	if got := entries.Load(); got != 1 {
+		t.Fatalf("the one standby must go through the door once, got %d", got)
+	}
+	if h.resync.ask.Load() {
+		t.Fatal("no key re-sync may be asked of a speaker that just went to standby")
+	}
+	snap := h.powerGate.snapshot()
+	if snap["lastWakeSource"] != "" || snap["syslogHeldForBus"] != uint64(1) {
+		t.Fatalf("snapshot after the CineMate power-off: %+v", snap)
+	}
+}
