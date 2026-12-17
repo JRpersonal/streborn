@@ -363,6 +363,32 @@ html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source,
   line-height: 1.3;
 }
 html.ui2 #view-box .preset .preset-state { font-size: var(--u-fs-sm); }
+/* The state line has a room of its own under the words, kept on every station
+   key whether it plays or not (discussion #2513). It came and went with the
+   stream ("stream starting ...", nothing for a moment, "now playing", nothing
+   after Stop) and every time the key, and with it both rows of keys, changed
+   height. The body keeps one line free at its foot, and the short states
+   stand in it under the words, out of the flow, so the words stay centred on
+   the picture as they were and do not move when the line appears. An error or
+   the retry note may need more lines: they stay in the flow and the key grows
+   for them, the free line going to the words. */
+html.ui2 #view-box .preset {
+  --ui2-key-state-line: calc(var(--u-fs-sm) * 1.3);
+}
+html.ui2 #view-box .preset:not(.empty) .preset-body {
+  padding-bottom: calc(var(--ui2-key-state-line) + 2px);
+}
+html.ui2 #view-box .preset:not(.empty) .preset-body:has(.preset-state:not(.state-idle, .state-short)) {
+  padding-bottom: 0;
+}
+html.ui2 #view-box .preset:not(.empty) .preset-text { position: relative; }
+html.ui2 #view-box .preset .preset-state:is(.state-idle, .state-short) {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  margin-top: 2px;
+  line-height: 1.3;
+}
 @container ui2keys (width >= 1200px) {
   html.ui2 #view-box .preset { --ui2-key-logo: 56px; }
   html.ui2 #view-box .preset :is(.preset-bitrate, .preset-account, .preset-source, .preset-box-hint) { font-size: var(--u-fs-sm); }

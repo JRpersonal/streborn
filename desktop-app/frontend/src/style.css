@@ -2438,6 +2438,11 @@ html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-
 .preset-state.state-buf { color: var(--signal-yellow); animation: pulse 1.5s ease-in-out infinite; }
 .preset-state.state-pause { color: var(--c-muted); }
 .preset-state.state-err { color: var(--signal-red); }
+/* The line's room is kept on every station key (presetStateLabel, #2513): the
+   idle line is there but unseen, and the short states never wrap: min-width 0
+   lets the line, a flex item, get narrower than its words, so they are cut. */
+.preset-state.state-idle { visibility: hidden; }
+.preset-state.state-short { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
 .preset-hint {
