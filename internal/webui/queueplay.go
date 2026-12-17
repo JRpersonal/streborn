@@ -1273,6 +1273,10 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 		// already handed over again for it, so a second drop is not.
 		seekDropped  seekDrop
 		seekReplayed bool
+		// midDrop: the last track this watcher handed over again after the
+		// speaker dropped it in its middle (queuemiddrop.go). Not reset per
+		// track: the repair's own hand-over starts a new generation.
+		midDrop midDropRepair
 	)
 	for {
 		woke = false
@@ -1419,6 +1423,18 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 		if tornDown && sawPlay {
 			if seekFailed() {
 				continue
+			}
+			// Dropped in its middle after it played: a short Wi-Fi outage
+			// does this (queuemiddrop.go). The same track goes on where it
+			// was once its server answers, instead of the next one.
+			if cur, ok := s.queue.current(); ok && midFileDrop(lastPos, max(dur, obsTotal)) && midDrop.allows(cur.URL, time.Now()) {
+				midDrop = midDropRepair{url: cur.URL, at: time.Now()}
+				if s.replayQueueTrackAfterDrop(curGen, lastPos, dropSince(lastPosAt, interval)) {
+					continue
+				}
+				if !s.queueStillAt(curGen) {
+					continue // stopped or moved on while the repair waited
+				}
 			}
 			if s.queueNextServerGone() {
 				s.logger.Info("queue watcher: the speaker dropped the track and the media server of the next one does not answer, stopping the queue",
