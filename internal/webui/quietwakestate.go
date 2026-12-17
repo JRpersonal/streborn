@@ -54,6 +54,57 @@ type quietWakeState struct {
 	// quarter of a second. Guarded by mu, which already covers the other
 	// piece of group-wake state and is taken on the same events.
 	zoneChangedAt time.Time
+	// muting counts the quiet wakes in their wake phase: from just before the
+	// power-on until the mute after it was written (quietWakeFor). Inside it
+	// the gabbo frames that show the speaker coming up (its source leaving
+	// STANDBY, the firmware's power-on level) mute it at once, instead of the
+	// poll noticing a few hundred milliseconds later (#2477). mutingSince is
+	// when the outermost one began, for the log; remutes counts the mutes the
+	// frames fired in it, capped at quietWakeMaxFrameMutes. Guarded by mu.
+	muting      int
+	mutingSince time.Time
+	remutes     int
+}
+
+// quietWakeMaxFrameMutes bounds the mutes the frames of one wake phase may
+// fire: the firmware sets its power-on level once, and a speaker that keeps
+// raising it is not out-shouted by writing 0 for ever.
+const quietWakeMaxFrameMutes = 3
+
+// beginMuting opens a quiet wake's wake phase.
+func (q *quietWakeState) beginMuting() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.muting == 0 {
+		q.mutingSince = time.Now()
+		q.remutes = 0
+	}
+	q.muting++
+}
+
+// endMuting closes a wake phase opened with beginMuting. From here on a level
+// frame is no longer muted: the hold's own restore (or the group volume of the
+// pair being formed) is what sets the level now.
+func (q *quietWakeState) endMuting() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.muting > 0 {
+		q.muting--
+	}
+}
+
+// takeFrameMute reports whether a frame should mute the speaker now: a quiet
+// wake is in its wake phase, level is not already 0 (-1 for a frame that does
+// not carry one, the source edge), and the cap is not reached. A true answer
+// uses up one mute of the cap. since is when the wake phase began.
+func (q *quietWakeState) takeFrameMute(level int) (mute bool, since time.Time) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.muting == 0 || level == 0 || q.remutes >= quietWakeMaxFrameMutes {
+		return false, time.Time{}
+	}
+	q.remutes++
+	return true, q.mutingSince
 }
 
 // noteEpisode stamps the settling window of a group operation.

@@ -477,6 +477,9 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 	if from != "STANDBY" || to == "STANDBY" || s.boxHost == "" {
 		return
 	}
+	// A quiet wake for a group in its wake phase: mute on this edge, not on
+	// the poll's next look (#2477). -1: the edge carries no level.
+	s.muteQuietWakeOnFrame(-1, "the speaker left standby", to)
 	s.newPlayLevel.mu.Lock()
 	muting := s.newPlayLevel.muting
 	s.newPlayLevel.mu.Unlock()
@@ -512,6 +515,12 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 	s.enforceMaxVolume(level)
 	// Its own mutex, taken before the new-play state's and never inside it.
 	groupHeld := s.groupWake.noteLevel(level)
+	// The firmware's power-on level during a quiet wake's wake phase is muted
+	// the moment its frame arrives (#2477). Recorded as the power-on level
+	// just above all the same, so the restore still knows it.
+	if s.boxHost != "" {
+		s.muteQuietWakeOnFrame(level, "the firmware set its power-on level", "")
+	}
 	l := &s.newPlayLevel
 	// The speaker putting its power-on level back over a restore is STR's to
 	// undo, and nobody's volume change (armEcho). Looked at before the group
@@ -548,6 +557,31 @@ func (s *Server) NoteBoxVolumeLevel(level int) {
 		l.lastAt = time.Now()
 	}
 	l.mu.Unlock()
+}
+
+// muteQuietWakeOnFrame mutes the speaker from a gabbo frame while a quiet wake
+// for a group is in its wake phase (quietWakeState.takeFrameMute): level is
+// the frame's level, -1 for a frame without one. The poll of
+// setVolumeOnFirstLife stays as the backstop for a bus that stays quiet; it
+// alone left the firmware's power-on level standing for 0.1 to 0.7 s on every
+// wake of the 2026-12-12 field tests (#2477). Called on the gabbo read loop:
+// the write runs in its own goroutine.
+func (s *Server) muteQuietWakeOnFrame(level int, why, source string) {
+	mute, since := s.groupWake.takeFrameMute(level)
+	if !mute {
+		return
+	}
+	afterMs := time.Since(since).Milliseconds()
+	go func() {
+		ctx, cancel := quietWakeStepCtx()
+		defer cancel()
+		if err := s.setOwnLevel(ctx, 0); err != nil {
+			s.logger.Warn("wake: could not mute the quiet wake on the speaker's frame", "why", why, "err", err)
+			return
+		}
+		s.logger.Info("wake: muted the quiet wake on the speaker's frame", "why", why,
+			"level", level, "source", source, "wakePhaseMs", afterMs)
+	}()
 }
 
 func (s *Server) muteForNewPlay(why, source string) {
