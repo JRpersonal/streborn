@@ -490,7 +490,10 @@ the gabbo bus feeds, so a speaker switched on at the box or by its
 remote is noticed even on a chassis that never sends the power frame or
 while the WebSocket is between recycles, with whichever origin reports
 first delivering and the other suppressed within 5 s, visible under
-`powerSignal`) and `box_syslog_tail` (the
+`powerSignal`; a scmmond wake inside 10 s of a standby counts only once
+the system controller logs the wake too, because the CineMate's adapter
+logs a down-up-down bounce on every power-off, counted as
+`unconfirmedWakes`) and `box_syslog_tail` (the
 last 150 ring lines with the TPDA/STSCertified localhost-retry spam and
 the clock-sync chatter dropped). The agent hashes SSIDs in both before
 they leave the speaker; the app's bundle anonymizer masks IPs and

@@ -21,6 +21,29 @@ import (
 // Measured 2026-09-06 on a Portable/taigan: standby is logged by HSM first
 // and by scmmond four seconds later (then the sleep stage); a wake is logged
 // by scmmond first and by HSM one second later.
+//
+// scmmond's WAKEUP line is not always a wake. Field case #2591 (CineMate 120,
+// SoundTouch Wireless Adapter, scm chassis): on every power-off scmmond goes
+// down, up and down again inside the same second, while the system
+// controller stays in Standby the whole time:
+//
+//	08:32:09 Scmmond  Low power notification from client: SCMMOND_NETWORK_STANDBY
+//	08:32:09 Scmmond  Go Sleep stage 4 / sets processor clock to 300000
+//	08:32:09 HSM      SysCtlr: HandleMessage(EVT_STANDBY) ... [ChangeState(On >> Standby) ...]
+//	08:32:09 Scmmond  Low power notification from client: SCMMOND_WAKEUP_NETWORK_STANDBY
+//	08:32:09 Scmmond  Go Sleep stage 5 / sets processor clock to 600000
+//	08:32:09 Scmmond  Low power notification from client: SCMMOND_NETWORK_STANDBY
+//	08:32:16 HSM      SysCtlr: HandleMessage(EVT_CURRENT_SOURCE) >> Standby
+//
+// A transition in the other direction is never folded, so the WAKEUP line
+// became a wake event and the agent ran its standby-exit hooks against a
+// speaker that had just gone to sleep. So a scmmond wake that arrives within
+// powerDedupeWindow of a standby is not taken on its own word: it waits for
+// the system controller, whose HSM wake line ("ChangeState(Standby >> ...)")
+// a real power-on logs one second later on every chassis measured, and which
+// then starts the wake transition itself. scmmond going down again is folded
+// into the standby it never left. A scmmond wake later than that, the normal
+// case, is delivered at once as before.
 
 // PowerKind is the direction of a transition.
 type PowerKind string
@@ -95,21 +118,33 @@ func powerTransition(ev Event) (kind PowerKind, source PowerSource, ok bool) {
 // powerEvent folds ev into the current transition. It returns the PowerEvent
 // to deliver and true when ev is the FIRST line of a new transition; a line
 // of the same direction inside powerDedupeWindow of that first line is a
-// duplicate and is only counted.
-func (f *forensics) powerEvent(ev Event) (PowerEvent, bool) {
+// duplicate and is only counted. unconfirmed is how long after a standby a
+// scmmond wake came that is left for the system controller to confirm (see
+// the file comment); zero for every other line.
+func (f *forensics) powerEvent(ev Event) (pev PowerEvent, deliver bool, unconfirmed time.Duration) {
 	kind, source, ok := powerTransition(ev)
 	if !ok {
-		return PowerEvent{}, false
+		return PowerEvent{}, false, 0
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.lastPower.Kind == kind && ev.At.Sub(f.lastPower.At) < powerDedupeWindow {
+	since := ev.At.Sub(f.lastPower.At)
+	if f.lastPower.Kind == kind && since < powerDedupeWindow {
 		f.powerDuplicates++
-		return PowerEvent{}, false
+		return PowerEvent{}, false, 0
+	}
+	if kind == PowerWake && source == PowerSourceScmmond &&
+		f.lastPower.Kind == PowerStandby && since < powerDedupeWindow {
+		// Not a transition: lastPower stays the standby, so scmmond going
+		// down again folds into it, and the HSM wake line of a real power-on
+		// still finds the direction changed and starts the wake itself.
+		f.powerUnconfirmed++
+		f.lastUnconfirmedWake = ev.At
+		return PowerEvent{}, false, max(since, time.Nanosecond)
 	}
 	f.lastPower = PowerEvent{Kind: kind, Source: source, At: ev.At, Class: ev.Class}
 	f.powerTransitions++
-	return f.lastPower, true
+	return f.lastPower, true, 0
 }
 
 // powerSnapshot is the wake-signal part of the box_syslog_events section.
@@ -119,6 +154,12 @@ func (f *forensics) powerSnapshot() map[string]any {
 	out := map[string]any{
 		"transitions": f.powerTransitions,
 		"duplicates":  f.powerDuplicates,
+		// scmmond wakes right after a standby that the system controller
+		// never followed (#2591), left alone rather than acted on.
+		"unconfirmedWakes": f.powerUnconfirmed,
+	}
+	if !f.lastUnconfirmedWake.IsZero() {
+		out["lastUnconfirmedWakeAt"] = f.lastUnconfirmedWake.Format(time.RFC3339)
 	}
 	if f.lastPower.Kind != "" {
 		out["lastKind"] = string(f.lastPower.Kind)
@@ -140,7 +181,12 @@ func (r *Reader) SetPowerHandler(h PowerHandler) {
 
 // firePower runs the dedupe and hands a new transition to the hook.
 func (r *Reader) firePower(ev Event) {
-	pev, ok := r.forensics.powerEvent(ev)
+	pev, ok, unconfirmed := r.forensics.powerEvent(ev)
+	if unconfirmed > 0 {
+		// Once per power-off on the chassis that does this, never chronic.
+		r.logger.Info("box power signal: scmmond reported a wake right after the standby, not acting on it unless the system controller logs the wake too",
+			"sinceStandbyMs", unconfirmed.Milliseconds())
+	}
 	if !ok {
 		return
 	}
