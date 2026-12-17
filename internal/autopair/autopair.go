@@ -12,6 +12,7 @@ package autopair
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -104,6 +105,12 @@ type Manager struct {
 	// cadence. Set once at wiring time, before RunBackground starts.
 	onPaired func()
 
+	// notReady records that the last status read found the speaker's Bose
+	// software not ready (/info answered 1037), so the hold is logged once
+	// per episode instead of on every tick. Only touched inside ensure(),
+	// which the inFlight guard keeps single-flight.
+	notReady bool
+
 	// ForcePair coalescing state. A reactive forced re-login (after the box
 	// refused a source 1036 NOT_LOGGED_IN on a real press) may race the regular
 	// pair cycle; lastSuspectAssert stamps the most recent account POST so a
@@ -174,7 +181,20 @@ var statusTimeout = 8 * time.Second
 // finishing.
 var pairTimeout = 60 * time.Second
 
-// IsPaired reads /info and checks whether margeAccountUUID is set.
+// ErrBoxNotReady is IsPaired's answer when /info is the firmware's 1037
+// DEVICE_UNABLE_TO_RESPOND_NOT_READY: the speaker's own Bose software has not
+// finished starting, and its /info says nothing about the account.
+//
+// It used to read as "not paired" (no margeAccountUUID in the error
+// envelope). Field case #2396 (ST10, BoseApp stuck in its Bootup state for 12
+// days): STR posted setMargeAccount every 20 seconds, the firmware dropped its
+// key registrations on each one, and STR wrote all four keys back every time
+// (41 account posts and 52 key writes in 13 minutes of log), none of which
+// changed anything, since a speaker in that state refuses every play anyway.
+var ErrBoxNotReady = errors.New("the speaker's Bose software is not ready (/info answered 1037 DEVICE_UNABLE_TO_RESPOND_NOT_READY)")
+
+// IsPaired reads /info and checks whether margeAccountUUID is set. A speaker
+// whose Bose software is not ready yet answers ErrBoxNotReady.
 func (m *Manager) IsPaired(ctx context.Context) (bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.base+"/info", nil)
 	if err != nil {
@@ -188,6 +208,9 @@ func (m *Manager) IsPaired(ctx context.Context) (bool, error) {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 	if err != nil {
 		return false, err
+	}
+	if _, notReady := boxapi.InfoReadiness(resp.StatusCode, body); notReady {
+		return false, ErrBoxNotReady
 	}
 	noteLiveMargeURL(body)
 	return hasMargeUUID(body), nil
@@ -335,6 +358,21 @@ func (m *Manager) ensure(ctx context.Context, force bool) error {
 	}
 	defer m.inFlight.Store(false)
 	paired, err := m.IsPaired(ctx)
+	if errors.Is(err, ErrBoxNotReady) {
+		// Nothing to pair with yet: a POST now only makes the firmware drop
+		// its key registrations, and the next tick looks again. Not an
+		// error, so the tick and the trigger paths log nothing more; the
+		// hold itself is logged once per episode.
+		if !m.notReady {
+			m.notReady = true
+			m.logger.Warn("autopair phase: the speaker's Bose software is not ready (/info answers 1037), holding the pairing until it is")
+		}
+		return nil
+	}
+	if err == nil && m.notReady {
+		m.notReady = false
+		m.logger.Warn("autopair phase: the speaker's Bose software answers /info normally again, pairing as usual")
+	}
 	if err != nil {
 		// Status read failure is a phase marker on its own: it tells the
 		// diagnostic bundle whether the box was reachable at all during
