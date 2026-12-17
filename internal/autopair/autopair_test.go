@@ -21,8 +21,10 @@ type fakeBox struct {
 	infoBody  string
 	infoDate  string // optional Date header (the RTC clock gate reads it)
 	infoDelay time.Duration
-	pairDelay time.Duration // how long the box sits on /setMargeAccount
-	pairPosts atomic.Int64
+	// infoStatus is the /info answer's status (0 = 200 OK).
+	infoStatus int
+	pairDelay  time.Duration // how long the box sits on /setMargeAccount
+	pairPosts  atomic.Int64
 	// pairStatus lets a test make /setMargeAccount fail (0 = 200 OK).
 	pairStatus int
 	// nowPlaying is served on /now_playing (empty = 404, which reads as idle).
@@ -33,13 +35,16 @@ func (f *fakeBox) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/info", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
-		body, date, delay := f.infoBody, f.infoDate, f.infoDelay
+		body, date, delay, status := f.infoBody, f.infoDate, f.infoDelay, f.infoStatus
 		f.mu.Unlock()
 		if delay > 0 {
 			time.Sleep(delay)
 		}
 		if date != "" {
 			w.Header().Set("Date", date)
+		}
+		if status != 0 {
+			w.WriteHeader(status)
 		}
 		_, _ = w.Write([]byte(body))
 	})
