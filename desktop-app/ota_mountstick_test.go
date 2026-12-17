@@ -266,3 +266,24 @@ func TestMountStickFindsTheSTRStickBesideAForeignOne(t *testing.T) {
 		}
 	}
 }
+
+// #2597: a GPT stick carries an EFI system partition first and STR's files on
+// the second. The boot scripts read STR's files there, so the refresh before
+// an update has to find them there too, or the stick's old files undo the
+// update at the next boot. The EFI partition is left alone.
+func TestMountStickFindsTheSTRFilesOnTheSecondPartition(t *testing.T) {
+	r := newStickRig(t)
+	r.device("sda1", "EFI")
+	r.mountedAt("sda1", "sda1")
+	r.device("sda2", "run.sh", "streborn-armv7l", "version.txt")
+	r.mountedAt("sda2", "sda2")
+	out, calls := r.run()
+	if !strings.Contains(out, "STR_STICK_DEV="+filepath.Join(r.root, "dev/sda2")) {
+		t.Fatalf("the STR files on sda2 were not found:\n%s\ncalls %q", out, calls)
+	}
+	for _, c := range calls {
+		if strings.Contains(c, "sda1") {
+			t.Errorf("the EFI partition on sda1 was touched: %q", c)
+		}
+	}
+}

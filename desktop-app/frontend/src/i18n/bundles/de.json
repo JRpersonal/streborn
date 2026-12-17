@@ -1861,6 +1861,8 @@
   "setup.awaitAlreadyStr": "Auf diesem Lautsprecher ist ST Reborn bereits installiert. Du musst nicht erneut installieren. Du kannst fortfahren, und falls eine neuere Version verfügbar ist, wird dir ein Update angeboten.",
   "setup.awaitStickOnStrSame": "Auf {{name}} läuft schon ST Reborn. Der Lautsprecher hat den Stick beim Start gelesen und läuft mit ST Reborn {{now}}. Es gibt nichts zu installieren.",
   "setup.awaitStickOnStrChanged": "Auf {{name}} lief schon ST Reborn {{before}}. Der Lautsprecher hat den Stick beim Start gelesen und läuft jetzt mit ST Reborn {{now}}. Es gibt nichts zu installieren.",
+  "setup.awaitStickOnStrSameRestart": "Auf {{name}} läuft schon ST Reborn {{now}}, und der Lautsprecher ist mit dem Stick neu gestartet. Es gibt nichts zu installieren.",
+  "setup.awaitStickOnStrChangedRestart": "Auf {{name}} lief ST Reborn {{before}}, seit dem Neustart läuft ST Reborn {{now}}. Es gibt nichts zu installieren.",
   "setup.awaitStickOnStrTakeOut": "Zieh den Stick jetzt ab. Solange er steckt, kopiert der Lautsprecher bei jedem Start die ST-Reborn-Version vom Stick auf sich, und ein späteres Update aus dieser App wäre wieder weg.",
   "setup.awaitStickOnStrOlder": "Du willst eine ältere Version zurück? Dann bereite den Stick mit der passenden älteren App vor:",
   "setup.awaitStickOnStrOlderLink": "ältere Versionen",

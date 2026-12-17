@@ -1861,6 +1861,8 @@
   "setup.awaitAlreadyStr": "Den här högtalaren har redan ST Reborn. Du behöver inte installera igen. Du kan fortsätta, och om en nyare version finns erbjuds du en uppdatering.",
   "setup.awaitStickOnStrSame": "{{name}} kör redan ST Reborn. Den läste minnet när den startade och kör ST Reborn {{now}}. Det finns inget att installera.",
   "setup.awaitStickOnStrChanged": "{{name}} körde redan ST Reborn {{before}}. Den läste minnet när den startade och kör nu ST Reborn {{now}}. Det finns inget att installera.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} kör redan ST Reborn {{now}} och har startat om med minnet i. Det finns inget att installera.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} körde ST Reborn {{before}} och kör ST Reborn {{now}} sedan omstarten. Det finns inget att installera.",
   "setup.awaitStickOnStrTakeOut": "Ta ut minnet nu. Så länge det sitter i kopierar högtalaren ST Reborn-versionen på minnet till sig själv vid varje start, så en senare uppdatering från den här appen skulle göras ogjord.",
   "setup.awaitStickOnStrOlder": "Vill du ha tillbaka en äldre version? Förbered minnet med motsvarande äldre app:",
   "setup.awaitStickOnStrOlderLink": "äldre versioner",

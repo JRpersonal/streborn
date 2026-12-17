@@ -64,18 +64,63 @@ usb_stick_mounts() {
     done < "${PROC_MOUNTS:-/proc/mounts}"
 }
 
+stick_partition_unmounted() {
+    # Returns 0 when a USB stick has a partition that is not mounted (yet).
+    #
+    # A GPT stick carries an EFI system partition first and STR's files on the
+    # second (#2597). Bose's udev mounts the two one after the other, so for a
+    # moment only the EFI partition is mounted, carries no marker, and the
+    # stick looked like a user's own; the boot then went on without it. An
+    # extended-partition container (a handful of sectors, the parent of a
+    # logical sda5) is never mounted and is not counted. SYS_BLOCK is a test
+    # seam and nothing else; on the speaker it is /sys/block.
+    for _spu in "${SYS_BLOCK:-/sys/block}"/sd*/sd*[0-9]; do
+        [ -d "$_spu" ] || continue
+        _spu_sz=$(cat "$_spu/size" 2>/dev/null)
+        [ "${_spu_sz:-0}" -gt 64 ] 2>/dev/null || continue
+        awk -v n="${_spu##*/}" '{ d = $1; sub(/.*\//, "", d); if (d == n) f = 1 } END { exit !f }' \
+            "${PROC_MOUNTS:-/proc/mounts}" 2>/dev/null || return 0
+    done
+    return 1
+}
+
 foreign_stick_only() {
     # Returns 0 when at least one USB stick is mounted and none of the mounted
     # ones carries an STR or Bose marker: the only stick in the speaker is the
     # user's own. The boot then goes on as if no stick were in. Returns 1 when
     # nothing is mounted (yet), so a stick that is still mounting is waited on
-    # as before, and when any mounted stick is ours.
+    # as before, when any mounted stick is ours, and while a partition of a
+    # stick is still unmounted (stick_partition_unmounted).
     _fso_rc=1
     for _fso_mnt in $(usb_stick_mounts); do
         stick_has_str_marker "$_fso_mnt" && return 1
         _fso_rc=0
     done
+    [ "$_fso_rc" = 0 ] && stick_partition_unmounted && return 1
     return $_fso_rc
+}
+
+find_str_stick() {
+    # Prints the mount point of the STR stick and returns 0, or returns 1 when
+    # no mounted stick carries the STR program files.
+    #
+    # KEEP BYTE-IDENTICAL to its twin in the other file, like the helpers
+    # above; usb-stick/tests/foreign_stick_test.sh fails if the copies drift.
+    #
+    # Any partition counts, not only the first. A stick partitioned with GPT
+    # (what macOS and some Windows tools write) carries an EFI system partition
+    # first and the STR files on the second, so Bose's udev mounts the EFI
+    # partition at /media/sda1 and STR's files at /media/sda2 (#2597). An EFI
+    # partition never holds run.sh or the agent, so it is passed over by
+    # itself. /media/sda1 is looked at first, so every speaker that found its
+    # stick there before keeps finding it there.
+    for _fss in /media/sda1 /media/sd*; do
+        if [ -e "$_fss/run.sh" ] || [ -e "$_fss/streborn-armv7l" ]; then
+            echo "$_fss"
+            return 0
+        fi
+    done
+    return 1
 }
 
 # USB stick is mounted async by udev. Both the NAND override path
@@ -133,23 +178,18 @@ fi
 #
 # Mount path discovery: Bose's udev rule almost always lands the
 # first USB block device at /media/sda1 across all SoundTouch
-# models (ST10 micro-USB, ST20/30 USB-A; same udev script). On a
-# firmware variant that numbers differently (e.g. /media/sdb1 if
-# something else claimed sda first), we still find the stick.
-# /media/sda1 stays the primary check so existing behaviour is
-# preserved on every box that already worked.
+# models (ST10 micro-USB, ST20/30 USB-A; same udev script).
+# find_str_stick looks there first and then on every other
+# /media/sd* mount, so a stick numbered differently, or one whose
+# STR files sit on a second partition behind an EFI system
+# partition (/media/sda2, #2597), is still found.
 #
 # The loop always probes once, so a stick that is already mounted is found
 # even when STICK_WAIT is 0.
 STICK_PATH=""
 i=0
 while :; do
-    for cand in /media/sda1 /media/sdb1 /media/sdc1 /media/sdd1; do
-        if [ -e "$cand/run.sh" ] || [ -e "$cand/streborn-armv7l" ]; then
-            STICK_PATH="$cand"
-            break
-        fi
-    done
+    STICK_PATH=$(find_str_stick) || STICK_PATH=""
     if [ -n "$STICK_PATH" ]; then
         echo "$(date): stick detected at $STICK_PATH after ${i}s" >> "$LOGDIR/boot.log"
         break
@@ -264,16 +304,20 @@ install_boot_script() {
 #     without risking a loop).
 #   * run-override.sh update takes effect on THIS boot because we
 #     invoke it immediately below.
-if [ -f /media/sda1/rc.local ]; then
-    install_boot_script /media/sda1/rc.local /mnt/nv/rc.local
+#
+# Read from STICK_PATH, where the stick was found, and not from /media/sda1:
+# on a GPT stick /media/sda1 is the EFI system partition (#2597), so the
+# legacy symlink above cannot be set and /media/sda1 holds no STR file.
+if [ -n "$STICK_PATH" ] && [ -f "$STICK_PATH/rc.local" ]; then
+    install_boot_script "$STICK_PATH/rc.local" /mnt/nv/rc.local
     case $? in
         0) echo "$(date): /mnt/nv/rc.local redeployed from stick (effective next boot)" >> "$LOGDIR/boot.log" ;;
         2) echo "$(date): /mnt/nv/rc.local NOT redeployed: the stick copy is far shorter than the working one, keeping the working one" >> "$LOGDIR/boot.log" ;;
         *) echo "$(date): /mnt/nv/rc.local NOT redeployed: the stick copy did not validate, keeping the working one" >> "$LOGDIR/boot.log" ;;
     esac
 fi
-if [ -f /media/sda1/run.sh ]; then
-    install_boot_script /media/sda1/run.sh /mnt/nv/streborn/run-override.sh
+if [ -n "$STICK_PATH" ] && [ -f "$STICK_PATH/run.sh" ]; then
+    install_boot_script "$STICK_PATH/run.sh" /mnt/nv/streborn/run-override.sh
     case $? in
         0) echo "$(date): /mnt/nv/streborn/run-override.sh redeployed from stick (effective this boot)" >> "$LOGDIR/boot.log" ;;
         2) echo "$(date): run-override.sh NOT redeployed: the stick copy is far shorter than the working one, keeping the working one" >> "$LOGDIR/boot.log" ;;
@@ -291,11 +335,11 @@ if [ -x "$NAND_OVERRIDE" ]; then
 fi
 
 # Fallback without a NAND override: start the stick's run.sh directly if present.
-if [ -x /media/sda1/run.sh ]; then
-    echo "$(date): no NAND override, using /media/sda1/run.sh" >> "$LOGDIR/boot.log"
-    nohup /media/sda1/run.sh > "$LOGDIR/run.out" 2>&1 &
+if [ -n "$STICK_PATH" ] && [ -x "$STICK_PATH/run.sh" ]; then
+    echo "$(date): no NAND override, using $STICK_PATH/run.sh" >> "$LOGDIR/boot.log"
+    nohup "$STICK_PATH/run.sh" > "$LOGDIR/run.out" 2>&1 &
     exit 0
 fi
 
-echo "$(date): neither a NAND override nor /media/sda1/run.sh, USB stick missing" >> "$LOGDIR/boot.log"
+echo "$(date): neither a NAND override nor a stick run.sh, USB stick missing" >> "$LOGDIR/boot.log"
 exit 1

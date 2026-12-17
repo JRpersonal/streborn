@@ -61,3 +61,38 @@ func TestUSBStickPresentAsMassStorageInterfaceOnly(t *testing.T) {
 		t.Fatalf("usbStickField = %q, want present", got)
 	}
 }
+
+func withStickReadMark(t *testing.T) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "streborn-stick-read")
+	old := stickReadMark
+	stickReadMark = p
+	t.Cleanup(func() { stickReadMark = old })
+	return p
+}
+
+// #2597: a stick in the speaker is not proof that the boot read it. Only
+// run.sh's mark is.
+func TestStickReadOnlyWhenRunShMarkedIt(t *testing.T) {
+	p := withStickReadMark(t)
+	if got := stickReadField(); got != "false" {
+		t.Fatalf("stickReadField without a mark = %q, want false", got)
+	}
+	if err := os.WriteFile(p, []byte("path=/media/sda2\nversion=v1.20.0\nuptime=49\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := stickReadField(); got != "true" {
+		t.Fatalf("stickReadField with run.sh's mark = %q, want true", got)
+	}
+}
+
+// A directory at the mark's path is not run.sh's mark.
+func TestStickReadIgnoresADirectory(t *testing.T) {
+	p := withStickReadMark(t)
+	if err := os.MkdirAll(p, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := stickReadField(); got != "false" {
+		t.Fatalf("stickReadField with a directory = %q, want false", got)
+	}
+}

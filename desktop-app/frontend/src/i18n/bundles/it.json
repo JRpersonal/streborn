@@ -1861,6 +1861,8 @@
   "setup.awaitAlreadyStr": "Questo altoparlante ha già ST Reborn. Non serve installarlo di nuovo. Puoi continuare, e se è disponibile una versione più recente ti verrà proposto un aggiornamento.",
   "setup.awaitStickOnStrSame": "{{name}} ha già ST Reborn. Ha letto la chiavetta all'avvio e funziona con ST Reborn {{now}}. Non c'è niente da installare.",
   "setup.awaitStickOnStrChanged": "{{name}} aveva già ST Reborn {{before}}. Ha letto la chiavetta all'avvio e ora funziona con ST Reborn {{now}}. Non c'è niente da installare.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} funziona già con ST Reborn {{now}} e si è riavviato con la chiavetta inserita. Non c'è niente da installare.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} aveva ST Reborn {{before}} e dal riavvio funziona con ST Reborn {{now}}. Non c'è niente da installare.",
   "setup.awaitStickOnStrTakeOut": "Togli la chiavetta adesso. Finché è inserita, l'altoparlante a ogni avvio ricopia la versione di ST Reborn della chiavetta, quindi un aggiornamento fatto più tardi da questa app verrebbe annullato.",
   "setup.awaitStickOnStrOlder": "Vuoi tornare a una versione precedente? Prepara la chiavetta con quella versione precedente dell'app:",
   "setup.awaitStickOnStrOlderLink": "versioni precedenti",

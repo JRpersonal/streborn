@@ -133,19 +133,33 @@ describe('stickOnStrVerdict', () => {
 
 describe('stickOnStrMessage', () => {
   it('names both versions when the stick brought a different one', () => {
-    expect(stickOnStrMessage({ name: 'Kitchen', before: 'v1.12.1', now: 'v1.13.0' })).toEqual({
+    expect(stickOnStrMessage({ name: 'Kitchen', before: 'v1.12.1', now: 'v1.13.0', stickRead: 'true' })).toEqual({
       key: 'setup.awaitStickOnStrChanged', vars: { name: 'Kitchen', before: 'v1.12.1', now: 'v1.13.0' },
     });
   });
 
   it('names one version when it is the same', () => {
-    expect(stickOnStrMessage({ name: 'Kitchen', before: 'v1.13.0', now: 'v1.13.0' }).key).toBe('setup.awaitStickOnStrSame');
+    expect(stickOnStrMessage({ name: 'Kitchen', before: 'v1.13.0', now: 'v1.13.0', stickRead: 'true' }).key).toBe('setup.awaitStickOnStrSame');
   });
 
   it('falls back to the version it knows', () => {
-    const m = stickOnStrMessage({ name: '', before: 'v1.13.0', now: '' });
+    const m = stickOnStrMessage({ name: '', before: 'v1.13.0', now: '', stickRead: 'true' });
     expect(m.key).toBe('setup.awaitStickOnStrSame');
     expect(m.vars.now).toBe('v1.13.0');
     expect(m.vars.name).toBe('SoundTouch');
+  });
+
+  // #2597: a stick in the speaker and a fresh boot are not proof that the
+  // speaker read it. Only the agent's stickRead is.
+  it('does not claim the stick was read when the agent says it was not', () => {
+    expect(stickOnStrMessage({ name: 'Kitchen', before: 'v1.20.0', now: 'v1.20.0', stickRead: 'false' }).key)
+      .toBe('setup.awaitStickOnStrSameRestart');
+    expect(stickOnStrMessage({ name: 'Kitchen', before: 'v1.19.0', now: 'v1.20.0', stickRead: 'false' }))
+      .toEqual({ key: 'setup.awaitStickOnStrChangedRestart', vars: { name: 'Kitchen', before: 'v1.19.0', now: 'v1.20.0' } });
+  });
+
+  it('does not claim it either for an agent too old to report stickRead', () => {
+    expect(stickOnStrMessage({ name: 'Kitchen', before: 'v1.13.0', now: 'v1.13.0' }).key).toBe('setup.awaitStickOnStrSameRestart');
+    expect(stickOnStrMessage({ name: 'Kitchen', before: 'v1.12.1', now: 'v1.13.0' }).key).toBe('setup.awaitStickOnStrChangedRestart');
   });
 });

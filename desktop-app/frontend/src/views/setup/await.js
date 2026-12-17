@@ -157,12 +157,13 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
     if (stickDetails) stickDetails.open = false;
     waitForBoxAfterSetup({ ssid, pass, html });
   };
-  // The stick went into a speaker that already runs STR, and it read the
-  // stick when it restarted. Not an error: nothing is left to install.
-  const showStickOnStr = (box, before, now) => {
+  // The stick went into a speaker that already runs STR, which restarted with
+  // it. Not an error: nothing is left to install. Whether it READ the stick is
+  // the agent's stickRead, never inferred here (#2597).
+  const showStickOnStr = (box, before, now, stickRead) => {
     liveSearchKey = null; lastSeenState = 'str-stick';
     const name = box.friendlyName || box.name || box.model || 'SoundTouch';
-    const msg = stickOnStrMessage({ name, before, now });
+    const msg = stickOnStrMessage({ name, before, now, stickRead });
     setStatus('setup-ok', t(msg.key, msg.vars),
       `<div class="muted small">${escapeHtml(t('setup.awaitStickOnStrTakeOut'))}</div>` +
       `<div class="muted small">${escapeHtml(t('setup.awaitStickOnStrOlder'))} ` +
@@ -197,7 +198,7 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
       const verdict = stickOnStrVerdict({ agent, downAt, now: Date.now() });
       if (verdict === 'ignore') markStrBackSettled(strTrack, box.host, (agent && agent.version) || box.version);
       if (verdict !== 'show') continue;
-      showStickOnStr(box, before, (agent && agent.version) || box.version);
+      showStickOnStr(box, before, (agent && agent.version) || box.version, agent && agent.stickRead);
       stickOnStr = true;
       break;
     }

@@ -55,3 +55,26 @@ func usbStickField() string {
 	}
 	return "absent"
 }
+
+// Whether THIS boot read STR's files from a stick (#2597).
+//
+// usbStick only says a stick is plugged in. The desktop app used to infer
+// "the speaker read the stick when it started" from that plus a fresh uptime,
+// and said so for a GPT stick the boot scripts never read (its STR files sat
+// on the second partition, behind an EFI system partition). run.sh writes
+// stickReadMark right after its stick -> NAND sync when the stick carried
+// STR's program files; it lives in tmpfs, so a reboot forgets it.
+
+// stickReadMark is where run.sh records the stick it read this boot, a variable
+// so tests can point it elsewhere.
+var stickReadMark = "/tmp/streborn-stick-read"
+
+// stickReadField is the /api/agent/version value: "true" when this boot read
+// STR's files from a stick, "false" otherwise. An agent older than this field
+// reports nothing, and the app then makes no claim either way.
+func stickReadField() string {
+	if fi, err := os.Stat(stickReadMark); err == nil && fi.Mode().IsRegular() {
+		return "true"
+	}
+	return "false"
+}

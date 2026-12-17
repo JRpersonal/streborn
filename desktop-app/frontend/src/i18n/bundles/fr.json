@@ -1716,6 +1716,8 @@
   "setup.awaitAlreadyStr": "Cette enceinte a déjà ST Reborn dessus. Tu n'as pas besoin de réinstaller. Tu peux continuer, et si une version plus récente est disponible, une mise à jour te sera proposée.",
   "setup.awaitStickOnStrSame": "{{name}} a déjà ST Reborn. L'enceinte a lu la clé au démarrage et tourne avec ST Reborn {{now}}. Il n'y a rien à installer.",
   "setup.awaitStickOnStrChanged": "{{name}} avait déjà ST Reborn {{before}}. L'enceinte a lu la clé au démarrage et tourne maintenant avec ST Reborn {{now}}. Il n'y a rien à installer.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} tourne déjà avec ST Reborn {{now}} et a redémarré avec la clé branchée. Il n'y a rien à installer.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} avait ST Reborn {{before}} et tourne avec ST Reborn {{now}} depuis son redémarrage. Il n'y a rien à installer.",
   "setup.awaitStickOnStrTakeOut": "Retire la clé maintenant. Tant qu'elle est branchée, l'enceinte recopie à chaque démarrage la version de ST Reborn de la clé, et une mise à jour faite plus tard depuis cette appli serait annulée.",
   "setup.awaitStickOnStrOlder": "Tu veux revenir à une version plus ancienne ? Prépare la clé avec cette ancienne version de l'appli :",
   "setup.awaitStickOnStrOlderLink": "versions précédentes",

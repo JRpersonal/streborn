@@ -1861,6 +1861,8 @@
   "setup.awaitAlreadyStr": "Tässä kaiuttimessa on jo ST Reborn. Sinun ei tarvitse asentaa uudelleen. Voit jatkaa, ja jos uudempi versio on saatavilla, sinulle tarjotaan päivitystä.",
   "setup.awaitStickOnStrSame": "Kaiuttimessa {{name}} on jo ST Reborn. Se luki tikun käynnistyessään, ja siinä on ST Reborn {{now}}. Asennettavaa ei ole.",
   "setup.awaitStickOnStrChanged": "Kaiuttimessa {{name}} oli jo ST Reborn {{before}}. Se luki tikun käynnistyessään, ja siinä on nyt ST Reborn {{now}}. Asennettavaa ei ole.",
+  "setup.awaitStickOnStrSameRestart": "Kaiuttimessa {{name}} on jo ST Reborn {{now}}, ja se käynnistyi uudelleen tikku paikallaan. Asennettavaa ei ole.",
+  "setup.awaitStickOnStrChangedRestart": "Kaiuttimessa {{name}} oli ST Reborn {{before}}, ja uudelleenkäynnistyksen jälkeen siinä on ST Reborn {{now}}. Asennettavaa ei ole.",
   "setup.awaitStickOnStrTakeOut": "Ota tikku nyt pois. Niin kauan kuin se on paikallaan, kaiutin kopioi tikulla olevan ST Reborn -version itseensä joka käynnistyksessä, joten myöhempi päivitys tästä sovelluksesta kumoutuisi.",
   "setup.awaitStickOnStrOlder": "Haluatko vanhemman version takaisin? Valmistele tikku vastaavalla vanhemmalla sovelluksella:",
   "setup.awaitStickOnStrOlderLink": "vanhemmat julkaisut",

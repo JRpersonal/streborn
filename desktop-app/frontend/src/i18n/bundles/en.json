@@ -1861,6 +1861,8 @@
   "setup.awaitAlreadyStr": "This speaker already has ST Reborn on it. You don't need to install again. You can continue, and if a newer version is available you'll be offered an update.",
   "setup.awaitStickOnStrSame": "{{name}} already runs ST Reborn. It read the stick when it started and runs ST Reborn {{now}}. There is nothing to install.",
   "setup.awaitStickOnStrChanged": "{{name}} already ran ST Reborn {{before}}. It read the stick when it started and now runs ST Reborn {{now}}. There is nothing to install.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} already runs ST Reborn {{now}} and restarted with the stick in it. There is nothing to install.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} ran ST Reborn {{before}} and runs ST Reborn {{now}} since it restarted. There is nothing to install.",
   "setup.awaitStickOnStrTakeOut": "Take the stick out now. While it is in, the speaker copies the ST Reborn version on the stick onto itself at every start, so a later update from this app would be undone.",
   "setup.awaitStickOnStrOlder": "Want an older version back? Prepare the stick with the matching older app:",
   "setup.awaitStickOnStrOlderLink": "older releases",

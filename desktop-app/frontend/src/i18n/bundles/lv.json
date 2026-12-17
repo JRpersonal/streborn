@@ -1716,6 +1716,8 @@
   "setup.awaitAlreadyStr": "Šajā skaļrunī jau ir ST Reborn. Atkārtoti instalēt nav nepieciešams. Varat turpināt, un, ja būs pieejama jaunāka versija, jums tiks piedāvāts atjauninājums.",
   "setup.awaitStickOnStrSame": "{{name}} jau darbojas ST Reborn. Skaļrunis startējot nolasīja zibatmiņu un darbojas ar ST Reborn {{now}}. Nekas nav jāinstalē.",
   "setup.awaitStickOnStrChanged": "{{name}} jau darbojās ST Reborn {{before}}. Skaļrunis startējot nolasīja zibatmiņu un tagad darbojas ar ST Reborn {{now}}. Nekas nav jāinstalē.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} jau darbojas ST Reborn {{now}}, un skaļrunis tika restartēts ar ievietotu zibatmiņu. Nekas nav jāinstalē.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} darbojās ST Reborn {{before}}, un kopš restartēšanas darbojas ST Reborn {{now}}. Nekas nav jāinstalē.",
   "setup.awaitStickOnStrTakeOut": "Tagad izņemiet zibatmiņu. Kamēr tā ir iesprausta, skaļrunis katrā startā pārkopē sev ST Reborn versiju no zibatmiņas, tāpēc vēlāks atjauninājums no šīs lietotnes tiktu atsaukts.",
   "setup.awaitStickOnStrOlder": "Vēlaties atgriezt vecāku versiju? Sagatavojiet zibatmiņu ar šo vecāko lietotnes versiju:",
   "setup.awaitStickOnStrOlderLink": "vecākas versijas",

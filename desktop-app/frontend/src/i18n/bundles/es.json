@@ -1716,6 +1716,8 @@
   "setup.awaitAlreadyStr": "Este altavoz ya tiene ST Reborn. No hace falta que lo instales otra vez. Puedes continuar, y si hay una versión más nueva disponible se te ofrecerá una actualización.",
   "setup.awaitStickOnStrSame": "{{name}} ya tiene ST Reborn. Leyó la memoria al arrancar y funciona con ST Reborn {{now}}. No hay nada que instalar.",
   "setup.awaitStickOnStrChanged": "{{name}} ya tenía ST Reborn {{before}}. Leyó la memoria al arrancar y ahora funciona con ST Reborn {{now}}. No hay nada que instalar.",
+  "setup.awaitStickOnStrSameRestart": "{{name}} ya funciona con ST Reborn {{now}} y se reinició con la memoria conectada. No hay nada que instalar.",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} tenía ST Reborn {{before}} y desde el reinicio funciona con ST Reborn {{now}}. No hay nada que instalar.",
   "setup.awaitStickOnStrTakeOut": "Saca la memoria ahora. Mientras esté puesta, el altavoz copia en cada arranque la versión de ST Reborn de la memoria, así que una actualización posterior desde esta app se desharía.",
   "setup.awaitStickOnStrOlder": "¿Quieres volver a una versión anterior? Prepara la memoria con esa versión anterior de la app:",
   "setup.awaitStickOnStrOlderLink": "versiones anteriores",

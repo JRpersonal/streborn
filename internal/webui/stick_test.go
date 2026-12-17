@@ -121,3 +121,35 @@ func TestSSHPersistentEnabled(t *testing.T) {
 		t.Fatal("/mnt/nv/streborn/enable-ssh must report persistent SSH")
 	}
 }
+
+// #2597: a GPT stick has an EFI system partition at /media/sda1 and STR's
+// files at /media/sda2. The OTA stick refresh must find them there, or the
+// stick's old agent undoes the update at the next boot.
+func TestStickMountDirFindsTheSTRFilesOnTheSecondPartition(t *testing.T) {
+	sysRoot, medRoot := t.TempDir(), t.TempDir()
+	oldSys, oldMed := sysBlockRoot, mediaRoot
+	sysBlockRoot, mediaRoot = sysRoot, medRoot
+	t.Cleanup(func() { sysBlockRoot, mediaRoot = oldSys, oldMed })
+	mkDisk(t, sysRoot, "sda", "1")
+	if err := os.MkdirAll(filepath.Join(medRoot, "sda1", "EFI"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := stickMountDir(); got != "" {
+		t.Fatalf("an EFI partition alone is not an STR stick, got %q", got)
+	}
+	if err := os.MkdirAll(filepath.Join(medRoot, "sda2"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(medRoot, "sda2", "version.txt"), []byte("v1.20.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := stickMountDir(), filepath.Join(medRoot, "sda2"); got != want {
+		t.Fatalf("stickMountDir = %q, want %q", got, want)
+	}
+	if ok, ver := stickReallyMounted(); !ok || ver != "v1.20.0" {
+		t.Fatalf("stickReallyMounted = %v %q, want true v1.20.0", ok, ver)
+	}
+	if got := stickDiskBase(filepath.Join(medRoot, "sda2")); got != "sda" {
+		t.Fatalf("stickDiskBase(sda2) = %q, want sda", got)
+	}
+}

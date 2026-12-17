@@ -1861,6 +1861,8 @@
   "setup.awaitAlreadyStr": "这台音箱上已经有 ST Reborn 了，不需要再次安装。你可以继续，如果有更新的版本，会提示你更新。",
   "setup.awaitStickOnStrSame": "{{name}} 已经在运行 ST Reborn。它启动时读取了 U盘，现在运行的是 ST Reborn {{now}}。没有需要安装的东西。",
   "setup.awaitStickOnStrChanged": "{{name}} 之前运行的是 ST Reborn {{before}}。它启动时读取了 U盘，现在运行的是 ST Reborn {{now}}。没有需要安装的东西。",
+  "setup.awaitStickOnStrSameRestart": "{{name}} 已经在运行 ST Reborn {{now}}，并在插着 U盘的情况下重新启动了。没有需要安装的东西。",
+  "setup.awaitStickOnStrChangedRestart": "{{name}} 之前运行的是 ST Reborn {{before}}，重新启动后运行的是 ST Reborn {{now}}。没有需要安装的东西。",
   "setup.awaitStickOnStrTakeOut": "现在请拔下 U盘。只要它插着，音箱每次启动时都会把 U盘上的 ST Reborn 版本复制到自身，这样以后通过这个软件进行的更新就会被撤销。",
   "setup.awaitStickOnStrOlder": "想换回旧版本？请用对应的旧版软件准备 U盘：",
   "setup.awaitStickOnStrOlderLink": "旧版本",
