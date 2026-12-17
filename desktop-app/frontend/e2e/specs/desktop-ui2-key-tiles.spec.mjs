@@ -164,8 +164,8 @@ test.describe('the name at every text size (#2361)', () => {
       await ready(page);
       const name = tiles(page).first().locator('.name');
       await expect(name).toHaveText(DJ);
-      // The full name stays in the tooltip.
-      await expect(name).toHaveAttribute('title', DJ);
+      // The full name stays in the tooltip, first, before the key's details.
+      await expect(name).toHaveAttribute('title', new RegExp('^' + DJ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\n'));
       const seen = [];
       for (const [label, cls] of SCALES) {
         await page.evaluate((c) => {

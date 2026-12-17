@@ -100,7 +100,11 @@ test.describe('the playing key in the smallest window, UI 2.0', () => {
     // (discussion #1587).
     const key5 = page.locator('#presets .preset[data-slot="5"]');
     await expect(key5.locator('.name')).toHaveAttribute('title', /\n320 kbit\/s(\n|$)/);
-    await expect(key5).not.toContainText('320 kbit/s', { useInnerText: true });
+    expect(await key5.locator('.preset-text').evaluate((el) => {
+      const c = el.cloneNode(true);
+      c.querySelectorAll('.preset-details').forEach((n) => n.remove());
+      return c.textContent;
+    })).not.toContain('kbit/s');
 
     // Every picture of a row stands at the same place, the playing key's too.
     for (const row of [before.slice(0, 3), before.slice(3, 6)]) {
