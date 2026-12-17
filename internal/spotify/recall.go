@@ -1237,6 +1237,9 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 	// Spotify refuses the key's own account on this very press
 	// (keyrefusedreplay.go).
 	var choice keyAccountChoice
+	// passedOver is the fallback choice a retry of the key's own account set
+	// aside, the zero value when this press is no retry.
+	var passedOver keyAccountChoice
 	if account != "" {
 		// The key's own account, unless that account is known not to stream on
 		// (STR) and another one is known to (keyaccount.go). The same choice
@@ -1247,10 +1250,22 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 		}
 		choice = m.chooseKeyAccount(account, uri, active)
 		m.noteKeyAccountChoice(choice)
+		// Once a day the key tries its own account again: a renewed Premium or
+		// a lifted refusal is only ever seen by playing it (keyaccountretest.go).
+		if m.ownAccountRetestDue(choice, time.Now()) {
+			passedOver = choice
+			choice = ownAccountChoice(choice)
+			m.logger.Info("spotify: trying the key's own account again; it may stream by now (Premium renewed, refusal lifted)",
+				"keyAccount", anonymise.MaskAccount(account), "passedOverAs", passedOver.reason,
+				"usedInstead", anonymise.MaskAccount(passedOver.plays))
+		}
 		// The account it would play with is listening on another device:
 		// another free household account plays the key instead, where the
 		// key's list allows it (busyaccount.go).
 		choice = m.avoidBusyKeyAccount(ctx, choice, uri)
+		if choice.plays != account {
+			passedOver = keyAccountChoice{} // not played with its own account: no retry
+		}
 		if choice.switchTo != "" {
 			if _, err := m.switchAccountFrom(ctx, cur, choice.switchTo); err != nil {
 				m.logger.Warn("spotify: account switch failed, playing with current account", "account", anonymise.MaskAccount(choice.switchTo), "err", err)
@@ -1278,10 +1293,22 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 		m.clearSkipCut()
 		return err
 	}
+	retry := passedOver.kase != ""
+	// A retry whose account the engine now reports as still free goes back to
+	// the account the key used before, without asking Spotify for audio.
+	if retry && (passedOver.reason == keyAcctFree || passedOver.reason == keyAcctOpen) &&
+		m.retestPlanStillFree(ctx, account) {
+		return m.playWithPassedOverChoice(ctx, uri, passedOver, opts, "plan still free")
+	}
 	run := m.engineRunNow()
 	err := m.Play(ctx, uri, opts)
 	if replayed, rerr := m.replayKeyAfterOwnAccountRefused(ctx, uri, account, choice, run, opts, err); replayed {
 		return rerr
+	}
+	if retry && IsAudioKeyDenied(err) && ctx.Err() == nil {
+		// Spotify still refuses it, and no stored account took the replay:
+		// the press plays the key the way it did before the retry.
+		return m.playWithPassedOverChoice(ctx, uri, passedOver, opts, "audio key still refused")
 	}
 	return err
 }

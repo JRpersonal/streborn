@@ -51,7 +51,8 @@ import (
 // another account would play that person's list instead. What a save stores is
 // not touched either: a key keeps the account it was saved under, so the key
 // goes back to its own account by itself once that account plays again (a tap
-// on the (STR) entry from its phone clears the refusal and re-reads the plan).
+// on the (STR) entry from its phone clears the refusal and re-reads the plan),
+// and a press retries the account once a day (keyaccountretest.go).
 
 // The cases a key's account choice is logged and reported under.
 const (

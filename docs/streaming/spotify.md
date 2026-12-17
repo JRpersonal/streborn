@@ -1646,7 +1646,26 @@ Nothing about what is SAVED changes: a key keeps the account it was saved
 under. Once that account plays again (a tap on the (STR) entry from its own
 phone clears the refusal and re-reads the plan), its keys switch back to it
 by themselves.
- The plan gate (`PremiumRequiredForKeyWhy`, which takes the
+
+While another account plays its keys, though, the passed-over account never
+gets that chance by itself: a Premium subscription that lapsed to Free and was
+renewed, or a refusal Spotify (or an engine fix) has lifted since, left the
+key on the other account for good (discussion #1077, issue 36: the tester
+re-saved the keys and proposed telling everybody to). So a key retries its
+own account (`keyaccountretest.go`): once the evidence against it (the
+refusal's record time in `refused.json`, or the remembered plan's
+`checkedAt`) is a day old and no retry was made in the last day, the next
+press plays the key with its own account again, once. If it plays, the first
+audio clears the refusal and the plan the engine reports at login replaces the
+remembered Free, so the key stays on its own account. If Spotify still refuses
+it, the same press plays the key with the account it used before (the replay
+below, or a switch back), and the engine reporting the plan as still free
+sends it straight back without asking Spotify for audio. A free plan the
+engine reported in this run is fresh evidence and is never retried. The cost
+is one slower press a day per such account; the retry times live in memory
+(nothing is written to the flash for them), so an agent restart can bring one
+retry more. Log line: "trying the key's own account again; it may stream by
+now". The plan gate (`PremiumRequiredForKeyWhy`, which takes the
 key's URI for the Liked Songs case) answers "not required" for a key that
 falls back, also for a key of the free account logged in now, with the case
 `key-account-cannot-play-uses-another` and the account it plays as in `why`.

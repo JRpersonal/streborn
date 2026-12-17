@@ -364,6 +364,10 @@ type Manager struct {
 	// spotify_auth debug section.
 	keyAcctLast   keyAccountChoice
 	keyAcctLastAt time.Time
+	// ownAccountRetestAt: when a key's passed-over account was last tried
+	// again by a press, per account, for this agent process
+	// (keyaccountretest.go).
+	ownAccountRetestAt map[string]time.Time
 	// the requested resume track (skip_to_uri) because that track is no longer in
 	// the context (a volatile Radio/Daily-Mix playlist whose track set drifted).
 	// Play uses it to replay the context from the top instead of leaving the box on
