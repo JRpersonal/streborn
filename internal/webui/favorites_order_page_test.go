@@ -127,6 +127,18 @@ func TestPhoneRemoteFavouriteNamesStayOnOneLine(t *testing.T) {
 			t.Errorf("a rule outside the hover query cuts the name: %s", m)
 		}
 	}
+	// Discussion #2478, an 11-inch iPad: hover:hover follows the pointer in
+	// use, so an iPad matched it while a trackpad or a Mac's cursor was on it
+	// and cut the same list it wrapped a moment later. Every device with a
+	// touch screen wraps, after the hover rule so it wins there.
+	touch := "@media (any-pointer:coarse) { .row.fav-row .fav-name { overflow:visible; white-space:normal; text-overflow:clip; } }"
+	hoverAt := strings.Index(indexHTML, "@media (hover:hover) { .row.fav-row .fav-name {")
+	touchAt := strings.Index(indexHTML, touch)
+	if touchAt < 0 {
+		t.Error("a favourite's name may be cut on a touch screen that also has a pointer")
+	} else if touchAt < hoverAt {
+		t.Error("the touch-screen rule comes before the hover rule and loses to it")
+	}
 	row := pageSection(t, "function renderFavRow(", "// paintFavRows draws")
 	for _, want := range []string{"nm.textContent = st.name || '?';", "b.title = st.name || '';"} {
 		if !strings.Contains(row, want) {

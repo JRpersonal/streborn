@@ -438,3 +438,45 @@ test.describe('favourites, a pointer that can hover', () => {
     await expect(rows(page).nth(12).locator('.fav-play')).toHaveAccessibleName(LONG[12].name);
   });
 });
+
+// Discussion #2478, an 11-inch iPad: hover:hover follows the pointer in use,
+// so an iPad matched it while a trackpad or a Mac's cursor (Universal
+// Control) was on it and cut the list it wrapped a moment later. A device
+// with a touch screen (any-pointer:coarse) wraps whatever else is attached.
+test.describe('favourites, a touch screen with a pointer that can hover', () => {
+  test.use({
+    isMobile: false,
+    hasTouch: false,
+    phoneOverrides: {
+      '/api/favorites': { status: 200, body: LONG },
+    },
+  });
+
+  test('a long name wraps all the same', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, LONG.length);
+    expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(true);
+    // Chromium cannot emulate a touch screen beside a fine pointer that
+    // hovers, so the page's own touch-screen rule is switched on as such a
+    // device would match it: same rule, same place in the cascade.
+    const found = await page.evaluate(() => {
+      for (const sheet of document.styleSheets) {
+        for (const rule of sheet.cssRules) {
+          if (rule instanceof CSSMediaRule && /any-pointer:\s*coarse/.test(rule.media.mediaText) && rule.cssText.includes('.fav-name')) {
+            rule.media.mediaText = 'all';
+            return true;
+          }
+        }
+      }
+      return false;
+    });
+    expect(found).toBe(true);
+    const look = await page.evaluate(() => [...document.querySelectorAll('#favResults .fav-row')].map((r) => {
+      const n = r.querySelector('.fav-name');
+      return { h: Math.round(r.getBoundingClientRect().height), cut: n.scrollWidth > n.clientWidth + 1 };
+    }));
+    expect(look[12].cut).toBe(false);
+    expect(look[12].h).toBeGreaterThan(look[0].h);
+    expect(look[0].h).toBe(look[1].h);
+  });
+});

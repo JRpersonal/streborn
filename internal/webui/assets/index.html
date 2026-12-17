@@ -666,13 +666,19 @@ a.btn:not(.active), select, .xfercard .xfsel, .slotpick button { border-color:va
    phone or a tablet (hover:none) has no way to show it, so there a cut name
    could not be read in full at all (discussion #2478, an iPhone). On a touch
    screen the name wraps onto as many lines as it needs instead; the handle
-   and the star stay centred beside it. A laptop with a touch screen and a
-   trackpad matches hover:hover by its primary pointer and keeps the one
-   line. */
+   and the star stay centred beside it.
+   Any device with a touch screen wraps, whatever else is attached
+   (any-pointer:coarse): hover:hover follows the pointer in use, and an iPad
+   switches to it while a trackpad, a mouse or a Mac's cursor (Universal
+   Control) is on it, so the same list was cut one moment and wrapped the
+   next (discussion #2478, an 11-inch iPad). The touch screen is always
+   there, so one device now always shows the list the same way; a laptop
+   with a touch screen wraps too. */
 .row.fav-row { display:flex; align-items:center; gap:8px; position:relative; }
 .row.fav-row > .fav-play { flex:1 1 auto; min-width:0; }
 .row.fav-row .fav-name { display:block; min-width:0; max-width:100%; overflow-wrap:break-word; }
 @media (hover:hover) { .row.fav-row .fav-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; } }
+@media (any-pointer:coarse) { .row.fav-row .fav-name { overflow:visible; white-space:normal; text-overflow:clip; } }
 /* The name reads as a list entry, from the left like the desktop app's. */
 .row.fav-row > .fav-play { justify-content:flex-start; text-align:left; padding:10px 12px; }
 /* Rows 8px apart, so each one stands on its own and none touches the next. */
@@ -7406,7 +7412,8 @@ function favKey(st) {
 // row taller than the others, which broke the list's rhythm. The button's text
 // is the whole name, so a screen reader reads it in full, and its title shows
 // it on hover. A phone or a tablet cannot hover, so there the name wraps and
-// is read in full in the row (the .fav-name rule).
+// is read in full in the row (the .fav-name rule); so does every device with
+// a touch screen, an iPad with a trackpad too, so one device never switches.
 function renderFavRow(row, st, i, confirming, err) {
   row.innerHTML = '';
   row.style.transform = '';
