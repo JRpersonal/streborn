@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "O login de {{account}} está salvo. A caixa de som usa esse login na próxima vez que um botão ou o app do Spotify precisar dele.",
   "ui2.spotify.acct.forget": "Remover logins do Spotify",
   "ui2.spotify.acct.forgetConfirmTitle": "Remover os logins do Spotify de {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} esquece todas as contas do Spotify com que está conectada ou que guarda para os botões. Os botões continuam lá, mas um botão do Spotify só volta a tocar depois que alguém escolher {{name}} no app do Spotify. A música do Spotify que estiver tocando nela agora para.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} esquece todas as contas do Spotify com que está conectada ou que guarda para os botões. Os botões continuam lá, mas um botão do Spotify só volta a tocar depois que alguém escolher \"{{name}} (STR)\" no app do Spotify. A música do Spotify que estiver tocando nela agora para.",
   "ui2.spotify.acct.forgetConfirm": "Remover logins",
   "ui2.spotify.acct.forgetDone": "{{name}} não guarda mais nenhum login do Spotify.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} ainda não consegue remover os logins do Spotify. Atualize-a em Configurações da caixa de som e tente de novo.",

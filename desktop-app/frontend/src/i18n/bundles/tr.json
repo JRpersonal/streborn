@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "{{account}} hesabının girişi kayıtlı. Hoparlör, bir tuş ya da Spotify uygulaması ihtiyaç duyduğunda onu kullanır.",
   "ui2.spotify.acct.forget": "Spotify girişlerini kaldır",
   "ui2.spotify.acct.forgetConfirmTitle": "{{name}} üzerindeki Spotify girişleri kaldırılsın mı?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}}, giriş yaptığı veya tuşları için sakladığı tüm Spotify hesaplarını unutur. Tuşlar kalır, ancak bir Spotify tuşu ancak biri Spotify uygulamasında {{name}} hoparlörünü seçtikten sonra yeniden çalar. Şu anda üzerinde çalan Spotify müziği durur.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}}, giriş yaptığı veya tuşları için sakladığı tüm Spotify hesaplarını unutur. Tuşlar kalır, ancak bir Spotify tuşu ancak biri Spotify uygulamasında {{name}} (STR) hoparlörünü seçtikten sonra yeniden çalar. Şu anda üzerinde çalan Spotify müziği durur.",
   "ui2.spotify.acct.forgetConfirm": "Girişleri kaldır",
   "ui2.spotify.acct.forgetDone": "{{name}} artık hiçbir Spotify girişi saklamıyor.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} Spotify girişlerini henüz kaldıramıyor. Hoparlör ayarları altında güncelle, sonra yeniden dene.",

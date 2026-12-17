@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "تسجيل دخول {{account}} محفوظ. تستخدمه السمّاعة عندما يحتاجه زر أو تطبيق Spotify.",
   "ui2.spotify.acct.forget": "إزالة تسجيلات دخول Spotify",
   "ui2.spotify.acct.forgetConfirmTitle": "إزالة تسجيلات دخول Spotify من {{name}}؟",
-  "ui2.spotify.acct.forgetConfirmBody": "تنسى {{name}} كل حساب Spotify سجّلت الدخول به أو تحتفظ به لأزرارها. تبقى الأزرار، لكن زر Spotify لا يعمل من جديد إلا بعد أن يختار أحدهم {{name}} في تطبيق Spotify. تتوقف موسيقى Spotify التي تعمل عليها الآن.",
+  "ui2.spotify.acct.forgetConfirmBody": "تنسى {{name}} كل حساب Spotify سجّلت الدخول به أو تحتفظ به لأزرارها. تبقى الأزرار، لكن زر Spotify لا يعمل من جديد إلا بعد أن يختار أحدهم {{name}} (STR) في تطبيق Spotify. تتوقف موسيقى Spotify التي تعمل عليها الآن.",
   "ui2.spotify.acct.forgetConfirm": "إزالة تسجيلات الدخول",
   "ui2.spotify.acct.forgetDone": "لم تعد {{name}} تحتفظ بأي تسجيل دخول إلى Spotify.",
   "ui2.spotify.acct.forgetTooOld": "لا تستطيع {{name}} إزالة تسجيلات دخول Spotify بعد. حدّثها من إعدادات السمّاعة ثم حاول مرة أخرى.",

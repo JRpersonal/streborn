@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "El inicio de sesión de {{account}} está guardado. El altavoz lo usa la próxima vez que una tecla o la app de Spotify lo necesite.",
   "ui2.spotify.acct.forget": "Quitar inicios de sesión de Spotify",
   "ui2.spotify.acct.forgetConfirmTitle": "¿Quitar los inicios de sesión de Spotify de {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} olvida todas las cuentas de Spotify con las que ha iniciado sesión o que guarda para sus teclas. Las teclas se quedan, pero una tecla de Spotify vuelve a sonar solo cuando alguien elige {{name}} en la app de Spotify. La música de Spotify que suena ahora en él se detiene.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} olvida todas las cuentas de Spotify con las que ha iniciado sesión o que guarda para sus teclas. Las teclas se quedan, pero una tecla de Spotify vuelve a sonar solo cuando alguien elige {{name}} (STR) en la app de Spotify. La música de Spotify que suena ahora en él se detiene.",
   "ui2.spotify.acct.forgetConfirm": "Quitar inicios de sesión",
   "ui2.spotify.acct.forgetDone": "{{name}} ya no guarda ningún inicio de sesión de Spotify.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} todavía no puede quitar sus inicios de sesión de Spotify. Actualízalo en Ajustes del altavoz y vuelve a intentarlo.",

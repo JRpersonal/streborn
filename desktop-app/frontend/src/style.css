@@ -2111,7 +2111,12 @@ html.a11y-contrast .btn:hover { background: #333333; }
 /* --c-bg as the label colour: dark on the light dark-theme red (6.21:1, white
    there is 2.9:1), white on the dark light-theme red, black in high contrast. */
 .btn-danger { background: var(--signal-red); color: var(--c-bg); border-color: var(--signal-red); }
-.btn-danger:hover { filter: brightness(1.08); }
+/* The fill stays red on hover. .btn:hover (one class plus a pseudo-class)
+   outranks .btn-danger, so with only the filter here the hovered button turned
+   --c-border grey under the --c-bg label: white on #cccccf (1.6:1) in the light
+   theme, #1a1a1a on #444 (1.8:1) in the dark one (#2434). The brightened red
+   keeps the label at 4.5:1 or more in every theme (themecontrast.test.js). */
+.btn-danger:hover { background: var(--signal-red); border-color: var(--signal-red); filter: brightness(1.08); }
 /* Theme tokens, not literals: white on #d97a1d was 3.11:1 in every theme. */
 .btn-warning { background: var(--c-warn-bg); color: var(--c-warn-on); border-color: var(--c-warn-bg); }
 .btn-warning:hover { background: var(--c-warn-bg-hover); border-color: var(--c-warn-bg-hover); }
@@ -2433,6 +2438,11 @@ html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-
 .preset-state.state-buf { color: var(--signal-yellow); animation: pulse 1.5s ease-in-out infinite; }
 .preset-state.state-pause { color: var(--c-muted); }
 .preset-state.state-err { color: var(--signal-red); }
+/* The line's room is kept on every station key (presetStateLabel, #2513): the
+   idle line is there but unseen, and the short states never wrap: min-width 0
+   lets the line, a flex item, get narrower than its words, so they are cut. */
+.preset-state.state-idle { visibility: hidden; }
+.preset-state.state-short { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
 .preset-hint {
@@ -3440,6 +3450,12 @@ code { background: var(--c-bg); padding: 1px 4px; border-radius: 3px; font-size:
    link up to #setupResult where the reason and the firmware guide are. */
 .setup-go-note { margin-top: 8px; font-size: 13px; max-width: 40rem; line-height: 1.4; }
 .setup-go-note a { color: inherit; text-decoration: underline; white-space: nowrap; }
+/* The stick wait's status line keeps 12px over the "Waiting for the speaker" /
+   "Continue" button under it (discussion #2096). A margin on the line, not on
+   the button: when the line ends in a paragraph its own bottom margin merges
+   with this one instead of adding to it, and an empty line still leaves the
+   gap under the text above. */
+.setup-await-status { margin-bottom: 12px; }
 .setup-ok-actions { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .setup-ok-actions .muted { max-width: 38rem; }
 .setup-help { margin-top: 12px; max-width: 40rem; font-size: 0.92em; }

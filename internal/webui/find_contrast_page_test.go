@@ -8,8 +8,10 @@ import (
 
 // Discussion #2476, WCAG 2.1 AA on the Find tab: the placeholder of the
 // search field reaches 4.5:1 on the field, and the edges of the controls 3:1
-// on the card and on the field's fill, in every theme. The colours are read
-// from the page's own theme tokens.
+// on the card and on the button fill, in every theme. The colours are read
+// from the page's own theme tokens. The field is filled with --card like the
+// page's other fields and pickers (white in the light theme), not with the
+// button grey --card2 it had first.
 func TestPhoneRemoteFindContrast(t *testing.T) {
 	theme := func(head string) map[string]string {
 		t.Helper()
@@ -35,8 +37,8 @@ func TestPhoneRemoteFindContrast(t *testing.T) {
 				t.Fatalf("%s theme has no --%s", th.name, k)
 			}
 		}
-		if r := contrastRatio(c["ph"], c["card2"]); r < 4.5 {
-			t.Errorf("%s: placeholder %s on the field %s is %.2f:1, want 4.5:1", th.name, c["ph"], c["card2"], r)
+		if r := contrastRatio(c["ph"], c["card"]); r < 4.5 {
+			t.Errorf("%s: placeholder %s on the field %s is %.2f:1, want 4.5:1", th.name, c["ph"], c["card"], r)
 		}
 		for _, bg := range []string{"card", "card2"} {
 			if r := contrastRatio(c["ctl-edge"], c[bg]); r < 3 {
@@ -46,7 +48,7 @@ func TestPhoneRemoteFindContrast(t *testing.T) {
 	}
 	for _, want := range []string{
 		".srch input[type=search]::placeholder { color:var(--ph); opacity:1; }",
-		"border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:15px; }",
+		"padding:10px 12px; background:var(--card); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:15px; }",
 		// #1587: the edge holds on every tab, not only on Find.
 		`button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip):not(.joinbtn):not(.danger):not(.xfgo),`,
 		`a.btn:not(.active), select, .xfercard .xfsel, .slotpick button { border-color:var(--ctl-edge); }`,

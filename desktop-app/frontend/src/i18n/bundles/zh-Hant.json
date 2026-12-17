@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "已儲存 {{account}} 的登入。按鍵或 Spotify App 需要時，喇叭就會使用它。",
   "ui2.spotify.acct.forget": "移除 Spotify 登入",
   "ui2.spotify.acct.forgetConfirmTitle": "要從{{name}}移除 Spotify 登入嗎？",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}}會忘記目前登入的、以及為按鍵保存的所有 Spotify 帳號。按鍵會保留，但要等有人在 Spotify App 中選擇{{name}}之後，Spotify 按鍵才會再次播放。目前在它上面播放的 Spotify 音樂會停止。",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}}會忘記目前登入的、以及為按鍵保存的所有 Spotify 帳號。按鍵會保留，但要等有人在 Spotify App 中選擇{{name}} (STR)之後，Spotify 按鍵才會再次播放。目前在它上面播放的 Spotify 音樂會停止。",
   "ui2.spotify.acct.forgetConfirm": "移除登入",
   "ui2.spotify.acct.forgetDone": "{{name}}已不再保存任何 Spotify 登入。",
   "ui2.spotify.acct.forgetTooOld": "{{name}}目前還無法移除 Spotify 登入。請在喇叭設定中更新它，然後再試一次。",

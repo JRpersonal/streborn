@@ -51,12 +51,13 @@ async function geometry(page) {
 }
 
 // playSlot3 makes the speaker play key 3 the way STR's Spotify reports it: a
-// per-slot stream from the agent.
-async function playSlot3(page) {
-  await page.evaluate(([h]) => {
-    window.__strMock.state.playing[h] = 'PLAY_STATE';
+// per-slot stream from the agent. playState is what the speaker says it does
+// with it (starting, playing, paused, stopped).
+async function playSlot3(page, playState = 'PLAY_STATE') {
+  await page.evaluate(([h, ps]) => {
+    window.__strMock.state.playing[h] = ps;
     window.__strMock.state.item[h] = { source: 'UPNP', location: `http://${h}:8888/spotify/stream-3.ogg`, name: 'Top Christian & Gospel Favourites', art: '' };
-  }, [LR.host]);
+  }, [LR.host, playState]);
 }
 
 test.describe('the playing key in the smallest window, UI 2.0', () => {
@@ -101,5 +102,49 @@ test.describe('the playing key in the smallest window, UI 2.0', () => {
     for (const row of [before.slice(0, 3), before.slice(3, 6)]) {
       expect(new Set(row.map((k) => k.logoTop)).size, JSON.stringify(row)).toBe(1);
     }
+  });
+
+  // Discussion #2513, the screen recording: a click on a Spotify key with a
+  // two-line name grew the key by a "stream starting ..." line, a moment
+  // between two states took the line away again, and "now playing" brought it
+  // back. The key, and both rows with it, jumped each time. Every station key
+  // now holds the room of that line, so the key keeps its height from rest
+  // through starting, playing and paused to stopped.
+  test('keeps its height while its stream starts, plays, pauses and stops', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await page.addStyleTag({ content: KILL_ANIM });
+    const key3 = page.locator('#presets .preset[data-slot="3"]');
+    const rest = await geometry(page);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/key-height-rest.png` });
+
+    const steps = [
+      ['BUFFERING_STATE', 'stream starting ...'],
+      ['PLAY_STATE', 'now playing'],
+      ['PAUSE_STATE', 'paused'],
+    ];
+    for (const [ps, words] of steps) {
+      await playSlot3(page, ps);
+      // The app reads the speaker every few seconds: step the clock until the
+      // key says what the speaker does.
+      await expect.poll(async () => {
+        await runFor(page, 1_000);
+        const line = key3.locator('.preset-state:not(.state-idle)');
+        return (await line.count()) ? line.textContent() : '';
+      }, { timeout: 20_000, intervals: [0] }).toBe(words);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/key-height-${ps.toLowerCase()}.png` });
+      expect(await geometry(page), ps).toEqual(rest);
+    }
+
+    // Stopped: the line is empty again and the key as tall as at rest.
+    await playSlot3(page, 'STOP_STATE');
+    await expect.poll(async () => {
+      await runFor(page, 1_000);
+      return key3.locator('.preset-state:not(.state-idle)').count();
+    }, { timeout: 20_000, intervals: [0] }).toBe(0);
+    expect(await geometry(page)).toEqual(rest);
+    // The empty line is there for its room only: unseen and not read out.
+    await expect(key3.locator('.preset-state.state-idle')).toBeHidden();
+    await expect(key3.locator('.preset-state.state-idle')).toHaveAttribute('aria-hidden', 'true');
   });
 });

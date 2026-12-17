@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "L'accesso di {{account}} è salvato. L'altoparlante lo usa la prossima volta che un tasto o l'app Spotify ne ha bisogno.",
   "ui2.spotify.acct.forget": "Rimuovi gli accessi Spotify",
   "ui2.spotify.acct.forgetConfirmTitle": "Rimuovere gli accessi Spotify da {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} dimentica ogni account Spotify con cui ha effettuato l'accesso o che conserva per i suoi tasti. I tasti restano, ma un tasto Spotify torna a suonare solo dopo che qualcuno sceglie {{name}} nell'app Spotify. La musica Spotify in riproduzione ora si ferma.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} dimentica ogni account Spotify con cui ha effettuato l'accesso o che conserva per i suoi tasti. I tasti restano, ma un tasto Spotify torna a suonare solo dopo che qualcuno sceglie {{name}} (STR) nell'app Spotify. La musica Spotify in riproduzione ora si ferma.",
   "ui2.spotify.acct.forgetConfirm": "Rimuovi gli accessi",
   "ui2.spotify.acct.forgetDone": "{{name}} non conserva più alcun accesso Spotify.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} non può ancora rimuovere i suoi accessi Spotify. Aggiornalo in Impostazioni dell'altoparlante, poi riprova.",

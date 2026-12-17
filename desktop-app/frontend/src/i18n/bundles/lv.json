@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "{{account}} pieteikšanās ir saglabāta. Skaļrunis to izmantos, kad tā būs vajadzīga pogai vai Spotify lietotnei.",
   "ui2.spotify.acct.forget": "Noņemt Spotify pieteikšanās",
   "ui2.spotify.acct.forgetConfirmTitle": "Noņemt Spotify pieteikšanās no {{name}}?",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}} aizmirst visus Spotify kontus, ar kuriem tas ir pieteicies vai kurus glabā savām pogām. Pogas paliek, bet Spotify poga atkal atskaņos tikai tad, kad kāds Spotify lietotnē izvēlēsies {{name}}. Spotify mūzika, kas tajā skan pašlaik, apstājas.",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}} aizmirst visus Spotify kontus, ar kuriem tas ir pieteicies vai kurus glabā savām pogām. Pogas paliek, bet Spotify poga atkal atskaņos tikai tad, kad kāds Spotify lietotnē izvēlēsies {{name}} (STR). Spotify mūzika, kas tajā skan pašlaik, apstājas.",
   "ui2.spotify.acct.forgetConfirm": "Noņemt pieteikšanās",
   "ui2.spotify.acct.forgetDone": "{{name}} vairs neglabā nevienu Spotify pieteikšanos.",
   "ui2.spotify.acct.forgetTooOld": "{{name}} vēl nevar noņemt savas Spotify pieteikšanās. Atjaunini to sadaļā Skaļruņa iestatījumi un mēģini vēlreiz.",

@@ -513,14 +513,23 @@ export function presetStateLabel(slot, isActive, hasErr, retrying = false) {
   if (retrying) {
     return `<div class="preset-state state-buf">${escapeHtml(t('preset.retryNoStart'))}</div>`;
   }
-  if (!isActive) return '';
   const map = {
     PLAY_STATE: ['state-play', 'preset.statePlay'],
     BUFFERING_STATE: ['state-buf', 'preset.stateBuf'],
     PAUSE_STATE: ['state-pause', 'preset.statePause'],
   };
-  const m = map[state.nowPlayState];
-  return m ? `<div class="preset-state ${m[0]}">${escapeHtml(t(m[1]))}</div>` : '';
+  const m = isActive ? map[state.nowPlayState] : null;
+  // A station key always holds the room of this one line, empty and hidden
+  // while the key is not the one playing (discussion #2513). The line used to
+  // come and go: a click added "stream starting ...", a moment between two
+  // states took it away, "now playing" brought it back, and every time the
+  // key, and with it both rows of keys, changed height. Only an error or the
+  // retry note, which can run to more lines, still make a key taller. The
+  // short states stay on one line (state-short: cut with an ellipsis, the
+  // whole words in the title) so a narrow key cannot wrap them onto a second.
+  if (!m) return '<div class="preset-state state-idle" aria-hidden="true">&nbsp;</div>';
+  const label = escapeHtml(t(m[1]));
+  return `<div class="preset-state state-short ${m[0]}" title="${label}">${label}</div>`;
 }
 
 // Preset transfer (music view): one button that pushes THIS speaker's six

@@ -179,6 +179,30 @@ describe('caution button (.btn-warning) label contrast', () => {
   });
 });
 
+// #2434: the confirm button of a destructive prompt ("Remove logins") lost its
+// red fill on hover. .btn:hover outranks .btn-danger, so the hovered button was
+// --c-border grey under the --c-bg label (1.6:1 light, 1.8:1 dark). The hover
+// keeps the red fill, brightened by the rule's filter, and the label must clear
+// AA on it in every theme.
+describe('danger button (.btn-danger) label contrast', () => {
+  // brightness(f) scales each sRGB channel and clips at 255.
+  const brighten = (hex, f) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).toString(16).padStart(2, '0')).join('');
+  const rule = css.match(/\n\.btn-danger:hover \{([^}]*)\}/);
+  const factor = rule && rule[1].match(/brightness\(([\d.]+)\)/);
+  for (const [name, t] of Object.entries(THEMES)) {
+    it(`${name}: label on the fill and on the hover fill`, () => {
+      expect(ratio(t['c-bg'], t['signal-red'])).toBeGreaterThanOrEqual(4.5);
+      const f = factor ? Number(factor[1]) : 1;
+      expect(ratio(t['c-bg'], brighten(t['signal-red'], f))).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it('the hover rule keeps the red fill, so .btn:hover cannot paint it grey', () => {
+    expect(rule).not.toBeNull();
+    expect(rule[1]).toMatch(/background: var\(--signal-red\);/);
+  });
+});
+
 // #2209: the power toggle's on state was an accent outline only and easy to
 // miss. On it is a solid brand fill with the glyph in the page colour; the
 // glyph must read on the fill and on the hover fill in every theme, and the

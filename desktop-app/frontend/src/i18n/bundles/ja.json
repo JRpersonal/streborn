@@ -2457,7 +2457,7 @@
   "ui2.spotify.acct.savedAs": "{{account}}のログインが保存されています。キーやSpotifyアプリが必要とするときにスピーカーが使います。",
   "ui2.spotify.acct.forget": "Spotifyのログインを削除",
   "ui2.spotify.acct.forgetConfirmTitle": "{{name}}からSpotifyのログインを削除しますか？",
-  "ui2.spotify.acct.forgetConfirmBody": "{{name}}は、ログインしているSpotifyアカウントと、キーのために保存しているすべてのアカウントを忘れます。キーは残りますが、SpotifyのキーはだれかがSpotifyアプリで{{name}}を選ぶまで再生されません。いま再生中のSpotifyの音楽は止まります。",
+  "ui2.spotify.acct.forgetConfirmBody": "{{name}}は、ログインしているSpotifyアカウントと、キーのために保存しているすべてのアカウントを忘れます。キーは残りますが、SpotifyのキーはだれかがSpotifyアプリで{{name}} (STR)を選ぶまで再生されません。いま再生中のSpotifyの音楽は止まります。",
   "ui2.spotify.acct.forgetConfirm": "ログインを削除",
   "ui2.spotify.acct.forgetDone": "{{name}}にはSpotifyのログインがもう保存されていません。",
   "ui2.spotify.acct.forgetTooOld": "{{name}}はまだSpotifyのログインを削除できません。スピーカー設定で更新してから、もう一度お試しください。",
