@@ -42,7 +42,7 @@ import { isPandoraFav, pandoraRowFromFav } from '../../pandorafav.js';
 import { openPandoraPick, playPandoraRow } from './pandora.js';
 import { putStationOnKey, showSlotPicker } from './picker.js';
 import { openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
-import { dropIndex, gapShift, keyHoldsStation, reorderKeyAction, reorderTarget, revealScroll, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
+import { clampShift, dragScrollSpeed, dropIndex, gapShift, keyHoldsStation, reorderKeyAction, reorderTarget, revealScroll, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
 import { isKeyEditGesture, keyEditorSlot, openKeyEditor, syncKeyEditor } from './ui2keyedit.js';
 import { KEY_ACTIONS_BOX, KEY_ACTIONS_MENU, TRANSFER_BTN, UI2_RADIO_TRANSFER_ITEM, radioTransferItemHTML } from './keysmenu.js';
 import './ui2radio.css';
@@ -798,6 +798,7 @@ function wireReorder(res) {
     const d = drag;
     drag = null;
     if (!d) return;
+    if (d.raf) cancelAnimationFrame(d.raf);
     // A repaint during the drag (a star, a status) drew new rows: the
     // indexes taken at the start no longer name them.
     const move = commit && d.to !== d.from && d.li.isConnected;
@@ -875,36 +876,105 @@ function wireReorder(res) {
     const rects = items.map((el) => el.getBoundingClientRect());
     const mids = rects.map((r, i) => (i === from ? null : r.top - top + r.height / 2));
     const h = rects[from].height;
-    drag = { grip, li, list, items, mids, h, top, from, to: from, startY: e.clientY, id: e.pointerId, live: false };
+    drag = {
+      grip, li, list, items, mids, h, top, from, to: from, startY: e.clientY, y: e.clientY, id: e.pointerId, live: false,
+      // The carried row and the list's first and last row, against the
+      // list's top: the row is held between the two (dragUpdate).
+      rowTop: rects[from].top - top, rowH: h,
+      listTop: rects[0].top - top, listBottom: rects[rects.length - 1].bottom - top,
+      box: scrollBoxOf(list), raf: 0,
+    };
   });
-  res.addEventListener('pointermove', (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
+  // A mouse that leaves the list while it carries a row goes on carrying it
+  // (discussion #2476): the row stays at the first or the last place, the
+  // list scrolls along at the edges, and letting go drops it there. So the
+  // moves, the release and the cancel are heard on the whole window, not on
+  // the list: with the pointer captured by the handle they reach the window
+  // through it, and where the capture was lost they still arrive from
+  // whatever is under the pointer (the phone page does the same).
+  window.addEventListener('pointermove', (e) => {
+    const d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    // A mouse let go outside the window sends no pointerup: the first move
+    // without the button pressed ends the drag where the row is.
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) { endDrag(true); return; }
+    d.y = e.clientY;
     // A press on the handle that does not move (a click to select the row)
     // lifts nothing.
-    if (!drag.live) {
-      if (Math.abs(e.clientY - drag.startY) < 3) return;
-      drag.live = true;
-      showSlot(drag);
-      drag.li.classList.add('is-dragging');
+    if (!d.live) {
+      if (Math.abs(e.clientY - d.startY) < 3) return;
+      d.live = true;
+      showSlot(d);
+      d.li.classList.add('is-dragging');
       res.classList.add('is-reordering');
     }
-    const top = drag.list.getBoundingClientRect().top;
-    drag.li.style.transform = `translateY(${e.clientY - drag.startY - (top - drag.top)}px)`;
-    const to = dropIndex(drag.mids, e.clientY - top, drag.from);
-    if (to === drag.to) return;
-    drag.to = to;
-    // The rows between the old place and the new one close up the old
-    // place, which opens the gap where the row will land.
-    drag.items.forEach((el, i) => {
-      if (i === drag.from) return;
-      const dy = gapShift(i, drag.from, to, drag.h);
-      el.style.transform = dy ? `translateY(${dy}px)` : '';
-    });
-    showSlot(drag);
+    dragUpdate(d);
+    autoScroll(d);
   });
-  res.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) endDrag(true); });
-  res.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) endDrag(false); });
-  res.addEventListener('lostpointercapture', (e) => { if (drag && e.pointerId === drag.id) endDrag(false); });
+  window.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) endDrag(true); });
+  window.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) endDrag(false); });
+  // A capture that ends while the button is still down is no reason to drop
+  // the row: the window listeners above go on. Only a row a repaint took
+  // away cannot be carried on.
+  res.addEventListener('lostpointercapture', (e) => {
+    if (drag && e.pointerId === drag.id && !drag.li.isConnected) endDrag(false);
+  });
+  // autoScroll scrolls the list's pane while the carried row is near or past
+  // its top or bottom edge, a little every frame, and stops at the pane's
+  // end, at the list's end (dragScrollSpeed) or once the row leaves the edge.
+  const speedOf = (d) => {
+    const top = d.list.getBoundingClientRect().top;
+    return dragScrollSpeed(d.y, viewBand(d.box), top + d.listTop, top + d.listBottom);
+  };
+  const autoScroll = (d) => {
+    if (d.raf || !d.box) return;
+    const step = () => {
+      d.raf = 0;
+      if (drag !== d || !d.live) return;
+      const speed = speedOf(d);
+      if (!speed) return;
+      const before = d.box.scrollTop;
+      d.box.scrollTop = before + speed;
+      if (d.box.scrollTop === before) return;
+      dragUpdate(d);
+      d.raf = requestAnimationFrame(step);
+    };
+    if (speedOf(d)) d.raf = requestAnimationFrame(step);
+  };
+}
+
+// viewBand is the part of the window box (the pane that scrolls the list, or
+// the page) shows, top and bottom on screen.
+function viewBand(box) {
+  if (!box || box === document.scrollingElement) return { top: 0, bottom: window.innerHeight };
+  const r = box.getBoundingClientRect();
+  return { top: Math.max(r.top, 0), bottom: Math.min(r.bottom, window.innerHeight) };
+}
+
+// dragUpdate puts the carried row d under the pointer, works out where it
+// would land and slides the rows between aside to open the gap there. The
+// row never leaves the list (discussion #2476): it stops at the first and the
+// last row's place, and where the list runs past the pane's edge, at that
+// edge, so it never covers the search row above the list.
+function dragUpdate(d) {
+  const top = d.list.getBoundingClientRect().top;
+  const v = viewBand(d.box);
+  let lo = Math.max(d.listTop, v.top - top);
+  let hi = Math.min(d.listBottom, v.bottom - top);
+  if (hi - lo < d.rowH) { lo = d.listTop; hi = d.listBottom; }
+  const shift = clampShift(d.y - d.startY - (top - d.top), d.rowTop, d.rowH, lo, hi);
+  d.li.style.transform = `translateY(${shift}px)`;
+  const to = dropIndex(d.mids, d.y - top, d.from);
+  if (to === d.to) return;
+  d.to = to;
+  // The rows between the old place and the new one close up the old place,
+  // which opens the gap where the row will land.
+  d.items.forEach((el, i) => {
+    if (i === d.from) return;
+    const dy = gapShift(i, d.from, to, d.h);
+    el.style.transform = dy ? `translateY(${dy}px)` : '';
+  });
+  showSlot(d);
 }
 
 // showSlot names the place a carried row will land on the list

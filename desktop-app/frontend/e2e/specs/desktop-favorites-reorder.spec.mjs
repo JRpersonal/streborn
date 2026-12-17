@@ -347,3 +347,117 @@ test.describe('UI 2.0 Favorites, less motion', () => {
     for (let n = 0; n < NAMES.length; n++) expect(await shiftOf(row(page, n))).toBe(0);
   });
 });
+
+// Discussion #2476: a row carried past the list's top or bottom stays inside
+// the list (never over the search row above it), the drag goes on while the
+// pointer is outside the list, and letting go there drops it at the first or
+// the last place.
+const listBox = (page) => page.locator('#searchResults .ui2-st-list').boundingBox();
+async function expectInsideList(page, n) {
+  const l = await listBox(page);
+  const r = await row(page, n).boundingBox();
+  expect(r.y).toBeGreaterThanOrEqual(l.y - 1);
+  expect(r.y + r.height).toBeLessThanOrEqual(l.y + l.height + 1);
+}
+
+test.describe('UI 2.0 Favorites, a drag past the list', () => {
+  test.use({ ui2: true, scenario: SEED });
+
+  test('a pointer below the list holds the row at the last place, and the drop lands there', async ({ app }) => {
+    const { page } = app;
+    await openFavorites(page);
+    const g = await grip(page, 1).boundingBox();
+    const vp = page.viewportSize();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    // Far below the last row, to the window's bottom edge.
+    await page.mouse.move(g.x + g.width / 2, vp.height - 2, { steps: 12 });
+    await expect(page.locator('#searchResults .ui2-st-list')).toHaveAttribute('data-drop-at', '4');
+    await expect(row(page, 1)).toHaveClass(/is-dragging/);
+    await expectInsideList(page, 1);
+    await page.mouse.up();
+    await expect(names(page)).toHaveText(order([0, 2, 3, 4, 1]));
+    expect(await storedIds(page)).toEqual(['u-1', 'u-3', 'u-4', 'u-5', 'u-2']);
+  });
+
+  test('a pointer above the list holds the row under the search row, and the drop lands first', async ({ app }) => {
+    const { page } = app;
+    await openFavorites(page);
+    const g = await grip(page, 3).boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    // Up over the search row and the title, to the window's top edge.
+    await page.mouse.move(g.x + g.width / 2, 2, { steps: 12 });
+    await expect(page.locator('#searchResults .ui2-st-list')).toHaveAttribute('data-drop-at', '0');
+    await expectInsideList(page, 3);
+    const q = await page.locator('#searchQ').boundingBox();
+    expect((await row(page, 3).boundingBox()).y).toBeGreaterThanOrEqual(q.y + q.height);
+    await page.mouse.up();
+    await expect(names(page)).toHaveText(order([3, 0, 1, 2, 4]));
+    expect(await storedIds(page)).toEqual(['u-4', 'u-1', 'u-2', 'u-3', 'u-5']);
+  });
+
+  test('a lost pointer capture does not drop the drag, and a release outside the list still lands', async ({ app }) => {
+    const { page } = app;
+    await openFavorites(page);
+    await dragTo(page, 2, 3);
+    await expect(page.locator('#searchResults .ui2-st-list')).toHaveAttribute('data-drop-at', '3');
+    // The engine lets the capture go while the button is still down (WebKit
+    // does that): the row is still carried, now heard through the window.
+    await grip(page, 2).evaluate((el) => {
+      for (const id of [1, 2, 3]) { try { el.releasePointerCapture(id); } catch { /* not this one */ } }
+      el.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }));
+    });
+    await expect(row(page, 2)).toHaveClass(/is-dragging/);
+    const g = await grip(page, 2).boundingBox();
+    await page.mouse.move(g.x + g.width / 2, 2, { steps: 12 });
+    await expect(page.locator('#searchResults .ui2-st-list')).toHaveAttribute('data-drop-at', '0');
+    await page.mouse.up();
+    await expect(names(page)).toHaveText(order([2, 0, 1, 3, 4]));
+  });
+
+  test('a mouse let go outside the window drops the row at the last place', async ({ app }) => {
+    const { page } = app;
+    await openFavorites(page);
+    await dragTo(page, 0, 2);
+    const vp = page.viewportSize();
+    const g = await grip(page, 0).boundingBox();
+    // Without the handle's capture (an engine that let it go), a release
+    // outside the window reaches no element and sends no pointerup: the
+    // first move back in, without the button, ends the drag where the row
+    // is, the last place.
+    await grip(page, 0).evaluate((el) => {
+      for (const id of [1, 2, 3]) { try { el.releasePointerCapture(id); } catch { /* not this one */ } }
+    });
+    await page.mouse.move(g.x + g.width / 2, vp.height + 120, { steps: 8 });
+    await page.mouse.up();
+    await page.mouse.move(g.x + g.width / 2, vp.height - 40, { steps: 2 });
+    await expect(names(page)).toHaveText(order([1, 2, 3, 4, 0]));
+    await expect(row(page, 4)).not.toHaveClass(/is-dragging/);
+  });
+});
+
+test.describe('UI 2.0 Favorites, a drag past a long list', () => {
+  test.use({ ui2: true, scenario: LONG_SEED });
+
+  test('the pane scrolls along to the list\'s end, and the row lands last', async ({ app }) => {
+    const { page } = app;
+    await page.locator('#favModeBtn').click();
+    await expect(names(page)).toHaveText(LONG);
+    const g = await grip(page, 2).boundingBox();
+    const vp = page.viewportSize();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(g.x + g.width / 2, vp.height + 60, { steps: 12 });
+    // The pane scrolls on its own until the list's last row is in sight.
+    await expect.poll(() => inView(page, LONG.length - 1)).toBe(true);
+    await expect(page.locator('#searchResults .ui2-st-list')).toHaveAttribute('data-drop-at', String(LONG.length - 1));
+    // The carried row stays in the pane, not below it.
+    const pane = await page.locator('#ui2Main').boundingBox();
+    const r = await row(page, 2).boundingBox();
+    expect(r.y + r.height).toBeLessThanOrEqual(Math.min(pane.y + pane.height, vp.height) + 1);
+    await page.mouse.up();
+    const want = LONG.filter((_, i) => i !== 2).concat(LONG[2]);
+    await expect(names(page)).toHaveText(want);
+  });
+});
