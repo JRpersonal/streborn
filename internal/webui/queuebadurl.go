@@ -42,6 +42,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/netutil"
 	"github.com/JRpersonal/streborn/internal/oled"
 )
 
@@ -309,24 +310,42 @@ func (s *Server) urlRecentlyGone(boxURL string) (code int, ok bool) {
 // probeTrackStatus asks the media server once what it answers for a track's
 // address: the HTTP status, or an error when it does not answer at all. A
 // one-byte range so a server that is there sends next to nothing.
+//
+// The address comes from the queue, which any client on the LAN can fill, so
+// the request goes through trackProbeClient: the agent's own wrappers are
+// unwound to the media server first (the relay and /stream/raw point at the
+// speaker itself), and the dial refuses the speaker, loopback, link-local and
+// multicast and follows no redirect (netutil.DialGuardOutbound). A probe can
+// therefore never reach the Bose services on the speaker's own ports.
 func (s *Server) probeTrackStatus(ctx context.Context, rawURL string) (int, error) {
 	if s.trackProbeFn != nil {
 		return s.trackProbeFn(ctx, rawURL)
 	}
+	target := unwrapRawStreamProxy(rawURL)
+	if err := netutil.SafeHTTPURL(target); err != nil {
+		return 0, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, trackProbeTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return 0, err
 	}
 	req.Header.Set("Range", "bytes=0-0")
-	resp, err := http.DefaultClient.Do(req)
+	cl := trackProbeClient
+	if s.trackProbeClient != nil {
+		cl = s.trackProbeClient
+	}
+	resp, err := cl.Do(req)
 	if err != nil {
 		return 0, err
 	}
 	_ = resp.Body.Close()
 	return resp.StatusCode, nil
 }
+
+// trackProbeClient is the guarded client of probeTrackStatus (see there).
+var trackProbeClient = netutil.OutboundClient(trackProbeTimeout)
 
 // queueFailFast ends the current track on the evidence that it cannot be
 // fetched. It reports whether the queue was stopped (the watcher returns).

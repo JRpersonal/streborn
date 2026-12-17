@@ -1437,6 +1437,10 @@ type Server struct {
 	// trackProbeFn replaces the one-shot HTTP probe of a track address in
 	// tests (queuebadurl.go). nil = a real GET.
 	trackProbeFn func(ctx context.Context, url string) (code int, err error)
+	// trackProbeClient replaces the guarded client of probeTrackStatus in
+	// tests whose media server is an httptest server on loopback, which the
+	// production guard refuses. nil means the guarded trackProbeClient.
+	trackProbeClient *http.Client
 	// staleKeyNoticeFn replaces the speaker-display notice of a stale folder
 	// key in tests. nil = oled.Show.
 	staleKeyNoticeFn func(slot int)
