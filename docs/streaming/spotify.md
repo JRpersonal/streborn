@@ -225,7 +225,19 @@ Premium, not waking the speaker"), the engine is never asked for an audio key,
 and nothing is recorded. A second wipe, of `refused.json` alone (marker
 `spotify-refused-reset-v2`), runs once on the first start with the run-bound
 lookup above, because records filed under the wrong account before it cannot
-be told apart. After the first wipe such a key had lost its badge for good
+be told apart. The first wipe left one thing behind: the account's copy in the
+per-account store, which credreject.go renames to `<account>.json.rejected`
+together with the refused login. A key of that account then found no copy
+("no stored credential for account, playing with current"), played with
+whoever was logged in, and never met the refusal again, so the account came
+back only by a new tap from its owner's phone (discussion #1077, 2026-12-18:
+a household member's login, stored on two speakers in November, was gone from
+both while its plan stayed). A third step (marker
+`spotify-set-aside-copies-reset-v3`, `setasidecopies.go`) renames those copies
+back once, except the one `rejected-credential.json` holds now and any account
+that has a newer copy; a refusal that is real sets it aside again on the next
+press, with the badge. The "no stored credential" line says `setAside=true`
+when such a copy is there. After the first wipe such a key had lost its badge for good
 and a press only showed the short "needs Premium" outcome (#2318, v1.16.0), so
 `blockedAccounts` lists that account as `refused` + `free` from its plan alone
 (`freeActiveAccountLocked`); the entry leaves by itself once Spotify reports
