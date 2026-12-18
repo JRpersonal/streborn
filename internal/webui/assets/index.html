@@ -7608,6 +7608,22 @@ function favEdgeSpeed(y, top, bottom) {
   return 0;
 }
 
+// favZoomOf is how many pixels on screen one CSS pixel of el's own takes: the
+// product of the zoom of el and of every element above it (the text size
+// zooms body's children). Positions on screen (the rows, the finger) come
+// zoomed, a translateY set on the row is zoomed again, so the row's shift is
+// divided by this. Read from the zoom itself: a row's height on screen over
+// its offsetHeight is rounded to whole pixels, and over a long list that
+// error carried the row a few pixels past the list's end (discussion #2476).
+function favZoomOf(el) {
+  var z = 1;
+  for (var p = el; p && p.nodeType === 1; p = p.parentElement) {
+    var v = parseFloat(getComputedStyle(p).zoom);
+    if (v > 0 && isFinite(v)) z *= v;
+  }
+  return z;
+}
+
 // favView is the band of the screen where the list shows: under the sticky
 // header and above the tab bar.
 function favView() {
@@ -7768,8 +7784,9 @@ function wireFavReorder(box) {
     var rects = rows.map(function (r) { return r.getBoundingClientRect(); });
     var gap = rows.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 0;
     // The page's text size zooms the list (a11y-scale): positions on screen
-    // are zoomed, a transform is not.
-    var zoom = li.offsetHeight ? rects[from].height / li.offsetHeight : 1;
+    // are zoomed, and so is every pixel of a transform set on the row
+    // (favZoomOf).
+    var zoom = favZoomOf(li);
     favDrag = {
       box: box, grip: g, li: li, rows: rows, from: from, to: from, id: e.pointerId,
       mids: rects.map(function (r, k) { return k === from ? -1 : r.top - top + r.height / 2; }),
