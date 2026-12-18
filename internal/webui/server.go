@@ -304,6 +304,10 @@ type Server struct {
 	// refused at or after t, after which the key played with the speaker's
 	// current account, with the key account's display name (keyoutcome.go).
 	spotifyKeyAccountRefusedSince func(t time.Time) (name string, ok bool)
+	// spotifyKeyAccountWithoutLogin reports a key that holds its account's own
+	// list while the speaker holds no login of that account (the recall gate
+	// refuses it). nil = no such check (engines.go SpotifyKeyAccountLogin).
+	spotifyKeyAccountWithoutLogin func(account, uri string) (name string, missing bool)
 	// spotifyKeyAccountBusySince reports a key press at or after t that played
 	// with another household account because the key's account was playing
 	// elsewhere, with both display names (keyoutcome.go).

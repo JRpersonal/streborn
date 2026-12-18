@@ -200,6 +200,23 @@ func (m *Manager) handleEnginePlaybackStart() {
 	}
 }
 
+// handleEnginePlaying acts on the engine's "playing" event.
+func (m *Manager) handleEnginePlaying(data json.RawMessage) {
+	// Read before engineStartAllowed marks the engine active: whether it had
+	// stopped is half of telling a press in the Spotify app from a track end.
+	appPlay := m.appPlayIntent("playing", data)
+	// After the user stopped the speaker, an engine that merely kept playing
+	// must not bring it back at the next track boundary. It must not play on
+	// to nobody either (drainRepause).
+	if !m.engineStartAllowed("playing") {
+		m.requestDrainRepause()
+		return
+	}
+	m.maybeActivateFor(appPlay)
+	m.handleEnginePlaybackStart()
+	m.repointForPendingContext()
+}
+
 // watchVolume subscribes to go-librespot's /events WebSocket and mirrors every
 // Spotify-app volume change onto the box. go-librespot runs with
 // external_volume, so a Connect volume command does not touch its audio; it
@@ -261,10 +278,11 @@ func (m *Manager) volumeStream(ctx context.Context, url string) error {
 			// point the speaker back at the stream or lift STR's stop latches
 			// waits for engineStartAllowed (stopintent.go).
 			go m.seedEngineVolume(context.Background(), "active")
+			appPlay := m.appPlayIntent(ev.Type, ev.Data)
 			if !m.engineStartAllowed(ev.Type) {
 				continue
 			}
-			m.maybeActivate()
+			m.maybeActivateFor(appPlay)
 			m.handleEnginePlaybackStart()
 		case "playback_ready":
 			// A Spotify session has just registered this device with Spotify,
@@ -275,16 +293,7 @@ func (m *Manager) volumeStream(ctx context.Context, url string) error {
 			m.noteEngineSessionReset()
 			go m.seedEngineVolume(sctx, "session-ready")
 		case "playing":
-			// After the user stopped the speaker, an engine that merely kept
-			// playing must not bring it back at the next track boundary. It
-			// must not play on to nobody either (drainRepause).
-			if !m.engineStartAllowed(ev.Type) {
-				m.requestDrainRepause()
-				continue
-			}
-			m.maybeActivate()
-			m.handleEnginePlaybackStart()
-			m.repointForPendingContext()
+			m.handleEnginePlaying(ev.Data)
 		case "paused", "stopped", "inactive":
 			m.noteEngineEnded()
 			// The Spotify app paused/stopped playback on this box, or moved it

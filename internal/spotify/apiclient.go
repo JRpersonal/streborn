@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // apiGet fetches a go-librespot API path (e.g. /status) and returns the body.
@@ -84,6 +85,7 @@ func (m *Manager) apiPostRawC(ctx context.Context, client *http.Client, path str
 	if client == nil {
 		return fmt.Errorf("go-librespot %s: no engine client", path)
 	}
+	m.noteOwnStartCmd(path)
 	var r io.Reader
 	if body != "" {
 		r = strings.NewReader(body)
@@ -103,4 +105,19 @@ func (m *Manager) apiPostRawC(ctx context.Context, client *http.Client, path str
 		return fmt.Errorf("go-librespot %s: status %d", path, resp.StatusCode)
 	}
 	return nil
+}
+
+// noteOwnStartCmd stamps lastOwnStartCmd for the commands that make the engine
+// play. Unlike noteOwnPlayerCmd it also covers the quiet resumes (attach-resume,
+// pause keep), whose "playing" echo must not pass for a play pressed in the
+// Spotify app (appPlayIntent).
+func (m *Manager) noteOwnStartCmd(path string) {
+	switch path {
+	case "/player/play", "/player/resume", "/player/next", "/player/prev":
+	default:
+		return
+	}
+	m.mu.Lock()
+	m.lastOwnStartCmd = time.Now()
+	m.mu.Unlock()
 }

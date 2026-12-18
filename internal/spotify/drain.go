@@ -116,6 +116,10 @@ type oggDrain struct {
 	// pages read ahead of the pacing until the queue shows a new song, a
 	// jump, or neither.
 	ahead lookAhead
+	// The engine-stall marker (enginestall.go): when the drain was last done
+	// with a page with a speaker attached, and which speaker that was.
+	gapFrom time.Time
+	gapSink io.Writer
 }
 
 // newOggDrain returns the drain state for one go-librespot run. flushBytes is
@@ -222,6 +226,11 @@ func (d *oggDrain) flushTo(sink io.Writer) {
 // start of the track (delivered in full, in order, through pageNow).
 func (d *oggDrain) page(ctx context.Context, page []byte) {
 	m := d.m
+	// How long the engine kept the speaker waiting for this page
+	// (enginestall.go). Measured before anything here, and stamped again
+	// once this page is dealt with, so the pacing below is not counted.
+	d.noteEngineGap(page)
+	defer d.stampEngineGap()
 	// A look-ahead (lookahead.go) yields to STR's own flows and to a speaker
 	// leaving: what it held goes out first, in order, so every gate below
 	// sees the pages in the order the engine wrote them.

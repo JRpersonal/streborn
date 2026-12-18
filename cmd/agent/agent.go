@@ -1638,6 +1638,12 @@ func (a *agent) buildBoxLink() error {
 			}
 		} else {
 			spotifyMgr.ClearGroupedRefusal()
+			// The speaker now plays what the Spotify app chose, not the key,
+			// station or library track STR started before: the record the
+			// drop recovery and the skip recovery act on says so (#1077).
+			if spotify.AppTookOver(cbCtx) {
+				webuiSrv.NoteSpotifyAppPlay(spotifyStreamURL)
+			}
 			// The speaker now plays Spotify: a library queue it was on is
 			// over, or its watcher pushes the next track over Spotify (#1301).
 			webuiSrv.StopQueueForSpotify()

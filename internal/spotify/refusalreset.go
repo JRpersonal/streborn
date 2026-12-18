@@ -74,7 +74,10 @@ func (m *Manager) refusedResetMarkerPath() string {
 func (m *Manager) ResetStaleRefusalsOnce() bool {
 	first := m.resetRefusalsV1()
 	second := m.resetRefusedV2()
-	return first || second
+	// The first wipe's promise, kept: the account copies it left set aside
+	// come back, so their keys can try them again (setasidecopies.go).
+	third := m.restoreSetAsideCopiesV3()
+	return first || second || third
 }
 
 // resetRefusedV2 is the second wipe: refused.json only, once.

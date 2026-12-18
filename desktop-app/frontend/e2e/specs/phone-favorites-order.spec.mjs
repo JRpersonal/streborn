@@ -467,12 +467,15 @@ test.describe('favourites, a list longer than the screen', () => {
   test('at the largest text size the carried row stays under the pointer', async ({ phone }) => {
     const { page } = phone;
     await expect(page.locator('#presets .preset')).toHaveCount(6);
-    await page.evaluate(() => { localStorage.setItem('a11yScale', '1.3'); window.a11yApply(); });
+    // 3 is Extra large (a11ySetScale); the stored value is the step, not the factor.
+    await page.evaluate(() => window.a11ySetScale(3));
     await openBrowse(page, LONG.length);
+    // The page really is zoomed: a row is taller on screen than in layout.
+    expect(await rows(page).nth(1).evaluate((el) => el.getBoundingClientRect().height / el.offsetHeight)).toBeCloseTo(1.3, 2);
     await page.evaluate(() => window.scrollTo(0, document.querySelector('#favResults').getBoundingClientRect().top + window.scrollY - 140));
     const from = await centre(grip(page, 1));
+    const own = await rows(page).nth(1).boundingBox();
     const target = await rows(page).nth(3).boundingBox();
-    const passed = await rows(page).nth(2).boundingBox();
     const y = target.y + target.height * 0.75;
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -481,12 +484,60 @@ test.describe('favourites, a list longer than the screen', () => {
     await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', '3');
     const carried = await centre(rows(page).nth(1));
     expect(Math.abs(carried.y - y)).toBeLessThan(6);
-    // The row at the landing place moved up into the place of the one
-    // before it, which opens the gap there.
-    await expect.poll(async () => Math.abs((await rows(page).nth(3).boundingBox()).y - passed.y)).toBeLessThan(3);
+    // The rows it passed moved up by its height, which opens the gap where it
+    // will land: the first of them now stands where the carried row stood.
+    // (At this size some names wrap, so the rows differ in height.)
+    await expect.poll(async () => Math.abs((await rows(page).nth(2).boundingBox()).y - own.y)).toBeLessThan(3);
     await page.mouse.up();
     await expect(names(page).nth(3)).toHaveText(LONG[1].name);
   });
+
+  // Discussion #2476 (18 Dec): the carried row never leaves the favourites
+  // list, wherever the finger goes and at every text size: not over the
+  // header, the Edit button or the tab bar. It moves only up and down, the
+  // page scrolls along until that end of the list is in view, and letting go
+  // out there drops the row at that end.
+  for (const [size, scale] of [['the normal', 1], ['the largest', 3]]) {
+    for (const where of ['above', 'below']) {
+      test(`at ${size} text size a finger far ${where} the list keeps the row inside it`, async ({ phone }) => {
+        const { page } = phone;
+        await expect(page.locator('#presets .preset')).toHaveCount(6);
+        if (scale !== 1) await page.evaluate((s) => window.a11ySetScale(s), scale);
+        await openBrowse(page, LONG.length);
+        await rows(page).nth(5).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        const x = (await rows(page).nth(5).boundingBox()).x;
+        const from = await centre(grip(page, 5));
+        const vp = page.viewportSize();
+        const end = where === 'above' ? 0 : LONG.length - 1;
+        const sent = page.waitForRequest((r) => r.url().endsWith('/api/favorites/order') && r.method() === 'POST');
+        const drag = await touchDrag(page, from, { x: vp.width - 4, y: where === 'above' ? 2 : vp.height - 2 }, { steps: 14 });
+        await expect(rows(page).nth(5)).toHaveClass(/is-dragging/);
+        await expect(page.locator('#favResults')).toHaveAttribute('data-drop-at', String(end), { timeout: 10_000 });
+        // The page scrolls along until that end of the list is in view.
+        await expect.poll(async () => {
+          const a = await page.evaluate(() => window.scrollY);
+          await nextFrames(page);
+          return a === await page.evaluate(() => window.scrollY);
+        }, { timeout: 10_000 }).toBe(true);
+        const m = await page.evaluate(() => {
+          const r = document.querySelector('#favResults .fav-row.is-dragging').getBoundingClientRect();
+          const l = document.getElementById('favResults').getBoundingClientRect();
+          return {
+            top: r.top, bottom: r.bottom, left: r.left, listTop: l.top, listBottom: l.bottom,
+            header: document.querySelector('header').getBoundingClientRect().bottom,
+            tabbar: document.querySelector('.tabbar').getBoundingClientRect().top,
+          };
+        });
+        expect(m.top).toBeGreaterThanOrEqual(m.listTop - 1);
+        expect(m.bottom).toBeLessThanOrEqual(m.listBottom + 1);
+        expect(m.top).toBeGreaterThanOrEqual(m.header - 1);
+        expect(m.bottom).toBeLessThanOrEqual(m.tabbar + 1);
+        expect(Math.abs(m.left - x)).toBeLessThanOrEqual(1);
+        await drag.end();
+        expect(JSON.parse((await sent).postData()).ids.indexOf('l5')).toBe(end);
+      });
+    }
+  }
 
   test('a row carried to the bottom edge scrolls the page along and lands further down', async ({ phone }) => {
     const { page } = phone;
