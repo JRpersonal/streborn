@@ -46,7 +46,9 @@ import (
 // account to fall back to.
 //
 // Unchanged on purpose: a key without an account, a key whose account has no
-// usable stored login (it already plays with the logged-in account), and a key
+// usable stored login (it already plays with the logged-in account, unless it
+// holds that account's own list: then it does not play, keyaccountnologin.go),
+// and a key
 // holding the account's OWN list (Liked Songs, the collection), which under
 // another account would play that person's list instead. What a save stores is
 // not touched either: a key keeps the account it was saved under, so the key

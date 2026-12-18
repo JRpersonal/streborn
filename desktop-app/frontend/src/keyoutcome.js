@@ -24,6 +24,10 @@
 //   account-busy-continued-other    the key's account started playing on
 //                                   another device, so the speaker went on
 //                                   with another household account
+//   key-account-no-login            the key holds its account's own list
+//                                   (Liked Songs) and the speaker has no
+//                                   login of that account, so it did not
+//                                   play (account="Grace" when known)
 //
 // A code this app does not know is shown as nothing. A note is shown once,
 // close to the keys, until it is dismissed: once it has been on screen and
@@ -56,12 +60,17 @@ const CODES = Object.freeze({
   'account-busy-continued-other': (n, t) => (n.account && n.playsAs
     ? t('keyNote.accountBusyContinuedNamed', { account: n.account, playsAs: n.playsAs })
     : t('keyNote.accountBusyContinued')),
+  // Under the logged-in account the key would play that person's Liked
+  // Songs, so it did not play at all (discussion #1077).
+  'key-account-no-login': (n, t) => (n.account
+    ? t('keyNote.keyAccountNoLoginNamed', { account: n.account })
+    : t('keyNote.keyAccountNoLogin')),
 });
 
 // PRESS_FAILED are the codes that say a press did not play at all. The
 // others (account-refused-played-current, the two busy codes) played, with
 // another account.
-const PRESS_FAILED = new Set(['no-login', 'not-reachable', 'spotify-refused']);
+const PRESS_FAILED = new Set(['no-login', 'not-reachable', 'spotify-refused', 'key-account-no-login']);
 
 const known = (code) => Object.prototype.hasOwnProperty.call(CODES, code);
 

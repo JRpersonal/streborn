@@ -165,6 +165,8 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	// Until the engine shows a track of this context, /spotify/info must not
 	// pair the new context with the old song (recalldisplay.go).
 	m.armRecallDisplayLocked(uri, time.Now())
+	// What played before, for a play the engine refuses outright (below).
+	prevContext, prevTrack := m.lastContext, m.curTrackURI
 	m.lastContext = uri
 	m.curTrackURI = ""
 	m.mu.Unlock()
@@ -225,8 +227,16 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 		// armed cut would now drop whatever IS still playing for up to 30s.
 		m.clearSkipCut()
 		// Nor is a track of the new context: whatever still plays is the truth.
+		// That includes the context: the engine goes on with the one it
+		// played before, so the speaker's memory of it goes back too
+		// (discussion #1077, issue 39: a key whose playlist the logged-in
+		// account could not open, 403, kept its playlist as the context while
+		// the speaker played the previous one; /spotify/info named the key's
+		// playlist over the other one's songs, and the next press of the key
+		// took the warm fast path and skipped a song of the other playlist).
 		m.mu.Lock()
 		m.clearRecallDisplayLocked()
+		m.restoreContextAfterRefusedPlayLocked(uri, seq, prevContext, prevTrack)
 		m.mu.Unlock()
 		// The API 500 is bare; the reason (e.g. Spotify's audio-key denial on
 		// a non-Premium account, #311) only appears on go-librespot's stderr.
@@ -1017,6 +1027,22 @@ func (m *Manager) PlayingContext() string {
 	return m.lastContext
 }
 
+// restoreContextAfterRefusedPlayLocked puts back the context and song a recall
+// replaced before its /player/play, once the engine has refused that play: the
+// engine never left what it played, so neither may the speaker's memory of it.
+// Only while nothing newer took over: a newer recall (seq) or a track change
+// of the engine (which rewrites lastContext from its own will_play) already
+// says what plays. Caller holds m.mu.
+func (m *Manager) restoreContextAfterRefusedPlayLocked(uri string, seq uint64, prevContext, prevTrack string) {
+	if m.recallSeq != seq || m.lastContext != uri {
+		return
+	}
+	m.lastContext = prevContext
+	if m.curTrackURI == "" {
+		m.curTrackURI = prevTrack
+	}
+}
+
 // ShufflingContext reports whether the live go-librespot session is currently
 // playing its context shuffled, straight from GET /status. The preset-save
 // path stamps this onto a Spotify preset saved from the running playback, so
@@ -1247,6 +1273,16 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 		active := cur
 		if active == "" {
 			active = m.activeAccount()
+		}
+		// The key holds its account's own list and the speaker has no login
+		// of that account: under the logged-in one it would play that
+		// person's list (keyaccountnologin.go). The gates refuse it before
+		// the wake; this is the press that got past them.
+		if name, missing := m.keyAccountWithoutLogin(account, uri, active); missing {
+			m.logger.Info("spotify: the key holds its account's own list and the speaker has no login of that account; not playing it with another account",
+				"uri", uri, "keyAccount", anonymise.MaskAccount(account), "loggedIn", anonymise.MaskAccount(active))
+			m.clearSkipCut()
+			return NewKeyAccountNoLoginError(name)
 		}
 		choice = m.chooseKeyAccount(account, uri, active)
 		m.noteKeyAccountChoice(choice)
@@ -1505,7 +1541,12 @@ func (m *Manager) requestDrainRepause() {
 // no box is attached to the Ogg stream (the box is on another source). Debounced
 // so a burst of events triggers at most one box switch. No-op when a box is
 // already attached (e.g. a normal preset recall already pointed it here).
-func (m *Manager) maybeActivate() {
+func (m *Manager) maybeActivate() { m.maybeActivateFor(false) }
+
+// maybeActivateFor is maybeActivate for an engine event; appPlay says the event
+// is somebody starting playback in the Spotify app (appPlayIntent), which gets
+// the speaker a fresh try past the no-audio guard.
+func (m *Manager) maybeActivateFor(appPlay bool) {
 	m.mu.Lock()
 	cb := m.onActivate
 	if cb == nil || m.sink != nil || time.Since(m.lastActivate) < 5*time.Second ||
@@ -1513,10 +1554,15 @@ func (m *Manager) maybeActivate() {
 		m.mu.Unlock()
 		return
 	}
+	now := time.Now()
+	forgiven := 0
+	if appPlay {
+		forgiven = m.forgiveForAppPlayLocked(now)
+	}
 	// The no-audio guard (idleguard.go): a speaker that accepted the last
 	// switches and never fetched the stream gets no further ones, or every
 	// track the engine finishes fires the next switch (#1065).
-	ok, warn := m.admitActivationLocked(time.Now())
+	ok, warn := m.admitActivationLocked(now)
 	if !ok {
 		// No speaker will be switched over for this play, so the engine must
 		// not play on to nobody (#2204).
@@ -1529,6 +1575,9 @@ func (m *Manager) maybeActivate() {
 	}
 	m.lastActivate = time.Now()
 	m.busy.activateFiredAt = m.lastActivate
+	// A repause a refused attempt left for the drain would pause the engine
+	// again before the speaker this switch points at has attached.
+	m.drainRepause = false
 	// A recall of STR's own that is still in flight records its play itself;
 	// only a switch outside one is the Spotify app taking the speaker over.
 	reason := ActivateTakeover
@@ -1536,6 +1585,10 @@ func (m *Manager) maybeActivate() {
 		reason = ActivateRepoint
 	}
 	m.mu.Unlock()
+	if forgiven > 0 {
+		m.logger.Info("spotify: playback started in the Spotify app, giving the speaker a fresh try despite its earlier attempts without audio",
+			"attempts", forgiven)
+	}
 	m.logger.Info("spotify: app playback detected with box on another source, switching box to Spotify stream")
 	go cb(withActivateReason(context.Background(), reason))
 }

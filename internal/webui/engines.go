@@ -252,6 +252,17 @@ type SpotifyKeyAccountRefusal interface {
 	KeyAccountRefusedSince(t time.Time) (name string, ok bool)
 }
 
+// SpotifyKeyAccountLogin says whether a key must not play because it holds its
+// account's own list (Liked Songs, a collection) and the speaker holds no login
+// of that account: under another account it would play that person's list
+// (spotify keyaccountnologin.go, discussion #1077). Without it such a key plays
+// with the logged-in account, as it did before.
+type SpotifyKeyAccountLogin interface {
+	// KeyAccountWithoutLogin (spotifyKeyAccountWithoutLogin): name is the key
+	// account's display name, "" when unknown. Never asks the engine.
+	KeyAccountWithoutLogin(account, uri string) (name string, missing bool)
+}
+
 // SpotifyMetaRetry is Meta plus whether a missing title is worth asking about
 // again later (spotify_meta_retry.go). Without it a lookup that came back
 // without a name is final, as it always was.
@@ -376,6 +387,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if r, ok := e.(SpotifyMetaRetry); ok {
 			s.spotifyMetaRetry = r.MetaRetry
+		}
+		if l, ok := e.(SpotifyKeyAccountLogin); ok {
+			s.spotifyKeyAccountWithoutLogin = l.KeyAccountWithoutLogin
 		}
 		if r, ok := e.(SpotifyKeyAccountRefusal); ok {
 			s.spotifyKeyAccountRefusedSince = r.KeyAccountRefusedSince

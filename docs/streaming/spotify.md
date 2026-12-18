@@ -225,7 +225,19 @@ Premium, not waking the speaker"), the engine is never asked for an audio key,
 and nothing is recorded. A second wipe, of `refused.json` alone (marker
 `spotify-refused-reset-v2`), runs once on the first start with the run-bound
 lookup above, because records filed under the wrong account before it cannot
-be told apart. After the first wipe such a key had lost its badge for good
+be told apart. The first wipe left one thing behind: the account's copy in the
+per-account store, which credreject.go renames to `<account>.json.rejected`
+together with the refused login. A key of that account then found no copy
+("no stored credential for account, playing with current"), played with
+whoever was logged in, and never met the refusal again, so the account came
+back only by a new tap from its owner's phone (discussion #1077, 2026-12-18:
+a household member's login, stored on two speakers in November, was gone from
+both while its plan stayed). A third step (marker
+`spotify-set-aside-copies-reset-v3`, `setasidecopies.go`) renames those copies
+back once, except the one `rejected-credential.json` holds now and any account
+that has a newer copy; a refusal that is real sets it aside again on the next
+press, with the badge. The "no stored credential" line says `setAside=true`
+when such a copy is there. After the first wipe such a key had lost its badge for good
 and a press only showed the short "needs Premium" outcome (#2318, v1.16.0), so
 `blockedAccounts` lists that account as `refused` + `free` from its plan alone
 (`freeActiveAccountLocked`); the entry leaves by itself once Spotify reports
@@ -718,6 +730,20 @@ capped at 45 s, instead of a fixed 8 s from the press: a 10.8 s play POST
 outlived the fixed window and the recall's own track start read as a
 Spotify-app skip.
 
+### A play the engine refuses leaves the context that plays (`recall.go`)
+
+A cold recall sets `lastContext` to the key's playlist before its
+`/player/play`, so the resume store and `/spotify/info` follow the new list.
+When the engine refuses that play outright (500, for example "failed resolving
+context ... 403" for a private playlist of another account), it goes on with
+what it played before. Until v1.20.0 the speaker kept the refused playlist as
+its context anyway: `/spotify/info` named it over the other playlist's songs,
+a save in that moment could write it onto a key, and the next press of the key
+took the warm fast path and skipped a song of the playlist that played
+(discussion #1077, issue 39). The refused play now puts the context and song
+back (`restoreContextAfterRefusedPlayLocked`), unless a newer recall or an
+engine track change has said what plays since.
+
 ### Shuffle is decided at load, when the engine can
 
 A shuffle preset used to load the playlist paused on its first song, turn
@@ -1158,6 +1184,7 @@ such outcome per slot, only for outcomes it is certain of:
 | `spotify-refused` | the audio key was refused (PlayPlay); the apps reuse the refusal notice's first line |
 | `account-busy-played-other` | the key's account was playing on another device, so the key played with another household account (`busyaccount.go`); `account` and `playsAs` carry both display names |
 | `account-busy-continued-other` | the key's account started playing on another device while the speaker played the key, and the speaker went on with another household account; the note goes to the lowest key holding that context |
+| `key-account-no-login` | the key holds its account's own list (Liked Songs, a collection) and the speaker has no login of that account, so it did not play (`keyaccountnologin.go`); `account` carries its display name |
 
 Nothing is recorded when a newer press or play took over first. The next
 press of the slot clears its outcome. `/api/status` carries the outcomes of
@@ -1660,6 +1687,19 @@ paths in `PlayAccount` and by the plan gate):
 | refused or free/open | does not work | none works | its own account, switch as before, notice explains | `no-working-account` |
 | refused or free/open, key holds Liked Songs | any | any | its own account as before | `key-holds-the-accounts-own-list` |
 | no account on the key, or no usable stored login for it | any | any | as before (the logged-in account) | (none) |
+| no usable stored login for it, key holds Liked Songs or a collection | not the key's | any | nothing: the key does not play, the apps say whose login is missing | `key-account-no-login` |
+
+The last row is `keyaccountnologin.go` (discussion #1077, issue 38): under the
+logged-in account the shared Liked Songs alias plays that person's Liked
+Songs, so a key whose account has no login here used to play someone else's
+list under its own name. The app gate (`webui recallgate.go`, refusal code
+`spotify-key-account-no-login` with the account's display name) and the
+hardware key path refuse it before the speaker is woken, and `PlayAccount`
+refuses a press that got past them (`ErrKeyAccountNoLogin`). The hardware and
+background cases leave the key note `key-account-no-login`. Both apps tell the
+person to pick the speaker's "(STR)" entry once in that account's Spotify app;
+the capture loop stores the login within 15 s. Playlists and albums keep the
+fallback: any account can open them.
 
 What counts:
 
