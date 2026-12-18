@@ -43,7 +43,13 @@ var (
 	_ webui.SpotifyKeyAccountRefusal = (*spotifyEngine)(nil)
 	_ webui.SpotifyKeyAccountBusy    = (*spotifyEngine)(nil)
 	_ webui.SpotifyKeySaveCheck      = (*spotifyEngine)(nil)
+	_ webui.SpotifyKeyAccountLogin   = (*spotifyEngine)(nil)
 )
+
+// webui.SpotifyKeyAccountLogin
+func (e *spotifyEngine) KeyAccountWithoutLogin(account, uri string) (string, bool) {
+	return e.m.KeyAccountWithoutLogin(account, uri)
+}
 
 // webui.SpotifyKeySaveCheck
 func (e *spotifyEngine) KeySaveBlock(account, uri string) string {

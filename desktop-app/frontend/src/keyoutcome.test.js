@@ -19,7 +19,8 @@ import en from './i18n/bundles/en.json';
 
 const BUNDLES = import.meta.glob('./i18n/bundles/*.json', { eager: true, import: 'default' });
 const KEYS = ['keyNote.noLogin', 'keyNote.notReachable', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused', 'keyNote.dismiss',
-  'keyNote.accountBusyNamed', 'keyNote.accountBusy', 'keyNote.accountBusyContinuedNamed', 'keyNote.accountBusyContinued'];
+  'keyNote.accountBusyNamed', 'keyNote.accountBusy', 'keyNote.accountBusyContinuedNamed', 'keyNote.accountBusyContinued',
+  'keyNote.keyAccountNoLoginNamed', 'keyNote.keyAccountNoLogin'];
 
 const note = (slot, code, extra = '') => `<strKeyNote slot="${slot}" code="${code}" id="17650${slot}" ageSec="14"${extra}/>`;
 const status = (...notes) => `<nowPlaying deviceID="device-id-here" source="UPNP"><playStatus>STOP_STATE</playStatus>${notes.join('')}</nowPlaying>`;
@@ -77,6 +78,22 @@ describe('the busy-account notes', () => {
   it('is no failed press', () => {
     const xml = status(note(7, 'account-busy-played-other', ' account="Alex" playsAs="Sam"'));
     expect(keyNoteForPress(xml, 7, Date.now() - 1000, Date.now())).toBeNull();
+  });
+});
+
+describe('a Liked Songs key whose account has no login here', () => {
+  it('names the account and says how to bring its login back, or says it unnamed', () => {
+    const [n] = keyNotesFromStatus(status(note(11, 'key-account-no-login', ' account="Grace"')));
+    expect(keyNoteText(n, t).text).toBe("This key holds Grace's own Spotify list, and Grace's login is not on this speaker, so it did not play. "
+      + "Grace can pick this speaker's entry ending in (STR) once in the Spotify app.");
+    const [anon] = keyNotesFromStatus(status(note(11, 'key-account-no-login')));
+    expect(keyNoteText(anon, t).text).toBe(en['keyNote.keyAccountNoLogin']);
+  });
+
+  it('is a failed press', () => {
+    const xml = status(note(11, 'key-account-no-login', ' account="Grace"'));
+    const at = Date.now();
+    expect(keyNoteForPress(xml, 11, at - 20000, at)).toMatchObject({ slot: 11, code: 'key-account-no-login' });
   });
 });
 
