@@ -324,3 +324,145 @@ func TestGuardTripTellsTheSpeakerRefusingHook(t *testing.T) {
 		t.Fatalf("a grouped speaker's silence was reported as a refusal (%d)", got)
 	}
 }
+
+// firedSettles waits for the auto-switch goroutines to land and returns the
+// count.
+func firedSettles(fired *atomic.Int32) int32 {
+	time.Sleep(50 * time.Millisecond)
+	return fired.Load()
+}
+
+// ageForgive moves the last Spotify-app wipe back by d as well.
+func ageForgive(m *Manager, d time.Duration) {
+	age(m, d)
+	m.mu.Lock()
+	if !m.appPlayForgivenAt.IsZero() {
+		m.appPlayForgivenAt = m.appPlayForgivenAt.Add(-d)
+	}
+	m.mu.Unlock()
+}
+
+// enginePaused is the engine's "paused" event (here: the drain pausing it for
+// want of a speaker after the guard refused the switch).
+func enginePaused(m *Manager) { m.noteEngineEnded() }
+
+var (
+	trackEndPlaying = []byte(`{"context_uri":"spotify:show:x","uri":"spotify:episode:y","resume":false}`)
+	appResumePlay   = []byte(`{"context_uri":"spotify:show:x","uri":"spotify:episode:y","resume":true}`)
+)
+
+// tripLikeIssue2614 replays the start of the #2614 timeline: the app starts a
+// podcast that never decodes (switch 1), the listener picks another show and
+// STR re-points the speaker, which the firmware bounces to standby (switch 2),
+// and the engine's next "playing" is refused. The drain then pauses the engine.
+func tripLikeIssue2614(t *testing.T) (*Manager, *atomic.Int32) {
+	t.Helper()
+	m, fired := guardManager(t)
+	m.handleEnginePlaying(trackEndPlaying) // 10:49:13 switch 1
+	age(m, 8*time.Second)
+	m.repointBox("spotify:show:a", "spotify:show:b") // 10:49:21 switch 2
+	age(m, 6*time.Second)
+	m.handleEnginePlaying(trackEndPlaying) // 10:49:28 refused, guard closed
+	if got := firedSettles(fired); got != 2 {
+		t.Fatalf("setup: %d switches, want 2 before the guard closed", got)
+	}
+	enginePaused(m)
+	return m, fired
+}
+
+// #2614: after the guard closed, pressing play in the Spotify app did nothing,
+// and every press re-stamped the guard so it never reopened while the listener
+// kept trying. A play started in the app must reach the speaker.
+func TestPlayPressedInTheSpotifyAppGetsPastTheClosedGuard(t *testing.T) {
+	m, fired := tripLikeIssue2614(t)
+	age(m, 33*time.Second)
+	m.handleEnginePlaying(appResumePlay) // 10:50:01
+	if got := firedSettles(fired); got != 3 {
+		t.Fatalf("the play pressed in the Spotify app did not switch the speaker over (%d switches, want 3)", got)
+	}
+	m.mu.Lock()
+	repause := m.drainRepause
+	m.mu.Unlock()
+	if repause {
+		t.Fatal("the switch left a repause behind that pauses the engine before the speaker attaches")
+	}
+}
+
+// The listener's presses from the #2614 log (10:50:01, :05, :14, :25, :35),
+// each followed by the engine being paused again because the speaker stayed
+// silent. Not every press may wipe the count, but the guard must not swallow
+// them all.
+func TestRepeatedPlayPressesInTheSpotifyAppKeepReachingTheSpeaker(t *testing.T) {
+	m, fired := tripLikeIssue2614(t)
+	age(m, 33*time.Second)
+	presses := []time.Duration{0, 4 * time.Second, 9 * time.Second, 11 * time.Second, 10 * time.Second}
+	for _, gap := range presses {
+		ageForgive(m, gap)
+		m.handleEnginePlaying(appResumePlay)
+		enginePaused(m)
+	}
+	// :01 wipes the count and switches, :05 falls inside the 5 s switch
+	// debounce, :14 is the second attempt, :25 is refused, :35 is more than
+	// appPlayRetryGap after :01 and gets a fresh try.
+	if got := firedSettles(fired) - 2; got != 3 {
+		t.Fatalf("five presses in the Spotify app switched the speaker %d times, want 3", got)
+	}
+}
+
+// The storm the guard exists for (#1065) stays closed: an engine that keeps
+// playing track after track is not somebody pressing play, however long apart
+// the tracks are.
+func TestTrackEndPlayingNeverReopensTheGuard(t *testing.T) {
+	m, fired := tripLikeIssue2614(t)
+	// The #1065 engine was never paused: it played on to nobody.
+	m.mu.Lock()
+	m.engineActive = true
+	m.mu.Unlock()
+	for i := 0; i < 5; i++ {
+		ageForgive(m, 40*time.Second)
+		m.handleEnginePlaying(trackEndPlaying)
+	}
+	if got := firedSettles(fired); got != 2 {
+		t.Fatalf("track ends reopened the guard: %d switches, want 2", got)
+	}
+}
+
+// STR's own play, resume and skip commands echo as "playing" (resume true for
+// a resume) and must not pass for a press in the Spotify app.
+func TestOwnResumeEchoIsNotASpotifyAppPlay(t *testing.T) {
+	m, fired := tripLikeIssue2614(t)
+	age(m, 33*time.Second)
+	m.noteOwnStartCmd("/player/resume")
+	m.handleEnginePlaying(appResumePlay)
+	if got := firedSettles(fired); got != 2 {
+		t.Fatalf("STR's own resume reopened the guard: %d switches, want 2", got)
+	}
+	m.noteOwnStartCmd("/player/pause") // not a start command: no stamp moves
+	m.mu.Lock()
+	m.lastOwnStartCmd = m.lastOwnStartCmd.Add(-ownEngineCmdIntentWindow)
+	m.mu.Unlock()
+	enginePaused(m)
+	if !m.appPlayIntent("playing", appResumePlay) {
+		t.Fatal("a resume after STR's own command window ran out was not read as the app")
+	}
+}
+
+func TestAppPlayIntentClassification(t *testing.T) {
+	m := newStallTestManager()
+	if !m.appPlayIntent("active", nil) {
+		t.Error("the Spotify app selecting the speaker is a play from the app")
+	}
+	if !m.appPlayIntent("playing", trackEndPlaying) {
+		t.Error("playing from a stopped engine is a play from the app")
+	}
+	m.engineActive = true
+	if m.appPlayIntent("playing", trackEndPlaying) {
+		t.Error("the next track of a playing engine counted as a play from the app")
+	}
+	if !m.appPlayIntent("playing", appResumePlay) {
+		t.Error("an engine resume counted as a track end")
+	}
+	if m.appPlayIntent("playing", []byte(`not json`)) {
+		t.Error("an unreadable event from a playing engine counted as a play from the app")
+	}
+}
