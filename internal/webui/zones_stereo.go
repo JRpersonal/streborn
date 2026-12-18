@@ -313,6 +313,11 @@ func (s *Server) handleSpotifyCredential(w http.ResponseWriter, r *http.Request)
 		accounts, restarted, err := s.spotifyForgetLogins()
 		s.logger.Info("spotify: removing every Spotify login was asked for", "from", r.RemoteAddr, "ua", r.UserAgent(),
 			"accounts", accounts, "engineRestarted", restarted, "ok", err == nil)
+		if restarted {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+			s.endSpotifyAfterLoginsRemoved(ctx)
+			cancel()
+		}
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "some Spotify logins could not be removed", "detail": err.Error(), "accounts": accounts})
 			return

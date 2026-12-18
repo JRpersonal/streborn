@@ -75,3 +75,65 @@ func TestDeleteSpotifyCredentialWithoutTheEngineFeature(t *testing.T) {
 		t.Fatalf("status %d, want 405", rec.Code)
 	}
 }
+
+// forgetWhilePlaying is a speaker whose now_playing shows location, with the
+// stream it plays on record, for the removal-while-playing cases.
+func forgetWhilePlaying(t *testing.T, location string) (*Server, *soapRecorder) {
+	t.Helper()
+	s, rec := newPlayTestServer(t)
+	s.spotifyForgetLogins = func() (int, bool, error) { return 1, true, nil }
+	s.boxNowReadFn = scriptNowPlayingDoc(`<nowPlaying source="UPNP"><ContentItem source="UPNP" location="` +
+		location + `"/><playStatus>PLAY_STATE</playStatus></nowPlaying>`)
+	s.setLastPlay(location, "Spotify", "", "audio/ogg")
+	return s, rec
+}
+
+// #1077 Issue 40: the only login was removed while the Spotify app's session
+// played. The stream is over for good, so the speaker stops at once, as a stop
+// of the owner's, and the drop that follows brings nothing back.
+func TestRemovingTheLoginsStopsTheSpotifyStream(t *testing.T) {
+	s, rec := forgetWhilePlaying(t, "http://127.0.0.1:8888/spotify/stream.ogg")
+	if code := deleteCredential(s, "127.0.0.1:5000").Code; code != http.StatusOK {
+		t.Fatalf("status %d", code)
+	}
+	if !rec.has("Stop") {
+		t.Fatalf("the speaker was not stopped: %v", rec.list())
+	}
+	if !s.userStoppedRecently() {
+		t.Fatal("the stop is not noted as deliberate, the drop recovery would bring something back")
+	}
+	if s.play.tryClaimRePush() {
+		t.Fatal("a later drop of the ended Spotify stream would still be recovered")
+	}
+}
+
+// A key's Spotify stream ends the same way: its account is gone with the rest.
+func TestRemovingTheLoginsStopsASpotifyKey(t *testing.T) {
+	s, rec := forgetWhilePlaying(t, "http://127.0.0.1:8888/spotify/stream-3.ogg")
+	deleteCredential(s, "127.0.0.1:5000")
+	if !rec.has("Stop") {
+		t.Fatalf("the speaker was not stopped: %v", rec.list())
+	}
+}
+
+// Anything that is not STR's Spotify stream plays on.
+func TestRemovingTheLoginsLeavesOtherSourcesAlone(t *testing.T) {
+	s, rec := forgetWhilePlaying(t, "http://127.0.0.1:8888/stream/2")
+	deleteCredential(s, "127.0.0.1:5000")
+	if rec.count() != 0 {
+		t.Fatalf("a radio station was touched: %v", rec.list())
+	}
+	if s.userStoppedRecently() {
+		t.Fatal("a radio station was noted as stopped")
+	}
+}
+
+// An engine that was not restarted changed nothing the speaker plays.
+func TestRemovingNoLoginLeavesTheSpeakerAlone(t *testing.T) {
+	s, rec := forgetWhilePlaying(t, "http://127.0.0.1:8888/spotify/stream.ogg")
+	s.spotifyForgetLogins = func() (int, bool, error) { return 0, false, nil }
+	deleteCredential(s, "127.0.0.1:5000")
+	if rec.count() != 0 {
+		t.Fatalf("the speaker was touched: %v", rec.list())
+	}
+}
