@@ -2201,8 +2201,11 @@ html.a11y-contrast .btn-warning:disabled {
   font-size: 11px; font-weight: 700; line-height: 16px;
   background: var(--brand-bg-soft); color: var(--brand-text); border: 1px solid var(--brand-border);
 }
-/* "Key 1" never breaks between word and number; at large text the badge may
-   sit on its own line above it instead. */
+/* On a key pressed twice the badge is the hint after the key's own number
+   ("Key 7" then "2× 1", discussion #1077): which press on the remote it is. */
+.row2-hint { margin-inline-end: 0; margin-inline-start: 5px; white-space: nowrap; font-weight: 600; }
+/* "Key 7" never breaks between word and number; at large text the hint may
+   sit on its own line below it instead. */
 .row2-key { white-space: nowrap; }
 .status-bar .now-key { color: var(--c-text-2); font-weight: 600; }
 .preset {

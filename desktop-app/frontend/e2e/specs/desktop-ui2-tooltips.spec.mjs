@@ -163,7 +163,7 @@ test.describe('UI 2.0 player and keys', () => {
     }, LR.host);
     await runFor(page, 16_000);
     const key = page.locator('#ui2Player .now-key');
-    await expect(key).toHaveText(en('preset.row2.key', { n: 1 }));
+    await expect(key).toHaveText(en('preset.row2.key', { num: 7, n: 1 }));
     await expect(key).toHaveAttribute('title', en('preset.row2.nowKeyTitle', { n: 1 }));
   });
 });

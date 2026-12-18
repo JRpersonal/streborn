@@ -68,7 +68,7 @@ test.describe('UI 2.0', () => {
       await expect(line(page, 3)).toHaveText(en('ui2.keyReview.replace', { key: en('preset.key', { n: 3 }), name: PRESETS[2].name, old: 'Old Station' }));
       await expect(line(page, 3)).toHaveClass(/is-replace/);
       await expect(line(page, 4)).toHaveText(en('ui2.keyReview.onOtherKey', { key: en('preset.key', { n: 4 }), name: PRESETS[3].name, n: 5 }));
-      await expect(line(page, 7)).toHaveText(en('ui2.keyReview.notKept', { key: en('preset.row2.key', { n: 1 }), name: 'Radio Swiss Jazz' }));
+      await expect(line(page, 7)).toHaveText(en('ui2.keyReview.notKept', { key: en('preset.row2.key', { num: 7, n: 1 }), name: 'Radio Swiss Jazz' }));
 
       // Only read so far: the preview with the copy's own arguments, no copy.
       await mock.expectCalled('PreviewPresetKeyCopy', { times: 1 });
@@ -98,7 +98,7 @@ test.describe('UI 2.0', () => {
         en('presets.keyCopyCopied', { target: BR.friendlyName, keys: `${en('preset.key', { n: 1 })}, ${en('preset.key', { n: 3 })}` }),
         en('presets.keyCopySame', { target: BR.friendlyName, keys: en('preset.key', { n: 2 }) }),
         en('presets.keyCopyOnOtherKey', { target: BR.friendlyName, key: en('preset.key', { n: 4 }), name: PRESETS[3].name, n: 5 }),
-        en('presets.keyCopyNotKept', { target: BR.friendlyName, keys: en('preset.row2.key', { n: 1 }) }),
+        en('presets.keyCopyNotKept', { target: BR.friendlyName, keys: en('preset.row2.key', { num: 7, n: 1 }) }),
       ].join(' '));
       await expect(status).toHaveClass(/is-warn/);
       const bedroom = (await mock.state()).presets[BR.host];

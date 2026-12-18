@@ -19,12 +19,12 @@ import {
   clampRow,
   keyLabel,
   keyNum,
+  keyNumHTML as rowKeyNumHTML,
   markRow2Seen,
   row2Seen,
   rowCount,
   rowCountTitle,
   showNewMarker,
-  slotKey,
   slotRow,
 } from '../../presetrows.js';
 import {
@@ -617,14 +617,10 @@ function boxKeyNameHTML(bp, srcLabel) {
     + presetDetailsSrHTML(details);
 }
 
-// keyNumHTML is the number line of a tile. A row-2 key wears the "2×" badge in
-// front of its number ("2× Key 1"); assistive technology reads the full label
-// ("Key 1 · 2×") instead of the two visual pieces.
+// keyNumHTML is the number line of a tile: "Key 7" with the "2× 1" badge
+// after it on the second row (presetrows.keyNumHTML).
 function keyNumHTML(slot) {
-  if (slotRow(slot) !== 2) return escapeHtml(keyLabel(slot, t));
-  return `<span class="row2-badge" aria-hidden="true">${escapeHtml(t('preset.row2.badge'))}</span>`
-    + `<span class="row2-key" aria-hidden="true">${escapeHtml(t('preset.key', { n: slotKey(slot) }))}</span>`
-    + `<span class="visually-hidden">${escapeHtml(keyLabel(slot, t))}</span>`;
+  return rowKeyNumHTML(slot, t, escapeHtml);
 }
 
 // renderPresetRowChrome draws the 1× | 2× tabs above the grid and the

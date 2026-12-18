@@ -298,7 +298,7 @@ describe('the classic layout is untouched', () => {
     const tabs = srcOf('rowTabsHTML');
     expect(tabs).toContain("'preset.row2.tabTwice'");
     expect(tabs).toContain('role="tablist"');
-    expect(srcOf('sp2KeyNumHTML')).toContain("t('preset.row2.badge')");
+    expect(srcOf('sp2KeyNumHTML')).toContain('keyHint(slot, t)');
     expect(srcOf('saveToChosenKey')).toContain("t('ui2.spotify.saved', { n: keyNum(slot, t)");
     // The save itself takes any slot the speaker keeps: no 1..6 limit on the way.
     expect(srcOf('saveSpotifyToSlot')).not.toMatch(/slot\s*>\s*6|slot\s*<=\s*6/);

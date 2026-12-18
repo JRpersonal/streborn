@@ -326,6 +326,8 @@ button.btn:active { background:var(--press); }
 .preset:active { background:var(--press); }
 .preset:focus-visible { outline-offset:-2px; }
 .preset .num { font-size:11px; color:var(--muted); }
+/* The press on the remote beside a second-row key's number (#1077). */
+.khint { display:inline-block; margin-inline-start:5px; padding:0 4px; border:1px solid var(--line); border-radius:4px; font-size:10px; line-height:14px; font-weight:600; white-space:nowrap; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
 /* Three lines on a key: next to the logo a key's text column is about ten
    letters wide on a phone, so one long word alone takes two lines and a name
@@ -3534,8 +3536,10 @@ async function loadPresets() {
    =========================================================================
    A hardware key pressed twice quickly plays slot 6+n, so the store holds up
    to twelve keys: slots 1-6 are the keys pressed once, 7-12 the same keys
-   pressed twice. The page never shows 7..12: a second-row key is "2× 3" on
-   its tile, "Key 3 twice" to a screen reader and "key 3 · 2×" in a sentence.
+   pressed twice. Keys are numbered 1 to 12 wherever the page names one
+   (discussion #1077): a second-row key is "#9" on its tile with the press on
+   the remote as a small hint beside it ("2× 3"), "#9, Key 3 twice" to a
+   screen reader and "key 9 (2× 3)" in a sentence.
    Only an agent that says presetRows "2" on /api/agent/version gets any of
    this; on every other agent the page is exactly what it was. */
 var presetRowsOK = false;
@@ -3549,18 +3553,30 @@ var ROW2_SEEN_KEY = 'str.remote.row2Seen';
 
 function slotRow(n) { return Number(n) > 6 ? 2 : 1; }
 function rowSlots(row) { var o = (row === 2) ? 6 : 0; return [1, 2, 3, 4, 5, 6].map(function (i) { return i + o; }); }
-// keyName is the key in a sentence ("key {n}"): "3" or "3 · 2×".
-function keyName(n) { n = Number(n); return n > 6 ? (n - 6) + ' · 2×' : String(n); }
-// keyNum is the small number on a tile: "#3" or "2× 3".
-function keyNum(n) { n = Number(n); return n > 6 ? '2× ' + (n - 6) : '#' + n; }
-// keySR is what a screen reader hears for the number: "#3" or "Key 3 twice".
-function keySR(n) { n = Number(n); return n > 6 ? fmt(T.keyTwice, { n: n - 6 }) : '#' + n; }
-// keyNumHTML is the tile number as markup: on row 2 the "2× 3" is shown and
-// "Key 3 twice" is what a screen reader reads in its place.
+// keyHint is the press on the remote a second-row key stands for: "2× 3" for
+// key 9, '' on the first row, whose number is the key on the remote.
+function keyHint(n) { n = Number(n); return n > 6 ? '2× ' + (n - 6) : ''; }
+// keyName is the key in a sentence ("key {n}"): "3" or "9 (2× 3)".
+function keyName(n) { n = Number(n); return n > 6 ? n + ' (' + keyHint(n) + ')' : String(n); }
+// keyNum is the small number on a tile: "#3" or "#9".
+function keyNum(n) { return '#' + Number(n); }
+// keyTag is that number with its hint as plain text: "#3" or "#9 (2× 3)".
+function keyTag(n) { n = Number(n); return n > 6 ? keyNum(n) + ' (' + keyHint(n) + ')' : keyNum(n); }
+// keySR is what a screen reader hears for the number: "#3" or "#9, Key 3 twice".
+function keySR(n) { n = Number(n); return n > 6 ? keyNum(n) + ', ' + fmt(T.keyTwice, { n: n - 6 }) : keyNum(n); }
+// keyHintHTML is the hint as markup after a number already shown: the small
+// "2× 3" on screen, ", Key 3 twice" for a screen reader. '' on the first row.
+function keyHintHTML(n) {
+  n = Number(n);
+  if (n <= 6) return '';
+  return '<span class="khint" aria-hidden="true">' + escapeHtml(keyHint(n)) + '</span><span class="vh">' + escapeHtml(', ' + fmt(T.keyTwice, { n: n - 6 })) + '</span>';
+}
+// keyNumHTML is the tile number as markup: "#3", or "#9" with the "2× 3"
+// hint beside it, read as one "#9, Key 3 twice" by a screen reader.
 function keyNumHTML(n) {
   n = Number(n);
-  if (n <= 6) return escapeHtml('#' + n);
-  return '<span aria-hidden="true">' + escapeHtml(keyNum(n)) + '</span><span class="vh">' + escapeHtml(keySR(n) + ',') + '</span>';
+  if (n <= 6) return escapeHtml(keyNum(n));
+  return '<span aria-hidden="true">' + escapeHtml(keyNum(n)) + '</span><span class="khint" aria-hidden="true">' + escapeHtml(keyHint(n)) + '</span><span class="vh">' + escapeHtml(keySR(n) + ',') + '</span>';
 }
 function row2Filled(list) { return (list || []).some(function (p) { return p && p.slot > 6 && p.slot <= 12; }); }
 function row2Seen() { try { return localStorage.getItem(ROW2_SEEN_KEY) === '1'; } catch (e) { return true; } }
@@ -4226,7 +4242,7 @@ function startRename(tile, slot, current) {
 
   var lab = document.createElement('div');
   lab.className = 'num';
-  lab.textContent = keyNum(slot) + ' ' + T.ren;
+  lab.textContent = keyTag(slot) + ' ' + T.ren;
   box.appendChild(lab);
   // A marked Spotify key says here why it stays silent (#2318).
   var kb = spKeyBlock((lastPresetList || []).find(function (x) { return x && x.slot === slot; }), spBlockInfo);
@@ -5282,7 +5298,7 @@ function keyNoteSupport(n) {
   return !(spRefusal && spRefusal.free);
 }
 function keyNoteLabel(slot) {
-  return slot > 6 ? fmt(T.keyTwice, { n: slot - 6 }) : fmt(T.knKey, { n: slot });
+  return slot > 6 ? fmt(T.knKey, { n: slot }) + ' (' + keyHint(slot) + ')' : fmt(T.knKey, { n: slot });
 }
 function paintKeyNotes(t) {
   var card = document.getElementById('keyNoteCard');
@@ -8805,7 +8821,7 @@ function alarmEditorHtml(a) {
     var empty = alarmKeyEmpty(i);
     slots += '<button class="btn' + (Number(a.slot) === i ? ' armed' : '') + '" type="button" data-alarm-slot="' + i + '"' +
       (empty ? ' style="opacity:.55"' : '') + '>' +
-      (i > 6 ? keyNumHTML(i) : escapeHtml(String(i))) +
+      escapeHtml(String(i)) + keyHintHTML(i) +
       (empty ? '<span style="font-size:.75em;margin-left:.35em">' + escapeHtml(T.empty) + '</span>' : '') + '</button>';
   });
   var offs = '<option value="0">' + escapeHtml(T.alarmOffNever) + '</option>';

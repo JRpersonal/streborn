@@ -289,7 +289,7 @@ test.describe('UI 2.0 key tiles', () => {
       // Bedroom keeps one row: keys 1 to 6 go, the two keys pressed twice cannot.
       await expect(status).toHaveText(
         en('presets.keyCopyCopied', { target: BR.friendlyName, keys: [1, 2, 3, 4, 5, 6].map((n) => en('preset.key', { n })).join(', ') }) + ' '
-        + en('presets.keyCopyNotKept', { target: BR.friendlyName, keys: [1, 3].map((n) => en('preset.row2.key', { n })).join(', ') }),
+        + en('presets.keyCopyNotKept', { target: BR.friendlyName, keys: [1, 3].map((n) => en('preset.row2.key', { num: n + 6, n })).join(', ') }),
       );
       await expect(status).toHaveClass(/is-warn/);
       await expect(page.locator('#toast')).not.toHaveClass(/show/);

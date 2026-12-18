@@ -30,7 +30,7 @@ describe('reviewStepLine', () => {
 
   it('names a key pressed twice the way the keys do', () => {
     const line = reviewStepLine({ slot: 8, name: 'Row Two', action: 'notKept' }, t);
-    expect(line.text).toBe(fill('ui2.keyReview.notKept', { key: fill('preset.row2.key', { n: 2 }), name: 'Row Two' }));
+    expect(line.text).toBe(fill('ui2.keyReview.notKept', { key: fill('preset.row2.key', { num: 8, n: 2 }), name: 'Row Two' }));
     expect(line.kind).toBe('skip');
   });
 

@@ -1,5 +1,6 @@
 // The second row of six keys (#1110): a hardware key pressed twice quickly
-// plays slot 6+n. The app shows "Key 1 · 2×", never "7", and only on a speaker
+// plays slot 6+n. The app numbers the keys 1 to 12 ("Key 7", with the press
+// on the remote beside it: "2× 1", discussion #1077), and only on a speaker
 // whose agent reports presetRows "2"; every other speaker keeps the one row it
 // always had.
 import { describe, it, expect } from 'vitest';
@@ -11,8 +12,10 @@ import {
   boxPresetRows,
   clampRow,
   copyRowsNote,
+  keyHint,
   keyLabel,
   keyNum,
+  keyNumHTML,
   markRow2Seen,
   nowKeyTag,
   presetsWithin,
@@ -57,36 +60,47 @@ describe('row mapping', () => {
 
 describe('labels', () => {
   const t = translator('en');
-  it('never shows 7 to 12', () => {
+  it('numbers the keys 1 to 12, with the press on the remote beside 7 to 12', () => {
     expect(keyLabel(1, t)).toBe('Key 1');
-    expect(keyLabel(7, t)).toBe('Key 1 · 2×');
-    expect(keyLabel(12, t)).toBe('Key 6 · 2×');
-    for (let s = 7; s <= 12; s++) {
-      expect(keyLabel(s, t)).not.toMatch(/\b(7|8|9|10|11|12)\b/);
-    }
+    expect(keyLabel(7, t)).toBe('Key 7 (2× 1)');
+    expect(keyLabel(12, t)).toBe('Key 12 (2× 6)');
+    expect(keyHint(3, t)).toBe('');
+    expect(keyHint(7, t)).toBe('2× 1');
+    expect(keyHint(12, t)).toBe('2× 6');
   });
 
   it('fits a row-2 key into every "key {{n}}" sentence', () => {
     expect(keyNum(3, t)).toBe(3);
-    expect(keyNum(8, t)).toBe('2 · 2×');
-    expect(t('preset.savedToKey', { n: keyNum(8, t), name: 'WDR 5' })).toBe('Saved to key 2 · 2×: WDR 5');
+    expect(keyNum(8, t)).toBe('8 (2× 2)');
+    expect(t('preset.savedToKey', { n: keyNum(8, t), name: 'WDR 5' })).toBe('Saved to key 8 (2× 2): WDR 5');
+  });
+
+  it('draws a tile number as the key with its hint after it, one label for a screen reader', () => {
+    const esc = (s) => String(s);
+    expect(keyNumHTML(2, t, esc)).toBe('Key 2');
+    const html = keyNumHTML(9, t, esc);
+    expect(html).toContain('<span class="row2-key" aria-hidden="true">Key 9</span>');
+    expect(html).toContain('<span class="row2-badge row2-hint" aria-hidden="true">2× 3</span>');
+    expect(html).toContain('<span class="visually-hidden">Key 9 (2× 3)</span>');
+    expect(html.indexOf('Key 9</span>')).toBeLessThan(html.indexOf('2× 3</span>'));
   });
 
   it('names the playing key on the now-playing line, either row, only for an STR key', () => {
     expect(nowKeyTag(2, t)).toBe('Key 2');
-    expect(nowKeyTag(7, t)).toBe('Key 1 · 2×');
+    expect(nowKeyTag(7, t)).toBe('Key 7 (2× 1)');
     expect(nowKeyTag(null, t)).toBe('');
     expect(nowKeyTag(13, t)).toBe('');
     expect(nowKeyTag(2, translator('de'))).toBe('Taste 2');
   });
 
-  it('reads "Taste 1 · 2×" in German', () => {
-    expect(keyLabel(7, translator('de'))).toBe('Taste 1 · 2×');
+  it('reads "Taste 7 (2× 1)" in German', () => {
+    expect(keyLabel(7, translator('de'))).toBe('Taste 7 (2× 1)');
+    expect(keyLabel(11, translator('zh-Hans'))).toBe('预设键 11（2× 5）');
     // The two banks read "1×" and "2×" in every language, as on the phone
     // remote (#1587); the words are in the tabs' accessible names.
     expect(translator('de')('preset.row2.tabTwice')).toBe('2×');
     expect(translator('de')('preset.row2.tabOnce')).toBe('1×');
-    expect(translator('de')('preset.row2.tabTwiceName', { speaker: 'Küche' })).toBe('Tasten 1 bis 6 auf Küche, zweimal gedrückt');
+    expect(translator('de')('preset.row2.tabTwiceName', { speaker: 'Küche' })).toBe('Tasten 7 bis 12 auf Küche: Tasten 1 bis 6, zweimal gedrückt');
   });
 
   it('is translated in every bundle, with the same placeholders and no dashes', () => {
@@ -102,7 +116,7 @@ describe('labels', () => {
         expect(b[k], `${l} ${k}`).toBeTruthy();
         expect(ph(b[k]), `${l} ${k}`).toBe(ph(en[k]));
         expect(b[k], `${l} ${k}`).not.toMatch(/[–—]| - /);
-        if (l !== 'en' && !['preset.row2.num', 'preset.row2.badge', 'preset.row2.tabOnce', 'preset.row2.tabTwice'].includes(k)) {
+        if (l !== 'en' && !['preset.row2.num', 'preset.row2.hint', 'preset.row2.tabOnce', 'preset.row2.tabTwice'].includes(k)) {
           expect(b[k], `${l} ${k} is still English`).not.toBe(en[k]);
         }
       }
@@ -177,7 +191,7 @@ describe('copying to other speakers', () => {
 describe('the move offer across rows', () => {
   const t = translator('en');
   it('names a row-2 key the way the grid does', () => {
-    expect(presetConflictNote({ slot: 9, name: 'WDR 5' }, t)).toBe('"WDR 5" is already on key 3 · 2×. Start the one you want on the speaker first, then save it.');
+    expect(presetConflictNote({ slot: 9, name: 'WDR 5' }, t)).toBe('"WDR 5" is already on key 9 (2× 3). Start the one you want on the speaker first, then save it.');
   });
 
   it('moves a station from row 1 to row 2', async () => {
@@ -194,8 +208,8 @@ describe('the move offer across rows', () => {
     });
     expect(moved).toBe(true);
     expect(calls.moves).toEqual([[2, 8]]);
-    expect(calls.confirms[0]).toBe('Move it to key 2 · 2×');
-    expect(calls.toasts[0]).toBe('Now on key 2 · 2×. Key 2 is free again.');
+    expect(calls.confirms[0]).toBe('Move it to key 8 (2× 2)');
+    expect(calls.toasts[0]).toBe('Now on key 8 (2× 2). Key 2 is free again.');
   });
 });
 

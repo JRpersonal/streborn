@@ -186,7 +186,7 @@ test.describe('conflict', () => {
     await bootDone(page);
     await openXfer(page);
     await confirmAndCatch(page);
-    await expect(page.locator('#xferMsg')).toHaveText('Jazz24 is already on key 3 · 2× of Kitchen. Delete that key there, then transfer again.');
+    await expect(page.locator('#xferMsg')).toHaveText('Jazz24 is already on key 9 (2× 3) of Kitchen. Delete that key there, then transfer again.');
     await expect(page.locator('#xferMsg')).toHaveClass(/error/);
   });
 });
