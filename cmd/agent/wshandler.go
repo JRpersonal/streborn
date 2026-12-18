@@ -190,6 +190,13 @@ type presetWsHandler struct {
 	// it is acted on (powergate.go). Wired to boxws.Client.Connected. nil
 	// means "assume down": the ring delivers at once.
 	busLive func() bool
+	// busAwakeFor reports whether the bus has had the speaker on (a real
+	// source, no standby flap) for at least the given time, and the source
+	// it last named. A wake the syslog ring logs without a standby before
+	// it is ignored while this holds (powergate.go). Wired to
+	// boxws.Client.AwakeFor. nil means "do not know": the ring's wake is
+	// delivered as before.
+	busAwakeFor func(d time.Duration) (string, bool)
 	// wakeChecks carries the check of a switch out of standby from the
 	// source hook to the standby-exit hook of the same frame (phantomwake.go).
 	// Zero value ready.

@@ -1825,6 +1825,9 @@ func (a *agent) buildBoxLink() error {
 	// arrives with the key stamp the standby classifier reads); the ring's
 	// copy waits for it and only goes through when the bus stays silent.
 	wsHandler.busLive = wsClient.Connected
+	// A wake the ring logs while the bus has had the speaker on all along
+	// is not a power-on (a CineMate's display waking for STR's radio).
+	wsHandler.busAwakeFor = wsClient.AwakeFor
 	// The same ring carries the firmware's own forensics (why a stream did
 	// not start, standby/wake, Wi-Fi, marge complaints, overload). The reader
 	// keeps a bounded classified copy and a redacted tail in RAM for the

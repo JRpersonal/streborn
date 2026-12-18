@@ -444,6 +444,26 @@ func (c *Client) Connected() bool {
 	return c.connected
 }
 
+// AwakeFor reports whether the bus has the speaker on, and has had it on for
+// at least d: the socket is up, the last source it named is a real one (not
+// STANDBY), and no switch into or out of standby was seen in the last d. The
+// source is returned for the log. A wake the syslog ring reports while this
+// holds is not a power-on (cmd/agent powergate.go): the CineMate's adapter
+// logs its display controller leaving StandbyNoClock when STR's radio takes
+// over from the television, although the speaker was on all along (#2591).
+func (c *Client) AwakeFor(d time.Duration) (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	src := c.lastSource
+	if !c.connected || src == "" || src == "STANDBY" {
+		return src, false
+	}
+	if !c.lastStandbyFlapAt.IsZero() && time.Since(c.lastStandbyFlapAt) < d {
+		return src, false
+	}
+	return src, true
+}
+
 // setConnected records the socket coming up or going down.
 func (c *Client) setConnected(up bool) {
 	c.mu.Lock()

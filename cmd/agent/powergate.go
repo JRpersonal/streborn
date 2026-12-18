@@ -241,6 +241,21 @@ func (h *presetWsHandler) OnBoxPowerEvent(ev boxlog.PowerEvent) {
 		if h.powerGate.cancelHeldStandby(false) {
 			h.logger.Debug("box power signal: held standby superseded by a wake, dropped", "source", "syslog")
 		}
+		// Not a power-on when both origins say the speaker was on: the
+		// ring logged no standby since its last wake, and the bus has named
+		// a real source, with no standby flap, for longer than a bus edge
+		// and its ring line are apart. A CineMate's adapter logs exactly
+		// such a wake when STR's radio takes over from the television, and
+		// acting on it set the start volume over the station's own level
+		// (#2591). Either origin alone is not trusted with this: the bus
+		// misses frames between its recycles, the ring can miss a line.
+		if ev.AfterWake && h.busAwakeFor != nil {
+			if src, on := h.busAwakeFor(powerSignalWindow); on {
+				h.logger.Info("box power signal: the speaker logged a wake but never went to standby, not acting on it",
+					"source", "syslog", "via", string(ev.Source), "class", string(ev.Class), "busSource", src)
+				return
+			}
+		}
 		if !h.admitPower(powerSignalWake, originSyslog) {
 			return
 		}
