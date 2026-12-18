@@ -277,6 +277,14 @@ func (h *presetWsHandler) OnPlayFailure(ev boxlog.PlayFailure) {
 	go h.rescueFirstPress(slot, "")
 }
 
+// OnSourceLeft is the boxws hook for every source transition, with the
+// sourceAccount of the source the speaker left. Runs on the gabbo read loop.
+func (h *presetWsHandler) OnSourceLeft(_ context.Context, from, fromAccount, to string) {
+	if h.onBoxSourceLeft != nil {
+		h.onBoxSourceLeft(from, fromAccount, to)
+	}
+}
+
 // OnSourceChanged is the boxws hook for every source transition. It runs on
 // the gabbo read loop, so the press happens in its own goroutine.
 func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {

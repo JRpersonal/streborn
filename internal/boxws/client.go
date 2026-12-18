@@ -100,6 +100,11 @@ type Client struct {
 	// now-playing frame, so the aux webhook fires once on the transition to AUX
 	// rather than repeatedly while AUX stays the active source.
 	lastSource string
+	// lastSourceAccount is the sourceAccount the frames of lastSource
+	// carried, "" when they carried none (a CineMate's LOCAL). It is how
+	// the agent knows WHICH of a soundbar's PRODUCT sockets the speaker
+	// left (OnSourceLeft).
+	lastSourceAccount string
 	// sourcePlaying is whether the last now-playing frame showed a streaming
 	// source that was actually playing (PLAY_STATE / BUFFERING_STATE). The
 	// default-group trigger fires on the false->true edge of this, not on a

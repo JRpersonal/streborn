@@ -1396,6 +1396,8 @@ func (a *agent) buildBoxLink() error {
 		onBoxMute:      webuiSrv.NoteBoxMute,
 		onAudioPlaying: webuiSrv.NoteWifiAudioPlaying,
 		onVolumeKey:    webuiSrv.NoteBoxVolumeKey,
+		// A console input STR's playback took over comes back on Stop.
+		onBoxSourceLeft: webuiSrv.NoteBoxSourceLeft,
 		// A pair torn down anywhere (the Bose app included) clears STR's record
 		// on the speaker that reports it, so no speaker is left believing it is
 		// still half of a pair and therefore unpairable.

@@ -108,6 +108,10 @@ type Server struct {
 	// liveness (nil = no trace, exclusion decides).
 	groupFollow  groupFollowState
 	groupFollowT *groupFollowTiming
+	// consoleIn follows a home theater console's own input (LOCAL, PRODUCT):
+	// whether this speaker has one, and which one STR's playback took the
+	// speaker away from, so Stop can hand it back (consoleinput.go).
+	consoleIn consoleInputState
 	// stationVol learns and applies a per-station volume offset
 	// (stationvolume.go, own mutex). stationVolumePath overrides its NAND
 	// file and stationVolT its clock for the tests (empty / nil =

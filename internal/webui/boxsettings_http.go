@@ -240,6 +240,8 @@ func (s *Server) handleBoxSettings(w http.ResponseWriter, r *http.Request) {
 		gabbo = s.wifiSignalFn()
 	}
 	annotateNetworkForDisplay(settings.Network.Interfaces, live, gabbo, strConfiguredSSID())
+	// A CineMate's TV input is missing from its own list (consoleinput.go).
+	s.addConsoleInput(&settings)
 	writeJSON(w, http.StatusOK, settings)
 }
 
@@ -434,6 +436,15 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 		// so the client can show a friendly localized message instead of
 		// the raw Bose error XML.
 		if strings.Contains(string(respBody), "UNKNOWN_SOURCE_ERROR") {
+			// A CineMate's adapter leaves its TV input out of /sources and
+			// may refuse it the same way; the remote's AUX key is how the
+			// listener gets there by hand (consoleinput.go).
+			if src == "LOCAL" && s.consoleInputKey(r.Context(), "AUX_INPUT") == nil {
+				s.logger.Info("input: the speaker refused LOCAL through /select, sent the AUX key instead")
+				s.stopQueueIfActive("the speaker was switched to " + src)
+				writeJSON(w, http.StatusOK, map[string]string{"source": src, "via": "key"})
+				return
+			}
 			writeJSON(w, http.StatusConflict, map[string]string{
 				"error":  "source_unavailable",
 				"source": src,
@@ -1050,6 +1061,9 @@ func (s *Server) contentItemForSource(ctx context.Context, src, account string) 
 	sctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	if settings, err := boxapi.New(s.boxHost).LoadSettings(sctx); err == nil && len(settings.Sources) > 0 {
+		// The TV input a CineMate plays but leaves out of the list counts
+		// as reported: its name is fixed, not the client's (consoleinput.go).
+		s.addConsoleInput(&settings)
 		for _, have := range settings.Sources {
 			if !strings.EqualFold(have.Source, src) {
 				continue
