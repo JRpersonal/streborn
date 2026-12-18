@@ -112,10 +112,26 @@ func TestPhoneRemoteFavouriteDragLeavesTheList(t *testing.T) {
 	for _, want := range []string{
 		"var lo = Math.max(d.listTop, v.top - top), hi = Math.min(d.listBottom, v.bottom - top);",
 		"var shift = favClampShift(d.y - d.startY - (top - d.top), d.rowTop, d.rowH, lo, hi);",
+		// Worked out on screen, set in the row's own pixels: the text size
+		// zooms both (discussion #2476, 18 Dec).
+		"d.li.style.transform = 'translateY(' + (shift / d.zoom) + 'px)';",
+		"el.style.transform = dy ? 'translateY(' + (dy / d.zoom) + 'px)' : '';",
 	} {
 		if !strings.Contains(upd, want) {
 			t.Errorf("favDragUpdate is missing %q", want)
 		}
+	}
+	// The zoom comes from the zoom itself, not from a row's rounded
+	// offsetHeight, whose error carried the row past a long list's end.
+	if !strings.Contains(wire, "var zoom = favZoomOf(li);") {
+		t.Error("the drag does not take the text-size zoom from favZoomOf")
+	}
+	if strings.Contains(wire, "rects[from].height / li.offsetHeight") {
+		t.Error("the drag still derives the zoom from the row's rounded offsetHeight")
+	}
+	zoom := pageSection(t, "function favZoomOf(", "// favView is")
+	if !strings.Contains(zoom, "parseFloat(getComputedStyle(p).zoom)") || !strings.Contains(zoom, "p = p.parentElement") {
+		t.Error("favZoomOf does not multiply the zoom of the row and every element above it")
 	}
 	scroll := pageSection(t, "function favScrollSpeed(", "// favEndDrag ends")
 	for _, want := range []string{

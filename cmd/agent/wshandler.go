@@ -150,6 +150,11 @@ type presetWsHandler struct {
 	// block. nil-safe.
 	onBoxSource func(from, to string)
 	onBoxVolume func(level int)
+	// onBoxSourceLeft hands every source change, with the sourceAccount of
+	// the source left, to the webui, which remembers the console input
+	// (a CineMate's TV) STR's playback took over and hands it back on Stop
+	// (webui.NoteBoxSourceLeft, #2591). Must not block. nil-safe.
+	onBoxSourceLeft func(from, fromAccount, to string)
 	// onBoxMute hands the mute flag of a volume frame to the webui, which
 	// serves it to the phone remote on /api/status (webui.NoteBoxMute,
 	// #1748). Must not block. nil-safe.
@@ -185,6 +190,13 @@ type presetWsHandler struct {
 	// it is acted on (powergate.go). Wired to boxws.Client.Connected. nil
 	// means "assume down": the ring delivers at once.
 	busLive func() bool
+	// busAwakeFor reports whether the bus has had the speaker on (a real
+	// source, no standby flap) for at least the given time, and the source
+	// it last named. A wake the syslog ring logs without a standby before
+	// it is ignored while this holds (powergate.go). Wired to
+	// boxws.Client.AwakeFor. nil means "do not know": the ring's wake is
+	// delivered as before.
+	busAwakeFor func(d time.Duration) (string, bool)
 	// wakeChecks carries the check of a switch out of standby from the
 	// source hook to the standby-exit hook of the same frame (phantomwake.go).
 	// Zero value ready.
@@ -1777,6 +1789,20 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 		return
 	}
 
+	// A key holding its account's own list (Liked Songs) whose account has no
+	// login here would play the logged-in person's list: it does not play,
+	// and the apps say whose login is missing (spotify keyaccountnologin.go,
+	// discussion #1077). Mirror of the app path's gate (webui recallgate.go).
+	if name, missing := h.spotify.KeyAccountWithoutLogin(p.Account, p.URI); missing {
+		h.logger.Warn("spotify preset recall: the key holds its account's own list and the speaker has no login of that account; not playing it with another account",
+			"slot", slot, "name", p.Name, "account", anonymise.MaskAccount(p.Account))
+		h.displayMessage(webui.DisplayMsgSpotifyLogin)
+		if h.noteSpotifyKeyOutcome != nil {
+			h.noteSpotifyKeyOutcome(slot, spotify.NewKeyAccountNoLoginError(name), time.Now())
+		}
+		return
+	}
+
 	// Mark a recall BEFORE the box attaches (PlayURLMime below / the box's own
 	// self-activation) so ServeOgg does not resume the old mid-position track;
 	// Play drives the new shuffled track from its start. Arm the boundary cut
@@ -1849,7 +1875,8 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 		retryCancel()
 	}
 	if err != nil {
-		if notReachable := errors.Is(err, spotify.ErrSpotifyNotReachable); notReachable || errors.Is(err, spotify.ErrNoSpotifySession) {
+		if notReachable := errors.Is(err, spotify.ErrSpotifyNotReachable); notReachable || errors.Is(err, spotify.ErrNoSpotifySession) ||
+			errors.Is(err, spotify.ErrKeyAccountNoLogin) {
 			// No session: a retry only re-points the speaker at a stream that
 			// never carries audio until it gives up on "no source". Stop it and
 			// end the recall, unless a newer press or play owns the speaker by

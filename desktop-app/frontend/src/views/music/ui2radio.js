@@ -42,7 +42,7 @@ import { isPandoraFav, pandoraRowFromFav } from '../../pandorafav.js';
 import { openPandoraPick, playPandoraRow } from './pandora.js';
 import { putStationOnKey, showSlotPicker } from './picker.js';
 import { openBoxWifiSetup, playStation, preferMp3SiblingForBox, renderSearchResults } from './search.js';
-import { clampShift, dragScrollSpeed, dropIndex, gapShift, keyHoldsStation, reorderKeyAction, reorderTarget, revealScroll, stationKey, stationRowHTML, tabFor } from './ui2stations.js';
+import { clampShift, dragScrollSpeed, dropIndex, gapShift, keyHoldsStation, reorderKeyAction, reorderTarget, revealScroll, stationKey, stationRowHTML, tabFor, zoomFactor } from './ui2stations.js';
 import { isKeyEditGesture, keyEditorSlot, openKeyEditor, syncKeyEditor } from './ui2keyedit.js';
 import { KEY_ACTIONS_BOX, KEY_ACTIONS_MENU, TRANSFER_BTN, UI2_RADIO_TRANSFER_ITEM, radioTransferItemHTML } from './keysmenu.js';
 import './ui2radio.css';
@@ -760,13 +760,15 @@ const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-
 function slideRows(res, tops) {
   if (!res || !tops || reducedMotion()) return;
   const moved = [];
+  const zoom = zoomOf(res);
   res.querySelectorAll('.ui2-st').forEach((li) => {
     const was = tops.get(li.dataset.key);
     if (typeof was !== 'number') return;
     const dy = was - li.getBoundingClientRect().top;
     if (Math.abs(dy) < 1) return;
     li.style.transition = 'none';
-    li.style.transform = `translateY(${dy}px)`;
+    // On screen to the row's own pixels: the text size zooms the body.
+    li.style.transform = `translateY(${dy / zoom}px)`;
     moved.push(li);
   });
   if (!moved.length) return;
@@ -882,6 +884,9 @@ function wireReorder(res) {
       // list's top: the row is held between the two (dragUpdate).
       rowTop: rects[from].top - top, rowH: h,
       listTop: rects[0].top - top, listBottom: rects[rects.length - 1].bottom - top,
+      // All of the above is on screen; a translateY is in the row's own
+      // pixels, which the Large and Extra large text sizes zoom (dragUpdate).
+      zoom: zoomOf(li),
       box: scrollBoxOf(list), raf: 0,
     };
   });
@@ -943,6 +948,14 @@ function wireReorder(res) {
   };
 }
 
+// zoomOf is the text-size zoom on el (zoomFactor): style.css zooms the body
+// at the Large and Extra large sizes.
+function zoomOf(el) {
+  const zooms = [];
+  for (let p = el; p && p.nodeType === 1; p = p.parentElement) zooms.push(getComputedStyle(p).zoom);
+  return zoomFactor(zooms);
+}
+
 // viewBand is the part of the window box (the pane that scrolls the list, or
 // the page) shows, top and bottom on screen.
 function viewBand(box) {
@@ -955,7 +968,9 @@ function viewBand(box) {
 // would land and slides the rows between aside to open the gap there. The
 // row never leaves the list (discussion #2476): it stops at the first and the
 // last row's place, and where the list runs past the pane's edge, at that
-// edge, so it never covers the search row above the list.
+// edge, so it never covers the search row above the list. Everything is
+// worked out on screen and set in the row's own pixels (d.zoom): at a larger
+// text size a shift set as is carried the row past the list's end.
 function dragUpdate(d) {
   const top = d.list.getBoundingClientRect().top;
   const v = viewBand(d.box);
@@ -963,7 +978,7 @@ function dragUpdate(d) {
   let hi = Math.min(d.listBottom, v.bottom - top);
   if (hi - lo < d.rowH) { lo = d.listTop; hi = d.listBottom; }
   const shift = clampShift(d.y - d.startY - (top - d.top), d.rowTop, d.rowH, lo, hi);
-  d.li.style.transform = `translateY(${shift}px)`;
+  d.li.style.transform = `translateY(${shift / d.zoom}px)`;
   const to = dropIndex(d.mids, d.y - top, d.from);
   if (to === d.to) return;
   d.to = to;
@@ -972,7 +987,7 @@ function dragUpdate(d) {
   d.items.forEach((el, i) => {
     if (i === d.from) return;
     const dy = gapShift(i, d.from, to, d.h);
-    el.style.transform = dy ? `translateY(${dy}px)` : '';
+    el.style.transform = dy ? `translateY(${dy / d.zoom}px)` : '';
   });
   showSlot(d);
 }

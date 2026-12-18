@@ -166,6 +166,10 @@ type Manager struct {
 	connectPauseFn   func(event string)
 	connectPlayFn    func()
 	lastOwnPlayerCmd time.Time
+	// lastOwnStartCmd is when STR last sent the engine a command that makes it
+	// play (play, resume, next, prev), stamped or quiet alike, so appPlayIntent
+	// does not take the echo for somebody pressing play in the Spotify app.
+	lastOwnStartCmd time.Time
 	// lastConnectPauseAt is when a REAL pause/stop/transfer from the Spotify
 	// app was last seen (echoes of STR's own commands excluded). ServeOgg's
 	// attach-resume gate reads it: the box starved by that pause drains its
@@ -504,6 +508,9 @@ type Manager struct {
 	idleActivations  int
 	idleActivationAt time.Time
 	idleGuardWarned  bool
+	// appPlayForgivenAt is when a play started in the Spotify app last wiped
+	// that count (forgiveForAppPlayLocked). Guarded by mu.
+	appPlayForgivenAt time.Time
 	// onSpeakerRefusing is told when the guard closes (SetOnSpeakerRefusing).
 	// Atomic rather than under mu: one caller of warnIdleGuard holds mu.
 	onSpeakerRefusing atomic.Pointer[func()]

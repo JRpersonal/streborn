@@ -255,6 +255,11 @@ export async function play(slot) {
     if (errStr.toLowerCase().includes('spotify-not-logged-in')) {
       showToast(t('play.errSpotifyLoginHelp'));
     }
+    // A Liked Songs key whose account has no login on the speaker: the tile
+    // says so in short, the toast says how to bring the login back (#1077).
+    if (errStr.toLowerCase().includes('spotify-key-account-no-login')) {
+      showToast(t('keyNote.keyAccountNoLogin'));
+    }
     // Same for a free Spotify account: the tile only says it needs Premium, the
     // toast says why and how to get the presets playing again (#1636).
     if (errStr.toLowerCase().includes('spotify-premium-required')) {
@@ -337,6 +342,7 @@ function friendlyPlayError(s, host, wasPlaying) {
   // Spotify recall refused because the speaker was never picked as the Spotify
   // Connect device (no go-librespot credential). Key off the stable backend code,
   // not the English message, so rewording the backend never breaks this (#45).
+  if (l.includes('spotify-key-account-no-login')) return t('play.errSpotifyKeyAccountNoLogin');
   if (l.includes('spotify-not-logged-in')) return t('play.errSpotifyLogin');
   if (l.includes('spotify-premium-required')) return t('play.errSpotifyPremium');
   // Fallback for a refusal that names Premium without the code. Kept after the

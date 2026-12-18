@@ -424,3 +424,70 @@ func TestStartVolumeAtPowerOnAfterAnOldAlarm(t *testing.T) {
 	s.RunDeferredResume()
 	waitWrites(t, b, []int{5}, time.Second)
 }
+
+// #2591, CineMate 120: the television switches the console on into its own
+// input (STANDBY -> LOCAL), and every such power-on was set to the start
+// volume, with a TV-remote change put back for ten seconds after it. A
+// console woken into LOCAL or PRODUCT keeps the level the TV gave it: no
+// write on the edge, none from the later power-on report, and a level change
+// after it is left alone.
+func TestStartVolumeLeavesAConsoleWokenByTheTelevision(t *testing.T) {
+	t.Parallel()
+	for _, src := range []string{"LOCAL", "PRODUCT"} {
+		s, b := keyWokenServer(t, true)
+		s.NoteBoxVolumeLevel(32)
+		s.NoteBoxSourceChanged("STANDBY", src)
+		s.RunDeferredResume() // the power-on report of the same wake
+		b.setSilently(28)     // the TV remote, invisible to STR
+		s.NoteBoxVolumeLevel(28)
+		time.Sleep(300 * time.Millisecond)
+		if w, _, _ := b.snapshot(); len(w) != 0 {
+			t.Fatalf("%s: level writes %v, want none", src, w)
+		}
+		if s.startVolumeClaimed() {
+			t.Fatalf("%s: the TV power-on took the start level", src)
+		}
+		s.startVolumeMu.Lock()
+		watching := s.startVolumeWatching
+		s.startVolumeMu.Unlock()
+		if watching {
+			t.Fatalf("%s: a power-on watch runs for a TV power-on", src)
+		}
+	}
+}
+
+// Without the box ws edge (the socket between its recycles), the power-on
+// watch asks the speaker once before writing: a console on its TV input is
+// left alone, STR's own source still gets its start level.
+func TestStartVolumeWatchAsksBeforeWritingWithoutAnEdge(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenServer(t, true)
+	s.boxNowReadFn = scriptNowPlaying("LOCAL", "PLAY_STATE", "")
+	s.RunDeferredResume()
+	if !waitForStartVol(func() bool {
+		s.startVolumeMu.Lock()
+		defer s.startVolumeMu.Unlock()
+		return !s.startVolumeWatching
+	}, 2*time.Second) {
+		t.Fatal("the watch did not end")
+	}
+	if w, _, _ := b.snapshot(); len(w) != 0 {
+		t.Fatalf("level writes %v on a console woken into LOCAL, want none", w)
+	}
+
+	s, b = keyWokenServer(t, true)
+	s.boxNowReadFn = scriptNowPlaying("LOCAL_INTERNET_RADIO", "PLAY_STATE", "")
+	s.RunDeferredResume()
+	waitWrites(t, b, []int{5}, time.Second)
+}
+
+// The television's power-on does not use up the next one: switched off and
+// on again with a preset key, the speaker gets its start level as before.
+func TestStartVolumeAfterATelevisionPowerOnStillSetsTheNextOne(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenServer(t, true)
+	s.NoteBoxSourceChanged("STANDBY", "LOCAL")
+	s.NoteBoxSourceChanged("LOCAL", "STANDBY")
+	s.NoteBoxSourceChanged("STANDBY", "LOCAL_INTERNET_RADIO")
+	waitWrites(t, b, []int{5}, time.Second)
+}

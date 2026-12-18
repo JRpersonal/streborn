@@ -151,6 +151,24 @@ func (s *Server) spotifyStartRefusal(slot int, p presets.Preset) *playRefusal {
 			}))
 		}
 	}
+	// A key that holds its account's own list (Liked Songs, a collection) while
+	// the speaker holds no login of that account: under the logged-in account
+	// it would play that person's list, so it does not play at all, and the
+	// answer says whose login is missing (discussion #1077, issue 38).
+	if s.spotifyKeyAccountWithoutLogin != nil && p.Account != "" {
+		if name, missing := s.spotifyKeyAccountWithoutLogin(p.Account, p.URI); missing {
+			s.logger.Info("spotify preset recall (app): the key holds its account's own list and the speaker has no login of that account, not waking the speaker",
+				"slot", slot, "account", anonymise.MaskAccount(p.Account), "named", name != "")
+			body := map[string]any{
+				"error": "This key holds its Spotify account's own list, and that account's login is not on this speaker. Pick this speaker's entry ending in (STR) once in the Spotify app with that account.",
+				"code":  "spotify-key-account-no-login",
+			}
+			if name != "" {
+				body["account"] = name
+			}
+			return jsonRefusal(http.StatusUnprocessableEntity, where(body))
+		}
+	}
 	// A free/open Spotify account cannot do the autonomous on-demand playback a
 	// recall needs (it can only play when the phone app drives it), so the
 	// recall would silently fail. Tell the user it needs Premium instead (#45).

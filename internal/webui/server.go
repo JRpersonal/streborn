@@ -108,6 +108,10 @@ type Server struct {
 	// liveness (nil = no trace, exclusion decides).
 	groupFollow  groupFollowState
 	groupFollowT *groupFollowTiming
+	// consoleIn follows a home theater console's own input (LOCAL, PRODUCT):
+	// whether this speaker has one, and which one STR's playback took the
+	// speaker away from, so Stop can hand it back (consoleinput.go).
+	consoleIn consoleInputState
 	// stationVol learns and applies a per-station volume offset
 	// (stationvolume.go, own mutex). stationVolumePath overrides its NAND
 	// file and stationVolT its clock for the tests (empty / nil =
@@ -300,6 +304,10 @@ type Server struct {
 	// refused at or after t, after which the key played with the speaker's
 	// current account, with the key account's display name (keyoutcome.go).
 	spotifyKeyAccountRefusedSince func(t time.Time) (name string, ok bool)
+	// spotifyKeyAccountWithoutLogin reports a key that holds its account's own
+	// list while the speaker holds no login of that account (the recall gate
+	// refuses it). nil = no such check (engines.go SpotifyKeyAccountLogin).
+	spotifyKeyAccountWithoutLogin func(account, uri string) (name string, missing bool)
 	// spotifyKeyAccountBusySince reports a key press at or after t that played
 	// with another household account because the key's account was playing
 	// elsewhere, with both display names (keyoutcome.go).
@@ -1122,6 +1130,10 @@ type Server struct {
 	// standby, the moment a power-on's sinceWakeMs counts from. Guarded by
 	// startVolumeMu.
 	startVolumeEdgeAt time.Time
+	// startVolumeEdgeTo is the source of that edge: a console waking into
+	// its TV input gets no start level (startVolumeConsoleWake). Guarded by
+	// startVolumeMu.
+	startVolumeEdgeTo string
 	// updateLevel is the level the desktop app handed over after an STR
 	// update restarted this speaker while it was in standby, for the next
 	// power-on to set (updatelevel.go); updateLevelSet whether there is one.

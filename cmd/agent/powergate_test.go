@@ -242,3 +242,59 @@ func TestPowerGateCineMateStandbyBounceIsNoWake(t *testing.T) {
 		t.Fatalf("snapshot after the CineMate power-off: %+v", snap)
 	}
 }
+
+// Field case #2591, 2026-12-17: the television switched the CineMate on at
+// 08:25 (a real wake, logged by scmmond and the system controller), and at
+// 08:31 STR's radio took over from the television. The adapter's display
+// controller then left StandbyNoClock, which the ring reads as a wake,
+// although the speaker had been on LOCAL for six minutes. Acting on it ran the
+// standby-exit hooks: the start volume was set again as for a power-on and
+// overruled the station's learned level. With the bus saying the speaker was
+// on, that second wake is no power-on.
+func TestPowerGateCineMateDisplayWakeWhileOnIsNoWake(t *testing.T) {
+	const host = "Dec 17 08:25:47 soundtouch local0.info "
+	realWake := []string{
+		host + `scmmond[1201]: [(001201):Scmmond:INFO]operator(): Low power notification from client: SCMMOND_WAKEUP_NETWORK_STANDBY`,
+		host + `BoseApp[2016]: [(002001):HSM:INFO]SysCtlr: HandleMessage(EVT_LOCAL_SOURCE_IS_CURRENT_SOURCE) >> Standby > StdOp [ChangeState(Standby >> SrcDeactivate), Standby(EXIT)] [StdOpOn(ENTER), On(ENTER), SrcSelect(ENTER), SrcDeactivate(ENTER), SrcDeactivate(START)]`,
+	}
+	const later = "Dec 17 08:31:47 soundtouch local0.info "
+	displayWake := later + `BoseApp[2016]: [(002001):HSM:INFO]DisplayController: HandleMessage(EVT_NOW_PLAYING_UPDATED) >> StandbyNoClock > Standby [ChangeState(StandbyNoClock >> LoadingPleaseWait), StandbyNoClock(EXIT), Standby(EXIT)] [OnPlayable(ENTER), LoadingPleaseWait(ENTER), LoadingPleaseWait(START)]`
+
+	for _, tc := range []struct {
+		name      string
+		busAwake  func(time.Duration) (string, bool)
+		wantExits int32
+	}{
+		{"bus has the speaker on LOCAL", func(time.Duration) (string, bool) { return "LOCAL_INTERNET_RADIO", true }, 1},
+		{"bus does not know", nil, 2},
+		{"bus saw a standby flap moments ago", func(time.Duration) (string, bool) { return "LOCAL", false }, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, exits, _ := newLiveBusHandler(t)
+			h.busAwakeFor = tc.busAwake
+			r := boxlog.New(slog.Default(), nil, nil)
+			r.SetPowerHandler(h.OnBoxPowerEvent)
+			t0 := time.Now().Add(-6 * time.Minute)
+			for _, l := range realWake {
+				r.InjectLine(l, t0)
+			}
+			waitCount(t, exits, 1)
+			// Past the bus/ring duplicate window, so only the new check can
+			// hold the second one back.
+			h.powerGate.mu.Lock()
+			h.powerGate.entries[powerSignalWake].deliveredAt = time.Now().Add(-time.Minute)
+			h.powerGate.mu.Unlock()
+			r.InjectLine(displayWake, time.Now())
+			waitCount(t, exits, tc.wantExits)
+		})
+	}
+}
+
+// A wake after a logged standby is a power-on whatever the bus last said: the
+// bus misses frames between its recycles, so a stale "on" must not swallow it.
+func TestPowerGateWakeAfterStandbyIsAlwaysDelivered(t *testing.T) {
+	h, exits, _ := newLiveBusHandler(t)
+	h.busAwakeFor = func(time.Duration) (string, bool) { return "LOCAL", true }
+	h.OnBoxPowerEvent(boxlog.PowerEvent{Kind: boxlog.PowerWake, Source: boxlog.PowerSourceHSM, At: time.Now(), Class: boxlog.ClassWake})
+	waitCount(t, exits, 1)
+}

@@ -100,6 +100,11 @@ type Client struct {
 	// now-playing frame, so the aux webhook fires once on the transition to AUX
 	// rather than repeatedly while AUX stays the active source.
 	lastSource string
+	// lastSourceAccount is the sourceAccount the frames of lastSource
+	// carried, "" when they carried none (a CineMate's LOCAL). It is how
+	// the agent knows WHICH of a soundbar's PRODUCT sockets the speaker
+	// left (OnSourceLeft).
+	lastSourceAccount string
 	// sourcePlaying is whether the last now-playing frame showed a streaming
 	// source that was actually playing (PLAY_STATE / BUFFERING_STATE). The
 	// default-group trigger fires on the false->true edge of this, not on a
@@ -437,6 +442,26 @@ func (c *Client) Connected() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.connected
+}
+
+// AwakeFor reports whether the bus has the speaker on, and has had it on for
+// at least d: the socket is up, the last source it named is a real one (not
+// STANDBY), and no switch into or out of standby was seen in the last d. The
+// source is returned for the log. A wake the syslog ring reports while this
+// holds is not a power-on (cmd/agent powergate.go): the CineMate's adapter
+// logs its display controller leaving StandbyNoClock when STR's radio takes
+// over from the television, although the speaker was on all along (#2591).
+func (c *Client) AwakeFor(d time.Duration) (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	src := c.lastSource
+	if !c.connected || src == "" || src == "STANDBY" {
+		return src, false
+	}
+	if !c.lastStandbyFlapAt.IsZero() && time.Since(c.lastStandbyFlapAt) < d {
+		return src, false
+	}
+	return src, true
 }
 
 // setConnected records the socket coming up or going down.

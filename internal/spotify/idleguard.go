@@ -24,10 +24,23 @@
 // storm alive. It also resets after idleGuardQuiet without any activation, so
 // a listener who fixes the speaker (or simply tries again later) is not locked
 // out until the next successful play.
+//
+// A play started in the Spotify app (appPlayIntent) wipes the count before it
+// is counted itself, at most once per appPlayRetryGap. Without that, the guard
+// could not tell a person pressing play from the engine's own track-end
+// "playing": a refused attempt re-stamps the quiet timer, so every press kept
+// it closed and the speaker stayed silent until two minutes passed with nobody
+// touching anything (#2614: a podcast that never decoded and a standby bounce
+// used up the two attempts, then five presses in 35 s did nothing). The storm
+// the guard exists for never looks like that: its "playing" events come from
+// an engine that kept playing, or from STR's own resume and play commands.
 
 package spotify
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 const (
 	// idleGuardMax is how many activations without delivered audio are
@@ -39,7 +52,60 @@ const (
 	idleGuardCoalesce = 3 * time.Second
 	// idleGuardQuiet resets the count after this long without any activation.
 	idleGuardQuiet = 2 * time.Minute
+	// appPlayRetryGap is how often a play started in the Spotify app may wipe
+	// the count: often enough that a listener pressing play again half a
+	// minute later gets a fresh try, rarely enough that nothing feeding the
+	// engine "playing" events can turn it into a storm.
+	appPlayRetryGap = 30 * time.Second
 )
+
+// appPlayIntent reports whether an engine "playing" or "active" event is
+// somebody starting playback in the Spotify app. An "active" event is the app
+// selecting this speaker; a "playing" event counts when the engine had stopped
+// before it (paused, stopped, inactive) or says it resumes. Both are excluded
+// inside ownEngineCmdIntentWindow of a play, resume or skip STR itself sent,
+// because those echo as the very same events. A track the engine moves to at
+// the end of the last one is "playing" from an engine that never stopped, so it
+// never counts. Call before engineStartAllowed, which marks the engine active.
+func (m *Manager) appPlayIntent(evType string, data json.RawMessage) bool {
+	var p struct {
+		Resume bool `json:"resume"`
+	}
+	if len(data) > 0 {
+		_ = json.Unmarshal(data, &p)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.lastOwnStartCmd.IsZero() && time.Since(m.lastOwnStartCmd) < ownEngineCmdIntentWindow {
+		return false
+	}
+	switch evType {
+	case "active":
+		return true
+	case "playing":
+		return p.Resume || !m.engineActive
+	}
+	return false
+}
+
+// forgiveForAppPlayLocked wipes the guard's count for a play started in the
+// Spotify app, at most once per appPlayRetryGap, and returns how many attempts
+// it wiped (0: nothing to wipe, or the last wipe is too recent). Caller holds
+// m.mu.
+func (m *Manager) forgiveForAppPlayLocked(now time.Time) (had int) {
+	if m.idleActivations == 0 {
+		return 0
+	}
+	if !m.appPlayForgivenAt.IsZero() {
+		if since := now.Sub(m.appPlayForgivenAt); since >= 0 && since < appPlayRetryGap {
+			return 0
+		}
+	}
+	had = m.idleActivations
+	m.idleActivations, m.idleActivationAt, m.idleGuardWarned = 0, time.Time{}, false
+	m.appPlayForgivenAt = now
+	return had
+}
 
 // admitActivationLocked counts one activation at now and reports whether it may
 // arm the engine. warn is true exactly once per trip, for the caller to log

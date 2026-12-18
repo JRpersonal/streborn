@@ -301,6 +301,25 @@ export function clampShift(shift, rowTop, rowH, lo, hi) {
   return Math.min(max, Math.max(min, shift));
 }
 
+// zoomFactor is how many pixels on screen one CSS pixel of a row's own takes,
+// given the zoom of the row and of every element above it (zooms, as
+// getComputedStyle reads them; anything else counts as 1). The Large and
+// Extra large text sizes zoom the body (style.css), which scales the
+// positions on screen (the rows, the pointer) and every pixel of a translateY
+// set on the row alike. A shift worked out on screen and set as is moved the
+// row 15 or 30 percent further, past the list's end (discussion #2476): it is
+// divided by this first. Taken from the zoom itself, not from the row's
+// height on screen over its offsetHeight: that one is rounded to whole
+// pixels, and over a long list the error carried the row a few pixels out.
+export function zoomFactor(zooms) {
+  let z = 1;
+  for (const v of zooms || []) {
+    const n = parseFloat(v);
+    if (n > 0 && Number.isFinite(n)) z *= n;
+  }
+  return z;
+}
+
 // edgeSpeed is how many pixels a frame the list scrolls while a row is
 // carried at y near an edge of the visible band (top, bottom): up (negative)
 // within 64px of the top or above it, down within 64px of the bottom or below

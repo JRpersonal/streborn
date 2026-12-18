@@ -74,6 +74,13 @@ type PowerEvent struct {
 	// Class is the raw class of that first line (standby, wake, power_event,
 	// power_sleep).
 	Class Class
+	// AfterWake is set on a wake whose previous transition in the ring was a
+	// wake too: no standby was logged in between, so as far as the ring can
+	// tell the speaker never went to sleep. The CineMate's adapter logs such
+	// a wake when its display controller leaves StandbyNoClock as STR's radio
+	// takes over from the television (#2591, 2026-12-17 08:31:47); the
+	// agent leaves it alone when the bus agrees the speaker was on.
+	AfterWake bool
 }
 
 // PowerHandler receives every deduplicated PowerEvent, on the reader's
@@ -142,9 +149,12 @@ func (f *forensics) powerEvent(ev Event) (pev PowerEvent, deliver bool, unconfir
 		f.lastUnconfirmedWake = ev.At
 		return PowerEvent{}, false, max(since, time.Nanosecond)
 	}
+	afterWake := kind == PowerWake && f.lastPower.Kind == PowerWake
 	f.lastPower = PowerEvent{Kind: kind, Source: source, At: ev.At, Class: ev.Class}
 	f.powerTransitions++
-	return f.lastPower, true, 0
+	pev = f.lastPower
+	pev.AfterWake = afterWake
+	return pev, true, 0
 }
 
 // powerSnapshot is the wake-signal part of the box_syslog_events section.
