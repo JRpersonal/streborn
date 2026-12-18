@@ -1274,6 +1274,16 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 		if active == "" {
 			active = m.activeAccount()
 		}
+		// The key holds its account's own list and the speaker has no login
+		// of that account: under the logged-in one it would play that
+		// person's list (keyaccountnologin.go). The gates refuse it before
+		// the wake; this is the press that got past them.
+		if name, missing := m.keyAccountWithoutLogin(account, uri, active); missing {
+			m.logger.Info("spotify: the key holds its account's own list and the speaker has no login of that account; not playing it with another account",
+				"uri", uri, "keyAccount", anonymise.MaskAccount(account), "loggedIn", anonymise.MaskAccount(active))
+			m.clearSkipCut()
+			return NewKeyAccountNoLoginError(name)
+		}
 		choice = m.chooseKeyAccount(account, uri, active)
 		m.noteKeyAccountChoice(choice)
 		// Once a day the key tries its own account again: a renewed Premium or

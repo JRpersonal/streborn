@@ -1149,6 +1149,7 @@ such outcome per slot, only for outcomes it is certain of:
 | `spotify-refused` | the audio key was refused (PlayPlay); the apps reuse the refusal notice's first line |
 | `account-busy-played-other` | the key's account was playing on another device, so the key played with another household account (`busyaccount.go`); `account` and `playsAs` carry both display names |
 | `account-busy-continued-other` | the key's account started playing on another device while the speaker played the key, and the speaker went on with another household account; the note goes to the lowest key holding that context |
+| `key-account-no-login` | the key holds its account's own list (Liked Songs, a collection) and the speaker has no login of that account, so it did not play (`keyaccountnologin.go`); `account` carries its display name |
 
 Nothing is recorded when a newer press or play took over first. The next
 press of the slot clears its outcome. `/api/status` carries the outcomes of
@@ -1651,6 +1652,19 @@ paths in `PlayAccount` and by the plan gate):
 | refused or free/open | does not work | none works | its own account, switch as before, notice explains | `no-working-account` |
 | refused or free/open, key holds Liked Songs | any | any | its own account as before | `key-holds-the-accounts-own-list` |
 | no account on the key, or no usable stored login for it | any | any | as before (the logged-in account) | (none) |
+| no usable stored login for it, key holds Liked Songs or a collection | not the key's | any | nothing: the key does not play, the apps say whose login is missing | `key-account-no-login` |
+
+The last row is `keyaccountnologin.go` (discussion #1077, issue 38): under the
+logged-in account the shared Liked Songs alias plays that person's Liked
+Songs, so a key whose account has no login here used to play someone else's
+list under its own name. The app gate (`webui recallgate.go`, refusal code
+`spotify-key-account-no-login` with the account's display name) and the
+hardware key path refuse it before the speaker is woken, and `PlayAccount`
+refuses a press that got past them (`ErrKeyAccountNoLogin`). The hardware and
+background cases leave the key note `key-account-no-login`. Both apps tell the
+person to pick the speaker's "(STR)" entry once in that account's Spotify app;
+the capture loop stores the login within 15 s. Playlists and albums keep the
+fallback: any account can open them.
 
 What counts:
 
