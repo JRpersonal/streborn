@@ -126,3 +126,22 @@ func jsFunc(t *testing.T, name string) string {
 	}
 	return rest[:end+2]
 }
+
+// #2611: a stereo pair plays at one level, so its halves get no slider of
+// their own on the Speakers tab. A slider per half moved both halves (the
+// firmware levels the other one), and each pulled the other off its level.
+// The pair is turned with the main volume; the rows keep the names and level.
+func TestPhoneRemoteStereoPairHalvesHaveNoOwnSlider(t *testing.T) {
+	rm := jsFunc(t, "renderMembers")
+	pair := strings.Index(rm, "if (zone.stereo) {")
+	line := strings.Index(rm, "memberSlideLine(m, val)")
+	if pair < 0 || line < 0 || pair > line {
+		t.Fatal("renderMembers must leave a stereo pair's halves without a slider, before it builds one")
+	}
+	if !strings.Contains(jsFunc(t, "memberRowsSig"), "zone.stereo ? '|pair' : ''") {
+		t.Error("the member rows must rebuild when a group becomes a stereo pair or stops being one")
+	}
+	if !strings.Contains(jsFunc(t, "paintMemberLevels"), "if (v >= 0 && r.slider) r.slider.value") {
+		t.Error("paintMemberLevels must cope with a row that has no slider")
+	}
+}
