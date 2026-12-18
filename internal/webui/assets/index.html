@@ -6558,7 +6558,7 @@ var memberRows = {};
 // memberRowsSig is what a member list is built from: the members, and the
 // language, since the steppers carry localized names that are set at build.
 function memberRowsSig() {
-  return zone.members.map(function(m){ return m.ip; }).join(',') + '|' + (T.memUpAria || '');
+  return zone.members.map(function(m){ return m.ip; }).join(',') + '|' + (T.memUpAria || '') + (zone.stereo ? '|pair' : '');
 }
 function renderMembers() {
   var box = document.getElementById('members');
@@ -6589,6 +6589,16 @@ function renderMembers() {
         top.appendChild(rm);
       }
       row.appendChild(top);
+      // A stereo pair plays at one level: the firmware levels the other half
+      // to whatever one half is set to. A slider per half therefore moved
+      // both, and each half pulled the other off the level it was put at
+      // (#2611, an ST10 pair). The pair keeps its names and its level here
+      // and is turned with the main volume, which moves both halves at once.
+      if (zone.stereo) {
+        box.appendChild(row);
+        memberRows[m.ip] = { row: row, slider: null, val: val, mute: null };
+        return;
+      }
       var line = memberSlideLine(m, val);
       row.appendChild(line.el);
       box.appendChild(row);
@@ -6762,7 +6772,7 @@ function paintMemberLevels() {
       if (r.mute) paintMemberMute(r.mute, m);
       if (memberDragging === m.ip) return;
       r.val.textContent = v >= 0 ? String(v) : '--';
-      if (v >= 0) r.slider.value = String(v);
+      if (v >= 0 && r.slider) r.slider.value = String(v);
     });
   });
 }

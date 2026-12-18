@@ -330,13 +330,22 @@ func (s *Server) zoneVolumeSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	vctx, vcancel := context.WithTimeout(r.Context(), 3*time.Second)
-	members, grouped, _ := s.groupView(vctx)
+	members, grouped, stereo := s.groupView(vctx)
 	vcancel()
 	if !grouped {
 		http.Error(w, "this speaker is not in a group", http.StatusConflict)
 		return
 	}
 	targets := members
+	// A stereo pair plays at one level: its firmware levels the other half to
+	// whatever one half was set to. A write aimed at one speaker of a pair
+	// therefore goes to both, so the two never pull each other around. Two
+	// sliders on the phone page, one per half, did exactly that on an ST10
+	// pair: moving one moved the other, and neither stayed where it was put
+	// (#2611).
+	if stereo && req.IP != "" {
+		req.IP = ""
+	}
 	if req.IP != "" {
 		targets = nil
 		for _, m := range members {
