@@ -110,7 +110,11 @@ func (c *Client) trackSource(ctx context.Context, s string, f *gabboFrame) {
 			c.mu.Lock()
 			changed := src != c.lastSource
 			prev := c.lastSource
+			prevAccount := c.lastSourceAccount
 			c.lastSource = src
+			if acct := attrValue(s, "sourceAccount"); changed || acct != "" {
+				c.lastSourceAccount = acct
+			}
 			// Stamp every flap to INVALID_SOURCE (the box's failed self-activation
 			// of STR's UPNP source): a STOP_STATE within a moment of it is that
 			// teardown, not a user stop. See stopStateIsTeardown.
@@ -216,7 +220,7 @@ func (c *Client) trackSource(ctx context.Context, s string, f *gabboFrame) {
 				}
 			}
 			if changed {
-				c.noteSourceTransition(ctx, prev, src, upnpRecently)
+				c.noteSourceTransition(ctx, prev, prevAccount, src, upnpRecently)
 			}
 		}
 	}
@@ -225,7 +229,7 @@ func (c *Client) trackSource(ctx context.Context, s string, f *gabboFrame) {
 // noteSourceTransition runs once per actual source change (prev != src), with
 // c.mu NOT held. upnpRecently is the verdict trackSource took under the lock,
 // before this frame's own stamps could change it.
-func (c *Client) noteSourceTransition(ctx context.Context, prev, src string, upnpRecently bool) {
+func (c *Client) noteSourceTransition(ctx context.Context, prev, prevAccount, src string, upnpRecently bool) {
 	// Log every source transition at INFO (rare by construction: only
 	// on change). This is how we learn the exact label the firmware
 	// uses for external inputs like AirPlay on each model (#122), so a
@@ -252,6 +256,14 @@ func (c *Client) noteSourceTransition(ctx context.Context, prev, src string, upn
 		OnSourceChanged(ctx context.Context, from, to string)
 	}); ok {
 		h.OnSourceChanged(ctx, prev, src)
+	}
+	// The same transition with the sourceAccount of the source left, for
+	// handlers that must tell a soundbar's PRODUCT sockets apart (the
+	// agent hands a console input back on Stop). Optional, must not block.
+	if h, ok := c.handler.(interface {
+		OnSourceLeft(ctx context.Context, from, fromAccount, to string)
+	}); ok {
+		h.OnSourceLeft(ctx, prev, prevAccount, src)
 	}
 	if src == "AUX" {
 		c.handler.OnSourceAux(ctx)

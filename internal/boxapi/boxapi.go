@@ -177,6 +177,12 @@ type Source struct {
 	IsLocal       bool   `json:"isLocal"`
 	Multiroom     bool   `json:"multiroomallowed"`
 	DisplayName   string `json:"displayName"`
+	// Role is set by the agent, never by the speaker: "tv" marks a home
+	// theater console's own input (a CineMate's LOCAL), which the phone
+	// page labels as the TV. The agent adds that entry itself when the
+	// speaker plays the input but leaves it out of /sources, as the
+	// SoundTouch adapter of a CineMate does (#577, #2591).
+	Role string `json:"role,omitempty"`
 }
 
 // Settings is the combined response for the box settings tab.

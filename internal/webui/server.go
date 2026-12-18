@@ -108,6 +108,10 @@ type Server struct {
 	// liveness (nil = no trace, exclusion decides).
 	groupFollow  groupFollowState
 	groupFollowT *groupFollowTiming
+	// consoleIn follows a home theater console's own input (LOCAL, PRODUCT):
+	// whether this speaker has one, and which one STR's playback took the
+	// speaker away from, so Stop can hand it back (consoleinput.go).
+	consoleIn consoleInputState
 	// stationVol learns and applies a per-station volume offset
 	// (stationvolume.go, own mutex). stationVolumePath overrides its NAND
 	// file and stationVolT its clock for the tests (empty / nil =
@@ -1126,6 +1130,10 @@ type Server struct {
 	// standby, the moment a power-on's sinceWakeMs counts from. Guarded by
 	// startVolumeMu.
 	startVolumeEdgeAt time.Time
+	// startVolumeEdgeTo is the source of that edge: a console waking into
+	// its TV input gets no start level (startVolumeConsoleWake). Guarded by
+	// startVolumeMu.
+	startVolumeEdgeTo string
 	// updateLevel is the level the desktop app handed over after an STR
 	// update restarted this speaker while it was in standby, for the next
 	// power-on to set (updatelevel.go); updateLevelSet whether there is one.

@@ -245,8 +245,14 @@ func (s *Server) startVolumeOnWakeEdge(to string) {
 	now := time.Now()
 	s.startVolumeMu.Lock()
 	s.startVolumeEdgeAt = now
+	s.startVolumeEdgeTo = to
 	s.startVolumeMu.Unlock()
 	if !s.powerOnLevelSet() {
+		return
+	}
+	if isConsoleInputSource(to) {
+		s.logger.Info("start volume: the television switched the speaker on, the level set with the TV or its remote stays",
+			"source", to)
 		return
 	}
 	if !startVolumeEdgePlays(to) {
@@ -481,6 +487,9 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 		s.dropUpdateLevel("STR woke the speaker for a play, that wake sets the level")
 		return
 	}
+	if s.startVolumeConsoleWake(time.Now(), false) {
+		return
+	}
 	kick, ok := s.beginStartVolumeWatch()
 	if !ok {
 		s.logger.Debug("start volume: a power-on watch already runs")
@@ -506,6 +515,9 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 				return
 			}
 			if busy && !standby {
+				if s.startVolumeConsoleWake(time.Now(), true) {
+					return
+				}
 				s.applyStartVolumeAtPowerOn(wokeAt, "power-on watch")
 				return
 			}
@@ -519,6 +531,41 @@ func (s *Server) applyStartVolumeAfterPowerOn() {
 		}
 		s.logger.Info("start volume: the speaker did not start playing after the power-on, nothing to set")
 	}()
+}
+
+// startVolumeConsoleWake reports whether this power-on is a home theater
+// console woken into its own input (LOCAL, PRODUCT): the television switched it
+// on. Such a power-on gets no start level, and so no settle window that puts
+// the level back either. On a CineMate every TV power-on was set to the start
+// volume (32 to 16, 25 to 16, ...), and for about ten seconds after it a level
+// set with the TV or the Bose remote, which STR cannot see on that chassis, was
+// put back three times (#2591, 2026-12-16 19:41 and 19:42). The level of the
+// TV belongs to the TV; STR's own sources keep their start level.
+//
+// The box ws edge out of standby says it at no cost. Without one (the socket
+// between its recycles) and only when read is set, the speaker is asked once,
+// right before the level would be written.
+func (s *Server) startVolumeConsoleWake(now time.Time, read bool) bool {
+	within := s.startVolumeTimes().watchFor
+	s.startVolumeMu.Lock()
+	edgeAt, edgeTo := s.startVolumeEdgeAt, s.startVolumeEdgeTo
+	s.startVolumeMu.Unlock()
+	if !edgeAt.IsZero() && !edgeAt.After(now) && now.Sub(edgeAt) < within {
+		// The edge logged it already (startVolumeOnWakeEdge).
+		return isConsoleInputSource(edgeTo)
+	}
+	if !read || (s.boxNowReadFn == nil && s.boxHost == "") {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	np, err := s.readBoxNowCached(ctx)
+	cancel()
+	if err != nil || np == nil || !isConsoleInputSource(np.Source) {
+		return false
+	}
+	s.logger.Info("start volume: the television switched the speaker on, the level set with the TV or its remote stays",
+		"source", np.Source)
+	return true
 }
 
 // ownWakeForPlay names the wake when the speaker is coming out of standby

@@ -150,6 +150,11 @@ type presetWsHandler struct {
 	// block. nil-safe.
 	onBoxSource func(from, to string)
 	onBoxVolume func(level int)
+	// onBoxSourceLeft hands every source change, with the sourceAccount of
+	// the source left, to the webui, which remembers the console input
+	// (a CineMate's TV) STR's playback took over and hands it back on Stop
+	// (webui.NoteBoxSourceLeft, #2591). Must not block. nil-safe.
+	onBoxSourceLeft func(from, fromAccount, to string)
 	// onBoxMute hands the mute flag of a volume frame to the webui, which
 	// serves it to the phone remote on /api/status (webui.NoteBoxMute,
 	// #1748). Must not block. nil-safe.
@@ -185,6 +190,13 @@ type presetWsHandler struct {
 	// it is acted on (powergate.go). Wired to boxws.Client.Connected. nil
 	// means "assume down": the ring delivers at once.
 	busLive func() bool
+	// busAwakeFor reports whether the bus has had the speaker on (a real
+	// source, no standby flap) for at least the given time, and the source
+	// it last named. A wake the syslog ring logs without a standby before
+	// it is ignored while this holds (powergate.go). Wired to
+	// boxws.Client.AwakeFor. nil means "do not know": the ring's wake is
+	// delivered as before.
+	busAwakeFor func(d time.Duration) (string, bool)
 	// wakeChecks carries the check of a switch out of standby from the
 	// source hook to the standby-exit hook of the same frame (phantomwake.go).
 	// Zero value ready.

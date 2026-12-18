@@ -217,3 +217,34 @@ func TestPowerEventsScmmondWakeConfirmedBySystemController(t *testing.T) {
 		t.Fatalf("snapshot %+v", snap)
 	}
 }
+
+// A wake with no standby logged since the previous wake is marked AfterWake,
+// so the agent can ask the bus whether the speaker was on all along (#2591:
+// a CineMate's display leaving StandbyNoClock when STR's radio took over from
+// the television). A wake after a standby never is.
+func TestPowerEventsWakeAfterWakeIsMarked(t *testing.T) {
+	r := New(nil, nil, nil)
+	var mu sync.Mutex
+	var got []PowerEvent
+	r.SetPowerHandler(func(ev PowerEvent) {
+		mu.Lock()
+		got = append(got, ev)
+		mu.Unlock()
+	})
+	base := time.Date(2026, 12, 17, 8, 25, 47, 0, time.UTC)
+	r.InjectLine(lineStandby, base.Add(-8*time.Hour))
+	r.InjectLine(lineWake, base)
+	r.InjectLine(lineWake, base.Add(6*time.Minute))
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 3 {
+		t.Fatalf("want a standby and two wakes, got %d: %+v", len(got), got)
+	}
+	if got[1].Kind != PowerWake || got[1].AfterWake {
+		t.Fatalf("the wake after a standby must not be marked: %+v", got[1])
+	}
+	if got[2].Kind != PowerWake || !got[2].AfterWake {
+		t.Fatalf("the wake with no standby before it must be marked: %+v", got[2])
+	}
+}
