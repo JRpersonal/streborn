@@ -109,7 +109,7 @@ func (s *Server) startSpotifyContextLocked(ctx, playCtx context.Context, st spot
 			// two messages for a refused key and only one of them says
 			// "audio key denied" (spotifykeydenied.go, #1947).
 			keyDenied = isSpotifyKeyDenied(playErr)
-			if isNoSpotifySession(playErr) || isSpotifyNotReachable(playErr) {
+			if isKeyAccountNoLogin(playErr) || isNoSpotifySession(playErr) || isSpotifyNotReachable(playErr) {
 				// The app's answer to this press went out long ago: the
 				// outcome is what tells it why the key fell silent (#2318).
 				ours := s.abandonSessionlessRecall(gen, recallStart, slot, isSpotifyNotReachable(playErr))

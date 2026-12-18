@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/JRpersonal/streborn/anonymise"
@@ -869,7 +870,15 @@ func (m *Manager) captureCredential(user string) error {
 	defer m.credMu.Unlock()
 	cred, ok := m.readStateCredential()
 	if !ok {
-		return fmt.Errorf("no spotify credential to capture")
+		return errNoCredentialToCapture
+	}
+	// The engine names user, but its saved login may be another account's
+	// for a moment: an account switch writes the next login into state.json
+	// before the engine restarts on it. Copied now, that login would be filed
+	// under user, and a key of user would later switch to the other account
+	// ("account switch overridden by a connected app").
+	if !strings.EqualFold(strings.TrimSpace(cred.Username), strings.TrimSpace(user)) {
+		return errCaptureOtherAccount
 	}
 	blob, err := json.Marshal(cred)
 	if err != nil {
@@ -883,6 +892,29 @@ func (m *Manager) captureCredential(user string) error {
 	return writeFileAtomic(filepath.Join(m.credStore, sanitizeUser(user)+".json"), blob, 0o600)
 }
 
+// errNoCredentialToCapture: the engine names an account, but state.json holds
+// no login to copy.
+var errNoCredentialToCapture = errors.New("no spotify credential to capture")
+
+// errCaptureOtherAccount: state.json holds another account's login than the one
+// the engine names (an account switch under way).
+var errCaptureOtherAccount = errors.New("the saved login is another account's")
+
+// captureFailReason is why a capture failed, in words that name no file (the
+// copy's file is named after the account).
+func captureFailReason(err error) string {
+	switch {
+	case errors.Is(err, errNoCredentialToCapture):
+		return "the engine saved no login"
+	case errors.Is(err, errCaptureOtherAccount):
+		return "the saved login is another account's (an account switch under way)"
+	case errors.Is(err, syscall.ENOSPC):
+		return "the speaker's storage is full"
+	default:
+		return "the copy could not be written"
+	}
+}
+
 // captureLoop watches the active account and snapshots its credential whenever a
 // new account taps the device (go-librespot rewrites state.json on each tap). Low
 // NAND wear: it only writes on an account change or a missing copy.
@@ -890,6 +922,9 @@ func (m *Manager) captureLoop(ctx context.Context) {
 	t := time.NewTicker(15 * time.Second)
 	defer t.Stop()
 	last := ""
+	// The last failure that was logged, so a capture that keeps failing every
+	// 15 s says so once, not every tick.
+	failedUser, failedErr := "", ""
 	for {
 		select {
 		case <-ctx.Done():
@@ -906,9 +941,19 @@ func (m *Manager) captureLoop(ctx context.Context) {
 			}
 		}
 		if err := m.captureCredential(user); err != nil {
-			m.logger.Debug("spotify: capture credential failed", "user", anonymise.MaskAccount(user), "err", err)
+			// Info, once per account and reason: a login that is never
+			// stored is a key of that account that never plays with it, and
+			// at Debug nothing on a speaker said so.
+			// The reason, not the error: a failed write names the file, and
+			// the file is named after the account.
+			if why := captureFailReason(err); user != failedUser || why != failedErr {
+				failedUser, failedErr = user, why
+				m.logger.Info("spotify: could not store the login of the account that is logged in; its keys cannot switch to it until it is stored",
+					"user", anonymise.MaskAccount(user), "reason", why)
+			}
 			continue
 		}
+		failedUser, failedErr = "", ""
 		last = user
 		m.logger.Info("spotify: captured account credential", "user", anonymise.MaskAccount(user))
 	}
@@ -953,7 +998,12 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 	// because it would switch must be one this actually switches for.
 	cred, found, err := m.readAccountCredential(username)
 	if !found {
-		m.logger.Info("spotify: no stored credential for account, playing with current", "want", anonymise.MaskAccount(username))
+		// setAside tells a login a refusal moved out of the way (credreject.go)
+		// from one this speaker never stored: the next bundle has to say which
+		// it was (discussion #1077, 2026-12-18: two speakers had lost a
+		// household member's login and the log could not say why).
+		m.logger.Info("spotify: no stored credential for account, playing with current", "want", anonymise.MaskAccount(username),
+			"setAside", m.hasSetAsideCopy(username))
 		return false, nil
 	}
 	if err != nil {

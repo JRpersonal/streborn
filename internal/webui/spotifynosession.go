@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 )
@@ -45,6 +46,26 @@ const errSpotifyNotReachableText = "not reachable yet"
 // has no usable Spotify login.
 func isNoSpotifySession(err error) bool {
 	return err != nil && strings.Contains(err.Error(), errNoSpotifySessionText)
+}
+
+// keyAccountNoLoginName is the display name the spotify package's
+// KeyAccountNoLoginError carries ("" when unknown), and whether err is one: a
+// key holding its account's own list whose account has no login on the
+// speaker. Recognised by its method, like the audio key denial.
+func keyAccountNoLoginName(err error) (string, bool) {
+	var e interface{ KeyAccountNoLogin() string }
+	if errors.As(err, &e) {
+		return e.KeyAccountNoLogin(), true
+	}
+	return "", false
+}
+
+// isKeyAccountNoLogin reports whether a Spotify play was refused because the
+// key holds its account's own list and the speaker has no login of that
+// account.
+func isKeyAccountNoLogin(err error) bool {
+	_, ok := keyAccountNoLoginName(err)
+	return ok
 }
 
 // isSpotifyNotReachable reports whether a Spotify play failed because no
