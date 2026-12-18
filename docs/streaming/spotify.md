@@ -717,6 +717,20 @@ capped at 45 s, instead of a fixed 8 s from the press: a 10.8 s play POST
 outlived the fixed window and the recall's own track start read as a
 Spotify-app skip.
 
+### A play the engine refuses leaves the context that plays (`recall.go`)
+
+A cold recall sets `lastContext` to the key's playlist before its
+`/player/play`, so the resume store and `/spotify/info` follow the new list.
+When the engine refuses that play outright (500, for example "failed resolving
+context ... 403" for a private playlist of another account), it goes on with
+what it played before. Until v1.20.0 the speaker kept the refused playlist as
+its context anyway: `/spotify/info` named it over the other playlist's songs,
+a save in that moment could write it onto a key, and the next press of the key
+took the warm fast path and skipped a song of the playlist that played
+(discussion #1077, issue 39). The refused play now puts the context and song
+back (`restoreContextAfterRefusedPlayLocked`), unless a newer recall or an
+engine track change has said what plays since.
+
 ### Shuffle is decided at load, when the engine can
 
 A shuffle preset used to load the playlist paused on its first song, turn
