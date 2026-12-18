@@ -392,6 +392,10 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 	// Same as Pause: a station the speaker fetches itself is not on the UPnP
 	// transport, so the stop has to go to the box's own player.
 	if s.transportKeyFallback(r.Context(), "STOP") {
+		// A CineMate that STR took away from the television goes back to
+		// it (consoleinput.go, #2591). Stop only: the power button keeps
+		// putting the speaker into standby.
+		s.handBackConsoleInput()
 		writeJSON(w, http.StatusOK, map[string]string{"status": "stopped"})
 		return
 	}
@@ -400,6 +404,7 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 		// box yields a "wrong state" UPnP fault that the user need not
 		// see.
 		if isWrongTransportState(err) {
+			s.handBackConsoleInput()
 			writeJSON(w, http.StatusOK, map[string]string{"status": "not_playing"})
 			return
 		}
@@ -414,6 +419,7 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 	if state, ok := s.verifyRendererStopped(r.Context()); !ok {
 		if why, off := s.stopTransportStale(r.Context()); off {
 			s.logger.Info("stop: the UPnP transport still reports PLAYING but "+why+"; not a control wedge", "transportState", state)
+			s.handBackConsoleInput()
 			writeJSON(w, http.StatusOK, map[string]string{"status": "stopped"})
 			return
 		}
@@ -421,6 +427,7 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "stopped", "renderer": "still-playing"})
 		return
 	}
+	s.handBackConsoleInput()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "stopped"})
 }
 

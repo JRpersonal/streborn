@@ -400,6 +400,9 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "source missing", http.StatusBadRequest)
 		return
 	}
+	// The listener picked a source (or the power-off below): a later Stop
+	// has no console input to hand back (consoleinput.go).
+	s.consoleIn.forget()
 	client := &http.Client{Timeout: 6 * time.Second}
 
 	// Special case STANDBY: no ContentItem source at Bose, boxStandby is the
@@ -480,6 +483,11 @@ func (s *Server) handleBoxPower(w http.ResponseWriter, r *http.Request) {
 	}
 	if !decodeJSONRequest(w, r, 256, &req) {
 		return
+	}
+	if !req.On {
+		// Switched off: a Stop later has no console input to hand back.
+		// The power button itself stays a plain standby (consoleinput.go).
+		s.consoleIn.forget()
 	}
 	if s.boxHost == "" {
 		http.Error(w, "box host not configured", http.StatusServiceUnavailable)
