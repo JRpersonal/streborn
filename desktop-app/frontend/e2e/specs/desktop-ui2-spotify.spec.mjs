@@ -314,12 +314,12 @@ test.describe('UI 2.0 Spotify', () => {
     await expect(twice).toBeFocused();
     await expect(card.locator('.sp2-key')).toHaveCount(6);
     await expect(card.locator('#sp2KeysGrid')).toHaveAttribute('aria-labelledby', 'sp2RowTab2');
-    // Key 2 pressed twice is slot 8: it wears the 2x badge, never a "8".
+    // Key 2 pressed twice is slot 8: it shows "8" with the "2× 2" hint beside it (#1077).
     const k8 = key(page, 8);
-    await expect(k8.locator('.row2-badge')).toHaveText(en('preset.row2.badge'));
-    await expect(k8.locator('.sp2-key-n')).not.toContainText('8');
+    await expect(k8.locator('.row2-hint')).toHaveText(en('preset.row2.hint', { n: 2 }));
+    await expect(k8.locator('.sp2-key-n')).toHaveText('8' + en('preset.row2.hint', { n: 2 }));
     await k8.click();
-    const n = en('preset.row2.num', { n: 2 });
+    const n = en('preset.row2.num', { num: 8, n: 2 });
     await expect(card.locator('#sp2Save')).toHaveText(en('ui2.spotify.saveBtn', { n, name: LR.friendlyName }));
     await mock.resetCalls();
     await card.locator('#sp2Save').click();
@@ -346,7 +346,7 @@ test.describe('UI 2.0 Spotify', () => {
     await tick(page, 2_000);
     await expect(keysCard(page).locator('#sp2RowTab2')).toHaveAttribute('aria-selected', 'true');
     await key(page, 11).click();
-    await expect(keysCard(page).locator('#sp2Hint')).toHaveText(en('ui2.spotify.alreadyOnKey', { n: en('preset.row2.num', { n: 5 }), name: LR.friendlyName }));
+    await expect(keysCard(page).locator('#sp2Hint')).toHaveText(en('ui2.spotify.alreadyOnKey', { n: en('preset.row2.num', { num: 11, n: 5 }), name: LR.friendlyName }));
   });
 
   test.describe('a speaker with one row of keys', () => {

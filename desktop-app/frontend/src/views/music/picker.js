@@ -7,7 +7,7 @@ import { keyFailedVerdict, keyHolds, keySavingVerdict, keyVerdict } from '../../
 import { stationLogoChain } from '../../logos.js';
 import { parsePresetConflict } from '../../presetmove.js';
 import { state } from '../../state.js';
-import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, rowSlots, slotKey } from '../../presetrows.js';
+import { boxPresetRows, clampRow, keyNum, keyNumHTML, markRow2Seen, rowSlots } from '../../presetrows.js';
 import { speakerUnitName } from '../../unitname.js';
 import { $, escapeHtml, friendlyErrorText, showError, showToast } from '../../utils.js';
 import { loadPresets } from './presets.js';
@@ -96,11 +96,7 @@ function renderPickSlots({ row, rows, onPick, target, report = null }) {
     const b = document.createElement('button');
     b.className = 'pick-slot' + (p ? ' has' : '') + (row === 2 ? ' row2' : '');
     b.dataset.slot = String(i);
-    const num = row === 2
-      ? '<span class="row2-badge" aria-hidden="true">' + escapeHtml(t('preset.row2.badge')) + '</span>'
-        + '<span class="row2-key" aria-hidden="true">' + escapeHtml(t('preset.key', { n: slotKey(i) })) + '</span>'
-        + '<span class="visually-hidden">' + escapeHtml(keyLabel(i, t)) + '</span>'
-      : escapeHtml(keyLabel(i, t));
+    const num = keyNumHTML(i, t, escapeHtml);
     b.innerHTML = '<div class="ps-num">' + num + '</div><div class="ps-name">' + (p ? escapeHtml(p.name) : escapeHtml(t('preset.pickEmpty'))) + '</div>';
     b.onclick = async () => {
       if (b.getAttribute('aria-disabled') === 'true') return;

@@ -32,7 +32,7 @@ import { loadPresets } from './music/presets.js';
 import { refreshStatus } from './music/status.js';
 import { accountLineHTML, accountRow, accountText, keySlots, spotifyPlaying, syncOptionLabel, syncSources, syncWarning } from './spotifyui2model.js';
 import { noteSpotifyInfo } from './music/keyblocks.js';
-import { boxPresetRows, clampRow, keyLabel, keyNum, markRow2Seen, slotKey } from '../presetrows.js';
+import { boxPresetRows, clampRow, keyHint, keyLabel, keyNum, markRow2Seen } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
 import { blockedHelpHTML, blockedListHTML, blockedOthers, blockedReasonsFromReply, refusalHTML } from '../spotifyrefused.js';
 import { installRefusalSupport } from '../spotifyrefusedsupport.js';
@@ -212,12 +212,13 @@ function keysHTML(m) {
     ${resultHTML(m.result)}`;
 }
 
-// sp2KeyNumHTML is the number square of a key: "3" on the first row, the "2×"
-// badge and "3" on the second, as the Radio view's tiles and the stickers
-// mark a key pressed twice. The label for assistive technology is separate.
+// sp2KeyNumHTML is the number square of a key: "3" on the first row; on the
+// second the key's own number ("7") with the press on the remote in a small
+// badge after it ("2× 1"), as the Radio view's tiles show it. The label for
+// assistive technology is separate.
 function sp2KeyNumHTML(slot) {
   if (!(slot > 6)) return `<span class="sp2-key-n" aria-hidden="true">${slot}</span>`;
-  return `<span class="sp2-key-n is-row2" aria-hidden="true"><span class="row2-badge">${escapeHtml(t('preset.row2.badge'))}</span>${slotKey(slot)}</span>`;
+  return `<span class="sp2-key-n is-row2" aria-hidden="true">${slot}<span class="row2-badge row2-hint">${escapeHtml(keyHint(slot, t))}</span></span>`;
 }
 
 // rowTabsHTML is the 1× | 2× switch over the keys, the same one the Radio

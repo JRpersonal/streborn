@@ -361,7 +361,7 @@ test.describe('UI 2.0: hold a key to save onto it, and its choices', () => {
     await choice(page, 'find').click();
     // Row one is full, so the editor would have chosen key 1 on its own.
     await onKeysTab(page, 8);
-    await expect(page.locator('#kaeHint')).toHaveText(KE('hintEmpty', { n: en('preset.row2.num', { n: 2 }) }));
+    await expect(page.locator('#kaeHint')).toHaveText(KE('hintEmpty', { n: en('preset.row2.num', { num: 8, n: 2 }) }));
     await expect(page.locator('#kaeRadioQ')).toBeFocused();
   });
 

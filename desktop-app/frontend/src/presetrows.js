@@ -3,8 +3,10 @@
 // A speaker whose agent reports presetRows "2" in /api/agent/version keeps
 // twelve keys: slots 1 to 6 are the hardware keys pressed once, slots 7 to 12
 // are the same keys pressed twice quickly (slot 6+n is key n pressed twice).
-// The app never shows "7" to "12": a row-2 key is "Key 1 · 2×". An older agent
-// reports nothing and keeps exactly the one row it always had.
+// Keys are numbered 1 to 12 wherever the app names one (discussion #1077): a
+// row-2 key is "Key 7", with the press on the remote as a small hint beside
+// it ("2× 1"). An older agent reports nothing and keeps exactly the one row
+// it always had.
 //
 // Pure (no DOM, no api.js), so the mapping and the gate are unit-tested.
 
@@ -51,21 +53,44 @@ export function rowSlots(row) {
 }
 
 // keyNum is what goes into a sentence that says "key {{n}}": the plain number
-// for a row-1 key, "1 · 2×" for a row-2 key. t is the i18n lookup.
+// for a row-1 key, "7 (2× 1)" for a row-2 key, so the sentence names the key
+// by its number and still says what to press on the remote. t is the i18n
+// lookup.
 export function keyNum(slot, t) {
   const n = Number(slot);
   if (!(n > ROW_SIZE)) return n;
-  return t('preset.row2.num', { n: n - ROW_SIZE });
+  return t('preset.row2.num', { num: n, n: n - ROW_SIZE });
 }
 
-// keyLabel is the label of a key on its own: "Key 1" or "Key 1 · 2×".
+// keyLabel is the label of a key on its own: "Key 1" or "Key 7 (2× 1)".
 export function keyLabel(slot, t) {
   const n = Number(slot);
   if (!(n > ROW_SIZE)) return t('preset.key', { n });
-  return t('preset.row2.key', { n: n - ROW_SIZE });
+  return t('preset.row2.key', { num: n, n: n - ROW_SIZE });
 }
 
-// nowKeyTag is the key the now-playing line names: "Key 2" or "Key 1 · 2×"
+// keyHint is the small line beside a row-2 key's number that says which press
+// on the remote plays it: "2× 1" for key 7. '' for a row-1 key, whose number
+// is the key on the remote.
+export function keyHint(slot, t) {
+  const n = Number(slot);
+  if (!(n > ROW_SIZE)) return '';
+  return t('preset.row2.hint', { n: n - ROW_SIZE });
+}
+
+// keyNumHTML is the number line of a key tile or key button as markup: "Key 3"
+// on the first row; on the second the key's own number ("Key 7") with the
+// press on the remote in a small badge after it ("2× 1"). Assistive
+// technology reads the one full label ("Key 7 (2× 1)") in place of the two
+// pieces. esc escapes text for HTML.
+export function keyNumHTML(slot, t, esc) {
+  if (slotRow(slot) !== 2) return esc(keyLabel(slot, t));
+  return `<span class="row2-key" aria-hidden="true">${esc(t('preset.key', { n: Number(slot) }))}</span>`
+    + `<span class="row2-badge row2-hint" aria-hidden="true">${esc(keyHint(slot, t))}</span>`
+    + `<span class="visually-hidden">${esc(keyLabel(slot, t))}</span>`;
+}
+
+// nowKeyTag is the key the now-playing line names: "Key 2" or "Key 7 (2× 1)"
 // for a lit STR key, '' when no key of the store plays.
 export function nowKeyTag(activeSlot, t) {
   const n = Number(activeSlot);

@@ -56,7 +56,7 @@ for (const [label, ui2] of [['current layout', false], ['preview', true]]) {
       // the speaker's entries by name (#2464).
       await expect(row(page, 4)).toContainText(T.refused);
       expect(T.refused).toBe("Spotify won't stream this account on “Living Room (STR)”. If the Spotify app also lists “Living Room” without (STR), that one still plays it.");
-      await expect(row(page, 12).locator('.label')).toHaveText('Key 6 twice');
+      await expect(row(page, 12).locator('.label')).toHaveText('Key 12 (2× 6)');
       await expect(row(page, 12)).toContainText("Spotify refused Grace's login on this speaker, so the key played with the speaker's current account instead.");
       if (process.env.E2E_SHOTS && !ui2) {
         await card(page).scrollIntoViewIfNeeded();
@@ -71,7 +71,7 @@ for (const [label, ui2] of [['current layout', false], ['preview', true]]) {
       handler.options.keyNotes = [NOTES[3]];
       await poll(page);
       await expect(row(page, 12)).toBeVisible();
-      await row(page, 12).getByRole('button', { name: 'Dismiss the note on Key 6 twice' }).click();
+      await row(page, 12).getByRole('button', { name: 'Dismiss the note on Key 12 (2× 6)' }).click();
       await expect(card(page)).toBeHidden();
       await poll(page);
       await expect(card(page)).toBeHidden();

@@ -33,7 +33,7 @@ describe('editorKeys', () => {
   it('adds the keys pressed twice on a speaker that keeps a second row', () => {
     const keys = editorKeys(ROW2, PRESETS, t);
     expect(keys).toHaveLength(12);
-    expect(keys[6]).toMatchObject({ slot: 7, row: 2, label: 'Key 1 · 2×', empty: true });
+    expect(keys[6]).toMatchObject({ slot: 7, row: 2, label: 'Key 7 (2× 1)', empty: true });
     // A store that already holds a second-row key proves the row.
     expect(editorKeys(BOX, [...PRESETS, { slot: 9, name: 'KEXP' }], t)).toHaveLength(12);
   });

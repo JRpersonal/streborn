@@ -56,7 +56,7 @@ import { t } from '../../i18n/index.js';
 import { state } from '../../state.js';
 import { escapeAttr, escapeHtml, savePlayingFallsThrough } from '../../utils.js';
 import { sameBoxIdentity } from '../../groups.js';
-import { keyNum } from '../../presetrows.js';
+import { keyNum, keyNumHTML } from '../../presetrows.js';
 import { nativeServiceLabel } from '../../nativeservice.js';
 import { libraryTrackRef, saveLibraryTrackPreset } from '../../librarytrackref.js';
 import { stickerEditorButtonHTML } from '../../stickers/dialog.js';
@@ -464,7 +464,7 @@ function keysHTML(keys) {
       const badge = (hooked.has(k.slot) ? `<span class="kae-key-badge">${escapeHtml(L('whBadge'))}</span>` : '')
         + keyBlockBadgeHTML(blockOf(k.slot), t, { slot: k.slot, scope: 'editor', inButton: true });
       return `<button type="button" class="kae-key${on ? ' is-chosen' : ''}${k.empty ? ' is-empty' : ''}" data-slot="${k.slot}" data-kf="key-${k.slot}" aria-pressed="${on}">`
-        + `<span class="kae-key-top"><span class="kae-key-n">${escapeHtml(k.label)}</span>${badge}</span>`
+        + `<span class="kae-key-top"><span class="kae-key-n">${keyNumHTML(k.slot, t, escapeHtml)}</span>${badge}</span>`
         + `<span class="kae-key-name">${escapeHtml(k.empty ? L('keyEmpty') : k.name)}</span>`
         + keyDetailsHTML(k.details)
         + '</button>';
