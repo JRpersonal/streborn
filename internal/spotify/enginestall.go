@@ -20,10 +20,7 @@
 // Spotify app, a resume, a speaker that re-attached or left are not stalls.
 package spotify
 
-import (
-	"io"
-	"time"
-)
+import "time"
 
 // engineStallWarn is the gap that is worth a line: well past the moments the
 // engine takes between ordinary pages, and short of the lead the speaker
@@ -68,7 +65,7 @@ func (d *oggDrain) noteEngineGap(page []byte) {
 func (d *oggDrain) stampEngineGap() {
 	m := d.m
 	m.mu.Lock()
-	var sink io.Writer = m.sink
+	sink := m.sink
 	m.mu.Unlock()
 	if sink == nil {
 		d.gapFrom, d.gapSink = time.Time{}, nil
