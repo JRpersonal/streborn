@@ -1505,7 +1505,12 @@ func (m *Manager) requestDrainRepause() {
 // no box is attached to the Ogg stream (the box is on another source). Debounced
 // so a burst of events triggers at most one box switch. No-op when a box is
 // already attached (e.g. a normal preset recall already pointed it here).
-func (m *Manager) maybeActivate() {
+func (m *Manager) maybeActivate() { m.maybeActivateFor(false) }
+
+// maybeActivateFor is maybeActivate for an engine event; appPlay says the event
+// is somebody starting playback in the Spotify app (appPlayIntent), which gets
+// the speaker a fresh try past the no-audio guard.
+func (m *Manager) maybeActivateFor(appPlay bool) {
 	m.mu.Lock()
 	cb := m.onActivate
 	if cb == nil || m.sink != nil || time.Since(m.lastActivate) < 5*time.Second ||
@@ -1513,10 +1518,15 @@ func (m *Manager) maybeActivate() {
 		m.mu.Unlock()
 		return
 	}
+	now := time.Now()
+	forgiven := 0
+	if appPlay {
+		forgiven = m.forgiveForAppPlayLocked(now)
+	}
 	// The no-audio guard (idleguard.go): a speaker that accepted the last
 	// switches and never fetched the stream gets no further ones, or every
 	// track the engine finishes fires the next switch (#1065).
-	ok, warn := m.admitActivationLocked(time.Now())
+	ok, warn := m.admitActivationLocked(now)
 	if !ok {
 		// No speaker will be switched over for this play, so the engine must
 		// not play on to nobody (#2204).
@@ -1529,7 +1539,14 @@ func (m *Manager) maybeActivate() {
 	}
 	m.lastActivate = time.Now()
 	m.busy.activateFiredAt = m.lastActivate
+	// A repause a refused attempt left for the drain would pause the engine
+	// again before the speaker this switch points at has attached.
+	m.drainRepause = false
 	m.mu.Unlock()
+	if forgiven > 0 {
+		m.logger.Info("spotify: playback started in the Spotify app, giving the speaker a fresh try despite its earlier attempts without audio",
+			"attempts", forgiven)
+	}
 	m.logger.Info("spotify: app playback detected with box on another source, switching box to Spotify stream")
 	go cb(context.Background())
 }
