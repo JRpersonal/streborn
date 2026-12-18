@@ -522,6 +522,19 @@ belongs in the fork), the detach line carries `seams`, and the
 `spotify_chain` section of `/api/debug/state` keeps the last seam's
 readings for a bundle after the NAND ring has rolled.
 
+### The engine going quiet mid-playback is logged (`enginestall.go`)
+
+The pacing keeps about a dozen seconds of audio ahead of the speaker. When
+go-librespot sends nothing for longer than that, the speaker runs dry: its
+white "Loading" light, and after about twenty seconds of nothing a BAD_URL.
+Field bundles of #1077 and #2550 showed the speaker's own
+`LoadingPleaseWait` about forty seconds into a song with no STR line at all.
+The drain now logs `spotify: the engine sent no audio for a while in the
+middle of playback` with `gapSec` when the next page arrives after five
+seconds or more, measured as the time the drain waited for the engine (its
+own pacing and holds are not counted), and only while the same speaker stayed
+attached and the engine stayed in play. No timer.
+
 ### Lyrics run ahead of the audio: the buffer lag is measured, not corrected
 
 Field report (2026-09): with STR's Spotify entry the lyrics in the Spotify
@@ -1132,6 +1145,28 @@ names counts only, never an account.
 
 Only this speaker is cleared: a login copied to other speakers with "Copy the
 Spotify login" stays there until it is removed on each of them.
+
+A removal while the speaker plays STR's Spotify stream stops the speaker at
+once (`webui/spotifyforget.go`), as a stop of the owner's: the engine restart
+has ended that stream for good. Left alone, the speaker played out its buffer,
+gave up with a BAD_URL half a minute later, and the drop recovery took that
+for a stream to bring back (#1077 Issue 40: a library album the speaker had
+played that morning started by itself).
+
+### A session the Spotify app takes over is the play on record (`activatereason.go`)
+
+The auto-switch (`SetOnActivate`) always points the speaker at the slot-less
+`/spotify/stream.ogg`, but the reason travels with the call
+(`ActivateReasonOf`): a takeover (the app started playback while the speaker
+was on another source), a context change (another playlist picked in the
+app), or a re-point of the same session (an app skip or seek, or any switch
+while one of STR's own recalls is in flight). The first two record the
+slot-less stream as the play on record (`webui.NoteSpotifyAppPlay`), so the
+drop recovery, the skip recovery and the resume repair leave an app session
+to the Spotify app instead of recalling the key, station or library track STR
+started before. Before, the record kept that older play, and a dropped app
+session brought it back: Spotify key 9 recalled hours after it was last
+pressed, or a library album (#1077 Issues 37 and 40, ST10 on v1.20.0).
 
 ### Telling the apps what a key press ended with (`webui/keyoutcome.go`, #2318)
 

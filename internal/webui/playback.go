@@ -939,6 +939,27 @@ func (s *Server) NoteLastPlay(boxURL, title, art, mime string) uint64 {
 	return s.setLastPlay(boxURL, title, art, mime)
 }
 
+// NoteSpotifyAppPlay records that the Spotify app took the speaker over: STR
+// switched it to the engine's slot-less stream (boxURL) for a session somebody
+// started or changed in the Spotify app.
+//
+// Without it the record kept whatever STR had started before, and everything
+// that reads the record to recover a dropped stream acted on that instead
+// (#1077, two field bundles, 2026-12-18). A Liked Songs stream started in the
+// Spotify app dropped after ten minutes, and the drop recovery recalled the
+// Spotify key the speaker had played earlier that day, so another key's
+// playlist started by itself. On another speaker the last STR play was a
+// library album: the owner removed the speaker's only Spotify login while the
+// app's session played, the stream ended, and the recovery pushed the album's
+// first track. With the slot-less stream on record the drop recovery leaves an
+// app session to the Spotify app, as it was written to.
+func (s *Server) NoteSpotifyAppPlay(boxURL string) {
+	if boxURL == "" {
+		return
+	}
+	s.setLastPlay(boxURL, spotifyPanelName, "", "audio/ogg")
+}
+
 // NoteNativeLastPlay is NoteLastPlay for a native radio preset the firmware
 // activated by itself. The record is the same, so the power-on resume and the
 // drop recovery still know what is playing, but it is marked as the box's own

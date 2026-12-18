@@ -1578,13 +1578,19 @@ func (m *Manager) maybeActivateFor(appPlay bool) {
 	// A repause a refused attempt left for the drain would pause the engine
 	// again before the speaker this switch points at has attached.
 	m.drainRepause = false
+	// A recall of STR's own that is still in flight records its play itself;
+	// only a switch outside one is the Spotify app taking the speaker over.
+	reason := ActivateTakeover
+	if m.lastActivate.Before(m.recallUntil) {
+		reason = ActivateRepoint
+	}
 	m.mu.Unlock()
 	if forgiven > 0 {
 		m.logger.Info("spotify: playback started in the Spotify app, giving the speaker a fresh try despite its earlier attempts without audio",
 			"attempts", forgiven)
 	}
 	m.logger.Info("spotify: app playback detected with box on another source, switching box to Spotify stream")
-	go cb(context.Background())
+	go cb(withActivateReason(context.Background(), reason))
 }
 
 // armRepoint applies the shared re-point debounces (activate callback wired,
@@ -1641,7 +1647,7 @@ func (m *Manager) repointForForeignSkip() {
 	if cb == nil {
 		return
 	}
-	go cb(context.Background())
+	go cb(withActivateReason(context.Background(), ActivateRepoint))
 }
 
 // repointBox re-points the box at the Spotify stream even if it is already
@@ -1661,7 +1667,11 @@ func (m *Manager) repointBox(from, to string) {
 	// URIs tell them apart (live 2026-08-15 17:40:52).
 	m.logger.Info("spotify: playlist context changed, re-pointing box to play the new stream",
 		"fromContext", from, "toContext", to)
-	go cb(context.Background())
+	reason := ActivateContextChange
+	if m.recalling() {
+		reason = ActivateRepoint
+	}
+	go cb(withActivateReason(context.Background(), reason))
 }
 
 // repointForPendingContext performs a re-point that will_play announced
