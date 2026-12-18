@@ -25,6 +25,7 @@ import {
   revealScroll,
   reorderStep,
   reorderTarget,
+  zoomFactor,
 } from './ui2stations.js';
 import { moveFavTo } from '../../favorder.js';
 
@@ -494,6 +495,18 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     expect(clampShift(-900, 100, 50, 0, 40)).toBe(-900);
   });
 
+  it('turns a shift on screen into the row\'s own pixels at every text size (discussion #2476)', () => {
+    expect(zoomFactor(['1', '1', '1'])).toBe(1);
+    // Large and Extra large zoom the body (style.css).
+    expect(zoomFactor(['1', '1.15', '1'])).toBeCloseTo(1.15, 10);
+    expect(zoomFactor(['1', '1.3', '1'])).toBeCloseTo(1.3, 10);
+    // Zooms on several levels multiply.
+    expect(zoomFactor(['2', '1.5'])).toBe(3);
+    // Nothing readable counts as 1.
+    expect(zoomFactor(['', 'normal', '0', '-1', 'NaN', undefined])).toBe(1);
+    expect(zoomFactor(null)).toBe(1);
+  });
+
   it('scrolls the list at the edges of the visible band, faster further out', () => {
     // A band from 100 to 600.
     expect(edgeSpeed(350, 100, 600)).toBe(0);
@@ -537,7 +550,14 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     // The carried row stays inside the list, and the drag is heard on the
     // window, so a pointer that leaves the list or loses its capture goes on
     // carrying it (discussion #2476).
-    expect(srcOf('dragUpdate', { file: 'views/music/ui2radio.js' })).toContain('clampShift(');
+    const update = srcOf('dragUpdate', { file: 'views/music/ui2radio.js' });
+    expect(update).toContain('clampShift(');
+    // Worked out on screen, set in the row's own pixels: a larger text size
+    // zooms both, and a shift set as is ran past the list (discussion #2476).
+    expect(update).toMatch(/translateY\(\$\{shift \/ d\.zoom\}px\)/);
+    expect(update).toMatch(/translateY\(\$\{dy \/ d\.zoom\}px\)/);
+    expect(update).not.toMatch(/translateY\(\$\{(shift|dy)\}px\)/);
+    expect(srcOf('slideRows', { file: 'views/music/ui2radio.js' })).toMatch(/translateY\(\$\{dy \/ zoom\}px\)/);
     const wire = srcOf('wireReorder', { file: 'views/music/ui2radio.js' });
     for (const ev of ['pointermove', 'pointerup', 'pointercancel']) expect(wire).toContain(`window.addEventListener('${ev}'`);
     expect(wire).not.toMatch(/res\.addEventListener\('pointer(move|up|cancel)'/);
@@ -564,6 +584,9 @@ describe('favourite rows (#1519, #1663, #2278)', () => {
     // A finger drags the row instead of scrolling the page.
     const css = readFileSync(new URL('./ui2radio.css', import.meta.url), 'utf8');
     expect(css).toMatch(/html\.ui2 \.ui2-st-grip \{[^}]*touch-action: none;/);
+    // A 44 by 44 px target around the 24px handle (discussion #2476).
+    expect(css).toMatch(/html\.ui2 \.ui2-st-grip \{[^}]*position: relative;/);
+    expect(css).toMatch(/html\.ui2 \.ui2-st-grip::before \{[^}]*width: 44px;[^}]*height: 44px;/);
     // The selected row's handle draws no focus ring (its row's tint says it),
     // so an arrow that cannot move the row lights nothing up.
     expect(css).toMatch(/html\.ui2 #view-box #searchResults \.ui2-st\.is-selected \.ui2-st-grip:focus-visible \{\s*outline: none !important;\s*box-shadow: none;/);

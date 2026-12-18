@@ -449,8 +449,9 @@ test.describe('UI 2.0 Favorites, a drag past a long list', () => {
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await page.mouse.down();
     await page.mouse.move(g.x + g.width / 2, vp.height + 60, { steps: 12 });
-    // The pane scrolls on its own until the list's last row is in sight.
-    await expect.poll(() => inView(page, LONG.length - 1)).toBe(true);
+    // The pane scrolls on its own until the list's last row is in sight
+    // (WebKit headless takes longer than the default 5 s for it).
+    await expect.poll(() => inView(page, LONG.length - 1), { timeout: 15_000 }).toBe(true);
     await expect(page.locator('#searchResults .ui2-st-list')).toHaveAttribute('data-drop-at', String(LONG.length - 1));
     // The carried row stays in the pane, not below it.
     const pane = await page.locator('#ui2Main').boundingBox();
@@ -459,5 +460,106 @@ test.describe('UI 2.0 Favorites, a drag past a long list', () => {
     await page.mouse.up();
     const want = LONG.filter((_, i) => i !== 2).concat(LONG[2]);
     await expect(names(page)).toHaveText(want);
+  });
+});
+
+// Discussion #2476 (18 Dec): the carried row never leaves the favourites
+// list, at any text size, wherever the pointer goes; it moves only up and
+// down; letting go out there drops it at that end. The Large and Extra large
+// text sizes zoom the body, and a shift worked out on screen but set as is
+// carried the row 15 or 30 percent further, out of the list and the pane.
+const SCALES = [['Normal', ''], ['Large', 'a11y-scale-l'], ['Extra large', 'a11y-scale-xl']];
+const setScale = (page, cls) => page.evaluate((c) => {
+  const el = document.documentElement;
+  el.classList.remove('a11y-scale-l', 'a11y-scale-xl');
+  if (c) el.classList.add(c);
+}, cls);
+const dropAt = (page) => page.locator('#searchResults .ui2-st-list');
+// Waits for the pane's scroll along to end: two reads a few frames apart.
+async function settled(page) {
+  await expect.poll(async () => {
+    const a = await mainTop(page);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    return a === await mainTop(page);
+  }, { timeout: 10_000 }).toBe(true);
+}
+// The carried row n stands inside the list and inside the part of the pane
+// on screen, at its own left edge (x).
+async function expectHeld(page, n, x) {
+  const m = await page.evaluate((k) => {
+    const r = document.querySelectorAll('#searchResults .ui2-st')[k].getBoundingClientRect();
+    const l = document.querySelector('#searchResults .ui2-st-list').getBoundingClientRect();
+    const p = document.getElementById('ui2Main').getBoundingClientRect();
+    return {
+      top: r.top, bottom: r.bottom, left: r.left,
+      listTop: l.top, listBottom: l.bottom, paneTop: Math.max(p.top, 0), paneBottom: Math.min(p.bottom, window.innerHeight),
+    };
+  }, n);
+  expect(m.top).toBeGreaterThanOrEqual(m.listTop - 1);
+  expect(m.bottom).toBeLessThanOrEqual(m.listBottom + 1);
+  expect(m.top).toBeGreaterThanOrEqual(m.paneTop - 1);
+  expect(m.bottom).toBeLessThanOrEqual(m.paneBottom + 1);
+  expect(Math.abs(m.left - x)).toBeLessThanOrEqual(1);
+}
+
+for (const [list, seed, all] of [['a short list', SEED, NAMES], ['a long list', LONG_SEED, LONG]]) {
+  test.describe(`UI 2.0 Favorites, ${list} holds the carried row at every text size`, () => {
+    test.use({ ui2: true, scenario: seed });
+
+    for (const [label, cls] of SCALES) {
+      test(`${label}: a pointer far below, then far above the list keeps the row inside it`, async ({ app }) => {
+        const { page } = app;
+        await setScale(page, cls);
+        await page.locator('#favModeBtn').click();
+        await expect(names(page)).toHaveText(all);
+        await row(page, 2).scrollIntoViewIfNeeded();
+        const g = await grip(page, 2).boundingBox();
+        const x = (await row(page, 2).boundingBox()).x;
+        const vp = page.viewportSize();
+        await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+        await page.mouse.down();
+        // Far below the window and off to the side.
+        await page.mouse.move(g.x + 300, vp.height + 200, { steps: 15 });
+        await expect(dropAt(page)).toHaveAttribute('data-drop-at', String(all.length - 1), { timeout: 10_000 });
+        await settled(page);
+        await expectHeld(page, 2, x);
+        // Far above the window: over the search row, the title and the bar.
+        await page.mouse.move(g.x + 300, -200, { steps: 15 });
+        await expect(dropAt(page)).toHaveAttribute('data-drop-at', '0', { timeout: 10_000 });
+        await settled(page);
+        await expectHeld(page, 2, x);
+        await page.mouse.up();
+        await expect(names(page)).toHaveText([all[2], ...all.filter((_, i) => i !== 2)]);
+      });
+    }
+  });
+}
+
+test.describe('UI 2.0 Favorites, the handle\'s target', () => {
+  test.use({ ui2: true, scenario: SEED });
+
+  // Discussion #2476: a finger needs 44 by 44 px; the dots stay as small.
+  test('a press anywhere in 44 by 44 px around the dots takes the handle, and drags from there', async ({ app }) => {
+    const { page } = app;
+    await openFavorites(page);
+    const b = await grip(page, 1).boundingBox();
+    expect(Math.round(b.width)).toBe(24);
+    const c = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    for (const [dx, dy] of [[-21, -21], [21, -21], [-21, 21], [21, 21]]) {
+      const hit = await page.evaluate(([px, py]) => {
+        const el = document.elementFromPoint(px, py);
+        const g = el && el.closest('.ui2-st-grip');
+        return g ? g.dataset.i : null;
+      }, [c.x + dx, c.y + dy]);
+      expect(hit, `${dx},${dy}`).toBe('1');
+    }
+    // A press at the frame's corner carries the row.
+    const target = await row(page, 3).boundingBox();
+    await page.mouse.move(c.x - 20, c.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(c.x - 20, target.y + target.height - 6, { steps: 10 });
+    await expect(row(page, 1)).toHaveClass(/is-dragging/);
+    await page.mouse.up();
+    await expect(names(page)).toHaveText(order([0, 2, 3, 1, 4]));
   });
 });
