@@ -410,6 +410,27 @@ func coprocessorWLANModeAt(path string) string {
 	return ""
 }
 
+// stickReadMarkPath is where run.sh records that THIS boot read STR's files
+// from a stick, and which version the stick carried (tmpfs, gone after a
+// reboot; internal/webui/usbstick.go reports the same file to the app). A
+// variable so the test can point it at a temp file.
+var stickReadMarkPath = "/tmp/streborn-stick-read"
+
+// stickReadThisBootAt says whether the mark at path exists, and the stick's
+// version from its version= line ("" when the line is missing).
+func stickReadThisBootAt(path string) (stickVersion string, read bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "version="); ok {
+			return v, true
+		}
+	}
+	return "", true
+}
+
 // maybeRebootAfterBootstrapSync reboots the box once so a freshly
 // written run-override.sh / rc.local take effect immediately instead
 // of on the user's next manual power-cycle. This is the "STR reboots
@@ -433,6 +454,8 @@ func coprocessorWLANModeAt(path string) string {
 // SoundTouch 20 came back on Ethernet only and never returned to Wi-Fi.
 //
 // Guarded so it can never loop:
+//   - If this boot read a stick, do not reboot: the stick puts its own
+//     boot files back on the next boot anyway.
 //   - If the embedded fingerprint cannot be computed, do not reboot.
 //   - If we already rebooted for exactly this fingerprint (marker
 //     matches) yet the sync still reported a change, the NAND write is
@@ -442,6 +465,21 @@ func maybeRebootAfterBootstrapSync(logger *slog.Logger) {
 	if mode := coprocessorWLANMode(); mode != "" {
 		logger.Warn("bootstrap reboot: skipped on a coprocessor Wi-Fi chassis, the refreshed boot path takes effect on this speaker's next boot instead",
 			"wlanMode", mode)
+		return
+	}
+	// A stick read on this boot explains the difference by itself: run.sh puts
+	// the stick's run.sh and rc.local onto the NAND at every start, so a stick
+	// from another release leaves boot files that do not match this agent, and
+	// the next boot with the stick in does exactly the same again. A reboot
+	// changes nothing then. Without this, the loop guard below logged it as an
+	// ERROR that the NAND write does not persist, which sent the analysis of a
+	// tester's bundle the wrong way (#2096: a v1.16.0 install stick left in a
+	// SoundTouch 10 on v1.20.2), and on the first such boot of a release the
+	// speaker rebooted once for nothing. The agent's own copies are on the NAND
+	// again from the sync above and run on the first boot without the stick.
+	if stickVersion, read := stickReadThisBootAt(stickReadMarkPath); read {
+		logger.Warn("bootstrap reboot: skipped, this boot read a stick that puts its own boot files back at every start; this agent's copies are on the NAND again and run on the first boot without the stick",
+			"stickVersion", stickVersion, "agentVersion", version)
 		return
 	}
 	stamp := embeddedBootstrapStamp()
