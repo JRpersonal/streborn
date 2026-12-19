@@ -3405,9 +3405,45 @@ function presetStoredArt(art) {
    every candidate had failed and the image was removed. The once-a-minute
    repaint for #1233 then rebuilt the grid and walked every chain again, so the
    keys flickered through those states. */
+/* wellFormedText replaces every lone UTF-16 surrogate with U+FFFD and keeps a
+   surrogate pair (an emoji) whole, so encodeURIComponent cannot throw on it.
+   Same as the desktop app's utils.js wellFormed (#2640). */
+function wellFormedText(s) {
+  var str = String(s == null ? '' : s);
+  if (typeof str.toWellFormed === 'function') return str.toWellFormed();
+  var out = '';
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      var d = str.charCodeAt(i + 1);
+      if (d >= 0xdc00 && d <= 0xdfff) { out += str.charAt(i) + str.charAt(i + 1); i++; continue; }
+      out += '\ufffd';
+      continue;
+    }
+    out += (c >= 0xdc00 && c <= 0xdfff) ? '\ufffd' : str.charAt(i);
+  }
+  return out;
+}
+/* The letter-or-digit test is built at run time inside try: a /u literal on a
+   browser without Unicode property escapes would stop the whole page from
+   parsing. Without it, the first whole character is shown. */
+var MONO_LETTER = null;
+try { MONO_LETTER = new RegExp('[\\p{L}\\p{N}]', 'u'); } catch (e) {}
+/* presetMonogramLetter is the desktop app's monogramLetter (logos.js): the
+   name's first letter or digit, taken whole. charAt(0) gave half of the
+   emoji's surrogate pair for "\u{1F4FA} RFI Monde" and encodeURIComponent threw on
+   it, so the keys grid and the favourites list failed to draw (#2640). */
+function presetMonogramLetter(name) {
+  var chars = Array.from(wellFormedText(name).trim());
+  var pick = '';
+  for (var i = 0; i < chars.length && MONO_LETTER; i++) {
+    if (MONO_LETTER.test(chars[i])) { pick = chars[i]; break; }
+  }
+  return (pick || chars[0] || '?').toUpperCase();
+}
 function presetMonogram(name) {
-  var raw = String(name || '?').trim();
-  var ch = (raw.charAt(0) || '?').toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  var raw = wellFormedText(name || '?').trim();
+  var ch = presetMonogramLetter(raw).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   var h = 0;
   var seed = raw || '?';
   for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
@@ -3415,7 +3451,12 @@ function presetMonogram(name) {
     '<rect width="160" height="160" rx="14" fill="hsl(' + (h % 360) + ' 40% 38%)"/>' +
     '<text x="80" y="108" font-family="Segoe UI,Arial,sans-serif" font-size="84" ' +
     'font-weight="700" fill="#ffffff" text-anchor="middle">' + ch + '</text></svg>';
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  try {
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  } catch (e) {
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">' +
+      '<rect width="160" height="160" rx="14" fill="hsl(0 0% 38%)"/></svg>');
+  }
 }
 var SPOTIFY_GLYPH = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20168%20168'%3E%3Ccircle%20cx='84'%20cy='84'%20r='84'%20fill='%231ED760'/%3E%3Cpath%20fill='none'%20stroke='%23000'%20stroke-width='13'%20stroke-linecap='round'%20d='M37%2099c30-9%2065-7%2092%209M35%2075c34-10%2076-7%20105%2011M33%2050c38-11%2086-7%20118%2012'/%3E%3C/svg%3E";
 

@@ -28,7 +28,7 @@ import { DETAIL_SEP } from '../../presetdetails.js';
 import { keyLabel, keyNum } from '../../presetrows.js';
 import { state } from '../../state.js';
 import { speakerUnitName } from '../../unitname.js';
-import { $, escapeHtml, friendlyErrorText, getBoxLabel } from '../../utils.js';
+import { $, escapeHtml, friendlyErrorText, getBoxLabel, rowsHTML } from '../../utils.js';
 import { KEY_NOTE_FADE_MS, OK_FADE_MS, fadeOk, playVerdict, startingVerdict, verdictFromPlayState } from '../../shell2/feedback.js';
 import { folderKeyFromPresets, isFolderKeyRefusal, isLibraryFav, libraryFavCard } from '../../libraryfav.js';
 import { strBoxes } from '../../boxes.js';
@@ -597,10 +597,10 @@ export function renderUi2Stations(res, list, hintHtml) {
   // (discussion #2278). Elsewhere this changes nothing.
   const box = scrollBoxOf(res);
   const kept = box ? box.scrollTop : 0;
-  res.innerHTML = `${hintHtml}<ul class="ui2-st-list">${list.map((s, i) => {
+  res.innerHTML = `${hintHtml}<ul class="ui2-st-list">${rowsHTML(list, (s, i) => {
     const key = stationKey(s);
     return stationRowHTML(s, i, { speaker, fav: isFav(s), open: open.has(key), status: status.get(key) || null, move: favTab, selected: !!selectedKey && key === selectedKey });
-  }).join('')}</ul>`;
+  })}</ul>`;
   res.querySelectorAll('.ui2-st').forEach((li) => rowFix(li, status.get(li.dataset.key) || null));
   if (box && box.scrollTop !== kept) box.scrollTop = kept;
 }

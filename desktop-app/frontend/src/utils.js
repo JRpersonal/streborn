@@ -178,8 +178,58 @@ export function decodeXmlEntities(s) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    .replace(/&#(\d+);/g, (_, n) => charFromCodePoint(parseInt(n, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => charFromCodePoint(parseInt(h, 16)));
+}
+
+// charFromCodePoint is the character a numeric character reference names.
+// String.fromCharCode keeps only the low 16 bits, so "&#128250;" (the TV
+// emoji) came out as an unrelated private-use character, and a reference to a
+// lone surrogate made a string that encodeURIComponent refuses (#2640). A code
+// point XML does not allow becomes U+FFFD, the replacement character.
+function charFromCodePoint(n) {
+  if (!(n > 0 && n <= 0x10ffff) || (n >= 0xd800 && n <= 0xdfff)) return '\ufffd';
+  return String.fromCodePoint(n);
+}
+
+// wellFormed returns s with every lone UTF-16 surrogate replaced by U+FFFD, so
+// the string survives encodeURIComponent, TextEncoder and JSON round trips.
+// A surrogate pair (an emoji such as the one in "\u{1F4FA} RFI Monde") is kept whole.
+// A half pair appears when a string is cut per UTF-16 code unit (charAt,
+// slice, substring); encodeURIComponent then throws a URIError, which WebKit
+// words as "String contained an illegal UTF-16 sequence" (#2640).
+export function wellFormed(s) {
+  const str = String(s == null ? '' : s);
+  if (typeof str.toWellFormed === 'function') return str.toWellFormed();
+  let out = '';
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = str.charCodeAt(i + 1);
+      if (d >= 0xdc00 && d <= 0xdfff) { out += str[i] + str[i + 1]; i++; continue; }
+      out += '\ufffd';
+      continue;
+    }
+    out += (c >= 0xdc00 && c <= 0xdfff) ? '\ufffd' : str[i];
+  }
+  return out;
+}
+
+// rowsHTML renders one HTML string per entry of a result list and joins them.
+// An entry whose rendering throws costs only its own row, never the whole list
+// (#2640: one station name broke every result of a search). Indices stay those
+// of the list, so data-i on the rows that are drawn still points at the right
+// entry.
+export function rowsHTML(list, render) {
+  let out = '';
+  (list || []).forEach((s, i) => {
+    try {
+      out += render(s, i);
+    } catch (err) {
+      console.warn('result row skipped', i, err);
+    }
+  });
+  return out;
 }
 
 export function formatNumber(n) {
@@ -515,7 +565,7 @@ export function groupFollowerNames(members, boxes, masterID, locale) {
 // Percent-encoding those six is valid everywhere a percent-encoded octet is,
 // so mail clients receive the same text.
 export function encodeURIStrict(s) {
-  return encodeURIComponent(s).replace(/[!'()*~]/g,
+  return encodeURIComponent(wellFormed(s)).replace(/[!'()*~]/g,
     (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 }
 
