@@ -8,7 +8,6 @@ import {
   ApplyUpdate,
   BrowserOpenURL,
   CheckAppUpdate,
-  ClipboardSetText,
   DownloadUpdate,
   EventsOn,
   NewerCopyNextToThisOne,
@@ -105,7 +104,11 @@ export async function checkAppUpdate(manual) {
     // as a second update prompt (#1154).
     maybeShowSpeakerUpdateCard();
     deps.checkBoxUpdate();
-    if (noticeDismissed('appUpdate', m.version)) {
+    // A winget copy whose upgrade failed in the previous run continues the
+    // update the user already asked for, once, whatever was dismissed.
+    const continueAfterWinget = !!(state.appInfo && state.appInfo.installedViaWinget)
+      && !!state.wingetFailure && !state.wingetFallbackStarted;
+    if (!continueAfterWinget && noticeDismissed('appUpdate', m.version)) {
       renderAppUpdateCheckLink(banner, '');
       return { outcome: 'available', version: m.version };
     }
@@ -145,10 +148,10 @@ export async function checkAppUpdate(manual) {
     // Label makes the target unambiguous: this updates THE APP itself, not the
     // speaker (a non-technical user clicked the speaker-update expecting the app
     // to update, and ended up with two .exe copies downloaded by hand).
-    // A copy winget installed updates through winget (see wingetupdate.js), but
-    // the button reads like any other update: winget is the mechanism, not
-    // something the user needs to know about or decide, so naming it in the
-    // button only confused people.
+    // A copy winget installed asks winget first and otherwise updates from the
+    // download (see wingetupdate.js), but the button reads like any other
+    // update: winget is the mechanism, not something the user needs to know
+    // about or decide, so naming it in the button only confused people.
     const viaWinget = !!(state.appInfo && state.appInfo.installedViaWinget);
     const installLabel = isMacOS ? t('banner.downloadAppUpdate') : t('banner.installAppNow');
     banner.innerHTML = `
@@ -157,12 +160,6 @@ export async function checkAppUpdate(manual) {
       <button class="banner-close" id="appUpdateDismiss" aria-label="${escapeAttr(t('banner.dismiss'))}" title="${escapeAttr(t('banner.dismissTitle'))}">&times;</button>
     `;
     banner.classList.remove('hidden');
-    // The winget upgrade the previous run started came back with an error:
-    // say so above the button, with the command to run by hand.
-    if (viaWinget && state.wingetFailure) {
-      banner.insertAdjacentHTML('afterbegin', wingetNoteHTML(state.wingetFailure));
-      wireWingetCopy(banner, state.wingetFailure.command);
-    }
     // There is no Windows installer: the release is a bare exe (versioned
     // STR-Windows-vX.Y.Z.exe up to v1.0.1, STR-Windows.exe since), so updating
     // by hand means downloading a second file into the same folder and
@@ -192,9 +189,21 @@ export async function checkAppUpdate(manual) {
     const notesLink = $('appUpdateNotes');
     if (notesLink) notesLink.onclick = (e) => { e.preventDefault(); BrowserOpenURL(releasesUrl); };
     const dl = $('appUpdateBtn');
+    const fallbackUrl = dlUrl || latestUrl;
     if (dl) dl.onclick = viaWinget
-      ? () => runWingetUpdate(m.version, dl, installLabel)
-      : () => runAppUpdate(m.version, dl, installLabel, isMacOS, dlUrl || latestUrl);
+      ? () => runWingetUpdate(m.version, dl, installLabel, fallbackUrl)
+      : () => runAppUpdate(m.version, dl, installLabel, isMacOS, fallbackUrl);
+    // The winget upgrade the previous run started came back with an error.
+    // The user had pressed Install, so the update carries on by itself, from
+    // the download this time, with one line above the button saying why.
+    if (dl && continueAfterWinget) {
+      state.wingetFallbackStarted = true;
+      const note = document.createElement('div');
+      note.className = 'app-update-text app-update-winget';
+      note.textContent = state.wingetFailure.text;
+      banner.insertBefore(note, banner.firstChild);
+      runAppUpdate(m.version, dl, installLabel, false, fallbackUrl);
+    }
     // Clicking it away is allowed and remembered, for THIS version only. The
     // next release is news again and says so; the user dismisses that one in
     // turn or installs it.
@@ -296,41 +305,30 @@ function showDebHandoff() {
   banner.classList.remove('hidden');
 }
 
-// wingetNoteHTML renders a winget note for the update banner: the text and,
-// when there is one, the command to run by hand with a Copy button.
-function wingetNoteHTML(view) {
-  const cmd = view.command
-    ? `<code class="app-update-cmd">${escapeHtml(view.command)}</code><button class="btn app-update-copy" data-winget-copy>${escapeHtml(t('banner.wingetCopy'))}</button>`
-    : '';
-  return `<div class="app-update-text app-update-winget"><span>${escapeHtml(view.text)}</span>${cmd}</div>`;
-}
-
-function wireWingetCopy(root, command) {
-  const b = root.querySelector('[data-winget-copy]');
-  if (b && command) b.onclick = () => { ClipboardSetText(command).catch(() => {}); };
-}
-
-// runWingetUpdate is runAppUpdate for a copy winget installed. Nothing is
-// downloaded here: the backend asks winget whether it offers the version,
-// starts `winget upgrade` in a hidden helper and quits, and the helper starts
-// the app again when winget is done. When it cannot, the banner shows the
-// command to run by hand.
-async function runWingetUpdate(version, btn, installLabel) {
+// runWingetUpdate is runAppUpdate for a copy winget installed. The backend
+// asks winget whether it offers the version; if it does, it starts `winget
+// upgrade` in a hidden helper and quits, and the helper starts the app again
+// when winget is done. Whenever winget is not the way (it does not offer the
+// version yet, cannot be found or asked, failed last time), the same button
+// goes straight on with the normal download and install. Nobody is sent to a
+// terminal or told to come back in a few days.
+async function runWingetUpdate(version, btn, installLabel, fallbackUrl) {
   btn.disabled = true;
   btn.textContent = t('banner.connecting');
+  let view = { kind: 'download' };
   try {
-    const res = await UpdateViaWinget(version);
-    const view = wingetOutcomeView(res, version, t);
-    const banner = $('appUpdateBanner');
-    if (!banner) { showToast(view.text, 15000); return; }
-    banner.innerHTML = wingetNoteHTML(view);
-    banner.classList.remove('hidden');
-    wireWingetCopy(banner, view.command);
+    view = wingetOutcomeView(await UpdateViaWinget(version), t);
   } catch (e) {
-    btn.disabled = false;
-    btn.textContent = installLabel;
-    showError(t('banner.updateFailed', { err: String(e) }));
+    try { console.warn('UpdateViaWinget failed, updating from the download', e); } catch {}
   }
+  if (view.kind === 'started') {
+    // The app closes in a moment; the button keeps a few words, the toast
+    // says the rest.
+    btn.textContent = t('banner.installing');
+    showToast(view.text, 15000);
+    return;
+  }
+  return runAppUpdate(version, btn, installLabel, false, fallbackUrl);
 }
 
 async function runAppUpdate(version, btn, installLabel, isMacOS, fallbackUrl) {

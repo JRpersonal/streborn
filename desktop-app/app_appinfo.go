@@ -56,9 +56,9 @@ type AppInfo struct {
 	// false. The stamp is fixed at the source too, but a clock should not have
 	// been the authority in the first place.
 	AgentSha256 string `json:"agentSha256"`
-	// InstalledViaWinget is true for a copy winget installed. Its update runs
-	// through winget (UpdateViaWinget) instead of the in-app exe swap, and the
-	// banner says so. See winget.go.
+	// InstalledViaWinget is true for a copy winget installed. Its update asks
+	// winget first (UpdateViaWinget) and falls back to the in-app download and
+	// swap whenever winget does not offer the version. See winget.go.
 	InstalledViaWinget bool `json:"installedViaWinget"`
 	// LinuxPackage is "deb" or "rpm" for a Linux copy a package installed, empty
 	// otherwise. Such a copy hands its update to the system's package

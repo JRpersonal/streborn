@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -57,9 +58,6 @@ func TestWingetCommands(t *testing.T) {
 			t.Errorf("wingetShowArgs(%q) = %v, want %v", v, got, exp)
 		}
 	}
-	if !strings.Contains(errWingetManaged.Error(), want) {
-		t.Errorf("errWingetManaged does not name the command: %v", errWingetManaged)
-	}
 }
 
 func TestWingetUpgradeScript(t *testing.T) {
@@ -102,20 +100,157 @@ func TestFindWinget(t *testing.T) {
 	}
 }
 
+// Everything except a started helper falls back to the download, so no
+// outcome leaves the user waiting for winget or holding a terminal command.
 func TestWingetOutcome(t *testing.T) {
 	cmd := wingetManualCommand()
 	cases := map[string]WingetUpdateResult{
-		wingetReasonStarted:     {Started: true, Command: cmd, Reason: wingetReasonStarted},
-		wingetReasonNotOffered:  {NotYet: true, Command: cmd, Reason: wingetReasonNotOffered},
-		wingetReasonNotFound:    {Command: cmd, Reason: wingetReasonNotFound},
-		wingetReasonStartFailed: {Command: cmd, Reason: wingetReasonStartFailed},
-		wingetReasonNotManaged:  {Command: cmd, Reason: wingetReasonNotManaged},
-		wingetReasonUnsupported: {Command: cmd, Reason: wingetReasonUnsupported},
+		wingetReasonStarted:      {Started: true, Command: cmd, Reason: wingetReasonStarted},
+		wingetReasonNotOffered:   {Fallback: true, Command: cmd, Reason: wingetReasonNotOffered},
+		wingetReasonNotFound:     {Fallback: true, Command: cmd, Reason: wingetReasonNotFound},
+		wingetReasonStartFailed:  {Fallback: true, Command: cmd, Reason: wingetReasonStartFailed},
+		wingetReasonNotManaged:   {Fallback: true, Command: cmd, Reason: wingetReasonNotManaged},
+		wingetReasonFailedBefore: {Fallback: true, Command: cmd, Reason: wingetReasonFailedBefore},
+		wingetReasonUnsupported:  {Fallback: true, Command: cmd, Reason: wingetReasonUnsupported},
 	}
 	for reason, want := range cases {
 		if got := wingetOutcome(reason); got != want {
 			t.Errorf("wingetOutcome(%q) = %+v, want %+v", reason, got, want)
 		}
+	}
+}
+
+// After the previous run's winget upgrade failed, this run does not hand
+// winget the same job again: UpdateViaWinget answers Fallback at once.
+func TestUpdateViaWingetFallsBackAfterAFailedRun(t *testing.T) {
+	t.Cleanup(func() { wingetFailedLastRun.Store(false) })
+	a := &App{logger: slog.New(slog.DiscardHandler)}
+	wingetFailedLastRun.Store(true)
+	res, err := a.UpdateViaWinget("v1.20.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Started || !res.Fallback {
+		t.Errorf("got %+v, want a fallback to the download", res)
+	}
+	if _, managed := wingetManagedExe(); managed && res.Reason != wingetReasonFailedBefore {
+		t.Errorf("reason %q, want %q", res.Reason, wingetReasonFailedBefore)
+	}
+}
+
+// fakeRecord is a winget ARP entry in memory.
+type fakeRecord map[string]string
+
+func (r fakeRecord) GetString(name string) (string, error) {
+	v, ok := r[name]
+	if !ok {
+		return "", os.ErrNotExist
+	}
+	return v, nil
+}
+
+func (r fakeRecord) SetString(name, value string) error {
+	r[name] = value
+	return nil
+}
+
+const testWingetExe = `C:\Users\someone\AppData\Local\Microsoft\WinGet\Packages\JRpersonal.STReborn_Microsoft.Winget.Source_8wekyb3d8bbwe\streborn.exe`
+
+func wingetRecordAsWritten() fakeRecord {
+	return fakeRecord{
+		"WinGetPackageIdentifier": "JRpersonal.STReborn",
+		"WinGetInstallerType":     "portable",
+		"DisplayVersion":          "1.3.0",
+		"TargetFullPath":          testWingetExe,
+		"SHA256":                  "fe5e6af67dbce9964fc971c28b85840ba1da9262df250bbccdc8f7dbf04232b2",
+	}
+}
+
+func TestUpdateWingetRecord(t *testing.T) {
+	const sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	t.Run("own portable record", func(t *testing.T) {
+		rec := wingetRecordAsWritten()
+		// Same file, spelled the way another caller might.
+		exe := strings.ToLower(strings.ReplaceAll(testWingetExe, `\`, "/"))
+		if err := updateWingetRecord(rec, exe, "1.20.1", sum); err != nil {
+			t.Fatal(err)
+		}
+		if rec["DisplayVersion"] != "1.20.1" || rec["SHA256"] != sum {
+			t.Errorf("record = %v", rec)
+		}
+		if rec["TargetFullPath"] != testWingetExe {
+			t.Errorf("the file path must stay as winget wrote it, got %q", rec["TargetFullPath"])
+		}
+	})
+	refuse := map[string]func(fakeRecord){
+		"another file":           func(r fakeRecord) { r["TargetFullPath"] = `C:\Elsewhere\streborn.exe` },
+		"not portable":           func(r fakeRecord) { r["WinGetInstallerType"] = "msi" },
+		"no installer type":      func(r fakeRecord) { delete(r, "WinGetInstallerType") },
+		"no file in the record":  func(r fakeRecord) { delete(r, "TargetFullPath") },
+		"empty file in a record": func(r fakeRecord) { r["TargetFullPath"] = "" },
+	}
+	for name, spoil := range refuse {
+		t.Run(name, func(t *testing.T) {
+			rec := wingetRecordAsWritten()
+			spoil(rec)
+			if err := updateWingetRecord(rec, testWingetExe, "1.20.1", sum); err == nil {
+				t.Fatal("a record that is not winget's for this file was changed")
+			}
+			if rec["DisplayVersion"] != "1.3.0" {
+				t.Errorf("version changed to %q", rec["DisplayVersion"])
+			}
+		})
+	}
+	t.Run("nothing to record", func(t *testing.T) {
+		rec := wingetRecordAsWritten()
+		if err := updateWingetRecord(rec, testWingetExe, "", sum); err == nil {
+			t.Error("empty version accepted")
+		}
+		if err := updateWingetRecord(rec, testWingetExe, "1.20.1", ""); err == nil {
+			t.Error("empty checksum accepted")
+		}
+		if rec["DisplayVersion"] != "1.3.0" || rec["SHA256"] != wingetRecordAsWritten()["SHA256"] {
+			t.Errorf("record changed: %v", rec)
+		}
+	})
+}
+
+func TestWingetRecordKey(t *testing.T) {
+	if got := wingetRecordKey(testWingetExe); got != "JRpersonal.STReborn_Microsoft.Winget.Source_8wekyb3d8bbwe" {
+		t.Errorf("got %q", got)
+	}
+	if got := wingetRecordKey("streborn.exe"); got != "" {
+		t.Errorf("bare file: got %q", got)
+	}
+}
+
+func TestWingetVersion(t *testing.T) {
+	for in, want := range map[string]string{
+		"v1.20.1":  "1.20.1",
+		"1.20.1":   "1.20.1",
+		" v2.0.10": "2.0.10",
+		"":         "",
+		"v1.20":    "",
+		"latest":   "",
+	} {
+		if got := wingetVersion(in); got != want {
+			t.Errorf("wingetVersion(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The checksum is the one winget records: lower-case hex SHA256 of the file.
+func TestFileSHA256(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "streborn.exe")
+	if err := os.WriteFile(p, []byte("abc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := fileSHA256(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" {
+		t.Errorf("got %s", got)
 	}
 }
 

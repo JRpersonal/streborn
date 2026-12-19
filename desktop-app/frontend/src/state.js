@@ -217,7 +217,8 @@ export const state = {
   otaTargetHost: undefined,   // host being updated, '__batch__' for update-all; null once finished
   otaTargetName: undefined,   // its name for the "already running" toast; null once finished
   appUpdateVersion: '',       // version of the app update on offer
-  wingetFailure: null,        // { text, command } after a failed winget update
+  wingetFailure: null,        // { text } after a failed winget update
+  wingetFallbackStarted: false, // that update was continued from the download
 
   // -- Setup and settings
   sessionPrep: null,          // { ssid, pass } of the stick prepared in this session
