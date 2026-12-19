@@ -2524,8 +2524,25 @@ jobs:
       # backlog, a komac hiccup) must not keep the Homebrew tap on the old
       # version. v1.0.3 lost its cask update exactly that way while the first
       # winget submission was still in Microsoft's manual review.
-      - name: Update winget (komac)
+      # A dead WINGET_TOKEN made komac stop with a bare "Error:" from 1.5.3 on,
+      # and continue-on-error kept the job green, so winget sat on old versions
+      # for six weeks unnoticed (2026-12-19). Check the token first and say so.
+      - name: Check the winget token
+        id: wingettoken
         if: env.HAS_WINGET_TOKEN == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if ! login=$(gh api user --jq .login 2>&1); then
+            echo "::error title=winget not updated::WINGET_TOKEN is rejected by GitHub (${login}). It has most likely expired: create a new token with public_repo scope and store it as the WINGET_TOKEN secret, then re-run this job."
+            exit 1
+          fi
+          echo "WINGET_TOKEN belongs to ${login}"
+
+      - name: Update winget (komac)
+        id: winget
+        if: env.HAS_WINGET_TOKEN == 'true' && steps.wingettoken.outcome == 'success'
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
@@ -2544,6 +2561,10 @@ jobs:
             --release-notes-url "https://github.com/JRpersonal/streborn/releases/tag/${TAG}" \
             --submit \
             --urls "https://github.com/JRpersonal/streborn/releases/download/${TAG}/STR-Windows.exe"
+
+      - name: Report a failed winget submission
+        if: steps.winget.outcome == 'failure'
+        run: echo "::error title=winget not updated::komac could not submit ${TAG} to winget-pkgs, so winget users stay on the old version. Read the komac step above, fix the cause and re-run this job."
 
       - name: Skip notice (Homebrew)
         if: env.HAS_TAP_TOKEN != 'true'
