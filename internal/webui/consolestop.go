@@ -9,6 +9,12 @@ package webui
 // selects it again on Stop. Only on Stop: the power button keeps putting the
 // speaker into standby, and a power-off or a source the listener picks makes
 // STR forget the input.
+//
+// The CineMate itself turned out not to take its TV input from the adapter at
+// all (v1.20.1 diagnostic, 2026-12-19): /select LOCAL is refused with 1005,
+// and the AUX key leaves the adapter on INVALID_SOURCE after a moment of
+// LOCAL. So a console's LOCAL is not handed back; Stop just stops there. A
+// soundbar's PRODUCT socket still is.
 
 import (
 	"context"
@@ -110,6 +116,56 @@ func (s *Server) waitForSource(ctx context.Context, src string) bool {
 	}
 }
 
+// localHoldFor is how long LOCAL must stay after the AUX key before the switch
+// counts. A CineMate 120's adapter showed LOCAL for 16 ms to 2 s after the
+// key, then INVALID_SOURCE: the console had been asked and did not follow
+// (#2591, 2026-12-19).
+const localHoldFor = 3 * time.Second
+
+// localHolds waits for the speaker to report LOCAL and then for it to stay
+// there for localHoldFor. Any other source read in that time means the switch
+// did not hold; an unreadable moment says nothing either way.
+func (s *Server) localHolds(ctx context.Context) bool {
+	if !s.waitForSource(ctx, "LOCAL") {
+		return false
+	}
+	every, hold := s.consoleIn.verifyEvery, s.consoleIn.holdFor
+	if every <= 0 {
+		every = 500 * time.Millisecond
+	}
+	if hold <= 0 {
+		hold = localHoldFor
+	}
+	deadline := time.Now().Add(hold)
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(every):
+		}
+		rctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		np, err := s.readBoxNow(rctx)
+		cancel()
+		if err == nil && np != nil && !strings.EqualFold(np.Source, "LOCAL") {
+			return false
+		}
+		if !time.Now().Before(deadline) {
+			return true
+		}
+	}
+}
+
+// noteConsoleTVUnreachable records a switch to LOCAL that did not hold, with
+// one INFO line per agent run; Stop leaves LOCAL alone from then on.
+func (s *Server) noteConsoleTVUnreachable(route string) {
+	if s.consoleIn.noteTVUnreachable() {
+		s.logger.Info("input: the speaker refused LOCAL through /select and the AUX key did not keep it there; the console does not switch to its TV input for STR, the TV or the Bose remote does",
+			"route", route)
+		return
+	}
+	s.logger.Debug("input: the switch to LOCAL did not hold again", "route", route)
+}
+
 // handBackConsoleInput is called by Stop once the stop went through: when STR's
 // playback took the speaker away from a console input, it goes back there.
 func (s *Server) handBackConsoleInput() {
@@ -125,11 +181,22 @@ func (s *Server) handBackConsoleInput() {
 // STR's own sources (a standby, or a source the listener picked meanwhile, is
 // left alone), and only with an input the speaker itself reported. /select is
 // the way in; the AUX key, which is what the remote sends for the analogue
-// input, is the fallback for a LOCAL the speaker does not take that way. The
-// CineMate's adapter does not list LOCAL in /sources, so whether its /select
-// takes it has no measurement yet: the one line logged says which way worked.
+// input, is the fallback for a LOCAL the speaker does not take that way, and
+// it counts only when LOCAL stays. A console's LOCAL is not tried at all: its
+// adapter takes it neither way (#2591).
 func (s *Server) returnToConsoleInput(in consoleInput) {
 	if s.boxHost == "" && s.boxNowReadFn == nil {
+		return
+	}
+	// A console's adapter cannot switch it to the television: the try was
+	// /select refused with 1005, then the AUX key into a moment of LOCAL and
+	// INVALID_SOURCE after it, so Stop left a CineMate 120 on no source at all
+	// (#2591, 2026-12-19). Stop just stops there; the TV or the Bose remote
+	// switches the console. Likewise once a switch to LOCAL did not hold on
+	// any speaker: one AUX press that did not work is enough.
+	if in.source == "LOCAL" && (s.isConsoleSpeaker() || s.consoleIn.tvWasUnreachable()) {
+		s.logger.Debug("stop: the speaker was on its TV input before STR played; a console does not take it from STR, left stopped",
+			"console", s.isConsoleSpeaker(), "switchDidNotHold", s.consoleIn.tvWasUnreachable())
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -158,7 +225,11 @@ func (s *Server) returnToConsoleInput(in consoleInput) {
 	if !reached && in.source == "LOCAL" {
 		if err := s.consoleInputKey(ctx, "AUX_INPUT"); err == nil {
 			via = "select, then the AUX key"
-			reached = s.waitForSource(ctx, in.source)
+			// A moment of LOCAL is not the switch (localHoldFor).
+			reached = s.localHolds(ctx)
+			if !reached {
+				s.noteConsoleTVUnreachable("stop")
+			}
 		}
 	}
 	args := []any{"input", in.source, "via", via, "reached", reached,

@@ -13,16 +13,20 @@ package webui
 //
 //   - The adapter's /sources does not list LOCAL at all. A CineMate 130's list
 //     (#577, 2026-08-10) carries Bluetooth, the services and STR's own sources
-//     and nothing else, and the 120 had not even Bluetooth, so the phone
-//     page's Input card, built from that list, did not appear and the TV could
-//     only be had back with the Bose remote. The agent therefore adds the
-//     console input itself (addConsoleInput) on a model known to be such a
-//     console, or on any speaker it has seen play LOCAL, and accepts LOCAL for
-//     the /select of that speaker.
+//     and nothing else. v1.20.1 added the console input to the Input card
+//     anyway, as a TV button, and the same owner's diagnostic showed what the
+//     adapter makes of it (2026-12-19): /select LOCAL is refused with 1005
+//     UNKNOWN_SOURCE_ERROR, and the remote's AUX key gives a LOCAL of 16 ms to
+//     2 s before the bus reports INVALID_SOURCE. The console owns the switch to
+//     the television and does not take it from the adapter. So the Input card
+//     offers no TV button on a console model (hideConsoleInput), and a LOCAL
+//     that still arrives is tried and answered honestly (handleBoxSource,
+//     console_input_unreachable).
 //   - Stop left the console on the adapter's silent, stopped source while the
-//     television kept running. STR now remembers the input it took the
-//     speaker away from and hands it back on Stop (consolestop.go). Only
-//     on Stop: the power button keeps putting the speaker into standby.
+//     television kept running. STR remembers the input it took the speaker
+//     away from (consolestop.go) and hands a soundbar's PRODUCT socket back on
+//     Stop. A console's LOCAL is not handed back: trying it is what left the
+//     adapter on INVALID_SOURCE.
 //
 // The input names are the firmware's own: LOCAL on a CineMate, PRODUCT with
 // the socket in sourceAccount on a soundbar. Neither is ever taken from a
@@ -68,12 +72,19 @@ type consoleInputState struct {
 	// back is the input STR's playback took the speaker away from, handed
 	// back on Stop.
 	back consoleInput
+	// console: the speaker's /info named a home theater console model.
+	console bool
+	// tvUnreachable: a switch to LOCAL did not hold (the AUX key gave a
+	// moment of LOCAL, then INVALID_SOURCE). Stop stops trying from then on;
+	// tvUnreachableLogged keeps the line saying so to one per agent run.
+	tvUnreachable, tvUnreachableLogged bool
 
 	// Test seams; nil means the real speaker.
 	selectFn func(ctx context.Context, item string) error
 	keyFn    func(ctx context.Context, key string) error
-	// verifyEvery/verifyFor shrink the wait for the switch in tests.
-	verifyEvery, verifyFor time.Duration
+	// verifyEvery/verifyFor shrink the wait for the switch in tests, holdFor
+	// the time LOCAL must stay after the AUX key.
+	verifyEvery, verifyFor, holdFor time.Duration
 }
 
 // isConsoleInputSource reports whether src is a console's own input: what a
@@ -146,39 +157,85 @@ func (c *consoleInputState) localWasSeen() bool {
 	return c.localSeen
 }
 
-// addConsoleInput puts the console's own input into the speaker's source list
-// when the speaker has one and leaves it out, and marks it as the TV. Only a
-// list the speaker actually answered is touched: an empty one means /sources
-// could not be read, and the callers have their own fallback for that.
-//
-// Never on a Wave: its LOCAL is the Wave's own CD and radio, out of the
-// pedestal's reach (#1322), and certainly not a television.
-func (s *Server) addConsoleInput(st *boxapi.Settings) {
-	if st == nil || len(st.Sources) == 0 {
+// hideConsoleInput keeps a console's own input, LOCAL, out of the source list
+// the Input card builds its buttons from, on a model known to be such a
+// console. Its SoundTouch adapter cannot switch the console to the television
+// (#2591, see the file comment): a TV button there pressed the AUX key into a
+// moment of LOCAL and left the adapter on INVALID_SOURCE. The television, or
+// the Bose remote, switches it.
+func (s *Server) hideConsoleInput(st *boxapi.Settings) {
+	if st == nil || !isConsoleModel(st.Info.Type) {
 		return
 	}
-	model := st.Info.Type
-	console := isConsoleModel(model)
-	for i := range st.Sources {
-		if strings.EqualFold(st.Sources[i].Source, "LOCAL") {
-			if console {
-				st.Sources[i].Role = "tv"
-			}
-			return
+	s.consoleIn.noteConsole()
+	kept := st.Sources[:0]
+	for _, x := range st.Sources {
+		if !strings.EqualFold(x.Source, "LOCAL") {
+			kept = append(kept, x)
 		}
 	}
-	if strings.Contains(strings.ToLower(model), "wave") {
-		return
+	st.Sources = kept
+}
+
+// acceptsConsoleInput reports whether a /select of LOCAL is still tried on a
+// speaker whose list leaves it out: a console model, or any speaker seen
+// playing LOCAL. The Input card offers no such button any more; this keeps a
+// LOCAL that still arrives (an old page, a script) on the path that tries it
+// and says honestly whether the console followed (handleBoxSource).
+//
+// Never on a Wave: its LOCAL is the Wave's own CD and radio, out of the
+// pedestal's reach (#1322).
+func (s *Server) acceptsConsoleInput(st *boxapi.Settings) bool {
+	if st == nil || strings.Contains(strings.ToLower(st.Info.Type), "wave") {
+		return false
 	}
-	if !console && !s.consoleIn.localWasSeen() {
-		return
+	if isConsoleModel(st.Info.Type) {
+		s.consoleIn.noteConsole()
+		return true
 	}
-	st.Sources = append(st.Sources, boxapi.Source{
-		Source:  "LOCAL",
-		Status:  "READY",
-		IsLocal: true,
-		Role:    "tv",
-	})
+	return s.consoleIn.localWasSeen()
+}
+
+// isConsoleSpeaker reports whether this speaker is a home theater console's
+// SoundTouch adapter: its /info said so, or the model the agent announces does.
+func (s *Server) isConsoleSpeaker() bool {
+	if s.consoleIn.consoleSeen() {
+		return true
+	}
+	if s.boxNameFn != nil {
+		_, model := s.boxNameFn()
+		return isConsoleModel(model)
+	}
+	return false
+}
+
+func (c *consoleInputState) noteConsole() {
+	c.mu.Lock()
+	c.console = true
+	c.mu.Unlock()
+}
+
+func (c *consoleInputState) consoleSeen() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.console
+}
+
+// noteTVUnreachable records that a switch to LOCAL did not hold. It reports
+// true the first time in this agent run, for the one line that says so.
+func (c *consoleInputState) noteTVUnreachable() (first bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.tvUnreachable = true
+	first = !c.tvUnreachableLogged
+	c.tvUnreachableLogged = true
+	return first
+}
+
+func (c *consoleInputState) tvWasUnreachable() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.tvUnreachable
 }
 
 // consoleInputKey presses a remote key, the fallback for a LOCAL the speaker

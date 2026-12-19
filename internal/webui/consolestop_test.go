@@ -108,12 +108,22 @@ type fakeConsole struct {
 	// takesSelect: /select of the input switches the speaker; refuses:
 	// /select answers an error; takesKey: the AUX key switches it.
 	takesSelect, refuses, takesKey bool
+	// blip: the AUX key gives LOCAL for this many reads only, then
+	// INVALID_SOURCE, the CineMate 120 of #2591 (2026-12-19).
+	blip, blipLeft int
 }
 
 func (f *fakeConsole) read(context.Context) (*boxapi.NowPlaying, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return boxapi.ParseNowPlaying([]byte(nowPlayingXML(f.source, "STOP_STATE", "", ""))), nil
+	src := f.source
+	if f.blip > 0 && src == "LOCAL" {
+		if f.blipLeft <= 0 {
+			f.source = "INVALID_SOURCE"
+		}
+		f.blipLeft--
+	}
+	return boxapi.ParseNowPlaying([]byte(nowPlayingXML(src, "STOP_STATE", "", ""))), nil
 }
 
 func (f *fakeConsole) sel(_ context.Context, item string) error {
@@ -133,8 +143,9 @@ func (f *fakeConsole) key(_ context.Context, key string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.keys = append(f.keys, key)
-	if f.takesKey && key == "AUX_INPUT" {
+	if (f.takesKey || f.blip > 0) && key == "AUX_INPUT" {
 		f.source = "LOCAL"
+		f.blipLeft = f.blip
 	}
 	return nil
 }
@@ -156,6 +167,7 @@ func consoleTestServer(f *fakeConsole) (*Server, *bytes.Buffer) {
 	s.consoleIn.keyFn = f.key
 	s.consoleIn.verifyEvery = time.Millisecond
 	s.consoleIn.verifyFor = 20 * time.Millisecond
+	s.consoleIn.holdFor = 20 * time.Millisecond
 	return s, &logs
 }
 
@@ -195,6 +207,62 @@ func TestStopFallsBackToTheAuxKeyForLocal(t *testing.T) {
 				t.Fatalf("the line must name the key:\n%s", logs.String())
 			}
 		})
+	}
+}
+
+// The v1.20.1 diagnostic of #2591: the AUX key gave the CineMate 120's
+// adapter a LOCAL of 16 ms to 2 s, then INVALID_SOURCE. That moment is not the
+// switch: Stop reports it as not reached, says so once, and never presses the
+// key again in this agent run.
+func TestStopDoesNotCountAMomentOfLocalAndStopsTrying(t *testing.T) {
+	f := &fakeConsole{source: "LOCAL_INTERNET_RADIO", refuses: true, blip: 1}
+	s, logs := consoleTestServer(f)
+	s.returnToConsoleInput(consoleInput{source: "LOCAL", at: time.Now()})
+	if len(f.keys) != 1 {
+		t.Fatalf("keys %q, want the AUX key once", f.keys)
+	}
+	if !strings.Contains(logs.String(), "reached=false") {
+		t.Fatalf("a moment of LOCAL was counted as the switch:\n%s", logs.String())
+	}
+	f.mu.Lock()
+	f.source = "LOCAL_INTERNET_RADIO"
+	f.mu.Unlock()
+	s.returnToConsoleInput(consoleInput{source: "LOCAL", at: time.Now()})
+	s.returnToConsoleInput(consoleInput{source: "LOCAL", at: time.Now()})
+	if len(f.keys) != 1 || len(f.selected) != 1 {
+		t.Fatalf("after a switch that did not hold, Stop tried again: keys %q, selected %q", f.keys, f.selected)
+	}
+	if got := strings.Count(logs.String(), "the console does not switch to its TV input for STR"); got != 1 {
+		t.Fatalf("want the line once, got %d:\n%s", got, logs.String())
+	}
+}
+
+// Maintainer decision on #2591: on a console Stop just stops. No /select of
+// LOCAL and no AUX key, so the adapter is never left on INVALID_SOURCE.
+func TestStopLeavesAConsoleOnItsStoppedSource(t *testing.T) {
+	for name, mark := range map[string]func(s *Server){
+		"model announced by the agent": func(s *Server) {
+			s.boxNameFn = func() (string, string) { return "Living room", "Cinemate" }
+		},
+		"model read from /info": func(s *Server) { s.consoleIn.noteConsole() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeConsole{source: "LOCAL_INTERNET_RADIO", takesSelect: true, takesKey: true}
+			s, _ := consoleTestServer(f)
+			mark(s)
+			s.returnToConsoleInput(consoleInput{source: "LOCAL", at: time.Now()})
+			if len(f.selected) != 0 || len(f.keys) != 0 {
+				t.Fatalf("selected %q, keys %q; want nothing on a console", f.selected, f.keys)
+			}
+		})
+	}
+	// A soundbar socket on such a speaker is still handed back.
+	f := &fakeConsole{source: "UPNP", takesSelect: true}
+	s, _ := consoleTestServer(f)
+	s.consoleIn.noteConsole()
+	s.returnToConsoleInput(consoleInput{source: "PRODUCT", account: "HDMI_1", at: time.Now()})
+	if len(f.selected) != 1 {
+		t.Fatalf("selected %q, want the PRODUCT socket", f.selected)
 	}
 }
 
@@ -286,5 +354,84 @@ func TestPowerOffForgetsTheConsoleInput(t *testing.T) {
 	s.handleBoxPower(w, httptest.NewRequest(http.MethodPost, "/api/box/power", strings.NewReader(`{"on":false}`)))
 	if _, ok := s.consoleIn.take(time.Now()); ok {
 		t.Fatal("a power-off left the input to be handed back on the next Stop")
+	}
+}
+
+// consoleTVServer is consoleTestServer behind the phone page's Input switch:
+// a CineMate whose list leaves LOCAL out and whose /select refuses it with
+// 1005, as the v1.20.1 diagnostic of #2591 showed. selects counts the
+// /select calls.
+func consoleTVServer(f *fakeConsole) (*Server, *bytes.Buffer, *int) {
+	s, logs := consoleTestServer(f)
+	s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
+		return boxapi.Settings{Info: boxapi.Info{Type: "Cinemate"}, Sources: cineMate130Sources}, nil
+	}
+	selects := 0
+	s.sourceSelectFn = func(_ context.Context, body string) (int, []byte, error) {
+		selects++
+		if attrOf(body, "source") == "LOCAL" {
+			return http.StatusInternalServerError, []byte(`<errors deviceID="device-id-here"><error value="1005" name="UNKNOWN_SOURCE_ERROR" severity="Unknown">1005</error></errors>`), nil
+		}
+		return http.StatusOK, []byte(`<status>/select</status>`), nil
+	}
+	return s, logs, &selects
+}
+
+func putSource(s *Server, src string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	s.handleBoxSource(w, httptest.NewRequest(http.MethodPut, "/api/box/source", strings.NewReader(`{"source":"`+src+`"}`)))
+	return w
+}
+
+// The TV press on a CineMate 120 answered 200 {"via":"key"} although the
+// console never switched (#2591, 2026-12-19). It now answers what happened:
+// a moment of LOCAL after the AUX key is console_input_unreachable, which the
+// phone page turns into "switch with the TV or the Bose remote".
+func TestTVPressThatDoesNotHoldIsReportedHonestly(t *testing.T) {
+	f := &fakeConsole{source: "LOCAL_INTERNET_RADIO", blip: 1}
+	s, logs, _ := consoleTVServer(f)
+	w := putSource(s, "LOCAL")
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), `"console_input_unreachable"`) {
+		t.Fatalf("answered %d %s, want 409 console_input_unreachable", w.Code, w.Body.String())
+	}
+	if len(f.keys) != 1 || f.keys[0] != "AUX_INPUT" {
+		t.Fatalf("keys %q, want the AUX key once", f.keys)
+	}
+	if !strings.Contains(logs.String(), "the console does not switch to its TV input for STR") {
+		t.Fatalf("the failed switch is not logged:\n%s", logs.String())
+	}
+	if !s.consoleIn.tvWasUnreachable() {
+		t.Fatal("a Stop after this would press the AUX key again")
+	}
+}
+
+// A speaker whose LOCAL does stay after the key still gets its 200.
+func TestTVPressThatHoldsStillSucceeds(t *testing.T) {
+	f := &fakeConsole{source: "LOCAL_INTERNET_RADIO", takesKey: true}
+	s, _, _ := consoleTVServer(f)
+	w := putSource(s, "LOCAL")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"via":"key"`) {
+		t.Fatalf("answered %d %s, want 200 via the key", w.Code, w.Body.String())
+	}
+}
+
+// Leaving STR's stream for an input is a deliberate stop: without it the
+// re-push watchdog put the radio back two seconds after a TV press ("re-push:
+// box dropped the stream while idle, resuming", #2591). Noted before the
+// /select, so the drop the switch causes already finds it.
+func TestInputSwitchCountsAsADeliberateStop(t *testing.T) {
+	for _, src := range []string{"LOCAL", "BLUETOOTH"} {
+		f := &fakeConsole{source: "LOCAL_INTERNET_RADIO", blip: 1}
+		s, _, _ := consoleTVServer(f)
+		inner := s.sourceSelectFn
+		stoppedFirst := false
+		s.sourceSelectFn = func(ctx context.Context, body string) (int, []byte, error) {
+			stoppedFirst = s.userStoppedRecently()
+			return inner(ctx, body)
+		}
+		putSource(s, src)
+		if !stoppedFirst {
+			t.Fatalf("%s: the /select went out before the deliberate stop was noted", src)
+		}
 	}
 }
