@@ -272,7 +272,7 @@ import { renderRecent, initRecentView, repaintRecentFavStars } from './views/rec
 import { shareModalHTML, openShareModal } from './share.js';
 import { stickerModalHTML } from './stickers/dialog.js';
 import { donateButtonsHTML, wireDonateButtons, donateFooterLinkHTML } from './donate.js';
-import { applyTestersPass } from './testerspass.js';
+import { applyDonateLook, cupAttrs, syncDonateLook } from './donatecup.js';
 import { renderMultiroom, initMultiroomView, stopMultiroomLive, resetMultiroomNotes } from './views/multiroom.js';
 import { renderSpotifyAlpha, initSpotifyView } from './views/spotify.js';
 import { initStreamSourceView } from './views/streamsource.js';
@@ -1326,6 +1326,9 @@ async function renderFooter() {
     };
   }
   renderDonateSidebar();
+  // The donate card's look as the app's own settings keep it (donatecup.js):
+  // they win over the localStorage copy the card was drawn with.
+  syncDonateLook().catch(() => {});
   // The quiet version line with its "check for updates" link is on screen
   // from the start. It used to appear only once the first scheduled check
   // completed 8 s in, so the control materialized out of nowhere and at
@@ -1422,13 +1425,13 @@ function renderDonateSidebar() {
   const slogan = i.donateSlogan || t('footer.donateSlogan');
 
   side.innerHTML = `
-    <div class="donate-icon">&#9749;</div>
+    <div class="donate-icon dc-cup" ${cupAttrs()}>&#9749;</div>
     <div class="donate-slogan">${escapeHtml(slogan)}</div>
     ${donateButtonsHTML()}
   `;
 
   wireDonateButtons(side);
-  applyTestersPass(side);
+  applyDonateLook(side);
 }
 
 // showDonate opens the same three buttons as a dialog, from the footer link.

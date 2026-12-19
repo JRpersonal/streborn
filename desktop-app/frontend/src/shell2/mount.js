@@ -52,7 +52,7 @@ import {
 import './banners.css';
 import { mountHelp, syncHelpView } from './help/help.js';
 import { wireDonateButtons } from '../donate.js';
-import { applyTestersPass } from '../testerspass.js';
+import { applyDonateLook } from '../donatecup.js';
 import { wireSliderWheel } from '../sliderwheel.js';
 import { updateNoticesSnoozed } from '../utils.js';
 
@@ -375,9 +375,9 @@ function wire(frame, skip) {
   // Support STR, always on screen at the foot of the sidebar (Jens,
   // 2026-11-02: the classic layout's rail had no equivalent in the preview).
   wireDonateButtons(frame.querySelector('#ui2Support'));
-  // ...or the slim thank-you line a hidden toggle puts in its place
-  // (testerspass.js).
-  applyTestersPass(frame.querySelector('#ui2Support'));
+  // ...or the quiet line (or lone cup) that five taps on its coffee cup fold
+  // it into (donatecup.js).
+  applyDonateLook(frame.querySelector('#ui2Support'));
   // A group edit waiting for the speakers is decided when a zone round lands.
   onZoneLive(() => { if (state.ui2Shell && awaiting.size) paintSpeakers(false); });
   // The Speakers area (phase 3): its row of places and its routes.

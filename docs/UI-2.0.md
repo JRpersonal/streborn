@@ -66,9 +66,11 @@ releases later.
   short sidebar), outside the box that scrolls, so no window or text size
   moves it below the fold (Jens: "the donate buttons got lost again; very
   prominent, even if they disturb the design"). Never a banner, never a
-  prompt in a success moment. One exception nobody is offered: a hidden
-  toggle for a tester (`src/testerspass.js`) folds the card into a one-line
-  thanks on that one machine.
+  prompt in a success moment. One exception nobody is offered: five quick
+  taps on the card's coffee cup (`src/donatecup.js`) tip it over and fold the
+  card into one quiet line in the sidebar's own colours, five more leave only
+  the cup, five more bring the card back. The look is kept on that machine in
+  the app's own settings (`app_donatecard.go`), so updates keep it.
 - Every empty, loading, offline and error state explains what happened and
   what can be done next. Status is never shown by color alone.
 

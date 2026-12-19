@@ -302,6 +302,10 @@ export function GetDisplayTrack(arg1, arg2) {
   return window['go']['main']['App']['GetDisplayTrack'](arg1, arg2);
 }
 
+export function GetDonateCard() {
+  return window['go']['main']['App']['GetDonateCard']();
+}
+
 export function GetFirmwareGuide(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['GetFirmwareGuide'](arg1, arg2, arg3, arg4);
 }
@@ -832,6 +836,10 @@ export function SetDisplayTrack(arg1, arg2, arg3, arg4) {
 
 export function SetDisplayTrackBrief(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetDisplayTrackBrief'](arg1, arg2, arg3);
+}
+
+export function SetDonateCard(arg1) {
+  return window['go']['main']['App']['SetDonateCard'](arg1);
 }
 
 export function SetFolderKeysFromTop(arg1, arg2, arg3) {

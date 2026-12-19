@@ -34,7 +34,7 @@ export const MODELLED_BINDINGS = [
   'CheckAppUpdate', 'CheckFirewall', 'CheckStereoBeforeInstall', 'ConsumeStableNameNotice', 'ConsumeWingetUpgradeFailure',
   'CopyPresetKeysAcrossBoxes', 'CopyPresetsAcrossBoxes', 'DeletePreset',
   'CurrentWiFi', 'DeezerHousehold', 'DiscoverBoxes', 'DissolvePairBeforeInstall', 'DissolveZone', 'FavoriteRemovals', 'FormZone',
-  'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
+  'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetDonateCard', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
   'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetPresets', 'GetQueue', 'GetWebhooks',
   'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSTROnBox', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
   'LogClientError', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewPresetKeyCopy',
@@ -42,7 +42,7 @@ export const MODELLED_BINDINGS = [
   'RecentPlayed', 'RefreshKnownBoxes', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
-  'SetAppFlag', 'SetAppLocale', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
+  'SetAppFlag', 'SetAppLocale', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
   'SpotifyNowPlaying', 'StartQueue', 'Status', 'Stop', 'StickConfigs', 'StickVersion', 'StoreSpeakerWiFiCopy', 'StreamBitrate', 'StreamTitleInfo',
   'SuggestBoxLanguage', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'WakeBox',
 ];
@@ -99,6 +99,7 @@ export function installDesktopMock({ scenario, demo }) {
     keyNotes: clone(sc.keyNotes) || {}, // host -> [{ slot, code, ageSec, id?, account? }] (keyoutcome.go)
     webhooks: {},                       // host -> webhook document (copied on first read)
     folderKeysFromTop: {},              // host -> library keys from track 1 (#2488)
+    donateCard: '',                     // the donate card's look in the app's settings (app_donatecard.go)
   });
   let state = fresh();
   if (reloaded) {
@@ -237,6 +238,9 @@ export function installDesktopMock({ scenario, demo }) {
     // Durable "already seen" flags: true keeps the one-time invites away.
     GetAppFlag: () => true,
     SetAppFlag: () => undefined,
+    // The donate card's look as the Go side keeps it: '' until one is stored.
+    GetDonateCard: () => state.donateCard || '',
+    SetDonateCard: ([look]) => { state.donateCard = look; },
     BoxSettings: ([h]) => settingsFor(h),
     BoxAgentVersion: ([h]) => {
       const b = boxByHost(h);
