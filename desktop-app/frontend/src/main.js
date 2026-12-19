@@ -272,6 +272,7 @@ import { renderRecent, initRecentView, repaintRecentFavStars } from './views/rec
 import { shareModalHTML, openShareModal } from './share.js';
 import { stickerModalHTML } from './stickers/dialog.js';
 import { donateButtonsHTML, wireDonateButtons, donateFooterLinkHTML } from './donate.js';
+import { applyTestersPass } from './testerspass.js';
 import { renderMultiroom, initMultiroomView, stopMultiroomLive, resetMultiroomNotes } from './views/multiroom.js';
 import { renderSpotifyAlpha, initSpotifyView } from './views/spotify.js';
 import { initStreamSourceView } from './views/streamsource.js';
@@ -1427,6 +1428,7 @@ function renderDonateSidebar() {
   `;
 
   wireDonateButtons(side);
+  applyTestersPass(side);
 }
 
 // showDonate opens the same three buttons as a dialog, from the footer link.
