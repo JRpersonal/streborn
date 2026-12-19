@@ -303,18 +303,27 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
     const sidebarEnd = m.indexOf('<nav class="ui2-tabs"');
     expect(support).toBeLessThan(sidebarEnd);
   });
-  it('styles Support STR as the classic rail: a framed card, pills one under the other, no motion that asks', () => {
+  // Jens, 2026-12-19, later: the warm ground, the thick amber frame and the
+  // glow shone far too brightly. Same place, same three buttons, a calm look.
+  it('styles Support STR as a calm card: a 1px hairline frame on the sidebar\'s own surface, no glow, pills one under the other, no motion that asks', () => {
     const css = readFileSync(new URL('../shell2.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const rule = (sel) => {
       const at = css.indexOf(`${sel} {`);
       return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
     };
     const card = rule('html.ui2 .ui2-support');
-    expect(card).toMatch(/border: 2px solid var\(--u-warn\)/);
+    expect(card).toMatch(/border: 1px solid var\(--u-hairline\)/);
+    expect(card).toMatch(/background: var\(--u-sidebar\)/);
+    expect(card).not.toMatch(/box-shadow|--u-warn|#ffc439/i);
     expect(card).toMatch(/flex: 0 0 auto/);
     expect(card).not.toMatch(/display: none|visibility: hidden/);
     expect(rule('html.ui2 #ui2Sidebar .ui2-donate')).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
-    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-btn')).toMatch(/border-radius: 999px/);
+    const btn = rule('html.ui2 #ui2Sidebar #ui2Support .donate-btn');
+    expect(btn).toMatch(/border-radius: 999px/);
+    expect(btn).toMatch(/border: 1px solid/);
+    expect(btn).toMatch(/color: var\(--u-text\)/);
+    // No brand glow on any of the three.
+    expect(css).not.toMatch(/#ui2Support[^{]*\{[^}]*box-shadow/);
     // No rule anywhere in the shell hides the card or its buttons.
     expect(css).not.toMatch(/[#.]ui2-?[Ss]upport[^{]*\{[^}]*display: none/);
     expect(css).not.toMatch(/@keyframes[^{]*(donate|support)/i);

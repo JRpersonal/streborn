@@ -1,6 +1,6 @@
-// The coffee cup in the donate card (donatecup.js): five taps step the card
-// through its three looks, the look is kept in localStorage and on the Go
-// side, and the Go copy wins at start. Without a DOM: the hosts are fakes with
+// The coffee cup in the donate card (donatecup.js): five taps fold the card
+// into the lone cup, one tap on that cup brings it back, the look is kept in
+// localStorage and on the Go side, and the Go copy wins at start. Without a DOM: the hosts are fakes with
 // just what the module touches.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -28,7 +28,6 @@ import {
 } from './donatecup.js';
 import { setLocale } from './i18n/index.js';
 import en from './i18n/bundles/en.json';
-import de from './i18n/bundles/de.json';
 
 function memoryStorage() {
   const m = new Map();
@@ -98,16 +97,17 @@ beforeEach(() => {
 });
 
 describe('the looks', () => {
-  it('cycle card, line, cup and back to the card', () => {
-    expect(nextLook('card')).toBe('line');
-    expect(nextLook('line')).toBe('cup');
+  it('are two: the card and the cup', () => {
+    expect(nextLook('card')).toBe('cup');
     expect(nextLook('cup')).toBe('card');
-    expect(nextLook('junk')).toBe('line');
+    expect(nextLook('junk')).toBe('cup');
   });
 
-  it('read the first version\'s stored "1" as the line, and nothing else unknown', () => {
-    expect(normalizeLook('1')).toBe('line');
-    for (const v of ['card', 'line', 'cup']) expect(normalizeLook(v)).toBe(v);
+  it('read the stored "1" (PR #2637) and "line" (PR #2641) as the cup, and nothing else unknown', () => {
+    expect(normalizeLook('1')).toBe('cup');
+    expect(normalizeLook('line')).toBe('cup');
+    expect(nextLook('line')).toBe('card');
+    for (const v of ['card', 'cup']) expect(normalizeLook(v)).toBe(v);
     for (const v of [null, undefined, '', '0', 'Card', 'hidden']) expect(normalizeLook(v)).toBe(null);
   });
 
@@ -121,9 +121,9 @@ describe('the taps', () => {
     const cup = fakeCup();
     for (let i = 1; i < TAPS; i++) expect(tapCup(cup, null, i * 100)).toBe(null);
     expect(donateLook()).toBe('card');
-    expect(tapCup(cup, null, TAPS * 100)).toBe('line');
-    expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('line');
-    expect(SetDonateCard).toHaveBeenLastCalledWith('line');
+    expect(tapCup(cup, null, TAPS * 100)).toBe('cup');
+    expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('cup');
+    expect(SetDonateCard).toHaveBeenLastCalledWith('cup');
   });
 
   it('start counting again after a pause', () => {
@@ -132,19 +132,30 @@ describe('the taps', () => {
     for (let i = 0; i < TAPS - 1; i++) tapCup(cup, null, (at += 100));
     at += TAP_GAP_MS + 1;
     for (let i = 0; i < TAPS - 1; i++) expect(tapCup(cup, null, (at += 100))).toBe(null);
-    expect(tapCup(cup, null, (at += 100))).toBe('line');
+    expect(tapCup(cup, null, (at += 100))).toBe('cup');
   });
 
-  it('step through all three looks and keep each one, here and on the Go side', () => {
+  it('fold with five, unfold with one, and keep each look, here and on the Go side', () => {
     const cup = fakeCup();
     let at = 0;
-    const five = () => { let r = null; for (let i = 0; i < TAPS; i++) r = tapCup(cup, null, (at += 100)); at += TAP_GAP_MS * 2; return r; };
-    expect(five()).toBe('line');
-    expect(five()).toBe('cup');
+    for (let i = 0; i < TAPS - 1; i++) tapCup(cup, null, (at += 100));
+    expect(tapCup(cup, null, (at += 100))).toBe('cup');
     expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('cup');
-    expect(five()).toBe('card');
+    // One tap on the lone cup, right after the fold or much later.
+    expect(tapCup(cup, null, (at += 100))).toBe('card');
     expect(localStorage.getItem(DONATE_CUP_KEY)).toBe(null);
-    expect(SetDonateCard.mock.calls.map((c) => c[0])).toEqual(['line', 'cup', 'card']);
+    // And the next fold needs five fresh taps again.
+    for (let i = 0; i < TAPS - 1; i++) expect(tapCup(cup, null, (at += 100))).toBe(null);
+    expect(tapCup(cup, null, (at += 100))).toBe('cup');
+    at += TAP_GAP_MS * 10;
+    expect(tapCup(cup, null, at)).toBe('card');
+    expect(SetDonateCard.mock.calls.map((c) => c[0])).toEqual(['cup', 'card', 'cup', 'card']);
+  });
+
+  it('unfold a card stored folded by an older build with one tap', () => {
+    localStorage.setItem(DONATE_CUP_KEY, 'line');
+    expect(donateLook()).toBe('cup');
+    expect(tapCup(fakeCup(), null, 100)).toBe('card');
   });
 
   it('come from clicks and from Enter or Space on the cup, never from the donate buttons', () => {
@@ -165,30 +176,25 @@ describe('the taps', () => {
     host.listeners.keydown({ ...onCup, key: ' ' });
     expect(donateLook()).toBe('card');
     host.listeners.click(onCup);
-    expect(donateLook()).toBe('line');
+    expect(donateLook()).toBe('cup');
     expect(onCup.preventDefault).toHaveBeenCalled();
+    // Folded: one Enter brings the card back.
+    host.listeners.keydown({ ...onCup, key: 'Enter' });
+    expect(donateLook()).toBe('card');
   });
 });
 
 describe('the hosts', () => {
-  it('fold into the quiet line, then the cup alone, then come back whole', () => {
+  it('fold into the lone cup, then come back whole', () => {
     const hosts = { ui2Support: fakeHost(), donateSide: fakeHost() };
     switchLook(docWith(hosts));
     for (const h of Object.values(hosts)) {
       expect(h.classes.has('dc-folded')).toBe(true);
-      expect(h.classes.has('dc-cup-only')).toBe(false);
-      expect(h.children.filter((n) => n.cls === 'dc-quiet')).toHaveLength(1);
-    }
-    switchLook(docWith(hosts));
-    for (const h of Object.values(hosts)) {
-      expect(h.classes.has('dc-folded')).toBe(true);
-      expect(h.classes.has('dc-cup-only')).toBe(true);
       expect(h.children.filter((n) => n.cls === 'dc-quiet')).toHaveLength(1);
     }
     switchLook(docWith(hosts));
     for (const h of Object.values(hosts)) {
       expect(h.classes.has('dc-folded')).toBe(false);
-      expect(h.classes.has('dc-cup-only')).toBe(false);
       expect(h.children).toHaveLength(0);
     }
   });
@@ -198,7 +204,7 @@ describe('the hosts', () => {
     const h = fakeHost();
     applyDonateLook(h);
     applyDonateLook(h);
-    expect(h.classes.has('dc-cup-only')).toBe(true);
+    expect(h.classes.has('dc-folded')).toBe(true);
     expect(h.children).toHaveLength(1);
   });
 
@@ -206,36 +212,45 @@ describe('the hosts', () => {
     vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => { throw new Error('blocked'); } });
     expect(donateLook()).toBe('card');
     expect(() => switchLook(null)).not.toThrow();
-    expect(donateLook()).toBe('line');
+    expect(donateLook()).toBe('cup');
   });
 });
 
 describe('the Go copy', () => {
   it('wins at start and is copied into localStorage and onto the hosts', async () => {
-    localStorage.setItem(DONATE_CUP_KEY, 'line');
     const hosts = { ui2Support: fakeHost() };
     applyDonateLook(hosts.ui2Support);
     GetDonateCard.mockResolvedValue('cup');
     expect(await syncDonateLook(docWith(hosts))).toBe('cup');
     expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('cup');
-    expect(hosts.ui2Support.classes.has('dc-cup-only')).toBe(true);
+    expect(hosts.ui2Support.classes.has('dc-folded')).toBe(true);
     expect(SetDonateCard).not.toHaveBeenCalled();
   });
 
   it('brings a folded card back after the WebView lost its storage', async () => {
-    GetDonateCard.mockResolvedValue('line');
+    GetDonateCard.mockResolvedValue('cup');
     const hosts = { donateSide: fakeHost() };
     applyDonateLook(hosts.donateSide);
     expect(hosts.donateSide.classes.has('dc-folded')).toBe(false);
-    expect(await syncDonateLook(docWith(hosts))).toBe('line');
+    expect(await syncDonateLook(docWith(hosts))).toBe('cup');
     expect(hosts.donateSide.classes.has('dc-folded')).toBe(true);
   });
 
-  it('is filled from localStorage when it has none yet, the first version\'s "1" included', async () => {
-    localStorage.setItem(DONATE_CUP_KEY, '1');
-    GetDonateCard.mockResolvedValue('');
-    expect(await syncDonateLook(docWith({}))).toBe('line');
-    expect(SetDonateCard).toHaveBeenCalledWith('line');
+  it('is filled from localStorage when it has none yet, an older build\'s "1" or "line" as the cup', async () => {
+    for (const old of ['1', 'line']) {
+      resetTaps();
+      SetDonateCard.mockClear();
+      localStorage.setItem(DONATE_CUP_KEY, old);
+      GetDonateCard.mockResolvedValue('');
+      expect(await syncDonateLook(docWith({}))).toBe('cup');
+      expect(SetDonateCard).toHaveBeenCalledWith('cup');
+    }
+  });
+
+  it('reads an older build\'s "line" from the Go side as the cup', async () => {
+    GetDonateCard.mockResolvedValue('line');
+    expect(await syncDonateLook(docWith({}))).toBe('cup');
+    expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('cup');
   });
 
   it('is not written for the plain card', async () => {
@@ -255,20 +270,18 @@ describe('the Go copy', () => {
     GetDonateCard.mockReturnValue(new Promise((r) => { answer = r; }));
     const pending = syncDonateLook(docWith({}));
     switchLook(null);
-    answer('cup');
-    expect(await pending).toBe('line');
-    expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('line');
+    answer('card');
+    expect(await pending).toBe('cup');
+    expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('cup');
   });
 });
 
 describe('the words and the markup', () => {
-  it('come from the bundles', () => {
-    expect(quietHTML()).toContain(en['donateCup.thanks']);
+  it('fold into the lone cup only, named from the bundles', () => {
     expect(quietHTML()).toContain('&#9749;');
-    expect(cupAttrs()).toContain(`aria-label="${en['donateCup.cup']}"`);
-    setLocale('de');
-    expect(quietHTML()).toContain(de['donateCup.thanks']);
-    setLocale('en');
+    expect(quietHTML()).toContain(`aria-label="${en['donateCup.cup']}"`);
+    expect(quietHTML().replace(/<[^>]*>/g, '')).toBe('&#9749;');
+    expect(en['donateCup.thanks']).toBeUndefined();
   });
 
   it('make the cup in both cards focusable, without a hint in its name', () => {

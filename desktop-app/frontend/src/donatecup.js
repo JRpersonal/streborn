@@ -1,17 +1,18 @@
-// donatecup.js: the coffee cup in the donate card, and the card's three looks.
+// donatecup.js: the coffee cup in the donate card, and the card's two looks.
 //
-// The donate card stays prominent for everyone (PR #2630). Nobody is offered a
+// The donate card stays visible for everyone (PR #2630). Nobody is offered a
 // way to hide it, but the cup above the buttons hides one: five quick taps on
-// it (clicks, or Enter / Space with the cup focused) step the card through
+// it (clicks, or Enter / Space with the cup focused) fold the card into
 //
 //   card  the full card (the default)
-//   line  one quiet line in the sidebar's own colours: a small cup and a thanks
-//   cup   only the small cup, in the same spot
+//   cup   only a small grey cup in the sidebar's own colours, in the same spot
 //
-// and back to the card. The cup wobbles a little more on every tap; on the
-// fifth it tips over, spills, and the card drains away into the line; from the
-// lone cup a few drops refill it and the card fills back up. Without motion
-// (prefers-reduced-motion) the look just switches.
+// and ONE tap on that lone cup brings the card back (Jens, 2026-12-19: one
+// fold stage only, and a folded card opens again with a single click). The
+// cup wobbles a little more on every tap; on the fifth it tips over, spills,
+// and the card drains away; on the lone cup a few drops refill it and the card
+// fills back up. Without motion (prefers-reduced-motion) the look just
+// switches.
 //
 // The look is kept twice: in localStorage (str.testersPass, read at once so the
 // card never flashes at start) and in the app's own settings on the Go side
@@ -21,34 +22,34 @@
 // (#ui2Support) and the classic rail (#donateSide).
 
 import { t } from './i18n/index.js';
-import { escapeAttr, escapeHtml } from './utils.js';
+import { escapeAttr } from './utils.js';
 import { GetDonateCard, SetDonateCard } from './api.js';
 import './donatecup.css';
 
 export const DONATE_CUP_KEY = 'str.testersPass';
-export const LOOKS = ['card', 'line', 'cup'];
-// Taps that switch the look, and the longest pause between two of them.
+export const LOOKS = ['card', 'cup'];
+// Taps that fold the card, and the longest pause between two of them. The
+// lone cup unfolds it on the first tap.
 export const TAPS = 5;
 export const TAP_GAP_MS = 1500;
 
 const HOST_IDS = ['ui2Support', 'donateSide'];
-// The tip and the spill, then the drain; the refill, then the card filling up;
-// the line's words leaving.
+// The tip and the spill, then the drain; the refill, then the card filling up.
 const TIP_MS = 900;
 const DRAIN_MS = 450;
 const REFILL_MS = 750;
 const FILL_MS = 500;
-const SHRINK_MS = 260;
 
-// normalizeLook maps a stored value to a look, or null. '1' is what the first
-// version of this toggle stored for the folded card (PR #2637).
+// normalizeLook maps a stored value to a look, or null. Folded stays folded:
+// '1' is what the first version of this toggle stored for the folded card
+// (PR #2637), 'line' the quiet line of the second (PR #2641), both the cup now.
 export function normalizeLook(v) {
-  if (v === '1') return 'line';
+  if (v === '1' || v === 'line') return 'cup';
   return LOOKS.includes(v) ? v : null;
 }
 
 export function nextLook(look) {
-  return LOOKS[(LOOKS.indexOf(normalizeLook(look) || 'card') + 1) % LOOKS.length];
+  return normalizeLook(look) === 'cup' ? 'card' : 'cup';
 }
 
 function store() {
@@ -86,13 +87,9 @@ export function cupAttrs() {
   return `role="button" tabindex="0" aria-label="${escapeAttr(t('donateCup.cup'))}"`;
 }
 
-// quietHTML is the line the card folds into. In the "cup" look the words hide
-// and the cup stays alone.
+// quietHTML is what the card folds into: the lone small cup.
 export function quietHTML() {
-  const thanks = t('donateCup.thanks');
-  return `<p class="dc-quiet" title="${escapeAttr(thanks)}">`
-    + `<span class="dc-cup" ${cupAttrs()}>&#9749;</span>`
-    + `<span class="dc-quiet-text">${escapeHtml(thanks)}</span></p>`;
+  return `<p class="dc-quiet"><span class="dc-cup" ${cupAttrs()}>&#9749;</span></p>`;
 }
 
 const reducedMotion = () => {
@@ -107,9 +104,8 @@ const reducedMotion = () => {
 export function applyDonateLook(host, look = donateLook()) {
   if (!host || !host.classList) return;
   wireCup(host);
-  const folded = look !== 'card';
+  const folded = look === 'cup';
   host.classList.toggle('dc-folded', folded);
-  host.classList.toggle('dc-cup-only', look === 'cup');
   const quiet = host.querySelector(':scope > .dc-quiet');
   if (folded && !quiet) host.insertAdjacentHTML('beforeend', quietHTML());
   if (!folded && quiet) quiet.remove();
@@ -123,7 +119,7 @@ let lastTap = -Infinity;
 const now = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 
 // wireCup listens on the host once, for taps on whichever cup it shows (the
-// card's or the quiet line's). The donate buttons are not the cup, so a click
+// card's or the lone one). The donate buttons are not the cup, so a click
 // on Sponsor, PayPal or Ko-fi never counts.
 function wireCup(host) {
   if (host._dcWired || !host.addEventListener) return;
@@ -141,8 +137,14 @@ function wireCup(host) {
   });
 }
 
-// tapCup counts one tap. Returns the new look on the fifth, else null.
+// tapCup counts one tap on the card's cup and returns the new look on the
+// fifth, else null. A tap on the lone cup unfolds the card at once.
 export function tapCup(cup, doc = globalThis.document, at = now()) {
+  if (donateLook() === 'cup') {
+    taps = 0;
+    lastTap = -Infinity;
+    return switchLook(doc);
+  }
   taps = at - lastTap > TAP_GAP_MS ? 1 : taps + 1;
   lastTap = at;
   if (taps < TAPS) {
@@ -180,7 +182,7 @@ function clearShow(host) {
   for (const id of host._dcTimers || []) clearTimeout(id);
   host._dcTimers = [];
   host.querySelectorAll?.(':scope > .dc-spill').forEach((n) => n.remove());
-  host.classList.remove('dc-drain', 'dc-fill', 'dc-arrive', 'dc-shrink');
+  host.classList.remove('dc-drain', 'dc-fill', 'dc-arrive');
   host.querySelectorAll?.('.dc-cup').forEach((c) => c.classList.remove('dc-tip', 'dc-refill', 'dc-wob1', 'dc-wob2', 'dc-wob3'));
 }
 
@@ -189,7 +191,7 @@ function later(host, ms, fn) {
   host._dcTimers.push(setTimeout(fn, ms));
 }
 
-// visibleCup is the cup a host shows in a look: the card's, or the line's.
+// visibleCup is the cup a host shows in a look: the card's, or the lone one.
 function visibleCup(host, look) {
   if (!host.querySelector) return null;
   return look === 'card'
@@ -212,7 +214,7 @@ function spillHTML(host, cup, kind) {
   return `<span class="dc-spill dc-spill--${kind}" aria-hidden="true" style="left:${x}px;top:${y}px">${'<i></i>'.repeat(5)}</span>`;
 }
 
-// show switches one host from one look to the next with its little scene. A
+// show switches one host from one look to the other with its little scene. A
 // host that is not on screen (the other layout's), or a window without motion,
 // just switches. Keyboard focus follows the cup into the new look.
 function show(host, from, to) {
@@ -231,17 +233,11 @@ function show(host, from, to) {
   }
   const cup = visibleCup(host, from);
   if (from === 'card') {
-    // Tip, spill, drain; then the quiet line arrives.
+    // Tip, spill, drain; then the lone cup arrives.
     cup?.classList.add('dc-tip');
     if (cup) host.insertAdjacentHTML('beforeend', spillHTML(host, cup, 'spill'));
     later(host, TIP_MS, () => host.classList.add('dc-drain'));
     later(host, TIP_MS + DRAIN_MS, () => { settle(); host.classList.add('dc-arrive'); });
-    return;
-  }
-  if (from === 'line') {
-    // The words leave; the cup stays where it is.
-    host.classList.add('dc-shrink');
-    later(host, SHRINK_MS, settle);
     return;
   }
   // From the lone cup: a few drops refill it, then the card fills back up.
@@ -254,7 +250,7 @@ function show(host, from, to) {
   });
 }
 
-// switchLook moves on to the next look, stores it (here and on the Go side)
+// switchLook moves on to the other look, stores it (here and on the Go side)
 // and shows it on both hosts. Returns the new look.
 let switches = 0;
 

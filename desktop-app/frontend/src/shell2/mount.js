@@ -377,8 +377,8 @@ function wire(frame, skip) {
   // Support STR, always on screen at the foot of the sidebar (Jens,
   // 2026-11-02: the classic layout's rail had no equivalent in the preview).
   wireDonateButtons(frame.querySelector('#ui2Support'));
-  // ...or the quiet line (or lone cup) that five taps on its coffee cup fold
-  // it into (donatecup.js).
+  // ...or the lone cup that five taps on its coffee cup fold it into
+  // (donatecup.js).
   applyDonateLook(frame.querySelector('#ui2Support'));
   // A group edit waiting for the speakers is decided when a zone round lands.
   onZoneLive(() => { if (state.ui2Shell && awaiting.size) paintSpeakers(false); });
