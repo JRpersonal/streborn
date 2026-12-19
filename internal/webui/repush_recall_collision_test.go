@@ -1,6 +1,8 @@
 package webui
 
 import (
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -156,5 +158,66 @@ func TestStreamDropCoalescingSurvivesNewPlay(t *testing.T) {
 	s.play.mu.Unlock()
 	if latched {
 		t.Fatal("the coalescing latch must be released after the re-pusher exits")
+	}
+}
+
+// TestMaybeRePushStandsDownForARemoteSkipDuringOwnershipWait: the drop that
+// armed the re-push was the previous play being torn down by a Spotify key
+// press. While it waited out the key's ownership window, a remote Next came in
+// and put the speaker into its INVALID_SOURCE flap, which looks like an idle
+// speaker. The skip re-attaches the speaker itself; a re-push on top recalled
+// the key mid-skip and stretched the skip to 27 s (v1.20.1 release test).
+func TestMaybeRePushStandsDownForARemoteSkipDuringOwnershipWait(t *testing.T) {
+	t.Parallel()
+	s, rec := newPlayTestServer(t)
+	logs := &syncBuf{}
+	s.logger = slog.New(slog.NewTextHandler(logs, nil))
+	s.playStateFn = func() (bool, bool) { return false, false } // the skip's flap: on, idle
+	s.setLastPlay("http://127.0.0.1:8888/spotify/stream-4.ogg", "Nickelback Radio", "", "")
+	s.standbyStop.mu.Lock()
+	s.standbyStop.lastUserPlayStart = time.Now().Add(-(recallOwnsRetryWindow - 2500*time.Millisecond))
+	s.standbyStop.mu.Unlock()
+	skipTimer := time.AfterFunc(2700*time.Millisecond, func() {
+		s.skipRepushMu.Lock()
+		s.hwSkipAt = time.Now()
+		s.skipRepushMu.Unlock()
+	})
+	defer skipTimer.Stop()
+
+	done := make(chan struct{})
+	go func() { s.maybeRePush(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("maybeRePush did not return")
+	}
+	if rec.has("SetAVTransportURI") || rec.has("Play") {
+		t.Fatalf("a remote skip during the ownership wait owns the re-attach, got %v", rec.list())
+	}
+	out := logs.String()
+	if strings.Contains(out, "recalling the preset cleanly") {
+		t.Fatalf("the re-push recalled the key on top of the remote skip:\n%s", out)
+	}
+	if !strings.Contains(out, "a remote skip started while waiting") {
+		t.Fatalf("the stand-down was not logged:\n%s", out)
+	}
+}
+
+// TestHardwareSkipAfterComparesAgainstTheWaitStart pins the helper: only a skip
+// newer than the wait counts.
+func TestHardwareSkipAfterComparesAgainstTheWaitStart(t *testing.T) {
+	t.Parallel()
+	s := &Server{}
+	now := time.Now()
+	if s.hardwareSkipAfter(now) {
+		t.Fatal("no skip recorded, want false")
+	}
+	s.hwSkipAt = now.Add(-time.Second)
+	if s.hardwareSkipAfter(now) {
+		t.Fatal("a skip before the wait started must not count")
+	}
+	s.hwSkipAt = now.Add(time.Second)
+	if !s.hardwareSkipAfter(now) {
+		t.Fatal("a skip after the wait started must count")
 	}
 }

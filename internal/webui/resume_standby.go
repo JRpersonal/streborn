@@ -1952,6 +1952,19 @@ func (s *Server) maybeRePush() {
 			s.logger.Info("re-push: box powered off while waiting out the ownership window, not resuming (#197)")
 			return
 		}
+		// A remote Next/Previous that came in while waiting re-attaches the
+		// speaker itself (HardwareSkip), and its own recovery net covers a box
+		// that does not come back. The INVALID_SOURCE flap the key causes looks
+		// exactly like the idle speaker this path recovers, so without this the
+		// drop that armed the wait (the PREVIOUS play being torn down by the
+		// key press) recalled the key on top of the skip: the engine was caught
+		// between two tracks, the recall fell back to a full reload, and the
+		// skip took 27 s instead of a few (v1.20.1 release test, Portable,
+		// 2026-12-19, skip 13 s after a Spotify key press).
+		if s.hardwareSkipAfter(waitStart) {
+			s.logger.Info("re-push: a remote skip started while waiting out the ownership window, it re-attaches the speaker itself")
+			return
+		}
 	}
 	standby, busy, buffering := s.boxPlayStateDetail()
 	if standby {

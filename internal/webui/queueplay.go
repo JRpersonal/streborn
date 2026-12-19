@@ -2511,6 +2511,14 @@ func (s *Server) HardwareSkip(ctx context.Context, forward bool) (string, error)
 	return "spotify-skip", nil
 }
 
+// hardwareSkipAfter reports whether a remote Next/Previous on a Spotify key
+// (HardwareSkip) started after t.
+func (s *Server) hardwareSkipAfter(t time.Time) bool {
+	s.skipRepushMu.Lock()
+	defer s.skipRepushMu.Unlock()
+	return !s.hwSkipAt.IsZero() && s.hwSkipAt.After(t)
+}
+
 // reattachAfterHardwareSkip re-points the box at the SAME slot stream after
 // its own hardware-key teardown flap settles, without reloading the Spotify
 // context (a context reload restarts a resume preset's current track from
