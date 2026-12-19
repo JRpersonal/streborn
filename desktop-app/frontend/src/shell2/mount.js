@@ -382,8 +382,14 @@ function wire(frame, skip) {
   // title, Jens 2026-12-06). Update all speakers is no longer in the sidebar
   // (discussion #1587): the Speakers area's head and its All speakers list
   // offer it, next to the update card and every row's Update badge.
+  // The search also asks again whether a newer app exists, but it is no answer
+  // to the update notice: one the user closed stays closed (and the sidebar's
+  // line brings it back). Passing the clearing check here brought the notice
+  // straight back on every search, so it looked as if it could not be closed.
   wireSideTools(frame, {
-    checkAppUpdate: () => { if (typeof deps.checkAppUpdate === 'function') deps.checkAppUpdate(); },
+    checkAppUpdate: () => {
+      if (typeof deps.recheckAppUpdate === 'function') deps.recheckAppUpdate();
+    },
     lists: () => byId('ui2SpkLists'),
   });
   wireSliders(frame);

@@ -1581,6 +1581,9 @@ function safeMountShell2() {
         try { clearNoticeDismissal('appUpdate'); } catch {}
         return checkAppUpdate(manual);
       },
+      // Asks again without overruling a notice the user closed: Search
+      // speakers again (sidetools.js) is not an answer to the update notice.
+      recheckAppUpdate: () => checkAppUpdate(),
       withAppReferrer,
     });
     if (!ok) return;
