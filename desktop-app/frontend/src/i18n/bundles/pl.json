@@ -484,7 +484,7 @@
   "preset.nowKeyTitle": "Gra z przycisku {{n}} na głośniku",
   "preset.row2.num": "{{num}} (2× {{n}})",
   "preset.row2.key": "Przycisk {{num}} (2× {{n}})",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "(2×{{n}})",
   "preset.row2.nowKeyTitle": "Gra z przycisku {{n}} na głośniku, naciśniętego dwa razy",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

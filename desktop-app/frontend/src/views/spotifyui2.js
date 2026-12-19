@@ -213,12 +213,12 @@ function keysHTML(m) {
 }
 
 // sp2KeyNumHTML is the number square of a key: "3" on the first row; on the
-// second the key's own number ("7") with the press on the remote in a small
-// badge after it ("2× 1"), as the Radio view's tiles show it. The label for
-// assistive technology is separate.
+// second the key's own number ("7") with the press on the remote after it as
+// quiet text in brackets ("(2×1)"), as the Radio view's tiles show it. The
+// label for assistive technology is separate.
 function sp2KeyNumHTML(slot) {
   if (!(slot > 6)) return `<span class="sp2-key-n" aria-hidden="true">${slot}</span>`;
-  return `<span class="sp2-key-n is-row2" aria-hidden="true">${slot}<span class="row2-badge row2-hint">${escapeHtml(keyHint(slot, t))}</span></span>`;
+  return `<span class="sp2-key-n is-row2" aria-hidden="true">${slot}<span class="row2-hint">${escapeHtml(keyHint(slot, t))}</span></span>`;
 }
 
 // rowTabsHTML is the 1× | 2× switch over the keys, the same one the Radio

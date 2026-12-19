@@ -484,7 +484,7 @@
   "preset.nowKeyTitle": "Suena desde la tecla {{n}} del altavoz",
   "preset.row2.num": "{{num}} (2× {{n}})",
   "preset.row2.key": "Tecla {{num}} (2× {{n}})",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "(2×{{n}})",
   "preset.row2.nowKeyTitle": "Suena desde la tecla {{n}} del altavoz, con dos pulsaciones",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

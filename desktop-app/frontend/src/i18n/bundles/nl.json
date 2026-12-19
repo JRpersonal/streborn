@@ -484,7 +484,7 @@
   "preset.nowKeyTitle": "Speelt van toets {{n}} op de luidspreker",
   "preset.row2.num": "{{num}} (2× {{n}})",
   "preset.row2.key": "Toets {{num}} (2× {{n}})",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "(2×{{n}})",
   "preset.row2.nowKeyTitle": "Speelt van toets {{n}} op de luidspreker, twee keer gedrukt",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

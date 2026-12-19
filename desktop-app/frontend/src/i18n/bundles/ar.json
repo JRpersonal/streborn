@@ -484,7 +484,7 @@
   "preset.nowKeyTitle": "يُشغَّل من الزر {{n}} على السماعة",
   "preset.row2.num": "{{num}} (2× {{n}})",
   "preset.row2.key": "الزر {{num}} (2× {{n}})",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "(2×{{n}})",
   "preset.row2.nowKeyTitle": "يُشغَّل من الزر {{n}} على السماعة، بضغطتين",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

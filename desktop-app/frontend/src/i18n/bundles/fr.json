@@ -484,7 +484,7 @@
   "preset.nowKeyTitle": "Joue depuis la touche {{n}} de l’enceinte",
   "preset.row2.num": "{{num}} (2× {{n}})",
   "preset.row2.key": "Touche {{num}} (2× {{n}})",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "(2×{{n}})",
   "preset.row2.nowKeyTitle": "Joue depuis la touche {{n}} de l’enceinte, double appui",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

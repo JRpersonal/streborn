@@ -314,7 +314,7 @@ test.describe('UI 2.0 Spotify', () => {
     await expect(twice).toBeFocused();
     await expect(card.locator('.sp2-key')).toHaveCount(6);
     await expect(card.locator('#sp2KeysGrid')).toHaveAttribute('aria-labelledby', 'sp2RowTab2');
-    // Key 2 pressed twice is slot 8: it shows "8" with the "2× 2" hint beside it (#1077).
+    // Key 2 pressed twice is slot 8: it shows "8" with the quiet "(2×2)" beside it (#1077).
     const k8 = key(page, 8);
     await expect(k8.locator('.row2-hint')).toHaveText(en('preset.row2.hint', { n: 2 }));
     await expect(k8.locator('.sp2-key-n')).toHaveText('8' + en('preset.row2.hint', { n: 2 }));

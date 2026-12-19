@@ -484,7 +484,7 @@
   "preset.nowKeyTitle": "Groja iš garsiakalbio mygtuko {{n}}",
   "preset.row2.num": "{{num}} (2× {{n}})",
   "preset.row2.key": "Mygtukas {{num}} (2× {{n}})",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "(2×{{n}})",
   "preset.row2.nowKeyTitle": "Groja iš garsiakalbio mygtuko {{n}}, paspaudus du kartus",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

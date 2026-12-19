@@ -510,7 +510,7 @@
   "preset.nowKeyTitle": "Soi kaiuttimen painikkeesta {{n}}",
   "preset.row2.num": "{{num}} (2× {{n}})",
   "preset.row2.key": "Painike {{num}} (2× {{n}})",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "(2×{{n}})",
   "preset.row2.nowKeyTitle": "Soi kaiuttimen painikkeesta {{n}}, painettu kahdesti",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

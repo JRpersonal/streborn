@@ -65,8 +65,8 @@ describe('labels', () => {
     expect(keyLabel(7, t)).toBe('Key 7 (2× 1)');
     expect(keyLabel(12, t)).toBe('Key 12 (2× 6)');
     expect(keyHint(3, t)).toBe('');
-    expect(keyHint(7, t)).toBe('2× 1');
-    expect(keyHint(12, t)).toBe('2× 6');
+    expect(keyHint(7, t)).toBe('(2×1)');
+    expect(keyHint(12, t)).toBe('(2×6)');
   });
 
   it('fits a row-2 key into every "key {{n}}" sentence', () => {
@@ -75,14 +75,17 @@ describe('labels', () => {
     expect(t('preset.savedToKey', { n: keyNum(8, t), name: 'WDR 5' })).toBe('Saved to key 8 (2× 2): WDR 5');
   });
 
+  // The hint is quiet text in brackets, "Key 9 (2×3)", not the blue-edged
+  // badge it was: a second name of the key, not a control (#1077).
   it('draws a tile number as the key with its hint after it, one label for a screen reader', () => {
     const esc = (s) => String(s);
     expect(keyNumHTML(2, t, esc)).toBe('Key 2');
     const html = keyNumHTML(9, t, esc);
     expect(html).toContain('<span class="row2-key" aria-hidden="true">Key 9</span>');
-    expect(html).toContain('<span class="row2-badge row2-hint" aria-hidden="true">2× 3</span>');
+    expect(html).toContain('<span class="row2-hint" aria-hidden="true">(2×3)</span>');
+    expect(html).not.toContain('row2-badge');
     expect(html).toContain('<span class="visually-hidden">Key 9 (2× 3)</span>');
-    expect(html.indexOf('Key 9</span>')).toBeLessThan(html.indexOf('2× 3</span>'));
+    expect(html.indexOf('Key 9</span>')).toBeLessThan(html.indexOf('(2×3)</span>'));
   });
 
   it('names the playing key on the now-playing line, either row, only for an STR key', () => {
@@ -96,6 +99,7 @@ describe('labels', () => {
   it('reads "Taste 7 (2× 1)" in German', () => {
     expect(keyLabel(7, translator('de'))).toBe('Taste 7 (2× 1)');
     expect(keyLabel(11, translator('zh-Hans'))).toBe('预设键 11（2× 5）');
+    expect(keyHint(11, translator('zh-Hans'))).toBe('（2×5）');
     // The two banks read "1×" and "2×" in every language, as on the phone
     // remote (#1587); the words are in the tabs' accessible names.
     expect(translator('de')('preset.row2.tabTwice')).toBe('2×');

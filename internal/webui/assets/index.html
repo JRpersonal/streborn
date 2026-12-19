@@ -326,8 +326,10 @@ button.btn:active { background:var(--press); }
 .preset:active { background:var(--press); }
 .preset:focus-visible { outline-offset:-2px; }
 .preset .num { font-size:11px; color:var(--muted); }
-/* The press on the remote beside a second-row key's number (#1077). */
-.khint { display:inline-block; margin-inline-start:5px; padding:0 4px; border:1px solid var(--line); border-radius:4px; font-size:10px; line-height:14px; font-weight:600; white-space:nowrap; }
+/* The press on the remote beside a second-row key's number (#1077).
+   Quiet text in brackets, "#7 (2×1)": a second name of the key, so no edge
+   that gives it the weight of a control. */
+.khint { margin-inline-start:0.3em; font-weight:400; color:var(--muted); white-space:nowrap; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
 /* Three lines on a key: next to the logo a key's text column is about ten
    letters wide on a phone, so one long word alone takes two lines and a name
@@ -3594,6 +3596,8 @@ function rowSlots(row) { var o = (row === 2) ? 6 : 0; return [1, 2, 3, 4, 5, 6].
 // keyHint is the press on the remote a second-row key stands for: "2× 3" for
 // key 9, '' on the first row, whose number is the key on the remote.
 function keyHint(n) { n = Number(n); return n > 6 ? '2× ' + (n - 6) : ''; }
+// keyHintMark is that hint as the quiet mark after a number on screen: "(2×3)".
+function keyHintMark(n) { n = Number(n); return n > 6 ? '(2×' + (n - 6) + ')' : ''; }
 // keyName is the key in a sentence ("key {n}"): "3" or "9 (2× 3)".
 function keyName(n) { n = Number(n); return n > 6 ? n + ' (' + keyHint(n) + ')' : String(n); }
 // keyNum is the small number on a tile: "#3" or "#9".
@@ -3602,19 +3606,19 @@ function keyNum(n) { return '#' + Number(n); }
 function keyTag(n) { n = Number(n); return n > 6 ? keyNum(n) + ' (' + keyHint(n) + ')' : keyNum(n); }
 // keySR is what a screen reader hears for the number: "#3" or "#9, Key 3 twice".
 function keySR(n) { n = Number(n); return n > 6 ? keyNum(n) + ', ' + fmt(T.keyTwice, { n: n - 6 }) : keyNum(n); }
-// keyHintHTML is the hint as markup after a number already shown: the small
-// "2× 3" on screen, ", Key 3 twice" for a screen reader. '' on the first row.
+// keyHintHTML is the hint as markup after a number already shown: the quiet
+// "(2×3)" on screen, ", Key 3 twice" for a screen reader. '' on the first row.
 function keyHintHTML(n) {
   n = Number(n);
   if (n <= 6) return '';
-  return '<span class="khint" aria-hidden="true">' + escapeHtml(keyHint(n)) + '</span><span class="vh">' + escapeHtml(', ' + fmt(T.keyTwice, { n: n - 6 })) + '</span>';
+  return '<span class="khint" aria-hidden="true">' + escapeHtml(keyHintMark(n)) + '</span><span class="vh">' + escapeHtml(', ' + fmt(T.keyTwice, { n: n - 6 })) + '</span>';
 }
-// keyNumHTML is the tile number as markup: "#3", or "#9" with the "2× 3"
+// keyNumHTML is the tile number as markup: "#3", or "#9" with the "(2×3)"
 // hint beside it, read as one "#9, Key 3 twice" by a screen reader.
 function keyNumHTML(n) {
   n = Number(n);
   if (n <= 6) return escapeHtml(keyNum(n));
-  return '<span aria-hidden="true">' + escapeHtml(keyNum(n)) + '</span><span class="khint" aria-hidden="true">' + escapeHtml(keyHint(n)) + '</span><span class="vh">' + escapeHtml(keySR(n) + ',') + '</span>';
+  return '<span aria-hidden="true">' + escapeHtml(keyNum(n)) + '</span><span class="khint" aria-hidden="true">' + escapeHtml(keyHintMark(n)) + '</span><span class="vh">' + escapeHtml(keySR(n) + ',') + '</span>';
 }
 function row2Filled(list) { return (list || []).some(function (p) { return p && p.slot > 6 && p.slot <= 12; }); }
 function row2Seen() { try { return localStorage.getItem(ROW2_SEEN_KEY) === '1'; } catch (e) { return true; } }
