@@ -31,6 +31,7 @@ import { openMusicService } from '../views/musicservices.js';
 import { wirePopover } from './popover.js';
 import { refreshSleepMore, wireSleepMore } from './sleepmore.js';
 import { transportGlyph, transportLabel } from './transport.js';
+import { watchBitrateFit } from './bitratefit.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { morphHTML } from './morph.js';
 import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sessionplay.js';
@@ -271,6 +272,7 @@ export function mountShell2(d) {
   // Phase 3: wire and activate.
   quietPlayerClock();
   nameTransport();
+  watchBitrateFit(frame.querySelector('.ui2-player-now'));
   announceToasts();
   wire(frame, skip);
   state.ui2Shell = true;

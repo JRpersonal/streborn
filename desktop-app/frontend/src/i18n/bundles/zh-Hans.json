@@ -510,7 +510,7 @@
   "preset.nowKeyTitle": "正在播放音箱上预设键 {{n}} 的内容",
   "preset.row2.num": "{{num}}（2× {{n}}）",
   "preset.row2.key": "预设键 {{num}}（2× {{n}}）",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "（2×{{n}}）",
   "preset.row2.nowKeyTitle": "正在播放音箱上预设键 {{n}} 的内容（按了两次）",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

@@ -49,7 +49,7 @@ test.describe('row switch', () => {
     // Keys are numbered 1 to 12 (#1077): the tile says "#7", with the press
     // on the remote beside it, and a screen reader hears both.
     await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#7');
-    await expect(page.locator('#presets .preset').first().locator('.num .khint')).toHaveText('2× 1');
+    await expect(page.locator('#presets .preset').first().locator('.num .khint')).toHaveText('(2×1)');
     await expect(page.locator('#presets .preset[data-slot="9"]')).toContainText('Jazz Lounge');
     await expect(page.locator('#presets .preset[data-slot="10"]')).toHaveClass(/empty/);
     await expect(page.getByRole('button', { name: /^#7, Key 1 twice, KEXP/ })).toHaveCount(1);
@@ -80,7 +80,7 @@ test.describe('empty row 2', () => {
     expect(await tileSlots(page)).toEqual([7, 8, 9, 10, 11, 12]);
     await expect(page.locator('#presets .preset.empty')).toHaveCount(6);
     await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#7');
-    await expect(page.locator('#presets .preset').first().locator('.num .khint')).toHaveText('2× 1');
+    await expect(page.locator('#presets .preset').first().locator('.num .khint')).toHaveText('(2×1)');
     await seg(page, 1).click();
     await bootDone(page);
     await expect(page.locator('#row2Hint')).toBeHidden();
@@ -138,7 +138,7 @@ test.describe('saving onto row 2', () => {
     await page.locator('#pickRowSw button[data-row="2"]').click();
     await expect(page.locator('#pickRowSw button[data-row="2"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.slotpick button').nth(2)).toContainText('#9');
-    await expect(page.locator('.slotpick button').nth(2).locator('.khint')).toHaveText('2× 3');
+    await expect(page.locator('.slotpick button').nth(2).locator('.khint')).toHaveText('(2×3)');
     const put = page.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/presets/9');
     await page.locator('.slotpick button[data-slot="9"]').click();
     expect((await put).postDataJSON().slot).toBe(9);
@@ -181,7 +181,7 @@ test.describe('alarm', () => {
     await page.locator('#alarmRowSw button[data-row="2"]').click();
     await expect(page.locator('#alarmSlots button')).toHaveCount(6);
     await expect(page.locator('#alarmSlots button').first()).toContainText('7');
-    await expect(page.locator('#alarmSlots button').first().locator('.khint')).toHaveText('2× 1');
+    await expect(page.locator('#alarmSlots button').first().locator('.khint')).toHaveText('(2×1)');
     // The switch re-renders the editor; the typed time survives it.
     await expect(page.locator('#alarmTime')).toHaveValue('07:15');
     await page.locator('#alarmSlots [data-alarm-slot="9"]').click();

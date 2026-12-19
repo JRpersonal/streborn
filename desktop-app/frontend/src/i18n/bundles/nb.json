@@ -510,7 +510,7 @@
   "preset.nowKeyTitle": "Spiller fra knapp {{n}} på høyttaleren",
   "preset.row2.num": "{{num}} (2× {{n}})",
   "preset.row2.key": "Knapp {{num}} (2× {{n}})",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "(2×{{n}})",
   "preset.row2.nowKeyTitle": "Spiller fra knapp {{n}} på høyttaleren, trykket to ganger",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",

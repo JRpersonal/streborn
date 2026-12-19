@@ -69,8 +69,8 @@ export function keyLabel(slot, t) {
   return t('preset.row2.key', { num: n, n: n - ROW_SIZE });
 }
 
-// keyHint is the small line beside a row-2 key's number that says which press
-// on the remote plays it: "2× 1" for key 7. '' for a row-1 key, whose number
+// keyHint is the small note beside a row-2 key's number that says which press
+// on the remote plays it: "(2×1)" for key 7. '' for a row-1 key, whose number
 // is the key on the remote.
 export function keyHint(slot, t) {
   const n = Number(slot);
@@ -80,13 +80,14 @@ export function keyHint(slot, t) {
 
 // keyNumHTML is the number line of a key tile or key button as markup: "Key 3"
 // on the first row; on the second the key's own number ("Key 7") with the
-// press on the remote in a small badge after it ("2× 1"). Assistive
-// technology reads the one full label ("Key 7 (2× 1)") in place of the two
-// pieces. esc escapes text for HTML.
+// press on the remote after it as quiet text in brackets ("(2×1)"). It was a
+// blue-edged badge, which gave a second name of the key the weight of a
+// control (#1077). Assistive technology reads the one full label
+// ("Key 7 (2× 1)") in place of the two pieces. esc escapes text for HTML.
 export function keyNumHTML(slot, t, esc) {
   if (slotRow(slot) !== 2) return esc(keyLabel(slot, t));
   return `<span class="row2-key" aria-hidden="true">${esc(t('preset.key', { n: Number(slot) }))}</span>`
-    + `<span class="row2-badge row2-hint" aria-hidden="true">${esc(keyHint(slot, t))}</span>`
+    + `<span class="row2-hint" aria-hidden="true">${esc(keyHint(slot, t))}</span>`
     + `<span class="visually-hidden">${esc(keyLabel(slot, t))}</span>`;
 }
 

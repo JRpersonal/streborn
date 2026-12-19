@@ -510,7 +510,7 @@
   "preset.nowKeyTitle": "正從喇叭的預設鍵 {{n}} 播放",
   "preset.row2.num": "{{num}}（2× {{n}}）",
   "preset.row2.key": "預設鍵 {{num}}（2× {{n}}）",
-  "preset.row2.hint": "2× {{n}}",
+  "preset.row2.hint": "（2×{{n}}）",
   "preset.row2.nowKeyTitle": "正從喇叭的預設鍵 {{n}} 播放（按兩下）",
   "preset.row2.tabOnce": "1×",
   "preset.row2.tabTwice": "2×",
