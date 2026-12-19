@@ -1144,6 +1144,10 @@ func (a *agent) buildWebui() error {
 	// ... and when the user last asked for playback, so a forced pass does not
 	// write into a play that is still starting (#1322).
 	a.reconciler.setLastUserPlayStart(webuiSrv.LastUserPlayStart)
+	// ... and whether STR's library queue has the speaker: a folder track
+	// dropped in a Wi-Fi outage reads as an idle speaker while it is being
+	// handed over again.
+	a.reconciler.setLibraryQueueBusy(webuiSrv.LibraryQueueBusy)
 	// ... and whether this speaker follows a group or stereo pair: its
 	// firmware refuses every preset write while it does (#1077).
 	a.reconciler.setGroupFollower(func() (bool, string) {
