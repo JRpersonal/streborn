@@ -585,3 +585,45 @@ func TestRecorderSurvivesBrokenPackets(t *testing.T) {
 		}
 	}
 }
+
+// A name served by a content network from many addresses is one destination
+// row per port, not one per address, so it cannot fill the table; an answer
+// still finds its row even when the address was later handed out for another
+// name.
+func TestRecorderKeysDestinationsByName(t *testing.T) {
+	g := newRig(t)
+	for i := 0; i < 200; i++ {
+		ip := [4]byte{198, 51, 100, byte(i)}
+		g.feed(ipv4Packet(tConsole, tModule, 17, udpSeg(40000, 53, dnsQueryMsg(uint16(i), "cdn.example.com", 1))), 0)
+		g.feed(ipv4Packet(tModule, tConsole, 17, udpSeg(53, 40000, dnsAnswerMsg(uint16(i), "cdn.example.com", 1, 0, ip))), 0)
+		g.feed(ipv4Packet(tConsole, ip, 6, tcpSeg(uint16(50000+i), 443, tSYN, nil)), 0)
+		g.feed(ipv4Packet(ip, tConsole, 6, tcpSeg(443, uint16(50000+i), tSYN|tACK, nil)), 0)
+	}
+	s := g.r.snapshot(g.now)
+	if len(s.Dests) != 1 || s.Dropped != 0 {
+		t.Fatalf("dests=%d dropped=%d: %+v", len(s.Dests), s.Dropped, s.Dests)
+	}
+	if d := s.Dests[0]; d.Name != "cdn.example.com" || d.Attempts != 200 || d.Replies != 200 || d.Result != "syn-ack" {
+		t.Fatalf("row: %+v", d)
+	}
+
+	// The address of a pending attempt is re-used by another name before the
+	// answer arrives: the answer still lands on the first name's row.
+	shared := [4]byte{198, 51, 100, 250}
+	g.feed(ipv4Packet(tConsole, tModule, 17, udpSeg(40000, 53, dnsQueryMsg(900, "a.example.com", 1))), 0)
+	g.feed(ipv4Packet(tModule, tConsole, 17, udpSeg(53, 40000, dnsAnswerMsg(900, "a.example.com", 1, 0, shared))), 0)
+	g.feed(ipv4Packet(tConsole, shared, 6, tcpSeg(51000, 8443, tSYN, nil)), 0)
+	g.feed(ipv4Packet(tConsole, tModule, 17, udpSeg(40000, 53, dnsQueryMsg(901, "b.example.com", 1))), 0)
+	g.feed(ipv4Packet(tModule, tConsole, 17, udpSeg(53, 40000, dnsAnswerMsg(901, "b.example.com", 1, 0, shared))), 0)
+	g.feed(ipv4Packet(shared, tConsole, 6, tcpSeg(8443, 51000, tSYN|tACK, nil)), 0)
+	s = g.r.snapshot(g.now)
+	var a *consoleDestRow
+	for i := range s.Dests {
+		if s.Dests[i].Name == "a.example.com" {
+			a = &s.Dests[i]
+		}
+	}
+	if a == nil || a.Result != "syn-ack" || a.Port != 8443 {
+		t.Fatalf("a.example.com row: %+v", s.Dests)
+	}
+}

@@ -34,6 +34,19 @@ themselves bind all interfaces and are LAN-reachable like the rest of
 the agent surface. STR does not modify the broader LAN, does not act
 as a DNS server for any other device, and does not phone home.
 
+One exception to "loopback only", limited to Lifestyle consoles (#2091): a
+Lifestyle console's second computer sits behind the SoundTouch module on an
+internal USB network and resolves names through the firmware's own dnsmasq,
+which serves `/etc/hosts`. On a speaker whose `/info` type is a Lifestyle and
+that has that link, `streaming.bose.com`, `content.api.bose.io` and
+`streamingoauth.bose.com` point at the module's own address on the link
+instead of `127.0.0.1`, and dnsmasq is told once (`SIGHUP`) to read the file
+again. That address is reachable only from the console on the other end of
+the cable, and the listener behind it is the same marge stand-in. STR still
+answers no DNS itself; it only changes what the firmware's own resolver reads.
+The console never received STR's root CA, so it may well refuse the
+certificate: that outcome is what the experiment records.
+
 ## Trust boundaries
 
 - **Binary release** the user downloads.
@@ -63,8 +76,10 @@ as a DNS server for any other device, and does not phone home.
   it with `410` without reading the body. What the firmware stores is its
   own business (its `Sources.xml`). The token the firmware then registers
   with STR's cloud stand-in is kept in `/mnt/nv/streborn/` (mode 0600) and
-  handed back only to a loopback caller, the speaker itself; a LAN client
-  gets `***`. Like every agent endpoint the account calls are LAN-only but
+  handed back only to the speaker itself (a loopback caller, or a connection
+  from one of its own addresses to that same address, which is how the
+  firmware arrives on a Lifestyle module, see Scope); a LAN client, and a
+  Lifestyle console, gets `***`. Like every agent endpoint the account calls are LAN-only but
   not authenticated: anyone on the LAN can sign the speaker into an account
   of their own or sign it out, not read the owner's login. One exception: a
   kept Deezer login leaves a speaker **only when the owner presses Copy** in
@@ -115,7 +130,10 @@ Each boundary is covered in detail in
   entries and only ever reaches STR's local stand-in.
 - The locally issued TLS certificate is generated on first boot,
   stored in NAND, never transmitted, and is only valid for the
-  hostnames the speaker resolves to `127.0.0.1`.
+  Bose hostnames STR stands in for (`internal/tlsgen.DefaultDomains`).
+  When a name joins that list, a speaker that already holds a bundle gets a
+  new server certificate signed by its existing root CA; the root and the
+  trust store stay unchanged.
 - All audio traffic uses the speaker's existing UPnP AVTransport
   endpoint. STR never proxies audio through an external service.
 - Untrusted radio-catalogue fields are escaped before they reach the

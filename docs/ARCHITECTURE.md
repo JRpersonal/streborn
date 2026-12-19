@@ -953,14 +953,33 @@ the app. The complete picture of what talks to what:
 | Website (`st-reborn.de`) | GoatCounter | Privacy-friendly, cookieless page analytics: no cookies, no cross-site tracking, the visitor IP is not stored. |
 
 Bose's own telemetry endpoint (`events.api.bosecm.com`) and software
-update endpoint (`worldwide.bose.com`) are **not** redirected: since the
-Bose cloud shutdown they no longer resolve, so the speaker cannot reach
-them anyway. STR used to black-hole them to `0.0.0.0`, but that produced an
-instant connection reset that the BCO/scm SoundTouch 20's NetManager
-connectivity probe read as a broken link and reacted to by re-associating
-Wi-Fi (fatal on the ethernet-only path, which persists no Wi-Fi profile).
-Left at real DNS they simply fail the benign way the post-cloud box already
-tolerates.
+update endpoint (`worldwide.bose.com`) are **not** redirected. They are left
+at real DNS: `worldwide.bose.com` still resolves and its server answers
+`404` (recorded from a Lifestyle 650 console in December 2026, #2091), so a
+request to it gets nothing usable, the same benign failure the post-cloud
+box already tolerates. STR used to black-hole them to `0.0.0.0`, but that
+produced an instant connection reset that the BCO/scm SoundTouch 20's
+NetManager connectivity probe read as a broken link and reacted to by
+re-associating Wi-Fi (fatal on the ethernet-only path, which persists no
+Wi-Fi profile).
+
+**Lifestyle console experiment (#2091).** A Lifestyle console draws its TV
+page with a second computer behind the SoundTouch module, joined to it by a
+USB network (`usb0`) on which the module's own dnsmasq answers the console's
+name lookups. dnsmasq read `/etc/hosts` when it started, before STR wrote its
+block, so it handed the console the real public addresses and the console
+talked to the dead cloud (`401` / `404`) and stayed on "Loading". On a speaker
+whose `/info` type is a Lifestyle and that has such a link (and nowhere else),
+the agent points `streaming.bose.com`, `content.api.bose.io` and
+`streamingoauth.bose.com` at the module's own address on that link (not
+`127.0.0.1`, which on the console is the console's own loopback), tells
+dnsmasq once with `SIGHUP` to read the file again, and records the console's
+TLS handshakes and request paths in the `console_tls` diagnostic section
+(`cmd/agent/consolecloud.go`, `cmd/agent/consoletls.go`). The module reaches
+its own listeners on that address as before; when dnsmasq was started with
+`--localise-queries` the `127.0.0.1` lines stay first for the module. The
+open question is whether the console accepts the certificate STR presents:
+it is signed by the module's own root CA, which the console has never seen.
 
 The firmware's Alexa client (`/opt/Bose/IoT`) is redirected to loopback:
 `voice.api.bose.io` (Bose's gateway still answers its registration with a

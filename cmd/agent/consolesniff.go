@@ -19,11 +19,17 @@ import (
 // A Lifestyle 650 console hangs on its "Loading" page (discussion #2091). Its
 // screen computer sits behind the SoundTouch part on a two-address USB network
 // (usb0): the SoundTouch part hands it an address and answers its name
-// lookups with dnsmasq, which reads /etc/hosts, where STR points the Bose
-// cloud names at 127.0.0.1. Which names the screen side asks for, and where it
-// then tries to connect, is invisible from the home network, because the
-// SoundTouch part masquerades it. The connection table (internal_link.flows)
-// turned out not to exist on that kernel.
+// lookups with the firmware's dnsmasq. That dnsmasq reads /etc/hosts once, when
+// it starts, which is before STR writes its hosts block, and nothing told it to
+// read the file again: so it answered the console with the REAL public
+// addresses of the Bose cloud names, never with STR's 127.0.0.1 (which on the
+// console would be the console's own loopback anyway). The first recordings
+// showed exactly that: the console connects to the dead cloud on 443 and gets
+// 401 and 404 back. consolecloud.go is the experiment that follows from it.
+// Which names the screen side asks for, and where it then tries to connect, is
+// invisible from the home network, because the SoundTouch part masquerades it.
+// The connection table (internal_link.flows) turned out not to exist on that
+// kernel.
 //
 // So the agent listens on that one link, passively, with a packet socket:
 // nothing is sent, no firewall rule, no dnsmasq setting and no interface flag
@@ -90,8 +96,11 @@ type consoleNameRow struct {
 	logged       string
 }
 
-// consoleDestRow is one destination (side, port, protocol) the console
-// started a conversation with.
+// consoleDestRow is one destination the console started a conversation with:
+// a name it looked up before (with the port and protocol), or, when it looked
+// up none, an address (side, port, protocol). Keyed by name, a name served by
+// a content network from many addresses stays one row instead of filling the
+// table with one row per address.
 type consoleDestRow struct {
 	Proto       string    `json:"proto"`
 	To          string    `json:"to"`
@@ -135,7 +144,14 @@ type consoleDestKey struct {
 	proto uint8
 	ip    [4]byte
 	port  uint16
+	// name, when set, replaces ip: the row stands for every address the name
+	// resolved to.
+	name string
 }
+
+// consoleMaxDestAliases bounds the address-to-row memory that lets an answer
+// from one address find the row of the name it was reached by.
+const consoleMaxDestAliases = 512
 
 // consoleRecorder aggregates the packets seen on the console link.
 type consoleRecorder struct {
@@ -158,6 +174,10 @@ type consoleRecorder struct {
 	names      map[string]*consoleNameRow
 	dests      map[consoleDestKey]*consoleDestRow
 	ipNames    map[[4]byte]string
+	// destAlias maps the address form of a key to the row the attempt went
+	// to, so a reply finds a name-keyed row even when the address has been
+	// handed out for another name in between.
+	destAlias map[consoleDestKey]*consoleDestRow
 
 	lastSweep time.Time
 
@@ -173,11 +193,12 @@ type consoleRecorder struct {
 
 func newConsoleRecorder() *consoleRecorder {
 	return &consoleRecorder{
-		state:   "not started",
-		names:   map[string]*consoleNameRow{},
-		dests:   map[consoleDestKey]*consoleDestRow{},
-		ipNames: map[[4]byte]string{},
-		tokens:  consoleLogBurst,
+		state:     "not started",
+		names:     map[string]*consoleNameRow{},
+		dests:     map[consoleDestKey]*consoleDestRow{},
+		ipNames:   map[[4]byte]string{},
+		destAlias: map[consoleDestKey]*consoleDestRow{},
+		tokens:    consoleLogBurst,
 	}
 }
 
@@ -354,9 +375,9 @@ func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
 		case from && dport <= sport:
 			// The console starts a conversation from a port at or above
 			// the one it talks to; the reverse is a reply to the module.
-			r.attempt(consoleDestKey{17, dstIP, dport}, dst == r.bc || dstIP[0] >= 224, now)
+			r.attempt(consoleDestKey{proto: 17, ip: dstIP, port: dport}, dst == r.bc || dstIP[0] >= 224, now)
 		case to:
-			r.reply(consoleDestKey{17, srcIP, sport}, "reply", now)
+			r.reply(consoleDestKey{proto: 17, ip: srcIP, port: sport}, "reply", now)
 		}
 	case 6:
 		if len(l4) < 20 {
@@ -373,7 +394,7 @@ func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
 		}
 		if from {
 			if flags&syn != 0 && flags&ack == 0 {
-				r.attempt(consoleDestKey{6, dstIP, dport}, false, now)
+				r.attempt(consoleDestKey{proto: 6, ip: dstIP, port: dport}, false, now)
 			}
 			if dport == 53 {
 				if m, ok := parseDNSTCP(payload); ok && !m.response {
@@ -384,9 +405,9 @@ func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
 		}
 		switch {
 		case flags&syn != 0 && flags&ack != 0:
-			r.reply(consoleDestKey{6, srcIP, sport}, "syn-ack", now)
+			r.reply(consoleDestKey{proto: 6, ip: srcIP, port: sport}, "syn-ack", now)
 		case flags&rst != 0:
-			r.reply(consoleDestKey{6, srcIP, sport}, "rst", now)
+			r.reply(consoleDestKey{proto: 6, ip: srcIP, port: sport}, "rst", now)
 		}
 		if sport == 53 {
 			if m, ok := parseDNSTCP(payload); ok && m.response {
@@ -410,7 +431,7 @@ func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
 		var ip [4]byte
 		copy(ip[:], inner[16:20])
 		dport := binary.BigEndian.Uint16(inner[iihl+2 : iihl+4])
-		r.reply(consoleDestKey{inner[9], ip, dport}, "unreachable", now)
+		r.reply(consoleDestKey{proto: inner[9], ip: ip, port: dport}, "unreachable", now)
 	}
 }
 
@@ -515,7 +536,20 @@ func (r *consoleRecorder) summariseAnswer(m dnsMsg) string {
 	return strings.Join(parts, " ")
 }
 
-func (r *consoleRecorder) attempt(k consoleDestKey, broadcast bool, now time.Time) {
+// destKey turns the address form of a key into the one the table uses: by
+// name when the console looked one up that resolved to this address.
+func (r *consoleRecorder) destKey(k consoleDestKey) consoleDestKey {
+	if name := r.ipNames[k.ip]; name != "" {
+		return consoleDestKey{proto: k.proto, port: k.port, name: name}
+	}
+	return k
+}
+
+func (r *consoleRecorder) attempt(ipKey consoleDestKey, broadcast bool, now time.Time) {
+	k := ipKey
+	if !broadcast {
+		k = r.destKey(ipKey)
+	}
 	row := r.dests[k]
 	if row == nil {
 		if len(r.dests) >= consoleMaxDests {
@@ -527,7 +561,7 @@ func (r *consoleRecorder) attempt(k consoleDestKey, broadcast bool, now time.Tim
 		if k.proto == 17 {
 			proto = "udp"
 		}
-		row = &consoleDestRow{Proto: proto, To: r.side(k.ip), Port: int(k.port), FirstSeen: now, seq: r.seq, broadcast: broadcast, ip: k.ip}
+		row = &consoleDestRow{Proto: proto, To: r.side(ipKey.ip), Name: k.name, Port: int(k.port), FirstSeen: now, seq: r.seq, broadcast: broadcast, ip: ipKey.ip}
 		switch {
 		case broadcast:
 			row.To = "broadcast"
@@ -536,8 +570,11 @@ func (r *consoleRecorder) attempt(k consoleDestKey, broadcast bool, now time.Tim
 		}
 		r.dests[k] = row
 	}
+	if _, ok := r.destAlias[ipKey]; ok || len(r.destAlias) < consoleMaxDestAliases {
+		r.destAlias[ipKey] = row
+	}
 	if row.Name == "" {
-		row.Name = r.ipNames[k.ip]
+		row.Name = r.ipNames[ipKey.ip]
 	}
 	row.Attempts++
 	row.LastSeen = now
@@ -555,7 +592,10 @@ func (r *consoleRecorder) attempt(k consoleDestKey, broadcast bool, now time.Tim
 // unreachable only counts against an attempt still waiting, so the RST that
 // ends a finished connection does not turn a working destination red.
 func (r *consoleRecorder) reply(k consoleDestKey, outcome string, now time.Time) {
-	row := r.dests[k]
+	row := r.destAlias[k]
+	if row == nil {
+		row = r.dests[r.destKey(k)]
+	}
 	if row == nil {
 		return
 	}
@@ -765,12 +805,8 @@ func (r *consoleRecorder) run(ctx context.Context, src packetSource, now func() 
 func consoleLinkFrom(v netView, helpers []string, arp string) (linkNet, bool) {
 	for _, l := range v.links {
 		for _, h := range helpers {
-			f := strings.Fields(h)
-			for i, tok := range f {
-				if tok == "--interface="+l.name || tok == "-i"+l.name ||
-					(tok == "-i" || tok == "--interface") && i+1 < len(f) && f[i+1] == l.name {
-					return l, true
-				}
+			if servesIface(h, l.name) {
+				return l, true
 			}
 		}
 	}
@@ -814,6 +850,9 @@ func runConsoleRecorder(ctx context.Context, logger *slog.Logger) {
 			r.setState("waiting: internal link without a console")
 			continue
 		}
+		// The Lifestyle experiment (consolecloud.go) checks the speaker type
+		// itself and does nothing on any other speaker.
+		go consoleCloudExp.linkFound(ctx, link)
 		src, err := openLinkCapture(link.name)
 		if err != nil {
 			r.setState("unavailable: " + err.Error())

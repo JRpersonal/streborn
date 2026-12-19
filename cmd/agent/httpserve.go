@@ -39,6 +39,12 @@ func (w httpErrorLogWriter) Write(p []byte) (int, error) {
 	if msg == "" {
 		return len(p), nil
 	}
+	// A handshake error of a Lifestyle console (consoletls.go) is recorded
+	// and logged at INFO there, rate-limited; here it stays at DEBUG.
+	if consoleTLSRec.noteErrorLine(msg, time.Now()) {
+		w.logger.Debug("http server error", "comp", w.name, "msg", msg)
+		return len(p), nil
+	}
 	if strings.Contains(msg, "TLS handshake error") && (!tlsHandshakeIsRejection(msg) || !tlsHandshakeFromLoopback(msg)) {
 		w.logger.Debug("http server error", "comp", w.name, "msg", msg)
 	} else {
@@ -87,7 +93,10 @@ func tlsHandshakeFromLoopback(msg string) bool {
 		return true
 	}
 	ip := net.ParseIP(host)
-	return ip == nil || ip.IsLoopback()
+	// On a Lifestyle module whose console names point at its console-link
+	// address (consolecloud.go), the firmware's own connections come from
+	// that address: still the speaker itself.
+	return ip == nil || ip.IsLoopback() || consoleTLSRec.isModule(addr)
 }
 
 // newHTTPErrorLog returns the *log.Logger to wire into http.Server.ErrorLog so
