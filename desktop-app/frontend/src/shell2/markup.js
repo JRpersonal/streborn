@@ -8,7 +8,10 @@
 //
 // The sidebar holds the speakers and, at its foot, the way to support STR, the
 // text size and the language; the navigation is the row of tabs above the page
-// (nav.js).
+// (nav.js). Support STR is a card of its own OUTSIDE the scroll box around the
+// speakers (#ui2SideBody), so no window or text size moves it below the fold:
+// Jens, 2026-12-19, the buttons had got lost again and are to be as prominent
+// as the classic layout's donate rail, even where that disturbs the design.
 //
 // Pure: a string, so vitest can read it without a DOM.
 
@@ -114,11 +117,11 @@ export function shellMarkup() {
       ${searchFieldHTML()}
       <div class="ui2-spk-lists" id="ui2SpkLists"></div>
     </section>
+    </div>
     <section class="ui2-support" id="ui2Support" aria-label="${escapeAttr(t('ui2.help.support'))}">
-      <p class="ui2-support-head"><span class="ui2-support-cup" aria-hidden="true">&#9749;</span> ${escapeHtml(t('footer.donateSlogan'))}</p>
+      <p class="ui2-support-head"><span class="ui2-support-cup" aria-hidden="true">&#9749;</span> <span class="ui2-support-text">${escapeHtml(t('footer.donateSlogan'))}</span></p>
       <div class="ui2-donate">${donateButtonsHTML()}</div>
     </section>
-    </div>
     <div class="ui2-side-bottom">
       <div class="ui2-side-update" id="ui2Version" hidden><button type="button" class="ui2-update-line" id="ui2UpdateLine"></button></div>
       <div class="ui2-app-settings" id="ui2AppSettings" role="group" aria-label="${escapeAttr(t('ui2.nav.appSettings'))}"></div>

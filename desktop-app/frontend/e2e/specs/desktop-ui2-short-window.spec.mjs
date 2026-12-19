@@ -12,7 +12,8 @@
 //     "Station missing?"), the sidebar's speaker list on its own to the last
 //     of fifteen speakers; neither runs under the player;
 //   - Aa and the language stay at the foot of the sidebar, Support STR on
-//     screen at the normal text size;
+//     screen at every text size (outside the box around the speakers since
+//     2026-12-19);
 //   - at Extra large text nothing is cut off without a way to scroll to it;
 //   - the classic layout scrolls the page as it always did.
 //
@@ -134,14 +135,17 @@ test.describe('the short window, UI 2.0', () => {
       const side = await box(page, '#ui2Sidebar');
       expect(disjoint([player, side, await box(page, '#ui2Main')]), 'sidebar, main pane and player apart').toEqual([]);
       // The foot stays inside the sidebar; the speakers keep three rows'
-      // height; Support STR is reached by scrolling the box around it.
+      // height (the box around them scrolls); Support STR is on screen
+      // without scrolling anything (Jens, 2026-12-19: the buttons had got
+      // lost below the fold).
       const foot = await box(page, '.ui2-side-bottom');
       expect(foot.y + foot.height).toBeLessThanOrEqual(side.y + side.height + 0.5);
       const spk = await page.locator('#ui2Speakers').evaluate((el) => el.offsetHeight);
       expect(spk).toBeGreaterThanOrEqual(3 * 44);
-      const donate = page.locator('#ui2Support [data-donate]').first();
-      await donate.scrollIntoViewIfNeeded();
-      expect(await visibleIn(page, '#ui2Support [data-donate]', '#ui2SideBody')).toBe(true);
+      for (const b of await page.locator('#ui2Support [data-donate]').all()) await expect(b).toBeInViewport({ ratio: 1 });
+      expect(await page.locator('#ui2SideBody #ui2Support').count()).toBe(0);
+      const sup = await box(page, '#ui2Support');
+      expect(sup.y + sup.height).toBeLessThanOrEqual(foot.y + 0.5);
       await page.locator('#addStationBox').scrollIntoViewIfNeeded();
       expect(await visibleIn(page, '#addStationBox > summary', '#ui2Main')).toBe(true);
       expect(await box(page, '#ui2Player')).toEqual(player);

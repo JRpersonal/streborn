@@ -149,9 +149,14 @@ async function run(page) {
   // Since the speaker icons (2026-12-03, Jens' decision) a row whose name and
   // state word no longer fit beside the icon puts the state word under the
   // name, so in the default window this network may need the speakers' one
-  // scroll box for its last row. Nothing else in the sidebar scrolls, and all
-  // but one speaker still show whole.
-  check(big.whole >= STR_ROWS - 1 && big.scrolling.every((c) => /\bui2-spk-scroll\b/.test(c)), `at least ${STR_ROWS - 1} of ${STR_ROWS} speakers show whole in the 1240 x 740 window, only the speakers' list may scroll (${big.whole}, ${big.scrolling.join(', ') || 'none scrolling'})`);
+  // scroll box for its last row. Nothing else in the sidebar scrolls.
+  // Since 2026-12-19 Support STR is the classic donate rail again, a card with
+  // the three buttons one under the other that never scrolls away (Jens: "very
+  // prominent, even if they disturb the design"), so the speakers' list gives
+  // it the room: six whole rows of this network in the default window, the
+  // rest one scroll away in the list.
+  const DEFAULT_ROWS = 6;
+  check(big.whole >= DEFAULT_ROWS && big.scrolling.every((c) => /\bui2-spk-scroll\b/.test(c)), `at least ${DEFAULT_ROWS} of ${STR_ROWS} speakers show whole in the 1240 x 740 window, only the speakers' list may scroll (${big.whole}, ${big.scrolling.join(', ') || 'none scrolling'})`);
   check(big.noNavInSidebar, 'the sidebar holds no navigation');
   check(big.tabs.length === 7 && big.tabs.every((x) => x.inside), `every tab is on screen above the page (${big.tabs.filter((x) => !x.inside).map((x) => x.view).join(', ') || 'all'})`);
   check(big.bottomIn, 'Aa and the language stay at the foot of the sidebar');
@@ -162,8 +167,8 @@ async function run(page) {
   // tabs stay put while it scrolls. At 536, where the fonts leave less room
   // (Linux CI), the group of two plus a row and a half of the others may no
   // longer fit, and the speaker section then scrolls as a whole as well
-  // (shell2.css .ui2-spk); the box around it and Support STR
-  // (.ui2-side-body) never does.
+  // (shell2.css .ui2-spk); the box around it (.ui2-side-body) never does,
+  // and Support STR is outside it.
   for (const [h, rows] of [[600, 5], [536, 3]]) {
     await page.setViewportSize({ width: 1000, height: h });
     await page.waitForTimeout(400);
