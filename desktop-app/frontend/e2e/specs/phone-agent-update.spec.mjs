@@ -20,6 +20,10 @@ function pageLoads(handler) {
   return handler.calls.filter((c) => new URL(c.url).pathname === '/').length;
 }
 
+function versionReads(handler) {
+  return handler.calls.filter((c) => new URL(c.url).pathname === '/api/agent/version').length;
+}
+
 // The browser hides the page and shows it again, the way a phone does when
 // the user switches to another app and back.
 async function leaveAndReturn(page) {
@@ -48,8 +52,10 @@ test('an update while the page is in use puts up the bar, and a tap loads the ne
   await page.locator('#agentUpdatedBtn').click();
   await expect.poll(() => pageLoads(handler)).toBe(loads + 1);
   await bootDone(page);
-  // The reloaded page talked to the new agent from the start.
-  await page.waitForTimeout(6000);
+  // The reloaded page talked to the new agent from the start: after its
+  // load reads and a poll of the version, still no bar.
+  const reads = versionReads(handler);
+  await expect.poll(() => versionReads(handler), { timeout: 12000 }).toBeGreaterThan(reads);
   await expect(page.locator('#agentUpdated')).toBeHidden();
 });
 
