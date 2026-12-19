@@ -40,6 +40,15 @@ html.ui2 {
   --u-danger-fill: #CC3328;
   --u-on-danger: #FFFFFF;
   --u-focus: #66BBDD;
+  /* The donate card's brand marks (.ui2-support): muted, theme-fitted tones of
+     GitHub Sponsors' pink, PayPal's gold and two blues, and Ko-fi's coral.
+     Each mark is at least 3:1 on the sidebar, the PayPal wordmark (text)
+     at least 4.5:1. */
+  --u-brand-sponsor: #E07AB4;
+  --u-brand-paypal-gold: #D9AE4A;
+  --u-brand-paypal-pay: #A9C1F2;
+  --u-brand-paypal-pal: #5EC2EE;
+  --u-brand-kofi: #F08A86;
   /* Sizes, the same in every theme. Spacing (padding, margin, gap, inset) on a
      4px base; --u-space is the 8px grid unit itself, the same as --u-space-2.
      One-off values (2px, 6px, borders, widths) stay literal in the rules. */
@@ -104,6 +113,11 @@ html.ui2.a11y-light {
   --u-danger-fill: #B3261E;
   --u-on-danger: #FFFFFF;
   --u-focus: #1769AA;
+  --u-brand-sponsor: #A8327A;
+  --u-brand-paypal-gold: #A97F12;
+  --u-brand-paypal-pay: #003087;
+  --u-brand-paypal-pal: #00609F;
+  --u-brand-kofi: #B13A36;
 }
 
 html.ui2.a11y-contrast {
@@ -127,6 +141,11 @@ html.ui2.a11y-contrast {
   --u-danger-fill: #FF8A80;
   --u-on-danger: #000000;
   --u-focus: #FFFFFF;
+  --u-brand-sponsor: #FF9AD5;
+  --u-brand-paypal-gold: #FFD54A;
+  --u-brand-paypal-pay: #C4D4FF;
+  --u-brand-paypal-pal: #7FD8FF;
+  --u-brand-kofi: #FF9E9B;
 }
 
 /* ---------- Components ---------- */
@@ -495,34 +514,28 @@ html.ui2 .ui2-side-top .ui2-brand { flex: 1 1 auto; min-width: 0; }
 /* Support STR: always on screen, above the text size and the language, on
    every view, in every window and at every text size. It is NOT in the scroll
    box around the speakers (#ui2SideBody): there a short window or a large
-   text size moved it below the fold, and at the normal size its three small
-   buttons in a muted strip went unseen. Jens, 2026-12-19: "the donate
-   buttons got lost again; make them very prominent, even if they disturb the
-   design; UI 1.0 had it perfect". So it is the classic donate rail again
-   (style.css .donate-side): a card of its own in a warm frame that stands out
-   from the sidebar on purpose, the cup, the rail's words, and the three
-   branded buttons as full-width pills one under the other with their brand
-   glow. --u-warn is the frame because every theme defines it as a strong
-   warm colour (gold in dark, amber in light, yellow in high contrast).
+   text size moved it below the fold (PR #2630). Its place, the cup, the words
+   and the three buttons stay; the look is calm (Jens, 2026-12-19: the warm
+   ground, the thick amber frame and the glow of PR #2630 shone far too
+   brightly): a card on the sidebar's own surface with a 1px frame in the
+   theme's hairline, and the three buttons as quiet outlined pills in muted
+   versions of their brand colours (--u-brand-* above). The words on them are
+   in the text colour, so every theme keeps AA; only the brand marks (the
+   heart, the PayPal wordmark, the Ko-fi cup) carry the brand.
    No motion, no popup: the buttons are always there, nobody is asked. */
 html.ui2 .ui2-sidebar { container: ui2side / size; }
 html.ui2 .ui2-support {
   flex: 0 0 auto;
   margin: 6px var(--u-space-2) var(--u-space-1);
-  padding: 10px var(--u-space-3) var(--u-space-3);
-  border: 2px solid var(--u-warn);
+  padding: var(--u-space-2) 10px 10px;
+  border: 1px solid var(--u-hairline);
   border-radius: var(--u-radius-card);
-  background: color-mix(in srgb, var(--u-warn) 14%, var(--u-surface));
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--u-warn) 30%, transparent);
+  background: var(--u-sidebar);
   text-align: center;
 }
-/* In the light theme the amber frame stays, the ground is the PayPal gold
-   thinned on white: the amber mixed into grey read as a muddy brown. */
-html.ui2.a11y-light .ui2-support { background: color-mix(in srgb, #ffc439 22%, #ffffff); }
 /* The same words as the classic donate rail (footer.donateSlogan, with the
    cup): Jens, 2026-11-02, "the same text as before, that matters". In the
-   text colour and bold: quiet words above quiet buttons were overlooked
-   (Jens, 2026-11-27, "viel zu unauffällig"). */
+   text colour, a step smaller than the buttons' words. */
 html.ui2 .ui2-support-head {
   display: flex;
   flex-direction: column;
@@ -530,58 +543,70 @@ html.ui2 .ui2-support-head {
   gap: 2px;
   margin: 0 0 var(--u-space-2);
   color: var(--u-text);
-  font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-bold);
+  font-size: var(--u-fs-sm);
+  font-weight: var(--u-fw-semibold);
   line-height: 1.3;
 }
-/* The rail's big cup. */
-html.ui2 .ui2-support-cup { font-size: var(--u-fs-3xl); line-height: 1; }
+/* The rail's cup, a size smaller. */
+html.ui2 .ui2-support-cup { font-size: var(--u-fs-2xl); line-height: 1; }
 html.ui2 #ui2Sidebar .ui2-donate {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--u-space-2);
+  gap: 6px;
 }
-/* #ui2Support in the selector: help.css's shared rule (min-width 140px) has
-   the same specificity otherwise and loads later. The three buttons keep the
-   providers' brand colours (help.css), as on Help and info and in the
-   classic donate rail, and take the rail's pill shape and brand glow. Their
-   names, their order and what they open are the same. */
+/* #ui2Support in the selector: help.css's shared rule (min-width 140px, the
+   saturated brand fills of Help and info) has the same specificity otherwise
+   and loads later. Names, order and what they open are the same as there and
+   in the classic rail. --dc-brand is the button's own brand tone. */
 html.ui2 #ui2Sidebar #ui2Support .donate-btn {
-  gap: var(--u-space-2);
+  --dc-brand: var(--u-muted);
+  gap: 6px;
   width: 100%;
   min-width: 0;
-  min-height: 38px;
+  min-height: 36px;
   padding: 0 var(--u-space-2);
-  border-width: 2px;
+  border: 1px solid color-mix(in srgb, var(--dc-brand) 60%, var(--u-sidebar));
   border-radius: 999px;
-  font-size: var(--u-fs-md-plus);
-  font-weight: var(--u-fw-bold);
+  background: color-mix(in srgb, var(--dc-brand) 9%, var(--u-sidebar));
+  color: var(--u-text);
+  font-size: var(--u-fs-md);
+  font-weight: var(--u-fw-semibold);
   white-space: nowrap;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
-html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
-html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon svg { width: 18px; height: 18px; }
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark { font-size: var(--u-fs-xl); }
-html.ui2 #ui2Sidebar #ui2Support .donate-gh { box-shadow: 0 2px 8px rgb(191 57 137 / 45%); }
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal { box-shadow: 0 2px 8px rgb(255 196 57 / 50%); }
-html.ui2 #ui2Sidebar #ui2Support .donate-kofi { box-shadow: 0 2px 8px rgb(255 94 91 / 50%); }
+html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover {
+  border-color: var(--dc-brand);
+  background: color-mix(in srgb, var(--dc-brand) 16%, var(--u-sidebar));
+}
+html.ui2 #ui2Sidebar #ui2Support .donate-gh { --dc-brand: var(--u-brand-sponsor); }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal { --dc-brand: var(--u-brand-paypal-gold); }
+html.ui2 #ui2Sidebar #ui2Support .donate-kofi { --dc-brand: var(--u-brand-kofi); }
+html.ui2 #ui2Sidebar #ui2Support .donate-gh .donate-btn-icon { color: var(--u-brand-sponsor); }
+html.ui2 #ui2Sidebar #ui2Support .donate-kofi .donate-btn-icon { color: var(--u-brand-kofi); }
+/* The icon never shrinks into the label: in the short card's narrow buttons
+   the heart used to sit over the first letter of "Sponsor". */
+html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon { flex: 0 0 auto; }
+html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon svg { width: 15px; height: 15px; }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark { font-size: var(--u-fs-md-plus); }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark .pay { color: var(--u-brand-paypal-pay); }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark .pal { color: var(--u-brand-paypal-pal); }
 @media (prefers-reduced-motion: reduce) {
   html.ui2 #ui2Sidebar #ui2Support .donate-btn { transition: none; }
-  html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover { transform: none; }
 }
 /* A short sidebar (the smallest window, or a large text size, which leaves
    fewer CSS pixels of height): the three buttons side by side and the cup
    beside the words, so the card stays whole on screen and the speakers keep
-   their rows. Still the frame, the words and the brand pills. A container
-   query on the sidebar's own height, because the text-size zoom on the body
-   is invisible to a media query. */
+   their rows. Side by side each button is as wide as its own words: three
+   equal columns left "Sponsor" too little room, and its heart clipped into
+   the text. A container query on the sidebar's own height, because the
+   text-size zoom on the body is invisible to a media query. */
 @container ui2side (height < 560px) {
-  html.ui2 .ui2-support { padding: var(--u-space-2) var(--u-space-2) 10px; }
-  html.ui2 .ui2-support-head { flex-direction: row; justify-content: center; gap: 6px; margin-bottom: 6px; font-size: var(--u-fs-sm); text-align: start; }
-  html.ui2 .ui2-support-cup { font-size: var(--u-fs-2xl-plus); }
-  html.ui2 #ui2Sidebar .ui2-donate { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-  html.ui2 #ui2Sidebar #ui2Support .donate-btn { gap: 3px; min-height: 36px; padding: 0 2px; font-size: var(--u-fs-xs); }
-  html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon svg { width: 14px; height: 14px; }
+  html.ui2 .ui2-support { padding: 6px var(--u-space-2) var(--u-space-2); }
+  html.ui2 .ui2-support-head { flex-direction: row; justify-content: center; gap: 6px; margin-bottom: 6px; font-size: var(--u-fs-xs); text-align: start; }
+  html.ui2 .ui2-support-cup { font-size: var(--u-fs-xl); }
+  html.ui2 #ui2Sidebar .ui2-donate { display: flex; gap: 5px; }
+  html.ui2 #ui2Sidebar #ui2Support .donate-btn { flex: 1 1 auto; gap: var(--u-space-1); width: auto; min-height: 36px; padding: 0 6px; font-size: var(--u-fs-xs); }
+  html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon svg { width: 13px; height: 13px; }
   html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark { font-size: var(--u-fs-sm); }
 }
 html.ui2 .ui2-side-bottom {

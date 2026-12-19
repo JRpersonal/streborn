@@ -1,15 +1,17 @@
 // The donate buttons in UI 2.0 (Jens, 2026-12-19: "in UI 2.0 the donate
-// buttons got lost again; make them very prominent, even if they disturb the
-// design; UI 1.0 had it perfect"). Support STR is the classic donate rail
-// again: a framed card at the foot of the sidebar, outside the scroll box
-// around the speakers, with the three branded buttons.
+// buttons got lost again"). Support STR is a card of its own at the foot of
+// the sidebar, outside the scroll box around the speakers, with the three
+// buttons. Later the same day its warm ground, thick frame and glow were found
+// far too loud: it stays where it is and always visible, in a calm look
+// (shell2.css .ui2-support). The look is the vitest's business
+// (shell2/help/help.test.js); this spec guards what matters to a user.
 //
 // The regression this guards: the card sat inside #ui2SideBody, so a short
-// window or a large text size moved it below the fold, and its three small
-// buttons in a muted strip went unseen. Here every button must be WHOLE on
-// screen and on top (nothing drawn over it) without scrolling or opening
-// anything, on every main view, in both themes, at every text size, in the
-// default and the smallest window. The classic layout keeps its rail.
+// window or a large text size moved it below the fold. Here every button must
+// be WHOLE on screen and on top (nothing drawn over it) without scrolling or
+// opening anything, with its whole label, on every main view, in both themes,
+// at every text size, in the default and the smallest window. The classic
+// layout keeps its rail.
 //
 //   E2E_PORT=4197 npx playwright test specs/desktop-ui2-donate-prominent.spec.mjs --project=desktop
 //   E2E_SHOTS=<dir> also saves the default window in both themes.
@@ -46,7 +48,21 @@ async function onTop(page) {
   }));
 }
 
-async function expectProminent(page, what) {
+// clipped: a button whose icon or words come closer than 4px to its outer
+// edge, where the pill's round end and frame cut into them (the heart over
+// the "S" of "Sponsor" in the short card's three equal columns). Measured in
+// screen pixels on purpose: clientWidth leaves out the text-size zoom.
+async function clipped(page) {
+  return page.locator('#ui2Support [data-donate]').evaluateAll((els) => els.filter((el) => {
+    const r = el.getBoundingClientRect();
+    return [...el.children].some((c) => {
+      const b = c.getBoundingClientRect();
+      return b.width > 0 && Math.min(b.left - r.left, r.right - b.right) < 4;
+    });
+  }).map((el) => el.dataset.donate));
+}
+
+async function expectReachable(page, what) {
   const card = page.locator('#ui2Sidebar #ui2Support');
   await expect(card, what).toBeVisible();
   await expect(card.locator('.ui2-support-head'), what).toContainText(en('footer.donateSlogan'));
@@ -56,13 +72,10 @@ async function expectProminent(page, what) {
   await expect(btns, what).toHaveCount(3);
   for (const b of await btns.all()) await expect(b, what).toBeInViewport({ ratio: 1 });
   expect(await onTop(page), what).toEqual([true, true, true]);
-  // Big enough to be seen: at least a 36px target, the framed card.
+  expect(await clipped(page), what).toEqual([]);
+  // Still a comfortable target: at least 36px high.
   const sizes = await btns.evaluateAll((els) => els.map((el) => el.offsetHeight));
   for (const h of sizes) expect(h, what).toBeGreaterThanOrEqual(36);
-  // (The computed width is divided by the text-size zoom, so only "framed".)
-  const frame = await card.evaluate((el) => { const c = getComputedStyle(el); return [c.borderTopStyle, parseFloat(c.borderTopWidth)]; });
-  expect(frame[0], what).toBe('solid');
-  expect(frame[1], what).toBeGreaterThan(1);
 }
 
 for (const theme of ['dark', 'light']) {
@@ -77,7 +90,7 @@ for (const theme of ['dark', 'light']) {
           for (const view of VIEWS) {
             await page.locator(`#ui2Tabs .ui2-nav-item[data-view="${view}"]`).click();
             await expect(page.locator(`#ui2MainInner > #view-${view === 'speakers' ? 'settings' : view}`)).toBeVisible();
-            await expectProminent(page, `${view}`);
+            await expectReachable(page, `${view}`);
           }
           if (SHOTS && scale === '1' && viewport.width === 1240) {
             await page.locator('#ui2Tabs .ui2-nav-item[data-view="box"]').click();

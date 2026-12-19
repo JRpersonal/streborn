@@ -61,11 +61,14 @@ releases later.
   the three donate buttons sit at the foot of the sidebar under "Support
   STR" on every view (Jens, 2026-11-02: the preview had hidden them in Help
   and info, while the classic layout keeps its rail). Since 2026-12-19 that
-  is the classic rail again: a card in a warm frame with the cup, the rail's
-  words and the three branded pills one under the other (side by side in a
-  short sidebar), outside the box that scrolls, so no window or text size
-  moves it below the fold (Jens: "the donate buttons got lost again; very
-  prominent, even if they disturb the design"). Never a banner, never a
+  is a card of its own with the cup, the rail's words and the three pills
+  one under the other (side by side in a short sidebar, each as wide as its
+  words), outside the box that scrolls, so no window or text size moves it
+  below the fold (Jens: "the donate buttons got lost again"). Its first look,
+  a warm frame and glow, shone far too brightly; the same day it became calm:
+  the sidebar's own surface, a 1px hairline frame, and the pills outlined in
+  muted, theme-fitted tones of their brand colours (`--u-brand-*` in
+  `shell2.css`) with their words in the text colour. Never a banner, never a
   prompt in a success moment. One exception nobody is offered: five quick
   taps on the card's coffee cup (`src/donatecup.js`) tip it over and fold the
   card into one quiet line in the sidebar's own colours, five more leave only
