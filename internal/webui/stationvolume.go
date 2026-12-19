@@ -81,6 +81,13 @@ package webui
 //   - Groups and stereo pairs are skipped in v1, applying and learning alike,
 //     and the log says so: one member's offset would move the whole group's
 //     balance.
+//   - A home theater console (CineMate, Lifestyle) is left alone entirely
+//     (#2591): its one level is shared with the TV, so an offset of -6 for a
+//     station lowered the TV too, and since the TV keeps its level on
+//     power-on the level ratcheted down across station, TV and standby
+//     cycles. On a console no start opens a session, so nothing is applied
+//     and nothing is learned. Stored offsets stay on NAND untouched, so they
+//     come back if the speaker is ever used without the console.
 //
 // NAND: one small JSON file, written atomically, only when an offset really
 // changed, debounced, and bounded to stationVolumeMaxStations entries (the
@@ -540,6 +547,10 @@ func (s *Server) noteStationVolumePlay(lp *lastPlayInfo) {
 	if lp != nil && lp.artist == "" && lp.album == "" && (s.queue == nil || !s.queue.isActive()) {
 		key = s.stationVolumeKey(lp.boxURL)
 	}
+	if key != "" && s.isConsoleSpeaker() {
+		s.stationVolumeConsoleStart(key, lp)
+		return
+	}
 	standDown, powerOn := "", ""
 	if key != "" {
 		standDown = s.stationVolumeStandDown()
@@ -569,6 +580,40 @@ func (s *Server) noteStationVolumePlay(lp *lastPlayInfo) {
 	if old != nil {
 		s.stationVolumeCommit(old, "another play started")
 	}
+}
+
+// stationVolumeConsoleOff is why a console gets no per-station volume.
+const stationVolumeConsoleOff = "off on a console, the TV shares its level"
+
+// stationVolumeConsoleStart is a station start on a home theater console: the
+// previous session ends without teaching anything, no new one opens (so no
+// write and no learning), and the level carries no station's share. The
+// stored offsets are read, never changed. One log line per start says so.
+func (s *Server) stationVolumeConsoleStart(key string, lp *lastPlayInfo) {
+	st := &s.stationVol
+	st.mu.Lock()
+	old := st.sess
+	st.sess = nil
+	st.share = 0
+	if old != nil && old.noLearn == "" {
+		// A session can only be open from before the speaker was known to be
+		// a console: what happened in it is no correction of a station.
+		old.noLearn = stationVolumeConsoleOff
+	}
+	s.stationVolumeLoadLocked()
+	stored, had := 0, false
+	if e, ok := st.entries[key]; ok {
+		stored, had = e.Offset, true
+	}
+	st.mu.Unlock()
+	if old != nil {
+		s.stationVolumeCommit(old, "another play started")
+	}
+	args := []any{"station", strings.TrimSpace(lp.title)}
+	if had {
+		args = append(args, "storedOffsetIgnored", stored)
+	}
+	s.stationVolumeDecide(stationVolumeConsoleOff, args...)
 }
 
 // noteStationVolumeZone follows the speaker's live zone (NoteBoxZoneState):
@@ -1132,12 +1177,17 @@ type StationVolumeDebug struct {
 	CurrentStation     string                 `json:"currentStation,omitempty"`
 	CurrentOffset      int                    `json:"currentOffset,omitempty"`
 	NotApplying        string                 `json:"notApplyingBecause,omitempty"`
+	Off                string                 `json:"offBecause,omitempty"`
 	SaveError          string                 `json:"saveError,omitempty"`
 }
 
 // StationVolumeSnapshot is the station_volume debug section: the learned
 // offsets, read-only, and the newest decision.
 func (s *Server) StationVolumeSnapshot() StationVolumeDebug {
+	off := ""
+	if s.isConsoleSpeaker() {
+		off = stationVolumeConsoleOff
+	}
 	st := &s.stationVol
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -1148,6 +1198,7 @@ func (s *Server) StationVolumeSnapshot() StationVolumeDebug {
 		Learned:      st.learns,
 		Share:        st.share,
 		LastDecision: st.lastDecision,
+		Off:          off,
 		SaveError:    st.lastSaveErr,
 	}
 	if !st.lastDecisionAt.IsZero() {
