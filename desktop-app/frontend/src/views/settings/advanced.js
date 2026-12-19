@@ -11,6 +11,7 @@ import { boxPresetRows, keyLabel, keyNum, rowSlots } from '../../presetrows.js';
 // Group keys (#863): the thumbs keys that carry a saved group are marked on
 // the remote key map; the document itself is edited on the Multi-Room tab.
 import { normalizeDoc, webhookPresent, keyMapTarget, validWolMac, mergeWebhookEdits, WEBHOOKS_SAVED_EVENT } from '../../groupkeys.js';
+import { NOTE_MAX, sanitizeWebhookNote, webhookOverview } from '../../webhooknote.js';
 import { normalizeKeyActions, sleepOn, snoozeOn, bassOn, isBassAction, actionOn, withAction, sleepBlockedBy, SLEEP_KEY_IDS, KEY_ACTION_KEY_IDS, playModeOn, isPlayModeAction, sleepMinutesOf, isSleepAction, SLEEP_FIXED, ACTION_SHUFFLE } from '../../keyactions.js';
 import {
   SetPreset,
@@ -189,6 +190,10 @@ export function renderAdvancedSections() {
           <small class="muted small">${escapeHtml(t('settingsView.webhookRemoteNoVol'))}</small>
         </div>
       </div>
+      <div class="wh-overview hidden" id="webhookOverview">
+        <div class="wh-overview-head muted small">${escapeHtml(t('settingsView.webhookOverviewHeading'))}</div>
+        <ul class="wh-overview-list" id="webhookOverviewList"></ul>
+      </div>
       <div class="setting-row">
         <select id="webhookTarget" style="flex:1;">
           <option value="thumbsUp">${escapeHtml(t('settingsView.webhookKeyThumbsUp'))}</option>
@@ -257,6 +262,10 @@ export function renderAdvancedSections() {
       </div>
       <div class="setting-row hidden" id="webhookUdpPayloadRow">
         <input type="text" id="webhookUdpPayload" autocomplete="off" placeholder="${escapeAttr(t('settingsView.webhookUdpPayloadPlaceholder'))}" />
+      </div>
+      <div class="setting-row" id="webhookNoteRow" style="align-items:center;gap:10px">
+        <label class="muted small" for="webhookNote" style="flex:0 0 auto">${escapeHtml(t('settingsView.webhookNoteLabel'))}</label>
+        <input type="text" id="webhookNote" autocomplete="off" maxlength="${NOTE_MAX}" placeholder="${escapeAttr(t('settingsView.webhookNotePlaceholder'))}" style="flex:1" />
       </div>
       <div class="setting-row">
         <button class="btn btn-mini toggle-btn" id="webhookOn">${escapeHtml(t('settingsView.clockOn'))}</button>
@@ -504,6 +513,9 @@ export function wireAdvancedSections(ctx) {
   const whUdpPort = $('webhookUdpPort');
   const whUdpEnc = $('webhookUdpEnc');
   const whUdpPayload = $('webhookUdpPayload');
+  const whNote = $('webhookNote');
+  const whOverview = $('webhookOverview');
+  const whOverviewList = $('webhookOverviewList');
   // The UDP field a missing target points at: the host while it is empty,
   // the port otherwise.
   const udpField = () => (whUdpHost && !whUdpHost.value.trim() ? whUdpHost : whUdpPort);
@@ -578,6 +590,7 @@ export function wireAdvancedSections(ctx) {
       if (whUdpPort) whUdpPort.value = a.port ? String(a.port) : '';
       if (whUdpEnc) whUdpEnc.value = a.payload_enc || 'text';
       if (whUdpPayload) whUdpPayload.value = a.payload || '';
+      if (whNote) whNote.value = a.note || '';
       paintWh(a.enabled === true);
       whMode.value = a.mode === 'replace' ? 'replace' : 'additional';
       whMode.style.display = isModeTarget(tg) ? '' : 'none';
@@ -715,7 +728,30 @@ export function wireAdvancedSections(ctx) {
         const k = m.getAttribute('data-smark');
         m.style.display = !gkBindings[k] && sleepOn(kaDoc, k) ? '' : 'none';
       });
+      paintOverview(selected);
     };
+    // paintOverview lists every key that sends something with what it does:
+    // the user's note, or a description made from the entry (the Home
+    // Assistant integration by name, else the host), so a speaker with several
+    // keys bound stays readable. It shows the SAVED document (base): the form's
+    // unsaved typing is not what the speaker does yet. A row opens its key.
+    const paintOverview = (selected) => {
+      if (!whOverview || !whOverviewList) return;
+      const rows = webhookOverview(base, t);
+      whOverview.classList.toggle('hidden', rows.length === 0);
+      whOverviewList.innerHTML = rows.map((r) => `<li><button type="button" class="wh-overview-row${r.id === selected ? ' is-sel' : ''}" data-whkey="${escapeAttr(r.id)}">`
+        + `<span class="wh-overview-key">${escapeHtml(r.label)}</span>`
+        + `<span class="wh-overview-what${r.auto ? ' is-auto' : ''}">${escapeHtml(r.text)}</span></button></li>`).join('');
+    };
+    if (whOverviewList) whOverviewList.addEventListener('click', (e) => {
+      const row = e.target.closest && e.target.closest('[data-whkey]');
+      if (!row) return;
+      const k = row.getAttribute('data-whkey');
+      captureInto(prevTarget);
+      whTarget.value = k;
+      prevTarget = k;
+      loadInto(k);
+    });
     document.querySelectorAll('.rc-keyg[data-key]').forEach((g) => {
       g.addEventListener('click', () => {
         const rect = g.querySelector('.rc-key');
@@ -731,7 +767,9 @@ export function wireAdvancedSections(ctx) {
     });
     const captureInto = (tg) => {
       const ty = (whType && whType.value) || 'http';
-      const a = { enabled: whEnabled === true, type: ty };
+      // The note always goes along, also empty: the speaker keeps an entry's
+      // note when a write leaves the field out.
+      const a = { enabled: whEnabled === true, type: ty, note: sanitizeWebhookNote(whNote ? whNote.value : '') };
       if (ty === 'wol') {
         a.mac = (whMac && whMac.value.trim()) || '';
       } else if (ty === 'udp') {

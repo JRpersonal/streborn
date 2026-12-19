@@ -26,6 +26,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/JRpersonal/streborn/internal/atomicfile"
 	"github.com/JRpersonal/streborn/internal/netutil"
@@ -47,6 +49,11 @@ type Action struct {
 	Enabled bool `json:"enabled"`
 	// Type is "http" (default when empty), "udp", or "wol".
 	Type string `json:"type,omitempty"`
+	// Note is the user's own words for what the action does ("Turns the
+	// living-room lamp on"), shown in the app's overview so a speaker with
+	// several keys bound stays readable. Plain text, at most NoteMaxRunes;
+	// SanitizeNote cleans it on every save. Never sent anywhere.
+	Note string `json:"note,omitempty"`
 
 	// --- http ---
 	// Method defaults to GET when empty.
@@ -265,9 +272,15 @@ func (s *Store) Get() Config {
 
 // Set replaces the config and persists it atomically.
 // Only entries that changed are validated (see ValidateChanges); a refusal is
-// an *InvalidError.
+// an *InvalidError. Notes are cleaned (SanitizeNote) before they are kept.
 func (s *Store) Set(c Config) error {
 	s.mu.Lock()
+	return s.setLocked(c)
+}
+
+// setLocked is Set with s.mu already held; it releases it.
+func (s *Store) setLocked(c Config) error {
+	c = c.withCleanNotes()
 	if err := c.ValidateChanges(s.cfg); err != nil {
 		s.mu.Unlock()
 		return err
@@ -275,6 +288,115 @@ func (s *Store) Set(c Config) error {
 	s.cfg = c
 	s.mu.Unlock()
 	return s.save(c)
+}
+
+// SetJSON replaces the config with the JSON document body, the way the PUT
+// handler receives it. An entry that comes without a "note" field keeps the
+// note it has now: an app or integration from before notes existed writes
+// the whole document back without them, and that must not wipe what the
+// user wrote. A present "note" (also an empty one) replaces it. An entry left
+// out altogether is removed as before, its note with it.
+func (s *Store) SetJSON(body []byte) error {
+	var c Config
+	if err := json.Unmarshal(body, &c); err != nil {
+		return &DecodeError{Err: err}
+	}
+	// Which entries carry a "note" field. The shape was already accepted
+	// above, so this second read only looks at field names.
+	var raw struct {
+		Thumb   map[string]json.RawMessage            `json:"thumb"`
+		Buttons map[string]map[string]json.RawMessage `json:"buttons"`
+	}
+	_ = json.Unmarshal(body, &raw)
+	s.mu.Lock()
+	prev := s.cfg
+	if raw.Thumb != nil {
+		if _, ok := raw.Thumb["note"]; !ok {
+			c.Thumb.Note = prev.Thumb.Note
+		}
+	}
+	for id, t := range c.Buttons {
+		if _, ok := raw.Buttons[id]["note"]; ok {
+			continue
+		}
+		if old, had := prev.Buttons[id]; had && old.Note != "" {
+			t.Note = old.Note
+			c.Buttons[id] = t
+		}
+	}
+	return s.setLocked(c)
+}
+
+// DecodeError is a body SetJSON could not read as a webhook config; the HTTP
+// handler answers it 400.
+type DecodeError struct{ Err error }
+
+func (e *DecodeError) Error() string { return "invalid json: " + e.Err.Error() }
+
+func (e *DecodeError) Unwrap() error { return e.Err }
+
+// NoteMaxRunes is the longest note kept, in characters: one line in the
+// app's overview.
+const NoteMaxRunes = 120
+
+// SanitizeNote makes a user's note safe to keep and show anywhere: plain
+// text on one line. Control characters (line breaks included) become spaces,
+// angle brackets go (so no markup survives even where a page forgets to
+// escape), runs of white space shrink to one, and the result is trimmed and
+// cut to NoteMaxRunes characters.
+func SanitizeNote(s string) string {
+	if s == "" {
+		return ""
+	}
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "")
+	}
+	var b strings.Builder
+	space := false
+	n := 0
+	for _, r := range s {
+		if r == '<' || r == '>' {
+			continue
+		}
+		if unicode.IsSpace(r) || unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			space = true
+			continue
+		}
+		if unicode.Is(unicode.Cf, r) {
+			// Invisible format characters (bidi overrides, zero-width
+			// joiners used to spoof text) have no place in a label.
+			continue
+		}
+		if space && n > 0 {
+			if n+1 >= NoteMaxRunes {
+				break
+			}
+			b.WriteByte(' ')
+			n++
+		}
+		space = false
+		if n >= NoteMaxRunes {
+			break
+		}
+		b.WriteRune(r)
+		n++
+	}
+	return b.String()
+}
+
+// withCleanNotes is c with every note passed through SanitizeNote. The
+// Buttons map is copied, never changed in place: it may be the caller's.
+func (c Config) withCleanNotes() Config {
+	c.Thumb.Note = SanitizeNote(c.Thumb.Note)
+	if c.Buttons != nil {
+		out := make(map[string]Trigger, len(c.Buttons))
+		for id, t := range c.Buttons {
+			t.Note = SanitizeNote(t.Note)
+			out[id] = t
+		}
+		c.Buttons = out
+	}
+	return c
 }
 
 func (s *Store) save(c Config) error {

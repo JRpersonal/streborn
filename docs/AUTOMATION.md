@@ -110,6 +110,16 @@ Trigger ids, as stored in that file under `buttons`:
 | `power` | Power | the standby transition |
 | `thumb` (top-level field) | either thumbs key | fallback when the thumbs key has no trigger of its own |
 
+Every entry can carry a `note`: the user's own words for what it does
+("Turns the living-room lamp on"), at most 120 characters of plain text
+(the agent turns line breaks into spaces and drops angle brackets). The
+app lists every key with its note under the remote key map; without one it
+names the Home Assistant integration's binding as such and otherwise shows
+the target's host. A `PUT /api/webhooks` whose entry has no `note` field
+keeps the note stored for that entry, so a client from before notes existed
+does not wipe them; send `"note": ""` to clear one. Agents before notes
+existed ignore the field.
+
 ### How the lower remote keys are told apart
 
 The speaker's WebSocket bus (gabbo, `:8080`) reports Back, Forward, Thumbs up

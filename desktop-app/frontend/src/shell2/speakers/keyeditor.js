@@ -65,6 +65,7 @@ import {
   SaveFolderPreset, SaveNativePreset, SavePlayingPreset, SaveSpotifyPreset, SaveWebhookConfig, TestWebhookAction,
 } from '../../api.js';
 import { WEBHOOKS_SAVED_EVENT } from '../../groupkeys.js';
+import { NOTE_MAX, webhookSummary } from '../../webhooknote.js';
 import {
   defaultWebhookBody, keyWebhookKind, keyWebhookSlots, normalizeWebhooks, sameKeyWebhook,
   webhookAction, webhookDraft, webhookDraftError, webhookKeyId, withKeyWebhook,
@@ -271,7 +272,7 @@ function paint(force = false) {
   setText('#kaeTitle', L('title', { name: speaker }));
   setText('#kaeKeysLabel', L('keysLabel', { name: speaker }));
   placeKeyActions();
-  part('keys', [speaker, ed.presets, ed.keysErr, ed.slot, keyWebhookSlots(ed.wh.cfg), keyBlocksSigOn(ed.host, ed.presets), state.spotifyAccountNames || null], '#kaeKeyArea', keyAreaHTML);
+  part('keys', [speaker, ed.presets, ed.keysErr, ed.slot, keyWebhookTips(), keyBlocksSigOn(ed.host, ed.presets), state.spotifyAccountNames || null], '#kaeKeyArea', keyAreaHTML);
   syncKeyBlockTip();
   paintNow(what);
   paintResult();
@@ -453,15 +454,17 @@ function keysHTML(keys) {
   }
   if (!ed.presets) return `<p class="kae-state" role="status">${escapeHtml(L('keysLoading', { name: speaker }))}</p>`;
   // A key that sends a web request when pressed says so on its tile, in
-  // words (part of its name for a screen reader), not by a colour.
-  const hooked = new Set(keyWebhookSlots(ed.wh.cfg));
+  // words (part of its name for a screen reader), not by a colour. Its
+  // tooltip says what the request does: the user's note, or the automatic
+  // description (webhooknote.js).
+  const hooked = new Map(keyWebhookTips());
   const rows = [1, 2].map((row) => {
     const list = keys.filter((k) => k.row === row);
     if (!list.length) return '';
     const head = row === 2 ? `<p class="kae-row-label">${escapeHtml(L('rowTwice'))}</p>` : '';
     return head + `<div class="kae-keylist">${list.map((k) => {
       const on = k.slot === ed.slot;
-      const badge = (hooked.has(k.slot) ? `<span class="kae-key-badge">${escapeHtml(L('whBadge'))}</span>` : '')
+      const badge = (hooked.has(k.slot) ? `<span class="kae-key-badge" title="${escapeAttr(hooked.get(k.slot))}">${escapeHtml(L('whBadge'))}</span>` : '')
         + keyBlockBadgeHTML(blockOf(k.slot), t, { slot: k.slot, scope: 'editor', inButton: true });
       return `<button type="button" class="kae-key${on ? ' is-chosen' : ''}${k.empty ? ' is-empty' : ''}" data-slot="${k.slot}" data-kf="key-${k.slot}" aria-pressed="${on}">`
         + `<span class="kae-key-top"><span class="kae-key-n">${keyNumHTML(k.slot, t, escapeHtml)}</span>${badge}</span>`
@@ -510,6 +513,13 @@ function panelHTML() {
 
 // ---------- the Webhook tab ----------
 
+// keyWebhookTips is [slot, what its webhook does] for every key of the first
+// row that sends one, for the badges' tooltips.
+function keyWebhookTips() {
+  const cfg = ed.wh.cfg;
+  return keyWebhookSlots(cfg).map((s) => [s, webhookSummary(cfg.buttons[webhookKeyId(s)], t).text]);
+}
+
 // draftFor is the chosen key's request as the form shows it: what was typed
 // and not saved yet, else what the speaker keeps, else a new one.
 function draftFor(slot) {
@@ -550,6 +560,8 @@ function webhookHTML() {
     + `<label class="kae-check"><input type="checkbox" id="kaeWhOn" data-kf="wh-on"${d.enabled ? ' checked' : ''}> ${escapeHtml(L('whEnabled', { n: num }))}</label>`
     + `<label class="kae-label" for="kaeWhUrl">${escapeHtml(L('whUrl'))}</label>`
     + `<input type="url" class="kae-input kae-wh-field" id="kaeWhUrl" data-kf="wh-url" value="${escapeAttr(d.url)}" placeholder="${escapeAttr(t('settingsView.webhookUrlPlaceholder'))}" autocomplete="off" spellcheck="false">`
+    + `<label class="kae-label" for="kaeWhNote">${escapeHtml(t('settingsView.webhookNoteLabel'))}</label>`
+    + `<input type="text" class="kae-input kae-wh-field" id="kaeWhNote" data-kf="wh-note" maxlength="${NOTE_MAX}" value="${escapeAttr(d.note || '')}" placeholder="${escapeAttr(t('settingsView.webhookNotePlaceholder'))}" autocomplete="off">`
     + '<div class="kae-wh-row">'
     + `<span class="kae-wh-cell"><label class="kae-label" for="kaeWhMethod">${escapeHtml(L('whMethod'))}</label>`
     + `<select class="kae-input kae-select" id="kaeWhMethod" data-kf="wh-method">${methods.map((m) => opt(m, m, m === d.method)).join('')}</select></span>`
@@ -756,6 +768,8 @@ function wire() {
       if (e.target.hasAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid');
     } else if (id === 'kaeWhBody') {
       setDraft({ body: e.target.value });
+    } else if (id === 'kaeWhNote') {
+      setDraft({ note: e.target.value });
     }
   });
   body.addEventListener('change', (e) => {

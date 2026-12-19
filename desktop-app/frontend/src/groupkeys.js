@@ -220,16 +220,19 @@ export const WEBHOOKS_SAVED_EVENT = 'str:webhooks-saved';
 // that send the same thing compare equal whatever their field order and
 // whichever empty fields they carry (the agent leaves empty ones out, the form
 // writes them). A missing entry is the same as one switched off and empty.
+// The user's note counts too: a save that only changed the words must reach
+// the speaker.
 function webhookActionKey(a) {
   const e = a && typeof a === 'object' ? a : {};
   const ty = String(e.type || 'http');
   const what = ty === 'wol' ? [String(e.mac || '').trim()]
     : ty === 'udp' ? [String(e.host || ''), Number(e.port) || 0, String(e.payload || ''), String(e.payload_enc || 'text')]
       : [String(e.method || 'GET').toUpperCase(), String(e.url || '').trim(), String(e.body || '').trim(), String(e.content_type || '')];
-  return JSON.stringify([e.enabled === true, ty, e.mode === 'replace' ? 'replace' : 'additional', ...what]);
+  return JSON.stringify([e.enabled === true, ty, e.mode === 'replace' ? 'replace' : 'additional', String(e.note || '').trim(), ...what]);
 }
 
-// sameWebhookAction reports whether two entries send the same thing.
+// sameWebhookAction reports whether two entries send the same thing and say
+// the same about it.
 export function sameWebhookAction(a, b) {
   return webhookActionKey(a) === webhookActionKey(b);
 }

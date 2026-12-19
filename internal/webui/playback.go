@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strconv"
@@ -91,14 +92,19 @@ func (s *Server) handleWebhooks(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		writeJSON(w, http.StatusOK, s.webhooks.Get())
 	case http.MethodPut:
-		var c webhooks.Config
-		if !decodeJSONRequest(w, r, 1<<16, &c) {
+		// Read whole, not decoded straight off the wire: SetJSON looks at which
+		// entries carry a "note" field, so a client from before notes existed
+		// does not wipe them. Unknown fields are ignored, as always.
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
+		if err != nil {
+			http.Error(w, "invalid json: "+err.Error(), http.StatusBadRequest)
 			return
 		}
-		if err := s.webhooks.Set(c); err != nil {
+		if err := s.webhooks.SetJSON(body); err != nil {
 			code := http.StatusInternalServerError
 			var inv *webhooks.InvalidError
-			if errors.As(err, &inv) {
+			var dec *webhooks.DecodeError
+			if errors.As(err, &inv) || errors.As(err, &dec) {
 				code = http.StatusBadRequest
 			}
 			http.Error(w, err.Error(), code)

@@ -6,7 +6,7 @@
 //
 //   { thumb: {...}, buttons: { preset1..preset6, aux, power, prev, next,
 //     playPause, thumbsUp, thumbsDown: { enabled, type, method, url, body,
-//     content_type, mode, ... } } }
+//     content_type, mode, note, ... } } }
 //
 // The agent knows a webhook on the six keys of the first row only: a key
 // pressed twice (the second row) reaches it as a preset recall of its own and
@@ -19,6 +19,7 @@
 
 import { ROW_SIZE } from '../../presetrows.js';
 import { webhookPresent } from '../../groupkeys.js';
+import { sanitizeWebhookNote } from '../../webhooknote.js';
 
 // webhookKeyId is the agent's id of a key's entry ('preset3'), '' for a key
 // that has none (the second row).
@@ -86,6 +87,7 @@ export function webhookDraft(cfg, slot, deviceID) {
     method,
     body: (a && a.body) ? String(a.body) : defaultWebhookBody(slot, deviceID),
     mode: a && a.mode === 'replace' ? 'replace' : 'additional',
+    note: (a && a.note) ? String(a.note) : '',
   };
 }
 
@@ -101,7 +103,9 @@ export function webhookDraftError(draft, { test = false } = {}) {
 }
 
 // webhookAction is the request the draft describes, as the agent stores and
-// tests it. A GET sends no body, so none is kept.
+// tests it. A GET sends no body, so none is kept. The note always goes along,
+// also empty: the agent keeps an entry's note when a write leaves the field
+// out, so clearing it has to be said.
 export function webhookAction(draft, prev = null) {
   const d = draft || {};
   const method = String(d.method || 'GET').toUpperCase();
@@ -114,6 +118,7 @@ export function webhookAction(draft, prev = null) {
     url: String(d.url || '').trim(),
     body,
     content_type: body ? String(p.content_type || '') : '',
+    note: sanitizeWebhookNote(d.note),
   };
 }
 
