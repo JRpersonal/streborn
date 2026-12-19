@@ -184,6 +184,11 @@ func (s *Server) handleLibrarySearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sort.SliceStable(results, func(i, j int) bool { return results[i].Title < results[j].Title })
+	// What the phone was handed, in one line. #2632's bundle had every
+	// server's hits but nothing that said the page got them, and the page
+	// showed nothing on screen; this tells the two cases apart next time.
+	s.logger.Info("library search: answered the phone",
+		"q", q, "field", field, "results", len(results), "servers", len(registered), "offline", len(missing), "partial", partial)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"results":    results,
 		"registered": len(registered) + boolCount(stick),
@@ -444,8 +449,10 @@ func (s *Server) searchOneServerBy(ctx context.Context, srv dlna.Server, q, fiel
 	}
 	acancel()
 	if err == nil && len(res.Items) > 0 {
+		// field rides along: #2632's bundle showed both servers answering 8
+		// hits but not which "Search in" choice the phone had sent.
 		s.logger.Info("library search: server answered the Search action",
-			"server", srv.FriendlyName, "q", q, "hits", len(res.Items), "total", res.TotalMatches)
+			"server", srv.FriendlyName, "q", q, "field", field, "hits", len(res.Items), "total", res.TotalMatches)
 		// dlna pages a capped answer and corrects a count that is not one, so
 		// HasMore is hits really left behind; one track listed twice under
 		// two URLs is one hit.

@@ -5,6 +5,9 @@
 // left before their music turned up. The library section now says it is
 // still searching, and the picker under the search field (album, artist and
 // track since #1325) also offers stations only and the music library only.
+// #2632 moved the library hits above the favourites (an album search answered
+// out of sight) and made every search end in rows or a line, and #1587 asked
+// for edits to clear a stale line and an emptied box to clear the list.
 
 import { test, expect } from '../fixtures.mjs';
 import { PHONE } from '../../testkit/demo-data.mjs';
@@ -95,17 +98,78 @@ test.describe('Find, a music server known', () => {
     await expect(page.locator('#results .station')).toHaveCount(0);
   });
 
-  test('the search box says what it searches (#2615)', async ({ phone }) => {
+  test('the search box says what it searches, in short words (#2615, #1587)', async ({ phone }) => {
     const { page } = phone;
     const lib = await holdLibrary(page, { registered: 1, results: [] });
     lib.release();
     await openFind(page);
-    await page.locator('#libField').selectOption('artist');
-    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Music library: artist');
+    await expect(page.locator('#lblFind')).toHaveText('Find stations & music');
+    const want = { any: 'Station or music', stations: 'Station name', lib: 'Music library',
+      album: 'Album name', artist: 'Artist name', title: 'Track name' };
+    for (const [scope, ph] of Object.entries(want)) {
+      await page.locator('#libField').selectOption(scope);
+      await expect(page.locator('#q')).toHaveAttribute('placeholder', ph);
+    }
+  });
+
+  test('an album search two servers answer shows its hits in sight, each Play naming its server (#2632)', async ({ phone }) => {
+    const { page } = phone;
+    const copy = (server, host) => ({ title: 'Big Money', artist: 'The Demo Band', album: 'Power Windows', server,
+      url: `http://${host}:9791/music/big-money.flac`, mime: 'audio/flac' });
+    const lib = await holdLibrary(page, { registered: 2, results: [copy('Birch', '192.0.2.61'), copy('Cedar', '192.0.2.62')] });
+    lib.release();
+    await openFind(page);
+    await expect(page.locator('#favHead')).toBeVisible();
+    await page.locator('#libField').selectOption('album');
+    await page.locator('#q').fill('Power Windows');
+    await page.locator('#btnSearch').click();
+    const rows = page.locator('#libResults .station');
+    await expect(rows).toHaveCount(2);
+    // Under the favourites the hits answered out of sight and Search looked
+    // dead; they now come first, right under the picker.
+    await expect(rows.first()).toBeInViewport();
+    const libTop = await rows.first().evaluate((el) => el.getBoundingClientRect().top);
+    const favTop = await page.locator('#favHead').evaluate((el) => el.getBoundingClientRect().top);
+    expect(libTop, 'the library hits sit under the favourites').toBeLessThan(favTop);
+    await expect(rows.nth(0).getByRole('button', { name: 'Play Big Money from Birch' })).toBeVisible();
+    await expect(rows.nth(1).getByRole('button', { name: 'Play Big Money from Cedar' })).toBeVisible();
+  });
+
+  test('a library search without an answer says so (#2632)', async ({ phone }) => {
+    const { page } = phone;
+    await page.route('**/api/library/search**', (route) => route.fulfill({ status: 500, body: 'boom' }));
+    await openFind(page);
+    await page.locator('#libField').selectOption('album');
+    await page.locator('#q').fill('Power Windows');
+    await page.locator('#btnSearch').click();
+    await expect(page.locator('#libMsg')).toHaveText('The music library did not answer. Search again.');
+    await expect(page.locator('#libMsg')).toBeInViewport();
+  });
+
+  test('the no-match line goes when the words change, and an emptied box clears the list (#2632, #1587)', async ({ phone }) => {
+    const { page } = phone;
+    const lib = await holdLibrary(page, { registered: 1, results: [SONG] });
+    lib.release();
+    await openFind(page);
     await page.locator('#libField').selectOption('stations');
-    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Station name');
+    await page.route(/radio-browser\.info/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+    await page.locator('#q').fill('xzx');
+    await page.locator('#btnSearch').click();
+    await expect(page.locator('#searchMsg')).toHaveText('No station matches.');
+    await page.locator('#q').fill('xz');
+    await expect(page.locator('#searchMsg')).toHaveText('');
+    await page.unroute(/radio-browser\.info/);
+
     await page.locator('#libField').selectOption('any');
-    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Stations and music library');
+    await page.locator('#q').fill('top 100');
+    await page.locator('#btnSearch').click();
+    await expect(page.locator('#results .station')).toHaveCount(PHONE.STATIONS.length);
+    await expect(page.locator('#libResults .station')).toHaveCount(1);
+    await page.locator('#q').fill('');
+    await expect(page.locator('#results .station')).toHaveCount(0);
+    await expect(page.locator('#libResults .station')).toHaveCount(0);
+    await expect(page.locator('#lblLibSec')).toBeHidden();
+    await expect(page.locator('#searchMsg')).toHaveText('');
   });
 });
 
@@ -131,8 +195,11 @@ test.describe('Find in German at 320px', () => {
     const lib = await holdLibrary(page, { registered: 1, results: [] });
     lib.release();
     await openFind(page);
+    await expect(page.locator('#lblFind')).toHaveText('Sender & Musik finden');
     await page.locator('#libField').selectOption('stations');
     await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Sendername');
+    await page.locator('#libField').selectOption('lib');
+    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Musikbibliothek');
   });
 });
 

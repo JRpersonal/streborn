@@ -45,6 +45,8 @@ func TestPhoneFindScopeStringsInEveryLocale(t *testing.T) {
 	}
 	for _, key := range []string{
 		"libSearching", "findAll", "findStations", "findLib", "findAlbum", "findArtist", "findTrack",
+		"find", "findSum", "findSumOn", "noRes",
+		"phAny", "phLib", "phAlbum", "phArtist", "phTrack", "libPlayFrom", "libFail",
 	} {
 		ms := regexp.MustCompile(`[,{]`+key+`:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
 		if len(ms) != bundles {
@@ -61,10 +63,37 @@ func TestPhoneFindScopeStringsInEveryLocale(t *testing.T) {
 		`libSearching:"Deine Musikbibliothek wird durchsucht…"`,
 		`findStations:"Nur Sender"`,
 		`findLib:"Nur Musikbibliothek"`,
+		// The screen searches the music library too (#1587): sentence case,
+		// short enough for a phone, and the no-match line in the desktop
+		// app's words instead of "Try a shorter word".
+		`find:"Find stations & music"`,
+		`findSumOn:"Play stations or music on {{name}}."`,
+		`noRes:"No station matches."`,
+		`noRes:"Kein Sender passt."`,
+		`libPlayFrom:"Play {title} from {server}"`,
 	} {
 		if !strings.Contains(indexHTML, want) {
 			t.Errorf("the EN or DE bundle is missing %s", want)
 		}
+	}
+}
+
+// #2632: with "Music library: album" picked, Search seemed to do nothing.
+// The agent had answered 8 hits from each of the tester's two servers, but
+// the library section sat under the favourites, out of sight below the
+// picker, and the station area above it stays empty on a library-only
+// search. The library hits now come right after the station hits, before
+// the favourites.
+func TestPhoneFindLibraryHitsSitAboveTheFavourites(t *testing.T) {
+	msg := strings.Index(indexHTML, `<div class="msg" id="searchMsg"></div>`)
+	lib := strings.Index(indexHTML, `<div class="label sec" id="lblLibSec"`)
+	libMsg := strings.Index(indexHTML, `<div class="msg" id="libMsg" hidden></div>`)
+	fav := strings.Index(indexHTML, `<div class="fav-head" id="favHead"`)
+	if msg < 0 || lib < 0 || libMsg < 0 || fav < 0 || !(msg < lib && lib < libMsg && libMsg < fav) {
+		t.Fatalf("the library section must sit between the station results and the favourites (searchMsg %d, lblLibSec %d, libMsg %d, favHead %d)", msg, lib, libMsg, fav)
+	}
+	if strings.Contains(findSource(t), "if (!r) return; // agent too old") {
+		t.Error("a library search without an answer ends without a word again")
 	}
 }
 
@@ -90,7 +119,8 @@ function el(id) {
     children: kids,
     appendChild: function(c) { kids.push(c); return c; },
     replaceWith: function() {},
-    setAttribute: function() {},
+    attrs: {},
+    setAttribute: function(k, v) { this.attrs[k] = String(v); },
     addEventListener: function(n, f) { (this.ls[n] = this.ls[n] || []).push(f); },
     fire: function(n) { (this.ls[n] || []).forEach(function(f) { f({}); }); } };
   Object.defineProperty(e, 'innerHTML', { get: function() { return html; },
@@ -113,7 +143,8 @@ var localStorage = {
 };
 var T = { libSec: 'From your music library', libSearching: 'Searching your music library…',
   libNone: 'Nothing found', libNoServers: 'No server', libOffline: 'off {name}', libPartial: 'partial',
-  searching: 'Searching…', noRes: 'No stations', netFail: 'net', play: 'Play', saveKey: 'Save', favAdd: 'Add' };
+  searching: 'Searching…', noRes: 'No stations', netFail: 'net', play: 'Play', saveKey: 'Save', favAdd: 'Add',
+  libFail: 'No answer', libPlayFrom: 'Play {title} from {server}' };
 function fmt(s, v) { return String(s).replace(/\{(\w+)\}/g, function(_, k) { return v[k]; }); }
 function deezerLinkOf() { return null; }
 function browseMarkRow() {}
@@ -218,13 +249,67 @@ const findHarness = `
   check('late answer: no rows', box.children.length, 0);
   check('late answer: heading hidden', head.hidden, true);
 
-  // 8. An unreachable agent takes the searching line away again.
-  sel.value = 'any'; reset();
+  // 8. No answer at all ends in a line that says so, not in nothing: a
+  // library-only search otherwise looked as if Search did nothing (#2632).
+  sel.value = 'album'; reset();
   await searchStations();
   apiCalls[0].answer(null);
   await tick();
-  check('no answer: line gone', msg.hidden, true);
-  check('no answer: heading gone', head.hidden, true);
+  check('no answer: heading shown', head.hidden, false);
+  check('no answer: line shown', msg.hidden, false);
+  check('no answer: line text', msg.textContent, T.libFail);
+  check('no answer: no rows', box.children.length, 0);
+
+  // 9. The album search of #2632: two servers that see the same folder
+  // answer the same tracks. Every row is painted, and each Play button names
+  // the server its row shows (#1587), so the two copies sound different.
+  sel.value = 'album'; reset(); q.value = 'Power Windows';
+  await searchStations();
+  check('album: library asked by album', apiCalls[0].url.indexOf('&field=album') > 0, true);
+  apiCalls[0].answer({ registered: 2, results: [
+    { title: 'Big Money', album: 'Power Windows', server: 'Cedar', url: 'http://192.0.2.1/1.flac' },
+    { title: 'Big Money', album: 'Power Windows', server: 'Birch', url: 'http://192.0.2.2/1.flac' }] });
+  await tick();
+  check('album: rows', box.children.length, 2);
+  check('album: no note', msg.hidden, true);
+  var btn0 = box.children[0].children[1].children[0], btn1 = box.children[1].children[1].children[0];
+  check('album: play names the first server', btn0.attrs['aria-label'], 'Play Big Money from Cedar');
+  check('album: play names the second server', btn1.attrs['aria-label'], 'Play Big Money from Birch');
+
+  // 10. A "no station matches" line goes as soon as the words change (#2632),
+  // and so does a library note that has no rows to explain; the rows stay.
+  sel.value = 'stations'; reset(); q.value = 'xzx';
+  await searchStations();
+  var sm = document.getElementById('searchMsg');
+  check('edit: no-match line shown', sm.textContent, T.noRes);
+  q.value = 'xz'; q.fire('input');
+  check('edit: no-match line gone', sm.textContent, '');
+  sel.value = 'lib'; reset(); q.value = 'nothing';
+  await searchStations();
+  apiCalls[0].answer({ registered: 2, results: [] });
+  await tick();
+  check('edit: library note shown', msg.textContent, T.libNone);
+  q.value = 'nothin'; q.fire('input');
+  check('edit: library note gone', msg.hidden, true);
+  check('edit: empty library heading gone', head.hidden, true);
+  // While a search runs, its searching line stays under the new words.
+  sel.value = 'stations'; reset();
+  sm.textContent = T.searching;
+  q.value = 'abc'; q.fire('input');
+  check('edit: searching line kept', sm.textContent, T.searching);
+
+  // 11. Emptying the box (the clear button too) takes the last answer away,
+  // as the desktop app does (#1587), and drops a library answer on its way.
+  sel.value = 'any'; reset(); q.value = 'Power Windows';
+  await searchStations();
+  var pending = apiCalls[0];
+  q.value = ''; q.fire('input');
+  check('clear: station rows gone', document.getElementById('results').innerHTML, '');
+  check('clear: no line', sm.textContent, '');
+  check('clear: library heading gone', head.hidden, true);
+  pending.answer({ registered: 2, results: [{ title: 'Late', url: 'http://192.0.2.1/c.flac' }] });
+  await tick();
+  check('clear: late library answer dropped', box.children.length, 0);
 
   if (fails.length) { console.log(fails.join('\n')); process.exit(1); }
   console.log('ok');
