@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxlog"
+	"github.com/JRpersonal/streborn/internal/boxws"
 )
 
 // newPowerTestHandler returns a handler whose two standby doors count their
@@ -271,7 +272,15 @@ func TestPowerGateCineMateDisplayWakeWhileOnIsNoWake(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h, exits, _ := newLiveBusHandler(t)
-			h.busAwakeFor = tc.busAwake
+			if tc.busAwake != nil {
+				// The television's real power-on at 08:25 came with the bus's
+				// own STANDBY -> LOCAL flap, so the bus did not report the
+				// speaker as on for it (AwakeFor's flap window); only later.
+				h.busAwakeFor = func(d time.Duration) (string, bool) {
+					src, on := tc.busAwake(d)
+					return src, on && exits.Load() > 0
+				}
+			}
 			r := boxlog.New(slog.Default(), nil, nil)
 			r.SetPowerHandler(h.OnBoxPowerEvent)
 			t0 := time.Now().Add(-6 * time.Minute)
@@ -297,4 +306,53 @@ func TestPowerGateWakeAfterStandbyIsAlwaysDelivered(t *testing.T) {
 	h.busAwakeFor = func(time.Duration) (string, bool) { return "LOCAL", true }
 	h.OnBoxPowerEvent(boxlog.PowerEvent{Kind: boxlog.PowerWake, Source: boxlog.PowerSourceHSM, At: time.Now(), Class: boxlog.ClassWake})
 	waitCount(t, exits, 1)
+}
+
+// The first wake of an agent run has no ring memory before it (#2591, v1.20.1
+// diagnostic: right after an agent update the adapter logged a wake, the
+// power-on watch set the start volume 340 ms after the listener set a
+// level). It is left alone when the bus has the speaker on, and delivered
+// when the bus does not say so.
+func TestPowerGateFirstWakeOfARunAsksTheBus(t *testing.T) {
+	const host = "Dec 19 10:02:11 soundtouch local0.info "
+	displayWake := host + `BoseApp[2016]: [(002001):HSM:INFO]DisplayController: HandleMessage(EVT_NOW_PLAYING_UPDATED) >> StandbyNoClock > Standby [ChangeState(StandbyNoClock >> LoadingPleaseWait), StandbyNoClock(EXIT), Standby(EXIT)] [OnPlayable(ENTER), LoadingPleaseWait(ENTER), LoadingPleaseWait(START)]`
+	for _, tc := range []struct {
+		name      string
+		busAwake  func(time.Duration) (string, bool)
+		wantExits int32
+	}{
+		{"bus has the speaker on", func(time.Duration) (string, bool) { return "LOCAL_INTERNET_RADIO", true }, 0},
+		{"bus does not know yet", func(time.Duration) (string, bool) { return "", false }, 1},
+		{"bus not wired", nil, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, exits, _ := newLiveBusHandler(t)
+			h.busAwakeFor = tc.busAwake
+			r := boxlog.New(slog.Default(), nil, nil)
+			r.SetPowerHandler(h.OnBoxPowerEvent)
+			r.InjectLine(displayWake, time.Now())
+			waitCount(t, exits, tc.wantExits)
+		})
+	}
+}
+
+// The reconnect probe's /now_playing read seeds the bus's source tracker,
+// which an agent restart left empty (#2591). The real tracker takes the seed
+// once and keeps it over a later seed; an unwired handler does nothing.
+func TestReconnectProbeSeedsTheBusSource(t *testing.T) {
+	c := boxws.New(slog.New(slog.DiscardHandler), "ws://192.0.2.1:8080/", &presetWsHandler{logger: slog.Default()})
+	var seeded []string
+	h := &presetWsHandler{logger: slog.Default(), seedBusSource: func(src string) bool {
+		seeded = append(seeded, src)
+		return c.SeedSource(src)
+	}}
+	h.seedProbeSource("LOCAL")
+	h.seedProbeSource("STANDBY")
+	if len(seeded) != 2 || seeded[0] != "LOCAL" {
+		t.Fatalf("seeded %q, want the probe's sources handed on", seeded)
+	}
+	if c.SeedSource("UPNP") {
+		t.Fatal("the tracker did not keep the probe's first seed")
+	}
+	(&presetWsHandler{logger: slog.Default()}).seedProbeSource("LOCAL")
 }

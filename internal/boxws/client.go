@@ -464,6 +464,27 @@ func (c *Client) AwakeFor(d time.Duration) (string, bool) {
 	return src, true
 }
 
+// SeedSource gives the source tracker the speaker's source as a read of
+// /now_playing found it, while no frame has named one yet. After an agent
+// restart the tracker starts empty, and a speaker that sends no source frame
+// until something changes then reported its first change as from="" (a
+// CineMate on LOCAL, taken over by STR's radio: Stop had no TV input to
+// return to, #2591). A frame that came first always wins; nothing fires.
+// Reports whether the seed was taken.
+func (c *Client) SeedSource(src string) bool {
+	src = strings.TrimSpace(src)
+	if src == "" {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lastSource != "" {
+		return false
+	}
+	c.lastSource = src
+	return true
+}
+
 // setConnected records the socket coming up or going down.
 func (c *Client) setConnected(up bool) {
 	c.mu.Lock()

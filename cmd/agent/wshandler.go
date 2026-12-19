@@ -197,6 +197,10 @@ type presetWsHandler struct {
 	// boxws.Client.AwakeFor. nil means "do not know": the ring's wake is
 	// delivered as before.
 	busAwakeFor func(d time.Duration) (string, bool)
+	// seedBusSource hands the bus's source tracker the source the reconnect
+	// probe read, for as long as no frame has named one (an agent restart
+	// starts it empty). Wired to boxws.Client.SeedSource. nil = not seeded.
+	seedBusSource func(src string) bool
 	// wakeChecks carries the check of a switch out of standby from the
 	// source hook to the standby-exit hook of the same frame (phantomwake.go).
 	// Zero value ready.
@@ -1572,6 +1576,12 @@ func (h *presetWsHandler) logStandbyRaceSignature() {
 	// the bus carries its own now-playing frame (tapholdsave.go).
 	h.nowPlaying.seed(np.Raw, readAt)
 	source, location, playing := np.Source, np.Location(), np.IsPlaying()
+	// And the bus's source tracker, which an agent restart left empty: a
+	// CineMate sitting on its TV input sends no source frame until STR's
+	// radio takes over, which then read as a change from "" and was not
+	// remembered as a takeover from the TV (#2591, v1.20.1 diagnostic). It
+	// also lets the power gate tell after a restart that the speaker is on.
+	h.seedProbeSource(source)
 	if isSTRStreamURL(location) && !playing {
 		h.logger.Warn("standby-race probe: box parked on an STR preset stream but NOT playing after a gabbo reconnect; candidate missed first-press (#435)",
 			"location", location, "source", source)
@@ -1579,6 +1589,14 @@ func (h *presetWsHandler) logStandbyRaceSignature() {
 	}
 	h.logger.Info("standby-race probe: box state after gabbo reconnect",
 		"source", source, "playing", playing, "onSTRPreset", isSTRStreamURL(location))
+}
+
+// seedProbeSource hands the reconnect probe's source to the bus's tracker
+// (seedBusSource), which keeps it only while no frame has named one.
+func (h *presetWsHandler) seedProbeSource(source string) {
+	if h.seedBusSource != nil && h.seedBusSource(source) {
+		h.logger.Debug("standby-race probe: seeded the bus's source after the reconnect", "source", source)
+	}
 }
 
 // OnEnterStandby fires when the box's UPnP (STR) source drops to STANDBY on a

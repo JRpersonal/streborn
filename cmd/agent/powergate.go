@@ -249,10 +249,17 @@ func (h *presetWsHandler) OnBoxPowerEvent(ev boxlog.PowerEvent) {
 		// acting on it set the start volume over the station's own level
 		// (#2591). Either origin alone is not trusted with this: the bus
 		// misses frames between its recycles, the ring can miss a line.
-		if ev.AfterWake && h.busAwakeFor != nil {
+		//
+		// The first wake of an agent run counts the same: the ring's memory
+		// starts empty, so it cannot say whether a standby came before, and
+		// right after an agent update the speaker is usually on. Acting on
+		// such a wake set the start volume 340 ms after the listener set a
+		// level (#2591, v1.20.1 diagnostic). The bus still has to agree.
+		if (ev.AfterWake || ev.FirstOfRun) && h.busAwakeFor != nil {
 			if src, on := h.busAwakeFor(powerSignalWindow); on {
 				h.logger.Info("box power signal: the speaker logged a wake but never went to standby, not acting on it",
-					"source", "syslog", "via", string(ev.Source), "class", string(ev.Class), "busSource", src)
+					"source", "syslog", "via", string(ev.Source), "class", string(ev.Class), "busSource", src,
+					"firstOfRun", ev.FirstOfRun)
 				return
 			}
 		}

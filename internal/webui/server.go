@@ -751,6 +751,15 @@ type Server struct {
 	// selectFn seams the speaker's own /select (postSelect), for the tests.
 	// It gets the ContentItem body. nil = the real :8090 call.
 	selectFn func(ctx context.Context, body string) error
+	// boxSettingsFn seams the settings read the Input switch checks a source
+	// against (contentItemForSource), and sourceSelectFn that switch's own
+	// /select, which answers the status and body of the speaker's reply. For
+	// the tests; nil = the real :8090 calls.
+	boxSettingsFn  func(ctx context.Context) (boxapi.Settings, error)
+	sourceSelectFn func(ctx context.Context, body string) (int, []byte, error)
+	// ownPresetWriteFn reports whether STR wrote a preset key on the speaker
+	// a moment ago (startvolume.go). nil = the box-write ledger.
+	ownPresetWriteFn func() bool
 	// speakerSourcesFn seams the speaker's GET :8090/sources the native
 	// service items read (speakerNativeItem), for the tests. nil = the real
 	// call, which needs a box host.

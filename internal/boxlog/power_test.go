@@ -248,3 +248,34 @@ func TestPowerEventsWakeAfterWakeIsMarked(t *testing.T) {
 		t.Fatalf("the wake with no standby before it must be marked: %+v", got[2])
 	}
 }
+
+// The reader's memory of the ring starts with the agent: the first transition
+// it delivers is marked FirstOfRun, so the agent can ask the bus whether a
+// wake right after an agent update is a power-on at all (#2591). Only the
+// first one is.
+func TestPowerEventsFirstOfRunIsMarked(t *testing.T) {
+	r := New(nil, nil, nil)
+	var mu sync.Mutex
+	var got []PowerEvent
+	r.SetPowerHandler(func(ev PowerEvent) {
+		mu.Lock()
+		got = append(got, ev)
+		mu.Unlock()
+	})
+	base := time.Date(2026, 12, 19, 10, 2, 11, 0, time.UTC)
+	r.InjectLine(lineWake, base)
+	r.InjectLine(lineStandby, base.Add(time.Hour))
+	r.InjectLine(lineWake, base.Add(2*time.Hour))
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 3 {
+		t.Fatalf("want three transitions, got %d: %+v", len(got), got)
+	}
+	if !got[0].FirstOfRun || got[0].AfterWake {
+		t.Fatalf("the first wake of the run must be marked FirstOfRun only: %+v", got[0])
+	}
+	if got[1].FirstOfRun || got[2].FirstOfRun {
+		t.Fatalf("only the first transition is the first of the run: %+v", got)
+	}
+}

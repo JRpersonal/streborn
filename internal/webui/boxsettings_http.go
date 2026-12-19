@@ -240,8 +240,9 @@ func (s *Server) handleBoxSettings(w http.ResponseWriter, r *http.Request) {
 		gabbo = s.wifiSignalFn()
 	}
 	annotateNetworkForDisplay(settings.Network.Interfaces, live, gabbo, strConfiguredSSID())
-	// A CineMate's TV input is missing from its own list (consoleinput.go).
-	s.addConsoleInput(&settings)
+	// A console's adapter cannot switch it to the television, so the Input
+	// card offers no TV button there (consoleinput.go, #2591).
+	s.hideConsoleInput(&settings)
 	writeJSON(w, http.StatusOK, settings)
 }
 
@@ -403,7 +404,6 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 	// The listener picked a source (or the power-off below): a later Stop
 	// has no console input to hand back (consoleinput.go).
 	s.consoleIn.forget()
-	client := &http.Client{Timeout: 6 * time.Second}
 
 	// Special case STANDBY: no ContentItem source at Bose, boxStandby is the
 	// real power-off.
@@ -421,18 +421,18 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unsupported source: "+src, http.StatusBadRequest)
 		return
 	}
-	url := fmt.Sprintf("http://%s:8090/select", s.boxHost)
-	httpReq, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, url, strings.NewReader(body))
-	httpReq.Header.Set("Content-Type", "text/xml")
-	httpReq.Header.Set("User-Agent", "STR/1.0")
-	resp, err := client.Do(httpReq)
+	// The listener leaves STR's stream for an input: that is a deliberate
+	// stop, so the re-push watchdog must not read the dropped stream as one
+	// to bring back. Without it a CineMate's TV press had the radio back two
+	// seconds later ("re-push: box dropped the stream while idle, resuming",
+	// #2591).
+	s.NoteUserStop()
+	status, respBody, err := s.selectSource(r.Context(), body)
 	if err != nil {
 		http.Error(w, "box unreachable: "+err.Error(), http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 400 {
-		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	if status >= 400 {
 		// A speaker that lacks the requested hardware source (e.g. the
 		// ST20 variants without Bluetooth) rejects /select with a 1005
 		// UNKNOWN_SOURCE_ERROR. Surface that as a machine-readable reason
@@ -440,12 +440,23 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 		// the raw Bose error XML.
 		if strings.Contains(string(respBody), "UNKNOWN_SOURCE_ERROR") {
 			// A CineMate's adapter leaves its TV input out of /sources and
-			// may refuse it the same way; the remote's AUX key is how the
-			// listener gets there by hand (consoleinput.go).
+			// refuses it the same way; the remote's AUX key is how the
+			// listener gets there by hand (consoleinput.go). Only a LOCAL
+			// that stays counts: on a CineMate 120 the key gave 16 ms to 2 s
+			// of LOCAL and then INVALID_SOURCE, the console never followed
+			// (#2591), and answering 200 for that told the listener it had.
 			if src == "LOCAL" && s.consoleInputKey(r.Context(), "AUX_INPUT") == nil {
-				s.logger.Info("input: the speaker refused LOCAL through /select, sent the AUX key instead")
-				s.stopQueueIfActive("the speaker was switched to " + src)
-				writeJSON(w, http.StatusOK, map[string]string{"source": src, "via": "key"})
+				if s.localHolds(r.Context()) {
+					s.logger.Info("input: the speaker refused LOCAL through /select, the AUX key got it there")
+					s.stopQueueIfActive("the speaker was switched to " + src)
+					writeJSON(w, http.StatusOK, map[string]string{"source": src, "via": "key"})
+					return
+				}
+				s.noteConsoleTVUnreachable("input")
+				writeJSON(w, http.StatusConflict, map[string]string{
+					"error":  "console_input_unreachable",
+					"source": src,
+				})
 				return
 			}
 			writeJSON(w, http.StatusConflict, map[string]string{
@@ -461,6 +472,34 @@ func (s *Server) handleBoxSource(w http.ResponseWriter, r *http.Request) {
 	// watcher pushed the next track over AUX or Bluetooth.
 	s.stopQueueIfActive("the speaker was switched to " + src)
 	writeJSON(w, http.StatusOK, map[string]string{"source": src})
+}
+
+// selectSource is the Input switch's /select: the status and body of the
+// speaker's answer.
+func (s *Server) selectSource(ctx context.Context, body string) (int, []byte, error) {
+	if s.sourceSelectFn != nil {
+		return s.sourceSelectFn(ctx, body)
+	}
+	client := &http.Client{Timeout: 6 * time.Second}
+	url := fmt.Sprintf("http://%s:8090/select", s.boxHost)
+	httpReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, url, strings.NewReader(body))
+	httpReq.Header.Set("Content-Type", "text/xml")
+	httpReq.Header.Set("User-Agent", "STR/1.0")
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	return resp.StatusCode, respBody, nil
+}
+
+// loadBoxSettings reads the speaker's settings (info and sources).
+func (s *Server) loadBoxSettings(ctx context.Context) (boxapi.Settings, error) {
+	if s.boxSettingsFn != nil {
+		return s.boxSettingsFn(ctx)
+	}
+	return boxapi.New(s.boxHost).LoadSettings(ctx)
 }
 
 // handleBoxPower is the mobile remote's single on/off control. Body {"on":bool}.
@@ -1068,10 +1107,7 @@ func (s *Server) contentItemForSource(ctx context.Context, src, account string) 
 
 	sctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	if settings, err := boxapi.New(s.boxHost).LoadSettings(sctx); err == nil && len(settings.Sources) > 0 {
-		// The TV input a CineMate plays but leaves out of the list counts
-		// as reported: its name is fixed, not the client's (consoleinput.go).
-		s.addConsoleInput(&settings)
+	if settings, err := s.loadBoxSettings(sctx); err == nil && len(settings.Sources) > 0 {
 		for _, have := range settings.Sources {
 			if !strings.EqualFold(have.Source, src) {
 				continue
@@ -1083,6 +1119,12 @@ func (s *Server) contentItemForSource(ctx context.Context, src, account string) 
 				continue
 			}
 			return item(have.Source, have.SourceAccount), true
+		}
+		// The TV input a CineMate plays but leaves out of the list is still
+		// tried, so the listener hears whether the console followed: its
+		// name is fixed, not the client's (consoleinput.go).
+		if strings.EqualFold(src, "LOCAL") && s.acceptsConsoleInput(&settings) {
+			return item("LOCAL", ""), true
 		}
 		// The box answered with a list and this source was not in it.
 		return "", false
