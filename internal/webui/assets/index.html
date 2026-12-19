@@ -7303,6 +7303,38 @@ function clearLibrary() {
   if (box) box.innerHTML = '';
 }
 
+// findInputChanged runs on every edit of the search box (#2632, #1587). A
+// "no station matches" line belonged to the words that were searched and
+// stayed on screen under the new ones; it goes as soon as they change, and so
+// does the library's note when it has no rows to explain. An emptied box (the
+// clear button included) takes the whole last answer away, the way the
+// desktop app does, and drops a search still on its way. The searching lines
+// stay: that search is still running.
+function findInputChanged(value) {
+  if (!String(value || '').trim()) {
+    ++searchToken;
+    lastResults = [];
+    var res = document.getElementById('results');
+    if (res) res.innerHTML = '';
+    searchMsg('', false);
+    clearLibrary();
+    return;
+  }
+  var sm = document.getElementById('searchMsg');
+  if (sm && sm.textContent && sm.textContent !== T.searching) searchMsg('', false);
+  var head = document.getElementById('lblLibSec');
+  var box = document.getElementById('libResults');
+  var msg = document.getElementById('libMsg');
+  if (msg && !msg.hidden && msg.textContent !== T.libSearching && box && !box.children.length) {
+    msg.hidden = true; msg.textContent = '';
+    if (head) head.hidden = true;
+  }
+}
+(function wireFindInput(){
+  var q = document.getElementById('q');
+  if (q) q.addEventListener('input', function(){ findInputChanged(q.value); });
+})();
+
 async function searchLibrary(q, field) {
   var head = document.getElementById('lblLibSec');
   var box = document.getElementById('libResults');
