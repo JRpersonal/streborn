@@ -1092,7 +1092,25 @@ func (s *Server) advanceAndPlayEnded(natural bool, gen int, why string, ended tr
 // more, for a track it never started. Same checks as an advance: it stands
 // down when a newer queue or track took over, and when the user stopped the
 // box. It reports whether the track was handed over again.
-func (s *Server) retryQueueTrackStart(gen int, trackStart time.Time) bool {
+//
+// resumeAt is where the track was when it went silent, 0 for a track that
+// never got anywhere. A track that was in its middle (a repair or a jump the
+// speaker took and then fell silent on) is not restarted from its start: the
+// retry waits for its media server and a link that holds, as the drop repair
+// does (queuemiddrop.go), and jumps back to resumeAt. Field diagnostic, ST20,
+// v1.20.1: the retry of a track dropped at 7:24 went out from 0:00 in the
+// middle of a DHCP gap, and the relay answered it with a 502.
+func (s *Server) retryQueueTrackStart(gen int, trackStart time.Time, resumeAt time.Duration) bool {
+	if resumeAt > 0 {
+		it, ok := s.queue.current()
+		if !ok {
+			return false
+		}
+		wanted := func() bool { return s.queueStillAt(gen) && !s.userStoppedRecently() }
+		if up, _ := s.waitTrackServer("queue watcher", it.Title, it.URL, s.resumeTimes().netWaitCap, wanted); !up {
+			return false
+		}
+	}
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
 	s.queueMu.Lock()
@@ -1106,9 +1124,12 @@ func (s *Server) retryQueueTrackStart(gen int, trackStart time.Time) bool {
 		return false
 	}
 	s.logger.Info("queue watcher: the speaker never started the track, waking it and handing it over once more",
-		"title", it.Title, "waitedSec", int(time.Since(trackStart).Seconds()))
+		"title", it.Title, "waitedSec", int(time.Since(trackStart).Seconds()), "atSec", int(resumeAt.Seconds()))
 	ctx := s.queueCtx()
 	s.ensureBoxReady(ctx)
+	if resumeAt > 0 {
+		return s.handOverQueueTrackAt(it, resumeAt).handed
+	}
 	s.ClearUserStop()
 	it = s.withStickLength(ctx, it)
 	if err := s.pushQueueItem(ctx, it); err != nil {
@@ -1274,9 +1295,14 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 		seekDropped  seekDrop
 		seekReplayed bool
 		// midDrop: the last track this watcher handed over again after the
-		// speaker dropped it in its middle (queuemiddrop.go). Not reset per
-		// track: the repair's own hand-over starts a new generation.
+		// speaker dropped it in its middle, and whether that repair is still
+		// waiting to be heard (queuemiddrop.go). Not reset per track: the
+		// repair's own hand-over starts a new generation.
 		midDrop midDropRepair
+		// repairSpent: the pending repair of this track gave up (too many
+		// hand-overs, or the wait budget is used up), so the start retry
+		// does not hand it over once more.
+		repairSpent bool
 	)
 	for {
 		woke = false
@@ -1308,7 +1334,16 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 			ranAhead, aligned, hint = false, false, 0
 			seekAt, seekBase = time.Time{}, time.Time{}
 			seekDropped, seekReplayed = seekDrop{}, false
+			repairSpent = false
+			if midDrop.pending && curGen != midDrop.gen {
+				// A skip, an advance, a new folder or another repair took
+				// the queue on: the pending repair is not this track's.
+				midDrop.pending = false
+			}
 		}
+		// pushAt is when the current track was handed to the speaker, before
+		// a jump re-times it below.
+		pushAt := start
 		// The listener jumped inside this track (seek.go). The watcher times a
 		// track from its push and follows the highest position it saw, so
 		// without this a jump back ends the track early by the distance jumped
@@ -1345,12 +1380,53 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 			}
 			return true
 		}
+		// A track handed over again after a drop in its middle that drops once
+		// more before it is heard playing on (queuemiddrop.go). The outage
+		// that dropped it may come and go: then it is handed over again and
+		// continued where it first dropped, up to midDropMaxRepairs times in
+		// one wait budget. Right after the repair's jump on a link that held,
+		// the drop is a server that cannot follow a jump instead (seekfail.go).
+		// It reports whether the drop was dealt with; false leaves it to the
+		// old rules.
+		cur, hasCur := s.queue.current()
+		repairPending := hasCur && midDrop.pendingFor(cur.URL)
+		repairAgain := func() bool {
+			s.noteQueueDrop()
+			if !s.dropLooksLikeOutage(cur.URL, midDrop.handedAt) && seekFailed() {
+				midDrop.pending = false
+				return true
+			}
+			budget := s.resumeTimes().netWaitCap
+			if !midDrop.canRepeat(budget) {
+				s.logger.Info("queue watcher: the track handed over again keeps dropping, giving up on continuing it",
+					"title", cur.Title, "handOvers", midDrop.attempts,
+					"waited", midDrop.waited.Round(time.Second).String())
+				midDrop.pending = false
+				repairSpent = true
+				return false
+			}
+			r := s.replayQueueTrackAfterDrop(curGen, midDrop.pos, midDrop.handedAt, budget-midDrop.waited, midDrop.attempts+1)
+			midDrop.waited += r.waited
+			if r.handed {
+				midDrop.attempts++
+				midDrop.target, midDrop.gen, midDrop.handedAt = r.at, r.gen, time.Now()
+				return true
+			}
+			midDrop.pending = false
+			repairSpent = true
+			// Stopped or moved on while the repair waited: nothing left to do.
+			return !s.queueStillAt(curGen)
+		}
 		// A track the media server no longer has, or the box could not
 		// fetch, ends now instead of after the stall timeout. Only before it
 		// was heard: a track that played and then failed is the teardown
-		// path's, below.
-		if lastPos == 0 {
+		// path's, below. A pending repair is the exception: the speaker could
+		// not fetch the track handed over again because the outage is back.
+		if lastPos == 0 || repairPending {
 			if ev, ok := s.takeQueueBadURL(qt.badURLSettle); ok {
+				if repairPending && repairAgain() {
+					continue
+				}
 				if seekFailed() {
 					continue
 				}
@@ -1420,20 +1496,42 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 		// net below sits out the REST of the track's nominal length in silence and
 		// then logs the dead track as a natural end (11 m 43 s of silence inside one
 		// 33-minute queue, 2026-09-28), and with repeat=all that never stops.
-		if tornDown && sawPlay {
-			if seekFailed() {
-				continue
-			}
-			// Dropped in its middle after it played: a short Wi-Fi outage
-			// does this (queuemiddrop.go). The same track goes on where it
-			// was once its server answers, instead of the next one.
-			if cur, ok := s.queue.current(); ok && midFileDrop(lastPos, max(dur, obsTotal)) && midDrop.allows(cur.URL, time.Now()) {
-				midDrop = midDropRepair{url: cur.URL, at: time.Now()}
-				if s.replayQueueTrackAfterDrop(curGen, lastPos, dropSince(lastPosAt, interval)) {
+		//
+		// A track handed over again after a drop (queuemiddrop.go) counts
+		// here before it played too: the speaker that drops it once more
+		// right after the hand-over never reports it playing, and reading
+		// that as a track that never started skipped it (field diagnostic,
+		// ST20, v1.20.1). A repair that went out without a jump gets the
+		// quiet window a jump gets before its drop counts.
+		if tornDown && repairPending && !sawPlay && time.Since(midDrop.handedAt) < s.seekQuietTime() {
+			continue
+		}
+		if tornDown && (sawPlay || repairPending) {
+			s.noteQueueDrop()
+			if repairPending {
+				if repairAgain() {
 					continue
 				}
-				if !s.queueStillAt(curGen) {
-					continue // stopped or moved on while the repair waited
+			} else {
+				if seekFailed() {
+					continue
+				}
+				// Dropped in its middle after it played: a short Wi-Fi outage
+				// does this (queuemiddrop.go). The same track goes on where it
+				// was once its server answers, instead of the next one.
+				if hasCur && midFileDrop(lastPos, max(dur, obsTotal)) && midDrop.allows(cur.URL, time.Now()) {
+					r := s.replayQueueTrackAfterDrop(curGen, lastPos, dropSince(lastPosAt, interval), s.resumeTimes().netWaitCap, 1)
+					if r.handed {
+						midDrop = midDropRepair{
+							url: cur.URL, pending: true,
+							pos: lastPos, target: r.at, gen: r.gen, handedAt: time.Now(),
+							attempts: 1, waited: r.waited,
+						}
+						continue
+					}
+					if !s.queueStillAt(curGen) {
+						continue // stopped or moved on while the repair waited
+					}
 				}
 			}
 			if s.queueNextServerGone() {
@@ -1489,6 +1587,15 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 		switch ps {
 		case "PLAY_STATE", "BUFFERING_STATE":
 			sawPlay = true
+			// A track handed over again after a drop is back once it is heard
+			// playing on past where it was continued, and only then: the
+			// speaker takes the jump even when it is about to drop the track
+			// again (queuemiddrop.go). From here the five-minute gap applies.
+			if repairPending && curGen == midDrop.gen && ps == "PLAY_STATE" && pos >= midDrop.target+qt.pollInterval {
+				midDrop.pending, midDrop.heardAt = false, time.Now()
+				s.logger.Info("queue watcher: the dropped track continues where it was",
+					"title", cur.Title, "at", midDrop.target.String(), "handOvers", midDrop.attempts)
+			}
 			// Audible progress means the server is answering again, so a previous
 			// run of dead tracks is over.
 			if pos > 0 {
@@ -1538,12 +1645,25 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 			}
 			continue
 		default:
-			// No usable status this tick (poll error or an idle box).
-			if !sawPlay && time.Since(start) >= qt.stallTimeout {
+			// No usable status this tick (poll error or an idle box). Silence
+			// counts from the hand-over or from the last jump, whichever came
+			// later: the jump's backdated start (seekBase) would read a track
+			// continued at 7:24 as silent for seven minutes at once.
+			stallFrom := pushAt
+			if seekAt.After(stallFrom) {
+				stallFrom = seekAt
+			}
+			if !sawPlay && time.Since(stallFrom) >= qt.stallTimeout {
+				// A track handed over again after a drop that stays silent
+				// is repaired again, not a track that never started.
+				if repairPending && repairAgain() {
+					continue
+				}
 				// The first silence of a run gets one more wake and the same
 				// track again before anything is skipped (#1322): the Wave
 				// that never took the first push started fine on the second.
-				if !startRetried && s.retryQueueTrackStart(curGen, start) {
+				// A track that was in its middle goes on from there.
+				if !startRetried && !repairSpent && s.retryQueueTrackStart(curGen, stallFrom, lastPos) {
 					startRetried = true
 					continue
 				}
@@ -1564,7 +1684,7 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 					return
 				}
 				s.logger.Info("queue watcher: the track never started playing, skipping to the next",
-					"deadInARow", deadInARow, "waitedSec", int(time.Since(start).Seconds()))
+					"deadInARow", deadInARow, "waitedSec", int(time.Since(stallFrom).Seconds()))
 				s.advanceAndPlayEnded(true, curGen, "the track never started playing",
 					trackEndReport{net: "never-started", length: dur, elapsed: time.Since(start)})
 				continue

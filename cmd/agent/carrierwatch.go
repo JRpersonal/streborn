@@ -127,6 +127,22 @@ func (c *carrierLog) view(iface string) carrierView {
 	}
 }
 
+// lastCarrierChange is when the interface last lost or regained its carrier:
+// now while it has none, the end of the newest outage otherwise, zero when
+// nothing is known or it never changed.
+func lastCarrierChange(v carrierView, now time.Time) time.Time {
+	if !v.Known {
+		return time.Time{}
+	}
+	if !v.Up {
+		return now
+	}
+	if n := len(v.Outages); n > 0 {
+		return v.Outages[n-1].To
+	}
+	return time.Time{}
+}
+
 // Link message parsing. Netlink speaks the host's byte order.
 const (
 	nlmsgHdrLen   = 16

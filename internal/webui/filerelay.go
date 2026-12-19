@@ -54,6 +54,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxurl"
@@ -812,6 +813,66 @@ func parseSingleRange(h string, size int64) (byteSpan, bool, error) {
 	return byteSpan{from: from, to: to}, true, nil
 }
 
+// Production values of the relay's retry of a media server it cannot reach
+// (relayUpstream). The speaker gives a request about ten seconds to answer.
+const (
+	fileRelayDialWindow = 8 * time.Second
+	fileRelayDialStep   = time.Second
+)
+
+// relayDialFailed reports whether err is the media server not being reached
+// at all: no route (the speaker's Wi-Fi or its address is gone), a refused
+// connection, or a connect that timed out. A guard refusal or an answer that
+// came and went wrong is not.
+func relayDialFailed(err error) bool {
+	if errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ECONNREFUSED) {
+		return true
+	}
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "dial" && op.Timeout()
+}
+
+// relayUpstream asks the media server for the file. A server it cannot
+// reach is asked again every second for up to eight seconds while the
+// speaker's request is still open, before the relay answers 502. Field
+// diagnostic, ST20, v1.20.1: three sub-second Wi-Fi drops and a DHCP lease
+// back 22 s after the first; the speaker's fetch in that gap got "network is
+// unreachable" at once, and a speaker treats the 502 that follows as a track
+// that cannot be played (AUDIO_ERROR_BAD_URL). A few seconds later the same
+// fetch would have worked.
+func (s *Server) relayUpstream(req *http.Request, origin string) (*http.Response, error) {
+	window, step := s.relayDialWindow, s.relayDialStep
+	if window <= 0 {
+		window = fileRelayDialWindow
+	}
+	if step <= 0 {
+		step = fileRelayDialStep
+	}
+	start := time.Now()
+	for attempt := 1; ; attempt++ {
+		resp, err := fileRelayClient.Do(req.Clone(req.Context()))
+		if err == nil {
+			if attempt > 1 {
+				s.logger.Info("library file relay: the media server answers again",
+					"url", origin, "attempts", attempt, "waitMs", time.Since(start).Milliseconds())
+			}
+			return resp, nil
+		}
+		if !relayDialFailed(err) || time.Since(start)+step > window {
+			return nil, err
+		}
+		if attempt == 1 {
+			s.logger.Info("library file relay: the media server cannot be reached, trying again for a few seconds",
+				"url", origin, "err", err, "maxWait", window.String())
+		}
+		select {
+		case <-req.Context().Done():
+			return nil, err
+		case <-time.After(step):
+		}
+	}
+}
+
 // handleFileRelay serves a length-less library file to the speaker with a
 // Content-Length (GET/HEAD /libfile/<name>?u=<base64 url>&n=<size>[&r=1]).
 func (s *Server) handleFileRelay(w http.ResponseWriter, r *http.Request) {
@@ -882,7 +943,7 @@ func (s *Server) handleFileRelay(w http.ResponseWriter, r *http.Request) {
 	if askedRange {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", span.from, span.to))
 	}
-	resp, err := fileRelayClient.Do(req)
+	resp, err := s.relayUpstream(req, t.origin)
 	if err != nil {
 		s.logger.Warn("library file relay: the media server did not answer", "url", t.origin, "err", err)
 		http.Error(w, "media server unreachable", http.StatusBadGateway)

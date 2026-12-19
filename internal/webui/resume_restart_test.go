@@ -338,6 +338,10 @@ func TestALoneFileDroppedInItsMiddleContinuesWhereItWas(t *testing.T) {
 	s.playStateFn = func() (bool, bool) { return false, false } // awake, idle
 	// The media server answers: the repair does not wait for it.
 	s.trackProbeFn = func(context.Context, string) (int, error) { return http.StatusPartialContent, nil }
+	// It still makes sure the link holds, on a shorter clock.
+	timing := productionResumeTiming
+	timing.netStableGap = 50 * time.Millisecond
+	s.resumeTiming = &timing
 	logs := &syncBuf{}
 	s.logger = slog.New(slog.NewTextHandler(logs, nil))
 	tr := singleTrack{boxURL: restartFileURL, title: "Concert", mime: "audio/mpeg",
