@@ -66,9 +66,11 @@ releases later.
   words), outside the box that scrolls, so no window or text size moves it
   below the fold (Jens: "the donate buttons got lost again"). Its first look,
   a warm frame and glow, shone far too brightly; the same day it became calm:
-  the sidebar's own surface, a 1px hairline frame, and the pills outlined in
-  muted, theme-fitted tones of their brand colours (`--u-brand-*` in
-  `shell2.css`) with their words in the text colour. Never a banner, never a
+  the sidebar's own surface and a 1px hairline frame. The pills stay clearly
+  Sponsor pink, PayPal gold and blue and Ko-fi coral: tinted (28%) with the
+  provider's colour, framed in it, icon and words in theme-fitted tones of
+  it (`--u-brand-*` in `shell2.css`, at least 4.5:1 on their ground), but no
+  saturated fill and no glow. Never a banner, never a
   prompt in a success moment. One exception nobody is offered: five quick
   taps on the card's coffee cup (`src/donatecup.js`) tip it over and fold the
   card straight into a lone small grey cup in the sidebar's own colours, and
