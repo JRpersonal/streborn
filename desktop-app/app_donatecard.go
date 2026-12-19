@@ -10,9 +10,9 @@ import (
 
 // --- The donate card's look ---
 //
-// Five taps on the coffee cup in the donate card fold it into one quiet line,
-// five more leave only the cup, five more bring the card back
-// (frontend/src/donatecup.js). Whoever folds it expects it to stay folded,
+// Five taps on the coffee cup in the donate card fold it into a lone small cup,
+// one tap on that cup brings the card back (frontend/src/donatecup.js).
+// Whoever folds it expects it to stay folded,
 // also after an update, a reinstall or a WebView profile that lost its
 // localStorage, so the look lives here as well, in a small JSON file beside
 // app-state.json in the OS user-config dir. app-state.json itself holds only
@@ -22,8 +22,13 @@ import (
 
 const prefDonateCard = "donateCard"
 
-// donateCardLooks are the three looks, in the order the taps cycle them.
-var donateCardLooks = map[string]bool{"card": true, "line": true, "cup": true}
+// donateCardLooks are the two looks.
+var donateCardLooks = map[string]bool{"card": true, "cup": true}
+
+// legacyDonateCardLook is the quiet line an earlier build (v1.20.x) had
+// between the card and the cup. A card folded that far stays folded: it is
+// read as the cup.
+const legacyDonateCardLook = "line"
 
 var uiPrefsMu sync.Mutex
 
@@ -52,22 +57,26 @@ func readUIPrefs() map[string]any {
 	return m
 }
 
-// GetDonateCard returns the donate card's stored look: "card", "line" or
-// "cup". It returns "" when none was ever stored (or the file is unreadable),
+// GetDonateCard returns the donate card's stored look: "card" or "cup" (a
+// stored "line" from an earlier build reads as "cup"). It returns "" when none
+// was ever stored (or the file is unreadable),
 // so the frontend can tell "never chosen" from "chosen the full card" and fall
 // back to its localStorage copy.
 func (a *App) GetDonateCard() string {
 	uiPrefsMu.Lock()
 	defer uiPrefsMu.Unlock()
 	s, _ := readUIPrefs()[prefDonateCard].(string)
+	if s == legacyDonateCardLook {
+		return "cup"
+	}
 	if !donateCardLooks[s] {
 		return ""
 	}
 	return s
 }
 
-// SetDonateCard stores the donate card's look. Anything but "card", "line" or
-// "cup" is refused. Atomic (temp file + rename); the frontend treats an error
+// SetDonateCard stores the donate card's look. Anything but "card" or "cup"
+// is refused. Atomic (temp file + rename); the frontend treats an error
 // as non-fatal and keeps its localStorage copy.
 func (a *App) SetDonateCard(look string) error {
 	if !donateCardLooks[look] {

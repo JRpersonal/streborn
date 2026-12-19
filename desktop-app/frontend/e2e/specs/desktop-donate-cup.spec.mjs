@@ -1,13 +1,14 @@
 // The coffee cup in the donate card (src/donatecup.js): five taps on it fold
-// the card into a quiet line, five more leave only the cup, five more bring
-// the card back. Clicks, Enter and Space count; the donate buttons never do.
-// Each look survives a restart, and a WebView that lost its storage gets it
-// back from the app's own settings (GetDonateCard). The run is without motion
-// (playwright.config.mjs), so the looks switch at once; one test turns motion
-// on for the tip, the spill and the refill.
+// the card into a lone small grey cup, ONE tap on that cup brings the card
+// back (Jens, 2026-12-19). Clicks, Enter and Space count; the donate buttons
+// never do. Each look survives a restart, a WebView that lost its storage gets
+// it back from the app's own settings (GetDonateCard), and a card an older
+// build folded into its quiet line ("line") stays folded as the cup. The run
+// is without motion (playwright.config.mjs), so the looks switch at once; one
+// test turns motion on for the tip, the spill and the refill.
 //
 //   E2E_PORT=4198 npx playwright test specs/desktop-donate-cup.spec.mjs --project=desktop
-//   E2E_SHOTS=<dir> also saves the card, the tipping cup and every look.
+//   E2E_SHOTS=<dir> also saves the card, the tipping cup and both looks.
 
 import { test, expect, OLD_READY } from '../fixtures.mjs';
 import { settle, runFor } from '../helpers/clock.mjs';
@@ -41,7 +42,7 @@ async function reloadUi2(page) {
 test.describe('UI 2.0 donate card', () => {
   test.use({ ui2: true, fakeClock: true, scenario: NET });
 
-  test('steps through the line, the cup and back, and keeps every look', async ({ app, mock }) => {
+  test('folds into the lone cup on five taps, opens again on one, and keeps each look', async ({ app, mock }) => {
     const { page } = app;
     await settle(page, 9_000);
     const card = page.locator('#ui2Support');
@@ -57,52 +58,48 @@ test.describe('UI 2.0 donate card', () => {
     await expect(card.locator('.dc-quiet')).toHaveCount(0);
     for (const b of await card.locator('[data-donate]').all()) await expect(b).toBeVisible();
 
-    // The fifth folds it into the quiet line.
+    // The fifth folds it straight into the lone cup: no words, no frame.
     await tap(cardCup, 1);
-    const quiet = card.locator('.dc-quiet');
-    await expect(quiet).toBeVisible();
-    await expect(quiet).toContainText(en('donateCup.thanks'));
+    const lone = card.locator('.dc-quiet .dc-cup');
+    await expect(lone).toBeVisible();
+    await expect(lone).toHaveAccessibleName(en('donateCup.cup'));
+    expect((await card.locator('.dc-quiet').innerText()).trim()).toBe('\u2615');
     for (const b of await card.locator('[data-donate]').all()) await expect(b).toBeHidden();
     await expect(card.locator('.ui2-support-head')).toBeHidden();
     expect(await card.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(30);
-    // No frame and no warm ground any more: the sidebar shows through.
+    // No frame and no ground: the sidebar shows through.
     const look = await card.evaluate((el) => { const s = getComputedStyle(el); return { bg: s.backgroundColor, border: s.borderTopWidth, shadow: s.boxShadow }; });
     expect(look).toEqual({ bg: 'rgba(0, 0, 0, 0)', border: '0px', shadow: 'none' });
-    expect(await stored(page)).toBe('line');
-    await expect.poll(() => goLook(mock)).toBe('line');
-    if (SHOTS) await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/3-line-dark.png` });
+    expect(await stored(page)).toBe('cup');
+    await expect.poll(() => goLook(mock)).toBe('cup');
+    if (SHOTS) await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/3-cup-dark.png` });
 
     // A restart keeps it, and so does a WebView that lost its storage.
     await reloadUi2(page);
-    await expect(page.locator('#ui2Support .dc-quiet')).toBeVisible();
+    await expect(page.locator('#ui2Support .dc-quiet .dc-cup')).toBeVisible();
     await page.evaluate((k) => localStorage.removeItem(k), KEY);
     await reloadUi2(page);
-    await expect(page.locator('#ui2Support .dc-quiet')).toBeVisible();
-    await expect(page.locator('#ui2Support [data-donate]').first()).toBeHidden();
-    await expect.poll(() => stored(page)).toBe('line');
-
-    // Five Enters on the line's cup: only the cup is left, in the same spot.
-    const lineCup = page.locator('#ui2Support .dc-quiet .dc-cup');
-    await expect(lineCup).toHaveAccessibleName(en('donateCup.cup'));
-    await press(lineCup, 'Enter');
-    await expect(page.locator('#ui2Support .dc-quiet-text')).toBeHidden();
-    await expect(lineCup).toBeVisible();
-    await expect(lineCup).toBeFocused();
-    expect(await stored(page)).toBe('cup');
-    await expect.poll(() => goLook(mock)).toBe('cup');
-    if (SHOTS) await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/4-cup-dark.png` });
-
-    await reloadUi2(page);
-    await expect(page.locator('#ui2Support .dc-quiet-text')).toBeHidden();
     await expect(page.locator('#ui2Support .dc-quiet .dc-cup')).toBeVisible();
+    await expect(page.locator('#ui2Support [data-donate]').first()).toBeHidden();
+    await expect.poll(() => stored(page)).toBe('cup');
 
-    // Five Spaces on the lone cup: the card is back, focus on its cup.
-    await press(page.locator('#ui2Support .dc-quiet .dc-cup'), 'Space');
+    // One Enter on the lone cup: the card is back, focus on its cup.
+    await press(page.locator('#ui2Support .dc-quiet .dc-cup'), 'Enter', 1);
     await expect(page.locator('#ui2Support .dc-quiet')).toHaveCount(0);
     for (const b of await page.locator('#ui2Support [data-donate]').all()) await expect(b).toBeVisible();
     await expect(page.locator('#ui2Support .ui2-support-cup')).toBeFocused();
     expect(await stored(page)).toBe(null);
     await expect.poll(() => goLook(mock)).toBe('card');
+
+    // Folded again, one Space opens it, and one click does too.
+    await press(page.locator('#ui2Support .ui2-support-cup'), 'Space');
+    await expect(page.locator('#ui2Support .dc-quiet .dc-cup')).toBeFocused();
+    await press(page.locator('#ui2Support .dc-quiet .dc-cup'), 'Space', 1);
+    await expect(page.locator('#ui2Support .dc-quiet')).toHaveCount(0);
+    await tap(page.locator('#ui2Support .ui2-support-cup'));
+    await tap(page.locator('#ui2Support .dc-quiet .dc-cup'), 1);
+    for (const b of await page.locator('#ui2Support [data-donate]').all()) await expect(b).toBeVisible();
+    expect(await stored(page)).toBe(null);
     // The search is a search again: nothing in it touches the card.
     expect(await mock.count('RadioSearchDetailed')).toBe(0);
   });
@@ -117,6 +114,20 @@ test.describe('UI 2.0 donate card', () => {
     await expect(page.locator('#ui2Support .dc-quiet')).toHaveCount(0);
     await tap(cup, 1);
     await expect(page.locator('#ui2Support .dc-quiet')).toBeVisible();
+  });
+});
+
+test.describe('UI 2.0 donate card, folded by an older build', () => {
+  test.use({ ui2: true, fakeClock: true, scenario: NET, preInit: `localStorage.setItem('${KEY}', 'line')` });
+
+  test('stays folded as the lone cup and opens on one tap', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    const lone = page.locator('#ui2Support .dc-quiet .dc-cup');
+    await expect(lone).toBeVisible();
+    await expect(page.locator('#ui2Support [data-donate]').first()).toBeHidden();
+    await tap(lone, 1);
+    for (const b of await page.locator('#ui2Support [data-donate]').all()) await expect(b).toBeVisible();
   });
 });
 
@@ -140,17 +151,16 @@ test.describe('UI 2.0 donate card, light', () => {
       return [getComputedStyle(el).color, m];
     });
     expect(text).toBe(muted);
-    if (SHOTS) await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/3-line-light.png` });
-    await tap(page.locator('#ui2Support .dc-quiet .dc-cup'));
-    await expect(page.locator('#ui2Support .dc-quiet-text')).toBeHidden();
-    if (SHOTS) await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/4-cup-light.png` });
+    // Drained of colour: a grey cup.
+    expect(await quiet.locator('.dc-cup').evaluate((el) => getComputedStyle(el).filter)).toBe('grayscale(1)');
+    if (SHOTS) await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/3-cup-light.png` });
   });
 });
 
 test.describe('UI 2.0 donate card, with motion', () => {
   test.use({ ui2: true, fakeClock: true, scenario: NET, reducedMotion: 'no-preference' });
 
-  test('the cup wobbles more, tips over and spills, and refills', async ({ app }) => {
+  test('the cup wobbles more, tips over and spills, and refills on one tap', async ({ app }) => {
     const { page } = app;
     await settle(page, 9_000);
     const card = page.locator('#ui2Support');
@@ -173,20 +183,16 @@ test.describe('UI 2.0 donate card, with motion', () => {
       await page.evaluate(() => document.getElementById('ui2Support').getAnimations({ subtree: true }).forEach((a) => a.finish()));
     }
     await runFor(page, FOLD_MS);
-    await expect(card.locator('.dc-quiet')).toBeVisible();
+    await expect(card.locator('.dc-quiet .dc-cup')).toBeVisible();
     await expect(card.locator('.dc-spill')).toHaveCount(0);
 
-    await tap(card.locator('.dc-quiet .dc-cup'));
-    await runFor(page, 600);
-    await expect(card.locator('.dc-quiet-text')).toBeHidden();
-
     const lone = card.locator('.dc-quiet .dc-cup');
-    await tap(lone);
+    await tap(lone, 1);
     await expect(lone).toHaveClass(/dc-refill/);
     await expect(card.locator('.dc-spill--drip i')).toHaveCount(5);
     if (SHOTS) {
       await page.evaluate(() => document.getElementById('ui2Support').getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = 380; }));
-      await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/5-refill-dark.png` });
+      await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/4-refill-dark.png` });
       await page.evaluate(() => document.getElementById('ui2Support').getAnimations({ subtree: true }).forEach((a) => a.finish()));
     }
     await runFor(page, REFILL_MS);
@@ -206,20 +212,15 @@ test.describe('classic layout donate rail', () => {
     await expect(rail.locator('[data-donate]').first()).toBeVisible();
     await expect(cup).toHaveAttribute('tabindex', '0');
     await tap(cup);
-    await expect(rail.locator('.dc-quiet')).toBeVisible();
-    await expect(rail.locator('.dc-quiet')).toContainText(en('donateCup.thanks'));
-    for (const b of await rail.locator('[data-donate]').all()) await expect(b).toBeHidden();
-    expect(await stored(page)).toBe('line');
-    await expect.poll(() => goLook(mock)).toBe('line');
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/6-classic-line.png` });
-    await tap(rail.locator('.dc-quiet .dc-cup'));
-    await expect(rail.locator('.dc-quiet-text')).toBeHidden();
     await expect(rail.locator('.dc-quiet .dc-cup')).toBeVisible();
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/7-classic-cup.png` });
+    for (const b of await rail.locator('[data-donate]').all()) await expect(b).toBeHidden();
+    expect(await stored(page)).toBe('cup');
+    await expect.poll(() => goLook(mock)).toBe('cup');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/5-classic-cup.png` });
     await page.reload();
     await expect(page.locator(OLD_READY).first()).toBeVisible();
     await expect(page.locator('#donateSide .dc-quiet .dc-cup')).toBeVisible();
-    await tap(page.locator('#donateSide .dc-quiet .dc-cup'));
+    await tap(page.locator('#donateSide .dc-quiet .dc-cup'), 1);
     for (const b of await page.locator('#donateSide [data-donate]').all()) await expect(b).toBeVisible();
     await expect(page.locator('#donateSide .dc-quiet')).toHaveCount(0);
     expect(await stored(page)).toBe(null);

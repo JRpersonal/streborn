@@ -71,9 +71,12 @@ releases later.
   `shell2.css`) with their words in the text colour. Never a banner, never a
   prompt in a success moment. One exception nobody is offered: five quick
   taps on the card's coffee cup (`src/donatecup.js`) tip it over and fold the
-  card into one quiet line in the sidebar's own colours, five more leave only
-  the cup, five more bring the card back. The look is kept on that machine in
-  the app's own settings (`app_donatecard.go`), so updates keep it.
+  card straight into a lone small grey cup in the sidebar's own colours, and
+  one click (or Enter / Space) on that cup brings the card back (Jens,
+  2026-12-19: one fold stage only, opening again with a single click; the
+  quiet line between card and cup is gone, a card an older build folded that
+  far reads as the cup). The look is kept on that machine in the app's own
+  settings (`app_donatecard.go`), so updates keep it.
 - Every empty, loading, offline and error state explains what happened and
   what can be done next. Status is never shown by color alone.
 

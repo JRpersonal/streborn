@@ -2,7 +2,7 @@
    (donatecup.js).
 
    .dc-folded is on a host (the UI 2.0 card #ui2Support or the classic rail
-   #donateSide) in the "line" and the "cup" look: only the quiet line shows;
+   #donateSide) in the "cup" look: only the lone cup (.dc-quiet) shows;
    the card's words and buttons stay in the DOM but are not rendered, so they
    are not focusable either. !important because the card's own rules carry an
    id (html.ui2 #ui2Sidebar .ui2-donate) and this file may load before them. */
@@ -27,10 +27,10 @@
    already, which anchors them as well. */
 html.ui2 #ui2Sidebar .ui2-support { position: relative; }
 
-/* ---------- The quiet line: the sidebar's own colours ---------- */
+/* ---------- The lone cup: the sidebar's own colours ---------- */
 
-/* UI 2.0: no frame, no warm ground, no glow; a small muted line on the
-   sidebar itself, like the text-size and language rows below it. */
+/* UI 2.0: no frame, no ground; a small grey cup on the sidebar itself, like
+   the text-size and language rows below it. */
 html.ui2 #ui2Sidebar .ui2-support.dc-folded {
   margin: 2px var(--u-space-2) 0;
   padding: 3px var(--u-space-2);
@@ -49,11 +49,12 @@ html.ui2 #ui2Sidebar .ui2-support.dc-folded {
   white-space: nowrap;
   line-height: 1.3;
 }
-.dc-quiet-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* The emoji cup is the one colourful thing left: in the folded looks it is
-   drained of colour too, and gets it back under the pointer or focus. */
+/* The emoji cup is the one colourful thing left: folded, it is drained of
+   colour too, and gets it back under the pointer or focus. One click on it
+   brings the card back, so it gets a little room around the glyph to hit. */
 .dc-quiet .dc-cup {
   flex: 0 0 auto;
+  padding: 2px 6px;
   filter: grayscale(1);
   opacity: 0.7;
   transition: filter 0.2s ease, opacity 0.2s ease;
@@ -65,15 +66,9 @@ html.ui2 .dc-quiet {
   font-size: var(--u-fs-xs);
   font-weight: var(--u-fw-regular, 400);
 }
-html.ui2 .dc-quiet .dc-cup { font-size: var(--u-fs-sm); }
+html.ui2 .dc-quiet .dc-cup { font-size: var(--u-fs-xs); }
 
-/* "cup": the words go, the cup stays in the same spot, a little smaller. */
-.dc-cup-only .dc-quiet-text { display: none; }
-html.ui2 .dc-cup-only .dc-quiet .dc-cup { font-size: var(--u-fs-xs); }
-
-/* The classic rail: no panel behind it any more, a small faint line in the
-   full rail, the cup alone in the narrow strip with the words sliding out on
-   hover like the button labels. */
+/* The classic rail: no panel behind it any more, only the small cup. */
 .donate-side.dc-folded {
   background: transparent;
   border-color: transparent;
@@ -84,20 +79,9 @@ html.ui2 .dc-cup-only .dc-quiet .dc-cup { font-size: var(--u-fs-xs); }
   color: var(--c-faint);
   font-size: 11px;
 }
-.donate-side .dc-quiet .dc-cup { font-size: 14px; }
-.donate-side.dc-cup-only .dc-quiet .dc-cup { font-size: 12px; }
-.donate-side .dc-quiet-text {
-  max-width: 0;
-  transition: max-width 0.2s ease;
-}
-.donate-side:hover .dc-quiet-text,
-.donate-side:focus-within .dc-quiet-text { max-width: 9rem; }
-/* The full rail is narrow for the words: they wrap as plain text beside the
-   cup, centred like the rail's own slogan. */
+.donate-side .dc-quiet .dc-cup { font-size: 12px; }
 @media (min-width: 62em) {
-  .donate-side .dc-quiet { display: block; white-space: normal; text-align: center; }
-  .donate-side .dc-quiet .dc-cup { margin-right: 4px; }
-  .donate-side .dc-quiet-text { max-width: none; overflow: visible; }
+  .donate-side .dc-quiet { justify-content: center; }
 }
 
 /* ---------- The scene (only with motion) ---------- */
@@ -144,7 +128,6 @@ html.ui2 .dc-cup-only .dc-quiet .dc-cup { font-size: var(--u-fs-xs); }
   .dc-drain { animation: dc-drain 0.45s ease-in both; }
   .dc-fill { animation: dc-fill 0.5s ease-out both; }
   .dc-arrive > .dc-quiet { animation: dc-arrive 0.3s ease-out both; }
-  .dc-shrink .dc-quiet-text { animation: dc-shrink 0.26s ease-in both; }
 }
 
 @keyframes dc-wob1 {
@@ -195,7 +178,4 @@ html.ui2 .dc-cup-only .dc-quiet .dc-cup { font-size: var(--u-fs-xs); }
 @keyframes dc-arrive {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-@keyframes dc-shrink {
-  to { max-width: 0; opacity: 0; }
 }

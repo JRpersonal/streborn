@@ -26,7 +26,7 @@ func TestDonateCardNeverStoredIsEmpty(t *testing.T) {
 func TestDonateCardRoundTripsEveryLook(t *testing.T) {
 	withUIPrefsAt(t)
 	a := &App{}
-	for _, look := range []string{"line", "cup", "card", "line"} {
+	for _, look := range []string{"cup", "card", "cup"} {
 		if err := a.SetDonateCard(look); err != nil {
 			t.Fatalf("SetDonateCard(%q): %v", look, err)
 		}
@@ -39,7 +39,7 @@ func TestDonateCardRoundTripsEveryLook(t *testing.T) {
 func TestDonateCardRefusesUnknownLooks(t *testing.T) {
 	path := withUIPrefsAt(t)
 	a := &App{}
-	for _, bad := range []string{"", "Card", "hidden", "1"} {
+	for _, bad := range []string{"", "Card", "hidden", "1", "line"} {
 		if err := a.SetDonateCard(bad); err == nil {
 			t.Errorf("SetDonateCard(%q) = nil, want an error", bad)
 		}
@@ -82,10 +82,25 @@ func TestDonateCardKeepsOtherPrefsAndIgnoresJunk(t *testing.T) {
 	if got := a.GetDonateCard(); got != "" {
 		t.Fatalf("a broken file = %q, want \"\"", got)
 	}
-	if err := a.SetDonateCard("line"); err != nil {
+	if err := a.SetDonateCard("cup"); err != nil {
 		t.Fatalf("SetDonateCard over a broken file: %v", err)
 	}
-	if got := a.GetDonateCard(); got != "line" {
+	if got := a.GetDonateCard(); got != "cup" {
 		t.Fatalf("after rewriting a broken file, GetDonateCard = %q", got)
+	}
+}
+
+// An earlier build (v1.20.x) had a third look, the quiet line, between the
+// card and the cup. A card folded that far stays folded: "line" reads as "cup".
+func TestDonateCardReadsTheOldLineAsTheCup(t *testing.T) {
+	path := withUIPrefsAt(t)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"donateCard": "line"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := (&App{}).GetDonateCard(); got != "cup" {
+		t.Fatalf("a stored \"line\" = %q, want \"cup\"", got)
 	}
 }

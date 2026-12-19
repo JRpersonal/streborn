@@ -249,8 +249,8 @@ export function SeekTrack(host, port, positionSec) {
   return callOptionalBinding('SeekTrack', [host, port, positionSec]);
 }
 
-// GetDonateCard / SetDonateCard read and store the donate card's look ('card',
-// 'line' or 'cup', donatecup.js) in the app's own settings, so it survives an
+// GetDonateCard / SetDonateCard read and store the donate card's look ('card'
+// or 'cup', donatecup.js) in the app's own settings, so it survives an
 // update or a WebView storage reset. Optional bindings, per the note above.
 export function GetDonateCard() {
   return callOptionalBinding('GetDonateCard', []);
