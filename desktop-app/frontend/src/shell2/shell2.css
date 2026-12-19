@@ -1908,6 +1908,10 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
    paused or buffering speaker keeps its word), and the time's bar gets
    shorter. */
 html.ui2 .ui2-player-now { container: ui2np / inline-size; }
+/* Above that the bitrate is measured (shell2/bitratefit.js): whole, or
+   not there. Where it would be cut ("156 kbit/…") it steps aside (#2513). */
+html.ui2 .ui2-player .status-main > small.now-bitrate { white-space: nowrap; }
+html.ui2 .ui2-player .status-main > small.now-bitrate.is-cut { display: none; }
 @container ui2np (width < 380px) {
   html.ui2 .ui2-player .status-main > small.now-bitrate { display: none; }
   html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > .now + small:not(.now-key, .now-bitrate) { display: none; }
