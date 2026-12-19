@@ -213,13 +213,17 @@ func startHTTP(ctx context.Context, wg *sync.WaitGroup, errs chan<- error, name,
 }
 
 // startHTTPS starts an HTTPS server analogous to startHTTP, with the
-// supplied TLS configuration.
-func startHTTPS(ctx context.Context, wg *sync.WaitGroup, errs chan<- error, name, addr string, handler http.Handler, tlsConfig *tls.Config, logger *slog.Logger) {
+// supplied TLS configuration. opts adjust the server for this one listener
+// (the marge-tls listener's console connection hook, consoletls.go).
+func startHTTPS(ctx context.Context, wg *sync.WaitGroup, errs chan<- error, name, addr string, handler http.Handler, tlsConfig *tls.Config, logger *slog.Logger, opts ...func(*http.Server)) {
 	logger.Warn("listener phase: spawn TLS", "comp", name, "addr", addr)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		srv := stubHTTPServer(addr, handler, tlsConfig, logger, name)
+		for _, opt := range opts {
+			opt(srv)
+		}
 		logger.Warn("listener phase: calling ListenTCP TLS", "comp", name, "addr", addr)
 		ln, err := netutil.ListenTCP(ctx, addr)
 		if err != nil {

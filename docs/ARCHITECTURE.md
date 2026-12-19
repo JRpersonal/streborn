@@ -980,6 +980,14 @@ its own listeners on that address as before; when dnsmasq was started with
 `--localise-queries` the `127.0.0.1` lines stay first for the module. The
 open question is whether the console accepts the certificate STR presents:
 it is signed by the module's own root CA, which the console has never seen.
+Each console connection on the marge-tls listener is also recorded at its
+close (an `http.Server.ConnState` hook on that listener only): whether the
+handshake completed, the negotiated version, cipher and ALPN, the request
+count and the lifetime, plus the SNI and ALPN of recent ClientHellos. A
+completed handshake without a request (`closed-after-handshake-no-request`)
+means the console took the certificate and then asked nothing; a lifetime of
+about 10 s there is STR's `ReadHeaderTimeout` ending a connection the console
+held open.
 
 The firmware's Alexa client (`/opt/Bose/IoT`) is redirected to loopback:
 `voice.api.bose.io` (Bose's gateway still answers its registration with a
