@@ -196,10 +196,20 @@ describe('UI 2.0 sidebar speaker list', () => {
 
   it('shows the update line in the sidebar only while an update waits', () => {
     const watch = srcOf('watchAppUpdateBanner');
-    expect(watch).toContain("const pending = quiet && !!state.appUpdateVersion && !banner.classList.contains('hidden');");
+    expect(watch).toContain("const pending = quiet && !!state.appUpdateVersion && !banner.classList.contains('hidden')\n      && !updateNoticesSnoozed();");
     expect(watch).toContain('versionSlot.hidden = !pending;');
     expect(watch).toContain("banner.querySelector('#appUpdateCheckLink')");
     expect(markup).toContain('<div class="ui2-side-update" id="ui2Version" hidden>');
+  });
+
+  // Search speakers again used to pass the clearing update check, so a closed
+  // update notice came straight back with the next search and looked as if
+  // it could not be closed at all (Jens, 2026-12-19).
+  it('lets Search speakers again re-ask without bringing a closed update notice back', () => {
+    expect(mount).toMatch(/wireSideTools\(frame, \{\s*checkAppUpdate: \(\) => \{\s*if \(typeof deps\.recheckAppUpdate === 'function'\) deps\.recheckAppUpdate\(\);/);
+    const recheck = main.slice(main.indexOf('recheckAppUpdate:'), main.indexOf('recheckAppUpdate:') + 80);
+    expect(recheck).toContain('recheckAppUpdate: () => checkAppUpdate(),');
+    expect(recheck).not.toContain('clearNoticeDismissal');
   });
 
   it('moves the group panel into Levels and keeps the version line in the frame', () => {

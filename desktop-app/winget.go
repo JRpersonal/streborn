@@ -1,7 +1,8 @@
 package main
 
 // A copy of ST Reborn that winget installed (package JRpersonal.STReborn,
-// InstallerType portable) belongs to winget, not to the in-app updater.
+// InstallerType portable) lives in winget's package folder, and winget keeps a
+// record of it.
 //
 // What winget does for a portable package (checked against winget-cli's
 // PortableFlow.cpp, PortableInstaller.cpp and Runtime.cpp on 2026-10-06):
@@ -12,22 +13,39 @@ package main
 //     portablePackageMachineRoot settings, the folder name stays the same;
 //   - it links the command alias (streborn.exe) from ...\WinGet\Links, or puts
 //     the package folder on PATH where it cannot create a symlink;
-//   - it records the installed version in its own uninstall (ARP) entry;
+//   - it records the installed version in its own uninstall (ARP) entry, named
+//     like the package folder, together with the file's path (TargetFullPath)
+//     and its SHA256, which winget checks before it removes or replaces the file;
 //   - it creates no Start menu entry.
 //
-// So the self-update's exe swap would leave winget's record on the old version:
-// `winget list` shows it, and `winget upgrade` installs the same release again.
-// Such a copy updates through `winget upgrade` instead. The Start menu entry
-// winget never makes comes from startmenu.go, as for every other Windows copy.
+// The update tries winget first, because then winget's record stays its own
+// business: UpdateViaWinget asks winget whether it already offers the version
+// and, if so, lets a hidden helper run `winget upgrade` once the app has quit.
+// winget-pkgs lags behind the releases by days (and has missed some entirely),
+// so whenever winget does not offer the version, cannot be found or asked, or
+// the upgrade it ran last time failed, the app updates itself from the signed
+// release download like every other Windows copy (DownloadUpdate, ApplyUpdate).
+// The swap then happens in place in the package folder, and syncWingetRecord
+// writes the new version and the new file's SHA256 into winget's record, so
+// `winget list` shows the real version, `winget upgrade` only ever offers a
+// newer one (never the older build winget-pkgs still carries), and winget
+// later replaces or removes the file without calling it modified.
+// The Start menu entry winget never makes comes from startmenu.go, as for every
+// other Windows copy.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // wingetPackageID is the identifier in microsoft/winget-pkgs. winget names the
@@ -110,11 +128,6 @@ func wingetManagedExe() (string, bool) {
 	return wingetExePath, wingetManaged
 }
 
-// errWingetManaged is what the download and install steps answer in a
-// winget-managed install, so no caller fetches a file that would only be thrown
-// away, and nothing swaps the exe behind winget's back.
-var errWingetManaged = fmt.Errorf("this copy of ST Reborn is managed by winget; update it with: %s", wingetManualCommand())
-
 // findWinget locates winget.exe: on PATH first, then the per-user app
 // execution alias every Windows with App Installer has. Empty when neither is
 // there. The alias is a zero-byte reparse point, so exists has to accept it
@@ -135,49 +148,64 @@ func findWinget(lookPath func(string) (string, error), localAppData string, exis
 // WingetUpdateResult is UpdateViaWinget's answer to the frontend.
 //
 // Started means the helper is armed and the app is about to quit: winget
-// replaces the exe once this process is gone and starts the new version. When
-// it is false, Command is what the user can run themselves, and NotYet says
-// that winget did not offer the requested version (the winget-pkgs pull request
-// for a release is usually merged a few days after it).
+// replaces the exe once this process is gone and starts the new version.
+// Fallback means winget is not the way this time, and the frontend goes on
+// with the normal download and install (DownloadUpdate, ApplyUpdate) at once.
+// Command and Reason are for the log; the user is never asked to run anything.
 type WingetUpdateResult struct {
-	Started bool   `json:"started"`
-	NotYet  bool   `json:"notYet"`
-	Command string `json:"command"`
-	Reason  string `json:"reason"`
+	Started  bool   `json:"started"`
+	Fallback bool   `json:"fallback"`
+	Command  string `json:"command"`
+	Reason   string `json:"reason"`
 }
 
 // Reasons a winget update did not start, in WingetUpdateResult.Reason and the log.
 const (
-	wingetReasonStarted     = "started"
-	wingetReasonNotManaged  = "not-winget"
-	wingetReasonNotFound    = "winget-not-found"
-	wingetReasonStartFailed = "start-failed"
-	wingetReasonNotOffered  = "not-offered"
-	wingetReasonUnsupported = "unsupported-os"
+	wingetReasonStarted      = "started"
+	wingetReasonNotManaged   = "not-winget"
+	wingetReasonNotFound     = "winget-not-found"
+	wingetReasonStartFailed  = "start-failed"
+	wingetReasonNotOffered   = "not-offered"
+	wingetReasonFailedBefore = "failed-last-run"
+	wingetReasonUnsupported  = "unsupported-os"
 )
 
-// wingetOutcome builds the result for reason. Every outcome carries the manual
-// command, so the frontend always has something concrete to show.
+// wingetOutcome builds the result for reason. Everything but a started helper
+// is a fallback to the download.
 func wingetOutcome(reason string) WingetUpdateResult {
+	started := reason == wingetReasonStarted
 	return WingetUpdateResult{
-		Started: reason == wingetReasonStarted,
-		NotYet:  reason == wingetReasonNotOffered,
-		Command: wingetManualCommand(),
-		Reason:  reason,
+		Started:  started,
+		Fallback: !started,
+		Command:  wingetManualCommand(),
+		Reason:   reason,
 	}
 }
 
-// UpdateViaWinget updates a winget-managed install through winget. It checks
-// that winget already offers version, starts a hidden helper that waits for
-// this process to end, runs the upgrade and starts the app again, and quits.
-// It never downloads anything itself.
+// wingetFailedLastRun is set once ConsumeWingetUpgradeFailure found the note of
+// a failed winget upgrade: for the rest of this run the update goes straight
+// to the download instead of handing winget the same job again.
+var wingetFailedLastRun atomic.Bool
+
+// UpdateViaWinget updates a winget-managed install through winget when winget
+// already offers version: it starts a hidden helper that waits for this
+// process to end, runs the upgrade and starts the app again, and quits. In
+// every other case it answers Fallback and the frontend updates from the
+// download. winget is asked for exactly version, so an older build that
+// winget-pkgs still carries is never installed over a newer one.
 func (a *App) UpdateViaWinget(version string) (WingetUpdateResult, error) {
 	exe, ok := wingetManagedExe()
-	if !ok {
-		return wingetOutcome(wingetReasonNotManaged), errors.New("this copy of ST Reborn was not installed by winget")
+	var res WingetUpdateResult
+	switch {
+	case !ok:
+		res = wingetOutcome(wingetReasonNotManaged)
+	case wingetFailedLastRun.Load():
+		res = wingetOutcome(wingetReasonFailedBefore)
+	default:
+		res = a.runWingetUpgrade(exe, version)
 	}
-	res := a.runWingetUpgrade(exe, version)
-	a.logger.Info("app update via winget", "version", version, "result", res.Reason, "exe", exe)
+	a.logger.Info("app update via winget", "version", version, "result", res.Reason,
+		"fallbackToDownload", res.Fallback, "exe", exe)
 	return res, nil
 }
 
@@ -215,8 +243,9 @@ func readWingetFailMarker(path string) (string, bool) {
 }
 
 // ConsumeWingetUpgradeFailure tells the frontend, once, that the winget upgrade
-// started by the previous run failed, with winget's exit code and the command
-// to run by hand.
+// started by the previous run failed, with winget's exit code. The frontend
+// then continues the update from the download, and UpdateViaWinget no longer
+// tries winget in this run.
 func (a *App) ConsumeWingetUpgradeFailure() WingetUpgradeFailure {
 	p, err := wingetFailMarkerPath()
 	if err != nil {
@@ -226,7 +255,9 @@ func (a *App) ConsumeWingetUpgradeFailure() WingetUpgradeFailure {
 	if !ok {
 		return WingetUpgradeFailure{}
 	}
-	a.logger.Warn("app update via winget failed in the previous run", "exitCode", code, "command", wingetManualCommand())
+	wingetFailedLastRun.Store(true)
+	a.logger.Warn("app update via winget failed in the previous run, the update continues from the download",
+		"exitCode", code, "command", wingetManualCommand())
 	return WingetUpgradeFailure{Failed: true, ExitCode: code, Command: wingetManualCommand()}
 }
 
@@ -251,4 +282,86 @@ func wingetUpgradeScript(pid int, winget, exe, failMarker string) string {
 func wingetManagedFlag() bool {
 	_, ok := wingetManagedExe()
 	return ok
+}
+
+// wingetRecordKey is the name of winget's uninstall (ARP) entry for the
+// package folder exe sits in: winget names both after <PackageId>_<SourceId>.
+func wingetRecordKey(exe string) string {
+	p := strings.ReplaceAll(strings.TrimSpace(exe), `\`, "/")
+	i := strings.LastIndex(p, "/")
+	if i <= 0 {
+		return ""
+	}
+	return path.Base(p[:i])
+}
+
+// wingetRecord is the part of a registry key syncWingetRecord needs; the
+// Windows registry key satisfies it, the tests use a map.
+type wingetRecord interface {
+	GetString(name string) (string, error)
+	SetString(name, value string) error
+}
+
+// updateWingetRecord writes version and sha into winget's record of the file
+// at exe, after the swap put the new build there. The record must be winget's
+// own portable entry for exactly that file; anything else is left alone.
+// version is the bare number winget uses ("1.20.1"), sha the lower-case hex
+// SHA256 of the file now at exe.
+func updateWingetRecord(rec wingetRecord, exe, version, sha string) error {
+	kind, err := rec.GetString("WinGetInstallerType")
+	if err != nil {
+		return fmt.Errorf("not a winget record: %w", err)
+	}
+	if !strings.EqualFold(kind, "portable") {
+		return fmt.Errorf("winget record is for a %q package, not a portable one", kind)
+	}
+	target, err := rec.GetString("TargetFullPath")
+	if err != nil {
+		return fmt.Errorf("winget record names no file: %w", err)
+	}
+	if !samePath(target, exe) {
+		return fmt.Errorf("winget record is for %s, not %s", target, exe)
+	}
+	if version == "" || sha == "" {
+		return errors.New("no version or checksum to record")
+	}
+	// The checksum first: a record whose version moved on but whose checksum
+	// did not would make winget call the file modified.
+	if err := rec.SetString("SHA256", sha); err != nil {
+		return err
+	}
+	return rec.SetString("DisplayVersion", version)
+}
+
+// samePath compares two Windows paths the way the file system does:
+// case-insensitive, either separator, no trailing separator.
+func samePath(a, b string) bool {
+	norm := func(p string) string {
+		return strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(p), "/", `\`), `\`)
+	}
+	return norm(a) != "" && strings.EqualFold(norm(a), norm(b))
+}
+
+// wingetVersion is the bare version winget records ("1.20.1") for an update
+// version as the release check spells it ("v1.20.1"). Empty when it is not one.
+func wingetVersion(v string) string {
+	maj, min, patch, ok := parseAppVersion(strings.TrimSpace(v))
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%d.%d.%d", maj, min, patch)
+}
+
+// fileSHA256 is the lower-case hex SHA256 of the file at p, as winget records it.
+func fileSHA256(p string) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }

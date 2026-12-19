@@ -374,12 +374,8 @@ func (a *App) DownloadUpdate(version string) (string, error) {
 	// of it replayed on each of the four attempts below. None of it was
 	// written down, so a reporter who watched it sit still and took a
 	// diagnostic sent a log with nothing about the update in it (#935).
-	// A winget install updates through winget (UpdateViaWinget); a downloaded
-	// exe would only be thrown away.
-	if _, managed := wingetManagedExe(); managed {
-		a.logger.Info("app update: winget-managed install, not downloading", "version", version)
-		return "", errWingetManaged
-	}
+	// A winget install gets here too: UpdateViaWinget answers Fallback when
+	// winget does not offer this version yet (see winget.go).
 	started := time.Now()
 	a.logger.Info("app update: download starting, looking up the release", "version", version)
 	asset, err := a.ResolveUpdateAsset(version)
@@ -529,12 +525,6 @@ func (a *App) ApplyUpdate(downloadedPath string) error {
 	if _, err := os.Stat(downloadedPath); err != nil {
 		return fmt.Errorf("downloaded file missing: %w", err)
 	}
-	// Never swap the exe behind winget's back: its version record would stay
-	// on the old release (see winget.go).
-	if _, managed := wingetManagedExe(); managed {
-		a.logger.Info("app update: winget-managed install, refusing the in-place swap", "file", downloadedPath)
-		return errWingetManaged
-	}
 	if pkg := linuxPackage(); pkg != linuxPkgNone {
 		return a.applyLinuxPackage(downloadedPath, pkg)
 	}
@@ -582,6 +572,12 @@ func (a *App) applyWindows(newExe string) error {
 	}
 	exe, _ = filepath.EvalSymlinks(exe)
 	plan := planWindowsInstall(exe, updateVersionOf(newExe), fileExists, exeResourceVersion)
+	// In winget's package folder the file keeps its name whatever it is called:
+	// winget's record and its command alias point at exactly that file.
+	wingetExe, viaWinget := wingetManagedExe()
+	if viaWinget {
+		plan = windowsInstallPlan{Target: exe, Why: "winget package folder, swapping in place so winget's record keeps pointing at the file"}
+	}
 	a.logger.Info("update: install plan", "running", exe, "target", plan.Target,
 		"renamed", plan.Renamed, "replaceExisting", plan.ReplaceExisting, "handOff", plan.HandOff, "why", plan.Why)
 	if plan.HandOff != "" {
@@ -614,6 +610,9 @@ func (a *App) applyWindows(newExe string) error {
 		// Roll the rename back so the app still launches next time.
 		_ = os.Rename(old, exe)
 		return fmt.Errorf("could not write the new app: %w", err)
+	}
+	if viaWinget {
+		a.syncWingetRecord(wingetExe, updateVersionOf(exe))
 	}
 	a.relaunchAndQuit(exe)
 	return nil

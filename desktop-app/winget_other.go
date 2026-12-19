@@ -9,3 +9,6 @@ package main
 func (a *App) runWingetUpgrade(string, string) WingetUpdateResult {
 	return wingetOutcome(wingetReasonUnsupported)
 }
+
+// syncWingetRecord has no record to update outside Windows.
+func (a *App) syncWingetRecord(string, string) {}

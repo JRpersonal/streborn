@@ -54,7 +54,8 @@ let spinning = false;
 let stopTimer = 0;
 
 // wireSideTools wires Search speakers again once. e:
-//   checkAppUpdate()  main.js, clears a "not now" and asks again (#597)
+//   checkAppUpdate()  main.js, asks again whether a newer app exists; a notice
+//                     the user closed stays closed
 //   lists()           the repainted lists (#ui2SpkLists), busy while searching
 export function wireSideTools(frame, e = {}) {
   env = e;

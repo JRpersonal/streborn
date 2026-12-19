@@ -1,30 +1,30 @@
 // App update for a copy winget installed (JRpersonal.STReborn).
 //
-// Such a copy must not replace its own exe: winget's version record would stay
-// on the old release. The backend (UpdateViaWinget) checks that winget offers
-// the version, starts `winget upgrade` in a hidden helper and quits; the helper
-// starts the app again once winget is done. Nothing is downloaded by the app.
+// winget goes first: the backend (UpdateViaWinget) asks winget whether it
+// already offers the version, starts `winget upgrade` in a hidden helper and
+// quits; the helper starts the app again once winget is done. winget-pkgs is
+// days behind a release (and has missed some), so in every other case the
+// answer is a fallback and the update continues from the normal download,
+// exactly like a copy that was downloaded by hand (see winget.go). Nobody is
+// told to wait for winget or to type a command into a terminal.
 //
-// These helpers only decide what the banner says, so they run without a DOM.
+// These helpers only decide what happens next, so they run without a DOM.
 
-// wingetOutcomeView turns UpdateViaWinget's answer into what the banner shows:
-//   { kind: 'started', text }            app is about to close
-//   { kind: 'notYet',  text, command }   winget does not offer the version yet
-//   { kind: 'manual',  text, command }   winget could not be started
-export function wingetOutcomeView(result, version, t) {
+// wingetOutcomeView turns UpdateViaWinget's answer into the next step:
+//   { kind: 'started', text }   winget runs, the app is about to close
+//   { kind: 'download' }        update from the download instead, right away
+// Anything that is not a clear "started" is a download: a garbled answer must
+// not leave the user with no update at all.
+export function wingetOutcomeView(result, t) {
   const r = (result && typeof result === 'object') ? result : {};
-  const command = typeof r.command === 'string' && r.command
-    ? r.command
-    : 'winget upgrade --id JRpersonal.STReborn --exact --silent --accept-source-agreements --accept-package-agreements';
-  if (r.started) return { kind: 'started', text: t('banner.wingetStarted') };
-  if (r.notYet) return { kind: 'notYet', text: t('banner.wingetNotYet', { version: String(version || '') }), command };
-  return { kind: 'manual', text: t('banner.wingetManual'), command };
+  if (r.started === true && r.fallback !== true) return { kind: 'started', text: t('banner.wingetStarted') };
+  return { kind: 'download' };
 }
 
 // wingetFailureView is the note after a winget upgrade the previous run started
-// came back with an error. null when there is nothing to say.
+// came back with an error: the update continues from the download, and this
+// line says why it is running again. null when there is nothing to say.
 export function wingetFailureView(failure, t) {
   if (!failure || typeof failure !== 'object' || !failure.failed) return null;
-  const command = typeof failure.command === 'string' && failure.command ? failure.command : '';
-  return { kind: 'failed', text: t('banner.wingetFailed', { code: String(failure.exitCode || '?') }), command };
+  return { kind: 'failed', text: t('banner.wingetFallback', { code: String(failure.exitCode || '?') }) };
 }

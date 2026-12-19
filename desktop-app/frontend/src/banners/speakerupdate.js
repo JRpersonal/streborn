@@ -9,7 +9,7 @@ import { t } from '../i18n/index.js';
 import { state } from '../state.js';
 import { updateAllBoxes } from '../update/all.js';
 import { doBoxUpdate } from '../update/single.js';
-import { $, escapeHtml, getBoxLabel, showError, showToast } from '../utils.js';
+import { $, escapeHtml, getBoxLabel, showError, showToast, updateNoticesSnoozed } from '../utils.js';
 import { deps } from './deps.js';
 
 // The speaker-update prompt. Users update the APP (the website tells them to)
@@ -50,6 +50,8 @@ export function maybeShowSpeakerUpdateCard() {
   // App first: while the app itself is out of date this card stays away, so
   // the user is never shown two update prompts and left to guess the order.
   if (deps.speakerUpdateCardMuted()) { el.classList.add('hidden'); return; }
+  // "Remind me in 7 days" on the app update notice puts this card off too.
+  if (updateNoticesSnoozed()) { el.classList.add('hidden'); return; }
   const outdated = strBoxes(state.boxes).filter(b => !b.offline && deps.boxNeedsUpdate(b));
 
   // Nothing behind any more: TAKE THE CARD AWAY. This runs before the

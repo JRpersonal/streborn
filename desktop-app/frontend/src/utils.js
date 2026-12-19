@@ -826,6 +826,38 @@ export function clearNoticeDismissal(kind) {
   storeDel(dismissKey(kind));
 }
 
+// "Remind me in 7 days" on the app update notice puts EVERY update notice off
+// for a week: the app's, whatever version, and the speaker update card. Unlike
+// the close cross, which answers for one version only, this is about the
+// user's week, so a newer release in between stays quiet too. Kept as the
+// moment it runs out, in the same store as the dismissals, so it survives a
+// restart; once that moment has passed the notice shows again at the next
+// check if an update is still waiting. A manual check (the quiet link, Help
+// and info, the sidebar line) ends it early: whoever asks wants the answer.
+export const UPDATE_SNOOZE_DAYS = 7;
+const UPDATE_SNOOZE_KEY = 'str.updateNoticesSnoozedUntil';
+const DAY_MS = 24 * 3600 * 1000;
+
+export function snoozeUpdateNotices(now = Date.now()) {
+  storeSet(UPDATE_SNOOZE_KEY, String(now + UPDATE_SNOOZE_DAYS * DAY_MS));
+}
+
+// updateNoticesSnoozed reports whether the update notices are put off at
+// `now`. A stored end further away than one full snooze can only come from a
+// clock that was set back; it is dropped rather than silencing the notices for
+// longer than the user asked.
+export function updateNoticesSnoozed(now = Date.now()) {
+  const until = Number(storeGet(UPDATE_SNOOZE_KEY));
+  if (!until || !Number.isFinite(until)) return false;
+  if (now < until && until - now <= UPDATE_SNOOZE_DAYS * DAY_MS) return true;
+  storeDel(UPDATE_SNOOZE_KEY);
+  return false;
+}
+
+export function clearUpdateSnooze() {
+  storeDel(UPDATE_SNOOZE_KEY);
+}
+
 // proxiedRadioPlaying reports whether what the speaker is playing right now is
 // radio coming THROUGH STR's stream proxy, which is the only case where the
 // agent has a live ICY title to hand out.

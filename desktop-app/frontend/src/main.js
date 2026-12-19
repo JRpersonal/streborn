@@ -186,6 +186,7 @@ import {
   compareVerBuild,
   getBoxLabel,
   clearNoticeDismissal,
+  clearUpdateSnooze,
 } from './utils.js';
 import { isPlaying, strBoxes } from './boxes.js';
 import { playButtonAction } from './playbutton.js';
@@ -1351,10 +1352,11 @@ async function renderFooter() {
     if (firewallSuspect('install')) checkFirewallBanner(true);
   });
   // A winget upgrade started by the previous run that failed: remembered before
-  // the update check (8 s) so its banner carries the note and the command.
+  // the update check (8 s), which then carries on with the update from the
+  // download and says why in the notice (appupdate.js).
   ConsumeWingetUpgradeFailure().then((f) => {
     const v = wingetFailureView(f, t);
-    if (v) { state.wingetFailure = v; showToast(v.text + ' ' + v.command, 20000); }
+    if (v) state.wingetFailure = v;
   }).catch(() => {});
   // Long-running apps re-check every 12 hours (#71): STR often stays open for
   // days on a media PC, and the startup-only check meant such installs never
@@ -1577,9 +1579,12 @@ function safeMountShell2() {
       },
       reportProblem: reportProblemWithCheck,
       checkAppUpdate: (manual) => {
-        try { clearNoticeDismissal('appUpdate'); } catch {}
+        try { clearNoticeDismissal('appUpdate'); clearUpdateSnooze(); } catch {}
         return checkAppUpdate(manual);
       },
+      // Asks again without overruling a notice the user closed: Search
+      // speakers again (sidetools.js) is not an answer to the update notice.
+      recheckAppUpdate: () => checkAppUpdate(),
       withAppReferrer,
     });
     if (!ok) return;

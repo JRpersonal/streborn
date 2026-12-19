@@ -1818,7 +1818,7 @@ export namespace main {
 	}
 	export class WingetUpdateResult {
 	    started: boolean;
-	    notYet: boolean;
+	    fallback: boolean;
 	    command: string;
 	    reason: string;
 	
@@ -1829,7 +1829,7 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.started = source["started"];
-	        this.notYet = source["notYet"];
+	        this.fallback = source["fallback"];
 	        this.command = source["command"];
 	        this.reason = source["reason"];
 	    }

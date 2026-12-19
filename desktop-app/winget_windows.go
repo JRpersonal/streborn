@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/windows/registry"
 )
 
 // lstatExists accepts winget's app execution alias, a reparse point that
@@ -20,7 +22,7 @@ func lstatExists(p string) bool {
 
 // runWingetUpgrade asks winget whether it offers version yet, then arms the
 // hidden upgrade helper and quits. Any step that fails leaves the app running
-// and returns the manual command instead.
+// and answers Fallback, so the update continues from the download.
 func (a *App) runWingetUpgrade(exe, version string) WingetUpdateResult {
 	winget := findWinget(exec.LookPath, os.Getenv("LOCALAPPDATA"), lstatExists)
 	if winget == "" {
@@ -68,4 +70,58 @@ func (a *App) runWingetUpgrade(exe, version string) WingetUpdateResult {
 		"winget", winget, "command", wingetManualCommand(), "exe", exe)
 	a.quitAfterRelaunchArmed(pid)
 	return wingetOutcome(wingetReasonStarted)
+}
+
+// wingetUninstallKey is where winget keeps its record of a portable package,
+// under HKCU for user scope and HKLM for machine scope.
+const wingetUninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\`
+
+// registryRecord adapts a registry key to wingetRecord.
+type registryRecord struct{ k registry.Key }
+
+func (r registryRecord) GetString(name string) (string, error) {
+	v, _, err := r.k.GetStringValue(name)
+	return v, err
+}
+
+func (r registryRecord) SetString(name, value string) error {
+	return r.k.SetStringValue(name, value)
+}
+
+// syncWingetRecord tells winget's record about the build the swap just put at
+// exe: its version and its SHA256 (see winget.go for why both). version is the
+// update's version as updateVersionOf reads it from the new file. Best-effort:
+// the update itself already succeeded, so a record that cannot be written is
+// logged and nothing else.
+func (a *App) syncWingetRecord(exe, version string) {
+	v := wingetVersion(version)
+	sum, err := fileSHA256(exe)
+	if err != nil || v == "" {
+		a.logger.Warn("app update: winget record not updated, the new file's version or checksum is unknown",
+			"exe", exe, "version", version, "err", err)
+		return
+	}
+	name := wingetRecordKey(exe)
+	for _, root := range []struct {
+		key   registry.Key
+		label string
+	}{{registry.CURRENT_USER, "HKCU"}, {registry.LOCAL_MACHINE, "HKLM"}} {
+		k, err := registry.OpenKey(root.key, wingetUninstallKey+name, registry.QUERY_VALUE|registry.SET_VALUE)
+		if err != nil {
+			if !errors.Is(err, registry.ErrNotExist) {
+				a.logger.Info("app update: winget record cannot be opened for writing", "root", root.label, "key", name, "err", err)
+			}
+			continue
+		}
+		err = updateWingetRecord(registryRecord{k}, exe, v, sum)
+		_ = k.Close()
+		if err != nil {
+			a.logger.Info("app update: winget record left alone", "root", root.label, "key", name, "err", err)
+			continue
+		}
+		a.logger.Info("app update: winget record now names the new version", "root", root.label, "key", name,
+			"version", v, "sha256", sum)
+		return
+	}
+	a.logger.Warn("app update: no winget record found to update; winget may still list the old version", "key", name)
 }

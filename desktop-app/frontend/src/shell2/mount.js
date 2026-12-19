@@ -53,6 +53,7 @@ import './banners.css';
 import { mountHelp, syncHelpView } from './help/help.js';
 import { wireDonateButtons } from '../donate.js';
 import { wireSliderWheel } from '../sliderwheel.js';
+import { updateNoticesSnoozed } from '../utils.js';
 
 const VIEW_IDS = ['view-box', 'view-library', 'view-recent', 'view-settings', 'view-setup', 'view-multiroom', 'view-spotify', 'view-wishes'];
 
@@ -382,8 +383,14 @@ function wire(frame, skip) {
   // title, Jens 2026-12-06). Update all speakers is no longer in the sidebar
   // (discussion #1587): the Speakers area's head and its All speakers list
   // offer it, next to the update card and every row's Update badge.
+  // The search also asks again whether a newer app exists, but it is no answer
+  // to the update notice: one the user closed stays closed (and the sidebar's
+  // line brings it back). Passing the clearing check here brought the notice
+  // straight back on every search, so it looked as if it could not be closed.
   wireSideTools(frame, {
-    checkAppUpdate: () => { if (typeof deps.checkAppUpdate === 'function') deps.checkAppUpdate(); },
+    checkAppUpdate: () => {
+      if (typeof deps.recheckAppUpdate === 'function') deps.recheckAppUpdate();
+    },
     lists: () => byId('ui2SpkLists'),
   });
   wireSliders(frame);
@@ -1198,7 +1205,9 @@ function watchAppUpdateBanner(banner, versionSlot, bannersSlot, line) {
     const target = quiet ? versionSlot : bannersSlot;
     // The line: only for an update that is waiting while its notice is not
     // on screen.
-    const pending = quiet && !!state.appUpdateVersion && !banner.classList.contains('hidden');
+    // Put off for 7 days, the line keeps quiet as well.
+    const pending = quiet && !!state.appUpdateVersion && !banner.classList.contains('hidden')
+      && !updateNoticesSnoozed();
     if (line) line.textContent = pending ? `${t('banner.appUpdateAvail')} ${state.appUpdateVersion}` : '';
     versionSlot.hidden = !pending;
     if (banner.parentNode === target) return;

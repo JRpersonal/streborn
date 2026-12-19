@@ -92,18 +92,24 @@ with the new version; the winget maintainers merge it.
   only the files it installed; the shortcut then points at a missing exe and
   has to be deleted by hand
   (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\ST Reborn.lnk`).
-- **A winget install updates through winget.** The app recognises the
-  package folder and never swaps its own exe there, because winget's version
-  record would stay on the old release. The update button runs
+- **A winget install asks winget first, then updates itself from the
+  download.** The app recognises the package folder. When winget already
+  offers exactly the new version, the update button runs
   `winget upgrade --id JRpersonal.STReborn --exact --silent
   --accept-source-agreements --accept-package-agreements` in a hidden helper
-  after the app quits, then starts the app again. It first asks winget whether
-  it already offers the new version: the winget-pkgs pull request is usually
-  merged a few days after a release, and until then the banner says so and
-  shows the command instead of quitting for nothing. If winget is missing or
-  fails, the banner shows the same command to run by hand. A copy installed
-  with `--location` somewhere else is not recognised and updates itself as
-  before.
+  after the app quits, then starts the app again. The winget-pkgs pull request
+  is usually merged days after a release (and the pipeline has missed
+  releases), so when winget does not offer the version, is missing, does not
+  answer, or its upgrade failed in the previous run, the app updates from the
+  signed release download like any other Windows copy: same SHA256 check, the
+  exe swapped in place in the package folder. It then writes the new version
+  and the new file's SHA256 into winget's uninstall record
+  (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\JRpersonal.STReborn_<source>`,
+  values `DisplayVersion` and `SHA256`), so `winget list` shows the real
+  version, `winget upgrade` never offers an older build over it, and winget
+  later replaces or removes the file without calling it modified. A copy
+  installed with `--location` somewhere else is not recognised and updates
+  itself as before.
 - **The Homebrew app also updates itself.** The cask carries `auto_updates
   true`, so `brew upgrade` leaves an app alone that already updated itself.
 - The tokens expire after a year. GitHub mails a reminder; renew them and
