@@ -60,7 +60,12 @@ releases later.
 - Help and info is one fixed place for help. Support is always on screen:
   the three donate buttons sit at the foot of the sidebar under "Support
   STR" on every view (Jens, 2026-11-02: the preview had hidden them in Help
-  and info, while the classic layout keeps its rail). Never a banner, never a
+  and info, while the classic layout keeps its rail). Since 2026-12-19 that
+  is the classic rail again: a card in a warm frame with the cup, the rail's
+  words and the three branded pills one under the other (side by side in a
+  short sidebar), outside the box that scrolls, so no window or text size
+  moves it below the fold (Jens: "the donate buttons got lost again; very
+  prominent, even if they disturb the design"). Never a banner, never a
   prompt in a success moment.
 - Every empty, loading, offline and error state explains what happened and
   what can be done next. Status is never shown by color alone.
@@ -435,10 +440,11 @@ releases later.
   page, enough for both rows of keys also where the tab row wraps to two
   lines at 1000 px (Linux fonts) and for three stacked notices. The main pane and the sidebar's speaker list scroll on their own
   above the player, which stays at the foot. Between the logo's row and the
-  sidebar's foot, the speakers and Support STR sit in one box
-  (`.ui2-side-body`) that scrolls only when both do not fit (Extra large
-  text in the shortest window): the speaker section keeps three rows'
-  height, Support STR moves below the fold, Aa and the language stay put.
+  sidebar's foot, the speakers sit in a box (`.ui2-side-body`) that
+  scrolls only when they do not fit (Extra large text in the shortest
+  window): the speaker section keeps three rows' height. Support STR, Aa
+  and the language stay put outside it (since 2026-12-19; before, Support
+  STR shared that box and moved below the fold).
   Screenshots `screenshots/ui2-short-window-top.png` and
   `ui2-short-window-scrolled.png`; `e2e/specs/desktop-ui2-short-window.spec.mjs`.
 

@@ -461,14 +461,15 @@ html.ui2 .ui2-sidebar {
   border-inline-end: 1px solid var(--u-hairline);
   font-family: var(--u-font);
 }
-/* The speakers and Support STR between the logo's row and the foot. In a
-   window too short for both (the window can be made as short as the six
-   keys, discussion #2513, and a large text size takes more of it), this box
-   scrolls instead of squeezing the speaker list to nothing or running over
-   the player: the speaker section keeps three rows' height and Support STR
-   moves below the fold. At the normal text size it never scrolls, the
-   speaker list is the sidebar's one scroll box. The logo's row and the foot
-   (Aa, the language) stay outside it, so the foot's menus are never clipped. */
+/* The speakers between the logo's row and Support STR. In a window too
+   short for everything (the window can be made as short as the six keys,
+   discussion #2513, and a large text size takes more of it), this box scrolls
+   instead of squeezing the speaker list to nothing or running over the
+   player: the speaker section keeps three rows' height. At the normal text
+   size it never scrolls, the speaker list is the sidebar's one scroll box.
+   The logo's row, Support STR and the foot (Aa, the language) stay outside
+   it: Support STR is never below the fold, and the foot's menus are never
+   clipped. */
 html.ui2 .ui2-side-body {
   display: flex;
   flex: 1 1 0;
@@ -491,46 +492,98 @@ html.ui2 .ui2-side-top .ui2-brand { flex: 1 1 auto; min-width: 0; }
    taking every pixel left, and a foot with the text size and the language in
    one row. The navigation is the tab row above the page (.ui2-tabs). The foot
    stays outside every scroll box, so its menus are never clipped. */
-/* Support STR: always on screen, above the text size and the language. The
-   three branded buttons share their colours with Help and info (help.css);
-   here they are narrower so all three fit side by side. */
+/* Support STR: always on screen, above the text size and the language, on
+   every view, in every window and at every text size. It is NOT in the scroll
+   box around the speakers (#ui2SideBody): there a short window or a large
+   text size moved it below the fold, and at the normal size its three small
+   buttons in a muted strip went unseen. Jens, 2026-12-19: "the donate
+   buttons got lost again; make them very prominent, even if they disturb the
+   design; UI 1.0 had it perfect". So it is the classic donate rail again
+   (style.css .donate-side): a card of its own in a warm frame that stands out
+   from the sidebar on purpose, the cup, the rail's words, and the three
+   branded buttons as full-width pills one under the other with their brand
+   glow. --u-warn is the frame because every theme defines it as a strong
+   warm colour (gold in dark, amber in light, yellow in high contrast).
+   No motion, no popup: the buttons are always there, nobody is asked. */
+html.ui2 .ui2-sidebar { container: ui2side / size; }
 html.ui2 .ui2-support {
   flex: 0 0 auto;
-  padding: 10px var(--u-space-3) 6px;
-  border-top: 1px solid var(--u-hairline);
+  margin: 6px var(--u-space-2) var(--u-space-1);
+  padding: 10px var(--u-space-3) var(--u-space-3);
+  border: 2px solid var(--u-warn);
+  border-radius: var(--u-radius-card);
+  background: color-mix(in srgb, var(--u-warn) 14%, var(--u-surface));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--u-warn) 30%, transparent);
+  text-align: center;
 }
+/* In the light theme the amber frame stays, the ground is the PayPal gold
+   thinned on white: the amber mixed into grey read as a muddy brown. */
+html.ui2.a11y-light .ui2-support { background: color-mix(in srgb, #ffc439 22%, #ffffff); }
 /* The same words as the classic donate rail (footer.donateSlogan, with the
    cup): Jens, 2026-11-02, "the same text as before, that matters". In the
-   text colour, not the muted one: quiet words above quiet buttons were
-   overlooked (Jens, 2026-11-27, "viel zu unauffällig"). */
+   text colour and bold: quiet words above quiet buttons were overlooked
+   (Jens, 2026-11-27, "viel zu unauffällig"). */
 html.ui2 .ui2-support-head {
-  margin: 0 0 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 var(--u-space-2);
   color: var(--u-text);
-  font-size: var(--u-fs-sm);
-  font-weight: var(--u-fw-semibold);
-  line-height: 1.35;
+  font-size: var(--u-fs-md);
+  font-weight: var(--u-fw-bold);
+  line-height: 1.3;
 }
-html.ui2 .ui2-support-cup { font-size: var(--u-fs-md); }
+/* The rail's big cup. */
+html.ui2 .ui2-support-cup { font-size: var(--u-fs-3xl); line-height: 1; }
 html.ui2 #ui2Sidebar .ui2-donate {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--u-space-2);
 }
 /* #ui2Support in the selector: help.css's shared rule (min-width 140px) has
    the same specificity otherwise and loads later. The three buttons keep the
-   providers' brand colours here too (help.css), as on Help and info and in
-   the classic donate rail: only their size is the sidebar's own. Their
+   providers' brand colours (help.css), as on Help and info and in the
+   classic donate rail, and take the rail's pill shape and brand glow. Their
    names, their order and what they open are the same. */
 html.ui2 #ui2Sidebar #ui2Support .donate-btn {
-  gap: var(--u-space-1);
+  gap: var(--u-space-2);
+  width: 100%;
   min-width: 0;
-  padding: 0 var(--u-space-1);
-  font-size: var(--u-fs-xs);
+  min-height: 38px;
+  padding: 0 var(--u-space-2);
+  border-width: 2px;
+  border-radius: 999px;
+  font-size: var(--u-fs-md-plus);
   font-weight: var(--u-fw-bold);
   white-space: nowrap;
+  transition: transform 0.12s ease, filter 0.12s ease;
 }
-html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover { filter: brightness(1.06); }
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark { font-size: var(--u-fs-sm); }
+html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon svg { width: 18px; height: 18px; }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark { font-size: var(--u-fs-xl); }
+html.ui2 #ui2Sidebar #ui2Support .donate-gh { box-shadow: 0 2px 8px rgb(191 57 137 / 45%); }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal { box-shadow: 0 2px 8px rgb(255 196 57 / 50%); }
+html.ui2 #ui2Sidebar #ui2Support .donate-kofi { box-shadow: 0 2px 8px rgb(255 94 91 / 50%); }
+@media (prefers-reduced-motion: reduce) {
+  html.ui2 #ui2Sidebar #ui2Support .donate-btn { transition: none; }
+  html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover { transform: none; }
+}
+/* A short sidebar (the smallest window, or a large text size, which leaves
+   fewer CSS pixels of height): the three buttons side by side and the cup
+   beside the words, so the card stays whole on screen and the speakers keep
+   their rows. Still the frame, the words and the brand pills. A container
+   query on the sidebar's own height, because the text-size zoom on the body
+   is invisible to a media query. */
+@container ui2side (height < 560px) {
+  html.ui2 .ui2-support { padding: var(--u-space-2) var(--u-space-2) 10px; }
+  html.ui2 .ui2-support-head { flex-direction: row; justify-content: center; gap: 6px; margin-bottom: 6px; font-size: var(--u-fs-sm); text-align: start; }
+  html.ui2 .ui2-support-cup { font-size: var(--u-fs-2xl-plus); }
+  html.ui2 #ui2Sidebar .ui2-donate { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  html.ui2 #ui2Sidebar #ui2Support .donate-btn { gap: 3px; min-height: 36px; padding: 0 2px; font-size: var(--u-fs-xs); }
+  html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon svg { width: 14px; height: 14px; }
+  html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark { font-size: var(--u-fs-sm); }
+}
 html.ui2 .ui2-side-bottom {
   display: flex;
   flex: 0 0 auto;

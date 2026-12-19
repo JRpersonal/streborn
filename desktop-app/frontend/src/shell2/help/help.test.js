@@ -279,6 +279,46 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
     expect(head).toContain(escapeHtml(t('footer.donateSlogan')));
     expect(head).toContain('&#9749;');
   });
+  // Jens, 2026-12-19: the buttons "got lost again" in UI 2.0. They sat inside
+  // the scroll box around the speakers (#ui2SideBody), so a short window or a
+  // large text size moved them below the fold, and their small strip went
+  // unseen. Support STR is a card of its own between that box and the foot.
+  it('keeps Support STR outside the scroll box around the speakers, before the foot', () => {
+    const m = shellMarkup();
+    const body = m.indexOf('id="ui2SideBody"');
+    const speakers = m.indexOf('id="ui2Speakers"');
+    const support = m.indexOf('id="ui2Support"');
+    const foot = m.indexOf('class="ui2-side-bottom"');
+    expect(body).toBeGreaterThan(0);
+    expect(speakers).toBeGreaterThan(body);
+    expect(support).toBeGreaterThan(speakers);
+    expect(foot).toBeGreaterThan(support);
+    // The scroll box closes before Support STR opens: count the divs opened
+    // and closed between the box's start and Support STR.
+    const between = m.slice(m.lastIndexOf('<div', body), support);
+    const opened = (between.match(/<div\b/g) || []).length;
+    const closed = (between.match(/<\/div>/g) || []).length;
+    expect(closed).toBe(opened);
+    // And it is still inside the sidebar, on every view.
+    const sidebarEnd = m.indexOf('<nav class="ui2-tabs"');
+    expect(support).toBeLessThan(sidebarEnd);
+  });
+  it('styles Support STR as the classic rail: a framed card, pills one under the other, no motion that asks', () => {
+    const css = readFileSync(new URL('../shell2.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    const rule = (sel) => {
+      const at = css.indexOf(`${sel} {`);
+      return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
+    };
+    const card = rule('html.ui2 .ui2-support');
+    expect(card).toMatch(/border: 2px solid var\(--u-warn\)/);
+    expect(card).toMatch(/flex: 0 0 auto/);
+    expect(card).not.toMatch(/display: none|visibility: hidden/);
+    expect(rule('html.ui2 #ui2Sidebar .ui2-donate')).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
+    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-btn')).toMatch(/border-radius: 999px/);
+    // No rule anywhere in the shell hides the card or its buttons.
+    expect(css).not.toMatch(/[#.]ui2-?[Ss]upport[^{]*\{[^}]*display: none/);
+    expect(css).not.toMatch(/@keyframes[^{]*(donate|support)/i);
+  });
   it('keeps the buttons out of every other shell file', () => {
     for (const f of sourceFiles().filter((x) => x.startsWith('shell2/') && !x.endsWith('.test.js') && !['shell2/help/help.js', 'shell2/markup.js'].includes(x))) {
       const src = fileSource(f);
