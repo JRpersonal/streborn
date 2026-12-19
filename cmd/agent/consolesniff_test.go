@@ -106,9 +106,25 @@ func newRig(t *testing.T) *recorderRig {
 	return &recorderRig{r: r, log: buf, now: now}
 }
 
+// feed hands a packet over the way it crosses the link: what the console
+// sends arrives at the module (dirIn), everything else is sent by it (dirOut).
 func (g *recorderRig) feed(pkt []byte, after time.Duration) {
+	dir := dirOut
+	if len(pkt) >= 16 && [4]byte(pkt[12:16]) == tConsole {
+		dir = dirIn
+	}
+	g.feedDir(pkt, dir, after)
+}
+
+func (g *recorderRig) feedDir(pkt []byte, dir linkDir, after time.Duration) {
 	g.now = g.now.Add(after)
-	g.r.observe(pkt, g.now)
+	g.r.observe(pkt, dir, g.now)
+}
+
+// kernelFrame hands a packet over the way the Linux packet socket reports it:
+// with the ethertype and the packet type of its sockaddr_ll.
+func (g *recorderRig) kernelFrame(proto uint16, pkttype uint8, pkt []byte, after time.Duration) {
+	g.feedDir(pkt, classifyFrame(proto, pkttype), after)
 }
 
 func TestParseDNSQueryAndAnswer(t *testing.T) {
@@ -363,17 +379,17 @@ type fakeSource struct {
 	errs int
 }
 
-func (f *fakeSource) Read(buf []byte) (int, error) {
+func (f *fakeSource) Read(buf []byte) (int, linkDir, error) {
 	if len(f.pkts) > 0 {
 		n := copy(buf, f.pkts[0])
 		f.pkts = f.pkts[1:]
-		return n, nil
+		return n, dirIn, nil
 	}
 	if f.errs > 0 {
 		f.errs--
-		return 0, errors.New("network is down")
+		return 0, dirSkip, errors.New("network is down")
 	}
-	return 0, errors.New("gone")
+	return 0, dirSkip, errors.New("gone")
 }
 
 func (f *fakeSource) Close() error { return nil }
@@ -389,6 +405,139 @@ func TestRecorderRunEndsOnRepeatedErrors(t *testing.T) {
 		t.Fatalf("snapshot: %+v", s)
 	}
 }
+
+func TestClassifyFrame(t *testing.T) {
+	cases := []struct {
+		proto   uint16
+		pkttype uint8
+		want    linkDir
+	}{
+		{ethPIPv4, pktHost, dirIn},
+		{ethPIPv4, pktBroadcast, dirIn},
+		{ethPIPv4, pktMulticast, dirIn},
+		{ethPIPv4, pktOutgoing, dirOut},
+		{ethPIPv4, pktOtherHost, dirSkip},
+		{ethPIPv4, pktLoopback, dirSkip},
+		{0x0806, pktHost, dirSkip},     // ARP
+		{0x86dd, pktOutgoing, dirSkip}, // IPv6
+		{0x0008, pktHost, dirSkip},     // IPv4 in the wrong byte order
+	}
+	for _, c := range cases {
+		if got := classifyFrame(c.proto, c.pkttype); got != c.want {
+			t.Errorf("classifyFrame(%#04x, %d) = %d, want %d", c.proto, c.pkttype, got, c.want)
+		}
+	}
+}
+
+// #2091 as the kernel delivers it: the questions and SYNs arrive (packet
+// type HOST), the answers, SYN-ACKs and RSTs leave (OUTGOING). Every lookup
+// and every connection gets its outcome, and nothing is counted twice.
+func TestRecorderSeesAnswersTheModuleSends(t *testing.T) {
+	g := newRig(t)
+	in := func(p []byte) { g.kernelFrame(ethPIPv4, pktHost, p, 5*time.Millisecond) }
+	out := func(p []byte) { g.kernelFrame(ethPIPv4, pktOutgoing, p, 5*time.Millisecond) }
+
+	in(ipv4Packet(tConsole, tModule, 17, udpSeg(40000, 53, dnsQueryMsg(1, "streaming.bose.com", 1))))
+	out(ipv4Packet(tModule, tConsole, 17, udpSeg(53, 40000, dnsAnswerMsg(1, "streaming.bose.com", 1, 0, [4]byte{127, 0, 0, 1}))))
+	in(ipv4Packet(tConsole, tModule, 17, udpSeg(40001, 53, dnsQueryMsg(2, "content.api.bose.io", 1))))
+	out(ipv4Packet(tModule, tConsole, 17, udpSeg(53, 40001, dnsAnswerMsg(2, "content.api.bose.io", 1, 0, tCloud))))
+	in(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tSYN, nil)))
+	out(ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50000, tSYN|tACK, nil)))
+	in(ipv4Packet(tConsole, tModule, 6, tcpSeg(50001, 8090, tSYN, nil)))
+	out(ipv4Packet(tModule, tConsole, 6, tcpSeg(8090, 50001, tRST|tACK, nil)))
+	// ARP and IPv6 on the same socket are skipped before any parsing.
+	g.kernelFrame(0x0806, pktOutgoing, []byte{0, 1, 8, 0, 6, 4, 0, 2}, 0)
+	g.kernelFrame(0x86dd, pktHost, []byte{0x60, 0, 0, 0}, 0)
+
+	s := g.r.snapshot(g.now.Add(10 * time.Second))
+	if s.Packets != 8 || s.PacketsIn != 4 || s.PacketsOut != 4 {
+		t.Fatalf("packets %d in %d out %d", s.Packets, s.PacketsIn, s.PacketsOut)
+	}
+	if len(s.Names) != 2 || len(s.Dests) != 2 {
+		t.Fatalf("names %+v dests %+v", s.Names, s.Dests)
+	}
+	for _, n := range s.Names {
+		if n.Answers != 1 || n.NoAnswer != 0 || n.Answer == "no-answer" {
+			t.Fatalf("name without its answer: %+v", n)
+		}
+	}
+	if s.Names[0].Answer != "A:loopback" || s.Names[1].Answer != "A:internet" {
+		t.Fatalf("answers: %+v", s.Names)
+	}
+	if d := s.Dests[0]; d.Result != "syn-ack" || d.Replies != 1 || d.NoAnswer != 0 || d.Name != "content.api.bose.io" {
+		t.Fatalf("cloud dest: %+v", d)
+	}
+	if d := s.Dests[1]; d.Result != "rst" || d.Resets != 1 || d.NoAnswer != 0 {
+		t.Fatalf("module dest: %+v", d)
+	}
+}
+
+// What the recorder of #2091 saw: only the frames that arrive. That is all
+// "no-answer", which is why the outgoing ones must reach it.
+func TestRecorderWithoutOutgoingFramesSeesNoAnswer(t *testing.T) {
+	g := newRig(t)
+	g.kernelFrame(ethPIPv4, pktHost, ipv4Packet(tConsole, tModule, 17, udpSeg(40000, 53, dnsQueryMsg(1, "streaming.bose.com", 1))), 0)
+	g.kernelFrame(ethPIPv4, pktHost, ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tSYN, nil)), 0)
+	s := g.r.snapshot(g.now.Add(10 * time.Second))
+	if s.Names[0].Answer != "no-answer" || s.Dests[0].Result != "no-answer" {
+		t.Fatalf("snapshot: %+v", s)
+	}
+}
+
+// A frame reported in the direction it cannot have taken is a second copy
+// (on loopback every sent packet is reported as OUTGOING and again as HOST):
+// it neither repeats a question or attempt nor answers one.
+func TestRecorderIgnoresTheSecondCopy(t *testing.T) {
+	g := newRig(t)
+	for _, pkttype := range []uint8{pktOutgoing, pktHost} {
+		g.kernelFrame(ethPIPv4, pkttype, ipv4Packet(tConsole, tModule, 17, udpSeg(40000, 53, dnsQueryMsg(1, "streaming.bose.com", 1))), 0)
+		g.kernelFrame(ethPIPv4, pkttype, ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tSYN, nil)), 0)
+	}
+	s := g.r.snapshot(g.now)
+	if s.Names[0].Queries != 1 || s.Dests[0].Attempts != 1 {
+		t.Fatalf("a copy counted twice: %+v %+v", s.Names[0], s.Dests[0])
+	}
+	// An answer that "arrives" from the console's side is not an answer.
+	g.kernelFrame(ethPIPv4, pktHost, ipv4Packet(tModule, tConsole, 17, udpSeg(53, 40000, dnsAnswerMsg(1, "streaming.bose.com", 1, 0, tCloud))), 0)
+	g.kernelFrame(ethPIPv4, pktHost, ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50000, tSYN|tACK, nil)), 0)
+	s = g.r.snapshot(g.now)
+	if s.Names[0].Answers != 0 || s.Dests[0].Replies != 0 {
+		t.Fatalf("an inbound copy answered: %+v %+v", s.Names[0], s.Dests[0])
+	}
+	g.kernelFrame(ethPIPv4, pktOutgoing, ipv4Packet(tModule, tConsole, 17, udpSeg(53, 40000, dnsAnswerMsg(1, "streaming.bose.com", 1, 0, tCloud))), 0)
+	g.kernelFrame(ethPIPv4, pktOutgoing, ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50000, tSYN|tACK, nil)), 0)
+	s = g.r.snapshot(g.now)
+	if s.Names[0].Answers != 1 || s.Dests[0].Result != "syn-ack" {
+		t.Fatalf("the outgoing answer was missed: %+v %+v", s.Names[0], s.Dests[0])
+	}
+}
+
+// Skipped frames still count towards the busy valve, so a flood of frames
+// the recorder does not parse switches it off like any other.
+func TestRecorderRunCountsSkippedFramesAsBusy(t *testing.T) {
+	g := newRig(t)
+	src := &skipSource{left: consoleBusyBatch * (consoleBusyStrikes + 2)}
+	now := g.now
+	why := g.r.run(context.Background(), src, func() time.Time { now = now.Add(time.Microsecond); return now })
+	if !strings.Contains(why, "switched itself off") {
+		t.Fatalf("why = %q", why)
+	}
+	if s := g.r.snapshot(now); s.Packets != 0 {
+		t.Fatalf("skipped frames counted as packets: %d", s.Packets)
+	}
+}
+
+type skipSource struct{ left int }
+
+func (f *skipSource) Read(buf []byte) (int, linkDir, error) {
+	if f.left == 0 {
+		return 0, dirSkip, errors.New("gone")
+	}
+	f.left--
+	return copy(buf, ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tSYN, nil))), dirSkip, nil
+}
+
+func (f *skipSource) Close() error { return nil }
 
 func TestConsoleLinkFrom(t *testing.T) {
 	v := testNetView()
@@ -424,12 +573,14 @@ func TestRecorderSurvivesBrokenPackets(t *testing.T) {
 	}
 	for _, p := range pkts {
 		for i := 0; i <= len(p); i++ {
-			g.feed(p[:i], 0)
-			c := append([]byte(nil), p[:i]...)
-			for j := range c {
-				c[j] ^= 0xff
-				g.feed(c, 0)
-				c[j] ^= 0xff
+			for _, dir := range []linkDir{dirIn, dirOut} {
+				g.feedDir(p[:i], dir, 0)
+				c := append([]byte(nil), p[:i]...)
+				for j := range c {
+					c[j] ^= 0xff
+					g.feedDir(c, dir, 0)
+					c[j] ^= 0xff
+				}
 			}
 		}
 	}
