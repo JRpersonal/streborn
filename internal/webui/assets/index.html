@@ -1196,6 +1196,12 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 </div>
 <div id="results"></div>
 <div class="msg" id="searchMsg"></div>
+<!-- The library hits sit right under the station hits, above the favourites:
+     under them a library-only search answered out of sight, and the Search
+     button looked as if it did nothing (#2632). -->
+<div class="label sec" id="lblLibSec" style="margin-top:18px" hidden></div>
+<div id="libResults"></div>
+<div class="msg" id="libMsg" hidden></div>
 <div class="fav-head" id="favHead" hidden><div class="label sec" id="lblFavSec" hidden></div><button class="btn" id="favEdit" type="button" hidden>Edit</button></div>
 <div class="vh" id="favGripHint">Drag handle to reorder, or click entry and use ↑ / ↓ arrows</div>
 <div id="favResults"></div>
@@ -1203,9 +1209,6 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="label sec" id="lblPandoraSec" style="margin-top:18px" hidden></div>
 <div id="pandoraResults"></div>
 <div class="msg" id="pandoraMsg" hidden></div>
-<div class="label sec" id="lblLibSec" style="margin-top:18px" hidden></div>
-<div id="libResults"></div>
-<div class="msg" id="libMsg" hidden></div>
 <div class="label sec" id="lblBrowseHead" style="margin-top:18px" hidden></div>
 <div class="row" id="browseSrv"></div>
 <div class="msg" id="browseNoSrvMsg" hidden></div>
@@ -1570,6 +1573,8 @@ function pickDict(){
   for (var kK in baseK) out[kK] = (selK[kK] != null ? selK[kK] : baseK[kK]);
   var base8 = I18N8.en, sel8 = I18N8[code] || base8;
   for (var k8 in base8) out[k8] = (sel8[k8] != null ? sel8[k8] : base8[k8]);
+  var base9 = I18N9.en, sel9 = I18N9[code] || base9;
+  for (var k9 in base9) out[k9] = (sel9[k9] != null ? sel9[k9] : base9[k9]);
   return out;
 }
 // A third dictionary with short lines: one locale per line and only a few
@@ -1761,6 +1766,32 @@ var I18N8 = {
   da:{rsHead:"Genstart højttaleren",rsSum:"Til når højttaleren ikke længere reagerer, som den skal. Afspilningen afbrydes i cirka to minutter.",rsSumAgent:"En fuld genstart startet herfra kan efterlade denne type højttaler mørk, indtil den har været uden strøm i timevis. Derfor genstarter denne knap kun ST Reborn på den, hvilket tager cirka et minut. For en fuld genstart skal du tage stikket ud af højttaleren i ti sekunder og sætte det i igen.",rsSumAgentBatt:"En fuld genstart startet herfra kan efterlade denne type højttaler mørk i timevis. Derfor genstarter denne knap kun ST Reborn på den, hvilket tager cirka et minut.",rsBtn:"Genstart",rsAsk:"Genstart højttaleren nu? Afspilningen bliver afbrudt.",rsAskAgent:"Genstart ST Reborn på denne højttaler nu? Afspilningen bliver afbrudt.",rsDone:"Højttaleren genstarter. Genindlæs denne side om cirka to minutter.",rsDoneAgent:"ST Reborn genstarter på højttaleren. Genindlæs denne side om cirka et minut.",rsBusy:"Højttaleren installerer en opdatering. Prøv igen, når den er færdig.",rsFail:"Højttaleren kunne ikke genstartes.",badNameUnplug:"Omdøbt til {name}. Rettelsen træder i kraft efter en genstart: tag stikket ud af højttaleren i cirka ti sekunder, og sæt det i igen.",badNameUnplugBatt:"Omdøbt til {name}. Rettelsen træder i kraft efter en genstart: sæt Portable i opladeren, og hold AUX inde i cirka ti sekunder, indtil den genstarter.",spKeyNoLogin:"Denne højttaler har ingen Spotify-konto, der kan spille denne knap. Forbind dig én gang i Spotify-appen til denne højttalers post med (STR) i navnet, afspil noget, og gem så knappen igen.",spKeyNoPlay:"Spotify-kontoen på denne højttaler kan ikke spille knapper her: den er en gratis konto, eller Spotify blokerer den på denne højttaler. Forbind dig én gang i Spotify-appen fra en Premium-konto til denne højttalers post med (STR) i navnet, afspil noget, og gem så knappen igen.",favGrip:"Flyt {{name}}",favGripHint:"Træk i håndtaget for at ændre rækkefølgen, eller klik på en post og brug pilene ↑ / ↓",favMoved:"{{name}} er nu på plads {{n}} af {{total}}",favEdit:"Rediger",favDone:"Færdig",favUp:"Flyt {{name}} op",favDown:"Flyt {{name}} ned",fkHead:"Biblioteksknapper",fkLabel:"Start altid ved nummer 1",fkSum:"Til knapper med en musikmappe eller playliste. Ellers fortsætter en knap ved det nummer, hvor den stoppede.",spAcctId:"Konto {id}"},
   nb:{rsHead:"Start høyttaleren på nytt",rsSum:"For når høyttaleren ikke lenger reagerer slik den skal. Avspillingen avbrytes i omtrent to minutter.",rsSumAgent:"En full omstart startet herfra kan gjøre at denne typen høyttaler forblir mørk til den har vært uten strøm i flere timer. Derfor starter denne knappen bare ST Reborn på nytt på den, og det tar omtrent ett minutt. For en full omstart trekker du ut støpselet i ti sekunder og setter det inn igjen.",rsSumAgentBatt:"En full omstart startet herfra kan gjøre at denne typen høyttaler forblir mørk i flere timer. Derfor starter denne knappen bare ST Reborn på nytt på den, og det tar omtrent ett minutt.",rsBtn:"Start på nytt",rsAsk:"Starte høyttaleren på nytt nå? Avspillingen blir avbrutt.",rsAskAgent:"Starte ST Reborn på nytt på denne høyttaleren nå? Avspillingen blir avbrutt.",rsDone:"Høyttaleren starter på nytt. Last inn denne siden på nytt om omtrent to minutter.",rsDoneAgent:"ST Reborn starter på nytt på høyttaleren. Last inn denne siden på nytt om omtrent ett minutt.",rsBusy:"Høyttaleren installerer en oppdatering. Prøv igjen når den er ferdig.",rsFail:"Høyttaleren kunne ikke startes på nytt.",badNameUnplug:"Nytt navn: {name}. Rettelsen virker etter en omstart: trekk ut støpselet til høyttaleren i omtrent ti sekunder og sett det inn igjen.",badNameUnplugBatt:"Nytt navn: {name}. Rettelsen virker etter en omstart: sett Portable i laderen og hold AUX inne i omtrent ti sekunder til den starter på nytt.",spKeyNoLogin:"Denne høyttaleren har ingen Spotify-konto som kan spille denne knappen. I Spotify-appen kobler du deg én gang til oppføringen for denne høyttaleren med (STR) i navnet og spiller av noe, og så lagrer du knappen på nytt.",spKeyNoPlay:"Spotify-kontoen på denne høyttaleren kan ikke spille knapper her: det er en gratiskonto, eller Spotify blokkerer den på denne høyttaleren. I Spotify-appen kobler du deg én gang til oppføringen for denne høyttaleren med (STR) i navnet fra en Premium-konto og spiller av noe, og så lagrer du knappen på nytt.",favGrip:"Flytt {{name}}",favGripHint:"Dra i håndtaket for å endre rekkefølgen, eller klikk på oppføringen og bruk ↑ / ↓-pilene",favMoved:"{{name}} er nå på plass {{n}} av {{total}}",favEdit:"Rediger",favDone:"Ferdig",favUp:"Flytt {{name}} opp",favDown:"Flytt {{name}} ned",fkHead:"Bibliotekknapper",fkLabel:"Start alltid på spor 1",fkSum:"For knapper med en musikkmappe eller spilleliste. Ellers fortsetter en knapp på sporet der den stoppet.",spAcctId:"Konto {id}"},
   fi:{rsHead:"Käynnistä kaiutin uudelleen",rsSum:"Kun kaiutin ei enää toimi niin kuin pitäisi. Toisto keskeytyy noin kahdeksi minuutiksi.",rsSumAgent:"Täältä aloitettu täydellinen uudelleenkäynnistys voi jättää tämäntyyppisen kaiuttimen pimeäksi, kunnes se on ollut tunteja ilman virtaa. Siksi tämä toiminto käynnistää siinä uudelleen vain ST Rebornin, mikä kestää noin minuutin. Täydellistä uudelleenkäynnistystä varten irrota kaiuttimen virtajohto kymmeneksi sekunniksi ja kytke se takaisin.",rsSumAgentBatt:"Täältä aloitettu täydellinen uudelleenkäynnistys voi jättää tämäntyyppisen kaiuttimen pimeäksi tuntikausiksi. Siksi tämä toiminto käynnistää siinä uudelleen vain ST Rebornin, mikä kestää noin minuutin.",rsBtn:"Käynnistä uudelleen",rsAsk:"Käynnistetäänkö kaiutin nyt uudelleen? Toisto keskeytyy.",rsAskAgent:"Käynnistetäänkö ST Reborn nyt uudelleen tässä kaiuttimessa? Toisto keskeytyy.",rsDone:"Kaiutin käynnistyy uudelleen. Lataa tämä sivu uudelleen noin kahden minuutin kuluttua.",rsDoneAgent:"ST Reborn käynnistyy uudelleen kaiuttimessa. Lataa tämä sivu uudelleen noin minuutin kuluttua.",rsBusy:"Kaiutin asentaa päivitystä. Yritä uudelleen, kun se on valmis.",rsFail:"Kaiutinta ei voitu käynnistää uudelleen.",badNameUnplug:"Nimetty uudelleen: {name}. Korjaus tulee voimaan uudelleenkäynnistyksen jälkeen: irrota kaiuttimen virtajohto noin kymmeneksi sekunniksi ja kytke se takaisin.",badNameUnplugBatt:"Nimetty uudelleen: {name}. Korjaus tulee voimaan uudelleenkäynnistyksen jälkeen: laita Portable laturiin ja pidä AUX-painiketta painettuna noin kymmenen sekuntia, kunnes se käynnistyy uudelleen.",spKeyNoLogin:"Tässä kaiuttimessa ei ole Spotify-tiliä, joka voisi soittaa tämän painikkeen. Yhdistä Spotify-sovelluksessa kerran tämän kaiuttimen kohtaan, jonka nimessä on (STR), toista jotain ja tallenna painike sitten uudelleen.",spKeyNoPlay:"Tämän kaiuttimen Spotify-tili ei voi soittaa painikkeita täällä: se on ilmainen tili, tai Spotify estää sen tässä kaiuttimessa. Yhdistä Spotify-sovelluksessa Premium-tililtä kerran tämän kaiuttimen kohtaan, jonka nimessä on (STR), toista jotain ja tallenna painike sitten uudelleen.",favGrip:"Siirrä {{name}}",favGripHint:"Järjestä uudelleen vetämällä kahvasta tai napsauta kohtaa ja käytä nuolia ↑ / ↓",favMoved:"{{name}} on nyt sijalla {{n}}/{{total}}",favEdit:"Muokkaa",favDone:"Valmis",favUp:"Siirrä {{name}} ylöspäin",favDown:"Siirrä {{name}} alaspäin",fkHead:"Kirjastopainikkeet",fkLabel:"Aloita aina kappaleesta 1",fkSum:"Painikkeille, joissa on musiikkikansio tai soittolista. Muuten painike jatkaa kappaleesta, johon se jäi.",spAcctId:"Tili {id}"},
+};
+// The Find screen dictionary (#2632, #1587, #2615): the search box's words
+// for each "Search in" choice (no ellipsis), the library Play button that
+// names its server, and the line for a library search that got no answer.
+// One locale per line like I18N8; pickDict merges it with the same per-key
+// English fall-through; every locale carries every key. {title} and
+// {server} are substituted at use time.
+var I18N9 = {
+  en:{libFail:"The music library did not answer. Search again."},
+  de:{libFail:"Die Musikbibliothek hat nicht geantwortet. Such noch einmal."},
+  nl:{libFail:"De muziekbibliotheek gaf geen antwoord. Zoek opnieuw."},
+  fr:{libFail:"La bibliothèque musicale n'a pas répondu. Relancez la recherche."},
+  es:{libFail:"La biblioteca de música no respondió. Busca de nuevo."},
+  pl:{libFail:"Biblioteka muzyczna nie odpowiedziała. Wyszukaj ponownie."},
+  tr:{libFail:"Müzik kitaplığı yanıt vermedi. Yeniden arayın."},
+  ar:{libFail:"لم تستجب مكتبة الموسيقى. ابحث مرة أخرى."},
+  ja:{libFail:"音楽ライブラリから応答がありません。もう一度検索してください。"},
+  lt:{libFail:"Muzikos biblioteka neatsakė. Ieškokite dar kartą."},
+  lv:{libFail:"Mūzikas bibliotēka neatbildēja. Meklē vēlreiz."},
+  uk:{libFail:"Музична бібліотека не відповіла. Шукайте ще раз."},
+  zh:{libFail:"媒体库没有响应。请再搜索一次。"},
+  pt:{libFail:"A biblioteca de músicas não respondeu. Pesquise de novo."},
+  sv:{libFail:"Musikbiblioteket svarade inte. Sök igen."},
+  da:{libFail:"Musikbiblioteket svarede ikke. Søg igen."},
+  nb:{libFail:"Musikkbiblioteket svarte ikke. Søk igjen."},
+  fi:{libFail:"Musiikkikirjasto ei vastannut. Hae uudelleen."},
 };
 var T = pickDict();
 // The UI 2.0 preview switch, read once (the head script set html.ui2 from it).
@@ -7293,7 +7324,15 @@ async function searchLibrary(q, field) {
   var r = await api('/api/library/search?q=' + encodeURIComponent(q) + '&field=' + encodeURIComponent(field));
   if (token !== libToken) return; // a newer search is already on screen
   head.hidden = true; msg.hidden = true; msg.textContent = '';
-  if (!r) return; // agent too old or unreachable: the section simply stays away
+  // No answer at all (the speaker dropped off, or the search ran past what
+  // the browser waits for) used to take the section away without a word, and
+  // a library-only search then looked as if Search did nothing (#2632). A
+  // search always ends in rows or a line that says why there are none.
+  if (!r) {
+    head.textContent = T.libSec; head.hidden = false;
+    msg.textContent = T.libFail; msg.hidden = false;
+    return;
+  }
   lastLibResults = r.results || [];
   var registered = typeof r.registered === 'number' ? r.registered : (r.registered ? 1 : 0);
   setLibServersKnown(registered);
