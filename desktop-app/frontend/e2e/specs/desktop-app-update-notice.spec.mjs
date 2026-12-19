@@ -77,3 +77,61 @@ for (const ui2 of [true, false]) {
   });
 }
 
+// A copy winget installed: winget-pkgs is days behind a release, so when
+// winget does not offer the version the update continues from the download
+// at once. Nobody is told to wait or to run a command in a terminal.
+const WINGET_CMD = 'winget upgrade --id JRpersonal.STReborn';
+const offline = { error: 'dial tcp: i/o timeout' }; // keeps the app from "quitting"
+test.describe('a copy winget installed', () => {
+  test.describe('when winget does not offer the version yet', () => {
+    test.use({
+      ui2: true,
+      fakeClock: true,
+      scenario: {
+        banners: { appUpdate: true },
+        appInfo: { installedViaWinget: true },
+        bindings: {
+          UpdateViaWinget: { value: { started: false, fallback: true, command: `${WINGET_CMD} --exact`, reason: 'not-offered' } },
+          DownloadUpdate: offline,
+        },
+      },
+    });
+
+    test('4. Install goes on with the download, without a terminal command', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 9_000);
+      await page.locator('#appUpdateBtn').click();
+      await mock.expectCalled('UpdateViaWinget', { pred: (c) => c.args[0] === 'v1.0.99', times: 1 });
+      await mock.expectCalled('DownloadUpdate', { pred: (c) => c.args[0] === 'v1.0.99', times: 1 });
+      await expect(page.locator('#appUpdateBanner')).not.toContainText('winget');
+      await expect(page.locator('#appUpdateBtn')).toHaveText(en('banner.retryAppUpdate'));
+      // The notice keeps its close cross.
+      await expect(page.locator('#appUpdateDismiss')).toBeVisible();
+    });
+  });
+
+  test.describe('after the winget upgrade of the previous run failed', () => {
+    test.use({
+      ui2: true,
+      fakeClock: true,
+      scenario: {
+        banners: { appUpdate: true },
+        appInfo: { installedViaWinget: true },
+        bindings: {
+          ConsumeWingetUpgradeFailure: { value: { failed: true, exitCode: '-1978335216', command: WINGET_CMD } },
+          UpdateViaWinget: { value: { started: false, fallback: true, command: WINGET_CMD, reason: 'failed-last-run' } },
+          DownloadUpdate: offline,
+        },
+      },
+    });
+
+    test('5. the update the user asked for carries on from the download by itself', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 9_000);
+      await mock.expectCalled('DownloadUpdate', { pred: (c) => c.args[0] === 'v1.0.99', times: 1 });
+      expect(await mock.count('UpdateViaWinget')).toBe(0);
+      await expect(page.locator('#appUpdateBanner .app-update-winget')).toHaveText(en('banner.wingetFallback', { code: '-1978335216' }));
+      await expect(page.locator('#appUpdateBanner')).not.toContainText(WINGET_CMD);
+    });
+  });
+});
