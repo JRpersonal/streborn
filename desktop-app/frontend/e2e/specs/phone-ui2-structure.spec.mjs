@@ -154,7 +154,7 @@ test.describe('UI 2.0 preview', () => {
     await expect(page.locator('#lblPresets')).toHaveAttribute('role', 'heading');
     await expect(page.locator('#lblPresets')).toHaveAccessibleName(`Keys on ${NAME}`);
     await openTab(page, 'Browse');
-    await expect(page.locator('#lblFindSum')).toHaveText(`Search the worldwide station directory and play it on ${NAME}.`);
+    await expect(page.locator('#lblFindSum')).toHaveText(`Play stations or music on ${NAME}.`);
   });
 
   test('no raw keys or placeholders and no sideways scroll on any tab', async ({ phone }) => {
@@ -325,7 +325,7 @@ test.describe('current layout (no key)', () => {
     }
     await expect(page.locator('#lblSupport')).toHaveText('You like ST Reborn?');
     await openTab(page, 'Browse');
-    await expect(page.locator('#lblFindSum')).toHaveText('Search the worldwide station directory and play it here.');
+    await expect(page.locator('#lblFindSum')).toHaveText('Play stations or music here.');
     await expect(page.locator('#dev')).toHaveAttribute('aria-label', 'Switch to another speaker');
   });
 });
