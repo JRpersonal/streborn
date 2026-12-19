@@ -176,7 +176,7 @@ func (s *Server) replayFileAfterDrop(tr singleTrack, gen uint64, pos time.Durati
 	wanted := func() bool {
 		return s.RecallGeneration() == gen && !s.queue.isActive() && !s.userStoppedRecently()
 	}
-	if !s.waitTrackServer("single track", tr.title, tr.boxURL, wanted) {
+	if up, _ := s.waitTrackServer("single track", tr.title, tr.boxURL, s.resumeTimes().netWaitCap, wanted); !up {
 		return 0, 0, false
 	}
 	s.boxCmdMu.Lock()

@@ -1458,6 +1458,16 @@ type Server struct {
 	// trackProbeFn replaces the one-shot HTTP probe of a track address in
 	// tests (queuebadurl.go). nil = a real GET.
 	trackProbeFn func(ctx context.Context, url string) (code int, err error)
+	// linkChange is the agent's record of the speaker's Wi-Fi carrier
+	// (SetWifiLinkChange, queuemiddrop.go); nil when none is bound.
+	linkChange atomic.Pointer[func() time.Time]
+	// queueDropAt is when the queue watcher last saw the speaker drop a
+	// library track, in Unix nanoseconds (LibraryQueueBusy).
+	queueDropAt atomic.Int64
+	// relayDialWindow and relayDialStep replace how long and how often the
+	// file relay tries a media server it cannot reach (filerelay.go) in
+	// tests. Zero means the production values.
+	relayDialWindow, relayDialStep time.Duration
 	// trackProbeClient replaces the guarded client of probeTrackStatus in
 	// tests whose media server is an httptest server on loopback, which the
 	// production guard refuses. nil means the guarded trackProbeClient.

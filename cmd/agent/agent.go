@@ -1144,6 +1144,10 @@ func (a *agent) buildWebui() error {
 	// ... and when the user last asked for playback, so a forced pass does not
 	// write into a play that is still starting (#1322).
 	a.reconciler.setLastUserPlayStart(webuiSrv.LastUserPlayStart)
+	// ... and whether STR's library queue has the speaker: a folder track
+	// dropped in a Wi-Fi outage reads as an idle speaker while it is being
+	// handed over again.
+	a.reconciler.setLibraryQueueBusy(webuiSrv.LibraryQueueBusy)
 	// ... and whether this speaker follows a group or stereo pair: its
 	// firmware refuses every preset write while it does (#1077).
 	a.reconciler.setGroupFollower(func() (bool, string) {
@@ -2158,8 +2162,14 @@ func (a *agent) startBackground() error {
 	// The kernel's carrier changes give the lease recovery the real length of
 	// a Wi-Fi outage instead of the 5-minute tick spacing (carrierwatch.go).
 	// Only where the recovery has a Wi-Fi interface to look at.
-	if wpaInterface("/sys/class/net") != "" {
-		leaseRec.carrier = startCarrierWatch(ctx, logger.With("comp", "wifilease")).view
+	if iface := wpaInterface("/sys/class/net"); iface != "" {
+		carrier := startCarrierWatch(ctx, logger.With("comp", "wifilease"))
+		leaseRec.carrier = carrier.view
+		// The library's drop repairs wait for a Wi-Fi link that has held
+		// for a few seconds before they hand a track over again.
+		if ws := a.webuiSrv; ws != nil {
+			ws.SetWifiLinkChange(func() time.Time { return lastCarrierChange(carrier.view(iface), time.Now()) })
+		}
 	}
 	webui.RegisterDebugSection("wifi_lease_recovery", leaseRec.debugSection)
 	a.wg.Add(1)

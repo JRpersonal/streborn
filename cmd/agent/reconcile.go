@@ -665,6 +665,10 @@ type reconciler struct {
 	lastUserPlayStart      atomic.Pointer[func() time.Time]
 	quietWakeEpisodeActive atomic.Pointer[func() bool]
 	groupFollower          atomic.Pointer[func() (bool, string)]
+	libraryQueueBusy       atomic.Pointer[func() bool]
+	// libraryHoldLogged: the line saying STR's library queue held a write
+	// was logged for the current stretch of it.
+	libraryHoldLogged atomic.Bool
 
 	// fullPresetWriteAt is when a full pass last wrote every slot to the box.
 	// Two writers exist and neither knew about the other: the reconcile, which
@@ -1003,7 +1007,7 @@ func (r *reconciler) forcedPassMayRun() bool {
 	// source somebody is using. A recall is over in seconds; a
 	// station plays for hours and a pairing session is mid-handshake,
 	// and the write ends both.
-	src, playing, paused, playKnown := r.sourcePlayState(r.boxHost)
+	src, playing, paused, playKnown := r.sourcePlayStateNow(r.boxHost)
 	if r.heldForStartingPlay(src, playing, playKnown) {
 		return false
 	}
@@ -1340,6 +1344,42 @@ func (r *reconciler) setGroupFollower(fn func() (bool, string)) {
 		return
 	}
 	r.groupFollower.Store(&fn)
+}
+
+// setLibraryQueueBusy binds the webui's LibraryQueueBusy: whether STR's
+// library queue has the speaker, or just saw it drop one of its tracks.
+// Late-bound like setLastUserPlayStart.
+func (r *reconciler) setLibraryQueueBusy(fn func() bool) {
+	if fn == nil {
+		r.libraryQueueBusy.Store(nil)
+		return
+	}
+	r.libraryQueueBusy.Store(&fn)
+}
+
+// sourcePlayStateNow is sourcePlayState with STR's own library queue counted
+// as a play. A folder track the speaker dropped in a Wi-Fi outage leaves it
+// on INVALID_SOURCE, which reads as idle, while the queue watcher is about to
+// hand the track over again (webui queuemiddrop.go). Field diagnostic, ST20,
+// v1.20.1: a held forced re-sync was released by exactly that read and
+// rewrote all six keys in the middle of the repair. So while the queue is
+// active, or for a minute after the watcher saw such a drop, both write
+// paths read the speaker as playing (forcedWriteBusy), with the hold's usual
+// ceiling.
+func (r *reconciler) sourcePlayStateNow(boxHost string) (src string, playing, paused, ok bool) {
+	src, playing, paused, ok = r.sourcePlayState(boxHost)
+	if ok && (playing || paused) {
+		return src, playing, paused, ok
+	}
+	if fn := r.libraryQueueBusy.Load(); fn == nil || !(*fn)() {
+		r.libraryHoldLogged.Store(false)
+		return src, playing, paused, ok
+	}
+	if r.libraryHoldLogged.CompareAndSwap(false, true) {
+		r.logger.Info("preset reconcile: STR's library queue has the speaker, counting it as playing for preset writes",
+			"source", src)
+	}
+	return src, true, paused, true
 }
 
 // groupWakeSettling reports whether STR woke this speaker for a group
@@ -1842,7 +1882,7 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 	// was protected, so the key is still registered shortly after the source
 	// frees up, or at the ceiling at the latest.
 	if (len(missing) > 0 || len(nativeWrites) > 0) && !forceFull {
-		if src, playing, paused, playKnown := r.sourcePlayState(boxHost); forcedWriteBusy(src, playing || paused, playKnown) {
+		if src, playing, paused, playKnown := r.sourcePlayStateNow(boxHost); forcedWriteBusy(src, playing || paused, playKnown) {
 			logger.Info("preset reconcile: missing slots held, the write would take the box off what it is doing",
 				"reason", forcedHoldReason(src, playing, paused, playKnown), "source", src, "slots", len(missing)+len(nativeWrites))
 			r.asks.request(logger, "missing-slots-held")

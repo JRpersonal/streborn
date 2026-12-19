@@ -48,6 +48,12 @@ type resumeTiming struct {
 	// minute.
 	netWaitCap  time.Duration
 	netWaitStep time.Duration
+	// netStableGap and netLinkQuiet are what the drop repairs take for a
+	// network that holds (queuemiddrop.go): two answers of the media server
+	// netStableGap apart, and no carrier change of the speaker's Wi-Fi in
+	// the last netLinkQuiet.
+	netStableGap time.Duration
+	netLinkQuiet time.Duration
 }
 
 // productionResumeTiming holds the real values; the tests shrink copies of it.
@@ -59,6 +65,8 @@ var productionResumeTiming = resumeTiming{
 	handoverGrace:        4500 * time.Millisecond,
 	netWaitCap:           90 * time.Second,
 	netWaitStep:          2 * time.Second,
+	netStableGap:         3 * time.Second,
+	netLinkQuiet:         5 * time.Second,
 }
 
 // resumeTimes is the resume clock: the production values unless a test

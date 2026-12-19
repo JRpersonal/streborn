@@ -110,7 +110,7 @@ func TestNeverStartedTracksStopTheQueueAfterTheLimit(t *testing.T) {
 // next run its own retry.
 func TestANeverStartedQueueTrackIsRetriedOnceBeforeItIsSkipped(t *testing.T) {
 	src := readRepoFile(t, "queueplay.go")
-	r := strings.Index(src, "!startRetried && s.retryQueueTrackStart(curGen, start)")
+	r := strings.Index(src, "!startRetried && !repairSpent && s.retryQueueTrackStart(curGen, stallFrom, lastPos)")
 	d := strings.Index(src, `"the track never started playing"`)
 	if r < 0 || d < 0 || r > d {
 		t.Fatal("the never-started branch no longer retries the track before skipping it")

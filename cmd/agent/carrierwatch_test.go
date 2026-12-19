@@ -192,3 +192,25 @@ func TestLeaseRecoveryLogsOutagesBetweenTwoChecks(t *testing.T) {
 		t.Fatalf("an ended outage shown as ongoing: %v", sec)
 	}
 }
+
+func TestLastCarrierChange(t *testing.T) {
+	now := time.Now()
+	back := now.Add(-3 * time.Second)
+	for _, c := range []struct {
+		name string
+		v    carrierView
+		want time.Time
+	}{
+		{"unknown", carrierView{}, time.Time{}},
+		{"never changed", carrierView{Known: true, Up: true}, time.Time{}},
+		{"down now", carrierView{Known: true, Up: false, DownSince: now.Add(-time.Second)}, now},
+		{"back after an outage", carrierView{Known: true, Up: true, Outages: []carrierOutage{
+			{From: now.Add(-time.Minute), To: now.Add(-50 * time.Second)},
+			{From: back.Add(-time.Second), To: back},
+		}}, back},
+	} {
+		if got := lastCarrierChange(c.v, now); !got.Equal(c.want) {
+			t.Errorf("%s: lastCarrierChange = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

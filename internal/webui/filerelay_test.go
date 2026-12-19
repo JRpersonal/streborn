@@ -3,14 +3,19 @@ package webui
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -649,3 +654,100 @@ func TestTheNextFolderTrackIsAskedAheadOfItsPush(t *testing.T) {
 		t.Error("the playing track was asked again by the pre-arm")
 	}
 }
+
+// dialFlaky is a transport that cannot reach the media server for its first
+// fails requests, the way a speaker in a DHCP gap cannot, and then can.
+type dialFlaky struct {
+	fails int32
+	err   error
+	tries atomic.Int32
+}
+
+func (d *dialFlaky) RoundTrip(r *http.Request) (*http.Response, error) {
+	if d.tries.Add(1) <= d.fails {
+		return nil, d.err
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// Field diagnostic, ST20, v1.20.1: the speaker's fetch of a relayed file in
+// the middle of a DHCP gap got "network is unreachable" and the relay
+// answered 502 at once, which the speaker takes as a file that cannot be
+// played. The relay now asks again for a few seconds first.
+func TestTheRelayWaitsOutAShortNetworkGap(t *testing.T) {
+	audio := testAudio(100_000)
+	s, logs := relayTestServer(t)
+	s.relayDialStep = 20 * time.Millisecond
+	media := &lengthlessMedia{body: audio, chunked: true}
+	srv := httptest.NewServer(media)
+	defer srv.Close()
+	unreachable := &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ENETUNREACH)}
+	flaky := &dialFlaky{fails: 3, err: unreachable}
+	fileRelayClient = &http.Client{Transport: flaky}
+	boxURL := s.fileRelays.register(fileRelayTarget{origin: srv.URL + "/gap.mp3", size: int64(len(audio))}, "audio/mpeg")
+
+	w := fetchRelay(t, s, boxURL, "")
+	if w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), audio) {
+		t.Fatalf("status %d with %d bytes, want the whole file after the gap\n%s", w.Code, w.Body.Len(), logs.String())
+	}
+	if got := flaky.tries.Load(); got != 4 {
+		t.Fatalf("upstream tries = %d, want 4", got)
+	}
+	if !strings.Contains(logs.String(), "the media server answers again") {
+		t.Fatalf("the recovered fetch is not in the log:\n%s", logs.String())
+	}
+}
+
+// A server that stays unreachable still gets its 502, within the window; an
+// error that is not about reaching the server gets it at once.
+func TestTheRelayGivesUpOnAServerThatStaysAway(t *testing.T) {
+	s, _ := relayTestServer(t)
+	s.relayDialWindow, s.relayDialStep = 200*time.Millisecond, 20*time.Millisecond
+	refused := &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
+	flaky := &dialFlaky{fails: 1 << 20, err: refused}
+	fileRelayClient = &http.Client{Transport: flaky}
+	boxURL := s.fileRelays.register(fileRelayTarget{origin: "http://192.0.2.10:9000/away.mp3", size: 1000}, "audio/mpeg")
+	start := time.Now()
+	if w := fetchRelay(t, s, boxURL, ""); w.Code != http.StatusBadGateway {
+		t.Fatalf("status %d, want 502", w.Code)
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Fatalf("gave up after %v, want within the window", took)
+	}
+	if got := flaky.tries.Load(); got < 3 {
+		t.Fatalf("upstream tries = %d, want a few", got)
+	}
+
+	other := &dialFlaky{fails: 1 << 20, err: errors.New("tls: handshake failure")}
+	fileRelayClient = &http.Client{Transport: other}
+	if w := fetchRelay(t, s, boxURL, ""); w.Code != http.StatusBadGateway {
+		t.Fatalf("status %d, want 502", w.Code)
+	}
+	if got := other.tries.Load(); got != 1 {
+		t.Fatalf("upstream tries = %d for an error that is not about reaching the server, want 1", got)
+	}
+}
+
+func TestRelayDialFailed(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want bool
+	}{
+		{&net.OpError{Op: "dial", Err: os.NewSyscallError("connect", syscall.ENETUNREACH)}, true},
+		{&net.OpError{Op: "dial", Err: os.NewSyscallError("connect", syscall.EHOSTUNREACH)}, true},
+		{&net.OpError{Op: "dial", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}, true},
+		{&net.OpError{Op: "dial", Err: dialTimeout{}}, true},
+		{&net.OpError{Op: "read", Err: dialTimeout{}}, false},
+		{errors.New("redirect refused: not a media server on the LAN"), false},
+	} {
+		if got := relayDialFailed(fmt.Errorf("Get: %w", c.err)); got != c.want {
+			t.Errorf("relayDialFailed(%v) = %v, want %v", c.err, got, c.want)
+		}
+	}
+}
+
+type dialTimeout struct{}
+
+func (dialTimeout) Error() string   { return "i/o timeout" }
+func (dialTimeout) Timeout() bool   { return true }
+func (dialTimeout) Temporary() bool { return true }
