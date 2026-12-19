@@ -94,6 +94,19 @@ test.describe('Find, a music server known', () => {
     expect(radioCalls(handler), 'the station directory was searched').toBe(0);
     await expect(page.locator('#results .station')).toHaveCount(0);
   });
+
+  test('the search box says what it searches (#2615)', async ({ phone }) => {
+    const { page } = phone;
+    const lib = await holdLibrary(page, { registered: 1, results: [] });
+    lib.release();
+    await openFind(page);
+    await page.locator('#libField').selectOption('artist');
+    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Music library: artist');
+    await page.locator('#libField').selectOption('stations');
+    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Station name');
+    await page.locator('#libField').selectOption('any');
+    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Stations and music library');
+  });
 });
 
 test.describe('Find in German at 320px', () => {
@@ -111,6 +124,15 @@ test.describe('Find in German at 320px', () => {
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(w, 'the Find tab scrolls sideways').toBeLessThanOrEqual(320);
     lib.release();
+  });
+
+  test('the search box follows the picker in German', async ({ phone }) => {
+    const { page } = phone;
+    const lib = await holdLibrary(page, { registered: 1, results: [] });
+    lib.release();
+    await openFind(page);
+    await page.locator('#libField').selectOption('stations');
+    await expect(page.locator('#q')).toHaveAttribute('placeholder', 'Sendername');
   });
 });
 
