@@ -127,6 +127,13 @@ header img { width:30px; height:30px; border-radius:7px; }
 html:not(.a11y-light) header img { box-shadow:0 0 0 1px rgba(255,255,255,.28); }
 header .brand { font-size:18px; font-weight:700; letter-spacing:.2px; }
 header .brand span { color:var(--accent); }
+/* The "ST Reborn was updated" bar (#2478): a row of its own under the header
+   line, in the page's own colours, so it is seen without shouting. The header
+   only wraps while the bar is up. */
+#agentUpdated { flex:1 0 100%; order:99; }
+#agentUpdated[hidden] { display:none; }
+header.has-upd, html.ui2 header.has-upd { flex-wrap:wrap; }
+#agentUpdatedBtn { display:block; width:100%; min-height:44px; padding:8px 12px; font:inherit; font-size:14px; line-height:1.35; text-align:start; color:var(--fg); background:var(--card); border:1px solid var(--accent); border-radius:10px; cursor:pointer; }
 /* The speaker name is the page's identity (one saved app per speaker), so it
    reads as a headline: bright, semi-bold, and it WRAPS instead of getting cut
    off - multi-word room names were ellipsized before. */
@@ -984,6 +991,9 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 </div>
 </div>
 </div>
+<!-- Shown once the speaker's ST Reborn was updated while this page stayed open
+     (noteAgentIdentity, #2478). In the sticky header so it stays in view. -->
+<div id="agentUpdated" role="status" hidden><button type="button" id="agentUpdatedBtn" onclick="reloadForAgentUpdate()">ST Reborn on this speaker was updated. Tap here to load the new version of this page.</button></div>
 </header>
 <!-- UI 2.0 preview: the speaker list, disclosed under the speaker card on
      every tab. mountUi2 moves #peersCard in here; empty and hidden otherwise. -->
@@ -1577,6 +1587,8 @@ function pickDict(){
   for (var k8 in base8) out[k8] = (sel8[k8] != null ? sel8[k8] : base8[k8]);
   var base9 = I18N9.en, sel9 = I18N9[code] || base9;
   for (var k9 in base9) out[k9] = (sel9[k9] != null ? sel9[k9] : base9[k9]);
+  var baseU = I18NU.en, selU = I18NU[code] || baseU;
+  for (var kU in baseU) out[kU] = (selU[kU] != null ? selU[kU] : baseU[kU]);
   return out;
 }
 // A third dictionary with short lines: one locale per line and only a few
@@ -1795,6 +1807,30 @@ var I18N9 = {
   nb:{phAny:"Stasjon eller musikk",phLib:"Musikkbibliotek",phAlbum:"Albumnavn",phArtist:"Artistnavn",phTrack:"Spornavn",libPlayFrom:"Spill av {title} fra {server}",libFail:"Musikkbiblioteket svarte ikke. Søk igjen."},
   fi:{phAny:"Asema tai musiikki",phLib:"Musiikkikirjasto",phAlbum:"Albumin nimi",phArtist:"Esittäjän nimi",phTrack:"Kappaleen nimi",libPlayFrom:"Toista {title} lähteestä {server}",libFail:"Musiikkikirjasto ei vastannut. Hae uudelleen."},
 };
+// The bar that offers a reload once the speaker's ST Reborn was updated while
+// this page stayed open (#2478, noteAgentIdentity). One locale per line like
+// I18N9; pickDict merges it with the same per-key English fall-through; every
+// locale carries every key.
+var I18NU = {
+  en:{agentUpdated:"ST Reborn on this speaker was updated. Tap here to load the new version of this page."},
+  de:{agentUpdated:"ST Reborn auf diesem Lautsprecher wurde aktualisiert. Tippe hier, um die neue Version dieser Seite zu laden."},
+  nl:{agentUpdated:"ST Reborn op deze speaker is bijgewerkt. Tik hier om de nieuwe versie van deze pagina te laden."},
+  fr:{agentUpdated:"ST Reborn a été mis à jour sur cette enceinte. Touchez ici pour charger la nouvelle version de cette page."},
+  es:{agentUpdated:"ST Reborn se actualizó en este altavoz. Toca aquí para cargar la nueva versión de esta página."},
+  pl:{agentUpdated:"ST Reborn na tym głośniku został zaktualizowany. Dotknij tutaj, aby wczytać nową wersję tej strony."},
+  tr:{agentUpdated:"Bu hoparlördeki ST Reborn güncellendi. Bu sayfanın yeni sürümünü yüklemek için buraya dokunun."},
+  ar:{agentUpdated:"تم تحديث ST Reborn على هذه السماعة. انقر هنا لتحميل الإصدار الجديد من هذه الصفحة."},
+  ja:{agentUpdated:"このスピーカーの ST Reborn が更新されました。ここをタップすると、このページの新しいバージョンを読み込みます。"},
+  lt:{agentUpdated:"Šio garsiakalbio ST Reborn atnaujintas. Palieskite čia, kad įkeltumėte naują šio puslapio versiją."},
+  lv:{agentUpdated:"ST Reborn šajā skaļrunī ir atjaunināts. Pieskaries šeit, lai ielādētu šīs lapas jauno versiju."},
+  uk:{agentUpdated:"ST Reborn на цьому динаміку оновлено. Торкніться тут, щоб завантажити нову версію цієї сторінки."},
+  zh:{agentUpdated:"此音箱上的 ST Reborn 已更新。轻触此处即可加载此页面的新版本。"},
+  pt:{agentUpdated:"O ST Reborn desta caixa de som foi atualizado. Toque aqui para carregar a nova versão desta página."},
+  sv:{agentUpdated:"ST Reborn på den här högtalaren har uppdaterats. Tryck här för att läsa in den nya versionen av sidan."},
+  da:{agentUpdated:"ST Reborn på denne højttaler er blevet opdateret. Tryk her for at indlæse den nye version af siden."},
+  nb:{agentUpdated:"ST Reborn på denne høyttaleren er oppdatert. Trykk her for å laste inn den nye versjonen av siden."},
+  fi:{agentUpdated:"Tämän kaiuttimen ST Reborn on päivitetty. Napauta tätä, niin sivun uusi versio latautuu."},
+};
 var T = pickDict();
 // The UI 2.0 preview switch, read once (the head script set html.ui2 from it).
 var ui2On = !!(window.ui2Get && window.ui2Get());
@@ -1862,6 +1898,7 @@ function applyStaticI18n() {
   var lp = document.getElementById('langPick'); if (lp && T.lang) { lp.setAttribute('aria-label', T.lang); lp.title = T.lang; }
   set('lblWedge', T.wedgeTitle);
   set('lblFwDead', T.fwDeadTitle);
+  set('agentUpdatedBtn', T.agentUpdated);
   set('lblNoNet', T.noNetTitle);
   var v = document.getElementById('vol'); if (v) v.setAttribute('aria-label', T.vol);
   // Volume steppers + mute (#398/#385): localized via title/aria only, the
@@ -3128,6 +3165,7 @@ async function loadSettings() {
 async function refreshWedge() {
   try {
     const av = await api('/api/agent/version');
+    noteAgentIdentity(av);
     notePresetRows(av);
     const card = document.getElementById('wedgeCard');
     if (!card) return;
@@ -6010,8 +6048,79 @@ async function loadPeers() {
 // refreshes everything on return, so a hidden page has nothing to show.
 setInterval(function(){ if (document.visibilityState !== 'visible') return; loadPeers().catch(function(){}); }, 20000);
 
+/* An update of the speaker's ST Reborn while this page stays open (#2478).
+
+   The update comes from the desktop app, from this page's own update card or
+   from a stick, and the agent comes back serving the new page. The open page
+   keeps running the old one's script against the new agent until somebody
+   reloads, so a fix that came with the update stays invisible; a tester saw
+   exactly that after a v1.20.2 update. The page remembers the agent it first
+   talked to (version and build from /api/agent/version, which refreshWedge
+   reads on its 5 s poll anyway) and, once a different one answers, puts a bar
+   into the header that reloads on a tap.
+
+   It reloads by itself only on the way back to the page, when the tab or the
+   saved app returns to the front: the one moment no drag, typing or half-done
+   choice of the user's can be under way. Even then not while a field has the
+   keyboard, a finger is down, or a speaker update run this phone drives is
+   still going (it survives a reload, but nobody should see it start over). */
+var pageAgent = '', agentUpdated = false, agentReloading = false, pageShownAt = 0, pageFingerDown = false;
+var AGENT_RELOAD_WINDOW_MS = 15000;
+function agentIdentity(av) {
+  if (!av || typeof av !== 'object') return '';
+  var v = av.version ? String(av.version) : '', b = av.build ? String(av.build) : '';
+  return (v || b) ? v + '|' + b : '';
+}
+function noteAgentIdentity(av) {
+  var id = agentIdentity(av);
+  if (!id) return;
+  if (!pageAgent) { pageAgent = id; return; }
+  if (id === pageAgent) return;
+  if (!agentUpdated) {
+    agentUpdated = true;
+    var bar = document.getElementById('agentUpdated');
+    var btn = document.getElementById('agentUpdatedBtn');
+    if (btn && T.agentUpdated) btn.textContent = T.agentUpdated;
+    if (bar) {
+      bar.hidden = false;
+      if (bar.parentNode && bar.parentNode.classList) bar.parentNode.classList.add('has-upd');
+    }
+  }
+  if (Date.now() - pageShownAt < AGENT_RELOAD_WINDOW_MS) reloadForAgentUpdateIfSafe();
+}
+function agentReloadSafe() {
+  if (pageFingerDown || favDrag || memberDragging) return false;
+  var a = document.activeElement;
+  if (a && (a.isContentEditable || a.tagName === 'TEXTAREA' ||
+      (a.tagName === 'INPUT' && /^(text|search|email|url|tel|password|number|)$/i.test(a.getAttribute('type') || '')))) return false;
+  try {
+    var run = JSON.parse(localStorage.getItem('str.su.run') || 'null');
+    if (run && run.mode === 'running') return false;
+  } catch (e) {}
+  return true;
+}
+function reloadForAgentUpdateIfSafe() {
+  // Once: both version reads of one refresh land here, and a second reload
+  // would only cancel the first and fetch the page twice.
+  if (!agentUpdated || agentReloading || !agentReloadSafe()) return;
+  agentReloading = true;
+  reloadForAgentUpdate();
+}
+function reloadForAgentUpdate() {
+  location.reload();
+}
+document.addEventListener('pointerdown', function(){ pageFingerDown = true; }, true);
+document.addEventListener('pointerup', function(){ pageFingerDown = false; }, true);
+document.addEventListener('pointercancel', function(){ pageFingerDown = false; }, true);
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState !== 'visible') { pageFingerDown = false; return; }
+  pageShownAt = Date.now();
+  reloadForAgentUpdateIfSafe();
+});
+
 async function loadVersion() {
   const v = await api('/api/agent/version');
+  noteAgentIdentity(v);
   notePresetRows(v);
   if (v && v.version) document.getElementById('ver').textContent = 'ST Reborn ' + v.version;
   if (ui2On && v && v.version) { var u2v = document.getElementById('u2Ver'); if (u2v) u2v.textContent = 'ST Reborn ' + v.version; }
