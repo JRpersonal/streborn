@@ -44,6 +44,9 @@ describe('mergeWebhookEdits (the remote key map saves only what it changed)', ()
     expect(sameWebhookAction(undefined, { enabled: false, type: 'http', method: 'GET', url: '', body: '', content_type: '' })).toBe(true);
     expect(sameWebhookAction({ url: 'http://a', enabled: true }, { enabled: true, type: 'http', method: 'get', url: 'http://a' })).toBe(true);
     expect(sameWebhookAction({ enabled: true, url: 'http://a' }, { enabled: true, url: 'http://a', mode: 'replace' })).toBe(false);
+    // A changed note is a change to save; a missing and an empty one are the same.
+    expect(sameWebhookAction({ enabled: true, url: 'http://a' }, { enabled: true, url: 'http://a', note: 'Lamp' })).toBe(false);
+    expect(sameWebhookAction({ enabled: true, url: 'http://a' }, { enabled: true, url: 'http://a', note: '' })).toBe(true);
     expect(sameWebhookAction({ enabled: true, type: 'udp', host: 'h', port: 9 }, { enabled: true, type: 'udp', host: 'h', port: 9, payload_enc: 'text' })).toBe(true);
   });
 });

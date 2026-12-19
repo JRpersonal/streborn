@@ -50,12 +50,12 @@ describe('the form', () => {
     expect(defaultWebhookBody(3, DEV)).toBe('{"key":"preset3","speaker":"device-id-here"}');
     expect(defaultWebhookBody(8, DEV)).toBe('');
     expect(webhookDraft(doc(), 3, DEV)).toEqual({
-      enabled: false, url: '', method: 'POST', body: '{"key":"preset3","speaker":"device-id-here"}', mode: 'additional',
+      enabled: false, url: '', method: 'POST', body: '{"key":"preset3","speaker":"device-id-here"}', mode: 'additional', note: '',
     });
   });
   it('shows a stored request as it is', () => {
     expect(webhookDraft(doc(), 1, DEV)).toEqual({
-      enabled: true, url: HA, method: 'POST', body: '{"key":"preset1","speaker":"device-id-here"}', mode: 'additional',
+      enabled: true, url: HA, method: 'POST', body: '{"key":"preset1","speaker":"device-id-here"}', mode: 'additional', note: '',
     });
     const get = { buttons: { preset4: { enabled: true, url: 'http://192.0.2.1/x', mode: 'replace' } } };
     expect(webhookDraft(get, 4, DEV)).toMatchObject({ method: 'GET', mode: 'replace', enabled: true });
@@ -69,8 +69,14 @@ describe('the form', () => {
   });
   it('sends no body with a GET', () => {
     expect(webhookAction({ enabled: true, url: 'http://a/b', method: 'GET', body: 'x' })).toEqual({
-      enabled: true, type: 'http', method: 'GET', url: 'http://a/b', body: '', content_type: '',
+      enabled: true, type: 'http', method: 'GET', url: 'http://a/b', body: '', content_type: '', note: '',
     });
+  });
+  it('carries the note, cleaned the way the speaker keeps it, and shows the stored one', () => {
+    expect(webhookAction({ enabled: true, url: 'http://a/b', note: '  Lamp\n<b>on</b>  ' }).note).toBe('Lamp bon/b');
+    const cfg = { buttons: { preset2: { enabled: true, url: 'http://192.0.2.1/x', note: 'Kitchen light' } } };
+    expect(webhookDraft(cfg, 2, DEV).note).toBe('Kitchen light');
+    expect(webhookDraft({}, 2, DEV).note).toBe('');
   });
 });
 
@@ -80,7 +86,7 @@ describe('withKeyWebhook: read, change one key, write back', () => {
     const draft = { enabled: true, url: ` ${HA}2 `, method: 'POST', body: '{"key":"preset3"}', mode: 'replace' };
     const out = withKeyWebhook(before, 3, draft);
     expect(out.buttons.preset3).toEqual({
-      enabled: true, type: 'http', method: 'POST', url: `${HA}2`, body: '{"key":"preset3"}', content_type: '', mode: 'replace',
+      enabled: true, type: 'http', method: 'POST', url: `${HA}2`, body: '{"key":"preset3"}', content_type: '', note: '', mode: 'replace',
     });
     const rest = doc();
     for (const id of Object.keys(rest.buttons)) expect(out.buttons[id], id).toEqual(rest.buttons[id]);
@@ -91,7 +97,7 @@ describe('withKeyWebhook: read, change one key, write back', () => {
   });
   it('keeps what an integration stored on the key and the form does not show', () => {
     const out = withKeyWebhook(doc(), 1, { enabled: false, url: HA, method: 'POST', body: '{"key":"preset1","speaker":"device-id-here"}', mode: 'additional' });
-    expect(out.buttons.preset1).toEqual({ ...doc().buttons.preset1, enabled: false });
+    expect(out.buttons.preset1).toEqual({ ...doc().buttons.preset1, enabled: false, note: '' });
   });
   it('takes the entry away when it is switched off and has no address', () => {
     const out = withKeyWebhook(doc(), 1, { enabled: false, url: '', method: 'POST', body: '', mode: 'additional' });
@@ -101,7 +107,7 @@ describe('withKeyWebhook: read, change one key, write back', () => {
   it('changes nothing for a key pressed twice, and copes with an empty or odd document', () => {
     expect(withKeyWebhook(doc(), 9, { enabled: true, url: HA })).toEqual(normalizeWebhooks(doc()));
     expect(withKeyWebhook(null, 2, { enabled: true, url: HA, method: 'GET' })).toEqual({
-      thumb: {}, buttons: { preset2: { enabled: true, type: 'http', method: 'GET', url: HA, body: '', content_type: '', mode: 'additional' } },
+      thumb: {}, buttons: { preset2: { enabled: true, type: 'http', method: 'GET', url: HA, body: '', content_type: '', note: '', mode: 'additional' } },
     });
     expect(normalizeWebhooks({ thumb: 'x', buttons: [] })).toEqual({ thumb: {}, buttons: {} });
   });

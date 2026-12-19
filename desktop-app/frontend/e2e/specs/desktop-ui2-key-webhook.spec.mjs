@@ -106,7 +106,7 @@ test.describe('UI 2.0 key editor, Webhook tab', () => {
     // The speaker got the whole document: key 3's entry, everything else as it was.
     const doc = await kept(page);
     expect(doc.buttons.preset3).toEqual({
-      enabled: true, type: 'http', method: 'POST', url: HA, body: `{"key":"preset3","speaker":"${LR.deviceID}"}`, content_type: '', mode: 'replace',
+      enabled: true, type: 'http', method: 'POST', url: HA, body: `{"key":"preset3","speaker":"${LR.deviceID}"}`, content_type: '', note: '', mode: 'replace',
     });
     expect(doc.buttons.preset1).toEqual(KEPT.buttons.preset1);
     expect(doc.buttons.preset2).toEqual(KEPT.buttons.preset2);
@@ -171,7 +171,7 @@ test.describe('UI 2.0 key editor, Webhook tab', () => {
     await expect(result(page)).toHaveText(L('whSavedOff', { n: 1, name: NAME }));
     await expect(key(page, 1)).not.toContainText(L('whBadge'));
     const doc = await kept(page);
-    expect(doc.buttons.preset1).toEqual({ ...KEPT.buttons.preset1, enabled: false });
+    expect(doc.buttons.preset1).toEqual({ ...KEPT.buttons.preset1, enabled: false, note: '' });
   });
 
   test('5. a key pressed twice and a Wake-on-LAN key say where their webhook is, and lead there', async ({ app }) => {
@@ -215,6 +215,29 @@ test.describe('UI 2.0 key editor, Webhook tab', () => {
     const tab = editor(page).getByRole('tab', { name: L('srcWebhook') });
     await expect(tab).toBeFocused();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('6b. a key\'s note is written in the editor, kept with the request and shown on the key\'s tag', async ({ app }) => {
+    const { page } = app;
+    await openKeys(page);
+    await openWebhookTab(page, 3);
+    const panel = editor(page).getByRole('tabpanel');
+    await panel.getByLabel(L('whEnabled', { n: 3 })).check();
+    await panel.getByLabel(L('whUrl')).fill('http://192.0.2.8/lamp/on');
+    const note = panel.getByLabel(en('settingsView.webhookNoteLabel'));
+    await expect(note).toHaveAttribute('maxlength', '120');
+    await note.fill('Living-room <b>lamp</b> on');
+    await panel.getByRole('button', { name: L('whSaveName', { n: 3, name: NAME }) }).click();
+    await expect(result(page)).toHaveText(L('whSaved', { n: 3, name: NAME }));
+    // Saved as plain text; the tag on the key says it, the tag on key 1
+    // (Home Assistant's, no note) gives the automatic description.
+    expect((await kept(page)).buttons.preset3.note).toBe('Living-room blamp/b on');
+    await expect(key(page, 3).locator('.kae-key-badge')).toHaveAttribute('title', 'Living-room blamp/b on');
+    await expect(key(page, 1).locator('.kae-key-badge')).toHaveAttribute('title', en('settingsView.webhookAutoHa'));
+    // Back on the key, the form shows the note again.
+    await key(page, 1).click();
+    await key(page, 3).click();
+    await expect(panel.getByLabel(en('settingsView.webhookNoteLabel'))).toHaveValue('Living-room blamp/b on');
   });
 
   for (const theme of ['dark', 'light']) {
