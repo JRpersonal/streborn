@@ -773,6 +773,20 @@ func (a *agent) buildMarge() error {
 	// behind it, record passively which names the console looks up and where
 	// it connects (#2091). Looks for the link three times after start, then
 	// does nothing on a speaker without one.
+	// console_tls: the Lifestyle console experiment (#2091, consolecloud.go).
+	// On a Lifestyle module with a console link the console's Bose names
+	// point at STR and dnsmasq is reloaded once; the section shows whether
+	// the console accepts STR's certificate and which paths it asks for.
+	// The recorder above hands it the link; it reads /info once to gate.
+	if a.hostsMgr != nil {
+		consoleCloudExp.configure(a.hostsMgr, func(ctx context.Context) (string, error) {
+			info, err := boxapi.New(a.flags.boxHost).GetInfo(ctx)
+			return info.Type, err
+		}, logger.With("comp", "consolecloud"))
+	} else {
+		consoleCloudExp.configure(nil, nil, logger.With("comp", "consolecloud"))
+	}
+	webui.RegisterDebugSection("console_tls", consoleTLSDebugSection)
 	go runConsoleRecorder(ctx, logger.With("comp", "consoletraffic"))
 	// internet: the passive "can this speaker reach the internet" verdict
 	// (internal/internet) behind /api/agent/version's internet field, with
@@ -2043,7 +2057,7 @@ func (a *agent) bindListeners() error {
 	// mid-init in a respawn loop. Listeners up first means :8888
 	// answers in 1-2s and the watchdog sees BOUND=1 from the
 	// first check.
-	startHTTP(ctx, &a.wg, a.errs, "marge", a.flags.margeAddr, margeSrv.Handler(), logger)
+	startHTTP(ctx, &a.wg, a.errs, "marge", a.flags.margeAddr, withConsoleTLS(consoleTLSRec, margeSrv.Handler()), logger)
 	startHTTP(ctx, &a.wg, a.errs, "bmx", a.flags.bmxAddr, bmxSrv.Handler(), logger)
 	a.wg.Add(1)
 	go func() {
@@ -2192,6 +2206,7 @@ func (a *agent) startBackground() error {
 				logResourceHealth(logger, spotifyMgr)
 				checkNetworkReachability(logger, reachWifi)
 				leaseRec.check()
+				consoleCloudExp.check()
 			case <-guard.C:
 				memoryGuardCheck(logger, spotifyMgr, a.flags.boxHost, a.webuiSrv)
 			}
@@ -2509,12 +2524,15 @@ func (a *agent) startDeferred() error {
 				logger.Error("TLS cert not loadable, continuing without TLS listener", "err", err)
 				return
 			}
-			tlsConfig := &tls.Config{
+			// withConsoleHello and withConsoleTLS note a Lifestyle console's
+			// handshakes and requests (consoletls.go); every other client
+			// passes untouched.
+			tlsConfig := withConsoleHello(consoleTLSRec, &tls.Config{
 				Certificates: []tls.Certificate{cert},
 				MinVersion:   tls.VersionTLS12,
-			}
+			})
 			startHTTPS(ctx, &a.wg, a.errs, "marge-tls", a.flags.margeTLSAddr,
-				margeSrv.Handler(), tlsConfig, logger)
+				withConsoleTLS(consoleTLSRec, margeSrv.Handler()), tlsConfig, logger)
 		}()
 	}
 

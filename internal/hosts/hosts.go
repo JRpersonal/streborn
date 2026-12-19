@@ -100,10 +100,39 @@ func IoTEntries() []Entry {
 	}
 }
 
+// ConsoleNames are the Bose cloud names a Lifestyle console's screen side
+// asks the SoundTouch module for on every wake (discussion #2091, the v1.20.2
+// console recorder). On a Lifestyle module with the console link up they are
+// pointed at the module's own address on that link instead of 127.0.0.1,
+// which on the console would be the console's own loopback
+// (SetConsoleLink). streamingoauth.bose.com is not redirected anywhere else.
+var ConsoleNames = []string{
+	"streaming.bose.com",
+	"content.api.bose.io",
+	"streamingoauth.bose.com",
+}
+
 // Manager manages a marked block in /etc/hosts.
 type Manager struct {
 	path   string
 	logger *slog.Logger
+
+	// mu serialises Apply, Restore and the console link changes: the
+	// deferred redirect, the NTP pinning and the console experiment write
+	// the same file from their own goroutines.
+	mu sync.Mutex
+	// last is what the last Apply was asked to write, before the console
+	// link rewrote it, so a console link change can re-render it.
+	last    []Entry
+	applied bool
+	// consoleAddr, when set, is where ConsoleNames point (consoleEntries);
+	// consoleKeepLoopback keeps the 127.0.0.1 line first for the module's
+	// own lookups.
+	consoleAddr         string
+	consoleKeepLoopback bool
+	// consoleWritten is called once, after the first Apply that wrote the
+	// console names at consoleAddr.
+	consoleWritten func()
 }
 
 // New creates a Manager. If path is empty, /etc/hosts is used.
@@ -117,6 +146,126 @@ func New(path string, logger *slog.Logger) *Manager {
 // Apply inserts the marked block with the entries into /etc/hosts
 // and replaces any existing old block.
 func (m *Manager) Apply(entries []Entry) error {
+	m.mu.Lock()
+	m.last = append([]Entry(nil), entries...)
+	m.applied = true
+	cb, err := m.applyLocked()
+	m.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+	return err
+}
+
+// SetConsoleLink points ConsoleNames at addr, the module's own address on the
+// link to a Lifestyle console, and rewrites the block at once when one was
+// applied before. With keepLoopback the 127.0.0.1 line of each name stays
+// first and the addr line follows it: the module's own lookups (first match
+// wins) keep loopback, and a dnsmasq started with --localise-queries hands the
+// console only the address on its own link. Without it the names point at
+// addr alone; the module still reaches its own listeners there, because addr
+// is one of its own addresses.
+//
+// written is called once, after the first write that carries the names at
+// addr (now, or at the later Apply of the full block when only the early
+// Alexa entries are in place yet). It is not called again for later writes.
+func (m *Manager) SetConsoleLink(addr string, keepLoopback bool, written func()) error {
+	m.mu.Lock()
+	m.consoleAddr = addr
+	m.consoleKeepLoopback = keepLoopback
+	m.consoleWritten = written
+	var cb func()
+	var err error
+	if m.applied {
+		cb, err = m.applyLocked()
+	}
+	m.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+	return err
+}
+
+// ClearConsoleLink puts ConsoleNames back on 127.0.0.1 (and drops
+// streamingoauth.bose.com again), rewriting the block when one was applied.
+func (m *Manager) ClearConsoleLink() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.consoleAddr == "" {
+		return nil
+	}
+	m.consoleAddr = ""
+	m.consoleWritten = nil
+	if !m.applied {
+		return nil
+	}
+	_, err := m.applyLocked()
+	return err
+}
+
+// consoleEntries rewrites entries for the console link. Only a block that
+// carries the marge names is touched: the early Alexa-only block stays as it
+// is, so the console is never pointed at the module before marge answers.
+func consoleEntries(entries []Entry, addr string, keepLoopback bool) ([]Entry, bool) {
+	if addr == "" {
+		return entries, false
+	}
+	isConsoleName := func(h string) bool {
+		for _, n := range ConsoleNames {
+			if strings.EqualFold(n, h) {
+				return true
+			}
+		}
+		return false
+	}
+	carries := false
+	for _, e := range entries {
+		if isConsoleName(e.Host) {
+			carries = true
+			break
+		}
+	}
+	if !carries {
+		return entries, false
+	}
+	out := make([]Entry, 0, len(entries)+2*len(ConsoleNames))
+	seen := map[string]bool{}
+	for _, e := range entries {
+		if !isConsoleName(e.Host) {
+			out = append(out, e)
+			continue
+		}
+		seen[strings.ToLower(e.Host)] = true
+		if keepLoopback {
+			out = append(out, e)
+		}
+		out = append(out, Entry{IP: addr, Host: e.Host})
+	}
+	for _, n := range ConsoleNames {
+		if !seen[n] {
+			out = append(out, Entry{IP: addr, Host: n})
+		}
+	}
+	return out, true
+}
+
+// applyLocked writes m.last with the console link applied. It returns the
+// console callback when this write is the first that carries the console
+// names, for the caller to run after unlocking.
+func (m *Manager) applyLocked() (func(), error) {
+	entries, console := consoleEntries(m.last, m.consoleAddr, m.consoleKeepLoopback)
+	if err := m.write(entries); err != nil {
+		return nil, err
+	}
+	if console && m.consoleWritten != nil {
+		cb := m.consoleWritten
+		m.consoleWritten = nil
+		return cb, nil
+	}
+	return nil, nil
+}
+
+func (m *Manager) write(entries []Entry) error {
 	current, err := os.ReadFile(m.path)
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("read hosts: %w", err)
@@ -160,6 +309,9 @@ func (m *Manager) Apply(entries []Entry) error {
 
 // Restore removes the marked block from /etc/hosts again.
 func (m *Manager) Restore() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.applied = false
 	current, err := os.ReadFile(m.path)
 	if err != nil {
 		if os.IsNotExist(err) {

@@ -7,8 +7,12 @@
 //     /mnt/nv/... (see DefaultCADir).
 //  2. With this root CA a server cert is signed that contains the Bose
 //     cloud domains as SubjectAltNames (streaming.bose.com,
-//     content.api.bose.io, events.api.bosecm.com, worldwide.bose.com).
-//  3. On subsequent starts the files are loaded instead of regenerated.
+//     content.api.bose.io, streamingoauth.bose.com, events.api.bosecm.com,
+//     worldwide.bose.com).
+//  3. On subsequent starts the files are loaded instead of regenerated. A
+//     server cert that lacks a name DefaultDomains gained since is re-issued
+//     from the same root CA (reissueServerCert), so the speaker's trust store
+//     stays as it is.
 //
 // For the Bose box to accept our certs, the root CA must be entered as
 // trusted in the system trust store. The setup-tls.sh script does that
@@ -36,11 +40,16 @@ import (
 // DefaultCADir is the persistence path on the box.
 const DefaultCADir = "/mnt/nv/streborn/ca"
 
-// DefaultDomains are the SANs the server cert covers. Identical to
-// internal/hosts.DefaultEntries so everything matches.
+// DefaultDomains are the SANs the server cert covers: every name in
+// internal/hosts.DefaultEntries and hosts.ConsoleNames that marge-tls answers,
+// plus a few the firmware used to reach. streamingoauth.bose.com was added for
+// the Lifestyle console experiment (#2091): the console asks for it on every
+// wake. A name added here reaches speakers that already hold a bundle through
+// the server cert re-issue in EnsureBundle.
 var DefaultDomains = []string{
 	"streaming.bose.com",
 	"content.api.bose.io",
+	"streamingoauth.bose.com",
 	"events.api.bosecm.com",
 	"worldwide.bose.com",
 	"7f5055e9ff15f2a5035a488b81ec10f4.api.radiotime.com",
@@ -136,6 +145,23 @@ func (m *Manager) EnsureBundle() (*Bundle, bool, error) {
 			m.logger.Warn("TLS bundle has stale validity window, regenerating",
 				"dir", m.dir)
 			regenerated = true
+		} else if missing := m.missingDomains(bundle); len(missing) > 0 {
+			// Same root CA, new server cert: the trust store already holds
+			// the root, so nothing on the speaker's side has to change.
+			reissued, rerr := m.reissueServerCert(bundle)
+			if rerr != nil {
+				m.logger.Warn("TLS server cert lacks names but could not be re-issued, keeping the old one",
+					"missing", missing, "err", rerr)
+				return bundle, false, nil
+			}
+			if serr := m.save(reissued); serr != nil {
+				m.logger.Warn("TLS server cert re-issued but not saved, using it for this run",
+					"missing", missing, "err", serr)
+				return reissued, false, nil
+			}
+			m.logger.Info("TLS server cert re-issued for new names, root CA unchanged",
+				"dir", m.dir, "added", missing)
+			return reissued, false, nil
 		} else {
 			m.logger.Info("TLS bundle loaded", "dir", m.dir)
 			return bundle, false, nil
@@ -180,6 +206,94 @@ func (m *Manager) bundleNeedsRegen(b *Bundle) bool {
 	// new bundles last decades.
 	threshold := time.Now().Add(365 * 24 * time.Hour)
 	return cert.NotAfter.Before(threshold)
+}
+
+// missingDomains lists the names in m.domains the loaded server cert does not
+// carry. An unreadable cert lists none: bundleNeedsRegen already handles it.
+func (m *Manager) missingDomains(b *Bundle) []string {
+	block, _ := pem.Decode(b.ServerCertPEM)
+	if block == nil {
+		return nil
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil
+	}
+	have := map[string]bool{}
+	for _, n := range cert.DNSNames {
+		have[n] = true
+	}
+	var missing []string
+	for _, d := range m.domains {
+		if !have[d] {
+			missing = append(missing, d)
+		}
+	}
+	return missing
+}
+
+// reissueServerCert signs a new server cert for m.domains with the bundle's
+// existing root CA. The root and its key stay byte for byte the same.
+func (m *Manager) reissueServerCert(b *Bundle) (*Bundle, error) {
+	rootBlock, _ := pem.Decode(b.RootCAPEM)
+	if rootBlock == nil {
+		return nil, errors.New("root CA is not PEM")
+	}
+	rootCert, err := x509.ParseCertificate(rootBlock.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("parse root CA: %w", err)
+	}
+	keyBlock, _ := pem.Decode(b.RootKeyPEM)
+	if keyBlock == nil {
+		return nil, errors.New("root key is not PEM")
+	}
+	rootKey, err := x509.ParseECPrivateKey(keyBlock.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("parse root key: %w", err)
+	}
+	serverCertPEM, serverKeyPEM, err := m.signServerCert(rootCert, rootKey)
+	if err != nil {
+		return nil, err
+	}
+	return &Bundle{
+		RootCAPEM:     b.RootCAPEM,
+		RootKeyPEM:    b.RootKeyPEM,
+		ServerCertPEM: serverCertPEM,
+		ServerKeyPEM:  serverKeyPEM,
+	}, nil
+}
+
+// signServerCert creates a server key and a cert for m.domains signed by root.
+func (m *Manager) signServerCert(rootCert *x509.Certificate, rootKey *ecdsa.PrivateKey) (certPEM, keyPEM []byte, err error) {
+	serverKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, nil, fmt.Errorf("server key: %w", err)
+	}
+	serverSerial, err := randomSerial()
+	if err != nil {
+		return nil, nil, err
+	}
+	serverTpl := &x509.Certificate{
+		SerialNumber: serverSerial,
+		Subject: pkix.Name{
+			CommonName:   m.domains[0],
+			Organization: []string{"STR"},
+		},
+		NotBefore:   notBeforeFixed,
+		NotAfter:    notAfterFixed,
+		KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		DNSNames:    m.domains,
+	}
+	serverDER, err := x509.CreateCertificate(rand.Reader, serverTpl, rootCert, &serverKey.PublicKey, rootKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("sign server cert: %w", err)
+	}
+	keyPEM, err = encodeECKey(serverKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: serverDER}), keyPEM, nil
 }
 
 // load reads all four files from the directory. ErrNotExist if even a
@@ -263,47 +377,23 @@ func (m *Manager) generate() (*Bundle, error) {
 		return nil, fmt.Errorf("sign root CA: %w", err)
 	}
 
-	// Server key
-	serverKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, fmt.Errorf("server key: %w", err)
-	}
-	serverSerial, err := randomSerial()
-	if err != nil {
-		return nil, err
-	}
-	serverTpl := &x509.Certificate{
-		SerialNumber: serverSerial,
-		Subject: pkix.Name{
-			CommonName:   m.domains[0],
-			Organization: []string{"STR"},
-		},
-		NotBefore:   notBeforeFixed,
-		NotAfter:    notAfterFixed,
-		KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-		DNSNames:    m.domains,
-	}
-	// Sign with the root CA
+	// Server cert, signed with the root CA
 	rootCert, err := x509.ParseCertificate(rootDER)
 	if err != nil {
 		return nil, fmt.Errorf("parse root cert: %w", err)
 	}
-	serverDER, err := x509.CreateCertificate(rand.Reader, serverTpl, rootCert, &serverKey.PublicKey, rootKey)
+	serverCertPEM, serverKeyPEM, err := m.signServerCert(rootCert, rootKey)
 	if err != nil {
-		return nil, fmt.Errorf("sign server cert: %w", err)
+		return nil, err
 	}
 
 	// PEM encode
 	bundle := &Bundle{
 		RootCAPEM:     pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rootDER}),
-		ServerCertPEM: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: serverDER}),
+		ServerCertPEM: serverCertPEM,
+		ServerKeyPEM:  serverKeyPEM,
 	}
 	bundle.RootKeyPEM, err = encodeECKey(rootKey)
-	if err != nil {
-		return nil, err
-	}
-	bundle.ServerKeyPEM, err = encodeECKey(serverKey)
 	if err != nil {
 		return nil, err
 	}
