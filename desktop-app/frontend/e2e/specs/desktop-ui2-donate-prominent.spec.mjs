@@ -62,6 +62,23 @@ async function clipped(page) {
   }).map((el) => el.dataset.donate));
 }
 
+// contrast: the words, the PayPal wordmark and the icons of each button
+// against the button's own (tinted) ground, read back through a canvas so
+// color-mix() resolves to plain sRGB.
+async function contrast(page) {
+  return page.locator('#ui2Support [data-donate]').evaluateAll((els) => {
+    const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const lum = (c) => { const f = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    return els.map((el) => {
+      const bg = rgb(getComputedStyle(el).backgroundColor);
+      const parts = [...el.querySelectorAll('.donate-btn-label, .pay, .pal, .donate-btn-icon')].filter((n) => n.getClientRects().length > 0);
+      return Math.min(...parts.map((n) => ratio(rgb(getComputedStyle(n).color), bg)));
+    });
+  });
+}
+
 async function expectReachable(page, what) {
   const card = page.locator('#ui2Sidebar #ui2Support');
   await expect(card, what).toBeVisible();
@@ -73,6 +90,8 @@ async function expectReachable(page, what) {
   for (const b of await btns.all()) await expect(b, what).toBeInViewport({ ratio: 1 });
   expect(await onTop(page), what).toEqual([true, true, true]);
   expect(await clipped(page), what).toEqual([]);
+  // In their brand colours and still readable: WCAG AA on the tinted ground.
+  for (const r of await contrast(page)) expect(r, what).toBeGreaterThanOrEqual(4.5);
   // Still a comfortable target: at least 36px high.
   const sizes = await btns.evaluateAll((els) => els.map((el) => el.offsetHeight));
   for (const h of sizes) expect(h, what).toBeGreaterThanOrEqual(36);

@@ -322,6 +322,10 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
     expect(btn).toMatch(/border-radius: 999px/);
     expect(btn).toMatch(/border: 1px solid/);
     expect(btn).toMatch(/color: var\(--u-text\)/);
+    // Clearly in their brand colours (Jens, 2026-12-19): a 28% tint of the
+    // provider's colour, framed in its brand tone; still no saturated fill.
+    expect(btn).toMatch(/background: color-mix\(in srgb, var\(--dc-tint\) 28%, var\(--u-sidebar\)\)/);
+    expect(btn).toMatch(/border: 1px solid var\(--dc-brand\)/);
     // No brand glow on any of the three.
     expect(css).not.toMatch(/#ui2Support[^{]*\{[^}]*box-shadow/);
     // No rule anywhere in the shell hides the card or its buttons.
