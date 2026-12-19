@@ -11,9 +11,12 @@ import (
 	"time"
 )
 
-// The real capture on loopback: it sees a datagram sent there, and Close
-// wakes a read that is waiting. Needs CAP_NET_RAW, so it skips in an
-// unprivileged CI run.
+// The real capture on loopback: it sees a datagram sent there in BOTH
+// directions, and Close wakes a read that is waiting. On loopback the kernel
+// reports a sent packet once as sent and once as received; a capture that
+// only ever reports the received copy is the #2091 fault (no answer seen on
+// the console link), so the test insists on the sent copy. Needs CAP_NET_RAW,
+// so it skips in an unprivileged CI run.
 func TestLinkCaptureOnLoopback(t *testing.T) {
 	src, err := openLinkCapture("lo")
 	if err != nil {
@@ -39,14 +42,20 @@ func TestLinkCaptureOnLoopback(t *testing.T) {
 	found := make(chan bool, 1)
 	go func() {
 		buf := make([]byte, 2048)
+		var in, out bool
 		for {
-			n, err := src.Read(buf)
+			n, dir, err := src.Read(buf)
 			if err != nil {
 				found <- false
 				return
 			}
 			p := buf[:n]
-			if n >= 28 && p[0]>>4 == 4 && p[9] == 17 && binary.BigEndian.Uint16(p[22:24]) == port {
+			if dir == dirSkip || n < 28 || p[0]>>4 != 4 || p[9] != 17 || binary.BigEndian.Uint16(p[22:24]) != port {
+				continue
+			}
+			in = in || dir == dirIn
+			out = out || dir == dirOut
+			if in && out {
 				found <- true
 				return
 			}
@@ -60,13 +69,13 @@ wait:
 		select {
 		case ok := <-found:
 			if !ok {
-				t.Fatal("read failed before the datagram arrived")
+				t.Fatal("read failed before the datagram was seen both ways")
 			}
 			break wait
 		case <-tick.C:
 			_, _ = c.Write([]byte("probe"))
 		case <-deadline:
-			t.Fatal("the capture never saw the datagram")
+			t.Fatal("the capture did not see the datagram both as sent and as received")
 		}
 	}
 
@@ -74,7 +83,7 @@ wait:
 	go func() {
 		buf := make([]byte, 2048)
 		for {
-			if _, err := src.Read(buf); err != nil {
+			if _, _, err := src.Read(buf); err != nil {
 				done <- err
 				return
 			}

@@ -30,6 +30,17 @@ import (
 // is changed. It keeps, per name and per destination, a counter and the last
 // outcome, logs each new one once, and hands the table to the diagnostic.
 //
+// The socket has to see both directions. The questions and connection
+// attempts are frames the module receives from the console; the answers
+// (dnsmasq's reply, the SYN-ACK or RST, forwarded from the internet or sent by
+// the module itself) are frames the module SENDS on the link. Linux mirrors a
+// sent frame only to packet sockets that listen for every protocol, so a
+// socket opened for IPv4 alone saw every question and no answer, and marked
+// everything "no-answer" (#2091). Each frame therefore carries the direction
+// the kernel reports for it, and observe only believes a console-sent packet
+// that arrived and a console-bound packet that left: that also keeps a frame
+// the kernel reports twice (loopback) from counting twice.
+//
 // Like internal_link it names every address by its side (module, console,
 // lan, internet, loopback), never by its number: the anonymiser folds them all
 // onto one placeholder, and "the answer was the console's own loopback" is the
@@ -106,11 +117,15 @@ type consoleDestRow struct {
 // consoleTrafficSnapshot is the console_traffic part of internal_link.
 type consoleTrafficSnapshot struct {
 	// State says whether the recorder runs, and why not if it does not.
-	State      string           `json:"state"`
-	Iface      string           `json:"iface,omitempty"`
-	Since      *time.Time       `json:"since,omitempty"`
-	LastPacket *time.Time       `json:"lastPacket,omitempty"`
-	Packets    uint64           `json:"packets"`
+	State      string     `json:"state"`
+	Iface      string     `json:"iface,omitempty"`
+	Since      *time.Time `json:"since,omitempty"`
+	LastPacket *time.Time `json:"lastPacket,omitempty"`
+	Packets    uint64     `json:"packets"`
+	// PacketsIn and PacketsOut split Packets by direction (received from the
+	// console, sent towards it); they compare to the link's rx and tx counts.
+	PacketsIn  uint64           `json:"packetsIn"`
+	PacketsOut uint64           `json:"packetsOut"`
 	Dropped    uint64           `json:"droppedFull,omitempty"`
 	Names      []consoleNameRow `json:"names"`
 	Dests      []consoleDestRow `json:"destinations"`
@@ -135,12 +150,14 @@ type consoleRecorder struct {
 	netw, mask, self, bc uint32
 	linkSet              bool
 
-	packets uint64
-	dropped uint64
-	seq     int
-	names   map[string]*consoleNameRow
-	dests   map[consoleDestKey]*consoleDestRow
-	ipNames map[[4]byte]string
+	packets    uint64
+	packetsIn  uint64
+	packetsOut uint64
+	dropped    uint64
+	seq        int
+	names      map[string]*consoleNameRow
+	dests      map[consoleDestKey]*consoleDestRow
+	ipNames    map[[4]byte]string
 
 	lastSweep time.Time
 
@@ -225,9 +242,57 @@ func (r *consoleRecorder) answerSide(ip [4]byte) string {
 	return s
 }
 
-// observe takes one IPv4 packet seen on the link. It returns quickly for
-// everything that does not start or answer a conversation of the console.
-func (r *consoleRecorder) observe(pkt []byte, now time.Time) {
+// linkDir is the way a frame crossed the console link, seen from the module.
+type linkDir uint8
+
+const (
+	// dirSkip is a frame the recorder does not look at: not IPv4, or a copy
+	// the kernel reports for another reason (another host's frame, a looped
+	// multicast).
+	dirSkip linkDir = iota
+	// dirIn is a frame the module received on the link: the console sent it.
+	dirIn
+	// dirOut is a frame the module sent on the link: towards the console.
+	dirOut
+)
+
+// Packet types and the IPv4 protocol number as a Linux packet socket reports
+// them in sockaddr_ll (linux/if_packet.h, linux/if_ether.h). They live here,
+// not in the Linux file, so the classification is tested on every platform.
+const (
+	pktHost      = 0 // PACKET_HOST: addressed to the module
+	pktBroadcast = 1 // PACKET_BROADCAST
+	pktMulticast = 2 // PACKET_MULTICAST
+	pktOtherHost = 3 // PACKET_OTHERHOST: only in promiscuous mode
+	pktOutgoing  = 4 // PACKET_OUTGOING: the module sent it
+	pktLoopback  = 5 // PACKET_LOOPBACK: an own multicast looped back
+	ethPIPv4     = 0x0800
+)
+
+// classifyFrame maps what the kernel reports for a captured frame (the
+// ethertype in host byte order and the packet type) to its direction on the
+// link. Only IPv4 is kept. An outgoing frame is the module talking to the
+// console: dnsmasq's answers and the SYN-ACK or RST of a connection.
+func classifyFrame(proto uint16, pkttype uint8) linkDir {
+	if proto != ethPIPv4 {
+		return dirSkip
+	}
+	switch pkttype {
+	case pktHost, pktBroadcast, pktMulticast:
+		return dirIn
+	case pktOutgoing:
+		return dirOut
+	}
+	return dirSkip
+}
+
+// observe takes one IPv4 packet seen on the link and the way it went. It
+// returns quickly for everything that does not start or answer a
+// conversation of the console.
+func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
+	if dir != dirIn && dir != dirOut {
+		return
+	}
 	if len(pkt) < 20 || pkt[0]>>4 != 4 {
 		return
 	}
@@ -254,8 +319,16 @@ func (r *consoleRecorder) observe(pkt []byte, now time.Time) {
 		return
 	}
 	r.packets++
+	if dir == dirIn {
+		r.packetsIn++
+	} else {
+		r.packetsOut++
+	}
 	r.last = now
-	from, to := r.isConsole(src), r.isConsole(dst)
+	// The console's packets arrive, the packets for it leave. A frame seen
+	// the other way round is a second copy of one already counted.
+	from := dir == dirIn && r.isConsole(src)
+	to := dir == dirOut && r.isConsole(dst)
 	if !from && !to {
 		return
 	}
@@ -613,12 +686,14 @@ func (r *consoleRecorder) snapshot(now time.Time) consoleTrafficSnapshot {
 		r.sweep(now)
 	}
 	s := consoleTrafficSnapshot{
-		State:   r.state,
-		Iface:   r.iface,
-		Packets: r.packets,
-		Dropped: r.dropped,
-		Names:   make([]consoleNameRow, 0, len(r.names)),
-		Dests:   make([]consoleDestRow, 0, len(r.dests)),
+		State:      r.state,
+		Iface:      r.iface,
+		Packets:    r.packets,
+		PacketsIn:  r.packetsIn,
+		PacketsOut: r.packetsOut,
+		Dropped:    r.dropped,
+		Names:      make([]consoleNameRow, 0, len(r.names)),
+		Dests:      make([]consoleDestRow, 0, len(r.dests)),
 	}
 	if !r.since.IsZero() {
 		t := r.since
@@ -643,9 +718,12 @@ func (r *consoleRecorder) snapshot(now time.Time) consoleTrafficSnapshot {
 	return s
 }
 
-// packetSource delivers the IPv4 packets seen on one interface.
+// packetSource delivers the frames seen on one interface, both the ones it
+// receives and the ones it sends, each with its direction. A frame the
+// recorder does not look at comes back as dirSkip, so the busy valve still
+// counts it.
 type packetSource interface {
-	Read(buf []byte) (int, error)
+	Read(buf []byte) (int, linkDir, error)
 	Close() error
 }
 
@@ -658,7 +736,7 @@ func (r *consoleRecorder) run(ctx context.Context, src packetSource, now func() 
 	buf := make([]byte, 2048)
 	errs := 0
 	for {
-		n, err := src.Read(buf)
+		n, dir, err := src.Read(buf)
 		if err != nil {
 			if ctx.Err() != nil {
 				return "stopped: agent shutting down"
@@ -674,7 +752,7 @@ func (r *consoleRecorder) run(ctx context.Context, src packetSource, now func() 
 		}
 		errs = 0
 		t := now()
-		r.observe(buf[:n], t)
+		r.observe(buf[:n], dir, t)
 		if r.busy(t) {
 			return "stopped: the link carries more than " + strconv.Itoa(consoleBusyBatch) + " packets per second, recording switched itself off"
 		}
