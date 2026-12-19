@@ -81,6 +81,14 @@ type PowerEvent struct {
 	// takes over from the television (#2591, 2026-12-17 08:31:47); the
 	// agent leaves it alone when the bus agrees the speaker was on.
 	AfterWake bool
+	// FirstOfRun is set on the first transition this reader delivers: its
+	// memory of the ring starts empty with the agent, so it cannot tell
+	// whether a standby came before. Right after an agent update the speaker
+	// is usually on, and a wake line the CineMate's adapter logged then was
+	// acted on as a power-on (#2591, v1.20.1 diagnostic: the start volume set
+	// 340 ms after the listener set a level). The agent treats such a wake
+	// like an AfterWake one: left alone when the bus says the speaker is on.
+	FirstOfRun bool
 }
 
 // PowerHandler receives every deduplicated PowerEvent, on the reader's
@@ -150,10 +158,12 @@ func (f *forensics) powerEvent(ev Event) (pev PowerEvent, deliver bool, unconfir
 		return PowerEvent{}, false, max(since, time.Nanosecond)
 	}
 	afterWake := kind == PowerWake && f.lastPower.Kind == PowerWake
+	firstOfRun := f.lastPower.Kind == ""
 	f.lastPower = PowerEvent{Kind: kind, Source: source, At: ev.At, Class: ev.Class}
 	f.powerTransitions++
 	pev = f.lastPower
 	pev.AfterWake = afterWake
+	pev.FirstOfRun = firstOfRun
 	return pev, true, 0
 }
 

@@ -50,3 +50,33 @@ func TestHandleMessage_SourceLeftCarriesTheAccountOfTheSourceLeft(t *testing.T) 
 		}
 	}
 }
+
+// After an agent restart the tracker starts empty, and the first takeover of
+// a CineMate on its TV input read from="" (#2591, v1.20.1 diagnostic): Stop
+// then had nothing to hand back. The reconnect probe's /now_playing read
+// seeds the source, and a frame that came first always wins.
+func TestSeedSourceFillsAnEmptyTrackerOnly(t *testing.T) {
+	h := &sourceLeftHandler{}
+	c := newTestClient(h)
+	frame := []byte(`<updates deviceID="x"><nowPlayingUpdated><nowPlaying source="LOCAL_INTERNET_RADIO">` +
+		`<ContentItem source="LOCAL_INTERNET_RADIO"/><playStatus>PLAY_STATE</playStatus></nowPlaying></nowPlayingUpdated></updates>`)
+	if c.SeedSource("") {
+		t.Fatal("an empty read seeded the tracker")
+	}
+	if !c.SeedSource("LOCAL") {
+		t.Fatal("the seed was refused by an empty tracker")
+	}
+	if c.SeedSource("STANDBY") {
+		t.Fatal("a second seed replaced the first")
+	}
+	c.handleMessage(context.Background(), frame)
+	h.mu.Lock()
+	got := append([]string(nil), h.left...)
+	h.mu.Unlock()
+	if len(got) != 1 || got[0] != "LOCAL/>LOCAL_INTERNET_RADIO" {
+		t.Fatalf("source changes %q, want the takeover from LOCAL", got)
+	}
+	if c.SeedSource("LOCAL") {
+		t.Fatal("a seed replaced the source a frame named")
+	}
+}

@@ -1834,6 +1834,9 @@ func (a *agent) buildBoxLink() error {
 	// A wake the ring logs while the bus has had the speaker on all along
 	// is not a power-on (a CineMate's display waking for STR's radio).
 	wsHandler.busAwakeFor = wsClient.AwakeFor
+	// The reconnect probe's read fills the bus's source while no frame has
+	// named one, which after an agent restart is the case.
+	wsHandler.seedBusSource = wsClient.SeedSource
 	// The same ring carries the firmware's own forensics (why a stream did
 	// not start, standby/wake, Wi-Fi, marge complaints, overload). The reader
 	// keeps a bounded classified copy and a redacted tail in RAM for the
