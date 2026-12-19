@@ -1890,7 +1890,8 @@ function applyStaticI18n() {
   set('u2lIssues', T.issues);
   set('lblSleep', T.sleep); set('lblSleepGroup', T.sleepGroup); set('lblSleepOff', T.sleepOff);
   var q = document.getElementById('q');
-  if (q) { q.placeholder = T.qph; q.setAttribute('aria-label', T.find); }
+  if (q) { q.setAttribute('aria-label', T.find); }
+  syncFindPlaceholder();
   var bs = document.getElementById('btnSearch'); if (bs) bs.setAttribute('aria-label', T.searchBtn);
   var bd = document.getElementById('btnDiag'); if (bd) bd.setAttribute('aria-label', T.diagBtn);
   buildShareButtons();
@@ -7215,6 +7216,18 @@ function findScope() {
 }
 function findScopeStations(scope) { return scope === 'any' || scope === 'stations'; }
 function findScopeLibrary(scope) { return scope !== 'stations'; }
+// syncFindPlaceholder makes the search box say what it searches. With the
+// picker on a music library choice it used to keep saying "Station name", so
+// an artist typed there looked like the wrong field (#2615). The picker's own
+// option text is reused, which every language already has.
+function syncFindPlaceholder() {
+  var q = document.getElementById('q');
+  if (!q || typeof T === 'undefined' || !T) return;
+  var scope = findScope();
+  var sel = document.getElementById('libField');
+  var opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+  q.placeholder = (scope === 'stations' || !opt || !opt.textContent) ? T.qph : opt.textContent;
+}
 function findLibField(scope) {
   return (scope === 'album' || scope === 'artist' || scope === 'title') ? scope : 'any';
 }
@@ -7224,6 +7237,7 @@ function setLibServersKnown(n) {
   libServersKnown = n > 0 ? n : 0;
   var row = document.getElementById('libFieldRow');
   if (row) row.hidden = !libServersKnown;
+  syncFindPlaceholder();
 }
 (function wireFindScope(){
   var sel = document.getElementById('libField');
@@ -7234,6 +7248,7 @@ function setLibServersKnown(n) {
   } catch (e) {}
   sel.addEventListener('change', function(){
     try { localStorage.setItem(FIND_SCOPE_KEY, sel.value); } catch (e) {}
+    syncFindPlaceholder();
     // The search the user already typed runs again with the new choice,
     // without a second tap on Search (#1325).
     var q = document.getElementById('q');
