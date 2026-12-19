@@ -66,7 +66,9 @@ releases later.
   short sidebar), outside the box that scrolls, so no window or text size
   moves it below the fold (Jens: "the donate buttons got lost again; very
   prominent, even if they disturb the design"). Never a banner, never a
-  prompt in a success moment.
+  prompt in a success moment. One exception nobody is offered: a hidden
+  toggle for a tester (`src/testerspass.js`) folds the card into a one-line
+  thanks on that one machine.
 - Every empty, loading, offline and error state explains what happened and
   what can be done next. Status is never shown by color alone.
 
