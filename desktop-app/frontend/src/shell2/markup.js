@@ -18,6 +18,7 @@
 import { t } from '../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../utils.js';
 import { donateButtonsHTML } from '../donate.js';
+import { cupAttrs } from '../donatecup.js';
 import { NAV } from './nav.js';
 import { SUBNAV, subnavIds } from './speakers/routes.js';
 import { tabHTML, tabRowHTML } from '../tabrow.js';
@@ -119,7 +120,7 @@ export function shellMarkup() {
     </section>
     </div>
     <section class="ui2-support" id="ui2Support" aria-label="${escapeAttr(t('ui2.help.support'))}">
-      <p class="ui2-support-head"><span class="ui2-support-cup" aria-hidden="true">&#9749;</span> <span class="ui2-support-text">${escapeHtml(t('footer.donateSlogan'))}</span></p>
+      <p class="ui2-support-head"><span class="ui2-support-cup dc-cup" ${cupAttrs()}>&#9749;</span> <span class="ui2-support-text">${escapeHtml(t('footer.donateSlogan'))}</span></p>
       <div class="ui2-donate">${donateButtonsHTML()}</div>
     </section>
     <div class="ui2-side-bottom">

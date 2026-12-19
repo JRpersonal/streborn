@@ -24,7 +24,6 @@ import {
   translateTags,
 } from '../../localization.js';
 import { extractHost, logoImgTag, stationLogoChain } from '../../logos.js';
-import { isTestersPass, toggleTestersPass } from '../../testerspass.js';
 import { playFailedForNoInternet } from '../../nointernet.js';
 import {
   addStationGuideFold,
@@ -201,20 +200,6 @@ export function doRefilter() {
 // ---------- Search ----------
 
 const PAGE_SIZE = 30;
-
-// searchOrPass is what Search and Enter run. One phrase is not a search but a
-// hidden toggle for a tester (testerspass.js): it switches the donate card and
-// empties the field. Everything else searches, synchronously as before, so a
-// field emptied while a search is on its way still drops that search.
-function searchOrPass() {
-  const q = $('searchQ');
-  if (q && isTestersPass(q.value)) {
-    clearSearchField();
-    toggleTestersPass();
-    return undefined;
-  }
-  return doSearch();
-}
 
 async function doSearch() {
   if (!state.currentBox) { showError(t('search.errSelectSpeaker')); return; }
@@ -1157,7 +1142,7 @@ export function mountSearch() {
   $('searchOnlyOK').checked = state.searchOnlyOK;
   $('searchOnlyBose').checked = state.searchOnlyBose;
 
-  $('searchBtn').onclick = () => searchOrPass();
+  $('searchBtn').onclick = () => doSearch();
   $('topBtn').onclick = listButtonClick('topBtn', () => doTop());
   syncSearchModeButtons();
 
@@ -1168,7 +1153,7 @@ export function mountSearch() {
   // question above the results that unfolds into the full guide.
   { const ab = $('addStationOpenBtn'); if (ab) ab.onclick = () => { try { BrowserOpenURL('https://www.radio-browser.info/'); } catch {} }; }
   $('loadMoreBtn').onclick = () => loadMore();
-  $('searchQ').onkeydown = (e) => { if (e.key === 'Enter') searchOrPass(); };
+  $('searchQ').onkeydown = (e) => { if (e.key === 'Enter') doSearch(); };
   $('searchQ').oninput = () => searchInputChanged();
   $('searchCountry').onchange = () => {
     state.searchCountry = $('searchCountry').value;

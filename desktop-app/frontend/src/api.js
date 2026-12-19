@@ -249,6 +249,16 @@ export function SeekTrack(host, port, positionSec) {
   return callOptionalBinding('SeekTrack', [host, port, positionSec]);
 }
 
+// GetDonateCard / SetDonateCard read and store the donate card's look ('card',
+// 'line' or 'cup', donatecup.js) in the app's own settings, so it survives an
+// update or a WebView storage reset. Optional bindings, per the note above.
+export function GetDonateCard() {
+  return callOptionalBinding('GetDonateCard', []);
+}
+export function SetDonateCard(look) {
+  return callOptionalBinding('SetDonateCard', [look]);
+}
+
 // SpotifyPlayMode presses the player's shuffle ('shuffle') or repeat
 // ('repeat') button for the Spotify playlist the speaker plays (#2058) and
 // resolves to { shuffle, repeat } after the step. Optional binding, per the

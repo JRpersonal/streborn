@@ -54,7 +54,6 @@ function fakeDocument() {
         removeAttribute: (k) => { delete attrs[k]; },
         querySelector: () => null,
         querySelectorAll: () => [],
-        insertAdjacentHTML: () => {},
       };
     }
     return nodes[id];
@@ -82,12 +81,6 @@ async function searchFor(text) {
 
 beforeEach(async () => {
   vi.resetModules();
-  const stored = new Map();
-  vi.stubGlobal('localStorage', {
-    getItem: (k) => (stored.has(k) ? stored.get(k) : null),
-    setItem: (k, v) => { stored.set(k, String(v)); },
-    removeItem: (k) => { stored.delete(k); },
-  });
   Object.values(api).forEach((f) => typeof f.mockReset === 'function' && f.mockReset());
   globalThis.document = fakeDocument();
   ({ state } = await import('../../state.js'));
@@ -266,43 +259,5 @@ describe('the UI 2.0 preview at start', () => {
     expect(body.length).toBeGreaterThan(0);
     expect(body).not.toContain('doRefilter(');
     expect(src).not.toContain('discoverLoaded');
-  });
-});
-
-// One phrase is a hidden toggle for a tester, not a search (testerspass.js).
-// Kept out of plain text here as in testerspass.test.js.
-describe('the hidden toggle in the search field', () => {
-  const PHRASE = Buffer.from('dGVzdCBwYXNzZWQ=', 'base64').toString('utf8');
-  beforeEach(() => { state.ui2Shell = true; });
-
-  it('switches the donate card on Search, empties the field and asks the directory nothing', async () => {
-    api.RadioSearchDetailed.mockResolvedValue({ stations: RUSH, relaxed: false });
-    await searchFor(`  ${PHRASE.toUpperCase()} `);
-    expect(localStorage.getItem('str.testersPass')).toBe('1');
-    expect(el('ui2Support').classList.contains('tp-passed')).toBe(true);
-    expect(el('searchQ').value).toBe('');
-    expect(api.RadioSearchDetailed).not.toHaveBeenCalled();
-    // The same phrase with Enter switches it back.
-    type(PHRASE);
-    el('searchQ').onkeydown({ key: 'Enter' });
-    await flush();
-    expect(localStorage.getItem('str.testersPass')).toBe(null);
-    expect(el('ui2Support').classList.contains('tp-passed')).toBe(false);
-    expect(api.RadioSearchDetailed).not.toHaveBeenCalled();
-  });
-
-  it('works without a speaker chosen', async () => {
-    state.currentBox = null;
-    await searchFor(PHRASE);
-    expect(localStorage.getItem('str.testersPass')).toBe('1');
-  });
-
-  it('searches as always for anything else', async () => {
-    api.RadioSearchDetailed.mockResolvedValue({ stations: RUSH, relaxed: false });
-    const [a, b] = PHRASE.split(' ');
-    await searchFor(`${a}${b}`);
-    expect(api.RadioSearchDetailed).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem('str.testersPass')).toBe(null);
-    expect(el('ui2Support').classList.contains('tp-passed')).toBe(false);
   });
 });

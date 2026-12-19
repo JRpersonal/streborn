@@ -156,6 +156,8 @@ export function GetDisplaySplash(arg1:string,arg2:number):Promise<Record<string,
 
 export function GetDisplayTrack(arg1:string,arg2:number):Promise<Record<string, any>>;
 
+export function GetDonateCard():Promise<string>;
+
 export function GetFirmwareGuide(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.FirmwareGuide>;
 
 export function GetFirmwareLadder(arg1:string):Promise<bosefw.LadderPlan>;
@@ -421,6 +423,8 @@ export function SetDisplaySplash(arg1:string,arg2:number,arg3:boolean):Promise<v
 export function SetDisplayTrack(arg1:string,arg2:number,arg3:boolean,arg4:string):Promise<void>;
 
 export function SetDisplayTrackBrief(arg1:string,arg2:number,arg3:boolean):Promise<void>;
+
+export function SetDonateCard(arg1:string):Promise<void>;
 
 export function SetFolderKeysFromTop(arg1:string,arg2:number,arg3:boolean):Promise<void>;
 
