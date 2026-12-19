@@ -89,7 +89,7 @@ func TestPhoneFindLibraryHitsSitAboveTheFavourites(t *testing.T) {
 	lib := strings.Index(indexHTML, `<div class="label sec" id="lblLibSec"`)
 	libMsg := strings.Index(indexHTML, `<div class="msg" id="libMsg" hidden></div>`)
 	fav := strings.Index(indexHTML, `<div class="fav-head" id="favHead"`)
-	if msg < 0 || lib < 0 || libMsg < 0 || fav < 0 || !(msg < lib && lib < libMsg && libMsg < fav) {
+	if msg < 0 || lib < 0 || libMsg < 0 || fav < 0 || msg >= lib || lib >= libMsg || libMsg >= fav {
 		t.Fatalf("the library section must sit between the station results and the favourites (searchMsg %d, lblLibSec %d, libMsg %d, favHead %d)", msg, lib, libMsg, fav)
 	}
 	if strings.Contains(findSource(t), "if (!r) return; // agent too old") {
