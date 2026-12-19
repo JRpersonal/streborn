@@ -2524,15 +2524,17 @@ func (a *agent) startDeferred() error {
 				logger.Error("TLS cert not loadable, continuing without TLS listener", "err", err)
 				return
 			}
-			// withConsoleHello and withConsoleTLS note a Lifestyle console's
-			// handshakes and requests (consoletls.go); every other client
-			// passes untouched.
+			// withConsoleHello, withConsoleTLS and withConsoleConnState note
+			// a Lifestyle console's handshakes, requests and how each of its
+			// connections ended (consoletls.go); every other client passes
+			// untouched.
 			tlsConfig := withConsoleHello(consoleTLSRec, &tls.Config{
 				Certificates: []tls.Certificate{cert},
 				MinVersion:   tls.VersionTLS12,
 			})
 			startHTTPS(ctx, &a.wg, a.errs, "marge-tls", a.flags.margeTLSAddr,
-				withConsoleTLS(consoleTLSRec, margeSrv.Handler()), tlsConfig, logger)
+				withConsoleTLS(consoleTLSRec, margeSrv.Handler()), tlsConfig, logger,
+				withConsoleConnState(consoleTLSRec))
 		}()
 	}
 

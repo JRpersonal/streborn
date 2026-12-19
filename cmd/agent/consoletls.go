@@ -23,9 +23,17 @@ import (
 //
 //   - the TLS hello (the name the console asked for, SNI),
 //   - the handshake outcome: accepted (seen at the first request of the
-//     connection) or the exact error net/http reports ("remote error: tls:
+//     connection, or at its close when it completed without one) or the
+//     exact error net/http reports ("remote error: tls:
 //     unknown certificate authority" is the console refusing the cert),
-//   - every request: method, path (ids folded) and the status STR answered.
+//   - every request: method, path (ids folded) and the status STR answered,
+//   - per connection, at its close: whether the handshake completed, the
+//     negotiated version, cipher suite and ALPN protocol, how many requests
+//     arrived on it, whether the client sent any request bytes at all, and
+//     how long it lived from accept to close (connState). A console that
+//     takes the certificate and then hangs up without asking anything shows
+//     up only here: net/http logs every failed handshake, but a completed
+//     one without a request leaves no other trace.
 //
 // No body, no header, no query, no token is kept. INFO lines are rate-limited
 // like the console recorder's. The diagnostic gets the table as console_tls.
@@ -35,6 +43,7 @@ const (
 	consoleTLSMaxPaths  = 64
 	consoleTLSMaxErrors = 16
 	consoleTLSMaxConns  = 256
+	consoleTLSMaxHellos = 24
 	consoleTLSLogBurst  = 30
 	consoleTLSLogRefill = 15 * time.Second
 )
@@ -46,6 +55,31 @@ type consoleTLSEvent struct {
 	SNI     string    `json:"sni"`
 	Version string    `json:"version,omitempty"`
 	Error   string    `json:"error,omitempty"`
+
+	// Set on the connection-close events (connState).
+	Cipher     string `json:"cipher,omitempty"`
+	ALPN       string `json:"alpn,omitempty"`
+	Requests   int    `json:"requests,omitempty"`
+	ClientSent bool   `json:"clientSent,omitempty"`
+	LifetimeMs int64  `json:"lifetimeMs,omitempty"`
+}
+
+// consoleHello is one ClientHello of the console: the name it asked for, the
+// ALPN protocols it offered and the highest TLS version it supports.
+type consoleHello struct {
+	At         time.Time `json:"at"`
+	SNI        string    `json:"sni"`
+	ALPN       []string  `json:"alpnOffered,omitempty"`
+	MaxVersion string    `json:"maxVersion,omitempty"`
+}
+
+// consoleConnTrack is one open TLS connection of the console, from accept
+// (http.StateNew) to close.
+type consoleConnTrack struct {
+	start    time.Time
+	requests int
+	active   bool // the client sent request bytes (http.StateActive)
+	errored  bool // net/http logged a handshake error for it
 }
 
 // consolePathRow is one request shape the console sent to STR.
@@ -72,6 +106,13 @@ type consoleTLSSnapshot struct {
 	Recent          []consoleTLSEvent `json:"recentHandshakes"`
 	Requests        []consolePathRow  `json:"requests"`
 	DroppedRows     int               `json:"droppedRows,omitempty"`
+
+	// Connection outcomes, counted at close (connState).
+	HandshakesCompleted   int            `json:"handshakesCompleted"`
+	ClosedWithoutRequest  int            `json:"closedWithoutRequest"`
+	ClosedBeforeHandshake int            `json:"closedBeforeHandshake"`
+	OpenConns             int            `json:"openConns"`
+	RecentHellos          []consoleHello `json:"recentHellos"`
 }
 
 // consoleTLSRecorder keeps what the console did on STR's listeners.
@@ -88,11 +129,17 @@ type consoleTLSRecorder struct {
 	errCount  int
 	sniByConn map[string]string
 	okConns   map[string]bool
+	conns     map[string]*consoleConnTrack
 	events    []consoleTLSEvent
+	helloLog  []consoleHello
 	errKinds  map[string]int
 	paths     map[string]*consolePathRow
 	seq       int
 	dropped   int
+
+	completed   int
+	noRequest   int
+	closedEarly int
 
 	tokens     float64
 	refilledAt time.Time
@@ -103,6 +150,7 @@ func newConsoleTLSRecorder() *consoleTLSRecorder {
 	return &consoleTLSRecorder{
 		sniByConn: map[string]string{},
 		okConns:   map[string]bool{},
+		conns:     map[string]*consoleConnTrack{},
 		errKinds:  map[string]int{},
 		paths:     map[string]*consolePathRow{},
 		tokens:    consoleTLSLogBurst,
@@ -173,6 +221,12 @@ func (c *consoleTLSRecorder) isModule(addr string) bool {
 
 // hello notes a ClientHello from the console and the name it asked for.
 func (c *consoleTLSRecorder) hello(remote, sni string) {
+	c.helloInfo(remote, sni, nil, nil, time.Now())
+}
+
+// helloInfo notes a ClientHello from the console: the name it asked for, the
+// ALPN protocols it offered and the TLS versions it supports.
+func (c *consoleTLSRecorder) helloInfo(remote, sni string, alpn []string, versions []uint16, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.peerLocked(remote) {
@@ -182,7 +236,31 @@ func (c *consoleTLSRecorder) hello(remote, sni string) {
 	if len(c.sniByConn) >= consoleTLSMaxConns {
 		clear(c.sniByConn)
 	}
-	c.sniByConn[remote] = sniLabel(sni)
+	label := sniLabel(sni)
+	c.sniByConn[remote] = label
+	h := consoleHello{At: now, SNI: label}
+	for i, p := range alpn {
+		if i == 4 {
+			h.ALPN = append(h.ALPN, "...")
+			break
+		}
+		if len(p) > 32 {
+			p = p[:32] + "..."
+		}
+		h.ALPN = append(h.ALPN, p)
+	}
+	var top uint16
+	for _, v := range versions {
+		top = max(top, v)
+	}
+	if top != 0 {
+		h.MaxVersion = tls.VersionName(top)
+	}
+	if len(c.helloLog) >= consoleTLSMaxHellos {
+		copy(c.helloLog, c.helloLog[1:])
+		c.helloLog = c.helloLog[:len(c.helloLog)-1]
+	}
+	c.helloLog = append(c.helloLog, h)
 }
 
 func sniLabel(sni string) string {
@@ -217,6 +295,9 @@ func (c *consoleTLSRecorder) noteErrorLine(line string, now time.Time) bool {
 		sni = "(no hello)"
 	}
 	delete(c.sniByConn, addr)
+	if t := c.conns[addr]; t != nil {
+		t.errored = true
+	}
 	errText = strings.TrimSpace(errText)
 	if len(errText) > 160 {
 		errText = errText[:160] + "..."
@@ -271,6 +352,9 @@ func (c *consoleTLSRecorder) request(r *http.Request, status int, now time.Time)
 	defer c.mu.Unlock()
 	if !c.peerLocked(r.RemoteAddr) {
 		return
+	}
+	if t := c.conns[r.RemoteAddr]; t != nil && r.TLS != nil {
+		t.requests++
 	}
 	path := consolePathLabel(r.URL.Path)
 	method := r.Method
@@ -380,6 +464,12 @@ func (c *consoleTLSRecorder) snapshot() consoleTLSSnapshot {
 		Recent:          append([]consoleTLSEvent{}, c.events...),
 		Requests:        make([]consolePathRow, 0, len(c.paths)),
 		DroppedRows:     c.dropped,
+
+		HandshakesCompleted:   c.completed,
+		ClosedWithoutRequest:  c.noRequest,
+		ClosedBeforeHandshake: c.closedEarly,
+		OpenConns:             len(c.conns),
+		RecentHellos:          append([]consoleHello{}, c.helloLog...),
 	}
 	if len(c.errKinds) > 0 {
 		s.ErrorKinds = make(map[string]int, len(c.errKinds))
@@ -444,9 +534,135 @@ func withConsoleTLS(rec *consoleTLSRecorder, next http.Handler) http.Handler {
 func withConsoleHello(rec *consoleTLSRecorder, cfg *tls.Config) *tls.Config {
 	cfg.GetConfigForClient = func(hi *tls.ClientHelloInfo) (*tls.Config, error) {
 		if hi != nil && hi.Conn != nil {
-			rec.hello(hi.Conn.RemoteAddr().String(), hi.ServerName)
+			rec.helloInfo(hi.Conn.RemoteAddr().String(), hi.ServerName, hi.SupportedProtos, hi.SupportedVersions, time.Now())
 		}
 		return nil, nil
 	}
 	return cfg
+}
+
+// withConsoleConnState is a server option for the marge-tls listener only
+// (startHTTPS): it hands every connection state change to rec.connState. The
+// other cloud-stub servers built by stubHTTPServer stay without the hook.
+func withConsoleConnState(rec *consoleTLSRecorder) func(*http.Server) {
+	return func(s *http.Server) { s.ConnState = rec.connState }
+}
+
+// connState is the http.Server.ConnState hook of the marge-tls listener. For
+// a TLS server the conn it gets is the *tls.Conn, so at close the negotiated
+// parameters are still there. Only the console's connections are tracked;
+// for every other client this is one address check.
+//
+// The listener's ReadHeaderTimeout (10 s, stubHTTPServer) also bounds the
+// wait for the first request after the handshake: an HTTP/1.1 connection the
+// console holds open without asking anything is closed by STR after about
+// 10 s. A close event with a lifetime of ~10 s and no request therefore means
+// "the console took the certificate and then waited", itself a finding. An
+// HTTP/2 connection (ALPN h2) is not bound by it; there the idle timeout
+// (120 s) applies.
+func (c *consoleTLSRecorder) connState(conn net.Conn, st http.ConnState) {
+	if conn == nil {
+		return
+	}
+	addr := conn.RemoteAddr().String()
+	var cs *tls.ConnectionState
+	if (st == http.StateClosed || st == http.StateHijacked) && c.tracks(addr) {
+		if tc, ok := conn.(*tls.Conn); ok {
+			s := tc.ConnectionState()
+			cs = &s
+		}
+	}
+	c.connStateAt(addr, st, cs, time.Now())
+}
+
+func (c *consoleTLSRecorder) tracks(addr string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.conns[addr] != nil
+}
+
+// connStateAt is connState with the connection reduced to its remote address
+// and, at close, its TLS state (nil when it was not a TLS connection).
+func (c *consoleTLSRecorder) connStateAt(addr string, st http.ConnState, cs *tls.ConnectionState, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch st {
+	case http.StateNew:
+		if !c.peerLocked(addr) {
+			return
+		}
+		if len(c.conns) >= consoleTLSMaxConns {
+			clear(c.conns)
+		}
+		c.conns[addr] = &consoleConnTrack{start: now}
+	case http.StateActive:
+		if t := c.conns[addr]; t != nil {
+			t.active = true
+		}
+	case http.StateClosed, http.StateHijacked:
+		// HTTP/2 reports the close twice (its own server and net/http's);
+		// the first one ends the track, the second finds none.
+		t := c.conns[addr]
+		if t == nil {
+			return
+		}
+		delete(c.conns, addr)
+		c.connEndLocked(addr, t, st == http.StateHijacked, cs, now)
+	}
+}
+
+// connEndLocked records how a tracked console connection ended.
+func (c *consoleTLSRecorder) connEndLocked(addr string, t *consoleConnTrack, hijacked bool, cs *tls.ConnectionState, now time.Time) {
+	sni, hadHello := c.sniByConn[addr]
+	delete(c.sniByConn, addr)
+	counted := c.okConns[addr]
+	delete(c.okConns, addr)
+	if !hadHello {
+		sni = "(no hello)"
+	}
+	ev := consoleTLSEvent{
+		At:         now,
+		SNI:        sni,
+		Requests:   t.requests,
+		ClientSent: t.active,
+		LifetimeMs: now.Sub(t.start).Milliseconds(),
+	}
+	switch {
+	case cs != nil && cs.HandshakeComplete:
+		c.completed++
+		// The console accepted the certificate even when it asked nothing.
+		if !counted {
+			c.okCount++
+		}
+		ev.SNI = sniLabel(cs.ServerName)
+		ev.Version = tls.VersionName(cs.Version)
+		ev.Cipher = tls.CipherSuiteName(cs.CipherSuite)
+		ev.ALPN = cs.NegotiatedProtocol
+		if ev.ALPN == "" {
+			ev.ALPN = "(none)"
+		}
+		switch {
+		case hijacked:
+			ev.Outcome = "hijacked-after-handshake"
+		case t.requests > 0:
+			ev.Outcome = "closed-after-handshake"
+		default:
+			c.noRequest++
+			ev.Outcome = "closed-after-handshake-no-request"
+		}
+	case t.errored:
+		// noteErrorLine already recorded this connection's failed
+		// handshake with the error net/http reported.
+		return
+	default:
+		c.closedEarly++
+		ev.Outcome = "closed-before-handshake"
+	}
+	c.addEvent(ev)
+	if c.logger != nil && c.allowLog(now) {
+		c.logger.Info("console TLS connection closed", c.logArgs(
+			"outcome", ev.Outcome, "sni", ev.SNI, "version", ev.Version, "cipher", ev.Cipher,
+			"alpn", ev.ALPN, "requests", ev.Requests, "clientSent", ev.ClientSent,
+			"lifetime", time.Duration(ev.LifetimeMs)*time.Millisecond)...)
+	}
 }
