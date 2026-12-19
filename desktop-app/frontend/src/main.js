@@ -186,6 +186,7 @@ import {
   compareVerBuild,
   getBoxLabel,
   clearNoticeDismissal,
+  clearUpdateSnooze,
 } from './utils.js';
 import { isPlaying, strBoxes } from './boxes.js';
 import { playButtonAction } from './playbutton.js';
@@ -1578,7 +1579,7 @@ function safeMountShell2() {
       },
       reportProblem: reportProblemWithCheck,
       checkAppUpdate: (manual) => {
-        try { clearNoticeDismissal('appUpdate'); } catch {}
+        try { clearNoticeDismissal('appUpdate'); clearUpdateSnooze(); } catch {}
         return checkAppUpdate(manual);
       },
       // Asks again without overruling a notice the user closed: Search

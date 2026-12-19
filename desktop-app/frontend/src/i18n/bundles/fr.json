@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Mettre à jour l'enceinte",
   "setup.formatBlockedManual": "Windows a bloqué l'outil de formatage intégré (Smart App Control ou une stratégie de sécurité). Formate la clé toi-même en FAT32: ouvre l'Explorateur de fichiers, fais un clic droit sur la clé, choisis Formater, règle le système de fichiers sur FAT32 et clique sur Démarrer. Reviens ensuite ici et clique de nouveau sur Préparer. Si le formatage est aussi bloqué, ajoute le dossier de l'application ST Reborn comme exclusion dans la Sécurité Windows.",
   "banner.installAppNow": "Mettre à jour l'app maintenant",
+  "banner.remindIn7Days": "Me le rappeler dans 7 jours",
   "banner.downloadAppUpdate": "Télécharger la mise à jour de l'app",
   "banner.getFromReleases": "L'obtenir sur la page de téléchargements",
   "banner.retryAppUpdate": "Réessayer le téléchargement",

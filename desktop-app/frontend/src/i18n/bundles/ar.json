@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "تحديث السمّاعة",
   "setup.formatBlockedManual": "حجب Windows أداة التهيئة المدمجة (Smart App Control أو سياسة أمان). هيّئ الذاكرة بنفسك بنظام FAT32: افتح مستكشف الملفات، انقر بزر الفأرة الأيمن على الذاكرة، اختر تهيئة، اضبط نظام الملفات على FAT32، وانقر بدء. ثم عُد إلى هنا وانقر تجهيز مجدّدًا. إذا حُجبت التهيئة أيضًا، فأضف مجلد تطبيق ST Reborn كاستثناء في أمن Windows.",
   "banner.installAppNow": "تحديث التطبيق الآن",
+  "banner.remindIn7Days": "ذكّرني بعد 7 أيام",
   "banner.downloadAppUpdate": "تنزيل تحديث التطبيق",
   "banner.getFromReleases": "احصل عليه من صفحة التنزيلات",
   "banner.retryAppUpdate": "إعادة محاولة التنزيل",

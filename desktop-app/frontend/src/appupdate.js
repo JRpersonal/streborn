@@ -23,12 +23,15 @@ import { noteCheckFailed, noteCheckSucceeded, shouldSayChecksAreFailing } from '
 import {
   $,
   clearNoticeDismissal,
+  clearUpdateSnooze,
   dismissNotice,
   escapeAttr,
   escapeHtml,
   noticeDismissed,
   showError,
   showToast,
+  snoozeUpdateNotices,
+  updateNoticesSnoozed,
 } from './utils.js';
 import { wingetOutcomeView } from './wingetupdate.js';
 
@@ -68,7 +71,7 @@ export function renderAppUpdateCheckLink(banner, note) {
   if (link) link.onclick = (e) => {
     e.preventDefault();
     link.textContent = t('banner.checkingForAppUpdate');
-    try { clearNoticeDismissal('appUpdate'); } catch {}
+    try { clearNoticeDismissal('appUpdate'); clearUpdateSnooze(); } catch {}
     checkAppUpdate(true);
   };
 }
@@ -108,7 +111,9 @@ export async function checkAppUpdate(manual) {
     // update the user already asked for, once, whatever was dismissed.
     const continueAfterWinget = !!(state.appInfo && state.appInfo.installedViaWinget)
       && !!state.wingetFailure && !state.wingetFallbackStarted;
-    if (!continueAfterWinget && noticeDismissed('appUpdate', m.version)) {
+    // Put off for 7 days ("Remind me in 7 days") or closed for this version:
+    // only the quiet way back stays.
+    if (!continueAfterWinget && (updateNoticesSnoozed() || noticeDismissed('appUpdate', m.version))) {
       renderAppUpdateCheckLink(banner, '');
       return { outcome: 'available', version: m.version };
     }
@@ -156,7 +161,10 @@ export async function checkAppUpdate(manual) {
     const installLabel = isMacOS ? t('banner.downloadAppUpdate') : t('banner.installAppNow');
     banner.innerHTML = `
       <div class="app-update-text"><span class="app-update-icon" aria-hidden="true">&#8593;</span><span><b>${escapeHtml(t('banner.appUpdateAvail'))}</b> ${escapeHtml(m.version)} &middot; <a href="#" id="appUpdateNotes" class="footer-link">${escapeHtml(t('banner.whatsNew'))}</a></span></div>
-      <button class="btn btn-primary app-update-btn" id="appUpdateBtn">${escapeHtml(installLabel)}</button>
+      <div class="app-update-actions">
+        <button class="btn btn-primary app-update-btn" id="appUpdateBtn">${escapeHtml(installLabel)}</button>
+        <button class="btn app-update-snooze" id="appUpdateSnooze">${escapeHtml(t('banner.remindIn7Days'))}</button>
+      </div>
       <button class="banner-close" id="appUpdateDismiss" aria-label="${escapeAttr(t('banner.dismiss'))}" title="${escapeAttr(t('banner.dismissTitle'))}">&times;</button>
     `;
     banner.classList.remove('hidden');
@@ -214,6 +222,14 @@ export async function checkAppUpdate(manual) {
       renderAppUpdateCheckLink(banner, '');
       // The speaker prompts stay muted: the app is still the thing to do first.
       // They return once the app is current.
+      maybeShowSpeakerUpdateCard();
+    };
+    // "Remind me in 7 days": every update notice stays away for a week
+    // (utils.js, snoozeUpdateNotices), then comes back if still due.
+    const later = $('appUpdateSnooze');
+    if (later) later.onclick = () => {
+      snoozeUpdateNotices();
+      renderAppUpdateCheckLink(banner, '');
       maybeShowSpeakerUpdateCard();
     };
     return { outcome: 'available', version: m.version };

@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "更新音箱",
   "setup.formatBlockedManual": "Windows 阻止了内置的 U盘格式化工具（智能应用控制或某项安全策略）。请自行把 U盘格式化为 FAT32：打开文件资源管理器，右键点击 U盘，选择“格式化”，把文件系统设为 FAT32，然后点击“开始”。完成后回到这里，再次点击“准备”。如果格式化也被阻止，请在 Windows 安全中心里把 ST Reborn 软件所在的文件夹添加为排除项。",
   "banner.installAppNow": "立即更新软件",
+  "banner.remindIn7Days": "7 天后提醒我",
   "banner.downloadAppUpdate": "下载软件更新",
   "banner.getFromReleases": "从下载页面获取",
   "banner.retryAppUpdate": "重新下载",

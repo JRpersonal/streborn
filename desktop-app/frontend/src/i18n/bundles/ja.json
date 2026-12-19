@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "スピーカーを更新",
   "setup.formatBlockedManual": "Windows が内蔵のスティック フォーマッターをブロックしました（Smart App Control またはセキュリティ ポリシー）。スティックを自分で FAT32 にフォーマットしてください。エクスプローラーを開き、スティックを右クリックして「フォーマット」を選び、ファイル システムを FAT32 にして「開始」をクリックします。その後ここに戻り、もう一度「準備」をクリックしてください。フォーマットもブロックされる場合は、Windows セキュリティで ST Reborn アプリのフォルダーを除外に追加してください。",
   "banner.installAppNow": "アプリを今すぐ更新",
+  "banner.remindIn7Days": "7 日後に通知",
   "banner.downloadAppUpdate": "アプリの更新をダウンロード",
   "banner.getFromReleases": "ダウンロードページから入手",
   "banner.retryAppUpdate": "ダウンロードをやり直す",

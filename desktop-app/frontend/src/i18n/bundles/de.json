@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Lautsprecher aktualisieren",
   "setup.formatBlockedManual": "Windows hat das eingebaute Stick-Formatierwerkzeug blockiert (Smart App Control oder eine Sicherheitsrichtlinie). Bitte formatiere den Stick selbst als FAT32: Datei-Explorer öffnen, mit der rechten Maustaste auf den Stick klicken, Formatieren wählen, Dateisystem auf FAT32 setzen und auf Starten klicken. Komm danach hierher zurück und klicke erneut auf Vorbereiten. Falls auch das Formatieren blockiert wird, füge den ST-Reborn-Ordner in der Windows-Sicherheit als Ausnahme hinzu.",
   "banner.installAppNow": "App jetzt aktualisieren",
+  "banner.remindIn7Days": "In 7 Tagen erinnern",
   "banner.downloadAppUpdate": "App-Update herunterladen",
   "banner.getFromReleases": "Auf der Download-Seite holen",
   "banner.retryAppUpdate": "Download erneut versuchen",

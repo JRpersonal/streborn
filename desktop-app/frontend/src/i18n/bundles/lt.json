@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Atnaujinti kolonėlę",
   "setup.formatBlockedManual": "„Windows“ užblokavo įmontuotą atmintinės formatavimo įrankį („Smart App Control“ arba saugumo politika). Suformatuokite atmintinę patys į FAT32: atidarykite Failų naršyklę, spustelėkite atmintinę dešiniuoju pelės klavišu, pasirinkite Formatuoti, nustatykite failų sistemą į FAT32 ir spustelėkite Pradėti. Tada grįžkite čia ir vėl spustelėkite Paruošti. Jei formatavimas taip pat blokuojamas, pridėkite ST Reborn programos aplanką kaip išimtį „Windows“ saugoje.",
   "banner.installAppNow": "Atnaujinti programą dabar",
+  "banner.remindIn7Days": "Priminti po 7 dienų",
   "banner.downloadAppUpdate": "Atsisiųsti programos atnaujinimą",
   "banner.getFromReleases": "Gauti iš atsisiuntimų puslapio",
   "banner.retryAppUpdate": "Bandyti atsisiųsti dar kartą",

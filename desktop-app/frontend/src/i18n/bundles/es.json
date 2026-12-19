@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Actualizar altavoz",
   "setup.formatBlockedManual": "Windows bloqueó el formateador de memorias integrado (Smart App Control o una directiva de seguridad). Formatea tú mismo la memoria como FAT32: abre el Explorador de archivos, haz clic derecho en la memoria, elige Formatear, pon Sistema de archivos en FAT32 y haz clic en Iniciar. Luego vuelve aquí y haz clic en Preparar de nuevo. Si el formateo también está bloqueado, añade la carpeta de ST Reborn como exclusión en Seguridad de Windows.",
   "banner.installAppNow": "Actualizar la app ahora",
+  "banner.remindIn7Days": "Recordármelo en 7 días",
   "banner.downloadAppUpdate": "Descargar actualización de la app",
   "banner.getFromReleases": "Conseguirla en la página de descargas",
   "banner.retryAppUpdate": "Reintentar la descarga",

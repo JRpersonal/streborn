@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Oppdater høyttaler",
   "setup.formatBlockedManual": "Windows blokkerte det innebygde formateringsverktøyet for pinnen (Smart App Control eller en sikkerhetspolicy). Formater pinnen selv som FAT32: åpne Filutforsker, høyreklikk på pinnen, velg Formater, sett Filsystem til FAT32 og klikk Start. Kom deretter tilbake hit og klikk Klargjør igjen. Hvis formateringen også blokkeres, legg til mappen til ST Reborn-appen som et unntak i Windows-sikkerhet.",
   "banner.installAppNow": "Oppdater appen nå",
+  "banner.remindIn7Days": "Minn meg på om 7 dager",
   "banner.downloadAppUpdate": "Last ned appoppdatering",
   "banner.getFromReleases": "Hent den fra nedlastingssiden",
   "banner.retryAppUpdate": "Prøv nedlastingen igjen",

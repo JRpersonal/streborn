@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Speaker bijwerken",
   "setup.formatBlockedManual": "Windows heeft de ingebouwde stickformatter geblokkeerd (Smart App Control of een beveiligingsbeleid). Formatteer de stick zelf als FAT32: open Verkenner, klik met de rechtermuisknop op de stick, kies Formatteren, zet Bestandssysteem op FAT32 en klik op Starten. Kom daarna hier terug en klik opnieuw op Voorbereiden. Als formatteren ook geblokkeerd is, voeg dan de ST Reborn-appmap toe als uitzondering in Windows-beveiliging.",
   "banner.installAppNow": "App nu bijwerken",
+  "banner.remindIn7Days": "Herinner me over 7 dagen",
   "banner.downloadAppUpdate": "App-update downloaden",
   "banner.getFromReleases": "Haal het van de downloadpagina",
   "banner.retryAppUpdate": "Download opnieuw proberen",

@@ -3723,6 +3723,9 @@ html.a11y-light .fw-guide .fw-ladder-warn { background: rgba(255, 255, 255, 0.6)
    right, kept together and wrapping under the text on a narrow window. */
 .firewall-banner-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; flex-wrap: wrap; }
 .app-update-text { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* Install and "Remind me in 7 days" side by side, wrapping under each other on
+   a narrow window; the close cross stays at the end of the banner. */
+.app-update-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-inline-start: auto; }
 /* The note above the button when the update continues from the download after
    winget failed: wraps instead of pushing the banner wider than the window. */
 .app-update-winget { flex-wrap: wrap; }

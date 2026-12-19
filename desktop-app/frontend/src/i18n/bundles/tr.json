@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Hoparlörü güncelle",
   "setup.formatBlockedManual": "Windows yerleşik bellek biçimlendiriciyi engelledi (Smart App Control veya bir güvenlik ilkesi). Lütfen belleği kendin FAT32 olarak biçimlendir: Dosya Gezgini'ni aç, belleğe sağ tıkla, Biçimlendir'i seç, Dosya sistemini FAT32 yap ve Başlat'a tıkla. Sonra buraya dönüp tekrar Hazırla'ya tıkla. Biçimlendirme de engelleniyorsa, ST Reborn uygulama klasörünü Windows Güvenliği'nde bir istisna olarak ekle.",
   "banner.installAppNow": "Uygulamayı şimdi güncelle",
+  "banner.remindIn7Days": "7 gün sonra hatırlat",
   "banner.downloadAppUpdate": "Uygulama güncellemesini indir",
   "banner.getFromReleases": "İndirme sayfasından al",
   "banner.retryAppUpdate": "İndirmeyi yeniden dene",

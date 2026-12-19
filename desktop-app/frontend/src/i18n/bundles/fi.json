@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Päivitä kaiutin",
   "setup.formatBlockedManual": "Windows esti sisäänrakennetun tikun alustustyökalun (Smart App Control tai suojauskäytäntö). Alusta tikku itse FAT32-muotoon: avaa Resurssienhallinta, napsauta tikkua hiiren kakkospainikkeella, valitse Alusta, aseta tiedostojärjestelmäksi FAT32 ja napsauta Käynnistä. Palaa sitten tänne ja napsauta Valmistele uudelleen. Jos alustuskin on estetty, lisää ST Reborn -sovelluksen kansio poikkeukseksi Windowsin suojauksessa.",
   "banner.installAppNow": "Päivitä sovellus nyt",
+  "banner.remindIn7Days": "Muistuta 7 päivän päästä",
   "banner.downloadAppUpdate": "Lataa sovelluksen päivitys",
   "banner.getFromReleases": "Hae se lataussivulta",
   "banner.retryAppUpdate": "Yritä latausta uudelleen",

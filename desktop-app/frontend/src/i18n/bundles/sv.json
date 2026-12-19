@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Uppdatera högtalaren",
   "setup.formatBlockedManual": "Windows blockerade appens inbyggda formatering av minnet (Smart App Control eller en säkerhetsprincip). Formatera minnet själv som FAT32: öppna Utforskaren, högerklicka på minnet, välj Formatera, ställ in Filsystem på FAT32 och klicka på Starta. Kom sedan tillbaka hit och klicka på Förbered igen. Om formateringen också blockeras, lägg till ST Reborn-appens mapp som ett undantag i Windows-säkerhet.",
   "banner.installAppNow": "Uppdatera appen nu",
+  "banner.remindIn7Days": "Påminn mig om 7 dagar",
   "banner.downloadAppUpdate": "Ladda ned appuppdatering",
   "banner.getFromReleases": "Hämta den från nedladdningssidan",
   "banner.retryAppUpdate": "Försök ladda ned igen",

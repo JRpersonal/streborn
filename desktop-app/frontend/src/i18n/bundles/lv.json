@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Atjaunināt skaļruni",
   "setup.formatBlockedManual": "„Windows” bloķēja iebūvēto zibatmiņas formatēšanas rīku (Smart App Control vai drošības politika). Lūdzu, formatējiet zibatmiņu pats kā FAT32: atveriet Failu pārlūku, ar peles labo pogu noklikšķiniet uz zibatmiņas, izvēlieties Formatēt, iestatiet failu sistēmu uz FAT32 un noklikšķiniet Sākt. Pēc tam atgriezieties šeit un vēlreiz noklikšķiniet Sagatavot. Ja arī formatēšana ir bloķēta, pievienojiet ST Reborn lietotnes mapi kā izņēmumu Windows drošībā.",
   "banner.installAppNow": "Atjaunināt lietotni tagad",
+  "banner.remindIn7Days": "Atgādināt pēc 7 dienām",
   "banner.downloadAppUpdate": "Lejupielādēt lietotnes atjauninājumu",
   "banner.getFromReleases": "Iegūt no lejupielāžu lapas",
   "banner.retryAppUpdate": "Mēģināt lejupielādi vēlreiz",

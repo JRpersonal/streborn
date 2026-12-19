@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Atualizar caixa de som",
   "setup.formatBlockedManual": "O Windows bloqueou o formatador de pendrive embutido (Smart App Control ou uma política de segurança). Formate o pendrive você mesmo como FAT32: abra o Explorador de Arquivos, clique com o botão direito no pendrive, escolha Formatar, defina o Sistema de arquivos como FAT32 e clique em Iniciar. Depois volte aqui e clique em Preparar de novo. Se a formatação também for bloqueada, adicione a pasta do app ST Reborn como exclusão na Segurança do Windows.",
   "banner.installAppNow": "Atualizar o app agora",
+  "banner.remindIn7Days": "Lembrar em 7 dias",
   "banner.downloadAppUpdate": "Baixar atualização do app",
   "banner.getFromReleases": "Baixar na página de downloads",
   "banner.retryAppUpdate": "Tentar o download de novo",

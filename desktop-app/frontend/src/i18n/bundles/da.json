@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Opdater højttaler",
   "setup.formatBlockedManual": "Windows blokerede den indbyggede stikformatering (Smart App Control eller en sikkerhedspolitik). Formatér selv stikket som FAT32: åbn Stifinder, højreklik på stikket, vælg Formatér, sæt Filsystem til FAT32, og klik på Start. Kom så tilbage hertil, og klik på Klargør igen. Hvis formateringen også blokeres, så tilføj ST Reborn-appens mappe som undtagelse i Windows-sikkerhed.",
   "banner.installAppNow": "Opdater appen nu",
+  "banner.remindIn7Days": "Påmind mig om 7 dage",
   "banner.downloadAppUpdate": "Download appopdatering",
   "banner.getFromReleases": "Hent den fra downloadsiden",
   "banner.retryAppUpdate": "Prøv download igen",

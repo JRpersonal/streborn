@@ -2007,6 +2007,7 @@
   "update.refreshBtnSpeaker": "Aggiorna altoparlante",
   "setup.formatBlockedManual": "Windows ha bloccato lo strumento integrato di formattazione della chiavetta (Smart App Control o un criterio di sicurezza). Formatta tu la chiavetta in FAT32: apri Esplora file, clicca con il tasto destro sulla chiavetta, scegli Formatta, imposta File system su FAT32 e clicca su Avvia. Poi torna qui e clicca di nuovo su Prepara. Se anche la formattazione è bloccata, aggiungi la cartella dell'app ST Reborn come esclusione in Sicurezza di Windows.",
   "banner.installAppNow": "Aggiorna l'app ora",
+  "banner.remindIn7Days": "Ricordamelo tra 7 giorni",
   "banner.downloadAppUpdate": "Scarica l'aggiornamento dell'app",
   "banner.getFromReleases": "Scaricalo dalla pagina dei download",
   "banner.retryAppUpdate": "Riprova il download",
