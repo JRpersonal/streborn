@@ -21,6 +21,9 @@ func startVolServer(t *testing.T) *Server {
 	return &Server{
 		logger:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 		startVolumePath: filepath.Join(t.TempDir(), "start-volume"),
+		// The box-write ledger is process-wide; a preset write another test
+		// noted must not hold this server's power-on edges back.
+		ownPresetWriteFn: func() bool { return false },
 	}
 }
 

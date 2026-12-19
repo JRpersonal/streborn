@@ -26,6 +26,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/boxwrites"
 )
 
 // defaultStartVolumePath is the NAND file holding the level. Absent or empty
@@ -258,6 +260,19 @@ func (s *Server) startVolumeOnWakeEdge(to string) {
 	if !startVolumeEdgePlays(to) {
 		return
 	}
+	// STR's own preset write is answered by the firmware with a source frame,
+	// also by a speaker in standby: a CineMate 120 asleep reported STANDBY ->
+	// LOCAL_INTERNET_RADIO while STR wrote its presets back, the start level
+	// went into the sleeping console, and the phantom-wake check then found
+	// the speaker had never left standby. The next TV power-on came up at the
+	// start level instead of the level set with the TV (#2591, 2026-12-19).
+	// The power-on watch, which asks the speaker first, still covers a real
+	// power-on in that moment.
+	if s.ownPresetWriteRecent() {
+		s.logger.Info("start volume: the source frame answers STR's own preset write, not a power-on; left to the power-on watch",
+			"source", to)
+		return
+	}
 	if why := s.ownWakeForPlay(); why != "" {
 		s.logger.Info("start volume: STR woke the speaker for a play, the wake sets the level itself", "wake", why)
 		s.dropUpdateLevel("STR woke the speaker for a play, that wake sets the level")
@@ -268,6 +283,20 @@ func (s *Server) startVolumeOnWakeEdge(to string) {
 		return
 	}
 	go s.writeStartVolumeAtPowerOn(vol, from, now, "box ws edge")
+}
+
+// startVolumeOwnWriteWindow is how long after one of STR's own preset writes a
+// wake edge is taken for the firmware's answer to it: the window the native
+// drop watchdog and the track screen use for the same frames.
+const startVolumeOwnWriteWindow = 15 * time.Second
+
+// ownPresetWriteRecent reports whether STR wrote a preset key on the speaker
+// within startVolumeOwnWriteWindow.
+func (s *Server) ownPresetWriteRecent() bool {
+	if s.ownPresetWriteFn != nil {
+		return s.ownPresetWriteFn()
+	}
+	return boxwrites.PresetWrittenWithin(startVolumeOwnWriteWindow)
 }
 
 // startVolumeEdgePlays reports whether a speaker that left standby for source

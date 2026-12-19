@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -454,6 +455,45 @@ func TestStartVolumeLeavesAConsoleWokenByTheTelevision(t *testing.T) {
 			t.Fatalf("%s: a power-on watch runs for a TV power-on", src)
 		}
 	}
+}
+
+// #2591, CineMate 120 asleep: STR wrote its presets back and the firmware
+// answered with STANDBY -> LOCAL_INTERNET_RADIO. The start level went into
+// the sleeping console (the phantom-wake check found it never left standby),
+// and the next TV power-on came up at 20 instead of the 7 set with the TV.
+// An edge right after STR's own preset write writes nothing; the power-on
+// watch, which asks the speaker first, still covers a real power-on.
+func TestStartVolumeEdgeLeavesTheAnswerToAnOwnPresetWrite(t *testing.T) {
+	t.Parallel()
+	s, b := keyWokenServer(t, false)
+	s.ownPresetWriteFn = func() bool { return true }
+	var logs strings.Builder
+	var mu sync.Mutex
+	s.logger = slog.New(slog.NewTextHandler(lockedWriter{&mu, &logs}, nil))
+	s.NoteBoxSourceChanged("STANDBY", "LOCAL_INTERNET_RADIO")
+	time.Sleep(100 * time.Millisecond)
+	if w, _, _ := b.snapshot(); len(w) != 0 {
+		t.Fatalf("level writes %v on the answer to STR's own preset write, want none", w)
+	}
+	if s.startVolumeClaimed() {
+		t.Fatal("the own write's answer took this power-on's start level")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !strings.Contains(logs.String(), "answers STR's own preset write") {
+		t.Fatalf("the skip is not logged:\n%s", logs.String())
+	}
+}
+
+type lockedWriter struct {
+	mu *sync.Mutex
+	b  *strings.Builder
+}
+
+func (w lockedWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.Write(p)
 }
 
 // Without the box ws edge (the socket between its recycles), the power-on
