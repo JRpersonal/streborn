@@ -21,7 +21,7 @@
 // the station has no usable logo of its own; Google's was deliberately
 // excluded (data mining).
 
-import { escapeAttr } from './utils.js';
+import { escapeAttr, wellFormed } from './utils.js';
 
 export function extractHost(u) {
   if (!u) return '';
@@ -162,9 +162,29 @@ export function installLogoFitListener(root) {
   root.addEventListener('load', logoFitOnLoad, true);
 }
 
+// monogramLetter is the character a monogram shows: the name's first letter or
+// digit, taken whole. It used to be charAt(0), the first UTF-16 code unit, so
+// "\u{1F4FA} RFI Monde" gave half of the emoji's surrogate pair; encodeURIComponent
+// threw on it, and because every search result draws its monogram, that one
+// station turned the whole Find stations list into "String contained an
+// illegal UTF-16 sequence" (#2640). A leading emoji or symbol is skipped (the
+// tile says "R" for that station); a name with no letter or digit at all shows
+// its first whole character.
+export function monogramLetter(name) {
+  const chars = Array.from(wellFormed(name).trim());
+  const pick = chars.find((c) => /[\p{L}\p{N}]/u.test(c)) || chars[0] || '?';
+  return pick.toUpperCase();
+}
+
+// MONOGRAM_FALLBACK is the plain "?" tile, drawn should a name still defeat
+// the encoder: a station's picture never takes its row down with it.
+const MONOGRAM_FALLBACK = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">' +
+  '<rect width="160" height="160" rx="14" fill="hsl(0 0% 38%)"/></svg>');
+
 export function monogramDataUri(name) {
-  const raw = (name || '?').trim();
-  const ch = (raw.charAt(0) || '?').toUpperCase()
+  const raw = wellFormed(name || '?').trim();
+  const ch = monogramLetter(raw)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const bg = monogramColor(raw || '?');
   const svg =
@@ -172,7 +192,11 @@ export function monogramDataUri(name) {
     `<rect width="160" height="160" rx="14" fill="${bg}"/>` +
     `<text x="80" y="108" font-family="Segoe UI,Arial,sans-serif" font-size="84" ` +
     `font-weight="700" fill="#ffffff" text-anchor="middle">${ch}</text></svg>`;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  try {
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  } catch {
+    return MONOGRAM_FALLBACK;
+  }
 }
 
 // stationLogoCandidates returns an ordered list of icon URLs to try

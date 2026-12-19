@@ -47,6 +47,7 @@ import {
   escapeHtml,
   formatNumber,
   getBoxLabel,
+  rowsHTML,
   searchErrorText,
   showError,
   showToast,
@@ -970,7 +971,7 @@ export function renderSearchResults() {
   // Favourites can be moved up and down (#1519); the list on screen is the
   // order they play in on every speaker and on the phone.
   const favMode = state.searchLastMode === 'favorites';
-  res.innerHTML = hintHtml + list.map((s, i) => {
+  res.innerHTML = hintHtml + rowsHTML(list, (s, i) => {
     const flag = flagFromCC(s.countrycode);
     const dot = stationCheckDot(s);
     const webUrl = (typeof s.homepage === 'string' && /^https?:\/\//i.test(s.homepage)) ? s.homepage : '';
@@ -1037,7 +1038,7 @@ export function renderSearchResults() {
         </div>
       </div>
     `;
-  }).join('');
+  });
   wireRelaxedDismiss();
   res.querySelectorAll('.play-now').forEach(btn => {
     btn.onclick = async (e) => {
