@@ -394,7 +394,9 @@ func (c *consoleTLSRecorder) snapshot() consoleTLSSnapshot {
 	return s
 }
 
-// consoleStatusWriter remembers the status a handler answered with.
+// consoleStatusWriter remembers the status a handler answered with. Write is
+// the embedded writer's own: a handler that writes without WriteHeader
+// answered 200, which is what withConsoleTLS assumes for status 0.
 type consoleStatusWriter struct {
 	http.ResponseWriter
 	status int
@@ -405,13 +407,6 @@ func (w *consoleStatusWriter) WriteHeader(code int) {
 		w.status = code
 	}
 	w.ResponseWriter.WriteHeader(code)
-}
-
-func (w *consoleStatusWriter) Write(b []byte) (int, error) {
-	if w.status == 0 {
-		w.status = http.StatusOK
-	}
-	return w.ResponseWriter.Write(b)
 }
 
 // Unwrap lets http.ResponseController reach the real writer.
