@@ -104,7 +104,7 @@ AGENT_EMBED_OUT := desktop-app/agentbin/streborn-armv7l
 ENGINE_EMBED_OUT := desktop-app/agentbin/go-librespot-armv7l
 
 .PHONY: all build build-arm build-arm64 build-all \
-        winformat-embed agent-embed engine-embed winres wails-dev wails-build \
+        winformat-embed agent-embed engine-embed winres wails-dev wails-build strctl \
         share-targets display-font phone-page test vet tidy clean
 
 all: build
@@ -206,6 +206,17 @@ wails-build: winformat-embed agent-embed winres
 		-trimpath \
 		-clean \
 		-nopackage
+
+# strctl, the command-line tool for AI agents and scripts (docs/AUTOMATION.md):
+# the desktop app's package built with -tags strctl, so it runs the very Go code
+# behind the app's install and update buttons. No embed slots, no frontend, no
+# cgo: it downloads its own release's agent and engine and verifies them before
+# installing anything. Same version stamp as the app (APP_LDFLAGS).
+STRCTL_EXE := $(shell $(GO) env GOEXE)
+strctl:
+	@mkdir -p $(BIN_DIR)
+	cd desktop-app && CGO_ENABLED=0 $(GO) build -tags strctl -trimpath \
+		-ldflags "$(APP_LDFLAGS)" -o ../$(BIN_DIR)/strctl$(STRCTL_EXE) .
 
 # Regenerate the supplemental root certificates the agent embeds, from the
 # tracked Mozilla bundle. The pinned list lives in the script, so every change

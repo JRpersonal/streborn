@@ -1837,7 +1837,7 @@ jobs:
         # update.json lists the version and the hash and size of the agent and
         # the Spotify engine; update.json.sig is its Ed25519 signature. A
         # speaker updating itself from the phone (no desktop app) installs only
-        # what this signature covers (internal/updatesig). updatesign refuses
+        # what this signature covers (updatesig). updatesign refuses
         # to sign with a key the agent does not trust, so a key mix-up fails
         # here instead of on every speaker. Dry-runs without the secret skip
         # it; a real release without it fails, because its speakers could not

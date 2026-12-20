@@ -33,7 +33,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 var (

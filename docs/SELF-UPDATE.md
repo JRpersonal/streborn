@@ -140,7 +140,7 @@ The release workflow writes `update.json` (version, and hash and size of
 `streborn-armv7l` and `go-librespot-armv7l`) and signs it into
 `update.json.sig` with `cmd/updatesign`. The private key is the
 `STR_UPDATE_SIGNING_KEY` Actions secret; the public key is compiled into
-the agent in `internal/updatesig`. `updatesign` refuses to sign with a key
+the agent in `updatesig`. `updatesign` refuses to sign with a key
 the agent would not trust, so a mismatch fails the release, not the
 speakers. A real release without the secret fails too.
 
@@ -149,7 +149,7 @@ Setting it up (once):
 ```sh
 go run ./cmd/updatesign keygen
 # private seed -> repository secret STR_UPDATE_SIGNING_KEY
-# public key   -> releaseKey1 in internal/updatesig/updatesig.go
+# public key   -> releaseKey1 in updatesig/updatesig.go
 ```
 
 Keep an offline copy of the seed. Rotating the key works through a

@@ -1,9 +1,9 @@
 // Command updatesign writes and signs the release index a speaker reads when it
-// updates itself (see internal/updatesig).
+// updates itself (see updatesig).
 //
 //	updatesign keygen
 //	    prints a new key pair: the private seed for the Actions secret and the
-//	    public key for internal/updatesig.
+//	    public key for updatesig.
 //	updatesign sign -dir dist -version v1.2.3 [-build B] [-commit C]
 //	    reads the seed from STR_UPDATE_SIGNING_KEY, writes dist/update.json and
 //	    dist/update.json.sig, and checks the result against the public keys
@@ -26,7 +26,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 func main() {
@@ -55,7 +55,7 @@ func keygen() error {
 		return err
 	}
 	fmt.Println("private seed (STR_UPDATE_SIGNING_KEY):", base64.StdEncoding.EncodeToString(priv.Seed()))
-	fmt.Println("public key (internal/updatesig):      ", base64.StdEncoding.EncodeToString(pub))
+	fmt.Println("public key (updatesig):      ", base64.StdEncoding.EncodeToString(pub))
 	return nil
 }
 
@@ -93,7 +93,7 @@ func sign(args []string) error {
 		keys = append(append([]string{}, keys...), *trust)
 	}
 	if _, err := updatesig.Verify(payload, sig, keys); err != nil {
-		return fmt.Errorf("the signing key does not match any public key in internal/updatesig, speakers would refuse this release: %w", err)
+		return fmt.Errorf("the signing key does not match any public key in updatesig, speakers would refuse this release: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(*dir, updatesig.IndexName), payload, 0o644); err != nil {
 		return err

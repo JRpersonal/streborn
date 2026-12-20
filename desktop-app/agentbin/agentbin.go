@@ -14,15 +14,9 @@
 // go-librespot stub is populated by CI from the go-librespot build.
 package agentbin
 
-import (
-	_ "embed"
-)
-
-//go:embed streborn-armv7l
-var armBinary []byte
-
-//go:embed go-librespot-armv7l
-var goLibrespotBinary []byte
+// armBinary and goLibrespotBinary are filled by embed.go in the desktop app
+// and by Load (load.go) in strctl, which carries no binaries of its own and
+// fetches the release files of its exact version instead.
 
 // Bytes returns the embedded ARM binary. Empty on dev builds where
 // the stub has not been replaced.
