@@ -1474,6 +1474,22 @@ export namespace main {
 	        this.keysPlay = source["keysPlay"];
 	    }
 	}
+	export class SpotifyHeldLogin {
+	    account: string;
+	    active: boolean;
+	    name?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SpotifyHeldLogin(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.account = source["account"];
+	        this.active = source["active"];
+	        this.name = source["name"];
+	    }
+	}
 	export class SpotifyPlayModes {
 	    shuffle: boolean;
 	    repeat: string;
@@ -1576,6 +1592,8 @@ export namespace main {
 	export class SpotifyStoredLogin {
 	    host: string;
 	    account: string;
+	    accounts?: SpotifyHeldLogin[];
+	    all: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SpotifyStoredLogin(source);
@@ -1585,7 +1603,27 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.host = source["host"];
 	        this.account = source["account"];
+	        this.accounts = this.convertValues(source["accounts"], SpotifyHeldLogin);
+	        this.all = source["all"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class SpotifySyncTarget {
 	    host: string;

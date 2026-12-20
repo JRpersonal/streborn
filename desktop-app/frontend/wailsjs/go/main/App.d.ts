@@ -498,6 +498,8 @@ export function StreamTitleInfo(arg1:string,arg2:number):Promise<main.StreamTitl
 
 export function SuggestBoxLanguage(arg1:string,arg2:string):Promise<number>;
 
+export function SyncAllSpotifyLogins(arg1:string,arg2:Array<main.SpotifySyncTarget>):Promise<Record<string, any>>;
+
 export function SyncBoxPresets(arg1:string,arg2:number):Promise<Record<string, any>>;
 
 export function SyncSpotifyLogin(arg1:Array<main.SpotifySyncTarget>):Promise<Record<string, any>>;

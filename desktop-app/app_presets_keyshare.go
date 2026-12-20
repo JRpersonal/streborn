@@ -163,7 +163,7 @@ func (a *App) ShareKey(srcHost string, srcPort int, srcSlot int, dstHost string,
 		}
 	}
 	if p.Type == "spotify" && (len(res.Copied) > 0 || len(res.Same) > 0) {
-		a.transferSpotifyCredential(srcHost, srcPort, dstHost, dstPort)
+		a.transferSpotifyLogins(srcHost, srcPort, dstHost, dstPort, spotifyAccountsOf([]Preset{p}))
 	}
 	return res, nil
 }

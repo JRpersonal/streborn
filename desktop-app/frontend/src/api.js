@@ -186,6 +186,7 @@ export {
   DissolveStereoPair,
   SyncSpotifyLogin,
   SyncSpotifyLoginFrom,
+  SyncAllSpotifyLogins,
   SpotifyStoredLogins,
 } from '../wailsjs/go/main/App';
 

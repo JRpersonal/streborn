@@ -143,6 +143,23 @@ func (e *spotifyEngine) ImportCred(ctx context.Context, data []byte) error {
 	return e.m.ImportCredential(ctx, data)
 }
 
+// webui.SpotifyCredentialStore
+func (e *spotifyEngine) ExportAllCreds(withData bool) []webui.SpotifyAccountLogin {
+	all := e.m.ExportAllCredentials(withData)
+	out := make([]webui.SpotifyAccountLogin, 0, len(all))
+	for _, c := range all {
+		out = append(out, webui.SpotifyAccountLogin{Username: c.Username, Data: c.Data, Active: c.Active, Name: c.Name})
+	}
+	return out
+}
+func (e *spotifyEngine) ImportStoredCred(ctx context.Context, data []byte, name string) (bool, bool, error) {
+	res, err := e.m.ImportStoredCredential(ctx, data, name)
+	if spotify.IsCredentialRejected(err) {
+		return false, false, webui.ErrSpotifyCredentialRejected
+	}
+	return res.Active, res.Unchanged, err
+}
+
 // webui.SpotifyLoginForget
 func (e *spotifyEngine) ForgetLogins() (int, bool, error) {
 	res, err := e.m.ForgetLogins()

@@ -2,7 +2,7 @@
 // login of every speaker, and the strings and gates around them.
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
-import { accountRow, keySlots, spotifyContextKind, spotifyPlaying, syncOptionLabel, syncSources } from './spotifyui2model.js';
+import { accountRow, keySlots, spotifyContextKind, spotifyPlaying, syncAllSummary, syncOptionLabel, syncSources } from './spotifyui2model.js';
 import { fileSource, srcOf } from '../test/source.js';
 import { t as appT } from '../i18n/index.js';
 
@@ -446,5 +446,81 @@ describe('the Spotify help names the (STR) entry (#1077)', () => {
   it('says in English and German that the key keeps your own login', () => {
     expect(all.en['ui2.spotify.notPlayingHow']).toMatch(/entry ending in \(STR\).*together with your Spotify login/);
     expect(all.de['ui2.spotify.notPlayingHow']).toMatch(/Eintrag mit \(STR\) am Ende.*zusammen mit deiner Spotify-Anmeldung/);
+  });
+});
+
+// Copying two accounts left one on screen (Jens, 2026-12-20): with the list of
+// every login a speaker keeps, the row names the stored ones beside the one it
+// plays with.
+describe('accountRow with every login the speaker keeps', () => {
+  const box = { host: '192.0.2.50', port: 8888, name: 'Living Room' };
+  const anna = 'a1b2c3d4e5f6a7b8c9d0e1f2a3';
+  const ben = 'b9c8d7e6f5a4b3c2d1e0f9a8b7';
+  const held = [{ account: anna, active: true, name: 'Anna' }, { account: ben, active: false }];
+
+  it('lists the stored logins beside the active one, by name or the start of the id', () => {
+    const r = accountRow(box, { account: anna, canRecall: true, product: 'premium' }, {}, anna, undefined, held);
+    expect(r.state).toBe('in');
+    expect(r.account).toBe('Anna');
+    expect(r.others).toEqual([idLabel(ben)]);
+    expect(JSON.stringify(r)).not.toContain(ben.slice(0, 7));
+  });
+
+  it('names them for a speaker that is not signed in right now', () => {
+    const r = accountRow(box, null, { [ben]: 'Ben' }, anna, undefined, held);
+    expect(r).toMatchObject({ state: 'saved', account: 'Anna', others: ['Ben'] });
+  });
+
+  it('keeps the older list for an agent that names only one login', () => {
+    const r = accountRow(box, { account: anna, canRecall: true, accountNames: { [anna]: 'Anna', [ben]: 'Ben' } }, {}, anna);
+    expect(r.others).toEqual(['Ben']);
+  });
+});
+
+describe('syncAllSummary', () => {
+  const t = (k, p) => `${k}|${JSON.stringify(p || {})}`;
+  const ben = 'b9c8d7e6f5a4b3c2d1e0f9a8b7';
+
+  it('counts the logins and speakers when everything arrived', () => {
+    const s = syncAllSummary({ copies: 3, synced: ['Kitchen', 'Hall'], targets: [], failed: {} }, {}, t);
+    expect(s).toEqual({ text: 'spotify.syncAllDone|{"copies":3,"n":2}', tone: 'ok' });
+  });
+
+  it('says so when every speaker already had every login', () => {
+    expect(syncAllSummary({ copies: 0, synced: [], targets: [], failed: {} }, {}, t).text).toBe('spotify.syncAllAlready|{}');
+  });
+
+  it('names a refused login, an older speaker and a silent one, and warns', () => {
+    const s = syncAllSummary({
+      copies: 1,
+      synced: ['Kitchen'],
+      targets: [
+        { speaker: 'Kitchen', results: [{ account: ben, result: 'refused' }] },
+        { speaker: 'Hall', tooOld: true, results: [{ account: 'x', name: 'Anna', result: 'copied' }] },
+        { speaker: 'Bath', tooOld: true, results: [] },
+      ],
+      failed: { Garage: 'timeout' },
+    }, { [ben]: 'Ben' }, t);
+    expect(s.tone).toBe('warn');
+    expect(s.text).toContain('spotify.syncAllRefused|{"speaker":"Kitchen","account":"Ben"}');
+    expect(s.text).toContain('spotify.syncAllTooOld|{"speaker":"Hall","account":"Anna"}');
+    expect(s.text).toContain('spotify.syncAllTooOldNone|{"speaker":"Bath"}');
+    expect(s.text).toContain('spotify.syncAllFailed|{"speaker":"Garage"}');
+  });
+
+  it('has its strings in every language with the English placeholders', () => {
+    const dir = new URL('../i18n/bundles/', import.meta.url);
+    const en = JSON.parse(readFileSync(new URL('en.json', dir), 'utf8'));
+    const ph = (x) => [...String(x).matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+    const keys = ['spotify.syncBtnAll', 'spotify.syncDescAll', 'spotify.syncAllDone', 'spotify.syncAllAlready', 'spotify.syncAllRefused',
+      'spotify.syncAllTooOld', 'spotify.syncAllTooOldNone', 'spotify.syncAllFailed', 'ui2.spotify.sync.descAll'];
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+      const b = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+      for (const k of keys) {
+        expect(typeof b[k] === 'string' && b[k].length > 0, `${f}: ${k}`).toBe(true);
+        expect(ph(b[k]), `${f}: ${k}`).toEqual(ph(en[k]));
+        expect(b[k], `${f}: ${k}`).not.toMatch(/[–—]| - /);
+      }
+    }
   });
 });

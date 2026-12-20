@@ -145,17 +145,31 @@ export function accountLineHTML(text, plan, free) {
 // keysKnownFor), undefined otherwise: with them, each blocked
 // account also says which keys play with it (blockedAccountsFromReply), so
 // one without a known name is named by its keys.
-export function accountRow(box, reply, names, stored, presets) {
+//
+// held is every login the speaker keeps, [{account, active, name}], from an
+// agent that can list them (SpotifyStoredLogins' accounts), undefined from an
+// older one. With it, others are exactly the stored logins beside the one the
+// speaker plays with, by name or the start of the id, instead of the accounts
+// the speaker merely learned a name for: after copying two accounts the list
+// named only one (Jens, 2026-12-20).
+export function accountRow(box, reply, names, stored, presets, held) {
   const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', others: [], refused: false, refusal: null, blocked: [] };
   if (box.offline) return { ...row, state: 'offline' };
   const np = reply || null;
   const canRecall = np && np.canRecall !== null && np.canRecall !== undefined ? !!np.canRecall : undefined;
   const id = np ? String(np.account || '').trim() : '';
   const kept = String(stored || '').trim();
-  if (!np || (!id && canRecall === undefined)) {
-    return kept ? { ...row, state: 'saved', account: spotifyAccountLabel(kept, names) } : row;
+  const heldNames = {};
+  for (const l of Array.isArray(held) ? held : []) {
+    const n = String((l && l.name) || '').trim();
+    if (l && l.account && n) heldNames[l.account] = n;
   }
-  const known = { ...(names || {}), ...(np.accountNames || {}) };
+  if (!np || (!id && canRecall === undefined)) {
+    if (!kept) return row;
+    const known0 = { ...heldNames, ...(names || {}) };
+    return { ...row, state: 'saved', account: spotifyAccountLabel(kept, known0), others: heldOthers(held, kept, known0, new Set()) };
+  }
+  const known = { ...heldNames, ...(names || {}), ...(np.accountNames || {}) };
   if (id) {
     row.state = 'in';
     row.account = spotifyAccountLabel(id, known);
@@ -176,7 +190,50 @@ export function accountRow(box, reply, names, stored, presets) {
     if (k !== id && n && n !== row.account && !blockedIds.has(k)) others.add(n);
   }
   row.others = [...others].sort((a, b) => a.localeCompare(b));
+  if (Array.isArray(held)) row.others = heldOthers(held, id || kept, known, blockedIds);
   return row;
+}
+
+// heldOthers are the stored logins of a speaker beside the one it plays with
+// (current), as labels, sorted; an account Spotify blocks is listed with its
+// badge instead (blocked), so it is left out here.
+function heldOthers(held, current, known, blockedIds) {
+  const cur = String(current || '').trim().toLowerCase();
+  const out = new Set();
+  for (const l of Array.isArray(held) ? held : []) {
+    const acct = String((l && l.account) || '').trim();
+    if (!acct || acct.toLowerCase() === cur || (l && l.active) || blockedIds.has(acct)) continue;
+    out.add(spotifyAccountLabel(acct, known));
+  }
+  return [...out].sort((a, b) => a.localeCompare(b));
+}
+
+// syncAllSummary is the line under the copy button after every login was
+// copied (SyncAllSpotifyLogins): how many logins reached how many speakers,
+// then one sentence for each login Spotify refused on a speaker, each speaker
+// too old to keep more than one login, and each speaker that did not answer.
+// tone is 'ok' when nothing went wrong, 'warn' otherwise.
+export function syncAllSummary(res, names, t) {
+  const r = res || {};
+  const label = (id, name) => (name ? name : spotifyAccountLabel(id, names || {}));
+  const notes = [];
+  for (const tg of Array.isArray(r.targets) ? r.targets : []) {
+    const results = Array.isArray(tg.results) ? tg.results : [];
+    if (tg.tooOld) {
+      const got = results.find((x) => x.result === 'copied');
+      notes.push(got
+        ? t('spotify.syncAllTooOld', { speaker: tg.speaker, account: label(got.account, got.name) })
+        : t('spotify.syncAllTooOldNone', { speaker: tg.speaker }));
+    }
+    for (const x of results) {
+      if (x.result === 'refused') notes.push(t('spotify.syncAllRefused', { speaker: tg.speaker, account: label(x.account, x.name) }));
+    }
+  }
+  for (const speaker of Object.keys(r.failed || {})) notes.push(t('spotify.syncAllFailed', { speaker }));
+  const copies = Number(r.copies) || 0;
+  const n = Array.isArray(r.synced) ? r.synced.length : 0;
+  const head = copies > 0 ? t('spotify.syncAllDone', { copies, n }) : (notes.length ? '' : t('spotify.syncAllAlready'));
+  return { text: [head, ...notes].filter(Boolean).join(' '), tone: notes.length ? 'warn' : 'ok' };
 }
 
 // syncSources are the logins the copy button can spread: one per account, on

@@ -657,6 +657,19 @@ func (a *App) SyncSpotifyLoginFrom(sourceHost string, boxes []SpotifySyncTarget)
 type SpotifyStoredLogin struct {
 	Host    string `json:"host"`
 	Account string `json:"account"`
+	// Accounts is every login the speaker holds, the one it plays with marked
+	// Active, on an agent that can list them (All); nil on an older one, which
+	// can only name the login it plays with (Jens, 2026-12-20).
+	Accounts []SpotifyHeldLogin `json:"accounts,omitempty"`
+	All      bool               `json:"all"`
+}
+
+// SpotifyHeldLogin is one Spotify login a speaker holds: the account's id, its
+// name when the speaker learned it, and whether the speaker plays with it.
+type SpotifyHeldLogin struct {
+	Account string `json:"account"`
+	Active  bool   `json:"active"`
+	Name    string `json:"name,omitempty"`
 }
 
 // spotifyStoredLoginTimeout bounds one speaker's answer: this is read for a
@@ -681,7 +694,10 @@ func (a *App) SpotifyStoredLogins(boxes []SpotifySyncTarget) []SpotifyStoredLogi
 		wg.Add(1)
 		go func(i int, b SpotifySyncTarget) {
 			defer wg.Done()
-			resp, err := a.boxDoTimeout(b.Host, b.Port, http.MethodGet, "/spotify/credential", "", "", spotifyStoredLoginTimeout)
+			// ?accounts=1 lists every login on an agent that keeps more than
+			// one (never the logins themselves); an older agent ignores the
+			// query and answers its active login, as it always did.
+			resp, err := a.boxDoTimeout(b.Host, b.Port, http.MethodGet, "/spotify/credential?accounts=1", "", "", spotifyStoredLoginTimeout)
 			if err != nil {
 				return
 			}
@@ -689,11 +705,40 @@ func (a *App) SpotifyStoredLogins(boxes []SpotifySyncTarget) []SpotifyStoredLogi
 			if resp.StatusCode != http.StatusOK {
 				return
 			}
-			var cred struct {
+			var reply struct {
 				Username string `json:"username"`
+				All      bool   `json:"all"`
+				Accounts []struct {
+					Username string `json:"username"`
+					Active   bool   `json:"active"`
+					Name     string `json:"name"`
+				} `json:"accounts"`
 			}
-			if json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&cred) == nil {
-				out[i].Account = strings.TrimSpace(cred.Username)
+			if json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&reply) != nil {
+				return
+			}
+			if !reply.All {
+				out[i].Account = strings.TrimSpace(reply.Username)
+				return
+			}
+			out[i].All = true
+			out[i].Accounts = []SpotifyHeldLogin{}
+			for _, l := range reply.Accounts {
+				id := strings.TrimSpace(l.Username)
+				if id == "" {
+					continue
+				}
+				out[i].Accounts = append(out[i].Accounts, SpotifyHeldLogin{Account: id, Active: l.Active, Name: strings.TrimSpace(l.Name)})
+			}
+			// Account stays the login the speaker plays with, or the first one
+			// it keeps when it plays with none, as the older answer named it.
+			for _, l := range out[i].Accounts {
+				if l.Active {
+					out[i].Account = l.Account
+				}
+			}
+			if out[i].Account == "" && len(out[i].Accounts) > 0 {
+				out[i].Account = out[i].Accounts[0].Account
 			}
 		}(i, b)
 	}

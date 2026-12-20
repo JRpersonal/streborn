@@ -14,6 +14,7 @@ package webui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 )
@@ -104,6 +105,36 @@ type SpotifyCredentialSync interface {
 	// speaker and log in with it.
 	ImportCred(ctx context.Context, data []byte) error
 }
+
+// SpotifyCredentialStore moves every Spotify login a speaker holds between
+// speakers as stored copies, beside the one each speaker plays with (Jens,
+// 2026-12-20: copying a second account left only one on every speaker).
+// Without it GET /spotify/credential?accounts=1 and ?all=1 answer as the plain
+// GET does, and POST ?store=1 answers 501, so an app can tell an agent that
+// cannot keep more than the one login it plays with.
+type SpotifyCredentialStore interface {
+	// ExportAllCreds lists every usable login, the active one first; withData
+	// false leaves the login bytes out (for a list on screen).
+	ExportAllCreds(withData bool) []SpotifyAccountLogin
+	// ImportStoredCred stores a login copied from another speaker without
+	// changing the one this speaker plays with. activated is true when the
+	// speaker had none and now plays with it. A login Spotify already
+	// rejected here returns ErrSpotifyCredentialRejected.
+	ImportStoredCred(ctx context.Context, data []byte, name string) (activated, unchanged bool, err error)
+}
+
+// SpotifyAccountLogin is one login a speaker holds, as /spotify/credential
+// ?accounts=1 and ?all=1 list it.
+type SpotifyAccountLogin struct {
+	Username string `json:"username"`
+	Data     []byte `json:"data,omitempty"`
+	Active   bool   `json:"active"`
+	Name     string `json:"name,omitempty"`
+}
+
+// ErrSpotifyCredentialRejected is ImportStoredCred's answer for a login
+// Spotify already refused on this speaker.
+var ErrSpotifyCredentialRejected = errors.New("spotify already refused this login on this speaker")
 
 // SpotifyLoginForget removes every Spotify login the speaker holds (the
 // owner's "log out", #2533). Without it DELETE /spotify/credential answers
@@ -353,6 +384,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if f, ok := e.(SpotifyLoginForget); ok {
 			s.spotifyForgetLogins = f.ForgetLogins
+		}
+		if c, ok := e.(SpotifyCredentialStore); ok {
+			s.spotifyCredStore = c
 		}
 		if p, ok := e.(SpotifyStatusPages); ok {
 			s.spotifyInfo = p.ServeInfo

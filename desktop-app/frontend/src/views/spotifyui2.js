@@ -54,7 +54,7 @@ let ticker = null;
 // stored is the account id of each speaker's stored login, blocked what each
 // speaker says Spotify blocks (host to id to why); both by host, outside the
 // rows, so no account id ever sits in a row.
-let accounts = { rows: null, busy: false, gen: 0, stored: {}, blocked: {} };
+let accounts = { rows: null, busy: false, gen: 0, stored: {}, blocked: {}, held: {}, all: 'none' };
 
 const hostKey = (b) => (b ? `${b.host}:${b.port}` : '');
 
@@ -415,11 +415,19 @@ export async function refreshAccounts() {
   // speaker of the list, not only the selected one (#2318).
   if (gen === accounts.gen) await readSpeakerKeys(speakersNeedingKeys(boxes, replies), GetPresets);
   const stored = {};
+  // Every login each speaker keeps, from an agent that can list them (all);
+  // an older agent names only the one it plays with.
+  const held = {};
+  let newer = 0;
+  let older = 0;
   for (const s of (await storedAsk) || []) {
     if (s && s.host && s.account) stored[s.host] = String(s.account);
+    if (s && s.host && s.all) { held[s.host] = Array.isArray(s.accounts) ? s.accounts : []; newer++; } else if (s && s.host) older++;
   }
   if (gen !== accounts.gen) return accounts.rows;
   accounts.stored = stored;
+  accounts.held = held;
+  accounts.all = !newer ? 'none' : (older ? 'some' : 'every');
   const names = { ...(state.spotifyAccountNames || {}) };
   replies.forEach((r, i) => {
     const np = r.status === 'fulfilled' ? r.value : null;
@@ -431,7 +439,7 @@ export async function refreshAccounts() {
   const blocked = {};
   boxes.forEach((b, i) => { if (replies[i].status === 'fulfilled') blocked[b.host] = blockedReasonsFromReply(replies[i].value); });
   accounts.blocked = blocked;
-  accounts.rows = boxes.map((b, i) => accountRow(b, replies[i].status === 'fulfilled' ? replies[i].value : null, names, stored[b.host], keysKnownFor(b)));
+  accounts.rows = boxes.map((b, i) => accountRow(b, replies[i].status === 'fulfilled' ? replies[i].value : null, names, stored[b.host], keysKnownFor(b), held[b.host]));
   accounts.busy = false;
   paintAccounts();
   return accounts.rows;
@@ -508,6 +516,14 @@ function paintSyncPick(tool, btn, rows) {
   if (old) old.remove();
   const sources = syncSources(rows, accounts.stored, state.spotifyAccountNames, accounts.blocked);
   const desc = tool.querySelector('p.muted');
+  // Speakers that keep every login get them all, and nothing is chosen
+  // (Jens, 2026-12-20); the choice stays while an older speaker can keep
+  // only one, and names which one it gets.
+  if (btn.getAttribute('aria-busy') !== 'true') btn.textContent = t(accounts.all !== 'none' ? 'spotify.syncBtnAll' : 'spotify.syncBtn');
+  if (accounts.all === 'every') {
+    if (desc) desc.textContent = t('ui2.spotify.sync.descAll');
+    return;
+  }
   if (desc) desc.textContent = t(sources.length ? 'ui2.spotify.sync.desc' : 'spotify.syncDesc');
   if (!sources.length) return;
   if (!sources.some((s) => s.host === syncSource)) syncSource = sources[0].host;
@@ -622,6 +638,15 @@ function paintAccounts() {
 // refusal notice stands unfolded at the top instead of in its row.
 export function repaintAccounts() {
   paintAccounts();
+}
+
+// syncAllMode says how far the speakers can keep every Spotify login, as last
+// read: 'every' when each speaker that answered can (the copy carries all
+// logins and nobody has to choose one), 'some' when only some can (the
+// choice names what the older ones get), 'none' when none can or nothing was
+// read yet (the copy works as it always did).
+export function syncAllMode() {
+  return accounts.all;
 }
 
 // accountRowsNow is the accounts list as last read, null before the first
