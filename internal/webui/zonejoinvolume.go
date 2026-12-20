@@ -23,6 +23,16 @@ package webui
 //     documented firmware flaw, and the reason internal/spotify/volume.go
 //     prefers the agent). The write goes to the member's own agent, which
 //     serializes it behind that box's command lock.
+//
+// Two limits on the level itself (#2664, a Wireless Link Adapter leading an
+// ST20: the adapter sat at 100 and the ST20 joined at full volume):
+//
+//   - A leader whose output is a line out (the Wireless Link Adapter feeds an
+//     amplifier that sets the loudness) has no listening level to share, so
+//     nothing is matched to it.
+//   - A joiner is never raised above joinVolumeRaiseCeiling by this match. A
+//     group level above it is still applied to a joiner that already sits
+//     higher (that lowers it), and the user turns the group up from there.
 
 import (
 	"context"
@@ -218,6 +228,36 @@ func setJoinerVolume(ctx context.Context, addr netip.Addr, pct int) error {
 	return nil
 }
 
+// joinVolumeRaiseCeiling is the highest level the join match raises a speaker
+// to by itself. Half the scale is loud on every SoundTouch; a person who wants
+// the group louder turns it up, which is a choice STR must not make for them.
+const joinVolumeRaiseCeiling = 50
+
+// lineOutLeader reports whether a model's volume drives a line out into
+// somebody else's amplifier rather than its own speakers. Its level says how
+// hard the amplifier is fed, often 100 on purpose, and copying it onto a
+// speaker with its own amplifier makes that speaker shout (#2664).
+func lineOutLeader(model string) bool {
+	return strings.Contains(strings.ToLower(model), "wireless link")
+}
+
+// joinTargetLevel is the level a joining member gets: the group's level, except
+// that the match never raises a member above joinVolumeRaiseCeiling. cur is the
+// member's level before the write, curKnown false when it could not be read
+// (then the ceiling alone bounds the raise).
+func joinTargetLevel(want, cur int, curKnown bool) int {
+	if want <= joinVolumeRaiseCeiling {
+		return want
+	}
+	if curKnown && cur >= want {
+		return want // lowering (or keeping) is always fine
+	}
+	if curKnown && cur > joinVolumeRaiseCeiling {
+		return cur // already above the ceiling by somebody's choice: leave it
+	}
+	return joinVolumeRaiseCeiling
+}
+
 // matchNewMembersToMasterVolume gives every freshly joined member the group's
 // current level. Detached by its callers (it settles for a couple of seconds)
 // and bounded: one write, one confirming read, at most one correction.
@@ -235,6 +275,14 @@ func (s *Server) matchNewMembersToMasterVolume(members []boxapi.ZoneMember, seq 
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), 20*time.Second)
 	defer cancel()
+
+	if s.boxNameFn != nil {
+		if _, model := s.boxNameFn(); lineOutLeader(model) {
+			s.logger.Info("zone: not matching the join volume, the group leader feeds an amplifier through its line out",
+				"model", model, "members", len(members))
+			return
+		}
+	}
 
 	v, err := s.readMemberVolume(ctx, s.boxHost)
 	// Target over Actual: a master that is muted, or mid-ramp, reports Actual 0
@@ -255,8 +303,9 @@ func (s *Server) matchNewMembersToMasterVolume(members []boxapi.ZoneMember, seq 
 	}
 
 	type target struct {
-		addr netip.Addr
-		id   string
+		addr  netip.Addr
+		id    string
+		level int
 	}
 	list := make([]target, 0, len(members))
 	for _, m := range members {
@@ -264,7 +313,20 @@ func (s *Server) matchNewMembersToMasterVolume(members []boxapi.ZoneMember, seq 
 		if !ok {
 			continue
 		}
-		list = append(list, target{addr: addr, id: m.DeviceID})
+		level := want
+		if want > joinVolumeRaiseCeiling {
+			cur, cerr := s.readMemberVolume(ctx, addr.String())
+			have := cur.Target
+			if have <= 0 {
+				have = cur.Actual
+			}
+			level = joinTargetLevel(want, have, cerr == nil && have > 0)
+			if level != want {
+				s.logger.Info("zone: a joining member is not raised above the join ceiling",
+					"ip", addr.String(), "group", want, "member", have, "set", level, "ceiling", joinVolumeRaiseCeiling)
+			}
+		}
+		list = append(list, target{addr: addr, id: m.DeviceID, level: level})
 	}
 	if len(list) == 0 {
 		return
@@ -275,7 +337,7 @@ func (s *Server) matchNewMembersToMasterVolume(members []boxapi.ZoneMember, seq 
 		wg.Add(1)
 		go func(tg target) {
 			defer wg.Done()
-			if err := s.setMemberVolume(ctx, tg.addr, want); err != nil {
+			if err := s.setMemberVolume(ctx, tg.addr, tg.level); err != nil {
 				s.logger.Warn("zone: could not set a joining member's volume", "ip", tg.addr.String(), "err", err)
 			}
 		}(tg)
@@ -308,16 +370,16 @@ func (s *Server) matchNewMembersToMasterVolume(members []boxapi.ZoneMember, seq 
 		if have <= 0 {
 			have = got.Actual
 		}
-		if have == want || have <= 0 {
+		if have == tg.level || have <= 0 {
 			continue
 		}
 		// Only the wake-default revert is corrected. Anything else stays.
 		if !looksLikeWakeDefault(have) {
 			s.logger.Info("zone: leaving a joining member's volume alone, it was changed after we set it",
-				"ip", tg.addr.String(), "set", want, "now", have)
+				"ip", tg.addr.String(), "set", tg.level, "now", have)
 			continue
 		}
-		if err := s.setMemberVolume(ctx, tg.addr, want); err != nil {
+		if err := s.setMemberVolume(ctx, tg.addr, tg.level); err != nil {
 			s.logger.Warn("zone: could not re-apply a joining member's volume", "ip", tg.addr.String(), "err", err)
 			continue
 		}
