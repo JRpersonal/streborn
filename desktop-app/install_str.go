@@ -632,6 +632,9 @@ func (a *App) installHandshake(r *installRun) bool {
 	a.logger.Info("install_str: ssh ok", "host", host)
 	// Before the first write: a Deezer login the speaker holds is saved now.
 	a.preserveDeezerLogin(host)
+	// And the speaker's own presets, before STR's first start can lose
+	// them to the firmware's first account sync (#2124).
+	a.preserveBoxPresets(host)
 	return false
 }
 
