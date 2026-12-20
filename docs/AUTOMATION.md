@@ -7,6 +7,11 @@ the speaker from my raspberrymatic / Home Assistant / shell script".
 
 Replace `192.0.2.66` with your speaker's IP in every example.
 
+Installing or updating STR itself from a script or an AI agent, without the
+app's window, is done with `strctl`: see
+[Install and update STR from a script or an AI agent](#install-and-update-str-from-a-script-or-an-ai-agent-strctl)
+at the end of this page.
+
 ## TL;DR
 
 - The native Bose notification endpoint (`POST :8090/speaker`) is **dead** since
@@ -519,6 +524,190 @@ API and `:8091` UPnP AVTransport renderer, so the recipes above are identical
 across them. `:8090` and `:8091` are reachable on the LAN on every variant,
 including the Series-I ST10/ST20 whose Bose firewall whitelists them. The
 `/speaker` notification endpoint is dead on all of them.
+
+## Install and update STR from a script or an AI agent (strctl)
+
+`strctl` is the desktop app's install, update and firmware buttons as a
+command-line tool. It is the app's own Go package built with `-tags strctl`,
+so it does exactly what the buttons do, without a window. It is meant for AI
+agents (Claude, Codex and others, see [`AGENTS.md`](../AGENTS.md)) and for
+scripts.
+
+### Where it comes from
+
+| System | How | Where `strctl` ends up |
+|---|---|---|
+| Windows | `strctl-windows-amd64.exe` from the [latest release](https://github.com/JRpersonal/streborn/releases/latest), signed like the app | wherever you save it (winget carries only the app for now) |
+| macOS | `brew install --cask jrpersonal/tap/st-reborn` | on the PATH; the binary is `ST Reborn.app/Contents/MacOS/strctl`, signed and notarized with the app |
+| Linux | `STR-Linux-x64.deb` / `.rpm` (or arm64) from the latest release | `/usr/bin/strctl` |
+| Linux, tool only | `strctl-linux-amd64` or `strctl-linux-arm64` from the latest release | wherever you save it; no WebKitGTK needed |
+
+Every file is in `SHA256SUMS` and the release's Sigstore provenance (see the
+Verify section on [st-reborn.de](https://st-reborn.de)).
+
+**First start.** strctl finds speakers by mDNS and a sweep of the local
+network. On Windows the firewall may ask once whether `strctl` may use private
+networks: allow it (Windows Security > Firewall & network protection > Allow an
+app through firewall > strctl, tick "Private"). On macOS the Local Network
+permission belongs to the program that starts strctl (Terminal, iTerm, your
+agent's app): if `strctl discover` finds nothing, open System Settings >
+Privacy & Security > Local Network and switch that program on.
+
+### The order
+
+```sh
+strctl discover                     # which speakers are there
+strctl plan install                 # what an install would do; changes nothing
+# show the plan to the speakers' owner, wait for their yes
+strctl install --yes --plan-id 3f9c2a7b1d0e4c55
+strctl status                       # every speaker on STR, Spotify present
+```
+
+Later: `strctl plan update`, then `strctl update --yes --plan-id ...`.
+
+### Commands
+
+| Command | Does |
+|---|---|
+| `discover` | Lists the SoundTouch speakers in this computer's networks: stock or STR, model, version. |
+| `status` | `discover` plus what each speaker runs: STR version, Spotify engine, health, free storage; Bose firmware for a stock speaker. |
+| `plan install\|update\|firmware` | What the command would do. Never changes anything. |
+| `install` | Installs STR on every stock speaker of the plan, one after the other, and waits until each answers on the new agent with its Spotify engine. |
+| `update` | Updates every STR speaker that is behind, and puts the Spotify engine back on a current one that lost it. The same batch as "Update all speakers" in the app: all speakers restart together, music stops. |
+| `firmware` | Updates the Bose firmware, one speaker at a time, stopping at the first failure. Needs `--yes --firmware`. |
+| `diag` | Saves the same diagnostic file as "Save diagnostic logs" in the app (`--out <file>`). |
+| `version` | strctl's version and build stamp. |
+| `mcp` | Runs as an MCP server on stdio, see below. |
+
+`install`, `update` and `firmware` only show their plan unless `--yes` is
+given.
+
+| Flag | Meaning |
+|---|---|
+| `--json` | JSON output. The default when stdout is not a terminal, so agents and pipes always get JSON. |
+| `--only <name or IP>` | Act on this speaker only. Repeatable. |
+| `--yes` | Carry the plan out. |
+| `--plan-id <id>` | With `--yes`: refuse unless the plan is still exactly the one with this id (the speakers or their state changed). |
+| `--firmware` | Confirms a firmware update, together with `--yes`. |
+| `--timeout <duration>` | Discovery time, default `8s`. |
+| `--out <file>` | Where `diag` writes the zip. |
+| `-v` | Log to stderr as well. strctl always logs to `strctl.log` beside the app's log. |
+
+### What a plan looks like
+
+```json
+{
+  "action": "install",
+  "version": "v1.21.0",
+  "planId": "3f9c2a7b1d0e4c55",
+  "targets": [
+    { "host": "192.0.2.10", "name": "Kitchen", "model": "SoundTouch 10", "str": false,
+      "do": "install", "firmware": "27.0.6" }
+  ],
+  "current": [
+    { "host": "192.0.2.11", "name": "Living room", "model": "SoundTouch 30", "str": true, "version": "v1.21.0" }
+  ],
+  "excluded": [
+    { "host": "198.51.100.5", "name": "Office", "str": false, "reason": "not in this computer's network" }
+  ],
+  "needsPerson": [
+    { "host": "192.0.2.12", "name": "Bedroom", "str": false, "needsPerson": true,
+      "say": "Bedroom has Bose firmware 9.0.41, too old to install STR over the network. Run \"strctl plan firmware --only 192.0.2.12\" to update it first, or follow https://github.com/JRpersonal/streborn/blob/main/docs/FIRMWARE-UPDATE.md." }
+  ],
+  "applied": false,
+  "hint": "Show this plan to the speakers' owner. To carry it out: strctl install --yes"
+}
+```
+
+`do` is `install`, `update`, `engine` (already current, only the Spotify
+engine is missing and gets put back) or `firmware` (then `steps` lists the
+firmware files, oldest first).
+
+### What a run answers
+
+```json
+{
+  "action": "install",
+  "version": "v1.21.0",
+  "planId": "3f9c2a7b1d0e4c55",
+  "applied": true,
+  "results": [
+    { "host": "192.0.2.10", "name": "Kitchen", "str": false, "do": "install",
+      "status": "done", "spotify": "present", "after": "v1.21.0" },
+    { "host": "192.0.2.12", "name": "Bedroom", "str": false, "do": "install",
+      "status": "needsPerson", "needsPerson": true,
+      "say": "Bedroom has Bose firmware 9.0.41, too old to install STR over the network. ..." }
+  ],
+  "exitCode": 3
+}
+```
+
+`status` per speaker is `done`, `failed` (with `detail`), `busy` (the app or
+another strctl is writing to that speaker right now), `needsPerson` or
+`waiting` (installed, the speaker has not come back yet).
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Everything planned, or everything done. |
+| 1 | A failure that is none of the below (see `detail`). |
+| 2 | Wrong command or flags. |
+| 3 | Partial: some speakers done, others not. |
+| 4 | Busy: the app or another strctl is writing to the speaker. Wait and run again. |
+| 5 | A person has to do something first (see `say`). |
+| 6 | Refused or nothing allowed: every selected speaker was excluded, `--plan-id` no longer matches, or `firmware --yes` without `--firmware`. |
+
+### Steps only a person can do
+
+strctl stops for that speaker, gives the exact sentence in `say`, and goes on
+with the next one. The ones you will meet:
+
+- a speaker that hung in its restart: unplug it for ten seconds, plug it back
+  in, wait two or three minutes, then check with `strctl status --only <ip>`;
+- Bose firmware too old for the network install: `strctl plan firmware`, or
+  the [firmware guide](FIRMWARE-UPDATE.md);
+- a speaker not set up on the home Wi-Fi: the Bose SoundTouch app first;
+- a firmware step that needs a USB stick, or a model whose network firmware
+  update is untested (SoundTouch 300, SA-5, Wireless Link Adapter): the
+  firmware guide.
+
+### Rules for agents
+
+- Only the person's own speakers. In a shared network the plan can list other
+  people's speakers; narrow with `--only`.
+- Show the plan before every `--yes`, and pass `--plan-id`.
+- Firmware only on the person's explicit request. Never tell anyone to unplug
+  a speaker while its firmware updates.
+- Pass `say` sentences on word for word.
+- No Wi-Fi setup and no SSH: strctl has neither, on purpose.
+
+### MCP
+
+`strctl mcp` serves the Model Context Protocol on stdio. Add it to your client
+as a local (stdio) server with the command `strctl` and the argument `mcp`.
+
+| Tool | Arguments | Notes |
+|---|---|---|
+| `discover` | `only` | read-only |
+| `status` | `only` | read-only |
+| `plan` | `action` (`install`, `update`, `firmware`), `only` | returns the plan and a `plan_token`, valid ten minutes |
+| `install` | `plan_token` | |
+| `update` | `plan_token` | |
+| `firmware` | `plan_token`, `confirm_firmware: true` | |
+| `diag` | `only`, `out` | |
+
+A write tool refuses a token that is unknown, used, expired, made for another
+action, or whose plan no longer matches the speakers. Results carry the same
+JSON as the command line, with `exitCode`.
+
+### What strctl installs
+
+strctl carries no speaker software. It downloads the agent and the Spotify
+engine of **its own release** and installs them only when they match the
+release's `update.json`, whose Ed25519 signature the speakers' own
+self-update trusts, and its `SHA256SUMS`. An strctl of v1.21.0 installs the
+v1.21.0 agent; to get a newer one, update strctl (the app) first.
 
 ## Related community projects
 
