@@ -42,10 +42,20 @@ test('the bitrate is whole or hidden at every window width, never cut', async ({
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 740 });
     await runFor(page, 300);
-    const br = await page.locator('#ui2Player .status-main > small.now-bitrate').evaluate((el) => {
+    // The fit runs in the animation frame after the browser reports the
+    // zone's new size, and that report follows a real frame, not the fake
+    // clock: it can land after the first runFor. Advance the clock a few
+    // more times so the pending fit runs; a bitrate that stays cut after
+    // that is a real cut.
+    const measure = () => page.locator('#ui2Player .status-main > small.now-bitrate').evaluate((el) => {
       const shown = el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
       return { shown, cut: shown && el.scrollWidth > el.clientWidth + 0.5 };
     });
+    let br = await measure();
+    for (let i = 0; i < 10 && br.cut; i++) {
+      await runFor(page, 50);
+      br = await measure();
+    }
     seen.push({ width, ...br });
     expect(br.cut, `the bitrate is cut at ${width}px: ${JSON.stringify(seen)}`).toBe(false);
     // The key keeps its words whole beside it.
