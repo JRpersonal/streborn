@@ -3,8 +3,9 @@
 // search covers (discussion #1710). Station hits came back at once and the
 // library ones 15 to 20 s later with nothing on screen in between, so people
 // left before their music turned up. The library section now says it is
-// still searching, and the picker under the search field (album, artist and
-// track since #1325) also offers stations only and the music library only.
+// still searching, and the picker under the search field offers both,
+// stations only and the music library only. Its album, artist and track
+// choices are gone (#2632): the library search covers all three at once.
 // #2632 moved the library hits above the favourites (an album search answered
 // out of sight) and made every search end in rows or a line, and #1587 asked
 // for edits to clear a stale line and an emptied box to clear the list.
@@ -84,16 +85,23 @@ test.describe('Find, a music server known', () => {
     await expect(page.locator('#libField')).toHaveValue('stations');
   });
 
-  test('the library by album skips the stations', async ({ phone }) => {
+  test('the picker offers three choices, and the library searches album, artist and track together (#2632)', async ({ phone }) => {
     const { page, handler } = phone;
     const lib = await holdLibrary(page, { registered: 1, results: [SONG] });
     lib.release();
     await openFind(page);
-    await page.locator('#libField').selectOption('album');
+    await expect(page.locator('#libField option')).toHaveText(['Stations and music library', 'Stations only', 'Music library only']);
+    if (process.env.E2E_SHOTS) {
+      // A closed select shows one choice; open it as a list for the picture.
+      await page.locator('#libField').evaluate((el) => { el.size = 3; });
+      await page.locator('#libFieldRow').screenshot({ path: `${process.env.E2E_SHOTS}/phone-find-three-scopes.png` });
+      await page.locator('#libField').evaluate((el) => { el.size = 0; });
+    }
+    await page.locator('#libField').selectOption('lib');
     await page.locator('#q').fill('demo');
     await page.locator('#btnSearch').click();
     await expect(page.locator('#libResults .station')).toHaveCount(1);
-    expect(lib.seen.at(-1).searchParams.get('field')).toBe('album');
+    expect(lib.seen.at(-1).searchParams.get('field')).toBe('any');
     expect(radioCalls(handler), 'the station directory was searched').toBe(0);
     await expect(page.locator('#results .station')).toHaveCount(0);
   });
@@ -104,8 +112,7 @@ test.describe('Find, a music server known', () => {
     lib.release();
     await openFind(page);
     await expect(page.locator('#lblFind')).toHaveText('Find stations & music');
-    const want = { any: 'Station or music', stations: 'Station name', lib: 'Music library',
-      album: 'Album name', artist: 'Artist name', title: 'Track name' };
+    const want = { any: 'Station or music', stations: 'Station name', lib: 'Music library' };
     for (const [scope, ph] of Object.entries(want)) {
       await page.locator('#libField').selectOption(scope);
       await expect(page.locator('#q')).toHaveAttribute('placeholder', ph);
@@ -120,7 +127,7 @@ test.describe('Find, a music server known', () => {
     lib.release();
     await openFind(page);
     await expect(page.locator('#favHead')).toBeVisible();
-    await page.locator('#libField').selectOption('album');
+    await page.locator('#libField').selectOption('lib');
     await page.locator('#q').fill('Power Windows');
     await page.locator('#btnSearch').click();
     const rows = page.locator('#libResults .station');
@@ -139,7 +146,7 @@ test.describe('Find, a music server known', () => {
     const { page } = phone;
     await page.route('**/api/library/search**', (route) => route.fulfill({ status: 500, body: 'boom' }));
     await openFind(page);
-    await page.locator('#libField').selectOption('album');
+    await page.locator('#libField').selectOption('lib');
     await page.locator('#q').fill('Power Windows');
     await page.locator('#btnSearch').click();
     await expect(page.locator('#libMsg')).toHaveText('The music library did not answer. Search again.');
