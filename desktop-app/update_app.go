@@ -612,7 +612,13 @@ func (a *App) applyWindows(newExe string) error {
 		return fmt.Errorf("could not write the new app: %w", err)
 	}
 	if viaWinget {
-		a.syncWingetRecord(wingetExe, updateVersionOf(exe))
+		// The version comes from the DOWNLOADED file, not from exe: Windows
+		// reads a file's version through the loader, and the loader still
+		// files the running (old) image under exe's path after the rename,
+		// so updateVersionOf(exe) answered the old version and winget's
+		// record kept it (v1.20.3 -> v1.20.4, 2026-12-20). The checksum is
+		// read from the bytes now at exe, which are the new ones.
+		a.syncWingetRecord(wingetExe, updateVersionOf(newExe))
 	}
 	a.relaunchAndQuit(exe)
 	return nil

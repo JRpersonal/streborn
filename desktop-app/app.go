@@ -364,6 +364,7 @@ func (a *App) startup(ctx context.Context) {
 		"exeUUID", executableUUID(),
 		"wingetManaged", wingetManagedFlag(),
 		"agentbinAvailable", agentbin.Available())
+	go a.healWingetRecord()
 	a.fitWindowToScreen()
 }
 
