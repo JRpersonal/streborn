@@ -211,6 +211,24 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
+// settleDraws waits until the fake panel has drawn nothing for 30 ms, so a
+// redraw that was already signalled is not mistaken for a new one.
+func settleDraws(p *fakePanel) {
+	deadline := time.Now().Add(2 * time.Second)
+	last := p.draws.Load()
+	quietSince := time.Now()
+	for time.Now().Before(deadline) {
+		time.Sleep(2 * time.Millisecond)
+		if n := p.draws.Load(); n != last {
+			last, quietSince = n, time.Now()
+			continue
+		}
+		if time.Since(quietSince) >= 30*time.Millisecond {
+			return
+		}
+	}
+}
+
 func TestTrackScreenShowUpdateClear(t *testing.T) {
 	s, p := newFakeTrack()
 	s.show(TrackText{Station: "Radio", Artist: "Queen", Title: "Under Pressure"})
@@ -221,7 +239,10 @@ func TestTrackScreenShowUpdateClear(t *testing.T) {
 	if p.holds.Load() != 1 {
 		t.Errorf("a text change took the panel again: %d holds", p.holds.Load())
 	}
-	// the same text again draws nothing
+	// the same text again draws nothing. A redraw signal from the first
+	// show can still be pending when the new title lands, and it draws
+	// once more; wait for the panel to go quiet before counting.
+	settleDraws(p)
 	before := p.draws.Load()
 	s.show(TrackText{Station: "Radio", Artist: "Queen", Title: "Bohemian Rhapsody"})
 	time.Sleep(20 * time.Millisecond)
