@@ -14,8 +14,9 @@ import (
 // between, so people left before their music turned up. They also asked to
 // search the stations or the library alone. The library section now says it
 // is still searching while a music server is known, and the "Search in"
-// picker (album, artist, track since #1325) moved under the search field and
-// also offers stations only and the music library only.
+// picker moved under the search field and offers both, stations only and the
+// music library only. Its album, artist and track choices are gone (#2632):
+// the library search covers all three at once.
 
 func TestPhoneFindScopePickerSitsUnderTheSearchField(t *testing.T) {
 	srch := strings.Index(indexHTML, `id="btnSearch"`)
@@ -24,9 +25,14 @@ func TestPhoneFindScopePickerSitsUnderTheSearchField(t *testing.T) {
 	if srch < 0 || row < 0 || results < 0 || srch >= row || row >= results {
 		t.Fatalf("the Search in picker must sit between the search field and the station results (btnSearch %d, libFieldRow %d, results %d)", srch, row, results)
 	}
-	for _, v := range []string{"any", "stations", "lib", "album", "artist", "title"} {
+	for _, v := range []string{"any", "stations", "lib"} {
 		if !strings.Contains(indexHTML, `<option value="`+v+`">`) {
 			t.Errorf("the Search in picker has no %q option", v)
+		}
+	}
+	for _, v := range []string{"album", "artist", "title"} {
+		if strings.Contains(indexHTML, `<option value="`+v+`">`) {
+			t.Errorf("the Search in picker still offers %q (#2632)", v)
 		}
 	}
 	// The old inline handler re-ran the library alone; the picker now re-runs
@@ -44,9 +50,9 @@ func TestPhoneFindScopeStringsInEveryLocale(t *testing.T) {
 		t.Fatal("could not find any locale bundle in indexHTML")
 	}
 	for _, key := range []string{
-		"libSearching", "findAll", "findStations", "findLib", "findAlbum", "findArtist", "findTrack",
+		"libSearching", "findAll", "findStations", "findLib", "libNone", "libNonePartial",
 		"find", "findSum", "findSumOn", "noRes",
-		"phAny", "phLib", "phAlbum", "phArtist", "phTrack", "libPlayFrom", "libFail",
+		"phAny", "phLib", "libPlayFrom", "libFail",
 	} {
 		ms := regexp.MustCompile(`[,{]`+key+`:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
 		if len(ms) != bundles {
@@ -142,7 +148,7 @@ var localStorage = {
   setItem: function(k, v) { store[k] = String(v); }
 };
 var T = { libSec: 'From your music library', libSearching: 'Searching your music library…',
-  libNone: 'Nothing found', libNoServers: 'No server', libOffline: 'off {name}', libPartial: 'partial',
+  libNone: 'Nothing found', libNonePartial: 'Nothing found in the searched part', libNoServers: 'No server', libOffline: 'off {name}', libPartial: 'partial',
   searching: 'Searching…', noRes: 'No stations', netFail: 'net', play: 'Play', saveKey: 'Save', favAdd: 'Add',
   libFail: 'No answer', libPlayFrom: 'Play {title} from {server}' };
 function fmt(s, v) { return String(s).replace(/\{(\w+)\}/g, function(_, k) { return v[k]; }); }
@@ -219,16 +225,22 @@ const findHarness = `
   check('stations only: heading hidden', head.hidden, true);
   check('stations only: line hidden', msg.hidden, true);
 
-  // 5. Music library only, and by album: no radio search, the field is passed on.
+  // 5. Music library only: no radio search, and the library is asked for
+  // album, artist and track together (#2632).
   sel.value = 'lib'; reset();
   await searchStations();
   check('library only: radio not searched', fetches, 0);
   check('library only: whole library', apiCalls.length === 1 && apiCalls[0].url.indexOf('&field=any') > 0, true);
   check('library only: no station line', document.getElementById('searchMsg').textContent, '');
-  sel.value = 'album'; reset();
-  await searchStations();
-  check('album: radio not searched', fetches, 0);
-  check('album: field passed', apiCalls.length === 1 && apiCalls[0].url.indexOf('&field=album') > 0, true);
+  // An empty answer from a search that covered only part of a big library
+  // says nothing was found there, not "this list may not be complete".
+  apiCalls[0].answer({ registered: 2, results: [], partial: true });
+  await tick();
+  check('partial miss: says nothing found', msg.textContent, T.libNonePartial);
+  reset(); await searchStations();
+  apiCalls[0].answer({ registered: 2, results: [{ title: 'Song', url: 'http://192.0.2.1/a.flac' }], partial: true });
+  await tick();
+  check('partial hits: list may not be complete', msg.textContent, T.libPartial);
 
   // 6. Changing the picker keeps the choice and runs the typed search again.
   sel.value = 'stations'; reset();
@@ -251,7 +263,7 @@ const findHarness = `
 
   // 8. No answer at all ends in a line that says so, not in nothing: a
   // library-only search otherwise looked as if Search did nothing (#2632).
-  sel.value = 'album'; reset();
+  sel.value = 'lib'; reset();
   await searchStations();
   apiCalls[0].answer(null);
   await tick();
@@ -263,9 +275,9 @@ const findHarness = `
   // 9. The album search of #2632: two servers that see the same folder
   // answer the same tracks. Every row is painted, and each Play button names
   // the server its row shows (#1587), so the two copies sound different.
-  sel.value = 'album'; reset(); q.value = 'Power Windows';
+  sel.value = 'lib'; reset(); q.value = 'Power Windows';
   await searchStations();
-  check('album: library asked by album', apiCalls[0].url.indexOf('&field=album') > 0, true);
+  check('album: library asked for everything', apiCalls[0].url.indexOf('&field=any') > 0, true);
   apiCalls[0].answer({ registered: 2, results: [
     { title: 'Big Money', album: 'Power Windows', server: 'Cedar', url: 'http://192.0.2.1/1.flac' },
     { title: 'Big Money', album: 'Power Windows', server: 'Birch', url: 'http://192.0.2.2/1.flac' }] });
@@ -315,6 +327,34 @@ const findHarness = `
   console.log('ok');
 })().catch(function(e) { console.log(e && e.stack || e); process.exit(1); });
 `
+
+// A phone that kept one of the retired album, artist or track choices
+// searches the whole music library (#2632).
+func TestPhoneFindScopeRetiredChoiceBecomesLibrary(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not installed")
+	}
+	prelude := strings.Replace(findPrelude, "var store = { strFindScope: 'stations' };", "var store = { strFindScope: 'artist' };", 1)
+	if prelude == findPrelude {
+		t.Fatal("could not set the kept choice in the prelude")
+	}
+	harness := `
+var sel = document.getElementById('libField');
+check('retired choice: picker on the library', sel.value, 'lib');
+check('retired choice: stored as the library', store.strFindScope, 'lib');
+if (fails.length) { console.log(fails.join('\n')); process.exit(1); }
+console.log('ok');
+`
+	f := filepath.Join(t.TempDir(), "find.js")
+	if err := os.WriteFile(f, []byte(prelude+findSource(t)+harness), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(node, f).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "ok") {
+		t.Fatalf("retired choice: %v\n%s", err, out)
+	}
+}
 
 func TestPhoneFindScopeBehaviour(t *testing.T) {
 	node, err := exec.LookPath("node")

@@ -442,8 +442,9 @@ func TestLibrarySearchSkipsNonAudio(t *testing.T) {
 
 // #1325: a search narrowed to the artist sends the artist criteria, never
 // retries title-only (that would list songs whose TITLE matches), and the walk
-// fallback matches the artist alone. The phone page and the desktop Library
-// offer the same four choices.
+// fallback matches the artist alone. The agent keeps the narrowed search for
+// callers that ask for it; the phone page dropped its album, artist and track
+// choices (#2632) and always asks for all three.
 func TestLibrarySearchNarrowedToAField(t *testing.T) {
 	f := &fakeCDS{
 		searchFaults: true,
@@ -470,14 +471,10 @@ func TestLibrarySearchNarrowedToAField(t *testing.T) {
 	if !strings.Contains(page, "'&field=' + encodeURIComponent(field)") {
 		t.Error("the phone page does not send the chosen category to the search")
 	}
-	opts := []string{`<option value="any">`, `<option value="album">`, `<option value="artist">`, `<option value="title">`}
-	at := 0
-	for _, o := range opts {
-		i := strings.Index(page[at:], o)
-		if i < 0 {
-			t.Fatalf("category %s missing or out of order (All, Album, Artist, Track, as on the desktop)", o)
+	for _, o := range []string{`<option value="album">`, `<option value="artist">`, `<option value="title">`} {
+		if strings.Contains(page, o) {
+			t.Errorf("the phone page offers %s again (#2632)", o)
 		}
-		at += i
 	}
 	for raw, want := range map[string]string{"": dlna.SearchAny, "ALBUM": dlna.SearchAlbum,
 		"artist": dlna.SearchArtist, "title": dlna.SearchTitle, "genre": dlna.SearchAny} {

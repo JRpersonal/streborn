@@ -33,7 +33,7 @@ func TestPhoneSearchBoxSaysWhatItSearches(t *testing.T) {
 	// ellipsis in the box (#2615, #1587). A hidden picker (no music server)
 	// asks for the station name only.
 	for _, want := range []string{
-		"var FIND_PLACEHOLDER = { any: 'phAny', stations: 'qph', lib: 'phLib', album: 'phAlbum', artist: 'phArtist', title: 'phTrack' };",
+		"var FIND_PLACEHOLDER = { any: 'phAny', stations: 'qph', lib: 'phLib' };",
 		"var key = (!row || row.hidden) ? 'qph' : FIND_PLACEHOLDER[findScope()];",
 	} {
 		if !strings.Contains(page, want) {
@@ -45,7 +45,7 @@ func TestPhoneSearchBoxSaysWhatItSearches(t *testing.T) {
 			t.Errorf("the placeholder words are missing %s", want)
 		}
 	}
-	for _, m := range regexp.MustCompile(`[,{](?:qph|phAny|phLib|phAlbum|phArtist|phTrack):"([^"]*)"`).FindAllStringSubmatch(page, -1) {
+	for _, m := range regexp.MustCompile(`[,{](?:qph|phAny|phLib):"([^"]*)"`).FindAllStringSubmatch(page, -1) {
 		if strings.Contains(m[1], "…") || strings.Contains(m[1], "...") {
 			t.Errorf("a search box placeholder carries an ellipsis: %q", m[1])
 		}
