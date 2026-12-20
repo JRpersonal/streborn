@@ -59,10 +59,17 @@ func (b *boxBusy) claim(host, what string) (release func(), err error) {
 	if running, taken := b.busy[host]; taken {
 		return func() {}, fmt.Errorf("%s this speaker is already being written to (%s is running); wait for that to finish", errBoxBusyToken, running)
 	}
+	// The same speaker may be written by another process: the window and
+	// strctl, or two strctl runs (speakerlock.go).
+	unlock, lerr := acquireSpeakerLock(host, what)
+	if lerr != nil {
+		return func() {}, fmt.Errorf("%s %s; wait for that to finish", errBoxBusyToken, lerr.Error())
+	}
 	b.busy[host] = what
 	return func() {
 		b.mu.Lock()
 		delete(b.busy, host)
 		b.mu.Unlock()
+		unlock()
 	}, nil
 }
