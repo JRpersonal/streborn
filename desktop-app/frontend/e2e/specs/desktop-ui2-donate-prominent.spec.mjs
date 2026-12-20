@@ -3,8 +3,10 @@
 // the sidebar, outside the scroll box around the speakers, with the three
 // buttons. Later the same day its warm ground, thick frame and glow were found
 // far too loud: it stays where it is and always visible, in a calm look
-// (shell2.css .ui2-support). The look is the vitest's business
-// (shell2/help/help.test.js); this spec guards what matters to a user.
+// (shell2.css .ui2-support). On 2026-12-20 (#1077) the card went white in
+// every theme: the buttons were easier to use inside a white box. The look is
+// the vitest's business (shell2/help/help.test.js); this spec guards what
+// matters to a user, including that the card reads in both themes.
 //
 // The regression this guards: the card sat inside #ui2SideBody, so a short
 // window or a large text size moved it below the fold. Here every button must
@@ -81,6 +83,24 @@ async function contrast(page) {
   });
 }
 
+// cardLook: the card's ground, the contrast of its words against it, and of
+// each button's frame against it (WCAG 1.4.11 asks 3:1 for a control's edge).
+async function cardLook(page) {
+  return page.locator('#ui2Support').evaluate((card) => {
+    const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const rgb = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const lum = (c) => { const f = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const bg = rgb(getComputedStyle(card).backgroundColor);
+    const text = card.querySelector('.ui2-support-text');
+    return {
+      bg: bg.join(','),
+      words: ratio(rgb(getComputedStyle(text).color), bg),
+      edges: [...card.querySelectorAll('[data-donate]')].map((el) => ratio(rgb(getComputedStyle(el).borderTopColor), bg)),
+    };
+  });
+}
+
 async function expectReachable(page, what) {
   const card = page.locator('#ui2Sidebar #ui2Support');
   await expect(card, what).toBeVisible();
@@ -94,6 +114,11 @@ async function expectReachable(page, what) {
   expect(await clipped(page), what).toEqual([]);
   // In their providers' own colours and still readable: WCAG AA on each button.
   for (const r of await contrast(page)) expect(r, what).toBeGreaterThanOrEqual(4.5);
+  // On a white card in both themes, its words readable, every pill's edge visible.
+  const look = await cardLook(page);
+  expect(look.bg, what).toBe('255,255,255');
+  expect(look.words, what).toBeGreaterThanOrEqual(4.5);
+  for (const e of look.edges) expect(e, what).toBeGreaterThanOrEqual(3);
   // Still a comfortable target: at least 36px high.
   const sizes = await btns.evaluateAll((els) => els.map((el) => el.offsetHeight));
   for (const h of sizes) expect(h, what).toBeGreaterThanOrEqual(36);
@@ -116,6 +141,7 @@ for (const theme of ['dark', 'light']) {
           if (SHOTS && scale === '1' && viewport.width === 1240) {
             await page.locator('#ui2Tabs .ui2-nav-item[data-view="box"]').click();
             await page.screenshot({ path: `${SHOTS}/ui2-donate-${theme}.png` });
+            await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/ui2-donate-card-${theme}.png` });
           }
         });
       });

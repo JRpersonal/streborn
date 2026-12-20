@@ -305,15 +305,19 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
   });
   // Jens, 2026-12-19, later: the warm ground, the thick amber frame and the
   // glow shone far too brightly. Same place, same three buttons, a calm look.
-  it('styles Support STR as a calm card: a 1px hairline frame on the sidebar\'s own surface, no glow, pills one under the other, no motion that asks', () => {
+  // 2026-12-20 (#1077): the buttons sit on a white card again, in every theme.
+  it('styles Support STR as a calm white card: a 1px grey frame, dark words, no glow, pills one under the other, no motion that asks', () => {
     const css = readFileSync(new URL('../shell2.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const rule = (sel) => {
       const at = css.indexOf(`${sel} {`);
       return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
     };
     const card = rule('html.ui2 .ui2-support');
-    expect(card).toMatch(/border: 1px solid var\(--u-hairline\)/);
-    expect(card).toMatch(/background: var\(--u-sidebar\)/);
+    expect(card).toMatch(/border: 1px solid #D0D7DE/);
+    expect(card).toMatch(/background: #FFFFFF/);
+    expect(card).toMatch(/color: #24292F/);
+    // Dark words on the white card in every theme, never the theme's text colour.
+    expect(rule('html.ui2 .ui2-support-head')).toMatch(/color: #24292F/);
     expect(card).not.toMatch(/box-shadow|--u-warn|#ffc439/i);
     expect(card).toMatch(/flex: 0 0 auto/);
     expect(card).not.toMatch(/display: none|visibility: hidden/);
@@ -324,8 +328,8 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
     // In the providers' own colours, the same in every theme (Jens,
     // 2026-12-20): GitHub's white Sponsor button, PayPal gold, Ko-fi coral.
     expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-gh')).toMatch(/background: #FFFFFF; border-color: #BF3989; color: #24292F/);
-    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-paypal')).toMatch(/background: #FFC439/);
-    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-kofi')).toMatch(/background: #FF5E5B/);
+    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-paypal')).toMatch(/background: #FFC439; border-color: #A87C10/);
+    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-kofi')).toMatch(/background: #FF5E5B; border-color: #D94845; color: #202020/);
     // No brand glow on any of the three.
     expect(css).not.toMatch(/#ui2Support[^{]*\{[^}]*box-shadow/);
     // No rule anywhere in the shell hides the card or its buttons.

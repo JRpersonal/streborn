@@ -70,7 +70,12 @@ releases later.
   pills wear their providers' own colours in every theme, as in the donate
   dialog: GitHub's white Sponsor button with the pink heart, PayPal's gold
   with its two-blue wordmark, Ko-fi's coral with dark text (the theme-fitted
-  tints of the day before read wrong). No glow. Never a banner, never a
+  tints of the day before read wrong). The same day the card itself went
+  white in every theme, with dark words, a 1px grey frame, and a darker
+  edge in the same hue on the PayPal and Ko-fi pills so their outline
+  shows on white (#1077: the buttons were easier to use inside a white
+  box, and the coral read badly on the dark sidebar); see
+  `docs/screenshots/ui2-donate-white-card.png`. No glow. Never a banner, never a
   prompt in a success moment. One exception nobody is offered: five quick
   taps on the card's coffee cup (`src/donatecup.js`) tip it over and fold the
   card straight into one small line, the cup in colour and the card's words

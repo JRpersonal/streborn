@@ -504,28 +504,32 @@ html.ui2 .ui2-side-top .ui2-brand { flex: 1 1 auto; min-width: 0; }
    day before read wrong, "es sollten die Originalfarben der Anbieter sein"):
    GitHub's white Sponsor button with the pink heart, PayPal's gold button
    with its two-blue wordmark, Ko-fi's coral with dark text. The card
-   around them stays calm, no glow.
+   around them is white in every theme, with dark words and a 1px grey
+   frame (#1077, 2026-12-20: the buttons were easier to use inside a white
+   box, and the coral read badly on the dark sidebar); white is the ground
+   the three providers draw their own buttons on. Still no glow.
    No motion, no popup: the buttons are always there, nobody is asked. */
 html.ui2 .ui2-sidebar { container: ui2side / size; }
 html.ui2 .ui2-support {
   flex: 0 0 auto;
   margin: 6px var(--u-space-2) var(--u-space-1);
   padding: var(--u-space-2) 10px 10px;
-  border: 1px solid var(--u-hairline);
+  border: 1px solid #D0D7DE;
   border-radius: var(--u-radius-card);
-  background: var(--u-sidebar);
+  background: #FFFFFF;
+  color: #24292F;
   text-align: center;
 }
 /* The same words as the classic donate rail (footer.donateSlogan, with the
-   cup): Jens, 2026-11-02, "the same text as before, that matters". In the
-   text colour, a step smaller than the buttons' words. */
+   cup): Jens, 2026-11-02, "the same text as before, that matters". Dark on
+   the white card in every theme, a step smaller than the buttons' words. */
 html.ui2 .ui2-support-head {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
   margin: 0 0 var(--u-space-2);
-  color: var(--u-text);
+  color: #24292F;
   font-size: var(--u-fs-sm);
   font-weight: var(--u-fw-semibold);
   line-height: 1.3;
@@ -558,8 +562,11 @@ html.ui2 #ui2Sidebar #ui2Support .donate-btn {
 html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover { filter: brightness(0.94); }
 html.ui2 #ui2Sidebar #ui2Support .donate-gh { background: #FFFFFF; border-color: #BF3989; color: #24292F; }
 html.ui2 #ui2Sidebar #ui2Support .donate-gh .donate-btn-icon { color: #BF3989; }
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal { background: #FFC439; border-color: #FFC439; }
-html.ui2 #ui2Sidebar #ui2Support .donate-kofi { background: #FF5E5B; border-color: #FF5E5B; color: #202020; }
+/* PayPal's gold is pale on the white card: a darker gold edge keeps the
+   pill's outline visible there; Ko-fi's coral and GitHub's pink frame show
+   on white by themselves (3:1 and more). */
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal { background: #FFC439; border-color: #A87C10; }
+html.ui2 #ui2Sidebar #ui2Support .donate-kofi { background: #FF5E5B; border-color: #D94845; color: #202020; }
 html.ui2 #ui2Sidebar #ui2Support .donate-kofi .donate-btn-icon { color: inherit; }
 /* The icon never shrinks into the label: in the short card's narrow buttons
    the heart used to sit over the first letter of "Sponsor". */
