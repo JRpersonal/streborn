@@ -322,8 +322,11 @@ func TestARepairedTrackDroppedOnAHealthyLinkPlaysFromItsStart(t *testing.T) {
 
 	time.Sleep(600 * time.Millisecond)
 	dropped.Store(true)
+	// The log line comes just before the hand-over itself, so wait for both:
+	// under the race detector the second hand-over can trail the line.
 	waitForTrackEnd(t, "the track to play from its start", func() bool {
-		return strings.Contains(logs.String(), "could not continue this track from where it was either")
+		return strings.Contains(logs.String(), "could not continue this track from where it was either") &&
+			len(handedOver(box)) >= 2
 	})
 	if uris := handedOver(box); len(uris) < 2 || !strings.Contains(uris[1], "01.mp3") {
 		t.Fatalf("hand-overs = %d, want the same track again", len(uris))
