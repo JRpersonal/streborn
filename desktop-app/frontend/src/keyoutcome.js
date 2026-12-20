@@ -28,6 +28,11 @@
 //                                   (Liked Songs) and the speaker has no
 //                                   login of that account, so it did not
 //                                   play (account="Grace" when known)
+//   key-login-missing               the key's account has no login on the
+//                                   speaker (Spotify ended it, or it never
+//                                   had one), and the account that played
+//                                   instead could not open the key's list,
+//                                   so it did not play (discussion #1077)
 //
 // A code this app does not know is shown as nothing. A note is shown once,
 // close to the keys, until it is dismissed: once it has been on screen and
@@ -65,12 +70,18 @@ const CODES = Object.freeze({
   'key-account-no-login': (n, t) => (n.account
     ? t('keyNote.keyAccountNoLoginNamed', { account: n.account })
     : t('keyNote.keyAccountNoLogin')),
+  // The key's own account has no login on the speaker and the one logged
+  // in cannot open the key's list, so nothing played (discussion #1077).
+  // The note names the one tap that brings the account back.
+  'key-login-missing': (n, t) => (n.account
+    ? t('keyNote.keyLoginMissingNamed', { account: n.account })
+    : t('keyNote.keyLoginMissing')),
 });
 
 // PRESS_FAILED are the codes that say a press did not play at all. The
 // others (account-refused-played-current, the two busy codes) played, with
 // another account.
-const PRESS_FAILED = new Set(['no-login', 'not-reachable', 'spotify-refused', 'key-account-no-login']);
+const PRESS_FAILED = new Set(['no-login', 'not-reachable', 'spotify-refused', 'key-account-no-login', 'key-login-missing']);
 
 const known = (code) => Object.prototype.hasOwnProperty.call(CODES, code);
 

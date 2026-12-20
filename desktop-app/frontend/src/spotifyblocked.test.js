@@ -613,3 +613,90 @@ describe('copy-login selector', () => {
     expect(src).toContain('aria-describedby="sp2SyncWarn"');
   });
 });
+// Discussion #1077 (ST10, v1.20.3): keys 5, 7, 11 and 12 were saved under an
+// account whose login Spotify had just ended. Music services named only the
+// account Spotify refuses on (STR) (key 1); the account whose login was gone
+// appeared nowhere, and key 5 fell silent with no word. The agent now lists
+// every key's account without a login (kind noLogin) beside the one login
+// Spotify ended (loginRejected), and the list names the key, says what
+// happened and gives the one tap that brings the account back.
+describe('a key whose account has no login on the speaker (#1077)', () => {
+  const box = { host: '192.0.2.60', port: 8888, name: 'Bose (Kitchen)' };
+  const LOGGED = 'd00dd00dd00dd00dd00dd00dd0';
+  const GRACE = '8818cb1d8818cb1d8818cb1d88';
+  const SAM = '5a305a305a305a305a305a305a';
+  const sp = (slot, account) => ({ slot, type: 'spotify', name: `Key ${slot}`, uri: 'spotify:playlist:6IIrc9Z46FQybADtN3PUlY', account });
+  const keys = [sp(4, LOGGED), sp(5, GRACE), sp(7, GRACE), sp(9, SAM)];
+  const reply = (blocked) => ({
+    account: LOGGED, canRecall: true, product: 'premium', accountNames: { [GRACE]: 'Grace' },
+    blockedAccounts: blocked,
+  });
+
+  it('reads the new kind, and an older app skips it', () => {
+    const got = blockedAccountsFromReply(reply([{ account: SAM, kind: 'noLogin', keysPlay: true }]), {}, keys);
+    expect(got).toEqual([{ name: '', short: '5a305a\u2026', kind: 'nologin', free: false, current: false, keys: [9] }]);
+    expect(blockedReason({ kind: 'noLogin' })).toBe('nologin');
+    expect(blockedReasonText('nologin', t)).toBe('spotify.blocked.noLogin');
+    // The key badge's own reading leaves it alone: no badge from this list.
+    expect(blockInfoFromReply(reply([{ account: SAM, kind: 'noLogin' }])).blocked).toEqual([]);
+  });
+
+  it('names the key, says Spotify ended the login, and gives the tap on the same line', () => {
+    const list = blockedAccountsFromReply(reply([
+      { account: GRACE, kind: 'loginRejected', keysPlay: true },
+      { account: SAM, kind: 'noLogin', keysPlay: true },
+    ]), {}, keys);
+    const html = blockedListHTML(list, t);
+    expect(html).toContain('Grace</span> <span class="spotify-blocked-badge">spotify.blocked.loginEnded</span>'
+      + '<span class="spotify-blocked-fix">spotify.blocked.loginFix</span>');
+    expect(html).toContain('spotify.blocked.idKey|{&quot;id&quot;:&quot;5a305a\u2026&quot;,&quot;key&quot;:9}</span> '
+      + '<span class="spotify-blocked-badge">spotify.blocked.noLogin</span><span class="spotify-blocked-fix">spotify.blocked.loginFix</span>');
+    expect(html).not.toContain('spotify-blocked-plays');
+    expect(html).not.toContain(GRACE);
+    expect(html).not.toContain(SAM);
+    // The tap is said on the lines; the folded help has nothing left to add.
+    expect(blockedHelpHTML(list, t)).toBe('');
+    const panel = blockedPanelHTML(null, list, t);
+    expect(panel).toContain('spotify.blocked.titleLogin');
+    expect(panel.split('spotify.blocked.loginFix').length).toBe(3);
+  });
+
+  it('keeps the older words for a set-aside login no key uses', () => {
+    const list = blockedAccountsFromReply(reply([{ account: SAM, kind: 'loginRejected' }]), {}, [sp(4, LOGGED)]);
+    const html = blockedListHTML(list, t);
+    expect(html).toContain('spotify.blocked.loginOld');
+    expect(html).not.toContain('spotify-blocked-fix');
+    expect(blockedHelpHTML(list, t)).toContain('spotify.blocked.loginStep');
+  });
+
+  it('stands in the UI 2.0 row beside the account Spotify refuses', () => {
+    const KEY1 = 'a6873ed0a6873ed0a6873ed0a6';
+    const r = accountRow(box, reply([
+      { account: GRACE, kind: 'loginRejected', keysPlay: true },
+      { account: KEY1, kind: 'refused', premium: true, keysPlay: true },
+    ]), {}, '', [...keys, sp(1, KEY1)]);
+    expect(r.blocked.map((b) => [b.name || b.short, b.kind, b.keys])).toEqual([
+      ['Grace', 'login', [5, 7]],
+      ['a6873e\u2026', 'refused', [1]],
+    ]);
+    const html = blockedListHTML(r.blocked, t);
+    expect(html).toContain('spotify.blocked.loginEnded');
+    expect(html).toContain('spotify.blocked.loginFix');
+    expect(html).toContain('spotify.blocked.keysPlayKey|{&quot;key&quot;:1}');
+  });
+
+  it('says it in every language, German with du and real umlauts', () => {
+    expect(bundle('en')['spotify.blocked.loginEnded']).toBe('Spotify ended this login');
+    expect(bundle('en')['spotify.blocked.noLogin']).toBe('Not signed in on this speaker');
+    expect(bundle('de')['spotify.blocked.loginEnded']).toBe('Spotify hat diese Anmeldung beendet');
+    expect(bundle('de')['spotify.blocked.loginFix']).toContain('öffne die Spotify-App');
+    for (const l of LANGS) {
+      const b = bundle(l);
+      for (const k of ['spotify.blocked.loginEnded', 'spotify.blocked.noLogin', 'spotify.blocked.loginFix']) {
+        expect(b[k], `${l} ${k}`).toBeTruthy();
+        expect(b[k], `${l} ${k}`).not.toMatch(/[\u2013\u2014]| - /);
+      }
+      expect(b['spotify.blocked.loginFix'], l).toContain('(STR)');
+    }
+  });
+});

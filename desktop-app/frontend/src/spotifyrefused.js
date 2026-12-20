@@ -187,6 +187,10 @@ export function refusalPanelHTML(ref, t) {
 //   login    Spotify rejected the account's saved login: one tap on the
 //            speaker's (STR) entry in the Spotify app with that account
 //            logs it in again.
+//   nologin  a key here is saved under the account, and the speaker holds
+//            no login of it (agent kind noLogin): the key plays with the
+//            account logged in, which cannot open that account's private
+//            lists. The same tap signs it in (discussion #1077).
 //
 // A refused account whose stored plan reads Premium (premium) also gets the
 // sentence that a Premium that ran out looks the same: the speaker reads an
@@ -245,7 +249,7 @@ export function blockedAccountsFromReply(np, names, presets) {
   const out = [];
   for (const b of list) {
     const id = String((b && b.account) || '').trim();
-    const kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
+    const kind = listKind(b);
     if (!id || !kind || seen.has(id)) continue;
     seen.add(id);
     const entry = { name: spotifyAccountName(id, known), kind, free: kind === 'refused' && !!b.free, current: !!current && id === current };
@@ -259,6 +263,19 @@ export function blockedAccountsFromReply(np, names, presets) {
     out.push(entry);
   }
   return out;
+}
+
+// listKind is the kind one entry of a reply's blockedAccounts is drawn as:
+// 'refused', 'login' (Spotify rejected the saved login) or 'nologin' (a key
+// here is saved under the account and the speaker holds no login of it,
+// discussion #1077); '' for a kind this app does not know.
+function listKind(b) {
+  switch (b && b.kind) {
+    case 'refused': return 'refused';
+    case 'loginRejected': return 'login';
+    case 'noLogin': return 'nologin';
+    default: return '';
+  }
 }
 
 // keysPlayAnyway reports whether b, one entry of a reply's blockedAccounts,
@@ -324,11 +341,13 @@ function blockedShortName(b, keys, t) {
 
 // blockedReason is why one entry of a reply's blockedAccounts is blocked, in
 // one word: 'refused' (Spotify refuses its audio on (STR)), 'free' (refused
-// for being a free account) or 'login' (Spotify rejected its saved login);
+// for being a free account), 'login' (Spotify rejected its saved login) or
+// 'nologin' (a key is saved under it and the speaker holds no login of it);
 // '' for an entry it cannot read.
 export function blockedReason(b) {
   if (!b) return '';
   if (b.kind === 'loginRejected' || b.kind === 'login') return 'login';
+  if (b.kind === 'noLogin' || b.kind === 'nologin') return 'nologin';
   if (b.kind === 'refused') return b.free ? 'free' : 'refused';
   return '';
 }
@@ -353,6 +372,7 @@ export function blockedReasonsFromReply(np) {
 export function blockedReasonText(why, t) {
   switch (why) {
     case 'login': return t('spotify.blocked.login');
+    case 'nologin': return t('spotify.blocked.noLogin');
     case 'free': return t('spotify.blocked.free');
     case 'refused': return t('spotify.blocked.refused');
     default: return '';
@@ -363,9 +383,23 @@ export function blockedReasonText(why, t) {
 function blockedBadge(b, t) {
   const why = blockedReason(b);
   // In the list a rejected login is an older sign-in the speaker set aside,
-  // not a block: the account itself may play fine anywhere else.
-  if (why === 'login') return t('spotify.blocked.loginOld');
+  // not a block: the account itself may play fine anywhere else. Unless a
+  // key here is saved under it: then that key has lost its account's login,
+  // and the list says so plainly (discussion #1077).
+  if (why === 'login') return loginFixInline(b) ? t('spotify.blocked.loginEnded') : t('spotify.blocked.loginOld');
   return blockedReasonText(why, t);
+}
+
+// loginFixInline reports whether a listed account's line carries the step
+// that signs it in (spotify.blocked.loginFix) right under its name: an
+// account a key here is saved under, whose login Spotify ended ('login' with
+// keys) or which has no login on the speaker at all ('nologin', listed only
+// for a key's account). The step is what makes that key play again, so it is
+// not folded away with the rest of the help.
+function loginFixInline(b) {
+  const why = blockedReason(b);
+  if (why === 'nologin') return true;
+  return why === 'login' && Array.isArray(b.keys) && b.keys.length > 0;
 }
 
 // keysPlayText is the line of an account whose keys play anyway (keysPlay),
@@ -389,6 +423,7 @@ export function blockedListHTML(list, t) {
     + (b.keysPlay ? `<span class="spotify-blocked-plays">${escapeHtml(keysPlayText(b, t))}</span>` : '')
     + `<span class="spotify-blocked-name">${escapeHtml(blockedName(b, t))}</span> `
     + `<span class="spotify-blocked-badge">${escapeHtml(blockedBadge(b, t))}</span>`
+    + (loginFixInline(b) ? `<span class="spotify-blocked-fix">${escapeHtml(t('spotify.blocked.loginFix'))}</span>` : '')
     + '</li>').join('') + '</ul>';
 }
 
@@ -408,7 +443,9 @@ function keysMayStaySilent(b) {
 export function blockedHelpHTML(list, t, covered = null) {
   if (!list || !list.length) return '';
   let html = '';
-  if (list.some((b) => b.kind === 'login')) html += `<p class="spotify-blocked-step">${escapeHtml(t('spotify.blocked.loginStep'))}</p>`;
+  // A login whose line already carries its step (loginFixInline) needs it
+  // said only there.
+  if (list.some((b) => b.kind === 'login' && !loginFixInline(b))) html += `<p class="spotify-blocked-step">${escapeHtml(t('spotify.blocked.loginStep'))}</p>`;
   // The what-to-do ends in "so they stay silent with this account": left out
   // when no listed account has a key that stays silent (#2516, #1077).
   if (list.some((b) => b.kind === 'refused' && !b.free) && !(covered && !covered.free)) {
@@ -428,9 +465,10 @@ export function blockedOthers(list, ref) {
 
 // blockedTitleKey heads the list: "Blocked by Spotify" while any account in
 // it is really refused, "Signed out on this speaker" when the list only holds
-// set-aside logins, which one tap in the Spotify app brings back.
+// set-aside logins and key accounts without a login, which one tap in the
+// Spotify app brings back.
 export function blockedTitleKey(ref, others) {
-  if (!ref && (others || []).every((b) => blockedReason(b) === 'login')) return 'spotify.blocked.titleLogin';
+  if (!ref && (others || []).every((b) => blockedReason(b) === 'login' || blockedReason(b) === 'nologin')) return 'spotify.blocked.titleLogin';
   return ref ? 'spotify.blocked.titleAlso' : 'spotify.blocked.title';
 }
 
