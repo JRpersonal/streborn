@@ -489,6 +489,8 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 	// failStreak counts CONSECUTIVE attempts that delivered nothing, not
 	// attempts over the handler's life. See the slot loop for why.
 	failStreak := 0
+	rlog := newReconnectLog(s.logger, "kind", "raw")
+	defer rlog.flush()
 	for attempt := 0; ; attempt++ {
 		if r.Context().Err() != nil {
 			s.logger.Info("stream proxy end: client gone", "kind", "raw", "elapsed", time.Since(start).Round(time.Second).String())
@@ -504,11 +506,7 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 		}
 		s.noteConnResult(0, 0)
 		if attempt > 0 {
-			if gap := s.audioGap(); gap > 1*time.Second {
-				s.logger.Warn("stream proxy audio gap before reconnect", "kind", "raw",
-					"attempt", attempt, "gapMs", gap.Milliseconds(), "lastErr", errStr(lastErr))
-			}
-			s.logger.Info("stream proxy reconnect", "kind", "raw", "attempt", attempt, "lastErr", errStr(lastErr))
+			rlog.attempt(attempt, s.audioGap(), lastErr)
 			select {
 			case <-time.After(500 * time.Millisecond):
 			case <-r.Context().Done():
@@ -553,6 +551,7 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 		}
 		if s.connWasProductive() {
 			failStreak = 0
+			rlog.productive()
 		} else {
 			failStreak++
 		}
@@ -740,6 +739,8 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	// stops after maxConsecutiveFailures, and the no-audio valve below bounds
 	// the total silence regardless.
 	failStreak := 0
+	rlog := newReconnectLog(s.logger, "slot", slot)
+	defer rlog.flush()
 	for attempt := 0; ; attempt++ {
 		// If Bose has closed the connection, bail out immediately.
 		if r.Context().Err() != nil {
@@ -756,11 +757,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		s.noteConnResult(0, 0)
 		if attempt > 0 {
-			if gap := s.audioGap(); gap > 1*time.Second {
-				s.logger.Warn("stream proxy audio gap before reconnect", "slot", slot,
-					"attempt", attempt, "gapMs", gap.Milliseconds(), "lastErr", errStr(lastErr))
-			}
-			s.logger.Info("stream proxy reconnect", "slot", slot, "attempt", attempt, "lastErr", errStr(lastErr))
+			rlog.attempt(attempt, s.audioGap(), lastErr)
 			// Wait briefly so we do not overload the CDN with reconnects
 			select {
 			case <-time.After(500 * time.Millisecond):
@@ -819,6 +816,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		if s.connWasProductive() {
 			failStreak = 0
+			rlog.productive()
 		} else {
 			failStreak++
 		}
