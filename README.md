@@ -38,6 +38,8 @@ Download the app for Windows, macOS or Linux from **[st-reborn.de](https://st-re
 
 Speaker firmware too old? [`docs/FIRMWARE-UPDATE.md`](./docs/FIRMWARE-UPDATE.md) shows how to bring it to Bose's last version.
 
+Scripts and AI agents install and update STR without the window through **`strctl`**, the app's command-line twin (also an MCP server): every write shows its plan first, firmware needs an extra confirmation. Start with [`AGENTS.md`](./AGENTS.md), full reference in [`docs/AUTOMATION.md`](./docs/AUTOMATION.md#install-and-update-str-from-a-script-or-an-ai-agent-strctl).
+
 Install stops because the speaker was reset and never set up again, or it still carries a previous owner's setup? [`docs/RESET-AND-SETUP.md`](./docs/RESET-AND-SETUP.md) walks through a factory reset and one setup in the Bose SoundTouch app.
 
 ## ST Reborn app (beta)
