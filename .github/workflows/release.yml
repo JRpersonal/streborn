@@ -666,10 +666,28 @@ jobs:
             -clean \
             -nopackage
 
+      # strctl, the command-line tool for AI agents and scripts: the same
+      # package built with -tags strctl, no cgo, the app's version stamp. It
+      # embeds no speaker software (it downloads and verifies its own
+      # release's files), so it needs neither the frontend nor the embeds.
+      - name: Build strctl (Windows)
+        working-directory: desktop-app
+        env:
+          VERSION: ${{ needs.build-agent.outputs.version }}
+          BUILD_STAMP: ${{ needs.build-agent.outputs.build_stamp }}
+          CGO_ENABLED: "0"
+        shell: bash
+        run: |
+          go build -tags strctl -trimpath \
+            -ldflags "-s -w -X main.appVersion=${VERSION} -X main.appBuild=${BUILD_STAMP}" \
+            -o build/bin/strctl.exe .
+          ./build/bin/strctl.exe version --json | grep -F "\"${VERSION}\""
+
       - name: Rename and hash output
         shell: bash
         run: |
           mkdir -p release-out
+          cp desktop-app/build/bin/strctl.exe release-out/strctl-windows-amd64.exe
           # wails.json sets outputfilename to "ST Reborn" — the
           # raw filename has a space which is awkward for URLs.
           # Rename to a hyphenated stable name.
@@ -684,6 +702,7 @@ jobs:
           powershell -NoProfile -Command "Compress-Archive -Path 'STR-Windows.exe' -DestinationPath 'STR-Windows.zip' -Force"
           sha256sum "STR-Windows.zip" > "STR-Windows.zip.sha256"
           cat "STR-Windows.zip.sha256"
+          sha256sum "strctl-windows-amd64.exe" > "strctl-windows-amd64.exe.sha256"
 
       - name: Sigstore attestation
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -691,6 +710,7 @@ jobs:
           subject-path: |
             release-out/STR-Windows.exe
             release-out/STR-Windows.zip
+            release-out/strctl-windows-amd64.exe
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -701,6 +721,8 @@ jobs:
             release-out/STR-Windows.exe.sha256
             release-out/STR-Windows.zip
             release-out/STR-Windows.zip.sha256
+            release-out/strctl-windows-amd64.exe
+            release-out/strctl-windows-amd64.exe.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -746,7 +768,9 @@ jobs:
 
       - name: Sign and verify (Certum SimplySign session must be open)
         shell: powershell
-        run: .\tools\certum-sign.ps1 -File "release-out/STR-Windows.exe"
+        run: |
+          .\tools\certum-sign.ps1 -File "release-out/STR-Windows.exe"
+          .\tools\certum-sign.ps1 -File "release-out/strctl-windows-amd64.exe"
 
       - name: Repackage signed outputs
         shell: powershell
@@ -758,6 +782,7 @@ jobs:
           # with the unsigned files of the same name.
           Compress-Archive -Path 'STR-Windows.exe' -DestinationPath 'STR-Windows-signed.zip' -Force
           Move-Item 'STR-Windows.exe' 'STR-Windows-signed.exe' -Force
+          Move-Item 'strctl-windows-amd64.exe' 'strctl-windows-amd64-signed.exe' -Force
           Get-ChildItem
 
       - name: Sigstore attestation (signed)
@@ -766,6 +791,7 @@ jobs:
           subject-path: |
             release-out/STR-Windows-signed.exe
             release-out/STR-Windows-signed.zip
+            release-out/strctl-windows-amd64-signed.exe
 
       - name: Upload signed artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -774,6 +800,7 @@ jobs:
           path: |
             release-out/STR-Windows-signed.exe
             release-out/STR-Windows-signed.zip
+            release-out/strctl-windows-amd64-signed.exe
           if-no-files-found: error
           retention-days: 90
 
@@ -879,6 +906,20 @@ jobs:
             -trimpath \
             -clean
 
+      # strctl, the command-line tool for AI agents and scripts: no cgo, so it
+      # needs none of the WebKitGTK libraries the app links.
+      - name: Build strctl (Linux amd64)
+        working-directory: desktop-app
+        env:
+          VERSION: ${{ needs.build-agent.outputs.version }}
+          BUILD_STAMP: ${{ needs.build-agent.outputs.build_stamp }}
+          CGO_ENABLED: "0"
+        run: |
+          go build -tags strctl -trimpath \
+            -ldflags "-s -w -X main.appVersion=${VERSION} -X main.appBuild=${BUILD_STAMP}" \
+            -o build/bin/strctl .
+          ./build/bin/strctl version --json | grep -F "\"${VERSION}\""
+
       - name: Package as tar.gz
         run: |
           mkdir -p release-out
@@ -887,6 +928,7 @@ jobs:
           # without forcing users to check a separate doc.
           cp "desktop-app/build/bin/ST Reborn" "release-out/STR-Linux-x64"
           chmod +x "release-out/STR-Linux-x64"
+          install -m 755 desktop-app/build/bin/strctl release-out/strctl
           cp desktop-app/build/appicon.png release-out/STR.png
           # The license, the attribution and the third-party notices travel with
           # the archive, as the Apache License and the GPL engine ask.
@@ -906,6 +948,13 @@ jobs:
           ~/.local/share/applications, so ST Reborn appears in your
           application menu with its icon (no root needed). Re-run after
           updating to a new version.
+
+          strctl is the command-line tool for scripts and AI agents
+          (install, update and check STR on every speaker, no window):
+              ./strctl discover
+              ./strctl plan update
+          It needs none of the libraries below. Documentation:
+          https://github.com/JRpersonal/streborn/blob/main/docs/AUTOMATION.md
 
           Required runtime libraries (any current desktop distro):
               libgtk-3-0
@@ -951,8 +1000,11 @@ jobs:
           INSTALL
           chmod +x release-out/install.sh
           cd release-out
-          tar -czf STR-Linux-x64.tar.gz STR-Linux-x64 STR.png install.sh README-linux.txt LICENSE NOTICE THIRD-PARTY-NOTICES.md
-          rm STR-Linux-x64 STR.png install.sh README-linux.txt LICENSE NOTICE THIRD-PARTY-NOTICES.md
+          tar -czf STR-Linux-x64.tar.gz STR-Linux-x64 strctl STR.png install.sh README-linux.txt LICENSE NOTICE THIRD-PARTY-NOTICES.md
+          rm STR-Linux-x64 strctl STR.png install.sh README-linux.txt LICENSE NOTICE THIRD-PARTY-NOTICES.md
+          # strctl on its own too, for a machine that only runs the tool.
+          install -m 755 ../desktop-app/build/bin/strctl strctl-linux-amd64
+          sha256sum strctl-linux-amd64 > strctl-linux-amd64.sha256
           sha256sum "STR-Linux-x64.tar.gz" > "STR-Linux-x64.tar.gz.sha256"
           cat "STR-Linux-x64.tar.gz.sha256"
 
@@ -964,8 +1016,9 @@ jobs:
         env:
           VERSION: ${{ needs.build-agent.outputs.version }}
         run: |
-          sh .github/scripts/build-deb.sh "desktop-app/build/bin/ST Reborn" "${VERSION}" amd64 "release-out/STR-Linux-x64.deb"
+          sh .github/scripts/build-deb.sh "desktop-app/build/bin/ST Reborn" "${VERSION}" amd64 "release-out/STR-Linux-x64.deb" desktop-app/build/bin/strctl
           sudo apt-get install -y "./release-out/STR-Linux-x64.deb"
+          strctl version --json | grep -F "\"${VERSION}\""
           dpkg -L st-reborn
           if ldd /usr/bin/st-reborn | grep "not found"; then
             echo "::error::the installed .deb is missing runtime libraries"
@@ -985,7 +1038,8 @@ jobs:
           VERSION: ${{ needs.build-agent.outputs.version }}
         run: |
           sudo apt-get install -y rpm
-          sh .github/scripts/build-rpm.sh "desktop-app/build/bin/ST Reborn" "${VERSION}" amd64 "release-out/STR-Linux-x64.rpm"
+          sh .github/scripts/build-rpm.sh "desktop-app/build/bin/ST Reborn" "${VERSION}" amd64 "release-out/STR-Linux-x64.rpm" desktop-app/build/bin/strctl
+          rpm -qlp "release-out/STR-Linux-x64.rpm" | grep -qx /usr/bin/strctl
           test "$(rpm -qp --queryformat '%{ARCH}' "release-out/STR-Linux-x64.rpm")" = "x86_64"
           rpm -qpR "release-out/STR-Linux-x64.rpm" | grep -F 'libwebkit2gtk-4.1.so.0'
           if [ -n "$(rpm -qp --scripts "release-out/STR-Linux-x64.rpm")" ]; then
@@ -1018,6 +1072,7 @@ jobs:
             release-out/STR-Linux-x64.tar.gz
             release-out/STR-Linux-x64.deb
             release-out/STR-Linux-x64.rpm
+            release-out/strctl-linux-amd64
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1030,6 +1085,8 @@ jobs:
             release-out/STR-Linux-x64.deb.sha256
             release-out/STR-Linux-x64.rpm
             release-out/STR-Linux-x64.rpm.sha256
+            release-out/strctl-linux-amd64
+            release-out/strctl-linux-amd64.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -1133,6 +1190,20 @@ jobs:
             -trimpath \
             -clean
 
+      # strctl, the command-line tool for AI agents and scripts: no cgo, so it
+      # needs none of the WebKitGTK libraries the app links.
+      - name: Build strctl (Linux arm64)
+        working-directory: desktop-app
+        env:
+          VERSION: ${{ needs.build-agent.outputs.version }}
+          BUILD_STAMP: ${{ needs.build-agent.outputs.build_stamp }}
+          CGO_ENABLED: "0"
+        run: |
+          go build -tags strctl -trimpath \
+            -ldflags "-s -w -X main.appVersion=${VERSION} -X main.appBuild=${BUILD_STAMP}" \
+            -o build/bin/strctl .
+          ./build/bin/strctl version --json | grep -F "\"${VERSION}\""
+
       - name: Package as tar.gz
         run: |
           mkdir -p release-out
@@ -1141,6 +1212,7 @@ jobs:
           # without forcing users to check a separate doc.
           cp "desktop-app/build/bin/ST Reborn" "release-out/STR-Linux-arm64"
           chmod +x "release-out/STR-Linux-arm64"
+          install -m 755 desktop-app/build/bin/strctl release-out/strctl
           cp desktop-app/build/appicon.png release-out/STR.png
           # The license, the attribution and the third-party notices travel with
           # the archive, as the Apache License and the GPL engine ask.
@@ -1160,6 +1232,13 @@ jobs:
           ~/.local/share/applications, so ST Reborn appears in your
           application menu with its icon (no root needed). Re-run after
           updating to a new version.
+
+          strctl is the command-line tool for scripts and AI agents
+          (install, update and check STR on every speaker, no window):
+              ./strctl discover
+              ./strctl plan update
+          It needs none of the libraries below. Documentation:
+          https://github.com/JRpersonal/streborn/blob/main/docs/AUTOMATION.md
 
           Required runtime libraries (any current desktop distro):
               libgtk-3-0
@@ -1205,8 +1284,11 @@ jobs:
           INSTALL
           chmod +x release-out/install.sh
           cd release-out
-          tar -czf STR-Linux-arm64.tar.gz STR-Linux-arm64 STR.png install.sh README-linux.txt LICENSE NOTICE THIRD-PARTY-NOTICES.md
-          rm STR-Linux-arm64 STR.png install.sh README-linux.txt LICENSE NOTICE THIRD-PARTY-NOTICES.md
+          tar -czf STR-Linux-arm64.tar.gz STR-Linux-arm64 strctl STR.png install.sh README-linux.txt LICENSE NOTICE THIRD-PARTY-NOTICES.md
+          rm STR-Linux-arm64 strctl STR.png install.sh README-linux.txt LICENSE NOTICE THIRD-PARTY-NOTICES.md
+          # strctl on its own too, for a machine that only runs the tool.
+          install -m 755 ../desktop-app/build/bin/strctl strctl-linux-arm64
+          sha256sum strctl-linux-arm64 > strctl-linux-arm64.sha256
           sha256sum "STR-Linux-arm64.tar.gz" > "STR-Linux-arm64.tar.gz.sha256"
           cat "STR-Linux-arm64.tar.gz.sha256"
 
@@ -1218,8 +1300,9 @@ jobs:
         env:
           VERSION: ${{ needs.build-agent.outputs.version }}
         run: |
-          sh .github/scripts/build-deb.sh "desktop-app/build/bin/ST Reborn" "${VERSION}" arm64 "release-out/STR-Linux-arm64.deb"
+          sh .github/scripts/build-deb.sh "desktop-app/build/bin/ST Reborn" "${VERSION}" arm64 "release-out/STR-Linux-arm64.deb" desktop-app/build/bin/strctl
           sudo apt-get install -y "./release-out/STR-Linux-arm64.deb"
+          strctl version --json | grep -F "\"${VERSION}\""
           dpkg -L st-reborn
           if ldd /usr/bin/st-reborn | grep "not found"; then
             echo "::error::the installed .deb is missing runtime libraries"
@@ -1239,7 +1322,8 @@ jobs:
           VERSION: ${{ needs.build-agent.outputs.version }}
         run: |
           sudo apt-get install -y rpm
-          sh .github/scripts/build-rpm.sh "desktop-app/build/bin/ST Reborn" "${VERSION}" arm64 "release-out/STR-Linux-arm64.rpm"
+          sh .github/scripts/build-rpm.sh "desktop-app/build/bin/ST Reborn" "${VERSION}" arm64 "release-out/STR-Linux-arm64.rpm" desktop-app/build/bin/strctl
+          rpm -qlp "release-out/STR-Linux-arm64.rpm" | grep -qx /usr/bin/strctl
           test "$(rpm -qp --queryformat '%{ARCH}' "release-out/STR-Linux-arm64.rpm")" = "aarch64"
           rpm -qpR "release-out/STR-Linux-arm64.rpm" | grep -F 'libwebkit2gtk-4.1.so.0'
           if [ -n "$(rpm -qp --scripts "release-out/STR-Linux-arm64.rpm")" ]; then
@@ -1272,6 +1356,7 @@ jobs:
             release-out/STR-Linux-arm64.tar.gz
             release-out/STR-Linux-arm64.deb
             release-out/STR-Linux-arm64.rpm
+            release-out/strctl-linux-arm64
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1284,6 +1369,8 @@ jobs:
             release-out/STR-Linux-arm64.deb.sha256
             release-out/STR-Linux-arm64.rpm
             release-out/STR-Linux-arm64.rpm.sha256
+            release-out/strctl-linux-arm64
+            release-out/strctl-linux-arm64.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -1414,6 +1501,30 @@ jobs:
             fi
           done
 
+      # strctl, the command-line tool for scripts and AI agents, travels inside
+      # the bundle (Contents/MacOS/strctl), where the Homebrew cask links it
+      # onto the PATH. A universal binary without cgo; it is signed on its own,
+      # with the same identity and the hardened runtime, before the bundle is,
+      # and notarized with the app.
+      - name: Build strctl into the bundle (universal)
+        working-directory: desktop-app
+        env:
+          VERSION: ${{ needs.build-agent.outputs.version }}
+          BUILD_STAMP: ${{ needs.build-agent.outputs.build_stamp }}
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          for arch in arm64 amd64; do
+            GOOS=darwin GOARCH=$arch go build -tags strctl -trimpath \
+              -ldflags "-s -w -X main.appVersion=${VERSION} -X main.appBuild=${BUILD_STAMP}" \
+              -o "$RUNNER_TEMP/strctl-$arch" .
+          done
+          OUT="build/bin/ST Reborn.app/Contents/MacOS/strctl"
+          lipo -create -output "$OUT" "$RUNNER_TEMP/strctl-arm64" "$RUNNER_TEMP/strctl-amd64"
+          chmod 755 "$OUT"
+          lipo -info "$OUT"
+          "$OUT" version --json | grep -F "\"${VERSION}\""
+
       - name: Apple signing gate
         id: applegate
         # Job-level `if:` cannot read secrets, so the presence of the Apple
@@ -1504,6 +1615,16 @@ jobs:
             echo "$NESTED"
             exit 1
           fi
+
+          # strctl first: nested code is signed innermost first, the bundle
+          # signature then seals it as it is.
+          STRCTL="$APP/Contents/MacOS/strctl"
+          if [ "${{ steps.applegate.outputs.configured }}" = "true" ]; then
+            codesign --force --timestamp --options runtime --identifier de.st-reborn.strctl --keychain "$KEYCHAIN_PATH" --sign "$SIGN_IDENTITY" "$STRCTL"
+          else
+            codesign --force --identifier de.st-reborn.strctl --sign - "$STRCTL"
+          fi
+          codesign --verify --strict --verbose=2 "$STRCTL"
 
           if [ "${{ steps.applegate.outputs.configured }}" = "true" ]; then
             codesign --force --timestamp --options runtime --keychain "$KEYCHAIN_PATH" --sign "$SIGN_IDENTITY" "$APP"
@@ -1674,6 +1795,13 @@ jobs:
             fi
           done
 
+          echo "--- strctl inside the bundle ---"
+          codesign -dv --verbose=4 "$APP/Contents/MacOS/strctl" 2>&1 | tee "$RUNNER_TEMP/strctl-sig.txt"
+          grep -q "flags=.*runtime" "$RUNNER_TEMP/strctl-sig.txt" || {
+            echo "::error::strctl in the shipped app does not have the hardened runtime enabled."
+            hdiutil detach "$MNT" || true; exit 1; }
+          "$APP/Contents/MacOS/strctl" version --json
+
           echo "--- ticket + Gatekeeper ---"
           xcrun stapler validate "$APP"
           spctl -a -vvv -t exec "$APP"
@@ -1821,6 +1949,7 @@ jobs:
         run: |
           mv -f "STR-Windows-signed.exe" "STR-Windows.exe"
           mv -f "STR-Windows-signed.zip" "STR-Windows.zip"
+          mv -f "strctl-windows-amd64-signed.exe" "strctl-windows-amd64.exe"
           ls -la
 
       - name: Combined SHA256SUMS
@@ -1830,7 +1959,7 @@ jobs:
           # final binaries — replace with one SHA256SUMS in the
           # standard format used by the verification instructions.
           rm -f ./*.sha256
-          sha256sum streborn-* STR-* str-shim.so go-librespot-armv7l > SHA256SUMS
+          sha256sum streborn-* STR-* strctl-* str-shim.so go-librespot-armv7l > SHA256SUMS
           cat SHA256SUMS
 
       - name: Signed update index (speakers updating themselves)
@@ -2346,6 +2475,9 @@ jobs:
             dist/STR-Linux-arm64.deb
             dist/STR-Linux-x64.rpm
             dist/STR-Linux-arm64.rpm
+            dist/strctl-windows-amd64.exe
+            dist/strctl-linux-amd64
+            dist/strctl-linux-arm64
             dist/streborn-armv7l
             dist/streborn-arm64
             dist/streborn-amd64
@@ -2604,6 +2736,12 @@ jobs:
           cask=Casks/st-reborn.rb
           ver="${TAG#v}"
           sed -i -E "s/^  version \"[^\"]*\"/  version \"${ver}\"/; s/^  sha256 \"[0-9a-f]{64}\"/  sha256 \"${SHA256}\"/" "$cask"
+          # strctl ships inside the app bundle from this release on; the cask
+          # links it onto the PATH. Added once, idempotent afterwards.
+          if ! grep -q 'binary "#{appdir}/ST Reborn.app/Contents/MacOS/strctl"' "$cask"; then
+            sed -i -E 's|^  app "ST Reborn.app"$|  app "ST Reborn.app"\n  binary "#{appdir}/ST Reborn.app/Contents/MacOS/strctl"|' "$cask"
+            grep -q 'binary "#{appdir}/ST Reborn.app/Contents/MacOS/strctl"' "$cask"
+          fi
           grep -q "version \"${ver}\"" "$cask"
           grep -q "sha256 \"${SHA256}\"" "$cask"
           if git diff --quiet; then

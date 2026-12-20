@@ -3,7 +3,7 @@
 # Mint and Raspberry Pi OS users install ST Reborn with a double click and get
 # the runtime libraries pulled in by apt instead of a missing-library error.
 #
-#   build-deb.sh <binary> <version> <deb-arch> <out.deb>
+#   build-deb.sh <binary> <version> <deb-arch> <out.deb> [<strctl>]
 #
 # <version> is the release tag (v1.0.13), or dev-<hash> on a dry run; <deb-arch> is
 # amd64 or arm64. The app finds out it was installed this way from dpkg's own
@@ -15,6 +15,9 @@ BIN=$1
 VERSION=$2
 ARCH=$3
 OUT=$4
+# strctl, the command-line tool for scripts and AI agents, goes to
+# /usr/bin/strctl when its path is given.
+STRCTL=${5:-}
 
 # Debian versions must start with a digit, and "~" sorts before the release it
 # precedes, so v1.0.13-rc.1 becomes 1.0.13~rc.1 and stays older than 1.0.13.
@@ -30,6 +33,9 @@ trap 'rm -rf "$ROOT"' EXIT
 here=$(cd "$(dirname "$0")/../.." && pwd)
 
 install -D -m 755 "$BIN" "$ROOT/usr/bin/st-reborn"
+if [ -n "$STRCTL" ]; then
+  install -D -m 755 "$STRCTL" "$ROOT/usr/bin/strctl"
+fi
 install -D -m 644 "$here/packaging/linux/st-reborn.desktop" "$ROOT/usr/share/applications/st-reborn.desktop"
 for s in 128 256 512; do
   install -D -m 644 "$here/packaging/linux/icons/st-reborn-$s.png" "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps/st-reborn.png"
