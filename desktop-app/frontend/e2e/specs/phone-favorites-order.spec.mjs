@@ -627,3 +627,76 @@ test.describe('favourites, a touch screen with a pointer that can hover', () => 
     expect(look[0].h).toBe(look[1].h);
   });
 });
+
+// Discussion #1587: the question for taking a star off read right-aligned and
+// glued the entry's name in front of it, so a name with a colon of its own
+// ("Hello, My Name Is: Greatest Hits") ran into the question. The name now
+// stands on its own semibold line, the text starts at the start side (the
+// right in a right-to-left page), and only the buttons sit at the end.
+test.describe('favourites, the question for taking a star off', () => {
+  const NAME = 'Hello, My Name Is: Greatest Hits';
+  test.use({
+    phoneOverrides: {
+      '/api/favorites': { status: 200, body: [{ stationuuid: 'h1', name: NAME, url: 'http://example.com/h1' }, ...PHONE.FAVORITES] },
+    },
+  });
+
+  // Where the text of el starts and ends, against the edges of its box.
+  const textEdges = (loc) => loc.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const t = r.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    const c = getComputedStyle(el);
+    return { left: t.left - b.left, right: b.right - t.right, align: c.textAlign, weight: Number(c.fontWeight) };
+  });
+
+  test('shows the name on its own semibold line above the question, from the start side', async ({ phone }) => {
+    const { page } = phone;
+    await openBrowse(page, 3, { edit: false });
+    await rows(page).nth(0).locator('.fav-star').click();
+    const ask = page.locator('#favResults > .fav-confirm');
+    await expect(ask).toBeVisible();
+    await expect(ask.locator('.rec-title')).toHaveText(NAME);
+    await expect(ask.locator('.rec-q')).toHaveText('Remove this favourite from every speaker? It stays in Recently played.');
+    // The name comes first and sits above the question, not in front of it.
+    const order = await ask.evaluate((el) => Array.from(el.children).map((c) => c.className || c.textContent));
+    expect(order.slice(0, 2)).toEqual(['rec-title', 'rec-q']);
+    const tb = await ask.locator('.rec-title').boundingBox();
+    const qb = await ask.locator('.rec-q').boundingBox();
+    expect(qb.y).toBeGreaterThanOrEqual(tb.y + tb.height - 1);
+    const title = await textEdges(ask.locator('.rec-title'));
+    const q = await textEdges(ask.locator('.rec-q'));
+    expect(title.align).toBe('start');
+    expect(title.weight).toBe(600);
+    expect(q.align).toBe('start');
+    expect(q.weight).toBeLessThan(600);
+    expect(title.left).toBeLessThan(1);
+    expect(q.left).toBeLessThan(1);
+    // The buttons stay at the end, Keep before Remove.
+    await expect(ask.locator('button')).toHaveText(['Keep', 'Remove']);
+    await shot(ask, 'phone-favourite-remove-notice.png');
+    // In a right-to-left page the text starts at the right edge.
+    await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+    const rtl = await textEdges(ask.locator('.rec-title'));
+    expect(rtl.right).toBeLessThan(1);
+    expect(rtl.left).toBeGreaterThan(1);
+    await page.evaluate(() => { document.documentElement.dir = ''; });
+    // Keep puts the row back.
+    await ask.locator('button', { hasText: 'Keep' }).click();
+    await expect(rows(page)).toHaveCount(3);
+    await expect(names(page).nth(0)).toHaveText(NAME);
+  });
+
+  test('a refusal note above the question starts at the start side too', async ({ phone }) => {
+    const { page } = phone;
+    await page.route('**/api/favorites?id=*', (r) => r.fulfill({ status: 500, body: '{}' }));
+    await openBrowse(page, 3, { edit: false });
+    await rows(page).nth(0).locator('.fav-star').click();
+    const ask = page.locator('#favResults > .fav-confirm');
+    await ask.locator('button', { hasText: 'Remove' }).click();
+    await expect(ask.locator('.rec-err')).toBeVisible();
+    expect((await textEdges(ask.locator('.rec-err'))).align).toBe('start');
+    await expect(ask.locator('.rec-title')).toHaveText(NAME);
+  });
+});

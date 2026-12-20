@@ -749,13 +749,18 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 .station .rec-star-slot:empty { display:none; }
 .fav-confirm { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding:6px 0; }
 .fav-confirm .btn { min-height:44px; padding:8px 12px; font-size:13px; }
-.fav-confirm .rec-q { flex:1 1 100%; text-align:right; overflow-wrap:anywhere; }
-.fav-confirm .rec-err { flex:1 1 100%; text-align:right; color:var(--muted); font-size:13px; }
+/* A confirmation reads from the start side like the rest of the page, with
+   the entry's name in semibold on its own line above the question (#1587);
+   only the buttons sit at the end. start, not left, so Arabic reads from the
+   right. */
+.fav-confirm .rec-q { flex:1 1 100%; text-align:start; overflow-wrap:anywhere; }
+.fav-confirm .rec-title { flex:1 1 100%; text-align:start; font-weight:600; overflow-wrap:anywhere; }
+.fav-confirm .rec-err { flex:1 1 100%; text-align:start; color:var(--muted); font-size:13px; }
 .recent-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; padding-top:10px; border-top:1px solid var(--line); }
 .recent-foot:empty { display:none; }
 .recent-foot .btn { min-height:44px; padding:8px 12px; font-size:13px; }
-.recent-foot .rec-q { flex:1 1 100%; text-align:right; }
-.recent-foot .rec-err { flex:1 1 100%; text-align:right; color:var(--muted); font-size:13px; }
+.recent-foot .rec-q { flex:1 1 100%; text-align:start; }
+.recent-foot .rec-err { flex:1 1 100%; text-align:start; color:var(--muted); font-size:13px; }
 /* The slot picker shows what each key currently holds, so "save" never silently
    overwrites a station someone still wants. */
 .slotpick { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -8274,8 +8279,16 @@ function renderUnstarConfirm(host, st, err, onKeep, onFail, onDone) {
     m.textContent = err;
     host.appendChild(m);
   }
+  // The name gets its own line above the question (#1587): glued in front of
+  // it, a name with a colon of its own ("Hello, My Name Is: Greatest Hits")
+  // ran into the question and was hard to tell apart from it.
+  if (st.name) {
+    var t = document.createElement('div'); t.className = 'rec-title';
+    t.textContent = st.name;
+    host.appendChild(t);
+  }
   var q = document.createElement('div'); q.className = 'rec-q';
-  q.textContent = (st.name ? st.name + ': ' : '') + (T.favDelQ || 'Remove this favourite from every speaker?') +
+  q.textContent = (T.favDelQ || 'Remove this favourite from every speaker?') +
     ' ' + (T.favKeepRec || 'It stays in Recently played.');
   host.appendChild(q);
   var no = document.createElement('button');
