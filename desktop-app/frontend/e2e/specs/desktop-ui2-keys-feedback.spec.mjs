@@ -175,6 +175,33 @@ test.describe('UI 2.0 key tiles', () => {
       await expect(tile(page, 3)).not.toContainText('Creed Popular');
     });
 
+    // #2676: a hold while the speaker plays through its OWN Spotify entry (no
+    // "(STR)") saves the playlist, and the key plays it later with the login of
+    // the (STR) entry, which may be another account. The speaker never says
+    // which account plays on its own entry, so the save says which login the
+    // key plays with, and does not refuse.
+    test('3e. a save from the speaker\'s own Spotify entry names the (STR) login the key plays with', async ({ app, mock }) => {
+      const { page } = app;
+      const PLAYLIST = 'spotify:playlist:1olnmZsYtBu0DuIldoHD5a';
+      const ACCOUNT = '31usufq7k2vbx9mzt4hl0pwnae';
+      const location = `/playback/container/${Buffer.from(PLAYLIST).toString('base64')}`;
+      await page.evaluate(([h, it]) => {
+        window.__strMock.state.playing[h] = 'PLAY_STATE';
+        window.__strMock.state.item[h] = it;
+      }, [LR.host, { source: 'SPOTIFY', location, name: 'the most coffee shop playlist ever', art: '' }]);
+      await mock.set('SpotifyNowPlaying', { value: { context: '', account: ACCOUNT, canRecall: true, premiumRequired: false, product: 'premium', keySaveGate: true } });
+      await settle(page, 9_000);
+      await holdToSave(page, 3);
+      await mock.expectCalled('SaveSpotifyPreset', { pred: (c) => onHost(LR.host)(c) && c.args[2] === 3 && c.args[4] === PLAYLIST && c.args[5] === ACCOUNT });
+      await runFor(page, 2_000);
+      const note = en('preset.spotifyKeyOwnEntryNamed', { account: en('spotify.accountIdPrefix', { id: '31usuf\u2026' }) });
+      expect(note).toBe("Saved. The key will play this with the Spotify login of this speaker's (STR) entry (Account 31usuf\u2026), not with the account playing on the speaker's own Spotify entry right now.");
+      await expect(line(page, 3)).toHaveAttribute('title', new RegExp(note.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      await expect(tile(page, 3)).toContainText('the most coffee shop playlist ever');
+      await expect(page.locator('#errorModal')).toBeHidden();
+      if (process.env.STR_SHOT) await tile(page, 3).screenshot({ path: process.env.STR_SHOT });
+    });
+
     test('3c. any long key note stops after two lines, the whole text stays its tooltip', async ({ app }) => {
       const { page } = app;
       await settle(page, 9_000);

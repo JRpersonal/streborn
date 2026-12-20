@@ -299,7 +299,7 @@ export async function saveToChosenKey() {
       const title = now.name || t('ui2.spotify.unnamed');
       ok = await saveSpotifyToSlot(slot, {
         saved: (savedName) => lines.push({ tone: 'ok', text: t('ui2.spotify.saved', { n: keyNum(slot, t), name, title: savedName || title }) }),
-        notice: (k) => { if (tone !== 'error') tone = 'warn'; lines.push({ tone: 'warn', text: t(k) }); },
+        notice: (k, _ms, params) => { if (tone !== 'error') tone = 'warn'; lines.push({ tone: 'warn', text: t(k, params) }); },
         error: (k) => fail(t(k)),
         switched: () => fail(t('ui2.spotify.speakerChanged', { name })),
         failed: (err) => {

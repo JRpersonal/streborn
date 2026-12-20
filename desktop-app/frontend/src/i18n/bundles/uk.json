@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "Кнопкам потрібен акаунт Spotify Premium. У застосунку Spotify підключися до запису цієї колонки, що має (STR) у назві, запусти потік, а потім збережи його на кнопку.",
   "preset.spotifyKeyRefusedAccount": "Акаунт Spotify на цій колонці безкоштовний, або Spotify блокує його на цій колонці.",
   "preset.spotifyKeyPlanUnknown": "Збережено. STR зараз не зміг перевірити тариф Spotify на цій колонці. Кнопкам Spotify потрібен Spotify Premium; з Premium кнопка гратиме.",
+  "preset.spotifyKeyOwnEntryNamed": "Збережено. Кнопка гратиме це з входом Spotify запису (STR) цієї колонки ({{account}}), а не з обліковим записом, що зараз грає через власний запис Spotify колонки.",
+  "preset.spotifyKeyOwnEntry": "Збережено. Кнопка гратиме це з входом Spotify запису (STR) цієї колонки, а не з обліковим записом, що зараз грає через власний запис Spotify колонки.",
   "preset.alreadyOnKey": "Ця станція вже призначена на клавішу {{n}}.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" вже на кнопці {{n}}. Спершу увімкніть на колонці те, що хочете зберегти, а тоді збережіть.",
   "preset.moveTitle": "Ця станція вже на іншій кнопці",

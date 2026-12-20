@@ -562,6 +562,8 @@
   "preset.spotifyKeyRefusedHelp": "Knapper kræver en Spotify Premium-konto. Forbind i Spotify-appen til denne højttalers post med (STR) i navnet, start streamen, og gem den så på knappen.",
   "preset.spotifyKeyRefusedAccount": "Spotify-kontoen på denne højttaler er en gratis konto, eller Spotify blokerer den på denne højttaler.",
   "preset.spotifyKeyPlanUnknown": "Gemt. STR kunne ikke tjekke Spotify-abonnementet på denne højttaler lige nu. Spotify-knapper kræver Spotify Premium; med Premium spiller knappen.",
+  "preset.spotifyKeyOwnEntryNamed": "Gemt. Tasten afspiller dette med Spotify-login fra højttalerens (STR)-post ({{account}}), ikke med den konto, der spiller via højttalerens egen Spotify-post lige nu.",
+  "preset.spotifyKeyOwnEntry": "Gemt. Tasten afspiller dette med Spotify-login fra højttalerens (STR)-post, ikke med den konto, der spiller via højttalerens egen Spotify-post lige nu.",
   "preset.alreadyOnKey": "Denne station ligger allerede på knap {{n}}.",
   "preset.alreadyOnKeyNamed": "»{{name}}« ligger allerede på knap {{n}}. Start den, du vil have, på højttaleren først, og gem den så.",
   "preset.moveTitle": "Denne station ligger allerede på en anden knap",

@@ -562,6 +562,8 @@
   "preset.spotifyKeyRefusedHelp": "按鍵需要 Spotify Premium 帳號。請在 Spotify App 中連線到這台喇叭名稱含有 (STR) 的項目，開始播放串流，然後將它儲存到按鍵。",
   "preset.spotifyKeyRefusedAccount": "這台喇叭上的 Spotify 帳號是免費帳號，或 Spotify 在這台喇叭上封鎖了它。",
   "preset.spotifyKeyPlanUnknown": "已儲存。STR 目前無法確認這台喇叭上的 Spotify 方案。Spotify 按鍵需要 Spotify Premium；有 Premium 就能播放。",
+  "preset.spotifyKeyOwnEntryNamed": "已儲存。此按鍵將使用這台喇叭 (STR) 項目的 Spotify 登入（{{account}}）播放，而不是現在透過喇叭本身 Spotify 項目播放的帳號。",
+  "preset.spotifyKeyOwnEntry": "已儲存。此按鍵將使用這台喇叭 (STR) 項目的 Spotify 登入播放，而不是現在透過喇叭本身 Spotify 項目播放的帳號。",
   "preset.alreadyOnKey": "此電台已設定在按鍵 {{n}}。",
   "preset.alreadyOnKeyNamed": "「{{name}}」已經在按鍵 {{n}} 上了。請先在喇叭上播放你想儲存的內容，再儲存。",
   "preset.moveTitle": "此電台已設定在其他按鍵",

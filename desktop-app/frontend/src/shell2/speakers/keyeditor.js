@@ -1307,7 +1307,7 @@ async function saveSpotifyPlaying(b, slot) {
   let note = '';
   const ok = await deps.saveSpotifyToSlot(slot, {
     saved: () => {},
-    notice: (k) => notes.push(t(k)),
+    notice: (k, _ms, params) => notes.push(t(k, params)),
     error: (k) => { note = t(k); },
     failed: (err) => { failure = err; },
     switched: () => { note = t('ui2.spotify.speakerChanged', { name: speaker }); },

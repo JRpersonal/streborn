@@ -562,6 +562,8 @@
   "preset.spotifyKeyRefusedHelp": "Knapper krever en Spotify Premium-konto. I Spotify-appen kobler du deg til oppføringen for denne høyttaleren med (STR) i navnet, starter strømmen og lagrer den så på knappen.",
   "preset.spotifyKeyRefusedAccount": "Spotify-kontoen på denne høyttaleren er en gratiskonto, eller Spotify blokkerer den på denne høyttaleren.",
   "preset.spotifyKeyPlanUnknown": "Lagret. STR kunne ikke sjekke Spotify-abonnementet på denne høyttaleren akkurat nå. Spotify-knapper krever Spotify Premium; med Premium spiller knappen.",
+  "preset.spotifyKeyOwnEntryNamed": "Lagret. Tasten spiller dette med Spotify-påloggingen til høyttalerens (STR)-oppføring ({{account}}), ikke med kontoen som spiller via høyttalerens egen Spotify-oppføring akkurat nå.",
+  "preset.spotifyKeyOwnEntry": "Lagret. Tasten spiller dette med Spotify-påloggingen til høyttalerens (STR)-oppføring, ikke med kontoen som spiller via høyttalerens egen Spotify-oppføring akkurat nå.",
   "preset.alreadyOnKey": "Denne stasjonen ligger allerede på knapp {{n}}.",
   "preset.alreadyOnKeyNamed": "«{{name}}» ligger allerede på knapp {{n}}. Start den du vil ha på høyttaleren først, og lagre den så.",
   "preset.moveTitle": "Denne stasjonen ligger allerede på en annen knapp",

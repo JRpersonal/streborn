@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "キーには Spotify Premium アカウントが必要です。Spotify アプリで、名前に (STR) が付いたこのスピーカーの項目に接続してストリームを開始し、そのあとキーに保存してください。",
   "preset.spotifyKeyRefusedAccount": "このスピーカーの Spotify アカウントは、無料アカウントか、Spotify がこのスピーカーでブロックしているアカウントです。",
   "preset.spotifyKeyPlanUnknown": "保存しました。このスピーカーの Spotify プランを STR は今確認できませんでした。Spotify のキーには Spotify Premium が必要です。Premium であればキーは再生されます。",
+  "preset.spotifyKeyOwnEntryNamed": "保存しました。このキーは、このスピーカーの (STR) 項目の Spotify ログイン（{{account}}）で再生します。いまスピーカー自身の Spotify 項目で再生中のアカウントではありません。",
+  "preset.spotifyKeyOwnEntry": "保存しました。このキーは、このスピーカーの (STR) 項目の Spotify ログインで再生します。いまスピーカー自身の Spotify 項目で再生中のアカウントではありません。",
   "preset.alreadyOnKey": "この局はすでにキー {{n}} に登録されています。",
   "preset.alreadyOnKeyNamed": "「{{name}}」はすでにキー {{n}} にあります。保存したいものを先にスピーカーで再生してから保存してください。",
   "preset.moveTitle": "この局はすでに別のキーに登録されています",

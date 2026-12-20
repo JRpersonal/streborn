@@ -562,6 +562,8 @@
   "preset.spotifyKeyRefusedHelp": "Tasten brauchen ein Spotify-Premium-Konto. Verbinde dich in der Spotify-App mit dem Eintrag dieses Lautsprechers, der (STR) im Namen trägt, starte den Stream und speichere ihn dann auf der Taste.",
   "preset.spotifyKeyRefusedAccount": "Das Spotify-Konto auf diesem Lautsprecher ist ein kostenloses Konto, oder Spotify sperrt es auf diesem Lautsprecher.",
   "preset.spotifyKeyPlanUnknown": "Gespeichert. STR konnte das Spotify-Abo auf diesem Lautsprecher gerade nicht prüfen. Spotify-Tasten brauchen Spotify Premium; mit Premium spielt die Taste.",
+  "preset.spotifyKeyOwnEntryNamed": "Gespeichert. Die Taste spielt das mit der Spotify-Anmeldung des (STR)-Eintrags dieses Lautsprechers ({{account}}), nicht mit dem Konto, das gerade über den eigenen Spotify-Eintrag des Lautsprechers spielt.",
+  "preset.spotifyKeyOwnEntry": "Gespeichert. Die Taste spielt das mit der Spotify-Anmeldung des (STR)-Eintrags dieses Lautsprechers, nicht mit dem Konto, das gerade über den eigenen Spotify-Eintrag des Lautsprechers spielt.",
   "preset.alreadyOnKey": "Dieser Sender liegt schon auf Taste {{n}}.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" liegt schon auf Taste {{n}}. Starte erst das, was du speichern willst, auf dem Lautsprecher, dann sichere es.",
   "preset.moveTitle": "Dieser Sender liegt schon auf einer anderen Taste",

@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "Przyciski wymagają konta Spotify Premium. W aplikacji Spotify połącz się z pozycją tego głośnika, która ma (STR) w nazwie, uruchom stream, a potem zapisz go na przycisku.",
   "preset.spotifyKeyRefusedAccount": "Konto Spotify na tym głośniku to darmowe konto albo Spotify blokuje je na tym głośniku.",
   "preset.spotifyKeyPlanUnknown": "Zapisano. STR nie mógł teraz sprawdzić planu Spotify na tym głośniku. Przyciski Spotify wymagają Spotify Premium; z Premium przycisk zagra.",
+  "preset.spotifyKeyOwnEntryNamed": "Zapisano. Przycisk odtworzy to z logowaniem Spotify z wpisu (STR) tego głośnika ({{account}}), a nie z kontem, które gra teraz przez własny wpis Spotify głośnika.",
+  "preset.spotifyKeyOwnEntry": "Zapisano. Przycisk odtworzy to z logowaniem Spotify z wpisu (STR) tego głośnika, a nie z kontem, które gra teraz przez własny wpis Spotify głośnika.",
   "preset.alreadyOnKey": "Ta stacja jest już przypisana do przycisku {{n}}.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" jest już na przycisku {{n}}. Najpierw włącz na głośniku to, co chcesz zapisać, a potem zapisz.",
   "preset.moveTitle": "Ta stacja jest już na innym przycisku",

@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "Les touches nécessitent un compte Spotify Premium. Dans l'app Spotify, connecte-toi à l'entrée de cette enceinte qui porte (STR) dans son nom, lance le flux, puis enregistre-le sur la touche.",
   "preset.spotifyKeyRefusedAccount": "Le compte Spotify de cette enceinte est un compte gratuit, ou Spotify le bloque sur cette enceinte.",
   "preset.spotifyKeyPlanUnknown": "Enregistré. STR n'a pas pu vérifier pour l'instant l'abonnement Spotify de cette enceinte. Les touches Spotify nécessitent Spotify Premium ; avec Premium, la touche fonctionnera.",
+  "preset.spotifyKeyOwnEntryNamed": "Enregistré. La touche jouera ceci avec la connexion Spotify de l'entrée (STR) de cette enceinte ({{account}}), et non avec le compte qui joue en ce moment sur l'entrée Spotify propre de l'enceinte.",
+  "preset.spotifyKeyOwnEntry": "Enregistré. La touche jouera ceci avec la connexion Spotify de l'entrée (STR) de cette enceinte, et non avec le compte qui joue en ce moment sur l'entrée Spotify propre de l'enceinte.",
   "preset.alreadyOnKey": "Cette station est déjà sur la touche {{n}}.",
   "preset.alreadyOnKeyNamed": "« {{name}} » est déjà sur la touche {{n}}. Lancez d’abord sur l’enceinte ce que vous voulez enregistrer, puis enregistrez-le.",
   "preset.moveTitle": "Cette station est déjà sur une autre touche",

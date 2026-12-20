@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "Las teclas necesitan una cuenta Spotify Premium. En la app de Spotify, conéctate a la entrada de este altavoz que lleva (STR) en el nombre, inicia el stream y después guárdalo en la tecla.",
   "preset.spotifyKeyRefusedAccount": "La cuenta de Spotify de este altavoz es una cuenta gratuita o Spotify la bloquea en este altavoz.",
   "preset.spotifyKeyPlanUnknown": "Guardado. STR no ha podido comprobar ahora mismo el plan de Spotify de este altavoz. Las teclas de Spotify necesitan Spotify Premium; con Premium la tecla funcionará.",
+  "preset.spotifyKeyOwnEntryNamed": "Guardado. La tecla reproducirá esto con el inicio de sesión de Spotify de la entrada (STR) de este altavoz ({{account}}), no con la cuenta que suena ahora en la entrada de Spotify propia del altavoz.",
+  "preset.spotifyKeyOwnEntry": "Guardado. La tecla reproducirá esto con el inicio de sesión de Spotify de la entrada (STR) de este altavoz, no con la cuenta que suena ahora en la entrada de Spotify propia del altavoz.",
   "preset.alreadyOnKey": "Esta emisora ya está en la tecla {{n}}.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" ya está en la tecla {{n}}. Pon primero en el altavoz lo que quieras guardar y guárdalo entonces.",
   "preset.moveTitle": "Esta emisora ya está en otra tecla",

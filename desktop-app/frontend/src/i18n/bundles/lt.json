@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "Mygtukams reikia Spotify Premium paskyros. Spotify programėlėje prisijunk prie šio garsiakalbio įrašo, kurio pavadinime yra (STR), paleisk srautą ir tada išsaugok jį mygtuke.",
   "preset.spotifyKeyRefusedAccount": "Šio garsiakalbio Spotify paskyra yra nemokama arba Spotify ją šiame garsiakalbyje blokuoja.",
   "preset.spotifyKeyPlanUnknown": "Išsaugota. STR šiuo metu nepavyko patikrinti šios kolonėlės Spotify plano. Spotify mygtukams reikia Spotify Premium; su Premium mygtukas gros.",
+  "preset.spotifyKeyOwnEntryNamed": "Išsaugota. Mygtukas tai gros su šio garsiakalbio (STR) įrašo Spotify prisijungimu ({{account}}), o ne su paskyra, kuri dabar groja per paties garsiakalbio Spotify įrašą.",
+  "preset.spotifyKeyOwnEntry": "Išsaugota. Mygtukas tai gros su šio garsiakalbio (STR) įrašo Spotify prisijungimu, o ne su paskyra, kuri dabar groja per paties garsiakalbio Spotify įrašą.",
   "preset.alreadyOnKey": "Ši stotis jau priskirta klavišui {{n}}.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" jau yra ties mygtuku {{n}}. Pirma paleisk kolonėlėje tai, ką nori išsaugoti, tada saugok.",
   "preset.moveTitle": "Ši stotis jau priskirta kitam klavišui",

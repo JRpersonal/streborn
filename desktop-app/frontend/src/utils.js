@@ -340,12 +340,20 @@ export function spotifyURIFromContainer(loc) {
 // A native entry whose location does not decode yields '' (the caller then
 // says it cannot tell what plays) rather than a guess from the engine.
 export function spotifySaveContextURI(nowSource, nowLocation, engineCtx) {
-  const loc = nowLocation || '';
-  const boxURI = spotifyURIFromContainer(loc);
-  const engineStream = /\/spotify\/stream/.test(loc);
-  const native = !engineStream && (nowSource === 'SPOTIFY' || boxURI !== '');
-  if (native) return boxURI;
+  const boxURI = spotifyURIFromContainer(nowLocation || '');
+  if (spotifyPlaysOnOwnEntry(nowSource, nowLocation)) return boxURI;
   return engineCtx || boxURI || '';
+}
+
+// spotifyPlaysOnOwnEntry reports whether Spotify plays through the speaker's
+// OWN Spotify entry (the one without "(STR)" in its name) rather than STR's
+// engine stream, by the same rule spotifySaveContextURI picks the URI with.
+// The speaker never says which account plays there: its now-playing names
+// only the placeholder "SpotifyConnectUserName" (#2676).
+export function spotifyPlaysOnOwnEntry(nowSource, nowLocation) {
+  const loc = nowLocation || '';
+  if (/\/spotify\/stream/.test(loc)) return false;
+  return nowSource === 'SPOTIFY' || spotifyURIFromContainer(loc) !== '';
 }
 
 // libraryPlayMatches reports whether the speaker is playing the single library

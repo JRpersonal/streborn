@@ -33,13 +33,15 @@ import {
   savePresetCase,
   showError,
   showToast,
+  spotifyPlaysOnOwnEntry,
   spotifySaveContextURI,
 } from '../../utils.js';
 import { keyFailedNote, keyHolds, keySavingVerdict, keyVerdict } from '../../shell2/feedback.js';
 import { decodeProxyUrl, loadPresets } from './presets.js';
 import { refreshStatus } from './status.js';
 import { noteSpotifyInfo } from './keyblocks.js';
-import { KEY_SAVE_NOTICE_TEXT, blockInfoFromReply, keySaveNotice } from '../../spotifykeyblock.js';
+import { KEY_SAVE_NOTICE_TEXT, blockInfoFromReply, keySaveNotice, ownEntrySaveNote } from '../../spotifykeyblock.js';
+import { spotifyAccountLabel } from '../../spotifyaccountlabel.js';
 
 // keyWords names a key and its speaker for the report lines of the UI 2.0
 // preview ("key 3", "Kitchen"). A key of a stereo pair is named with the pair,
@@ -483,7 +485,7 @@ function keySpotifyReport(slot, report, onConflict = null) {
   return {
     notes,
     saved: () => {},
-    notice: (key) => { notes.push(t(key)); },
+    notice: (key, _ms, params) => { notes.push(t(key, params)); },
     error: (key) => {
       const refusal = spotifyKeyRefusalNote(key);
       if (refusal) report(refusal.text, 'error', refusal.full);
@@ -499,7 +501,7 @@ function keySpotifyReport(slot, report, onConflict = null) {
 function toastSpotifyReport(slot) {
   return {
     saved: (name) => showToast(t('preset.savedToKey', { n: keyNum(slot, t), name })),
-    notice: (key, ms) => showToast(t(key), ms),
+    notice: (key, ms, params) => showToast(t(key, params), ms),
     error: (key) => showError(t(key)),
     failed: (err) => showPresetSaveError(err, slot),
   };
@@ -588,6 +590,9 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
   // off key 6. So the speaker's own location decides there, and the engine
   // answer is used only for the account and the recall gates.
   const ctxUri = spotifySaveContextURI(state.nowSource, state.nowLocation, engineCtx);
+  // Read before the save: the speaker switches its source for a moment once
+  // the key is written, so a read afterwards would no longer say it (#2676).
+  const ownEntry = spotifyPlaysOnOwnEntry(state.nowSource, state.nowLocation);
   if (!ctxUri) {
     // Spotify is playing but the speaker reported no playlist/album/track
     // context. This is NOT the same as a non-replayable station: a real
@@ -640,8 +645,15 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
     // may well be fine, but a free account would make it silent and nothing
     // else would say so.
     const notice = keySaveNotice({ gate, canRecall, premiumRequired, planKnown, info, account: acct, uri: ctxUri, planHintShown: spotifyPlanHintShown });
-    if (notice === 'plan-unknown') spotifyPlanHintShown = true;
-    if (notice !== 'none') report.notice(KEY_SAVE_NOTICE_TEXT[notice], notice === 'plan-unknown' ? 10000 : 12000);
+    // Saved from the speaker's own Spotify entry: the key plays it with the
+    // (STR) entry's login, which may be another account (#2676).
+    const own = ownEntrySaveNote({ ownEntry, account: acct, notice, label: spotifyAccountLabel(acct, state.spotifyAccountNames) });
+    if (own) {
+      report.notice(own.key, 12000, own.params);
+    } else {
+      if (notice === 'plan-unknown') spotifyPlanHintShown = true;
+      if (notice !== 'none') report.notice(KEY_SAVE_NOTICE_TEXT[notice], notice === 'plan-unknown' ? 10000 : 12000);
+    }
     // Which notice was shown, and what it was decided from. Without this a
     // report of "two different notices for one long press" cannot be read out
     // of a bundle at all (#976).
@@ -651,7 +663,7 @@ export async function saveSpotifyToSlot(slot, report = toastSpotifyReport(slot),
       LogSpotifySaveGate(box.host, slot,
         canRecall === undefined ? 'unknown' : (canRecall ? 'yes' : 'no'),
         premiumRequired === undefined ? 'unknown' : (premiumRequired ? 'yes' : 'no'),
-        (gateRead === 'yes' ? notice : notice + ' (speaker not readable)') + (gate ? ' (agent judged the key)' : ''))?.catch(() => {});
+        (gateRead === 'yes' ? notice : notice + ' (speaker not readable)') + (gate ? ' (agent judged the key)' : '') + (own ? ' (saved from the speaker\'s own Spotify entry, note shown)' : ''))?.catch(() => {});
     } catch {}
     await loadPresets();
     return true;
