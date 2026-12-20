@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
+import { installOutcome } from '../../testkit/scenario.mjs';
 
 const KITCHEN = ROSTER.kitchen;
 const ARCHIVE = 'https://archive.org/download/bose-soundtouch-software-and-firmware/x/';
@@ -62,7 +63,7 @@ test.describe('a speaker whose firmware is too old', () => {
         InstallFirmwareGate: { value: GATE },
         StickInstallFirmwareGate: { value: GATE },
         GetFirmwareLadder: { value: PLAN },
-        InstallSTROnBox: { value: INSTALLED },
+        InstallSpeaker: { value: installOutcome(INSTALLED) },
       },
     },
   });
@@ -88,7 +89,7 @@ test.describe('a speaker whose firmware is too old', () => {
     await btn.click();
     await expect(page.locator('#setupHeroFwNote')).toHaveText(en('setup.heroFwStill', { firmware: '9.0.41' }));
     await mock.expectCalled('InstallFirmwareGate', { pred: (c) => c.args[0] === KITCHEN.host, times: 2 });
-    await mock.expectCalled('InstallSTROnBox', { times: 0 });
+    await mock.expectCalled('InstallSpeaker', { times: 0 });
     // The ladder was not drawn again under the owner.
     await expect(ladder).toContainText(en('fwLadder.title', { n: 3 }));
   });
@@ -104,10 +105,10 @@ test.describe('a speaker whose firmware is too old', () => {
     await expect(page.locator('#setupHeroForm')).toBeVisible();
     await expect(page.locator('#setupPrimaryAction .fw-ladder')).toHaveCount(0);
     await expect(btn).toHaveText(en('setup.netInstallBtn'));
-    await mock.expectCalled('InstallSTROnBox', { times: 0 });
+    await mock.expectCalled('InstallSpeaker', { times: 0 });
     await shot(page, 'card-firmware-done');
     await btn.click();
-    await mock.expectCalled('InstallSTROnBox', { pred: (c) => c.args[0] === KITCHEN.host, times: 1 });
+    await mock.expectCalled('InstallSpeaker', { pred: (c) => c.args[0] === KITCHEN.host, times: 1 });
   });
 });
 
@@ -118,7 +119,7 @@ test.describe('a speaker the install may take', () => {
       boxes: ['livingRoom', 'kitchen'],
       bindings: {
         InstallFirmwareGate: { value: { blocked: false } },
-        InstallSTROnBox: { value: INSTALLED },
+        InstallSpeaker: { value: installOutcome(INSTALLED) },
       },
     },
   });
@@ -130,7 +131,7 @@ test.describe('a speaker the install may take', () => {
     await expect(page.locator('#setupHeroForm')).toBeVisible();
     await expect(page.locator('#setupPrimaryAction [data-hero-gate]')).toHaveCount(0);
     await page.locator('#setupHeroInstall').click();
-    await mock.expectCalled('InstallSTROnBox', { pred: (c) => c.args[0] === KITCHEN.host, times: 1 });
+    await mock.expectCalled('InstallSpeaker', { pred: (c) => c.args[0] === KITCHEN.host, times: 1 });
     // The answer from drawing the card stood for the press.
     await mock.expectCalled('InstallFirmwareGate', { times: 1 });
   });

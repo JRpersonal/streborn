@@ -17,6 +17,7 @@ import { test, expect } from '../fixtures.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { ROSTER, SETUP_CHECK, STOCK_BOX } from '../../testkit/demo-data.mjs';
+import { installOutcome } from '../../testkit/scenario.mjs';
 
 const LR = ROSTER.livingRoom;
 const BR = ROSTER.bedroom;
@@ -204,7 +205,7 @@ test.describe('UI 2.0 setup wizard', () => {
     // Before the install the Bose original has no agent.
     await mock.resetCalls();
     await page.locator('#setupHeroInstall').click();
-    await mock.expectCalled('InstallSTROnBox', { pred: onHost(KITCHEN.host), times: 1 });
+    await mock.expectCalled('InstallSpeaker', { pred: onHost(KITCHEN.host), times: 1 });
     await expect(title(page)).toHaveText(W('title.done', { name: KITCHEN.friendlyName }));
     await expect(page.locator('#w2ConfirmBody')).toContainText(W('confirm.doneBody', { name: KITCHEN.friendlyName, version: 'v1.0.19' }));
     for (const s of ['find', 'check', 'install', 'confirm']) await stepState(page, s, 'done');
@@ -239,7 +240,7 @@ test.describe('UI 2.0 setup wizard', () => {
       scenario: {
         boxes: ['livingRoom', 'bedroom', 'kitchen'],
         installFlow: true,
-        bindings: { InstallSTROnBox: { value: { step: 'guard', code: 'update-finishing', ok: false, message: 'update finishing', log: '', firmware: '27.0.6', model: 'SoundTouch 10', moduleType: '', variant: '' } } },
+        bindings: { InstallSpeaker: { value: installOutcome({ step: 'guard', code: 'update-finishing', ok: false, message: 'update finishing', log: '', firmware: '27.0.6', model: 'SoundTouch 10', moduleType: '', variant: '' }) } },
       },
     });
 
@@ -265,7 +266,7 @@ test.describe('UI 2.0 setup wizard', () => {
       await mock.set('BoxAgentVersion', { value: { version: 'v1.0.19', build: '2026-10-23', goLibrespot: 'present' } });
       await expect(title(page)).toHaveText(W('title.done', { name: KITCHEN.friendlyName }), { timeout: 10_000 });
       await stepState(page, 'confirm', 'done');
-      expect(await mock.count('InstallSTROnBox')).toBe(1);
+      expect(await mock.count('InstallSpeaker')).toBe(1);
     });
   });
 
@@ -275,7 +276,7 @@ test.describe('UI 2.0 setup wizard', () => {
         boxes: ['livingRoom', 'bedroom', 'kitchen'],
         installFlow: true,
         bindings: {
-          InstallSTROnBox: { value: { step: 'guard', code: 'str-running', ok: false, message: 'str running', log: '', firmware: '27.0.6', model: 'SoundTouch 10', moduleType: '', variant: '' } },
+          InstallSpeaker: { value: installOutcome({ step: 'guard', code: 'str-running', ok: false, message: 'str running', log: '', firmware: '27.0.6', model: 'SoundTouch 10', moduleType: '', variant: '' }) },
           BoxAgentVersion: { byHost: { '192.0.2.51': { value: { version: 'v1.0.19', build: '2026-10-23', goLibrespot: 'present' } } } },
         },
       },
@@ -299,7 +300,7 @@ test.describe('UI 2.0 setup wizard', () => {
       scenario: {
         boxes: ['livingRoom', 'bedroom', 'kitchen'],
         installFlow: true,
-        bindings: { InstallSTROnBox: { value: { step: 'access', code: 'install-window-closed', ok: false, message: 'the install window closed', log: '', firmware: '27.0.6', model: 'SoundTouch 10', moduleType: '', variant: '' } } },
+        bindings: { InstallSpeaker: { value: installOutcome({ step: 'access', code: 'install-window-closed', ok: false, message: 'the install window closed', log: '', firmware: '27.0.6', model: 'SoundTouch 10', moduleType: '', variant: '' }) } },
       },
     });
 
@@ -325,7 +326,7 @@ test.describe('UI 2.0 setup wizard', () => {
       scenario: {
         boxes: ['livingRoom', 'bedroom', 'kitchen'],
         installFlow: true,
-        bindings: { InstallSTROnBox: { never: true } },
+        bindings: { InstallSpeaker: { never: true } },
       },
     });
 
@@ -333,7 +334,7 @@ test.describe('UI 2.0 setup wizard', () => {
       const { page } = app;
       await toInstall(page);
       await page.locator('#setupHeroInstall').click();
-      await mock.expectCalled('InstallSTROnBox', { times: 1 });
+      await mock.expectCalled('InstallSpeaker', { times: 1 });
       await expect(page.locator('#w2InstallNote')).toContainText(W('install.runningBody'));
       await expect(foot(page, 'back')).toHaveAttribute('aria-disabled', 'true');
       await expect(page.locator('#w2Foot')).toContainText(W('backBusy', { name: KITCHEN.friendlyName }));
@@ -354,7 +355,28 @@ test.describe('UI 2.0 setup wizard', () => {
       await sub(page, 'add').click();
       await expect(title(page)).toHaveText(W('title.install', { name: KITCHEN.friendlyName }));
       await expect(page.locator('#w2PanelInstall #setupResult')).toContainText(en('setup.netInstallOn', { name: KITCHEN.friendlyName }));
-      expect(await mock.count('InstallSTROnBox')).toBe(1);
+      expect(await mock.count('InstallSpeaker')).toBe(1);
+    });
+
+    test('8b. the verify passes the install reports take over the line from the checklist', async ({ app, mock }) => {
+      const { page } = app;
+      await toInstall(page);
+      await page.locator('#setupHeroInstall').click();
+      await mock.expectCalled('InstallSpeaker', { pred: onHost(KITCHEN.host), times: 1 });
+      const result = page.locator('#w2PanelInstall #setupResult');
+      await expect(result.locator('.setup-checklist')).toBeVisible();
+      // Another speaker's verify is not this install's.
+      await mock.emit('install:phase', { host: '192.0.2.99', phase: 'verifying', attempt: 1, reachable: true, engine: 'missing' });
+      await expect(result.locator('.setup-checklist')).toBeVisible();
+      // The start of the verify ends the checklist; the first pass says what the speaker answered.
+      await mock.emit('install:phase', { host: KITCHEN.host, phase: 'verifying' });
+      await mock.emit('install:phase', { host: KITCHEN.host, phase: 'verifying', attempt: 1 });
+      await expect(result).toContainText(en('updateAll.phase.spotifyUnreachable'));
+      await expect(result.locator('.setup-checklist')).toHaveCount(0);
+      await mock.emit('install:phase', { host: KITCHEN.host, phase: 'verifying', attempt: 2, reachable: true, engine: 'missing' });
+      await expect(result).toContainText(en('updateAll.phase.spotifyInstalling'));
+      await mock.emit('install:phase', { host: KITCHEN.host, phase: 'verifying', attempt: 3, reachable: true, engine: 'present' });
+      await expect(result).toContainText(en('updateAll.phase.spotifyChecking'));
     });
   });
 
@@ -602,7 +624,7 @@ test.describe('UI 2.0 setup wizard', () => {
       scenario: {
         boxes: ['livingRoom', 'bedroom', 'kitchen'],
         installFlow: true,
-        bindings: { InstallSTROnBox: { value: { step: 'guard', code: 'update-finishing', ok: false, message: 'update finishing', log: '', firmware: '27.0.6', model: 'SoundTouch 10', moduleType: '', variant: '' } } },
+        bindings: { InstallSpeaker: { value: installOutcome({ step: 'guard', code: 'update-finishing', ok: false, message: 'update finishing', log: '', firmware: '27.0.6', model: 'SoundTouch 10', moduleType: '', variant: '' }) } },
       },
     });
 

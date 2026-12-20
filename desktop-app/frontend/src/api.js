@@ -28,12 +28,10 @@ export {
   SaveStickerPDF,
   RebootBox,
   RepairSpeakerName,
-  RecordUpdateIntent,
   ClearUpdateIntent,
   PendingUpdateIntent,
   UpdateFailureReport,
   CheckSpeaker,
-  SetOTARunning,
   TrackPosition,
   RemoveConflictingMod,
   WakeBox,
@@ -68,7 +66,6 @@ export {
   BoxStoragePreflight,
   BoxRestartPlan,
   UpdateBoxAgent,
-  EnsureSpotifyEngine,
   RecordOTAOutcome,
   ClassifyOTAResult,
   WriteWLANConfig,
@@ -160,7 +157,6 @@ export {
   DeleteRecentCard,
   SaveDiagnosticBundle,
   GetLogFilePath,
-  InstallSTROnBox,
   CheckStereoBeforeInstall,
   DissolvePairBeforeInstall,
   RestorePairAfterInstall,
@@ -405,6 +401,23 @@ export function RunSpeakerUpdate(host, port, deviceID, name) {
 }
 export function RunFleetUpdate(targets) {
   return callOptionalBinding('RunFleetUpdate', [targets]);
+}
+
+// PlanUpdateAll is the "Update all" pre-flight in Go (fleetops.go): which of the
+// given speakers get the update, which only get their Spotify engine back, and
+// the storage reading of the tight ones. InstallSpeaker is the install button's
+// whole run (intent, busy flag, install, verify with the engine), reporting its
+// phases on install:phase; VerifySpeakerInstall is the verify half alone, for a
+// speaker that answered after the install had stopped waiting. strctl runs the
+// same functions. Optional bindings, per the note above.
+export function PlanUpdateAll(boxes) {
+  return callOptionalBinding('PlanUpdateAll', [boxes]);
+}
+export function InstallSpeaker(host, port, model, deviceID, name) {
+  return callOptionalBinding('InstallSpeaker', [host, port || 0, model || '', deviceID || '', name || '']);
+}
+export function VerifySpeakerInstall(host, port, name) {
+  return callOptionalBinding('VerifySpeakerInstall', [host, port || 0, name || '']);
 }
 
 // GetBattery / SetBatteryWarnTone read a Portable's battery and switch its

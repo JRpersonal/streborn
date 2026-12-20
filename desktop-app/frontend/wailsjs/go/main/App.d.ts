@@ -198,6 +198,8 @@ export function InstallHolds(arg1:Array<string>):Promise<Array<main.InstallHold>
 
 export function InstallSTROnBox(arg1:string,arg2:string):Promise<main.InstallResult>;
 
+export function InstallSpeaker(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<main.InstallSpeakerOutcome>;
+
 export function IsBoseStick(arg1:string):Promise<boolean>;
 
 export function KeepSpeakerWiFiCopy(arg1:string,arg2:number,arg3:string):Promise<main.WiFiCopyResult>;
@@ -247,6 +249,8 @@ export function PhoneAddressFor(arg1:string,arg2:number):Promise<main.PhoneAddre
 export function PhoneQR(arg1:string):Promise<string>;
 
 export function PickFirmwareFile():Promise<string>;
+
+export function PlanUpdateAll(arg1:Array<main.BoxInfo>):Promise<main.UpdateAllPlan>;
 
 export function PlayDeezerLink(arg1:string,arg2:number,arg3:string,arg4:string):Promise<Record<string, any>>;
 
@@ -533,6 +537,8 @@ export function UpdateBoxAgent(arg1:string,arg2:number):Promise<void>;
 export function UpdateFailureReport(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<string>;
 
 export function UpdateViaWinget(arg1:string):Promise<main.WingetUpdateResult>;
+
+export function VerifySpeakerInstall(arg1:string,arg2:number,arg3:string):Promise<main.InstallSpeakerOutcome>;
 
 export function WakeBox(arg1:string,arg2:number):Promise<void>;
 

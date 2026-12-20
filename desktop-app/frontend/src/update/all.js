@@ -5,10 +5,9 @@
 // arrive through deps.js.
 
 import {
-  BoxAgentVersion,
-  BoxStoragePreflight,
   BrowserOpenURL,
   EventsOn,
+  PlanUpdateAll,
   RunFleetUpdate,
 } from '../api.js';
 import { strBoxes } from '../boxes.js';
@@ -27,7 +26,6 @@ import {
   hideToast,
   showError,
   showToast,
-  splitUpdateTargets,
 } from '../utils.js';
 import { loadBoxSettings, noNetworkHere } from '../views/settings.js';
 import { syncUpdateAllButton } from './allbutton.js';
@@ -116,24 +114,28 @@ async function runUpdateAllBoxes(onStart, opts) {
   // several seconds in which the click produced nothing at all on screen. Keep
   // a line up for the whole pre-flight so the app is visibly working.
   showToast(t('updateAll.checking'), 0);
-  // Ask every speaker that is NOT behind whether it still has its Spotify
-  // engine, so one that quietly lost it is repaired by this run instead of
-  // being skipped (splitUpdateTargets carries the reasoning). One version read
-  // per speaker; one in deep standby does not answer and is left alone, as a
-  // read must.
-  const rows = [];
-  for (const b of candidates) {
-    const needsUpdate = deps.boxNeedsUpdate(b);
-    let engineMissing = false;
-    if (!needsUpdate) {
-      try {
-        const v = await BoxAgentVersion(b.host, b.port);
-        engineMissing = !!(v && v.goLibrespot === 'missing');
-      } catch { /* asleep or unreachable: leave it untouched */ }
-    }
-    rows.push({ box: b, needsUpdate, engineMissing });
+  // Who takes part is decided in Go (PlanUpdateAll, fleetops.go), the same
+  // plan strctl runs for scripts and AI agents: a speaker that is behind gets
+  // the full update, and one that is current but quietly lost its Spotify
+  // engine gets the engine back instead of being skipped (one version read
+  // per current speaker; one in deep standby does not answer and is left
+  // alone, as a read must). The plan also carries the storage gate's reading
+  // for the tight update targets. Its answers are mapped back onto this
+  // window's own speaker records, which the rows and reports below use.
+  let plan = null;
+  try {
+    plan = await PlanUpdateAll(candidates);
+  } catch (e) {
+    hideToast();
+    showError(String(e));
+    return false;
   }
-  const { updateTargets, engineTargets, targets } = splitUpdateTargets(rows);
+  const byHost = new Map(candidates.map(b => [b.host, b]));
+  const mine = (list) => ((list || []).map(b => byHost.get(b.host)).filter(Boolean));
+  const updateTargets = mine(plan && plan.updates);
+  const engineTargets = mine(plan && plan.engines);
+  const targets = updateTargets.concat(engineTargets);
+  const storage = (plan && plan.storage) || {};
   if (targets.length === 0) {
     hideToast();
     // "Already up to date" is only an honest claim when reachable speakers
@@ -157,25 +159,25 @@ async function runUpdateAllBoxes(onStart, opts) {
       // (weakWifiSignal, preflight.js).
       if (await weakWifiSignal(b)) notes.push(t('updateAll.noteWeakWifi', { name: getBoxLabel(b) }));
     } catch { /* signal unknown: do not block */ }
-    try {
-      // Storage, the one thing this pre-scan never looked at. The single-box
-      // update has asked since #ST30 and stops to confirm when it is tight;
-      // the batch wrote the same speakers without ever mentioning it, so the
-      // owner of a tight box got a warning or no warning depending purely on
-      // which button he pressed. Same Go gate, so the two paths cannot drift:
-      // nothing is computed here, this renders what BoxStoragePreflight says.
-      //
-      // A note and not a confirm: the batch already asks once for the whole
-      // run, and the update is the right thing to do anyway. Tight NAND costs
-      // a re-delivered engine after the reboot, which the flow handles by
-      // itself, so the user needs to KNOW rather than to decide.
-      const pf = await BoxStoragePreflight(b.host, b.port);
-      if (pf && pf.tight) {
-        notes.push(t('updateAll.noteTightNand', {
-          name: getBoxLabel(b), freeMB: fmtMB(pf.freeBytes), needMB: fmtMB(pf.needBytes),
-        }));
-      }
-    } catch { /* headroom unknown (older agent): never block a batch */ }
+    // Storage, the one thing this pre-scan never looked at. The single-box
+    // update has asked since #ST30 and stops to confirm when it is tight; the
+    // batch wrote the same speakers without ever mentioning it, so the owner
+    // of a tight box got a warning or no warning depending purely on which
+    // button he pressed. Same Go gate (BoxStoragePreflight, asked by the plan),
+    // so the two paths cannot drift: nothing is computed here, this renders
+    // the gate's verdict. A speaker whose headroom is unknown (older agent)
+    // is simply not in the plan's list, so it never blocks a batch.
+    //
+    // A note and not a confirm: the batch already asks once for the whole
+    // run, and the update is the right thing to do anyway. Tight NAND costs
+    // a re-delivered engine after the reboot, which the flow handles by
+    // itself, so the user needs to KNOW rather than to decide.
+    const pf = storage[b.host];
+    if (pf && pf.tight) {
+      notes.push(t('updateAll.noteTightNand', {
+        name: getBoxLabel(b), freeMB: fmtMB(pf.freeBytes), needMB: fmtMB(pf.needBytes),
+      }));
+    }
     try {
       // The same restart pre-flight as the single update (mayStayDark), as a
       // note: the batch asks once for the whole run.
@@ -361,8 +363,8 @@ async function runUpdateAllBoxes(onStart, opts) {
     // comparison is), and closing the panel mid-run put up a strip reading
     // "Still updating NaN speaker(s)" (reported with a bundle, 2026-09-15).
     //
-    // targets.length, not rows.length: rows holds every speaker the run
-    // INSPECTED, including the ones that turned out to need nothing. Counting
+    // targets.length, not the speakers the run INSPECTED: those include the
+    // ones that turned out to need nothing. Counting
     // those made the strip claim more speakers were still going than were ever
     // being updated. renderSummary already uses targets.length for this reason.
     const left = targets.length - (c.done + c.fail + c.defer);

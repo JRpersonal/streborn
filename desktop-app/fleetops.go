@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	wailsrt "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // The steps around an install and an "update all" run, in Go.
@@ -17,10 +19,13 @@ import (
 // those rules and they would have drifted apart. They live here now, beside the
 // orchestrator they feed, and strctl calls exactly these.
 //
-// The window's own JavaScript (install.js, update/all.js) still runs its copy
-// for its screens; the decisions below mirror utils.js splitUpdateTargets,
-// main.js boxNeedsUpdate and agentsettle.js verifyInstalledLoop line for line,
-// and fleetops_test.go pins the same tables as their vitest files.
+// The window runs these too: its install button calls InstallSpeaker (and
+// VerifySpeakerInstall for a speaker that answered late), its "Update all"
+// button asks PlanUpdateAll which speakers to touch. The window only renders
+// the phases and the plan, so the app and strctl cannot drift apart. The one
+// rule the window still keeps a copy of is boxNeedsUpdate (main.js), because
+// the update dots beside every speaker are drawn synchronously from the
+// discovered list; fleetops_test.go pins the same table as that copy.
 
 // compareVerBuild orders two (version, build stamp) pairs the way the window
 // does (utils.js compareVerBuild): numeric version parts first, a leading v
@@ -89,9 +94,12 @@ type updateRow struct {
 	EngineMissing bool
 }
 
-// splitUpdateTargets is utils.js splitUpdateTargets: a speaker that is behind
-// gets the full update; a current one is kept when its Spotify engine is
-// missing, as an engine-only target. Order is preserved, update targets first.
+// splitUpdateTargets decides who takes part in an "update all" run: a speaker
+// that is behind gets the full update; a current one is kept when its Spotify
+// engine is missing, as an engine-only target, instead of being left out of
+// the whole-house run (Jens, 2026-07-29). The two groups stay apart because
+// they promise different things: the first restarts, the second normally does
+// not. Order is preserved, update targets first.
 func splitUpdateTargets(rows []updateRow) (updates, engines []BoxInfo) {
 	for _, r := range rows {
 		if r.Box.Host == "" {
@@ -107,8 +115,8 @@ func splitUpdateTargets(rows []updateRow) (updates, engines []BoxInfo) {
 }
 
 // updateCandidate reports whether a discovered speaker takes part in an
-// "update all" run at all, with the reason when not (update/all.js: STR
-// speakers that answer and are not mid-update).
+// "update all" run at all, with the reason when not: STR speakers that answer
+// and are not mid-update.
 func updateCandidate(b BoxInfo) (ok bool, reason string) {
 	switch {
 	case b.Host == "":
@@ -135,6 +143,10 @@ type UpdateAllPlan struct {
 	// still runs, the engine just has to come back afterwards (ota.go
 	// storagePreflight), so it is a note, not a stop.
 	TightStorage []string `json:"tightStorage,omitempty"`
+	// Storage carries the gate's reading for each tight host (free and needed
+	// bytes), so the window's note names the speaker's own figures without
+	// asking the speaker a second time.
+	Storage map[string]StoragePreflight `json:"storage,omitempty"`
 }
 
 // SkippedSpeaker is a speaker a plan leaves out, and why.
@@ -143,7 +155,7 @@ type SkippedSpeaker struct {
 	Reason string  `json:"reason"`
 }
 
-// planUpdateAll is update/all.js's pre-flight: one version read per current
+// planUpdateAll is the "update all" pre-flight: one version read per current
 // speaker to find a lost engine, nothing written. readVersion is
 // BoxAgentVersion; preflight is BoxStoragePreflight (nil skips the note).
 func planUpdateAll(boxes []BoxInfo, appVer, appBuild, appSha string,
@@ -173,6 +185,10 @@ func planUpdateAll(boxes []BoxInfo, appVer, appBuild, appSha string,
 		for _, b := range plan.Updates {
 			if pf, err := preflight(b.Host, b.Port); err == nil && pf.Tight {
 				plan.TightStorage = append(plan.TightStorage, b.Host)
+				if plan.Storage == nil {
+					plan.Storage = map[string]StoragePreflight{}
+				}
+				plan.Storage[b.Host] = pf
 			}
 		}
 	}
@@ -203,6 +219,15 @@ func (a *App) planUpdateAll(boxes []BoxInfo) UpdateAllPlan {
 	return planUpdateAll(boxes, appVersion, appBuild, embeddedAgentSha256(), a.BoxAgentVersion, a.BoxStoragePreflight)
 }
 
+// PlanUpdateAll is the "Update all" pre-flight for the window: which of the
+// given speakers get the update, which only get their Spotify engine back, and
+// which are tight on storage. Nothing is written. The window hands in the
+// speakers it is showing (it keeps its own loop breaker out of the list) and
+// renders the answer; RunFleetUpdate then runs the targets.
+func (a *App) PlanUpdateAll(boxes []BoxInfo) UpdateAllPlan {
+	return a.planUpdateAll(boxes)
+}
+
 // updateAll runs a plan: every update and engine target in one batch, the same
 // orchestrator the "Update all speakers" button runs.
 func (a *App) updateAll(plan UpdateAllPlan, onPhase func(updatePhase)) (FleetOutcome, error) {
@@ -231,13 +256,25 @@ type InstallSpeakerOutcome struct {
 	// EngineMissing / EngineReason: installed, but without Spotify.
 	EngineMissing bool   `json:"engineMissing"`
 	EngineReason  string `json:"engineReason,omitempty"`
+	// Reason says why the verify gave up on a speaker that never answered.
+	Reason string `json:"reason,omitempty"`
 }
 
-// installPhase is one step of an install, for headless callers.
+// installPhaseEvent is the Wails event every install phase goes out on.
+const installPhaseEvent = "install:phase"
+
+// installPhase is one step of an install. The window renders the verify
+// passes (Attempt above 0) as its "Spotify" line; strctl prints the steps.
 type installPhase struct {
 	Host   string `json:"host"`
 	Phase  string `json:"phase"` // installing, verifying, engine, done, failed, waiting
 	Detail string `json:"detail,omitempty"`
+	// One verify pass: what the speaker said this time.
+	Attempt     int    `json:"attempt,omitempty"`
+	Reachable   bool   `json:"reachable,omitempty"`
+	Version     string `json:"version,omitempty"`
+	Engine      string `json:"engine,omitempty"`
+	RemainingMs int64  `json:"remainingMs,omitempty"`
 }
 
 // installSpeakerIO are installSpeaker's I/O, so the decisions run in tests.
@@ -253,10 +290,21 @@ type installSpeakerIO struct {
 	appSha       string
 }
 
-// installVerifyPolicy is verifyInstalledLoop's clock (agentsettle.js).
+// installVerifyPolicy is the install verify's clock.
+//
+// Ten minutes is the budget for a speaker that comes back promptly. It is not
+// the budget for one that does not: a donor's SoundTouch 20 took just over
+// twenty minutes to return after its update, so each answer from the speaker
+// extends the window (liveWindow), up to the hard ceiling.
 type installVerifyPolicy struct {
 	window, liveWindow, hard time.Duration
 	poll                     func(attempt int) time.Duration
+	// settleProbe, settleStable and settleMinUptime are waitForStableInstall's:
+	// how often it asks, how long the agent must keep answering, and how long
+	// the speaker must have been up.
+	settleProbe     time.Duration
+	settleStable    time.Duration
+	settleMinUptime int
 }
 
 var installVerifyProduction = installVerifyPolicy{
@@ -270,11 +318,16 @@ var installVerifyProduction = installVerifyPolicy{
 		}
 		return d
 	},
+	settleProbe:     3 * time.Second,
+	settleStable:    30 * time.Second,
+	settleMinUptime: 150,
 }
 
-// installAgentOnTarget is agentsettle.js installAgentOnTarget: a first install
-// has no previous version, so the binary hash decides when both sides know it,
-// and otherwise any reported version means the agent is up.
+// installAgentOnTarget is the install's version of "the agent reached the
+// target": a first install has no previous version to compare against, so
+// the binary hash decides when both sides know it (an older STR agent still
+// running on a speaker being reinstalled does not count), and otherwise any
+// reported version means the agent is up.
 func installAgentOnTarget(live map[string]string, appSha string) bool {
 	if live == nil || live["version"] == "" {
 		return false
@@ -321,18 +374,40 @@ func installSpeaker(s installSpeakerIO, policy installVerifyPolicy, host string,
 		}
 		return out, nil
 	}
+	verifyInto(s, policy, host, port, &out, emit, onPhase)
+	return out, nil
+}
+
+// verifyInto runs the verify and writes its answer into out.
+func verifyInto(s installSpeakerIO, policy installVerifyPolicy, host string, port int, out *InstallSpeakerOutcome,
+	emit func(phase, detail string), onPhase func(installPhase)) {
 	emit("verifying", "")
-	v := verifyInstalled(s, policy, host, port, emit)
+	v := verifyInstalled(s, policy, host, port, emit, onPhase)
 	out.Installed = v.ok
 	out.Version = v.version
 	out.EngineMissing = v.engineMissing
 	out.EngineReason = v.engineReason
+	out.Reason = v.reason
 	if v.ok {
 		emit("done", "")
 	} else {
 		emit("failed", v.reason)
 	}
-	return out, nil
+}
+
+// verifySpeakerInstall is the verify alone, for an install whose speaker was
+// not back when the install returned and answered later: the install is over,
+// only the "really there, with Spotify" half is left.
+func verifySpeakerInstall(s installSpeakerIO, policy installVerifyPolicy, host string, port int, name string,
+	onPhase func(installPhase)) InstallSpeakerOutcome {
+	out := InstallSpeakerOutcome{Host: host, Name: name, Result: InstallResult{OK: true}}
+	emit := func(phase, detail string) {
+		if onPhase != nil {
+			onPhase(installPhase{Host: host, Phase: phase, Detail: detail})
+		}
+	}
+	verifyInto(s, policy, host, port, &out, emit, onPhase)
+	return out
 }
 
 type verifyResult struct {
@@ -343,11 +418,26 @@ type verifyResult struct {
 	reason        string
 }
 
-// verifyInstalled is agentsettle.js verifyInstalledLoop: both halves (agent on
-// target, engine present), the window extended each time the speaker proves it
-// is alive, a space refusal asked once more after a pause, and a speaker that
-// answers on the new agent counted as installed even when Spotify did not fit.
-func verifyInstalled(s installSpeakerIO, p installVerifyPolicy, host string, port int, emit func(phase, detail string)) verifyResult {
+// verifyInstalled holds an install open until the speaker really is there,
+// and delivers the Spotify engine inside that window because nothing is
+// allowed to deliver it afterwards in the background.
+//
+// Both halves, never one: a speaker can report the engine present while its
+// agent is still being written, and stopping there declares success on
+// software that is not installed yet (fleet run 2026-07-29). The engine is
+// pushed only at an agent that is the build this app carries, and at once: an
+// install that fits pays no extra wait. A space refusal is not final, though.
+// A freshly installed agent can still be tidying up behind itself when the
+// first push lands, so only then does the loop wait for the agent to settle
+// and ask once more. A second refusal, or the window running out, reports the
+// speaker as installed without Spotify: Spotify is one optional component of
+// an install and cannot decide whether the install happened (a donor's
+// SoundTouch 20 was reported as a failed install while STR ran on it fine,
+// 2026-08-11).
+//
+// emitState reports each pass (nil skips it).
+func verifyInstalled(s installSpeakerIO, p installVerifyPolicy, host string, port int, emit func(phase, detail string),
+	emitState func(installPhase)) verifyResult {
 	start := s.now()
 	hardStop := start.Add(p.hard)
 	deadline := start.Add(p.window)
@@ -367,6 +457,17 @@ func verifyInstalled(s installSpeakerIO, p installVerifyPolicy, host string, por
 				deadline = hardStop
 			}
 		}
+		if emitState != nil {
+			st := installPhase{Host: host, Phase: "verifying", Attempt: attempt, Reachable: live != nil,
+				RemainingMs: deadline.Sub(s.now()).Milliseconds(), Engine: "unknown"}
+			if live != nil {
+				st.Version = live["version"]
+				if e := live["goLibrespot"]; e != "" {
+					st.Engine = e
+				}
+			}
+			emitState(st)
+		}
 		if live != nil && live["goLibrespot"] == "present" && live["version"] != "" {
 			return verifyResult{ok: true, version: live}
 		}
@@ -382,8 +483,16 @@ func verifyInstalled(s installSpeakerIO, p installVerifyPolicy, host string, por
 				if spaceRefusals >= 2 {
 					return verifyResult{ok: true, version: live, engineMissing: true, engineReason: lastRefusal}
 				}
-				// Let the fresh agent settle, then ask once more.
-				s.sleep(30 * time.Second)
+				// Let the fresh agent settle, then the next pass asks again.
+				// The wait does the polling, so this pass sleeps no further. A
+				// wait that runs out is the window ending.
+				until := deadline
+				if hardStop.Before(until) {
+					until = hardStop
+				}
+				if !waitForStableInstall(s, p, host, port, until) {
+					break
+				}
 				continue
 			}
 		}
@@ -397,6 +506,44 @@ func verifyInstalled(s installSpeakerIO, p installVerifyPolicy, host string, por
 		return verifyResult{ok: true, version: lastLive, engineMissing: true, engineReason: reason}
 	}
 	return verifyResult{reason: "timeout waiting for the speaker to reach the installed state"}
+}
+
+// waitForStableInstall waits (bounded by until) until the agent answers and
+// KEEPS answering for settleStable, past the reboot-prone settling window
+// (uptime >= settleMinUptime), with an uptime drop between two reads counted
+// as a reboot that resets the clock. Agents too old to report their uptime
+// are judged on answering alone. The update's own gate is
+// speakerUpdater.waitForStableAgent; this is the same rule on the install's
+// I/O.
+func waitForStableInstall(s installSpeakerIO, p installVerifyPolicy, host string, port int, until time.Time) bool {
+	var up time.Time
+	lastUptime := -1
+	for s.now().Before(until) {
+		s.sleep(p.settleProbe)
+		v, err := s.probe(host, port)
+		if err != nil {
+			up = time.Time{}
+			lastUptime = -1
+			continue
+		}
+		if uptime, ok := parseUptime(v["uptimeSec"]); ok {
+			if uptime < lastUptime {
+				up = time.Time{} // rebooted between reads
+			}
+			lastUptime = uptime
+			if uptime < p.settleMinUptime {
+				continue // still in the settling window
+			}
+		}
+		now := s.now()
+		if up.IsZero() {
+			up = now
+		}
+		if now.Sub(up) >= p.settleStable {
+			return true
+		}
+	}
+	return false
 }
 
 // installSpeakerIO for this app.
@@ -414,7 +561,48 @@ func (a *App) installSpeakerSeams() installSpeakerIO {
 	}
 }
 
-// installSpeaker for this app, with the production clock.
+// installSpeaker for this app, with the production clock. Every phase also
+// goes to the window on install:phase.
 func (a *App) installSpeaker(host string, port int, model, deviceID, name string, onPhase func(installPhase)) (InstallSpeakerOutcome, error) {
-	return installSpeaker(a.installSpeakerSeams(), installVerifyProduction, host, port, model, deviceID, name, onPhase)
+	return installSpeaker(a.installSpeakerSeams(), installVerifyProduction, host, port, model, deviceID, name, a.installPhaseSink(onPhase))
+}
+
+// installPhaseSink sends a phase to the window and to the caller's callback.
+func (a *App) installPhaseSink(onPhase func(installPhase)) func(installPhase) {
+	return func(p installPhase) {
+		a.emitInstallPhase(p)
+		if onPhase != nil {
+			onPhase(p)
+		}
+	}
+}
+
+// emitInstallPhase sends one install phase to the window, only once the Wails
+// runtime is live (strctl and the tests have none; see emitUpdatePhase).
+func (a *App) emitInstallPhase(p installPhase) {
+	if a == nil || a.ctx == nil {
+		return
+	}
+	wailsrt.EventsEmit(a.appCtx(), installPhaseEvent, p)
+}
+
+// InstallSpeaker installs STR on one speaker for the window's install button:
+// writes the target down before anything is copied (so an install cut short by
+// a closed window is still known about), reports the app busy so the window
+// asks before closing, runs the install, and holds the run open until the
+// speaker answers on the new agent with the Spotify engine where it fits. The
+// phases go out on install:phase; the window only renders them and the
+// outcome. port is the agent port when known, 0 lets the verify find it.
+//
+// A thrown install error (the write guard's busy refusal among them) comes
+// back as the error, so the window's failure screen stays what it was.
+func (a *App) InstallSpeaker(host string, port int, model, deviceID, name string) (InstallSpeakerOutcome, error) {
+	return a.installSpeaker(host, port, model, deviceID, name, nil)
+}
+
+// VerifySpeakerInstall is the verify half alone, for the window's late path:
+// the install had returned "speaker not back", the speaker answered after
+// all, and the install is to be finished. Phases go out on install:phase.
+func (a *App) VerifySpeakerInstall(host string, port int, name string) InstallSpeakerOutcome {
+	return verifySpeakerInstall(a.installSpeakerSeams(), installVerifyProduction, host, port, name, a.installPhaseSink(nil))
 }

@@ -29,12 +29,9 @@ import {
   SetBoxName,
   SetBoxLanguage,
   SetClockDisplay,
-  InstallSTROnBox,
-  BoxAgentVersion,
-  EnsureSpotifyEngine,
+  InstallSpeaker,
+  VerifySpeakerInstall,
   UpdateFailureReport,
-  SetOTARunning,
-  RecordUpdateIntent,
   RepairInstallViaSSH,
   ProbeSetupAP,
   DiscoverBoxes,
@@ -47,7 +44,6 @@ import {
 import { wifiStepOutcome, wifiStepRediscoverDelays, wifiStepLogDetail } from '../../wifistep.js';
 import { keepWifiCopy } from '../../wificopy.js';
 import { takeShareOffer, wireShareOffer } from '../../share.js';
-import { verifyInstalledLoop, waitForStableAgent } from '../../agentsettle.js';
 import { deps } from './deps.js';
 import { currentHeroHold } from './shared.js';
 import {
@@ -429,37 +425,43 @@ async function saveFailReportBundle(btn, box, ta) {
   finally { btn.classList.remove('working'); }
 }
 
-// verifyInstalledState holds the install open until the speaker really is
-// there. Same contract as the update: the speaker's own report decides, the
-// state is re-checked throughout, and the Spotify engine is delivered inside
-// this flow because nothing is allowed to deliver it afterwards in the
-// background. The engine goes out through the update's own gate (agent on the
-// build this app carries, then settled); the loop lives in agentsettle.js so
-// it can be tested without a speaker.
-function verifyInstalledState(box, onState) {
-  const probe = () => BoxAgentVersion(box.host, box.port || 0);
-  return verifyInstalledLoop({
-    probe,
-    ensureEngine: () => EnsureSpotifyEngine(box.host, box.port || 0),
-    waitStable: (deadlineMs) => waitForStableAgent(probe, deadlineMs),
-    appSha: (state.appInfo && state.appInfo.agentSha256) || '',
-    onState,
-  });
+// installVerifyText is the live line while an install is being verified, one
+// per pass the Go verify reports on install:phase (attempt above 0): is the
+// speaker answering, and is its Spotify engine there yet.
+function installVerifyText(st) {
+  return !st.reachable
+    ? t('updateAll.phase.spotifyUnreachable')
+    : (st.engine === 'present' ? t('updateAll.phase.spotifyChecking') : t('updateAll.phase.spotifyInstalling'));
 }
 
-  let result;
-  // A first install writes software to a speaker just like an update does,
-  // so it plays by the same rules: the window asks before closing while this
-  // runs, and the flow does not consider itself finished until the speaker is
-  // really in the state it was supposed to reach.
-  // Write the target down before anything is copied, so an install cut short
-  // by a closed window is still known about the next time this speaker is
-  // opened, instead of looking like a speaker that was never touched.
+// verifiedState reads InstallSpeaker's / VerifySpeakerInstall's outcome as
+// the result screens need it.
+function verifiedState(o) {
+  if (!o || !o.installed) return { ok: false, reason: (o && o.reason) || '' };
+  return { ok: true, version: o.version, engineMissing: !!o.engineMissing, engineReason: o.engineReason || '' };
+}
+
+// verifyInstalledState holds an install open until the speaker really is
+// there, for the install the speaker answered late (install:late): the install
+// had stopped waiting, so only the verify is left. Same contract as the
+// update: the speaker's own report decides, and the Spotify engine is
+// delivered inside this flow because nothing is allowed to deliver it
+// afterwards in the background. The verify runs in Go (VerifySpeakerInstall,
+// fleetops.go), the same one InstallSpeaker runs after a prompt install and
+// strctl runs headless; onState renders each pass.
+async function verifyInstalledState(box, onState) {
+  const off = EventsOn('install:phase', (p) => {
+    if (p && p.host === box.host && p.phase === 'verifying' && p.attempt > 0) onState(p);
+  });
   try {
-    RecordUpdateIntent(foundBox.host, foundBox.port || 0,
-      (state.appInfo && state.appInfo.version) || '', foundBox.deviceID || '',
-      foundBox.friendlyName || foundBox.name || foundBox.host, true);
-  } catch {}
+    return verifiedState(await VerifySpeakerInstall(box.host, 0, box.friendlyName || box.name || box.host));
+  } catch (e) {
+    return { ok: false, reason: String(e) };
+  } finally {
+    if (off) off();
+  }
+}
+
   // A speaker that is not answering at all cannot be installed onto, and the
   // failure it produces blames the wrong thing. The install ends in "this is
   // usually a firewall or antivirus", which is provably false whenever the app
@@ -480,13 +482,38 @@ function verifyInstalledState(box, onState) {
     return;
   }
 
-  try { SetOTARunning(true); } catch {}
-  try {
-    result = await InstallSTROnBox(foundBox.host, foundBox.model || foundBox.type || '');
-  } catch (err) {
+  // A first install writes software to a speaker just like an update does, so
+  // it plays by the same rules, and it runs them in Go (InstallSpeaker,
+  // fleetops.go), the very steps strctl runs for scripts and AI agents: the
+  // target is written down before anything is copied (an install cut short by
+  // a closed window is still known about the next time this speaker is
+  // opened), the window asks before closing while it runs, and the run is not
+  // finished until the speaker is really in the state it was supposed to
+  // reach, with the Spotify engine where it fits. This window renders it.
+  //
+  // Port 0: the verify asks the AGENT ports, never the stock :8090 foundBox
+  // still carries (see finishInstall).
+  let installProgressOn = true;
+  const stopInstallProgress = () => {
+    if (!installProgressOn) return;
+    installProgressOn = false;
     clearInterval(timerHandle);
     if (offProgress) offProgress();
-    try { SetOTARunning(false); } catch {}
+  };
+  const offInstallPhase = EventsOn('install:phase', (p) => {
+    if (!p || p.host !== foundBox.host || p.phase !== 'verifying') return;
+    // The install itself is over: its checklist and timer stop, and each
+    // verify pass takes the line.
+    stopInstallProgress();
+    if (p.attempt > 0) render(`<div class="muted">${escapeHtml(installVerifyText(p))}</div>`);
+  });
+  let outcome;
+  try {
+    outcome = await InstallSpeaker(foundBox.host, 0, foundBox.model || foundBox.type || '',
+      foundBox.deviceID || '', foundBox.friendlyName || foundBox.name || foundBox.host);
+  } catch (err) {
+    if (offInstallPhase) offInstallPhase();
+    stopInstallProgress();
     const busyMsg = busyRefusalText(err, foundBox.friendlyName || foundBox.name || foundBox.host); // '' unless the write guard refused the start
     render(`<div class="setup-err">${escapeHtml(busyMsg || t('setup.installFailed', { msg: String(err) }))}</div>`
       + (busyMsg ? '' : installFailureReportHtml()));
@@ -494,8 +521,9 @@ function verifyInstalledState(box, onState) {
     fillFailReport(foundBox, 'install', String(err));
     return;
   }
-  clearInterval(timerHandle);
-  if (offProgress) offProgress();
+  if (offInstallPhase) offInstallPhase();
+  stopInstallProgress();
+  const result = outcome && outcome.result;
   // The install guard (install_guard.go) stopped the install before it touched
   // the speaker: an update from this app is still finishing on it, or STR is
   // already running there. Neither is a failure, so neither gets the failure
@@ -505,7 +533,6 @@ function verifyInstalledState(box, onState) {
   // more minutes (field case 2026-10-21: a slow but successful update, then a
   // stick install on top of it, then a dark speaker).
   if (result && !result.ok && (result.code === 'update-finishing' || result.code === 'str-running')) {
-    try { SetOTARunning(false); } catch {}
     baseHtml = '';
     if (result.code === 'str-running') {
       state.currentBox = foundBox;
@@ -554,7 +581,6 @@ function verifyInstalledState(box, onState) {
     // coprocessor, so a sweeping light bar / dead playback often only clears with
     // a full mains power-cycle (live-proven). Shown on every failure screen.
     const powerCycleHint = powerCycleAdviceHtml(foundBox);
-    try { SetOTARunning(false); } catch {}
     // Neither "speaker-not-back" nor "speaker-in-setup" is a proven failure.
     // The install ran; the speaker was either not back on the network when
     // the wait ran out, or busy with the firmware's own out-of-box setup,
@@ -763,7 +789,10 @@ function verifyInstalledState(box, onState) {
   // install succeeded after all" and call discoverBoxes(), and stop. Everything
   // the user had typed into the wizard - the name, the language, the timezone
   // and the Wi-Fi - was never written to that speaker, and nothing said so.
-  async function finishInstall() {
+  //
+  // verified is InstallSpeaker's outcome when the install verified the speaker
+  // itself; the late path has none and runs the verify here.
+  async function finishInstall(verified) {
     // After a successful install, spell out HOW to play. Users repeatedly went
     // back to the Bose app, saw "playback not possible" (dead Bose cloud) and
     // assumed STR was broken (HP Baehr, 2026-06-12). The recurring expectation
@@ -793,15 +822,12 @@ function verifyInstalledState(box, onState) {
     // port 0 gives candidatePorts [17008, 8888], which is both agent ports. The
     // same trap, with the same fix, is documented on agentBox thirty lines below.
     const agentPortBox = { ...foundBox, port: 0 };
-    const installed = await verifyInstalledState(agentPortBox, (st) => {
-      render(`<div class="muted">${escapeHtml(!st.reachable
-        ? t('updateAll.phase.spotifyUnreachable')
-        : (st.engine === 'present' ? t('updateAll.phase.spotifyChecking') : t('updateAll.phase.spotifyInstalling')))}</div>`);
+    const installed = verified ? verifiedState(verified) : await verifyInstalledState(agentPortBox, (st) => {
+      render(`<div class="muted">${escapeHtml(installVerifyText(st))}</div>`);
     });
-    try { SetOTARunning(false); } catch {}
     if (!installed.ok) {
       // The verify ends this way only when the agent never answered once in
-      // the whole window (verifyInstalledLoop): the speaker is dark, so the
+      // the whole window (verifyInstalled, fleetops.go): the speaker is dark, so the
       // same staged checklist as the give-up screen goes under the headline.
       // The SoundTouch 300 gets its red power-cycle step instead.
       render(`<div class="setup-err">${escapeHtml(t('setup.installIncomplete'))}</div>`
@@ -997,5 +1023,5 @@ function verifyInstalledState(box, onState) {
   }
 
 
-  await finishInstall();
+  await finishInstall(outcome);
 }

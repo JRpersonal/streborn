@@ -16,8 +16,8 @@ import (
 // decides who takes part, which is the half that changed: a speaker already
 // running this build is not updated, and a speaker that is up to date but has
 // lost its Spotify engine is repaired instead of skipped. That selection is
-// splitUpdateTargets in the frontend; it is mirrored here because the frontend
-// cannot be driven headlessly.
+// splitUpdateTargets in fleetops.go, which the button reaches through
+// PlanUpdateAll; it is spelled out here so the run shows each step.
 //
 // The engine-only group carries a promise the update group does not: the
 // speaker is NOT restarted. That is checked here, because breaking it would

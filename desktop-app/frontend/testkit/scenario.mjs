@@ -16,6 +16,23 @@
 
 import { ROSTER, SPEAKERS3 } from './demo-data.mjs';
 
+// installOutcome wraps an InstallResult the way InstallSpeaker (fleetops.go)
+// answers, for an override of that binding: an ok install as installed and
+// verified with its Spotify engine, speaker-not-back / speaker-in-setup as a
+// wait, any other code as the result alone. extra patches the outcome.
+export function installOutcome(result, extra = {}) {
+  const ok = !!(result && result.ok);
+  const code = (result && result.code) || '';
+  return {
+    host: '', name: '', result,
+    installed: ok,
+    waiting: !ok && (code === 'speaker-not-back' || code === 'speaker-in-setup'),
+    version: ok ? { version: 'v1.0.19', build: '2026-10-23', goLibrespot: 'present' } : null,
+    engineMissing: false,
+    ...extra,
+  };
+}
+
 export function defaultScenario() {
   return {
     // What localStorage holds at boot. theme / scale / locale null = not written.
@@ -48,7 +65,7 @@ export function defaultScenario() {
     // recorded in __strMock.unmocked (the drift guard reads it).
     strict: false,
     // UI 2.0 setup wizard (phase 4): a Bose original has no agent until
-    // InstallSTROnBox succeeded on it, then discovery lists it as STR
+    // InstallSpeaker installed it, then discovery lists it as STR
     // (desktop-mock.mjs, "a Bose original that becomes STR").
     installFlow: false,
   };

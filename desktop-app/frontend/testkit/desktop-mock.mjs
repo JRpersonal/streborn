@@ -36,15 +36,15 @@ export const MODELLED_BINDINGS = [
   'CurrentWiFi', 'DeezerHousehold', 'DiscoverBoxes', 'DissolvePairBeforeInstall', 'DissolveZone', 'FavoriteRemovals', 'FormZone',
   'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetDonateCard', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
   'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetOSUpdateHint', 'GetPresets', 'GetQueue', 'GetWebhooks',
-  'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSTROnBox', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
-  'LogClientError', 'MobileBeta', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
+  'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSpeaker', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
+  'LogClientError', 'MobileBeta', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlanUpdateAll', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
   'RecentPlayed', 'RefreshKnownBoxes', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
   'SetAppFlag', 'SetAppLocale', 'ShareKey', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
   'SpotifyNowPlaying', 'StartQueue', 'Status', 'Stop', 'StickConfigs', 'StickVersion', 'StoreSpeakerWiFiCopy', 'StreamBitrate', 'StreamTitleInfo',
-  'SuggestBoxLanguage', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'WakeBox',
+  'SuggestBoxLanguage', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'VerifySpeakerInstall', 'WakeBox',
 ];
 
 export function installDesktopMock({ scenario, demo }) {
@@ -217,6 +217,49 @@ export function installDesktopMock({ scenario, demo }) {
       steps.set(p.slot, { slot: p.slot, name: p.name, action: replace ? 'replace' : 'copy', ...(replace ? { replaces: cur.name } : {}), preset: p });
     }
     return [...steps.values()].sort((a, b) => a.slot - b.slot);
+  };
+  // installedOutcome is InstallSpeaker's answer for a speaker that installed
+  // and verified with its Spotify engine (fleetops.go InstallSpeakerOutcome).
+  const installedOutcome = (h, name, model) => ({
+    host: h, name: name || '', installed: true, waiting: false, engineMissing: false,
+    result: { step: 'done', code: '', ok: true, message: '', log: '', firmware: '27.0.6', model: model || '', moduleType: '', variant: '' },
+    version: { version: appInfo.version, build: appInfo.build, goLibrespot: 'present' },
+  });
+  // planUpdateAll is fleetops.go planUpdateAll in small: compareVerBuild,
+  // boxNeedsUpdate and splitUpdateTargets on this app's version, build and
+  // agent hash, with BoxAgentVersion's model as the engine read.
+  const verParts = (v) => String(v || '').trim().replace(/^v/, '').split('-')[0].split('.').map((p) => parseInt(p, 10) || 0);
+  const compareVerBuild = (av, ab, bv, bb) => {
+    const pa = verParts(av), pb = verParts(bv);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d) return d < 0 ? -1 : 1;
+    }
+    const x = ab || '', y = bb || '';
+    return x === y ? 0 : (x < y ? -1 : 1);
+  };
+  const needsUpdate = (b) => {
+    if (b.kind === 'stock' || !b.version || b.otaPending || !appInfo.version) return false;
+    const sha = appInfo.agentSha256 || '';
+    if (sha && b.agentRunningSha256) {
+      if (b.agentRunningSha256 === sha) return false;
+    } else if (sha && b.agentBinarySha256 && b.agentBinarySha256 === sha) return false;
+    return compareVerBuild(appInfo.version, appInfo.build, b.version, b.build) > 0;
+  };
+  const planUpdateAll = (list) => {
+    const plan = { updates: [], engines: [], current: [], skipped: [] };
+    for (const b of list || []) {
+      const why = !b || !b.host ? 'no address'
+        : b.kind === 'stock' ? 'STR is not installed on this speaker'
+          : b.offline ? 'not answering'
+            : b.otaPending ? 'an update is still finishing on this speaker' : '';
+      if (why) { plan.skipped.push({ box: b, reason: why }); continue; }
+      if (needsUpdate(b)) { plan.updates.push(b); continue; }
+      let v = null;
+      try { v = models.BoxAgentVersion([b.host, b.port]); } catch (e) { v = null; }
+      if (v && v.goLibrespot === 'missing') plan.engines.push(b); else plan.current.push(b);
+    }
+    return plan;
   };
 
   // ---- the model: one answer per binding (names in MODELLED_BINDINGS) ------
@@ -442,7 +485,18 @@ export function installDesktopMock({ scenario, demo }) {
     // The too-old case is a binding override (desktop-setup-fw-first).
     InstallFirmwareGate: () => ({ blocked: false }),
     InstallHolds: () => [],
-    InstallSTROnBox: ([, model]) => ({ step: 'done', code: '', ok: true, message: '', log: '', firmware: '27.0.6', model: model || '', moduleType: '', variant: '' }),
+    // The install button's whole run in Go (InstallSpeaker, fleetops.go): the
+    // install answered ok and the verify found the agent with its Spotify
+    // engine. VerifySpeakerInstall is the verify alone (the late path).
+    // Failure codes, a wait or a hung install are binding overrides, built
+    // with installOutcome (scenario.mjs).
+    InstallSpeaker: ([h, , model, , name]) => installedOutcome(h, name, model),
+    VerifySpeakerInstall: ([h, , name]) => installedOutcome(h, name, ''),
+    // The "Update all" pre-flight (PlanUpdateAll, fleetops.go) over the
+    // speakers the window hands in: behind this app's build means an update,
+    // a current agent that reports its engine missing an engine-only target.
+    // No storage note; a spec that needs one overrides the binding.
+    PlanUpdateAll: ([list]) => planUpdateAll(list),
     RunSpeakerUpdate: ([h, , , name]) => ({ host: h, name: name || '', engineOnly: false, outcome: 'done', version: {}, confirmed: true, verdict: '', engineDelivered: true, engineTooFull: false, quiet: false, unmet: '', attempts: 1, err: '' }),
     ListDrives: () => clone(demo.drives),
     StickVersion: () => '',
@@ -511,7 +565,7 @@ export function installDesktopMock({ scenario, demo }) {
   // ---- UI 2.0 setup wizard (phase 4): a Bose original that becomes STR ------
   // With scenario.installFlow a stock speaker behaves like the real one: its
   // Bose firmware has no /api/agent/version, so BoxAgentVersion fails for it,
-  // and once InstallSTROnBox answered ok for it, discovery lists it as an STR
+  // and once InstallSpeaker installed it, discovery lists it as an STR
   // speaker on :8888 and its agent answers with the app's build and the
   // Spotify engine present (so the classic install's verify ends at once).
   // Without the flag nothing here changes the models above.
@@ -521,13 +575,13 @@ export function installDesktopMock({ scenario, demo }) {
     const asInstalled = (list) => list.map((b) => (b && state.installed[b.host]
       ? Object.assign({}, b, { kind: 'str', port: 8888, version: appInfo.version, build: appInfo.build, offline: false })
       : b));
-    const install = models.InstallSTROnBox;
+    const install = models.InstallSpeaker;
     const agent = models.BoxAgentVersion;
     const discover = models.DiscoverBoxes;
     const known = models.RefreshKnownBoxes;
-    models.InstallSTROnBox = (args) => {
+    models.InstallSpeaker = (args) => {
       const r = install(args);
-      if (r && r.ok) state.installed[args[0]] = true;
+      if (r && r.installed) state.installed[args[0]] = true;
       return r;
     };
     models.BoxAgentVersion = (args) => {

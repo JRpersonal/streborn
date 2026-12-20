@@ -71,7 +71,6 @@ import {
   RecentPlayed,
   SaveDiagnosticBundle,
   GetLogFilePath,
-  InstallSTROnBox,
   RepairInstallViaSSH,
   TrueFactoryReset,
   UninstallSTR,

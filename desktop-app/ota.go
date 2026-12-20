@@ -358,9 +358,9 @@ var errInsufficientNAND = errors.New("insufficient NAND space")
 // agent answering HTTP 507, the SSH upload preamble's df refusal) so callers
 // ask errors.Is(err, errInsufficientNAND) instead of matching "507",
 // "insufficient nand" or "no space" in the text. Error() keeps the texts
-// those matches used to see: the frontend still matches them
-// (SPACE_REFUSAL in agentsettle.js, which wants "status 507" as a status, not
-// three digits inside a port number: #1768), and a 507 reply keeps its
+// those matches used to see: the install verify and the update still match
+// them (spaceRefusal in otaorchestrate.go, which wants "status 507" as a
+// status, not three digits inside a port number: #1768), and a 507 reply keeps its
 // "status 507: <body>" form, which the retry and connection-drop classifiers
 // key on ("status ").
 type nandFullError struct {
