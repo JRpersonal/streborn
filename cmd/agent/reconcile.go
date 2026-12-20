@@ -141,11 +141,23 @@ func placeholderSlots(wh *webhooks.Store, all []presets.Preset) []int {
 // given the box's current locations per slot. A key the box already holds in
 // STR's own UPnP form is left alone outside a forced full re-sync, so a
 // placeholder costs one write, not one per pass.
-func placeholderWrites(keys []keyPlaceholder, boxLocs map[int]string, forceFull bool) []boxcli.PresetSpec {
+//
+// foreignHeld names the keys whose speaker-owned preset STR preserves
+// (foreignpresets.go). Such a key is never given a placeholder, also while
+// the speaker's list reads empty: right after STR re-asserts its account the
+// speaker drops every key and takes the preserved preset back from the
+// account answer a moment later, and a placeholder written into that gap
+// replaced the speaker's own Deezer key for good (field test of #2662 on a
+// Portable with a webhook on every key, 2026-12-20).
+func placeholderWrites(keys []keyPlaceholder, boxLocs map[int]string, forceFull bool, foreignHeld map[int]bool) []boxcli.PresetSpec {
 	var out []boxcli.PresetSpec
 	for _, k := range keys {
 		loc, onBox := boxLocs[k.slot]
 		switch {
+		case foreignHeld[k.slot] && (!onBox || !isOwnBoxPresetLocation(loc)):
+			// The speaker's own preset belongs on this key (preserved by
+			// STR); its press still reaches the webhook once it is back.
+			continue
 		case onBox && !isOwnBoxPresetLocation(loc):
 			// A foreign entry (a box-cached Deezer or TuneIn preset) already
 			// occupies the key, so the firmware reports the press and the
@@ -1843,7 +1855,7 @@ func (r *reconciler) reconcileOnce(forceFull bool) bool {
 	for _, k := range holders {
 		strSlots[k.slot] = true
 	}
-	if writes := placeholderWrites(holders, boxLocs, forceFull); len(writes) > 0 {
+	if writes := placeholderWrites(holders, boxLocs, forceFull, foreignHeldSlotsFn()); len(writes) > 0 {
 		missing = append(missing, writes...)
 		slots := make([]int, 0, len(writes))
 		for _, w := range writes {

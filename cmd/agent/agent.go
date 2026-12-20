@@ -445,6 +445,12 @@ func (a *agent) buildStores() error {
 	if pre, ok := boxsnapshot.LoadPreinstall("", ""); ok {
 		pl := logger.With("comp", "preinstall")
 		boxsnapshot.SeedFromPreinstall(pre, boxsnapshot.DefaultPath(), boxsnapshot.ReflectPath(), pl)
+		// The service keys first (preinstalladopt.go): they become STR's own
+		// native presets, which the reconcile writes back after the pairing
+		// drops every key, so the foreign seed below leaves them out.
+		if n := adoptPreinstallServiceKeys(store, pre.Presets, pl); n > 0 {
+			pl.Info("preinstall: service keys taken over as native presets", "count", n)
+		}
 		if n := foreignPresets.SeedFromPreinstall(pre.Presets); n > 0 {
 			pl.Info("foreign presets: seeded from the install's copy of the speaker's presets", "count", n)
 		}
@@ -468,6 +474,7 @@ func (a *agent) buildStores() error {
 	a.recentStore = recentStore
 	a.hostsMgr = hostsMgr
 	a.foreignPresets = foreignPresets
+	foreignHeldSlotsFn = foreignPresets.HeldSlots
 	a.regionRes = regionRes
 	return nil
 }
