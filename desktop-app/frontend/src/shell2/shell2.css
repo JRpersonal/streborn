@@ -40,19 +40,6 @@ html.ui2 {
   --u-danger-fill: #CC3328;
   --u-on-danger: #FFFFFF;
   --u-focus: #66BBDD;
-  /* The donate card's three buttons (.ui2-support). The -tint tokens are the
-     providers' own colours (GitHub Sponsors pink, PayPal gold, Ko-fi coral),
-     laid at 28% over the sidebar as each button's ground; the others are
-     theme-fitted tones of the same brands for the frame, the icon and the
-     words, each at least 4.5:1 on its own tinted ground (WCAG AA text). */
-  --u-brand-sponsor-tint: #BF3989;
-  --u-brand-paypal-tint: #FFC439;
-  --u-brand-kofi-tint: #FF5E5B;
-  --u-brand-sponsor: #EC84C0;
-  --u-brand-paypal-gold: #E5B23F;
-  --u-brand-paypal-pay: #B3C9F5;
-  --u-brand-paypal-pal: #80D4F5;
-  --u-brand-kofi: #FF8A86;
   /* Sizes, the same in every theme. Spacing (padding, margin, gap, inset) on a
      4px base; --u-space is the 8px grid unit itself, the same as --u-space-2.
      One-off values (2px, 6px, borders, widths) stay literal in the rules. */
@@ -117,11 +104,6 @@ html.ui2.a11y-light {
   --u-danger-fill: #B3261E;
   --u-on-danger: #FFFFFF;
   --u-focus: #1769AA;
-  --u-brand-sponsor: #8C2465;
-  --u-brand-paypal-gold: #A97F12;
-  --u-brand-paypal-pay: #003087;
-  --u-brand-paypal-pal: #00609F;
-  --u-brand-kofi: #9E2420;
 }
 
 html.ui2.a11y-contrast {
@@ -145,11 +127,6 @@ html.ui2.a11y-contrast {
   --u-danger-fill: #FF8A80;
   --u-on-danger: #000000;
   --u-focus: #FFFFFF;
-  --u-brand-sponsor: #FF9AD5;
-  --u-brand-paypal-gold: #FFD54A;
-  --u-brand-paypal-pay: #C4D4FF;
-  --u-brand-paypal-pal: #7FD8FF;
-  --u-brand-kofi: #FF9E9B;
 }
 
 /* ---------- Components ---------- */
@@ -522,11 +499,12 @@ html.ui2 .ui2-side-top .ui2-brand { flex: 1 1 auto; min-width: 0; }
    and the three buttons stay; the look is calm (Jens, 2026-12-19: the warm
    ground, the thick amber frame and the glow of PR #2630 shone far too
    brightly): a card on the sidebar's own surface with a 1px frame in the
-   theme's hairline. The three buttons stay recognisable at a glance (Jens,
-   the same day: the first calm pills were too faint): each pill is tinted
-   with its provider's colour, framed in it, and its icon and words are in
-   it, in tones fitted to the theme (--u-brand-* above) so the words keep
-   AA. Tinted, not filled: no saturated brand fill and no glow.
+   theme's hairline. The three buttons wear their providers' own colours,
+   the same in every theme (Jens, 2026-12-20: the theme-fitted tints of the
+   day before read wrong, "es sollten die Originalfarben der Anbieter sein"):
+   GitHub's white Sponsor button with the pink heart, PayPal's gold button
+   with its two-blue wordmark, Ko-fi's coral with dark text. The card
+   around them stays calm, no glow.
    No motion, no popup: the buttons are always there, nobody is asked. */
 html.ui2 .ui2-sidebar { container: ui2side / size; }
 html.ui2 .ui2-support {
@@ -562,39 +540,34 @@ html.ui2 #ui2Sidebar .ui2-donate {
 /* #ui2Support in the selector: help.css's shared rule (min-width 140px, the
    saturated brand fills of Help and info) has the same specificity otherwise
    and loads later. Names, order and what they open are the same as there and
-   in the classic rail. --dc-brand is the button's brand tone for its frame,
-   icon and words, --dc-tint the provider's own colour for its ground. */
+   in the classic rail; the colours are the donate dialog's (style.css,
+   .donate-modal-btns). */
 html.ui2 #ui2Sidebar #ui2Support .donate-btn {
-  --dc-brand: var(--u-muted);
-  --dc-tint: var(--u-muted);
   gap: 6px;
   width: 100%;
   min-width: 0;
   min-height: 36px;
   padding: 0 var(--u-space-2);
-  border: 1px solid var(--dc-brand);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--dc-tint) 28%, var(--u-sidebar));
-  color: var(--u-text);
   font-size: var(--u-fs-md);
   font-weight: var(--u-fw-semibold);
   white-space: nowrap;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: filter 0.12s ease;
 }
-html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover {
-  background: color-mix(in srgb, var(--dc-tint) 32%, var(--u-sidebar));
-}
-html.ui2 #ui2Sidebar #ui2Support .donate-gh { --dc-brand: var(--u-brand-sponsor); --dc-tint: var(--u-brand-sponsor-tint); color: var(--u-brand-sponsor); }
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal { --dc-brand: var(--u-brand-paypal-gold); --dc-tint: var(--u-brand-paypal-tint); }
-html.ui2 #ui2Sidebar #ui2Support .donate-kofi { --dc-brand: var(--u-brand-kofi); --dc-tint: var(--u-brand-kofi-tint); color: var(--u-brand-kofi); }
-html.ui2 #ui2Sidebar #ui2Support :is(.donate-gh, .donate-kofi) .donate-btn-icon { color: inherit; }
+html.ui2 #ui2Sidebar #ui2Support .donate-btn:hover { filter: brightness(0.94); }
+html.ui2 #ui2Sidebar #ui2Support .donate-gh { background: #FFFFFF; border-color: #BF3989; color: #24292F; }
+html.ui2 #ui2Sidebar #ui2Support .donate-gh .donate-btn-icon { color: #BF3989; }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal { background: #FFC439; border-color: #FFC439; }
+html.ui2 #ui2Sidebar #ui2Support .donate-kofi { background: #FF5E5B; border-color: #FF5E5B; color: #202020; }
+html.ui2 #ui2Sidebar #ui2Support .donate-kofi .donate-btn-icon { color: inherit; }
 /* The icon never shrinks into the label: in the short card's narrow buttons
    the heart used to sit over the first letter of "Sponsor". */
 html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon { flex: 0 0 auto; }
 html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon svg { width: 15px; height: 15px; }
 html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark { font-size: var(--u-fs-md-plus); }
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark .pay { color: var(--u-brand-paypal-pay); }
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark .pal { color: var(--u-brand-paypal-pal); }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark .pay { color: #003087; }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark .pal { color: #009CDE; }
 @media (prefers-reduced-motion: reduce) {
   html.ui2 #ui2Sidebar #ui2Support .donate-btn { transition: none; }
 }
@@ -1328,14 +1301,15 @@ html.ui2 .ui2-main {
 }
 html.ui2 .ui2-main:focus { outline: none; }
 /* The content column starts next to the sidebar, the same for every view,
-   and grows with the window up to 1480px: at 960px a maximised window left
-   more than a third of the screen empty beside the keys and the station
-   list. Past that a wider window leaves the room on the far side. */
+   and takes the window's whole width. Until 2026-12-20 it stopped at 1480px
+   and left an empty strip on the right of a maximised window while the tabs
+   above ran to the edge (Jens: "die Skalierung passt nicht so ganz"); before
+   that, at 960px, more than a third of the screen stayed empty. */
 html.ui2 .ui2-main-inner {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  max-width: 1480px;
+  max-width: none;
   margin-inline: 0;
   padding: var(--u-space-4) var(--u-space-5);
 }

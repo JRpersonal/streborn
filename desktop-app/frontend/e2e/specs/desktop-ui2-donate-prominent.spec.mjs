@@ -62,8 +62,10 @@ async function clipped(page) {
   }).map((el) => el.dataset.donate));
 }
 
-// contrast: the words, the PayPal wordmark and the icons of each button
-// against the button's own (tinted) ground, read back through a canvas so
+// contrast: the words, the PayPal wordmark's "Pay" and the icons of each
+// button against the button's own ground (the providers' colours since
+// 2026-12-20; "Pal" is PayPal's light blue on its gold, a logotype, which
+// WCAG 1.4.3 exempts), read back through a canvas so
 // color-mix() resolves to plain sRGB.
 async function contrast(page) {
   return page.locator('#ui2Support [data-donate]').evaluateAll((els) => {
@@ -73,7 +75,7 @@ async function contrast(page) {
     const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     return els.map((el) => {
       const bg = rgb(getComputedStyle(el).backgroundColor);
-      const parts = [...el.querySelectorAll('.donate-btn-label, .pay, .pal, .donate-btn-icon')].filter((n) => n.getClientRects().length > 0);
+      const parts = [...el.querySelectorAll('.donate-btn-label, .pay, .donate-btn-icon')].filter((n) => n.getClientRects().length > 0);
       return Math.min(...parts.map((n) => ratio(rgb(getComputedStyle(n).color), bg)));
     });
   });
@@ -90,7 +92,7 @@ async function expectReachable(page, what) {
   for (const b of await btns.all()) await expect(b, what).toBeInViewport({ ratio: 1 });
   expect(await onTop(page), what).toEqual([true, true, true]);
   expect(await clipped(page), what).toEqual([]);
-  // In their brand colours and still readable: WCAG AA on the tinted ground.
+  // In their providers' own colours and still readable: WCAG AA on each button.
   for (const r of await contrast(page)) expect(r, what).toBeGreaterThanOrEqual(4.5);
   // Still a comfortable target: at least 36px high.
   const sizes = await btns.evaluateAll((els) => els.map((el) => el.offsetHeight));

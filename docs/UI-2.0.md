@@ -66,18 +66,20 @@ releases later.
   words), outside the box that scrolls, so no window or text size moves it
   below the fold (Jens: "the donate buttons got lost again"). Its first look,
   a warm frame and glow, shone far too brightly; the same day it became calm:
-  the sidebar's own surface and a 1px hairline frame. The pills stay clearly
-  Sponsor pink, PayPal gold and blue and Ko-fi coral: tinted (28%) with the
-  provider's colour, framed in it, icon and words in theme-fitted tones of
-  it (`--u-brand-*` in `shell2.css`, at least 4.5:1 on their ground), but no
-  saturated fill and no glow. Never a banner, never a
+  the sidebar's own surface and a 1px hairline frame. Since 2026-12-20 the
+  pills wear their providers' own colours in every theme, as in the donate
+  dialog: GitHub's white Sponsor button with the pink heart, PayPal's gold
+  with its two-blue wordmark, Ko-fi's coral with dark text (the theme-fitted
+  tints of the day before read wrong). No glow. Never a banner, never a
   prompt in a success moment. One exception nobody is offered: five quick
   taps on the card's coffee cup (`src/donatecup.js`) tip it over and fold the
-  card straight into a lone small grey cup in the sidebar's own colours, and
-  one click (or Enter / Space) on that cup brings the card back (Jens,
-  2026-12-19: one fold stage only, opening again with a single click; the
-  quiet line between card and cup is gone, a card an older build folded that
-  far reads as the cup). The look is kept on that machine in the app's own
+  card straight into one small line, the cup in colour and the card's words
+  beside it in the sidebar's muted text, and one click (or Enter / Space) on
+  that line brings the card back (Jens, 2026-12-19: one fold stage only,
+  opening again with a single click; 2026-12-20: the cup alone was too
+  little and should keep its colour, and a sixth or seventh click of the
+  folding burst must not open it again, so only a click after a 1.5 s pause
+  does; a card an older build folded reads as this line). The look is kept on that machine in the app's own
   settings (`app_donatecard.go`), so updates keep it.
 - Every empty, loading, offline and error state explains what happened and
   what can be done next. Status is never shown by color alone.

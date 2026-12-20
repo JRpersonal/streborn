@@ -321,11 +321,11 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
     const btn = rule('html.ui2 #ui2Sidebar #ui2Support .donate-btn');
     expect(btn).toMatch(/border-radius: 999px/);
     expect(btn).toMatch(/border: 1px solid/);
-    expect(btn).toMatch(/color: var\(--u-text\)/);
-    // Clearly in their brand colours (Jens, 2026-12-19): a 28% tint of the
-    // provider's colour, framed in its brand tone; still no saturated fill.
-    expect(btn).toMatch(/background: color-mix\(in srgb, var\(--dc-tint\) 28%, var\(--u-sidebar\)\)/);
-    expect(btn).toMatch(/border: 1px solid var\(--dc-brand\)/);
+    // In the providers' own colours, the same in every theme (Jens,
+    // 2026-12-20): GitHub's white Sponsor button, PayPal gold, Ko-fi coral.
+    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-gh')).toMatch(/background: #FFFFFF; border-color: #BF3989; color: #24292F/);
+    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-paypal')).toMatch(/background: #FFC439/);
+    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-kofi')).toMatch(/background: #FF5E5B/);
     // No brand glow on any of the three.
     expect(css).not.toMatch(/#ui2Support[^{]*\{[^}]*box-shadow/);
     // No rule anywhere in the shell hides the card or its buttons.

@@ -184,7 +184,7 @@ html.ui2 #view-box #presets {
 }
 /* The keys take the content column's whole width, the same as the search row,
    the "Station missing?" line and the station list under them, at every
-   window size. The column itself stops at 1480px (shell2.css). Until
+   window size. The column itself fills the window (shell2.css). Until
    6 December 2026 the keys stopped at 1120px while the search row went on to
    the column's end, so in full screen the two blocks ended at different
    places with an empty strip right of the keys (Jens, 2026-12-06). */

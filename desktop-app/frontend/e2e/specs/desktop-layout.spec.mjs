@@ -356,12 +356,13 @@ test.describe('wide window, UI 2.0 preview, the Radio keys', () => {
       expect(await keyRows(page)).toEqual(rows);
       await mainFitsX(page);
       // The grid is as wide as the search row under it: both take the content
-      // column, which stops at 1480px (until 2026-12-06 the keys stopped at
-      // 1120px and the search row went on past them).
+      // column, which fills the window (until 2026-12-06 the keys stopped at
+      // 1120px and the search row went on past them; until 2026-12-20 the
+      // column stopped at 1480px and left a strip empty on the right).
       const grid = await page.locator('#view-box #presets').boundingBox();
       const bar = await page.locator('#view-box .ui2-radio-bar .search-input-row').boundingBox();
       expect(Math.abs(grid.width - bar.width), `the key grid and the search row differ: ${JSON.stringify({ grid, bar })}`).toBeLessThanOrEqual(2);
-      expect(grid.width, `the key grid passes the content column: ${JSON.stringify(grid)}`).toBeLessThanOrEqual(1433);
+      expect(grid.x + grid.width, `the key grid leaves the window's right side empty: ${JSON.stringify(grid)}`).toBeGreaterThanOrEqual(width - 60);
       // Twice (keys 7 to 12) follows the same rule.
       const twice = page.locator('#presetRowTabs [role="tab"]').nth(1);
       await expect(twice).toBeVisible();

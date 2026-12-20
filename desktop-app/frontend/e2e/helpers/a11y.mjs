@@ -29,9 +29,17 @@ function load(file) {
   try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; }
 }
 
+// LOGOTYPES are left out of every scan: a logo in its owner's colours is
+// exempt from the contrast minimum (WCAG 1.4.3, "Logotypes"), and axe cannot
+// tell a logo from text. The PayPal wordmark on the donate buttons is PayPal's
+// two-blue logo on its gold button; "Pal" is its light blue (2026-12-20, the
+// providers' own colours).
+export const LOGOTYPES = ['.donate-paypal-wordmark .pal'];
+
 export async function scan(page, key, baselineFile, { include, exclude } = {}) {
   let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
   if (include) builder = builder.include(include);
+  for (const sel of LOGOTYPES) builder = builder.exclude(sel);
   if (exclude) builder = builder.exclude(exclude);
   const results = await builder.analyze();
   const actual = {};
