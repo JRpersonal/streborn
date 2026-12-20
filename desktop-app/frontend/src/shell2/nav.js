@@ -18,6 +18,8 @@
 // Speakers > Add speaker. The entry stands for all four views of the area
 // (area: speakers/routes.js) and is marked current on each of them.
 //
+// The mobile app tab follows Speakers, hidden until the beta opens.
+//
 // Phase 5 adds Help and info after Wishes: the one place for help, wishes,
 // community, support and about (shell2/help/help.js). It is a view of the
 // preview only; the classic layout keeps its footer, its donate rail and its
@@ -33,6 +35,11 @@ export const NAV = Object.freeze({
     Object.freeze({ view: 'spotify', labelKey: 'nav.spotify' }),
     // The badge counts the speakers due an update.
     Object.freeze({ view: 'speakers', labelKey: 'ui2.nav.speakers', badgeId: 'ui2SpeakersBadge', area: SPEAKERS_AREA_VIEWS }),
+    // The ST Reborn app for iPhone and Android (mobileapp.js): a main tab,
+    // because it is the community's most wanted wish (#1123). Hidden until the
+    // website says the beta is open; mobileapp.js shows it and names it
+    // "App (Beta)" or "Get the app".
+    Object.freeze({ view: 'mobileapp', labelKey: 'mobileApp.tab', id: 'ui2NavMobileApp', hidden: true }),
   ]),
   // Small and muted at the far end of the row: Wishes and Help and info stay
   // in sight without competing with the places people listen from.

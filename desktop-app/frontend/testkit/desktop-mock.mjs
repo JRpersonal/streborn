@@ -37,7 +37,7 @@ export const MODELLED_BINDINGS = [
   'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetDonateCard', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
   'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetOSUpdateHint', 'GetPresets', 'GetQueue', 'GetWebhooks',
   'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSTROnBox', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
-  'LogClientError', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
+  'LogClientError', 'MobileBeta', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
   'RecentPlayed', 'RefreshKnownBoxes', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
@@ -224,6 +224,9 @@ export function installDesktopMock({ scenario, demo }) {
     AppInfo: () => clone(appInfo),
     AppVersion: () => appInfo.version,
     CheckAppUpdate: () => ({}), // nothing newer
+    // The mobile app beta switch (mobileapp.js): off, so the tab and its card
+    // stay hidden until a test opens the beta with a binding override.
+    MobileBeta: () => ({ state: 'off' }),
     CheckFirewall: () => ({ supported: false, checked: false, blocked: false, publicNetwork: false }),
     // No system update since a speaker last answered (osupdatehint.go).
     GetOSUpdateHint: () => ({ pending: false, platform: 'windows' }),

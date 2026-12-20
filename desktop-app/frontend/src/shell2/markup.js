@@ -34,7 +34,9 @@ function navItemHTML(item) {
   // marking (syncShellNav) and the new-feature dots (main.js renderNavDots)
   // find it from any of them.
   const views = item.area ? ` data-views="${item.area.join(' ')}"` : '';
-  return `<button type="button" class="ui2-nav-item${item.small ? ' ui2-nav-item--small' : ''}" data-view="${item.view}"${views}${item.id ? ` id="${item.id}"` : ''}>`
+  // An entry that waits for a switch (the mobile app tab) starts hidden.
+  const hidden = item.hidden ? ' hidden' : '';
+  return `<button type="button" class="ui2-nav-item${item.small ? ' ui2-nav-item--small' : ''}" data-view="${item.view}"${views}${item.id ? ` id="${item.id}"` : ''}${hidden}>`
     + `<span class="ui2-nav-text">${escapeHtml(t(item.labelKey))}</span>${badge}</button>`;
 }
 

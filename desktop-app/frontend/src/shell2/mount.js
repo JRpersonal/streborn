@@ -57,7 +57,7 @@ import { applyDonateLook } from '../donatecup.js';
 import { wireSliderWheel } from '../sliderwheel.js';
 import { updateNoticesSnoozed } from '../utils.js';
 
-const VIEW_IDS = ['view-box', 'view-library', 'view-recent', 'view-settings', 'view-setup', 'view-multiroom', 'view-spotify', 'view-wishes'];
+const VIEW_IDS = ['view-box', 'view-library', 'view-recent', 'view-settings', 'view-setup', 'view-multiroom', 'view-spotify', 'view-wishes', 'view-mobileapp'];
 
 let deps = {};
 const pops = {};
@@ -351,7 +351,8 @@ function wire(frame, skip) {
     // End to its ends. Every entry stays a Tab stop of its own.
     btn.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.altKey || e.shiftKey) return;
-      const list = navItems();
+      // A hidden entry (the mobile app tab before the beta opens) is no stop.
+      const list = navItems().filter((b) => !b.hidden);
       const rtl = getComputedStyle(btn).direction === 'rtl';
       const to = navStep(e.key, list.indexOf(btn), list.length, rtl);
       const next = to >= 0 ? list[to] : null;

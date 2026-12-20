@@ -224,6 +224,8 @@ export function LogSetupWifiStep(arg1:string,arg2:string,arg3:string,arg4:string
 
 export function LogSpotifySaveGate(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<void>;
 
+export function MobileBeta():Promise<Record<string, string>>;
+
 export function MovePreset(arg1:string,arg2:number,arg3:number,arg4:number):Promise<void>;
 
 export function NewerCopyNextToThisOne():Promise<string>;

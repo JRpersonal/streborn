@@ -61,7 +61,8 @@ test.describe('classic layout, default scenario', () => {
 
   test('every tab shows its view with content', async ({ app }) => {
     const { page } = app;
-    await expect(page.locator('.tab-btn[data-view]')).toHaveCount(TABS.length);
+    // The mobile app tab waits hidden until its beta opens (mobileapp.js).
+    await expect(page.locator('.tab-btn[data-view]:not([hidden])')).toHaveCount(TABS.length);
     for (const [view, marker] of TABS) await visit(page, view, marker);
     // Back to the first tab, so the last view gets checked once it has content.
     await visit(page, TABS[0][0], TABS[0][1]);

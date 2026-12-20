@@ -439,7 +439,7 @@ test.describe('UI 2.0 states at Extra large in 1000 x 600', () => {
       const side = document.querySelector('#ui2Sidebar');
       const scroll = document.querySelector('#ui2SpkLists .ui2-spk-scroll');
       const bottom = document.querySelector('.ui2-side-bottom');
-      const tabs = [...document.querySelectorAll('#ui2Tabs .ui2-nav-item')];
+      const tabs = [...document.querySelectorAll('#ui2Tabs .ui2-nav-item:not([hidden])')];
       return {
         sideBottom: r(side).bottom,
         scrollBottom: r(scroll).bottom,

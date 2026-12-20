@@ -105,7 +105,10 @@ test.describe('UI 2.0 shell', () => {
   test.describe('navigation', () => {
     test('1. the tab row has one entry per view, Wishes and Help and info small at the far end', async ({ app }) => {
       const { page } = app;
-      const items = page.locator('#ui2Tabs .ui2-nav-item[data-view]');
+      // The mobile app tab waits hidden until its beta opens (mobileapp.js,
+      // desktop-mobile-app.spec.mjs).
+      await expect(page.locator('#ui2NavMobileApp')).toBeHidden();
+      const items = page.locator('#ui2Tabs .ui2-nav-item[data-view]:not([hidden])');
       await expect(items).toHaveCount(NAV_VIEWS.length);
       expect(await items.evaluateAll((els) => els.map((e) => e.dataset.view))).toEqual(NAV_VIEWS);
       await expect(page.locator('#ui2NavWishes')).toHaveAttribute('data-view', 'wishes');
@@ -118,7 +121,7 @@ test.describe('UI 2.0 shell', () => {
       await expect(page.locator('#ui2Sidebar .ui2-nav-item, #ui2Main .ui2-nav-item')).toHaveCount(0);
       await expect(page.locator('#ui2Sidebar nav')).toHaveCount(0);
       // Small and muted at the far end: right of every main tab, on its line.
-      const geo = await page.locator('#ui2Tabs .ui2-nav-item').evaluateAll((els) => els.map((e) => {
+      const geo = await page.locator('#ui2Tabs .ui2-nav-item:not([hidden])').evaluateAll((els) => els.map((e) => {
         const r = e.getBoundingClientRect();
         return { view: e.dataset.view, left: r.left, right: r.right, top: r.top, size: parseFloat(getComputedStyle(e).fontSize) };
       }));
