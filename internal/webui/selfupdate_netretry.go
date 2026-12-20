@@ -79,7 +79,7 @@ func releaseHostReachable(ctx context.Context) bool {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(u.Hostname(), port))
+	conn, err := dialWithDNSFallback(ctx, "tcp", net.JoinHostPort(u.Hostname(), port), (&net.Dialer{}).DialContext, selfUpdateFallbackLookup, nil)
 	if err != nil {
 		return false
 	}

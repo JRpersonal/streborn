@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"testing"
@@ -29,6 +30,12 @@ func TestMain(m *testing.M) {
 	// host: the readiness probe answers "ready". The network wait tests set
 	// their own Server.resumeNetProbeFn.
 	defaultResumeNetProbe = func(context.Context, string) (bool, string) { return true, "" }
+	// No update test asks a public name server for a host the test machine
+	// cannot resolve (selfupdate_dnsfallback.go); the fallback tests pass
+	// their own lookup.
+	selfUpdateFallbackLookup = func(context.Context, string) ([]string, error) {
+		return nil, errors.New("no fallback lookup in tests")
+	}
 	// No test sees the test machine's own disks as a music stick: a CI runner
 	// has a /sys/block/sda. The USB music tests point these at a fake tree.
 	noSticks, err := os.MkdirTemp("", "str-nosticks-")
