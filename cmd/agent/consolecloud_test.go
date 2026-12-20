@@ -48,6 +48,7 @@ func newCloudRig(t *testing.T, speakerType string, procs []dnsmasqProc) *cloudRi
 		hasAddr:     func(string) bool { return g.addrUp },
 		tlsRec:      g.tlsRec,
 		typeRetries: []time.Duration{0},
+		markPath:    filepath.Join(filepath.Dir(path), "redirect-mark"),
 	}
 	g.c.configure(g.mgr, func(context.Context) (string, error) { return speakerType, g.typeErr }, logger)
 	return g
@@ -366,5 +367,95 @@ func TestDnsmasqFlags(t *testing.T) {
 	}
 	if !isLifestyleType("Lifestyle") || !isLifestyleType("Lifestyle 650") || isLifestyleType("SoundTouch 20") {
 		t.Fatal("isLifestyleType")
+	}
+}
+
+// The measurement round (#2091): on a Lifestyle the names stay on the plain
+// block (127.0.0.1 for the module, nothing for the console), dnsmasq gets no
+// signal, the TLS recorder still watches, and the state says so.
+func TestConsoleMeasurementRoundLeavesNamesAlone(t *testing.T) {
+	g := newCloudRig(t, "Lifestyle", []dnsmasqProc{{pid: 42, cmdline: tLifestyleDnsmasq}})
+	g.c.measure = true
+	if err := g.mgr.Apply(hosts.DefaultEntries()); err != nil {
+		t.Fatal(err)
+	}
+	g.c.linkFound(context.Background(), testLink())
+
+	text := g.hostsText(t)
+	if strings.Contains(text, "203.0.113.1") || !strings.Contains(text, "127.0.0.1\tstreaming.bose.com\n") {
+		t.Fatalf("hosts changed in the measurement round:\n%s", text)
+	}
+	if len(g.hups) != 0 {
+		t.Fatalf("SIGHUPs %v in the measurement round, want none", g.hups)
+	}
+	if !g.tlsRec.isPeer("203.0.113.2:40000") {
+		t.Fatal("TLS recorder stopped watching the console")
+	}
+	s := g.c.snapshot()
+	if s.State != consoleStateMeasuring || !strings.Contains(s.Strategy, "measurement round") {
+		t.Fatalf("snapshot: %+v", s)
+	}
+	g.c.check()
+	if len(g.hups) != 0 || strings.Contains(g.hostsText(t), "203.0.113.1") {
+		t.Fatal("the health tick pointed the names after all")
+	}
+}
+
+// A speaker whose earlier agent run (same boot) had pointed the names: the
+// first Apply of the new run takes the link lines out of the file, and the
+// state says when the running dnsmasq is the one that was told about them.
+func TestConsoleMeasurementRestoresAnEarlierRun(t *testing.T) {
+	procs := []dnsmasqProc{{pid: 42, cmdline: tLifestyleDnsmasq}}
+	old := newCloudRig(t, "Lifestyle", procs)
+	if err := old.mgr.Apply(hosts.DefaultEntries()); err != nil {
+		t.Fatal(err)
+	}
+	old.c.linkFound(context.Background(), testLink())
+	if len(old.hups) != 1 || !strings.Contains(old.hostsText(t), "203.0.113.1\tstreaming.bose.com\n") {
+		t.Fatal("the earlier run did not point the names")
+	}
+
+	for _, tc := range []struct {
+		name  string
+		procs []dnsmasqProc
+		want  string
+	}{
+		{"same dnsmasq", procs, consoleStateHeld},
+		{"dnsmasq restarted", []dnsmasqProc{{pid: 43, cmdline: tLifestyleDnsmasq}}, consoleStateMeasuring},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var hups []int
+			mgr := hosts.New(old.path, nil)
+			c := &consoleCloud{
+				state:       "not started",
+				measure:     true,
+				dnsmasq:     func() []dnsmasqProc { return tc.procs },
+				hup:         func(pid int) error { hups = append(hups, pid); return nil },
+				hasAddr:     func(string) bool { return true },
+				tlsRec:      newConsoleTLSRecorder(),
+				typeRetries: []time.Duration{0},
+				markPath:    old.c.markPath,
+			}
+			c.configure(mgr, func(context.Context) (string, error) { return "Lifestyle", nil }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+			if err := mgr.Apply(hosts.DefaultEntries()); err != nil {
+				t.Fatal(err)
+			}
+			c.linkFound(context.Background(), testLink())
+			text := old.hostsText(t)
+			if strings.Contains(text, "203.0.113.1") {
+				t.Fatalf("link lines left in the file:\n%s", text)
+			}
+			for _, n := range []string{"streaming.bose.com", "content.api.bose.io"} {
+				if !strings.Contains(text, "127.0.0.1\t"+n+"\n") {
+					t.Fatalf("%s not back on loopback:\n%s", n, text)
+				}
+			}
+			if len(hups) != 0 {
+				t.Fatalf("SIGHUPs %v, want none", hups)
+			}
+			if got := c.snapshot().State; got != tc.want {
+				t.Fatalf("state %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

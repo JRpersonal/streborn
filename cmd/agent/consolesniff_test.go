@@ -627,3 +627,94 @@ func TestRecorderKeysDestinationsByName(t *testing.T) {
 		t.Fatalf("a.example.com row: %+v", s.Dests)
 	}
 }
+
+// tlsRec builds a TCP payload that starts with a TLS record header of type
+// typ and is n bytes long.
+func tlsRec(typ byte, n int) []byte {
+	b := make([]byte, n)
+	b[0], b[1], b[2] = typ, 0x03, 0x03
+	return b
+}
+
+// The #2091 measurement round: payload bytes per destination and direction,
+// TLS application-data and alert records at a segment's start, and the
+// connections split by whether the console sent a request.
+func TestRecorderCountsPayloadAndRequests(t *testing.T) {
+	g := newRig(t)
+	g.feed(ipv4Packet(tConsole, tModule, 17, udpSeg(40000, 53, dnsQueryMsg(1, "streaming.bose.com", 1))), 0)
+	g.feed(ipv4Packet(tModule, tConsole, 17, udpSeg(53, 40000, dnsAnswerMsg(1, "streaming.bose.com", 1, 0, tCloud))), 0)
+
+	// Connection 1: handshake, a request, an answer, FIN.
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tSYN, nil)), 0)
+	g.feed(ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50000, tSYN|tACK, nil)), 0)
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tACK, tlsRec(0x16, 200))), 0)
+	g.feed(ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50000, tACK, tlsRec(0x16, 1400))), 0)
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tACK, tlsRec(0x17, 300))), 0)
+	g.feed(ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50000, tACK, tlsRec(0x17, 900))), 0)
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tACK|0x01, nil)), 0)
+
+	// Connection 2: handshake, an alert from the console, RST, no request.
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50001, 443, tSYN, nil)), 0)
+	g.feed(ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50001, tSYN|tACK, nil)), 0)
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50001, 443, tACK, tlsRec(0x16, 200))), 0)
+	g.feed(ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50001, tACK, tlsRec(0x16, 1400))), 0)
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50001, 443, tACK, tlsRec(0x15, 7))), 0)
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50001, 443, tRST, nil)), 0)
+
+	// Connection 3: still open when the diagnostic is taken.
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50002, 443, tSYN, nil)), 0)
+	// A retransmitted SYN is not a second connection.
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50002, 443, tSYN, nil)), 0)
+
+	s := g.r.snapshot(g.now)
+	if len(s.Dests) != 1 {
+		t.Fatalf("dests: %+v", s.Dests)
+	}
+	d := s.Dests[0]
+	if d.Name != "streaming.bose.com" || d.BytesOut != 200+300+200+7 || d.BytesIn != 1400+900+1400 {
+		t.Fatalf("bytes: %+v", d)
+	}
+	if d.TLSAppOut != 1 || d.TLSAppIn != 1 || d.TLSAlertOut != 1 || d.TLSAlertIn != 0 {
+		t.Fatalf("records: %+v", d)
+	}
+	if d.ConnsWithRequest != 1 || d.ConnsNoRequest != 1 || d.ConnsOpen != 1 {
+		t.Fatalf("connections: %+v", d)
+	}
+	if s.BytesFromConsole != uint64(d.BytesOut) || s.BytesToConsole != uint64(d.BytesIn) {
+		t.Fatalf("totals %d/%d, row %d/%d", s.BytesFromConsole, s.BytesToConsole, d.BytesOut, d.BytesIn)
+	}
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"bytesOut":707`, `"connsWithRequest":1`, `"connsNoRequest":1`, `"tlsAlertOut":1`, `"bytesFromConsole":707`} {
+		if !strings.Contains(string(b), want) {
+			t.Fatalf("JSON lacks %s:\n%s", want, b)
+		}
+	}
+}
+
+// A frame cut short by the read buffer still counts its full payload, from
+// the IP header's length.
+func TestRecorderCountsTruncatedFrames(t *testing.T) {
+	g := newRig(t)
+	g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(50000, 443, tSYN, nil)), 0)
+	pkt := ipv4Packet(tCloud, tConsole, 6, tcpSeg(443, 50000, tACK, tlsRec(0x17, 3000)))
+	g.feed(pkt[:2048], 0)
+	if d := g.r.snapshot(g.now).Dests[0]; d.BytesIn != 3000 || d.TLSAppIn != 1 {
+		t.Fatalf("truncated frame: %+v", d)
+	}
+}
+
+// Beyond consoleMaxConns new connections still count bytes, and are counted
+// as untracked instead of split.
+func TestRecorderBoundsConnections(t *testing.T) {
+	g := newRig(t)
+	for i := 0; i < consoleMaxConns+5; i++ {
+		g.feed(ipv4Packet(tConsole, tCloud, 6, tcpSeg(uint16(30000+i), 443, tSYN, nil)), 0)
+	}
+	s := g.r.snapshot(g.now)
+	if s.ConnsUntracked != 5 || s.Dests[0].ConnsOpen != consoleMaxConns {
+		t.Fatalf("untracked %d, open %d", s.ConnsUntracked, s.Dests[0].ConnsOpen)
+	}
+}

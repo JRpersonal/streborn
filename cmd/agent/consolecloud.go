@@ -46,6 +46,21 @@ import (
 // from the cloud now: it showed "Loading" either way. If the console link's
 // address disappears while the agent runs, the 5-minute health tick puts the
 // names back on 127.0.0.1 for the module (check).
+//
+// Measurement round (maintainer decision 2026-12-20). The v1.20.4 bundle
+// showed the console finishing the TLS handshake with STR five times and then
+// hanging up within a third of a second without sending a request: most
+// likely it refuses STR's certificate after the handshake. Before the
+// experiment ends, one release measures the other side: the redirect is OFF
+// (consoleMeasurementRound), so the console reaches the real cloud again, and
+// the console recorder counts the payload bytes and TLS records per
+// destination. A request sent to a certificate the console trusts shows up
+// there as application-data records from the console; STR's TLS listeners
+// simply see no hellos. dnsmasq is never signalled in this round: the hosts
+// block still carries the module's own 127.0.0.1 lines for the two marge
+// names, and a re-read would hand those to the console (its own loopback),
+// not the cloud's addresses. A dnsmasq this boot already pointed at STR keeps
+// that answer until the speaker restarts; the state says so.
 
 // consoleCloudSnapshot is the experiment's part of the console_tls section.
 // It names no address.
@@ -97,14 +112,35 @@ type consoleCloud struct {
 	hasAddr      func(addr string) bool
 	tlsRec       *consoleTLSRecorder
 	logger       *slog.Logger
+	// measure runs the measurement round instead of the redirect.
+	measure bool
+	// markPath is the tmpfs note of the dnsmasq processes told about the
+	// redirect (consoleRedirectMark).
+	markPath string
 	// typeRetries are the waits before each /info read; a firmware that is
 	// still starting gets a few more chances, never a loop.
 	typeRetries []time.Duration
 	now         func() time.Time
 }
 
+// consoleMeasurementRound switches the redirect off for the #2091
+// measurement round (see the header). Set it back to false to point the
+// names at STR again.
+const consoleMeasurementRound = true
+
+// consoleRedirectMark is where reloadDNS notes the dnsmasq processes it told
+// about the redirect. It lives on tmpfs, so it is gone after a restart, which
+// is also when dnsmasq forgets the redirect.
+const consoleRedirectMark = "/tmp/streborn-console-dns-redirect"
+
+// Experiment states the measurement round reports.
+const (
+	consoleStateMeasuring = "paused-for-measurement: the console's Bose names are not redirected, the console reaches the public cloud; console_traffic counts what it sends"
+	consoleStateHeld      = "paused-for-measurement, but dnsmasq still answers the console with STR's address from earlier in this boot: restart the speaker once for the measurement"
+)
+
 // consoleCloudExp is the agent's one experiment; buildMarge wires it.
-var consoleCloudExp = &consoleCloud{state: "not started"}
+var consoleCloudExp = &consoleCloud{state: "not started", measure: consoleMeasurementRound}
 
 // configure sets the dependencies the agent provides.
 func (c *consoleCloud) configure(h consoleHostsWriter, speakerTypes func(context.Context) (string, error), logger *slog.Logger) {
@@ -135,6 +171,9 @@ func (c *consoleCloud) deps() {
 	}
 	if c.now == nil {
 		c.now = time.Now
+	}
+	if c.markPath == "" {
+		c.markPath = consoleRedirectMark
 	}
 	if c.logger == nil {
 		c.logger = slog.Default()
@@ -225,7 +264,59 @@ func (c *consoleCloud) linkFound(ctx context.Context, link linkNet) {
 			keep = true
 		}
 	}
+	if c.measure {
+		c.pauseForMeasurement(link, procs)
+		return
+	}
 	c.point(link, keep)
+}
+
+// pauseForMeasurement runs the measurement round: no redirect, no SIGHUP,
+// the TLS recorder still watching (it sees no hellos while the console
+// talks to the cloud), and a state that says whether this boot's dnsmasq
+// still holds an earlier redirect.
+func (c *consoleCloud) pauseForMeasurement(link linkNet, procs []dnsmasqProc) {
+	c.mu.Lock()
+	h, logger, rec, mark := c.hosts, c.logger, c.tlsRec, c.markPath
+	c.strategy = "redirect off for one measurement round (#2091): the console talks to the Bose cloud itself"
+	c.mu.Unlock()
+
+	rec.watch(link, logger, c.now())
+	// Names set earlier in this run go back to the plain block. The lines an
+	// earlier agent run of this boot left in the file are gone with the
+	// first Apply of this run, which rewrites the whole block.
+	if err := h.ClearConsoleLink(); err != nil {
+		logger.Warn("console measurement: hosts block not restored", "err", err)
+	}
+	held := redirectHeld(mark, procs)
+	state := consoleStateMeasuring
+	if held {
+		state = consoleStateHeld
+	}
+	c.setState(state)
+	logger.Info("console measurement round: the console's Bose names are not redirected",
+		"iface", link.name, "dnsmasqHoldsRedirect", held)
+}
+
+// redirectHeld reports whether a dnsmasq that runs now is one reloadDNS told
+// about the redirect earlier in this boot.
+func redirectHeld(mark string, procs []dnsmasqProc) bool {
+	b, err := os.ReadFile(mark)
+	if err != nil {
+		return false
+	}
+	told := map[int]bool{}
+	for _, f := range strings.Fields(string(b)) {
+		if pid, err := strconv.Atoi(f); err == nil {
+			told[pid] = true
+		}
+	}
+	for _, p := range procs {
+		if told[p.pid] {
+			return true
+		}
+	}
+	return false
 }
 
 // point writes the console names at the link address.
@@ -288,6 +379,7 @@ func (c *consoleCloud) reloadDNS() {
 	}
 	sent, failed := 0, 0
 	var lastErr error
+	var told []string
 	for _, p := range targets {
 		if err := c.hup(p.pid); err != nil {
 			failed++
@@ -295,6 +387,13 @@ func (c *consoleCloud) reloadDNS() {
 			continue
 		}
 		sent++
+		told = append(told, strconv.Itoa(p.pid))
+	}
+	if len(told) > 0 {
+		c.mu.Lock()
+		mark := c.markPath
+		c.mu.Unlock()
+		_ = os.WriteFile(mark, []byte(strings.Join(told, "\n")+"\n"), 0o644)
 	}
 	result := "SIGHUP sent to " + strconv.Itoa(sent) + " dnsmasq process(es)"
 	switch {

@@ -989,6 +989,22 @@ means the console took the certificate and then asked nothing; a lifetime of
 about 10 s there is STR's `ReadHeaderTimeout` ending a connection the console
 held open.
 
+The v1.20.4 bundle answered it the other way: five completed handshakes, each
+closed within a third of a second with no request, which fits a console that
+checks the certificate after the handshake and refuses it. One measurement
+round follows (`consoleMeasurementRound` in `consolecloud.go`): the redirect
+is off, so the console reaches the real cloud again, and the console recorder
+(`internal_link.console_traffic`) counts per destination the payload bytes
+each way (`bytesOut`, `bytesIn`), segments that begin with a TLS
+application-data or alert record (`tlsAppOut`/`tlsAppIn`,
+`tlsAlertOut`/`tlsAlertIn`) and the TCP connections that carried a request
+from the console or ended without one (`connsWithRequest`,
+`connsNoRequest`). The experiment's state reads `paused-for-measurement`.
+dnsmasq is not signalled in that round: a re-read would hand the console the
+module's `127.0.0.1` lines for the marge names. A dnsmasq that an earlier
+agent run of the same boot pointed at STR keeps that answer until the
+speaker restarts, and the state says so.
+
 The firmware's Alexa client (`/opt/Bose/IoT`) is redirected to loopback:
 `voice.api.bose.io` (Bose's gateway still answers its registration with a
 404) and the AWS IoT broker it connects to about once a minute when it holds

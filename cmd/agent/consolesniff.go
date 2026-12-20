@@ -115,12 +115,69 @@ type consoleDestRow struct {
 	FirstSeen   time.Time `json:"firstSeen"`
 	LastSeen    time.Time `json:"lastSeen"`
 
+	// BytesOut and BytesIn are the payload bytes (TCP or UDP, headers not
+	// counted) the console sent to this destination and got back from it
+	// (#2091 measurement round): whether the console sends a request at all,
+	// and how much comes back.
+	BytesOut uint64 `json:"bytesOut"`
+	BytesIn  uint64 `json:"bytesIn"`
+	// TLSAppOut and TLSAppIn count TCP segments that begin with a TLS
+	// application-data record (0x17 0x03): after the handshake that is the
+	// HTTP request and its answer. The console offers TLS 1.2 only, where
+	// the handshake itself never travels in such records. TLSAlertOut and
+	// TLSAlertIn count segments that begin with a TLS alert record (0x15
+	// 0x03), such as a refused certificate.
+	TLSAppOut   int `json:"tlsAppOut,omitempty"`
+	TLSAppIn    int `json:"tlsAppIn,omitempty"`
+	TLSAlertOut int `json:"tlsAlertOut,omitempty"`
+	TLSAlertIn  int `json:"tlsAlertIn,omitempty"`
+	// ConnsWithRequest and ConnsNoRequest split the TCP connections seen
+	// from their SYN to their FIN or RST: the first carried at least one
+	// application-data record from the console, the second ended without
+	// one. ConnsOpen are the ones still running when the diagnostic was
+	// taken.
+	ConnsWithRequest int `json:"connsWithRequest,omitempty"`
+	ConnsNoRequest   int `json:"connsNoRequest,omitempty"`
+	ConnsOpen        int `json:"connsOpen,omitempty"`
+
 	seq          int
 	pending      bool
 	pendingSince time.Time
 	logged       string
 	broadcast    bool
 	ip           [4]byte
+}
+
+// consoleConnKey names one TCP connection of the console by the console's own
+// port and the remote end.
+type consoleConnKey struct {
+	cport uint16
+	ip    [4]byte
+	port  uint16
+}
+
+// consoleConn is one TCP connection followed from its SYN.
+type consoleConn struct {
+	row     *consoleDestRow
+	request bool
+}
+
+// consoleMaxConns bounds the connections followed at once. Beyond it new
+// connections still count bytes on their row, but are not split into
+// connsWithRequest and connsNoRequest.
+const consoleMaxConns = 256
+
+// tlsRecordStart reports which TLS record type a segment's payload begins
+// with: 0x17 application data, 0x15 alert, 0 for anything else.
+func tlsRecordStart(p []byte) byte {
+	if len(p) < 5 || p[1] != 0x03 {
+		return 0
+	}
+	switch p[0] {
+	case 0x17, 0x15:
+		return p[0]
+	}
+	return 0
 }
 
 // consoleTrafficSnapshot is the console_traffic part of internal_link.
@@ -133,11 +190,16 @@ type consoleTrafficSnapshot struct {
 	Packets    uint64     `json:"packets"`
 	// PacketsIn and PacketsOut split Packets by direction (received from the
 	// console, sent towards it); they compare to the link's rx and tx counts.
-	PacketsIn  uint64           `json:"packetsIn"`
-	PacketsOut uint64           `json:"packetsOut"`
-	Dropped    uint64           `json:"droppedFull,omitempty"`
-	Names      []consoleNameRow `json:"names"`
-	Dests      []consoleDestRow `json:"destinations"`
+	PacketsIn  uint64 `json:"packetsIn"`
+	PacketsOut uint64 `json:"packetsOut"`
+	// BytesFromConsole and BytesToConsole are the TCP and UDP payload bytes
+	// of the console's conversations, all destinations together.
+	BytesFromConsole uint64           `json:"bytesFromConsole"`
+	BytesToConsole   uint64           `json:"bytesToConsole"`
+	ConnsUntracked   uint64           `json:"connsUntracked,omitempty"`
+	Dropped          uint64           `json:"droppedFull,omitempty"`
+	Names            []consoleNameRow `json:"names"`
+	Dests            []consoleDestRow `json:"destinations"`
 }
 
 type consoleDestKey struct {
@@ -169,7 +231,11 @@ type consoleRecorder struct {
 	packets    uint64
 	packetsIn  uint64
 	packetsOut uint64
+	bytesFrom  uint64
+	bytesTo    uint64
 	dropped    uint64
+	conns      map[consoleConnKey]*consoleConn
+	connsLost  uint64
 	seq        int
 	names      map[string]*consoleNameRow
 	dests      map[consoleDestKey]*consoleDestRow
@@ -198,6 +264,7 @@ func newConsoleRecorder() *consoleRecorder {
 		dests:     map[consoleDestKey]*consoleDestRow{},
 		ipNames:   map[[4]byte]string{},
 		destAlias: map[consoleDestKey]*consoleDestRow{},
+		conns:     map[consoleConnKey]*consoleConn{},
 		tokens:    consoleLogBurst,
 	}
 }
@@ -333,6 +400,9 @@ func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
 	}
 	src := binary.BigEndian.Uint32(pkt[12:16])
 	dst := binary.BigEndian.Uint32(pkt[16:20])
+	// The L4 length comes from the IP header, so a frame cut short by the
+	// read buffer still counts its full payload.
+	l4len := int(binary.BigEndian.Uint16(pkt[2:4])) - ihl
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -375,9 +445,13 @@ func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
 		case from && dport <= sport:
 			// The console starts a conversation from a port at or above
 			// the one it talks to; the reverse is a reply to the module.
-			r.attempt(consoleDestKey{proto: 17, ip: dstIP, port: dport}, dst == r.bc || dstIP[0] >= 224, now)
+			k := consoleDestKey{proto: 17, ip: dstIP, port: dport}
+			r.attempt(k, dst == r.bc || dstIP[0] >= 224, now)
+			r.countBytes(r.rowFor(k), true, l4len-8)
 		case to:
-			r.reply(consoleDestKey{proto: 17, ip: srcIP, port: sport}, "reply", now)
+			k := consoleDestKey{proto: 17, ip: srcIP, port: sport}
+			r.reply(k, "reply", now)
+			r.countBytes(r.rowFor(k), false, l4len-8)
 		}
 	case 6:
 		if len(l4) < 20 {
@@ -392,9 +466,14 @@ func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
 		if off >= 20 && off <= len(l4) {
 			payload = l4[off:]
 		}
+		plen := l4len - off
 		if from {
 			if flags&syn != 0 && flags&ack == 0 {
 				r.attempt(consoleDestKey{proto: 6, ip: dstIP, port: dport}, false, now)
+				r.connOpen(consoleConnKey{cport: sport, ip: dstIP, port: dport}, consoleDestKey{proto: 6, ip: dstIP, port: dport})
+			}
+			if dport != 53 {
+				r.tcpData(consoleConnKey{cport: sport, ip: dstIP, port: dport}, consoleDestKey{proto: 6, ip: dstIP, port: dport}, true, flags, payload, plen)
 			}
 			if dport == 53 {
 				if m, ok := parseDNSTCP(payload); ok && !m.response {
@@ -408,6 +487,9 @@ func (r *consoleRecorder) observe(pkt []byte, dir linkDir, now time.Time) {
 			r.reply(consoleDestKey{proto: 6, ip: srcIP, port: sport}, "syn-ack", now)
 		case flags&rst != 0:
 			r.reply(consoleDestKey{proto: 6, ip: srcIP, port: sport}, "rst", now)
+		}
+		if sport != 53 {
+			r.tcpData(consoleConnKey{cport: dport, ip: srcIP, port: sport}, consoleDestKey{proto: 6, ip: srcIP, port: sport}, false, flags, payload, plen)
 		}
 		if sport == 53 {
 			if m, ok := parseDNSTCP(payload); ok && m.response {
@@ -618,6 +700,96 @@ func (r *consoleRecorder) reply(k consoleDestKey, outcome string, now time.Time)
 	r.logDest(row, now)
 }
 
+// rowFor finds the destination row a packet belongs to, by the address it
+// went to or came from.
+func (r *consoleRecorder) rowFor(k consoleDestKey) *consoleDestRow {
+	if row := r.destAlias[k]; row != nil {
+		return row
+	}
+	return r.dests[r.destKey(k)]
+}
+
+// countBytes adds payload bytes to a row and the totals. out is the console
+// sending.
+func (r *consoleRecorder) countBytes(row *consoleDestRow, out bool, n int) {
+	if n <= 0 {
+		return
+	}
+	if out {
+		r.bytesFrom += uint64(n)
+	} else {
+		r.bytesTo += uint64(n)
+	}
+	if row == nil {
+		return
+	}
+	if out {
+		row.BytesOut += uint64(n)
+	} else {
+		row.BytesIn += uint64(n)
+	}
+}
+
+// connOpen starts following a TCP connection at the console's SYN.
+func (r *consoleRecorder) connOpen(ck consoleConnKey, dk consoleDestKey) {
+	if _, ok := r.conns[ck]; ok {
+		return // a retransmitted SYN
+	}
+	if len(r.conns) >= consoleMaxConns {
+		r.connsLost++
+		return
+	}
+	row := r.rowFor(dk)
+	if row == nil {
+		return
+	}
+	row.ConnsOpen++
+	r.conns[ck] = &consoleConn{row: row}
+}
+
+// tcpData counts one TCP segment of a console conversation: its payload, a
+// TLS application-data or alert record at its start, and the end of the
+// connection on FIN or RST. out is the console sending.
+func (r *consoleRecorder) tcpData(ck consoleConnKey, dk consoleDestKey, out bool, flags byte, payload []byte, plen int) {
+	const fin, rst = 0x01, 0x04
+	c := r.conns[ck]
+	var row *consoleDestRow
+	if c != nil {
+		row = c.row
+	} else {
+		row = r.rowFor(dk)
+	}
+	r.countBytes(row, out, plen)
+	if row != nil && plen > 0 {
+		switch tlsRecordStart(payload) {
+		case 0x17:
+			if out {
+				row.TLSAppOut++
+				if c != nil {
+					c.request = true
+				}
+			} else {
+				row.TLSAppIn++
+			}
+		case 0x15:
+			if out {
+				row.TLSAlertOut++
+			} else {
+				row.TLSAlertIn++
+			}
+		}
+	}
+	if c != nil && flags&(fin|rst) != 0 {
+		c.row.ConnsOpen--
+		if c.request {
+			c.row.ConnsWithRequest++
+		} else {
+			c.row.ConnsNoRequest++
+		}
+		delete(r.conns, ck)
+	}
+}
+
 func (r *consoleRecorder) sweepIfDue(now time.Time) {
 	if now.Sub(r.lastSweep) < time.Second {
 		return
@@ -732,8 +904,12 @@ func (r *consoleRecorder) snapshot(now time.Time) consoleTrafficSnapshot {
 		PacketsIn:  r.packetsIn,
 		PacketsOut: r.packetsOut,
 		Dropped:    r.dropped,
-		Names:      make([]consoleNameRow, 0, len(r.names)),
-		Dests:      make([]consoleDestRow, 0, len(r.dests)),
+
+		BytesFromConsole: r.bytesFrom,
+		BytesToConsole:   r.bytesTo,
+		ConnsUntracked:   r.connsLost,
+		Names:            make([]consoleNameRow, 0, len(r.names)),
+		Dests:            make([]consoleDestRow, 0, len(r.dests)),
 	}
 	if !r.since.IsZero() {
 		t := r.since
