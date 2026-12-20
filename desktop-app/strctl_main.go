@@ -16,5 +16,8 @@ func main() {
 	net.DefaultResolver.PreferGo = true
 	agentbinLoad = agentbin.Load
 	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "mcp" {
+		os.Exit(runMCP(os.Stdin, os.Stdout, strctlRealEnv(os.Stdout, os.Stderr, verboseFlag(args))))
+	}
 	os.Exit(runStrctl(args, strctlRealEnv(os.Stdout, os.Stderr, verboseFlag(args))))
 }
