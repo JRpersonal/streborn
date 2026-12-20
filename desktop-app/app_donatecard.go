@@ -84,15 +84,21 @@ func (a *App) SetDonateCard(look string) error {
 	}
 	uiPrefsMu.Lock()
 	defer uiPrefsMu.Unlock()
+	return setUIPrefLocked(prefDonateCard, look)
+}
+
+// setUIPrefLocked stores one value in ui-prefs.json, keeping every other key.
+// The caller holds uiPrefsMu. Atomic (temp file + rename).
+func setUIPrefLocked(key string, val any) error {
 	path, err := uiPrefsPathFn()
 	if err != nil {
 		return err
 	}
 	m := readUIPrefs()
-	if m[prefDonateCard] == look {
+	if m[key] == val {
 		return nil
 	}
-	m[prefDonateCard] = look
+	m[key] = val
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import { maybeShowStableNameNotice } from './stablenamenotice.js';
 import { announceHighscores } from './arcadeshare.js';
 import { openHighscorePopup } from './arcadepopup.js';
 import { firewallBannerView, firewallUnblockToast, firewallSuspectGate } from './firewallbanner.js';
+import { OS_UPDATE_WAIT_MS, osUpdateBannerView, osUpdateShouldResolve } from './osupdatebanner.js';
 import { wingetFailureView } from './wingetupdate.js';
 import { boxCannotReachInternet } from './nointernet.js';
 import { onUpdateRunningChange } from './updaterunning.js';
@@ -83,6 +84,8 @@ import {
   GetArcade,
   CheckFirewall,
   AllowThroughFirewall,
+  GetOSUpdateHint,
+  ResolveOSUpdateHint,
 } from './api.js';
 import { windowHidden } from './statuspause.js';
 import { anyRetryPending } from './stuckbuffering.js';
@@ -1349,6 +1352,11 @@ async function renderFooter() {
   // and caches it; this reads that result (waiting for it if it is still
   // running). A no-op answer on macOS and Linux.
   setTimeout(() => { checkFirewallBanner(false); }, 3000);
+  // Whether the system was updated since a speaker last answered
+  // (osupdatebanner.js, #2671). Read at once; the banner itself waits until
+  // the start-up searches had their time.
+  loadOSUpdateHint();
+  setTimeout(renderOSUpdateBanner, OS_UPDATE_WAIT_MS + 500);
   // An install that waits for the speaker's callback and gets none (setup.js)
   // is the firewall's other footprint: look again once.
   window.addEventListener('str:firewall-suspect', () => {
@@ -1689,6 +1697,7 @@ async function discoverBoxes() {
       firewallSpeakersFound = (list || []).length > 0;
       renderFirewallBanner();
     }
+    noteOSUpdateSweep((list || []).length > 0);
     // An empty speaker list is what a firewall block looks like from in here.
     // Look at the firewall rules again, once per session, not on every sweep.
     if (!(list || []).length && firewallSuspect('empty')) checkFirewallBanner(true);
@@ -1724,6 +1733,7 @@ async function discoverBoxes() {
     if (!firewallFirstSweepDone) {
       firewallFirstSweepDone = true;
       renderFirewallBanner();
+      renderOSUpdateBanner();
     }
   }
 }
@@ -2190,6 +2200,54 @@ async function allowThroughFirewall(includePublic) {
   // With the block gone, look for the speakers straight away rather than at
   // the next minute tick.
   if (toast.ok) { try { discoverBoxes(); } catch { /* the next sweep retries */ } }
+}
+
+// "Your system was updated, and now no speaker answers" (osupdatebanner.js,
+// #2671). osUpdateHint is the backend's answer; the banner shows once the
+// start-up window has passed with no speaker found, and the hint ends for good
+// (the backend stores the new system version) when a speaker answers or the
+// user closes it.
+let osUpdateHint = null;
+let osUpdateDismissed = false;
+let osUpdateSpeakersFound = false;
+const osUpdateStartedAt = Date.now();
+
+async function loadOSUpdateHint() {
+  try {
+    osUpdateHint = await GetOSUpdateHint();
+  } catch { return; /* older build without the binding */ }
+  // A sweep may have come back before the answer did.
+  noteOSUpdateSweep(osUpdateSpeakersFound);
+}
+
+function noteOSUpdateSweep(found) {
+  osUpdateSpeakersFound = found;
+  if (osUpdateShouldResolve(osUpdateHint, found)) {
+    osUpdateHint = { ...osUpdateHint, pending: false };
+    ResolveOSUpdateHint('reached').catch(() => {});
+  }
+  renderOSUpdateBanner();
+}
+
+function renderOSUpdateBanner() {
+  const el = $('osUpdateBanner');
+  if (!el) return;
+  const v = osUpdateBannerView(osUpdateHint, t, {
+    speakersFound: osUpdateSpeakersFound,
+    firstSweepDone: firewallFirstSweepDone,
+    sinceStartMs: Date.now() - osUpdateStartedAt,
+    dismissed: osUpdateDismissed,
+  });
+  if (!v) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="app-update-text"><span class="app-update-icon" aria-hidden="true">&#9888;</span><span><b>${escapeHtml(v.title)}</b> ${escapeHtml(v.text)}</span></div>`
+    + `<div class="firewall-banner-actions"><button class="banner-close" id="osUpdateDismiss" aria-label="${escapeAttr(t('banner.dismiss'))}" title="${escapeAttr(t('osUpdate.dismissTitle'))}">&times;</button></div>`;
+  el.classList.remove('hidden');
+  const close = $('osUpdateDismiss');
+  if (close) close.onclick = () => {
+    osUpdateDismissed = true;
+    ResolveOSUpdateHint('dismissed').catch(() => {});
+    renderOSUpdateBanner();
+  };
 }
 
 setSpeakerAttentionRunner(runSpeakerAttention);

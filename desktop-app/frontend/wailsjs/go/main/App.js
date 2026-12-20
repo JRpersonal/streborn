@@ -338,6 +338,10 @@ export function GetMaxVolume(arg1, arg2) {
   return window['go']['main']['App']['GetMaxVolume'](arg1, arg2);
 }
 
+export function GetOSUpdateHint() {
+  return window['go']['main']['App']['GetOSUpdateHint']();
+}
+
 export function GetPresets(arg1, arg2) {
   return window['go']['main']['App']['GetPresets'](arg1, arg2);
 }
@@ -644,6 +648,10 @@ export function ReplayFolderCard(arg1, arg2, arg3, arg4, arg5) {
 
 export function RescuedSpeakerCount() {
   return window['go']['main']['App']['RescuedSpeakerCount']();
+}
+
+export function ResolveOSUpdateHint(arg1) {
+  return window['go']['main']['App']['ResolveOSUpdateHint'](arg1);
 }
 
 export function ResolveStationLogo(arg1, arg2, arg3, arg4) {

@@ -174,6 +174,8 @@ export function GetLogFilePath():Promise<string>;
 
 export function GetMaxVolume(arg1:string,arg2:number):Promise<Record<string, any>>;
 
+export function GetOSUpdateHint():Promise<main.OSUpdateHint>;
+
 export function GetPresets(arg1:string,arg2:number):Promise<Array<main.Preset>>;
 
 export function GetQueue(arg1:string,arg2:number):Promise<Record<string, any>>;
@@ -327,6 +329,8 @@ export function RepairSpeakerName(arg1:string,arg2:number,arg3:string):Promise<s
 export function ReplayFolderCard(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<void>;
 
 export function RescuedSpeakerCount():Promise<number>;
+
+export function ResolveOSUpdateHint(arg1:string):Promise<void>;
 
 export function ResolveStationLogo(arg1:string,arg2:string,arg3:Array<string>,arg4:boolean):Promise<string>;
 

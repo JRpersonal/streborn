@@ -35,11 +35,11 @@ export const MODELLED_BINDINGS = [
   'CopyPresetKeysAcrossBoxes', 'CopyPresetsAcrossBoxes', 'DeletePreset',
   'CurrentWiFi', 'DeezerHousehold', 'DiscoverBoxes', 'DissolvePairBeforeInstall', 'DissolveZone', 'FavoriteRemovals', 'FormZone',
   'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetDonateCard', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
-  'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetPresets', 'GetQueue', 'GetWebhooks',
+  'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetOSUpdateHint', 'GetPresets', 'GetQueue', 'GetWebhooks',
   'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSTROnBox', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
   'LogClientError', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
-  'RecentPlayed', 'RefreshKnownBoxes', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
+  'RecentPlayed', 'RefreshKnownBoxes', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
   'SetAppFlag', 'SetAppLocale', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
@@ -223,6 +223,9 @@ export function installDesktopMock({ scenario, demo }) {
     AppVersion: () => appInfo.version,
     CheckAppUpdate: () => ({}), // nothing newer
     CheckFirewall: () => ({ supported: false, checked: false, blocked: false, publicNetwork: false }),
+    // No system update since a speaker last answered (osupdatehint.go).
+    GetOSUpdateHint: () => ({ pending: false, platform: 'windows' }),
+    ResolveOSUpdateHint: () => null,
     // Offline speakers come back flagged, like the backend's roster.
     DiscoverBoxes: () => clone(boxes),
     RefreshKnownBoxes: () => clone(boxes),
