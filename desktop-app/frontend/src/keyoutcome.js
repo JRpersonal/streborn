@@ -182,7 +182,22 @@ function pruneSeen(seen) {
 // the speaker's name in the Spotify app, for the refusal's words.
 export function keyNoteText(note, t, ctx = {}) {
   if (!note || !known(note.code)) return null;
-  return { key: keyLabel(note.slot, t), text: CODES[note.code](note, t, ctx) };
+  const own = refusedKeyOwnWords(note, t, ctx.block);
+  return { key: keyLabel(note.slot, t), text: own || CODES[note.code](note, t, ctx) };
+}
+
+// refusedKeyOwnWords is what a refused press says when the key's own mark
+// tells a different story (ctx.block, spotifykeyblock.js keyBlock): a key
+// whose account's login Spotify rejected played with another account, and
+// that one was refused. The cure is signing the key's account in again,
+// exactly what the key's "Sign in again" mark says, never Spotify support
+// (#1587). A key saved without an account is saved again from the (STR)
+// entry (#2318). null when the refusal's own words stand.
+export function refusedKeyOwnWords(note, t, block) {
+  if (!note || note.code !== 'spotify-refused' || !block) return null;
+  if (block.kind === 'login') return `${t('preset.spotifyBlocked.login')} ${t('spotify.blocked.loginStep')}`;
+  if (block.kind === 'noAccount') return `${t('preset.spotifyNoAccount.why')} ${t('preset.spotifyNoAccount.step')}`;
+  return null;
 }
 
 // keyNoteForPress finds, in one /api/status body, the note that says a press

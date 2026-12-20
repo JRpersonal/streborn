@@ -359,9 +359,11 @@ button.btn:active { background:var(--press); }
    app's two colours. It adds no height
    and no button; the words are in the key's editor (the pencil), and a screen
    reader hears the word with the key's number. */
-:root { --kbred:#f87171; --kbamber:#fbbf24; }
-html.a11y-light { --kbred:#b91c1c; --kbamber:#b45309; }
-html.a11y-contrast { --kbred:#ff8a8a; --kbamber:#ffe066; }
+/* The same red and amber as the desktop app's key marks (shell2.css --u-danger
+   and --u-warn), so a mark reads the same on both (#1587). */
+:root { --kbred:#FF7A6E; --kbamber:#E8B84A; }
+html.a11y-light { --kbred:#B3261E; --kbamber:#8A5A00; }
+html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .preset .kb { display:inline-block; margin-inline-start:5px; vertical-align:-2px; line-height:0; color:var(--kbred); }
 .preset .kb[data-kind="login"], .preset .kb[data-kind="noAccount"] { color:var(--kbamber); }
 .preset .kbwhy { margin-top:8px; padding-inline-start:8px; border-inline-start:3px solid var(--kbred); font-size:12px; font-weight:400; line-height:1.4; color:var(--fg); }
@@ -3874,7 +3876,10 @@ async function askKeyBlocks(force) {
 function keyBlockMarkHTML(block) {
   if (!block) return '';
   var word = block.kind === 'login' ? T.kbSignIn : (block.kind === 'noAccount' ? T.kbNoAccount : T.kbBlocked);
-  return '<span class="kb" data-kind="' + block.kind + '" aria-hidden="true">'
+  // title: on a device that hovers, the why and the step show on the mark
+  // itself, as the desktop app's tooltip does (#1587); a tap still opens
+  // the key's editor with the same words.
+  return '<span class="kb" data-kind="' + block.kind + '" aria-hidden="true" title="' + escapeHtml(keyBlockWhy(block).join(' ')) + '">'
     + '<svg viewBox="0 0 16 16" width="12" height="12" focusable="false">'
     + '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.75"/>'
     + '<line x1="3.6" y1="12.4" x2="12.4" y2="3.6" stroke="currentColor" stroke-width="1.75"/></svg></span>'
@@ -5411,8 +5416,12 @@ function keyNoteWords(n) {
     // speaker's entry by name (#2464). A key saved without an account is
     // silent because of the account logged in now: its cure is saving it
     // again from the (STR) entry, never Spotify support (#2318).
+    // A key whose own account's login Spotify rejected played with another
+    // account, and that one was refused: its cure is the tap its "Sign in
+    // again" mark names, as in the desktop app (#1587), never support.
     case 'spotify-refused':
       if (keyNoteNoAccount(n)) return T.kbNoAccountWhy + ' ' + T.kbNoAccountStep;
+      if (keyNoteLoginGone(n)) return T.kbLogin + ' ' + T.kbLoginStep;
       return spRefusedLead({ name: '', free: false });
   }
   return '';
@@ -5420,15 +5429,23 @@ function keyNoteWords(n) {
 // keyNoteNoAccount: the note's key is a Spotify key saved without an account,
 // marked "No account" on the keys (spKeyBlock).
 function keyNoteNoAccount(n) {
+  return keyNoteBlockKind(n) === 'noAccount';
+}
+// keyNoteLoginGone: the note's key is marked "Sign in again" (spKeyBlock):
+// Spotify rejected the login of the key's own account.
+function keyNoteLoginGone(n) {
+  return keyNoteBlockKind(n) === 'login';
+}
+function keyNoteBlockKind(n) {
   var p = (lastPresetList || []).find(function (x) { return x && x.slot === n.slot; });
   var b = p ? spKeyBlock(p, spBlockInfo) : null;
-  return !!b && b.kind === 'noAccount';
+  return b ? b.kind : '';
 }
 // keyNoteSupport: the note asks people to write to Spotify support, with the
 // two buttons. Spotify's refusal of an account that is not a free one, as the
 // refusal notice does it (spSupportFor); never for a key without an account.
 function keyNoteSupport(n) {
-  if (n.code !== 'spotify-refused' || keyNoteNoAccount(n)) return false;
+  if (n.code !== 'spotify-refused' || keyNoteNoAccount(n) || keyNoteLoginGone(n)) return false;
   return !(spRefusal && spRefusal.free);
 }
 function keyNoteLabel(slot) {
