@@ -233,6 +233,25 @@ func (s *foreignPresetStore) MargePresets(taken map[int]bool) []marge.Preset {
 	return out
 }
 
+// foreignHeldSlotsFn reports the keys whose speaker-owned preset STR
+// preserves, for the reconcile's placeholder decision. The agent binds it to
+// its store at start; nil-safe default for tests and early passes.
+var foreignHeldSlotsFn = func() map[int]bool { return nil }
+
+// HeldSlots is the set of keys this store preserves.
+func (s *foreignPresetStore) HeldSlots() map[int]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.entries) == 0 {
+		return nil
+	}
+	out := make(map[int]bool, len(s.entries))
+	for slot := range s.entries {
+		out[slot] = true
+	}
+	return out
+}
+
 // DebugState is the /api/debug/state section: which box-owned slots STR is
 // currently preserving, so a bundle answers "did STR know about the Deezer
 // preset when the box dropped it" without SSH.

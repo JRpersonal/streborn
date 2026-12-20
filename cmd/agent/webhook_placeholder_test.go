@@ -170,7 +170,7 @@ func TestPlaceholderWrites(t *testing.T) {
 		3: "https://api.deezer.com/user/me/flow",
 		4: ownNativeEntry(4, "Old station").Location,
 	}
-	got := placeholderWrites(keys, boxLocs, false)
+	got := placeholderWrites(keys, boxLocs, false, nil)
 	want := []boxcli.PresetSpec{
 		{Slot: 1, Name: row2PlaceholderName, StreamURL: boxurl.StreamSlot(1)},
 		{Slot: 4, Name: webhookPlaceholderName, StreamURL: boxurl.StreamSlot(4)},
@@ -183,13 +183,39 @@ func TestPlaceholderWrites(t *testing.T) {
 			t.Fatalf("slot %d: a placeholder must never be written natively, the box would play it by itself", w.Slot)
 		}
 	}
-	forced := placeholderWrites(keys, boxLocs, true)
+	forced := placeholderWrites(keys, boxLocs, true, nil)
 	slots := []int{}
 	for _, w := range forced {
 		slots = append(slots, w.Slot)
 	}
 	if !reflect.DeepEqual(slots, []int{1, 2, 4}) {
 		t.Fatalf("forced pass writes slots %v, want [1 2 4] (never the foreign key 3)", slots)
+	}
+}
+
+// A key whose speaker-owned preset STR preserves gets no placeholder, also
+// while the speaker's list reads empty right after STR re-asserted its
+// account: the speaker takes the preset back from the account answer a moment
+// later, and a placeholder written into that gap replaced it for good (field
+// test of #2662, 2026-12-20). A key STR's own placeholder already sits on is
+// handled as before.
+func TestPlaceholderWritesLeaveAPreservedKeyAlone(t *testing.T) {
+	keys := []keyPlaceholder{{slot: 1}, {slot: 5}, {slot: 6}}
+	held := map[int]bool{5: true, 6: true}
+	boxLocs := map[int]string{6: "http://127.0.0.1:8888/stream/6"}
+	for _, force := range []bool{false, true} {
+		got := placeholderWrites(keys, boxLocs, force, held)
+		slots := []int{}
+		for _, w := range got {
+			slots = append(slots, w.Slot)
+		}
+		want := []int{1}
+		if force {
+			want = []int{1, 6}
+		}
+		if !reflect.DeepEqual(slots, want) {
+			t.Fatalf("force=%v: writes slots %v, want %v (never the preserved key 5 the speaker lists empty)", force, slots, want)
+		}
 	}
 }
 
