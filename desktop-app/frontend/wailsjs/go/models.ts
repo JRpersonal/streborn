@@ -1015,6 +1015,24 @@ export namespace main {
 	        this.bytes = source["bytes"];
 	    }
 	}
+	export class OSUpdateHint {
+	    pending: boolean;
+	    platform: string;
+	    previous?: string;
+	    current?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OSUpdateHint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pending = source["pending"];
+	        this.platform = source["platform"];
+	        this.previous = source["previous"];
+	        this.current = source["current"];
+	    }
+	}
 	export class PairMember {
 	    deviceID: string;
 	    role: string;

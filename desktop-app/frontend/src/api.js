@@ -319,6 +319,17 @@ export function CheckFirewall(force) {
   return callOptionalBinding('CheckFirewall', [!!force]);
 }
 
+// GetOSUpdateHint says whether the system was updated since the app last
+// reached a speaker; ResolveOSUpdateHint ends that hint once a speaker answers
+// or the user closes the banner (osupdatehint.go, #2671). Optional bindings,
+// per the note above.
+export function GetOSUpdateHint() {
+  return callOptionalBinding('GetOSUpdateHint', []);
+}
+export function ResolveOSUpdateHint(reason) {
+  return callOptionalBinding('ResolveOSUpdateHint', [reason || '']);
+}
+
 // The firmware ladder (fwladder.js): the step-by-step update for very old
 // speaker firmware. Optional bindings, per the note above.
 export function GetFirmwareLadder(host) {

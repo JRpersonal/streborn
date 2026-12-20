@@ -113,6 +113,11 @@ type App struct {
 	// at start-up and again only when the UI asks for it.
 	firewall firewallState
 
+	// osHint is the "your system was updated and no speaker answers" hint
+	// (osupdatehint.go): worked out once per start, cleared once a speaker
+	// answers again.
+	osHint osUpdateHintState
+
 	// speakerCheck rate-limits CheckSpeaker (speakercheck.go): one probe set
 	// per speaker at a time, and a result reused for a few seconds so a
 	// double click does not probe the speaker twice.
@@ -287,6 +292,9 @@ func (a *App) startup(ctx context.Context) {
 	// Whether Windows Firewall blocks this app (firewall.go), once, off the
 	// startup path: it walks the whole rule list. The UI reads the cached result.
 	go a.CheckFirewall(false)
+	// Whether the system was updated since the last start (osupdatehint.go),
+	// read before the first discovery can change the known speaker list.
+	go a.GetOSUpdateHint()
 	// The salt behind every pseudonym in an exported bundle. Generated once for
 	// this installation and kept beside the app's own state, never inside a
 	// bundle: without it the DEV# and MAC# tokens were a 24-bit sweep away from
