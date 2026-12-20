@@ -236,6 +236,7 @@ func (c *Client) noteSourceTransition(ctx context.Context, prev, prevAccount, sr
 	// diagnostic bundle pins down what the box actually reports when
 	// the app cannot tell it is playing.
 	c.logger.Info("box ws: source changed", "from", prev, "to", src)
+	c.noteSourceChange(prev, src, time.Now())
 	// A power-on that arrives as the speaker's own failed resume of STR's
 	// source, with neither of the other two power-on signals (#1771,
 	// selfresumewake.go).
@@ -625,6 +626,11 @@ func (c *Client) handleUnselected(ctx context.Context, s string, data []byte) {
 	// name), NOT a content substring, so it keeps the title false-positive
 	// protection the typed parse added.
 	switch rootLocalName(s) {
+	case "SoftwareUpdateStatus":
+		// The speaker's own software update reporting its state, with a
+		// <failure> child when it failed (swupdate.go).
+		c.noteSoftwareUpdateStatus(s)
+		return
 	case "sourcesUpdated":
 		// The box announces that its registered source list changed.
 		// Typed rather than left to fall through as an unrecognized
