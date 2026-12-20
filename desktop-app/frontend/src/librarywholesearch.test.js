@@ -1,8 +1,9 @@
 // #1325: the Library searches the whole music library of every media server
-// the app knows, narrowed to All, Album, Artist or Track, and it does so the
-// way the phone page's Find tab does: the same four categories in the same
-// order, the same row (title, then artist · album · server) and the same three
-// notes (a server that did not answer, a partial list, nothing found).
+// the app knows, narrowed to All, Album, Artist or Track. The phone page's
+// Find tab dropped its album, artist and track choices (#2632) and always
+// searches all three; the row (title, then artist · album · server) and the
+// three notes (a server that did not answer, a partial list, nothing found)
+// stay the same on both.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -19,11 +20,11 @@ const note = new Function('t', `${srcOf('libraryWholeSearchNote')}\nreturn libra
   (k, v) => (v ? `${k}:${v.name}` : k));
 
 describe('the whole-library search', () => {
-  it('offers the phone page categories, in the phone page order', () => {
+  it('offers All, Album, Artist and Track on the desktop; the phone searches all of it (#2632)', () => {
     const desktop = [...src.matchAll(/\['(any|album|artist|title)', 'library\.field/g)].map((m) => m[1]);
     const onPhone = [...phone.matchAll(/<option value="(any|album|artist|title)">/g)].map((m) => m[1]);
     expect(desktop).toEqual(['any', 'album', 'artist', 'title']);
-    expect(onPhone).toEqual(desktop);
+    expect(onPhone).toEqual(['any']);
   });
 
   it('names the server on every row, after the artist and the album', () => {
