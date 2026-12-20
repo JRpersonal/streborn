@@ -350,6 +350,7 @@
   "speaker.addByIp": "Pievienot pēc IP",
   "speaker.manualIpSearching": "Savienojas ar {{ip}}...",
   "speaker.manualIpNotFound": "Neviens skaļrunis neatbildēja uz {{ip}}. Pārbaudiet adresi un vai dators un skaļrunis ir vienā tīklā.",
+  "speaker.manualIpMacPermission": "Neviens skaļrunis neatbildēja uz {{ip}}. Mac datorā parasti vainīga lokālā tīkla atļauja. Atveriet Sistēmas iestatījumi > Privātums un drošība > Lokālais tīkls un ieslēdziet ST Reborn, vai izslēdziet un atkal ieslēdziet, ja tas jau ir ieslēgts. Pēc tam aizveriet ST Reborn un atveriet to no jauna. Pārbaudiet arī, vai skaļrunis ir ieslēgts.",
   "speaker.removeFromList": "Noņemt no saraksta",
   "speaker.removeFromListLabel": "Noņemt {{name}} no saraksta",
   "speaker.removeConfirmBody": "<b>{{name}}</b> neatbild adresē {{host}}. Noņemšana izdzēš tikai šo ierakstu no saraksta šajā lietotnē; pašā skaļrunī nekas nemainās. Ja skaļrunis tiks atrasts atkal, tas parādīsies pats.",

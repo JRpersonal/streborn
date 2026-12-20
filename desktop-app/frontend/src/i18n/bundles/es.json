@@ -350,6 +350,7 @@
   "speaker.addByIp": "Añadir por IP",
   "speaker.manualIpSearching": "Conectando con {{ip}}...",
   "speaker.manualIpNotFound": "Ningún altavoz respondió en {{ip}}. Comprueba la dirección y que la computadora y el altavoz estén en la misma red.",
+  "speaker.manualIpMacPermission": "Ningún altavoz respondió en {{ip}}. En un Mac suele ser el permiso de Red local. Abre Ajustes del Sistema > Privacidad y seguridad > Red local y activa ST Reborn, o desactívalo y vuelve a activarlo si ya está activado. Luego cierra ST Reborn y ábrelo de nuevo. Comprueba también que el altavoz esté encendido.",
   "speaker.removeFromList": "Quitar de la lista",
   "speaker.removeFromListLabel": "Quitar {{name}} de la lista",
   "speaker.removeConfirmBody": "<b>{{name}}</b> no responde en {{host}}. Al quitarlo solo desaparece esta entrada de la lista de esta app; en el altavoz no cambia nada. Si el altavoz se vuelve a encontrar, aparece de nuevo por sí solo.",

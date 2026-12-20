@@ -350,6 +350,7 @@
   "speaker.addByIp": "Ajouter par IP",
   "speaker.manualIpSearching": "Connexion à {{ip}}...",
   "speaker.manualIpNotFound": "Aucune enceinte n'a répondu à {{ip}}. Vérifiez l'adresse et que le PC et l'enceinte sont sur le même réseau.",
+  "speaker.manualIpMacPermission": "Aucune enceinte n'a répondu à {{ip}}. Sur un Mac, c'est généralement l'autorisation Réseau local. Ouvrez Réglages Système > Confidentialité et sécurité > Réseau local et activez ST Reborn, ou désactivez-le puis réactivez-le s'il est déjà activé. Quittez ensuite ST Reborn et rouvrez-le. Vérifiez aussi que l'enceinte est allumée.",
   "speaker.removeFromList": "Retirer de la liste",
   "speaker.removeFromListLabel": "Retirer {{name}} de la liste",
   "speaker.removeConfirmBody": "<b>{{name}}</b> ne répond pas à l'adresse {{host}}. La retirer enlève seulement cette entrée de la liste de cette application ; rien ne change sur l'enceinte. Si l'enceinte est retrouvée, elle réapparaît d'elle-même.",

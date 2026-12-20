@@ -376,6 +376,7 @@
   "speaker.addByIp": "Legg til via IP",
   "speaker.manualIpSearching": "Kobler til {{ip}}...",
   "speaker.manualIpNotFound": "Ingen høyttaler svarte på {{ip}}. Sjekk adressen, og at PC-en og høyttaleren er i samme nettverk.",
+  "speaker.manualIpMacPermission": "Ingen høyttaler svarte på {{ip}}. På en Mac skyldes det som regel tillatelsen for lokalt nettverk. Åpne Systeminnstillinger > Personvern og sikkerhet > Lokalt nettverk og slå på ST Reborn, eller av og på igjen hvis den allerede er på. Avslutt deretter ST Reborn og åpne den igjen. Sjekk også at høyttaleren er slått på.",
   "speaker.removeFromList": "Fjern fra listen",
   "speaker.removeFromListLabel": "Fjern {{name}} fra listen",
   "speaker.removeConfirmBody": "<b>{{name}}</b> svarer ikke på {{host}}. Å fjerne den tar bare denne oppføringen bort fra listen i denne appen; ingenting endres på høyttaleren. Hvis høyttaleren blir funnet igjen, kommer den tilbake av seg selv.",

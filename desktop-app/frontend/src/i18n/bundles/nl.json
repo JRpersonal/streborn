@@ -350,6 +350,7 @@
   "speaker.addByIp": "Toevoegen via IP",
   "speaker.manualIpSearching": "Verbinden met {{ip}}...",
   "speaker.manualIpNotFound": "Geen speaker bereikbaar op {{ip}}. Controleer het adres en of pc en speaker in hetzelfde netwerk zitten.",
+  "speaker.manualIpMacPermission": "Geen speaker bereikbaar op {{ip}}. Op een Mac is dat meestal de toestemming voor het lokale netwerk. Open Systeeminstellingen > Privacy en beveiliging > Lokaal netwerk en zet ST Reborn aan, of uit en weer aan als het al aan staat. Sluit ST Reborn daarna af en open het opnieuw. Controleer ook of de speaker aan staat.",
   "speaker.removeFromList": "Uit de lijst verwijderen",
   "speaker.removeFromListLabel": "{{name}} uit de lijst verwijderen",
   "speaker.removeConfirmBody": "<b>{{name}}</b> antwoordt niet op {{host}}. Verwijderen haalt alleen deze vermelding uit de lijst in deze app; aan de speaker zelf verandert niets. Wordt de speaker weer gevonden, dan verschijnt hij vanzelf opnieuw.",

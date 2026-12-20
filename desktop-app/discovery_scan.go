@@ -398,7 +398,7 @@ func (a *App) enrichSeenBoxes(ctx context.Context, seen map[string]BoxInfo) {
 // the box is cached like a discovered one, so it shows in the list and the
 // periodic RefreshKnownBoxes keeps it live.
 func (a *App) AddBoxByIP(host string) (BoxInfo, error) {
-	host = strings.TrimSpace(host)
+	host = manualAddHost(host)
 	if host == "" {
 		return BoxInfo{}, fmt.Errorf("enter the speaker's IP address")
 	}
@@ -433,6 +433,13 @@ func (a *App) AddBoxByIP(host string) (BoxInfo, error) {
 		// privacy denial, a routing failure, a timeout and a non-SoundTouch
 		// responder were indistinguishable in a diagnostic bundle (#420).
 		a.logger.Warn("AddBoxByIP: nothing answered", "host", host, "stockProbeErr", stock.err)
+		// When this PC itself is the likely cause (a Mac without the Local
+		// Network permission, a VPN holding the route), say that instead of
+		// sending the owner back to an address that was right (#2671).
+		if adv := a.manualAddHint(host, stock.err); adv != "" {
+			a.logger.Info("AddBoxByIP: PC-side cause found", "host", host)
+			return BoxInfo{}, fmt.Errorf("no SoundTouch answered at %s.\n\n%s", host, adv)
+		}
 		return BoxInfo{}, fmt.Errorf("no SoundTouch answered at %s. Check the address, and that this PC and the speaker are on the same network", host)
 	}
 	if box.Host == "" {

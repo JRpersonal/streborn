@@ -376,6 +376,7 @@
   "speaker.addByIp": "Lisää IP-osoitteella",
   "speaker.manualIpSearching": "Yhdistetään osoitteeseen {{ip}}...",
   "speaker.manualIpNotFound": "Mikään kaiutin ei vastannut osoitteessa {{ip}}. Tarkista osoite ja että tietokone ja kaiutin ovat samassa verkossa.",
+  "speaker.manualIpMacPermission": "Mikään kaiutin ei vastannut osoitteessa {{ip}}. Macissa syy on yleensä paikallisverkon käyttöoikeus. Avaa Järjestelmäasetukset > Tietosuoja ja turvallisuus > Paikallisverkko ja laita ST Reborn päälle, tai pois ja uudelleen päälle, jos se on jo päällä. Sulje sitten ST Reborn ja avaa se uudelleen. Tarkista myös, että kaiutin on päällä.",
   "speaker.removeFromList": "Poista luettelosta",
   "speaker.removeFromListLabel": "Poista {{name}} luettelosta",
   "speaker.removeConfirmBody": "<b>{{name}}</b> ei vastaa osoitteessa {{host}}. Poistaminen vie vain tämän rivin pois tämän sovelluksen luettelosta; kaiuttimessa ei muuteta mitään. Jos kaiutin löytyy uudelleen, se palaa itsestään.",

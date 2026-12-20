@@ -350,6 +350,7 @@
   "speaker.addByIp": "Pridėti pagal IP",
   "speaker.manualIpSearching": "Jungiamasi prie {{ip}}...",
   "speaker.manualIpNotFound": "Joks garsiakalbis neatsiliepė adresu {{ip}}. Patikrinkite adresą ir ar kompiuteris bei garsiakalbis yra tame pačiame tinkle.",
+  "speaker.manualIpMacPermission": "Joks garsiakalbis neatsiliepė adresu {{ip}}. „Mac“ kompiuteryje dažniausiai kalta vietinio tinklo prieigos teisė. Atidarykite Sistemos nustatymai > Privatumas ir sauga > Vietinis tinklas ir įjunkite ST Reborn, arba išjunkite ir vėl įjunkite, jei jau įjungta. Tada uždarykite ST Reborn ir atidarykite iš naujo. Taip pat patikrinkite, ar garsiakalbis įjungtas.",
   "speaker.removeFromList": "Pašalinti iš sąrašo",
   "speaker.removeFromListLabel": "Pašalinti {{name}} iš sąrašo",
   "speaker.removeConfirmBody": "<b>{{name}}</b> neatsiliepia adresu {{host}}. Pašalinus dingsta tik šis įrašas iš šios programos sąrašo; pačiame garsiakalbyje niekas nepasikeičia. Jei garsiakalbis vėl bus rastas, jis atsiras pats.",

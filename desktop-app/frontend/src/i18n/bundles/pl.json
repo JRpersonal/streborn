@@ -350,6 +350,7 @@
   "speaker.addByIp": "Dodaj przez IP",
   "speaker.manualIpSearching": "Łączenie z {{ip}}...",
   "speaker.manualIpNotFound": "Żaden głośnik nie odpowiedział pod {{ip}}. Sprawdź adres oraz czy komputer i głośnik są w tej samej sieci.",
+  "speaker.manualIpMacPermission": "Żaden głośnik nie odpowiedział pod {{ip}}. Na Macu zwykle chodzi o uprawnienie do sieci lokalnej. Otwórz Ustawienia systemowe > Prywatność i ochrona > Sieć lokalna i włącz ST Reborn albo wyłącz i włącz ponownie, jeśli jest już włączony. Potem zamknij ST Reborn i otwórz go ponownie. Sprawdź też, czy głośnik jest włączony.",
   "speaker.removeFromList": "Usuń z listy",
   "speaker.removeFromListLabel": "Usuń {{name}} z listy",
   "speaker.removeConfirmBody": "<b>{{name}}</b> nie odpowiada pod adresem {{host}}. Usunięcie zdejmuje tylko ten wpis z listy w tej aplikacji; w samym głośniku nic się nie zmienia. Jeśli głośnik zostanie znowu znaleziony, pojawi się sam.",

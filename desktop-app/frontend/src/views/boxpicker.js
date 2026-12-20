@@ -27,6 +27,7 @@ import { shell2Mounted, shellOfflinePick } from '../shell2/mount.js';
 import { closeKeyCopyReview } from '../shell2/keycopyreview.js';
 import { allowsInstallAgain, checkResultHTML, runSpeakerChecks } from '../speakercheck.js';
 import { canRemoveFromList, removeOutcomeText } from '../speakerremove.js';
+import { manualIpErrorKey } from '../manualipmsg.js';
 import { playingMarkSVG, speakerIconHTML } from '../speakericon.js';
 import { wifiOf, wifiSymbolHTML } from '../wifisignal.js';
 import { speakerTileState } from '../speakertile.js';
@@ -125,7 +126,7 @@ function wireManualIp(inputId, btnId) {
       ipInput.value = ''; // so the next address can be typed straight away
       await deps.discoverBoxes(); // RefreshKnownBoxes now includes the cached box
     } catch (e) {
-      showError(t('speaker.manualIpNotFound', { ip }));
+      showError(t(manualIpErrorKey(e), { ip }));
     } finally {
       addIp.disabled = false;
     }

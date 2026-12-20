@@ -376,6 +376,7 @@
   "speaker.addByIp": "Adicionar pelo IP",
   "speaker.manualIpSearching": "Conectando a {{ip}}...",
   "speaker.manualIpNotFound": "Nenhuma caixa de som respondeu em {{ip}}. Confira o endereço e se o PC e a caixa de som estão na mesma rede.",
+  "speaker.manualIpMacPermission": "Nenhuma caixa de som respondeu em {{ip}}. Em um Mac, isso costuma ser a permissão de Rede Local. Abra Ajustes do Sistema > Privacidade e Segurança > Rede Local e ative o ST Reborn, ou desative e ative de novo se já estiver ativado. Depois feche o ST Reborn e abra-o novamente. Confira também se a caixa de som está ligada.",
   "speaker.removeFromList": "Remover da lista",
   "speaker.removeFromListLabel": "Remover {{name}} da lista",
   "speaker.removeConfirmBody": "<b>{{name}}</b> não responde em {{host}}. Remover só tira esta entrada da lista neste app; nada é alterado na caixa de som. Se a caixa de som for encontrada de novo, ela volta sozinha.",

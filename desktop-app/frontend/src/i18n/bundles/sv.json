@@ -376,6 +376,7 @@
   "speaker.addByIp": "Lägg till via IP",
   "speaker.manualIpSearching": "Ansluter till {{ip}}...",
   "speaker.manualIpNotFound": "Ingen högtalare svarade på {{ip}}. Kontrollera adressen och att datorn och högtalaren är i samma nätverk.",
+  "speaker.manualIpMacPermission": "Ingen högtalare svarade på {{ip}}. På en Mac beror det oftast på behörigheten för lokalt nätverk. Öppna Systeminställningar > Integritet och säkerhet > Lokalt nätverk och slå på ST Reborn, eller av och på igen om den redan är på. Avsluta sedan ST Reborn och öppna den igen. Kontrollera också att högtalaren är påslagen.",
   "speaker.removeFromList": "Ta bort från listan",
   "speaker.removeFromListLabel": "Ta bort {{name}} från listan",
   "speaker.removeConfirmBody": "<b>{{name}}</b> svarar inte på {{host}}. Att ta bort den tar bara bort posten från listan i den här appen; inget ändras på högtalaren. Om högtalaren hittas igen kommer den tillbaka av sig själv.",
