@@ -828,9 +828,10 @@ html.ui2 header img { flex:none; }
    Google Play (Payments policy) forbid tip and donation link-outs in a store
    app. A browser, the home-screen web app and the desktop app keep it. */
 html.inapp header img, html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
-/* The mobile app beta (/api/mobile-beta, #1123): a one-time note at the top
-   and the first card under More, both hidden until the speaker says the beta
-   is open. Inside the app itself loadAppBeta never asks, so they stay hidden. */
+/* The mobile app beta (/api/mobile-beta, #1123): a one-time note above the
+   speaker list and the first card under More, both hidden until the speaker
+   says the beta is open. Inside the app itself loadAppBeta never asks, so
+   they stay hidden. */
 #appBetaNote, #appBetaCard { border-color:var(--accent); }
 #appBetaNote .ab-row { display:flex; gap:8px; align-items:flex-start; }
 #appBetaNote .ab-text { flex:1 1 auto; font-size:14px; line-height:1.4; font-weight:600; }
@@ -1017,18 +1018,20 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
      (noteAgentIdentity, #2478). In the sticky header so it stays in view. -->
 <div id="agentUpdated" role="status" hidden><button type="button" id="agentUpdatedBtn" onclick="reloadForAgentUpdate()">ST Reborn on this speaker was updated. Tap here to load the new version of this page.</button></div>
 </header>
+<!-- The mobile app beta (#1123): a one-time note on every tab, until it is
+     closed. Hidden until /api/mobile-beta says the beta is open. It sits
+     directly above the speaker list in both layouts: here, right before the
+     UI 2.0 list under the speaker card, and in the current layout above the
+     first card of every tab, which on Speakers is the speaker list. -->
+<div class="card" id="appBetaNote" role="region" hidden>
+<div class="ab-row"><span class="ab-text" id="appBetaNoteTxt"></span><button type="button" class="ab-close" id="appBetaNoteClose">&times;</button></div>
+<button type="button" class="btn" id="appBetaNoteOpen" style="width:100%;margin-top:6px"></button>
+</div>
 <!-- UI 2.0 preview: the speaker list, disclosed under the speaker card on
      every tab. mountUi2 moves #peersCard in here; empty and hidden otherwise. -->
 <div id="u2List" class="ui2-only" hidden></div>
 
 <main>
-
-<!-- The mobile app beta (#1123): a one-time note on every tab, until it is
-     closed. Hidden until /api/mobile-beta says the beta is open. -->
-<div class="card" id="appBetaNote" role="region" hidden>
-<div class="ab-row"><span class="ab-text" id="appBetaNoteTxt"></span><button type="button" class="ab-close" id="appBetaNoteClose">&times;</button></div>
-<button type="button" class="btn" id="appBetaNoteOpen" style="width:100%;margin-top:6px"></button>
-</div>
 
 <!-- ===================== PLAY ===================== -->
 <section class="panel" id="panelPlay" role="tabpanel" aria-labelledby="tabPlay">
@@ -1872,8 +1875,8 @@ var I18NU = {
   fi:{agentUpdated:"Tämän kaiuttimen ST Reborn on päivitetty. Napauta tätä, niin sivun uusi versio latautuu."},
 };
 // The mobile app beta (/api/mobile-beta, discussion #1123): a one-time note
-// at the top and the first card under More, both only once the speaker says
-// the beta is open, and never inside the app itself (html.inapp).
+// above the speaker list and the first card under More, both only once the
+// speaker says the beta is open, and never inside the app itself (html.inapp).
 var I18NM = {
   en:{abTitle:"The ST Reborn app for iPhone and Android",abIntro:"The ST Reborn app for iPhone and Android is in beta. It finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the page in your browser, but as a real app. It may still have bugs. Your feedback decides when it goes into the stores.",abStoreIntro:"The ST Reborn app for iPhone and Android is in the stores. It finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the page in your browser, but as a real app.",abNeeds:"Your speakers need STR 1.17 or newer.",abIphone:"iPhone",abIphoneSteps:"Install TestFlight, then open the link.",abIphoneBtn:"Open the TestFlight link",abAndroid:"Android",abAndroidSteps:"Join the tester group, then accept the invitation in Google Play.",abAndroidStay:"Please stay in the test for at least 14 days, Google counts only testers who do.",abGroupBtn:"1. Join the tester group",abOptInBtn:"2. Accept the invitation in Google Play",abStoreIphone:"Install it from the App Store.",abStoreAndroid:"Install it from Google Play.",abAppStoreBtn:"Open in the App Store",abPlayBtn:"Open in Google Play",abFeedback:"Tell me on GitHub what works and what does not",abNoteBeta:"The ST Reborn app for iPhone and Android is in beta, join in.",abNoteStore:"The ST Reborn app for iPhone and Android is in the stores now.",abNoteOpen:"Join the beta",abNoteOpenStore:"Get the app",abClose:"Close",abLinkSoon:"The link follows shortly."},
   de:{abTitle:"Die ST Reborn App für iPhone und Android",abIntro:"Die ST Reborn App für iPhone und Android ist in der Beta. Sie findet deine Lautsprecher von selbst und öffnet ihre Fernbedienung, mit Tasten, Gruppen und Spotify, wie die Seite in deinem Browser, nur als echte App. Sie kann noch Fehler haben. Deine Rückmeldung entscheidet, wann sie in die Stores kommt.",abStoreIntro:"Die ST Reborn App für iPhone und Android ist in den Stores. Sie findet deine Lautsprecher von selbst und öffnet ihre Fernbedienung, mit Tasten, Gruppen und Spotify, wie die Seite in deinem Browser, nur als echte App.",abNeeds:"Deine Lautsprecher brauchen STR 1.17 oder neuer.",abIphone:"iPhone",abIphoneSteps:"Installiere TestFlight und öffne dann den Link.",abIphoneBtn:"TestFlight-Link öffnen",abAndroid:"Android",abAndroidSteps:"Tritt der Testgruppe bei und nimm dann die Einladung in Google Play an.",abAndroidStay:"Bleib bitte mindestens 14 Tage im Test, Google zählt nur, wer so lange dabei bleibt.",abGroupBtn:"1. Der Testgruppe beitreten",abOptInBtn:"2. Einladung in Google Play annehmen",abStoreIphone:"Installiere sie aus dem App Store.",abStoreAndroid:"Installiere sie aus Google Play.",abAppStoreBtn:"Im App Store öffnen",abPlayBtn:"In Google Play öffnen",abFeedback:"Sag mir auf GitHub, was klappt und was nicht",abNoteBeta:"Die ST Reborn App für iPhone und Android ist in der Beta, mach mit.",abNoteStore:"Die ST Reborn App für iPhone und Android ist jetzt in den Stores.",abNoteOpen:"Bei der Beta mitmachen",abNoteOpenStore:"Hol dir die App",abClose:"Schließen",abLinkSoon:"Der Link folgt in Kürze."},

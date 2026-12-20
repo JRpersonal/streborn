@@ -1,10 +1,12 @@
-// The ST Reborn mobile app beta on the phone page (#1123): a one-time note at
-// the top and the first card under More, with only this phone's way in, both
-// hidden until the speaker says the beta is open (/api/mobile-beta).
+// The ST Reborn mobile app beta on the phone page (#1123): a one-time note
+// directly above the speaker list and the first card under More, with only
+// this phone's way in, both hidden until the speaker says the beta is open
+// (/api/mobile-beta) and never inside the app itself.
 //
 //   SHOOT_DIR=<dir> also saves pictures of the note and the card.
 
 import { test, expect } from '../fixtures.mjs';
+import { PHONE } from '../../testkit/demo-data.mjs';
 
 const BETA = {
   state: 'beta',
@@ -13,6 +15,36 @@ const BETA = {
   androidOptIn: 'https://play.google.com/apps/testing/de.streborn.app',
   feedback: 'https://github.com/JRpersonal/streborn/discussions/9999',
 };
+
+// The phone fixture boots before the test body, so the UI 2.0 preview is
+// switched on the way a phone has it: stored, then the page (re)loaded.
+async function preview(page) {
+  await page.addInitScript(() => { try { localStorage.setItem('str.ui2Preview', '1'); } catch (e) { /* none */ } });
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/(^|\s)ui2(\s|$)/);
+}
+
+// cardBelowNote names the visible card right under the note on screen, and
+// the gap between the two in pixels.
+const cardBelowNote = (page) => page.evaluate(() => {
+  const note = document.getElementById('appBetaNote').getBoundingClientRect();
+  let best = null;
+  document.querySelectorAll('.card').forEach((c) => {
+    if (c.id === 'appBetaNote') return;
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height || r.top < note.bottom - 1) return;
+    if (!best || r.top < best.top) best = { id: c.id, top: r.top };
+  });
+  return best && { id: best.id, gap: Math.round(best.top - note.bottom) };
+});
+
+async function expectNoteRightAboveList(page) {
+  await expect(page.locator('#appBetaNote')).toBeVisible();
+  await expect(page.locator('#peersCard')).toBeVisible();
+  const below = await cardBelowNote(page);
+  expect(below && below.id).toBe('peersCard');
+  expect(below.gap).toBeLessThanOrEqual(24);
+}
 
 test.describe('phone: while the beta is not open', () => {
   test('shows neither the note nor the card', async ({ phone }) => {
@@ -34,7 +66,6 @@ test.describe('phone: the beta open, on an iPhone', () => {
     await expect(note).toBeVisible();
     await expect(note).toContainText(T.note);
     await expect(page.locator('#appBetaDot')).toHaveCount(1);
-    if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/phone-mobile-app-note.png`, animations: 'disabled' });
 
     await note.getByRole('button', { name: T.open }).click();
     const card = page.locator('#appBetaCard');
@@ -46,6 +77,63 @@ test.describe('phone: the beta open, on an iPhone', () => {
 
     await page.reload();
     await expect(page.locator('#appBetaNote')).toBeHidden();
+    await expect(page.locator('#appBetaDot')).toHaveCount(0);
+  });
+
+  test('the current layout: the note sits right above the speaker list', async ({ phone }) => {
+    const { page } = phone;
+    await expect(page.locator('#appBetaNote')).toBeVisible();
+    await page.locator('#tabSpeakers').click();
+    await expect(page.locator('#panelSpeakers')).toBeVisible();
+    await expectNoteRightAboveList(page);
+  });
+
+  test('UI 2.0: the note sits right above the speaker list under the speaker card', async ({ phone }) => {
+    const { page } = phone;
+    await preview(page);
+    await expect(page.locator('#appBetaNote')).toBeVisible();
+    await page.locator('#dev').click();
+    await expect(page.locator('#u2List #peersCard')).toBeVisible();
+    await expectNoteRightAboveList(page);
+    // Closed once, it stays closed in this layout too.
+    await page.locator('#appBetaNoteClose').click();
+    await expect(page.locator('#appBetaNote')).toBeHidden();
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/(^|\s)ui2(\s|$)/);
+    await expect(page.locator('#u2List')).toBeAttached();
+    await expect(page.locator('#appBetaNote')).toBeHidden();
+  });
+
+  test('UI 2.0 picture: the note above the open speaker list', async ({ phone }) => {
+    test.skip(!process.env.SHOOT_DIR, 'pictures only');
+    const { page } = phone;
+    await preview(page);
+    await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+    await page.locator('#dev').click();
+    await expectNoteRightAboveList(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: `${process.env.SHOOT_DIR}/phone-mobile-app-note.png`, animations: 'disabled' });
+  });
+});
+
+test.describe('phone: the beta open, inside the app', () => {
+  test.use({
+    phoneOverrides: { '/api/mobile-beta': { body: BETA } },
+    userAgent: `${PHONE.USER_AGENT} STRebornApp/0.1.0`,
+  });
+
+  test('neither layout shows the note or the card', async ({ phone }) => {
+    const { page } = phone;
+    await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
+    await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+    await expect(page.locator('#appBetaNote')).toBeHidden();
+    await preview(page);
+    await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+    await page.locator('#dev').click();
+    await expect(page.locator('#u2List #peersCard')).toBeVisible();
+    await expect(page.locator('#appBetaNote')).toBeHidden();
+    await page.locator('#tabMore').click();
+    await expect(page.locator('#appBetaCard')).toBeHidden();
     await expect(page.locator('#appBetaDot')).toHaveCount(0);
   });
 });
