@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -274,6 +275,15 @@ func (s *Server) handleSpotifyCredential(w http.ResponseWriter, r *http.Request)
 		refuseLANOnly(w, r, "spotify credential is LAN only")
 		return
 	}
+	q := r.URL.Query()
+	if s.spotifyCredStore != nil && r.Method == http.MethodGet && (q.Get("accounts") == "1" || q.Get("all") == "1") {
+		s.serveSpotifyLogins(w, q.Get("all") == "1")
+		return
+	}
+	if r.Method == http.MethodPost && q.Get("store") == "1" {
+		s.storeSpotifyLogin(w, r)
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
 		if s.spotifyExportCred == nil {
@@ -326,4 +336,47 @@ func (s *Server) handleSpotifyCredential(w http.ResponseWriter, r *http.Request)
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+// serveSpotifyLogins lists every Spotify login this speaker holds (Jens,
+// 2026-12-20). ?accounts=1 names them for the app's list and never carries a
+// login; ?all=1 carries the logins too, for the copy to other speakers, under
+// the same LAN trust as the plain GET that hands the active one out. "all"
+// says the speaker can keep every login as a stored copy (POST ?store=1).
+func (s *Server) serveSpotifyLogins(w http.ResponseWriter, withData bool) {
+	logins := s.spotifyCredStore.ExportAllCreds(withData)
+	if logins == nil {
+		logins = []SpotifyAccountLogin{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"all": true, "accounts": logins})
+}
+
+// storeSpotifyLogin keeps a login copied from another speaker as a stored
+// copy, leaving the login this speaker plays with alone. An agent without the
+// store answers 501, never by switching what the speaker plays with, which is
+// what a plain POST does.
+func (s *Server) storeSpotifyLogin(w http.ResponseWriter, r *http.Request) {
+	if s.spotifyCredStore == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]any{"error": "this speaker cannot keep more than one Spotify login yet", "code": "store-unsupported"})
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256*1024))
+	if err != nil || len(data) == 0 {
+		http.Error(w, "empty or oversized credential", http.StatusBadRequest)
+		return
+	}
+	var named struct {
+		Name string `json:"name"`
+	}
+	_ = json.Unmarshal(data, &named)
+	activated, unchanged, err := s.spotifyCredStore.ImportStoredCred(r.Context(), data, named.Name)
+	if errors.Is(err, ErrSpotifyCredentialRejected) {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "Spotify already refused this login on this speaker", "code": "rejected"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "store failed", "detail": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "active": activated, "unchanged": unchanged})
 }

@@ -23,13 +23,13 @@
 
 import { $, escapeHtml, escapeAttr, friendlyErrorText, showToast, showError } from '../utils.js';
 import { t } from '../i18n/index.js';
-import { BoxAgentVersion, BrowserOpenURL, SyncSpotifyLogin, SyncSpotifyLoginFrom, SpotifyNowPlaying, SpotifyQuality, SetSpotifyQuality } from '../api.js';
+import { BoxAgentVersion, BrowserOpenURL, SyncAllSpotifyLogins, SyncSpotifyLogin, SyncSpotifyLoginFrom, SpotifyNowPlaying, SpotifyQuality, SetSpotifyQuality, isMissingBinding } from '../api.js';
 import { shell2Mounted } from '../shell2/mount.js';
 import { openSpeakers } from '../shell2/speakers/index.js';
 import { onStatesChange } from '../shell2/state.js';
 import { state } from '../state.js';
-import { accountRowsNow, keysKnownFor, refreshAccounts, renderSpotifyUi2, repaintAccounts, spotifyUi2Markup } from './spotifyui2.js';
-import { accountRow } from './spotifyui2model.js';
+import { accountRowsNow, keysKnownFor, refreshAccounts, renderSpotifyUi2, repaintAccounts, spotifyUi2Markup, syncAllMode } from './spotifyui2.js';
+import { accountRow, syncAllSummary } from './spotifyui2model.js';
 import { noteSpotifyInfo } from './music/keyblocks.js';
 import { qualityOptions, qualityStatusText, qualityUnits } from '../spotifyquality.js';
 import { pairOfBox, pairMasterBox } from '../groups.js';
@@ -126,8 +126,8 @@ ${shell2Mounted() ? '' : `            <ol class="sp-steps">
           </div>
           <div class="sp-tool">
             <h4 class="sp-card-title">${escapeHtml(t('spotify.syncTitle'))}${badge}</h4>
-            <p class="muted small">${escapeHtml(t('spotify.syncDesc'))}</p>
-            <button class="btn btn-primary" id="spotifySyncBtn">${escapeHtml(t('spotify.syncBtn'))}</button>
+            <p class="muted small">${escapeHtml(t('spotify.syncDescAll'))}</p>
+            <button class="btn btn-primary" id="spotifySyncBtn">${escapeHtml(t('spotify.syncBtnAll'))}</button>
           </div>
           <div class="sp-tool">
             <h4 class="sp-card-title">${escapeHtml(t('spotify.thumbsTitle'))}${badge}</h4>
@@ -173,6 +173,20 @@ ${shell2Mounted() ? '' : `            <ol class="sp-steps">
     const orig = sync.textContent;
     sync.textContent = t('spotify.syncRunning');
     try {
+      // Every login any speaker keeps goes to every speaker that can keep
+      // more than one; an older speaker gets one login, as before (Jens,
+      // 2026-12-20). An app without the call copies the old way.
+      let all = null;
+      try {
+        all = await SyncAllSpotifyLogins('', boxes);
+      } catch (e) {
+        if (!isMissingBinding(e)) throw e;
+      }
+      if (all) {
+        const sum = syncAllSummary(all, state.spotifyAccountNames, t);
+        (sum.tone === 'ok' ? showToast : showError)(sum.text);
+        return;
+      }
       const res = await SyncSpotifyLogin(boxes);
       const n = (res && Array.isArray(res.synced)) ? res.synced.length : 0;
       const failed = (res && res.failed) ? Object.keys(res.failed).length : 0;
@@ -394,6 +408,15 @@ async function syncUi2(btn) {
     // the speaker to copy from; without a choice the app finds one itself.
     const pick = $('sp2SyncSource');
     const from = pick && boxes.some((x) => x.host === pick.value) ? pick.value : '';
+    // Speakers that keep every login get them all; an older one gets the
+    // chosen login, as before (Jens, 2026-12-20).
+    if (syncAllMode() !== 'none') {
+      const all = await SyncAllSpotifyLogins(from, boxes);
+      const sum = syncAllSummary(all, state.spotifyAccountNames, t);
+      setSyncStatus(sum.text, sum.tone);
+      refreshAccounts();
+      return;
+    }
     const res = from ? await SyncSpotifyLoginFrom(from, boxes) : await SyncSpotifyLogin(boxes);
     const n = (res && Array.isArray(res.synced)) ? res.synced.length : 0;
     const failed = (res && res.failed) ? Object.keys(res.failed).length : 0;

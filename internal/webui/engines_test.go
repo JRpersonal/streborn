@@ -38,9 +38,13 @@ type fullSpotifyFake struct {
 	stops int
 }
 
-func (f *fullSpotifyFake) ExportCred() ([]byte, error)                     { return []byte("cred"), nil }
-func (f *fullSpotifyFake) ImportCred(context.Context, []byte) error        { return nil }
-func (f *fullSpotifyFake) ForgetLogins() (int, bool, error)                { return 0, false, nil }
+func (f *fullSpotifyFake) ExportCred() ([]byte, error)               { return []byte("cred"), nil }
+func (f *fullSpotifyFake) ImportCred(context.Context, []byte) error  { return nil }
+func (f *fullSpotifyFake) ForgetLogins() (int, bool, error)          { return 0, false, nil }
+func (f *fullSpotifyFake) ExportAllCreds(bool) []SpotifyAccountLogin { return nil }
+func (f *fullSpotifyFake) ImportStoredCred(context.Context, []byte, string) (bool, bool, error) {
+	return false, false, nil
+}
 func (f *fullSpotifyFake) ServeInfo(http.ResponseWriter, *http.Request)    {}
 func (f *fullSpotifyFake) ServeQuality(http.ResponseWriter, *http.Request) {}
 func (f *fullSpotifyFake) Reload() bool                                    { return true }
@@ -87,6 +91,7 @@ func spotifyOptionalFields(s *Server) map[string]bool {
 		"spotifyExportCred": s.spotifyExportCred != nil,
 		"spotifyImportCred": s.spotifyImportCred != nil,
 		"spotifyForget":     s.spotifyForgetLogins != nil,
+		"spotifyCredStore":  s.spotifyCredStore != nil,
 		"spotifyInfo":       s.spotifyInfo != nil,
 		"spotifyQuality":    s.spotifyQuality != nil,
 		"spotifyReload":     s.spotifyReload != nil,

@@ -551,6 +551,9 @@ type Server struct {
 	// spotifyForgetLogins removes every Spotify login from this speaker
 	// (DELETE /spotify/credential, #2533). nil until wired.
 	spotifyForgetLogins func() (accounts int, engineRestarted bool, err error)
+	// spotifyCredStore lists and stores every login a speaker holds
+	// (SpotifyCredentialStore); nil on an engine without it.
+	spotifyCredStore SpotifyCredentialStore
 	// margeGroupGet/Set/Clear bridge the marge stereo-pair record so the
 	// pairing flow can install the SAME canonical pair document on both
 	// members' marges (each box's firmware otherwise re-creates the record

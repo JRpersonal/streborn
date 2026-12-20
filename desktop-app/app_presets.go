@@ -506,7 +506,7 @@ func (a *App) CopyPresetsAcrossBoxes(srcHost string, srcPort int, dstHost string
 	// - a transfer failure must not fail the preset copy (the presets DID
 	// land; the recall error still tells the user the manual way).
 	if hasSpotifyPreset(presets) {
-		a.transferSpotifyCredential(srcHost, srcPort, dstHost, dstPort)
+		a.transferSpotifyLogins(srcHost, srcPort, dstHost, dstPort, spotifyAccountsOf(presets))
 	}
 	if len(slotErrs) > 0 {
 		return copied, fmt.Errorf("%s", strings.Join(slotErrs, "; "))
@@ -630,7 +630,8 @@ func hasSpotifyPreset(presets []Preset) bool {
 	return false
 }
 
-// transferSpotifyCredential copies the source speaker's active Spotify login
+// transferSpotifyCredential is the transfer for an older agent on either side
+// (transferSpotifyLogins is the current one): it copies the source speaker's active Spotify login
 // to the target (the agent's credential endpoints: GET exports the blob, POST
 // imports it and restarts the engine so the login is live immediately).
 // Best-effort by contract: every failure is logged and swallowed. A target

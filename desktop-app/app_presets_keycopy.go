@@ -452,8 +452,8 @@ func (a *App) CopyPresetKeysAcrossBoxes(srcHost string, srcPort int, dstHost str
 	// still lack the login (an earlier transfer failed, the speaker was set up
 	// again), and copying the key again is how a user repairs that.
 	landed := append(append([]int{}, res.Copied...), res.Same...)
-	if hasSpotifyPreset(presetsOnSlots(presets, landed)) {
-		a.transferSpotifyCredential(srcHost, srcPort, dstHost, dstPort)
+	if keys := presetsOnSlots(presets, landed); hasSpotifyPreset(keys) {
+		a.transferSpotifyLogins(srcHost, srcPort, dstHost, dstPort, spotifyAccountsOf(keys))
 	}
 	return res, nil
 }
