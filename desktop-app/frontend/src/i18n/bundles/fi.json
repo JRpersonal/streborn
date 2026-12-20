@@ -562,6 +562,8 @@
   "preset.spotifyKeyRefusedHelp": "Painikkeet vaativat Spotify Premium -tilin. Yhdistä Spotify-sovelluksessa tämän kaiuttimen riviin, jonka nimessä on (STR), käynnistä stream ja tallenna se sitten painikkeeseen.",
   "preset.spotifyKeyRefusedAccount": "Tämän kaiuttimen Spotify-tili on ilmainen tili, tai Spotify estää sen tässä kaiuttimessa.",
   "preset.spotifyKeyPlanUnknown": "Tallennettu. STR ei juuri nyt pystynyt tarkistamaan tämän kaiuttimen Spotify-tilaustyyppiä. Spotify-painikkeet vaativat Spotify Premiumin; Premiumilla painike soi.",
+  "preset.spotifyKeyOwnEntryNamed": "Tallennettu. Näppäin soittaa tämän kaiuttimen (STR)-kohteen Spotify-kirjautumisella ({{account}}), ei sillä tilillä, joka soittaa nyt kaiuttimen omassa Spotify-kohteessa.",
+  "preset.spotifyKeyOwnEntry": "Tallennettu. Näppäin soittaa tämän kaiuttimen (STR)-kohteen Spotify-kirjautumisella, ei sillä tilillä, joka soittaa nyt kaiuttimen omassa Spotify-kohteessa.",
   "preset.alreadyOnKey": "Tämä asema on jo painikkeessa {{n}}.",
   "preset.alreadyOnKeyNamed": "”{{name}}” on jo painikkeessa {{n}}. Käynnistä haluamasi ensin kaiuttimessa ja tallenna se sitten.",
   "preset.moveTitle": "Tämä asema on jo toisessa painikkeessa",

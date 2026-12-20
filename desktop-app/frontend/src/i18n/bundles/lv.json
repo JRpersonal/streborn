@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "Pogām vajag Spotify Premium kontu. Spotify lietotnē pievienojies šī skaļruņa ierakstam, kura nosaukumā ir (STR), sāc straumi un tad saglabā to pogā.",
   "preset.spotifyKeyRefusedAccount": "Šī skaļruņa Spotify konts ir bezmaksas konts, vai arī Spotify to šajā skaļrunī bloķē.",
   "preset.spotifyKeyPlanUnknown": "Saglabāts. STR pašlaik nevarēja pārbaudīt šī skaļruņa Spotify plānu. Spotify taustiņiem vajag Spotify Premium; ar Premium taustiņš skanēs.",
+  "preset.spotifyKeyOwnEntryNamed": "Saglabāts. Taustiņš to atskaņos ar šī skaļruņa (STR) ieraksta Spotify pieteikšanos ({{account}}), nevis ar kontu, kas pašlaik skan caur skaļruņa paša Spotify ierakstu.",
+  "preset.spotifyKeyOwnEntry": "Saglabāts. Taustiņš to atskaņos ar šī skaļruņa (STR) ieraksta Spotify pieteikšanos, nevis ar kontu, kas pašlaik skan caur skaļruņa paša Spotify ierakstu.",
   "preset.alreadyOnKey": "Šī stacija jau ir piešķirta taustiņam {{n}}.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" jau ir uz taustiņa {{n}}. Vispirms atskaņo skaļrunī to, ko gribi saglabāt, un tad saglabā.",
   "preset.moveTitle": "Šī stacija jau ir uz cita taustiņa",

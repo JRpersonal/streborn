@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "Tuşlar bir Spotify Premium hesabı gerektirir. Spotify uygulamasında bu hoparlörün adında (STR) geçen kaydına bağlan, yayını başlat ve ardından tuşa kaydet.",
   "preset.spotifyKeyRefusedAccount": "Bu hoparlördeki Spotify hesabı ücretsiz bir hesap ya da Spotify onu bu hoparlörde engelliyor.",
   "preset.spotifyKeyPlanUnknown": "Kaydedildi. STR bu hoparlördeki Spotify planını şu anda kontrol edemedi. Spotify tuşları Spotify Premium gerektirir; Premium ile tuş çalar.",
+  "preset.spotifyKeyOwnEntryNamed": "Kaydedildi. Tuş bunu, bu hoparlörün (STR) girişindeki Spotify oturumuyla ({{account}}) çalacak; şu anda hoparlörün kendi Spotify girişinde çalan hesapla değil.",
+  "preset.spotifyKeyOwnEntry": "Kaydedildi. Tuş bunu, bu hoparlörün (STR) girişindeki Spotify oturumuyla çalacak; şu anda hoparlörün kendi Spotify girişinde çalan hesapla değil.",
   "preset.alreadyOnKey": "Bu istasyon zaten {{n}} tuşunda kayıtlı.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" zaten {{n}} numaralı tuşta. Önce kaydetmek istediğini hoparlörde başlat, sonra kaydet.",
   "preset.moveTitle": "Bu istasyon zaten başka bir tuşta",

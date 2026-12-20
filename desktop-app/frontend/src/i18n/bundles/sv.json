@@ -562,6 +562,8 @@
   "preset.spotifyKeyRefusedHelp": "Knappar kräver ett Spotify Premium-konto. Anslut i Spotify-appen till den här högtalarens post med (STR) i namnet, starta strömmen och spara den sedan på knappen.",
   "preset.spotifyKeyRefusedAccount": "Spotify-kontot på den här högtalaren är ett gratiskonto, eller så blockerar Spotify det på den här högtalaren.",
   "preset.spotifyKeyPlanUnknown": "Sparad. STR kunde inte kontrollera Spotify-abonnemanget på den här högtalaren just nu. Spotify-knappar kräver Spotify Premium; med Premium spelar knappen.",
+  "preset.spotifyKeyOwnEntryNamed": "Sparat. Knappen spelar detta med Spotify-inloggningen för högtalarens (STR)-post ({{account}}), inte med kontot som spelar via högtalarens egen Spotify-post just nu.",
+  "preset.spotifyKeyOwnEntry": "Sparat. Knappen spelar detta med Spotify-inloggningen för högtalarens (STR)-post, inte med kontot som spelar via högtalarens egen Spotify-post just nu.",
   "preset.alreadyOnKey": "Den här stationen ligger redan på knapp {{n}}.",
   "preset.alreadyOnKeyNamed": "”{{name}}” ligger redan på knapp {{n}}. Starta den du vill ha på högtalaren först och spara den sedan.",
   "preset.moveTitle": "Den här stationen ligger redan på en annan knapp",

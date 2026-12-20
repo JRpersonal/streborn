@@ -123,6 +123,27 @@ export const KEY_SAVE_NOTICE_TEXT = {
   'plan-unknown': 'preset.spotifyKeyPlanUnknown',
 };
 
+// ownEntrySaveNote is what a Spotify save says when the playlist came from the
+// speaker's OWN Spotify entry (the one without "(STR)"): the key plays it later
+// with the login the (STR) entry holds, which may be another account than the
+// one playing now, and the speaker cannot tell which account plays on its own
+// entry (#2676). The save is not blocked: for an account Spotify refuses on the
+// (STR) entry this is the only way to get a playlist onto a key.
+//
+// f: ownEntry (spotifyPlaysOnOwnEntry, read before the save), account (the
+// login the key was stored with), label (that account as the app labels it,
+// '' when none can be shown) and notice (keySaveNotice). A warning of its own
+// wins; the plan hint gives way, since it comes again later in the run.
+// Returns { key, params } or null.
+export function ownEntrySaveNote(f) {
+  if (!f || !f.ownEntry || !String(f.account || '').trim()) return null;
+  if (f.notice && f.notice !== 'none' && f.notice !== 'plan-unknown') return null;
+  const label = String(f.label || '').trim();
+  return label
+    ? { key: 'preset.spotifyKeyOwnEntryNamed', params: { account: label } }
+    : { key: 'preset.spotifyKeyOwnEntry', params: {} };
+}
+
 // keySaveNotice decides what a Spotify save says after the speaker STORED the
 // key: 'none', or one of KEY_SAVE_NOTICE_TEXT. Never a guess: a fact the
 // speaker could not give ("cannot tell") never becomes a warning.

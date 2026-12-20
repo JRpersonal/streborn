@@ -562,6 +562,8 @@
   "preset.spotifyKeyRefusedHelp": "Os botões precisam de uma conta Spotify Premium. No app do Spotify, conecte à entrada desta caixa de som com (STR) no nome, inicie o stream e depois salve no botão.",
   "preset.spotifyKeyRefusedAccount": "A conta do Spotify nesta caixa de som é gratuita, ou o Spotify a bloqueia nesta caixa de som.",
   "preset.spotifyKeyPlanUnknown": "Salvo. O STR não conseguiu verificar agora o plano do Spotify nesta caixa de som. Botões do Spotify precisam de Spotify Premium; com Premium o botão vai tocar.",
+  "preset.spotifyKeyOwnEntryNamed": "Salvo. A tecla vai tocar isto com o login do Spotify da entrada (STR) desta caixa de som ({{account}}), não com a conta que toca agora pela entrada própria do Spotify da caixa.",
+  "preset.spotifyKeyOwnEntry": "Salvo. A tecla vai tocar isto com o login do Spotify da entrada (STR) desta caixa de som, não com a conta que toca agora pela entrada própria do Spotify da caixa.",
   "preset.alreadyOnKey": "Esta estação já está no botão {{n}}.",
   "preset.alreadyOnKeyNamed": "\"{{name}}\" já está no botão {{n}}. Primeiro inicie na caixa de som o que você quer, depois salve.",
   "preset.moveTitle": "Esta estação já está em outro botão",

@@ -562,6 +562,8 @@
   "preset.spotifyKeyRefusedHelp": "预设键需要 Spotify Premium 账号。在 Spotify App 里连接名称带 (STR) 的这台音箱条目，开始播放，然后再保存到预设键。",
   "preset.spotifyKeyRefusedAccount": "这台音箱上的 Spotify 账号是免费账号，或者 Spotify 在这台音箱上封禁了它。",
   "preset.spotifyKeyPlanUnknown": "已保存。STR 刚才无法检查这台音箱上的 Spotify 套餐。Spotify 预设键需要 Spotify Premium；有 Premium 的话，这个预设键就能播放。",
+  "preset.spotifyKeyOwnEntryNamed": "已保存。此按键将使用这台音箱 (STR) 条目的 Spotify 登录（{{account}}）播放，而不是现在通过音箱自带 Spotify 条目播放的账号。",
+  "preset.spotifyKeyOwnEntry": "已保存。此按键将使用这台音箱 (STR) 条目的 Spotify 登录播放，而不是现在通过音箱自带 Spotify 条目播放的账号。",
   "preset.alreadyOnKey": "这个电台已经在预设键 {{n}} 上了。",
   "preset.alreadyOnKeyNamed": "“{{name}}”已经在预设键 {{n}} 上了。请先在音箱上播放你想要的内容，然后再保存。",
   "preset.moveTitle": "这个电台已经在另一个预设键上了",

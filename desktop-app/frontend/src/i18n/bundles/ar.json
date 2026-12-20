@@ -533,6 +533,8 @@
   "preset.spotifyKeyRefusedHelp": "تحتاج الأزرار إلى حساب Spotify Premium. في تطبيق Spotify، اتصل بإدخال هذه السمّاعة الذي يحمل (STR) في اسمه، وابدأ البث، ثم احفظه على الزر.",
   "preset.spotifyKeyRefusedAccount": "حساب Spotify على هذه السمّاعة حساب مجاني، أو أن Spotify يحظره على هذه السمّاعة.",
   "preset.spotifyKeyPlanUnknown": "تم الحفظ. لم يتمكن STR الآن من التحقق من خطة Spotify على مكبر الصوت هذا. تحتاج أزرار Spotify إلى Spotify Premium؛ مع Premium سيعمل الزر.",
+  "preset.spotifyKeyOwnEntryNamed": "تم الحفظ. سيشغّل الزر هذا بتسجيل دخول Spotify الخاص بإدخال (STR) لهذه السمّاعة ({{account}})، وليس بالحساب الذي يشغّل الآن عبر إدخال Spotify الخاص بالسمّاعة نفسها.",
+  "preset.spotifyKeyOwnEntry": "تم الحفظ. سيشغّل الزر هذا بتسجيل دخول Spotify الخاص بإدخال (STR) لهذه السمّاعة، وليس بالحساب الذي يشغّل الآن عبر إدخال Spotify الخاص بالسمّاعة نفسها.",
   "preset.alreadyOnKey": "هذه المحطة موجودة بالفعل على الزر {{n}}.",
   "preset.alreadyOnKeyNamed": "«{{name}}» موجود بالفعل على الزر {{n}}. شغّل أولًا ما تريد حفظه على السماعة، ثم احفظه.",
   "preset.moveTitle": "هذه المحطة موجودة بالفعل على زر آخر",
