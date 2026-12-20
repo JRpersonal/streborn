@@ -434,6 +434,130 @@ func TestMidDropRepairAllows(t *testing.T) {
 	}
 }
 
+// Field diagnostic, ST20, v1.20.4: three carrier drops in 40 s. The first
+// repair played on for 12 s, then the third drop took the track again. Inside
+// the five-minute gap that read as a dead track, and the folder ended because
+// the next track's server did not answer yet either. A drop in the same
+// outage is continued once more instead.
+func TestAFolderTrackHeardAgainThenDroppedInTheSameOutageContinues(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("real-time watcher test")
+	}
+	s, box, _, serverUp, logs := midDropServer(t)
+	s.resumeTiming.netWaitCap = 5 * time.Second
+	var link linkClock
+	s.SetWifiLinkChange(link.last)
+	var drop1, drop2 atomic.Bool
+	s.nowPlayingTornDownFn = func() bool {
+		n := len(handedOver(box))
+		return (drop1.Load() && n == 0) || (drop2.Load() && n == 1)
+	}
+	s.ensureWatcher()
+	t.Cleanup(s.cancelWatcher)
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Log(logs.String())
+		}
+	})
+
+	time.Sleep(600 * time.Millisecond) // a few polls: the track plays
+	link.changed()
+	drop1.Store(true)
+	time.AfterFunc(300*time.Millisecond, func() { serverUp.Store(true) })
+	waitForTrackEnd(t, "the track to continue", func() bool {
+		return strings.Contains(logs.String(), "queue watcher: the dropped track continues where it was")
+	})
+	time.Sleep(600 * time.Millisecond) // heard playing on for a few polls
+	// The next carrier drop of the same outage.
+	serverUp.Store(false)
+	link.changed()
+	drop2.Store(true)
+	time.AfterFunc(300*time.Millisecond, func() {
+		link.changed()
+		serverUp.Store(true)
+	})
+	waitForTrackEnd(t, "the track to continue a second time", func() bool {
+		return strings.Count(logs.String(), "queue watcher: the dropped track continues where it was") == 2
+	})
+	out := logs.String()
+	if uris := handedOver(box); len(uris) != 2 || !strings.Contains(uris[0], "01.mp3") || !strings.Contains(uris[1], "01.mp3") {
+		t.Fatalf("hand-overs = %v, want the same track twice\n%s", uris, out)
+	}
+	if !strings.Contains(out, "dropped again in the same Wi-Fi outage, continuing it once more") {
+		t.Fatalf("the second drop was not read as the same outage:\n%s", out)
+	}
+	for _, unwanted := range []string{"skipping to the next", "stopping the queue", "never started"} {
+		if strings.Contains(out, unwanted) {
+			t.Fatalf("log has %q\n%s", unwanted, out)
+		}
+	}
+	if snap := s.queue.snapshot(); !snap.Active || snap.Pos != 0 {
+		t.Fatalf("queue = %+v, want still active on the first track", snap)
+	}
+}
+
+// The same second drop right after the repair's jump, on a link that held
+// and with its server answering, stays a server that cannot follow a jump
+// (seekfail.go): it is not read as the same outage.
+func TestAFolderTrackHeardAgainThenDroppedOnAHealthyLinkIsNoOutage(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("real-time watcher test")
+	}
+	s, box, _, serverUp, logs := midDropServer(t)
+	var drop1, drop2 atomic.Bool
+	s.nowPlayingTornDownFn = func() bool {
+		n := len(handedOver(box))
+		return (drop1.Load() && n == 0) || (drop2.Load() && n == 1)
+	}
+	s.ensureWatcher()
+	t.Cleanup(s.cancelWatcher)
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Log(logs.String())
+		}
+	})
+
+	time.Sleep(600 * time.Millisecond)
+	drop1.Store(true)
+	time.AfterFunc(300*time.Millisecond, func() { serverUp.Store(true) })
+	waitForTrackEnd(t, "the track to continue", func() bool {
+		return strings.Contains(logs.String(), "queue watcher: the dropped track continues where it was")
+	})
+	time.Sleep(600 * time.Millisecond)
+	drop2.Store(true)
+	waitForTrackEnd(t, "the old rule for a drop after a jump", func() bool {
+		return strings.Contains(logs.String(), "could not continue this track from where it was either")
+	})
+	if out := logs.String(); strings.Contains(out, "same Wi-Fi outage") {
+		t.Fatalf("a drop on a healthy link was read as an outage:\n%s", out)
+	}
+}
+
+func TestMidDropRepairInOutageBurst(t *testing.T) {
+	t.Parallel()
+	budget := 90 * time.Second
+	heard := time.Now().Add(-10 * time.Second)
+	for _, c := range []struct {
+		name string
+		m    midDropRepair
+		url  string
+		want bool
+	}{
+		{"heard once, same track", midDropRepair{url: midDropFirst, heardAt: heard, attempts: 1, waited: 11 * time.Second}, midDropFirst, true},
+		{"another track", midDropRepair{url: midDropFirst, heardAt: heard, attempts: 1}, midDropSecond, false},
+		{"never heard", midDropRepair{url: midDropFirst, attempts: 1}, midDropFirst, false},
+		{"still pending", midDropRepair{url: midDropFirst, heardAt: heard, pending: true, attempts: 1}, midDropFirst, false},
+		{"hand-overs used up", midDropRepair{url: midDropFirst, heardAt: heard, attempts: midDropMaxRepairs}, midDropFirst, false},
+		{"wait budget used up", midDropRepair{url: midDropFirst, heardAt: heard, attempts: 1, waited: budget}, midDropFirst, false},
+	} {
+		if got := c.m.inOutageBurst(c.url, budget); got != c.want {
+			t.Errorf("%s: inOutageBurst = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestMidDropRepairCanRepeat(t *testing.T) {
 	t.Parallel()
 	budget := 90 * time.Second

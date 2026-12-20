@@ -1513,19 +1513,36 @@ func (s *Server) runQueueWatcher(ctx context.Context, id uint64) {
 					continue
 				}
 			} else {
-				if seekFailed() {
+				// A track heard playing on after a repair that drops again in
+				// the same outage (the Wi-Fi still coming and going) is
+				// continued once more, within the episode's hand-overs and
+				// wait budget (queuemiddrop.go, inOutageBurst). Such a drop is
+				// the network, so it is not read as a server that cannot jump
+				// either, which would play the track again from its start.
+				budget := s.resumeTimes().netWaitCap
+				midFile := hasCur && midFileDrop(lastPos, max(dur, obsTotal))
+				burst := midFile && !midDrop.allows(cur.URL, time.Now()) &&
+					midDrop.inOutageBurst(cur.URL, budget) && s.dropLooksLikeOutage(cur.URL, midDrop.heardAt)
+				if !burst && seekFailed() {
 					continue
 				}
 				// Dropped in its middle after it played: a short Wi-Fi outage
 				// does this (queuemiddrop.go). The same track goes on where it
 				// was once its server answers, instead of the next one.
-				if hasCur && midFileDrop(lastPos, max(dur, obsTotal)) && midDrop.allows(cur.URL, time.Now()) {
-					r := s.replayQueueTrackAfterDrop(curGen, lastPos, dropSince(lastPosAt, interval), s.resumeTimes().netWaitCap, 1)
+				if midFile && (burst || midDrop.allows(cur.URL, time.Now())) {
+					attempts, waitedBefore := 1, time.Duration(0)
+					if burst {
+						attempts, waitedBefore = midDrop.attempts+1, midDrop.waited
+						s.logger.Info("queue watcher: the track dropped again in the same Wi-Fi outage, continuing it once more",
+							"title", cur.Title, "handOvers", midDrop.attempts,
+							"heardAgo", time.Since(midDrop.heardAt).Round(time.Second).String())
+					}
+					r := s.replayQueueTrackAfterDrop(curGen, lastPos, dropSince(lastPosAt, interval), budget-waitedBefore, attempts)
 					if r.handed {
 						midDrop = midDropRepair{
 							url: cur.URL, pending: true,
 							pos: lastPos, target: r.at, gen: r.gen, handedAt: time.Now(),
-							attempts: 1, waited: r.waited,
+							attempts: attempts, waited: waitedBefore + r.waited,
 						}
 						continue
 					}
