@@ -150,7 +150,8 @@ async function titleOwnLine(page) {
 async function tabsReachable(page) {
   const bad = await page.locator('#ui2Tabs').evaluate((row) => {
     const out = [];
-    const items = row.querySelectorAll('.ui2-nav-item');
+    // The mobile app tab (mobileapp.js) waits hidden until its beta opens.
+    const items = row.querySelectorAll('.ui2-nav-item:not([hidden])');
     if (items.length !== 7) out.push(`${items.length} tabs`);
     for (const it of items) {
       const b = it.getBoundingClientRect();
@@ -202,7 +203,7 @@ for (const scale of SCALES) {
       test('every tab name stays on one line', async ({ app }) => {
         const { page } = app;
         await prepare(page);
-        const lines = await page.locator('.tabs .tab-btn').evaluateAll((btns) => btns.map((b) => {
+        const lines = await page.locator('.tabs .tab-btn:not([hidden])').evaluateAll((btns) => btns.map((b) => {
           const r = document.createRange();
           r.selectNodeContents(b.firstChild);
           const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
@@ -244,7 +245,7 @@ for (const scale of SCALES) {
         await expect(page.locator('#ui2RoomBtn')).toHaveCount(0);
         await expect(page.locator('#ui2OutputBtn')).toHaveCount(0);
 
-        const nav = page.locator('#ui2Tabs .ui2-nav-item');
+        const nav = page.locator('#ui2Tabs .ui2-nav-item:not([hidden])');
         expect(await nav.count()).toBeGreaterThan(0);
         await minSize(nav, 40);
 

@@ -1,0 +1,67 @@
+/* The mobile app tab and its one-time card (mobileapp.js), in both layouts.
+   The UI 2.0 tokens where the preview is on, plain values otherwise. The QR
+   codes stay black on white in every theme: a scanner needs the contrast. */
+
+.tab-btn[hidden],
+.ui2-nav-item[hidden] { display: none !important; }
+
+#view-mobileapp .mapp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u-space-4, 16px);
+  max-width: 760px;
+}
+#view-mobileapp .mapp-head { display: flex; flex-direction: column; gap: var(--u-space-2, 8px); }
+#view-mobileapp .mapp-title {
+  margin: 0;
+  font-size: var(--u-fs-2xl-plus, 24px);
+  font-weight: var(--u-fw-bold, 700);
+}
+#view-mobileapp .mapp-lead { margin: 0; line-height: 1.5; }
+#view-mobileapp .mapp-needs,
+#view-mobileapp .mapp-qrhint {
+  margin: 0;
+  color: var(--u-muted, inherit);
+  font-size: var(--u-fs-sm, 13px);
+  line-height: 1.45;
+}
+#view-mobileapp .mapp-secs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--u-space-4, 16px);
+}
+#view-mobileapp .mapp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u-space-2, 8px);
+  padding: var(--u-space-4, 16px);
+  border: 1px solid var(--u-hairline, rgba(127, 127, 127, 0.35));
+  border-radius: var(--u-radius-lg, 12px);
+  background: var(--u-surface, transparent);
+}
+#view-mobileapp .mapp-sec-title { margin: 0; font-size: var(--u-fs-lg, 17px); }
+#view-mobileapp .mapp-steps,
+#view-mobileapp .mapp-stay { margin: 0; line-height: 1.45; }
+#view-mobileapp .mapp-stay { color: var(--u-muted, inherit); font-size: var(--u-fs-sm, 13px); }
+#view-mobileapp .mapp-btns { display: flex; flex-wrap: wrap; gap: var(--u-space-2, 8px); }
+#view-mobileapp .mapp-qrs { display: flex; flex-wrap: wrap; gap: var(--u-space-4, 16px); }
+#view-mobileapp .mapp-qr { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#view-mobileapp .mapp-qr svg {
+  width: 152px;
+  height: 152px;
+  display: block;
+  border-radius: 6px;
+  background: #fff;
+}
+#view-mobileapp .mapp-qr figcaption {
+  max-width: 152px;
+  text-align: center;
+  color: var(--u-muted, inherit);
+  font-size: var(--u-fs-xs, 12px);
+  overflow-wrap: anywhere;
+}
+#view-mobileapp .mapp-feedback { margin: 0; }
+#view-mobileapp .mapp-soon { margin: 0; color: var(--u-muted, inherit); font-size: var(--u-fs-sm, 13px); font-style: italic; }
+/* The card borrows the update notice's look, but nothing downloads from it:
+   no download arrow on its button. */
+#mobileAppCard .app-update-btn::before { content: none; }

@@ -5,7 +5,9 @@ import en from '../i18n/bundles/en.json';
 describe('UI 2.0 tab row', () => {
   it('gives every view a place, in the mapping order', () => {
     // docs/UI-2.0.md: nothing disappears, every tab has a fixed new place.
-    expect(navItems().map((i) => i.view)).toEqual(['box', 'library', 'recent', 'spotify', 'speakers', 'wishes', 'help']);
+    expect(navItems().map((i) => i.view)).toEqual(['box', 'library', 'recent', 'spotify', 'speakers', 'mobileapp', 'wishes', 'help']);
+    // The mobile app tab (mobileapp.js) waits, hidden, for the beta to open.
+    expect(navEntryFor('mobileapp')).toMatchObject({ id: 'ui2NavMobileApp', hidden: true, labelKey: 'mobileApp.tab' });
     const classicTabs = ['box', 'library', 'recent', 'spotify', 'settings', 'multiroom', 'setup', 'wishes'];
     for (const v of classicTabs) expect(navEntryFor(v), v).not.toBeNull();
   });

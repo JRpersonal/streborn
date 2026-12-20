@@ -229,6 +229,13 @@ export function RemoveGroupMember(masterHost, masterPort, memberIP) {
   return callOptionalBinding('RemoveGroupMember', [masterHost, masterPort, memberIP]);
 }
 
+// MobileBeta reads the switch for the mobile app beta (mobileapp.js):
+// { state, ios, androidGroup, androidOptIn, feedback, iosStore, androidStore }.
+// Optional binding, per the note above; a build without it answers "off".
+export function MobileBeta() {
+  return callOptionalBinding('MobileBeta', []);
+}
+
 // ForgetSpotifyLogins removes every Spotify login one speaker holds (#2533) and
 // resolves to { accounts } or { tooOld: true } for an agent without the
 // removal. Optional binding, per the note above.

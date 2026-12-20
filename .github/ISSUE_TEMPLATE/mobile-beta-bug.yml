@@ -1,0 +1,76 @@
+name: "Mobile app beta: bug"
+description: Something is broken in the ST Reborn app for iPhone or Android (beta).
+labels: ["bug", "area: mobile app"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing the ST Reborn app. How to join and what the beta covers: [docs/MOBILE-BETA.md](https://github.com/JRpersonal/streborn/blob/main/docs/MOBILE-BETA.md).
+
+        **Please attach a diagnostic file.** In the app, open **More** and tap **Save diagnostic log**; the app opens the share sheet, save the file and attach it here. It contains no passwords and no account data.
+
+        *Danke fürs Testen. **Bitte häng eine Diagnosedatei an:** in der App unter **Mehr** auf **Diagnose-Log speichern** tippen, die Datei über das Teilen-Menü sichern und hier anhängen. Sie enthält keine Passwörter und keine Kontodaten.*
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What goes wrong, and what did you expect instead? In your own language is fine.
+      placeholder: e.g. The app finds the kitchen speaker but not the one in the living room.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What did you do, step by step, until it happened?
+      placeholder: |
+        1. Opened the app
+        2. Tapped Living Room
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Phone system
+      options:
+        - iPhone (iOS)
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model
+      placeholder: e.g. iPhone 15, Pixel 8, Galaxy S23
+    validations:
+      required: true
+  - type: input
+    id: osversion
+    attributes:
+      label: System version
+      placeholder: e.g. iOS 19.2, Android 16
+    validations:
+      required: true
+  - type: input
+    id: appversion
+    attributes:
+      label: App version
+      description: Shown in TestFlight (iPhone) or in Google Play under the app (Android).
+      placeholder: e.g. 1.0.0 (Beta 3)
+    validations:
+      required: true
+  - type: input
+    id: speaker
+    attributes:
+      label: Speaker model
+      placeholder: e.g. SoundTouch 10, Portable, Wave III
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnostic file and screenshots
+      description: Drag the diagnostic file (and a screenshot, if it helps) in here.
+    validations:
+      required: false

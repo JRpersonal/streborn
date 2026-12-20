@@ -474,7 +474,7 @@ test.describe('classic layout with the phase 3 network', () => {
     const { page } = app;
     await expect(page.locator('html')).not.toHaveClass(/\bui2\b/);
     for (const id of ['ui2SpkArea', 'ui2SpkPage', 'view-speakers', 'ui2Shell']) await expect(page.locator(`#${id}`)).toHaveCount(0);
-    const tabs = page.locator('.tab-btn[data-view]');
+    const tabs = page.locator('.tab-btn[data-view]:not([hidden])');
     expect(await tabs.evaluateAll((els) => els.map((e) => e.dataset.view)))
       .toEqual(['box', 'library', 'recent', 'settings', 'setup', 'multiroom', 'spotify', 'wishes']);
     await page.locator('.tab-btn[data-view="settings"]').click();

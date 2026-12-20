@@ -106,6 +106,9 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     if (p === '/api/library/servers') return json(PHONE.LIB_SERVERS);
     if (p === '/api/box/mediaservers') return json([]);
     if (p === '/spotify/info') return json({});
+    // The mobile app beta switch (internal/webui/mobilebeta.go): off until a
+    // test says otherwise with an override.
+    if (p === '/api/mobile-beta') return json({ state: 'off' });
     unmocked.add(req.method() + ' ' + p);
     return json({});
   }

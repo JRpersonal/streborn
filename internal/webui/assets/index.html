@@ -828,6 +828,21 @@ html.ui2 header img { flex:none; }
    Google Play (Payments policy) forbid tip and donation link-outs in a store
    app. A browser, the home-screen web app and the desktop app keep it. */
 html.inapp header img, html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
+/* The mobile app beta (/api/mobile-beta, #1123): a one-time note at the top
+   and the first card under More, both hidden until the speaker says the beta
+   is open. Inside the app itself loadAppBeta never asks, so they stay hidden. */
+#appBetaNote, #appBetaCard { border-color:var(--accent); }
+#appBetaNote .ab-row { display:flex; gap:8px; align-items:flex-start; }
+#appBetaNote .ab-text { flex:1 1 auto; font-size:14px; line-height:1.4; font-weight:600; }
+#appBetaNote .ab-close { flex:none; min-width:44px; min-height:44px; margin:-10px -8px -10px 0; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
+.ab-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-inline-start:6px; vertical-align:middle; }
+#tabMore .ab-dot { position:absolute; top:6px; inset-inline-end:calc(50% - 18px); margin:0; }
+#tabMore { position:relative; }
+#appBetaCard .ab-way { margin-top:12px; }
+#appBetaCard .ab-way-h { font-weight:600; font-size:14px; margin:0 0 4px; }
+#appBetaCard .ab-way p { font-size:13px; line-height:1.4; margin:0 0 6px; }
+#appBetaCard .ab-way .btn { width:100%; margin-top:6px; }
+#appBetaCard .ab-fine { font-size:13px; color:var(--muted); margin:10px 0 0; line-height:1.35; }
 html.ui2 header .devwrap { margin-left:0; flex:1 1 auto; }
 /* The speaker card stays first and Power and Aa stay at the right edge at every
    text size. The current layout's larger-size rules (max-width:440px above)
@@ -1007,6 +1022,13 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div id="u2List" class="ui2-only" hidden></div>
 
 <main>
+
+<!-- The mobile app beta (#1123): a one-time note on every tab, until it is
+     closed. Hidden until /api/mobile-beta says the beta is open. -->
+<div class="card" id="appBetaNote" role="region" hidden>
+<div class="ab-row"><span class="ab-text" id="appBetaNoteTxt"></span><button type="button" class="ab-close" id="appBetaNoteClose">&times;</button></div>
+<button type="button" class="btn" id="appBetaNoteOpen" style="width:100%;margin-top:6px"></button>
+</div>
 
 <!-- ===================== PLAY ===================== -->
 <section class="panel" id="panelPlay" role="tabpanel" aria-labelledby="tabPlay">
@@ -1290,6 +1312,16 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 
 <!-- ===================== MORE ===================== -->
 <section class="panel" id="panelMore" role="tabpanel" aria-labelledby="tabMore" hidden>
+
+<!-- The mobile app beta (#1123), first under More: the way in for this phone
+     (both on a computer), filled by paintAppBeta. -->
+<div class="card" id="appBetaCard" hidden>
+<div class="label" id="appBetaTitle"></div>
+<div class="sum" id="appBetaIntro" style="margin:0"></div>
+<div id="appBetaWays"></div>
+<p class="ab-fine" id="appBetaNeeds"></p>
+<a class="btn" id="appBetaFeedback" target="_blank" rel="noopener" hidden style="width:100%;margin-top:10px"></a>
+</div>
 
 <div class="card" id="bassCard" style="display:none">
 <div class="label" id="lblBass">Bass reduction</div>
@@ -1595,6 +1627,8 @@ function pickDict(){
   for (var k9 in base9) out[k9] = (sel9[k9] != null ? sel9[k9] : base9[k9]);
   var baseU = I18NU.en, selU = I18NU[code] || baseU;
   for (var kU in baseU) out[kU] = (selU[kU] != null ? selU[kU] : baseU[kU]);
+  var baseM = I18NM.en, selM = I18NM[code] || baseM;
+  for (var kM in baseM) out[kM] = (selM[kM] != null ? selM[kM] : baseM[kM]);
   return out;
 }
 // A third dictionary with short lines: one locale per line and only a few
@@ -1837,6 +1871,163 @@ var I18NU = {
   nb:{agentUpdated:"ST Reborn på denne høyttaleren er oppdatert. Trykk her for å laste inn den nye versjonen av siden."},
   fi:{agentUpdated:"Tämän kaiuttimen ST Reborn on päivitetty. Napauta tätä, niin sivun uusi versio latautuu."},
 };
+// The mobile app beta (/api/mobile-beta, discussion #1123): a one-time note
+// at the top and the first card under More, both only once the speaker says
+// the beta is open, and never inside the app itself (html.inapp).
+var I18NM = {
+  en:{abTitle:"The ST Reborn app for iPhone and Android",abIntro:"The ST Reborn app for iPhone and Android is in beta. It finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the page in your browser, but as a real app. It may still have bugs. Your feedback decides when it goes into the stores.",abStoreIntro:"The ST Reborn app for iPhone and Android is in the stores. It finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the page in your browser, but as a real app.",abNeeds:"Your speakers need STR 1.17 or newer.",abIphone:"iPhone",abIphoneSteps:"Install TestFlight, then open the link.",abIphoneBtn:"Open the TestFlight link",abAndroid:"Android",abAndroidSteps:"Join the tester group, then accept the invitation in Google Play.",abAndroidStay:"Please stay in the test for at least 14 days, Google counts only testers who do.",abGroupBtn:"1. Join the tester group",abOptInBtn:"2. Accept the invitation in Google Play",abStoreIphone:"Install it from the App Store.",abStoreAndroid:"Install it from Google Play.",abAppStoreBtn:"Open in the App Store",abPlayBtn:"Open in Google Play",abFeedback:"Tell me on GitHub what works and what does not",abNoteBeta:"The ST Reborn app for iPhone and Android is in beta, join in.",abNoteStore:"The ST Reborn app for iPhone and Android is in the stores now.",abNoteOpen:"Join the beta",abNoteOpenStore:"Get the app",abClose:"Close",abLinkSoon:"The link follows shortly."},
+  de:{abTitle:"Die ST Reborn App für iPhone und Android",abIntro:"Die ST Reborn App für iPhone und Android ist in der Beta. Sie findet deine Lautsprecher von selbst und öffnet ihre Fernbedienung, mit Tasten, Gruppen und Spotify, wie die Seite in deinem Browser, nur als echte App. Sie kann noch Fehler haben. Deine Rückmeldung entscheidet, wann sie in die Stores kommt.",abStoreIntro:"Die ST Reborn App für iPhone und Android ist in den Stores. Sie findet deine Lautsprecher von selbst und öffnet ihre Fernbedienung, mit Tasten, Gruppen und Spotify, wie die Seite in deinem Browser, nur als echte App.",abNeeds:"Deine Lautsprecher brauchen STR 1.17 oder neuer.",abIphone:"iPhone",abIphoneSteps:"Installiere TestFlight und öffne dann den Link.",abIphoneBtn:"TestFlight-Link öffnen",abAndroid:"Android",abAndroidSteps:"Tritt der Testgruppe bei und nimm dann die Einladung in Google Play an.",abAndroidStay:"Bleib bitte mindestens 14 Tage im Test, Google zählt nur, wer so lange dabei bleibt.",abGroupBtn:"1. Der Testgruppe beitreten",abOptInBtn:"2. Einladung in Google Play annehmen",abStoreIphone:"Installiere sie aus dem App Store.",abStoreAndroid:"Installiere sie aus Google Play.",abAppStoreBtn:"Im App Store öffnen",abPlayBtn:"In Google Play öffnen",abFeedback:"Sag mir auf GitHub, was klappt und was nicht",abNoteBeta:"Die ST Reborn App für iPhone und Android ist in der Beta, mach mit.",abNoteStore:"Die ST Reborn App für iPhone und Android ist jetzt in den Stores.",abNoteOpen:"Bei der Beta mitmachen",abNoteOpenStore:"Hol dir die App",abClose:"Schließen",abLinkSoon:"Der Link folgt in Kürze."},
+  nl:{abTitle:"De ST Reborn-app voor iPhone en Android",abIntro:"De ST Reborn-app voor iPhone en Android is in bèta. Hij vindt je speakers zelf en opent hun afstandsbediening, met presets, groepen en Spotify, zoals de pagina in je browser, maar als echte app. Er kunnen nog fouten in zitten. Jouw feedback bepaalt wanneer hij in de stores komt.",abStoreIntro:"De ST Reborn-app voor iPhone en Android staat in de stores. Hij vindt je speakers zelf en opent hun afstandsbediening, met presets, groepen en Spotify, zoals de pagina in je browser, maar als echte app.",abNeeds:"Je speakers hebben STR 1.17 of nieuwer nodig.",abIphone:"iPhone",abIphoneSteps:"Installeer TestFlight en open daarna de link.",abIphoneBtn:"TestFlight-link openen",abAndroid:"Android",abAndroidSteps:"Word lid van de testgroep en accepteer daarna de uitnodiging in Google Play.",abAndroidStay:"Blijf minstens 14 dagen in de test, Google telt alleen testers die dat doen.",abGroupBtn:"1. Lid worden van de testgroep",abOptInBtn:"2. Uitnodiging in Google Play accepteren",abStoreIphone:"Installeer hem uit de App Store.",abStoreAndroid:"Installeer hem uit Google Play.",abAppStoreBtn:"Openen in de App Store",abPlayBtn:"Openen in Google Play",abFeedback:"Laat me op GitHub weten wat werkt en wat niet",abNoteBeta:"De ST Reborn-app voor iPhone en Android is in bèta, doe mee.",abNoteStore:"De ST Reborn-app voor iPhone en Android staat nu in de stores.",abNoteOpen:"Doe mee met de bèta",abNoteOpenStore:"Download de app",abClose:"Sluiten",abLinkSoon:"De link volgt binnenkort."},
+  fr:{abTitle:"L'app ST Reborn pour iPhone et Android",abIntro:"L'app ST Reborn pour iPhone et Android est en bêta. Elle trouve tes enceintes toute seule et ouvre leur télécommande, avec les présélections, les groupes et Spotify, comme la page dans ton navigateur, mais en vraie app. Elle peut encore avoir des bugs. Tes retours décident quand elle arrive dans les stores.",abStoreIntro:"L'app ST Reborn pour iPhone et Android est dans les stores. Elle trouve tes enceintes toute seule et ouvre leur télécommande, avec les présélections, les groupes et Spotify, comme la page dans ton navigateur, mais en vraie app.",abNeeds:"Tes enceintes ont besoin de STR 1.17 ou plus récent.",abIphone:"iPhone",abIphoneSteps:"Installe TestFlight, puis ouvre le lien.",abIphoneBtn:"Ouvrir le lien TestFlight",abAndroid:"Android",abAndroidSteps:"Rejoins le groupe de test, puis accepte l'invitation dans Google Play.",abAndroidStay:"Reste dans le test au moins 14 jours, Google ne compte que les personnes qui le font.",abGroupBtn:"1. Rejoindre le groupe de test",abOptInBtn:"2. Accepter l'invitation dans Google Play",abStoreIphone:"Installe-la depuis l'App Store.",abStoreAndroid:"Installe-la depuis Google Play.",abAppStoreBtn:"Ouvrir dans l'App Store",abPlayBtn:"Ouvrir dans Google Play",abFeedback:"Dis-moi sur GitHub ce qui marche et ce qui ne marche pas",abNoteBeta:"L'app ST Reborn pour iPhone et Android est en bêta, participe.",abNoteStore:"L'app ST Reborn pour iPhone et Android est maintenant dans les stores.",abNoteOpen:"Participer à la bêta",abNoteOpenStore:"Obtenir l'app",abClose:"Fermer",abLinkSoon:"Le lien arrive bientôt."},
+  es:{abTitle:"La app de ST Reborn para iPhone y Android",abIntro:"La app de ST Reborn para iPhone y Android está en beta. Encuentra tus altavoces por sí sola y abre su mando, con presintonías, grupos y Spotify, como la página en tu navegador, pero como app de verdad. Todavía puede tener errores. Tus comentarios deciden cuándo llega a las tiendas.",abStoreIntro:"La app de ST Reborn para iPhone y Android está en las tiendas. Encuentra tus altavoces por sí sola y abre su mando, con presintonías, grupos y Spotify, como la página en tu navegador, pero como app de verdad.",abNeeds:"Tus altavoces necesitan STR 1.17 o más reciente.",abIphone:"iPhone",abIphoneSteps:"Instala TestFlight y luego abre el enlace.",abIphoneBtn:"Abrir el enlace de TestFlight",abAndroid:"Android",abAndroidSteps:"Únete al grupo de prueba y luego acepta la invitación en Google Play.",abAndroidStay:"Quédate en la prueba al menos 14 días, Google solo cuenta a quien lo hace.",abGroupBtn:"1. Unirse al grupo de prueba",abOptInBtn:"2. Aceptar la invitación en Google Play",abStoreIphone:"Instálala desde la App Store.",abStoreAndroid:"Instálala desde Google Play.",abAppStoreBtn:"Abrir en la App Store",abPlayBtn:"Abrir en Google Play",abFeedback:"Cuéntame en GitHub qué funciona y qué no",abNoteBeta:"La app de ST Reborn para iPhone y Android está en beta, participa.",abNoteStore:"La app de ST Reborn para iPhone y Android ya está en las tiendas.",abNoteOpen:"Participar en la beta",abNoteOpenStore:"Consigue la app",abClose:"Cerrar",abLinkSoon:"El enlace llegará en breve."},
+  pl:{abTitle:"Aplikacja ST Reborn na iPhone'a i Androida",abIntro:"Aplikacja ST Reborn na iPhone'a i Androida jest w becie. Sama znajduje twoje głośniki i otwiera ich pilota, z presetami, grupami i Spotify, jak strona w twojej przeglądarce, tylko jako prawdziwa aplikacja. Może jeszcze mieć błędy. Twoje opinie decydują, kiedy trafi do sklepów.",abStoreIntro:"Aplikacja ST Reborn na iPhone'a i Androida jest w sklepach. Sama znajduje twoje głośniki i otwiera ich pilota, z presetami, grupami i Spotify, jak strona w twojej przeglądarce, tylko jako prawdziwa aplikacja.",abNeeds:"Twoje głośniki potrzebują STR 1.17 lub nowszego.",abIphone:"iPhone",abIphoneSteps:"Zainstaluj TestFlight, a potem otwórz link.",abIphoneBtn:"Otwórz link TestFlight",abAndroid:"Android",abAndroidSteps:"Dołącz do grupy testowej, a potem przyjmij zaproszenie w Google Play.",abAndroidStay:"Zostań w teście co najmniej 14 dni, Google liczy tylko osoby, które to zrobią.",abGroupBtn:"1. Dołącz do grupy testowej",abOptInBtn:"2. Przyjmij zaproszenie w Google Play",abStoreIphone:"Zainstaluj ją z App Store.",abStoreAndroid:"Zainstaluj ją z Google Play.",abAppStoreBtn:"Otwórz w App Store",abPlayBtn:"Otwórz w Google Play",abFeedback:"Napisz mi na GitHubie, co działa, a co nie",abNoteBeta:"Aplikacja ST Reborn na iPhone'a i Androida jest w becie, dołącz.",abNoteStore:"Aplikacja ST Reborn na iPhone'a i Androida jest już w sklepach.",abNoteOpen:"Dołącz do bety",abNoteOpenStore:"Pobierz aplikację",abClose:"Zamknij",abLinkSoon:"Link pojawi się wkrótce."},
+  tr:{abTitle:"iPhone ve Android için ST Reborn uygulaması",abIntro:"iPhone ve Android için ST Reborn uygulaması beta aşamasında. Hoparlörlerini kendisi bulur ve kumandalarını açar, ön ayarlar, gruplar ve Spotify ile, tarayıcındaki sayfa gibi, ama gerçek bir uygulama olarak. Henüz hataları olabilir. Mağazalara ne zaman geleceğine geri bildirimlerin karar verir.",abStoreIntro:"iPhone ve Android için ST Reborn uygulaması mağazalarda. Hoparlörlerini kendisi bulur ve kumandalarını açar, ön ayarlar, gruplar ve Spotify ile, tarayıcındaki sayfa gibi, ama gerçek bir uygulama olarak.",abNeeds:"Hoparlörlerinin STR 1.17 veya daha yenisine ihtiyacı var.",abIphone:"iPhone",abIphoneSteps:"TestFlight'ı yükle, sonra bağlantıyı aç.",abIphoneBtn:"TestFlight bağlantısını aç",abAndroid:"Android",abAndroidSteps:"Test grubuna katıl, sonra Google Play'deki daveti kabul et.",abAndroidStay:"Lütfen en az 14 gün testte kal, Google yalnızca bunu yapanları sayar.",abGroupBtn:"1. Test grubuna katıl",abOptInBtn:"2. Google Play'deki daveti kabul et",abStoreIphone:"App Store'dan yükle.",abStoreAndroid:"Google Play'den yükle.",abAppStoreBtn:"App Store'da aç",abPlayBtn:"Google Play'de aç",abFeedback:"Neyin çalışıp neyin çalışmadığını GitHub'da bana yaz",abNoteBeta:"iPhone ve Android için ST Reborn uygulaması beta aşamasında, katıl.",abNoteStore:"iPhone ve Android için ST Reborn uygulaması artık mağazalarda.",abNoteOpen:"Betaya katıl",abNoteOpenStore:"Uygulamayı edin",abClose:"Kapat",abLinkSoon:"Bağlantı kısa süre içinde eklenecek."},
+  ar:{abTitle:"تطبيق ST Reborn لأجهزة iPhone وAndroid",abIntro:"تطبيق ST Reborn لأجهزة iPhone وAndroid في مرحلة تجريبية. يعثر على مكبرات الصوت لديك بنفسه ويفتح جهاز التحكم الخاص بها، مع الإعدادات المسبقة والمجموعات وSpotify، مثل الصفحة في متصفحك، لكن كتطبيق حقيقي. قد تكون فيه أخطاء بعد. ملاحظاتك تحدد متى يصل إلى المتاجر.",abStoreIntro:"تطبيق ST Reborn لأجهزة iPhone وAndroid متوفر في المتاجر. يعثر على مكبرات الصوت لديك بنفسه ويفتح جهاز التحكم الخاص بها، مع الإعدادات المسبقة والمجموعات وSpotify، مثل الصفحة في متصفحك، لكن كتطبيق حقيقي.",abNeeds:"تحتاج مكبرات الصوت لديك إلى STR 1.17 أو أحدث.",abIphone:"iPhone",abIphoneSteps:"ثبّت TestFlight، ثم افتح الرابط.",abIphoneBtn:"افتح رابط TestFlight",abAndroid:"Android",abAndroidSteps:"انضم إلى مجموعة الاختبار، ثم اقبل الدعوة في Google Play.",abAndroidStay:"ابقَ في الاختبار 14 يومًا على الأقل، فـGoogle لا تحتسب إلا من يفعل ذلك.",abGroupBtn:"1. انضم إلى مجموعة الاختبار",abOptInBtn:"2. اقبل الدعوة في Google Play",abStoreIphone:"ثبّته من App Store.",abStoreAndroid:"ثبّته من Google Play.",abAppStoreBtn:"افتح في App Store",abPlayBtn:"افتح في Google Play",abFeedback:"أخبرني على GitHub بما يعمل وما لا يعمل",abNoteBeta:"تطبيق ST Reborn لأجهزة iPhone وAndroid في مرحلة تجريبية، شارك.",abNoteStore:"تطبيق ST Reborn لأجهزة iPhone وAndroid متوفر الآن في المتاجر.",abNoteOpen:"شارك في النسخة التجريبية",abNoteOpenStore:"احصل على التطبيق",abClose:"إغلاق",abLinkSoon:"سيتوفر الرابط قريبًا."},
+  ja:{abTitle:"iPhone・Android 用 ST Reborn アプリ",abIntro:"iPhone・Android 用 ST Reborn アプリはベータ版です。スピーカーを自動で見つけてリモコンを開きます。プリセット、グループ、Spotify もブラウザーのページと同じように使えますが、本物のアプリです。まだ不具合があるかもしれません。ストアに出す時期はあなたのフィードバックで決まります。",abStoreIntro:"iPhone・Android 用 ST Reborn アプリはストアで公開中です。スピーカーを自動で見つけてリモコンを開きます。プリセット、グループ、Spotify もブラウザーのページと同じように使えますが、本物のアプリです。",abNeeds:"スピーカーには STR 1.17 以降が必要です。",abIphone:"iPhone",abIphoneSteps:"TestFlight をインストールしてから、リンクを開いてください。",abIphoneBtn:"TestFlight のリンクを開く",abAndroid:"Android",abAndroidSteps:"テスターグループに参加してから、Google Play で招待を承認してください。",abAndroidStay:"少なくとも 14 日間はテストに参加し続けてください。Google はそうした人だけを数えます。",abGroupBtn:"1. テスターグループに参加",abOptInBtn:"2. Google Play で招待を承認",abStoreIphone:"App Store からインストールしてください。",abStoreAndroid:"Google Play からインストールしてください。",abAppStoreBtn:"App Store で開く",abPlayBtn:"Google Play で開く",abFeedback:"うまくいくこと、いかないことを GitHub で教えてください",abNoteBeta:"iPhone・Android 用 ST Reborn アプリはベータ版です。参加してください。",abNoteStore:"iPhone・Android 用 ST Reborn アプリがストアで公開されました。",abNoteOpen:"ベータに参加",abNoteOpenStore:"アプリを入手",abClose:"閉じる",abLinkSoon:"リンクはまもなく公開されます。"},
+  lt:{abTitle:"ST Reborn programėlė iPhone ir Android",abIntro:"ST Reborn programėlė iPhone ir Android yra beta versijos. Ji pati suranda tavo garsiakalbius ir atidaro jų pultą su išankstiniais nustatymais, grupėmis ir Spotify, kaip puslapis tavo naršyklėje, tik kaip tikra programėlė. Joje dar gali būti klaidų. Tavo atsiliepimai lemia, kada ji pateks į parduotuves.",abStoreIntro:"ST Reborn programėlė iPhone ir Android jau yra parduotuvėse. Ji pati suranda tavo garsiakalbius ir atidaro jų pultą su išankstiniais nustatymais, grupėmis ir Spotify, kaip puslapis tavo naršyklėje, tik kaip tikra programėlė.",abNeeds:"Tavo garsiakalbiams reikia STR 1.17 ar naujesnės.",abIphone:"iPhone",abIphoneSteps:"Įdiek TestFlight, tada atidaryk nuorodą.",abIphoneBtn:"Atidaryti TestFlight nuorodą",abAndroid:"Android",abAndroidSteps:"Prisijunk prie testuotojų grupės, tada priimk kvietimą Google Play.",abAndroidStay:"Prašau likti teste bent 14 dienų, Google skaičiuoja tik tuos, kurie taip daro.",abGroupBtn:"1. Prisijungti prie testuotojų grupės",abOptInBtn:"2. Priimti kvietimą Google Play",abStoreIphone:"Įdiek ją iš App Store.",abStoreAndroid:"Įdiek ją iš Google Play.",abAppStoreBtn:"Atidaryti App Store",abPlayBtn:"Atidaryti Google Play",abFeedback:"Parašyk man GitHub, kas veikia, o kas ne",abNoteBeta:"ST Reborn programėlė iPhone ir Android yra beta versijos, prisijunk.",abNoteStore:"ST Reborn programėlė iPhone ir Android dabar yra parduotuvėse.",abNoteOpen:"Prisijungti prie beta",abNoteOpenStore:"Gauk programėlę",abClose:"Uždaryti",abLinkSoon:"Nuoroda netrukus bus."},
+  lv:{abTitle:"ST Reborn lietotne iPhone un Android",abIntro:"ST Reborn lietotne iPhone un Android ir beta versijā. Tā pati atrod tavus skaļruņus un atver to pulti ar priekšiestatījumiem, grupām un Spotify, kā lapa tavā pārlūkā, tikai kā īsta lietotne. Tajā vēl var būt kļūdas. Tava atsauksme nosaka, kad tā nonāks veikalos.",abStoreIntro:"ST Reborn lietotne iPhone un Android ir veikalos. Tā pati atrod tavus skaļruņus un atver to pulti ar priekšiestatījumiem, grupām un Spotify, kā lapa tavā pārlūkā, tikai kā īsta lietotne.",abNeeds:"Taviem skaļruņiem vajag STR 1.17 vai jaunāku.",abIphone:"iPhone",abIphoneSteps:"Instalē TestFlight, tad atver saiti.",abIphoneBtn:"Atvērt TestFlight saiti",abAndroid:"Android",abAndroidSteps:"Pievienojies testētāju grupai, tad pieņem uzaicinājumu Google Play.",abAndroidStay:"Lūdzu, paliec testā vismaz 14 dienas, Google skaita tikai tos, kas to dara.",abGroupBtn:"1. Pievienoties testētāju grupai",abOptInBtn:"2. Pieņemt uzaicinājumu Google Play",abStoreIphone:"Instalē to no App Store.",abStoreAndroid:"Instalē to no Google Play.",abAppStoreBtn:"Atvērt App Store",abPlayBtn:"Atvērt Google Play",abFeedback:"Pastāsti man GitHub, kas strādā un kas ne",abNoteBeta:"ST Reborn lietotne iPhone un Android ir beta versijā, piedalies.",abNoteStore:"ST Reborn lietotne iPhone un Android tagad ir veikalos.",abNoteOpen:"Piedalīties beta",abNoteOpenStore:"Iegūsti lietotni",abClose:"Aizvērt",abLinkSoon:"Saite drīzumā būs pieejama."},
+  uk:{abTitle:"Застосунок ST Reborn для iPhone та Android",abIntro:"Застосунок ST Reborn для iPhone та Android у бета-версії. Він сам знаходить твої колонки й відкриває їхній пульт, з пресетами, групами та Spotify, як сторінка у твоєму браузері, але як справжній застосунок. У ньому ще можуть бути помилки. Твої відгуки вирішують, коли він потрапить у магазини.",abStoreIntro:"Застосунок ST Reborn для iPhone та Android уже в магазинах. Він сам знаходить твої колонки й відкриває їхній пульт, з пресетами, групами та Spotify, як сторінка у твоєму браузері, але як справжній застосунок.",abNeeds:"Твоїм колонкам потрібен STR 1.17 або новіший.",abIphone:"iPhone",abIphoneSteps:"Встанови TestFlight, потім відкрий посилання.",abIphoneBtn:"Відкрити посилання TestFlight",abAndroid:"Android",abAndroidSteps:"Приєднайся до тестової групи, потім прийми запрошення в Google Play.",abAndroidStay:"Будь ласка, залишайся в тесті щонайменше 14 днів, Google рахує лише тих, хто так робить.",abGroupBtn:"1. Приєднатися до тестової групи",abOptInBtn:"2. Прийняти запрошення в Google Play",abStoreIphone:"Встанови його з App Store.",abStoreAndroid:"Встанови його з Google Play.",abAppStoreBtn:"Відкрити в App Store",abPlayBtn:"Відкрити в Google Play",abFeedback:"Напиши мені на GitHub, що працює, а що ні",abNoteBeta:"Застосунок ST Reborn для iPhone та Android у бета-версії, долучайся.",abNoteStore:"Застосунок ST Reborn для iPhone та Android тепер у магазинах.",abNoteOpen:"Долучитися до бети",abNoteOpenStore:"Отримати застосунок",abClose:"Закрити",abLinkSoon:"Посилання з'явиться незабаром."},
+  zh:{abTitle:"适用于 iPhone 和 Android 的 ST Reborn App",abIntro:"适用于 iPhone 和 Android 的 ST Reborn App 正在测试中。它会自己找到你的音箱并打开遥控，包括预设、分组和 Spotify，就像浏览器里的页面一样，但它是真正的 App。它可能还有错误。你的反馈决定它何时上架应用商店。",abStoreIntro:"适用于 iPhone 和 Android 的 ST Reborn App 已上架应用商店。它会自己找到你的音箱并打开遥控，包括预设、分组和 Spotify，就像浏览器里的页面一样，但它是真正的 App。",abNeeds:"你的音箱需要 STR 1.17 或更新版本。",abIphone:"iPhone",abIphoneSteps:"安装 TestFlight，然后打开链接。",abIphoneBtn:"打开 TestFlight 链接",abAndroid:"Android",abAndroidSteps:"加入测试群组，然后在 Google Play 中接受邀请。",abAndroidStay:"请至少留在测试中 14 天，Google 只统计这样做的人。",abGroupBtn:"1. 加入测试群组",abOptInBtn:"2. 在 Google Play 中接受邀请",abStoreIphone:"从 App Store 安装。",abStoreAndroid:"从 Google Play 安装。",abAppStoreBtn:"在 App Store 中打开",abPlayBtn:"在 Google Play 中打开",abFeedback:"在 GitHub 上告诉我哪些能用、哪些不能用",abNoteBeta:"适用于 iPhone 和 Android 的 ST Reborn App 正在测试中，欢迎参加。",abNoteStore:"适用于 iPhone 和 Android 的 ST Reborn App 现已上架应用商店。",abNoteOpen:"参加测试",abNoteOpenStore:"获取 App",abClose:"关闭",abLinkSoon:"链接即将提供。"},
+  pt:{abTitle:"O app ST Reborn para iPhone e Android",abIntro:"O app ST Reborn para iPhone e Android está em beta. Ele encontra suas caixas de som sozinho e abre o controle delas, com predefinições, grupos e Spotify, como a página no seu navegador, mas como um app de verdade. Ele ainda pode ter erros. Seu feedback decide quando ele chega às lojas.",abStoreIntro:"O app ST Reborn para iPhone e Android está nas lojas. Ele encontra suas caixas de som sozinho e abre o controle delas, com predefinições, grupos e Spotify, como a página no seu navegador, mas como um app de verdade.",abNeeds:"Suas caixas de som precisam do STR 1.17 ou mais recente.",abIphone:"iPhone",abIphoneSteps:"Instale o TestFlight e depois abra o link.",abIphoneBtn:"Abrir o link do TestFlight",abAndroid:"Android",abAndroidSteps:"Entre no grupo de teste e depois aceite o convite no Google Play.",abAndroidStay:"Fique no teste por pelo menos 14 dias, o Google só conta quem faz isso.",abGroupBtn:"1. Entrar no grupo de teste",abOptInBtn:"2. Aceitar o convite no Google Play",abStoreIphone:"Instale pela App Store.",abStoreAndroid:"Instale pelo Google Play.",abAppStoreBtn:"Abrir na App Store",abPlayBtn:"Abrir no Google Play",abFeedback:"Me conte no GitHub o que funciona e o que não",abNoteBeta:"O app ST Reborn para iPhone e Android está em beta, participe.",abNoteStore:"O app ST Reborn para iPhone e Android já está nas lojas.",abNoteOpen:"Participar do beta",abNoteOpenStore:"Baixe o app",abClose:"Fechar",abLinkSoon:"O link chega em breve."},
+  sv:{abTitle:"ST Reborn-appen för iPhone och Android",abIntro:"ST Reborn-appen för iPhone och Android är i beta. Den hittar dina högtalare själv och öppnar deras fjärrkontroll, med förval, grupper och Spotify, som sidan i din webbläsare, men som en riktig app. Den kan fortfarande ha fel. Din feedback avgör när den kommer till butikerna.",abStoreIntro:"ST Reborn-appen för iPhone och Android finns i butikerna. Den hittar dina högtalare själv och öppnar deras fjärrkontroll, med förval, grupper och Spotify, som sidan i din webbläsare, men som en riktig app.",abNeeds:"Dina högtalare behöver STR 1.17 eller nyare.",abIphone:"iPhone",abIphoneSteps:"Installera TestFlight och öppna sedan länken.",abIphoneBtn:"Öppna TestFlight-länken",abAndroid:"Android",abAndroidSteps:"Gå med i testgruppen och acceptera sedan inbjudan i Google Play.",abAndroidStay:"Stanna i testet i minst 14 dagar, Google räknar bara de som gör det.",abGroupBtn:"1. Gå med i testgruppen",abOptInBtn:"2. Acceptera inbjudan i Google Play",abStoreIphone:"Installera den från App Store.",abStoreAndroid:"Installera den från Google Play.",abAppStoreBtn:"Öppna i App Store",abPlayBtn:"Öppna i Google Play",abFeedback:"Berätta på GitHub vad som fungerar och vad som inte gör det",abNoteBeta:"ST Reborn-appen för iPhone och Android är i beta, var med.",abNoteStore:"ST Reborn-appen för iPhone och Android finns nu i butikerna.",abNoteOpen:"Var med i betan",abNoteOpenStore:"Skaffa appen",abClose:"Stäng",abLinkSoon:"Länken kommer snart."},
+  da:{abTitle:"ST Reborn-appen til iPhone og Android",abIntro:"ST Reborn-appen til iPhone og Android er i beta. Den finder selv dine højttalere og åbner deres fjernbetjening, med forudindstillinger, grupper og Spotify, som siden i din browser, men som en rigtig app. Den kan stadig have fejl. Din feedback afgør, hvornår den kommer i butikkerne.",abStoreIntro:"ST Reborn-appen til iPhone og Android er i butikkerne. Den finder selv dine højttalere og åbner deres fjernbetjening, med forudindstillinger, grupper og Spotify, som siden i din browser, men som en rigtig app.",abNeeds:"Dine højttalere skal have STR 1.17 eller nyere.",abIphone:"iPhone",abIphoneSteps:"Installer TestFlight, og åbn så linket.",abIphoneBtn:"Åbn TestFlight-linket",abAndroid:"Android",abAndroidSteps:"Bliv medlem af testgruppen, og accepter så invitationen i Google Play.",abAndroidStay:"Bliv i testen i mindst 14 dage, Google tæller kun dem, der gør det.",abGroupBtn:"1. Bliv medlem af testgruppen",abOptInBtn:"2. Accepter invitationen i Google Play",abStoreIphone:"Installer den fra App Store.",abStoreAndroid:"Installer den fra Google Play.",abAppStoreBtn:"Åbn i App Store",abPlayBtn:"Åbn i Google Play",abFeedback:"Fortæl mig på GitHub, hvad der virker, og hvad der ikke gør",abNoteBeta:"ST Reborn-appen til iPhone og Android er i beta, vær med.",abNoteStore:"ST Reborn-appen til iPhone og Android er nu i butikkerne.",abNoteOpen:"Vær med i betaen",abNoteOpenStore:"Hent appen",abClose:"Luk",abLinkSoon:"Linket kommer snart."},
+  nb:{abTitle:"ST Reborn-appen for iPhone og Android",abIntro:"ST Reborn-appen for iPhone og Android er i beta. Den finner høyttalerne dine selv og åpner fjernkontrollen deres, med forhåndsvalg, grupper og Spotify, som siden i nettleseren din, men som en ekte app. Den kan fortsatt ha feil. Tilbakemeldingen din avgjør når den kommer i butikkene.",abStoreIntro:"ST Reborn-appen for iPhone og Android er i butikkene. Den finner høyttalerne dine selv og åpner fjernkontrollen deres, med forhåndsvalg, grupper og Spotify, som siden i nettleseren din, men som en ekte app.",abNeeds:"Høyttalerne dine trenger STR 1.17 eller nyere.",abIphone:"iPhone",abIphoneSteps:"Installer TestFlight, og åpne så lenken.",abIphoneBtn:"Åpne TestFlight-lenken",abAndroid:"Android",abAndroidSteps:"Bli med i testgruppen, og godta så invitasjonen i Google Play.",abAndroidStay:"Bli i testen i minst 14 dager, Google teller bare dem som gjør det.",abGroupBtn:"1. Bli med i testgruppen",abOptInBtn:"2. Godta invitasjonen i Google Play",abStoreIphone:"Installer den fra App Store.",abStoreAndroid:"Installer den fra Google Play.",abAppStoreBtn:"Åpne i App Store",abPlayBtn:"Åpne i Google Play",abFeedback:"Fortell meg på GitHub hva som virker og hva som ikke gjør det",abNoteBeta:"ST Reborn-appen for iPhone og Android er i beta, bli med.",abNoteStore:"ST Reborn-appen for iPhone og Android er nå i butikkene.",abNoteOpen:"Bli med i betaen",abNoteOpenStore:"Last ned appen",abClose:"Lukk",abLinkSoon:"Lenken kommer snart."},
+  fi:{abTitle:"ST Reborn -sovellus iPhonelle ja Androidille",abIntro:"ST Reborn -sovellus iPhonelle ja Androidille on betavaiheessa. Se löytää kaiuttimesi itse ja avaa niiden kaukosäätimen, pikavalintoineen, ryhmineen ja Spotifyineen, kuten selaimesi sivu, mutta oikeana sovelluksena. Siinä voi vielä olla virheitä. Palautteesi ratkaisee, milloin se tulee kauppoihin.",abStoreIntro:"ST Reborn -sovellus iPhonelle ja Androidille on kaupoissa. Se löytää kaiuttimesi itse ja avaa niiden kaukosäätimen, pikavalintoineen, ryhmineen ja Spotifyineen, kuten selaimesi sivu, mutta oikeana sovelluksena.",abNeeds:"Kaiuttimesi tarvitsevat STR 1.17:n tai uudemman.",abIphone:"iPhone",abIphoneSteps:"Asenna TestFlight ja avaa sitten linkki.",abIphoneBtn:"Avaa TestFlight-linkki",abAndroid:"Android",abAndroidSteps:"Liity testiryhmään ja hyväksy sitten kutsu Google Playssa.",abAndroidStay:"Pysy testissä vähintään 14 päivää, Google laskee vain ne, jotka tekevät niin.",abGroupBtn:"1. Liity testiryhmään",abOptInBtn:"2. Hyväksy kutsu Google Playssa",abStoreIphone:"Asenna se App Storesta.",abStoreAndroid:"Asenna se Google Playsta.",abAppStoreBtn:"Avaa App Storessa",abPlayBtn:"Avaa Google Playssa",abFeedback:"Kerro minulle GitHubissa, mikä toimii ja mikä ei",abNoteBeta:"ST Reborn -sovellus iPhonelle ja Androidille on betavaiheessa, tule mukaan.",abNoteStore:"ST Reborn -sovellus iPhonelle ja Androidille on nyt kaupoissa.",abNoteOpen:"Liity betaan",abNoteOpenStore:"Hanki sovellus",abClose:"Sulje",abLinkSoon:"Linkki tulee pian."},
+};
+// appBeta is the switch as the speaker read it from the website; null until
+// it answered. The links are checked again here, each only on its own store
+// host over https, so nothing else can ever become a button.
+var appBeta = null;
+var AB_HOSTS = { ios:'testflight.apple.com', androidGroup:'groups.google.com', androidOptIn:'play.google.com', feedback:'github.com', iosStore:'apps.apple.com', androidStore:'play.google.com' };
+function abLink(field, raw) {
+  if (typeof raw !== 'string' || !raw) return '';
+  var u; try { u = new URL(raw); } catch (e) { return ''; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return '';
+  if (u.hostname.toLowerCase() !== AB_HOSTS[field]) return '';
+  if (field === 'feedback' && !(u.pathname === '/JRpersonal/streborn' || u.pathname.indexOf('/JRpersonal/streborn/') === 0)) return '';
+  return u.href;
+}
+function abNormalize(raw) {
+  var off = { state:'off' };
+  if (!raw || typeof raw !== 'object') return off;
+  var c = { state: String(raw.state || '').toLowerCase() };
+  for (var f in AB_HOSTS) c[f] = abLink(f, raw[f]);
+  // A link that is missing or not a real store link leaves its step in place
+  // with "The link follows shortly"; feedback without a thread goes to the
+  // Discussions.
+  if (c.state === 'beta') { c.iosStore = ''; c.androidStore = ''; }
+  else if (c.state === 'store') { c.ios = ''; c.androidGroup = ''; c.androidOptIn = ''; }
+  else return off;
+  if (!c.feedback) c.feedback = 'https://github.com/JRpersonal/streborn/discussions';
+  return c;
+}
+// abPlatform: an iPhone (or iPad) sees only the iPhone way, an Android phone
+// only the Android way, anything else (a computer) both.
+function abPlatform() {
+  var ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'other';
+}
+function abStore() { try { return window.localStorage || null; } catch (e) { return null; } }
+function abGet(k) { var s = abStore(); if (!s) return '1'; try { return s.getItem(k); } catch (e) { return '1'; } }
+function abSet(k) { var s = abStore(); if (!s) return; try { s.setItem(k, '1'); } catch (e) {} }
+// abWays lists what this device can follow: [{title, steps, stay, links:[{url,label}], soon}].
+// A step whose link is not there yet keeps its place and says it follows shortly.
+function abWays(c) {
+  var plat = abPlatform(), out = [];
+  var ios = plat !== 'android', android = plat !== 'ios';
+  function way(title, steps, stay, links) {
+    var have = links.filter(function(l){ return !!l.url; });
+    out.push({ title:title, steps:steps, stay:stay, links:have, soon: have.length < links.length });
+  }
+  if (c.state === 'store') {
+    if (ios) way(T.abIphone, T.abStoreIphone, '', [{ url:c.iosStore, label:T.abAppStoreBtn }]);
+    if (android) way(T.abAndroid, T.abStoreAndroid, '', [{ url:c.androidStore, label:T.abPlayBtn }]);
+  } else {
+    if (ios) way(T.abIphone, T.abIphoneSteps, '', [{ url:c.ios, label:T.abIphoneBtn }]);
+    if (android) way(T.abAndroid, T.abAndroidSteps, T.abAndroidStay, [{ url:c.androidGroup, label:T.abGroupBtn }, { url:c.androidOptIn, label:T.abOptInBtn }]);
+  }
+  return out;
+}
+function paintAppBeta() {
+  var card = document.getElementById('appBetaCard'), note = document.getElementById('appBetaNote');
+  if (!card || !note || typeof T === 'undefined') return;
+  var c = appBeta || { state:'off' };
+  var ways = (c.state === 'beta' || c.state === 'store') ? abWays(c) : [];
+  var on = ways.length > 0;
+  card.hidden = !on;
+  var dot = document.getElementById('appBetaDot');
+  if (!on) {
+    note.hidden = true;
+    if (dot) dot.remove();
+    return;
+  }
+  var store = c.state === 'store';
+  document.getElementById('appBetaTitle').textContent = T.abTitle;
+  document.getElementById('appBetaIntro').textContent = store ? T.abStoreIntro : T.abIntro;
+  document.getElementById('appBetaNeeds').textContent = T.abNeeds;
+  var box = document.getElementById('appBetaWays');
+  box.textContent = '';
+  ways.forEach(function(w){
+    var d = document.createElement('div'); d.className = 'ab-way';
+    var h = document.createElement('div'); h.className = 'ab-way-h'; h.textContent = w.title; d.appendChild(h);
+    var p = document.createElement('p'); p.textContent = w.steps; d.appendChild(p);
+    w.links.forEach(function(l){
+      var a = document.createElement('a'); a.className = 'btn'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = l.label; d.appendChild(a);
+    });
+    if (w.soon) { var so = document.createElement('p'); so.className = 'ab-fine'; so.textContent = T.abLinkSoon; d.appendChild(so); }
+    if (w.stay) { var st = document.createElement('p'); st.className = 'ab-fine'; st.textContent = w.stay; d.appendChild(st); }
+    box.appendChild(d);
+  });
+  var fb = document.getElementById('appBetaFeedback');
+  fb.href = c.feedback; fb.textContent = T.abFeedback; fb.hidden = false;
+  // The one-time note, once per state: closed for the beta, it comes back
+  // once more when the app reaches the stores.
+  note.hidden = abGet('str.appBetaNoteClosed.' + c.state) === '1';
+  document.getElementById('appBetaNoteTxt').textContent = store ? T.abNoteStore : T.abNoteBeta;
+  document.getElementById('appBetaNoteOpen').textContent = store ? T.abNoteOpenStore : T.abNoteOpen;
+  var cl = document.getElementById('appBetaNoteClose'); cl.setAttribute('aria-label', T.abClose); cl.title = T.abClose;
+  note.setAttribute('aria-label', T.abTitle);
+  // The dot on More until More was opened once with the card on it.
+  var more = document.getElementById('tabMore');
+  var seen = abGet('str.appBetaSeen.' + c.state) === '1';
+  if (more && !seen && !dot) {
+    dot = document.createElement('span'); dot.className = 'ab-dot'; dot.id = 'appBetaDot';
+    dot.setAttribute('aria-hidden', 'true');
+    more.appendChild(dot);
+  } else if (seen && dot) dot.remove();
+}
+function appBetaSeen() {
+  if (!appBeta || appBeta.state === 'off') return;
+  abSet('str.appBetaSeen.' + appBeta.state);
+  var dot = document.getElementById('appBetaDot'); if (dot) dot.remove();
+}
+function appBetaCloseNote() {
+  if (appBeta) abSet('str.appBetaNoteClosed.' + appBeta.state);
+  var note = document.getElementById('appBetaNote'); if (note) note.hidden = true;
+}
+(function wireAppBeta(){
+  var cl = document.getElementById('appBetaNoteClose');
+  if (cl) cl.addEventListener('click', appBetaCloseNote);
+  var op = document.getElementById('appBetaNoteOpen');
+  if (op) op.addEventListener('click', function(){
+    appBetaCloseNote();
+    // More opens at its top, and the card is the first thing on it.
+    showTab('More');
+  });
+})();
+// Read once per page load: the speaker keeps the website's answer for hours,
+// so this is no website request per visit. Inside the app nothing is asked.
+function loadAppBeta() {
+  if (document.documentElement.classList.contains('inapp')) return;
+  fetch('/api/mobile-beta').then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    appBeta = abNormalize(j);
+    paintAppBeta();
+  }).catch(function(){});
+}
+loadAppBeta();
 var T = pickDict();
 // The UI 2.0 preview switch, read once (the head script set html.ui2 from it).
 var ui2On = !!(window.ui2Get && window.ui2Get());
@@ -1970,6 +2161,7 @@ function applyStaticI18n() {
   var bs = document.getElementById('btnSearch'); if (bs) bs.setAttribute('aria-label', T.searchBtn);
   var bd = document.getElementById('btnDiag'); if (bd) bd.setAttribute('aria-label', T.diagBtn);
   buildShareButtons();
+  paintAppBeta();
   if (ui2On) ui2ApplyI18n();
 }
 
@@ -6655,6 +6847,7 @@ function showTab(name) {
   // The update card on More warns when this speaker is grouped, so it needs the
   // group as it is now, not as it was when the page opened (#1339).
   if (name === 'More') loadDisplayCard();
+  if (name === 'More') appBetaSeen();
   if (name === 'More') loadStartVol();
   if (name === 'More') loadDeezerCard();
   if (name === 'More') loadZone();

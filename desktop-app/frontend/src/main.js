@@ -81,6 +81,7 @@ import {
   BrowseLibrary,
   LogClientError,
   BrowserOpenURL,
+  MobileBeta,
   GetArcade,
   CheckFirewall,
   AllowThroughFirewall,
@@ -88,6 +89,7 @@ import {
   ResolveOSUpdateHint,
 } from './api.js';
 import { windowHidden } from './statuspause.js';
+import { mountMobileApp, syncMobileApp, MOBILE_APP_FEATURE_ID, MOBILE_APP_VIEW, mobileAppTabLabel, mobileAppConfig } from './mobileapp.js';
 import { anyRetryPending } from './stuckbuffering.js';
 import { trackWindowFront } from './windowfront.js';
 import { isMacOS } from './views/setup/shared.js';
@@ -678,6 +680,7 @@ document.querySelector('#app').innerHTML = `
     <button class="tab-btn" data-view="setup">${escapeHtml(t('nav.setupStick'))}</button>
     <button class="tab-btn" data-view="multiroom">${escapeHtml(t('nav.multiroom'))}<span class="tab-badge" id="multiroomTabBadge" hidden></span></button>
     <button class="tab-btn" data-view="spotify">${escapeHtml(t('nav.spotify'))}</button>
+    <button class="tab-btn tab-btn--mapp" data-view="mobileapp" hidden><span class="mapp-tab-text">${escapeHtml(mobileAppTabLabel(mobileAppConfig()))}</span></button>
     <button class="tab-btn" data-view="wishes">${escapeHtml(t('nav.wishes'))}</button>
   </div>
   <div id="globalSecurityBanner" class="global-security-banner hidden">
@@ -695,6 +698,7 @@ document.querySelector('#app').innerHTML = `
   <div id="view-multiroom" class="view hidden"></div>
   <div id="view-spotify" class="view hidden"></div>
   <div id="view-wishes" class="view hidden"></div>
+  <div id="view-mobileapp" class="view hidden"></div>
 
   <div class="modal hidden" id="pickModal">
     <div class="modal-content">
@@ -959,6 +963,9 @@ const NEW_FEATURES = [
   { id: '2026-08-permanent-group', view: 'multiroom' },
   { id: '2026-08-copy-presets', view: 'settings' },
   { id: '2026-08-recently-played', view: 'recent' },
+  // The mobile app beta (mobileapp.js): the tab only shows once the beta is
+  // open, and the dot with it.
+  { id: MOBILE_APP_FEATURE_ID, view: MOBILE_APP_VIEW },
 ];
 const SEEN_FEATURES_KEY = 'str.seenFeatures';
 function seenFeatureSet() {
@@ -1030,6 +1037,9 @@ function switchView(view) {
   closeKeyCopyReviewOutside($(`view-${view}`));
   $('view-spotify').classList.toggle('hidden', view !== 'spotify');
   $('view-wishes').classList.toggle('hidden', view !== 'wishes');
+  // The mobile app tab (mobileapp.js), and its one-time card on the Radio screen.
+  $('view-mobileapp').classList.toggle('hidden', view !== MOBILE_APP_VIEW);
+  syncMobileApp(view);
   // The UI 2.0 Speakers list is a view of the preview shell only
   // (shell2/speakers); without the shell the node does not exist.
   const speakersView = $('view-speakers');
@@ -1485,6 +1495,15 @@ if (getUi2Preview()) safeMountShell2();
 mountTitleExpand();
 // The one-time note about the preview: how to switch it on, how to go back,
 // where to say what works (#2219). Closed once, it stays away.
+// The mobile app beta: its tab in both layouts and the one-time card on the
+// Radio screen, all hidden until the website says the beta is open
+// (mobileapp.js, discussion #1123).
+mountMobileApp({
+  fetchConfig: () => MobileBeta(),
+  openUrl: (url) => BrowserOpenURL(url),
+  switchView: (v) => switchView(v),
+  onChange: () => renderNavDots(),
+});
 mountUi2Invite(document.getElementById('ui2InviteBanner'), {
   preview: getUi2Preview(),
   canKeep: canKeepUi2Preview(),

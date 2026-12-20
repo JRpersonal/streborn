@@ -40,12 +40,17 @@ Speaker firmware too old? [`docs/FIRMWARE-UPDATE.md`](./docs/FIRMWARE-UPDATE.md)
 
 Install stops because the speaker was reset and never set up again, or it still carries a previous owner's setup? [`docs/RESET-AND-SETUP.md`](./docs/RESET-AND-SETUP.md) walks through a factory reset and one setup in the Bose SoundTouch app.
 
+## ST Reborn app (beta)
+
+STR's own app for iPhone and Android is in a public beta: it finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the phone page in your browser, but as a real app. How to join (TestFlight on the iPhone, a tester group and Google Play on Android) is on **[st-reborn.de/app](https://st-reborn.de/app)**, and once the beta is open the desktop app and the phone page show it too. The tester guide, with how to report a bug: [`docs/MOBILE-BETA.md`](./docs/MOBILE-BETA.md).
+
 ## Community apps
 
 Independent community projects that build on STR:
 
 - [Remote for SoundTouchReborn](https://apps.apple.com/app/id6811924121) for iPhone, free, by Wagges ([discussion #1233](https://github.com/JRpersonal/streborn/discussions/1233)).
 - [SoundFork](https://github.com/twitnic/SoundFork) for Android 14 and newer, by twitnic, early version without a download yet ([discussion #456](https://github.com/JRpersonal/streborn/discussions/456)).
+- [Ragutis Remote](https://github.com/JRpersonal/streborn/discussions/1738) for Android, by K-Cosmo, in a Google Play closed beta that you join through its tester group ([discussion #1738](https://github.com/JRpersonal/streborn/discussions/1738)).
 - [SoundRebornRemote](https://github.com/ben240374/SoundRebornRemote) for Android 7 and newer, by ben240374: both rows of keys with station logos, groups and permanent groups, alarms and start volume, copying keys to another speaker, Spotify like and dislike, and recording internet radio, in five languages. Signed APK and manuals on GitHub.
 
 ## Help and community
