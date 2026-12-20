@@ -791,6 +791,48 @@ export namespace main {
 	}
 	
 	
+	export class KeyShareStep {
+	    host: string;
+	    port: number;
+	    slot: number;
+	    name: string;
+	    action: string;
+	    replaces?: string;
+	    onSlot?: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new KeyShareStep(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.slot = source["slot"];
+	        this.name = source["name"];
+	        this.action = source["action"];
+	        this.replaces = source["replaces"];
+	        this.onSlot = source["onSlot"];
+	        this.error = source["error"];
+	    }
+	}
+	export class KeyShareTarget {
+	    host: string;
+	    port: number;
+	    slot: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new KeyShareTarget(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.slot = source["slot"];
+	    }
+	}
 	export class LibraryContainer {
 	    id: string;
 	    parentID: string;

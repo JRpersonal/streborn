@@ -341,7 +341,7 @@ export function syncUi2Keys() {
       body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
       body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
     });
-    const chrome = [['.ren', 'ui2.radio.keyRename'], ['.del', 'ui2.radio.keyClear']];
+    const chrome = [['.share', 'keyShare.btnTitle'], ['.ren', 'ui2.radio.keyRename'], ['.del', 'ui2.radio.keyClear']];
     for (const [sel, key] of chrome) {
       const el = tile.querySelector(sel);
       if (!el) continue;
@@ -395,7 +395,7 @@ export function keyFocusMark() {
   if (!grid || !a || !grid.contains(a)) return null;
   const tile = a.closest('.preset');
   if (!tile) return null;
-  const part = a.classList.contains('ren') ? 'ren' : a.classList.contains('del') ? 'del' : 'body';
+  const part = a.classList.contains('ren') ? 'ren' : a.classList.contains('del') ? 'del' : a.classList.contains('share') ? 'share' : 'body';
   return { slot: tile.dataset.slot, part };
 }
 
@@ -408,7 +408,7 @@ export function restoreKeyFocus(mark) {
   if (!grid) return;
   const tile = [...grid.querySelectorAll('.preset')].find((el) => el.dataset.slot === mark.slot);
   if (!tile) return;
-  const sel = mark.part === 'ren' ? '.ren' : mark.part === 'del' ? '.del' : '.preset-body[role="button"]';
+  const sel = mark.part === 'ren' ? '.ren' : mark.part === 'del' ? '.del' : mark.part === 'share' ? '.share' : '.preset-body[role="button"]';
   let el = tile.querySelector(sel) || tile.querySelector('.preset-body[role="button"]');
   // An empty key is a button of its own in the Tab order; any other tile
   // without a control only takes the focus back.

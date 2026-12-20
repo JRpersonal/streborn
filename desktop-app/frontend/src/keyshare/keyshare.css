@@ -1,0 +1,56 @@
+/* keyshare/dialog.js: sharing one key onto keys of other speakers.
+   One row per speaker, one cell per key. The table scrolls on its own, so a
+   network of many speakers (or twelve keys each) keeps the buttons in view. */
+.modal-content.keyshare-modal {
+  max-width: min(1120px, 96vw); width: 100%; max-height: 92vh;
+  display: flex; flex-direction: column;
+  --keyshare-bg: var(--c-surface-2);
+}
+.keyshare-body { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 4px 0 6px; }
+.keyshare-grid { border-collapse: separate; border-spacing: 4px; font-size: 12px; }
+.keyshare-grid th { font-weight: 600; text-align: start; vertical-align: middle; }
+.keyshare-grid thead th { text-align: center; position: sticky; top: 0; background: var(--keyshare-bg); z-index: 2; }
+/* The name column keeps its width however many keys follow: a table cell
+   ignores min-width, so the width sits on a box inside it. Sticky, so the
+   names stay in view while the keys scroll sideways. */
+.keyshare-grid thead th:first-child { inset-inline-start: 0; z-index: 3; }
+.keyshare-speaker { position: sticky; inset-inline-start: 0; background: var(--keyshare-bg); z-index: 1; padding: 0; }
+.keyshare-speaker-in { width: 10rem; padding-inline-end: 6px; }
+.keyshare-speaker strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keyshare-speaker .muted { display: block; padding: 0; font-weight: 400; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+.keyshare-col {
+  min-width: 2.2rem; padding: 2px 6px; font: inherit; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--c-border-2); border-radius: 5px; background: transparent; color: inherit;
+}
+.keyshare-col[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); }
+.keyshare-col:disabled { cursor: default; opacity: 0.45; }
+.keyshare-cell {
+  display: flex; align-items: center; gap: 5px; width: 7.2rem; min-height: 2.4rem; padding: 3px 5px;
+  font: inherit; text-align: start; color: inherit; cursor: pointer;
+  background: var(--c-surface-2); border: 1px solid var(--c-border-2); border-radius: 6px;
+}
+.keyshare-cell img { width: 20px; height: 20px; border-radius: 3px; flex: 0 0 auto; }
+.keyshare-cell .keyshare-name {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+}
+.keyshare-cell.is-empty { background: transparent; border-style: dashed; color: var(--c-muted); }
+.keyshare-cell[aria-pressed="true"] { border: 2px solid var(--brand); padding: 2px 4px; background: color-mix(in srgb, var(--brand) 18%, var(--c-surface-2)); }
+.keyshare-cell:disabled { cursor: default; opacity: 0.5; }
+.keyshare-cell.is-source { opacity: 1; border: 2px solid var(--c-text-2); padding: 2px 4px; }
+.keyshare-cell.is-source .keyshare-mark { font-size: 10px; font-weight: 600; }
+.keyshare-cell.is-done { border-color: var(--c-ok, #3a9b5c); }
+.keyshare-row-off th, .keyshare-row-off .keyshare-cell { opacity: 0.55; }
+.keyshare-na { width: 7.2rem; }
+.keyshare-status { min-height: 1.2em; margin: 4px 0 8px; font-size: 13px; color: var(--c-muted); overflow-wrap: anywhere; }
+.keyshare-note { margin: 0 0 8px; font-size: 13px; }
+.keyshare-review h4 { margin: 10px 0 2px; font-size: 13px; }
+.keyshare-line { margin: 0 0 2px; font-size: 13px; overflow-wrap: anywhere; }
+.keyshare-line.is-replace, .keyshare-line.is-warn { color: var(--c-warn-text, var(--c-warn-bg)); }
+.keyshare-line.is-skip, .keyshare-line.is-unknown { color: var(--c-muted); }
+.keyshare-line.is-error { color: var(--signal-red); }
+.keyshare-line.is-ok { color: inherit; }
+.keyshare-results { margin: 0; padding: 0; list-style: none; }
+/* The Share button in a key's head: the same size as rename and clear. */
+.preset .share { color: var(--c-faint); cursor: pointer; padding: 0 4px; line-height: 1; display: inline-flex; align-items: center; }
+.preset .share:hover { color: var(--c-text); }
