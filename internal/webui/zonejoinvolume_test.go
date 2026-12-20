@@ -368,3 +368,74 @@ func TestMatchNewMembersSkipsANonLANMember(t *testing.T) {
 		t.Fatalf("no non-LAN member may be dialled, wrote %v", f.writes)
 	}
 }
+
+// #2664: a Wireless Link Adapter leading a group sits at 100 because it feeds
+// an amplifier; the ST20 that joined it went to full volume. A line-out leader
+// shares no listening level, so nobody is written.
+func TestMatchNewMembersSkipsALineOutLeader(t *testing.T) {
+	t.Parallel()
+	f := newFakeVolumes()
+	f.level["192.168.10.10"] = 100
+	f.level["192.168.10.11"] = 30
+	s := newJoinVolServer("192.168.10.10")
+	s.boxNameFn = func() (string, string) { return "Link", "SoundTouch Wireless Link Adapter" }
+	withFakeVolumes(s, f)
+	s.matchNewMembersToMasterVolume([]boxapi.ZoneMember{member("AA", "192.168.10.11")}, s.zoneFormSeq.Load())
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.writes) != 0 || f.level["192.168.10.11"] != 30 {
+		t.Fatalf("a line-out leader must not set the joiner's volume, writes=%v level=%d", f.writes, f.level["192.168.10.11"])
+	}
+}
+
+// A loud group never raises a joiner above the ceiling by itself, and a joiner
+// that already sits above the ceiling keeps its level.
+func TestMatchNewMembersCapsTheRaise(t *testing.T) {
+	t.Parallel()
+	f := newFakeVolumes()
+	f.level["192.168.10.10"] = 90 // the leader, loud
+	f.level["192.168.10.11"] = 30 // quiet joiner
+	f.level["192.168.10.12"] = 70 // joiner already loud by its owner's choice
+	s := newJoinVolServer("192.168.10.10")
+	s.boxNameFn = func() (string, string) { return "Kitchen", "SoundTouch 20" }
+	withFakeVolumes(s, f)
+	s.matchNewMembersToMasterVolume([]boxapi.ZoneMember{
+		member("AA", "192.168.10.11"),
+		member("BB", "192.168.10.12"),
+	}, s.zoneFormSeq.Load())
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if got := f.level["192.168.10.11"]; got != joinVolumeRaiseCeiling {
+		t.Fatalf("a quiet joiner must be raised to the ceiling %d at most, got %d", joinVolumeRaiseCeiling, got)
+	}
+	if got := f.level["192.168.10.12"]; got != 70 {
+		t.Fatalf("a joiner already above the ceiling keeps its own level, got %d", got)
+	}
+}
+
+func TestJoinTargetLevel(t *testing.T) {
+	t.Parallel()
+	c := joinVolumeRaiseCeiling
+	for _, tc := range []struct {
+		want, cur int
+		known     bool
+		out       int
+	}{
+		{12, 30, true, 12}, // quiet group: lowering is fine
+		{c, 10, true, c},   // at the ceiling: applied
+		{100, 30, true, c}, // loud group, quiet joiner: capped
+		{100, 0, false, c}, // joiner unreadable: capped
+		{80, 90, true, 80}, // joiner louder than the group: lowered to it
+		{80, 60, true, 60}, // joiner above the ceiling, below the group: kept
+		{80, c, true, c},   // joiner exactly at the ceiling: kept
+	} {
+		if got := joinTargetLevel(tc.want, tc.cur, tc.known); got != tc.out {
+			t.Errorf("joinTargetLevel(%d, %d, %v) = %d, want %d", tc.want, tc.cur, tc.known, got, tc.out)
+		}
+	}
+	if lineOutLeader("SoundTouch 20") || !lineOutLeader("SoundTouch Wireless Link Adapter") {
+		t.Fatal("lineOutLeader misclassifies")
+	}
+}
