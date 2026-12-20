@@ -19,6 +19,9 @@ cask "st-reborn" do
   depends_on macos: ">= :monterey"
 
   app "ST Reborn.app"
+  # strctl, the command-line tool for scripts and AI agents, ships inside the
+  # bundle; the release workflow adds this line to the tap's cask.
+  binary "#{appdir}/ST Reborn.app/Contents/MacOS/strctl"
 
   zap trash: [
     "~/Library/Application Support/ST Reborn",

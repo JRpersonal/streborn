@@ -4,7 +4,7 @@
 # the runtime libraries pulled in by their package manager instead of a
 # missing-library error.
 #
-#   build-rpm.sh <binary> <version> <amd64|arm64> <out.rpm>
+#   build-rpm.sh <binary> <version> <amd64|arm64> <out.rpm> [<strctl>]
 #
 # <version> is the release tag (v1.0.13), or dev-<hash> on a dry run. It needs
 # rpmbuild, which the Ubuntu runners get from the "rpm" package; building an
@@ -20,6 +20,9 @@ set -eu
 BIN=$1
 VERSION=$2
 OUT=$4
+# strctl, the command-line tool for scripts and AI agents, goes to
+# /usr/bin/strctl when its path is given.
+STRCTL=${5:-}
 case "$3" in
   amd64) ARCH=x86_64 ;;
   arm64) ARCH=aarch64 ;;
@@ -46,6 +49,11 @@ here=$(cd "$(dirname "$0")/../.." && pwd)
 PAYLOAD="$ROOT/payload"
 
 install -D -m 755 "$BIN" "$PAYLOAD/usr/bin/st-reborn"
+STRCTL_FILE=""
+if [ -n "$STRCTL" ]; then
+  install -D -m 755 "$STRCTL" "$PAYLOAD/usr/bin/strctl"
+  STRCTL_FILE="/usr/bin/strctl"
+fi
 install -D -m 644 "$here/packaging/linux/st-reborn.desktop" "$PAYLOAD/usr/share/applications/st-reborn.desktop"
 for s in 128 256 512; do
   install -D -m 644 "$here/packaging/linux/icons/st-reborn-$s.png" "$PAYLOAD/usr/share/icons/hicolor/${s}x${s}/apps/st-reborn.png"
@@ -89,6 +97,7 @@ cp -a "$PAYLOAD/." %{buildroot}/
 
 %files
 /usr/bin/st-reborn
+$STRCTL_FILE
 /usr/share/applications/st-reborn.desktop
 /usr/share/icons/hicolor/*/apps/st-reborn.png
 %license /usr/share/licenses/st-reborn/LICENSE
