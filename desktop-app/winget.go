@@ -333,6 +333,21 @@ func updateWingetRecord(rec wingetRecord, exe, version, sha string) error {
 	return rec.SetString("DisplayVersion", version)
 }
 
+// wingetRecordStale says whether winget's record disagrees with the build
+// running from its file: another version or another checksum. An app update
+// from v1.20.2 or v1.20.3 swapped the file and wrote the new checksum but the
+// OLD version (applyWindows read the version through the loader, which still
+// answered with the running image), so `winget list` kept naming the old
+// version. healWingetRecord mends such a record at start.
+func wingetRecordStale(rec wingetRecord, version, sha string) bool {
+	have, err := rec.GetString("DisplayVersion")
+	if err != nil || have != version {
+		return true
+	}
+	sum, err := rec.GetString("SHA256")
+	return err != nil || !strings.EqualFold(sum, sha)
+}
+
 // samePath compares two Windows paths the way the file system does:
 // case-insensitive, either separator, no trailing separator.
 func samePath(a, b string) bool {

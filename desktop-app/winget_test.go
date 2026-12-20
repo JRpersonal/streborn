@@ -278,3 +278,39 @@ func TestWingetNeverManagedOffWindows(t *testing.T) {
 		t.Error("a non-Windows build reported a winget install")
 	}
 }
+
+// TestWingetRecordStale: the record the v1.20.2/v1.20.3 update left behind
+// (new checksum, old version) is stale and gets mended at start; a record that
+// names this build exactly is left alone.
+func TestWingetRecordStale(t *testing.T) {
+	sum := strings.Repeat("ab", 32)
+	left := fakeRecord{"DisplayVersion": "1.20.3", "SHA256": sum}
+	if !wingetRecordStale(left, "1.20.4", sum) {
+		t.Error("a record naming the old version over the new checksum is not stale")
+	}
+	if !wingetRecordStale(fakeRecord{"DisplayVersion": "1.20.4", "SHA256": "00"}, "1.20.4", sum) {
+		t.Error("a record with another checksum is not stale")
+	}
+	if !wingetRecordStale(fakeRecord{"SHA256": sum}, "1.20.4", sum) {
+		t.Error("a record without a version is not stale")
+	}
+	if wingetRecordStale(fakeRecord{"DisplayVersion": "1.20.4", "SHA256": strings.ToUpper(sum)}, "1.20.4", sum) {
+		t.Error("a record that names this build is stale")
+	}
+}
+
+// TestApplyWindowsReadsTheDownloadedVersion guards the v1.20.4 finding: after
+// the rename, the loader still answers the old version for the running exe's
+// path, so the winget record must get the version of the downloaded file.
+func TestApplyWindowsReadsTheDownloadedVersion(t *testing.T) {
+	src, err := os.ReadFile("update_app.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "a.syncWingetRecord(wingetExe, updateVersionOf(newExe))") {
+		t.Error("applyWindows no longer reads the winget record's version from the downloaded file")
+	}
+	if strings.Contains(string(src), "a.syncWingetRecord(wingetExe, updateVersionOf(exe))") {
+		t.Error("applyWindows reads the winget record's version from the running path again")
+	}
+}

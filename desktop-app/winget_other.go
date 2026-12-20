@@ -12,3 +12,6 @@ func (a *App) runWingetUpgrade(string, string) WingetUpdateResult {
 
 // syncWingetRecord has no record to update outside Windows.
 func (a *App) syncWingetRecord(string, string) {}
+
+// healWingetRecord has no record to mend outside Windows.
+func (a *App) healWingetRecord() {}

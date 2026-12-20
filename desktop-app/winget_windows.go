@@ -88,6 +88,49 @@ func (r registryRecord) SetString(name, value string) error {
 	return r.k.SetStringValue(name, value)
 }
 
+// healWingetRecord runs once at start for a copy in winget's package folder:
+// when winget's record names another version or checksum than the build now
+// running from that file, it writes this build's into it, the same way
+// syncWingetRecord does after an update. It mends the records the v1.20.2 and
+// v1.20.3 updates left at the old version. An unstamped build (1.0.0) and a
+// record that already agrees are left alone; it never writes anything else.
+func (a *App) healWingetRecord() {
+	exe, ok := wingetManagedExe()
+	if !ok || appVersion == "1.0.0" {
+		return
+	}
+	v := wingetVersion(appVersion)
+	if v == "" {
+		return
+	}
+	sum, err := fileSHA256(exe)
+	if err != nil {
+		a.logger.Info("winget record check: the app's own file cannot be read", "exe", exe, "err", err)
+		return
+	}
+	name := wingetRecordKey(exe)
+	for _, root := range []registry.Key{registry.CURRENT_USER, registry.LOCAL_MACHINE} {
+		k, err := registry.OpenKey(root, wingetUninstallKey+name, registry.QUERY_VALUE|registry.SET_VALUE)
+		if err != nil {
+			continue
+		}
+		rec := registryRecord{k}
+		if !wingetRecordStale(rec, v, sum) {
+			_ = k.Close()
+			return
+		}
+		old, _ := rec.GetString("DisplayVersion")
+		err = updateWingetRecord(rec, exe, v, sum)
+		_ = k.Close()
+		if err != nil {
+			a.logger.Info("winget record check: record left alone", "key", name, "err", err)
+			continue
+		}
+		a.logger.Info("winget record check: record mended to the running build", "key", name, "was", old, "now", v)
+		return
+	}
+}
+
 // syncWingetRecord tells winget's record about the build the swap just put at
 // exe: its version and its SHA256 (see winget.go for why both). version is the
 // update's version as updateVersionOf reads it from the new file. Best-effort:
