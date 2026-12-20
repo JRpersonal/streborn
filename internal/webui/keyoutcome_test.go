@@ -44,6 +44,7 @@ func TestSpotifyKeyOutcomeCodes(t *testing.T) {
 		{"no login, wrapped", fmt.Errorf("recall: %w", spotify.ErrNoSpotifySession), KeyOutcomeNoLogin},
 		{"not reachable", spotify.ErrSpotifyNotReachable, KeyOutcomeNotReachable},
 		{"audio key refused", spotify.NewAudioKeyDeniedError(cause, "audio key denied"), KeyOutcomeSpotifyRefused},
+		{"the key's login is missing", &spotify.KeyLoginMissingError{Name: "Grace", Cause: cause}, KeyOutcomeKeyLoginMissing},
 		{"an unrelated failure", cause, ""},
 		{"played, no refused switch", nil, ""},
 	}
@@ -185,6 +186,9 @@ func TestAppPressRecordsTheBackgroundOutcome(t *testing.T) {
 		{"no login", []error{spotify.ErrNoSpotifySession}, false, KeyOutcomeNoLogin, ""},
 		{"not reachable twice", []error{spotify.ErrSpotifyNotReachable, spotify.ErrSpotifyNotReachable}, false, KeyOutcomeNotReachable, ""},
 		{"audio key refused", []error{spotify.NewAudioKeyDeniedError(errors.New("500"), "audio key denied")}, false, KeyOutcomeSpotifyRefused, ""},
+		// Discussion #1077: the key's account has no login here, and the
+		// account that played instead could not open its list.
+		{"the key's login is missing", []error{&spotify.KeyLoginMissingError{Name: "Grace", Cause: errors.New("500")}}, false, KeyOutcomeKeyLoginMissing, "Grace"},
 		{"played with the current account", []error{nil}, true, KeyOutcomeAccountRefusedPlayedCurrent, "Grace"},
 		{"played", []error{nil}, false, "", ""},
 	}

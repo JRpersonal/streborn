@@ -1894,7 +1894,7 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	}
 	if err != nil {
 		if notReachable := errors.Is(err, spotify.ErrSpotifyNotReachable); notReachable || errors.Is(err, spotify.ErrNoSpotifySession) ||
-			errors.Is(err, spotify.ErrKeyAccountNoLogin) {
+			errors.Is(err, spotify.ErrKeyAccountNoLogin) || errors.Is(err, spotify.ErrKeyLoginMissing) {
 			// No session: a retry only re-points the speaker at a stream that
 			// never carries audio until it gives up on "no source". Stop it and
 			// end the recall, unless a newer press or play owns the speaker by
@@ -1906,10 +1906,16 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 				return
 			}
 			msg := webui.DisplayMsgSpotifyLogin
-			if notReachable {
+			switch {
+			case notReachable:
 				msg = webui.DisplayMsgSpotifyUnreachable
 				h.logger.Warn("spotify recall: Spotify is not reachable yet although the speaker has a login, stopping instead of retrying further; press the key again in a moment", "slot", slot)
-			} else {
+			case errors.Is(err, spotify.ErrKeyLoginMissing):
+				// A tap from the key's account is what brings the key back;
+				// the display's "tap this speaker once in the Spotify app"
+				// says exactly that.
+				h.logger.Warn("spotify recall: the key's account has no login on this speaker and the logged-in account cannot open the key's list, stopping instead of retrying; a tap on the speaker in the Spotify app from the key's account brings it back", "slot", slot)
+			default:
 				h.logger.Warn("spotify recall: the speaker has no Spotify login it can use, stopping instead of retrying; pick this speaker in the Spotify app once", "slot", slot)
 			}
 			stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

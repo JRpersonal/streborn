@@ -1057,6 +1057,19 @@ func (a *agent) buildMedia() error {
 		logger.Warn("could not establish the anonymisation salt, exports fall back to unsalted tokens", "err", err)
 	}
 
+	// The accounts the Spotify keys are saved under: /spotify/info names each
+	// one that has no login on the speaker, so the apps can say which key
+	// needs a tap in the Spotify app (internal/spotify/keyloginmissing.go).
+	spotifyMgr.SetKeyAccountsFn(func() []string {
+		var out []string
+		for _, p := range store.All() {
+			if p.Type == "spotify" && p.Account != "" {
+				out = append(out, p.Account)
+			}
+		}
+		return out
+	})
+
 	a.bmxSrv = bmxSrv
 	a.autoPair = autoPair
 	a.region = region

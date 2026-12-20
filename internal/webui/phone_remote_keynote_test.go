@@ -25,6 +25,9 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 		`case '` + KeyOutcomeSpotifyRefused + `':`,
 		`return spRefusedLead({ name: '', free: false });`,
 		`if (keyNoteNoAccount(n)) return T.kbNoAccountWhy + ' ' + T.kbNoAccountStep;`,
+		// Discussion #1077: the key's account has no login here and the one
+		// logged in cannot open its list.
+		`case '` + KeyOutcomeKeyLoginMissing + `': return n.account ? fmt(T.knLoginMissingNamed, { account: n.account }) : T.knLoginMissing;`,
 		`var KEY_NOTE_MAX_AGE_SEC = 120;`,
 		`keyNoteSeen[k] === 'done'`,
 	} {
@@ -58,7 +61,7 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 			continue
 		}
 		seen++
-		for _, k := range []string{"knKey", "knNoLogin", "knNotReachable", "knRefusedNamed", "knRefused", "knDismiss"} {
+		for _, k := range []string{"knKey", "knNoLogin", "knNotReachable", "knRefusedNamed", "knRefused", "knDismiss", "knLoginMissingNamed", "knLoginMissing"} {
 			v := regexp.MustCompile(k + `:"([^"]*)"`).FindStringSubmatch(line)
 			if v == nil || v[1] == "" {
 				t.Errorf("language %q: %s missing", m[1], k)
@@ -67,10 +70,10 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 			if dash.MatchString(v[1]) {
 				t.Errorf("language %q: %s uses a dash as punctuation: %q", m[1], k, v[1])
 			}
-			if k == "knRefusedNamed" && strings.Count(v[1], "{account}") != 2 {
+			if (k == "knRefusedNamed" || k == "knLoginMissingNamed") && strings.Count(v[1], "{account}") != 2 {
 				t.Errorf("language %q: %s must name the account twice: %q", m[1], k, v[1])
 			}
-			if (k == "knNoLogin" || strings.HasPrefix(k, "knRefused")) && !strings.Contains(v[1], "(STR)") {
+			if (k == "knNoLogin" || strings.HasPrefix(k, "knRefused") || strings.HasPrefix(k, "knLoginMissing")) && !strings.Contains(v[1], "(STR)") {
 				t.Errorf("language %q: %s does not name the (STR) entry: %q", m[1], k, v[1])
 			}
 		}

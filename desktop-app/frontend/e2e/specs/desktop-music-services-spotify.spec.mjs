@@ -164,6 +164,49 @@ for (const ui2 of [false, true]) {
       }
     });
   });
+
+  // Discussion #1077 (ST10, v1.20.3): keys 2 and 5 are saved under an
+  // account whose login Spotify ended on this speaker, key 4 under one the
+  // speaker never had a login of, key 6 under an account Spotify refuses
+  // whose keys play anyway. The account whose login was gone used to appear
+  // nowhere, and its keys fell silent without a word.
+  test.describe(`Music services Spotify, ${layout}: a key's account without its login`, () => {
+    const spKey = (slot, account) => ({ slot, name: `Mix ${slot}`, type: 'spotify', stream_url: '', uri: 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M', account });
+    const KEYS = [PRESETS[0], spKey(2, OLD), spKey(3, 'anna'), spKey(4, GONE), spKey(5, OLD), spKey(6, OPAQUE)];
+    test.use({
+      ui2,
+      viewport: { width: 1240, height: 900 },
+      scenario: { ...net({ blockedAccounts: [
+        { account: OLD, kind: 'loginRejected', keysPlay: true },
+        { account: GONE, kind: 'noLogin', keysPlay: true },
+        { account: OPAQUE, kind: 'refused', premium: true, keysPlay: true },
+      ] }), presets: { livingRoom: KEYS } },
+    });
+
+    test('7. names the keys, says the login ended or is missing, and gives the tap on the line', async ({ app }) => {
+      const { page } = app;
+      await openView(page, ui2);
+      const list = ui2 ? page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"] .spotify-blocked-list`) : panel(page).locator('.spotify-blocked-list');
+      await expect(list).toBeVisible();
+      await expect(list.locator('.spotify-blocked-name')).toHaveText([
+        en('spotify.blocked.idKeys', { id: idStart(OLD), keys: '2, 5' }),
+        en('spotify.blocked.idKey', { id: idStart(GONE), key: 4 }),
+        en('spotify.blocked.idKey', { id: idStart(OPAQUE), key: 6 }),
+      ]);
+      await expect(list.locator('.spotify-blocked-badge')).toHaveText([
+        en('spotify.blocked.loginEnded'),
+        en('spotify.blocked.noLogin'),
+        en('spotify.blocked.refused'),
+      ]);
+      await expect(list.locator('.spotify-blocked-fix')).toHaveText([en('spotify.blocked.loginFix'), en('spotify.blocked.loginFix')]);
+      const text = await page.locator('#msSpotify').innerText();
+      for (const id of [OLD, GONE, OPAQUE]) expect(text).not.toContain(id);
+      if (SHOTS) {
+        await page.locator('#msSpotify details').evaluateAll((els) => els.forEach((d) => { d.open = true; }));
+        await page.screenshot({ path: `${SHOTS}/ms-spotify-key-login-missing-${ui2 ? 'ui2' : 'classic'}-${PHASE}.png`, animations: 'disabled', fullPage: true });
+      }
+    });
+  });
 }
 
 test.describe('Music services Spotify, UI 2.0: the account to copy', () => {

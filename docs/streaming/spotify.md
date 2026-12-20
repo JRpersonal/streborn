@@ -149,7 +149,15 @@ is free/open and `refused.json` does not list it, see below) or `loginRejected` 
 `rejected-credential.json` by `credreject.go`, while no newer login of that
 account is on the speaker and the engine is not logged in as it; only the
 most recently rejected login is kept, so this names one account at most, and
-a rejected login is not listed again as refused). Absent when nothing is
+a rejected login is not listed again as refused), or `noLogin` (a Spotify key
+on the speaker is saved under the account and the speaker holds no usable
+login of it: Spotify ended it before the one `loginRejected` names, or the
+speaker never had one; listed only while somebody is logged in, never for the
+account logged in or one already listed, `keyloginmissing.go`, discussion
+#1077). The desktop app draws `noLogin` as "Not signed in on this speaker" and
+a `loginRejected` account a key here uses as "Spotify ended this login", both
+with the keys in the name and the tap that signs the account in on the same
+line; older apps skip the unknown kind. Absent when nothing is
 blocked and on older agents. The desktop app names each entry from
 `accountNames` (never the id, #2318; "an account without a known name"
 otherwise) with a badge: "Spotify blocks this account on (STR) speakers",
@@ -1185,6 +1193,7 @@ such outcome per slot, only for outcomes it is certain of:
 | `account-busy-played-other` | the key's account was playing on another device, so the key played with another household account (`busyaccount.go`); `account` and `playsAs` carry both display names |
 | `account-busy-continued-other` | the key's account started playing on another device while the speaker played the key, and the speaker went on with another household account; the note goes to the lowest key holding that context |
 | `key-account-no-login` | the key holds its account's own list (Liked Songs, a collection) and the speaker has no login of that account, so it did not play (`keyaccountnologin.go`); `account` carries its display name |
+| `key-login-missing` | the key's account has no usable login on the speaker, the account logged in played it instead and could not open the key's list (the engine logged a context resolve failure, typically 403 for another account's private playlist), so it did not play; the speaker is stopped instead of the verify's dead re-attach (`keyloginmissing.go`, `ErrKeyLoginMissing`, discussion #1077); `account` carries its display name |
 
 Nothing is recorded when a newer press or play took over first. The next
 press of the slot clears its outcome. `/api/status` carries the outcomes of
@@ -1699,7 +1708,13 @@ refuses a press that got past them (`ErrKeyAccountNoLogin`). The hardware and
 background cases leave the key note `key-account-no-login`. Both apps tell the
 person to pick the speaker's "(STR)" entry once in that account's Spotify app;
 the capture loop stores the login within 15 s. Playlists and albums keep the
-fallback: any account can open them.
+fallback: any account can open a public one. A private one only its own
+account can open: the engine's context resolve answers 403 and the play 500,
+and `PlayAccount` then returns `ErrKeyLoginMissing` instead of the bare
+failure, so both recall paths stop the speaker and leave the key note
+`key-login-missing` (`keyloginmissing.go`, discussion #1077). A bare 500
+without the resolve line keeps the verify and retry, since a cold engine
+answers the same way.
 
 What counts:
 

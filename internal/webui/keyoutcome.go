@@ -29,6 +29,12 @@ package webui
 //	                                (Liked Songs) and the speaker has no
 //	                                login of that account, so it did not
 //	                                play (spotify keyaccountnologin.go)
+//	key-login-missing               the key's account has no usable login
+//	                                on the speaker (Spotify ended it, or it
+//	                                never had one), and the account that
+//	                                played instead could not open the key's
+//	                                list, so it did not play (spotify
+//	                                keyloginmissing.go, discussion #1077)
 //
 // For the account cases it keeps what the accounts are CALLED (the speaker's
 // remembered display names), or nothing when that is unknown; an account id
@@ -62,13 +68,14 @@ const (
 	KeyOutcomeAccountBusyPlayedOther      = "account-busy-played-other"
 	KeyOutcomeAccountBusyContinued        = "account-busy-continued-other"
 	KeyOutcomeKeyAccountNoLogin           = "key-account-no-login"
+	KeyOutcomeKeyLoginMissing             = "key-login-missing"
 )
 
 // keyOutcomeNamesAccounts reports whether code carries account names.
 func keyOutcomeNamesAccounts(code string) bool {
 	switch code {
 	case KeyOutcomeAccountRefusedPlayedCurrent, KeyOutcomeAccountBusyPlayedOther, KeyOutcomeAccountBusyContinued,
-		KeyOutcomeKeyAccountNoLogin:
+		KeyOutcomeKeyAccountNoLogin, KeyOutcomeKeyLoginMissing:
 		return true
 	}
 	return false
@@ -172,6 +179,9 @@ func (s *Server) NoteSpotifyKeyOutcome(slot int, playErr error, since time.Time)
 	case isKeyAccountNoLogin(playErr):
 		name, _ := keyAccountNoLoginName(playErr)
 		s.noteKeyOutcome(slot, KeyOutcomeKeyAccountNoLogin, name)
+	case isKeyLoginMissing(playErr):
+		name, _ := keyLoginMissingName(playErr)
+		s.noteKeyOutcome(slot, KeyOutcomeKeyLoginMissing, name)
 	case isSpotifyNotReachable(playErr):
 		s.noteKeyOutcome(slot, KeyOutcomeNotReachable, "")
 	case isNoSpotifySession(playErr):

@@ -37,6 +37,14 @@ import (
 //	               (STR) entry in the Spotify app with that account logs it in
 //	               again. The speaker keeps only the most recently refused
 //	               login, so this names one account at most.
+//	noLogin        a Spotify key on the speaker is saved under the account,
+//	               and the speaker holds no usable login of it: Spotify
+//	               ended it before the one loginRejected names, or the
+//	               speaker never had one (keyloginmissing.go). The key plays
+//	               with the account logged in now, which can open a public
+//	               playlist but not the key's account's private ones, and
+//	               the same tap as for loginRejected brings the account in.
+//	               Listed only while somebody is logged in.
 //
 // Each entry also says whether a key saved under the account plays anyway
 // (keysPlay): the recall plays such a key with another account the speaker
@@ -52,6 +60,7 @@ import (
 const (
 	blockedRefused       = "refused"
 	blockedLoginRejected = "loginRejected"
+	blockedNoLogin       = "noLogin"
 )
 
 // BlockedAccount is one account the speaker knows Spotify blocks. Account is
@@ -73,7 +82,7 @@ type BlockedAccount struct {
 
 // blockedAccounts lists what the speaker knows Spotify blocks, the login
 // refusal first (its step is the one the owner can take at once), then the
-// refused accounts in id order, then the logged-in account when only its free
+// key accounts without a login here, then the refused accounts in id order, then the logged-in account when only its free
 // plan stands in its way, so two replies list the same thing the same way. active is the account the engine is logged in as now ("" for none or
 // unknown). An account whose login Spotify rejected is not listed again as
 // refused: until it is logged in again, the login is what stands in its way.
@@ -83,6 +92,20 @@ func (m *Manager) blockedAccounts(active string) []BlockedAccount {
 	rejected := m.rejectedLoginAccount(active)
 	if rejected != "" {
 		out = append(out, BlockedAccount{Account: rejected, Kind: blockedLoginRejected})
+	}
+	m.mu.Lock()
+	m.loadRefusedAccountsLocked()
+	// A key's account without a login, after the rejected one (its step is
+	// the same tap) and before the refusals. A refused account stays listed
+	// as refused: Spotify's refusal of its audio is what stands in its way
+	// even with a login.
+	skip := map[string]bool{rejected: true}
+	for id := range m.refusedAccounts {
+		skip[id] = true
+	}
+	m.mu.Unlock()
+	for _, id := range m.keyAccountsWithoutLogin(active, skip) {
+		out = append(out, BlockedAccount{Account: id, Kind: blockedNoLogin})
 	}
 	m.mu.Lock()
 	m.loadRefusedAccountsLocked()

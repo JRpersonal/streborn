@@ -68,6 +68,24 @@ func isKeyAccountNoLogin(err error) bool {
 	return ok
 }
 
+// keyLoginMissingName is the display name the spotify package's
+// KeyLoginMissingError carries ("" when unknown), and whether err is one: a
+// key whose account has no usable login on the speaker, whose list the
+// account that played instead could not open (spotify keyloginmissing.go).
+func keyLoginMissingName(err error) (string, bool) {
+	var e interface{ KeyLoginMissing() string }
+	if errors.As(err, &e) {
+		return e.KeyLoginMissing(), true
+	}
+	return "", false
+}
+
+// isKeyLoginMissing reports whether a Spotify play ended for that reason.
+func isKeyLoginMissing(err error) bool {
+	_, ok := keyLoginMissingName(err)
+	return ok
+}
+
 // isSpotifyNotReachable reports whether a Spotify play failed because no
 // session came up in time although the speaker has a login.
 func isSpotifyNotReachable(err error) bool {

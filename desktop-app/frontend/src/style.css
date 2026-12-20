@@ -1965,6 +1965,9 @@ details.ms-service { display: block; }
    on a line of its own above the name and badge, in the "fine" green, so it
    does not read as if the keys stayed silent (#1077). */
 .spotify-blocked-plays { flex-basis: 100%; color: var(--signal-green); font-weight: 600; font-size: 13px; }
+/* The tap that signs a key's account in again, on its own line under the
+   name and badge: the one step that makes that key play (#1077). */
+.spotify-blocked-fix { flex-basis: 100%; font-size: 13px; }
 /* Battery indicator in the speaker tile (SoundTouch Portable only).
    Drawn as a real battery: a body with a terminal nub, so it reads
    unmistakably as a charge gauge. Right-aligned just left of the gear;

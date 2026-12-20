@@ -1337,6 +1337,7 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 		return m.playWithPassedOverChoice(ctx, uri, passedOver, opts, "plan still free")
 	}
 	run := m.engineRunNow()
+	playAt := time.Now()
 	err := m.Play(ctx, uri, opts)
 	if replayed, rerr := m.replayKeyAfterOwnAccountRefused(ctx, uri, account, choice, run, opts, err); replayed {
 		return rerr
@@ -1346,7 +1347,10 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 		// the press plays the key the way it did before the retry.
 		return m.playWithPassedOverChoice(ctx, uri, passedOver, opts, "audio key still refused")
 	}
-	return err
+	// The key's account has no login here and the account that played
+	// instead could not open the key's list: said, not retried into a dead
+	// stream (keyloginmissing.go).
+	return m.keyLoginMissing(ctx, account, playAt, err)
 }
 
 // ensureSessionWith is ensureSession fed with an already-probed username, so

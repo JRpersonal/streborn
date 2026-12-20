@@ -20,7 +20,7 @@ import en from './i18n/bundles/en.json';
 const BUNDLES = import.meta.glob('./i18n/bundles/*.json', { eager: true, import: 'default' });
 const KEYS = ['keyNote.noLogin', 'keyNote.notReachable', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused', 'keyNote.dismiss',
   'keyNote.accountBusyNamed', 'keyNote.accountBusy', 'keyNote.accountBusyContinuedNamed', 'keyNote.accountBusyContinued',
-  'keyNote.keyAccountNoLoginNamed', 'keyNote.keyAccountNoLogin'];
+  'keyNote.keyAccountNoLoginNamed', 'keyNote.keyAccountNoLogin', 'keyNote.keyLoginMissingNamed', 'keyNote.keyLoginMissing'];
 
 const note = (slot, code, extra = '') => `<strKeyNote slot="${slot}" code="${code}" id="17650${slot}" ageSec="14"${extra}/>`;
 const status = (...notes) => `<nowPlaying deviceID="device-id-here" source="UPNP"><playStatus>STOP_STATE</playStatus>${notes.join('')}</nowPlaying>`;
@@ -94,6 +94,34 @@ describe('a Liked Songs key whose account has no login here', () => {
     const xml = status(note(11, 'key-account-no-login', ' account="Grace"'));
     const at = Date.now();
     expect(keyNoteForPress(xml, 11, at - 20000, at)).toMatchObject({ slot: 11, code: 'key-account-no-login' });
+  });
+});
+
+// Discussion #1077 (ST10, v1.20.3): key 5 was saved under an account whose
+// login Spotify had ended; the account logged in could not open its playlist
+// and nothing played, without a word. The agent now notes it on the key.
+describe('a key whose account has no login here and whose list the logged-in account cannot open', () => {
+  it('names the account and the one tap that brings it back, or says it unnamed', () => {
+    const [n] = keyNotesFromStatus(status(note(5, 'key-login-missing', ' account="Grace"')));
+    expect(keyNoteText(n, t).text).toBe("This key did not play: Grace is not signed in on this speaker, and the account that is cannot open this list. "
+      + "Grace can open the Spotify app and tap this speaker's entry ending in (STR) once.");
+    const [anon] = keyNotesFromStatus(status(note(5, 'key-login-missing')));
+    expect(keyNoteText(anon, t).text).toBe(en['keyNote.keyLoginMissing']);
+  });
+
+  it('is a failed press', () => {
+    const xml = status(note(5, 'key-login-missing', ' account="Grace"'));
+    const at = Date.now();
+    expect(keyNoteForPress(xml, 5, at - 20000, at)).toMatchObject({ slot: 5, code: 'key-login-missing' });
+  });
+
+  it('says it in every language with the account twice and the (STR) entry, in German with du', () => {
+    for (const [file, b] of Object.entries(BUNDLES)) {
+      expect(b['keyNote.keyLoginMissingNamed'].match(/\{\{account\}\}/g), file).toHaveLength(2);
+      expect(b['keyNote.keyLoginMissingNamed'], file).toContain('(STR)');
+      expect(b['keyNote.keyLoginMissing'], file).toContain('(STR)');
+    }
+    expect(de['keyNote.keyLoginMissing']).toContain('Öffne die Spotify-App');
   });
 });
 

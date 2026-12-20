@@ -105,6 +105,10 @@ type Manager struct {
 	// mirrors the volume onto each follower too. Wired by the agent from the
 	// zones store; nil = no propagation.
 	groupSlaveIPsFn func() []string
+	// keyAccounts names the accounts the speaker's Spotify keys are saved
+	// under, for the keys whose account has no login here
+	// (keyloginmissing.go). Wired by the agent from the preset store.
+	keyAccounts keyAccountsHook
 	// groupVolumeSetFn pushes one follower's volume. Defaults to the HTTP
 	// implementation (follower agent first, then the Bose port); a field so
 	// tests can count/observe fan-outs without a network.

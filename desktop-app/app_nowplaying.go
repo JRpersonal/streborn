@@ -288,7 +288,9 @@ type SpotifyNow struct {
 
 // SpotifyBlockedAccount is one account Spotify blocks on the speaker. Kind is
 // "refused" (Spotify refuses its audio on (STR); Free when the speaker knows it
-// is a free account) or "loginRejected" (Spotify rejected its saved login).
+// is a free account), "loginRejected" (Spotify rejected its saved login) or
+// "noLogin" (a key on the speaker is saved under the account and the speaker
+// holds no login of it, discussion #1077). Passed through as it comes.
 type SpotifyBlockedAccount struct {
 	Account string `json:"account"`
 	Kind    string `json:"kind"`
