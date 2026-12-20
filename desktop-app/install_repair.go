@@ -62,6 +62,9 @@ func (a *App) repairInstallViaSSH(host, model string) (InstallResult, error) {
 	// Before the first write: a Deezer login the speaker holds is saved now
 	// (the stick-free unlock reaches the install through here).
 	a.preserveDeezerLogin(host)
+	// And the speaker's own presets, before STR's first start can lose
+	// them to the firmware's first account sync (#2124).
+	a.preserveBoxPresets(host)
 
 	v := appVersion
 	if appBuild != "" && appBuild != "dev" {

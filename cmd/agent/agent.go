@@ -439,6 +439,16 @@ func (a *agent) buildStores() error {
 		p, ok := store.Get(slot)
 		return ok && p.IsNative() && p.Native.Location == location
 	}
+	// The speaker's presets as the install read them before STR (#2124):
+	// seed the snapshot, the reflect file and the preservation above from
+	// them now, before marge answers the firmware's first account sync.
+	if pre, ok := boxsnapshot.LoadPreinstall("", ""); ok {
+		pl := logger.With("comp", "preinstall")
+		boxsnapshot.SeedFromPreinstall(pre, boxsnapshot.DefaultPath(), boxsnapshot.ReflectPath(), pl)
+		if n := foreignPresets.SeedFromPreinstall(pre.Presets); n > 0 {
+			pl.Info("foreign presets: seeded from the install's copy of the speaker's presets", "count", n)
+		}
+	}
 
 	// The speaker's country: the wizard region (set below once region.txt is
 	// read) wins, the firmware's countryCode (fed by pollBoxInfo, cached on

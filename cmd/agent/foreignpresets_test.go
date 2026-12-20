@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/JRpersonal/streborn/internal/boxsnapshot"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
 
@@ -113,5 +114,33 @@ func TestForeignStoreMargePresets(t *testing.T) {
 	}
 	if got[0].ItemName != "Pop &amp; Rock" || got[0].Location != "https://api.deezer.com/x?a=1&amp;b=2" {
 		t.Fatalf("values not escaped for the marge template: %+v", got[0])
+	}
+}
+
+// #2124: the install's pre-STR copy seeds the preservation once, so marge's
+// first answer already carries the speaker's Deezer keys; a store that was
+// ever persisted is not seeded again.
+func TestForeignStoreSeedFromPreinstall(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "foreign-presets.json")
+	s := newForeignPresetStore(path, slog.Default())
+	pre := []boxsnapshot.Preset{
+		{Slot: 1, Source: "DEEZER", Type: "tracklisturl", Location: "/playlist/1234", SourceAccount: "user@example.com", Name: "Flow"},
+		{Slot: 2, Source: "UPNP", Type: "audio", Location: "http://127.0.0.1:8888/stream/2", Name: "STR's own"},
+		{Slot: 9, Source: "DEEZER", Location: "/playlist/9", Name: "not a box slot"},
+	}
+	if n := s.SeedFromPreinstall(pre); n != 1 {
+		t.Fatalf("seeded %d, want 1", n)
+	}
+	mp := s.MargePresets(nil)
+	if len(mp) != 1 || mp[0].ID != 1 || mp[0].Source != "DEEZER" {
+		t.Fatalf("marge presets = %+v", mp)
+	}
+	// Persisted, so a restart loads it and does not seed again.
+	s2 := newForeignPresetStore(path, slog.Default())
+	if n := s2.SeedFromPreinstall([]boxsnapshot.Preset{{Slot: 4, Source: "DEEZER", Location: "/radio/4"}}); n != 0 {
+		t.Fatalf("a persisted store was seeded again (%d)", n)
+	}
+	if mp := s2.MargePresets(nil); len(mp) != 1 || mp[0].ID != 1 {
+		t.Fatalf("after restart = %+v", mp)
 	}
 }

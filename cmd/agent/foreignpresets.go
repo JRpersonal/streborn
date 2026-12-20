@@ -28,6 +28,7 @@ import (
 	"sync"
 
 	"github.com/JRpersonal/streborn/internal/atomicfile"
+	"github.com/JRpersonal/streborn/internal/boxsnapshot"
 	"github.com/JRpersonal/streborn/internal/marge"
 	"github.com/JRpersonal/streborn/internal/presets"
 	"github.com/JRpersonal/streborn/internal/webui"
@@ -53,6 +54,9 @@ type foreignPresetStore struct {
 	// ownedByStore reports whether STR's own store holds the box item on this
 	// slot (a native-service preset). Set once at agent start; nil means none.
 	ownedByStore func(slot int, location string) bool
+	// persisted is true when the NAND file existed at start: the store has
+	// been fed before, so the install's pre-STR copy must not seed it again.
+	persisted bool
 }
 
 func newForeignPresetStore(path string, logger *slog.Logger) *foreignPresetStore {
@@ -61,6 +65,7 @@ func newForeignPresetStore(path string, logger *slog.Logger) *foreignPresetStore
 	if err != nil {
 		return s
 	}
+	s.persisted = true
 	var list []foreignPreset
 	if err := json.Unmarshal(data, &list); err != nil {
 		logger.Warn("foreign presets: persisted file unreadable, starting empty", "err", err)
@@ -143,6 +148,44 @@ func (s *foreignPresetStore) NoteBoxList(bps []webui.BoxPreset) {
 	}
 	s.entries = fresh
 	s.persistLocked()
+}
+
+// SeedFromPreinstall feeds the store, once, from the presets the install read
+// off the speaker before STR touched it (boxsnapshot.LoadPreinstall). It runs
+// before marge answers anything, so the first preset list the firmware gets
+// from the stand-in already carries the slots it owns (a Deezer key), instead
+// of an empty answer it replaces its own list with (#2124: a Wireless Link
+// Adapter lost every Deezer key on the first start after the install). Skipped
+// when the store was ever persisted: from then on the box's own reports are
+// the authority. The install's values are already entity-decoded.
+func (s *foreignPresetStore) SeedFromPreinstall(list []boxsnapshot.Preset) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.persisted || len(s.entries) > 0 {
+		return 0
+	}
+	for _, p := range list {
+		if !presets.IsBoxSlot(p.Slot) || !isForeignBoxPreset(p.Location) {
+			continue
+		}
+		if s.ownedByStore != nil && s.ownedByStore(p.Slot, p.Location) {
+			continue
+		}
+		s.entries[p.Slot] = foreignPreset{
+			Slot:          p.Slot,
+			Source:        p.Source,
+			Type:          p.Type,
+			Location:      p.Location,
+			SourceAccount: p.SourceAccount,
+			Name:          p.Name,
+		}
+	}
+	if len(s.entries) == 0 {
+		return 0
+	}
+	s.persistLocked()
+	s.persisted = true
+	return len(s.entries)
 }
 
 func (s *foreignPresetStore) persistLocked() {

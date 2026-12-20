@@ -1069,6 +1069,10 @@ picture.
   foreign-presets.json        presets the box holds that STR did not write
   marge-group.json, deviceid  the group document marge serves, and the confirmed box id
   box-snapshot.json           one-shot capture of the box's pre-takeover presets
+  preinstall-presets.xml,     the box's /presets and /sources as the install read
+  preinstall-sources.xml      them before STR, written once by the desktop app;
+                              the agent seeds the snapshot, reflect-sources and
+                              foreign-presets.json from them at start (#2124)
   deezer-login.json           the speaker's own Deezer login from Sources.xml,
                               mode 0600, handed back to the speaker only
   mediaservers.json           DLNA servers turned into native box sources
