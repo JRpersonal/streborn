@@ -5,12 +5,17 @@
 // it (clicks, or Enter / Space with the cup focused) fold the card into
 //
 //   card  the full card (the default)
-//   cup   only a small grey cup in the sidebar's own colours, in the same spot
+//   cup   the small cup, in colour, with the card's words beside it, small and in
+//         sidebar's own colours, in the same spot (Jens, 2026-12-20: the
+//         lone grey cup alone was too little, the words and the colour stay)
 //
-// and ONE tap on that lone cup brings the card back (Jens, 2026-12-19: one
-// fold stage only, and a folded card opens again with a single click). The
+// and ONE tap on that small line brings the card back (Jens, 2026-12-19: one
+// fold stage only, and a folded card opens again with a single click). Taps
+// that keep coming in the burst that folded it (a sixth or seventh click)
+// keep it folded: only a tap after a pause opens it again (Jens, 2026-12-20,
+// "der 6. Klick soll nicht gleich wieder das Öffnen bedeuten"). The
 // cup wobbles a little more on every tap; on the fifth it tips over, spills,
-// and the card drains away; on the lone cup a few drops refill it and the card
+// and the card drains away; on the folded cup a few drops refill it and the card
 // fills back up. Without motion (prefers-reduced-motion) the look just
 // switches.
 //
@@ -22,14 +27,14 @@
 // (#ui2Support) and the classic rail (#donateSide).
 
 import { t } from './i18n/index.js';
-import { escapeAttr } from './utils.js';
+import { escapeAttr, escapeHtml } from './utils.js';
 import { GetDonateCard, SetDonateCard } from './api.js';
 import './donatecup.css';
 
 export const DONATE_CUP_KEY = 'str.testersPass';
 export const LOOKS = ['card', 'cup'];
 // Taps that fold the card, and the longest pause between two of them. The
-// lone cup unfolds it on the first tap.
+// folded line unfolds it on the first tap after a pause.
 export const TAPS = 5;
 export const TAP_GAP_MS = 1500;
 
@@ -87,9 +92,10 @@ export function cupAttrs() {
   return `role="button" tabindex="0" aria-label="${escapeAttr(t('donateCup.cup'))}"`;
 }
 
-// quietHTML is what the card folds into: the lone small cup.
+// quietHTML is what the card folds into: the small cup and the card's words
+// beside it, small. The words open the card too (wireCup).
 export function quietHTML() {
-  return `<p class="dc-quiet"><span class="dc-cup" ${cupAttrs()}>&#9749;</span></p>`;
+  return `<p class="dc-quiet"><span class="dc-cup" ${cupAttrs()}>&#9749;</span><span class="dc-quiet-text">${escapeHtml(t('footer.donateSlogan'))}</span></p>`;
 }
 
 const reducedMotion = () => {
@@ -118,14 +124,22 @@ let lastTap = -Infinity;
 
 const now = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 
+// tapTarget is the cup a click or key on target means: the cup itself, or in
+// the folded line its words too. The donate buttons are not the cup, so a
+// click on Sponsor, PayPal or Ko-fi never counts.
+function tapTarget(target) {
+  const cup = target?.closest?.('.dc-cup');
+  if (cup) return cup;
+  return target?.closest?.('.dc-quiet')?.querySelector?.('.dc-cup') || null;
+}
+
 // wireCup listens on the host once, for taps on whichever cup it shows (the
-// card's or the lone one). The donate buttons are not the cup, so a click
-// on Sponsor, PayPal or Ko-fi never counts.
+// card's or the folded one).
 function wireCup(host) {
   if (host._dcWired || !host.addEventListener) return;
   host._dcWired = true;
   host.addEventListener('click', (e) => {
-    const cup = e.target?.closest?.('.dc-cup');
+    const cup = tapTarget(e.target);
     if (cup && host.contains(cup)) tapCup(cup);
   });
   host.addEventListener('keydown', (e) => {
@@ -138,9 +152,15 @@ function wireCup(host) {
 }
 
 // tapCup counts one tap on the card's cup and returns the new look on the
-// fifth, else null. A tap on the lone cup unfolds the card at once.
+// fifth, else null. On the folded card a tap opens it at once, unless it is
+// one more tap of the burst that folded it (within TAP_GAP_MS of the last
+// one): that tap is swallowed and the burst goes on.
 export function tapCup(cup, doc = globalThis.document, at = now()) {
   if (donateLook() === 'cup') {
+    if (at - lastTap <= TAP_GAP_MS) {
+      lastTap = at;
+      return null;
+    }
     taps = 0;
     lastTap = -Infinity;
     return switchLook(doc);
@@ -152,7 +172,7 @@ export function tapCup(cup, doc = globalThis.document, at = now()) {
     return null;
   }
   taps = 0;
-  lastTap = -Infinity;
+  lastTap = at;
   return switchLook(doc);
 }
 
@@ -233,14 +253,14 @@ function show(host, from, to) {
   }
   const cup = visibleCup(host, from);
   if (from === 'card') {
-    // Tip, spill, drain; then the lone cup arrives.
+    // Tip, spill, drain; then the folded line arrives.
     cup?.classList.add('dc-tip');
     if (cup) host.insertAdjacentHTML('beforeend', spillHTML(host, cup, 'spill'));
     later(host, TIP_MS, () => host.classList.add('dc-drain'));
     later(host, TIP_MS + DRAIN_MS, () => { settle(); host.classList.add('dc-arrive'); });
     return;
   }
-  // From the lone cup: a few drops refill it, then the card fills back up.
+  // From the folded line: a few drops refill it, then the card fills back up.
   cup?.classList.add('dc-refill');
   if (cup) host.insertAdjacentHTML('beforeend', spillHTML(host, cup, 'drip'));
   later(host, REFILL_MS, () => {

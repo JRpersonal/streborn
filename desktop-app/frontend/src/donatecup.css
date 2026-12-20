@@ -2,7 +2,7 @@
    (donatecup.js).
 
    .dc-folded is on a host (the UI 2.0 card #ui2Support or the classic rail
-   #donateSide) in the "cup" look: only the lone cup (.dc-quiet) shows;
+   #donateSide) in the "cup" look: only the small line (.dc-quiet) shows;
    the card's words and buttons stay in the DOM but are not rendered, so they
    are not focusable either. !important because the card's own rules carry an
    id (html.ui2 #ui2Sidebar .ui2-donate) and this file may load before them. */
@@ -27,9 +27,9 @@
    already, which anchors them as well. */
 html.ui2 #ui2Sidebar .ui2-support { position: relative; }
 
-/* ---------- The lone cup: the sidebar's own colours ---------- */
+/* ---------- The folded line: the sidebar's own colours ---------- */
 
-/* UI 2.0: no frame, no ground; a small grey cup on the sidebar itself, like
+/* UI 2.0: no frame, no ground; the small cup and words on the sidebar itself, like
    the text-size and language rows below it. */
 html.ui2 #ui2Sidebar .ui2-support.dc-folded {
   margin: 2px var(--u-space-2) 0;
@@ -46,21 +46,23 @@ html.ui2 #ui2Sidebar .ui2-support.dc-folded {
   gap: 6px;
   min-width: 0;
   margin: 0;
-  white-space: nowrap;
   line-height: 1.3;
+  cursor: pointer;
 }
-/* The emoji cup is the one colourful thing left: folded, it is drained of
-   colour too, and gets it back under the pointer or focus. One click on it
-   brings the card back, so it gets a little room around the glyph to hit. */
+/* The card's words beside the folded cup, small and quiet; they may wrap in a
+   narrow sidebar. A click on them opens the card like one on the cup. */
+.dc-quiet-text {
+  min-width: 0;
+  text-align: left;
+}
+/* The emoji cup keeps its colour when folded (Jens, 2026-12-20: "die
+   Kaffeetasse darf weiterhin farbig dargestellt werden"); until then it was
+   drained to grey. One click on it brings the card back, so it gets a little
+   room around the glyph to hit. */
 .dc-quiet .dc-cup {
   flex: 0 0 auto;
   padding: 2px 6px;
-  filter: grayscale(1);
-  opacity: 0.7;
-  transition: filter 0.2s ease, opacity 0.2s ease;
 }
-.dc-quiet .dc-cup:hover,
-.dc-quiet .dc-cup:focus-visible { filter: none; opacity: 1; }
 html.ui2 .dc-quiet {
   color: var(--u-muted);
   font-size: var(--u-fs-xs);
@@ -68,7 +70,7 @@ html.ui2 .dc-quiet {
 }
 html.ui2 .dc-quiet .dc-cup { font-size: var(--u-fs-xs); }
 
-/* The classic rail: no panel behind it any more, only the small cup. */
+/* The classic rail: no panel behind it any more, only the small line. */
 .donate-side.dc-folded {
   background: transparent;
   border-color: transparent;

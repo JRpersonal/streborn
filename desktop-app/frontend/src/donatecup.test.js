@@ -141,15 +141,33 @@ describe('the taps', () => {
     for (let i = 0; i < TAPS - 1; i++) tapCup(cup, null, (at += 100));
     expect(tapCup(cup, null, (at += 100))).toBe('cup');
     expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('cup');
-    // One tap on the lone cup, right after the fold or much later.
-    expect(tapCup(cup, null, (at += 100))).toBe('card');
+    // One tap on the folded line after a pause opens it.
+    at += TAP_GAP_MS + 1;
+    expect(tapCup(cup, null, at)).toBe('card');
     expect(localStorage.getItem(DONATE_CUP_KEY)).toBe(null);
     // And the next fold needs five fresh taps again.
+    at += TAP_GAP_MS + 1;
     for (let i = 0; i < TAPS - 1; i++) expect(tapCup(cup, null, (at += 100))).toBe(null);
     expect(tapCup(cup, null, (at += 100))).toBe('cup');
     at += TAP_GAP_MS * 10;
     expect(tapCup(cup, null, at)).toBe('card');
     expect(SetDonateCard.mock.calls.map((c) => c[0])).toEqual(['cup', 'card', 'cup', 'card']);
+  });
+
+  it('stay folded on a sixth or seventh tap of the same burst, and open on the next after a pause', () => {
+    const cup = fakeCup();
+    let at = 0;
+    for (let i = 0; i < TAPS - 1; i++) tapCup(cup, null, (at += 300));
+    expect(tapCup(cup, null, (at += 300))).toBe('cup');
+    // The sixth and seventh click, each within the gap of the one before:
+    // swallowed, and each one keeps the burst going.
+    expect(tapCup(cup, null, (at += 300))).toBe(null);
+    expect(tapCup(cup, null, (at += TAP_GAP_MS))).toBe(null);
+    expect(donateLook()).toBe('cup');
+    expect(localStorage.getItem(DONATE_CUP_KEY)).toBe('cup');
+    // After a pause one tap opens it.
+    expect(tapCup(cup, null, (at += TAP_GAP_MS + 1))).toBe('card');
+    expect(SetDonateCard.mock.calls.map((c) => c[0])).toEqual(['cup', 'card']);
   });
 
   it('unfold a card stored folded by an older build with one tap', () => {
@@ -178,8 +196,14 @@ describe('the taps', () => {
     host.listeners.click(onCup);
     expect(donateLook()).toBe('cup');
     expect(onCup.preventDefault).toHaveBeenCalled();
-    // Folded: one Enter brings the card back.
+    // Folded: one more Enter in the same burst keeps it folded; after a
+    // pause one Enter brings the card back.
     host.listeners.keydown({ ...onCup, key: 'Enter' });
+    expect(donateLook()).toBe('cup');
+    const later = globalThis.performance.now() + TAP_GAP_MS * 3;
+    const spy = vi.spyOn(globalThis.performance, 'now').mockReturnValue(later);
+    host.listeners.keydown({ ...onCup, key: 'Enter' });
+    spy.mockRestore();
     expect(donateLook()).toBe('card');
   });
 });
@@ -277,10 +301,11 @@ describe('the Go copy', () => {
 });
 
 describe('the words and the markup', () => {
-  it('fold into the lone cup only, named from the bundles', () => {
+  it('fold into the cup and the card\'s words, named from the bundles', () => {
     expect(quietHTML()).toContain('&#9749;');
     expect(quietHTML()).toContain(`aria-label="${en['donateCup.cup']}"`);
-    expect(quietHTML().replace(/<[^>]*>/g, '')).toBe('&#9749;');
+    expect(quietHTML()).toContain('class="dc-quiet-text"');
+    expect(quietHTML().replace(/<[^>]*>/g, '')).toBe(`&#9749;${en['footer.donateSlogan'].replace(/'/g, '&#39;')}`);
     expect(en['donateCup.thanks']).toBeUndefined();
   });
 

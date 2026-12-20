@@ -1,9 +1,11 @@
 // The coffee cup in the donate card (src/donatecup.js): five taps on it fold
-// the card into a lone small grey cup, ONE tap on that cup brings the card
-// back (Jens, 2026-12-19). Clicks, Enter and Space count; the donate buttons
+// the card into one small line (the cup in colour and the card's words), ONE
+// tap on that line after a pause brings the card back, while a sixth or
+// seventh tap of the folding burst keeps it folded (Jens, 2026-12-19 and
+// 2026-12-20). Clicks, Enter and Space count; the donate buttons
 // never do. Each look survives a restart, a WebView that lost its storage gets
 // it back from the app's own settings (GetDonateCard), and a card an older
-// build folded into its quiet line ("line") stays folded as the cup. The run
+// build folded ("1", "line") stays folded as the line. The run
 // is without motion (playwright.config.mjs), so the looks switch at once; one
 // test turns motion on for the tip, the spill and the refill.
 //
@@ -29,6 +31,12 @@ async function tap(cup, n = 5) {
   for (let i = 0; i < n; i++) await cup.click();
 }
 
+// pause waits out the tap gap (donatecup.js TAP_GAP_MS, 1.5 s), so the next
+// tap on the folded line opens it instead of counting as the same burst.
+async function pause(page) {
+  await runFor(page, 1_600);
+}
+
 async function press(cup, key, n = 5) {
   await cup.focus();
   for (let i = 0; i < n; i++) await cup.press(key);
@@ -42,7 +50,7 @@ async function reloadUi2(page) {
 test.describe('UI 2.0 donate card', () => {
   test.use({ ui2: true, fakeClock: true, scenario: NET });
 
-  test('folds into the lone cup on five taps, opens again on one, and keeps each look', async ({ app, mock }) => {
+  test('folds into the small line on five taps, stays folded on a sixth, opens again on one after a pause, and keeps each look', async ({ app, mock }) => {
     const { page } = app;
     await settle(page, 9_000);
     const card = page.locator('#ui2Support');
@@ -58,15 +66,21 @@ test.describe('UI 2.0 donate card', () => {
     await expect(card.locator('.dc-quiet')).toHaveCount(0);
     for (const b of await card.locator('[data-donate]').all()) await expect(b).toBeVisible();
 
-    // The fifth folds it straight into the lone cup: no words, no frame.
+    // The fifth folds it straight into one small line: the cup in colour and
+    // the card's words, no buttons, no frame.
     await tap(cardCup, 1);
     const lone = card.locator('.dc-quiet .dc-cup');
     await expect(lone).toBeVisible();
     await expect(lone).toHaveAccessibleName(en('donateCup.cup'));
-    expect((await card.locator('.dc-quiet').innerText()).trim()).toBe('\u2615');
+    expect((await card.locator('.dc-quiet').innerText()).replace(/\s+/g, ' ').trim()).toBe(`\u2615 ${en('footer.donateSlogan')}`);
+    expect(await lone.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
     for (const b of await card.locator('[data-donate]').all()) await expect(b).toBeHidden();
     await expect(card.locator('.ui2-support-head')).toBeHidden();
-    expect(await card.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(30);
+    expect(await card.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(60);
+    // A sixth and a seventh click of the same burst keep it folded.
+    await tap(lone, 2);
+    await expect(lone).toBeVisible();
+    for (const b of await card.locator('[data-donate]').all()) await expect(b).toBeHidden();
     // No frame and no ground: the sidebar shows through.
     const look = await card.evaluate((el) => { const s = getComputedStyle(el); return { bg: s.backgroundColor, border: s.borderTopWidth, shadow: s.boxShadow }; });
     expect(look).toEqual({ bg: 'rgba(0, 0, 0, 0)', border: '0px', shadow: 'none' });
@@ -91,13 +105,18 @@ test.describe('UI 2.0 donate card', () => {
     expect(await stored(page)).toBe(null);
     await expect.poll(() => goLook(mock)).toBe('card');
 
-    // Folded again, one Space opens it, and one click does too.
+    // Folded again, one Space after a pause opens it, and one click on the
+    // words does too.
+    await pause(page);
     await press(page.locator('#ui2Support .ui2-support-cup'), 'Space');
     await expect(page.locator('#ui2Support .dc-quiet .dc-cup')).toBeFocused();
+    await pause(page);
     await press(page.locator('#ui2Support .dc-quiet .dc-cup'), 'Space', 1);
     await expect(page.locator('#ui2Support .dc-quiet')).toHaveCount(0);
+    await pause(page);
     await tap(page.locator('#ui2Support .ui2-support-cup'));
-    await tap(page.locator('#ui2Support .dc-quiet .dc-cup'), 1);
+    await pause(page);
+    await tap(page.locator('#ui2Support .dc-quiet .dc-quiet-text'), 1);
     for (const b of await page.locator('#ui2Support [data-donate]').all()) await expect(b).toBeVisible();
     expect(await stored(page)).toBe(null);
     // The search is a search again: nothing in it touches the card.
@@ -151,8 +170,8 @@ test.describe('UI 2.0 donate card, light', () => {
       return [getComputedStyle(el).color, m];
     });
     expect(text).toBe(muted);
-    // Drained of colour: a grey cup.
-    expect(await quiet.locator('.dc-cup').evaluate((el) => getComputedStyle(el).filter)).toBe('grayscale(1)');
+    // The cup keeps its colour (Jens, 2026-12-20).
+    expect(await quiet.locator('.dc-cup').evaluate((el) => getComputedStyle(el).filter)).toBe('none');
     if (SHOTS) await page.locator('#ui2Sidebar').screenshot({ path: `${SHOTS}/3-cup-light.png` });
   });
 });
@@ -184,6 +203,7 @@ test.describe('UI 2.0 donate card, with motion', () => {
     }
     await runFor(page, FOLD_MS);
     await expect(card.locator('.dc-quiet .dc-cup')).toBeVisible();
+    await pause(page);
     await expect(card.locator('.dc-spill')).toHaveCount(0);
 
     const lone = card.locator('.dc-quiet .dc-cup');
