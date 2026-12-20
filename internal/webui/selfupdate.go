@@ -524,7 +524,9 @@ func (s *Server) selfUpdateClient(base string) *http.Client {
 			if err != nil {
 				return nil, err
 			}
-			raw, err := dialer.DialContext(ctx, network, addr)
+			// A release host the router cannot look up is looked up through a
+			// public name server (selfupdate_dnsfallback.go, #2663).
+			raw, err := dialWithDNSFallback(ctx, network, addr, dialer.DialContext, selfUpdateFallbackLookup, logger)
 			if err != nil {
 				return nil, err
 			}
