@@ -508,18 +508,24 @@ html.ui2 .ui2-side-top .ui2-brand { flex: 1 1 auto; min-width: 0; }
    frame (#1077, 2026-12-20: the buttons were easier to use inside a white
    box, and the coral read badly on the dark sidebar); white is the ground
    the three providers draw their own buttons on. Still no glow.
+   In the dark theme pure white glared next to the rest of the app (Jens,
+   2026-12-20, v1.20.5), so there the card is a muted light grey, still light
+   enough that every button's edge keeps 3:1 against it; the light and the
+   high-contrast themes keep white.
    No motion, no popup: the buttons are always there, nobody is asked. */
 html.ui2 .ui2-sidebar { container: ui2side / size; }
 html.ui2 .ui2-support {
   flex: 0 0 auto;
   margin: 6px var(--u-space-2) var(--u-space-1);
   padding: var(--u-space-2) 10px 10px;
-  border: 1px solid #D0D7DE;
+  border: 1px solid #B4BBC3;
   border-radius: var(--u-radius-card);
-  background: #FFFFFF;
+  background: #DDE1E5;
   color: #24292F;
   text-align: center;
 }
+html.ui2.a11y-light .ui2-support,
+html.ui2.a11y-contrast .ui2-support { background: #FFFFFF; border-color: #D0D7DE; }
 /* The same words as the classic donate rail (footer.donateSlogan, with the
    cup): Jens, 2026-11-02, "the same text as before, that matters". Dark on
    the white card in every theme, a step smaller than the buttons' words. */
@@ -565,7 +571,7 @@ html.ui2 #ui2Sidebar #ui2Support .donate-gh .donate-btn-icon { color: #BF3989; }
 /* PayPal's gold is pale on the white card: a darker gold edge keeps the
    pill's outline visible there; Ko-fi's coral and GitHub's pink frame show
    on white by themselves (3:1 and more). */
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal { background: #FFC439; border-color: #A87C10; }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal { background: #FFC439; border-color: #8A6508; }
 html.ui2 #ui2Sidebar #ui2Support .donate-kofi { background: #FF5E5B; border-color: #D94845; color: #202020; }
 html.ui2 #ui2Sidebar #ui2Support .donate-kofi .donate-btn-icon { color: inherit; }
 /* The icon never shrinks into the label: in the short card's narrow buttons

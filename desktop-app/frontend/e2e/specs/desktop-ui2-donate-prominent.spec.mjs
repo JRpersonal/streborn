@@ -101,7 +101,7 @@ async function cardLook(page) {
   });
 }
 
-async function expectReachable(page, what) {
+async function expectReachable(page, what, theme) {
   const card = page.locator('#ui2Sidebar #ui2Support');
   await expect(card, what).toBeVisible();
   await expect(card.locator('.ui2-support-head'), what).toContainText(en('footer.donateSlogan'));
@@ -114,9 +114,10 @@ async function expectReachable(page, what) {
   expect(await clipped(page), what).toEqual([]);
   // In their providers' own colours and still readable: WCAG AA on each button.
   for (const r of await contrast(page)) expect(r, what).toBeGreaterThanOrEqual(4.5);
-  // On a white card in both themes, its words readable, every pill's edge visible.
+  // White in the light theme, a muted light grey in the dark one (pure white
+  // glared there, v1.20.5), its words readable, every pill's edge visible.
   const look = await cardLook(page);
-  expect(look.bg, what).toBe('255,255,255');
+  expect(look.bg, what).toBe(theme === 'dark' ? '221,225,229' : '255,255,255');
   expect(look.words, what).toBeGreaterThanOrEqual(4.5);
   for (const e of look.edges) expect(e, what).toBeGreaterThanOrEqual(3);
   // Still a comfortable target: at least 36px high.
@@ -136,7 +137,7 @@ for (const theme of ['dark', 'light']) {
           for (const view of VIEWS) {
             await page.locator(`#ui2Tabs .ui2-nav-item[data-view="${view}"]`).click();
             await expect(page.locator(`#ui2MainInner > #view-${view === 'speakers' ? 'settings' : view}`)).toBeVisible();
-            await expectReachable(page, `${view}`);
+            await expectReachable(page, `${view}`, theme);
           }
           if (SHOTS && scale === '1' && viewport.width === 1240) {
             await page.locator('#ui2Tabs .ui2-nav-item[data-view="box"]').click();
