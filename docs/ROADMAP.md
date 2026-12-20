@@ -5,6 +5,7 @@ What comes next is decided by the wish list, not by this file.
 - **[Ideas](https://github.com/JRpersonal/streborn/discussions/categories/ideas)**: every wish is one discussion, and the votes set the order. The website shows the same list with its votes and what has shipped (st-reborn.de, section "Planned").
 - **[Feature backlog #1591](https://github.com/JRpersonal/streborn/discussions/1591)**: the index of every idea and its vote thread.
 - **Larger work I track myself**, each as one discussion: [UI 2.0 #1587](https://github.com/JRpersonal/streborn/discussions/1587), [speaker display #1588](https://github.com/JRpersonal/streborn/discussions/1588), [agent API protection #1589](https://github.com/JRpersonal/streborn/discussions/1589), [Wi-Fi provisioning #1590](https://github.com/JRpersonal/streborn/discussions/1590).
+- **The ST Reborn app for iPhone and Android is in beta** (the most voted wish, [#1123](https://github.com/JRpersonal/streborn/discussions/1123)). How to join: [st-reborn.de/app](https://st-reborn.de/app) and [`MOBILE-BETA.md`](MOBILE-BETA.md). Both apps go into the stores together once Google grants production access and no blocker bug is open.
 - **Bugs** are GitHub issues. Since 2026-10-28 Issues hold bug reports only; a wish that arrives as an issue moves to Ideas.
 
 Per-model support state lives in [`MODELS.md`](MODELS.md).
