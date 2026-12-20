@@ -17,6 +17,7 @@ import {
   seenAfterRestart,
 } from '../../keyoutcome.js';
 import { state } from '../../state.js';
+import { keyBlockOn } from './keyblocks.js';
 import { $, escapeAttr, escapeHtml } from '../../utils.js';
 
 const SEEN_KEY = 'keyNotesSeen';
@@ -37,6 +38,13 @@ function loadSeen() {
 function saveSeen(seen) {
   state.keyNotesSeen = seen;
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* see loadSeen */ }
+}
+
+// noteKeyBlock is the mark on the note's key (keyblocks.js), so a refused
+// press of a key whose own login is gone says what its mark says (#1587).
+function noteKeyBlock(host, slot, st = state) {
+  const p = (st.presets || []).find((x) => x && x.slot === slot);
+  return p ? keyBlockOn(host, p) : null;
 }
 
 // keyNoteSpeaker is the speaker's name in the Spotify app, for the words of
@@ -89,7 +97,7 @@ export function renderKeyNotes() {
   if (grid.nextElementSibling !== el) grid.insertAdjacentElement('afterend', el);
   const speaker = keyNoteSpeaker(box);
   el.innerHTML = shown.map((n) => {
-    const words = keyNoteText(n, t, { speaker });
+    const words = keyNoteText(n, t, { speaker, block: noteKeyBlock(host, n.slot) });
     return `<div class="loss-notice key-note-item" data-slot="${n.slot}" data-code="${escapeAttr(n.code)}">`
       + '<div class="loss-notice-body">'
       + `<strong>${escapeHtml(words.key)}</strong>`

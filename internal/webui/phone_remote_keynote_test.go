@@ -25,6 +25,10 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 		`case '` + KeyOutcomeSpotifyRefused + `':`,
 		`return spRefusedLead({ name: '', free: false });`,
 		`if (keyNoteNoAccount(n)) return T.kbNoAccountWhy + ' ' + T.kbNoAccountStep;`,
+		// A refused press of a key whose own login Spotify rejected says what
+		// the key's "Sign in again" mark says, with no support buttons (#1587).
+		`if (keyNoteLoginGone(n)) return T.kbLogin + ' ' + T.kbLoginStep;`,
+		`if (n.code !== 'spotify-refused' || keyNoteNoAccount(n) || keyNoteLoginGone(n)) return false;`,
 		// Discussion #1077: the key's account has no login here and the one
 		// logged in cannot open its list.
 		`case '` + KeyOutcomeKeyLoginMissing + `': return n.account ? fmt(T.knLoginMissingNamed, { account: n.account }) : T.knLoginMissing;`,

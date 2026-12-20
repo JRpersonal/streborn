@@ -39,6 +39,12 @@ func TestPhoneRemoteMarksSilentSpotifyKeys(t *testing.T) {
 		"if (block.kind === 'noAccount') return [T.kbNoAccountWhy, T.kbNoAccountStep];",
 		"html.a11y-light { --kbred:",
 		"html.a11y-contrast { --kbred:",
+		// The same red and amber as the desktop app's marks (shell2.css), and
+		// the why and the step on the mark for a device that hovers (#1587).
+		":root { --kbred:#FF7A6E; --kbamber:#E8B84A; }",
+		"html.a11y-light { --kbred:#B3261E; --kbamber:#8A5A00; }",
+		"html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }",
+		`aria-hidden="true" title="' + escapeHtml(keyBlockWhy(block).join(' ')) + '">'`,
 		// A key saved again under another account repaints.
 		"first, p.uri || '', p.account || ''].join(",
 	} {

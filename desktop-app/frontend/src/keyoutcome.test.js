@@ -13,6 +13,7 @@ import {
   keyNotesToShow,
   markKeyNotesShown,
   seenAfterRestart,
+  refusedKeyOwnWords,
 } from './keyoutcome.js';
 import de from './i18n/bundles/de.json';
 import en from './i18n/bundles/en.json';
@@ -287,5 +288,30 @@ describe('the bundles', () => {
     expect(de['keyNote.accountRefusedNamed']).toContain('zurückzuholen');
     expect(de['keyNote.dismiss']).toBe('Hinweis zu {{key}} schließen');
     for (const k of KEYS) expect(de[k]).not.toMatch(/Waehl|Drueck|zurueck|schliessen|Ihr |Sie /);
+  });
+});
+
+describe('a refused press of a key whose own mark says something else (#1587)', () => {
+  beforeEach(() => setLocale('en'));
+  const note = { slot: 7, code: 'spotify-refused', id: 'n1', ageSec: 3 };
+
+  it('a key marked "Sign in again" says the sign-in step, never Spotify support', () => {
+    const w = keyNoteText(note, t, { speaker: 'Bose 1', block: { kind: 'login' } });
+    expect(w.text).toBe(`${en['preset.spotifyBlocked.login']} ${en['spotify.blocked.loginStep']}`);
+    expect(w.text).not.toMatch(/support/i);
+  });
+
+  it('a key saved without an account says how to save it again', () => {
+    const w = keyNoteText(note, t, { block: { kind: 'noAccount' } });
+    expect(w.text).toBe(`${en['preset.spotifyNoAccount.why']} ${en['preset.spotifyNoAccount.step']}`);
+  });
+
+  it('a key whose own account Spotify refuses keeps the refusal words', () => {
+    const plain = keyNoteText(note, t, { speaker: 'Bose 1' });
+    expect(keyNoteText(note, t, { speaker: 'Bose 1', block: { kind: 'refused' } }).text).toBe(plain.text);
+  });
+
+  it('other codes ignore the mark', () => {
+    expect(refusedKeyOwnWords({ ...note, code: 'no-login' }, t, { kind: 'login' })).toBeNull();
   });
 });
