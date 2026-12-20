@@ -103,6 +103,9 @@ type cliOptions struct {
 	engineFile string
 	diagOut    string
 	verbose    bool
+	// planID, when set, refuses to carry out a plan that is not exactly
+	// this one (the speakers or their state changed since it was shown).
+	planID string
 }
 
 type multiFlag []string
@@ -242,6 +245,7 @@ Commands:
   firmware              update the Bose firmware (plan unless --yes --firmware)
   diag                  save a diagnostic file (like "Save diagnostic logs")
   version               this strctl's version
+  mcp                   run as an MCP server over stdio (for AI agents)
 
 Flags:
   --json                JSON output (default when stdout is not a terminal)
@@ -250,6 +254,7 @@ Flags:
   --firmware            confirm a firmware update (with --yes)
   --timeout <dur>       discovery time, default 8s
   --out <file>          where diag writes the file
+  --plan-id <id>        with --yes: refuse unless the plan is still this one
   --agent-file <path>   developer builds only: the agent to install
   --engine-file <path>  developer builds only: the Spotify engine to install
   -v                    log to stderr as well
@@ -287,6 +292,7 @@ func runStrctl(args []string, env strctlEnv) int {
 	fs.StringVar(&opt.engineFile, "engine-file", "", "developer builds: engine to install")
 	fs.StringVar(&opt.diagOut, "out", "", "diag output file")
 	fs.BoolVar(&opt.verbose, "v", false, "log to stderr")
+	fs.StringVar(&opt.planID, "plan-id", "", "refuse unless the plan is still this one")
 	if err := fs.Parse(rest); err != nil {
 		return exitUsage
 	}
@@ -626,9 +632,9 @@ func cmdWrite(env strctlEnv, opt cliOptions, action string) int {
 	if !opt.yes {
 		switch action {
 		case "firmware":
-			p.Hint = "Show this plan to the speakers' owner. To carry it out: strctl firmware --yes --firmware. Never unplug a speaker while its firmware updates."
+			p.Hint = "Show this plan to the speakers' owner. To carry it out: strctl firmware --yes --firmware --plan-id " + p.PlanID + ". Never unplug a speaker while its firmware updates."
 		default:
-			p.Hint = "Show this plan to the speakers' owner. To carry it out: strctl " + action + " --yes"
+			p.Hint = "Show this plan to the speakers' owner. To carry it out: strctl " + action + " --yes --plan-id " + p.PlanID
 		}
 		code := exitOK
 		if len(p.Targets) == 0 && len(p.Current) == 0 {
@@ -639,6 +645,12 @@ func cmdWrite(env strctlEnv, opt cliOptions, action string) int {
 		}
 		writeOut(env, opt, p, humanPlan(p))
 		return code
+	}
+	if opt.planID != "" && opt.planID != p.PlanID {
+		fmt.Fprintf(env.errOut, "strctl: the plan changed since %s was shown (now %s): the speakers or their state are different. Make a new plan and show it again.\n", opt.planID, p.PlanID)
+		p.Hint = "The plan changed since it was shown; nothing was done. Show this new plan before carrying it out."
+		writeOut(env, opt, p, humanPlan(p))
+		return exitRefused
 	}
 	rep := RunReport{Action: action, Version: appVersion, PlanID: p.PlanID, Applied: true}
 	for _, np := range p.NeedsPerson {
