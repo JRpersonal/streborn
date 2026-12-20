@@ -1183,7 +1183,7 @@ export function queueReplyMerge(cur, reply, pendingSlot) {
 // badge of a Spotify key is chrome too: a press on it opens its tooltip
 // (keyblocktip.js) and never plays a key that stays silent (#2353).
 export function isKeyChrome(target) {
-  return !!(target && typeof target.closest === 'function' && target.closest('.ren, .del, .key-blocked'));
+  return !!(target && typeof target.closest === 'function' && target.closest('.ren, .del, .share, .key-blocked'));
 }
 
 // activeSlotFromLocation extracts the slot number from a stream proxy

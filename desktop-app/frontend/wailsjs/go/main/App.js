@@ -510,6 +510,10 @@ export function Prev(arg1, arg2) {
   return window['go']['main']['App']['Prev'](arg1, arg2);
 }
 
+export function PreviewKeyShare(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['PreviewKeyShare'](arg1, arg2, arg3, arg4);
+}
+
 export function PreviewPresetKeyCopy(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['PreviewPresetKeyCopy'](arg1, arg2, arg3, arg4, arg5);
 }
@@ -896,6 +900,10 @@ export function SetUSServicesOptIn(arg1, arg2, arg3) {
 
 export function SetWebhooks(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
   return window['go']['main']['App']['SetWebhooks'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+}
+
+export function ShareKey(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['ShareKey'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function SpeakerRestartPlan(arg1, arg2) {

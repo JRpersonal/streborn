@@ -272,7 +272,7 @@ html.ui2 #view-box .preset .preset-state.state-pause { color: var(--u-muted); }
 html.ui2 #view-box .preset .preset-state.state-err { color: var(--u-danger); }
 /* Rename and clear are real targets in the preview; they reach into the
    tile's padding instead of making the tile taller. */
-html.ui2 #view-box .preset :is(.ren, .del) {
+html.ui2 #view-box .preset :is(.ren, .del, .share) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -282,10 +282,10 @@ html.ui2 #view-box .preset :is(.ren, .del) {
   border-radius: var(--u-radius);
   color: var(--u-muted);
 }
-html.ui2 #view-box .preset :is(.ren, .del):hover { color: var(--u-text); background: var(--u-bg); }
+html.ui2 #view-box .preset :is(.ren, .del, .share):hover { color: var(--u-text); background: var(--u-bg); }
 /* In a row of six the two targets keep their 40px height and give a little
    width back to "Key n". */
-html.ui2 #view-box .preset :is(.ren, .del) { min-width: 36px; }
+html.ui2 #view-box .preset :is(.ren, .del, .share) { min-width: 36px; }
 
 /* What is on a key, sized for the tile it has (Jens, 2026-12-06: "the logo
    and the station's name should be bigger, a lot of room is lost on the
@@ -758,7 +758,7 @@ html.ui2 #pickModal .pick-slot[aria-disabled="true"] { opacity: .6; cursor: prog
 /* A key tile clips what sticks out of it: a focused tile body rings the whole
    tile (above), and rename and clear draw their ring inward. */
 html.ui2 #view-box .preset-body[role="button"]:focus-visible { outline: none !important; }
-html.ui2 #view-box .preset :is(.ren, .del):focus-visible {
+html.ui2 #view-box .preset :is(.ren, .del, .share):focus-visible {
   outline: var(--u-focus-ring) !important;
   outline-offset: -2px !important;
 }

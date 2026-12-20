@@ -274,6 +274,7 @@ import {
 import { renderRecent, initRecentView, repaintRecentFavStars } from './views/recent.js';
 import { shareModalHTML, openShareModal } from './share.js';
 import { stickerModalHTML } from './stickers/dialog.js';
+import { keyShareModalHTML } from './keyshare/dialog.js';
 import { donateButtonsHTML, wireDonateButtons, donateFooterLinkHTML } from './donate.js';
 import { applyDonateLook, cupAttrs, syncDonateLook } from './donatecup.js';
 import { renderMultiroom, initMultiroomView, stopMultiroomLive, resetMultiroomNotes } from './views/multiroom.js';
@@ -749,6 +750,8 @@ document.querySelector('#app').innerHTML = `
   ${shareModalHTML()}
 
   ${stickerModalHTML()}
+
+  ${keyShareModalHTML()}
 
   <div class="modal hidden" id="updateAllOverlay">
     <div class="modal-content ua-modal">

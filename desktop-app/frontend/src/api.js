@@ -282,6 +282,17 @@ export function PreviewPresetKeyCopy(srcHost, srcPort, dstHost, dstPort, slots) 
   return callOptionalBinding('PreviewPresetKeyCopy', [srcHost, srcPort, dstHost, dstPort, slots]);
 }
 
+// PreviewKeyShare says, per chosen key on another speaker, what sharing one
+// key there would do, without writing anything; ShareKey writes it onto one
+// key of one other speaker (app_presets_keyshare.go). Optional bindings, per
+// the note above.
+export function PreviewKeyShare(srcHost, srcPort, srcSlot, targets) {
+  return callOptionalBinding('PreviewKeyShare', [srcHost, srcPort, srcSlot, targets]);
+}
+export function ShareKey(srcHost, srcPort, srcSlot, dstHost, dstPort, dstSlot) {
+  return callOptionalBinding('ShareKey', [srcHost, srcPort, srcSlot, dstHost, dstPort, dstSlot]);
+}
+
 // LibraryRefusedServers lists the media servers that refused to describe
 // themselves to this PC in the recent scans (a SOAP fault where the device
 // description belongs), so the Library can say why they are missing. Optional

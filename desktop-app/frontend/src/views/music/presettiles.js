@@ -71,6 +71,7 @@ import { reducedMotion, ui2KeyHoldOpts } from './ui2keyedit.js';
 import { askKeyBlocks, keyBlockOn, onKeyBlocksChange } from './keyblocks.js';
 import { keyBlockBadgeHTML } from '../../spotifykeyblock.js';
 import { syncKeyBlockTip, wireKeyBlockTips } from '../../keyblocktip.js';
+import { canShare, openKeyShare, shareButtonHTML } from '../../keyshare/dialog.js';
 
 // wireKeyBlocks draws the keys again when the speaker they belong to says
 // something new about its blocked Spotify accounts, and wires the badge's
@@ -115,6 +116,9 @@ export function renderPresets() {
   const shownRow = state.presetRow;
   // Which rows hold the key that is playing, for the tab's playing marker.
   const playingRows = new Set();
+  // Share (keyshare/dialog.js): on every key with something on it, when
+  // there is another STR speaker to share it with.
+  const sharable = canShare(state.currentBox);
   renderGroupControl();
   const activeSlot = activeSlotFromLocation(state.nowLocation);
   // Remember the active Spotify slot from the per-slot /spotify/stream-<slot>.ogg
@@ -365,7 +369,7 @@ export function renderPresets() {
       // its height (spotifykeyblock.js).
       const blockBadge = keyBlockBadgeHTML(keyBlockOn(state.currentBox && state.currentBox.host, p), t, { slot: i, scope: 'tiles' });
       div.innerHTML = `
-        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${blockBadge}<span class="ren" data-slot="${i}" title="${escapeAttr(t('preset.renameTitle'))}" aria-label="${escapeAttr(t('preset.renameTitle'))}" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span><span class="del" data-slot="${i}" title="${escapeAttr(t('preset.deleteTitle'))}">&times;</span></span></div>
+        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${blockBadge}${sharable ? shareButtonHTML(i) : ''}<span class="ren" data-slot="${i}" title="${escapeAttr(t('preset.renameTitle'))}" aria-label="${escapeAttr(t('preset.renameTitle'))}" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span><span class="del" data-slot="${i}" title="${escapeAttr(t('preset.deleteTitle'))}">&times;</span></span></div>
         <div class="preset-body">
           ${logo}
           <div class="preset-text">
@@ -458,6 +462,18 @@ export function renderPresets() {
     el.onclick = (e) => {
       e.stopPropagation();
       renamePresetKey(parseInt(el.dataset.slot, 10));
+    };
+  });
+  grid.querySelectorAll('.share').forEach(el => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      openKeyShare(parseInt(el.dataset.slot, 10));
+    };
+    el.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      el.click();
     };
   });
   grid.querySelectorAll('.del').forEach(el => {

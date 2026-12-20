@@ -37,12 +37,12 @@ export const MODELLED_BINDINGS = [
   'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetDonateCard', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
   'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetOSUpdateHint', 'GetPresets', 'GetQueue', 'GetWebhooks',
   'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSTROnBox', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
-  'LogClientError', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewPresetKeyCopy',
+  'LogClientError', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
   'RecentPlayed', 'RefreshKnownBoxes', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
-  'SetAppFlag', 'SetAppLocale', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
+  'SetAppFlag', 'SetAppLocale', 'ShareKey', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
   'SpotifyNowPlaying', 'StartQueue', 'Status', 'Stop', 'StickConfigs', 'StickVersion', 'StoreSpeakerWiFiCopy', 'StreamBitrate', 'StreamTitleInfo',
   'SuggestBoxLanguage', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'WakeBox',
 ];
@@ -186,14 +186,16 @@ export function installDesktopMock({ scenario, demo }) {
   // is 'onOtherKey', repeated until nothing new collides; a key pressed twice
   // on a one-row dst is 'notKept'; else 'replace' over another station, or
   // 'copy'. Each step carries the source preset as `preset`.
-  const keyCopyPlan = (src, dst, slots) => {
+  // source: the presets the plan copies from (a host's store, or the one
+  // renumbered key of a share, ShareKey below).
+  const keyCopyPlan = (src, dst, slots, source = null) => {
     const max = rowsOf(dst) * 6;
     const want = new Set(slots || []);
     const target = presetsFor(dst).filter((p) => p.slot >= 1 && p.name).slice().sort((a, b) => a.slot - b.slot);
     const station = (p, o) => (p.type === 'spotify' ? !!p.uri && o.uri === p.uri : !!p.stream_url && o.stream_url === p.stream_url);
     const steps = new Map();
     let pending = [];
-    for (const p of presetsFor(src).filter((x) => want.has(x.slot) && x.name)) {
+    for (const p of (source || presetsFor(src)).filter((x) => want.has(x.slot) && x.name)) {
       const cur = target.find((o) => o.slot === p.slot);
       if (p.slot > max) steps.set(p.slot, { slot: p.slot, name: p.name, action: 'notKept' });
       else if (cur && JSON.stringify({ ...cur, slot: 0 }) === JSON.stringify({ ...p, slot: 0 })) steps.set(p.slot, { slot: p.slot, name: p.name, action: 'same' });
@@ -283,6 +285,29 @@ export function installDesktopMock({ scenario, demo }) {
     CopyPresetKeysAcrossBoxes: ([src, , dst, , slots]) => {
       const res = { copied: [], skipped: [], notKept: [], same: [] };
       for (const st of keyCopyPlan(src, dst, slots)) {
+        if (st.action === 'notKept') res.notKept.push(st.slot);
+        else if (st.action === 'same') res.same.push(st.slot);
+        else if (st.action === 'onOtherKey') res.skipped.push({ slot: st.slot, name: st.name, onSlot: st.onSlot });
+        else {
+          putPreset(dst, st.slot, clone(st.preset));
+          res.copied.push(st.slot);
+        }
+      }
+      return res;
+    },
+    // One key onto one chosen key of each target (app_presets_keyshare.go),
+    // the same plan as the copy with the key renumbered.
+    PreviewKeyShare: ([src, , srcSlot, targets]) => (targets || []).map((tg) => {
+      const p = presetsFor(src).find((x) => x.slot === srcSlot && x.name);
+      const [st] = p ? keyCopyPlan(src, tg.host, [tg.slot], [{ ...clone(p), slot: tg.slot }]) : [];
+      const { preset: _preset, ...step } = st || { slot: tg.slot, action: 'copy' };
+      return { host: tg.host, port: tg.port, ...step };
+    }),
+    ShareKey: ([src, , srcSlot, dst, , dstSlot]) => {
+      const res = { copied: [], skipped: [], notKept: [], same: [] };
+      const p = presetsFor(src).find((x) => x.slot === srcSlot && x.name);
+      if (!p) throw new Error(`key ${srcSlot} on the source is empty`);
+      for (const st of keyCopyPlan(src, dst, [dstSlot], [{ ...clone(p), slot: dstSlot }])) {
         if (st.action === 'notKept') res.notKept.push(st.slot);
         else if (st.action === 'same') res.same.push(st.slot);
         else if (st.action === 'onOtherKey') res.skipped.push({ slot: st.slot, name: st.name, onSlot: st.onSlot });

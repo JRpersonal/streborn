@@ -260,6 +260,8 @@ export function PrepareFirmwareStickFromFile(arg1:string,arg2:string,arg3:string
 
 export function Prev(arg1:string,arg2:number):Promise<void>;
 
+export function PreviewKeyShare(arg1:string,arg2:number,arg3:number,arg4:Array<main.KeyShareTarget>):Promise<Array<main.KeyShareStep>>;
+
 export function PreviewPresetKeyCopy(arg1:string,arg2:number,arg3:string,arg4:number,arg5:Array<number>):Promise<main.KeyCopyPreview>;
 
 export function ProbeSetupAP():Promise<main.SetupAPProbe>;
@@ -453,6 +455,8 @@ export function SetStreamTitleSwap(arg1:string,arg2:number,arg3:boolean):Promise
 export function SetUSServicesOptIn(arg1:string,arg2:number,arg3:boolean):Promise<void>;
 
 export function SetWebhooks(arg1:string,arg2:number,arg3:boolean,arg4:string,arg5:string,arg6:string,arg7:string):Promise<void>;
+
+export function ShareKey(arg1:string,arg2:number,arg3:number,arg4:string,arg5:number,arg6:number):Promise<main.KeyCopyResult>;
 
 export function SpeakerRestartPlan(arg1:string,arg2:number):Promise<Record<string, any>>;
 
