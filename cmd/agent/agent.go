@@ -1935,6 +1935,11 @@ func (a *agent) buildBoxLink() error {
 			"boxErrors":         wsClient.BoxErrors(),
 		}
 	})
+	// The speaker's own software-update failures, each paired with the source
+	// change before it (#2657: a CineMate failing "bad_url" at every start).
+	webui.RegisterDebugSection("software_update_events", func() any {
+		return wsClient.SoftwareUpdateEvents()
+	})
 	// The standby classifier reads the same stamp: a source flip right after
 	// STR's own push (a wake-resume/recall the firmware rejects) must not be
 	// classified as a user power-off.
