@@ -313,8 +313,11 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
       return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
     };
     const card = rule('html.ui2 .ui2-support');
-    expect(card).toMatch(/border: 1px solid #D0D7DE/);
-    expect(card).toMatch(/background: #FFFFFF/);
+    // A muted light grey in the dark theme (pure white glared there, v1.20.5),
+    // white in the light and high-contrast themes.
+    expect(card).toMatch(/border: 1px solid #B4BBC3/);
+    expect(card).toMatch(/background: #DDE1E5/);
+    expect(css).toMatch(/html\.ui2\.a11y-light \.ui2-support,\nhtml\.ui2\.a11y-contrast \.ui2-support \{ background: #FFFFFF; border-color: #D0D7DE; \}/);
     expect(card).toMatch(/color: #24292F/);
     // Dark words on the white card in every theme, never the theme's text colour.
     expect(rule('html.ui2 .ui2-support-head')).toMatch(/color: #24292F/);
@@ -328,7 +331,7 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
     // In the providers' own colours, the same in every theme (Jens,
     // 2026-12-20): GitHub's white Sponsor button, PayPal gold, Ko-fi coral.
     expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-gh')).toMatch(/background: #FFFFFF; border-color: #BF3989; color: #24292F/);
-    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-paypal')).toMatch(/background: #FFC439; border-color: #A87C10/);
+    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-paypal')).toMatch(/background: #FFC439; border-color: #8A6508/);
     expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-kofi')).toMatch(/background: #FF5E5B; border-color: #D94845; color: #202020/);
     // No brand glow on any of the three.
     expect(css).not.toMatch(/#ui2Support[^{]*\{[^}]*box-shadow/);
