@@ -132,7 +132,8 @@ async function run(page) {
       const lb = r(list);
       return b.top >= lb.top - 0.5 && b.bottom <= lb.bottom + 0.5;
     }).length;
-    const tabs = [...document.querySelectorAll('#ui2Tabs .ui2-nav-item')].map((el) => {
+    // The mobile app tab (mobileapp.js) waits hidden until its beta opens.
+    const tabs = [...document.querySelectorAll('#ui2Tabs .ui2-nav-item:not([hidden])')].map((el) => {
       const b = r(el);
       return { view: el.dataset.view, inside: b.left >= 0 && b.right <= window.innerWidth + 0.5 && b.top >= 0 && b.bottom <= window.innerHeight + 0.5 };
     });
