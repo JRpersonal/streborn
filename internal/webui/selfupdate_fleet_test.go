@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 // fakePeer is another speaker's agent as the driving speaker sees it.

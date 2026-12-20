@@ -53,7 +53,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 // otaState is what an agent knows about its own update: whether one is in

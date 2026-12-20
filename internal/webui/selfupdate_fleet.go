@@ -45,7 +45,7 @@ import (
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/netutil"
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 // Speaker states on the card.

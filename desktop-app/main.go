@@ -1,3 +1,5 @@
+//go:build !strctl
+
 package main
 
 import (

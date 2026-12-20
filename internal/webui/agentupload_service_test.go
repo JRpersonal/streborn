@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 // The upload services behind POST /api/agent/update and /api/agent/sidecar.

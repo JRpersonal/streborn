@@ -19,7 +19,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 func fileOf(b []byte) updatesig.File {

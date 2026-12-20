@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 func withEngineRestoreTiming(t *testing.T, every, waitFor time.Duration, reachable func(context.Context) bool) {

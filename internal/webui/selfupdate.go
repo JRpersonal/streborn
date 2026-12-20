@@ -12,7 +12,7 @@ package webui
 // handleAgentSidecar for the Spotify engine) as if the desktop app had sent it.
 //
 // Trust: the release carries update.json, signed with the project's release
-// key (internal/updatesig). Nothing is installed unless that signature
+// key (updatesig). Nothing is installed unless that signature
 // verifies, the version is newer than the running one, and every byte matches
 // the signed hash and size. The hash check sits in front of the handler:
 // heldBackBody withholds the final byte until the whole download hashed
@@ -45,7 +45,7 @@ import (
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/streamproxy"
-	"github.com/JRpersonal/streborn/internal/updatesig"
+	"github.com/JRpersonal/streborn/updatesig"
 )
 
 // selfUpdateDefaultBase is where releases live. The layout below it is

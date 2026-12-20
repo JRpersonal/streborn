@@ -1,6 +1,6 @@
 // Package versioncmp holds the ONE rule STR uses to order its version strings.
 // The desktop app's update check, its OTA downgrade guard and update-intent
-// bookkeeping, and the speaker's self-update (internal/updatesig) all compare
+// bookkeeping, and the speaker's self-update (updatesig) all compare
 // through it, so the two sides can never disagree about which build is newer.
 // It lives outside internal/ because the desktop app is its own Go module and
 // Go forbids importing another module's internal packages.

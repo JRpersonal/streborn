@@ -453,7 +453,7 @@ track, clock and notices on models that have one (`internal/oled`,
 itself from the phone page: the agent fetches the latest release from GitHub
 and installs it through the same receive path as the desktop push, and
 nothing installs unless the signed `update.json` verifies
-(`internal/webui/selfupdate.go`, `internal/updatesig`, see
+(`internal/webui/selfupdate.go`, `updatesig`, see
 [`SELF-UPDATE.md`](./SELF-UPDATE.md)). A Bose firmware update runs over the
 network: the app downloads Bose's image and posts it to the speaker's own
 update page on `:17008`; on a speaker with STR the agent streams it on to

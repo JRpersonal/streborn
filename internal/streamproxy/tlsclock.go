@@ -45,7 +45,7 @@ func clockTolerantTLSConfig(host string, logger *slog.Logger) *tls.Config {
 
 // ClockTolerantTLSConfigSigned is the same verification for a download whose
 // content is authenticated by a signature of its own (the speaker's
-// self-update, internal/updatesig). It additionally accepts a chain the
+// self-update, updatesig). It additionally accepts a chain the
 // speaker's trust store cannot place, because some chassis ship a thin CA
 // bundle and the signature, not TLS, decides what gets installed. Every other
 // failure (wrong host, broken chain, expired outside a bad clock) still fails.
