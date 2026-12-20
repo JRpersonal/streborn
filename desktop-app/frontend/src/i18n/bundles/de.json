@@ -376,6 +376,7 @@
   "speaker.addByIp": "Per IP hinzufügen",
   "speaker.manualIpSearching": "Verbinde mit {{ip}}...",
   "speaker.manualIpNotFound": "Kein Lautsprecher unter {{ip}} erreichbar. Prüfe die Adresse und ob PC und Lautsprecher im selben Netzwerk sind.",
+  "speaker.manualIpMacPermission": "Kein Lautsprecher unter {{ip}} erreichbar. Auf einem Mac liegt das meist an der Berechtigung für das lokale Netzwerk. Öffne Systemeinstellungen > Datenschutz & Sicherheit > Lokales Netzwerk und schalte ST Reborn ein, oder einmal aus und wieder ein, wenn es schon an ist. Beende ST Reborn danach und öffne es neu. Prüfe außerdem, ob der Lautsprecher eingeschaltet ist.",
   "speaker.removeFromList": "Aus der Liste entfernen",
   "speaker.removeFromListLabel": "{{name}} aus der Liste entfernen",
   "speaker.removeConfirmBody": "<b>{{name}}</b> antwortet unter {{host}} nicht. Das Entfernen nimmt nur diesen Eintrag aus der Liste in dieser App; am Lautsprecher selbst ändert sich nichts. Wird der Lautsprecher wieder gefunden, erscheint er von selbst wieder.",

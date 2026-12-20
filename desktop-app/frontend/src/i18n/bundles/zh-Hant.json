@@ -376,6 +376,7 @@
   "speaker.addByIp": "用 IP 新增",
   "speaker.manualIpSearching": "正在連線到 {{ip}}...",
   "speaker.manualIpNotFound": "{{ip}} 沒有喇叭回應。請確認位址，也確認電腦和喇叭在同一個網路上。",
+  "speaker.manualIpMacPermission": "{{ip}} 沒有喇叭回應。在 Mac 上通常是區域網路權限的問題。打開 系統設定 > 隱私權與安全性 > 區域網路，開啟 ST Reborn；如果已經開啟，請先關閉再開啟。然後結束 ST Reborn 並重新打開。另外請確認喇叭已開機。",
   "speaker.removeFromList": "從清單移除",
   "speaker.removeFromListLabel": "將 {{name}} 從清單移除",
   "speaker.removeConfirmBody": "<b>{{name}}</b> 在 {{host}} 沒有回應。移除只會把這個項目從本應用程式的清單拿掉，喇叭本身不會有任何改變。之後如果再找到這台喇叭，它會自動回到清單。",

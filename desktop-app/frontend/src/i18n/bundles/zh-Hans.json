@@ -376,6 +376,7 @@
   "speaker.addByIp": "通过 IP 添加",
   "speaker.manualIpSearching": "正在连接 {{ip}}……",
   "speaker.manualIpNotFound": "{{ip}} 上没有音箱响应。请检查地址，并确认电脑和音箱在同一个网络中。",
+  "speaker.manualIpMacPermission": "{{ip}} 上没有音箱响应。在 Mac 上通常是本地网络权限的问题。打开 系统设置 > 隐私与安全性 > 本地网络，打开 ST Reborn；如果已经打开，请先关闭再打开。然后退出 ST Reborn 并重新打开。另外请确认音箱已开机。",
   "speaker.removeFromList": "从列表中移除",
   "speaker.removeFromListLabel": "从列表中移除 {{name}}",
   "speaker.removeConfirmBody": "<b>{{name}}</b> 在 {{host}} 上没有响应。移除只会把这一条从软件的列表中删掉，音箱本身不会有任何改动。如果再次找到这台音箱，它会自动回到列表中。",

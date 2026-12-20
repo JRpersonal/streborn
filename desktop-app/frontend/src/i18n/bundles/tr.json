@@ -350,6 +350,7 @@
   "speaker.addByIp": "IP ile ekle",
   "speaker.manualIpSearching": "{{ip}} adresine bağlanılıyor...",
   "speaker.manualIpNotFound": "{{ip}} adresinde hoparlör yanıt vermedi. Adresi ve bilgisayar ile hoparlörün aynı ağda olduğunu kontrol edin.",
+  "speaker.manualIpMacPermission": "{{ip}} adresinde hoparlör yanıt vermedi. Mac'te bunun nedeni genellikle Yerel Ağ iznidir. Sistem Ayarları > Gizlilik ve Güvenlik > Yerel Ağ bölümünü açın ve ST Reborn'u açın; zaten açıksa kapatıp yeniden açın. Ardından ST Reborn'dan çıkın ve yeniden açın. Hoparlörün açık olduğunu da kontrol edin.",
   "speaker.removeFromList": "Listeden kaldır",
   "speaker.removeFromListLabel": "{{name}} hoparlörünü listeden kaldır",
   "speaker.removeConfirmBody": "<b>{{name}}</b>, {{host}} adresinde yanıt vermiyor. Kaldırmak yalnızca bu uygulamadaki listeden bu girdiyi siler; hoparlörün kendisinde hiçbir şey değişmez. Hoparlör yeniden bulunursa kendiliğinden geri gelir.",

@@ -31,6 +31,7 @@ import { state } from '../state.js';
 import { labelVia } from '../boxes.js';
 import { escapeAttr, escapeHtml, showError, showToast } from '../utils.js';
 import { fadeOk } from './feedback.js';
+import { manualIpErrorKey } from '../manualipmsg.js';
 
 // ---- the library helpers (moved from shell2/library.js) ---------------------
 
@@ -411,16 +412,18 @@ export async function connectSubmit(form) {
   connects.set(id, { value: ip, busy: ip, error: '', done: '' });
   paintConnect(form, id);
   let ok = false;
+  let errKey = 'speaker.manualIpNotFound';
   try {
     if (typeof env.addBoxByIp !== 'function') throw new Error('no addBoxByIp');
     await env.addBoxByIp(ip);
     ok = true;
-  } catch (_) {
+  } catch (e) {
     ok = false;
+    errKey = manualIpErrorKey(e);
   }
   connects.set(id, ok
     ? { value: '', busy: false, error: '', done: t('ui2.state.connected', { ip }) }
-    : { value: ip, busy: false, error: t('speaker.manualIpNotFound', { ip }), done: '' });
+    : { value: ip, busy: false, error: t(errKey, { ip }), done: '' });
   // The block may have been repainted while it waited: find it again.
   const again = (typeof document !== 'undefined' && document.getElementById(id)) || form;
   paintConnect(again, id);

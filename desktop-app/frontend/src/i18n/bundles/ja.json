@@ -350,6 +350,7 @@
   "speaker.addByIp": "IP で追加",
   "speaker.manualIpSearching": "{{ip}} に接続しています...",
   "speaker.manualIpNotFound": "{{ip}} で応答するスピーカーがありません。アドレスと、PCとスピーカーが同じネットワークにあるか確認してください。",
+  "speaker.manualIpMacPermission": "{{ip}} で応答するスピーカーがありません。Mac では多くの場合、ローカルネットワークの許可が原因です。システム設定 > プライバシーとセキュリティ > ローカルネットワーク を開き、ST Reborn をオンにしてください。すでにオンの場合は一度オフにしてからオンに戻してください。その後 ST Reborn を終了して開き直してください。スピーカーの電源が入っていることも確認してください。",
   "speaker.removeFromList": "リストから削除",
   "speaker.removeFromListLabel": "{{name}} をリストから削除",
   "speaker.removeConfirmBody": "<b>{{name}}</b> は {{host}} で応答していません。削除されるのはこのアプリのリストにあるこの項目だけで、スピーカー本体は何も変わりません。スピーカーがまた見つかれば、自動的にリストに戻ります。",
