@@ -78,6 +78,20 @@ func (m midDropRepair) allows(url string, now time.Time) bool {
 	return m.heardAt.IsZero() || m.url != url || now.Sub(m.heardAt) >= midFileDropReplayGap
 }
 
+// inOutageBurst reports whether a track heard playing on after a repair may
+// be continued once more although the five-minute gap has not passed: the
+// same track, fewer than midDropMaxRepairs hand-overs and some of the wait
+// budget left in the episode. The caller adds the evidence that the new drop
+// belongs to the same outage (dropLooksLikeOutage since heardAt). Field
+// diagnostic, ST20, v1.20.4: three carrier drops in 40 s, the first repair
+// played on for 12 s, the third drop took the track again, and the gap read
+// it as a dead track, which ended the folder because the next track's server
+// did not answer yet either.
+func (m midDropRepair) inOutageBurst(url string, budget time.Duration) bool {
+	return !m.pending && !m.heardAt.IsZero() && m.url == url &&
+		m.attempts < midDropMaxRepairs && m.waited < budget
+}
+
 // pendingFor reports whether a repair of the track at url is waiting to be
 // heard playing on.
 func (m midDropRepair) pendingFor(url string) bool {
