@@ -34,6 +34,7 @@ import { fadeOk, keyHolds, keySavingVerdict, keyVerdict, startingVerdict, verdic
 import { claimPlay, onPlayClaim, ownsPlay, playLine, playLinesToDrop, speakerStopped, stoppedPlayLines } from '../shell2/playclaim.js';
 import { nowPlayingSig, waitForPlayState } from './library.js';
 import { keyNoteForPress, keyNoteText } from '../keyoutcome.js';
+import { engineMissingFor, refreshEngineState } from '../enginestate.js';
 import { groupCardsByDay } from './recentdays.js';
 // The preview's look of this view; every rule sits under html.ui2.
 import '../shell2/recent.css';
@@ -666,7 +667,7 @@ function dropOutdatedPlayLines(playing) {
 // left (discussion #2464).
 export function spotifyPressVerdict(speaker, verdict, note, tr = t) {
   if (note) {
-    const words = keyNoteText(note, tr, { speaker });
+    const words = keyNoteText(note, tr, { speaker, engineMissing: note.host ? engineMissingFor(note.host) : undefined });
     if (words) return { kind: 'error', text: words.text };
   }
   return verdictFromPlayState(speaker, verdict);
@@ -842,6 +843,9 @@ function wireCard(c, i) {
         // A Spotify card plays through its key: the speaker notes it when that
         // press was refused, and the wait stops there (keyNoteForPress).
         let note = null;
+        // Read whether the speaker has its engine, so a not-reachable answer
+        // can say the engine is missing instead (enginestate.js, #2694).
+        if (c.source === 'spotify') refreshEngineState(box);
         const stopOn = c.source === 'spotify'
           ? (xml) => { note = keyNoteForPress(xml, c.playSlot, pressedAt, Date.now()); return !!note; }
           : undefined;
@@ -851,7 +855,7 @@ function wireCard(c, i) {
           try { stopOn(await Status(box.host, box.port)); } catch { /* no answer: the play verdict stands */ }
         }
         // A later play on the same speaker owns its line now: this card says nothing.
-        setCardStatus(c, ownsPlay(host, owner) ? playLine(spotifyPressVerdict(speaker, verdict, note), host, what) : null);
+        setCardStatus(c, ownsPlay(host, owner) ? playLine(spotifyPressVerdict(speaker, verdict, note && { ...note, host: box.host }), host, what) : null);
       }
     };
   }

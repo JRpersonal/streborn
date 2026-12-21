@@ -13,7 +13,7 @@ function t(key, vars = {}) {
 describe('keyCopyOutcomeLines', () => {
   it('names the keys that went across', () => {
     expect(keyCopyOutcomeLines({ target: 'Bedroom', result: { copied: [2, 8], skipped: [], notKept: [] } }, t))
-      .toEqual(['Bedroom: Key 2, Key 8 (2× 2) copied.']);
+      .toEqual(['Bedroom: Key 2, Key 8 (2 ×2) copied.']);
   });
 
   it('says which key was left out because the station is already on another key there', () => {
@@ -32,7 +32,7 @@ describe('keyCopyOutcomeLines', () => {
       target: 'Office',
       result: { copied: [], skipped: [{ slot: 2, name: 'Jazz', onSlot: 9 }], notKept: [] },
     }, t);
-    expect(line).toBe('Office: Key 2 not copied, Jazz is already on key 9 (2× 3) there.');
+    expect(line).toBe('Office: Key 2 not copied, Jazz is already on key 9 (3 ×2) there.');
   });
 
   it('passes on a refusal that is not a duplicate', () => {
@@ -45,7 +45,7 @@ describe('keyCopyOutcomeLines', () => {
 
   it('says when a speaker with one row cannot hold a key pressed twice', () => {
     expect(keyCopyOutcomeLines({ target: 'Bath', result: { copied: [1], skipped: [], notKept: [7] } }, t))
-      .toEqual(['Bath: Key 1 copied.', 'Bath: Key 7 (2× 1) not copied, this speaker has only one row of keys.']);
+      .toEqual(['Bath: Key 1 copied.', 'Bath: Key 7 (1 ×2) not copied, this speaker has only one row of keys.']);
   });
 
   it('reports a speaker that took nothing', () => {

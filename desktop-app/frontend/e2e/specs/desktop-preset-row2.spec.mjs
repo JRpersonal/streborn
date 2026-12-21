@@ -1,11 +1,11 @@
 // desktop-preset-row2: the second row of six keys (#1110), played by pressing
 // a hardware key twice quickly. Slot 6+n is key n pressed twice; the app
-// numbers the keys 1 to 12 and says "Key 7 (2× 1)" (#1077).
+// numbers the keys 1 to 12 and says "Key 7 (1 ×2)" (#1077).
 //
 // Covered in the classic layout (the UI 2.0 preview wraps the same grid):
 // the 1× | 2× tabs and their keyboard model, the explainer of an empty
 // second row and its way to the station search, the "New" marker, putting a
-// station on "Key 8 (2× 2)" from the search, the lit key and the now-playing
+// station on "Key 8 (2 ×2)" from the search, the lit key and the now-playing
 // line while a row-2 key plays, copying both rows to another speaker (and row
 // 1 only to one without the second row), and a speaker whose agent predates
 // the second row showing exactly the classic grid.
@@ -87,7 +87,7 @@ test.describe('a speaker with the second row of keys', () => {
     await expect(twiceTab(page)).toHaveAccessibleName(new RegExp(en('preset.row2.tabPlayingName')));
   });
 
-  test('"Save to key" switches rows and puts a station on Key 8 (2× 2)', async ({ app, mock }) => {
+  test('"Save to key" switches rows and puts a station on Key 8 (2 ×2)', async ({ app, mock }) => {
     const { page } = app;
     await page.locator('#topBtn').click();
     const row = page.locator('#searchResults .result-row').first();
@@ -117,7 +117,7 @@ test.describe('a speaker with the second row of keys', () => {
     expect(call.args[0]).toBe(LIVING);
     expect(call.args[2]).toBe(8);
     await expect(page.locator('#pickModal')).toBeHidden();
-    await expect(page.locator('#toast')).toContainText(en('preset.savedToKey', { n: '8 (2× 2)', name: call.args[3] }));
+    await expect(page.locator('#toast')).toContainText(en('preset.savedToKey', { n: '8 (2 ×2)', name: call.args[3] }));
     // The grid follows, on the Twice tab, with the count up by one.
     await twiceTab(page).click();
     await expect(page.locator('#presets .preset').nth(1)).toContainText(call.args[3]);
