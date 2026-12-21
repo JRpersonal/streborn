@@ -15,6 +15,7 @@ import { remoteArtSVG } from './remoteart.js';
 import { saved, loadSavedSongs, deleteSavedSongs, saveSong, clearSavedSongs, onSavedSongsChange } from './store.js';
 import {
   exportText, exportCSV, exportLine, spotifySearchURL, fillState, PLAYLIST_SITE, PLAYLIST_SITE_ALT,
+  PLAYLIST_SITE_NAME, PLAYLIST_SITE_ALT_NAME,
 } from './model.js';
 import { PLAY_ICON } from '../glyphs.js';
 import './savedsongs.css';
@@ -82,12 +83,12 @@ export function savedViewHTML(st = saved) {
       ? t('savedSongs.full', { max: st.max })
       : t('savedSongs.nearlyFull', { count: songs.length, max: st.max }))}</p>`;
   const nSel = songs.filter((s) => selected.has(s.id)).length;
-  const playlistLabel = nSel ? t('savedSongs.playlistSelected', { count: nSel }) : t('savedSongs.playlist');
+  const playlistLabel = playlistButtonLabel(nSel, PLAYLIST_SITE_NAME);
   return `<div class="ss-view">${howtoHTML(false)}${fillNote}`
     + (st.unanswered && st.unanswered.length ? `<p class="ss-note">${escapeHtml(t('savedSongs.unanswered', { speakers: st.unanswered.join(', ') }))}</p>` : '')
     + `<div class="ss-tools">`
     + `<button type="button" class="u-btn u-btn--primary btn ss-tool" id="ssPlaylist">${escapeHtml(playlistLabel)}</button>`
-    + `<button type="button" class="u-btn u-btn--secondary btn ss-tool" id="ssPlaylistAlt">${escapeHtml(t('savedSongs.otherService'))}</button>`
+    + `<button type="button" class="u-btn u-btn--secondary btn ss-tool" id="ssPlaylistAlt">${escapeHtml(playlistButtonLabel(nSel, PLAYLIST_SITE_ALT_NAME))}</button>`
     + `<button type="button" class="u-btn u-btn--secondary btn ss-tool" id="ssCSV">${escapeHtml(t('savedSongs.exportCSV'))}</button>`
     + `<button type="button" class="u-btn u-btn--secondary btn ss-tool" id="ssText">${escapeHtml(t('savedSongs.exportText'))}</button>`
     + `<button type="button" class="u-btn u-btn--secondary btn ss-tool ss-danger" id="ssClear">${escapeHtml(t('savedSongs.deleteAll'))}</button>`
@@ -114,6 +115,12 @@ async function copyText(text) {
   } catch {
     try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
   }
+}
+
+// playlistButtonLabel names the site a playlist button opens, so the two
+// buttons say which is which ("Other service" did not, Jens 2026-12-21).
+function playlistButtonLabel(nSel, site) {
+  return nSel ? t('savedSongs.playlistSelected', { count: nSel, site }) : t('savedSongs.playlist', { site });
 }
 
 async function makePlaylist(site) {
@@ -205,7 +212,9 @@ function wire(root) {
       if (box.checked) selected.add(song.id); else selected.delete(song.id);
       const btn = root.querySelector('#ssPlaylist');
       const n = saved.songs.filter((s) => selected.has(s.id)).length;
-      if (btn) btn.textContent = n ? t('savedSongs.playlistSelected', { count: n }) : t('savedSongs.playlist');
+      if (btn) btn.textContent = playlistButtonLabel(n, PLAYLIST_SITE_NAME);
+      const alt = root.querySelector('#ssPlaylistAlt');
+      if (alt) alt.textContent = playlistButtonLabel(n, PLAYLIST_SITE_ALT_NAME);
     };
   }
 }
