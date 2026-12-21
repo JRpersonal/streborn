@@ -1953,13 +1953,28 @@ html.ui2 .ui2-player .status-main > small.now-bitrate.is-measuring { width: max-
    covers Pause or Stop. */
 html.ui2 .ua-mini { bottom: calc(var(--u-player-min) + var(--u-space-4)); }
 
-/* The app's version line ("Version ... Check for app updates") waits out of
-   sight in the sidebar's update slot: the version and the update check live
-   on Help and info, About. The slot shows only while an update is waiting and
-   its notice was dismissed, as one small line whose press brings the notice
-   back (mount.js, watchAppUpdateBanner). A real update notice is a banner and
-   moves to the banner region. */
+/* The sidebar's foot names the installed version in small muted text. The
+   app's own version line ("Version ... Check for app updates") waits out of
+   sight in the same slot: the update check lives on Help and info, About.
+   While an update is waiting and its notice was dismissed, one small line
+   whose press brings the notice back joins the version (mount.js,
+   watchAppUpdateBanner). A real update notice is a banner and moves to the
+   banner region. */
 html.ui2 .ui2-side-update .app-update-banner { display: none; }
+html.ui2 .ui2-side-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--u-space-2);
+}
+html.ui2 .ui2-side-update[hidden],
+html.ui2 .ui2-update-line[hidden] { display: none; }
+html.ui2 .ui2-side-ver {
+  padding: 0 var(--u-space-2);
+  font-size: var(--u-fs-xs);
+  color: var(--u-muted);
+  font-variant-numeric: tabular-nums;
+}
 html.ui2 .ui2-update-line {
   display: inline-flex;
   align-items: center;

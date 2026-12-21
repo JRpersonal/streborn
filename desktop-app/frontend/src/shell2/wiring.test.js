@@ -197,7 +197,11 @@ describe('UI 2.0 sidebar speaker list', () => {
   it('shows the update line in the sidebar only while an update waits', () => {
     const watch = srcOf('watchAppUpdateBanner');
     expect(watch).toContain("const pending = quiet && !!state.appUpdateVersion && !banner.classList.contains('hidden')\n      && !updateNoticesSnoozed();");
-    expect(watch).toContain('versionSlot.hidden = !pending;');
+    expect(watch).toContain('line.hidden = !pending;');
+    // The installed version is always named (Jens, 2026-12-21).
+    expect(watch).toContain('versionSlot.hidden = !pending && !ver;');
+    expect(watch).toContain("t('setup.versionLabel', { version: ver })");
+    expect(markup).toContain('<span class="ui2-side-ver" id="ui2AppVer"></span>');
     expect(watch).toContain("banner.querySelector('#appUpdateCheckLink')");
     expect(markup).toContain('<div class="ui2-side-update" id="ui2Version" hidden>');
   });

@@ -1183,11 +1183,11 @@ function setRoving(root, host) {
 // watchAppUpdateBanner keeps the app's version line inside the frame. A real
 // notice (an update, a download hand-off) is a window-wide banner and goes to
 // the banner region on top. Quiet ("Version ... Check for app updates") it
-// waits out of sight in the sidebar's update slot (#ui2Version): the version
-// and the update check live on Help and info, About, and the sidebar's
-// resting state belongs to the speakers. Only while an update is waiting and
-// its notice was dismissed does the slot show one small line, "New app version
-// available: 1.4.0", whose press brings the notice back (the quiet link's own
+// waits out of sight in the sidebar's update slot (#ui2Version): the update
+// check lives on Help and info, About. The slot itself always names the
+// installed version in small muted text (#ui2AppVer). Only while an update is
+// waiting and its notice was dismissed does it add one small line, "New app
+// version available: 1.4.0", whose press brings the notice back (the quiet link's own
 // path: the dismissal is cleared and the check runs again). main.js renders
 // the banner as it always did; this only follows its quiet class, so every
 // path that draws it (the quiet link, the full notice, the mac, deb and
@@ -1215,8 +1215,17 @@ function watchAppUpdateBanner(banner, versionSlot, bannersSlot, line) {
     // Put off for 7 days, the line keeps quiet as well.
     const pending = quiet && !!state.appUpdateVersion && !banner.classList.contains('hidden')
       && !updateNoticesSnoozed();
-    if (line) line.textContent = pending ? `${t('banner.appUpdateAvail')} ${state.appUpdateVersion}` : '';
-    versionSlot.hidden = !pending;
+    if (line) {
+      line.textContent = pending ? `${t('banner.appUpdateAvail')} ${state.appUpdateVersion}` : '';
+      line.hidden = !pending;
+    }
+    // The installed version stays readable in the sidebar's foot at all
+    // times (Jens, 2026-12-21: UI 2.0 had no version on screen unless Help
+    // and info was open).
+    const ver = (state.appInfo && state.appInfo.version) ? String(state.appInfo.version).replace(/^v(?=\d)/, '') : '';
+    const verEl = versionSlot.querySelector('#ui2AppVer');
+    if (verEl) verEl.textContent = ver ? t('setup.versionLabel', { version: ver }) : '';
+    versionSlot.hidden = !pending && !ver;
     if (banner.parentNode === target) return;
     const active = document.activeElement;
     const hadFocus = banner.contains(active) || versionSlot.contains(active)
