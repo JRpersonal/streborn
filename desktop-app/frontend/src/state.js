@@ -55,6 +55,7 @@ export const state = {
   lastLibraryPlay: null,
   queue: null,         // current box play queue: {active, pos, shuffle, repeat, items[]} or null
   optimisticUntil: 0,  // timestamp until which refreshStatus trusts our optimistic state over the box
+  optimisticBaseUntil: 0, // the click's own 6 s, the floor a returned press on a sleeping speaker keeps (#2722)
   optimisticQueueInFlight: 0, // play() generation of a library key press still waiting for PlaySlot (#1767)
   presetErrors: {},    // slot → last error message (rendered red)
   presetRetrying: {},  // slot → ms when the agent's retry grace of a stuck Spotify key ends (#2228)
