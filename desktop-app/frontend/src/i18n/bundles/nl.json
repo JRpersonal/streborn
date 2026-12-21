@@ -1272,6 +1272,7 @@
   "settingsView.usbStickLabel": "USB-stick",
   "settingsView.swCurrent": "up-to-date",
   "settingsView.swCurrentNoEngine": "actueel, maar de Spotify-engine ontbreekt",
+  "settingsView.swEngineMissing": "De Spotify-engine ontbreekt ook; de update brengt hem terug.",
   "settingsView.swUpdateAvail": "Update beschikbaar",
   "settingsView.swOutdated": "verouderd",
   "settingsView.stickDetected": "gedetecteerd",

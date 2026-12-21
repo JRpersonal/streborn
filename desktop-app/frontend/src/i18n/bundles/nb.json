@@ -1417,6 +1417,7 @@
   "settingsView.usbStickLabel": "USB-pinne",
   "settingsView.swCurrent": "oppdatert",
   "settingsView.swCurrentNoEngine": "oppdatert, men Spotify-motoren mangler",
+  "settingsView.swEngineMissing": "Spotify-motoren mangler også; oppdateringen henter den tilbake.",
   "settingsView.swUpdateAvail": "Oppdatering tilgjengelig",
   "settingsView.swOutdated": "utdatert",
   "settingsView.stickDetected": "funnet",

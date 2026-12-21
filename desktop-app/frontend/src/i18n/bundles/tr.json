@@ -1272,6 +1272,7 @@
   "settingsView.usbStickLabel": "USB bellek",
   "settingsView.swCurrent": "en güncel",
   "settingsView.swCurrentNoEngine": "güncel, ancak Spotify motoru eksik",
+  "settingsView.swEngineMissing": "Spotify motoru da eksik; güncelleme onu geri getirir.",
   "settingsView.swUpdateAvail": "Güncelleme mevcut",
   "settingsView.swOutdated": "güncel değil",
   "settingsView.stickDetected": "algılandı",

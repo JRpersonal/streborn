@@ -1417,6 +1417,7 @@
   "settingsView.usbStickLabel": "USB 隨身碟",
   "settingsView.swCurrent": "已是最新",
   "settingsView.swCurrentNoEngine": "已是最新，但缺少 Spotify 引擎",
+  "settingsView.swEngineMissing": "Spotify 引擎也遺失了，更新會把它裝回來。",
   "settingsView.swUpdateAvail": "有可用更新",
   "settingsView.swOutdated": "版本過舊",
   "settingsView.stickDetected": "已偵測到",

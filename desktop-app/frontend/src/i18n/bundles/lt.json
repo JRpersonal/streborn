@@ -1272,6 +1272,7 @@
   "settingsView.usbStickLabel": "USB atmintinė",
   "settingsView.swCurrent": "naujausia",
   "settingsView.swCurrentNoEngine": "atnaujinta, bet trūksta Spotify variklio",
+  "settingsView.swEngineMissing": "Trūksta ir Spotify variklio; atnaujinimas jį sugrąžins.",
   "settingsView.swUpdateAvail": "Galimas atnaujinimas",
   "settingsView.swOutdated": "pasenusi",
   "settingsView.stickDetected": "aptikta",

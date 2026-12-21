@@ -1272,6 +1272,7 @@
   "settingsView.usbStickLabel": "USB zibatmiņa",
   "settingsView.swCurrent": "jaunākā",
   "settingsView.swCurrentNoEngine": "atjaunināts, bet trūkst Spotify dzinēja",
+  "settingsView.swEngineMissing": "Trūkst arī Spotify dzinēja; atjauninājums to atjaunos.",
   "settingsView.swUpdateAvail": "Pieejams atjauninājums",
   "settingsView.swOutdated": "novecojusi",
   "settingsView.stickDetected": "konstatēta",

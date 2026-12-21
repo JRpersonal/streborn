@@ -1272,6 +1272,7 @@
   "settingsView.usbStickLabel": "Memoria USB",
   "settingsView.swCurrent": "actualizado",
   "settingsView.swCurrentNoEngine": "actualizado, pero falta el motor de Spotify",
+  "settingsView.swEngineMissing": "También falta el motor de Spotify; la actualización lo devuelve.",
   "settingsView.swUpdateAvail": "Actualización disponible",
   "settingsView.swOutdated": "desactualizado",
   "settingsView.stickDetected": "detectada",

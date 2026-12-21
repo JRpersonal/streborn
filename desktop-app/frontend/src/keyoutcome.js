@@ -186,10 +186,14 @@ function pruneSeen(seen) {
 // keyNoteText is a note in words: the key ("Key 12", "Key 6 · 2×") and the
 // sentence about it. Null for a code this app does not know. ctx.speaker is
 // the speaker's name in the Spotify app, for the refusal's words.
+// ctx.engineMissing is the app's own reading of the speaker (enginestate.js):
+// a speaker on an older agent answers a press without the engine with
+// not-reachable, and "press it again" was the wrong advice (#2694).
 export function keyNoteText(note, t, ctx = {}) {
   if (!note || !known(note.code)) return null;
   const own = refusedKeyOwnWords(note, t, ctx.block);
-  return { key: keyLabel(note.slot, t), text: own || CODES[note.code](note, t, ctx) };
+  const code = note.code === 'not-reachable' && ctx.engineMissing === true ? 'engine-missing' : note.code;
+  return { key: keyLabel(note.slot, t), text: own || CODES[code](note, t, ctx) };
 }
 
 // refusedKeyOwnWords is what a refused press says when the key's own mark

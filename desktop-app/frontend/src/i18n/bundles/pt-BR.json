@@ -1417,6 +1417,7 @@
   "settingsView.usbStickLabel": "Pendrive",
   "settingsView.swCurrent": "atualizado",
   "settingsView.swCurrentNoEngine": "atualizado, mas o mecanismo do Spotify está faltando",
+  "settingsView.swEngineMissing": "O mecanismo do Spotify também está faltando; a atualização o traz de volta.",
   "settingsView.swUpdateAvail": "Atualização disponível",
   "settingsView.swOutdated": "desatualizado",
   "settingsView.stickDetected": "detectado",

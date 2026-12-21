@@ -18,6 +18,7 @@ import {
 } from '../../keyoutcome.js';
 import { state } from '../../state.js';
 import { keyBlockOn } from './keyblocks.js';
+import { engineMissingFor, refreshEngineState } from '../../enginestate.js';
 import { $, escapeAttr, escapeHtml } from '../../utils.js';
 
 const SEEN_KEY = 'keyNotesSeen';
@@ -96,8 +97,14 @@ export function renderKeyNotes() {
   // Right under the grid, wherever the layout put it.
   if (grid.nextElementSibling !== el) grid.insertAdjacentElement('afterend', el);
   const speaker = keyNoteSpeaker(box);
+  // A not-reachable press on a speaker whose engine state the app has not
+  // read lately: read it once, then draw again (enginestate.js, #2694).
+  const engineMissing = engineMissingFor(host);
+  if (engineMissing === undefined && shown.some((n) => n.code === 'not-reachable')) {
+    refreshEngineState(box).then((m) => { if (m === true && state.currentBox && state.currentBox.host === host) renderKeyNotes(); });
+  }
   el.innerHTML = shown.map((n) => {
-    const words = keyNoteText(n, t, { speaker, block: noteKeyBlock(host, n.slot) });
+    const words = keyNoteText(n, t, { speaker, block: noteKeyBlock(host, n.slot), engineMissing });
     return `<div class="loss-notice key-note-item" data-slot="${n.slot}" data-code="${escapeAttr(n.code)}">`
       + '<div class="loss-notice-body">'
       + `<strong>${escapeHtml(words.key)}</strong>`

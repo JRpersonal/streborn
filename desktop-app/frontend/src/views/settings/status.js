@@ -8,6 +8,7 @@ import { strBoxes } from '../../boxes.js';
 import { $, escapeHtml, escapeAttr, compareVerBuild } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { BoxAgentVersion, PhoneQR, PhoneAddressFor, RebootBox, SpeakerRestartPlan, boxFetch } from '../../api.js';
+import { noteEngineState } from '../../enginestate.js';
 import { deps, confirmFor, reportError, reportDone, settingsBoxLabel } from './shared.js';
 import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from '../../restartspeaker.js';
 import { inLiveGroup, anyInLiveGroup } from '../../groups.js';
@@ -161,6 +162,7 @@ export function wireStatusSections(ctx) {
     let softwareBtn = '';
     try {
       const v = await BoxAgentVersion(box.host, box.port);
+      noteEngineState(box.host, v);
       const boxVer = v.version || '?';
       const boxBuild = v.build || '';
       const appVer = app.version || '?';
@@ -205,6 +207,10 @@ export function wireStatusSections(ctx) {
         const instDisp = sameVer && boxBuild ? `${boxVer} (Build ${boxBuild})` : boxVer;
         const nextDisp = sameVer && appBuild ? `${appVer} (Build ${appBuild})` : appVer;
         softwareLine = `<span class="fw-pending">${escapeHtml(t('settingsView.swUpdateAvail'))}</span> <span class="muted small">${escapeHtml(t('update.versionLine', { installed: instDisp, next: nextDisp }))}</span>`;
+        // An update waiting does not make a missing engine any less missing:
+        // somebody who skips the speaker update still needs to know why
+        // Spotify keys stay silent (discussion #2694).
+        if (v.goLibrespot === 'missing') softwareLine += `<br><span class="fw-warn">${escapeHtml(t('settingsView.swEngineMissing'))}</span>`;
         softwareBtn = otaBtn();
       } else {
         softwareLine = `<span class="fw-pending">${escapeHtml(t('update.appBehindShort', { appVersion: appVer }))}</span> <span class="muted small">${escapeHtml(boxVer)}</span>`;

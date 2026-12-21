@@ -1417,6 +1417,7 @@
   "settingsView.usbStickLabel": "Chiavetta USB",
   "settingsView.swCurrent": "aggiornato",
   "settingsView.swCurrentNoEngine": "aggiornato, ma manca il motore Spotify",
+  "settingsView.swEngineMissing": "Manca anche il motore Spotify; l'aggiornamento lo riporta.",
   "settingsView.swUpdateAvail": "Aggiornamento disponibile",
   "settingsView.swOutdated": "obsoleto",
   "settingsView.stickDetected": "rilevata",

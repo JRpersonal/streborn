@@ -98,7 +98,7 @@ describe('a replayed Spotify card that was refused (#2464)', () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('./recent.js', import.meta.url), 'utf8');
     expect(src).toContain('note = keyNoteForPress(xml, c.playSlot, pressedAt, Date.now()); return !!note;');
-    expect(src).toContain('playLine(spotifyPressVerdict(speaker, verdict, note), host, what)');
+    expect(src).toContain('playLine(spotifyPressVerdict(speaker, verdict, note && { ...note, host: box.host }), host, what)');
   });
 });
 

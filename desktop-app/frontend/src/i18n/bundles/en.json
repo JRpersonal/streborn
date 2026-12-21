@@ -1417,6 +1417,7 @@
   "settingsView.usbStickLabel": "USB stick",
   "settingsView.swCurrent": "up to date",
   "settingsView.swCurrentNoEngine": "up to date, but the Spotify engine is missing",
+  "settingsView.swEngineMissing": "The Spotify engine is missing too; the update brings it back.",
   "settingsView.swUpdateAvail": "Update available",
   "settingsView.swOutdated": "outdated",
   "settingsView.stickDetected": "detected",

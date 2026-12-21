@@ -1272,6 +1272,7 @@
   "settingsView.usbStickLabel": "USB-накопичувач",
   "settingsView.swCurrent": "актуально",
   "settingsView.swCurrentNoEngine": "актуально, але відсутній рушій Spotify",
+  "settingsView.swEngineMissing": "Також бракує рушія Spotify; оновлення поверне його.",
   "settingsView.swUpdateAvail": "Доступне оновлення",
   "settingsView.swOutdated": "застаріло",
   "settingsView.stickDetected": "виявлено",

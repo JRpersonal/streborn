@@ -1272,6 +1272,7 @@
   "settingsView.usbStickLabel": "ذاكرة USB",
   "settingsView.swCurrent": "محدّث",
   "settingsView.swCurrentNoEngine": "محدّث، لكن محرك Spotify مفقود",
+  "settingsView.swEngineMissing": "محرّك Spotify مفقود أيضًا، والتحديث يعيده.",
   "settingsView.swUpdateAvail": "يتوفّر تحديث",
   "settingsView.swOutdated": "قديم",
   "settingsView.stickDetected": "مكتشفة",

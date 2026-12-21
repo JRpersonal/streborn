@@ -1272,6 +1272,7 @@
   "settingsView.usbStickLabel": "Clé USB",
   "settingsView.swCurrent": "à jour",
   "settingsView.swCurrentNoEngine": "à jour, mais le moteur Spotify est manquant",
+  "settingsView.swEngineMissing": "Le moteur Spotify manque aussi ; la mise à jour le remet en place.",
   "settingsView.swUpdateAvail": "Mise à jour disponible",
   "settingsView.swOutdated": "obsolète",
   "settingsView.stickDetected": "détectée",
