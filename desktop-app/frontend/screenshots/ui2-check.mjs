@@ -235,7 +235,9 @@ async function run(page) {
   // The version line waits in the frame, out of sight: nothing is pending,
   // and the version and the update check live on Help and info.
   check(!!(await page.$('#ui2Version #appUpdateBanner.app-update-quiet')), 'the version line waits in the update slot of the sidebar');
-  check(await page.$eval('#ui2Version', (el) => el.hidden && el.offsetParent === null), 'with no update waiting the sidebar shows no version line');
+  check(await page.$eval('#ui2UpdateLine', (el) => el.hidden && el.offsetParent === null), 'with no update waiting the sidebar shows no update line');
+  check(await page.$eval('#ui2AppVer', (el) => /^Version /.test(el.textContent) && el.offsetParent !== null), 'the sidebar foot names the installed version');
+  check(await page.$eval('#ui2SaveLogs', (el) => el.offsetParent !== null), 'Save diagnostic log sits beside the version');
 
   // "+" edits the playing group, even when the row is chosen right after
   // (the batch keeps the group it was clicked in).
