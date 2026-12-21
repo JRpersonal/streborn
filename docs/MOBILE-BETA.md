@@ -55,7 +55,7 @@ your 14 days over.
 1. In the app, save a diagnostic file: on the phone page inside the app, under
    More, "Save diagnostic log". The app opens the share sheet; save it to your
    files or send it to yourself.
-2. Open a report with the form **[Mobile app beta: bug](https://github.com/JRpersonal/streborn/issues/new?template=mobile-beta-bug.yml)**:
+2. Open a report with the form **[Beta app from TestFlight or Google Play: bug](https://github.com/JRpersonal/streborn/issues/new?template=mobile-beta-bug.yml)**:
    phone model, system version, app version (shown in TestFlight or Google
    Play), speaker model, what you did and what happened, and the file.
 
