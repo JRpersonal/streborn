@@ -2742,7 +2742,7 @@ jobs:
             --output winget-out \
             --urls "${base}/STR-Windows.exe"
           dir="winget-out/manifests/j/JRpersonal/STReborn/${ver}"
-          mv=$(awk '$1 == "ManifestVersion:" { print $2 }' "${dir}/JRpersonal.STReborn.yaml")
+          mv=$(awk '$1 == "ManifestVersion:" { print $2 }' "${dir}/JRpersonal.STReborn.yaml" | tr -d '\r')
           sh .github/scripts/winget-installer.sh "$ver" "${base}/STR-Windows-winget.zip" "$zipsha" "$(date -u +%Y-%m-%d)" "$mv" \
             > "${dir}/JRpersonal.STReborn.installer.yaml"
           cat "${dir}/JRpersonal.STReborn.installer.yaml"
