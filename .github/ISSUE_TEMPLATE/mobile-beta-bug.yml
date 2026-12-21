@@ -1,10 +1,12 @@
-name: "Mobile app beta: bug"
-description: Something is broken in the ST Reborn app for iPhone or Android (beta).
+name: "Beta app from TestFlight or Google Play: bug"
+description: Only for the ST Reborn beta app you installed from TestFlight or Google Play. The phone page you open with the QR code is a normal Bug report.
 labels: ["bug", "area: mobile app"]
 body:
   - type: markdown
     attributes:
       value: |
+        **Only for the beta app from TestFlight or Google Play.** Using the phone page you open by scanning the QR code in the computer app? That is not this app: please use the normal [Bug report](https://github.com/JRpersonal/streborn/issues/new?template=bug_report.yml). *Nur für die Test-App aus TestFlight oder Google Play. Für die Handy-Seite, die du über den QR-Code öffnest, nimm bitte die normale Fehlermeldung (Bug report).*
+
         Thanks for testing the ST Reborn app. How to join and what the beta covers: [docs/MOBILE-BETA.md](https://github.com/JRpersonal/streborn/blob/main/docs/MOBILE-BETA.md).
 
         **Please attach a diagnostic file.** In the app, open **More** and tap **Save diagnostic log**; the app opens the share sheet, save the file and attach it here. It contains no passwords and no account data.
