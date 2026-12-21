@@ -1,18 +1,372 @@
-# Triggering audio playback on a SoundTouch from a script
+# Automating STR from scripts and AI agents
 
-This page covers how to make a SoundTouch speaker play an audio URL (for
-example an MP3 a home-automation script serves on the LAN) without the Bose
-cloud. It is the reference behind questions like "how do I trigger a sound on
-the speaker from my raspberrymatic / Home Assistant / shell script".
+This page comes in two parts. First, installing and updating STR itself
+without the app's window, with `strctl`, starting from a computer that has
+nothing installed yet:
+[From zero: one block per system](#from-zero-one-block-per-system).
+Second, making a speaker play an audio URL from a script (for example an MP3
+a home-automation script serves on the LAN) and using the remote's keys as
+triggers, without the Bose cloud. That second part is the reference behind
+questions like "how do I trigger a sound on the speaker from my raspberrymatic
+/ Home Assistant / shell script":
+[Triggering audio playback from a script](#triggering-audio-playback-from-a-script).
+
+## Install and update STR from a script or an AI agent (strctl)
+
+`strctl` is the desktop app's install, update and firmware buttons as a
+command-line tool. It is the app's own Go package built with `-tags strctl`,
+so it does exactly what the buttons do, without a window. It is meant for AI
+agents (Claude, Codex and others, see [`AGENTS.md`](../AGENTS.md)) and for
+scripts.
+
+### Where it comes from
+
+| System | How | Where `strctl` ends up |
+|---|---|---|
+| Windows | `strctl-windows-amd64.exe` from the [latest release](https://github.com/JRpersonal/streborn/releases/latest), signed like the app | wherever you save it (winget carries only the app for now) |
+| macOS | `brew install --cask jrpersonal/tap/st-reborn` | on the PATH; the binary is `ST Reborn.app/Contents/MacOS/strctl`, signed and notarized with the app |
+| Linux | `STR-Linux-x64.deb` / `.rpm` (or arm64) from the latest release | `/usr/bin/strctl` |
+| Linux, tool only | `strctl-linux-amd64` or `strctl-linux-arm64` from the latest release | wherever you save it; no WebKitGTK needed |
+
+Every file is in `SHA256SUMS` and the release's Sigstore provenance (see the
+Verify section on [st-reborn.de](https://st-reborn.de)).
+
+**First start.** strctl finds speakers by mDNS and a sweep of the local
+network. On Windows the firewall may ask once whether `strctl` may use private
+networks: allow it (Windows Security > Firewall & network protection > Allow an
+app through firewall > strctl, tick "Private"). On macOS the Local Network
+permission belongs to the program that starts strctl (Terminal, iTerm, your
+agent's app): if `strctl discover` finds nothing, open System Settings >
+Privacy & Security > Local Network and switch that program on.
+
+### From zero: one block per system
+
+strctl ships with v1.21.0. Until that release is out, each block installs
+the app, says that strctl is not there yet, and opens the app.
+
+Each block sets up one computer and the speakers in its network from
+nothing: it installs the app (and strctl), lists the speakers, shows the
+install plan, asks for your yes, installs STR, and opens the app, where you
+manage the speakers from then on. Paste the whole block at once; nothing in
+it needs editing.
+
+**Read the plan before you answer `y`.** The plan step lists every speaker
+the install will touch (`install`), the ones that already run STR (`ok`), and
+the ones that need you first (`person`). Answer `y` only when every speaker
+under `install` is yours: in a shared network (flat share, office) the plan
+can list other people's speakers. Then answer `n` and install yours one by
+one with `strctl install --only <name or IP>` (see [The order](#the-order)).
+When there is nothing to install, the block asks nothing and goes on to
+the app.
+
+**Windows** (PowerShell; winget comes with Windows 10 and 11). strctl lands
+in `%LOCALAPPDATA%\Programs\strctl` and is checked against the release's
+`SHA256SUMS` before it runs:
+
+```powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $ProgressPreference = 'SilentlyContinue'
+  winget install --id JRpersonal.STReborn --exact --silent --accept-source-agreements --accept-package-agreements
+  $base = 'https://github.com/JRpersonal/streborn/releases/latest/download'
+  $dir = Join-Path $env:LOCALAPPDATA 'Programs\strctl'
+  $strctl = Join-Path $dir 'strctl.exe'
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  try { Invoke-WebRequest "$base/strctl-windows-amd64.exe" -OutFile $strctl -UseBasicParsing }
+  catch {
+    Write-Host 'strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now.'
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    Start-Process streborn
+    return
+  }
+  Invoke-WebRequest "$base/SHA256SUMS" -OutFile "$dir\SHA256SUMS" -UseBasicParsing
+  $want = ((Get-Content "$dir\SHA256SUMS") -match '\sstrctl-windows-amd64\.exe$' -split '\s+')[0]
+  if (-not $want -or (Get-FileHash $strctl -Algorithm SHA256).Hash -ne $want) {
+    Remove-Item $strctl
+    Write-Host 'Stopped: strctl does not match SHA256SUMS. Nothing was changed on any speaker.'
+    return
+  }
+  & $strctl discover
+  $id = & $strctl plan install --print-plan-id
+  if ($id -and (Read-Host 'Install STR on the speakers listed above? (y/n)') -eq 'y') {
+    & $strctl install --yes --plan-id $id
+  }
+  & $strctl status
+  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
+  Start-Process streborn
+}
+```
+
+The last two lines start the app: winget installs it as the command
+`streborn`, which a PowerShell window opened before the install does not
+know yet, so the block reloads the PATH first. Later, start it from the Start
+menu (ST Reborn) or with `streborn`. When the firewall asks whether `strctl`
+may use private networks, allow it.
+
+**macOS** (Terminal; needs [Homebrew](https://brew.sh)). The cask puts
+`strctl` on the PATH:
+
+```sh
+(
+  brew install --cask jrpersonal/tap/st-reborn ||
+    { echo "Stopped: the app could not be installed. Nothing was changed on any speaker."; exit 1; }
+  command -v strctl >/dev/null 2>&1 ||
+    { echo "strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now."; open -a "ST Reborn"; exit 0; }
+  strctl discover
+  id=$(strctl plan install --print-plan-id)
+  if [ -n "$id" ]; then
+    printf 'Install STR on the speakers listed above? (y/n) '
+    read -r ok
+    case "$ok" in y|Y) strctl install --yes --plan-id "$id" ;; esac
+  fi
+  strctl status
+  open -a "ST Reborn"
+)
+```
+
+When macOS asks whether Terminal may find devices on the local network,
+allow it. If `strctl discover` listed nothing, switch Terminal on under
+System Settings > Privacy & Security > Local Network and paste the block
+again.
+
+**Linux, Debian, Ubuntu, Mint, Raspberry Pi OS (64-bit)** (bash). The `.deb`
+is checked against `SHA256SUMS` before apt installs it; `strctl` lands in
+`/usr/bin`:
+
+```sh
+(
+  cd "$(mktemp -d)" || exit 1
+  arch=$(dpkg --print-architecture); [ "$arch" = arm64 ] || arch=x64
+  pkg=STR-Linux-$arch.deb
+  base=https://github.com/JRpersonal/streborn/releases/latest/download
+  curl -fsSLO "$base/$pkg" && curl -fsSLO "$base/SHA256SUMS" &&
+    sha256sum --check --ignore-missing SHA256SUMS &&
+    sudo apt install -y "./$pkg" ||
+    { echo "Stopped: download, checksum or install failed. Nothing was changed on any speaker."; exit 1; }
+  command -v strctl >/dev/null 2>&1 ||
+    { echo "strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now."; nohup st-reborn >/dev/null 2>&1 & exit 0; }
+  strctl discover
+  id=$(strctl plan install --print-plan-id)
+  if [ -n "$id" ]; then
+    printf 'Install STR on the speakers listed above? (y/n) '
+    read -r ok
+    case "$ok" in y|Y) strctl install --yes --plan-id "$id" ;; esac
+  fi
+  strctl status
+  nohup st-reborn >/dev/null 2>&1 &
+)
+```
+
+**Linux, Fedora, openSUSE** (bash). The same with the `.rpm`, through dnf
+or, where there is no dnf, zypper (the package carries no GPG signature;
+the SHA256 check covers it):
+
+```sh
+(
+  cd "$(mktemp -d)" || exit 1
+  arch=$(uname -m); [ "$arch" = aarch64 ] && arch=arm64 || arch=x64
+  pkg=STR-Linux-$arch.rpm
+  if command -v dnf >/dev/null 2>&1; then inst="dnf install -y"; else inst="zypper --non-interactive install --allow-unsigned-rpm"; fi
+  base=https://github.com/JRpersonal/streborn/releases/latest/download
+  curl -fsSLO "$base/$pkg" && curl -fsSLO "$base/SHA256SUMS" &&
+    sha256sum --check --ignore-missing SHA256SUMS &&
+    sudo $inst "./$pkg" ||
+    { echo "Stopped: download, checksum or install failed. Nothing was changed on any speaker."; exit 1; }
+  command -v strctl >/dev/null 2>&1 ||
+    { echo "strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now."; nohup st-reborn >/dev/null 2>&1 & exit 0; }
+  strctl discover
+  id=$(strctl plan install --print-plan-id)
+  if [ -n "$id" ]; then
+    printf 'Install STR on the speakers listed above? (y/n) '
+    read -r ok
+    case "$ok" in y|Y) strctl install --yes --plan-id "$id" ;; esac
+  fi
+  strctl status
+  nohup st-reborn >/dev/null 2>&1 &
+)
+```
+
+On Linux the app later starts from the applications menu (ST Reborn) or
+with `st-reborn`.
+
+**What you see.** `discover` lists each speaker with its address, name,
+model and `stock` or `STR <version>`. The plan follows, then the question.
+After your `y` every speaker gets a few progress lines and needs a few
+minutes; the run ends with one line per speaker (`done`, `failed`,
+`needsPerson`, `waiting`). `status` shows each speaker on STR with its
+Spotify engine, and the app window opens with your speakers in it.
+
+**When strctl stops for you.** A `person` line in the plan or a
+`needsPerson` / `waiting` line after the install carries one sentence that
+says exactly what to do (unplug a speaker for ten seconds, update its Bose
+firmware first, set it up with the Bose SoundTouch app). Do that, then paste
+the same block again: speakers that already run STR show as `ok` and are left
+alone. What each exit code means: [Exit codes](#exit-codes); the steps you
+may meet: [Steps only a person can do](#steps-only-a-person-can-do).
+
+### The order
+
+```sh
+strctl discover                     # which speakers are there
+strctl plan install                 # what an install would do; changes nothing
+# show the plan to the speakers' owner, wait for their yes
+strctl install --yes --plan-id 3f9c2a7b1d0e4c55
+strctl status                       # every speaker on STR, Spotify present
+```
+
+A script keeps the id with `id=$(strctl plan install --print-plan-id)`
+(the plan itself still shows on the terminal) and passes `--plan-id "$id"`.
+
+Later: `strctl plan update`, then `strctl update --yes --plan-id ...`.
+
+### Commands
+
+| Command | Does |
+|---|---|
+| `discover` | Lists the SoundTouch speakers in this computer's networks: stock or STR, model, version. |
+| `status` | `discover` plus what each speaker runs: STR version, Spotify engine, health, free storage; Bose firmware for a stock speaker. |
+| `plan install\|update\|firmware` | What the command would do. Never changes anything. |
+| `install` | Installs STR on every stock speaker of the plan, one after the other, and waits until each answers on the new agent with its Spotify engine. |
+| `update` | Updates every STR speaker that is behind, and puts the Spotify engine back on a current one that lost it. The same batch as "Update all speakers" in the app: all speakers restart together, music stops. |
+| `firmware` | Updates the Bose firmware, one speaker at a time, stopping at the first failure. Needs `--yes --firmware`. |
+| `diag` | Saves the same diagnostic file as "Save diagnostic logs" in the app (`--out <file>`). |
+| `version` | strctl's version and build stamp. |
+| `mcp` | Runs as an MCP server on stdio, see below. |
+
+`install`, `update` and `firmware` only show their plan unless `--yes` is
+given.
+
+| Flag | Meaning |
+|---|---|
+| `--json` | JSON output. The default when stdout is not a terminal, so agents and pipes always get JSON. |
+| `--only <name or IP>` | Act on this speaker only. Repeatable. |
+| `--yes` | Carry the plan out. |
+| `--plan-id <id>` | With `--yes`: refuse unless the plan is still exactly the one with this id (the speakers or their state changed). |
+| `--print-plan-id` | With a plan (`plan ...`, or `install` / `update` / `firmware` without `--yes`): the plan goes to stderr for the person to read, and stdout carries only its id, or nothing when there is nothing to carry out. For `id=$(strctl plan install --print-plan-id)` in any shell, no JSON parser needed. |
+| `--firmware` | Confirms a firmware update, together with `--yes`. |
+| `--timeout <duration>` | Discovery time, default `8s`. |
+| `--out <file>` | Where `diag` writes the zip. |
+| `-v` | Log to stderr as well. strctl always logs to `strctl.log` beside the app's log. |
+
+### What a plan looks like
+
+```json
+{
+  "action": "install",
+  "version": "v1.21.0",
+  "planId": "3f9c2a7b1d0e4c55",
+  "targets": [
+    { "host": "192.0.2.10", "name": "Kitchen", "model": "SoundTouch 10", "str": false,
+      "do": "install", "firmware": "27.0.6" }
+  ],
+  "current": [
+    { "host": "192.0.2.11", "name": "Living room", "model": "SoundTouch 30", "str": true, "version": "v1.21.0" }
+  ],
+  "excluded": [
+    { "host": "198.51.100.5", "name": "Office", "str": false, "reason": "not in this computer's network" }
+  ],
+  "needsPerson": [
+    { "host": "192.0.2.12", "name": "Bedroom", "str": false, "needsPerson": true,
+      "say": "Bedroom has Bose firmware 9.0.41, too old to install STR over the network. Run \"strctl plan firmware --only 192.0.2.12\" to update it first, or follow https://github.com/JRpersonal/streborn/blob/main/docs/FIRMWARE-UPDATE.md." }
+  ],
+  "applied": false,
+  "hint": "Show this plan to the speakers' owner. To carry it out: strctl install --yes"
+}
+```
+
+`do` is `install`, `update`, `engine` (already current, only the Spotify
+engine is missing and gets put back) or `firmware` (then `steps` lists the
+firmware files, oldest first).
+
+### What a run answers
+
+```json
+{
+  "action": "install",
+  "version": "v1.21.0",
+  "planId": "3f9c2a7b1d0e4c55",
+  "applied": true,
+  "results": [
+    { "host": "192.0.2.10", "name": "Kitchen", "str": false, "do": "install",
+      "status": "done", "spotify": "present", "after": "v1.21.0" },
+    { "host": "192.0.2.12", "name": "Bedroom", "str": false, "do": "install",
+      "status": "needsPerson", "needsPerson": true,
+      "say": "Bedroom has Bose firmware 9.0.41, too old to install STR over the network. ..." }
+  ],
+  "exitCode": 3
+}
+```
+
+`status` per speaker is `done`, `failed` (with `detail`), `busy` (the app or
+another strctl is writing to that speaker right now), `needsPerson` or
+`waiting` (installed, the speaker has not come back yet).
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Everything planned, or everything done. |
+| 1 | A failure that is none of the below (see `detail`). |
+| 2 | Wrong command or flags. |
+| 3 | Partial: some speakers done, others not. |
+| 4 | Busy: the app or another strctl is writing to the speaker. Wait and run again. |
+| 5 | A person has to do something first (see `say`). |
+| 6 | Refused or nothing allowed: every selected speaker was excluded, `--plan-id` no longer matches, or `firmware --yes` without `--firmware`. |
+
+### Steps only a person can do
+
+strctl stops for that speaker, gives the exact sentence in `say`, and goes on
+with the next one. The ones you will meet:
+
+- a speaker that hung in its restart: unplug it for ten seconds, plug it back
+  in, wait two or three minutes, then check with `strctl status --only <ip>`;
+- Bose firmware too old for the network install: `strctl plan firmware`, or
+  the [firmware guide](FIRMWARE-UPDATE.md);
+- a speaker not set up on the home Wi-Fi: the Bose SoundTouch app first;
+- a firmware step that needs a USB stick, or a model whose network firmware
+  update is untested (SoundTouch 300, SA-5, Wireless Link Adapter): the
+  firmware guide.
+
+### Rules for agents
+
+- Only the person's own speakers. In a shared network the plan can list other
+  people's speakers; narrow with `--only`.
+- Show the plan before every `--yes`, and pass `--plan-id`.
+- Firmware only on the person's explicit request. Never tell anyone to unplug
+  a speaker while its firmware updates.
+- Pass `say` sentences on word for word.
+- No Wi-Fi setup and no SSH: strctl has neither, on purpose.
+
+### MCP
+
+`strctl mcp` serves the Model Context Protocol on stdio. Add it to your client
+as a local (stdio) server with the command `strctl` and the argument `mcp`.
+
+| Tool | Arguments | Notes |
+|---|---|---|
+| `discover` | `only` | read-only |
+| `status` | `only` | read-only |
+| `plan` | `action` (`install`, `update`, `firmware`), `only` | returns the plan and a `plan_token`, valid ten minutes |
+| `install` | `plan_token` | |
+| `update` | `plan_token` | |
+| `firmware` | `plan_token`, `confirm_firmware: true` | |
+| `diag` | `only`, `out` | |
+
+A write tool refuses a token that is unknown, used, expired, made for another
+action, or whose plan no longer matches the speakers. Results carry the same
+JSON as the command line, with `exitCode`.
+
+### What strctl installs
+
+strctl carries no speaker software. It downloads the agent and the Spotify
+engine of **its own release** and installs them only when they match the
+release's `update.json`, whose Ed25519 signature the speakers' own
+self-update trusts, and its `SHA256SUMS`. An strctl of v1.21.0 installs the
+v1.21.0 agent; to get a newer one, update strctl (the app) first.
+
+## Triggering audio playback from a script
 
 Replace `192.0.2.66` with your speaker's IP in every example.
-
-Installing or updating STR itself from a script or an AI agent, without the
-app's window, is done with `strctl`: see
-[Install and update STR from a script or an AI agent](#install-and-update-str-from-a-script-or-an-ai-agent-strctl)
-at the end of this page. Setting up a computer and its speakers from zero,
-with one block to paste per system:
-[From zero: one block per system](#from-zero-one-block-per-system).
 
 ## TL;DR
 
@@ -526,347 +880,6 @@ API and `:8091` UPnP AVTransport renderer, so the recipes above are identical
 across them. `:8090` and `:8091` are reachable on the LAN on every variant,
 including the Series-I ST10/ST20 whose Bose firewall whitelists them. The
 `/speaker` notification endpoint is dead on all of them.
-
-## Install and update STR from a script or an AI agent (strctl)
-
-`strctl` is the desktop app's install, update and firmware buttons as a
-command-line tool. It is the app's own Go package built with `-tags strctl`,
-so it does exactly what the buttons do, without a window. It is meant for AI
-agents (Claude, Codex and others, see [`AGENTS.md`](../AGENTS.md)) and for
-scripts.
-
-### Where it comes from
-
-| System | How | Where `strctl` ends up |
-|---|---|---|
-| Windows | `strctl-windows-amd64.exe` from the [latest release](https://github.com/JRpersonal/streborn/releases/latest), signed like the app | wherever you save it (winget carries only the app for now) |
-| macOS | `brew install --cask jrpersonal/tap/st-reborn` | on the PATH; the binary is `ST Reborn.app/Contents/MacOS/strctl`, signed and notarized with the app |
-| Linux | `STR-Linux-x64.deb` / `.rpm` (or arm64) from the latest release | `/usr/bin/strctl` |
-| Linux, tool only | `strctl-linux-amd64` or `strctl-linux-arm64` from the latest release | wherever you save it; no WebKitGTK needed |
-
-Every file is in `SHA256SUMS` and the release's Sigstore provenance (see the
-Verify section on [st-reborn.de](https://st-reborn.de)).
-
-**First start.** strctl finds speakers by mDNS and a sweep of the local
-network. On Windows the firewall may ask once whether `strctl` may use private
-networks: allow it (Windows Security > Firewall & network protection > Allow an
-app through firewall > strctl, tick "Private"). On macOS the Local Network
-permission belongs to the program that starts strctl (Terminal, iTerm, your
-agent's app): if `strctl discover` finds nothing, open System Settings >
-Privacy & Security > Local Network and switch that program on.
-
-### From zero: one block per system
-
-strctl ships with v1.21.0; until that release is out, the strctl lines of
-these blocks find no strctl to run.
-
-Each block sets up one computer and the speakers in its network from
-nothing: it installs the app (and strctl), lists the speakers, shows the
-install plan, asks for your yes, installs STR, and opens the app, where you
-manage the speakers from then on. Paste the whole block at once; nothing in
-it needs editing.
-
-**Read the plan before you answer `y`.** The plan step lists every speaker
-the install will touch (`install`), the ones that already run STR (`ok`), and
-the ones that need you first (`person`). Answer `y` only when every speaker
-under `install` is yours: in a shared network (flat share, office) the plan
-can list other people's speakers. Then answer `n` and install yours one by
-one with `strctl install --only <name or IP>` (see [The order](#the-order)).
-When there is nothing to install, the block asks nothing and goes on to
-the app.
-
-**Windows** (PowerShell; winget comes with Windows 10 and 11). strctl lands
-in `%LOCALAPPDATA%\Programs\strctl` and is checked against the release's
-`SHA256SUMS` before it runs:
-
-```powershell
-& {
-  $ErrorActionPreference = 'Stop'
-  $ProgressPreference = 'SilentlyContinue'
-  winget install --id JRpersonal.STReborn --exact --silent --accept-source-agreements --accept-package-agreements
-  $base = 'https://github.com/JRpersonal/streborn/releases/latest/download'
-  $dir = Join-Path $env:LOCALAPPDATA 'Programs\strctl'
-  $strctl = Join-Path $dir 'strctl.exe'
-  New-Item -ItemType Directory -Force $dir | Out-Null
-  Invoke-WebRequest "$base/strctl-windows-amd64.exe" -OutFile $strctl -UseBasicParsing
-  Invoke-WebRequest "$base/SHA256SUMS" -OutFile "$dir\SHA256SUMS" -UseBasicParsing
-  $want = ((Get-Content "$dir\SHA256SUMS") -match '\sstrctl-windows-amd64\.exe$' -split '\s+')[0]
-  if (-not $want -or (Get-FileHash $strctl -Algorithm SHA256).Hash -ne $want) {
-    Remove-Item $strctl
-    Write-Host 'Stopped: strctl does not match SHA256SUMS. Nothing was changed on any speaker.'
-    return
-  }
-  & $strctl discover
-  $id = & $strctl plan install --print-plan-id
-  if ($id -and (Read-Host 'Install STR on the speakers listed above? (y/n)') -eq 'y') {
-    & $strctl install --yes --plan-id $id
-  }
-  & $strctl status
-  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
-  Start-Process streborn
-}
-```
-
-The last two lines start the app: winget installs it as the command
-`streborn`, which a PowerShell window opened before the install does not
-know yet, so the block reloads the PATH first. Later, start it from the Start
-menu (ST Reborn) or with `streborn`. When the firewall asks whether `strctl`
-may use private networks, allow it.
-
-**macOS** (Terminal; needs [Homebrew](https://brew.sh)). The cask puts
-`strctl` on the PATH:
-
-```sh
-(
-  brew install --cask jrpersonal/tap/st-reborn ||
-    { echo "Stopped: the app could not be installed. Nothing was changed on any speaker."; exit 1; }
-  strctl discover
-  id=$(strctl plan install --print-plan-id)
-  if [ -n "$id" ]; then
-    printf 'Install STR on the speakers listed above? (y/n) '
-    read -r ok
-    case "$ok" in y|Y) strctl install --yes --plan-id "$id" ;; esac
-  fi
-  strctl status
-  open -a "ST Reborn"
-)
-```
-
-When macOS asks whether Terminal may find devices on the local network,
-allow it. If `strctl discover` listed nothing, switch Terminal on under
-System Settings > Privacy & Security > Local Network and paste the block
-again.
-
-**Linux, Debian, Ubuntu, Mint, Raspberry Pi OS (64-bit)** (bash). The `.deb`
-is checked against `SHA256SUMS` before apt installs it; `strctl` lands in
-`/usr/bin`:
-
-```sh
-(
-  cd "$(mktemp -d)" || exit 1
-  arch=$(dpkg --print-architecture); [ "$arch" = arm64 ] || arch=x64
-  pkg=STR-Linux-$arch.deb
-  base=https://github.com/JRpersonal/streborn/releases/latest/download
-  curl -fsSLO "$base/$pkg" && curl -fsSLO "$base/SHA256SUMS" &&
-    sha256sum --check --ignore-missing SHA256SUMS &&
-    sudo apt install -y "./$pkg" ||
-    { echo "Stopped: download, checksum or install failed. Nothing was changed on any speaker."; exit 1; }
-  strctl discover
-  id=$(strctl plan install --print-plan-id)
-  if [ -n "$id" ]; then
-    printf 'Install STR on the speakers listed above? (y/n) '
-    read -r ok
-    case "$ok" in y|Y) strctl install --yes --plan-id "$id" ;; esac
-  fi
-  strctl status
-  nohup st-reborn >/dev/null 2>&1 &
-)
-```
-
-**Linux, Fedora, openSUSE** (bash). The same with the `.rpm`, through dnf
-or, where there is no dnf, zypper (the package carries no GPG signature;
-the SHA256 check covers it):
-
-```sh
-(
-  cd "$(mktemp -d)" || exit 1
-  arch=$(uname -m); [ "$arch" = aarch64 ] && arch=arm64 || arch=x64
-  pkg=STR-Linux-$arch.rpm
-  if command -v dnf >/dev/null 2>&1; then inst="dnf install -y"; else inst="zypper --non-interactive install --allow-unsigned-rpm"; fi
-  base=https://github.com/JRpersonal/streborn/releases/latest/download
-  curl -fsSLO "$base/$pkg" && curl -fsSLO "$base/SHA256SUMS" &&
-    sha256sum --check --ignore-missing SHA256SUMS &&
-    sudo $inst "./$pkg" ||
-    { echo "Stopped: download, checksum or install failed. Nothing was changed on any speaker."; exit 1; }
-  strctl discover
-  id=$(strctl plan install --print-plan-id)
-  if [ -n "$id" ]; then
-    printf 'Install STR on the speakers listed above? (y/n) '
-    read -r ok
-    case "$ok" in y|Y) strctl install --yes --plan-id "$id" ;; esac
-  fi
-  strctl status
-  nohup st-reborn >/dev/null 2>&1 &
-)
-```
-
-On Linux the app later starts from the applications menu (ST Reborn) or
-with `st-reborn`.
-
-**What you see.** `discover` lists each speaker with its address, name,
-model and `stock` or `STR <version>`. The plan follows, then the question.
-After your `y` every speaker gets a few progress lines and needs a few
-minutes; the run ends with one line per speaker (`done`, `failed`,
-`needsPerson`, `waiting`). `status` shows each speaker on STR with its
-Spotify engine, and the app window opens with your speakers in it.
-
-**When strctl stops for you.** A `person` line in the plan or a
-`needsPerson` / `waiting` line after the install carries one sentence that
-says exactly what to do (unplug a speaker for ten seconds, update its Bose
-firmware first, set it up with the Bose SoundTouch app). Do that, then paste
-the same block again: speakers that already run STR show as `ok` and are left
-alone. What each exit code means: [Exit codes](#exit-codes); the steps you
-may meet: [Steps only a person can do](#steps-only-a-person-can-do).
-
-### The order
-
-```sh
-strctl discover                     # which speakers are there
-strctl plan install                 # what an install would do; changes nothing
-# show the plan to the speakers' owner, wait for their yes
-strctl install --yes --plan-id 3f9c2a7b1d0e4c55
-strctl status                       # every speaker on STR, Spotify present
-```
-
-A script keeps the id with `id=$(strctl plan install --print-plan-id)`
-(the plan itself still shows on the terminal) and passes `--plan-id "$id"`.
-
-Later: `strctl plan update`, then `strctl update --yes --plan-id ...`.
-
-### Commands
-
-| Command | Does |
-|---|---|
-| `discover` | Lists the SoundTouch speakers in this computer's networks: stock or STR, model, version. |
-| `status` | `discover` plus what each speaker runs: STR version, Spotify engine, health, free storage; Bose firmware for a stock speaker. |
-| `plan install\|update\|firmware` | What the command would do. Never changes anything. |
-| `install` | Installs STR on every stock speaker of the plan, one after the other, and waits until each answers on the new agent with its Spotify engine. |
-| `update` | Updates every STR speaker that is behind, and puts the Spotify engine back on a current one that lost it. The same batch as "Update all speakers" in the app: all speakers restart together, music stops. |
-| `firmware` | Updates the Bose firmware, one speaker at a time, stopping at the first failure. Needs `--yes --firmware`. |
-| `diag` | Saves the same diagnostic file as "Save diagnostic logs" in the app (`--out <file>`). |
-| `version` | strctl's version and build stamp. |
-| `mcp` | Runs as an MCP server on stdio, see below. |
-
-`install`, `update` and `firmware` only show their plan unless `--yes` is
-given.
-
-| Flag | Meaning |
-|---|---|
-| `--json` | JSON output. The default when stdout is not a terminal, so agents and pipes always get JSON. |
-| `--only <name or IP>` | Act on this speaker only. Repeatable. |
-| `--yes` | Carry the plan out. |
-| `--plan-id <id>` | With `--yes`: refuse unless the plan is still exactly the one with this id (the speakers or their state changed). |
-| `--print-plan-id` | With a plan (`plan ...`, or `install` / `update` / `firmware` without `--yes`): the plan goes to stderr for the person to read, and stdout carries only its id, or nothing when there is nothing to carry out. For `id=$(strctl plan install --print-plan-id)` in any shell, no JSON parser needed. |
-| `--firmware` | Confirms a firmware update, together with `--yes`. |
-| `--timeout <duration>` | Discovery time, default `8s`. |
-| `--out <file>` | Where `diag` writes the zip. |
-| `-v` | Log to stderr as well. strctl always logs to `strctl.log` beside the app's log. |
-
-### What a plan looks like
-
-```json
-{
-  "action": "install",
-  "version": "v1.21.0",
-  "planId": "3f9c2a7b1d0e4c55",
-  "targets": [
-    { "host": "192.0.2.10", "name": "Kitchen", "model": "SoundTouch 10", "str": false,
-      "do": "install", "firmware": "27.0.6" }
-  ],
-  "current": [
-    { "host": "192.0.2.11", "name": "Living room", "model": "SoundTouch 30", "str": true, "version": "v1.21.0" }
-  ],
-  "excluded": [
-    { "host": "198.51.100.5", "name": "Office", "str": false, "reason": "not in this computer's network" }
-  ],
-  "needsPerson": [
-    { "host": "192.0.2.12", "name": "Bedroom", "str": false, "needsPerson": true,
-      "say": "Bedroom has Bose firmware 9.0.41, too old to install STR over the network. Run \"strctl plan firmware --only 192.0.2.12\" to update it first, or follow https://github.com/JRpersonal/streborn/blob/main/docs/FIRMWARE-UPDATE.md." }
-  ],
-  "applied": false,
-  "hint": "Show this plan to the speakers' owner. To carry it out: strctl install --yes"
-}
-```
-
-`do` is `install`, `update`, `engine` (already current, only the Spotify
-engine is missing and gets put back) or `firmware` (then `steps` lists the
-firmware files, oldest first).
-
-### What a run answers
-
-```json
-{
-  "action": "install",
-  "version": "v1.21.0",
-  "planId": "3f9c2a7b1d0e4c55",
-  "applied": true,
-  "results": [
-    { "host": "192.0.2.10", "name": "Kitchen", "str": false, "do": "install",
-      "status": "done", "spotify": "present", "after": "v1.21.0" },
-    { "host": "192.0.2.12", "name": "Bedroom", "str": false, "do": "install",
-      "status": "needsPerson", "needsPerson": true,
-      "say": "Bedroom has Bose firmware 9.0.41, too old to install STR over the network. ..." }
-  ],
-  "exitCode": 3
-}
-```
-
-`status` per speaker is `done`, `failed` (with `detail`), `busy` (the app or
-another strctl is writing to that speaker right now), `needsPerson` or
-`waiting` (installed, the speaker has not come back yet).
-
-### Exit codes
-
-| Code | Meaning |
-|---|---|
-| 0 | Everything planned, or everything done. |
-| 1 | A failure that is none of the below (see `detail`). |
-| 2 | Wrong command or flags. |
-| 3 | Partial: some speakers done, others not. |
-| 4 | Busy: the app or another strctl is writing to the speaker. Wait and run again. |
-| 5 | A person has to do something first (see `say`). |
-| 6 | Refused or nothing allowed: every selected speaker was excluded, `--plan-id` no longer matches, or `firmware --yes` without `--firmware`. |
-
-### Steps only a person can do
-
-strctl stops for that speaker, gives the exact sentence in `say`, and goes on
-with the next one. The ones you will meet:
-
-- a speaker that hung in its restart: unplug it for ten seconds, plug it back
-  in, wait two or three minutes, then check with `strctl status --only <ip>`;
-- Bose firmware too old for the network install: `strctl plan firmware`, or
-  the [firmware guide](FIRMWARE-UPDATE.md);
-- a speaker not set up on the home Wi-Fi: the Bose SoundTouch app first;
-- a firmware step that needs a USB stick, or a model whose network firmware
-  update is untested (SoundTouch 300, SA-5, Wireless Link Adapter): the
-  firmware guide.
-
-### Rules for agents
-
-- Only the person's own speakers. In a shared network the plan can list other
-  people's speakers; narrow with `--only`.
-- Show the plan before every `--yes`, and pass `--plan-id`.
-- Firmware only on the person's explicit request. Never tell anyone to unplug
-  a speaker while its firmware updates.
-- Pass `say` sentences on word for word.
-- No Wi-Fi setup and no SSH: strctl has neither, on purpose.
-
-### MCP
-
-`strctl mcp` serves the Model Context Protocol on stdio. Add it to your client
-as a local (stdio) server with the command `strctl` and the argument `mcp`.
-
-| Tool | Arguments | Notes |
-|---|---|---|
-| `discover` | `only` | read-only |
-| `status` | `only` | read-only |
-| `plan` | `action` (`install`, `update`, `firmware`), `only` | returns the plan and a `plan_token`, valid ten minutes |
-| `install` | `plan_token` | |
-| `update` | `plan_token` | |
-| `firmware` | `plan_token`, `confirm_firmware: true` | |
-| `diag` | `only`, `out` | |
-
-A write tool refuses a token that is unknown, used, expired, made for another
-action, or whose plan no longer matches the speakers. Results carry the same
-JSON as the command line, with `exitCode`.
-
-### What strctl installs
-
-strctl carries no speaker software. It downloads the agent and the Spotify
-engine of **its own release** and installs them only when they match the
-release's `update.json`, whose Ed25519 signature the speakers' own
-self-update trusts, and its `SHA256SUMS`. An strctl of v1.21.0 installs the
-v1.21.0 agent; to get a newer one, update strctl (the app) first.
 
 ## Related community projects
 
