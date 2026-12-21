@@ -11,17 +11,8 @@ package webui
 // them and pushes the merged list back (PUT), so a speaker that was off
 // catches up.
 //
-// The merge is a plain union and needs no master to be right:
-//
-//   - A song's id is derived from its artist, its title and the day it was
-//     saved (savedSongID). The same song saved twice on one day, on any
-//     speaker, is the same entry; the newer save moves it to the top. Saved
-//     again on another day it is a new entry: it was heard again.
-//   - A deletion is a note {id, at}. An entry survives only when it was saved
-//     after the note, so a deletion sticks on a speaker that still has the old
-//     copy, and a deliberate save after it brings the song back.
-//   - "Delete all" is one time stamp (clearedAt): everything saved before it
-//     is gone everywhere, without a note per song.
+// The merge (package savedsongs) is a plain union with deletion notes and
+// needs no master to be right.
 //
 // Bounded on purpose. This is NAND on hardware that is meant to last: at most
 // maxSavedSongs entries (the oldest drop out), and the file is written only
@@ -29,19 +20,17 @@ package webui
 
 import (
 	"context"
-	"crypto/sha1"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
 	"os"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
+
+	"github.com/JRpersonal/streborn/savedsongs"
 )
 
 // savedSongsPath is the NAND file. var so a test can point it at a temp tree.
@@ -49,192 +38,35 @@ var savedSongsPath = "/mnt/nv/streborn/saved-songs.json"
 
 const (
 	// maxSavedSongs caps the list; the oldest entries drop out beyond it.
-	maxSavedSongs = 1000
+	maxSavedSongs = savedsongs.Max
 	// savedSongsWarnAt is where the app and the phone page start saying the
 	// list is nearly full.
-	savedSongsWarnAt = 900
-	// maxSavedSongRemovals bounds the deletion notes; the oldest go first.
-	maxSavedSongRemovals = 1000
+	savedSongsWarnAt = savedsongs.WarnAt
 	// maxSavedSongsJSON bounds a pushed list (1000 entries of a few hundred
 	// bytes each, with room to spare).
 	maxSavedSongsJSON = 1 << 20
-	// maxSavedSongField bounds every text field of an entry.
-	maxSavedSongField = 300
-	// maxSavedSongURL bounds a library entry's address.
-	maxSavedSongURL = 2048
 )
 
-// SavedSong is one saved song.
-type SavedSong struct {
-	ID     string `json:"id"`
-	Artist string `json:"artist,omitempty"`
-	Title  string `json:"title"`
-	// Raw is the text the song came in as (the station's StreamTitle), kept
-	// so a wrong split can be read back.
-	Raw string `json:"raw,omitempty"`
-	// Station is the radio station or, for a library song, the folder or the
-	// card it played from.
-	Station string `json:"station,omitempty"`
-	CardKey string `json:"cardKey,omitempty"`
-	Album   string `json:"album,omitempty"`
-	// Source is "radio" or "library".
-	Source string `json:"source"`
-	// URL, Mime and DurationSec let a library song be played again, the way a
-	// library favourite does (favorites.go). Empty on a radio song.
-	URL         string `json:"url,omitempty"`
-	Mime        string `json:"mime,omitempty"`
-	DurationSec int    `json:"durationSec,omitempty"`
-	Art         string `json:"art,omitempty"`
-	// Speaker is the name of the speaker it was saved on.
-	Speaker string `json:"speaker,omitempty"`
-	// TS is when it was saved (Unix ms).
-	TS int64 `json:"ts"`
-}
+// SavedSong is one saved song (savedsongs.Song).
+type SavedSong = savedsongs.Song
 
-// savedSongRemoval is one deleted song: its id and when (Unix ms).
-type savedSongRemoval struct {
-	ID string `json:"id"`
-	At int64  `json:"at"`
-}
+// savedSongRemoval is one deleted song (savedsongs.Removal).
+type savedSongRemoval = savedsongs.Removal
 
-// savedSongsState is the whole list as stored, served and merged.
-type savedSongsState struct {
-	Songs     []SavedSong        `json:"songs"`
-	Removed   []savedSongRemoval `json:"removed"`
-	ClearedAt int64              `json:"clearedAt,omitempty"`
-}
+// savedSongsState is the whole list (savedsongs.State).
+type savedSongsState = savedsongs.State
 
 // savedSongsMu serialises every read-modify-write of the file.
 var savedSongsMu sync.Mutex
 
-// savedSongDay is the day a song counts for, in the speaker's local time.
-func savedSongDay(ts int64) string {
-	return time.UnixMilli(ts).Local().Format("2006-01-02")
-}
-
-// normSongText folds case and runs of space so "ABBA" and "abba " are the
-// same artist. The app and the phone page fold the same way to tell whether a
-// row of Recently played is already saved.
-func normSongText(s string) string {
-	return strings.Join(strings.Fields(strings.ToLower(s)), " ")
-}
-
-// savedSongID is the entry's identity: artist, title and the day.
-func savedSongID(artist, title string, ts int64) string {
-	h := sha1.Sum([]byte(normSongText(artist) + "\x00" + normSongText(title) + "\x00" + savedSongDay(ts)))
-	return hex.EncodeToString(h[:8])
-}
-
-// clipSongField trims a text field and cuts it to a bounded length on a rune
-// boundary.
-func clipSongField(s string, max int) string {
-	s = strings.TrimSpace(s)
-	if len(s) <= max {
-		return s
-	}
-	s = s[:max]
-	for !utf8.ValidString(s) && len(s) > 0 {
-		s = s[:len(s)-1]
-	}
-	return s
-}
-
-// sanitiseSavedSong cleans one entry and reports whether it is worth keeping:
-// it needs a title, and a time.
-func sanitiseSavedSong(e SavedSong) (SavedSong, bool) {
-	e.Artist = clipSongField(e.Artist, maxSavedSongField)
-	e.Title = clipSongField(e.Title, maxSavedSongField)
-	e.Raw = clipSongField(e.Raw, maxSavedSongField)
-	e.Station = clipSongField(e.Station, maxSavedSongField)
-	e.CardKey = clipSongField(e.CardKey, maxSavedSongURL)
-	e.Album = clipSongField(e.Album, maxSavedSongField)
-	e.Speaker = clipSongField(e.Speaker, maxSavedSongField)
-	e.Mime = clipSongField(e.Mime, 100)
-	e.Art = clipSongField(e.Art, maxSavedSongURL)
-	if e.Source != "library" {
-		e.Source = "radio"
-		e.URL, e.Mime, e.DurationSec = "", "", 0
-	}
-	e.URL = clipSongField(e.URL, maxSavedSongURL)
-	if e.URL != "" {
-		if u, err := url.Parse(e.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
-			e.URL = ""
-		}
-	}
-	if e.DurationSec < 0 {
-		e.DurationSec = 0
-	}
-	if e.Title == "" || e.TS <= 0 {
-		return e, false
-	}
-	e.ID = savedSongID(e.Artist, e.Title, e.TS)
-	return e, true
-}
-
-// mergeSavedSongs joins two copies of the list. Entries are matched by id and
-// the later save wins; deletion notes and "delete all" are joined the same
-// way; then every entry saved before its deletion goes, the newest
-// maxSavedSongs are kept, newest first.
-func mergeSavedSongs(a, b savedSongsState) savedSongsState {
-	out := savedSongsState{ClearedAt: a.ClearedAt}
-	if b.ClearedAt > out.ClearedAt {
-		out.ClearedAt = b.ClearedAt
-	}
-	removedAt := map[string]int64{}
-	for _, list := range [][]savedSongRemoval{a.Removed, b.Removed} {
-		for _, r := range list {
-			if r.ID == "" || r.At <= out.ClearedAt {
-				continue
-			}
-			if r.At > removedAt[r.ID] {
-				removedAt[r.ID] = r.At
-			}
-		}
-	}
-	byID := map[string]SavedSong{}
-	for _, list := range [][]SavedSong{a.Songs, b.Songs} {
-		for _, e := range list {
-			e, ok := sanitiseSavedSong(e)
-			if !ok || e.TS <= out.ClearedAt {
-				continue
-			}
-			if at, gone := removedAt[e.ID]; gone && e.TS <= at {
-				continue
-			}
-			if old, seen := byID[e.ID]; seen && old.TS >= e.TS {
-				continue
-			}
-			byID[e.ID] = e
-		}
-	}
-	out.Songs = make([]SavedSong, 0, len(byID))
-	for _, e := range byID {
-		out.Songs = append(out.Songs, e)
-	}
-	sort.SliceStable(out.Songs, func(i, j int) bool {
-		if out.Songs[i].TS != out.Songs[j].TS {
-			return out.Songs[i].TS > out.Songs[j].TS
-		}
-		return out.Songs[i].ID < out.Songs[j].ID
-	})
-	if len(out.Songs) > maxSavedSongs {
-		out.Songs = out.Songs[:maxSavedSongs]
-	}
-	out.Removed = make([]savedSongRemoval, 0, len(removedAt))
-	for id, at := range removedAt {
-		out.Removed = append(out.Removed, savedSongRemoval{ID: id, At: at})
-	}
-	sort.Slice(out.Removed, func(i, j int) bool {
-		if out.Removed[i].At != out.Removed[j].At {
-			return out.Removed[i].At > out.Removed[j].At
-		}
-		return out.Removed[i].ID < out.Removed[j].ID
-	})
-	if len(out.Removed) > maxSavedSongRemovals {
-		out.Removed = out.Removed[:maxSavedSongRemovals]
-	}
-	return out
-}
+// The identity, the clean-up and the merge are shared with the desktop app
+// (package savedsongs).
+var (
+	normSongText      = savedsongs.Norm
+	savedSongID       = savedsongs.ID
+	sanitiseSavedSong = savedsongs.Sanitise
+	mergeSavedSongs   = savedsongs.Merge
+)
 
 // loadSavedSongs reads the list; missing or damaged reads as empty, because
 // the list is a convenience and must never stop anything else.
