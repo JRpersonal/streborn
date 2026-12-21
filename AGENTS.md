@@ -12,6 +12,11 @@ twin, which runs exactly the Go code behind the app's buttons.
 
 Full reference with every command, example JSON and exit codes:
 [`docs/AUTOMATION.md`](docs/AUTOMATION.md#install-and-update-str-from-a-script-or-an-ai-agent-strctl).
+When the person wants to paste the setup themselves, give them the block for
+their system from
+[From zero: one block per system](docs/AUTOMATION.md#from-zero-one-block-per-system):
+it installs the app, shows the plan, asks for their yes, installs STR and
+opens the app.
 
 ### The order
 
@@ -27,7 +32,9 @@ Full reference with every command, example JSON and exit codes:
    happen. Nothing is changed.
 4. **Show that plan to the person in full and wait for their yes.**
 5. `strctl install --yes --plan-id <planId from step 3>`; `--plan-id` refuses
-   if the speakers changed since the plan was shown.
+   if the speakers changed since the plan was shown. In a shell,
+   `id=$(strctl plan install --print-plan-id)` keeps the id (empty when there
+   is nothing to install) and still prints the plan.
 6. `strctl status` to confirm every speaker runs STR with Spotify present.
 
 Prefer the MCP server when your client supports MCP: configure the command

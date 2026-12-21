@@ -219,6 +219,39 @@ func TestInstallYesExitCodes(t *testing.T) {
 	}
 }
 
+func TestPrintPlanIDPutsOnlyTheIDOnStdout(t *testing.T) {
+	ops := &fakeOps{boxes: []BoxInfo{stockBox, strBox}}
+	code, r := run(t, ops, "plan", "install", "--print-plan-id")
+	if code != exitOK || len(ops.installs) != 0 || r.loads != 0 {
+		t.Fatalf("exit %d, installs %v, loads %d", code, ops.installs, r.loads)
+	}
+	_, jr := run(t, ops, "plan", "install", "--json")
+	var p Plan
+	if err := json.Unmarshal(jr.out.Bytes(), &p); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.out.String(); got != p.PlanID+"\n" {
+		t.Errorf("stdout = %q, want only the plan id %q", got, p.PlanID)
+	}
+	plan := r.errOut.String()
+	if !strings.Contains(plan, "install") || !strings.Contains(plan, stockBox.FriendlyName) || !strings.Contains(plan, strBox.FriendlyName) {
+		t.Errorf("the plan a person reads is not on stderr:\n%s", plan)
+	}
+
+	// Nothing to carry out: no id, so a script's "if the id is empty" skips the install.
+	code, r = run(t, &fakeOps{boxes: []BoxInfo{strBox}}, "plan", "install", "--print-plan-id")
+	if code != exitOK || r.out.Len() != 0 || !strings.Contains(r.errOut.String(), "Nothing to do") {
+		t.Errorf("nothing to do: exit %d, stdout %q, stderr %q", code, r.out.String(), r.errOut.String())
+	}
+
+	// Only with a plan, never with --yes or a read command.
+	for _, args := range [][]string{{"install", "--yes", "--print-plan-id"}, {"discover", "--print-plan-id"}} {
+		if code, _ := run(t, &fakeOps{boxes: []BoxInfo{stockBox}}, args...); code != exitUsage {
+			t.Errorf("%v: exit %d, want %d", args, code, exitUsage)
+		}
+	}
+}
+
 func TestNothingToInstallIsRefused(t *testing.T) {
 	code, _ := run(t, &fakeOps{boxes: []BoxInfo{farBox}}, "install", "--yes", "--json")
 	if code != exitRefused {
