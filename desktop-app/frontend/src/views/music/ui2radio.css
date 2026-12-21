@@ -212,10 +212,11 @@ html.ui2 #view-box .preset:not(.empty) .num {
 }
 html.ui2 #view-box .preset:not(.empty) .preset-acts { grid-area: acts; display: flex; align-items: center; gap: 0; }
 /* "Blocked" on a Spotify key whose account Spotify blocks here (#2353): the
-   theme's danger colour, muted to a tint, in the head beside rename and clear
-   so the tile keeps its height. Word plus icon, never the colour alone. */
+   theme's danger colour, muted to a tint, under the key's name (#1587). Word
+   plus icon, never the colour alone. */
+html.ui2 #view-box .preset .preset-badge { margin-top: var(--u-space-1); }
 html.ui2 #view-box .preset .key-blocked {
-  margin-inline-end: var(--u-space-1);
+  margin-inline-end: 0;
   padding: 1px var(--u-space-2);
   border-color: color-mix(in srgb, var(--u-danger) 55%, transparent);
   background: color-mix(in srgb, var(--u-danger) 12%, transparent);

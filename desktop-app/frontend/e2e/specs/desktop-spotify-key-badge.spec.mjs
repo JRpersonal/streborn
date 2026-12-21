@@ -106,7 +106,7 @@ for (const ui2 of [true, false]) {
       await shot(page, `after-${ui2 ? 'ui2' : 'classic'}-en-badges`);
     });
 
-    test('2. the tile keeps its height', async ({ app }) => {
+    test('2. the tile keeps its height and the key number shows in full', async ({ app }) => {
       const { page } = app;
       await expect(badge(page, 2)).toBeVisible();
       const h = async (slot) => (await tile(page, slot).boundingBox()).height;
@@ -118,6 +118,11 @@ for (const ui2 of [true, false]) {
         return [...t.querySelectorAll('.preset-head *')].some((e) => e.getBoundingClientRect().right > r.right + 1);
       });
       expect(out).toBe(false);
+      // Under the name, so the key number in the head shows in full (#1587).
+      await expect(tile(page, 5).locator('.preset-text .preset-badge .key-blocked')).toBeVisible();
+      await expect(tile(page, 5).locator('.preset-head .key-blocked')).toHaveCount(0);
+      const cut = await tile(page, 5).locator('.preset-head .num').evaluate((n) => n.scrollWidth > n.clientWidth + 1);
+      expect(cut).toBe(false);
     });
 
     test('3. the tooltip opens on hover and on keyboard focus, and Escape closes it', async ({ app }) => {

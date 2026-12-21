@@ -197,7 +197,16 @@ describe('UI 2.0 sidebar speaker list', () => {
   it('shows the update line in the sidebar only while an update waits', () => {
     const watch = srcOf('watchAppUpdateBanner');
     expect(watch).toContain("const pending = quiet && !!state.appUpdateVersion && !banner.classList.contains('hidden')\n      && !updateNoticesSnoozed();");
-    expect(watch).toContain('versionSlot.hidden = !pending;');
+    expect(watch).toContain('line.hidden = !pending;');
+    // The installed version is always named (Jens, 2026-12-21).
+    expect(watch).toContain('versionSlot.hidden = false;');
+    // Save diagnostic log sits right beside the version (Jens, 2026-12-21).
+    expect(markup).toContain('id="ui2SaveLogs"');
+    expect(mount).toContain('SaveDiagnosticBundle(hosts, true)');
+    expect(watch).toContain("t('setup.versionLabel', { version: ver })");
+    expect(markup).toContain('<button type="button" class="ui2-side-ver" id="ui2AppVer"');
+    // A press opens that version's release notes, like the classic footer.
+    expect(mount).toContain("BrowserOpenURL(releaseNotesURL(state.appInfo))");
     expect(watch).toContain("banner.querySelector('#appUpdateCheckLink')");
     expect(markup).toContain('<div class="ui2-side-update" id="ui2Version" hidden>');
   });

@@ -195,9 +195,23 @@ test.describe('UI 2.0 Help and info', () => {
 
   test('8. Check for app updates runs the app\'s check; the answer shows next to the button, not in the sidebar', async ({ app, mock }) => {
     const { page } = app;
-    // The version line is no part of the sidebar's resting state: the
-    // version and the check are here, in About.
-    await expect(page.locator('#ui2Version')).toBeHidden();
+    // The sidebar's foot names the installed version; the check is here, in
+    // About.
+    await expect(page.locator('#ui2AppVer')).toHaveText(/^Version \d+\.\d+\.\d+/);
+    // A press on it opens that version's release notes.
+    await mock.resetCalls();
+    await page.locator('#ui2AppVer').click();
+    await expect.poll(() => opened(mock)).toContainEqual(expect.stringMatching(/\/releases(\/tag\/v\d+\.\d+\.\d+)?$/));
+    // Save diagnostic log sits right beside it and saves for every speaker.
+    await mock.set('SaveDiagnosticBundle', { value: { savePath: 'C:\\Users\\me\\str-diagnostic.zip', bytes: 20480 } });
+    await page.locator('#ui2SaveLogs').click();
+    await mock.expectCalled('SaveDiagnosticBundle');
+    const geo = await page.evaluate(() => {
+      const r = (id) => document.getElementById(id).getBoundingClientRect();
+      return { ver: r('ui2AppVer'), logs: r('ui2SaveLogs') };
+    });
+    expect(Math.abs(geo.ver.top - geo.logs.top)).toBeLessThanOrEqual(2);
+    await expect(page.locator('#ui2UpdateLine')).toBeHidden();
     await openHelp(page);
     await expect(section(page, 'about').locator('.hlp-version')).toHaveText(/\d+\.\d+\.\d+/);
     await mock.resetCalls();
@@ -207,7 +221,7 @@ test.describe('UI 2.0 Help and info', () => {
     // The app's own version line took the answer, and still waits out of
     // sight: nothing is pending.
     await expect(page.locator('#ui2Version #appUpdateBanner')).toContainText(en('banner.appIsCurrent'));
-    await expect(page.locator('#ui2Version')).toBeHidden();
+    await expect(page.locator('#ui2UpdateLine')).toBeHidden();
     await expect(btn).toHaveText(en('banner.checkForAppUpdate'));
     await expect(btn).not.toHaveAttribute('aria-disabled', /.*/);
     // And next to the button, in a live region, where it was asked.
@@ -272,8 +286,8 @@ test.describe('UI 2.0 Help and info', () => {
       const notice = page.locator('#ui2Banners #appUpdateBanner:not(.app-update-quiet)');
       const line = page.locator('#ui2Sidebar #ui2UpdateLine');
       await expect(notice).toBeVisible();
-      // The full notice is on top, so the sidebar says nothing.
-      await expect(page.locator('#ui2Version')).toBeHidden();
+      // The full notice is on top, so the sidebar names only the version.
+      await expect(page.locator('#ui2UpdateLine')).toBeHidden();
       await page.locator('#appUpdateDismiss').click();
       await expect(notice).toHaveCount(0);
       await expect(line).toBeVisible();
@@ -288,7 +302,7 @@ test.describe('UI 2.0 Help and info', () => {
       await line.click();
       await runFor(page, 1_000);
       await expect(notice).toBeVisible();
-      await expect(page.locator('#ui2Version')).toBeHidden();
+      await expect(page.locator('#ui2UpdateLine')).toBeHidden();
     });
   });
 

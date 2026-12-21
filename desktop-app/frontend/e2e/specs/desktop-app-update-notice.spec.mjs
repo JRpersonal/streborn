@@ -47,7 +47,7 @@ for (const ui2 of [true, false]) {
       await later.click();
       await expect(notice(page)).toHaveCount(0);
       // Nothing stands in for it in UI 2.0's sidebar either.
-      if (ui2) await expect(page.locator('#ui2Version')).toBeHidden();
+      if (ui2) await expect(page.locator('#ui2UpdateLine')).toBeHidden();
       // Kept across a restart: the moment it ends is in localStorage.
       const until = await page.evaluate(() => Number(localStorage.getItem('str.updateNoticesSnoozedUntil')));
       expect(until - await page.evaluate(() => Date.now())).toBeGreaterThan(7 * DAY - 60_000);
@@ -57,7 +57,7 @@ for (const ui2 of [true, false]) {
       await runFor(page, 1_000);
       await mock.expectCalled('CheckAppUpdate');
       await expect(notice(page)).toHaveCount(0);
-      if (ui2) await expect(page.locator('#ui2Version')).toBeHidden();
+      if (ui2) await expect(page.locator('#ui2UpdateLine')).toBeHidden();
 
       await mock.resetCalls();
       await page.clock.fastForward(DAY + 12 * 3600 * 1000);

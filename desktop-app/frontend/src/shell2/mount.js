@@ -35,7 +35,7 @@ import { watchBitrateFit } from './bitratefit.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { morphHTML } from './morph.js';
 import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sessionplay.js';
-import { Pause, Resume, SetBoxPower } from '../api.js';
+import { BrowserOpenURL, Pause, Resume, SaveDiagnosticBundle, SetBoxPower } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
 import { playerOnScreen } from '../statusrefreshscope.js';
 import {
@@ -52,10 +52,11 @@ import {
 // Phase 5: the banner region's cards in the shell's tokens (html.ui2 only).
 import './banners.css';
 import { mountHelp, syncHelpView } from './help/help.js';
+import { releaseNotesURL } from './help/about.js';
 import { wireDonateButtons } from '../donate.js';
 import { applyDonateLook } from '../donatecup.js';
 import { wireSliderWheel } from '../sliderwheel.js';
-import { updateNoticesSnoozed } from '../utils.js';
+import { showError, showToast, updateNoticesSnoozed } from '../utils.js';
 
 const VIEW_IDS = ['view-box', 'view-library', 'view-recent', 'view-settings', 'view-setup', 'view-multiroom', 'view-spotify', 'view-wishes', 'view-mobileapp'];
 
@@ -1183,11 +1184,11 @@ function setRoving(root, host) {
 // watchAppUpdateBanner keeps the app's version line inside the frame. A real
 // notice (an update, a download hand-off) is a window-wide banner and goes to
 // the banner region on top. Quiet ("Version ... Check for app updates") it
-// waits out of sight in the sidebar's update slot (#ui2Version): the version
-// and the update check live on Help and info, About, and the sidebar's
-// resting state belongs to the speakers. Only while an update is waiting and
-// its notice was dismissed does the slot show one small line, "New app version
-// available: 1.4.0", whose press brings the notice back (the quiet link's own
+// waits out of sight in the sidebar's update slot (#ui2Version): the update
+// check lives on Help and info, About. The slot itself always names the
+// installed version in small muted text (#ui2AppVer). Only while an update is
+// waiting and its notice was dismissed does it add one small line, "New app
+// version available: 1.4.0", whose press brings the notice back (the quiet link's own
 // path: the dismissal is cleared and the check runs again). main.js renders
 // the banner as it always did; this only follows its quiet class, so every
 // path that draws it (the quiet link, the full notice, the mac, deb and
@@ -1207,6 +1208,29 @@ function watchAppUpdateBanner(banner, versionSlot, bannersSlot, line) {
       else if (typeof deps.checkAppUpdate === 'function') deps.checkAppUpdate(true);
     });
   }
+  // A press on the version opens that version's release page, with its
+  // "What's changed" summary, as the classic footer's version does (Jens,
+  // 2026-12-21).
+  const verBtn = versionSlot.querySelector('#ui2AppVer');
+  if (verBtn) verBtn.addEventListener('click', () => { BrowserOpenURL(releaseNotesURL(state.appInfo)); });
+  // Save diagnostic log right beside the version, at the bottom where the
+  // classic footer has it, so nobody has to look for it (Jens, 2026-12-21).
+  // The classic footer link's own path: every speaker, a toast with the file
+  // on success, nothing on a cancelled dialog.
+  const logsBtn = versionSlot.querySelector('#ui2SaveLogs');
+  if (logsBtn) logsBtn.addEventListener('click', async () => {
+    if (logsBtn.getAttribute('aria-disabled') === 'true') return;
+    logsBtn.setAttribute('aria-disabled', 'true');
+    try {
+      const hosts = (state.boxes || []).map((b) => b && b.host).filter(Boolean);
+      const res = await SaveDiagnosticBundle(hosts, true);
+      if (res && res.savePath) showToast(t('footer.saveLogsDone', { path: res.savePath, size: Math.round((res.bytes || 0) / 1024) }));
+    } catch (err) {
+      showError(String(err));
+    } finally {
+      logsBtn.removeAttribute('aria-disabled');
+    }
+  });
   const place = () => {
     const quiet = banner.classList.contains('app-update-quiet');
     const target = quiet ? versionSlot : bannersSlot;
@@ -1215,8 +1239,20 @@ function watchAppUpdateBanner(banner, versionSlot, bannersSlot, line) {
     // Put off for 7 days, the line keeps quiet as well.
     const pending = quiet && !!state.appUpdateVersion && !banner.classList.contains('hidden')
       && !updateNoticesSnoozed();
-    if (line) line.textContent = pending ? `${t('banner.appUpdateAvail')} ${state.appUpdateVersion}` : '';
-    versionSlot.hidden = !pending;
+    if (line) {
+      line.textContent = pending ? `${t('banner.appUpdateAvail')} ${state.appUpdateVersion}` : '';
+      line.hidden = !pending;
+    }
+    // The installed version stays readable in the sidebar's foot at all
+    // times (Jens, 2026-12-21: UI 2.0 had no version on screen unless Help
+    // and info was open).
+    const ver = (state.appInfo && state.appInfo.version) ? String(state.appInfo.version).replace(/^v(?=\d)/, '') : '';
+    const verEl = versionSlot.querySelector('#ui2AppVer');
+    if (verEl) {
+      verEl.textContent = ver ? t('setup.versionLabel', { version: ver }) : '';
+      verEl.setAttribute('aria-label', ver ? `${verEl.textContent}, ${t('banner.whatsNew')}` : '');
+    }
+    versionSlot.hidden = false;
     if (banner.parentNode === target) return;
     const active = document.activeElement;
     const hadFocus = banner.contains(active) || versionSlot.contains(active)

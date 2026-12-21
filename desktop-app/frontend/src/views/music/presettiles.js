@@ -365,15 +365,18 @@ export function renderPresets() {
       // almost always scrolls in the preset key area because the space is not
       // wide enough for the string", user report 2026-08-23). The running title
       // now lives only in that bar, which is the full window wide.
-      // The badge goes in the head beside rename and clear, so the tile keeps
-      // its height (spotifykeyblock.js).
+      // The badge goes under the name. In the head beside rename and clear it
+      // squeezed "Key 11 (2×5)" down to "Ke..." on a second-row key, so the
+      // number of the key it is about was the part that went missing
+      // (discussion #1587). The tiles have room under a name.
       const blockBadge = keyBlockBadgeHTML(keyBlockOn(state.currentBox && state.currentBox.host, p), t, { slot: i, scope: 'tiles' });
       div.innerHTML = `
-        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${blockBadge}${sharable ? shareButtonHTML(i) : ''}<span class="ren" data-slot="${i}" title="${escapeAttr(t('preset.renameTitle'))}" aria-label="${escapeAttr(t('preset.renameTitle'))}" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span><span class="del" data-slot="${i}" title="${escapeAttr(t('preset.deleteTitle'))}">&times;</span></span></div>
+        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${sharable ? shareButtonHTML(i) : ''}<span class="ren" data-slot="${i}" title="${escapeAttr(t('preset.renameTitle'))}" aria-label="${escapeAttr(t('preset.renameTitle'))}" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span><span class="del" data-slot="${i}" title="${escapeAttr(t('preset.deleteTitle'))}">&times;</span></span></div>
         <div class="preset-body">
           ${logo}
           <div class="preset-text">
             <div class="name clamp-2" title="${escapeAttr(nameTitle)}">${escapeHtml(p.name || label)}</div>
+            ${blockBadge ? `<div class="preset-badge">${blockBadge}</div>` : ''}
             ${presetDetailsSrHTML(details)}
             ${stateLabel}
           </div>
