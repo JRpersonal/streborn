@@ -124,6 +124,16 @@ type presetWsHandler struct {
 	// nothing else on the key. Both nil-safe.
 	onLikeKey   func()
 	onUnlikeKey func()
+	// onThumbKey answers a thumbs key the key trace named
+	// (webui.ThumbsKeyPress): on radio and library songs it saves the song
+	// or takes the last save back (#2686), on Spotify it likes or unlikes
+	// (#1165). bound says the key carries something else too, which then
+	// runs as well. When set it takes the place of onLikeKey/onUnlikeKey.
+	// nil-safe.
+	onThumbKey func(up, bound bool, origin string)
+	// onThumbFrame counts a bare gabbo frame the key trace did not explain,
+	// for the saved-songs diagnostic (webui.NoteThumbFrame). nil-safe.
+	onThumbFrame func()
 	// onTrackKey answers Next or Previous as the key trace reports them
 	// (webui.RemoteTrackKey): a radio key steps to the next one (#1619), and
 	// a Spotify or queue press the gabbo skip frame missed still skips.
@@ -1353,6 +1363,9 @@ func (h *presetWsHandler) OnThumbActivity(ctx context.Context) {
 		if h.waitForKeyTrace() {
 			h.logger.Debug("bare user-activity explained by the key trace, legacy thumb path stands down")
 			return
+		}
+		if h.onThumbFrame != nil {
+			h.onThumbFrame()
 		}
 		h.legacyThumbFrame(ctx)
 	}()

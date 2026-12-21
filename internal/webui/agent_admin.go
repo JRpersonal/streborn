@@ -111,6 +111,10 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 	if s.spotifyLikeCurrent != nil && s.spotifyUnlikeCurrent != nil {
 		out["spotifyLiked"] = "true"
 	}
+	// This agent keeps the household's saved songs (GET/POST/PUT/DELETE
+	// /api/saved-songs, #2686); the apps show the list and the thumbs up
+	// buttons only when this is present.
+	out["savedSongs"] = "true"
 	// This agent answers GET /api/nowplaying with JSON (nowplaying_json.go),
 	// so an integration can tell it from an older agent, whose unknown path
 	// falls through to the phone remote's HTML.
