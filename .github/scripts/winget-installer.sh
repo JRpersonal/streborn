@@ -20,7 +20,7 @@ VERSION=$1
 URL=$2
 SHA=$3
 DATE=$4
-MV=$5
+MV=$(printf '%s' "$5" | tr -d '\r[:space:]')
 
 case "$VERSION" in
   [0-9]*.[0-9]*.[0-9]*) ;;
