@@ -81,6 +81,26 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     if (p === '/api/alarms') return json(PHONE.ALARMS);
     if (p === '/api/recent') return json(PHONE.RECENT);
     if (p === '/api/favorites') return json(PHONE.FAVORITES);
+    // The household's saved songs (#2686), kept in options.savedSongs so a
+    // test can seed it and read what the page saved or removed.
+    if (p === '/api/saved-songs') {
+      const list = options.savedSongs || (options.savedSongs = []);
+      const m = req.method();
+      if (m === 'GET') return json({ songs: list, removed: [], clearedAt: 0, max: 1000, warnAt: 900 });
+      if (m === 'DELETE') {
+        const id = u.searchParams.get('id');
+        options.savedSongs = id ? list.filter((s) => s.id !== id) : [];
+        return json({ ok: true, removed: 1 });
+      }
+      let song = { artist: 'The Demo Band', title: 'Morning Light', station: 'Best Of Rock.FM', source: 'radio' };
+      if (u.searchParams.get('current') !== '1') {
+        try { song = JSON.parse(req.postData() || '{}'); } catch (e) { song = {}; }
+      }
+      if (!song.title) return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'no-song-info' }) });
+      const stored = { ...song, id: 'ph-' + (list.length + 1) + '-' + Date.now(), ts: Date.now(), speaker: PHONE.TITLE };
+      options.savedSongs = [stored, ...list];
+      return json({ ok: true, new: true, song: stored });
+    }
     if (p === '/api/peers') return json(PHONE.PEERS);
     if (p === '/api/box/zone') return json(PHONE.zoneDoc(options.grouped));
     if (p === '/api/box/zone/volume') return json(PHONE.zoneVolume(options.grouped));
