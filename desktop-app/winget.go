@@ -448,7 +448,7 @@ func wingetRecordStale(rec wingetRecord, idx wingetIndex, exe, version, sha stri
 		// names this very file with its checksum (the single exe with a list
 		// left behind from the zip).
 		target, _ := rec.GetString("TargetFullPath")
-		return !(samePath(target, exe) && recordMatches)
+		return !samePath(target, exe) || !recordMatches
 	}
 	return !recordMatches
 }
