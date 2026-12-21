@@ -3,7 +3,7 @@
 // 1160px on a Mac. fitBitrate measures it and hides it while it would be cut;
 // the layout itself is covered by e2e/specs/desktop-player-bitrate.spec.mjs.
 import { describe, it, expect } from 'vitest';
-import { BITRATE_SEL, CUT_CLASS, fitBitrate, ownToggle, watchBitrateFit } from './bitratefit.js';
+import { BITRATE_SEL, CUT_CLASS, MEASURE_CLASS, fitBitrate, ownToggle, watchBitrateFit } from './bitratefit.js';
 
 function classes(initial = []) {
   const set = new Set(initial);
@@ -14,13 +14,17 @@ function classes(initial = []) {
   };
 }
 
-// A bitrate whose width depends on whether it is hidden: shown, it is cut
-// when the room the line leaves it is smaller than the words.
+// A bitrate whose width depends on its state: hidden it has none, measured
+// it is as wide as its words, shown it gets the room the line leaves it, at
+// most its words. Like the browser's, the widths are fractions of a pixel.
 function zoneWith(room, words = 70, initial = []) {
   const br = {
     classList: classes(['now-bitrate', ...initial]),
-    get scrollWidth() { return this.classList.contains(CUT_CLASS) ? 0 : words; },
-    get clientWidth() { return this.classList.contains(CUT_CLASS) ? 0 : Math.min(room, words); },
+    getBoundingClientRect() {
+      if (this.classList.contains(CUT_CLASS)) return { width: 0 };
+      if (this.classList.contains(MEASURE_CLASS)) return { width: words };
+      return { width: Math.min(room, words) };
+    },
   };
   return { br, zone: { querySelector: (sel) => (sel === BITRATE_SEL ? br : null) } };
 }
@@ -36,6 +40,26 @@ describe('fitBitrate', () => {
     const { br, zone } = zoneWith(40);
     expect(fitBitrate(zone)).toBe(true);
     expect(br.classList.contains(CUT_CLASS)).toBe(true);
+  });
+
+  // "320 kbit/s" needed 52.45px where its column gave 52.16px: as whole
+  // pixels both read 52, and the browser drew "320 kbi…" (#2513, v1.20.4).
+  it('hides a bitrate short of its words by a fraction of a pixel', () => {
+    const { br, zone } = zoneWith(52.15625, 52.453125);
+    expect(fitBitrate(zone)).toBe(true);
+    expect(br.classList.contains(CUT_CLASS)).toBe(true);
+  });
+
+  it('keeps a bitrate whose column is exactly as wide as its words', () => {
+    const { br, zone } = zoneWith(52.453125, 52.453125);
+    expect(fitBitrate(zone)).toBe(false);
+    expect(br.classList.contains(CUT_CLASS)).toBe(false);
+  });
+
+  it('leaves no measuring state behind', () => {
+    const { br, zone } = zoneWith(40);
+    fitBitrate(zone);
+    expect(br.classList.contains(MEASURE_CLASS)).toBe(false);
   });
 
   it('brings a hidden bitrate back once the line has room for it', () => {

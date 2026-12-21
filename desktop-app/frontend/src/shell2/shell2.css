@@ -1929,6 +1929,8 @@ html.ui2 .ui2-player-now { container: ui2np / inline-size; }
    not there. Where it would be cut ("156 kbit/…") it steps aside (#2513). */
 html.ui2 .ui2-player .status-main > small.now-bitrate { white-space: nowrap; }
 html.ui2 .ui2-player .status-main > small.now-bitrate.is-cut { display: none; }
+/* For one measure, never painted: the bitrate at the width of its words. */
+html.ui2 .ui2-player .status-main > small.now-bitrate.is-measuring { width: max-content; min-width: max-content; max-width: none; }
 @container ui2np (width < 380px) {
   html.ui2 .ui2-player .status-main > small.now-bitrate { display: none; }
   html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > .now + small:not(.now-key, .now-bitrate) { display: none; }
