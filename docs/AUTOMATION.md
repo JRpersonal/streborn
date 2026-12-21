@@ -741,11 +741,11 @@ The last press wins. A second press of the same key on the same song inside
 30 seconds writes nothing again, but the other key is never held back: up and
 then down removes the song, down and then up saves it.
 
-On radio and on a song from the music library the keys keep the song
-instead (see "Saved songs" below). On every other source a press does
-nothing in STR, the speaker's own Spotify Connect entry included. STR never
-consumes the keys: it reads the press from the key trace, so whatever the
-firmware does with them on a source of its own still happens.
+On top of the like, the song also lands in the saved songs (see "Saved
+songs" below), as it does on every other source that names its song. STR
+never consumes the keys: it reads the press from the key trace, so whatever
+the firmware does with them on a source of its own still happens (Pandora's
+own thumbs rating, for one).
 
 Only a press the key trace named counts (see "How the lower remote keys are
 told apart": `THUMBS_UP` is key 5, `THUMBS_DOWN` key 6). A speaker whose trace
@@ -770,22 +770,32 @@ functions, update it from the desktop app), `no-session`, `no-track`,
 `rate-limited-429`, `rejected-400`, `timeout` or `failed`. How the write
 works is in [`docs/streaming/spotify.md`](streaming/spotify.md).
 
-## Saved songs: thumbs up on radio and library songs (no setting)
+## Saved songs: thumbs up on every song (no setting)
 
-While internet radio or a song from the music library plays, the thumbs keys
-keep the song in the household's list of saved songs (#2686):
+Whatever plays, as long as the song is named, the thumbs keys keep it in the
+household's list of saved songs (#2686): internet radio, the music library,
+STR's Spotify, the speaker's own Spotify Connect entry, Pandora, iHeartRadio
+and every other source that reports a title (Deezer, Amazon Music, SiriusXM,
+Bluetooth or AirPlay with metadata). AUX and the TV input name no songs and
+save nothing:
 
 - **Thumbs up** saves the playing song: artist and title (split from the
   station's StreamTitle the same way the display does, with the per-station
   swap applied), the station or the folder, the speaker and the time. A
-  library song also keeps its address, so the list can play it again.
+  library song also keeps its address, so the list can play it again. On
+  STR's Spotify the song comes from the engine (the speaker's own
+  now_playing names none there) and the playlist stands in for the station;
+  on a service of the speaker's own, from its now_playing, with the station
+  or playlist it names, else the service's name. A `<track>` that only
+  repeats the station is no song.
 - **Thumbs down** within 30 seconds takes the last save back, for a press
-  that hit the wrong key. Later it does nothing on radio.
+  that hit the wrong key. Later it does nothing outside Spotify.
 
 Unlike the Spotify like, the save also runs on a key that carries a group, a
 key action or a webhook: the binding runs as well, the way a preset key plays
-and fires its webhook. A station that sends no song (or only its own name or
-a placeholder) saves nothing; a speaker with a panel then shows `NO SONG
+and fires its webhook. On STR's Spotify a free key likes AND saves; the
+panel then keeps the like's `LIKED` or `REMOVED`. A station that sends no
+song (or only its own name or a placeholder) saves nothing; a speaker with a panel then shows `NO SONG
 INFO`, and after a save `SAVED` with "Artist, Title", after an undo
 `REMOVED`.
 
@@ -797,8 +807,8 @@ saved twice on one day is one entry that moves to the top.
 | Call | Does |
 |---|---|
 | `GET /api/saved-songs` | `{songs (newest first), removed, clearedAt, max, warnAt}` |
-| `POST /api/saved-songs` with `{artist, title, station, source}` | saves one song (`source` is `radio` or `library`) |
-| `POST /api/saved-songs?current=1` | saves what plays now; `422 {"error":"no-song-info"}` when there is nothing to keep |
+| `POST /api/saved-songs` with `{artist, title, station, source}` | saves one song (`source` is `radio`, `library` or the service as one lowercase word: `spotify`, `pandora`, `iheart`, ...) |
+| `POST /api/saved-songs?current=1` | saves what plays now, from any source that names its song; `422 {"error":"no-song-info"}` when there is nothing to keep, `unsupported-source` on AUX or the TV input |
 | `DELETE /api/saved-songs?id=<id>` | deletes one song |
 | `DELETE /api/saved-songs?all=1` | deletes all |
 | `PUT /api/saved-songs` with a whole list | merges it in (what the desktop app does) |

@@ -51,7 +51,8 @@ type Song struct {
 	Station string `json:"station,omitempty"`
 	CardKey string `json:"cardKey,omitempty"`
 	Album   string `json:"album,omitempty"`
-	// Source is "radio" or "library".
+	// Source is "radio", "library" or the service the song played on:
+	// "spotify", "pandora", "iheart", "deezer" and so on (SourceWord).
 	Source string `json:"source"`
 	// URL, Mime and DurationSec let a library song be played again, the way a
 	// library favourite does (favorites.go). Empty on a radio song.
@@ -123,7 +124,7 @@ func Sanitise(e Song) (Song, bool) {
 	e.Mime = clip(e.Mime, 100)
 	e.Art = clip(e.Art, maxURL)
 	if e.Source != "library" {
-		e.Source = "radio"
+		e.Source = SourceWord(e.Source)
 		e.URL, e.Mime, e.DurationSec = "", "", 0
 	}
 	e.URL = clip(e.URL, maxURL)
@@ -140,6 +141,22 @@ func Sanitise(e Song) (Song, bool) {
 	}
 	e.ID = ID(e.Artist, e.Title, e.TS)
 	return e, true
+}
+
+// SourceWord is a saved song's source as stored: a short lowercase word
+// ("radio", "spotify", "pandora", "iheart", ...), "radio" for anything that is
+// not one. Only "library" carries an address to play again (Sanitise).
+func SourceWord(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" || len(s) > 24 {
+		return "radio"
+	}
+	for _, r := range s {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '_' {
+			return "radio"
+		}
+	}
+	return s
 }
 
 // Merge joins two copies of the list. Entries are matched by id and

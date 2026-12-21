@@ -342,8 +342,9 @@ func TestThumbsUpOnALibrarySong(t *testing.T) {
 	}
 }
 
-// A key bound to something else still saves on radio (the binding runs as
-// well, in cmd/agent), but on Spotify a bound key does not like.
+// A key bound to something else still saves (the binding runs as well, in
+// cmd/agent), but on Spotify a bound key does not like. An unbound key on
+// STR's Spotify likes AND saves, and the display keeps the like's notice.
 func TestBoundThumbsKeySavesButDoesNotLike(t *testing.T) {
 	s, f, _ := savedKeyServer(t, "UPNP", "http://127.0.0.1:8888/stream/1", "", "")
 	s.recentRadioCard = recentCardCtx{key: "radio:x", name: "X"}
@@ -354,20 +355,90 @@ func TestBoundThumbsKeySavesButDoesNotLike(t *testing.T) {
 	}
 	s2, f2, _ := savedKeyServer(t, "UPNP", "http://127.0.0.1:8888/spotify/stream-4.ogg", "", "")
 	s2.spotifyStreaming = func() bool { return true }
+	s2.spotifySongNow = SpotifyNowPlaying{Track: "Waterloo", Artist: "ABBA"}
+	s2.recentSpotifyCard = recentCardCtx{key: "spotify:playlist:x", name: "Oldies"}
 	s2.ThumbsKeyPress(true, true, "trace")
 	if f2.likes != 0 {
 		t.Fatal("a bound key liked on Spotify")
 	}
-	if len(savedSongsOf(t, s2)) != 0 {
-		t.Fatal("a Spotify song went into the saved songs")
+	if got := savedSongsOf(t, s2); len(got) != 1 || got[0].Source != "spotify" || got[0].Station != "Oldies" {
+		t.Fatalf("a bound key on Spotify did not save: %+v", got)
 	}
-	// Unbound on Spotify: the like, as before.
+	// Unbound on Spotify: the like, and the save on top.
 	s2.likeKey.lastUp = time.Time{}
+	f2.notices = nil
+	s2.spotifySongNow = SpotifyNowPlaying{Track: "Dancing Queen", Artist: "ABBA"}
 	s2.ThumbsKeyPress(true, false, "trace")
 	if f2.likes != 1 {
 		t.Fatalf("an unbound key on Spotify liked %d times", f2.likes)
 	}
+	if got := savedSongsOf(t, s2); len(got) != 2 {
+		t.Fatalf("an unbound key on Spotify did not save as well: %+v", got)
+	}
+	for _, n := range f2.notices {
+		if n.Line1 == "SAVED" {
+			t.Fatalf("the save replaced the like's notice: %+v", f2.notices)
+		}
+	}
 	_ = f
+}
+
+// Thumbs up saves from every source that names its song (Jens, 2026-12-21),
+// and still nothing from AUX or a station that names none.
+func TestCurrentSavableSongEverySource(t *testing.T) {
+	doc := func(source, location, extra string) string {
+		body := nowPlayingXML(source, "PLAY_STATE", location, "")
+		return strings.Replace(body, "</nowPlaying>", extra+"</nowPlaying>", 1)
+	}
+	cases := []struct {
+		name, body                   string
+		engine                       bool
+		wantWhy, wantSource, wantSta string
+		wantArtist, wantTitle        string
+	}{
+		{name: "STR Spotify engine", engine: true,
+			body:       doc("UPNP", "http://127.0.0.1:8888/spotify/stream-4.ogg", ""),
+			wantSource: "spotify", wantSta: "Oldies", wantArtist: "ABBA", wantTitle: "Waterloo"},
+		{name: "Bose's own Spotify",
+			body:       doc("SPOTIFY", "spotify:track:x", "<track>Waterloo</track><artist>ABBA</artist><album>Waterloo</album>"),
+			wantSource: "spotify", wantSta: "Spotify", wantArtist: "ABBA", wantTitle: "Waterloo"},
+		{name: "Pandora",
+			body:       doc("PANDORA", "111", "<track>Clair de Lune</track><artist>Lang Lang</artist><stationName>Lang Lang Radio</stationName>"),
+			wantSource: "pandora", wantSta: "Lang Lang Radio", wantArtist: "Lang Lang", wantTitle: "Clair de Lune"},
+		{name: "Pandora before its first song",
+			body:    doc("PANDORA", "111", "<track>Lang Lang Radio</track><stationName>Lang Lang Radio</stationName>"),
+			wantWhy: "no-song-info", wantSource: "pandora"},
+		{name: "iHeartRadio",
+			body:       doc("IHEART", "555", "<track>Bad Habits</track><artist>Ed Sheeran</artist><stationName>Z100</stationName>"),
+			wantSource: "iheart", wantSta: "Z100", wantArtist: "Ed Sheeran", wantTitle: "Bad Habits"},
+		{name: "AUX",
+			body:    doc("AUX", "", ""),
+			wantWhy: "unsupported-source", wantSource: "AUX"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, _, _ := savedKeyServer(t, "AUX", "", "", "")
+			body := c.body
+			s.boxNowReadFn = func(context.Context) (*boxapi.NowPlaying, error) { return boxapi.ParseNowPlaying([]byte(body)), nil }
+			if c.engine {
+				s.spotifySongNow = SpotifyNowPlaying{Track: "Waterloo", Artist: "ABBA", Cover: "https://i.scdn.co/image/x"}
+				s.recentSpotifyCard = recentCardCtx{key: "spotify:playlist:x", name: "Oldies"}
+			}
+			got, why := s.currentSavableSong(context.Background())
+			if why != c.wantWhy || got.Source != c.wantSource {
+				t.Fatalf("why=%q source=%q, want %q %q (%+v)", why, got.Source, c.wantWhy, c.wantSource, got)
+			}
+			if c.wantWhy != "" {
+				return
+			}
+			if got.Station != c.wantSta || got.Artist != c.wantArtist || got.Title != c.wantTitle {
+				t.Fatalf("song = %+v", got)
+			}
+			if c.engine && got.Art != "https://i.scdn.co/image/x" {
+				t.Fatalf("engine song art = %q", got.Art)
+			}
+		})
+	}
 }
 
 // The diagnostic names every press with its origin and outcome.

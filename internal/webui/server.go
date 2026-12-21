@@ -1318,8 +1318,12 @@ type Server struct {
 	// spotifyKeyMetaTried the playlists whose name and cover were already
 	// looked up for a key in this agent run (spotify_key_label.go). All under
 	// recentMu.
-	spotifySongCtx      string
-	spotifySongCover    string
+	spotifySongCtx   string
+	spotifySongCover string
+	// spotifySongNow is the song the engine announced last (title, artist,
+	// cover), for a thumbs up that saves it: the speaker's own now_playing names
+	// no song on STR's Spotify stream (savedsongkey.go). Under recentMu.
+	spotifySongNow      SpotifyNowPlaying
 	spotifyKeyMetaTried map[string]struct{}
 	// spotifyMetaRetried holds the contexts whose name lookup got no answer
 	// and were handed to the background retry in this agent run, so a

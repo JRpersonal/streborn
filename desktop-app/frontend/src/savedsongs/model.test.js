@@ -56,7 +56,11 @@ describe('saved songs model (#2686)', () => {
     expect(lib).toMatchObject({ source: 'library', url: 'http://nas/x.flac', artist: 'ABBA', album: 'Waterloo' });
     const folder = rowSong({ source: 'upnp', name: 'Album', cardKey: 'queue:s|c', url: 'http://nas/1.flac' }, 'ABBA - SOS', splitStreamTitle);
     expect(folder.url).toBeUndefined();
-    expect(savableCardSource('spotify')).toBe(false);
+    expect(savableCardSource('spotify')).toBe(true);
+    expect(savableCardSource('pandora')).toBe(true);
+    expect(savableCardSource('')).toBe(false);
+    const sp = rowSong({ source: 'spotify', name: 'Oldies', cardKey: 'spotify:playlist:x' }, 'ABBA - Waterloo', splitStreamTitle);
+    expect(sp).toMatchObject({ artist: 'ABBA', title: 'Waterloo', station: 'Oldies', source: 'spotify' });
     expect(savableCardSource('upnp')).toBe(true);
   });
 
