@@ -18,6 +18,8 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 		`/<strKeyNote\b[^>]*\/>/g`,
 		`case '` + KeyOutcomeNoLogin + `': return T.knNoLogin;`,
 		`case '` + KeyOutcomeNotReachable + `': return T.knNotReachable;`,
+		// #2694: a speaker without its Spotify engine says so.
+		`case '` + KeyOutcomeEngineMissing + `': return T.knEngineMissing;`,
 		`case '` + KeyOutcomeAccountRefusedPlayedCurrent + `': return n.account ? fmt(T.knRefusedNamed, { account: n.account }) : T.knRefused;`,
 		// The PlayPlay refusal keeps the words of the refusal notice (#2306),
 		// with the speaker's entry by name (#2464); a key saved without an
@@ -65,7 +67,7 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 			continue
 		}
 		seen++
-		for _, k := range []string{"knKey", "knNoLogin", "knNotReachable", "knRefusedNamed", "knRefused", "knDismiss", "knLoginMissingNamed", "knLoginMissing"} {
+		for _, k := range []string{"knKey", "knNoLogin", "knNotReachable", "knEngineMissing", "knRefusedNamed", "knRefused", "knDismiss", "knLoginMissingNamed", "knLoginMissing"} {
 			v := regexp.MustCompile(k + `:"([^"]*)"`).FindStringSubmatch(line)
 			if v == nil || v[1] == "" {
 				t.Errorf("language %q: %s missing", m[1], k)
@@ -87,5 +89,8 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 	}
 	if !strings.Contains(page, `knNotReachable:"Spotify war nicht erreichbar, deshalb hat die Taste nicht gespielt. Drück sie gleich noch einmal."`) {
 		t.Error("the German not-reachable words are missing or changed")
+	}
+	if !strings.Contains(page, `knEngineMissing:"Auf diesem Lautsprecher fehlt die Spotify-Engine, deshalb können Spotify-Tasten nicht spielen. Starte das Lautsprecher-Update noch einmal (Alle Lautsprecher aktualisieren), dann ist sie wieder da."`) {
+		t.Error("the German engine-missing words are missing or changed")
 	}
 }

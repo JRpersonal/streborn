@@ -35,6 +35,13 @@ package webui
 //	                                played instead could not open the key's
 //	                                list, so it did not play (spotify
 //	                                keyloginmissing.go, discussion #1077)
+//	engine-missing                  the press did not play because the
+//	                                speaker's Spotify engine is not on it
+//	                                (an update that was cut short dropped
+//	                                it, #2694); taking the place of
+//	                                no-login and not-reachable, which
+//	                                sent the owner pressing again for
+//	                                nothing
 //
 // For the account cases it keeps what the accounts are CALLED (the speaker's
 // remembered display names), or nothing when that is unknown; an account id
@@ -51,6 +58,7 @@ package webui
 
 import (
 	"encoding/xml"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -69,7 +77,29 @@ const (
 	KeyOutcomeAccountBusyContinued        = "account-busy-continued-other"
 	KeyOutcomeKeyAccountNoLogin           = "key-account-no-login"
 	KeyOutcomeKeyLoginMissing             = "key-login-missing"
+	KeyOutcomeEngineMissing               = "engine-missing"
 )
+
+// spotifyEngineMissing reports whether the Spotify engine binary is absent
+// from the speaker, the same test /api/agent/version answers "missing" on. A
+// var so the tests can stand in for the speaker's NAND.
+var spotifyEngineMissing = func() bool {
+	fi, err := os.Stat(goLibrespotBinPath)
+	return err != nil || fi.Size() < 1024
+}
+
+// pressFailCode is the code a failed press is recorded under. "No login" and
+// "not reachable" are what the engine's absence looks like from the play, and
+// both told the owner something untrue: to press again in a moment, or to
+// pick the speaker in the Spotify app, while no press could ever play until
+// the engine is back (#2694, three speakers left without it by an update the
+// app was closed in the middle of).
+func pressFailCode(code string) string {
+	if (code == KeyOutcomeNoLogin || code == KeyOutcomeNotReachable) && spotifyEngineMissing() {
+		return KeyOutcomeEngineMissing
+	}
+	return code
+}
 
 // keyOutcomeNamesAccounts reports whether code carries account names.
 func keyOutcomeNamesAccounts(code string) bool {
@@ -120,6 +150,7 @@ func (s *Server) noteKeyOutcomeNames(slot int, code, account, playsAs string) {
 	if slot < 1 || code == "" {
 		return
 	}
+	code = pressFailCode(code)
 	if !keyOutcomeNamesAccounts(code) {
 		account, playsAs = "", ""
 	}

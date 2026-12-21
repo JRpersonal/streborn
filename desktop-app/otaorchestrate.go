@@ -211,6 +211,9 @@ type otaSeams struct {
 	unplugAdvised func(host string) bool
 	recordIntent  func(host string, port int, deviceID, name string)
 	clearIntent   func(host string, port int)
+	// endIntent marks a record as belonging to a run that came to its end
+	// (updateresume.go); nil leaves the records as they are.
+	endIntent func(host string, port int)
 	// spawn runs fn without waiting for it (the group restore is fire and
 	// forget). Tests run it inline.
 	spawn func(fn func())
@@ -1468,6 +1471,7 @@ func (a *App) otaSeams() *otaSeams {
 			a.RecordUpdateIntent(host, port, appVersion, deviceID, name, true)
 		},
 		clearIntent: a.ClearUpdateIntent,
+		endIntent:   a.endUpdateIntent,
 		spawn:       func(fn func()) { go fn() },
 		sleep:       time.Sleep,
 		now:         time.Now,
@@ -1534,6 +1538,9 @@ func orchestrateSpeaker(seams *otaSeams, policy otaPolicy, host string, port int
 	u := &speakerUpdater{host: host, port: port, deviceID: deviceID, name: name, seams: seams, policy: policy, onPhase: onPhase,
 		ident: speakerIdentity{hints: appendIDs(nil, deviceID)}}
 	out := u.run(1)
+	// The run is over and the window says how it went: a record still
+	// standing is pointed out from now on, never taken for an interrupted run.
+	u.endIntent()
 	if out.Outcome == outcomeFailed {
 		return out, errors.New(out.Err)
 	}
@@ -1582,6 +1589,9 @@ func orchestrateFleet(seams *otaSeams, policy otaPolicy, targets []FleetTarget, 
 			u := &speakerUpdater{host: t.Host, port: t.Port, deviceID: t.DeviceID, name: t.Name,
 				seams: seams, policy: policy, gate: gate, onPhase: onPhase,
 				ident: speakerIdentity{hints: appendIDs(nil, t.DeviceID)}}
+			// Whatever the row ends with, the run has told the owner: a
+			// record still standing is not an interrupted run's.
+			defer u.endIntent()
 			if t.EngineOnly {
 				rows[i] = u.runEngineOnly()
 			} else {
@@ -1616,6 +1626,14 @@ func (u *speakerUpdater) runFleetRow() UpdateOutcome {
 		if fv, err := u.read(); err == nil && fv["goLibrespot"] == "missing" {
 			out.Outcome = outcomePartial
 			out.Unmet = unmetSpotifyEngine
+			// The engine step had already cleared the record on its own
+			// confirmation. Written again, so the speaker is still known to
+			// be missing its engine, as this comment always promised.
+			if u.intentCleared && u.seams.recordIntent != nil {
+				h, p := u.intentAt()
+				u.seams.recordIntent(h, p, u.deviceID, u.name)
+				u.intentCleared = false
+			}
 			u.phase(updatePhase{Phase: outcomePartial, Attempt: out.Attempts, Outcome: outcomePartial,
 				Reachable: true, Version: fv["version"], Engine: fv["goLibrespot"], Unmet: out.Unmet})
 		}

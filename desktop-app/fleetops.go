@@ -280,6 +280,10 @@ type installPhase struct {
 // installSpeakerIO are installSpeaker's I/O, so the decisions run in tests.
 type installSpeakerIO struct {
 	recordIntent func(host string, port int, targetVersion, deviceID, name string, wantEngine bool)
+	// clearIntent and endIntent settle the record once the verify has its
+	// answer (nil leaves it as it is).
+	clearIntent  func(host string, port int)
+	endIntent    func(host string, port int)
 	setRunning   func(bool)
 	install      func(host, model string) (InstallResult, error)
 	probe        func(host string, port int) (map[string]string, error)
@@ -361,6 +365,11 @@ func installSpeaker(s installSpeakerIO, policy installVerifyPolicy, host string,
 	emit("installing", "")
 	res, err := s.install(host, model)
 	out.Result = res
+	if (err != nil || !res.OK) && s.endIntent != nil {
+		// Told in the window; whatever record is left is not an interrupted
+		// run's.
+		s.endIntent(host, port)
+	}
 	if err != nil {
 		emit("failed", err.Error())
 		return out, err
@@ -374,8 +383,34 @@ func installSpeaker(s installSpeakerIO, policy installVerifyPolicy, host string,
 		}
 		return out, nil
 	}
+	// The install clears any record of an earlier update for this speaker
+	// before it touches it (install_str.go, Discussion #871), so the one
+	// written above is gone by now. Written again for the verify, which is
+	// where the Spotify engine is delivered: an app closed in the middle of
+	// it leaves the speaker known, and the next start finishes the job
+	// (updateresume.go, #2694).
+	if s.recordIntent != nil {
+		s.recordIntent(host, port, s.appVersion, deviceID, name, true)
+	}
 	verifyInto(s, policy, host, port, &out, emit, onPhase)
+	settleInstallIntent(s, host, port, out)
 	return out, nil
+}
+
+// settleInstallIntent is the end of an install's record: gone once the
+// speaker answered with its engine (or the engine was refused for room, which
+// no later run can change by itself, as in the update), ended otherwise, so
+// the speaker is pointed out and not taken for an interrupted run.
+func settleInstallIntent(s installSpeakerIO, host string, port int, out InstallSpeakerOutcome) {
+	if out.Installed && (!out.EngineMissing || spaceRefusal.MatchString(out.EngineReason)) {
+		if s.clearIntent != nil {
+			s.clearIntent(host, port)
+		}
+		return
+	}
+	if s.endIntent != nil {
+		s.endIntent(host, port)
+	}
 }
 
 // verifyInto runs the verify and writes its answer into out.
@@ -550,6 +585,8 @@ func waitForStableInstall(s installSpeakerIO, p installVerifyPolicy, host string
 func (a *App) installSpeakerSeams() installSpeakerIO {
 	return installSpeakerIO{
 		recordIntent: a.RecordUpdateIntent,
+		clearIntent:  a.ClearUpdateIntent,
+		endIntent:    a.endUpdateIntent,
 		setRunning:   a.SetOTARunning,
 		install:      a.InstallSTROnBox,
 		probe:        a.BoxAgentVersion,

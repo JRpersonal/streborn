@@ -37,9 +37,9 @@ export const MODELLED_BINDINGS = [
   'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetDonateCard', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
   'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetOSUpdateHint', 'GetPresets', 'GetQueue', 'GetWebhooks',
   'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSpeaker', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
-  'LogClientError', 'MobileBeta', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlanUpdateAll', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
+  'LogClientError', 'MobileBeta', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlanUpdateAll', 'PlanUpdateResume', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
-  'RecentPlayed', 'RefreshKnownBoxes', 'SavedSongs', 'SaveSong', 'SaveCurrentSong', 'DeleteSavedSong', 'ClearSavedSongs', 'ExportSavedSongsFile', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
+  'RecentPlayed', 'RefreshKnownBoxes', 'SavedSongs', 'SaveSong', 'SaveCurrentSong', 'DeleteSavedSong', 'ClearSavedSongs', 'ExportSavedSongsFile', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'ResumeUpdates', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
   'SetAppFlag', 'SetAppLocale', 'ShareKey', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
@@ -516,6 +516,11 @@ export function installDesktopMock({ scenario, demo }) {
     // a current agent that reports its engine missing an engine-only target.
     // No storage note; a spec that needs one overrides the binding.
     PlanUpdateAll: ([list]) => planUpdateAll(list),
+    // The start-up look at updates the app was stopped in the middle of
+    // (PlanUpdateResume, updateresume.go): none in the demo house. A spec
+    // that needs one overrides both bindings.
+    PlanUpdateResume: () => ({ engines: [], unfinished: [] }),
+    ResumeUpdates: ([targets]) => ({ rows: (targets || []).map((g) => ({ host: g.host, name: g.name || '', engineOnly: true, outcome: 'done', engineDelivered: true })) }),
     RunSpeakerUpdate: ([h, , , name]) => ({ host: h, name: name || '', engineOnly: false, outcome: 'done', version: {}, confirmed: true, verdict: '', engineDelivered: true, engineTooFull: false, quiet: false, unmet: '', attempts: 1, err: '' }),
     ListDrives: () => clone(demo.drives),
     StickVersion: () => '',

@@ -47,6 +47,14 @@ type updateIntent struct {
 	StartedAt     time.Time `json:"startedAt"`
 	Attempts      int       `json:"attempts,omitempty"`
 	LastError     string    `json:"lastError,omitempty"`
+	// Ended is set once the run that wrote the record came to its end and
+	// told the owner how it went, with the record still standing (the
+	// engine did not arrive in its window, say). A record that is NOT ended
+	// when the app starts belongs to a run that never got to its end: the app
+	// was quit, crashed or was restarted in the middle of it (#2694). That
+	// run is finished on the next start (PlanUpdateResume); an ended one is
+	// only pointed out, as before.
+	Ended bool `json:"ended,omitempty"`
 }
 
 // resumeAgentWindow bounds how long an interrupted agent update may be resumed
@@ -54,6 +62,13 @@ type updateIntent struct {
 // user's PC or a closed lid, short enough that nobody is surprised by a speaker
 // restarting because of something they clicked yesterday.
 const resumeAgentWindow = 30 * time.Minute
+
+// resumeRunWindow bounds how long after it started an interrupted run is
+// finished at the next app start without being asked again. A day covers an
+// app that was quit, crashed or restarted in the middle of an update and
+// opened again the same evening; past that the speaker is only pointed out,
+// like any other unfinished update.
+const resumeRunWindow = 24 * time.Hour
 
 // intentStaleAfter is when a record is dropped entirely. A speaker that has not
 // been reachable for this long is not mid-update any more, it is simply gone.
@@ -143,6 +158,16 @@ func removeIntent(list []updateIntent, host string, port int) []updateIntent {
 	return out
 }
 
+// endIntent marks host's record as belonging to a run that has ended.
+func endIntent(list []updateIntent, host string) []updateIntent {
+	for i := range list {
+		if list[i].Host == host {
+			list[i].Ended = true
+		}
+	}
+	return list
+}
+
 func findIntent(list []updateIntent, host string, port int) (updateIntent, bool) {
 	_ = port // one IP is one speaker; see upsertIntent
 	for _, in := range list {
@@ -216,6 +241,26 @@ func (a *App) ClearUpdateIntent(host string, port int) {
 		return
 	}
 	_ = saveUpdateIntentsTo(path, removeIntent(loadUpdateIntentsFrom(path), host, port))
+}
+
+// endUpdateIntent marks a speaker's record as belonging to a run that came to
+// its end (otaSeams.endIntent): the record stays, so the speaker is pointed
+// out, but the next app start does not take it for an interrupted run.
+func (a *App) endUpdateIntent(host string, port int) {
+	_ = port // one IP is one speaker; see upsertIntent
+	intentMu.Lock()
+	defer intentMu.Unlock()
+	path, err := updateIntentPath()
+	if err != nil {
+		return
+	}
+	list := loadUpdateIntentsFrom(path)
+	if _, ok := findIntent(list, host, 0); !ok {
+		return
+	}
+	if err := saveUpdateIntentsTo(path, endIntent(list, host)); err != nil && a.logger != nil {
+		a.logger.Warn("update intent: could not be marked as ended", "host", host, "err", err)
+	}
 }
 
 // PendingUpdateIntent reports what still has to happen for one speaker, for the
@@ -297,7 +342,12 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	// update relaunch), so this is where the window size is kept (#2287).
 	// Harmless when the close is then refused.
 	a.rememberWindow(ctx)
+	// Every clean exit leaves this line. A session whose log simply stops,
+	// with no panic trace and no "closing" line, ended without passing here:
+	// killed, force-quit or a crash outside Go. #2694's log stopped in the
+	// middle of an update and it could not be told which.
 	if !otaRunning.Load() {
+		a.logger.Info("app closing")
 		return false
 	}
 	res, err := runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
@@ -309,7 +359,15 @@ func (a *App) beforeClose(ctx context.Context) bool {
 		CancelButton:  "Keep updating",
 	})
 	if err != nil {
+		a.logger.Warn("app closing during an update: the question could not be shown", "err", err)
 		return false // never trap the user in a window because a dialog failed
 	}
-	return res != "Close anyway"
+	if res != "Close anyway" {
+		a.logger.Info("close refused: an update is running and the owner chose to keep updating")
+		return true
+	}
+	// The run stops here; its records stay open, and the next start finishes
+	// it (updateresume.go).
+	a.logger.Warn("app closing during an update: the owner chose Close anyway")
+	return false
 }

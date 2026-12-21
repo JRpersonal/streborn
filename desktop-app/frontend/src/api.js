@@ -403,6 +403,17 @@ export function RunFleetUpdate(targets) {
   return callOptionalBinding('RunFleetUpdate', [targets]);
 }
 
+// PlanUpdateResume and ResumeUpdates finish an update the app was stopped in
+// the middle of (updateresume.go, #2694): which speakers an interrupted run
+// left behind, and the Spotify engine for the ones that only miss that.
+// Optional bindings, per the note above.
+export function PlanUpdateResume() {
+  return callOptionalBinding('PlanUpdateResume', []);
+}
+export function ResumeUpdates(targets) {
+  return callOptionalBinding('ResumeUpdates', [targets]);
+}
+
 // PlanUpdateAll is the "Update all" pre-flight in Go (fleetops.go): which of the
 // given speakers get the update, which only get their Spotify engine back, and
 // the storage reading of the tight ones. InstallSpeaker is the install button's

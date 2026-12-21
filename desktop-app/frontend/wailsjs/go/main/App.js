@@ -506,6 +506,10 @@ export function PlanUpdateAll(arg1) {
   return window['go']['main']['App']['PlanUpdateAll'](arg1);
 }
 
+export function PlanUpdateResume() {
+  return window['go']['main']['App']['PlanUpdateResume']();
+}
+
 export function PlayDeezerLink(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['PlayDeezerLink'](arg1, arg2, arg3, arg4);
 }
@@ -716,6 +720,10 @@ export function RestoreSTRCloud(arg1) {
 
 export function Resume(arg1, arg2) {
   return window['go']['main']['App']['Resume'](arg1, arg2);
+}
+
+export function ResumeUpdates(arg1) {
+  return window['go']['main']['App']['ResumeUpdates'](arg1);
 }
 
 export function RevealUpdateFile(arg1) {

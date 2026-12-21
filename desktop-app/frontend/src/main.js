@@ -431,6 +431,7 @@ import {
 import { initUpdateFlow } from './update/deps.js';
 import { doBoxUpdate } from './update/single.js';
 import { updateAllBoxes } from './update/all.js';
+import { resumeChecked, resumeInterruptedUpdates } from './update/resume.js';
 // Inject the main.js-local helpers the views reuse so they behave exactly as
 // before without reimplementing them. All hoisted function declarations, safe
 // to pass here.
@@ -1714,6 +1715,10 @@ async function discoverBoxes() {
     const list = await DiscoverBoxes(4);
     state.discovery = { phase: 'done', error: '', at: Date.now(), found: (list || []).length };
     applyBoxList(list || []);
+    // The first search that finds speakers finishes an update the app was
+    // stopped in the middle of (update/resume.js, #2694). Once per session,
+    // not awaited: the search is done, the speakers are on screen.
+    if ((list || []).length && !installRunActive()) resumeInterruptedUpdates();
     if (firewallSpeakersFound !== (list || []).length > 0) {
       firewallSpeakersFound = (list || []).length > 0;
       renderFirewallBanner();
@@ -2488,6 +2493,11 @@ const supervisedIntent = new Set();
 async function superviseUpdateIntent(box) {
   if (!box || !box.host || box.kind === 'stock') return;
   if (state.otaInProgress) return;
+  // An interrupted run is finished at start before anything is pointed out:
+  // telling the owner to run the update again while the app is about to
+  // deliver the missing engine itself would send them pressing for nothing
+  // (#2694). The start-up step calls checkBoxUpdate again when it is done.
+  if (!resumeChecked()) return;
   const key = box.host + ':' + box.port;
   if (supervisedIntent.has(key)) return;
   let pending;

@@ -177,3 +177,23 @@ test.describe('key outcome notes that are not shown', () => {
     await expect(card(page)).toBeHidden();
   });
 });
+
+// #2694: a speaker without its Spotify engine says so on the phone as well,
+// instead of "press it again in a moment".
+test.describe('the engine-missing note', () => {
+  test('names the missing engine and the update that brings it back', async ({ phone }) => {
+    const { page, handler } = phone;
+    await bootDone(page);
+    handler.options.keyNotes = [{ slot: 3, code: 'engine-missing', ageSec: 4 }];
+    await poll(page);
+    await expect(row(page, 3)).toBeVisible();
+    const words = await page.evaluate(() => window.T.knEngineMissing);
+    expect(words).toBe("This speaker's Spotify engine is missing, so Spotify keys can't play. "
+      + 'Run the speaker update again (Update all speakers) and it comes back.');
+    await expect(row(page, 3)).toContainText(words);
+    if (process.env.E2E_SHOTS) {
+      await card(page).scrollIntoViewIfNeeded();
+      await card(page).screenshot({ path: `${process.env.E2E_SHOTS}/phone-key-outcome-engine-missing.png` });
+    }
+  });
+});
