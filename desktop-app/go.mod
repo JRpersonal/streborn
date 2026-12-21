@@ -7,9 +7,9 @@ require (
 	github.com/go-ole/go-ole v1.3.0
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/tc-hib/winres v0.3.1
-	github.com/wailsapp/wails/v2 v2.17.1
-	golang.org/x/crypto v0.61.0
-	golang.org/x/image v0.48.0
+	github.com/wailsapp/wails/v2 v2.17.3
+	golang.org/x/crypto v0.62.0
+	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
 )
 
