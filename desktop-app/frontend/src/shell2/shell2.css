@@ -1970,6 +1970,10 @@ html.ui2 .ui2-side-update {
 html.ui2 .ui2-side-update[hidden],
 html.ui2 .ui2-update-line[hidden] { display: none; }
 html.ui2 .ui2-side-ver {
+  /* WCAG 2.5.8: a target is at least 24 px tall (axe target-size). */
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   padding: 0 var(--u-space-1);
   border: 0;
   border-radius: var(--u-radius);
