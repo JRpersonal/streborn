@@ -734,11 +734,11 @@ The last press wins. A second press of the same key on the same song inside
 30 seconds writes nothing again, but the other key is never held back: up and
 then down removes the song, down and then up saves it.
 
-On every other source a press does nothing in STR (`thumbs up pressed, but
-Spotify on STR is not what plays; nothing saved`, `thumbs down pressed, ...;
-nothing removed`), the speaker's own Spotify Connect entry included. STR
-never consumes the keys: it reads the press from the key trace, so whatever
-the firmware does with them on a source of its own still happens.
+On radio and on a song from the music library the keys keep the song
+instead (see "Saved songs" below). On every other source a press does
+nothing in STR, the speaker's own Spotify Connect entry included. STR never
+consumes the keys: it reads the press from the key trace, so whatever the
+firmware does with them on a source of its own still happens.
 
 Only a press the key trace named counts (see "How the lower remote keys are
 told apart": `THUMBS_UP` is key 5, `THUMBS_DOWN` key 6). A speaker whose trace
@@ -762,6 +762,44 @@ functions, update it from the desktop app), `no-session`, `no-track`,
 `not-a-song` (a podcast episode), `unauthorized-401`, `forbidden-403`,
 `rate-limited-429`, `rejected-400`, `timeout` or `failed`. How the write
 works is in [`docs/streaming/spotify.md`](streaming/spotify.md).
+
+## Saved songs: thumbs up on radio and library songs (no setting)
+
+While internet radio or a song from the music library plays, the thumbs keys
+keep the song in the household's list of saved songs (#2686):
+
+- **Thumbs up** saves the playing song: artist and title (split from the
+  station's StreamTitle the same way the display does, with the per-station
+  swap applied), the station or the folder, the speaker and the time. A
+  library song also keeps its address, so the list can play it again.
+- **Thumbs down** within 30 seconds takes the last save back, for a press
+  that hit the wrong key. Later it does nothing on radio.
+
+Unlike the Spotify like, the save also runs on a key that carries a group, a
+key action or a webhook: the binding runs as well, the way a preset key plays
+and fires its webhook. A station that sends no song (or only its own name or
+a placeholder) saves nothing; a speaker with a panel then shows `NO SONG
+INFO`, and after a save `SAVED` with "Artist, Title", after an undo
+`REMOVED`.
+
+The list lives on every speaker (`/mnt/nv/streborn/saved-songs.json`, at most
+1000 songs, written only when it changes) and is handed on to the other STR
+speakers on every save; the desktop app merges the copies. The same song
+saved twice on one day is one entry that moves to the top.
+
+| Call | Does |
+|---|---|
+| `GET /api/saved-songs` | `{songs (newest first), removed, clearedAt, max, warnAt}` |
+| `POST /api/saved-songs` with `{artist, title, station, source}` | saves one song (`source` is `radio` or `library`) |
+| `POST /api/saved-songs?current=1` | saves what plays now; `422 {"error":"no-song-info"}` when there is nothing to keep |
+| `DELETE /api/saved-songs?id=<id>` | deletes one song |
+| `DELETE /api/saved-songs?all=1` | deletes all |
+| `PUT /api/saved-songs` with a whole list | merges it in (what the desktop app does) |
+
+Changes are LAN-only. An agent that has this says `"savedSongs":"true"` in
+`/api/agent/version`. The diagnostic file's `saved_songs` section lists the
+recent thumbs presses with how they arrived (`trace` or `stats`) and what
+became of them, and counts the bare gabbo frames the trace did not name.
 
 ## Back and Forward on the remote
 

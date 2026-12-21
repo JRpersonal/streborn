@@ -159,6 +159,20 @@ func (h *presetWsHandler) OnKeyEvent(ev boxlog.KeyEvent) {
 	if id == "" {
 		return
 	}
+	if thumbUp := id == webhooks.KeyThumbsUp; (thumbUp || id == webhooks.KeyThumbsDown) && h.onThumbKey != nil {
+		// A thumbs key keeps the playing radio or library song (thumbs up) or
+		// takes the last save back (thumbs down, #2686), and on Spotify it
+		// likes or unlikes the song (#1165). The save runs IN ADDITION to a
+		// group, a key action or a webhook on the key, the way a preset key
+		// plays and fires its webhook; the Spotify like still needs a key
+		// that carries nothing else. Off the reader's goroutine: a press reads
+		// the speaker and may ask the engine.
+		bound := h.groupKeys.Bound(id) || h.keyActions.Bound(id) || h.webhooks.KeyConfigured(id)
+		go h.onThumbKey(thumbUp, bound, string(ev.Origin))
+		if !bound {
+			return
+		}
+	}
 	if h.groupKeys.Bound(id) {
 		// Off the reader's goroutine, same as the webhook: a form takes
 		// seconds and must not stall the log stream.

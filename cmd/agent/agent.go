@@ -1158,6 +1158,10 @@ func (a *agent) buildWebui() error {
 		webui.WithRecent(recentStore))
 
 	webui.RegisterDebugSection("alarms", webuiSrv.AlarmsSnapshot)
+	// saved_songs: how many songs the household list holds, and the recent
+	// thumbs presses with how they arrived (trace, stats) and what became of
+	// them, so an ST10 bundle shows whether thumbs on radio reach STR (#2686).
+	webui.RegisterDebugSection("saved_songs", webuiSrv.SavedSongsDebug)
 	// Read only when a diagnostic is taken (no timer): the region, the
 	// availability list as served, the stand-in's masked records and recent
 	// registrations, and the firmware's own PANDORA and IHEART lines from
@@ -1410,11 +1414,13 @@ func (a *agent) buildBoxLink() error {
 		// thumbs key, and the radio-key step on Next/Previous (#1619).
 		onSleepFixedKey: webuiSrv.SleepFixedKeyPress,
 		onPlayModeKey:   webuiSrv.PlayModeKeyPress,
-		// Thumbs up with nothing else on the key saves the playing Spotify
-		// song to Liked Songs, thumbs down removes it (#1165).
-		onLikeKey:   webuiSrv.LikeKeyPress,
-		onUnlikeKey: webuiSrv.UnlikeKeyPress,
-		onTrackKey:  webuiSrv.RemoteTrackKey,
+		// Thumbs up saves the playing radio or library song to the saved
+		// songs, thumbs down takes the last save back (#2686), also on a key
+		// that carries something else; on Spotify, with nothing else on the
+		// key, they save to and remove from Liked Songs (#1165).
+		onThumbKey:   webuiSrv.ThumbsKeyPress,
+		onThumbFrame: webuiSrv.NoteThumbFrame,
+		onTrackKey:   webuiSrv.RemoteTrackKey,
 		// A remote press on the main speaker of a permanent group is told to
 		// its members, which leave a press they caught too to this one
 		// (groupoverride.go).

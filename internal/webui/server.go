@@ -210,6 +210,12 @@ type Server struct {
 	// likeKey runs the presses of the thumbs up and thumbs down keys on a
 	// Spotify song. See likekey.go.
 	likeKey likeKeyState
+	// savedKey is the thumbs keys' saved-songs state: the last save a
+	// Thumbs down may take back, and the press log (savedsongkey.go, #2686).
+	savedKey savedSongKeyState
+	// savedSongsForwardFn replaces the hand-on of a saved-songs change to
+	// the other speakers; a test hook, nil in the agent.
+	savedSongsForwardFn func(method, path string, body []byte)
 	// radioStep runs the remote's Next/Prev while a radio key plays. See
 	// radiostep.go.
 	radioStep radioStepState
@@ -2378,6 +2384,9 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/max-volume", s.handleMaxVolume)
 	mux.HandleFunc("/api/box/station-volume", s.handleStationVolume)
 	mux.HandleFunc("/api/favorites", s.handleFavorites)
+	// The household's saved songs (#2686): a thumbs up on radio or a
+	// library song keeps artist and title (savedsongs.go).
+	mux.HandleFunc("/api/saved-songs", s.handleSavedSongs)
 	mux.HandleFunc("/api/favorites/order", s.handleFavoriteOrder)
 	mux.HandleFunc("/api/stream/title-swap", s.handleTitleSwap)
 	mux.HandleFunc("/api/box/foreign-influence", s.handleForeignInfluence)
