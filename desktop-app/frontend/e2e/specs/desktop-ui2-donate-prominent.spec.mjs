@@ -114,10 +114,11 @@ async function expectReachable(page, what, theme) {
   expect(await clipped(page), what).toEqual([]);
   // In their providers' own colours and still readable: WCAG AA on each button.
   for (const r of await contrast(page)) expect(r, what).toBeGreaterThanOrEqual(4.5);
-  // White in the light theme, a muted light grey in the dark one (pure white
-  // glared there, v1.20.5), its words readable, every pill's edge visible.
+  // White in the light theme, the theme's own surface in the dark one (white
+  // and then a light grey glared there), its words readable, every pill's
+  // edge visible.
   const look = await cardLook(page);
-  expect(look.bg, what).toBe(theme === 'dark' ? '221,225,229' : '255,255,255');
+  expect(look.bg, what).toBe(theme === 'dark' ? '29,31,36' : '255,255,255');
   expect(look.words, what).toBeGreaterThanOrEqual(4.5);
   for (const e of look.edges) expect(e, what).toBeGreaterThanOrEqual(3);
   // Still a comfortable target: at least 36px high.

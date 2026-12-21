@@ -509,23 +509,27 @@ html.ui2 .ui2-side-top .ui2-brand { flex: 1 1 auto; min-width: 0; }
    box, and the coral read badly on the dark sidebar); white is the ground
    the three providers draw their own buttons on. Still no glow.
    In the dark theme pure white glared next to the rest of the app (Jens,
-   2026-12-20, v1.20.5), so there the card is a muted light grey, still light
-   enough that every button's edge keeps 3:1 against it; the light and the
-   high-contrast themes keep white.
+   2026-12-20, v1.20.5), and a muted light grey still did (2026-12-21), so
+   there the card is the theme's own surface with a hairline frame and light
+   words; the providers' coloured buttons stand out on it by themselves, every
+   edge at 3:1 or more. The light and the high-contrast themes keep the white
+   card the buttons were easier to use on (#1077).
    No motion, no popup: the buttons are always there, nobody is asked. */
 html.ui2 .ui2-sidebar { container: ui2side / size; }
 html.ui2 .ui2-support {
   flex: 0 0 auto;
   margin: 6px var(--u-space-2) var(--u-space-1);
   padding: var(--u-space-2) 10px 10px;
-  border: 1px solid #B4BBC3;
+  border: 1px solid var(--u-hairline);
   border-radius: var(--u-radius-card);
-  background: #DDE1E5;
-  color: #24292F;
+  background: var(--u-surface);
+  color: var(--u-text);
   text-align: center;
 }
 html.ui2.a11y-light .ui2-support,
-html.ui2.a11y-contrast .ui2-support { background: #FFFFFF; border-color: #D0D7DE; }
+html.ui2.a11y-contrast .ui2-support { background: #FFFFFF; border-color: #D0D7DE; color: #24292F; }
+html.ui2.a11y-light .ui2-support-head,
+html.ui2.a11y-contrast .ui2-support-head { color: #24292F; }
 /* The same words as the classic donate rail (footer.donateSlogan, with the
    cup): Jens, 2026-11-02, "the same text as before, that matters". Dark on
    the white card in every theme, a step smaller than the buttons' words. */
@@ -535,7 +539,7 @@ html.ui2 .ui2-support-head {
   align-items: center;
   gap: 2px;
   margin: 0 0 var(--u-space-2);
-  color: #24292F;
+  color: var(--u-text);
   font-size: var(--u-fs-sm);
   font-weight: var(--u-fw-semibold);
   line-height: 1.3;
