@@ -72,19 +72,32 @@ with the new version; the winget maintainers merge it.
 
 ## What the release job does
 
-- **winget**: downloads komac 2.16.0 (checked against its recorded SHA256)
-  and runs `komac update JRpersonal.STReborn --version X.Y.Z --urls
-  .../releases/download/vX.Y.Z/STR-Windows.exe --submit`.
+- **winget**: downloads komac 2.16.0 (checked against its recorded SHA256),
+  lets `komac update JRpersonal.STReborn --version X.Y.Z --dry-run --output
+  ...` write the version and locale manifests from the previous release,
+  replaces the installer manifest with the output of
+  `.github/scripts/winget-installer.sh` (the zip below, SHA256 from the
+  release's `SHA256SUMS`) and opens the pull request with `komac submit`.
+  komac would analyse a zip with two executables interactively, so the
+  installer manifest is written by the script, not by komac. Check a change to
+  the script locally: put its output next to the two manifests of a
+  `komac update --dry-run --output` run and run `winget validate --manifest
+  <folder>`.
 - **Homebrew**: reads the SHA256 of `STR-macOS.dmg` from the release's
   `SHA256SUMS`, sets `version` and `sha256` in `Casks/st-reborn.rb` of the tap
   and pushes the commit.
 
 ## Things worth knowing
 
-- **winget installs the portable exe**: it lands in
+- **winget installs the app and strctl** (from v1.21.0): the package is
+  `STR-Windows-winget.zip` (InstallerType `zip`, two nested portables,
+  `streborn.exe` and `strctl.exe`, both signed, the zip built after signing).
+  Both land in
   `%LOCALAPPDATA%\Microsoft\WinGet\Packages\JRpersonal.STReborn_<source>\`
-  (machine scope: `%ProgramFiles%\WinGet\Packages\...`) and is started with
-  the command `streborn`. winget itself does not create a Start menu entry for
+  (machine scope: `%ProgramFiles%\WinGet\Packages\...`) and are on the PATH
+  as `streborn` and `strctl`. Up to v1.20.x the package was the bare
+  `STR-Windows.exe`; the file name `streborn.exe` and its folder stay the
+  same across the switch, so the Start menu entry keeps working. winget itself does not create a Start menu entry for
   a portable app, so the app creates `ST Reborn.lnk` in the user's Start menu
   on its first start from that folder, once: an entry the user deletes stays
   deleted (flag `wingetStartMenuShortcut` in `app-state.json`).
@@ -107,9 +120,30 @@ with the new version; the winget maintainers merge it.
   (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\JRpersonal.STReborn_<source>`,
   values `DisplayVersion` and `SHA256`), so `winget list` shows the real
   version, `winget upgrade` never offers an older build over it, and winget
-  later replaces or removes the file without calling it modified. A copy
-  installed with `--location` somewhere else is not recognised and updates
-  itself as before.
+  later replaces or removes the file without calling it modified. For the
+  zip package winget keeps the checksums not in that record but in a SQLite
+  file list in the package folder
+  (`JRpersonal.STReborn_<source>.db`, table `portable`); the app writes the
+  new checksum there (through Windows' own `winsqlite3.dll`) and the version
+  into the record. The swap replaces only the app: `strctl.exe` in the package
+  folder stays at the version winget installed until winget itself upgrades
+  the package. An older strctl never pushes an older agent over a newer one
+  (`desktop-app/strctl_assets.go`). A copy installed with `--location`
+  somewhere else is not recognised and updates itself as before.
+- **Switching an existing winget install to the zip.** `winget upgrade`
+  moves a v1.20.x install to the zip package by itself (same package, both
+  are winget "portable" installs): it checks `streborn.exe` against the
+  checksum in the record, removes it and unpacks the zip into the same
+  folder. Two cases to know:
+  - When the record's checksum does not match `streborn.exe`, winget refuses
+    with "modified". The app mends its record at every start from v1.20.5
+    on, so this only hits an older copy that swapped itself;
+    `winget upgrade --id JRpersonal.STReborn --force` gets past it.
+  - A copy that updated itself to v1.21.0 from the download (winget-pkgs
+    did not offer it yet) records v1.21.0, so winget sees nothing to
+    upgrade and `strctl` arrives through winget only with the next release.
+    Until then it is `strctl-windows-amd64.exe` from the release (the
+    From zero block in `docs/AUTOMATION.md` does that by itself).
 - **The Homebrew app also updates itself.** The cask carries `auto_updates
   true`, so `brew upgrade` leaves an app alone that already updated itself.
 - The tokens expire after a year. GitHub mails a reminder; renew them and

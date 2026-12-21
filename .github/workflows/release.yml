@@ -3,6 +3,7 @@ name: release
 # Triggered by signed tags vX.Y.Z. Produces:
 #   - streborn-armv7l                  (stick agent for the Bose speaker hardware)
 #   - STR-Windows.exe                  (desktop app, Windows x64)
+#   - STR-Windows-winget.zip           (app + strctl for the winget package)
 #   - STR-macOS.dmg                    (desktop app, universal Mac binary inside a DMG)
 #   - STR-macOS.zip                    (same signed app, for the in-app update's bundle swap)
 #   - STR-Linux-x64.tar.gz             (desktop app, Linux x64)
@@ -703,6 +704,19 @@ jobs:
           sha256sum "STR-Windows.zip" > "STR-Windows.zip.sha256"
           cat "STR-Windows.zip.sha256"
           sha256sum "strctl-windows-amd64.exe" > "strctl-windows-amd64.exe.sha256"
+          # The winget package (JRpersonal.STReborn) installs this zip: the app
+          # and strctl under their command names, so winget puts both
+          # `streborn` and `strctl` on the PATH. The inner names must equal the
+          # command aliases (no hard link next to the file, see
+          # desktop-app/winget.go). sign-windows rebuilds it from the signed
+          # exes; this unsigned one only ever reaches dry-runs.
+          mkdir -p winget-stage
+          cp STR-Windows.exe winget-stage/streborn.exe
+          cp strctl-windows-amd64.exe winget-stage/strctl.exe
+          powershell -NoProfile -Command "Compress-Archive -Path 'winget-stage\streborn.exe','winget-stage\strctl.exe' -DestinationPath 'STR-Windows-winget.zip' -Force"
+          rm -rf winget-stage
+          sha256sum "STR-Windows-winget.zip" > "STR-Windows-winget.zip.sha256"
+          cat "STR-Windows-winget.zip.sha256"
 
       - name: Sigstore attestation
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -710,6 +724,7 @@ jobs:
           subject-path: |
             release-out/STR-Windows.exe
             release-out/STR-Windows.zip
+            release-out/STR-Windows-winget.zip
             release-out/strctl-windows-amd64.exe
 
       - name: Upload artifact
@@ -721,6 +736,8 @@ jobs:
             release-out/STR-Windows.exe.sha256
             release-out/STR-Windows.zip
             release-out/STR-Windows.zip.sha256
+            release-out/STR-Windows-winget.zip
+            release-out/STR-Windows-winget.zip.sha256
             release-out/strctl-windows-amd64.exe
             release-out/strctl-windows-amd64.exe.sha256
           if-no-files-found: error
@@ -781,6 +798,13 @@ jobs:
           # so the merged artifact download in the release job cannot collide
           # with the unsigned files of the same name.
           Compress-Archive -Path 'STR-Windows.exe' -DestinationPath 'STR-Windows-signed.zip' -Force
+          # The winget zip, too, from the SIGNED app and strctl under their
+          # command names (see build-desktop-windows).
+          New-Item -ItemType Directory -Force -Path 'winget-stage' | Out-Null
+          Copy-Item 'STR-Windows.exe' 'winget-stage\streborn.exe' -Force
+          Copy-Item 'strctl-windows-amd64.exe' 'winget-stage\strctl.exe' -Force
+          Compress-Archive -Path 'winget-stage\streborn.exe','winget-stage\strctl.exe' -DestinationPath 'STR-Windows-winget-signed.zip' -Force
+          Remove-Item -Recurse -Force 'winget-stage'
           Move-Item 'STR-Windows.exe' 'STR-Windows-signed.exe' -Force
           Move-Item 'strctl-windows-amd64.exe' 'strctl-windows-amd64-signed.exe' -Force
           Get-ChildItem
@@ -791,6 +815,7 @@ jobs:
           subject-path: |
             release-out/STR-Windows-signed.exe
             release-out/STR-Windows-signed.zip
+            release-out/STR-Windows-winget-signed.zip
             release-out/strctl-windows-amd64-signed.exe
 
       - name: Upload signed artifact
@@ -800,6 +825,7 @@ jobs:
           path: |
             release-out/STR-Windows-signed.exe
             release-out/STR-Windows-signed.zip
+            release-out/STR-Windows-winget-signed.zip
             release-out/strctl-windows-amd64-signed.exe
           if-no-files-found: error
           retention-days: 90
@@ -1949,6 +1975,7 @@ jobs:
         run: |
           mv -f "STR-Windows-signed.exe" "STR-Windows.exe"
           mv -f "STR-Windows-signed.zip" "STR-Windows.zip"
+          mv -f "STR-Windows-winget-signed.zip" "STR-Windows-winget.zip"
           mv -f "strctl-windows-amd64-signed.exe" "strctl-windows-amd64.exe"
           ls -la
 
@@ -2467,6 +2494,7 @@ jobs:
           files: |
             dist/STR-Windows.exe
             dist/STR-Windows.zip
+            dist/STR-Windows-winget.zip
             dist/STR-macOS.dmg
             dist/STR-macOS.zip
             dist/STR-Linux-x64.tar.gz
@@ -2644,6 +2672,13 @@ jobs:
       HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
       HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
     steps:
+      - name: Checkout (winget manifest script)
+        if: env.HAS_WINGET_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
       - name: Skip notice (winget)
         if: env.HAS_WINGET_TOKEN != 'true'
         run: echo "::notice::WINGET_TOKEN is not set, winget was not updated for ${TAG} (see packaging/README.md)"
@@ -2672,12 +2707,20 @@ jobs:
           fi
           echo "WINGET_TOKEN belongs to ${login}"
 
+      # From v1.21.0 the package is STR-Windows-winget.zip with two nested
+      # portables, so winget installs both `streborn` and `strctl`. komac
+      # writes the version and locale manifests from the previous release (the
+      # plain exe keeps its analysis non-interactive), then
+      # .github/scripts/winget-installer.sh replaces the installer manifest with
+      # the zip one, and `komac submit` opens the pull request. The script's
+      # output was checked with `winget validate` (packaging/README.md).
       - name: Update winget (komac)
         id: winget
         if: env.HAS_WINGET_TOKEN == 'true' && steps.wingettoken.outcome == 'success'
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           KOMAC_FORK_OWNER: JRpersonal
           KOMAC_VERSION: "2.16.0"
           KOMAC_SHA256: 7d2707fa6210f2789a3702de49fbd150b736dbf426ee0b9bc8e098736f9fd82d
@@ -2688,11 +2731,22 @@ jobs:
           tar -xzf komac.tar.gz
           KOMAC=$(find . -maxdepth 2 -type f -name komac | head -1)
           chmod +x "$KOMAC"
+          ver="${TAG#v}"
+          base="https://github.com/JRpersonal/streborn/releases/download/${TAG}"
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern SHA256SUMS --output winget-SHA256SUMS
+          zipsha=$(awk '$2 == "STR-Windows-winget.zip" { print $1 }' winget-SHA256SUMS)
           "$KOMAC" update JRpersonal.STReborn \
-            --version "${TAG#v}" \
+            --version "$ver" \
             --release-notes-url "https://github.com/JRpersonal/streborn/releases/tag/${TAG}" \
-            --submit \
-            --urls "https://github.com/JRpersonal/streborn/releases/download/${TAG}/STR-Windows.exe"
+            --dry-run \
+            --output winget-out \
+            --urls "${base}/STR-Windows.exe"
+          dir="winget-out/manifests/j/JRpersonal/STReborn/${ver}"
+          mv=$(awk '$1 == "ManifestVersion:" { print $2 }' "${dir}/JRpersonal.STReborn.yaml")
+          sh .github/scripts/winget-installer.sh "$ver" "${base}/STR-Windows-winget.zip" "$zipsha" "$(date -u +%Y-%m-%d)" "$mv" \
+            > "${dir}/JRpersonal.STReborn.installer.yaml"
+          cat "${dir}/JRpersonal.STReborn.installer.yaml"
+          "$KOMAC" submit "$dir" --yes
 
       - name: Report a failed winget submission
         if: steps.winget.outcome == 'failure'
