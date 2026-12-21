@@ -12,6 +12,7 @@ import { streamSourceOpened } from '../streamsource.js';
 import { deps } from './deps.js';
 import { action, loneRepeatOn, mountTrackSeek, queueAction, refreshQueue, renderNowPlayingBar, spotifyPlayModeAction, spotifyPlayModesOn } from './nowplaying.js';
 import { nextRepeat } from '../../playmodeinuse.js';
+import { pressPlayerThumb } from '../../savedsongs/thumb.js';
 
 // tellSpeakersServerAlive passes a returning music server on to every STR
 // speaker, so a queue it ended stops saying "music server not responding" in
@@ -91,6 +92,10 @@ export function mountWiring() {
   // in #queueControls). The agent's /api/next//api/prev are source-aware.
   $('trackNextBtn').onclick = () => action('next');
   $('trackPrevBtn').onclick = () => action('prev');
+  // The player's 👍 keeps the radio or library song that plays, or takes it
+  // back out of the saved songs (#2686).
+  const saveSongBtn = $('saveSongBtn');
+  if (saveSongBtn) saveSongBtn.onclick = () => pressPlayerThumb();
 
   // Queue transport controls (DLNA folder play queue). Each fires its action and
   // then a quick GetQueue refresh so the indicator and toggle states catch up

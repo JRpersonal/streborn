@@ -54,6 +54,7 @@ import { renderPresets } from './presettiles.js';
 import { powerOnFromPlay, sourceListCache } from './sources.js';
 import { mstate } from './state.js';
 import { refreshStatus } from './status.js';
+import { paintPlayerThumb } from '../../savedsongs/thumb.js';
 
 export async function action(kind) {
   if (!state.currentBox) return;
@@ -512,6 +513,9 @@ export function renderNowPlayingBar() {
     lastMarqueePlays = marqueePlays;
     requestAnimationFrame(() => applyTrackScroll('.status-bar .now', marqueePlays));
   }
+  // The 👍 next to the transport keeps the radio or library song that plays
+  // (#2686), pressed when it is in the saved songs already.
+  paintPlayerThumb();
   // The UI 2.0 player's "Show in Radio / Library / Spotify" button follows
   // what plays, from the same state this line was drawn from
   // (shell2/gotosource.js). The classic layout sets no hook.

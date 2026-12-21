@@ -1428,6 +1428,60 @@ export namespace main {
 	        this.name = source["name"];
 	    }
 	}
+	export class SavedSongsBox {
+	    host: string;
+	    port: number;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SavedSongsBox(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.name = source["name"];
+	    }
+	}
+	export class SavedSongsList {
+	    songs: savedsongs.Song[];
+	    max: number;
+	    warnAt: number;
+	    supported: number;
+	    unanswered: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SavedSongsList(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.songs = this.convertValues(source["songs"], savedsongs.Song);
+	        this.max = source["max"];
+	        this.warnAt = source["warnAt"];
+	        this.supported = source["supported"];
+	        this.unanswered = source["unanswered"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class SetupAPProbe {
 	    box: BoxInfo;
 	    found: boolean;
@@ -2269,6 +2323,49 @@ export namespace radiobrowser {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.stationcount = source["stationcount"];
+	    }
+	}
+
+}
+
+export namespace savedsongs {
+	
+	export class Song {
+	    id: string;
+	    artist?: string;
+	    title: string;
+	    raw?: string;
+	    station?: string;
+	    cardKey?: string;
+	    album?: string;
+	    source: string;
+	    url?: string;
+	    mime?: string;
+	    durationSec?: number;
+	    art?: string;
+	    speaker?: string;
+	    ts: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Song(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.artist = source["artist"];
+	        this.title = source["title"];
+	        this.raw = source["raw"];
+	        this.station = source["station"];
+	        this.cardKey = source["cardKey"];
+	        this.album = source["album"];
+	        this.source = source["source"];
+	        this.url = source["url"];
+	        this.mime = source["mime"];
+	        this.durationSec = source["durationSec"];
+	        this.art = source["art"];
+	        this.speaker = source["speaker"];
+	        this.ts = source["ts"];
 	    }
 	}
 

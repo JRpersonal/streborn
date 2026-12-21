@@ -39,6 +39,10 @@ import { groupCardsByDay } from './recentdays.js';
 import '../shell2/recent.css';
 import { libraryFavFields } from '../libraryfav.js';
 import { PLAY_ICON } from '../glyphs.js';
+import { saved, loadSavedSongs, onSavedSongsChange } from '../savedsongs/store.js';
+import { isSongSaved, rowSong, savableCardSource } from '../savedsongs/model.js';
+import { thumbButtonHTML, setThumbPressed, toggleRowSong } from '../savedsongs/thumb.js';
+import { renderSavedSongs } from '../savedsongs/view.js';
 
 // Injected main.js helpers (see initRecentView). showSlotPicker is the shared
 // modal; playStation/openPick/toggleFav/isFav are the exact radio-search-row
@@ -389,10 +393,14 @@ function recentCardHTML(c, i, nowPlaying) {
     + (boxNames.length ? ` &middot; <span class="rc-box">${escapeHtml(boxNames.join(', '))}</span>` : '')
     + (webUrl ? ` &middot; <a href="#" class="rc-site" id="recSite${i}" title="${escapeAttr(t('search.openWebsite'))}">${escapeHtml(t('footer.website'))}</a>` : '')
     + cardOwnTime(c);
+  // A radio or library song gets the 👍 that saves it (#2686), pressed when
+  // it is in the saved songs already.
+  const thumbs = savableCardSource(c.source) && saved.supported !== false;
   const tracks = c.tracks.length
-    ? `<div class="rc-tracks">` + c.tracks.map((tr) =>
+    ? `<div class="rc-tracks">` + c.tracks.map((tr, j) =>
         `<div class="rc-track"><span class="rc-tr-main">${formatTrack(tr.track)}</span>`
-        + `<span class="rc-tr-time">${escapeHtml(recentClock(tr.ts))}</span></div>`).join('') + `</div>`
+        + `<span class="rc-tr-time">${escapeHtml(recentClock(tr.ts))}</span>`
+        + (thumbs ? rowThumbHTML(c, i, tr, j) : '') + `</div>`).join('') + `</div>`
     : '';
   // Buttons identical to the radio search rows: play, save-to-preset, favourite.
   // Spotify is not radio-favouritable, so it gets save plus, when the box holds
@@ -434,6 +442,46 @@ function recentCardHTML(c, i, nowPlaying) {
     + (shell2Mounted() ? cardErrorLine(c, i) : '')
     + `</div>`;
 }
+
+// rowThumbHTML is a song row's 👍 (#2686).
+function rowThumbHTML(c, i, tr, j) {
+  const song = rowSong(c, tr.track, splitStreamTitle);
+  if (!song.title) return '';
+  return thumbButtonHTML(isSongSaved(saved.songs, song.artist, song.title), ` data-ci="${i}" data-ti="${j}"`, 'rc-thumb');
+}
+
+// repaintRowThumbs brings every 👍 in the list up to date after the saved
+// songs changed (a save here, on the phone or with the remote's key).
+function repaintRowThumbs() {
+  const listEl = $('recentList');
+  if (!listEl) return;
+  listEl.querySelectorAll('button.rc-thumb').forEach((btn) => {
+    const c = paintedCards[Number(btn.dataset.ci)];
+    const tr = c && c.tracks[Number(btn.dataset.ti)];
+    if (!tr) return;
+    const song = rowSong(c, tr.track, splitStreamTitle);
+    setThumbPressed(btn, isSongSaved(saved.songs, song.artist, song.title));
+  });
+}
+
+// wireRowThumbs answers a click on a song row's 👍: save it on the speaker
+// that played it, or take it back out.
+const thumbWired = new WeakSet();
+function wireRowThumbs(listEl) {
+  if (!listEl || typeof listEl.addEventListener !== 'function' || thumbWired.has(listEl)) return;
+  thumbWired.add(listEl);
+  listEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button.rc-thumb');
+    if (!btn) return;
+    e.preventDefault();
+    const c = paintedCards[Number(btn.dataset.ci)];
+    const tr = c && c.tracks[Number(btn.dataset.ti)];
+    if (!tr) return;
+    toggleRowSong(btn, rowSong(c, tr.track, splitStreamTitle), c.box || state.currentBox);
+  });
+}
+
+let thumbsUnsub = null;
 
 // cardPlayBox is the speaker a card's play button acts on: a radio card plays
 // through the radio search's path, on the speaker you control; every other
@@ -1009,6 +1057,7 @@ export async function refreshRecentList() {
     : cards.map((c, i) => recentCardHTML(c, i, i === playingIdx)).join('');
   cards.forEach((c, i) => wireCard(c, i));
   wireRecentStateButtons(listEl);
+  wireRowThumbs(listEl);
   restoreRecentFocus(listEl, keep);
 }
 
@@ -1127,6 +1176,41 @@ function ui2EmptyActionsHTML() {
   return `<div class="rc-empty-acts">${btn('box', 'ui2.feedback.openRadio', true)}${btn('library', 'ui2.feedback.openLibrary')}${btn('spotify', 'ui2.feedback.openSpotify')}</div>`;
 }
 
+// recentTabsHTML is the switch between Recently played and Saved songs.
+function recentTabsHTML() {
+  const savedTab = state.recentTab === 'saved';
+  const tab = (id, key, on, panel) => `<button type="button" role="tab" class="ss-tab" id="${id}" aria-selected="${on ? 'true' : 'false'}" tabindex="${on ? '0' : '-1'}" aria-controls="${panel}">${escapeHtml(t(key))}</button>`;
+  return `<div class="ss-tabs" role="tablist" aria-label="${escapeAttr(t('recent.title'))}">`
+    + tab('recentTabRecent', 'savedSongs.tabRecent', !savedTab, 'recentList')
+    + tab('recentTabSaved', 'savedSongs.tabSaved', savedTab, 'savedSongsPane')
+    + `</div>`;
+}
+
+// wireRecentTabs switches the tab on a click and with the arrow keys.
+function wireRecentTabs() {
+  const go = (tab) => {
+    if ((state.recentTab || 'recent') === tab) return;
+    state.recentTab = tab;
+    renderRecent().then(() => {
+      const el = $(tab === 'saved' ? 'recentTabSaved' : 'recentTabRecent');
+      if (el) el.focus();
+    });
+  };
+  const a = $('recentTabRecent');
+  const b = $('recentTabSaved');
+  if (a) a.onclick = () => go('recent');
+  if (b) b.onclick = () => go('saved');
+  [a, b].forEach((el) => {
+    if (!el) return;
+    el.onkeydown = (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        go(state.recentTab === 'saved' ? 'recent' : 'saved');
+      }
+    };
+  });
+}
+
 // recentFollowsShellPick is called when a speaker is chosen in the UI 2.0
 // sidebar while this view is open: the history follows it, the same as it
 // follows the speaker you control before a speaker was picked here, and the
@@ -1143,6 +1227,18 @@ export async function renderRecent() {
   const root = $('view-recent');
   if (!root) return;
   stopRecentAutoRefresh(); // re-entry / scope toggle: never stack timers
+  // Two tabs (#2686): what was heard, and the songs kept with the thumbs up.
+  const tabs = recentTabsHTML();
+  if (state.recentTab === 'saved') {
+    root.innerHTML = tabs + `<div class="ss-pane" id="savedSongsPane" role="tabpanel" aria-labelledby="recentTabSaved"></div>`;
+    wireRecentTabs();
+    await renderSavedSongs($('savedSongsPane'));
+    return;
+  }
+  // The list's 👍 follow the saved songs; read them once when the tab opens.
+  if (thumbsUnsub) thumbsUnsub();
+  thumbsUnsub = onSavedSongsChange(() => { if (state.view === 'recent' && state.recentTab !== 'saved') repaintRowThumbs(); });
+  loadSavedSongs().then(() => repaintRowThumbs()).catch(() => {});
   const boxesList = recentStrBoxes();
   const multi = boxesList.length > 1;
   // Speaker picker (#221): a dropdown so it is explicit WHICH speaker's history
@@ -1185,7 +1281,8 @@ export async function renderRecent() {
     + `<div class="recent-list" id="recentList">${ui2
       ? loadingHTML(t('recent.loading'))
       : `<div class="muted recent-loading">${escapeHtml(t('recent.loading'))}</div>`}</div>`;
-  root.innerHTML = html;
+  root.innerHTML = tabs + html;
+  wireRecentTabs();
 
   const sel = $('recentBoxSelect');
   if (sel) sel.onchange = () => {

@@ -1,0 +1,120 @@
+/* The saved songs (#2686): the two tabs inside Recently played, the 👍
+   buttons, the Saved songs list and the drawing of the remote. The tokens
+   fall back from the UI 2.0 ones (--u-*) to the classic layout's (--brand,
+   --c-*), so both layouts and every theme draw it in their own colours. */
+
+.ss-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.ss-tab {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--u-raised-edge, var(--brand-border, #5682ad));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--u-text, var(--c-text, #eee));
+  font: inherit;
+  cursor: pointer;
+}
+.ss-tab[aria-selected="true"] {
+  background: var(--u-action, var(--brand-bg-soft, #2a3a4a));
+  border-color: var(--u-action, var(--brand-border, #5682ad));
+  color: var(--u-on-action, var(--brand-text, #cef));
+  font-weight: 600;
+}
+.ss-tab:focus-visible,
+.ss-thumb:focus-visible,
+.ss-act:focus-visible {
+  outline: 2px solid var(--u-action, var(--brand, #6bd));
+  outline-offset: 2px;
+}
+
+/* The 👍: a quiet round button, filled with the accent when the song is
+   saved. The pressed state also changes the edge, not only the colour. */
+.ss-thumb {
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 32px;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--u-raised-edge, var(--brand-border, #5682ad));
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  filter: grayscale(1);
+  opacity: 0.8;
+}
+.ss-thumb:hover { opacity: 1; filter: none; }
+.ss-thumb[aria-pressed="true"] {
+  filter: none;
+  opacity: 1;
+  border-width: 2px;
+  border-color: var(--u-action, var(--brand, #6bd));
+  background: color-mix(in srgb, var(--u-action, var(--brand, #6bd)) 28%, transparent);
+}
+.ss-thumb:disabled { cursor: progress; opacity: 0.5; }
+.rc-track { display: flex; align-items: center; }
+.rc-track .rc-tr-main { flex: 1 1 auto; min-width: 0; }
+
+/* The drawing: outline and plain keys in the text colour, the thumbs up key
+   in the accent with a ring. */
+.ss-remote-art { flex: 0 0 auto; color: var(--u-muted, var(--c-text-muted, #aaa)); }
+.ss-remote-art .ss-remote-key { fill: var(--u-action, var(--brand, #6bd)); }
+.ss-remote-art .ss-remote-ring { stroke: var(--u-action, var(--brand, #6bd)); opacity: 0.55; }
+.ss-remote-art .ss-remote-thumb { fill: var(--u-on-action, #fff); }
+
+.ss-view { display: flex; flex-direction: column; gap: 10px; }
+.ss-empty-title { margin: 6px 0 0; font-size: 1.05em; }
+.ss-howto {
+  border: 1px solid var(--u-hairline, var(--c-border, #333));
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.ss-howto summary { cursor: pointer; font-weight: 600; }
+.ss-howto-body { display: flex; gap: 14px; align-items: center; margin-top: 6px; }
+.ss-howto--empty .ss-howto-body { margin-top: 0; }
+.ss-howto-text p { margin: 0 0 6px; line-height: 1.45; }
+.ss-howto-old { color: var(--u-muted, var(--c-text-muted, #aaa)); }
+.ss-note { margin: 0; color: var(--u-muted, var(--c-text-muted, #aaa)); }
+.ss-fill-nearly, .ss-fill-full { color: var(--u-warn, var(--signal-yellow, #cc6)); }
+.ss-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.ss-status:empty { display: none; }
+.ss-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ss-count { margin: 0; }
+.ss-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ss-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--u-hairline, var(--c-border, #333));
+  border-radius: 10px;
+}
+.ss-pick { flex: 0 0 auto; width: 18px; height: 18px; }
+.ss-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ss-lead { font-weight: 600; overflow-wrap: anywhere; }
+.ss-sub { overflow-wrap: anywhere; }
+.ss-meta { font-size: 0.85em; color: var(--u-muted, var(--c-text-muted, #aaa)); }
+.ss-acts { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.ss-act {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--u-raised-edge, var(--brand-border, #5682ad));
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+.ss-act.ss-remove { border-color: var(--u-danger, var(--signal-red, #e87a7a)); }
+.ss-play { min-width: 32px; }
+@media (max-width: 760px) {
+  .ss-row { flex-wrap: wrap; }
+  .ss-acts { width: 100%; justify-content: flex-start; }
+}

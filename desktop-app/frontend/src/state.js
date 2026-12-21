@@ -16,6 +16,7 @@ export const state = {
   // speaker; otherwise recentBoxKey (deviceID or host:port) selects one, falling
   // back to currentBox until the user picks from the dropdown.
   recentAllBoxes: false,
+  recentTab: 'recent',   // the Recent view's tab: 'recent' or 'saved' (#2686)
   recentBoxKey: null,
   settingsBox: null,   // The box whose settings are currently being edited
   wifiCopy: {},        // host -> the last attempt to keep STR's copy of its Wi-Fi (wificopy.js)

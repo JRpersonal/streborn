@@ -582,6 +582,41 @@ export function PushFavoritesAt(host, port, favoritesJSON, orderAt) {
   return callOptionalBinding('PushFavoritesAt', [host, port, favoritesJSON, orderAt]);
 }
 
+// The household's saved songs (#2686), desktop-app/savedsongs.go. Optional
+// bindings, per the note above.
+//
+// SavedSongs reads every speaker's copy, merges them with the app's own and
+// pushes the merged list back; boxes is [{host, port, name}].
+export function SavedSongs(boxes) {
+  return callOptionalBinding('SavedSongs', [boxes]);
+}
+
+// SaveSong saves one song (a thumbs up button on a Recently played row) on a
+// speaker, which hands it on to the others.
+export function SaveSong(host, port, songJSON) {
+  return callOptionalBinding('SaveSong', [host, port, songJSON]);
+}
+
+// SaveCurrentSong saves what the speaker plays now (the player's thumbs up).
+export function SaveCurrentSong(host, port) {
+  return callOptionalBinding('SaveCurrentSong', [host, port]);
+}
+
+// DeleteSavedSong deletes one saved song, handed on to every speaker.
+export function DeleteSavedSong(host, port, id) {
+  return callOptionalBinding('DeleteSavedSong', [host, port, id]);
+}
+
+// ClearSavedSongs deletes every saved song, handed on to every speaker.
+export function ClearSavedSongs(host, port) {
+  return callOptionalBinding('ClearSavedSongs', [host, port]);
+}
+
+// ExportSavedSongsFile asks where to save the exported list and writes it.
+export function ExportSavedSongsFile(defaultName, content) {
+  return callOptionalBinding('ExportSavedSongsFile', [defaultName, content]);
+}
+
 // FavoriteRemovals reads which favourites were removed on one speaker's phone
 // page (#1389), as raw JSON. Optional binding, per the note above.
 export function FavoriteRemovals(host, port) {

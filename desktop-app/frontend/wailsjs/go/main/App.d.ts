@@ -5,6 +5,7 @@ import {sticksetup} from '../models';
 import {bosefw} from '../models';
 import {wifiprofiles} from '../models';
 import {radiobrowser} from '../models';
+import {savedsongs} from '../models';
 
 export function AddBoxByIP(arg1:string):Promise<main.BoxInfo>;
 
@@ -62,6 +63,8 @@ export function ClassifyStreamURL(arg1:string):Promise<main.StreamURLKind>;
 
 export function ClearRecent(arg1:string,arg2:number):Promise<void>;
 
+export function ClearSavedSongs(arg1:string,arg2:number):Promise<void>;
+
 export function ClearUpdateIntent(arg1:string,arg2:number):Promise<void>;
 
 export function ConsumeStableNameNotice():Promise<boolean>;
@@ -90,6 +93,8 @@ export function DeletePreset(arg1:string,arg2:number,arg3:number):Promise<void>;
 
 export function DeleteRecentCard(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
 
+export function DeleteSavedSong(arg1:string,arg2:number,arg3:string):Promise<void>;
+
 export function DisableBoxMediaServer(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
 
 export function DiscoverBoxes(arg1:number):Promise<Array<main.BoxInfo>>;
@@ -111,6 +116,8 @@ export function EnsureSpotifyEngine(arg1:string,arg2:number):Promise<string>;
 export function ExportBackup(arg1:string):Promise<Record<string, any>>;
 
 export function ExportDiagnosticLogs(arg1:main.LogExportRequest):Promise<main.LogExportResult>;
+
+export function ExportSavedSongsFile(arg1:string,arg2:string):Promise<string>;
 
 export function FavoriteRemovals(arg1:string,arg2:number):Promise<string>;
 
@@ -366,6 +373,8 @@ export function RunSpeakerUpdate(arg1:string,arg2:number,arg3:string,arg4:string
 
 export function SaveArcadeScreenshot(arg1:string,arg2:number,arg3:string):Promise<string>;
 
+export function SaveCurrentSong(arg1:string,arg2:number):Promise<savedsongs.Song>;
+
 export function SaveDiagnosticBundle(arg1:Array<string>,arg2:boolean):Promise<main.LogExportResult>;
 
 export function SaveFolderPreset(arg1:string,arg2:number,arg3:number,arg4:string):Promise<void>;
@@ -384,11 +393,15 @@ export function SavePlayingPreset(arg1:string,arg2:number,arg3:number):Promise<m
 
 export function SaveQueuePreset(arg1:string,arg2:number,arg3:number):Promise<string>;
 
+export function SaveSong(arg1:string,arg2:number,arg3:string):Promise<savedsongs.Song>;
+
 export function SaveSpotifyPreset(arg1:string,arg2:number,arg3:number,arg4:string,arg5:string,arg6:string):Promise<void>;
 
 export function SaveStickerPDF(arg1:Array<string>):Promise<string>;
 
 export function SaveWebhookConfig(arg1:string,arg2:number,arg3:Record<string, any>):Promise<void>;
+
+export function SavedSongs(arg1:Array<main.SavedSongsBox>):Promise<main.SavedSongsList>;
 
 export function SearchLibrary(arg1:string,arg2:string):Promise<main.LibrarySearchResult>;
 

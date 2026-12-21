@@ -39,7 +39,7 @@ export const MODELLED_BINDINGS = [
   'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSpeaker', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
   'LogClientError', 'MobileBeta', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlanUpdateAll', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
-  'RecentPlayed', 'RefreshKnownBoxes', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
+  'RecentPlayed', 'RefreshKnownBoxes', 'SavedSongs', 'SaveSong', 'SaveCurrentSong', 'DeleteSavedSong', 'ClearSavedSongs', 'ExportSavedSongsFile', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
   'SetAppFlag', 'SetAppLocale', 'ShareKey', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
@@ -100,6 +100,7 @@ export function installDesktopMock({ scenario, demo }) {
     webhooks: {},                       // host -> webhook document (copied on first read)
     folderKeysFromTop: {},              // host -> library keys from track 1 (#2488)
     donateCard: '',                     // the donate card's look in the app's settings (app_donatecard.go)
+    savedSongs: clone(sc.savedSongs) || [], // the household's saved songs (#2686), newest first
   });
   let state = fresh();
   if (reloaded) {
@@ -405,6 +406,24 @@ export function installDesktopMock({ scenario, demo }) {
     },
     SaveQueuePreset: () => '',
     RecentPlayed: () => clone(demo.recent),
+    // The saved songs (#2686): one household list, newest first. The scenario
+    // seeds it (savedSongs); a save puts the song on top, a deletion drops it.
+    SavedSongs: () => ({ songs: clone(state.savedSongs), max: 1000, warnAt: 900, supported: 1, unanswered: [] }),
+    SaveSong: ([, , json]) => {
+      let p = {};
+      try { p = JSON.parse(json) || {}; } catch (e) { p = {}; }
+      const song = { ...p, id: 'mock-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), ts: Date.now(), speaker: 'Living Room' };
+      state.savedSongs = [song, ...state.savedSongs];
+      return clone(song);
+    },
+    SaveCurrentSong: () => {
+      const song = { id: 'mock-now-' + Date.now(), artist: 'Dire Straits', title: 'Sultans of Swing', station: 'Radio Mock', source: 'radio', ts: Date.now(), speaker: 'Living Room' };
+      state.savedSongs = [song, ...state.savedSongs];
+      return clone(song);
+    },
+    DeleteSavedSong: ([, , id]) => { state.savedSongs = state.savedSongs.filter((s) => s.id !== id); return undefined; },
+    ClearSavedSongs: () => { state.savedSongs = []; return undefined; },
+    ExportSavedSongsFile: ([name]) => 'C:/Users/demo/Downloads/' + name,
     Status: ([h]) => statusFor(h),
     // Asked once, 2.5 s after boot (main.js), so a short test may or may not
     // meet it. Modelled as "no notice due", what an unmocked null meant.
