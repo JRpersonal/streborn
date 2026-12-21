@@ -198,6 +198,8 @@ export function resolveScenario(sc, roster = ROSTER) {
     webhooks: byHost(s.webhooks),
     // A sleep timer already running per speaker (agent-routes.mjs).
     sleep: byHost(s.sleep),
+    // The household's saved songs (#2686), newest first.
+    savedSongs: clone(s.savedSongs) || [],
     volume,
     appInfo: s.appInfo,
     bindings: s.bindings,

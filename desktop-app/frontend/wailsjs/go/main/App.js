@@ -114,6 +114,10 @@ export function ClearRecent(arg1, arg2) {
   return window['go']['main']['App']['ClearRecent'](arg1, arg2);
 }
 
+export function ClearSavedSongs(arg1, arg2) {
+  return window['go']['main']['App']['ClearSavedSongs'](arg1, arg2);
+}
+
 export function ClearUpdateIntent(arg1, arg2) {
   return window['go']['main']['App']['ClearUpdateIntent'](arg1, arg2);
 }
@@ -170,6 +174,10 @@ export function DeleteRecentCard(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['DeleteRecentCard'](arg1, arg2, arg3, arg4);
 }
 
+export function DeleteSavedSong(arg1, arg2, arg3) {
+  return window['go']['main']['App']['DeleteSavedSong'](arg1, arg2, arg3);
+}
+
 export function DisableBoxMediaServer(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['DisableBoxMediaServer'](arg1, arg2, arg3, arg4);
 }
@@ -212,6 +220,10 @@ export function ExportBackup(arg1) {
 
 export function ExportDiagnosticLogs(arg1) {
   return window['go']['main']['App']['ExportDiagnosticLogs'](arg1);
+}
+
+export function ExportSavedSongsFile(arg1, arg2) {
+  return window['go']['main']['App']['ExportSavedSongsFile'](arg1, arg2);
 }
 
 export function FavoriteRemovals(arg1, arg2) {
@@ -722,6 +734,10 @@ export function SaveArcadeScreenshot(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveArcadeScreenshot'](arg1, arg2, arg3);
 }
 
+export function SaveCurrentSong(arg1, arg2) {
+  return window['go']['main']['App']['SaveCurrentSong'](arg1, arg2);
+}
+
 export function SaveDiagnosticBundle(arg1, arg2) {
   return window['go']['main']['App']['SaveDiagnosticBundle'](arg1, arg2);
 }
@@ -758,6 +774,10 @@ export function SaveQueuePreset(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveQueuePreset'](arg1, arg2, arg3);
 }
 
+export function SaveSong(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveSong'](arg1, arg2, arg3);
+}
+
 export function SaveSpotifyPreset(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['main']['App']['SaveSpotifyPreset'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
@@ -768,6 +788,10 @@ export function SaveStickerPDF(arg1) {
 
 export function SaveWebhookConfig(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveWebhookConfig'](arg1, arg2, arg3);
+}
+
+export function SavedSongs(arg1) {
+  return window['go']['main']['App']['SavedSongs'](arg1);
 }
 
 export function SearchLibrary(arg1, arg2) {
