@@ -15,6 +15,7 @@ const RING = [
   radio('2026-12-20T16:00:00Z', 'jazz', 'Jazz Example', 'Miles Davis - So What'),
   radio('2026-12-20T16:04:00Z', 'jazz', 'Jazz Example', 'John Coltrane - Naima'),
   radio('2026-12-20T17:40:00Z', 'rock', 'Rock Example', 'Dire Straits - Sultans of Swing'),
+  { ts: '2026-12-20T18:10:00Z', source: 'spotify', cardKey: 'spotify:playlist:example', cardName: 'Oldies Mix', cardArt: '', cardURL: 'spotify:playlist:example', track: 'ABBA - Dancing Queen' },
 ];
 const now = Date.now();
 const SONGS = [
@@ -128,6 +129,14 @@ test.describe('UI 2.0, a list with songs', () => {
     const [save] = await mock.calls('SaveSong');
     expect(JSON.parse(save.args[2])).toMatchObject({ artist: 'John Coltrane', title: 'Naima', station: 'Jazz Example', source: 'radio' });
     if (SHOTS) await page.locator('#view-recent').screenshot({ path: `${SHOTS}/ui2-saved-songs-thumbs.png` });
+    // A Spotify song has its 👍 and its search on Spotify too (Jens, 2026-12-21).
+    const queen = page.locator('#recentList .rc-track').filter({ hasText: 'Dancing Queen' });
+    await queen.locator('button.rc-spsearch').click();
+    await expect.poll(async () => (await mock.calls('runtime.BrowserOpenURL')).map((c) => c.args[0]))
+      .toContain('https://open.spotify.com/search/ABBA%20Dancing%20Queen');
+    await queen.locator('button.rc-thumb').click();
+    await expect(queen.locator('button.rc-thumb')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => (await mock.calls('SaveSong')).map((c) => JSON.parse(c.args[2]).source)).toContain('spotify');
     await sultans.click();
     await expect(sultans).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(async () => (await mock.calls('DeleteSavedSong')).map((c) => c.args[2])).toContain('s1');

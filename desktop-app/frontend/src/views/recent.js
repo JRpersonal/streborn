@@ -40,7 +40,7 @@ import '../shell2/recent.css';
 import { libraryFavFields } from '../libraryfav.js';
 import { PLAY_ICON } from '../glyphs.js';
 import { saved, loadSavedSongs, onSavedSongsChange } from '../savedsongs/store.js';
-import { isSongSaved, rowSong, savableCardSource } from '../savedsongs/model.js';
+import { exportLine, isSongSaved, rowSong, savableCardSource, spotifySearchURL } from '../savedsongs/model.js';
 import { thumbButtonHTML, setThumbPressed, toggleRowSong } from '../savedsongs/thumb.js';
 import { renderSavedSongs } from '../savedsongs/view.js';
 
@@ -393,14 +393,15 @@ function recentCardHTML(c, i, nowPlaying) {
     + (boxNames.length ? ` &middot; <span class="rc-box">${escapeHtml(boxNames.join(', '))}</span>` : '')
     + (webUrl ? ` &middot; <a href="#" class="rc-site" id="recSite${i}" title="${escapeAttr(t('search.openWebsite'))}">${escapeHtml(t('footer.website'))}</a>` : '')
     + cardOwnTime(c);
-  // A radio or library song gets the 👍 that saves it (#2686), pressed when
-  // it is in the saved songs already.
+  // Every song row, radio, library, Spotify or Pandora, gets its search on
+  // Spotify and the 👍 that saves it (#2686), pressed when it is in the saved
+  // songs already (Jens, 2026-12-21).
   const thumbs = savableCardSource(c.source) && saved.supported !== false;
   const tracks = c.tracks.length
     ? `<div class="rc-tracks">` + c.tracks.map((tr, j) =>
         `<div class="rc-track"><span class="rc-tr-main">${formatTrack(tr.track)}</span>`
         + `<span class="rc-tr-time">${escapeHtml(recentClock(tr.ts))}</span>`
-        + (thumbs ? rowThumbHTML(c, i, tr, j) : '') + `</div>`).join('') + `</div>`
+        + (thumbs ? rowSearchHTML(c, i, tr, j) + rowThumbHTML(c, i, tr, j) : '') + `</div>`).join('') + `</div>`
     : '';
   // Buttons identical to the radio search rows: play, save-to-preset, favourite.
   // Spotify is not radio-favouritable, so it gets save plus, when the box holds
@@ -443,6 +444,18 @@ function recentCardHTML(c, i, nowPlaying) {
     + `</div>`;
 }
 
+// SEARCH_ICON is the magnifier of a song row's search on Spotify.
+const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>';
+
+// rowSearchHTML is a song row's search on Spotify: the song's artist and
+// title in Spotify's search, as the Saved songs list offers it.
+function rowSearchHTML(c, i, tr, j) {
+  const song = rowSong(c, tr.track, splitStreamTitle);
+  if (!song.title) return '';
+  const label = `${t('savedSongs.searchSpotify')}: ${exportLine(song)}`;
+  return `<button type="button" class="ss-thumb rc-spsearch" data-ci="${i}" data-ti="${j}" aria-label="${escapeAttr(label)}" title="${escapeAttr(t('savedSongs.searchSpotify'))}">${SEARCH_ICON}</button>`;
+}
+
 // rowThumbHTML is a song row's 👍 (#2686).
 function rowThumbHTML(c, i, tr, j) {
   const song = rowSong(c, tr.track, splitStreamTitle);
@@ -471,12 +484,16 @@ function wireRowThumbs(listEl) {
   if (!listEl || typeof listEl.addEventListener !== 'function' || thumbWired.has(listEl)) return;
   thumbWired.add(listEl);
   listEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('button.rc-thumb');
+    const btn = e.target.closest('button.rc-thumb, button.rc-spsearch');
     if (!btn) return;
     e.preventDefault();
     const c = paintedCards[Number(btn.dataset.ci)];
     const tr = c && c.tracks[Number(btn.dataset.ti)];
     if (!tr) return;
+    if (btn.classList.contains('rc-spsearch')) {
+      try { BrowserOpenURL(spotifySearchURL(rowSong(c, tr.track, splitStreamTitle))); } catch {}
+      return;
+    }
     toggleRowSong(btn, rowSong(c, tr.track, splitStreamTitle), c.box || state.currentBox);
   });
 }

@@ -58,6 +58,14 @@
   background: color-mix(in srgb, var(--u-action, var(--brand, #6bd)) 28%, transparent);
 }
 .ss-thumb:disabled { cursor: progress; opacity: 0.5; }
+/* The search on Spotify beside a song row's 👍: the same quiet round button,
+   with a magnifier in the text colour. */
+.ss-thumb.rc-spsearch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: none;
+}
 .rc-track { display: flex; align-items: center; }
 .rc-track .rc-tr-main { flex: 1 1 auto; min-width: 0; }
 
