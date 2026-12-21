@@ -2200,7 +2200,7 @@ html.a11y-contrast .btn-warning:disabled {
 .preset-row2-intro p { margin: 0; color: var(--brand-text); font-size: 14px; line-height: 1.4; flex: 1 1 260px; }
 .preset-row2-intro .btn { min-height: 40px; }
 /* On a key pressed twice the hint after the key's own number says which press
-   on the remote it is: "Key 7 (2×1)" (discussion #1077). Quiet text in
+   on the remote it is: "Key 7 (1 ×2)" (discussion #1077). Quiet text in
    brackets, no edge and no blue: it is a second name of the key, and a
    bordered blue badge gave it the weight of the controls beside it. */
 .row2-hint { margin-inline-start: 0.3em; white-space: nowrap; font-weight: 400; color: var(--c-muted); }

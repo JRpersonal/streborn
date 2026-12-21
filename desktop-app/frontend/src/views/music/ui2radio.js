@@ -282,7 +282,7 @@ export function syncUi2Keys() {
     tile.dataset.ui2Key = '1';
     const slot = parseInt(tile.dataset.slot, 10);
     keyStatusLine(tile, box, slot);
-    // "3" on the first row, "7 (2× 1)" on the second (#1110, #1077).
+    // "3" on the first row, "7 (1 ×2)" on the second (#1110, #1077).
     const n = keyNum(slot, t);
     const body = tile.querySelector('.preset-body');
     if (fresh) wireKeyEdit(tile, slot);

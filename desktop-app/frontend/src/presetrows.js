@@ -53,7 +53,7 @@ export function rowSlots(row) {
 }
 
 // keyNum is what goes into a sentence that says "key {{n}}": the plain number
-// for a row-1 key, "7 (2× 1)" for a row-2 key, so the sentence names the key
+// for a row-1 key, "7 (1 ×2)" for a row-2 key, so the sentence names the key
 // by its number and still says what to press on the remote. t is the i18n
 // lookup.
 export function keyNum(slot, t) {
@@ -62,7 +62,7 @@ export function keyNum(slot, t) {
   return t('preset.row2.num', { num: n, n: n - ROW_SIZE });
 }
 
-// keyLabel is the label of a key on its own: "Key 1" or "Key 7 (2× 1)".
+// keyLabel is the label of a key on its own: "Key 1" or "Key 7 (1 ×2)".
 export function keyLabel(slot, t) {
   const n = Number(slot);
   if (!(n > ROW_SIZE)) return t('preset.key', { n });
@@ -92,7 +92,7 @@ export function keyNumHTML(slot, t, esc) {
     + `<span class="visually-hidden">${esc(keyLabel(slot, t))}</span>`;
 }
 
-// nowKeyTag is the key the now-playing line names: "Key 2" or "Key 7 (2× 1)"
+// nowKeyTag is the key the now-playing line names: "Key 2" or "Key 7 (1 ×2)"
 // for a lit STR key, '' when no key of the store plays.
 export function nowKeyTag(activeSlot, t) {
   const n = Number(activeSlot);
