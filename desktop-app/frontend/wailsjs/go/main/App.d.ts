@@ -259,6 +259,8 @@ export function PickFirmwareFile():Promise<string>;
 
 export function PlanUpdateAll(arg1:Array<main.BoxInfo>):Promise<main.UpdateAllPlan>;
 
+export function PlanUpdateResume():Promise<main.UpdateResumePlan>;
+
 export function PlayDeezerLink(arg1:string,arg2:number,arg3:string,arg4:string):Promise<Record<string, any>>;
 
 export function PlayPandoraStation(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<void>;
@@ -364,6 +366,8 @@ export function RestorePairAfterInstall(arg1:string):Promise<Record<string, any>
 export function RestoreSTRCloud(arg1:Array<main.CloudRestoreTarget>):Promise<Array<main.CloudRestoreResult>>;
 
 export function Resume(arg1:string,arg2:number):Promise<void>;
+
+export function ResumeUpdates(arg1:Array<main.FleetTarget>):Promise<main.FleetOutcome>;
 
 export function RevealUpdateFile(arg1:string):Promise<void>;
 

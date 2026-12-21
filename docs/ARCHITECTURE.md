@@ -862,6 +862,21 @@ text, and renders them. The live harnesses
 (`ota_live_contract_test.go`, `ota_live_fleet_test.go`) drive the
 same two methods headless.
 
+Every run writes down what each speaker should end up running
+(`update-intent.json`, `desktop-app/updateintent.go`) before the
+first byte goes out, and clears it only once the speaker reports the
+target with its Spotify engine. A run that comes to its end marks a
+record still standing as ended, so a record that is still open at
+the next app start belongs to a run that was cut short (the app was
+quit, crashed or restarted in the middle of it, #2694). That run is
+the owner's, so the next start finishes it after discovery
+(`desktop-app/updateresume.go`, bound as `PlanUpdateResume` and
+`ResumeUpdates`): a speaker that reached the target and only misses
+its engine gets the engine through the same settle-gated step a run
+ends with, shown in the window and written to the OTA journal; a
+speaker the agent never reached is pointed out and nothing is sent.
+Only runs of the same app version, and only for a day.
+
 Build-stamp coupling is critical: the desktop app and the embedded
 ARM agent must come from the same release pipeline run, or the
 version check loops. See the build-stamp-sync memory and
