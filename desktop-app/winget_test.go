@@ -311,6 +311,61 @@ func TestUpdateWingetRecordArchive(t *testing.T) {
 	})
 }
 
+// TestUpdateWingetRecordAcrossTheSwitch: the package went from the single exe
+// to the zip (v1.21.0) and back to the single exe. A record carried over to
+// the zip still names the file: the file list wins and the record's checksum
+// follows along. A single-exe record next to a file list left behind that no
+// longer holds the exe: the record is the package's own.
+func TestUpdateWingetRecordAcrossTheSwitch(t *testing.T) {
+	sum := strings.Repeat("01", 32)
+	t.Run("zip layout, record carried over from the single exe", func(t *testing.T) {
+		rec, idx := archiveRecordAsWritten(), archiveIndexAsWritten()
+		rec["TargetFullPath"] = testWingetExe
+		rec["SHA256"] = strings.Repeat("ee", 32)
+		if err := updateWingetRecord(rec, idx, testWingetExe, "1.21.1", sum); err != nil {
+			t.Fatal(err)
+		}
+		if ok, _ := idx.FileMatches(testWingetExe, sum); !ok {
+			t.Errorf("file list = %v", idx)
+		}
+		if rec["SHA256"] != sum || rec["DisplayVersion"] != "1.21.1" {
+			t.Errorf("record = %v", rec)
+		}
+		if wingetRecordStale(rec, idx, testWingetExe, "1.21.1", sum) {
+			t.Error("the mended record is still stale")
+		}
+	})
+	t.Run("single exe after the zip, file list left behind", func(t *testing.T) {
+		rec := wingetRecordAsWritten()
+		rec["InstallLocation"] = wingetFolderOf(testWingetExe)
+		left := fakeIndex{strings.ToLower(testWingetCtl): strings.Repeat("cc", 32)}
+		if !wingetRecordStale(rec, left, testWingetExe, "1.22.0", sum) {
+			t.Error("a record with the old version and checksum is not stale")
+		}
+		if err := updateWingetRecord(rec, left, testWingetExe, "1.22.0", sum); err != nil {
+			t.Fatal(err)
+		}
+		if rec["SHA256"] != sum || rec["DisplayVersion"] != "1.22.0" {
+			t.Errorf("record = %v", rec)
+		}
+		if !reflect.DeepEqual(left, fakeIndex{strings.ToLower(testWingetCtl): strings.Repeat("cc", 32)}) {
+			t.Errorf("the list left behind was changed: %v", left)
+		}
+		if wingetRecordStale(rec, left, testWingetExe, "1.22.0", sum) {
+			t.Error("the mended record is still stale")
+		}
+	})
+	t.Run("single exe, no file list", func(t *testing.T) {
+		rec := wingetRecordAsWritten()
+		if err := updateWingetRecord(rec, nil, testWingetExe, "1.22.0", sum); err != nil {
+			t.Fatal(err)
+		}
+		if rec["SHA256"] != sum || rec["DisplayVersion"] != "1.22.0" {
+			t.Errorf("record = %v", rec)
+		}
+	})
+}
+
 func TestWingetIndexPath(t *testing.T) {
 	want := `C:\Users\someone\AppData\Local\Microsoft\WinGet\Packages\JRpersonal.STReborn_Microsoft.Winget.Source_8wekyb3d8bbwe\JRpersonal.STReborn_Microsoft.Winget.Source_8wekyb3d8bbwe.db`
 	if got := wingetIndexPath(testWingetExe); got != want {

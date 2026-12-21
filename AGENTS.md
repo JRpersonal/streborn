@@ -20,11 +20,11 @@ opens the app.
 
 ### The order
 
-1. **Install the app**, which brings `strctl` along:
-   - Windows: `winget install JRpersonal.STReborn` (puts `strctl` on the PATH
-     from v1.21.0 on). If `strctl` is not found after a new terminal, winget
-     does not offer v1.21.0 yet: take `strctl-windows-amd64.exe` from the
-     [latest release](https://github.com/JRpersonal/streborn/releases/latest).
+1. **Install the app and `strctl`**:
+   - Windows: `winget install JRpersonal.STReborn` (the app) and
+     `winget install JRpersonal.strctl` (puts `strctl` on the PATH). If winget
+     does not offer `JRpersonal.strctl` yet, take `strctl-windows-amd64.exe`
+     from the [latest release](https://github.com/JRpersonal/streborn/releases/latest).
    - macOS: `brew install --cask jrpersonal/tap/st-reborn` (links `strctl` onto the PATH).
    - Linux: the `.deb` or `.rpm` from the latest release (`/usr/bin/strctl`), or
      `strctl-linux-amd64` / `strctl-linux-arm64` on its own.

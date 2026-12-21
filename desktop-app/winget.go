@@ -33,19 +33,25 @@ package main
 // The Start menu entry winget never makes comes from startmenu.go, as for every
 // other Windows copy.
 //
-// From v1.21.0 on the package is a zip (STR-Windows-winget.zip) with two nested
-// portables, streborn.exe and strctl.exe, so winget also puts strctl on the
-// PATH. For a package it unpacked from an archive winget keeps its file list
-// and checksums not in the uninstall record but in a small SQLite file in the
-// package folder, <PackageId>_<SourceId>.db (PortableInstaller.cpp,
-// RecordToIndex): the record then names no file and no checksum, and winget
-// checks every file against that list before it replaces or removes them. An
-// in-place swap there writes the new checksum into that list (wingetIndex) and
-// the new version into the record. The file names stay streborn.exe and
-// strctl.exe, the same as the command aliases, so winget makes no hard link
-// that would keep the old build alive next to the swapped file, and the path
-// the single-exe package used (and the Start menu entry points at) stays the
-// same across the switch.
+// v1.21.0 alone shipped the package as a zip (STR-Windows-winget.zip) with two
+// nested portables, streborn.exe and strctl.exe. The zip also sat on the
+// release page and people downloaded and unpacked it, so after v1.21.0 the
+// package is the single portable exe again and strctl is a package of its own
+// (JRpersonal.strctl). A copy installed from the 1.21.0 zip keeps that layout
+// until winget upgrades it, and both layouts are handled here:
+//   - For a package it unpacked from an archive winget keeps its file list and
+//     checksums not in the uninstall record but in a small SQLite file in the
+//     package folder, <PackageId>_<SourceId>.db (PortableInstaller.cpp,
+//     RecordToIndex), and checks every file against that list before it
+//     replaces or removes them. An in-place swap there writes the new checksum
+//     into that list (wingetIndex) and the new version into the record.
+//   - The single exe keeps file and checksum in the record (TargetFullPath,
+//     SHA256), which the swap writes. A file list left behind in the folder
+//     that does not hold the exe is not taken for the package's own.
+// The file name is streborn.exe in both, the same as the command alias, so
+// winget makes no hard link that would keep the old build alive next to the
+// swapped file, and the path the Start menu entry points at stays the same
+// across the switch.
 
 import (
 	"crypto/sha256"
@@ -365,30 +371,48 @@ func updateWingetRecord(rec wingetRecord, idx wingetIndex, exe, version, sha str
 	if !strings.EqualFold(kind, "portable") {
 		return fmt.Errorf("winget record is for a %q package, not a portable one", kind)
 	}
+	// single: the record names exactly this file, as winget writes it for the
+	// single portable exe (and leaves it behind in a record carried over to
+	// the zip layout, where it ignores it).
+	target, _ := rec.GetString("TargetFullPath")
+	single := samePath(target, exe)
 	if idx != nil {
 		loc, err := rec.GetString("InstallLocation")
-		if err != nil {
+		switch {
+		case err != nil && !single:
 			return fmt.Errorf("winget record names no package folder: %w", err)
-		}
-		if !samePath(loc, wingetFolderOf(exe)) {
+		case err == nil && !samePath(loc, wingetFolderOf(exe)) && !single:
 			return fmt.Errorf("winget record is for %s, not the folder of %s", loc, exe)
+		case err == nil && samePath(loc, wingetFolderOf(exe)):
+			if version == "" || sha == "" {
+				return errors.New("no version or checksum to record")
+			}
+			// The checksum first, as below: winget checks its file list, and a
+			// version that moved on over an old checksum would make it call the
+			// file modified.
+			ierr := idx.SetFileSHA256(exe, sha)
+			if ierr == nil {
+				if single {
+					// Harmless where winget ignores it, right where the file
+					// list turns out not to be the package's own.
+					if err := rec.SetString("SHA256", sha); err != nil {
+						return err
+					}
+				}
+				return rec.SetString("DisplayVersion", version)
+			}
+			if !single {
+				return fmt.Errorf("winget's file list: %w", ierr)
+			}
+			// A file list that does not hold the exe, next to a record that
+			// names it: the single exe after the zip, with the list left
+			// behind. The record is the package's own.
 		}
-		if version == "" || sha == "" {
-			return errors.New("no version or checksum to record")
-		}
-		// The checksum first, as below: winget checks its file list, and a
-		// version that moved on over an old checksum would make it call the
-		// file modified.
-		if err := idx.SetFileSHA256(exe, sha); err != nil {
-			return fmt.Errorf("winget's file list: %w", err)
-		}
-		return rec.SetString("DisplayVersion", version)
 	}
-	target, err := rec.GetString("TargetFullPath")
-	if err != nil {
-		return fmt.Errorf("winget record names no file: %w", err)
+	if target == "" {
+		return errors.New("winget record names no file")
 	}
-	if !samePath(target, exe) {
+	if !single {
 		return fmt.Errorf("winget record is for %s, not %s", target, exe)
 	}
 	if version == "" || sha == "" {
@@ -414,12 +438,19 @@ func wingetRecordStale(rec wingetRecord, idx wingetIndex, exe, version, sha stri
 	if err != nil || have != version {
 		return true
 	}
+	sum, serr := rec.GetString("SHA256")
+	recordMatches := serr == nil && strings.EqualFold(sum, sha)
 	if idx != nil {
-		ok, err := idx.FileMatches(exe, sha)
-		return err != nil || !ok
+		if ok, err := idx.FileMatches(exe, sha); err == nil && ok {
+			return false
+		}
+		// The file list does not hold this build: stale, unless the record
+		// names this very file with its checksum (the single exe with a list
+		// left behind from the zip).
+		target, _ := rec.GetString("TargetFullPath")
+		return !samePath(target, exe) || !recordMatches
 	}
-	sum, err := rec.GetString("SHA256")
-	return err != nil || !strings.EqualFold(sum, sha)
+	return !recordMatches
 }
 
 // samePath compares two Windows paths the way the file system does:
