@@ -31,6 +31,16 @@ async function holdKey(page, slot) {
 // holdToSave is the same save in the UI 2.0 preview, where the hold saves
 // what plays straight onto the key too (ui2keyedit.js holdAction, since 25
 // November 2026), and opens no choices.
+// renameFromChoices opens the key's choices from the keyboard and picks Rename.
+async function renameFromChoices(page, slot) {
+  await tile(page, slot).locator('.preset-body').focus();
+  await page.keyboard.press('Shift+Enter');
+  const ren = page.locator('#ui2KeyEdit [data-ke="rename"]');
+  await expect(ren).toBeVisible();
+  await ren.focus();
+  await page.keyboard.press('Enter');
+}
+
 async function holdToSave(page, slot) {
   await holdKey(page, slot);
   await expect(page.locator('#ui2KeyEdit')).toBeHidden();
@@ -249,14 +259,15 @@ test.describe('UI 2.0 key tiles', () => {
     });
   });
 
-  test('4. a rename from the keyboard is confirmed in the key, and the keyboard is back on its rename icon', async ({ app, mock }) => {
+  // The UI 2.0 tile has no rename icon (#1587): the keyboard renames through
+  // the key's choices, Shift+Enter on the key and then Rename.
+  test('4. a rename from the keyboard is confirmed in the key, and the keyboard is back on the key', async ({ app, mock }) => {
     const { page } = app;
     // The mock has no rename of its own: the speaker's list takes the new name
     // while the call is out, after it was sent and before it answered.
     await mock.set('RenamePreset', { delayMs: 2_000, value: null });
-    const ren = tile(page, 3).locator('.ren');
-    await ren.focus();
-    await page.keyboard.press('Enter');
+    await expect(tile(page, 3).locator('.ren')).toHaveCount(0);
+    await renameFromChoices(page, 3);
     const input = page.locator('#presetRenameInput');
     await expect(input).toBeFocused();
     await input.fill('Morning News');
@@ -272,8 +283,8 @@ test.describe('UI 2.0 key tiles', () => {
     await expect(page.locator('#toast')).not.toHaveClass(/show/);
     await expect.poll(() => page.evaluate(() => {
       const a = document.activeElement;
-      return a && a.closest('.preset') ? `${a.closest('.preset').dataset.slot}:${a.classList.contains('ren') ? 'ren' : a.className}` : '';
-    })).toBe('3:ren');
+      return a && a.closest('.preset') ? `${a.closest('.preset').dataset.slot}:${a.classList.contains('preset-body') ? 'body' : a.className}` : '';
+    })).toBe('3:body');
   });
 
   test('4b. a rename the speaker accepts but does not keep is not called done', async ({ app, mock }) => {
@@ -286,8 +297,7 @@ test.describe('UI 2.0 key tiles', () => {
       return p ? p.name : '';
     }, [LR.host]);
     expect(before).not.toBe('Morning News');
-    await tile(page, 3).locator('.ren').focus();
-    await page.keyboard.press('Enter');
+    await renameFromChoices(page, 3);
     await page.locator('#presetRenameInput').fill('Morning News');
     await page.keyboard.press('Enter');
     await mock.expectCalled('RenamePreset', { pred: (c) => c.args[2] === 3 && c.args[3] === 'Morning News' });

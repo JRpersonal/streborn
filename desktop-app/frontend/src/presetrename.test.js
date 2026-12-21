@@ -23,11 +23,12 @@ const styleCSS = readFileSync(join(here, 'style.css'), 'utf-8');
 const apiJS = mainJS;
 
 describe('a preset key can be renamed', () => {
-  it('offers the pencil on the key and wires it to the rename', () => {
-    expect(mainJS).toContain("t('preset.renameTitle')");
-    expect(mainJS).toContain("grid.querySelectorAll('.ren')");
-    expect(mainJS).toContain('renamePresetKey(parseInt(el.dataset.slot, 10))');
-    expect(styleCSS).toContain('.preset .ren');
+  // Since #1587 Rename sits in the key's one menu (keymenu.js), with Copy to
+  // other keys and Clear key, not as a tag icon of its own.
+  it('offers Rename in the key menu and wires it to the rename', () => {
+    expect(mainJS).toContain("items.push({ act: 'rename', label: t('keyMenu.rename') });");
+    expect(mainJS).toContain('rename: (slot) => renamePresetKey(slot),');
+    expect(styleCSS).toContain('.preset .key-more');
   });
 
   it('writes the name alone, through the rename binding', () => {

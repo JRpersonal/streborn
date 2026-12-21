@@ -36,17 +36,124 @@ const modal = (page) => page.locator('#keyShareModal');
 const cell = (page, host, slot) => modal(page).locator(`.keyshare-cell[data-host="${host}"][data-slot="${slot}"]`);
 const col = (page, slot) => modal(page).locator(`.keyshare-col[data-col="${slot}"]`);
 
+// openCopy opens a key's Copy to other keys through its actions menu.
+async function openCopy(page, slot) {
+  await tile(page, slot).locator('.key-more').click();
+  await page.locator('#keyMenu [data-act="copy"]').click();
+  await expect(modal(page)).toBeVisible();
+}
+
+// menuClip is the area of a key and its open menu, for a screenshot.
+async function menuClip(page, t) {
+  const a = await t.boundingBox();
+  const b = await page.locator('#keyMenu').boundingBox();
+  const x = Math.min(a.x, b.x) - 8;
+  const y = Math.min(a.y, b.y) - 8;
+  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x + 8, height: Math.max(a.y + a.height, b.y + b.height) - y + 8 };
+}
+
 for (const ui2 of [true, false]) {
   test.describe(ui2 ? 'UI 2.0' : 'current layout', () => {
     test.use({ ui2, scenario: SCENARIO });
 
+    // #1587: at rest a key shows its number, picture and name. Its actions sit
+    // in one menu behind a "more" button that shows on hover or keyboard
+    // focus, in its own place, so the key number stays put.
+    test('0. the actions button shows on hover or focus only, and its menu is worked by keyboard', async ({ app, mock }) => {
+      const { page } = app;
+      const t4 = tile(page, 4);
+      const more = t4.locator('.key-more');
+      const opacity = () => more.evaluate((e) => getComputedStyle(e).opacity);
+      const numInTile = () => t4.evaluate((el) => {
+        const a = el.getBoundingClientRect();
+        const b = el.querySelector('.num').getBoundingClientRect();
+        return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height };
+      });
+      await expect(t4.locator(':is(.share, .ren, .del)')).toHaveCount(0);
+      await expect(more).toHaveAttribute('aria-haspopup', 'menu');
+      await expect(more).toHaveAttribute('aria-expanded', 'false');
+      await expect(more).toHaveAttribute('aria-label', ui2
+        ? en('keyMenu.actionsOn', { key: en('preset.key', { n: 4 }), speaker: LR.friendlyName })
+        : en('keyMenu.actions', { key: en('preset.key', { n: 4 }) }));
+      await page.mouse.move(1, 1);
+      await expect.poll(opacity).toBe('0');
+      const atRest = await numInTile();
+      if (SHOTS) await t4.screenshot({ path: `${SHOTS}/key-menu-at-rest-${ui2 ? 'ui2' : 'classic'}.png` });
+      await t4.hover();
+      await expect.poll(opacity).toBe('1');
+      expect(await numInTile()).toEqual(atRest);
+      if (SHOTS) await t4.screenshot({ path: `${SHOTS}/key-menu-hover-${ui2 ? 'ui2' : 'classic'}.png` });
+      const box = await more.boundingBox();
+      expect(box.width).toBeGreaterThanOrEqual(24);
+      expect(box.height).toBeGreaterThanOrEqual(24);
+      await page.mouse.move(1, 1);
+      await expect.poll(opacity).toBe('0');
+
+      // Keyboard: focus shows the button; Enter opens the menu on its first item.
+      await mock.resetCalls();
+      await more.focus();
+      await expect.poll(opacity).toBe('1');
+      await page.keyboard.press('Enter');
+      const menu = page.locator('#keyMenu');
+      await expect(menu).toBeVisible();
+      await expect(menu).toHaveAttribute('role', 'menu');
+      await expect(more).toHaveAttribute('aria-expanded', 'true');
+      const items = menu.locator('[role="menuitem"]');
+      await expect(items).toHaveText([en('keyMenu.copy'), en('keyMenu.rename'), en('keyMenu.clear')]);
+      await expect(items.nth(0)).toBeFocused();
+      await expect(menu.locator('[role="separator"]')).toHaveCount(1);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/key-menu-open-${ui2 ? 'ui2' : 'classic'}.png`, clip: await menuClip(page, t4) });
+      // Arrows move, End and Home jump, Escape closes back onto the button.
+      await page.keyboard.press('ArrowDown');
+      await expect(items.nth(1)).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(items.nth(2)).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(items.nth(0)).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+      await expect(more).toBeFocused();
+      await expect(more).toHaveAttribute('aria-expanded', 'false');
+      // Arrow Up opens on the last item; nothing played meanwhile.
+      await page.keyboard.press('ArrowUp');
+      await expect(items.nth(2)).toBeFocused();
+      await page.keyboard.press('Escape');
+      expect(await mock.count('PlaySlot')).toBe(0);
+
+      // A press outside closes it, a press on the button never plays the key.
+      await more.click();
+      await expect(menu).toBeVisible();
+      await page.mouse.click(2, 2);
+      await expect(menu).toBeHidden();
+      expect(await mock.count('PlaySlot')).toBe(0);
+
+      // Rename from the menu opens the key's rename dialog.
+      await more.click();
+      await menu.locator('[data-act="rename"]').click();
+      await expect(page.locator('#presetRenameInput')).toBeFocused();
+      await page.locator('#warnCancel').click();
+      // Clear key asks first.
+      await more.click();
+      await menu.locator('[data-act="clear"]').click();
+      await expect(page.locator('#warnModal')).toBeVisible();
+      await page.locator('#warnCancel').click();
+      expect(await mock.count('DeletePreset')).toBe(0);
+      expect(await mock.count('PlaySlot')).toBe(0);
+    });
+
+    test('0b. a screen without hover always shows the actions button', async ({ app }) => {
+      const { page } = app;
+      // The button is hidden at rest only inside @media (hover: hover), so a
+      // touch screen, which answers (hover: none), always shows it.
+      const has = await page.evaluate(() => [...document.styleSheets].some((sh) => {
+        try { return [...sh.cssRules].some((r) => r.media && /\(hover:\s*hover\)/.test(r.media.mediaText) && /key-more/.test(r.cssText)); } catch { return false; }
+      }));
+      expect(has).toBe(true);
+    });
+
     test('1. a key shares to chosen keys of several speakers, after a review', async ({ app, mock }) => {
       const { page } = app;
-      const share = tile(page, 4).locator('.share');
-      await expect(share).toBeVisible();
-      await expect(share).toHaveAttribute('aria-label', /4/);
-      if (SHOTS && ui2) await tile(page, 4).screenshot({ path: `${SHOTS}/key-share-button.png` });
-      await share.click();
+      await openCopy(page, 4);
       await expect(modal(page)).toBeVisible();
       await expect(page.locator('#keyShareTitle')).toHaveText(en('keyShare.title', { key: en('preset.key', { n: 4 }), name: JAZZ.name }));
       await expect(page.locator('#keyShareStatus')).toHaveText(en('keyShare.noneChosen'));
@@ -127,11 +234,11 @@ for (const ui2 of [true, false]) {
 
     test('2. Cancel and Escape write nothing', async ({ app, mock }) => {
       const { page } = app;
-      await tile(page, 2).locator('.share').click();
+      await openCopy(page, 2);
       await cell(page, BR.host, 4).click();
       await page.keyboard.press('Escape');
       await expect(modal(page)).toBeHidden();
-      await tile(page, 2).locator('.share').click();
+      await openCopy(page, 2);
       await expect(cell(page, BR.host, 4)).toHaveAttribute('aria-pressed', 'false');
       await page.locator('#keyShareClose').click();
       expect(await mock.count('ShareKey')).toBe(0);
@@ -142,9 +249,12 @@ for (const ui2 of [true, false]) {
 test.describe('a single STR speaker', () => {
   test.use({ ui2: true, scenario: { boxes: ['livingRoom', 'kitchen'] } });
 
-  test('3. has no Share button, there is nobody to share with', async ({ app }) => {
+  test('3. has no Copy to other keys, there is nobody to copy to', async ({ app }) => {
     const { page } = app;
     await expect(tile(page, 1).locator('.name')).toBeVisible();
-    await expect(page.locator('#presets .share')).toHaveCount(0);
+    await tile(page, 1).locator('.key-more').click();
+    await expect(page.locator('#keyMenu')).toBeVisible();
+    await expect(page.locator('#keyMenu [data-act="copy"]')).toHaveCount(0);
+    await expect(page.locator('#keyMenu [data-act="rename"]')).toHaveCount(1);
   });
 });

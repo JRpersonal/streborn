@@ -2418,6 +2418,67 @@ html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-
    while still holding somebody else's stream. A tag says name. */
 .preset .ren { color: var(--c-faint); cursor: pointer; padding: 0 4px; line-height: 1; display: inline-flex; align-items: center; }
 .preset .ren:hover { color: var(--c-text); }
+/* The key's actions: one "more" button in its head and the menu it opens
+   (keymenu.js, discussion #1587). The button shows while the pointer is over
+   the key, the keyboard is inside it or its menu is open; at rest a key shows
+   its number, picture and name. Opacity only: it keeps its place and its Tab
+   stop, so nothing in the head moves and focusing it shows it. A screen
+   without hover always shows it, the only way to reach it there. */
+.preset .key-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-faint);
+  cursor: pointer;
+  font: inherit;
+}
+.preset .key-more:hover,
+.preset .key-more[aria-expanded="true"] { color: var(--c-text); background: var(--c-surface-3); }
+.preset .key-more:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+@media (hover: hover) {
+  .preset .key-more { transition: opacity 120ms ease; }
+  .preset:not(:hover):not(:focus-within) .key-more:not([aria-expanded="true"]) { opacity: 0; }
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .preset .key-more { transition: none; }
+}
+.key-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--c-edge);
+  border-radius: 8px;
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+.key-menu[hidden] { display: none; }
+.key-menu-item {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+.key-menu-item:hover,
+.key-menu-item:focus { background: var(--c-surface-3); outline: none; }
+.key-menu-item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.key-menu-item.is-danger { color: var(--signal-red); }
+.key-menu-sep { height: 1px; margin: 4px 2px; background: var(--c-edge); }
 /* The name field in the shared modal: full width, because a station name is
    longer than the box a browser gives an input by default. */
 .rename-input {

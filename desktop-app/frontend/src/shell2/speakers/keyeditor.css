@@ -19,6 +19,8 @@ html.ui2 #ui2KeyEditor .kae-hint {
   font-size: var(--u-fs-md);
   line-height: 1.45;
 }
+/* Rename for the chosen key, under the hint (#1587). */
+html.ui2 #ui2KeyEditor .kae-key-tools { margin: 0 0 var(--u-space-3); }
 html.ui2 #ui2KeyEditor .kae-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));

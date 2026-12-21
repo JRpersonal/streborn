@@ -70,6 +70,40 @@ const CONFLICT_2 = 'status 409: {"code":"already-on-slot","slot":2,"name":"Best 
 test.describe('UI 2.0 key assignment editor', () => {
   test.use({ ui2: true, scenario: scenario() });
 
+  // #1587: the UI 2.0 key tiles keep Copy to other keys and Clear; a key is
+  // renamed here, through the tiles' own rename dialog, and the outcome is
+  // said in the editor's line once the speaker kept the name.
+  test('0. renames the chosen key, and says so once the speaker kept the name', async ({ app, mock }) => {
+    const { page } = app;
+    await openKeys(page);
+    await key(page, 5).click();
+    await expect(page.locator('#kaeRename')).toHaveCount(0);
+    await key(page, 2).click();
+    const ren = page.locator('#kaeRename');
+    await expect(ren).toHaveText(L('rename', { n: 2 }));
+    if (process.env.E2E_SHOTS) {
+      await ren.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const area = await page.locator('#kaeKeyArea').boundingBox();
+      const b = await ren.boundingBox();
+      const top = Math.max(area.y, b.y - 220);
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/keys-editor-rename.png`, clip: { x: area.x - 8, y: top, width: area.width + 16, height: b.y + b.height - top + 12 } });
+    }
+    await mock.set('RenamePreset', { delayMs: 1_500, value: null });
+    await ren.click();
+    const input = page.locator('#presetRenameInput');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Best Of Rock.FM');
+    await input.fill('Rock Classics');
+    await page.evaluate(([host]) => {
+      const p = window.__strMock.state.presets[host].find((x) => x.slot === 2);
+      if (p) p.name = 'Rock Classics';
+    }, [LR.host]);
+    await page.keyboard.press('Enter');
+    await mock.expectCalled('RenamePreset', { pred: (c) => c.args[2] === 2 && c.args[3] === 'Rock Classics' });
+    await expect(result(page)).toHaveText(en('ui2.feedback.keyRenamed', { n: 2, speaker: NAME, name: 'Rock Classics' }), { timeout: 10_000 });
+    await expect(key(page, 2)).toContainText('Rock Classics');
+  });
+
   test('1. lists the keys beside the sources, chooses an empty key, and is worked by keyboard', async ({ app }) => {
     const { page } = app;
     await openKeys(page);

@@ -271,22 +271,38 @@ html.ui2 #view-box .preset .preset-state.state-play { color: var(--u-ok); }
 html.ui2 #view-box .preset .preset-state.state-buf { color: var(--u-warn); }
 html.ui2 #view-box .preset .preset-state.state-pause { color: var(--u-muted); }
 html.ui2 #view-box .preset .preset-state.state-err { color: var(--u-danger); }
-/* Rename and clear are real targets in the preview; they reach into the
-   tile's padding instead of making the tile taller. */
-html.ui2 #view-box .preset :is(.ren, .del, .share) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--u-target);
+/* The key's one actions button (keymenu.js, #1587): a real target that
+   reaches into the tile's padding instead of making the tile taller. */
+html.ui2 #view-box .preset .key-more {
+  min-width: 36px;
   min-height: var(--u-target);
   padding: 0;
   border-radius: var(--u-radius);
   color: var(--u-muted);
 }
-html.ui2 #view-box .preset :is(.ren, .del, .share):hover { color: var(--u-text); background: var(--u-bg); }
-/* In a row of six the two targets keep their 40px height and give a little
-   width back to "Key n". */
-html.ui2 #view-box .preset :is(.ren, .del, .share) { min-width: 36px; }
+html.ui2 #view-box .preset .key-more:hover,
+html.ui2 #view-box .preset .key-more[aria-expanded="true"] { color: var(--u-text); background: var(--u-surface); }
+/* Its menu, in the look of the player's More and Levels popovers. */
+html.ui2 .key-menu {
+  min-width: 220px;
+  padding: var(--u-space-1);
+  border: 1px solid var(--u-hairline);
+  border-radius: var(--u-radius);
+  background: var(--u-surface);
+  color: var(--u-text);
+  font-family: var(--u-font);
+}
+html.ui2 .key-menu-item {
+  min-height: var(--u-target);
+  padding: 0 var(--u-space-3);
+  border-radius: var(--u-radius);
+  font-size: var(--u-fs-md);
+}
+html.ui2 .key-menu-item:hover,
+html.ui2 .key-menu-item:focus { background: var(--u-raised); }
+html.ui2 .key-menu-item:focus-visible { outline: var(--u-focus-ring); outline-offset: -2px; }
+html.ui2 .key-menu-item.is-danger { color: var(--u-danger); }
+html.ui2 .key-menu-sep { margin: var(--u-space-1) var(--u-space-1); background: var(--u-hairline); }
 
 /* What is on a key, sized for the tile it has (Jens, 2026-12-06: "the logo
    and the station's name should be bigger, a lot of room is lost on the
@@ -759,7 +775,7 @@ html.ui2 #pickModal .pick-slot[aria-disabled="true"] { opacity: .6; cursor: prog
 /* A key tile clips what sticks out of it: a focused tile body rings the whole
    tile (above), and rename and clear draw their ring inward. */
 html.ui2 #view-box .preset-body[role="button"]:focus-visible { outline: none !important; }
-html.ui2 #view-box .preset :is(.ren, .del, .share):focus-visible {
+html.ui2 #view-box .preset .key-more:focus-visible {
   outline: var(--u-focus-ring) !important;
   outline-offset: -2px !important;
 }

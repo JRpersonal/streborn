@@ -437,7 +437,18 @@ function keyAreaHTML() {
   const block = ed.presets ? blockOf(ed.slot) : null;
   const why = block ? ` ${keyBlockTip(block, t)}` : '';
   return keysHTML(keys)
-    + (ed.presets ? `<p class="kae-hint" id="kaeHint">${escapeHtml(keyHintText(keys, ed.slot, t) + why)}</p>` : '');
+    + (ed.presets ? `<p class="kae-hint" id="kaeHint">${escapeHtml(keyHintText(keys, ed.slot, t) + why)}</p>` : '')
+    + renameRowHTML(keys);
+}
+
+// renameRowHTML is Rename for the chosen key. In UI 2.0 a key is renamed here,
+// not on its tile: the tile keeps Copy to other keys and Clear, which are used
+// far more often (Jens and shorty310, discussion #1587, 2026-12-21). '' for an
+// empty key, which has no name to change.
+function renameRowHTML(keys) {
+  const k = keys.find((x) => x.slot === ed.slot);
+  if (!k || k.empty || typeof deps.renamePresetKey !== 'function') return '';
+  return `<p class="kae-key-tools"><button type="button" class="u-btn u-btn--secondary kae-rename" id="kaeRename" data-kf="rename"${busyAttr()}>${escapeHtml(L('rename', { n: keyNum(k.slot, t) }))}</button></p>`;
 }
 
 // blockOf is the "Blocked" badge of the key on slot (spotifykeyblock.js), null
@@ -703,6 +714,7 @@ function wire() {
       }
       if (e.target.closest('.kae-keys-retry')) { loadKeys(); return; }
       if (e.target.closest('#kaeSaveNow')) { if (!ed.busy) saveWhatPlays(); return; }
+      if (e.target.closest('#kaeRename')) { if (!ed.busy) renameChosen(); return; }
       if (e.target.closest('.kae-move')) { if (!ed.busy) moveHere(); }
     });
   }
@@ -1145,6 +1157,26 @@ function fadeResult(result, g) {
     ed.result = null;
     paint();
   }, isOkTone(result.tone) ? OK_FADE_MS : KEY_NOTE_FADE_MS);
+}
+
+// renameChosen renames the chosen key through the key tiles' own rename path
+// (presettiles.js renamePresetKey): the same dialog, the same checks against
+// what the speaker kept. Its outcome lands in this editor's result line, and
+// the keys are read again so the list shows the new name.
+function renameChosen() {
+  const slot = ed.slot;
+  if (!slot || typeof deps.renamePresetKey !== 'function') return;
+  const g = gen;
+  deps.renamePresetKey(slot, {
+    report: (text, kind) => {
+      if (g !== gen) return;
+      const result = text ? { tone: kind || 'ok', text } : null;
+      ed.result = result;
+      paint();
+      fadeResult(result, g);
+    },
+    onDone: () => { if (g === gen) loadKeys(); },
+  });
 }
 
 // confirmKey reads the speaker's keys back and says done only when the key

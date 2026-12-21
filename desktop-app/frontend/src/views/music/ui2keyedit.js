@@ -16,8 +16,8 @@
 // grid's hint says so); Escape closes them and puts the keyboard back on the
 // key. An empty key has nothing to play and opens them on a short press.
 // Every choice is a flow the app already has, so there is no second way to
-// write a key: the quick ones stay here (saveCurrentToSlot, the rename and
-// clear icons), and "Find a station" and "Choose a favorite" open the one key
+// write a key: the quick ones stay here (saveCurrentToSlot, the tiles' rename
+// path and the clear icon), and "Find a station" and "Choose a favorite" open the one key
 // editor, Speakers > the speaker > Keys and alarms
 // (shell2/speakers/keyeditor.js), on that key and on its station search or
 // its favourites. Without the shell nothing here runs: the current layout
@@ -262,13 +262,20 @@ function runAction(id) {
     saveCurrentToSlot(slot, keyReport(slot, box));
     return;
   }
-  if (id === 'rename' || id === 'clear') {
-    // The tile's own icon, clicked with the keyboard on the key, so its
-    // confirmation and its report behave exactly as from the icon, and the
-    // keyboard comes back to the key afterwards.
+  if (id === 'rename') {
+    // The key tiles carry no rename icon in UI 2.0 (Speakers > Keys has it,
+    // #1587); the tile's own rename path, so the dialog, its checks and the
+    // key's report are the same everywhere. Loaded on use: presettiles.js
+    // imports this module.
     closeKeyEditor(true);
-    const icon = tileOf(slot) && tileOf(slot).querySelector(id === 'rename' ? '.ren' : '.del');
-    if (icon) icon.click();
+    import('./presettiles.js').then((m) => m.renamePresetKey(slot)).catch(() => {});
+    return;
+  }
+  if (id === 'clear') {
+    // The key menu's own clear (presettiles.js confirmClearKey): the same
+    // confirmation and report, and the keyboard comes back to the key.
+    closeKeyEditor(true);
+    import('./presettiles.js').then((m) => m.confirmClearKey(slot)).catch(() => {});
     return;
   }
   if (id === 'find' || id === 'favorites') {
