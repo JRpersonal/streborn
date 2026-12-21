@@ -1965,12 +1965,12 @@ html.ui2 .ui2-side-update {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--u-space-2);
+  column-gap: var(--u-space-1);
 }
 html.ui2 .ui2-side-update[hidden],
 html.ui2 .ui2-update-line[hidden] { display: none; }
 html.ui2 .ui2-side-ver {
-  padding: 0 var(--u-space-2);
+  padding: 0 var(--u-space-1);
   border: 0;
   border-radius: var(--u-radius);
   background: transparent;
@@ -1982,6 +1982,8 @@ html.ui2 .ui2-side-ver {
 }
 html.ui2 .ui2-side-ver:hover { color: var(--u-text); text-decoration: underline; }
 html.ui2 .ui2-side-ver:focus-visible { outline: var(--u-focus-ring); outline-offset: 1px; }
+html.ui2 .ui2-side-ver[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
+html.ui2 .ui2-side-update .ui2-update-line { flex: 1 0 100%; justify-content: flex-start; }
 html.ui2 .ui2-update-line {
   display: inline-flex;
   align-items: center;

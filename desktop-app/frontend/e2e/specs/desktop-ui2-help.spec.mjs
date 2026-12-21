@@ -202,6 +202,15 @@ test.describe('UI 2.0 Help and info', () => {
     await mock.resetCalls();
     await page.locator('#ui2AppVer').click();
     await expect.poll(() => opened(mock)).toContainEqual(expect.stringMatching(/\/releases(\/tag\/v\d+\.\d+\.\d+)?$/));
+    // Save diagnostic log sits right beside it and saves for every speaker.
+    await mock.set('SaveDiagnosticBundle', { value: { savePath: 'C:\\Users\\me\\str-diagnostic.zip', bytes: 20480 } });
+    await page.locator('#ui2SaveLogs').click();
+    await mock.expectCalled('SaveDiagnosticBundle');
+    const geo = await page.evaluate(() => {
+      const r = (id) => document.getElementById(id).getBoundingClientRect();
+      return { ver: r('ui2AppVer'), logs: r('ui2SaveLogs') };
+    });
+    expect(Math.abs(geo.ver.top - geo.logs.top)).toBeLessThanOrEqual(2);
     await expect(page.locator('#ui2UpdateLine')).toBeHidden();
     await openHelp(page);
     await expect(section(page, 'about').locator('.hlp-version')).toHaveText(/\d+\.\d+\.\d+/);

@@ -35,7 +35,7 @@ import { watchBitrateFit } from './bitratefit.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { morphHTML } from './morph.js';
 import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sessionplay.js';
-import { BrowserOpenURL, Pause, Resume, SetBoxPower } from '../api.js';
+import { BrowserOpenURL, Pause, Resume, SaveDiagnosticBundle, SetBoxPower } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
 import { playerOnScreen } from '../statusrefreshscope.js';
 import {
@@ -56,7 +56,7 @@ import { releaseNotesURL } from './help/about.js';
 import { wireDonateButtons } from '../donate.js';
 import { applyDonateLook } from '../donatecup.js';
 import { wireSliderWheel } from '../sliderwheel.js';
-import { updateNoticesSnoozed } from '../utils.js';
+import { showError, showToast, updateNoticesSnoozed } from '../utils.js';
 
 const VIEW_IDS = ['view-box', 'view-library', 'view-recent', 'view-settings', 'view-setup', 'view-multiroom', 'view-spotify', 'view-wishes', 'view-mobileapp'];
 
@@ -1213,6 +1213,24 @@ function watchAppUpdateBanner(banner, versionSlot, bannersSlot, line) {
   // 2026-12-21).
   const verBtn = versionSlot.querySelector('#ui2AppVer');
   if (verBtn) verBtn.addEventListener('click', () => { BrowserOpenURL(releaseNotesURL(state.appInfo)); });
+  // Save diagnostic log right beside the version, at the bottom where the
+  // classic footer has it, so nobody has to look for it (Jens, 2026-12-21).
+  // The classic footer link's own path: every speaker, a toast with the file
+  // on success, nothing on a cancelled dialog.
+  const logsBtn = versionSlot.querySelector('#ui2SaveLogs');
+  if (logsBtn) logsBtn.addEventListener('click', async () => {
+    if (logsBtn.getAttribute('aria-disabled') === 'true') return;
+    logsBtn.setAttribute('aria-disabled', 'true');
+    try {
+      const hosts = (state.boxes || []).map((b) => b && b.host).filter(Boolean);
+      const res = await SaveDiagnosticBundle(hosts, true);
+      if (res && res.savePath) showToast(t('footer.saveLogsDone', { path: res.savePath, size: Math.round((res.bytes || 0) / 1024) }));
+    } catch (err) {
+      showError(String(err));
+    } finally {
+      logsBtn.removeAttribute('aria-disabled');
+    }
+  });
   const place = () => {
     const quiet = banner.classList.contains('app-update-quiet');
     const target = quiet ? versionSlot : bannersSlot;
@@ -1234,7 +1252,7 @@ function watchAppUpdateBanner(banner, versionSlot, bannersSlot, line) {
       verEl.textContent = ver ? t('setup.versionLabel', { version: ver }) : '';
       verEl.setAttribute('aria-label', ver ? `${verEl.textContent}, ${t('banner.whatsNew')}` : '');
     }
-    versionSlot.hidden = !pending && !ver;
+    versionSlot.hidden = false;
     if (banner.parentNode === target) return;
     const active = document.activeElement;
     const hadFocus = banner.contains(active) || versionSlot.contains(active)
