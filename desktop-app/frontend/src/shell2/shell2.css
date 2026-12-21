@@ -1971,10 +1971,17 @@ html.ui2 .ui2-side-update[hidden],
 html.ui2 .ui2-update-line[hidden] { display: none; }
 html.ui2 .ui2-side-ver {
   padding: 0 var(--u-space-2);
+  border: 0;
+  border-radius: var(--u-radius);
+  background: transparent;
+  font-family: var(--u-font);
   font-size: var(--u-fs-xs);
   color: var(--u-muted);
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
+html.ui2 .ui2-side-ver:hover { color: var(--u-text); text-decoration: underline; }
+html.ui2 .ui2-side-ver:focus-visible { outline: var(--u-focus-ring); outline-offset: 1px; }
 html.ui2 .ui2-update-line {
   display: inline-flex;
   align-items: center;

@@ -126,7 +126,7 @@ export function shellMarkup() {
       <div class="ui2-donate">${donateButtonsHTML()}</div>
     </section>
     <div class="ui2-side-bottom">
-      <div class="ui2-side-update" id="ui2Version" hidden><span class="ui2-side-ver" id="ui2AppVer"></span><button type="button" class="ui2-update-line" id="ui2UpdateLine" hidden></button></div>
+      <div class="ui2-side-update" id="ui2Version" hidden><button type="button" class="ui2-side-ver" id="ui2AppVer" title="${escapeAttr(t('banner.whatsNew'))}"></button><button type="button" class="ui2-update-line" id="ui2UpdateLine" hidden></button></div>
       <div class="ui2-app-settings" id="ui2AppSettings" role="group" aria-label="${escapeAttr(t('ui2.nav.appSettings'))}"></div>
     </div>
   </div>

@@ -201,7 +201,9 @@ describe('UI 2.0 sidebar speaker list', () => {
     // The installed version is always named (Jens, 2026-12-21).
     expect(watch).toContain('versionSlot.hidden = !pending && !ver;');
     expect(watch).toContain("t('setup.versionLabel', { version: ver })");
-    expect(markup).toContain('<span class="ui2-side-ver" id="ui2AppVer"></span>');
+    expect(markup).toContain('<button type="button" class="ui2-side-ver" id="ui2AppVer"');
+    // A press opens that version's release notes, like the classic footer.
+    expect(mount).toContain("BrowserOpenURL(releaseNotesURL(state.appInfo))");
     expect(watch).toContain("banner.querySelector('#appUpdateCheckLink')");
     expect(markup).toContain('<div class="ui2-side-update" id="ui2Version" hidden>');
   });

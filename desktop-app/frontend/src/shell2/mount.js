@@ -35,7 +35,7 @@ import { watchBitrateFit } from './bitratefit.js';
 import { rovingIndex, sidebarHTML, sidebarModel, sidebarSignature } from './speakers.js';
 import { morphHTML } from './morph.js';
 import { TRANSPORT_SEND_MS, TRANSPORT_WITHIN_MS, transportVerdict } from './sessionplay.js';
-import { Pause, Resume, SetBoxPower } from '../api.js';
+import { BrowserOpenURL, Pause, Resume, SetBoxPower } from '../api.js';
 import { filterSidebarModel, searchShown, searchStatusText, speakerTerms } from './spksearch.js';
 import { playerOnScreen } from '../statusrefreshscope.js';
 import {
@@ -52,6 +52,7 @@ import {
 // Phase 5: the banner region's cards in the shell's tokens (html.ui2 only).
 import './banners.css';
 import { mountHelp, syncHelpView } from './help/help.js';
+import { releaseNotesURL } from './help/about.js';
 import { wireDonateButtons } from '../donate.js';
 import { applyDonateLook } from '../donatecup.js';
 import { wireSliderWheel } from '../sliderwheel.js';
@@ -1207,6 +1208,11 @@ function watchAppUpdateBanner(banner, versionSlot, bannersSlot, line) {
       else if (typeof deps.checkAppUpdate === 'function') deps.checkAppUpdate(true);
     });
   }
+  // A press on the version opens that version's release page, with its
+  // "What's changed" summary, as the classic footer's version does (Jens,
+  // 2026-12-21).
+  const verBtn = versionSlot.querySelector('#ui2AppVer');
+  if (verBtn) verBtn.addEventListener('click', () => { BrowserOpenURL(releaseNotesURL(state.appInfo)); });
   const place = () => {
     const quiet = banner.classList.contains('app-update-quiet');
     const target = quiet ? versionSlot : bannersSlot;
@@ -1224,7 +1230,10 @@ function watchAppUpdateBanner(banner, versionSlot, bannersSlot, line) {
     // and info was open).
     const ver = (state.appInfo && state.appInfo.version) ? String(state.appInfo.version).replace(/^v(?=\d)/, '') : '';
     const verEl = versionSlot.querySelector('#ui2AppVer');
-    if (verEl) verEl.textContent = ver ? t('setup.versionLabel', { version: ver }) : '';
+    if (verEl) {
+      verEl.textContent = ver ? t('setup.versionLabel', { version: ver }) : '';
+      verEl.setAttribute('aria-label', ver ? `${verEl.textContent}, ${t('banner.whatsNew')}` : '');
+    }
     versionSlot.hidden = !pending && !ver;
     if (banner.parentNode === target) return;
     const active = document.activeElement;
