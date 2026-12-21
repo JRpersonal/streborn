@@ -33,6 +33,11 @@
 //                                   had one), and the account that played
 //                                   instead could not open the key's list,
 //                                   so it did not play (discussion #1077)
+//   engine-missing                  the press could not play because the
+//                                   speaker's Spotify engine is not on it
+//                                   (an update cut short dropped it): no
+//                                   press helps until the update runs again
+//                                   (#2694)
 //
 // A code this app does not know is shown as nothing. A note is shown once,
 // close to the keys, until it is dismissed: once it has been on screen and
@@ -50,6 +55,7 @@ export const KEY_NOTE_MAX_AGE_SEC = 120;
 const CODES = Object.freeze({
   'no-login': (n, t) => t('keyNote.noLogin'),
   'not-reachable': (n, t) => t('keyNote.notReachable'),
+  'engine-missing': (n, t) => t('keyNote.engineMissing'),
   'account-refused-played-current': (n, t) => (n.account
     ? t('keyNote.accountRefusedNamed', { account: n.account })
     : t('keyNote.accountRefused')),
@@ -81,7 +87,7 @@ const CODES = Object.freeze({
 // PRESS_FAILED are the codes that say a press did not play at all. The
 // others (account-refused-played-current, the two busy codes) played, with
 // another account.
-const PRESS_FAILED = new Set(['no-login', 'not-reachable', 'spotify-refused', 'key-account-no-login', 'key-login-missing']);
+const PRESS_FAILED = new Set(['no-login', 'not-reachable', 'engine-missing', 'spotify-refused', 'key-account-no-login', 'key-login-missing']);
 
 const known = (code) => Object.prototype.hasOwnProperty.call(CODES, code);
 

@@ -138,3 +138,25 @@ test.describe('key outcome notes that are not shown', () => {
     await expect(page.getByText('some-future-code')).toHaveCount(0);
   });
 });
+
+// #2694: an update the app was closed in the middle of left three speakers
+// without their Spotify engine, and every Spotify key on them said "press it
+// again in a moment", which could never help. The speaker now says why.
+test.describe('key outcome notes, the Spotify engine is missing', () => {
+  test.use({
+    ui2: true,
+    fakeClock: true,
+    scenario: { keyNotes: { livingRoom: [{ slot: 3, code: 'engine-missing', ageSec: 6 }] } },
+  });
+
+  test('says the engine is missing and that the speaker update brings it back', async ({ app }) => {
+    const { page } = app;
+    await settle(page, 9_000);
+    await page.addStyleTag({ content: KILL_ANIM });
+    await expect(item(page, 3)).toBeVisible();
+    await expect(item(page, 3).locator('.small')).toHaveText(
+      "This speaker's Spotify engine is missing, so Spotify keys can't play. "
+      + 'Run the speaker update again (Update all speakers) and it comes back.');
+    await shot(page.locator('#presets').locator('xpath=..'), 'key-outcome-engine-missing.png');
+  });
+});

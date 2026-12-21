@@ -19,7 +19,7 @@ import de from './i18n/bundles/de.json';
 import en from './i18n/bundles/en.json';
 
 const BUNDLES = import.meta.glob('./i18n/bundles/*.json', { eager: true, import: 'default' });
-const KEYS = ['keyNote.noLogin', 'keyNote.notReachable', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused', 'keyNote.dismiss',
+const KEYS = ['keyNote.noLogin', 'keyNote.notReachable', 'keyNote.engineMissing', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused', 'keyNote.dismiss',
   'keyNote.accountBusyNamed', 'keyNote.accountBusy', 'keyNote.accountBusyContinuedNamed', 'keyNote.accountBusyContinued',
   'keyNote.keyAccountNoLoginNamed', 'keyNote.keyAccountNoLogin', 'keyNote.keyLoginMissingNamed', 'keyNote.keyLoginMissing'];
 
@@ -142,6 +142,24 @@ describe('keyNoteText', () => {
     expect(keyNoteText(nr, t).text).toBe('Spotify was not reachable, so the key did not play. Press it again in a moment.');
   });
 
+  // #2694: a speaker whose Spotify engine an interrupted update left behind
+  // says so, and names the run that brings it back, instead of "press again".
+  it('the missing engine names the update that brings it back', () => {
+    const [n] = keyNotesFromStatus(status(note(3, 'engine-missing')));
+    expect(keyNoteText(n, t)).toEqual({
+      key: 'Key 3',
+      text: "This speaker's Spotify engine is missing, so Spotify keys can't play. "
+        + 'Run the speaker update again (Update all speakers) and it comes back.',
+    });
+    setLocale('de');
+    expect(keyNoteText(n, t).text).toBe('Auf diesem Lautsprecher fehlt die Spotify-Engine, deshalb können Spotify-Tasten '
+      + 'nicht spielen. Starte das Lautsprecher-Update noch einmal (Alle Lautsprecher aktualisieren), dann ist sie wieder da.');
+    // Every language names its own label of the button.
+    for (const [file, b] of Object.entries(BUNDLES)) {
+      expect(b['keyNote.engineMissing'], file).toContain(b['updateAll.title']);
+    }
+  });
+
   it('the refused audio key reuses the refusal notice\'s words', () => {
     const [n] = keyNotesFromStatus(status(note(5, 'spotify-refused')));
     expect(keyNoteText(n, t).text).toBe(en['spotify.accountRefused']);
@@ -189,6 +207,7 @@ describe('keyNoteForPress (#2464)', () => {
     expect(keyNoteForPress(xml, 6, at, at + 3000)).toMatchObject({ slot: 6, code: 'spotify-refused' });
     expect(keyNoteForPress(status(aged(6, 'no-login', 2)), 6, at, at + 2000)).toMatchObject({ code: 'no-login' });
     expect(keyNoteForPress(status(aged(6, 'not-reachable', 2)), 6, at, at + 2000)).toMatchObject({ code: 'not-reachable' });
+    expect(keyNoteForPress(status(aged(6, 'engine-missing', 2)), 6, at, at + 2000)).toMatchObject({ code: 'engine-missing' });
   });
 
   it('never a note about another key, an older press, or a press that played', () => {
