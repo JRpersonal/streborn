@@ -724,6 +724,9 @@ func runInstall(env strctlEnv, opt cliOptions, t PlanTarget) Result {
 	r := Result{Speaker: t.Speaker, Do: "install"}
 	progress(env, opt, "%s: installing STR", t.Name)
 	out, err := env.ops.install(t.Host, 0, t.Model, t.DeviceID, t.Name, func(p installPhase) {
+		if p.Attempt > 0 {
+			return // one verify pass, for the window's live line
+		}
 		progress(env, opt, "%s: %s %s", t.Name, p.Phase, p.Detail)
 	})
 	switch {

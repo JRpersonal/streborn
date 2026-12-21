@@ -122,7 +122,7 @@ test.describe('install', () => {
     await expect(foot('install')).not.toHaveAttribute('aria-disabled', 'true');
     await foot('install').click();
     await page.locator('#setupHeroInstall').click();
-    await mock.expectCalled('InstallSTROnBox', { pred: onHost(KITCHEN.host), times: 1 });
+    await mock.expectCalled('InstallSpeaker', { pred: onHost(KITCHEN.host), times: 1 });
     await expect(page.locator('#w2Title')).toHaveText(W('title.done', { name: KITCHEN.friendlyName }));
     await mock.expectCalled('KeepSpeakerWiFiCopy', { pred: triggered(KITCHEN.host, 'install'), times: 1 });
   });

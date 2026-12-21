@@ -685,6 +685,52 @@ export namespace main {
 	        this.variant = source["variant"];
 	    }
 	}
+	export class InstallSpeakerOutcome {
+	    host: string;
+	    name: string;
+	    result: InstallResult;
+	    installed: boolean;
+	    waiting: boolean;
+	    version?: Record<string, string>;
+	    engineMissing: boolean;
+	    engineReason?: string;
+	    reason?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new InstallSpeakerOutcome(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.name = source["name"];
+	        this.result = this.convertValues(source["result"], InstallResult);
+	        this.installed = source["installed"];
+	        this.waiting = source["waiting"];
+	        this.version = source["version"];
+	        this.engineMissing = source["engineMissing"];
+	        this.engineReason = source["engineReason"];
+	        this.reason = source["reason"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class KeyCopyStep {
 	    slot: number;
 	    name: string;
@@ -1432,6 +1478,38 @@ export namespace main {
 	        this.logTail = source["logTail"];
 	    }
 	}
+	export class SkippedSpeaker {
+	    box: BoxInfo;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SkippedSpeaker(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.box = this.convertValues(source["box"], BoxInfo);
+	        this.reason = source["reason"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class SpeakerCheck {
 	    host: string;
 	    verdict: string;
@@ -1876,6 +1954,46 @@ export namespace main {
 	        this.leftoverFiles = source["leftoverFiles"];
 	        this.stillInstalled = source["stillInstalled"];
 	    }
+	}
+	export class UpdateAllPlan {
+	    updates: BoxInfo[];
+	    engines: BoxInfo[];
+	    current: BoxInfo[];
+	    skipped: SkippedSpeaker[];
+	    tightStorage?: string[];
+	    storage?: Record<string, StoragePreflight>;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpdateAllPlan(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.updates = this.convertValues(source["updates"], BoxInfo);
+	        this.engines = this.convertValues(source["engines"], BoxInfo);
+	        this.current = this.convertValues(source["current"], BoxInfo);
+	        this.skipped = this.convertValues(source["skipped"], SkippedSpeaker);
+	        this.tightStorage = source["tightStorage"];
+	        this.storage = this.convertValues(source["storage"], StoragePreflight, true);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class UpdateAsset {
 	    version: string;

@@ -18,6 +18,7 @@
 import { test, expect } from '../fixtures.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
+import { installOutcome } from '../../testkit/scenario.mjs';
 
 const KITCHEN = ROSTER.kitchen;
 const ARCHIVE = 'https://archive.org/download/bose-soundtouch-software-and-firmware/x/';
@@ -42,7 +43,7 @@ test.use({
   scenario: {
     boxes: ['livingRoom', 'kitchen'],
     bindings: {
-      InstallSTROnBox: { value: FW_TOO_OLD },
+      InstallSpeaker: { value: installOutcome(FW_TOO_OLD) },
       StickInstallFirmwareGate: { value: GATE },
       GetFirmwareLadder: { value: PLAN },
     },

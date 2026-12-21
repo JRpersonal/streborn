@@ -22,9 +22,14 @@ const batch = srcOf('runUpdateAllBoxes');
 const scan = batch.slice(batch.indexOf('const notes = []'), batch.indexOf('const notes = []') + 3200);
 
 describe('the batch update warns about tight storage', () => {
-  it('asks the speaker during the pre-scan', () => {
-    expect(scan).toContain('BoxStoragePreflight(b.host, b.port)');
+  it('takes the storage reading from the Go plan', () => {
+    // PlanUpdateAll (fleetops.go) asks BoxStoragePreflight for every update
+    // target; the window renders the reading and never asks the speaker twice.
+    expect(batch).toContain('PlanUpdateAll(candidates)');
+    expect(batch).toContain('plan.storage');
+    expect(scan).toContain('storage[b.host]');
     expect(scan).toContain(KEY);
+    expect(scan).not.toContain('BoxStoragePreflight(');
   });
 
   it('renders the gate verdict instead of deciding for itself', () => {
@@ -39,16 +44,19 @@ describe('the batch update warns about tight storage', () => {
 
   it('never blocks a batch when the headroom is unknown', () => {
     // An older agent reports no free figure at all, and a speaker that cannot
-    // answer must not stop the other four from being updated.
-    const at = scan.indexOf('BoxStoragePreflight');
-    expect(scan.slice(at)).toMatch(/catch\s*\{/);
+    // answer must not stop the other four from being updated: the plan leaves
+    // such a speaker out of its storage list, and the note is skipped.
+    const at = scan.indexOf('storage[b.host]');
+    expect(scan.slice(at, at + 120)).toMatch(/if \(pf && pf\.tight\)/);
   });
 
   it('is a note, not a second confirmation', () => {
     // The batch already asks once for the whole run. Tight storage costs a
     // re-delivered engine after the reboot, which the flow does by itself.
-    const at = scan.indexOf('BoxStoragePreflight');
-    expect(scan.slice(at)).not.toContain('confirmWarn');
+    const at = scan.indexOf('storage[b.host]');
+    const end = scan.indexOf('const warnings');
+    expect(at).toBeGreaterThan(0);
+    expect(scan.slice(at, end)).not.toContain('confirmWarn');
   });
 
   it('has the string in every language, with the same placeholders', () => {

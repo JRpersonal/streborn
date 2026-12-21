@@ -386,6 +386,10 @@ export function InstallSTROnBox(arg1, arg2) {
   return window['go']['main']['App']['InstallSTROnBox'](arg1, arg2);
 }
 
+export function InstallSpeaker(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['InstallSpeaker'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function IsBoseStick(arg1) {
   return window['go']['main']['App']['IsBoseStick'](arg1);
 }
@@ -484,6 +488,10 @@ export function PhoneQR(arg1) {
 
 export function PickFirmwareFile() {
   return window['go']['main']['App']['PickFirmwareFile']();
+}
+
+export function PlanUpdateAll(arg1) {
+  return window['go']['main']['App']['PlanUpdateAll'](arg1);
 }
 
 export function PlayDeezerLink(arg1, arg2, arg3, arg4) {
@@ -1056,6 +1064,10 @@ export function UpdateFailureReport(arg1, arg2, arg3, arg4, arg5) {
 
 export function UpdateViaWinget(arg1) {
   return window['go']['main']['App']['UpdateViaWinget'](arg1);
+}
+
+export function VerifySpeakerInstall(arg1, arg2, arg3) {
+  return window['go']['main']['App']['VerifySpeakerInstall'](arg1, arg2, arg3);
 }
 
 export function WakeBox(arg1, arg2) {

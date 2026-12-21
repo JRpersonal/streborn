@@ -503,36 +503,6 @@ export function savePlayingFallsThrough(err) {
   return /status 40[45]\b|status 502\b|nowplaying-unreadable|not available in this build/i.test(String(err || ''));
 }
 
-// formatRemaining turns a remaining-ms value into a "m:ss" string for
-// countdown UI. Negative or zero inputs return "0:00". Used by the
-// stick-install and OTA-wait flows where the previous implementation
-// showed elapsed seconds that jumped 3-6s at a time (the value was
-// updated once per polling cycle, which is uneven), confusing users
-// who could not tell how much wait was left.
-// splitUpdateTargets decides who takes part in an "update all" run.
-//
-// A speaker that is behind gets the full update. A speaker that is already
-// current is NOT dropped when its Spotify engine is missing: the engine is the
-// other half of what an update delivers, and a speaker that lost it (tight NAND
-// freed for the agent, or an update cut short at the restart) used to be left
-// out of the whole-house run entirely, so the only way back was to open that one
-// speaker and press its own button (Jens, 2026-07-29). The two groups are kept
-// apart because they promise different things: the first restarts, the second
-// normally does not.
-//
-// rows: [{ box, needsUpdate, engineMissing }]. A speaker that could not be asked
-// (asleep, unreachable) carries engineMissing false and is simply left alone.
-export function splitUpdateTargets(rows) {
-  const updateTargets = [];
-  const engineTargets = [];
-  for (const r of rows || []) {
-    if (!r || !r.box) continue;
-    if (r.needsUpdate) updateTargets.push(r.box);
-    else if (r.engineMissing) engineTargets.push(r.box);
-  }
-  return { updateTargets, engineTargets, targets: updateTargets.concat(engineTargets) };
-}
-
 // groupFollowerNames names the speakers that follow a group's main speaker,
 // for the main speaker's card ("Haupt, mit Küche und Bad"). It used to say
 // "Haupt von 1", which counted the followers but read like a group number.

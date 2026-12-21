@@ -49,7 +49,7 @@ func agentMoved(v map[string]string, beforeVersion, beforeBuild string) bool {
 
 // TestLiveFleetUpdate runs "update all speakers" the way the button does, one
 // layer below it: RunFleetUpdate, the same Go batch, with the SAME selection
-// the frontend makes (splitUpdateTargets): a speaker behind this build gets
+// the button makes (splitUpdateTargets, fleetops.go): a speaker behind this build gets
 // the full update, a speaker already on it that lost its Spotify engine gets
 // the engine put back, and a speaker that is current with its engine is left
 // alone. STR_LIVE_FLEET_FORCE=1 pushes every speaker regardless, for a re-run

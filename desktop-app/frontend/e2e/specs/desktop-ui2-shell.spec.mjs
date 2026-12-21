@@ -396,7 +396,7 @@ test.describe('UI 2.0 shell', () => {
       });
 
       test.describe('running install', () => {
-        test.use({ scenario: { boxPatches: STR_KIND, bindings: { InstallSTROnBox: { never: true } } } });
+        test.use({ scenario: { boxPatches: STR_KIND, bindings: { InstallSpeaker: { never: true } } } });
 
         test('15. a running install keeps its target', async ({ app, mock }) => {
           const { page } = app;
@@ -406,7 +406,7 @@ test.describe('UI 2.0 shell', () => {
           await passCheck(page);
           await expectStockHero(page, KITCHEN);
           await page.locator('#setupHeroInstall').click();
-          await mock.expectCalled('InstallSTROnBox', { pred: onHost(KITCHEN.host), times: 1 });
+          await mock.expectCalled('InstallSpeaker', { pred: onHost(KITCHEN.host), times: 1 });
           const running = en('setup.netInstallOn', { name: KITCHEN.friendlyName });
           await expect(page.locator('#setupResult')).toContainText(running);
           await pick(page, BR.host).click();
@@ -420,7 +420,7 @@ test.describe('UI 2.0 shell', () => {
           await expectStockHero(page, KITCHEN);
           await expect(page.locator('#setupHeroInstall')).toBeDisabled();
           await expect(page.locator('#setupResult')).toContainText(running);
-          expect(await mock.count('InstallSTROnBox')).toBe(1);
+          expect(await mock.count('InstallSpeaker')).toBe(1);
         });
       });
     });
