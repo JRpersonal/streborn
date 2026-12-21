@@ -2,11 +2,15 @@ package webui
 
 // savedsongkey.go: the remote's thumbs keys keep the playing song (#2686).
 //
-// While radio or a song from the music library plays, a press of Thumbs up
-// saves the song (artist and title) to the household's saved songs
-// (savedsongs.go), and a press of Thumbs down within savedSongUndoWindow takes
-// the save back, for a press that hit the wrong key. On Spotify the keys keep
-// doing what they did (likekey.go: Liked Songs).
+// Whatever plays, as long as the speaker or the engine names the song, a press
+// of Thumbs up saves the song (artist and title) to the household's saved
+// songs (savedsongs.go): radio, the music library, STR's Spotify, Bose's own
+// Spotify entry, Pandora, iHeartRadio and every other service that reports a
+// title (Jens, 2026-12-21: "jeder Song mit Daumen hoch"). A press of Thumbs
+// down within savedSongUndoWindow takes the save back, for a press that hit
+// the wrong key. On STR's Spotify the keys ALSO keep doing what they did
+// (likekey.go: Liked Songs), and STR never consumes a key, so the firmware's
+// own thumbs rating on Pandora keeps happening too.
 //
 // The save runs IN ADDITION to whatever else the key carries: a saved group, a
 // key action or a webhook still runs, the way a preset key both plays and
@@ -16,7 +20,8 @@ package webui
 //
 // A speaker with a display shows "SAVED" and the song, "NO SONG INFO" when the
 // station sends nothing to keep, or "REMOVED" after an undo; one without a
-// display stays silent and the app shows the list.
+// display stays silent and the app shows the list. After a Spotify like the
+// display keeps the like's LIKED or REMOVED.
 //
 // The press log (savedSongsDebug) is the record of which presses reached the
 // agent, and how: on the ST10 the key trace has never been measured on radio,
@@ -31,6 +36,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/oled"
 )
 
@@ -81,40 +87,38 @@ func (s *Server) ThumbsKeyPress(up, bound bool, origin string) {
 	*last = now
 	ctx, cancel := context.WithTimeout(context.Background(), likeKeyTimeout)
 	defer cancel()
+	// liked: the Spotify like (or unlike) went through and the display shows
+	// its LIKED or REMOVED; the save below then stays off the display.
+	liked := false
 	if !bound {
 		_, ref := s.setLikedLocked(ctx, up, key, key+" pressed")
-		if ref == nil {
+		switch {
+		case ref == nil:
+			liked = true
 			s.noteSavedSongPress(key, origin, bound, "SPOTIFY", "spotify-like")
-			return
-		}
-		if ref.reason != "not-playing" && ref.reason != "no-engine" {
-			// Spotify plays and the like failed: that is the answer, not a
-			// radio save.
+		case ref.reason != "not-playing" && ref.reason != "no-engine":
+			// Spotify plays and the like failed. The song still goes into the
+			// saved songs below.
 			s.noteSavedSongPress(key, origin, bound, "SPOTIFY", "spotify-like-failed")
-			return
 		}
 	}
-	s.savedSongKeyLocked(ctx, up, key, origin, bound)
+	s.savedSongKeyLocked(ctx, up, key, origin, bound, liked)
 }
 
 // savedSongKeyLocked saves the playing song (up) or takes the last save back
 // (down). The caller holds likeKey.mu, so presses run in the order they came.
-func (s *Server) savedSongKeyLocked(ctx context.Context, up bool, key, origin string, bound bool) {
+// quiet keeps the display for a Spotify like that just showed its own notice.
+func (s *Server) savedSongKeyLocked(ctx context.Context, up bool, key, origin string, bound, quiet bool) {
 	song, why := s.currentSavableSong(ctx)
 	source := song.Source
-	if why == "spotify" {
-		// A bound key on Spotify: the binding runs, nothing is saved here.
-		s.noteSavedSongPress(key, origin, bound, "SPOTIFY", "spotify")
-		return
-	}
 	if !up {
-		s.savedSongUndo(key, origin, bound, source)
+		s.savedSongUndo(key, origin, bound, source, quiet)
 		return
 	}
 	if why != "" {
 		s.logger.Info(key+" pressed, nothing to save", "why", why)
 		s.noteSavedSongPress(key, origin, bound, source, why)
-		if why == "no-song-info" {
+		if why == "no-song-info" && !quiet {
 			s.showPlayModeNotice(oled.NoSongInfo())
 		}
 		return
@@ -131,11 +135,13 @@ func (s *Server) savedSongKeyLocked(ctx context.Context, up bool, key, origin st
 	s.savedKey.undoID, s.savedKey.undoAt = e.ID, time.Now()
 	s.savedKey.mu.Unlock()
 	s.noteSavedSongPress(key, origin, bound, source, "saved")
-	s.showPlayModeNotice(oled.SongSaved(savedSongLabel(e)))
+	if !quiet {
+		s.showPlayModeNotice(oled.SongSaved(savedSongLabel(e)))
+	}
 }
 
 // savedSongUndo takes back the last save when it is recent enough.
-func (s *Server) savedSongUndo(key, origin string, bound bool, source string) {
+func (s *Server) savedSongUndo(key, origin string, bound bool, source string, quiet bool) {
 	s.savedKey.mu.Lock()
 	id, at := s.savedKey.undoID, s.savedKey.undoAt
 	if id == "" || time.Since(at) > savedSongUndoWindow {
@@ -154,7 +160,9 @@ func (s *Server) savedSongUndo(key, origin string, bound bool, source string) {
 	s.logger.Info(key + ": took the last saved song back")
 	s.forwardSavedSongs(http.MethodDelete, "/api/saved-songs?local=1&id="+url.QueryEscape(id)+"&at="+strconv.FormatInt(now, 10), nil)
 	s.noteSavedSongPress(key, origin, bound, source, "undone")
-	s.showPlayModeNotice(oled.SongRemoved())
+	if !quiet {
+		s.showPlayModeNotice(oled.SongRemoved())
+	}
 }
 
 // savedSongLabel is the one line the display shows: "Artist, Title".
@@ -166,9 +174,11 @@ func savedSongLabel(e SavedSong) string {
 }
 
 // currentSavableSong is the song playing now as an entry for the list, or why
-// there is none: "spotify" (the keys like on Spotify), "no-song-info" (radio
-// or a file that names no song), "nothing-playing", "unsupported-source" (AUX,
-// Bluetooth, TV and the like) or "speaker-unreachable".
+// there is none: "no-song-info" (a station, a file or a service that names no
+// song), "nothing-playing", "unsupported-source" (AUX, the TV input and the
+// like) or "speaker-unreachable". Every source that names its song counts:
+// radio, the music library, STR's Spotify, Bose's own Spotify, Pandora,
+// iHeartRadio and the other services (Jens, 2026-12-21).
 func (s *Server) currentSavableSong(ctx context.Context) (SavedSong, string) {
 	np, err := s.readBoxNow(ctx)
 	if err != nil || np == nil {
@@ -179,7 +189,7 @@ func (s *Server) currentSavableSong(ctx context.Context) (SavedSong, string) {
 		return SavedSong{Source: src}, "nothing-playing"
 	}
 	if np.OnSpotifyStream() {
-		return SavedSong{Source: src}, "spotify"
+		return s.engineSavableSong(np)
 	}
 	loc := np.Location()
 	s.recentMu.Lock()
@@ -218,10 +228,14 @@ func (s *Server) currentSavableSong(ctx context.Context) (SavedSong, string) {
 	switch src {
 	case "UPNP", "LOCAL_INTERNET_RADIO", "INTERNET_RADIO", "TUNEIN", "RADIO":
 	default:
-		return SavedSong{Source: src}, "unsupported-source"
+		return nativeSavableSong(np)
 	}
 	icy := strings.TrimSpace(s.play.icyTitle())
 	if icy == "" {
+		if src != "UPNP" {
+			// The speaker's own radio client names its song in now_playing.
+			return nativeSavableSong(np)
+		}
 		return SavedSong{Source: src}, "no-song-info"
 	}
 	artist, title := splitStreamTitle(icy)
@@ -236,6 +250,95 @@ func (s *Server) currentSavableSong(ctx context.Context) (SavedSong, string) {
 		Source: "radio", Artist: artist, Title: title, Raw: icy,
 		Station: station, CardKey: radio.key, Art: radio.art,
 	}, ""
+}
+
+// engineSavableSong is the song STR's Spotify engine plays. The speaker's own
+// now_playing names no song on STR's stream, so the engine's last announced
+// song (NoteRecentSpotifyTrack) fills in; the playlist the song came from is
+// the "station".
+func (s *Server) engineSavableSong(np *boxapi.NowPlaying) (SavedSong, string) {
+	s.recentMu.Lock()
+	now, card := s.spotifySongNow, s.recentSpotifyCard
+	s.recentMu.Unlock()
+	title, artist := strings.TrimSpace(np.Track), strings.TrimSpace(np.Artist)
+	if title == "" {
+		title, artist = strings.TrimSpace(now.Track), strings.TrimSpace(now.Artist)
+	}
+	if title == "" {
+		return SavedSong{Source: "spotify"}, "no-song-info"
+	}
+	art := np.Art
+	if !isHTTPURL(art) && isHTTPURL(now.Cover) {
+		art = now.Cover
+	}
+	station := card.name
+	if station == "" {
+		station = savedServiceName("SPOTIFY")
+	}
+	return SavedSong{
+		Source: "spotify", Artist: artist, Title: title, Album: strings.TrimSpace(np.Album),
+		Station: station, Art: art, Raw: joinArtistTitle(artist, title),
+	}, ""
+}
+
+// nativeSavableSong is the song a source of the speaker's own names in its
+// now_playing: Bose's Spotify entry, Pandora, iHeartRadio, Deezer, Amazon
+// Music, SiriusXM, Bluetooth or AirPlay with metadata, and the like. A <track>
+// that only repeats the station is no song (the way Pandora reports a station
+// before its first song, pandoraSongLine).
+func nativeSavableSong(np *boxapi.NowPlaying) (SavedSong, string) {
+	src := strings.ToUpper(strings.TrimSpace(np.Source))
+	switch src {
+	case "", "AUX", "PRODUCT", "INVALID_SOURCE", "SETUP", "UPDATE", "NOTIFICATION":
+		return SavedSong{Source: np.Source}, "unsupported-source"
+	}
+	source := strings.ToLower(src)
+	switch src {
+	case "IHEART", "IHEARTRADIO":
+		source = "iheart"
+	}
+	title := strings.TrimSpace(np.Track)
+	station := strings.TrimSpace(np.StationName)
+	if station == "" {
+		station = strings.TrimSpace(np.ContentItem.ItemName)
+	}
+	if title == "" || strings.EqualFold(title, station) || strings.EqualFold(title, strings.TrimSpace(np.ContentItem.ItemName)) {
+		return SavedSong{Source: source}, "no-song-info"
+	}
+	if station == "" {
+		station = savedServiceName(src)
+	}
+	artist := strings.TrimSpace(np.Artist)
+	return SavedSong{
+		Source: source, Artist: artist, Title: title, Album: strings.TrimSpace(np.Album),
+		Station: station, Art: np.Art, Raw: joinArtistTitle(artist, title),
+	}, ""
+}
+
+// savedServiceName is the service as the saved songs name it when the
+// speaker reports no station or playlist.
+func savedServiceName(src string) string {
+	switch strings.ToUpper(src) {
+	case "SPOTIFY":
+		return "Spotify"
+	case "PANDORA":
+		return "Pandora"
+	case "IHEART", "IHEARTRADIO":
+		return "iHeartRadio"
+	case "DEEZER":
+		return "Deezer"
+	case "AMAZON":
+		return "Amazon Music"
+	case "SIRIUSXM":
+		return "SiriusXM"
+	case "TUNEIN":
+		return "TuneIn"
+	case "BLUETOOTH":
+		return "Bluetooth"
+	case "AIRPLAY":
+		return "AirPlay"
+	}
+	return src
 }
 
 // NoteThumbFrame records a bare gabbo frame the key trace did not explain: on

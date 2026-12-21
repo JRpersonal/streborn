@@ -120,7 +120,8 @@ export function rowSong(card, trackRaw, split) {
     raw: String(trackRaw || ''),
     station: (card && card.name) || '',
     cardKey: (card && card.cardKey) || '',
-    source: library ? 'library' : 'radio',
+    // radio, library, or the service the row played on (spotify, pandora).
+    source: library ? 'library' : ((card && card.source) || 'radio'),
   };
   if (library && card.url && !String(card.cardKey || '').startsWith('queue:')) {
     out.url = card.url;
@@ -133,7 +134,8 @@ export function rowSong(card, trackRaw, split) {
 }
 
 // savableCardSource reports whether a Recently played card's rows can be saved:
-// radio and the music library, not Spotify (its thumbs key likes) or Pandora.
+// every card with songs, radio, the music library, Spotify and Pandora alike
+// (Jens, 2026-12-21: every song with a thumbs up).
 export function savableCardSource(source) {
-  return source === 'radio' || source === 'upnp';
+  return !!source;
 }

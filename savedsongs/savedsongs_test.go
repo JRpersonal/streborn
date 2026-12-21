@@ -44,8 +44,13 @@ func TestSanitise(t *testing.T) {
 	if !ok || e.URL != "" {
 		t.Fatalf("got %+v %v", e, ok)
 	}
-	e, _ = Sanitise(Song{Title: "x", Source: "weird", URL: "http://h/x.mp3", TS: now})
+	e, _ = Sanitise(Song{Title: "x", Source: "<b>weird</b>", URL: "http://h/x.mp3", TS: now})
 	if e.Source != "radio" || e.URL != "" {
+		t.Fatalf("got %+v", e)
+	}
+	// A service keeps its name, and no address (#2686 follow-up).
+	e, _ = Sanitise(Song{Title: "x", Source: "Pandora", URL: "http://h/x.mp3", TS: now})
+	if e.Source != "pandora" || e.URL != "" {
 		t.Fatalf("got %+v", e)
 	}
 	if _, ok := Sanitise(Song{Title: " ", TS: now}); ok {

@@ -82,6 +82,9 @@ func (s *Server) NoteRecentSpotifyTrack(np SpotifyNowPlaying) {
 		return
 	}
 	ctxURI := normalizeSpotifyURI(np.ContextURI)
+	s.recentMu.Lock()
+	s.spotifySongNow = np
+	s.recentMu.Unlock()
 	// Before the card: a key that gets its cover or name here hands them to
 	// the card opened below.
 	s.noteSpotifySongForKeys(np, ctxURI)
