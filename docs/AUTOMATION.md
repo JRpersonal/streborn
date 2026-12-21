@@ -23,7 +23,7 @@ scripts.
 
 | System | How | Where `strctl` ends up |
 |---|---|---|
-| Windows | `strctl-windows-amd64.exe` from the [latest release](https://github.com/JRpersonal/streborn/releases/latest), signed like the app | wherever you save it (winget carries only the app for now) |
+| Windows | `winget install JRpersonal.STReborn` (from v1.21.0), or `strctl-windows-amd64.exe` from the [latest release](https://github.com/JRpersonal/streborn/releases/latest), signed like the app | winget: on the PATH, next to the app in winget's package folder; the download: wherever you save it |
 | macOS | `brew install --cask jrpersonal/tap/st-reborn` | on the PATH; the binary is `ST Reborn.app/Contents/MacOS/strctl`, signed and notarized with the app |
 | Linux | `STR-Linux-x64.deb` / `.rpm` (or arm64) from the latest release | `/usr/bin/strctl` |
 | Linux, tool only | `strctl-linux-amd64` or `strctl-linux-arm64` from the latest release | wherever you save it; no WebKitGTK needed |
@@ -59,8 +59,11 @@ one with `strctl install --only <name or IP>` (see [The order](#the-order)).
 When there is nothing to install, the block asks nothing and goes on to
 the app.
 
-**Windows** (PowerShell; winget comes with Windows 10 and 11). strctl lands
-in `%LOCALAPPDATA%\Programs\strctl` and is checked against the release's
+**Windows** (PowerShell; winget comes with Windows 10 and 11). winget installs
+strctl together with the app from v1.21.0 on. winget publishes a new version
+hours to days after the release, so when `strctl` is not on the PATH after
+the install, the block downloads `strctl-windows-amd64.exe` into
+`%LOCALAPPDATA%\Programs\strctl` and checks it against the release's
 `SHA256SUMS` before it runs:
 
 ```powershell
@@ -68,23 +71,27 @@ in `%LOCALAPPDATA%\Programs\strctl` and is checked against the release's
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
   winget install --id JRpersonal.STReborn --exact --silent --accept-source-agreements --accept-package-agreements
-  $base = 'https://github.com/JRpersonal/streborn/releases/latest/download'
-  $dir = Join-Path $env:LOCALAPPDATA 'Programs\strctl'
-  $strctl = Join-Path $dir 'strctl.exe'
-  New-Item -ItemType Directory -Force $dir | Out-Null
-  try { Invoke-WebRequest "$base/strctl-windows-amd64.exe" -OutFile $strctl -UseBasicParsing }
-  catch {
-    Write-Host 'strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now.'
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
-    Start-Process streborn
-    return
-  }
-  Invoke-WebRequest "$base/SHA256SUMS" -OutFile "$dir\SHA256SUMS" -UseBasicParsing
-  $want = ((Get-Content "$dir\SHA256SUMS") -match '\sstrctl-windows-amd64\.exe$' -split '\s+')[0]
-  if (-not $want -or (Get-FileHash $strctl -Algorithm SHA256).Hash -ne $want) {
-    Remove-Item $strctl
-    Write-Host 'Stopped: strctl does not match SHA256SUMS. Nothing was changed on any speaker.'
-    return
+  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
+  $found = Get-Command strctl -ErrorAction SilentlyContinue
+  if ($found) { $strctl = $found.Source }
+  else {
+    $base = 'https://github.com/JRpersonal/streborn/releases/latest/download'
+    $dir = Join-Path $env:LOCALAPPDATA 'Programs\strctl'
+    $strctl = Join-Path $dir 'strctl.exe'
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    try { Invoke-WebRequest "$base/strctl-windows-amd64.exe" -OutFile $strctl -UseBasicParsing }
+    catch {
+      Write-Host 'strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now.'
+      Start-Process streborn
+      return
+    }
+    Invoke-WebRequest "$base/SHA256SUMS" -OutFile "$dir\SHA256SUMS" -UseBasicParsing
+    $want = ((Get-Content "$dir\SHA256SUMS") -match '\sstrctl-windows-amd64\.exe$' -split '\s+')[0]
+    if (-not $want -or (Get-FileHash $strctl -Algorithm SHA256).Hash -ne $want) {
+      Remove-Item $strctl
+      Write-Host 'Stopped: strctl does not match SHA256SUMS. Nothing was changed on any speaker.'
+      return
+    }
   }
   & $strctl discover
   $id = & $strctl plan install --print-plan-id
@@ -92,16 +99,15 @@ in `%LOCALAPPDATA%\Programs\strctl` and is checked against the release's
     & $strctl install --yes --plan-id $id
   }
   & $strctl status
-  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
   Start-Process streborn
 }
 ```
 
-The last two lines start the app: winget installs it as the command
-`streborn`, which a PowerShell window opened before the install does not
-know yet, so the block reloads the PATH first. Later, start it from the Start
-menu (ST Reborn) or with `streborn`. When the firewall asks whether `strctl`
-may use private networks, allow it.
+winget installs the commands `streborn` and `strctl`, which a PowerShell
+window opened before the install does not know yet, so the block reloads the
+PATH right after winget. Later, start the app from the Start menu
+(ST Reborn) or with `streborn`. When the firewall asks whether `strctl` may
+use private networks, allow it.
 
 **macOS** (Terminal; needs [Homebrew](https://brew.sh)). The cask puts
 `strctl` on the PATH:
