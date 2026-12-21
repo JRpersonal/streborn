@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
-	"time"
 )
 
 // levelCapture records the level of the most recent record so a test can assert
@@ -119,31 +118,5 @@ func TestHTTPErrorLogIgnoresEmptyLines(t *testing.T) {
 	}
 	if cap.buf.Len() != 0 {
 		t.Fatalf("empty line produced a record: %q", cap.buf.String())
-	}
-}
-
-// On a Lifestyle module whose console names point at its console-link
-// address, the firmware's own refusals arrive from that address: they still
-// count as the speaker's, while the console's are taken by the console
-// recorder.
-func TestTLSHandshakeFromModuleLinkAddress(t *testing.T) {
-	saved := consoleTLSRec
-	t.Cleanup(func() { consoleTLSRec = saved })
-	consoleTLSRec = newConsoleTLSRecorder()
-	consoleTLSRec.watch(testNetView().links[0], nil, time.Now())
-	if !tlsHandshakeFromLoopback("http: TLS handshake error from 203.0.113.1:43566: remote error: tls: bad certificate") {
-		t.Fatal("the module's own link address is not the speaker")
-	}
-	if tlsHandshakeFromLoopback("http: TLS handshake error from 203.0.113.2:43566: remote error: tls: bad certificate") {
-		t.Fatal("the console counted as the speaker")
-	}
-	var buf bytes.Buffer
-	w := httpErrorLogWriter{logger: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})), name: "marge-tls"}
-	_, _ = w.Write([]byte("http: TLS handshake error from 203.0.113.2:43566: remote error: tls: unknown certificate authority\n"))
-	if strings.Contains(buf.String(), "level=WARN") || !strings.Contains(buf.String(), "level=DEBUG") {
-		t.Fatalf("the console's error must stay at DEBUG here (the recorder logs it):\n%s", buf.String())
-	}
-	if consoleTLSRec.snapshot().HandshakeErrors != 1 {
-		t.Fatal("the console's error was not recorded")
 	}
 }

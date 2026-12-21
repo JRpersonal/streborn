@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// streamingoauth.bose.com is a certificate name now (#2091): the Lifestyle
-// console asks for it on every wake.
+// streamingoauth.bose.com stays a certificate name after the Lifestyle console
+// experiment (#2091) ended: speakers already hold a certificate carrying it.
 func TestDefaultDomainsCarryStreamingOAuth(t *testing.T) {
 	if !slices.Contains(DefaultDomains, "streamingoauth.bose.com") {
 		t.Fatalf("DefaultDomains lacks streamingoauth.bose.com: %v", DefaultDomains)

@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // internal_link: what talks to the SoundTouch part over a network that is
@@ -19,6 +18,9 @@ import (
 // that page stopped naming the station, and three diagnostic files could not
 // say whether the screen side is connected to the SoundTouch part at all, or
 // what it asks for, because nothing in them looked at that link.
+//
+// The packet recorder that once sat on that link (console_traffic) ended with
+// the console experiment (#2091, consolecloud.go): the key stays and says so.
 //
 // The section is built only when a diagnostic is taken. Everything it derives
 // is said without addresses ("console", "module", "internet", a port), because
@@ -282,7 +284,7 @@ func addressHelpers() []string {
 func internalLinkDebugSection() any {
 	v := readNetView()
 	if len(v.links) == 0 {
-		return map[string]any{"links": []any{}, "console_traffic": consoleRec.snapshot(time.Now())}
+		return map[string]any{"links": []any{}, "console_traffic": consoleTrafficEnded}
 	}
 	run := func(name string, args ...string) string {
 		out, err := exec.Command(name, args...).CombinedOutput()
@@ -332,8 +334,6 @@ func internalLinkDebugSection() any {
 		"iptables_forward":         run("iptables", "-w", "-S", "FORWARD"),
 		"iptables_nat_postrouting": run("iptables", "-w", "-t", "nat", "-S", "POSTROUTING"),
 		"address_helpers":          addressHelpers(),
-		// console_traffic: the names the console looked up and the places
-		// it tried to reach, recorded passively on the link (consolesniff.go).
-		"console_traffic": consoleRec.snapshot(time.Now()),
+		"console_traffic":          consoleTrafficEnded,
 	}
 }

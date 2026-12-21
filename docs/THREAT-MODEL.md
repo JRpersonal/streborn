@@ -34,18 +34,12 @@ themselves bind all interfaces and are LAN-reachable like the rest of
 the agent surface. STR does not modify the broader LAN, does not act
 as a DNS server for any other device, and does not phone home.
 
-One exception to "loopback only", limited to Lifestyle consoles (#2091): a
-Lifestyle console's second computer sits behind the SoundTouch module on an
-internal USB network and resolves names through the firmware's own dnsmasq,
-which serves `/etc/hosts`. On a speaker whose `/info` type is a Lifestyle and
-that has that link, `streaming.bose.com`, `content.api.bose.io` and
-`streamingoauth.bose.com` point at the module's own address on the link
-instead of `127.0.0.1`, and dnsmasq is told once (`SIGHUP`) to read the file
-again. That address is reachable only from the console on the other end of
-the cable, and the listener behind it is the same marge stand-in. STR still
-answers no DNS itself; it only changes what the firmware's own resolver reads.
-The console never received STR's root CA, so it may well refuse the
-certificate: that outcome is what the experiment records.
+A Lifestyle console's second computer, which sits behind the SoundTouch
+module on an internal USB network and resolves names through the firmware's
+own dnsmasq, is left alone. An experiment (#2091) pointed three of its Bose
+names at the module's address on that link; the console refused STR's
+certificate every time, so it ended and none of the console's names is
+redirected any more.
 
 ## Trust boundaries
 
@@ -76,10 +70,8 @@ certificate: that outcome is what the experiment records.
   it with `410` without reading the body. What the firmware stores is its
   own business (its `Sources.xml`). The token the firmware then registers
   with STR's cloud stand-in is kept in `/mnt/nv/streborn/` (mode 0600) and
-  handed back only to the speaker itself (a loopback caller, or a connection
-  from one of its own addresses to that same address, which is how the
-  firmware arrives on a Lifestyle module, see Scope); a LAN client, and a
-  Lifestyle console, gets `***`. Like every agent endpoint the account calls are LAN-only but
+  handed back only to a loopback caller, the speaker itself; a LAN client
+  gets `***`. Like every agent endpoint the account calls are LAN-only but
   not authenticated: anyone on the LAN can sign the speaker into an account
   of their own or sign it out, not read the owner's login. One exception: a
   kept Deezer login leaves a speaker **only when the owner presses Copy** in
