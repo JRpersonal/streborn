@@ -41,11 +41,13 @@ import (
 const DefaultCADir = "/mnt/nv/streborn/ca"
 
 // DefaultDomains are the SANs the server cert covers: every name in
-// internal/hosts.DefaultEntries and hosts.ConsoleNames that marge-tls answers,
-// plus a few the firmware used to reach. streamingoauth.bose.com was added for
-// the Lifestyle console experiment (#2091): the console asks for it on every
-// wake. A name added here reaches speakers that already hold a bundle through
-// the server cert re-issue in EnsureBundle.
+// internal/hosts.DefaultEntries that marge-tls answers, plus a few the
+// firmware used to reach. streamingoauth.bose.com was added for the Lifestyle
+// console experiment (#2091), which has ended (the console only accepts
+// Bose's own certificate, so nothing points it at STR); the name stays so the
+// certificate speakers already hold keeps matching this list. A name added
+// here reaches speakers that already hold a bundle through the server cert
+// re-issue in EnsureBundle.
 var DefaultDomains = []string{
 	"streaming.bose.com",
 	"content.api.bose.io",

@@ -39,12 +39,6 @@ func (w httpErrorLogWriter) Write(p []byte) (int, error) {
 	if msg == "" {
 		return len(p), nil
 	}
-	// A handshake error of a Lifestyle console (consoletls.go) is recorded
-	// and logged at INFO there, rate-limited; here it stays at DEBUG.
-	if consoleTLSRec.noteErrorLine(msg, time.Now()) {
-		w.logger.Debug("http server error", "comp", w.name, "msg", msg)
-		return len(p), nil
-	}
 	if strings.Contains(msg, "TLS handshake error") && (!tlsHandshakeIsRejection(msg) || !tlsHandshakeFromLoopback(msg)) {
 		w.logger.Debug("http server error", "comp", w.name, "msg", msg)
 	} else {
@@ -93,10 +87,7 @@ func tlsHandshakeFromLoopback(msg string) bool {
 		return true
 	}
 	ip := net.ParseIP(host)
-	// On a Lifestyle module whose console names point at its console-link
-	// address (consolecloud.go), the firmware's own connections come from
-	// that address: still the speaker itself.
-	return ip == nil || ip.IsLoopback() || consoleTLSRec.isModule(addr)
+	return ip == nil || ip.IsLoopback()
 }
 
 // newHTTPErrorLog returns the *log.Logger to wire into http.Server.ErrorLog so
@@ -213,17 +204,13 @@ func startHTTP(ctx context.Context, wg *sync.WaitGroup, errs chan<- error, name,
 }
 
 // startHTTPS starts an HTTPS server analogous to startHTTP, with the
-// supplied TLS configuration. opts adjust the server for this one listener
-// (the marge-tls listener's console connection hook, consoletls.go).
-func startHTTPS(ctx context.Context, wg *sync.WaitGroup, errs chan<- error, name, addr string, handler http.Handler, tlsConfig *tls.Config, logger *slog.Logger, opts ...func(*http.Server)) {
+// supplied TLS configuration.
+func startHTTPS(ctx context.Context, wg *sync.WaitGroup, errs chan<- error, name, addr string, handler http.Handler, tlsConfig *tls.Config, logger *slog.Logger) {
 	logger.Warn("listener phase: spawn TLS", "comp", name, "addr", addr)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		srv := stubHTTPServer(addr, handler, tlsConfig, logger, name)
-		for _, opt := range opts {
-			opt(srv)
-		}
 		logger.Warn("listener phase: calling ListenTCP TLS", "comp", name, "addr", addr)
 		ln, err := netutil.ListenTCP(ctx, addr)
 		if err != nil {

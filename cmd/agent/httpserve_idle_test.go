@@ -34,8 +34,4 @@ func TestStubHTTPServerTimeouts(t *testing.T) {
 	if tlsSrv.IdleTimeout != stubServerIdleTimeout {
 		t.Errorf("TLS IdleTimeout = %v, want %v", tlsSrv.IdleTimeout, stubServerIdleTimeout)
 	}
-	// The console connection hook is added by startHTTPS for marge-tls only.
-	if plain.ConnState != nil || tlsSrv.ConnState != nil {
-		t.Errorf("stubHTTPServer must not set a ConnState hook")
-	}
 }

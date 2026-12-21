@@ -966,47 +966,27 @@ NetManager connectivity probe read as a broken link and reacted to by
 re-associating Wi-Fi (fatal on the ethernet-only path, which persists no
 Wi-Fi profile).
 
-**Lifestyle console experiment (#2091).** A Lifestyle console draws its TV
-page with a second computer behind the SoundTouch module, joined to it by a
-USB network (`usb0`) on which the module's own dnsmasq answers the console's
-name lookups. dnsmasq read `/etc/hosts` when it started, before STR wrote its
-block, so it handed the console the real public addresses and the console
-talked to the dead cloud (`401` / `404`) and stayed on "Loading". On a speaker
-whose `/info` type is a Lifestyle and that has such a link (and nowhere else),
-the agent points `streaming.bose.com`, `content.api.bose.io` and
-`streamingoauth.bose.com` at the module's own address on that link (not
-`127.0.0.1`, which on the console is the console's own loopback), tells
-dnsmasq once with `SIGHUP` to read the file again, and records the console's
-TLS handshakes and request paths in the `console_tls` diagnostic section
-(`cmd/agent/consolecloud.go`, `cmd/agent/consoletls.go`). The module reaches
-its own listeners on that address as before; when dnsmasq was started with
-`--localise-queries` the `127.0.0.1` lines stay first for the module. The
-open question is whether the console accepts the certificate STR presents:
-it is signed by the module's own root CA, which the console has never seen.
-Each console connection on the marge-tls listener is also recorded at its
-close (an `http.Server.ConnState` hook on that listener only): whether the
-handshake completed, the negotiated version, cipher and ALPN, the request
-count and the lifetime, plus the SNI and ALPN of recent ClientHellos. A
-completed handshake without a request (`closed-after-handshake-no-request`)
-means the console took the certificate and then asked nothing; a lifetime of
-about 10 s there is STR's `ReadHeaderTimeout` ending a connection the console
-held open.
+**Lifestyle console experiment (#2091, ended).** A Lifestyle console draws
+its TV page with a second computer behind the SoundTouch module, joined to it
+by a USB network (`usb0`) on which the module's own dnsmasq answers the
+console's name lookups, and has shown "Loading" since the Bose cloud went
+dark. STR tried to stand in for the cloud on that side. A passive recorder on
+`usb0` showed the console asking for `streaming.bose.com`,
+`content.api.bose.io`, `streamingoauth.bose.com`, `worldwide.bose.com` and
+`downloads.bose.com` and reaching the real cloud (`401` / `404`). With the
+first three names pointed at STR on that link (v1.20.3, v1.20.4) the console
+completed the TLS handshake and hung up within a third of a second, without a
+request, every time; against the real cloud (the v1.20.5 measurement round)
+it sends its requests. The console only accepts Bose's own certificate, so
+STR cannot answer in the cloud's place there.
 
-The v1.20.4 bundle answered it the other way: five completed handshakes, each
-closed within a third of a second with no request, which fits a console that
-checks the certificate after the handshake and refuses it. One measurement
-round follows (`consoleMeasurementRound` in `consolecloud.go`): the redirect
-is off, so the console reaches the real cloud again, and the console recorder
-(`internal_link.console_traffic`) counts per destination the payload bytes
-each way (`bytesOut`, `bytesIn`), segments that begin with a TLS
-application-data or alert record (`tlsAppOut`/`tlsAppIn`,
-`tlsAlertOut`/`tlsAlertIn`) and the TCP connections that carried a request
-from the console or ended without one (`connsWithRequest`,
-`connsNoRequest`). The experiment's state reads `paused-for-measurement`.
-dnsmasq is not signalled in that round: a re-read would hand the console the
-module's `127.0.0.1` lines for the marge names. A dnsmasq that an earlier
-agent run of the same boot pointed at STR keeps that answer until the
-speaker restarts, and the state says so.
+The agent therefore leaves the console's connections alone: none of its
+names is redirected, dnsmasq is never signalled, and nothing records the
+link's packets. The `console_tls` diagnostic section reports the experiment
+as ended (`cmd/agent/consolecloud.go`), and `internal_link.console_traffic`
+says the recorder is off, so a bundle from a console speaker tells why. The
+`internal_link` section itself (links, connections, listeners, read from
+`/proc` when a diagnostic is taken) stays.
 
 The firmware's Alexa client (`/opt/Bose/IoT`) is redirected to loopback:
 `voice.api.bose.io` (Bose's gateway still answers its registration with a

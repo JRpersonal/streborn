@@ -599,37 +599,17 @@ func (s *Server) nativeSupersedes(source string) bool {
 	return ok
 }
 
-// fromLoopback reports whether a request came from the speaker itself: over
-// loopback, or from one of its own addresses to that same address. The second
-// is how the firmware arrives on a Lifestyle module whose console names point
-// at the module's console-link address (hosts.SetConsoleLink, #2091): the
-// kernel then uses that address as the source too. No other device can
-// complete a TCP connection whose source is the address it connects to.
+// fromLoopback reports whether a request came from the speaker itself.
 func fromLoopback(r *http.Request) bool {
 	if r == nil {
 		return false
 	}
-	ip := hostIP(r.RemoteAddr)
-	if ip == nil {
-		return false
-	}
-	if ip.IsLoopback() {
-		return true
-	}
-	if la, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok && la != nil {
-		if local := hostIP(la.String()); local != nil && local.Equal(ip) {
-			return true
-		}
-	}
-	return false
-}
-
-func hostIP(addr string) net.IP {
-	host, _, err := net.SplitHostPort(addr)
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		host = addr
+		host = r.RemoteAddr
 	}
-	return net.ParseIP(host)
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // nativeRequestType returns the US service a stand-in request concerns, for
