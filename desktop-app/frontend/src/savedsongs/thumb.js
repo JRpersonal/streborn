@@ -78,7 +78,9 @@ export function playerSong(st = state) {
     const lib = st.lastLibraryPlay || {};
     return { radio: false, artist: lib.artist || '', title: lib.name || st.nowName || '' };
   }
-  if (!src || ['AUX', 'PRODUCT', 'STANDBY', 'INVALID_SOURCE'].includes(src)) return null;
+  // Not on the speaker's own radio client either: its <track> only repeats
+  // the station, so there is no song to save.
+  if (!src || ['AUX', 'PRODUCT', 'STANDBY', 'INVALID_SOURCE', 'UPNP', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].includes(src)) return null;
   const box = st.nowBoxSong || st.nowBoxSpotify || null;
   return { radio: false, artist: (box && box.artist) || '', title: (box && box.track) || '' };
 }

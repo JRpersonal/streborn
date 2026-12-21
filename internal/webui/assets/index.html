@@ -5996,7 +5996,10 @@ async function refreshStatus() {
     var qi = (queue && Array.isArray(queue.items) && typeof queue.pos === 'number') ? queue.items[queue.pos] : null;
     var lib = qi || loneFile || {};
     ssPaintNow({ artist: lib.artist || '', title: lib.title || bigName || '' });
-  } else if (playing && !idleSrc && upSrc !== 'AUX' && upSrc !== 'PRODUCT') {
+  } else if (playing && (/\/spotify\/stream/.test(nowLoc) || (!idleSrc && ['AUX', 'PRODUCT', 'UPNP', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) < 0))) {
+    // Not on the speaker's own radio client: its <track> only repeats the
+    // station, so there is no song to save and the button would only take
+    // room above the keys.
     ssPaintNow({ artist: '', title: '' });
   } else {
     ssPaintNow(null);
