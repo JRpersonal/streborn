@@ -115,12 +115,13 @@ func (a *App) healWingetRecord() {
 			continue
 		}
 		rec := registryRecord{k}
-		if !wingetRecordStale(rec, v, sum) {
+		idx := openWingetIndex(exe)
+		if !wingetRecordStale(rec, idx, exe, v, sum) {
 			_ = k.Close()
 			return
 		}
 		old, _ := rec.GetString("DisplayVersion")
-		err = updateWingetRecord(rec, exe, v, sum)
+		err = updateWingetRecord(rec, idx, exe, v, sum)
 		_ = k.Close()
 		if err != nil {
 			a.logger.Info("winget record check: record left alone", "key", name, "err", err)
@@ -156,7 +157,7 @@ func (a *App) syncWingetRecord(exe, version string) {
 			}
 			continue
 		}
-		err = updateWingetRecord(registryRecord{k}, exe, v, sum)
+		err = updateWingetRecord(registryRecord{k}, openWingetIndex(exe), exe, v, sum)
 		_ = k.Close()
 		if err != nil {
 			a.logger.Info("app update: winget record left alone", "root", root.label, "key", name, "err", err)

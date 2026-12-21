@@ -172,7 +172,7 @@ func TestUpdateWingetRecord(t *testing.T) {
 		rec := wingetRecordAsWritten()
 		// Same file, spelled the way another caller might.
 		exe := strings.ToLower(strings.ReplaceAll(testWingetExe, `\`, "/"))
-		if err := updateWingetRecord(rec, exe, "1.20.1", sum); err != nil {
+		if err := updateWingetRecord(rec, nil, exe, "1.20.1", sum); err != nil {
 			t.Fatal(err)
 		}
 		if rec["DisplayVersion"] != "1.20.1" || rec["SHA256"] != sum {
@@ -193,7 +193,7 @@ func TestUpdateWingetRecord(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			rec := wingetRecordAsWritten()
 			spoil(rec)
-			if err := updateWingetRecord(rec, testWingetExe, "1.20.1", sum); err == nil {
+			if err := updateWingetRecord(rec, nil, testWingetExe, "1.20.1", sum); err == nil {
 				t.Fatal("a record that is not winget's for this file was changed")
 			}
 			if rec["DisplayVersion"] != "1.3.0" {
@@ -203,16 +203,122 @@ func TestUpdateWingetRecord(t *testing.T) {
 	}
 	t.Run("nothing to record", func(t *testing.T) {
 		rec := wingetRecordAsWritten()
-		if err := updateWingetRecord(rec, testWingetExe, "", sum); err == nil {
+		if err := updateWingetRecord(rec, nil, testWingetExe, "", sum); err == nil {
 			t.Error("empty version accepted")
 		}
-		if err := updateWingetRecord(rec, testWingetExe, "1.20.1", ""); err == nil {
+		if err := updateWingetRecord(rec, nil, testWingetExe, "1.20.1", ""); err == nil {
 			t.Error("empty checksum accepted")
 		}
 		if rec["DisplayVersion"] != "1.3.0" || rec["SHA256"] != wingetRecordAsWritten()["SHA256"] {
 			t.Errorf("record changed: %v", rec)
 		}
 	})
+}
+
+// fakeIndex is winget's file list of an archive package in memory, keyed by
+// the lower-cased path as its COLLATE NOCASE column compares.
+type fakeIndex map[string]string
+
+func (x fakeIndex) FileMatches(path, sha string) (bool, error) {
+	v, ok := x[strings.ToLower(path)]
+	return ok && strings.EqualFold(v, sha), nil
+}
+
+func (x fakeIndex) SetFileSHA256(path, sha string) error {
+	k := strings.ToLower(path)
+	if _, ok := x[k]; !ok {
+		return os.ErrNotExist
+	}
+	x[k] = sha
+	return nil
+}
+
+const testWingetCtl = `C:\Users\someone\AppData\Local\Microsoft\WinGet\Packages\JRpersonal.STReborn_Microsoft.Winget.Source_8wekyb3d8bbwe\strctl.exe`
+
+// archiveRecordAsWritten is winget's record of the zip package (v1.21.0 on):
+// no file, no checksum, only the folder. A record carried over from the
+// single-exe package keeps its old TargetFullPath and SHA256, which winget
+// ignores once the file list exists.
+func archiveRecordAsWritten() fakeRecord {
+	return fakeRecord{
+		"WinGetPackageIdentifier": "JRpersonal.STReborn",
+		"WinGetInstallerType":     "portable",
+		"DisplayVersion":          "1.21.0",
+		"InstallLocation":         wingetFolderOf(testWingetExe),
+	}
+}
+
+func archiveIndexAsWritten() fakeIndex {
+	return fakeIndex{
+		strings.ToLower(testWingetExe): strings.Repeat("aa", 32),
+		strings.ToLower(testWingetCtl): strings.Repeat("cc", 32),
+	}
+}
+
+// TestUpdateWingetRecordArchive: for the zip package the new checksum goes into
+// winget's file list (strctl's stays), the version into the record.
+func TestUpdateWingetRecordArchive(t *testing.T) {
+	sum := strings.Repeat("01", 32)
+	rec, idx := archiveRecordAsWritten(), archiveIndexAsWritten()
+	if err := updateWingetRecord(rec, idx, testWingetExe, "1.21.1", sum); err != nil {
+		t.Fatal(err)
+	}
+	if rec["DisplayVersion"] != "1.21.1" {
+		t.Errorf("version %q", rec["DisplayVersion"])
+	}
+	if _, ok := rec["SHA256"]; ok {
+		t.Error("a checksum was written into an archive package's record")
+	}
+	if ok, _ := idx.FileMatches(testWingetExe, sum); !ok {
+		t.Errorf("file list = %v", idx)
+	}
+	if ok, _ := idx.FileMatches(testWingetCtl, strings.Repeat("cc", 32)); !ok {
+		t.Error("strctl's checksum changed")
+	}
+	if wingetRecordStale(rec, idx, testWingetExe, "1.21.1", sum) {
+		t.Error("the mended record is still stale")
+	}
+	if !wingetRecordStale(archiveRecordAsWritten(), archiveIndexAsWritten(), testWingetExe, "1.21.0", sum) {
+		t.Error("a file list with another checksum is not stale")
+	}
+
+	refuse := map[string]func(fakeRecord){
+		"another folder":    func(r fakeRecord) { r["InstallLocation"] = `C:\Elsewhere` },
+		"no folder":         func(r fakeRecord) { delete(r, "InstallLocation") },
+		"not portable":      func(r fakeRecord) { r["WinGetInstallerType"] = "zip" },
+		"no installer type": func(r fakeRecord) { delete(r, "WinGetInstallerType") },
+	}
+	for name, spoil := range refuse {
+		t.Run(name, func(t *testing.T) {
+			rec, idx := archiveRecordAsWritten(), archiveIndexAsWritten()
+			spoil(rec)
+			if err := updateWingetRecord(rec, idx, testWingetExe, "1.21.1", sum); err == nil {
+				t.Fatal("a record that is not winget's for this folder was changed")
+			}
+			if rec["DisplayVersion"] != "1.21.0" || !reflect.DeepEqual(idx, archiveIndexAsWritten()) {
+				t.Errorf("changed: %v %v", rec, idx)
+			}
+		})
+	}
+	t.Run("file not listed", func(t *testing.T) {
+		rec, idx := archiveRecordAsWritten(), fakeIndex{}
+		if err := updateWingetRecord(rec, idx, testWingetExe, "1.21.1", sum); err == nil {
+			t.Fatal("accepted a file the list does not hold")
+		}
+		if rec["DisplayVersion"] != "1.21.0" {
+			t.Error("the version moved on without the checksum")
+		}
+	})
+}
+
+func TestWingetIndexPath(t *testing.T) {
+	want := `C:\Users\someone\AppData\Local\Microsoft\WinGet\Packages\JRpersonal.STReborn_Microsoft.Winget.Source_8wekyb3d8bbwe\JRpersonal.STReborn_Microsoft.Winget.Source_8wekyb3d8bbwe.db`
+	if got := wingetIndexPath(testWingetExe); got != want {
+		t.Errorf("got %q", got)
+	}
+	if got := wingetIndexPath("streborn.exe"); got != "" {
+		t.Errorf("bare file: got %q", got)
+	}
 }
 
 func TestWingetRecordKey(t *testing.T) {
@@ -285,16 +391,16 @@ func TestWingetNeverManagedOffWindows(t *testing.T) {
 func TestWingetRecordStale(t *testing.T) {
 	sum := strings.Repeat("ab", 32)
 	left := fakeRecord{"DisplayVersion": "1.20.3", "SHA256": sum}
-	if !wingetRecordStale(left, "1.20.4", sum) {
+	if !wingetRecordStale(left, nil, testWingetExe, "1.20.4", sum) {
 		t.Error("a record naming the old version over the new checksum is not stale")
 	}
-	if !wingetRecordStale(fakeRecord{"DisplayVersion": "1.20.4", "SHA256": "00"}, "1.20.4", sum) {
+	if !wingetRecordStale(fakeRecord{"DisplayVersion": "1.20.4", "SHA256": "00"}, nil, testWingetExe, "1.20.4", sum) {
 		t.Error("a record with another checksum is not stale")
 	}
-	if !wingetRecordStale(fakeRecord{"SHA256": sum}, "1.20.4", sum) {
+	if !wingetRecordStale(fakeRecord{"SHA256": sum}, nil, testWingetExe, "1.20.4", sum) {
 		t.Error("a record without a version is not stale")
 	}
-	if wingetRecordStale(fakeRecord{"DisplayVersion": "1.20.4", "SHA256": strings.ToUpper(sum)}, "1.20.4", sum) {
+	if wingetRecordStale(fakeRecord{"DisplayVersion": "1.20.4", "SHA256": strings.ToUpper(sum)}, nil, testWingetExe, "1.20.4", sum) {
 		t.Error("a record that names this build is stale")
 	}
 }

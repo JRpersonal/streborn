@@ -32,6 +32,20 @@ package main
 // later replaces or removes the file without calling it modified.
 // The Start menu entry winget never makes comes from startmenu.go, as for every
 // other Windows copy.
+//
+// From v1.21.0 on the package is a zip (STR-Windows-winget.zip) with two nested
+// portables, streborn.exe and strctl.exe, so winget also puts strctl on the
+// PATH. For a package it unpacked from an archive winget keeps its file list
+// and checksums not in the uninstall record but in a small SQLite file in the
+// package folder, <PackageId>_<SourceId>.db (PortableInstaller.cpp,
+// RecordToIndex): the record then names no file and no checksum, and winget
+// checks every file against that list before it replaces or removes them. An
+// in-place swap there writes the new checksum into that list (wingetIndex) and
+// the new version into the record. The file names stay streborn.exe and
+// strctl.exe, the same as the command aliases, so winget makes no hard link
+// that would keep the old build alive next to the swapped file, and the path
+// the single-exe package used (and the Start menu entry points at) stays the
+// same across the switch.
 
 import (
 	"crypto/sha256"
@@ -302,18 +316,73 @@ type wingetRecord interface {
 	SetString(name, value string) error
 }
 
+// wingetIndex is winget's file list of a package it unpacked from an archive,
+// the SQLite file wingetIndexPath names: one row per file with its SHA256.
+// The Windows build reads and writes it through the system's winsqlite3.dll;
+// the tests use a map.
+type wingetIndex interface {
+	// FileMatches reports whether the list records sha for the file at path.
+	FileMatches(path, sha string) (bool, error)
+	// SetFileSHA256 records sha for the file at path, which must be listed.
+	SetFileSHA256(path, sha string) error
+}
+
+// wingetIndexPath is where winget keeps the file list of the archive package
+// exe sits in: <package folder>\<PackageId>_<SourceId>.db. Empty when exe has
+// no folder.
+func wingetIndexPath(exe string) string {
+	p := strings.TrimSpace(exe)
+	key := wingetRecordKey(p)
+	i := strings.LastIndexAny(p, `\/`)
+	if key == "" || i <= 0 {
+		return ""
+	}
+	return p[:i+1] + key + ".db"
+}
+
+// wingetFolderOf is the folder exe sits in, as the record's InstallLocation
+// names it.
+func wingetFolderOf(exe string) string {
+	p := strings.TrimSpace(exe)
+	i := strings.LastIndexAny(p, `\/`)
+	if i <= 0 {
+		return ""
+	}
+	return p[:i]
+}
+
 // updateWingetRecord writes version and sha into winget's record of the file
 // at exe, after the swap put the new build there. The record must be winget's
-// own portable entry for exactly that file; anything else is left alone.
-// version is the bare number winget uses ("1.20.1"), sha the lower-case hex
-// SHA256 of the file now at exe.
-func updateWingetRecord(rec wingetRecord, exe, version, sha string) error {
+// own portable entry for exactly that file (or, for an archive package, idx not
+// nil, for exactly that folder); anything else is left alone. version is the
+// bare number winget uses ("1.20.1"), sha the lower-case hex SHA256 of the file
+// now at exe.
+func updateWingetRecord(rec wingetRecord, idx wingetIndex, exe, version, sha string) error {
 	kind, err := rec.GetString("WinGetInstallerType")
 	if err != nil {
 		return fmt.Errorf("not a winget record: %w", err)
 	}
 	if !strings.EqualFold(kind, "portable") {
 		return fmt.Errorf("winget record is for a %q package, not a portable one", kind)
+	}
+	if idx != nil {
+		loc, err := rec.GetString("InstallLocation")
+		if err != nil {
+			return fmt.Errorf("winget record names no package folder: %w", err)
+		}
+		if !samePath(loc, wingetFolderOf(exe)) {
+			return fmt.Errorf("winget record is for %s, not the folder of %s", loc, exe)
+		}
+		if version == "" || sha == "" {
+			return errors.New("no version or checksum to record")
+		}
+		// The checksum first, as below: winget checks its file list, and a
+		// version that moved on over an old checksum would make it call the
+		// file modified.
+		if err := idx.SetFileSHA256(exe, sha); err != nil {
+			return fmt.Errorf("winget's file list: %w", err)
+		}
+		return rec.SetString("DisplayVersion", version)
 	}
 	target, err := rec.GetString("TargetFullPath")
 	if err != nil {
@@ -334,15 +403,20 @@ func updateWingetRecord(rec wingetRecord, exe, version, sha string) error {
 }
 
 // wingetRecordStale says whether winget's record disagrees with the build
-// running from its file: another version or another checksum. An app update
+// running from its file at exe: another version or another checksum (in the
+// file list idx for an archive package, else in the record). An app update
 // from v1.20.2 or v1.20.3 swapped the file and wrote the new checksum but the
 // OLD version (applyWindows read the version through the loader, which still
 // answered with the running image), so `winget list` kept naming the old
 // version. healWingetRecord mends such a record at start.
-func wingetRecordStale(rec wingetRecord, version, sha string) bool {
+func wingetRecordStale(rec wingetRecord, idx wingetIndex, exe, version, sha string) bool {
 	have, err := rec.GetString("DisplayVersion")
 	if err != nil || have != version {
 		return true
+	}
+	if idx != nil {
+		ok, err := idx.FileMatches(exe, sha)
+		return err != nil || !ok
 	}
 	sum, err := rec.GetString("SHA256")
 	return err != nil || !strings.EqualFold(sum, sha)
