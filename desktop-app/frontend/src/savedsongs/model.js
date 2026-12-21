@@ -92,11 +92,14 @@ export function spotifySearchURL(song) {
   return 'https://open.spotify.com/search/' + encodeURIComponent(q);
 }
 
-// The two playlist sites the "Make a Spotify playlist" action opens: paste the
-// copied list there and sign in with Spotify. STR never talks to Spotify's
-// interface for this (Spotify's developer rules since February 2026).
-export const PLAYLIST_SITE = 'https://www.spotlistr.com/search/textbox';
-export const PLAYLIST_SITE_ALT = 'https://www.tunemymusic.com/transfer/freetext-to-spotify';
+// The two playlist sites the playlist buttons open, each button named after its
+// site: paste the copied list there and sign in with Spotify. TuneMyMusic first
+// (Jens, 2026-12-21), Spotlistr second. STR never talks to Spotify's interface
+// for this (Spotify's developer rules since February 2026).
+export const PLAYLIST_SITE = 'https://www.tunemymusic.com/transfer/freetext-to-spotify';
+export const PLAYLIST_SITE_NAME = 'TuneMyMusic';
+export const PLAYLIST_SITE_ALT = 'https://www.spotlistr.com/search/textbox';
+export const PLAYLIST_SITE_ALT_NAME = 'Spotlistr';
 
 // fillState says how full the list is: "ok", "nearly" (from warnAt) or "full".
 export function fillState(count, warnAt = 900, max = 1000) {

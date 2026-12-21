@@ -38,8 +38,8 @@ describe('saved songs model (#2686)', () => {
 
   it('searches Spotify with a plain search link', () => {
     expect(spotifySearchURL({ artist: 'AC/DC', title: 'T.N.T.' })).toBe('https://open.spotify.com/search/AC%2FDC%20T.N.T.');
-    expect(PLAYLIST_SITE).toMatch(/^https:\/\/www\.spotlistr\.com\//);
-    expect(PLAYLIST_SITE_ALT).toMatch(/^https:\/\/www\.tunemymusic\.com\//);
+    expect(PLAYLIST_SITE).toMatch(/^https:\/\/www\.tunemymusic\.com\//);
+    expect(PLAYLIST_SITE_ALT).toMatch(/^https:\/\/www\.spotlistr\.com\//);
   });
 
   it('says when the list is nearly or completely full', () => {

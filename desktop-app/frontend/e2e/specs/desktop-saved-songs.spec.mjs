@@ -94,12 +94,13 @@ test.describe('UI 2.0, a list with songs', () => {
     await expect.poll(async () => (await mock.calls('runtime.ClipboardSetText')).map((c) => c.args[0]))
       .toContain('Nina Simone - Feeling Good\nABBA - Waterloo\nDire Straits - Sultans of Swing');
     await expect.poll(async () => (await mock.calls('runtime.BrowserOpenURL')).map((c) => c.args[0]))
-      .toContain('https://www.spotlistr.com/search/textbox');
+      .toContain('https://www.tunemymusic.com/transfer/freetext-to-spotify');
     await expect(page.locator('#ssStatus')).toContainText('3 songs copied.');
     if (SHOTS) await page.locator('#view-recent').screenshot({ path: `${SHOTS}/ui2-saved-songs-playlist-hint.png` });
     // Ticked songs only.
     await page.locator('#ssList .ss-row').filter({ hasText: 'Waterloo' }).locator('input.ss-pick').check();
-    await expect(page.locator('#ssPlaylist')).toHaveText('Make a Spotify playlist from 1 selected');
+    await expect(page.locator('#ssPlaylist')).toHaveText('Spotify playlist from 1 selected via TuneMyMusic');
+    await expect(page.locator('#ssPlaylistAlt')).toHaveText('Spotify playlist from 1 selected via Spotlistr');
   });
 
   test('Delete all asks first', async ({ app, mock }) => {
