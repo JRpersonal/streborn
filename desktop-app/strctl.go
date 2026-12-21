@@ -106,6 +106,10 @@ type cliOptions struct {
 	// planID, when set, refuses to carry out a plan that is not exactly
 	// this one (the speakers or their state changed since it was shown).
 	planID string
+	// printPlanID prints the plan for a person on stderr and only its id on
+	// stdout (nothing when there is nothing to carry out), so any shell can
+	// capture the id for --plan-id without a JSON parser.
+	printPlanID bool
 }
 
 type multiFlag []string
@@ -255,6 +259,8 @@ Flags:
   --timeout <dur>       discovery time, default 8s
   --out <file>          where diag writes the file
   --plan-id <id>        with --yes: refuse unless the plan is still this one
+  --print-plan-id       with a plan: the plan on stderr, only its id on stdout
+                        (empty when there is nothing to do), for id=$(...)
   --agent-file <path>   developer builds only: the agent to install
   --engine-file <path>  developer builds only: the Spotify engine to install
   -v                    log to stderr as well
@@ -293,6 +299,7 @@ func runStrctl(args []string, env strctlEnv) int {
 	fs.StringVar(&opt.diagOut, "out", "", "diag output file")
 	fs.BoolVar(&opt.verbose, "v", false, "log to stderr")
 	fs.StringVar(&opt.planID, "plan-id", "", "refuse unless the plan is still this one")
+	fs.BoolVar(&opt.printPlanID, "print-plan-id", false, "plan on stderr, only its id on stdout")
 	if err := fs.Parse(rest); err != nil {
 		return exitUsage
 	}
@@ -304,6 +311,10 @@ func runStrctl(args []string, env strctlEnv) int {
 	opt.only = only
 	if opt.timeout < 2*time.Second {
 		opt.timeout = 2 * time.Second
+	}
+	if opt.printPlanID && (opt.yes || (cmd != "plan" && cmd != "install" && cmd != "update" && cmd != "firmware")) {
+		fmt.Fprintln(env.errOut, "strctl: --print-plan-id goes with a plan (strctl plan install|update|firmware), not with --yes")
+		return exitUsage
 	}
 	switch cmd {
 	case "version":
@@ -642,6 +653,13 @@ func cmdWrite(env strctlEnv, opt cliOptions, action string) int {
 			if len(p.NeedsPerson) > 0 {
 				code = exitNeedsPerson
 			}
+		}
+		if opt.printPlanID {
+			fmt.Fprintln(env.errOut, humanPlan(p))
+			if len(p.Targets) > 0 {
+				fmt.Fprintln(env.out, p.PlanID)
+			}
+			return code
 		}
 		writeOut(env, opt, p, humanPlan(p))
 		return code
