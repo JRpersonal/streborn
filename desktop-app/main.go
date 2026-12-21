@@ -147,6 +147,9 @@ func main() {
 				if app.ctx == nil {
 					return
 				}
+				// The launch that was turned away leaves nothing in the log files
+				// itself (sessionLog in logfile.go), so it is noted here.
+				app.logger.Info("another launch was handed to this window")
 				// If the user double-clicked a freshly downloaded NEWER build while
 				// this older one is running, hand off to it (quit + start the new
 				// one) instead of just raising this old window, which would leave
