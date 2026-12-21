@@ -130,7 +130,7 @@ describe('keyNoteText', () => {
   it('names the key and says why and what to do', () => {
     const [n] = keyNotesFromStatus(status(note(12, 'account-refused-played-current', ' account="Grace"')));
     expect(keyNoteText(n, t)).toEqual({
-      key: 'Key 12 (2× 6)',
+      key: 'Key 12 (6 ×2)',
       text: "Spotify refused Grace's login on this speaker, so the key played with the speaker's current account instead. "
         + "Grace can pick the speaker's entry ending in (STR) in the Spotify app to bring their account back.",
     });

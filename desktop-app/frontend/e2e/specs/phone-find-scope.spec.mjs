@@ -218,6 +218,9 @@ test.describe('Find, no music server', () => {
     const lib = await holdLibrary(page, { registered: 0, results: [] });
     await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
     await page.locator('#tabBrowse').click();
+    // Without a music server the card names stations only (#1587).
+    await expect(page.locator('#lblFind')).toHaveText('Find stations');
+    await expect(page.locator('#lblFindSum')).toHaveText(/^Play stations (here|on .+)\.$/);
     await page.locator('#q').fill('rock');
     await page.locator('#btnSearch').click();
     await expect(page.locator('#results .station')).toHaveCount(PHONE.STATIONS.length);

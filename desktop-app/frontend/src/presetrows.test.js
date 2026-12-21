@@ -62,44 +62,44 @@ describe('labels', () => {
   const t = translator('en');
   it('numbers the keys 1 to 12, with the press on the remote beside 7 to 12', () => {
     expect(keyLabel(1, t)).toBe('Key 1');
-    expect(keyLabel(7, t)).toBe('Key 7 (2× 1)');
-    expect(keyLabel(12, t)).toBe('Key 12 (2× 6)');
+    expect(keyLabel(7, t)).toBe('Key 7 (1 ×2)');
+    expect(keyLabel(12, t)).toBe('Key 12 (6 ×2)');
     expect(keyHint(3, t)).toBe('');
-    expect(keyHint(7, t)).toBe('(2×1)');
-    expect(keyHint(12, t)).toBe('(2×6)');
+    expect(keyHint(7, t)).toBe('(1 ×2)');
+    expect(keyHint(12, t)).toBe('(6 ×2)');
   });
 
   it('fits a row-2 key into every "key {{n}}" sentence', () => {
     expect(keyNum(3, t)).toBe(3);
-    expect(keyNum(8, t)).toBe('8 (2× 2)');
-    expect(t('preset.savedToKey', { n: keyNum(8, t), name: 'WDR 5' })).toBe('Saved to key 8 (2× 2): WDR 5');
+    expect(keyNum(8, t)).toBe('8 (2 ×2)');
+    expect(t('preset.savedToKey', { n: keyNum(8, t), name: 'WDR 5' })).toBe('Saved to key 8 (2 ×2): WDR 5');
   });
 
-  // The hint is quiet text in brackets, "Key 9 (2×3)", not the blue-edged
+  // The hint is quiet text in brackets, "Key 9 (3 ×2)", not the blue-edged
   // badge it was: a second name of the key, not a control (#1077).
   it('draws a tile number as the key with its hint after it, one label for a screen reader', () => {
     const esc = (s) => String(s);
     expect(keyNumHTML(2, t, esc)).toBe('Key 2');
     const html = keyNumHTML(9, t, esc);
     expect(html).toContain('<span class="row2-key" aria-hidden="true">Key 9</span>');
-    expect(html).toContain('<span class="row2-hint" aria-hidden="true">(2×3)</span>');
+    expect(html).toContain('<span class="row2-hint" aria-hidden="true">(3 ×2)</span>');
     expect(html).not.toContain('row2-badge');
-    expect(html).toContain('<span class="visually-hidden">Key 9 (2× 3)</span>');
-    expect(html.indexOf('Key 9</span>')).toBeLessThan(html.indexOf('(2×3)</span>'));
+    expect(html).toContain('<span class="visually-hidden">Key 9 (3 ×2)</span>');
+    expect(html.indexOf('Key 9</span>')).toBeLessThan(html.indexOf('(3 ×2)</span>'));
   });
 
   it('names the playing key on the now-playing line, either row, only for an STR key', () => {
     expect(nowKeyTag(2, t)).toBe('Key 2');
-    expect(nowKeyTag(7, t)).toBe('Key 7 (2× 1)');
+    expect(nowKeyTag(7, t)).toBe('Key 7 (1 ×2)');
     expect(nowKeyTag(null, t)).toBe('');
     expect(nowKeyTag(13, t)).toBe('');
     expect(nowKeyTag(2, translator('de'))).toBe('Taste 2');
   });
 
-  it('reads "Taste 7 (2× 1)" in German', () => {
-    expect(keyLabel(7, translator('de'))).toBe('Taste 7 (2× 1)');
-    expect(keyLabel(11, translator('zh-Hans'))).toBe('预设键 11（2× 5）');
-    expect(keyHint(11, translator('zh-Hans'))).toBe('（2×5）');
+  it('reads "Taste 7 (1 ×2)" in German', () => {
+    expect(keyLabel(7, translator('de'))).toBe('Taste 7 (1 ×2)');
+    expect(keyLabel(11, translator('zh-Hans'))).toBe('预设键 11（5 ×2）');
+    expect(keyHint(11, translator('zh-Hans'))).toBe('（5 ×2）');
     // The two banks read "1×" and "2×" in every language, as on the phone
     // remote (#1587); the words are in the tabs' accessible names.
     expect(translator('de')('preset.row2.tabTwice')).toBe('2×');
@@ -195,7 +195,7 @@ describe('copying to other speakers', () => {
 describe('the move offer across rows', () => {
   const t = translator('en');
   it('names a row-2 key the way the grid does', () => {
-    expect(presetConflictNote({ slot: 9, name: 'WDR 5' }, t)).toBe('"WDR 5" is already on key 9 (2× 3). Start the one you want on the speaker first, then save it.');
+    expect(presetConflictNote({ slot: 9, name: 'WDR 5' }, t)).toBe('"WDR 5" is already on key 9 (3 ×2). Start the one you want on the speaker first, then save it.');
   });
 
   it('moves a station from row 1 to row 2', async () => {
@@ -212,8 +212,8 @@ describe('the move offer across rows', () => {
     });
     expect(moved).toBe(true);
     expect(calls.moves).toEqual([[2, 8]]);
-    expect(calls.confirms[0]).toBe('Move it to key 8 (2× 2)');
-    expect(calls.toasts[0]).toBe('Now on key 8 (2× 2). Key 2 is free again.');
+    expect(calls.confirms[0]).toBe('Move it to key 8 (2 ×2)');
+    expect(calls.toasts[0]).toBe('Now on key 8 (2 ×2). Key 2 is free again.');
   });
 });
 
