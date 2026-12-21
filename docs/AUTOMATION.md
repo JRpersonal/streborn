@@ -41,8 +41,9 @@ Privacy & Security > Local Network and switch that program on.
 
 ### From zero: one block per system
 
-strctl ships with v1.21.0. Until that release is out, each block installs
-the app, says that strctl is not there yet, and opens the app.
+strctl ships with ST Reborn v1.21.0 and later. Should a package source
+still offer an older version, the block installs the app, says that strctl
+was not found, and opens the app.
 
 Each block sets up one computer and the speakers in its network from
 nothing: it installs the app (and strctl), lists the speakers, shows the
@@ -81,7 +82,7 @@ the install, the block downloads `strctl-windows-amd64.exe` into
     New-Item -ItemType Directory -Force $dir | Out-Null
     try { Invoke-WebRequest "$base/strctl-windows-amd64.exe" -OutFile $strctl -UseBasicParsing }
     catch {
-      Write-Host 'strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now.'
+      Write-Host 'strctl was not found, so the block stops here. The app is installed; set up your speakers there.'
       Start-Process streborn
       return
     }
@@ -117,7 +118,7 @@ use private networks, allow it.
   brew install --cask jrpersonal/tap/st-reborn ||
     { echo "Stopped: the app could not be installed. Nothing was changed on any speaker."; exit 1; }
   command -v strctl >/dev/null 2>&1 ||
-    { echo "strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now."; open -a "ST Reborn"; exit 0; }
+    { echo "strctl was not found, so the block stops here. The app is installed; set up your speakers there."; open -a "ST Reborn"; exit 0; }
   strctl discover
   id=$(strctl plan install --print-plan-id)
   if [ -n "$id" ]; then
@@ -150,7 +151,7 @@ is checked against `SHA256SUMS` before apt installs it; `strctl` lands in
     sudo apt install -y "./$pkg" ||
     { echo "Stopped: download, checksum or install failed. Nothing was changed on any speaker."; exit 1; }
   command -v strctl >/dev/null 2>&1 ||
-    { echo "strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now."; nohup st-reborn >/dev/null 2>&1 & exit 0; }
+    { echo "strctl was not found, so the block stops here. The app is installed; set up your speakers there."; nohup st-reborn >/dev/null 2>&1 & exit 0; }
   strctl discover
   id=$(strctl plan install --print-plan-id)
   if [ -n "$id" ]; then
@@ -179,7 +180,7 @@ the SHA256 check covers it):
     sudo $inst "./$pkg" ||
     { echo "Stopped: download, checksum or install failed. Nothing was changed on any speaker."; exit 1; }
   command -v strctl >/dev/null 2>&1 ||
-    { echo "strctl comes with ST Reborn v1.21.0, which is not out yet. The app is installed; set up your speakers there for now."; nohup st-reborn >/dev/null 2>&1 & exit 0; }
+    { echo "strctl was not found, so the block stops here. The app is installed; set up your speakers there."; nohup st-reborn >/dev/null 2>&1 & exit 0; }
   strctl discover
   id=$(strctl plan install --print-plan-id)
   if [ -n "$id" ]; then
