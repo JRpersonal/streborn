@@ -24,9 +24,12 @@ import (
 
 // App is the central state struct.
 type App struct {
-	ctx        context.Context
-	logger     *slog.Logger
-	logFile    *os.File // kept so ExportDiagnosticLogs can Sync before reading
+	ctx     context.Context
+	logger  *slog.Logger
+	logFile *os.File // kept so ExportDiagnosticLogs can Sync before reading
+	// logSink holds the session's log lines until startup claims str.log
+	// (logfile.go, sessionLog). nil for strctl and tests.
+	logSink    *sessionLog
 	httpClient *http.Client
 
 	// groupWakes records the speakers WakeBox brought out of standby, read by
@@ -259,10 +262,10 @@ func NewApp() *App {
 	if os.Getenv("STR_DEBUG") != "" {
 		logLevel = slog.LevelDebug
 	}
-	logger, logFile := newFileLogger(logLevel)
+	logger, logSink := newFileLogger(logLevel)
 	return &App{
 		logger:         logger,
-		logFile:        logFile,
+		logSink:        logSink,
 		httpClient:     &http.Client{Timeout: 6 * time.Second},
 		libraryServers: map[string]dlna.Server{},
 	}
@@ -281,6 +284,10 @@ func (a *App) appCtx() context.Context {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	// Only the process that won the single-instance lock gets here, so only it
+	// rotates the logs and opens str.log; a second launch the lock turned away
+	// exits inside wails.Run without touching them (#2694).
+	a.claimSessionLog()
 	// Clear any leftover "<exe>.old" from a previous self-update (#71),
 	// and the installers the update cache no longer needs.
 	a.cleanupOldBinary()
@@ -374,6 +381,18 @@ func (a *App) startup(ctx context.Context) {
 		"agentbinAvailable", agentbin.Available())
 	go a.healWingetRecord()
 	a.fitWindowToScreen()
+}
+
+// claimSessionLog makes this process the owner of str.log: rotate the kept
+// sessions and write the lines logged so far. A no-op without a session log
+// (strctl, tests) and on a second call.
+func (a *App) claimSessionLog() {
+	if a.logSink == nil {
+		return
+	}
+	if f := a.logSink.claim(); f != nil {
+		a.logFile = f
+	}
 }
 
 // fitWindowToScreen keeps the title bar reachable.
