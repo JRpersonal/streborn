@@ -23,7 +23,7 @@ scripts.
 
 | System | How | Where `strctl` ends up |
 |---|---|---|
-| Windows | `winget install JRpersonal.STReborn` (from v1.21.0), or `strctl-windows-amd64.exe` from the [latest release](https://github.com/JRpersonal/streborn/releases/latest), signed like the app | winget: on the PATH, next to the app in winget's package folder; the download: wherever you save it |
+| Windows | `winget install JRpersonal.strctl`, or `strctl-windows-amd64.exe` from the [latest release](https://github.com/JRpersonal/streborn/releases/latest), signed like the app | winget: on the PATH, in winget's package folder; the download: wherever you save it |
 | macOS | `brew install --cask jrpersonal/tap/st-reborn` | on the PATH; the binary is `ST Reborn.app/Contents/MacOS/strctl`, signed and notarized with the app |
 | Linux | `STR-Linux-x64.deb` / `.rpm` (or arm64) from the latest release | `/usr/bin/strctl` |
 | Linux, tool only | `strctl-linux-amd64` or `strctl-linux-arm64` from the latest release | wherever you save it; no WebKitGTK needed |
@@ -61,9 +61,10 @@ When there is nothing to install, the block asks nothing and goes on to
 the app.
 
 **Windows** (PowerShell; winget comes with Windows 10 and 11). winget installs
-strctl together with the app from v1.21.0 on. winget publishes a new version
-hours to days after the release, so when `strctl` is not on the PATH after
-the install, the block downloads `strctl-windows-amd64.exe` into
+the app (`JRpersonal.STReborn`) and strctl (`JRpersonal.strctl`) as two
+packages. winget publishes a new version hours to days after the release, so
+when `strctl` is not on the PATH after the install, the block downloads
+`strctl-windows-amd64.exe` into
 `%LOCALAPPDATA%\Programs\strctl` and checks it against the release's
 `SHA256SUMS` before it runs:
 
@@ -72,6 +73,7 @@ the install, the block downloads `strctl-windows-amd64.exe` into
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
   winget install --id JRpersonal.STReborn --exact --silent --accept-source-agreements --accept-package-agreements
+  winget install --id JRpersonal.strctl --exact --silent --accept-source-agreements --accept-package-agreements | Out-Null
   $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
   $found = Get-Command strctl -ErrorAction SilentlyContinue
   if ($found) { $strctl = $found.Source }

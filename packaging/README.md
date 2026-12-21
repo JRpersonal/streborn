@@ -5,7 +5,7 @@ release and st-reborn.de:
 
 | Platform | Package manager | What users type |
 |---|---|---|
-| Windows | winget (the Windows Package Manager) | `winget install JRpersonal.STReborn` |
+| Windows | winget (the Windows Package Manager) | `winget install JRpersonal.STReborn` (the app), `winget install JRpersonal.strctl` (the command-line tool) |
 | macOS | Homebrew, own tap | `brew install --cask jrpersonal/tap/st-reborn` |
 | Debian, Ubuntu, Mint, Raspberry Pi OS | `.deb` on the release | double click, or `sudo apt install ./STR-Linux-x64.deb` |
 | Fedora, openSUSE | `.rpm` on the release | `sudo dnf install ./STR-Linux-x64.rpm`, or `sudo zypper install ./STR-Linux-x64.rpm` |
@@ -70,34 +70,48 @@ winget only accepts updates for a package that already exists in
 From then on each release opens a pull request in `microsoft/winget-pkgs`
 with the new version; the winget maintainers merge it.
 
+The second package, **`JRpersonal.strctl`**, needs no prepared folder: the
+release job writes its manifests like the app's and submits them with
+`komac submit`, which opens the pull request for a package that does not
+exist yet the same way as for an update. The winget moderators review a new
+package by hand, so the first strctl pull request takes longer than the app's.
+Should the job's submission fail, submit it from any computer with komac and
+the token (the job's step does exactly this):
+
+```sh
+sh .github/scripts/winget-manifests.sh out JRpersonal.strctl X.Y.Z \
+  https://github.com/JRpersonal/streborn/releases/download/vX.Y.Z/strctl-windows-amd64.exe \
+  <SHA256 of strctl-windows-amd64.exe from SHA256SUMS> YYYY-MM-DD \
+  https://github.com/JRpersonal/streborn/releases/tag/vX.Y.Z
+GITHUB_TOKEN=<WINGET_TOKEN> komac submit out/manifests/j/JRpersonal/strctl/X.Y.Z --yes
+```
+
 ## What the release job does
 
 - **winget**: downloads komac 2.16.0 (checked against its recorded SHA256),
-  lets `komac update JRpersonal.STReborn --version X.Y.Z --dry-run --output
-  ...` write the version and locale manifests from the previous release,
-  replaces the installer manifest with the output of
-  `.github/scripts/winget-installer.sh` (the zip below, SHA256 from the
-  release's `SHA256SUMS`) and opens the pull request with `komac submit`.
-  komac would analyse a zip with two executables interactively, so the
-  installer manifest is written by the script, not by komac. Check a change to
-  the script locally: put its output next to the two manifests of a
-  `komac update --dry-run --output` run and run `winget validate --manifest
-  <folder>`.
+  writes the three manifests of `JRpersonal.STReborn` (`STR-Windows.exe`) and
+  of `JRpersonal.strctl` (`strctl-windows-amd64.exe`) with
+  `.github/scripts/winget-manifests.sh`, each a portable exe with the SHA256
+  from the release's `SHA256SUMS`, and opens one pull request per package with
+  `komac submit`. A failed strctl submission only warns. Check a change to the
+  script locally: run it into a folder and `winget validate --manifest
+  <folder>/manifests/j/JRpersonal/<name>/<version>`.
 - **Homebrew**: reads the SHA256 of `STR-macOS.dmg` from the release's
   `SHA256SUMS`, sets `version` and `sha256` in `Casks/st-reborn.rb` of the tap
   and pushes the commit.
 
 ## Things worth knowing
 
-- **winget installs the app and strctl** (from v1.21.0): the package is
-  `STR-Windows-winget.zip` (InstallerType `zip`, two nested portables,
-  `streborn.exe` and `strctl.exe`, both signed, the zip built after signing).
-  Both land in
+- **Two winget packages, each a signed portable exe.** `JRpersonal.STReborn`
+  is `STR-Windows.exe`, installed as `streborn.exe` in
   `%LOCALAPPDATA%\Microsoft\WinGet\Packages\JRpersonal.STReborn_<source>\`
-  (machine scope: `%ProgramFiles%\WinGet\Packages\...`) and are on the PATH
-  as `streborn` and `strctl`. Up to v1.20.x the package was the bare
-  `STR-Windows.exe`; the file name `streborn.exe` and its folder stay the
-  same across the switch, so the Start menu entry keeps working. winget itself does not create a Start menu entry for
+  (machine scope: `%ProgramFiles%\WinGet\Packages\...`) and on the PATH as
+  `streborn`. `JRpersonal.strctl` is `strctl-windows-amd64.exe`, on the PATH
+  as `strctl`, in a package folder of its own. v1.21.0 alone shipped one zip
+  (`STR-Windows-winget.zip`) with both inside; the zip also sat on the release
+  page right above `STR-Windows.exe`, and people downloaded and unpacked it,
+  so it is gone again. The file name `streborn.exe` and its folder stay the
+  same across both switches, so the Start menu entry keeps working. winget itself does not create a Start menu entry for
   a portable app, so the app creates `ST Reborn.lnk` in the user's Start menu
   on its first start from that folder, once: an entry the user deletes stays
   deleted (flag `wingetStartMenuShortcut` in `app-state.json`).
@@ -120,30 +134,23 @@ with the new version; the winget maintainers merge it.
   (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\JRpersonal.STReborn_<source>`,
   values `DisplayVersion` and `SHA256`), so `winget list` shows the real
   version, `winget upgrade` never offers an older build over it, and winget
-  later replaces or removes the file without calling it modified. For the
-  zip package winget keeps the checksums not in that record but in a SQLite
-  file list in the package folder
+  later replaces or removes the file without calling it modified. A copy
+  installed from the v1.21.0 zip has its checksums not in that record but in
+  a SQLite file list in the package folder
   (`JRpersonal.STReborn_<source>.db`, table `portable`); the app writes the
   new checksum there (through Windows' own `winsqlite3.dll`) and the version
-  into the record. The swap replaces only the app: `strctl.exe` in the package
-  folder stays at the version winget installed until winget itself upgrades
-  the package. An older strctl never pushes an older agent over a newer one
-  (`desktop-app/strctl_assets.go`). A copy installed with `--location`
-  somewhere else is not recognised and updates itself as before.
-- **Switching an existing winget install to the zip.** `winget upgrade`
-  moves a v1.20.x install to the zip package by itself (same package, both
-  are winget "portable" installs): it checks `streborn.exe` against the
-  checksum in the record, removes it and unpacks the zip into the same
-  folder. Two cases to know:
-  - When the record's checksum does not match `streborn.exe`, winget refuses
-    with "modified". The app mends its record at every start from v1.20.5
-    on, so this only hits an older copy that swapped itself;
-    `winget upgrade --id JRpersonal.STReborn --force` gets past it.
-  - A copy that updated itself to v1.21.0 from the download (winget-pkgs
-    did not offer it yet) records v1.21.0, so winget sees nothing to
-    upgrade and `strctl` arrives through winget only with the next release.
-    Until then it is `strctl-windows-amd64.exe` from the release (the
-    From zero block in `docs/AUTOMATION.md` does that by itself).
+  into the record, and falls back to the record when a list left behind does
+  not hold `streborn.exe`. The swap replaces only the app: a `strctl.exe` from
+  the zip stays at the version winget installed, and the strctl package is
+  updated by winget alone. An older strctl never pushes an older agent over a
+  newer one (`desktop-app/strctl_assets.go`). A copy installed with
+  `--location` somewhere else is not recognised and updates itself as before.
+- **From the v1.21.0 zip back to the single exe.** `winget upgrade` moves the
+  install by itself (same package, both are winget "portable" installs): it
+  checks the files against its list, removes them, `strctl.exe` included, and
+  puts the exe into the same folder. `strctl` then comes from
+  `winget install JRpersonal.strctl`. When winget refuses with "modified",
+  `winget upgrade --id JRpersonal.STReborn --force` gets past it.
 - **The Homebrew app also updates itself.** The cask carries `auto_updates
   true`, so `brew upgrade` leaves an app alone that already updated itself.
 - The tokens expire after a year. GitHub mails a reminder; renew them and
