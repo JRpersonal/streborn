@@ -17,8 +17,8 @@
 // So NXDOMAIN reaches the app as "nohost", whose text names the dead station
 // first and the ad-blocker only second.
 //
-// This only classifies. It adds no resolver of its own and no retry: whether
-// the agent should fall back to a public resolver is an open decision.
+// This only classifies. The second question to the household's name server is
+// in firstopen.go; a public resolver is never asked (decided 2026-12-22).
 
 package streamproxy
 

@@ -67,7 +67,7 @@ func TestTheStreamPathFilesTheTitleUnderTheStation(t *testing.T) {
 	if !sig.MatchString(code) {
 		t.Error("streamOneDepth no longer takes the station alongside the url")
 	}
-	if !strings.Contains(code, "s.streamOneDepth(ctx, w, r, media, station, sendHeaders, depth+1)") {
+	if !strings.Contains(code, "s.streamOneDepth(ctx, w, r, media, station, sendHeaders, depth+1,") {
 		t.Error("the playlist-pointer recursion drops the station")
 	}
 }
