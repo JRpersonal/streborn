@@ -101,9 +101,9 @@ func (s *Server) libraryFileOfflineRefusal(ctx context.Context, fileURL, title s
 		return nil
 	}
 	server := s.registeredServerAt(host)
-	msg := "The music server is not answering. Switch it on and try again."
+	msg := "The media server is unavailable. Switch it on and try again."
 	if server != "" {
-		msg = "The music server " + server + " is not answering. Switch it on and try again."
+		msg = "The media server " + server + " is unavailable. Switch it on and try again."
 	}
 	s.logger.Warn("play request: the file's music server is off, the speaker is not handed the file",
 		"title", title, "server", server, "url", fileURL)

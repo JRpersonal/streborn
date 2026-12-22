@@ -13,7 +13,7 @@ import { srcOf } from './test/source.js';
 const SERVER = 'MinimServer[example-mac.local]';
 const offBody = JSON.stringify({
   code: 'library-server-offline',
-  error: `The music server ${SERVER} is not answering. Switch it on and try again.`,
+  error: `The media server ${SERVER} is unavailable. Switch it on and try again.`,
   name: 'Some Album', offline: true, server: SERVER, slot: 11,
 });
 const goneBody = JSON.stringify({
@@ -29,7 +29,7 @@ describe('a refused music-library play in a dialog or a card line', () => {
     // What a rejected Wails call coerces to: "Error: <body>".
     for (const err of [offBody, `Error: ${offBody}`, `PlayURL: Error: ${offBody}`]) {
       const out = friendlyErrorText(err);
-      expect(out).toBe(`The music server ${SERVER} is not answering. Switch it on and try again.`);
+      expect(out).toBe(`The media server ${SERVER} is unavailable. Switch it on and try again.`);
       expect(out).not.toContain('{');
       expect(out).not.toContain('library-server-offline');
     }
@@ -39,7 +39,8 @@ describe('a refused music-library play in a dialog or a card line', () => {
     setLocale('de');
     const out = friendlyErrorText(`Error: ${offBody}`);
     expect(out).toBe(t('play.errMusicServerOffHelp', { name: SERVER }));
-    expect(out).toContain('Musikserver');
+    expect(out).toContain('Medienserver');
+    expect(out).toContain('nicht erreichbar');
     expect(out).toContain(SERVER);
   });
 

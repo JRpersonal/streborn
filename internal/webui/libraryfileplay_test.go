@@ -147,7 +147,7 @@ func TestALibraryFileIsRefusedAndNotFiledWhenItsServerIsOff(t *testing.T) {
 			if got["server"] != "MinimServer[example-mac.local]" {
 				t.Errorf("server = %v, want the registered server at the file's address", got["server"])
 			}
-			if e, _ := got["error"].(string); !strings.Contains(e, "MinimServer[example-mac.local] is not answering") {
+			if e, _ := got["error"].(string); !strings.Contains(e, "MinimServer[example-mac.local] is unavailable") {
 				t.Errorf("error = %q, want the sentence that names the server", e)
 			}
 			if len(probed) != 1 || probed[0] != albumFirstTrack {

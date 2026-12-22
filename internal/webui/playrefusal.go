@@ -85,9 +85,9 @@ const libraryServerOfflineCode = "library-server-offline"
 // so a server that is off reads the same in every answer, plus the code and an
 // English sentence for a client that knows neither.
 func (s *Server) libraryServerOfflineRefusal(slot int, name string, off *libraryKeyUnplayable) *playRefusal {
-	msg := "The music server is not answering. Switch it on and try again."
+	msg := "The media server is unavailable. Switch it on and try again."
 	if off.Server != "" {
-		msg = "The music server " + off.Server + " is not answering. Switch it on and try again."
+		msg = "The media server " + off.Server + " is unavailable. Switch it on and try again."
 	}
 	s.logger.Warn("preset slot recall (app): the key's music server is off, the speaker is not handed its file",
 		"slot", slot, "name", name, "server", off.Server)

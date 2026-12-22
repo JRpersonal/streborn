@@ -1,7 +1,7 @@
 // #1339: a library preset pressed while its music server is switched off. The
 // agent refuses the press with {"code":"library-server-offline","server":...}
 // and the desktop app passes that body through raw (friendlyError). These pin
-// that the tile says the music server is not answering, the toast names the
+// that the tile says the media server is unavailable, the toast names the
 // server, and the preset's own name cannot steer the tile to another message.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ const bundle = (l) => JSON.parse(readFileSync(join(here, 'i18n', 'bundles', `${l
 
 const raw = JSON.stringify({
   code: 'library-server-offline',
-  error: 'The music server MinimServer is not answering. Switch it on and try again.',
+  error: 'The media server MinimServer is unavailable. Switch it on and try again.',
   name: 'Lookup timeout refused', offline: true, server: 'MinimServer', slot: 3,
 });
 
@@ -51,11 +51,11 @@ describe('a library preset whose music server is off', () => {
     const tEn = (k, p) => en[k].replace('{{name}}', p ? p.name : '');
     const tDe = (k, p) => de[k].replace('{{name}}', p ? p.name : '');
     expect(libraryServerOffNotice('MinimServer', tEn))
-      .toBe('The music server MinimServer is not answering. Switch it on and try again.');
+      .toBe('The media server MinimServer is unavailable. Switch it on and try again.');
     expect(libraryServerOffNotice('MinimServer', tDe))
-      .toBe('Der Musikserver MinimServer antwortet nicht. Schalte ihn ein und versuch es noch einmal.');
+      .toBe('Der Medienserver MinimServer ist nicht erreichbar. Schalte ihn ein und versuch es noch einmal.');
     expect(libraryServerOffNotice('', tEn))
-      .toBe('The music server is not answering. Switch it on and try again.');
+      .toBe('The media server is unavailable. Switch it on and try again.');
   });
 
   it('shows the toast on the refusal', () => {
@@ -71,5 +71,31 @@ describe('a library preset whose music server is off', () => {
       expect(b['play.errMusicServerOffHelpAny'], l).toBeTruthy();
       expect(b['play.errMusicServerOffHelpAny'], l).not.toContain('{{name}}');
     }
+  });
+
+  // #2734: a server that is off is "unavailable", not "not answering" or
+  // "did not answer", in every message about it, and the error card's title
+  // names the server.
+  it('says unavailable, not not answering', () => {
+    const keys = ['ui2.library.asleepTitle', 'library.serverAsleep', 'play.errMusicServerOff',
+      'play.errMusicServerOffHelp', 'play.errMusicServerOffHelpAny', 'library.wholeSearchOffline',
+      'library.serverNotAnswering', 'library.notAnsweringWarnTitle', 'library.notAnsweringWarnBody',
+      'library.serverNotAnsweringNote'];
+    const en = bundle('en');
+    const de = bundle('de');
+    for (const k of keys) {
+      expect(en[k], k).toMatch(/unavailable/);
+      expect(en[k], k).not.toMatch(/answer/);
+      expect(de[k], k).toMatch(/nicht erreichbar/);
+      expect(de[k], k).not.toMatch(/antwort/);
+    }
+    for (const l of [...langs, 'it']) {
+      const b = bundle(l);
+      for (const k of ['ui2.library.asleepTitle', 'library.serverAsleep', 'library.wholeSearchOffline']) {
+        expect(b[k], `${l} ${k}`).toContain('{{name}}');
+      }
+    }
+    expect(en['ui2.library.asleepTitle']).toBe('Media server {{name}} is unavailable');
+    expect(en['play.errMusicServerOff']).toBe('Media server unavailable');
   });
 });
