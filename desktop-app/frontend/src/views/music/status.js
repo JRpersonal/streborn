@@ -42,7 +42,7 @@ import {
 import { refreshPresetsIfChanged } from './presets.js';
 import { renderPresets } from './presettiles.js';
 import { noteKeyOutcomes } from './keynote.js';
-import { noteSpotifyInfo } from './keyblocks.js';
+import { askKeyBlocks, noteSpotifyInfo } from './keyblocks.js';
 import { highlightActiveSource } from './sources.js';
 import { syncMusicTabVolumeFromBox } from './volume.js';
 
@@ -129,6 +129,9 @@ export async function refreshStatus() {
     // background (keyoutcome.js), read from the same answer, only while the
     // keys are on screen so a note counts as seen only where it can be.
     if (scope.controls) noteKeyOutcomes(xml);
+    // A key that waits for a login asks again here: nothing else would tell the
+    // app that somebody just picked the speaker in Spotify (#2722).
+    if (scope.controls) askKeyBlocks(state.currentBox, state.presets);
     // The station name wins when the speaker (or the agent, #1170) reports one:
     // with the track shown on the speaker display, itemName carries the song.
     const name = decodeXmlEntities((xml.match(/<stationName>([^<]+)<\/stationName>/) || [])[1]

@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "De speaker antwoordde niet. Probeer het zo opnieuw.",
   "alarms.time": "Tijd",
   "alarms.days": "Dagen",
+  "keyMenu.tip": "Acties",
   "keyMenu.actions": "Acties voor {{key}}",
   "keyMenu.actionsOn": "Acties voor {{key}} op {{speaker}}",
   "keyMenu.copy": "Naar andere toetsen kopiëren…",

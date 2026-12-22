@@ -68,7 +68,7 @@ import { renderKeyNotes } from './keynote.js';
 import { wireKeyActionsMenu } from './keysmenu.js';
 import { keyFocusMark, keyReport, restoreKeyFocus, syncUi2Keys } from './ui2radio.js';
 import { reducedMotion, ui2KeyHoldOpts } from './ui2keyedit.js';
-import { askKeyBlocks, keyBlockOn, onKeyBlocksChange } from './keyblocks.js';
+import { askKeyBlocks, keyBlockOn, onKeyBlocksChange, speakerHasLogin } from './keyblocks.js';
 import { keyBlockBadgeHTML } from '../../spotifykeyblock.js';
 import { syncKeyBlockTip, wireKeyBlockTips } from '../../keyblocktip.js';
 import { canShare, openKeyShare } from '../../keyshare/dialog.js';
@@ -87,7 +87,15 @@ function wireKeyBlocks() {
   keyBlocksWired = true;
   wireKeyBlockTips();
   onKeyBlocksChange((host) => {
-    if (state.currentBox && state.currentBox.host === host && $('presets')) renderPresets();
+    if (!state.currentBox || state.currentBox.host !== host) return;
+    // Somebody picked the speaker in Spotify: the "tap it once" a press left
+    // on a key is done, whether or not a key was pressed since (#2722).
+    if (speakerHasLogin(host)) {
+      for (const slot of Object.keys(state.presetErrors)) {
+        if (state.presetErrors[slot] === t('play.errSpotifyLogin')) delete state.presetErrors[slot];
+      }
+    }
+    if ($('presets')) renderPresets();
   });
 }
 
@@ -377,9 +385,12 @@ export function renderPresets() {
       // The head carries one "more" button, shown on hover or keyboard focus
       // (style.css); its menu holds Copy to other keys, Rename and Clear key
       // (keymenu.js, discussion #1587).
-      const blockBadge = keyBlockBadgeHTML(keyBlockOn(state.currentBox && state.currentBox.host, p), t, { slot: i, scope: 'tiles' });
+      const block = keyBlockOn(state.currentBox && state.currentBox.host, p);
+      // A press just said the same in its error line: once is enough.
+      const saidByPress = hasErr && block && block.kind === 'nobody';
+      const blockBadge = saidByPress ? '' : keyBlockBadgeHTML(block, t, { slot: i, scope: 'tiles' });
       div.innerHTML = `
-        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${keyMenuButtonHTML(i, t('keyMenu.actions', { key: label }))}</span></div>
+        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${keyMenuButtonHTML(i, t('keyMenu.actions', { key: label }), t('keyMenu.tip'))}</span></div>
         <div class="preset-body">
           ${logo}
           <div class="preset-text">

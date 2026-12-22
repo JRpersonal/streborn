@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "L'enceinte n'a pas répondu. Réessaie dans un instant.",
   "alarms.time": "Heure",
   "alarms.days": "Jours",
+  "keyMenu.tip": "Actions",
   "keyMenu.actions": "Actions pour {{key}}",
   "keyMenu.actionsOn": "Actions pour {{key}} sur {{speaker}}",
   "keyMenu.copy": "Copier vers d'autres touches…",

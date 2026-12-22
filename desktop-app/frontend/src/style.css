@@ -2386,12 +2386,14 @@ html.a11y-contrast .key-blocked { border-color: var(--signal-red); background: t
 /* "Sign in again": a rejected login, which one tap usually clears, in the
    warning colour; red stays for an account Spotify refuses (#2318). "No
    account" too: a key saved without one is fixed by saving it again. */
+.key-blocked[data-kind="nobody"],
 .key-blocked[data-kind="noAccount"],
 .key-blocked[data-kind="login"] {
   border-color: color-mix(in srgb, var(--signal-yellow) 55%, transparent);
   background: color-mix(in srgb, var(--signal-yellow) 12%, transparent);
   color: var(--signal-yellow);
 }
+html.a11y-contrast .key-blocked[data-kind="nobody"],
 html.a11y-contrast .key-blocked[data-kind="noAccount"],
 html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-yellow); background: transparent; }
 .key-blocked-tip {
@@ -2467,7 +2469,9 @@ html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-
 }
 .key-menu[hidden] { display: none; }
 .key-menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   min-height: 32px;
   padding: 6px 10px;

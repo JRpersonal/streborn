@@ -9,7 +9,8 @@ import {
   accountBoundURI, blockInfoFromReply, keyBlock, keyBlockBadgeHTML, keyBlockSignature, keyBlockTip, keyBlockWord,
 } from './spotifykeyblock.js';
 import {
-  KEY_BLOCK_MAX_AGE_MS, askKeyBlocks, keyBlockOn, keyBlocksSigOn, noteSpotifyInfo, onKeyBlocksChange, resetKeyBlocks,
+  KEY_BLOCK_MAX_AGE_MS, KEY_LOGIN_WAIT_MS, askKeyBlocks, expireKeyBlocks, keyBlockOn, keyBlocksSigOn, noteSpotifyInfo,
+  onKeyBlocksChange, resetKeyBlocks, speakerHasLogin,
 } from './views/music/keyblocks.js';
 import { placeTip } from './keyblocktip.js';
 import { setLocale, t } from './i18n/index.js';
@@ -285,11 +286,15 @@ describe('phone remote copy of the key rule', () => {
     ${extract('spAccountBoundURI')}
     ${extract('spBlockInfoFromReply')}
     ${extract('spKeyBlock')}
+    ${extract('spAccountBlock')}
     return { bound: spAccountBoundURI, info: spBlockInfoFromReply, block: spKeyBlock };`)();
 
   const replies = [
     null,
     { account: ANNA, canRecall: true },
+    // #2722: no login on the speaker at all, alone and next to a refused account.
+    { account: '', canRecall: false },
+    { account: '', canRecall: false, blockedAccounts: [{ account: ANNA, kind: 'refused', free: true }, { account: BEN, kind: 'refused', keysPlay: true }] },
     reply([]),
     reply([{ account: ANNA, kind: 'refused' }, { account: BEN, kind: 'refused', free: true }, { account: CARL, kind: 'loginRejected' }], BEN),
     reply([{ account: ANNA, kind: 'refused', keysPlay: true }, { account: BEN, kind: 'refused', keysPlay: true }], BEN),
@@ -326,9 +331,52 @@ describe('phone remote copy of the key rule', () => {
   });
 });
 
+describe('a speaker without any Spotify login (#2722)', () => {
+  const none = blockInfoFromReply({ account: '', canRecall: false, blockedAccounts: [{ account: ANNA, kind: 'refused', free: true }] });
+
+  it('badges every Spotify key before the first press, in amber, and keeps the more specific badge', () => {
+    expect(keyBlock(key(1, BEN), none)).toEqual({ kind: 'nobody' });
+    expect(keyBlock(key(2, ''), none)).toEqual({ kind: 'nobody' });
+    expect(keyBlock(key(3, ANNA), none)).toEqual({ kind: 'free' });
+    expect(keyBlock({ slot: 4, type: 'radio' }, none)).toBeNull();
+    setLocale('en');
+    expect(keyBlockWord({ kind: 'nobody' }, t)).toBe('Not logged in');
+    expect(keyBlockTip({ kind: 'nobody' }, t)).toBe(t('play.errSpotifyLoginHelp'));
+    expect(readFileSync(join(here, 'style.css'), 'utf8')).toMatch(/\.key-blocked\[data-kind="nobody"\],/);
+  });
+
+  it('is no badge for a saved login that is not active yet, or for an agent that does not say', () => {
+    expect(keyBlock(key(1, BEN), blockInfoFromReply({ account: '', canRecall: true }))).toBeNull();
+    expect(keyBlock(key(1, BEN), blockInfoFromReply({ account: '' }))).toBeNull();
+  });
+});
+
 describe('keyblocks: what each speaker said, and when it is asked', () => {
   const BOX = { host: '192.0.2.10', port: 8888 };
   beforeEach(() => resetKeyBlocks());
+
+  it('asks again soon while a key waits for a login, and drops the mark once somebody logged in', async () => {
+    const seen = [];
+    onKeyBlocksChange((h) => seen.push(h));
+    noteSpotifyInfo(BOX.host, { account: '', canRecall: false }, 0);
+    expect(keyBlockOn(BOX.host, key(1, BEN))).toEqual({ kind: 'nobody' });
+    expect(speakerHasLogin(BOX.host)).toBe(false);
+    const ask = async () => ({ account: BEN, canRecall: true });
+    expect(askKeyBlocks(BOX, [key(1, BEN)], KEY_LOGIN_WAIT_MS - 1, ask)).toBe(false);
+    expect(askKeyBlocks(BOX, [key(1, BEN)], KEY_LOGIN_WAIT_MS + 1, ask)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(keyBlockOn(BOX.host, key(1, BEN))).toBeNull();
+    expect(speakerHasLogin(BOX.host)).toBe(true);
+    expect(seen).toEqual([BOX.host, BOX.host]);
+  });
+
+  it('asks at once after a press the speaker refused for want of a login', () => {
+    noteSpotifyInfo(BOX.host, reply([], ANNA), Date.now());
+    const ask = async () => ({ account: '', canRecall: false });
+    expect(askKeyBlocks(BOX, [key(1, ANNA)], Date.now(), ask)).toBe(false);
+    expireKeyBlocks(BOX.host);
+    expect(askKeyBlocks(BOX, [key(1, ANNA)], Date.now(), ask)).toBe(true);
+  });
 
   it('asks a speaker with a Spotify key once, and not again while its answer is fresh', async () => {
     const asked = [];

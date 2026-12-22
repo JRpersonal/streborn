@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Garsiakalbis neatsakė. Netrukus bandykite dar kartą.",
   "alarms.time": "Laikas",
   "alarms.days": "Dienos",
+  "keyMenu.tip": "Veiksmai",
   "keyMenu.actions": "{{key}} veiksmai",
   "keyMenu.actionsOn": "{{key}} veiksmai ({{speaker}})",
   "keyMenu.copy": "Kopijuoti į kitus mygtukus…",

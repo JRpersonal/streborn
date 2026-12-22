@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Głośnik nie odpowiedział. Spróbuj ponownie za chwilę.",
   "alarms.time": "Godzina",
   "alarms.days": "Dni",
+  "keyMenu.tip": "Opcje",
   "keyMenu.actions": "Opcje: {{key}}",
   "keyMenu.actionsOn": "Opcje: {{key}} ({{speaker}})",
   "keyMenu.copy": "Skopiuj na inne przyciski…",

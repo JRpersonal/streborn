@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "لم تستجب السمّاعة. حاول مرة أخرى بعد قليل.",
   "alarms.time": "الوقت",
   "alarms.days": "الأيام",
+  "keyMenu.tip": "إجراءات",
   "keyMenu.actions": "إجراءات {{key}}",
   "keyMenu.actionsOn": "إجراءات {{key}} على {{speaker}}",
   "keyMenu.copy": "نسخ إلى أزرار أخرى…",

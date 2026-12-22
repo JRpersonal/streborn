@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Højttaleren svarede ikke. Prøv igen om et øjeblik.",
   "alarms.time": "Tid",
   "alarms.days": "Dage",
+  "keyMenu.tip": "Handlinger",
   "keyMenu.actions": "Handlinger for {{key}}",
   "keyMenu.actionsOn": "Handlinger for {{key}} på {{speaker}}",
   "keyMenu.copy": "Kopiér til andre taster…",

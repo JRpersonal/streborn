@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "The speaker did not answer. Try again in a moment.",
   "alarms.time": "Time",
   "alarms.days": "Days",
+  "keyMenu.tip": "Actions",
   "keyMenu.actions": "Actions for {{key}}",
   "keyMenu.actionsOn": "Actions for {{key}} on {{speaker}}",
   "keyMenu.copy": "Copy to other keys…",
