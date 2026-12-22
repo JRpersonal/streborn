@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Колонка не відповіла. Спробуйте ще раз за мить.",
   "alarms.time": "Час",
   "alarms.days": "Дні",
+  "keyMenu.tip": "Дії",
   "keyMenu.actions": "Дії для {{key}}",
   "keyMenu.actionsOn": "Дії для {{key}} ({{speaker}})",
   "keyMenu.copy": "Копіювати на інші кнопки…",

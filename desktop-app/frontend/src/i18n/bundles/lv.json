@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Skaļrunis neatbildēja. Pēc brīža mēģiniet vēlreiz.",
   "alarms.time": "Laiks",
   "alarms.days": "Dienas",
+  "keyMenu.tip": "Darbības",
   "keyMenu.actions": "{{key}} darbības",
   "keyMenu.actionsOn": "{{key}} darbības ({{speaker}})",
   "keyMenu.copy": "Kopēt uz citām pogām…",

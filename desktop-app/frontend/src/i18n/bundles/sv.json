@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Högtalaren svarade inte. Försök igen om en stund.",
   "alarms.time": "Tid",
   "alarms.days": "Dagar",
+  "keyMenu.tip": "Åtgärder",
   "keyMenu.actions": "Åtgärder för {{key}}",
   "keyMenu.actionsOn": "Åtgärder för {{key}} på {{speaker}}",
   "keyMenu.copy": "Kopiera till andra knappar…",

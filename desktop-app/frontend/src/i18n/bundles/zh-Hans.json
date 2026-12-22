@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "音箱没有响应。请稍后再试。",
   "alarms.time": "时间",
   "alarms.days": "日期",
+  "keyMenu.tip": "操作",
   "keyMenu.actions": "{{key}}的操作",
   "keyMenu.actionsOn": "{{speaker}} 上{{key}}的操作",
   "keyMenu.copy": "复制到其他按键…",

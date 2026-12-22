@@ -24,7 +24,9 @@ func TestPhoneRemoteMarksSilentSpotifyKeys(t *testing.T) {
 		"if (!np || typeof np !== 'object' || np.canRecall === null || np.canRecall === undefined) return;",
 		// Asked at most every five minutes, or once right after a key note.
 		"var SP_BLOCK_MAX_AGE_MS = 5 * 60 * 1000;",
-		"if (!force && spBlockAt && Date.now() - spBlockAt < SP_BLOCK_MAX_AGE_MS) return;",
+		// Sooner while a key waits for a login made in the Spotify app (#2722).
+		"if (!force && spBlockAt && Date.now() - spBlockAt < (waits ? 10000 : SP_BLOCK_MAX_AGE_MS)) return;",
+		"if (block.kind === 'nobody') return [T.spNeedPick];",
 		"if (fresh) askKeyBlocks(true);",
 		// The mark on the tile, after the number, and the words in the editor.
 		"keyNumHTML(i) + keyBlockMarkHTML(kb) +",

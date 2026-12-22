@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "A caixa de som não respondeu. Tente de novo daqui a pouco.",
   "alarms.time": "Horário",
   "alarms.days": "Dias",
+  "keyMenu.tip": "Ações",
   "keyMenu.actions": "Ações de {{key}}",
   "keyMenu.actionsOn": "Ações de {{key}} em {{speaker}}",
   "keyMenu.copy": "Copiar para outras teclas…",

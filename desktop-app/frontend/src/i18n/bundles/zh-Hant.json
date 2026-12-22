@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "喇叭沒有回應。請稍後再試一次。",
   "alarms.time": "時間",
   "alarms.days": "星期",
+  "keyMenu.tip": "操作",
   "keyMenu.actions": "{{key}}的操作",
   "keyMenu.actionsOn": "{{speaker}} 上{{key}}的操作",
   "keyMenu.copy": "複製到其他按鍵…",

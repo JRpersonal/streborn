@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "L'altoparlante non ha risposto. Riprova tra un momento.",
   "alarms.time": "Ora",
   "alarms.days": "Giorni",
+  "keyMenu.tip": "Azioni",
   "keyMenu.actions": "Azioni per {{key}}",
   "keyMenu.actionsOn": "Azioni per {{key}} su {{speaker}}",
   "keyMenu.copy": "Copia su altri tasti…",

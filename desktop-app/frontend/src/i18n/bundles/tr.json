@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Hoparlör yanıt vermedi. Birazdan tekrar deneyin.",
   "alarms.time": "Saat",
   "alarms.days": "Günler",
+  "keyMenu.tip": "İşlemler",
   "keyMenu.actions": "{{key}} için işlemler",
   "keyMenu.actionsOn": "{{speaker}} üzerinde {{key}} için işlemler",
   "keyMenu.copy": "Diğer tuşlara kopyala…",

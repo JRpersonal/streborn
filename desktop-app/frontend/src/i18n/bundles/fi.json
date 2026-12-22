@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Kaiutin ei vastannut. Yritä hetken kuluttua uudelleen.",
   "alarms.time": "Aika",
   "alarms.days": "Päivät",
+  "keyMenu.tip": "Toiminnot",
   "keyMenu.actions": "Toiminnot: {{key}}",
   "keyMenu.actionsOn": "Toiminnot: {{key}} ({{speaker}})",
   "keyMenu.copy": "Kopioi muihin näppäimiin…",

@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "Der Lautsprecher hat nicht geantwortet. Versuch es gleich noch einmal.",
   "alarms.time": "Uhrzeit",
   "alarms.days": "Tage",
+  "keyMenu.tip": "Aktionen",
   "keyMenu.actions": "Aktionen für {{key}}",
   "keyMenu.actionsOn": "Aktionen für {{key}} auf {{speaker}}",
   "keyMenu.copy": "Auf andere Tasten kopieren…",

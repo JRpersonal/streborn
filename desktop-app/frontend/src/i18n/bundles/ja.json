@@ -3433,6 +3433,7 @@
   "sleepTimer.unreachable": "スピーカーが応答しませんでした。少ししてからもう一度お試しください。",
   "alarms.time": "時刻",
   "alarms.days": "曜日",
+  "keyMenu.tip": "操作",
   "keyMenu.actions": "{{key}}の操作",
   "keyMenu.actionsOn": "{{speaker}}の{{key}}の操作",
   "keyMenu.copy": "ほかのキーにコピー…",

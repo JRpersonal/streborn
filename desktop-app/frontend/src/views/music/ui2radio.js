@@ -347,7 +347,6 @@ export function syncUi2Keys() {
     if (more) {
       const name = t('keyMenu.actionsOn', { key: keyLabel(slot, t), speaker });
       more.setAttribute('aria-label', name);
-      more.title = name;
     }
   });
   // The choices of a key follow the rebuilt grid (another speaker closes them).
