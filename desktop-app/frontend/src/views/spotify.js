@@ -37,7 +37,7 @@ import { pairDisplayName } from '../stereoNames.js';
 import { deezerCardMarkup, renderDeezerCard } from './deezercard.js';
 import { fillUSServices, usServicesCardMarkup } from './usservicescard.js';
 import {
-  SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, siriusxmTabStatus, spotifyOwnRefused, spotifyPlayOpen, spotifyStateLine, spotifyTabStatus,
+  SIRIUSXM_VOTE_URL, noSpeakerLine, siriusxmStateKey, siriusxmTabStatus, spotifyOwnRefusal, spotifyPlayOpen, spotifyStateLine, spotifyTabStatus,
 } from './musicservices.js';
 import { applyServiceTab, serviceTabsMarkup, servicePanelOpen, setServiceStatus, syncServiceSpeaker, wireServiceTabs } from './mstabs.js';
 import { savedBaseURL, streamServerSetupMarkup, wireStreamServerSetup } from './streamsource.js';
@@ -296,7 +296,7 @@ function spotifyStateFromRows(rows) {
   const row = rows.find((r) => r.host === box.host && (!r.port || !box.port || r.port === box.port)) || null;
   setSpotifyState(spotifyStateLine(row, box, t));
   showRefusal(row && row.refused ? row.refusal : null, (row && row.blocked) || []);
-  setServiceStatus('spotify', spotifyTabStatus(row, box, spotifyOwnRefused(row)));
+  setServiceStatus('spotify', spotifyTabStatus(row, box, spotifyOwnRefusal(row)));
   foldPlayFor(row, box);
 }
 
@@ -335,7 +335,7 @@ async function refreshSpotifyState() {
   const refusal = refusalFromReply(reply);
   setSpotifyState(spotifyStateLine(row, box, t));
   showRefusal(refusal, row.blocked);
-  setServiceStatus('spotify', spotifyTabStatus(row, box, !!refusal || spotifyOwnRefused(row)));
+  setServiceStatus('spotify', spotifyTabStatus(row, box, spotifyOwnRefusal(row, refusal)));
   foldPlayFor(row, box);
 }
 

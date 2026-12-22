@@ -45,6 +45,7 @@ import {
   showToast,
 } from '../../utils.js';
 import { renderPresets } from './presettiles.js';
+import { presetErrorTip } from '../../spotifykeyblock.js';
 import { mstate } from './state.js';
 import { transferReport } from './ui2radio.js';
 import { reviewKeyCopy } from '../../shell2/keycopyreview.js';
@@ -513,7 +514,18 @@ export function decodeProxyUrl(loc) {
 // play-state -> CSS-class + i18n-key mapping in one place.
 export function presetStateLabel(slot, isActive, hasErr, retrying = false) {
   if (hasErr) {
-    return `<div class="preset-state state-err">&#9888; ${escapeHtml(state.presetErrors[slot])}</div>`;
+    const msg = state.presetErrors[slot];
+    const tip = presetErrorTip(msg, t);
+    // A Spotify press that needs Premium (or the (STR) entry picked once)
+    // carries what to do in the shared key tooltip (keyblocktip.js): on
+    // hover, on keyboard focus and on a tap, like the key's "Blocked" badge
+    // (#1587). A press on it opens the tooltip, never the key again
+    // (utils.js isKeyChrome).
+    if (tip) {
+      return `<div class="preset-state state-err"><span class="key-err-tip" role="button" tabindex="0" data-slot="${escapeAttr(String(slot))}" data-scope="err"`
+        + ` aria-label="${escapeAttr(`${msg}: ${tip}`)}" data-key-tip="${escapeAttr(tip)}">&#9888; ${escapeHtml(msg)}</span></div>`;
+    }
+    return `<div class="preset-state state-err">&#9888; ${escapeHtml(msg)}</div>`;
   }
   // A stuck Spotify key the agent is about to recall (#2228): still starting,
   // in the starting colour, whether or not the speaker reads it as selected

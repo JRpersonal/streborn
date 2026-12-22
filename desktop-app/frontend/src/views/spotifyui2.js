@@ -30,7 +30,7 @@ import { parsePresetConflict, presetConflictNote } from '../presetmove.js';
 import { saveSpotifyToSlot, presetMoveOffer } from './music/save.js';
 import { loadPresets } from './music/presets.js';
 import { refreshStatus } from './music/status.js';
-import { accountLineHTML, accountRow, accountText, keySlots, spotifyPlaying, syncOptionLabel, syncSources, syncWarning } from './spotifyui2model.js';
+import { accountLineHTML, accountRow, accountText, freePlanKey, keySlots, spotifyPlaying, syncOptionLabel, syncSources, syncWarning } from './spotifyui2model.js';
 import { noteSpotifyInfo } from './music/keyblocks.js';
 import { boxPresetRows, clampRow, keyHint, keyLabel, keyNum, markRow2Seen } from '../presetrows.js';
 import { wireRowTabs } from './music/presettiles.js';
@@ -562,7 +562,7 @@ function paintAccounts() {
     list = `<ul class="sp2-acct-list">${rows.map((r) => {
       const [tone, pill] = PILL[r.state] || PILL.unknown;
       const plan = r.state === 'in' || r.state === 'saved'
-        ? (r.plan === 'premium' ? t('ui2.spotify.acct.premium') : (r.plan === 'free' ? t('ui2.spotify.acct.free') : ''))
+        ? (r.plan === 'premium' ? t('ui2.spotify.acct.premium') : (r.plan === 'free' ? t(freePlanKey(r)) : ''))
         : '';
       // The selected speaker's notice stands unfolded at the top of the
       // Spotify section (spotify.js showRefusal), so its row keeps the first

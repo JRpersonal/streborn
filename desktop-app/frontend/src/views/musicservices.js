@@ -158,9 +158,14 @@ const STATUS_NONE = tabStatus('');
 // spotifyTabStatus: the selected speaker's Spotify login, from its accounts
 // row (the one the heading line names). refused: Spotify refuses the account
 // on (STR); it is still the service the speaker uses, so the tab says so in
-// the warning tone and stays the default.
+// the warning tone and stays the default. refused 'free' (spotifyOwnRefusal):
+// the account is a free one, which Premium cures, so the tab says "Needs
+// Premium" and not "Account refused", which read as blocked for good to an
+// owner whose Premium had only run out (discussion #2737). Any other truthy
+// refused is Spotify's own refusal of a Premium account.
 export function spotifyTabStatus(row, box, refused = false) {
   if (noSpeakerLine(box)) return STATUS_NONE;
+  if (refused === 'free') return tabStatus('musicServices.tab.needsPremium', 'use', 'warn');
   if (refused) return tabStatus('musicServices.tab.refused', 'use', 'warn');
   switch (row && row.state) {
     case 'in': return tabStatus('ui2.spotify.acct.pillIn', 'use', 'ok');
@@ -179,7 +184,23 @@ export function spotifyTabStatus(row, box, refused = false) {
 // "Account refused" on the tab and took it for the account that plays
 // (#2318). The section's panel names the blocked accounts instead.
 export function spotifyOwnRefused(row) {
-  return !!(row && (row.refused || (row.blocked || []).some((b) => b && b.current)));
+  return !!spotifyOwnRefusal(row);
+}
+
+// spotifyOwnRefusal says why Spotify blocks the account logged in now, for
+// the tab (spotifyTabStatus): 'free' when the speaker knows it for a free (or
+// lapsed) account, 'refused' for any other refusal, '' when it plays.
+// refusal is a fresh refusalFromReply of the same speaker, when the caller
+// has one; it goes before the row's own. The speaker lists a free logged-in
+// account among its blocked ones without recording a refusal (the agent's
+// freeActiveAccountLocked), so the blocked entry's free decides then.
+export function spotifyOwnRefusal(row, refusal = null) {
+  const ref = refusal || (row && row.refused ? row.refusal : null);
+  if (ref) return ref.free ? 'free' : 'refused';
+  if (row && row.refused) return 'refused';
+  const own = ((row && row.blocked) || []).find((b) => b && b.current);
+  if (!own) return '';
+  return own.free ? 'free' : 'refused';
 }
 
 // deezerTabStatus: the speaker's Deezer state in the words of the card's pill

@@ -153,7 +153,7 @@ export function accountLineHTML(text, plan, free) {
 // the speaker merely learned a name for: after copying two accounts the list
 // named only one (Jens, 2026-12-20).
 export function accountRow(box, reply, names, stored, presets, held) {
-  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', others: [], refused: false, refusal: null, blocked: [] };
+  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', others: [], othersPlay: false, refused: false, refusal: null, blocked: [] };
   if (box.offline) return { ...row, state: 'offline' };
   const np = reply || null;
   const canRecall = np && np.canRecall !== null && np.canRecall !== undefined ? !!np.canRecall : undefined;
@@ -191,7 +191,40 @@ export function accountRow(box, reply, names, stored, presets, held) {
   }
   row.others = [...others].sort((a, b) => a.localeCompare(b));
   if (Array.isArray(held)) row.others = heldOthers(held, id || kept, known, blockedIds);
+  row.othersPlay = othersPlay(np.blockedAccounts, held, id || kept, blockedIds, presets);
   return row;
+}
+
+// othersPlay says whether a Spotify key on the speaker still plays while the
+// account logged in now cannot (a free one): the speaker says a blocked
+// account's keys play with another account it knows to work (keysPlay in its
+// own blockedAccounts, read raw: the list drawn leaves it off the logged-in
+// account, whose own notice is about what plays now), or
+// another login the speaker holds, which Spotify does not block, has a key
+// of its own here. held is the speaker's logins (an agent that lists them
+// all), presets its keys; without either only the speaker's keysPlay counts. Keys saved with
+// a Premium account that is not signed in on the speaker play with the free
+// one and stay silent, so "Premium keys still play" was wrong there
+// (discussion #2737).
+function othersPlay(blocked, held, current, blockedIds, presets) {
+  if ((Array.isArray(blocked) ? blocked : []).some((b) => b && b.keysPlay)) return true;
+  if (!Array.isArray(held) || !Array.isArray(presets)) return false;
+  const cur = String(current || '').trim().toLowerCase();
+  const keyed = new Set(presets
+    .filter((p) => p && p.type === 'spotify')
+    .map((p) => String(p.account || '').trim().toLowerCase())
+    .filter(Boolean));
+  return held.some((l) => {
+    const acct = String((l && l.account) || '').trim();
+    return !!acct && acct.toLowerCase() !== cur && !(l && l.active) && !blockedIds.has(acct) && keyed.has(acct.toLowerCase());
+  });
+}
+
+// freePlanKey is the i18n key of a Free account row's plan line: keys of
+// another account signed in here still play (othersPlay), or every Spotify
+// key stays silent until a Premium account is signed in on the speaker.
+export function freePlanKey(row) {
+  return row && row.othersPlay ? 'ui2.spotify.acct.freeOthersPlay' : 'ui2.spotify.acct.freeSilent';
 }
 
 // heldOthers are the stored logins of a speaker beside the one it plays with
