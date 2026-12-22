@@ -818,6 +818,90 @@ func TestNoStickNoEntry(t *testing.T) {
 	}
 }
 
+// #2734: an install stick prepared on a Mac (EFI partition first, STR's files
+// on the second) was plugged into an ST10, the phone's Find tab said "the USB
+// stick in this speaker is an ST Reborn install stick", and the line stayed
+// after the stick was pulled. The server list must lose the stick's line the
+// moment the stick is gone: on the next request alone, and after the kernel's
+// disconnect line, with the firmware's mounts gone or still listed.
+func TestAPulledInstallStickLeavesTheServerList(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		kernelLine   bool
+		mountsLinger bool
+	}{
+		{"next request", false, false},
+		{"kernel disconnect line", true, false},
+		{"firmware mounts still listed", false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFakeStick(t, "rhino")
+			usbSettleDelays = []time.Duration{0, 0, 0, 0}
+			efi, data := t.TempDir(), t.TempDir()
+			f.put(efi, "EFI/BOOT/x")
+			f.put(data, "run.sh", "streborn-armv7l", "version.txt", "Music/a.mp3")
+			f.disk(macDisk(gptTypeESP, gptTypeBasicData))
+			f.plug(labelledFAT32("EFI"))
+			f.plugSecondPartition(fatSector("fat32", 32))
+			f.firmwareMountPart("sda1", efi)
+			f.firmwareMountPart("sda2", data)
+			s, logs := usbTestServer(t)
+
+			if row, ok := usbRow(listServers(t, s)); !ok || row.Refusal != usbRefusalInstallStick {
+				t.Fatalf("plugged in: usb row %+v %v, want the install-stick line", row, ok)
+			}
+
+			f.unplug()
+			if !c.mountsLinger {
+				f.mu.Lock()
+				f.mounts = nil
+				f.writeMountsLocked()
+				f.mu.Unlock()
+			}
+			if c.kernelLine {
+				s.OnUSBDiskLine(false)
+				deadline := time.Now().Add(5 * time.Second)
+				for !strings.Contains(logs.String(), "no USB stick in the speaker") {
+					if time.Now().After(deadline) {
+						t.Fatalf("the disconnect line never looked at the stick:\n%s", logs.String())
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+				if snap := s.USBMusicDebug().(usbMusicDebugView).usbMusicSnapshot; snap.Present || snap.Refusal != "" || snap.LastKernelEvent != "gone" {
+					t.Fatalf("after the disconnect line: %+v", snap)
+				}
+			}
+			if row, ok := usbRow(listServers(t, s)); ok {
+				t.Fatalf("unplugged: the stick's line is still listed: %+v", row)
+			}
+			if snap := s.USBMusicDebug().(usbMusicDebugView).usbMusicSnapshot; snap.Present || snap.Refusal != "" || snap.Classification != "" {
+				t.Fatalf("unplugged: snapshot %+v", snap)
+			}
+		})
+	}
+}
+
+// The phone page reads the server list, and with it the stick's line, again
+// each time the Find tab opens and when the page comes back to the
+// foreground, not only once at page load (#2734).
+func TestPhoneRemoteRereadsTheStickLineOnTheFindTab(t *testing.T) {
+	i := strings.Index(indexHTML, "function showTab(name) {")
+	if i < 0 {
+		t.Fatal("the phone page has no showTab")
+	}
+	fn := indexHTML[i : i+strings.Index(indexHTML[i:], "\n}\n")]
+	if !strings.Contains(fn, "if (name === 'Browse') loadBrowseServers()") {
+		t.Error("opening the Find tab does not read the server list again, so a pulled stick's line stays")
+	}
+	j := strings.Index(indexHTML, "function refreshAll(){")
+	if j < 0 {
+		t.Fatal("the phone page has no refreshAll")
+	}
+	if all := indexHTML[j : j+strings.Index(indexHTML[j:], "\n}\n")]; !strings.Contains(all, "loadBrowseServers()") {
+		t.Error("coming back to the foreground does not read the server list again")
+	}
+}
+
 // startUSBAgent serves the agent's /usb/ routes on a test listener and makes it
 // the loopback address the agent browses itself on.
 func startUSBAgent(t *testing.T, s *Server) *httptest.Server {

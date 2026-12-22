@@ -6590,7 +6590,7 @@ async function loadVersion() {
 // refreshAll re-fetches every panel at once (used by pull-to-refresh and on
 // regaining foreground), with a short minimum so the spinner does not flash.
 function refreshAll(){
-  var work = Promise.all([loadSettings(), loadPresets(), refreshStatus(), refreshWedge(), loadPeers(), loadVersion(), loadZone(), loadSleep(), loadAlarms(), loadMusicLib(), loadFavorites(true), loadPlayMode()]).catch(function(){});
+  var work = Promise.all([loadSettings(), loadPresets(), refreshStatus(), refreshWedge(), loadPeers(), loadVersion(), loadZone(), loadSleep(), loadAlarms(), loadMusicLib(), loadFavorites(true), loadPlayMode(), loadBrowseServers()]).catch(function(){});
   var minSpin = new Promise(function(r){ setTimeout(r, 500); });
   return Promise.all([work, minSpin]);
 }
@@ -6965,6 +6965,11 @@ function showTab(name) {
   if (name === 'More') loadZone();
   // Favourites change from the desktop app too (#1389).
   if (name === 'Browse') loadFavorites(true).catch(function(){});
+  // The server list carries the USB stick's line ("this is an install
+  // stick"), and a stick comes and goes while the page stays open: read once
+  // at page load, the line stayed after the stick was pulled (#2734). One GET
+  // per visit to the tab; the agent looks at sysfs when asked, no poll.
+  if (name === 'Browse') loadBrowseServers().catch(function(){});
 }
 (function wireTabs(){
   TAB_IDS.forEach(function(t){
