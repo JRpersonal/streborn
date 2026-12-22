@@ -11658,6 +11658,11 @@ async function ssToggle(btn, song, current) {
   btn.disabled = true;
   var note = '';
   try {
+    // The player's 👍 does what the remote's thumbs key does: on STR's own
+    // Spotify it also saves the song to (or removes it from) Liked Songs.
+    // Any other source answers 409 here, and the saved songs list below is
+    // the whole action then.
+    if (current) { try { await fetch('/api/spotify/liked', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ liked: !pressed }) }); } catch (e) {} }
     if (pressed && song && song.title) {
       var ids = ssIdsFor(song.artist, song.title);
       for (var i = 0; i < ids.length; i++) await fetch('/api/saved-songs?id=' + encodeURIComponent(ids[i]), { method: 'DELETE' });

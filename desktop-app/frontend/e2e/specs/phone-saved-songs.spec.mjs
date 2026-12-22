@@ -65,7 +65,11 @@ test.describe('the player', () => {
     const btn = page.locator('#ssNowBtn');
     await expect(page.locator('#ssNow')).toBeVisible();
     await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    // Like the remote's thumbs key, the player's 👍 also asks for the Spotify
+    // like; the speaker refuses it when STR's Spotify is not what plays.
+    const like = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/api/spotify/liked'));
     await btn.click();
+    expect(JSON.parse((await like).postData() || '{}')).toEqual({ liked: true });
     await expect(btn).toHaveAttribute('aria-pressed', 'true');
     expect(handler.calls.some((c) => c.method === 'POST' && c.url.includes('/api/saved-songs?current=1'))).toBe(true);
     await expect(page.locator('#ssNowNote')).toContainText('Saved: The Demo Band - Morning Light');
