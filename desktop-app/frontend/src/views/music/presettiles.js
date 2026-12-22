@@ -73,6 +73,10 @@ import { keyBlockBadgeHTML } from '../../spotifykeyblock.js';
 import { syncKeyBlockTip, wireKeyBlockTips } from '../../keyblocktip.js';
 import { canShare, openKeyShare } from '../../keyshare/dialog.js';
 import { keyMenuButtonHTML, wireKeyMenus } from './keymenu.js';
+import { keyLogoKeeper } from '../../keylogokeep.js';
+
+// The key pictures survive a redraw that does not change them (keylogokeep.js).
+const keyLogos = keyLogoKeeper();
 
 // wireKeyBlocks draws the keys again when the speaker they belong to says
 // something new about its blocked Spotify accounts, and wires the badge's
@@ -388,6 +392,9 @@ export function renderPresets() {
         ${hint}
         <div class="long-press-bar" id="lp-bar-${i}"></div>
       `;
+      // The same picture as the last draw keeps its element, so a redraw
+      // never flashes the letter tile before the resolved picture is back.
+      keyLogos.place(i, logo, div.querySelector('img.preset-logo'));
     } else if (bp && lostStrKey(bp)) {
       // A key STR itself wrote that the store no longer backs: the firmware
       // kept it across a removal and reinstall of STR, the stream behind it

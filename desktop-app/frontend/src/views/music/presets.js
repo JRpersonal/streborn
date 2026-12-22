@@ -131,8 +131,16 @@ export async function setPresetIfUnchanged(box, cached, patch) {
   // that has the LIVE preset in hand (#978).
   const flattenable = live && (live.type === 'spotify' || live.type === 'queue' ||
     isNativeServicePreset(live) || live.source || live.uri || (live.items && live.items.length));
-  const held = live && !flattenable &&
+  const same = !!live && (live.type || '') === (cached.type || '') &&
     live.stream_url === cached.stream_url && live.name === cached.name;
+  // A key that is still the one the patch was computed for, but of a kind
+  // SetPreset cannot write: nothing changed under us, so there is nothing to
+  // show either. Adopting the fresh list and redrawing here is what turned a
+  // refused write into a loop: the redraw computed the same patch again, this
+  // refused it again, and every round rebuilt the key's picture (a playing
+  // Deezer key flickered without end, user mail 2026-12-22).
+  if (same && flattenable) return false;
+  const held = same && !flattenable;
   if (!held) {
     // The slot changed under us (or the read raced a save): show reality
     // instead of overwriting it. Same transient-empty guard the pollers use.
