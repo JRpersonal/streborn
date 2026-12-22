@@ -221,6 +221,9 @@ type Server struct {
 	heldMu  sync.Mutex
 	held    *heldConn
 	heldFor time.Duration
+	// firstOpenFor bounds the tries of a fetch the speaker is still waiting on
+	// (firstopen.go). Zero answers the first failure at once.
+	firstOpenFor time.Duration
 
 	// newPlay silences the station a woken speaker resumes by itself while
 	// STR starts something new on it (newplaygate.go).
@@ -328,7 +331,7 @@ func New(store *presets.Store, logger *slog.Logger) *Server {
 	// router answered every station lookup with SERVFAIL, and nothing told
 	// the owner the speakers had no internet).
 	baseDialer := func(ctx context.Context, network, addr string) (net.Conn, error) {
-		c, err := guardedDialer.DialContext(ctx, network, addr)
+		c, err := dialAskingAgain(ctx, network, addr, guardedDialer.DialContext)
 		if err != nil {
 			if ctx.Err() == nil {
 				internet.ReportError("streamproxy", err, true)
@@ -414,6 +417,7 @@ func New(store *presets.Store, logger *slog.Logger) *Server {
 		upstreamStallAfter: upstreamStallBase,
 		upstreamStallMax:   upstreamStallMax,
 		heldFor:            heldFor,
+		firstOpenFor:       firstOpenFor,
 	}
 }
 
@@ -845,7 +849,10 @@ var errUpstreamFileComplete = errors.New("upstream file delivered completely")
 // EOF or a normal Bose disconnect); the caller logs it at stream end so a
 // box stop can be told apart from outbound problems.
 func (s *Server) streamOne(ctx context.Context, w http.ResponseWriter, r *http.Request, url, station string, sendHeaders bool) (bool, error) {
-	return s.streamOneDepth(ctx, w, r, url, station, sendHeaders, 0)
+	if sendHeaders {
+		return s.openFirst(ctx, w, r, url, station)
+	}
+	return s.streamOneDepth(ctx, w, r, url, station, false, 0, nil)
 }
 
 // Reconnecting to the SAME edge server, not just to the same station.
@@ -893,16 +900,17 @@ func (s *Server) edgeFor(station string) string {
 }
 
 // dropEdgePinByEdge forgets a pin whose edge is the URL that just failed, so
-// the next attempt goes through the station's redirect again.
+// the next attempt goes through the station's redirect again. It returns the
+// station the edge was pinned for, "" when it was not a pin.
 //
 // Called ONLY when the edge refused a connection or answered a non-200. A
 // mid-stream stall must not drop the pin: constant rebuilding is the situation
 // this whole mechanism exists for, and rebuilding to the same node is the
 // point. The map holds one entry per station being listened to, so the scan is
 // over a handful of strings.
-func (s *Server) dropEdgePinByEdge(edge string) {
+func (s *Server) dropEdgePinByEdge(edge string) string {
 	if edge == "" {
-		return
+		return ""
 	}
 	s.edgeMu.Lock()
 	station := ""
@@ -920,6 +928,7 @@ func (s *Server) dropEdgePinByEdge(edge string) {
 		s.logger.Info("stream proxy: the pinned edge server stopped answering, resolving the station again",
 			"station", station, "edge", edge)
 	}
+	return station
 }
 
 // streamAttempt is what the phases of one streamOneDepth round trip share:
@@ -935,6 +944,7 @@ type streamAttempt struct {
 	station     string
 	sendHeaders bool
 	depth       int
+	refused     *refusal // where a failed first fetch goes (firstopen.go); nil on a reconnect
 
 	// handedOver is set by the copy loop when the station connection was
 	// parked for the box's return (held.go). Every close of the upstream, the
@@ -956,7 +966,7 @@ type streamAttempt struct {
 // audio/x-mpegurl response that turns out to be a plain M3U/PLS pointer file is
 // re-fetched at its first real stream URL (depth+1), capped so a playlist that
 // points at itself or at another playlist cannot loop forever.
-func (s *Server) streamOneDepth(ctx context.Context, w http.ResponseWriter, r *http.Request, url, station string, sendHeaders bool, depth int) (bool, error) {
+func (s *Server) streamOneDepth(ctx context.Context, w http.ResponseWriter, r *http.Request, url, station string, sendHeaders bool, depth int, refused *refusal) (bool, error) {
 	if err := safeHTTPURL(url); err != nil {
 		s.logger.Warn("stream proxy refusing url", "url", url, "err", err)
 		if sendHeaders {
@@ -968,7 +978,7 @@ func (s *Server) streamOneDepth(ctx context.Context, w http.ResponseWriter, r *h
 	// until the answer is in; from then on a live stream may outlive the box's
 	// connection for a moment and be held (held.go), so the copy loop decides.
 	upCtx, upCancel := context.WithCancel(context.WithoutCancel(ctx))
-	a := &streamAttempt{s: s, ctx: ctx, w: w, r: r, url: url, station: station, sendHeaders: sendHeaders, depth: depth}
+	a := &streamAttempt{s: s, ctx: ctx, w: w, r: r, url: url, station: station, sendHeaders: sendHeaders, depth: depth, refused: refused}
 	stopFollow := context.AfterFunc(ctx, upCancel)
 	defer func() {
 		stopFollow()
@@ -1072,7 +1082,7 @@ func (s *Server) streamOneDepth(ctx context.Context, w http.ResponseWriter, r *h
 // trip. done=true means the attempt ended here and boseAlive/err are
 // streamOneDepth's result; otherwise a.resp is open and the caller owns it.
 func (a *streamAttempt) openUpstream(upCtx context.Context) (done, boseAlive bool, err error) {
-	s, ctx, w, r, url, station, sendHeaders, depth := a.s, a.ctx, a.w, a.r, a.url, a.station, a.sendHeaders, a.depth
+	s, ctx, r, url, station, sendHeaders, depth := a.s, a.ctx, a.r, a.url, a.station, a.sendHeaders, a.depth
 	req, err := http.NewRequestWithContext(upCtx, http.MethodGet, url, nil)
 	if err != nil {
 		s.logger.Warn("stream proxy NewRequest fail", "err", err)
@@ -1156,14 +1166,7 @@ func (a *streamAttempt) openUpstream(upCtx context.Context) (done, boseAlive boo
 		} else {
 			s.logger.Debug("stream proxy upstream fail (dedup)", "url", url, "err", err)
 		}
-		s.recordFailure(url, err)
-		s.dropEdgePinByEdge(url)
-		if sendHeaders {
-			http.Error(w, "upstream unreachable", http.StatusBadGateway)
-			return true, false, err
-		}
-		// Headers already sent — try a reconnect
-		return true, true, err
+		return a.refuse(err, "upstream unreachable", s.dropEdgePinByEdge(url))
 	}
 	a.req, a.resp, a.fr, a.resumeAt = req, resp, fr, resumeAt
 	return false, false, nil
@@ -1215,13 +1218,7 @@ func (a *streamAttempt) classifyResponse() (done, boseAlive bool, err error) {
 		} else {
 			s.logger.Debug("stream proxy upstream status (dedup)", "status", resp.StatusCode, "url", url)
 		}
-		s.recordFailure(url, statusErr)
-		s.dropEdgePinByEdge(url)
-		if sendHeaders {
-			http.Error(w, "upstream status: "+resp.Status, http.StatusBadGateway)
-			return true, false, statusErr
-		}
-		return true, true, statusErr
+		return a.refuse(statusErr, "upstream status: "+resp.Status, s.dropEdgePinByEdge(url))
 	}
 
 	// The answer is usable, so remember which edge served it. resp.Request is
@@ -1265,7 +1262,7 @@ func (a *streamAttempt) classifyResponse() (done, boseAlive bool, err error) {
 			s.logger.Info("stream proxy: resolved playlist pointer to stream URL",
 				"playlist", url, "stream", media, "depth", depth+1)
 			resp.Body.Close()
-			boseAlive, err = s.streamOneDepth(ctx, w, r, media, station, sendHeaders, depth+1)
+			boseAlive, err = s.streamOneDepth(ctx, w, r, media, station, sendHeaders, depth+1, a.refused)
 			return true, boseAlive, err
 		}
 		if s.shouldLogFail(url) {
