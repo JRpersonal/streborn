@@ -98,28 +98,96 @@ func (a *App) PhoneAddressFor(host string, port int) PhoneAddress {
 
 // phoneNameCandidates collects the names worth trying, best first.
 func (a *App) phoneNameCandidates(host string, port int) []string {
-	var out []string
+	var router []string
 	// The router's name for this address. A FRITZ!Box serves one per DHCP lease;
 	// plenty of routers serve none, and then this list is simply shorter.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if names, err := net.DefaultResolver.LookupAddr(ctx, host); err == nil {
-		for _, n := range names {
-			if n = strings.TrimSuffix(strings.TrimSpace(n), "."); n != "" {
-				out = append(out, n)
-			}
-		}
+		router = append(router, names...)
 	}
 	// The name the speaker answers for itself. Asked of the speaker rather than
 	// derived here: the label comes from internal/mdnshost, which this module
 	// cannot import, and a second copy of that derivation is the kind of drift
 	// the anonymiser has already paid for.
+	speaker := ""
 	if ver, err := a.BoxAgentVersion(host, port); err == nil {
-		if n := strings.TrimSuffix(strings.TrimSpace(ver["mdnsName"]), "."); n != "" {
-			out = append(out, n)
+		speaker = ver["mdnsName"]
+	}
+	return orderPhoneNames(router, speaker)
+}
+
+// orderPhoneNames puts the router's names and the speaker's own mDNS name
+// (str-xxxxxx.local) into the order they are tried for the QR code.
+//
+// A router name is not one fixed thing. An Orange Livebox learns TWO names for
+// the same speaker, the firmware's DHCP host name ("bose-sm2-<MAC>") and the
+// name STR announces over mDNS ("str-xxxxxx"), and its reverse lookup hands
+// back one or the other depending on which it heard last. The app put whichever
+// came back on the QR code, so the code changed between two openings of the
+// panel, and a code scanned earlier stopped working the moment the router
+// switched to the other name (mail 2026-12-22, ST10 and Wireless Link Adapter
+// on a Livebox: the log shows the adapter's name flipping six times in two
+// hours; the "page not reachable" one morning in #2713 has the same shape). It
+// also looked wrong to the person reading it: a MAC address, not the speaker.
+//
+// So STR's own name comes first, in every form the network serves it:
+//
+//  1. a router name that IS the speaker's STR label (str-xxxxxx.home),
+//  2. the STR label under each domain the router uses, even when the reverse
+//     lookup currently answers with the other name (proven like every other
+//     candidate before it is used),
+//  3. other router names, such as the FRITZ!Box's names built from the
+//     speaker's own name,
+//  4. the speaker's own .local name,
+//  5. last, the firmware's default "bose-..." host name, which is exactly the
+//     name a router drops again when it learns STR's.
+func orderPhoneNames(router []string, speaker string) []string {
+	clean := func(n string) string { return strings.TrimSuffix(strings.TrimSpace(n), ".") }
+	speaker = clean(speaker)
+	label := ""
+	if strings.HasSuffix(strings.ToLower(speaker), ".local") {
+		label = strings.ToLower(strings.TrimSuffix(speaker[:len(speaker)-len(".local")], "."))
+	}
+	var own, derived, other, firmware []string
+	seen := map[string]bool{}
+	add := func(list *[]string, n string) {
+		k := strings.ToLower(n)
+		if n == "" || seen[k] {
+			return
+		}
+		seen[k] = true
+		*list = append(*list, n)
+	}
+	var domains []string
+	for _, raw := range router {
+		n := clean(raw)
+		if n == "" {
+			continue
+		}
+		first, domain, hasDomain := strings.Cut(n, ".")
+		if hasDomain && !strings.EqualFold(domain, "local") {
+			domains = append(domains, domain)
+		}
+		switch {
+		case label != "" && strings.EqualFold(first, label):
+			add(&own, n)
+		case strings.HasPrefix(strings.ToLower(first), "bose-"):
+			add(&firmware, n)
+		default:
+			add(&other, n)
 		}
 	}
-	return out
+	if label != "" {
+		for _, d := range domains {
+			add(&derived, label+"."+d)
+		}
+	}
+	out := append(append(own, derived...), other...)
+	if speaker != "" {
+		add(&out, speaker)
+	}
+	return append(out, firmware...)
 }
 
 // pickPhoneAddress is the whole decision, with the network behind two function
