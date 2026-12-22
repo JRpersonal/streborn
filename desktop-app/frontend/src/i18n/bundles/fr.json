@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "Cette touche reste muette : Spotify bloque son compte sur les enceintes (STR).",
   "preset.spotifyBlocked.refusedStep": "Seul Spotify peut lever ce blocage, alors contacte le support Spotify : dans {{services}}, « {{copy}} » te donne un message à envoyer.",
   "preset.spotifyBlocked.free": "Cette touche reste muette : son compte est gratuit, et Spotify sur (STR) exige Premium.",
+  "preset.spotifyNeedsPremium.tip": "Cette touche joue avec le compte Spotify connecté sur cette enceinte, et c'est un compte gratuit. Les touches Spotify nécessitent Premium : ouvre l'app Spotify avec un compte Premium et touche une fois l'entrée de cette enceinte qui se termine par (STR).",
   "preset.spotifyBlocked.login": "Cette touche reste muette : Spotify a refusé la connexion de son compte.",
   "preset.spotifyBlocked.reassign": "Tu peux aussi mettre autre chose sur cette touche.",
   "preset.spotifyNoAccount.badge": "Sans compte",

@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "Den här knappen förblir tyst: Spotify blockerar dess konto på (STR)-högtalare.",
   "preset.spotifyBlocked.refusedStep": "Bara Spotify kan häva det, så kontakta Spotifys support: i {{services}} ger ”{{copy}}” dig ett meddelande att skicka.",
   "preset.spotifyBlocked.free": "Den här knappen förblir tyst: dess konto är ett gratiskonto, och Spotify på (STR) kräver Premium.",
+  "preset.spotifyNeedsPremium.tip": "Den här knappen spelar med Spotify-kontot som är inloggat på den här högtalaren, och det är ett gratiskonto. Spotify-knappar kräver Premium: öppna Spotify-appen med ett Premium-konto och tryck en gång på posten för den här högtalaren som slutar på (STR).",
   "preset.spotifyBlocked.login": "Den här knappen förblir tyst: Spotify avvisade inloggningen för dess konto.",
   "preset.spotifyBlocked.reassign": "Du kan också lägga något annat på den här knappen.",
   "preset.spotifyNoAccount.badge": "Inget konto",

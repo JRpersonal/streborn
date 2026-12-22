@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "Šis mygtukas tyli: Spotify blokuoja jo paskyrą (STR) garsiakalbiuose.",
   "preset.spotifyBlocked.refusedStep": "Panaikinti tai gali tik Spotify, todėl parašyk Spotify pagalbai: skiltyje {{services}} „{{copy}}“ duos tau žinutę išsiųsti.",
   "preset.spotifyBlocked.free": "Šis mygtukas tyli: jo paskyra nemokama, o Spotify per (STR) reikia Premium.",
+  "preset.spotifyNeedsPremium.tip": "Šis mygtukas groja su Spotify paskyra, prisijungusia šioje kolonėlėje, o ji yra nemokama. Spotify mygtukams reikia Premium: atidaryk Spotify programėlę su Premium paskyra ir kartą paliesk šios kolonėlės įrašą, kuris baigiasi (STR).",
   "preset.spotifyBlocked.login": "Šis mygtukas tyli: Spotify atmetė jo paskyros prisijungimą.",
   "preset.spotifyBlocked.reassign": "Šiam mygtukui gali priskirti ir ką nors kita.",
   "preset.spotifyNoAccount.badge": "Be paskyros",

@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "Šis taustiņš klusē: Spotify bloķē tā kontu (STR) skaļruņos.",
   "preset.spotifyBlocked.refusedStep": "To var atcelt tikai Spotify, tāpēc raksti Spotify atbalstam: sadaļā {{services}} poga „{{copy}}” tev dos gatavu ziņu.",
   "preset.spotifyBlocked.free": "Šis taustiņš klusē: tā konts ir bezmaksas, un Spotify caur (STR) vajag Premium.",
+  "preset.spotifyNeedsPremium.tip": "Šī poga atskaņo ar Spotify kontu, kas pieteikts šajā skaļrunī, un tas ir bezmaksas konts. Spotify pogām vajag Premium: atver Spotify lietotni ar Premium kontu un vienreiz pieskaries šā skaļruņa ierakstam, kas beidzas ar (STR).",
   "preset.spotifyBlocked.login": "Šis taustiņš klusē: Spotify noraidīja tā konta pieteikšanos.",
   "preset.spotifyBlocked.reassign": "Šim taustiņam vari piešķirt arī ko citu.",
   "preset.spotifyNoAccount.badge": "Bez konta",

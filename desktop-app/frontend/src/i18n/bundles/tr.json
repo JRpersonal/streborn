@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "Bu tuş ses vermez: Spotify, (STR) hoparlörlerinde bu tuşun hesabını engelliyor.",
   "preset.spotifyBlocked.refusedStep": "Bunu yalnızca Spotify kaldırabilir, bu yüzden Spotify desteğine yaz: {{services}} bölümünde \"{{copy}}\" sana gönderilecek bir mesaj verir.",
   "preset.spotifyBlocked.free": "Bu tuş ses vermez: hesabı ücretsiz bir hesap ve (STR) üzerinde Spotify, Premium gerektirir.",
+  "preset.spotifyNeedsPremium.tip": "Bu tuş, bu hoparlörde oturum açmış Spotify hesabıyla çalar ve o hesap ücretsiz. Spotify tuşları Premium gerektirir: Spotify uygulamasını bir Premium hesapla aç ve bu hoparlörün (STR) ile biten kaydına bir kez dokun.",
   "preset.spotifyBlocked.login": "Bu tuş ses vermez: Spotify bu tuşun hesabının girişini reddetti.",
   "preset.spotifyBlocked.reassign": "Bu tuşa başka bir şey de atayabilirsin.",
   "preset.spotifyNoAccount.badge": "Hesap yok",

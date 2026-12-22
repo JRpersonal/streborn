@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "Denne knappen forblir stille: Spotify blokkerer kontoen dens på (STR)-høyttalere.",
   "preset.spotifyBlocked.refusedStep": "Bare Spotify kan oppheve dette, så spør Spotify-kundestøtten: i {{services}} gir «{{copy}}» deg en melding du kan sende.",
   "preset.spotifyBlocked.free": "Denne knappen forblir stille: kontoen er en gratiskonto, og Spotify på (STR) krever Premium.",
+  "preset.spotifyNeedsPremium.tip": "Denne knappen spiller med Spotify-kontoen som er logget inn på denne høyttaleren, og det er en gratiskonto. Spotify-knapper krever Premium: Åpne Spotify-appen med en Premium-konto og trykk én gang på oppføringen for denne høyttaleren som slutter på (STR).",
   "preset.spotifyBlocked.login": "Denne knappen forblir stille: Spotify avviste innloggingen for kontoen.",
   "preset.spotifyBlocked.reassign": "Du kan også legge noe annet på denne knappen.",
   "preset.spotifyNoAccount.badge": "Ingen konto",

@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "Esta tecla no suena: Spotify bloquea su cuenta en los altavoces (STR).",
   "preset.spotifyBlocked.refusedStep": "Solo Spotify puede levantarlo, así que pregunta al soporte de Spotify: en {{services}}, «{{copy}}» te da un mensaje para enviar.",
   "preset.spotifyBlocked.free": "Esta tecla no suena: su cuenta es gratuita y Spotify en (STR) necesita Premium.",
+  "preset.spotifyNeedsPremium.tip": "Esta tecla suena con la cuenta de Spotify que tiene la sesión iniciada en este altavoz, y es una cuenta gratuita. Las teclas de Spotify necesitan Premium: abre la app de Spotify con una cuenta Premium y toca una vez la entrada de este altavoz que termina en (STR).",
   "preset.spotifyBlocked.login": "Esta tecla no suena: Spotify rechazó el inicio de sesión de su cuenta.",
   "preset.spotifyBlocked.reassign": "También puedes poner otra cosa en esta tecla.",
   "preset.spotifyNoAccount.badge": "Sin cuenta",

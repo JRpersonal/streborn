@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "Diese Taste bleibt stumm: Spotify sperrt ihr Konto auf (STR)-Lautsprechern.",
   "preset.spotifyBlocked.refusedStep": "Aufheben kann das nur Spotify, frag also beim Spotify-Support nach: Unter „{{services}}“ gibt dir „{{copy}}“ einen fertigen Text dafür.",
   "preset.spotifyBlocked.free": "Diese Taste bleibt stumm, denn ihr Konto ist ein kostenloses Konto und Spotify auf (STR) braucht Premium.",
+  "preset.spotifyNeedsPremium.tip": "Diese Taste spielt mit dem Spotify-Konto, das auf diesem Lautsprecher angemeldet ist, und das ist ein kostenloses Konto. Spotify-Tasten brauchen Premium: Öffne die Spotify-App mit einem Premium-Konto und tippe einmal auf den Eintrag dieses Lautsprechers mit (STR) am Ende.",
   "preset.spotifyBlocked.login": "Diese Taste bleibt stumm: Spotify hat die Anmeldung ihres Kontos abgelehnt.",
   "preset.spotifyBlocked.reassign": "Du kannst auch etwas anderes auf diese Taste legen.",
   "preset.spotifyNoAccount.badge": "Ohne Konto",

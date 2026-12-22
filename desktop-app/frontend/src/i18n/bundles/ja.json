@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "このキーは鳴りません。Spotify がこのキーのアカウントを (STR) スピーカーでブロックしています。",
   "preset.spotifyBlocked.refusedStep": "解除できるのは Spotify だけなので、Spotify サポートに問い合わせてください。{{services}} の「{{copy}}」で送信用のメッセージを用意できます。",
   "preset.spotifyBlocked.free": "このキーは鳴りません。このキーのアカウントは無料アカウントで、(STR) での Spotify には Premium が必要です。",
+  "preset.spotifyNeedsPremium.tip": "このキーは、このスピーカーにサインインしている Spotify アカウントで再生されますが、そのアカウントは無料です。Spotify のキーには Premium が必要です。Premium アカウントで Spotify アプリを開き、末尾が (STR) のこのスピーカーの項目を一度タップしてください。",
   "preset.spotifyBlocked.login": "このキーは鳴りません。Spotify がこのキーのアカウントのログインを拒否しました。",
   "preset.spotifyBlocked.reassign": "このキーに別のものを割り当てることもできます。",
   "preset.spotifyNoAccount.badge": "アカウントなし",

@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "Este botão fica mudo: o Spotify bloqueia a conta dele em caixas de som (STR).",
   "preset.spotifyBlocked.refusedStep": "Só o Spotify pode resolver isso, então fale com o suporte do Spotify: em {{services}}, \"{{copy}}\" te dá uma mensagem pronta para enviar.",
   "preset.spotifyBlocked.free": "Este botão fica mudo: a conta dele é gratuita, e o Spotify no (STR) precisa de Premium.",
+  "preset.spotifyNeedsPremium.tip": "Este botão toca com a conta do Spotify conectada nesta caixa de som, e ela é uma conta gratuita. Os botões do Spotify precisam de Premium: abra o app do Spotify com uma conta Premium e toque uma vez na entrada desta caixa de som que termina em (STR).",
   "preset.spotifyBlocked.login": "Este botão fica mudo: o Spotify recusou o login da conta dele.",
   "preset.spotifyBlocked.reassign": "Você também pode colocar outra coisa neste botão.",
   "preset.spotifyNoAccount.badge": "Sem conta",

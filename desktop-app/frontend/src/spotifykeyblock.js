@@ -78,8 +78,10 @@ export function blockInfoFromReply(np) {
   if (!np) return null;
   const list = Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
   const blocked = [];
+  const noLogin = [];
   for (const b of list) {
     const id = String((b && b.account) || '').trim();
+    if (id && b.kind === 'noLogin') { noLogin.push({ account: id, keysPlay: !!b.keysPlay }); continue; }
     const kind = b && b.kind === 'loginRejected' ? 'login' : (b && b.kind === 'refused' ? 'refused' : '');
     if (!id || !kind) continue;
     const free = kind === 'refused' && !!b.free;
@@ -87,11 +89,15 @@ export function blockInfoFromReply(np) {
     if (kind === 'refused' && !free && b.premium) entry.premium = true;
     blocked.push(entry);
   }
-  return { account: String(np.account || '').trim(), blocked };
+  const out = { account: String(np.account || '').trim(), blocked };
+  // The key accounts without a login here (kind noLogin), only when there
+  // are any: keyBlock reads them for the "Needs Premium" mark.
+  if (noLogin.length) out.noLogin = noLogin;
+  return out;
 }
 
 // keyBlock answers for one key: null when it plays (or nobody can tell), else
-// { kind: 'refused' | 'free' | 'login' }, plus premium: true for a refused
+// { kind: 'refused' | 'free' | 'login' | 'noAccount' | 'needsPremium' }, plus premium: true for a refused
 // account whose stored plan reads Premium. info is blockInfoFromReply's
 // answer for the key's speaker.
 export function keyBlock(preset, info) {
@@ -100,7 +106,18 @@ export function keyBlock(preset, info) {
   const account = own || info.account;
   if (!account) return null;
   const entry = info.blocked.find((b) => b.account === account);
-  if (!entry) return null;
+  if (!entry) {
+    // A key whose own account has no login here plays with the account
+    // logged in now (the agent's noLogin). When that one is a free account
+    // the speaker lists, the key stays silent until a Premium account is
+    // signed in: "Needs Premium", on the app and the phone alike (#1587).
+    // Not for a key holding its account's own list, which never plays with
+    // another account, nor for one the speaker plays with another account.
+    const nl = own && own !== info.account ? (info.noLogin || []).find((b) => b.account === own) : null;
+    if (!nl || nl.keysPlay || accountBoundURI(preset.uri)) return null;
+    const cur = info.blocked.find((b) => b.account === info.account);
+    return cur && cur.kind === 'refused' && cur.free ? { kind: 'needsPremium' } : null;
+  }
   // The speaker's fallback holds for a key that names its account; a key
   // without one already plays with the logged-in account and nothing else.
   if (own && entry.keysPlay && !accountBoundURI(preset.uri)) return null;
@@ -174,7 +191,10 @@ export function keySaveNotice(f) {
   if (f.canRecall === false) return 'needs-login';
   const account = String(f.account || '').trim();
   const block = keyBlock({ type: 'spotify', account, uri: f.uri || '' }, f.info);
-  if (block) return block.kind === 'login' || block.kind === 'noAccount' ? 'no-login' : 'cannot-play';
+  if (block) {
+    if (block.kind === 'needsPremium') return 'needs-premium';
+    return block.kind === 'login' || block.kind === 'noAccount' ? 'no-login' : 'cannot-play';
+  }
   if (f.premiumRequired === true) {
     const active = String((f.info && f.info.account) || '').trim();
     const plays = account || active;
@@ -184,6 +204,17 @@ export function keySaveNotice(f) {
     return 'none';
   }
   return planHint ? 'plan-unknown' : 'none';
+}
+
+// presetErrorTip is the tooltip of a key's error line (views/music/presets.js
+// presetStateLabel): what to do, for the
+// two Spotify press errors whose cure is a step in the Spotify app; '' for
+// every other error, whose line says enough.
+export function presetErrorTip(msg, tr) {
+  if (!msg) return '';
+  if (msg === tr('play.errSpotifyPremium')) return tr('preset.spotifyNeedsPremium.tip');
+  if (msg === tr('play.errSpotifyLogin')) return tr('play.errSpotifyLoginHelp');
+  return '';
 }
 
 // keyBlockSignature is a short string of every badge on a key list, so a
@@ -206,6 +237,8 @@ export function keyBlockTip(block, t) {
     parts.push(t('preset.spotifyNoAccount.why'), t('preset.spotifyNoAccount.step'));
   } else if (block.kind === 'free') {
     parts.push(t('preset.spotifyBlocked.free'));
+  } else if (block.kind === 'needsPremium') {
+    parts.push(t('preset.spotifyNeedsPremium.tip'));
   } else {
     // The button and the page are named with their own words, so the
     // tooltip says exactly what the app shows.
@@ -232,6 +265,7 @@ export function keyBlockWord(block, t) {
   if (!block) return '';
   if (block.kind === 'login') return t('musicServices.tab.signInAgain');
   if (block.kind === 'noAccount') return t('preset.spotifyNoAccount.badge');
+  if (block.kind === 'needsPremium') return t('musicServices.tab.needsPremium');
   return t('preset.spotifyBlocked.badge');
 }
 

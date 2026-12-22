@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "This key stays silent: Spotify blocks its account on (STR) speakers.",
   "preset.spotifyBlocked.refusedStep": "Only Spotify can lift this, so ask Spotify support: in {{services}}, \"{{copy}}\" gives you a message to send.",
   "preset.spotifyBlocked.free": "This key stays silent: its account is a free account, and Spotify on (STR) needs Premium.",
+  "preset.spotifyNeedsPremium.tip": "This key plays with the Spotify account signed in on this speaker, and that is a free account. Spotify keys need Premium: open the Spotify app with a Premium account and tap this speaker's entry ending in (STR) once.",
   "preset.spotifyBlocked.login": "This key stays silent: Spotify rejected the login of its account.",
   "preset.spotifyBlocked.reassign": "You can also put something else on this key.",
   "preset.spotifyNoAccount.badge": "No account",

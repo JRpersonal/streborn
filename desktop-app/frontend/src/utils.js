@@ -1163,9 +1163,12 @@ export function queueReplyMerge(cur, reply, pendingSlot) {
 // badge of a Spotify key is chrome too: a press on it opens its tooltip
 // (keyblocktip.js) and never plays a key that stays silent (#2353). Since
 // #1587 the head holds one "more" button whose menu (keymenu.js) sits outside
-// the key; both are chrome.
+// the key; both are chrome. So is the error line of a Spotify press that
+// carries a tooltip (presets.js presetStateLabel, .key-err-tip): a press on
+// it opens the tooltip with what to do, and never retries a key that cannot
+// play yet.
 export function isKeyChrome(target) {
-  return !!(target && typeof target.closest === 'function' && target.closest('.key-more, .key-menu, .ren, .del, .share, .key-blocked'));
+  return !!(target && typeof target.closest === 'function' && target.closest('.key-more, .key-menu, .ren, .del, .share, .key-blocked, .key-err-tip'));
 }
 
 // activeSlotFromLocation extracts the slot number from a stream proxy

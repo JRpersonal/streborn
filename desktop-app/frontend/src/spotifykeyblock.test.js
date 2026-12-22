@@ -296,6 +296,10 @@ describe('phone remote copy of the key rule', () => {
     reply([{ account: ANNA, kind: 'refused', premium: true }, { account: BEN, kind: 'refused', free: true, premium: true }], ''),
     reply([{ account: ANNA, kind: 'refused' }, { account: BEN, kind: 'refused' }], ''),
     reply([{ account: '', kind: 'refused' }, { account: ANNA, kind: 'new-kind' }, null], ANNA),
+    // #1587: keys of accounts without a login here, a free account logged in.
+    reply([{ account: ANNA, kind: 'noLogin' }, { account: CARL, kind: 'noLogin', keysPlay: true }, { account: BEN, kind: 'refused', free: true }], BEN),
+    reply([{ account: ANNA, kind: 'noLogin' }, { account: BEN, kind: 'refused', premium: true }], BEN),
+    reply([{ account: ANNA, kind: 'noLogin' }], BEN),
   ];
   const keys = [
     null, key(1, ANNA), key(2, BEN), key(3, CARL), key(4, ''), key(5, 'someoneelse'),

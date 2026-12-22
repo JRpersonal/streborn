@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "Ця клавіша мовчить: Spotify блокує її обліковий запис на колонках (STR).",
   "preset.spotifyBlocked.refusedStep": "Зняти це може лише Spotify, тож напишіть у підтримку Spotify: у розділі {{services}} кнопка «{{copy}}» дасть вам готове повідомлення.",
   "preset.spotifyBlocked.free": "Ця клавіша мовчить: її обліковий запис безкоштовний, а Spotify на (STR) потребує Premium.",
+  "preset.spotifyNeedsPremium.tip": "Ця кнопка грає з обліковим записом Spotify, у який виконано вхід на цьому динаміку, а це безкоштовний обліковий запис. Кнопкам Spotify потрібен Premium: відкрийте застосунок Spotify з обліковим записом Premium і один раз виберіть запис цього динаміка, що закінчується на (STR).",
   "preset.spotifyBlocked.login": "Ця клавіша мовчить: Spotify відхилив вхід її облікового запису.",
   "preset.spotifyBlocked.reassign": "Ви також можете призначити цій клавіші щось інше.",
   "preset.spotifyNoAccount.badge": "Без облікового запису",

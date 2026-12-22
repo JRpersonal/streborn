@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "Questo tasto resta muto: Spotify blocca il suo account sugli altoparlanti (STR).",
   "preset.spotifyBlocked.refusedStep": "Solo Spotify può sbloccarlo, quindi chiedi al supporto di Spotify: in {{services}}, «{{copy}}» ti dà un messaggio da inviare.",
   "preset.spotifyBlocked.free": "Questo tasto resta muto: il suo account è gratuito e Spotify su (STR) richiede Premium.",
+  "preset.spotifyNeedsPremium.tip": "Questo tasto suona con l'account Spotify connesso su questo altoparlante, ed è un account gratuito. I tasti Spotify richiedono Premium: apri l'app Spotify con un account Premium e tocca una volta la voce di questo altoparlante che finisce con (STR).",
   "preset.spotifyBlocked.login": "Questo tasto resta muto: Spotify ha rifiutato l'accesso del suo account.",
   "preset.spotifyBlocked.reassign": "Puoi anche assegnare qualcos'altro a questo tasto.",
   "preset.spotifyNoAccount.badge": "Senza account",

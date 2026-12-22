@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "Tämä painike pysyy hiljaa: Spotify estää sen tilin (STR)-kaiuttimissa.",
   "preset.spotifyBlocked.refusedStep": "Vain Spotify voi poistaa eston, joten ota yhteyttä Spotifyn tukeen: kohdasta {{services}} saat ”{{copy}}” -toiminnolla viestin, jonka voit lähettää.",
   "preset.spotifyBlocked.free": "Tämä painike pysyy hiljaa: sen tili on ilmainen tili, ja Spotify (STR)-kaiuttimessa vaatii Premiumin.",
+  "preset.spotifyNeedsPremium.tip": "Tämä painike soi tähän kaiuttimeen kirjautuneella Spotify-tilillä, ja se on ilmainen tili. Spotify-painikkeet vaativat Premiumin: avaa Spotify-sovellus Premium-tilillä ja napauta kerran tämän kaiuttimen kohtaa, jonka lopussa on (STR).",
   "preset.spotifyBlocked.login": "Tämä painike pysyy hiljaa: Spotify hylkäsi sen tilin kirjautumisen.",
   "preset.spotifyBlocked.reassign": "Voit myös tallentaa tähän painikkeeseen jotain muuta.",
   "preset.spotifyNoAccount.badge": "Ei tiliä",

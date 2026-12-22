@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "Denne knap forbliver tavs: Spotify blokerer dens konto på (STR)-højttalere.",
   "preset.spotifyBlocked.refusedStep": "Kun Spotify kan ophæve det, så spørg Spotifys support: i {{services}} giver »{{copy}}« dig en besked, du kan sende.",
   "preset.spotifyBlocked.free": "Denne knap forbliver tavs: dens konto er en gratis konto, og Spotify på (STR) kræver Premium.",
+  "preset.spotifyNeedsPremium.tip": "Denne knap spiller med den Spotify-konto, der er logget ind på denne højttaler, og det er en gratiskonto. Spotify-knapper kræver Premium: Åbn Spotify-appen med en Premium-konto, og tryk én gang på denne højttalers post, der ender på (STR).",
   "preset.spotifyBlocked.login": "Denne knap forbliver tavs: Spotify afviste login for dens konto.",
   "preset.spotifyBlocked.reassign": "Du kan også lægge noget andet på denne knap.",
   "preset.spotifyNoAccount.badge": "Ingen konto",

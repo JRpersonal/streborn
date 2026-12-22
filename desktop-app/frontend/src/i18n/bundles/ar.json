@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "هذا المفتاح لا يصدر صوتًا: يحظر Spotify حسابه على سمّاعات (STR).",
   "preset.spotifyBlocked.refusedStep": "وحده Spotify يستطيع رفع ذلك، لذا تواصل مع دعم Spotify: في {{services}} يمنحك \"{{copy}}\" رسالة جاهزة للإرسال.",
   "preset.spotifyBlocked.free": "هذا المفتاح لا يصدر صوتًا: حسابه مجاني، وSpotify على (STR) يحتاج إلى Premium.",
+  "preset.spotifyNeedsPremium.tip": "يعمل هذا الزر بحساب Spotify المسجَّل الدخول به على هذه السمّاعة، وهو حساب مجاني. تحتاج أزرار Spotify إلى Premium: افتح تطبيق Spotify بحساب Premium وانقر مرة واحدة على إدخال هذه السمّاعة المنتهي بـ (STR).",
   "preset.spotifyBlocked.login": "هذا المفتاح لا يصدر صوتًا: رفض Spotify تسجيل دخول حسابه.",
   "preset.spotifyBlocked.reassign": "يمكنك أيضًا وضع شيء آخر على هذا المفتاح.",
   "preset.spotifyNoAccount.badge": "بلا حساب",

@@ -553,6 +553,7 @@
   "preset.spotifyBlocked.refused": "Ten przycisk milczy: Spotify blokuje jego konto na głośnikach (STR).",
   "preset.spotifyBlocked.refusedStep": "Zdjąć blokadę może tylko Spotify, więc napisz do pomocy Spotify: w {{services}} przycisk „{{copy}}” da ci gotową wiadomość.",
   "preset.spotifyBlocked.free": "Ten przycisk milczy: jego konto jest darmowe, a Spotify na (STR) wymaga Premium.",
+  "preset.spotifyNeedsPremium.tip": "Ten przycisk gra z kontem Spotify zalogowanym na tym głośniku, a to jest darmowe konto. Przyciski Spotify wymagają Premium: otwórz aplikację Spotify z kontem Premium i dotknij raz pozycji tego głośnika zakończonej (STR).",
   "preset.spotifyBlocked.login": "Ten przycisk milczy: Spotify odrzuciło logowanie jego konta.",
   "preset.spotifyBlocked.reassign": "Możesz też przypisać do tego przycisku coś innego.",
   "preset.spotifyNoAccount.badge": "Bez konta",

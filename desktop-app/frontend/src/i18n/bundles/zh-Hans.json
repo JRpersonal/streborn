@@ -582,6 +582,7 @@
   "preset.spotifyBlocked.refused": "这个预设键不会出声：Spotify 在 (STR) 音箱上封禁了它的账号。",
   "preset.spotifyBlocked.refusedStep": "只有 Spotify 能解除封禁，所以请联系 Spotify 客服：在 {{services}} 中，“{{copy}}”会给你一段可以发送的消息。",
   "preset.spotifyBlocked.free": "这个预设键不会出声：它的账号是免费账号，而 (STR) 上的 Spotify 需要 Premium。",
+  "preset.spotifyNeedsPremium.tip": "这个预设键使用这台音箱上已登录的 Spotify 账号播放，而那是一个免费账号。Spotify 预设键需要 Premium：用 Premium 账号打开 Spotify 应用，点一次这台音箱以 (STR) 结尾的条目。",
   "preset.spotifyBlocked.login": "这个预设键不会出声：Spotify 拒绝了它的账号登录。",
   "preset.spotifyBlocked.reassign": "你也可以给这个预设键换上别的内容。",
   "preset.spotifyNoAccount.badge": "无账号",
