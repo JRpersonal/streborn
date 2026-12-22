@@ -39,7 +39,7 @@ html.ui2 .spa-title {
 html.ui2 .spa-all { margin-inline-start: auto; }
 /* Update all speakers, before "All speakers" while speakers are due one
    (updateall.js): the blue .btn-primary of "Update now", at the head's
-   height, its count in smaller words beside its name. */
+   height, its count beside its name at the same size, only lighter. */
 html.ui2 .spa-upd { margin-inline-start: auto; }
 html.ui2 .spa-upd:not([hidden]) + .spa-all { margin-inline-start: 0; }
 html.ui2 .spa-upd .ui2-upd-all {
