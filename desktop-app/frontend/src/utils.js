@@ -1434,13 +1434,24 @@ export function bassLabelKeys(bass) {
 // rebuild went with it, and a logo arriving one poll after the location had
 // nothing left to trigger it.
 //
+// Never for a music-service key the speaker plays by itself (Deezer, Pandora,
+// iHeartRadio; type "native") either. Its <art> is the RUNNING track's cover,
+// which changes with every song, so it is no picture of what the key holds.
+// And it can never be saved: SetPreset is radio-only, so setPresetIfUnchanged
+// refuses a native key and re-reads the store, which hands the key back
+// without art, and the next draw adopted the cover again. That round never
+// ended, and each one rebuilt the tile's <img> from the letter tile, so a
+// playing Deezer key flickered between the letter and the track cover for as
+// long as it played (user mail 2026-12-22). A native key shows the picture
+// stored on it at save time (the speaker's containerArt), like a Spotify key.
+//
 // Extracted rather than written inline for the same reason as
 // bassControlsDisabled: renderPresets builds its markup through innerHTML and
 // the vitest environment is deliberately DOM-free, so a helper is the only
 // place this rule can be pinned down by a test.
 export function shouldAdoptPresetArt(icon, preset) {
   return !!icon && !!preset && !preset.art && preset.type !== 'spotify'
-    && preset.type !== 'queue';
+    && preset.type !== 'queue' && preset.type !== 'native';
 }
 
 // appArtFromBoxArt turns art the way the BOX carries it into art the app may
