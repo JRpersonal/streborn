@@ -403,6 +403,7 @@
   "speakerUpdate.btnOne": "Oppdater nå",
   "speakerUpdate.btnAll": "Oppdater alle {{n}} nå",
   "speakerUpdate.later": "Senere",
+  "speakerUpdate.whatsNew": "Nytt i {{version}}",
   "speakerUpdate.starting": "Starter oppdateringen for {{name}} …",
   "speakerUpdate.working": "Forbereder…",
   "speakerUpdate.notReachable": "Høyttalerne kan ikke nås akkurat nå. Søket pågår fortsatt, vent litt og prøv igjen.",

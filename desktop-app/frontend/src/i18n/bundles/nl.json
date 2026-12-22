@@ -377,6 +377,7 @@
   "speakerUpdate.btnOne": "Nu bijwerken",
   "speakerUpdate.btnAll": "Alle {{n}} nu bijwerken",
   "speakerUpdate.later": "Later",
+  "speakerUpdate.whatsNew": "Nieuw in {{version}}",
   "speakerUpdate.starting": "Update voor {{name}} wordt gestart …",
   "speakerUpdate.working": "Voorbereiden…",
   "speakerUpdate.notReachable": "De speakers zijn nu niet bereikbaar. Het zoeken loopt nog, wacht even en probeer het opnieuw.",

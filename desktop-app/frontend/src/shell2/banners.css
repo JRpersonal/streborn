@@ -99,6 +99,11 @@ html.ui2 #ui2Banners .speaker-update-card .suc-actions {
   align-self: center;
   gap: var(--u-space-1);
 }
+html.ui2 #ui2Banners .speaker-update-card .suc-notes {
+  color: var(--u-accent);
+  font-size: var(--u-fs-xs);
+  text-align: center;
+}
 html.ui2 #ui2Banners .speaker-update-card .suc-ver {
   color: var(--u-muted);
   font-size: var(--u-fs-xs);

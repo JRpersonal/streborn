@@ -377,6 +377,7 @@
   "speakerUpdate.btnOne": "Mettre à jour maintenant",
   "speakerUpdate.btnAll": "Mettre à jour les {{n}} maintenant",
   "speakerUpdate.later": "Plus tard",
+  "speakerUpdate.whatsNew": "Nouveautés de la {{version}}",
   "speakerUpdate.starting": "Démarrage de la mise à jour pour {{name}} …",
   "speakerUpdate.working": "Préparation…",
   "speakerUpdate.notReachable": "Les enceintes ne sont pas joignables pour le moment. La recherche est encore en cours, patiente un instant et réessaie.",

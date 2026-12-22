@@ -377,6 +377,7 @@
   "speakerUpdate.btnOne": "Оновити зараз",
   "speakerUpdate.btnAll": "Оновити всі {{n}} зараз",
   "speakerUpdate.later": "Пізніше",
+  "speakerUpdate.whatsNew": "Що нового у {{version}}",
   "speakerUpdate.starting": "Запускаю оновлення для {{name}} …",
   "speakerUpdate.working": "Підготовка…",
   "speakerUpdate.notReachable": "Колонки зараз недоступні. Пошук ще триває, зачекай трохи й спробуй ще раз.",

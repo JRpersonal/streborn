@@ -403,6 +403,7 @@
   "speakerUpdate.btnOne": "Aggiorna ora",
   "speakerUpdate.btnAll": "Aggiorna tutti i {{n}} ora",
   "speakerUpdate.later": "Più tardi",
+  "speakerUpdate.whatsNew": "Novità della {{version}}",
   "speakerUpdate.starting": "Avvio dell'aggiornamento per {{name}} …",
   "speakerUpdate.working": "Preparazione…",
   "speakerUpdate.notReachable": "Al momento gli altoparlanti non sono raggiungibili. La ricerca è ancora in corso, dagli un momento e riprova.",

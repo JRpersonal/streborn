@@ -403,6 +403,7 @@
   "speakerUpdate.btnOne": "Päivitä nyt",
   "speakerUpdate.btnAll": "Päivitä kaikki {{n}} nyt",
   "speakerUpdate.later": "Myöhemmin",
+  "speakerUpdate.whatsNew": "Uutta versiossa {{version}}",
   "speakerUpdate.starting": "Aloitetaan kaiuttimen {{name}} päivitystä …",
   "speakerUpdate.working": "Valmistellaan…",
   "speakerUpdate.notReachable": "Kaiuttimet eivät ole juuri nyt tavoitettavissa. Haku on vielä käynnissä, odota hetki ja yritä uudelleen.",
