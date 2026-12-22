@@ -538,7 +538,11 @@ export function presetStateLabel(slot, isActive, hasErr, retrying = false) {
     BUFFERING_STATE: ['state-buf', 'preset.stateBuf'],
     PAUSE_STATE: ['state-pause', 'preset.statePause'],
   };
-  const m = isActive ? map[state.nowPlayState] : null;
+  // A pressed key is lit from the click, but a speaker that just woke can
+  // report no play state for ten seconds and more: the line went empty between
+  // "stream starting" and "now playing" (#2722). It keeps saying "starting".
+  const starting = Date.now() < (state.optimisticUntil || 0) ? map.BUFFERING_STATE : null;
+  const m = isActive ? (map[state.nowPlayState] || starting) : null;
   // A station key always holds the room of this one line, empty and hidden
   // while the key is not the one playing (discussion #2513). The line used to
   // come and go: a click added "stream starting ...", a moment between two
