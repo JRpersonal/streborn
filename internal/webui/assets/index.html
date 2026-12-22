@@ -675,6 +675,17 @@ a.btn:not(.active), select, .xfercard .xfsel, .slotpick button { border-color:va
 .station.now .sname::before { content:""; display:inline-block; width:14px; height:12px; margin-right:7px; background:linear-gradient(currentColor,currentColor) 0 100% / 3px 45% no-repeat, linear-gradient(currentColor,currentColor) 50% 100% / 3px 100% no-repeat, linear-gradient(currentColor,currentColor) 100% 100% / 3px 70% no-repeat; animation:nowbars .7s ease-in-out infinite alternate; }
 @keyframes nowbars { to { background-size:3px 100%, 3px 40%, 3px 95%; } }
 .station .btn.rec-del { min-width:44px; padding:8px; font-size:18px; line-height:1; color:var(--muted); }
+/* A Recently played row that can play is played with a tap on its name
+   (discussion #1587), like a favourite: the name is a button without a
+   button's frame, as tall as a finger needs, its focus ring visible. */
+button.rec-play { font:inherit; color:inherit; }
+.station .sname.rec-play { display:block; min-height:44px; margin:0; padding:4px 0; border:0; background:none; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.station .sname.rec-play:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
+.station .sname.rec-play.active { opacity:.6; }
+/* Inside the button a tap plays, so the name cannot open there (the title
+   rule leaves names in controls alone); like a key tile it gets a third line
+   before the ellipsis, and the full name stays its title and its spoken name. */
+.station .sname.rec-play .clamp2 { -webkit-line-clamp:3; line-clamp:3; }
 /* A favourite: its drag handle, the name button that takes the room, and the
    star (discussion #2476: the handle replaced the up and down buttons of
    #1519, which made the Find tab look busy). The name stays on ONE line and
@@ -11788,7 +11799,23 @@ async function loadRecent() {
 // key a Spotify card replays from (0: none).
 function recentRow(e, idx, acct, spSlot) {
   var row = document.createElement('div'); row.className = 'station'; row.dataset.idx = String(idx);
-  var nm = document.createElement('div'); nm.className = 'sname';
+  var play = recentPlayFor(e, idx, spSlot);
+  /* A row that can play is played with a tap on its name, the way a
+     favourite is (discussion #1587); the name is then a real button, so the
+     keyboard and a screen reader get it too. A row that cannot play keeps a
+     plain name and does not look tappable. A tap that turns into a scroll is
+     no click, so scrolling the list never starts anything. */
+  var nm = document.createElement(play ? 'button' : 'div');
+  nm.className = play ? 'sname rec-play' : 'sname';
+  if (play) {
+    nm.type = 'button';
+    // The word is read first and is part of the button's name, with the
+    // visible name and song after it (a name that left the visible text out
+    // fails axe's label-content-name-mismatch).
+    var pw = document.createElement('span'); pw.className = 'vh'; pw.textContent = T.play + ': ';
+    nm.appendChild(pw);
+    nm.addEventListener('click', function(){ play(nm); });
+  }
   // The name stops after two lines (#1783); the line under it stays whole.
   var nmT = document.createElement('span'); nmT.className = 'clamp2';
   nmT.textContent = e.cardName || e.cardURL || '';
@@ -11798,45 +11825,7 @@ function recentRow(e, idx, acct, spSlot) {
   sub.textContent = [e.track, acct].filter(Boolean).join(' \u00b7 ');
   nm.appendChild(sub);
   row.appendChild(nm);
-  /* Replay what this page can honestly start: a radio card carries a stream
-     URL the /api/play path accepts, and a media-server (upnp) card carries its
-     NAS HTTP location, which replays through the very same mime-less path the
-     desktop app already uses for these cards (true parity, so no new server
-     behaviour). Spotify needs the engine recall, which only a key can do, so
-     a Spotify row gets Play when its playlist sits on a key, exactly the
-     rule the app's Recently played uses (#1077), and stays history otherwise. */
   var btns = stationBtns(row);
-  if (spSlot) {
-    var sb = document.createElement('button');
-    sb.className = 'btn'; sb.type = 'button';
-    sb.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-    setPlayIcon(sb);
-    sb.addEventListener('click', function(){
-      press(sb);
-      playSlot(spSlot, null, e.cardName || '');
-      setTimeout(loadRecent, 4000);
-    });
-    btns.appendChild(sb);
-  } else if (e.source === 'pandora' && e.cardURL) {
-    /* The speaker's own Pandora client plays it, the same call the
-       Pandora list makes (#1101). */
-    var pb = document.createElement('button');
-    pb.className = 'btn'; pb.type = 'button';
-    pb.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-    setPlayIcon(pb);
-    pb.addEventListener('click', function(){
-      startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, pb);
-      setTimeout(loadRecent, 4000);
-    });
-    btns.appendChild(pb);
-  } else if ((e.source === 'radio' || e.source === 'upnp') && e.cardURL && e.cardURL.indexOf('http') === 0) {
-    var b = document.createElement('button');
-    b.className = 'btn'; b.type = 'button';
-    b.setAttribute('aria-label', T.play + ': ' + (e.cardName || ''));
-    setPlayIcon(b);
-    b.addEventListener('click', function(){ playRecent(idx, b); });
-    btns.appendChild(b);
-  }
   /* A filled star on a card that is one of the favourites, as the desktop
      app's Recently played shows one (#1339). Tapping it takes the star off
      and nothing else: the card stays. The phone cannot set a star (the
@@ -11877,6 +11866,23 @@ function recentRow(e, idx, acct, spSlot) {
   db.addEventListener('click', function(){ deleteRecent(e, db); });
   btns.appendChild(db);
   return row;
+}
+// recentPlayFor says how a Recently played card is started from this page, as
+// a function of the button that was pressed, or null when it cannot be. Replay
+// what this page can honestly start: a radio card carries a stream URL the
+// /api/play path accepts, and a media-server (upnp) card carries its NAS HTTP
+// location, which replays through the very same mime-less path the desktop app
+// already uses for these cards (true parity, so no new server behaviour).
+// Spotify needs the engine recall, which only a key can do, so a Spotify card
+// plays when its playlist sits on a key, exactly the rule the app's Recently
+// played uses (#1077), and stays history otherwise. A Pandora card is started
+// by the speaker's own Pandora client, the same call the Pandora list makes
+// (#1101).
+function recentPlayFor(e, idx, spSlot) {
+  if (spSlot) return function(btn){ press(btn); playSlot(spSlot, null, e.cardName || ''); setTimeout(loadRecent, 4000); };
+  if (e.source === 'pandora' && e.cardURL) return function(btn){ startPandora({ location: e.cardURL, name: e.cardName || '', type: e.itemType || '' }, btn); setTimeout(loadRecent, 4000); };
+  if ((e.source === 'radio' || e.source === 'upnp') && e.cardURL && e.cardURL.indexOf('http') === 0) return function(btn){ playRecent(idx, btn); };
+  return null;
 }
 // favForRecent finds the favourite a Recently played card stands for. The
 // desktop app stars a card under its cardKey, and a station starred from a
