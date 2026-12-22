@@ -29,7 +29,7 @@ func (s *Server) handlePresets(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		all := s.presets.All()
+		all := withDeezerKeyArt(s.presets.All())
 		// Rate-limited per client (presets_readlog.go): the per-GET WARN on
 		// an empty store flooded the NAND log tail out of a bundle (#882).
 		s.notePresetsRead(r.RemoteAddr, len(all))
