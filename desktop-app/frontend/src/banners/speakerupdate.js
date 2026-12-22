@@ -3,9 +3,11 @@
 // starts their update. Extracted from the main.js monolith; main.js-local
 // helpers arrive through deps.js.
 
+import { BrowserOpenURL } from '../api.js';
 import { isStr, strBoxes } from '../boxes.js';
 import { anyInLiveGroup } from '../groups.js';
 import { t } from '../i18n/index.js';
+import { releaseNotesURL } from '../shell2/help/about.js';
 import { state } from '../state.js';
 import { updateAllBoxes } from '../update/all.js';
 import { doBoxUpdate } from '../update/single.js';
@@ -93,6 +95,9 @@ export function maybeShowSpeakerUpdateCard() {
       `<div class="suc-actions">` +
         `<button class="btn btn-primary btn-mini" id="sucUpdate">${escapeHtml(btnLabel)}</button>` +
         `<button class="btn btn-mini" id="sucLater">${escapeHtml(t('speakerUpdate.later'))}</button>` +
+        // What the update brings, on the release page of the version the
+        // speakers get, which is the app's own (discussion #2730).
+        `<a href="#" class="suc-notes" id="sucNotes">${escapeHtml(t('speakerUpdate.whatsNew', { version: state.appInfo.version }))}</a>` +
       `</div>` +
     `</div>`;
   el.classList.remove('hidden');
@@ -100,6 +105,8 @@ export function maybeShowSpeakerUpdateCard() {
   const hide = () => el.classList.add('hidden');
   const later = $('sucLater');
   if (later) later.onclick = hide;
+  const notes = $('sucNotes');
+  if (notes) notes.onclick = (e) => { e.preventDefault(); BrowserOpenURL(releaseNotesURL(state.appInfo)); };
   const go = $('sucUpdate');
   if (go) {
     go.onclick = async () => {

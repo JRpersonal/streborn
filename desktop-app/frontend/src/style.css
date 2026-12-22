@@ -1322,12 +1322,14 @@ html:not(.ui2) .zone-card-name { padding-inline-end: 16px; }
 }
 .speaker-update-card .suc-ver { color: #4a6591; font-size: 12px; }
 .speaker-update-card .suc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.speaker-update-card .suc-notes { align-self: center; color: #2a5d9f; font-size: 13px; }
 html.a11y-contrast .speaker-update-card {
   background: #000;
   color: #fff;
   border-bottom-color: #fff;
 }
 html.a11y-contrast .speaker-update-card .suc-ver { color: #fff; }
+html.a11y-contrast .speaker-update-card .suc-notes { color: #fff; }
 .box-btn.stock {
   background: var(--c-surface);
   border-style: dashed;

@@ -377,6 +377,7 @@
   "speakerUpdate.btnOne": "Atnaujinti dabar",
   "speakerUpdate.btnAll": "Atnaujinti visas {{n}} dabar",
   "speakerUpdate.later": "Vėliau",
+  "speakerUpdate.whatsNew": "Kas naujo {{version}}",
   "speakerUpdate.starting": "Pradedamas {{name}} atnaujinimas …",
   "speakerUpdate.working": "Ruošiama…",
   "speakerUpdate.notReachable": "Garsiakalbiai šiuo metu nepasiekiami. Paieška dar vyksta, palauk akimirką ir bandyk dar kartą.",

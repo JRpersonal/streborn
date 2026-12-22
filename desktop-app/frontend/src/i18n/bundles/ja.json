@@ -377,6 +377,7 @@
   "speakerUpdate.btnOne": "今すぐ更新",
   "speakerUpdate.btnAll": "{{n}} 台すべてを今すぐ更新",
   "speakerUpdate.later": "あとで",
+  "speakerUpdate.whatsNew": "{{version}} の新機能",
   "speakerUpdate.starting": "{{name}} の更新を開始しています …",
   "speakerUpdate.working": "準備しています…",
   "speakerUpdate.notReachable": "スピーカーに今はつながりません。検索がまだ実行中です。少し待ってからもう一度お試しください。",

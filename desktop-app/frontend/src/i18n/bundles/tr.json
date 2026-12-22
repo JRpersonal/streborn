@@ -377,6 +377,7 @@
   "speakerUpdate.btnOne": "Şimdi güncelle",
   "speakerUpdate.btnAll": "{{n}} cihazın hepsini şimdi güncelle",
   "speakerUpdate.later": "Daha sonra",
+  "speakerUpdate.whatsNew": "{{version}} sürümündeki yenilikler",
   "speakerUpdate.starting": "{{name}} için güncelleme başlatılıyor …",
   "speakerUpdate.working": "Hazırlanıyor…",
   "speakerUpdate.notReachable": "Hoparlörlere şu anda ulaşılamıyor. Arama hâlâ sürüyor, biraz bekleyip tekrar dene.",

@@ -377,6 +377,7 @@
   "speakerUpdate.btnOne": "Zaktualizuj teraz",
   "speakerUpdate.btnAll": "Zaktualizuj wszystkie {{n}} teraz",
   "speakerUpdate.later": "Później",
+  "speakerUpdate.whatsNew": "Co nowego w {{version}}",
   "speakerUpdate.starting": "Uruchamianie aktualizacji dla {{name}} …",
   "speakerUpdate.working": "Przygotowywanie…",
   "speakerUpdate.notReachable": "Głośniki są teraz niedostępne. Wyszukiwanie wciąż trwa, poczekaj chwilę i spróbuj ponownie.",

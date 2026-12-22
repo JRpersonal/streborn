@@ -403,6 +403,7 @@
   "speakerUpdate.btnOne": "Atualizar agora",
   "speakerUpdate.btnAll": "Atualizar as {{n}} agora",
   "speakerUpdate.later": "Depois",
+  "speakerUpdate.whatsNew": "Novidades da {{version}}",
   "speakerUpdate.starting": "Iniciando a atualização de {{name}} …",
   "speakerUpdate.working": "Preparando…",
   "speakerUpdate.notReachable": "As caixas de som não estão acessíveis agora. A busca ainda está rodando, espere um pouco e tente de novo.",

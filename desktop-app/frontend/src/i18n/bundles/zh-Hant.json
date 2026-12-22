@@ -403,6 +403,7 @@
   "speakerUpdate.btnOne": "立即更新",
   "speakerUpdate.btnAll": "立即更新全部 {{n}} 台",
   "speakerUpdate.later": "稍後",
+  "speakerUpdate.whatsNew": "{{version}} 新功能",
   "speakerUpdate.starting": "正在開始更新 {{name}} …",
   "speakerUpdate.working": "準備中…",
   "speakerUpdate.notReachable": "現在連不上這些喇叭。搜尋還在進行，等一下再試一次。",

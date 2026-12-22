@@ -377,6 +377,7 @@
   "speakerUpdate.btnOne": "حدّث الآن",
   "speakerUpdate.btnAll": "حدّث كل الـ {{n}} الآن",
   "speakerUpdate.later": "لاحقًا",
+  "speakerUpdate.whatsNew": "ما الجديد في {{version}}",
   "speakerUpdate.starting": "جارٍ بدء تحديث {{name}} …",
   "speakerUpdate.working": "جارٍ التحضير…",
   "speakerUpdate.notReachable": "مكبرات الصوت غير متاحة الآن. البحث ما زال جاريًا، انتظر لحظة ثم حاول مرة أخرى.",

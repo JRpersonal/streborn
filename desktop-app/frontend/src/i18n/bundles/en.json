@@ -403,6 +403,7 @@
   "speakerUpdate.btnOne": "Update now",
   "speakerUpdate.btnAll": "Update all {{n}} now",
   "speakerUpdate.later": "Later",
+  "speakerUpdate.whatsNew": "What's new in {{version}}",
   "speakerUpdate.starting": "Starting the update for {{name}} …",
   "speakerUpdate.working": "Preparing…",
   "speakerUpdate.notReachable": "The speakers are not reachable right now. The search is still running, give it a moment and try again.",

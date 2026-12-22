@@ -7,7 +7,7 @@ import { state } from '../../state.js';
 import { strBoxes } from '../../boxes.js';
 import { $, escapeHtml, escapeAttr, compareVerBuild } from '../../utils.js';
 import { t } from '../../i18n/index.js';
-import { BoxAgentVersion, PhoneQR, PhoneAddressFor, RebootBox, SpeakerRestartPlan, boxFetch } from '../../api.js';
+import { BrowserOpenURL, BoxAgentVersion, PhoneQR, PhoneAddressFor, RebootBox, SpeakerRestartPlan, boxFetch } from '../../api.js';
 import { noteEngineState } from '../../enginestate.js';
 import { deps, confirmFor, reportError, reportDone, settingsBoxLabel } from './shared.js';
 import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from '../../restartspeaker.js';
@@ -15,6 +15,7 @@ import { inLiveGroup, anyInLiveGroup } from '../../groups.js';
 import { isUpdateRunning, updateRunningNoticeHTML } from '../../updaterunning.js';
 import { updateAllBtnAttrs } from '../../update/allbutton.js';
 import { openStickerDialog } from '../../stickers/dialog.js';
+import { releaseNotesURL } from '../../shell2/help/about.js';
 
 // renderStatusSection renders the Status block; it is filled by wireStatusSections.
 export function renderStatusSection() {
@@ -207,6 +208,8 @@ export function wireStatusSections(ctx) {
         const instDisp = sameVer && boxBuild ? `${boxVer} (Build ${boxBuild})` : boxVer;
         const nextDisp = sameVer && appBuild ? `${appVer} (Build ${appBuild})` : appVer;
         softwareLine = `<span class="fw-pending">${escapeHtml(t('settingsView.swUpdateAvail'))}</span> <span class="muted small">${escapeHtml(t('update.versionLine', { installed: instDisp, next: nextDisp }))}</span>`;
+        // The release page of the version the update brings (discussion #2730).
+        softwareLine += ` <a href="#" class="small" id="swWhatsNew">${escapeHtml(t('speakerUpdate.whatsNew', { version: appVer }))}</a>`;
         // An update waiting does not make a missing engine any less missing:
         // somebody who skips the speaker update still needs to know why
         // Spotify keys stay silent (discussion #2694).
@@ -373,6 +376,8 @@ export function wireStatusSections(ctx) {
       // OTA-ing the music-tab box instead of the one shown here (#105).
       ub.onclick = () => deps.doBoxUpdate(box);
     }
+    const whatsNew = $('swWhatsNew');
+    if (whatsNew) whatsNew.onclick = (e) => { e.preventDefault(); BrowserOpenURL(releaseNotesURL(app)); };
     const uaAll = $('settingsUpdateAllBtn');
     if (uaAll && deps.updateAllBoxes) uaAll.onclick = () => deps.updateAllBoxes();
     const sb = $('securityRebootBtn');
