@@ -237,6 +237,30 @@ test.describe('actions', () => {
       .filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/box/start-volume');
     expect(posts.length).toBe(1);
   });
+
+  // - and + beside the start volume: each tap shows the new level at once, and
+  // a run of taps is written to the speaker's flash once, with the last level.
+  test('the start volume - and + step by one and write once after the taps', async ({ phone }) => {
+    const { page, handler } = phone;
+    await bootDone(page);
+    await openTab(page, 'More');
+    await expect(page.locator('#svCard')).toBeVisible();
+    await expect(page.locator('#startVolVal')).toHaveText('30');
+    await expect(page.locator('#svUp')).toHaveAttribute('aria-label', /Start volume/);
+    const before = handler.calls.length;
+    const sent = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/box/start-volume');
+    await page.locator('#svUp').click();
+    await page.locator('#svUp').click();
+    await page.locator('#svUp').click();
+    await page.locator('#svDown').click();
+    await expect(page.locator('#startVolVal')).toHaveText('32');
+    await expect(page.locator('#startVol')).toHaveValue('32');
+    await expect(page.locator('#svMsg')).toHaveText('Saved.');
+    const posts = handler.calls.slice(before)
+      .filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/box/start-volume');
+    expect(posts.length).toBe(1);
+    expect(JSON.parse((await sent).postData()).volume).toBe(32);
+  });
 });
 
 test.describe('grouped', () => {

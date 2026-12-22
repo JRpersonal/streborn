@@ -590,6 +590,9 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .volslide input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:var(--muted); }
 .volslide input[type=range]::-moz-range-progress { height:4px; border-radius:2px; background:var(--accent); }
 .volslide .val { width:40px; text-align:right; font-variant-numeric:tabular-nums; }
+/* - and + beside the start volume slider: a finger hits an exact level with
+   them, which the slider alone makes fiddly (idea from a user, 2026-12-21). */
+.volslide .volstep { flex-shrink:0; padding:6px 12px; touch-action:manipulation; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 
 /* A line of state under a heading, so a panel can answer without being opened. */
 .sum { font-size:13px; color:var(--muted); margin:-4px 0 10px; line-height:1.35; }
@@ -1396,7 +1399,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="card" id="svCard" hidden>
 <div class="label" id="lblSv">Start volume</div>
 <div class="sum" id="lblSvSum">The level this speaker returns to when it wakes up and starts playing again.</div>
-<div class="volslide"><input type="range" id="startVol" min="0" max="100" value="0" aria-label="Start volume"><span class="val" id="startVolVal">off</span></div>
+<div class="volslide"><button type="button" class="btn volstep" id="svDown" aria-label="Start volume: Quieter">&minus;</button><input type="range" id="startVol" min="0" max="100" value="0" aria-label="Start volume"><button type="button" class="btn volstep" id="svUp" aria-label="Start volume: Louder">+</button><span class="val" id="startVolVal">off</span></div>
 <div class="msg" id="svMsg"></div>
 </div>
 
@@ -2215,7 +2218,10 @@ function applyStaticI18n() {
   set('lblRs', T.rsHead); set('lblRsBtn', T.rsBtn); if (window.rsPaint) window.rsPaint();
   set('lblSv', T.svHead); set('lblSvSum', T.svSum);
   set('lblFk', T.fkHead); set('lblFkSum', T.fkSum); set('lblFkFromTop', T.fkLabel);
-  (function(){ var sv = document.getElementById('startVol'); if (sv) sv.setAttribute('aria-label', T.svHead); })();
+  (function(){ var sv = document.getElementById('startVol'); if (sv) sv.setAttribute('aria-label', T.svHead);
+  var d = document.getElementById('svDown'), u = document.getElementById('svUp');
+  if (d) d.setAttribute('aria-label', T.svHead + ': ' + T.quieter);
+  if (u) u.setAttribute('aria-label', T.svHead + ': ' + T.louder); })();
   set('lblDisp', T.dsHead); set('lblDispSum', T.dsSum); set('lblDsTrack', T.dsTrack);
   set('lblDsArtist', T.dsArtist); set('lblDsTitle', T.dsTitle); set('lblDsBoth', T.dsBoth); set('lblDsAlways', T.dsAlways); set('lblDsBrief', T.dsBrief); set('lblDsClock', T.dsClock);
   set('lblDsMsg', T.dsMsg); set('lblDsNotices', T.dsNotices); set('lblDsSplash', T.dsSplash);
@@ -10009,6 +10015,19 @@ async function saveStartVol(v) {
   scrollSafeSlider(sl, saveStartVol, svPaint, { settings: true });
   sl.addEventListener('input', function(){ if (!sliderBlocked(sl)) svPaint(sl.value); });
   sl.addEventListener('change', function(){ if (!sliderJustTouched(sl)) saveStartVol(sl.value); });
+  // - and + move the level one step and show it at once; the speaker gets it
+  // once the taps have stopped for a moment, so five taps are one flash write.
+  var svTimer = null;
+  function svStep(delta) {
+    var v = Math.max(0, Math.min(100, (+sl.value || 0) + delta));
+    sl.value = v;
+    svPaint(v);
+    clearTimeout(svTimer);
+    svTimer = setTimeout(function(){ saveStartVol(v); }, 800);
+  }
+  var dn = document.getElementById('svDown'), up = document.getElementById('svUp');
+  if (dn) dn.addEventListener('click', function(){ svStep(-1); });
+  if (up) up.addEventListener('click', function(){ svStep(1); });
   loadStartVol();
 })();
 
