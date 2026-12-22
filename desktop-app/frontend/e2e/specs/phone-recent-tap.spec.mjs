@@ -53,7 +53,8 @@ test('the thumb, the Spotify search and the remove button never play the row', a
   await expect(row.locator('.rec-spsearch')).toHaveCount(1);
   const before = handler.calls.length;
   await row.locator('button.ss-thumb').click();
-  await page.waitForTimeout(400);
+  // The thumb's own save request has gone out, so its press is fully handled.
+  await expect.poll(() => handler.calls.slice(before).filter((c) => new URL(c.url).pathname.startsWith('/api/saved-songs')).length).toBeGreaterThan(0);
   expect(plays(handler, before)).toBe(0);
 });
 
@@ -87,6 +88,9 @@ test('a finger that scrolls across a row starts nothing', async ({ phone }) => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 15 }] });
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(500);
+  // A list reload queued after the touch has answered, so any click the touch
+  // could have caused has run by now.
+  await page.evaluate(() => window.loadRecent());
+  await expect.poll(() => handler.calls.slice(before).filter((c) => new URL(c.url).pathname === '/api/recent').length).toBeGreaterThan(0);
   expect(plays(handler, before)).toBe(0);
 });
