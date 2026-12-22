@@ -56,7 +56,7 @@ test.describe('UI 2.0: a speaker is always chosen', () => {
   test.describe('a speaker chosen before', () => {
     test.use({ ui2: true });
 
-    test('3. opens on it, and a reload restores the one chosen since', async ({ app }) => {
+    test('3. opens on it, and a reload restores the one chosen since', async ({ app, mock }) => {
       const { page } = app;
       await expectSpeakerInControl(page, LR);
       await pick(page, BED).click();
@@ -67,7 +67,8 @@ test.describe('UI 2.0: a speaker is always chosen', () => {
       await expect(page.locator('#ui2Shell')).toBeVisible();
       await expectSpeakerInControl(page, BED);
       // The search after the start keeps it: a choice is never overridden.
-      await page.waitForTimeout(1500);
+      await mock.expectCalled('DiscoverBoxes');
+      await expect(page.locator('#ui2SpkLists .ui2-spk-row')).toHaveCount(4);
       await expect(chosen(page)).toHaveAttribute('data-host', BED.host);
     });
   });
