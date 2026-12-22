@@ -379,6 +379,7 @@ import {
   refreshSourceButtons,
   refreshStatus,
   renameKeysIfStale,
+  renamePresetKey,
   renderGroupControl,
   renderNowPlayingBar,
   renderTrackProgress,
@@ -1611,6 +1612,8 @@ function safeMountShell2() {
         // refreshes them (Transfer on or off, the stickers' out-of-date dot)
         // once Transfer moved there or the editor drew its stickers button.
         syncKeyActions,
+        // Rename sits here in UI 2.0, not on the key tiles (#1587).
+        renamePresetKey,
       },
       reportProblem: reportProblemWithCheck,
       checkAppUpdate: (manual) => {

@@ -71,7 +71,8 @@ import { reducedMotion, ui2KeyHoldOpts } from './ui2keyedit.js';
 import { askKeyBlocks, keyBlockOn, onKeyBlocksChange } from './keyblocks.js';
 import { keyBlockBadgeHTML } from '../../spotifykeyblock.js';
 import { syncKeyBlockTip, wireKeyBlockTips } from '../../keyblocktip.js';
-import { canShare, openKeyShare, shareButtonHTML } from '../../keyshare/dialog.js';
+import { canShare, openKeyShare } from '../../keyshare/dialog.js';
+import { keyMenuButtonHTML, wireKeyMenus } from './keymenu.js';
 
 // wireKeyBlocks draws the keys again when the speaker they belong to says
 // something new about its blocked Spotify accounts, and wires the badge's
@@ -369,9 +370,12 @@ export function renderPresets() {
       // squeezed "Key 11 (2×5)" down to "Ke..." on a second-row key, so the
       // number of the key it is about was the part that went missing
       // (discussion #1587). The tiles have room under a name.
+      // The head carries one "more" button, shown on hover or keyboard focus
+      // (style.css); its menu holds Copy to other keys, Rename and Clear key
+      // (keymenu.js, discussion #1587).
       const blockBadge = keyBlockBadgeHTML(keyBlockOn(state.currentBox && state.currentBox.host, p), t, { slot: i, scope: 'tiles' });
       div.innerHTML = `
-        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${sharable ? shareButtonHTML(i) : ''}<span class="ren" data-slot="${i}" title="${escapeAttr(t('preset.renameTitle'))}" aria-label="${escapeAttr(t('preset.renameTitle'))}" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span><span class="del" data-slot="${i}" title="${escapeAttr(t('preset.deleteTitle'))}">&times;</span></span></div>
+        <div class="preset-head"><span class="num">${numHTML}</span><span class="preset-acts">${keyMenuButtonHTML(i, t('keyMenu.actions', { key: label }))}</span></div>
         <div class="preset-body">
           ${logo}
           <div class="preset-text">
@@ -461,38 +465,14 @@ export function renderPresets() {
     }
     grid.appendChild(div);
   }
-  grid.querySelectorAll('.ren').forEach(el => {
-    el.onclick = (e) => {
-      e.stopPropagation();
-      renamePresetKey(parseInt(el.dataset.slot, 10));
-    };
-  });
-  grid.querySelectorAll('.share').forEach(el => {
-    el.onclick = (e) => {
-      e.stopPropagation();
-      openKeyShare(parseInt(el.dataset.slot, 10));
-    };
-    el.onkeydown = (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      e.stopPropagation();
-      el.click();
-    };
-  });
-  grid.querySelectorAll('.del').forEach(el => {
-    el.onclick = async (e) => {
-      e.stopPropagation();
-      const slot = parseInt(el.dataset.slot, 10);
-      const p = state.presets.find(x => x.slot === slot);
-      const senderName = p && p.name ? escapeHtml(p.name) : t('preset.placeholderSender');
-      const mark = keyFocusMark();
-      const ok = await confirmWarn(
-        t('preset.confirmClearTitle'),
-        t('preset.confirmClearBody', { n: keyNum(slot, t), name: senderName })
-      );
-      if (!ok) return;
-      await clearPresetKey(slot, keyReport(slot), mark);
-    };
+  // Copy to other keys, Rename and Clear key sit in the key's menu (keymenu.js).
+  wireKeyMenus({
+    grid: () => $('presets'),
+    t,
+    canCopy: () => sharable,
+    copy: (slot) => openKeyShare(slot),
+    rename: (slot) => renamePresetKey(slot),
+    clear: (slot) => confirmClearKey(slot),
   });
   renderPresetRowChrome(rows, shownRow, playingRows);
   // A speaker switch takes the last speaker's key note away (keynote.js).
@@ -754,12 +734,31 @@ function goToStationSearch() {
 // back shortened.
 const PRESET_NAME_MAX = 64;
 
+// confirmClearKey clears a key after the user confirmed it, from the key's
+// menu or the key's choices (ui2keyedit.js). The keyboard comes back to the
+// key's menu button afterwards in UI 2.0.
+export async function confirmClearKey(slot) {
+  const p = state.presets.find(x => x.slot === slot);
+  const senderName = p && p.name ? escapeHtml(p.name) : t('preset.placeholderSender');
+  const mark = keyFocusMark();
+  const ok = await confirmWarn(
+    t('preset.confirmClearTitle'),
+    t('preset.confirmClearBody', { n: keyNum(slot, t), name: senderName })
+  );
+  if (!ok) { restoreKeyFocus(mark); return; }
+  await clearPresetKey(slot, keyReport(slot), mark);
+}
+
 // renamePresetKey lets the user call a key whatever they want (#812). Station
 // names arrive from the radio directory shouted in capitals, misspelled, or long
 // enough to fill the whole tile, and the key is the user's own. Only the name is
 // written: the station, its logo, a Spotify preset's playlist and account all
 // stay exactly as they are.
-async function renamePresetKey(slot) {
+//
+// opts.report replaces the key's own status line as the place the outcome is
+// told (Speakers > Keys reports in its own result line), and opts.onDone runs
+// once the rename is over, whatever the answer (the editor reads its keys again).
+export async function renamePresetKey(slot, opts = {}) {
   if (!state.currentBox) return;
   const p = state.presets.find(x => x.slot === slot);
   if (!p) return;
@@ -801,7 +800,7 @@ async function renamePresetKey(slot) {
     if (!name || name === current) return;
     // The preview's key line names the key and the speaker (null: toasts).
     const box = state.currentBox;
-    const report = keyReport(slot, box);
+    const report = typeof opts.report === 'function' ? opts.report : keyReport(slot, box);
     if (report) report(t('ui2.feedback.keyRenaming', { n: keyNum(slot, t), speaker: speakerUnitName(box) }), 'busy');
     let failed = null;
     try {
@@ -812,6 +811,7 @@ async function renamePresetKey(slot) {
     await renameOutcome(slot, name, failed, report, box);
   } finally {
     restoreKeyFocus(mark);
+    if (typeof opts.onDone === 'function') opts.onDone();
   }
 }
 

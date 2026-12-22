@@ -75,3 +75,11 @@ const LIT_STATES = new Set(['PLAY_STATE', 'BUFFERING_STATE', 'PAUSE_STATE']);
 export function presetMayLight(ps, optimisticUntil, now) {
   return LIT_STATES.has(ps) || now < (optimisticUntil || 0);
 }
+
+// pressConfirmed says whether the status poll may end a key click's optimistic
+// window: the speaker reports the clicked key's location AND plays it (#2722).
+// A woken speaker reports the location a moment before it starts, and ending
+// the window on the location alone turned the key dark just then.
+export function pressConfirmed(loc, pressedLocation, ps) {
+  return !!loc && loc === pressedLocation && LIT_STATES.has(ps);
+}

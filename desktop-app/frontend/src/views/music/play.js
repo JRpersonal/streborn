@@ -13,7 +13,7 @@ import { staleNoticeText } from '../../stalestereo.js';
 import { state } from '../../state.js';
 import { isRadioPreset, stationDnsKey, watchStationDns } from '../../stationdns.js';
 import {
-  optimisticQueue, optimisticSpotifyLocation, QUEUE_PRESS_HOLD_MS, QUEUE_PRESS_REARM_MS, showToast,
+  optimisticQueue, optimisticSpotifyLocation, KEY_PRESS_REARM_MS, KEY_PRESS_WINDOW_MS, QUEUE_PRESS_HOLD_MS, QUEUE_PRESS_REARM_MS, showToast,
 } from '../../utils.js';
 import { notReadyMessageKey, noteWakeSucceeded } from '../../wakeescalation.js';
 import { throttledSetVolume } from '../settings.js';
@@ -183,7 +183,14 @@ export async function play(slot) {
     // which on a sleeping speaker is about 8 s: the 6 s every other key uses
     // ran out first and showed the station the firmware resumes while it
     // wakes (#1767). queuePressReturned re-arms it once the press is back.
-    state.optimisticUntil = Date.now() + (p.type === 'queue' ? QUEUE_PRESS_HOLD_MS : 6000);
+    // Any other key on a speaker that sleeps gets the same hold (#2722): the
+    // wake alone took 4 s on an ST10, the music started a second after the
+    // press returned, and the 6 s from the click ran out in between, so the
+    // key went dark just as it began to play. keyPressReturned shortens it
+    // again once the press is back.
+    const pressAt = Date.now();
+    state.optimisticUntil = pressAt + (p.type === 'queue' || wasIdle ? QUEUE_PRESS_HOLD_MS : KEY_PRESS_WINDOW_MS);
+    state.optimisticBaseUntil = pressAt + KEY_PRESS_WINDOW_MS;
     delete state.presetErrors[slot];
     // A new press supersedes any retry the agent was making for a key that
     // got stuck (#2228): that key must not turn red later on its own.
@@ -200,6 +207,7 @@ export async function play(slot) {
   try {
     await PlaySlot(state.currentBox.host, state.currentBox.port, slot);
     queuePressReturned(gen);
+    keyPressReturned(gen);
     // The speaker took the command, so it is awake: any run of wake failures
     // it had is over, and the next one starts counting from the beginning.
     noteWakeSucceeded(state.currentBox.host);
@@ -221,6 +229,7 @@ export async function play(slot) {
         try {
           await PlaySlot(mb.host, mb.port, slot);
           queuePressReturned(gen);
+          keyPressReturned(gen);
           noteWakeSucceeded(mb.host);
           delete state.presetErrors[slot];
           if (wasIdle) afterWakingPlay();
@@ -312,6 +321,18 @@ function queuePressReturned(gen) {
   if (state.optimisticQueueInFlight !== gen || gen !== presetPlayGen) return;
   state.optimisticQueueInFlight = 0;
   if (state.optimisticQueueSlot != null) state.optimisticUntil = Date.now() + QUEUE_PRESS_REARM_MS;
+}
+
+// keyPressReturned ends the in-flight hold of any other key press gen: the
+// window runs to whichever comes later, the 6 s from the click or
+// KEY_PRESS_REARM_MS after the press came back, for the status poll to see the
+// speaker play (#2722). A window the status poll already confirmed (0) stays
+// closed, and a newer press owns the state.
+function keyPressReturned(gen) {
+  if (gen !== presetPlayGen || state.optimisticQueueSlot != null) return;
+  const now = Date.now();
+  if (!(now < (state.optimisticUntil || 0))) return;
+  state.optimisticUntil = Math.max(state.optimisticBaseUntil || 0, now + KEY_PRESS_REARM_MS);
 }
 
 // friendlyPlayError turns a technical error string into a short

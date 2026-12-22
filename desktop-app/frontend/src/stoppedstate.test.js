@@ -5,7 +5,7 @@
 // the two-second resume and a lit preset key. It is "stopped".
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { isAnalogueInput, keepsLiveTitle, nowStateGlyph, nowStateLabel, presetMayLight } from './stoppedstate.js';
+import { isAnalogueInput, keepsLiveTitle, nowStateGlyph, nowStateLabel, presetMayLight, pressConfirmed } from './stoppedstate.js';
 import { PLAY_ICON } from './glyphs.js';
 import { titleSwapOffered } from './titleswap.js';
 import { srcOf } from './test/source.js';
@@ -146,5 +146,22 @@ describe('wiring', () => {
   it('a stopped line is not drawn in the playing green', () => {
     const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.status-bar\.status-idle \.now \{ color: var\(--c-muted\); \}/);
+  });
+});
+
+// #2722: a woken speaker reports the clicked key's stream a moment before it
+// plays it; ending the key's optimistic window then turned the key dark.
+describe('pressConfirmed', () => {
+  const loc = 'http://127.0.0.1:8888/spotify/stream/6.ogg';
+  it('needs the clicked location AND a lit play state', () => {
+    expect(pressConfirmed(loc, loc, 'PLAY_STATE')).toBe(true);
+    expect(pressConfirmed(loc, loc, 'BUFFERING_STATE')).toBe(true);
+  });
+  it('the location alone, not yet playing, does not confirm', () => {
+    for (const ps of ['', 'STOP_STATE', 'INVALID_PLAY_STATUS']) expect(pressConfirmed(loc, loc, ps), ps).toBe(false);
+  });
+  it('another location never confirms', () => {
+    expect(pressConfirmed('http://radio.example/one', loc, 'PLAY_STATE')).toBe(false);
+    expect(pressConfirmed('', loc, 'PLAY_STATE')).toBe(false);
   });
 });

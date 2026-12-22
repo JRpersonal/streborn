@@ -1126,6 +1126,16 @@ export const QUEUE_PRESS_HOLD_MS = 22000;
 // still waking it (about 8 s), which showed the firmware's resumed station.
 export const QUEUE_PRESS_REARM_MS = 2000;
 
+// KEY_PRESS_WINDOW_MS is the optimistic window of any other key: from the click
+// it lights the key and shows "starting" before the speaker reports it.
+export const KEY_PRESS_WINDOW_MS = 6000;
+
+// KEY_PRESS_REARM_MS is how long that window stays after a press on a
+// sleeping speaker came back (#2722): the press returns as the speaker
+// attaches, the first audio follows about a second later, and the status poll
+// right after the return plus the one 1.5 s later must see it play.
+export const KEY_PRESS_REARM_MS = 4000;
+
 // queueReplyMerge folds an agent queue reply into the current queue state.
 // While a click on library key pendingSlot is still unconfirmed, a reply that
 // does not name that key yet (it left before the agent started the queue)
@@ -1151,9 +1161,11 @@ export function queueReplyMerge(cur, reply, pendingSlot) {
 // the button, not the button: ask for the nearest ancestor, or a click on the
 // tag glyph played the key instead of opening rename (#1190). The "Blocked"
 // badge of a Spotify key is chrome too: a press on it opens its tooltip
-// (keyblocktip.js) and never plays a key that stays silent (#2353).
+// (keyblocktip.js) and never plays a key that stays silent (#2353). Since
+// #1587 the head holds one "more" button whose menu (keymenu.js) sits outside
+// the key; both are chrome.
 export function isKeyChrome(target) {
-  return !!(target && typeof target.closest === 'function' && target.closest('.ren, .del, .share, .key-blocked'));
+  return !!(target && typeof target.closest === 'function' && target.closest('.key-more, .key-menu, .ren, .del, .share, .key-blocked'));
 }
 
 // activeSlotFromLocation extracts the slot number from a stream proxy

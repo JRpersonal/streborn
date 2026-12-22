@@ -71,15 +71,51 @@ describe('a library key pressed on a sleeping speaker', () => {
     expect(state.optimisticUntil).toBe(0);
   });
 
-  it('a radio key keeps its 6 s window and no in-flight hold', async () => {
+  // #2722: a sleeping ST10 took 4 s to wake, the music started a second after
+  // the press returned, and the 6 s from the click ran out in between.
+  it('a radio key on a sleeping speaker holds while the press wakes it, then 4 s more', async () => {
     const d = deferred();
     api.PlaySlot.mockReturnValue(d.promise);
     const done = play(1);
     expect(state.optimisticQueueInFlight).toBe(0);
+    vi.advanceTimersByTime(5000);
+    expect(Date.now() < state.optimisticUntil).toBe(true);
+    d.resolve({});
+    await done;
+    expect(state.optimisticUntil).toBe(Date.now() + 4000);
+  });
+
+  it('a quick return keeps the 6 s from the click', async () => {
+    const d = deferred();
+    api.PlaySlot.mockReturnValue(d.promise);
+    const clickAt = Date.now();
+    const done = play(1);
+    vi.advanceTimersByTime(500);
+    d.resolve({});
+    await done;
+    expect(state.optimisticUntil).toBe(clickAt + 6000);
+  });
+
+  it('a radio key on a playing speaker keeps its 6 s window', async () => {
+    state.nowSource = 'UPNP';
+    state.nowPlayState = 'PLAY_STATE';
+    const d = deferred();
+    api.PlaySlot.mockReturnValue(d.promise);
+    const done = play(1);
     expect(state.optimisticUntil).toBe(Date.now() + 6000);
     d.resolve({});
     await done;
     expect(state.optimisticUntil).toBe(Date.now() + 6000);
+  });
+
+  it('a window the status poll already confirmed stays closed when the press returns', async () => {
+    const d = deferred();
+    api.PlaySlot.mockReturnValue(d.promise);
+    const done = play(1);
+    state.optimisticUntil = 0;
+    d.resolve({});
+    await done;
+    expect(state.optimisticUntil).toBe(0);
   });
 
   it('a later press owns the state: the earlier return does not re-arm it', async () => {
@@ -91,7 +127,8 @@ describe('a library key pressed on a sleeping speaker', () => {
     first.resolve({});
     await a;
     expect(state.optimisticQueueSlot).toBe(null);
-    expect(state.optimisticUntil).toBe(Date.now() + 6000);
+    // The second press is on a speaker still waking: its own hold, untouched.
+    expect(state.optimisticUntil).toBe(Date.now() + 22000);
     second.resolve({});
     await b;
   });

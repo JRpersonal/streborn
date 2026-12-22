@@ -12,7 +12,7 @@ import { refusalFromReply } from '../../spotifyrefused.js';
 import { state } from '../../state.js';
 import { isPlaying } from '../../boxes.js';
 import { statusTickScope } from '../../statusrefreshscope.js';
-import { keepsLiveTitle } from '../../stoppedstate.js';
+import { keepsLiveTitle, pressConfirmed } from '../../stoppedstate.js';
 import { renderShellSpeakers } from '../../shell2/mount.js';
 import {
   agentRetriesKey,
@@ -227,8 +227,13 @@ export async function refreshStatus() {
     // button flickers grey between click and the actual stream
     // start. Once the speaker confirms our location, release the
     // optimistic guard.
+    //
+    // Only a location AND a lit play state confirm it (#2722): right after a
+    // woken speaker switched to the key's stream it already reports the
+    // location, but not yet a play state, and ending the window there turned
+    // the key dark for a poll or two just as the music started.
     const optimistic = Date.now() < (state.optimisticUntil || 0);
-    if (optimistic && loc && loc === state.nowLocation) {
+    if (optimistic && pressConfirmed(loc, state.nowLocation, ps)) {
       state.optimisticUntil = 0;
     }
     // A library album or folder key has no location to compare: the recall is

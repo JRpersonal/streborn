@@ -191,7 +191,10 @@ describe('find and favourites', () => {
     expect(body).not.toMatch(/^import .*shell2\/speakers/m);
     // The quick choices stay in the card.
     expect(body).toContain('saveCurrentToSlot(slot, keyReport(slot, box))');
-    expect(body).toContain("id === 'rename' ? '.ren' : '.del'");
+    // Clear goes through the tile's icon; rename through the tiles' own rename
+    // path, since the UI 2.0 tile has no rename icon (#1587).
+    expect(body).toContain("import('./presettiles.js').then((m) => m.confirmClearKey(slot))");
+    expect(body).toContain("import('./presettiles.js').then((m) => m.renamePresetKey(slot))");
   });
 
   it('left no second way to the picker behind', () => {

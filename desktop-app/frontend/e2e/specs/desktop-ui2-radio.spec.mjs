@@ -57,8 +57,9 @@ test.describe('UI 2.0 Radio', () => {
       await expect(keys.nth(2)).toHaveAttribute('role', 'group');
       await expect(keys.nth(2).locator('.preset-body')).toHaveAttribute('role', 'button');
       await expect(keys.nth(2).locator('.preset-body')).toHaveAttribute('aria-label', new RegExp(`^Key 3 on ${LR.friendlyName}: NPR News`));
-      await expect(keys.nth(2).locator('.ren')).toHaveAttribute('aria-label', `Rename key 3 on ${LR.friendlyName}`);
-      await expect(keys.nth(2).locator('.del')).toHaveAttribute('aria-label', `Clear key 3 on ${LR.friendlyName}`);
+      // The key's actions sit in one menu (#1587).
+      await expect(keys.nth(2).locator(':is(.ren, .del, .share)')).toHaveCount(0);
+      await expect(keys.nth(2).locator('.key-more')).toHaveAttribute('aria-label', `Actions for Key 3 on ${LR.friendlyName}`);
       // The sidebar chooses the speaker; the speaker cards are not shown twice.
       await expect(page.locator('#boxSelect')).toBeHidden();
       await expect(page.locator('#view-box h1.ui2-radio-title')).toHaveText('Radio');
