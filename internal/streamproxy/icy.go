@@ -69,6 +69,10 @@ func (s *Server) setTitle(url, title string) {
 	// (titlecharset.go), never left as bytes: json.Marshal would turn each
 	// into U+FFFD on the way to the apps.
 	title, charset := s.charsets.toUTF8(url, title)
+	// Some stations URL-encode their title, or part of it: Radio Vest sends
+	// "Du%20h%C3%B6rst%3A%20MICHAEL SCHULTE - COVER YOU". Decoded only when the
+	// title is clearly percent-encoded (titlepercent.go), so "100% Hits" stays.
+	title = strings.TrimSpace(unescapePercentTitle(title))
 	// Some stations encode their non-ASCII letters as HTML character references
 	// in the StreamTitle instead of sending the bytes: Rádio pohádka sends
 	// "Náro&#382;ný" for "Nárožný" and "ob&#283;&#357;" for "oběť" (#1982).
