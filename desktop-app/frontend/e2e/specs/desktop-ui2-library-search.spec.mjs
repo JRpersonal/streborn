@@ -94,9 +94,11 @@ test.describe('current layout', () => {
     await expect(q).toBeVisible();
     await q.fill('blue');
     await q.press('Enter');
-    // The note names the server with its model, "<name> (<model>) did not answer, ...".
+    // The note names the server with its model: "Media server unavailable: <name> (<model>). ...".
     await expect(page.locator('#view-library')).toContainText(NAS);
-    await expect(page.locator('#view-library')).toContainText(en('library.wholeSearchOffline', { name: '' }).trim());
+    for (const part of en('library.wholeSearchOffline', { name: '\u0000' }).split('\u0000')) {
+      await expect(page.locator('#view-library')).toContainText(part.trim());
+    }
     await expect(page.locator('#view-library .lib2-state')).toHaveCount(0);
     await expect(page.locator('#lib2SearchRetry')).toHaveCount(0);
   });

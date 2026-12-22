@@ -146,7 +146,7 @@ describe('the pieces of a level', () => {
     expect(html).toContain('data-udn="uuid:a"');
     expect(html).toContain('MinimServer · 192.0.2.40');
     expect(html).toContain('u-pill u-pill--warn');
-    expect(html).toContain('not answering');
+    expect(html).toContain('unavailable');
   });
 
   it('announces an error at once and anything else politely', () => {

@@ -242,8 +242,11 @@ func TestLibraryOfflineReplyNamesLiveServers(t *testing.T) {
 	}
 }
 
-// The phone page must render that seen-list, not drop it.
-func TestPhoneRemoteBrowseOfflineNamesLiveServers(t *testing.T) {
+// The phone page names the server that was tapped, and only that one. It used
+// to append the seen list ("Answering right now: ..."), which named media
+// servers the user never added, a Sonos soundbar among them (#2734); the list
+// stays in the agent's reply and log for diagnosis.
+func TestPhoneRemoteBrowseOfflineNamesOnlyTheTappedServer(t *testing.T) {
 	i := strings.Index(indexHTML, "async function browseOpen(")
 	if i < 0 {
 		t.Fatal("the phone remote has no library browser")
@@ -254,9 +257,17 @@ func TestPhoneRemoteBrowseOfflineNamesLiveServers(t *testing.T) {
 			fn = fn[:next+1]
 		}
 	}
-	for _, want := range []string{"r.seen", "T.brSeen", "r.server"} {
+	for _, want := range []string{"r.server", "fmt(T.brSrvOff, {"} {
 		if !strings.Contains(fn, want) {
-			t.Errorf("browseOpen drops %q, so an offline server shows a bare failure instead of what IS reachable", want)
+			t.Errorf("browseOpen lacks %q, so an offline server is not named", want)
 		}
+	}
+	for _, gone := range []string{"r.seen", "T.brSeen"} {
+		if strings.Contains(fn, gone) {
+			t.Errorf("browseOpen still shows %q: other media servers end up in the message", gone)
+		}
+	}
+	if strings.Contains(indexHTML, "brSeen:") {
+		t.Error("the phone page still ships the brSeen string")
 	}
 }

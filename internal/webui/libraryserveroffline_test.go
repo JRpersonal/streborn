@@ -182,7 +182,7 @@ func TestPlaySlotRefusesALibraryKeyWhoseServerIsOff(t *testing.T) {
 			if body["code"] != libraryServerOfflineCode || body["server"] != "MinimServer" || body["offline"] != true {
 				t.Fatalf("body = %v, want the offline code, the server and offline:true", body)
 			}
-			if body["error"] != "The music server MinimServer is not answering. Switch it on and try again." {
+			if body["error"] != "The media server MinimServer is unavailable. Switch it on and try again." {
 				t.Fatalf("error = %q", body["error"])
 			}
 			if rec.has("SetAVTransportURI") || rec.has("Play") {
@@ -235,10 +235,51 @@ func TestPhoneRemoteNamesAMusicServerThatIsOff(t *testing.T) {
 	}
 }
 
+// #2734: a media server that is off reads "unavailable" on the phone, as in
+// the desktop app, not "did not answer" or "not answering", and every message
+// about one names the server it is about, in every locale.
+func TestPhoneRemoteSaysAnOfflineMediaServerIsUnavailable(t *testing.T) {
+	bundles := strings.Count(indexHTML, "now:\"")
+	keys := []string{"libSrvOff", "libSrvOffAny", "libOffline", "brSrvOff"}
+	for _, key := range keys {
+		if got := len(regexp.MustCompile(`[,{]`+key+`:"[^"]+"`).FindAllString(indexHTML, -1)); got != bundles {
+			t.Errorf("%s: %d locale bundles but %d keys", key, bundles, got)
+		}
+	}
+	for _, key := range []string{"libSrvOff", "libOffline", "brSrvOff"} {
+		if got := len(regexp.MustCompile(`[,{]`+key+`:"[^"]*\{name\}`).FindAllString(indexHTML, -1)); got != bundles {
+			t.Errorf("%s names the server in %d of %d locales", key, got, bundles)
+		}
+	}
+	val := func(locale, key string) string {
+		line := regexp.MustCompile(`(?m)^  ` + locale + `:\{.*\blibSrvOff:.*$`).FindString(indexHTML)
+		m := regexp.MustCompile(`[,{]` + key + `:"([^"]*)"`).FindStringSubmatch(line)
+		if m == nil {
+			t.Fatalf("%s.%s missing", locale, key)
+		}
+		return m[1]
+	}
+	for _, key := range keys {
+		en, de := val("en", key), val("de", key)
+		if !strings.Contains(en, "unavailable") || strings.Contains(en, "answer") {
+			t.Errorf("en.%s = %q, want the unavailable wording", key, en)
+		}
+		if !strings.Contains(de, "nicht erreichbar") || strings.Contains(de, "antwortet") {
+			t.Errorf("de.%s = %q, want the nicht erreichbar wording", key, de)
+		}
+	}
+	if got, want := val("en", "brSrvOff"), "The media server {name} is unavailable. The computer it runs on is probably switched off or asleep. Wake it or switch it on, then try again."; got != want {
+		t.Errorf("en.brSrvOff = %q, want %q", got, want)
+	}
+	if strings.ContainsAny(val("de", "brSrvOff"), "–—") {
+		t.Error("de.brSrvOff uses an en or em dash")
+	}
+}
+
 func TestLibraryServerOfflineRefusalWithoutAName(t *testing.T) {
 	s := libHealServer(t)
 	ref := s.libraryServerOfflineRefusal(1, "Album", &libraryKeyUnplayable{})
-	if ref.Code != libraryServerOfflineCode || ref.Error != "The music server is not answering. Switch it on and try again." {
+	if ref.Code != libraryServerOfflineCode || ref.Error != "The media server is unavailable. Switch it on and try again." {
 		t.Fatalf("refusal = %+v", ref)
 	}
 }
