@@ -1048,7 +1048,9 @@ html.ui2 .ui2-upd-all {
   font-weight: var(--u-fw-semibold);
   line-height: 1.25;
 }
-html.ui2 .ui2-upd-all-due { font-size: var(--u-fs-xs); font-weight: var(--u-fw-regular); }
+/* The count takes the button's size, only lighter: a smaller count beside
+   "An update is running." read like a mistake (discussion #1587). */
+html.ui2 .ui2-upd-all-due { font-weight: var(--u-fw-regular); }
 html.ui2 .ui2-upd-all[aria-disabled="true"] { cursor: progress; }
 /* Search speakers again: the round arrow as a quiet icon button, its words
    as name and tooltip. */
