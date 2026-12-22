@@ -50,13 +50,12 @@ test('a song change draws only the row it changed', async ({ phone }) => {
   await page.evaluate(() => window.loadRecent());
   await expect(page.locator(ROWS).first().locator('small')).toHaveText('The Demo Band - Evening Light');
   expect(await rowMarks(page)).toEqual(['', 'row1', 'row2']);
-  // The redrawn row still plays. Its Play button is the play glyph, not the
-  // word (#1587); the word stays its title and the start of its name.
+  // The redrawn row still plays, with a tap on its name (#1587): the name is
+  // the button, its accessible name starts with the word Play.
   const before = handler.calls.length;
   const play = page.locator(ROWS).first().getByRole('button', { name: /^Play: / });
-  await expect(play).toHaveAttribute('title', 'Play');
-  await expect(play.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-  await expect(play).toHaveText('');
+  await expect(play).toContainText('The Demo Band - Evening Light');
+  await expect(page.locator(ROWS).first().locator('.play-ic')).toHaveCount(0);
   await play.click();
   await expect.poll(() => handler.calls.slice(before)
     .filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/play').length).toBe(1);

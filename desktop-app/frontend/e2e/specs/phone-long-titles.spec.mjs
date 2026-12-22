@@ -106,23 +106,22 @@ test.describe('Recently played', () => {
     '/api/recent': { body: PHONE.RECENT.map((e) => (e.cardKey === 'r:jazz24' ? { ...e, cardName: SHOWN } : e)) },
   } });
 
-  test('a tap on a cut-off name opens it and the row keeps its Play button', async ({ phone }) => {
+  // The row plays with a tap on its name (#1587), so the name is a control and
+  // does not open; like a key tile it gets a third line before the ellipsis,
+  // and the full name stays its title and its spoken name.
+  test('a cut-off name on a row that plays stops after three lines, and a tap plays it', async ({ phone }) => {
     const { page, handler } = phone;
     const row = page.locator('.station', { has: page.locator('.clamp2', { hasText: '#TOP 100' }) }).first();
     const name = row.locator('.clamp2');
     await name.scrollIntoViewIfNeeded();
-    expect((await name.evaluate(lines)).cut).toBe(true);
-    await expect(name).toHaveClass(/title-cut/);
-    // A name that fits has no arrow.
-    expect(await page.locator('.station .clamp2:not(.title-cut)').count()).toBeGreaterThan(0);
+    const l = await name.evaluate(lines);
+    expect(l.cut).toBe(true);
+    expect(l.shown).toBe(3);
+    await expect(name).not.toHaveClass(/title-cut/);
+    await expect(name).toHaveAttribute('title', SHOWN);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-recent-title-cut-off.png` });
-    await name.click();
-    await expect(name).toHaveClass(/title-open/);
-    expect((await name.evaluate(lines)).cut).toBe(false);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-recent-title-open.png` });
-    // Reading the name started nothing; the button next to it still plays.
     const before = handler.calls.length;
-    await row.getByRole('button', { name: /^Play: / }).click();
+    await row.getByRole('button', { name: /^Play: #TOP 100/ }).click();
     await expect.poll(() => handler.calls.slice(before)
       .filter((c) => c.method === 'POST' && new URL(c.url).pathname === '/api/play').length).toBe(1);
   });
