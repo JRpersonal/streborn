@@ -181,3 +181,80 @@ func TestTheQRCodeOnlyCarriesANameThatWasProven(t *testing.T) {
 		}
 	})
 }
+
+// A Livebox learns two names for one speaker, the firmware's DHCP host name
+// ("bose-sm2-<MAC>") and the one STR announces over mDNS ("str-xxxxxx"), and its
+// reverse lookup answers with whichever it heard last. The QR code used to carry
+// that answer, so it changed between two openings of the panel and a code
+// scanned earlier stopped working when the router switched (mail 2026-12-22).
+// Whichever of the two the router answers with, the code must carry the same
+// name, and it must be STR's own.
+func TestTheQRCodeKeepsOneNameWhenTheRouterFlipsBetweenTwo(t *testing.T) {
+	const here = "192.0.2.51"
+	const me = "Adapter|SoundTouch Wireless Link Adapter|abc"
+	const own = "str-0000c3.home"
+	const firmware = "bose-sm2-aabbccddeeff.home"
+	const speaker = "str-0000c3.local"
+
+	// The Livebox resolves both names forward the whole time; only the reverse
+	// lookup flips.
+	livebox := phoneNameProbe{
+		resolve: func(name string) ([]string, error) {
+			switch name {
+			case own, firmware, speaker:
+				return []string{here}, nil
+			}
+			return nil, errors.New("no such host")
+		},
+		identity: func(hostport string) (string, error) {
+			switch hostport {
+			case here + ":8888", own + ":8888", firmware + ":8888", speaker + ":8888":
+				return me, nil
+			}
+			return "", errors.New("no answer")
+		},
+	}
+
+	for _, reverse := range []string{firmware + ".", own + "."} {
+		got := pickPhoneAddress(here, 8888, orderPhoneNames([]string{reverse}, speaker+"."), livebox)
+		if got.URL != "http://"+own+":8888/" {
+			t.Errorf("router answered %q: QR carries %q, want STR's own name %q every time", reverse, got.URL, own)
+		}
+	}
+
+	t.Run("the firmware's name is the last name tried, after the speaker's own .local", func(t *testing.T) {
+		got := orderPhoneNames([]string{firmware}, speaker)
+		want := []string{own, speaker, firmware}
+		if strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Fatalf("order = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("when the router does not serve STR's name, .local beats the firmware's name", func(t *testing.T) {
+		p := livebox
+		p.resolve = func(name string) ([]string, error) {
+			if name == own {
+				return nil, errors.New("no such host")
+			}
+			return livebox.resolve(name)
+		}
+		got := pickPhoneAddress(here, 8888, orderPhoneNames([]string{firmware}, speaker), p)
+		if got.URL != "http://"+speaker+":8888/" || got.Source != "speaker" {
+			t.Fatalf("got %+v, want the speaker's own .local name", got)
+		}
+	})
+
+	t.Run("a FRITZ!Box name built from the speaker's own name keeps its place before .local", func(t *testing.T) {
+		got := orderPhoneNames([]string{"Wohnzimmer.fritz.box."}, speaker)
+		want := []string{"str-0000c3.fritz.box", "Wohnzimmer.fritz.box", speaker}
+		if strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Fatalf("order = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("no router name and no speaker name gives nothing to try", func(t *testing.T) {
+		if got := orderPhoneNames(nil, ""); len(got) != 0 {
+			t.Fatalf("got %v, want nothing", got)
+		}
+	})
+}
