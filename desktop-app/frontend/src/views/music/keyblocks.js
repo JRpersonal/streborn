@@ -21,6 +21,12 @@ import { blockInfoFromReply, keyBlock, keyBlockSignature } from '../../spotifyke
 // from the status poll while the key was being tried.
 export const KEY_BLOCK_MAX_AGE_MS = 5 * 60 * 1000;
 
+// KEY_LOGIN_WAIT_MS is how old it may be while a drawn key waits for a tap in
+// the Spotify app: the tap happens elsewhere, starts no playback the status
+// poll would see, and the mark stayed until the next press (#2722).
+export const KEY_LOGIN_WAIT_MS = 10 * 1000;
+const LOGIN_KINDS = new Set(['login', 'nobody']);
+
 const infoByHost = new Map(); // host -> { info, at, sig }
 const pending = new Set();
 const listeners = new Set();
@@ -52,7 +58,7 @@ export function noteSpotifyInfo(host, np, now = Date.now()) {
   const before = infoByHost.get(host);
   infoByHost.set(host, { info, at: now, sig });
   if (before && before.sig === sig) return;
-  if (!before && !(info && info.blocked.length)) return;
+  if (!before && !(info && (info.blocked.length || info.nobody))) return;
   for (const fn of listeners) {
     try { fn(host); } catch (_) { /* a listener's failure is its own */ }
   }
@@ -78,7 +84,8 @@ export function askKeyBlocks(box, presets, now = Date.now(), ask = SpotifyNowPla
   if (!box || !box.host || box.offline) return false;
   if (!(presets || []).some((p) => p && p.type === 'spotify')) return false;
   const e = infoByHost.get(box.host);
-  if (e && now - e.at < KEY_BLOCK_MAX_AGE_MS) return false;
+  const waits = !!e && presets.some((p) => LOGIN_KINDS.has((keyBlock(p, e.info) || {}).kind));
+  if (e && now - e.at < (waits ? KEY_LOGIN_WAIT_MS : KEY_BLOCK_MAX_AGE_MS)) return false;
   if (pending.has(box.host)) return false;
   pending.add(box.host);
   const host = box.host;
@@ -91,6 +98,20 @@ export function askKeyBlocks(box, presets, now = Date.now(), ask = SpotifyNowPla
     .catch(() => markAsked(host, Date.now()))
     .finally(() => { pending.delete(host); });
   return true;
+}
+
+// expireKeyBlocks makes the next askKeyBlocks ask host again: a press just
+// ended in "no Spotify login", so what it said before is out of date.
+export function expireKeyBlocks(host) {
+  const e = infoByHost.get(host);
+  if (e) e.at = 0;
+}
+
+// speakerHasLogin reports whether host's last answer names a Spotify login it
+// can play keys with. False without an answer.
+export function speakerHasLogin(host) {
+  const e = host ? infoByHost.get(host) : null;
+  return !!(e && e.info && !e.info.nobody);
 }
 
 // onKeyBlocksChange registers fn(host), called when a speaker's answer

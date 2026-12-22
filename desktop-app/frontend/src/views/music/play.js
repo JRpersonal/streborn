@@ -19,6 +19,7 @@ import { notReadyMessageKey, noteWakeSucceeded } from '../../wakeescalation.js';
 import { throttledSetVolume } from '../settings.js';
 import { deps } from './deps.js';
 import { effectivePlayTarget } from './group.js';
+import { expireKeyBlocks } from './keyblocks.js';
 import { scheduleLiveBitrate, scheduleLiveTitle } from './live.js';
 import { renderNowPlayingBar } from './nowplaying.js';
 import { BOX_LOOPBACK } from './presets.js';
@@ -214,7 +215,7 @@ export async function play(slot) {
     delete state.presetErrors[slot];
     if (wasIdle) afterWakingPlay();
     refreshStatus();
-    setTimeout(refreshStatus, 1500);
+    followPlayStart(gen);
     watchPresetDns(state.currentBox, p, gen);
   } catch (e0) {
     let e = e0;
@@ -234,7 +235,7 @@ export async function play(slot) {
           delete state.presetErrors[slot];
           if (wasIdle) afterWakingPlay();
           refreshStatus();
-          setTimeout(refreshStatus, 1500);
+          followPlayStart(gen);
           watchPresetDns(mb, p, gen);
           return;
         } catch (e2) {
@@ -254,6 +255,7 @@ export async function play(slot) {
     state.presetErrors[slot] = goneServer !== null
       ? t('play.errMusicFileGone')
       : friendlyPlayError(errStr, (state.currentBox && state.currentBox.host) || "", wasPlaying);
+    if (errStr.toLowerCase().includes('spotify-not-logged-in')) expireKeyBlocks(state.currentBox && state.currentBox.host);
     // A server-off mark clears itself when that server announces itself
     // again (#1890, serveralive.js).
     state.presetServerOff[slot] = isServerOffRefusal(errStr);
@@ -333,6 +335,21 @@ function keyPressReturned(gen) {
   const now = Date.now();
   if (!(now < (state.optimisticUntil || 0))) return;
   state.optimisticUntil = Math.max(state.optimisticBaseUntil || 0, now + KEY_PRESS_REARM_MS);
+}
+
+// followPlayStart reads the status every 1.5 s after key press gen came back,
+// until the speaker says it plays, at most FOLLOW_READS times. The poll's own
+// next round was timed while the speaker still slept, up to 15 s away: an ST10
+// played 7.5 s after the press and the key said "now playing" 11 s later
+// (#2722). A newer press takes over.
+const FOLLOW_MS = 1500;
+const FOLLOW_READS = 8;
+function followPlayStart(gen, left = FOLLOW_READS) {
+  setTimeout(async () => {
+    if (gen !== presetPlayGen || !state.currentBox) return;
+    try { await refreshStatus(); } catch { /* the next read tries again */ }
+    if (left > 1 && state.nowPlayState !== 'PLAY_STATE') followPlayStart(gen, left - 1);
+  }, FOLLOW_MS);
 }
 
 // friendlyPlayError turns a technical error string into a short

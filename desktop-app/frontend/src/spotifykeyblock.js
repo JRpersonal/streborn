@@ -37,10 +37,13 @@
 //                         played to the speaker's native entry, not the
 //                         "(STR)" one), and the cure is saving it again from
 //                         the (STR) entry, never Spotify support (#2318).
-//                         Nobody logged in: no badge. That is not "every
-//                         account is blocked", it is "the speaker cannot tell
-//                         which account would play it", and the Spotify page
-//                         already says the speaker is not logged in.
+//                         Nobody logged in: no badge by this rule, the
+//                         speaker cannot tell which account would play it.
+//
+// A speaker without any Spotify login it could use (canRecall false, nobody
+// logged in) refuses every Spotify key, so every one of them is badged, amber
+// "Not logged in", before the first press (#2722). A key whose own account is
+// blocked keeps that badge, it says more.
 //
 // No answer from the speaker (an older agent without blockedAccounts, an
 // offline speaker, the info not fetched yet) is no badge: never a guess.
@@ -93,15 +96,23 @@ export function blockInfoFromReply(np) {
   // The key accounts without a login here (kind noLogin), only when there
   // are any: keyBlock reads them for the "Needs Premium" mark.
   if (noLogin.length) out.noLogin = noLogin;
+  // No login on the speaker at all: it refuses every Spotify key.
+  if (np.canRecall === false && !out.account) out.nobody = true;
   return out;
 }
 
 // keyBlock answers for one key: null when it plays (or nobody can tell), else
-// { kind: 'refused' | 'free' | 'login' | 'noAccount' | 'needsPremium' }, plus premium: true for a refused
+// { kind: 'refused' | 'free' | 'login' | 'noAccount' | 'needsPremium' | 'nobody' }, plus premium: true for a refused
 // account whose stored plan reads Premium. info is blockInfoFromReply's
 // answer for the key's speaker.
 export function keyBlock(preset, info) {
-  if (!preset || preset.type !== 'spotify' || !info || !info.blocked || !info.blocked.length) return null;
+  if (!preset || preset.type !== 'spotify' || !info) return null;
+  return accountBlock(preset, info) || (info.nobody ? { kind: 'nobody' } : null);
+}
+
+// accountBlock is keyBlock's answer from the blocked accounts alone.
+function accountBlock(preset, info) {
+  if (!info.blocked || !info.blocked.length) return null;
   const own = String(preset.account || '').trim();
   const account = own || info.account;
   if (!account) return null;
@@ -239,6 +250,9 @@ export function keyBlockTip(block, t) {
     parts.push(t('preset.spotifyBlocked.free'));
   } else if (block.kind === 'needsPremium') {
     parts.push(t('preset.spotifyNeedsPremium.tip'));
+  } else if (block.kind === 'nobody') {
+    // The key is fine once somebody signs in: nothing to reassign.
+    return t('play.errSpotifyLoginHelp');
   } else {
     // The button and the page are named with their own words, so the
     // tooltip says exactly what the app shows.
@@ -266,6 +280,7 @@ export function keyBlockWord(block, t) {
   if (block.kind === 'login') return t('musicServices.tab.signInAgain');
   if (block.kind === 'noAccount') return t('preset.spotifyNoAccount.badge');
   if (block.kind === 'needsPremium') return t('musicServices.tab.needsPremium');
+  if (block.kind === 'nobody') return t('ui2.spotify.acct.pillNone');
   return t('preset.spotifyBlocked.badge');
 }
 

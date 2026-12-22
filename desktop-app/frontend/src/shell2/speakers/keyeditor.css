@@ -100,12 +100,14 @@ html.ui2 #ui2KeyEditor .key-blocked {
 html.ui2.a11y-contrast #ui2KeyEditor .key-blocked { border-color: var(--u-danger); background: transparent; }
 /* A rejected login ("Sign in again") and a key without an account ("No
    account"): the warning colour (#2318). */
+html.ui2 #ui2KeyEditor .key-blocked[data-kind="nobody"],
 html.ui2 #ui2KeyEditor .key-blocked[data-kind="noAccount"],
 html.ui2 #ui2KeyEditor .key-blocked[data-kind="login"] {
   border-color: color-mix(in srgb, var(--u-warn) 55%, transparent);
   background: color-mix(in srgb, var(--u-warn) 12%, transparent);
   color: var(--u-warn);
 }
+html.ui2.a11y-contrast #ui2KeyEditor .key-blocked[data-kind="nobody"],
 html.ui2.a11y-contrast #ui2KeyEditor .key-blocked[data-kind="noAccount"],
 html.ui2.a11y-contrast #ui2KeyEditor .key-blocked[data-kind="login"] { border-color: var(--u-warn); background: transparent; }
 html.ui2 #ui2KeyEditor .kae-key-name {
