@@ -3,7 +3,8 @@
 // Radio, the Speakers list, the one-speaker page, Recently played, Spotify)
 // says so in words and offers the next step; a failed search says it with its
 // detail folded and Search again; every speaker offline is said above the
-// rows; none chosen leads to the speaker list; Groups with one STR speaker
+// rows; only Bose originals offer Set up STR (a speaker with STR is always
+// chosen, desktop-ui2-preselect-speaker.spec.mjs); Groups with one STR speaker
 // says it needs two; the wizard's Find says what Search again found. The
 // classic layout keeps its own screens.
 //
@@ -158,22 +159,21 @@ test.describe('UI 2.0 states: every speaker offline', () => {
   });
 });
 
-test.describe('UI 2.0 states: none chosen', () => {
-  test.use({ ui2: true, scenario: { current: null } });
+test.describe('UI 2.0 states: only Bose originals', () => {
+  test.use({ ui2: true, scenario: { boxes: ['kitchen'], current: null } });
 
-  test('5. the player leads to the speaker list and the keyboard lands on a row', async ({ app }) => {
+  test('5. the player and Radio offer Set up STR, never the speaker list', async ({ app }) => {
     const { page } = app;
     const empty = page.locator('#ui2Player .ui2-player-empty');
-    await expect(empty.locator('.ui2-player-state-text')).toHaveText(en('ui2.state.noneChosenBody'));
+    await expect(empty.locator('.ui2-player-state-text')).toHaveText(en('ui2.state.noStrTitle'));
     await expect(empty).not.toContainText(/\b(left|above)\b/i);
-    const go = empty.locator('[data-state-act="list"]');
-    await expect(go).toHaveText(en('ui2.state.goToList'));
-    await go.click();
-    const focused = page.locator('#ui2SpkLists .ui2-spk-pick:focus');
-    await expect(focused).toHaveCount(1);
-    await expect(focused).toHaveAttribute('tabindex', '0');
+    expect(await acts(empty)).toEqual(['add']);
+    await expect(empty.locator('[data-state-act="add"]')).toHaveText(en('ui2.speakers.list.setUp'));
     // Radio says it too, with the same way.
-    await expect(page.locator('#ui2RadioState .u-state[data-phase="noneChosen"] [data-state-act="list"]')).toBeVisible();
+    const radio = page.locator('#ui2RadioState .u-state');
+    await expect(radio).toBeVisible();
+    expect(await acts(radio)).toEqual(['add']);
+    await expect(page.locator('#ui2RadioState [data-state-act="list"]')).toHaveCount(0);
   });
 
   test('6. the one-speaker page names both ways', async ({ app }) => {

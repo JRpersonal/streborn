@@ -73,7 +73,7 @@ describe('the speaker is named', () => {
     const html = trackRowHTML(item, { key: 'k', attr: 'idx', value: 3 });
     expect(html).toContain('aria-label="Play “Blue &quot;Hour&quot;”"');
     expect(html).toContain('data-idx="3"');
-    expect(headerHTML({ speaker: '' })).toContain('No speaker chosen.');
+    expect(headerHTML({ speaker: '' })).toContain('No speaker with STR can be reached');
   });
 
   it('on the folder actions', () => {
@@ -199,7 +199,7 @@ describe('the strings', () => {
       expect(b['ui2.library.noServersBody'], code).not.toBe(bundles.en['ui2.library.noServersBody']);
     }
     expect(bundles.de['ui2.library.emptyFolderBody']).toContain('wähle');
-    expect(bundles.de['ui2.library.noSpeaker']).toContain('Wähle');
+    expect(bundles.de['ui2.library.noSpeaker']).toContain('erreichbar');
   });
 });
 

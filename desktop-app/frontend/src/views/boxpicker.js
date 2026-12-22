@@ -32,6 +32,7 @@ import { playingMarkSVG, speakerIconHTML } from '../speakericon.js';
 import { wifiOf, wifiSymbolHTML } from '../wifisignal.js';
 import { speakerTileState } from '../speakertile.js';
 import { loadLastBox, saveLastBox, state } from '../state.js';
+import { nextAutoPick } from '../speakerautopick.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { updateRunningChipHTML } from '../updaterunning.js';
 import {
@@ -601,16 +602,7 @@ export function renderBoxSelect() {
       deps.switchView('settings');
     };
   });
-  if (!state.currentBox) {
-    // Auto-select only STR speakers. Stock speakers cannot be
-    // controlled and would put the music tab into a permanent
-    // "loading" state.
-    const strBoxes = state.boxes.filter(b => b.kind !== 'stock');
-    const lastID = loadLastBox();
-    let target = lastID ? strBoxes.find(b => b.deviceID === lastID) : null;
-    if (!target && strBoxes.length === 1) target = strBoxes[0];
-    if (target) selectBox(target);
-  }
+  ensureSpeakerSelected();
   deps.updateBoxUiVisibility();
   deps.checkWedgeBanner();
   deps.checkBoxIssueBanner();
@@ -795,7 +787,26 @@ export function speakerPickedInTab(box) {
   }
 }
 
-export function selectBox(box) {
+// ensureSpeakerSelected keeps a speaker selected (speakerautopick.js): the one
+// you chose last, else the first reachable one with STR. Only Bose originals
+// or no speaker with STR answering leave the selection empty. Run after every
+// list change (renderBoxSelect), in both shells.
+export function ensureSpeakerSelected() {
+  const target = nextAutoPick({
+    current: state.currentBox,
+    autoID: state.speakerAutoPickID,
+    userChose: state.speakerUserChose,
+    boxes: state.boxes,
+    lastID: loadLastBox(),
+    live: state.boxesLive,
+  });
+  if (target && target !== state.currentBox) selectBox(target, { auto: true });
+}
+
+// selectBox makes box the speaker you control. opts.auto: the app picked it
+// (ensureSpeakerSelected), so it is neither remembered as your choice nor
+// counted as one made in this session.
+export function selectBox(box, opts = {}) {
   // Clear the cached now-playing line when actually switching to a different
   // speaker, so the status bar does not show the previous box's track until the
   // first poll for the new box lands (#207). Re-selecting the same box must not
@@ -806,14 +817,21 @@ export function selectBox(box) {
   // it is re-read whenever the selected speaker changes. Not on the status
   // poll: the speaker does not answer this one while it is asleep.
   setTimeout(() => { refreshBalance().catch(() => {}); }, 0);
-  if (box && box.deviceID) saveLastBox(box.deviceID);
+  if (opts.auto) {
+    state.speakerAutoPickID = (box && box.deviceID) || '';
+  } else {
+    state.speakerAutoPickID = '';
+    if (box) state.speakerUserChose = true;
+    if (box && box.deviceID) saveLastBox(box.deviceID);
+  }
   // Tab-selection lock-step: the speaker picked here is preselected in the
   // Settings and Setup tabs too (their pickers re-render on every tab entry),
   // so switching tabs never lands on a different speaker than the one the
-  // user was just controlling.
+  // user was just controlling. A pick for you only fills an empty one: it
+  // must not take Settings or a running setup off the speaker they are on.
   if (box) {
-    state.settingsBox = box;
-    state.setupTarget = { kind: box.kind === 'stock' ? 'stock' : 'str', box };
+    if (!opts.auto || !state.settingsBox) state.settingsBox = box;
+    if (!opts.auto || !state.setupTarget) state.setupTarget = { kind: box.kind === 'stock' ? 'stock' : 'str', box };
   }
   state.presetErrors = {};
   state.presetRetrying = {};

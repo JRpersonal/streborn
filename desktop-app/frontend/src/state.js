@@ -8,6 +8,14 @@ export const state = {
   view: 'box',
   boxes: [],
   currentBox: null,
+  // How currentBox came to be (speakerautopick.js): the deviceID of a speaker
+  // the app picked for you because the one chosen last was not listed, and
+  // whether a speaker was chosen by hand in this session (never overridden).
+  speakerAutoPickID: '',
+  speakerUserChose: false,
+  // state.boxes came from the search at least once (applyBoxList), not only
+  // from the list cache painted at the start.
+  boxesLive: false,
   // Identity of the stereo pair the balance display was last read for, so
   // forming or dissolving a pair re-reads it while an unchanged pair does not.
   lastBalancePair: null,

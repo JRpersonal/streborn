@@ -71,7 +71,7 @@ export function loadingHTML(text) {
 
 // ---- where the speakers stand -----------------------------------------------
 
-export const NO_SPEAKER_PHASES = Object.freeze(['searching', 'none', 'failed', 'allOffline', 'noneChosen']);
+export const NO_SPEAKER_PHASES = Object.freeze(['searching', 'none', 'failed', 'allOffline', 'noStr', 'noneChosen']);
 
 // noNetworkText mirrors views/settings.js noNetworkHere: the request never
 // left this computer (no Wi-Fi, no cable). Kept as a copy so this module does
@@ -105,13 +105,21 @@ export function discoveryPhase(discovery) {
 //   boxes       state.boxes
 //   currentBox  state.currentBox
 //   discovery   state.discovery
+// The app keeps a speaker selected whenever one with STR answers
+// (speakerautopick.js), so without a selection the list says why: no speaker
+// yet (the search's phases), none of them reachable (allOffline: every one,
+// or every one with STR), or only Bose originals (noStr). noneChosen is the
+// moment between a list change and that pick.
 export function speakersPhase({ boxes = [], currentBox = null, discovery = null } = {}) {
   const list = (boxes || []).filter((b) => b && b.host);
   if (!list.length) return discoveryPhase(discovery);
   const busy = !!(discovery && discovery.phase === 'searching');
   if (list.every((b) => b.offline)) return { phase: 'allOffline', busy, error: '' };
-  if (!currentBox) return { phase: 'noneChosen', busy, error: '' };
-  return { phase: '', busy, error: '' };
+  if (currentBox) return { phase: '', busy, error: '' };
+  const str = list.filter((b) => b.kind !== 'stock');
+  if (!str.length) return { phase: 'noStr', busy, error: '' };
+  if (str.every((b) => b.offline)) return { phase: 'allOffline', busy, error: '' };
+  return { phase: 'noneChosen', busy, error: '' };
 }
 
 // listStateNow is where the search stands for a view without its own
@@ -126,14 +134,17 @@ export function listStateNow() {
 }
 
 // The actions of each phase, in DOM order. search: Search again; add: Add
-// speaker (the setup wizard); connect: open the Connect by address block;
-// list: Go to the speaker list (focuses the sidebar's speaker row).
+// speaker (the setup wizard); setup: the same wizard, worded Set up STR;
+// connect: open the Connect by address block; list: Go to the speaker list
+// (focuses the sidebar's speaker row), only where a view asks for it: a
+// speaker is picked for you, so the moment without one has no button.
 const PHASE_ACTIONS = Object.freeze({
   searching: ['connect'],
   none: ['search', 'add', 'connect'],
   failed: ['search', 'connect'],
   allOffline: ['search', 'connect'],
-  noneChosen: ['list'],
+  noStr: ['setup'],
+  noneChosen: [],
 });
 
 const PHASE_TONE = Object.freeze({
@@ -141,6 +152,7 @@ const PHASE_TONE = Object.freeze({
   none: 'empty',
   failed: 'error',
   allOffline: 'offline',
+  noStr: 'empty',
   noneChosen: 'empty',
 });
 
@@ -151,6 +163,7 @@ const PHASE_WORD = Object.freeze({
   none: 'ui2.state.word.none',
   failed: 'ui2.state.word.failed',
   allOffline: 'ui2.state.word.offline',
+  noStr: 'ui2.state.word.noStr',
   noneChosen: 'ui2.state.word.noneChosen',
 });
 
@@ -163,8 +176,10 @@ function phaseText(phase, ctx) {
       return { title: t('ui2.state.failedTitle'), body: t('ui2.state.failedBody') };
     case 'allOffline':
       return { title: t('ui2.state.allOfflineTitle'), body: t('ui2.state.allOfflineBody') };
+    case 'noStr':
+      return { title: t('ui2.state.noStrTitle'), body: t('speaker.stockTooltip') };
     case 'noneChosen':
-      return { title: t('ui2.state.noneChosenTitle'), body: t('ui2.state.noneChosenBody') };
+      return { title: t('ui2.state.noneChosenTitle'), body: '' };
     default:
       return { title: t('ui2.side.empty'), body: t('ui2.state.noneBody') };
   }
@@ -634,9 +649,9 @@ export function playerStateModel({ currentBox = null, boxes = [], discovery = nu
   }
   const p = speakersPhase({ boxes, currentBox, discovery });
   if (p.phase === 'searching') return { kind: 'searching', text: t('ui2.state.searchingTitle'), actions: [] };
-  if (p.phase === 'noneChosen' || p.phase === 'allOffline') {
-    return { kind: 'noneChosen', text: t('ui2.state.noneChosenBody'), actions: ['list'] };
-  }
+  if (p.phase === 'allOffline') return { kind: 'allOffline', text: t('ui2.state.allOfflineTitle'), actions: ['search'] };
+  if (p.phase === 'noStr') return { kind: 'noStr', text: t('ui2.state.noStrTitle'), actions: ['setup'] };
+  if (p.phase === 'noneChosen') return { kind: 'noneChosen', text: t('ui2.state.noneChosenTitle'), actions: [] };
   if (p.phase === 'failed') return { kind: 'failed', text: t('ui2.state.player.none'), actions: ['search', 'add'] };
   return { kind: 'none', text: t('ui2.state.player.none'), actions: ['add'] };
 }
