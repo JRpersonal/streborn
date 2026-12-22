@@ -483,91 +483,7 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.logger.Info("stream proxy raw start", append([]any{"url", url}, requestFacts(r)...)...)
-	titleGen := s.noteStreamStart(url)
-	defer func() { s.clearTitleOnEnd(url, titleGen) }()
-	ctx := withFileResume(r.Context(), &fileResume{})
-	start := time.Now()
-	s.resetAudioGap()
-	headersSent := false
-	var lastErr error
-	// failStreak counts CONSECUTIVE attempts that delivered nothing, not
-	// attempts over the handler's life. See the slot loop for why.
-	failStreak := 0
-	rlog := newReconnectLog(s.logger, "kind", "raw")
-	defer rlog.flush()
-	for attempt := 0; ; attempt++ {
-		if r.Context().Err() != nil {
-			s.logger.Info("stream proxy end: client gone", "kind", "raw", "elapsed", time.Since(start).Round(time.Second).String())
-			return
-		}
-		if failStreak >= maxConsecutiveFailures {
-			break
-		}
-		if gap := s.audioGap(); gap > noAudioGiveUpAfter {
-			s.logger.Warn("stream proxy end: no audio reached the box for too long, giving up", "kind", "raw",
-				"gapSec", int(gap.Seconds()), "attempt", attempt, "lastErr", errStr(lastErr))
-			break
-		}
-		s.noteConnResult(0, 0)
-		if attempt > 0 {
-			rlog.attempt(attempt, s.audioGap(), lastErr)
-			select {
-			case <-time.After(500 * time.Millisecond):
-			case <-r.Context().Done():
-				return
-			}
-		}
-		var boseAlive bool
-		boseAlive, lastErr = s.streamOne(ctx, w, r, s.edgeFor(url), url, !headersSent)
-		if errors.Is(lastErr, errPlaylistIsHLS) && !headersSent {
-			// The URL had no .m3u8 suffix but its body is an HLS playlist; demux
-			// it (#252). serveHLS only errors before writing audio, so http.Error
-			// stays valid here.
-			if err := s.serveHLS(r.Context(), w, r, url); err != nil {
-				s.logger.Warn("stream proxy: HLS (via content-type) playback failed", "kind", "raw", "url", url, "err", err)
-				s.recordFailure(url, err)
-				http.Error(w, hlsNotPlayableMsg, http.StatusUnsupportedMediaType)
-			}
-			return
-		}
-		if errors.Is(lastErr, errUpstreamFileComplete) {
-			// The whole file went out; the box finishes its buffer and stops
-			// on its own. Not a disconnect, so no onDisconnect re-push.
-			s.logger.Info("stream proxy end: upstream file complete", "kind", "raw", "elapsed", time.Since(start).Round(time.Second).String())
-			return
-		}
-		if !boseAlive {
-			// Bose closed the connection (station switch, standby) — a
-			// normal end, distinct from the give-up case below.
-			s.logger.Info("stream proxy end: bose disconnected", "kind", "raw", "elapsed", time.Since(start).Round(time.Second).String(), "lastErr", errStr(lastErr))
-			if s.onDisconnect != nil {
-				s.onDisconnect(lastErr)
-			}
-			return
-		}
-		if isPermanentUpstream(lastErr) {
-			// A client-side rejection (403 geo-block, 404/410 gone) will not
-			// change on retry. Stop now so the desktop app can fall back to
-			// another radio-browser entry of the station instead of waiting out
-			// a 30s retry storm against a URL that will never serve audio.
-			s.logger.Info("stream proxy end: permanent upstream rejection, not retrying", "kind", "raw", "lastErr", errStr(lastErr))
-			return
-		}
-		if s.connWasProductive() {
-			failStreak = 0
-			rlog.productive()
-		} else {
-			failStreak++
-		}
-		headersSent = true
-	}
-	// The failure streak ran out: the box still wanted bytes but the upstream
-	// kept failing without ever delivering audio again. A network error in
-	// lastErr points at the box's outbound path (e.g. a flaky wired link)
-	// rather than the box itself.
-	s.logger.Warn("stream proxy gave up reconnecting", "kind", "raw",
-		"consecutiveFailures", maxConsecutiveFailures,
-		"elapsed", time.Since(start).Round(time.Second).String(), "lastErr", errStr(lastErr))
+	s.relay(w, r, url, []any{"kind", "raw"}, func() (string, bool) { return url, true })
 }
 
 // requestFacts describes the box's OWN request for a stream, as slog attributes
@@ -713,67 +629,12 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	titleGen := s.noteStreamStart(p.StreamURL)
-	defer func() { s.clearTitleOnEnd(p.StreamURL, titleGen) }()
-	// A finite file that has to be refetched mid-way continues where the box
-	// is, not at byte 0 (fileresume.go).
-	ctx := withFileResume(r.Context(), &fileResume{})
-
-	// We do exactly one GET to the CDN and copy bytes to Bose. When the CDN
-	// returns EOF (token expiry), we reconnect internally and keep streaming —
-	// Bose's connection stays open. We have a generous retry budget, but on a
-	// client disconnect (context cancel) we stop immediately — otherwise we
-	// would charge into an endless loop against the CDN.
-	start := time.Now()
-	s.resetAudioGap()
-	headersSent := false
-	var lastErr error
-	// failStreak counts CONSECUTIVE attempts that delivered nothing.
-	//
-	// It used to be a LIFETIME cap of 60 reconnects, which meant a station
-	// STR was reconnecting to for a good reason ran out of budget while it was
-	// still playing. In the #823 bundle that is exactly what ended the music:
-	// after twenty-five minutes and sixty reconnects, several of which had each
-	// delivered more than a megabyte of clean audio, the handler simply
-	// returned and the speaker recorded SOURCE_DISCONNECTED. The listener heard
-	// "and then it suddenly stopped playing completely".
-	//
-	// A budget that resets on a connection which actually played is the honest
-	// version of the same protection: a station that never yields audio still
-	// stops after maxConsecutiveFailures, and the no-audio valve below bounds
-	// the total silence regardless.
-	failStreak := 0
-	rlog := newReconnectLog(s.logger, "slot", slot)
-	defer rlog.flush()
-	for attempt := 0; ; attempt++ {
-		// If Bose has closed the connection, bail out immediately.
-		if r.Context().Err() != nil {
-			s.logger.Info("stream proxy end: client gone", "slot", slot, "elapsed", time.Since(start).Round(time.Second).String())
-			return
-		}
-		if failStreak >= maxConsecutiveFailures {
-			break
-		}
-		if gap := s.audioGap(); gap > noAudioGiveUpAfter {
-			s.logger.Warn("stream proxy end: no audio reached the box for too long, giving up", "slot", slot,
-				"gapSec", int(gap.Seconds()), "attempt", attempt, "lastErr", errStr(lastErr))
-			break
-		}
-		s.noteConnResult(0, 0)
-		if attempt > 0 {
-			rlog.attempt(attempt, s.audioGap(), lastErr)
-			// Wait briefly so we do not overload the CDN with reconnects
-			select {
-			case <-time.After(500 * time.Millisecond):
-			case <-r.Context().Done():
-				return
-			}
-		}
-		// Fetch the current URL — the user might have changed the preset in
-		// the meantime.
+	s.relay(w, r, p.StreamURL, []any{"slot", slot}, func() (string, bool) {
+		// Fetch the current URL: the user might have changed the preset in the
+		// meantime.
 		cur, ok := s.store.Get(slot)
 		if !ok {
-			return
+			return "", false
 		}
 		curStream := cur.StreamURL
 		if curStream == "" && cur.Type == "queue" {
@@ -782,57 +643,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			curStream = streamURL
 		}
 		if curStream == "" {
-			return
+			return "", false
 		}
-		curURL := s.resolvePresetURL(slot, curStream)
-		boseAlive, err := s.streamOne(ctx, w, r, s.edgeFor(curURL), p.StreamURL, !headersSent)
-		lastErr = err
-		if errors.Is(err, errPlaylistIsHLS) && !headersSent {
-			// A preset whose URL had no .m3u8 suffix but serves an HLS playlist
-			// body — demux it (#252). serveHLS only errors before writing audio.
-			if herr := s.serveHLS(r.Context(), w, r, curURL); herr != nil {
-				s.logger.Warn("stream proxy: HLS (via content-type) preset playback failed", "slot", slot, "url", curURL, "err", herr)
-				s.recordFailure(curURL, herr)
-				http.Error(w, hlsNotPlayableMsg, http.StatusUnsupportedMediaType)
-			}
-			return
-		}
-		if errors.Is(err, errUpstreamFileComplete) {
-			// The whole file went out; the box finishes its buffer and stops
-			// on its own. Not a disconnect, so no onDisconnect re-push (which
-			// would restart the finished recording from the top).
-			s.logger.Info("stream proxy end: upstream file complete", "slot", slot, "elapsed", time.Since(start).Round(time.Second).String())
-			return
-		}
-		if !boseAlive {
-			// Bose closed the connection (standby, station switch). A normal
-			// end, kept clearly distinct from the give-up case below, so the
-			// log can tell a box stop from an outbound problem.
-			s.logger.Info("stream proxy end: bose disconnected", "slot", slot, "elapsed", time.Since(start).Round(time.Second).String(), "lastErr", errStr(err))
-			if s.onDisconnect != nil {
-				s.onDisconnect(err)
-			}
-			return
-		}
-		if isPermanentUpstream(lastErr) {
-			s.logger.Info("stream proxy end: permanent upstream rejection, not retrying", "slot", slot, "lastErr", errStr(lastErr))
-			return
-		}
-		if s.connWasProductive() {
-			failStreak = 0
-			rlog.productive()
-		} else {
-			failStreak++
-		}
-		headersSent = true
-	}
-	// The failure streak ran out: the box still wanted bytes, but the upstream
-	// kept failing without ever delivering audio again. A network error in
-	// lastErr points at the box's outbound path (e.g. a flaky cable) rather
-	// than the box itself.
-	s.logger.Warn("stream proxy gave up reconnecting", "slot", slot,
-		"consecutiveFailures", maxConsecutiveFailures,
-		"elapsed", time.Since(start).Round(time.Second).String(), "lastErr", errStr(lastErr))
+		return s.resolvePresetURL(slot, curStream), true
+	})
 }
 
 // errUpstreamFileComplete signals that the upstream was a finite file
