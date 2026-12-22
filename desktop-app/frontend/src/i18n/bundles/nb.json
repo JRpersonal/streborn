@@ -608,7 +608,7 @@
   "play.errSpotifyPremium": "Krever Spotify Premium",
   "play.errSpotifyKeyAccountNoLogin": "Dens Spotify-konto er ikke på denne høyttaleren",
   "play.errSpotifyPremiumHelp": "Spotify-kontoen på denne høyttaleren er en gratiskonto, og Spotify-forhåndsinnstillinger spilles bare av med Spotify Premium. Oppgraderer du denne kontoen til Premium, må du starte høyttaleren på nytt etterpå. Vil du bruke en annen Premium-konto i stedet, åpner du Spotify med den kontoen på en enhet på samme Wi-Fi, trykker på enhetsikonet, velger oppføringen for denne høyttaleren som slutter på (STR), spiller av et hvilket som helst spor og lagrer Spotify-forhåndsinnstillingene på nytt.",
-  "play.errSpotifyLogin": "Velg denne høyttaleren i Spotify én gang",
+  "play.errSpotifyLogin": "Trykk én gang i Spotify på oppføringen for denne høyttaleren som slutter på (STR)",
   "play.errSpotifyLoginHelp": "Spotify-forhåndsinnstillinger trenger to ting. En Spotify Premium-konto, og at denne høyttaleren er valgt én gang i Spotify. Åpne Spotify på en mobil eller datamaskin på samme Wi-Fi, trykk på enhetsikonet, velg oppføringen for denne høyttaleren som slutter på (STR), og spill av et hvilket som helst spor. Spotify-forhåndsinnstillinger spilles ikke av med en gratis Spotify-konto.",
   "play.errMusicServerOff": "Medieserveren er ikke tilgjengelig",
   "play.errMusicServerOffHelp": "Medieserveren {{name}} er ikke tilgjengelig. Slå den på og prøv igjen.",

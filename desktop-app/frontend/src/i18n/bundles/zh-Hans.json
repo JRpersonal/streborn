@@ -608,7 +608,7 @@
   "play.errSpotifyPremium": "需要 Spotify Premium",
   "play.errSpotifyKeyAccountNoLogin": "按键的 Spotify 账户不在这台音箱上",
   "play.errSpotifyPremiumHelp": "这台音箱上的 Spotify 账号是免费账号，而 Spotify 预设只能用 Spotify Premium 播放。如果你把这个账号升级到 Premium，之后请重启音箱。如果要改用另一个 Premium 账号，请在连接同一 Wi-Fi 的设备上用该账号打开 Spotify，点按设备图标，选择这台音箱以 (STR) 结尾的条目，随便播放一首曲目，然后重新保存你的 Spotify 预设。",
-  "play.errSpotifyLogin": "在 Spotify 里点选一次这台音箱",
+  "play.errSpotifyLogin": "在 Spotify 中点一次这台音箱以 (STR) 结尾的条目",
   "play.errSpotifyLoginHelp": "Spotify 预设需要两样东西：一个 Spotify Premium 账号，以及在 Spotify 里选过一次这台音箱。在连接同一 Wi-Fi 的手机或电脑上打开 Spotify，点按设备图标，选择这台音箱以 (STR) 结尾的条目，随便播放一首曲目。使用免费 Spotify 账号时，Spotify 预设无法播放。",
   "play.errMusicServerOff": "媒体服务器不可用",
   "play.errMusicServerOffHelp": "媒体服务器 {{name}} 不可用。请把它打开后再试。",
