@@ -102,7 +102,7 @@ describe('the status on each tab', () => {
     // Both places that set the tab's status ask this, never the list's length.
     for (const fn of ['spotifyStateFromRows', 'refreshSpotifyState']) {
       const src = srcOf(fn);
-      expect(src, fn).toContain('spotifyOwnRefused(row)');
+      expect(src, fn).toContain('spotifyOwnRefusal(row');
       expect(src, fn).not.toMatch(/blocked\.length\s*>|blocked && row\.blocked\.length/);
     }
   });
@@ -152,7 +152,7 @@ describe('the status on each tab', () => {
     const bundles = Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.json'))
       .map((f) => [f.replace('.json', ''), JSON.parse(readFileSync(new URL(f, dir), 'utf8'))]));
     const keys = Object.keys(bundles.en).filter((k) => k.startsWith('musicServices.tab.'));
-    expect(keys.sort()).toEqual(['connected', 'noAnswer', 'notConnected', 'ownServer', 'refused', 'settingUp', 'signInAgain', 'usOnly']
+    expect(keys.sort()).toEqual(['connected', 'needsPremium', 'noAnswer', 'notConnected', 'ownServer', 'refused', 'settingUp', 'signInAgain', 'usOnly']
       .map((k) => `musicServices.tab.${k}`));
     expect(Object.keys(bundles)).toHaveLength(20);
     for (const [lang, b] of Object.entries(bundles)) {
