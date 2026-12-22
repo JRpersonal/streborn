@@ -326,8 +326,8 @@ STR:
 
 If your speaker is on a network with untrusted devices (guest Wi-Fi,
 shared student housing, public-facing IoT segment), put it on a
-dedicated VLAN or trusted SSID before installing STR. The same
-advice applies whether or not STR is installed.
+dedicated VLAN or trusted SSID before installing STR ([VLAN-SETUP.md](VLAN-SETUP.md)
+shows how). The same advice applies whether or not STR is installed.
 
 ## Supplied certificate roots
 
@@ -418,9 +418,9 @@ fixed on 2026-09-28): it follows the install stick, or the opt-in marker
 described above. What remains is tracked in
 discussion [#1589](https://github.com/JRpersonal/streborn/discussions/1589):
 protecting the agent's update, engine and SSH endpoints, while playback
-control stays open to every device on the LAN. A step-by-step guide for
-putting the speakers on their own VLAN, for users who prefer network-level
-isolation, is still to be written. Issues and PRs welcome.
+control stays open to every device on the LAN. For users who prefer
+network-level isolation, [VLAN-SETUP.md](VLAN-SETUP.md) walks through putting
+the speakers on their own VLAN (pfSense example, contributed in #2549).
 
 The corresponding code lives under `internal/autopair/`,
 `internal/tlsgen/`, `internal/hosts/` and in `usb-stick/run.sh` (firewall
