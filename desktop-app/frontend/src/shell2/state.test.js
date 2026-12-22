@@ -78,7 +78,8 @@ describe('noSpeakersState', () => {
     none: ['search', 'add', 'connect'],
     failed: ['search', 'connect'],
     allOffline: ['search', 'connect'],
-    noneChosen: ['list'],
+    noStr: ['add'],
+    noneChosen: [],
   };
 
   for (const phase of NO_SPEAKER_PHASES) {
@@ -90,7 +91,7 @@ describe('noSpeakersState', () => {
       expect(html).toMatch(/<p class="u-state-word">[^<]+<\/p>/);
       expect(html).toContain(`role="${phase === 'failed' ? 'alert' : 'status'}"`);
       expect(acts(html)).toEqual(order[phase]);
-      for (const b of html.match(/<button[^>]*data-state-act[^>]*>/g)) expect(b).toContain('type="button"');
+      for (const b of html.match(/<button[^>]*data-state-act[^>]*>/g) || []) expect(b).toContain('type="button"');
     });
   }
 
@@ -103,7 +104,12 @@ describe('noSpeakersState', () => {
   it('says each phase with its own words', () => {
     expect(noSpeakersState('searching')).toContain(en['ui2.state.searchingTitle']);
     expect(noSpeakersState('none')).toContain(en['ui2.side.empty']);
-    expect(noSpeakersState('noneChosen')).toContain(en['ui2.state.goToList']);
+    expect(noSpeakersState('noStr')).toContain(en['ui2.state.noStrTitle']);
+    expect(noSpeakersState('noStr')).toContain(en['ui2.speakers.list.setUp']);
+    // A speaker is picked for you (speakerautopick.js): the moment without one
+    // offers no way to the speaker list, only a view that asks for it does.
+    expect(noSpeakersState('noneChosen')).toContain(en['ui2.state.noneChosenTitle']);
+    expect(noSpeakersState('noneChosen')).not.toContain(en['ui2.state.goToList']);
     expect(noSpeakersState('allOffline')).toContain(en['ui2.state.allOfflineTitle']);
   });
 
@@ -189,8 +195,13 @@ describe('where the speakers stand', () => {
   it('tells all offline and none chosen apart from a live speaker', () => {
     const a = { host: '192.0.2.1' };
     const b = { host: '192.0.2.2' };
+    const bose = { host: '192.0.2.3', kind: 'stock' };
     expect(speakersPhase({ boxes: [{ ...a, offline: true }, { ...b, offline: true }] }).phase).toBe('allOffline');
     expect(speakersPhase({ boxes: [a, b] }).phase).toBe('noneChosen');
+    // Only Bose originals: nothing to choose, Set up STR.
+    expect(speakersPhase({ boxes: [bose] }).phase).toBe('noStr');
+    // A Bose original answers, every speaker with STR is gone: not reachable.
+    expect(speakersPhase({ boxes: [bose, { ...a, offline: true }] }).phase).toBe('allOffline');
     expect(speakersPhase({ boxes: [a, b], currentBox: a }).phase).toBe('');
     expect(speakersPhase({ boxes: [], discovery: { phase: 'done' } }).phase).toBe('none');
   });
@@ -213,9 +224,15 @@ describe('the player without a live speaker', () => {
     expect(none.text).toBe(en['ui2.state.player.none']);
     expect(none.actions).toEqual(['add']);
     const chosen = playerStateModel({ boxes: [K], discovery: { phase: 'done' } });
-    expect(chosen.text).toBe(en['ui2.state.noneChosenBody']);
-    expect(chosen.actions).toEqual(['list']);
-    for (const m of [none, chosen]) expect(m.text).not.toMatch(/\b(left|above)\b/i);
+    expect(chosen.text).toBe(en['ui2.state.noneChosenTitle']);
+    expect(chosen.actions).toEqual([]);
+    const away = playerStateModel({ boxes: [{ ...K, offline: true }], discovery: { phase: 'done' } });
+    expect(away.text).toBe(en['ui2.state.allOfflineTitle']);
+    expect(away.actions).toEqual(['search']);
+    const bose = playerStateModel({ boxes: [{ ...K, kind: 'stock' }], discovery: { phase: 'done' } });
+    expect(bose.text).toBe(en['ui2.state.noStrTitle']);
+    expect(bose.actions).toEqual(['setup']);
+    for (const m of [none, chosen, away, bose]) expect(m.text).not.toMatch(/\b(left|above)\b/i);
     expect(playerStateModel({ currentBox: K, boxes: [K] }).kind).toBe('live');
     expect(playerStateHTML({ kind: 'live' })).toBe('');
   });

@@ -345,6 +345,7 @@ import { closeKeyCopyReviewOutside } from './shell2/keycopyreview.js';
 import { setSpeakerAttentionRunner, speakerAttention } from './shell2/attention.js';
 import { onSpeakerPurge } from './speakerPurge.js';
 import { dropEntry, removeEntry } from './speakerremove.js';
+import { autoPickSpeaker } from './speakerautopick.js';
 // The Music view ("Listen": now playing, presets, volume, sources, search,
 // favourites, Pandora, the group panel and the status poll), extracted from
 // this monolith into src/views/music/. Same pattern as the views above:
@@ -1835,6 +1836,7 @@ function refreshEverySpeaker() {
 // identically (current-box re-bind, speaker select, badges, setup picker).
 function applyBoxList(list) {
   state.boxes = applyPendingNames(list || []);
+  state.boxesLive = true;
   // Which speakers that ran STR are only starting up again (strstarting.js):
   // their lists say "STR starting", not "STR not running" (#2096).
   noteStrStarting(state.boxes);
@@ -2959,8 +2961,10 @@ renderFooter();
   const cached = loadCachedBoxes();
   if (cached.length === 0) return;
   state.boxes = cached;
+  // The speaker chosen last (speakerautopick.js). Another one is picked once
+  // the search says which speakers answer (ensureSpeakerSelected).
   const lastID = loadLastBox();
-  const target = lastID ? cached.find(b => b.deviceID === lastID) : null;
+  const target = autoPickSpeaker(cached, lastID, { live: false });
   if (target) {
     state.currentBox = target;
     renderBoxSelect();
