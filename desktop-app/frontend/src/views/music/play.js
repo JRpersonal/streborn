@@ -381,6 +381,8 @@ function friendlyPlayError(s, host, wasPlaying) {
   // Connect device (no go-librespot credential). Key off the stable backend code,
   // not the English message, so rewording the backend never breaks this (#45).
   if (l.includes('spotify-key-account-no-login')) return t('play.errSpotifyKeyAccountNoLogin');
+  // The engine is not on the speaker, the update brings it back (#2694).
+  if (l.includes('spotify-engine-missing')) return t('keyNote.engineMissing');
   if (l.includes('spotify-not-logged-in')) return t('play.errSpotifyLogin');
   if (l.includes('spotify-premium-required')) return t('play.errSpotifyPremium');
   // Fallback for a refusal that names Premium without the code. Kept after the

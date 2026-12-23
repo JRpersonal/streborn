@@ -56,6 +56,9 @@ const (
 	// not reachable yet). Another press in a moment usually plays (#2300).
 	// Upgraded to DisplayMsgNoInternet when the speaker is offline.
 	DisplayMsgSpotifyUnreachable DisplayMsgKind = "spotify-unreachable"
+	// DisplayMsgSpotifyEngine: a Spotify key was pressed and the Spotify engine
+	// is not on the speaker. The speaker update brings it back (#2694).
+	DisplayMsgSpotifyEngine DisplayMsgKind = "spotify-engine-missing"
 	// DisplayMsgStationDown: a radio key's station did not answer. Upgraded to
 	// DisplayMsgNoInternet when the speaker cannot reach the internet at all.
 	DisplayMsgStationDown DisplayMsgKind = "station-unreachable"
@@ -127,6 +130,7 @@ var displayMsgTexts = map[int]map[DisplayMsgKind]string{
 	3: {
 		DisplayMsgSpotifyLogin:       "Spotify: tap this speaker once in the Spotify app",
 		DisplayMsgSpotifyUnreachable: "Spotify not reachable yet, press the key again",
+		DisplayMsgSpotifyEngine:      "Spotify engine missing, run the speaker update",
 		DisplayMsgStationDown:        "Station not responding, try again later",
 		DisplayMsgNoInternet:         "No internet connection",
 		DisplayMsgUSBHiRes:           "Cannot play: file above 48 kHz",
@@ -134,6 +138,7 @@ var displayMsgTexts = map[int]map[DisplayMsgKind]string{
 	2: {
 		DisplayMsgSpotifyLogin:       "Spotify: Lautsprecher einmal in der Spotify-App antippen",
 		DisplayMsgSpotifyUnreachable: "Spotify noch nicht erreichbar, Taste nochmal drücken",
+		DisplayMsgSpotifyEngine:      "Spotify-Engine fehlt, Lautsprecher-Update starten",
 		DisplayMsgStationDown:        "Sender antwortet nicht, später nochmal versuchen",
 		DisplayMsgNoInternet:         "Keine Internetverbindung",
 		DisplayMsgUSBHiRes:           "Datei über 48 kHz, nicht abspielbar",
@@ -141,6 +146,7 @@ var displayMsgTexts = map[int]map[DisplayMsgKind]string{
 	4: {
 		DisplayMsgSpotifyLogin:       "Spotify: toca este altavoz una vez en la app de Spotify",
 		DisplayMsgSpotifyUnreachable: "Spotify aún no responde, presiona la tecla otra vez",
+		DisplayMsgSpotifyEngine:      "Falta el motor de Spotify, actualiza el altavoz",
 		DisplayMsgStationDown:        "La emisora no responde, inténtalo más tarde",
 		DisplayMsgNoInternet:         "Sin conexión a Internet",
 		DisplayMsgUSBHiRes:           "No se puede reproducir: más de 48 kHz",
@@ -148,6 +154,7 @@ var displayMsgTexts = map[int]map[DisplayMsgKind]string{
 	5: {
 		DisplayMsgSpotifyLogin:       "Spotify : touchez cette enceinte une fois dans l'app Spotify",
 		DisplayMsgSpotifyUnreachable: "Spotify pas encore joignable, appuyez à nouveau",
+		DisplayMsgSpotifyEngine:      "Moteur Spotify manquant, mettez l'enceinte à jour",
 		DisplayMsgStationDown:        "La station ne répond pas, réessayez plus tard",
 		DisplayMsgNoInternet:         "Pas de connexion Internet",
 		DisplayMsgUSBHiRes:           "Lecture impossible : plus de 48 kHz",
@@ -155,6 +162,7 @@ var displayMsgTexts = map[int]map[DisplayMsgKind]string{
 	7: {
 		DisplayMsgSpotifyLogin:       "Spotify: tik deze speaker één keer aan in de Spotify-app",
 		DisplayMsgSpotifyUnreachable: "Spotify nog niet bereikbaar, druk nogmaals op de toets",
+		DisplayMsgSpotifyEngine:      "Spotify-engine ontbreekt, werk de speaker bij",
 		DisplayMsgStationDown:        "Zender reageert niet, probeer het later opnieuw",
 		DisplayMsgNoInternet:         "Geen internetverbinding",
 		DisplayMsgUSBHiRes:           "Kan niet afspelen: meer dan 48 kHz",

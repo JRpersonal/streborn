@@ -91,8 +91,8 @@ func (s *Server) recallRefusal(slot int, pp *presets.Preset) *playRefusal {
 	return s.spotifyStartRefusal(slot, p)
 }
 
-// spotifyStartRefusal answers the three preconditions of a Spotify start that
-// need no speaker: an engine, a login it can use, and Premium. A key's recall
+// spotifyStartRefusal answers the preconditions of a Spotify start that need no
+// speaker: an engine, a login it can use, and Premium. A key's recall
 // (slot 1..12) and an app's start without a key (slot 0, POST
 // /api/spotify/play) ask the same. A key's answer names the slot and the
 // key's name, exactly as before; slot 0 names the URI and always carries a
@@ -120,6 +120,17 @@ func (s *Server) spotifyStartRefusal(slot int, p presets.Preset) *playRefusal {
 			body["code"] = "spotify-no-engine"
 		}
 		return jsonRefusal(http.StatusServiceUnavailable, where(body))
+	}
+	// The engine binary is not on the speaker (an update that was cut off
+	// before it put the engine back): no press can play until it returns.
+	// Without this the start waited out the engine's cold start and two
+	// logins, 43 seconds in the field, before it said so (#2694).
+	if spotifyEngineMissing() {
+		s.logger.Info("spotify preset recall (app): the Spotify engine is not on this speaker, not waking it", "slot", slot)
+		return jsonRefusal(http.StatusUnprocessableEntity, where(map[string]any{
+			"error": "The Spotify engine is missing on this speaker. Run the speaker update again in the STR app and it comes back.",
+			"code":  "spotify-engine-missing",
+		}))
 	}
 	// A speaker that has never been logged into Spotify AND holds no live
 	// session has no way for go-librespot to start playback on its own, so the

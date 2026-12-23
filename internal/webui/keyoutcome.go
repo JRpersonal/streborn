@@ -88,6 +88,10 @@ var spotifyEngineMissing = func() bool {
 	return err != nil || fi.Size() < 1024
 }
 
+// SpotifyEngineMissing is spotifyEngineMissing for the hardware press path
+// (cmd/agent), which must not wait for an engine that is not there either.
+func SpotifyEngineMissing() bool { return spotifyEngineMissing() }
+
 // pressFailCode is the code a failed press is recorded under. "No login" and
 // "not reachable" are what the engine's absence looks like from the play, and
 // both told the owner something untrue: to press again in a moment, or to

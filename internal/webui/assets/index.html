@@ -5249,6 +5249,8 @@ function playRefusal(detail) {
     var acct = String((detail && detail.account) || '').trim();
     return acct ? fmt(T.knNoAcctLoginNamed, { account: acct }) : T.knNoAcctLogin;
   }
+  // The Spotify engine is not on the speaker: the update brings it back (#2694).
+  if (code.indexOf('spotify-engine-missing') >= 0) return T.knEngineMissing;
   if (code.indexOf('spotify-not-logged-in') >= 0) return T.spNeedPick;
   if (code.indexOf('spotify-premium-required') >= 0) return T.spNeedPremium;
   // A file on this speaker's USB stick above 48 kHz, a single song or a
