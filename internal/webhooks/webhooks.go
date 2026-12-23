@@ -22,6 +22,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -566,6 +567,9 @@ func (s *Store) Fire(ctx context.Context, a Action) (int, error) {
 }
 
 // target returns a short human label for the action's destination, for logging.
+// Of a web address only the server: the path or the query of a webhook is its
+// password (Home Assistant's /api/webhook/<id>), and the log goes into
+// diagnostic files people post in public.
 func (a Action) target() string {
 	switch a.Type {
 	case "udp":
@@ -573,14 +577,27 @@ func (a Action) target() string {
 	case "wol":
 		return "wol " + a.MAC
 	default:
-		return a.URL
+		u, err := url.Parse(a.URL)
+		if err != nil || u.Host == "" {
+			return "http (address not readable)"
+		}
+		return u.Scheme + "://" + u.Host
 	}
+}
+
+// logError is err without the full address net/http puts in front of it.
+func logError(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
 }
 
 func (s *Store) fire(ctx context.Context, a Action) {
 	code, err := s.fireOnce(ctx, a)
 	if err != nil {
-		s.logger.Warn("webhook fire failed", "target", a.target(), "err", err)
+		s.logger.Warn("webhook fire failed", "target", a.target(), "err", logError(err))
 		return
 	}
 	s.logger.Info("webhook fired", "target", a.target(), "status", code)
