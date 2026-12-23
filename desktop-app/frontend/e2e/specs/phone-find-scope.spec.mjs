@@ -229,3 +229,60 @@ test.describe('Find, no music server', () => {
     lib.release();
   });
 });
+
+// A search made before any music server was set up asked for stations as well
+// and said that no server is there. Then one was added, the picker appeared
+// with the choice kept from earlier, and the old answer stood under "Music
+// library only" (#2632, v1.22.2).
+test.describe('Find, a music server added after the search', () => {
+  const server = [{ udn: 'uuid:demo', name: 'Living Room NAS' }];
+
+  async function searchWithoutServer(page, kept) {
+    let list = [];
+    let answer = { registered: 0, results: [] };
+    await page.addInitScript((v) => { try { localStorage.setItem('strFindScope', v); } catch { /* no storage */ } }, kept);
+    await page.route('**/api/library/servers**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) }));
+    await page.route('**/api/library/search**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }));
+    await page.reload();
+    await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+    await page.locator('#tabBrowse').click();
+    await expect(page.locator('#lblFind')).toHaveText('Find stations');
+    await page.locator('#q').fill('light');
+    await page.locator('#btnSearch').click();
+    await expect(page.locator('#results .station')).toHaveCount(PHONE.STATIONS.length);
+    await expect(page.locator('#libMsg')).toHaveText('No media server is set up as a music source yet. Add one in the desktop app.');
+    list = server;
+    answer = { registered: 1, results: [SONG] };
+  }
+  const again = (page) => page.evaluate(() => window.loadBrowseServers());
+
+  test('the search on screen runs again with the kept choice', async ({ phone }) => {
+    const { page } = phone;
+    await searchWithoutServer(page, 'lib');
+    await again(page);
+    await expect(page.locator('#libField')).toHaveValue('lib');
+    await expect(page.locator('#results .station')).toHaveCount(0);
+    await expect(page.locator('#libResults .station')).toHaveCount(1);
+  });
+
+  test('words edited since are not searched, their old answer goes', async ({ phone }) => {
+    const { page } = phone;
+    await searchWithoutServer(page, 'lib');
+    await page.locator('#q').fill('ligh');
+    await again(page);
+    await expect(page.locator('#libField')).toBeVisible();
+    await expect(page.locator('#results .station')).toHaveCount(0);
+    await expect(page.locator('#libResults .station')).toHaveCount(0);
+    await expect(page.locator('#lblLibSec')).toBeHidden();
+  });
+
+  test('a library answer that brings the picker leaves out the stations', async ({ phone }) => {
+    const { page } = phone;
+    await searchWithoutServer(page, 'lib');
+    // The server list is not read again; the next search answers from it.
+    await page.locator('#btnSearch').click();
+    await expect(page.locator('#libField')).toBeVisible();
+    await expect(page.locator('#libResults .station')).toHaveCount(1);
+    await expect(page.locator('#results .station')).toHaveCount(0);
+  });
+});
