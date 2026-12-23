@@ -218,14 +218,17 @@ export function keySaveNotice(f) {
 }
 
 // presetErrorTip is the tooltip of a key's error line (views/music/presets.js
-// presetStateLabel): what to do, for the
-// two Spotify press errors whose cure is a step in the Spotify app; '' for
-// every other error, whose line says enough.
+// presetStateLabel): what to do, for the two Spotify press errors whose cure is
+// a step in the Spotify app; the message itself when it is too long for the two
+// lines a key shows of it (#2694); '' for every other error, whose line says
+// enough.
 export function presetErrorTip(msg, tr) {
   if (!msg) return '';
   if (msg === tr('play.errSpotifyPremium')) return tr('preset.spotifyNeedsPremium.tip');
   if (msg === tr('play.errSpotifyLogin')) return tr('play.errSpotifyLoginHelp');
-  return '';
+  // Chinese and Japanese characters are about twice as wide.
+  const wide = /[\u3040-\u30ff\u4e00-\u9fff]/.test(msg);
+  return msg.length > (wide ? 18 : 36) ? msg : '';
 }
 
 // keyBlockSignature is a short string of every badge on a key list, so a

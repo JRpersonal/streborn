@@ -1758,6 +1758,9 @@ func (h *presetWsHandler) OnGroupChanged(_ context.Context, g boxws.GroupState) 
 // ad-hoc Spotify audio (see boxurl.SpotifyDefault for the .ogg-suffix rationale).
 var spotifyStreamURL = boxurl.SpotifyDefault()
 
+// spotifyEngineMissing is a var so the tests can stand in for the NAND.
+var spotifyEngineMissing = webui.SpotifyEngineMissing
+
 // playSpotifyPreset recalls a Spotify preset: wake + pair the box, tell
 // go-librespot to play the saved URI (autonomous, no app), then point the
 // box at the live /spotify/stream so it plays the audio over UPnP.
@@ -1773,6 +1776,20 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	}
 	if p.URI == "" {
 		h.logger.Warn("spotify preset recall: preset has no Spotify URI, cannot autoplay", "slot", slot, "name", p.Name)
+		return
+	}
+	// The engine binary is not on the speaker: no press can play until the
+	// speaker update brings it back, so say it now instead of waiting out a
+	// cold start and two logins (#2694). Mirror of the app path's gate
+	// (webui recallgate.go).
+	if spotifyEngineMissing() {
+		h.logger.Warn("spotify preset recall: the Spotify engine is not on this speaker; the speaker update brings it back", "slot", slot, "name", p.Name)
+		h.displayMessage(webui.DisplayMsgSpotifyEngine)
+		if h.noteSpotifyKeyNoLogin != nil {
+			// Recorded as engine-missing: NoteSpotifyKeyNoLogin asks for the
+			// engine itself.
+			h.noteSpotifyKeyNoLogin(slot)
+		}
 		return
 	}
 	// No live session AND no persisted Spotify login means go-librespot has no way

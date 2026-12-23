@@ -516,14 +516,16 @@ export function presetStateLabel(slot, isActive, hasErr, retrying = false) {
   if (hasErr) {
     const msg = state.presetErrors[slot];
     const tip = presetErrorTip(msg, t);
-    // A Spotify press that needs Premium (or the (STR) entry picked once)
+    // The line shows two lines at most (style.css .state-err), so a long error
+    // no longer makes the whole row of keys grow (#2694); the tooltip has all
+    // of it. A Spotify press that needs Premium (or the (STR) entry picked once)
     // carries what to do in the shared key tooltip (keyblocktip.js): on
     // hover, on keyboard focus and on a tap, like the key's "Blocked" badge
     // (#1587). A press on it opens the tooltip, never the key again
     // (utils.js isKeyChrome).
     if (tip) {
       return `<div class="preset-state state-err"><span class="key-err-tip" role="button" tabindex="0" data-slot="${escapeAttr(String(slot))}" data-scope="err"`
-        + ` aria-label="${escapeAttr(`${msg}: ${tip}`)}" data-key-tip="${escapeAttr(tip)}">&#9888; ${escapeHtml(msg)}</span></div>`;
+        + ` aria-label="${escapeAttr(tip === msg ? msg : `${msg}: ${tip}`)}" data-key-tip="${escapeAttr(tip)}">&#9888; ${escapeHtml(msg)}</span></div>`;
     }
     return `<div class="preset-state state-err">&#9888; ${escapeHtml(msg)}</div>`;
   }
@@ -547,8 +549,8 @@ export function presetStateLabel(slot, isActive, hasErr, retrying = false) {
   // while the key is not the one playing (discussion #2513). The line used to
   // come and go: a click added "stream starting ...", a moment between two
   // states took it away, "now playing" brought it back, and every time the
-  // key, and with it both rows of keys, changed height. Only an error or the
-  // retry note, which can run to more lines, still make a key taller. The
+  // key, and with it both rows of keys, changed height. Only an error (two
+  // lines at most) or the retry note still make a key taller. The
   // short states stay on one line (state-short: cut with an ellipsis, the
   // whole words in the title) so a narrow key cannot wrap them onto a second.
   if (!m) return '<div class="preset-state state-idle" aria-hidden="true">&nbsp;</div>';

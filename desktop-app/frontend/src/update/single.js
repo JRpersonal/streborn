@@ -22,7 +22,7 @@ import {
   showUpdateNoNetworkNotice,
 } from './failreport.js';
 import { noteOTAResult } from './otastuck.js';
-import { fmtMB, mayStayDark, stickMounted, weakWifiSignal } from './preflight.js';
+import { mayStayDark, stickMounted, weakWifiSignal } from './preflight.js';
 import { BOX_BUSY_TOKEN, UPDATE_STEPS, withStep } from './shared.js';
 import { ustate } from './state.js';
 
@@ -56,6 +56,15 @@ function foreignSoftwareLabel(v) {
   };
   if (v) { push(v.conflictingMod); push(v.foreignDirs); }
   return names.join(', ');
+}
+
+// knownForeignSoftware is foreignSoftwareLabel without the folder names STR
+// does not recognise: the note before an update names only software the owner
+// can have installed, never a folder that may be the speaker's own.
+export function knownForeignSoftware(v) {
+  if (!v) return '';
+  const known = String(v.foreignDirs || '').split(',').filter((n) => foreignMod[n.trim().toLowerCase()]).join(',');
+  return foreignSoftwareLabel({ conflictingMod: v.conflictingMod, foreignDirs: known });
 }
 
 // dropRunningNotices removes the "update running" notices over the progress
@@ -132,39 +141,18 @@ async function runSingleBoxUpdate(targetBox) {
     }
   } catch { /* signal unknown: do not block the update */ }
 
-  // Storage pre-flight (v0.9.7, #381/#119): a tight NAND makes the update the
-  // riskiest thing the app can do to a speaker — on rollout day two boxes went
-  // down mid-update with 5-8 MB free while the app proceeded silently. The
-  // user stays in control: show the real numbers and what will happen (more
-  // than one restart, Spotify engine reinstalled after the restart) and let
-  // them decide. An unknown free figure (older agent) never blocks.
+  // Storage pre-flight. Tight storage is no question for the owner: what the
+  // update clears is STR's own and comes back by itself (cut-off update files,
+  // long logs, the Spotify engine), and nobody can judge that from a dialog.
+  // The update runs. Said only when another SoundTouch tool left something on
+  // the speaker, the one thing the owner put there and can remove.
   //
-  // The verdict AND the numbers come from BoxStoragePreflight, i.e. from the
-  // same Go gate the push itself goes through. This used to be computed here
-  // in JavaScript and it disagreed with the Go side twice: it compared the raw
-  // embedded agent size instead of the compression-credited need, so a user was
-  // told his update needed 13.9 MB when the real need was about 10.7 MB
-  // (screenshot, 2026-08-22), and it credited a present engine only when the
-  // agent reported goLibrespotSizeBytes, so an older agent with a full engine
-  // on the box got no reclaim credit at all. Nothing is derived here any more:
-  // this renders what the gate says.
+  // The verdict comes from BoxStoragePreflight, the same Go gate the push
+  // itself goes through; nothing is computed here.
   try {
     const pf = await BoxStoragePreflight(targetBox.host, targetBox.port);
-    if (pf && pf.tight) {
-      // Only one thing here is ever the user's to act on: other SoundTouch
-      // software occupying the storage. Name it when it is there, because then
-      // the warning carries an instruction instead of a decision they have no
-      // basis to make. The label mapping stays here; the preflight carries the
-      // agent's raw conflictingMod/foreignDirs fields through untouched.
-      const foreign = foreignSoftwareLabel(pf);
-      const ok = await confirmWarn(
-        t('update.tightNandTitle'),
-        foreign
-          ? t('update.tightNandNamedBody', { freeMB: fmtMB(pf.freeBytes), needMB: fmtMB(pf.needBytes), software: foreign })
-          : t('update.tightNandBody', { freeMB: fmtMB(pf.freeBytes), needMB: fmtMB(pf.needBytes) })
-      );
-      if (!ok) return; // user cancelled: no OTA, no reboot
-    }
+    const software = pf && pf.tight ? knownForeignSoftware(pf) : '';
+    if (software) showToast(t('update.foreignSoftwareNote', { name: getBoxLabel(targetBox), software }), 12000);
   } catch { /* headroom unknown: do not block the update */ }
 
   // Restart pre-flight: a speaker whose old STR ends the update with a

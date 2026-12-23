@@ -54,7 +54,3 @@ export async function mayStayDark(box) {
   const plan = await BoxRestartPlan(box.host, box.port);
   return !!plan && plan.mode === 'warn';
 }
-
-// fmtMB renders a byte count as megabytes with one decimal, for the free/need
-// figures of the storage gate.
-export const fmtMB = (n) => ((n || 0) / 1048576).toFixed(1);
