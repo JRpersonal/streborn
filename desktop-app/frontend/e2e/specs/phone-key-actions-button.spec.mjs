@@ -22,9 +22,17 @@ test('the button is called Actions, shows three dots and opens rename and clear'
   await expect(more).toHaveAccessibleName(/^Actions: .*BBC Radio 1$/);
   await expect(more.locator('svg circle')).toHaveCount(3);
   if (process.env.SHOOT_DIR) await page.locator('#presets').screenshot({ path: `${process.env.SHOOT_DIR}/phone-key-actions.png`, animations: 'disabled' });
+  const before = (await tile(page, 2).boundingBox()).height;
   await more.click();
   await expect(page.locator('#presets .renaming .renin')).toHaveValue('BBC Radio 1');
   await expect(page.locator('#presets .renaming .renclr')).toBeVisible();
+  // The key beside the editor keeps its own height instead of being stretched
+  // to the editor's (#1587).
+  const editor = (await page.locator('#presets .renaming').boundingBox()).height;
+  const beside = (await tile(page, 2).boundingBox()).height;
+  expect(beside).toBeLessThanOrEqual(before + 1);
+  expect(beside).toBeLessThan(editor);
+  if (process.env.SHOOT_DIR) await page.locator('#presets').screenshot({ path: `${process.env.SHOOT_DIR}/phone-key-editor.png`, animations: 'disabled' });
 });
 
 test('a Spotify key on a speaker without a login is marked, with what to do', async ({ phone }) => {

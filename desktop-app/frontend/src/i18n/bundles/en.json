@@ -609,7 +609,7 @@
   "play.errSpotifyKeyAccountNoLogin": "Its Spotify account is not on this speaker",
   "play.errSpotifyPremiumHelp": "The Spotify account on this speaker is a free account, and Spotify presets only play with Spotify Premium. If you upgrade this account to Premium, restart the speaker afterwards. To use another Premium account instead, open Spotify with that account on a device on the same Wi-Fi, tap the devices icon, choose this speaker's entry ending in (STR), play any track, and save your Spotify presets again.",
   "play.errSpotifyLogin": "In Spotify, tap this speaker's entry ending in (STR) once",
-  "play.errSpotifyLoginHelp": "Spotify presets need two things. A Spotify Premium account, and this speaker picked once in Spotify. Open Spotify on a phone or computer on the same Wi-Fi, tap the devices icon, choose the entry for this speaker ending in (STR), and play any track. Spotify presets do not play with a free Spotify account.",
+  "play.errSpotifyLoginHelp": "Spotify Premium required.\nOpen Spotify on the same Wi-Fi, tap the devices icon, choose this speaker's entry ending in (STR) and play a song.",
   "play.errMusicServerOff": "Media server unavailable",
   "play.errMusicServerOffHelp": "The media server {{name}} is unavailable. Switch it on and try again.",
   "play.errMusicServerOffHelpAny": "The media server is unavailable. Switch it on and try again.",

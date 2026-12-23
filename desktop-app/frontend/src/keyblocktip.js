@@ -49,7 +49,14 @@ export function placeTip(rect, tipW, tipH, winW, winH) {
 export function showKeyBlockTip(badge) {
   if (!badge || !badge.isConnected) return;
   const el = tipEl();
-  el.textContent = badge.getAttribute('data-key-tip') || '';
+  // A tooltip of more than one line leads with its point, in bold (#2737).
+  const lines = (badge.getAttribute('data-key-tip') || '').split('\n');
+  el.textContent = lines.pop();
+  if (lines.length) {
+    const lead = document.createElement('strong');
+    lead.textContent = lines.join(' ');
+    el.prepend(lead, document.createElement('br'));
+  }
   el.dir = document.documentElement.dir || 'auto';
   el.hidden = false;
   const pos = placeTip(badge.getBoundingClientRect(), el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight);

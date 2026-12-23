@@ -609,7 +609,7 @@
   "play.errSpotifyKeyAccountNoLogin": "Il suo account Spotify non è su questo altoparlante",
   "play.errSpotifyPremiumHelp": "L'account Spotify su questo altoparlante è un account gratuito e i preset Spotify si riproducono solo con Spotify Premium. Se passi questo account a Premium, riavvia poi l'altoparlante. Per usare invece un altro account Premium, apri Spotify con quell'account su un dispositivo collegato allo stesso Wi-Fi, tocca l'icona dei dispositivi, scegli la voce di questo altoparlante che termina con (STR), riproduci un brano qualsiasi e salva di nuovo i tuoi preset Spotify.",
   "play.errSpotifyLogin": "In Spotify, tocca una volta la voce di questo altoparlante che finisce con (STR)",
-  "play.errSpotifyLoginHelp": "I preset Spotify richiedono due cose: un account Spotify Premium e questo altoparlante selezionato almeno una volta in Spotify. Apri Spotify su un telefono o un computer collegato allo stesso Wi-Fi, tocca l'icona dei dispositivi, scegli la voce di questo altoparlante che termina con (STR) e riproduci un brano qualsiasi. I preset Spotify non vengono riprodotti con un account Spotify gratuito.",
+  "play.errSpotifyLoginHelp": "Serve Spotify Premium.\nApri Spotify sulla stessa rete Wi-Fi, tocca l'icona dei dispositivi, scegli la voce di questo altoparlante che termina con (STR) e riproduci un brano.",
   "play.errMusicServerOff": "Server multimediale non disponibile",
   "play.errMusicServerOffHelp": "Il server multimediale {{name}} non è disponibile. Accendilo e riprova.",
   "play.errMusicServerOffHelpAny": "Il server multimediale non è disponibile. Accendilo e riprova.",

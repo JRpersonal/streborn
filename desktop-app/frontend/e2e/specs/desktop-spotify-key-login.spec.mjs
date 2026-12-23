@@ -38,6 +38,13 @@ for (const ui2 of [true, false]) {
         await expect(badge(page, s)).toHaveAttribute('data-key-tip', en('play.errSpotifyLoginHelp'));
       }
       await expect(badge(page, 1)).toHaveCount(0);
+      // The tooltip leads with what is needed, in bold on its own line (#2737).
+      await badge(page, 2).hover();
+      const [lead, rest] = en('play.errSpotifyLoginHelp').split('\n');
+      await expect(page.locator('#keyBlockedTip strong')).toHaveText(lead);
+      await expect(page.locator('#keyBlockedTip')).toContainText(rest);
+      if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/tip-${ui2 ? 'ui2' : 'classic'}.png`, clip: { x: 0, y: 0, width: 1240, height: 480 } });
+      await page.mouse.move(0, 0);
       if (SHOTS) await page.locator('#presets').screenshot({ path: `${SHOTS}/key-nobody-${ui2 ? 'ui2' : 'classic'}.png`, animations: 'disabled' });
       // The pressed key says it once, in its error line.
       await tile(page, 2).locator('.preset-body .name').click();

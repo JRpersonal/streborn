@@ -1857,7 +1857,7 @@
   "play.errSpotifyKeyAccountNoLogin": "このキーのアカウントがスピーカーにありません",
   "play.errSpotifyPremiumHelp": "このスピーカーの Spotify アカウントは無料アカウントです。Spotify のプリセットは Spotify Premium でのみ再生されます。このアカウントを Premium にアップグレードした場合は、その後スピーカーを再起動してください。別の Premium アカウントを使う場合は、同じ Wi-Fi 上の端末でそのアカウントで Spotify を開き、デバイスアイコンをタップし、末尾が (STR) のこのスピーカーの項目を選んで曲を 1 曲再生してから、Spotify のプリセットを保存し直してください。",
   "play.errSpotifyLogin": "Spotify で、末尾が (STR) のこのスピーカーの項目を一度タップしてください",
-  "play.errSpotifyLoginHelp": "Spotify のプリセットには 2 つの条件があります。Spotify Premium のアカウントと、このスピーカーを Spotify で一度選んでおくことです。同じ Wi-Fi 上の端末で Spotify を開き、デバイスアイコンをタップし、末尾が (STR) のこのスピーカーの項目を選んで曲を 1 曲再生してください。無料の Spotify アカウントでは、Spotify のプリセットは再生されません。",
+  "play.errSpotifyLoginHelp": "Spotify Premium が必要です。\n同じ Wi-Fi で Spotify を開き、デバイスアイコンをタップし、末尾が (STR) のこのスピーカーの項目を選んで曲を再生してください。",
   "play.errMusicServerOff": "メディアサーバーを利用できません",
   "play.errMusicServerOffHelp": "メディアサーバー {{name}} を利用できません。電源を入れてからもう一度お試しください。",
   "play.errMusicServerOffHelpAny": "メディアサーバーを利用できません。電源を入れてからもう一度お試しください。",
