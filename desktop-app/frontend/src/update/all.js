@@ -38,8 +38,9 @@ import {
 } from './failreport.js';
 import { updateAllConfirmPlan } from './confirmplan.js';
 import { noteOTAResult, otaStuck } from './otastuck.js';
-import { fmtMB, mayStayDark, stickMounted, weakWifiSignal } from './preflight.js';
+import { mayStayDark, stickMounted, weakWifiSignal } from './preflight.js';
 import { BOX_BUSY_TOKEN, UPDATE_STEPS, withStep } from './shared.js';
+import { knownForeignSoftware } from './single.js';
 import { ustate } from './state.js';
 
 // spotifyPhaseText words the engine step for the user. The row used to
@@ -159,25 +160,13 @@ async function runUpdateAllBoxes(onStart, opts) {
       // (weakWifiSignal, preflight.js).
       if (await weakWifiSignal(b)) notes.push(t('updateAll.noteWeakWifi', { name: getBoxLabel(b) }));
     } catch { /* signal unknown: do not block */ }
-    // Storage, the one thing this pre-scan never looked at. The single-box
-    // update has asked since #ST30 and stops to confirm when it is tight; the
-    // batch wrote the same speakers without ever mentioning it, so the owner
-    // of a tight box got a warning or no warning depending purely on which
-    // button he pressed. Same Go gate (BoxStoragePreflight, asked by the plan),
-    // so the two paths cannot drift: nothing is computed here, this renders
-    // the gate's verdict. A speaker whose headroom is unknown (older agent)
-    // is simply not in the plan's list, so it never blocks a batch.
-    //
-    // A note and not a confirm: the batch already asks once for the whole
-    // run, and the update is the right thing to do anyway. Tight NAND costs
-    // a re-delivered engine after the reboot, which the flow handles by
-    // itself, so the user needs to KNOW rather than to decide.
+    // Tight storage alone is not mentioned: the update makes its own room and
+    // brings the Spotify engine back, so there is nothing to decide or do.
+    // Leftovers of another SoundTouch tool are, as in the single update. The
+    // verdict is the Go gate's (BoxStoragePreflight, asked by the plan).
     const pf = storage[b.host];
-    if (pf && pf.tight) {
-      notes.push(t('updateAll.noteTightNand', {
-        name: getBoxLabel(b), freeMB: fmtMB(pf.freeBytes), needMB: fmtMB(pf.needBytes),
-      }));
-    }
+    const software = pf && pf.tight ? knownForeignSoftware(pf) : '';
+    if (software) notes.push(t('update.foreignSoftwareNote', { name: getBoxLabel(b), software }));
     try {
       // The same restart pre-flight as the single update (mayStayDark), as a
       // note: the batch asks once for the whole run.
