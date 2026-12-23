@@ -2503,7 +2503,16 @@ html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-
 .preset-state.state-play { color: var(--signal-green); }
 .preset-state.state-buf { color: var(--signal-yellow); animation: pulse 1.5s ease-in-out infinite; }
 .preset-state.state-pause { color: var(--c-muted); }
-.preset-state.state-err { color: var(--signal-red); }
+/* Two lines at most, the rest is in the tooltip: one long error used to make
+   the whole row of keys grow to nine lines (discussion #2694). */
+.preset-state.state-err {
+  color: var(--signal-red);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 /* The line's room is kept on every station key (presetStateLabel, #2513): the
    idle line is there but unseen, and the short states never wrap: min-width 0
    lets the line, a flex item, get narrower than its words, so they are cut. */

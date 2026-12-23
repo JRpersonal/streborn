@@ -90,11 +90,15 @@ describe('a key whose account has no login, while the logged-in account is free'
 });
 
 describe('the press error lines of a Spotify key', () => {
-  it('"Needs Spotify Premium" and the (STR) line carry a tooltip; other errors do not', () => {
+  it('"Needs Spotify Premium" and the (STR) line carry a tooltip; other short errors do not', () => {
     expect(presetErrorTip(t('play.errSpotifyPremium'), t)).toBe(t('preset.spotifyNeedsPremium.tip'));
     expect(presetErrorTip(t('play.errSpotifyLogin'), t)).toBe(t('play.errSpotifyLoginHelp'));
     expect(presetErrorTip(t('play.errSpeakerTimeout'), t)).toBe('');
     expect(presetErrorTip('', t)).toBe('');
+  });
+
+  it('an error too long for the two lines a key shows carries itself as the tooltip (#2694)', () => {
+    for (const k of ['play.errBoxStarting', 'keyNote.engineMissing']) expect(presetErrorTip(t(k), t), k).toBe(t(k));
   });
 
   it('the line is a focusable tooltip owner, and a press on it never plays the key', () => {
