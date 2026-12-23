@@ -235,7 +235,7 @@ test.describe('UI 2.0 Radio', () => {
       await slot3.click();
       await expect(modal).toBeHidden();
       await mock.expectCalled('SetPreset', { pred: (c) => onHost(LR.host)(c) && c.args[2] === 3 && c.args[3] === JAZZ.name, times: 1 });
-      await expect(r.locator('.ui2-st-status')).toHaveText(`On key 3 of ${LR.friendlyName}. The speaker confirmed it.`);
+      await expect(r.locator('.ui2-st-status')).toHaveText(`On key 3 of ${LR.friendlyName}.`);
       await expect(page.locator('#presets .preset[data-slot="3"] .name')).toHaveText(JAZZ.name);
     });
 
@@ -275,7 +275,7 @@ test.describe('UI 2.0 Radio', () => {
       await page.keyboard.press('Enter');
       await expect(page.locator('#pickModal')).toBeHidden();
       await mock.expectCalled('SetPreset', { pred: (c) => onHost(LR.host)(c) && c.args[2] === 3, times: 1 });
-      await expect(r.locator('.ui2-st-status')).toHaveText(`On key 3 of ${LR.friendlyName}. The speaker confirmed it.`);
+      await expect(r.locator('.ui2-st-status')).toHaveText(`On key 3 of ${LR.friendlyName}.`);
       await expect(row(page, JAZZ.name).locator('[data-act="key"]')).toBeFocused();
     });
 

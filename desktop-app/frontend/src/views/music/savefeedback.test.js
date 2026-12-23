@@ -93,7 +93,7 @@ describe('a hold-to-save with the preview\'s report hook', () => {
     expect(ui.showToast).not.toHaveBeenCalled();
     expect(ui.showError).not.toHaveBeenCalled();
     expect(report).toHaveBeenNthCalledWith(1, 'Saving it to key 3 of Kitchen...', 'busy');
-    expect(report).toHaveBeenLastCalledWith('On key 3 of Kitchen. The speaker confirmed it.', 'ok');
+    expect(report).toHaveBeenLastCalledWith('On key 3 of Kitchen.', 'ok');
   });
 
   it('does not call it done when the read-back does not hold it', async () => {
@@ -154,7 +154,7 @@ describe('a hold-to-save with the preview\'s report hook', () => {
     await save.saveCurrentToSlot(2, report);
     expect(api.SaveSpotifyPreset).toHaveBeenCalledWith(left.host, left.port, 2, 'Spotify', liked, 'acct');
     expect(report).toHaveBeenNthCalledWith(1, 'Saving it to key 2 of Kitchen pair (stereo)...', 'busy');
-    expect(report).toHaveBeenLastCalledWith('On key 2 of Kitchen pair (stereo). The speaker confirmed it.', 'ok');
+    expect(report).toHaveBeenLastCalledWith('On key 2 of Kitchen pair (stereo).', 'ok');
   });
 
   it('keeps the move offer for a station already on another key', async () => {

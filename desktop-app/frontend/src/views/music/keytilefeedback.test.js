@@ -75,7 +75,7 @@ describe('rename', () => {
     const report = vi.fn();
     await tiles.renameOutcome(2, 'Morning', null, report);
     expect(ui.showToast).not.toHaveBeenCalled();
-    expect(report).toHaveBeenCalledWith('Key 2 of Kitchen is now called Morning. The speaker confirmed it.', 'ok');
+    expect(report).toHaveBeenCalledWith('Key 2 of Kitchen is now called Morning.', 'ok');
 
     presets.list = [{ slot: 2, name: 'Old Name' }];
     const again = vi.fn();
@@ -112,7 +112,7 @@ describe('clear', () => {
     api.GetPresets.mockResolvedValue([{ slot: 1, name: 'Other' }]);
     const report = vi.fn();
     await tiles.clearPresetKey(2, report);
-    expect(report).toHaveBeenLastCalledWith('Key 2 of Kitchen is empty now. The speaker confirmed it.', 'ok');
+    expect(report).toHaveBeenLastCalledWith('Key 2 of Kitchen is empty now.', 'ok');
 
     api.GetPresets.mockResolvedValue([{ slot: 2, name: 'Old Name' }]);
     const again = vi.fn();
@@ -160,14 +160,14 @@ describe('a key of a stereo pair', () => {
     const report = vi.fn();
     await tiles.clearPresetKey(2, report);
     expect(api.DeletePreset).toHaveBeenCalledWith(left.host, left.port, 2);
-    expect(report).toHaveBeenLastCalledWith('Key 2 of Kitchen pair (stereo) is empty now. The speaker confirmed it.', 'ok');
+    expect(report).toHaveBeenLastCalledWith('Key 2 of Kitchen pair (stereo) is empty now.', 'ok');
   });
 
   it('is renamed under the name of the pair', async () => {
     presets.list = [{ slot: 2, name: 'New Name' }];
     const report = vi.fn();
     await tiles.renameOutcome(2, 'New Name', null, report, left);
-    expect(report).toHaveBeenLastCalledWith('Key 2 of Kitchen pair (stereo) is now called New Name. The speaker confirmed it.', 'ok');
+    expect(report).toHaveBeenLastCalledWith('Key 2 of Kitchen pair (stereo) is now called New Name.', 'ok');
   });
 
   it('left over from before a reinstall names the pair', () => {

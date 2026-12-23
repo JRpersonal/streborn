@@ -307,6 +307,7 @@ import {
 import { playerOnScreen } from './statusrefreshscope.js';
 import { watchTabs } from './tabfit.js';
 import { mountTitleExpand } from './titleexpand.js';
+import { wireFocusTips } from './focustip.js';
 applyA11y();
 // Speaker Settings view (extracted from this monolith, same pattern as the views
 // above). loadBoxSettings is the entry point switchView calls; langOptionsHtml /
@@ -1495,6 +1496,8 @@ if (getUi2Preview()) safeMountShell2();
 // A click on a cut-off title in a list opens it to its full length (#1811).
 // One listener for the whole window, in both layouts.
 mountTitleExpand();
+// The tooltips for the keyboard: a browser shows a title to the mouse only.
+wireFocusTips();
 // The one-time note about the preview: how to switch it on, how to go back,
 // where to say what works (#2219). Closed once, it stays away.
 // The mobile app beta: its tab in both layouts and the one-time card on the
