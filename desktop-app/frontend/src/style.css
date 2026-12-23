@@ -2396,6 +2396,7 @@ html.a11y-contrast .key-blocked { border-color: var(--signal-red); background: t
 html.a11y-contrast .key-blocked[data-kind="nobody"],
 html.a11y-contrast .key-blocked[data-kind="noAccount"],
 html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-yellow); background: transparent; }
+.focus-tip,
 .key-blocked-tip {
   position: fixed;
   z-index: 10000;
@@ -2412,6 +2413,7 @@ html.a11y-contrast .key-blocked[data-kind="login"] { border-color: var(--signal-
   white-space: normal;
   pointer-events: none;
 }
+.focus-tip[hidden],
 .key-blocked-tip[hidden] { display: none; }
 /* The error line of a Spotify press that needs Premium or the (STR) entry
    picked once: its tooltip says what to do (presets.js presetStateLabel). */
