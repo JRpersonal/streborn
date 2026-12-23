@@ -44,7 +44,9 @@ func TestASkipCutEndsAtItsBoundaryWithNoSpeakerOnTheStream(t *testing.T) {
 	box := &fakeSink{}
 	attach(m, box)
 	feed(d, next[h+3:h+10])
-	want := bytes.Join(next[h+3:h+10], nil)
+	// From its first page: the start that passed with nobody on the stream is
+	// kept for this speaker (skipstart.go).
+	want := bytes.Join(next[:h+10], nil)
 	if !bytes.Equal(box.buf.Bytes(), want) {
 		t.Fatalf("the speaker got %d bytes of the new song after it attached, want all %d", box.buf.Len(), len(want))
 	}

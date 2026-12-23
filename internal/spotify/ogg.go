@@ -359,8 +359,9 @@ func (m *Manager) noteTrackBoundaryCut(prevGran, prevBody int64) {
 
 // noteTrackBoundaryCutOwn is noteTrackBoundaryCut for a boundary the drain
 // already knows to be STR's own (own): a skip's boundary whose cut was
-// consumed before the boundary reached this point (pauseskip.go).
-func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own bool) {
+// consumed before the boundary reached this point (pauseskip.go). It reports
+// whether the boundary was a skip in the Spotify app.
+func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own bool) bool {
 	m.mu.Lock()
 	endedMs := m.streamTrackDurMs
 	m.streamTrackDurMs = m.loadedTrackDurMs
@@ -374,7 +375,7 @@ func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own bool) {
 	armed := own || now.Before(m.skipCutUntil) || now.Before(m.recallUntil)
 	m.mu.Unlock()
 	if armed || prevGran < minAppSkipPlayedSec*vorbisRate || !cutShortOfDuration(prevGran, prevBody, endedMs) {
-		return
+		return false
 	}
 	m.logger.Info("spotify: mid-track boundary without an STR skip (Spotify-app skip), re-pointing the box to drop its buffered tail",
 		"playedSec", prevGran/vorbisRate, "durationSec", endedMs/1000)
@@ -382,6 +383,7 @@ func (m *Manager) noteTrackBoundaryCutOwn(prevGran, prevBody int64, own bool) {
 	// bookkeeping (LastSkipBoundary consumers) sees a consistent timeline.
 	m.noteSkipBoundary()
 	m.repointForForeignSkip()
+	return true
 }
 
 // skipCutArmed reports whether an armed user skip is awaiting its track
