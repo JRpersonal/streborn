@@ -7585,9 +7585,11 @@ async function searchStations() {
   if (!q) return;
   var token = ++searchToken;
   // A Deezer link is not a station name: one card that plays it (Deezer).
+  findRan = '';
   var dz = deezerLinkOf(q);
   if (dz) { renderDeezerLink(q, dz); return; }
   document.getElementById('results').innerHTML = '';
+  findRan = q;
   // Only what the "Search in" picker asks for is searched (#1710).
   var scope = findScope();
   if (findScopeLibrary(scope)) searchLibrary(q, findLibField()); // media servers, in parallel with the radio directory
@@ -7831,13 +7833,40 @@ function syncFindPlaceholder() {
 function findLibField() { return 'any'; }
 // setLibServersKnown records how many music servers the speaker has and shows
 // the picker while there is at least one.
+// It returns true when the picker just appeared: from then on it shows the
+// kept choice, over an answer that was searched without it.
 function setLibServersKnown(n) {
   libServersKnown = n > 0 ? n : 0;
   libServersChecked = true;
   syncFindHeading();
   var row = document.getElementById('libFieldRow');
+  var appeared = !!(row && row.hidden && libServersKnown);
   if (row) row.hidden = !libServersKnown;
   syncFindPlaceholder();
+  return appeared;
+}
+// findRan is the words the answer on screen was searched with, '' without one.
+var findRan = '';
+// findPickerAppeared runs the search on screen again when the picker appears
+// because a music server was added meanwhile. That search ran without the
+// picker, so it had asked for stations as well and said that no media server
+// is set up; under a picker on "Music library only" both were wrong (#2632).
+// Words edited since are not searched yet: their old answer just goes.
+function findPickerAppeared() {
+  if (!findRan) return;
+  var q = document.getElementById('q');
+  if (q && (q.value || '').trim() === findRan) { searchStations(); return; }
+  dropStations();
+  clearLibrary();
+  findRan = '';
+}
+// dropStations takes the station hits away, with a search still on its way.
+function dropStations() {
+  ++searchToken;
+  lastResults = [];
+  var res = document.getElementById('results');
+  if (res) res.innerHTML = '';
+  searchMsg('', false);
 }
 (function wireFindScope(){
   var sel = document.getElementById('libField');
@@ -7882,11 +7911,8 @@ function clearLibrary() {
 // stay: that search is still running.
 function findInputChanged(value) {
   if (!String(value || '').trim()) {
-    ++searchToken;
-    lastResults = [];
-    var res = document.getElementById('results');
-    if (res) res.innerHTML = '';
-    searchMsg('', false);
+    findRan = '';
+    dropStations();
     clearLibrary();
     return;
   }
@@ -7937,7 +7963,13 @@ async function searchLibrary(q, field) {
   }
   lastLibResults = r.results || [];
   var registered = typeof r.registered === 'number' ? r.registered : (r.registered ? 1 : 0);
-  setLibServersKnown(registered);
+  // The picker appears with this answer (the server list was not read yet):
+  // what its kept choice leaves out goes (#2632).
+  if (setLibServersKnown(registered)) {
+    var kept = findScope();
+    if (!findScopeStations(kept)) dropStations();
+    if (!findScopeLibrary(kept)) { clearLibrary(); return; }
+  }
   if (!registered) {
     head.textContent = T.libSec; head.hidden = false;
     msg.textContent = T.libNoServers; msg.hidden = false;
@@ -12205,9 +12237,9 @@ async function loadBrowseServers() {
      "Search in" picker and the "still searching" line need one (#1710). A
      stick the speaker cannot offer is no server to search. A failed read
      keeps what was known. */
-  if (Array.isArray(list)) setLibServersKnown(list.filter(function(s){
+  if (Array.isArray(list) && setLibServersKnown(list.filter(function(s){
     return s && s.udn && !(s.kind === 'usb' && s.refusal);
-  }).length);
+  }).length)) findPickerAppeared();
   if (!Array.isArray(list)) { head.hidden = true; return; }
   head.textContent = T.brHead; head.hidden = false;
   /* Servers only land in this list once the desktop app adds them to the
