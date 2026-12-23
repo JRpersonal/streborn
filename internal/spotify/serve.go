@@ -778,6 +778,7 @@ func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 	// buffer-lag baseline) in one step: the drain may hand this sink audio
 	// the moment the lock drops. See attachSinkLocked.
 	m.attachSinkLocked(cw, time.Now())
+	m.sinkHeaders = hdr
 	// The speaker fetching the stream again is a new play intent (a resume
 	// or play after the stop); see stopintent.go.
 	m.noteSinkAttachedLocked(time.Now())

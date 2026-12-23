@@ -562,7 +562,10 @@ type Manager struct {
 	// seam's before/after memory readings even after the NAND log ring has
 	// rolled.
 	sinkSeams int
-	chainSnap chainSnapshot
+	// sinkHeaders is the header set ServeOgg sent this attachment before the
+	// live pages (skipstart.go).
+	sinkHeaders []byte
+	chainSnap   chainSnapshot
 	// lastContext is the Spotify context (playlist/album) URI go-librespot last
 	// announced via will_play. When it changes (the app switched to another
 	// playlist) the box is re-pointed at the stream so it drops its buffer and

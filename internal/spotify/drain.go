@@ -8,6 +8,7 @@
 package spotify
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"io"
@@ -116,6 +117,9 @@ type oggDrain struct {
 	// pages read ahead of the pacing until the queue shows a new song, a
 	// jump, or neither.
 	ahead lookAhead
+	// The start of a song skipped to (skipstart.go), kept for the speaker's
+	// re-fetch of the stream.
+	start skipStart
 	// The engine-stall marker (enginestall.go): when the drain was last done
 	// with a page with a speaker attached, and which speaker that was.
 	gapFrom time.Time
@@ -336,10 +340,12 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	// cutBoundary: this page is the new song's start that an armed skip or
 	// recall cut waits for. The cut ends here whether or not a speaker is on
 	// the stream (see below).
-	cutBoundary := false
+	cutBoundary, skipped := false, false
 	switch {
 	case htype&0x02 != 0: // BOS
 		cutBoundary = d.keptOwnBoundary || m.skipCutArmed()
+		skipped = cutBoundary && !d.keptOwnBoundary
+		d.start = skipStart{}
 		d.keptOwnBoundary = false
 		d.trackFresh = true
 		// New logical stream = track boundary. Log it with the previous
@@ -366,7 +372,9 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// clearly short, with no STR skip or recall cut armed, came from
 		// the Spotify app itself; re-point the box so it drops the old
 		// track's buffered tail (see durQueueMs in Manager).
-		m.noteTrackBoundaryCutOwn(d.maxGran, d.trackBody, cutBoundary)
+		if m.noteTrackBoundaryCutOwn(d.maxGran, d.trackBody, cutBoundary) {
+			skipped = true
+		}
 		// A fresh logical stream means the engine is demonstrably
 		// delivering audio: that is the recovery signal the delayed
 		// auto-advance checks before skipping (see handleEnginePlaybackEnd).
@@ -420,6 +428,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	}
 	if gran > 0 {
 		if seekJump(d.lastGran, gran) {
+			d.start = skipStart{} // the room hears the jump's target next
 			d.noteSeekJump(gran)
 		}
 		d.lastGran = gran
@@ -455,6 +464,18 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		// unless a recall keeps it hot, or it plays to nobody (#2204).
 		d.paused = false
 		m.logger.Info("spotify: the engine plays again with no speaker taking the stream, pausing it again unless a recall keeps it playing")
+	}
+
+	if skipped {
+		// Before the branches below disarm the skip's cut.
+		d.beginSkipStart(sink)
+	}
+	if d.start.active {
+		if skipped {
+			d.start.pages, d.start.bytes = [][]byte{bytes.Clone(page)}, len(page)
+		} else {
+			sink = d.skipStartPage(ctx, page, sink)
+		}
 	}
 
 	if !m.skipCutArmed() {
@@ -649,7 +670,10 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	// ran out. That is the "context deadline exceeded" on every pause of a
 	// Spotify stream from STR (Portable, 2026-12-04), and the engine played on
 	// unheard afterwards.
-	if !d.paused && haveHdr && !m.engineHot() {
+	//
+	// Nor in the gap a skip's re-fetch makes (skipstart.go): the speaker is
+	// back within a second or two, and the pause landed after it was.
+	if !d.paused && haveHdr && !m.engineHot() && !d.start.active {
 		d.paused = true
 		go m.pauseForNoSpeaker(ctx)
 	}

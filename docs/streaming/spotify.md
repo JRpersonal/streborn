@@ -890,6 +890,31 @@ two seconds between the re-attach and the speaker's first audio
 (`firstAudioAfterMs` on the detach line, 2229 in the field case) is the
 speaker and how much the drain's batch age bound (`maxFlushAge`).
 
+### A song skipped to starts at its first page (`skipstart.go`, #2747)
+
+A skip makes the speaker fetch the stream again, so it drops the old song it
+has buffered. The new song's first page comes before that: on an ST20
+(2026-12-22, four skips) the new connection opened 0.9 to 2.1 s after it, and
+what the engine wrote in between went to the old connection or to nobody. The
+room heard each song without its first one or two seconds. In the gap the
+drain also paused the engine for want of a speaker; in one of the four skips
+the resume came 3.3 s after the new connection was open.
+
+The drain now keeps a copy of a skipped-to song from its BOS on, for 5 s or
+256 KB. The pages still go their normal way, so a speaker that is not
+re-pointed (the re-point is debounced) sees no difference. The first other
+connection inside the window gets the copy ahead of the live pages, once,
+without the header pages when `ServeOgg` has sent it that song's set already.
+At the byte bound the drain stops reading until the connection opens or the
+window ends, so no page falls between the copy and the live audio. The engine
+is not paused while the window is open. A recall, STR's pause, another skip, a
+seek and the next song end the keep.
+
+In a bundle: `spotify: the speaker fetched the stream again after the skip,
+handed it the new song from its start`, with `keptKB` and `keptSec`, right
+behind `box attached to Ogg stream`. `keptSec` is what the room would have
+missed. Not measured on a speaker yet.
+
 ### Pause and resume from STR keep the song's place (`pausekeep.go`)
 
 Field case (Portable, 2026-12-04): a Spotify preset paused in the app at about
