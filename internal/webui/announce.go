@@ -106,7 +106,10 @@ func (s *Server) announceTimes() *announceTiming {
 // nowPlayingSnapshot is the slice of the box's now_playing STR needs to restore
 // playback after an announcement.
 type nowPlayingSnapshot struct {
-	Source     string
+	Source string
+	// Account is the sourceAccount: which socket of an input, on a speaker
+	// with more than one.
+	Account    string
 	Location   string
 	ItemName   string
 	PlayStatus string
@@ -573,8 +576,10 @@ func announceWasPlaying(status string) bool {
 //     app's preset recall uses, with the stream the descriptor names as the
 //     fallback.
 //   - A UPnP stream STR started is pushed again through the wrong-state repair.
-//   - Anything else (Bluetooth, AUX, sources the speaker owns) is left alone:
-//     STR cannot start them, and pushing their location over UPnP only fails.
+//   - Bluetooth and the sockets (AUX, TV) go back through /select, like the
+//     Input switch does, see resumeInputAfterAnnounce (#2389).
+//   - Anything else (AirPlay, the speaker's own Spotify entry) is left alone:
+//     STR cannot start it, and pushing its location over UPnP only fails.
 func (s *Server) resumeAfterAnnounce(ctx context.Context, prev nowPlayingSnapshot) {
 	if !announceWasPlaying(prev.PlayStatus) {
 		s.logger.Info("announce: the previous source was not playing, leaving it as it was",
@@ -586,10 +591,72 @@ func (s *Server) resumeAfterAnnounce(ctx context.Context, prev nowPlayingSnapsho
 		s.resumeNativeAfterAnnounce(ctx, prev)
 	case strings.EqualFold(src, "UPNP"):
 		s.resumeUPnPAfterAnnounce(ctx, prev)
+	case isInputSource(src):
+		s.resumeInputAfterAnnounce(ctx, prev)
 	default:
 		s.logger.Info("announce: the previous source is not one STR can resume, leaving it",
 			"source", src, "location", truncateLoc(prev.Location))
 	}
+}
+
+// isInputSource reports a source the listener feeds from outside: Bluetooth or
+// a socket. The speaker comes back to it with /select alone.
+func isInputSource(src string) bool {
+	switch strings.ToUpper(src) {
+	case bluetoothSource, "AUX", "LOCAL", "PRODUCT":
+		return true
+	}
+	return false
+}
+
+// resumeInputAfterAnnounce switches the speaker back to the input the
+// announcement interrupted. Left on the finished clip, the display asked for a
+// preset and the phone's music stayed paused (#2389). A socket sounds as soon
+// as it is selected. Bluetooth was paused by the STOP key before the clip, so
+// the speaker's PLAY key asks the phone to go on, unless it already did.
+func (s *Server) resumeInputAfterAnnounce(ctx context.Context, prev nowPlayingSnapshot) {
+	src := strings.TrimSpace(prev.Source)
+	body, ok := s.contentItemForSource(ctx, src, prev.Account)
+	if !ok {
+		s.logger.Info("announce: the speaker does not list the interrupted input, leaving it",
+			"source", src)
+		return
+	}
+	if err := s.postSelect(ctx, body); err != nil {
+		s.logger.Warn("announce: switching back to the interrupted input failed", "source", src, "err", err)
+		return
+	}
+	if !strings.EqualFold(src, bluetoothSource) {
+		s.logger.Info("announce: switched back to the interrupted input", "source", src)
+		return
+	}
+	playing, onSource := s.awaitInput(ctx, src)
+	switch {
+	case !onSource:
+		s.logger.Warn("announce: the speaker did not come back to the interrupted input", "source", src)
+	case playing:
+		s.logger.Info("announce: switched back to the interrupted input, it plays again", "source", src)
+	default:
+		sent := s.resumeNativeStation(ctx)
+		s.logger.Info("announce: switched back to the interrupted input and asked it to play on",
+			"source", src, "playKeySent", sent)
+	}
+}
+
+// awaitInput watches the speaker after the switch back to src: whether it plays
+// there, and whether it got there at all. It returns early once src plays.
+func (s *Server) awaitInput(ctx context.Context, src string) (playing, onSource bool) {
+	times := s.announceTimes()
+	deadline := time.Now().Add(times.leaveWait)
+	for ctx.Err() == nil && time.Now().Before(deadline) {
+		np := s.snapshotNowPlaying(ctx)
+		onSource = strings.EqualFold(np.Source, src)
+		if onSource && np.PlayStatus == "PLAY_STATE" {
+			return true, true
+		}
+		time.Sleep(times.poll)
+	}
+	return false, onSource
 }
 
 // resumeNativeAfterAnnounce brings a native station back: /select first, then

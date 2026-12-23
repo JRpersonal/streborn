@@ -41,6 +41,8 @@ type announceBox struct {
 	// on the next read.
 	selectDrops int
 	dropNext    bool
+	// phonePlaysOn: a phone on Bluetooth plays on by itself once selected.
+	phonePlaysOn bool
 }
 
 var currentURIRe = regexp.MustCompile(`<CurrentURI>([^<]*)</CurrentURI>`)
@@ -115,7 +117,12 @@ func (b *announceBox) now(context.Context) nowPlayingSnapshot {
 
 // read is the box's answer on the Server's now_playing seam.
 func (b *announceBox) read(ctx context.Context) (*boxapi.NowPlaying, error) {
-	return scriptSnapshot(b.now(ctx))
+	snap := b.now(ctx)
+	np, err := scriptSnapshot(snap)
+	if err == nil {
+		np.ContentItem.SourceAccount = snap.Account
+	}
+	return np, err
 }
 
 func (b *announceBox) readVolume(context.Context) int {
@@ -157,6 +164,17 @@ func (b *announceBox) selectItem(_ context.Context, body string) error {
 	loc := ""
 	if m := selectLocationRe.FindStringSubmatch(body); len(m) == 2 {
 		loc = strings.ReplaceAll(m[1], "&amp;", "&")
+	}
+	for _, in := range []string{"BLUETOOTH", "AUX", "PRODUCT"} {
+		if strings.Contains(body, `source="`+in+`"`) {
+			b.record("select:" + body)
+			status := "PLAY_STATE"
+			if in == "BLUETOOTH" && !b.phonePlaysOn {
+				status = "PAUSE_STATE"
+			}
+			b.np = nowPlayingSnapshot{Source: in, PlayStatus: status}
+			return nil
+		}
 	}
 	b.record("select:" + loc)
 	b.np = nowPlayingSnapshot{Source: nativeRadioSource, Location: loc, PlayStatus: "PLAY_STATE"}
@@ -338,7 +356,7 @@ func TestAnnounceResumesAUPnPStreamWithTheWrongStateRepair(t *testing.T) {
 }
 
 // Only a source that was playing is resumed: a paused or stopped one stays as
-// it was, and a source STR cannot bring back (Bluetooth, AUX) is left alone.
+// it was, and a source STR cannot bring back (AirPlay) is left alone.
 // The volume goes back in every case.
 func TestAnnounceResumesOnlyWhatWasPlaying(t *testing.T) {
 	t.Parallel()
@@ -346,8 +364,8 @@ func TestAnnounceResumesOnlyWhatWasPlaying(t *testing.T) {
 		{Source: "UPNP", Location: "http://stream.example/a.mp3", PlayStatus: "STOP_STATE"},
 		{Source: "UPNP", Location: "http://stream.example/a.mp3", PlayStatus: "PAUSE_STATE"},
 		{Source: nativeRadioSource, Location: nativeStationLocation(), PlayStatus: "STOP_STATE"},
-		{Source: "BLUETOOTH", Location: "", PlayStatus: "PLAY_STATE"},
-		{Source: "AUX", Location: "AUX", PlayStatus: "PLAY_STATE"},
+		{Source: "BLUETOOTH", Location: "", PlayStatus: "PAUSE_STATE"},
+		{Source: "AIRPLAY", Location: "", PlayStatus: "PLAY_STATE"},
 	}
 	for _, prev := range cases {
 		b := &announceBox{volume: 35, np: prev}
@@ -359,6 +377,41 @@ func TestAnnounceResumesOnlyWhatWasPlaying(t *testing.T) {
 		}
 		if strings.Contains(got, "select:") || strings.Count(got, "seturi:") != 1 {
 			t.Errorf("%s/%s: speaker saw %q, want no resume", prev.Source, prev.PlayStatus, got)
+		}
+	}
+}
+
+// The interrupted input comes back (#2389): a socket with the switch alone, and
+// on the socket that played; Bluetooth with the PLAY key when the phone stayed
+// paused, without it when the phone already plays on.
+func TestAnnounceSwitchesBackToTheInput(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name         string
+		prev         nowPlayingSnapshot
+		phonePlaysOn bool
+		want         string
+	}{
+		{"bluetooth, phone paused", nowPlayingSnapshot{Source: "BLUETOOTH", PlayStatus: "PLAY_STATE"}, false,
+			`select:<ContentItem source="BLUETOOTH"></ContentItem>,playkey`},
+		{"bluetooth, phone plays on", nowPlayingSnapshot{Source: "BLUETOOTH", PlayStatus: "PLAY_STATE"}, true,
+			`select:<ContentItem source="BLUETOOTH"></ContentItem>`},
+		{"second aux socket", nowPlayingSnapshot{Source: "AUX", Account: "AUX2", PlayStatus: "PLAY_STATE"}, false,
+			`select:<ContentItem source="AUX" sourceAccount="AUX2"></ContentItem>`},
+		{"a socket the speaker does not list", nowPlayingSnapshot{Source: "PRODUCT", Account: "TV", PlayStatus: "PLAY_STATE"}, false,
+			"setvolume:35"},
+	}
+	for _, c := range cases {
+		b := &announceBox{volume: 35, np: c.prev, phonePlaysOn: c.phonePlaysOn}
+		s := newAnnounceServer(t, b)
+		s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
+			return boxapi.Settings{Sources: []boxapi.Source{
+				{Source: "BLUETOOTH"}, {Source: "AUX", SourceAccount: "AUX1"}, {Source: "AUX", SourceAccount: "AUX2"},
+			}}, nil
+		}
+		s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+		if got := b.seen(); !strings.HasSuffix(got, ","+c.want) {
+			t.Errorf("%s: speaker saw %q, want it to end with %q", c.name, got, c.want)
 		}
 	}
 }

@@ -37,7 +37,10 @@ Order and resume rules (`runAnnouncement`, #1359):
     over UPnP;
   - UPnP stream: pushed again with the wrong-state repair, using the art and
     mime of the last play when it is the same stream;
-  - anything else (Bluetooth, AUX, other speaker-owned sources): left alone.
+  - Bluetooth and the sockets (AUX, TV): the speaker is switched back through
+    `/select`, to the same socket; on Bluetooth the PLAY key then asks the phone
+    to go on, unless it already plays;
+  - anything else (AirPlay, the speaker's own Spotify entry): left alone.
 - A speaker that was in standby is woken for the clip and put back to standby.
 
 Silent lead-in (#826): the speaker opens its amplifier a few hundred

@@ -91,6 +91,7 @@ func (s *Server) readBoxSnapshot(ctx context.Context) nowPlayingSnapshot {
 func snapshotOf(np *boxapi.NowPlaying) nowPlayingSnapshot {
 	return nowPlayingSnapshot{
 		Source:     np.Source,
+		Account:    np.ContentItem.SourceAccount,
 		Location:   np.ContentItem.Location,
 		ItemName:   np.ContentItem.ItemName,
 		PlayStatus: np.PlayStatus,
