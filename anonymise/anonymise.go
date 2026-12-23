@@ -1042,7 +1042,19 @@ var (
 	urlCredParamRegex = regexp.MustCompile(`(?i)([?&;]|\\u0026|&amp;)(password|passwd|pass|pwd|passcode|token|access_token|auth|authkey|auth_token|apikey|api_key|secret|username|user|login|email|sid)=([^&\s"'<>\\#]+)`)
 )
 
+// Webhook addresses: the path or query of one is its password (Home
+// Assistant's /api/webhook/<id>, a Nabu Casa cloud hook reachable from
+// anywhere). Agents up to v1.22.2 logged the whole address on every press, so
+// it sat in the public diagnostic files of everybody who uses webhooks. Found
+// on 2026-12-23. The server stays, it says where the call went.
+var (
+	webhookLogRegex = regexp.MustCompile(`(\bcomp=webhooks target=\\*"?https?://[^\s/"\\?]+)(?:[/?](?:[^\s"\\]|\\u[0-9a-fA-F]{4})*)?(\\*"?)(?:( err=\\*"[A-Za-z]+ \\*"https?://[^\s/"\\?]+)(?:[/?](?:[^\s"\\]|\\u[0-9a-fA-F]{4})*)?)?`)
+	webhookIDRegex  = regexp.MustCompile(`(?i)(/api/webhook/|\bhooks\.nabu\.casa/)[^\s"'<>\\?&]+`)
+)
+
 func scrubURLCredentials(s string) string {
+	s = webhookLogRegex.ReplaceAllString(s, "${1}${2}${3}")
+	s = webhookIDRegex.ReplaceAllString(s, "${1}***")
 	s = urlUserinfoRegex.ReplaceAllString(s, "${1}***@")
 	return urlCredParamRegex.ReplaceAllString(s, "${1}${2}=***")
 }
