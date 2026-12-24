@@ -5,7 +5,8 @@
 //
 //   - a key on the Radio screen prints its name (and the state line of its
 //     stream) and nothing else, in both layouts; the details stand in the
-//     name's hover title and in a line a screen reader reads;
+//     name's hover title and in a line a screen reader reads. The streaming
+//     service is one quiet word beside the key's number;
 //   - the key map under Speakers > Keys and alarms prints them, without the
 //     "from": "Pandora", the media server's name, the bitrate, the account;
 //   - the account is muted like the other details, never green, and every
@@ -46,6 +47,8 @@ const DETAILS = {
   6: 'Account 31usus…',
 };
 
+const SERVICE = { 1: 'Spotify', 4: 'Spotify', 5: 'Pandora', 6: 'Spotify' };
+
 // seen is the words of a key a sighted user reads: everything in its text
 // column but the line only a screen reader reads and the state line (a
 // playing key says so, the demo speaker plays one).
@@ -71,10 +74,21 @@ for (const ui2 of [false, true]) {
         // What a sighted user reads is the name, besides the state line; the
         // details line is clipped to nothing.
         expect(await seen(tile), `key ${p.slot}`).toBe(p.name);
-        expect(await tile.locator('.preset-details').evaluate((el) => el.getBoundingClientRect().width * el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+        // The streaming service stands beside the key's number; where it is
+        // the only detail there is no second line that says it again.
+        await expect(tile.locator('.key-service')).toHaveText(SERVICE[p.slot] ? [SERVICE[p.slot]] : []);
+        const details = tile.locator('.preset-details');
+        if (DETAILS[p.slot] === SERVICE[p.slot]) await expect(details).toHaveCount(0);
+        else {
+          expect(await details.evaluate((el) => el.getBoundingClientRect().width * el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+          await expect(details).toHaveText(DETAILS[p.slot]);
+        }
         await expect(tile.locator('.name')).toHaveAttribute('title', new RegExp(`^${p.name.replace(/[()]/g, '\\$&')}\\n${DETAILS[p.slot].replace(/[[\]]/g, '\\$&')}(\\n|$)`));
-        await expect(tile.locator('.preset-details')).toHaveText(DETAILS[p.slot]);
-        if (ui2) await expect(tile.locator('.preset-body')).toHaveAttribute('aria-label', new RegExp(DETAILS[p.slot].replace(/[[\]]/g, '\\$&')));
+        if (ui2) {
+          for (const word of [DETAILS[p.slot], SERVICE[p.slot] || '']) {
+            await expect(tile.locator('.preset-body')).toHaveAttribute('aria-label', new RegExp(word.replace(/[[\]]/g, '\\$&')));
+          }
+        }
       }
       for (const tile of await tiles.all()) expect(await seen(tile)).not.toMatch(/from |kbit\/s|Account/);
       if (SHOTS) await page.locator('#presets').screenshot({ path: `${SHOTS}/radio-keys-${ui2 ? 'ui2' : 'classic'}-after.png` });

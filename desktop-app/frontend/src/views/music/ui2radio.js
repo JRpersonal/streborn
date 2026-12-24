@@ -312,10 +312,11 @@ export function syncUi2Keys() {
     // voice command that reads the tile finds it.
     // The details the key keeps for a screen reader (bitrate, where it plays
     // from, Spotify account, discussion #1587) come after what it shows, so
-    // the words on the key stay one piece of its name (WCAG 2.5.3).
+    // the words on the key stay one piece of its name (WCAG 2.5.3). First
+    // the streaming service, which is painted beside the key's number.
     const shown = keyShownText(body);
-    const detailsEl = body.querySelector('.preset-details');
-    const details = detailsEl ? detailsEl.textContent.trim() : '';
+    const details = [tile.querySelector('.key-service'), body.querySelector('.preset-details')]
+      .map((el) => (el ? el.textContent.trim() : '')).filter(Boolean).join(DETAIL_SEP);
     body.setAttribute('aria-label', t('ui2.radio.keyLabel', { n, speaker, name: details ? shown + DETAIL_SEP + details : shown }));
     if (!fresh) return;
     body.setAttribute('role', 'button');
