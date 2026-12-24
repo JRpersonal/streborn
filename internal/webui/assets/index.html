@@ -892,9 +892,11 @@ html.ui2 header .dev .cnt { display:none !important; }
 html.ui2 header .dev.u2-off .spk { color:var(--muted); }
 #u2List #peersCard { margin-top:0; margin-bottom:0; border-color:var(--accent); }
 html.ui2 header .dev.u2-open { border-color:var(--accent); }
+header .dev .chev { transition:transform .15s; }
+header .dev.u2-open .chev { transform:rotate(180deg); }
 /* While it closes the list is hidden already for everything but the eye
    (ui2SlideList). */
-html.ui2 #u2List.closing { display:block !important; }
+#u2List.closing { display:block !important; }
 html.ui2 #u2List a.peer { justify-content:flex-start; }
 /* The donate card's lead is a sentence of fact in the preview, not a shout. */
 html.ui2 #lblSupport { font-size:13px; font-weight:400; line-height:1.4; }
@@ -1094,8 +1096,9 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <button type="button" class="btn" id="appBetaNoteOpen" style="width:100%;margin-top:6px"></button>
 </div>
 <!-- UI 2.0 preview: the speaker list, disclosed under the speaker card on
-     every tab. mountUi2 moves #peersCard in here; empty and hidden otherwise. -->
-<div id="u2List" class="ui2-only" hidden></div>
+     every tab. mountUi2 moves #peersCard in here. In the current layout the card
+     lives on the Speakers tab and is only borrowed while the list is open. -->
+<div id="u2List" hidden></div>
 
 <main>
 
@@ -6456,6 +6459,15 @@ function renderDevMenu() {
   var btn = document.getElementById('dev');
   if (!btn) return;
   btn.classList.toggle('haspeers', peersList.length > 0);
+  if (!ui2On) {
+    if (peersList.length) {
+      btn.setAttribute('aria-controls', 'u2List');
+      btn.setAttribute('aria-expanded', String(!document.getElementById('u2List').hidden));
+    } else {
+      btn.removeAttribute('aria-expanded');
+      if (!document.getElementById('u2List').hidden) ui2ToggleList(false);
+    }
+  }
   var cnt = document.getElementById('devCnt');
   // Counts the speakers a tap can switch to right now; offline ones stay in
   // the list, dimmed, but a number that includes them promises too much.
@@ -6669,22 +6681,23 @@ async function loadVersion() {
   document.addEventListener('keydown', function(e) { if (e.key === 'Escape') close(); });
 })();
 
-// Tapping the speaker's name jumps to the Speakers tab, where the peer list and
-// the group live. Inert (a plain label) while this speaker is alone.
+// Tapping the speaker's name opens the list of the other speakers right under
+// it, in both layouts. Inert (a plain label) while this speaker is alone in
+// the current layout. On the Speakers tab the list is there already.
 (function() {
   var btn = document.getElementById('dev');
   if (!btn) return;
   btn.addEventListener('click', function() {
-    if (ui2On) { ui2ToggleList(); return; }
-    if (!btn.classList.contains('haspeers')) return;
-    showTab('Speakers');
-    // The switch list is the first card, but the tab may have been left
-    // scrolled; bring it into view and flash it so the tap visibly lands on it.
-    var card = document.getElementById('peersCard');
-    if (card && card.style.display !== 'none') {
-      try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { card.scrollIntoView(); }
-      card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+    if (!ui2On) {
+      if (!btn.classList.contains('haspeers')) return;
+      if (!document.getElementById('panelSpeakers').hidden) {
+        var card = document.getElementById('peersCard');
+        window.scrollTo(0, 0);
+        card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+        return;
+      }
     }
+    ui2ToggleList();
   });
 })();
 
@@ -7026,21 +7039,31 @@ function ui2PaintPeers() {
 // there, and the page under it read as part of the speaker choice. A second
 // tap turns around where the list just is.
 var ui2ListAnim = null;
+// ui2ListAway: the list is gone from the screen. The current layout keeps the
+// card on its Speakers tab.
+function ui2ListAway(list) {
+  list.classList.remove('closing'); list.inert = false;
+  var card = document.getElementById('peersCard');
+  if (!ui2On && list.hidden && card.parentNode === list) {
+    var tab = document.getElementById('panelSpeakers');
+    tab.insertBefore(card, document.getElementById('rememberCard'));
+  }
+}
 function ui2SlideList(list, on) {
   var from = ui2ListAnim ? list.getBoundingClientRect().height / ui2Zoom(list) : null;
   if (ui2ListAnim) { ui2ListAnim.cancel(); ui2ListAnim = null; }
   list.classList.remove('closing'); list.inert = false; list.style.overflow = '';
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (still || !list.animate) return;
+  if (still || !list.animate) { ui2ListAway(list); return; }
   // The browser keeps the reading position by scrolling along when something
   // above it grows; here the page is meant to be seen moving.
   var root = document.documentElement;
   if (!on) { list.classList.add('closing'); list.inert = true; }
   var full = list.offsetHeight;
-  if (!full) { list.classList.remove('closing'); list.inert = false; return; }
+  if (!full) { ui2ListAway(list); return; }
   // Scrolled past the list there is nothing to see go.
   if (!on && list.getBoundingClientRect().bottom <= document.querySelector('header').getBoundingClientRect().bottom) {
-    list.classList.remove('closing'); list.inert = false; return;
+    ui2ListAway(list); return;
   }
   root.style.overflowAnchor = 'none';
   // The margins around the list collapse while it is away. Measured, so the
@@ -7059,8 +7082,7 @@ function ui2SlideList(list, on) {
     ui2ListAnim = null;
     root.style.overflowAnchor = '';
     list.style.overflow = '';
-    list.classList.remove('closing');
-    list.inert = false;
+    ui2ListAway(list);
   };
 }
 // ui2Zoom: the text size setting zooms the page's cards; a measured height is
@@ -7075,6 +7097,7 @@ function ui2ToggleList(open, focus) {
   if (!list) return;
   var on = typeof open === 'boolean' ? open : list.hidden;
   var was = !list.hidden;
+  if (on && !ui2On) list.appendChild(document.getElementById('peersCard'));
   list.hidden = !on;
   if (on) window.scrollTo(0, 0);
   if (on !== was) ui2SlideList(list, on);
@@ -7090,6 +7113,14 @@ function ui2ToggleList(open, focus) {
    =========================================================================== */
 var TAB_IDS = ['Play', 'Browse', 'Speakers', 'More'];
 function showTab(name) {
+  // In the current layout the open speaker list belongs to the tab it was
+  // opened on, and the Speakers tab needs its card back at once.
+  if (!ui2On) {
+    var list = document.getElementById('u2List');
+    if (!list.hidden) ui2ToggleList(false);
+    if (ui2ListAnim) ui2ListAnim.finish();
+    ui2ListAway(list);
+  }
   TAB_IDS.forEach(function(t){
     var btn = document.getElementById('tab' + t), pan = document.getElementById('panel' + t);
     if (!btn || !pan) return;
@@ -7140,7 +7171,7 @@ function strBack() {
   var aa = g('a11yMenu'), aaBtn = g('a11yTrigger');
   if (aaBtn && shown(aa)) { aaBtn.click(); return true; }
   if (keyActsOpen()) { closeKeyActs(true); return true; }
-  if (ui2On && !g('u2List').hidden && shown(g('u2List'))) { ui2ToggleList(false); return true; }
+  if (!g('u2List').hidden && shown(g('u2List'))) { ui2ToggleList(false); return true; }
   var out = Array.prototype.filter.call(document.querySelectorAll('[data-back]'), shown)[0];
   if (out) { out.click(); return true; }
   var find = g('panelBrowse'), up = g('btnBrowseBack');
