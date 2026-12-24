@@ -637,10 +637,37 @@ func (s *Server) resumeInputAfterAnnounce(ctx context.Context, prev nowPlayingSn
 	case playing:
 		s.logger.Info("announce: switched back to the interrupted input, it plays again", "source", src)
 	default:
-		sent := s.resumeNativeStation(ctx)
-		s.logger.Info("announce: switched back to the interrupted input and asked it to play on",
-			"source", src, "playKeySent", sent)
+		s.askPhoneToPlayOn(ctx, src)
 	}
+}
+
+// bluetoothPlayPresses bounds how often the PLAY key asks the phone to go on.
+const bluetoothPlayPresses = 4
+
+// askPhoneToPlayOn presses the speaker's PLAY key until the phone plays. One
+// press was not enough (#2389, ST20 with a Pixel 7): it went out 3.4 s after
+// the speaker was back on Bluetooth, the phone's volume only arrived 1.7 s
+// later, and 35 s on the speaker still said connected and not playing, while a
+// later press started the music. Each press is watched before the next one, and
+// a speaker somebody switched to another source is left alone.
+func (s *Server) askPhoneToPlayOn(ctx context.Context, src string) {
+	for press := 1; press <= bluetoothPlayPresses && ctx.Err() == nil; press++ {
+		sent := s.resumeNativeStation(ctx)
+		playing, onSource := s.awaitInput(ctx, src)
+		switch {
+		case playing:
+			s.logger.Info("announce: switched back to the interrupted input, the phone plays on",
+				"source", src, "playKeyPresses", press)
+			return
+		case !onSource:
+			s.logger.Info("announce: the speaker left the interrupted input, not asking the phone again",
+				"source", src, "playKeyPresses", press)
+			return
+		}
+		s.logger.Info("announce: asked the phone to play on, it does not play yet",
+			"source", src, "playKeyPresses", press, "playKeySent", sent)
+	}
+	s.logger.Warn("announce: the phone did not play on after the announcement", "source", src)
 }
 
 // awaitInput watches the speaker after the switch back to src: whether it plays
@@ -650,7 +677,9 @@ func (s *Server) awaitInput(ctx context.Context, src string) (playing, onSource 
 	deadline := time.Now().Add(times.leaveWait)
 	for ctx.Err() == nil && time.Now().Before(deadline) {
 		np := s.snapshotNowPlaying(ctx)
-		onSource = strings.EqualFold(np.Source, src)
+		if np.Source != "" { // a failed read says nothing about the source
+			onSource = strings.EqualFold(np.Source, src)
+		}
 		if onSource && np.PlayStatus == "PLAY_STATE" {
 			return true, true
 		}
