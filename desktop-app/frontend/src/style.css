@@ -2209,6 +2209,10 @@ html.a11y-contrast .btn-warning:disabled {
 /* "Key 7" never breaks between word and number; at large text the hint may
    sit on its own line below it instead. */
 .row2-key { white-space: nowrap; }
+/* The streaming service of a key that is not radio, after its number:
+   "Key 4  Spotify". Muted like the number, no colour and no dot, which read
+   like a status. */
+.key-service { margin-inline-start: 0.6em; font-weight: 600; white-space: nowrap; color: var(--c-muted); }
 .status-bar .now-key { color: var(--c-text-2); font-weight: 600; }
 .preset {
   background: var(--c-surface-2);

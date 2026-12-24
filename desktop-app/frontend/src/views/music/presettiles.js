@@ -5,7 +5,7 @@ import { DeletePreset, GetPresets, RenamePreset } from '../../api.js';
 import { keyFailedNote, keyHolds, keyTileError } from '../../shell2/feedback.js';
 import { t } from '../../i18n/index.js';
 import { logoImgTag, monogramDataUri, spotifyCoverImgTag } from '../../logos.js';
-import { isNativeServicePreset, nativeServiceActive } from '../../nativeservice.js';
+import { boxKeyService, isNativeServicePreset, keyService, nativeServiceActive } from '../../nativeservice.js';
 import { presetDetails, presetDetailsText } from '../../presetdetails.js';
 import { nativeSpotifySlot, spotifySlotForContext, spotifySlotStillHolds, spotifyKeyGone } from '../../spotifynowplaying.js';
 import { state } from '../../state.js';
@@ -255,7 +255,10 @@ export function renderPresets() {
     if ((isActive && p) || (bpActive && !lostStrKey(bp))) playingRows.add(slotRow(i));
     if (slotRow(i) !== shownRow) continue;
     const label = keyLabel(i, t);
-    const numHTML = keyNumHTML(i);
+    // A key that is not radio says so in one quiet word after its number. No
+    // coloured dot with it: that read like a status or "playing".
+    const service = p ? keyService(p) : (bp ? boxKeyService(bp.source) : '');
+    const numHTML = keyNumHTML(i) + (service ? `<span class="key-service">${escapeHtml(service)}</span>` : '');
     const hasErr = !!state.presetErrors[i];
     const div = document.createElement('div');
     div.className = 'preset' + (p || bp ? '' : ' empty') + (isActive ? ' playing' : '') + (hasErr ? ' error' : '') + (bp ? ' box-native' : '');
@@ -396,7 +399,7 @@ export function renderPresets() {
           <div class="preset-text">
             <div class="name clamp-2" title="${escapeAttr(nameTitle)}">${escapeHtml(p.name || label)}</div>
             ${blockBadge ? `<div class="preset-badge">${blockBadge}</div>` : ''}
-            ${presetDetailsSrHTML(details)}
+            ${presetDetailsSrHTML(details.filter((d) => d !== service))}
             ${stateLabel}
           </div>
         </div>
