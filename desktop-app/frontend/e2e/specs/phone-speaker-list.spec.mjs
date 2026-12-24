@@ -102,7 +102,8 @@ for (const from of ['Play', 'Speakers']) test(`current layout: from ${from}, scr
   await page.evaluate(() => window.scrollTo(0, 400));
   await tap(page);
   await go(page);
-  await page.waitForTimeout(500);
+  // The smooth scroll to the top may still run when the list has opened.
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   const [first, header] = await page.evaluate(() => ['#lblPeers', 'header'].map((q) => document.querySelector(q).getBoundingClientRect()).map((b) => ({ top: b.top, bottom: b.bottom })));
   expect(first.top).toBeGreaterThanOrEqual(header.bottom);
   await expect(page.locator('#panel' + from)).toBeVisible();
