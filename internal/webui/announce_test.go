@@ -43,6 +43,9 @@ type announceBox struct {
 	dropNext    bool
 	// phonePlaysOn: a phone on Bluetooth plays on by itself once selected.
 	phonePlaysOn bool
+	// phoneStartsAt is the PLAY press the phone reacts to, 0 for never;
+	// leavesAt is the press after which somebody switched the speaker away.
+	phoneStartsAt, leavesAt, playKeys int
 }
 
 var currentURIRe = regexp.MustCompile(`<CurrentURI>([^<]*)</CurrentURI>`)
@@ -153,6 +156,15 @@ func (b *announceBox) playKey(context.Context) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.record("playkey")
+	b.playKeys++
+	if b.np.Source == bluetoothSource {
+		switch b.playKeys {
+		case b.phoneStartsAt:
+			b.np.PlayStatus = "PLAY_STATE"
+		case b.leavesAt:
+			b.np = nowPlayingSnapshot{Source: "AUX", PlayStatus: "PLAY_STATE"}
+		}
+	}
 	return true
 }
 
@@ -402,7 +414,7 @@ func TestAnnounceSwitchesBackToTheInput(t *testing.T) {
 			"setvolume:35"},
 	}
 	for _, c := range cases {
-		b := &announceBox{volume: 35, np: c.prev, phonePlaysOn: c.phonePlaysOn}
+		b := &announceBox{volume: 35, np: c.prev, phonePlaysOn: c.phonePlaysOn, phoneStartsAt: 1}
 		s := newAnnounceServer(t, b)
 		s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
 			return boxapi.Settings{Sources: []boxapi.Source{
@@ -412,6 +424,33 @@ func TestAnnounceSwitchesBackToTheInput(t *testing.T) {
 		s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
 		if got := b.seen(); !strings.HasSuffix(got, ","+c.want) {
 			t.Errorf("%s: speaker saw %q, want it to end with %q", c.name, got, c.want)
+		}
+	}
+}
+
+// A phone that misses the first PLAY press is asked again (#2389), at most
+// bluetoothPlayPresses times, and never once the speaker is on another source.
+func TestAnnounceAsksThePhoneAgain(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name               string
+		startsAt, leavesAt int
+		want               int
+	}{
+		{"plays at the third press", 3, 0, 3},
+		{"never plays", 0, 0, bluetoothPlayPresses},
+		{"somebody switched the speaker away", 0, 2, 2},
+	}
+	for _, c := range cases {
+		b := &announceBox{volume: 35, np: nowPlayingSnapshot{Source: bluetoothSource, PlayStatus: "PLAY_STATE"},
+			phoneStartsAt: c.startsAt, leavesAt: c.leavesAt}
+		s := newAnnounceServer(t, b)
+		s.boxSettingsFn = func(context.Context) (boxapi.Settings, error) {
+			return boxapi.Settings{Sources: []boxapi.Source{{Source: bluetoothSource}}}, nil
+		}
+		s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+		if got := strings.Count(b.seen(), "playkey"); got != c.want {
+			t.Errorf("%s: %d PLAY presses, want %d (%s)", c.name, got, c.want, b.seen())
 		}
 	}
 }

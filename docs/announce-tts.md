@@ -39,7 +39,8 @@ Order and resume rules (`runAnnouncement`, #1359):
     mime of the last play when it is the same stream;
   - Bluetooth and the sockets (AUX, TV): the speaker is switched back through
     `/select`, to the same socket; on Bluetooth the PLAY key then asks the phone
-    to go on, unless it already plays;
+    to go on, unless it already plays, and asks again (up to four presses) while
+    it does not: right after the switch a phone can miss the first one (#2389);
   - anything else (AirPlay, the speaker's own Spotify entry): left alone.
 - A speaker that was in standby is woken for the clip and put back to standby.
 
