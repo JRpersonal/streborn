@@ -71,3 +71,21 @@ test('the on-screen keyboard does not cover Save, Cancel and Clear key', async (
   expect(clear.y + clear.height).toBeLessThanOrEqual(open.height);
   expect(box.y).toBeGreaterThanOrEqual(head.y + head.height);
 });
+
+test('every button of the key editor stays inside its key on a narrow phone, in German', async ({ phone }) => {
+  const { page } = phone;
+  await page.setViewportSize({ width: 360, height: 740 });
+  await tile(page, 1).locator('.ren').click();
+  const editor = page.locator('#presets .renaming');
+  // The German labels, whatever language the test page runs in.
+  await editor.evaluate((el) => {
+    const b = el.querySelectorAll('.renrow button');
+    b[0].textContent = 'Speichern';
+    b[1].textContent = 'Abbrechen';
+  });
+  const box = await editor.boundingBox();
+  for (const b of await editor.locator('button').all()) {
+    const r = await b.boundingBox();
+    expect(r.x + r.width).toBeLessThanOrEqual(box.x + box.width);
+  }
+});
