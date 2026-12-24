@@ -32,6 +32,7 @@ import { syncUpdateAllButton } from './allbutton.js';
 import { deps } from './deps.js';
 import {
   showSt300PowerCycleNotice,
+  st300NeedsPowerCycle,
   showUpdateFailureReport,
   showUpdateNoNetworkNotice,
   updateAllRowReport,
@@ -427,10 +428,9 @@ async function runUpdateAllBoxes(onStart, opts) {
         else showUpdateFailureReport(b, 'update-all', err);
       }
       try { console.warn('update all: box failed', b.host, err); } catch {}
-    } else if ((b.model || '').includes('300')) {
-      // The SoundTouch 300 drops into its blinking update-pending state after an
-      // OTA and is non-functional until it is unplugged; the agent cannot clear
-      // it. Tell the user that on the row rather than a misleading plain "done".
+    } else if (st300NeedsPowerCycle(b, outcome)) {
+      // A SoundTouch 300 that did not come back is most likely blinking in its
+      // update-pending state until it is unplugged; the agent cannot clear it.
       setRow(b.host, { phaseText: t('update.st300PowerCycle'), pct: 100, barClass: 'ua-defer' });
     } else if (outcome === 'done') setRow(b.host, { phaseText: t('updateAll.phase.done'), pct: 100, barClass: 'ua-done' });
     else if (outcome === 'partial') setRow(b.host, { phaseText: t('updateAll.phase.engineMissing'), pct: 100, barClass: 'ua-defer' });
@@ -552,12 +552,10 @@ async function runUpdateAllBoxes(onStart, opts) {
   }
   if (darkPlan.notice === 'noNetwork') showUpdateNoNetworkNotice();
   else if (darkPlan.notice === 'allDark') showError(t('darkCheck.allDark'));
-  // Any SoundTouch 300 that got this far is now blinking and unreachable until
-  // someone unplugs it once. The row already says so, but the row scrolls away
-  // with the panel, so the instruction also gets the stays-until-dismissed
-  // treatment (Jens 2026-08-30).
-  if (targets.some(b => (b.model || '').includes('300') && ((rowState.get(b.host) || {}).outcome !== 'failed'))) {
-    showSt300PowerCycleNotice(targets.find(b => (b.model || '').includes('300') && ((rowState.get(b.host) || {}).outcome !== 'failed')));
-  }
+  // A SoundTouch 300 that did not come back needs unplugging once. The row
+  // already says so, but the row scrolls away with the panel, so the
+  // instruction also gets the stays-until-dismissed treatment (Jens 2026-08-30).
+  const stuck300 = targets.find(b => st300NeedsPowerCycle(b, (rowState.get(b.host) || {}).outcome));
+  if (stuck300) showSt300PowerCycleNotice(stuck300);
   return true;
 }

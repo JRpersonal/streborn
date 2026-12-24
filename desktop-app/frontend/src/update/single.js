@@ -18,6 +18,7 @@ import { deps } from './deps.js';
 import {
   showDarkAfterUpdate,
   showSt300PowerCycleNotice,
+  st300NeedsPowerCycle,
   showUpdateFailureReport,
   showUpdateNoNetworkNotice,
 } from './failreport.js';
@@ -391,11 +392,11 @@ async function runSingleBoxUpdate(targetBox) {
       // here is to say so.
       showToast(t('update.tookLongerToast'));
     }
-    // The SoundTouch 300 drops into its blinking update-pending state after an
-    // OTA and needs a manual power-cycle to finish; the agent cannot clear it, so
-    // tell the user (#ST300 blink, Michal + Jens 2026-07-16). As a modal, not a
+    // A SoundTouch 300 that did not come back is most likely blinking in its
+    // update-pending state and needs a manual power-cycle; the agent cannot
+    // clear it, so tell the user (#ST300 blink, Michal + Jens 2026-07-16). As a modal, not a
     // toast: it stays up until read (Jens 2026-08-30).
-    if ((targetBox.model || '').includes('300')) showSt300PowerCycleNotice(targetBox);
+    if (st300NeedsPowerCycle(targetBox, confirmed ? 'done' : '')) showSt300PowerCycleNotice(targetBox);
     // Refresh app state regardless of confirmation so the user sees current
     // truth (either updated or still in OTA). This is BEST-EFFORT and must never
     // surface as "Update failed": the box is typically still mid-reboot here, so

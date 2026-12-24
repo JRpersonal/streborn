@@ -16,9 +16,21 @@ import { state } from '../state.js';
 import { $, escapeHtml, getBoxLabel, showError, showToast } from '../utils.js';
 import { ustate } from './state.js';
 
+// st300NeedsPowerCycle reports whether an update left a SoundTouch 300 where
+// only unplugging it helps. After a restart the 300 can sit blinking and
+// unreachable until it loses power once. It doesn't always: one that took two
+// updates came back by itself within a minute both times and took its Spotify
+// engine two and a half minutes later (#1784, 2026-12-24), and its owner was
+// still told to unplug it. So a speaker the update confirmed, on the new
+// version and reachable for the whole stability window, gets no notice.
+export function st300NeedsPowerCycle(box, outcome) {
+  if (!((box && box.model) || '').includes('300')) return false;
+  return !['done', 'partial', 'failed'].includes(outcome);
+}
+
 // showSt300PowerCycleNotice puts the SoundTouch 300 power-cycle instruction on
-// screen until the user dismisses it. After an install or agent OTA the 300
-// always sits blinking and unreachable until it is unplugged once; a toast
+// screen until the user dismisses it. A 300 that did not come back sits
+// blinking and unreachable until it is unplugged once; a toast
 // vanished before people read it and they thought the soundbar was dead
 // (Jens 2026-08-30), so this one step gets a modal, reusing the failure-report
 // overlay host.
