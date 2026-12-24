@@ -14,7 +14,8 @@
 // spare the box hardware, no new polling loops). It is fed by code that talks
 // to the internet anyway:
 //
-//   - internal/clocksync, every attempt to fetch an HTTP Date header;
+//   - internal/clocksync, every attempt to fetch an HTTP Date header, and every
+//     usable answer from a public time server;
 //   - internal/streamproxy, every upstream dial and the on-demand outbound
 //     probe behind /api/stream-status.
 //
