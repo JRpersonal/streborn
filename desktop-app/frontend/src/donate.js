@@ -66,5 +66,5 @@ export function wireDonateButtons(root) {
 // donateFooterLinkHTML is the always-reachable way in. It sits in the footer,
 // which is on screen at every window size and text size.
 export function donateFooterLinkHTML() {
-  return `<a href="#" id="footerDonate" class="footer-link" title="${escapeAttr(t('footer.donateSlogan'))}">&#9749; ${escapeHtml(t('credits.donate'))}</a>`;
+  return `<a href="#" id="footerDonate" class="footer-link" title="${escapeAttr(t('footer.donateSlogan'))}">&#9749; ${escapeHtml(t('ui2.help.support'))}</a>`;
 }

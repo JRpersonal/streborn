@@ -71,7 +71,7 @@ Independent community projects that build on STR:
 
 ## Support the project
 
-STR is free and funded by donations.
+STR is free and funded by voluntary support.
 
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/JRpersonal?label=Sponsor%20on%20GitHub&logo=GitHub&color=ea4aaa)](https://github.com/sponsors/JRpersonal)
 

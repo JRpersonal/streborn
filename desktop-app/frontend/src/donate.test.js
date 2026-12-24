@@ -66,7 +66,7 @@ describe('donate footer link', () => {
 
   it('uses the existing translated strings rather than inventing new keys', () => {
     const html = donateFooterLinkHTML();
-    expect(html).toContain('credits.donate');
+    expect(html).toContain('ui2.help.support');
     expect(html).toContain('footer.donateSlogan');
   });
 });

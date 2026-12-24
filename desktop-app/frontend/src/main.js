@@ -747,7 +747,7 @@ document.querySelector('#app').innerHTML = `
 
   <div class="modal hidden" id="donateModal">
     <div class="modal-content donate-modal">
-      <h3>${escapeHtml(t('credits.donate'))}</h3>
+      <h3>${escapeHtml(t('ui2.help.support'))}</h3>
       <p class="modal-sub" id="donateModalSlogan"></p>
       <div class="donate-modal-btns" id="donateModalBtns"></div>
       <button class="btn" id="donateClose">${escapeHtml(t('common.close'))}</button>

@@ -209,7 +209,7 @@ owners of each part of the tree.
 
 ## Support the project
 
-If you cannot contribute code but want to help anyway, a donation
+If you cannot contribute code but want to help anyway, financial support
 keeps the lights on.
 
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/JRpersonal?label=Sponsor%20on%20GitHub&logo=GitHub&color=ea4aaa)](https://github.com/sponsors/JRpersonal)

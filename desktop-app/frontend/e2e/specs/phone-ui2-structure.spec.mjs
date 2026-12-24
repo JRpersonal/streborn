@@ -130,7 +130,7 @@ test.describe('UI 2.0 preview', () => {
     const order = ['#u2lHelp', '#btnDiag', '#u2Issues', '#lnkVoteIdeas', '#u2Source', '#u2WorldMap', '.sponsors', '#shareCard', '#u2About', 'footer'];
     for (let i = 1; i < order.length; i++) expect(await before(page, order[i - 1], order[i]), `${order[i - 1]} before ${order[i]}`).toBe(true);
     // The donate card states a fact instead of asking, and lives on More only.
-    await expect(page.locator('#lblSupport')).toHaveText('ST Reborn is free and open source. It is funded by donations.');
+    await expect(page.locator('#lblSupport')).toHaveText('ST Reborn is free and open source. It is funded by voluntary support.');
     await expect(page.locator('.sponsors')).toHaveCount(1);
     await expect(page.locator('#panelMore .sponsors')).toHaveCount(1);
     await expect(page.locator('a[href*="ko-fi.com"], a[href*="paypal.me"], a[href*="github.com/sponsors"]')).toHaveCount(3);
