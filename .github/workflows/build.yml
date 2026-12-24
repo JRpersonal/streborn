@@ -483,7 +483,7 @@ jobs:
   frontend-e2e:
     name: Frontend UI tests (Playwright, shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:

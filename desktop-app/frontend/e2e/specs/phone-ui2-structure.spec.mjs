@@ -297,14 +297,17 @@ test.describe('current layout (no key)', () => {
     await expect(page.locator('#tabPlay .ti2 svg')).toBeVisible();
   });
 
-  test('the name jumps to Speakers, where the peer list still lives', async ({ phone }) => {
+  test('the name opens the peer list under it, and Speakers still has it', async ({ phone }) => {
     const { page } = phone;
     await bootDone(page);
     await expect(page.locator('#dev')).toHaveClass(/haspeers/);
     await page.locator('#dev').click();
-    await expect(page.locator('#panelSpeakers')).toBeVisible();
+    await expect(page.locator('#panelPlay')).toBeVisible();
+    await expect(page.locator('#u2List #peersCard')).toBeVisible();
+    await openTab(page, 'Speakers');
     await expect(page.locator('#panelSpeakers #peersCard')).toBeVisible();
     await expect(page.locator('#u2List')).toBeHidden();
+    await expect(page.locator('#dev')).toHaveAttribute('aria-expanded', 'false');
     const links = page.locator('#peers a.peer');
     await expect(links).toHaveCount(PHONE.PEERS.length);
     for (let i = 0; i < PHONE.PEERS.length; i++) {
