@@ -157,8 +157,8 @@ describe('phone remote UI 2.0 switch', () => {
   it('carries the Layout labels in every language of the Aa menu', () => {
     const start = page.indexOf('  var A11Y_I18N = {');
     const block = page.slice(start, page.indexOf('\n  };', start));
-    const locales = [...block.matchAll(/^ {4}([a-z]{2}):\{/gm)].map((m) => m[1]);
-    expect(locales.length).toBe(18);
+    const locales = [...block.matchAll(/^ {4}'?([a-z]{2}(?:-Hant)?)'?:\{/gm)].map((m) => m[1]);
+    expect(locales.length).toBe(20);
     for (const k of ['ly', 'lc', 'ln']) {
       expect([...block.matchAll(new RegExp(`[,{]${k}:"[^"]+"`, 'g'))].length, k).toBe(locales.length);
     }

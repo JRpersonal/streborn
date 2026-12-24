@@ -89,7 +89,7 @@ func TestPhoneRemoteKeyBlockStrings(t *testing.T) {
 		t.Fatal("I18NK dictionary not found")
 	}
 	end := strings.Index(page[start:], "\n};")
-	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	lang := regexp.MustCompile(`^  ([a-z]{2}|'zh-Hant'):\{`)
 	dash := regexp.MustCompile(`[\x{2013}\x{2014}]| - `)
 	keys := []string{"kbBlocked", "kbSignIn", "kbRefused", "kbFree", "kbLogin", "kbLoginStep", "kbLapsed", "kbNoAccount", "kbNoAccountWhy", "kbNoAccountStep"}
 	english := map[string]string{}

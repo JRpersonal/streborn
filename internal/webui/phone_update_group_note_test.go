@@ -12,8 +12,8 @@ import (
 // locale bundle.
 func TestPhoneUpdateCardWarnsAGroupedSpeaker(t *testing.T) {
 	bundles := strings.Count(indexHTML, "sfOneNote:\"")
-	if bundles != 18 {
-		t.Fatalf("found %d locale bundles with sfOneNote, want 18", bundles)
+	if bundles != 20 {
+		t.Fatalf("found %d locale bundles with sfOneNote, want 20", bundles)
 	}
 	vals := regexp.MustCompile(`suGrpNote:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
 	if len(vals) != bundles {
@@ -66,9 +66,9 @@ func TestPhoneFleetUpdateWarnsGroupedSpeakers(t *testing.T) {
 		t.Fatal("I18N3 dictionary not closed")
 	}
 	dict := indexHTML[start : start+end]
-	vals := regexp.MustCompile(`(?m)^  (\w+):\{suGrpAllNote:"([^"]*)"[,}]`).FindAllStringSubmatch(dict, -1)
-	if len(vals) != 18 {
-		t.Fatalf("suGrpAllNote in %d locales, want 18", len(vals))
+	vals := regexp.MustCompile(`(?m)^  ([\w'-]+):\{suGrpAllNote:"([^"]*)"[,}]`).FindAllStringSubmatch(dict, -1)
+	if len(vals) != 20 {
+		t.Fatalf("suGrpAllNote in %d locales, want 20", len(vals))
 	}
 	seen := map[string]bool{}
 	for _, v := range vals {
@@ -136,7 +136,7 @@ func TestPhoneUpdateCardSeesAGroupFormedLater(t *testing.T) {
 func TestPhoneGroupNoteNamesTheJoinControl(t *testing.T) {
 	peersRe := regexp.MustCompile(`peers:"([^"]*)"`)
 	noteRe := regexp.MustCompile(`suGrpNote:"([^"]*)"`)
-	langRe := regexp.MustCompile(`^  (\w+):\{`)
+	langRe := regexp.MustCompile(`^  ([\w'-]+):\{`)
 	peersOf := map[string]string{}
 	singles := 0
 	for _, line := range strings.Split(indexHTML, "\n") {
@@ -155,12 +155,12 @@ func TestPhoneGroupNoteNamesTheJoinControl(t *testing.T) {
 			}
 		}
 	}
-	if singles != 18 {
-		t.Fatalf("checked %d suGrpNote bundles, want 18", singles)
+	if singles != 20 {
+		t.Fatalf("checked %d suGrpNote bundles, want 20", singles)
 	}
-	all := regexp.MustCompile(`(?m)^  (\w+):\{suGrpAllNote:"([^"]*)"[,}]`).FindAllStringSubmatch(indexHTML, -1)
-	if len(all) != 18 {
-		t.Fatalf("suGrpAllNote in %d locales, want 18", len(all))
+	all := regexp.MustCompile(`(?m)^  ([\w'-]+):\{suGrpAllNote:"([^"]*)"[,}]`).FindAllStringSubmatch(indexHTML, -1)
+	if len(all) != 20 {
+		t.Fatalf("suGrpAllNote in %d locales, want 20", len(all))
 	}
 	for _, v := range all {
 		if p := peersOf[v[1]]; p == "" || !strings.Contains(v[2], p) || !strings.Contains(v[2], "+") {

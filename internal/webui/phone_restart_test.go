@@ -37,7 +37,7 @@ func TestPhoneRestartCard(t *testing.T) {
 		t.Fatal("I18N8 dictionary not found")
 	}
 	end = strings.Index(page[start:], "\n};")
-	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	lang := regexp.MustCompile(`^  ([a-z]{2}|'zh-Hant'):\{`)
 	dash := regexp.MustCompile(`[\x{2013}\x{2014}]| - `)
 	keys := []string{"rsHead", "rsSum", "rsSumAgent", "rsSumAgentBatt", "rsBtn", "rsAsk", "rsAskAgent", "rsDone", "rsDoneAgent", "rsBusy", "rsFail"}
 	seen := map[string]bool{}
@@ -89,7 +89,7 @@ func TestPhoneNameRepairAsksToUnplug(t *testing.T) {
 	}
 	start := strings.Index(page, "var I18N8 = {")
 	end := strings.Index(page[start:], "\n};")
-	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	lang := regexp.MustCompile(`^  ([a-z]{2}|'zh-Hant'):\{`)
 	dash := regexp.MustCompile(`[\x{2013}\x{2014}]| - `)
 	n := 0
 	for _, line := range strings.Split(page[start:start+end], "\n") {

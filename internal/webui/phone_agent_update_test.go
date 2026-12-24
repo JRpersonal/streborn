@@ -29,7 +29,7 @@ func TestPhoneAgentUpdatedBarIsTranslated(t *testing.T) {
 		t.Fatal("I18NU dictionary not found")
 	}
 	end := strings.Index(page[start:], "\n};")
-	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	lang := regexp.MustCompile(`^  ([a-z]{2}|'zh-Hant'):\{`)
 	val := regexp.MustCompile(`agentUpdated:"([^"]*)"`)
 	dash := regexp.MustCompile(`[\x{2013}\x{2014}]| - `)
 	seen := map[string]bool{}

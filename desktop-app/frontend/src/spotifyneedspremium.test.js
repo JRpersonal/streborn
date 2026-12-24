@@ -79,7 +79,7 @@ describe('a key whose account has no login, while the logged-in account is free'
     expect(page).toContain("if (block.kind === 'needsPremium') return [T.kbPremiumWhy];");
     const dict = page.slice(page.indexOf('var I18NK = {'), page.indexOf('\n};', page.indexOf('var I18NK = {')));
     const lines = dict.split('\n').slice(1);
-    expect(lines).toHaveLength(18);
+    expect(lines).toHaveLength(20);
     for (const l of lines) {
       expect(l, l.slice(0, 6)).toMatch(/kbPremium:"[^"]*Premium[^"]*"/);
       expect(l, l.slice(0, 6)).toMatch(/kbPremiumWhy:"[^"]*\(STR\)[^"]*"/);

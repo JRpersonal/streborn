@@ -73,8 +73,8 @@ describe('the phone page says it too', () => {
     expect(body.indexOf('spotifyPlaysOnOwnEntry(src, loc)')).toBeLessThan(body.indexOf("putPresetSlot(slot, body, '?save=live')"));
     expect(body).toContain('ownEntrySaveNote(ownEntry, body.account)');
   });
-  it('carries the note in all 18 languages', () => {
-    expect((html.match(/spOwnEntryNamed:"[^"]*\{account\}[^"]*"/g) || []).length).toBe(18);
-    expect((html.match(/spOwnEntry:"[^"]*\(STR\)[^"]*"/g) || []).length).toBe(18);
+  it('carries the note in all 20 languages', () => {
+    expect((html.match(/spOwnEntryNamed:"[^"]*\{account\}[^"]*"/g) || []).length).toBe(20);
+    expect((html.match(/spOwnEntry:"[^"]*\(STR\)[^"]*"/g) || []).length).toBe(20);
   });
 });

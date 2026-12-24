@@ -40,7 +40,7 @@ func splitShareData(raw []byte) map[string][]byte {
 		if err != nil {
 			continue
 		}
-		out[lang] = b
+		out[strings.ToLower(lang)] = b // handleShare lowercases what it is asked for
 	}
 	return out
 }

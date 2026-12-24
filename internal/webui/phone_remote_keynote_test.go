@@ -58,7 +58,7 @@ func TestPhoneRemoteKeyNoteCard(t *testing.T) {
 		t.Fatal("I18NK dictionary not found")
 	}
 	end = strings.Index(page[start:], "\n};")
-	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	lang := regexp.MustCompile(`^  ([a-z]{2}|'zh-Hant'):\{`)
 	dash := regexp.MustCompile(`[\x{2013}\x{2014}]| - `)
 	seen := 0
 	for _, line := range strings.Split(page[start:start+end], "\n") {

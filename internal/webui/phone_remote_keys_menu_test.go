@@ -49,7 +49,7 @@ func TestPhoneRemoteKeysMenuNameInEveryLocale(t *testing.T) {
 		t.Fatal("the transfer dictionary I18N5 is missing")
 	}
 	dict := indexHTML[start : start+strings.Index(indexHTML[start:], "\n};")]
-	locales := len(regexp.MustCompile(`(?m)^  [a-z]{2}:\{`).FindAllString(dict, -1))
+	locales := len(regexp.MustCompile(`(?m)^  (?:[a-z]{2}|'zh-Hant'):\{`).FindAllString(dict, -1))
 	got := len(regexp.MustCompile(`[,{]keyActs:"[^"]+"`).FindAllString(dict, -1))
 	if locales == 0 || got != locales {
 		t.Errorf("keyActs: %d locales but %d names", locales, got)

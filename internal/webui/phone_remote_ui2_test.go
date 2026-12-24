@@ -64,9 +64,9 @@ func TestPhoneRemoteUI2LayoutLabelsInEveryLocale(t *testing.T) {
 		t.Fatal("A11Y_I18N not found")
 	}
 	block := indexHTML[start : start+strings.Index(indexHTML[start:], "\n  };")]
-	locales := regexp.MustCompile(`(?m)^    ([a-z]{2}):\{`).FindAllStringSubmatch(block, -1)
-	if len(locales) != 18 {
-		t.Fatalf("A11Y_I18N has %d locales, want 18", len(locales))
+	locales := regexp.MustCompile(`(?m)^    ([a-z]{2}|'zh-Hant'):\{`).FindAllStringSubmatch(block, -1)
+	if len(locales) != 20 {
+		t.Fatalf("A11Y_I18N has %d locales, want 20", len(locales))
 	}
 	for _, key := range []string{"ly", "lc", "ln"} {
 		got := len(regexp.MustCompile(`[,{]`+key+`:"[^"]+"`).FindAllString(block, -1))

@@ -219,5 +219,5 @@ export const REMOTE_TO_APP = Object.freeze({ zh: 'zh-Hans', pt: 'pt-BR' });
 // remoteLocalesOf reads the language codes of the phone remote's own
 // dictionary (the `  xx:{langAuto:` lines of I18N in index.html).
 export function remoteLocalesOf(indexHtml) {
-  return [...indexHtml.matchAll(/^ {2}([a-z]{2}(?:-[A-Za-z]+)?):\{langAuto:/gm)].map((m) => m[1]);
+  return [...indexHtml.matchAll(/^ {2}'?([a-z]{2}(?:-[A-Za-z]+)?)'?:\{langAuto:/gm)].map((m) => m[1]);
 }

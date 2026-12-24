@@ -25,7 +25,7 @@ func TestPhoneSpotifyRefusedHelpIsTranslatedEverywhere(t *testing.T) {
 		t.Fatal("I18N2 dictionary not found")
 	}
 	end := strings.Index(page[start:], "\n};")
-	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	lang := regexp.MustCompile(`^  '?([a-z]{2}(?:-Hant)?)'?:\{`)
 	seen := 0
 	for _, line := range strings.Split(page[start:start+end], "\n") {
 		m := lang.FindStringSubmatch(line)
@@ -103,7 +103,7 @@ func TestPhoneSpotifyRefusedFreeCureSavesThePresetsAgain(t *testing.T) {
 		t.Fatal("I18N2 dictionary not found")
 	}
 	end := strings.Index(page[start:], "\n};")
-	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	lang := regexp.MustCompile(`^  '?([a-z]{2}(?:-Hant)?)'?:\{`)
 	try := regexp.MustCompile(`spRefusedFreeTry:"([^"]*)"`)
 	for _, line := range strings.Split(page[start:start+end], "\n") {
 		m := lang.FindStringSubmatch(line)
@@ -135,24 +135,26 @@ func TestPhoneSpotifyRefusedFreeCureSavesThePresetsAgain(t *testing.T) {
 // names a period: Spotify's own answers said one year and three months
 // (discussion #2267), so any fixed number can be wrong or go stale.
 var spSupportText = map[string]string{
-	"en": "Only Spotify can lift this. Tell Spotify support, and the more people report it, the likelier they act.",
-	"de": "Aufheben kann das nur Spotify. Sag es dem Spotify-Support, je mehr Leute es melden, desto eher handelt Spotify.",
-	"nl": "Alleen Spotify kan dit opheffen. Meld het bij Spotify-support: hoe meer mensen het melden, hoe eerder Spotify iets doet.",
-	"fr": "Seul Spotify peut lever ce blocage. Signale-le au support Spotify : plus il y a de signalements, plus Spotify a de chances d'agir.",
-	"es": "Solo Spotify puede levantar este bloqueo. Avisa al soporte de Spotify: cuantas más personas lo informen, más probable es que actúe.",
-	"pl": "Tylko Spotify może to odblokować. Zgłoś to pomocy technicznej Spotify: im więcej osób to zgłosi, tym większa szansa, że Spotify zareaguje.",
-	"tr": "Bunu yalnızca Spotify kaldırabilir. Spotify desteğine bildir; ne kadar çok kişi bildirirse Spotify'ın harekete geçme olasılığı o kadar artar.",
-	"ar": "لا يستطيع رفع هذا الحظر إلا Spotify. أبلغ دعم Spotify، فكلما زاد عدد من يبلغون عنه، زاد احتمال أن يتصرف Spotify.",
-	"ja": "これを解除できるのは Spotify だけです。Spotify サポートに伝えてください。報告する人が多いほど、Spotify が対応する可能性が高まります。",
-	"lt": "Tai panaikinti gali tik Spotify. Pranešk Spotify pagalbos tarnybai: kuo daugiau žmonių praneš, tuo didesnė tikimybė, kad Spotify imsis veiksmų.",
-	"lv": "To var atcelt tikai Spotify. Pastāsti par to Spotify atbalstam: jo vairāk cilvēku ziņo, jo lielāka iespēja, ka Spotify rīkosies.",
-	"uk": "Зняти це обмеження може лише Spotify. Повідомте службу підтримки Spotify: що більше людей повідомить, то більша ймовірність, що Spotify щось зробить.",
-	"zh": "只有 Spotify 能解除这个限制。请告诉 Spotify 客服，反馈的人越多，他们就越可能采取行动。",
-	"pt": "Só o Spotify pode resolver isso. Avise o suporte do Spotify: quanto mais pessoas relatarem, maior a chance de eles agirem.",
-	"sv": "Bara Spotify kan ändra på det här. Säg till Spotifys support, och ju fler som rapporterar det, desto troligare är det att de gör något.",
-	"da": "Kun Spotify kan ophæve dette. Sig det til Spotify-support, og jo flere der melder det, jo større er chancen for, at de gør noget.",
-	"nb": "Bare Spotify kan oppheve dette. Si fra til Spotify-kundestøtten, og jo flere som melder det, jo større sjanse er det for at de gjør noe.",
-	"fi": "Vain Spotify voi poistaa tämän esteen. Kerro siitä Spotifyn asiakastuelle: mitä useampi ilmoittaa, sitä todennäköisemmin Spotify toimii.",
+	"en":      "Only Spotify can lift this. Tell Spotify support, and the more people report it, the likelier they act.",
+	"de":      "Aufheben kann das nur Spotify. Sag es dem Spotify-Support, je mehr Leute es melden, desto eher handelt Spotify.",
+	"nl":      "Alleen Spotify kan dit opheffen. Meld het bij Spotify-support: hoe meer mensen het melden, hoe eerder Spotify iets doet.",
+	"fr":      "Seul Spotify peut lever ce blocage. Signale-le au support Spotify : plus il y a de signalements, plus Spotify a de chances d'agir.",
+	"es":      "Solo Spotify puede levantar este bloqueo. Avisa al soporte de Spotify: cuantas más personas lo informen, más probable es que actúe.",
+	"pl":      "Tylko Spotify może to odblokować. Zgłoś to pomocy technicznej Spotify: im więcej osób to zgłosi, tym większa szansa, że Spotify zareaguje.",
+	"tr":      "Bunu yalnızca Spotify kaldırabilir. Spotify desteğine bildir; ne kadar çok kişi bildirirse Spotify'ın harekete geçme olasılığı o kadar artar.",
+	"ar":      "لا يستطيع رفع هذا الحظر إلا Spotify. أبلغ دعم Spotify، فكلما زاد عدد من يبلغون عنه، زاد احتمال أن يتصرف Spotify.",
+	"ja":      "これを解除できるのは Spotify だけです。Spotify サポートに伝えてください。報告する人が多いほど、Spotify が対応する可能性が高まります。",
+	"lt":      "Tai panaikinti gali tik Spotify. Pranešk Spotify pagalbos tarnybai: kuo daugiau žmonių praneš, tuo didesnė tikimybė, kad Spotify imsis veiksmų.",
+	"lv":      "To var atcelt tikai Spotify. Pastāsti par to Spotify atbalstam: jo vairāk cilvēku ziņo, jo lielāka iespēja, ka Spotify rīkosies.",
+	"uk":      "Зняти це обмеження може лише Spotify. Повідомте службу підтримки Spotify: що більше людей повідомить, то більша ймовірність, що Spotify щось зробить.",
+	"zh":      "只有 Spotify 能解除这个限制。请告诉 Spotify 客服，反馈的人越多，他们就越可能采取行动。",
+	"pt":      "Só o Spotify pode resolver isso. Avise o suporte do Spotify: quanto mais pessoas relatarem, maior a chance de eles agirem.",
+	"sv":      "Bara Spotify kan ändra på det här. Säg till Spotifys support, och ju fler som rapporterar det, desto troligare är det att de gör något.",
+	"da":      "Kun Spotify kan ophæve dette. Sig det til Spotify-support, og jo flere der melder det, jo større er chancen for, at de gør noget.",
+	"nb":      "Bare Spotify kan oppheve dette. Si fra til Spotify-kundestøtten, og jo flere som melder det, jo større sjanse er det for at de gjør noe.",
+	"fi":      "Vain Spotify voi poistaa tämän esteen. Kerro siitä Spotifyn asiakastuelle: mitä useampi ilmoittaa, sitä todennäköisemmin Spotify toimii.",
+	"it":      "Solo Spotify può togliere questo blocco. Scrivi all’assistenza Spotify: più persone lo segnalano, più è probabile che intervengano.",
+	"zh-Hant": "只有 Spotify 能解除這個限制。請告訴 Spotify 客服，回報的人越多，Spotify 越有可能處理。",
 }
 
 // spPeriodWords catches a year or month count in any of the languages, so the
@@ -166,7 +168,7 @@ func TestPhoneSpotifySupportIsTranslatedEverywhere(t *testing.T) {
 		t.Fatal("I18N2 dictionary not found")
 	}
 	end := strings.Index(page[start:], "\n};")
-	lang := regexp.MustCompile(`^  ([a-z]{2}):\{`)
+	lang := regexp.MustCompile(`^  '?([a-z]{2}(?:-Hant)?)'?:\{`)
 	value := regexp.MustCompile(`spRefusedSupport:"((?:[^"\\]|\\.)*)"`)
 	dash := regexp.MustCompile(`[–—]| - `)
 	period := regexp.MustCompile(spPeriodWords)
