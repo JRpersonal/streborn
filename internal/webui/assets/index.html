@@ -422,7 +422,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .pickhead > :first-child { flex:1 1 auto; min-width:0; margin:0; }
 .rowsw { display:inline-flex; flex:none; margin-left:auto; }
 .rowsw button { position:relative; min-width:44px; height:44px; padding:0; margin:0; background:none; border:0; color:var(--muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; -webkit-tap-highlight-color:transparent; }
-.rowsw button .seg { display:block; flex:1; height:26px; line-height:24px; box-sizing:border-box; padding:0 10px; text-align:center; white-space:nowrap; border:1px solid var(--line); background:var(--card2); }
+.rowsw button .seg { display:block; flex:1; min-height:26px; line-height:24px; box-sizing:border-box; padding:0 10px; text-align:center; white-space:nowrap; border:1px solid var(--line); background:var(--card2); }
 .rowsw button:first-child .seg { border-radius:8px 0 0 8px; }
 .rowsw button:last-child .seg { border-radius:0 8px 8px 0; border-left:0; }
 .rowsw button[aria-pressed="true"] { color:var(--fg); }
@@ -1012,6 +1012,11 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
     var meta=document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', t==='light' ? '#f4f4f5' : (t==='contrast' ? '#000000' : '#1a1a1a'));
   };
+  // The phone turning dark in the evening reaches the open page too, not only
+  // the next load. A theme picked under Aa stays as it is.
+  ['(prefers-color-scheme: light)','(prefers-contrast: more)'].forEach(function(q){
+    try { window.matchMedia(q).addEventListener('change', function(){ window.a11yApply(); }); } catch (e) {}
+  });
   window.a11ySetScale=function(n){ try { localStorage.setItem(SCALE_KEY,String(n)); } catch (e) {} window.a11yApply(); };
   window.a11ySetTheme=function(t){ try { localStorage.setItem(THEME_KEY,t); } catch (e) {} window.a11yApply(); };
   window.a11yApply();
@@ -9065,9 +9070,14 @@ async function saveToSlot(n, st) {
 
 (function wireSearch(){
   var b = document.getElementById('btnSearch'), q = document.getElementById('q');
-  if (b) b.addEventListener('click', function(){ searchStations(); });
-  if (q) q.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); searchStations(); } });
+  if (b) b.addEventListener('click', function(){ searchStations(); if (q) hideTouchKeyboard(q); });
+  if (q) q.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); searchStations(); hideTouchKeyboard(q); } });
 })();
+// On a touch screen the keyboard covers half the results: it goes away with
+// the search. With a real keyboard the field keeps the focus.
+function hideTouchKeyboard(input) {
+  try { if (window.matchMedia('(pointer: coarse)').matches) input.blur(); } catch (e) {}
+}
 
 /* ===========================================================================
    Sleep timer
