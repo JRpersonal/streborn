@@ -240,7 +240,7 @@ func TestPhoneRemoteAlarmVolumeIsASlider(t *testing.T) {
 // field existed, and goes through captureAlarmEditor like every other
 // DOM-only field, or it snaps back when a preset chip re-renders the editor.
 func TestPhoneRemoteAlarmHasASnoozeLength(t *testing.T) {
-	if !strings.Contains(indexHTML, `<select id="alarmSnooze">`) {
+	if !strings.Contains(indexHTML, `<select id="alarmSnooze" class="xfsel">`) {
 		t.Error("the alarm editor is missing the snooze length")
 	}
 	choices := strings.ReplaceAll(fmt.Sprint(alarm.SnoozeChoices), " ", ", ")

@@ -340,6 +340,8 @@ button.btn:active { background:var(--press); }
    that gives it the weight of a control. */
 .khint { margin-inline-start:0.3em; font-weight:400; color:var(--muted); white-space:nowrap; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
+/* On a 320px phone "Deutsch-" is a hair wider than the text beside the logo. */
+@media (max-width:340px) { .preset .name { font-size:14px; } }
 /* Three lines on a key: next to the logo a key's text column is about ten
    letters wide on a phone, so one long word alone takes two lines and a name
    like "Antenne Niedersachsen" lost its end. A tap cannot open it here, the
@@ -408,7 +410,8 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .kaitem:hover, .kaitem:focus-visible { background:var(--card2); outline:none; }
 .kaitem:focus-visible { box-shadow:0 0 0 2px var(--accent) inset; }
 .xfercard { margin-top:0; }
-.xfercard .xfsel { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:4px 0 10px; padding:8px 10px; font:inherit; font-size:15px; border-radius:8px; border:1px solid var(--line); background:var(--card2); color:var(--fg); }
+/* Also the two pickers of the alarm editor. */
+.xfsel { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:4px 0 10px; padding:8px 10px; font:inherit; font-size:15px; border-radius:8px; border:1px solid var(--line); background:var(--card2); color:var(--fg); }
 .xfercard .xfwarn { margin:0 0 10px; padding:6px 10px; border-left:3px solid #d97706; font-size:13px; line-height:1.4; }
 .xfercard .xfnote { margin:0 0 10px; font-size:13px; line-height:1.4; color:var(--muted); }
 .xfercard .xfto { display:block; font-size:13px; color:var(--muted); }
@@ -640,7 +643,7 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
    edge, so do the buttons drawn in a colour of their own (join, delete, move),
    and the drag handle, which has no frame, keeps none. */
 button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip):not(.joinbtn):not(.danger):not(.xfgo),
-a.btn:not(.active), select, .xfercard .xfsel, .slotpick button { border-color:var(--ctl-edge); }
+a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-edge); }
 /* A row is the name plus ONE flex item, .sbtns, that holds all its buttons.
    The row wraps: once the name would get narrower than its 5em basis, the
    whole button group moves to its own right-aligned line beneath it, so Play,
@@ -3905,6 +3908,25 @@ function presetArtRetryDue(missingAt, now) {
   return !!missingAt && now - missingAt >= PRESET_ART_RETRY_MS;
 }
 
+// softHyphens marks where a long word in a key's name may be divided, so a
+// phone shows "Deutsch-/landfunk" and not "Deutschlan/dfunk". The browser's own
+// hyphens:auto does not do it: it goes by the page's language, not the
+// station's, and Chrome divides no capitalised word on an English page. The
+// rule is the common one for syllables: before the last consonant that stands
+// between two vowels, "sch", "ch" and the like counting as one, with at least
+// three letters on either side. A word without such a place still breaks
+// anywhere (.preset .txt), so nothing runs out of the tile. Words under ten
+// letters fit a key and stay whole.
+var SOFT_HYPHEN_AT = /([aeiouy\u00e0-\u00e6\u00e8-\u00f6\u00f8-\u00ff][b-df-hj-np-tv-xz\u00e7\u00f1\u00df]*?)(?=(?:sch|ch|ck|ph|sh|th|qu|[b-df-hj-np-tv-xz\u00e7\u00f1])[aeiouy\u00e0-\u00e6\u00e8-\u00f6\u00f8-\u00ff])/gi;
+function softHyphens(name) {
+  return String(name).replace(/[a-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u00ff]{10,}/gi, function (word) {
+    return word.replace(SOFT_HYPHEN_AT, function (m, part, at) {
+      var end = at + m.length;
+      return end >= 3 && word.length - end >= 3 ? m + '\u00ad' : m;
+    });
+  });
+}
+
 async function loadPresets() {
   // Never repaint a key that is being renamed. The grid is re-read every 15 s
   // and a repaint replaces the tiles, which would take the half-typed name away
@@ -4260,7 +4282,7 @@ function renderPresetGrid() {
       div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
       const kb = spKeyBlock(p, spBlockInfo);
       if (kb) div.dataset.kb = kb.kind;
-      div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(nm) + '</div>' +
+      div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
         // A Pandora or iHeartRadio key names its service (a brand name, the
         // same in every language): the speaker's own client plays it.
         (p.type === 'native' && p.source ? '<div class="num">' + escapeHtml(p.source) + '</div>' : '') + '</div>';
@@ -9651,13 +9673,13 @@ function alarmEditorHtml(a) {
       '<span>' + escapeHtml(T.alarmFadeIn) + '</span></label>' +
     '<div class="msg">' + escapeHtml(T.alarmFadeInHint) + '</div>' +
     '<label class="msg" style="margin-top:10px;display:block">' + escapeHtml(T.alarmOff) +
-      ' <select id="alarmAutoOff">' + offs + '</select></label>' +
+      ' <select id="alarmAutoOff" class="xfsel">' + offs + '</select></label>' +
     '<div id="alarmOffAtRow"' + (offAt ? '' : ' hidden') + ' style="margin-top:6px">' +
       '<input type="time" id="alarmOffAt" value="' + escapeHtml(offAtVal) + '" aria-label="' + escapeHtml(T.alarmOffAt) + '" style="width:100%;font-size:16px;padding:6px">' +
       '<div class="msg">' + escapeHtml(T.alarmOffAtHint) + '</div>' +
     '</div>' +
     '<label class="msg" style="margin-top:10px;display:block">' + escapeHtml(T.alarmSnooze) +
-      ' <select id="alarmSnooze">' + snoozes + '</select></label>' +
+      ' <select id="alarmSnooze" class="xfsel">' + snoozes + '</select></label>' +
     '<div class="msg">' + escapeHtml(T.alarmSnoozeHint) + '</div>' +
     '<div class="row" style="margin-top:10px" id="alarmBtns">' +
       '<button class="btn" type="button" id="btnAlarmSave" style="flex:1">' + escapeHtml(T.alarmSave) + '</button>' +

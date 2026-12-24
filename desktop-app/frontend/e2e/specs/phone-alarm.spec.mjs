@@ -420,3 +420,48 @@ test.describe('alarm on a long station name', () => {
     });
   }
 });
+
+// "Switch off after" and "Snooze for" were the browser's own bare pickers,
+// 28px high. They now look like every other picker, in every theme, and no
+// visible picker on any tab is smaller than a finger.
+for (const theme of ['dark', 'light', 'contrast']) {
+  test(`the pickers have the page's look and a 44px target in the ${theme} theme`, async ({ phone }) => {
+    const { page } = phone;
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
+    await page.evaluate((t) => { localStorage.setItem('a11yTheme', t); window.a11yApply(); }, theme);
+    await page.locator('#btnAlarmAdd').click();
+    await expect(page.locator('#alarmSnooze')).toBeVisible();
+    const want = await page.evaluate(() => {
+      const d = document.createElement('div');
+      d.style.cssText = 'color:var(--fg);background:var(--card2);border:1px solid var(--ctl-edge)';
+      document.body.appendChild(d);
+      const c = getComputedStyle(d);
+      const v = { color: c.color, bg: c.backgroundColor, edge: c.borderTopColor };
+      d.remove();
+      return v;
+    });
+    for (const id of ['alarmAutoOff', 'alarmSnooze']) {
+      const got = await page.locator(`#${id}`).evaluate((e) => {
+        const c = getComputedStyle(e);
+        return { color: c.color, bg: c.backgroundColor, edge: c.borderTopColor, radius: c.borderTopLeftRadius, size: c.fontSize };
+      });
+      expect(got, id).toEqual({ ...want, radius: '8px', size: '15px' });
+    }
+    let seen = 0;
+    for (const tab of ['Play', 'Browse', 'More']) {
+      await page.locator(`#tab${tab}`).click();
+      for (const s of await page.locator('select:visible').evaluateAll((els) => els.map((e) => ({ id: e.id, h: e.offsetHeight, radius: getComputedStyle(e).borderTopLeftRadius })))) {
+        seen++;
+        expect(s.h, s.id).toBeGreaterThanOrEqual(44);
+        expect(s.radius, s.id).toBe('8px');
+      }
+    }
+    expect(seen).toBeGreaterThanOrEqual(3);
+    if (process.env.E2E_SHOTS) {
+      await page.locator('#tabPlay').click();
+      await page.locator('#alarmSnooze').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/phone-alarm-pickers-${theme}.png` });
+    }
+  });
+}
