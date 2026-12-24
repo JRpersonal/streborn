@@ -478,16 +478,16 @@ jobs:
   # action to pin. Not a required check until it has been green on main for a
   # week. Measured locally with the CI settings before sharding: about 18
   # minutes of summed test time (desktop-a11y about 5, layout 3, banners and
-  # i18n between 2 and 3), so the suite runs fullyParallel in two shards. The
+  # i18n between 2 and 3), so the suite runs fullyParallel in three shards. The
   # timeout stays generous until the first green runs show the real duration.
   frontend-e2e:
-    name: Frontend UI tests (Playwright, shard ${{ matrix.shard }}/2)
+    name: Frontend UI tests (Playwright, shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -516,7 +516,7 @@ jobs:
         working-directory: desktop-app/frontend/e2e
         env:
           CI: "1"
-        run: npx playwright test --shard=${{ matrix.shard }}/2
+        run: npx playwright test --shard=${{ matrix.shard }}/3
 
       # Results, traces and the HTML report are under desktop-app/.e2e-out
       # (results-<PORT>, report-<PORT>); open a trace with
