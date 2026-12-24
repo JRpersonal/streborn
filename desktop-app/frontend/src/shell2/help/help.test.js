@@ -96,7 +96,7 @@ describe('Help and info sections', () => {
 
   it('states the funding plainly before the donate buttons, with no slogan', () => {
     const sec = sectionOf(page(), 'support');
-    expect(sec).toContain('ST Reborn is free and open source. It is funded by donations.');
+    expect(sec).toContain('ST Reborn is free and open source. It is funded by voluntary support.');
     expect(sec).not.toContain(t('footer.donateSlogan'));
     expect(sec.match(/data-donate="/g)).toHaveLength(3);
     expect(sec.indexOf('hlp-lead')).toBeLessThan(sec.indexOf('data-donate'));
