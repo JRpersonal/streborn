@@ -138,9 +138,9 @@ header.has-upd, html.ui2 header.has-upd { flex-wrap:wrap; }
    reads as a headline: bright, semi-bold, and it WRAPS instead of getting cut
    off - multi-word room names were ellipsized before. */
 header .devwrap { margin-left:auto; position:relative; min-width:0; }
-header .batt { display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:600; color:var(--muted); white-space:nowrap; }
+header .batt { display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:600; color:var(--accent); white-space:nowrap; }
 header .batt[hidden] { display:none; }
-header .batt.low { color:var(--accent); }
+.battline { margin-top:8px; }
 header .dev { min-width:0; min-height:44px; font-size:15px; font-weight:600; color:var(--fg); text-align:right; overflow-wrap:break-word; line-height:1.25; background:none; border:0; padding:4px 2px; font-family:inherit; cursor:default; display:flex; align-items:center; gap:5px; }
 /* break-word, not anywhere: "anywhere" lets the name shrink to one letter per
    line once the header runs out of room, and on an iPhone at a larger text size
@@ -890,7 +890,11 @@ html.ui2 header .dev .chev { display:inline; grid-column:3; grid-row:1 / span 2;
 html.ui2 header .dev.u2-open .chev { transform:rotate(180deg); }
 html.ui2 header .dev .cnt { display:none !important; }
 html.ui2 header .dev.u2-off .spk { color:var(--muted); }
-#u2List #peersCard { margin-top:0; }
+#u2List #peersCard { margin-top:0; margin-bottom:0; border-color:var(--accent); }
+html.ui2 header .dev.u2-open { border-color:var(--accent); }
+/* While it closes the list is hidden already for everything but the eye
+   (ui2SlideList). */
+html.ui2 #u2List.closing { display:block !important; }
 html.ui2 #u2List a.peer { justify-content:flex-start; }
 /* The donate card's lead is a sentence of fact in the preview, not a shout. */
 html.ui2 #lblSupport { font-size:13px; font-weight:400; line-height:1.4; }
@@ -1547,6 +1551,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <a class="web u2Site" href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a>
 <span class="love" id="lblMadeWith">Made with &#9829; in Germany</span>
 <span class="ver" id="ver"></span>
+<div class="battline" id="battLine" hidden></div>
 <span class="tm" id="lblTrademark">Bose and SoundTouch are registered trademarks of Bose Corporation in the United States and other countries. ST Reborn is an independent community project and is not affiliated with, endorsed by or sponsored by Bose Corporation.</span>
 <span class="hint" id="lblTip">Tip: use your browser menu and "Add to Home Screen" to keep this as an app.</span>
 <label class="langlbl" for="langPick" id="lblLang">Language</label>
@@ -2868,24 +2873,28 @@ function statusLevel(h) {
   volLast = v; el.value = v;
   document.getElementById('volval').textContent = v;
 }
-// The Portable's battery in the header, from the X-STR-Battery header of the
-// status poll ("<percent>,<battery|charging|mains>"). Absent on every other
-// speaker and on an older agent: the chip stays hidden.
+// The Portable's battery, from the X-STR-Battery header of the status poll
+// ("<percent>,<battery|charging|mains>"): one quiet line at the end of More.
+// A Portable mostly stands on its power supply, so the page's header has the
+// chip only when the speaker really is about to run out. Absent on every
+// other speaker and on an older agent: both stay hidden.
 function statusBattery(h) {
   var el = document.getElementById('batt');
   if (!el) return;
   var m = /^(\d{1,3}),(battery|charging|mains)$/.exec(h || '');
-  if (!m) { el.hidden = true; return; }
+  var line = document.getElementById('battLine');
+  if (!m) { el.hidden = line.hidden = true; return; }
   var pct = Math.max(0, Math.min(100, parseInt(m[1], 10)));
   document.getElementById('battPct').textContent = pct + '%';
   var fill = document.getElementById('battFill');
   fill.setAttribute('width', Math.max(pct > 0 ? 1 : 0, Math.round(15 * pct / 100)));
   document.getElementById('battBolt').toggleAttribute('hidden', m[2] !== 'charging');
-  el.classList.toggle('low', m[2] === 'battery' && pct <= 20);
   var label = (T.batt || 'Battery') + ' ' + pct + '%';
   el.setAttribute('aria-label', label);
   el.title = label;
-  el.hidden = false;
+  el.hidden = !(m[2] === 'battery' && pct <= 20);
+  line.textContent = label;
+  line.hidden = false;
 }
 // Moving the volume while muted means "I want to hear this". The firmware
 // keeps the mute through a volume change, so lift it here, once per gesture.
@@ -7012,6 +7021,52 @@ function ui2PaintPeers() {
   if (note) note.hidden = !only;
   if (txt) txt.textContent = only ? fmt(T.onlyOne, { name: nm }) : '';
 }
+// ui2SlideList rolls the list out of the speaker card and back into it, and
+// what stands below moves with it. Without the movement the list was simply
+// there, and the page under it read as part of the speaker choice. A second
+// tap turns around where the list just is.
+var ui2ListAnim = null;
+function ui2SlideList(list, on) {
+  var from = ui2ListAnim ? list.getBoundingClientRect().height / ui2Zoom(list) : null;
+  if (ui2ListAnim) { ui2ListAnim.cancel(); ui2ListAnim = null; }
+  list.classList.remove('closing'); list.inert = false; list.style.overflow = '';
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still || !list.animate) return;
+  // The browser keeps the reading position by scrolling along when something
+  // above it grows; here the page is meant to be seen moving.
+  var root = document.documentElement;
+  if (!on) { list.classList.add('closing'); list.inert = true; }
+  var full = list.offsetHeight;
+  if (!full) { list.classList.remove('closing'); list.inert = false; return; }
+  // Scrolled past the list there is nothing to see go.
+  if (!on && list.getBoundingClientRect().bottom <= document.querySelector('header').getBoundingClientRect().bottom) {
+    list.classList.remove('closing'); list.inert = false; return;
+  }
+  root.style.overflowAnchor = 'none';
+  // The margins around the list collapse while it is away. Measured, so the
+  // page below starts and ends exactly where it stands without the list.
+  var next = document.querySelector('main'), zoom = ui2Zoom(list), y = next.getBoundingClientRect().top;
+  list.style.setProperty('display', 'none', 'important');
+  var gap = full - (y - next.getBoundingClientRect().top) / zoom;
+  list.style.removeProperty('display');
+  var shut = { height: '0px', marginTop: gap + 'px' }, wide = { height: full + 'px', marginTop: '0px' };
+  var start = on ? shut : wide;
+  if (from !== null) start = { height: Math.min(from, full) + 'px', marginTop: '0px' };
+  list.style.overflow = 'hidden';
+  var a = ui2ListAnim = list.animate([start, on ? wide : shut], { duration: 280, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  a.onfinish = a.oncancel = function(){
+    if (ui2ListAnim && ui2ListAnim !== a) return;
+    ui2ListAnim = null;
+    root.style.overflowAnchor = '';
+    list.style.overflow = '';
+    list.classList.remove('closing');
+    list.inert = false;
+  };
+}
+// ui2Zoom: the text size setting zooms the page's cards; a measured height is
+// in zoomed pixels, a style height is not.
+function ui2Zoom(el) { return el.offsetHeight ? el.getBoundingClientRect().height / el.offsetHeight : 1; }
+
 // focus (the offline note's Switch to another speaker) moves the keyboard to
 // the list that just opened above: its first speaker that answers, else the
 // speaker card, which now reads as expanded.
@@ -7019,9 +7074,11 @@ function ui2ToggleList(open, focus) {
   var list = document.getElementById('u2List'), dev = document.getElementById('dev');
   if (!list) return;
   var on = typeof open === 'boolean' ? open : list.hidden;
+  var was = !list.hidden;
   list.hidden = !on;
-  if (dev) { dev.setAttribute('aria-expanded', String(on)); dev.classList.toggle('u2-open', on); }
   if (on) window.scrollTo(0, 0);
+  if (on !== was) ui2SlideList(list, on);
+  if (dev) { dev.setAttribute('aria-expanded', String(on)); dev.classList.toggle('u2-open', on); }
   if (on && focus) {
     var to = list.querySelector('a.peer[href]:not([aria-disabled="true"])') || dev;
     if (to) { try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); } }
@@ -7083,7 +7140,7 @@ function strBack() {
   var aa = g('a11yMenu'), aaBtn = g('a11yTrigger');
   if (aaBtn && shown(aa)) { aaBtn.click(); return true; }
   if (keyActsOpen()) { closeKeyActs(true); return true; }
-  if (ui2On && shown(g('u2List'))) { ui2ToggleList(false); return true; }
+  if (ui2On && !g('u2List').hidden && shown(g('u2List'))) { ui2ToggleList(false); return true; }
   var out = Array.prototype.filter.call(document.querySelectorAll('[data-back]'), shown)[0];
   if (out) { out.click(); return true; }
   var find = g('panelBrowse'), up = g('btnBrowseBack');
