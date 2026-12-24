@@ -339,9 +339,14 @@ button.btn:active { background:var(--press); }
    Quiet text in brackets, "#7 (1 ×2)": a second name of the key, so no edge
    that gives it the weight of a control. */
 .khint { margin-inline-start:0.3em; font-weight:400; color:var(--muted); white-space:nowrap; }
+/* The streaming service of a key that is not radio: "#4 Spotify". No colour
+   and no dot, which read like a status. The line ends before the three dots in
+   the corner; a word that does not fit goes under the number. */
+.preset .num:has(.svc)::before { content:''; float:right; float:inline-end; width:16px; height:1em; }
+.preset .svc { font-weight:600; white-space:nowrap; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
 /* On a 320px phone "Deutsch-" is a hair wider than the text beside the logo. */
-@media (max-width:340px) { .preset .name { font-size:14px; } }
+@media (max-width:340px) { .preset .name { font-size:14px; } .preset .svc { font-size:10px; } }
 /* Three lines on a key: next to the logo a key's text column is about ten
    letters wide on a phone, so one long word alone takes two lines and a name
    like "Antenne Niedersachsen" lost its end. A tap cannot open it here, the
@@ -4016,6 +4021,13 @@ function keyNumHTML(n) {
   if (n <= 6) return escapeHtml(keyNum(n));
   return '<span aria-hidden="true">' + escapeHtml(keyNum(n)) + '</span><span class="khint" aria-hidden="true">' + escapeHtml(keyHintMark(n)) + '</span><span class="vh">' + escapeHtml(keySR(n) + ',') + '</span>';
 }
+// keyServiceHTML is the word after a key's number that says which streaming
+// service it plays: Spotify, Deezer, iHeartRadio, Pandora (brand names, the
+// same in every language). '' for radio and for music from the home.
+function keyServiceHTML(p) {
+  var s = p.type === 'spotify' ? 'Spotify' : (p.type === 'native' && p.source ? p.source : '');
+  return s ? ' <span class="svc">' + escapeHtml(s) + '</span>' : '';
+}
 function row2Filled(list) { return (list || []).some(function (p) { return p && p.slot > 6 && p.slot <= 12; }); }
 function row2Seen() { try { return localStorage.getItem(ROW2_SEEN_KEY) === '1'; } catch (e) { return true; } }
 function markRow2Seen() { try { localStorage.setItem(ROW2_SEEN_KEY, '1'); } catch (e) {} }
@@ -4282,10 +4294,8 @@ function renderPresetGrid() {
       div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
       const kb = spKeyBlock(p, spBlockInfo);
       if (kb) div.dataset.kb = kb.kind;
-      div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
-        // A Pandora or iHeartRadio key names its service (a brand name, the
-        // same in every language): the speaker's own client plays it.
-        (p.type === 'native' && p.source ? '<div class="num">' + escapeHtml(p.source) + '</div>' : '') + '</div>';
+      div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keyServiceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
+        '</div>';
       var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');
       div.classList.add('has-art'); div.insertBefore(art, div.firstChild);
       div.appendChild(renameButton(div, i, nm));

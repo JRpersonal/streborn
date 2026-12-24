@@ -2011,7 +2011,8 @@ html.ui2 .ui2-update-line:hover { background: var(--u-surface); }
 /* The "(1 ×2)" after the number of a key pressed twice, on the Keys cards,
    in the key editor and on the Spotify keys, in the layout's muted text
    colour (#1077). */
-html.ui2 .row2-hint { color: var(--u-muted); }
+html.ui2 .row2-hint,
+html.ui2 .key-service { color: var(--u-muted); }
 
 /* ---------- Spotify (phase 2) ----------
 

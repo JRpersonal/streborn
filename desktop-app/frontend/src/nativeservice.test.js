@@ -10,8 +10,7 @@ import {
   isNativeServicePreset,
   nativeServiceSaveable,
   nativeServiceBadge,
-  nativeServiceActive,
-} from './nativeservice.js';
+  nativeServiceActive, keyService, boxKeyService } from './nativeservice.js';
 
 const all = allSource();
 
@@ -80,5 +79,19 @@ describe('the app wires native keys', () => {
   it('never flattens a native key with a metadata self-heal', () => {
     const guard = srcOf('flattenable', { within: 'setPresetIfUnchanged' });
     expect(guard.slice(0, 200)).toContain('isNativeServicePreset(live)');
+  });
+});
+
+describe('the service word beside a key number', () => {
+  it('names a streaming service and stays silent on radio and music from the home', () => {
+    expect(keyService({ type: 'spotify' })).toBe('Spotify');
+    expect(keyService({ type: 'native', native: { source: 'DEEZER' } })).toBe('Deezer');
+    expect(keyService({ type: 'native', source: 'iHeartRadio' })).toBe('iHeartRadio');
+    expect(keyService({ type: 'radio' })).toBe('');
+    expect(keyService({ type: 'queue', source: 'MinimServer' })).toBe('');
+    expect(keyService(null)).toBe('');
+    expect(boxKeyService('SPOTIFY')).toBe('Spotify');
+    expect(boxKeyService('DEEZER')).toBe('Deezer');
+    expect(boxKeyService('LOCAL_INTERNET_RADIO')).toBe('');
   });
 });

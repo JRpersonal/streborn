@@ -40,6 +40,21 @@ export function nativeServiceBadge(p) {
   return nativeServiceLabel(p.native && p.native.source);
 }
 
+// keyService is the streaming service a key plays from, for the word beside its
+// number: 'Spotify', 'Deezer', 'iHeartRadio', 'Pandora'. '' for radio, which is
+// what a key holds unless it says otherwise, and for music from the home (a
+// media server's name stays in the key's details).
+export function keyService(p) {
+  if (!p) return '';
+  if (p.type === 'spotify') return 'Spotify';
+  return nativeServiceBadge(p);
+}
+
+// boxKeyService is the same for a key of the speaker's own (its source enum).
+export function boxKeyService(source) {
+  return String(source || '').trim().toUpperCase() === 'SPOTIFY' ? 'Spotify' : nativeServiceLabel(source);
+}
+
 // nativeServiceActive reports whether a native key is what the speaker plays:
 // its stored location is the speaker's now-playing location.
 export function nativeServiceActive(p, nowLocation) {
