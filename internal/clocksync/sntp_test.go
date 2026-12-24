@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/internet"
 )
 
 var testNow = time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
@@ -228,5 +230,51 @@ func TestCheckDriftBoundsItsQueries(t *testing.T) {
 	v, _ := CheckDrift(context.Background(), nil, []string{srv, srv, srv}, DriftThreshold)
 	if v.Step || v.Reason != ReasonWithin {
 		t.Errorf("in-time server: verdict %+v", v)
+	}
+}
+
+// publicConn is a connection to the loopback fake server that claims a remote
+// address of its own.
+type publicConn struct {
+	net.Conn
+	remote net.Addr
+}
+
+func (c publicConn) RemoteAddr() net.Addr { return c.remote }
+
+// After an outage the firmware may set the clock before STR's own HTTP clock
+// sync gets through, which then never reports the internet as back. The time
+// check that follows has to: seen live as "no internet" on a speaker that had
+// been online again for minutes. A router serving time on the LAN is no proof.
+func TestAPublicTimeServerClearsTheNoInternetVerdict(t *testing.T) {
+	for _, tc := range []struct {
+		name, remote string
+		mangle       func([]byte)
+		want         string
+	}{
+		{"public server", "9.9.9.9", nil, internet.StatusOK},
+		{"router on the LAN", "192.168.1.1", nil, internet.StatusUnreachable},
+		{"unusable answer", "9.9.9.9", func(b []byte) { b[1] = 0 }, internet.StatusUnreachable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prev := internet.Default
+			internet.Default = internet.New(nil)
+			t.Cleanup(func() { internet.Default = prev })
+			internet.Default.Failure("clocksync", internet.ReasonTimeout, nil)
+
+			srv := fakeServer(t, 0, tc.mangle)
+			dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+				c, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+				if err != nil {
+					return nil, err
+				}
+				return publicConn{c, &net.UDPAddr{IP: net.ParseIP(tc.remote), Port: 123}}, nil
+			}
+			time.Sleep(20 * time.Millisecond) // coarse clocks: the success must be later
+			CheckDrift(context.Background(), dial, []string{srv}, DriftThreshold)
+			if got, _ := internet.Default.Status(); got != tc.want {
+				t.Errorf("status %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

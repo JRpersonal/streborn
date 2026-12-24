@@ -30,6 +30,8 @@ import (
 	"math"
 	"net"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/internet"
 )
 
 // DriftThreshold is the offset from which the agent steps the clock. Below it
@@ -173,6 +175,14 @@ func QuerySNTP(ctx context.Context, dial DialFunc, server string) (SNTPSample, e
 		return SNTPSample{}, err
 	}
 	s.Server = server
+	// A genuine answer from a public time server proves the internet works.
+	// Without this a speaker whose clock the firmware set itself after an
+	// outage kept "no internet" for ten minutes, although it was back: the
+	// HTTP clock sync, which would have reported it, has nothing left to do.
+	// A router serving time on the LAN is no such proof.
+	if internet.IsPublicAddr(conn.RemoteAddr()) {
+		internet.ReportSuccess("sntp")
+	}
 	return s, nil
 }
 
