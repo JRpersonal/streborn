@@ -1857,7 +1857,7 @@
   "play.errSpotifyKeyAccountNoLogin": "Het Spotify-account staat niet op deze speaker",
   "play.errSpotifyPremiumHelp": "Het Spotify-account op deze speaker is een gratis account, en Spotify-presets spelen alleen met Spotify Premium. Als je dit account naar Premium overzet, start de speaker daarna opnieuw op. Wil je in plaats daarvan een ander Premium-account gebruiken, open Spotify dan met dat account op een apparaat in hetzelfde wifi-netwerk, tik op het apparaten-icoon, kies het item voor deze speaker dat eindigt op (STR), speel één nummer af en sla je Spotify-presets opnieuw op.",
   "play.errSpotifyLogin": "Tik in Spotify één keer op het item van deze speaker dat eindigt op (STR)",
-  "play.errSpotifyLoginHelp": "Spotify Premium nodig.\nOpen Spotify in hetzelfde wifi-netwerk, tik op het apparaten-icoon, kies het item van deze speaker dat eindigt op (STR) en speel een nummer af.",
+  "play.errSpotifyLoginHelp": "Spotify Premium nodig.\nOpen Spotify in hetzelfde wifi-netwerk, tik op het apparaten-icoon en kies het item van deze speaker dat eindigt op (STR).",
   "play.errMusicServerOff": "Mediaserver niet bereikbaar",
   "play.errMusicServerOffHelp": "De mediaserver {{name}} is niet bereikbaar. Zet hem aan en probeer het opnieuw.",
   "play.errMusicServerOffHelpAny": "De mediaserver is niet bereikbaar. Zet hem aan en probeer het opnieuw.",

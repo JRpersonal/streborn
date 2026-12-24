@@ -609,7 +609,7 @@
   "play.errSpotifyKeyAccountNoLogin": "Sen Spotify-tiliä ei ole tällä kaiuttimella",
   "play.errSpotifyPremiumHelp": "Tämän kaiuttimen Spotify-tili on ilmainen tili, ja Spotify-pikavalinnat toimivat vain Spotify Premiumilla. Jos päivität tämän tilin Premiumiin, käynnistä kaiutin sen jälkeen uudelleen. Jos haluat käyttää toista Premium-tiliä, avaa Spotify sillä tilillä laitteessa, joka on samassa Wi-Fi-verkossa, napauta laitekuvaketta, valitse tämän kaiuttimen kohta, joka päättyy (STR), toista mikä tahansa kappale ja tallenna Spotify-pikavalintasi uudelleen.",
   "play.errSpotifyLogin": "Napauta Spotifyssa kerran tämän kaiuttimen kohtaa, jonka lopussa on (STR)",
-  "play.errSpotifyLoginHelp": "Spotify Premium vaaditaan.\nAvaa Spotify samassa Wi-Fi-verkossa, napauta laitekuvaketta, valitse tämän kaiuttimen kohta, joka päättyy (STR), ja toista kappale.",
+  "play.errSpotifyLoginHelp": "Spotify Premium vaaditaan.\nAvaa Spotify samassa Wi-Fi-verkossa, napauta laitekuvaketta ja valitse tämän kaiuttimen kohta, joka päättyy (STR).",
   "play.errMusicServerOff": "Mediapalvelin ei ole käytettävissä",
   "play.errMusicServerOffHelp": "Mediapalvelin {{name}} ei ole käytettävissä. Käynnistä se ja yritä uudelleen.",
   "play.errMusicServerOffHelpAny": "Mediapalvelin ei ole käytettävissä. Käynnistä se ja yritä uudelleen.",
