@@ -2378,7 +2378,7 @@ async function buildShareButtons() {
         form.appendChild(lbl);
         var fb = shareEl('span', 'share-form-btns');
         var ok = shareEl('button', 'btn', x.label); ok.type = 'submit';
-        var cancel = shareEl('button', 'btn', ui.cancel || ''); cancel.type = 'button';
+        var cancel = shareEl('button', 'btn', ui.cancel || ''); cancel.type = 'button'; cancel.dataset.back = '';
         fb.appendChild(ok); fb.appendChild(cancel); form.appendChild(fb);
         var reset = shareEl('button', 'share-reset', ui.mastodonChange || '');
         reset.type = 'button';
@@ -4552,7 +4552,7 @@ function renderXferForm() {
   }
   var row = xferEl('div', 'row c2');
   var no = xferEl('button', 'btn', T.renCancel);
-  no.type = 'button'; no.id = 'btnXferNo';
+  no.type = 'button'; no.id = 'btnXferNo'; no.dataset.back = '';
   no.addEventListener('click', closeXfer);
   var go = xferEl('button', 'btn xfgo', T.xfBtn);
   go.type = 'button'; go.id = 'btnXferGo';
@@ -4607,7 +4607,7 @@ function renderXferResult(sum) {
   sum.lines.forEach(function (l) { msg.appendChild(xferEl('p', '', l)); });
   card.appendChild(msg);
   var close = xferEl('button', 'btn', T.xfClose);
-  close.type = 'button'; close.id = 'btnXferClose';
+  close.type = 'button'; close.id = 'btnXferClose'; close.dataset.back = '';
   close.addEventListener('click', closeXfer);
   card.appendChild(close);
   try { close.focus({ preventScroll: true }); } catch (e) {}
@@ -4715,7 +4715,7 @@ function startRename(tile, slot, current) {
   var ok = document.createElement('button');
   ok.type = 'button'; ok.className = 'btn'; ok.textContent = T.renSave;
   var no = document.createElement('button');
-  no.type = 'button'; no.className = 'btn'; no.textContent = T.renCancel;
+  no.type = 'button'; no.className = 'btn'; no.textContent = T.renCancel; no.dataset.back = '';
   row.appendChild(ok); row.appendChild(no);
   box.appendChild(row);
   // Clearing the key (#1949) lives in the same editor, under Save and
@@ -4756,7 +4756,7 @@ function startRename(tile, slot, current) {
     yes.type = 'button'; yes.className = 'btn danger'; yes.textContent = T.keyClearYes;
     yes.setAttribute('aria-label', T.keyClear + ': ' + keySR(slot) + ' ' + current);
     var back = document.createElement('button');
-    back.type = 'button'; back.className = 'btn'; back.textContent = T.renCancel;
+    back.type = 'button'; back.className = 'btn'; back.textContent = T.renCancel; back.dataset.back = '';
     crow.appendChild(yes); crow.appendChild(back);
     box.appendChild(crow);
     yes.addEventListener('click', async function () {
@@ -4904,7 +4904,7 @@ function renderMoveOffer(host, c, toSlot, opts) {
   go.addEventListener('click', function(){ doPresetMove(c.slot, toSlot, opts); });
   host.appendChild(go);
   var keep = document.createElement('button');
-  keep.className = 'btn'; keep.type = 'button';
+  keep.className = 'btn'; keep.type = 'button'; keep.dataset.back = '';
   keep.style.width = '100%'; keep.style.marginTop = '8px';
   keep.textContent = fmt(T.mvKeep, { from: keyName(c.slot) });
   keep.addEventListener('click', function(){ if (opts.clear) opts.clear(); });
@@ -7038,6 +7038,30 @@ function showTab(name) {
   });
 })();
 
+/* strBack undoes the innermost step for the phone's Back key and says whether
+   there was one. Only the mobile app calls it (it asks before Back leaves the
+   page); in a browser nothing does, so Back there is the browser's own. An
+   open menu closes first, then whatever has a way out of its own on screen:
+   the Cancel, Keep or Close button marked data-back, so a new editor or
+   question only has to mark its button. Then one library folder up, then the
+   Play tab. It only moves the page, it never sends the speaker a command. */
+function strBack() {
+  var g = function(id){ return document.getElementById(id); };
+  var shown = function(el){ return !!el && !el.disabled && el.getClientRects().length > 0; };
+  var aa = g('a11yMenu'), aaBtn = g('a11yTrigger');
+  if (aaBtn && shown(aa)) { aaBtn.click(); return true; }
+  if (keyActsOpen()) { closeKeyActs(true); return true; }
+  if (ui2On && shown(g('u2List'))) { ui2ToggleList(false); return true; }
+  var out = Array.prototype.filter.call(document.querySelectorAll('[data-back]'), shown)[0];
+  if (out) { out.click(); return true; }
+  var find = g('panelBrowse'), up = g('btnBrowseBack');
+  if (favEdit && shown(find)) { favSetEdit(false); return true; }
+  if (brStack.length && shown(up)) { up.click(); return true; }
+  if (!shown(g('panelPlay'))) { showTab('Play'); return true; }
+  return false;
+}
+window.strBack = strBack;
+
 /* The reserved space under the content is MEASURED from the bar, never assumed.
    The CSS reserves a sensible amount, but the bar's real height depends on the
    text size, on how a locale wraps its labels, and on how a given browser
@@ -8714,7 +8738,7 @@ function renderUnstarConfirm(host, st, err, onKeep, onFail, onDone) {
     ' ' + (T.favKeepRec || 'It stays in Recently played.');
   host.appendChild(q);
   var no = document.createElement('button');
-  no.className = 'btn'; no.type = 'button';
+  no.className = 'btn'; no.type = 'button'; no.dataset.back = '';
   no.textContent = T.recClearNo || 'Keep';
   no.addEventListener('click', function () { onKeep(); });
   var yes = document.createElement('button');
@@ -9023,7 +9047,7 @@ async function openSlotPicker(idx) {
   box.appendChild(grid);
 
   var back = document.createElement('button');
-  back.className = 'btn'; back.type = 'button';
+  back.className = 'btn'; back.type = 'button'; back.dataset.back = '';
   back.style.width = '100%'; back.style.marginTop = '10px';
   back.textContent = T.back;
   back.addEventListener('click', function(){ renderResults(); });
@@ -9661,7 +9685,7 @@ function alarmEditorHtml(a) {
     '<div class="msg">' + escapeHtml(T.alarmSnoozeHint) + '</div>' +
     '<div class="row" style="margin-top:10px" id="alarmBtns">' +
       '<button class="btn" type="button" id="btnAlarmSave" style="flex:1">' + escapeHtml(T.alarmSave) + '</button>' +
-      '<button class="btn" type="button" id="btnAlarmCancel" style="flex:1">' + escapeHtml(T.alarmCancel) + '</button>' +
+      '<button class="btn" type="button" id="btnAlarmCancel" data-back style="flex:1">' + escapeHtml(T.alarmCancel) + '</button>' +
       (alarmDraftIdx >= 0 ? '<button class="btn" type="button" id="btnAlarmDel" style="flex:1">' + escapeHtml(T.alarmDelete) + '</button>' : '') +
     '</div>' +
   '</div>';
@@ -12087,7 +12111,7 @@ function renderRecentFoot(confirming, err) {
   q.textContent = T.recClearQ || '';
   foot.appendChild(q);
   var no = document.createElement('button');
-  no.className = 'btn'; no.type = 'button'; no.id = 'btnRecentClearNo';
+  no.className = 'btn'; no.type = 'button'; no.id = 'btnRecentClearNo'; no.dataset.back = '';
   no.textContent = T.recClearNo || 'Keep';
   no.addEventListener('click', function(){ renderRecentFoot(false, ''); });
   var yes = document.createElement('button');
