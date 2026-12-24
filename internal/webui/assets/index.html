@@ -4776,8 +4776,31 @@ function startRename(tile, slot, current) {
   });
 
   tile.parentNode.replaceChild(box, tile);
+  keepAboveKeyboard(box);
   input.focus();
   input.select();
+}
+
+// keepAboveKeyboard moves an open editor up under the header once the
+// on-screen keyboard is there. The browser only keeps the text field itself in
+// view, so on an iPhone Save, Cancel and Clear key ended up behind the keyboard
+// (#1587). Only the visual viewport shrinks for a keyboard, so that is the size
+// to watch; the listener goes away with the editor.
+var KEYBOARD_MIN_PX = 120; // less than this is a browser toolbar, not a keyboard
+var KEYBOARD_BAR_PX = 60;  // the bar iOS floats above its keyboard
+function keepAboveKeyboard(box) {
+  var vv = window.visualViewport;
+  if (!vv) return;
+  var full = vv.height;
+  var onResize = function () {
+    if (!box.isConnected) { vv.removeEventListener('resize', onResize); return; }
+    if (full - vv.height < KEYBOARD_MIN_PX) return;
+    var r = box.getBoundingClientRect();
+    if (r.bottom <= vv.offsetTop + vv.height - KEYBOARD_BAR_PX) return;
+    var head = document.querySelector('header');
+    window.scrollBy(0, r.top - (head ? head.getBoundingClientRect().bottom : 0) - 8);
+  };
+  vv.addEventListener('resize', onResize);
 }
 
 // clearPresetSlot empties one key: DELETE /api/presets/<n>, the call the
