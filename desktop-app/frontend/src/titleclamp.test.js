@@ -63,7 +63,7 @@ describe('two-line names on the phone remote', () => {
 
   it('clamps the now-playing title, the key tiles and the Recently played names, each with its title', () => {
     expect(phone).toContain(`'<span class="now clamp2" title="' + escapeHtml(name) + '">'`);
-    expect(phone).toContain(`<div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(nm) + '</div>`);
+    expect(phone).toContain(`<div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>`);
     expect(phone).toMatch(/nmT\.className = 'clamp2';\s*nmT\.textContent = e\.cardName \|\| e\.cardURL \|\| '';\s*nmT\.title = nmT\.textContent;/);
   });
 });
