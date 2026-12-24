@@ -609,7 +609,7 @@
   "play.errSpotifyKeyAccountNoLogin": "A conta do Spotify dela não está nesta caixa de som",
   "play.errSpotifyPremiumHelp": "A conta do Spotify nesta caixa de som é gratuita, e as predefinições do Spotify só tocam com Spotify Premium. Se você passar esta conta para o Premium, reinicie a caixa de som depois. Para usar outra conta Premium, abra o Spotify com essa conta em um dispositivo na mesma rede Wi-Fi, toque no ícone de dispositivos, escolha a entrada desta caixa de som que termina em (STR), toque qualquer faixa e salve de novo suas predefinições do Spotify.",
   "play.errSpotifyLogin": "No Spotify, toque uma vez na entrada desta caixa de som que termina em (STR)",
-  "play.errSpotifyLoginHelp": "É preciso ter o Spotify Premium.\nAbra o Spotify na mesma rede Wi-Fi, toque no ícone de dispositivos, escolha a entrada desta caixa de som que termina em (STR) e toque uma faixa.",
+  "play.errSpotifyLoginHelp": "É preciso ter o Spotify Premium.\nAbra o Spotify na mesma rede Wi-Fi, toque no ícone de dispositivos e escolha a entrada desta caixa de som que termina em (STR).",
   "play.errMusicServerOff": "Servidor de mídia indisponível",
   "play.errMusicServerOffHelp": "O servidor de mídia {{name}} está indisponível. Ligue-o e tente de novo.",
   "play.errMusicServerOffHelpAny": "O servidor de mídia está indisponível. Ligue-o e tente de novo.",

@@ -612,7 +612,15 @@ func restartKnownAndNotBack(r failureReport) bool {
 	if strings.TrimSpace(log) == "" {
 		log = r.History
 	}
-	return restartPendingIn(log, r.Host) && !speakerAnswersNow(r)
+	if speakerAnswersNow(r) {
+		return false
+	}
+	if restartPendingIn(log, r.Host) {
+		return true
+	}
+	// An app that was restarted since has a fresh log; the journal still
+	// knows the install the speaker hung after (hungafterrestart.go).
+	return r.Facts.PingRan && r.Facts.PingAlive && journalRestartPending(r.History, r.Host)
 }
 
 // hasAdvice reports whether one of the collected paragraphs is (or starts

@@ -609,7 +609,7 @@
   "play.errSpotifyKeyAccountNoLogin": "Das Spotify-Konto der Taste fehlt auf diesem Lautsprecher",
   "play.errSpotifyPremiumHelp": "Das Spotify-Konto auf diesem Lautsprecher ist ein kostenloses Konto, und Spotify-Presets spielen nur mit Spotify Premium. Wenn du dieses Konto auf Premium umstellst, starte den Lautsprecher danach neu. Um stattdessen ein anderes Premium-Konto zu nutzen, öffne Spotify mit diesem Konto auf einem Gerät im selben WLAN, tippe auf das Geräte-Symbol, wähle den Eintrag für diesen Lautsprecher mit (STR) am Ende, spiele einmal einen Titel und speichere deine Spotify-Presets neu.",
   "play.errSpotifyLogin": "Tippe in Spotify einmal auf den Eintrag dieses Lautsprechers mit (STR) am Ende",
-  "play.errSpotifyLoginHelp": "Spotify Premium nötig.\nÖffne Spotify im selben WLAN, tippe auf das Geräte-Symbol, wähle den Eintrag dieses Lautsprechers mit (STR) am Ende und spiele einen Titel.",
+  "play.errSpotifyLoginHelp": "Spotify Premium nötig.\nÖffne Spotify im selben WLAN, tippe auf das Geräte-Symbol und wähle den Eintrag dieses Lautsprechers mit (STR) am Ende.",
   "play.errMusicServerOff": "Medienserver nicht erreichbar",
   "play.errMusicServerOffHelp": "Der Medienserver {{name}} ist nicht erreichbar. Schalte ihn ein und versuch es noch einmal.",
   "play.errMusicServerOffHelpAny": "Der Medienserver ist nicht erreichbar. Schalte ihn ein und versuch es noch einmal.",

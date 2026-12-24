@@ -594,6 +594,15 @@ func (a *App) installUnlockOrAdvise(r *installRun) bool {
 			"\n\n" + restartedNotBackAdvice
 		a.logger.Warn("install_str: preflight, speaker silent since our own post-unlock restart; not blaming the network",
 			"host", host, "since", since.Round(time.Second), "unlock", unlockOutcome)
+	} else if a.hungSinceInstallRestart(host) {
+		// The same, days later and from an app that was restarted since:
+		// the journal has the install, and the speaker answers a ping and
+		// nothing else (hungafterrestart.go).
+		res.Code = "not-back-after-restart"
+		res.Message = withFW("An earlier install attempt restarted this speaker, and it has not finished starting since: it answers a ping, and nothing else.") +
+			"\n\n" + restartedNotBackAdvice
+		a.logger.Warn("install_str: preflight, speaker hung since an earlier install's restart; not blaming the network",
+			"host", host, "unlock", unlockOutcome)
 	} else {
 		res.Code = "not-reachable"
 		res.Message = withFW("The speaker is not reachable on the network (no answer on SSH port 22, the Bose port 8090, or the media port 8091 at "+host+").") +

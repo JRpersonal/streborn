@@ -1857,7 +1857,7 @@
   "play.errSpotifyKeyAccountNoLogin": "Tā Spotify konta šajā skaļrunī nav",
   "play.errSpotifyPremiumHelp": "Šā skaļruņa Spotify konts ir bezmaksas konts, un Spotify priekšiestatījumi atskaņojas tikai ar Spotify Premium. Ja pārslēgsi šo kontu uz Premium, pēc tam restartē skaļruni. Lai tā vietā izmantotu citu Premium kontu, atver Spotify ar to kontu ierīcē tajā pašā Wi-Fi tīklā, pieskaries ierīču ikonai, izvēlies šā skaļruņa ierakstu, kas beidzas ar (STR), atskaņo vienu dziesmu un vēlreiz saglabā Spotify priekšiestatījumus.",
   "play.errSpotifyLogin": "Spotify vienreiz pieskaries šā skaļruņa ierakstam, kas beidzas ar (STR)",
-  "play.errSpotifyLoginHelp": "Vajag Spotify Premium.\nAtver Spotify tajā pašā Wi-Fi tīklā, pieskaries ierīču ikonai, izvēlies šā skaļruņa ierakstu, kas beidzas ar (STR), un atskaņo dziesmu.",
+  "play.errSpotifyLoginHelp": "Vajag Spotify Premium.\nAtver Spotify tajā pašā Wi-Fi tīklā, pieskaries ierīču ikonai un izvēlies šā skaļruņa ierakstu, kas beidzas ar (STR).",
   "play.errMusicServerOff": "Multivides serveris nav pieejams",
   "play.errMusicServerOffHelp": "Multivides serveris {{name}} nav pieejams. Ieslēdz to un mēģini vēlreiz.",
   "play.errMusicServerOffHelpAny": "Multivides serveris nav pieejams. Ieslēdz to un mēģini vēlreiz.",

@@ -609,7 +609,7 @@
   "play.errSpotifyKeyAccountNoLogin": "Dens Spotify-konto er ikke på denne højttaler",
   "play.errSpotifyPremiumHelp": "Spotify-kontoen på denne højttaler er en gratis konto, og Spotify-forudindstillinger spiller kun med Spotify Premium. Hvis du opgraderer kontoen til Premium, så genstart højttaleren bagefter. Vil du hellere bruge en anden Premium-konto, så åbn Spotify med den konto på en enhed på samme Wi-Fi, tryk på enhedsikonet, vælg denne højttalers post, der ender på (STR), afspil et vilkårligt nummer, og gem dine Spotify-forudindstillinger igen.",
   "play.errSpotifyLogin": "Tryk én gang i Spotify på denne højttalers post, der ender på (STR)",
-  "play.errSpotifyLoginHelp": "Spotify Premium kræves.\nÅbn Spotify på samme Wi-Fi, tryk på enhedsikonet, vælg posten for denne højttaler, der ender på (STR), og afspil et nummer.",
+  "play.errSpotifyLoginHelp": "Spotify Premium kræves.\nÅbn Spotify på samme Wi-Fi, tryk på enhedsikonet, og vælg posten for denne højttaler, der ender på (STR).",
   "play.errMusicServerOff": "Medieserveren er ikke tilgængelig",
   "play.errMusicServerOffHelp": "Medieserveren {{name}} er ikke tilgængelig. Tænd den, og prøv igen.",
   "play.errMusicServerOffHelpAny": "Medieserveren er ikke tilgængelig. Tænd den, og prøv igen.",

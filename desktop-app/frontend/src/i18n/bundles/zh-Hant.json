@@ -609,7 +609,7 @@
   "play.errSpotifyKeyAccountNoLogin": "按鍵的 Spotify 帳號不在這台喇叭上",
   "play.errSpotifyPremiumHelp": "這台喇叭上的 Spotify 帳號是免費帳號，而 Spotify 預設只有在 Spotify Premium 下才會播放。如果你把這個帳號升級成 Premium，之後請重新啟動喇叭。若要改用另一個 Premium 帳號，請在同一個 Wi-Fi 的裝置上用那個帳號開啟 Spotify，點裝置圖示，選結尾是 (STR) 的這台喇叭項目，隨便播一首歌，然後重新儲存你的 Spotify 預設。",
   "play.errSpotifyLogin": "在 Spotify 中點一次這台喇叭以 (STR) 結尾的項目",
-  "play.errSpotifyLoginHelp": "需要 Spotify Premium。\n在同一個 Wi-Fi 下開啟 Spotify，點裝置圖示，選這台喇叭結尾是 (STR) 的項目，然後播一首歌。",
+  "play.errSpotifyLoginHelp": "需要 Spotify Premium。\n在同一個 Wi-Fi 下開啟 Spotify，點裝置圖示，選這台喇叭結尾是 (STR) 的項目。",
   "play.errMusicServerOff": "媒體伺服器無法使用",
   "play.errMusicServerOffHelp": "媒體伺服器 {{name}} 無法使用。請開啟它後再試一次。",
   "play.errMusicServerOffHelpAny": "媒體伺服器無法使用。請開啟它後再試一次。",
