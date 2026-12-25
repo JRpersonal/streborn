@@ -61,7 +61,7 @@ test.describe('phone: the beta open, on an iPhone', () => {
 
   test('the note leads to the card, which shows only the iPhone way, once', async ({ phone }) => {
     const { page } = phone;
-    const T = await page.evaluate(() => ({ note: window.T.abNoteBeta, open: window.T.abNoteOpen, ios: window.T.abIphoneBtn, android: window.T.abGroupBtn }));
+    const T = await page.evaluate(() => ({ note: window.T.abNoteBeta, open: window.T.abNoteOpen, ios: window.T.abIphoneBtn, testflight: window.T.abTestflightBtn, android: window.T.abGroupBtn }));
     const note = page.locator('#appBetaNote');
     await expect(note).toBeVisible();
     await expect(note).toContainText(T.note);
@@ -71,6 +71,7 @@ test.describe('phone: the beta open, on an iPhone', () => {
     const card = page.locator('#appBetaCard');
     await expect(card).toBeVisible();
     await expect(card.getByRole('link', { name: T.ios })).toHaveAttribute('href', BETA.ios);
+    await expect(card.getByRole('link', { name: T.testflight })).toHaveAttribute('href', 'https://apps.apple.com/app/testflight/id899247664');
     await expect(card.getByRole('link', { name: T.android })).toHaveCount(0);
     await expect(page.locator('#appBetaDot')).toHaveCount(0);
     if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/phone-mobile-app-card.png`, animations: 'disabled' });
