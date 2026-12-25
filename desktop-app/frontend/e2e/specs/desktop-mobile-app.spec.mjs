@@ -48,7 +48,7 @@ test.describe('UI 2.0, the beta open', () => {
     await expect(view).toBeVisible();
     await expect(view).toContainText(en('mobileApp.intro'));
     await expect(view).toContainText(en('mobileApp.androidStay'));
-    await expect(view.locator('.mapp-qr svg')).toHaveCount(3);
+    await expect(view.locator('.mapp-qr svg')).toHaveCount(4);
     await expect(tab.locator('.nav-newdot')).toHaveCount(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/ui2-mobile-app-tab.png` });
 

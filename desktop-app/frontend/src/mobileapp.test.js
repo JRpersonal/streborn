@@ -4,7 +4,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import {
   normalizeMobileBeta, isOpen, mobileAppTabLabel, mobileAppViewHTML, mobileAppCardHTML,
-  cardWanted, cardClosed, closeCard, CARD_CLOSED_KEYS, DEFAULT_FEEDBACK,
+  cardWanted, cardClosed, closeCard, CARD_CLOSED_KEYS, DEFAULT_FEEDBACK, TESTFLIGHT_APP,
 } from './mobileapp.js';
 import { t } from './i18n/index.js';
 import en from './i18n/bundles/en.json';
@@ -81,7 +81,8 @@ describe('the tab', () => {
     expect(html).toContain(t('mobileApp.needs'));
     expect(html).toContain(t('mobileApp.androidStay'));
     for (const url of [TF, GRP, OPT]) expect(html).toContain(`data-mapp-url="${url}"`);
-    expect(html.match(/<svg /g)).toHaveLength(3);
+    expect(html).toContain(`data-mapp-url="${TESTFLIGHT_APP}"`);
+    expect(html.match(/<svg /g)).toHaveLength(4);
     expect(html).toContain(`data-mapp-url="${FB}"`);
   });
 
@@ -95,10 +96,18 @@ describe('the tab', () => {
   it('keeps a step whose link is not there yet, without a button or code', () => {
     const html = mobileAppViewHTML(normalizeMobileBeta({ state: 'beta', ios: TF }));
     expect(html).toContain(`data-mapp-url="${TF}"`);
-    expect(html.match(/<svg /g)).toHaveLength(1);
+    expect(html.match(/<svg /g)).toHaveLength(2);
     expect(html).toContain(t('mobileApp.androidSteps'));
     expect(html).toContain(t('mobileApp.linkSoon'));
     expect(html).toContain(`data-mapp-url="${DEFAULT_FEEDBACK}"`);
+  });
+
+  it('while Apple reviews the beta offers TestFlight and says why the link is missing', () => {
+    const html = mobileAppViewHTML(normalizeMobileBeta({ state: 'beta', androidGroup: GRP, androidOptIn: OPT }));
+    expect(html).toContain(`data-mapp-url="${TESTFLIGHT_APP}"`);
+    expect(html).toContain(t('mobileApp.iphoneSoon'));
+    expect(html).not.toContain(t('mobileApp.linkSoon'));
+    expect(html.match(/<svg /g)).toHaveLength(3);
   });
 
   it('is empty while the switch is off', () => {

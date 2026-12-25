@@ -44,6 +44,10 @@ const HOSTS = Object.freeze({
   androidStore: 'play.google.com',
 });
 
+// Apple's own app for test versions: every iPhone needs it before the
+// invitation opens, so it gets a button and a code too.
+export const TESTFLIGHT_APP = 'https://apps.apple.com/app/testflight/id899247664';
+
 function okLink(field, raw) {
   if (typeof raw !== 'string' || !raw) return '';
   let u;
@@ -100,11 +104,11 @@ function qrBlock(url, label) {
 // platformSection is one way in: a heading, the steps, a button and a code per
 // link. A link that is not there yet keeps the step and says it follows
 // shortly.
-function platformSection(cls, title, steps, links, extra = '') {
+function platformSection(cls, title, steps, links, extra = '', soonText = t('mobileApp.linkSoon')) {
   const have = links.filter((l) => l.url);
   const buttons = have.map((l, i) => linkButton(l.url, l.label, i === have.length - 1)).join('');
   const codes = have.map((l) => qrBlock(l.url, l.label)).join('');
-  const soon = have.length < links.length ? `<p class="mapp-soon">${escapeHtml(t('mobileApp.linkSoon'))}</p>` : '';
+  const soon = have.length < links.length ? `<p class="mapp-soon">${escapeHtml(soonText)}</p>` : '';
   return `<section class="mapp-sec ${cls}">`
     + `<h3 class="mapp-sec-title">${escapeHtml(title)}</h3>`
     + `<p class="mapp-steps">${escapeHtml(steps)}</p>`
@@ -124,7 +128,10 @@ export function mobileAppViewHTML(cfg) {
     secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), t('mobileApp.storeIphoneSteps'), [{ url: cfg.iosStore, label: t('mobileApp.appStoreBtn') }]));
     secs.push(platformSection('mapp-android', t('mobileApp.android'), t('mobileApp.storeAndroidSteps'), [{ url: cfg.androidStore, label: t('mobileApp.playBtn') }]));
   } else {
-    secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), t('mobileApp.iphoneSteps'), [{ url: cfg.ios, label: t('mobileApp.iphoneBtn') }]));
+    secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), t('mobileApp.iphoneSteps'), [
+      { url: TESTFLIGHT_APP, label: t('mobileApp.testflightBtn') },
+      { url: cfg.ios, label: t('mobileApp.iphoneBtn') },
+    ], '', t('mobileApp.iphoneSoon')));
     secs.push(platformSection('mapp-android', t('mobileApp.android'), t('mobileApp.androidSteps'), [
       { url: cfg.androidGroup, label: t('mobileApp.androidGroupBtn') },
       { url: cfg.androidOptIn, label: t('mobileApp.androidOptInBtn') },
