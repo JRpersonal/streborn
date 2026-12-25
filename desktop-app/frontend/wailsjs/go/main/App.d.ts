@@ -373,6 +373,8 @@ export function RevealUpdateFile(arg1:string):Promise<void>;
 
 export function RunFleetUpdate(arg1:Array<main.FleetTarget>):Promise<main.FleetOutcome>;
 
+export function RunSavedGroup(arg1:string,arg2:number,arg3:string,arg4:boolean):Promise<Record<string, any>>;
+
 export function RunSpeakerUpdate(arg1:string,arg2:number,arg3:string,arg4:string):Promise<main.UpdateOutcome>;
 
 export function SaveArcadeScreenshot(arg1:string,arg2:number,arg3:string):Promise<string>;
@@ -464,6 +466,8 @@ export function SetOTARunning(arg1:boolean):Promise<void>;
 export function SetPreset(arg1:string,arg2:number,arg3:number,arg4:string,arg5:string,arg6:string,arg7:number,arg8:string,arg9:string):Promise<void>;
 
 export function SetResumeOnPowerOn(arg1:string,arg2:number,arg3:boolean):Promise<void>;
+
+export function SetSavedGroupAutostart(arg1:string,arg2:number,arg3:string,arg4:boolean):Promise<Record<string, any>>;
 
 export function SetSpotifyQuality(arg1:string,arg2:number,arg3:number):Promise<main.SpotifyQualityState>;
 

@@ -126,3 +126,31 @@ func TestTheFileKeepsTheCurrentGroupAtTheTopLevel(t *testing.T) {
 		t.Fatalf("current group not at the top level: %+v", got)
 	}
 }
+
+// TestForgetPermanentKeepsTheGroup: switching a permanent group off keeps the
+// group that may be playing on record, drops one that was set aside, and never
+// touches a permanent group with another name.
+func TestForgetPermanentKeepsTheGroup(t *testing.T) {
+	perm := Zone{Master: "A", Name: "Evening", Permanent: true, Slaves: []Member{{DeviceID: "B"}}}
+	s := &Store{path: filepath.Join(t.TempDir(), "zones.json")}
+	if err := s.Set(perm); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.ForgetPermanent("Party"); ok || err != nil {
+		t.Fatalf("another name: %v %v", ok, err)
+	}
+	if ok, err := s.ForgetPermanent("evening"); !ok || err != nil {
+		t.Fatalf("own name: %v %v", ok, err)
+	}
+	if z, ok := s.Get(); !ok || z.Permanent || len(z.Slaves) != 1 {
+		t.Fatalf("group %+v %v", z, ok)
+	}
+	_ = s.Set(perm)
+	_ = s.Set(Zone{Master: "A", Slaves: []Member{{DeviceID: "C"}}})
+	if ok, _ := s.ForgetPermanent("Evening"); !ok {
+		t.Fatal("the set-aside group must go")
+	}
+	if _, still := s.Standing(); still {
+		t.Fatal("standing group still there")
+	}
+}

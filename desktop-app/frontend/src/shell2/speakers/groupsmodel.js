@@ -89,6 +89,8 @@ export function focusKeyOf(el) {
     ['zone-card', ['data-id']],
     ['gk-key', ['data-gk']],
     ['gk-remove', ['data-gk']],
+    ['gk-run', ['data-gk']],
+    ['gk-auto', ['data-gk']],
     ['stale-stereo-fix', ['data-stale']],
     ['ui2-grp-act', ['data-ui2-act', 'data-key']],
   ];

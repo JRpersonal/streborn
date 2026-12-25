@@ -249,6 +249,32 @@ func (s *Store) Forget() error {
 	return s.Save()
 }
 
+// ForgetPermanent stops the saved permanent group from forming again and leaves
+// everything else as it is: a permanent group that is the current one stays on
+// record as an ordinary group (it may be playing), one that was set aside is
+// dropped. A permanent group with a name other than name is left alone; one
+// without a name matches. Reports whether there was one to stop.
+func (s *Store) ForgetPermanent(name string) (bool, error) {
+	match := func(z *Zone) bool {
+		return z != nil && z.Permanent && (z.Name == "" || strings.EqualFold(strings.TrimSpace(z.Name), strings.TrimSpace(name)))
+	}
+	s.mu.Lock()
+	changed := false
+	if match(s.zone) {
+		z := *s.zone
+		z.Permanent = false
+		s.zone, changed = &z, true
+	}
+	if match(s.standing) {
+		s.standing, changed = nil, true
+	}
+	s.mu.Unlock()
+	if !changed {
+		return false, nil
+	}
+	return true, s.Save()
+}
+
 // Save writes the current state atomically. Standalone is persisted as an
 // empty JSON object so the file's presence still signals "managed by STR".
 func (s *Store) Save() error {

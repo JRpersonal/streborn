@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/JRpersonal/streborn/speakername"
 )
@@ -289,6 +290,43 @@ func (a *App) SaveGroupKeys(host string, port int, doc map[string]any) error {
 	a.logger.Info("group keys: saving", "host", host,
 		"templates", len(anySlice(doc["templates"])), "bindings", len(anyMap(doc["bindings"])))
 	return a.boxPut(host, port, "/api/groupkeys", doc)
+}
+
+// RunSavedGroup starts or stops one saved group of the speaker (#2777) and
+// hands back the agent's answer ({ok, outcome} or {ok:false, error, kind}).
+// The budget is the agent's own: a start may wake speakers first.
+func (a *App) RunSavedGroup(host string, port int, name string, start bool) (map[string]any, error) {
+	action := "stop"
+	if start {
+		action = "start"
+	}
+	return a.savedGroupPost(host, port, "/api/groupkeys/run", map[string]any{"name": name, "action": action})
+}
+
+// SetSavedGroupAutostart switches "start automatically" of one saved group.
+func (a *App) SetSavedGroupAutostart(host string, port int, name string, on bool) (map[string]any, error) {
+	return a.savedGroupPost(host, port, "/api/groupkeys/autostart", map[string]any{"name": name, "on": on})
+}
+
+func (a *App) savedGroupPost(host string, port int, path string, body map[string]any) (map[string]any, error) {
+	b, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := a.boxDoTimeout(host, port, http.MethodPost, path, "application/json", string(b), 80*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, readHTTPError(resp)
+	}
+	var out map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	a.logger.Info("saved group", "host", host, "path", path, "request", body, "ok", out["ok"], "outcome", out["outcome"], "err", out["error"])
+	return out, nil
 }
 
 // --- Key actions: the sleep timer on a thumbs key of one remote ------------

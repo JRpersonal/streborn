@@ -10,11 +10,11 @@ import { speakerIconHTML } from '../speakericon.js';
 import { up } from '../boxes.js';
 import { $, escapeHtml, escapeAttr, getBoxLabel, balanceLabel, groupFollowerNames, STEREO_ICON, GROUP_ICON } from '../utils.js';
 import { t, getLocale } from '../i18n/index.js';
-import { FormZone, DissolveZone, ForgetPermanentGroup, RemoveGroupMember, DissolveStereoPair, PushStereoPairNameToBox, WakeBox, BrowserOpenURL, readBoxBalance, GetGroupKeys, SaveGroupKeys, GetWebhooks, GetKeyActions } from '../api.js';
+import { FormZone, RunSavedGroup, SetSavedGroupAutostart, DissolveZone, ForgetPermanentGroup, RemoveGroupMember, DissolveStereoPair, PushStereoPairNameToBox, WakeBox, BrowserOpenURL, readBoxBalance, GetGroupKeys, SaveGroupKeys, GetWebhooks, GetKeyActions } from '../api.js';
 // Group keys (#863): a saved group on a thumbs key of one speaker's remote.
 // The pure document helpers live in groupkeys.js; this view only paints and
 // writes the document of the speaker whose remote is used.
-import { gkMembersForSave, normalizeDoc, templateFromBoxes, templateFromStored, validateTemplate, withTemplate, withoutTemplate, keyOf, bindKey, describeTemplate, groupKeyWebhookWarnKey } from '../groupkeys.js';
+import { gkMembersForSave, normalizeDoc, templateFromBoxes, templateFromStored, validateTemplate, withTemplate, withoutTemplate, keyOf, bindKey, describeTemplate, savedGroupLive, savedGroupAutostart, groupKeyWebhookWarnKey } from '../groupkeys.js';
 import { normalizeKeyActions, sleepOn, snoozeOn, bassOn, playModeOn } from '../keyactions.js';
 // Group membership + the shared zoneLive poll live in groups.js: ONE
 // implementation for this tab, the music-tab frames and the group chips.
@@ -1036,7 +1036,8 @@ const gk = {
   unsupported: false, // the speaker's agent predates /api/groupkeys
   name: '',       // the template name being typed
   msg: '',        // last save/load outcome (HTML)
-  busy: false,    // a save in flight
+  busy: false,    // a save, a start or a stop in flight
+  running: '',    // the saved group being started or stopped
 };
 
 // gkRemoteBox is the speaker whose remote the section edits: the user's
@@ -1126,8 +1127,11 @@ function renderGroupKeysSection(strBoxes) {
   } else {
     list = `<div class="gk-list">` + doc.templates.map(tp => {
       const key = keyOf(doc, tp.name);
-      const perm = tp.permanent
-        ? ` <span class="box-group-perm" title="${escapeAttr(t('speaker.permanentTitle'))}">&#128257; ${escapeHtml(t('speaker.permanentBadge'))}</span>` : '';
+      const main = strBoxes.find(b => up(b.deviceID) === up(tp.master.deviceID)) || strBoxes.find(b => b.host === tp.master.ip);
+      const mainName = main ? zoneLabel(main) : (tp.master.name || tp.master.ip);
+      const live = savedGroupLive(tp, strBoxes, (id) => zoneMasterOf(id, state.zoneLive));
+      const auto = savedGroupAutostart(tp, main && state.zoneLive && state.zoneLive[main.deviceID]);
+      const runLabel = live ? t('multiroom.savedGroupStop') : t('multiroom.savedGroupStart');
       // The other thumbs key's group or key action decides whether the shared
       // thumbs webhook still fires there, so the warning gets both.
       const warnKey = key ? groupKeyWebhookWarnKey(gk.webhooks, key, {
@@ -1136,11 +1140,13 @@ function renderGroupKeysSection(strBoxes) {
       const warn = warnKey
         ? `<small class="gk-warn setup-warn small">${escapeHtml(t(warnKey, { name: remoteName, entry: t('settingsView.webhookKeyThumb') }))}</small>` : '';
       return `<div class="gk-row">` +
-        `<span class="gk-row-name">${escapeHtml(tp.name)}${perm}</span>` +
+        `<span class="gk-row-name">${escapeHtml(tp.name)}</span>` +
         `<span class="gk-row-members muted small">${escapeHtml(describeTemplate(tp, strBoxes, zoneLabel))}</span>` +
         `<label class="zone-field"><span>${escapeHtml(t('multiroom.groupKeysKeyLabel'))}</span>` +
         `<select class="gk-key" data-gk="${escapeAttr(tp.name)}"${gk.busy ? ' disabled' : ''}>${keyOpts(key)}</select></label>` +
+        `<button class="btn btn-mini gk-run" data-gk="${escapeAttr(tp.name)}" data-run="${live ? 'stop' : 'start'}" aria-label="${escapeAttr(`${runLabel}: ${tp.name}`)}"${gk.busy ? ' disabled' : ''}>${escapeHtml(gk.running === tp.name ? t('multiroom.savedGroupBusy') : runLabel)}</button>` +
         `<button class="btn btn-mini gk-remove" data-gk="${escapeAttr(tp.name)}"${gk.busy ? ' disabled' : ''}>${escapeHtml(t('multiroom.groupKeysRemove'))}</button>` +
+        `<label class="gk-auto-label small" title="${escapeAttr(t('speaker.permanentTitle'))}"><input type="checkbox" class="gk-auto" data-gk="${escapeAttr(tp.name)}"${auto ? ' checked' : ''}${gk.busy ? ' disabled' : ''}> ${escapeHtml(t('multiroom.savedGroupAuto', { name: mainName }))}</label>` +
         warn + `</div>`;
     }).join('') + `</div>`;
   }
@@ -1148,6 +1154,7 @@ function renderGroupKeysSection(strBoxes) {
   return `<div class="zone-controls" style="margin-top:22px;border-top:1px solid var(--c-border);padding-top:16px">
        <b>${escapeHtml(t('multiroom.groupKeysHeading'))}<span class="str-badge" title="${escapeAttr(t('common.strOnlyHint'))}">${escapeHtml(t('common.strOnly'))}</span></b>
        <div class="muted small">${escapeHtml(t('multiroom.groupKeysIntro'))}</div>
+       ${remote ? `<div class="muted small">${escapeHtml(t('multiroom.savedGroupIntro', { name: remoteName }))}</div>` : ''}
        <label class="zone-field"><span>${escapeHtml(t('multiroom.groupKeysRemoteOf'))}</span>
          <select id="gkRemote"${remote ? '' : ' disabled'}>${opts || `<option>${escapeHtml(t('multiroom.noSpeaker'))}</option>`}</select></label>
        <div class="muted small">${escapeHtml(t('multiroom.groupKeysRemoteHelp'))}</div>
@@ -1202,6 +1209,12 @@ function wireGroupKeys(strBoxes) {
       saveGroupKeys(remote, withoutTemplate(gk.doc, b.dataset.gk));
     };
   });
+  document.querySelectorAll('.gk-run').forEach(b => {
+    b.onclick = () => { if (remote && gk.doc) savedGroupAct(remote, b.dataset.gk, () => RunSavedGroup(remote.host, remote.port, b.dataset.gk, b.dataset.run === 'start')); };
+  });
+  document.querySelectorAll('.gk-auto').forEach(c => {
+    c.onchange = () => { if (remote && gk.doc) savedGroupAct(remote, c.dataset.gk, () => SetSavedGroupAutostart(remote.host, remote.port, c.dataset.gk, c.checked)); };
+  });
   const km = $('gkKeyMap');
   if (km) km.onclick = () => { if (remote && deps.openWebhookKeyMap) deps.openWebhookKeyMap(remote); };
   // Fetch the chosen speaker's document once; the repaints reuse it. A failed
@@ -1233,6 +1246,31 @@ async function loadGroupKeys(box) {
   gk.webhooks = w.status === 'fulfilled' ? w.value : null;
   gk.sleep = normalizeKeyActions(ka.status === 'fulfilled' ? ka.value : null);
   if (state.view === 'multiroom') renderMultiroom(false);
+}
+
+// savedGroupAct runs one start, stop or autostart change (#2777) and then reads
+// the groups again, so the button and the checkbox show what the speakers say.
+async function savedGroupAct(box, name, call) {
+  if (gk.busy) return;
+  gk.busy = true;
+  gk.running = name;
+  gk.msg = '';
+  renderMultiroom(false);
+  try {
+    const res = await call();
+    if (!res || res.ok !== true) gk.msg = `<div class="setup-err">${escapeHtml(t('multiroom.savedGroupFailed'))}</div>`;
+    else if (Array.isArray(res.templates) && gk.host === box.host && gk.doc) gk.doc = normalizeDoc({ ...gk.doc, templates: res.templates });
+  } catch (e) {
+    // An agent without these calls answers its index page or a 404.
+    const old = /invalid character|404|not found/i.test(String(e));
+    gk.msg = old
+      ? `<div class="setup-warn">${escapeHtml(t('multiroom.groupKeysNeedsUpdate', { name: zoneLabel(box) }))}</div>`
+      : `<div class="setup-err">${escapeHtml(t('multiroom.savedGroupFailed'))}</div>`;
+  } finally {
+    gk.busy = false;
+    gk.running = '';
+  }
+  finishAction();
 }
 
 let gkMsgToken = 0;

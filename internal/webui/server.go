@@ -2453,6 +2453,8 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/webhooks", s.handleWebhooks)
 	mux.HandleFunc("/api/webhooks/test", s.handleWebhooksTest)
 	mux.HandleFunc("/api/groupkeys", s.handleGroupKeys)
+	mux.HandleFunc("/api/groupkeys/run", s.handleGroupRun)
+	mux.HandleFunc("/api/groupkeys/autostart", s.handleGroupAutostart)
 	mux.HandleFunc("/api/keyactions", s.handleKeyActions)
 	mux.HandleFunc("/api/display/sleep", s.handleDisplaySleep)
 	mux.HandleFunc("/api/alarms", s.handleAlarms)

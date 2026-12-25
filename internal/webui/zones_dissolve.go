@@ -25,10 +25,33 @@ const zoneTeardown1036Window = 12 * time.Second
 // groupkeys client read these bodies, so they are pinned byte for byte.
 func (s *Server) handleZoneDissolve(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	if q.Get("forget") == "1" && q.Get("keep") == "1" {
+		writeJSON(w, http.StatusOK, s.forgetPermanentKeepPlaying(q.Get("name")))
+		return
+	}
 	writeJSON(w, http.StatusOK, s.dissolveZone(r.Context(), zoneDissolveReq{
 		Stereo: q.Get("stereo") == "1",
 		Forget: q.Get("forget") == "1",
 	}))
+}
+
+// forgetPermanentKeepPlaying deletes the saved permanent group and touches no
+// speaker (?forget=1&keep=1): "Start automatically" switched off on a saved
+// group (#2777) means the next play, not the music in the room now. A saved
+// group that carries another name is somebody else's and stays.
+func (s *Server) forgetPermanentKeepPlaying(name string) zoneDissolveAnswer {
+	s.zoneFormSerial.Lock()
+	defer s.zoneFormSerial.Unlock()
+	if s.zones == nil {
+		return zoneDissolveAnswer{"ok": true, "nothing": true}
+	}
+	dropped, err := s.zones.ForgetPermanent(name)
+	if err != nil {
+		s.logger.Warn("zone: could not switch the permanent group off", "err", err)
+		return zoneDissolveAnswer{"ok": false, "error": err.Error()}
+	}
+	s.logger.Info("zone: permanent group switched off, what plays now keeps playing", "name", name, "dropped", dropped)
+	return zoneDissolveAnswer{"ok": true, "nothing": !dropped}
 }
 
 // zoneDissolveReq is what a dissolve is asked to do beyond taking the live
