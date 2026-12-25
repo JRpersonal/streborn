@@ -198,7 +198,8 @@ test.describe('UI 2.0 Help and info', () => {
     // The sidebar's foot names the installed version; the check is here, in
     // About.
     await expect(page.locator('#ui2AppVer')).toHaveText(/^Version \d+\.\d+\.\d+/);
-    // A press on it opens that version's release notes.
+    // Its arrow says that a press opens a page: that version's release notes.
+    expect(await page.locator('#ui2AppVer').evaluate((el) => getComputedStyle(el, '::after').content)).toContain('\u2197');
     await mock.resetCalls();
     await page.locator('#ui2AppVer').click();
     await expect.poll(() => opened(mock)).toContainEqual(expect.stringMatching(/\/releases(\/tag\/v\d+\.\d+\.\d+)?$/));
