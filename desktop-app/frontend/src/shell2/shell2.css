@@ -1989,14 +1989,16 @@ html.ui2 .ui2-side-ver {
 html.ui2 .ui2-side-ver:hover { color: var(--u-text); text-decoration: underline; }
 html.ui2 .ui2-side-ver:focus-visible { outline: var(--u-focus-ring); outline-offset: 1px; }
 html.ui2 .ui2-side-ver[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
-/* Version and Save diagnostic log read as one footnote: a small dot between
-   them. It hangs on the version, so a longer language that wraps starts its
-   second line with the words. */
+/* The arrow says that the version opens a page (its release notes); without it
+   the version read as part of the logs beside it (discussion #1587). It hangs
+   in the gap and takes no width of its own: a wider line wraps, and the
+   second line costs the speakers' list a row in the default window. */
 html.ui2 #ui2AppVer { position: relative; }
 html.ui2 #ui2AppVer::after {
-  content: "\00B7" / "";
+  content: "\2197" / "";
   position: absolute;
-  inset-inline-end: calc(var(--u-space-1) * -1);
+  inset-inline-end: calc(var(--u-space-1) * -1 - 2px);
+  line-height: 1;
 }
 html.ui2 .ui2-side-update .ui2-update-line { flex: 1 0 100%; justify-content: flex-start; }
 html.ui2 .ui2-update-line {

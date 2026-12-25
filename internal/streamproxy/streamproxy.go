@@ -330,8 +330,14 @@ func New(store *presets.Store, logger *slog.Logger) *Server {
 	// timing out or refusing is not counted (2026-10-14 field case: the
 	// router answered every station lookup with SERVFAIL, and nothing told
 	// the owner the speakers had no internet).
+	known := newKnownAddrs()
 	baseDialer := func(ctx context.Context, network, addr string) (net.Conn, error) {
-		c, err := dialAskingAgain(ctx, network, addr, guardedDialer.DialContext)
+		c, usedKnown, err := known.dial(ctx, network, addr, func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return dialAskingAgain(ctx, network, addr, guardedDialer.DialContext)
+		}, guardedDialer.DialContext)
+		if usedKnown {
+			logger.Info("stream proxy: the name server did not answer, using the station's last working address", "addr", addr)
+		}
 		if err != nil {
 			if ctx.Err() == nil {
 				internet.ReportError("streamproxy", err, true)
