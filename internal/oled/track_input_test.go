@@ -10,14 +10,14 @@ import (
 // Only the speaker's plain inputs get the clock; firmware services that draw
 // their own titles, the TV inputs and standby keep the firmware's screen.
 func TestSourceClockLabel(t *testing.T) {
-	for src, want := range map[string]string{"BLUETOOTH": "Bluetooth", "AUX": "AUX"} {
+	for src, want := range map[string]string{"BLUETOOTH": "Bluetooth", "AUX": "AUX", "AIRPLAY": ""} {
 		if got, ok := SourceClockLabel(src); !ok || got != want {
 			t.Errorf("%s: %q %v, want %q", src, got, ok, want)
 		}
 	}
 	for _, src := range []string{
 		"", "STANDBY", "UPNP", "LOCAL_INTERNET_RADIO", "TUNEIN", "SPOTIFY", "AMAZON",
-		"PANDORA", "IHEART", "DEEZER", "AIRPLAY", "PRODUCT", "LOCAL", "INVALID_SOURCE", "aux",
+		"PANDORA", "IHEART", "DEEZER", "PRODUCT", "LOCAL", "INVALID_SOURCE", "aux",
 	} {
 		if _, ok := SourceClockLabel(src); ok {
 			t.Errorf("%q must keep the firmware's screen", src)

@@ -155,7 +155,7 @@ func (tc *trackCache) build(t TrackText, now time.Time, dx, dy int) {
 	}
 	clear(tc.base)
 	tc.strips = map[int][]byte{}
-	if len(tc.f.lines) == 0 {
+	if len(tc.f.lines) == 0 && len(tc.f.cover) == 0 {
 		return
 	}
 	c := canvas(tc.base)

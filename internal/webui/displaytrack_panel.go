@@ -55,6 +55,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -149,6 +150,11 @@ type panelState struct {
 	// title), from its own now-playing documents; empty when the phone sends
 	// none. Forgotten when the speaker leaves Bluetooth.
 	btNow [2]string
+	inputArtURL string
+	inputCover  []byte
+	artGen      uint64
+	lastArtPull time.Time
+	coverErr    string
 	// The zone as the speaker's own firmware last announced it
 	// (NoteBoxZoneMembers): the master's deviceID ("" alone) and the members
 	// it lists. zoneKnown is false until the first announcement since the
@@ -418,6 +424,7 @@ func (s *Server) refreshTrackPanel() { s.refreshTrackPanelBecause("nothing to sh
 // refreshTrackPanelBecause is refreshTrackPanel with the reason logged when
 // the panel is let go.
 func (s *Server) refreshTrackPanelBecause(reason string) {
+	go s.pullAirPlayArt()
 	// The members of a group this speaker leads draw the same model on
 	// their panels (grouppanel.go); told only when it changed. First, and on
 	// a speaker without a panel too: its members may have one.
@@ -508,6 +515,11 @@ func (s *Server) panelInput() (src, label string, ok bool) {
 // bluetoothSource is the firmware's name of the Bluetooth input, the one
 // input that reports a song.
 const bluetoothSource = "BLUETOOTH"
+const airplaySource = "AIRPLAY"
+
+func inputReportsSong(src string) bool {
+	return src == bluetoothSource || src == airplaySource
+}
 
 // inputScreen is what STR does with the panel on one of the speaker's inputs.
 type inputScreen int
@@ -530,7 +542,7 @@ const (
 // did, and with nothing to show the panel is the firmware's.
 func inputScreenFor(src string, clockOn, trackOn, hasSong bool) inputScreen {
 	switch {
-	case src == bluetoothSource && trackOn && hasSong:
+	case inputReportsSong(src) && trackOn && hasSong:
 		return onInputTrack
 	case clockOn:
 		return onInputClock
@@ -542,7 +554,7 @@ func inputScreenFor(src string, clockOn, trackOn, hasSong bool) inputScreen {
 // reports and the clock setting. It asks the speaker nothing.
 func (s *Server) inputPanelKind(src string) (kind inputScreen, artist, title string, clockOn bool) {
 	trackOn, clockOn := s.displayTrackEnabled(), s.displayClockEnabled()
-	if src == bluetoothSource {
+	if inputReportsSong(src) {
 		s.panelMu.Lock()
 		artist, title = s.btNow[0], s.btNow[1]
 		s.panelMu.Unlock()
@@ -583,6 +595,16 @@ func (s *Server) inputPanelText(src, label string) (inputScreen, oled.TrackText)
 		c := s.speakerClock()
 		t.Clock, t.Hour12, t.Zone = true, c.hour12, c.zone
 	}
+	if kind == onInputTrack {
+		s.panelMu.Lock()
+		cover := s.inputCover
+		s.panelMu.Unlock()
+		if len(cover) == oled.CoverSize*oled.CoverSize && s.displayCoverLayout() == "art" {
+			t.Cover, t.CoverW, t.CoverH = string(cover), oled.CoverSize, oled.CoverSize
+			t.CoverOnly = true
+			t.Artist, t.Title, t.Station = "", "", ""
+		}
+	}
 	return kind, t
 }
 
@@ -596,20 +618,28 @@ func (s *Server) inputPanelText(src, label string) (inputScreen, oled.TrackText)
 // Must not block: the bus read loop calls it, and the redraw may ask the
 // speaker for its time format.
 func (s *Server) panelBoxNowPlaying(raw []byte) {
-	if !bytes.Contains(raw, []byte(`"`+bluetoothSource+`"`)) {
+	if !bytes.Contains(raw, []byte(`"`+bluetoothSource+`"`)) && !bytes.Contains(raw, []byte(`"`+airplaySource+`"`)) {
 		return
 	}
 	np := boxapi.ParseNowPlaying(raw)
-	if np.Source != bluetoothSource {
+	if np == nil || !inputReportsSong(np.Source) {
 		return
 	}
 	song := [2]string{strings.TrimSpace(np.Artist), strings.TrimSpace(np.Track)}
+	art := strings.TrimSpace(np.Art)
+	if np.ArtStatus != "" && np.ArtStatus != "IMAGE_PRESENT" {
+		art = ""
+	}
 	s.panelMu.Lock()
 	changed := s.btNow != song
 	s.btNow = song
-	onBluetooth := s.boxSource == bluetoothSource
+	onInput := s.boxSource == np.Source
+	artChanged := art != s.inputArtURL
 	s.panelMu.Unlock()
-	if changed && onBluetooth && s.trackOnPanel() {
+	if artChanged {
+		s.wantCover(art)
+	}
+	if (changed || artChanged) && onInput && s.trackOnPanel() {
 		go s.refreshTrackPanel()
 	}
 }
@@ -623,9 +653,11 @@ func (s *Server) panelBoxNowPlaying(raw []byte) {
 func (s *Server) PanelSourceChanged(src string) {
 	s.panelMu.Lock()
 	s.boxSource = src
-	if src != bluetoothSource {
-		// the song belonged to the Bluetooth session that just ended
+	if !inputReportsSong(src) {
 		s.btNow = [2]string{}
+		s.inputArtURL = ""
+		s.inputCover = nil
+		s.artGen++
 	}
 	s.panelMu.Unlock()
 	if _, ok := oled.SourceClockLabel(src); !ok || !s.trackOnPanel() {
@@ -802,6 +834,32 @@ func briefPathFor(enabledPath string) string {
 		return defaultDisplayTrackBriefPath
 	}
 	return enabledPath + ".brief"
+}
+
+const defaultDisplayCoverLayoutPath = "/mnt/nv/streborn/display-cover-layout"
+
+func coverLayoutPathFor(enabledPath string) string {
+	if enabledPath == "" || enabledPath == defaultDisplayTrackPath {
+		return defaultDisplayCoverLayoutPath
+	}
+	return enabledPath + ".cover"
+}
+
+func (s *Server) displayCoverLayout() string {
+	b, err := os.ReadFile(coverLayoutPathFor(s.displayTrackPath))
+	if err != nil {
+		return "art"
+	}
+	switch m := strings.ToLower(strings.TrimSpace(string(b))); m {
+	case "text", "art":
+		return m
+	default:
+		return "art"
+	}
+}
+
+func (s *Server) persistCoverLayout(mode string) error {
+	return persistFlagFile(coverLayoutPathFor(s.displayTrackPath), mode)
 }
 
 // displayTrackBrief reports whether the track shows only briefly after each
