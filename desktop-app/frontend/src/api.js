@@ -137,6 +137,8 @@ export {
   SaveWebhookConfig,
   GetGroupKeys,
   SaveGroupKeys,
+  RunSavedGroup,
+  SetSavedGroupAutostart,
   GetKeyActions,
   SaveKeyActions,
   TestWebhook,

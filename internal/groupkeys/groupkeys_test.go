@@ -86,6 +86,16 @@ func (f *fakeMaster) Idle(_ context.Context, m Member) (bool, error) {
 	return f.idle, nil
 }
 
+func (f *fakeMaster) Define(_ context.Context, t Template) error {
+	f.rec("define:" + t.Name)
+	return f.formErr
+}
+
+func (f *fakeMaster) Undefine(_ context.Context, t Template) error {
+	f.rec("undefine:" + t.Name)
+	return f.formErr
+}
+
 func (f *fakeMaster) PlayLast(_ context.Context, m Member) error {
 	f.rec("play:" + m.DeviceID)
 	return nil

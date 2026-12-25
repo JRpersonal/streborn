@@ -87,7 +87,9 @@ func (t *toggleSpy) Dissolve(context.Context, groupkeys.Member) error       { re
 func (t *toggleSpy) Idle(context.Context, groupkeys.Member) (bool, error) {
 	return false, nil
 }
-func (t *toggleSpy) PlayLast(context.Context, groupkeys.Member) error { return nil }
+func (t *toggleSpy) Define(context.Context, groupkeys.Template) error   { return nil }
+func (t *toggleSpy) Undefine(context.Context, groupkeys.Template) error { return nil }
+func (t *toggleSpy) PlayLast(context.Context, groupkeys.Member) error   { return nil }
 
 func (t *toggleSpy) reads() int {
 	t.mu.Lock()

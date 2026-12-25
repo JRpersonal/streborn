@@ -357,7 +357,7 @@ function arrange(root) {
     put('editor-keys', keysCtl);
     btn(root.querySelector('#gkSave'), 'secondary');
     btn(root.querySelector('#gkKeyMap'), 'secondary');
-    keysCtl.querySelectorAll('.gk-remove').forEach((b) => btn(b, 'secondary'));
+    keysCtl.querySelectorAll('.gk-run, .gk-remove').forEach((b) => btn(b, 'secondary'));
   }
 
   placeResults(grp, root);

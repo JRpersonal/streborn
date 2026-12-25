@@ -4527,6 +4527,7 @@ html.a11y-contrast *:focus-visible { outline-color: #fff !important; }
 .gk-row-members { flex: 1 1 200px; }
 .gk-row select { min-width: 140px; }
 .gk-warn { flex-basis: 100%; }
+.gk-auto-label { flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
 
 /* Donate dialog: the same three branded buttons as the rail, reachable from the
    footer at any window size. The rail is display:none below 62em and that

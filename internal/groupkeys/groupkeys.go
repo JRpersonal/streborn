@@ -169,6 +169,11 @@ type MasterClient interface {
 	// PlayLast brings the main speaker's last station back (POST
 	// /api/box/power {"on":true}), waking it when needed.
 	PlayLast(ctx context.Context, master Member) error
+	// Define stores the template as its main speaker's permanent group without
+	// forming it now: it forms whenever that speaker starts to play.
+	Define(ctx context.Context, tpl Template) error
+	// Undefine takes that back. A group that plays right now keeps playing.
+	Undefine(ctx context.Context, tpl Template) error
 }
 
 // Outcome names what a press did, for the log and the debug section.
@@ -187,7 +192,27 @@ const (
 	OutcomeDissolved Outcome = "dissolved"
 	OutcomeSwitched  Outcome = "switched"
 	OutcomeFailed    Outcome = "failed"
+	// OutcomeUnchanged answers a start of a group that already plays and a
+	// stop of one that does not.
+	OutcomeUnchanged Outcome = "unchanged"
 )
+
+// intent is what a press or a tap asks for. A remote key has one meaning per
+// press (toggle); a Start or Stop button on a screen says which of the two it
+// means, so a label that is a few seconds old can never do the opposite.
+type intent int
+
+const (
+	intentToggle intent = iota
+	intentStart
+	intentStop
+)
+
+// tapPrefix marks the pseudo key a tap on a saved group runs under. It gives
+// a tap the same in-flight guard and press gap a remote key has.
+const tapPrefix = "tap:"
+
+func isTap(key string) bool { return strings.HasPrefix(key, tapPrefix) }
 
 // Kinds of a failed press, a stable code next to the reason text so the app
 // can say what went wrong in the user's language instead of quoting Go error
@@ -484,6 +509,127 @@ func (s *Store) Toggle(ctx context.Context, key string) Outcome {
 	if !ok {
 		return OutcomeUnbound
 	}
+	outcome, _ := s.run(ctx, key, name, tpl, intentToggle)
+	return outcome
+}
+
+// ErrUnknownGroup answers a request for a saved group that does not exist.
+var ErrUnknownGroup = errors.New("no saved group with that name")
+
+// Run starts or stops the saved group called name, for a tap in the app or on
+// the phone page (#2777). It is the group key's state machine with a stated
+// direction. The Action carries the outcome and, for a failure, the reason and
+// its kind; unlike a refused press on the remote, which nobody sees, it goes
+// back to the screen that asked and is not kept as the last key error.
+func (s *Store) Run(ctx context.Context, name string, start bool) (Action, error) {
+	s.mu.RLock()
+	tpl, ok := s.doc.Template(name)
+	s.mu.RUnlock()
+	if !ok {
+		return Action{}, ErrUnknownGroup
+	}
+	want := intentStop
+	if start {
+		want = intentStart
+	}
+	key := tapPrefix + strings.ToLower(tpl.Name)
+	outcome, err := s.run(ctx, key, tpl.Name, tpl, want)
+	a := Action{At: time.Now(), Key: key, Template: tpl.Name, Outcome: outcome}
+	if err != nil {
+		a.Error, a.Kind = err.Error(), errorKind(err)
+	}
+	return a, nil
+}
+
+// SetAutostart makes the saved group called name start by itself whenever its
+// main speaker starts to play, or stops that. The main speaker is asked first:
+// a choice it did not take is not stored. A main speaker keeps one permanent
+// group, so switching one on switches off another saved group it leads.
+func (s *Store) SetAutostart(ctx context.Context, name string, on bool) error {
+	s.mu.RLock()
+	tpl, ok := s.doc.Template(name)
+	client := s.client
+	s.mu.RUnlock()
+	if !ok {
+		return ErrUnknownGroup
+	}
+	if client == nil {
+		return errors.New("no master client wired")
+	}
+	tpl.Permanent = on
+	var err error
+	if on {
+		err = client.Define(ctx, tpl)
+	} else {
+		err = client.Undefine(ctx, tpl)
+	}
+	if err != nil {
+		return err
+	}
+	// Read again: the app may have saved the document while the main speaker
+	// was being asked.
+	doc := s.Get()
+	for i := range doc.Templates {
+		t := &doc.Templates[i]
+		switch {
+		case strings.EqualFold(t.Name, tpl.Name):
+			t.Permanent = on
+		case on && sameSpeaker(t.Master, tpl.Master):
+			t.Permanent = false
+		}
+	}
+	return s.Set(doc)
+}
+
+// Live lists the saved groups that play together right now. Every main speaker
+// is asked once, side by side; one that does not answer has no live group.
+func (s *Store) Live(ctx context.Context) []string {
+	s.mu.RLock()
+	client := s.client
+	s.mu.RUnlock()
+	tpls := s.Get().Templates
+	live := make([]bool, len(tpls))
+	if client != nil {
+		var wg sync.WaitGroup
+		for i := range tpls {
+			first := i
+			for j := 0; j < i; j++ {
+				if sameSpeaker(tpls[j].Master, tpls[i].Master) {
+					first = j
+					break
+				}
+			}
+			if first != i {
+				continue
+			}
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				z, err := client.LiveZone(ctx, tpls[i].Master)
+				if err != nil {
+					return
+				}
+				for j := i; j < len(tpls); j++ {
+					if j == i || sameSpeaker(tpls[j].Master, tpls[i].Master) {
+						live[j] = templateLive(tpls[j], z)
+					}
+				}
+			}()
+		}
+		wg.Wait()
+	}
+	out := []string{}
+	for i, on := range live {
+		if on {
+			out = append(out, tpls[i].Name)
+		}
+	}
+	return out
+}
+
+// run is one press or tap end to end: the in-flight guard, the press gap, the
+// state machine and the log line.
+func (s *Store) run(ctx context.Context, key, name string, tpl Template, want intent) (Outcome, error) {
 	s.togMu.Lock()
 	if s.inFlight[key] {
 		logIt := !s.ignoredLogged[key]
@@ -494,7 +640,7 @@ func (s *Store) Toggle(ctx context.Context, key string) Outcome {
 		if logIt {
 			s.logger.Info("group key: press ignored, the previous one is still running", "key", key, "template", name)
 		}
-		return OutcomeBusy
+		return OutcomeBusy, nil
 	}
 	if last, ok := s.lastAt[key]; ok && time.Since(last) < toggleMinGap {
 		logIt := !s.ignoredLogged[key]
@@ -504,7 +650,7 @@ func (s *Store) Toggle(ctx context.Context, key string) Outcome {
 			s.logger.Info("group key: press ignored, too soon after the previous one", "key", key, "template", name,
 				"min_gap", toggleMinGap.String())
 		}
-		return OutcomeRateLimit
+		return OutcomeRateLimit, nil
 	}
 	s.lastAt[key] = time.Now()
 	s.inFlight[key] = true
@@ -520,15 +666,16 @@ func (s *Store) Toggle(ctx context.Context, key string) Outcome {
 	client := s.client
 	s.mu.RUnlock()
 	if client == nil {
-		return s.finish(key, name, OutcomeFailed, errors.New("no master client wired"))
+		err := errors.New("no master client wired")
+		return s.finish(key, name, OutcomeFailed, err), err
 	}
 
-	outcome, err := s.act(ctx, client, key, tpl)
-	return s.finish(key, name, outcome, err)
+	outcome, err := s.act(ctx, client, key, tpl, want)
+	return s.finish(key, name, outcome, err), err
 }
 
 // act runs the state machine for one press; see Toggle.
-func (s *Store) act(ctx context.Context, client MasterClient, key string, tpl Template) (Outcome, error) {
+func (s *Store) act(ctx context.Context, client MasterClient, key string, tpl Template, want intent) (Outcome, error) {
 	live, err := client.LiveZone(ctx, tpl.Master)
 	unknown := false
 	if err != nil {
@@ -555,7 +702,18 @@ func (s *Store) act(ctx context.Context, client MasterClient, key string, tpl Te
 		s.forgetFormed(key)
 	}
 	formedLast := s.formedLast(key, tpl.Name)
-	if templateLive(tpl, live) || (formedLast && templatePartlyLive(tpl, live)) {
+	switch {
+	case want == intentStart && templateLive(tpl, live):
+		return OutcomeUnchanged, nil
+	case want == intentStop:
+		// The screen showed this group playing and the user pressed Stop, so a
+		// group that lost a member since is still the one meant. A main speaker
+		// that could not be read is asked to dissolve anyway.
+		if unknown || templateLive(tpl, live) || templatePartlyLive(tpl, live) {
+			return s.dissolve(ctx, client, tpl)
+		}
+		return OutcomeUnchanged, nil
+	case want == intentToggle && (templateLive(tpl, live) || (formedLast && templatePartlyLive(tpl, live))):
 		return s.dissolve(ctx, client, tpl)
 	}
 
@@ -574,7 +732,7 @@ func (s *Store) act(ctx context.Context, client MasterClient, key string, tpl Te
 		return idle
 	}
 	idleKnown, idle := false, false
-	if unknown && formedLast {
+	if want == intentToggle && unknown && formedLast {
 		// The zone could not be read, and the key formed this template last.
 		// That group may have ended since (dissolved in the app, the main
 		// speaker went to standby), so the memory alone does not dissolve: a
@@ -592,7 +750,7 @@ func (s *Store) act(ctx context.Context, client MasterClient, key string, tpl Te
 	// template on the SAME main speaker needs nothing here: the form below
 	// replaces that zone's membership.
 	outcome := OutcomeFormed
-	for _, other := range s.otherBoundTemplates(key, tpl) {
+	for _, other := range s.otherTemplates(key, tpl) {
 		olive, oerr := client.LiveZone(ctx, other.Master)
 		if oerr != nil || !leads(other, olive) {
 			continue
@@ -647,12 +805,23 @@ func (s *Store) dissolve(ctx context.Context, client MasterClient, tpl Template)
 	return OutcomeDissolved, nil
 }
 
-// otherBoundTemplates lists the templates bound to the OTHER keys whose main
-// speaker differs from tpl's.
-func (s *Store) otherBoundTemplates(key string, tpl Template) []Template {
+// otherTemplates lists the groups a press takes apart before it forms tpl. For
+// a remote key: the templates on the OTHER keys with another main speaker. For
+// a tap: every saved group with another main speaker that shares a speaker
+// with tpl. A list on a screen can hold two groups that play side by side in
+// different rooms, and starting one must not stop the other.
+func (s *Store) otherTemplates(key string, tpl Template) []Template {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var out []Template
+	if isTap(key) {
+		for _, o := range s.doc.Templates {
+			if !sameSpeaker(o.Master, tpl.Master) && shareSpeaker(o, tpl) {
+				out = append(out, o)
+			}
+		}
+		return out
+	}
 	for k, name := range s.doc.Bindings {
 		if k == key {
 			continue
@@ -710,7 +879,7 @@ func (s *Store) finish(key, name string, outcome Outcome, err error) Outcome {
 			delete(s.formedBy, key)
 		}
 	}
-	if err != nil {
+	if err != nil && !isTap(key) {
 		s.lastError = a
 	}
 	warnNow := false
@@ -781,6 +950,17 @@ func containsAll(have, want []Member) bool {
 		}
 	}
 	return true
+}
+
+// shareSpeaker reports whether any speaker is in both groups.
+func shareSpeaker(a, b Template) bool {
+	inB := append([]Member{b.Master}, b.Members...)
+	for _, m := range append([]Member{a.Master}, a.Members...) {
+		if containsAll(inB, []Member{m}) {
+			return true
+		}
+	}
+	return false
 }
 
 // sameSpeaker matches two members by deviceID or, failing that, by address.

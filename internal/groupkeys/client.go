@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -371,6 +372,8 @@ type formBody struct {
 	Stereo    bool         `json:"stereo"`
 	Mode      string       `json:"mode"`
 	Permanent bool         `json:"permanent"`
+	// DefineOnly stores a permanent group without forming it now.
+	DefineOnly bool `json:"defineOnly,omitempty"`
 }
 
 type wireMember struct {
@@ -379,6 +382,32 @@ type wireMember struct {
 }
 
 func (c *httpClient) Form(ctx context.Context, tpl Template) (bool, error) {
+	return c.form(ctx, tpl, false)
+}
+
+// Define stores tpl as the main speaker's permanent group (see MasterClient).
+func (c *httpClient) Define(ctx context.Context, tpl Template) error {
+	tpl.Permanent = true
+	_, err := c.form(ctx, tpl, true)
+	return err
+}
+
+// Undefine deletes the main speaker's saved permanent group and leaves the
+// speakers playing. The name goes along so that a permanent group set up in
+// the app since then, under another name, is not the one deleted.
+func (c *httpClient) Undefine(ctx context.Context, tpl Template) error {
+	q := url.Values{"forget": {"1"}, "keep": {"1"}, "name": {tpl.Name}}
+	code, rb, err := c.do(ctx, tpl.Master, http.MethodDelete, "/api/box/zone?"+q.Encode(), "", dissolveTimeout)
+	if err != nil {
+		return err
+	}
+	if code != http.StatusOK {
+		return httpErr(code, rb)
+	}
+	return okOrError(rb)
+}
+
+func (c *httpClient) form(ctx context.Context, tpl Template, defineOnly bool) (bool, error) {
 	// The main speaker enrols each member from whatever box answers at the
 	// member's address, so the members are resolved to their current
 	// addresses the same way the main speaker is, and a member whose stored
@@ -392,6 +421,8 @@ func (c *httpClient) Form(ctx context.Context, tpl Template) (bool, error) {
 		Name:      tpl.Name,
 		Mode:      "native",
 		Permanent: tpl.Permanent,
+
+		DefineOnly: defineOnly,
 	}
 	for _, m := range tpl.Members {
 		rm, err := c.resolve(ctx, m)

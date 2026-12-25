@@ -540,6 +540,20 @@ because a remote press is only seen by the speaker it points at. The file is
 written only when the app saves it (`PUT /api/groupkeys`, LAN only;
 `GET /api/groupkeys` reads it back). A press writes nothing to NAND.
 
+**Starting a saved group without the remote.** The Multi-room page and the
+phone page start and stop each saved group with a tap, and so can your own
+automation (LAN only):
+
+- `GET /api/groupkeys?live=1` adds `live`, the names of the saved groups that
+  play together right now. It asks every main speaker, so do not poll it.
+- `POST /api/groupkeys/run` with `{"name":"Evening","action":"start"}` (or
+  `"stop"`) answers `{"ok":true,"outcome":"formed"}`, or
+  `{"ok":false,"error":"...","kind":"..."}`. Starting a group that already
+  plays, or stopping one that does not, answers `unchanged`.
+- `POST /api/groupkeys/autostart` with `{"name":"Evening","on":true}` makes the
+  group its main speaker's permanent group: it forms whenever that speaker
+  starts to play. A main speaker keeps one such group.
+
 **What a press does.** The agent reads the main speaker's live zone from that
 speaker's agent (`GET /api/box/zone`) and decides:
 

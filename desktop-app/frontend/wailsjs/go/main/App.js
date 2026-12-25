@@ -734,6 +734,10 @@ export function RunFleetUpdate(arg1) {
   return window['go']['main']['App']['RunFleetUpdate'](arg1);
 }
 
+export function RunSavedGroup(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RunSavedGroup'](arg1, arg2, arg3, arg4);
+}
+
 export function RunSpeakerUpdate(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['RunSpeakerUpdate'](arg1, arg2, arg3, arg4);
 }
@@ -916,6 +920,10 @@ export function SetPreset(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9) 
 
 export function SetResumeOnPowerOn(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetResumeOnPowerOn'](arg1, arg2, arg3);
+}
+
+export function SetSavedGroupAutostart(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SetSavedGroupAutostart'](arg1, arg2, arg3, arg4);
 }
 
 export function SetSpotifyQuality(arg1, arg2, arg3) {

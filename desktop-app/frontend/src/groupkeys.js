@@ -160,6 +160,27 @@ export function describeTemplate(tpl, boxes, label) {
   return nameOf(tpl.master) + (members.length ? ' + ' + members.join(', ') : '');
 }
 
+// savedGroupLive reports whether the template's group plays together right
+// now: every one of its speakers names the template's main speaker as its
+// leader. masterOf(deviceID) is groups.js masterOf over the live zone poll.
+export function savedGroupLive(tpl, boxes, masterOf) {
+  const idOf = (m) => {
+    const box = (boxes || []).find(b => b && ((m.deviceID && up(b.deviceID) === up(m.deviceID)) || (m.ip && b.host === m.ip)));
+    return box ? box.deviceID : m.deviceID;
+  };
+  const lead = masterOf(idOf(tpl.master || {}));
+  return !!lead && (tpl.members || []).length > 0 && tpl.members.every(m => masterOf(idOf(m)) === lead);
+}
+
+// savedGroupAutostart is the checkbox's state. The template remembers the
+// choice, but the permanent group itself lives on the main speaker and can be
+// deleted there; an idle main speaker that says it keeps none is believed.
+export function savedGroupAutostart(tpl, zoneEntry) {
+  if (!tpl || !tpl.permanent) return false;
+  const e = zoneEntry;
+  return !(e && !e.permanent && !(e.members || []).length);
+}
+
 // validWolMac reports whether mac is a 6-byte hardware address in a form the
 // agent's parser accepts (AA:BB:CC:DD:EE:FF, AA-BB-..., or AABB.CCDD.EEFF).
 // A shorter one never fires, so it must not pass as configured.
