@@ -26,11 +26,11 @@ func TestPhoneRemoteReportAProblemSaysWhere(t *testing.T) {
 	}
 	bundles := strings.Count(indexHTML, "suHead:\"")
 	issues := map[string]string{}
-	for _, m := range regexp.MustCompile(`(?m)^  (\w+):\{[^\n]*?[{,]issues:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1) {
+	for _, m := range regexp.MustCompile(`(?m)^  ([\w'-]+):\{[^\n]*?[{,]issues:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1) {
 		issues[m[1]] = m[2]
 	}
 	for _, key := range []string{"diagSum", "diagOk"} {
-		vals := regexp.MustCompile(`(?m)^  (\w+):\{[^\n]*?[{,]`+key+`:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
+		vals := regexp.MustCompile(`(?m)^  ([\w'-]+):\{[^\n]*?[{,]`+key+`:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
 		if len(vals) != bundles {
 			t.Errorf("%s: in %d of %d locales", key, len(vals), bundles)
 		}

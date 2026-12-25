@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { localeForTag } from './i18n/index.js';
+import { remoteLocalesOf } from './shareRegistry.js';
 
 // The phone remote (internal/webui/assets/index.html) picks its dictionary from
 // the phone's languages, the speaker's language and its own picker. It files
@@ -28,7 +29,8 @@ const APP_OF = { zh: 'zh-Hans', pt: 'pt-BR' };
 describe('phone remote language detection', () => {
   it.each([
     ['zh-CN', 'zh'], ['zh-SG', 'zh'], ['zh', 'zh'], ['zh-Hans', 'zh'], ['zh-Hans-HK', 'zh'], ['zh_CN', 'zh'],
-    ['zh-TW', ''], ['zh-HK', ''], ['zh-MO', ''], ['zh-Hant', ''], ['zh-Hant-TW', ''], ['zh-hant', ''],
+    ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-Hant', 'zh-Hant'], ['zh-Hant-TW', 'zh-Hant'],
+    ['zh-hant', 'zh-Hant'], ['it-IT', 'it'], ['it-CH', 'it'],
     ['pt-BR', 'pt'], ['pt', 'pt'], ['pt-PT', 'pt'],
     ['nb', 'nb'], ['nb-NO', 'nb'], ['no', 'nb'], ['no-NO', 'nb'], ['nn', 'nb'], ['nn-NO', 'nb'], ['NO', 'nb'],
     ['sv-SE', 'sv'], ['sv-FI', 'sv'], ['da-DK', 'da'], ['fi-FI', 'fi'],
@@ -39,15 +41,9 @@ describe('phone remote language detection', () => {
 
   it('agrees with the desktop app wherever the phone has the language', () => {
     for (const tag of ['zh-CN', 'zh', 'zh-Hans-CN', 'zh-SG', 'pt-BR', 'pt', 'pt-PT', 'de-CH', 'ja-JP',
-      'sv-SE', 'da-DK', 'fi-FI', 'nb-NO', 'no', 'nn-NO']) {
+      'sv-SE', 'da-DK', 'fi-FI', 'nb-NO', 'no', 'nn-NO', 'it-IT', 'zh-TW', 'zh-HK', 'zh-Hant']) {
       const code = phoneDictCode(tag);
       expect(APP_OF[code] || code, tag).toBe(localeForTag(tag));
-    }
-    // Traditional Chinese has an app bundle but no phone dictionary, so the
-    // phone falls through to the next language instead of Simplified.
-    for (const tag of ['zh-TW', 'zh-HK', 'zh-Hant']) {
-      expect(localeForTag(tag)).toBe('zh-Hant');
-      expect(phoneDictCode(tag)).toBe('');
     }
   });
 
@@ -63,6 +59,13 @@ describe('phone remote language detection', () => {
     expect(page).toContain("sv:'Svenska', da:'Dansk', nb:'Norsk bokmål', fi:'Suomi'");
   });
 
+  it('carries every language of the desktop app', () => {
+    const appLocales = readdirSync(join(here, 'i18n', 'bundles')).map((f) => f.replace('.json', ''));
+    const phone = remoteLocalesOf(page).map((c) => APP_OF[c] || c);
+    expect(phone.sort()).toEqual(appLocales.sort());
+    expect(page).toContain("'zh-Hant':'繁體中文', it:'Italiano'");
+  });
+
   // The speaker reports Norwegian as "no" (Bose id 18); the dictionary is nb.
   it('hands a speaker set to Norwegian the Bokmål dictionary', () => {
     expect(page).toContain("18: 'no'");
@@ -76,6 +79,7 @@ describe('phone remote language detection', () => {
   });
 
   it('keeps a speaker set to Traditional Chinese off the Simplified dictionary', () => {
+    expect(phoneDictCode('zh-hant')).toBe('zh-Hant');
     expect(page).toContain("if (n === 11) boxLang = 'zh-hant';");
   });
 });

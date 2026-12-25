@@ -25,7 +25,7 @@ func TestPhoneRemoteBassSliderIsLabelledAsAReduction(t *testing.T) {
 			t.Errorf("phone page: %q is gone", want)
 		}
 	}
-	labels := regexp.MustCompile(`\n  ([a-z]{2}):\{[^\n]*?,bass:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
+	labels := regexp.MustCompile(`\n  ([a-z]{2}|'zh-Hant'):\{[^\n]*?,bass:"([^"]*)"`).FindAllStringSubmatch(indexHTML, -1)
 	if len(labels) < 12 {
 		t.Fatalf("found %d locale bass labels, want at least 12", len(labels))
 	}
