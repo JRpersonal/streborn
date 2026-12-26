@@ -22,6 +22,7 @@ import { PLAY_ICON } from '../../glyphs.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
 import { applyTrackScroll, marqueeMayRun } from '../../marquee.js';
 import { playButtonOffersPlay } from '../../playbutton.js';
+import { nowCoverCandidates, paintNowCover } from '../../nowcover.js';
 import { queueEndLabelKey } from '../../queueend.js';
 import { titleSwapOffered } from '../../titleswap.js';
 import {
@@ -312,12 +313,12 @@ export function renderNowPlayingBar() {
   setHTMLIfChanged(ppBtn, playButtonOffersPlay(ps, src)
     ? PLAY_ICON + ' ' + escapeHtml(t('controls.play'))
     : '&#9208; ' + escapeHtml(t('controls.pause')));
-  // Track skip/previous: for a Spotify playlist, and for Bluetooth or AirPlay
-  // from a phone, where the agent sends the speaker the remote's Next/Prev key
+  // Track skip/previous: for a Spotify playlist, and for Bluetooth, AirPlay or
+  // the speaker's own Spotify entry from a phone, where the agent sends the speaker the remote's Next/Prev key
   // (#1903). The DLNA folder queue has its own prev/next in #queueControls. The
   // buttons flank Play/Pause and hide for radio and single sources, which have
   // nothing to skip.
-  const canSkip = /\/spotify\/stream/.test(loc) || /^(BLUETOOTH|AIRPLAY)$/i.test(src);
+  const canSkip = /\/spotify\/stream/.test(loc) || /^(BLUETOOTH|AIRPLAY|SPOTIFY)$/i.test(src);
   const nextBtn = $('trackNextBtn');
   const prevBtn = $('trackPrevBtn');
   if (nextBtn) nextBtn.classList.toggle('hidden', !canSkip);
@@ -461,6 +462,7 @@ export function renderNowPlayingBar() {
     ? ` <small class="now-bitrate" title="${escapeHtml(t('status.bitrateTitle'))}">${state.nowBitrate} kbit/s</small>`
     : '';
   bar.className = 'status-bar status-' + stateClass;
+  paintNowCover($('nowCover'), nowCoverCandidates({ source: srcU, playState: ps, icon: state.nowIcon, cover: song && !state.nowBoxSpotify && snap ? snap.cover : '' }));
   // Glyph reflects the actual transport state so play vs pause is not conveyed
   // by colour alone (accessibility): play arrow normally, pause bars when
   // paused, a stop square when stopped (#1526).

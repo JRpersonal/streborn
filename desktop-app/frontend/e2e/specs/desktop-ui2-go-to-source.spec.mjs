@@ -86,6 +86,7 @@ test.describe('UI 2.0 go to source: no tab for AUX', () => {
     const { page } = app;
     await settle(page, 2_000);
     await expect(page.locator('#ui2Player #statusMain')).toContainText('AUX');
+    await expect(page.locator('#trackNextBtn')).toBeHidden();
     await expect(goBtn(page)).toBeHidden();
   });
 });
@@ -95,6 +96,15 @@ test.describe('UI 2.0 go to source: Spotify', () => {
     ui2: true,
     fakeClock: true,
     scenario: { bindings: { Status: { value: statusXml({ source: 'SPOTIFY', itemName: 'Demo Mix', location: '/playback/container/c3BvdGlmeTpwbGF5bGlzdDpkZW1v' }) } } },
+  });
+
+  // The speaker's own Spotify entry skips with the remote's key (#1903).
+  test('4a. Previous and Next are there and reach the speaker', async ({ app, mock }) => {
+    const { page } = app;
+    await expect(page.locator('#trackPrevBtn')).toBeVisible();
+    await expect(page.locator('#trackNextBtn')).toBeVisible();
+    await page.locator('#trackNextBtn').click();
+    await mock.expectCalled('Next', { times: 1 });
   });
 
   test('4. names Spotify and opens it', async ({ app }) => {
