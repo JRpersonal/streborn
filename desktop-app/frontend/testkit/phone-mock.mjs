@@ -80,7 +80,18 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     if (p === '/api/agent/version') return json(options.presetRows === false ? PHONE.VERSION_ONE_ROW : PHONE.VERSION);
     if (p === '/api/alarms') return json(PHONE.ALARMS);
     if (p === '/api/recent') return json(PHONE.RECENT);
-    if (p === '/api/favorites') return json(PHONE.FAVORITES);
+    // The favourites, kept in options.favorites so a star set or taken off on
+    // the page is there on its next read.
+    if (p === '/api/favorites') {
+      const favs = options.favorites || (options.favorites = PHONE.FAVORITES.slice());
+      if (req.method() === 'POST') { options.favorites = [...favs, JSON.parse(req.postData() || '{}')]; return json({ ok: true, added: true }); }
+      if (req.method() === 'DELETE') {
+        const id = u.searchParams.get('id');
+        options.favorites = favs.filter((f) => (f.stationuuid || `${f.name}|${f.url}`) !== id);
+        return json({ ok: true, removed: 1 });
+      }
+      return json(favs);
+    }
     // The household's saved songs (#2686), kept in options.savedSongs so a
     // test can seed it and read what the page saved or removed.
     if (p === '/api/saved-songs') {

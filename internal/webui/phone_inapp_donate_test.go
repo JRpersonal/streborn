@@ -58,7 +58,7 @@ func TestPhoneInAppHidesEveryDonationLink(t *testing.T) {
 			t.Errorf("donation link %s is outside #donateCard, so the store app would still show it", indexHTML[at[0]:at[1]])
 		}
 	}
-	const rule = "html.inapp header img, html.inapp #lblTip, html.inapp #donateCard { display:none !important; }"
+	const rule = "html.inapp #lblTip, html.inapp #donateCard { display:none !important; }"
 	if !strings.Contains(indexHTML, rule) {
 		t.Errorf("the in-app rule must hide the donate card; want %q", rule)
 	}
@@ -69,9 +69,9 @@ func TestPhoneInAppHidesEveryDonationLink(t *testing.T) {
 	}
 }
 
-// TestPhoneInAppRuleHidesNothingElse: html.inapp hides exactly the logo tile,
-// the home-screen tip and the donate card, and nothing on the page hides the
-// donate card outside the store app.
+// TestPhoneInAppRuleHidesNothingElse: html.inapp hides exactly the home-screen
+// tip and the donate card (the logo stays, discussion #2796), and nothing on
+// the page hides the donate card outside the store app.
 func TestPhoneInAppRuleHidesNothingElse(t *testing.T) {
 	inapp := regexp.MustCompile(`(?m)^[^\n{]*\.inapp\b[^\n{]*\{[^}]*\}`)
 	rules := inapp.FindAllString(indexHTML, -1)
@@ -83,7 +83,7 @@ func TestPhoneInAppRuleHidesNothingElse(t *testing.T) {
 	for _, s := range strings.Split(sel, ",") {
 		got = append(got, strings.TrimSpace(s))
 	}
-	want := []string{"html.inapp header img", "html.inapp #lblTip", "html.inapp #donateCard"}
+	want := []string{"html.inapp #lblTip", "html.inapp #donateCard"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("html.inapp hides %q, want exactly %q", got, want)
 	}

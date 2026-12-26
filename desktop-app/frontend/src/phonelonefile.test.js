@@ -20,7 +20,7 @@ function phoneFn(name) {
 }
 
 // eslint-disable-next-line no-new-func
-const loneFileMeta = new Function(`${phoneFn('loneFileMeta')}\nreturn loneFileMeta;`)();
+const loneFileMeta = new Function(`${phoneFn('loneFilePlays')}\n${phoneFn('loneFileMeta')}\nreturn loneFileMeta;`)();
 
 // currentQueue with the page's api() replaced; returns what it resolved to and
 // the lone file it left behind.

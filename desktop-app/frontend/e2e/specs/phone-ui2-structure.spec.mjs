@@ -363,11 +363,11 @@ async function helpStays(page) {
 test.describe('inside the mobile app', () => {
   test.use({ userAgent: `${PHONE.USER_AGENT} STRebornApp/0.1.0` });
 
-  test('the current layout hides the home-screen tip, the logo tile and the donate card', async ({ phone }) => {
+  test('the current layout keeps the logo and hides the home-screen tip and the donate card', async ({ phone }) => {
     const { page } = phone;
     await bootDone(page);
     await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
-    await expect(page.locator('header img')).toBeHidden();
+    await expect(page.locator('header img')).toBeVisible();
     await expect(page.locator('#devName')).toHaveText(NAME);
     await openTab(page, 'More');
     await expect(page.locator('footer #langPick')).toBeVisible();
@@ -378,11 +378,11 @@ test.describe('inside the mobile app', () => {
     await helpStays(page);
   });
 
-  test('the preview hides the home-screen tip and the donate card too', async ({ phone }) => {
+  test('the preview keeps the logo and hides the home-screen tip and the donate card too', async ({ phone }) => {
     const { page } = phone;
     await preview(page);
     await expect(page.locator('html')).toHaveClass(/(^|\s)inapp(\s|$)/);
-    await expect(page.locator('header img')).toBeHidden();
+    await expect(page.locator('header img')).toBeVisible();
     await openTab(page, 'More');
     await expect(page.locator('footer #langPick')).toBeVisible();
     await expect(page.locator('#lblTip')).toBeHidden();
