@@ -286,7 +286,7 @@ func (s *Server) runAnnouncement(ctx context.Context, audio []byte, mime, title 
 // firmware group, set to the announcement volume with this speaker and put
 // back with it.
 func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, title string, volume int, durMs int64, carried *carriedVolumes) {
-	began := time.Now()
+	run := announceRun{began: time.Now()}
 	prev := s.snapshotBeforeAnnounce(ctx)
 	wasStandby := prev.Source == "STANDBY"
 	changedVol := volume > 0
@@ -323,7 +323,7 @@ func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, ti
 			carried.restore(ctx, s)
 			return
 		}
-		s.restoreAfterAnnounceWith(ctx, began, prev, prevVol, wasStandby, changedVol, carried)
+		s.restoreAfterAnnounceWith(ctx, run, prev, prevVol, wasStandby, changedVol, carried)
 		return
 	}
 	estDur := float64(durMs) / 1000
@@ -334,8 +334,8 @@ func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, ti
 		"wasStandby", wasStandby, "prevSource", prev.Source, "prevStatus", prev.PlayStatus,
 		"prevLocation", truncateLoc(prev.Location))
 
-	s.waitAnnounceDone(ctx, estDur)
-	s.restoreAfterAnnounceWith(ctx, began, prev, prevVol, wasStandby, changedVol, carried)
+	run.left = s.waitAnnounceDone(ctx, estDur)
+	s.restoreAfterAnnounceWith(ctx, run, prev, prevVol, wasStandby, changedVol, carried)
 }
 
 // startAnnouncementClip stops what is playing, then sets the announcement
@@ -463,12 +463,18 @@ func (s *Server) announceSetVolume(ctx context.Context, vol int) error {
 // wait the duration plus a small tail for the box's buffer. A real STOP, or the
 // box moving off the announcement URL (firmware that does report it), ends the
 // wait early. estDur<=0 (unparsable audio) falls back to a safe fixed cap.
-func (s *Server) waitAnnounceDone(ctx context.Context, estDur float64) {
+//
+// left names what the speaker went to when it dropped a clip it was already
+// playing for something else: another stream or a source of its own. Nothing
+// but a person (or an app) does that.
+func (s *Server) waitAnnounceDone(ctx context.Context, estDur float64) (left string) {
 	times := s.announceTimes()
+	seen := false
 	// Wait for it to actually start playing (max 6s).
 	for i := 0; i < times.startPolls && ctx.Err() == nil; i++ {
 		np := s.snapshotNowPlaying(ctx)
 		if strings.Contains(np.Location, "/announce/audio") && np.PlayStatus == "PLAY_STATE" {
+			seen = true
 			break
 		}
 		time.Sleep(times.poll)
@@ -485,13 +491,21 @@ func (s *Server) waitAnnounceDone(ctx context.Context, estDur float64) {
 			continue
 		}
 		if !strings.Contains(np.Location, "/announce/audio") {
-			return
+			switch {
+			case !seen:
+			case boxOwnedSource(np.Source):
+				return np.Source
+			case strings.EqualFold(np.Source, "UPNP") && isAbsoluteHTTP(np.Location):
+				return truncateLoc(np.Location)
+			}
+			return ""
 		}
 		if np.PlayStatus == "STOP_STATE" {
-			return
+			return ""
 		}
 		time.Sleep(times.poll)
 	}
+	return ""
 }
 
 // mp3DurationSec estimates the playback length of a CBR MP3 (Google Translate TTS
@@ -532,16 +546,49 @@ func mp3DurationSec(b []byte) float64 {
 // restoreAfterAnnounce puts the box back the way it was: the finished clip is
 // stopped so it releases the transport, the volume goes back, and then either
 // the speaker returns to standby (it was asleep before) or the previous source
-// is resumed, see resumeAfterAnnounce. began is when the clip took the speaker:
-// a Stop or Pause the listener asked for since then keeps the source off.
-func (s *Server) restoreAfterAnnounce(ctx context.Context, began time.Time, prev nowPlayingSnapshot, prevVol int, wasStandby, changedVol bool) {
-	s.restoreAfterAnnounceWith(ctx, began, prev, prevVol, wasStandby, changedVol, nil)
+// is resumed, see resumeAfterAnnounce. What the listener asked for since the
+// announcement began comes first (announceRun): a newer play is left alone, a
+// Stop or Pause keeps the previous source off.
+func (s *Server) restoreAfterAnnounce(ctx context.Context, run announceRun, prev nowPlayingSnapshot, prevVol int, wasStandby, changedVol bool) {
+	s.restoreAfterAnnounceWith(ctx, run, prev, prevVol, wasStandby, changedVol, nil)
+}
+
+// announceRun is what an announcement knows about the time it took: when it
+// began, and what the speaker left the clip for ("" when it played out).
+type announceRun struct {
+	began time.Time
+	left  string
+}
+
+// newerPlayDuringAnnounce says which play started since the announcement began,
+// "" for none. The announcement's own pushes carry none of these marks: it
+// records no play and presses no preset key.
+//
+// woken is a speaker the announcement took out of standby. Its firmware starts
+// the last station by itself and reports it like a key press, so there only a
+// play asked for from outside the speaker counts.
+func (s *Server) newerPlayDuringAnnounce(run announceRun, woken bool) string {
+	switch {
+	case s.requestedPlaySince(run.began):
+		return "a play was asked for in the app or over the network"
+	case woken:
+		return ""
+	case s.keyPlayedSince(run.began):
+		return "a preset key was pressed"
+	case s.play.userPlayedSince(run.began):
+		return "another play was started"
+	case run.left != "":
+		return "the speaker was switched to " + run.left
+	}
+	return ""
 }
 
 // restoreAfterAnnounceWith is restoreAfterAnnounce that also puts the carried
 // members' volumes back (nil-safe), right after this speaker's own.
-func (s *Server) restoreAfterAnnounceWith(ctx context.Context, began time.Time, prev nowPlayingSnapshot, prevVol int, wasStandby, changedVol bool, carried *carriedVolumes) {
-	if s.renderer != nil {
+func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, prev nowPlayingSnapshot, prevVol int, wasStandby, changedVol bool, carried *carriedVolumes) {
+	// Asked before the stop: it would end the newer play instead of the clip.
+	newer := s.newerPlayDuringAnnounce(run, wasStandby)
+	if s.renderer != nil && newer == "" {
 		if err := s.renderer.Stop(ctx); err != nil {
 			s.logger.Debug("announce: transport stop after the clip returned", "err", err)
 		}
@@ -555,13 +602,21 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, began time.Time, 
 		}
 	}
 	carried.restore(ctx, s)
+	if newer == "" { // it can also have come while the clip was let go
+		newer = s.newerPlayDuringAnnounce(run, wasStandby)
+	}
+	if newer != "" {
+		s.logger.Info("announce: something newer plays now, leaving the speaker to it",
+			"reason", newer, "source", prev.Source)
+		return
+	}
 	if wasStandby {
 		if err := s.announcePowerToggle(ctx); err != nil {
 			s.logger.Warn("announce: standby restore failed", "err", err)
 		}
 		return
 	}
-	if s.explicitStopAfter(began) {
+	if s.explicitStopAfter(run.began) {
 		s.logger.Info("announce: stop or pause was pressed during the announcement, not bringing the previous source back",
 			"source", prev.Source)
 		return
@@ -857,7 +912,7 @@ func (s *Server) resumeUPnPAfterAnnounce(ctx context.Context, prev nowPlayingSna
 				"source", np.Source, "status", np.PlayStatus, "pushes", push)
 			return
 		}
-		if s.explicitStopAfter(pushedAt) {
+		if s.explicitStopAfter(pushedAt) || s.newerPlayDuringAnnounce(announceRun{began: pushedAt}, false) != "" {
 			return
 		}
 		s.logger.Warn("announce: the resumed stream fell off to INVALID_SOURCE", "url", loc, "title", title, "pushes", push)

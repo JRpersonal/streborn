@@ -62,6 +62,10 @@ type announceBox struct {
 	failReads     int
 	volUnreadable bool
 	powers        int
+	// switchTo is what the speaker plays from the second read of the running
+	// clip on: somebody took it to something else.
+	switchTo  *nowPlayingSnapshot
+	clipReads int
 }
 
 var currentURIRe = regexp.MustCompile(`<CurrentURI>([^<]*)</CurrentURI>`)
@@ -142,6 +146,11 @@ func (b *announceBox) now(context.Context) nowPlayingSnapshot {
 		b.pendIn--
 		if b.pendIn == 0 {
 			b.np, b.pending = *b.pending, nil
+		}
+	}
+	if b.switchTo != nil && strings.Contains(b.np.Location, "/announce/audio") && b.np.PlayStatus == "PLAY_STATE" {
+		if b.clipReads++; b.clipReads > 1 {
+			b.np = *b.switchTo
 		}
 	}
 	if b.dropIn > 0 {
@@ -528,6 +537,73 @@ func TestAnnounceLeavesAVolumeItCannotReadAlone(t *testing.T) {
 
 	if got := b.seen(); strings.Contains(got, "setvolume") {
 		t.Errorf("speaker saw %q, want no volume write", got)
+	}
+}
+
+// What somebody starts while the clip speaks wins over the resume: the speaker
+// gets its volume back and nothing else, no stop and no old stream. A key frame
+// that is only the echo of STR's own selection, or a key that plays nothing (a
+// webhook key), is no such play.
+func TestAnnounceLeavesANewerPlayAlone(t *testing.T) {
+	t.Parallel()
+	key := func(s *Server) { s.NoteKeyPress(3); s.NoteUserPlay() }
+	cases := []struct {
+		name     string
+		during   func(*Server)
+		echo     bool
+		switchTo *nowPlayingSnapshot
+		resumes  bool
+	}{
+		{name: "preset key", during: key},
+		{name: "play from the app", during: (*Server).noteRequestedPlay},
+		{name: "Spotify app takes the speaker", during: func(s *Server) { s.NoteSpotifyAppPlay("http://127.0.0.1:8888/spotify/stream.ogg") }},
+		{name: "AUX picked on the speaker", switchTo: &nowPlayingSnapshot{Source: "AUX"}},
+		{name: "another stream on the speaker", switchTo: &nowPlayingSnapshot{Source: "UPNP", Location: "http://127.0.0.1:8888/stream/3", PlayStatus: "PLAY_STATE"}},
+		{name: "echo of STR's own selection", during: key, echo: true, resumes: true},
+		{name: "webhook key", during: func(s *Server) { s.NoteKeyPress(3) }, resumes: true},
+		{name: "the clip ends in INVALID_SOURCE", switchTo: &nowPlayingSnapshot{Source: "INVALID_SOURCE"}, resumes: true},
+		{name: "nobody does anything", resumes: true},
+	}
+	for _, c := range cases {
+		b := &announceBox{volume: 35, clipHangs: true, switchTo: c.switchTo, np: spotifyKeyPlaying()}
+		s := newAnnounceServer(t, b)
+		s.ownSelectionFn = func(int) bool { return c.echo }
+		s.announceSetVolumeFn = func(ctx context.Context, v int) error {
+			if v == 20 && c.during != nil {
+				c.during(s)
+			}
+			return b.setVolume(ctx, v)
+		}
+		s.announceTiming.unknownWait = 300 * time.Millisecond
+		s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+		want := clipEvents + ",setvolume:35"
+		if c.resumes {
+			want = clipEvents + ",stop,setvolume:35,seturi:" + spotifyKeyStream + ",play"
+		}
+		if got := b.seen(); !strings.HasSuffix(got, want) {
+			t.Errorf("%s: speaker saw %q, want it to end with %q", c.name, got, want)
+		}
+	}
+}
+
+// A speaker woken for the announcement resumes its last station by itself, and
+// its firmware reports that exactly like a key press. Only a play asked for
+// from outside the speaker keeps it from going back to standby.
+func TestAnnounceTellsAWakeFromAKeyPress(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{}
+	s := newAnnounceServer(t, b)
+	s.ownSelectionFn = func(int) bool { return false }
+	run := announceRun{began: time.Now().Add(-time.Second)}
+	s.NoteKeyPress(3)
+	s.NoteUserPlay()
+	if why := s.newerPlayDuringAnnounce(run, true); why != "" {
+		t.Errorf("the firmware's own start on a woken speaker counts as a newer play: %s", why)
+	}
+	s.noteRequestedPlay()
+	if s.newerPlayDuringAnnounce(run, true) == "" {
+		t.Error("a play from the app on a woken speaker does not count")
 	}
 }
 

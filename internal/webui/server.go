@@ -778,6 +778,9 @@ type Server struct {
 	// the real box. The now_playing read goes through boxNowReadFn.
 	announceVolumeFn    func(ctx context.Context) int
 	announceSetVolumeFn func(ctx context.Context, vol int) error
+	// ownSelectionFn seams "is this preset frame the echo of STR's own
+	// command" (NoteKeyPress), for the tests. nil = boxwrites.
+	ownSelectionFn func(slot int) bool
 	// announcePowerFn sends the power toggle that puts a speaker woken for an
 	// announcement back to standby; nil = the TAP CLI.
 	announcePowerFn func(ctx context.Context) error

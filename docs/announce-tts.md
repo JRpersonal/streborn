@@ -49,6 +49,12 @@ Order and resume rules (`runAnnouncement`, #1359):
   - anything else (AirPlay, the speaker's own Spotify entry): left alone.
 - **A Stop or Pause during the clip wins.** When `/api/stop` or `/api/pause`
   arrives while the announcement runs, the previous source stays off.
+- **A newer play wins.** A preset key, a play from the app, the Spotify app
+  taking the speaker, or the speaker leaving the clip for another source keeps
+  the previous source off and the speaker's transport untouched; only the volume
+  goes back. The echo of STR's own `/select` and a webhook-only key do not
+  count. On a speaker woken for the clip only a play from outside the speaker
+  counts, because its firmware reports its own power-on resume like a key press.
 - **A failed read is not standby.** The speaker's state and volume are read up
   to three times. If the state stays unreadable, the clip plays, nothing is
   resumed and no power toggle is sent (it would switch a playing speaker off).
