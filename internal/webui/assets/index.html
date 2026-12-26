@@ -343,12 +343,13 @@ button.btn:active { background:var(--press); }
 .khint { margin-inline-start:0.3em; font-weight:400; color:var(--muted); white-space:nowrap; }
 /* The streaming service of a key that is not radio: "#4 Spotify". No colour
    and no dot, which read like a status. The line ends before the three dots in
-   the corner; a word that does not fit goes under the number. */
-.preset .num:has(.svc)::before { content:''; float:right; float:inline-end; width:16px; height:1em; }
+   the corner; a word that does not fit goes under the number. So does the
+   "(5 ×2)" of a second-row key, which ran into the dots on a 320px phone. */
+.preset .num:has(.svc, .khint)::before { content:''; float:right; float:inline-end; width:16px; height:1em; }
 .preset .svc { font-weight:600; white-space:nowrap; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
 /* On a 320px phone "Deutsch-" is a hair wider than the text beside the logo. */
-@media (max-width:340px) { .preset .name { font-size:14px; } .preset .svc { font-size:10px; } }
+@media (max-width:340px) { .preset .name { font-size:14px; } .preset .svc, .preset .khint { font-size:10px; } }
 /* Three lines on a key: next to the logo a key's text column is about ten
    letters wide on a phone, so one long word alone takes two lines and a name
    like "Antenne Niedersachsen" lost its end. A tap cannot open it here, the
@@ -5046,6 +5047,7 @@ function startRename(tile, slot, current) {
   var askClear = function () {
     if (settled) return;
     input.remove(); row.remove(); clr.remove();
+    lab.textContent = keyTag(slot);
     var q = document.createElement('div');
     q.className = 'name';
     q.textContent = T.keyClearAsk;
