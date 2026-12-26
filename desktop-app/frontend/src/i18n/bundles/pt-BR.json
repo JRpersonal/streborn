@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} caixa(s) de som voltaram para o STR.",
   "speaker.cloudRestorePartial": "{{ok}} restauradas, {{bad}} não: {{detail}}",
   "speaker.conflictRemoveBtn": "Remover restos",
-  "speaker.stormBanner": "{{name}} está recusando o que o STR envia: predefinições com Spotify, a biblioteca de músicas ou a fila falham, enquanto estações de rádio ainda tocam. A caixa de som perdeu o login que faz no substituto local do STR para a nuvem da Bose. Isso é interno: nenhuma conta sua está envolvida e não há nada para você digitar. Reiniciar normalmente resolve. Por favor, não tire da tomada, isso zera o relógio da caixa de som e piora a situação.",
+  "speaker.stormBanner": "{{name}} está recusando o que o STR envia: predefinições com Spotify, a biblioteca de músicas ou a fila falham, enquanto estações de rádio ainda tocam. A caixa de som perdeu o login que faz no substituto local do STR para a nuvem da Bose. Isso é interno: nenhuma conta sua está envolvida e não há nada para você digitar. Reiniciar normalmente resolve.",
   "speaker.groupKeyErrorBanner": "{{name}}: o último toque em um botão de grupo no controle remoto foi recusado pela caixa de som. Motivo: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: não foi possível guardar um toque longo no botão {{slot}}, então o botão continua com o que tinha antes. Desse jeito o STR só consegue guardar uma estação de rádio. Para colocar uma playlist ou álbum do Spotify em um botão, segure o botão no app enquanto ele estiver tocando.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: não foi possível guardar um toque longo no botão {{slot}}, então o botão continua com o que tinha antes.",

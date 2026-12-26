@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} kolonėlė (-ės) vėl su STR.",
   "speaker.cloudRestorePartial": "Grąžinta {{ok}}, nepavyko {{bad}}: {{detail}}",
   "speaker.conflictRemoveBtn": "Remove leftovers",
-  "speaker.stormBanner": "{{name}} šiuo metu atmeta tai, ką siunčia STR: išankstiniai nustatymai su Spotify, biblioteka ar eile nepasileidžia, nors radijo stotys vis dar gali groti. Kolonėlė prarado prisijungimą, kurį ji atlieka prie vietinio STR Bose debesies pakaitalo. Tai vidinis dalykas: jokia jūsų paskyra čia nedalyvauja ir nieko įvesti nereikia. Paleidus iš naujo tai dažniausiai išsisprendžia. Neištraukite kištuko, tai atstato kolonėlės laikrodį ir tik pablogina padėtį.",
+  "speaker.stormBanner": "{{name}} šiuo metu atmeta tai, ką siunčia STR: išankstiniai nustatymai su Spotify, biblioteka ar eile nepasileidžia, nors radijo stotys vis dar gali groti. Kolonėlė prarado prisijungimą, kurį ji atlieka prie vietinio STR Bose debesies pakaitalo. Tai vidinis dalykas: jokia jūsų paskyra čia nedalyvauja ir nieko įvesti nereikia. Paleidus iš naujo tai dažniausiai išsisprendžia.",
   "speaker.groupKeyErrorBanner": "{{name}}: garsiakalbis atmetė paskutinį grupės klavišo paspaudimą pulte. Priežastis: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: ilgo klavišo {{slot}} paspaudimo nepavyko išsaugoti, todėl klavišas išlaikė ankstesnį turinį. Tokiu būdu STR gali išsaugoti tik radijo stotį. Kad įdėtum Spotify grojaraštį ar albumą į klavišą, palaikyk klavišą programėlėje, kol jis groja.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: ilgo klavišo {{slot}} paspaudimo nepavyko išsaugoti, todėl klavišas išlaikė ankstesnį turinį.",

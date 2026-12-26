@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} 台音箱已重新使用 STR。",
   "speaker.cloudRestorePartial": "{{ok}} 台已恢复，{{bad}} 台未恢复：{{detail}}",
   "speaker.conflictRemoveBtn": "清除残留",
-  "speaker.stormBanner": "{{name}} 目前拒绝 STR 发送的内容：Spotify 预设、媒体库或播放队列都会失败，但电台仍然可以播放。这台音箱丢失了它在 STR 本地替代 Bose 云服务那里的登录。这是内部问题：与你的任何账号无关，你也不需要输入任何东西。重启通常就能解决。请不要直接拔电源，那会重置音箱的时钟，让情况更糟。",
+  "speaker.stormBanner": "{{name}} 目前拒绝 STR 发送的内容：Spotify 预设、媒体库或播放队列都会失败，但电台仍然可以播放。这台音箱丢失了它在 STR 本地替代 Bose 云服务那里的登录。这是内部问题：与你的任何账号无关，你也不需要输入任何东西。重启通常就能解决。",
   "speaker.groupKeyErrorBanner": "{{name}}：最近一次按遥控器上的分组键被音箱拒绝了。原因：{{reason}}",
   "speaker.holdRefusedBanner": "{{name}}：长按预设键 {{slot}} 的内容没能保存，所以这个键仍保留原来的内容。STR 用这种方式只能保存电台。要把 Spotify 播放列表或专辑存到预设键上，请在播放时在软件里按住这个键。",
   "speaker.holdRefusedBannerGeneric": "{{name}}：长按预设键 {{slot}} 的内容没能保存，所以这个键仍保留原来的内容。",

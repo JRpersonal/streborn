@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} hoparlör yeniden STR'de.",
   "speaker.cloudRestorePartial": "{{ok}} geri geldi, {{bad}} gelmedi: {{detail}}",
   "speaker.conflictRemoveBtn": "Remove leftovers",
-  "speaker.stormBanner": "{{name}} şu anda STR'nin gönderdiklerini reddediyor: Spotify, müzik kitaplığı veya sıra içeren ön ayarlar başlamıyor, radyo istasyonları ise çalmaya devam edebiliyor. Hoparlör, STR'nin Bose bulutu yerine geçen yerel bileşenine yaptığı oturum açmayı kaybetti. Bu tamamen dahili bir şey: sizin hesabınızla ilgisi yok ve girmeniz gereken bir şey de yok. Yeniden başlatmak genellikle sorunu çözer. Lütfen fişi çekmeyin, bu hoparlörün saatini sıfırlar ve durumu kötüleştirir.",
+  "speaker.stormBanner": "{{name}} şu anda STR'nin gönderdiklerini reddediyor: Spotify, müzik kitaplığı veya sıra içeren ön ayarlar başlamıyor, radyo istasyonları ise çalmaya devam edebiliyor. Hoparlör, STR'nin Bose bulutu yerine geçen yerel bileşenine yaptığı oturum açmayı kaybetti. Bu tamamen dahili bir şey: sizin hesabınızla ilgisi yok ve girmeniz gereken bir şey de yok. Yeniden başlatmak genellikle sorunu çözer.",
   "speaker.groupKeyErrorBanner": "{{name}}: uzaktan kumandadaki grup tuşuna son basış hoparlör tarafından reddedildi. Sebep: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: {{slot}} numaralı tuşa yapılan uzun basış kaydedilemedi, tuş önceki içeriğini koruyor. Bu yolla STR yalnızca bir radyo istasyonu kaydedebilir. Bir Spotify listesini veya albümünü tuşa koymak için, o çalarken uygulamadaki tuşu basılı tut.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: {{slot}} numaralı tuşa yapılan uzun basış kaydedilemedi, tuş önceki içeriğini koruyor.",

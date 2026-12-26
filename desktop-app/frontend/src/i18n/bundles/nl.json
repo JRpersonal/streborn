@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} speaker(s) zijn weer van STR.",
   "speaker.cloudRestorePartial": "{{ok}} teruggezet, {{bad}} niet: {{detail}}",
   "speaker.conflictRemoveBtn": "Remove leftovers",
-  "speaker.stormBanner": "{{name}} weigert momenteel wat STR stuurt: presets met Spotify, de bibliotheek of de wachtrij starten niet, terwijl radiozenders nog wel kunnen spelen. De speaker is de aanmelding kwijt die hij doet bij STR's lokale vervanger van de Bose-cloud. Dat is intern: er is geen account van jou bij betrokken en je hoeft nergens iets in te vullen. Een herstart lost het meestal op. Trek alsjeblieft niet de stekker eruit, dat zet de klok van de speaker terug en maakt het erger.",
+  "speaker.stormBanner": "{{name}} weigert momenteel wat STR stuurt: presets met Spotify, de bibliotheek of de wachtrij starten niet, terwijl radiozenders nog wel kunnen spelen. De speaker is de aanmelding kwijt die hij doet bij STR's lokale vervanger van de Bose-cloud. Dat is intern: er is geen account van jou bij betrokken en je hoeft nergens iets in te vullen. Een herstart lost het meestal op.",
   "speaker.groupKeyErrorBanner": "{{name}}: de laatste druk op een groepstoets van de afstandsbediening is door de speaker geweigerd. Reden: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: een lange druk op toets {{slot}} kon niet worden opgeslagen, de toets behoudt dus wat er eerder op stond. Op deze manier kan STR alleen een radiozender bewaren. Een Spotify-playlist of -album zet je op een toets door de toets in de app ingedrukt te houden terwijl het speelt.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: een lange druk op toets {{slot}} kon niet worden opgeslagen, de toets behoudt dus wat er eerder op stond.",

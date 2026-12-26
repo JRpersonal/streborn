@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} kaiutinta on taas STR:n käytössä.",
   "speaker.cloudRestorePartial": "{{ok}} palautettu, {{bad}} ei: {{detail}}",
   "speaker.conflictRemoveBtn": "Poista jäänteet",
-  "speaker.stormBanner": "{{name}} hylkää tällä hetkellä sen, mitä STR lähettää: Spotify-pikavalinnat, musiikkikirjasto ja jono eivät toimi, mutta radioasemat voivat yhä soida. Kaiutin on menettänyt kirjautumisen, jonka se tekee STR:n paikalliseen Bose-pilven korvikkeeseen. Asia on sisäinen: mikään tilisi ei liity siihen, eikä sinun tarvitse syöttää mitään. Uudelleenkäynnistys yleensä korjaa sen. Älä irrota virtajohtoa, se nollaa kaiuttimen kellon ja pahentaa tilannetta.",
+  "speaker.stormBanner": "{{name}} hylkää tällä hetkellä sen, mitä STR lähettää: Spotify-pikavalinnat, musiikkikirjasto ja jono eivät toimi, mutta radioasemat voivat yhä soida. Kaiutin on menettänyt kirjautumisen, jonka se tekee STR:n paikalliseen Bose-pilven korvikkeeseen. Asia on sisäinen: mikään tilisi ei liity siihen, eikä sinun tarvitse syöttää mitään. Uudelleenkäynnistys yleensä korjaa sen.",
   "speaker.groupKeyErrorBanner": "{{name}}: kaiutin hylkäsi viimeisimmän kaukosäätimen ryhmäpainikkeen painalluksen. Syy: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: painikkeen {{slot}} pitkää painallusta ei voitu tallentaa, joten painikkeessa on yhä sama kuin ennen. STR voi tallentaa tällä tavalla vain radioaseman. Jos haluat Spotify-soittolistan tai -albumin painikkeeseen, pidä painiketta painettuna sovelluksessa sen soidessa.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: painikkeen {{slot}} pitkää painallusta ei voitu tallentaa, joten painikkeessa on yhä sama kuin ennen.",
