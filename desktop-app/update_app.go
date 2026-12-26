@@ -409,6 +409,7 @@ func (a *App) DownloadUpdate(version string) (string, error) {
 			}
 			a.logger.Info("update downloaded and verified", "version", version, "path", finalPath, "attempts", attempt)
 			a.pruneStagedUpdates(appVersion)
+			go a.reportUpdateDownload(version, updateViaApp)
 			return finalPath, nil
 		}
 		lastErr = err
