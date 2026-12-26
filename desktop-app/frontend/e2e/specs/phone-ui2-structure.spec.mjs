@@ -126,7 +126,7 @@ test.describe('UI 2.0 preview', () => {
     await expect(page.locator('#u2Issues')).toHaveText('Report on GitHub');
     await expect(page.locator('#lnkVoteIdeas')).toBeVisible();
     await expect(page.locator('#u2Source')).toHaveAttribute('href', 'https://github.com/JRpersonal/streborn');
-    await expect(page.locator('#u2WorldMap')).toHaveAttribute('href', 'https://st-reborn.de/?share&src=app#community');
+    await expect(page.locator('#u2WorldMap')).toHaveAttribute('href', 'https://st-reborn.de/?share&src=app&from=phonepage#community');
     const order = ['#u2lHelp', '#btnDiag', '#u2Issues', '#lnkVoteIdeas', '#u2Source', '#u2WorldMap', '.sponsors', '#shareCard', '#u2About', 'footer'];
     for (let i = 1; i < order.length; i++) expect(await before(page, order[i - 1], order[i]), `${order[i - 1]} before ${order[i]}`).toBe(true);
     // The donate card states a fact instead of asking, and lives on More only.
@@ -137,9 +137,9 @@ test.describe('UI 2.0 preview', () => {
     await expect(page.locator('#panelMore a[href*="ko-fi.com"], #panelMore a[href*="paypal.me"], #panelMore a[href*="github.com/sponsors"]')).toHaveCount(3);
     // About: version, website, the legal pages.
     await expect(page.locator('#u2Ver')).toHaveText(`ST Reborn ${PHONE.VERSION.version}`);
-    await expect(page.locator('#u2Privacy')).toHaveAttribute('href', 'https://st-reborn.de/privacy/');
-    await expect(page.locator('#u2Imprint')).toHaveAttribute('href', 'https://st-reborn.de/imprint/');
-    await expect(page.locator('#u2About a[href="https://st-reborn.de"]')).toBeVisible();
+    await expect(page.locator('#u2Privacy')).toHaveAttribute('href', 'https://st-reborn.de/privacy/?from=phonepage');
+    await expect(page.locator('#u2Imprint')).toHaveAttribute('href', 'https://st-reborn.de/imprint/?from=phonepage');
+    await expect(page.locator('#u2About a[href="https://st-reborn.de/?from=phonepage"]')).toBeVisible();
     // The language picker and the home-screen tip stay in the footer.
     await expect(page.locator('footer #langPick')).toBeVisible();
     await expect(page.locator('footer #lblTip')).toBeVisible();
@@ -278,9 +278,9 @@ test.describe('UI 2.0 preview in German', () => {
     await expect(page.locator('#lblPresets')).toHaveAccessibleName(`Tasten auf ${NAME}`);
     await openTab(page, 'More');
     await expect(page.locator('#u2lHelp')).toHaveText('Hilfe und Infos');
-    await expect(page.locator('#u2WorldMap')).toHaveAttribute('href', 'https://st-reborn.de/de/?share&src=app#community');
-    await expect(page.locator('#u2Privacy')).toHaveAttribute('href', 'https://st-reborn.de/de/datenschutz/');
-    await expect(page.locator('#u2Imprint')).toHaveAttribute('href', 'https://st-reborn.de/de/impressum/');
+    await expect(page.locator('#u2WorldMap')).toHaveAttribute('href', 'https://st-reborn.de/de/?share&src=app&from=phonepage#community');
+    await expect(page.locator('#u2Privacy')).toHaveAttribute('href', 'https://st-reborn.de/de/datenschutz/?from=phonepage');
+    await expect(page.locator('#u2Imprint')).toHaveAttribute('href', 'https://st-reborn.de/de/impressum/?from=phonepage');
   });
 });
 

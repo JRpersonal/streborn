@@ -167,39 +167,15 @@ func (a *App) CheckAppUpdate() (result map[string]string, err error) {
 		return map[string]string{}, nil
 	}
 	info := a.AppInfo()
-	manifestURL := info.UpdateManifestURL
-	// Dev/staging override: point the update check at a different
-	// manifest (a local mock or the staging endpoint) without
-	// rebuilding the baked-in production URL. Empty/unset uses the
-	// shipped URL, so this is inert in normal operation.
-	if override := strings.TrimSpace(os.Getenv("STR_UPDATE_MANIFEST_URL")); override != "" {
-		manifestURL = override
-	}
-	if manifestURL == "" {
-		return map[string]string{}, nil
-	}
-	reqURL := manifestURL
-	if u, perr := url.Parse(reqURL); perr == nil {
-		q := u.Query()
-		q.Set("v", info.Version)
-		q.Set("b", info.Build)
-		q.Set("os", runtime.GOOS)
-		q.Set("arch", runtime.GOARCH)
-		if loc := a.appLocale(); loc != "" {
-			q.Set("lang", loc)
-		}
-		u.RawQuery = q.Encode()
-		reqURL = u.String()
-	}
 	ctx, cancel := context.WithTimeout(a.appCtx(), 6*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
+	req, err := a.updateCheckRequest(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	// Stable, identifiable agent string so the server can filter bots and
-	// keep meaningful update-check stats.
-	req.Header.Set("User-Agent", "STReborn-Desktop/"+info.Version+" ("+runtime.GOOS+"; "+runtime.GOARCH+")")
+	if req == nil {
+		return map[string]string{}, nil
+	}
 	// Use the pure-Go update client (embedded RootCAs + PreferGo), NOT the
 	// shared httpClient. The shared one leaves TLS verification to the
 	// platform, which on macOS runs through cgo (Security.framework) and
@@ -236,6 +212,85 @@ func (a *App) CheckAppUpdate() (result map[string]string, err error) {
 		return map[string]string{}, nil
 	}
 	return m, nil
+}
+
+// updateCheckRequest builds a request to the update endpoint, with the same
+// anonymous facts every time (version, build, OS, CPU, UI language) plus extra.
+// nil without an error when no endpoint is configured.
+func (a *App) updateCheckRequest(ctx context.Context, extra map[string]string) (*http.Request, error) {
+	info := a.AppInfo()
+	reqURL := info.UpdateManifestURL
+	// Dev/staging override: point the update check at a different
+	// manifest (a local mock or the staging endpoint) without
+	// rebuilding the baked-in production URL. Empty/unset uses the
+	// shipped URL, so this is inert in normal operation.
+	if override := strings.TrimSpace(os.Getenv("STR_UPDATE_MANIFEST_URL")); override != "" {
+		reqURL = override
+	}
+	if reqURL == "" {
+		return nil, nil
+	}
+	if u, perr := url.Parse(reqURL); perr == nil {
+		q := u.Query()
+		q.Set("v", info.Version)
+		q.Set("b", info.Build)
+		q.Set("os", runtime.GOOS)
+		q.Set("arch", runtime.GOARCH)
+		if loc := a.appLocale(); loc != "" {
+			q.Set("lang", loc)
+		}
+		for k, v := range extra {
+			q.Set(k, v)
+		}
+		u.RawQuery = q.Encode()
+		reqURL = u.String()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	// Stable, identifiable agent string so the server can filter bots and
+	// keep meaningful update-check stats.
+	req.Header.Set("User-Agent", "STReborn-Desktop/"+info.Version+" ("+runtime.GOOS+"; "+runtime.GOARCH+")")
+	return req, nil
+}
+
+// How an app update was fetched, as reportUpdateDownload names it.
+const (
+	updateViaApp    = "app"
+	updateViaWinget = "winget"
+)
+
+// reportUpdateDownload tells the update endpoint that this app fetched version
+// as an update. GitHub's download counter cannot tell an update from a first
+// install, so this is what keeps the two apart in the statistics. It carries
+// what the update check already sends plus the new version and the way it came,
+// respects the same opt-out, and never holds up or fails the update: the
+// caller starts it in the background and a lost report is a lost count.
+func (a *App) reportUpdateDownload(version, via string) {
+	defer func() {
+		if r := recover(); r != nil && a.logger != nil {
+			a.logger.Warn("update download report recovered from panic", "panic", r)
+		}
+	}()
+	if strings.TrimSpace(os.Getenv("STR_NO_UPDATE_CHECK")) != "" {
+		return
+	}
+	// Not appCtx: the app quits to install the update and would cancel this.
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := a.updateCheckRequest(ctx, map[string]string{"ev": "update-download", "to": version, "via": via})
+	if err != nil || req == nil {
+		return
+	}
+	resp, err := updateHTTPClient().Do(req)
+	if err != nil {
+		if a.logger != nil {
+			a.logger.Info("update download report not delivered", "err", err)
+		}
+		return
+	}
+	_ = resp.Body.Close()
 }
 
 // embeddedAgentSha256 is the hash of the ARM agent compiled into this build,
