@@ -96,12 +96,18 @@ func (s *Server) handleZoneForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.from, req.ua = r.RemoteAddr, r.UserAgent()
+	writeZoneFormAnswer(w, s.formZone(r.Context(), req))
+}
+
+// formZone runs a decoded form request through the phases and answers it. It
+// is the service behind POST /api/box/zone and the phone page's stereo pair
+// (phonestereo.go), so both go through the same guards.
+func (s *Server) formZone(parent context.Context, req zoneFormReq) *zoneFormAnswer {
 	run, ans := s.zoneFormStart(req)
 	if ans != nil {
-		writeZoneFormAnswer(w, ans)
-		return
+		return ans
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), zoneFormBudget(len(run.slaves)))
+	ctx, cancel := context.WithTimeout(parent, zoneFormBudget(len(run.slaves)))
 	defer cancel()
 	run.ctx, run.c = ctx, boxapi.New(s.boxHost)
 	s.zoneFormResolveMembers(run)
@@ -109,12 +115,10 @@ func (s *Server) handleZoneForm(w http.ResponseWriter, r *http.Request) {
 	// flag that came with a group extend is dropped (zoneformpairs.go). Before
 	// the template save and the pairing branch, so both see the result.
 	if ans := s.zoneFormPairs(run); ans != nil {
-		writeZoneFormAnswer(w, ans)
-		return
+		return ans
 	}
 	if ans := s.zoneFormDefineOnly(run); ans != nil {
-		writeZoneFormAnswer(w, ans)
-		return
+		return ans
 	}
 	// A stereo pair is a firmware-native L/R group (POST /addGroup), not a
 	// multiroom zone. It needs exactly one partner; the master is the LEFT
@@ -122,10 +126,9 @@ func (s *Server) handleZoneForm(w http.ResponseWriter, r *http.Request) {
 	// actually pairs, but every model lists /addGroup, so we let the firmware
 	// be the authority and surface its real response to the app.
 	if run.req.Stereo {
-		writeZoneFormAnswer(w, s.formStereoPair(ctx, run.c, run.master, run.slaves, req.Name, wokenMemberSet(req.WokenFromStandby)))
-		return
+		return s.formStereoPair(ctx, run.c, run.master, run.slaves, req.Name, wokenMemberSet(req.WokenFromStandby))
 	}
-	writeZoneFormAnswer(w, s.zoneFormDrive(run))
+	return s.zoneFormDrive(run)
 }
 
 // zoneFormAnswer is what POST /api/box/zone answers, before it is rendered:

@@ -460,6 +460,13 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .sgtop { display:flex; align-items:center; gap:10px; }
 .sgtxt { flex:1; min-width:0; overflow-wrap:anywhere; }
 .sgtop .btn { flex:none; }
+/* The stereo pair card (#2796): two choices side by side, a name, and what the
+   button is about to do. */
+.stpf { margin-top:12px; font-size:13px; color:var(--muted); }
+.stpgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
+.stpgrid .btn { min-width:0; overflow-wrap:anywhere; text-align:center; }
+.stpname { width:100%; box-sizing:border-box; margin-top:6px; min-height:44px; padding:10px 12px; font-family:inherit; font-size:16px; border-radius:8px; border:1px solid var(--ctl-edge); background:var(--card); color:var(--fg); }
+.stpplan { margin-top:12px; font-weight:600; overflow-wrap:anywhere; }
 .peer { display:flex; align-items:center; gap:8px; }
 /* Only an offline speaker is marked: a grey dot and a word, greyed with
    --muted rather than faded, so its name keeps its contrast. */
@@ -1411,6 +1418,16 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div id="members"></div>
 <div class="row" id="groupAdd"></div>
 <button class="btn" id="btnUngroup" style="width:100%;margin-top:12px"><span id="lblUngroup">Dissolve group</span></button>
+<div id="pairAsk" hidden></div>
+</div>
+
+<!-- Two SoundTouch 10 as a left/right stereo pair (#2796): made here, and
+     separated here on the half whose group card does not show the pair. Shown
+     only on a SoundTouch 10 with another one in reach. Filled by renderStereo. -->
+<div class="card" id="stereoCard" style="display:none">
+<div class="label" id="lblStereo">Stereo pair</div>
+<div id="stereoBody"></div>
+<div class="msg" id="stereoMsg" role="status" aria-live="polite" hidden></div>
 </div>
 
 <div class="card" id="musicLibCard" style="display:none">
@@ -1762,6 +1779,8 @@ function pickDict(){
   for (var kM in baseM) out[kM] = (selM[kM] != null ? selM[kM] : baseM[kM]);
   var baseSS = I18NSS.en, selSS = I18NSS[code] || baseSS;
   for (var kSS in baseSS) out[kSS] = (selSS[kSS] != null ? selSS[kSS] : baseSS[kSS]);
+  var baseST = I18NST.en, selST = I18NST[code] || baseST;
+  for (var kST in baseST) out[kST] = (selST[kST] != null ? selST[kST] : baseST[kST]);
   return out;
 }
 // A third dictionary with short lines: one locale per line and only a few
@@ -2052,6 +2071,30 @@ var I18NSS = {
   it:{ssNowShow:"Mostra il pulsante 👍 in «In riproduzione»",ssTitle:"Brani salvati",ssHowtoTitle:"Come riempire questo elenco",ssHowto:"Mentre suona un brano, dalla radio, dalla tua libreria musicale, da Spotify, Pandora o iHeartRadio, premi 👍 sul telecomando dell’altoparlante. Il brano arriva qui e, con lo Spotify di STR, anche nei tuoi Brani che ti piacciono. 👎 entro 30 secondi lo toglie di nuovo.",ssHowtoOld:"Alcuni telecomandi più vecchi non hanno i tasti pollice. I pulsanti 👍 accanto ai brani in Ascoltati di recente e nel lettore fanno la stessa cosa.",ssRemoteAlt:"Telecomando con il tasto pollice in su evidenziato",ssEmpty:"Ancora nessun brano salvato",ssSave:"Salva il brano",ssUnsave:"Salvato. Premi di nuovo per toglierlo dai tuoi brani salvati",ssSaved:"Salvato: {{song}}",ssRemoved:"Rimosso: {{song}}",ssNoInfo:"Questa stazione non invia informazioni sul brano in questo momento, quindi non c’è nulla da salvare.",ssUnsupported:"Questo ingresso non indica i brani, quindi da qui non si può salvare nulla.",ssSearch:"Cerca su Spotify",ssCopy:"Copia",ssCopied:"Copiato.",ssRemove:"Rimuovi",ssUndo:"Annulla",ssPlay:"Riproduci",ssPlaylist:"Playlist Spotify tramite {{site}}",ssPlaylistHint:"{{count}} brani copiati. Incollali nella casella di testo della pagina appena aperta e accedi lì con Spotify.",ssNearly:"{{count}} brani salvati su {{max}}. Oltre {{max}} escono i più vecchi.",ssFull:"L’elenco è pieno ({{max}} brani). Ogni nuovo brano fa uscire il più vecchio.",ssFailed:"Non ha funzionato: {{error}}",ssShowAll:"Mostra tutti ({{count}})",ssShowFewer:"Mostra meno"},
   'zh-Hant':{ssNowShow:"在「正在播放」中顯示 👍 按鈕",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填滿這個清單",ssHowto:"在播放電台、音樂庫、Spotify、Pandora 或 iHeartRadio 的歌曲時，按喇叭遙控器上的 👍。歌曲會出現在這裡，在 STR 的 Spotify 上還會加入你的「已按讚的歌曲」。30 秒內按 👎 可以撤回。",ssHowtoOld:"有些舊遙控器沒有大拇指鍵。最近播放和播放器中歌曲旁的 👍 按鈕也能做到。",ssRemoteAlt:"突顯大拇指向上鍵的遙控器",ssEmpty:"還沒有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次即可從收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"這個電台目前沒有傳送歌曲資訊，所以沒有可收藏的內容。",ssUnsupported:"這個輸入來源不提供歌曲名稱，所以無法收藏。",ssSearch:"在 Spotify 中搜尋",ssCopy:"複製",ssCopied:"已複製。",ssRemove:"移除",ssUndo:"復原",ssPlay:"播放",ssPlaylist:"透過 {{site}} 建立 Spotify 播放清單",ssPlaylistHint:"已複製 {{count}} 首歌曲。請貼到剛開啟的頁面的文字方塊中，並在那裡登入 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超過 {{max}} 首時最舊的會被移除。",ssFull:"清單已滿（{{max}} 首）。每首新歌都會擠掉最舊的一首。",ssFailed:"沒有成功：{{error}}",ssShowAll:"全部顯示（{{count}}）",ssShowFewer:"收起"},
 };
+// The stereo pair card on the Speakers tab (#2796), one locale per line;
+// pickDict merges it like the others and every locale carries every key.
+var I18NST = {
+  en:{stpHead:"Stereo pair",stpSum:"Two SoundTouch 10 can play as one: one is the left speaker, the other the right one.",stpOpen:"Create a stereo pair",stpWith:"Second speaker",stpSide:"Where is {{name}}, seen from where you listen?",stpL:"Left",stpR:"Right",stpName:"Name (optional)",stpPlan:"Left: {{left}}. Right: {{right}}.",stpGo:"Create pair",stpBusy:"Creating the pair. This takes up to a minute, keep this page open.",stpDone:"{{left}} (left) and {{right}} (right) are a stereo pair now.",stpGroup:"{{name}} is in a group or belongs to a saved group. Take it out of the group first, then create the pair.",stpOther:"{{name}} is already in a stereo pair. Undo that pair first.",stpNoAnswer:"{{name}} did not answer. Check that it is on and that ST Reborn is up to date on it, then try again.",stpFail:"The stereo pair could not be created. Check that both speakers are on and in the same network, then try again.",stpAsk:"Separate {{name}}? Both speakers then play on their own again, and the name of the pair is gone.",stpYes:"Separate",stpSepBusy:"Separating the pair. One moment.",stpSepDone:"The pair is separated. Both speakers play on their own again.",stpHalf:"The pair is separated, but {{name}} did not answer. Open its page and undo the stereo pair there too."},
+  de:{stpHead:"Stereopaar",stpSum:"Zwei SoundTouch 10 können wie einer spielen: einer ist der linke Lautsprecher, der andere der rechte.",stpOpen:"Stereopaar erstellen",stpWith:"Zweiter Lautsprecher",stpSide:"Wo steht {{name}}, von deinem Hörplatz aus gesehen?",stpL:"Links",stpR:"Rechts",stpName:"Name (freiwillig)",stpPlan:"Links: {{left}}. Rechts: {{right}}.",stpGo:"Paar erstellen",stpBusy:"Das Paar wird erstellt. Das dauert bis zu einer Minute, lass diese Seite so lange offen.",stpDone:"{{left}} (links) und {{right}} (rechts) sind jetzt ein Stereopaar.",stpGroup:"{{name}} ist in einer Gruppe oder gehört zu einer gespeicherten Gruppe. Nimm den Lautsprecher zuerst aus der Gruppe und erstelle dann das Paar.",stpOther:"{{name}} ist schon in einem Stereopaar. Löse dieses Paar zuerst auf.",stpNoAnswer:"{{name}} hat nicht geantwortet. Prüf, ob der Lautsprecher an ist und ST Reborn darauf aktuell ist, und versuch es dann noch einmal.",stpFail:"Das Stereopaar konnte nicht erstellt werden. Prüf, ob beide Lautsprecher an und im selben Netzwerk sind, und versuch es dann noch einmal.",stpAsk:"{{name}} trennen? Danach spielen beide Lautsprecher wieder einzeln, und der Name des Paars ist weg.",stpYes:"Trennen",stpSepBusy:"Das Paar wird getrennt. Einen Moment.",stpSepDone:"Das Paar ist getrennt. Beide Lautsprecher spielen wieder einzeln.",stpHalf:"Das Paar ist getrennt, aber {{name}} hat nicht geantwortet. Öffne die Seite dieses Lautsprechers und löse das Stereopaar auch dort auf."},
+  nl:{stpHead:"Stereopaar",stpSum:"Twee SoundTouch 10 kunnen als één spelen: de ene is de linkerspeaker, de andere de rechter.",stpOpen:"Stereopaar maken",stpWith:"Tweede speaker",stpSide:"Waar staat {{name}}, gezien vanaf je luisterplek?",stpL:"Links",stpR:"Rechts",stpName:"Naam (optioneel)",stpPlan:"Links: {{left}}. Rechts: {{right}}.",stpGo:"Paar maken",stpBusy:"Het paar wordt gemaakt. Dat duurt tot een minuut, houd deze pagina open.",stpDone:"{{left}} (links) en {{right}} (rechts) zijn nu een stereopaar.",stpGroup:"{{name}} zit in een groep of hoort bij een opgeslagen groep. Haal de speaker eerst uit de groep en maak dan het paar.",stpOther:"{{name}} zit al in een stereopaar. Hef dat paar eerst op.",stpNoAnswer:"{{name}} heeft niet geantwoord. Controleer of de speaker aanstaat en ST Reborn erop bijgewerkt is, en probeer het opnieuw.",stpFail:"Het stereopaar kon niet worden gemaakt. Controleer of beide speakers aanstaan en in hetzelfde netwerk zitten, en probeer het opnieuw.",stpAsk:"{{name}} splitsen? Daarna spelen beide speakers weer apart en is de naam van het paar weg.",stpYes:"Splitsen",stpSepBusy:"Het paar wordt gesplitst. Een moment.",stpSepDone:"Het paar is gesplitst. Beide speakers spelen weer apart.",stpHalf:"Het paar is gesplitst, maar {{name}} heeft niet geantwoord. Open de pagina van die speaker en hef het stereopaar daar ook op."},
+  fr:{stpHead:"Paire stéréo",stpSum:"Deux SoundTouch 10 peuvent jouer comme une seule : l’une est l’enceinte de gauche, l’autre celle de droite.",stpOpen:"Créer une paire stéréo",stpWith:"Deuxième enceinte",stpSide:"Où se trouve {{name}}, vue de l’endroit où tu écoutes ?",stpL:"À gauche",stpR:"À droite",stpName:"Nom (facultatif)",stpPlan:"À gauche : {{left}}. À droite : {{right}}.",stpGo:"Créer la paire",stpBusy:"Création de la paire. Cela prend jusqu’à une minute, laisse cette page ouverte.",stpDone:"{{left}} (gauche) et {{right}} (droite) forment maintenant une paire stéréo.",stpGroup:"{{name}} est dans un groupe ou fait partie d’un groupe enregistré. Retire d’abord l’enceinte du groupe, puis crée la paire.",stpOther:"{{name}} est déjà dans une paire stéréo. Défais d’abord cette paire.",stpNoAnswer:"{{name}} n’a pas répondu. Vérifie que l’enceinte est allumée et que ST Reborn y est à jour, puis réessaie.",stpFail:"La paire stéréo n’a pas pu être créée. Vérifie que les deux enceintes sont allumées et sur le même réseau, puis réessaie.",stpAsk:"Séparer {{name}} ? Les deux enceintes joueront de nouveau chacune de leur côté, et le nom de la paire disparaîtra.",stpYes:"Séparer",stpSepBusy:"Séparation de la paire. Un instant.",stpSepDone:"La paire est séparée. Les deux enceintes jouent de nouveau chacune de leur côté.",stpHalf:"La paire est séparée, mais {{name}} n’a pas répondu. Ouvre la page de cette enceinte et défais aussi la paire stéréo là-bas."},
+  es:{stpHead:"Pareja estéreo",stpSum:"Dos SoundTouch 10 pueden sonar como uno solo: uno es el altavoz izquierdo y el otro el derecho.",stpOpen:"Crear una pareja estéreo",stpWith:"Segundo altavoz",stpSide:"¿Dónde está {{name}}, visto desde donde escuchas?",stpL:"Izquierda",stpR:"Derecha",stpName:"Nombre (opcional)",stpPlan:"Izquierda: {{left}}. Derecha: {{right}}.",stpGo:"Crear pareja",stpBusy:"Creando la pareja. Tarda hasta un minuto, deja esta página abierta.",stpDone:"{{left}} (izquierda) y {{right}} (derecha) ya son una pareja estéreo.",stpGroup:"{{name}} está en un grupo o pertenece a un grupo guardado. Sácalo primero del grupo y después crea la pareja.",stpOther:"{{name}} ya está en una pareja estéreo. Deshaz primero esa pareja.",stpNoAnswer:"{{name}} no ha respondido. Comprueba que está encendido y que tiene ST Reborn actualizado, y vuelve a intentarlo.",stpFail:"No se pudo crear la pareja estéreo. Comprueba que los dos altavoces están encendidos y en la misma red, y vuelve a intentarlo.",stpAsk:"¿Separar {{name}}? Los dos altavoces volverán a sonar cada uno por su cuenta y el nombre de la pareja desaparecerá.",stpYes:"Separar",stpSepBusy:"Separando la pareja. Un momento.",stpSepDone:"La pareja está separada. Los dos altavoces vuelven a sonar cada uno por su cuenta.",stpHalf:"La pareja está separada, pero {{name}} no ha respondido. Abre su página y deshaz también allí la pareja estéreo."},
+  pl:{stpHead:"Para stereo",stpSum:"Dwa głośniki SoundTouch 10 mogą grać jak jeden: jeden jest lewy, drugi prawy.",stpOpen:"Utwórz parę stereo",stpWith:"Drugi głośnik",stpSide:"Gdzie stoi {{name}}, patrząc z miejsca, w którym słuchasz?",stpL:"Po lewej",stpR:"Po prawej",stpName:"Nazwa (opcjonalnie)",stpPlan:"Lewy: {{left}}. Prawy: {{right}}.",stpGo:"Utwórz parę",stpBusy:"Tworzenie pary. To trwa do minuty, nie zamykaj tej strony.",stpDone:"{{left}} (lewy) i {{right}} (prawy) są teraz parą stereo.",stpGroup:"{{name}} jest w grupie albo należy do zapisanej grupy. Najpierw wyjmij głośnik z grupy, a potem utwórz parę.",stpOther:"{{name}} jest już w parze stereo. Najpierw rozłącz tamtą parę.",stpNoAnswer:"{{name}} nie odpowiada. Sprawdź, czy głośnik jest włączony i ma aktualny ST Reborn, i spróbuj ponownie.",stpFail:"Nie udało się utworzyć pary stereo. Sprawdź, czy oba głośniki są włączone i w tej samej sieci, i spróbuj ponownie.",stpAsk:"Rozdzielić {{name}}? Oba głośniki będą znów grać osobno, a nazwa pary zniknie.",stpYes:"Rozdziel",stpSepBusy:"Rozdzielanie pary. Chwileczkę.",stpSepDone:"Para jest rozdzielona. Oba głośniki znów grają osobno.",stpHalf:"Para jest rozdzielona, ale {{name}} nie odpowiada. Otwórz stronę tego głośnika i rozłącz parę stereo także tam."},
+  tr:{stpHead:"Stereo çift",stpSum:"İki SoundTouch 10 tek hoparlör gibi çalabilir: biri sol, diğeri sağ hoparlör olur.",stpOpen:"Stereo çift oluştur",stpWith:"İkinci hoparlör",stpSide:"Dinlediğin yerden bakınca {{name}} nerede duruyor?",stpL:"Solda",stpR:"Sağda",stpName:"Ad (isteğe bağlı)",stpPlan:"Sol: {{left}}. Sağ: {{right}}.",stpGo:"Çifti oluştur",stpBusy:"Çift oluşturuluyor. Bu bir dakikaya kadar sürer, bu sayfayı açık tut.",stpDone:"{{left}} (sol) ve {{right}} (sağ) artık bir stereo çift.",stpGroup:"{{name}} bir grupta ya da kayıtlı bir gruba ait. Önce onu gruptan çıkar, sonra çifti oluştur.",stpOther:"{{name}} zaten bir stereo çiftte. Önce o çifti ayır.",stpNoAnswer:"{{name}} yanıt vermedi. Açık olduğunu ve üzerindeki ST Reborn sürümünün güncel olduğunu kontrol et, sonra tekrar dene.",stpFail:"Stereo çift oluşturulamadı. İki hoparlörün de açık ve aynı ağda olduğunu kontrol et, sonra tekrar dene.",stpAsk:"{{name}} ayrılsın mı? İki hoparlör yeniden tek başına çalar ve çiftin adı silinir.",stpYes:"Ayır",stpSepBusy:"Çift ayrılıyor. Bir dakika.",stpSepDone:"Çift ayrıldı. İki hoparlör yeniden tek başına çalıyor.",stpHalf:"Çift ayrıldı ama {{name}} yanıt vermedi. O hoparlörün sayfasını aç ve stereo çifti orada da ayır."},
+  ar:{stpHead:"الزوج الستيريو",stpSum:"يمكن لسمّاعتي SoundTouch 10 أن تعملا كسمّاعة واحدة: إحداهما اليسرى والأخرى اليمنى.",stpOpen:"إنشاء زوج ستيريو",stpWith:"السمّاعة الثانية",stpSide:"أين توجد {{name}} بالنسبة إلى مكان استماعك؟",stpL:"يسار",stpR:"يمين",stpName:"الاسم (اختياري)",stpPlan:"اليسار: {{left}}. اليمين: {{right}}.",stpGo:"إنشاء الزوج",stpBusy:"يجري إنشاء الزوج. يستغرق ذلك حتى دقيقة، أبقِ هذه الصفحة مفتوحة.",stpDone:"أصبحت {{left}} (يسار) و{{right}} (يمين) زوج ستيريو.",stpGroup:"{{name}} ضمن مجموعة أو تنتمي إلى مجموعة محفوظة. أخرجها من المجموعة أولًا، ثم أنشئ الزوج.",stpOther:"{{name}} ضمن زوج ستيريو بالفعل. فُكّ ذلك الزوج أولًا.",stpNoAnswer:"لم تستجب {{name}}. تحقّق من أنها تعمل وأن ST Reborn محدَّث عليها، ثم حاول مرة أخرى.",stpFail:"تعذّر إنشاء الزوج الستيريو. تحقّق من أن السمّاعتين تعملان وعلى الشبكة نفسها، ثم حاول مرة أخرى.",stpAsk:"هل تريد فصل {{name}}؟ ستعمل كل سمّاعة بمفردها من جديد، وسيختفي اسم الزوج.",stpYes:"فصل",stpSepBusy:"يجري فصل الزوج. لحظة من فضلك.",stpSepDone:"تم فصل الزوج. تعمل كل سمّاعة بمفردها من جديد.",stpHalf:"تم فصل الزوج، لكن {{name}} لم تستجب. افتح صفحتها وفُكّ الزوج الستيريو هناك أيضًا."},
+  ja:{stpHead:"ステレオペア",stpSum:"2台のSoundTouch 10を1台のように鳴らせます。1台が左、もう1台が右のスピーカーになります。",stpOpen:"ステレオペアを作成",stpWith:"2台目のスピーカー",stpSide:"聴く場所から見て、{{name}}はどちら側にありますか？",stpL:"左",stpR:"右",stpName:"名前（任意）",stpPlan:"左: {{left}}、右: {{right}}",stpGo:"ペアを作成",stpBusy:"ペアを作成しています。最大1分ほどかかります。このページを開いたままにしてください。",stpDone:"{{left}}（左）と{{right}}（右）がステレオペアになりました。",stpGroup:"{{name}}はグループに入っているか、保存されたグループに属しています。先にグループから外してから、ペアを作成してください。",stpOther:"{{name}}はすでにステレオペアに入っています。先にそのペアを解除してください。",stpNoAnswer:"{{name}}から応答がありません。電源が入っていて、ST Rebornが最新であることを確認してから、もう一度お試しください。",stpFail:"ステレオペアを作成できませんでした。両方のスピーカーの電源が入っていて、同じネットワークにあることを確認してから、もう一度お試しください。",stpAsk:"{{name}}を分けますか？2台のスピーカーは再び別々に鳴り、ペアの名前は消えます。",stpYes:"分ける",stpSepBusy:"ペアを分けています。少しお待ちください。",stpSepDone:"ペアを分けました。2台のスピーカーは再び別々に鳴ります。",stpHalf:"ペアは分けましたが、{{name}}から応答がありませんでした。そのスピーカーのページを開いて、そちらでもステレオペアを解除してください。"},
+  lt:{stpHead:"Stereo pora",stpSum:"Du SoundTouch 10 gali groti kaip vienas: vienas yra kairysis garsiakalbis, kitas dešinysis.",stpOpen:"Sukurti stereo porą",stpWith:"Antrasis garsiakalbis",stpSide:"Kur stovi {{name}}, žiūrint iš klausymosi vietos?",stpL:"Kairėje",stpR:"Dešinėje",stpName:"Pavadinimas (nebūtina)",stpPlan:"Kairėje: {{left}}. Dešinėje: {{right}}.",stpGo:"Sukurti porą",stpBusy:"Pora kuriama. Tai trunka iki minutės, neuždaryk šio puslapio.",stpDone:"{{left}} (kairėje) ir {{right}} (dešinėje) dabar yra stereo pora.",stpGroup:"{{name}} yra grupėje arba priklauso išsaugotai grupei. Pirma išimk garsiakalbį iš grupės, tada sukurk porą.",stpOther:"{{name}} jau yra stereo poroje. Pirma išardyk tą porą.",stpNoAnswer:"{{name}} neatsakė. Patikrink, ar garsiakalbis įjungtas ir ar ST Reborn jame atnaujintas, ir bandyk dar kartą.",stpFail:"Stereo poros sukurti nepavyko. Patikrink, ar abu garsiakalbiai įjungti ir tame pačiame tinkle, ir bandyk dar kartą.",stpAsk:"Atskirti {{name}}? Abu garsiakalbiai vėl gros atskirai, o poros pavadinimas dings.",stpYes:"Atskirti",stpSepBusy:"Pora atskiriama. Palauk akimirką.",stpSepDone:"Pora atskirta. Abu garsiakalbiai vėl groja atskirai.",stpHalf:"Pora atskirta, bet {{name}} neatsakė. Atidaryk to garsiakalbio puslapį ir išardyk stereo porą ir ten."},
+  lv:{stpHead:"Stereo pāris",stpSum:"Divi SoundTouch 10 var skanēt kā viens: viens ir kreisais skaļrunis, otrs labais.",stpOpen:"Izveidot stereo pāri",stpWith:"Otrais skaļrunis",stpSide:"Kur atrodas {{name}}, skatoties no vietas, kur klausies?",stpL:"Pa kreisi",stpR:"Pa labi",stpName:"Nosaukums (nav obligāts)",stpPlan:"Kreisais: {{left}}. Labais: {{right}}.",stpGo:"Izveidot pāri",stpBusy:"Pāris tiek veidots. Tas ilgst līdz minūtei, neaizver šo lapu.",stpDone:"{{left}} (kreisais) un {{right}} (labais) tagad ir stereo pāris.",stpGroup:"{{name}} ir grupā vai pieder saglabātai grupai. Vispirms izņem skaļruni no grupas, tad izveido pāri.",stpOther:"{{name}} jau ir stereo pārī. Vispirms izjauc to pāri.",stpNoAnswer:"{{name}} neatbildēja. Pārbaudi, vai skaļrunis ir ieslēgts un vai ST Reborn tajā ir atjaunināts, un mēģini vēlreiz.",stpFail:"Stereo pāri neizdevās izveidot. Pārbaudi, vai abi skaļruņi ir ieslēgti un vienā tīklā, un mēģini vēlreiz.",stpAsk:"Atdalīt {{name}}? Abi skaļruņi atkal skanēs katrs atsevišķi, un pāra nosaukums pazudīs.",stpYes:"Atdalīt",stpSepBusy:"Pāris tiek atdalīts. Vienu mirkli.",stpSepDone:"Pāris ir atdalīts. Abi skaļruņi atkal skan katrs atsevišķi.",stpHalf:"Pāris ir atdalīts, bet {{name}} neatbildēja. Atver tā skaļruņa lapu un izjauc stereo pāri arī tur."},
+  uk:{stpHead:"Стереопара",stpSum:"Дві колонки SoundTouch 10 можуть грати як одна: одна ліва, друга права.",stpOpen:"Створити стереопару",stpWith:"Друга колонка",stpSide:"Де стоїть {{name}}, якщо дивитися з місця, де ти слухаєш?",stpL:"Ліворуч",stpR:"Праворуч",stpName:"Назва (необов’язково)",stpPlan:"Ліва: {{left}}. Права: {{right}}.",stpGo:"Створити пару",stpBusy:"Створюємо пару. Це триває до хвилини, не закривай цю сторінку.",stpDone:"{{left}} (ліва) і {{right}} (права) тепер стереопара.",stpGroup:"{{name}} перебуває в групі або належить до збереженої групи. Спершу прибери її з групи, а потім створи пару.",stpOther:"{{name}} уже в стереопарі. Спершу роз’єднай ту пару.",stpNoAnswer:"{{name}} не відповідає. Перевір, чи колонка увімкнена і чи на ній оновлено ST Reborn, і спробуй ще раз.",stpFail:"Не вдалося створити стереопару. Перевір, чи обидві колонки увімкнені й в одній мережі, і спробуй ще раз.",stpAsk:"Роз’єднати {{name}}? Обидві колонки знову гратимуть окремо, а назва пари зникне.",stpYes:"Роз’єднати",stpSepBusy:"Роз’єднуємо пару. Хвилинку.",stpSepDone:"Пару роз’єднано. Обидві колонки знову грають окремо.",stpHalf:"Пару роз’єднано, але {{name}} не відповідає. Відкрий сторінку цієї колонки й роз’єднай стереопару і там."},
+  zh:{stpHead:"立体声配对",stpSum:"两台 SoundTouch 10 可以像一台那样播放：一台是左音箱，另一台是右音箱。",stpOpen:"创建立体声配对",stpWith:"第二台音箱",stpSide:"从你听音乐的位置看，{{name}} 在哪一边？",stpL:"左边",stpR:"右边",stpName:"名称（可选）",stpPlan:"左：{{left}}。右：{{right}}。",stpGo:"创建配对",stpBusy:"正在创建配对。最多需要一分钟，请保持此页面打开。",stpDone:"{{left}}（左）和 {{right}}（右）现在是立体声配对。",stpGroup:"{{name}} 在分组中，或属于已保存的分组。请先把它移出分组，再创建配对。",stpOther:"{{name}} 已经在立体声配对中。请先取消那个配对。",stpNoAnswer:"{{name}} 没有响应。请确认它已开机，并且上面的 ST Reborn 是最新版本，然后重试。",stpFail:"无法创建立体声配对。请确认两台音箱都已开机并在同一个网络中，然后重试。",stpAsk:"要拆分 {{name}} 吗？之后两台音箱会各自播放，配对的名称也会消失。",stpYes:"拆分",stpSepBusy:"正在拆分配对，请稍候。",stpSepDone:"配对已拆分。两台音箱重新各自播放。",stpHalf:"配对已拆分，但 {{name}} 没有响应。请打开那台音箱的页面，在那里也取消立体声配对。"},
+  pt:{stpHead:"Par estéreo",stpSum:"Duas SoundTouch 10 podem tocar como uma só: uma é a caixa de som esquerda e a outra, a direita.",stpOpen:"Criar um par estéreo",stpWith:"Segunda caixa de som",stpSide:"Onde está {{name}}, vista de onde você escuta?",stpL:"À esquerda",stpR:"À direita",stpName:"Nome (opcional)",stpPlan:"Esquerda: {{left}}. Direita: {{right}}.",stpGo:"Criar par",stpBusy:"Criando o par. Isso leva até um minuto, deixe esta página aberta.",stpDone:"{{left}} (esquerda) e {{right}} (direita) agora são um par estéreo.",stpGroup:"{{name}} está em um grupo ou pertence a um grupo salvo. Tire a caixa de som do grupo primeiro e depois crie o par.",stpOther:"{{name}} já está em um par estéreo. Desfaça esse par primeiro.",stpNoAnswer:"{{name}} não respondeu. Confira se ela está ligada e com o ST Reborn atualizado e tente de novo.",stpFail:"Não foi possível criar o par estéreo. Confira se as duas caixas de som estão ligadas e na mesma rede e tente de novo.",stpAsk:"Separar {{name}}? As duas caixas de som voltam a tocar cada uma por si, e o nome do par some.",stpYes:"Separar",stpSepBusy:"Separando o par. Um momento.",stpSepDone:"O par foi separado. As duas caixas de som voltam a tocar cada uma por si.",stpHalf:"O par foi separado, mas {{name}} não respondeu. Abra a página dela e desfaça o par estéreo lá também."},
+  sv:{stpHead:"Stereopar",stpSum:"Två SoundTouch 10 kan spela som en: den ena är vänster högtalare, den andra höger.",stpOpen:"Skapa ett stereopar",stpWith:"Andra högtalaren",stpSide:"Var står {{name}}, sett från där du lyssnar?",stpL:"Till vänster",stpR:"Till höger",stpName:"Namn (valfritt)",stpPlan:"Vänster: {{left}}. Höger: {{right}}.",stpGo:"Skapa par",stpBusy:"Paret skapas. Det tar upp till en minut, håll den här sidan öppen.",stpDone:"{{left}} (vänster) och {{right}} (höger) är nu ett stereopar.",stpGroup:"{{name}} är med i en grupp eller hör till en sparad grupp. Ta ut högtalaren ur gruppen först och skapa sedan paret.",stpOther:"{{name}} är redan med i ett stereopar. Ta bort det paret först.",stpNoAnswer:"{{name}} svarade inte. Kontrollera att högtalaren är på och att ST Reborn är uppdaterat på den, och försök igen.",stpFail:"Stereoparet kunde inte skapas. Kontrollera att båda högtalarna är på och i samma nätverk, och försök igen.",stpAsk:"Dela på {{name}}? Båda högtalarna spelar då var för sig igen, och parets namn försvinner.",stpYes:"Dela på paret",stpSepBusy:"Paret delas. Ett ögonblick.",stpSepDone:"Paret är delat. Båda högtalarna spelar var för sig igen.",stpHalf:"Paret är delat, men {{name}} svarade inte. Öppna den högtalarens sida och ta bort stereoparet där också."},
+  da:{stpHead:"Stereopar",stpSum:"To SoundTouch 10 kan spille som én: den ene er venstre højttaler, den anden højre.",stpOpen:"Lav et stereopar",stpWith:"Anden højttaler",stpSide:"Hvor står {{name}}, set fra der, hvor du lytter?",stpL:"Til venstre",stpR:"Til højre",stpName:"Navn (valgfrit)",stpPlan:"Venstre: {{left}}. Højre: {{right}}.",stpGo:"Lav par",stpBusy:"Parret laves. Det tager op til et minut, hold denne side åben.",stpDone:"{{left}} (venstre) og {{right}} (højre) er nu et stereopar.",stpGroup:"{{name}} er i en gruppe eller hører til en gemt gruppe. Tag først højttaleren ud af gruppen, og lav så parret.",stpOther:"{{name}} er allerede i et stereopar. Ophæv først det par.",stpNoAnswer:"{{name}} svarede ikke. Tjek, at højttaleren er tændt, og at ST Reborn er opdateret på den, og prøv igen.",stpFail:"Stereoparret kunne ikke laves. Tjek, at begge højttalere er tændt og på samme netværk, og prøv igen.",stpAsk:"Skal {{name}} skilles ad? Så spiller begge højttalere hver for sig igen, og parrets navn er væk.",stpYes:"Skil ad",stpSepBusy:"Parret skilles ad. Et øjeblik.",stpSepDone:"Parret er skilt ad. Begge højttalere spiller hver for sig igen.",stpHalf:"Parret er skilt ad, men {{name}} svarede ikke. Åbn den højttalers side, og ophæv også stereoparret der."},
+  nb:{stpHead:"Stereopar",stpSum:"To SoundTouch 10 kan spille som én: den ene er venstre høyttaler, den andre høyre.",stpOpen:"Lag et stereopar",stpWith:"Andre høyttaler",stpSide:"Hvor står {{name}}, sett fra der du lytter?",stpL:"Til venstre",stpR:"Til høyre",stpName:"Navn (valgfritt)",stpPlan:"Venstre: {{left}}. Høyre: {{right}}.",stpGo:"Lag par",stpBusy:"Paret lages. Det tar opptil et minutt, hold denne siden åpen.",stpDone:"{{left}} (venstre) og {{right}} (høyre) er nå et stereopar.",stpGroup:"{{name}} er i en gruppe eller hører til en lagret gruppe. Ta høyttaleren ut av gruppen først, og lag så paret.",stpOther:"{{name}} er allerede i et stereopar. Opphev det paret først.",stpNoAnswer:"{{name}} svarte ikke. Sjekk at høyttaleren er på og at ST Reborn er oppdatert på den, og prøv igjen.",stpFail:"Stereoparet kunne ikke lages. Sjekk at begge høyttalerne er på og i samme nettverk, og prøv igjen.",stpAsk:"Skille {{name}}? Da spiller begge høyttalerne hver for seg igjen, og navnet på paret er borte.",stpYes:"Skill paret",stpSepBusy:"Paret skilles. Et øyeblikk.",stpSepDone:"Paret er skilt. Begge høyttalerne spiller hver for seg igjen.",stpHalf:"Paret er skilt, men {{name}} svarte ikke. Åpne siden til den høyttaleren og opphev stereoparet der også."},
+  fi:{stpHead:"Stereopari",stpSum:"Kaksi SoundTouch 10 -kaiutinta voi soida yhtenä: toinen on vasen kaiutin, toinen oikea.",stpOpen:"Luo stereopari",stpWith:"Toinen kaiutin",stpSide:"Kummalla puolella {{name}} on, kun katsot kuuntelupaikaltasi?",stpL:"Vasemmalla",stpR:"Oikealla",stpName:"Nimi (valinnainen)",stpPlan:"Vasen: {{left}}. Oikea: {{right}}.",stpGo:"Luo pari",stpBusy:"Paria luodaan. Se kestää enintään minuutin, pidä tämä sivu auki.",stpDone:"{{left}} (vasen) ja {{right}} (oikea) ovat nyt stereopari.",stpGroup:"{{name}} on ryhmässä tai kuuluu tallennettuun ryhmään. Poista kaiutin ensin ryhmästä ja luo sitten pari.",stpOther:"{{name}} on jo stereoparissa. Pura se pari ensin.",stpNoAnswer:"{{name}} ei vastannut. Tarkista, että kaiutin on päällä ja että sen ST Reborn on ajan tasalla, ja yritä uudelleen.",stpFail:"Stereoparia ei voitu luoda. Tarkista, että molemmat kaiuttimet ovat päällä ja samassa verkossa, ja yritä uudelleen.",stpAsk:"Erotetaanko {{name}}? Sen jälkeen kaiuttimet soivat taas erikseen, ja parin nimi katoaa.",stpYes:"Erota",stpSepBusy:"Paria erotetaan. Hetki vain.",stpSepDone:"Pari on erotettu. Kaiuttimet soivat taas erikseen.",stpHalf:"Pari on erotettu, mutta {{name}} ei vastannut. Avaa sen kaiuttimen sivu ja pura stereopari sielläkin."},
+  it:{stpHead:"Coppia stereo",stpSum:"Due SoundTouch 10 possono suonare come uno solo: uno è l’altoparlante sinistro, l’altro il destro.",stpOpen:"Crea una coppia stereo",stpWith:"Secondo altoparlante",stpSide:"Dove si trova {{name}}, visto da dove ascolti?",stpL:"A sinistra",stpR:"A destra",stpName:"Nome (facoltativo)",stpPlan:"Sinistra: {{left}}. Destra: {{right}}.",stpGo:"Crea coppia",stpBusy:"Creazione della coppia. Ci vuole fino a un minuto, tieni aperta questa pagina.",stpDone:"{{left}} (sinistra) e {{right}} (destra) ora sono una coppia stereo.",stpGroup:"{{name}} è in un gruppo o fa parte di un gruppo salvato. Prima toglilo dal gruppo, poi crea la coppia.",stpOther:"{{name}} è già in una coppia stereo. Prima sciogli quella coppia.",stpNoAnswer:"{{name}} non ha risposto. Controlla che sia acceso e che ST Reborn sia aggiornato, poi riprova.",stpFail:"Non è stato possibile creare la coppia stereo. Controlla che entrambi gli altoparlanti siano accesi e nella stessa rete, poi riprova.",stpAsk:"Separare {{name}}? I due altoparlanti torneranno a suonare ognuno per conto suo e il nome della coppia sparirà.",stpYes:"Separa",stpSepBusy:"Separazione della coppia. Un momento.",stpSepDone:"La coppia è separata. I due altoparlanti suonano di nuovo ognuno per conto suo.",stpHalf:"La coppia è separata, ma {{name}} non ha risposto. Apri la sua pagina e sciogli la coppia stereo anche lì."},
+  'zh-Hant':{stpHead:"立體聲配對",stpSum:"兩台 SoundTouch 10 可以像一台那樣播放：一台是左邊的喇叭，另一台是右邊的。",stpOpen:"建立立體聲配對",stpWith:"第二台喇叭",stpSide:"從你聽音樂的位置看，{{name}} 在哪一邊？",stpL:"左邊",stpR:"右邊",stpName:"名稱（選填）",stpPlan:"左：{{left}}。右：{{right}}。",stpGo:"建立配對",stpBusy:"正在建立配對。最多需要一分鐘，請讓這個頁面開著。",stpDone:"{{left}}（左）和 {{right}}（右）現在是立體聲配對。",stpGroup:"{{name}} 在群組中，或屬於已儲存的群組。請先把它移出群組，再建立配對。",stpOther:"{{name}} 已經在立體聲配對中。請先解除那個配對。",stpNoAnswer:"{{name}} 沒有回應。請確認它已開機，而且上面的 ST Reborn 是最新版本，然後再試一次。",stpFail:"無法建立立體聲配對。請確認兩台喇叭都已開機並在同一個網路上，然後再試一次。",stpAsk:"要拆開 {{name}} 嗎？之後兩台喇叭會各自播放，配對的名稱也會消失。",stpYes:"拆開",stpSepBusy:"正在拆開配對，請稍候。",stpSepDone:"配對已拆開。兩台喇叭恢復各自播放。",stpHalf:"配對已拆開，但 {{name}} 沒有回應。請打開那台喇叭的頁面，在那裡也解除立體聲配對。"},
+};
 var I18NM = {
   en:{abTitle:"The ST Reborn app for iPhone and Android",abIntro:"The ST Reborn app for iPhone and Android is in beta. It finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the page in your browser, but as a real app. It may still have bugs. Your feedback decides when it goes into the stores.",abStoreIntro:"The ST Reborn app for iPhone and Android is in the stores. It finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the page in your browser, but as a real app.",abNeeds:"Your speakers need STR 1.17 or newer.",abIphone:"iPhone",abIphoneSteps:"Install TestFlight, then open the link.",abTestflightBtn:"1. Install TestFlight",abIphoneBtn:"2. Install ST Reborn",abIphoneSoon:"Apple is still reviewing the beta. The link appears here once it is approved.",abAndroid:"Android",abAndroidSteps:"Join the tester group, then accept the invitation in Google Play.",abAndroidStay:"Please stay in the test for at least 14 days, Google counts only testers who do.",abGroupBtn:"1. Join the tester group",abOptInBtn:"2. Accept the invitation in Google Play",abStoreIphone:"Install it from the App Store.",abStoreAndroid:"Install it from Google Play.",abAppStoreBtn:"Open in the App Store",abPlayBtn:"Open in Google Play",abFeedback:"Tell me on GitHub what works and what does not",abNoteBeta:"The ST Reborn app for iPhone and Android is in beta, join in.",abNoteStore:"The ST Reborn app for iPhone and Android is in the stores now.",abNoteOpen:"Join the beta",abNoteOpenStore:"Get the app",abClose:"Close",abLinkSoon:"The link follows shortly."},
   de:{abTitle:"Die ST Reborn App für iPhone und Android",abIntro:"Die ST Reborn App für iPhone und Android ist in der Beta. Sie findet deine Lautsprecher von selbst und öffnet ihre Fernbedienung, mit Tasten, Gruppen und Spotify, wie die Seite in deinem Browser, nur als echte App. Sie kann noch Fehler haben. Deine Rückmeldung entscheidet, wann sie in die Stores kommt.",abStoreIntro:"Die ST Reborn App für iPhone und Android ist in den Stores. Sie findet deine Lautsprecher von selbst und öffnet ihre Fernbedienung, mit Tasten, Gruppen und Spotify, wie die Seite in deinem Browser, nur als echte App.",abNeeds:"Deine Lautsprecher brauchen STR 1.17 oder neuer.",abIphone:"iPhone",abIphoneSteps:"Installiere TestFlight und öffne dann den Link.",abTestflightBtn:"1. TestFlight installieren",abIphoneBtn:"2. ST Reborn installieren",abIphoneSoon:"Apple prüft die Beta noch. Der Link erscheint hier nach der Freigabe.",abAndroid:"Android",abAndroidSteps:"Tritt der Testgruppe bei und nimm dann die Einladung in Google Play an.",abAndroidStay:"Bleib bitte mindestens 14 Tage im Test, Google zählt nur, wer so lange dabei bleibt.",abGroupBtn:"1. Der Testgruppe beitreten",abOptInBtn:"2. Einladung in Google Play annehmen",abStoreIphone:"Installiere sie aus dem App Store.",abStoreAndroid:"Installiere sie aus Google Play.",abAppStoreBtn:"Im App Store öffnen",abPlayBtn:"In Google Play öffnen",abFeedback:"Sag mir auf GitHub, was klappt und was nicht",abNoteBeta:"Die ST Reborn App für iPhone und Android ist in der Beta, mach mit.",abNoteStore:"Die ST Reborn App für iPhone und Android ist jetzt in den Stores.",abNoteOpen:"Bei der Beta mitmachen",abNoteOpenStore:"Hol dir die App",abClose:"Schließen",abLinkSoon:"Der Link folgt in Kürze."},
@@ -2323,6 +2366,7 @@ function applyStaticI18n() {
     var o = bs.querySelector('option[value="' + p[0] + '"]'); if (o && p[1]) o.textContent = p[1];
   });
   set('lblSavedGroups', T.sgHead); renderSavedGroups();
+  set('lblStereo', T.stpHead); renderStereo();
   set('lblRemember', T.rgHead); set('btnReform', T.rgBtn);
   set('lblIdent', T.identHead); set('lblIdentSum', T.identSum); set('lblIdentBtn', T.identBtn);
   set('lblRs', T.rsHead); set('lblRsBtn', T.rsBtn); if (window.rsPaint) window.rsPaint();
@@ -7356,6 +7400,7 @@ function showTab(name) {
   // off since the page read it (discussion #1918).
   if (name === 'Play') alarmReread();
   if (name === 'Speakers') loadZone();
+  if (name === 'Speakers') loadStereo(true);
   if (ui2On && name === 'Speakers') loadDisplayCard();
   // The update card on More warns when this speaker is grouped, so it needs the
   // group as it is now, not as it was when the page opened (#1339).
@@ -7799,6 +7844,7 @@ function memberVol(ip, v) {
    which usually arrives after the card first painted: repaint it on a change. */
 function suGroupChanged(was) {
   if ((zone.grouped && !zone.stereo) !== was && window.suRender) window.suRender();
+  if (window.stereoZoneChanged) window.stereoZoneChanged();
 }
 /* groupNoteDue says whether an update restarts a speaker of the live group z
    (the shape loadZone keeps), so the update card warns that the group ends.
@@ -7918,11 +7964,254 @@ async function loadZone() {
   }
   suGroupChanged(wasGrp);
 }
+/* ---- Stereo pair (#2796): two SoundTouch 10 as left and right. ----
+   The speaker does the pairing, the same one the desktop app asks for
+   (internal/webui/phonestereo.go). What the page adds is the way between the
+   two: they cannot reach each other's ST Reborn, the phone reaches both. So
+   the page asks the second speaker whether it is free, sends the pairing to
+   whichever of them is to be the left one, and has the other one write the
+   pair down. */
+var STP = '/api/box/stereo';
+var stp = { info: null, open: false, side: 'left', pick: 0, name: '', busy: '', msg: '', ask: false, key: '' };
+
+function stereoSelf() { return lastBoxName || T.scOne; }
+function stereoSame(a, b) { return !!a && !!b && String(a).toUpperCase() === String(b).toUpperCase(); }
+// stereoTell shows the outcome, which stays until the tab is opened again. On
+// a phone it would otherwise land under the tab bar.
+function stereoTell(text) {
+  stp.busy = ''; stp.msg = text;
+  renderStereo();
+  var m = document.getElementById('stereoMsg');
+  if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' });
+}
+function stereoZoneChanged() {
+  var key = zone.grouped + '|' + zone.stereo + '|' + zone.master;
+  if (key === stp.key) return;
+  stp.key = key;
+  var pan = document.getElementById('panelSpeakers');
+  if (pan && !pan.hidden && !stp.busy) loadStereo();
+}
+async function loadStereo(fresh) {
+  if (stp.busy) return;
+  if (fresh) stp.msg = '';
+  var d = await api(STP + '?candidates=1');
+  // No answer keeps what is known; an older ST Reborn answers with its page.
+  if (stp.busy || d == null) return;
+  stp.info = (typeof d === 'object' && d.supported) ? d : null;
+  // A form somebody is filling in stays as it is, unless it has lost its point.
+  if (stp.open && stp.info && stp.info.canPair && stereoCands().length > stp.pick) return;
+  stp.open = false;
+  renderStereo();
+}
+function stereoCands() { return (stp.info && stp.info.candidates) || []; }
+// stereoOther is the other half of the pair this speaker is in.
+function stereoOther() {
+  var i = stp.info, ms = (i && i.pair && i.pair.members) || [];
+  var o = ms.filter(function(m){ return !stereoSame(m.deviceID, i.deviceID); })[0];
+  if (!o || ms.length < 2 || !o.ip) return null;
+  var known = (peersList || []).filter(function(p){ return p.ip === o.ip; })[0] || {};
+  return { ip: o.ip, deviceID: o.deviceID, name: known.name || o.ip, url: known.url || '', left: stereoSame(o.deviceID, i.pair.masterDeviceID) };
+}
+function stereoBtn(act, label, extra) {
+  return '<button type="button" class="btn" data-stp="' + act + '"' + (extra || '') + '>' + escapeHtml(label) + '</button>';
+}
+function stereoAskHTML(name) {
+  return '<div class="sum" style="margin-top:12px" id="stpAskText" tabindex="-1">' + escapeHtml(fmt(T.stpAsk, { name: name })) + '</div>' +
+    '<div class="stpgrid">' + stereoBtn('ask-no', T.alarmCancel, ' data-back') + stereoBtn('ask-yes', T.stpYes) + '</div>';
+}
+// stereoSides names who is left and who is right for the form as it stands.
+function stereoSides() {
+  var c = stereoCands()[stp.pick] || {}, me = stereoSelf();
+  return stp.side === 'left' ? { left: me, right: c.name || '' } : { left: c.name || '', right: me };
+}
+function stereoFormHTML() {
+  var on = function(yes){ return ' aria-pressed="' + (yes ? 'true' : 'false') + '"'; };
+  var cands = stereoCands();
+  return '<div class="stpf" id="stpWith">' + escapeHtml(T.stpWith) + '</div>' +
+    '<div class="stpgrid" role="group" aria-labelledby="stpWith">' + cands.map(function(c, i){
+      return stereoBtn('pick', c.name, ' data-i="' + i + '"' + on(i === stp.pick));
+    }).join('') + '</div>' +
+    '<div class="stpf" id="stpSide">' + escapeHtml(fmt(T.stpSide, { name: stereoSelf() })) + '</div>' +
+    '<div class="stpgrid" role="group" aria-labelledby="stpSide">' +
+      stereoBtn('left', T.stpL, on(stp.side === 'left')) + stereoBtn('right', T.stpR, on(stp.side === 'right')) + '</div>' +
+    '<label class="stpf" style="display:block">' + escapeHtml(T.stpName) +
+      '<input type="text" class="stpname" id="stpName" maxlength="40" autocomplete="off" value="' + escapeHtml(stp.name) + '"></label>' +
+    '<div class="stpplan" id="stpPlan" aria-live="polite">' + escapeHtml(fmt(T.stpPlan, stereoSides())) + '</div>' +
+    '<div class="stpgrid">' + stereoBtn('close', T.alarmCancel, ' data-back') + stereoBtn('go', T.stpGo) + '</div>';
+}
+function renderStereo() {
+  var card = document.getElementById('stereoCard'), body = document.getElementById('stereoBody');
+  if (!card || !body || typeof stp === 'undefined') return;
+  var i = stp.info, blocked = !!i && (i.block === 'group' || i.block === 'saved-group');
+  // The left half's group card already shows the pair and takes it apart; the
+  // right half has no such card.
+  var mine = !!(i && i.pair) && !(zone.stereo && zone.master);
+  var can = !!i && !i.pair && !zone.stereo && stereoCands().length > 0 && (i.canPair || blocked);
+  card.style.display = (mine || can || stp.busy || stp.msg) ? '' : 'none';
+  var html = '';
+  if (stp.busy) html = '<div class="sum" role="status">' + escapeHtml(stp.busy) + '</div>';
+  else if (mine) {
+    var o = stereoOther();
+    html = '<div class="sum">' + escapeHtml((i.pair.name ? i.pair.name + ': ' : '') + stereoSelf() + (o ? ' + ' + o.name : '')) + '</div>' +
+      (stp.ask ? stereoAskHTML(i.pair.name || T.stpHead) : stereoBtn('ask', T.unpair, ' style="width:100%"'));
+  } else if (can) {
+    html = '<div class="sum">' + escapeHtml(blocked ? fmt(T.stpGroup, { name: stereoSelf() }) : T.stpSum) + '</div>' +
+      (blocked ? '' : stp.open ? stereoFormHTML() : stereoBtn('open', T.stpOpen, ' style="width:100%"'));
+  }
+  if (body.innerHTML !== html) body.innerHTML = html;
+  var msg = document.getElementById('stereoMsg');
+  if (msg) { msg.textContent = stp.busy ? '' : stp.msg; msg.hidden = !!stp.busy || !stp.msg; }
+  // The same question on the left half's group card.
+  var ask = document.getElementById('pairAsk'), un = document.getElementById('lblUngroup');
+  var here = !!(zone.stereo && zone.master && stp.ask && !stp.busy);
+  if (ask) { ask.hidden = !here; ask.innerHTML = here ? stereoAskHTML(zone.pairName || T.stpHead) : ''; }
+  if (un) un.parentNode.hidden = here || !!(zone.stereo && stp.busy);
+}
+function stereoAsk(on) {
+  if (stp.busy) return;
+  stp.ask = !!on;
+  stp.msg = '';
+  renderStereo();
+  if (on) { var q = document.getElementById('stpAskText'); if (q) q.focus(); }
+}
+
+// stereoPeer calls the same endpoint on the other speaker, on the port it was
+// last seen on and then on the other one. status 0: no answer the page may
+// read, because the speaker is off or runs an ST Reborn without this.
+async function stereoPeer(p, body, ms) {
+  var host = p.ip.indexOf(':') >= 0 ? '[' + p.ip + ']' : p.ip, first = '';
+  try { first = new URL(p.url).port; } catch (e) {}
+  var ports = [first || '8888', first === '17008' ? '8888' : '17008'];
+  for (var k = 0; k < ports.length; k++) {
+    var r = await apiDetail('http://' + host + ':' + ports[k] + STP, body ? 'POST' : 'GET', body, ms || 8000);
+    if (r.status) return r;
+    // A pairing that got no answer may still be running: never send it twice.
+    if (body && body.action === 'pair') return r;
+    p.url = 'http://' + host + ':' + (ports[k + 1] || ports[0]) + '/';
+  }
+  return { ok: false, status: 0, data: null };
+}
+function stereoWait(ms) { return new Promise(function(res){ setTimeout(res, ms); }); }
+// stereoTidy has a speaker write down, or drop, the pair it finds in its own
+// firmware. The firmware may need a moment to get there.
+async function stereoTidy(send) {
+  for (var n = 0; n < 4; n++) {
+    if (n) await stereoWait(1500);
+    var r = await send();
+    if (r.ok && r.data && r.data.ok) return true;
+    if (!r.status) return false;
+  }
+  return false;
+}
+function stereoWhy(code, me, other) {
+  code = String(code || '');
+  var who = { name: code.indexOf('partner-') === 0 || code === 'unknown-partner' ? other : me };
+  if (/group$/.test(code)) return fmt(T.stpGroup, who);
+  if (/pair$/.test(code)) return fmt(T.stpOther, who);
+  if (/no-answer$/.test(code)) return fmt(T.stpNoAnswer, who);
+  return T.stpFail;
+}
+async function stereoCreate() {
+  var c = stereoCands()[stp.pick];
+  if (!c || stp.busy || !stp.info) return;
+  var me = stereoSelf(), sides = stereoSides(), left = stp.side === 'left', out = '';
+  stp.busy = T.stpBusy; stp.msg = '';
+  renderStereo();
+  try { out = await stereoRun(c, me, left) || fmt(T.stpDone, sides); }
+  catch (e) { console.error('stereo', e); out = T.stpFail; }
+  var made = out === fmt(T.stpDone, sides);
+  if (made) { stp.open = false; stp.name = ''; }
+  stereoTell(out);
+  await loadZone().catch(function(){});
+  await loadStereo();
+  if (made) setTimeout(loadZone, 4000);
+}
+// stereoRun makes the pair and returns '' or what to tell the user.
+async function stereoRun(c, me, left) {
+  // The second speaker answers for itself: only it knows a group saved on it.
+  var seen = await stereoPeer(c);
+  if (!seen.ok || !seen.data || !seen.data.supported) return fmt(T.stpNoAnswer, { name: c.name });
+  if (!seen.data.canPair) return stereoWhy(seen.data.block, c.name, c.name);
+  var own = function(body, ms){ return apiDetail(STP, body ? 'POST' : 'GET', body, ms || 8000); };
+  var peer = function(body, ms){ return stereoPeer(c, body, ms); };
+  var lead = left ? own : peer, follow = left ? peer : own;
+  var r = await lead({ action: 'pair', partner: left ? c.ip : (stp.info.ip || location.hostname), name: stp.name.trim() }, 150000);
+  var d = (r.data && typeof r.data === 'object') ? r.data : {};
+  if (!r.status) {
+    // The phone lost the answer, not the speaker its work: ask how it ended.
+    for (var n = 0; n < 12 && !d.ok; n++) {
+      await stereoWait(4000);
+      var s = await lead();
+      if (s.ok && s.data && s.data.pair && s.data.block === 'pair') d = { ok: true };
+    }
+  }
+  if (d.ok) {
+    // Best effort, as in the desktop app: the pair plays without it, the
+    // record keeps the two in step after standby.
+    if (!d.partnerMargeSynced && !await stereoTidy(function(){ return follow({ action: 'record' }); })) console.error('stereo: the right speaker did not write the pair down');
+    return '';
+  }
+  // An attempt the speaker took back leaves nothing on the other half either.
+  if (d.reason && !d.partnerMargeCleared) await stereoTidy(function(){ return follow({ action: 'clear' }); });
+  if (d.inZone || d.storedGroup) return fmt(T.stpGroup, { name: (left ? d.storedGroup : !d.storedGroup) ? me : c.name });
+  if (d.code) return left ? stereoWhy(d.code, me, c.name) : stereoWhy(d.code, c.name, me);
+  return T.stpFail;
+}
+async function stereoSeparate() {
+  if (stp.busy) return;
+  stp.ask = false; stp.msg = ''; stp.busy = T.stpSepBusy;
+  renderStereo();
+  var now = await api(STP);
+  if (now && typeof now === 'object' && now.supported) stp.info = now;
+  var o = stereoOther(), out = T.stpSepDone;
+  if (!await takeApart(true)) out = T.unpairFail;
+  else {
+    var after = await api(STP);
+    if (stp.info) stp.info.pair = (after && after.pair) || null;
+    if (after && after.pair) out = T.unpairFail;
+    // The other half still has the pair written down. On the left one that
+    // stops its music from coming back after a power cut, so it is said.
+    else if (o && !await stereoTidy(function(){ return stereoPeer(o, { action: 'clear' }); }) && o.left) out = fmt(T.stpHalf, { name: o.name });
+  }
+  stereoTell(out);
+  await loadZone().catch(function(){});
+  await loadStereo();
+}
+(function wireStereo(){
+  var click = function(e){
+    var b = e.target.closest('[data-stp]');
+    if (!b) return;
+    var act = b.getAttribute('data-stp');
+    if (act === 'ask') stereoAsk(true);
+    else if (act === 'ask-no') stereoAsk(false);
+    else if (act === 'ask-yes') stereoSeparate();
+    else if (act === 'open') { stp.open = true; stp.side = 'left'; stp.pick = 0; stp.name = ''; stp.msg = ''; renderStereo(); }
+    else if (act === 'close') { stp.open = false; stp.msg = ''; renderStereo(); }
+    else if (act === 'go') stereoCreate();
+    else {
+      // A choice only repaints the choices, so the keyboard stays on it.
+      if (act === 'pick') stp.pick = +b.getAttribute('data-i'); else stp.side = act;
+      Array.prototype.forEach.call(b.parentNode.children, function(x){ x.setAttribute('aria-pressed', String(x === b)); });
+      document.getElementById('stpPlan').textContent = fmt(T.stpPlan, stereoSides());
+    }
+  };
+  ['stereoCard', 'groupCard'].forEach(function(id){ var c = document.getElementById(id); if (c) c.addEventListener('click', click); });
+  var card = document.getElementById('stereoCard');
+  if (card) card.addEventListener('input', function(e){ if (e.target.id === 'stpName') stp.name = e.target.value; });
+})();
 (function wireUngroup(){
   var b = document.getElementById('btnUngroup');
   if (!b) return;
-  b.addEventListener('click', async function(){
+  b.addEventListener('click', function(){
     press(b);
+    // A pair is asked about first: making it again takes a minute and its
+    // name is gone (#2796).
+    if (zone && zone.stereo) { stereoAsk(true); return; }
+    takeApart();
+  });
+  // takeApart(stereo) dissolves the group, or with stereo the pair, and says
+  // whether it is gone.
+  window.takeApart = async function(stereo){
     // Say WHICH thing is being taken apart. A stereo pair is not dissolved by
     // the plain group request: since #843 stopped Ungroup from tearing pairs
     // apart, the agent leaves a pair alone unless the caller states it means
@@ -7930,7 +8219,7 @@ async function loadZone() {
     // desktop app has always sent the flag; this page never did, and a
     // reporter pressed it thirty times against a live pair before giving up
     // and using the app (#936).
-    var res = await api('/api/box/zone' + (zone && zone.stereo ? '?stereo=1' : ''), 'DELETE');
+    var res = await api('/api/box/zone' + (stereo ? '?stereo=1' : ''), 'DELETE');
     // The answer says whether it is really gone. It used to be thrown away, so
     // a dissolve that removed nothing, and one the speaker could not confirm,
     // both looked like it had worked and the group played on.
@@ -7940,7 +8229,7 @@ async function loadZone() {
     // those thirty presses got back. A no-op that reports success is worse
     // than an error, because the user repeats it.
     if (res && (res.ok === false || res.nothing)) {
-      setGroupNote(zone && zone.stereo
+      setGroupNote(stereo
         ? (T.unpairFail || 'The stereo pair could not be undone. Try again in a moment.')
         : (T.ungroupFail || 'The group could not be dissolved. Try again in a moment.'));
     } else {
@@ -7948,7 +8237,8 @@ async function loadZone() {
     }
     setTimeout(loadZone, 1500);
     setTimeout(loadZone, 4000);
-  });
+    return !!res && res.ok !== false && !res.nothing;
+  };
 })();
 
 /* ===========================================================================

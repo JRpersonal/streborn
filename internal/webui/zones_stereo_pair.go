@@ -44,7 +44,7 @@ func (s *Server) dropStereoDocAfterFailure(why string) {
 		s.logger.Warn("stereo: could not remove the pair document after a failed pairing", "err", err, "why", why)
 		return
 	}
-	s.logger.Info("stereo: pairing failed, the pair document was removed again", "why", why)
+	s.logger.Info("stereo: the pair document was removed again", "why", why)
 }
 
 // zonedPairCandidates returns the addresses of the speakers a pairing would

@@ -411,6 +411,17 @@ reads and edits. Every client sees the same name that way, so set it there:
 - `DELETE /api/box/zone?stereo=1` undoes the pair, and the name goes with it.
   A pair formed again from the same two speakers starts as `Stereo pair`.
 
+The phone page pairs through `/api/box/stereo` instead, which adds the checks
+the desktop app makes itself. `GET` answers `{"supported","canPair","block",
+"pair","deviceID","ip"}`, with `block` one of `model`, `pair`, `group`,
+`saved-group`, `no-answer`; `?candidates=1` adds the reachable SoundTouch 10s
+from the peer list. `POST {"action":"pair","partner":"<ip>","name":"..."}` makes
+the speaker that is asked the LEFT one and answers like the form above, or 409
+with a `code`. Two SoundTouch 10s cannot reach each other's agent, so when the
+answer says `partnerMargeSynced: false`, send `{"action":"record"}` to the RIGHT
+speaker; after undoing a pair, send `{"action":"clear"}` to the other half. Both
+take what they write from the firmware, never from the request.
+
 The desktop app shows the speakers' name. It only falls back to a name of its
 own when the speakers carry the default, and it never writes that name back over
 `Stereo pair` (#1579).

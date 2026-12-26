@@ -26,8 +26,9 @@ import (
 //   - the speaker's own page, which is same-origin on :8888, on :17008 and
 //     under its .local name alike;
 //   - the desktop app's webview origins (allowedCORSOrigins);
-//   - /api/agent/self-update, which answers the other speakers' pages and
-//     has its own origin check (selfUpdateForeignOrigin);
+//   - /api/agent/self-update and /api/box/stereo, which answer the other
+//     speakers' pages and have their own origin check
+//     (selfUpdateForeignOrigin);
 //   - a request a reverse proxy forwarded for the page it serves, where the
 //     page's origin is the host the proxy names in X-Forwarded-Host. A page
 //     cannot add that header to a cross-origin request without a preflight,
@@ -57,6 +58,7 @@ func newCrossOriginGuard(logger *slog.Logger) *crossOriginGuard {
 		}
 	}
 	cop.AddInsecureBypassPattern(selfUpdateAPIPath)
+	cop.AddInsecureBypassPattern(phoneStereoPath)
 	return &crossOriginGuard{cop: cop, logger: logger, logged: map[string]time.Time{}}
 }
 
