@@ -888,6 +888,7 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 			// change of song or station, then goes off (#2230). Acts only
 			// where STR draws on the panel (onPanel).
 			"brief": s.displayTrackBrief(),
+			"cover": s.displayCoverLayout(),
 			// activeNow says whether the setting can do anything on THIS speaker
 			// right now. A follower in a group refuses every display write, so
 			// the stored choice is real but dormant and only the master's
@@ -905,6 +906,7 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 			Enabled *bool  `json:"enabled"`
 			Mode    string `json:"mode"`
 			Brief   *bool  `json:"brief"`
+			Cover   string `json:"cover"`
 		}
 		if !decodeJSONRequest(w, r, 4096, &body) {
 			return
@@ -933,9 +935,16 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		cover := strings.ToLower(strings.TrimSpace(body.Cover))
+		if cover == "art" || cover == "text" {
+			if err := s.persistCoverLayout(cover); err != nil {
+				http.Error(w, "cover: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
 		_ = exec.Command("sync").Run()
 		enabled := s.displayTrackEnabled()
-		s.logger.Info("display-track set", "enabled", enabled, "mode", s.displayTrackMode(), "brief", s.displayTrackBrief())
+		s.logger.Info("display-track set", "enabled", enabled, "mode", s.displayTrackMode(), "brief", s.displayTrackBrief(), "cover", s.displayCoverLayout())
 		// Update the speaker display right away instead of waiting for the next
 		// song: enable / mode change shows the current title; disable reverts to
 		// the box's default screen. Async so the POST returns before the box I/O.
@@ -953,7 +962,7 @@ func (s *Server) handleDisplayTrack(w http.ResponseWriter, r *http.Request) {
 		default:
 			go s.pushDisplayDefault()
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": enabled, "mode": s.displayTrackMode(), "brief": s.displayTrackBrief()})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": enabled, "mode": s.displayTrackMode(), "brief": s.displayTrackBrief(), "cover": s.displayCoverLayout()})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}

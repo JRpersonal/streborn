@@ -59,6 +59,13 @@ type TrackText struct {
 	Clock, Hour12          bool
 	Zone                   ClockZone
 
+	// Cover is optional dithered album art, CoverW*CoverH grey levels 0..15
+	// packed in a string (binary, comparable). Empty means text only.
+	Cover          string
+	CoverW, CoverH int
+	// CoverOnly is full-panel art: no artist/title under it.
+	CoverOnly bool
+
 	// still marks a screen on one of the speaker's own inputs
 	// (ShowSourceClock, ShowSourceTrack): no playing symbol, nothing moves.
 	// Set by those two only, so it is part of the cache key and of the
@@ -75,7 +82,9 @@ type TrackText struct {
 	battPct int
 }
 
-func (t TrackText) empty() bool { return !t.Clock && t.Artist == "" && t.Title == "" }
+func (t TrackText) empty() bool {
+	return !t.Clock && t.Artist == "" && t.Title == "" && t.Cover == ""
+}
 
 // sanitized returns t made drawable in the track screen's font
 // (sanitizeSmooth; no cut yet: the layout wraps and cuts).
@@ -84,10 +93,14 @@ func (t TrackText) sanitized() TrackText {
 		Station: sanitizeSmooth(t.Station, trackTextMax),
 		Artist:  sanitizeSmooth(t.Artist, trackTextMax),
 		Title:   sanitizeSmooth(t.Title, trackTextMax),
-		Clock:   t.Clock,
-		Hour12:  t.Hour12,
-		Zone:    t.Zone,
-		still:   t.still,
+		Clock:     t.Clock,
+		Hour12:    t.Hour12,
+		Zone:      t.Zone,
+		Cover:     t.Cover,
+		CoverW:    t.CoverW,
+		CoverH:    t.CoverH,
+		CoverOnly: t.CoverOnly,
+		still:     t.still,
 	}
 }
 
@@ -241,16 +254,21 @@ func ShowSourceTrack(source string, t TrackText) { tracks.showSourceTrack(source
 // connection, and where the phone sends the song (AVRCP) the firmware turns
 // through artist, title and album itself (seen on a SoundTouch 20, discussion
 // #1305), which is why the caller draws artist and title there too rather
-// than the clock alone. Firmware services that draw their own titles (TuneIn,
-// native Spotify, Amazon, Pandora...), AirPlay, a TV or HDMI input (PRODUCT),
-// LOCAL (a soundbar's TV input on some models, not seen on a speaker with a
-// panel) and STANDBY keep the firmware's screen.
+// than the clock alone. AirPlay is the same kind of input: the firmware
+// cycles its own logo and titles, and STR can replace that with artist and
+// title or album art. The AirPlay label is empty so the panel does not show
+// the AirPlay mark. Firmware services that draw their own titles (TuneIn,
+// native Spotify, Amazon, Pandora...), a TV or HDMI input (PRODUCT), LOCAL
+// (a soundbar's TV input on some models, not seen on a speaker with a panel)
+// and STANDBY keep the firmware's screen.
 func SourceClockLabel(source string) (label string, ok bool) {
 	switch source {
 	case "BLUETOOTH":
 		return "Bluetooth", true
 	case "AUX":
 		return "AUX", true
+	case "AIRPLAY":
+		return "", true
 	}
 	return "", false
 }
@@ -408,7 +426,7 @@ func (s *trackScreen) showSourceClock(source string, t TrackText) {
 }
 
 func (s *trackScreen) showSourceTrack(source string, t TrackText) {
-	t = TrackText{Station: t.Station, Artist: t.Artist, Title: t.Title, Clock: t.Clock, Hour12: t.Hour12, Zone: t.Zone, still: true}.sanitized()
+	t = TrackText{Station: t.Station, Artist: t.Artist, Title: t.Title, Clock: t.Clock, Hour12: t.Hour12, Zone: t.Zone, Cover: t.Cover, CoverW: t.CoverW, CoverH: t.CoverH, CoverOnly: t.CoverOnly, still: true}.sanitized()
 	if t.empty() {
 		// text the font cannot draw and no clock: nothing of STR's to show
 		s.clearSourceClock(source, "no track text")
@@ -982,6 +1000,8 @@ type trackFrame struct {
 	battX, battY int
 	// noBars: no playing symbol (the clock on one of the speaker's inputs)
 	noBars bool
+	cover                  []byte
+	coverX, coverY, coverW, coverH int
 }
 
 // steps is how many marquee steps the longest scrolling line needs; 0 when
@@ -1007,7 +1027,21 @@ const (
 // now.
 func trackLayout(t TrackText, now time.Time) trackFrame {
 	f := trackFrame{ruleY: -1, noBars: t.still}
+	coverOK := len(t.Cover) == t.CoverW*t.CoverH && t.CoverW > 0 && t.CoverH > 0
+	if coverOK {
+		f.cover = []byte(t.Cover)
+		f.coverW, f.coverH = t.CoverW, t.CoverH
+		f.coverX = (Width - t.CoverW) / 2
+		f.coverY = (Height - t.CoverH) / 2
+		f.noBars = true
+		if t.CoverOnly || (t.Artist == "" && t.Title == "") {
+			return f
+		}
+	}
 	if t.Artist == "" && t.Title == "" {
+		if coverOK {
+			return f
+		}
 		switch {
 		case t.Clock && t.still && t.Station != "":
 			f.inputName(t, now)
@@ -1018,7 +1052,9 @@ func trackLayout(t TrackText, now time.Time) trackFrame {
 		return f
 	}
 	var areaY int
-	if t.Clock {
+	if coverOK {
+		areaY = f.coverY + f.coverH + 2
+	} else if t.Clock {
 		// The time in the large face on the right of the top line, the
 		// station small on its left. At the small size the time was too
 		// small to read from across a room (Jens, 2026-10-13).
@@ -1197,7 +1233,7 @@ func drawsWhole(f *smoothFont, s string) bool {
 func (f trackFrame) render(a trackAnim, step, dx, dy int, buf []byte) {
 	clear(buf)
 	c := canvas(buf)
-	if len(f.lines) == 0 {
+	if len(f.lines) == 0 && len(f.cover) == 0 {
 		return
 	}
 	if !f.noBars {
@@ -1212,6 +1248,12 @@ func (f trackFrame) render(a trackAnim, step, dx, dy int, buf []byte) {
 // drawStanding paints the parts of the screen that are not text: the rule
 // and the sleep countdown's moon.
 func (f trackFrame) drawStanding(c canvas, dx, dy int) {
+	if len(f.cover) > 0 && f.coverW > 0 && f.coverH > 0 {
+		c.blit(f.coverX+dx, f.coverY+dy, f.coverW, f.coverH, f.cover)
+		if f.coverH < Height-1 {
+			c.outline(f.coverX+dx-1, f.coverY+dy-1, f.coverW+2, f.coverH+2, 10)
+		}
+	}
 	if f.ruleY >= 0 {
 		c.fill(24+dx, f.ruleY+dy, Width-48, 1, lvlTrackRule)
 	}

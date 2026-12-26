@@ -1292,6 +1292,7 @@ type Server struct {
 	// each track change, verified on a Portable), so it stays off unless the
 	// user turns it on. Empty falls back to defaultDisplayTrackPath.
 	displayTrackPath string
+	ledPath          string
 	// trackPanel draws the track on the speaker's own panel where STR can
 	// (displaytrack_panel.go); nil means the real one (internal/oled). Tests
 	// swap it.
@@ -2427,6 +2428,8 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/box/resume-on-power-on", s.handleResumeOnPowerOn)
 	mux.HandleFunc("/api/box/folder-keys-from-top", s.handleFolderKeysFromTop)
 	mux.HandleFunc("/api/box/display-track", s.handleDisplayTrack)
+	mux.HandleFunc("/api/box/display-cover", s.handleDisplayCover)
+	mux.HandleFunc("/api/box/led", s.handleBoxLed)
 	mux.HandleFunc("/api/box/display-clock", s.handleDisplayClock)
 	mux.HandleFunc("/api/box/standby-clock", s.handleStandbyClock)
 	mux.HandleFunc("/api/box/display-messages", s.handleDisplayMessages)
@@ -2592,6 +2595,7 @@ func (s *Server) Run(ctx context.Context) error {
 	// The alarm scheduler outlives every request, so it hangs off the server's
 	// context rather than any one of them. It returns on ctx.Done.
 	go s.runAlarms(ctx)
+	go s.keepLedIntensity(ctx)
 
 	select {
 	case <-ctx.Done():
