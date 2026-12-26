@@ -86,6 +86,14 @@ describe('the tab', () => {
     expect(html).toContain(`data-mapp-url="${FB}"`);
   });
 
+  it('says which iOS and Android the app needs, in the beta and in the stores', () => {
+    for (const [cfg, ios] of [[beta, 'iOS 16+'], [{ state: 'store', iosStore: IOS, androidStore: IOS }, 'iOS 15+']]) {
+      const html = mobileAppViewHTML(normalizeMobileBeta(cfg));
+      expect(html).toContain(ios);
+      expect(html).toContain('Android 7+');
+    }
+  });
+
   it('names each step once, with its number in a badge', () => {
     const html = mobileAppViewHTML(normalizeMobileBeta(beta));
     for (const k of ['testflightBtn', 'iphoneBtn', 'androidGroupBtn', 'androidOptInBtn']) {
