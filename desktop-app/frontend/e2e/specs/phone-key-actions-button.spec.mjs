@@ -89,3 +89,53 @@ test('every button of the key editor stays inside its key on a narrow phone, in 
     expect(r.x + r.width).toBeLessThanOrEqual(box.x + box.width);
   }
 });
+
+// The keys and their editor in Chrome on a computer and on phones (#1587).
+const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+for (const [width, height, mobile] of [[1280, 800, false], [390, 844, true], [320, 640, true]]) {
+  test.describe(`${width}px wide`, () => {
+    test.use({
+      viewport: { width, height }, isMobile: mobile, hasTouch: mobile, phoneRow2: true, phoneLang: 'de', phoneOverrides: {},
+      ...(mobile ? {} : { userAgent: CHROME }),
+    });
+
+    test('keys 1x and 2x: no number runs into the three dots, the editor and the clear question fit their key', async ({ phone }) => {
+      const { page } = phone;
+      for (const [row, first] of [[1, 1], [2, 7]]) {
+        await page.locator(`#presetRowSw button[data-row="${row}"]`).click();
+        await expect(tile(page, first)).toBeVisible();
+        const overlaps = await page.locator('#presets .preset:has(.ren)').evaluateAll((keys) => keys.map((k) => {
+          const dots = k.querySelector('.ren svg').getBoundingClientRect();
+          // The words on screen, not the ones for screen readers.
+          const words = [...k.querySelectorAll('.num, .num .khint, .num .svc')].flatMap((el) => [...el.childNodes])
+            .filter((n) => n.nodeType === Node.TEXT_NODE);
+          const hit = words.flatMap((n) => {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            return [...range.getClientRects()];
+          }).some((r) => r.right > dots.left && r.left < dots.right && r.bottom > dots.top && r.top < dots.bottom);
+          return hit ? k.dataset.slot : '';
+        }).filter(Boolean));
+        expect(overlaps, 'keys whose number runs into the dots').toEqual([]);
+
+        const editor = page.locator('#presets .renaming');
+        const fits = () => editor.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return [...el.children, ...el.querySelectorAll('button')].every((c) => {
+            const r = c.getBoundingClientRect();
+            return r.left >= box.left && r.right <= box.right && r.bottom <= box.bottom && c.scrollWidth <= c.clientWidth + 1;
+          });
+        });
+        await tile(page, first).locator('.ren').click();
+        await expect(editor.locator('.num')).toContainText('Umbenennen');
+        expect(await fits(), 'the editor').toBe(true);
+        await editor.locator('.renclr').click();
+        // The question is about clearing, so its heading no longer says Rename.
+        await expect(editor.locator('.num')).not.toContainText('Umbenennen');
+        expect(await fits(), 'the clear question').toBe(true);
+        await editor.locator('.renrow .btn').nth(1).click();
+        await expect(editor).toHaveCount(0);
+      }
+    });
+  });
+}
