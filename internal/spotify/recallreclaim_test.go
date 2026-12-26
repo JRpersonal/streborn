@@ -25,7 +25,8 @@ type transferEngine struct {
 	lost      bool
 	paused    bool
 	track     string
-	lostAgain bool // every load loses the session
+	lostAgain bool   // every load loses the session
+	to        string // the device the session goes to, "" for <unknown>
 	paths     []string
 	bodies    []string
 }
@@ -52,7 +53,11 @@ func (e *transferEngine) handler(w http.ResponseWriter, r *http.Request) {
 		e.m.noteLibrespotLine(`level=info msg="loaded track \"New\" (paused: true, position: 0ms, duration: 200000ms, prefetched: false)"`)
 		if e.plays == 1 || e.lostAgain {
 			e.lost = true
-			e.m.noteLibrespotLine(`level=info msg="playback was transferred to <unknown>"`)
+			to := e.to
+			if to == "" {
+				to = "<unknown>"
+			}
+			e.m.noteLibrespotLine(`level=info msg="playback was transferred to ` + to + `"`)
 		} else {
 			e.lost = false
 		}

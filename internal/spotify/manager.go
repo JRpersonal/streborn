@@ -394,6 +394,9 @@ type Manager struct {
 	lastTransferNamed bool
 	// busy is the busy-account check's memory (busyaccount.go).
 	busy busyState
+	// planLearn is the background read of the stored accounts' plans
+	// (accountplanlearn.go).
+	planLearn planLearnState
 	// desyncAt collects recent Connect-desync markers from the engine's
 	// stderr (put-state failures, dealer receive failures); lastDesyncHeal
 	// rate-limits the self-heal restart. See noteDesyncSignature.

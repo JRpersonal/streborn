@@ -13,7 +13,10 @@
 // list is one every account can play, the key plays with another household
 // account the speaker holds a working login for and that is itself not playing
 // anywhere: the logged-in account first (no switch, no restart), otherwise the
-// first stored one in name order. A paused account is not busy.
+// first stored one in name order. A paused account is not busy. When none is
+// confirmed free, a working account whose state could not be read (Spotify's
+// 429, a timeout) is taken before the one that is KNOWN to be playing: the
+// first may disturb nobody, the second certainly does.
 //
 // Reverse (the session moves away): when Spotify takes the session off the
 // speaker because another device of the same account started playing (the
@@ -22,6 +25,8 @@
 // song, about the same place). It never takes the session back from the
 // owner's device: recallReclaim, which repeats a recall that lost its session
 // while starting, now does that only when nothing plays on the other device.
+// The engine often signs in again at that very moment and cannot say who took
+// the session; it is then asked again for a few seconds (whoTookTheSession).
 //
 // How "playing elsewhere" is found out:
 //
@@ -43,8 +48,8 @@
 // never (under B it is B's list). Anything not confirmed keeps today's
 // behaviour.
 //
-// Everything that cannot be confirmed (an engine without the endpoint, the Web
-// API rate-limiting, no free household account) keeps today's behaviour: the
+// Everything else that cannot be confirmed (an engine without the endpoint, no
+// household account that qualifies) keeps today's behaviour: the
 // key switches to its own account, the session moves, nothing is reclaimed.
 // The check is on by default and can be turned off per speaker
 // (SetBusyCheckEnabled, /api/debug/spotify-busy-check).
@@ -96,6 +101,17 @@ var (
 	// takeoverBudget bounds the reverse continuation (checks, account switch,
 	// load).
 	takeoverBudget = 45 * time.Second
+	// takeoverAskWindow / takeoverAskEvery: how long, and how often, the engine
+	// is asked again who took the session when it could not say. It drops and
+	// renews its own login around a transfer (about 2 s, field 2026-12-26), and
+	// has neither a cluster nor a token until that is through.
+	takeoverAskWindow = 10 * time.Second
+	takeoverAskEvery  = time.Second
+	// takeoverClusterTries is how many more times the engine's cluster is asked
+	// after the Web API said that nothing plays. A renewed login has a token
+	// before it has its cluster, and the Web API trails a playback that just
+	// started, so its "nothing" is only taken when the cluster stays away.
+	takeoverClusterTries = 3
 )
 
 // The cases the forward choice is logged under, beside keyaccount.go's.
@@ -105,6 +121,10 @@ const (
 	keyAcctBusyUseLoggedIn = "busy-elsewhere-uses-logged-in-account"
 	// keyAcctBusyUseStored: as above with another stored account, switched to.
 	keyAcctBusyUseStored = "busy-elsewhere-uses-stored-account"
+	// keyAcctBusyUseUnread: no household account is confirmed free, but one
+	// that works could not be asked (429, timeout). The key plays with it
+	// rather than with the account that is known to be playing.
+	keyAcctBusyUseUnread = "busy-elsewhere-uses-account-of-unknown-state"
 )
 
 // busyVerdict is what the speaker found out about one account.
@@ -135,6 +155,9 @@ type busyAnswer struct {
 	contextURI string // what the other device plays
 	trackURI   string
 	why        string // for busyUnknown: why it could not be found out
+	// unread, for busyUnknown: the account's login is good as far as anybody
+	// can tell, only its playing state could not be read just now.
+	unread bool
 }
 
 // busyState is the manager's memory of the check. Guarded by m.mu.
@@ -166,6 +189,9 @@ type busyState struct {
 	lastDecisionAt              time.Time
 	// onContinued tells the apps about a reverse continuation.
 	onContinued func(uri, busyName, playsName string)
+	// intents counts what the user chose on the speaker
+	// (noteUserIntentLocked), for a reverse decision that takes a while.
+	intents uint64
 	// activateFiredAt is when the box was last pointed at the stream by the
 	// activation callback (maybeActivate, armRepoint, the continuation).
 	activateFiredAt time.Time
@@ -230,27 +256,54 @@ func (m *Manager) accountBusyElsewhere(ctx context.Context, account, active stri
 			return a
 		}
 		if !webFallback {
-			return busyAnswer{why: "engine-has-no-cluster"}
+			return busyAnswer{why: whyNoCluster, unread: true}
 		}
 		tok, err := m.engineAccessToken(ctx)
 		if err != nil {
-			return busyAnswer{why: "no-engine-token"}
+			return busyAnswer{why: whyNoEngineToken, unread: true}
 		}
 		a := m.webPlayerBusy(ctx, tok, m.deviceName())
 		a.source = "web-api"
 		return a
 	}
+	tok, failed := m.storedAccountToken(ctx, account)
+	if tok == "" {
+		return failed
+	}
+	return m.storedAccountBusy(ctx, tok)
+}
+
+// Why the engine could not answer for the account it is logged in as.
+const (
+	whyNoCluster     = "engine-has-no-cluster"
+	whyNoEngineToken = "no-engine-token"
+)
+
+// storedAccountToken is an access token for a stored account the engine is not
+// logged in as. "" comes with the answer that says why there is none.
+func (m *Manager) storedAccountToken(ctx context.Context, account string) (string, busyAnswer) {
 	if !m.engineSupports(ctx, engineFeatureTokenForAccount) {
-		return busyAnswer{why: "engine-cannot-mint-tokens"}
+		return "", busyAnswer{why: "engine-cannot-mint-tokens"}
 	}
 	cred, found, err := m.readAccountCredential(account)
 	if !found || err != nil || m.isRejectedCredential(cred) {
-		return busyAnswer{why: "no-usable-login"}
+		return "", busyAnswer{why: whyNoUsableLogin}
 	}
 	tok, err := m.mintAccountToken(ctx, cred)
 	if err != nil {
-		return busyAnswer{why: "mint-failed: " + err.Error()}
+		// A 4xx is Spotify refusing the login (or an engine without the
+		// call): that account is not one to fall back to. Anything else is a
+		// moment's failure and says nothing against it.
+		var status mintStatusError
+		refused := errors.As(err, &status) && status.code >= 400 && status.code < 500
+		return "", busyAnswer{why: "mint-failed: " + err.Error(), unread: !refused}
 	}
+	return tok, busyAnswer{}
+}
+
+// storedAccountBusy asks the Web API, with a token storedAccountToken minted,
+// whether that account plays somewhere.
+func (m *Manager) storedAccountBusy(ctx context.Context, tok string) busyAnswer {
 	// The engine is not logged in as this account, so no device of it can be
 	// this speaker: no self check.
 	a := m.webPlayerBusy(ctx, tok, "")
@@ -312,11 +365,23 @@ func (m *Manager) clusterBusy(ctx context.Context) (busyAnswer, bool) {
 // somewhere. self is this speaker's Connect name ("" when the account cannot
 // be on this speaker): a device of that name is not "elsewhere".
 func (m *Manager) webPlayerBusy(ctx context.Context, token, self string) busyAnswer {
+	a := m.askWebPlayer(ctx, token, self)
+	a.unread = a.verdict == busyUnknown
+	return a
+}
+
+// webAPIQuiet reports whether Spotify asked the speaker to leave its Web API
+// alone for now.
+func (m *Manager) webAPIQuiet() bool {
 	m.mu.Lock()
-	quiet := m.productQuietUntil
-	m.mu.Unlock()
-	if time.Now().Before(quiet) {
-		return busyAnswer{why: "web-api-quiet-window"}
+	defer m.mu.Unlock()
+	return time.Now().Before(m.productQuietUntil)
+}
+
+// askWebPlayer is the call of webPlayerBusy.
+func (m *Manager) askWebPlayer(ctx context.Context, token, self string) busyAnswer {
+	if m.webAPIQuiet() {
+		return busyAnswer{why: whyWebQuiet}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, spotifyPlayerURL, nil)
 	if err != nil {
@@ -340,7 +405,7 @@ func (m *Manager) webPlayerBusy(ctx context.Context, token, self string) busyAns
 			m.productQuietUntil = t
 		}
 		m.mu.Unlock()
-		return busyAnswer{why: "web-api-429"}
+		return busyAnswer{why: whyWeb429}
 	default:
 		return busyAnswer{why: fmt.Sprintf("web-api-%d", resp.StatusCode)}
 	}
@@ -416,7 +481,7 @@ func (m *Manager) mintAccountToken(ctx context.Context, cred storedCredential) (
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("engine answered %d", resp.StatusCode)
+		return "", mintStatusError{code: resp.StatusCode}
 	}
 	var tok struct {
 		Token string `json:"token"`
@@ -426,6 +491,13 @@ func (m *Manager) mintAccountToken(ctx context.Context, cred storedCredential) (
 	}
 	return tok.Token, nil
 }
+
+// mintStatusError is the engine's answer to a mint other than 200: a 403 when
+// Spotify refuses the login or it belongs to another account, a 5xx or 204 when
+// the engine could not ask just now.
+type mintStatusError struct{ code int }
+
+func (e mintStatusError) Error() string { return fmt.Sprintf("engine answered %d", e.code) }
 
 // apiGetStatus is apiGet with the status code.
 func (m *Manager) apiGetStatus(ctx context.Context, path string) (int, []byte, error) {
@@ -516,13 +588,71 @@ func (m *Manager) playlistIsPublic(ctx context.Context, id string) (bool, string
 
 // ---- Which other account may play ----
 
-// freeHouseholdAccount picks another account that can play instead: known to
-// work (keyaccount.go: not refused, a plan known and not free), a usable login,
-// and confirmed not playing anywhere. The logged-in account first (no switch),
-// then the stored ones in name order, so the choice is stable. exclude are the
-// accounts that must not be picked (the busy one, the key's own).
-func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFallback bool, exclude ...string) (string, bool) {
-	skip := func(a string) bool {
+// Why an account was passed over, beside keyaccount.go's reasons and the
+// reasons a busyAnswer carries.
+const (
+	whyNoUsableLogin = "no-usable-login"
+	whyWebQuiet      = "web-api-quiet-window"
+	whyWeb429        = "web-api-429"
+	whyNoTimeLeft    = "no-time-left-to-ask"
+)
+
+// householdPick is which other account may play instead.
+type householdPick struct {
+	// free is the account confirmed not playing anywhere, "" when there is none.
+	free string
+	// unread is the first account that works but whose playing state could not
+	// be read, and unreadWhy why. Only filled in while free is "".
+	unread, unreadWhy string
+	// skipped says why each account that was looked at was passed over, masked
+	// ("<masked>=plan-unknown"), for the log and the debug section.
+	skipped []string
+}
+
+func (p *householdPick) skip(account, why string) {
+	p.skipped = append(p.skipped, anonymise.MaskAccount(account)+"="+why)
+}
+
+// consider takes one working account's answer. It reports whether the account
+// is confirmed free, which ends the search.
+func (p *householdPick) consider(account string, ans busyAnswer) bool {
+	switch ans.verdict {
+	case busyNo:
+		p.free, p.unread, p.unreadWhy = account, "", ""
+		return true
+	case busyYes:
+		p.skip(account, busyYes.String())
+	default:
+		if ans.unread && p.unread == "" {
+			p.unread, p.unreadWhy = account, ans.why
+		}
+		p.skip(account, "state-unknown ("+ans.why+")")
+	}
+	return false
+}
+
+// skippedText is skipped as one value for the log.
+func (p householdPick) skippedText() string {
+	if len(p.skipped) == 0 {
+		return "no other account stored"
+	}
+	return strings.Join(p.skipped, ", ")
+}
+
+// freeHouseholdAccount looks for another account that can play instead: known
+// to work (keyaccount.go: not refused, a plan known and not free), a usable
+// login, and confirmed not playing anywhere. The logged-in account first (no
+// switch), then the stored ones in name order, so the choice is stable. exclude
+// are the accounts that must not be picked (the busy one, the key's own).
+//
+// A stored account whose plan the speaker never read, typically a login copied
+// from another speaker that never played here, comes after those it knows: its
+// plan is read on the spot with the token its state is asked with
+// (accountplanlearn.go). While that gives no answer it is never picked, because
+// it may be a free account.
+func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFallback bool, exclude ...string) householdPick {
+	var p householdPick
+	excluded := func(a string) bool {
 		for _, e := range exclude {
 			if a == e {
 				return true
@@ -530,33 +660,64 @@ func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFa
 		}
 		return false
 	}
-	if active != "" && !skip(active) {
-		if ok, _ := m.accountWorks(active, active); ok {
-			if a := m.accountBusyElsewhere(ctx, active, active, webFallback); a.verdict == busyNo {
-				return active, true
-			}
+	if active != "" && !excluded(active) {
+		if ok, why := m.accountWorks(active, active); !ok {
+			p.skip(active, why)
+		} else if p.consider(active, m.accountBusyElsewhere(ctx, active, active, webFallback)) {
+			return p
 		}
 	}
+	var known, unknown []string
 	for _, other := range m.storedAccounts() {
-		if ctx.Err() != nil {
-			break
-		}
-		if other == active || skip(other) {
+		if other == active || excluded(other) {
 			continue
 		}
-		if ok, _ := m.accountWorks(other, active); !ok {
+		if cred, found, err := m.readAccountCredential(other); !found || err != nil || m.isRejectedCredential(cred) {
+			p.skip(other, whyNoUsableLogin)
 			continue
 		}
-		cred, found, err := m.readAccountCredential(other)
-		if !found || err != nil || m.isRejectedCredential(cred) {
-			continue
+		switch ok, why := m.accountWorks(other, active); {
+		case ok:
+			known = append(known, other)
+		case why == keyAcctPlanUnknown:
+			unknown = append(unknown, other)
+		default:
+			p.skip(other, why)
 		}
-		if a := m.accountBusyElsewhere(ctx, other, active, webFallback); a.verdict != busyNo {
-			continue
-		}
-		return other, false
 	}
-	return "", false
+	for _, other := range known {
+		ans := busyAnswer{why: whyNoTimeLeft, unread: true}
+		if ctx.Err() == nil {
+			ans = m.accountBusyElsewhere(ctx, other, active, webFallback)
+		}
+		if p.consider(other, ans) {
+			return p
+		}
+	}
+	for _, other := range unknown {
+		if ctx.Err() != nil {
+			p.skip(other, keyAcctPlanUnknown+" ("+whyNoTimeLeft+")")
+			continue
+		}
+		tok, why := m.learnStoredPlan(ctx, other, storedPlanMeURL)
+		if ok, reason := m.accountWorks(other, active); !ok {
+			if reason == keyAcctPlanUnknown && why != "" {
+				reason += " (" + why + ")"
+			}
+			p.skip(other, reason)
+			continue
+		}
+		var ans busyAnswer
+		if tok != "" {
+			ans = m.storedAccountBusy(ctx, tok)
+		} else {
+			ans = m.accountBusyElsewhere(ctx, other, active, webFallback) // learned meanwhile
+		}
+		if p.consider(other, ans) {
+			return p
+		}
+	}
+	return p
 }
 
 // ---- Forward: a key press ----
@@ -593,25 +754,34 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 			append(base, "why", why)...)
 		return choice
 	}
-	other, loggedIn := m.freeHouseholdAccount(bctx, choice.active, false, target, choice.key)
+	pick := m.freeHouseholdAccount(bctx, choice.active, false, target, choice.key)
+	other, why := pick.free, ""
 	if other == "" {
-		m.noteBusyDecision("no-free-account", "")
+		other, why = pick.unread, pick.unreadWhy
+	}
+	if other == "" {
+		m.noteBusyDecision("no-free-account", pick.skippedText())
 		m.logger.Info("spotify: the key's account is playing on another device, and no other household account is free to play the key; switching to it as before",
-			base...)
+			append(base, "skipped", pick.skippedText())...)
 		return choice
 	}
 	c := choice
-	c.busy, c.plays = target, other
-	if loggedIn {
+	c.busy, c.plays, c.switchTo = target, other, other
+	c.kase = keyAcctBusyUseStored
+	if other == choice.active {
 		c.kase, c.switchTo = keyAcctBusyUseLoggedIn, ""
-	} else {
-		c.kase, c.switchTo = keyAcctBusyUseStored, other
+	}
+	msg := "spotify: the key's account is playing on another device; the key plays with another household account so that device keeps playing"
+	if pick.free == "" {
+		c.kase = keyAcctBusyUseUnread
+		msg = "spotify: the key's account is playing on another device; no other household account is confirmed free, so the key plays with one whose state could not be read"
+		base = append(base, "why", why, "skipped", pick.skippedText())
 	}
 	m.mu.Lock()
 	m.busy.keyChoice, m.busy.keyChoiceAt = c, time.Now()
 	m.mu.Unlock()
-	m.noteBusyDecision(c.kase, "")
-	m.logger.Info("spotify: the key's account is playing on another device; the key plays with another household account so that device keeps playing",
+	m.noteBusyDecision(c.kase, why)
+	m.logger.Info(msg,
 		append(base, "case", c.kase, "playsAs", anonymise.MaskAccount(other), "loggedIn", anonymise.MaskAccount(choice.active))...)
 	return c
 }
@@ -641,6 +811,35 @@ type takeoverSnapshot struct {
 	track      string
 	fromRecall bool // the context is a recall STR started, not one picked in the Spotify app
 	playing    bool // the speaker was playing it (audio reached the box moments ago)
+	// at is the transfer, intents the user's choices counted by then: a newer
+	// transfer, a stop, another key or another source since ends the decision.
+	at      time.Time
+	intents uint64
+}
+
+// noteUserIntentLocked counts a choice the user made on the speaker (a stop, a
+// key or play, another source), so a reverse decision that takes a while can
+// see that the speaker is wanted for something else. Caller holds m.mu.
+func (m *Manager) noteUserIntentLocked() { m.busy.intents++ }
+
+// NoteInputChosen is told when the speaker went to an input STR does not play
+// (AUX, Bluetooth, TV): a reverse decision still under way must not take the
+// speaker back from it.
+func (m *Manager) NoteInputChosen() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.noteUserIntentLocked()
+	m.mu.Unlock()
+}
+
+// takeoverOverrun reports whether the user chose something since snap was
+// taken, or the session moved once more.
+func (m *Manager) takeoverOverrun(snap takeoverSnapshot) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.busy.intents != snap.intents || m.lastTransferAwayAt.After(snap.at)
 }
 
 // noteTransferAway is called with the engine's "playback was transferred to
@@ -680,6 +879,8 @@ func (m *Manager) takeoverSnapshotLocked(now time.Time) takeoverSnapshot {
 		uri:     m.busy.lastPlayURI,
 		opts:    m.busy.lastPlayOpts,
 		track:   m.curTrackURI,
+		at:      now,
+		intents: m.busy.intents,
 	}
 	s.fromRecall = s.uri != "" && normalizeContextURI(m.lastContext) == s.uri
 	s.playing = m.sink != nil && !m.sinkLastPageAt.IsZero() && now.Sub(m.sinkLastPageAt) < switchAwayPlayingWithin
@@ -722,14 +923,77 @@ func (m *Manager) onTransferredAway(at time.Time, snap takeoverSnapshot) {
 		// a paused speaker, a context picked in the app. As before.
 		return
 	}
-	m.mu.Lock()
-	stale := m.lastTransferAwayAt.After(at) || m.userStopAt.After(at)
-	m.mu.Unlock()
-	if stale {
+	if m.takeoverOverrun(snap) {
 		return
 	}
-	ans := m.accountBusyElsewhere(ctx, snap.account, snap.account, true)
+	ans, ok := m.whoTookTheSession(ctx, snap)
+	if !ok {
+		return
+	}
 	m.continueWithOtherAccount(ctx, snap, ans, posMs)
+}
+
+// whoTookTheSession asks whether snap's account plays on another device, and
+// asks again for up to takeoverAskWindow while there is no answer. Right after
+// a transfer the engine often renews its login and has neither a cluster nor a
+// token for a moment (field 2026-12-26: one try, 2 s too early, and the music
+// stayed off). Only the engine next door is asked again: the Web API gets one
+// question, once the engine hands out a token.
+//
+// ok is false when the user stopped the speaker or chose something else
+// meanwhile, or the session moved once more: nothing is left to decide.
+func (m *Manager) whoTookTheSession(ctx context.Context, snap takeoverSnapshot) (ans busyAnswer, ok bool) {
+	deadline := time.Now().Add(takeoverAskWindow)
+	// The last question may still finish.
+	ctx, cancel := context.WithDeadline(ctx, deadline.Add(5*time.Second))
+	defer cancel()
+	web, webWhy := true, ""
+	var webFree *busyAnswer // the Web API's "nothing plays", until the cluster confirms or corrects it
+	webFreeTry := 0
+	for try := 1; ; try++ {
+		ans = m.accountBusyElsewhere(ctx, snap.account, snap.account, web)
+		if m.takeoverOverrun(snap) {
+			m.noteBusyDecision("takeover-superseded", "")
+			m.logger.Info("spotify: the speaker was stopped or told to play something else while STR asked who took the session; leaving it at that",
+				"account", anonymise.MaskAccount(snap.account), "tries", try)
+			return ans, false
+		}
+		if ans.verdict == busyNo && ans.source == "web-api" {
+			free := ans
+			web, webFree, webFreeTry = false, &free, try
+			ans = busyAnswer{why: whyNoCluster}
+		}
+		if ans.verdict == busyUnknown && webFree != nil && try-webFreeTry >= takeoverClusterTries {
+			return *webFree, true
+		}
+		if ans.verdict != busyUnknown {
+			if try > 1 {
+				m.logger.Info("spotify: the engine can say again who plays the account", "tries", try, "verdict", ans.verdict.String())
+			}
+			return ans, true
+		}
+		if web && ans.why != whyNoEngineToken {
+			web, webWhy = false, ans.why
+		}
+		if webWhy != "" {
+			ans.why = webWhy
+		}
+		if snap.account == "" || !time.Now().Add(takeoverAskEvery).Before(deadline) {
+			if webFree != nil {
+				ans = *webFree
+			}
+			return ans, true
+		}
+		if try == 1 {
+			m.logger.Info("spotify: Spotify moved the session away and the engine cannot say yet who plays it; asking again for a few seconds",
+				"account", anonymise.MaskAccount(snap.account), "why", ans.why)
+		}
+		select {
+		case <-ctx.Done():
+			return ans, true
+		case <-time.After(takeoverAskEvery):
+		}
+	}
 }
 
 // personalDeviceTypes are the device kinds a person listens on (Connect device
@@ -748,6 +1012,11 @@ func (m *Manager) continueWithOtherAccount(ctx context.Context, snap takeoverSna
 	base := []any{"account", anonymise.MaskAccount(snap.account), "otherDevice", ans.deviceType, "source", ans.source, "uri", snap.uri}
 	switch {
 	case !m.BusyCheckEnabled():
+		return false
+	case ans.verdict == busyUnknown:
+		m.noteBusyDecision("takeover-state-unknown", ans.why)
+		m.logger.Info("spotify: Spotify moved the session away, and it could not be found out whether another device plays it; the speaker stays stopped as before",
+			append(base, "verdict", ans.verdict.String(), "why", ans.why)...)
 		return false
 	case ans.verdict != busyYes:
 		m.noteBusyDecision("takeover-nothing-plays-elsewhere", ans.why)
@@ -769,10 +1038,19 @@ func (m *Manager) continueWithOtherAccount(ctx context.Context, snap takeoverSna
 			append(base, "why", why)...)
 		return false
 	}
-	other, _ := m.freeHouseholdAccount(ctx, snap.account, true, snap.account)
+	// Only an account confirmed free: here the alternative is a silent
+	// speaker, which disturbs nobody, so a guess is not worth it.
+	pick := m.freeHouseholdAccount(ctx, snap.account, true, snap.account)
+	other := pick.free
 	if other == "" {
-		m.noteBusyDecision("takeover-no-free-account", "")
-		m.logger.Info("spotify: the key's account started playing on another device, and no other household account is free; the speaker stays stopped as before", base...)
+		m.noteBusyDecision("takeover-no-free-account", pick.skippedText())
+		m.logger.Info("spotify: the key's account started playing on another device, and no other household account is free; the speaker stays stopped as before",
+			append(base, "skipped", pick.skippedText())...)
+		return false
+	}
+	if m.takeoverOverrun(snap) {
+		m.noteBusyDecision("takeover-superseded", "")
+		m.logger.Info("spotify: the speaker was stopped or told to play something else meanwhile; not going on with another account", base...)
 		return false
 	}
 	m.noteBusyDecision("takeover-continues", "")
@@ -791,6 +1069,16 @@ func (m *Manager) continueWithOtherAccount(ctx context.Context, snap takeoverSna
 	if err := m.ensureSessionWith(ctx, "", began); err != nil {
 		m.logger.Warn("spotify: the other household account got no session; the speaker stays stopped",
 			"playsAs", anonymise.MaskAccount(other), "err", err)
+		return true
+	}
+	// The switch took seconds. (Not takeoverOverrun: a transfer now is about
+	// the account the speaker just left.)
+	m.mu.Lock()
+	chosen := m.busy.intents != snap.intents
+	m.mu.Unlock()
+	if chosen {
+		m.noteBusyDecision("takeover-superseded", "")
+		m.logger.Info("spotify: the speaker was stopped or told to play something else during the account switch; not playing on", base...)
 		return true
 	}
 	opts := snap.opts

@@ -25,7 +25,8 @@ import (
 type spotifyLoginToCopy struct {
 	id     string
 	name   string
-	blob   []byte // {"username","data"(,"name")} as the agent stores it
+	plan   string // the plan that speaker knows for it, "" from an older agent
+	blob   []byte // {"username","data"(,"name","plan")} as the agent stores it
 	active bool   // read from a speaker that plays with it (freshest copy)
 }
 
@@ -87,9 +88,17 @@ func (a *App) SyncAllSpotifyLogins(sourceHost string, boxes []SpotifySyncTarget)
 				if l.name == "" {
 					l.name = cur.name
 				}
+				if l.plan == "" {
+					l.plan = cur.plan
+				}
 				pool[key] = l
-			} else if cur.name == "" && l.name != "" {
-				cur.name = l.name
+			} else {
+				if cur.name == "" {
+					cur.name = l.name
+				}
+				if cur.plan == "" {
+					cur.plan = l.plan
+				}
 				pool[key] = cur
 			}
 		}
@@ -204,6 +213,7 @@ func (a *App) readSpotifyLogins(b SpotifySyncTarget) spotifyLoginsOn {
 			Data     []byte `json:"data"`
 			Active   bool   `json:"active"`
 			Name     string `json:"name"`
+			Plan     string `json:"plan"`
 		} `json:"accounts"`
 	}
 	if json.Unmarshal(data, &reply) != nil {
@@ -227,7 +237,7 @@ func (a *App) readSpotifyLogins(b SpotifySyncTarget) spotifyLoginsOn {
 			continue
 		}
 		out.held[strings.ToLower(id)] = true
-		out.logins = append(out.logins, spotifyLoginToCopy{id: id, name: strings.TrimSpace(l.Name), blob: blob, active: l.Active})
+		out.logins = append(out.logins, spotifyLoginToCopy{id: id, name: strings.TrimSpace(l.Name), plan: strings.TrimSpace(l.Plan), blob: blob, active: l.Active})
 	}
 	return out
 }
@@ -240,6 +250,9 @@ func (a *App) storeSpotifyLogin(b SpotifySyncTarget, l spotifyLoginToCopy) (resu
 	}
 	if l.name != "" {
 		cred["name"] = l.name
+	}
+	if l.plan != "" {
+		cred["plan"] = l.plan // an agent that does not know the field ignores it
 	}
 	body, err := json.Marshal(cred)
 	if err != nil {

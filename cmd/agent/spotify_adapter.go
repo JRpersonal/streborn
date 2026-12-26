@@ -150,7 +150,7 @@ func (e *spotifyEngine) ExportAllCreds(withData bool) []webui.SpotifyAccountLogi
 	all := e.m.ExportAllCredentials(withData)
 	out := make([]webui.SpotifyAccountLogin, 0, len(all))
 	for _, c := range all {
-		out = append(out, webui.SpotifyAccountLogin{Username: c.Username, Data: c.Data, Active: c.Active, Name: c.Name})
+		out = append(out, webui.SpotifyAccountLogin{Username: c.Username, Data: c.Data, Active: c.Active, Name: c.Name, Plan: c.Plan})
 	}
 	return out
 }

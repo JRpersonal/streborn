@@ -81,6 +81,7 @@ func (m *Manager) ForgetLogins() (ForgetLoginsResult, error) {
 	// nil makes the next reader load the (now absent) files again.
 	m.accountNames, m.accountPlans, m.refusedAccounts = nil, nil, nil
 	m.resetProductStateLocked()
+	m.planLearn.asks, m.planLearn.lastWhy, m.planLearn.lastAt = nil, "", time.Time{}
 	m.keyAcctLast, m.keyAcctLastAt = keyAccountChoice{}, time.Time{}
 	m.keyRefusedSwitch = refusedKeySwitch{}
 	m.credReject = credRejectState{}

@@ -20,6 +20,7 @@ type multiLoginBox struct {
 	active   string
 	logins   map[string]string // id -> data (base64 as JSON carries it)
 	names    map[string]string
+	plans    map[string]string // the plan the speaker knows, id -> plan
 	rejected string
 	plain    []string // ids a plain POST made active
 }
@@ -48,6 +49,9 @@ func (f *multiLoginBox) server() *httptest.Server {
 			}
 			for _, id := range ids {
 				e := map[string]any{"username": id, "active": id == f.active, "name": f.names[id]}
+				if p := f.plans[id]; p != "" {
+					e["plan"] = p
+				}
 				if q.Get("all") == "1" {
 					e["data"] = f.logins[id]
 				}
@@ -66,6 +70,7 @@ func (f *multiLoginBox) server() *httptest.Server {
 				Username string `json:"username"`
 				Data     string `json:"data"`
 				Name     string `json:"name"`
+				Plan     string `json:"plan"`
 			}
 			b, _ := io.ReadAll(r.Body)
 			_ = json.Unmarshal(b, &c)
@@ -77,6 +82,9 @@ func (f *multiLoginBox) server() *httptest.Server {
 			f.logins[c.Username] = c.Data
 			if c.Name != "" {
 				f.names[c.Username] = c.Name
+			}
+			if c.Plan != "" {
+				f.plans[c.Username] = c.Plan
 			}
 			active := false
 			if f.active == "" {
@@ -99,7 +107,7 @@ func (f *multiLoginBox) server() *httptest.Server {
 }
 
 func newMultiBox(active string, logins map[string]string) *multiLoginBox {
-	return &multiLoginBox{active: active, logins: logins, names: map[string]string{}}
+	return &multiLoginBox{active: active, logins: logins, names: map[string]string{}, plans: map[string]string{}}
 }
 
 func multiApp(t *testing.T, boxes ...*multiLoginBox) (*App, []SpotifySyncTarget) {
@@ -123,6 +131,7 @@ func TestSyncAllSpotifyLoginsCarriesEveryAccount(t *testing.T) {
 	lr := newMultiBox("anna", map[string]string{"anna": "QUFB"})
 	kit := newMultiBox("ben", map[string]string{"ben": "QkJC"})
 	kit.names["ben"] = "Ben"
+	kit.plans["ben"] = "premium" // anna's speaker is an agent that sends no plan
 	a, targets := multiApp(t, lr, kit)
 	res, err := a.SyncAllSpotifyLogins("", targets)
 	if err != nil {
@@ -141,6 +150,9 @@ func TestSyncAllSpotifyLoginsCarriesEveryAccount(t *testing.T) {
 	}
 	if lr.names["ben"] != "Ben" {
 		t.Error("the account's name did not travel with its login")
+	}
+	if lr.plans["ben"] != "premium" || kit.plans["anna"] != "" {
+		t.Errorf("plans after the copy: %v %v, want ben's to travel and none made up for anna", lr.plans, kit.plans)
 	}
 	if res["accounts"] != 2 || res["copies"] != 2 {
 		t.Fatalf("res = %v", res)

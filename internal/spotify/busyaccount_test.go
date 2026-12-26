@@ -42,6 +42,12 @@ type busyEngine struct {
 	mints    []string
 	paused   bool
 	track    string
+	// relogin is how many more /connect/devices questions find the engine
+	// between two logins: no cluster and no token until they are used up.
+	// Negative: it never comes back.
+	relogin int
+	// mintCode, when set for an account, is what /token/account answers for it.
+	mintCode map[string]int
 }
 
 func (e *busyEngine) user() string {
@@ -69,6 +75,11 @@ func (e *busyEngine) handler(w http.ResponseWriter, r *http.Request) {
 			"track": map[string]string{"uri": e.track, "name": "Song"},
 		})
 	case "/connect/devices":
+		if e.relogin != 0 {
+			e.relogin--
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		c := e.clusters[user]
 		if c == "" {
 			http.NotFound(w, r)
@@ -76,6 +87,10 @@ func (e *busyEngine) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		_, _ = w.Write([]byte(c))
 	case "/token":
+		if e.relogin != 0 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]string{"token": "tok-" + user})
 	case "/token/account":
 		if e.noMint {
@@ -85,6 +100,10 @@ func (e *busyEngine) handler(w http.ResponseWriter, r *http.Request) {
 		var cred storedCredential
 		_ = json.NewDecoder(r.Body).Decode(&cred)
 		e.mints = append(e.mints, cred.Username)
+		if code := e.mintCode[cred.Username]; code != 0 {
+			w.WriteHeader(code)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]string{"token": "tok-" + cred.Username})
 	case "/player/play":
 		body := map[string]any{}
@@ -110,13 +129,15 @@ func (e *busyEngine) snapshot() (plays []map[string]any, mints []string) {
 }
 
 // busyWorld wires a manager to the three fakes. players maps an account to its
-// Web API answer ("" = 204, nothing plays).
+// Web API answer ("" = 204, nothing plays, "429" = Spotify's rate limit), me an
+// account to the plan /v1/me answers for it ("" = 404, "429" as above).
 type busyWorld struct {
 	active   string
 	copies   []string
 	plans    map[string]string
 	clusters map[string]string
 	players  map[string]string
+	me       map[string]string
 	noMint   bool
 }
 
@@ -138,7 +159,22 @@ func newBusyWorld(t *testing.T, w busyWorld) (*Manager, *busyEngine, *syncBuf) {
 
 	web := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		acct := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer tok-")
-		if body := w.players[acct]; body != "" {
+		body := w.players[acct]
+		if r.URL.Path == "/v1/me" {
+			if body = w.me[acct]; body == "" {
+				http.NotFound(rw, r)
+				return
+			}
+			if body != "429" {
+				body = `{"product":"` + body + `"}`
+			}
+		}
+		if body == "429" {
+			rw.Header().Set("Retry-After", "60")
+			rw.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		if body != "" {
 			_, _ = rw.Write([]byte(body))
 			return
 		}
@@ -153,6 +189,9 @@ func newBusyWorld(t *testing.T, w busyWorld) (*Manager, *busyEngine, *syncBuf) {
 		http.NotFound(rw, r)
 	}))
 	t.Cleanup(oembed.Close)
+	oldMe := storedPlanMeURL
+	storedPlanMeURL = web.URL + "/v1/me"
+	t.Cleanup(func() { storedPlanMeURL = oldMe })
 	oldPlayer, oldOEmbed, oldSettle := spotifyPlayerURL, busyOEmbedURL, takeoverSettle
 	spotifyPlayerURL, busyOEmbedURL, takeoverSettle = web.URL+"/v1/me/player", oembed.URL+"/oembed", 100*time.Millisecond
 	t.Cleanup(func() { spotifyPlayerURL, busyOEmbedURL, takeoverSettle = oldPlayer, oldOEmbed, oldSettle })

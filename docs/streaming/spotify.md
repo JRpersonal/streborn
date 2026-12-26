@@ -1856,8 +1856,30 @@ allows it and another household account is free, the key plays with that one:
 the logged-in account first (no switch, no restart), otherwise the first stored
 account in name order that is known to work (keyaccount.go's rule: not
 refused, a plan known and not free) and is itself confirmed not playing
-anywhere. Otherwise nothing changes. One INFO line per decision, accounts
-masked, the playing device by type only (`smartphone`), never by name.
+anywhere. When none is confirmed free, a working account whose playing state
+could not be read (Spotify's 429 or its quiet window, a timeout) plays the key
+(case `busy-elsewhere-uses-account-of-unknown-state`): it may disturb nobody,
+the key's own account certainly does. An account known to be playing, a free or
+refused one, one of unknown plan and one whose login Spotify refuses are never
+picked. Otherwise nothing changes. One INFO line per decision, accounts masked,
+the playing device by type only (`smartphone`), never by name; when no account
+qualifies (`no-free-account`) the line and the debug section say for each one
+why it was passed over (`skipped`).
+
+**Learning a copied login's plan (`accountplanlearn.go`).** "Known to work"
+needs a plan, and the plan of an account used to be read only while the engine
+was logged in as it. A login copied from another speaker that never played here
+stayed `plan-unknown` and was never picked (field case 2026-12-26: the key took
+the session from another room although a second Premium login was stored). The
+plan is now read with a minted token, without switching to the account, and
+kept in `plans.json`: 5 s after a login was copied, a minute after the engine
+logged in, and once on the key press itself when it is still missing. A
+background round is at most four tries (then 2 min, 10 min, 1 h apart), never
+inside the quiet window, and an account that gave no plan four times is left
+alone until the agent restarts or its login is copied again. "Copy the Spotify
+login" also carries the plan along (`plan` beside `name` in `/spotify/credential`
+`?all=1` and `?store=1`; an older agent or app leaves it out or ignores it); a
+plan the receiving speaker already knows is kept.
 
 **Reverse (the session moves away).** The engine logs `playback was
 transferred to <device>` when another device of the same account takes the
@@ -1870,7 +1892,16 @@ about the place the room had reached (`/player/play` with `skip_to_uri` and
 and is left alone; so is a context only the account can play, and a second
 hop (the account it went on with being taken too). It never touches the busy
 account's session. The box, which STR stopped on the transfer's stop event, is
-pointed back at the stream.
+pointed back at the stream. Here only an account confirmed free is taken: the
+alternative is a silent speaker, which disturbs nobody.
+
+Around a transfer the engine often renews its login and for about 2 s has
+neither a cluster nor a token. It is then asked again once a second for up to
+10 s (`whoTookTheSession`); the Web API is asked once, and its "nothing plays"
+only counts when the cluster stays away for three more questions. A stop, another
+key or source (also AUX or Bluetooth), or a newer transfer ends it
+(`takeover-superseded`). When nobody could say, the decision is
+`takeover-state-unknown`, not `takeover-nothing-plays-elsewhere`.
 
 **`recallReclaim` no longer steals.** A recall that loses its session while it
 is still starting used to be repeated once, unconditionally. It now asks first:
@@ -1924,8 +1955,8 @@ agent's run). Liked Songs and any collection URI never.
 
 **Degrades to today's behaviour** whenever something cannot be confirmed: an
 engine without `token_for_account` (it cannot clear a stored account, so the
-key switches to its own account as before), an engine without a cluster yet,
-the Web API rate-limiting, no free household account.
+key switches to its own account as before), an engine without a cluster yet
+for the key's account, no household account that qualifies.
 
 **Switch.** On by default. `POST /api/debug/spotify-busy-check
 {"enabled": false}` (LAN only) writes `sp-accounts/busy-account-check-off` and
@@ -1939,12 +1970,13 @@ with Sam because Alex is listening elsewhere.") or
 speaker went on with Sam."), with display names from the names store, never
 ids; the unnamed wording when either name is unknown.
 
-**Field test still open**: two Premium accounts on the speaker (both tapped in
-once, plans read); (1) A plays on a phone, press a key of A with a public
+**Field test still open**: two Premium accounts on the speaker (one of them only
+copied there, its plan listed under `accountPlans` in the debug section); (1) A plays on a phone, press a key of A with a public
 playlist: the phone keeps playing, the speaker plays with B, the note names
 both; (2) the speaker plays A's key, A starts something on the phone: the
 speaker goes on with B on the same song; (3) as (1) with A paused on the phone:
-the key plays with A.
+the key plays with A; (4) as (1) with A playing on another STR speaker: that
+speaker keeps playing.
 
 ## Before shipping (mandatory gates)
 

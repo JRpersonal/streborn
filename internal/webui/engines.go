@@ -133,6 +133,10 @@ type SpotifyAccountLogin struct {
 	Data     []byte `json:"data,omitempty"`
 	Active   bool   `json:"active"`
 	Name     string `json:"name,omitempty"`
+	// Plan is the plan the speaker knows for the account ("premium", "free"),
+	// only in ?all=1: it travels with the login to a speaker that never played
+	// it. Absent on an older agent, ignored by one that receives it.
+	Plan string `json:"plan,omitempty"`
 }
 
 // ErrSpotifyCredentialRejected is ImportStoredCred's answer for a login

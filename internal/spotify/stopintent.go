@@ -65,6 +65,7 @@ func (m *Manager) armUserStop(now time.Time) (running, hasEngine bool) {
 	defer m.mu.Unlock()
 	running = m.engineActive || m.sink != nil || now.Before(m.engineHotUntil)
 	m.userStopAt = now
+	m.noteUserIntentLocked()
 	m.engineRunningAtStop = running
 	m.engineEndedSinceStop = false
 	m.stopHoldLogged = false
