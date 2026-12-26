@@ -588,6 +588,13 @@ main { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
   background:none; border:0; border-radius:8px; color:var(--muted); font-family:inherit; font-size:11px; line-height:1.15; cursor:pointer;
   padding:4px 2px; position:relative;
 }
+/* While the on-screen keyboard is up (wireKeyboardRoom): the tab bar steps aside,
+   as it does in every phone app. Where the keyboard shrinks the page itself (the
+   phone app, Android) it would sit right on top of the keyboard, over the field.
+   The room below the page lets its last field scroll above the keyboard. */
+html.kb-open .tabbar { visibility:hidden; }
+html.kb-tight header { position:relative; }
+html.kb-room body::after { content:""; display:block; height:var(--kb-room, 0px); }
 /* The label wraps rather than being clipped: German is the widest locale here
    and a silently truncated nav label is worse than a two-line one. */
 .tabbar button .tl { overflow-wrap:anywhere; text-align:center; }
@@ -5106,31 +5113,8 @@ function startRename(tile, slot, current) {
   });
 
   tile.parentNode.replaceChild(box, tile);
-  keepAboveKeyboard(box);
   input.focus();
   input.select();
-}
-
-// keepAboveKeyboard moves an open editor up under the header once the
-// on-screen keyboard is there. The browser only keeps the text field itself in
-// view, so on an iPhone Save, Cancel and Clear key ended up behind the keyboard
-// (#1587). Only the visual viewport shrinks for a keyboard, so that is the size
-// to watch; the listener goes away with the editor.
-var KEYBOARD_MIN_PX = 120; // less than this is a browser toolbar, not a keyboard
-var KEYBOARD_BAR_PX = 60;  // the bar iOS floats above its keyboard
-function keepAboveKeyboard(box) {
-  var vv = window.visualViewport;
-  if (!vv) return;
-  var full = vv.height;
-  var onResize = function () {
-    if (!box.isConnected) { vv.removeEventListener('resize', onResize); return; }
-    if (full - vv.height < KEYBOARD_MIN_PX) return;
-    var r = box.getBoundingClientRect();
-    if (r.bottom <= vv.offsetTop + vv.height - KEYBOARD_BAR_PX) return;
-    var head = document.querySelector('header');
-    window.scrollBy(0, r.top - (head ? head.getBoundingClientRect().bottom : 0) - 8);
-  };
-  vv.addEventListener('resize', onResize);
 }
 
 // clearPresetSlot empties one key: DELETE /api/presets/<n>, the call the
@@ -13629,6 +13613,193 @@ function focusTipText(el) {
   // Tab scrolls the control into view and may do so after the focus moved.
   window.addEventListener('scroll', function () { if (!shownFor) return; if (shownFor.isConnected) show(shownFor); else hide(); }, true);
   window.addEventListener('resize', hide);
+})();
+
+/* The on-screen keyboard. A browser keeps at best the text field itself in view,
+   and in the phone app not even that is certain: the app makes the web view
+   shorter step by step while the keyboard slides in, throws away the scroll room
+   iOS had added for it, and the tab bar moves up onto the keyboard. So the page
+   does it itself, for every text field: what is typed and the buttons that
+   belong to it go under the header, with room below the page where there is too
+   little of it, and all of it is undone when the keyboard is gone.
+
+   Two kinds of keyboard, one measure: Safari shrinks the visual viewport only,
+   the phone app and Android the whole page. visualViewport.height drops in both.
+   iOS also scrolls on its own, animated, and may finish last: hence the passes
+   over the first second instead of a single look. */
+(function wireKeyboardRoom() {
+  var MIN_PX = 120;  // a smaller loss is a browser toolbar, not a keyboard
+  var BAR_PX = 60;   // the bar iOS floats above its keyboard, kept free if it fits
+  var GAP = 8;
+  var PASSES = [0, 80, 200, 350, 550, 800, 1100];
+  var root = document.documentElement, vv = window.visualViewport;
+  var touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  var base = 0, baseW = 0, baseTimer = 0;   // the visible height without a keyboard
+  var field = null, startY = 0, room = 0, open = false, dismissed = false, moved = false;
+  var lastH = 0, turned = 0, timers = [], tick = 0, endTimer = 0;
+
+  function seen() {
+    var h = vv ? vv.height * (vv.scale || 1) : window.innerHeight;
+    return Math.min(h, window.innerHeight);
+  }
+  function takesText(el) {
+    return !!(el && el.matches && !el.readOnly && !el.disabled &&
+      el.matches('textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="password"], input[type="tel"], input[type="number"]'));
+  }
+  function active() { return !!(field && field.isConnected && document.activeElement === field && field.getClientRects().length); }
+
+  // Engines before the CSS zoom standard report the rectangles of a zoomed
+  // element (the text size) in its own pixels. The tab bar is as wide as the
+  // screen, so its reported width tells which kind this is.
+  function rectScale() {
+    var bar = document.querySelector('.tabbar'), w = bar ? bar.getBoundingClientRect().width : 0;
+    var k = w > 0 ? root.clientWidth / w : 1;
+    return k > 1.05 && k < 1.6 ? k : 1;
+  }
+  function span(a, b, k) {
+    var r = a.getBoundingClientRect(), q = (b || a).getBoundingClientRect();
+    return { top: Math.min(r.top, q.top) * k, bottom: Math.max(r.bottom, q.bottom) * k };
+  }
+  // targets lists what should be seen with a field, the most wanted first: all
+  // of its editor, then the field with its buttons, then the field alone.
+  function targets(el, k) {
+    var out = [], box = el.closest('.renaming, .share-form, .srch');
+    if (box) out.push(span(box, null, k));
+    var row = box ? box.querySelector('.renrow') : null;
+    if (el.id === 'stpName') row = el.closest('label').parentNode.lastElementChild;
+    if (row) out.push(span(el, row, k));
+    out.push(span(el, null, k));
+    return out;
+  }
+
+  // reveal brings el with what belongs to it into the band between the header
+  // and the keyboard (or the tab bar, once the keyboard is gone).
+  function reveal(el) {
+    var k = rectScale();
+    var band = function () {
+      var top = vv ? vv.offsetTop : 0, h = vv ? vv.height : window.innerHeight;
+      var hd = document.querySelector('header'), bar = document.querySelector('.tabbar');
+      var bottom = top + h;
+      if (!open) {
+        if (bar) bottom = Math.min(bottom, bar.getBoundingClientRect().top * k);
+        // The keyboard is on its way: a phone's leaves less than half. Going
+        // there at once also spares the page iOS's own scrolling.
+        if (touch && !dismissed && active()) bottom = Math.min(bottom, top + base * 0.45);
+      }
+      if (hd) top = Math.max(top, hd.getBoundingClientRect().bottom * k);
+      return { top: top, bottom: bottom };
+    };
+    var list = targets(el, k), b = band();
+    var tall = function (t) { return t.bottom - t.top + 2 * GAP; };
+    // Sideways there is little more than a line of room: the header gives up its own.
+    var least = list[Math.max(0, list.length - 2)];
+    if (open && !root.classList.contains('kb-tight') && tall(least) > b.bottom - b.top) {
+      root.classList.add('kb-tight');
+      list = targets(el, k); b = band();
+    }
+    var t = null, low = 0;
+    list.forEach(function (x) {
+      [open ? BAR_PX : 0, 0].forEach(function (bar) {
+        if (!t && tall(x) <= b.bottom - bar - b.top) { t = x; low = b.bottom - bar; }
+      });
+    });
+    if (!t) { t = list[list.length - 1]; low = b.bottom; }
+    if (t.top >= b.top - 1 && t.bottom <= low + 1) return;
+    var dy = Math.round(t.top - b.top - GAP);
+    if (Math.abs(dy) < 2) return;
+    for (var i = 0; i < 3 && field; i++) {
+      var lack = window.scrollY + dy - (root.scrollHeight - Math.max(window.innerHeight, root.clientHeight));
+      if (lack <= 0) break;
+      room += Math.ceil(lack);
+      root.style.setProperty('--kb-room', room + 'px');
+      root.classList.add('kb-room');
+    }
+    window.scrollBy(0, dy);
+  }
+
+  function stop() { timers.forEach(clearTimeout); timers = []; }
+  function passes() {
+    stop();
+    timers = PASSES.map(function (ms) { return setTimeout(function () { if (active()) { look(); reveal(field); } }, ms); });
+  }
+  // look reads the visible height and says whether the keyboard is up.
+  function look() {
+    var h = seen(), w = window.innerWidth;
+    if (Math.abs(w - baseW) > 40) { baseW = w; turned = Date.now(); root.classList.remove('kb-tight'); }
+    // Turned: the height without a keyboard is not known on this side, and the
+    // sizes arrive one by one. A keyboard that was up stays up meanwhile.
+    if (Date.now() - turned < 1000) base = open ? h + MIN_PX : h;
+    base = Math.max(base, h);
+    var was = open;
+    open = base - h >= MIN_PX;
+    if (open) dismissed = false;
+    root.classList.toggle('kb-open', open);
+    var changed = Math.abs(h - lastH) > 1;
+    lastH = h;
+    return was && !open ? 'closed' : changed ? 'changed' : '';
+  }
+  function settle() {
+    clearTimeout(baseTimer);
+    baseTimer = setTimeout(function () { if (!field) { base = lastH = seen(); baseW = window.innerWidth; } }, 400);
+  }
+
+  // release puts the page back to where it was before the keyboard came, unless
+  // the finger has scrolled it meanwhile.
+  function release() {
+    stop();
+    open = false;
+    root.classList.remove('kb-open', 'kb-tight');
+    if (!moved && window.scrollY > startY) window.scrollTo(window.scrollX, startY);
+    root.classList.remove('kb-room');
+    root.style.removeProperty('--kb-room');
+    room = 0;
+    // iOS can leave the picture shifted against the page: a scroll settles it.
+    if (vv && vv.offsetTop > 1) window.scrollTo(window.scrollX, window.scrollY);
+  }
+  function end() {
+    clearInterval(tick); tick = 0;
+    field = null;
+    release();
+    settle();
+    // The editor may still be open, or ask whether to clear the key.
+    var ed = document.querySelector('#presets .renaming');
+    if (ed && !moved) reveal(ed);
+  }
+  function check() {
+    if (!field) { settle(); return; }
+    if (!active()) { if (!endTimer) endTimer = setTimeout(ended, 250); return; }
+    var what = look();
+    if (what === 'closed') {
+      // Android's Back puts the keyboard away and leaves the cursor in the field.
+      dismissed = true;
+      release();
+      reveal(field);
+    } else if (what && !dismissed) { moved = false; passes(); }
+  }
+  // A moment later, so a tap on Save still meets the button, and a change from
+  // one field to the next is no end.
+  function ended() { endTimer = 0; if (field && !active()) end(); }
+
+  document.addEventListener('focusin', function (e) {
+    if (!takesText(e.target)) return;
+    clearTimeout(endTimer); endTimer = 0;
+    if (!field) { startY = window.scrollY; if (!base) { base = seen(); baseW = window.innerWidth; } }
+    field = e.target;
+    moved = dismissed = false;
+    look();
+    reveal(field);
+    passes();
+    if (!tick) tick = setInterval(check, 400);
+  });
+  document.addEventListener('focusout', function () { if (field) check(); });
+  // Typing brings a field back that was scrolled out of sight.
+  document.addEventListener('input', function () { if (active() && !dismissed) { look(); reveal(field); } });
+  ['touchmove', 'wheel'].forEach(function (n) {
+    document.addEventListener(n, function () { if (field) { moved = true; stop(); } }, { passive: true });
+  });
+  window.addEventListener('resize', check);
+  if (vv) vv.addEventListener('resize', check);
+  base = lastH = seen(); baseW = window.innerWidth;
 })();
 
 // UI 2.0 preview: reparent the cards once, before anything paints into them.
