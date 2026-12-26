@@ -422,6 +422,39 @@ func TestLeaseRecoveryReconnectAlsoActsOnInactive(t *testing.T) {
 	}
 }
 
+// TestLeaseRecoveryReassociatesASupplicantStuckOnCompleted is the field case
+// of discussion #2476 (SoundTouch 10, agent v1.20.0, bundle 2026-12-17): the
+// interface had no carrier for 35 minutes, the speaker was gone from the
+// network, and wpa_supplicant still said COMPLETED. The watcher took that for
+// "still trying" and stood down until the owner pulled the plug.
+func TestLeaseRecoveryReassociatesASupplicantStuckOnCompleted(t *testing.T) {
+	h, logs := newCarrierHarness(wpaStatusAssociated)
+	h.tick(0, obsLease)
+	h.tick(5*time.Minute, obsNoCarrier)
+	for i := 0; i < 5; i++ { // 25 min without carrier
+		h.tick(5*time.Minute, obsNoCarrier)
+	}
+	if len(h.wpa.calls) != 0 {
+		t.Fatalf("under %v without carrier STR must not even ask wpa_cli, got %v", carrierLossThreshold, h.wpa.calls)
+	}
+	h.tick(5*time.Minute, obsNoCarrier) // 30 min
+	// "reconnect" is a no-op for a supplicant that believes it is connected.
+	if n := h.wpa.count("reassociate"); n != 1 || h.wpa.count("reconnect") != 0 {
+		t.Fatalf("want one reassociate and no reconnect, calls %v", h.wpa.calls)
+	}
+	if n := logs.count("still trying on its own"); n != 0 {
+		t.Fatalf("a supplicant that says COMPLETED without a carrier is not trying: %v", logs.lines)
+	}
+	hist := h.r.debugSection().(map[string]any)["history"].([]leaseAttempt)
+	if len(hist) != 1 || hist[0].WPAState != "COMPLETED" || hist[0].Command != "reassociate" || hist[0].NoCarrierMin != 30 {
+		t.Fatalf("history after the reassociate: %+v", hist)
+	}
+	h.tick(5*time.Minute, obsLease)
+	if sec := h.r.debugSection().(map[string]any); sec["recovered"] != 1 {
+		t.Fatalf("after the association came back: %v", sec)
+	}
+}
+
 func TestLeaseRecoveryLeavesAScanningSupplicantAloneAndLogsItOnce(t *testing.T) {
 	for _, state := range []string{"SCANNING", "ASSOCIATING", "AUTHENTICATING", "4WAY_HANDSHAKE"} {
 		t.Run(state, func(t *testing.T) {
@@ -484,6 +517,8 @@ func TestLeaseRecoveryNoCarrierHandsOff(t *testing.T) {
 		{"no configured network", wpaStatusDisconnected, "network id / ssid / bssid / flags\n", false, false},
 		{"only a disabled network", wpaStatusDisconnected, "network id / ssid / bssid / flags\n0\texample-network\tany\t[DISABLED]\n", false, false},
 		{"radio switched off", "wpa_state=INTERFACE_DISABLED\n", wpaListOneNetwork, false, false},
+		{"stuck on COMPLETED in setup mode", wpaStatusAssociated, wpaListOneNetwork, true, false},
+		{"stuck on COMPLETED as access point", "wpa_state=COMPLETED\nmode=AP\n", wpaListOneNetwork, false, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
