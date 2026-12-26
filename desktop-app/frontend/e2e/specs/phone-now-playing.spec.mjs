@@ -84,3 +84,102 @@ test('a radio station shows no cover, also not the logo the speaker reports', as
   await expect(page.locator('#status')).toContainText('Rock Demo');
   await expect(page.locator('#nowArt')).toBeHidden();
 });
+
+// The star of the running station (#2728).
+test.describe('the star', () => {
+  const star = (page) => page.locator('#nowFav');
+  const radio = (name, loc) => ({ '/api/status': { body: status('LOCAL_INTERNET_RADIO', loc, '', 'PLAY_STATE', name) } });
+
+  test('stars the running station and takes the star off after asking', async ({ phone }) => {
+    const { page, handler } = phone;
+    await expect(page.locator('#recentList')).toContainText('Best Of Rock.FM');
+    await expect(star(page)).toHaveText('☆');
+    await expect(star(page)).toHaveAttribute('aria-label', 'Add to favourites: Best Of Rock.FM');
+    const box = await star(page).boundingBox();
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await star(page).click();
+    await expect(star(page)).toHaveText('★');
+    // Under the card's key, as the desktop app stars a Recently played station.
+    expect(handler.options.favorites.at(-1)).toMatchObject({ stationuuid: 'r:rock', name: 'Best Of Rock.FM', url: 'http://example.com/rock', url_resolved: 'http://example.com/rock' });
+    await shoot(page, 'now-radio');
+    await star(page).click();
+    const ask = page.locator('#nowFavAsk');
+    await expect(ask).toContainText('Remove this favourite from every speaker?');
+    await page.evaluate(() => window.refreshStatus());
+    await expect(ask).toContainText('Remove this favourite from every speaker?');
+    await shoot(page, 'now-radio-unstar');
+    await ask.getByRole('button', { name: 'Keep' }).click();
+    await expect(ask).toBeHidden();
+    await expect(star(page)).toHaveText('★');
+    await star(page).click();
+    await ask.getByRole('button', { name: 'Remove' }).click();
+    await expect(star(page)).toHaveText('☆');
+    await expect(ask).toBeHidden();
+    expect(handler.options.favorites.some((f) => f.name === 'Best Of Rock.FM')).toBe(false);
+  });
+
+  test('knows a favourite by its address, whatever way the station was started', async ({ phone }) => {
+    const { page } = phone;
+    const b64 = (s) => Buffer.from(s).toString('base64url');
+    const raw = `http://127.0.0.1:8888/stream/raw?u=${b64('http://example.com/kexp')}`;
+    await play(phone, radio('KEXP', raw));
+    await expect(star(page)).toHaveText('★');
+    await play(phone, radio('Somewhere', `http://127.0.0.1:8888/stream/raw?u=${b64('http://example.com/other?a=1&b=2')}`));
+    await expect(star(page)).toHaveText('☆');
+    await play(phone, radio('KEXP', `/station?data=${b64(JSON.stringify({ name: 'KEXP', streamUrl: raw }))}`));
+    await expect(star(page)).toHaveText('★');
+  });
+
+  test('a key gives the station it holds', async ({ phone }) => {
+    const { page, handler } = phone;
+    const key = PHONE.PRESETS.find((p) => p.slot === 2);
+    await play(phone, radio(key.name, 'http://127.0.0.1:8888/stream/2'));
+    await star(page).click();
+    await expect(star(page)).toHaveText('★');
+    expect(handler.options.favorites.at(-1)).toMatchObject({ name: key.name, url_resolved: key.stream_url });
+  });
+
+  test('is not there for what cannot be a favourite station', async ({ phone }) => {
+    const { page } = phone;
+    await expect(star(page)).toBeVisible();
+    for (const [src, loc] of [['UPNP', ENGINE], ['UPNP', FILE], ['SPOTIFY', '/playback/container/x'], ['AUX', ''], ['BLUETOOTH', ''], ['TUNEIN', '/v1/playback/station/s1'], ['STANDBY', '']]) {
+      await play(phone, { '/api/status': { body: status(src, loc) } });
+      await expect(star(page), src).toBeHidden();
+      await play(phone, {});
+      await expect(star(page)).toBeVisible();
+    }
+  });
+
+  test('a refused star says so and stays empty', async ({ phone }) => {
+    const { page } = phone;
+    await expect(star(page)).toBeVisible();
+    await play(phone, { '/api/favorites': { status: 409, body: 'full' } });
+    await star(page).click();
+    await expect(page.locator('#ssNowNote')).not.toBeEmpty();
+    await expect(star(page)).toHaveText('☆');
+    await expect(star(page)).toBeEnabled();
+  });
+});
+
+test.describe('on a 320 px wide phone', () => {
+  test.use({ viewport: { width: 320, height: 640 }, phoneLang: 'de' });
+  test('the card fits, with a long name, both buttons and the largest text', async ({ phone }) => {
+    const { page } = phone;
+    const long = 'Antenne Demoland Classic Rock Live aus dem Studio';
+    await play(phone, { '/api/status': { body: status('LOCAL_INTERNET_RADIO', 'http://127.0.0.1:8888/stream/2', '', 'PLAY_STATE', long) } });
+    for (const scale of [1, 3]) {
+      await page.evaluate((n) => window.a11ySetScale(n), scale);
+      await expect(page.locator('#nowFav')).toBeVisible();
+      await expect(page.locator('#ssNowBtn')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      const c = await page.locator('#statusCard').boundingBox();
+      const b = await page.locator('#ssNowBtn').boundingBox();
+      expect(b.x + b.width).toBeLessThanOrEqual(c.x + c.width);
+      expect((await page.locator('#status').boundingBox()).width).toBeGreaterThan(110);
+      await shoot(page, `now-320-scale${scale}`);
+    }
+    await page.evaluate(() => window.a11ySetScale(1));
+    await page.locator('#ssNowShow').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await shoot(page, 'saved-songs-switch-320');
+  });
+});

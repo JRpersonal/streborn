@@ -938,15 +938,18 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 .ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; filter:grayscale(1); }
 .ss-thumb[aria-pressed="true"] { filter:none; border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 22%, var(--card2)); }
 .ss-thumb:disabled { opacity:.5; }
-/* Now playing: what plays on the left, its small round buttons beside it, so
-   they take no row of their own (discussion #2796). */
-.now-row { display:flex; align-items:center; gap:10px; }
-.now-row #status { flex:1 1 auto; min-width:0; }
+/* Now playing: what plays on the left, its small buttons beside it, so they
+   take no row of their own (discussion #2796). Only a narrow phone with large
+   text moves them under the title, which would be cut after a few letters. */
+.now-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+.now-row #status { flex:1 1 120px; min-width:0; }
 /* The cover of the running song (discussion #2796). */
 .now-art { flex:0 0 auto; line-height:0; }
 .now-art .art { width:56px; height:56px; border-radius:8px; object-fit:cover; background:var(--card2); }
-.now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
-.now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; }
+.now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; margin-inline-start:auto; }
+.now-acts .btn.fav-star { width:44px; min-width:44px; min-height:44px; padding:0; font-size:18px; line-height:1; color:var(--accent); }
+.now-acts .btn.fav-star[hidden], #nowFavAsk:empty { display:none; }
+.now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; border-radius:8px; }
 #ssNowNote:empty { display:none; }
 .ss-note { color:var(--muted); font-size:13px; margin:6px 0 0; }
 .ss-howto { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
@@ -1156,7 +1159,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="now-row">
 <span class="now-art" id="nowArt" hidden></span>
 <div id="status"><span class="now">Loading&hellip;</span></div>
-<div class="now-acts"><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song">&#128077;</button></span></div>
+<div class="now-acts"><button type="button" class="btn fav-star" id="nowFav" hidden></button><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song">&#128077;</button></span></div>
 </div>
 <div class="trackprog" id="trackProg" style="display:none">
 <span class="tt" id="trackEl">0:00</span>
@@ -1165,6 +1168,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <span class="tt tq" id="trackKbps" hidden></span>
 </div>
 <div class="sp-refused" id="spRefused" role="status" hidden></div>
+<div class="fav-confirm" id="nowFavAsk"></div>
 <div class="ss-note" id="ssNowNote" role="status"></div>
 <div class="u2-note ui2-only" id="u2Offline" role="status" hidden>
 <p id="u2OfflineTxt"></p>
@@ -3153,10 +3157,99 @@ function nowArtOf(upSrc, loc, boxArt, queue, title) {
   if (['', 'STANDBY', 'INVALID_SOURCE', 'AUX', 'PRODUCT', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) >= 0) return null;
   return { url: boxArt, name: title, spotify: upSrc === 'SPOTIFY' };
 }
+// nowStationOf is the radio station that plays, in the shape a search result
+// has, or null for everything that cannot be starred as a station: a library
+// track, Spotify, an input, a service of the speaker. Its address comes from
+// the speaker's own location (a key's proxy names the key, the other forms
+// carry the address), so the star is never set for another station. What the
+// page knows of that address fills in the rest: the station it started, the
+// Recently played card, the key. Without a directory UUID it gets the card's
+// key, the identity the desktop app's Recently played stars a station under.
+function nowStationOf(upSrc, loc, queue, title) {
+  if (queue || !loc || /\/spotify\//.test(loc)) return null;
+  var plain = decodeEntities(loc);
+  if (!proxiedRadioLoc(plain) && ['LOCAL_INTERNET_RADIO', 'INTERNET_RADIO'].indexOf(upSrc) < 0) return null;
+  var url = streamOfLocation(plain), slot = url.match(/\/stream\/(\d+)(?:[/?#]|$)/);
+  var key = (lastPresetList || []).find(function (p) {
+    return p && p.stream_url && (!p.type || p.type === 'radio') && (slot ? p.slot === Number(slot[1]) : p.stream_url === url);
+  }) || {};
+  if (slot) url = key.stream_url || '';
+  if (!isStreamURL(url)) return null;
+  var card = recentCards.find(function (e) { return e && e.cardURL === url; }) || {};
+  if (card.source && card.source !== 'radio') return null; // a file through the proxy
+  var st = lastPlayedStation && (lastPlayedStation.url_resolved || lastPlayedStation.url) === url ? lastPlayedStation : {};
+  var art = String(card.cardArt || key.art || '').split('|')[0].trim();
+  return {
+    stationuuid: st.stationuuid || card.cardKey || url, name: st.name || card.cardName || key.name || title || '',
+    url: st.url || url, url_resolved: url, codec: st.codec || key.codec || '', bitrate: st.bitrate || key.bitrate || 0,
+    favicon: st.favicon || art, country: st.country || '', homepage: st.homepage || card.homepage || key.homepage || '',
+    // Asked again on the tap: Recently played and the keys may load later.
+    again: function () { return nowStationOf(upSrc, loc, queue, title); }
+  };
+}
+// The star in Now playing (#2728): filled when the running station is a
+// favourite. A tap on the empty one stars it, a tap on the filled one asks
+// first, the same question as everywhere else, under the title.
+var nowStation = null;
+function nowFavHave() {
+  if (!nowStation) return null;
+  return favStations.find(function (f) {
+    return favKey(f) === nowStation.stationuuid || (!isPandoraFav(f) && !isLibraryFav(f) && (f.url_resolved || f.url) === nowStation.url_resolved);
+  }) || null;
+}
+function paintNowFav(st) {
+  var b = document.getElementById('nowFav'), ask = document.getElementById('nowFavAsk');
+  if (!b || !ask) return;
+  var was = nowStation ? nowStation.url_resolved : '';
+  nowStation = st;
+  // Another station, or none: a question about the old one goes. A new one
+  // reads the favourites again, which another phone may have changed.
+  if ((st ? st.url_resolved : '') !== was) {
+    ask.textContent = '';
+    if (st) loadFavorites(true).catch(function () {});
+  }
+  b.hidden = !st;
+  if (!st) return;
+  var have = nowFavHave();
+  if (!have) ask.textContent = '';
+  var word = have ? (T.favDel || 'Remove from favourites') : (T.favAdd || 'Add to favourites');
+  b.textContent = have ? '\u2605' : '\u2606';
+  b.title = word;
+  b.setAttribute('aria-label', word + ': ' + (have || st).name);
+}
+(function wireNowFav() {
+  var b = document.getElementById('nowFav'), ask = document.getElementById('nowFavAsk');
+  if (!b || !ask) return;
+  b.addEventListener('click', async function () {
+    var st = nowStation, have = nowFavHave();
+    if (!st) return;
+    if (have) {
+      var back = function () { ask.textContent = ''; b.focus(); };
+      var question = function (err) {
+        renderUnstarConfirm(ask, have, err, back, question, async function () { back(); await loadFavorites(); });
+      };
+      question('');
+      return;
+    }
+    b.disabled = true;
+    var ok = await addFavorite(st.again() || st);
+    if (ok) await loadFavorites(); else nowNote(T.recFail || '');
+    b.disabled = false;
+  });
+})();
+// nowNote says for a few seconds, under the title, what a button there did.
+function nowNote(note) {
+  var n = document.getElementById('ssNowNote');
+  if (!n) return;
+  n.textContent = note;
+  setTimeout(function () { if (n.textContent === note) n.textContent = ''; }, 6000);
+}
 // setNow renders the now-playing card and clears its loading state. art is the
-// running song's cover (nowArtOf); a message in the card has none.
-function setNow(name, state, art) {
+// running song's cover (nowArtOf), station the running radio station
+// (nowStationOf); a message in the card has neither.
+function setNow(name, state, art, station) {
   paintNowArt(art || null);
+  paintNowFav(station || null);
   document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '');
   document.getElementById('statusCard').classList.remove('loading');
 }
@@ -6254,7 +6347,8 @@ async function refreshStatus() {
   }
   const boxArt = decodeEntities((t.match(/<art\b[^>]*>([^<]*)<\/art>/) || [])[1] || '').trim();
   const loaded = playing || state === 'PAUSE_STATE';
-  setNow(bigName, stLine === bigName ? '' : stLine, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, bigName) : null);
+  setNow(bigName, stLine === bigName ? '' : stLine, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, bigName) : null,
+    loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null);
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;
@@ -8019,6 +8113,15 @@ function renderResults() {
   });
 }
 
+// addFavorite stars a station: from a search result and from Now playing.
+function addFavorite(st) {
+  return api('/api/favorites', 'POST', {
+    stationuuid: st.stationuuid || '', name: st.name || '', url: st.url || '',
+    url_resolved: st.url_resolved || '', codec: st.codec || '', bitrate: st.bitrate || 0,
+    favicon: st.favicon || '', country: st.country || '', homepage: st.homepage || ''
+  });
+}
+
 // searchStar is the star on a search result (#1621). An empty star adds the
 // station to the favourites: the speaker stores it, hands it on to the other
 // STR speakers, and the desktop app takes it over within seconds. A filled one
@@ -8049,11 +8152,7 @@ function searchStar(st, row) {
   b.innerHTML = '&#9734;';
   b.addEventListener('click', async function () {
     b.disabled = true;
-    var r = await api('/api/favorites', 'POST', {
-      stationuuid: st.stationuuid || '', name: st.name || '', url: st.url || '',
-      url_resolved: st.url_resolved || '', codec: st.codec || '', bitrate: st.bitrate || 0,
-      favicon: st.favicon || '', country: st.country || '', homepage: st.homepage || ''
-    });
+    var r = await addFavorite(st);
     if (!r) { b.disabled = false; searchMsg(T.recFail || '', true); return; }
     await loadFavorites();
     renderResults();
@@ -8392,6 +8491,7 @@ async function loadFavorites(quiet) {
   favSig = sig;
   favStations = next;
   syncRecentStars();
+  paintNowFav(nowStation);
   // The Pandora list's stars follow the list too (#1663).
   if (pandoraStations.length && !document.querySelector('#pandoraResults .fav-confirm')) renderPandora();
   if (favDrag) favEndDrag(false);
@@ -12181,8 +12281,7 @@ function ssPaintNow(song) {
 (function(){
   var b = document.getElementById('ssNowBtn');
   if (b) b.addEventListener('click', async function(){
-    var note = await ssToggle(b, ssNowSong, true);
-    var n = document.getElementById('ssNowNote'); if (n) { n.textContent = note; setTimeout(function(){ if (n.textContent === note) n.textContent = ''; }, 6000); }
+    nowNote(await ssToggle(b, ssNowSong, true));
   });
 })();
 async function loadRecent() {
