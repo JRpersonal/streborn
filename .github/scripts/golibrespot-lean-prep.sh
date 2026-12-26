@@ -237,3 +237,19 @@ if grep -rlE '"github.com/(godbus/dbus|jfreymuth/pulse)' --include='*.go' go-lib
 	echo "lean-prep: the files above still import godbus/dbus or jfreymuth/pulse; stub them too" >&2
 	exit 1
 fi
+
+# Every optional engine feature the agent asks for has to be in this source.
+# token_for_account was used by the agent for two weeks while its engine change
+# sat in an open pull request; the agent then quietly does without, and nobody
+# notices (field 2026-12-26).
+features=$(sed -nE 's/^const engineFeature[A-Za-z]+ *= *"([a-z_]+)".*/\1/p' internal/spotify/*.go)
+if [ -z "$features" ]; then
+	echo "lean-prep: found no engineFeature constants in internal/spotify; was the naming changed?" >&2
+	exit 1
+fi
+for feature in $features; do
+	if ! grep -rqE "^const ApiFeature[A-Za-z]+ *= *\"$feature\"" --include='*.go' go-librespot/daemon; then
+		echo "lean-prep: the agent needs the engine feature $feature, which this go-librespot does not have; merge its change into the fork first" >&2
+		exit 1
+	fi
+done
