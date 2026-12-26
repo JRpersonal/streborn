@@ -68,7 +68,9 @@ winget only accepts updates for a package that already exists in
 4. Store it in this repository as **`WINGET_TOKEN`**.
 
 From then on each release opens a pull request in `microsoft/winget-pkgs`
-with the new version; the winget maintainers merge it.
+with the new version; the winget maintainers merge it. Our own open pull
+requests for older versions are closed then
+(`.github/scripts/winget-close-superseded.sh`).
 
 The second package, **`JRpersonal.strctl`**, needs no prepared folder: the
 release job writes its manifests like the app's and submits them with
