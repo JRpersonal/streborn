@@ -12,12 +12,27 @@ app.
 
 ## How it ships
 
-As a preview that can be switched on in the settings, next to the current
-layout. The new layout is a new shell (sidebar, persistent player, settings
-structure) around the existing view modules and the same state, so a feature
-added during the transition lands in both layouts. When the preview covers
-everything, it becomes the default and the old layout is removed one or two
-releases later.
+The new layout is a new shell (sidebar, persistent player, settings structure)
+around the existing view modules and the same state, so a feature added during
+the transition lands in both layouts. It started as an opt-in preview (v1.3.0)
+and is the default since v1.25.0, on the desktop and on the phone remote. The
+classic layout stays selectable under Aa > Layout and is removed in a later
+release.
+
+- **Which layout** is stored as `str.ui2Preview`. Only the exact value `'0'`,
+  which somebody who picked the classic layout has stored, keeps classic. A
+  missing key, any other value or no storage at all gets the new layout.
+- **On the phone** every speaker is its own origin with its own storage, so a
+  link to another speaker carries the layout along as `#ui2` or `#classic`.
+- **The note about the new look** is shown until one of its two buttons (keep,
+  back to classic) was pressed, to somebody who used the app before and never
+  picked a layout. "Used before" is `cachedBoxes` on the desktop (written on
+  every speaker search) and `str.keyNotesSeen` on the phone (written after
+  every status answer since v1.14) or a text size, theme or language picked
+  there. A newcomer is marked as done on the first start
+  (`str.ui2LookSeen`). On the phone the note can come up once per speaker
+  address that is opened directly; opening a speaker from another one's list
+  does not repeat it.
 
 ## Four rules for every view
 

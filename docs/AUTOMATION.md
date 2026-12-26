@@ -528,9 +528,10 @@ is live and the last presses the speaker decoded.
 
 A multiroom group can be saved as a template and put on the Thumbs up or
 Thumbs down key of one speaker's remote (issue #863). One press forms the
-group, the next press dissolves it. The Multi-Room tab of the app is where
-templates are saved and bound; the Settings tab's remote key map marks a bound
-thumbs key with a "G".
+group, the next press dissolves it. **Speakers > Groups** in the app is where
+templates are saved and bound (the Multi-Room tab in the classic layout); the
+remote key map under **Speakers > Keys and alarms** (Speaker settings in the
+classic layout) marks a bound thumbs key with a "G".
 
 **What is stored, and where.** A template is a name, the main speaker, the
 members (deviceID + last known address) and the permanent flag. Templates and
@@ -603,7 +604,7 @@ the last action and the last error.
 ## Sleep timer key (a thumbs key steps the sleep timer)
 
 Instead of a group, a thumbs key can carry the sleep timer. Set it in the
-Settings tab's remote key map (pick the key, then "Built-in action": "Sleep
+remote key map under **Speakers > Keys and alarms** (pick the key, then "Built-in action": "Sleep
 timer on this key"); the key is then drawn with a small moon. Each press steps
 the timer:
 
@@ -655,8 +656,8 @@ that missed the call still goes off with the group.
 ## Snooze key (a thumbs key or AUX snoozes a ringing alarm)
 
 A thumbs key or the AUX key can snooze a ringing alarm (discussion #1415). Set
-it in the same place as the sleep timer: the Settings tab's remote key map,
-pick the key, then "Built-in action": "Snooze a ringing alarm". The key is
+it in the same place as the sleep timer: the remote key map under
+**Speakers > Keys and alarms**, pick the key, then "Built-in action": "Snooze a ringing alarm". The key is
 then drawn with a small "Z". It is stored in the same
 `/mnt/nv/streborn/key-actions.json`, as `"snooze"`
 (`{"keys":{"aux":"snooze"}}`), and follows the same one-thing-per-key rules.

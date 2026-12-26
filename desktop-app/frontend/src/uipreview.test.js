@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { canKeepUi2Preview, getUi2Preview, setUi2Preview } from './uipreview.js';
+import { canKeepUi2Preview, getUi2Preview, hasUi2Choice, setUi2Preview } from './uipreview.js';
 
 function fakeStorage(init = {}) {
   const m = new Map(Object.entries(init));
@@ -17,12 +17,12 @@ function fakeStorage(init = {}) {
 // vi.stubGlobal redefines the property, so the fake wins on every Node.
 function useStorage(s) { vi.stubGlobal('localStorage', s); }
 
-describe('UI 2.0 preview switch', () => {
+describe('UI 2.0 layout switch', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it('is OFF by default', () => {
+  it('is ON by default', () => {
     useStorage(fakeStorage());
-    expect(getUi2Preview()).toBe(false);
+    expect(getUi2Preview()).toBe(true);
   });
 
   it('round-trips on and off', () => {
@@ -35,10 +35,14 @@ describe('UI 2.0 preview switch', () => {
     expect(getUi2Preview()).toBe(false);
   });
 
-  it('reads anything but the exact value 1 as OFF', () => {
-    for (const v of ['true', 'on', 'yes', '01', ' 1', '0', '', 'null']) {
+  it('reads only the exact value 0 as classic: whoever picked it keeps it', () => {
+    useStorage(fakeStorage({ 'str.ui2Preview': '0' }));
+    expect(getUi2Preview()).toBe(false);
+    expect(hasUi2Choice()).toBe(true);
+    for (const v of ['true', 'off', 'no', '00', ' 0', '', 'null']) {
       useStorage(fakeStorage({ 'str.ui2Preview': v }));
-      expect(getUi2Preview(), JSON.stringify(v)).toBe(false);
+      expect(getUi2Preview(), JSON.stringify(v)).toBe(true);
+      expect(hasUi2Choice(), JSON.stringify(v)).toBe(false);
     }
   });
 

@@ -284,7 +284,7 @@ test.describe('UI 2.0 preview in German', () => {
   });
 });
 
-test.describe('current layout (no key)', () => {
+test.describe('classic layout', () => {
   test('nothing of the preview renders', async ({ phone }) => {
     const { page } = phone;
     await bootDone(page);
@@ -311,7 +311,8 @@ test.describe('current layout (no key)', () => {
     const links = page.locator('#peers a.peer');
     await expect(links).toHaveCount(PHONE.PEERS.length);
     for (let i = 0; i < PHONE.PEERS.length; i++) {
-      await expect(links.nth(i)).toHaveAttribute('href', PHONE.PEERS[i].url);
+      // #classic: the next speaker opens in the classic layout too.
+      await expect(links.nth(i)).toHaveAttribute('href', PHONE.PEERS[i].url.split('#')[0] + '#classic');
     }
     await expect(page.locator('#peers .u2-self')).toHaveCount(0);
   });

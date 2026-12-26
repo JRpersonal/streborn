@@ -26,7 +26,7 @@ npm run shoot          # builds the frontend, serves it, captures all views
 app source; the mocks live in `../testkit/`.
 
 Narrow a run with `SHOOT_LANGS=en,de` and/or `SHOOT_VIEWS=app-listen,app-recent`.
-The UI 2.0 preview shots (`app-ui2-dark`, `app-ui2-light`, `app-ui2-contrast`,
+The UI 2.0 shots (`app-ui2-dark`, `app-ui2-light`, `app-ui2-contrast`,
 `app-ui2-xl`) are not part of a full run; `SHOOT_VIEWS=ui2` takes all four.
 `SHOOT_VIEWS=ui2p2` shoots the phase 2 views (Radio, its station rows, Library,
 Recently played, Spotify) in the dark and the light theme,
@@ -41,7 +41,7 @@ Playwright suite in `../e2e/`; `demo.mjs` holds the scenario each shot runs.
 ## UI 2.0 check (CI)
 
 ```bash
-npm run ui2-check      # builds, serves and checks the UI 2.0 preview
+npm run ui2-check      # builds, serves and checks the UI 2.0 layout
 ```
 
 `ui2-check.mjs` drives the preview against the same simulated speakers and

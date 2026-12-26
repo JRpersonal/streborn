@@ -34,6 +34,7 @@ import sv from './bundles/sv.json';
 import da from './bundles/da.json';
 import nb from './bundles/nb.json';
 import fi from './bundles/fi.json';
+import { getUi2Preview } from '../uipreview.js';
 
 // Each bundle covers the full UI chrome; missing keys fall back to
 // English. The large country/genre/lang reference tables are not
@@ -167,6 +168,14 @@ export function t(key, params) {
   return tIn(currentLocale, key, params);
 }
 
+// placeName fills {{musicTab}} and {{groupsTab}}, the two places a text sends
+// people to that are named differently in the two layouts.
+function placeName(locale, name) {
+  const ui2 = getUi2Preview();
+  if (name === 'musicTab') return tIn(locale, ui2 ? 'ui2.nav.radio' : 'nav.music');
+  return ui2 ? `${tIn(locale, 'ui2.nav.speakers')} > ${tIn(locale, 'ui2.speakers.groups')}` : tIn(locale, 'nav.multiroom');
+}
+
 // tIn is t() for an explicit locale instead of the active one. The share
 // targets need it: a registry entry can pin the language of its post title
 // (Reddit is always English), whatever the UI language is.
@@ -174,6 +183,9 @@ export function tIn(locale, key, params) {
   let v = BUNDLES[locale] && BUNDLES[locale][key];
   if (v == null) v = BUNDLES[FALLBACK] && BUNDLES[FALLBACK][key];
   if (v == null) return key;
+  if (typeof v === 'string' && v.includes('Tab}}')) {
+    v = v.replace(/\{\{(musicTab|groupsTab)\}\}/g, (_, name) => placeName(locale, name));
+  }
   if (params && typeof v === 'string') {
     return v.replace(/\{\{(\w+)\}\}/g, (_, name) =>
       params[name] != null ? String(params[name]) : '',
