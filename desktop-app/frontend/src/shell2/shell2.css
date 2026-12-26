@@ -1967,8 +1967,11 @@ html.ui2 .ui2-side-update {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 15px;
+  column-gap: 13px;
   padding-inline: 2px;
+  /* Runs into the foot's own side padding: with a wide system font (Linux)
+     the dot otherwise pushed the logs onto a second line. */
+  margin-inline-end: -7px;
   /* Cuts the dot before Save diagnostic logs where that starts a line of its
      own (below); 3px are left for the focus ring. */
   clip-path: inset(-3px -1px);
@@ -2009,6 +2012,7 @@ html.ui2 #ui2AppVer::after {
 /* The dot between the two, as in the classic footer. It belongs to the logs,
    so where they wrap it lies outside the row, which clips it: no line starts
    or ends with a dot. */
+html.ui2 .ui2-side-logs { padding-inline-end: 2px; }
 html.ui2 .ui2-side-logs::before {
   content: "\00B7";
   content: "\00B7" / "";
