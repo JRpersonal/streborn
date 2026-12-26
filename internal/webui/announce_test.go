@@ -607,6 +607,39 @@ func TestAnnounceTellsAWakeFromAKeyPress(t *testing.T) {
 	}
 }
 
+// A speaker switched off while the clip speaks stays off: its volume goes back
+// (a volume write does not wake it), nothing is resumed and no power toggle is
+// sent. A single standby read in between is no switch-off.
+func TestAnnounceLeavesASpeakerSwitchedOffDuringTheClipOff(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 35, clipHangs: true, np: spotifyKeyPlaying(), switchTo: &nowPlayingSnapshot{Source: "STANDBY"}}
+	s := newAnnounceServer(t, b)
+	s.announceTiming.unknownWait = 300 * time.Millisecond
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+	if got := b.seen(); !strings.HasSuffix(got, clipEvents+",setvolume:35") {
+		t.Errorf("speaker saw %q, want only the volume back after the clip", got)
+	}
+	if b.powers != 0 {
+		t.Errorf("%d power toggles for a speaker somebody switched off", b.powers)
+	}
+	if got := s.rememberedAwakeLevel(); got != 35 {
+		t.Errorf("the next wake would come back at %d, want the 35 from before the clip", got)
+	}
+
+	reads := 0
+	s.boxNowReadFn = func(context.Context) (*boxapi.NowPlaying, error) {
+		reads++
+		if reads == 1 {
+			return scriptSnapshot(nowPlayingSnapshot{Source: "STANDBY"})
+		}
+		return scriptSnapshot(spotifyKeyPlaying())
+	}
+	if s.switchedOffNow(t.Context()) {
+		t.Error("one standby read counts as switched off")
+	}
+}
+
 // Only a source that was playing is resumed: a paused or stopped one stays as
 // it was, and a source STR cannot bring back (AirPlay) is left alone.
 // The volume goes back in every case.

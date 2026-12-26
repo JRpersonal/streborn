@@ -588,7 +588,8 @@ func (s *Server) newerPlayDuringAnnounce(run announceRun, woken bool) string {
 func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, prev nowPlayingSnapshot, prevVol int, wasStandby, changedVol bool, carried *carriedVolumes) {
 	// Asked before the stop: it would end the newer play instead of the clip.
 	newer := s.newerPlayDuringAnnounce(run, wasStandby)
-	if s.renderer != nil && newer == "" {
+	off := newer == "" && s.switchedOffNow(ctx)
+	if s.renderer != nil && newer == "" && !off {
 		if err := s.renderer.Stop(ctx); err != nil {
 			s.logger.Debug("announce: transport stop after the clip returned", "err", err)
 		}
@@ -599,6 +600,11 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 	if changedVol && prevVol >= 0 {
 		if err := s.announceSetVolume(ctx, prevVol); err != nil {
 			s.logger.Warn("announce: volume restore failed", "err", err, "volume", prevVol)
+		} else if off {
+			// A speaker in standby takes the level without waking and sends no
+			// volume frame for it; noted, so the next wake does not come back
+			// at the announcement's level (wakelevel.go).
+			s.noteLevelWritten(prevVol)
 		}
 	}
 	carried.restore(ctx, s)
@@ -608,6 +614,11 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 	if newer != "" {
 		s.logger.Info("announce: something newer plays now, leaving the speaker to it",
 			"reason", newer, "source", prev.Source)
+		return
+	}
+	if off || s.switchedOffNow(ctx) {
+		s.logger.Info("announce: the speaker was switched off during the announcement, leaving it off",
+			"source", prev.Source)
 		return
 	}
 	if wasStandby {
@@ -622,6 +633,17 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, run announceRun, 
 		return
 	}
 	s.resumeAfterAnnounce(ctx, prev)
+}
+
+// switchedOffNow reports whether the speaker is in standby, on two reads in a
+// row: somebody switched it off since the clip started. A failed read is no
+// standby.
+func (s *Server) switchedOffNow(ctx context.Context) bool {
+	if s.snapshotNowPlaying(ctx).Source != "STANDBY" {
+		return false
+	}
+	time.Sleep(s.announceTimes().poll)
+	return s.snapshotNowPlaying(ctx).Source == "STANDBY"
 }
 
 // announcePowerToggle sends the speaker's power toggle. It switches a speaker

@@ -55,6 +55,8 @@ Order and resume rules (`runAnnouncement`, #1359):
   goes back. The echo of STR's own `/select` and a webhook-only key do not
   count. On a speaker woken for the clip only a play from outside the speaker
   counts, because its firmware reports its own power-on resume like a key press.
+- **Switched off during the clip stays off.** Two standby reads in a row after
+  the clip: only the volume goes back (a write does not wake the speaker).
 - **A failed read is not standby.** The speaker's state and volume are read up
   to three times. If the state stays unreadable, the clip plays, nothing is
   resumed and no power toggle is sent (it would switch a playing speaker off).
