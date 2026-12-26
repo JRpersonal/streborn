@@ -64,9 +64,10 @@ for (const appLocale of ['en', 'de', 'fr', 'fi', 'ar']) {
             await expect(app.page.locator('#ui2AppVer')).toHaveText(/\d/);
             const dots = await app.page.evaluate(readDots, SIDEBAR);
             expectDots(dots);
-            // The usual languages keep it to one line: a second one costs the
-            // speakers' list a row.
-            if (appLocale !== 'fr' && scale === '1') expect(dots[0].sameLine).toBe(true);
+            // One line in English, whatever the system font: a second one
+            // costs the speakers' list a row. Whether a longer language wraps
+            // depends on the font.
+            if (appLocale === 'en' && scale === '1') expect(dots[0].sameLine).toBe(true);
             if (process.env.SHOOT_DIR) await app.page.locator('#ui2Version').screenshot({ path: `${process.env.SHOOT_DIR}/sidebar-${appLocale}-${scale}-${width}.png` });
           }
         });
