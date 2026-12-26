@@ -6224,9 +6224,16 @@ async function engineSong() {
 // escapes (&amp;) the stored URL does not; they are undone exactly as the
 // desktop app's decodeXmlEntities does before its compare.
 function playingSlot(loc, list) {
+  // A key emptied since is not the one playing: a station moved to another key
+  // while it plays keeps the old key in its address. The agent then names the
+  // new one (X-STR-Playing-Key).
+  function slotHeld(n, l) {
+    if (!l || !l.length) return n;
+    return l.some(function (p) { return p && p.slot === n; }) ? n : 0;
+  }
   if (!loc) return 0;
   var m = loc.match(/\/spotify\/stream-(\d+)\.ogg/) || loc.match(/\/stream\/(\d+)(?:[/?#]|$)/);
-  if (m) return parseInt(m[1], 10);
+  if (m) return slotHeld(parseInt(m[1], 10), list);
   var plain = loc.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(parseInt(n, 10)); })
@@ -6243,7 +6250,7 @@ function playingSlot(loc, list) {
     url = (JSON.parse(atob(b64)) || {}).streamUrl || '';
   } catch (e) { return 0; }
   var viaSlot = url.match(/\/stream\/(\d+)(?:[/?#]|$)/);
-  if (viaSlot) return parseInt(viaSlot[1], 10);
+  if (viaSlot) return slotHeld(parseInt(viaSlot[1], 10), list);
   // The raw-proxy form: unwrap it and compare with what each key holds.
   var real = url;
   try {

@@ -348,6 +348,8 @@ type Store struct {
 	// (#1217). Not persisted: a restart starts over at 0, which a client
 	// takes as one more change.
 	rev atomic.Uint64
+	// moved is what left each key in a move since the agent started (MovedFrom).
+	moved map[int]Preset
 }
 
 // Revision returns the store's write counter, bumped by every Save.
@@ -588,8 +590,40 @@ func (s *Store) MoveSlot(from int, p Preset) error {
 		out = append(out, p)
 	}
 	s.data = out
+	if s.moved == nil {
+		s.moved = map[int]Preset{}
+	}
+	s.moved[from] = p
 	s.mu.Unlock()
 	return s.Save()
+}
+
+// MovedFrom returns the preset that left key slot in a move, on the key it is
+// on now. Playback started before the move keeps naming the old key in its
+// address (/stream/<slot>), so whoever serves or lights that key asks here once
+// the key is empty. ok is false while the key holds something, and once the
+// preset is no longer on the key it moved to. Kept in memory only: no playback
+// outlives the agent's restart with the speaker.
+func (s *Store) MovedFrom(slot int) (Preset, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	was, ok := s.moved[slot]
+	if !ok {
+		return Preset{}, false
+	}
+	var now Preset
+	for _, p := range s.data {
+		if p.Slot == slot {
+			return Preset{}, false
+		}
+		if p.Slot == was.Slot {
+			now = p
+		}
+	}
+	if now.Slot == 0 || now.Type != was.Type || now.StreamURL != was.StreamURL || now.URI != was.URI {
+		return Preset{}, false
+	}
+	return now, true
 }
 
 // SwapSlots exchanges the presets on keys a and b in a SINGLE persisted write.

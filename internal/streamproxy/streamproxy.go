@@ -565,6 +565,11 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, ok := s.store.Get(slot)
+	if !ok {
+		// The station moved to another key while it played: the speaker still
+		// asks for the old one when it reconnects.
+		p, ok = s.store.MovedFrom(slot)
+	}
 	streamURL := p.StreamURL
 	if hold, released := s.newPlayGateHolds(slot, streamURL); hold {
 		s.serveGatedSilence(r.Context(), w, released, slot, streamURL)
