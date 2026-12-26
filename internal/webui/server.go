@@ -592,6 +592,12 @@ type Server struct {
 	// spotifyExpectReattach marks the next Ogg re-attach as deliberate (an
 	// STR re-push), keeping it out of the engine's storm damping.
 	spotifyExpectReattach func(time.Duration)
+	// spotifyHoldSpeaker keeps the engine from taking the speaker while an
+	// announcement or the game has it. nil when Spotify is not configured.
+	spotifyHoldSpeaker func(time.Duration) (release func())
+	// clipHolds counts the announcements and game rounds that have the speaker
+	// right now (cliphold.go).
+	clipHolds atomic.Int32
 	// spotifyInfo answers GET /spotify/info with the live Spotify state
 	// (ready, measured bitrate, device name) the UI reads to show the real
 	// stream bitrate on a Spotify preset tile. nil when not configured.

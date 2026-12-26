@@ -133,9 +133,10 @@ func (e *spotifyEngine) CanRecall(ctx context.Context) bool { return e.m.CanReca
 func (e *spotifyEngine) PremiumRequiredFor(account, uri string) (bool, string) {
 	return e.m.PremiumRequiredForKeyWhy(account, uri)
 }
-func (e *spotifyEngine) SetRecalling()                       { e.m.SetRecalling() }
-func (e *spotifyEngine) SuppressActivate(d time.Duration)    { e.m.SuppressActivate(d) }
-func (e *spotifyEngine) ExpectReattach(window time.Duration) { e.m.ExpectReattach(window) }
+func (e *spotifyEngine) SetRecalling()                        { e.m.SetRecalling() }
+func (e *spotifyEngine) SuppressActivate(d time.Duration)     { e.m.SuppressActivate(d) }
+func (e *spotifyEngine) ExpectReattach(window time.Duration)  { e.m.ExpectReattach(window) }
+func (e *spotifyEngine) HoldSpeaker(max time.Duration) func() { return e.m.HoldSpeaker(max) }
 
 // webui.SpotifyCredentialSync
 func (e *spotifyEngine) ExportCred() ([]byte, error) { return e.m.ExportCredential() }

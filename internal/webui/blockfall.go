@@ -238,6 +238,7 @@ func (s *Server) startGame(id string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Minute)
 	defer cancel()
+	defer s.holdSpeakerForClip(ctx)()
 	prev := s.snapshotBeforeAnnounce(ctx) // a failed read is unknown, never standby
 	wasStandby := prev.Source == "STANDBY"
 	prevVol := s.readVolume(ctx)

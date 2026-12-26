@@ -47,6 +47,12 @@ Order and resume rules (`runAnnouncement`, #1359):
     to go on, unless it already plays, and asks again (up to four presses) while
     it does not: right after the switch a phone can miss the first one (#2389);
   - anything else (AirPlay, the speaker's own Spotify entry): left alone.
+- **STR's own recoveries stand down.** While an announcement (or the built-in
+  game) has the speaker, the engine running on does not switch the speaker back
+  to Spotify and the drop watchdog ignores the stream the clip ended
+  (`internal/spotify/speakerhold.go`, `internal/webui/cliphold.go`). A play
+  started in the Spotify app still takes the speaker, except within 15 s of
+  STR's own resume, where the two look the same: then the clip plays out.
 - **A Stop or Pause during the clip wins.** When `/api/stop` or `/api/pause`
   arrives while the announcement runs, the previous source stays off.
 - **A newer play wins.** A preset key, a play from the app, the Spotify app

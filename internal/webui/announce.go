@@ -286,6 +286,8 @@ func (s *Server) runAnnouncement(ctx context.Context, audio []byte, mime, title 
 // firmware group, set to the announcement volume with this speaker and put
 // back with it.
 func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, title string, volume int, durMs int64, carried *carriedVolumes) {
+	// Before anything is stopped: the running stream ending is STR's doing.
+	defer s.holdSpeakerForClip(ctx)()
 	run := announceRun{began: time.Now()}
 	prev := s.snapshotBeforeAnnounce(ctx)
 	wasStandby := prev.Source == "STANDBY"
