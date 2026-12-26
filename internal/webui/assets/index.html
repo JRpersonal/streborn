@@ -325,6 +325,21 @@ button.btn:active { background:var(--press); }
 .grid-note { grid-column:1 / -1; color:var(--muted); font-size:13px; padding:2px 2px 4px; }
 .preset { position:relative; background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:14px; cursor:pointer; min-height:80px; display:flex; flex-direction:column; justify-content:center; transition:background .15s, transform .15s; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .preset.holding { transform:scale(.96); }
+/* Holding a key saves what plays onto it: the key fills from the start edge
+   and is full in the moment the save goes out (attachHoldSave sets --hold-ms).
+   The tint then stays, paler, until the speaker has confirmed the save, and
+   fades. It lies behind the key's text, which goes to the full text colour
+   meanwhile, at least 5.8:1 in every theme. */
+.preset.filling, .preset.saving, .preset.saved { isolation:isolate; overflow:hidden; }
+.preset.filling::before, .preset.saving::before, .preset.saved::before { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none; background:color-mix(in srgb, var(--accent) 42%, var(--card2)); }
+.preset.filling::before { border-inline-end:3px solid var(--accent); animation:keyfill var(--hold-ms, 950ms) linear both; }
+[dir="rtl"] .preset.filling::before { animation-name:keyfillrtl; }
+.preset.saving::before { opacity:.55; }
+.preset.saved::before { animation:keysaved .5s ease-out both; }
+.preset:is(.filling, .saving) :is(.num, .khint, .kb, .name, .ren) { color:var(--fg); }
+@keyframes keyfill { from { transform:translateX(-100%); } to { transform:none; } }
+@keyframes keyfillrtl { from { transform:translateX(100%); } to { transform:none; } }
+@keyframes keysaved { from { opacity:.55; } to { opacity:0; } }
 /* The "more" button sits ON the key rather than in its flow, so adding it did
    not change the height of a key or push the station name off centre. It is a
    40px target in the corner a thumb reaches for last, because the big target on
@@ -367,7 +382,9 @@ button.btn:active { background:var(--press); }
    being cut. Without a cover (or when it fails) the image is the stand-in
    (#1799), so every filled key has one. */
 .preset.has-art { flex-direction:row; align-items:center; justify-content:flex-start; gap:10px; }
-.preset .art { width:40px; height:40px; flex:none; border-radius:6px; object-fit:cover; background:var(--card); }
+/* pointer-events: a long press on the cover belongs to the key, not to the
+   browser's own image menu, which would cancel the hold. */
+.preset .art { width:40px; height:40px; flex:none; border-radius:6px; object-fit:cover; background:var(--card); pointer-events:none; }
 .preset .txt { min-width:0; overflow-wrap:anywhere; }
 .preset.empty { color:var(--muted); border-style:dashed; cursor:default; }
 .preset.active { border-color:transparent; box-shadow:0 0 0 2px var(--accent) inset; }
@@ -559,7 +576,9 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
 #ptr.spinning .ptr-spin { opacity:1; transform:none; animation:ptr-rot .8s linear infinite; }
 @keyframes ptr-rot { from { transform:rotate(0); } to { transform:rotate(360deg); } }
 /* Respect the OS "reduce motion" setting. */
-@media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; } }
+@media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+  /* The hold on a key still says how far it is, in four still steps. */
+  .preset.filling::before { animation-duration:var(--hold-ms, 950ms) !important; animation-timing-function:steps(4, end); } }
 
 /* ---------------------------------------------------------------------------
    Tab shell.
@@ -819,6 +838,7 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
    overwrites a station someone still wants. */
 .slotpick { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .slotpick button { min-height:56px; text-align:left; padding:8px 10px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.25; cursor:pointer; overflow-wrap:anywhere; }
+.slotpick button.saving { background:color-mix(in srgb, var(--accent) 25%, var(--card2)); }
 .slotpick button .sn { display:block; color:var(--muted); font-size:11px; }
 .msg { font-size:13px; line-height:1.4; color:var(--muted); margin-top:8px; }
 .msg.bad { color:var(--accent); }
@@ -4233,7 +4253,10 @@ async function loadPresets() {
   // and a repaint replaces the tiles, which would take the half-typed name away
   // under the user's fingers.
   if (renamingSlot) return;
+  const readNo = ++presetReads;
   const raw = await api('/api/presets');
+  // A slow answer that was overtaken by a newer one is old news.
+  if (readNo < presetReadShown) return;
   const grid = document.getElementById('presets');
   const painted = !!grid.querySelector('.preset');
   // A failed read (api returns null: the fetch threw or the speaker answered
@@ -4252,7 +4275,12 @@ async function loadPresets() {
     if (ui2On) ui2GridNote(grid, 'offline');
     return;
   }
-  const list = Array.isArray(raw) ? raw : [];
+  presetReadShown = readNo;
+  presetServerList = Array.isArray(raw) ? raw : [];
+  // A key being saved keeps showing what is being saved: this list may have
+  // been read before the speaker had it (keyWrites).
+  dropDoneKeyWrites(readNo);
+  const list = withKeyWrites(presetServerList);
   const sig = presetSig(list);
   if (sig === lastPresetSig && painted) {
     // Nothing changed: the tiles stay as they are. A missing cover is asked
@@ -4266,6 +4294,82 @@ async function loadPresets() {
   renderPresetGrid();
   paintXferBtn();
   askKeyBlocks(false);
+}
+
+/* A key shows a change at once
+   =========================================================================
+   A save took seconds to reach its key: the page asked the speaker what plays,
+   sent the save, waited for an answer the agent gives only after its own look
+   at the station and the speaker's own key list, and then read the keys again.
+   Until then the key showed the old station, which read as a save that failed.
+
+   keyWrites holds one entry per key with a change under way: p is what the key
+   shows meanwhile (null for an empty key, undefined for "as it was", when the
+   page cannot tell what the speaker will store). The entry lies over the
+   speaker's list in every place that reads lastPresetList. When the speaker
+   confirms, the entry stays until a list arrives whose read BEGAN after that,
+   so a list read earlier never brings the old content back; when it refuses,
+   the entry goes and the key shows its old content again. */
+var keyWrites = {};
+var presetReads = 0, presetReadShown = 0;
+var presetServerList = null;
+var KEY_SAVED_MS = 500;
+var keySavedAt = {};
+function withKeyWrites(list) {
+  var out = (list || []).filter(function (p) { var w = p && keyWrites[p.slot]; return !w || w.p === undefined; });
+  Object.keys(keyWrites).forEach(function (n) {
+    var w = keyWrites[n];
+    if (w.p) out.push(Object.assign({}, w.p, { slot: w.slot }));
+  });
+  return out.sort(function (a, b) { return a.slot - b.slot; });
+}
+function dropDoneKeyWrites(readNo) {
+  Object.keys(keyWrites).forEach(function (n) {
+    if (keyWrites[n].done && readNo > keyWrites[n].reads) delete keyWrites[n];
+  });
+}
+function keyWriteBegin(slot, p) {
+  var w = { slot: slot, p: p, done: false, reads: 0 };
+  keyWrites[slot] = w;
+  delete keySavedAt[slot];
+  paintKeyWrite(slot);
+  return w;
+}
+// keyWriteDone: the speaker confirmed. stored is what it says the key holds
+// now; without it the key keeps what it shows. A newer change of the same key
+// owns the display.
+function keyWriteDone(w, stored) {
+  if (!w || keyWrites[w.slot] !== w) return;
+  w.done = true;
+  w.reads = presetReads;
+  if (stored !== undefined) w.p = stored;
+  keySavedAt[w.slot] = Date.now();
+  paintKeyWrite(w.slot);
+}
+function keyWriteFail(w) {
+  if (!w || keyWrites[w.slot] !== w) return;
+  delete keyWrites[w.slot];
+  paintKeyWrite(w.slot);
+}
+// storedPreset is the preset in a save's answer, or undefined.
+function storedPreset(r, slot) {
+  var b = r && r.body;
+  return b && typeof b === 'object' && b.slot === slot && typeof b.name === 'string' ? b : undefined;
+}
+// paintKeyWrite shows a change on its key. The tile stays the same element
+// where it can: a finger may still be on it.
+function paintKeyWrite(slot) {
+  if (presetServerList === null) return; // the keys were never read
+  var was = lastPresetList || [];
+  lastPresetList = withKeyWrites(presetServerList);
+  var grid = document.getElementById('presets');
+  if (!grid || !grid.querySelector('.preset')) return; // the offline note stands there
+  lastPresetSig = presetSig(lastPresetList);
+  spBlockPainted = spKeyBlockSig(lastPresetList);
+  var tile = grid.querySelector('.preset[data-slot="' + slot + '"]');
+  if (!tile || !was.length !== !lastPresetList.length || row2Filled(was) !== row2Filled(lastPresetList)) renderPresetGrid();
+  else paintKey(tile, slot, lastPresetList);
+  paintXferBtn();
 }
 
 /* The second row of keys (#1110)
@@ -4552,6 +4656,8 @@ function keyBlockWhy(block) {
 function renderPresetGrid() {
   const grid = document.getElementById('presets');
   if (!grid || renamingSlot) return;
+  // Not under a finger: the press would be lost with its tile (holdEnd).
+  if (holdActive) { holdRepaint = true; return; }
   const list = lastPresetList || [];
   const row = presetRowsOK ? presetRow : 1;
   spBlockPainted = spKeyBlockSig(list);
@@ -4582,33 +4688,66 @@ function renderPresetGrid() {
     if (ui2On) ui2GridNote(grid, 'empty');
   }
   rowSlots(row).forEach(function (i) {
-    const p = list.find(x => x.slot === i);
     const div = document.createElement('div');
-    div.className = 'preset' + (p ? '' : ' empty');
     div.dataset.slot = String(i);
-    if (p) {
-      const nm = p.name || (T.presetWord + ' ' + keyName(i));
-      div.setAttribute('role','button'); div.tabIndex = 0;
-      div.onclick = () => { if (consumeHold(div)) return; playSlot(i, div, nm); };
-      div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
-      const kb = spKeyBlock(p, spBlockInfo);
-      if (kb) div.dataset.kb = kb.kind;
-      div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keyServiceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
-        '</div>';
-      var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');
-      div.classList.add('has-art'); div.insertBefore(art, div.firstChild);
-      div.appendChild(renameButton(div, i, nm));
-    }
-    else {
-      div.innerHTML = '<div class="num">' + keyNumHTML(i) + '</div><div class="name">' + escapeHtml(T.empty) + '</div>';
-      div.onclick = () => { consumeHold(div); };
-    }
+    paintKey(div, i, list);
     attachHoldSave(div, i);
-    // The tapped tile keeps its highlight across a rebuild: the grid is
-    // redrawn whenever the desktop app changes a preset, and losing the marker
-    // then would look like the speaker forgot what it is playing.
-    if (i === litSlot) div.classList.add('active');
     grid.appendChild(div);
+  });
+}
+// paintKey fills one key's tile from the list: a new tile (renderPresetGrid)
+// or the one on screen (paintKeyWrite), whose content is only touched when it
+// changes.
+function paintKey(div, i, list) {
+  const p = list.find(x => x.slot === i);
+  const kb = p ? spKeyBlock(p, spBlockInfo) : null;
+  const w = keyWrites[i];
+  const saving = !!w && !w.done;
+  const keep = ['holding', 'filling'].filter(c => div.classList.contains(c));
+  div.className = ['preset', p ? 'has-art' : 'empty'].concat(keep).join(' ');
+  if (saving) { div.classList.add('saving'); div.setAttribute('aria-busy', 'true'); }
+  else {
+    div.removeAttribute('aria-busy');
+    if (Date.now() - (keySavedAt[i] || 0) < KEY_SAVED_MS) div.classList.add('saved');
+  }
+  // The tapped tile keeps its highlight across a rebuild: the grid is
+  // redrawn whenever the desktop app changes a preset, and losing the marker
+  // then would look like the speaker forgot what it is playing.
+  if (i === litSlot) div.classList.add('active');
+  const sig = presetSig(p ? [p] : []) + '|' + (kb ? kb.kind + !!kb.premium : '');
+  if (div.keySig === sig) return;
+  div.keySig = sig;
+  if (p) {
+    const nm = p.name || (T.presetWord + ' ' + keyName(i));
+    div.setAttribute('role','button'); div.tabIndex = 0;
+    div.onclick = () => { if (consumeHold(i)) return; playSlot(i, div, nm); };
+    div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
+    if (kb) div.dataset.kb = kb.kind; else delete div.dataset.kb;
+    div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keyServiceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
+      '</div>';
+    var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');
+    keepKeyArt(art, p);
+    div.classList.add('has-art'); div.insertBefore(art, div.firstChild);
+    div.appendChild(renameButton(div, i, nm));
+  }
+  else {
+    div.removeAttribute('role'); div.removeAttribute('tabindex'); delete div.dataset.kb;
+    div.onkeydown = null;
+    div.innerHTML = '<div class="num">' + keyNumHTML(i) + '</div><div class="name">' + escapeHtml(T.empty) + '</div>';
+    div.onclick = () => { consumeHold(i); };
+  }
+}
+// keepKeyArt keeps a cover on screen while its key's candidates change: the
+// speaker stores more of them than the page showed at the save, and walking
+// the new list put the stand-in between the cover and the same cover.
+var keyArtShown = {};
+function keepKeyArt(img, p) {
+  var id = p.uri || p.stream_url || (p.native && p.native.location) || '';
+  if (!id) return;
+  if (/^data:/.test(img.getAttribute('src') || '') && keyArtShown[id]) img.src = keyArtShown[id];
+  img.addEventListener('load', function () {
+    var src = img.getAttribute('src') || '';
+    if (!/^data:/.test(src)) keyArtShown[id] = src;
   });
 }
 // The hint's link opens the Find tab with the search field ready.
@@ -5064,10 +5203,14 @@ function startRename(tile, slot, current) {
     settled = true;
     var name = input.value.trim();
     if (!name || name === current) { repaint(); return; }
-    var r = await api('/api/presets/' + slot, 'PATCH', { name: name });
+    // The new name shows at once: the agent answers only after it has put the
+    // name into the speaker's own key list as well.
+    var p = (lastPresetList || []).find(function (x) { return x && x.slot === slot; });
     renamingSlot = 0;
-    if (!r) setNow(T.renFail, '');
-    lastPresetSig = null;
+    var w = keyWriteBegin(slot, p ? Object.assign({}, p, { name: name }) : undefined);
+    var r = await api('/api/presets/' + slot, 'PATCH', { name: name });
+    if (r) keyWriteDone(w, storedPreset({ body: r }, slot));
+    else { keyWriteFail(w); setNow(T.renFail, ''); }
     loadPresets();
   };
   var abandon = function () { if (settled) return; settled = true; repaint(); };
@@ -5094,11 +5237,11 @@ function startRename(tile, slot, current) {
     yes.addEventListener('click', async function () {
       if (settled) return;
       settled = true;
-      yes.disabled = true; back.disabled = true;
-      var done = await clearPresetSlot(slot);
       renamingSlot = 0;
-      if (!done) setNow(T.keyClearFail, '');
-      lastPresetSig = null;
+      var w = keyWriteBegin(slot, null);
+      var done = await clearPresetSlot(slot);
+      if (done) keyWriteDone(w);
+      else { keyWriteFail(w); setNow(T.keyClearFail, ''); }
       loadPresets();
     });
     back.addEventListener('click', abandon);
@@ -5241,14 +5384,18 @@ function hideMoveOffer() {
 // doPresetMove asks the speaker to move the station. The speaker does both
 // halves in one write, so nothing can end up on neither key.
 async function doPresetMove(fromSlot, toSlot, opts) {
-  var r = await api('/api/box/preset-move', 'POST', { from: fromSlot, to: toSlot });
+  var p = (lastPresetList || []).find(function (x) { return x && x.slot === fromSlot; });
+  var to = keyWriteBegin(toSlot, p), from = keyWriteBegin(fromSlot, p ? null : undefined);
   if (opts.clear) opts.clear();
+  var r = await api('/api/box/preset-move', 'POST', { from: fromSlot, to: toSlot });
   if (!r) {
+    keyWriteFail(to); keyWriteFail(from);
+    loadPresets();
     if (opts.say) opts.say(T.mvFail);
     return;
   }
+  keyWriteDone(to, storedPreset({ body: r }, toSlot)); keyWriteDone(from);
   if (opts.say) opts.say(fmt(T.mvDone, { n: keyName(toSlot), from: keyName(fromSlot) }));
-  lastPresetSig = null;
   loadPresets();
 }
 
@@ -5331,38 +5478,210 @@ function stationStillPlaying(loc) {
 }
 
 var HOLD_SAVE_MS = 1100;
+// The key starts to fill only once the press is longer than a tap, so a tap
+// that plays the key never flashes. Once it has filled, the press is a hold:
+// letting go early saves nothing and does not play the key either, which would
+// change the music after a save the user called off.
+var HOLD_FILL_DELAY_MS = 200;
+// holdActive: a finger is on a key and the save has not gone out. holdSeen is
+// what the speaker says it plays, read during this hold (readHeldNow), as a
+// promise with its value once it is there. heldSlot is the key that was just
+// held, saved or let go early, until its click has been swallowed.
+var holdActive = false, holdRepaint = false, holdSeen = null, heldSlot = 0;
+var TOUCH_CLICK_MS = 1000;
+// A resting finger wanders a few pixels; further than this it is leaving.
+var HOLD_SLOP_PX = 10;
 function attachHoldSave(el, slot) {
-  var timer = null;
-  var cancel = function() {
-    if (timer) { clearTimeout(timer); timer = null; }
-    el.classList.remove('holding');
+  var timer = null, fillTimer = null, begun = 0, touchedAt = 0, filled = false, from = null;
+  var stop = function() {
+    clearTimeout(timer); clearTimeout(fillTimer);
+    timer = fillTimer = null;
+    el.classList.remove('holding', 'filling');
+    window.removeEventListener('scroll', cancel);
+    holdEnd();
+  };
+  var cancel = function() { if (timer) { stop(); holdSeen = null; } };
+  // fill paints the key while it is held, as long as what plays can be saved.
+  // When only the fresh read says so, the fill starts late and runs faster: it
+  // is full when the save goes out either way.
+  var fill = function(now) {
+    if (!timer) return;
+    var on = holdPreview(slot, now).can;
+    if (on && !el.classList.contains('filling')) el.style.setProperty('--hold-ms', Math.max(0, HOLD_SAVE_MS - (Date.now() - begun)) + 'ms');
+    el.classList.toggle('filling', on);
+    if (on) filled = true;
   };
   var start = function(e) {
     if (e.button !== undefined && e.button !== 0) return;
+    if (e.type === 'touchstart') { touchedAt = Date.now(); from = e.touches[0] || null; }
+    // The mouse events a browser sends after a touch are the same press.
+    else if (Date.now() - touchedAt < TOUCH_CLICK_MS) return;
     cancel();
+    heldSlot = 0;
+    filled = false;
     // A new hold supersedes whatever the last one had to say.
     hideHoldNote();
     el.classList.add('holding');
+    begun = Date.now();
+    holdActive = true;
+    window.addEventListener('scroll', cancel, { passive: true });
+    fillTimer = setTimeout(function(){
+      fill(playNow);
+      // The save needs a fresh answer to what plays; asked for now, it is
+      // there when the save goes out instead of holding it up.
+      var seen = holdSeen = readHeldNow();
+      seen.then(function(now){ seen.now = now; if (now.read && holdSeen === seen) fill(now); });
+    }, HOLD_FILL_DELAY_MS);
     timer = setTimeout(async function(){
-      timer = null;
-      el.dataset.held = '1';
-      el.classList.remove('holding');
+      var full = el.classList.contains('filling');
+      stop();
+      heldSlot = slot;
+      // iPhones have no vibration for web pages; elsewhere a short one says
+      // that the finger can go.
+      if (full) try { navigator.vibrate(30); } catch (err) {}
       await saveHeldSlot(slot);
     }, HOLD_SAVE_MS);
   };
+  // One finger near its start is still the hold; a second one, or a scroll of
+  // the page however small, is not.
+  var move = function(e) {
+    var t = e.touches.length === 1 ? e.touches[0] : null;
+    if (!t || !from || Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > HOLD_SLOP_PX) cancel();
+  };
+  var release = function(e) {
+    if (e.type === 'touchend') touchedAt = Date.now();
+    cancel();
+    if (filled) { filled = false; heldSlot = slot; }
+    // The click of this press comes right away or not at all.
+    if (heldSlot === slot) setTimeout(function(){ if (heldSlot === slot) heldSlot = 0; }, TOUCH_CLICK_MS);
+  };
   el.addEventListener('touchstart', start, { passive: true });
-  el.addEventListener('touchend', cancel);
+  el.addEventListener('touchend', release);
   el.addEventListener('touchcancel', cancel);
-  el.addEventListener('touchmove', cancel, { passive: true });
+  el.addEventListener('touchmove', move, { passive: true });
   el.addEventListener('mousedown', start);
-  el.addEventListener('mouseup', cancel);
+  el.addEventListener('mouseup', release);
   el.addEventListener('mouseleave', cancel);
 }
-// consumeHold tells a click handler that this tap WAS the long press, so the
-// synthesized click right after touchend must not also recall the key.
-function consumeHold(el) {
-  if (el.dataset.held) { delete el.dataset.held; return true; }
-  return false;
+// holdEnd: a repaint that was due during the press comes a moment after it, so
+// the click that follows a tap still finds its key.
+function holdEnd() {
+  holdActive = false;
+  if (!holdRepaint) return;
+  setTimeout(function(){ if (holdRepaint && !holdActive) { holdRepaint = false; renderPresetGrid(); } }, 400);
+}
+// consumeHold tells a click handler that this tap WAS a hold, saved or let go
+// early, so the click right after it must not also recall the key.
+function consumeHold(slot) {
+  if (heldSlot !== slot) return false;
+  heldSlot = 0;
+  return true;
+}
+// playNow is what the last status answer said plays, null while unknown:
+// { name, src, loc, art, queue, file }.
+var playNow = null;
+// readNowItem reads the item out of the speaker's now-playing answer.
+function readNowItem(t) {
+  var pick = function(re) { var m = t.match(re); return m ? decodeEntities(m[1]) : ''; };
+  return { name: pick(/<itemName>([^<]+)<\/itemName>/), src: pick(/source="([^"]+)"/).toUpperCase(), loc: pick(/location="([^"]*)"/), art: pick(/<containerArt>([^<]+)<\/containerArt>/).trim() };
+}
+var NATIVE_SERVICES = { PANDORA: 'Pandora', IHEART: 'iHeartRadio', IHEARTRADIO: 'iHeartRadio', DEEZER: 'Deezer' };
+// readHeldNow asks the speaker what plays, and STR's Spotify engine unless a
+// service of the speaker plays. read is false when the speaker did not answer.
+async function readHeldNow() {
+  var now = { name: '', src: '', loc: '', art: '', read: false };
+  try {
+    var r = await fetch('/api/status');
+    now = readNowItem(await r.text());
+    now.read = r.ok;
+  } catch (e) {}
+  if (playNow && playNow.src === 'UPNP' && now.src === 'UPNP') { now.queue = playNow.queue; now.file = playNow.file; }
+  if (NATIVE_SERVICES[now.src]) return now;
+  now.info = await api('/spotify/info');
+  if (now.info) noteSpotifyInfo(now.info);
+  return now;
+}
+/* holdPreview says what a hold on a key would do with what plays, by the rules
+   saveHeldSlot and the agent follow: can is false when nothing can be saved
+   (nothing plays, an input, a Spotify account the speaker cannot play keys
+   with), p is what the key will show, or undefined when the page cannot tell
+   or when another key holds the same station already, which the agent answers
+   with a question instead of a save. It only decides what is SHOWN: the save
+   goes out regardless and the agent has the last word. */
+function holdPreview(slot, now) {
+  if (!now) return { can: false };
+  var list = presetServerList || [];
+  var p, label = NATIVE_SERVICES[now.src];
+  if (label) {
+    if (!now.loc) return { can: false };
+    p = { type: 'native', name: now.name || label, source: label, art: now.art, native: { location: now.loc } };
+    return { can: true, p: keyClash(slot, p, list) ? undefined : p };
+  }
+  var info = now.info || null;
+  var engine = /\/spotify\/stream/.test(now.loc);
+  var ctx = spotifySaveContextURI(now.src, now.loc, info ? info.context : engineNow.context);
+  if (/^spotify:./.test(ctx)) {
+    p = spotifyKeyPreview(ctx, now, info);
+    if (spKeyBlock(p, spBlockInfo)) return { can: false };
+    return { can: true, p: keyClash(slot, p, list) ? undefined : p };
+  }
+  // The engine plays but nobody has asked it yet what: the read during the hold does.
+  if (engine) return { can: !info };
+  if (now.src === 'SPOTIFY') return { can: false };
+  var st = stationStillPlaying(now.loc);
+  if (st) p = stationPreset(slot, st);
+  else if (!now.loc) return { can: false };
+  else if (now.queue && queueTrackLoc(now.loc)) {
+    var at = queueSlot(now.queue, list);
+    if (at) return { can: true, p: at === slot ? keyIn(list, slot) : undefined };
+    var card = recentCards.find(function (e) { return e && e.cardKey && (e.cardKey === now.queue.recent_card || e.cardKey === now.queue.card); });
+    return { can: true, p: card && card.cardName ? { type: 'queue', name: card.cardName, art: card.cardArt || '' } : undefined };
+  } else if (loneFilePlays(now.file, now.loc)) {
+    p = { type: 'radio', name: now.file.title || now.name, stream_url: now.file.url, art: now.file.art || '', source: 'library' };
+  } else {
+    var url = streamOfLocation(now.loc), own = url.match(/\/stream\/(\d+)(?:[/?#]|$)/);
+    p = own ? keyIn(list, Number(own[1])) : null;
+    if (own && !p) return { can: false };
+    if (!own) {
+      if (!isStreamURL(url)) return { can: false };
+      var known = nowStationOf(now.src, now.loc, null, now.name);
+      p = known ? stationPreset(slot, known) : { type: 'radio', name: now.name, stream_url: url, art: now.art };
+      if (!p.name) p = undefined;
+    }
+  }
+  return { can: true, p: p && !keyClash(slot, p, list) ? p : undefined };
+}
+function keyIn(list, slot) { return (list || []).find(function (x) { return x && x.slot === slot; }); }
+// spotifyKeyPreview is the key a playlist will become. Its cover is the one the
+// page knows for that playlist, from a key or Recently played, else the
+// speaker's, else the running song's, which is what the agent falls back to.
+function spotifyKeyPreview(ctx, now, info) {
+  var uri = ctx.replace(/^spotify:station:/, 'spotify:');
+  var known = (lastPresetList || []).find(function (x) { return x && x.type === 'spotify' && x.uri === uri; });
+  var card = recentCards.find(function (e) { return e && (e.cardKey === uri || e.cardURL === uri); });
+  var name = String(now.name || (info && info.track) || '').trim();
+  if (!name || name === 'Spotify') name = (known && known.name) || (card && card.cardName) || name || 'Spotify';
+  return { type: 'spotify', name: name, uri: uri, account: (info && info.account) || (spBlockInfo && spBlockInfo.account) || '',
+    art: (known && known.art) || (card && card.cardArt) || now.art || engineCover || '' };
+}
+// keyClash: another key holds the same thing, the agent's one-station-one-key
+// rule (presetsCollide).
+function keyClash(slot, p, list) {
+  return (list || []).some(function (o) {
+    if (!o || o.slot === slot) return false;
+    if (p.type === 'native') return !!(o.native && o.native.location === p.native.location);
+    if (p.type === 'spotify') return o.uri === p.uri && !(spAccountBoundURI(p.uri) && p.account && o.account && p.account !== o.account);
+    return !!p.stream_url && o.stream_url === p.stream_url;
+  });
+}
+// holdShow puts what the save will leave on the key there at once, and again
+// when the fresh read knows better. w is the change so far, or null.
+function holdShow(slot, now, w) {
+  var v = holdPreview(slot, now);
+  if (!v.can) { keyWriteFail(w); return null; }
+  if (!w) return keyWriteBegin(slot, v.p);
+  if (keyWrites[slot] === w) { w.p = v.p; paintKeyWrite(slot); }
+  return w;
 }
 // spotifyURIFromContainer recovers the spotify: URI from a now-playing location
 // /playback/container/<base64 spotify:...>, or ''. Same as the desktop app's
@@ -5423,38 +5742,34 @@ function ownEntrySaveNote(ownEntry, account) {
 }
 
 async function saveHeldSlot(slot) {
-  // Fresh reads, like the desktop app refreshing before a save: the cached
-  // page state can lag the speaker by seconds.
-  var name = '';
-  var src = '';
-  var loc = '';
-  try {
-    var t = await (await fetch('/api/status')).text();
-    var m = t.match(/<itemName>([^<]+)<\/itemName>/);
-    if (m) name = decodeEntities(m[1]);
-    var sm = t.match(/source="([^"]+)"/);
-    if (sm) src = sm[1].toUpperCase();
-    var lm = t.match(/location="([^"]*)"/);
-    if (lm) loc = decodeEntities(lm[1]);
-  } catch (e) {}
+  // The key shows the new content first, from what is known this moment. The
+  // save itself goes by a fresh read, like the desktop app refreshing before a
+  // save: the cached page state can lag the speaker by seconds. The hold asked
+  // for it already.
+  var seen = holdSeen;
+  holdSeen = null;
+  var w = holdShow(slot, seen && seen.now && seen.now.read ? seen.now : playNow, null);
+  var now = await (seen || readHeldNow());
+  if (now.read) w = holdShow(slot, now, w);
+  var name = now.name, src = now.src, loc = now.loc;
   // Pandora, iHeartRadio or Deezer playing: the speaker's own client plays it,
   // and the speaker reads the exact item from its own now-playing when type is
   // native.
-  if (src === 'PANDORA' || src === 'IHEART' || src === 'IHEARTRADIO' || src === 'DEEZER') {
-    await saveHeldBody(slot, { slot: slot, name: name, type: 'native' });
+  if (NATIVE_SERVICES[src]) {
+    await saveHeldBody(slot, { slot: slot, name: name, type: 'native' }, w);
     return;
   }
-  var info = await api('/spotify/info');
+  var info = now.info;
   var ctxUri = spotifySaveContextURI(src, loc, (info && info.context) || '');
   if (!/^spotify:./.test(ctxUri)) {
     // Not Spotify. A station this page started moments ago is saved from the
     // page's own record (name, logo, codec), as long as it is still what plays.
     var st = stationStillPlaying(loc);
-    if (st) { await saveStationToSlot(slot, st); return; }
+    if (st) { await saveHeldBody(slot, stationPreset(slot, st), w); return; }
     // Everything else the agent saves from what the speaker plays: a folder,
     // a library song, a key's station, a stream the desktop app or a hardware
     // key started (#1407).
-    await savePlayingToSlot(slot);
+    await savePlayingToSlot(slot, w);
     return;
   }
   var body = { slot: slot, name: name || (info && info.track) || 'Spotify', type: 'spotify', uri: ctxUri, account: (info && info.account) || '' };
@@ -5462,15 +5777,12 @@ async function saveHeldSlot(slot) {
   var ownEntry = spotifyPlaysOnOwnEntry(src, loc);
   var r = await putPresetSlot(slot, body, '?save=live');
   if (r.ok) {
-    hideMoveOffer();
     var ownNote = ownEntrySaveNote(ownEntry, body.account);
+    heldSaved(slot, w, storedPreset(r, slot));
     if (ownNote) holdNote(ownNote, 12000);
-    else holdNote(fmt(T.saved, { n: keyName(slot) }));
-    lastPresetSig = null;
-    // The key holds what plays, so it lights up now, not on the next poll.
-    loadPresets().then(refreshStatus).catch(function(){});
     return;
   }
+  heldNotSaved(r, w);
   // The playlist already sits on another key. Saving it here would have had to
   // clear that key, which the speaker refuses to do on its own (#836), so ask:
   // the card under the keys offers the move (#709/#925).
@@ -5490,11 +5802,27 @@ async function saveHeldSlot(slot) {
   holdNote(T.saveFail);
 }
 
-// saveStationToSlot puts a RUNNING radio station on a key, which is what a
-// hold means when no Spotify playlist is going. Same body the Find tab's
-// Save builds, so the key ends up identical however it was filled, and the
-// same already-on-another-key offer when the speaker refuses (#836).
-async function saveStationToSlot(slot, st) {
+// heldSaved is the end of every hold that saved: the key settles on what the
+// speaker stored and the note says so.
+function heldSaved(slot, w, stored) {
+  hideMoveOffer();
+  holdNote(fmt(T.saved, { n: keyName(slot) }));
+  keyWriteDone(w, stored);
+  // The key holds what plays, so it lights up now, not on the next poll.
+  loadPresets().then(refreshStatus).catch(function(){});
+}
+// heldNotSaved puts the key's old content back. Without an answer the speaker
+// may have saved all the same, so the keys are read again.
+function heldNotSaved(r, w) {
+  keyWriteFail(w);
+  if (!r.status || r.status >= 500) loadPresets();
+}
+
+// stationPreset is the key a radio station becomes. The hold and the Find
+// tab's Save build the same one, so the key ends up identical however it was
+// filled, and both get the already-on-another-key offer when the speaker
+// refuses (#836).
+function stationPreset(slot, st) {
   var body = {
     slot: slot, type: 'radio',
     name: st.name || '',
@@ -5504,7 +5832,7 @@ async function saveStationToSlot(slot, st) {
     homepage: st.homepage || ''
   };
   if (st.bitrate) body.bitrate = st.bitrate;
-  await saveHeldBody(slot, body);
+  return body;
 }
 
 // savePlayingToSlot asks the agent to keep what the speaker plays on the key,
@@ -5512,7 +5840,7 @@ async function saveStationToSlot(slot, st) {
 // the key that plays, else the stream with the speaker's name and art for it.
 // Same outcomes as every hold: a note, the move offer on an
 // already-on-another-key refusal (#836), or the failure.
-async function savePlayingToSlot(slot) {
+async function savePlayingToSlot(slot, w) {
   var r = { ok: false, status: 0, body: null };
   try {
     var res = await fetch('/api/box/save-playing', {
@@ -5525,12 +5853,12 @@ async function savePlayingToSlot(slot) {
     console.error('POST /api/box/save-playing', e);
   }
   if (r.ok) {
-    hideMoveOffer();
-    holdNote(fmt(T.saved, { n: keyName(slot) }));
-    lastPresetSig = null;
-    loadPresets().then(refreshStatus).catch(function(){});
+    // The answer names what was kept; the picture is what the key shows.
+    var b = r.body || {};
+    heldSaved(slot, w, b.name && w ? Object.assign({ type: b.kind === 'queue' ? 'queue' : 'radio' }, w.p, { name: b.name }) : undefined);
     return;
   }
+  heldNotSaved(r, w);
   var c = presetConflict(r);
   if (c) { showMoveOffer(c, slot); return; }
   if (r.status === 422) { holdNote(T.lpNoSpotify); return; }
@@ -5540,15 +5868,10 @@ async function savePlayingToSlot(slot) {
 // saveHeldBody writes one hold-saved key and reports the outcome the way every
 // hold does: a note, the move offer on an already-on-another-key refusal, or
 // the save failure.
-async function saveHeldBody(slot, body) {
+async function saveHeldBody(slot, body, w) {
   var r = await putPresetSlot(slot, body);
-  if (r.ok) {
-    hideMoveOffer();
-    holdNote(fmt(T.saved, { n: keyName(slot) }));
-    lastPresetSig = null;
-    loadPresets();
-    return;
-  }
+  if (r.ok) { heldSaved(slot, w, storedPreset(r, slot)); return; }
+  heldNotSaved(r, w);
   var c = presetConflict(r);
   if (c) { showMoveOffer(c, slot); return; }
   holdNote(T.saveFail);
@@ -6235,6 +6558,7 @@ async function refreshStatus() {
     // ends; then this resumes.
     if (netFails >= NET_FAIL_QUIET && !(window.suUpdateInFlight && window.suUpdateInFlight())) {
       clearPendingStart();
+      playNow = null;
       setNow(T.offline || 'The speaker is not reachable right now.', '');
       var sc = document.getElementById('statusCard');
       if (sc) sc.classList.add('offline');
@@ -6252,6 +6576,7 @@ async function refreshStatus() {
   if (window.suResume) window.suResume();
   var sc0 = document.getElementById('statusCard');
   if (sc0) sc0.classList.remove('offline');
+  const nowItem = readNowItem(t);
   const m = t.match(/<itemName>([^<]+)<\/itemName>/) || t.match(/<track>([^<]+)<\/track>/);
   const src = (t.match(/source="([^"]+)"/) || [])[1] || '';
   liveInput = { src: src, acct: (t.match(/sourceAccount="([^"]*)"/) || [])[1] || '' };
@@ -6359,6 +6684,7 @@ async function refreshStatus() {
   const queueRead = (upnpPlay || upSrc === 'INVALID_SOURCE') ? await currentQueue() : null;
   if (!upnpPlay && upSrc !== 'INVALID_SOURCE') { queueEnd = null; usbRefused = null; }
   const queue = upnpPlay ? queueRead : null;
+  playNow = Object.assign(nowItem, { queue: queue, file: upnpPlay && !queue ? loneFile : null });
   // The running queue's shuffle and repeat, set here or anywhere else (#1233).
   playModeLive = !!queue;
   if (queue) followPlayMode(queue, pmSeq);
@@ -9728,23 +10054,32 @@ async function openSlotPicker(idx) {
 }
 
 async function saveToSlot(n, st) {
-  var body = {
-    slot: n, type: 'radio',
-    name: st.name || '',
-    stream_url: st.url_resolved || st.url,
-    art: st.favicon || '',
-    codec: st.codec || '',
-    homepage: st.homepage || ''
-  };
-  if (st.bitrate) body.bitrate = st.bitrate;
-  var r = await putPresetSlot(n, body);
+  var body = stationPreset(n, st);
   var box = document.getElementById('results');
+  // The key shows the station at once, here in the picker and on the Play tab.
+  var w = keyWriteBegin(n, keyClash(n, body, presetServerList) ? undefined : body);
+  var picks = box.querySelectorAll('.slotpick button');
+  var pick = box.querySelector('.slotpick button[data-slot="' + n + '"]');
+  var old = pick ? pick.lastChild.textContent : '';
+  var busy = function (on) {
+    picks.forEach(function (b) { b.disabled = on; });
+    if (!pick) return;
+    pick.classList.toggle('saving', on);
+    pick.setAttribute('aria-busy', String(on));
+    pick.lastChild.textContent = on && w.p ? body.name : old;
+  };
+  busy(true);
+  var r = await putPresetSlot(n, body);
   if (r.ok) {
+    keyWriteDone(w, storedPreset(r, n));
     searchMsg(fmt(T.saved, { n: keyName(n) }), false);
     box.innerHTML = '';
     loadPresets();
     return;
   }
+  keyWriteFail(w);
+  busy(false);
+  if (!r.status || r.status >= 500) loadPresets();
   // This station is already on another key. Offer the move right here in the
   // result list, so the answer is where the user is looking (#709/#925).
   var c = presetConflict(r);

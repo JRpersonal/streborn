@@ -276,10 +276,10 @@ func TestNativePresetSaveRefusalsAreLogged(t *testing.T) {
 func TestPhoneRemoteHoldSavesWhatPlays(t *testing.T) {
 	for _, want := range []string{
 		"await saveHeldSlot(slot);",
-		"await saveHeldBody(slot, { slot: slot, name: name, type: 'native' });",
+		"await saveHeldBody(slot, { slot: slot, name: name, type: 'native' }, w);",
 		"var st = stationStillPlaying(loc);",
-		"if (st) { await saveStationToSlot(slot, st); return; }",
-		"await savePlayingToSlot(slot);",
+		"if (st) { await saveHeldBody(slot, stationPreset(slot, st), w); return; }",
+		"await savePlayingToSlot(slot, w);",
 		"fetch('/api/box/save-playing', {",
 		"var FIND_PLAY_FRESH_MS = 2 * 60 * 1000;",
 		"if (url && streamOfLocation(loc) === url) return st;",
