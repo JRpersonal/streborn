@@ -1548,7 +1548,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <a class="btn" id="u2Issues" href="https://github.com/JRpersonal/streborn/issues" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lIssues">Report on GitHub</span></a>
 <a class="btn" id="lnkVoteIdeas" href="https://github.com/JRpersonal/streborn/discussions/categories/ideas?discussions_q=category%3AIdeas+sort%3Atop" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="lblVoteIdeas">Vote on what comes next</span></a>
 <a class="btn ui2-only" id="u2Source" href="https://github.com/JRpersonal/streborn" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lSource">Source code</span></a>
-<a class="btn ui2-only" id="u2WorldMap" href="https://st-reborn.de/?share&amp;src=app#community" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lWorldMap">World map</span></a>
+<a class="btn ui2-only" id="u2WorldMap" href="https://st-reborn.de/?share&amp;src=app&amp;from=phonepage#community" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lWorldMap">World map</span></a>
 </div>
 
 <div class="card" id="donateCard">
@@ -1573,12 +1573,12 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="card ui2-only" id="u2About">
 <div class="label" id="u2lAbout">About ST Reborn</div>
 <div class="sum" id="u2Ver" style="margin:0 0 8px"></div>
-<div class="u2-links"><a class="u2Site" href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a><a id="u2Privacy" href="https://st-reborn.de/privacy/" target="_blank" rel="noopener">Privacy</a><a id="u2Imprint" href="https://st-reborn.de/imprint/" target="_blank" rel="noopener">Imprint</a></div>
+<div class="u2-links"><a class="u2Site" href="https://st-reborn.de/?from=phonepage" target="_blank" rel="noopener">st-reborn.de</a><a id="u2Privacy" href="https://st-reborn.de/privacy/?from=phonepage" target="_blank" rel="noopener">Privacy</a><a id="u2Imprint" href="https://st-reborn.de/imprint/?from=phonepage" target="_blank" rel="noopener">Imprint</a></div>
 </div>
 
 <footer>
 <span class="u2-brand ui2-only">ST <span>Reborn</span></span>
-<a class="web u2Site" href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a>
+<a class="web u2Site" href="https://st-reborn.de/?from=phonepage" target="_blank" rel="noopener">st-reborn.de</a>
 <span class="love" id="lblMadeWith">Made with &#9829; in Germany</span>
 <span class="ver" id="ver"></span>
 <div class="battline" id="battLine" hidden></div>
@@ -6887,13 +6887,13 @@ function ui2ApplyI18n() {
   if (['en','de','fr','es','ja','uk','nl','pl','lt','lv','tr','ar','zh-tw','zh-cn','ko','hi','sv','no','da','fi','it','pt-br'].indexOf(siteL) < 0) siteL = 'en';
   var sitePath = siteL === 'en' ? '' : '/' + siteL;
   var wm = document.getElementById('u2WorldMap');
-  if (wm) wm.href = 'https://st-reborn.de' + sitePath + '/?share&src=app#community';
+  if (wm) wm.href = 'https://st-reborn.de' + sitePath + '/?share&src=app&from=phonepage#community';
   var siteLinks = document.querySelectorAll('a.u2Site');
-  for (var si = 0; si < siteLinks.length; si++) siteLinks[si].href = 'https://st-reborn.de' + (sitePath ? sitePath + '/' : '');
+  for (var si = 0; si < siteLinks.length; si++) siteLinks[si].href = 'https://st-reborn.de' + sitePath + '/?from=phonepage';
   var pv = document.getElementById('u2Privacy');
-  if (pv) pv.href = lang === 'de' ? 'https://st-reborn.de/de/datenschutz/' : 'https://st-reborn.de/privacy/';
+  if (pv) pv.href = lang === 'de' ? 'https://st-reborn.de/de/datenschutz/?from=phonepage' : 'https://st-reborn.de/privacy/?from=phonepage';
   var im = document.getElementById('u2Imprint');
-  if (im) im.href = lang === 'de' ? 'https://st-reborn.de/de/impressum/' : 'https://st-reborn.de/imprint/';
+  if (im) im.href = lang === 'de' ? 'https://st-reborn.de/de/impressum/?from=phonepage' : 'https://st-reborn.de/imprint/?from=phonepage';
   // The card reads out the name and its state; no generic label over it.
   var dev = document.getElementById('dev'); if (dev) dev.removeAttribute('aria-label');
   ui2NameChanged();
