@@ -3,7 +3,7 @@
 // must be the store link it claims to be.
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import {
-  normalizeMobileBeta, isOpen, mobileAppTabLabel, mobileAppViewHTML, mobileAppCardHTML,
+  normalizeMobileBeta, isOpen, mobileAppTabLabel, mobileAppViewHTML, mobileAppCardHTML, stepText,
   cardWanted, cardClosed, closeCard, CARD_CLOSED_KEYS, DEFAULT_FEEDBACK, TESTFLIGHT_APP,
 } from './mobileapp.js';
 import { t } from './i18n/index.js';
@@ -84,6 +84,17 @@ describe('the tab', () => {
     expect(html).toContain(`data-mapp-url="${TESTFLIGHT_APP}"`);
     expect(html.match(/<svg /g)).toHaveLength(4);
     expect(html).toContain(`data-mapp-url="${FB}"`);
+  });
+
+  it('names each step once, with its number in a badge', () => {
+    const html = mobileAppViewHTML(normalizeMobileBeta(beta));
+    for (const k of ['testflightBtn', 'iphoneBtn', 'androidGroupBtn', 'androidOptInBtn']) {
+      const label = t(`mobileApp.${k}`);
+      expect(html).not.toContain(label);
+      expect(html.split(`>${stepText(label)}</button>`)).toHaveLength(2);
+    }
+    expect(html.match(/class="mapp-num"/g)).toHaveLength(4);
+    expect(mobileAppViewHTML(normalizeMobileBeta({ state: 'store', iosStore: IOS, androidStore: PLAY }))).not.toContain('mapp-num');
   });
 
   it('in the store says nothing about a beta', () => {

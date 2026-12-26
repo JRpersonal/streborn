@@ -50,6 +50,11 @@ test.describe('UI 2.0, the beta open', () => {
     await expect(view).toContainText(en('mobileApp.androidStay'));
     await expect(view.locator('.mapp-qr svg')).toHaveCount(4);
     await expect(tab.locator('.nav-newdot')).toHaveCount(0);
+    // The first codes of both cards sit side by side, every step has one button.
+    const tops = await view.locator('.mapp-sec .mapp-step:first-child .mapp-qr').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(Math.abs(tops[0] - tops[1])).toBeLessThanOrEqual(1);
+    await expect(view.locator('.mapp-btn')).toHaveCount(4);
+    if (SHOTS) await page.setViewportSize({ width: 1600, height: 900 });
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/ui2-mobile-app-tab.png` });
 
     // Closed once, the card stays away, on the Radio screen too.
@@ -64,7 +69,7 @@ test.describe('UI 2.0, the beta open', () => {
   test('a button opens its link in the browser', async ({ app, mock }) => {
     const { page } = app;
     await page.locator('#ui2NavMobileApp').click();
-    await page.locator('#view-mobileapp').getByRole('button', { name: en('mobileApp.iphoneBtn') }).click();
+    await page.locator('#view-mobileapp').getByRole('button', { name: en('mobileApp.iphoneBtn').replace(/^\d+\. /, '') }).click();
     await expect.poll(async () => (await mock.calls('runtime.BrowserOpenURL')).map((c) => c.args[0])).toContain(BETA.ios);
   });
 });

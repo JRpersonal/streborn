@@ -91,31 +91,38 @@ export function mobileAppTabLabel(cfg) {
   return t(cfg && cfg.state === 'store' ? 'mobileApp.tabStore' : 'mobileApp.tab');
 }
 
-function linkButton(url, label, primary = true) {
-  return `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'} u-btn ${primary ? 'u-btn--primary' : 'u-btn--secondary'} mapp-btn" data-mapp-url="${escapeAttr(url)}">${escapeHtml(label)}</button>`;
+// stepText is a label without its leading "1. ": the badge shows the number.
+export function stepText(label) {
+  return String(label).replace(/^\s*\d+\s*[.)]\s*/, '');
 }
 
-function qrBlock(url, label) {
+// stepBlock is one step as a column: number, code, button. The last step is
+// the one that brings the app, so its button carries the colour.
+function stepBlock(url, label, n, primary) {
+  const text = stepText(label);
   let svg = '';
-  try { svg = qrSvg(url, t('mobileApp.qrLabel', { what: label })); } catch (_) { return ''; }
-  return `<figure class="mapp-qr">${svg}<figcaption>${escapeHtml(label)}</figcaption></figure>`;
+  try { svg = qrSvg(url, t('mobileApp.qrLabel', { what: text })); } catch (_) { /* the button still works */ }
+  return '<li class="mapp-step">'
+    + (n ? `<span class="mapp-num" aria-hidden="true">${n}</span>` : '')
+    + (svg ? `<div class="mapp-qr">${svg}</div>` : '')
+    + `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'} u-btn ${primary ? 'u-btn--primary' : 'u-btn--secondary'} mapp-btn" data-mapp-url="${escapeAttr(url)}">${escapeHtml(text)}</button>`
+    + '</li>';
 }
 
-// platformSection is one way in: a heading, the steps, a button and a code per
-// link. A link that is not there yet keeps the step and says it follows
+// platformSection is one way in: a heading, what to do, and one column per
+// link. A link that is not there yet keeps the text and says it follows
 // shortly.
 function platformSection(cls, title, steps, links, extra = '', soonText = t('mobileApp.linkSoon')) {
-  const have = links.filter((l) => l.url);
-  const buttons = have.map((l, i) => linkButton(l.url, l.label, i === have.length - 1)).join('');
-  const codes = have.map((l) => qrBlock(l.url, l.label)).join('');
-  const soon = have.length < links.length ? `<p class="mapp-soon">${escapeHtml(soonText)}</p>` : '';
+  const blocks = links
+    .map((l, i) => (l.url ? stepBlock(l.url, l.label, links.length > 1 ? i + 1 : 0, i === links.length - 1) : ''))
+    .join('');
+  const soon = links.some((l) => !l.url) ? `<p class="mapp-soon">${escapeHtml(soonText)}</p>` : '';
   return `<section class="mapp-sec ${cls}">`
     + `<h3 class="mapp-sec-title">${escapeHtml(title)}</h3>`
     + `<p class="mapp-steps">${escapeHtml(steps)}</p>`
-    + extra
-    + (buttons ? `<div class="mapp-btns">${buttons}</div>` : '')
+    + (blocks ? `<ol class="mapp-stepcols">${blocks}</ol>` : '')
     + soon
-    + (codes ? `<div class="mapp-qrs">${codes}</div>` : '')
+    + extra
     + '</section>';
 }
 
@@ -145,8 +152,8 @@ export function mobileAppViewHTML(cfg) {
     + `<h2 class="mapp-title">${escapeHtml(t('mobileApp.title'))}</h2>`
     + `<p class="mapp-lead">${escapeHtml(t(store ? 'mobileApp.storeIntro' : 'mobileApp.intro'))}</p>`
     + `<p class="mapp-needs">${escapeHtml(t('mobileApp.needs'))}</p>`
-    + `<p class="mapp-qrhint">${escapeHtml(t('mobileApp.qrHint'))}</p>`
     + '</div>'
+    + `<p class="mapp-qrhint">${escapeHtml(t('mobileApp.qrHint'))}</p>`
     + `<div class="mapp-secs">${secs.join('')}</div>`
     + feedback
     + '</div>';

@@ -7,7 +7,7 @@ it runs as a public beta. This page says how to join, what to look out for and
 how to report a bug.
 
 The current links are on **[st-reborn.de/app](https://st-reborn.de/app)**.
-Once the beta is open, the ST Reborn desktop app shows them in its own tab
+The ST Reborn desktop app shows them in its own tab
 "📱 App (Beta)", with a QR code for each, and the phone page of every speaker
 shows them under More.
 
@@ -19,15 +19,16 @@ shows them under More.
 - The desktop app stays needed: installing STR on a speaker and updating it
   happen there, not in the app.
 
-## iPhone
+## iPhone and iPad
 
-1. Install **TestFlight** from the App Store (Apple's app for beta versions).
+1. Install **TestFlight** from the App Store (Apple's app for beta versions). It
+   needs iOS 16 or newer.
 2. Open the TestFlight link from st-reborn.de/app (or scan its QR code in the
    desktop app) and tap "Accept" and "Install".
 3. TestFlight tells you when a new beta build is there. A build runs for 90
    days; by then a newer one is out.
 
-The beta is for the iPhone. iPad and Mac follow after the beta.
+There is no Mac version of the app; on a Mac use the desktop app.
 
 ## Android
 
@@ -67,7 +68,6 @@ too, but only I see those, so other testers cannot add to them.
 
 ## Known limits of the beta
 
-- iPhone only on Apple's side, no iPad or Mac build yet.
 - Speakers with STR older than 1.17 show a note that they need an update.
 - No install or update of STR from the app: that stays in the desktop app.
 
