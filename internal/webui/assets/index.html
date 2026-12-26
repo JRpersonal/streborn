@@ -741,7 +741,7 @@ button.rec-play { font:inherit; color:inherit; }
 /* Edit mode (discussion #2476): Edit beside the heading; while it is on, the
    hint shows, the handles show, a tap selects a row instead of playing it and
    the selected row carries the up and down arrows in place of its star. */
-.fav-head { display:flex; align-items:center; gap:8px; margin:18px 0 10px; }
+.fav-head { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
 .fav-head .label.sec { flex:1 1 auto; margin:0; }
 #favEdit { flex:none; min-height:44px; padding:8px 14px; }
 /* Edit carries a pencil in front of its word, drawn like the other line icons
@@ -1357,14 +1357,23 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
      under a long list it went unseen (#2632). -->
 <div class="msg" id="libMsg" hidden></div>
 <div id="libResults"></div>
+</div>
+<!-- Favourites, Pandora and the music library each in a card of its own, like
+     every section on Listen (#2586). A card shows while its heading does
+     (wireFindCards). -->
+<div class="card" id="favCard" hidden>
 <div class="fav-head" id="favHead" hidden><div class="label sec" id="lblFavSec" hidden></div><button class="btn" id="favEdit" type="button" hidden>Edit</button></div>
 <div class="vh" id="favGripHint">Drag handle to reorder, or click entry and use ↑ / ↓ arrows</div>
 <div id="favResults"></div>
 <div class="vh" id="favLive" role="status" aria-live="polite"></div>
-<div class="label sec" id="lblPandoraSec" style="margin-top:18px" hidden></div>
+</div>
+<div class="card" id="pandoraCard" hidden>
+<div class="label sec" id="lblPandoraSec" hidden></div>
 <div id="pandoraResults"></div>
 <div class="msg" id="pandoraMsg" hidden></div>
-<div class="label sec" id="lblBrowseHead" style="margin-top:18px" hidden></div>
+</div>
+<div class="card" id="browseCard" hidden>
+<div class="label sec" id="lblBrowseHead" hidden></div>
 <div class="row" id="browseSrv"></div>
 <div class="msg" id="browseNoSrvMsg" hidden></div>
 <div class="msg" id="browseUsbMsg" hidden></div>
@@ -8816,6 +8825,20 @@ function favEditPaint() {
   }
   if (h) h.className = favEdit ? 'msg' : 'vh';
 }
+
+// wireFindCards shows the Favourites, Pandora and music library cards of the
+// Find tab only while their heading shows (#2586), so a section that has
+// nothing leaves no empty frame. The headings are shown and hidden by the
+// loaders; watching them keeps the rule in one place.
+(function wireFindCards() {
+  [['favHead', 'favCard'], ['lblPandoraSec', 'pandoraCard'], ['lblBrowseHead', 'browseCard']].forEach(function (pair) {
+    var head = document.getElementById(pair[0]), card = document.getElementById(pair[1]);
+    if (!head || !card) return;
+    var sync = function () { card.hidden = head.hidden; };
+    new MutationObserver(sync).observe(head, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+  });
+})();
 
 // favSetEdit turns Edit mode on or off; every row repaints for it.
 function favSetEdit(on) {
