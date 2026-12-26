@@ -5364,15 +5364,24 @@ function renderMoveOffer(host, c, toSlot, opts) {
 }
 
 // showMoveOffer / hideMoveOffer drive the card under the preset keys, used by
-// the hold-to-save on the Play tab.
+// the hold-to-save on the Play tab. Onto an empty key what plays moves without
+// a question: nothing is lost, and holding the key said it already. The
+// question is for a key whose content would go, and it comes into view, since
+// the tab bar can cover the place under the keys.
 function showMoveOffer(c, toSlot) {
   var card = document.getElementById('moveCard');
   if (!card) return;
+  if (!keyIn(lastPresetList, toSlot)) {
+    doPresetMove(c.slot, toSlot, { clear: hideMoveOffer, say: holdNote });
+    return;
+  }
   renderMoveOffer(card, c, toSlot, {
     say: function(msg){ setNow(msg, ''); },
     clear: hideMoveOffer,
   });
   card.style.display = '';
+  card.style.scrollMarginBottom = '90px';
+  card.scrollIntoView({ block: 'nearest' });
 }
 function hideMoveOffer() {
   var card = document.getElementById('moveCard');
@@ -5490,8 +5499,11 @@ var HOLD_TAP_MS = 500;
 // held, saved or let go early, until its click has been swallowed.
 var holdActive = false, holdRepaint = false, holdSeen = null, heldSlot = 0;
 var TOUCH_CLICK_MS = 1000;
-// A resting finger wanders a few pixels; further than this it is leaving.
+// Before the key fills, a finger that moves this far is scrolling the page.
+// From then on the page stays put and the hold lasts for as long as the finger
+// is on the key, give or take HOLD_EDGE_PX: a thumb wanders.
 var HOLD_SLOP_PX = 10;
+var HOLD_EDGE_PX = 16;
 function attachHoldSave(el, slot) {
   var timer = null, fillTimer = null, begun = 0, touchedAt = 0, filled = false, from = null;
   var stop = function() {
@@ -5543,11 +5555,21 @@ function attachHoldSave(el, slot) {
       await saveHeldSlot(slot);
     }, HOLD_SAVE_MS);
   };
-  // One finger near its start is still the hold; a second one, or a scroll of
-  // the page however small, is not.
+  // One finger on the key is the hold; a second one, or a scroll of the page
+  // however small, is not. preventDefault keeps the page from scrolling away
+  // under a wandering finger, which would end the touch.
   var move = function(e) {
+    if (!timer) return;
     var t = e.touches.length === 1 ? e.touches[0] : null;
-    if (!t || !from || Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > HOLD_SLOP_PX) cancel();
+    if (!t || !from) { cancel(); return; }
+    if (Date.now() - begun < HOLD_FILL_DELAY_MS) {
+      if (Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > HOLD_SLOP_PX) cancel();
+      return;
+    }
+    var b = el.getBoundingClientRect();
+    if (t.clientX < b.left - HOLD_EDGE_PX || t.clientX > b.right + HOLD_EDGE_PX ||
+        t.clientY < b.top - HOLD_EDGE_PX || t.clientY > b.bottom + HOLD_EDGE_PX) { cancel(); return; }
+    if (e.cancelable) e.preventDefault();
   };
   var release = function(e) {
     if (e.type === 'touchend') touchedAt = Date.now();
@@ -5561,7 +5583,7 @@ function attachHoldSave(el, slot) {
   el.addEventListener('touchstart', start, { passive: true });
   el.addEventListener('touchend', release);
   el.addEventListener('touchcancel', cancel);
-  el.addEventListener('touchmove', move, { passive: true });
+  el.addEventListener('touchmove', move, { passive: false });
   el.addEventListener('mousedown', start);
   el.addEventListener('mouseup', release);
   el.addEventListener('mouseleave', cancel);

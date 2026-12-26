@@ -70,7 +70,7 @@ function store(page, { playing = NEW, status = 200, body = null } = {}) {
     const b = req.method() === 'DELETE' ? {} : req.postDataJSON();
     st.writes.push({ method: req.method(), path, body: b });
     await st.gate;
-    if (st.status !== 200) return json(route, st.body || { error: 'no' }, st.status);
+    if (st.status !== 200 && !(st.moves && path.endsWith('/preset-move'))) return json(route, st.body || { error: 'no' }, st.status);
     const slot = Number(path.match(/presets\/(\d+)/)?.[1] || b.slot || 0);
     const put = (p) => { st.list = [...st.list.filter((x) => x.slot !== p.slot), p].sort((x, y) => x.slot - y.slot); };
     if (path.endsWith('/preset-move')) {
@@ -116,13 +116,13 @@ test.describe('the fill', () => {
     expect(plays(handler)).toEqual([]);
   });
 
-  test('a finger that wanders 6 px still saves', async ({ phone }) => {
+  test('a finger that moves about on the key still saves', async ({ phone }) => {
     const { page, handler } = phone;
     await boot(page);
     await freeze(page);
     await touch(page, 3, 'touchstart');
     await runFor(page, INTO_FILL_MS);
-    await touch(page, 3, ['touchmove', 6], ['touchmove', 0, -6], ['touchmove', -4, 4]);
+    await touch(page, 3, ['touchmove', 6], ['touchmove', 90, 20], ['touchmove', -30, -30]);
     await expect(tile(page, 3)).toHaveClass(/filling/);
     await runFor(page, PAST_HOLD_MS);
     await expect.poll(() => writes(handler)).toEqual(['POST /api/box/save-playing']);
@@ -149,6 +149,31 @@ test.describe('the fill', () => {
     expect(writes(handler)).toEqual(['POST /api/play/5']);
   });
 
+  test('the page scrolls under a quick move, and stays put once the key fills', async ({ phone }) => {
+    const { page, handler } = phone;
+    await boot(page);
+    await freeze(page);
+    // moved answers whether the key kept this move from scrolling the page.
+    const moved = (dy) => page.evaluate((d) => {
+      const el = document.querySelector('#presets .preset[data-slot="3"]');
+      const b = el.getBoundingClientRect();
+      const t = new Touch({ identifier: 1, target: el, clientX: b.left + 40, clientY: b.top + 40 + d });
+      return !el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [t], changedTouches: [t] }));
+    }, dy);
+    await touch(page, 3, 'touchstart');
+    await runFor(page, 60);
+    expect(await moved(20)).toBe(false);
+    await expect(tile(page, 3)).not.toHaveClass(/holding/);
+    await touch(page, 3, 'touchend');
+    await touch(page, 3, 'touchstart');
+    await runFor(page, INTO_FILL_MS);
+    expect(await moved(20)).toBe(true);
+    await expect(tile(page, 3)).toHaveClass(/filling/);
+    await touch(page, 3, 'touchcancel');
+    await runFor(page, PAST_HOLD_MS);
+    expect(writes(handler)).toEqual([]);
+  });
+
   test('a slow tap still plays the key and saves nothing', async ({ phone }) => {
     const { page, handler } = phone;
     await boot(page);
@@ -165,8 +190,8 @@ test.describe('the fill', () => {
 
   for (const [what, end, scroll] of [
     ['letting go early', []],
-    ['a finger that moves 20 px, then lifts', [['touchmove', 12, 16]]],
-    ['a finger that moves 20 px and comes back', [['touchmove', 20], ['touchmove', 0]]],
+    ['a finger that leaves the key, then lifts', [['touchmove', 0, -70]]],
+    ['a finger that leaves the key and comes back', [['touchmove', 0, -70], ['touchmove', 0]]],
     ['a touch the browser takes over', [['touchmove', 2], 'touchcancel']],
     ['a page that scrolls under a still finger', [['touchmove', 0, 3]], true],
   ]) {
@@ -429,6 +454,10 @@ test.describe('the key shows the save at once', () => {
     st.open();
     const move = page.locator('#moveCard button').first();
     await expect(move).toBeVisible();
+    // Both answers are in view, not behind the tab bar.
+    const bar = await page.locator('nav').last().boundingBox();
+    const keep = await page.locator('#moveCard button').last().boundingBox();
+    expect(keep.y + keep.height).toBeLessThanOrEqual(bar.y);
     st.status = 200;
     st.shut();
     await move.click();
@@ -437,6 +466,31 @@ test.describe('the key shows the save at once', () => {
     st.open();
     await expect(tile(page, 3)).not.toHaveClass(/saving/);
     await expect(name(page, 3)).toHaveText('Best Of Rock.FM');
+  });
+});
+
+test.describe('a station of another key held onto an empty key', () => {
+  test('moves there without a question', async ({ phone }) => {
+    const { page, handler } = phone;
+    const st = store(page, { status: 409, body: { code: 'already-on-slot', slot: 2, name: 'Best Of Rock.FM' } });
+    st.moves = true;
+    await st.ready;
+    await boot(page);
+    st.list = st.list.filter((p) => p.slot !== 5);
+    await page.evaluate(() => window.loadPresets());
+    handler.options.playing = { name: 'Best Of Rock.FM', loc: 'http://example.com/rock' };
+    await page.evaluate(() => window.refreshStatus());
+    await expect(tile(page, 5)).toHaveClass(/empty/);
+    await touch(page, 5, 'touchstart');
+    await expect(tile(page, 5)).toHaveClass(/saving/);
+    await lift(page, 5);
+    st.open();
+    await expect(page.locator('#holdNote')).toBeVisible();
+    await expect(name(page, 5)).toHaveText('Best Of Rock.FM');
+    await expect(tile(page, 2)).toHaveClass(/empty/);
+    await expect(page.locator('#moveCard')).toBeHidden();
+    expect(st.writes.at(-1)).toMatchObject({ path: '/api/box/preset-move', body: { from: 2, to: 5 } });
+    expect(plays(handler)).toEqual([]);
   });
 });
 
