@@ -162,6 +162,16 @@ func (e *spotifyEngine) ImportStoredCred(ctx context.Context, data []byte, name 
 	return res.Active, res.Unchanged, err
 }
 
+// speakerAccounts hands what the other speakers said (webui) to the Spotify
+// manager.
+func speakerAccounts(got webui.SpotifySpeakers) spotify.SpeakerAccounts {
+	out := spotify.SpeakerAccounts{Asked: got.Asked, Answered: got.Answered}
+	for _, a := range got.Accounts {
+		out.Accounts = append(out.Accounts, spotify.SpeakerAccount{Account: a.Account, Plan: a.Plan, Active: a.Active, Playing: a.Playing})
+	}
+	return out
+}
+
 // webui.SpotifyLoginForget
 func (e *spotifyEngine) ForgetLogins() (int, bool, error) {
 	res, err := e.m.ForgetLogins()

@@ -42,6 +42,10 @@
 //     nothing. An engine without the endpoint answers nothing here, and the
 //     key then switches to its account exactly as before.
 //
+// Beside Spotify, the other STR speakers are asked over the LAN whether one of
+// them plays the account (householdspeakers.go): the Web API is rate-limited so
+// often that its answer is missing most of the time.
+//
 // What a key's list allows: albums, artists, tracks, shows and episodes play
 // with any account; a playlist only when Spotify's public oEmbed knows it (a
 // private playlist of A may not play under B); Liked Songs and any collection
@@ -150,7 +154,7 @@ func (v busyVerdict) String() string {
 // that is the personal part ("Kim's iPhone"); the type is enough to read by.
 type busyAnswer struct {
 	verdict    busyVerdict
-	source     string // "engine-cluster", "web-api", "web-api-minted"
+	source     string // "engine-cluster", "web-api", "web-api-minted", "str-speaker"
 	deviceType string // the playing device's type, lowercased, "" when unknown
 	contextURI string // what the other device plays
 	trackURI   string
@@ -277,13 +281,14 @@ func (m *Manager) accountBusyElsewhere(ctx context.Context, account, active stri
 const (
 	whyNoCluster     = "engine-has-no-cluster"
 	whyNoEngineToken = "no-engine-token"
+	whyCannotMint    = "engine-cannot-mint-tokens"
 )
 
 // storedAccountToken is an access token for a stored account the engine is not
 // logged in as. "" comes with the answer that says why there is none.
 func (m *Manager) storedAccountToken(ctx context.Context, account string) (string, busyAnswer) {
 	if !m.engineSupports(ctx, engineFeatureTokenForAccount) {
-		return "", busyAnswer{why: "engine-cannot-mint-tokens"}
+		return "", busyAnswer{why: whyCannotMint}
 	}
 	cred, found, err := m.readAccountCredential(account)
 	if !found || err != nil || m.isRejectedCredential(cred) {
@@ -650,7 +655,10 @@ func (p householdPick) skippedText() string {
 // plan is read on the spot with the token its state is asked with
 // (accountplanlearn.go). While that gives no answer it is never picked, because
 // it may be a free account.
-func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFallback bool, exclude ...string) householdPick {
+//
+// speakers answers for the other STR speakers (householdspeakers.go): an account
+// one of them plays right now is busy, whatever Spotify says or does not say.
+func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFallback bool, speakers *speakersLook, exclude ...string) householdPick {
 	var p householdPick
 	excluded := func(a string) bool {
 		for _, e := range exclude {
@@ -663,8 +671,14 @@ func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFa
 	if active != "" && !excluded(active) {
 		if ok, why := m.accountWorks(active, active); !ok {
 			p.skip(active, why)
-		} else if p.consider(active, m.accountBusyElsewhere(ctx, active, active, webFallback)) {
-			return p
+		} else {
+			ans := m.accountBusyElsewhere(ctx, active, active, webFallback)
+			if ans.verdict == busyUnknown && speakers.get(ctx).playing[accountKey(active)] {
+				ans = busyOnSpeaker
+			}
+			if p.consider(active, ans) {
+				return p
+			}
 		}
 	}
 	var known, unknown []string
@@ -687,7 +701,9 @@ func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFa
 	}
 	for _, other := range known {
 		ans := busyAnswer{why: whyNoTimeLeft, unread: true}
-		if ctx.Err() == nil {
+		if speakers.get(ctx).playing[accountKey(other)] {
+			ans = busyOnSpeaker
+		} else if ctx.Err() == nil {
 			ans = m.accountBusyElsewhere(ctx, other, active, webFallback)
 		}
 		if p.consider(other, ans) {
@@ -699,19 +715,26 @@ func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFa
 			p.skip(other, keyAcctPlanUnknown+" ("+whyNoTimeLeft+")")
 			continue
 		}
-		tok, why := m.learnStoredPlan(ctx, other, storedPlanMeURL)
+		if speakers.get(ctx).playing[accountKey(other)] {
+			p.consider(other, busyOnSpeaker)
+			continue
+		}
+		learned := m.learnStoredPlan(ctx, other, currentPlanURLs(), speakers)
 		if ok, reason := m.accountWorks(other, active); !ok {
-			if reason == keyAcctPlanUnknown && why != "" {
-				reason += " (" + why + ")"
+			if reason == keyAcctPlanUnknown && learned.why != "" {
+				reason += " (" + learned.why + ")"
 			}
 			p.skip(other, reason)
 			continue
 		}
 		var ans busyAnswer
-		if tok != "" {
-			ans = m.storedAccountBusy(ctx, tok)
-		} else {
-			ans = m.accountBusyElsewhere(ctx, other, active, webFallback) // learned meanwhile
+		switch {
+		case learned.token != "":
+			ans = m.storedAccountBusy(ctx, learned.token)
+		case ctx.Err() == nil: // the plan came from another speaker
+			ans = m.accountBusyElsewhere(ctx, other, active, webFallback)
+		default:
+			ans = busyAnswer{why: whyNoTimeLeft, unread: true}
 		}
 		if p.consider(other, ans) {
 			return p
@@ -738,7 +761,14 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 	bctx, cancel := context.WithTimeout(ctx, busyCheckBudget)
 	defer cancel()
 	target := choice.plays
+	speakers := m.newSpeakersLook(speakersPressTimeout)
 	ans := m.accountBusyElsewhere(bctx, target, choice.active, false)
+	if ans.verdict == busyUnknown && target != choice.active && speakers.get(bctx).playing[accountKey(target)] {
+		// Spotify could not be asked, but the speaker in the other room says it
+		// plays this account. Only for an account that needs a switch: a press
+		// under the logged-in one must not wait for anybody.
+		ans = busyOnSpeaker
+	}
 	if ans.verdict != busyYes {
 		if ans.verdict == busyUnknown {
 			m.logger.Debug("spotify: could not tell whether the key's account plays elsewhere; playing it as before",
@@ -754,7 +784,7 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 			append(base, "why", why)...)
 		return choice
 	}
-	pick := m.freeHouseholdAccount(bctx, choice.active, false, target, choice.key)
+	pick := m.freeHouseholdAccount(bctx, choice.active, false, speakers, target, choice.key)
 	other, why := pick.free, ""
 	if other == "" {
 		other, why = pick.unread, pick.unreadWhy
@@ -1040,7 +1070,7 @@ func (m *Manager) continueWithOtherAccount(ctx context.Context, snap takeoverSna
 	}
 	// Only an account confirmed free: here the alternative is a silent
 	// speaker, which disturbs nobody, so a guess is not worth it.
-	pick := m.freeHouseholdAccount(ctx, snap.account, true, snap.account)
+	pick := m.freeHouseholdAccount(ctx, snap.account, true, m.newSpeakersLook(speakersPressTimeout), snap.account)
 	other := pick.free
 	if other == "" {
 		m.noteBusyDecision("takeover-no-free-account", pick.skippedText())

@@ -32,8 +32,8 @@ func IsCredentialRejected(err error) bool { return errors.Is(err, errCredentialR
 
 // AccountCredential is one login a speaker holds: Active is the one the engine
 // starts with, Name what the account is called when the speaker learned it, Plan
-// what plan it is on when the speaker knows it. Plan goes with the login only
-// (withData): it is for the speaker that receives the copy.
+// what plan it is on when the speaker knows it: for the speaker that receives
+// the copy, and for the others that ask (householdspeakers.go).
 type AccountCredential struct {
 	Username string `json:"username"`
 	Data     []byte `json:"data,omitempty"`
@@ -79,10 +79,10 @@ func (m *Manager) exportAllLocked(withData bool) []AccountCredential {
 		ac := AccountCredential{Username: user, Active: active, Name: names[user]}
 		if withData {
 			ac.Data = c.Data
-			m.mu.Lock()
-			ac.Plan = m.accountPlanLocked(user, m.productUser)
-			m.mu.Unlock()
 		}
+		m.mu.Lock()
+		ac.Plan = m.accountPlanLocked(user, m.productUser)
+		m.mu.Unlock()
 		out = append(out, ac)
 	}
 	if cred, ok := m.readStateCredential(); ok {

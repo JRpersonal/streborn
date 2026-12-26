@@ -1871,15 +1871,47 @@ needs a plan, and the plan of an account used to be read only while the engine
 was logged in as it. A login copied from another speaker that never played here
 stayed `plan-unknown` and was never picked (field case 2026-12-26: the key took
 the session from another room although a second Premium login was stored). The
-plan is now read with a minted token, without switching to the account, and
-kept in `plans.json`: 5 s after a login was copied, a minute after the engine
-logged in, and once on the key press itself when it is still missing. A
-background round is at most four tries (then 2 min, 10 min, 1 h apart), never
-inside the quiet window, and an account that gave no plan four times is left
-alone until the agent restarts or its login is copied again. "Copy the Spotify
-login" also carries the plan along (`plan` beside `name` in `/spotify/credential`
-`?all=1` and `?store=1`; an older agent or app leaves it out or ignores it); a
-plan the receiving speaker already knows is kept.
+plan is now learned without switching to the account and kept in `plans.json`.
+Three sources, in this order, the first answer counts:
+
+| Source | Why there | What can go wrong |
+|---|---|---|
+| the other STR speakers (`householdspeakers.go`, `webui/spotifyspeakers.go`): `/spotify/info` (`account`, `product`) and `/spotify/credential?accounts=1` (`plan` per stored account, never a login) | no Spotify call; the speaker the account usually plays on knows it | none of them ever played it, or its agent is older |
+| `GET https://spclient.wg.spotify.com/melody/v1/product_state` with a minted token, JSON with `product` | not the Web API and its shared client id | undocumented, see below |
+| `GET /v1/me` with the same token | documented | 429 most of the time (field 2026-12-26: every try, on two speakers) |
+
+What is known about `product_state`: Spotify documents it nowhere. Several
+public clients use it with nothing but `Authorization: Bearer` and read
+`product` (`free`, `premium`) from it, one of them noting that no client token
+is needed. They use tokens of the web player or of an app login. Whether it
+takes the Login5 token this engine mints, and whether it has a rate limit of its
+own, is not confirmed; the log says how it answered.
+
+It is asked 5 s after a login was copied, a minute after the engine logged in,
+and once on the key press itself when it is still missing. A background round is
+four tries (then 2 min, 10 min, 1 h apart). A try that ended in the Web API's
+429 or its quiet window is not one of them: it is repeated after the window, at
+most six times with growing waits (1 min to 1 h). An account that gave no plan
+four times is left alone until the agent restarts or its login is copied again;
+a 429 and an engine without `token_for_account` do not count there. Every new
+engine process starts a fresh round, so a swapped engine is asked a minute after
+its login. The log names the source that answered ("learned a stored account's
+plan", `source`) or what each one said (`product-state-403, web-api-429`), and
+the debug section has the newest outcome (`accountPlanLearnResult`). "Copy the
+Spotify login" also carries the plan along (`plan` beside `name` in
+`/spotify/credential` `?all=1` and `?store=1`; an older agent or app leaves it
+out or ignores it); a plan the receiving speaker already knows is kept. Of two
+speakers that disagree, the one logged in as the account is believed, and
+otherwise the free plan.
+
+**An account another speaker plays.** `/spotify/info` says `playing` while the
+speaker is being fed the engine's audio. The Web API being throttled so often,
+a key press asks the other speakers too, all at once and for at most 1 s: when
+an account that could stand in is looked at, and when the key's own account is
+not the one logged in and Spotify gave no answer about it. An account one of
+them plays is busy (`source` `str-speaker`). A press under the logged-in account
+that is not busy asks nobody. An older agent does not say `playing`, which
+reads as not known.
 
 **Reverse (the session moves away).** The engine logs `playback was
 transferred to <device>` when another device of the same account takes the

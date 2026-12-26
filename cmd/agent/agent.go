@@ -1659,6 +1659,12 @@ func (a *agent) buildBoxLink() error {
 	// account started playing on another device: the key's note says so in the
 	// apps (internal/spotify/busyaccount.go).
 	spotifyMgr.SetOnAccountContinued(webuiSrv.NoteSpotifyBusyContinued)
+	// The other speakers often know the plan of an account whose login was
+	// only copied here, and whether they are playing it right now
+	// (internal/spotify/householdspeakers.go).
+	spotifyMgr.SetSpeakerAccounts(func(cctx context.Context) spotify.SpeakerAccounts {
+		return speakerAccounts(webuiSrv.SpotifyOnOtherSpeakers(cctx))
+	})
 	spotifyMgr.SetOnActivate(func(cbCtx context.Context) {
 		// A sleeping speaker resumes its own last station on power-on, which
 		// played for seconds before the push took over: muted through the

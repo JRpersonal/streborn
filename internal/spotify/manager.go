@@ -397,6 +397,9 @@ type Manager struct {
 	// planLearn is the background read of the stored accounts' plans
 	// (accountplanlearn.go).
 	planLearn planLearnState
+	// speakerAccounts asks the other STR speakers about their Spotify accounts
+	// (householdspeakers.go); nil without a peer list.
+	speakerAccounts func(ctx context.Context) SpeakerAccounts
 	// desyncAt collects recent Connect-desync markers from the engine's
 	// stderr (put-state failures, dealer receive failures); lastDesyncHeal
 	// rate-limits the self-heal restart. See noteDesyncSignature.

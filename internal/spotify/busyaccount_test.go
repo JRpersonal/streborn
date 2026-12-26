@@ -130,7 +130,8 @@ func (e *busyEngine) snapshot() (plays []map[string]any, mints []string) {
 
 // busyWorld wires a manager to the three fakes. players maps an account to its
 // Web API answer ("" = 204, nothing plays, "429" = Spotify's rate limit), me an
-// account to the plan /v1/me answers for it ("" = 404, "429" as above).
+// account to the plan /v1/me answers for it ("" = 404, "429" as above), state the
+// same for the client endpoint's product state, where "403" is that status.
 type busyWorld struct {
 	active   string
 	copies   []string
@@ -138,6 +139,7 @@ type busyWorld struct {
 	clusters map[string]string
 	players  map[string]string
 	me       map[string]string
+	state    map[string]string
 	noMint   bool
 }
 
@@ -160,8 +162,16 @@ func newBusyWorld(t *testing.T, w busyWorld) (*Manager, *busyEngine, *syncBuf) {
 	web := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		acct := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer tok-")
 		body := w.players[acct]
-		if r.URL.Path == "/v1/me" {
-			if body = w.me[acct]; body == "" {
+		if r.URL.Path == "/v1/me" || r.URL.Path == "/state" {
+			body = w.me[acct]
+			if r.URL.Path == "/state" {
+				body = w.state[acct]
+			}
+			if body == "403" {
+				rw.WriteHeader(http.StatusForbidden)
+				return
+			}
+			if body == "" {
 				http.NotFound(rw, r)
 				return
 			}
@@ -189,9 +199,9 @@ func newBusyWorld(t *testing.T, w busyWorld) (*Manager, *busyEngine, *syncBuf) {
 		http.NotFound(rw, r)
 	}))
 	t.Cleanup(oembed.Close)
-	oldMe := storedPlanMeURL
-	storedPlanMeURL = web.URL + "/v1/me"
-	t.Cleanup(func() { storedPlanMeURL = oldMe })
+	oldMe, oldState := storedPlanMeURL, productStateURL
+	storedPlanMeURL, productStateURL = web.URL+"/v1/me", web.URL+"/state"
+	t.Cleanup(func() { storedPlanMeURL, productStateURL = oldMe, oldState })
 	oldPlayer, oldOEmbed, oldSettle := spotifyPlayerURL, busyOEmbedURL, takeoverSettle
 	spotifyPlayerURL, busyOEmbedURL, takeoverSettle = web.URL+"/v1/me/player", oembed.URL+"/oembed", 100*time.Millisecond
 	t.Cleanup(func() { spotifyPlayerURL, busyOEmbedURL, takeoverSettle = oldPlayer, oldOEmbed, oldSettle })

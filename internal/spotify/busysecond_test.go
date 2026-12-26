@@ -147,13 +147,13 @@ func TestBusyPickWithUnknownStates(t *testing.T) {
 			world: busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan, clusters: busyKey,
 				me: map[string]string{busyOtherAcct: "premium"}},
 			quiet:     true,
-			wantPlays: busyKeyAcct, wantCase: keyAcctOwn, wantSkips: []string{busyOtherAcct + "=plan-unknown (web-api-quiet-window)"},
+			wantPlays: busyKeyAcct, wantCase: keyAcctOwn, wantSkips: []string{busyOtherAcct + "=plan-unknown (product-state-404, web-api-quiet-window)"},
 		},
 		{
 			name: "the plan read is answered 429: not picked",
 			world: busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan, clusters: busyKey,
 				me: map[string]string{busyOtherAcct: "429"}},
-			wantPlays: busyKeyAcct, wantCase: keyAcctOwn, wantSkips: []string{busyOtherAcct + "=plan-unknown (web-api-429)"},
+			wantPlays: busyKeyAcct, wantCase: keyAcctOwn, wantSkips: []string{busyOtherAcct + "=plan-unknown (product-state-404, web-api-429)"},
 		},
 		{
 			name: "plan learned on the press, but the account is playing too: not picked",
@@ -208,7 +208,7 @@ func TestBusyPickAfterTheBudgetRanOut(t *testing.T) {
 	m, _, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: busyPremium})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	p := m.freeHouseholdAccount(ctx, busyKeyAcct, false, busyKeyAcct)
+	p := m.freeHouseholdAccount(ctx, busyKeyAcct, false, nil, busyKeyAcct)
 	if p.free != "" || p.unread != busyOtherAcct || p.unreadWhy != whyNoTimeLeft {
 		t.Fatalf("pick %+v", p)
 	}
@@ -407,10 +407,13 @@ func TestRecallReclaimAsksAgainWhileTheEngineSignsIn(t *testing.T) {
 
 func fastPlanLearn(t *testing.T) {
 	t.Helper()
-	c, l, r := planLearnAfterCopy, planLearnAfterLogin, planLearnRetries
+	c, l, r, th := planLearnAfterCopy, planLearnAfterLogin, planLearnRetries, planLearnThrottled
 	planLearnAfterCopy, planLearnAfterLogin = 20*time.Millisecond, 20*time.Millisecond
 	planLearnRetries = []time.Duration{20 * time.Millisecond, 20 * time.Millisecond, 20 * time.Millisecond}
-	t.Cleanup(func() { planLearnAfterCopy, planLearnAfterLogin, planLearnRetries = c, l, r })
+	planLearnThrottled = []time.Duration{20 * time.Millisecond, 20 * time.Millisecond, 20 * time.Millisecond}
+	t.Cleanup(func() {
+		planLearnAfterCopy, planLearnAfterLogin, planLearnRetries, planLearnThrottled = c, l, r, th
+	})
 }
 
 func waitPlanLearnDone(t *testing.T, m *Manager) {
@@ -495,41 +498,279 @@ func TestPlanLearnIsBounded(t *testing.T) {
 	}
 }
 
-// Spotify's 429 is honoured: no question inside the quiet window, and a 429 to
-// the plan read starts that window for everybody.
-func TestPlanLearnRespectsTheQuietWindow(t *testing.T) {
-	m, _, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan,
+// oneRound runs a round on the spot, its first try at once.
+func oneRound(m *Manager, waits, throttled []time.Duration) {
+	m.mu.Lock()
+	m.planLearn.round++
+	m.planLearn.running = true
+	round := m.planLearn.round
+	m.mu.Unlock()
+	m.runPlanLearn(round, planLearnRound{waits: waits, throttled: throttled, urls: currentPlanURLs()})
+}
+
+// The Web API is not asked inside the quiet window, and waiting it out is not
+// one of the round's tries: a round of a single try still gets its answer.
+func TestPlanLearnWaitsOutTheQuietWindow(t *testing.T) {
+	m, e, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan,
 		me: map[string]string{busyOtherAcct: "premium"}})
 	setQuiet(m, 400*time.Millisecond)
 	began := time.Now()
-	m.mu.Lock()
-	m.planLearn.round, m.planLearn.running = 1, true
-	m.mu.Unlock()
-	m.runPlanLearn(1, []time.Duration{0}, storedPlanMeURL)
+	oneRound(m, []time.Duration{0}, []time.Duration{time.Millisecond})
 	if took := time.Since(began); took < 350*time.Millisecond {
 		t.Fatalf("asked after %s, inside the quiet window", took)
 	}
 	if p := knownPlan(m, busyOtherAcct); p != "premium" {
 		t.Fatalf("plan %q after the window", p)
 	}
+	if _, mints := e.snapshot(); len(mints) != 2 {
+		t.Fatalf("minted %v, want the first try and the one after the window", mints)
+	}
+}
 
-	m2, e2, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: []string{busyKeyAcct, busyOtherAcct, busyThirdAcct}, plans: onlyKeyPlan,
-		me: map[string]string{busyOtherAcct: "429", busyThirdAcct: "premium"}})
-	m2.mu.Lock()
-	m2.planLearn.round, m2.planLearn.running = 1, true
-	m2.mu.Unlock()
-	m2.runPlanLearn(1, []time.Duration{0}, storedPlanMeURL)
-	if !m2.webAPIQuiet() {
-		t.Fatal("the 429 started no quiet window")
+// Field case: Spotify answers every try with 429. The try is repeated after the
+// quiet window with growing waits, a bounded number of times, and only then are
+// the round's own tries used up.
+func TestPlanLearnRepeatsAThrottledTryBounded(t *testing.T) {
+	r := planLearnRound{waits: []time.Duration{0, 10 * time.Second}, throttled: []time.Duration{time.Second, 2 * time.Second}}
+	for i, want := range []time.Duration{40 * time.Second, 2 * time.Second, 10 * time.Second} {
+		quiet := time.Duration(0)
+		if i == 0 {
+			quiet = 40 * time.Second // the window outlasts the first wait
+		}
+		if got, more := r.next(true, quiet); !more || got != want {
+			t.Fatalf("wait %d: %s %v, want %s", i, got, more, want)
+		}
 	}
-	if _, mints := e2.snapshot(); len(mints) != 1 {
-		t.Fatalf("minted %v, want the round to stop at the 429", mints)
+	if _, more := r.next(true, 0); more {
+		t.Fatal("the round never ends")
 	}
-	m2.mu.Lock()
-	asks := m2.planLearn.asks[busyOtherAcct]
-	m2.mu.Unlock()
-	if asks != 0 {
-		t.Fatal("a 429 says nothing about the account and must not use up its tries")
+
+	// One 429 on the wire: said with its status, and not held against the
+	// account.
+	m, _, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan,
+		me: map[string]string{busyOtherAcct: "429"}, state: map[string]string{busyOtherAcct: "403"}})
+	res := m.learnStoredPlan(context.Background(), busyOtherAcct, currentPlanURLs(), nil)
+	if res.why != "product-state-403, web-api-429" || !res.limited || res.token == "" {
+		t.Fatalf("result limited=%v why=%q", res.limited, res.why)
+	}
+	m.mu.Lock()
+	asks := m.planLearn.asks[busyOtherAcct]
+	m.mu.Unlock()
+	if asks != 0 || !m.webAPIQuiet() {
+		t.Fatalf("asks=%d, want none counted and the quiet window started", asks)
+	}
+}
+
+// The client endpoint answers inside the Web API's quiet window, and the Web API
+// is left alone then. Its own 429 starts no window.
+func TestPlanFromProductState(t *testing.T) {
+	m, _, log := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan,
+		state: map[string]string{busyOtherAcct: "premium"}})
+	setQuiet(m, time.Minute)
+	if res := m.learnStoredPlan(context.Background(), busyOtherAcct, currentPlanURLs(), nil); res.why != "" {
+		t.Fatalf("why %q", res.why)
+	}
+	if p := knownPlan(m, busyOtherAcct); p != "premium" {
+		t.Fatalf("plan %q", p)
+	}
+	if !strings.Contains(log.String(), "source=product-state") {
+		t.Fatal("the log does not say which source answered")
+	}
+
+	m2, _, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan,
+		state: map[string]string{busyOtherAcct: "429"}, me: map[string]string{busyOtherAcct: "premium"}})
+	if res := m2.learnStoredPlan(context.Background(), busyOtherAcct, currentPlanURLs(), nil); res.why != "" || m2.webAPIQuiet() {
+		t.Fatalf("why %q quiet %v, want the Web API to answer", res.why, m2.webAPIQuiet())
+	}
+}
+
+// ---- The other speakers ----
+
+// saysSpeakers wires fixed answers and counts the questions.
+func saysSpeakers(m *Manager, accounts ...SpeakerAccount) *atomic.Int32 {
+	var asked atomic.Int32
+	m.SetSpeakerAccounts(func(context.Context) SpeakerAccounts {
+		asked.Add(1)
+		return SpeakerAccounts{Asked: 2, Answered: 1, Accounts: accounts}
+	})
+	return &asked
+}
+
+// Another speaker knows the plan: taken without a word to Spotify, also with an
+// engine that cannot mint tokens, and only for an account stored here.
+func TestPlanFromAnotherSpeaker(t *testing.T) {
+	m, e, log := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan, noMint: true})
+	asked := saysSpeakers(m, SpeakerAccount{Account: strings.ToUpper(busyOtherAcct), Plan: " Premium "},
+		SpeakerAccount{Account: busyThirdAcct, Plan: "premium"})
+	oneRound(m, []time.Duration{0}, nil)
+	if p := knownPlan(m, busyOtherAcct); p != "premium" {
+		t.Fatalf("plan %q", p)
+	}
+	if knownPlan(m, busyThirdAcct) != "" {
+		t.Fatal("took over an account this speaker does not store")
+	}
+	if _, mints := e.snapshot(); len(mints) != 0 || asked.Load() != 1 {
+		t.Fatalf("minted %v, asked the speakers %d times", mints, asked.Load())
+	}
+	if !strings.Contains(log.String(), `source="another speaker"`) {
+		t.Fatal("the log does not say which source answered")
+	}
+}
+
+// Speakers that know nothing leave it to Spotify, and the log counts them.
+func TestSpeakersWithoutThePlanAreCounted(t *testing.T) {
+	m, _, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan})
+	saysSpeakers(m, SpeakerAccount{Account: busyOtherAcct, Plan: "not a plan"})
+	res := m.learnStoredPlan(context.Background(), busyOtherAcct, currentPlanURLs(), m.newSpeakersLook(time.Second))
+	if !strings.HasPrefix(res.why, "other speakers: 1 of 2 answered") || !strings.Contains(res.why, "product-state-404") {
+		t.Fatalf("why %q", res.why)
+	}
+}
+
+// Two speakers that disagree: the one logged in as the account is right, and
+// between equals the free plan is taken.
+func TestSpeakersThatDisagreeAboutAPlan(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		say  []SpeakerAccount
+		want string
+	}{
+		{"the logged-in one over a remembered free", []SpeakerAccount{{Account: "a", Plan: "free"}, {Account: "a", Plan: "premium", Active: true}}, "premium"},
+		{"in the other order", []SpeakerAccount{{Account: "a", Plan: "premium", Active: true}, {Account: "a", Plan: "free"}}, "premium"},
+		{"free between equals", []SpeakerAccount{{Account: "a", Plan: "premium"}, {Account: "a", Plan: "free"}}, "free"},
+		{"free between equals, first", []SpeakerAccount{{Account: "a", Plan: "open"}, {Account: "a", Plan: "premium"}}, "open"},
+	} {
+		if got := sortSpeakerAccounts(SpeakerAccounts{Accounts: tc.say}).plans["a"]; got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// On a key press inside the quiet window: the speakers tell a playing account
+// from one that may be free, which Spotify would not.
+func TestKeyPressBelievesTheOtherSpeakers(t *testing.T) {
+	three := []string{busyKeyAcct, busyOtherAcct, busyThirdAcct}
+	onOther := map[string]string{busyOtherAcct: nothingPlays}
+	for _, tc := range []struct {
+		name      string
+		world     busyWorld
+		say       []SpeakerAccount
+		wantPlays string
+		wantCase  string
+		wantAsked int32
+	}{
+		{
+			name:      "a candidate another speaker plays is busy, the next one plays",
+			world:     busyWorld{active: busyKeyAcct, copies: three, plans: busyPremium, clusters: map[string]string{busyKeyAcct: phonePlaying}},
+			say:       []SpeakerAccount{{Account: busyOtherAcct, Active: true, Playing: true}},
+			wantPlays: busyThirdAcct, wantCase: keyAcctBusyUseUnread, wantAsked: 1,
+		},
+		{
+			name:      "the plan comes from the speaker that also plays it: busy, not picked",
+			world:     busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan, clusters: map[string]string{busyKeyAcct: phonePlaying}},
+			say:       []SpeakerAccount{{Account: busyOtherAcct, Plan: "premium", Active: true, Playing: true}},
+			wantPlays: busyKeyAcct, wantCase: keyAcctOwn, wantAsked: 1,
+		},
+		{
+			name:      "the plan comes from a speaker, its state stays unread: it plays",
+			world:     busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan, clusters: map[string]string{busyKeyAcct: phonePlaying}},
+			say:       []SpeakerAccount{{Account: busyOtherAcct, Plan: "premium"}},
+			wantPlays: busyOtherAcct, wantCase: keyAcctBusyUseUnread, wantAsked: 1,
+		},
+		{
+			name:      "the key's account needs a switch and plays on another speaker: the logged-in one plays the key",
+			world:     busyWorld{active: busyOtherAcct, copies: busyBoth, plans: busyPremium, clusters: onOther},
+			say:       []SpeakerAccount{{Account: busyKeyAcct, Active: true, Playing: true}},
+			wantPlays: busyOtherAcct, wantCase: keyAcctBusyUseLoggedIn, wantAsked: 1,
+		},
+		{
+			name:      "the usual press under the logged-in account asks nobody",
+			world:     busyWorld{active: busyKeyAcct, copies: busyBoth, plans: busyPremium, clusters: map[string]string{busyKeyAcct: nothingPlays}},
+			wantPlays: busyKeyAcct, wantCase: keyAcctOwn, wantAsked: 0,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, _ := newBusyWorld(t, tc.world)
+			setQuiet(m, time.Minute)
+			asked := saysSpeakers(m, tc.say...)
+			c := m.avoidBusyKeyAccount(context.Background(), m.chooseKeyAccount(busyKeyAcct, publicList, tc.world.active), publicList)
+			if c.plays != tc.wantPlays || c.kase != tc.wantCase || asked.Load() != tc.wantAsked {
+				t.Fatalf("plays %q case %q asked %d, want %q %q %d", c.plays, c.kase, asked.Load(), tc.wantPlays, tc.wantCase, tc.wantAsked)
+			}
+		})
+	}
+}
+
+// /spotify/info says whether the speaker is being fed right now.
+func TestInfoSaysWhetherTheAccountPlaysHere(t *testing.T) {
+	m, _, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: busyPremium})
+	playing := func() bool {
+		rec := httptest.NewRecorder()
+		m.ServeInfo(rec, httptest.NewRequest(http.MethodGet, "/spotify/info", nil))
+		var got struct {
+			Account string `json:"account"`
+			Playing bool   `json:"playing"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got.Account != busyKeyAcct {
+			t.Fatalf("answer %+v %v", got, err)
+		}
+		return got.Playing
+	}
+	if playing() {
+		t.Fatal("plays without a stream")
+	}
+	playingKey(m)
+	if !playing() {
+		t.Fatal("does not say that it plays")
+	}
+	m.mu.Lock()
+	m.sinkLastPageAt = time.Now().Add(-time.Minute) // attached, but paused
+	m.mu.Unlock()
+	if playing() {
+		t.Fatal("a paused speaker says that it plays")
+	}
+}
+
+// Field case: the engine cannot mint tokens. That uses up nothing on the
+// account, and the engine that replaces it is asked in a round of its own
+// although the old one's still waits for its next try.
+func TestASwappedEngineGetsAFreshRound(t *testing.T) {
+	m, e, _ := newBusyWorld(t, busyWorld{active: busyKeyAcct, copies: busyBoth, plans: onlyKeyPlan, noMint: true,
+		state: map[string]string{busyOtherAcct: "premium"}})
+	fastPlanLearn(t)
+	planLearnRetries = []time.Duration{time.Hour}
+	const login = `level=info msg="authenticated AP" username=x`
+	m.noteLibrespotLine(login)
+	asked := func() string {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.planLearn.lastWhy
+	}
+	for deadline := time.Now().Add(5 * time.Second); asked() == "" && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !strings.Contains(asked(), whyCannotMint) {
+		t.Fatalf("outcome %q", asked())
+	}
+	m.noteLibrespotLine(login) // the same process signing in again changes nothing
+	m.mu.Lock()
+	round, asks := m.planLearn.round, m.planLearn.asks[busyOtherAcct]
+	m.mu.Unlock()
+	if round != 1 || asks != 0 {
+		t.Fatalf("round %d asks %d", round, asks)
+	}
+
+	e.mu.Lock()
+	e.noMint = false
+	e.mu.Unlock()
+	m.mu.Lock()
+	m.engineRun++
+	m.resetEngineFeaturesLocked()
+	m.mu.Unlock()
+	m.noteLibrespotLine(login)
+	waitPlanLearnDone(t, m)
+	if p := knownPlan(m, busyOtherAcct); p != "premium" {
+		t.Fatalf("plan %q, want it read by the new engine", p)
 	}
 }
 
@@ -541,7 +782,7 @@ func TestPlanLearnLeavesRefusedAccountsAlone(t *testing.T) {
 	if got := m.accountsWithoutPlan(); len(got) != 0 {
 		t.Fatalf("would ask about %d refused accounts", len(got))
 	}
-	p := m.freeHouseholdAccount(context.Background(), busyKeyAcct, false, busyKeyAcct)
+	p := m.freeHouseholdAccount(context.Background(), busyKeyAcct, false, nil, busyKeyAcct)
 	if p.free != "" || p.unread != "" {
 		t.Fatalf("picked a refused account: %+v", p)
 	}
@@ -560,7 +801,7 @@ func TestPlanLearnAfterForgetLeavesNothing(t *testing.T) {
 		_, _ = w.Write([]byte(`{"product":"premium","display_name":"Sam"}`))
 	})
 	srv := newLocalServer(t, forgetting)
-	if _, why := m.learnStoredPlan(context.Background(), busyOtherAcct, srv); why == "" {
+	if res := m.learnStoredPlan(context.Background(), busyOtherAcct, planURLs{state: srv, me: srv}, nil); res.why == "" {
 		t.Fatal("the answer was taken")
 	}
 	if len(m.AccountNames()) != 0 || knownPlan(m, busyOtherAcct) != "" {
@@ -576,8 +817,8 @@ func TestPlanTravelsWithACopiedLogin(t *testing.T) {
 	if len(all) != 1 || all[0].Plan != "premium" {
 		t.Fatalf("exported plan %q", all[0].Plan)
 	}
-	if l := from.ExportAllCredentials(false); l[0].Plan != "" {
-		t.Fatal("the plan belongs to the copy, not to the list on screen")
+	if l := from.ExportAllCredentials(false); l[0].Plan != "premium" || len(l[0].Data) != 0 {
+		t.Fatal("the list the other speakers read needs the plan, and never the login")
 	}
 	blob, _ := json.Marshal(all[0])
 
