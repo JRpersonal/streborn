@@ -1918,6 +1918,9 @@ details.ms-service { display: block; }
    the flow, so the UI 2.0 player's grid of words keeps its columns. */
 .status-bar:has(.now-cover:not(.hidden)) { position: relative; padding-inline-start: 60px; min-height: 48px; }
 .now-cover { position: absolute; inset-inline-start: 8px; top: 50%; width: 44px; height: 44px; transform: translateY(-50%); border-radius: 4px; object-fit: contain; }
+/* The same picture while the pointer rests on it (nowcover.js). */
+.now-cover-zoom { position: fixed; z-index: 90; box-sizing: border-box; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface); box-shadow: 0 10px 32px rgba(0,0,0,0.45); object-fit: contain; pointer-events: none; }
+.now-cover-zoom[hidden] { display: none; }
 .status-bar .now { color: var(--signal-green); font-weight: 600; }
 .status-bar small { margin-left: 8px; color: var(--c-muted); }
 .status-bar .muted { color: var(--c-faint); }
