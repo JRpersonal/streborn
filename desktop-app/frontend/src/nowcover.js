@@ -21,6 +21,7 @@ export function nowCoverCandidates({ source, playState, icon, cover }) {
 // never makes it flicker, and a picture stays until the next one has loaded.
 export function paintNowCover(img, list) {
   if (!img) return;
+  wireZoom();
   const sig = list.join('|');
   if (img.dataset.sig === sig) return;
   img.dataset.sig = sig;
@@ -38,9 +39,55 @@ export function paintNowCover(img, list) {
       if (probe.naturalWidth === 1) { next(i + 1); return; }
       img.src = list[i];
       img.classList.remove('hidden');
+      if (zoom && !zoom.hidden) showZoom(img);
     };
     probe.onerror = () => next(i + 1);
     probe.src = list[i];
   };
   next(0);
+}
+
+// zoomBox is where the enlarged picture goes: above the small one, or under it
+// where the bar sits at the top, and always whole inside the window. A small
+// logo is shown at 160 px, a cover at up to 320.
+export function zoomBox(rect, natural, win) {
+  const size = Math.round(Math.min(Math.max(natural || 0, 160), 320, win.width - 16, win.height - 16));
+  const above = rect.top - 8 - size;
+  const top = above >= 8 ? above : rect.bottom + 8;
+  const fit = (v, room) => Math.round(Math.max(8, Math.min(v, room - size - 8)));
+  return { size, left: fit(rect.left, win.width), top: fit(top, win.height) };
+}
+
+let zoom = null;
+
+function showZoom(img) {
+  if (!img.getAttribute('src')) return;
+  const box = zoomBox(img.getBoundingClientRect(), Math.max(img.naturalWidth, img.naturalHeight), { width: window.innerWidth, height: window.innerHeight });
+  zoom.src = img.src;
+  zoom.style.width = zoom.style.height = `${box.size}px`;
+  zoom.style.left = `${box.left}px`;
+  zoom.style.top = `${box.top}px`;
+  zoom.hidden = false;
+}
+
+// wireZoom shows the picture larger while the pointer rests on it. It listens
+// on the document, so a bar that is drawn anew needs no wiring and a picture
+// that goes away under the pointer takes the large one with it. The large one
+// hangs on <html>, outside the body the text size zooms.
+function wireZoom() {
+  if (zoom) return;
+  zoom = document.createElement('img');
+  zoom.id = 'nowCoverZoom';
+  zoom.className = 'now-cover-zoom';
+  zoom.alt = '';
+  zoom.hidden = true;
+  document.documentElement.appendChild(zoom);
+  const hide = () => { zoom.hidden = true; };
+  document.addEventListener('mouseover', (e) => {
+    if (e.target?.id === 'nowCover') showZoom(e.target);
+    else hide();
+  });
+  document.documentElement.addEventListener('mouseleave', hide);
+  window.addEventListener('blur', hide);
+  window.addEventListener('resize', hide);
 }

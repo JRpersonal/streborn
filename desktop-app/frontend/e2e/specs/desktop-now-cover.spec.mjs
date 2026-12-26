@@ -22,9 +22,22 @@ for (const ui2 of [true, false]) {
       await expect(cover).toBeVisible();
       await expect(cover).toHaveAttribute('src', ART);
       if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/cover-${ui2 ? 'ui2' : 'classic'}.png` });
+      const zoom = page.locator('#nowCoverZoom');
+      await cover.hover();
+      await expect(zoom).toBeVisible();
+      await expect(zoom).toHaveAttribute('src', ART);
+      const [small, big] = [await cover.boundingBox(), await zoom.boundingBox()];
+      expect(big.width).toBeGreaterThan(small.width * 4);
+      const win = page.viewportSize();
+      expect(big.x >= 0 && big.y >= 0 && big.x + big.width <= win.width && big.y + big.height <= win.height).toBe(true);
+      if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/cover-zoom-${ui2 ? 'ui2' : 'classic'}.png` });
+      await page.mouse.move(5, 5);
+      await expect(zoom).toBeHidden();
+      await cover.hover();
       ok = false;
       await mock.set('Status', { value: playing('https://img.example.com/gone.jpg') });
       await expect(cover).toBeHidden({ timeout: 15_000 });
+      await expect(zoom).toBeHidden();
     });
   });
 }
