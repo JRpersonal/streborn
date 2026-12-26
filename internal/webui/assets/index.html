@@ -5505,12 +5505,15 @@ var HOLD_FILL_DELAY_MS = 200;
 // held, saved or let go early, until its click has been swallowed.
 var holdActive = false, holdRepaint = false, holdSeen = null, heldSlot = 0;
 var TOUCH_CLICK_MS = 1000;
+// A resting finger wanders a few pixels; further than this it is leaving.
+var HOLD_SLOP_PX = 10;
 function attachHoldSave(el, slot) {
-  var timer = null, fillTimer = null, begun = 0, touchedAt = 0, filled = false;
+  var timer = null, fillTimer = null, begun = 0, touchedAt = 0, filled = false, from = null;
   var stop = function() {
     clearTimeout(timer); clearTimeout(fillTimer);
     timer = fillTimer = null;
     el.classList.remove('holding', 'filling');
+    window.removeEventListener('scroll', cancel);
     holdEnd();
   };
   var cancel = function() { if (timer) { stop(); holdSeen = null; } };
@@ -5526,7 +5529,7 @@ function attachHoldSave(el, slot) {
   };
   var start = function(e) {
     if (e.button !== undefined && e.button !== 0) return;
-    if (e.type === 'touchstart') touchedAt = Date.now();
+    if (e.type === 'touchstart') { touchedAt = Date.now(); from = e.touches[0] || null; }
     // The mouse events a browser sends after a touch are the same press.
     else if (Date.now() - touchedAt < TOUCH_CLICK_MS) return;
     cancel();
@@ -5537,6 +5540,7 @@ function attachHoldSave(el, slot) {
     el.classList.add('holding');
     begun = Date.now();
     holdActive = true;
+    window.addEventListener('scroll', cancel, { passive: true });
     fillTimer = setTimeout(function(){
       fill(playNow);
       // The save needs a fresh answer to what plays; asked for now, it is
@@ -5554,6 +5558,12 @@ function attachHoldSave(el, slot) {
       await saveHeldSlot(slot);
     }, HOLD_SAVE_MS);
   };
+  // One finger near its start is still the hold; a second one, or a scroll of
+  // the page however small, is not.
+  var move = function(e) {
+    var t = e.touches.length === 1 ? e.touches[0] : null;
+    if (!t || !from || Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > HOLD_SLOP_PX) cancel();
+  };
   var release = function(e) {
     if (e.type === 'touchend') touchedAt = Date.now();
     cancel();
@@ -5564,7 +5574,7 @@ function attachHoldSave(el, slot) {
   el.addEventListener('touchstart', start, { passive: true });
   el.addEventListener('touchend', release);
   el.addEventListener('touchcancel', cancel);
-  el.addEventListener('touchmove', cancel, { passive: true });
+  el.addEventListener('touchmove', move, { passive: true });
   el.addEventListener('mousedown', start);
   el.addEventListener('mouseup', release);
   el.addEventListener('mouseleave', cancel);

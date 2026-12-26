@@ -35,11 +35,18 @@ async function freeze(page) {
 }
 
 // touch sends the raw touch events of a finger on a key: Playwright has no
-// press-and-hold for touch.
-const touch = (page, slot, ...types) => page.evaluate(([s, list]) => {
+// press-and-hold for touch. A step is an event type, or [type, dx, dy] for a
+// finger that far from where it came down.
+const touch = (page, slot, ...steps) => page.evaluate(([s, list]) => {
   const el = document.querySelector(`#presets .preset[data-slot="${s}"]`);
-  for (const t of list) el.dispatchEvent(new TouchEvent(t, { bubbles: true, cancelable: true }));
-}, [slot, types]);
+  const r = el.getBoundingClientRect();
+  for (const step of list) {
+    const [type, dx = 0, dy = 0] = [].concat(step);
+    const t = new Touch({ identifier: 1, target: el, clientX: r.left + 40 + dx, clientY: r.top + 40 + dy });
+    const on = type === 'touchstart' || type === 'touchmove';
+    el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: on ? [t] : [], changedTouches: [t] }));
+  }
+}, [slot, steps]);
 
 // lift ends a touch the way a phone does when it takes the press for a tap:
 // touchend, then the mouse events and the click.
@@ -109,6 +116,21 @@ test.describe('the fill', () => {
     expect(plays(handler)).toEqual([]);
   });
 
+  test('a finger that wanders 6 px still saves', async ({ phone }) => {
+    const { page, handler } = phone;
+    await boot(page);
+    await freeze(page);
+    await touch(page, 3, 'touchstart');
+    await runFor(page, INTO_FILL_MS);
+    await touch(page, 3, ['touchmove', 6], ['touchmove', 0, -6], ['touchmove', -4, 4]);
+    await expect(tile(page, 3)).toHaveClass(/filling/);
+    await runFor(page, PAST_HOLD_MS);
+    await expect.poll(() => writes(handler)).toEqual(['POST /api/box/save-playing']);
+    await lift(page, 3);
+    await expect(page.locator('#holdNote')).toBeVisible();
+    expect(plays(handler)).toEqual([]);
+  });
+
   test('a short tap plays the key as ever and never shows it', async ({ phone }) => {
     const { page, handler } = phone;
     await boot(page);
@@ -127,10 +149,12 @@ test.describe('the fill', () => {
     expect(writes(handler)).toEqual(['POST /api/play/5']);
   });
 
-  for (const [what, end] of [
+  for (const [what, end, scroll] of [
     ['letting go early', []],
-    ['a finger that slips, then lifts', ['touchmove']],
-    ['a scroll the browser takes over', ['touchmove', 'touchcancel']],
+    ['a finger that moves 20 px, then lifts', [['touchmove', 12, 16]]],
+    ['a finger that moves 20 px and comes back', [['touchmove', 20], ['touchmove', 0]]],
+    ['a touch the browser takes over', [['touchmove', 2], 'touchcancel']],
+    ['a page that scrolls under a still finger', [['touchmove', 0, 3]], true],
   ]) {
     test(`${what} empties the key at once, saves nothing, plays nothing and keeps what was on it`, async ({ phone }) => {
       const { page, handler } = phone;
@@ -143,6 +167,10 @@ test.describe('the fill', () => {
       await runFor(page, INTO_FILL_MS);
       await expect(tile(page, 3)).toHaveClass(/filling/);
       await touch(page, 3, ...end);
+      if (scroll) {
+        await page.evaluate(() => window.scrollBy(0, 4));
+        await expect(tile(page, 3)).not.toHaveClass(/filling/);
+      }
       await lift(page, 3);
       expect(await tile(page, 3).getAttribute('class')).not.toMatch(/filling|holding|saving|saved/);
       await runFor(page, PAST_HOLD_MS);
