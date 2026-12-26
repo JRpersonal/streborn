@@ -16,7 +16,7 @@ func TestPhoneRemoteCanClearAPresetKey(t *testing.T) {
 		"q.textContent = T.keyClearAsk;",
 		"yes.textContent = T.keyClearYes;",
 		"var done = await clearPresetSlot(slot);",
-		"if (!done) setNow(T.keyClearFail, '');",
+		"else { keyWriteFail(w); setNow(T.keyClearFail, ''); }",
 		"fetch('/api/presets/' + slot, { method: 'DELETE' })",
 		"return r.ok;",
 		".preset .renclr {",
