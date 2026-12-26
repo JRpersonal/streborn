@@ -109,16 +109,23 @@ function stepBlock(url, label, n, primary) {
     + '</li>';
 }
 
+// The oldest phone systems the app installs on. The mobile project sets them
+// (IPHONEOS_DEPLOYMENT_TARGET and Flutter's minSdk 24), so change both together. The
+// beta comes through TestFlight, which itself needs iOS 16.
+export const MIN_IOS = 'iOS 15+';
+export const MIN_IOS_BETA = 'iOS 16+';
+export const MIN_ANDROID = 'Android 7+';
+
 // platformSection is one way in: a heading, what to do, and one column per
 // link. A link that is not there yet keeps the text and says it follows
 // shortly.
-function platformSection(cls, title, steps, links, extra = '', soonText = t('mobileApp.linkSoon')) {
+function platformSection(cls, title, min, steps, links, extra = '', soonText = t('mobileApp.linkSoon')) {
   const blocks = links
     .map((l, i) => (l.url ? stepBlock(l.url, l.label, links.length > 1 ? i + 1 : 0, i === links.length - 1) : ''))
     .join('');
   const soon = links.some((l) => !l.url) ? `<p class="mapp-soon">${escapeHtml(soonText)}</p>` : '';
   return `<section class="mapp-sec ${cls}">`
-    + `<h3 class="mapp-sec-title">${escapeHtml(title)}</h3>`
+    + `<h3 class="mapp-sec-title">${escapeHtml(title)} <span class="mapp-min">${escapeHtml(min)}</span></h3>`
     + `<p class="mapp-steps">${escapeHtml(steps)}</p>`
     + (blocks ? `<ol class="mapp-stepcols">${blocks}</ol>` : '')
     + soon
@@ -132,14 +139,14 @@ export function mobileAppViewHTML(cfg) {
   const store = cfg.state === 'store';
   const secs = [];
   if (store) {
-    secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), t('mobileApp.storeIphoneSteps'), [{ url: cfg.iosStore, label: t('mobileApp.appStoreBtn') }]));
-    secs.push(platformSection('mapp-android', t('mobileApp.android'), t('mobileApp.storeAndroidSteps'), [{ url: cfg.androidStore, label: t('mobileApp.playBtn') }]));
+    secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), MIN_IOS, t('mobileApp.storeIphoneSteps'), [{ url: cfg.iosStore, label: t('mobileApp.appStoreBtn') }]));
+    secs.push(platformSection('mapp-android', t('mobileApp.android'), MIN_ANDROID, t('mobileApp.storeAndroidSteps'), [{ url: cfg.androidStore, label: t('mobileApp.playBtn') }]));
   } else {
-    secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), t('mobileApp.iphoneSteps'), [
+    secs.push(platformSection('mapp-ios', t('mobileApp.iphone'), MIN_IOS_BETA, t('mobileApp.iphoneSteps'), [
       { url: TESTFLIGHT_APP, label: t('mobileApp.testflightBtn') },
       { url: cfg.ios, label: t('mobileApp.iphoneBtn') },
     ], '', t('mobileApp.iphoneSoon')));
-    secs.push(platformSection('mapp-android', t('mobileApp.android'), t('mobileApp.androidSteps'), [
+    secs.push(platformSection('mapp-android', t('mobileApp.android'), MIN_ANDROID, t('mobileApp.androidSteps'), [
       { url: cfg.androidGroup, label: t('mobileApp.androidGroupBtn') },
       { url: cfg.androidOptIn, label: t('mobileApp.androidOptInBtn') },
     ], `<p class="mapp-stay">${escapeHtml(t('mobileApp.androidStay'))}</p>`));
