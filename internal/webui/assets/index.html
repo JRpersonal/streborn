@@ -942,6 +942,9 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
    they take no row of their own (discussion #2796). */
 .now-row { display:flex; align-items:center; gap:10px; }
 .now-row #status { flex:1 1 auto; min-width:0; }
+/* The cover of the running song (discussion #2796). */
+.now-art { flex:0 0 auto; line-height:0; }
+.now-art .art { width:56px; height:56px; border-radius:8px; object-fit:cover; background:var(--card2); }
 .now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
 .now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; }
 #ssNowNote:empty { display:none; }
@@ -1151,6 +1154,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="card nowcard loading" id="statusCard">
 <div class="label" id="lblNow">Now playing</div>
 <div class="now-row">
+<span class="now-art" id="nowArt" hidden></span>
 <div id="status"><span class="now">Loading&hellip;</span></div>
 <div class="now-acts"><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song">&#128077;</button></span></div>
 </div>
@@ -3110,8 +3114,49 @@ if (window.MutationObserver) {
     });
   }).observe(document.documentElement, { childList: true, subtree: true });
 }
-// setNow renders the now-playing card and clears its loading state.
-function setNow(name, state) {
+// paintNowArt shows the cover of the running song in Now playing, or takes it
+// away (art null). art is { url, name, spotify }; url may be the healed-by-
+// presetStoredArt kind the speaker reports. The status is read every few
+// seconds, so the picture is only drawn again when it changes. Until it has
+// loaded, or when it does not load, the keys' stand-in shows (presetArtImg).
+var nowArtSig = '';
+function paintNowArt(art) {
+  var box = document.getElementById('nowArt');
+  if (!box) return;
+  var cands = art ? presetStoredArt(art.url || '').map(function (s) { return s.src; }) : [];
+  // A library song without a cover shows none. Spotify always has one, so its
+  // sign holds the place while the next song's is not known yet.
+  var on = cands.length > 0 || !!(art && art.spotify);
+  var sig = on ? (art.spotify ? 's|' : '|') + cands.join('|') : '';
+  if (sig === nowArtSig) return;
+  nowArtSig = sig;
+  box.textContent = '';
+  box.hidden = !on;
+  if (on) box.appendChild(presetArtImg(cands, art.name || '', art.spotify));
+}
+// nowArtOf names the cover of what plays, or null: Spotify through STR's own
+// engine (the engine's answer), the running folder's or lone file's cover as
+// the media server names it, and every service client of the speaker that
+// reports its song's cover itself (Spotify, Pandora, Deezer, ...). Radio has
+// none here: what a speaker reports there is the station's logo. boxArt is the
+// <art> of the speaker's answer.
+function nowArtOf(upSrc, loc, boxArt, queue, title) {
+  if (/\/spotify\/stream/.test(loc)) return { url: engineCover, name: title, spotify: true };
+  if (queue) {
+    var it = (Array.isArray(queue.items) && typeof queue.pos === 'number') ? queue.items[queue.pos] : null;
+    return { url: (it && it.art) || boxArt, name: (it && it.title) || title };
+  }
+  if (upSrc === 'UPNP') {
+    if (proxiedRadioLoc(loc)) return null;
+    return { url: (loneFilePlays(loneFile, loc) && loneFile.art) || boxArt, name: title };
+  }
+  if (['', 'STANDBY', 'INVALID_SOURCE', 'AUX', 'PRODUCT', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) >= 0) return null;
+  return { url: boxArt, name: title, spotify: upSrc === 'SPOTIFY' };
+}
+// setNow renders the now-playing card and clears its loading state. art is the
+// running song's cover (nowArtOf); a message in the card has none.
+function setNow(name, state, art) {
+  paintNowArt(art || null);
   document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '');
   document.getElementById('statusCard').classList.remove('loading');
 }
@@ -5627,13 +5672,17 @@ async function currentQueue() {
 // behind. The location comes out of the XML with a regex and still carries
 // its escapes, undone as in playingSlot.
 function loneFileMeta(file, loc) {
-  if (!file || !file.url || !loc) return '';
+  if (!loneFilePlays(file, loc)) return '';
+  return [file.artist, file.album].filter(function (v) { return typeof v === 'string' && v; }).join(' · ');
+}
+// loneFilePlays reports whether the speaker's location is that file.
+function loneFilePlays(file, loc) {
+  if (!file || !file.url || !loc) return false;
   var plain = loc.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(parseInt(n, 10)); })
     .replace(/&#x([0-9a-f]+);/gi, function (_, h) { return String.fromCharCode(parseInt(h, 16)); });
-  if (String(file.url) !== plain) return '';
-  return [file.artist, file.album].filter(function (v) { return typeof v === 'string' && v; }).join(' · ');
+  return String(file.url) === plain;
 }
 
 // queueSongMeta is "Artist · Album" of the song the queue is on, the same
@@ -6203,7 +6252,9 @@ async function refreshStatus() {
   } else {
     ssPaintNow(null);
   }
-  setNow(bigName, stLine === bigName ? '' : stLine);
+  const boxArt = decodeEntities((t.match(/<art\b[^>]*>([^<]*)<\/art>/) || [])[1] || '').trim();
+  const loaded = playing || state === 'PAUSE_STATE';
+  setNow(bigName, stLine === bigName ? '' : stLine, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, bigName) : null);
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;
@@ -11735,9 +11786,12 @@ function spotifyAccountLabel(account, names) {
   var id = spotifyAccountIdPrefix(account);
   return id ? fmt(T.spAcctId, { id: id }) : '';
 }
+// engineCover is the cover of the song STR's Spotify engine has loaded.
+var engineCover = '';
 // noteSpotifyInfo keeps the account names a /spotify/info answer carries.
 // Merged, never replaced: an answer without the field must not wipe them.
 function noteSpotifyInfo(info) {
+  if (info) engineCover = typeof info.cover === 'string' ? info.cover : '';
   spKbps = (info && info.bitrate > 0) ? Math.round(info.bitrate) : 0;
   noteSpEntryName(info);
   if (info && info.accountNames && typeof info.accountNames === 'object') {

@@ -47,8 +47,9 @@ func queueAnswer(t *testing.T, s *Server) map[string]any {
 
 func TestALoneLibraryFileKeepsTheArtistAndAlbumItsStartNamed(t *testing.T) {
 	s, _ := newPlayTestServer(t)
+	const cover = "http://192.0.2.10:8200/AlbumArt/42.jpg"
 	playLoneFile(t, s, `{"url":"`+loneFileURL+`","title":"Amanda","mime":"audio/flac",`+
-		`"duration_sec":256,"artist":"Boston","album":"Third Stage"}`)
+		`"duration_sec":256,"artist":"Boston","album":"Third Stage","icon":"`+cover+`"}`)
 
 	tr := activeFileTrack(t, s)
 	if tr.artist != "Boston" || tr.album != "Third Stage" {
@@ -63,7 +64,7 @@ func TestALoneLibraryFileKeepsTheArtistAndAlbumItsStartNamed(t *testing.T) {
 		t.Fatalf("GET /api/queue names no file: %v", got)
 	}
 	for k, want := range map[string]string{
-		"url": loneFileURL, "title": "Amanda", "artist": "Boston", "album": "Third Stage",
+		"url": loneFileURL, "title": "Amanda", "artist": "Boston", "album": "Third Stage", "art": cover,
 	} {
 		if file[k] != want {
 			t.Errorf("file.%s = %v, want %q", k, file[k], want)

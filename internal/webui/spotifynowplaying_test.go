@@ -121,12 +121,12 @@ func TestASilentOrOddResponseYieldsNoSong(t *testing.T) {
 // follows.
 func TestThePhonePageReadsTheSongFromTheSpeakersOwnSpotifySource(t *testing.T) {
 	page := readIndexHTML(t)
-	if !strings.Contains(page, "upSrc === 'SPOTIFY'") {
+	if !strings.Contains(page, "if (upSrc === 'SPOTIFY'") {
 		t.Fatal("the page no longer special-cases the speaker's own Spotify source; if it moved, move this test with it")
 	}
 	// And it must stay gated on that source: applying it to everything is the
 	// radio trap above.
-	i := strings.Index(page, "upSrc === 'SPOTIFY'")
+	i := strings.Index(page, "if (upSrc === 'SPOTIFY'")
 	window := page[i:min(i+600, len(page))]
 	if !strings.Contains(window, "<track>") || !strings.Contains(window, "<artist>") {
 		t.Errorf("the Spotify branch no longer reads track and artist: %s", window[:min(300, len(window))])
