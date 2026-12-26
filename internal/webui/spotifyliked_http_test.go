@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -130,7 +131,7 @@ func TestSpotifyLikedBadBodyIs400(t *testing.T) {
 }
 
 func TestSpotifyLikedWrongMethodIs405(t *testing.T) {
-	for _, m := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+	for _, m := range []string{http.MethodPatch, http.MethodPut, http.MethodDelete} {
 		s, f := newLikeServer(true, "UPNP", "")
 		w, _ := postLiked(s, m, `{"liked":true}`)
 		if w.Code != http.StatusMethodNotAllowed {
@@ -139,5 +140,33 @@ func TestSpotifyLikedWrongMethodIs405(t *testing.T) {
 		if f.calls != 0 {
 			t.Fatalf("%s reached the engine", m)
 		}
+	}
+}
+
+func TestSpotifyLikedGetReadsWithoutWriting(t *testing.T) {
+	s, f := newLikeServer(true, "UPNP", "")
+	if w, out := postLiked(s, http.MethodGet, ""); w.Code != http.StatusConflict || out["reason"] != "no-engine" {
+		t.Fatalf("no reader: %d %v", w.Code, out)
+	}
+	var err error
+	s.spotifyCurrentLiked = func(context.Context) (SpotifyLikedTrack, bool, error) { return f.track, true, err }
+	w, out := postLiked(s, http.MethodGet, "")
+	if w.Code != http.StatusOK || out["liked"] != true || out["uri"] != f.track.URI {
+		t.Fatalf("status = %d, answer = %v", w.Code, out)
+	}
+	err = &SpotifyLikeError{Reason: "no-session", Err: errors.New("x")}
+	if w, out := postLiked(s, http.MethodGet, ""); w.Code != http.StatusBadGateway || out["reason"] != "no-session" || out["liked"] != nil {
+		t.Fatalf("refused: %d %v", w.Code, out)
+	}
+	if f.calls+f.unlikes+len(f.notices) != 0 {
+		t.Fatal("a read wrote or showed something")
+	}
+	s, _ = newLikeServer(false, "UPNP", "http://127.0.0.1:8888/stream/1")
+	s.spotifyCurrentLiked = func(context.Context) (SpotifyLikedTrack, bool, error) {
+		t.Fatal("asked for radio")
+		return SpotifyLikedTrack{}, false, nil
+	}
+	if w, out := postLiked(s, http.MethodGet, ""); w.Code != http.StatusConflict || out["reason"] != "not-playing" {
+		t.Fatalf("radio: %d %v", w.Code, out)
 	}
 }

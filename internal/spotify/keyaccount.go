@@ -43,7 +43,8 @@ import (
 // work" is the opposite and also needs a known plan: not refused and a plan
 // that is not free/open. An account whose plan the speaker has never read is
 // neither, so its keys switch to it as before and it is never picked as the
-// account to fall back to.
+// account to fall back to. The plan of a stored login that never played here is
+// read in the background (accountplanlearn.go), so that does not stay so.
 //
 // Unchanged on purpose: a key without an account, a key whose account has no
 // usable stored login (it already plays with the logged-in account, unless it
@@ -85,6 +86,8 @@ const (
 	// keyAcctPremium is not a reason an account cannot play: blockedAccounts
 	// marks a refused account with it, because that plan may have run out.
 	keyAcctPremium = "premium"
+	// keyAcctPlanUnknown says nothing either way: the plan was never read.
+	keyAcctPlanUnknown = "plan-unknown"
 )
 
 // keyAccountChoice is the answer for one key.
@@ -182,7 +185,7 @@ func (m *Manager) accountWorks(account, active string) (bool, string) {
 	}
 	switch plan := m.accountPlanLocked(account, active); plan {
 	case "":
-		return false, "plan-unknown"
+		return false, keyAcctPlanUnknown
 	case keyAcctFree, keyAcctOpen:
 		return false, plan
 	}
@@ -310,6 +313,7 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 	for id, p := range m.accountPlans {
 		plans = append(plans, anonymise.MaskAccount(id)+"="+p.Product)
 	}
+	learnWhy, learnAt := m.planLearn.lastWhy, m.planLearn.lastAt
 	m.mu.Unlock()
 	sort.Strings(refused)
 	sort.Strings(refusedSince)
@@ -324,6 +328,8 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 		"refusedAccounts":         strings.Join(refused, ","),
 		"refusedAccountsSince":    strings.Join(refusedSince, ","),
 		"accountPlans":            strings.Join(plans, ","),
+		"accountPlanLearnAt":      fmtTime(learnAt),
+		"accountPlanLearnResult":  learnWhy,
 	} {
 		out[k] = v
 	}

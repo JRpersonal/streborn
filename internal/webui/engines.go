@@ -84,6 +84,9 @@ type SpotifyEngine interface {
 	// ExpectReattach (spotifyExpectReattach): the next re-attach is STR's own
 	// re-push, not a storm.
 	ExpectReattach(window time.Duration)
+	// HoldSpeaker (spotifyHoldSpeaker): an announcement or the game has the
+	// speaker until release; the engine running on may not take it back.
+	HoldSpeaker(max time.Duration) (release func())
 }
 
 // Optional Spotify capabilities. WithSpotify fills the matching fields only
@@ -130,6 +133,12 @@ type SpotifyAccountLogin struct {
 	Data     []byte `json:"data,omitempty"`
 	Active   bool   `json:"active"`
 	Name     string `json:"name,omitempty"`
+	// Plan is the plan the speaker knows for the account ("premium", "free"):
+	// it travels with the login to a speaker that never played it (?all=1), and
+	// the other speakers read it from the list (?accounts=1,
+	// spotifyspeakers.go). Absent on an older agent, ignored by one that
+	// receives it.
+	Plan string `json:"plan,omitempty"`
 }
 
 // ErrSpotifyCredentialRejected is ImportStoredCred's answer for a login
@@ -243,6 +252,14 @@ type SpotifyLibrary interface {
 	// UnlikeCurrentTrack (spotifyUnlikeCurrent): remove the song the engine
 	// has loaded. A song that was not in the list is not an error.
 	UnlikeCurrentTrack(ctx context.Context) (SpotifyLikedTrack, error)
+}
+
+// SpotifyLikedReader tells whether the playing song is in Liked Songs.
+// Without it GET /api/spotify/liked answers "no-engine".
+type SpotifyLikedReader interface {
+	// CurrentTrackLiked (spotifyCurrentLiked): asks Spotify, so once per
+	// song, never in a poll. The track is filled as for LikeCurrentTrack.
+	CurrentTrackLiked(ctx context.Context) (SpotifyLikedTrack, bool, error)
 }
 
 // SpotifyRecallRecovery lets the recall verify keep a song the engine already
@@ -378,6 +395,7 @@ func WithSpotify(e SpotifyEngine) Option {
 		s.spotifySetRecalling = e.SetRecalling
 		s.spotifySuppressActivate = e.SuppressActivate
 		s.spotifyExpectReattach = e.ExpectReattach
+		s.spotifyHoldSpeaker = e.HoldSpeaker
 		if c, ok := e.(SpotifyCredentialSync); ok {
 			s.spotifyExportCred = c.ExportCred
 			s.spotifyImportCred = c.ImportCred
@@ -406,6 +424,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		if l, ok := e.(SpotifyLibrary); ok {
 			s.spotifyLikeCurrent = l.LikeCurrentTrack
 			s.spotifyUnlikeCurrent = l.UnlikeCurrentTrack
+		}
+		if l, ok := e.(SpotifyLikedReader); ok {
+			s.spotifyCurrentLiked = l.CurrentTrackLiked
 		}
 		if r, ok := e.(SpotifyRecallRecovery); ok {
 			s.spotifyHoldsContext = r.HoldsContext

@@ -290,6 +290,9 @@ type Manager struct {
 	likedURI   string
 	likedState bool
 	likedAt    time.Time
+	// likedKnown is what is known about one song's place in Liked Songs, from
+	// the last write or the last read (liked.go). Memory only.
+	likedKnown likedKnowledge
 	// lastPlayFailLine/-At remember go-librespot's most recent "failed handling
 	// request play" stderr line, so a bare /player/play 500 can carry the real
 	// reason (e.g. Spotify's audio-key denial on a non-Premium account, #311).
@@ -391,11 +394,20 @@ type Manager struct {
 	lastTransferNamed bool
 	// busy is the busy-account check's memory (busyaccount.go).
 	busy busyState
+	// planLearn is the background read of the stored accounts' plans
+	// (accountplanlearn.go).
+	planLearn planLearnState
+	// speakerAccounts asks the other STR speakers about their Spotify accounts
+	// (householdspeakers.go); nil without a peer list.
+	speakerAccounts func(ctx context.Context) SpeakerAccounts
 	// desyncAt collects recent Connect-desync markers from the engine's
 	// stderr (put-state failures, dealer receive failures); lastDesyncHeal
 	// rate-limits the self-heal restart. See noteDesyncSignature.
 	desyncAt       []time.Time
 	lastDesyncHeal time.Time
+	// taps records taps in the Spotify app that brought no login
+	// (taplogin.go). It has its own lock.
+	taps tapLogins
 	// engineRun counts engine launches; engineStartedAt and engineExitedAt
 	// bracket the latest one (runOnce). A run is live while its exit stamp is
 	// older than its start. The lost-session heal and ensureSession read them
@@ -433,6 +445,9 @@ type Manager struct {
 	// auto-attach yanked the box back to Spotify a second after a radio recall
 	// (reported: hardware preset Spotify->radio played radio ~1s then jumped back).
 	suppressActivateUntil time.Time
+	// speakerHolds are the holds an announcement or the game has on the
+	// speaker (speakerhold.go).
+	speakerHolds map[*speakerHold]struct{}
 	// switchAwayPausedAt is when SwitchedAway last paused an engine that was
 	// playing to the box. The second half of a double press reads it
 	// (pausedBySwitchAwaySince): that pause came from its own first half.

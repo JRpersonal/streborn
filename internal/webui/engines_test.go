@@ -31,6 +31,7 @@ func (baseSpotifyFake) PremiumRequiredFor(string, string) (bool, string)       {
 func (baseSpotifyFake) SetRecalling()                                          {}
 func (baseSpotifyFake) SuppressActivate(time.Duration)                         {}
 func (baseSpotifyFake) ExpectReattach(time.Duration)                           {}
+func (baseSpotifyFake) HoldSpeaker(time.Duration) func()                       { return func() {} }
 
 // fullSpotifyFake adds every optional sub-interface on top of the base.
 type fullSpotifyFake struct {
@@ -82,6 +83,7 @@ func spotifyBaseFields(s *Server) map[string]bool {
 		"spotifySetRecalling":     s.spotifySetRecalling != nil,
 		"spotifySuppressActivate": s.spotifySuppressActivate != nil,
 		"spotifyExpectReattach":   s.spotifyExpectReattach != nil,
+		"spotifyHoldSpeaker":      s.spotifyHoldSpeaker != nil,
 	}
 }
 

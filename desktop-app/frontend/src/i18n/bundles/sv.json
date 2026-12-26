@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} högtalare är tillbaka med STR.",
   "speaker.cloudRestorePartial": "{{ok}} återställda, {{bad}} inte: {{detail}}",
   "speaker.conflictRemoveBtn": "Ta bort rester",
-  "speaker.stormBanner": "{{name}} vägrar just nu det som STR skickar: förval med Spotify, musikbiblioteket eller kön misslyckas, medan radiostationer fortfarande kan spela. Högtalaren har tappat inloggningen som den gör mot STR:s lokala ersättare för Bose-molnet. Det är internt: inget konto du har berörs och det finns inget du behöver ange. En omstart brukar lösa det. Dra inte ur sladden, det nollställer högtalarens klocka och gör saken värre.",
+  "speaker.stormBanner": "{{name}} vägrar just nu det som STR skickar: förval med Spotify, musikbiblioteket eller kön misslyckas, medan radiostationer fortfarande kan spela. Högtalaren har tappat inloggningen som den gör mot STR:s lokala ersättare för Bose-molnet. Det är internt: inget konto du har berörs och det finns inget du behöver ange. En omstart brukar lösa det.",
   "speaker.groupKeyErrorBanner": "{{name}}: det senaste trycket på en gruppknapp på fjärrkontrollen vägrades av högtalaren. Orsak: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: ett långt tryck på knapp {{slot}} kunde inte sparas, så knappen har kvar det den hade innan. STR kan bara spara en radiostation på det här sättet. Om du vill lägga en Spotify-spellista eller ett album på en knapp håller du in knappen i appen medan det spelas.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: ett långt tryck på knapp {{slot}} kunde inte sparas, så knappen har kvar det den hade innan.",

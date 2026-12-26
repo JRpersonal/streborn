@@ -34,6 +34,7 @@ var (
 	_ webui.SpotifyPlayModeReader  = (*spotifyEngine)(nil)
 	_ webui.SpotifyTrackClock      = (*spotifyEngine)(nil)
 	_ webui.SpotifyLibrary         = (*spotifyEngine)(nil)
+	_ webui.SpotifyLikedReader     = (*spotifyEngine)(nil)
 	_ webui.SpotifyRecallRecovery  = (*spotifyEngine)(nil)
 	_ webui.SpotifyStartingAccount = (*spotifyEngine)(nil)
 	_ webui.SpotifyPauseKeeper     = (*spotifyEngine)(nil)
@@ -133,9 +134,10 @@ func (e *spotifyEngine) CanRecall(ctx context.Context) bool { return e.m.CanReca
 func (e *spotifyEngine) PremiumRequiredFor(account, uri string) (bool, string) {
 	return e.m.PremiumRequiredForKeyWhy(account, uri)
 }
-func (e *spotifyEngine) SetRecalling()                       { e.m.SetRecalling() }
-func (e *spotifyEngine) SuppressActivate(d time.Duration)    { e.m.SuppressActivate(d) }
-func (e *spotifyEngine) ExpectReattach(window time.Duration) { e.m.ExpectReattach(window) }
+func (e *spotifyEngine) SetRecalling()                        { e.m.SetRecalling() }
+func (e *spotifyEngine) SuppressActivate(d time.Duration)     { e.m.SuppressActivate(d) }
+func (e *spotifyEngine) ExpectReattach(window time.Duration)  { e.m.ExpectReattach(window) }
+func (e *spotifyEngine) HoldSpeaker(max time.Duration) func() { return e.m.HoldSpeaker(max) }
 
 // webui.SpotifyCredentialSync
 func (e *spotifyEngine) ExportCred() ([]byte, error) { return e.m.ExportCredential() }
@@ -148,7 +150,7 @@ func (e *spotifyEngine) ExportAllCreds(withData bool) []webui.SpotifyAccountLogi
 	all := e.m.ExportAllCredentials(withData)
 	out := make([]webui.SpotifyAccountLogin, 0, len(all))
 	for _, c := range all {
-		out = append(out, webui.SpotifyAccountLogin{Username: c.Username, Data: c.Data, Active: c.Active, Name: c.Name})
+		out = append(out, webui.SpotifyAccountLogin{Username: c.Username, Data: c.Data, Active: c.Active, Name: c.Name, Plan: c.Plan})
 	}
 	return out
 }
@@ -158,6 +160,16 @@ func (e *spotifyEngine) ImportStoredCred(ctx context.Context, data []byte, name 
 		return false, false, webui.ErrSpotifyCredentialRejected
 	}
 	return res.Active, res.Unchanged, err
+}
+
+// speakerAccounts hands what the other speakers said (webui) to the Spotify
+// manager.
+func speakerAccounts(got webui.SpotifySpeakers) spotify.SpeakerAccounts {
+	out := spotify.SpeakerAccounts{Asked: got.Asked, Answered: got.Answered}
+	for _, a := range got.Accounts {
+		out.Accounts = append(out.Accounts, spotify.SpeakerAccount{Account: a.Account, Plan: a.Plan, Active: a.Active, Playing: a.Playing})
+	}
+	return out
 }
 
 // webui.SpotifyLoginForget
@@ -200,6 +212,13 @@ func (e *spotifyEngine) LikeCurrentTrack(ctx context.Context) (webui.SpotifyLike
 
 func (e *spotifyEngine) UnlikeCurrentTrack(ctx context.Context) (webui.SpotifyLikedTrack, error) {
 	return likedResult(e.m.UnlikeCurrentTrack(ctx))
+}
+
+// webui.SpotifyLikedReader
+func (e *spotifyEngine) CurrentTrackLiked(ctx context.Context) (webui.SpotifyLikedTrack, bool, error) {
+	tr, liked, err := e.m.CurrentTrackLiked(ctx)
+	out, err := likedResult(tr, err)
+	return out, liked, err
 }
 
 // likedResult carries a save or a removal over the seam, with the reason

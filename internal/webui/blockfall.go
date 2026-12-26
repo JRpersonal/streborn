@@ -238,8 +238,9 @@ func (s *Server) startGame(id string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Minute)
 	defer cancel()
-	prev := s.snapshotNowPlaying(ctx)
-	wasStandby := prev.Source == "STANDBY" || prev.Source == ""
+	defer s.holdSpeakerForClip(ctx)()
+	prev := s.snapshotBeforeAnnounce(ctx) // a failed read is unknown, never standby
+	wasStandby := prev.Source == "STANDBY"
 	prevVol := s.readVolume(ctx)
 	s.logger.Info("game: code entered, starting a round", "game", id, "wasStandby", wasStandby, "source", prev.Source)
 
@@ -378,5 +379,5 @@ func (s *Server) startGame(id string) {
 	}
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
-	s.restoreAfterAnnounce(ctx, prev, prevVol, wasStandby, prevVol >= 0)
+	s.restoreAfterAnnounce(ctx, announceRun{began: time.Now()}, prev, prevVol, wasStandby, prevVol >= 0)
 }

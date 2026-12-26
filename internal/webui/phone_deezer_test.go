@@ -43,7 +43,7 @@ func TestPhonePageDeezer(t *testing.T) {
 		"apiDetail('/api/deezer/account', 'DELETE', null, 30000);",
 		"if (dz) { renderDeezerLink(q, dz); return; }",
 		"apiDetail('/api/deezer/play', 'POST', { url: q }, 30000);",
-		"src === 'IHEARTRADIO' || src === 'DEEZER'",
+		"IHEARTRADIO: 'iHeartRadio', DEEZER: 'Deezer' };",
 		"if (name === 'More') loadDeezerCard();",
 		// The Deezer logins of the home: read once with the card, Copy and
 		// "Use the older login" only on a press.

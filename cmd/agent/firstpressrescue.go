@@ -295,6 +295,12 @@ func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {
 	// a takeover key's webhook waits for the speaker to give up its own
 	// start of the key (takeoversettle.go)
 	h.takeover.sourceChanged(to)
+	// an input STR does not play was chosen: a Spotify key that is about to go
+	// on with another account leaves the speaker alone
+	switch to {
+	case "AUX", "BLUETOOTH", "AIRPLAY", "PRODUCT":
+		h.spotify.NoteInputChosen()
+	}
 	// the alarm clock: STANDBY ends a ringing alarm, AUX may snooze it
 	if h.onAlarmSource != nil {
 		h.onAlarmSource(from, to)

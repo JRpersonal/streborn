@@ -587,6 +587,11 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		Cover   string `json:"cover"`
 		Context string `json:"context"` // current playlist/album URI (for saving a Spotify preset)
 		Account string `json:"account"` // current go-librespot login (for the preset)
+		// Playing says that the speaker is being fed the engine's audio right
+		// now, so Account is in use here. The other speakers ask it before they
+		// play a key with that account (householdspeakers.go). An agent older
+		// than this leaves it out, which reads as "not known".
+		Playing bool `json:"playing"`
 		// AccountNames maps every account id the speaker has learned a name for
 		// to that name. The apps draw a preset's account from this and print
 		// NOTHING when the id is not in it, so an opaque Spotify user id never
@@ -670,6 +675,11 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		// (#2058). Absent when the engine did not answer, and on an agent older
 		// than this, which the app reads as "no buttons".
 		PlayModes *InfoPlayModes `json:"playModes,omitempty"`
+		// Liked says whether the song above is in the account's Liked Songs,
+		// as far as this speaker knows from its last write or read of it
+		// (liked.go). Absent means not known, never "no": the phone page then
+		// asks GET /api/spotify/liked once for the song.
+		Liked *bool `json:"liked,omitempty"`
 	}{
 		Ready:              m.Ready(),
 		Bitrate:            m.Bitrate(),
@@ -679,6 +689,7 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		Cover:              cover,
 		Context:            context,
 		Account:            account,
+		Playing:            m.feedingSpeaker(now),
 		AccountNames:       m.AccountNames(),
 		PremiumRequired:    premiumRequired,
 		CanRecall:          m.CanRecall(r.Context()),
@@ -695,6 +706,9 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	if modes != nil {
 		resp.PlayModes = &InfoPlayModes{Shuffle: modes.Shuffle, Repeat: modes.repeat()}
+	}
+	if state == liveStatusTrack && !recallPending {
+		resp.Liked = m.knownLiked(account)
 	}
 	_ = json.NewEncoder(w).Encode(resp)
 }

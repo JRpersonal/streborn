@@ -250,18 +250,7 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, kind pla
 			// that: the first version of this waited six hours on a header that
 			// asked for forty-two seconds, which trades one wrong answer for
 			// another.
-			m.mu.Lock()
-			wait := limited.after
-			if grown := 2 * m.productQuietFor; grown > wait {
-				wait = grown
-			}
-			if wait > productRateLimitMax {
-				wait = productRateLimitMax
-			}
-			m.productQuietFor = wait
-			m.productQuietUntil = time.Now().Add(wait)
-			m.mu.Unlock()
-			m.logger.Info("spotify: leaving the account plan alone for a while", "wait", wait)
+			m.notePlanThrottled(limited.after)
 		}
 		if nameOnly {
 			m.logger.Info("spotify: could not read the account name from Spotify", "err", err)
@@ -385,6 +374,23 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, kind pla
 		return m.productPlan()
 	}
 	return me.Product
+}
+
+// notePlanThrottled starts (or grows) the quiet window after Spotify answered a
+// plan read with 429 and asked for the wait after.
+func (m *Manager) notePlanThrottled(after time.Duration) {
+	m.mu.Lock()
+	wait := after
+	if grown := 2 * m.productQuietFor; grown > wait {
+		wait = grown
+	}
+	if wait > productRateLimitMax {
+		wait = productRateLimitMax
+	}
+	m.productQuietFor = wait
+	m.productQuietUntil = time.Now().Add(wait)
+	m.mu.Unlock()
+	m.logger.Info("spotify: leaving the account plan alone for a while", "wait", wait)
 }
 
 // PremiumRequired reports whether the current Spotify account cannot do the
@@ -1190,11 +1196,17 @@ func (m *Manager) spotifyWebGet(ctx context.Context, url string) ([]byte, error)
 	if err := json.Unmarshal(raw, &tok); err != nil || tok.Token == "" {
 		return nil, engineTokenError{}
 	}
+	return m.spotifyWebGetWith(ctx, url, tok.Token)
+}
+
+// spotifyWebGetWith is spotifyWebGet with a token the caller already has: the
+// minted one of a stored account (accountplanlearn.go).
+func (m *Manager) spotifyWebGetWith(ctx context.Context, url, token string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+tok.Token)
+	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := m.client.Do(req)
 	if err != nil {
 		return nil, err

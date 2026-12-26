@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} altavoz(ces) vuelven a estar con STR.",
   "speaker.cloudRestorePartial": "{{ok}} restaurados, {{bad}} no: {{detail}}",
   "speaker.conflictRemoveBtn": "Remove leftovers",
-  "speaker.stormBanner": "{{name}} está rechazando lo que STR le envía: los presets con Spotify, la biblioteca o la cola no arrancan, aunque las emisoras de radio pueden seguir sonando. El altavoz ha perdido el inicio de sesión que hace con el sustituto local de STR para la nube de Bose. Es algo interno: no interviene ninguna cuenta tuya y no tienes que escribir nada. Un reinicio suele solucionarlo. No desenchufes el altavoz, eso reinicia su reloj y lo empeora.",
+  "speaker.stormBanner": "{{name}} está rechazando lo que STR le envía: los presets con Spotify, la biblioteca o la cola no arrancan, aunque las emisoras de radio pueden seguir sonando. El altavoz ha perdido el inicio de sesión que hace con el sustituto local de STR para la nube de Bose. Es algo interno: no interviene ninguna cuenta tuya y no tienes que escribir nada. Un reinicio suele solucionarlo.",
   "speaker.groupKeyErrorBanner": "{{name}}: el altavoz rechazó la última pulsación de una tecla de grupo del control remoto. Motivo: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: la pulsación larga en la tecla {{slot}} no se pudo guardar, así que la tecla conserva lo que tenía antes. Por esta vía STR solo puede guardar una emisora de radio. Para poner una lista o un álbum de Spotify en una tecla, mantén presionada la tecla en la aplicación mientras suena.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: la pulsación larga en la tecla {{slot}} no se pudo guardar, así que la tecla conserva lo que tenía antes.",

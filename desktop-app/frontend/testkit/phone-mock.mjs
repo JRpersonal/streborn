@@ -169,6 +169,13 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     if (p === '/api/library/servers') return json(PHONE.LIB_SERVERS);
     if (p === '/api/box/mediaservers') return json([]);
     if (p === '/spotify/info') return json({});
+    // Liked Songs (#2796): options.liked is what Spotify holds for the playing
+    // song; undefined is a speaker that cannot say (and refuses a write).
+    if (p === '/api/spotify/liked') {
+      if (options.liked === undefined) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'x', reason: 'not-playing' }) });
+      if (req.method() === 'POST') options.liked = JSON.parse(req.postData()).liked;
+      return json({ ok: true, liked: options.liked });
+    }
     // The mobile app beta switch (internal/webui/mobilebeta.go): off until a
     // test says otherwise with an override.
     if (p === '/api/mobile-beta') return json({ state: 'off' });

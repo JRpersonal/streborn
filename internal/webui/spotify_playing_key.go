@@ -184,9 +184,32 @@ func (s *Server) setPlayingKeyHeader(w http.ResponseWriter, body []byte) {
 	if m == nil {
 		return
 	}
-	if n := s.playingSpotifyKey(html.UnescapeString(string(m[1]))); n > 0 {
+	loc := html.UnescapeString(string(m[1]))
+	n := s.playingSpotifyKey(loc)
+	if n == 0 {
+		n = s.movedPlayingKey(loc)
+	}
+	if n > 0 {
 		w.Header().Set(playingKeyHeader, strconv.Itoa(n))
 	}
+}
+
+// movedPlayingKey names the key a station went to when it was moved while it
+// played, or 0: its location still names the key it was started from.
+func (s *Server) movedPlayingKey(loc string) int {
+	n, ok := selfProxySlot(loc)
+	if !ok {
+		if st, native := DecodeNativeStation(loc); native {
+			n = st.ProxySlot
+		}
+	}
+	if n == 0 {
+		return 0
+	}
+	if p, ok := s.presets.MovedFrom(n); ok {
+		return p.Slot
+	}
+	return 0
 }
 
 // playingSpotifyKey names the Spotify key that holds what plays at the

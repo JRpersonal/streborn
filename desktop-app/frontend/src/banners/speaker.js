@@ -86,10 +86,9 @@ export function checkBoxIssueBanner() {
   const foreignCloud = boxes.filter(b => b && b.foreignCloudURL && !b.conflictingMod);
   keepWifiCopies(boxes, KeepSpeakerWiFiCopy, paintWifiCopyNote).catch(() => {});
   // A speaker refusing essentially every preset recall (Bose error 1036). This
-  // one is NOT dismissible: nothing the user presses will play until it clears,
-  // and the remedy people find on their own, pulling the plug, resets the box
-  // clock and poisons the next boot, while a soft restart clears it (#419
-  // Finding 4). Saying so at the moment it happens is the whole point.
+  // one is NOT dismissible: nothing the user presses will play until it clears.
+  // A restart of the speaker clears it; where STR cannot do that by software,
+  // its button asks the owner to unplug the speaker (#2812).
   // recallRefusal is the storm's quiet sibling (no 1036 ever fires, the box
   // just drops its source for every recall); same remedy, same banner.
   // A wedged speaker is excluded: it already has the "unplug it" banner, and
@@ -234,6 +233,14 @@ export function checkBoxIssueBanner() {
       return;
     }
     sb.disabled = true;
+    // Only the speaker's own restart clears this state. Where STR would
+    // restart itself alone, the owner has to unplug the speaker (#2812).
+    const plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
+    if (unplugNeeded(plan)) {
+      sb.disabled = false;
+      showToast(unplugText(t, plan, getBoxLabel(box), ''), UNPLUG_HINT_MS);
+      return;
+    }
     showToast(t('speaker.stormRestarting', { name: getBoxLabel(box) }));
     try {
       // Chassis-aware (restartspeaker.js): ST Reborn alone where a software

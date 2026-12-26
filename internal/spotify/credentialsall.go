@@ -31,12 +31,15 @@ import (
 func IsCredentialRejected(err error) bool { return errors.Is(err, errCredentialRejected) }
 
 // AccountCredential is one login a speaker holds: Active is the one the engine
-// starts with, Name what the account is called when the speaker learned it.
+// starts with, Name what the account is called when the speaker learned it, Plan
+// what plan it is on when the speaker knows it: for the speaker that receives
+// the copy, and for the others that ask (householdspeakers.go).
 type AccountCredential struct {
 	Username string `json:"username"`
 	Data     []byte `json:"data,omitempty"`
 	Active   bool   `json:"active"`
 	Name     string `json:"name,omitempty"`
+	Plan     string `json:"plan,omitempty"`
 }
 
 // StoredImportResult says what ImportStoredCredential did: Active when the
@@ -77,6 +80,9 @@ func (m *Manager) exportAllLocked(withData bool) []AccountCredential {
 		if withData {
 			ac.Data = c.Data
 		}
+		m.mu.Lock()
+		ac.Plan = m.accountPlanLocked(user, m.productUser)
+		m.mu.Unlock()
 		out = append(out, ac)
 	}
 	if cred, ok := m.readStateCredential(); ok {
@@ -114,7 +120,10 @@ func (m *Manager) exportAllLocked(withData bool) []AccountCredential {
 // it is pressed. Only a speaker that holds no login at all takes it as the one
 // it plays with, because there is nothing to keep then. name, when given, is
 // what the account is called, so this speaker can show it before Spotify ever
-// answered it.
+// answered it. A "plan" in data is the plan the other speaker knows for the
+// account: taken when this speaker knows none itself, so the login can stand in
+// for a busy account from the start (busyaccount.go). Without one the plan is
+// read in the background (accountplanlearn.go).
 //
 // A login Spotify already rejected here is refused with errCredentialRejected.
 // The copy is written only when it is missing or differs (NAND wear).
@@ -128,12 +137,23 @@ func (m *Manager) ImportStoredCredential(ctx context.Context, data []byte, name 
 	if m.isRejectedCredential(cred) {
 		return res, errCredentialRejected
 	}
+	var extra struct {
+		Plan string `json:"plan"`
+	}
+	_ = json.Unmarshal(data, &extra) // a plan of another shape is no plan
 	restart, err := m.storeCopy(cred, &res)
 	if err != nil {
 		return res, err
 	}
 	if name != "" {
 		m.rememberAccountName(cred.Username, name)
+	}
+	if plan := cleanPlan(extra.Plan); plan != "" && !m.accountPlanKnown(cred.Username) {
+		m.rememberAccountPlan(cred.Username, plan)
+	}
+	if !res.Active && !m.accountPlanKnown(cred.Username) {
+		m.forgetPlanAsks(cred.Username)
+		m.startPlanLearn(planLearnAfterCopy, true)
 	}
 	m.logger.Info("spotify: stored a login copied from another speaker",
 		"user", anonymise.MaskAccount(cred.Username), "active", res.Active, "unchanged", res.Unchanged)

@@ -91,6 +91,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 input[type=range] { touch-action: pan-y; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 html.a11y-contrast :focus-visible { outline-color:#fff; }
+/* The tooltip of the control the keyboard is on (wireFocusTips, #1587). It is
+   placed in window pixels, so the larger text sizes scale its words and not
+   the box (the zoom rule for the page would move it). */
+#focusTip { position:fixed; z-index:90; zoom:1 !important; box-sizing:border-box; max-width:min(300px, calc(100vw - 16px)); padding:8px 10px; border:1px solid var(--ctl-edge); border-radius:6px; background:var(--card2); color:var(--fg); font-size:13px; line-height:1.4; overflow-wrap:anywhere; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+html.a11y-scale-l #focusTip { font-size:15px; }
+html.a11y-scale-xl #focusTip { font-size:17px; }
 /* Pad every edge by the device safe-area inset on top of the base 16px. The
    page is PWA "standalone" with a black-translucent status bar, so on a notch /
    Dynamic Island phone (e.g. iPhone) iOS draws the content behind the status
@@ -201,6 +207,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 .clamp2.title-cut::after, .cut1.title-cut::after, .clamp2.title-open::after, .cut1.title-open::after { content:''; position:absolute; inset-inline-end:8px; bottom:.5em; bottom:calc(.5lh - 2px); width:7px; height:7px; box-sizing:border-box; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(45deg); }
 .clamp2.title-open::after, .cut1.title-open::after { bottom:.25em; bottom:calc(.5lh - 6px); transform:rotate(-135deg); }
 .nowcard .st { font-size:13px; color:var(--muted); margin-top:3px; }
+.nowcard .st.src { font-size:12px; }
 .nowcard.loading { opacity:.6; }
 .trackprog { display:flex; align-items:center; gap:8px; margin-top:8px; font-variant-numeric:tabular-nums; }
 .trackprog .tt { font-size:12px; color:var(--muted); min-width:34px; }
@@ -318,6 +325,21 @@ button.btn:active { background:var(--press); }
 .grid-note { grid-column:1 / -1; color:var(--muted); font-size:13px; padding:2px 2px 4px; }
 .preset { position:relative; background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:14px; cursor:pointer; min-height:80px; display:flex; flex-direction:column; justify-content:center; transition:background .15s, transform .15s; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .preset.holding { transform:scale(.96); }
+/* Holding a key saves what plays onto it: the key fills from the start edge
+   and is full in the moment the save goes out (attachHoldSave sets --hold-ms).
+   The tint then stays, paler, until the speaker has confirmed the save, and
+   fades. It lies behind the key's text, which goes to the full text colour
+   meanwhile, at least 5.8:1 in every theme. */
+.preset.filling, .preset.saving, .preset.saved { isolation:isolate; overflow:hidden; }
+.preset.filling::before, .preset.saving::before, .preset.saved::before { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none; background:color-mix(in srgb, var(--accent) 42%, var(--card2)); }
+.preset.filling::before { border-inline-end:3px solid var(--accent); animation:keyfill var(--hold-ms, 950ms) linear both; }
+[dir="rtl"] .preset.filling::before { animation-name:keyfillrtl; }
+.preset.saving::before { opacity:.55; }
+.preset.saved::before { animation:keysaved .5s ease-out both; }
+.preset:is(.filling, .saving) :is(.num, .khint, .kb, .name, .ren) { color:var(--fg); }
+@keyframes keyfill { from { transform:translateX(-100%); } to { transform:none; } }
+@keyframes keyfillrtl { from { transform:translateX(100%); } to { transform:none; } }
+@keyframes keysaved { from { opacity:.55; } to { opacity:0; } }
 /* The "more" button sits ON the key rather than in its flow, so adding it did
    not change the height of a key or push the station name off centre. It is a
    40px target in the corner a thumb reaches for last, because the big target on
@@ -343,12 +365,13 @@ button.btn:active { background:var(--press); }
 .khint { margin-inline-start:0.3em; font-weight:400; color:var(--muted); white-space:nowrap; }
 /* The streaming service of a key that is not radio: "#4 Spotify". No colour
    and no dot, which read like a status. The line ends before the three dots in
-   the corner; a word that does not fit goes under the number. */
-.preset .num:has(.svc)::before { content:''; float:right; float:inline-end; width:16px; height:1em; }
+   the corner; a word that does not fit goes under the number. So does the
+   "(5 ×2)" of a second-row key, which ran into the dots on a 320px phone. */
+.preset .num:has(.svc, .khint)::before { content:''; float:right; float:inline-end; width:16px; height:1em; }
 .preset .svc { font-weight:600; white-space:nowrap; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
 /* On a 320px phone "Deutsch-" is a hair wider than the text beside the logo. */
-@media (max-width:340px) { .preset .name { font-size:14px; } .preset .svc { font-size:10px; } }
+@media (max-width:340px) { .preset .name { font-size:14px; } .preset .svc, .preset .khint { font-size:10px; } }
 /* Three lines on a key: next to the logo a key's text column is about ten
    letters wide on a phone, so one long word alone takes two lines and a name
    like "Antenne Niedersachsen" lost its end. A tap cannot open it here, the
@@ -359,7 +382,9 @@ button.btn:active { background:var(--press); }
    being cut. Without a cover (or when it fails) the image is the stand-in
    (#1799), so every filled key has one. */
 .preset.has-art { flex-direction:row; align-items:center; justify-content:flex-start; gap:10px; }
-.preset .art { width:40px; height:40px; flex:none; border-radius:6px; object-fit:cover; background:var(--card); }
+/* pointer-events: a long press on the cover belongs to the key, not to the
+   browser's own image menu, which would cancel the hold. */
+.preset .art { width:40px; height:40px; flex:none; border-radius:6px; object-fit:cover; background:var(--card); pointer-events:none; }
 .preset .txt { min-width:0; overflow-wrap:anywhere; }
 .preset.empty { color:var(--muted); border-style:dashed; cursor:default; }
 .preset.active { border-color:transparent; box-shadow:0 0 0 2px var(--accent) inset; }
@@ -551,7 +576,9 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
 #ptr.spinning .ptr-spin { opacity:1; transform:none; animation:ptr-rot .8s linear infinite; }
 @keyframes ptr-rot { from { transform:rotate(0); } to { transform:rotate(360deg); } }
 /* Respect the OS "reduce motion" setting. */
-@media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; } }
+@media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+  /* The hold on a key still says how far it is, in four still steps. */
+  .preset.filling::before { animation-duration:var(--hold-ms, 950ms) !important; animation-timing-function:steps(4, end); } }
 
 /* ---------------------------------------------------------------------------
    Tab shell.
@@ -580,6 +607,13 @@ main { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
   background:none; border:0; border-radius:8px; color:var(--muted); font-family:inherit; font-size:11px; line-height:1.15; cursor:pointer;
   padding:4px 2px; position:relative;
 }
+/* While the on-screen keyboard is up (wireKeyboardRoom): the tab bar steps aside,
+   as it does in every phone app. Where the keyboard shrinks the page itself (the
+   phone app, Android) it would sit right on top of the keyboard, over the field.
+   The room below the page lets its last field scroll above the keyboard. */
+html.kb-open .tabbar { visibility:hidden; }
+html.kb-tight header { position:relative; }
+html.kb-room body::after { content:""; display:block; height:var(--kb-room, 0px); }
 /* The label wraps rather than being clipped: German is the widest locale here
    and a silently truncated nav label is worse than a two-line one. */
 .tabbar button .tl { overflow-wrap:anywhere; text-align:center; }
@@ -741,7 +775,7 @@ button.rec-play { font:inherit; color:inherit; }
 /* Edit mode (discussion #2476): Edit beside the heading; while it is on, the
    hint shows, the handles show, a tap selects a row instead of playing it and
    the selected row carries the up and down arrows in place of its star. */
-.fav-head { display:flex; align-items:center; gap:8px; margin:18px 0 10px; }
+.fav-head { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
 .fav-head .label.sec { flex:1 1 auto; margin:0; }
 #favEdit { flex:none; min-height:44px; padding:8px 14px; }
 /* Edit carries a pencil in front of its word, drawn like the other line icons
@@ -804,6 +838,7 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
    overwrites a station someone still wants. */
 .slotpick { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .slotpick button { min-height:56px; text-align:left; padding:8px 10px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.25; cursor:pointer; overflow-wrap:anywhere; }
+.slotpick button.saving { background:color-mix(in srgb, var(--accent) 25%, var(--card2)); }
 .slotpick button .sn { display:block; color:var(--muted); font-size:11px; }
 .msg { font-size:13px; line-height:1.4; color:var(--muted); margin-top:8px; }
 .msg.bad { color:var(--accent); }
@@ -949,14 +984,19 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
    take no row of their own (discussion #2796). Only a narrow phone with large
    text moves them under the title, which would be cut after a few letters. */
 .now-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
-.now-row #status { flex:1 1 120px; min-width:0; }
+.now-row #status { flex:1 1 110px; min-width:0; }
 /* The cover of the running song (discussion #2796). */
 .now-art { flex:0 0 auto; line-height:0; }
-.now-art .art { width:56px; height:56px; border-radius:8px; object-fit:cover; background:var(--card2); }
+.now-art .art { width:clamp(72px, 22vw, 88px); height:clamp(72px, 22vw, 88px); border-radius:8px; object-fit:cover; background:var(--card2); }
 .now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; margin-inline-start:auto; }
 .now-acts .btn.fav-star { width:44px; min-width:44px; min-height:44px; padding:0; font-size:18px; line-height:1; color:var(--accent); }
 .now-acts .btn.fav-star[hidden], #nowFavAsk:empty { display:none; }
 .now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; border-radius:8px; }
+/* The heart that stands for the 👍 while STR's Spotify plays: an outline, and
+   filled only while the song is known to be in Liked Songs. */
+.now-acts .ss-thumb.heart { filter:none; border:1px solid var(--line); background:var(--card2); color:var(--accent); }
+.ss-thumb.heart svg { display:block; margin:auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
+.ss-thumb.heart[aria-pressed="true"] svg { fill:currentColor; }
 #ssNowNote:empty { display:none; }
 .ss-note { color:var(--muted); font-size:13px; margin:6px 0 0; }
 .ss-howto { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
@@ -1279,7 +1319,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="card" id="savedSongsCard">
 <div class="label" id="lblSaved">Saved songs</div>
 <div id="savedSongsBody"></div>
-<label class="msg dsopt"><input type="checkbox" id="ssNowShow" checked style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblSsNowShow">Show the 👍 button under Now playing</span></label>
+<label class="msg dsopt"><input type="checkbox" id="ssNowShow" checked style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblSsNowShow">Show the 👍 or ♥ button under Now playing</span></label>
 </div>
 
 <div class="card">
@@ -1357,14 +1397,23 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
      under a long list it went unseen (#2632). -->
 <div class="msg" id="libMsg" hidden></div>
 <div id="libResults"></div>
+</div>
+<!-- Favourites, Pandora and the music library each in a card of its own, like
+     every section on Listen (#2586). A card shows while its heading does
+     (wireFindCards). -->
+<div class="card" id="favCard" hidden>
 <div class="fav-head" id="favHead" hidden><div class="label sec" id="lblFavSec" hidden></div><button class="btn" id="favEdit" type="button" hidden>Edit</button></div>
 <div class="vh" id="favGripHint">Drag handle to reorder, or click entry and use ↑ / ↓ arrows</div>
 <div id="favResults"></div>
 <div class="vh" id="favLive" role="status" aria-live="polite"></div>
-<div class="label sec" id="lblPandoraSec" style="margin-top:18px" hidden></div>
+</div>
+<div class="card" id="pandoraCard" hidden>
+<div class="label sec" id="lblPandoraSec" hidden></div>
 <div id="pandoraResults"></div>
 <div class="msg" id="pandoraMsg" hidden></div>
-<div class="label sec" id="lblBrowseHead" style="margin-top:18px" hidden></div>
+</div>
+<div class="card" id="browseCard" hidden>
+<div class="label sec" id="lblBrowseHead" hidden></div>
 <div class="row" id="browseSrv"></div>
 <div class="msg" id="browseNoSrvMsg" hidden></div>
 <div class="msg" id="browseUsbMsg" hidden></div>
@@ -2050,26 +2099,26 @@ var I18NU = {
 // under Recently played and the thumbs up buttons. Short lines, one locale
 // each; pickDict merges it like the others.
 var I18NSS = {
-  en:{ssNowShow:"Show the 👍 button under Now playing",ssTitle:"Saved songs",ssHowtoTitle:"How to fill this list",ssHowto:"While a song plays, from the radio, your music library, Spotify, Pandora or iHeartRadio, press 👍 on the speaker's remote. The song lands here, and on STR's Spotify also in your Liked Songs. 👎 within 30 seconds takes it back.",ssHowtoOld:"Some older remotes have no thumbs keys. The 👍 buttons next to the songs in Recently played and in the player do the same.",ssRemoteAlt:"Remote control with the thumbs up key highlighted",ssEmpty:"No saved songs yet",ssSave:"Save song",ssUnsave:"Saved. Press again to take it out of your saved songs",ssSaved:"Saved: {{song}}",ssRemoved:"Removed: {{song}}",ssNoInfo:"This station sends no song information right now, so there is nothing to save.",ssUnsupported:"This input names no songs, so nothing can be saved from it.",ssSearch:"Search on Spotify",ssCopy:"Copy",ssCopied:"Copied.",ssRemove:"Remove",ssUndo:"Undo",ssPlay:"Play",ssPlaylist:"Spotify playlist via {{site}}",ssPlaylistHint:"{{count}} songs copied. Paste them into the text box on the page that just opened and sign in with Spotify there.",ssNearly:"{{count}} of {{max}} songs saved. Beyond {{max}} the oldest ones drop out.",ssFull:"The list is full ({{max}} songs). Each new song pushes the oldest one out.",ssFailed:"That did not work: {{error}}",ssShowAll:"Show all ({{count}})",ssShowFewer:"Show fewer"},
-  de:{ssNowShow:"👍 bei „Wird gespielt“ anzeigen",ssTitle:"Gemerkte Songs",ssHowtoTitle:"So füllst du diese Liste",ssHowto:"Während ein Song läuft, ob aus dem Radio, deiner Musikbibliothek, Spotify, Pandora oder iHeartRadio, drück 👍 auf der Fernbedienung des Lautsprechers. Der Song landet hier, und bei STRs Spotify auch in deinen Lieblingssongs. 👎 innerhalb von 30 Sekunden nimmt ihn wieder heraus.",ssHowtoOld:"Manche älteren Fernbedienungen haben keine Daumentasten. Die 👍 Knöpfe neben den Songs unter Zuletzt gehört und im Player tun dasselbe.",ssRemoteAlt:"Fernbedienung mit hervorgehobener Daumen-hoch-Taste",ssEmpty:"Noch keine gemerkten Songs",ssSave:"Song merken",ssUnsave:"Gemerkt. Noch einmal drücken nimmt ihn aus deinen gemerkten Songs heraus",ssSaved:"Gemerkt: {{song}}",ssRemoved:"Entfernt: {{song}}",ssNoInfo:"Dieser Sender schickt gerade keine Songangaben, es gibt also nichts zu merken.",ssUnsupported:"Dieser Eingang nennt keine Songs, deshalb lässt sich hier nichts merken.",ssSearch:"Bei Spotify suchen",ssCopy:"Kopieren",ssCopied:"Kopiert.",ssRemove:"Entfernen",ssUndo:"Rückgängig",ssPlay:"Abspielen",ssPlaylist:"Spotify-Playlist über {{site}}",ssPlaylistHint:"{{count}} Songs kopiert. Füge sie auf der gerade geöffneten Seite ins Textfeld ein und melde dich dort bei Spotify an.",ssNearly:"{{count}} von {{max}} Songs gemerkt. Über {{max}} fallen die ältesten heraus.",ssFull:"Die Liste ist voll ({{max}} Songs). Jeder neue Song verdrängt den ältesten.",ssFailed:"Das hat nicht geklappt: {{error}}",ssShowAll:"Alle zeigen ({{count}})",ssShowFewer:"Weniger zeigen"},
-  nl:{ssNowShow:"👍-knop tonen bij ‘Speelt nu’",ssTitle:"Bewaarde nummers",ssHowtoTitle:"Zo vul je deze lijst",ssHowto:"Terwijl er een nummer speelt, van de radio, je muziekbibliotheek, Spotify, Pandora of iHeartRadio, druk je op 👍 op de afstandsbediening van de speaker. Het nummer komt hier terecht, en bij STR's Spotify ook in je Gelikete nummers. 👎 binnen 30 seconden haalt het weer weg.",ssHowtoOld:"Sommige oudere afstandsbedieningen hebben geen duimtoetsen. De 👍 knoppen naast de nummers bij Onlangs afgespeeld en in de speler doen hetzelfde.",ssRemoteAlt:"Afstandsbediening met de duim-omhoog-toets gemarkeerd",ssEmpty:"Nog geen bewaarde nummers",ssSave:"Nummer bewaren",ssUnsave:"Bewaard. Druk nog een keer om het uit je bewaarde nummers te halen",ssSaved:"Bewaard: {{song}}",ssRemoved:"Verwijderd: {{song}}",ssNoInfo:"Deze zender stuurt nu geen informatie over het nummer, dus er is niets te bewaren.",ssUnsupported:"Deze ingang geeft geen nummers door, dus hier valt niets te bewaren.",ssSearch:"Zoeken op Spotify",ssCopy:"Kopiëren",ssCopied:"Gekopieerd.",ssRemove:"Verwijderen",ssUndo:"Ongedaan maken",ssPlay:"Afspelen",ssPlaylist:"Spotify-playlist via {{site}}",ssPlaylistHint:"{{count}} nummers gekopieerd. Plak ze in het tekstvak op de pagina die net openging en log daar in bij Spotify.",ssNearly:"{{count}} van {{max}} nummers bewaard. Boven {{max}} vallen de oudste weg.",ssFull:"De lijst is vol ({{max}} nummers). Elk nieuw nummer duwt het oudste eruit.",ssFailed:"Dat lukte niet: {{error}}",ssShowAll:"Alles tonen ({{count}})",ssShowFewer:"Minder tonen"},
-  fr:{ssNowShow:"Afficher le bouton 👍 sous « Lecture en cours »",ssTitle:"Titres gardés",ssHowtoTitle:"Comment remplir cette liste",ssHowto:"Pendant qu'un titre joue, depuis la radio, ta bibliothèque musicale, Spotify, Pandora ou iHeartRadio, appuie sur 👍 sur la télécommande de l'enceinte. Le titre arrive ici, et avec le Spotify de STR aussi dans tes Titres likés. 👎 dans les 30 secondes le retire.",ssHowtoOld:"Certaines télécommandes plus anciennes n'ont pas de touches pouce. Les boutons 👍 à côté des titres dans Écouté récemment et dans le lecteur font la même chose.",ssRemoteAlt:"Télécommande avec la touche pouce levé mise en évidence",ssEmpty:"Aucun titre gardé pour l'instant",ssSave:"Garder le titre",ssUnsave:"Gardé. Appuie de nouveau pour le retirer de tes titres gardés",ssSaved:"Gardé : {{song}}",ssRemoved:"Retiré : {{song}}",ssNoInfo:"Cette station n'envoie pas d'informations sur le titre en ce moment, il n'y a donc rien à garder.",ssUnsupported:"Cette entrée ne donne aucun titre, rien ne peut donc être gardé.",ssSearch:"Chercher sur Spotify",ssCopy:"Copier",ssCopied:"Copié.",ssRemove:"Retirer",ssUndo:"Annuler",ssPlay:"Lire",ssPlaylist:"Playlist Spotify via {{site}}",ssPlaylistHint:"{{count}} titres copiés. Colle-les dans la zone de texte de la page qui vient de s'ouvrir et connecte-toi à Spotify là-bas.",ssNearly:"{{count}} titres gardés sur {{max}}. Au-delà de {{max}}, les plus anciens disparaissent.",ssFull:"La liste est pleine ({{max}} titres). Chaque nouveau titre pousse le plus ancien dehors.",ssFailed:"Ça n'a pas marché : {{error}}",ssShowAll:"Tout afficher ({{count}})",ssShowFewer:"Afficher moins"},
-  es:{ssNowShow:"Mostrar el botón 👍 en «Reproduciendo»",ssTitle:"Canciones guardadas",ssHowtoTitle:"Cómo llenar esta lista",ssHowto:"Mientras suena una canción, de la radio, tu biblioteca de música, Spotify, Pandora o iHeartRadio, pulsa 👍 en el mando del altavoz. La canción aparece aquí y, con el Spotify de STR, también en tus Canciones que te gustan. 👎 en menos de 30 segundos la quita.",ssHowtoOld:"Algunos mandos antiguos no tienen teclas de pulgar. Los botones 👍 junto a las canciones en Reproducido recientemente y en el reproductor hacen lo mismo.",ssRemoteAlt:"Mando a distancia con la tecla de pulgar arriba resaltada",ssEmpty:"Aún no hay canciones guardadas",ssSave:"Guardar canción",ssUnsave:"Guardada. Pulsa otra vez para quitarla de tus canciones guardadas",ssSaved:"Guardada: {{song}}",ssRemoved:"Quitada: {{song}}",ssNoInfo:"Esta emisora no envía información de la canción ahora mismo, así que no hay nada que guardar.",ssUnsupported:"Esta entrada no indica canciones, así que no se puede guardar nada.",ssSearch:"Buscar en Spotify",ssCopy:"Copiar",ssCopied:"Copiado.",ssRemove:"Quitar",ssUndo:"Deshacer",ssPlay:"Reproducir",ssPlaylist:"Playlist de Spotify con {{site}}",ssPlaylistHint:"{{count}} canciones copiadas. Pégalas en el cuadro de texto de la página que se acaba de abrir e inicia sesión en Spotify allí.",ssNearly:"{{count}} de {{max}} canciones guardadas. Por encima de {{max}} se quitan las más antiguas.",ssFull:"La lista está llena ({{max}} canciones). Cada canción nueva saca la más antigua.",ssFailed:"No funcionó: {{error}}",ssShowAll:"Mostrar todas ({{count}})",ssShowFewer:"Mostrar menos"},
-  pl:{ssNowShow:"Pokazuj przycisk 👍 w sekcji „Teraz odtwarzane”",ssTitle:"Zapisane utwory",ssHowtoTitle:"Jak wypełnić tę listę",ssHowto:"Gdy gra utwór, z radia, Twojej biblioteki muzycznej, Spotify, Pandory lub iHeartRadio, naciśnij 👍 na pilocie głośnika. Utwór trafi tutaj, a przy Spotify w STR także do Polubionych utworów. 👎 w ciągu 30 sekund go usuwa.",ssHowtoOld:"Niektóre starsze piloty nie mają klawiszy kciuka. Przyciski 👍 przy utworach w Ostatnio odtwarzane i w odtwarzaczu robią to samo.",ssRemoteAlt:"Pilot z wyróżnionym klawiszem kciuk w górę",ssEmpty:"Brak zapisanych utworów",ssSave:"Zapisz utwór",ssUnsave:"Zapisany. Naciśnij ponownie, aby usunąć go z zapisanych utworów",ssSaved:"Zapisano: {{song}}",ssRemoved:"Usunięto: {{song}}",ssNoInfo:"Ta stacja nie wysyła teraz informacji o utworze, więc nie ma czego zapisać.",ssUnsupported:"To wejście nie podaje utworów, więc nie da się nic zapisać.",ssSearch:"Szukaj w Spotify",ssCopy:"Kopiuj",ssCopied:"Skopiowano.",ssRemove:"Usuń",ssUndo:"Cofnij",ssPlay:"Odtwórz",ssPlaylist:"Playlista Spotify przez {{site}}",ssPlaylistHint:"Skopiowano {{count}} utworów. Wklej je w pole tekstowe na stronie, która właśnie się otworzyła, i zaloguj się tam do Spotify.",ssNearly:"Zapisano {{count}} z {{max}} utworów. Powyżej {{max}} najstarsze wypadają.",ssFull:"Lista jest pełna ({{max}} utworów). Każdy nowy utwór wypycha najstarszy.",ssFailed:"Nie udało się: {{error}}",ssShowAll:"Pokaż wszystkie ({{count}})",ssShowFewer:"Pokaż mniej"},
-  tr:{ssNowShow:"“Şimdi çalıyor” bölümünde 👍 düğmesini göster",ssTitle:"Kaydedilen şarkılar",ssHowtoTitle:"Bu liste nasıl dolar",ssHowto:"Radyodan, müzik kitaplığından, Spotify, Pandora ya da iHeartRadio'dan bir şarkı çalarken hoparlörün kumandasında 👍 tuşuna bas. Şarkı buraya gelir, STR'nin Spotify'ında ayrıca Beğenilen Şarkılar'a eklenir. 30 saniye içinde 👎 onu geri alır.",ssHowtoOld:"Bazı eski kumandalarda başparmak tuşları yok. Son çalınanlar ve oynatıcıdaki şarkıların yanındaki 👍 düğmeleri aynısını yapar.",ssRemoteAlt:"Başparmak yukarı tuşu vurgulanmış kumanda",ssEmpty:"Henüz kaydedilen şarkı yok",ssSave:"Şarkıyı kaydet",ssUnsave:"Kaydedildi. Kaydedilen şarkılardan çıkarmak için yeniden bas",ssSaved:"Kaydedildi: {{song}}",ssRemoved:"Çıkarıldı: {{song}}",ssNoInfo:"Bu istasyon şu anda şarkı bilgisi göndermiyor, yani kaydedilecek bir şey yok.",ssUnsupported:"Bu giriş şarkı adı vermiyor, bu yüzden buradan bir şey kaydedilemez.",ssSearch:"Spotify'da ara",ssCopy:"Kopyala",ssCopied:"Kopyalandı.",ssRemove:"Çıkar",ssUndo:"Geri al",ssPlay:"Çal",ssPlaylist:"{{site}} ile Spotify çalma listesi",ssPlaylistHint:"{{count}} şarkı kopyalandı. Az önce açılan sayfadaki metin kutusuna yapıştır ve orada Spotify ile giriş yap.",ssNearly:"{{max}} şarkıdan {{count}} tanesi kaydedildi. {{max}} üzerinde en eskiler çıkar.",ssFull:"Liste dolu ({{max}} şarkı). Her yeni şarkı en eskisini dışarı iter.",ssFailed:"Olmadı: {{error}}",ssShowAll:"Tümünü göster ({{count}})",ssShowFewer:"Daha az göster"},
-  ar:{ssNowShow:"إظهار زر 👍 في «قيد التشغيل الآن»",ssTitle:"الأغاني المحفوظة",ssHowtoTitle:"كيف تملأ هذه القائمة",ssHowto:"أثناء تشغيل أغنية، من الراديو أو مكتبتك الموسيقية أو Spotify أو Pandora أو iHeartRadio، اضغط 👍 على جهاز التحكم بالسمّاعة. تصل الأغنية إلى هنا، ومع Spotify في STR تُضاف أيضًا إلى الأغاني التي أعجبتك. الضغط على 👎 خلال 30 ثانية يزيلها مرة أخرى.",ssHowtoOld:"بعض أجهزة التحكم الأقدم ليس فيها أزرار الإبهام. أزرار 👍 بجانب الأغاني في المشغّل مؤخّرًا وفي المشغّل تفعل الشيء نفسه.",ssRemoteAlt:"جهاز تحكم مع إبراز زر الإبهام لأعلى",ssEmpty:"لا توجد أغانٍ محفوظة بعد",ssSave:"حفظ الأغنية",ssUnsave:"محفوظة. اضغط مرة أخرى لإزالتها من أغانيك المحفوظة",ssSaved:"حُفظت: {{song}}",ssRemoved:"أُزيلت: {{song}}",ssNoInfo:"لا ترسل هذه المحطة معلومات عن الأغنية الآن، لذا لا يوجد ما يُحفظ.",ssUnsupported:"هذا المدخل لا يذكر أسماء الأغاني، لذا لا يمكن حفظ شيء منه.",ssSearch:"البحث في Spotify",ssCopy:"نسخ",ssCopied:"تم النسخ.",ssRemove:"إزالة",ssUndo:"تراجع",ssPlay:"تشغيل",ssPlaylist:"قائمة تشغيل Spotify عبر {{site}}",ssPlaylistHint:"نُسخت {{count}} أغنية. الصقها في مربع النص في الصفحة التي فُتحت للتو وسجّل الدخول إلى Spotify هناك.",ssNearly:"حُفظت {{count}} من {{max}} أغنية. بعد {{max}} تخرج الأقدم.",ssFull:"القائمة ممتلئة ({{max}} أغنية). كل أغنية جديدة تُخرج الأقدم.",ssFailed:"لم ينجح ذلك: {{error}}",ssShowAll:"عرض الكل ({{count}})",ssShowFewer:"عرض أقل"},
-  ja:{ssNowShow:"「再生中」に 👍 ボタンを表示",ssTitle:"保存した曲",ssHowtoTitle:"このリストの増やし方",ssHowto:"ラジオ、ミュージックライブラリ、Spotify、Pandora、iHeartRadio の曲が流れている間に、スピーカーのリモコンの 👍 を押してください。曲がここに入り、STR の Spotify では「お気に入りの曲」にも追加されます。30 秒以内に 👎 を押すと取り消せます。",ssHowtoOld:"古いリモコンには親指キーがないものもあります。最近再生した項目とプレーヤーの曲の横にある 👍 ボタンでも同じことができます。",ssRemoteAlt:"サムズアップキーを強調したリモコン",ssEmpty:"保存した曲はまだありません",ssSave:"曲を保存",ssUnsave:"保存済み。もう一度押すと保存した曲から外します",ssSaved:"保存しました: {{song}}",ssRemoved:"外しました: {{song}}",ssNoInfo:"このステーションは今、曲の情報を送っていないため、保存するものがありません。",ssUnsupported:"この入力は曲名を送らないため、保存できません。",ssSearch:"Spotify で検索",ssCopy:"コピー",ssCopied:"コピーしました。",ssRemove:"外す",ssUndo:"元に戻す",ssPlay:"再生",ssPlaylist:"{{site}} で Spotify プレイリスト",ssPlaylistHint:"{{count}} 曲をコピーしました。今開いたページのテキスト欄に貼り付けて、そこで Spotify にログインしてください。",ssNearly:"{{max}} 曲中 {{count}} 曲を保存済み。{{max}} 曲を超えると古いものから消えます。",ssFull:"リストがいっぱいです ({{max}} 曲)。新しい曲を入れるたびに一番古い曲が消えます。",ssFailed:"うまくいきませんでした: {{error}}",ssShowAll:"すべて表示 ({{count}})",ssShowFewer:"表示を減らす"},
-  lt:{ssNowShow:"Rodyti mygtuką 👍 skiltyje „Dabar grojama“",ssTitle:"Išsaugotos dainos",ssHowtoTitle:"Kaip užpildyti šį sąrašą",ssHowto:"Kol groja daina iš radijo, tavo muzikos bibliotekos, Spotify, Pandora ar iHeartRadio, paspausk 👍 garsiakalbio pultelyje. Daina atsidurs čia, o per STR Spotify ir tavo Patinkančiose dainose. 👎 per 30 sekundžių ją pašalina.",ssHowtoOld:"Kai kurie senesni pulteliai neturi nykščio mygtukų. 👍 mygtukai prie dainų skiltyje Neseniai grota ir grotuve daro tą patį.",ssRemoteAlt:"Pultelis su paryškintu nykščio aukštyn mygtuku",ssEmpty:"Išsaugotų dainų dar nėra",ssSave:"Išsaugoti dainą",ssUnsave:"Išsaugota. Paspausk dar kartą, kad pašalintum ją iš išsaugotų dainų",ssSaved:"Išsaugota: {{song}}",ssRemoved:"Pašalinta: {{song}}",ssNoInfo:"Ši stotis dabar nesiunčia informacijos apie dainą, todėl nėra ką išsaugoti.",ssUnsupported:"Šis įvadas neperduoda dainų pavadinimų, todėl nieko negalima išsaugoti.",ssSearch:"Ieškoti Spotify",ssCopy:"Kopijuoti",ssCopied:"Nukopijuota.",ssRemove:"Pašalinti",ssUndo:"Atšaukti",ssPlay:"Groti",ssPlaylist:"Spotify grojaraštis per {{site}}",ssPlaylistHint:"Nukopijuota dainų: {{count}}. Įklijuok jas ką tik atsidariusio puslapio teksto laukelyje ir ten prisijunk prie Spotify.",ssNearly:"Išsaugota {{count}} iš {{max}} dainų. Virš {{max}} seniausios iškrenta.",ssFull:"Sąrašas pilnas ({{max}} dainų). Kiekviena nauja daina išstumia seniausią.",ssFailed:"Nepavyko: {{error}}",ssShowAll:"Rodyti visas ({{count}})",ssShowFewer:"Rodyti mažiau"},
-  lv:{ssNowShow:"Rādīt pogu 👍 sadaļā “Tagad atskaņo”",ssTitle:"Saglabātās dziesmas",ssHowtoTitle:"Kā aizpildīt šo sarakstu",ssHowto:"Kamēr skan dziesma no radio, tavas mūzikas bibliotēkas, Spotify, Pandora vai iHeartRadio, nospied 👍 uz skaļruņa tālvadības pults. Dziesma nonāk šeit, bet ar STR Spotify arī tavās Iecienītajās dziesmās. 👎 30 sekunžu laikā to noņem.",ssHowtoOld:"Dažām vecākām pultīm nav īkšķa taustiņu. 👍 pogas pie dziesmām sadaļā Nesen atskaņotie un atskaņotājā dara to pašu.",ssRemoteAlt:"Tālvadības pults ar izceltu īkšķa uz augšu taustiņu",ssEmpty:"Vēl nav saglabātu dziesmu",ssSave:"Saglabāt dziesmu",ssUnsave:"Saglabāta. Nospied vēlreiz, lai to izņemtu no saglabātajām dziesmām",ssSaved:"Saglabāta: {{song}}",ssRemoved:"Noņemta: {{song}}",ssNoInfo:"Šī stacija pašlaik nesūta informāciju par dziesmu, tāpēc nav ko saglabāt.",ssUnsupported:"Šī ieeja nesūta dziesmu nosaukumus, tāpēc neko nevar saglabāt.",ssSearch:"Meklēt Spotify",ssCopy:"Kopēt",ssCopied:"Nokopēts.",ssRemove:"Noņemt",ssUndo:"Atsaukt",ssPlay:"Atskaņot",ssPlaylist:"Spotify saraksts ar {{site}}",ssPlaylistHint:"Nokopētas {{count}} dziesmas. Ielīmē tās tikko atvērtās lapas teksta laukā un tur pieslēdzies Spotify.",ssNearly:"Saglabātas {{count}} no {{max}} dziesmām. Virs {{max}} vecākās izkrīt.",ssFull:"Saraksts ir pilns ({{max}} dziesmas). Katra jauna dziesma izstumj vecāko.",ssFailed:"Neizdevās: {{error}}",ssShowAll:"Rādīt visas ({{count}})",ssShowFewer:"Rādīt mazāk"},
-  uk:{ssNowShow:"Показувати кнопку 👍 у розділі «Зараз грає»",ssTitle:"Збережені пісні",ssHowtoTitle:"Як заповнити цей список",ssHowto:"Поки грає пісня з радіо, твоєї музичної бібліотеки, Spotify, Pandora чи iHeartRadio, натисни 👍 на пульті колонки. Пісня потрапить сюди, а у Spotify через STR ще й до вподобаних пісень. 👎 протягом 30 секунд прибирає її.",ssHowtoOld:"Деякі старші пульти не мають кнопок з пальцем. Кнопки 👍 біля пісень у «Нещодавно відтворене» і в плеєрі роблять те саме.",ssRemoteAlt:"Пульт із виділеною кнопкою «палець угору»",ssEmpty:"Збережених пісень ще немає",ssSave:"Зберегти пісню",ssUnsave:"Збережено. Натисни ще раз, щоб прибрати її зі збережених пісень",ssSaved:"Збережено: {{song}}",ssRemoved:"Прибрано: {{song}}",ssNoInfo:"Ця станція зараз не надсилає відомостей про пісню, тож зберігати нічого.",ssUnsupported:"Цей вхід не передає назв пісень, тож зберегти нічого не можна.",ssSearch:"Шукати в Spotify",ssCopy:"Копіювати",ssCopied:"Скопійовано.",ssRemove:"Прибрати",ssUndo:"Скасувати",ssPlay:"Відтворити",ssPlaylist:"Плейлист Spotify через {{site}}",ssPlaylistHint:"Скопійовано пісень: {{count}}. Встав їх у текстове поле на сторінці, що щойно відкрилася, і ввійди там у Spotify.",ssNearly:"Збережено {{count}} з {{max}} пісень. Понад {{max}} найстаріші випадають.",ssFull:"Список повний ({{max}} пісень). Кожна нова пісня витісняє найстарішу.",ssFailed:"Не вдалося: {{error}}",ssShowAll:"Показати всі ({{count}})",ssShowFewer:"Показати менше"},
-  zh:{ssNowShow:"在“正在播放”中显示 👍 按钮",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填充这个列表",ssHowto:"在播放电台、音乐库、Spotify、Pandora 或 iHeartRadio 的歌曲时，按音箱遥控器上的 👍。歌曲会出现在这里，在 STR 的 Spotify 上还会加入你的“已点赞的歌曲”。30 秒内按 👎 可以撤回。",ssHowtoOld:"一些旧的遥控器没有点赞键。最近播放和播放器里歌曲旁边的 👍 按钮也能做到。",ssRemoteAlt:"突出显示点赞键的遥控器",ssEmpty:"还没有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次可从收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"这个电台现在没有发送歌曲信息，所以没有可收藏的内容。",ssUnsupported:"这个输入源不提供歌曲名称，所以无法收藏。",ssSearch:"在 Spotify 中搜索",ssCopy:"复制",ssCopied:"已复制。",ssRemove:"移除",ssUndo:"撤销",ssPlay:"播放",ssPlaylist:"通过 {{site}} 创建 Spotify 播放列表",ssPlaylistHint:"已复制 {{count}} 首歌曲。请粘贴到刚打开的页面的文本框中，并在那里登录 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超过 {{max}} 首时最早的会被移除。",ssFull:"列表已满（{{max}} 首）。每首新歌都会挤掉最早的一首。",ssFailed:"没有成功：{{error}}",ssShowAll:"全部显示（{{count}}）",ssShowFewer:"收起"},
-  pt:{ssNowShow:"Mostrar o botão 👍 em “Tocando agora”",ssTitle:"Músicas salvas",ssHowtoTitle:"Como encher esta lista",ssHowto:"Enquanto toca uma música, do rádio, da sua biblioteca de música, do Spotify, Pandora ou iHeartRadio, aperte 👍 no controle remoto da caixa de som. A música vem para cá e, no Spotify do STR, também para as suas Músicas Curtidas. 👎 em até 30 segundos a tira de novo.",ssHowtoOld:"Alguns controles mais antigos não têm teclas de polegar. Os botões 👍 ao lado das músicas em Tocadas recentemente e no player fazem o mesmo.",ssRemoteAlt:"Controle remoto com a tecla de joinha destacada",ssEmpty:"Nenhuma música salva ainda",ssSave:"Salvar música",ssUnsave:"Salva. Aperte de novo para tirá-la das suas músicas salvas",ssSaved:"Salva: {{song}}",ssRemoved:"Removida: {{song}}",ssNoInfo:"Esta estação não está enviando informações da música agora, então não há nada para salvar.",ssUnsupported:"Esta entrada não informa músicas, então não dá para salvar nada.",ssSearch:"Buscar no Spotify",ssCopy:"Copiar",ssCopied:"Copiado.",ssRemove:"Remover",ssUndo:"Desfazer",ssPlay:"Tocar",ssPlaylist:"Playlist do Spotify via {{site}}",ssPlaylistHint:"{{count}} músicas copiadas. Cole-as na caixa de texto da página que acabou de abrir e entre com o Spotify lá.",ssNearly:"{{count}} de {{max}} músicas salvas. Acima de {{max}} as mais antigas saem.",ssFull:"A lista está cheia ({{max}} músicas). Cada música nova empurra a mais antiga para fora.",ssFailed:"Não deu certo: {{error}}",ssShowAll:"Mostrar todas ({{count}})",ssShowFewer:"Mostrar menos"},
-  sv:{ssNowShow:"Visa knappen 👍 under ”Spelas nu”",ssTitle:"Sparade låtar",ssHowtoTitle:"Så fyller du listan",ssHowto:"Medan en låt spelas, från radio, ditt musikbibliotek, Spotify, Pandora eller iHeartRadio, tryck på 👍 på högtalarens fjärrkontroll. Låten hamnar här, och med STR:s Spotify även i Gillade låtar. 👎 inom 30 sekunder tar bort den igen.",ssHowtoOld:"Vissa äldre fjärrkontroller saknar tumknappar. 👍 knapparna vid låtarna i Senast spelat och i spelaren gör samma sak.",ssRemoteAlt:"Fjärrkontroll med tummen upp-knappen markerad",ssEmpty:"Inga sparade låtar än",ssSave:"Spara låt",ssUnsave:"Sparad. Tryck igen för att ta bort den från dina sparade låtar",ssSaved:"Sparad: {{song}}",ssRemoved:"Borttagen: {{song}}",ssNoInfo:"Den här stationen skickar ingen låtinformation just nu, så det finns inget att spara.",ssUnsupported:"Den här ingången skickar inga låtnamn, så inget kan sparas härifrån.",ssSearch:"Sök på Spotify",ssCopy:"Kopiera",ssCopied:"Kopierat.",ssRemove:"Ta bort",ssUndo:"Ångra",ssPlay:"Spela",ssPlaylist:"Spotify-spellista via {{site}}",ssPlaylistHint:"{{count}} låtar kopierade. Klistra in dem i textrutan på sidan som just öppnades och logga in med Spotify där.",ssNearly:"{{count}} av {{max}} låtar sparade. Över {{max}} faller de äldsta bort.",ssFull:"Listan är full ({{max}} låtar). Varje ny låt knuffar ut den äldsta.",ssFailed:"Det fungerade inte: {{error}}",ssShowAll:"Visa alla ({{count}})",ssShowFewer:"Visa färre"},
-  da:{ssNowShow:"Vis knappen 👍 under »Spiller nu«",ssTitle:"Gemte sange",ssHowtoTitle:"Sådan fylder du listen",ssHowto:"Mens en sang spiller, fra radioen, dit musikbibliotek, Spotify, Pandora eller iHeartRadio, så tryk på 👍 på højttalerens fjernbetjening. Sangen havner her, og med STR's Spotify også i dine likede sange. 👎 inden for 30 sekunder fjerner den igen.",ssHowtoOld:"Nogle ældre fjernbetjeninger har ingen tommelfingertaster. 👍 knapperne ved sangene i Senest afspillet og i afspilleren gør det samme.",ssRemoteAlt:"Fjernbetjening med tommelfinger op-tasten fremhævet",ssEmpty:"Ingen gemte sange endnu",ssSave:"Gem sang",ssUnsave:"Gemt. Tryk igen for at fjerne den fra dine gemte sange",ssSaved:"Gemt: {{song}}",ssRemoved:"Fjernet: {{song}}",ssNoInfo:"Denne station sender ingen sanginformation lige nu, så der er intet at gemme.",ssUnsupported:"Denne indgang sender ingen sangnavne, så intet kan gemmes herfra.",ssSearch:"Søg på Spotify",ssCopy:"Kopiér",ssCopied:"Kopieret.",ssRemove:"Fjern",ssUndo:"Fortryd",ssPlay:"Afspil",ssPlaylist:"Spotify-playliste via {{site}}",ssPlaylistHint:"{{count}} sange kopieret. Indsæt dem i tekstfeltet på siden, der lige åbnede, og log ind med Spotify der.",ssNearly:"{{count}} af {{max}} sange gemt. Over {{max}} forsvinder de ældste.",ssFull:"Listen er fuld ({{max}} sange). Hver ny sang skubber den ældste ud.",ssFailed:"Det lykkedes ikke: {{error}}",ssShowAll:"Vis alle ({{count}})",ssShowFewer:"Vis færre"},
-  nb:{ssNowShow:"Vis 👍-knappen under «Spilles nå»",ssTitle:"Lagrede låter",ssHowtoTitle:"Slik fyller du listen",ssHowto:"Mens en låt spilles, fra radio, musikkbiblioteket ditt, Spotify, Pandora eller iHeartRadio, trykk 👍 på høyttalerens fjernkontroll. Låten havner her, og med STRs Spotify også i Likte sanger. 👎 innen 30 sekunder tar den bort igjen.",ssHowtoOld:"Noen eldre fjernkontroller har ingen tommeltaster. 👍 knappene ved låtene i Nylig spilt og i spilleren gjør det samme.",ssRemoteAlt:"Fjernkontroll med tommel opp-tasten fremhevet",ssEmpty:"Ingen lagrede låter ennå",ssSave:"Lagre låt",ssUnsave:"Lagret. Trykk igjen for å ta den ut av de lagrede låtene dine",ssSaved:"Lagret: {{song}}",ssRemoved:"Fjernet: {{song}}",ssNoInfo:"Denne stasjonen sender ingen låtinformasjon akkurat nå, så det er ingenting å lagre.",ssUnsupported:"Denne inngangen sender ingen låtnavn, så ingenting kan lagres herfra.",ssSearch:"Søk på Spotify",ssCopy:"Kopier",ssCopied:"Kopiert.",ssRemove:"Fjern",ssUndo:"Angre",ssPlay:"Spill av",ssPlaylist:"Spotify-spilleliste via {{site}}",ssPlaylistHint:"{{count}} låter kopiert. Lim dem inn i tekstfeltet på siden som nettopp åpnet seg, og logg inn med Spotify der.",ssNearly:"{{count}} av {{max}} låter lagret. Over {{max}} faller de eldste ut.",ssFull:"Listen er full ({{max}} låter). Hver nye låt skyver ut den eldste.",ssFailed:"Det virket ikke: {{error}}",ssShowAll:"Vis alle ({{count}})",ssShowFewer:"Vis færre"},
-  fi:{ssNowShow:"Näytä 👍-painike kohdassa ”Nyt soi”",ssTitle:"Tallennetut kappaleet",ssHowtoTitle:"Näin täytät listan",ssHowto:"Kun kappale soi radiosta, musiikkikirjastostasi, Spotifysta, Pandorasta tai iHeartRadiosta, paina 👍 kaiuttimen kaukosäätimestä. Kappale tulee tänne, ja STR:n Spotifyssa myös Tykätyt kappaleet -listaan. 👎 30 sekunnin sisällä poistaa sen.",ssHowtoOld:"Joissakin vanhemmissa kaukosäätimissä ei ole peukalonäppäimiä. Kappaleiden vieressä olevat 👍 painikkeet kohdassa Viimeksi soitetut ja soittimessa tekevät saman.",ssRemoteAlt:"Kaukosäädin, jonka peukku ylös -näppäin on korostettu",ssEmpty:"Ei vielä tallennettuja kappaleita",ssSave:"Tallenna kappale",ssUnsave:"Tallennettu. Paina uudelleen poistaaksesi sen tallennetuista kappaleista",ssSaved:"Tallennettu: {{song}}",ssRemoved:"Poistettu: {{song}}",ssNoInfo:"Tämä asema ei juuri nyt lähetä kappaletietoja, joten tallennettavaa ei ole.",ssUnsupported:"Tämä tulo ei kerro kappaleiden nimiä, joten mitään ei voi tallentaa.",ssSearch:"Hae Spotifysta",ssCopy:"Kopioi",ssCopied:"Kopioitu.",ssRemove:"Poista",ssUndo:"Kumoa",ssPlay:"Toista",ssPlaylist:"Spotify-soittolista palvelussa {{site}}",ssPlaylistHint:"{{count}} kappaletta kopioitu. Liitä ne juuri avautuneen sivun tekstikenttään ja kirjaudu siellä Spotifyyn.",ssNearly:"{{count}}/{{max}} kappaletta tallennettu. Yli {{max}} vanhimmat putoavat pois.",ssFull:"Lista on täynnä ({{max}} kappaletta). Jokainen uusi kappale työntää vanhimman pois.",ssFailed:"Se ei onnistunut: {{error}}",ssShowAll:"Näytä kaikki ({{count}})",ssShowFewer:"Näytä vähemmän"},
-  it:{ssNowShow:"Mostra il pulsante 👍 in «In riproduzione»",ssTitle:"Brani salvati",ssHowtoTitle:"Come riempire questo elenco",ssHowto:"Mentre suona un brano, dalla radio, dalla tua libreria musicale, da Spotify, Pandora o iHeartRadio, premi 👍 sul telecomando dell’altoparlante. Il brano arriva qui e, con lo Spotify di STR, anche nei tuoi Brani che ti piacciono. 👎 entro 30 secondi lo toglie di nuovo.",ssHowtoOld:"Alcuni telecomandi più vecchi non hanno i tasti pollice. I pulsanti 👍 accanto ai brani in Ascoltati di recente e nel lettore fanno la stessa cosa.",ssRemoteAlt:"Telecomando con il tasto pollice in su evidenziato",ssEmpty:"Ancora nessun brano salvato",ssSave:"Salva il brano",ssUnsave:"Salvato. Premi di nuovo per toglierlo dai tuoi brani salvati",ssSaved:"Salvato: {{song}}",ssRemoved:"Rimosso: {{song}}",ssNoInfo:"Questa stazione non invia informazioni sul brano in questo momento, quindi non c’è nulla da salvare.",ssUnsupported:"Questo ingresso non indica i brani, quindi da qui non si può salvare nulla.",ssSearch:"Cerca su Spotify",ssCopy:"Copia",ssCopied:"Copiato.",ssRemove:"Rimuovi",ssUndo:"Annulla",ssPlay:"Riproduci",ssPlaylist:"Playlist Spotify tramite {{site}}",ssPlaylistHint:"{{count}} brani copiati. Incollali nella casella di testo della pagina appena aperta e accedi lì con Spotify.",ssNearly:"{{count}} brani salvati su {{max}}. Oltre {{max}} escono i più vecchi.",ssFull:"L’elenco è pieno ({{max}} brani). Ogni nuovo brano fa uscire il più vecchio.",ssFailed:"Non ha funzionato: {{error}}",ssShowAll:"Mostra tutti ({{count}})",ssShowFewer:"Mostra meno"},
-  'zh-Hant':{ssNowShow:"在「正在播放」中顯示 👍 按鈕",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填滿這個清單",ssHowto:"在播放電台、音樂庫、Spotify、Pandora 或 iHeartRadio 的歌曲時，按喇叭遙控器上的 👍。歌曲會出現在這裡，在 STR 的 Spotify 上還會加入你的「已按讚的歌曲」。30 秒內按 👎 可以撤回。",ssHowtoOld:"有些舊遙控器沒有大拇指鍵。最近播放和播放器中歌曲旁的 👍 按鈕也能做到。",ssRemoteAlt:"突顯大拇指向上鍵的遙控器",ssEmpty:"還沒有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次即可從收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"這個電台目前沒有傳送歌曲資訊，所以沒有可收藏的內容。",ssUnsupported:"這個輸入來源不提供歌曲名稱，所以無法收藏。",ssSearch:"在 Spotify 中搜尋",ssCopy:"複製",ssCopied:"已複製。",ssRemove:"移除",ssUndo:"復原",ssPlay:"播放",ssPlaylist:"透過 {{site}} 建立 Spotify 播放清單",ssPlaylistHint:"已複製 {{count}} 首歌曲。請貼到剛開啟的頁面的文字方塊中，並在那裡登入 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超過 {{max}} 首時最舊的會被移除。",ssFull:"清單已滿（{{max}} 首）。每首新歌都會擠掉最舊的一首。",ssFailed:"沒有成功：{{error}}",ssShowAll:"全部顯示（{{count}}）",ssShowFewer:"收起"},
+  en:{ssNowShow:"Show the 👍 or ♥ button under Now playing",ssLike:"Add to Liked Songs and to your saved songs",ssUnlike:"In your Liked Songs. Press again to take it out there and out of your saved songs",ssLiked:"Added to Liked Songs: {{song}}",ssUnliked:"Removed from Liked Songs: {{song}}",ssLikeFail:"Spotify did not change your Liked Songs",ssTitle:"Saved songs",ssHowtoTitle:"How to fill this list",ssHowto:"While a song plays, from the radio, your music library, Spotify, Pandora or iHeartRadio, press 👍 on the speaker's remote. The song lands here, and on STR's Spotify also in your Liked Songs. 👎 within 30 seconds takes it back.",ssHowtoOld:"Some older remotes have no thumbs keys. The 👍 buttons next to the songs in Recently played and in the player do the same.",ssRemoteAlt:"Remote control with the thumbs up key highlighted",ssEmpty:"No saved songs yet",ssSave:"Save song",ssUnsave:"Saved. Press again to take it out of your saved songs",ssSaved:"Saved: {{song}}",ssRemoved:"Removed: {{song}}",ssNoInfo:"This station sends no song information right now, so there is nothing to save.",ssUnsupported:"This input names no songs, so nothing can be saved from it.",ssSearch:"Search on Spotify",ssCopy:"Copy",ssCopied:"Copied.",ssRemove:"Remove",ssUndo:"Undo",ssPlay:"Play",ssPlaylist:"Spotify playlist via {{site}}",ssPlaylistHint:"{{count}} songs copied. Paste them into the text box on the page that just opened and sign in with Spotify there.",ssNearly:"{{count}} of {{max}} songs saved. Beyond {{max}} the oldest ones drop out.",ssFull:"The list is full ({{max}} songs). Each new song pushes the oldest one out.",ssFailed:"That did not work: {{error}}",ssShowAll:"Show all ({{count}})",ssShowFewer:"Show fewer"},
+  de:{ssNowShow:"👍 oder ♥ bei „Wird gespielt“ anzeigen",ssLike:"Zu Lieblingssongs und gemerkten Songs hinzufügen",ssUnlike:"In deinen Lieblingssongs. Noch einmal drücken nimmt ihn dort und aus deinen gemerkten Songs heraus",ssLiked:"Zu Lieblingssongs hinzugefügt: {{song}}",ssUnliked:"Aus Lieblingssongs entfernt: {{song}}",ssLikeFail:"Spotify hat deine Lieblingssongs nicht geändert",ssTitle:"Gemerkte Songs",ssHowtoTitle:"So füllst du diese Liste",ssHowto:"Während ein Song läuft, ob aus dem Radio, deiner Musikbibliothek, Spotify, Pandora oder iHeartRadio, drück 👍 auf der Fernbedienung des Lautsprechers. Der Song landet hier, und bei STRs Spotify auch in deinen Lieblingssongs. 👎 innerhalb von 30 Sekunden nimmt ihn wieder heraus.",ssHowtoOld:"Manche älteren Fernbedienungen haben keine Daumentasten. Die 👍 Knöpfe neben den Songs unter Zuletzt gehört und im Player tun dasselbe.",ssRemoteAlt:"Fernbedienung mit hervorgehobener Daumen-hoch-Taste",ssEmpty:"Noch keine gemerkten Songs",ssSave:"Song merken",ssUnsave:"Gemerkt. Noch einmal drücken nimmt ihn aus deinen gemerkten Songs heraus",ssSaved:"Gemerkt: {{song}}",ssRemoved:"Entfernt: {{song}}",ssNoInfo:"Dieser Sender schickt gerade keine Songangaben, es gibt also nichts zu merken.",ssUnsupported:"Dieser Eingang nennt keine Songs, deshalb lässt sich hier nichts merken.",ssSearch:"Bei Spotify suchen",ssCopy:"Kopieren",ssCopied:"Kopiert.",ssRemove:"Entfernen",ssUndo:"Rückgängig",ssPlay:"Abspielen",ssPlaylist:"Spotify-Playlist über {{site}}",ssPlaylistHint:"{{count}} Songs kopiert. Füge sie auf der gerade geöffneten Seite ins Textfeld ein und melde dich dort bei Spotify an.",ssNearly:"{{count}} von {{max}} Songs gemerkt. Über {{max}} fallen die ältesten heraus.",ssFull:"Die Liste ist voll ({{max}} Songs). Jeder neue Song verdrängt den ältesten.",ssFailed:"Das hat nicht geklappt: {{error}}",ssShowAll:"Alle zeigen ({{count}})",ssShowFewer:"Weniger zeigen"},
+  nl:{ssNowShow:"👍/♥-knop tonen bij ‘Speelt nu’",ssLike:"Toevoegen aan Gelikete nummers en je bewaarde nummers",ssUnlike:"Staat in je Gelikete nummers. Druk nog een keer om het daar en uit je bewaarde nummers te halen",ssLiked:"Toegevoegd aan Gelikete nummers: {{song}}",ssUnliked:"Verwijderd uit Gelikete nummers: {{song}}",ssLikeFail:"Spotify heeft je Gelikete nummers niet gewijzigd",ssTitle:"Bewaarde nummers",ssHowtoTitle:"Zo vul je deze lijst",ssHowto:"Terwijl er een nummer speelt, van de radio, je muziekbibliotheek, Spotify, Pandora of iHeartRadio, druk je op 👍 op de afstandsbediening van de speaker. Het nummer komt hier terecht, en bij STR's Spotify ook in je Gelikete nummers. 👎 binnen 30 seconden haalt het weer weg.",ssHowtoOld:"Sommige oudere afstandsbedieningen hebben geen duimtoetsen. De 👍 knoppen naast de nummers bij Onlangs afgespeeld en in de speler doen hetzelfde.",ssRemoteAlt:"Afstandsbediening met de duim-omhoog-toets gemarkeerd",ssEmpty:"Nog geen bewaarde nummers",ssSave:"Nummer bewaren",ssUnsave:"Bewaard. Druk nog een keer om het uit je bewaarde nummers te halen",ssSaved:"Bewaard: {{song}}",ssRemoved:"Verwijderd: {{song}}",ssNoInfo:"Deze zender stuurt nu geen informatie over het nummer, dus er is niets te bewaren.",ssUnsupported:"Deze ingang geeft geen nummers door, dus hier valt niets te bewaren.",ssSearch:"Zoeken op Spotify",ssCopy:"Kopiëren",ssCopied:"Gekopieerd.",ssRemove:"Verwijderen",ssUndo:"Ongedaan maken",ssPlay:"Afspelen",ssPlaylist:"Spotify-playlist via {{site}}",ssPlaylistHint:"{{count}} nummers gekopieerd. Plak ze in het tekstvak op de pagina die net openging en log daar in bij Spotify.",ssNearly:"{{count}} van {{max}} nummers bewaard. Boven {{max}} vallen de oudste weg.",ssFull:"De lijst is vol ({{max}} nummers). Elk nieuw nummer duwt het oudste eruit.",ssFailed:"Dat lukte niet: {{error}}",ssShowAll:"Alles tonen ({{count}})",ssShowFewer:"Minder tonen"},
+  fr:{ssNowShow:"Afficher le bouton 👍 ou ♥ sous « Lecture en cours »",ssLike:"Ajouter aux Titres likés et à tes titres gardés",ssUnlike:"Dans tes Titres likés. Appuie de nouveau pour le retirer de là et de tes titres gardés",ssLiked:"Ajouté aux Titres likés : {{song}}",ssUnliked:"Retiré des Titres likés : {{song}}",ssLikeFail:"Spotify n'a pas modifié tes Titres likés",ssTitle:"Titres gardés",ssHowtoTitle:"Comment remplir cette liste",ssHowto:"Pendant qu'un titre joue, depuis la radio, ta bibliothèque musicale, Spotify, Pandora ou iHeartRadio, appuie sur 👍 sur la télécommande de l'enceinte. Le titre arrive ici, et avec le Spotify de STR aussi dans tes Titres likés. 👎 dans les 30 secondes le retire.",ssHowtoOld:"Certaines télécommandes plus anciennes n'ont pas de touches pouce. Les boutons 👍 à côté des titres dans Écouté récemment et dans le lecteur font la même chose.",ssRemoteAlt:"Télécommande avec la touche pouce levé mise en évidence",ssEmpty:"Aucun titre gardé pour l'instant",ssSave:"Garder le titre",ssUnsave:"Gardé. Appuie de nouveau pour le retirer de tes titres gardés",ssSaved:"Gardé : {{song}}",ssRemoved:"Retiré : {{song}}",ssNoInfo:"Cette station n'envoie pas d'informations sur le titre en ce moment, il n'y a donc rien à garder.",ssUnsupported:"Cette entrée ne donne aucun titre, rien ne peut donc être gardé.",ssSearch:"Chercher sur Spotify",ssCopy:"Copier",ssCopied:"Copié.",ssRemove:"Retirer",ssUndo:"Annuler",ssPlay:"Lire",ssPlaylist:"Playlist Spotify via {{site}}",ssPlaylistHint:"{{count}} titres copiés. Colle-les dans la zone de texte de la page qui vient de s'ouvrir et connecte-toi à Spotify là-bas.",ssNearly:"{{count}} titres gardés sur {{max}}. Au-delà de {{max}}, les plus anciens disparaissent.",ssFull:"La liste est pleine ({{max}} titres). Chaque nouveau titre pousse le plus ancien dehors.",ssFailed:"Ça n'a pas marché : {{error}}",ssShowAll:"Tout afficher ({{count}})",ssShowFewer:"Afficher moins"},
+  es:{ssNowShow:"Mostrar el botón 👍 o ♥ en «Reproduciendo»",ssLike:"Añadir a Canciones que te gustan y a tus canciones guardadas",ssUnlike:"En tus Canciones que te gustan. Pulsa otra vez para quitarla de ahí y de tus canciones guardadas",ssLiked:"Añadida a Canciones que te gustan: {{song}}",ssUnliked:"Quitada de Canciones que te gustan: {{song}}",ssLikeFail:"Spotify no ha cambiado tus Canciones que te gustan",ssTitle:"Canciones guardadas",ssHowtoTitle:"Cómo llenar esta lista",ssHowto:"Mientras suena una canción, de la radio, tu biblioteca de música, Spotify, Pandora o iHeartRadio, pulsa 👍 en el mando del altavoz. La canción aparece aquí y, con el Spotify de STR, también en tus Canciones que te gustan. 👎 en menos de 30 segundos la quita.",ssHowtoOld:"Algunos mandos antiguos no tienen teclas de pulgar. Los botones 👍 junto a las canciones en Reproducido recientemente y en el reproductor hacen lo mismo.",ssRemoteAlt:"Mando a distancia con la tecla de pulgar arriba resaltada",ssEmpty:"Aún no hay canciones guardadas",ssSave:"Guardar canción",ssUnsave:"Guardada. Pulsa otra vez para quitarla de tus canciones guardadas",ssSaved:"Guardada: {{song}}",ssRemoved:"Quitada: {{song}}",ssNoInfo:"Esta emisora no envía información de la canción ahora mismo, así que no hay nada que guardar.",ssUnsupported:"Esta entrada no indica canciones, así que no se puede guardar nada.",ssSearch:"Buscar en Spotify",ssCopy:"Copiar",ssCopied:"Copiado.",ssRemove:"Quitar",ssUndo:"Deshacer",ssPlay:"Reproducir",ssPlaylist:"Playlist de Spotify con {{site}}",ssPlaylistHint:"{{count}} canciones copiadas. Pégalas en el cuadro de texto de la página que se acaba de abrir e inicia sesión en Spotify allí.",ssNearly:"{{count}} de {{max}} canciones guardadas. Por encima de {{max}} se quitan las más antiguas.",ssFull:"La lista está llena ({{max}} canciones). Cada canción nueva saca la más antigua.",ssFailed:"No funcionó: {{error}}",ssShowAll:"Mostrar todas ({{count}})",ssShowFewer:"Mostrar menos"},
+  pl:{ssNowShow:"Pokazuj przycisk 👍 lub ♥ w sekcji „Teraz odtwarzane”",ssLike:"Dodaj do Polubionych utworów i zapisanych utworów",ssUnlike:"W Polubionych utworach. Naciśnij ponownie, aby usunąć go stamtąd i z zapisanych utworów",ssLiked:"Dodano do Polubionych utworów: {{song}}",ssUnliked:"Usunięto z Polubionych utworów: {{song}}",ssLikeFail:"Spotify nie zmienił Polubionych utworów",ssTitle:"Zapisane utwory",ssHowtoTitle:"Jak wypełnić tę listę",ssHowto:"Gdy gra utwór, z radia, Twojej biblioteki muzycznej, Spotify, Pandory lub iHeartRadio, naciśnij 👍 na pilocie głośnika. Utwór trafi tutaj, a przy Spotify w STR także do Polubionych utworów. 👎 w ciągu 30 sekund go usuwa.",ssHowtoOld:"Niektóre starsze piloty nie mają klawiszy kciuka. Przyciski 👍 przy utworach w Ostatnio odtwarzane i w odtwarzaczu robią to samo.",ssRemoteAlt:"Pilot z wyróżnionym klawiszem kciuk w górę",ssEmpty:"Brak zapisanych utworów",ssSave:"Zapisz utwór",ssUnsave:"Zapisany. Naciśnij ponownie, aby usunąć go z zapisanych utworów",ssSaved:"Zapisano: {{song}}",ssRemoved:"Usunięto: {{song}}",ssNoInfo:"Ta stacja nie wysyła teraz informacji o utworze, więc nie ma czego zapisać.",ssUnsupported:"To wejście nie podaje utworów, więc nie da się nic zapisać.",ssSearch:"Szukaj w Spotify",ssCopy:"Kopiuj",ssCopied:"Skopiowano.",ssRemove:"Usuń",ssUndo:"Cofnij",ssPlay:"Odtwórz",ssPlaylist:"Playlista Spotify przez {{site}}",ssPlaylistHint:"Skopiowano {{count}} utworów. Wklej je w pole tekstowe na stronie, która właśnie się otworzyła, i zaloguj się tam do Spotify.",ssNearly:"Zapisano {{count}} z {{max}} utworów. Powyżej {{max}} najstarsze wypadają.",ssFull:"Lista jest pełna ({{max}} utworów). Każdy nowy utwór wypycha najstarszy.",ssFailed:"Nie udało się: {{error}}",ssShowAll:"Pokaż wszystkie ({{count}})",ssShowFewer:"Pokaż mniej"},
+  tr:{ssNowShow:"“Şimdi çalıyor” bölümünde 👍 veya ♥ düğmesini göster",ssLike:"Beğenilen Şarkılar'a ve kaydedilen şarkılara ekle",ssUnlike:"Beğenilen Şarkılar'da. Oradan ve kaydedilen şarkılardan çıkarmak için yeniden bas",ssLiked:"Beğenilen Şarkılar'a eklendi: {{song}}",ssUnliked:"Beğenilen Şarkılar'dan çıkarıldı: {{song}}",ssLikeFail:"Spotify, Beğenilen Şarkılar'ı değiştirmedi",ssTitle:"Kaydedilen şarkılar",ssHowtoTitle:"Bu liste nasıl dolar",ssHowto:"Radyodan, müzik kitaplığından, Spotify, Pandora ya da iHeartRadio'dan bir şarkı çalarken hoparlörün kumandasında 👍 tuşuna bas. Şarkı buraya gelir, STR'nin Spotify'ında ayrıca Beğenilen Şarkılar'a eklenir. 30 saniye içinde 👎 onu geri alır.",ssHowtoOld:"Bazı eski kumandalarda başparmak tuşları yok. Son çalınanlar ve oynatıcıdaki şarkıların yanındaki 👍 düğmeleri aynısını yapar.",ssRemoteAlt:"Başparmak yukarı tuşu vurgulanmış kumanda",ssEmpty:"Henüz kaydedilen şarkı yok",ssSave:"Şarkıyı kaydet",ssUnsave:"Kaydedildi. Kaydedilen şarkılardan çıkarmak için yeniden bas",ssSaved:"Kaydedildi: {{song}}",ssRemoved:"Çıkarıldı: {{song}}",ssNoInfo:"Bu istasyon şu anda şarkı bilgisi göndermiyor, yani kaydedilecek bir şey yok.",ssUnsupported:"Bu giriş şarkı adı vermiyor, bu yüzden buradan bir şey kaydedilemez.",ssSearch:"Spotify'da ara",ssCopy:"Kopyala",ssCopied:"Kopyalandı.",ssRemove:"Çıkar",ssUndo:"Geri al",ssPlay:"Çal",ssPlaylist:"{{site}} ile Spotify çalma listesi",ssPlaylistHint:"{{count}} şarkı kopyalandı. Az önce açılan sayfadaki metin kutusuna yapıştır ve orada Spotify ile giriş yap.",ssNearly:"{{max}} şarkıdan {{count}} tanesi kaydedildi. {{max}} üzerinde en eskiler çıkar.",ssFull:"Liste dolu ({{max}} şarkı). Her yeni şarkı en eskisini dışarı iter.",ssFailed:"Olmadı: {{error}}",ssShowAll:"Tümünü göster ({{count}})",ssShowFewer:"Daha az göster"},
+  ar:{ssNowShow:"إظهار زر 👍 أو ♥ في «قيد التشغيل الآن»",ssLike:"إضافة إلى الأغاني التي أعجبتك وإلى أغانيك المحفوظة",ssUnlike:"ضمن الأغاني التي أعجبتك. اضغط مرة أخرى لإزالتها منها ومن أغانيك المحفوظة",ssLiked:"أُضيفت إلى الأغاني التي أعجبتك: {{song}}",ssUnliked:"أُزيلت من الأغاني التي أعجبتك: {{song}}",ssLikeFail:"لم يغيّر Spotify الأغاني التي أعجبتك",ssTitle:"الأغاني المحفوظة",ssHowtoTitle:"كيف تملأ هذه القائمة",ssHowto:"أثناء تشغيل أغنية، من الراديو أو مكتبتك الموسيقية أو Spotify أو Pandora أو iHeartRadio، اضغط 👍 على جهاز التحكم بالسمّاعة. تصل الأغنية إلى هنا، ومع Spotify في STR تُضاف أيضًا إلى الأغاني التي أعجبتك. الضغط على 👎 خلال 30 ثانية يزيلها مرة أخرى.",ssHowtoOld:"بعض أجهزة التحكم الأقدم ليس فيها أزرار الإبهام. أزرار 👍 بجانب الأغاني في المشغّل مؤخّرًا وفي المشغّل تفعل الشيء نفسه.",ssRemoteAlt:"جهاز تحكم مع إبراز زر الإبهام لأعلى",ssEmpty:"لا توجد أغانٍ محفوظة بعد",ssSave:"حفظ الأغنية",ssUnsave:"محفوظة. اضغط مرة أخرى لإزالتها من أغانيك المحفوظة",ssSaved:"حُفظت: {{song}}",ssRemoved:"أُزيلت: {{song}}",ssNoInfo:"لا ترسل هذه المحطة معلومات عن الأغنية الآن، لذا لا يوجد ما يُحفظ.",ssUnsupported:"هذا المدخل لا يذكر أسماء الأغاني، لذا لا يمكن حفظ شيء منه.",ssSearch:"البحث في Spotify",ssCopy:"نسخ",ssCopied:"تم النسخ.",ssRemove:"إزالة",ssUndo:"تراجع",ssPlay:"تشغيل",ssPlaylist:"قائمة تشغيل Spotify عبر {{site}}",ssPlaylistHint:"نُسخت {{count}} أغنية. الصقها في مربع النص في الصفحة التي فُتحت للتو وسجّل الدخول إلى Spotify هناك.",ssNearly:"حُفظت {{count}} من {{max}} أغنية. بعد {{max}} تخرج الأقدم.",ssFull:"القائمة ممتلئة ({{max}} أغنية). كل أغنية جديدة تُخرج الأقدم.",ssFailed:"لم ينجح ذلك: {{error}}",ssShowAll:"عرض الكل ({{count}})",ssShowFewer:"عرض أقل"},
+  ja:{ssNowShow:"「再生中」に 👍 または ♥ ボタンを表示",ssLike:"「お気に入りの曲」と保存した曲に追加",ssUnlike:"「お気に入りの曲」に入っています。もう一度押すと、そこと保存した曲から外します",ssLiked:"「お気に入りの曲」に追加しました: {{song}}",ssUnliked:"「お気に入りの曲」から外しました: {{song}}",ssLikeFail:"Spotify の「お気に入りの曲」を変更できませんでした",ssTitle:"保存した曲",ssHowtoTitle:"このリストの増やし方",ssHowto:"ラジオ、ミュージックライブラリ、Spotify、Pandora、iHeartRadio の曲が流れている間に、スピーカーのリモコンの 👍 を押してください。曲がここに入り、STR の Spotify では「お気に入りの曲」にも追加されます。30 秒以内に 👎 を押すと取り消せます。",ssHowtoOld:"古いリモコンには親指キーがないものもあります。最近再生した項目とプレーヤーの曲の横にある 👍 ボタンでも同じことができます。",ssRemoteAlt:"サムズアップキーを強調したリモコン",ssEmpty:"保存した曲はまだありません",ssSave:"曲を保存",ssUnsave:"保存済み。もう一度押すと保存した曲から外します",ssSaved:"保存しました: {{song}}",ssRemoved:"外しました: {{song}}",ssNoInfo:"このステーションは今、曲の情報を送っていないため、保存するものがありません。",ssUnsupported:"この入力は曲名を送らないため、保存できません。",ssSearch:"Spotify で検索",ssCopy:"コピー",ssCopied:"コピーしました。",ssRemove:"外す",ssUndo:"元に戻す",ssPlay:"再生",ssPlaylist:"{{site}} で Spotify プレイリスト",ssPlaylistHint:"{{count}} 曲をコピーしました。今開いたページのテキスト欄に貼り付けて、そこで Spotify にログインしてください。",ssNearly:"{{max}} 曲中 {{count}} 曲を保存済み。{{max}} 曲を超えると古いものから消えます。",ssFull:"リストがいっぱいです ({{max}} 曲)。新しい曲を入れるたびに一番古い曲が消えます。",ssFailed:"うまくいきませんでした: {{error}}",ssShowAll:"すべて表示 ({{count}})",ssShowFewer:"表示を減らす"},
+  lt:{ssNowShow:"Rodyti mygtuką 👍 arba ♥ skiltyje „Dabar grojama“",ssLike:"Pridėti prie Patinkančių dainų ir išsaugotų dainų",ssUnlike:"Yra tavo Patinkančiose dainose. Paspausk dar kartą, kad pašalintum ją iš ten ir iš išsaugotų dainų",ssLiked:"Pridėta prie Patinkančių dainų: {{song}}",ssUnliked:"Pašalinta iš Patinkančių dainų: {{song}}",ssLikeFail:"„Spotify“ nepakeitė tavo Patinkančių dainų",ssTitle:"Išsaugotos dainos",ssHowtoTitle:"Kaip užpildyti šį sąrašą",ssHowto:"Kol groja daina iš radijo, tavo muzikos bibliotekos, Spotify, Pandora ar iHeartRadio, paspausk 👍 garsiakalbio pultelyje. Daina atsidurs čia, o per STR Spotify ir tavo Patinkančiose dainose. 👎 per 30 sekundžių ją pašalina.",ssHowtoOld:"Kai kurie senesni pulteliai neturi nykščio mygtukų. 👍 mygtukai prie dainų skiltyje Neseniai grota ir grotuve daro tą patį.",ssRemoteAlt:"Pultelis su paryškintu nykščio aukštyn mygtuku",ssEmpty:"Išsaugotų dainų dar nėra",ssSave:"Išsaugoti dainą",ssUnsave:"Išsaugota. Paspausk dar kartą, kad pašalintum ją iš išsaugotų dainų",ssSaved:"Išsaugota: {{song}}",ssRemoved:"Pašalinta: {{song}}",ssNoInfo:"Ši stotis dabar nesiunčia informacijos apie dainą, todėl nėra ką išsaugoti.",ssUnsupported:"Šis įvadas neperduoda dainų pavadinimų, todėl nieko negalima išsaugoti.",ssSearch:"Ieškoti Spotify",ssCopy:"Kopijuoti",ssCopied:"Nukopijuota.",ssRemove:"Pašalinti",ssUndo:"Atšaukti",ssPlay:"Groti",ssPlaylist:"Spotify grojaraštis per {{site}}",ssPlaylistHint:"Nukopijuota dainų: {{count}}. Įklijuok jas ką tik atsidariusio puslapio teksto laukelyje ir ten prisijunk prie Spotify.",ssNearly:"Išsaugota {{count}} iš {{max}} dainų. Virš {{max}} seniausios iškrenta.",ssFull:"Sąrašas pilnas ({{max}} dainų). Kiekviena nauja daina išstumia seniausią.",ssFailed:"Nepavyko: {{error}}",ssShowAll:"Rodyti visas ({{count}})",ssShowFewer:"Rodyti mažiau"},
+  lv:{ssNowShow:"Rādīt pogu 👍 vai ♥ sadaļā “Tagad atskaņo”",ssLike:"Pievienot Iecienītajām dziesmām un saglabātajām dziesmām",ssUnlike:"Ir tavās Iecienītajās dziesmās. Nospied vēlreiz, lai to izņemtu no turienes un no saglabātajām dziesmām",ssLiked:"Pievienota Iecienītajām dziesmām: {{song}}",ssUnliked:"Izņemta no Iecienītajām dziesmām: {{song}}",ssLikeFail:"Spotify nemainīja tavas Iecienītās dziesmas",ssTitle:"Saglabātās dziesmas",ssHowtoTitle:"Kā aizpildīt šo sarakstu",ssHowto:"Kamēr skan dziesma no radio, tavas mūzikas bibliotēkas, Spotify, Pandora vai iHeartRadio, nospied 👍 uz skaļruņa tālvadības pults. Dziesma nonāk šeit, bet ar STR Spotify arī tavās Iecienītajās dziesmās. 👎 30 sekunžu laikā to noņem.",ssHowtoOld:"Dažām vecākām pultīm nav īkšķa taustiņu. 👍 pogas pie dziesmām sadaļā Nesen atskaņotie un atskaņotājā dara to pašu.",ssRemoteAlt:"Tālvadības pults ar izceltu īkšķa uz augšu taustiņu",ssEmpty:"Vēl nav saglabātu dziesmu",ssSave:"Saglabāt dziesmu",ssUnsave:"Saglabāta. Nospied vēlreiz, lai to izņemtu no saglabātajām dziesmām",ssSaved:"Saglabāta: {{song}}",ssRemoved:"Noņemta: {{song}}",ssNoInfo:"Šī stacija pašlaik nesūta informāciju par dziesmu, tāpēc nav ko saglabāt.",ssUnsupported:"Šī ieeja nesūta dziesmu nosaukumus, tāpēc neko nevar saglabāt.",ssSearch:"Meklēt Spotify",ssCopy:"Kopēt",ssCopied:"Nokopēts.",ssRemove:"Noņemt",ssUndo:"Atsaukt",ssPlay:"Atskaņot",ssPlaylist:"Spotify saraksts ar {{site}}",ssPlaylistHint:"Nokopētas {{count}} dziesmas. Ielīmē tās tikko atvērtās lapas teksta laukā un tur pieslēdzies Spotify.",ssNearly:"Saglabātas {{count}} no {{max}} dziesmām. Virs {{max}} vecākās izkrīt.",ssFull:"Saraksts ir pilns ({{max}} dziesmas). Katra jauna dziesma izstumj vecāko.",ssFailed:"Neizdevās: {{error}}",ssShowAll:"Rādīt visas ({{count}})",ssShowFewer:"Rādīt mazāk"},
+  uk:{ssNowShow:"Показувати кнопку 👍 або ♥ у розділі «Зараз грає»",ssLike:"Додати до вподобаних і до збережених пісень",ssUnlike:"У твоїх вподобаних піснях. Натисни ще раз, щоб прибрати її звідти та зі збережених пісень",ssLiked:"Додано до вподобаних пісень: {{song}}",ssUnliked:"Прибрано з вподобаних пісень: {{song}}",ssLikeFail:"Spotify не змінив твої вподобані пісні",ssTitle:"Збережені пісні",ssHowtoTitle:"Як заповнити цей список",ssHowto:"Поки грає пісня з радіо, твоєї музичної бібліотеки, Spotify, Pandora чи iHeartRadio, натисни 👍 на пульті колонки. Пісня потрапить сюди, а у Spotify через STR ще й до вподобаних пісень. 👎 протягом 30 секунд прибирає її.",ssHowtoOld:"Деякі старші пульти не мають кнопок з пальцем. Кнопки 👍 біля пісень у «Нещодавно відтворене» і в плеєрі роблять те саме.",ssRemoteAlt:"Пульт із виділеною кнопкою «палець угору»",ssEmpty:"Збережених пісень ще немає",ssSave:"Зберегти пісню",ssUnsave:"Збережено. Натисни ще раз, щоб прибрати її зі збережених пісень",ssSaved:"Збережено: {{song}}",ssRemoved:"Прибрано: {{song}}",ssNoInfo:"Ця станція зараз не надсилає відомостей про пісню, тож зберігати нічого.",ssUnsupported:"Цей вхід не передає назв пісень, тож зберегти нічого не можна.",ssSearch:"Шукати в Spotify",ssCopy:"Копіювати",ssCopied:"Скопійовано.",ssRemove:"Прибрати",ssUndo:"Скасувати",ssPlay:"Відтворити",ssPlaylist:"Плейлист Spotify через {{site}}",ssPlaylistHint:"Скопійовано пісень: {{count}}. Встав їх у текстове поле на сторінці, що щойно відкрилася, і ввійди там у Spotify.",ssNearly:"Збережено {{count}} з {{max}} пісень. Понад {{max}} найстаріші випадають.",ssFull:"Список повний ({{max}} пісень). Кожна нова пісня витісняє найстарішу.",ssFailed:"Не вдалося: {{error}}",ssShowAll:"Показати всі ({{count}})",ssShowFewer:"Показати менше"},
+  zh:{ssNowShow:"在“正在播放”中显示 👍 或 ♥ 按钮",ssLike:"添加到“已点赞的歌曲”和收藏的歌曲",ssUnlike:"已在“已点赞的歌曲”中。再按一次可从那里和收藏的歌曲中移除",ssLiked:"已添加到“已点赞的歌曲”：{{song}}",ssUnliked:"已从“已点赞的歌曲”中移除：{{song}}",ssLikeFail:"Spotify 没有更改你的“已点赞的歌曲”",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填充这个列表",ssHowto:"在播放电台、音乐库、Spotify、Pandora 或 iHeartRadio 的歌曲时，按音箱遥控器上的 👍。歌曲会出现在这里，在 STR 的 Spotify 上还会加入你的“已点赞的歌曲”。30 秒内按 👎 可以撤回。",ssHowtoOld:"一些旧的遥控器没有点赞键。最近播放和播放器里歌曲旁边的 👍 按钮也能做到。",ssRemoteAlt:"突出显示点赞键的遥控器",ssEmpty:"还没有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次可从收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"这个电台现在没有发送歌曲信息，所以没有可收藏的内容。",ssUnsupported:"这个输入源不提供歌曲名称，所以无法收藏。",ssSearch:"在 Spotify 中搜索",ssCopy:"复制",ssCopied:"已复制。",ssRemove:"移除",ssUndo:"撤销",ssPlay:"播放",ssPlaylist:"通过 {{site}} 创建 Spotify 播放列表",ssPlaylistHint:"已复制 {{count}} 首歌曲。请粘贴到刚打开的页面的文本框中，并在那里登录 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超过 {{max}} 首时最早的会被移除。",ssFull:"列表已满（{{max}} 首）。每首新歌都会挤掉最早的一首。",ssFailed:"没有成功：{{error}}",ssShowAll:"全部显示（{{count}}）",ssShowFewer:"收起"},
+  pt:{ssNowShow:"Mostrar o botão 👍 ou ♥ em “Tocando agora”",ssLike:"Adicionar às Músicas Curtidas e às suas músicas salvas",ssUnlike:"Nas suas Músicas Curtidas. Aperte de novo para tirá-la de lá e das suas músicas salvas",ssLiked:"Adicionada às Músicas Curtidas: {{song}}",ssUnliked:"Removida das Músicas Curtidas: {{song}}",ssLikeFail:"O Spotify não alterou as suas Músicas Curtidas",ssTitle:"Músicas salvas",ssHowtoTitle:"Como encher esta lista",ssHowto:"Enquanto toca uma música, do rádio, da sua biblioteca de música, do Spotify, Pandora ou iHeartRadio, aperte 👍 no controle remoto da caixa de som. A música vem para cá e, no Spotify do STR, também para as suas Músicas Curtidas. 👎 em até 30 segundos a tira de novo.",ssHowtoOld:"Alguns controles mais antigos não têm teclas de polegar. Os botões 👍 ao lado das músicas em Tocadas recentemente e no player fazem o mesmo.",ssRemoteAlt:"Controle remoto com a tecla de joinha destacada",ssEmpty:"Nenhuma música salva ainda",ssSave:"Salvar música",ssUnsave:"Salva. Aperte de novo para tirá-la das suas músicas salvas",ssSaved:"Salva: {{song}}",ssRemoved:"Removida: {{song}}",ssNoInfo:"Esta estação não está enviando informações da música agora, então não há nada para salvar.",ssUnsupported:"Esta entrada não informa músicas, então não dá para salvar nada.",ssSearch:"Buscar no Spotify",ssCopy:"Copiar",ssCopied:"Copiado.",ssRemove:"Remover",ssUndo:"Desfazer",ssPlay:"Tocar",ssPlaylist:"Playlist do Spotify via {{site}}",ssPlaylistHint:"{{count}} músicas copiadas. Cole-as na caixa de texto da página que acabou de abrir e entre com o Spotify lá.",ssNearly:"{{count}} de {{max}} músicas salvas. Acima de {{max}} as mais antigas saem.",ssFull:"A lista está cheia ({{max}} músicas). Cada música nova empurra a mais antiga para fora.",ssFailed:"Não deu certo: {{error}}",ssShowAll:"Mostrar todas ({{count}})",ssShowFewer:"Mostrar menos"},
+  sv:{ssNowShow:"Visa knappen 👍 eller ♥ under ”Spelas nu”",ssLike:"Lägg till i Gillade låtar och dina sparade låtar",ssUnlike:"Finns i Gillade låtar. Tryck igen för att ta bort den därifrån och från dina sparade låtar",ssLiked:"Tillagd i Gillade låtar: {{song}}",ssUnliked:"Borttagen från Gillade låtar: {{song}}",ssLikeFail:"Spotify ändrade inte dina Gillade låtar",ssTitle:"Sparade låtar",ssHowtoTitle:"Så fyller du listan",ssHowto:"Medan en låt spelas, från radio, ditt musikbibliotek, Spotify, Pandora eller iHeartRadio, tryck på 👍 på högtalarens fjärrkontroll. Låten hamnar här, och med STR:s Spotify även i Gillade låtar. 👎 inom 30 sekunder tar bort den igen.",ssHowtoOld:"Vissa äldre fjärrkontroller saknar tumknappar. 👍 knapparna vid låtarna i Senast spelat och i spelaren gör samma sak.",ssRemoteAlt:"Fjärrkontroll med tummen upp-knappen markerad",ssEmpty:"Inga sparade låtar än",ssSave:"Spara låt",ssUnsave:"Sparad. Tryck igen för att ta bort den från dina sparade låtar",ssSaved:"Sparad: {{song}}",ssRemoved:"Borttagen: {{song}}",ssNoInfo:"Den här stationen skickar ingen låtinformation just nu, så det finns inget att spara.",ssUnsupported:"Den här ingången skickar inga låtnamn, så inget kan sparas härifrån.",ssSearch:"Sök på Spotify",ssCopy:"Kopiera",ssCopied:"Kopierat.",ssRemove:"Ta bort",ssUndo:"Ångra",ssPlay:"Spela",ssPlaylist:"Spotify-spellista via {{site}}",ssPlaylistHint:"{{count}} låtar kopierade. Klistra in dem i textrutan på sidan som just öppnades och logga in med Spotify där.",ssNearly:"{{count}} av {{max}} låtar sparade. Över {{max}} faller de äldsta bort.",ssFull:"Listan är full ({{max}} låtar). Varje ny låt knuffar ut den äldsta.",ssFailed:"Det fungerade inte: {{error}}",ssShowAll:"Visa alla ({{count}})",ssShowFewer:"Visa färre"},
+  da:{ssNowShow:"Vis knappen 👍 eller ♥ under »Spiller nu«",ssLike:"Føj til dine likede sange og dine gemte sange",ssUnlike:"I dine likede sange. Tryk igen for at fjerne den derfra og fra dine gemte sange",ssLiked:"Føjet til dine likede sange: {{song}}",ssUnliked:"Fjernet fra dine likede sange: {{song}}",ssLikeFail:"Spotify ændrede ikke dine likede sange",ssTitle:"Gemte sange",ssHowtoTitle:"Sådan fylder du listen",ssHowto:"Mens en sang spiller, fra radioen, dit musikbibliotek, Spotify, Pandora eller iHeartRadio, så tryk på 👍 på højttalerens fjernbetjening. Sangen havner her, og med STR's Spotify også i dine likede sange. 👎 inden for 30 sekunder fjerner den igen.",ssHowtoOld:"Nogle ældre fjernbetjeninger har ingen tommelfingertaster. 👍 knapperne ved sangene i Senest afspillet og i afspilleren gør det samme.",ssRemoteAlt:"Fjernbetjening med tommelfinger op-tasten fremhævet",ssEmpty:"Ingen gemte sange endnu",ssSave:"Gem sang",ssUnsave:"Gemt. Tryk igen for at fjerne den fra dine gemte sange",ssSaved:"Gemt: {{song}}",ssRemoved:"Fjernet: {{song}}",ssNoInfo:"Denne station sender ingen sanginformation lige nu, så der er intet at gemme.",ssUnsupported:"Denne indgang sender ingen sangnavne, så intet kan gemmes herfra.",ssSearch:"Søg på Spotify",ssCopy:"Kopiér",ssCopied:"Kopieret.",ssRemove:"Fjern",ssUndo:"Fortryd",ssPlay:"Afspil",ssPlaylist:"Spotify-playliste via {{site}}",ssPlaylistHint:"{{count}} sange kopieret. Indsæt dem i tekstfeltet på siden, der lige åbnede, og log ind med Spotify der.",ssNearly:"{{count}} af {{max}} sange gemt. Over {{max}} forsvinder de ældste.",ssFull:"Listen er fuld ({{max}} sange). Hver ny sang skubber den ældste ud.",ssFailed:"Det lykkedes ikke: {{error}}",ssShowAll:"Vis alle ({{count}})",ssShowFewer:"Vis færre"},
+  nb:{ssNowShow:"Vis 👍/♥-knappen under «Spilles nå»",ssLike:"Legg til i Likte sanger og de lagrede låtene dine",ssUnlike:"I Likte sanger. Trykk igjen for å ta den ut derfra og fra de lagrede låtene dine",ssLiked:"Lagt til i Likte sanger: {{song}}",ssUnliked:"Fjernet fra Likte sanger: {{song}}",ssLikeFail:"Spotify endret ikke Likte sanger",ssTitle:"Lagrede låter",ssHowtoTitle:"Slik fyller du listen",ssHowto:"Mens en låt spilles, fra radio, musikkbiblioteket ditt, Spotify, Pandora eller iHeartRadio, trykk 👍 på høyttalerens fjernkontroll. Låten havner her, og med STRs Spotify også i Likte sanger. 👎 innen 30 sekunder tar den bort igjen.",ssHowtoOld:"Noen eldre fjernkontroller har ingen tommeltaster. 👍 knappene ved låtene i Nylig spilt og i spilleren gjør det samme.",ssRemoteAlt:"Fjernkontroll med tommel opp-tasten fremhevet",ssEmpty:"Ingen lagrede låter ennå",ssSave:"Lagre låt",ssUnsave:"Lagret. Trykk igjen for å ta den ut av de lagrede låtene dine",ssSaved:"Lagret: {{song}}",ssRemoved:"Fjernet: {{song}}",ssNoInfo:"Denne stasjonen sender ingen låtinformasjon akkurat nå, så det er ingenting å lagre.",ssUnsupported:"Denne inngangen sender ingen låtnavn, så ingenting kan lagres herfra.",ssSearch:"Søk på Spotify",ssCopy:"Kopier",ssCopied:"Kopiert.",ssRemove:"Fjern",ssUndo:"Angre",ssPlay:"Spill av",ssPlaylist:"Spotify-spilleliste via {{site}}",ssPlaylistHint:"{{count}} låter kopiert. Lim dem inn i tekstfeltet på siden som nettopp åpnet seg, og logg inn med Spotify der.",ssNearly:"{{count}} av {{max}} låter lagret. Over {{max}} faller de eldste ut.",ssFull:"Listen er full ({{max}} låter). Hver nye låt skyver ut den eldste.",ssFailed:"Det virket ikke: {{error}}",ssShowAll:"Vis alle ({{count}})",ssShowFewer:"Vis færre"},
+  fi:{ssNowShow:"Näytä 👍/♥-painike kohdassa ”Nyt soi”",ssLike:"Lisää Tykättyihin kappaleisiin ja tallennettuihin kappaleisiin",ssUnlike:"Tykätyissä kappaleissa. Paina uudelleen poistaaksesi sen sieltä ja tallennetuista kappaleista",ssLiked:"Lisätty Tykättyihin kappaleisiin: {{song}}",ssUnliked:"Poistettu Tykätyistä kappaleista: {{song}}",ssLikeFail:"Spotify ei muuttanut Tykättyjä kappaleitasi",ssTitle:"Tallennetut kappaleet",ssHowtoTitle:"Näin täytät listan",ssHowto:"Kun kappale soi radiosta, musiikkikirjastostasi, Spotifysta, Pandorasta tai iHeartRadiosta, paina 👍 kaiuttimen kaukosäätimestä. Kappale tulee tänne, ja STR:n Spotifyssa myös Tykätyt kappaleet -listaan. 👎 30 sekunnin sisällä poistaa sen.",ssHowtoOld:"Joissakin vanhemmissa kaukosäätimissä ei ole peukalonäppäimiä. Kappaleiden vieressä olevat 👍 painikkeet kohdassa Viimeksi soitetut ja soittimessa tekevät saman.",ssRemoteAlt:"Kaukosäädin, jonka peukku ylös -näppäin on korostettu",ssEmpty:"Ei vielä tallennettuja kappaleita",ssSave:"Tallenna kappale",ssUnsave:"Tallennettu. Paina uudelleen poistaaksesi sen tallennetuista kappaleista",ssSaved:"Tallennettu: {{song}}",ssRemoved:"Poistettu: {{song}}",ssNoInfo:"Tämä asema ei juuri nyt lähetä kappaletietoja, joten tallennettavaa ei ole.",ssUnsupported:"Tämä tulo ei kerro kappaleiden nimiä, joten mitään ei voi tallentaa.",ssSearch:"Hae Spotifysta",ssCopy:"Kopioi",ssCopied:"Kopioitu.",ssRemove:"Poista",ssUndo:"Kumoa",ssPlay:"Toista",ssPlaylist:"Spotify-soittolista palvelussa {{site}}",ssPlaylistHint:"{{count}} kappaletta kopioitu. Liitä ne juuri avautuneen sivun tekstikenttään ja kirjaudu siellä Spotifyyn.",ssNearly:"{{count}}/{{max}} kappaletta tallennettu. Yli {{max}} vanhimmat putoavat pois.",ssFull:"Lista on täynnä ({{max}} kappaletta). Jokainen uusi kappale työntää vanhimman pois.",ssFailed:"Se ei onnistunut: {{error}}",ssShowAll:"Näytä kaikki ({{count}})",ssShowFewer:"Näytä vähemmän"},
+  it:{ssNowShow:"Mostra il pulsante 👍 o ♥ in «In riproduzione»",ssLike:"Aggiungi ai Brani che ti piacciono e ai tuoi brani salvati",ssUnlike:"Nei tuoi Brani che ti piacciono. Premi di nuovo per toglierlo da lì e dai tuoi brani salvati",ssLiked:"Aggiunto ai Brani che ti piacciono: {{song}}",ssUnliked:"Tolto dai Brani che ti piacciono: {{song}}",ssLikeFail:"Spotify non ha modificato i tuoi Brani che ti piacciono",ssTitle:"Brani salvati",ssHowtoTitle:"Come riempire questo elenco",ssHowto:"Mentre suona un brano, dalla radio, dalla tua libreria musicale, da Spotify, Pandora o iHeartRadio, premi 👍 sul telecomando dell’altoparlante. Il brano arriva qui e, con lo Spotify di STR, anche nei tuoi Brani che ti piacciono. 👎 entro 30 secondi lo toglie di nuovo.",ssHowtoOld:"Alcuni telecomandi più vecchi non hanno i tasti pollice. I pulsanti 👍 accanto ai brani in Ascoltati di recente e nel lettore fanno la stessa cosa.",ssRemoteAlt:"Telecomando con il tasto pollice in su evidenziato",ssEmpty:"Ancora nessun brano salvato",ssSave:"Salva il brano",ssUnsave:"Salvato. Premi di nuovo per toglierlo dai tuoi brani salvati",ssSaved:"Salvato: {{song}}",ssRemoved:"Rimosso: {{song}}",ssNoInfo:"Questa stazione non invia informazioni sul brano in questo momento, quindi non c’è nulla da salvare.",ssUnsupported:"Questo ingresso non indica i brani, quindi da qui non si può salvare nulla.",ssSearch:"Cerca su Spotify",ssCopy:"Copia",ssCopied:"Copiato.",ssRemove:"Rimuovi",ssUndo:"Annulla",ssPlay:"Riproduci",ssPlaylist:"Playlist Spotify tramite {{site}}",ssPlaylistHint:"{{count}} brani copiati. Incollali nella casella di testo della pagina appena aperta e accedi lì con Spotify.",ssNearly:"{{count}} brani salvati su {{max}}. Oltre {{max}} escono i più vecchi.",ssFull:"L’elenco è pieno ({{max}} brani). Ogni nuovo brano fa uscire il più vecchio.",ssFailed:"Non ha funzionato: {{error}}",ssShowAll:"Mostra tutti ({{count}})",ssShowFewer:"Mostra meno"},
+  'zh-Hant':{ssNowShow:"在「正在播放」中顯示 👍 或 ♥ 按鈕",ssLike:"加入「已按讚的歌曲」和收藏的歌曲",ssUnlike:"已在「已按讚的歌曲」中。再按一次即可從那裡和收藏的歌曲中移除",ssLiked:"已加入「已按讚的歌曲」：{{song}}",ssUnliked:"已從「已按讚的歌曲」中移除：{{song}}",ssLikeFail:"Spotify 沒有變更你的「已按讚的歌曲」",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填滿這個清單",ssHowto:"在播放電台、音樂庫、Spotify、Pandora 或 iHeartRadio 的歌曲時，按喇叭遙控器上的 👍。歌曲會出現在這裡，在 STR 的 Spotify 上還會加入你的「已按讚的歌曲」。30 秒內按 👎 可以撤回。",ssHowtoOld:"有些舊遙控器沒有大拇指鍵。最近播放和播放器中歌曲旁的 👍 按鈕也能做到。",ssRemoteAlt:"突顯大拇指向上鍵的遙控器",ssEmpty:"還沒有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次即可從收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"這個電台目前沒有傳送歌曲資訊，所以沒有可收藏的內容。",ssUnsupported:"這個輸入來源不提供歌曲名稱，所以無法收藏。",ssSearch:"在 Spotify 中搜尋",ssCopy:"複製",ssCopied:"已複製。",ssRemove:"移除",ssUndo:"復原",ssPlay:"播放",ssPlaylist:"透過 {{site}} 建立 Spotify 播放清單",ssPlaylistHint:"已複製 {{count}} 首歌曲。請貼到剛開啟的頁面的文字方塊中，並在那裡登入 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超過 {{max}} 首時最舊的會被移除。",ssFull:"清單已滿（{{max}} 首）。每首新歌都會擠掉最舊的一首。",ssFailed:"沒有成功：{{error}}",ssShowAll:"全部顯示（{{count}}）",ssShowFewer:"收起"},
 };
 // The stereo pair card on the Speakers tab (#2796), one locale per line;
 // pickDict merges it like the others and every locale carries every key.
@@ -3290,11 +3339,13 @@ function nowNote(note) {
 }
 // setNow renders the now-playing card and clears its loading state. art is the
 // running song's cover (nowArtOf), station the running radio station
-// (nowStationOf); a message in the card has neither.
-function setNow(name, state, art, station) {
+// (nowStationOf); a message in the card has neither. from is the small line
+// under both: the service and playlist a song comes from.
+function setNow(name, state, art, station, from) {
   paintNowArt(art || null);
   paintNowFav(station || null);
-  document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '');
+  document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '') +
+    (from ? '<div class="st src cut1" title="' + escapeHtml(from) + '">' + escapeHtml(from) + '</div>' : '');
   document.getElementById('statusCard').classList.remove('loading');
 }
 // press gives a momentary tap highlight on a control button.
@@ -4202,7 +4253,10 @@ async function loadPresets() {
   // and a repaint replaces the tiles, which would take the half-typed name away
   // under the user's fingers.
   if (renamingSlot) return;
+  const readNo = ++presetReads;
   const raw = await api('/api/presets');
+  // A slow answer that was overtaken by a newer one is old news.
+  if (readNo < presetReadShown) return;
   const grid = document.getElementById('presets');
   const painted = !!grid.querySelector('.preset');
   // A failed read (api returns null: the fetch threw or the speaker answered
@@ -4221,7 +4275,12 @@ async function loadPresets() {
     if (ui2On) ui2GridNote(grid, 'offline');
     return;
   }
-  const list = Array.isArray(raw) ? raw : [];
+  presetReadShown = readNo;
+  presetServerList = Array.isArray(raw) ? raw : [];
+  // A key being saved keeps showing what is being saved: this list may have
+  // been read before the speaker had it (keyWrites).
+  dropDoneKeyWrites(readNo);
+  const list = withKeyWrites(presetServerList);
   const sig = presetSig(list);
   if (sig === lastPresetSig && painted) {
     // Nothing changed: the tiles stay as they are. A missing cover is asked
@@ -4235,6 +4294,82 @@ async function loadPresets() {
   renderPresetGrid();
   paintXferBtn();
   askKeyBlocks(false);
+}
+
+/* A key shows a change at once
+   =========================================================================
+   A save took seconds to reach its key: the page asked the speaker what plays,
+   sent the save, waited for an answer the agent gives only after its own look
+   at the station and the speaker's own key list, and then read the keys again.
+   Until then the key showed the old station, which read as a save that failed.
+
+   keyWrites holds one entry per key with a change under way: p is what the key
+   shows meanwhile (null for an empty key, undefined for "as it was", when the
+   page cannot tell what the speaker will store). The entry lies over the
+   speaker's list in every place that reads lastPresetList. When the speaker
+   confirms, the entry stays until a list arrives whose read BEGAN after that,
+   so a list read earlier never brings the old content back; when it refuses,
+   the entry goes and the key shows its old content again. */
+var keyWrites = {};
+var presetReads = 0, presetReadShown = 0;
+var presetServerList = null;
+var KEY_SAVED_MS = 500;
+var keySavedAt = {};
+function withKeyWrites(list) {
+  var out = (list || []).filter(function (p) { var w = p && keyWrites[p.slot]; return !w || w.p === undefined; });
+  Object.keys(keyWrites).forEach(function (n) {
+    var w = keyWrites[n];
+    if (w.p) out.push(Object.assign({}, w.p, { slot: w.slot }));
+  });
+  return out.sort(function (a, b) { return a.slot - b.slot; });
+}
+function dropDoneKeyWrites(readNo) {
+  Object.keys(keyWrites).forEach(function (n) {
+    if (keyWrites[n].done && readNo > keyWrites[n].reads) delete keyWrites[n];
+  });
+}
+function keyWriteBegin(slot, p) {
+  var w = { slot: slot, p: p, done: false, reads: 0 };
+  keyWrites[slot] = w;
+  delete keySavedAt[slot];
+  paintKeyWrite(slot);
+  return w;
+}
+// keyWriteDone: the speaker confirmed. stored is what it says the key holds
+// now; without it the key keeps what it shows. A newer change of the same key
+// owns the display.
+function keyWriteDone(w, stored) {
+  if (!w || keyWrites[w.slot] !== w) return;
+  w.done = true;
+  w.reads = presetReads;
+  if (stored !== undefined) w.p = stored;
+  keySavedAt[w.slot] = Date.now();
+  paintKeyWrite(w.slot);
+}
+function keyWriteFail(w) {
+  if (!w || keyWrites[w.slot] !== w) return;
+  delete keyWrites[w.slot];
+  paintKeyWrite(w.slot);
+}
+// storedPreset is the preset in a save's answer, or undefined.
+function storedPreset(r, slot) {
+  var b = r && r.body;
+  return b && typeof b === 'object' && b.slot === slot && typeof b.name === 'string' ? b : undefined;
+}
+// paintKeyWrite shows a change on its key. The tile stays the same element
+// where it can: a finger may still be on it.
+function paintKeyWrite(slot) {
+  if (presetServerList === null) return; // the keys were never read
+  var was = lastPresetList || [];
+  lastPresetList = withKeyWrites(presetServerList);
+  var grid = document.getElementById('presets');
+  if (!grid || !grid.querySelector('.preset')) return; // the offline note stands there
+  lastPresetSig = presetSig(lastPresetList);
+  spBlockPainted = spKeyBlockSig(lastPresetList);
+  var tile = grid.querySelector('.preset[data-slot="' + slot + '"]');
+  if (!tile || !was.length !== !lastPresetList.length || row2Filled(was) !== row2Filled(lastPresetList)) renderPresetGrid();
+  else paintKey(tile, slot, lastPresetList);
+  paintXferBtn();
 }
 
 /* The second row of keys (#1110)
@@ -4521,6 +4656,8 @@ function keyBlockWhy(block) {
 function renderPresetGrid() {
   const grid = document.getElementById('presets');
   if (!grid || renamingSlot) return;
+  // Not under a finger: the press would be lost with its tile (holdEnd).
+  if (holdActive) { holdRepaint = true; return; }
   const list = lastPresetList || [];
   const row = presetRowsOK ? presetRow : 1;
   spBlockPainted = spKeyBlockSig(list);
@@ -4551,33 +4688,66 @@ function renderPresetGrid() {
     if (ui2On) ui2GridNote(grid, 'empty');
   }
   rowSlots(row).forEach(function (i) {
-    const p = list.find(x => x.slot === i);
     const div = document.createElement('div');
-    div.className = 'preset' + (p ? '' : ' empty');
     div.dataset.slot = String(i);
-    if (p) {
-      const nm = p.name || (T.presetWord + ' ' + keyName(i));
-      div.setAttribute('role','button'); div.tabIndex = 0;
-      div.onclick = () => { if (consumeHold(div)) return; playSlot(i, div, nm); };
-      div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
-      const kb = spKeyBlock(p, spBlockInfo);
-      if (kb) div.dataset.kb = kb.kind;
-      div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keyServiceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
-        '</div>';
-      var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');
-      div.classList.add('has-art'); div.insertBefore(art, div.firstChild);
-      div.appendChild(renameButton(div, i, nm));
-    }
-    else {
-      div.innerHTML = '<div class="num">' + keyNumHTML(i) + '</div><div class="name">' + escapeHtml(T.empty) + '</div>';
-      div.onclick = () => { consumeHold(div); };
-    }
+    paintKey(div, i, list);
     attachHoldSave(div, i);
-    // The tapped tile keeps its highlight across a rebuild: the grid is
-    // redrawn whenever the desktop app changes a preset, and losing the marker
-    // then would look like the speaker forgot what it is playing.
-    if (i === litSlot) div.classList.add('active');
     grid.appendChild(div);
+  });
+}
+// paintKey fills one key's tile from the list: a new tile (renderPresetGrid)
+// or the one on screen (paintKeyWrite), whose content is only touched when it
+// changes.
+function paintKey(div, i, list) {
+  const p = list.find(x => x.slot === i);
+  const kb = p ? spKeyBlock(p, spBlockInfo) : null;
+  const w = keyWrites[i];
+  const saving = !!w && !w.done;
+  const keep = ['holding', 'filling'].filter(c => div.classList.contains(c));
+  div.className = ['preset', p ? 'has-art' : 'empty'].concat(keep).join(' ');
+  if (saving) { div.classList.add('saving'); div.setAttribute('aria-busy', 'true'); }
+  else {
+    div.removeAttribute('aria-busy');
+    if (Date.now() - (keySavedAt[i] || 0) < KEY_SAVED_MS) div.classList.add('saved');
+  }
+  // The tapped tile keeps its highlight across a rebuild: the grid is
+  // redrawn whenever the desktop app changes a preset, and losing the marker
+  // then would look like the speaker forgot what it is playing.
+  if (i === litSlot) div.classList.add('active');
+  const sig = presetSig(p ? [p] : []) + '|' + (kb ? kb.kind + !!kb.premium : '');
+  if (div.keySig === sig) return;
+  div.keySig = sig;
+  if (p) {
+    const nm = p.name || (T.presetWord + ' ' + keyName(i));
+    div.setAttribute('role','button'); div.tabIndex = 0;
+    div.onclick = () => { if (consumeHold(i)) return; playSlot(i, div, nm); };
+    div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
+    if (kb) div.dataset.kb = kb.kind; else delete div.dataset.kb;
+    div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keyServiceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
+      '</div>';
+    var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');
+    keepKeyArt(art, p);
+    div.classList.add('has-art'); div.insertBefore(art, div.firstChild);
+    div.appendChild(renameButton(div, i, nm));
+  }
+  else {
+    div.removeAttribute('role'); div.removeAttribute('tabindex'); delete div.dataset.kb;
+    div.onkeydown = null;
+    div.innerHTML = '<div class="num">' + keyNumHTML(i) + '</div><div class="name">' + escapeHtml(T.empty) + '</div>';
+    div.onclick = () => { consumeHold(i); };
+  }
+}
+// keepKeyArt keeps a cover on screen while its key's candidates change: the
+// speaker stores more of them than the page showed at the save, and walking
+// the new list put the stand-in between the cover and the same cover.
+var keyArtShown = {};
+function keepKeyArt(img, p) {
+  var id = p.uri || p.stream_url || (p.native && p.native.location) || '';
+  if (!id) return;
+  if (/^data:/.test(img.getAttribute('src') || '') && keyArtShown[id]) img.src = keyArtShown[id];
+  img.addEventListener('load', function () {
+    var src = img.getAttribute('src') || '';
+    if (!/^data:/.test(src)) keyArtShown[id] = src;
   });
 }
 // The hint's link opens the Find tab with the search field ready.
@@ -5033,10 +5203,14 @@ function startRename(tile, slot, current) {
     settled = true;
     var name = input.value.trim();
     if (!name || name === current) { repaint(); return; }
-    var r = await api('/api/presets/' + slot, 'PATCH', { name: name });
+    // The new name shows at once: the agent answers only after it has put the
+    // name into the speaker's own key list as well.
+    var p = (lastPresetList || []).find(function (x) { return x && x.slot === slot; });
     renamingSlot = 0;
-    if (!r) setNow(T.renFail, '');
-    lastPresetSig = null;
+    var w = keyWriteBegin(slot, p ? Object.assign({}, p, { name: name }) : undefined);
+    var r = await api('/api/presets/' + slot, 'PATCH', { name: name });
+    if (r) keyWriteDone(w, storedPreset({ body: r }, slot));
+    else { keyWriteFail(w); setNow(T.renFail, ''); }
     loadPresets();
   };
   var abandon = function () { if (settled) return; settled = true; repaint(); };
@@ -5046,6 +5220,7 @@ function startRename(tile, slot, current) {
   var askClear = function () {
     if (settled) return;
     input.remove(); row.remove(); clr.remove();
+    lab.textContent = keyTag(slot);
     var q = document.createElement('div');
     q.className = 'name';
     q.textContent = T.keyClearAsk;
@@ -5062,11 +5237,11 @@ function startRename(tile, slot, current) {
     yes.addEventListener('click', async function () {
       if (settled) return;
       settled = true;
-      yes.disabled = true; back.disabled = true;
-      var done = await clearPresetSlot(slot);
       renamingSlot = 0;
-      if (!done) setNow(T.keyClearFail, '');
-      lastPresetSig = null;
+      var w = keyWriteBegin(slot, null);
+      var done = await clearPresetSlot(slot);
+      if (done) keyWriteDone(w);
+      else { keyWriteFail(w); setNow(T.keyClearFail, ''); }
       loadPresets();
     });
     back.addEventListener('click', abandon);
@@ -5081,31 +5256,8 @@ function startRename(tile, slot, current) {
   });
 
   tile.parentNode.replaceChild(box, tile);
-  keepAboveKeyboard(box);
   input.focus();
   input.select();
-}
-
-// keepAboveKeyboard moves an open editor up under the header once the
-// on-screen keyboard is there. The browser only keeps the text field itself in
-// view, so on an iPhone Save, Cancel and Clear key ended up behind the keyboard
-// (#1587). Only the visual viewport shrinks for a keyboard, so that is the size
-// to watch; the listener goes away with the editor.
-var KEYBOARD_MIN_PX = 120; // less than this is a browser toolbar, not a keyboard
-var KEYBOARD_BAR_PX = 60;  // the bar iOS floats above its keyboard
-function keepAboveKeyboard(box) {
-  var vv = window.visualViewport;
-  if (!vv) return;
-  var full = vv.height;
-  var onResize = function () {
-    if (!box.isConnected) { vv.removeEventListener('resize', onResize); return; }
-    if (full - vv.height < KEYBOARD_MIN_PX) return;
-    var r = box.getBoundingClientRect();
-    if (r.bottom <= vv.offsetTop + vv.height - KEYBOARD_BAR_PX) return;
-    var head = document.querySelector('header');
-    window.scrollBy(0, r.top - (head ? head.getBoundingClientRect().bottom : 0) - 8);
-  };
-  vv.addEventListener('resize', onResize);
 }
 
 // clearPresetSlot empties one key: DELETE /api/presets/<n>, the call the
@@ -5212,15 +5364,24 @@ function renderMoveOffer(host, c, toSlot, opts) {
 }
 
 // showMoveOffer / hideMoveOffer drive the card under the preset keys, used by
-// the hold-to-save on the Play tab.
+// the hold-to-save on the Play tab. Onto an empty key what plays moves without
+// a question: nothing is lost, and holding the key said it already. The
+// question is for a key whose content would go, and it comes into view, since
+// the tab bar can cover the place under the keys.
 function showMoveOffer(c, toSlot) {
   var card = document.getElementById('moveCard');
   if (!card) return;
+  if (!keyIn(lastPresetList, toSlot)) {
+    doPresetMove(c.slot, toSlot, { clear: hideMoveOffer, say: holdNote });
+    return;
+  }
   renderMoveOffer(card, c, toSlot, {
     say: function(msg){ setNow(msg, ''); },
     clear: hideMoveOffer,
   });
   card.style.display = '';
+  card.style.scrollMarginBottom = '90px';
+  card.scrollIntoView({ block: 'nearest' });
 }
 function hideMoveOffer() {
   var card = document.getElementById('moveCard');
@@ -5232,14 +5393,18 @@ function hideMoveOffer() {
 // doPresetMove asks the speaker to move the station. The speaker does both
 // halves in one write, so nothing can end up on neither key.
 async function doPresetMove(fromSlot, toSlot, opts) {
-  var r = await api('/api/box/preset-move', 'POST', { from: fromSlot, to: toSlot });
+  var p = (lastPresetList || []).find(function (x) { return x && x.slot === fromSlot; });
+  var to = keyWriteBegin(toSlot, p), from = keyWriteBegin(fromSlot, p ? null : undefined);
   if (opts.clear) opts.clear();
+  var r = await api('/api/box/preset-move', 'POST', { from: fromSlot, to: toSlot });
   if (!r) {
+    keyWriteFail(to); keyWriteFail(from);
+    loadPresets();
     if (opts.say) opts.say(T.mvFail);
     return;
   }
+  keyWriteDone(to, storedPreset({ body: r }, toSlot)); keyWriteDone(from);
   if (opts.say) opts.say(fmt(T.mvDone, { n: keyName(toSlot), from: keyName(fromSlot) }));
-  lastPresetSig = null;
   loadPresets();
 }
 
@@ -5322,38 +5487,226 @@ function stationStillPlaying(loc) {
 }
 
 var HOLD_SAVE_MS = 1100;
+// The key starts to fill only once the press is longer than a tap, so a tap
+// that plays the key never flashes. Letting go early saves nothing, and from
+// HOLD_TAP_MS on it does not play the key either, which would change the music
+// after a save the user called off. Before that it was a slow tap, and it plays.
+var HOLD_FILL_DELAY_MS = 200;
+var HOLD_TAP_MS = 500;
+// holdActive: a finger is on a key and the save has not gone out. holdSeen is
+// what the speaker says it plays, read during this hold (readHeldNow), as a
+// promise with its value once it is there. heldSlot is the key that was just
+// held, saved or let go early, until its click has been swallowed.
+var holdActive = false, holdRepaint = false, holdSeen = null, heldSlot = 0;
+var TOUCH_CLICK_MS = 1000;
+// Before the key fills, a finger that moves this far is scrolling the page.
+// From then on the page stays put and the hold lasts for as long as the finger
+// is on the key, give or take HOLD_EDGE_PX: a thumb wanders.
+var HOLD_SLOP_PX = 10;
+var HOLD_EDGE_PX = 16;
 function attachHoldSave(el, slot) {
-  var timer = null;
-  var cancel = function() {
-    if (timer) { clearTimeout(timer); timer = null; }
-    el.classList.remove('holding');
+  var timer = null, fillTimer = null, begun = 0, touchedAt = 0, filled = false, from = null;
+  var stop = function() {
+    clearTimeout(timer); clearTimeout(fillTimer);
+    timer = fillTimer = null;
+    el.classList.remove('holding', 'filling');
+    window.removeEventListener('scroll', cancel);
+    holdEnd();
+  };
+  var cancel = function() { if (timer) { stop(); holdSeen = null; } };
+  // fill paints the key while it is held, as long as what plays can be saved.
+  // When only the fresh read says so, the fill starts late and runs faster: it
+  // is full when the save goes out either way.
+  var fill = function(now) {
+    if (!timer) return;
+    var on = holdPreview(slot, now).can;
+    if (on && !el.classList.contains('filling')) el.style.setProperty('--hold-ms', Math.max(0, HOLD_SAVE_MS - (Date.now() - begun)) + 'ms');
+    el.classList.toggle('filling', on);
+    if (on) filled = true;
   };
   var start = function(e) {
     if (e.button !== undefined && e.button !== 0) return;
+    if (e.type === 'touchstart') { touchedAt = Date.now(); from = e.touches[0] || null; }
+    // The mouse events a browser sends after a touch are the same press.
+    else if (Date.now() - touchedAt < TOUCH_CLICK_MS) return;
     cancel();
+    heldSlot = 0;
+    filled = false;
     // A new hold supersedes whatever the last one had to say.
     hideHoldNote();
     el.classList.add('holding');
+    begun = Date.now();
+    holdActive = true;
+    window.addEventListener('scroll', cancel, { passive: true });
+    fillTimer = setTimeout(function(){
+      fill(playNow);
+      // The save needs a fresh answer to what plays; asked for now, it is
+      // there when the save goes out instead of holding it up.
+      var seen = holdSeen = readHeldNow();
+      seen.then(function(now){ seen.now = now; if (now.read && holdSeen === seen) fill(now); });
+    }, HOLD_FILL_DELAY_MS);
     timer = setTimeout(async function(){
-      timer = null;
-      el.dataset.held = '1';
-      el.classList.remove('holding');
+      var full = el.classList.contains('filling');
+      stop();
+      heldSlot = slot;
+      // iPhones have no vibration for web pages; elsewhere a short one says
+      // that the finger can go.
+      if (full) try { navigator.vibrate(30); } catch (err) {}
       await saveHeldSlot(slot);
     }, HOLD_SAVE_MS);
   };
+  // One finger on the key is the hold; a second one, or a scroll of the page
+  // however small, is not. preventDefault keeps the page from scrolling away
+  // under a wandering finger, which would end the touch.
+  var move = function(e) {
+    if (!timer) return;
+    var t = e.touches.length === 1 ? e.touches[0] : null;
+    if (!t || !from) { cancel(); return; }
+    if (Date.now() - begun < HOLD_FILL_DELAY_MS) {
+      if (Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > HOLD_SLOP_PX) cancel();
+      return;
+    }
+    var b = el.getBoundingClientRect();
+    if (t.clientX < b.left - HOLD_EDGE_PX || t.clientX > b.right + HOLD_EDGE_PX ||
+        t.clientY < b.top - HOLD_EDGE_PX || t.clientY > b.bottom + HOLD_EDGE_PX) { cancel(); return; }
+    if (e.cancelable) e.preventDefault();
+  };
+  var release = function(e) {
+    if (e.type === 'touchend') touchedAt = Date.now();
+    var slowTap = timer && Date.now() - begun < HOLD_TAP_MS;
+    cancel();
+    if (filled && !slowTap) heldSlot = slot;
+    filled = false;
+    // The click of this press comes right away or not at all.
+    if (heldSlot === slot) setTimeout(function(){ if (heldSlot === slot) heldSlot = 0; }, TOUCH_CLICK_MS);
+  };
   el.addEventListener('touchstart', start, { passive: true });
-  el.addEventListener('touchend', cancel);
+  el.addEventListener('touchend', release);
   el.addEventListener('touchcancel', cancel);
-  el.addEventListener('touchmove', cancel, { passive: true });
+  el.addEventListener('touchmove', move, { passive: false });
   el.addEventListener('mousedown', start);
-  el.addEventListener('mouseup', cancel);
+  el.addEventListener('mouseup', release);
   el.addEventListener('mouseleave', cancel);
 }
-// consumeHold tells a click handler that this tap WAS the long press, so the
-// synthesized click right after touchend must not also recall the key.
-function consumeHold(el) {
-  if (el.dataset.held) { delete el.dataset.held; return true; }
-  return false;
+// holdEnd: a repaint that was due during the press comes a moment after it, so
+// the click that follows a tap still finds its key.
+function holdEnd() {
+  holdActive = false;
+  if (!holdRepaint) return;
+  setTimeout(function(){ if (holdRepaint && !holdActive) { holdRepaint = false; renderPresetGrid(); } }, 400);
+}
+// consumeHold tells a click handler that this tap WAS a hold, saved or let go
+// early, so the click right after it must not also recall the key.
+function consumeHold(slot) {
+  if (heldSlot !== slot) return false;
+  heldSlot = 0;
+  return true;
+}
+// playNow is what the last status answer said plays, null while unknown:
+// { name, src, loc, art, queue, file }.
+var playNow = null;
+// readNowItem reads the item out of the speaker's now-playing answer.
+function readNowItem(t) {
+  var pick = function(re) { var m = t.match(re); return m ? decodeEntities(m[1]) : ''; };
+  return { name: pick(/<itemName>([^<]+)<\/itemName>/), src: pick(/source="([^"]+)"/).toUpperCase(), loc: pick(/location="([^"]*)"/), art: pick(/<containerArt>([^<]+)<\/containerArt>/).trim() };
+}
+var NATIVE_SERVICES = { PANDORA: 'Pandora', IHEART: 'iHeartRadio', IHEARTRADIO: 'iHeartRadio', DEEZER: 'Deezer' };
+// readHeldNow asks the speaker what plays, and STR's Spotify engine unless a
+// service of the speaker plays. read is false when the speaker did not answer.
+async function readHeldNow() {
+  var now = { name: '', src: '', loc: '', art: '', read: false };
+  try {
+    var r = await fetch('/api/status');
+    now = readNowItem(await r.text());
+    now.read = r.ok;
+  } catch (e) {}
+  if (playNow && playNow.src === 'UPNP' && now.src === 'UPNP') { now.queue = playNow.queue; now.file = playNow.file; }
+  if (NATIVE_SERVICES[now.src]) return now;
+  now.info = await api('/spotify/info');
+  if (now.info) noteSpotifyInfo(now.info);
+  return now;
+}
+/* holdPreview says what a hold on a key would do with what plays, by the rules
+   saveHeldSlot and the agent follow: can is false when nothing can be saved
+   (nothing plays, an input, a Spotify account the speaker cannot play keys
+   with), p is what the key will show, or undefined when the page cannot tell
+   or when another key holds the same station already, which the agent answers
+   with a question instead of a save. It only decides what is SHOWN: the save
+   goes out regardless and the agent has the last word. */
+function holdPreview(slot, now) {
+  if (!now) return { can: false };
+  var list = presetServerList || [];
+  var p, label = NATIVE_SERVICES[now.src];
+  if (label) {
+    if (!now.loc) return { can: false };
+    p = { type: 'native', name: now.name || label, source: label, art: now.art, native: { location: now.loc } };
+    return { can: true, p: keyClash(slot, p, list) ? undefined : p };
+  }
+  var info = now.info || null;
+  var engine = /\/spotify\/stream/.test(now.loc);
+  var ctx = spotifySaveContextURI(now.src, now.loc, info ? info.context : engineNow.context);
+  if (/^spotify:./.test(ctx)) {
+    p = spotifyKeyPreview(ctx, now, info);
+    if (spKeyBlock(p, spBlockInfo)) return { can: false };
+    return { can: true, p: keyClash(slot, p, list) ? undefined : p };
+  }
+  // The engine plays but nobody has asked it yet what: the read during the hold does.
+  if (engine) return { can: !info };
+  if (now.src === 'SPOTIFY') return { can: false };
+  var st = stationStillPlaying(now.loc);
+  if (st) p = stationPreset(slot, st);
+  else if (!now.loc) return { can: false };
+  else if (now.queue && queueTrackLoc(now.loc)) {
+    var at = queueSlot(now.queue, list);
+    if (at) return { can: true, p: at === slot ? keyIn(list, slot) : undefined };
+    var card = recentCards.find(function (e) { return e && e.cardKey && (e.cardKey === now.queue.recent_card || e.cardKey === now.queue.card); });
+    return { can: true, p: card && card.cardName ? { type: 'queue', name: card.cardName, art: card.cardArt || '' } : undefined };
+  } else if (loneFilePlays(now.file, now.loc)) {
+    p = { type: 'radio', name: now.file.title || now.name, stream_url: now.file.url, art: now.file.art || '', source: 'library' };
+  } else {
+    var url = streamOfLocation(now.loc), own = url.match(/\/stream\/(\d+)(?:[/?#]|$)/);
+    p = own ? keyIn(list, Number(own[1])) : null;
+    if (own && !p) return { can: false };
+    if (!own) {
+      if (!isStreamURL(url)) return { can: false };
+      var known = nowStationOf(now.src, now.loc, null, now.name);
+      p = known ? stationPreset(slot, known) : { type: 'radio', name: now.name, stream_url: url, art: now.art };
+      if (!p.name) p = undefined;
+    }
+  }
+  return { can: true, p: p && !keyClash(slot, p, list) ? p : undefined };
+}
+function keyIn(list, slot) { return (list || []).find(function (x) { return x && x.slot === slot; }); }
+// spotifyKeyPreview is the key a playlist will become. Its cover is the one the
+// page knows for that playlist, from a key or Recently played, else the
+// speaker's, else the running song's, which is what the agent falls back to.
+function spotifyKeyPreview(ctx, now, info) {
+  var uri = ctx.replace(/^spotify:station:/, 'spotify:');
+  var known = (lastPresetList || []).find(function (x) { return x && x.type === 'spotify' && x.uri === uri; });
+  var card = recentCards.find(function (e) { return e && (e.cardKey === uri || e.cardURL === uri); });
+  var name = String(now.name || (info && info.track) || '').trim();
+  if (!name || name === 'Spotify') name = (known && known.name) || (card && card.cardName) || name || 'Spotify';
+  return { type: 'spotify', name: name, uri: uri, account: (info && info.account) || (spBlockInfo && spBlockInfo.account) || '',
+    art: (known && known.art) || (card && card.cardArt) || now.art || engineCover || '' };
+}
+// keyClash: another key holds the same thing, the agent's one-station-one-key
+// rule (presetsCollide).
+function keyClash(slot, p, list) {
+  return (list || []).some(function (o) {
+    if (!o || o.slot === slot) return false;
+    if (p.type === 'native') return !!(o.native && o.native.location === p.native.location);
+    if (p.type === 'spotify') return o.uri === p.uri && !(spAccountBoundURI(p.uri) && p.account && o.account && p.account !== o.account);
+    return !!p.stream_url && o.stream_url === p.stream_url;
+  });
+}
+// holdShow puts what the save will leave on the key there at once, and again
+// when the fresh read knows better. w is the change so far, or null.
+function holdShow(slot, now, w) {
+  var v = holdPreview(slot, now);
+  if (!v.can) { keyWriteFail(w); return null; }
+  if (!w) return keyWriteBegin(slot, v.p);
+  if (keyWrites[slot] === w) { w.p = v.p; paintKeyWrite(slot); }
+  return w;
 }
 // spotifyURIFromContainer recovers the spotify: URI from a now-playing location
 // /playback/container/<base64 spotify:...>, or ''. Same as the desktop app's
@@ -5414,38 +5767,34 @@ function ownEntrySaveNote(ownEntry, account) {
 }
 
 async function saveHeldSlot(slot) {
-  // Fresh reads, like the desktop app refreshing before a save: the cached
-  // page state can lag the speaker by seconds.
-  var name = '';
-  var src = '';
-  var loc = '';
-  try {
-    var t = await (await fetch('/api/status')).text();
-    var m = t.match(/<itemName>([^<]+)<\/itemName>/);
-    if (m) name = decodeEntities(m[1]);
-    var sm = t.match(/source="([^"]+)"/);
-    if (sm) src = sm[1].toUpperCase();
-    var lm = t.match(/location="([^"]*)"/);
-    if (lm) loc = decodeEntities(lm[1]);
-  } catch (e) {}
+  // The key shows the new content first, from what is known this moment. The
+  // save itself goes by a fresh read, like the desktop app refreshing before a
+  // save: the cached page state can lag the speaker by seconds. The hold asked
+  // for it already.
+  var seen = holdSeen;
+  holdSeen = null;
+  var w = holdShow(slot, seen && seen.now && seen.now.read ? seen.now : playNow, null);
+  var now = await (seen || readHeldNow());
+  if (now.read) w = holdShow(slot, now, w);
+  var name = now.name, src = now.src, loc = now.loc;
   // Pandora, iHeartRadio or Deezer playing: the speaker's own client plays it,
   // and the speaker reads the exact item from its own now-playing when type is
   // native.
-  if (src === 'PANDORA' || src === 'IHEART' || src === 'IHEARTRADIO' || src === 'DEEZER') {
-    await saveHeldBody(slot, { slot: slot, name: name, type: 'native' });
+  if (NATIVE_SERVICES[src]) {
+    await saveHeldBody(slot, { slot: slot, name: name, type: 'native' }, w);
     return;
   }
-  var info = await api('/spotify/info');
+  var info = now.info;
   var ctxUri = spotifySaveContextURI(src, loc, (info && info.context) || '');
   if (!/^spotify:./.test(ctxUri)) {
     // Not Spotify. A station this page started moments ago is saved from the
     // page's own record (name, logo, codec), as long as it is still what plays.
     var st = stationStillPlaying(loc);
-    if (st) { await saveStationToSlot(slot, st); return; }
+    if (st) { await saveHeldBody(slot, stationPreset(slot, st), w); return; }
     // Everything else the agent saves from what the speaker plays: a folder,
     // a library song, a key's station, a stream the desktop app or a hardware
     // key started (#1407).
-    await savePlayingToSlot(slot);
+    await savePlayingToSlot(slot, w);
     return;
   }
   var body = { slot: slot, name: name || (info && info.track) || 'Spotify', type: 'spotify', uri: ctxUri, account: (info && info.account) || '' };
@@ -5453,15 +5802,12 @@ async function saveHeldSlot(slot) {
   var ownEntry = spotifyPlaysOnOwnEntry(src, loc);
   var r = await putPresetSlot(slot, body, '?save=live');
   if (r.ok) {
-    hideMoveOffer();
     var ownNote = ownEntrySaveNote(ownEntry, body.account);
+    heldSaved(slot, w, storedPreset(r, slot));
     if (ownNote) holdNote(ownNote, 12000);
-    else holdNote(fmt(T.saved, { n: keyName(slot) }));
-    lastPresetSig = null;
-    // The key holds what plays, so it lights up now, not on the next poll.
-    loadPresets().then(refreshStatus).catch(function(){});
     return;
   }
+  heldNotSaved(r, w);
   // The playlist already sits on another key. Saving it here would have had to
   // clear that key, which the speaker refuses to do on its own (#836), so ask:
   // the card under the keys offers the move (#709/#925).
@@ -5481,11 +5827,27 @@ async function saveHeldSlot(slot) {
   holdNote(T.saveFail);
 }
 
-// saveStationToSlot puts a RUNNING radio station on a key, which is what a
-// hold means when no Spotify playlist is going. Same body the Find tab's
-// Save builds, so the key ends up identical however it was filled, and the
-// same already-on-another-key offer when the speaker refuses (#836).
-async function saveStationToSlot(slot, st) {
+// heldSaved is the end of every hold that saved: the key settles on what the
+// speaker stored and the note says so.
+function heldSaved(slot, w, stored) {
+  hideMoveOffer();
+  holdNote(fmt(T.saved, { n: keyName(slot) }));
+  keyWriteDone(w, stored);
+  // The key holds what plays, so it lights up now, not on the next poll.
+  loadPresets().then(refreshStatus).catch(function(){});
+}
+// heldNotSaved puts the key's old content back. Without an answer the speaker
+// may have saved all the same, so the keys are read again.
+function heldNotSaved(r, w) {
+  keyWriteFail(w);
+  if (!r.status || r.status >= 500) loadPresets();
+}
+
+// stationPreset is the key a radio station becomes. The hold and the Find
+// tab's Save build the same one, so the key ends up identical however it was
+// filled, and both get the already-on-another-key offer when the speaker
+// refuses (#836).
+function stationPreset(slot, st) {
   var body = {
     slot: slot, type: 'radio',
     name: st.name || '',
@@ -5495,7 +5857,7 @@ async function saveStationToSlot(slot, st) {
     homepage: st.homepage || ''
   };
   if (st.bitrate) body.bitrate = st.bitrate;
-  await saveHeldBody(slot, body);
+  return body;
 }
 
 // savePlayingToSlot asks the agent to keep what the speaker plays on the key,
@@ -5503,7 +5865,7 @@ async function saveStationToSlot(slot, st) {
 // the key that plays, else the stream with the speaker's name and art for it.
 // Same outcomes as every hold: a note, the move offer on an
 // already-on-another-key refusal (#836), or the failure.
-async function savePlayingToSlot(slot) {
+async function savePlayingToSlot(slot, w) {
   var r = { ok: false, status: 0, body: null };
   try {
     var res = await fetch('/api/box/save-playing', {
@@ -5516,12 +5878,12 @@ async function savePlayingToSlot(slot) {
     console.error('POST /api/box/save-playing', e);
   }
   if (r.ok) {
-    hideMoveOffer();
-    holdNote(fmt(T.saved, { n: keyName(slot) }));
-    lastPresetSig = null;
-    loadPresets().then(refreshStatus).catch(function(){});
+    // The answer names what was kept; the picture is what the key shows.
+    var b = r.body || {};
+    heldSaved(slot, w, b.name && w ? Object.assign({ type: b.kind === 'queue' ? 'queue' : 'radio' }, w.p, { name: b.name }) : undefined);
     return;
   }
+  heldNotSaved(r, w);
   var c = presetConflict(r);
   if (c) { showMoveOffer(c, slot); return; }
   if (r.status === 422) { holdNote(T.lpNoSpotify); return; }
@@ -5531,15 +5893,10 @@ async function savePlayingToSlot(slot) {
 // saveHeldBody writes one hold-saved key and reports the outcome the way every
 // hold does: a note, the move offer on an already-on-another-key refusal, or
 // the save failure.
-async function saveHeldBody(slot, body) {
+async function saveHeldBody(slot, body, w) {
   var r = await putPresetSlot(slot, body);
-  if (r.ok) {
-    hideMoveOffer();
-    holdNote(fmt(T.saved, { n: keyName(slot) }));
-    lastPresetSig = null;
-    loadPresets();
-    return;
-  }
+  if (r.ok) { heldSaved(slot, w, storedPreset(r, slot)); return; }
+  heldNotSaved(r, w);
   var c = presetConflict(r);
   if (c) { showMoveOffer(c, slot); return; }
   holdNote(T.saveFail);
@@ -5867,9 +6224,16 @@ async function engineSong() {
 // escapes (&amp;) the stored URL does not; they are undone exactly as the
 // desktop app's decodeXmlEntities does before its compare.
 function playingSlot(loc, list) {
+  // A key emptied since is not the one playing: a station moved to another key
+  // while it plays keeps the old key in its address. The agent then names the
+  // new one (X-STR-Playing-Key).
+  function slotHeld(n, l) {
+    if (!l || !l.length) return n;
+    return l.some(function (p) { return p && p.slot === n; }) ? n : 0;
+  }
   if (!loc) return 0;
   var m = loc.match(/\/spotify\/stream-(\d+)\.ogg/) || loc.match(/\/stream\/(\d+)(?:[/?#]|$)/);
-  if (m) return parseInt(m[1], 10);
+  if (m) return slotHeld(parseInt(m[1], 10), list);
   var plain = loc.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(parseInt(n, 10)); })
@@ -5886,7 +6250,7 @@ function playingSlot(loc, list) {
     url = (JSON.parse(atob(b64)) || {}).streamUrl || '';
   } catch (e) { return 0; }
   var viaSlot = url.match(/\/stream\/(\d+)(?:[/?#]|$)/);
-  if (viaSlot) return parseInt(viaSlot[1], 10);
+  if (viaSlot) return slotHeld(parseInt(viaSlot[1], 10), list);
   // The raw-proxy form: unwrap it and compare with what each key holds.
   var real = url;
   try {
@@ -6226,6 +6590,7 @@ async function refreshStatus() {
     // ends; then this resumes.
     if (netFails >= NET_FAIL_QUIET && !(window.suUpdateInFlight && window.suUpdateInFlight())) {
       clearPendingStart();
+      playNow = null;
       setNow(T.offline || 'The speaker is not reachable right now.', '');
       var sc = document.getElementById('statusCard');
       if (sc) sc.classList.add('offline');
@@ -6243,6 +6608,7 @@ async function refreshStatus() {
   if (window.suResume) window.suResume();
   var sc0 = document.getElementById('statusCard');
   if (sc0) sc0.classList.remove('offline');
+  const nowItem = readNowItem(t);
   const m = t.match(/<itemName>([^<]+)<\/itemName>/) || t.match(/<track>([^<]+)<\/track>/);
   const src = (t.match(/source="([^"]+)"/) || [])[1] || '';
   liveInput = { src: src, acct: (t.match(/sourceAccount="([^"]*)"/) || [])[1] || '' };
@@ -6304,10 +6670,14 @@ async function refreshStatus() {
   // song there either. Pandora's album follows the song, as the Bose app
   // shows it.
   let song = '';
+  // A Spotify song is the card's title, as a library song is, with the artist
+  // under it and the playlist in the small line (discussion #2796).
+  let sp = null;
   if (upSrc === 'SPOTIFY' || upSrc === 'PANDORA') {
     const bt = decodeEntities((t.match(/<track>([^<]*)<\/track>/) || [])[1] || '');
     const ba = decodeEntities((t.match(/<artist>([^<]*)<\/artist>/) || [])[1] || '');
     const repeatsStation = upSrc === 'PANDORA' && bt.trim().toLowerCase() === name.trim().toLowerCase();
+    if (bt && upSrc === 'SPOTIFY') sp = { track: bt, artist: ba, context: spotifyURIFromContainer(nowLoc) };
     if (bt && !repeatsStation) song = ba ? ba + ' \u00b7 ' + bt : bt;
     const bal = upSrc === 'PANDORA' ? decodeEntities((t.match(/<album>([^<]*)<\/album>/) || [])[1] || '').trim() : '';
     if (song && bal) song += ' \u00b7 ' + bal;
@@ -6329,6 +6699,9 @@ async function refreshStatus() {
     spRefusalSig = '';
   }
   renderSpRefused(onStrSpotify);
+  const loaded = playing || state === 'PAUSE_STATE';
+  if (onStrSpotify && engineNow.track && (song || state === 'PAUSE_STATE')) sp = engineNow;
+  if (!loaded) sp = null;
   // What the Spotify stream really carries, beside the clock, as the desktop
   // app shows it (#2158). Only while STR's engine is the one playing: the
   // engine was asked for the song a few lines up, and that answer measured it.
@@ -6343,6 +6716,7 @@ async function refreshStatus() {
   const queueRead = (upnpPlay || upSrc === 'INVALID_SOURCE') ? await currentQueue() : null;
   if (!upnpPlay && upSrc !== 'INVALID_SOURCE') { queueEnd = null; usbRefused = null; }
   const queue = upnpPlay ? queueRead : null;
+  playNow = Object.assign(nowItem, { queue: queue, file: upnpPlay && !queue ? loneFile : null });
   // The running queue's shuffle and repeat, set here or anywhere else (#1233).
   playModeLive = !!queue;
   if (queue) followPlayMode(queue, pmSeq);
@@ -6381,7 +6755,11 @@ async function refreshStatus() {
     var qi = (queue && Array.isArray(queue.items) && typeof queue.pos === 'number') ? queue.items[queue.pos] : null;
     var lib = qi || loneFile || {};
     ssPaintNow({ artist: lib.artist || '', title: lib.title || bigName || '' });
-  } else if (playing && (/\/spotify\/stream/.test(nowLoc) || (!idleSrc && ['AUX', 'PRODUCT', 'UPNP', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) < 0))) {
+  } else if (playing && onStrSpotify && engineNow.track) {
+    // STR's own Spotify: a heart, because the press also reaches Liked Songs.
+    ssPaintNow({ artist: engineNow.artist, title: engineNow.track, spotify: true });
+    askLiked();
+  } else if (playing && (onStrSpotify || (!idleSrc && ['AUX', 'PRODUCT', 'UPNP', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) < 0))) {
     // Not on the speaker's own radio client: its <track> only repeats the
     // station, so there is no song to save and the button would only take
     // room above the keys.
@@ -6390,9 +6768,10 @@ async function refreshStatus() {
     ssPaintNow(null);
   }
   const boxArt = decodeEntities((t.match(/<art\b[^>]*>([^<]*)<\/art>/) || [])[1] || '').trim();
-  const loaded = playing || state === 'PAUSE_STATE';
-  setNow(bigName, stLine === bigName ? '' : stLine, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, bigName) : null,
-    loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null);
+  const title = sp ? sp.track : bigName;
+  const under = sp ? (playing ? sp.artist : T.paused) : stLine;
+  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title) : null,
+    loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null, sp ? spotifyFrom(sp.context, name, sp.track) : '');
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;
@@ -8817,6 +9196,20 @@ function favEditPaint() {
   if (h) h.className = favEdit ? 'msg' : 'vh';
 }
 
+// wireFindCards shows the Favourites, Pandora and music library cards of the
+// Find tab only while their heading shows (#2586), so a section that has
+// nothing leaves no empty frame. The headings are shown and hidden by the
+// loaders; watching them keeps the rule in one place.
+(function wireFindCards() {
+  [['favHead', 'favCard'], ['lblPandoraSec', 'pandoraCard'], ['lblBrowseHead', 'browseCard']].forEach(function (pair) {
+    var head = document.getElementById(pair[0]), card = document.getElementById(pair[1]);
+    if (!head || !card) return;
+    var sync = function () { card.hidden = head.hidden; };
+    new MutationObserver(sync).observe(head, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+  });
+})();
+
 // favSetEdit turns Edit mode on or off; every row repaints for it.
 function favSetEdit(on) {
   favEdit = !!on; favSel = '';
@@ -9693,23 +10086,32 @@ async function openSlotPicker(idx) {
 }
 
 async function saveToSlot(n, st) {
-  var body = {
-    slot: n, type: 'radio',
-    name: st.name || '',
-    stream_url: st.url_resolved || st.url,
-    art: st.favicon || '',
-    codec: st.codec || '',
-    homepage: st.homepage || ''
-  };
-  if (st.bitrate) body.bitrate = st.bitrate;
-  var r = await putPresetSlot(n, body);
+  var body = stationPreset(n, st);
   var box = document.getElementById('results');
+  // The key shows the station at once, here in the picker and on the Play tab.
+  var w = keyWriteBegin(n, keyClash(n, body, presetServerList) ? undefined : body);
+  var picks = box.querySelectorAll('.slotpick button');
+  var pick = box.querySelector('.slotpick button[data-slot="' + n + '"]');
+  var old = pick ? pick.lastChild.textContent : '';
+  var busy = function (on) {
+    picks.forEach(function (b) { b.disabled = on; });
+    if (!pick) return;
+    pick.classList.toggle('saving', on);
+    pick.setAttribute('aria-busy', String(on));
+    pick.lastChild.textContent = on && w.p ? body.name : old;
+  };
+  busy(true);
+  var r = await putPresetSlot(n, body);
   if (r.ok) {
+    keyWriteDone(w, storedPreset(r, n));
     searchMsg(fmt(T.saved, { n: keyName(n) }), false);
     box.innerHTML = '';
     loadPresets();
     return;
   }
+  keyWriteFail(w);
+  busy(false);
+  if (!r.status || r.status >= 500) loadPresets();
   // This station is already on another key. Offer the move right here in the
   // result list, so the answer is where the user is looking (#709/#925).
   var c = presetConflict(r);
@@ -12178,10 +12580,51 @@ function spotifyAccountLabel(account, names) {
 }
 // engineCover is the cover of the song STR's Spotify engine has loaded.
 var engineCover = '';
+// engineNow is the song STR's Spotify engine has loaded and the playlist or
+// album it comes from. liked is whether the song is in Liked Songs: true,
+// false, or null while nobody knows. noLike: it is an episode, which Liked
+// Songs does not take.
+var engineNow = { sig: '', track: '', artist: '', context: '', liked: null, noLike: false };
+// The song Spotify was asked about, and when this page last changed the state:
+// an answer that was already under way then still carries the old one.
+var likedAsked = '', likedSetAt = 0;
+var LIKED_SETTLE_MS = 3000;
+function noteEngineSong(info) {
+  var tr = String(info.track || '').trim(), ar = String(info.artist || '').trim();
+  var sig = tr ? [tr, ar, engineCover].join('|') : '';
+  if (sig !== engineNow.sig) { engineNow.sig = sig; engineNow.liked = null; engineNow.noLike = false; likedSetAt = 0; }
+  engineNow.track = tr; engineNow.artist = ar; engineNow.context = String(info.context || '');
+  if (typeof info.liked === 'boolean' && Date.now() - likedSetAt > LIKED_SETTLE_MS) engineNow.liked = info.liked;
+}
+// askLiked asks Spotify, through the speaker, once per song and again when the
+// page comes back to the front (the song may have been liked in the Spotify
+// app meanwhile). No answer leaves the state as it is.
+async function askLiked() {
+  var sig = engineNow.sig;
+  if (!sig || sig === likedAsked || ssNowOff || document.visibilityState === 'hidden') return;
+  likedAsked = sig;
+  var asked = Date.now(), r = null;
+  try { var res = await fetch('/api/spotify/liked', { cache: 'no-store' }); r = await res.json(); } catch (e) {}
+  if (!r || sig !== engineNow.sig || likedSetAt >= asked) return;
+  if (r.reason === 'not-a-song') engineNow.noLike = true;
+  else if (typeof r.liked === 'boolean' && (!r.name || r.name === engineNow.track)) engineNow.liked = r.liked;
+  ssPaintNow(ssNowSong);
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') likedAsked = ''; });
+// spotifyFrom is the small line of a Spotify song: "Spotify · Evening list".
+// The playlist's name comes from the key or the Recently played card that
+// holds what the engine plays, else from the speaker; a speaker that only says
+// "Spotify" or repeats the song names no playlist.
+function spotifyFrom(context, boxName, track) {
+  var key = context && (lastPresetList || []).find(function (p) { return p && p.type === 'spotify' && p.uri === context; });
+  var card = context && recentCards.find(function (e) { return e && (e.cardKey === context || e.cardURL === context); });
+  var list = String((key && key.name) || (card && card.cardName) || boxName || '').trim();
+  return list && list !== 'Spotify' && list !== track ? 'Spotify \u00b7 ' + list : 'Spotify';
+}
 // noteSpotifyInfo keeps the account names a /spotify/info answer carries.
 // Merged, never replaced: an answer without the field must not wipe them.
 function noteSpotifyInfo(info) {
-  if (info) engineCover = typeof info.cover === 'string' ? info.cover : '';
+  if (info) { engineCover = typeof info.cover === 'string' ? info.cover : ''; noteEngineSong(info); }
   spKbps = (info && info.bitrate > 0) ? Math.round(info.bitrate) : 0;
   noteSpEntryName(info);
   if (info && info.accountNames && typeof info.accountNames === 'object') {
@@ -12496,10 +12939,10 @@ async function ssToggle(btn, song, current) {
   btn.disabled = true;
   var note = '';
   try {
-    // The player's 👍 does what the remote's thumbs key does: on STR's own
-    // Spotify it also saves the song to (or removes it from) Liked Songs.
-    // Any other source answers 409 here, and the saved songs list below is
-    // the whole action then.
+    // The player's 👍 does what the remote's thumbs key does, Liked Songs
+    // included. On STR's own Spotify that is the heart (ssLikeToggle); any
+    // other source answers 409 here, and the saved songs list below is the
+    // whole action then.
     if (current) { try { await fetch('/api/spotify/liked', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ liked: !pressed }) }); } catch (e) {} }
     if (pressed && song && song.title) {
       var ids = ssIdsFor(song.artist, song.title);
@@ -12517,6 +12960,30 @@ async function ssToggle(btn, song, current) {
   btn.disabled = false;
   await loadSavedSongs();
   return note;
+}
+// ssLikeToggle is the heart: into Liked Songs and the saved songs, or out of
+// both. Spotify's answer decides what the heart shows; when it refuses, a save
+// still reaches the saved songs, and a removal leaves them as they are.
+async function ssLikeToggle(btn, song) {
+  var want = engineNow.liked !== true, sig = engineNow.sig, ok = false, notes = [];
+  btn.disabled = true;
+  try { ok = (await fetch('/api/spotify/liked', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ liked: want }) })).ok; } catch (e) {}
+  if (ok && sig === engineNow.sig) { engineNow.liked = want; likedSetAt = Date.now(); }
+  notes.push(ok ? fmt(want ? T.ssLiked : T.ssUnliked, { song: ssLabel(song) }) : T.ssLikeFail);
+  try {
+    if (want) {
+      var r = await fetch('/api/saved-songs?current=1', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      var j = await r.json();
+      if (!ok && r.ok && j && j.song) notes.push(fmt(T.ssSaved, { song: ssLabel(j.song) }));
+    } else if (ok) {
+      var ids = ssIdsFor(song.artist, song.title);
+      for (var i = 0; i < ids.length; i++) await fetch('/api/saved-songs?id=' + encodeURIComponent(ids[i]), { method: 'DELETE' });
+    }
+  } catch (e) {}
+  btn.disabled = false;
+  await loadSavedSongs();
+  ssPaintNow(ssNowSong);
+  return notes.join(' \u00b7 ');
 }
 function ssThumbHTML(pressed, extra) {
   return '<button type="button" class="ss-thumb"' + (extra || '') + ' aria-pressed="' + (pressed ? 'true' : 'false') + '" aria-label="' + escapeHtml(T.ssSave) + '" title="' + escapeHtml(pressed ? T.ssUnsave : T.ssSave) + '">&#128077;</button>';
@@ -12558,12 +13025,29 @@ try { ssNowOff = localStorage.getItem(SS_NOW_OFF_KEY) === '1'; } catch (e) {}
     ssPaintNow(ssNowSong);
   });
 })();
+var SS_HEART = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z"/></svg>';
+// ssPaintNow shows the button for the playing song: the 👍, or the heart for a
+// song of STR's own Spotify. The heart is pressed only when the song is known
+// to be in Liked Songs; not known says nothing at all, neither to the eye nor
+// to a screen reader.
 function ssPaintNow(song) {
   ssNowSong = song;
   var wrap = document.getElementById('ssNow'), btn = document.getElementById('ssNowBtn');
   if (!wrap || !btn) return;
   wrap.hidden = !song || ssNowOff;
   if (!song) return;
+  var heart = !!song.spotify && !engineNow.noLike;
+  if (heart !== btn.classList.contains('heart')) {
+    btn.classList.toggle('heart', heart);
+    if (heart) btn.innerHTML = SS_HEART; else btn.textContent = '\ud83d\udc4d';
+  }
+  if (heart) {
+    if (engineNow.liked === null) btn.removeAttribute('aria-pressed');
+    else btn.setAttribute('aria-pressed', String(engineNow.liked));
+    btn.setAttribute('aria-label', T.ssLike);
+    btn.title = engineNow.liked ? T.ssUnlike : T.ssLike;
+    return;
+  }
   var on = !!song.title && ssIdsFor(song.artist, song.title).length > 0;
   ssSetPressed(btn, on);
   btn.setAttribute('aria-label', T.ssSave);
@@ -12571,7 +13055,7 @@ function ssPaintNow(song) {
 (function(){
   var b = document.getElementById('ssNowBtn');
   if (b) b.addEventListener('click', async function(){
-    nowNote(await ssToggle(b, ssNowSong, true));
+    nowNote(await (b.classList.contains('heart') ? ssLikeToggle(b, ssNowSong) : ssToggle(b, ssNowSong, true)));
   });
 })();
 async function loadRecent() {
@@ -13442,6 +13926,247 @@ async function savedGroupAct(g, path, body) {
     var g = savedGroups[+c.getAttribute('data-sg-auto')];
     if (g) savedGroupAct(g, '/api/groupkeys/autostart', { name: g.name, on: c.checked });
   });
+})();
+
+/* Tooltips for the keyboard (#1587), as the desktop app has them
+   (focustip.js). A browser shows a title to the mouse only, so somebody who
+   moves through the page with Tab never saw what a button that is only an icon
+   does, or why a key is marked. The control with the keyboard focus shows its
+   title in one shared box; Escape closes it and leaves the focus where it is
+   (WCAG 1.4.13). Touch and mouse never open it (:focus-visible), text fields
+   are left out, and so is a title that repeats the words on the control. The
+   box is aria-hidden: a screen reader reads the control itself. */
+function focusTipText(el) {
+  var plain = function (s) { return String(s || '').replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim(); };
+  // A key's own words are its name; the reason sits on its mark.
+  var mark = el.matches('.preset') ? el.querySelector('.kb[title]') : null;
+  var text = plain(el.getAttribute('title') || (mark && mark.getAttribute('title')));
+  return plain(el.innerText).toLowerCase().indexOf(text.toLowerCase()) >= 0 ? '' : text;
+}
+(function wireFocusTips() {
+  var shownFor = null, tip = null;
+  function hide() { if (tip) tip.hidden = true; shownFor = null; }
+  function show(el) {
+    var text = focusTipText(el);
+    if (!text) { hide(); return; }
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'focusTip';
+      tip.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(tip);
+    }
+    tip.textContent = text;
+    tip.style.left = tip.style.top = '0px';
+    tip.hidden = false;
+    // Under the control, over it when the tab bar or the window's end is in
+    // the way, and inside the window on both sides.
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    var bar = document.querySelector('.tabbar'), end = bar && !bar.contains(el) ? bar.getBoundingClientRect().top : window.innerHeight;
+    var top = r.bottom + 6;
+    if (top + h > end - 8 && r.top - 6 - h >= 8) top = r.top - 6 - h;
+    tip.style.top = Math.round(top) + 'px';
+    tip.style.left = Math.round(Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - 8 - w))) + 'px';
+    shownFor = el;
+  }
+  document.addEventListener('focusin', function (e) {
+    hide();
+    var el = e.target;
+    if (!el || !el.matches || el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select') || !el.matches(':focus-visible')) return;
+    show(el);
+  });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); }, true);
+  document.addEventListener('pointerdown', hide, true);
+  // Tab scrolls the control into view and may do so after the focus moved.
+  window.addEventListener('scroll', function () { if (!shownFor) return; if (shownFor.isConnected) show(shownFor); else hide(); }, true);
+  window.addEventListener('resize', hide);
+})();
+
+/* The on-screen keyboard. A browser keeps at best the text field itself in view,
+   and in the phone app not even that is certain: the app makes the web view
+   shorter step by step while the keyboard slides in, throws away the scroll room
+   iOS had added for it, and the tab bar moves up onto the keyboard. So the page
+   does it itself, for every text field: what is typed and the buttons that
+   belong to it go under the header, with room below the page where there is too
+   little of it, and all of it is undone when the keyboard is gone.
+
+   Two kinds of keyboard, one measure: Safari shrinks the visual viewport only,
+   the phone app and Android the whole page. visualViewport.height drops in both.
+   iOS also scrolls on its own, animated, and may finish last: hence the passes
+   over the first second instead of a single look. */
+(function wireKeyboardRoom() {
+  var MIN_PX = 120;  // a smaller loss is a browser toolbar, not a keyboard
+  var BAR_PX = 60;   // the bar iOS floats above its keyboard, kept free if it fits
+  var GAP = 8;
+  var PASSES = [0, 80, 200, 350, 550, 800, 1100];
+  var root = document.documentElement, vv = window.visualViewport;
+  var touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  var base = 0, baseW = 0, baseTimer = 0;   // the visible height without a keyboard
+  var field = null, startY = 0, room = 0, open = false, dismissed = false, moved = false;
+  var lastH = 0, turned = 0, timers = [], tick = 0, endTimer = 0;
+
+  function seen() {
+    var h = vv ? vv.height * (vv.scale || 1) : window.innerHeight;
+    return Math.min(h, window.innerHeight);
+  }
+  function takesText(el) {
+    return !!(el && el.matches && !el.readOnly && !el.disabled &&
+      el.matches('textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="password"], input[type="tel"], input[type="number"]'));
+  }
+  function active() { return !!(field && field.isConnected && document.activeElement === field && field.getClientRects().length); }
+
+  // Engines before the CSS zoom standard report the rectangles of a zoomed
+  // element (the text size) in its own pixels. The tab bar is as wide as the
+  // screen, so its reported width tells which kind this is.
+  function rectScale() {
+    var bar = document.querySelector('.tabbar'), w = bar ? bar.getBoundingClientRect().width : 0;
+    var k = w > 0 ? root.clientWidth / w : 1;
+    return k > 1.05 && k < 1.6 ? k : 1;
+  }
+  function span(a, b, k) {
+    var r = a.getBoundingClientRect(), q = (b || a).getBoundingClientRect();
+    return { top: Math.min(r.top, q.top) * k, bottom: Math.max(r.bottom, q.bottom) * k };
+  }
+  // targets lists what should be seen with a field, the most wanted first: all
+  // of its editor, then the field with its buttons, then the field alone.
+  function targets(el, k) {
+    var out = [], box = el.closest('.renaming, .share-form, .srch');
+    if (box) out.push(span(box, null, k));
+    var row = box ? box.querySelector('.renrow') : null;
+    if (el.id === 'stpName') row = el.closest('label').parentNode.lastElementChild;
+    if (row) out.push(span(el, row, k));
+    out.push(span(el, null, k));
+    return out;
+  }
+
+  // reveal brings el with what belongs to it into the band between the header
+  // and the keyboard (or the tab bar, once the keyboard is gone).
+  function reveal(el) {
+    var k = rectScale();
+    var band = function () {
+      var top = vv ? vv.offsetTop : 0, h = vv ? vv.height : window.innerHeight;
+      var hd = document.querySelector('header'), bar = document.querySelector('.tabbar');
+      var bottom = top + h;
+      if (!open) {
+        if (bar) bottom = Math.min(bottom, bar.getBoundingClientRect().top * k);
+        // The keyboard is on its way: a phone's leaves less than half. Going
+        // there at once also spares the page iOS's own scrolling.
+        if (touch && !dismissed && active()) bottom = Math.min(bottom, top + base * 0.45);
+      }
+      if (hd) top = Math.max(top, hd.getBoundingClientRect().bottom * k);
+      return { top: top, bottom: bottom };
+    };
+    var list = targets(el, k), b = band();
+    var tall = function (t) { return t.bottom - t.top + 2 * GAP; };
+    // Sideways there is little more than a line of room: the header gives up its own.
+    var least = list[Math.max(0, list.length - 2)];
+    if (open && !root.classList.contains('kb-tight') && tall(least) > b.bottom - b.top) {
+      root.classList.add('kb-tight');
+      list = targets(el, k); b = band();
+    }
+    var t = null, low = 0;
+    list.forEach(function (x) {
+      [open ? BAR_PX : 0, 0].forEach(function (bar) {
+        if (!t && tall(x) <= b.bottom - bar - b.top) { t = x; low = b.bottom - bar; }
+      });
+    });
+    if (!t) { t = list[list.length - 1]; low = b.bottom; }
+    if (t.top >= b.top - 1 && t.bottom <= low + 1) return;
+    var dy = Math.round(t.top - b.top - GAP);
+    if (Math.abs(dy) < 2) return;
+    for (var i = 0; i < 3 && field; i++) {
+      var lack = window.scrollY + dy - (root.scrollHeight - Math.max(window.innerHeight, root.clientHeight));
+      if (lack <= 0) break;
+      room += Math.ceil(lack);
+      root.style.setProperty('--kb-room', room + 'px');
+      root.classList.add('kb-room');
+    }
+    window.scrollBy(0, dy);
+  }
+
+  function stop() { timers.forEach(clearTimeout); timers = []; }
+  function passes() {
+    stop();
+    timers = PASSES.map(function (ms) { return setTimeout(function () { if (active()) { look(); reveal(field); } }, ms); });
+  }
+  // look reads the visible height and says whether the keyboard is up.
+  function look() {
+    var h = seen(), w = window.innerWidth;
+    if (Math.abs(w - baseW) > 40) { baseW = w; turned = Date.now(); root.classList.remove('kb-tight'); }
+    // Turned: the height without a keyboard is not known on this side, and the
+    // sizes arrive one by one. A keyboard that was up stays up meanwhile.
+    if (Date.now() - turned < 1000) base = open ? h + MIN_PX : h;
+    base = Math.max(base, h);
+    var was = open;
+    open = base - h >= MIN_PX;
+    if (open) dismissed = false;
+    root.classList.toggle('kb-open', open);
+    var changed = Math.abs(h - lastH) > 1;
+    lastH = h;
+    return was && !open ? 'closed' : changed ? 'changed' : '';
+  }
+  function settle() {
+    clearTimeout(baseTimer);
+    baseTimer = setTimeout(function () { if (!field) { base = lastH = seen(); baseW = window.innerWidth; } }, 400);
+  }
+
+  // release puts the page back to where it was before the keyboard came, unless
+  // the finger has scrolled it meanwhile.
+  function release() {
+    stop();
+    open = false;
+    root.classList.remove('kb-open', 'kb-tight');
+    if (!moved && window.scrollY > startY) window.scrollTo(window.scrollX, startY);
+    root.classList.remove('kb-room');
+    root.style.removeProperty('--kb-room');
+    room = 0;
+    // iOS can leave the picture shifted against the page: a scroll settles it.
+    if (vv && vv.offsetTop > 1) window.scrollTo(window.scrollX, window.scrollY);
+  }
+  function end() {
+    clearInterval(tick); tick = 0;
+    field = null;
+    release();
+    settle();
+    // The editor may still be open, or ask whether to clear the key.
+    var ed = document.querySelector('#presets .renaming');
+    if (ed && !moved) reveal(ed);
+  }
+  function check() {
+    if (!field) { settle(); return; }
+    if (!active()) { if (!endTimer) endTimer = setTimeout(ended, 250); return; }
+    var what = look();
+    if (what === 'closed') {
+      // Android's Back puts the keyboard away and leaves the cursor in the field.
+      dismissed = true;
+      release();
+      reveal(field);
+    } else if (what && !dismissed) { moved = false; passes(); }
+  }
+  // A moment later, so a tap on Save still meets the button, and a change from
+  // one field to the next is no end.
+  function ended() { endTimer = 0; if (field && !active()) end(); }
+
+  document.addEventListener('focusin', function (e) {
+    if (!takesText(e.target)) return;
+    clearTimeout(endTimer); endTimer = 0;
+    if (!field) { startY = window.scrollY; if (!base) { base = seen(); baseW = window.innerWidth; } }
+    field = e.target;
+    moved = dismissed = false;
+    look();
+    reveal(field);
+    passes();
+    if (!tick) tick = setInterval(check, 400);
+  });
+  document.addEventListener('focusout', function () { if (field) check(); });
+  // Typing brings a field back that was scrolled out of sight.
+  document.addEventListener('input', function () { if (active() && !dismissed) { look(); reveal(field); } });
+  ['touchmove', 'wheel'].forEach(function (n) {
+    document.addEventListener(n, function () { if (field) { moved = true; stop(); } }, { passive: true });
+  });
+  window.addEventListener('resize', check);
+  if (vv) vv.addEventListener('resize', check);
+  base = lastH = seen(); baseW = window.innerWidth;
 })();
 
 // UI 2.0 preview: reparent the cards once, before anything paints into them.

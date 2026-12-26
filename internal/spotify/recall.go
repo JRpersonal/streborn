@@ -469,9 +469,10 @@ type recallConfirmTiming struct {
 // pointer fields stay nil on an engine build that does not report them, and
 // a missing field never triggers a retry.
 type engineStatus struct {
-	Paused         *bool `json:"paused"`
-	Buffering      *bool `json:"buffering"`
-	ShuffleContext *bool `json:"shuffle_context"`
+	Username       string `json:"username"`
+	Paused         *bool  `json:"paused"`
+	Buffering      *bool  `json:"buffering"`
+	ShuffleContext *bool  `json:"shuffle_context"`
 	Track          *struct {
 		URI  string `json:"uri"`
 		Name string `json:"name"`
@@ -866,6 +867,8 @@ func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since 
 	stale := m.recallSeq != seq || m.userStopAt.After(since)
 	user, named := m.productUser, m.lastTransferNamed
 	track := m.curTrackURI
+	snap := takeoverSnapshot{account: user, uri: uri, opts: opts, fromRecall: true, playing: true,
+		at: m.lastTransferAwayAt, intents: m.busy.intents}
 	m.mu.Unlock()
 	if stale {
 		return
@@ -875,15 +878,30 @@ func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since 
 	// Asked whether or not the busy-account check is on: not taking a session
 	// back from a device that plays it is a fix of its own. Only going on with
 	// another account (continueWithOtherAccount) follows the switch.
-	ans := m.accountBusyElsewhere(ctx, user, user, true)
+	// A device the engine named is worth a few seconds of asking when the
+	// engine cannot answer yet; a session that went to nobody is taken back
+	// without that wait, as before.
+	var ans busyAnswer
+	if named {
+		var ok bool
+		if ans, ok = m.whoTookTheSession(ctx, snap); !ok {
+			return
+		}
+	} else {
+		ans = m.accountBusyElsewhere(ctx, user, user, true)
+	}
 	if !reclaimIsSafe(ans, named) {
-		m.logger.Info("spotify: Spotify moved playback to another device that plays it now while this recall started; not taking it back",
+		msg := "spotify: Spotify moved playback to another device that plays it now while this recall started; not taking it back"
+		if ans.verdict == busyUnknown {
+			msg = "spotify: Spotify moved playback to a named device while this recall started, and it could not be found out whether it plays; not taking it back"
+		}
+		m.logger.Info(msg,
 			"uri", uri, "sinceRecallMs", time.Since(since).Milliseconds(), "verdict", ans.verdict.String(),
 			"otherDevice", ans.deviceType, "deviceNamed", named, "account", anonymise.MaskAccount(user))
 		if t := m.recallStartFor(uri); t != "" {
 			track = t
 		}
-		snap := takeoverSnapshot{account: user, uri: uri, opts: opts, track: track, fromRecall: true, playing: true}
+		snap.track = track
 		m.continueWithOtherAccount(ctx, snap, ans, 0)
 		return
 	}
@@ -977,6 +995,7 @@ func (m *Manager) SwitchedAway(ctx context.Context) {
 	at := time.Now()
 	m.mu.Lock()
 	m.suppressActivateUntil = at.Add(10 * time.Second)
+	m.noteUserIntentLocked()
 	running := m.sink != nil || m.cmd != nil
 	// Whether the box was being fed audio right up to now: the engine played,
 	// so the pause below is STR's and not the listener's (switchAwayPausedAt).
@@ -1397,6 +1416,7 @@ func (m *Manager) SetRecalling() {
 	m.mu.Lock()
 	// A recall is a new play intent: an earlier user stop no longer stands.
 	m.clearUserStopLocked()
+	m.noteUserIntentLocked()
 	now := time.Now()
 	if t := now.Add(recallWindow); t.After(m.recallUntil) {
 		m.recallUntil = t
@@ -1559,6 +1579,14 @@ func (m *Manager) maybeActivateFor(appPlay bool) {
 		return
 	}
 	now := time.Now()
+	if !appPlay && m.speakerHeldLocked(now) {
+		// An announcement or the game has the speaker and puts this very
+		// stream back itself (speakerhold.go).
+		m.drainRepause = true
+		m.mu.Unlock()
+		m.logger.Info("spotify: the engine plays while an announcement or the game has the speaker, not switching the speaker over")
+		return
+	}
 	forgiven := 0
 	if appPlay {
 		forgiven = m.forgiveForAppPlayLocked(now)
@@ -1617,7 +1645,7 @@ func (m *Manager) armRepoint() func(context.Context) {
 	defer m.mu.Unlock()
 	cb := m.onActivate
 	if cb == nil || time.Since(m.lastActivate) < 5*time.Second ||
-		time.Now().Before(m.suppressActivateUntil) {
+		time.Now().Before(m.suppressActivateUntil) || m.speakerHeldLocked(time.Now()) {
 		return nil
 	}
 	m.lastActivate = time.Now()

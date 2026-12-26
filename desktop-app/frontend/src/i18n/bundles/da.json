@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} højttaler(e) er tilbage med STR.",
   "speaker.cloudRestorePartial": "{{ok}} gendannet, {{bad}} ikke: {{detail}}",
   "speaker.conflictRemoveBtn": "Fjern resterne",
-  "speaker.stormBanner": "{{name}} afviser lige nu det, STR sender: forudindstillinger med Spotify, musikbiblioteket eller køen fejler, mens radiostationer stadig kan spille. Højttaleren har mistet det login, den laver hos STR's lokale stedfortræder for Bose-skyen. Det er internt: ingen af dine konti er involveret, og der er intet, du skal indtaste. En genstart løser det som regel. Tag ikke stikket ud, det nulstiller højttalerens ur og gør det værre.",
+  "speaker.stormBanner": "{{name}} afviser lige nu det, STR sender: forudindstillinger med Spotify, musikbiblioteket eller køen fejler, mens radiostationer stadig kan spille. Højttaleren har mistet det login, den laver hos STR's lokale stedfortræder for Bose-skyen. Det er internt: ingen af dine konti er involveret, og der er intet, du skal indtaste. En genstart løser det som regel.",
   "speaker.groupKeyErrorBanner": "{{name}}: det seneste tryk på en gruppeknap på fjernbetjeningen blev afvist af højttaleren. Årsag: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: et langt tryk på knap {{slot}} kunne ikke gemmes, så knappen har stadig det samme som før. STR kan kun gemme en radiostation på denne måde. Vil du lægge en Spotify-playliste eller et album på en knap, så hold knappen inde i appen, mens den spiller.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: et langt tryk på knap {{slot}} kunne ikke gemmes, så knappen har stadig det samme som før.",

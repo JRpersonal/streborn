@@ -321,6 +321,36 @@ play answer. Turning that into a synchronous refusal would need a
 key-denied check in the recall gate with its own code, like
 `spotify-premium-required`.
 
+## The speaker is listed in the Spotify app but never connects: a tap without a login
+
+Signature in the agent log, four times about three seconds apart for each tap:
+`failed handling zeroconf add user request" error="missing blob"`. Discovery,
+network and engine work (the app asked the engine who it is and then posted its
+`addUser`), but the message carries no encrypted login, so the engine can only
+refuse it. First field case: discussion #1077 (ST10, v1.22.3, 2026-12-25), 24
+such messages between 07:11 and 09:27 while another account was logged in on
+the same engine and could still be played from its own Spotify app. The
+speaker was then power-cycled, and at 09:53 a complete login arrived.
+
+Why the app leaves the login out is not known. devgianlu/go-librespot#433
+(2026-10-29, macOS and iOS apps) saw it start within a minute without any
+update, restarting the apps and advertising a fresh device did not help, and
+it ended by itself. librespot-org/librespot#1847 saw the app send it again to
+a device whose `getInfo` reports `version` 2.12.0 instead of 2.9.0; #433 tried
+the same and it did not help. The engine reports 2.9.0, and the login that
+worked at 09:53 went to that same version, so the version alone does not
+decide it. Nor is the power cycle a proven cure: it is one case, 26 minutes
+after the last failed tap.
+
+So the agent repairs nothing here, it records (`internal/spotify/taplogin.go`):
+one log line per tap (at most one a minute) and the debug section
+`spotify_taps` with the engine's uptime, what its `getInfo` answers on the
+speaker itself (reachable, protocol version, whether it names a logged-in
+account) and, once a login does arrive, how much later and whether from the
+same engine run (`loginSameEngineRun`). Several `false` and no `true` across
+bundles would justify an engine restart as the self-repair. Which fields the
+app did send is only visible inside the engine.
+
 ## Decision update (2026-06-04): go-librespot is the open backend, not librespot-org
 
 The earlier spike picked librespot-org (MIT) as the sidecar. Building the
@@ -1042,10 +1072,16 @@ loaded song from the engine's `/status` and post it to the engine's
 A repeat of the same action on the same song inside 30 s is answered from
 memory (a save re-stamps the song's "added" date). The memory holds the
 action as well as the song, so a removal right after a save and a save right
-after a removal are always written. STR does not ask whether the song is in
+after a removal are always written. The keys do not ask whether the song is in
 the list before removing it (`GET /library/liked` exists for that): the
 collection write carries the removal either way, so a song that was not
 liked is not an error and costs no second round trip.
+
+The heart on the phone page does show the state (`CurrentTrackLiked`, `GET
+/api/spotify/liked`): it asks `GET /library/liked` once per song. The last
+known state (read or written, per song and account, memory only) is repeated
+as `liked` in `/spotify/info`, so a press on the remote shows on the page too.
+Not known leaves the field out and the heart empty.
 
 No Web API call and no OAuth scope are involved. The engine writes to
 Spotify's internal collection service (`spclient` `/collection/v2/write`,
@@ -1820,8 +1856,62 @@ allows it and another household account is free, the key plays with that one:
 the logged-in account first (no switch, no restart), otherwise the first stored
 account in name order that is known to work (keyaccount.go's rule: not
 refused, a plan known and not free) and is itself confirmed not playing
-anywhere. Otherwise nothing changes. One INFO line per decision, accounts
-masked, the playing device by type only (`smartphone`), never by name.
+anywhere. When none is confirmed free, a working account whose playing state
+could not be read (Spotify's 429 or its quiet window, a timeout) plays the key
+(case `busy-elsewhere-uses-account-of-unknown-state`): it may disturb nobody,
+the key's own account certainly does. An account known to be playing, a free or
+refused one, one of unknown plan and one whose login Spotify refuses are never
+picked. Otherwise nothing changes. One INFO line per decision, accounts masked,
+the playing device by type only (`smartphone`), never by name; when no account
+qualifies (`no-free-account`) the line and the debug section say for each one
+why it was passed over (`skipped`).
+
+**Learning a copied login's plan (`accountplanlearn.go`).** "Known to work"
+needs a plan, and the plan of an account used to be read only while the engine
+was logged in as it. A login copied from another speaker that never played here
+stayed `plan-unknown` and was never picked (field case 2026-12-26: the key took
+the session from another room although a second Premium login was stored). The
+plan is now learned without switching to the account and kept in `plans.json`.
+Three sources, in this order, the first answer counts:
+
+| Source | Why there | What can go wrong |
+|---|---|---|
+| the other STR speakers (`householdspeakers.go`, `webui/spotifyspeakers.go`): `/spotify/info` (`account`, `product`) and `/spotify/credential?accounts=1` (`plan` per stored account, never a login) | no Spotify call; the speaker the account usually plays on knows it | none of them ever played it, or its agent is older |
+| `GET https://spclient.wg.spotify.com/melody/v1/product_state` with a minted token, JSON with `product` | not the Web API and its shared client id | undocumented, see below |
+| `GET /v1/me` with the same token | documented | 429 most of the time (field 2026-12-26: every try, on two speakers) |
+
+What is known about `product_state`: Spotify documents it nowhere. Several
+public clients use it with nothing but `Authorization: Bearer` and read
+`product` (`free`, `premium`) from it, one of them noting that no client token
+is needed. They use tokens of the web player or of an app login. Whether it
+takes the Login5 token this engine mints, and whether it has a rate limit of its
+own, is not confirmed; the log says how it answered.
+
+It is asked 5 s after a login was copied, a minute after the engine logged in,
+and once on the key press itself when it is still missing. A background round is
+four tries (then 2 min, 10 min, 1 h apart). A try that ended in the Web API's
+429 or its quiet window is not one of them: it is repeated after the window, at
+most six times with growing waits (1 min to 1 h). An account that gave no plan
+four times is left alone until the agent restarts or its login is copied again;
+a 429 and an engine without `token_for_account` do not count there. Every new
+engine process starts a fresh round, so a swapped engine is asked a minute after
+its login. The log names the source that answered ("learned a stored account's
+plan", `source`) or what each one said (`product-state-403, web-api-429`), and
+the debug section has the newest outcome (`accountPlanLearnResult`). "Copy the
+Spotify login" also carries the plan along (`plan` beside `name` in
+`/spotify/credential` `?all=1` and `?store=1`; an older agent or app leaves it
+out or ignores it); a plan the receiving speaker already knows is kept. Of two
+speakers that disagree, the one logged in as the account is believed, and
+otherwise the free plan.
+
+**An account another speaker plays.** `/spotify/info` says `playing` while the
+speaker is being fed the engine's audio. The Web API being throttled so often,
+a key press asks the other speakers too, all at once and for at most 1 s: when
+an account that could stand in is looked at, and when the key's own account is
+not the one logged in and Spotify gave no answer about it. An account one of
+them plays is busy (`source` `str-speaker`). A press under the logged-in account
+that is not busy asks nobody. An older agent does not say `playing`, which
+reads as not known.
 
 **Reverse (the session moves away).** The engine logs `playback was
 transferred to <device>` when another device of the same account takes the
@@ -1834,7 +1924,16 @@ about the place the room had reached (`/player/play` with `skip_to_uri` and
 and is left alone; so is a context only the account can play, and a second
 hop (the account it went on with being taken too). It never touches the busy
 account's session. The box, which STR stopped on the transfer's stop event, is
-pointed back at the stream.
+pointed back at the stream. Here only an account confirmed free is taken: the
+alternative is a silent speaker, which disturbs nobody.
+
+Around a transfer the engine often renews its login and for about 2 s has
+neither a cluster nor a token. It is then asked again once a second for up to
+10 s (`whoTookTheSession`); the Web API is asked once, and its "nothing plays"
+only counts when the cluster stays away for three more questions. A stop, another
+key or source (also AUX or Bluetooth), or a newer transfer ends it
+(`takeover-superseded`). When nobody could say, the decision is
+`takeover-state-unknown`, not `takeover-nothing-plays-elsewhere`.
 
 **`recallReclaim` no longer steals.** A recall that loses its session while it
 is still starting used to be repeated once, unconditionally. It now asks first:
@@ -1888,8 +1987,8 @@ agent's run). Liked Songs and any collection URI never.
 
 **Degrades to today's behaviour** whenever something cannot be confirmed: an
 engine without `token_for_account` (it cannot clear a stored account, so the
-key switches to its own account as before), an engine without a cluster yet,
-the Web API rate-limiting, no free household account.
+key switches to its own account as before), an engine without a cluster yet
+for the key's account, no household account that qualifies.
 
 **Switch.** On by default. `POST /api/debug/spotify-busy-check
 {"enabled": false}` (LAN only) writes `sp-accounts/busy-account-check-off` and
@@ -1903,12 +2002,13 @@ with Sam because Alex is listening elsewhere.") or
 speaker went on with Sam."), with display names from the names store, never
 ids; the unnamed wording when either name is unknown.
 
-**Field test still open**: two Premium accounts on the speaker (both tapped in
-once, plans read); (1) A plays on a phone, press a key of A with a public
+**Field test still open**: two Premium accounts on the speaker (one of them only
+copied there, its plan listed under `accountPlans` in the debug section); (1) A plays on a phone, press a key of A with a public
 playlist: the phone keeps playing, the speaker plays with B, the note names
 both; (2) the speaker plays A's key, A starts something on the phone: the
 speaker goes on with B on the same song; (3) as (1) with A paused on the phone:
-the key plays with A.
+the key plays with A; (4) as (1) with A playing on another STR speaker: that
+speaker keeps playing.
 
 ## Before shipping (mandatory gates)
 

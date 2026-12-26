@@ -144,6 +144,9 @@ func (s *Server) playingPresetSlot(playStatus, loc string) int {
 	if n := s.playingSpotifyKey(loc); n > 0 {
 		return n
 	}
+	if n := s.movedPlayingKey(loc); n > 0 {
+		return n
+	}
 	return s.queuePlayingSlot()
 }
 

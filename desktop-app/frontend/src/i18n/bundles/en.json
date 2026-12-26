@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} speaker(s) are back with STR.",
   "speaker.cloudRestorePartial": "{{ok}} restored, {{bad}} not: {{detail}}",
   "speaker.conflictRemoveBtn": "Remove leftovers",
-  "speaker.stormBanner": "{{name}} is currently refusing what STR sends it: presets with Spotify, the music library or the queue fail, while radio stations can still play. The speaker has lost the sign-in it makes to STR's local stand-in for the Bose cloud. That is internal: no account of yours is involved and there is nothing for you to enter. A restart usually fixes it. Please do not pull the plug, that resets the speaker's clock and makes it worse.",
+  "speaker.stormBanner": "{{name}} is currently refusing what STR sends it: presets with Spotify, the music library or the queue fail, while radio stations can still play. The speaker has lost the sign-in it makes to STR's local stand-in for the Bose cloud. That is internal: no account of yours is involved and there is nothing for you to enter. A restart usually fixes it.",
   "speaker.groupKeyErrorBanner": "{{name}}: the last press of a group key on the remote was refused by the speaker. Reason: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: a long press on key {{slot}} could not be kept, so the key still holds what it held before. STR can only keep a radio station this way. To put a Spotify playlist or album on a key, hold the key in the app while it is playing.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: a long press on key {{slot}} could not be kept, so the key still holds what it held before.",

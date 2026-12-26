@@ -2301,7 +2301,7 @@
   "speaker.cloudRestoreDone": "{{n}} høyttaler(e) er tilbake med STR.",
   "speaker.cloudRestorePartial": "{{ok}} gjenopprettet, {{bad}} ikke: {{detail}}",
   "speaker.conflictRemoveBtn": "Fjern rester",
-  "speaker.stormBanner": "{{name}} avviser for øyeblikket det STR sender: forhåndsinnstillinger med Spotify, musikkbiblioteket eller køen mislykkes, mens radiostasjoner fortsatt kan spille. Høyttaleren har mistet innloggingen den gjør mot STRs lokale erstatning for Bose-skyen. Dette er internt: ingen konto av deg er involvert, og det er ingenting du trenger å skrive inn. En omstart løser det som regel. Ikke trekk ut støpselet, for det tilbakestiller høyttalerens klokke og gjør det verre.",
+  "speaker.stormBanner": "{{name}} avviser for øyeblikket det STR sender: forhåndsinnstillinger med Spotify, musikkbiblioteket eller køen mislykkes, mens radiostasjoner fortsatt kan spille. Høyttaleren har mistet innloggingen den gjør mot STRs lokale erstatning for Bose-skyen. Dette er internt: ingen konto av deg er involvert, og det er ingenting du trenger å skrive inn. En omstart løser det som regel.",
   "speaker.groupKeyErrorBanner": "{{name}}: det siste trykket på en gruppeknapp på fjernkontrollen ble avvist av høyttaleren. Årsak: {{reason}}",
   "speaker.holdRefusedBanner": "{{name}}: et langt trykk på knapp {{slot}} kunne ikke lagres, så knappen har fortsatt det den hadde før. STR kan bare lagre en radiostasjon på denne måten. For å legge en Spotify-spilleliste eller et album på en knapp, hold inne knappen i appen mens den spiller.",
   "speaker.holdRefusedBannerGeneric": "{{name}}: et langt trykk på knapp {{slot}} kunne ikke lagres, så knappen har fortsatt det den hadde før.",

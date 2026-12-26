@@ -1967,7 +1967,14 @@ html.ui2 .ui2-side-update {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--u-space-1);
+  column-gap: 13px;
+  padding-inline: 2px;
+  /* Runs into the foot's own side padding: with a wide system font (Linux)
+     the dot otherwise pushed the logs onto a second line. */
+  margin-inline-end: -7px;
+  /* Cuts the dot before Save diagnostic logs where that starts a line of its
+     own (below); 3px are left for the focus ring. */
+  clip-path: inset(-3px -1px);
 }
 html.ui2 .ui2-side-update[hidden],
 html.ui2 .ui2-update-line[hidden] { display: none; }
@@ -1976,7 +1983,8 @@ html.ui2 .ui2-side-ver {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  padding: 0 var(--u-space-1);
+  padding-block: 0;
+  padding-inline: 2px var(--u-space-1);
   border: 0;
   border-radius: var(--u-radius);
   background: transparent;
@@ -1987,18 +1995,29 @@ html.ui2 .ui2-side-ver {
   cursor: pointer;
 }
 html.ui2 .ui2-side-ver:hover { color: var(--u-text); text-decoration: underline; }
-html.ui2 .ui2-side-ver:focus-visible { outline: var(--u-focus-ring); outline-offset: 1px; }
+html.ui2 .ui2-side-update button:focus-visible { outline: var(--u-focus-ring); outline-offset: 0 !important; }
 html.ui2 .ui2-side-ver[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
 /* The arrow says that the version opens a page (its release notes); without it
-   the version read as part of the logs beside it (discussion #1587). It hangs
-   in the gap and takes no width of its own: a wider line wraps, and the
-   second line costs the speakers' list a row in the default window. */
-html.ui2 #ui2AppVer { position: relative; }
+   the version read as part of the logs beside it (discussion #1587). Arrow
+   and dot hang in the gap, which is no wider than they need: a wider line
+   wraps, and the second line costs the speakers' list a row in the default
+   window. */
+html.ui2 .ui2-side-ver { position: relative; }
 html.ui2 #ui2AppVer::after {
   content: "\2197" / "";
   position: absolute;
   inset-inline-end: calc(var(--u-space-1) * -1 - 2px);
   line-height: 1;
+}
+/* The dot between the two, as in the classic footer. It belongs to the logs,
+   so where they wrap it lies outside the row, which clips it: no line starts
+   or ends with a dot. */
+html.ui2 .ui2-side-logs { padding-inline-end: 2px; }
+html.ui2 .ui2-side-logs::before {
+  content: "\00B7";
+  content: "\00B7" / "";
+  position: absolute;
+  inset-inline-end: calc(100% + 3px);
 }
 html.ui2 .ui2-side-update .ui2-update-line { flex: 1 0 100%; justify-content: flex-start; }
 html.ui2 .ui2-update-line {
@@ -2166,7 +2185,8 @@ html.ui2 #view-spotify .sp2-acct-refused { padding-left: var(--u-space-2); borde
 html.ui2 #view-spotify .sp2-acct-blocked { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
 /* "Remove Spotify logins" and "Open <speaker>" stand 12px under the row's
    last line; they sat right on it (discussion #2434). */
-html.ui2 #view-spotify .sp2-acct > .u-btn { margin-top: var(--u-space-3); }
+html.ui2 #view-spotify .sp2-acct > .u-btn,
+html.ui2 #view-spotify .sp2-acct-fold > .u-btn { margin-top: var(--u-space-3); }
 html.ui2 #view-spotify .spotify-blocked-badge { border-color: var(--u-warn); color: var(--u-text); font-size: var(--u-fs-xs); }
 html.ui2 #view-spotify .spotify-blocked-plays { color: var(--u-ok); font-weight: var(--u-fw-bold); font-size: var(--u-fs-sm); }
 html.ui2 #view-spotify .spotify-blocked-fix { color: var(--u-text); font-size: var(--u-fs-sm); }

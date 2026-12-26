@@ -36,12 +36,37 @@ Order and resume rules (`runAnnouncement`, #1359):
     uses); if the speaker refuses, the stream that descriptor names is pushed
     over UPnP;
   - UPnP stream: pushed again with the wrong-state repair, using the art and
-    mime of the last play when it is the same stream;
+    mime of the last play when it is the same stream. This is also how Spotify
+    through STR's engine comes back: the speaker fetching the stream resumes the
+    engine, which paused when the clip took the speaker. STR then watches until
+    the speaker plays it, and pushes once more if it falls off to
+    `INVALID_SOURCE`. An announcement queued behind this one waits for that, so
+    it finds the music playing and brings it back too (#2389);
   - Bluetooth and the sockets (AUX, TV): the speaker is switched back through
     `/select`, to the same socket; on Bluetooth the PLAY key then asks the phone
     to go on, unless it already plays, and asks again (up to four presses) while
     it does not: right after the switch a phone can miss the first one (#2389);
   - anything else (AirPlay, the speaker's own Spotify entry): left alone.
+- **STR's own recoveries stand down.** While an announcement (or the built-in
+  game) has the speaker, the engine running on does not switch the speaker back
+  to Spotify and the drop watchdog ignores the stream the clip ended
+  (`internal/spotify/speakerhold.go`, `internal/webui/cliphold.go`). A play
+  started in the Spotify app still takes the speaker, except within 15 s of
+  STR's own resume, where the two look the same: then the clip plays out.
+- **A Stop or Pause during the clip wins.** When `/api/stop` or `/api/pause`
+  arrives while the announcement runs, the previous source stays off.
+- **A newer play wins.** A preset key, a play from the app, the Spotify app
+  taking the speaker, or the speaker leaving the clip for another source keeps
+  the previous source off and the speaker's transport untouched; only the volume
+  goes back. The echo of STR's own `/select` and a webhook-only key do not
+  count. On a speaker woken for the clip only a play from outside the speaker
+  counts, because its firmware reports its own power-on resume like a key press.
+- **Switched off during the clip stays off.** Two standby reads in a row after
+  the clip: only the volume goes back (a write does not wake the speaker).
+- **A failed read is not standby.** The speaker's state and volume are read up
+  to three times. If the state stays unreadable, the clip plays, nothing is
+  resumed and no power toggle is sent (it would switch a playing speaker off).
+  If the volume stays unreadable, it is not changed.
 - A speaker that was in standby is woken for the clip and put back to standby.
 
 Silent lead-in (#826): the speaker opens its amplifier a few hundred

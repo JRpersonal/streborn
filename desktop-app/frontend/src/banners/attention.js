@@ -57,8 +57,14 @@ export async function runSpeakerAttention(host, act, btn, dismissKind) {
       }
       btn.disabled = true;
       try {
-        // Chassis-aware (restartspeaker.js): ST Reborn alone where a
-        // software reboot can leave the speaker dark for hours.
+        // Only the speaker's own restart clears this state. Where STR would
+        // restart itself alone, the owner has to unplug the speaker (#2812).
+        const plan = await restartPlanFor(box, { plan: SpeakerRestartPlan });
+        if (unplugNeeded(plan)) {
+          btn.disabled = false;
+          sectionReport(btn, { tone: 'busy', text: unplugText(t, plan, getBoxLabel(box), '') });
+          break;
+        }
         const res = await restartSpeaker(box, { restart: RestartSpeaker, reboot: RebootBox, isMissingBinding });
         noteRestartRequested(box.host);
         btn.textContent = t('speaker.restartingBtn');
