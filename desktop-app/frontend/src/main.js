@@ -294,7 +294,7 @@ import { releaseNotesURL, repoURL } from './shell2/help/about.js';
 // theme. The matching CSS lives in style.css (html.a11y-*).
 import { applyA11y, getScale, setScale, getTheme, setTheme } from './a11y.js';
 import { canKeepUi2Preview, getUi2Preview, setUi2Preview } from './uipreview.js';
-import { mountUi2Invite } from './ui2invite.js';
+import { mountUi2Look, settleUi2Look } from './ui2look.js';
 import {
   mountShell2,
   shell2Mounted,
@@ -854,7 +854,7 @@ watchTabs(document.querySelector('.tabs'));
   menu.querySelectorAll('button[data-theme]').forEach(b => {
     b.onclick = () => { setTheme(b.dataset.theme); syncPressed('data-theme', b.dataset.theme); };
   });
-  // Layout: the current one or the UI 2.0 preview (#1285). The shell is built
+  // Layout: UI 2.0 or the classic one (#1285). The shell is built
   // once at boot, so a change reloads the window, the same as the language
   // switch; text size, theme and everything else stay as they are. Without
   // storage the reload would come back without the choice, so the switch is
@@ -1490,16 +1490,14 @@ function showDonate() {
 // order (after the skeleton above, before the global security banner handlers
 // below, which read elements the skeleton owns).
 mountMusicView();
-// UI 2.0 preview: the new shell is built around the views just mounted, only
-// when the preview is switched on (Aa menu > Layout). Off, nothing here runs.
+// UI 2.0, the default layout: its shell is built around the views just
+// mounted. With Classic picked (Aa menu > Layout) nothing here runs.
 if (getUi2Preview()) safeMountShell2();
 // A click on a cut-off title in a list opens it to its full length (#1811).
 // One listener for the whole window, in both layouts.
 mountTitleExpand();
 // The tooltips for the keyboard: a browser shows a title to the mouse only.
 wireFocusTips();
-// The one-time note about the preview: how to switch it on, how to go back,
-// where to say what works (#2219). Closed once, it stays away.
 // The mobile app beta: its tab in both layouts and the one-time card on the
 // Radio screen, all hidden until the website says the beta is open
 // (mobileapp.js, discussion #1123).
@@ -1509,20 +1507,23 @@ mountMobileApp({
   switchView: (v) => switchView(v),
   onChange: () => renderNavDots(),
 });
-mountUi2Invite(document.getElementById('ui2InviteBanner'), {
-  preview: getUi2Preview(),
-  canKeep: canKeepUi2Preview(),
-  onTry: () => {
-    const go = () => { if (setUi2Preview(true)) location.reload(); };
-    if (wizardBusy()) confirmLeaveWizard().then((ok) => { if (ok) go(); });
-    else go();
-  },
-  openUrl: (url) => BrowserOpenURL(url),
-});
+showUi2Look();
 
-// safeMountShell2 builds the UI 2.0 preview shell (shell2/mount.js) and hands
-// it what it needs from this file. A failure leaves the current layout as it
-// was: the mount rolls itself back and never throws into the boot.
+// showUi2Look shows the one-time note that the look changed with an update,
+// to somebody who used the app before and never picked a layout (ui2look.js).
+function showUi2Look() {
+  if (!shell2Mounted()) return;
+  mountUi2Look(document.getElementById('ui2LookBanner'), {
+    onKeep: () => { setUi2Preview(true); },
+    onClassic: (done) => {
+      const go = () => { if (setUi2Preview(false)) { done(); location.reload(); } };
+      if (wizardBusy()) confirmLeaveWizard().then((ok) => { if (ok) go(); });
+      else go();
+    },
+    openUrl: (url) => BrowserOpenURL(url),
+  });
+}
+
 // syncLayoutPressed marks the Layout button of the Aa menu that matches the
 // stored preview setting.
 function syncLayoutPressed() {
@@ -1544,6 +1545,19 @@ function syncLayoutAvailable() {
   if (hint) hint.textContent = t(ok ? 'ui2.preview.hint' : 'ui2.preview.noStorage');
 }
 
+// reloadToClassic: the boot found no stored choice and drew the default, but
+// the store says Classic now. One reload per window, never a loop.
+function reloadToClassic() {
+  try {
+    if (sessionStorage.getItem('str.classicReload') === '1') return;
+    sessionStorage.setItem('str.classicReload', '1');
+  } catch (_) { return; }
+  location.reload();
+}
+
+// safeMountShell2 builds the UI 2.0 shell (shell2/mount.js) and hands it what
+// it needs from this file. A failure leaves the classic layout as it was: the
+// mount rolls itself back and never throws into the boot.
 function safeMountShell2() {
   try {
     const ok = mountShell2({
@@ -1859,6 +1873,7 @@ function applyBoxList(list) {
       .localeCompare((b.friendlyName || b.name || b.host || '').toLowerCase())
     || (a.host || '').localeCompare(b.host || '')
     || (a.deviceID || '').localeCompare(b.deviceID || ''));
+  settleUi2Look(showUi2Look); // asks whether the app was used before, ahead of this save
   saveCachedBoxes(state.boxes);
   // Speaker Settings shows whatever record it was handed when the gear was
   // clicked. Re-point it at this cycle's record for the same speaker, so a box
@@ -1924,9 +1939,10 @@ function applyBoxList(list) {
   updateMultiroomTabBadge();
   // localStorage is reliably restored by this first box refresh (see below), so
   // paint the new-feature discovery dots here; a module-load call runs too early.
-  // The UI 2.0 preview switch is read again for the same reason: a boot-time
-  // read that found the storage not yet restored gets its second chance here.
+  // The layout switch is read again for the same reason: a boot-time read that
+  // found the storage not yet restored gets its second chance here.
   if (getUi2Preview() && !shell2Mounted()) safeMountShell2();
+  else if (!getUi2Preview() && shell2Mounted()) reloadToClassic();
   renderNavDots();
   // Re-evaluate the Favorites entry on every box-list refresh. This is the first
   // point after boot where localStorage is reliably restored in the WebView, so

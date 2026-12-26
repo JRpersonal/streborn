@@ -5,12 +5,16 @@
 //   test('...', async ({ app, mock }) => { ... });
 //
 // Options (test.use):
-//   ui2, theme, appLocale, scale   the seed (localStorage at boot)
+//   ui2, theme, appLocale, scale   the seed (localStorage at boot); ui2: null
+//                 stores no layout, so the app draws its default (UI 2.0)
 //   scenario    a patch on testkit/scenario.mjs defaultScenario()
 //   fakeClock   install the page clock at 2026-10-23T18:00:00Z before boot
 //   ready       selector that means "booted" (null: the layout's default)
 //   preInit     an init script added BEFORE the mock (e.g. storage that throws)
 //   phoneLang, phoneView, phoneGrouped, phoneOverrides   for the phone fixture
+//   phoneLayout   'classic' (default: stores that choice when none is stored,
+//                 so the classic specs keep their layout) or 'unset' (a phone
+//                 that never opened the page: nothing stored, not even a language)
 //   phonePresetRows, phoneRow2, phonePlaying   the second row of keys (phone-mock.mjs)
 //
 // Fixtures:
@@ -67,6 +71,7 @@ export const test = base.extend({
   ready: [null, { option: true }],
   preInit: [null, { option: true }],
   phoneLang: ['en', { option: true }],
+  phoneLayout: ['classic', { option: true }],
   phoneView: ['', { option: true }],
   phoneGrouped: [false, { option: true }],
   phoneOverrides: [{}, { option: true }],
@@ -103,23 +108,26 @@ export const test = base.extend({
     const consoleErrors = [];
     page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
     await page.goto('/');
-    await expect(page.locator(ready ?? (ui2 ? UI2_READY : OLD_READY)).first()).toBeVisible();
+    await expect(page.locator(ready ?? (ui2 !== false ? UI2_READY : OLD_READY)).first()).toBeVisible();
     await use({ page, api, errors, scenario: sc });
     await attachConsole(consoleErrors);
     expect(errors, 'uncaught page errors').toEqual([]);
   },
 
-  phone: async ({ page, netGuard, phoneLang, phoneView, phoneGrouped, phoneOverrides, phonePresetRows, phoneRow2, phonePlaying }, use) => {
+  phone: async ({ page, netGuard, phoneLang, phoneLayout, phoneView, phoneGrouped, phoneOverrides, phonePresetRows, phoneRow2, phonePlaying }, use) => {
     void netGuard;
     const handler = phoneHandler({
       ...loadPhoneAssets(), view: phoneView, grouped: phoneGrouped, overrides: phoneOverrides,
       presetRows: phonePresetRows, row2: phoneRow2, playing: phonePlaying,
     });
-    await page.addInitScript((lang) => {
+    await page.addInitScript(([lang, layout]) => {
+      if (layout === 'unset') return;
       try {
         localStorage.setItem('str.remote.lang', lang);
+        // Only when nothing is stored, so a layout switch survives its reload.
+        if (localStorage.getItem('str.ui2Preview') === null) localStorage.setItem('str.ui2Preview', '0');
       } catch (e) {}
-    }, phoneLang);
+    }, [phoneLang, phoneLayout]);
     // Owns every request: it serves the placeholder origin and aborts the rest.
     await page.route('**/*', handler.handle);
     const errors = [];

@@ -1,7 +1,9 @@
-// phone-ui2-switch: the phone remote's own UI 2.0 preview switch, a Layout
-// row in the "Aa" menu stored under localStorage str.ui2Preview. Off by
-// default, a tap on the preview reloads into it (and back), and a phone that
-// cannot keep the choice works as before and never sees the row.
+// phone-ui2-switch: the phone remote's layout switch, a Layout row in the
+// "Aa" menu stored under localStorage str.ui2Preview. UI 2.0 is the default
+// (docs/UI-2.0.md); a tap on Classic reloads into it (and back), and a
+// phone that cannot keep the choice gets the default and never sees the row.
+// The phone fixture seeds classic for the other specs; these say which layout
+// they start from.
 
 import { test, expect } from '../fixtures.mjs';
 
@@ -14,53 +16,89 @@ async function openMenu(page) {
   await expect(page.locator('#a11yMenu')).toBeVisible();
 }
 
-test('is off by default and the Layout row shows Current pressed', async ({ phone }) => {
-  const { page } = phone;
-  await bootDone(page);
-  await expect(page.locator('html')).not.toHaveClass(/(^|\s)ui2(\s|$)/);
-  expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBeNull();
-  await openMenu(page);
-  await expect(page.locator('#a11yLayoutGroup')).toBeVisible();
-  await expect(page.locator('#a11yLayoutLabel')).toHaveText('Layout');
-  await expect(page.locator('#a11yMenu button[data-layout="classic"]')).toHaveText('Current');
-  await expect(page.locator('#a11yMenu button[data-layout="classic"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#a11yMenu button[data-layout="ui2"]')).toHaveText('UI 2.0 preview');
-  await expect(page.locator('#a11yMenu button[data-layout="ui2"]')).toHaveAttribute('aria-pressed', 'false');
-  expect(phone.errors).toEqual([]);
+test.describe('with nothing stored', () => {
+  test.use({ phoneLayout: 'unset' });
+
+  test('opens in the new layout and the Layout row shows New pressed', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)ui2(\s|$)/);
+    expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBeNull();
+    await openMenu(page);
+    await expect(page.locator('#a11yLayoutGroup')).toBeVisible();
+    await expect(page.locator('#a11yLayoutLabel')).toHaveText('Layout');
+    await expect(page.locator('#a11yMenu button[data-layout="ui2"]')).toHaveText('New');
+    await expect(page.locator('#a11yMenu button[data-layout="ui2"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#a11yMenu button[data-layout="classic"]')).toHaveText('Classic');
+    await expect(page.locator('#a11yMenu button[data-layout="classic"]')).toHaveAttribute('aria-pressed', 'false');
+    expect(phone.errors).toEqual([]);
+  });
+
+  test('a tap on Classic reloads into it, and New goes back', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await openMenu(page);
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.locator('#a11yMenu button[data-layout="classic"]').click(),
+    ]);
+    await expect(page.locator('html')).not.toHaveClass(/(^|\s)ui2(\s|$)/);
+    expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBe('0');
+    await bootDone(page);
+    await openMenu(page);
+    await expect(page.locator('#a11yMenu button[data-layout="classic"]')).toHaveAttribute('aria-pressed', 'true');
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.locator('#a11yMenu button[data-layout="ui2"]').click(),
+    ]);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)ui2(\s|$)/);
+    expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBe('1');
+    expect(phone.errors).toEqual([]);
+  });
+
+  test('tapping the layout already on only closes the menu', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await openMenu(page);
+    // A reload would take this marker with it; the handler closes and returns.
+    await page.evaluate(() => { window.__stillHere = true; });
+    await page.locator('#a11yMenu button[data-layout="ui2"]').click();
+    await expect(page.locator('#a11yMenu')).toBeHidden();
+    expect(await page.evaluate(() => window.__stillHere)).toBe(true);
+    expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBeNull();
+  });
+
+  test('without storage the page works on the new layout and hides the row', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        get() { throw new DOMException('The operation is insecure.', 'SecurityError'); },
+      });
+    });
+    await page.reload();
+    await bootDone(page);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)ui2(\s|$)/);
+    await openMenu(page);
+    await expect(page.locator('#a11yLayoutGroup')).toBeHidden();
+    // The other two rows still work.
+    await page.locator('#a11yMenu button[data-theme="light"]').click();
+    await expect(page.locator('html')).toHaveClass(/a11y-light/);
+    expect(phone.errors).toEqual([]);
+  });
 });
 
-test('a tap on the preview reloads into it, and Current goes back', async ({ phone }) => {
+test('a page opened from a classic speaker list as #classic keeps classic and drops the hash', async ({ phone }) => {
   const { page } = phone;
   await bootDone(page);
-  await openMenu(page);
-  await Promise.all([
-    page.waitForEvent('load'),
-    page.locator('#a11yMenu button[data-layout="ui2"]').click(),
-  ]);
-  await expect(page.locator('html')).toHaveClass(/(^|\s)ui2(\s|$)/);
-  expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBe('1');
-  await bootDone(page);
-  await openMenu(page);
-  await expect(page.locator('#a11yMenu button[data-layout="ui2"]')).toHaveAttribute('aria-pressed', 'true');
-  await Promise.all([
-    page.waitForEvent('load'),
-    page.locator('#a11yMenu button[data-layout="classic"]').click(),
-  ]);
+  await page.evaluate(() => localStorage.removeItem('str.ui2Preview'));
+  await page.goto(page.url().split('#')[0] + '#classic');
+  await page.reload();
   await expect(page.locator('html')).not.toHaveClass(/(^|\s)ui2(\s|$)/);
+  expect(new URL(page.url()).hash).toBe('');
   expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBe('0');
   expect(phone.errors).toEqual([]);
-});
-
-test('tapping the layout already on only closes the menu', async ({ phone }) => {
-  const { page } = phone;
-  await bootDone(page);
-  await openMenu(page);
-  // A reload would take this marker with it; the handler closes and returns.
-  await page.evaluate(() => { window.__stillHere = true; });
-  await page.locator('#a11yMenu button[data-layout="classic"]').click();
-  await expect(page.locator('#a11yMenu')).toBeHidden();
-  expect(await page.evaluate(() => window.__stillHere)).toBe(true);
-  expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBeNull();
 });
 
 test.describe('in German', () => {
@@ -71,29 +109,9 @@ test.describe('in German', () => {
     await bootDone(page);
     await openMenu(page);
     await expect(page.locator('#a11yLayoutLabel')).toHaveText('Layout');
-    await expect(page.locator('#a11yMenu button[data-layout="classic"]')).toHaveText('Aktuell');
-    await expect(page.locator('#a11yMenu button[data-layout="ui2"]')).toHaveText('Vorschau UI 2.0');
+    await expect(page.locator('#a11yMenu button[data-layout="classic"]')).toHaveText('Klassisch');
+    await expect(page.locator('#a11yMenu button[data-layout="ui2"]')).toHaveText('Neu');
   });
-});
-
-test('without storage the page works on the current layout and hides the row', async ({ phone }) => {
-  const { page } = phone;
-  await bootDone(page);
-  await page.addInitScript(() => {
-    Object.defineProperty(window, 'localStorage', {
-      configurable: true,
-      get() { throw new DOMException('The operation is insecure.', 'SecurityError'); },
-    });
-  });
-  await page.reload();
-  await bootDone(page);
-  await expect(page.locator('html')).not.toHaveClass(/(^|\s)ui2(\s|$)/);
-  await openMenu(page);
-  await expect(page.locator('#a11yLayoutGroup')).toBeHidden();
-  // The other two rows still work.
-  await page.locator('#a11yMenu button[data-theme="light"]').click();
-  await expect(page.locator('html')).toHaveClass(/a11y-light/);
-  expect(phone.errors).toEqual([]);
 });
 
 test('storage that reads but refuses writes hides the row too, so a tap can never do nothing', async ({ phone }) => {
@@ -110,7 +128,7 @@ test('storage that reads but refuses writes hides the row too, so a tap can neve
   expect(phone.errors).toEqual([]);
 });
 
-test('a page opened from the preview list as #ui2 keeps the preview and drops the hash', async ({ phone }) => {
+test('a page opened from a new-layout list as #ui2 keeps it and drops the hash', async ({ phone }) => {
   const { page } = phone;
   await bootDone(page);
   await page.goto(page.url().split('#')[0] + '#ui2');
@@ -160,3 +178,85 @@ for (const width of [360, 412]) {
     });
   }
 }
+
+// The one-time note that the look changed (ui2LookDue in the head script).
+test.describe('the note about the new look', () => {
+  test.use({ phoneLayout: 'unset' });
+  const SHOTS = process.env.E2E_SHOTS;
+  const note = (page) => page.locator('#lookNote');
+  // What an earlier version left on the phone after one status answer.
+  const usedBefore = async (page) => {
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('str.keyNotesSeen', '{}'); });
+    await page.reload();
+    await bootDone(page);
+  };
+
+  test('a newcomer never sees it, not on the second visit either', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await expect(note(page)).toBeHidden();
+    // The page leaves its own trace now, and that must not count later.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('str.keyNotesSeen'))).not.toBeNull();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-first-start.png` });
+    await page.reload();
+    await bootDone(page);
+    await expect(note(page)).toBeHidden();
+  });
+
+  test('somebody who used the page before sees it until Keep', async ({ phone }) => {
+    const { page } = phone;
+    await usedBefore(page);
+    // On screen, not only on the page: a reload would scroll past it.
+    await expect(note(page)).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.locator('#lookText')).toContainText('Layout');
+    await expect(page.locator('#appBetaNote')).toBeHidden();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-note.png` });
+    await page.reload();
+    await bootDone(page);
+    await expect(note(page)).toBeVisible();
+    await page.locator('#lookKeep').click();
+    await expect(note(page)).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBe('1');
+    await page.reload();
+    await bootDone(page);
+    await expect(note(page)).toBeHidden();
+  });
+
+  test('its other button goes back to the classic layout', async ({ phone }) => {
+    const { page } = phone;
+    await usedBefore(page);
+    await Promise.all([page.waitForEvent('load'), page.locator('#lookClassic').click()]);
+    await expect(page.locator('html')).not.toHaveClass(/(^|\s)ui2(\s|$)/);
+    expect(await page.evaluate(() => localStorage.getItem('str.ui2Preview'))).toBe('0');
+    await bootDone(page);
+    await expect(note(page)).toBeHidden();
+  });
+
+  test('does not come up again on a speaker opened from the list', async ({ phone }) => {
+    const { page } = phone;
+    await bootDone(page);
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('str.keyNotesSeen', '{}'); });
+    await page.goto(page.url().split('#')[0] + '#ui2');
+    await page.reload();
+    await bootDone(page);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)ui2(\s|$)/);
+    await expect(note(page)).toBeHidden();
+  });
+
+  test.describe('in German at 360 px and Extra large', () => {
+    test.use({ locale: 'de-DE', viewport: { width: 360, height: 900 } });
+
+    test('stays inside the screen', async ({ phone }) => {
+      const { page } = phone;
+      await page.evaluate(() => { localStorage.clear(); localStorage.setItem('a11yScale', '3'); });
+      await page.reload();
+      await bootDone(page);
+      await expect(note(page)).toBeVisible();
+      await expect(page.locator('#lookKeep')).toHaveText('Neues Aussehen behalten');
+      const over = await note(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(over).toBeLessThanOrEqual(1);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-note-de-xl.png` });
+    });
+  });
+});

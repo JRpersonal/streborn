@@ -178,6 +178,13 @@ html.ui2 #ui2Banners .global-security-text {
 }
 html.ui2 #ui2Banners .app-update-banner:not(.app-update-quiet) .app-update-icon { color: var(--u-warn); }
 html.ui2 #ui2Banners .app-update-banner:not(.app-update-quiet) .footer-link { color: var(--u-accent); }
+/* The note about the new look (ui2look.js) is news, not a warning. While it
+   stands, the card about the mobile app waits: one note at a time. */
+html.ui2 #ui2Banners #ui2LookBanner { flex-wrap: wrap; row-gap: var(--u-space-2); border-inline-start-color: var(--u-accent); }
+html.ui2 #ui2Banners #ui2LookBanner .app-update-actions { margin-inline-start: 26px; }
+html.ui2 #ui2Banners #ui2LookBanner .app-update-text { flex: 1 0 100%; }
+html.ui2 #ui2Banners #ui2LookBanner .app-update-icon { color: var(--u-accent); }
+html.ui2 #ui2Banners #ui2LookBanner:not(.hidden) ~ #mobileAppCard { display: none; }
 html.ui2 #ui2Banners .app-update-banner:not(.app-update-quiet) .btn,
 html.ui2 #ui2Banners .global-security-banner .btn {
   min-height: var(--u-target);

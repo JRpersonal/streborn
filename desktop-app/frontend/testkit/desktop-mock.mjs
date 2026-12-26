@@ -78,11 +78,10 @@ export function installDesktopMock({ scenario, demo }) {
     // play or install) would cover the lower part of the window.
     put('str.worldMapInvited', '1');
     put('str.worldMapInvitedAll', '1');
-    // The one-time UI 2.0 note (ui2invite.js) would sit above every view;
-    // desktop-ui2-invite.spec.mjs brings it back through extraStorage.
-    put('str.ui2InviteSeen', '1');
-    put('str.ui2BackSeen', '1');
-    put('str.ui2Preview', seed.ui2 ? '1' : '0');
+    // A stored choice, so the one-time note about the new look (ui2look.js)
+    // stays away. ui2: null stores none and leaves the app its own default.
+    if (seed.ui2 === null) drop('str.ui2Preview');
+    else put('str.ui2Preview', seed.ui2 ? '1' : '0');
     if (seed.theme != null) put('a11yTheme', seed.theme); else drop('a11yTheme');
     if (seed.scale != null) put('a11yScale', String(seed.scale)); else drop('a11yScale');
     for (const [k, v] of Object.entries(seed.extraStorage || {})) put(k, String(v));
