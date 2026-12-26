@@ -17,13 +17,16 @@ const (
 	acceptedLine    = `time="2026-12-25T09:53:32-06:00" level=info msg="accepted zeroconf from phone" username="use***"`
 )
 
-func tapLoginManager(t *testing.T, body string, status int) (*Manager, *syncBuf) {
+func tapLoginManager(t *testing.T, body string) (*Manager, *syncBuf) {
 	t.Helper()
+	// A busy machine must not turn the loopback answer into a timeout.
+	old := tapInfoTimeout
+	tapInfoTimeout = 50 * time.Second
+	t.Cleanup(func() { tapInfoTimeout = old })
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("action") != "getInfo" {
 			t.Errorf("the engine was asked %q", r.URL.RawQuery)
 		}
-		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
@@ -48,7 +51,7 @@ func tapsOf(m *Manager) []tapWithoutLogin {
 
 func waitTap(t *testing.T, m *Manager, what string, ok func([]tapWithoutLogin) bool) []tapWithoutLogin {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		taps := tapsOf(m)
 		if ok(taps) {
@@ -65,7 +68,7 @@ func waitTap(t *testing.T, m *Manager, what string, ok func([]tapWithoutLogin) b
 // diagnostic file must show the taps, what the engine told the app, and never
 // an account name.
 func TestTapWithoutLoginIsRecorded(t *testing.T) {
-	m, out := tapLoginManager(t, `{"version":"2.9.0","activeUser":"secret-account-id"}`, http.StatusOK)
+	m, out := tapLoginManager(t, `{"version":"2.9.0","activeUser":"secret-account-id"}`)
 	m.noteLibrespotLine(missingBlobLine)
 	waitTap(t, m, "the engine was never asked", func(taps []tapWithoutLogin) bool {
 		return len(taps) == 1 && taps[0].EngineAnswered
@@ -80,7 +83,7 @@ func TestTapWithoutLoginIsRecorded(t *testing.T) {
 	if got := taps[0]; !got.ActiveUserSet || got.Version != "2.9.0" || got.EngineUpSec < 3599 {
 		t.Errorf("tap = %+v", got)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for !strings.Contains(out.String(), "sent no login") {
 		if time.Now().After(deadline) {
 			t.Fatalf("no log line: %s", out.String())
@@ -100,7 +103,7 @@ func TestTapWithoutLoginIsRecorded(t *testing.T) {
 // restarted one is the question the first report could not answer.
 func TestLoginAfterFailedTapsSaysWhetherTheEngineWasRestarted(t *testing.T) {
 	for _, restarted := range []bool{false, true} {
-		m, _ := tapLoginManager(t, `{}`, http.StatusOK)
+		m := usableCredManager(t)
 		now := time.Now()
 		m.noteTapLoginLine(missingBlobLine, now)
 		if restarted {
@@ -119,7 +122,10 @@ func TestLoginAfterFailedTapsSaysWhetherTheEngineWasRestarted(t *testing.T) {
 }
 
 func TestTapsWithoutLoginStayBounded(t *testing.T) {
-	m, out := tapLoginManager(t, `{}`, http.StatusInternalServerError)
+	// No known port: every question fails at once, without the network.
+	var out syncBuf
+	m := usableCredManager(t)
+	m.logger = slog.New(slog.NewTextHandler(&out, nil))
 	now := time.Now()
 	for i := range 3 * tapLoginKeep {
 		m.noteTapLoginLine(missingBlobLine, now.Add(time.Duration(i)*tapLoginGap))

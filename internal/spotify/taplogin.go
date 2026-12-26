@@ -68,6 +68,9 @@ type tapLogins struct {
 	warn   lineLimiter
 }
 
+// tapInfoTimeout bounds the getInfo question. A variable for the tests.
+var tapInfoTimeout = 3 * time.Second
+
 var zeroconfPortRe = regexp.MustCompile(`zeroconf server listening on port (\d{1,5})\b`)
 
 // noteTapLoginLine reads the engine's zeroconf lines. The engine's stderr can
@@ -178,7 +181,7 @@ func (m *Manager) askZeroconfInfo(port int) (version string, activeUserSet bool,
 	if port <= 0 {
 		return "", false, fmt.Errorf("zeroconf port not known")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), tapInfoTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		fmt.Sprintf("http://127.0.0.1:%d/?action=getInfo", port), nil)
