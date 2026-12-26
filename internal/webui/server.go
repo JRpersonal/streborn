@@ -337,6 +337,14 @@ type Server struct {
 	// fetchGroupFn reads a speaker's stereo pair (/getGroup); nil is
 	// production (fetchGroup in zoneformpairs.go).
 	fetchGroupFn func(ctx context.Context, host string) (boxapi.Group, error)
+	// The phone page's stereo pair (phonestereo.go): one pairing at a time,
+	// what each peer's own /info said, and the test seams for that read and
+	// for the form itself (nil is production).
+	phoneStereoMu     sync.Mutex
+	phoneStereoInfoMu sync.Mutex
+	phoneStereoInfo   map[string]phoneStereoSeen
+	fetchInfoFn       func(ctx context.Context, host string) (boxapi.Info, error)
+	formZoneFn        func(ctx context.Context, req zoneFormReq) *zoneFormAnswer
 	// The zone member seams: the box calls the join-volume match, the member
 	// takeover, the group wake, the pair standby, the dissolve sweeps and the
 	// default-group rejoin make. Every real implementation reaches a speaker
@@ -2448,6 +2456,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/group/member-started", s.handleGroupMemberStarted)
 	mux.HandleFunc("/api/group/now-playing", s.handleGroupNowPlaying)
 	mux.HandleFunc("/api/box/zone/stereo-name", s.handleStereoName)
+	mux.HandleFunc(phoneStereoPath, s.handlePhoneStereo)
 	mux.HandleFunc("/api/box/group", s.handleBoxGroup)
 	mux.HandleFunc("/api/marge/group", s.handleMargeGroupDoc)
 	mux.HandleFunc("/api/webhooks", s.handleWebhooks)
@@ -2623,10 +2632,12 @@ var allowedCORSOrigins = map[string]bool{
 // the page. Nothing that worked stops working; only the reading stops.
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The self-update endpoint alone also answers another speaker's page,
+		// Two endpoints also answer another speaker's page: the self-update,
 		// so the phone can update every speaker from one page
-		// (selfupdate_phone.go). Every other path keeps the rule below.
-		if r.URL.Path == selfUpdateAPIPath && selfUpdateCORS(w, r) {
+		// (selfupdate_phone.go), and the stereo pair, whose two halves cannot
+		// reach each other's agents (phonestereo.go). Every other path keeps
+		// the rule below.
+		if (r.URL.Path == selfUpdateAPIPath || r.URL.Path == phoneStereoPath) && selfUpdateCORS(w, r) {
 			return
 		}
 		origin := r.Header.Get("Origin")

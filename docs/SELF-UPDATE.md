@@ -75,7 +75,8 @@ the engine fetch, done, failed (with the reason) or skipped.
 ### Cross-origin access
 
 The page is served by one speaker and calls the others, a cross-origin
-request. `/api/agent/self-update`, and no other path, answers CORS for an
+request. `/api/agent/self-update` (and `/api/box/stereo`, the phone page's
+stereo pair, see `THREAT-MODEL.md`; no other path) answers CORS for an
 `Origin` of `http://` plus a LAN host (private or link-local IP, an
 address on one of the speaker's own subnets, or a bare local name such as
 `kitchen` or `kitchen.local`). The origin is echoed exactly with

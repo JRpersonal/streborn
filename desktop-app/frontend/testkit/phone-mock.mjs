@@ -43,6 +43,23 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PHONE.coverSVG(letter, bg) });
     }
     if (/radio-browser\.info$/.test(u.hostname)) return json(PHONE.STATIONS);
+    // Stereo pair (#2796), on this speaker and, as on real ones, on another
+    // origin: options.stereo = { self, peers: { ip: state }, zone, answer, undo, log }.
+    if (u.pathname === '/api/box/stereo') {
+      const st = options.stereo;
+      if (!st) return u.origin === PHONE.ORIGIN ? json({}) : route.abort();
+      const own = u.origin === PHONE.ORIGIN;
+      const state = own ? st.self : (st.peers || {})[u.hostname];
+      if (!state) return route.abort('connectionrefused');
+      const headers = own ? {} : { 'Access-Control-Allow-Origin': PHONE.ORIGIN, 'Access-Control-Allow-Headers': 'Content-Type' };
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (req.method() !== 'POST') return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(state) });
+      const body = req.postDataJSON();
+      (st.log ||= []).push({ to: own ? 'self' : u.hostname, ...body });
+      const [status, answer] = (st.answer && st.answer(body, own)) || [200, { ok: true }];
+      return route.fulfill({ status, headers, contentType: 'application/json', body: JSON.stringify(answer) });
+    }
+
     if (u.origin !== PHONE.ORIGIN) return route.abort(); // nothing else may leave the browser
 
     const p = u.pathname;
@@ -123,6 +140,8 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
       return json({ ok: true, outcome: 'formed', templates: sg.templates });
     }
     if (p === '/api/peers') return json(PHONE.PEERS);
+    if (p === '/api/box/zone' && req.method() === 'DELETE' && options.stereo) return json(options.stereo.undo(u.search));
+    if (p === '/api/box/zone/volume' && options.stereo?.zone) return json(options.stereo.zone);
     if (p === '/api/box/zone') return json(PHONE.zoneDoc(options.grouped));
     if (p === '/api/box/zone/volume') return json(PHONE.zoneVolume(options.grouped));
     if (p === '/api/box/sleep') return json({ active: false, minutes: 0 });

@@ -36,7 +36,7 @@ import (
 	"time"
 )
 
-// selfUpdateAPIPath is the one path that answers cross-origin requests from
+// selfUpdateAPIPath, next to phoneStereoPath, answers cross-origin requests from
 // another speaker's page.
 const selfUpdateAPIPath = "/api/agent/self-update"
 

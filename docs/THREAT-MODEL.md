@@ -185,8 +185,8 @@ Each boundary is covered in detail in
   sent to, is refused with `403` before any handler runs. Allowed are
   the speaker's own page (same-origin on `:8888`, `:17008` and its
   `.local` name), the desktop app's webview origins
-  (`allowedCORSOrigins`), `/api/agent/self-update` (its own origin
-  check, see below), a page a reverse proxy serves for its own host
+  (`allowedCORSOrigins`), `/api/agent/self-update` and
+  `/api/box/stereo` (their own origin check, see below), a page a reverse proxy serves for its own host
   (`Origin` equal to `X-Forwarded-Host`, a header a foreign page cannot
   add without a preflight that is refused), and every client that sends
   no `Origin` (the desktop app's Go code, Home Assistant, the mobile
@@ -236,9 +236,9 @@ Each boundary is covered in detail in
   come from its peer list only, must be bare private LAN addresses, are
   reached on the two agent ports through the dial-time SSRF guard, and no
   redirect is followed.
-- **The one cross-origin opening.** So that the phone page served by one
-  speaker can drive the others, `/api/agent/self-update` (and no other
-  path) answers CORS for an `Origin` that is `http://` plus a LAN host:
+- **The two cross-origin openings.** So that the phone page served by one
+  speaker can drive the others, `/api/agent/self-update` and
+  `/api/box/stereo` (and no other path) answer CORS for an `Origin` that is `http://` plus a LAN host:
   a private or link-local IP literal, an address on one of the speaker's
   own subnets (the rule `isLocalLAN` applies to callers), or a bare local
   name (single label or `.local`). The origin is echoed exactly with
@@ -257,6 +257,12 @@ Each boundary is covered in detail in
   is installed. A DNS-rebinding page arrives with its own (public) origin
   and is refused; one that rebinds onto the speaker's own address is
   same-origin by definition and was never stopped by CORS.
+  On `/api/box/stereo` such a page can pair this speaker with one it has
+  in its own peer list, or with the speaker that served the page, and only
+  when both are a SoundTouch 10 that is in no pair and no group. Its other
+  two actions carry no document: the speaker writes down, or drops, a pair
+  record only when its own firmware (and for writing, the partner's too)
+  confirms it. Separating a pair is not reachable from another origin.
 - **Two drivers.** A phone run claims a random token on the serving
   speaker (`run-claim`, renewed while it walks, expiring after 20
   minutes without renewal). While it is held, a second phone cannot
