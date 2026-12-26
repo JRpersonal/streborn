@@ -569,6 +569,9 @@ type Server struct {
 	// spotifyForgetLogins removes every Spotify login from this speaker
 	// (DELETE /spotify/credential, #2533). nil until wired.
 	spotifyForgetLogins func() (accounts int, engineRestarted bool, err error)
+	// spotifyForgetLogin removes one account's login (POST
+	// /api/spotify/forget-login, #2584). nil until wired.
+	spotifyForgetLogin func(account string) (removed, engineRestarted bool, err error)
 	// spotifyCredStore lists and stores every login a speaker holds
 	// (SpotifyCredentialStore); nil on an engine without it.
 	spotifyCredStore SpotifyCredentialStore
@@ -2544,6 +2547,9 @@ func (s *Server) Run(ctx context.Context) error {
 		// reports). Serve both so no client generation can fall through to the
 		// index again.
 		mux.HandleFunc("/api/spotify/credential", s.handleSpotifyCredential)
+	}
+	if s.spotifyForgetLogin != nil {
+		mux.HandleFunc("/api/spotify/forget-login", s.handleSpotifyForgetLogin)
 	}
 
 	// Bound the two phases a peer can stall in, and only those two (#434).

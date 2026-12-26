@@ -151,12 +151,15 @@ func TestSyncSpotifyLoginStillTakesTheFirstLogin(t *testing.T) {
 	}
 }
 
-// forgetBox answers DELETE /spotify/credential with status and body.
+// forgetBox answers DELETE /spotify/credential and the removal of one login
+// with status and body.
 func forgetBox(t *testing.T, status int, body string) (*App, string, int, *int) {
 	t.Helper()
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/spotify/credential" || r.Method != http.MethodDelete {
+		all := r.URL.Path == "/spotify/credential" && r.Method == http.MethodDelete
+		one := r.URL.Path == "/api/spotify/forget-login" && r.Method == http.MethodPost
+		if !all && !one {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -203,5 +206,21 @@ func TestForgetSpotifyLoginsReportsAPartialRemoval(t *testing.T) {
 	a, host, port, _ := forgetBox(t, http.StatusInternalServerError, `{"error":"some Spotify logins could not be removed"}`)
 	if _, err := a.ForgetSpotifyLogins(host, port); err == nil || !strings.Contains(err.Error(), "could not be removed") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// One account goes, and an agent that answers its index page is too old.
+func TestForgetSpotifyLogin(t *testing.T) {
+	a, host, port, _ := forgetBox(t, http.StatusOK, `{"ok":true,"removed":true,"engineRestarted":false}`)
+	if out, err := a.ForgetSpotifyLogin(host, port, "anna"); err != nil || out["removed"] != true {
+		t.Fatalf("out = %v, err = %v", out, err)
+	}
+	a, host, port, _ = forgetBox(t, http.StatusOK, `<!doctype html>`)
+	if out, err := a.ForgetSpotifyLogin(host, port, "anna"); err != nil || out["tooOld"] != true {
+		t.Fatalf("older agent: out = %v, err = %v", out, err)
+	}
+	a, host, port, _ = forgetBox(t, http.StatusInternalServerError, `{"error":"the Spotify login could not be removed"}`)
+	if _, err := a.ForgetSpotifyLogin(host, port, "anna"); err == nil {
+		t.Fatal("a failed removal was reported as done")
 	}
 }

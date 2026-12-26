@@ -670,6 +670,8 @@ type SpotifyHeldLogin struct {
 	Account string `json:"account"`
 	Active  bool   `json:"active"`
 	Name    string `json:"name,omitempty"`
+	// Plan is "premium", "free" or "open" as the speaker knows it, "" otherwise.
+	Plan string `json:"plan,omitempty"`
 }
 
 // spotifyStoredLoginTimeout bounds one speaker's answer: this is read for a
@@ -712,6 +714,7 @@ func (a *App) SpotifyStoredLogins(boxes []SpotifySyncTarget) []SpotifyStoredLogi
 					Username string `json:"username"`
 					Active   bool   `json:"active"`
 					Name     string `json:"name"`
+					Plan     string `json:"plan"`
 				} `json:"accounts"`
 			}
 			if json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&reply) != nil {
@@ -728,7 +731,7 @@ func (a *App) SpotifyStoredLogins(boxes []SpotifySyncTarget) []SpotifyStoredLogi
 				if id == "" {
 					continue
 				}
-				out[i].Accounts = append(out[i].Accounts, SpotifyHeldLogin{Account: id, Active: l.Active, Name: strings.TrimSpace(l.Name)})
+				out[i].Accounts = append(out[i].Accounts, SpotifyHeldLogin{Account: id, Active: l.Active, Name: strings.TrimSpace(l.Name), Plan: l.Plan})
 			}
 			// Account stays the login the speaker plays with, or the first one
 			// it keeps when it plays with none, as the older answer named it.
@@ -845,6 +848,40 @@ func (a *App) ForgetSpotifyLogins(host string, port int) (map[string]any, error)
 		return nil, fmt.Errorf("%s", msg)
 	}
 	a.logger.Info("spotify: removed the Spotify logins from a speaker", "host", host, "accounts", out["accounts"])
+	return out, nil
+}
+
+// ForgetSpotifyLogin removes the login of one account from one speaker and
+// keeps the others there (#2584). "tooOld": true when the speaker's agent has
+// no such removal; it then changed nothing.
+func (a *App) ForgetSpotifyLogin(host string, port int, account string) (map[string]any, error) {
+	host, account = strings.TrimSpace(host), strings.TrimSpace(account)
+	if host == "" || account == "" {
+		return nil, fmt.Errorf("no speaker or account named")
+	}
+	body, err := json.Marshal(map[string]string{"account": account})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := a.boxDoTimeout(host, port, http.MethodPost, "/api/spotify/forget-login", "application/json", string(body), spotifyForgetTimeout)
+	if err != nil {
+		a.logger.Info("spotify: removing one login from a speaker failed", "host", host, "err", err)
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var out map[string]any
+	derr := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&out)
+	msg, _ := out["error"].(string)
+	// An older agent answers the path with 404, 405 or its index page.
+	if msg == "" && (derr != nil || out["ok"] != true) {
+		a.logger.Info("spotify: this speaker's agent cannot remove a single Spotify login yet", "host", host, "status", resp.StatusCode)
+		return map[string]any{"tooOld": true}, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		a.logger.Info("spotify: removing one login from a speaker was not completed", "host", host, "status", resp.StatusCode, "err", msg)
+		return nil, fmt.Errorf("%s", msg)
+	}
+	a.logger.Info("spotify: removed one Spotify login from a speaker", "host", host, "removed", out["removed"])
 	return out, nil
 }
 

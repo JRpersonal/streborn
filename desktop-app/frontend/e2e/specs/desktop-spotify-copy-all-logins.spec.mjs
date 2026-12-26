@@ -54,11 +54,29 @@ test.describe('UI 2.0 Spotify: every login on every speaker', () => {
     const { page } = app;
     await openSpotify(page);
     const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
-    await expect(lr).toContainText(en('ui2.spotify.acct.others', { accounts: en('spotify.accountIdPrefix', { id: idStart(BEN) }) }));
+    const ben = en('spotify.accountIdPrefix', { id: idStart(BEN) });
+    await expect(lr.locator('.sp2-login')).toHaveCount(2);
+    await expect(lr.locator('.sp2-login').nth(0)).toContainText('Anna');
+    await expect(lr.locator('.sp2-login').nth(0)).toContainText(en('ui2.spotify.acct.pillIn'));
+    await expect(lr.locator('.sp2-login').nth(1)).toContainText(ben);
+    await expect(lr.locator('.sp2-login').nth(1)).toContainText(en('ui2.spotify.acct.pillSaved'));
     // The speaker that keeps one login lists no others.
     const br = page.locator(`#sp2Accounts .sp2-acct[data-host="${BR.host}"]`);
-    await expect(br).not.toContainText(en('ui2.spotify.acct.others', { accounts: '' }).replace(/\s*$/, ''));
+    await expect(br.locator('.sp2-login')).toHaveCount(1);
+    if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/accounts.png` });
     await expect(page.locator('#sp2Accounts')).not.toContainText(BEN);
+  });
+
+  test('1a. the x takes one account off one speaker, after a question', async ({ app, mock }) => {
+    const { page } = app;
+    await mock.set('ForgetSpotifyLogin', { value: { ok: true, removed: true } });
+    await openSpotify(page);
+    const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
+    const words = { account: en('spotify.accountIdPrefix', { id: idStart(BEN) }), name: LR.friendlyName };
+    await lr.getByRole('button', { name: en('ui2.spotify.acct.forgetOne', words) }).click();
+    await expect(page.getByText(en('ui2.spotify.acct.forgetOneTitle', words))).toBeVisible();
+    await page.getByRole('button', { name: en('ui2.spotify.acct.forgetConfirm') }).click();
+    await mock.expectCalled('ForgetSpotifyLogin', { times: 1, pred: (c) => c.args[0] === LR.host && c.args[2] === BEN });
   });
 
   test('2. copies every login without asking which, and says what happened', async ({ app, mock }) => {

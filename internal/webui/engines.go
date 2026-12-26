@@ -153,6 +153,9 @@ type SpotifyLoginForget interface {
 	// login on the speaker, engineRestarted whether a running engine was
 	// restarted without one.
 	ForgetLogins() (accounts int, engineRestarted bool, err error)
+	// ForgetLogin (spotifyForgetLogin) removes the login of one account and
+	// keeps the others (#2584); removed is false when there was none.
+	ForgetLogin(account string) (removed, engineRestarted bool, err error)
 }
 
 // SpotifyStatusPages serves the engine's own HTTP pages. Without it
@@ -402,6 +405,7 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if f, ok := e.(SpotifyLoginForget); ok {
 			s.spotifyForgetLogins = f.ForgetLogins
+			s.spotifyForgetLogin = f.ForgetLogin
 		}
 		if c, ok := e.(SpotifyCredentialStore); ok {
 			s.spotifyCredStore = c

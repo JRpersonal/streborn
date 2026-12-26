@@ -167,7 +167,9 @@ export function accountRow(box, reply, names, stored, presets, held) {
   if (!np || (!id && canRecall === undefined)) {
     if (!kept) return row;
     const known0 = { ...heldNames, ...(names || {}) };
-    return { ...row, state: 'saved', account: spotifyAccountLabel(kept, known0), others: heldOthers(held, kept, known0, new Set()) };
+    const saved = { ...row, state: 'saved', account: spotifyAccountLabel(kept, known0), others: heldOthers(held, kept, known0, new Set()) };
+    if (Array.isArray(held)) saved.logins = rowLogins(held, kept, saved, null, known0, presets);
+    return saved;
   }
   const known = { ...heldNames, ...(names || {}), ...(np.accountNames || {}) };
   if (id) {
@@ -192,7 +194,43 @@ export function accountRow(box, reply, names, stored, presets, held) {
   row.others = [...others].sort((a, b) => a.localeCompare(b));
   if (Array.isArray(held)) row.others = heldOthers(held, id || kept, known, blockedIds);
   row.othersPlay = othersPlay(np.blockedAccounts, held, id || kept, blockedIds, presets);
+  if (Array.isArray(held)) row.logins = rowLogins(held, id || kept, row, np, known, presets);
   return row;
+}
+
+// rowLogins is every login the speaker keeps as the list draws it, one line
+// per account with its x (#2584): the one it is logged in as first, then the
+// others by name. id is what the x hands to the speaker and never goes on
+// screen. blocked is that account's own entry of the speaker's blocked list;
+// the row's list leaves it out then (listed), so no account is named twice.
+function rowLogins(held, current, row, np, known, presets) {
+  const cur = String(current || '').trim();
+  const low = (v) => String(v || '').trim().toLowerCase();
+  const seen = new Set();
+  const out = [];
+  const add = (id, plan) => {
+    if (!id || seen.has(low(id))) return;
+    seen.add(low(id));
+    // The id stays out of anything that lists or prints the row.
+    const l = Object.defineProperty({}, 'id', { value: id });
+    Object.assign(l, { label: spotifyAccountLabel(id, known), current: low(id) === low(cur), plan: '' });
+    if (l.current) l.plan = row.plan;
+    if (!l.plan && plan) l.plan = low(plan) === 'premium' ? 'premium' : 'free';
+    const entry = !l.current && np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts.find((b) => b && b.account === id) : null;
+    if (entry) {
+      [l.blocked] = blockedAccountsFromReply({ ...np, blockedAccounts: [entry] }, known, presets);
+      const twin = l.blocked && row.blocked.find((b) => JSON.stringify(b) === JSON.stringify(l.blocked));
+      if (twin) twin.listed = true;
+    }
+    out.push(l);
+  };
+  add(cur, '');
+  for (const l of held) add(String((l && l.account) || '').trim(), l && l.plan);
+  for (const l of out) {
+    const h = held.find((x) => x && low(x.account) === low(l.id));
+    if (!l.plan && h && h.plan) l.plan = low(h.plan) === 'premium' ? 'premium' : 'free';
+  }
+  return out.sort((a, b) => (b.current - a.current) || a.label.localeCompare(b.label));
 }
 
 // othersPlay says whether a Spotify key on the speaker still plays while the

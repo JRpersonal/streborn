@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -135,5 +136,31 @@ func TestRemovingNoLoginLeavesTheSpeakerAlone(t *testing.T) {
 	deleteCredential(s, "127.0.0.1:5000")
 	if rec.count() != 0 {
 		t.Fatalf("the speaker was touched: %v", rec.list())
+	}
+}
+
+// The x behind one account removes that account only (#2584).
+func TestForgetOneSpotifyLogin(t *testing.T) {
+	post := func(s *Server, remote, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/api/spotify/forget-login", strings.NewReader(body))
+		r.RemoteAddr = remote
+		rec := httptest.NewRecorder()
+		s.handleSpotifyForgetLogin(rec, r)
+		return rec
+	}
+	var asked []string
+	s := forgetServer(func() (int, bool, error) { t.Error("every login was removed"); return 0, false, nil })
+	s.spotifyForgetLogin = func(a string) (bool, bool, error) { asked = append(asked, a); return true, false, nil }
+	if rec := post(s, "127.0.0.1:5000", `{"account":"anna"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"removed":true`) {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	if rec := post(s, "127.0.0.1:5000", `{}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("no account: status %d", rec.Code)
+	}
+	if rec := post(s, "203.0.113.9:5000", `{"account":"anna"}`); rec.Code != http.StatusForbidden {
+		t.Errorf("from outside: status %d", rec.Code)
+	}
+	if len(asked) != 1 || asked[0] != "anna" {
+		t.Fatalf("asked = %v", asked)
 	}
 }
