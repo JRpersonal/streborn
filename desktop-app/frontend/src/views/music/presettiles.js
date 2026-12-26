@@ -644,7 +644,7 @@ function keyNumHTML(slot) {
 }
 
 // renderPresetRowChrome draws the 1× | 2× tabs above the grid and the
-// one-sentence explainer of an empty second row. On a speaker with one row
+// explainer of the second row. On a speaker with one row
 // both stay hidden and the grid carries no tab semantics, so the classic
 // layout is exactly what it was.
 function renderPresetRowChrome(rows, shownRow, playingRows) {
@@ -691,11 +691,15 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
   grid.setAttribute('aria-labelledby', 'presetRowTab' + shownRow);
   wireRowTabs(tabs, (row) => selectPresetRow(row, true));
   if (intro) {
-    const showIntro = shownRow === 2 && count2 === 0;
+    // How the keys work on the speaker itself (double press plays, tap and
+    // hold saves) stays on the row, also once keys are in use: people took 7
+    // to 12 for keys of the app only. The way to the search goes with the
+    // first saved key.
+    const showIntro = shownRow === 2;
     intro.classList.toggle('hidden', !showIntro);
     intro.innerHTML = showIntro
-      ? `<p>${escapeHtml(t('preset.row2.introBody'))}</p>`
-        + `<button type="button" class="btn btn-mini" id="presetRow2SearchBtn">${escapeHtml(t('preset.row2.introSearch'))}</button>`
+      ? `<p>${escapeHtml(t('preset.row2.introBody'))}<br>${escapeHtml(t('preset.row2.introSave'))}</p>`
+        + (count2 === 0 ? `<button type="button" class="btn btn-mini" id="presetRow2SearchBtn">${escapeHtml(t('preset.row2.introSearch'))}</button>` : '')
       : '';
     const go = $('presetRow2SearchBtn');
     if (go) go.onclick = goToStationSearch;

@@ -46,6 +46,11 @@ test.describe('row switch', () => {
     await seg(page, 2).click();
     await expect(seg(page, 2)).toHaveAttribute('aria-pressed', 'true');
     expect(await tileSlots(page)).toEqual([7, 8, 9, 10, 11, 12]);
+    // The row in use keeps saying how its keys work on the speaker; the link
+    // to the search is only there while it is empty.
+    await expect(page.locator('#row2Hint')).toContainText('On the speaker: press key 1 to 6 twice quickly.');
+    await expect(page.locator('#row2Save')).toContainText('hold it for about 3 seconds');
+    await expect(page.locator('#btnRow2Find')).toBeHidden();
     // Keys are numbered 1 to 12 (#1077): the tile says "#7", with the press
     // on the remote beside it, and a screen reader hears both.
     await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#7');
@@ -76,7 +81,8 @@ test.describe('empty row 2', () => {
     await expect(seg(page, 2).locator('.rdot.new')).toHaveCount(1);
     await seg(page, 2).click();
     await expect(page.locator('#row2Hint')).toBeVisible();
-    await expect(page.locator('#row2Hint')).toContainText('Press a key twice quickly to play these.');
+    await expect(page.locator('#row2Hint')).toContainText('On the speaker: press key 1 to 6 twice quickly.');
+    await expect(page.locator('#row2Save')).toBeVisible();
     expect(await tileSlots(page)).toEqual([7, 8, 9, 10, 11, 12]);
     await expect(page.locator('#presets .preset.empty')).toHaveCount(6);
     await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#7');
@@ -110,15 +116,15 @@ test.describe('empty row 2', () => {
 
   test.describe('German at 390x844', () => {
     test.use({ phoneLang: 'de' });
-    test('the hint is one line and the keys still end above the tab bar', async ({ phone }) => {
+    test('the hint is short and the keys still end above the tab bar', async ({ phone }) => {
       const { page } = phone;
       await bootDone(page);
       await seg(page, 2).click();
-      await expect(page.locator('#row2Hint')).toContainText('Zweimal schnell drücken spielt diese Tasten.');
+      await expect(page.locator('#row2Hint')).toContainText('Am Lautsprecher: Taste 1 bis 6 zweimal schnell drücken.');
       await expect(page.locator('#btnRow2Find')).toHaveText('Sender suchen');
       await page.evaluate(() => window.scrollTo(0, 0));
       const hint = await page.locator('#row2Hint').boundingBox();
-      expect(hint.height).toBeLessThanOrEqual(20);
+      expect(hint.height).toBeLessThanOrEqual(36);
       const gridBottom = await page.evaluate(() => document.getElementById('presets').getBoundingClientRect().bottom);
       const barTop = await page.evaluate(() => document.querySelector('.tabbar').getBoundingClientRect().top);
       expect(gridBottom).toBeLessThanOrEqual(barTop);
