@@ -118,6 +118,9 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     if (p === '/api/box/start-volume') {
       return json(req.method() === 'POST' ? { ok: true } : { supported: true, volume: 30 });
     }
+    if (p === '/api/box/max-volume') {
+      return json(req.method() === 'POST' ? { ok: true } : { supported: true, volume: options.maxVolume || 0 });
+    }
     // Library keys from track 1 (#2488): off until the page switches it.
     if (p === '/api/box/folder-keys-from-top') {
       if (req.method() === 'POST') {
