@@ -17,7 +17,7 @@ func TestPhoneRestartCard(t *testing.T) {
 		`api('/api/box/restart').then(`,
 		`apiDetail('/api/box/restart', 'POST', null, 10000)`,
 		`window.confirm(agent ? T.rsAskAgent : T.rsAsk)`,
-		`'identCard', 'svCard', 'dispCard', 'rsCard'`,
+		`'identCard', 'svCard', 'mvCard', 'dispCard', 'rsCard'`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("index.html misses %s", want)

@@ -74,7 +74,7 @@ func TestPhoneRemoteStartVolumeCard(t *testing.T) {
 		// the keyboard through 'change'.
 		"scrollSafeSlider(sl, saveStartVol, svPaint, { settings: true });",
 		"sl.addEventListener('change', function(){ if (!sliderJustTouched(sl)) saveStartVol(sl.value); });",
-		"['bassCard', 'identCard', 'svCard', 'dispCard', 'rsCard']",
+		"['bassCard', 'identCard', 'svCard', 'mvCard', 'dispCard', 'rsCard']",
 		"if (name === 'More') loadStartVol();",
 	} {
 		if !strings.Contains(indexHTML, want) {
@@ -88,6 +88,29 @@ func TestPhoneRemoteStartVolumeCard(t *testing.T) {
 	for _, key := range []string{"svHead", "svSum", "svOff"} {
 		got := len(regexp.MustCompile(`[{,]`+key+`:"`).FindAllString(indexHTML, -1))
 		if got != bundles {
+			t.Errorf("%s: %d locale bundles but %d keys", key, bundles, got)
+		}
+	}
+}
+
+// The phone page sets the max volume the desktop app has under Sound (#2783).
+// Off is the loud end, and the page's own volume slider stops at the ceiling.
+func TestPhoneRemoteMaxVolumeCard(t *testing.T) {
+	for _, want := range []string{
+		`id="mvCard" hidden`,
+		`id="maxVol" min="1" max="100"`,
+		"api('/api/box/max-volume', 'POST', { volume: v })",
+		"scrollSafeSlider(sl, saveMaxVol, mvPaint, { settings: true });",
+		"if (name === 'More') loadMaxVol();",
+		"v = belowMaxVol(v);",
+	} {
+		if !strings.Contains(indexHTML, want) {
+			t.Errorf("max volume card: %q is gone", want)
+		}
+	}
+	bundles := strings.Count(indexHTML, "now:\"")
+	for _, key := range []string{"mvHead", "mvSum"} {
+		if got := len(regexp.MustCompile(`[{,]`+key+`:"`).FindAllString(indexHTML, -1)); got != bundles {
 			t.Errorf("%s: %d locale bundles but %d keys", key, bundles, got)
 		}
 	}

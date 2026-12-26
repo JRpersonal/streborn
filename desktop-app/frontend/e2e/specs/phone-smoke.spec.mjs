@@ -263,6 +263,44 @@ test.describe('actions', () => {
   });
 });
 
+// #2783: the ceiling the desktop app has, on the phone page. The loud end is
+// "off", and the page's own volume slider stops at the ceiling.
+test('More sets the max volume, and the volume slider stops at it', async ({ phone }) => {
+  const { page, handler } = phone;
+  await bootDone(page);
+  await openTab(page, 'More');
+  await expect(page.locator('#mvCard')).toBeVisible();
+  await expect(page.locator('#maxVolVal')).toHaveText('off');
+  await expect(page.locator('#maxVol')).toHaveAttribute('aria-valuetext', 'off');
+  const posts = (path, from) => handler.calls.slice(from)
+    .filter((c) => c.method !== 'GET' && new URL(c.url).pathname === path);
+  const slide = (sel, v) => page.locator(sel).evaluate((el, val) => {
+    el.value = val;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, v);
+
+  let from = handler.calls.length;
+  let sent = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/box/max-volume');
+  await slide('#maxVol', '60');
+  await slide('#maxVol', '40');
+  await expect(page.locator('#maxVolVal')).toHaveText('40');
+  await page.locator('#maxVol').dispatchEvent('change');
+  expect(JSON.parse((await sent).postData()).volume).toBe(40);
+  await expect(page.locator('#mvMsg')).toHaveText('Saved.');
+  expect(posts('/api/box/max-volume', from).length).toBe(1);
+  if (SHOTS) {
+    await page.locator('#mvCard').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: SHOTS + '/phone-max-volume.png' });
+  }
+
+  await openTab(page, 'Play');
+  sent = page.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/box/volume');
+  await slide('#vol', '90');
+  expect(JSON.parse((await sent).postData()).value).toBe(40);
+  await expect(page.locator('#vol')).toHaveValue('40');
+  await expect(page.locator('#volval')).toHaveText('40');
+});
+
 test.describe('grouped', () => {
   test.use({ phoneGrouped: true });
 
