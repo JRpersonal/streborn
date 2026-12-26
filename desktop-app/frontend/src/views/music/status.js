@@ -391,7 +391,9 @@ export async function refreshStatus() {
         state.nowIcon = artRaw;
       } else if (ap) {
         state.nowIcon = ap.art || '';
-      } else if (!newLoc) {
+      } else if (!newLoc || newLoc !== prevLoc) {
+        // Something else plays and brings no picture: the one before it is
+        // not its picture.
         state.nowIcon = '';
       }
       // Mirror of the grid's adopt gate in renderPresets: judge the UNWRAPPED

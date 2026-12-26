@@ -178,6 +178,11 @@ func (e *spotifyEngine) ForgetLogins() (int, bool, error) {
 	return res.Accounts, res.EngineRestarted, err
 }
 
+func (e *spotifyEngine) ForgetLogin(account string) (bool, bool, error) {
+	res, err := e.m.ForgetLogin(account)
+	return res.Removed, res.EngineRestarted, err
+}
+
 // webui.SpotifyStatusPages
 func (e *spotifyEngine) ServeInfo(w http.ResponseWriter, r *http.Request)    { e.m.ServeInfo(w, r) }
 func (e *spotifyEngine) ServeQuality(w http.ResponseWriter, r *http.Request) { e.m.ServeQuality(w, r) }

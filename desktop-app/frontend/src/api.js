@@ -242,6 +242,13 @@ export function ForgetSpotifyLogins(host, port) {
   return callOptionalBinding('ForgetSpotifyLogins', [host, port]);
 }
 
+// ForgetSpotifyLogin removes one account's login from a speaker (#2584) and
+// resolves to { removed } or { tooOld: true }. Optional binding, per the note
+// above.
+export function ForgetSpotifyLogin(host, port, account) {
+  return callOptionalBinding('ForgetSpotifyLogin', [host, port, account]);
+}
+
 // SetDisplayTrackBrief sets how long the track stays on the speaker's panel:
 // only a few seconds after each change, or always (#2230). Optional binding,
 // per the note above.

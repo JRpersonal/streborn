@@ -42,6 +42,7 @@ type fullSpotifyFake struct {
 func (f *fullSpotifyFake) ExportCred() ([]byte, error)               { return []byte("cred"), nil }
 func (f *fullSpotifyFake) ImportCred(context.Context, []byte) error  { return nil }
 func (f *fullSpotifyFake) ForgetLogins() (int, bool, error)          { return 0, false, nil }
+func (f *fullSpotifyFake) ForgetLogin(string) (bool, bool, error)    { return false, false, nil }
 func (f *fullSpotifyFake) ExportAllCreds(bool) []SpotifyAccountLogin { return nil }
 func (f *fullSpotifyFake) ImportStoredCred(context.Context, []byte, string) (bool, bool, error) {
 	return false, false, nil

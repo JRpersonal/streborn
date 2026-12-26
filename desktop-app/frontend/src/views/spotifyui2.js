@@ -22,7 +22,7 @@ import { $, escapeHtml, escapeAttr, confirmWarn, showError, showToast } from '..
 import { t } from '../i18n/index.js';
 import { state } from '../state.js';
 import { labelOf, strBoxes } from '../boxes.js';
-import { ForgetSpotifyLogins, GetPresets, SpotifyNowPlaying, SpotifyStoredLogins, isMissingBinding } from '../api.js';
+import { ForgetSpotifyLogin, ForgetSpotifyLogins, GetPresets, SpotifyNowPlaying, SpotifyStoredLogins, isMissingBinding } from '../api.js';
 import { keysKnownFor, readSpeakerKeys, speakersNeedingKeys } from './spotifykeysknown.js';
 import { pairUnitName, sameBoxIdentity } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
@@ -466,7 +466,50 @@ function acctOpenHTML(r) {
 // that holds a login; the speaker's keys stay.
 function acctForgetHTML(r) {
   if (r.state !== 'in' && r.state !== 'saved') return '';
+  // Each account has its own x then (acctLoginsHTML).
+  if (r.logins && r.logins.length) return '';
   return `<button type="button" class="u-btn u-btn--secondary sp2-acct-forget" data-host="${escapeAttr(r.host)}" data-port="${escapeAttr(String(r.port || ''))}" data-name="${escapeAttr(r.name)}">${escapeHtml(t('ui2.spotify.acct.forget'))}</button>`;
+}
+
+// acctLoginsHTML is the accounts a speaker holds, one line each: who, the
+// plan, whether the speaker is logged in with it, and a red x that takes this
+// account off this speaker (Jens, 2026-12-26; #2584). '' for a speaker whose
+// agent cannot list its logins; its row keeps the older two lines.
+function acctLoginsHTML(r) {
+  if (!r.logins || !r.logins.length) return '';
+  return `<ul class="sp2-logins">${r.logins.map((l, i) => {
+    const here = l.current && r.state === 'in';
+    const plan = l.plan === 'premium' ? t('ui2.spotify.acct.premium') : (l.plan === 'free' && l.current ? t(freePlanKey(r)) : (l.plan === 'free' ? 'Free' : ''));
+    const who = l.blocked ? blockedListHTML([l.blocked], t) : accountLineHTML(l.label, plan, l.plan === 'free');
+    const x = t('ui2.spotify.acct.forgetOne', { account: l.label, name: r.name });
+    return `<li class="sp2-login${here ? ' is-current' : ''}">
+        <span class="sp2-login-dot" aria-hidden="true"></span>
+        <div class="sp2-login-who">${who}</div>
+        <span class="sp2-login-state">${escapeHtml(t(here ? 'ui2.spotify.acct.pillIn' : 'ui2.spotify.acct.pillSaved'))}</span>
+        <button type="button" class="u-btn u-btn--icon sp2-login-x" data-host="${escapeAttr(r.host)}" data-login="${i}" title="${escapeAttr(x)}" aria-label="${escapeAttr(x)}">&times;</button>
+      </li>`;
+  }).join('')}</ul>`;
+}
+
+// forgetLogin takes one account off one speaker, after a question.
+async function forgetLogin(r, l) {
+  const words = { account: l.label, name: r.name };
+  const ok = await confirmWarn(t('ui2.spotify.acct.forgetOneTitle', words),
+    `<p>${escapeHtml(t('ui2.spotify.acct.forgetOneBody', words))}</p>`,
+    { confirmLabel: t('ui2.spotify.acct.forgetConfirm') });
+  if (!ok) return;
+  try {
+    const res = await ForgetSpotifyLogin(r.host, Number(r.port) || 0, l.id);
+    if (res && res.tooOld) {
+      showError(t('ui2.spotify.acct.forgetTooOld', { name: r.name }));
+      return;
+    }
+    showToast(t('ui2.spotify.acct.forgetOneDone', words));
+  } catch (e) {
+    if (!isMissingBinding(e)) showError(t('ui2.spotify.acct.forgetFailed', { name: r.name, msg: String((e && e.message) || e) }));
+  } finally {
+    refreshAccounts();
+  }
 }
 
 // forgetLogins asks before it removes, then reads the list again so the row
@@ -591,18 +634,21 @@ function paintAccounts() {
       // Every other account Spotify blocks on this speaker, by name with a
       // badge (spotifyrefused.js). Its why and support step fold under it,
       // except on the selected speaker, whose panel at the top says them.
-      const blocked = r.state !== 'offline' ? blockedOthers(r.blocked, r.refused ? r.refusal : null) : [];
-      const blockedHelp = blocked.length && !here ? blockedHelpHTML(blocked, t, r.refused ? r.refusal : null) : '';
-      const blockedLine = blocked.length
+      const blockedAll = r.state !== 'offline' ? blockedOthers(r.blocked, r.refused ? r.refusal : null) : [];
+      // One that stands in the list of logins with its x is not named again.
+      const blocked = blockedAll.filter((b) => !b.listed);
+      const blockedHelp = blockedAll.length && !here ? blockedHelpHTML(blockedAll, t, r.refused ? r.refusal : null) : '';
+      const blockedLine = blocked.length || blockedHelp
         ? `<div class="sp2-acct-line sp2-acct-blocked">${blockedListHTML(blocked, t)}${blockedHelp ? `<details class="spotify-refused-more"><summary>${escapeHtml(t('spotify.refusedMore'))}</summary>${blockedHelp}</details>` : ''}</div>`
         : '';
-      const others = r.others.length ? `<p class="sp2-acct-line sp2-muted">${escapeHtml(t('ui2.spotify.acct.others', { accounts: r.others.join(', ') }))}</p>` : '';
+      const logins = acctLoginsHTML(r);
+      const others = !logins && r.others.length ? `<p class="sp2-acct-line sp2-muted">${escapeHtml(t('ui2.spotify.acct.others', { accounts: r.others.join(', ') }))}</p>` : '';
       return `<li class="sp2-acct${r.state === 'offline' ? ' is-offline' : ''}" data-host="${escapeAttr(r.host)}" data-state="${escapeAttr(r.state)}">
           ${folds ? `<details class="ms-fold sp2-acct-fold"${acctRowOpen(r, here, acctOpened.get(r.host)) ? ' open' : ''}><summary>` : ''}<div class="sp2-acct-head">
             <span class="sp2-acct-name">${escapeHtml(r.name)}</span>
             <span class="u-pill u-pill--${tone}"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t(pill))}</span>
           </div>${folds ? '</summary>' : ''}
-          ${accountLineHTML(accountText(r, t), plan, r.plan === 'free')}
+          ${logins || accountLineHTML(accountText(r, t), plan, r.plan === 'free')}
           ${refused}
           ${blockedLine}
           ${others}
@@ -649,6 +695,13 @@ function paintAccounts() {
   });
   root.querySelectorAll('.sp2-acct-open').forEach((b) => {
     b.addEventListener('click', () => openSpeakers('speaker', { host: b.dataset.host, tab: 'overview' }));
+  });
+  root.querySelectorAll('.sp2-login-x').forEach((b) => {
+    b.addEventListener('click', () => {
+      const r = (accounts.rows || []).find((x) => x.host === b.dataset.host);
+      const l = r && r.logins && r.logins[Number(b.dataset.login)];
+      if (l) forgetLogin(r, l);
+    });
   });
   root.querySelectorAll('.sp2-acct-forget').forEach((b) => {
     b.addEventListener('click', () => forgetLogins(b.dataset.host, b.dataset.port, b.dataset.name));

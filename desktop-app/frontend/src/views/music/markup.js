@@ -27,6 +27,7 @@ export function musicViewMarkup() {
   </div>
   <div id="boxControls" class="hidden">
     <div class="status-bar" id="statusBar" role="status" aria-live="polite">
+      <img class="now-cover hidden" id="nowCover" alt="">
       <div class="status-main" id="statusMain"></div>
       <div class="track-progress hidden" id="trackProgress">
         <span class="track-time" id="trackElapsed">0:00</span>

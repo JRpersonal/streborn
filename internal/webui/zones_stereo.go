@@ -338,6 +338,44 @@ func (s *Server) handleSpotifyCredential(w http.ResponseWriter, r *http.Request)
 	}
 }
 
+// handleSpotifyForgetLogin takes one account's login off this speaker (#2584):
+// the x behind an account in the desktop app. A path of its own, not a
+// parameter of DELETE /spotify/credential: an agent that does not know the
+// parameter would remove every login. The account travels in the body, so it
+// stays out of logs that record request lines.
+func (s *Server) handleSpotifyForgetLogin(w http.ResponseWriter, r *http.Request) {
+	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	if !isLocalRequest(r) {
+		refuseLANOnly(w, r, "spotify login removal is LAN only")
+		return
+	}
+	var req struct {
+		Account string `json:"account"`
+	}
+	if !decodeJSONRequest(w, r, 1<<12, &req) {
+		return
+	}
+	if strings.TrimSpace(req.Account) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "no account named"})
+		return
+	}
+	removed, restarted, err := s.spotifyForgetLogin(req.Account)
+	s.logger.Info("spotify: removing one Spotify login was asked for", "from", r.RemoteAddr,
+		"removed", removed, "engineRestarted", restarted, "ok", err == nil)
+	if restarted {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+		s.endSpotifyAfterLoginsRemoved(ctx)
+		cancel()
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "the Spotify login could not be removed", "detail": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "removed": removed, "engineRestarted": restarted})
+}
+
 // serveSpotifyLogins lists every Spotify login this speaker holds (Jens,
 // 2026-12-20). ?accounts=1 names them for the app's list and never carries a
 // login; ?all=1 carries the logins too, for the copy to other speakers, under

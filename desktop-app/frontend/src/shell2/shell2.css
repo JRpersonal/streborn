@@ -1937,6 +1937,12 @@ html.ui2 .ui2-player .status-main > small.now-bitrate { white-space: nowrap; }
 html.ui2 .ui2-player .status-main > small.now-bitrate.is-cut { display: none; }
 /* For one measure, never painted: the bitrate at the width of its words. */
 html.ui2 .ui2-player .status-main > small.now-bitrate.is-measuring { width: max-content; min-width: max-content; max-width: none; }
+html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 58px; min-height: 48px; }
+/* In the smallest window the words need the room more. */
+@container ui2np (width < 320px) {
+  html.ui2 .ui2-player .status-bar .now-cover { display: none; }
+  html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 0; }
+}
 @container ui2np (width < 380px) {
   html.ui2 .ui2-player .status-main > small.now-bitrate { display: none; }
   html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > .now + small:not(.now-key, .now-bitrate) { display: none; }
@@ -2183,6 +2189,19 @@ html.ui2 #view-spotify .sp2-acct-line.sp2-muted { color: var(--u-muted); }
 html.ui2 #view-spotify .sp2-acct-plan.is-free { color: var(--u-warn); }
 html.ui2 #view-spotify .sp2-acct-refused { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
 html.ui2 #view-spotify .sp2-acct-blocked { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
+/* The accounts a speaker holds, one line each: the dot (green on the one it is
+   logged in with), who, the state, and the red x right behind them. */
+html.ui2 #view-spotify .sp2-logins { margin: var(--u-space-1) 0 0; padding: 0; list-style: none; }
+html.ui2 #view-spotify .sp2-login { display: flex; align-items: center; gap: var(--u-space-2); min-height: var(--u-target); }
+html.ui2 #view-spotify .sp2-login-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--u-muted); }
+html.ui2 #view-spotify .sp2-login.is-current .sp2-login-dot { background: var(--u-ok); border-color: var(--u-ok); }
+html.ui2 #view-spotify .sp2-login-who { min-width: 0; }
+html.ui2 #view-spotify .sp2-login-who .sp2-acct-line { margin: 0; font-weight: var(--u-fw-bold); }
+html.ui2 #view-spotify .sp2-login-who .sp2-acct-plan { font-weight: var(--u-fw-regular); }
+html.ui2 #view-spotify .sp2-login-state { flex: 0 0 auto; font-size: var(--u-fs-sm); color: var(--u-muted); }
+html.ui2 #view-spotify .sp2-login.is-current .sp2-login-state { color: var(--u-ok); }
+html.ui2 #view-spotify .sp2-login-x { flex: 0 0 auto; color: var(--u-danger); }
+html.ui2 #view-spotify .sp2-login-x:hover { background: var(--u-raised); }
 /* "Remove Spotify logins" and "Open <speaker>" stand 12px under the row's
    last line; they sat right on it (discussion #2434). */
 html.ui2 #view-spotify .sp2-acct > .u-btn,

@@ -1628,6 +1628,7 @@ export namespace main {
 	    account: string;
 	    active: boolean;
 	    name?: string;
+	    plan?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SpotifyHeldLogin(source);
@@ -1638,6 +1639,7 @@ export namespace main {
 	        this.account = source["account"];
 	        this.active = source["active"];
 	        this.name = source["name"];
+	        this.plan = source["plan"];
 	    }
 	}
 	export class SpotifyPlayModes {
