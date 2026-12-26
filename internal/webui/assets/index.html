@@ -357,9 +357,10 @@ button.btn:active { background:var(--press); }
 .preset .renclr { width:100%; margin-top:6px; min-height:40px; padding:6px; font-size:13px; }
 .preset .renmove { width:100%; margin-top:6px; min-height:40px; padding:6px; font-size:13px; }
 .preset .mvgrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:8px 0; }
-.preset .mvgrid button.btn { min-height:52px; padding:4px; font-size:12px; line-height:1.25; min-width:0; }
+.preset.picking { grid-column:1 / -1; }
+.preset .mvgrid button.btn { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:52px; padding:4px; font-size:12px; line-height:1.25; min-width:0; }
 .preset .mvgrid b { display:block; font-size:15px; }
-.preset .mvgrid span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
+.preset .mvgrid span { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
 .preset .renrow button.btn.danger { color:var(--accent); border-color:var(--accent); }
 .preset:active { background:var(--press); }
 .preset:focus-visible { outline-offset:-2px; }
@@ -5261,6 +5262,7 @@ function startRename(tile, slot, current) {
   var askMove = function () {
     if (settled) return;
     input.remove(); row.remove(); mov.remove(); clr.remove();
+    box.classList.add('picking');
     lab.textContent = keyTag(slot);
     var q = document.createElement('div');
     q.className = 'name';
