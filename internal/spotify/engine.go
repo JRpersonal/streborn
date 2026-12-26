@@ -704,6 +704,8 @@ func (m *Manager) noteLibrespotLine(line string) {
 	// Spotify refusing the saved login is handled by the supervisor once the
 	// run has exited (credreject.go).
 	m.noteCredentialLine(lc)
+	// A tap in the Spotify app that brought no login (taplogin.go).
+	m.noteTapLoginLine(line, time.Now())
 	// A committed load (track or episode). The recall waits for one before it
 	// resumes, and resumes again when one lands paused afterwards.
 	loaded := strings.Contains(lc, `msg="loaded track`) || strings.Contains(lc, `msg="loaded episode`)
