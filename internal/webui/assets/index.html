@@ -5479,10 +5479,11 @@ function stationStillPlaying(loc) {
 
 var HOLD_SAVE_MS = 1100;
 // The key starts to fill only once the press is longer than a tap, so a tap
-// that plays the key never flashes. Once it has filled, the press is a hold:
-// letting go early saves nothing and does not play the key either, which would
-// change the music after a save the user called off.
+// that plays the key never flashes. Letting go early saves nothing, and from
+// HOLD_TAP_MS on it does not play the key either, which would change the music
+// after a save the user called off. Before that it was a slow tap, and it plays.
 var HOLD_FILL_DELAY_MS = 200;
+var HOLD_TAP_MS = 500;
 // holdActive: a finger is on a key and the save has not gone out. holdSeen is
 // what the speaker says it plays, read during this hold (readHeldNow), as a
 // promise with its value once it is there. heldSlot is the key that was just
@@ -5550,8 +5551,10 @@ function attachHoldSave(el, slot) {
   };
   var release = function(e) {
     if (e.type === 'touchend') touchedAt = Date.now();
+    var slowTap = timer && Date.now() - begun < HOLD_TAP_MS;
     cancel();
-    if (filled) { filled = false; heldSlot = slot; }
+    if (filled && !slowTap) heldSlot = slot;
+    filled = false;
     // The click of this press comes right away or not at all.
     if (heldSlot === slot) setTimeout(function(){ if (heldSlot === slot) heldSlot = 0; }, TOUCH_CLICK_MS);
   };

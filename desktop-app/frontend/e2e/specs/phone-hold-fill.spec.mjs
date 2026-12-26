@@ -12,7 +12,7 @@ import { PHONE } from '../../testkit/demo-data.mjs';
 const SHOTS = process.env.E2E_SHOTS || '';
 // Past the end of a hold (1100 ms), and into its fill, on the fake clock.
 const PAST_HOLD_MS = 1400;
-const INTO_FILL_MS = 260;
+const INTO_FILL_MS = 600;
 
 const tile = (page, slot) => page.locator(`#presets .preset[data-slot="${slot}"]`);
 const name = (page, slot) => tile(page, slot).locator('.name');
@@ -146,6 +146,20 @@ test.describe('the fill', () => {
     await expect.poll(() => plays(handler)).toEqual(['POST /api/play/5']);
     await runFor(page, PAST_HOLD_MS);
     expect(await page.evaluate(() => window.flashed)).toBe(false);
+    expect(writes(handler)).toEqual(['POST /api/play/5']);
+  });
+
+  test('a slow tap still plays the key and saves nothing', async ({ phone }) => {
+    const { page, handler } = phone;
+    await boot(page);
+    await freeze(page);
+    await touch(page, 5, 'touchstart');
+    await runFor(page, 400);
+    await expect(tile(page, 5)).toHaveClass(/filling/);
+    await lift(page, 5);
+    await expect(tile(page, 5)).not.toHaveClass(/filling/);
+    await expect.poll(() => plays(handler)).toEqual(['POST /api/play/5']);
+    await runFor(page, PAST_HOLD_MS);
     expect(writes(handler)).toEqual(['POST /api/play/5']);
   });
 
