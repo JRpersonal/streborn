@@ -49,6 +49,10 @@ Order and resume rules (`runAnnouncement`, #1359):
   - anything else (AirPlay, the speaker's own Spotify entry): left alone.
 - **A Stop or Pause during the clip wins.** When `/api/stop` or `/api/pause`
   arrives while the announcement runs, the previous source stays off.
+- **A failed read is not standby.** The speaker's state and volume are read up
+  to three times. If the state stays unreadable, the clip plays, nothing is
+  resumed and no power toggle is sent (it would switch a playing speaker off).
+  If the volume stays unreadable, it is not changed.
 - A speaker that was in standby is woken for the clip and put back to standby.
 
 Silent lead-in (#826): the speaker opens its amplifier a few hundred

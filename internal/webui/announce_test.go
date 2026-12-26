@@ -3,6 +3,7 @@ package webui
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -56,6 +57,11 @@ type announceBox struct {
 	// after the speaker has shown them once.
 	pushDrops int
 	dropIn    int
+	// failReads makes that many now_playing reads fail, -1 for all of them;
+	// volUnreadable makes the volume unreadable. powers counts power toggles.
+	failReads     int
+	volUnreadable bool
+	powers        int
 }
 
 var currentURIRe = regexp.MustCompile(`<CurrentURI>([^<]*)</CurrentURI>`)
@@ -155,6 +161,15 @@ func (b *announceBox) now(context.Context) nowPlayingSnapshot {
 
 // read is the box's answer on the Server's now_playing seam.
 func (b *announceBox) read(ctx context.Context) (*boxapi.NowPlaying, error) {
+	b.mu.Lock()
+	fail := b.failReads != 0
+	if b.failReads > 0 {
+		b.failReads--
+	}
+	b.mu.Unlock()
+	if fail {
+		return nil, errors.New("now_playing timed out")
+	}
 	snap := b.now(ctx)
 	np, err := scriptSnapshot(snap)
 	if err == nil {
@@ -166,6 +181,9 @@ func (b *announceBox) read(ctx context.Context) (*boxapi.NowPlaying, error) {
 func (b *announceBox) readVolume(context.Context) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.volUnreadable {
+		return -1
+	}
 	return b.volume
 }
 
@@ -269,6 +287,12 @@ func newAnnounceServer(t *testing.T, b *announceBox) *Server {
 		selectFn:             b.selectItem,
 		announceVolumeFn:     b.readVolume,
 		announceSetVolumeFn:  b.setVolume,
+		announcePowerFn: func(context.Context) error {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			b.powers++
+			return nil
+		},
 	}
 }
 
@@ -459,6 +483,51 @@ func TestAnnounceStoppedByTheListenerBringsNothingBack(t *testing.T) {
 
 	if got := b.seen(); !strings.HasSuffix(got, ",stop,setvolume:35") {
 		t.Errorf("speaker saw %q, want nothing after the volume restore", got)
+	}
+}
+
+// A now_playing read that fails says nothing about the speaker. It must not
+// read as standby: the power toggle after the clip then switched a playing
+// speaker off (#2389). A short failure is read again and the music comes back.
+func TestAnnounceReadsTheSpeakerAgainWhenAReadFails(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 35, failReads: 2, np: spotifyKeyPlaying()}
+	s := newAnnounceServer(t, b)
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+	if b.powers != 0 {
+		t.Errorf("%d power toggles for a speaker that was playing", b.powers)
+	}
+	if got, want := b.seen(), ",setvolume:35,seturi:"+spotifyKeyStream+",play"; !strings.HasSuffix(got, want) {
+		t.Errorf("speaker saw %q, want it to end with %q", got, want)
+	}
+}
+
+// A speaker that cannot be read at all: the clip plays, the volume goes back,
+// and the power toggle is never sent.
+func TestAnnounceNeverPowersASpeakerItCannotRead(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 35, failReads: -1, np: spotifyKeyPlaying()}
+	s := newAnnounceServer(t, b)
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+	if b.powers != 0 {
+		t.Errorf("%d power toggles for a speaker whose state is unknown", b.powers)
+	}
+	if got := b.seen(); !strings.Contains(got, clipEvents) || !strings.HasSuffix(got, ",setvolume:35") {
+		t.Errorf("speaker saw %q, want the clip and then the volume back", got)
+	}
+}
+
+// A volume that cannot be read cannot be put back, so it is not changed.
+func TestAnnounceLeavesAVolumeItCannotReadAlone(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 35, volUnreadable: true, np: spotifyKeyPlaying()}
+	s := newAnnounceServer(t, b)
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+	if got := b.seen(); strings.Contains(got, "setvolume") {
+		t.Errorf("speaker saw %q, want no volume write", got)
 	}
 }
 

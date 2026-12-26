@@ -287,12 +287,22 @@ func (s *Server) runAnnouncement(ctx context.Context, audio []byte, mime, title 
 // back with it.
 func (s *Server) runAnnouncementWith(ctx context.Context, audio []byte, mime, title string, volume int, durMs int64, carried *carriedVolumes) {
 	began := time.Now()
-	prev := s.snapshotNowPlaying(ctx)
-	wasStandby := prev.Source == "STANDBY" || prev.Source == ""
+	prev := s.snapshotBeforeAnnounce(ctx)
+	wasStandby := prev.Source == "STANDBY"
 	changedVol := volume > 0
 	prevVol := -1
 	if changedVol {
-		prevVol = s.readVolume(ctx)
+		for try := 1; ; try++ {
+			prevVol = s.readVolume(ctx)
+			if prevVol >= 0 || try >= announceReadTries || ctx.Err() != nil {
+				break
+			}
+			time.Sleep(s.announceTimes().poll)
+		}
+		if prevVol < 0 {
+			s.logger.Warn("announce: the volume could not be read and so could not be put back, playing at the current volume")
+			changedVol = false
+		}
 	}
 
 	if wasStandby {
@@ -397,6 +407,29 @@ func (s *Server) snapshotNowPlaying(ctx context.Context) nowPlayingSnapshot {
 	return s.readBoxSnapshot(ctx)
 }
 
+// announceReadTries bounds how often a failed read before an announcement is
+// repeated.
+const announceReadTries = 3
+
+// snapshotBeforeAnnounce is snapshotNowPlaying for the one read an
+// announcement hangs on: what to put back, and whether the speaker was asleep.
+// A read that fails is tried again. An empty Source at the end means unknown,
+// never standby: the power toggle that puts a sleeping speaker back would
+// switch a playing one off (#2389).
+func (s *Server) snapshotBeforeAnnounce(ctx context.Context) nowPlayingSnapshot {
+	for try := 1; ; try++ {
+		np := s.snapshotNowPlaying(ctx)
+		if np.Source != "" || ctx.Err() != nil {
+			return np
+		}
+		if try >= announceReadTries {
+			s.logger.Warn("announce: could not read what the speaker is doing, playing the clip without bringing anything back", "tries", try)
+			return np
+		}
+		time.Sleep(s.announceTimes().poll)
+	}
+}
+
 // readVolume returns the box's current target volume, or -1 on error.
 func (s *Server) readVolume(ctx context.Context) int {
 	if s.announceVolumeFn != nil {
@@ -447,6 +480,10 @@ func (s *Server) waitAnnounceDone(ctx context.Context, estDur float64) {
 	deadline := time.Now().Add(wait)
 	for ctx.Err() == nil && time.Now().Before(deadline) {
 		np := s.snapshotNowPlaying(ctx)
+		if np.Source == "" { // a failed read does not end the clip
+			time.Sleep(times.poll)
+			continue
+		}
 		if !strings.Contains(np.Location, "/announce/audio") {
 			return
 		}
@@ -519,7 +556,7 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, began time.Time, 
 	}
 	carried.restore(ctx, s)
 	if wasStandby {
-		if _, err := boxcli.Send(ctx, s.boxHost, "sys power"); err != nil {
+		if err := s.announcePowerToggle(ctx); err != nil {
 			s.logger.Warn("announce: standby restore failed", "err", err)
 		}
 		return
@@ -530,6 +567,16 @@ func (s *Server) restoreAfterAnnounceWith(ctx context.Context, began time.Time, 
 		return
 	}
 	s.resumeAfterAnnounce(ctx, prev)
+}
+
+// announcePowerToggle sends the speaker's power toggle. It switches a speaker
+// that is on off, so only a speaker that was read in standby gets it.
+func (s *Server) announcePowerToggle(ctx context.Context) error {
+	if s.announcePowerFn != nil {
+		return s.announcePowerFn(ctx)
+	}
+	_, err := boxcli.Send(ctx, s.boxHost, "sys power")
+	return err
 }
 
 // waitClipReleased waits, after the transport Stop, until the speaker has
@@ -588,6 +635,9 @@ func announceWasPlaying(status string) bool {
 //   - Anything else (AirPlay, the speaker's own Spotify entry) is left alone:
 //     STR cannot start it, and pushing its location over UPnP only fails.
 func (s *Server) resumeAfterAnnounce(ctx context.Context, prev nowPlayingSnapshot) {
+	if prev.Source == "" {
+		return // unknown, said so when the reads failed
+	}
 	if !announceWasPlaying(prev.PlayStatus) {
 		s.logger.Info("announce: the previous source was not playing, leaving it as it was",
 			"source", prev.Source, "status", prev.PlayStatus)

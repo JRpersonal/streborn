@@ -778,6 +778,9 @@ type Server struct {
 	// the real box. The now_playing read goes through boxNowReadFn.
 	announceVolumeFn    func(ctx context.Context) int
 	announceSetVolumeFn func(ctx context.Context, vol int) error
+	// announcePowerFn sends the power toggle that puts a speaker woken for an
+	// announcement back to standby; nil = the TAP CLI.
+	announcePowerFn func(ctx context.Context) error
 	// announcePushFn replaces the push of a group announcement's clip to
 	// another speaker's agent (announce_group.go), for the tests. nil = the
 	// real POST /api/announce/clip on either agent port.
