@@ -238,8 +238,8 @@ func (s *Server) startGame(id string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Minute)
 	defer cancel()
-	prev := s.snapshotNowPlaying(ctx)
-	wasStandby := prev.Source == "STANDBY" || prev.Source == ""
+	prev := s.snapshotBeforeAnnounce(ctx) // a failed read is unknown, never standby
+	wasStandby := prev.Source == "STANDBY"
 	prevVol := s.readVolume(ctx)
 	s.logger.Info("game: code entered, starting a round", "game", id, "wasStandby", wasStandby, "source", prev.Source)
 

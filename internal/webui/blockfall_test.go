@@ -23,3 +23,18 @@ func TestBlockfallTakenOver(t *testing.T) {
 		}
 	}
 }
+
+// A speaker whose state cannot be read is not in standby: a round that ends on
+// it must not send the power toggle, which would switch a playing one off.
+func TestGameNeverPowersASpeakerItCannotRead(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 20, failReads: -1, np: spotifyKeyPlaying()}
+	s := newAnnounceServer(t, b)
+	s.startGame("blockfall")
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.powers != 0 {
+		t.Errorf("%d power toggles for a speaker whose state is unknown", b.powers)
+	}
+}
