@@ -143,6 +143,10 @@ func (s *Server) runStuckBufRescue(earlyAttach time.Time) {
 	if !early {
 		time.Sleep(s.stuckBufDur(stuckBufRecheck))
 	}
+	if s.clipHoldsSpeaker() {
+		s.logger.Info("spotify stuck buffering: an announcement or the game has the speaker, leaving it", "slot", slot)
+		return
+	}
 	standby, busy, buffering := s.boxPlayStateDetail()
 	acted, why := s.stuckBufUserActed(start, boxURL)
 	step := stuckBufNext(false, standby, busy, buffering, acted)

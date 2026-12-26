@@ -1559,6 +1559,14 @@ func (m *Manager) maybeActivateFor(appPlay bool) {
 		return
 	}
 	now := time.Now()
+	if !appPlay && m.speakerHeldLocked(now) {
+		// An announcement or the game has the speaker and puts this very
+		// stream back itself (speakerhold.go).
+		m.drainRepause = true
+		m.mu.Unlock()
+		m.logger.Info("spotify: the engine plays while an announcement or the game has the speaker, not switching the speaker over")
+		return
+	}
 	forgiven := 0
 	if appPlay {
 		forgiven = m.forgiveForAppPlayLocked(now)
@@ -1617,7 +1625,7 @@ func (m *Manager) armRepoint() func(context.Context) {
 	defer m.mu.Unlock()
 	cb := m.onActivate
 	if cb == nil || time.Since(m.lastActivate) < 5*time.Second ||
-		time.Now().Before(m.suppressActivateUntil) {
+		time.Now().Before(m.suppressActivateUntil) || m.speakerHeldLocked(time.Now()) {
 		return nil
 	}
 	m.lastActivate = time.Now()

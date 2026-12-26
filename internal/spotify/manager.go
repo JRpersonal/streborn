@@ -433,6 +433,9 @@ type Manager struct {
 	// auto-attach yanked the box back to Spotify a second after a radio recall
 	// (reported: hardware preset Spotify->radio played radio ~1s then jumped back).
 	suppressActivateUntil time.Time
+	// speakerHolds are the holds an announcement or the game has on the
+	// speaker (speakerhold.go).
+	speakerHolds map[*speakerHold]struct{}
 	// switchAwayPausedAt is when SwitchedAway last paused an engine that was
 	// playing to the box. The second half of a double press reads it
 	// (pausedBySwitchAwaySince): that pause came from its own first half.

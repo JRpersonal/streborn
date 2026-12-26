@@ -815,7 +815,7 @@ func (m *Manager) continueWithOtherAccount(ctx context.Context, snap takeoverSna
 func (m *Manager) pointBoxAtStreamIfDetached() {
 	m.mu.Lock()
 	cb := m.onActivate
-	skip := cb == nil || m.sink != nil || time.Since(m.busy.activateFiredAt) < 5*time.Second
+	skip := cb == nil || m.sink != nil || m.speakerHeldLocked(time.Now()) || time.Since(m.busy.activateFiredAt) < 5*time.Second
 	if !skip {
 		m.lastActivate = time.Now()
 		m.busy.activateFiredAt = m.lastActivate

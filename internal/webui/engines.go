@@ -84,6 +84,9 @@ type SpotifyEngine interface {
 	// ExpectReattach (spotifyExpectReattach): the next re-attach is STR's own
 	// re-push, not a storm.
 	ExpectReattach(window time.Duration)
+	// HoldSpeaker (spotifyHoldSpeaker): an announcement or the game has the
+	// speaker until release; the engine running on may not take it back.
+	HoldSpeaker(max time.Duration) (release func())
 }
 
 // Optional Spotify capabilities. WithSpotify fills the matching fields only
@@ -378,6 +381,7 @@ func WithSpotify(e SpotifyEngine) Option {
 		s.spotifySetRecalling = e.SetRecalling
 		s.spotifySuppressActivate = e.SuppressActivate
 		s.spotifyExpectReattach = e.ExpectReattach
+		s.spotifyHoldSpeaker = e.HoldSpeaker
 		if c, ok := e.(SpotifyCredentialSync); ok {
 			s.spotifyExportCred = c.ExportCred
 			s.spotifyImportCred = c.ImportCred

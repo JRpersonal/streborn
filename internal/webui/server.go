@@ -600,6 +600,12 @@ type Server struct {
 	// spotifyExpectReattach marks the next Ogg re-attach as deliberate (an
 	// STR re-push), keeping it out of the engine's storm damping.
 	spotifyExpectReattach func(time.Duration)
+	// spotifyHoldSpeaker keeps the engine from taking the speaker while an
+	// announcement or the game has it. nil when Spotify is not configured.
+	spotifyHoldSpeaker func(time.Duration) (release func())
+	// clipHolds counts the announcements and game rounds that have the speaker
+	// right now (cliphold.go).
+	clipHolds atomic.Int32
 	// spotifyInfo answers GET /spotify/info with the live Spotify state
 	// (ready, measured bitrate, device name) the UI reads to show the real
 	// stream bitrate on a Spotify preset tile. nil when not configured.
@@ -786,6 +792,12 @@ type Server struct {
 	// the real box. The now_playing read goes through boxNowReadFn.
 	announceVolumeFn    func(ctx context.Context) int
 	announceSetVolumeFn func(ctx context.Context, vol int) error
+	// ownSelectionFn seams "is this preset frame the echo of STR's own
+	// command" (NoteKeyPress), for the tests. nil = boxwrites.
+	ownSelectionFn func(slot int) bool
+	// announcePowerFn sends the power toggle that puts a speaker woken for an
+	// announcement back to standby; nil = the TAP CLI.
+	announcePowerFn func(ctx context.Context) error
 	// announcePushFn replaces the push of a group announcement's clip to
 	// another speaker's agent (announce_group.go), for the tests. nil = the
 	// real POST /api/announce/clip on either agent port.

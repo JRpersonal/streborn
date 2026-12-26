@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/boxwrites"
 )
 
 // The speaker's own Bose Spotify client (source SPOTIFY, the "<name>" entry
@@ -47,6 +49,8 @@ type nativeSpotifyGuard struct {
 	mu    sync.Mutex
 	keyAt time.Time
 	slot  int
+	// echo: the frame answered STR's own selection, nobody pressed a key.
+	echo bool
 	// fixed: this press's grab was already undone; a second grab is left.
 	fixed bool
 }
@@ -55,13 +59,34 @@ type nativeSpotifyGuard struct {
 // double press included), for the grab-back watch. Called by the agent's
 // gabbo handler on the read loop.
 func (s *Server) NoteKeyPress(slot int) {
+	own := s.ownSelectionFn
+	if own == nil {
+		own = func(slot int) bool { return boxwrites.OwnSelectionWithin(slot, ownSelectionEchoWindow) }
+	}
+	echo := own(slot)
 	g := &s.nativeGuard
 	g.mu.Lock()
-	g.keyAt, g.slot, g.fixed = time.Now(), slot, false
+	g.keyAt, g.slot, g.fixed, g.echo = time.Now(), slot, false, echo
 	g.mu.Unlock()
 	// A new press of the slot: its last background outcome is no longer
 	// news (keyoutcome.go).
 	s.clearKeyOutcome(slot)
+}
+
+// ownSelectionEchoWindow is how long after STR's own /select or key press a
+// preset frame counts as that command's echo, the same 2 s boxws and the
+// double-press detector use.
+const ownSelectionEchoWindow = 2 * time.Second
+
+// keyPlayedSince reports whether a preset key pressed on the speaker or its
+// remote after t started a play. A key that only fires a webhook is noted here
+// but never as a user play, so it does not count.
+func (s *Server) keyPlayedSince(t time.Time) bool {
+	g := &s.nativeGuard
+	g.mu.Lock()
+	at, echo := g.keyAt, g.echo
+	g.mu.Unlock()
+	return at.After(t) && !echo && !s.standbyStop.userPlayStart().Before(at)
 }
 
 // nativeRegrabOf reports whether a source edge is the Bose client grabbing

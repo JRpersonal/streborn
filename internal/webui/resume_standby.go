@@ -1833,6 +1833,9 @@ func (s *Server) HandleStreamDisconnect(upstreamErr error) {
 	if upstreamErr != nil {
 		return // upstream failed; not a box-side drop, leave it alone
 	}
+	if s.clipHoldsSpeaker() {
+		return // an announcement or the game took the speaker (cliphold.go)
+	}
 	// Coalesce. Skip when there is no recent stream, the stream was already
 	// declared dead, or a resume is already in flight (see tryClaimRePush for
 	// the v0.7.5 runaway the latch exists for).
@@ -1872,6 +1875,10 @@ func (s *Server) HandleSpotifyStreamDetach(attachedMs int64) {
 	// beginning (spotify_unheard.go, #2228).
 	now := time.Now()
 	s.playStatusLog.noteDetach(now.Add(-time.Duration(attachedMs)*time.Millisecond), now)
+	if s.clipHoldsSpeaker() {
+		s.logger.Info("spotify: an announcement or the game took the speaker off the stream, no dropout", "playedForSec", attachedMs/1000)
+		return
+	}
 	if !s.play.tryClaimRePush() {
 		return
 	}
@@ -1910,6 +1917,10 @@ func (s *Server) maybeRePush() {
 		backoff = 30 * time.Second
 	}
 	time.Sleep(backoff)
+	if !s.waitClipHold() {
+		s.logger.Info("re-push: something else has the speaker, not resuming")
+		return
+	}
 
 	// A deliberate user stop (STR Stop/Pause, or the box/remote stop button seen
 	// over gabbo) must hold. Genuine box-side drops carry no such stop and resume.
