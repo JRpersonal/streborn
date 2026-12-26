@@ -36,15 +36,22 @@ package main
 // seconds and the firmware's DHCP client renewed the address at once. After
 // carrierLossThreshold STR sends that reconnect.
 //
+// The same loss also comes with a supplicant that never noticed it (ST10,
+// agent v1.20.0, bundle 2026-12-17, discussion #2476): no carrier for 35
+// minutes, the speaker gone from the network, and wpa_state still COMPLETED.
+// COMPLETED without a carrier is not "still trying", so after the same
+// threshold STR asks for a reassociation; "reconnect" does nothing there.
+//
 // Hands-off rules, because the radio belongs to the firmware:
 //   - never touches /etc/wpa_supplicant.conf, never adds, removes, enables or
 //     selects a network, never touches the setup access point;
 //   - reassociates only while wpa_supplicant reports COMPLETED in station mode
 //     on a configured network and the interface has carrier;
 //   - reconnects only while the interface has had no carrier for
-//     carrierLossThreshold, the supplicant reports DISCONNECTED or INACTIVE
-//     (never while it is still SCANNING, AUTHENTICATING, ASSOCIATING or in a
-//     handshake) in station mode, and an enabled configured network exists;
+//     carrierLossThreshold, the supplicant reports DISCONNECTED, INACTIVE or
+//     a COMPLETED the interface contradicts (never while it is still
+//     SCANNING, AUTHENTICATING, ASSOCIATING or in a handshake) in station
+//     mode, and an enabled configured network exists;
 //   - neither while the speaker is in its own setup (hostapd /
 //     setupAPUpdated / source SETUP) or an STR Wi-Fi change is running;
 //   - only after the lease has been missing for leaseLossThreshold;
@@ -120,6 +127,11 @@ type wpaStatus struct {
 	ID    string // network id; present when a configured network is selected
 	BSSID string // only used as an argument to the ignore list, never logged
 }
+
+// wpaStuck reports whether a wpa_state read while the interface has had no
+// carrier for carrierLossThreshold means the supplicant missed the loss: it
+// believes the connection stands and so never looks for another one.
+func wpaStuck(state string) bool { return state == "COMPLETED" }
 
 // parseWPAStatus reads the key=value lines of "wpa_cli status".
 func parseWPAStatus(raw string) wpaStatus {
@@ -522,7 +534,7 @@ func (r *leaseRecovery) stepNoCarrier(now time.Time, obs leaseObservation, witho
 		r.skip("Wi-Fi interface is not in station mode ("+st.Mode+"), hands off", slog.LevelInfo, obs)
 		return
 	}
-	if !wpaGaveUp(st.State) {
+	if !wpaGaveUp(st.State) && !wpaStuck(st.State) {
 		r.noteWPAState(now, st.State, lost, obs)
 		r.skip("no carrier, wpa_supplicant is still trying on its own (wpa_state="+st.State+")", slog.LevelDebug, obs)
 		return
@@ -553,8 +565,8 @@ func (r *leaseRecovery) noteWPAState(now time.Time, state string, lost time.Dura
 		"iface", obs.Iface, "wpaState", state, "noCarrierFor", lost.Round(time.Minute).String())
 }
 
-// reconnect asks a supplicant that has given up to connect again. Caller
-// holds r.mu.
+// reconnect asks a supplicant that has given up, or missed that the
+// connection is gone, to connect again. Caller holds r.mu.
 func (r *leaseRecovery) reconnect(now time.Time, obs leaseObservation, st wpaStatus, without, lost time.Duration) {
 	r.attempts++
 	r.lastAttempt = now
@@ -568,8 +580,10 @@ func (r *leaseRecovery) reconnect(now time.Time, obs leaseObservation, st wpaSta
 	// association back, the next attempt is "reassociate", which requests a
 	// connection in any state; also measured from DISCONNECTED on the same
 	// ST10. Neither touches the network list.
+	// A supplicant stuck on COMPLETED never set that flag, so it gets the
+	// reassociate at once.
 	cmd := "reconnect"
-	if r.failedInARow >= 1 {
+	if r.failedInARow >= 1 || wpaStuck(st.State) {
 		cmd = "reassociate"
 	}
 	rec.Command = cmd
@@ -583,8 +597,12 @@ func (r *leaseRecovery) reconnect(now time.Time, obs leaseObservation, st wpaSta
 		r.failedInARow++
 	}
 	r.pushHistory(rec)
+	why := "wpa_supplicant stopped trying"
+	if wpaStuck(st.State) {
+		why = "wpa_supplicant still takes itself for connected"
+	}
 	r.logger.Warn("wifi lease recovery: Wi-Fi has not been associated for "+lost.Round(time.Minute).String()+
-		" and wpa_supplicant stopped trying, asked it to connect again",
+		" and "+why+", asked it to connect again",
 		"iface", obs.Iface, "wpaState", st.State, "command", cmd, "attempt", r.attempts, "failedInARow", r.failedInARow,
 		"commandOK", rec.CommandOK, "reply", strings.TrimSpace(out), "err", errString(err))
 }
@@ -711,8 +729,8 @@ func (r *leaseRecovery) debugSection() any {
 		"pending":      r.pending,
 		"thresholdMin": int(leaseLossThreshold.Minutes()),
 		// carrierThresholdMin: how long the Wi-Fi may be without any
-		// association before a supplicant that stopped trying is asked to
-		// reconnect.
+		// association before a supplicant that is not looking for one is
+		// asked to connect again.
 		"carrierThresholdMin": int(carrierLossThreshold.Minutes()),
 	}
 	// The tick-based clock says "no carrier since the last tick that saw

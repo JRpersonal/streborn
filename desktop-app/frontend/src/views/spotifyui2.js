@@ -540,6 +540,20 @@ function paintSyncPick(tool, btn, rows) {
   if (hadFocus) sel.focus();
 }
 
+// From this many speakers on the accounts list folds (#2585): with 15 of them
+// it was too long to find one's own. A smaller home sees every row in full.
+const ACCT_FOLD_FROM = 5;
+// Rows the user opened or closed by hand, by host; a repaint keeps them.
+const acctOpened = new Map();
+
+// acctRowOpen says whether a row of a folded list stands open: the selected
+// speaker's, and any whose login needs something done. The rest show the name
+// and the state, one line each.
+export function acctRowOpen(r, here, opened) {
+  if (typeof opened === 'boolean') return opened;
+  return !!(here || r.refused || (r.blocked && r.blocked.length) || r.state === 'unknown');
+}
+
 function paintAccounts() {
   const root = $('sp2Accounts');
   if (!root) return;
@@ -549,6 +563,8 @@ function paintAccounts() {
   if (rows && rows.some((r) => r && (r.refused || (r.blocked && r.blocked.length)))) installRefusalSupport();
   const active = document.activeElement;
   const hadFocus = !!active && active.id === 'sp2AcctRefresh';
+  // The row whose fold holds the keyboard, so a repaint gives it back.
+  const foldFocus = active && active.matches && active.matches('.sp2-acct-fold > summary') ? active.closest('.sp2-acct').dataset.host : '';
   let list;
   if (!rows) {
     list = `<p class="sp2-text sp2-muted" role="status">${escapeHtml(t('ui2.spotify.acct.checking'))}</p>`;
@@ -559,6 +575,7 @@ function paintAccounts() {
       id: 'sp2AcctState', title: any ? t('ui2.state.noStrTitle') : '', body: t('ui2.spotify.acct.noSpeakers'), actions: ['add'], level: 5,
     });
   } else {
+    const folds = rows.length >= ACCT_FOLD_FROM;
     list = `<ul class="sp2-acct-list">${rows.map((r) => {
       const [tone, pill] = PILL[r.state] || PILL.unknown;
       const plan = r.state === 'in' || r.state === 'saved'
@@ -581,16 +598,17 @@ function paintAccounts() {
         : '';
       const others = r.others.length ? `<p class="sp2-acct-line sp2-muted">${escapeHtml(t('ui2.spotify.acct.others', { accounts: r.others.join(', ') }))}</p>` : '';
       return `<li class="sp2-acct${r.state === 'offline' ? ' is-offline' : ''}" data-host="${escapeAttr(r.host)}" data-state="${escapeAttr(r.state)}">
-          <div class="sp2-acct-head">
+          ${folds ? `<details class="ms-fold sp2-acct-fold"${acctRowOpen(r, here, acctOpened.get(r.host)) ? ' open' : ''}><summary>` : ''}<div class="sp2-acct-head">
             <span class="sp2-acct-name">${escapeHtml(r.name)}</span>
             <span class="u-pill u-pill--${tone}"><span class="u-pill-dot" aria-hidden="true"></span>${escapeHtml(t(pill))}</span>
-          </div>
+          </div>${folds ? '</summary>' : ''}
           ${accountLineHTML(accountText(r, t), plan, r.plan === 'free')}
           ${refused}
           ${blockedLine}
           ${others}
           ${acctOpenHTML(r)}
           ${acctForgetHTML(r)}
+          ${folds ? '</details>' : ''}
         </li>`;
     }).join('')}</ul>`;
   }
@@ -622,6 +640,13 @@ function paintAccounts() {
     btn.addEventListener('click', () => { if (!accounts.busy) refreshAccounts(); });
     if (hadFocus) btn.focus();
   }
+  root.querySelectorAll('.sp2-acct-fold').forEach((d) => {
+    const { host } = d.closest('.sp2-acct').dataset;
+    const sum = d.querySelector('summary');
+    // The click comes before the toggle: open is still the old state.
+    sum.addEventListener('click', () => acctOpened.set(host, !d.open));
+    if (host === foldFocus) sum.focus();
+  });
   root.querySelectorAll('.sp2-acct-open').forEach((b) => {
     b.addEventListener('click', () => openSpeakers('speaker', { host: b.dataset.host, tab: 'overview' }));
   });

@@ -91,6 +91,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 input[type=range] { touch-action: pan-y; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 html.a11y-contrast :focus-visible { outline-color:#fff; }
+/* The tooltip of the control the keyboard is on (wireFocusTips, #1587). It is
+   placed in window pixels, so the larger text sizes scale its words and not
+   the box (the zoom rule for the page would move it). */
+#focusTip { position:fixed; z-index:90; zoom:1 !important; box-sizing:border-box; max-width:min(300px, calc(100vw - 16px)); padding:8px 10px; border:1px solid var(--ctl-edge); border-radius:6px; background:var(--card2); color:var(--fg); font-size:13px; line-height:1.4; overflow-wrap:anywhere; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+html.a11y-scale-l #focusTip { font-size:15px; }
+html.a11y-scale-xl #focusTip { font-size:17px; }
 /* Pad every edge by the device safe-area inset on top of the base 16px. The
    page is PWA "standalone" with a black-translucent status bar, so on a notch /
    Dynamic Island phone (e.g. iPhone) iOS draws the content behind the status
@@ -742,7 +748,7 @@ button.rec-play { font:inherit; color:inherit; }
 /* Edit mode (discussion #2476): Edit beside the heading; while it is on, the
    hint shows, the handles show, a tap selects a row instead of playing it and
    the selected row carries the up and down arrows in place of its star. */
-.fav-head { display:flex; align-items:center; gap:8px; margin:18px 0 10px; }
+.fav-head { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
 .fav-head .label.sec { flex:1 1 auto; margin:0; }
 #favEdit { flex:none; min-height:44px; padding:8px 14px; }
 /* Edit carries a pencil in front of its word, drawn like the other line icons
@@ -1363,14 +1369,23 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
      under a long list it went unseen (#2632). -->
 <div class="msg" id="libMsg" hidden></div>
 <div id="libResults"></div>
+</div>
+<!-- Favourites, Pandora and the music library each in a card of its own, like
+     every section on Listen (#2586). A card shows while its heading does
+     (wireFindCards). -->
+<div class="card" id="favCard" hidden>
 <div class="fav-head" id="favHead" hidden><div class="label sec" id="lblFavSec" hidden></div><button class="btn" id="favEdit" type="button" hidden>Edit</button></div>
 <div class="vh" id="favGripHint">Drag handle to reorder, or click entry and use ↑ / ↓ arrows</div>
 <div id="favResults"></div>
 <div class="vh" id="favLive" role="status" aria-live="polite"></div>
-<div class="label sec" id="lblPandoraSec" style="margin-top:18px" hidden></div>
+</div>
+<div class="card" id="pandoraCard" hidden>
+<div class="label sec" id="lblPandoraSec" hidden></div>
 <div id="pandoraResults"></div>
 <div class="msg" id="pandoraMsg" hidden></div>
-<div class="label sec" id="lblBrowseHead" style="margin-top:18px" hidden></div>
+</div>
+<div class="card" id="browseCard" hidden>
+<div class="label sec" id="lblBrowseHead" hidden></div>
 <div class="row" id="browseSrv"></div>
 <div class="msg" id="browseNoSrvMsg" hidden></div>
 <div class="msg" id="browseUsbMsg" hidden></div>
@@ -8837,6 +8852,20 @@ function favEditPaint() {
   if (h) h.className = favEdit ? 'msg' : 'vh';
 }
 
+// wireFindCards shows the Favourites, Pandora and music library cards of the
+// Find tab only while their heading shows (#2586), so a section that has
+// nothing leaves no empty frame. The headings are shown and hidden by the
+// loaders; watching them keeps the rule in one place.
+(function wireFindCards() {
+  [['favHead', 'favCard'], ['lblPandoraSec', 'pandoraCard'], ['lblBrowseHead', 'browseCard']].forEach(function (pair) {
+    var head = document.getElementById(pair[0]), card = document.getElementById(pair[1]);
+    if (!head || !card) return;
+    var sync = function () { card.hidden = head.hidden; };
+    new MutationObserver(sync).observe(head, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+  });
+})();
+
 // favSetEdit turns Edit mode on or off; every row repaints for it.
 function favSetEdit(on) {
   favEdit = !!on; favSel = '';
@@ -13544,6 +13573,60 @@ async function savedGroupAct(g, path, body) {
     var g = savedGroups[+c.getAttribute('data-sg-auto')];
     if (g) savedGroupAct(g, '/api/groupkeys/autostart', { name: g.name, on: c.checked });
   });
+})();
+
+/* Tooltips for the keyboard (#1587), as the desktop app has them
+   (focustip.js). A browser shows a title to the mouse only, so somebody who
+   moves through the page with Tab never saw what a button that is only an icon
+   does, or why a key is marked. The control with the keyboard focus shows its
+   title in one shared box; Escape closes it and leaves the focus where it is
+   (WCAG 1.4.13). Touch and mouse never open it (:focus-visible), text fields
+   are left out, and so is a title that repeats the words on the control. The
+   box is aria-hidden: a screen reader reads the control itself. */
+function focusTipText(el) {
+  var plain = function (s) { return String(s || '').replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim(); };
+  // A key's own words are its name; the reason sits on its mark.
+  var mark = el.matches('.preset') ? el.querySelector('.kb[title]') : null;
+  var text = plain(el.getAttribute('title') || (mark && mark.getAttribute('title')));
+  return plain(el.innerText).toLowerCase().indexOf(text.toLowerCase()) >= 0 ? '' : text;
+}
+(function wireFocusTips() {
+  var shownFor = null, tip = null;
+  function hide() { if (tip) tip.hidden = true; shownFor = null; }
+  function show(el) {
+    var text = focusTipText(el);
+    if (!text) { hide(); return; }
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'focusTip';
+      tip.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(tip);
+    }
+    tip.textContent = text;
+    tip.style.left = tip.style.top = '0px';
+    tip.hidden = false;
+    // Under the control, over it when the tab bar or the window's end is in
+    // the way, and inside the window on both sides.
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    var bar = document.querySelector('.tabbar'), end = bar && !bar.contains(el) ? bar.getBoundingClientRect().top : window.innerHeight;
+    var top = r.bottom + 6;
+    if (top + h > end - 8 && r.top - 6 - h >= 8) top = r.top - 6 - h;
+    tip.style.top = Math.round(top) + 'px';
+    tip.style.left = Math.round(Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - 8 - w))) + 'px';
+    shownFor = el;
+  }
+  document.addEventListener('focusin', function (e) {
+    hide();
+    var el = e.target;
+    if (!el || !el.matches || el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select') || !el.matches(':focus-visible')) return;
+    show(el);
+  });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); }, true);
+  document.addEventListener('pointerdown', hide, true);
+  // Tab scrolls the control into view and may do so after the focus moved.
+  window.addEventListener('scroll', function () { if (!shownFor) return; if (shownFor.isConnected) show(shownFor); else hide(); }, true);
+  window.addEventListener('resize', hide);
 })();
 
 // UI 2.0 preview: reparent the cards once, before anything paints into them.
