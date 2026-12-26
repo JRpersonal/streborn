@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -123,5 +125,39 @@ func TestCheckAppUpdateIgnoresAVersionThatIsNotAReleaseTag(t *testing.T) {
 	}
 	if m["version"] != "v999.0.0" {
 		t.Fatalf("a newer release tag was not offered: %v", m)
+	}
+}
+
+// A finished app update is reported once with the new version and the way it
+// came, and says nothing the update check does not already say. The opt-out of
+// the update check silences it too.
+func TestReportUpdateDownload(t *testing.T) {
+	var got []url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.Query())
+	}))
+	defer srv.Close()
+	t.Setenv("STR_UPDATE_MANIFEST_URL", srv.URL)
+	a := &App{}
+
+	t.Setenv("STR_NO_UPDATE_CHECK", "1")
+	a.reportUpdateDownload("v1.24.0", updateViaApp)
+	if len(got) != 0 {
+		t.Fatalf("reported in spite of the opt-out: %v", got)
+	}
+
+	t.Setenv("STR_NO_UPDATE_CHECK", "")
+	a.reportUpdateDownload("v1.24.0", updateViaApp)
+	if len(got) != 1 {
+		t.Fatalf("got %d reports, want 1", len(got))
+	}
+	q := got[0]
+	if q.Get("ev") != "update-download" || q.Get("to") != "v1.24.0" || q.Get("via") != "app" {
+		t.Errorf("report names the wrong update: %v", q)
+	}
+	for k := range q {
+		if !slices.Contains([]string{"v", "b", "os", "arch", "lang", "ev", "to", "via"}, k) {
+			t.Errorf("report sends %q, which the privacy text does not name", k)
+		}
 	}
 }

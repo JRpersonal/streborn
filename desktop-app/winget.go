@@ -224,6 +224,9 @@ func (a *App) UpdateViaWinget(version string) (WingetUpdateResult, error) {
 	default:
 		res = a.runWingetUpgrade(exe, version)
 	}
+	if !res.Fallback {
+		go a.reportUpdateDownload(version, updateViaWinget)
+	}
 	a.logger.Info("app update via winget", "version", version, "result", res.Reason,
 		"fallbackToDownload", res.Fallback, "exe", exe)
 	return res, nil

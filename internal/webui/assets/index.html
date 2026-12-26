@@ -857,11 +857,12 @@ html.ui2 header .brand { display:none !important; }
    phone-width screen it is a little smaller so the card keeps its room. */
 html.ui2 header img { flex:none; }
 @media (max-width:440px) { html.ui2 header img { width:26px; height:26px; border-radius:6px; } }
-/* In the mobile app (html.inapp, set in <head>): no home-screen tip and no
-   logo tile, in either layout. Nor the donate card: the App Store (3.1.1) and
-   Google Play (Payments policy) forbid tip and donation link-outs in a store
-   app. A browser, the home-screen web app and the desktop app keep it. */
-html.inapp header img, html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
+/* In the mobile app (html.inapp, set in <head>): no home-screen tip, in either
+   layout. Nor the donate card: the App Store (3.1.1) and Google Play (Payments
+   policy) forbid tip and donation link-outs in a store app. A browser, the
+   home-screen web app and the desktop app keep it. The logo stays in the app
+   too: without it the page carried no STR mark there (discussion #2796). */
+html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
 /* The mobile app beta (/api/mobile-beta, #1123): a one-time note above the
    speaker list and the first card under More, both hidden until the speaker
    says the beta is open. Inside the app itself loadAppBeta never asks, so
@@ -937,9 +938,19 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 .ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; filter:grayscale(1); }
 .ss-thumb[aria-pressed="true"] { filter:none; border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 22%, var(--card2)); }
 .ss-thumb:disabled { opacity:.5; }
-.ss-now { display:flex; align-items:center; gap:8px; margin-top:8px; }
-.ss-now .ss-thumb { display:inline-flex; align-items:center; gap:6px; font-size:14px; white-space:nowrap; flex:0 0 auto; }
-.ss-now .ss-thumb .ss-g { font-size:16px; }
+/* Now playing: what plays on the left, its small buttons beside it, so they
+   take no row of their own (discussion #2796). Only a narrow phone with large
+   text moves them under the title, which would be cut after a few letters. */
+.now-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+.now-row #status { flex:1 1 120px; min-width:0; }
+/* The cover of the running song (discussion #2796). */
+.now-art { flex:0 0 auto; line-height:0; }
+.now-art .art { width:56px; height:56px; border-radius:8px; object-fit:cover; background:var(--card2); }
+.now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; margin-inline-start:auto; }
+.now-acts .btn.fav-star { width:44px; min-width:44px; min-height:44px; padding:0; font-size:18px; line-height:1; color:var(--accent); }
+.now-acts .btn.fav-star[hidden], #nowFavAsk:empty { display:none; }
+.now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; border-radius:8px; }
+#ssNowNote:empty { display:none; }
 .ss-note { color:var(--muted); font-size:13px; margin:6px 0 0; }
 .ss-howto { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
 .ss-howto summary { cursor:pointer; font-weight:600; }
@@ -1043,10 +1054,9 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
   window.a11ySetTheme=function(t){ try { localStorage.setItem(THEME_KEY,t); } catch (e) {} window.a11yApply(); };
   window.a11yApply();
   // Inside the ST Reborn mobile app the web view's user agent ends with
-  // "STRebornApp/<version>". The app already is the home-screen icon and shows
-  // its own title bar, so the page drops what only makes sense in a browser:
-  // the "Add to Home screen" tip and its own logo tile. It also drops the
-  // donate card, which store rules forbid in an app. Set here with the
+  // "STRebornApp/<version>". The app already is the home-screen icon, so the
+  // page drops what only makes sense in a browser: the "Add to Home screen"
+  // tip. It also drops the donate card, which store rules forbid in an app. Set here with the
   // theme, so none of them flashes on first paint. Browsers see no change.
   try { if (/\bSTRebornApp\//.test(navigator.userAgent)) document.documentElement.classList.add('inapp'); } catch (e) {}
 })();
@@ -1146,7 +1156,11 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 
 <div class="card nowcard loading" id="statusCard">
 <div class="label" id="lblNow">Now playing</div>
+<div class="now-row">
+<span class="now-art" id="nowArt" hidden></span>
 <div id="status"><span class="now">Loading&hellip;</span></div>
+<div class="now-acts"><button type="button" class="btn fav-star" id="nowFav" hidden></button><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song">&#128077;</button></span></div>
+</div>
 <div class="trackprog" id="trackProg" style="display:none">
 <span class="tt" id="trackEl">0:00</span>
 <div class="tbar" id="trackBar"><div class="tfill" id="trackFill"></div></div>
@@ -1154,7 +1168,8 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <span class="tt tq" id="trackKbps" hidden></span>
 </div>
 <div class="sp-refused" id="spRefused" role="status" hidden></div>
-<div class="ss-now" id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song"><span class="ss-g" aria-hidden="true">&#128077;</span><span id="ssNowLbl">Save song</span></button><span class="ss-note" id="ssNowNote" role="status"></span></div>
+<div class="fav-confirm" id="nowFavAsk"></div>
+<div class="ss-note" id="ssNowNote" role="status"></div>
 <div class="u2-note ui2-only" id="u2Offline" role="status" hidden>
 <p id="u2OfflineTxt"></p>
 <div class="u2-btns"><button type="button" class="btn" id="u2Retry">Try again</button><button type="button" class="btn" id="u2ShowList">Switch to another speaker</button></div>
@@ -1257,6 +1272,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="card" id="savedSongsCard">
 <div class="label" id="lblSaved">Saved songs</div>
 <div id="savedSongsBody"></div>
+<label class="msg dsopt"><input type="checkbox" id="ssNowShow" checked style="width:22px;height:22px;accent-color:var(--accent)"> <span id="lblSsNowShow">Show the 👍 button under Now playing</span></label>
 </div>
 
 <div class="card">
@@ -1548,7 +1564,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <a class="btn" id="u2Issues" href="https://github.com/JRpersonal/streborn/issues" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lIssues">Report on GitHub</span></a>
 <a class="btn" id="lnkVoteIdeas" href="https://github.com/JRpersonal/streborn/discussions/categories/ideas?discussions_q=category%3AIdeas+sort%3Atop" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="lblVoteIdeas">Vote on what comes next</span></a>
 <a class="btn ui2-only" id="u2Source" href="https://github.com/JRpersonal/streborn" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lSource">Source code</span></a>
-<a class="btn ui2-only" id="u2WorldMap" href="https://st-reborn.de/?share&amp;src=app#community" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lWorldMap">World map</span></a>
+<a class="btn ui2-only" id="u2WorldMap" href="https://st-reborn.de/?share&amp;src=app&amp;from=phonepage#community" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-align:center"><span id="u2lWorldMap">World map</span></a>
 </div>
 
 <div class="card" id="donateCard">
@@ -1573,12 +1589,12 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="card ui2-only" id="u2About">
 <div class="label" id="u2lAbout">About ST Reborn</div>
 <div class="sum" id="u2Ver" style="margin:0 0 8px"></div>
-<div class="u2-links"><a class="u2Site" href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a><a id="u2Privacy" href="https://st-reborn.de/privacy/" target="_blank" rel="noopener">Privacy</a><a id="u2Imprint" href="https://st-reborn.de/imprint/" target="_blank" rel="noopener">Imprint</a></div>
+<div class="u2-links"><a class="u2Site" href="https://st-reborn.de/?from=phonepage" target="_blank" rel="noopener">st-reborn.de</a><a id="u2Privacy" href="https://st-reborn.de/privacy/?from=phonepage" target="_blank" rel="noopener">Privacy</a><a id="u2Imprint" href="https://st-reborn.de/imprint/?from=phonepage" target="_blank" rel="noopener">Imprint</a></div>
 </div>
 
 <footer>
 <span class="u2-brand ui2-only">ST <span>Reborn</span></span>
-<a class="web u2Site" href="https://st-reborn.de" target="_blank" rel="noopener">st-reborn.de</a>
+<a class="web u2Site" href="https://st-reborn.de/?from=phonepage" target="_blank" rel="noopener">st-reborn.de</a>
 <span class="love" id="lblMadeWith">Made with &#9829; in Germany</span>
 <span class="ver" id="ver"></span>
 <div class="battline" id="battLine" hidden></div>
@@ -2015,26 +2031,26 @@ var I18NU = {
 // under Recently played and the thumbs up buttons. Short lines, one locale
 // each; pickDict merges it like the others.
 var I18NSS = {
-  en:{ssTitle:"Saved songs",ssHowtoTitle:"How to fill this list",ssHowto:"While a song plays, from the radio, your music library, Spotify, Pandora or iHeartRadio, press 👍 on the speaker's remote. The song lands here, and on STR's Spotify also in your Liked Songs. 👎 within 30 seconds takes it back.",ssHowtoOld:"Some older remotes have no thumbs keys. The 👍 buttons next to the songs in Recently played and in the player do the same.",ssRemoteAlt:"Remote control with the thumbs up key highlighted",ssEmpty:"No saved songs yet",ssSave:"Save song",ssUnsave:"Saved. Press again to take it out of your saved songs",ssSaved:"Saved: {{song}}",ssRemoved:"Removed: {{song}}",ssNoInfo:"This station sends no song information right now, so there is nothing to save.",ssUnsupported:"This input names no songs, so nothing can be saved from it.",ssSearch:"Search on Spotify",ssCopy:"Copy",ssCopied:"Copied.",ssRemove:"Remove",ssUndo:"Undo",ssPlay:"Play",ssPlaylist:"Spotify playlist via {{site}}",ssPlaylistHint:"{{count}} songs copied. Paste them into the text box on the page that just opened and sign in with Spotify there.",ssNearly:"{{count}} of {{max}} songs saved. Beyond {{max}} the oldest ones drop out.",ssFull:"The list is full ({{max}} songs). Each new song pushes the oldest one out.",ssFailed:"That did not work: {{error}}",ssShowAll:"Show all ({{count}})",ssShowFewer:"Show fewer"},
-  de:{ssTitle:"Gemerkte Songs",ssHowtoTitle:"So füllst du diese Liste",ssHowto:"Während ein Song läuft, ob aus dem Radio, deiner Musikbibliothek, Spotify, Pandora oder iHeartRadio, drück 👍 auf der Fernbedienung des Lautsprechers. Der Song landet hier, und bei STRs Spotify auch in deinen Lieblingssongs. 👎 innerhalb von 30 Sekunden nimmt ihn wieder heraus.",ssHowtoOld:"Manche älteren Fernbedienungen haben keine Daumentasten. Die 👍 Knöpfe neben den Songs unter Zuletzt gehört und im Player tun dasselbe.",ssRemoteAlt:"Fernbedienung mit hervorgehobener Daumen-hoch-Taste",ssEmpty:"Noch keine gemerkten Songs",ssSave:"Song merken",ssUnsave:"Gemerkt. Noch einmal drücken nimmt ihn aus deinen gemerkten Songs heraus",ssSaved:"Gemerkt: {{song}}",ssRemoved:"Entfernt: {{song}}",ssNoInfo:"Dieser Sender schickt gerade keine Songangaben, es gibt also nichts zu merken.",ssUnsupported:"Dieser Eingang nennt keine Songs, deshalb lässt sich hier nichts merken.",ssSearch:"Bei Spotify suchen",ssCopy:"Kopieren",ssCopied:"Kopiert.",ssRemove:"Entfernen",ssUndo:"Rückgängig",ssPlay:"Abspielen",ssPlaylist:"Spotify-Playlist über {{site}}",ssPlaylistHint:"{{count}} Songs kopiert. Füge sie auf der gerade geöffneten Seite ins Textfeld ein und melde dich dort bei Spotify an.",ssNearly:"{{count}} von {{max}} Songs gemerkt. Über {{max}} fallen die ältesten heraus.",ssFull:"Die Liste ist voll ({{max}} Songs). Jeder neue Song verdrängt den ältesten.",ssFailed:"Das hat nicht geklappt: {{error}}",ssShowAll:"Alle zeigen ({{count}})",ssShowFewer:"Weniger zeigen"},
-  nl:{ssTitle:"Bewaarde nummers",ssHowtoTitle:"Zo vul je deze lijst",ssHowto:"Terwijl er een nummer speelt, van de radio, je muziekbibliotheek, Spotify, Pandora of iHeartRadio, druk je op 👍 op de afstandsbediening van de speaker. Het nummer komt hier terecht, en bij STR's Spotify ook in je Gelikete nummers. 👎 binnen 30 seconden haalt het weer weg.",ssHowtoOld:"Sommige oudere afstandsbedieningen hebben geen duimtoetsen. De 👍 knoppen naast de nummers bij Onlangs afgespeeld en in de speler doen hetzelfde.",ssRemoteAlt:"Afstandsbediening met de duim-omhoog-toets gemarkeerd",ssEmpty:"Nog geen bewaarde nummers",ssSave:"Nummer bewaren",ssUnsave:"Bewaard. Druk nog een keer om het uit je bewaarde nummers te halen",ssSaved:"Bewaard: {{song}}",ssRemoved:"Verwijderd: {{song}}",ssNoInfo:"Deze zender stuurt nu geen informatie over het nummer, dus er is niets te bewaren.",ssUnsupported:"Deze ingang geeft geen nummers door, dus hier valt niets te bewaren.",ssSearch:"Zoeken op Spotify",ssCopy:"Kopiëren",ssCopied:"Gekopieerd.",ssRemove:"Verwijderen",ssUndo:"Ongedaan maken",ssPlay:"Afspelen",ssPlaylist:"Spotify-playlist via {{site}}",ssPlaylistHint:"{{count}} nummers gekopieerd. Plak ze in het tekstvak op de pagina die net openging en log daar in bij Spotify.",ssNearly:"{{count}} van {{max}} nummers bewaard. Boven {{max}} vallen de oudste weg.",ssFull:"De lijst is vol ({{max}} nummers). Elk nieuw nummer duwt het oudste eruit.",ssFailed:"Dat lukte niet: {{error}}",ssShowAll:"Alles tonen ({{count}})",ssShowFewer:"Minder tonen"},
-  fr:{ssTitle:"Titres gardés",ssHowtoTitle:"Comment remplir cette liste",ssHowto:"Pendant qu'un titre joue, depuis la radio, ta bibliothèque musicale, Spotify, Pandora ou iHeartRadio, appuie sur 👍 sur la télécommande de l'enceinte. Le titre arrive ici, et avec le Spotify de STR aussi dans tes Titres likés. 👎 dans les 30 secondes le retire.",ssHowtoOld:"Certaines télécommandes plus anciennes n'ont pas de touches pouce. Les boutons 👍 à côté des titres dans Écouté récemment et dans le lecteur font la même chose.",ssRemoteAlt:"Télécommande avec la touche pouce levé mise en évidence",ssEmpty:"Aucun titre gardé pour l'instant",ssSave:"Garder le titre",ssUnsave:"Gardé. Appuie de nouveau pour le retirer de tes titres gardés",ssSaved:"Gardé : {{song}}",ssRemoved:"Retiré : {{song}}",ssNoInfo:"Cette station n'envoie pas d'informations sur le titre en ce moment, il n'y a donc rien à garder.",ssUnsupported:"Cette entrée ne donne aucun titre, rien ne peut donc être gardé.",ssSearch:"Chercher sur Spotify",ssCopy:"Copier",ssCopied:"Copié.",ssRemove:"Retirer",ssUndo:"Annuler",ssPlay:"Lire",ssPlaylist:"Playlist Spotify via {{site}}",ssPlaylistHint:"{{count}} titres copiés. Colle-les dans la zone de texte de la page qui vient de s'ouvrir et connecte-toi à Spotify là-bas.",ssNearly:"{{count}} titres gardés sur {{max}}. Au-delà de {{max}}, les plus anciens disparaissent.",ssFull:"La liste est pleine ({{max}} titres). Chaque nouveau titre pousse le plus ancien dehors.",ssFailed:"Ça n'a pas marché : {{error}}",ssShowAll:"Tout afficher ({{count}})",ssShowFewer:"Afficher moins"},
-  es:{ssTitle:"Canciones guardadas",ssHowtoTitle:"Cómo llenar esta lista",ssHowto:"Mientras suena una canción, de la radio, tu biblioteca de música, Spotify, Pandora o iHeartRadio, pulsa 👍 en el mando del altavoz. La canción aparece aquí y, con el Spotify de STR, también en tus Canciones que te gustan. 👎 en menos de 30 segundos la quita.",ssHowtoOld:"Algunos mandos antiguos no tienen teclas de pulgar. Los botones 👍 junto a las canciones en Reproducido recientemente y en el reproductor hacen lo mismo.",ssRemoteAlt:"Mando a distancia con la tecla de pulgar arriba resaltada",ssEmpty:"Aún no hay canciones guardadas",ssSave:"Guardar canción",ssUnsave:"Guardada. Pulsa otra vez para quitarla de tus canciones guardadas",ssSaved:"Guardada: {{song}}",ssRemoved:"Quitada: {{song}}",ssNoInfo:"Esta emisora no envía información de la canción ahora mismo, así que no hay nada que guardar.",ssUnsupported:"Esta entrada no indica canciones, así que no se puede guardar nada.",ssSearch:"Buscar en Spotify",ssCopy:"Copiar",ssCopied:"Copiado.",ssRemove:"Quitar",ssUndo:"Deshacer",ssPlay:"Reproducir",ssPlaylist:"Playlist de Spotify con {{site}}",ssPlaylistHint:"{{count}} canciones copiadas. Pégalas en el cuadro de texto de la página que se acaba de abrir e inicia sesión en Spotify allí.",ssNearly:"{{count}} de {{max}} canciones guardadas. Por encima de {{max}} se quitan las más antiguas.",ssFull:"La lista está llena ({{max}} canciones). Cada canción nueva saca la más antigua.",ssFailed:"No funcionó: {{error}}",ssShowAll:"Mostrar todas ({{count}})",ssShowFewer:"Mostrar menos"},
-  pl:{ssTitle:"Zapisane utwory",ssHowtoTitle:"Jak wypełnić tę listę",ssHowto:"Gdy gra utwór, z radia, Twojej biblioteki muzycznej, Spotify, Pandory lub iHeartRadio, naciśnij 👍 na pilocie głośnika. Utwór trafi tutaj, a przy Spotify w STR także do Polubionych utworów. 👎 w ciągu 30 sekund go usuwa.",ssHowtoOld:"Niektóre starsze piloty nie mają klawiszy kciuka. Przyciski 👍 przy utworach w Ostatnio odtwarzane i w odtwarzaczu robią to samo.",ssRemoteAlt:"Pilot z wyróżnionym klawiszem kciuk w górę",ssEmpty:"Brak zapisanych utworów",ssSave:"Zapisz utwór",ssUnsave:"Zapisany. Naciśnij ponownie, aby usunąć go z zapisanych utworów",ssSaved:"Zapisano: {{song}}",ssRemoved:"Usunięto: {{song}}",ssNoInfo:"Ta stacja nie wysyła teraz informacji o utworze, więc nie ma czego zapisać.",ssUnsupported:"To wejście nie podaje utworów, więc nie da się nic zapisać.",ssSearch:"Szukaj w Spotify",ssCopy:"Kopiuj",ssCopied:"Skopiowano.",ssRemove:"Usuń",ssUndo:"Cofnij",ssPlay:"Odtwórz",ssPlaylist:"Playlista Spotify przez {{site}}",ssPlaylistHint:"Skopiowano {{count}} utworów. Wklej je w pole tekstowe na stronie, która właśnie się otworzyła, i zaloguj się tam do Spotify.",ssNearly:"Zapisano {{count}} z {{max}} utworów. Powyżej {{max}} najstarsze wypadają.",ssFull:"Lista jest pełna ({{max}} utworów). Każdy nowy utwór wypycha najstarszy.",ssFailed:"Nie udało się: {{error}}",ssShowAll:"Pokaż wszystkie ({{count}})",ssShowFewer:"Pokaż mniej"},
-  tr:{ssTitle:"Kaydedilen şarkılar",ssHowtoTitle:"Bu liste nasıl dolar",ssHowto:"Radyodan, müzik kitaplığından, Spotify, Pandora ya da iHeartRadio'dan bir şarkı çalarken hoparlörün kumandasında 👍 tuşuna bas. Şarkı buraya gelir, STR'nin Spotify'ında ayrıca Beğenilen Şarkılar'a eklenir. 30 saniye içinde 👎 onu geri alır.",ssHowtoOld:"Bazı eski kumandalarda başparmak tuşları yok. Son çalınanlar ve oynatıcıdaki şarkıların yanındaki 👍 düğmeleri aynısını yapar.",ssRemoteAlt:"Başparmak yukarı tuşu vurgulanmış kumanda",ssEmpty:"Henüz kaydedilen şarkı yok",ssSave:"Şarkıyı kaydet",ssUnsave:"Kaydedildi. Kaydedilen şarkılardan çıkarmak için yeniden bas",ssSaved:"Kaydedildi: {{song}}",ssRemoved:"Çıkarıldı: {{song}}",ssNoInfo:"Bu istasyon şu anda şarkı bilgisi göndermiyor, yani kaydedilecek bir şey yok.",ssUnsupported:"Bu giriş şarkı adı vermiyor, bu yüzden buradan bir şey kaydedilemez.",ssSearch:"Spotify'da ara",ssCopy:"Kopyala",ssCopied:"Kopyalandı.",ssRemove:"Çıkar",ssUndo:"Geri al",ssPlay:"Çal",ssPlaylist:"{{site}} ile Spotify çalma listesi",ssPlaylistHint:"{{count}} şarkı kopyalandı. Az önce açılan sayfadaki metin kutusuna yapıştır ve orada Spotify ile giriş yap.",ssNearly:"{{max}} şarkıdan {{count}} tanesi kaydedildi. {{max}} üzerinde en eskiler çıkar.",ssFull:"Liste dolu ({{max}} şarkı). Her yeni şarkı en eskisini dışarı iter.",ssFailed:"Olmadı: {{error}}",ssShowAll:"Tümünü göster ({{count}})",ssShowFewer:"Daha az göster"},
-  ar:{ssTitle:"الأغاني المحفوظة",ssHowtoTitle:"كيف تملأ هذه القائمة",ssHowto:"أثناء تشغيل أغنية، من الراديو أو مكتبتك الموسيقية أو Spotify أو Pandora أو iHeartRadio، اضغط 👍 على جهاز التحكم بالسمّاعة. تصل الأغنية إلى هنا، ومع Spotify في STR تُضاف أيضًا إلى الأغاني التي أعجبتك. الضغط على 👎 خلال 30 ثانية يزيلها مرة أخرى.",ssHowtoOld:"بعض أجهزة التحكم الأقدم ليس فيها أزرار الإبهام. أزرار 👍 بجانب الأغاني في المشغّل مؤخّرًا وفي المشغّل تفعل الشيء نفسه.",ssRemoteAlt:"جهاز تحكم مع إبراز زر الإبهام لأعلى",ssEmpty:"لا توجد أغانٍ محفوظة بعد",ssSave:"حفظ الأغنية",ssUnsave:"محفوظة. اضغط مرة أخرى لإزالتها من أغانيك المحفوظة",ssSaved:"حُفظت: {{song}}",ssRemoved:"أُزيلت: {{song}}",ssNoInfo:"لا ترسل هذه المحطة معلومات عن الأغنية الآن، لذا لا يوجد ما يُحفظ.",ssUnsupported:"هذا المدخل لا يذكر أسماء الأغاني، لذا لا يمكن حفظ شيء منه.",ssSearch:"البحث في Spotify",ssCopy:"نسخ",ssCopied:"تم النسخ.",ssRemove:"إزالة",ssUndo:"تراجع",ssPlay:"تشغيل",ssPlaylist:"قائمة تشغيل Spotify عبر {{site}}",ssPlaylistHint:"نُسخت {{count}} أغنية. الصقها في مربع النص في الصفحة التي فُتحت للتو وسجّل الدخول إلى Spotify هناك.",ssNearly:"حُفظت {{count}} من {{max}} أغنية. بعد {{max}} تخرج الأقدم.",ssFull:"القائمة ممتلئة ({{max}} أغنية). كل أغنية جديدة تُخرج الأقدم.",ssFailed:"لم ينجح ذلك: {{error}}",ssShowAll:"عرض الكل ({{count}})",ssShowFewer:"عرض أقل"},
-  ja:{ssTitle:"保存した曲",ssHowtoTitle:"このリストの増やし方",ssHowto:"ラジオ、ミュージックライブラリ、Spotify、Pandora、iHeartRadio の曲が流れている間に、スピーカーのリモコンの 👍 を押してください。曲がここに入り、STR の Spotify では「お気に入りの曲」にも追加されます。30 秒以内に 👎 を押すと取り消せます。",ssHowtoOld:"古いリモコンには親指キーがないものもあります。最近再生した項目とプレーヤーの曲の横にある 👍 ボタンでも同じことができます。",ssRemoteAlt:"サムズアップキーを強調したリモコン",ssEmpty:"保存した曲はまだありません",ssSave:"曲を保存",ssUnsave:"保存済み。もう一度押すと保存した曲から外します",ssSaved:"保存しました: {{song}}",ssRemoved:"外しました: {{song}}",ssNoInfo:"このステーションは今、曲の情報を送っていないため、保存するものがありません。",ssUnsupported:"この入力は曲名を送らないため、保存できません。",ssSearch:"Spotify で検索",ssCopy:"コピー",ssCopied:"コピーしました。",ssRemove:"外す",ssUndo:"元に戻す",ssPlay:"再生",ssPlaylist:"{{site}} で Spotify プレイリスト",ssPlaylistHint:"{{count}} 曲をコピーしました。今開いたページのテキスト欄に貼り付けて、そこで Spotify にログインしてください。",ssNearly:"{{max}} 曲中 {{count}} 曲を保存済み。{{max}} 曲を超えると古いものから消えます。",ssFull:"リストがいっぱいです ({{max}} 曲)。新しい曲を入れるたびに一番古い曲が消えます。",ssFailed:"うまくいきませんでした: {{error}}",ssShowAll:"すべて表示 ({{count}})",ssShowFewer:"表示を減らす"},
-  lt:{ssTitle:"Išsaugotos dainos",ssHowtoTitle:"Kaip užpildyti šį sąrašą",ssHowto:"Kol groja daina iš radijo, tavo muzikos bibliotekos, Spotify, Pandora ar iHeartRadio, paspausk 👍 garsiakalbio pultelyje. Daina atsidurs čia, o per STR Spotify ir tavo Patinkančiose dainose. 👎 per 30 sekundžių ją pašalina.",ssHowtoOld:"Kai kurie senesni pulteliai neturi nykščio mygtukų. 👍 mygtukai prie dainų skiltyje Neseniai grota ir grotuve daro tą patį.",ssRemoteAlt:"Pultelis su paryškintu nykščio aukštyn mygtuku",ssEmpty:"Išsaugotų dainų dar nėra",ssSave:"Išsaugoti dainą",ssUnsave:"Išsaugota. Paspausk dar kartą, kad pašalintum ją iš išsaugotų dainų",ssSaved:"Išsaugota: {{song}}",ssRemoved:"Pašalinta: {{song}}",ssNoInfo:"Ši stotis dabar nesiunčia informacijos apie dainą, todėl nėra ką išsaugoti.",ssUnsupported:"Šis įvadas neperduoda dainų pavadinimų, todėl nieko negalima išsaugoti.",ssSearch:"Ieškoti Spotify",ssCopy:"Kopijuoti",ssCopied:"Nukopijuota.",ssRemove:"Pašalinti",ssUndo:"Atšaukti",ssPlay:"Groti",ssPlaylist:"Spotify grojaraštis per {{site}}",ssPlaylistHint:"Nukopijuota dainų: {{count}}. Įklijuok jas ką tik atsidariusio puslapio teksto laukelyje ir ten prisijunk prie Spotify.",ssNearly:"Išsaugota {{count}} iš {{max}} dainų. Virš {{max}} seniausios iškrenta.",ssFull:"Sąrašas pilnas ({{max}} dainų). Kiekviena nauja daina išstumia seniausią.",ssFailed:"Nepavyko: {{error}}",ssShowAll:"Rodyti visas ({{count}})",ssShowFewer:"Rodyti mažiau"},
-  lv:{ssTitle:"Saglabātās dziesmas",ssHowtoTitle:"Kā aizpildīt šo sarakstu",ssHowto:"Kamēr skan dziesma no radio, tavas mūzikas bibliotēkas, Spotify, Pandora vai iHeartRadio, nospied 👍 uz skaļruņa tālvadības pults. Dziesma nonāk šeit, bet ar STR Spotify arī tavās Iecienītajās dziesmās. 👎 30 sekunžu laikā to noņem.",ssHowtoOld:"Dažām vecākām pultīm nav īkšķa taustiņu. 👍 pogas pie dziesmām sadaļā Nesen atskaņotie un atskaņotājā dara to pašu.",ssRemoteAlt:"Tālvadības pults ar izceltu īkšķa uz augšu taustiņu",ssEmpty:"Vēl nav saglabātu dziesmu",ssSave:"Saglabāt dziesmu",ssUnsave:"Saglabāta. Nospied vēlreiz, lai to izņemtu no saglabātajām dziesmām",ssSaved:"Saglabāta: {{song}}",ssRemoved:"Noņemta: {{song}}",ssNoInfo:"Šī stacija pašlaik nesūta informāciju par dziesmu, tāpēc nav ko saglabāt.",ssUnsupported:"Šī ieeja nesūta dziesmu nosaukumus, tāpēc neko nevar saglabāt.",ssSearch:"Meklēt Spotify",ssCopy:"Kopēt",ssCopied:"Nokopēts.",ssRemove:"Noņemt",ssUndo:"Atsaukt",ssPlay:"Atskaņot",ssPlaylist:"Spotify saraksts ar {{site}}",ssPlaylistHint:"Nokopētas {{count}} dziesmas. Ielīmē tās tikko atvērtās lapas teksta laukā un tur pieslēdzies Spotify.",ssNearly:"Saglabātas {{count}} no {{max}} dziesmām. Virs {{max}} vecākās izkrīt.",ssFull:"Saraksts ir pilns ({{max}} dziesmas). Katra jauna dziesma izstumj vecāko.",ssFailed:"Neizdevās: {{error}}",ssShowAll:"Rādīt visas ({{count}})",ssShowFewer:"Rādīt mazāk"},
-  uk:{ssTitle:"Збережені пісні",ssHowtoTitle:"Як заповнити цей список",ssHowto:"Поки грає пісня з радіо, твоєї музичної бібліотеки, Spotify, Pandora чи iHeartRadio, натисни 👍 на пульті колонки. Пісня потрапить сюди, а у Spotify через STR ще й до вподобаних пісень. 👎 протягом 30 секунд прибирає її.",ssHowtoOld:"Деякі старші пульти не мають кнопок з пальцем. Кнопки 👍 біля пісень у «Нещодавно відтворене» і в плеєрі роблять те саме.",ssRemoteAlt:"Пульт із виділеною кнопкою «палець угору»",ssEmpty:"Збережених пісень ще немає",ssSave:"Зберегти пісню",ssUnsave:"Збережено. Натисни ще раз, щоб прибрати її зі збережених пісень",ssSaved:"Збережено: {{song}}",ssRemoved:"Прибрано: {{song}}",ssNoInfo:"Ця станція зараз не надсилає відомостей про пісню, тож зберігати нічого.",ssUnsupported:"Цей вхід не передає назв пісень, тож зберегти нічого не можна.",ssSearch:"Шукати в Spotify",ssCopy:"Копіювати",ssCopied:"Скопійовано.",ssRemove:"Прибрати",ssUndo:"Скасувати",ssPlay:"Відтворити",ssPlaylist:"Плейлист Spotify через {{site}}",ssPlaylistHint:"Скопійовано пісень: {{count}}. Встав їх у текстове поле на сторінці, що щойно відкрилася, і ввійди там у Spotify.",ssNearly:"Збережено {{count}} з {{max}} пісень. Понад {{max}} найстаріші випадають.",ssFull:"Список повний ({{max}} пісень). Кожна нова пісня витісняє найстарішу.",ssFailed:"Не вдалося: {{error}}",ssShowAll:"Показати всі ({{count}})",ssShowFewer:"Показати менше"},
-  zh:{ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填充这个列表",ssHowto:"在播放电台、音乐库、Spotify、Pandora 或 iHeartRadio 的歌曲时，按音箱遥控器上的 👍。歌曲会出现在这里，在 STR 的 Spotify 上还会加入你的“已点赞的歌曲”。30 秒内按 👎 可以撤回。",ssHowtoOld:"一些旧的遥控器没有点赞键。最近播放和播放器里歌曲旁边的 👍 按钮也能做到。",ssRemoteAlt:"突出显示点赞键的遥控器",ssEmpty:"还没有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次可从收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"这个电台现在没有发送歌曲信息，所以没有可收藏的内容。",ssUnsupported:"这个输入源不提供歌曲名称，所以无法收藏。",ssSearch:"在 Spotify 中搜索",ssCopy:"复制",ssCopied:"已复制。",ssRemove:"移除",ssUndo:"撤销",ssPlay:"播放",ssPlaylist:"通过 {{site}} 创建 Spotify 播放列表",ssPlaylistHint:"已复制 {{count}} 首歌曲。请粘贴到刚打开的页面的文本框中，并在那里登录 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超过 {{max}} 首时最早的会被移除。",ssFull:"列表已满（{{max}} 首）。每首新歌都会挤掉最早的一首。",ssFailed:"没有成功：{{error}}",ssShowAll:"全部显示（{{count}}）",ssShowFewer:"收起"},
-  pt:{ssTitle:"Músicas salvas",ssHowtoTitle:"Como encher esta lista",ssHowto:"Enquanto toca uma música, do rádio, da sua biblioteca de música, do Spotify, Pandora ou iHeartRadio, aperte 👍 no controle remoto da caixa de som. A música vem para cá e, no Spotify do STR, também para as suas Músicas Curtidas. 👎 em até 30 segundos a tira de novo.",ssHowtoOld:"Alguns controles mais antigos não têm teclas de polegar. Os botões 👍 ao lado das músicas em Tocadas recentemente e no player fazem o mesmo.",ssRemoteAlt:"Controle remoto com a tecla de joinha destacada",ssEmpty:"Nenhuma música salva ainda",ssSave:"Salvar música",ssUnsave:"Salva. Aperte de novo para tirá-la das suas músicas salvas",ssSaved:"Salva: {{song}}",ssRemoved:"Removida: {{song}}",ssNoInfo:"Esta estação não está enviando informações da música agora, então não há nada para salvar.",ssUnsupported:"Esta entrada não informa músicas, então não dá para salvar nada.",ssSearch:"Buscar no Spotify",ssCopy:"Copiar",ssCopied:"Copiado.",ssRemove:"Remover",ssUndo:"Desfazer",ssPlay:"Tocar",ssPlaylist:"Playlist do Spotify via {{site}}",ssPlaylistHint:"{{count}} músicas copiadas. Cole-as na caixa de texto da página que acabou de abrir e entre com o Spotify lá.",ssNearly:"{{count}} de {{max}} músicas salvas. Acima de {{max}} as mais antigas saem.",ssFull:"A lista está cheia ({{max}} músicas). Cada música nova empurra a mais antiga para fora.",ssFailed:"Não deu certo: {{error}}",ssShowAll:"Mostrar todas ({{count}})",ssShowFewer:"Mostrar menos"},
-  sv:{ssTitle:"Sparade låtar",ssHowtoTitle:"Så fyller du listan",ssHowto:"Medan en låt spelas, från radio, ditt musikbibliotek, Spotify, Pandora eller iHeartRadio, tryck på 👍 på högtalarens fjärrkontroll. Låten hamnar här, och med STR:s Spotify även i Gillade låtar. 👎 inom 30 sekunder tar bort den igen.",ssHowtoOld:"Vissa äldre fjärrkontroller saknar tumknappar. 👍 knapparna vid låtarna i Senast spelat och i spelaren gör samma sak.",ssRemoteAlt:"Fjärrkontroll med tummen upp-knappen markerad",ssEmpty:"Inga sparade låtar än",ssSave:"Spara låt",ssUnsave:"Sparad. Tryck igen för att ta bort den från dina sparade låtar",ssSaved:"Sparad: {{song}}",ssRemoved:"Borttagen: {{song}}",ssNoInfo:"Den här stationen skickar ingen låtinformation just nu, så det finns inget att spara.",ssUnsupported:"Den här ingången skickar inga låtnamn, så inget kan sparas härifrån.",ssSearch:"Sök på Spotify",ssCopy:"Kopiera",ssCopied:"Kopierat.",ssRemove:"Ta bort",ssUndo:"Ångra",ssPlay:"Spela",ssPlaylist:"Spotify-spellista via {{site}}",ssPlaylistHint:"{{count}} låtar kopierade. Klistra in dem i textrutan på sidan som just öppnades och logga in med Spotify där.",ssNearly:"{{count}} av {{max}} låtar sparade. Över {{max}} faller de äldsta bort.",ssFull:"Listan är full ({{max}} låtar). Varje ny låt knuffar ut den äldsta.",ssFailed:"Det fungerade inte: {{error}}",ssShowAll:"Visa alla ({{count}})",ssShowFewer:"Visa färre"},
-  da:{ssTitle:"Gemte sange",ssHowtoTitle:"Sådan fylder du listen",ssHowto:"Mens en sang spiller, fra radioen, dit musikbibliotek, Spotify, Pandora eller iHeartRadio, så tryk på 👍 på højttalerens fjernbetjening. Sangen havner her, og med STR's Spotify også i dine likede sange. 👎 inden for 30 sekunder fjerner den igen.",ssHowtoOld:"Nogle ældre fjernbetjeninger har ingen tommelfingertaster. 👍 knapperne ved sangene i Senest afspillet og i afspilleren gør det samme.",ssRemoteAlt:"Fjernbetjening med tommelfinger op-tasten fremhævet",ssEmpty:"Ingen gemte sange endnu",ssSave:"Gem sang",ssUnsave:"Gemt. Tryk igen for at fjerne den fra dine gemte sange",ssSaved:"Gemt: {{song}}",ssRemoved:"Fjernet: {{song}}",ssNoInfo:"Denne station sender ingen sanginformation lige nu, så der er intet at gemme.",ssUnsupported:"Denne indgang sender ingen sangnavne, så intet kan gemmes herfra.",ssSearch:"Søg på Spotify",ssCopy:"Kopiér",ssCopied:"Kopieret.",ssRemove:"Fjern",ssUndo:"Fortryd",ssPlay:"Afspil",ssPlaylist:"Spotify-playliste via {{site}}",ssPlaylistHint:"{{count}} sange kopieret. Indsæt dem i tekstfeltet på siden, der lige åbnede, og log ind med Spotify der.",ssNearly:"{{count}} af {{max}} sange gemt. Over {{max}} forsvinder de ældste.",ssFull:"Listen er fuld ({{max}} sange). Hver ny sang skubber den ældste ud.",ssFailed:"Det lykkedes ikke: {{error}}",ssShowAll:"Vis alle ({{count}})",ssShowFewer:"Vis færre"},
-  nb:{ssTitle:"Lagrede låter",ssHowtoTitle:"Slik fyller du listen",ssHowto:"Mens en låt spilles, fra radio, musikkbiblioteket ditt, Spotify, Pandora eller iHeartRadio, trykk 👍 på høyttalerens fjernkontroll. Låten havner her, og med STRs Spotify også i Likte sanger. 👎 innen 30 sekunder tar den bort igjen.",ssHowtoOld:"Noen eldre fjernkontroller har ingen tommeltaster. 👍 knappene ved låtene i Nylig spilt og i spilleren gjør det samme.",ssRemoteAlt:"Fjernkontroll med tommel opp-tasten fremhevet",ssEmpty:"Ingen lagrede låter ennå",ssSave:"Lagre låt",ssUnsave:"Lagret. Trykk igjen for å ta den ut av de lagrede låtene dine",ssSaved:"Lagret: {{song}}",ssRemoved:"Fjernet: {{song}}",ssNoInfo:"Denne stasjonen sender ingen låtinformasjon akkurat nå, så det er ingenting å lagre.",ssUnsupported:"Denne inngangen sender ingen låtnavn, så ingenting kan lagres herfra.",ssSearch:"Søk på Spotify",ssCopy:"Kopier",ssCopied:"Kopiert.",ssRemove:"Fjern",ssUndo:"Angre",ssPlay:"Spill av",ssPlaylist:"Spotify-spilleliste via {{site}}",ssPlaylistHint:"{{count}} låter kopiert. Lim dem inn i tekstfeltet på siden som nettopp åpnet seg, og logg inn med Spotify der.",ssNearly:"{{count}} av {{max}} låter lagret. Over {{max}} faller de eldste ut.",ssFull:"Listen er full ({{max}} låter). Hver nye låt skyver ut den eldste.",ssFailed:"Det virket ikke: {{error}}",ssShowAll:"Vis alle ({{count}})",ssShowFewer:"Vis færre"},
-  fi:{ssTitle:"Tallennetut kappaleet",ssHowtoTitle:"Näin täytät listan",ssHowto:"Kun kappale soi radiosta, musiikkikirjastostasi, Spotifysta, Pandorasta tai iHeartRadiosta, paina 👍 kaiuttimen kaukosäätimestä. Kappale tulee tänne, ja STR:n Spotifyssa myös Tykätyt kappaleet -listaan. 👎 30 sekunnin sisällä poistaa sen.",ssHowtoOld:"Joissakin vanhemmissa kaukosäätimissä ei ole peukalonäppäimiä. Kappaleiden vieressä olevat 👍 painikkeet kohdassa Viimeksi soitetut ja soittimessa tekevät saman.",ssRemoteAlt:"Kaukosäädin, jonka peukku ylös -näppäin on korostettu",ssEmpty:"Ei vielä tallennettuja kappaleita",ssSave:"Tallenna kappale",ssUnsave:"Tallennettu. Paina uudelleen poistaaksesi sen tallennetuista kappaleista",ssSaved:"Tallennettu: {{song}}",ssRemoved:"Poistettu: {{song}}",ssNoInfo:"Tämä asema ei juuri nyt lähetä kappaletietoja, joten tallennettavaa ei ole.",ssUnsupported:"Tämä tulo ei kerro kappaleiden nimiä, joten mitään ei voi tallentaa.",ssSearch:"Hae Spotifysta",ssCopy:"Kopioi",ssCopied:"Kopioitu.",ssRemove:"Poista",ssUndo:"Kumoa",ssPlay:"Toista",ssPlaylist:"Spotify-soittolista palvelussa {{site}}",ssPlaylistHint:"{{count}} kappaletta kopioitu. Liitä ne juuri avautuneen sivun tekstikenttään ja kirjaudu siellä Spotifyyn.",ssNearly:"{{count}}/{{max}} kappaletta tallennettu. Yli {{max}} vanhimmat putoavat pois.",ssFull:"Lista on täynnä ({{max}} kappaletta). Jokainen uusi kappale työntää vanhimman pois.",ssFailed:"Se ei onnistunut: {{error}}",ssShowAll:"Näytä kaikki ({{count}})",ssShowFewer:"Näytä vähemmän"},
-  it:{ssTitle:"Brani salvati",ssHowtoTitle:"Come riempire questo elenco",ssHowto:"Mentre suona un brano, dalla radio, dalla tua libreria musicale, da Spotify, Pandora o iHeartRadio, premi 👍 sul telecomando dell’altoparlante. Il brano arriva qui e, con lo Spotify di STR, anche nei tuoi Brani che ti piacciono. 👎 entro 30 secondi lo toglie di nuovo.",ssHowtoOld:"Alcuni telecomandi più vecchi non hanno i tasti pollice. I pulsanti 👍 accanto ai brani in Ascoltati di recente e nel lettore fanno la stessa cosa.",ssRemoteAlt:"Telecomando con il tasto pollice in su evidenziato",ssEmpty:"Ancora nessun brano salvato",ssSave:"Salva il brano",ssUnsave:"Salvato. Premi di nuovo per toglierlo dai tuoi brani salvati",ssSaved:"Salvato: {{song}}",ssRemoved:"Rimosso: {{song}}",ssNoInfo:"Questa stazione non invia informazioni sul brano in questo momento, quindi non c’è nulla da salvare.",ssUnsupported:"Questo ingresso non indica i brani, quindi da qui non si può salvare nulla.",ssSearch:"Cerca su Spotify",ssCopy:"Copia",ssCopied:"Copiato.",ssRemove:"Rimuovi",ssUndo:"Annulla",ssPlay:"Riproduci",ssPlaylist:"Playlist Spotify tramite {{site}}",ssPlaylistHint:"{{count}} brani copiati. Incollali nella casella di testo della pagina appena aperta e accedi lì con Spotify.",ssNearly:"{{count}} brani salvati su {{max}}. Oltre {{max}} escono i più vecchi.",ssFull:"L’elenco è pieno ({{max}} brani). Ogni nuovo brano fa uscire il più vecchio.",ssFailed:"Non ha funzionato: {{error}}",ssShowAll:"Mostra tutti ({{count}})",ssShowFewer:"Mostra meno"},
-  'zh-Hant':{ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填滿這個清單",ssHowto:"在播放電台、音樂庫、Spotify、Pandora 或 iHeartRadio 的歌曲時，按喇叭遙控器上的 👍。歌曲會出現在這裡，在 STR 的 Spotify 上還會加入你的「已按讚的歌曲」。30 秒內按 👎 可以撤回。",ssHowtoOld:"有些舊遙控器沒有大拇指鍵。最近播放和播放器中歌曲旁的 👍 按鈕也能做到。",ssRemoteAlt:"突顯大拇指向上鍵的遙控器",ssEmpty:"還沒有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次即可從收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"這個電台目前沒有傳送歌曲資訊，所以沒有可收藏的內容。",ssUnsupported:"這個輸入來源不提供歌曲名稱，所以無法收藏。",ssSearch:"在 Spotify 中搜尋",ssCopy:"複製",ssCopied:"已複製。",ssRemove:"移除",ssUndo:"復原",ssPlay:"播放",ssPlaylist:"透過 {{site}} 建立 Spotify 播放清單",ssPlaylistHint:"已複製 {{count}} 首歌曲。請貼到剛開啟的頁面的文字方塊中，並在那裡登入 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超過 {{max}} 首時最舊的會被移除。",ssFull:"清單已滿（{{max}} 首）。每首新歌都會擠掉最舊的一首。",ssFailed:"沒有成功：{{error}}",ssShowAll:"全部顯示（{{count}}）",ssShowFewer:"收起"},
+  en:{ssNowShow:"Show the 👍 button under Now playing",ssTitle:"Saved songs",ssHowtoTitle:"How to fill this list",ssHowto:"While a song plays, from the radio, your music library, Spotify, Pandora or iHeartRadio, press 👍 on the speaker's remote. The song lands here, and on STR's Spotify also in your Liked Songs. 👎 within 30 seconds takes it back.",ssHowtoOld:"Some older remotes have no thumbs keys. The 👍 buttons next to the songs in Recently played and in the player do the same.",ssRemoteAlt:"Remote control with the thumbs up key highlighted",ssEmpty:"No saved songs yet",ssSave:"Save song",ssUnsave:"Saved. Press again to take it out of your saved songs",ssSaved:"Saved: {{song}}",ssRemoved:"Removed: {{song}}",ssNoInfo:"This station sends no song information right now, so there is nothing to save.",ssUnsupported:"This input names no songs, so nothing can be saved from it.",ssSearch:"Search on Spotify",ssCopy:"Copy",ssCopied:"Copied.",ssRemove:"Remove",ssUndo:"Undo",ssPlay:"Play",ssPlaylist:"Spotify playlist via {{site}}",ssPlaylistHint:"{{count}} songs copied. Paste them into the text box on the page that just opened and sign in with Spotify there.",ssNearly:"{{count}} of {{max}} songs saved. Beyond {{max}} the oldest ones drop out.",ssFull:"The list is full ({{max}} songs). Each new song pushes the oldest one out.",ssFailed:"That did not work: {{error}}",ssShowAll:"Show all ({{count}})",ssShowFewer:"Show fewer"},
+  de:{ssNowShow:"👍 bei „Wird gespielt“ anzeigen",ssTitle:"Gemerkte Songs",ssHowtoTitle:"So füllst du diese Liste",ssHowto:"Während ein Song läuft, ob aus dem Radio, deiner Musikbibliothek, Spotify, Pandora oder iHeartRadio, drück 👍 auf der Fernbedienung des Lautsprechers. Der Song landet hier, und bei STRs Spotify auch in deinen Lieblingssongs. 👎 innerhalb von 30 Sekunden nimmt ihn wieder heraus.",ssHowtoOld:"Manche älteren Fernbedienungen haben keine Daumentasten. Die 👍 Knöpfe neben den Songs unter Zuletzt gehört und im Player tun dasselbe.",ssRemoteAlt:"Fernbedienung mit hervorgehobener Daumen-hoch-Taste",ssEmpty:"Noch keine gemerkten Songs",ssSave:"Song merken",ssUnsave:"Gemerkt. Noch einmal drücken nimmt ihn aus deinen gemerkten Songs heraus",ssSaved:"Gemerkt: {{song}}",ssRemoved:"Entfernt: {{song}}",ssNoInfo:"Dieser Sender schickt gerade keine Songangaben, es gibt also nichts zu merken.",ssUnsupported:"Dieser Eingang nennt keine Songs, deshalb lässt sich hier nichts merken.",ssSearch:"Bei Spotify suchen",ssCopy:"Kopieren",ssCopied:"Kopiert.",ssRemove:"Entfernen",ssUndo:"Rückgängig",ssPlay:"Abspielen",ssPlaylist:"Spotify-Playlist über {{site}}",ssPlaylistHint:"{{count}} Songs kopiert. Füge sie auf der gerade geöffneten Seite ins Textfeld ein und melde dich dort bei Spotify an.",ssNearly:"{{count}} von {{max}} Songs gemerkt. Über {{max}} fallen die ältesten heraus.",ssFull:"Die Liste ist voll ({{max}} Songs). Jeder neue Song verdrängt den ältesten.",ssFailed:"Das hat nicht geklappt: {{error}}",ssShowAll:"Alle zeigen ({{count}})",ssShowFewer:"Weniger zeigen"},
+  nl:{ssNowShow:"👍-knop tonen bij ‘Speelt nu’",ssTitle:"Bewaarde nummers",ssHowtoTitle:"Zo vul je deze lijst",ssHowto:"Terwijl er een nummer speelt, van de radio, je muziekbibliotheek, Spotify, Pandora of iHeartRadio, druk je op 👍 op de afstandsbediening van de speaker. Het nummer komt hier terecht, en bij STR's Spotify ook in je Gelikete nummers. 👎 binnen 30 seconden haalt het weer weg.",ssHowtoOld:"Sommige oudere afstandsbedieningen hebben geen duimtoetsen. De 👍 knoppen naast de nummers bij Onlangs afgespeeld en in de speler doen hetzelfde.",ssRemoteAlt:"Afstandsbediening met de duim-omhoog-toets gemarkeerd",ssEmpty:"Nog geen bewaarde nummers",ssSave:"Nummer bewaren",ssUnsave:"Bewaard. Druk nog een keer om het uit je bewaarde nummers te halen",ssSaved:"Bewaard: {{song}}",ssRemoved:"Verwijderd: {{song}}",ssNoInfo:"Deze zender stuurt nu geen informatie over het nummer, dus er is niets te bewaren.",ssUnsupported:"Deze ingang geeft geen nummers door, dus hier valt niets te bewaren.",ssSearch:"Zoeken op Spotify",ssCopy:"Kopiëren",ssCopied:"Gekopieerd.",ssRemove:"Verwijderen",ssUndo:"Ongedaan maken",ssPlay:"Afspelen",ssPlaylist:"Spotify-playlist via {{site}}",ssPlaylistHint:"{{count}} nummers gekopieerd. Plak ze in het tekstvak op de pagina die net openging en log daar in bij Spotify.",ssNearly:"{{count}} van {{max}} nummers bewaard. Boven {{max}} vallen de oudste weg.",ssFull:"De lijst is vol ({{max}} nummers). Elk nieuw nummer duwt het oudste eruit.",ssFailed:"Dat lukte niet: {{error}}",ssShowAll:"Alles tonen ({{count}})",ssShowFewer:"Minder tonen"},
+  fr:{ssNowShow:"Afficher le bouton 👍 sous « Lecture en cours »",ssTitle:"Titres gardés",ssHowtoTitle:"Comment remplir cette liste",ssHowto:"Pendant qu'un titre joue, depuis la radio, ta bibliothèque musicale, Spotify, Pandora ou iHeartRadio, appuie sur 👍 sur la télécommande de l'enceinte. Le titre arrive ici, et avec le Spotify de STR aussi dans tes Titres likés. 👎 dans les 30 secondes le retire.",ssHowtoOld:"Certaines télécommandes plus anciennes n'ont pas de touches pouce. Les boutons 👍 à côté des titres dans Écouté récemment et dans le lecteur font la même chose.",ssRemoteAlt:"Télécommande avec la touche pouce levé mise en évidence",ssEmpty:"Aucun titre gardé pour l'instant",ssSave:"Garder le titre",ssUnsave:"Gardé. Appuie de nouveau pour le retirer de tes titres gardés",ssSaved:"Gardé : {{song}}",ssRemoved:"Retiré : {{song}}",ssNoInfo:"Cette station n'envoie pas d'informations sur le titre en ce moment, il n'y a donc rien à garder.",ssUnsupported:"Cette entrée ne donne aucun titre, rien ne peut donc être gardé.",ssSearch:"Chercher sur Spotify",ssCopy:"Copier",ssCopied:"Copié.",ssRemove:"Retirer",ssUndo:"Annuler",ssPlay:"Lire",ssPlaylist:"Playlist Spotify via {{site}}",ssPlaylistHint:"{{count}} titres copiés. Colle-les dans la zone de texte de la page qui vient de s'ouvrir et connecte-toi à Spotify là-bas.",ssNearly:"{{count}} titres gardés sur {{max}}. Au-delà de {{max}}, les plus anciens disparaissent.",ssFull:"La liste est pleine ({{max}} titres). Chaque nouveau titre pousse le plus ancien dehors.",ssFailed:"Ça n'a pas marché : {{error}}",ssShowAll:"Tout afficher ({{count}})",ssShowFewer:"Afficher moins"},
+  es:{ssNowShow:"Mostrar el botón 👍 en «Reproduciendo»",ssTitle:"Canciones guardadas",ssHowtoTitle:"Cómo llenar esta lista",ssHowto:"Mientras suena una canción, de la radio, tu biblioteca de música, Spotify, Pandora o iHeartRadio, pulsa 👍 en el mando del altavoz. La canción aparece aquí y, con el Spotify de STR, también en tus Canciones que te gustan. 👎 en menos de 30 segundos la quita.",ssHowtoOld:"Algunos mandos antiguos no tienen teclas de pulgar. Los botones 👍 junto a las canciones en Reproducido recientemente y en el reproductor hacen lo mismo.",ssRemoteAlt:"Mando a distancia con la tecla de pulgar arriba resaltada",ssEmpty:"Aún no hay canciones guardadas",ssSave:"Guardar canción",ssUnsave:"Guardada. Pulsa otra vez para quitarla de tus canciones guardadas",ssSaved:"Guardada: {{song}}",ssRemoved:"Quitada: {{song}}",ssNoInfo:"Esta emisora no envía información de la canción ahora mismo, así que no hay nada que guardar.",ssUnsupported:"Esta entrada no indica canciones, así que no se puede guardar nada.",ssSearch:"Buscar en Spotify",ssCopy:"Copiar",ssCopied:"Copiado.",ssRemove:"Quitar",ssUndo:"Deshacer",ssPlay:"Reproducir",ssPlaylist:"Playlist de Spotify con {{site}}",ssPlaylistHint:"{{count}} canciones copiadas. Pégalas en el cuadro de texto de la página que se acaba de abrir e inicia sesión en Spotify allí.",ssNearly:"{{count}} de {{max}} canciones guardadas. Por encima de {{max}} se quitan las más antiguas.",ssFull:"La lista está llena ({{max}} canciones). Cada canción nueva saca la más antigua.",ssFailed:"No funcionó: {{error}}",ssShowAll:"Mostrar todas ({{count}})",ssShowFewer:"Mostrar menos"},
+  pl:{ssNowShow:"Pokazuj przycisk 👍 w sekcji „Teraz odtwarzane”",ssTitle:"Zapisane utwory",ssHowtoTitle:"Jak wypełnić tę listę",ssHowto:"Gdy gra utwór, z radia, Twojej biblioteki muzycznej, Spotify, Pandory lub iHeartRadio, naciśnij 👍 na pilocie głośnika. Utwór trafi tutaj, a przy Spotify w STR także do Polubionych utworów. 👎 w ciągu 30 sekund go usuwa.",ssHowtoOld:"Niektóre starsze piloty nie mają klawiszy kciuka. Przyciski 👍 przy utworach w Ostatnio odtwarzane i w odtwarzaczu robią to samo.",ssRemoteAlt:"Pilot z wyróżnionym klawiszem kciuk w górę",ssEmpty:"Brak zapisanych utworów",ssSave:"Zapisz utwór",ssUnsave:"Zapisany. Naciśnij ponownie, aby usunąć go z zapisanych utworów",ssSaved:"Zapisano: {{song}}",ssRemoved:"Usunięto: {{song}}",ssNoInfo:"Ta stacja nie wysyła teraz informacji o utworze, więc nie ma czego zapisać.",ssUnsupported:"To wejście nie podaje utworów, więc nie da się nic zapisać.",ssSearch:"Szukaj w Spotify",ssCopy:"Kopiuj",ssCopied:"Skopiowano.",ssRemove:"Usuń",ssUndo:"Cofnij",ssPlay:"Odtwórz",ssPlaylist:"Playlista Spotify przez {{site}}",ssPlaylistHint:"Skopiowano {{count}} utworów. Wklej je w pole tekstowe na stronie, która właśnie się otworzyła, i zaloguj się tam do Spotify.",ssNearly:"Zapisano {{count}} z {{max}} utworów. Powyżej {{max}} najstarsze wypadają.",ssFull:"Lista jest pełna ({{max}} utworów). Każdy nowy utwór wypycha najstarszy.",ssFailed:"Nie udało się: {{error}}",ssShowAll:"Pokaż wszystkie ({{count}})",ssShowFewer:"Pokaż mniej"},
+  tr:{ssNowShow:"“Şimdi çalıyor” bölümünde 👍 düğmesini göster",ssTitle:"Kaydedilen şarkılar",ssHowtoTitle:"Bu liste nasıl dolar",ssHowto:"Radyodan, müzik kitaplığından, Spotify, Pandora ya da iHeartRadio'dan bir şarkı çalarken hoparlörün kumandasında 👍 tuşuna bas. Şarkı buraya gelir, STR'nin Spotify'ında ayrıca Beğenilen Şarkılar'a eklenir. 30 saniye içinde 👎 onu geri alır.",ssHowtoOld:"Bazı eski kumandalarda başparmak tuşları yok. Son çalınanlar ve oynatıcıdaki şarkıların yanındaki 👍 düğmeleri aynısını yapar.",ssRemoteAlt:"Başparmak yukarı tuşu vurgulanmış kumanda",ssEmpty:"Henüz kaydedilen şarkı yok",ssSave:"Şarkıyı kaydet",ssUnsave:"Kaydedildi. Kaydedilen şarkılardan çıkarmak için yeniden bas",ssSaved:"Kaydedildi: {{song}}",ssRemoved:"Çıkarıldı: {{song}}",ssNoInfo:"Bu istasyon şu anda şarkı bilgisi göndermiyor, yani kaydedilecek bir şey yok.",ssUnsupported:"Bu giriş şarkı adı vermiyor, bu yüzden buradan bir şey kaydedilemez.",ssSearch:"Spotify'da ara",ssCopy:"Kopyala",ssCopied:"Kopyalandı.",ssRemove:"Çıkar",ssUndo:"Geri al",ssPlay:"Çal",ssPlaylist:"{{site}} ile Spotify çalma listesi",ssPlaylistHint:"{{count}} şarkı kopyalandı. Az önce açılan sayfadaki metin kutusuna yapıştır ve orada Spotify ile giriş yap.",ssNearly:"{{max}} şarkıdan {{count}} tanesi kaydedildi. {{max}} üzerinde en eskiler çıkar.",ssFull:"Liste dolu ({{max}} şarkı). Her yeni şarkı en eskisini dışarı iter.",ssFailed:"Olmadı: {{error}}",ssShowAll:"Tümünü göster ({{count}})",ssShowFewer:"Daha az göster"},
+  ar:{ssNowShow:"إظهار زر 👍 في «قيد التشغيل الآن»",ssTitle:"الأغاني المحفوظة",ssHowtoTitle:"كيف تملأ هذه القائمة",ssHowto:"أثناء تشغيل أغنية، من الراديو أو مكتبتك الموسيقية أو Spotify أو Pandora أو iHeartRadio، اضغط 👍 على جهاز التحكم بالسمّاعة. تصل الأغنية إلى هنا، ومع Spotify في STR تُضاف أيضًا إلى الأغاني التي أعجبتك. الضغط على 👎 خلال 30 ثانية يزيلها مرة أخرى.",ssHowtoOld:"بعض أجهزة التحكم الأقدم ليس فيها أزرار الإبهام. أزرار 👍 بجانب الأغاني في المشغّل مؤخّرًا وفي المشغّل تفعل الشيء نفسه.",ssRemoteAlt:"جهاز تحكم مع إبراز زر الإبهام لأعلى",ssEmpty:"لا توجد أغانٍ محفوظة بعد",ssSave:"حفظ الأغنية",ssUnsave:"محفوظة. اضغط مرة أخرى لإزالتها من أغانيك المحفوظة",ssSaved:"حُفظت: {{song}}",ssRemoved:"أُزيلت: {{song}}",ssNoInfo:"لا ترسل هذه المحطة معلومات عن الأغنية الآن، لذا لا يوجد ما يُحفظ.",ssUnsupported:"هذا المدخل لا يذكر أسماء الأغاني، لذا لا يمكن حفظ شيء منه.",ssSearch:"البحث في Spotify",ssCopy:"نسخ",ssCopied:"تم النسخ.",ssRemove:"إزالة",ssUndo:"تراجع",ssPlay:"تشغيل",ssPlaylist:"قائمة تشغيل Spotify عبر {{site}}",ssPlaylistHint:"نُسخت {{count}} أغنية. الصقها في مربع النص في الصفحة التي فُتحت للتو وسجّل الدخول إلى Spotify هناك.",ssNearly:"حُفظت {{count}} من {{max}} أغنية. بعد {{max}} تخرج الأقدم.",ssFull:"القائمة ممتلئة ({{max}} أغنية). كل أغنية جديدة تُخرج الأقدم.",ssFailed:"لم ينجح ذلك: {{error}}",ssShowAll:"عرض الكل ({{count}})",ssShowFewer:"عرض أقل"},
+  ja:{ssNowShow:"「再生中」に 👍 ボタンを表示",ssTitle:"保存した曲",ssHowtoTitle:"このリストの増やし方",ssHowto:"ラジオ、ミュージックライブラリ、Spotify、Pandora、iHeartRadio の曲が流れている間に、スピーカーのリモコンの 👍 を押してください。曲がここに入り、STR の Spotify では「お気に入りの曲」にも追加されます。30 秒以内に 👎 を押すと取り消せます。",ssHowtoOld:"古いリモコンには親指キーがないものもあります。最近再生した項目とプレーヤーの曲の横にある 👍 ボタンでも同じことができます。",ssRemoteAlt:"サムズアップキーを強調したリモコン",ssEmpty:"保存した曲はまだありません",ssSave:"曲を保存",ssUnsave:"保存済み。もう一度押すと保存した曲から外します",ssSaved:"保存しました: {{song}}",ssRemoved:"外しました: {{song}}",ssNoInfo:"このステーションは今、曲の情報を送っていないため、保存するものがありません。",ssUnsupported:"この入力は曲名を送らないため、保存できません。",ssSearch:"Spotify で検索",ssCopy:"コピー",ssCopied:"コピーしました。",ssRemove:"外す",ssUndo:"元に戻す",ssPlay:"再生",ssPlaylist:"{{site}} で Spotify プレイリスト",ssPlaylistHint:"{{count}} 曲をコピーしました。今開いたページのテキスト欄に貼り付けて、そこで Spotify にログインしてください。",ssNearly:"{{max}} 曲中 {{count}} 曲を保存済み。{{max}} 曲を超えると古いものから消えます。",ssFull:"リストがいっぱいです ({{max}} 曲)。新しい曲を入れるたびに一番古い曲が消えます。",ssFailed:"うまくいきませんでした: {{error}}",ssShowAll:"すべて表示 ({{count}})",ssShowFewer:"表示を減らす"},
+  lt:{ssNowShow:"Rodyti mygtuką 👍 skiltyje „Dabar grojama“",ssTitle:"Išsaugotos dainos",ssHowtoTitle:"Kaip užpildyti šį sąrašą",ssHowto:"Kol groja daina iš radijo, tavo muzikos bibliotekos, Spotify, Pandora ar iHeartRadio, paspausk 👍 garsiakalbio pultelyje. Daina atsidurs čia, o per STR Spotify ir tavo Patinkančiose dainose. 👎 per 30 sekundžių ją pašalina.",ssHowtoOld:"Kai kurie senesni pulteliai neturi nykščio mygtukų. 👍 mygtukai prie dainų skiltyje Neseniai grota ir grotuve daro tą patį.",ssRemoteAlt:"Pultelis su paryškintu nykščio aukštyn mygtuku",ssEmpty:"Išsaugotų dainų dar nėra",ssSave:"Išsaugoti dainą",ssUnsave:"Išsaugota. Paspausk dar kartą, kad pašalintum ją iš išsaugotų dainų",ssSaved:"Išsaugota: {{song}}",ssRemoved:"Pašalinta: {{song}}",ssNoInfo:"Ši stotis dabar nesiunčia informacijos apie dainą, todėl nėra ką išsaugoti.",ssUnsupported:"Šis įvadas neperduoda dainų pavadinimų, todėl nieko negalima išsaugoti.",ssSearch:"Ieškoti Spotify",ssCopy:"Kopijuoti",ssCopied:"Nukopijuota.",ssRemove:"Pašalinti",ssUndo:"Atšaukti",ssPlay:"Groti",ssPlaylist:"Spotify grojaraštis per {{site}}",ssPlaylistHint:"Nukopijuota dainų: {{count}}. Įklijuok jas ką tik atsidariusio puslapio teksto laukelyje ir ten prisijunk prie Spotify.",ssNearly:"Išsaugota {{count}} iš {{max}} dainų. Virš {{max}} seniausios iškrenta.",ssFull:"Sąrašas pilnas ({{max}} dainų). Kiekviena nauja daina išstumia seniausią.",ssFailed:"Nepavyko: {{error}}",ssShowAll:"Rodyti visas ({{count}})",ssShowFewer:"Rodyti mažiau"},
+  lv:{ssNowShow:"Rādīt pogu 👍 sadaļā “Tagad atskaņo”",ssTitle:"Saglabātās dziesmas",ssHowtoTitle:"Kā aizpildīt šo sarakstu",ssHowto:"Kamēr skan dziesma no radio, tavas mūzikas bibliotēkas, Spotify, Pandora vai iHeartRadio, nospied 👍 uz skaļruņa tālvadības pults. Dziesma nonāk šeit, bet ar STR Spotify arī tavās Iecienītajās dziesmās. 👎 30 sekunžu laikā to noņem.",ssHowtoOld:"Dažām vecākām pultīm nav īkšķa taustiņu. 👍 pogas pie dziesmām sadaļā Nesen atskaņotie un atskaņotājā dara to pašu.",ssRemoteAlt:"Tālvadības pults ar izceltu īkšķa uz augšu taustiņu",ssEmpty:"Vēl nav saglabātu dziesmu",ssSave:"Saglabāt dziesmu",ssUnsave:"Saglabāta. Nospied vēlreiz, lai to izņemtu no saglabātajām dziesmām",ssSaved:"Saglabāta: {{song}}",ssRemoved:"Noņemta: {{song}}",ssNoInfo:"Šī stacija pašlaik nesūta informāciju par dziesmu, tāpēc nav ko saglabāt.",ssUnsupported:"Šī ieeja nesūta dziesmu nosaukumus, tāpēc neko nevar saglabāt.",ssSearch:"Meklēt Spotify",ssCopy:"Kopēt",ssCopied:"Nokopēts.",ssRemove:"Noņemt",ssUndo:"Atsaukt",ssPlay:"Atskaņot",ssPlaylist:"Spotify saraksts ar {{site}}",ssPlaylistHint:"Nokopētas {{count}} dziesmas. Ielīmē tās tikko atvērtās lapas teksta laukā un tur pieslēdzies Spotify.",ssNearly:"Saglabātas {{count}} no {{max}} dziesmām. Virs {{max}} vecākās izkrīt.",ssFull:"Saraksts ir pilns ({{max}} dziesmas). Katra jauna dziesma izstumj vecāko.",ssFailed:"Neizdevās: {{error}}",ssShowAll:"Rādīt visas ({{count}})",ssShowFewer:"Rādīt mazāk"},
+  uk:{ssNowShow:"Показувати кнопку 👍 у розділі «Зараз грає»",ssTitle:"Збережені пісні",ssHowtoTitle:"Як заповнити цей список",ssHowto:"Поки грає пісня з радіо, твоєї музичної бібліотеки, Spotify, Pandora чи iHeartRadio, натисни 👍 на пульті колонки. Пісня потрапить сюди, а у Spotify через STR ще й до вподобаних пісень. 👎 протягом 30 секунд прибирає її.",ssHowtoOld:"Деякі старші пульти не мають кнопок з пальцем. Кнопки 👍 біля пісень у «Нещодавно відтворене» і в плеєрі роблять те саме.",ssRemoteAlt:"Пульт із виділеною кнопкою «палець угору»",ssEmpty:"Збережених пісень ще немає",ssSave:"Зберегти пісню",ssUnsave:"Збережено. Натисни ще раз, щоб прибрати її зі збережених пісень",ssSaved:"Збережено: {{song}}",ssRemoved:"Прибрано: {{song}}",ssNoInfo:"Ця станція зараз не надсилає відомостей про пісню, тож зберігати нічого.",ssUnsupported:"Цей вхід не передає назв пісень, тож зберегти нічого не можна.",ssSearch:"Шукати в Spotify",ssCopy:"Копіювати",ssCopied:"Скопійовано.",ssRemove:"Прибрати",ssUndo:"Скасувати",ssPlay:"Відтворити",ssPlaylist:"Плейлист Spotify через {{site}}",ssPlaylistHint:"Скопійовано пісень: {{count}}. Встав їх у текстове поле на сторінці, що щойно відкрилася, і ввійди там у Spotify.",ssNearly:"Збережено {{count}} з {{max}} пісень. Понад {{max}} найстаріші випадають.",ssFull:"Список повний ({{max}} пісень). Кожна нова пісня витісняє найстарішу.",ssFailed:"Не вдалося: {{error}}",ssShowAll:"Показати всі ({{count}})",ssShowFewer:"Показати менше"},
+  zh:{ssNowShow:"在“正在播放”中显示 👍 按钮",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填充这个列表",ssHowto:"在播放电台、音乐库、Spotify、Pandora 或 iHeartRadio 的歌曲时，按音箱遥控器上的 👍。歌曲会出现在这里，在 STR 的 Spotify 上还会加入你的“已点赞的歌曲”。30 秒内按 👎 可以撤回。",ssHowtoOld:"一些旧的遥控器没有点赞键。最近播放和播放器里歌曲旁边的 👍 按钮也能做到。",ssRemoteAlt:"突出显示点赞键的遥控器",ssEmpty:"还没有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次可从收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"这个电台现在没有发送歌曲信息，所以没有可收藏的内容。",ssUnsupported:"这个输入源不提供歌曲名称，所以无法收藏。",ssSearch:"在 Spotify 中搜索",ssCopy:"复制",ssCopied:"已复制。",ssRemove:"移除",ssUndo:"撤销",ssPlay:"播放",ssPlaylist:"通过 {{site}} 创建 Spotify 播放列表",ssPlaylistHint:"已复制 {{count}} 首歌曲。请粘贴到刚打开的页面的文本框中，并在那里登录 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超过 {{max}} 首时最早的会被移除。",ssFull:"列表已满（{{max}} 首）。每首新歌都会挤掉最早的一首。",ssFailed:"没有成功：{{error}}",ssShowAll:"全部显示（{{count}}）",ssShowFewer:"收起"},
+  pt:{ssNowShow:"Mostrar o botão 👍 em “Tocando agora”",ssTitle:"Músicas salvas",ssHowtoTitle:"Como encher esta lista",ssHowto:"Enquanto toca uma música, do rádio, da sua biblioteca de música, do Spotify, Pandora ou iHeartRadio, aperte 👍 no controle remoto da caixa de som. A música vem para cá e, no Spotify do STR, também para as suas Músicas Curtidas. 👎 em até 30 segundos a tira de novo.",ssHowtoOld:"Alguns controles mais antigos não têm teclas de polegar. Os botões 👍 ao lado das músicas em Tocadas recentemente e no player fazem o mesmo.",ssRemoteAlt:"Controle remoto com a tecla de joinha destacada",ssEmpty:"Nenhuma música salva ainda",ssSave:"Salvar música",ssUnsave:"Salva. Aperte de novo para tirá-la das suas músicas salvas",ssSaved:"Salva: {{song}}",ssRemoved:"Removida: {{song}}",ssNoInfo:"Esta estação não está enviando informações da música agora, então não há nada para salvar.",ssUnsupported:"Esta entrada não informa músicas, então não dá para salvar nada.",ssSearch:"Buscar no Spotify",ssCopy:"Copiar",ssCopied:"Copiado.",ssRemove:"Remover",ssUndo:"Desfazer",ssPlay:"Tocar",ssPlaylist:"Playlist do Spotify via {{site}}",ssPlaylistHint:"{{count}} músicas copiadas. Cole-as na caixa de texto da página que acabou de abrir e entre com o Spotify lá.",ssNearly:"{{count}} de {{max}} músicas salvas. Acima de {{max}} as mais antigas saem.",ssFull:"A lista está cheia ({{max}} músicas). Cada música nova empurra a mais antiga para fora.",ssFailed:"Não deu certo: {{error}}",ssShowAll:"Mostrar todas ({{count}})",ssShowFewer:"Mostrar menos"},
+  sv:{ssNowShow:"Visa knappen 👍 under ”Spelas nu”",ssTitle:"Sparade låtar",ssHowtoTitle:"Så fyller du listan",ssHowto:"Medan en låt spelas, från radio, ditt musikbibliotek, Spotify, Pandora eller iHeartRadio, tryck på 👍 på högtalarens fjärrkontroll. Låten hamnar här, och med STR:s Spotify även i Gillade låtar. 👎 inom 30 sekunder tar bort den igen.",ssHowtoOld:"Vissa äldre fjärrkontroller saknar tumknappar. 👍 knapparna vid låtarna i Senast spelat och i spelaren gör samma sak.",ssRemoteAlt:"Fjärrkontroll med tummen upp-knappen markerad",ssEmpty:"Inga sparade låtar än",ssSave:"Spara låt",ssUnsave:"Sparad. Tryck igen för att ta bort den från dina sparade låtar",ssSaved:"Sparad: {{song}}",ssRemoved:"Borttagen: {{song}}",ssNoInfo:"Den här stationen skickar ingen låtinformation just nu, så det finns inget att spara.",ssUnsupported:"Den här ingången skickar inga låtnamn, så inget kan sparas härifrån.",ssSearch:"Sök på Spotify",ssCopy:"Kopiera",ssCopied:"Kopierat.",ssRemove:"Ta bort",ssUndo:"Ångra",ssPlay:"Spela",ssPlaylist:"Spotify-spellista via {{site}}",ssPlaylistHint:"{{count}} låtar kopierade. Klistra in dem i textrutan på sidan som just öppnades och logga in med Spotify där.",ssNearly:"{{count}} av {{max}} låtar sparade. Över {{max}} faller de äldsta bort.",ssFull:"Listan är full ({{max}} låtar). Varje ny låt knuffar ut den äldsta.",ssFailed:"Det fungerade inte: {{error}}",ssShowAll:"Visa alla ({{count}})",ssShowFewer:"Visa färre"},
+  da:{ssNowShow:"Vis knappen 👍 under »Spiller nu«",ssTitle:"Gemte sange",ssHowtoTitle:"Sådan fylder du listen",ssHowto:"Mens en sang spiller, fra radioen, dit musikbibliotek, Spotify, Pandora eller iHeartRadio, så tryk på 👍 på højttalerens fjernbetjening. Sangen havner her, og med STR's Spotify også i dine likede sange. 👎 inden for 30 sekunder fjerner den igen.",ssHowtoOld:"Nogle ældre fjernbetjeninger har ingen tommelfingertaster. 👍 knapperne ved sangene i Senest afspillet og i afspilleren gør det samme.",ssRemoteAlt:"Fjernbetjening med tommelfinger op-tasten fremhævet",ssEmpty:"Ingen gemte sange endnu",ssSave:"Gem sang",ssUnsave:"Gemt. Tryk igen for at fjerne den fra dine gemte sange",ssSaved:"Gemt: {{song}}",ssRemoved:"Fjernet: {{song}}",ssNoInfo:"Denne station sender ingen sanginformation lige nu, så der er intet at gemme.",ssUnsupported:"Denne indgang sender ingen sangnavne, så intet kan gemmes herfra.",ssSearch:"Søg på Spotify",ssCopy:"Kopiér",ssCopied:"Kopieret.",ssRemove:"Fjern",ssUndo:"Fortryd",ssPlay:"Afspil",ssPlaylist:"Spotify-playliste via {{site}}",ssPlaylistHint:"{{count}} sange kopieret. Indsæt dem i tekstfeltet på siden, der lige åbnede, og log ind med Spotify der.",ssNearly:"{{count}} af {{max}} sange gemt. Over {{max}} forsvinder de ældste.",ssFull:"Listen er fuld ({{max}} sange). Hver ny sang skubber den ældste ud.",ssFailed:"Det lykkedes ikke: {{error}}",ssShowAll:"Vis alle ({{count}})",ssShowFewer:"Vis færre"},
+  nb:{ssNowShow:"Vis 👍-knappen under «Spilles nå»",ssTitle:"Lagrede låter",ssHowtoTitle:"Slik fyller du listen",ssHowto:"Mens en låt spilles, fra radio, musikkbiblioteket ditt, Spotify, Pandora eller iHeartRadio, trykk 👍 på høyttalerens fjernkontroll. Låten havner her, og med STRs Spotify også i Likte sanger. 👎 innen 30 sekunder tar den bort igjen.",ssHowtoOld:"Noen eldre fjernkontroller har ingen tommeltaster. 👍 knappene ved låtene i Nylig spilt og i spilleren gjør det samme.",ssRemoteAlt:"Fjernkontroll med tommel opp-tasten fremhevet",ssEmpty:"Ingen lagrede låter ennå",ssSave:"Lagre låt",ssUnsave:"Lagret. Trykk igjen for å ta den ut av de lagrede låtene dine",ssSaved:"Lagret: {{song}}",ssRemoved:"Fjernet: {{song}}",ssNoInfo:"Denne stasjonen sender ingen låtinformasjon akkurat nå, så det er ingenting å lagre.",ssUnsupported:"Denne inngangen sender ingen låtnavn, så ingenting kan lagres herfra.",ssSearch:"Søk på Spotify",ssCopy:"Kopier",ssCopied:"Kopiert.",ssRemove:"Fjern",ssUndo:"Angre",ssPlay:"Spill av",ssPlaylist:"Spotify-spilleliste via {{site}}",ssPlaylistHint:"{{count}} låter kopiert. Lim dem inn i tekstfeltet på siden som nettopp åpnet seg, og logg inn med Spotify der.",ssNearly:"{{count}} av {{max}} låter lagret. Over {{max}} faller de eldste ut.",ssFull:"Listen er full ({{max}} låter). Hver nye låt skyver ut den eldste.",ssFailed:"Det virket ikke: {{error}}",ssShowAll:"Vis alle ({{count}})",ssShowFewer:"Vis færre"},
+  fi:{ssNowShow:"Näytä 👍-painike kohdassa ”Nyt soi”",ssTitle:"Tallennetut kappaleet",ssHowtoTitle:"Näin täytät listan",ssHowto:"Kun kappale soi radiosta, musiikkikirjastostasi, Spotifysta, Pandorasta tai iHeartRadiosta, paina 👍 kaiuttimen kaukosäätimestä. Kappale tulee tänne, ja STR:n Spotifyssa myös Tykätyt kappaleet -listaan. 👎 30 sekunnin sisällä poistaa sen.",ssHowtoOld:"Joissakin vanhemmissa kaukosäätimissä ei ole peukalonäppäimiä. Kappaleiden vieressä olevat 👍 painikkeet kohdassa Viimeksi soitetut ja soittimessa tekevät saman.",ssRemoteAlt:"Kaukosäädin, jonka peukku ylös -näppäin on korostettu",ssEmpty:"Ei vielä tallennettuja kappaleita",ssSave:"Tallenna kappale",ssUnsave:"Tallennettu. Paina uudelleen poistaaksesi sen tallennetuista kappaleista",ssSaved:"Tallennettu: {{song}}",ssRemoved:"Poistettu: {{song}}",ssNoInfo:"Tämä asema ei juuri nyt lähetä kappaletietoja, joten tallennettavaa ei ole.",ssUnsupported:"Tämä tulo ei kerro kappaleiden nimiä, joten mitään ei voi tallentaa.",ssSearch:"Hae Spotifysta",ssCopy:"Kopioi",ssCopied:"Kopioitu.",ssRemove:"Poista",ssUndo:"Kumoa",ssPlay:"Toista",ssPlaylist:"Spotify-soittolista palvelussa {{site}}",ssPlaylistHint:"{{count}} kappaletta kopioitu. Liitä ne juuri avautuneen sivun tekstikenttään ja kirjaudu siellä Spotifyyn.",ssNearly:"{{count}}/{{max}} kappaletta tallennettu. Yli {{max}} vanhimmat putoavat pois.",ssFull:"Lista on täynnä ({{max}} kappaletta). Jokainen uusi kappale työntää vanhimman pois.",ssFailed:"Se ei onnistunut: {{error}}",ssShowAll:"Näytä kaikki ({{count}})",ssShowFewer:"Näytä vähemmän"},
+  it:{ssNowShow:"Mostra il pulsante 👍 in «In riproduzione»",ssTitle:"Brani salvati",ssHowtoTitle:"Come riempire questo elenco",ssHowto:"Mentre suona un brano, dalla radio, dalla tua libreria musicale, da Spotify, Pandora o iHeartRadio, premi 👍 sul telecomando dell’altoparlante. Il brano arriva qui e, con lo Spotify di STR, anche nei tuoi Brani che ti piacciono. 👎 entro 30 secondi lo toglie di nuovo.",ssHowtoOld:"Alcuni telecomandi più vecchi non hanno i tasti pollice. I pulsanti 👍 accanto ai brani in Ascoltati di recente e nel lettore fanno la stessa cosa.",ssRemoteAlt:"Telecomando con il tasto pollice in su evidenziato",ssEmpty:"Ancora nessun brano salvato",ssSave:"Salva il brano",ssUnsave:"Salvato. Premi di nuovo per toglierlo dai tuoi brani salvati",ssSaved:"Salvato: {{song}}",ssRemoved:"Rimosso: {{song}}",ssNoInfo:"Questa stazione non invia informazioni sul brano in questo momento, quindi non c’è nulla da salvare.",ssUnsupported:"Questo ingresso non indica i brani, quindi da qui non si può salvare nulla.",ssSearch:"Cerca su Spotify",ssCopy:"Copia",ssCopied:"Copiato.",ssRemove:"Rimuovi",ssUndo:"Annulla",ssPlay:"Riproduci",ssPlaylist:"Playlist Spotify tramite {{site}}",ssPlaylistHint:"{{count}} brani copiati. Incollali nella casella di testo della pagina appena aperta e accedi lì con Spotify.",ssNearly:"{{count}} brani salvati su {{max}}. Oltre {{max}} escono i più vecchi.",ssFull:"L’elenco è pieno ({{max}} brani). Ogni nuovo brano fa uscire il più vecchio.",ssFailed:"Non ha funzionato: {{error}}",ssShowAll:"Mostra tutti ({{count}})",ssShowFewer:"Mostra meno"},
+  'zh-Hant':{ssNowShow:"在「正在播放」中顯示 👍 按鈕",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填滿這個清單",ssHowto:"在播放電台、音樂庫、Spotify、Pandora 或 iHeartRadio 的歌曲時，按喇叭遙控器上的 👍。歌曲會出現在這裡，在 STR 的 Spotify 上還會加入你的「已按讚的歌曲」。30 秒內按 👎 可以撤回。",ssHowtoOld:"有些舊遙控器沒有大拇指鍵。最近播放和播放器中歌曲旁的 👍 按鈕也能做到。",ssRemoteAlt:"突顯大拇指向上鍵的遙控器",ssEmpty:"還沒有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次即可從收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"這個電台目前沒有傳送歌曲資訊，所以沒有可收藏的內容。",ssUnsupported:"這個輸入來源不提供歌曲名稱，所以無法收藏。",ssSearch:"在 Spotify 中搜尋",ssCopy:"複製",ssCopied:"已複製。",ssRemove:"移除",ssUndo:"復原",ssPlay:"播放",ssPlaylist:"透過 {{site}} 建立 Spotify 播放清單",ssPlaylistHint:"已複製 {{count}} 首歌曲。請貼到剛開啟的頁面的文字方塊中，並在那裡登入 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超過 {{max}} 首時最舊的會被移除。",ssFull:"清單已滿（{{max}} 首）。每首新歌都會擠掉最舊的一首。",ssFailed:"沒有成功：{{error}}",ssShowAll:"全部顯示（{{count}}）",ssShowFewer:"收起"},
 };
 var I18NM = {
   en:{abTitle:"The ST Reborn app for iPhone and Android",abIntro:"The ST Reborn app for iPhone and Android is in beta. It finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the page in your browser, but as a real app. It may still have bugs. Your feedback decides when it goes into the stores.",abStoreIntro:"The ST Reborn app for iPhone and Android is in the stores. It finds your speakers on its own and opens their remote, with presets, groups and Spotify, like the page in your browser, but as a real app.",abNeeds:"Your speakers need STR 1.17 or newer.",abIphone:"iPhone",abIphoneSteps:"Install TestFlight, then open the link.",abTestflightBtn:"1. Install TestFlight",abIphoneBtn:"2. Install ST Reborn",abIphoneSoon:"Apple is still reviewing the beta. The link appears here once it is approved.",abAndroid:"Android",abAndroidSteps:"Join the tester group, then accept the invitation in Google Play.",abAndroidStay:"Please stay in the test for at least 14 days, Google counts only testers who do.",abGroupBtn:"1. Join the tester group",abOptInBtn:"2. Accept the invitation in Google Play",abStoreIphone:"Install it from the App Store.",abStoreAndroid:"Install it from Google Play.",abAppStoreBtn:"Open in the App Store",abPlayBtn:"Open in Google Play",abFeedback:"Tell me on GitHub what works and what does not",abNoteBeta:"The ST Reborn app for iPhone and Android is in beta, join in.",abNoteStore:"The ST Reborn app for iPhone and Android is in the stores now.",abNoteOpen:"Join the beta",abNoteOpenStore:"Get the app",abClose:"Close",abLinkSoon:"The link follows shortly."},
@@ -3102,8 +3118,138 @@ if (window.MutationObserver) {
     });
   }).observe(document.documentElement, { childList: true, subtree: true });
 }
-// setNow renders the now-playing card and clears its loading state.
-function setNow(name, state) {
+// paintNowArt shows the cover of the running song in Now playing, or takes it
+// away (art null). art is { url, name, spotify }; url may be the healed-by-
+// presetStoredArt kind the speaker reports. The status is read every few
+// seconds, so the picture is only drawn again when it changes. Until it has
+// loaded, or when it does not load, the keys' stand-in shows (presetArtImg).
+var nowArtSig = '';
+function paintNowArt(art) {
+  var box = document.getElementById('nowArt');
+  if (!box) return;
+  var cands = art ? presetStoredArt(art.url || '').map(function (s) { return s.src; }) : [];
+  // A library song without a cover shows none. Spotify always has one, so its
+  // sign holds the place while the next song's is not known yet.
+  var on = cands.length > 0 || !!(art && art.spotify);
+  var sig = on ? (art.spotify ? 's|' : '|') + cands.join('|') : '';
+  if (sig === nowArtSig) return;
+  nowArtSig = sig;
+  box.textContent = '';
+  box.hidden = !on;
+  if (on) box.appendChild(presetArtImg(cands, art.name || '', art.spotify));
+}
+// nowArtOf names the cover of what plays, or null: Spotify through STR's own
+// engine (the engine's answer), the running folder's or lone file's cover as
+// the media server names it, and every service client of the speaker that
+// reports its song's cover itself (Spotify, Pandora, Deezer, ...). Radio has
+// none here: what a speaker reports there is the station's logo. boxArt is the
+// <art> of the speaker's answer.
+function nowArtOf(upSrc, loc, boxArt, queue, title) {
+  if (/\/spotify\/stream/.test(loc)) return { url: engineCover, name: title, spotify: true };
+  if (queue) {
+    var it = (Array.isArray(queue.items) && typeof queue.pos === 'number') ? queue.items[queue.pos] : null;
+    return { url: (it && it.art) || boxArt, name: (it && it.title) || title };
+  }
+  if (upSrc === 'UPNP') {
+    if (proxiedRadioLoc(loc)) return null;
+    return { url: (loneFilePlays(loneFile, loc) && loneFile.art) || boxArt, name: title };
+  }
+  if (['', 'STANDBY', 'INVALID_SOURCE', 'AUX', 'PRODUCT', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) >= 0) return null;
+  return { url: boxArt, name: title, spotify: upSrc === 'SPOTIFY' };
+}
+// nowStationOf is the radio station that plays, in the shape a search result
+// has, or null for everything that cannot be starred as a station: a library
+// track, Spotify, an input, a service of the speaker. Its address comes from
+// the speaker's own location (a key's proxy names the key, the other forms
+// carry the address), so the star is never set for another station. What the
+// page knows of that address fills in the rest: the station it started, the
+// Recently played card, the key. Without a directory UUID it gets the card's
+// key, the identity the desktop app's Recently played stars a station under.
+function nowStationOf(upSrc, loc, queue, title) {
+  if (queue || !loc || /\/spotify\//.test(loc)) return null;
+  var plain = decodeEntities(loc);
+  if (!proxiedRadioLoc(plain) && ['LOCAL_INTERNET_RADIO', 'INTERNET_RADIO'].indexOf(upSrc) < 0) return null;
+  var url = streamOfLocation(plain), slot = url.match(/\/stream\/(\d+)(?:[/?#]|$)/);
+  var key = (lastPresetList || []).find(function (p) {
+    return p && p.stream_url && (!p.type || p.type === 'radio') && (slot ? p.slot === Number(slot[1]) : p.stream_url === url);
+  }) || {};
+  if (slot) url = key.stream_url || '';
+  if (!isStreamURL(url)) return null;
+  var card = recentCards.find(function (e) { return e && e.cardURL === url; }) || {};
+  if (card.source && card.source !== 'radio') return null; // a file through the proxy
+  var st = lastPlayedStation && (lastPlayedStation.url_resolved || lastPlayedStation.url) === url ? lastPlayedStation : {};
+  var art = String(card.cardArt || key.art || '').split('|')[0].trim();
+  return {
+    stationuuid: st.stationuuid || card.cardKey || url, name: st.name || card.cardName || key.name || title || '',
+    url: st.url || url, url_resolved: url, codec: st.codec || key.codec || '', bitrate: st.bitrate || key.bitrate || 0,
+    favicon: st.favicon || art, country: st.country || '', homepage: st.homepage || card.homepage || key.homepage || '',
+    // Asked again on the tap: Recently played and the keys may load later.
+    again: function () { return nowStationOf(upSrc, loc, queue, title); }
+  };
+}
+// The star in Now playing (#2728): filled when the running station is a
+// favourite. A tap on the empty one stars it, a tap on the filled one asks
+// first, the same question as everywhere else, under the title.
+var nowStation = null;
+function nowFavHave() {
+  if (!nowStation) return null;
+  return favStations.find(function (f) {
+    return favKey(f) === nowStation.stationuuid || (!isPandoraFav(f) && !isLibraryFav(f) && (f.url_resolved || f.url) === nowStation.url_resolved);
+  }) || null;
+}
+function paintNowFav(st) {
+  var b = document.getElementById('nowFav'), ask = document.getElementById('nowFavAsk');
+  if (!b || !ask) return;
+  var was = nowStation ? nowStation.url_resolved : '';
+  nowStation = st;
+  // Another station, or none: a question about the old one goes. A new one
+  // reads the favourites again, which another phone may have changed.
+  if ((st ? st.url_resolved : '') !== was) {
+    ask.textContent = '';
+    if (st) loadFavorites(true).catch(function () {});
+  }
+  b.hidden = !st;
+  if (!st) return;
+  var have = nowFavHave();
+  if (!have) ask.textContent = '';
+  var word = have ? (T.favDel || 'Remove from favourites') : (T.favAdd || 'Add to favourites');
+  b.textContent = have ? '\u2605' : '\u2606';
+  b.title = word;
+  b.setAttribute('aria-label', word + ': ' + (have || st).name);
+}
+(function wireNowFav() {
+  var b = document.getElementById('nowFav'), ask = document.getElementById('nowFavAsk');
+  if (!b || !ask) return;
+  b.addEventListener('click', async function () {
+    var st = nowStation, have = nowFavHave();
+    if (!st) return;
+    if (have) {
+      var back = function () { ask.textContent = ''; b.focus(); };
+      var question = function (err) {
+        renderUnstarConfirm(ask, have, err, back, question, async function () { back(); await loadFavorites(); });
+      };
+      question('');
+      return;
+    }
+    b.disabled = true;
+    var ok = await addFavorite(st.again() || st);
+    if (ok) await loadFavorites(); else nowNote(T.recFail || '');
+    b.disabled = false;
+  });
+})();
+// nowNote says for a few seconds, under the title, what a button there did.
+function nowNote(note) {
+  var n = document.getElementById('ssNowNote');
+  if (!n) return;
+  n.textContent = note;
+  setTimeout(function () { if (n.textContent === note) n.textContent = ''; }, 6000);
+}
+// setNow renders the now-playing card and clears its loading state. art is the
+// running song's cover (nowArtOf), station the running radio station
+// (nowStationOf); a message in the card has neither.
+function setNow(name, state, art, station) {
+  paintNowArt(art || null);
+  paintNowFav(station || null);
   document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '');
   document.getElementById('statusCard').classList.remove('loading');
 }
@@ -5619,13 +5765,17 @@ async function currentQueue() {
 // behind. The location comes out of the XML with a regex and still carries
 // its escapes, undone as in playingSlot.
 function loneFileMeta(file, loc) {
-  if (!file || !file.url || !loc) return '';
+  if (!loneFilePlays(file, loc)) return '';
+  return [file.artist, file.album].filter(function (v) { return typeof v === 'string' && v; }).join(' · ');
+}
+// loneFilePlays reports whether the speaker's location is that file.
+function loneFilePlays(file, loc) {
+  if (!file || !file.url || !loc) return false;
   var plain = loc.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(parseInt(n, 10)); })
     .replace(/&#x([0-9a-f]+);/gi, function (_, h) { return String.fromCharCode(parseInt(h, 16)); });
-  if (String(file.url) !== plain) return '';
-  return [file.artist, file.album].filter(function (v) { return typeof v === 'string' && v; }).join(' · ');
+  return String(file.url) === plain;
 }
 
 // queueSongMeta is "Artist · Album" of the song the queue is on, the same
@@ -6195,7 +6345,10 @@ async function refreshStatus() {
   } else {
     ssPaintNow(null);
   }
-  setNow(bigName, stLine === bigName ? '' : stLine);
+  const boxArt = decodeEntities((t.match(/<art\b[^>]*>([^<]*)<\/art>/) || [])[1] || '').trim();
+  const loaded = playing || state === 'PAUSE_STATE';
+  setNow(bigName, stLine === bigName ? '' : stLine, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, bigName) : null,
+    loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null);
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;
@@ -6887,13 +7040,13 @@ function ui2ApplyI18n() {
   if (['en','de','fr','es','ja','uk','nl','pl','lt','lv','tr','ar','zh-tw','zh-cn','ko','hi','sv','no','da','fi','it','pt-br'].indexOf(siteL) < 0) siteL = 'en';
   var sitePath = siteL === 'en' ? '' : '/' + siteL;
   var wm = document.getElementById('u2WorldMap');
-  if (wm) wm.href = 'https://st-reborn.de' + sitePath + '/?share&src=app#community';
+  if (wm) wm.href = 'https://st-reborn.de' + sitePath + '/?share&src=app&from=phonepage#community';
   var siteLinks = document.querySelectorAll('a.u2Site');
-  for (var si = 0; si < siteLinks.length; si++) siteLinks[si].href = 'https://st-reborn.de' + (sitePath ? sitePath + '/' : '');
+  for (var si = 0; si < siteLinks.length; si++) siteLinks[si].href = 'https://st-reborn.de' + sitePath + '/?from=phonepage';
   var pv = document.getElementById('u2Privacy');
-  if (pv) pv.href = lang === 'de' ? 'https://st-reborn.de/de/datenschutz/' : 'https://st-reborn.de/privacy/';
+  if (pv) pv.href = lang === 'de' ? 'https://st-reborn.de/de/datenschutz/?from=phonepage' : 'https://st-reborn.de/privacy/?from=phonepage';
   var im = document.getElementById('u2Imprint');
-  if (im) im.href = lang === 'de' ? 'https://st-reborn.de/de/impressum/' : 'https://st-reborn.de/imprint/';
+  if (im) im.href = lang === 'de' ? 'https://st-reborn.de/de/impressum/?from=phonepage' : 'https://st-reborn.de/imprint/?from=phonepage';
   // The card reads out the name and its state; no generic label over it.
   var dev = document.getElementById('dev'); if (dev) dev.removeAttribute('aria-label');
   ui2NameChanged();
@@ -7960,6 +8113,15 @@ function renderResults() {
   });
 }
 
+// addFavorite stars a station: from a search result and from Now playing.
+function addFavorite(st) {
+  return api('/api/favorites', 'POST', {
+    stationuuid: st.stationuuid || '', name: st.name || '', url: st.url || '',
+    url_resolved: st.url_resolved || '', codec: st.codec || '', bitrate: st.bitrate || 0,
+    favicon: st.favicon || '', country: st.country || '', homepage: st.homepage || ''
+  });
+}
+
 // searchStar is the star on a search result (#1621). An empty star adds the
 // station to the favourites: the speaker stores it, hands it on to the other
 // STR speakers, and the desktop app takes it over within seconds. A filled one
@@ -7990,11 +8152,7 @@ function searchStar(st, row) {
   b.innerHTML = '&#9734;';
   b.addEventListener('click', async function () {
     b.disabled = true;
-    var r = await api('/api/favorites', 'POST', {
-      stationuuid: st.stationuuid || '', name: st.name || '', url: st.url || '',
-      url_resolved: st.url_resolved || '', codec: st.codec || '', bitrate: st.bitrate || 0,
-      favicon: st.favicon || '', country: st.country || '', homepage: st.homepage || ''
-    });
+    var r = await addFavorite(st);
     if (!r) { b.disabled = false; searchMsg(T.recFail || '', true); return; }
     await loadFavorites();
     renderResults();
@@ -8333,6 +8491,7 @@ async function loadFavorites(quiet) {
   favSig = sig;
   favStations = next;
   syncRecentStars();
+  paintNowFav(nowStation);
   // The Pandora list's stars follow the list too (#1663).
   if (pandoraStations.length && !document.querySelector('#pandoraResults .fav-confirm')) renderPandora();
   if (favDrag) favEndDrag(false);
@@ -11727,9 +11886,12 @@ function spotifyAccountLabel(account, names) {
   var id = spotifyAccountIdPrefix(account);
   return id ? fmt(T.spAcctId, { id: id }) : '';
 }
+// engineCover is the cover of the song STR's Spotify engine has loaded.
+var engineCover = '';
 // noteSpotifyInfo keeps the account names a /spotify/info answer carries.
 // Merged, never replaced: an answer without the field must not wipe them.
 function noteSpotifyInfo(info) {
+  if (info) engineCover = typeof info.cover === 'string' ? info.cover : '';
   spKbps = (info && info.bitrate > 0) ? Math.round(info.bitrate) : 0;
   noteSpEntryName(info);
   if (info && info.accountNames && typeof info.accountNames === 'object') {
@@ -11982,6 +12144,7 @@ function renderSavedSongs() {
   var body = document.getElementById('savedSongsBody');
   if (!body) return;
   var lbl = document.getElementById('lblSaved'); if (lbl) lbl.textContent = T.ssTitle;
+  var sw = document.getElementById('lblSsNowShow'); if (sw) sw.textContent = T.ssNowShow;
   var songs = ssData.songs || [];
   if (!songs.length) { body.innerHTML = '<p class="ss-note">' + escapeHtml(T.ssEmpty) + '</p>' + ssHowtoHTML(true); return; }
   var wasOpen = !!(document.getElementById('ssHowto') || {}).open;
@@ -12087,24 +12250,38 @@ function ssPaintThumbs() {
   });
   ssPaintNow(ssNowSong);
 }
-// The player's 👍: shown while radio or a library song plays.
+// The player's 👍: shown while radio or a library song plays, unless the
+// switch in the Saved songs card turned it off (discussion #2796). The choice
+// stays on this phone, like the theme; the list and the 👍 of the Recently
+// played rows are not touched by it.
 var ssNowSong = null;
+var SS_NOW_OFF_KEY = 'str.ssNowOff';
+var ssNowOff = false;
+try { ssNowOff = localStorage.getItem(SS_NOW_OFF_KEY) === '1'; } catch (e) {}
+(function(){
+  var c = document.getElementById('ssNowShow');
+  if (!c) return;
+  c.checked = !ssNowOff;
+  c.addEventListener('change', function(){
+    ssNowOff = !c.checked;
+    try { if (ssNowOff) localStorage.setItem(SS_NOW_OFF_KEY, '1'); else localStorage.removeItem(SS_NOW_OFF_KEY); } catch (e) {}
+    ssPaintNow(ssNowSong);
+  });
+})();
 function ssPaintNow(song) {
   ssNowSong = song;
-  var wrap = document.getElementById('ssNow'), btn = document.getElementById('ssNowBtn'), lbl = document.getElementById('ssNowLbl');
+  var wrap = document.getElementById('ssNow'), btn = document.getElementById('ssNowBtn');
   if (!wrap || !btn) return;
-  wrap.hidden = !song;
+  wrap.hidden = !song || ssNowOff;
   if (!song) return;
   var on = !!song.title && ssIdsFor(song.artist, song.title).length > 0;
   ssSetPressed(btn, on);
   btn.setAttribute('aria-label', T.ssSave);
-  if (lbl) lbl.textContent = T.ssSave;
 }
 (function(){
   var b = document.getElementById('ssNowBtn');
   if (b) b.addEventListener('click', async function(){
-    var note = await ssToggle(b, ssNowSong, true);
-    var n = document.getElementById('ssNowNote'); if (n) { n.textContent = note; setTimeout(function(){ if (n.textContent === note) n.textContent = ''; }, 6000); }
+    nowNote(await ssToggle(b, ssNowSong, true));
   });
 })();
 async function loadRecent() {

@@ -269,6 +269,9 @@ type loneFileInfo struct {
 	Title  string `json:"title"`
 	Artist string `json:"artist,omitempty"`
 	Album  string `json:"album,omitempty"`
+	// Art is the cover the start named for the file, for the phone page's
+	// Now playing (discussion #2796). Omitted when it named none.
+	Art string `json:"art,omitempty"`
 	// Watched says an end watch follows the file, so the sticky repeat mode
 	// (the answer's own "repeat") plays it again at its end: "one" and "all"
 	// alike, a lone track being a list of one. Only then does a client offer
@@ -289,7 +292,7 @@ func (s *Server) loneFileInfo() *loneFileInfo {
 	// The title is a client's text as well, so it leaves bounded like the rest.
 	// The media server's address of the file, also when the speaker fetches
 	// it through the agent's relay: the app marks its Library row by it.
-	return &loneFileInfo{URL: fileRelayOrigin(tr.boxURL), Title: cleanTrackText(tr.title), Artist: tr.artist, Album: tr.album,
+	return &loneFileInfo{URL: fileRelayOrigin(tr.boxURL), Title: cleanTrackText(tr.title), Artist: tr.artist, Album: tr.album, Art: tr.art,
 		Watched: s.loneFileWatched()}
 }
 
