@@ -2729,6 +2729,13 @@ jobs:
             echo "::warning title=strctl not on winget::komac could not submit JRpersonal.strctl ${ver}. The app's package went out; strctl stays a direct download until this is re-run or submitted by hand (packaging/README.md)."
           fi
 
+      - name: Close the winget pull requests of older versions
+        if: steps.winget.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: sh .github/scripts/winget-close-superseded.sh "${TAG#v}"
+
       - name: Report a failed winget submission
         if: steps.winget.outcome == 'failure'
         run: echo "::error title=winget not updated::komac could not submit ${TAG} to winget-pkgs, so winget users stay on the old version. Read the komac step above, fix the cause and re-run this job."
