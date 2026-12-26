@@ -434,7 +434,7 @@ type Server struct {
 	// header, reused for playingKeyAccountTTL (spotify_playing_key.go).
 	playingKeyAcctMu sync.Mutex
 	// lastSwap is the last pair of keys that traded places (presetswap.go).
-	lastSwap keySwap
+	lastSwap         keySwap
 	playingKeyAcct   string
 	playingKeyAcctAt time.Time
 	// spotifyShuffle reports go-librespot's live shuffle state, used by the
