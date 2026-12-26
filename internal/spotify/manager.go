@@ -290,6 +290,9 @@ type Manager struct {
 	likedURI   string
 	likedState bool
 	likedAt    time.Time
+	// likedKnown is what is known about one song's place in Liked Songs, from
+	// the last write or the last read (liked.go). Memory only.
+	likedKnown likedKnowledge
 	// lastPlayFailLine/-At remember go-librespot's most recent "failed handling
 	// request play" stderr line, so a bare /player/play 500 can carry the real
 	// reason (e.g. Spotify's audio-key denial on a non-Premium account, #311).

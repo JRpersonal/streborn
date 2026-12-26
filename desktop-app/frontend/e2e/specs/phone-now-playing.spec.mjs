@@ -34,12 +34,15 @@ test('Spotify on ST Reborn: the cover follows the song and stays while paused', 
   const { page } = phone;
   const info = (k, track) => ({ body: { track, artist: 'The Demo Band', cover: art(k) } });
   await play(phone, { '/api/status': { body: status('UPNP', ENGINE) }, '/spotify/info': info('rock', 'Morning Light') });
-  await expect(page.locator('#status')).toContainText('The Demo Band · Morning Light');
+  // The song is the title, as in a library folder (discussion #2796).
+  await expect(page.locator('#status .now')).toHaveText('Morning Light');
+  await expect(page.locator('#status .st').first()).toHaveText('The Demo Band');
+  await expect(page.locator('#status .src')).toHaveText('Spotify · Evening list');
   await expect(cover(page)).toHaveAttribute('src', art('rock'));
-  await shoot(page, 'now-spotify');
   await play(phone, { '/api/status': { body: status('UPNP', ENGINE) }, '/spotify/info': info('jazz', 'Paper Boats') });
   await expect(cover(page)).toHaveAttribute('src', art('jazz'));
   await play(phone, { '/api/status': { body: status('UPNP', ENGINE, '', 'PAUSE_STATE') }, '/spotify/info': info('jazz', 'Paper Boats') });
+  await expect(page.locator('#status .now')).toHaveText('Paper Boats');
   await expect(page.locator('#status')).toContainText('Paused');
   await expect(cover(page)).toHaveAttribute('src', art('jazz'));
   await play(phone, { '/api/status': { body: status('STANDBY', '', '', '') } });
@@ -50,7 +53,114 @@ test("the speaker's own Spotify: the cover it reports", async ({ phone }) => {
   await play(phone, { '/api/status': { body: status('SPOTIFY', '/playback/container/x',
     `<track>Morning Light</track><artist>The Demo Band</artist><art artImageStatus="IMAGE_PRESENT">${art('classic')}</art>`) } });
   await expect(cover(phone.page)).toHaveAttribute('src', art('classic'));
+  await expect(phone.page.locator('#status .now')).toHaveText('Morning Light');
+  await expect(phone.page.locator('#status .src')).toHaveText('Spotify · Evening list');
+  // Not STR's engine, so the press only reaches the saved songs.
+  await expect(phone.page.locator('#ssNowBtn')).toHaveText('👍');
 });
+
+test('the small Spotify line: only a playlist whose name is known', async ({ phone }) => {
+  const { page } = phone;
+  const src = page.locator('#status .src');
+  const run = (name, info) => play(phone, { '/api/status': { body: status('UPNP', ENGINE, '', 'PLAY_STATE', name) }, '/spotify/info': { body: info } });
+  const song = { track: 'Morning Light', artist: 'The Demo Band' };
+  await run('Spotify', song);
+  await expect(src).toHaveText('Spotify');
+  await run('Morning Light', song);
+  await expect(src).toHaveText('Spotify');
+  const key = { slot: 5, name: 'Dinner list', type: 'spotify', uri: 'spotify:playlist:demo0000000000000000001' };
+  await page.evaluate((k) => { window.lastPresetList = [k]; }, key);
+  await run('Spotify', { ...song, context: key.uri });
+  await expect(src).toHaveText(`Spotify · ${key.name}`);
+  // While the engine names no song yet, the playlist is the title.
+  await run('Evening list', {});
+  await expect(page.locator('#status .now')).toHaveText('Evening list');
+  await expect(src).toHaveCount(0);
+});
+
+// The heart: what the 👍 is while STR's own Spotify plays.
+test.describe('the heart', () => {
+  const heart = (page) => page.locator('#ssNowBtn.heart');
+  const start = (phone, info = {}) => play(phone, { '/api/status': { body: status('UPNP', ENGINE) }, '/spotify/info': { body: { track: 'Morning Light', artist: 'The Demo Band', cover: art('rock'), ...info } } });
+  const reads = (h) => h.calls.filter((c) => c.method === 'GET' && c.url.includes('/api/spotify/liked')).length;
+
+  test('puts the song into Liked Songs and the saved songs, and takes it out of both', async ({ phone }) => {
+    const { page, handler } = phone;
+    handler.options.liked = false;
+    await start(phone);
+    await expect(heart(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(heart(page)).toHaveAttribute('aria-label', 'Add to Liked Songs and to your saved songs');
+    const box = await heart(page).boundingBox();
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await heart(page).click();
+    await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(heart(page)).toHaveAttribute('title', /^In your Liked Songs/);
+    await expect(page.locator('#ssNowNote')).toHaveText('Added to Liked Songs: The Demo Band - Morning Light');
+    expect(handler.options.liked).toBe(true);
+    expect(handler.options.savedSongs).toHaveLength(1);
+    // A poll that was under way does not take it back, and Spotify is asked
+    // once per song.
+    await start(phone, { liked: false });
+    await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
+    expect(reads(handler)).toBe(1);
+    await heart(page).click();
+    await expect(heart(page)).toHaveAttribute('aria-pressed', 'false');
+    expect(handler.options.liked).toBe(false);
+    expect(handler.options.savedSongs).toHaveLength(0);
+  });
+
+  test('is filled after a reload when Spotify has the song, and follows the remote', async ({ phone }) => {
+    const { page, handler } = phone;
+    handler.options.liked = true;
+    await start(phone);
+    await page.reload();
+    await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
+    // The remote's thumbs down: the speaker reports it with the song.
+    await start(phone, { liked: false });
+    await expect(heart(page)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('claims nothing it does not know, and says when Spotify refuses', async ({ phone }) => {
+    const { page, handler } = phone;
+    await start(phone);
+    await expect(heart(page)).toBeVisible();
+    await expect.poll(() => reads(handler)).toBe(1);
+    await expect(heart(page)).not.toHaveAttribute('aria-pressed');
+    await heart(page).click();
+    await expect(page.locator('#ssNowNote')).toContainText('Spotify did not change your Liked Songs · Saved: ');
+    await expect(heart(page)).not.toHaveAttribute('aria-pressed');
+    // Radio gets its 👍 back.
+    await play(phone, { '/api/status': { body: status('LOCAL_INTERNET_RADIO', 'http://127.0.0.1:8888/stream/2', '', 'PLAY_STATE', 'Rock Demo') } });
+    await expect(page.locator('#ssNowBtn')).toHaveText('👍');
+    await expect(page.locator('#ssNowBtn')).toHaveAttribute('aria-pressed', /true|false/);
+  });
+});
+
+for (const width of [320, 375, 430]) {
+  test.describe(`the card at ${width} px`, () => {
+    test.use({ viewport: { width, height: 700 } });
+    test('stays calm with a cover, the heart and three lines', async ({ phone }) => {
+      const { page, handler } = phone;
+      handler.options.liked = true;
+      await play(phone, { '/api/status': { body: status('UPNP', ENGINE) }, '/spotify/info': { body: { track: 'Morning Light', artist: 'The Demo Band', cover: art('rock') } } });
+      await expect(page.locator('#ssNowBtn.heart')).toHaveAttribute('aria-pressed', 'true');
+      const c = await cover(page).boundingBox(), b = await page.locator('#ssNowBtn').boundingBox(), t = await page.locator('#status').boundingBox();
+      expect(c.width).toBeGreaterThanOrEqual(72);
+      expect(c.width).toBeLessThanOrEqual(88);
+      // Cover, text and button stand side by side.
+      expect(t.x).toBeGreaterThanOrEqual(c.x + c.width);
+      expect(b.x).toBeGreaterThanOrEqual(t.x + t.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await shoot(page, `now-spotify-${width}`);
+      await play(phone, { '/api/status': { body: status('UPNP', ENGINE, '', 'PLAY_STATE', 'Songs for a very long evening at home') }, '/spotify/info': { body: { track: 'A considerably longer song title (Remastered 2011)', artist: 'The Demo Band, Lorem Ipsum Ensemble', cover: art('jazz') } } });
+      await expect(page.locator('#status .now')).toContainText('considerably');
+      await shoot(page, `now-spotify-long-${width}`);
+      await play(phone, { '/api/status': { body: status('UPNP', FILE, '', 'PLAY_STATE', 'Opening') }, '/api/queue': { body: { active: true, pos: 0, items: [{ title: 'Opening', artist: 'Lorem Ipsum Ensemble', album: 'First Light', art: art('npr') }] } } });
+      await expect(page.locator('#status')).toContainText('First Light');
+      await shoot(page, `now-library-${width}`);
+    });
+  });
+}
 
 test('a music library folder: the cover of the track it is on', async ({ phone }) => {
   const { page } = phone;

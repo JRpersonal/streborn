@@ -23,7 +23,10 @@ type likedEngine struct {
 	// answer writes the engine's reply to POST /library/liked.
 	answer func(w http.ResponseWriter)
 	posts  []string
-	other  []string
+	// liked is the answer to GET /library/liked, "" for a build without it.
+	liked string
+	gets  int
+	other []string
 }
 
 func newLikedEngine(t *testing.T, status string, answer func(w http.ResponseWriter)) (*Manager, *likedEngine) {
@@ -41,6 +44,9 @@ func newLikedEngine(t *testing.T, status string, answer func(w http.ResponseWrit
 			if e.answer != nil {
 				e.answer(w)
 			}
+		case r.Method == http.MethodGet && r.URL.Path == "/library/liked" && e.liked != "":
+			e.gets++
+			_, _ = w.Write([]byte(e.liked))
 		default:
 			e.other = append(e.other, r.Method+" "+r.URL.Path)
 			http.NotFound(w, r)
@@ -50,6 +56,12 @@ func newLikedEngine(t *testing.T, status string, answer func(w http.ResponseWrit
 	m := New("", filepath.Join(t.TempDir(), "cfg"), "", nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	m.apiAddr = strings.TrimPrefix(ts.URL, "http://")
 	return m, e
+}
+
+func (e *likedEngine) setStatus(status string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.status = status
 }
 
 func (e *likedEngine) postCount() int {
@@ -356,5 +368,74 @@ func TestUnlikeCurrentTrackFailures(t *testing.T) {
 	}
 	if e.postCount() != 0 {
 		t.Fatal("a removal was written for a podcast episode")
+	}
+}
+
+// likedInfo is the liked field of /spotify/info: "true", "false" or "" when
+// it is absent.
+func likedInfo(t *testing.T, m *Manager) string {
+	t.Helper()
+	w := httptest.NewRecorder()
+	m.ServeInfo(w, httptest.NewRequest(http.MethodGet, "/spotify/info", nil))
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return string(out["liked"])
+}
+
+func TestCurrentTrackLikedAsksOnceAndInfoRepeatsIt(t *testing.T) {
+	m, e := newLikedEngine(t, likedStatusTrack, nil)
+	if got := likedInfo(t, m); got != "" {
+		t.Fatalf("liked = %q before anything is known", got)
+	}
+	const uri = "spotify:track:4uLU6hMCjMI75M1A2tKUQC"
+	e.liked = `{"items":[{"uri":"` + uri + `","liked":true}]}`
+	tr, liked, err := m.CurrentTrackLiked(context.Background())
+	if err != nil || !liked || tr.URI != uri {
+		t.Fatalf("got %+v %v %v", tr, liked, err)
+	}
+	if got := likedInfo(t, m); got != "true" {
+		t.Fatalf("liked = %q after the read", got)
+	}
+	// A removal is known at once, and a read right after it does not bring
+	// back what the collection service may still answer.
+	if _, err := m.UnlikeCurrentTrack(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, liked, err := m.CurrentTrackLiked(context.Background()); err != nil || liked {
+		t.Fatalf("after the removal: %v %v", liked, err)
+	}
+	if e.gets != 1 {
+		t.Fatalf("Spotify asked %d times, want 1", e.gets)
+	}
+	if got := likedInfo(t, m); got != "false" {
+		t.Fatalf("liked = %q after the removal", got)
+	}
+	// Another song, and another account on the same song, are not known.
+	e.setStatus(`{"username":"u","track":{"uri":"spotify:track:1111111111111111111111","name":"B"}}`)
+	if got := likedInfo(t, m); got != "" {
+		t.Fatalf("liked = %q for another song", got)
+	}
+	e.setStatus(strings.Replace(likedStatusTrack, `"u"`, `"v"`, 1))
+	if got := likedInfo(t, m); got != "" {
+		t.Fatalf("liked = %q for another account", got)
+	}
+}
+
+func TestCurrentTrackLikedNeverGuesses(t *testing.T) {
+	m, e := newLikedEngine(t, likedStatusTrack, nil)
+	for _, answer := range []string{"", `{}`, `{"items":[{"uri":"spotify:track:other","liked":true}]}`, `{"items":[{"uri":"spotify:track:4uLU6hMCjMI75M1A2tKUQC"}]}`} {
+		e.liked = answer // "": a build without the route
+		_, _, err := m.CurrentTrackLiked(context.Background())
+		if err == nil {
+			t.Fatalf("answer %q read as a state", answer)
+		}
+		if answer == "" && !errors.Is(err, ErrLikeUnsupported) {
+			t.Fatalf("an engine without the route: %v", err)
+		}
+	}
+	if got := likedInfo(t, m); got != "" {
+		t.Fatalf("liked = %q after failed reads", got)
 	}
 }

@@ -34,6 +34,7 @@ var (
 	_ webui.SpotifyPlayModeReader  = (*spotifyEngine)(nil)
 	_ webui.SpotifyTrackClock      = (*spotifyEngine)(nil)
 	_ webui.SpotifyLibrary         = (*spotifyEngine)(nil)
+	_ webui.SpotifyLikedReader     = (*spotifyEngine)(nil)
 	_ webui.SpotifyRecallRecovery  = (*spotifyEngine)(nil)
 	_ webui.SpotifyStartingAccount = (*spotifyEngine)(nil)
 	_ webui.SpotifyPauseKeeper     = (*spotifyEngine)(nil)
@@ -200,6 +201,13 @@ func (e *spotifyEngine) LikeCurrentTrack(ctx context.Context) (webui.SpotifyLike
 
 func (e *spotifyEngine) UnlikeCurrentTrack(ctx context.Context) (webui.SpotifyLikedTrack, error) {
 	return likedResult(e.m.UnlikeCurrentTrack(ctx))
+}
+
+// webui.SpotifyLikedReader
+func (e *spotifyEngine) CurrentTrackLiked(ctx context.Context) (webui.SpotifyLikedTrack, bool, error) {
+	tr, liked, err := e.m.CurrentTrackLiked(ctx)
+	out, err := likedResult(tr, err)
+	return out, liked, err
 }
 
 // likedResult carries a save or a removal over the seam, with the reason

@@ -101,7 +101,7 @@ test.describe('the 👍 in Now playing', () => {
     const { page, handler } = phone;
     handler.options.savedSongs = SONGS.slice();
     await page.evaluate(() => window.loadSavedSongs());
-    const sw = card(page).getByLabel('Show the 👍 button under Now playing');
+    const sw = card(page).getByLabel('Show the 👍 or ♥ button under Now playing');
     await expect(sw).toBeChecked();
     await expect(page.locator('#ssNowBtn')).toBeVisible();
     await sw.uncheck();
