@@ -12,14 +12,18 @@
 // agent's duplicate guard, #836), so a second key on the same speaker could
 // only be refused. Picking another key in a row moves the choice there.
 //
+// On the key's OWN speaker the same choice moves it (Jens, 2026-12-26: no menu
+// entry of its own for that): onto an empty key it moves, with a taken one it
+// trades places. A copy there would be the duplicate the agent refuses.
+//
 // Pure (no DOM, no api.js, no i18n import: t comes in as an argument), so the
 // selection and the review are unit-tested.
 
 import { ROW_SIZE, boxPresetRows, keyLabel, keyNum } from '../presetrows.js';
 import { nativeServiceBadge, isNativeServicePreset } from '../nativeservice.js';
 
-// Row states. Only 'ok' rows take a choice; 'source' is the speaker the key
-// comes from (its other keys would collide with the key itself).
+// Row states. 'ok' rows take a copy; 'source' is the speaker the key comes
+// from, whose other keys take a move.
 export const ROW_OK = 'ok';
 export const ROW_SOURCE = 'source';
 export const ROW_OFFLINE = 'offline';
@@ -45,7 +49,7 @@ const lower = (s) => String(s || '').trim().toLowerCase();
 // presetsByHost what each speaker answered (an Error, or a missing entry, for
 // one that did not), label names a speaker. Each row carries its keys 1..6,
 // and 7..12 where the speaker keeps the keys pressed twice.
-export function shareRows(boxes, presetsByHost, sourceHost, label = (b) => (b && (b.friendlyName || b.name || b.host)) || '') {
+export function shareRows(boxes, presetsByHost, sourceHost, label = (b) => (b && (b.friendlyName || b.name || b.host)) || '', srcSlot = 0) {
   const list = (boxes || []).filter((b) => b && b.host);
   const src = list.filter((b) => b.host === sourceHost);
   const rest = list.filter((b) => b.host !== sourceHost);
@@ -63,14 +67,21 @@ export function shareRows(boxes, presetsByHost, sourceHost, label = (b) => (b &&
       const p = presets.find((x) => x && x.slot === slot && x.name);
       keys.push(p ? { slot, name: p.name, type: p.type || '', art: p.art || '', preset: p } : { slot, name: '', empty: true });
     }
-    return { host: b.host, port: b.port || 8888, name: label(b), model: b.model || '', state, rows, keys };
+    return { host: b.host, port: b.port || 8888, name: label(b), model: b.model || '', state, rows, keys, ...(state === ROW_SOURCE ? { srcSlot } : {}) };
   });
 }
 
 // selectable says whether a cell may be chosen.
 export function selectable(rows, host, slot) {
   const row = (rows || []).find((r) => r.host === host);
-  return !!row && row.state === ROW_OK && row.keys.some((k) => k.slot === slot);
+  return !!row && (row.state === ROW_OK || row.state === ROW_SOURCE)
+    && slot !== row.srcSlot && row.keys.some((k) => k.slot === slot);
+}
+
+// copyable is a cell a whole column may choose: a move is only ever chosen on
+// its own key.
+function copyable(rows, r, slot) {
+  return r.state === ROW_OK && selectable(rows, r.host, slot);
 }
 
 // toggleCell chooses key slot on speaker host, or takes the choice back when
@@ -87,7 +98,7 @@ export function toggleCell(sel, rows, host, slot) {
 // columnChosen says whether key slot is chosen on every speaker that can take
 // it (and there is at least one).
 export function columnChosen(sel, rows, slot) {
-  const able = (rows || []).filter((r) => selectable(rows, r.host, slot));
+  const able = (rows || []).filter((r) => copyable(rows, r, slot));
   return able.length > 0 && able.every((r) => sel && sel.get(r.host) === slot);
 }
 
@@ -95,7 +106,7 @@ export function columnChosen(sel, rows, slot) {
 // those choices back when the column was fully chosen already.
 export function toggleColumn(sel, rows, slot) {
   const next = new Map(sel || []);
-  const able = (rows || []).filter((r) => selectable(rows, r.host, slot));
+  const able = (rows || []).filter((r) => copyable(rows, r, slot));
   if (columnChosen(sel, rows, slot)) {
     for (const r of able) next.delete(r.host);
   } else {
@@ -104,12 +115,21 @@ export function toggleColumn(sel, rows, slot) {
   return next;
 }
 
-// targets lists the chosen keys in the overview's order: { host, port, slot, name }.
+// moveTarget is the chosen key on the key's own speaker, or null:
+// { host, port, name, slot, old }, old being what the key holds now.
+export function moveTarget(sel, rows) {
+  const r = (rows || []).find((x) => x.state === ROW_SOURCE);
+  const slot = r && sel && sel.get(r.host);
+  if (!slot || !selectable(rows, r.host, slot)) return null;
+  return { host: r.host, port: r.port, name: r.name, slot, old: r.keys.find((k) => k.slot === slot).name };
+}
+
+// targets lists the keys to copy to in the overview's order: { host, port, slot, name }.
 export function targets(sel, rows) {
   const out = [];
   for (const r of rows || []) {
     const slot = sel && sel.get(r.host);
-    if (slot && selectable(rows, r.host, slot)) out.push({ host: r.host, port: r.port, slot, name: r.name });
+    if (slot && copyable(rows, r, slot)) out.push({ host: r.host, port: r.port, slot, name: r.name });
   }
   return out;
 }
@@ -198,6 +218,7 @@ export function keyShareKeys() {
     'keyShare.empty', 'keyShare.sourceKey', 'keyShare.column', 'keyShare.cell', 'keyShare.cellEmpty',
     'keyShare.chosen', 'keyShare.noneChosen', 'keyShare.next', 'keyShare.back',
     'keyShare.reviewIntro', 'keyShare.checking', 'keyShare.shareBtn', 'keyShare.progress', 'keyShare.doneTitle',
-    'keyShare.spotifyNoLogin', 'keyShare.serviceNote', 'keyShare.noOthers',
+    'keyShare.spotifyNoLogin', 'keyShare.serviceNote',
+    'keyMove.hint', 'keyMove.reviewSwap', 'keyMove.swapped',
   ];
 }

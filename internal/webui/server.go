@@ -433,6 +433,8 @@ type Server struct {
 	// playingKeyAcct is the engine's login as last read for the playing-key
 	// header, reused for playingKeyAccountTTL (spotify_playing_key.go).
 	playingKeyAcctMu sync.Mutex
+	// keyMoves are the keys that moved since the last play (presetswap.go).
+	keyMoves         keyMoves
 	playingKeyAcct   string
 	playingKeyAcctAt time.Time
 	// spotifyShuffle reports go-librespot's live shuffle state, used by the
@@ -2326,6 +2328,7 @@ func (s *Server) Run(ctx context.Context) error {
 	// two-step fallback. Off the prefix, an old agent has no handler at all and
 	// answers a plain 404, which cannot be confused with anything.
 	mux.HandleFunc("/api/box/preset-move", s.handlePresetMove)
+	mux.HandleFunc("/api/box/preset-swap", s.handlePresetSwap)
 	mux.HandleFunc(presetCopyAPIPath, s.handlePresetCopy)
 	mux.HandleFunc("/api/box/save-playing", s.handleSavePlaying)
 	mux.HandleFunc("/api/presets/", s.handlePresetSlot)

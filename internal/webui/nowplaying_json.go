@@ -138,6 +138,9 @@ func (s *Server) playingPresetSlot(playStatus, loc string) int {
 		return 0
 	}
 	list := s.presets.All()
+	if n := s.swappedPlayingKey(loc); n > 0 {
+		return n
+	}
 	if n := presetSlotForLocation(loc, list); n > 0 {
 		return n
 	}

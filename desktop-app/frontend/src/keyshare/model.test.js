@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  ROW_OFFLINE, ROW_OK, ROW_SOURCE, ROW_STOCK, ROW_UNREADABLE, columnChosen, keyShareKeys, resultLine,
+  ROW_OFFLINE, ROW_OK, ROW_SOURCE, ROW_STOCK, ROW_UNREADABLE, columnChosen, keyShareKeys, moveTarget, resultLine,
   reviewLine, serviceNote, shareRows, spotifyLoginMissing, targets, toggleCell, toggleColumn, writesSomething,
 } from './model.js';
 import en from '../i18n/bundles/en.json';
@@ -42,6 +42,7 @@ describe('shareRows', () => {
 });
 
 describe('the choice of target keys', () => {
+  const moving = shareRows([{ host: 'src', friendlyName: 'Bath' }, ...BOXES], { ...ANSWERS, src: [radio(4, 'WDR'), radio(2, 'SWR')] }, 'src', undefined, 4);
   const rows = shareRows(BOXES, ANSWERS, 'b');
 
   it('takes one key per speaker: another key in the row moves the choice', () => {
@@ -53,10 +54,21 @@ describe('the choice of target keys', () => {
     expect([...sel]).toEqual([['e', 5]]);
   });
 
-  it('never takes a key on the source, an offline, a Bose or an unreadable speaker, or a key it lacks', () => {
+  it('never takes the key itself, or a key on an offline, a Bose or an unreadable speaker, or a key it lacks', () => {
     let sel = new Map();
-    for (const [h, s] of [['b', 1], ['c', 1], ['d', 1], ['f', 1], ['a', 8]]) sel = toggleCell(sel, rows, h, s);
+    for (const [h, s] of [['c', 1], ['d', 1], ['f', 1], ['a', 8]]) sel = toggleCell(sel, rows, h, s);
     expect(sel.size).toBe(0);
+    expect(toggleCell(sel, moving, 'src', 4).size).toBe(0);
+  });
+
+  it('another key on the own speaker is a move, never part of a column or of the copies', () => {
+    let sel = toggleCell(new Map(), moving, 'src', 2);
+    expect(moveTarget(sel, moving)).toMatchObject({ host: 'src', slot: 2 });
+    expect(targets(sel, moving)).toEqual([]);
+    sel = toggleColumn(sel, moving, 3);
+    expect(sel.get('src')).toBe(2);
+    expect(targets(sel, moving).map((x) => x.host)).toEqual(['a', 'b', 'e']);
+    expect(moveTarget(new Map(), moving)).toBe(null);
   });
 
   it('a column takes that key on every speaker that has it, and a full column lets go', () => {

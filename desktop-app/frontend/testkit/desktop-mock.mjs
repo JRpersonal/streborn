@@ -44,7 +44,7 @@ export const MODELLED_BINDINGS = [
   'SaveFolderPreset', 'SaveLibraryPreset', 'SaveNativePreset', 'SavePandoraStationPreset', 'SaveQueuePreset', 'SaveSpotifyPreset', 'SaveWebhookConfig', 'SearchLibrary',
   'SetAppFlag', 'SetAppLocale', 'ShareKey', 'SetDonateCard', 'SetBoxPower', 'SetBoxVolume', 'SetClockBrightness', 'SetClockDisplay', 'SetDisplayClock', 'SetFolderKeysFromTop', 'SetPreset', 'SetStandbyClock',
   'SpotifyNowPlaying', 'StartQueue', 'Status', 'Stop', 'StickConfigs', 'StickVersion', 'StoreSpeakerWiFiCopy', 'StreamBitrate', 'StreamTitleInfo',
-  'SuggestBoxLanguage', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'VerifySpeakerInstall', 'WakeBox',
+  'SuggestBoxLanguage', 'SwapPresets', 'TestWebhookAction', 'TrackPosition', 'TryWiFiPassword', 'VerifySpeakerInstall', 'WakeBox',
 ];
 
 export function installDesktopMock({ scenario, demo }) {
@@ -375,6 +375,15 @@ export function installDesktopMock({ scenario, demo }) {
       const b = list.find((x) => x.slot === to);
       if (a) a.slot = to;
       if (b) b.slot = from;
+      list.sort((x, y) => x.slot - y.slot);
+      return undefined;
+    },
+    SwapPresets: ([h, , from, to]) => {
+      const list = presetsFor(h);
+      const a = list.find((x) => x.slot === from);
+      const b = list.find((x) => x.slot === to);
+      a.slot = to;
+      b.slot = from;
       list.sort((x, y) => x.slot - y.slot);
       return undefined;
     },

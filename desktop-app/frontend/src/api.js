@@ -762,6 +762,11 @@ export function MovePreset(host, port, from, to) {
   return callOptionalBinding('MovePreset', [host, port, from, to]);
 }
 
+// SwapPresets lets two taken keys of one speaker trade places.
+export function SwapPresets(host, port, a, b) {
+  return callOptionalBinding('SwapPresets', [host, port, a, b]);
+}
+
 // boxURL builds an absolute URL for an agent endpoint on a given box.
 // Centralised so the host/port pattern is in one place and switching
 // to HTTPS later only takes touching this helper.

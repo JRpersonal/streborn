@@ -394,6 +394,7 @@ func (s *Server) handlePresetMove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	s.noteKeyMoved(req.From, moved.Slot, false)
 	// Same forensic rule as every other accepted write: a key that changed must
 	// name who changed it, because a silent success path is a hole in a later
 	// bundle (#758).

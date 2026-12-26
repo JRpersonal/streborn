@@ -17,6 +17,7 @@ const BR = ROSTER.bedroom;
 const HALL = ROSTER.hall;
 const DINING = ROSTER.dining;
 const JAZZ = PRESETS[3]; // Living Room's key 4
+const KEPT = PRESETS.filter((p) => p.slot !== 6); // Living Room with key 6 empty
 
 // Bedroom: another station on key 1. Hall keeps the keys pressed twice.
 // Dining room already holds Jazz24 on its key 2.
@@ -247,14 +248,42 @@ for (const ui2 of [true, false]) {
 }
 
 test.describe('a single STR speaker', () => {
-  test.use({ ui2: true, scenario: { boxes: ['livingRoom', 'kitchen'] } });
+  test.use({ ui2: true, scenario: { boxes: ['livingRoom', 'kitchen'], presets: { livingRoom: KEPT } } });
 
-  test('3. has no Copy to other keys, there is nobody to copy to', async ({ app }) => {
+  // Jens, 2026-12-26: moving a key on its own speaker goes through the same
+  // menu entry and dialog.
+  test('3. a key trades places with a taken key, and moves onto an empty one', async ({ app, mock }) => {
     const { page } = app;
-    await expect(tile(page, 1).locator('.name')).toBeVisible();
-    await tile(page, 1).locator('.key-more').click();
-    await expect(page.locator('#keyMenu')).toBeVisible();
-    await expect(page.locator('#keyMenu [data-act="copy"]')).toHaveCount(0);
-    await expect(page.locator('#keyMenu [data-act="rename"]')).toHaveCount(1);
+    const st = async () => (await mock.state()).presets[LR.host];
+    const at = async (slot) => ((await st()).find((p) => p.slot === slot) || {}).name;
+    const other = await at(2);
+    await openCopy(page, 4);
+    await expect(page.locator('#keyShareIntro')).toHaveText(en('keyMove.hint'));
+    await expect(cell(page, LR.host, 4)).toBeDisabled();
+    await cell(page, LR.host, 2).click();
+    if (SHOTS) await page.locator('#keyShareModal .modal-content').screenshot({ path: `${SHOTS}/key-move-choose.png` });
+    await page.locator('#keyShareNext').click();
+    await expect(modal(page).locator('.keyshare-review')).toContainText(en('keyMove.reviewSwap', { name: other, key: en('preset.key', { n: 2 }) }));
+    await expect(page.locator('#keyShareGo')).toHaveText(en('preset.moveButton', { n: 2 }));
+    expect(await mock.count('SwapPresets')).toBe(0);
+    if (SHOTS) await page.locator('#keyShareModal .modal-content').screenshot({ path: `${SHOTS}/key-move-review.png` });
+    await page.locator('#keyShareGo').click();
+    await expect(modal(page).locator('.keyshare-results li')).toHaveText([en('keyMove.swapped', { a: 4, b: 2 })]);
+    expect((await mock.last('SwapPresets')).args).toEqual([LR.host, LR.port, 4, 2]);
+    expect([await at(2), await at(4)]).toEqual([JAZZ.name, other]);
+    expect(await mock.count('ShareKey')).toBe(0);
+    expect(await mock.count('MovePreset')).toBe(0);
+    await page.locator('#keyShareClose').click();
+    await expect(tile(page, 2).locator('.name')).toContainText(JAZZ.name);
+
+    const free = 6;
+    await openCopy(page, 2);
+    await cell(page, LR.host, free).click();
+    await page.locator('#keyShareNext').click();
+    await page.locator('#keyShareGo').click();
+    await expect(modal(page).locator('.keyshare-results li')).toHaveText([en('preset.movedToKey', { n: free, from: 2 })]);
+    expect((await mock.last('MovePreset')).args).toEqual([LR.host, LR.port, 2, free]);
+    await page.locator('#keyShareClose').click();
+    await expect(tile(page, free).locator('.name')).toContainText(JAZZ.name);
   });
 });

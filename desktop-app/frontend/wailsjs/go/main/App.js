@@ -1038,6 +1038,10 @@ export function SuggestBoxLanguage(arg1, arg2) {
   return window['go']['main']['App']['SuggestBoxLanguage'](arg1, arg2);
 }
 
+export function SwapPresets(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SwapPresets'](arg1, arg2, arg3, arg4);
+}
+
 export function SyncAllSpotifyLogins(arg1, arg2) {
   return window['go']['main']['App']['SyncAllSpotifyLogins'](arg1, arg2);
 }
