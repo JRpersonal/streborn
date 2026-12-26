@@ -966,6 +966,12 @@ func (a *agent) buildMedia() error {
 	webui.RegisterDebugSection("spotify_auth", func() any {
 		return spotifyMgr.CredentialSnapshot()
 	})
+	// Taps in the Spotify app that reached the engine without a login, so
+	// "the speaker is listed but never connects" (discussion #1077, #2802) can
+	// be settled from the bundle. Times and flags only.
+	webui.RegisterDebugSection("spotify_taps", func() any {
+		return spotifyMgr.TapLoginSnapshot()
+	})
 	// Per-playlist resume points and the skip_to_uri the last recall used, so a
 	// report of a preset resuming on another preset's track (discussion #1077)
 	// can be settled from the bundle. URIs and times only.

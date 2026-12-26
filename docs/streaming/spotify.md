@@ -321,6 +321,36 @@ play answer. Turning that into a synchronous refusal would need a
 key-denied check in the recall gate with its own code, like
 `spotify-premium-required`.
 
+## The speaker is listed in the Spotify app but never connects: a tap without a login
+
+Signature in the agent log, four times about three seconds apart for each tap:
+`failed handling zeroconf add user request" error="missing blob"`. Discovery,
+network and engine work (the app asked the engine who it is and then posted its
+`addUser`), but the message carries no encrypted login, so the engine can only
+refuse it. First field case: discussion #1077 (ST10, v1.22.3, 2026-12-25), 24
+such messages between 07:11 and 09:27 while another account was logged in on
+the same engine and could still be played from its own Spotify app. The
+speaker was then power-cycled, and at 09:53 a complete login arrived.
+
+Why the app leaves the login out is not known. devgianlu/go-librespot#433
+(2026-10-29, macOS and iOS apps) saw it start within a minute without any
+update, restarting the apps and advertising a fresh device did not help, and
+it ended by itself. librespot-org/librespot#1847 saw the app send it again to
+a device whose `getInfo` reports `version` 2.12.0 instead of 2.9.0; #433 tried
+the same and it did not help. The engine reports 2.9.0, and the login that
+worked at 09:53 went to that same version, so the version alone does not
+decide it. Nor is the power cycle a proven cure: it is one case, 26 minutes
+after the last failed tap.
+
+So the agent repairs nothing here, it records (`internal/spotify/taplogin.go`):
+one log line per tap (at most one a minute) and the debug section
+`spotify_taps` with the engine's uptime, what its `getInfo` answers on the
+speaker itself (reachable, protocol version, whether it names a logged-in
+account) and, once a login does arrive, how much later and whether from the
+same engine run (`loginSameEngineRun`). Several `false` and no `true` across
+bundles would justify an engine restart as the self-repair. Which fields the
+app did send is only visible inside the engine.
+
 ## Decision update (2026-06-04): go-librespot is the open backend, not librespot-org
 
 The earlier spike picked librespot-org (MIT) as the sidecar. Building the

@@ -396,6 +396,9 @@ type Manager struct {
 	// rate-limits the self-heal restart. See noteDesyncSignature.
 	desyncAt       []time.Time
 	lastDesyncHeal time.Time
+	// taps records taps in the Spotify app that brought no login
+	// (taplogin.go). It has its own lock.
+	taps tapLogins
 	// engineRun counts engine launches; engineStartedAt and engineExitedAt
 	// bracket the latest one (runOnce). A run is live while its exit stamp is
 	// older than its start. The lost-session heal and ensureSession read them
