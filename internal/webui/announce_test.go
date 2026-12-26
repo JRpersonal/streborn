@@ -46,6 +46,16 @@ type announceBox struct {
 	// phoneStartsAt is the PLAY press the phone reacts to, 0 for never;
 	// leavesAt is the press after which somebody switched the speaker away.
 	phoneStartsAt, leavesAt, playKeys int
+
+	// startLag: a pushed stream shows up in now_playing only that many reads
+	// after its Play; until then the speaker still names the finished clip.
+	startLag int
+	pending  *nowPlayingSnapshot
+	pendIn   int
+	// pushDrops makes that many pushed streams fall off to INVALID_SOURCE
+	// after the speaker has shown them once.
+	pushDrops int
+	dropIn    int
 }
 
 var currentURIRe = regexp.MustCompile(`<CurrentURI>([^<]*)</CurrentURI>`)
@@ -86,6 +96,18 @@ func (b *announceBox) handler() http.HandlerFunc {
 			} else {
 				b.np.PlayStatus = "PLAY_STATE"
 			}
+			if b.np.Location != "" && !strings.Contains(b.np.Location, "/announce/audio") {
+				if b.startLag > 0 {
+					next := b.np
+					b.pending, b.pendIn = &next, b.startLag
+					b.np = nowPlayingSnapshot{Source: "UPNP", Location: announceAudioURL, PlayStatus: "STOP_STATE"}
+				}
+				if b.pushDrops > 0 {
+					b.pushDrops--
+					b.np.PlayStatus = "BUFFERING_STATE"
+					b.dropIn = 2
+				}
+			}
 		case "Stop":
 			b.record("stop")
 			if b.stopLag > 0 {
@@ -107,6 +129,19 @@ func (b *announceBox) now(context.Context) nowPlayingSnapshot {
 		b.teardown--
 		if b.teardown == 0 {
 			b.record("teardown")
+			b.np = nowPlayingSnapshot{Source: "INVALID_SOURCE"}
+		}
+	}
+	if b.pending != nil {
+		b.pendIn--
+		if b.pendIn == 0 {
+			b.np, b.pending = *b.pending, nil
+		}
+	}
+	if b.dropIn > 0 {
+		b.dropIn--
+		if b.dropIn == 0 {
+			b.record("dropped")
 			b.np = nowPlayingSnapshot{Source: "INVALID_SOURCE"}
 		}
 	}
@@ -364,6 +399,66 @@ func TestAnnounceResumesAUPnPStreamWithTheWrongStateRepair(t *testing.T) {
 		"seturi:" + radio + ",fault:Play,stop,seturi:,seturi:" + radio + ",play"
 	if got := b.seen(); got != want {
 		t.Errorf("speaker saw\n  %q\nwant\n  %q", got, want)
+	}
+}
+
+const spotifyKeyStream = "http://127.0.0.1:8888/spotify/stream-4.ogg"
+
+func spotifyKeyPlaying() nowPlayingSnapshot {
+	return nowPlayingSnapshot{Source: "UPNP", Location: spotifyKeyStream, ItemName: "Morning Mix", PlayStatus: "PLAY_STATE"}
+}
+
+// Spotify through STR's engine comes back after two announcements in a row
+// (#2389). The speaker names the resumed stream only a moment after the Play,
+// and the second announcement starts right after the first: it must not find
+// the finished clip and take that for "nothing was playing".
+func TestAnnounceTwiceInARowKeepsSpotify(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 35, startLag: 3, np: spotifyKeyPlaying()}
+	s := newAnnounceServer(t, b)
+	s.announceTiming.verifyWait = 10 * time.Second // ends as soon as it plays
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "One", 20, 0)
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Two", 20, 0)
+
+	if got := strings.Count(b.seen(), "seturi:"+spotifyKeyStream+",play"); got != 2 {
+		t.Errorf("Spotify was resumed %d times after two announcements, want 2 (%s)", got, b.seen())
+	}
+	if np := b.now(t.Context()); np.Location != spotifyKeyStream || np.PlayStatus != "PLAY_STATE" {
+		t.Errorf("speaker ended on %+v, want Spotify playing", np)
+	}
+}
+
+// A stream the speaker takes and drops again is pushed once more, like a
+// native station, not reported as resumed while the speaker is silent.
+func TestAnnouncePushesAStreamThatFellOffAgain(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 35, pushDrops: 1, np: spotifyKeyPlaying()}
+	s := newAnnounceServer(t, b)
+	s.announceTiming.verifyWait = 10 * time.Second
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+	push := "seturi:" + spotifyKeyStream + ",play"
+	if got, want := b.seen(), push+",dropped,"+push; !strings.HasSuffix(got, want) {
+		t.Errorf("speaker saw %q, want it to end with %q", got, want)
+	}
+}
+
+// Stop or Pause pressed while the announcement speaks means silence: the
+// music from before the announcement stays off, the volume still goes back.
+func TestAnnounceStoppedByTheListenerBringsNothingBack(t *testing.T) {
+	t.Parallel()
+	b := &announceBox{volume: 35, np: spotifyKeyPlaying()}
+	s := newAnnounceServer(t, b)
+	s.announceSetVolumeFn = func(ctx context.Context, v int) error {
+		if v == 20 {
+			s.NoteExplicitStop() // what POST /api/stop and /api/pause record
+		}
+		return b.setVolume(ctx, v)
+	}
+	s.runAnnouncement(t.Context(), []byte("clip"), "audio/mpeg", "Hallo", 20, 0)
+
+	if got := b.seen(); !strings.HasSuffix(got, ",stop,setvolume:35") {
+		t.Errorf("speaker saw %q, want nothing after the volume restore", got)
 	}
 }
 

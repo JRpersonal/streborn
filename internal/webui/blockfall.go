@@ -378,5 +378,5 @@ func (s *Server) startGame(id string) {
 	}
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
-	s.restoreAfterAnnounce(ctx, prev, prevVol, wasStandby, prevVol >= 0)
+	s.restoreAfterAnnounce(ctx, time.Now(), prev, prevVol, wasStandby, prevVol >= 0)
 }
