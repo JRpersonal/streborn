@@ -491,7 +491,7 @@ export function renderPresets() {
     grid: () => $('presets'),
     t,
     canCopy: () => sharable,
-    copy: (slot) => openKeyShare(slot),
+    copy: (slot) => openKeyShare(slot, () => loadPresets()),
     rename: (slot) => renamePresetKey(slot),
     clear: (slot) => confirmClearKey(slot),
   });

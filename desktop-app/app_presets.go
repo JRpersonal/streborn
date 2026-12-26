@@ -760,6 +760,26 @@ func (a *App) MovePreset(host string, port int, from, to int) error {
 	return nil
 }
 
+// SwapPresets lets two keys of one speaker that both hold something trade
+// places, in one write on the speaker. There is no fallback for an agent
+// without the endpoint (404, the dialog asks for an update): done from here, a break halfway could lose a key.
+func (a *App) SwapPresets(host string, port int, from, to int) error {
+	body, err := json.Marshal(map[string]int{"from": from, "to": to})
+	if err != nil {
+		return err
+	}
+	resp, err := a.boxDo(host, port, http.MethodPost, "/api/box/preset-swap", "application/json", string(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return readHTTPError(resp)
+	}
+	a.logger.Info("preset swap: done on the speaker", "box", host, "from", from, "to", to)
+	return nil
+}
+
 // DeletePreset does DELETE /api/presets/<slot>.
 func (a *App) DeletePreset(host string, port int, slot int) error {
 	resp, err := a.boxDo(host, port, http.MethodDelete, fmt.Sprintf("/api/presets/%d", slot), "", "")

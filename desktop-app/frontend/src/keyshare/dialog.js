@@ -6,15 +6,15 @@
 // go one target after another, never two at once, and each target says what
 // it answered.
 
-import { GetPresets, PreviewKeyShare, ShareKey, SpotifyStoredLogins } from '../api.js';
+import { GetPresets, MovePreset, PreviewKeyShare, ShareKey, SpotifyStoredLogins, SwapPresets } from '../api.js';
 import { t } from '../i18n/index.js';
 import { monogramDataUri } from '../logos.js';
-import { keyLabel } from '../presetrows.js';
+import { keyLabel, keyNum } from '../presetrows.js';
 import { state } from '../state.js';
 import { escapeAttr, escapeHtml, friendlyErrorText } from '../utils.js';
-import { isStr, labelOf, strBoxes } from '../boxes.js';
+import { isStr, labelOf } from '../boxes.js';
 import {
-  ROW_OK, ROW_SOURCE, columnChosen, resultLine, reviewLine, rowReasonKey, serviceNote, shareRows,
+  ROW_OK, ROW_SOURCE, columnChosen, moveTarget, resultLine, reviewLine, rowReasonKey, serviceNote, shareRows,
   spotifyLoginMissing, targets, toggleCell, toggleColumn, writesSomething,
 } from './model.js';
 import './keyshare.css';
@@ -24,10 +24,10 @@ const $ = (id) => document.getElementById(id);
 // SHARE_ICON is the share glyph (three joined dots) of a key's Share button.
 export const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>';
 
-// canShare says whether box has another STR speaker to share a key with.
-export function canShare(box, boxes = state.boxes) {
-  if (!box || !isStr(box)) return false;
-  return strBoxes(boxes).some((b) => b.host && b.host !== box.host);
+// canShare says whether a key of box can be copied or moved: any STR speaker
+// has at least its own other keys.
+export function canShare(box) {
+  return !!box && isStr(box);
 }
 
 // shareButtonHTML is the Share button in a key's head, beside rename and clear.
@@ -99,7 +99,7 @@ function gridHTML(m) {
       const inner = k.empty
         ? `<span class="keyshare-name">${escapeHtml(t('keyShare.empty'))}</span>`
         : `${cellImg(k)}<span class="keyshare-name">${escapeHtml(k.name)}${isSource ? `<br><span class="keyshare-mark">${escapeHtml(t('keyShare.sourceKey'))}</span>` : ''}</span>`;
-      const disabled = r.state !== ROW_OK || m.busy;
+      const disabled = isSource || !known || m.busy;
       cells.push(`<td><button type="button" class="${cls}" data-host="${escapeAttr(r.host)}" data-slot="${slot}" aria-pressed="${chosen}" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}"${disabled ? ' disabled' : ''}>${inner}</button></td>`);
     }
     return `<tr class="${r.state === ROW_OK || r.state === ROW_SOURCE ? '' : 'keyshare-row-off'}" data-host="${escapeAttr(r.host)}"><th scope="row" class="keyshare-speaker"><div class="keyshare-speaker-in"><strong title="${escapeAttr(r.name)}">${escapeHtml(r.name)}</strong><span class="muted" title="${escapeAttr(sub)}">${escapeHtml(sub)}</span></div></th>${cells.join('')}</tr>`;
@@ -108,7 +108,7 @@ function gridHTML(m) {
 }
 
 function syncChoice(m) {
-  const n = targets(m.sel, m.rows).length;
+  const n = targets(m.sel, m.rows).length + (moveTarget(m.sel, m.rows) ? 1 : 0);
   const next = $('keyShareNext');
   if (next) next.disabled = n === 0 || m.busy;
   say(n ? t('keyShare.chosen', { count: n }) : t('keyShare.noneChosen'));
@@ -116,7 +116,8 @@ function syncChoice(m) {
 
 function drawGrid(m) {
   m.step = 'grid';
-  $('keyShareIntro').textContent = t('keyShare.intro', { name: m.preset.name });
+  const others = m.rows.some((r) => r.state === ROW_OK);
+  $('keyShareIntro').textContent = [others ? t('keyShare.intro', { name: m.preset.name }) : '', t('keyMove.hint')].filter(Boolean).join(' ');
   $('keyShareBody').innerHTML = gridHTML(m);
   show('keyShareBack', false);
   show('keyShareGo', false);
@@ -150,7 +151,9 @@ async function review(mine) {
   if (!m) return;
   m.step = 'review';
   m.targets = targets(m.sel, m.rows);
-  $('keyShareIntro').textContent = t('keyShare.reviewIntro', { name: m.preset.name });
+  m.move = moveTarget(m.sel, m.rows);
+  $('keyShareIntro').textContent = m.targets.length ? t('keyShare.reviewIntro', { name: m.preset.name }) : '';
+  $('keyShareGo').textContent = m.targets.length ? t('keyShare.shareBtn') : t('preset.moveButton', { n: keyNum(m.move.slot, t) });
   $('keyShareBody').innerHTML = '';
   show('keyShareNext', false);
   show('keyShareBack', true);
@@ -160,10 +163,10 @@ async function review(mine) {
   let steps = [];
   let fail = null;
   try {
-    steps = await PreviewKeyShare(m.box.host, m.box.port, m.srcSlot, m.targets.map(({ host, port, slot }) => ({ host, port, slot }))) || [];
+    if (m.targets.length) steps = await PreviewKeyShare(m.box.host, m.box.port, m.srcSlot, m.targets.map(({ host, port, slot }) => ({ host, port, slot }))) || [];
   } catch (err) { fail = err; }
   let logins = null;
-  if (!fail && m.preset.type === 'spotify') {
+  if (!fail && m.targets.length && m.preset.type === 'spotify') {
     try {
       const boxes = [{ host: m.box.host, port: m.box.port, name: '' }, ...m.targets.map(({ host, port }) => ({ host, port, name: '' }))];
       const ans = await SpotifyStoredLogins(boxes);
@@ -179,7 +182,7 @@ async function review(mine) {
   m.steps = steps;
   const parts = [];
   const note = serviceNote(m.preset, t);
-  if (note) parts.push(`<p class="keyshare-note">${escapeHtml(note)}</p>`);
+  if (note && m.targets.length) parts.push(`<p class="keyshare-note">${escapeHtml(note)}</p>`);
   m.targets.forEach((tg, i) => {
     const step = steps[i] || { slot: tg.slot, name: m.preset.name, action: 'copy' };
     const line = reviewLine(step, t);
@@ -189,12 +192,48 @@ async function review(mine) {
     }
     parts.push(`<div class="keyshare-review" data-host="${escapeAttr(tg.host)}"><h4>${escapeHtml(tg.name)}</h4><p class="keyshare-line is-${line.kind}" data-slot="${tg.slot}">${escapeHtml(line.text)}</p>${extra}</div>`);
   });
+  if (m.move) {
+    const line = m.move.old
+      ? t('keyMove.reviewSwap', { name: m.move.old, key: keyLabel(m.move.slot, t) })
+      : t('preset.moveButton', { n: keyNum(m.move.slot, t) });
+    parts.push(`<div class="keyshare-review" data-host="${escapeAttr(m.move.host)}"><h4>${escapeHtml(m.move.name)}</h4><p class="keyshare-line is-change" data-slot="${m.move.slot}">${escapeHtml(line)}</p></div>`);
+  }
   $('keyShareBody').innerHTML = parts.join('');
-  const go = writesSomething(steps);
+  const go = !!m.move || writesSomething(steps);
   $('keyShareGo').disabled = !go;
   say(go ? '' : t('ui2.keyReview.nothing'));
   const title = $('keyShareTitle');
   if (title) title.focus();
+}
+
+// moveOwn moves the key on its own speaker, or lets it trade places with a
+// taken one, and says how it went.
+async function moveOwn(m) {
+  const to = m.move.slot;
+  const from = m.srcSlot;
+  try {
+    if (m.move.old) await SwapPresets(m.box.host, m.box.port, from, to);
+    else await MovePreset(m.box.host, m.box.port, from, to);
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    // An agent from before the swap answers 404.
+    if (m.move.old && /status 404/i.test(msg)) return { text: t('deezer.home.result.oldAgent', { name: m.move.name }), kind: 'error' };
+    return { text: t('preset.moveFailed', { err: friendlyErrorText(msg) }), kind: 'error' };
+  }
+  const row = m.rows.find((r) => r.host === m.move.host);
+  const a = row.keys.find((k) => k.slot === from);
+  const b = row.keys.find((k) => k.slot === to);
+  const was = { ...a };
+  Object.assign(a, { name: '', art: '', type: '', empty: true, preset: undefined }, b, { slot: from });
+  Object.assign(b, { empty: false }, was, { slot: to });
+  m.srcSlot = to;
+  row.srcSlot = to;
+  return {
+    text: m.move.old
+      ? t('keyMove.swapped', { a: keyNum(from, t), b: keyNum(to, t) })
+      : t('preset.movedToKey', { n: keyNum(to, t), from: keyNum(from, t) }),
+    kind: 'ok',
+  };
 }
 
 async function share(mine) {
@@ -221,10 +260,16 @@ async function share(mine) {
       if (k) Object.assign(k, { name: m.preset.name, art: m.preset.art || '', type: m.preset.type, empty: false });
     }
   }
+  // The move comes last: the copies above read the key where it was.
+  if (m.move) {
+    lines.push(await moveOwn(m));
+    if (m.onMoved) m.onMoved();
+    if (mine !== run) return;
+  }
   m.busy = false;
   m.step = 'done';
   m.sel = new Map();
-  $('keyShareTitle').textContent = t('keyShare.doneTitle', { name: m.preset.name });
+  if (list.length) $('keyShareTitle').textContent = t('keyShare.doneTitle', { name: m.preset.name });
   $('keyShareIntro').textContent = '';
   $('keyShareBody').innerHTML = `<ul class="keyshare-results">${lines.map((l) => `<li class="keyshare-line is-${l.kind}">${escapeHtml(l.text)}</li>`).join('')}</ul>${gridHTML(m)}`;
   say('');
@@ -251,7 +296,8 @@ export function closeKeyShare() {
 }
 
 // openKeyShare opens the dialog for key slot of the speaker the app shows.
-export async function openKeyShare(slot) {
+// onMoved runs after the key moved on that speaker, so its keys are read again.
+export async function openKeyShare(slot, onMoved = null) {
   const modal = $('keyShareModal');
   const box = state.currentBox;
   const preset = (state.presets || []).find((p) => p && p.slot === slot && p.name);
@@ -260,7 +306,7 @@ export async function openKeyShare(slot) {
   returnFocus = document.activeElement;
   const m = {
     box: { host: box.host, port: box.port || 8888 },
-    sourceName: labelOf(box), srcSlot: slot, preset,
+    sourceName: labelOf(box), srcSlot: slot, preset, onMoved, move: null,
     rows: [], sel: new Map(), steps: [], targets: [], done: new Set(), busy: false, step: 'load',
   };
   model = m;
@@ -307,12 +353,6 @@ export async function openKeyShare(slot) {
   }));
   if (mine !== run || model !== m) return;
   if (!boxes.some((b) => b.host === box.host)) boxes.unshift(box);
-  m.rows = shareRows(boxes, answers, box.host, labelOf);
-  if (!m.rows.some((r) => r.state === ROW_OK)) {
-    m.step = 'grid';
-    $('keyShareBody').innerHTML = gridHTML(m);
-    say(t('keyShare.noOthers'));
-    return;
-  }
+  m.rows = shareRows(boxes, answers, box.host, labelOf, slot);
   drawGrid(m);
 }

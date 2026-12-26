@@ -185,7 +185,10 @@ func (s *Server) setPlayingKeyHeader(w http.ResponseWriter, body []byte) {
 		return
 	}
 	loc := html.UnescapeString(string(m[1]))
-	n := s.playingSpotifyKey(loc)
+	n := s.swappedPlayingKey(loc)
+	if n == 0 {
+		n = s.playingSpotifyKey(loc)
+	}
 	if n == 0 {
 		n = s.movedPlayingKey(loc)
 	}
@@ -194,15 +197,26 @@ func (s *Server) setPlayingKeyHeader(w http.ResponseWriter, body []byte) {
 	}
 }
 
+// playingLocationSlot is the key a now-playing location was started from, or 0
+// when it names none.
+func playingLocationSlot(loc string) int {
+	if m := perSlotSpotifyStreamRe.FindStringSubmatch(loc); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		return n
+	}
+	if n, ok := selfProxySlot(loc); ok {
+		return n
+	}
+	if st, ok := DecodeNativeStation(loc); ok {
+		return st.ProxySlot
+	}
+	return 0
+}
+
 // movedPlayingKey names the key a station went to when it was moved while it
 // played, or 0: its location still names the key it was started from.
 func (s *Server) movedPlayingKey(loc string) int {
-	n, ok := selfProxySlot(loc)
-	if !ok {
-		if st, native := DecodeNativeStation(loc); native {
-			n = st.ProxySlot
-		}
-	}
+	n := playingLocationSlot(loc)
 	if n == 0 {
 		return 0
 	}
