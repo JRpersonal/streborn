@@ -3943,6 +3943,16 @@ html.a11y-light .expert-badge { color: #7a5a10; border-color: #d5bc7d; backgroun
 
 /* ---------- Footer ---------- */
 .app-footer { margin-top: 14px; padding: 10px 16px; border-top: 1px solid var(--c-surface-2); display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--c-faint); flex-wrap: wrap; gap: 6px; }
+/* A dot between the entries, never at the start or end of a line: each entry
+   but the first has its dot in the gap before it, and where a line wraps that
+   gap lies outside the row, which clips it. The clip leaves 3px, the width of
+   the focus ring. */
+.footer-dots { display: flex; flex-wrap: wrap; column-gap: 9px; clip-path: inset(-3px); }
+.footer-dots > span { position: relative; min-width: 0; }
+.footer-dots > span + span::before { content: "\00B7"; content: "\00B7" / ""; position: absolute; inset-inline-end: calc(100% + 3px); }
+/* WCAG 2.5.8: 24px from line to line, so a press never lands on the link below. */
+.footer-right.footer-dots { line-height: 24px; }
+.footer-dots a:focus-visible { outline-offset: 0 !important; }
 .footer-left b { color: var(--c-muted); font-weight: 500; }
 /* These two used a BORDER colour as a text colour, which is what made them
    unreadable: border tokens are picked to sit quietly against a background,
