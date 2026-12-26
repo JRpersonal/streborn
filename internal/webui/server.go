@@ -433,8 +433,8 @@ type Server struct {
 	// playingKeyAcct is the engine's login as last read for the playing-key
 	// header, reused for playingKeyAccountTTL (spotify_playing_key.go).
 	playingKeyAcctMu sync.Mutex
-	// lastSwap is the last pair of keys that traded places (presetswap.go).
-	lastSwap         keySwap
+	// keyMoves are the keys that moved since the last play (presetswap.go).
+	keyMoves         keyMoves
 	playingKeyAcct   string
 	playingKeyAcctAt time.Time
 	// spotifyShuffle reports go-librespot's live shuffle state, used by the

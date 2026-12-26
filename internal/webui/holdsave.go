@@ -199,7 +199,7 @@ func (s *Server) holdSwapKeys(ctx context.Context, slot, other int, kind string)
 	s.logger.Info("preset swap accepted",
 		"slot", slot, "now", item.Name, "otherSlot", other, "otherNow", oldName,
 		"type", item.Type, "from", swapFrom)
-	s.noteKeysSwapped(slot, other)
+	s.noteKeyMoved(other, slot, hadOld)
 	if !hadOld {
 		// Same as the move: the tombstone keeps a trailing presetsUpdated
 		// from resurfacing the emptied key as a foreign entry.

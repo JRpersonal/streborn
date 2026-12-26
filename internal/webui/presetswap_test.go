@@ -1,12 +1,14 @@
 package webui
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JRpersonal/streborn/internal/presets"
 )
@@ -54,7 +56,36 @@ func TestPresetSwap(t *testing.T) {
 	if got := s.playingPresetSlot("PLAY_STATE", playing); got != 8 {
 		t.Errorf("after the swap: key %d, want 8", got)
 	}
+	// Also through a second swap, a move and all the way back.
+	if c := swap(`{"from":8,"to":2}`); c != http.StatusOK {
+		t.Fatalf("second swap: %d", c)
+	}
+	if got := s.playingPresetSlot("PLAY_STATE", playing); got != 2 {
+		t.Errorf("swapped back: key %d, want 2", got)
+	}
+	for _, mv := range [][2]int{{2, 5}, {5, 6}} {
+		w := httptest.NewRecorder()
+		s.handlePresetMove(w, httptest.NewRequest(http.MethodPost, "/api/box/preset-move",
+			strings.NewReader(fmt.Sprintf(`{"from":%d,"to":%d}`, mv[0], mv[1]))))
+		if w.Code != http.StatusOK {
+			t.Fatalf("move %v: %d", mv, w.Code)
+		}
+	}
+	if got := s.playingPresetSlot("PLAY_STATE", playing); got != 6 {
+		t.Errorf("after two moves: key %d, want 6", got)
+	}
+	if c := swap(`{"from":6,"to":8}`); c != http.StatusOK {
+		t.Fatalf("third swap: %d", c)
+	}
+	if err := store.SetSlot(presets.Preset{Slot: 2, Type: "radio", Name: "News", StreamURL: "http://radio.example/News"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.playingPresetSlot("PLAY_STATE", playing); got != 8 {
+		t.Errorf("after the third swap: key %d, want 8", got)
+	}
+	time.Sleep(20 * time.Millisecond)
 	s.NoteUserPlay()
+	time.Sleep(20 * time.Millisecond)
 	if got := s.playingPresetSlot("PLAY_STATE", playing); got != 2 {
 		t.Errorf("after a new press of key 2: key %d, want 2", got)
 	}
