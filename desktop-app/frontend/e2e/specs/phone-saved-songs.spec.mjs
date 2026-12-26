@@ -76,3 +76,44 @@ test.describe('the player', () => {
     if (SHOTS) await page.locator('#lblNow').locator('xpath=..').screenshot({ path: `${SHOTS}/phone-saved-songs-player.png` });
   });
 });
+
+// Discussion #2796: the button is its glyph only, beside the title, and a
+// switch in the Saved songs card takes it out of Now playing.
+test.describe('the 👍 in Now playing', () => {
+  test.use({ phonePlaying: { name: 'Best Of Rock.FM', loc: 'http://192.0.2.50:8888/stream/2', key: 2 } });
+
+  test('is a 44 px glyph beside the title, named for a screen reader', async ({ phone }) => {
+    const { page } = phone;
+    const btn = page.locator('#ssNowBtn');
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveText('👍');
+    await expect(btn).toHaveAttribute('aria-label', 'Save song');
+    await expect(btn).toHaveAttribute('title', 'Save song');
+    const box = await btn.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const title = await page.locator('#status').boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(title.x + title.width);
+    expect(box.y).toBeLessThan(title.y + title.height);
+  });
+
+  test('the switch hides it on this phone, the saved songs stay', async ({ phone }) => {
+    const { page, handler } = phone;
+    handler.options.savedSongs = SONGS.slice();
+    await page.evaluate(() => window.loadSavedSongs());
+    const sw = card(page).getByLabel('Show the 👍 button under Now playing');
+    await expect(sw).toBeChecked();
+    await expect(page.locator('#ssNowBtn')).toBeVisible();
+    await sw.uncheck();
+    await expect(page.locator('#ssNowBtn')).toBeHidden();
+    await expect(card(page).locator('.ss-row')).toHaveCount(2);
+    await expect(page.locator('#recentList button.ss-thumb').first()).toBeVisible();
+    await page.reload();
+    await expect(page.locator('#status')).toContainText('Morning Light');
+    await expect(card(page).locator('.ss-row')).toHaveCount(2);
+    await expect(page.locator('#ssNowBtn')).toBeHidden();
+    await expect(sw).not.toBeChecked();
+    await sw.check();
+    await expect(page.locator('#ssNowBtn')).toBeVisible();
+  });
+});
