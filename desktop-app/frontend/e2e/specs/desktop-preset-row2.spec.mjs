@@ -180,6 +180,18 @@ test.describe('copying to a speaker without the second row', () => {
   });
 });
 
+test.describe('a second row in use', () => {
+  test('still says how its keys are played and saved on the speaker, without the search link', async ({ app }) => {
+    const { page } = app;
+    await expect(page.locator('#presetRow2Intro')).toBeHidden();
+    await twiceTab(page).click();
+    const intro = page.locator('#presetRow2Intro');
+    await expect(intro).toContainText(en('preset.row2.introBody'));
+    await expect(intro).toContainText(en('preset.row2.introSave'));
+    await expect(intro.getByRole('button')).toHaveCount(0);
+  });
+});
+
 test.describe('an empty second row', () => {
   test.use({ scenario: { presets: { livingRoom: PRESETS } } });
 
@@ -192,6 +204,7 @@ test.describe('an empty second row', () => {
     const intro = page.locator('#presetRow2Intro');
     await expect(intro).toBeVisible();
     await expect(intro).toContainText(en('preset.row2.introBody'));
+    await expect(intro).toContainText(en('preset.row2.introSave'));
     await expect(page.locator('#presets .preset.empty')).toHaveCount(6);
     // Opened once: the marker is gone, and the app remembers it.
     await expect(twiceTab(page).locator('.prt-new')).toHaveCount(0);
