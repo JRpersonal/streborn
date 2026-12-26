@@ -13,6 +13,10 @@ package webui
 // The list is the Liked Songs of the account the SPEAKER's engine is logged
 // in with, which is not necessarily the account on the phone that asks.
 //
+// GET answers whether the playing song is in that list,
+// {"ok":true,"liked","uri","name"}, for the heart on the phone page. It asks
+// Spotify, so a client asks once per song.
+//
 // An agent that has this says "spotifyLiked":"true" in /api/agent/version.
 
 import (
@@ -26,6 +30,10 @@ import (
 // engine), 400 for a body without a boolean "liked" and 502 when the engine
 // or Spotify refused.
 func (s *Server) handleSpotifyLiked(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		s.answerSpotifyLiked(w, r)
+		return
+	}
 	if !requireMethod(w, r, http.MethodPost) {
 		return
 	}
@@ -55,6 +63,36 @@ func (s *Server) handleSpotifyLiked(w http.ResponseWriter, r *http.Request) {
 		"name":   tr.Name,
 		"repeat": tr.Repeat,
 	})
+}
+
+// answerSpotifyLiked is the GET: the same refusals as a save, and nothing is
+// written or shown.
+func (s *Server) answerSpotifyLiked(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), likeKeyTimeout)
+	defer cancel()
+	refuse := func(reason string) {
+		code, msg := likeRefusalAnswer(reason, false)
+		if code == http.StatusBadGateway {
+			msg = "Liked Songs could not be read"
+		}
+		writeJSON(w, code, map[string]string{"error": msg, "reason": reason})
+	}
+	if s.spotifyCurrentLiked == nil {
+		refuse("no-engine")
+		return
+	}
+	if !s.spotifyIsStreaming() && !s.boxSourceIsSpotify(ctx) {
+		refuse("not-playing")
+		return
+	}
+	tr, liked, err := s.spotifyCurrentLiked(ctx)
+	if err != nil {
+		reason := likeFailureReason(err)
+		s.logger.Info("Liked Songs could not be read for the playing song", "reason", reason, "err", err)
+		refuse(reason)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "liked": liked, "uri": tr.URI, "name": tr.Name})
 }
 
 // likeRefusalAnswer is the status and the sentence for a refusal. The state

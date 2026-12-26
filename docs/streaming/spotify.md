@@ -1072,10 +1072,16 @@ loaded song from the engine's `/status` and post it to the engine's
 A repeat of the same action on the same song inside 30 s is answered from
 memory (a save re-stamps the song's "added" date). The memory holds the
 action as well as the song, so a removal right after a save and a save right
-after a removal are always written. STR does not ask whether the song is in
+after a removal are always written. The keys do not ask whether the song is in
 the list before removing it (`GET /library/liked` exists for that): the
 collection write carries the removal either way, so a song that was not
 liked is not an error and costs no second round trip.
+
+The heart on the phone page does show the state (`CurrentTrackLiked`, `GET
+/api/spotify/liked`): it asks `GET /library/liked` once per song. The last
+known state (read or written, per song and account, memory only) is repeated
+as `liked` in `/spotify/info`, so a press on the remote shows on the page too.
+Not known leaves the field out and the heart empty.
 
 No Web API call and no OAuth scope are involved. The engine writes to
 Spotify's internal collection service (`spclient` `/collection/v2/write`,

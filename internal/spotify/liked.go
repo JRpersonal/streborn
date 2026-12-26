@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -126,8 +127,104 @@ func (m *Manager) setCurrentTrackLiked(ctx context.Context, liked bool) (LikedTr
 	}
 	m.mu.Lock()
 	m.likedURI, m.likedState, m.likedAt = tr.URI, liked, time.Now()
+	m.likedKnown = likedKnowledge{uri: tr.URI, user: st.Username, liked: liked}
 	m.mu.Unlock()
 	return tr, nil
+}
+
+// likedKnowledge says whether one song is in one account's Liked Songs. The
+// zero value knows nothing.
+type likedKnowledge struct {
+	uri, user string
+	liked     bool
+}
+
+// CurrentTrackLiked asks Spotify whether the song the engine has loaded is in
+// the logged-in account's Liked Songs, for the heart on the phone page. Right
+// after a write the answer comes from memory: the collection service may
+// still name the state before it. Each call is one request to Spotify, so a
+// caller asks once per song; /spotify/info repeats the answer from memory.
+func (m *Manager) CurrentTrackLiked(ctx context.Context) (LikedTrack, bool, error) {
+	if m == nil || m.client == nil {
+		return LikedTrack{}, false, ErrLikeNoSession
+	}
+	st, ok := m.readEngineStatus(ctx)
+	if !ok {
+		return LikedTrack{}, false, fmt.Errorf("%w: the engine's status could not be read", ErrLikeFailed)
+	}
+	if st.Track == nil || st.Track.URI == "" {
+		return LikedTrack{}, false, ErrLikeNoTrack
+	}
+	tr := LikedTrack{URI: st.Track.URI, Name: st.Track.Name}
+	if !isTrackURI(tr.URI) {
+		return tr, false, ErrLikeNotATrack
+	}
+	if liked, ok := m.likedJustWritten(tr.URI); ok {
+		return tr, liked, nil
+	}
+	liked, err := m.getLiked(ctx, tr.URI)
+	if err != nil {
+		return tr, false, err
+	}
+	// A press that landed while Spotify was being asked is the newer word.
+	if written, ok := m.likedJustWritten(tr.URI); ok {
+		return tr, written, nil
+	}
+	m.mu.Lock()
+	m.likedKnown = likedKnowledge{uri: tr.URI, user: st.Username, liked: liked}
+	m.mu.Unlock()
+	return tr, liked, nil
+}
+
+// likedJustWritten is the state this speaker wrote for uri inside
+// likeRepeatWindow; ok is false when it wrote none.
+func (m *Manager) likedJustWritten(uri string) (liked, ok bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.likedState, m.likedURI == uri && time.Since(m.likedAt) < likeRepeatWindow
+}
+
+// knownLiked is what is known about the song the engine plays for user, or
+// nil. It never asks: /spotify/info is polled.
+func (m *Manager) knownLiked(user string) *bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := m.likedKnown
+	if k.uri == "" || k.uri != m.curTrackURI || k.user != user {
+		return nil
+	}
+	return &k.liked
+}
+
+// getLiked asks the engine's GET /library/liked about one song.
+func (m *Manager) getLiked(ctx context.Context, uri string) (bool, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+m.apiAddr+likedPath+"?uris="+url.QueryEscape(uri), nil)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", ErrLikeFailed, err)
+	}
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return false, fmt.Errorf("%w: the engine did not answer: %w", ErrLikeFailed, err)
+	}
+	defer resp.Body.Close()
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err := likeAnswerError(resp.StatusCode, len(strings.TrimSpace(string(answer))) > 0); err != nil {
+		return false, err
+	}
+	var states struct {
+		Items []struct {
+			URI   string `json:"uri"`
+			Liked *bool  `json:"liked"`
+		} `json:"items"`
+	}
+	if json.Unmarshal(answer, &states) == nil {
+		for _, it := range states.Items {
+			if it.URI == uri && it.Liked != nil {
+				return *it.Liked, nil
+			}
+		}
+	}
+	return false, fmt.Errorf("%w: the engine's answer names no state", ErrLikeFailed)
 }
 
 // setLiked posts one song to the engine's /library/liked, liked=true to save

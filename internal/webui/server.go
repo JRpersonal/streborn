@@ -501,6 +501,8 @@ type Server struct {
 	// then do nothing.
 	spotifyLikeCurrent   func(ctx context.Context) (SpotifyLikedTrack, error)
 	spotifyUnlikeCurrent func(ctx context.Context) (SpotifyLikedTrack, error)
+	// spotifyCurrentLiked asks whether the playing song is in Liked Songs.
+	spotifyCurrentLiked func(ctx context.Context) (SpotifyLikedTrack, bool, error)
 	// skipRepushMu guards the skip re-attach bookkeeping: hwSkipAt marks a
 	// recent hardware skip (whose flow re-attaches the box itself), and
 	// lastSkipRepushAt debounces the soft-skip re-push so a burst of presses

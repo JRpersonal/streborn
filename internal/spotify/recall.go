@@ -469,9 +469,10 @@ type recallConfirmTiming struct {
 // pointer fields stay nil on an engine build that does not report them, and
 // a missing field never triggers a retry.
 type engineStatus struct {
-	Paused         *bool `json:"paused"`
-	Buffering      *bool `json:"buffering"`
-	ShuffleContext *bool `json:"shuffle_context"`
+	Username       string `json:"username"`
+	Paused         *bool  `json:"paused"`
+	Buffering      *bool  `json:"buffering"`
+	ShuffleContext *bool  `json:"shuffle_context"`
 	Track          *struct {
 		URI  string `json:"uri"`
 		Name string `json:"name"`

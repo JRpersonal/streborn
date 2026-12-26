@@ -248,6 +248,14 @@ type SpotifyLibrary interface {
 	UnlikeCurrentTrack(ctx context.Context) (SpotifyLikedTrack, error)
 }
 
+// SpotifyLikedReader tells whether the playing song is in Liked Songs.
+// Without it GET /api/spotify/liked answers "no-engine".
+type SpotifyLikedReader interface {
+	// CurrentTrackLiked (spotifyCurrentLiked): asks Spotify, so once per
+	// song, never in a poll. The track is filled as for LikeCurrentTrack.
+	CurrentTrackLiked(ctx context.Context) (SpotifyLikedTrack, bool, error)
+}
+
 // SpotifyRecallRecovery lets the recall verify keep a song the engine already
 // loaded. Without it the last retry re-Plays the playlist as before.
 type SpotifyRecallRecovery interface {
@@ -410,6 +418,9 @@ func WithSpotify(e SpotifyEngine) Option {
 		if l, ok := e.(SpotifyLibrary); ok {
 			s.spotifyLikeCurrent = l.LikeCurrentTrack
 			s.spotifyUnlikeCurrent = l.UnlikeCurrentTrack
+		}
+		if l, ok := e.(SpotifyLikedReader); ok {
+			s.spotifyCurrentLiked = l.CurrentTrackLiked
 		}
 		if r, ok := e.(SpotifyRecallRecovery); ok {
 			s.spotifyHoldsContext = r.HoldsContext
