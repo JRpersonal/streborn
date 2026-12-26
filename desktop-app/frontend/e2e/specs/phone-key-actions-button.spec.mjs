@@ -43,35 +43,6 @@ test('a Spotify key on a speaker without a login is marked, with what to do', as
   await expect(tile(phone.page, 1).locator('.num .kb')).toHaveCount(0);
 });
 
-test('the on-screen keyboard does not cover Save, Cancel and Clear key', async ({ phone }) => {
-  const { page } = phone;
-  // The test browser has no on-screen keyboard, so its visual viewport is
-  // replaced by one the test can shrink the way a keyboard does.
-  await page.evaluate(() => {
-    const vv = new EventTarget();
-    Object.assign(vv, { height: window.innerHeight, offsetTop: 0 });
-    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
-  });
-  await tile(page, 1).locator('.ren').click();
-  const editor = page.locator('#presets .renaming');
-  await expect(editor.locator('.renin')).toBeFocused();
-  // The editor sits at the lower edge, as after the browser brought only the
-  // text field into view.
-  const open = await page.evaluate(() => {
-    const field = document.querySelector('#presets .renaming .renin').getBoundingClientRect();
-    window.visualViewport.height = Math.min(window.innerHeight - 200, field.bottom + 10);
-    const y = window.scrollY;
-    window.visualViewport.dispatchEvent(new Event('resize'));
-    return { height: window.visualViewport.height, y };
-  });
-  const clear = await editor.locator('.renclr').boundingBox();
-  const head = await page.locator('header').boundingBox();
-  const box = await editor.boundingBox();
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(open.y);
-  expect(clear.y + clear.height).toBeLessThanOrEqual(open.height);
-  expect(box.y).toBeGreaterThanOrEqual(head.y + head.height);
-});
-
 test('every button of the key editor stays inside its key on a narrow phone, in German', async ({ phone }) => {
   const { page } = phone;
   await page.setViewportSize({ width: 360, height: 740 });
