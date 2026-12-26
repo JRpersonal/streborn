@@ -857,11 +857,12 @@ html.ui2 header .brand { display:none !important; }
    phone-width screen it is a little smaller so the card keeps its room. */
 html.ui2 header img { flex:none; }
 @media (max-width:440px) { html.ui2 header img { width:26px; height:26px; border-radius:6px; } }
-/* In the mobile app (html.inapp, set in <head>): no home-screen tip and no
-   logo tile, in either layout. Nor the donate card: the App Store (3.1.1) and
-   Google Play (Payments policy) forbid tip and donation link-outs in a store
-   app. A browser, the home-screen web app and the desktop app keep it. */
-html.inapp header img, html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
+/* In the mobile app (html.inapp, set in <head>): no home-screen tip, in either
+   layout. Nor the donate card: the App Store (3.1.1) and Google Play (Payments
+   policy) forbid tip and donation link-outs in a store app. A browser, the
+   home-screen web app and the desktop app keep it. The logo stays in the app
+   too: without it the page carried no STR mark there (discussion #2796). */
+html.inapp #lblTip, html.inapp #donateCard { display:none !important; }
 /* The mobile app beta (/api/mobile-beta, #1123): a one-time note above the
    speaker list and the first card under More, both hidden until the speaker
    says the beta is open. Inside the app itself loadAppBeta never asks, so
@@ -1043,10 +1044,9 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
   window.a11ySetTheme=function(t){ try { localStorage.setItem(THEME_KEY,t); } catch (e) {} window.a11yApply(); };
   window.a11yApply();
   // Inside the ST Reborn mobile app the web view's user agent ends with
-  // "STRebornApp/<version>". The app already is the home-screen icon and shows
-  // its own title bar, so the page drops what only makes sense in a browser:
-  // the "Add to Home screen" tip and its own logo tile. It also drops the
-  // donate card, which store rules forbid in an app. Set here with the
+  // "STRebornApp/<version>". The app already is the home-screen icon, so the
+  // page drops what only makes sense in a browser: the "Add to Home screen"
+  // tip. It also drops the donate card, which store rules forbid in an app. Set here with the
   // theme, so none of them flashes on first paint. Browsers see no change.
   try { if (/\bSTRebornApp\//.test(navigator.userAgent)) document.documentElement.classList.add('inapp'); } catch (e) {}
 })();
