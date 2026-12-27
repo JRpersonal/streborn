@@ -259,3 +259,18 @@ tidy:
 clean:
 	rm -rf $(BIN_DIR)
 	rm -rf desktop-app/build/bin
+# Raspberry Pi as a speaker of its own (#1670): a standalone daemon, not the
+# SoundTouch stick agent. build-pi is for 64-bit Raspberry Pi OS (Pi 3, 4, 5,
+# Zero 2 W), build-pi-arm for 32-bit Raspberry Pi OS (armv7l). Run with
+# -player none for a dry run without audio output. See docs/PI-SPEAKER.md.
+build-pi:
+	@mkdir -p $(BIN_DIR)
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
+		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/streborn-pi-arm64 ./cmd/pi
+
+build-pi-arm:
+	@mkdir -p $(BIN_DIR)
+	GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 GOEXPERIMENT=$(AGENT_GOEXPERIMENT) \
+		$(GO) build -trimpath -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/streborn-pi-armv7l ./cmd/pi
+
+.PHONY: build-pi build-pi-arm

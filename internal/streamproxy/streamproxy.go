@@ -17,7 +17,6 @@
 package streamproxy
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -363,7 +362,7 @@ func New(store *presets.Store, logger *slog.Logger) *Server {
 		if err != nil {
 			return nil, err
 		}
-		return &icyConn{Conn: raw, br: bufio.NewReader(raw)}, nil
+		return NewICYConn(raw), nil
 	}
 	// DialTLSContext handles HTTPS itself so the clock-tolerant verification has
 	// the real dial host (including a bare-IP host, for which the client sends

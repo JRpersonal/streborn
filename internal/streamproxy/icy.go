@@ -275,6 +275,17 @@ func (s *Server) wipeTitleIfUnclaimed(url string, gen uint64) {
 	}
 }
 
+// NewICYConn wraps a plain TCP connection so a legacy SHOUTcast "ICY 200 OK"
+// response line is rewritten to "HTTP/1.0 200 OK" before Go's net/http parses
+// it. The speaker proxy and the Raspberry Pi stream proxy share this transport
+// hook, so both accept old SHOUTcast stations.
+func NewICYConn(c net.Conn) net.Conn {
+	if c == nil {
+		return nil
+	}
+	return &icyConn{Conn: c, br: bufio.NewReader(c)}
+}
+
 // icyConn wraps a net.Conn so a legacy SHOUTcast "ICY 200 OK" response line is
 // rewritten to "HTTP/1.0 200 OK" on the first read, letting Go's net/http parse
 // the response instead of rejecting it. All bytes after the status line (headers,

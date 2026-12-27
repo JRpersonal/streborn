@@ -1,0 +1,21 @@
+[Unit]
+Description=STR Raspberry Pi Speaker
+Documentation=https://github.com/JRpersonal/streborn/blob/main/docs/PI-SPEAKER.md
+Wants=network-online.target sound.target
+After=network-online.target sound.target
+
+[Service]
+Type=simple
+# Copy this unit to ~/.config/systemd/user/streborn-pi.service and adjust the
+# path to the binary and the flags for your Pi. See docs/PI-SPEAKER.md.
+ExecStart=%h/streborn-pi/streborn-pi-arm64 -name "Living Room Pi"
+# Useful flags:
+#   -data-dir /home/pi/.config/streborn-pi
+#   -player auto                 (auto | mpv | ffplay | none)
+#   -audio-device alsa/hdmi      (list devices with: mpv --audio-device=help)
+#   -listen :8888  -box-listen :8090  -mdns=true
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

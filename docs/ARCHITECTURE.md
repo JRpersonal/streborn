@@ -424,6 +424,7 @@ not take the speaker's radio down with it.
 | **USB stick filesystem** | `usb-stick/` | Files written to a FAT32 stick by the wizard | Boot-time bootstrap (`rc.local`, `run.sh`, `install.sh`), one-shot config (`wlan.conf`, `name.conf`, `region.conf`, `lang.conf`, `presets.json`), `str-shim.so`, `version.txt`, and the agent binary itself. `run.sh` persists name/region to NAND as `name.txt`/`region.txt`. |
 | **Wi-Fi signal** | `wifilink/` (top level so Wails can import it) | Imported by the desktop app **and by the agent** | Reads the firmware's `/networkInfo` and `/netStats` into signal class and link kind for the symbol in the speaker lists |
 | **mDNS discovery** | `discovery/` (top level on purpose, see `CLAUDE.md`) | Imported by both the agent and the desktop app | Service types `_streborn._tcp.local` **and** the legacy `_soundtouchstick._tcp.local`. TXT keys: `version`, `build`, `deviceID`, `boxDeviceID`, `model`, `friendlyName`, `path=/api`. The announced port is always **8888**, even on chassis where 8888 is not LAN-reachable, which is why every client probes and falls back to `:17008` instead of trusting the record. |
+| **Raspberry Pi speaker (experimental)** | `cmd/pi/`, `internal/pispeaker/` | Standalone Go daemon `streborn-pi`, run as a normal user (systemd user unit `pi/streborn-pi.service`); no root, no Bose firmware, no stick agent | Announces `_streborn._tcp` with `piSpeaker=true`, serves the app API subset on `:8888` and the emulated Bose `:8090` API, and plays internet radio and direct stream URLs through `mpv` (preferred) or `ffplay` on the Pi's audio output. Stores `settings.json`, `presets.json` and `recent.json` in `~/.config/streborn-pi`. No Spotify engine, groups, agent OTA or Bose firmware. Both listeners pass `webui.GuardHandler` (LAN-only, no proxy headers, cross-origin guard); stream URLs pass `SafeHTTPURL`, a guarded preflight and a tokenized loopback-only SSRF-guarded proxy. See [`PI-SPEAKER.md`](PI-SPEAKER.md). |
 | **Mobile app (beta)** | separate repo `JRpersonal/streborn-mobile` | Flutter app for iPhone and Android (`de.streborn.app`), in a public beta through TestFlight and a Google Play closed test | Finds STR speakers on its own (mDNS `_streborn._tcp`, the agent's `/api/peers`, a /24 sweep on `:8888` and `:17008`, remembered and typed addresses) and opens the speaker's phone page (`internal/webui/assets/index.html`) in a web view. The page notices it (`STRebornApp/` in the user agent, `html.inapp`) and hides what an app must not show. Installs and updates stay with the desktop app. The desktop app and the phone page invite to the beta only once the website switch says it is open (`mobilebeta/`, see the runtime dependencies below); tester guide [`MOBILE-BETA.md`](MOBILE-BETA.md). |
 | **Website** | separate repo `JRpersonal/streborn-website` | Astro static site, EN and DE | Downloads, FAQ, Verify page with SHA256 and Sigstore click-paths, legal pages. Built on `repository_dispatch` from this repo's release workflow. |
 
@@ -577,6 +578,20 @@ firmware ports are stock. External reachability splits by chassis:
 probes and uses the **verified-reachable** port (`:17008` on BCO, `:8888`
 on ST10). `:9080` is the production marge HTTP port; `--listen-marge :80`
 in `cmd/agent` is a test default only.
+
+### On the Raspberry Pi speaker (experimental)
+
+The optional `streborn-pi` daemon serves only the home network, directly:
+both listeners pass `webui.GuardHandler`, which refuses callers outside the
+LAN, requests carrying reverse-proxy headers (`X-Forwarded-For` and similar),
+and cross-origin browser writes. The stream proxy binds an ephemeral
+`127.0.0.1` port only; the audio player gets a tokenized URL there and the
+proxy dials the station through `netutil.DialGuardSSRF`.
+
+| Port | Listener | Role | LAN reachable |
+|---|---|---|---|
+| 8888 | `streborn-pi` agent API + phone remote | Subset of `/api/*` the app uses and the ordinary phone page; guarded by `webui.GuardHandler`. | LAN, direct only (no proxy headers) |
+| 8090 | `streborn-pi` emulated Bose API | `/info`, `/now_playing`, `/sources`, `/volume`, `/api/nowplaying` and the status page at `/`; same guard. Disable with `-box-listen=""`. | LAN, direct only (no proxy headers) |
 
 ### On the desktop app host
 
