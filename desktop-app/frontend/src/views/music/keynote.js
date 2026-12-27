@@ -16,6 +16,9 @@ import {
   markKeyNotesShown,
   seenAfterRestart,
 } from '../../keyoutcome.js';
+import { spotifyAccountIdPrefix, spotifyAccountName } from '../../spotifyaccountlabel.js';
+import { refusalMoreHTML } from '../../spotifyrefused.js';
+import { installRefusalSupport } from '../../spotifyrefusedsupport.js';
 import { state } from '../../state.js';
 import { keyBlockOn } from './keyblocks.js';
 import { engineMissingFor, refreshEngineState } from '../../enginestate.js';
@@ -48,6 +51,52 @@ function noteKeyBlock(host, slot, st = state) {
   return p ? keyBlockOn(host, p) : null;
 }
 
+// noteKeyAccount is what the app calls the account the note's key was saved
+// under: its name, else the first characters of its id. Not "Account 316r7m…",
+// the sentence has the word already.
+function noteKeyAccount(slot, st = state) {
+  const p = (st.presets || []).find((x) => x && x.slot === slot);
+  return p ? spotifyAccountName(p.account, st.spotifyAccountNames) || spotifyAccountIdPrefix(p.account) : '';
+}
+
+// playingSpotifySlot is the Spotify key the speaker plays from STR's engine,
+// 0 when it plays something else or a start from the Spotify app.
+function playingSpotifySlot(st) {
+  const m = /\/spotify\/stream-(\d+)\.ogg/.exec(st.nowLocation || '');
+  return m ? Number(m[1]) : 0;
+}
+
+// keyFreeHTML is a free account's key in its three parts (keyoutcome.js
+// keyFreeWords): the title, why, and how to fix it.
+function keyFreeHTML(words) {
+  return `<strong>${escapeHtml(words.title)}</strong>`
+    + `<div class="small">${escapeHtml(words.why)}</div>`
+    + `<div class="small key-note-fix"><b>${escapeHtml(words.fixLabel)}</b> ${escapeHtml(words.fix)}</div>`;
+}
+
+// keyFreeHead is what the now-playing notice of a refused account opens
+// with while the key that plays belongs to a free account: the key's own story
+// (#1077). null without such a press, '' while the note under the keys is on
+// screen and says it already.
+export function keyFreeHead(st = state) {
+  const k = st.keyFreeNote;
+  if (!k || !st.currentBox || k.host !== st.currentBox.host) return null;
+  if (playingSpotifySlot(st) !== k.note.slot) return null;
+  const item = document.querySelector(`#keyOutcomeNote .key-note-item[data-slot="${k.note.slot}"][data-code="${k.note.code}"]`);
+  if (item && item.offsetParent) return '';
+  return keyFreeHTML(keyNoteText(k.note, t, { account: noteKeyAccount(k.note.slot, st) }));
+}
+
+// keepKeyFreeNote remembers the last press that ended that way for as long as
+// the speaker stays on it: the agent hands a note out for two minutes only.
+function keepKeyFreeNote(host, notes) {
+  for (const note of notes) {
+    const kept = state.keyFreeNote;
+    if (note.keyFree) state.keyFreeNote = { host, note };
+    else if (kept && kept.host === host && kept.note.slot === note.slot) state.keyFreeNote = null;
+  }
+}
+
 // keyNoteSpeaker is the speaker's name in the Spotify app, for the words of
 // a refusal note (#2464): what the engine advertises when the app has read
 // it, else the speaker's own name (boxes.js labelOf, friendly name first).
@@ -66,6 +115,7 @@ export function keyNoteSpeaker(box, st = state) {
 export function noteKeyOutcomes(xml, box = state.currentBox) {
   if (typeof xml !== 'string' || !box) return;
   state.keyNotes = { host: box.host, notes: keyNotesFromStatus(xml) };
+  keepKeyFreeNote(box.host, state.keyNotes.notes);
   renderKeyNotes();
 }
 
@@ -103,17 +153,27 @@ export function renderKeyNotes() {
   if (engineMissing === undefined && shown.some((n) => n.code === 'not-reachable')) {
     refreshEngineState(box).then((m) => { if (m === true && state.currentBox && state.currentBox.host === host) renderKeyNotes(); });
   }
-  el.innerHTML = shown.map((n) => {
-    const words = keyNoteText(n, t, { speaker, block: noteKeyBlock(host, n.slot), engineMissing });
+  const html = shown.map((n) => {
+    const words = keyNoteText(n, t, { speaker, block: noteKeyBlock(host, n.slot), engineMissing, account: noteKeyAccount(n.slot) });
     return `<div class="loss-notice key-note-item" data-slot="${n.slot}" data-code="${escapeAttr(n.code)}">`
       + '<div class="loss-notice-body">'
-      + `<strong>${escapeHtml(words.key)}</strong>`
-      + `<div class="small">${escapeHtml(words.text)}</div>`
+      // With why Spotify refuses the other account, and how to tell its
+      // support, folded under it.
+      + (n.keyFree ? `${keyFreeHTML(words)}<div class="small">${refusalMoreHTML({ free: false }, t)}</div>`
+        : `<strong>${escapeHtml(words.key)}</strong><div class="small">${escapeHtml(words.text)}</div>`)
       + '</div>'
       + `<button type="button" class="loss-notice-dismiss key-note-dismiss" data-id="${escapeAttr(n.id)}" data-slot="${n.slot}"`
       + ` aria-label="${escapeAttr(t('keyNote.dismiss', { key: words.key }))}">&times;</button>`
       + '</div>';
   }).join('');
+  // Drawn again only when the words change, so the poll never snaps the fold
+  // shut. By what was written, not by what the element holds: an open fold
+  // reads back differently.
+  const sig = [host, ...shown.map((n) => n.id), html].join('|');
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  el.innerHTML = html;
+  if (shown.some((n) => n.keyFree)) installRefusalSupport();
   el.querySelectorAll('.key-note-dismiss').forEach((btn) => {
     btn.addEventListener('click', () => {
       const note = shown.find((n) => n.id === btn.dataset.id && String(n.slot) === btn.dataset.slot);

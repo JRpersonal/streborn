@@ -86,6 +86,18 @@ func isKeyLoginMissing(err error) bool {
 	return ok
 }
 
+// keyAccountFreeName is the display name the spotify package's
+// KeyAccountFreeError carries ("" when unknown), and whether err is one: a
+// refused play of a key whose own account is on Spotify Free, while the Premium
+// account signed in is the one Spotify refuses (spotify keyaccountfree.go).
+func keyAccountFreeName(err error) (string, bool) {
+	var e interface{ KeyAccountFree() string }
+	if errors.As(err, &e) {
+		return e.KeyAccountFree(), true
+	}
+	return "", false
+}
+
 // isSpotifyNotReachable reports whether a Spotify play failed because no
 // session came up in time although the speaker has a login.
 func isSpotifyNotReachable(err error) bool {

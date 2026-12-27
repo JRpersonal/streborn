@@ -139,7 +139,7 @@ export function installDesktopMock({ scenario, demo }) {
   // the way the agent adds them (keyoutcome.go; demo-data.mjs keyNoteXml).
   const keyNotesXml = (h) => (state.keyNotes[h] || []).map((n) => `<strKeyNote slot="${n.slot}" code="${esc(n.code)}"`
     + ` id="${esc(n.id || `1765000000${n.slot}`)}" ageSec="${n.ageSec == null ? 10 : n.ageSec}"`
-    + (n.account ? ` account="${esc(n.account)}"` : '') + '/>').join('');
+    + (n.account ? ` account="${esc(n.account)}"` : '') + (n.keyFree ? ' keyFree="1"' : '') + '/>').join('');
   const statusFor = (h) => {
     const body = statusBodyFor(h);
     const notes = keyNotesXml(h);

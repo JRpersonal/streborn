@@ -243,3 +243,28 @@ func TestAppPressRecordsTheBackgroundOutcome(t *testing.T) {
 		})
 	}
 }
+
+// A refused press of a key whose own account is on Spotify Free keeps the
+// refusal's code, which every app knows, and adds whose account it is and that
+// it is a free one (#1077, issue 42). A plain refusal adds nothing.
+func TestSpotifyKeyOutcomeFreeKeyAccount(t *testing.T) {
+	s := keyOutcomeServer()
+	s.boxHost = "127.0.0.1:1"
+	s.statusBody, s.statusCode, s.statusAt = []byte(`<nowPlaying source="UPNP"></nowPlaying>`), http.StatusOK, time.Now()
+	denied := spotify.NewAudioKeyDeniedError(nil, "audio key denied")
+
+	s.NoteSpotifyKeyOutcome(6, denied, time.Now())
+	if got := pollStatus(s).Body.String(); strings.Contains(got, "keyFree") || strings.Contains(got, "account=") {
+		t.Fatalf("a plain refusal carries the mark: %s", got)
+	}
+	s.NoteSpotifyKeyOutcome(6, &spotify.KeyAccountFreeError{Name: "Grace", Cause: denied}, time.Now())
+	if o := outcomeOf(s, 6); o.Code != KeyOutcomeSpotifyRefused || !o.KeyFree || o.Account != "Grace" {
+		t.Fatalf("outcome = %+v", o)
+	}
+	if got := pollStatus(s).Body.String(); !strings.Contains(got, `account="Grace" keyFree="1"/>`) {
+		t.Fatalf("status = %s", got)
+	}
+	if snap := fmt.Sprintf("%+v", s.KeyOutcomesSnapshot()); strings.Contains(snap, "Grace") || !strings.Contains(snap, "KeyFree:true") {
+		t.Fatalf("debug section = %s, want the case without the name", snap)
+	}
+}

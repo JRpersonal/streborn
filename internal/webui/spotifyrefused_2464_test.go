@@ -117,7 +117,7 @@ func TestPhoneKeyNoteKeepsTheSupportButtons(t *testing.T) {
 	page := readIndexHTML(t)
 	for _, want := range []string{
 		// The refusal's note carries the two buttons, with ids of its own.
-		"if (keyNoteSupport(n)) body.appendChild(spSupportBlock('knSupport' + n.slot));",
+		"if (keyNoteSupport(n) && !n.keyFree) body.appendChild(spSupportBlock('knSupport' + n.slot));",
 		"var ids = idPrefix || 'spRefusedSupport';",
 		// Never for a key without an account (#2318) or a free account.
 		"if (n.code !== 'spotify-refused' || keyNoteNoAccount(n) || keyNoteLoginGone(n)) return false;",

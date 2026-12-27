@@ -21,7 +21,8 @@ import en from './i18n/bundles/en.json';
 const BUNDLES = import.meta.glob('./i18n/bundles/*.json', { eager: true, import: 'default' });
 const KEYS = ['keyNote.noLogin', 'keyNote.notReachable', 'keyNote.engineMissing', 'keyNote.accountRefusedNamed', 'keyNote.accountRefused', 'keyNote.dismiss',
   'keyNote.accountBusyNamed', 'keyNote.accountBusy', 'keyNote.accountBusyContinuedNamed', 'keyNote.accountBusyContinued',
-  'keyNote.keyAccountNoLoginNamed', 'keyNote.keyAccountNoLogin', 'keyNote.keyLoginMissingNamed', 'keyNote.keyLoginMissing'];
+  'keyNote.keyAccountNoLoginNamed', 'keyNote.keyAccountNoLogin', 'keyNote.keyLoginMissingNamed', 'keyNote.keyLoginMissing',
+  'keyNote.keyFreeTitle', 'keyNote.keyAccountFree', 'keyNote.keyFreeFixLabel', 'keyNote.keyFreeFix'];
 
 const note = (slot, code, extra = '') => `<strKeyNote slot="${slot}" code="${code}" id="17650${slot}" ageSec="14"${extra}/>`;
 const status = (...notes) => `<nowPlaying deviceID="device-id-here" source="UPNP"><playStatus>STOP_STATE</playStatus>${notes.join('')}</nowPlaying>`;
@@ -332,5 +333,34 @@ describe('a refused press of a key whose own mark says something else (#1587)', 
 
   it('other codes ignore the mark', () => {
     expect(refusedKeyOwnWords({ ...note, code: 'no-login' }, t, { kind: 'login' })).toBeNull();
+  });
+});
+
+describe('a key whose own account is on Spotify Free (#1077)', () => {
+  const read = (extra) => keyNotesFromStatus(status(note(6, 'spotify-refused', extra)))[0];
+
+  it('says what went wrong with the key, why, and how to fix it', () => {
+    const w = keyNoteText(read(' account="Grace" keyFree="1"'), t);
+    expect(w.title).toBe("Can't play Key 6");
+    expect(w.why).toBe("This key's account (Grace) is on Spotify Free, and Spotify blocks the Premium account signed in on this speaker.");
+    expect(w.fixLabel).toBe('How to fix:');
+    expect(w.text).toBe(`${w.why} ${w.fixLabel} ${w.fix}`);
+  });
+
+  it('names the account as the key does when the speaker has no name, else leaves no empty brackets', () => {
+    expect(keyNoteText(read(' keyFree="1"'), t, { account: '316r7m\u2026' }).why).toContain('(316r7m\u2026)');
+    for (const lang of Object.keys(BUNDLES).map((p) => p.match(/([^/]+)\.json$/)[1])) {
+      setLocale(lang);
+      expect(keyNoteText(read(' keyFree="1"'), t).why, lang).not.toMatch(/[(\uff08]\s*[)\uff09]|\{|undefined/);
+      expect(keyNoteText(read(' account="Grace" keyFree="1"'), t).why, lang).toContain('Grace');
+    }
+  });
+
+  it('comes before the key\'s own mark, and a plain refusal keeps its words', () => {
+    const block = { kind: 'login' };
+    expect(keyNoteText(read(' keyFree="1"'), t, { block }).title).toBe("Can't play Key 6");
+    const plain = keyNoteText(read(''), t);
+    expect(plain.title).toBeUndefined();
+    expect(plain.text).toBe(t('spotify.accountRefused'));
   });
 });

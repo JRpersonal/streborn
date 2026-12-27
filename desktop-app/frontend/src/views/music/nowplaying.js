@@ -51,6 +51,7 @@ import {
   spotifyURIFromContainer,
 } from '../../utils.js';
 import { deps } from './deps.js';
+import { keyFreeHead } from './keynote.js';
 import { decodeProxyUrl, refreshPresetsIfChanged } from './presets.js';
 import { renderPresets } from './presettiles.js';
 import { powerOnFromPlay, sourceListCache } from './sources.js';
@@ -411,7 +412,11 @@ export function renderNowPlayingBar() {
   const refusedRow = $('spotifyRefusedRow');
   if (refusedRow) {
     const refusal = refusalFor(state);
-    const refusedHTML = refusalHTML(refusal, t);
+    // A key of a free account leads with that, not with the account that is
+    // signed in; '' while the note under the keys says it (keynote.js, #1077).
+    const head = refusal ? keyFreeHead() : null;
+    const refusedHTML = head === null ? refusalHTML(refusal, t)
+      : head && refusalHTML({ ...refusal, free: false }, t, { head });
     refusedRow.classList.toggle('hidden', !refusedHTML);
     if (refusedRow.dataset.sig !== refusedHTML) {
       refusedRow.dataset.sig = refusedHTML;

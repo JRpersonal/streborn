@@ -8,6 +8,7 @@
 // has read the speaker's version, so the key note asks here.
 
 import { BoxAgentVersion } from './api.js';
+import { compareVerBuild } from './utils.js';
 
 // ENGINE_STATE_TTL_MS is how long a reading counts. An update brings the
 // engine back within minutes, so an old "missing" must not outlive it.
@@ -47,6 +48,29 @@ export function refreshEngineState(box) {
     });
   pending.set(box.host, p);
   return p;
+}
+
+// ENGINE_REFUSES_SINCE is the first agent that refuses a Spotify key at once
+// when its engine is missing. An older one works through its retries first: a
+// v1.22.2 speaker answered after 63 s, and the app heard of it at its next
+// status poll (discussion #2694).
+const ENGINE_REFUSES_SINCE = 'v1.22.3';
+
+// ENGINE_CHECK_MAX_MS is how long a press waits for the speaker's version.
+export const ENGINE_CHECK_MAX_MS = 2000;
+
+// refuseKeyWithoutEngine throws what a current speaker answers when box runs
+// an agent that cannot say it and reports its engine missing, so a Spotify key
+// that cannot play is never sent. No answer in time leaves it to the last
+// reading, and without one the press goes out as it always did.
+export async function refuseKeyWithoutEngine(box, waitMs = ENGINE_CHECK_MAX_MS) {
+  if (!box || !box.host) return;
+  if (box.version && compareVerBuild(box.version, '', ENGINE_REFUSES_SINCE, '') >= 0) return;
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(resolve, waitMs); });
+  await Promise.race([refreshEngineState(box), late]);
+  clearTimeout(timer);
+  if (engineMissingFor(box.host) === true) throw new Error('spotify-engine-missing');
 }
 
 // resetEngineStateForTest empties the cache.

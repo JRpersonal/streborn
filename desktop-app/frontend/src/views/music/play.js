@@ -3,6 +3,7 @@
 // text.
 
 import { boxFetch, PlaySlot } from '../../api.js';
+import { refuseKeyWithoutEngine } from '../../enginestate.js';
 import { parsePlayRejection, resolveBoxByRef, sameBoxIdentity } from '../../groups.js';
 import { t } from '../../i18n/index.js';
 import { libraryFileGoneName, libraryFileGoneNotice, libraryServerOffName, libraryServerOffNotice } from '../../libraryserveroff.js';
@@ -206,6 +207,12 @@ export async function play(slot) {
     renderNowPlayingBar();
   }
   try {
+    if (p.type === 'spotify') {
+      const pressed = state.currentBox;
+      await refuseKeyWithoutEngine(pressed);
+      // Another speaker was chosen, or another key pressed, while it was asked.
+      if (gen !== presetPlayGen || !sameBoxIdentity(state.currentBox, pressed)) return;
+    }
     await PlaySlot(state.currentBox.host, state.currentBox.port, slot);
     queuePressReturned(gen);
     keyPressReturned(gen);
@@ -228,6 +235,7 @@ export async function play(slot) {
       const mb = resolveBoxByRef(rej.master, state.boxes) || effectivePlayTarget();
       if (mb && state.currentBox && mb.host !== state.currentBox.host) {
         try {
+          if (p.type === 'spotify') await refuseKeyWithoutEngine(mb);
           await PlaySlot(mb.host, mb.port, slot);
           queuePressReturned(gen);
           keyPressReturned(gen);

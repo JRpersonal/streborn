@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 vi.mock('./api.js', () => ({ BoxAgentVersion: vi.fn() }));
 
 import { BoxAgentVersion } from './api.js';
-import { ENGINE_STATE_TTL_MS, engineMissingFor, noteEngineState, refreshEngineState, resetEngineStateForTest } from './enginestate.js';
+import { ENGINE_STATE_TTL_MS, engineMissingFor, noteEngineState, refreshEngineState, refuseKeyWithoutEngine, resetEngineStateForTest } from './enginestate.js';
 import { keyNoteText } from './keyoutcome.js';
 
 const t = (k) => k;
@@ -37,5 +37,37 @@ describe('enginestate (#2694)', () => {
     expect(keyNoteText(note, t, { engineMissing: true }).text).toBe('keyNote.engineMissing');
     expect(keyNoteText(note, t, { engineMissing: false }).text).toBe('keyNote.notReachable');
     expect(keyNoteText(note, t, {}).text).toBe('keyNote.notReachable');
+  });
+});
+
+describe('refuseKeyWithoutEngine (#2694)', () => {
+  const old = { host: 'h', port: 17008, version: 'v1.22.2' };
+  beforeEach(() => { resetEngineStateForTest(); BoxAgentVersion.mockReset(); });
+
+  it('refuses the key of an older speaker, or one of unknown version, without its engine', async () => {
+    BoxAgentVersion.mockResolvedValue({ goLibrespot: 'missing' });
+    await expect(refuseKeyWithoutEngine(old)).rejects.toThrow('spotify-engine-missing');
+    await expect(refuseKeyWithoutEngine({ host: 'h' })).rejects.toThrow('spotify-engine-missing');
+  });
+
+  it('lets it through when the engine is there, or the speaker does not say', async () => {
+    BoxAgentVersion.mockResolvedValue({ goLibrespot: 'present' });
+    await refuseKeyWithoutEngine(old);
+    resetEngineStateForTest();
+    BoxAgentVersion.mockRejectedValue(new Error('timeout'));
+    await refuseKeyWithoutEngine(old);
+  });
+
+  it('asks nothing of a speaker that says it itself', async () => {
+    await refuseKeyWithoutEngine({ ...old, version: 'v1.22.3' });
+    await refuseKeyWithoutEngine({ ...old, version: 'v1.25.0' });
+    expect(BoxAgentVersion).not.toHaveBeenCalled();
+  });
+
+  it('waits for the answer only so long, then goes by the last reading', async () => {
+    BoxAgentVersion.mockReturnValue(new Promise(() => {}));
+    await refuseKeyWithoutEngine(old, 5);
+    noteEngineState('h', { goLibrespot: 'missing' });
+    await expect(refuseKeyWithoutEngine(old, 5)).rejects.toThrow('spotify-engine-missing');
   });
 });

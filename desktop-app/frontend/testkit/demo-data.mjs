@@ -104,11 +104,11 @@ export const STATUS_IDLE = statusXml({ playState: 'STANDBY' });
 
 // keyNoteXml is one background outcome of a Spotify key press as the agent
 // adds it to /api/status (internal/webui/keyoutcome.go, #2318):
-// { slot, code, ageSec, id?, account? }. The in-page desktop mock builds the
+// { slot, code, ageSec, id?, account?, keyFree? }. The in-page desktop mock builds the
 // same element itself (desktop-mock.mjs statusFor), since it cannot import.
-export function keyNoteXml({ slot, code, ageSec = 10, id, account = '' }) {
+export function keyNoteXml({ slot, code, ageSec = 10, id, account = '', keyFree = false }) {
   return `<strKeyNote slot="${slot}" code="${xmlEscape(code)}" id="${id || `1765000000${slot}`}" ageSec="${ageSec}"`
-    + (account ? ` account="${xmlEscape(account)}"` : '') + '/>';
+    + (account ? ` account="${xmlEscape(account)}"` : '') + (keyFree ? ' keyFree="1"' : '') + '/>';
 }
 
 // withKeyNotes puts notes into a now_playing body just before </nowPlaying>.
