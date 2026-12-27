@@ -48,6 +48,9 @@ type savedWindow struct {
 	Width     int  `json:"width"`
 	Height    int  `json:"height"`
 	Maximised bool `json:"maximised,omitempty"`
+	// AutoMaximised is set once the app maximised its window by itself on a
+	// small screen (maximiseOnce), so it never does that a second time.
+	AutoMaximised bool `json:"autoMaximised,omitempty"`
 }
 
 // windowStatePath is window.json next to the webview profile, or "" when
@@ -82,11 +85,23 @@ func loadWindowState(path string) savedWindow {
 // cannot be a real window (zero, negative, absurd) falls back to the default.
 func (s savedWindow) sane() savedWindow {
 	if s.Width <= 0 || s.Height <= 0 || s.Width > maxWindowSide || s.Height > maxWindowSide {
-		return savedWindow{Width: defaultWindowW, Height: defaultWindowH, Maximised: s.Maximised}
+		return savedWindow{Width: defaultWindowW, Height: defaultWindowH, Maximised: s.Maximised, AutoMaximised: s.AutoMaximised}
 	}
 	s.Width = max(s.Width, minWindowW)
 	s.Height = max(s.Height, minWindowH)
 	return s
+}
+
+// maximiseOnce says whether the window should open maximised although nobody
+// asked for it: on a small screen, where it takes most of the room anyway and
+// the rest is better spent on the app than on a strip of desktop. Only once: a
+// window its owner made smaller afterwards stays that way, and one that was
+// already sized down (docked as a small remote, #2513) is left alone.
+func maximiseOnce(s savedWindow, w, h, screenW, screenH, chrome int) bool {
+	if s.Maximised || s.AutoMaximised {
+		return false
+	}
+	return w*10 >= screenW*8 && h*10 >= (screenH-chrome)*8
 }
 
 // saveWindowState writes the size best-effort; a failure only means the next
@@ -123,7 +138,7 @@ func (a *App) rememberWindow(ctx context.Context) {
 	if wailsrt.WindowIsMinimised(ctx) {
 		return // a minimised window reports no useful size
 	}
-	s := savedWindow{Width: prev.Width, Height: prev.Height}
+	s := savedWindow{Width: prev.Width, Height: prev.Height, AutoMaximised: prev.AutoMaximised}
 	if wailsrt.WindowIsMaximised(ctx) {
 		s.Maximised = true
 	} else {
