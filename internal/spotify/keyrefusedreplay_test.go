@@ -48,6 +48,13 @@ func refusingEngine(t *testing.T, cfg, refused string, mgr *atomic.Pointer[Manag
 		}
 	}))
 	t.Cleanup(ts.Close)
+	// The refusal is written to disk in the background: wait for it, or the
+	// test's temp dir is removed under it (CI 2026-12-27).
+	t.Cleanup(func() {
+		if m := mgr.Load(); m != nil {
+			m.bg.Wait()
+		}
+	})
 	return ts, func() []string {
 		mu.Lock()
 		defer mu.Unlock()
