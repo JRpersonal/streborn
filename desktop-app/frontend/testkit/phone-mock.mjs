@@ -134,7 +134,9 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     // Saved groups (#2777): seed options.savedGroups = { templates, live }.
     if (p.startsWith('/api/groupkeys')) {
       const sg = options.savedGroups || (options.savedGroups = { templates: [], live: [] });
-      if (req.method() !== 'POST') return json({ ...sg, bindings: {} });
+      if (req.method() === 'PUT' && !sg.fail) Object.assign(sg, JSON.parse(req.postData() || '{}'));
+      if (req.method() === 'PUT' && sg.fail) return route.fulfill({ status: 500, body: 'refused' });
+      if (req.method() !== 'POST') return json({ bindings: {}, ...sg });
       const body = JSON.parse(req.postData() || '{}');
       if (sg.fail) return json({ ok: false, error: 'form: refused', kind: 'form-refused' });
       if (p.endsWith('/run')) sg.live = body.action === 'start' ? [body.name] : [];
