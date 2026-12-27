@@ -58,3 +58,34 @@ test('a refusal says so and leaves the button on Start', async ({ phone }) => {
   await expect(page.locator('#savedGroupsMsg')).toHaveText('That did not work. Try again in a moment.');
   await expect(card(page).getByRole('button', { name: 'Start: Evening' })).toBeEnabled();
 });
+
+test('a group is deleted after a question, and its thumbs key is free again', async ({ phone }) => {
+  const { page, handler } = phone;
+  const groups = { ...seed(), bindings: { thumbsUp: 'Evening', thumbsDown: 'Party' } };
+  groups.templates[0].permanent = true;
+  await open(phone, groups);
+  for (const [w, h] of [[360, 740], [820, 1100], [1800, 900]]) {
+    await page.setViewportSize({ width: w, height: h });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/groups-${w}.png` });
+    await card(page).getByRole('button', { name: 'Delete: Evening' }).click();
+    await expect(card(page).getByRole('alert')).toContainText('Delete "Evening"?');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/groups-ask-${w}.png` });
+    await card(page).getByRole('button', { name: 'Keep' }).click();
+    await expect(card(page).locator('.sgrow')).toHaveCount(2);
+  }
+  await card(page).getByRole('button', { name: 'Delete: Evening' }).click();
+  await card(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(card(page).locator('.sgrow')).toHaveCount(1);
+  await expect(card(page)).toContainText('Party');
+  expect(posts(handler, '/api/groupkeys/autostart')).toBe(1);
+  expect(handler.options.savedGroups.bindings).toEqual({ thumbsDown: 'Party' });
+});
+
+test('a refused delete keeps the group and says so', async ({ phone }) => {
+  const { page } = phone;
+  await open(phone, { ...seed(), fail: true });
+  await card(page).getByRole('button', { name: 'Delete: Evening' }).click();
+  await card(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.locator('#savedGroupsMsg')).toHaveText('That did not work. Try again in a moment.');
+  await expect(card(page).locator('.sgrow')).toHaveCount(2);
+});
