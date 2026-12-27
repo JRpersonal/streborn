@@ -82,7 +82,7 @@ test.describe('the player', () => {
 test.describe('the 👍 in Now playing', () => {
   test.use({ phonePlaying: { name: 'Best Of Rock.FM', loc: 'http://192.0.2.50:8888/stream/2', key: 2 } });
 
-  test('is a 44 px glyph beside the title, named for a screen reader', async ({ phone }) => {
+  test('is a 44 px glyph by the title, named for a screen reader', async ({ phone }) => {
     const { page } = phone;
     const btn = page.locator('#ssNowBtn');
     await expect(btn).toBeVisible();
@@ -92,9 +92,15 @@ test.describe('the 👍 in Now playing', () => {
     const box = await btn.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    const title = await page.locator('#status').boundingBox();
-    expect(box.x).toBeGreaterThanOrEqual(title.x + title.width);
-    expect(box.y).toBeLessThan(title.y + title.height);
+    // In the line under the title, or beside it in a wide window.
+    await expect(page.locator('#nowArt')).toBeVisible();
+    const under = await btn.boundingBox(), line = await page.locator('#status .st').first().boundingBox();
+    expect(under.x).toBeGreaterThanOrEqual(line.x + line.width);
+    expect(under.y).toBeLessThan(line.y + line.height);
+    await page.setViewportSize({ width: 1000, height: 844 });
+    const wide = await btn.boundingBox(), text = await page.locator('#status').boundingBox();
+    expect(wide.x).toBeGreaterThanOrEqual(text.x + text.width);
+    expect(wide.y).toBeLessThan(text.y + text.height);
   });
 
   test('the switch hides it on this phone, the saved songs stay', async ({ phone }) => {

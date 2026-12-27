@@ -15,17 +15,20 @@
 <style>
 :root {
   color-scheme:dark;
-  --bg:#1a1a1a; --card:#242424; --card2:#2a2a2a; --line:#3a3a3a; --fg:#eee; --muted:#9e9e9e; --accent:#e88; --beta:#ffb74d;
+  --bg:#1a1a1a; --card:#242424; --card2:#2a2a2a; --line:#3a3a3a; --fg:#eee; --muted:#bdbdbd; --accent:#e88; --beta:#ffb74d;
   --hover:#333; --press:#3d3d3d; --nowgrad1:#2c2c2c; --nowgrad2:#242424;
-  --ph:#9e9e9e; --ctl-edge:#7a7a7a;
+  --ph:#9e9e9e; --ctl-edge:#808080;
 }
 /* --ph is the placeholder text of a field, --ctl-edge the border of a control
    (a field, a button, a picker) where its edge is what tells it from the card
    around it (discussion #2476, WCAG 2.1 AA on the Find tab): the placeholder
    reaches 4.5:1 on the field and the edge 3:1 on the card and on the field's
-   own fill in every theme. Dark: placeholder 5.4:1 on #2a2a2a, edge 3.6:1 on
-   the card and 3.3:1 on the fill. --line stays for the dividers, which only
-   decorate. */
+   own fill in every theme. Dark: placeholder 5.4:1 on #2a2a2a, edge 3.9:1 on
+   the card and 3.6:1 on the fill. --line stays for the dividers and the edges
+   of cards, which only decorate.
+   --muted, the secondary text (artist, station song, key number, hints), is
+   7.4:1 or more on every dark surface: at 5.2:1 it met AA and was still hard
+   to read on a phone (discussion #2796). */
 /* Light theme: the greyscale tokens flip to a light palette and the coral
    accent is darkened so it keeps contrast on white. color-scheme:light also
    makes the native volume slider track render light. Muted text and the
@@ -35,7 +38,7 @@ html.a11y-light {
   color-scheme:light;
   --bg:#f4f4f5; --card:#ffffff; --card2:#ececef; --line:#d4d4d8; --fg:#1a1a1a; --muted:#44474d; --accent:#a8321f; --beta:#8a4b00;
   --hover:#e6e6ea; --press:#dadade; --nowgrad1:#ffffff; --nowgrad2:#f0f0f3;
-  --ph:#5f6168; --ctl-edge:#85858b;
+  --ph:#5f6168; --ctl-edge:#808086;
 }
 /* High-contrast theme: black base, pure-white text and borders, a bright
    accent. Also seeded automatically on first run when the OS asks for more
@@ -183,7 +186,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
    value per theme so it stays readable on white and in high contrast. */
 .phone-beta-pill { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px; border:1px solid var(--beta); color:var(--beta); font-size:9px; font-weight:700; letter-spacing:.4px; vertical-align:middle; white-space:nowrap; cursor:help; }
 .phone-beta-pill:empty { display:none; }
-.nowcard { padding:12px 16px 14px; background:linear-gradient(180deg,var(--nowgrad1),var(--nowgrad2)); }
+.nowcard { padding:10px 16px; background:linear-gradient(180deg,var(--nowgrad1),var(--nowgrad2)); }
 /* The station or stream name in Now Playing is in the normal text colour, bold:
    the red accent read as an error there (#1587). Red stays for buttons,
    selection and sliders. */
@@ -233,7 +236,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 /* A track the speaker can jump in (a music-library file, discussion #1207):
    the bar is a slider. The 4px line stays what is drawn; the pseudo-element
    makes it big enough for a thumb. Radio never gets this class. */
-.trackprog .tbar.seek { position:relative; overflow:visible; cursor:pointer; touch-action:none; }
+.trackprog .tbar.seek { position:relative; overflow:visible; cursor:pointer; touch-action:none; background:var(--ctl-edge); }
 .trackprog .tbar.seek::before { content:""; position:absolute; left:0; right:0; top:-12px; bottom:-12px; }
 .trackprog .tbar.seek:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
 .trackprog .tbar.seeking .tfill { transition:none; }
@@ -300,9 +303,9 @@ button.btn.armed { border-color:var(--accent); color:var(--accent); font-weight:
 .joinbtn { border-color:var(--accent); color:var(--accent); }
 .leavebtn { width:38px; font-size:20px; color:var(--muted); margin-left:auto; }
 .joinbtn[disabled], .leavebtn[disabled] { opacity:.55; }
-/* The speaker is gone: dim the card so the state is visible at arm's length,
-   not only readable in the line of text. */
-#statusCard.offline { opacity:.6; }
+/* The speaker is gone: its name goes to --muted, never the whole card to an
+   opacity, which left the text at 2.9:1 (docs/UI-2.0.md). */
+#statusCard.offline .now { color:var(--muted); }
 /* Inside the group card the button carries the speaker's name, so it needs to
    size to its text instead of the 46px square used next to a peer row. */
 .joinbtn-named { width:auto; padding:0 12px; font-size:14px; height:38px; }
@@ -310,7 +313,6 @@ button.btn.armed { border-color:var(--accent); color:var(--accent); font-weight:
 #groupAdd:empty { display:none; }
 button.btn:active { background:var(--press); }
 @media (hover:hover) { button.btn:hover, a.btn:hover { background:var(--hover); } .preset:hover { background:var(--hover); } }
-.volrock .volstep { flex-shrink:0; padding:6px 12px; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
 /* All six keys are one size. Grid rows are sized by their content, so a name
    that wraps or a Pandora key's service line made its row taller than the
@@ -328,7 +330,7 @@ button.btn:active { background:var(--press); }
 /* Nor does the key beside the editor: it keeps its own height (#1587). */
 #presets:has(.renaming) .preset:not(.renaming) { align-self:start; }
 .grid-note { grid-column:1 / -1; color:var(--muted); font-size:13px; padding:2px 2px 4px; }
-.preset { position:relative; background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:14px; cursor:pointer; min-height:80px; display:flex; flex-direction:column; justify-content:center; transition:background .15s, transform .15s; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.preset { position:relative; background:var(--card2); border:1px solid var(--ctl-edge); border-radius:10px; padding:10px 14px; cursor:pointer; min-height:80px; display:flex; flex-direction:column; justify-content:center; transition:background .15s, transform .15s; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .preset.holding { transform:scale(.96); }
 /* Holding a key saves what plays onto it: the key fills from the start edge
    and is full in the moment the save goes out (attachHoldSave sets --hold-ms).
@@ -350,13 +352,13 @@ button.btn:active { background:var(--press); }
    40px target in the corner a thumb reaches for last, because the big target on
    this tile is the key itself: a mis-tap must play the station, not open an
    editor. */
-.preset .ren { position:absolute; top:0; inset-inline-end:0; width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:none; border:0; border-radius:10px; color:var(--muted); font-size:16px; line-height:1; cursor:pointer; padding:0; }
+.preset .ren { position:absolute; top:0; inset-inline-end:0; width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:none; border:0; border-radius:10px; color:var(--muted); font-size:16px; line-height:1; cursor:pointer; padding:0 0 4px; }
 @media (hover:hover) { .preset .ren:hover { color:var(--fg); background:var(--hover); } }
 .preset.renaming { cursor:default; }
 /* The key inherits user-select:none from the tile above (it exists so a long
    press does not select the label instead of saving); without this the field
    could not be selected or corrected. */
-.preset .renin { width:100%; box-sizing:border-box; margin-top:4px; min-height:40px; padding:6px 8px; font-size:15px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); -webkit-user-select:text; user-select:text; }
+.preset .renin { width:100%; box-sizing:border-box; margin-top:4px; min-height:40px; padding:6px 8px; font-size:15px; border-radius:8px; border:1px solid var(--ctl-edge); background:var(--card); color:var(--fg); -webkit-user-select:text; user-select:text; }
 .preset .renrow { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .preset .renrow button.btn { flex:1; min-height:40px; padding:6px; font-size:13px; }
 .preset .renclr { width:100%; margin-top:6px; min-height:40px; padding:6px; font-size:13px; }
@@ -369,17 +371,23 @@ button.btn:active { background:var(--press); }
 .preset .renrow button.btn.danger { color:var(--accent); border-color:var(--accent); }
 .preset:active { background:var(--press); }
 .preset:focus-visible { outline-offset:-2px; }
-.preset .num { font-size:11px; color:var(--muted); }
+.preset .num { font-size:11px; line-height:15px; color:var(--muted); }
 /* The press on the remote beside a second-row key's number (#1077).
    Quiet text in brackets, "#7 (1 ×2)": a second name of the key, so no edge
    that gives it the weight of a control. */
 .khint { margin-inline-start:0.3em; font-weight:400; color:var(--muted); white-space:nowrap; }
-/* The streaming service of a key that is not radio: "#4 Spotify". No colour
-   and no dot, which read like a status. The line ends before the three dots in
-   the corner; a word that does not fit goes under the number. So does the
-   "(5 ×2)" of a second-row key, which ran into the dots on a 320px phone. */
-.preset .num:has(.svc, .khint)::before { content:''; float:right; float:inline-end; width:16px; height:1em; }
-.preset .svc { font-weight:600; white-space:nowrap; }
+/* Where a key's music comes from: "#4 Spotify", "#1 Radio". No colour and no
+   dot, which read like a status. The line ends before the three dots in
+   the corner; a word that does not fit goes under the number, below the dots.
+   So does the "(5 ×2)" of a second-row key, which ran into the dots on a 320px
+   phone. The room kept free is 18px high and must stay within the number's
+   line and the name's margin (15px + 4px): any higher and it takes 16px from
+   the name's first line. Hence the fixed line height above, which no font
+   changes. */
+.preset .num:has(.svc, .khint)::before { content:''; float:right; float:inline-end; width:18px; height:18px; }
+.preset .svc { font-weight:600; white-space:nowrap; display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:top; }
+/* The switch in the keys' menu is off (#2796). */
+#presets.no-src .svc { display:none; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
 /* On a 320px phone "Deutsch-" is a hair wider than the text beside the logo. */
 @media (max-width:340px) { .preset .name { font-size:14px; } .preset .svc, .preset .khint { font-size:10px; } }
@@ -397,6 +405,18 @@ button.btn:active { background:var(--press); }
    browser's own image menu, which would cancel the hold. */
 .preset .art { width:40px; height:40px; flex:none; border-radius:6px; object-fit:cover; background:var(--card); pointer-events:none; }
 .preset .txt { min-width:0; overflow-wrap:anywhere; }
+/* A phone with a wide font still gets "iHeartRadio" beside the picture. */
+@media (max-width:340px) { .preset { padding-inline:10px; } .preset.has-art { gap:8px; } .preset .art { width:36px; height:36px; } .preset .num:has(.svc, .khint)::before { width:22px; } }
+/* Extra large text on a phone left a key's words about three letters
+   beside the picture, and the heading one letter: the picture goes above the
+   words there and the heading gets the room at the line's ends. */
+@media (max-width:400px) { html.a11y-scale-xl .preset.has-art { flex-direction:column; align-items:flex-start; } }
+@media (max-width:360px) {
+  html.a11y-scale-xl .phead #lblPresets { margin-inline:2px !important; }
+  html.a11y-scale-xl .phtools { right:0; gap:0; }
+  html.a11y-scale-xl :is(.rowsw button, .kabtn) { min-width:36px; }
+  html.a11y-scale-xl .rowsw button .seg { padding:0 6px; }
+}
 .preset.empty { color:var(--muted); border-style:dashed; cursor:default; }
 .preset.active { border-color:transparent; box-shadow:0 0 0 2px var(--accent) inset; }
 .preset.active .num { color:var(--accent); }
@@ -442,7 +462,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
    under it, right-aligned, over the keys; Transfer (#1591) is its entry. */
 .kamenu { position:relative; }
 .kabtn { position:relative; min-width:44px; height:44px; padding:0; margin:0; background:none; border:0; color:var(--fg); font:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent; }
-.kabtn .seg { display:flex; align-items:center; justify-content:center; height:26px; min-width:34px; box-sizing:border-box; padding:0 7px; border:1px solid var(--line); border-radius:8px; background:var(--card2); }
+.kabtn .seg { display:flex; align-items:center; justify-content:center; height:26px; min-width:34px; box-sizing:border-box; padding:0 7px; border:1px solid var(--ctl-edge); border-radius:8px; background:var(--card2); }
 .kabtn[aria-expanded="true"] .seg, .kamenu.on .kabtn .seg { background:color-mix(in srgb, var(--accent) 18%, var(--card2)); border-color:var(--accent); }
 .kabtn:focus-visible { outline:none; }
 .kabtn:focus-visible .seg { outline:2px solid var(--accent); outline-offset:1px; }
@@ -450,11 +470,13 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .kalist[hidden] { display:none; }
 .kaitem { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; box-sizing:border-box; padding:8px 12px; margin:0; background:none; border:0; border-radius:8px; color:var(--fg); font:inherit; font-size:15px; text-align:start; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .kaitem[hidden] { display:none; }
+.kaitem[aria-checked="false"] .tick { display:none; }
+.kaitem svg { flex:none; }
 .kaitem:hover, .kaitem:focus-visible { background:var(--card2); outline:none; }
 .kaitem:focus-visible { box-shadow:0 0 0 2px var(--accent) inset; }
 .xfercard { margin-top:0; }
 /* Also the two pickers of the alarm editor. */
-.xfsel { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:4px 0 10px; padding:8px 10px; font:inherit; font-size:15px; border-radius:8px; border:1px solid var(--line); background:var(--card2); color:var(--fg); }
+.xfsel { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:4px 0 10px; padding:8px 10px; font:inherit; font-size:15px; border-radius:8px; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--fg); }
 .xfercard .xfwarn { margin:0 0 10px; padding:6px 10px; border-left:3px solid #d97706; font-size:13px; line-height:1.4; }
 .xfercard .xfnote { margin:0 0 10px; font-size:13px; line-height:1.4; color:var(--muted); }
 .xfercard .xfto { display:block; font-size:13px; color:var(--muted); }
@@ -468,7 +490,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .pickhead > :first-child { flex:1 1 auto; min-width:0; margin:0; }
 .rowsw { display:inline-flex; flex:none; margin-left:auto; }
 .rowsw button { position:relative; min-width:44px; height:44px; padding:0; margin:0; background:none; border:0; color:var(--muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; -webkit-tap-highlight-color:transparent; }
-.rowsw button .seg { display:block; flex:1; min-height:26px; line-height:24px; box-sizing:border-box; padding:0 10px; text-align:center; white-space:nowrap; border:1px solid var(--line); background:var(--card2); }
+.rowsw button .seg { display:block; flex:1; min-height:26px; line-height:24px; box-sizing:border-box; padding:0 10px; text-align:center; white-space:nowrap; border:1px solid var(--ctl-edge); background:var(--card2); }
 .rowsw button:first-child .seg { border-radius:8px 0 0 8px; }
 .rowsw button:last-child .seg { border-radius:0 8px 8px 0; border-left:0; }
 .rowsw button[aria-pressed="true"] { color:var(--fg); }
@@ -486,7 +508,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .row2hint { margin:-2px 12px 6px; font-size:12px; line-height:16px; color:var(--muted); }
 /* Under the hint the six empty keys are a little shorter, so it costs
    the page no height and the last keys still end above the tab bar. */
-#presets.row2-empty .preset { min-height:68px; }
+#presets.row2-empty .preset { min-height:60px; }
 .row2hint.save { margin:6px 12px 2px; }
 #row2Hint:not([hidden]) { display:flex; align-items:flex-start; gap:8px; }
 #row2Hint .rh-txt { flex:1; min-width:0; }
@@ -549,7 +571,7 @@ html.ui2 header .dev.has-wifi .chev { grid-column:4; }
 }
 @media (max-width:440px) { html:not(.ui2) header .dev.has-wifi .spk { display:none; } }
 .sponsors { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:340px; margin:0 auto 8px; }
-.sponsors a.btn { min-height:44px; font-size:13px; background:transparent; border-color:var(--line); color:var(--muted); font-weight:500; }
+.sponsors a.btn { min-height:44px; font-size:13px; background:transparent; border-color:var(--ctl-edge); color:var(--muted); font-weight:500; }
 @media (hover:hover) { .sponsors a.btn:hover { background:var(--card2); color:var(--fg); } }
 /* Recommend STR: buttons come resolved from /share.json (generated from the
    website registry), so nothing here knows a platform. --sb is the registry
@@ -565,7 +587,7 @@ html.ui2 header .dev.has-wifi .chev { grid-column:4; }
 .share-note { margin:0; font-size:12px; line-height:1.4; color:var(--muted); }
 .share-reset { background:none; border:0; padding:4px 0; color:var(--muted); font:inherit; font-size:12px; text-decoration:underline; cursor:pointer; }
 .share-form { display:flex; flex-direction:column; gap:6px; font-size:13px; width:100%; }
-.share-form input, .share-fallback input { min-height:44px; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:var(--card2); color:var(--fg); font:inherit; width:100%; box-sizing:border-box; }
+.share-form input, .share-fallback input { min-height:44px; padding:6px 10px; border-radius:8px; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--fg); font:inherit; width:100%; box-sizing:border-box; }
 .share-form input[aria-invalid="true"] { border-color:var(--accent); }
 .share-form-btns { display:flex; gap:8px; flex-wrap:wrap; }
 .share-fallback { margin-top:10px; font-size:13px; }
@@ -593,7 +615,7 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
    header controls used to be 36px tall, below what a thumb reliably hits, and
    this one switches the speaker off, so both are now a 44px square. The header
    row was already that tall once the name button grew, so nothing moves. */
-.pwr { display:inline-flex; align-items:center; justify-content:center; flex:none; min-height:44px; min-width:44px; padding:6px 10px; margin-right:8px; background:var(--card2); color:var(--muted); border:1px solid var(--line); border-radius:8px; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
+.pwr { display:inline-flex; align-items:center; justify-content:center; flex:none; min-height:44px; min-width:44px; padding:6px 10px; margin-right:8px; background:var(--card2); color:var(--muted); border:1px solid var(--ctl-edge); border-radius:8px; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
 .pwr svg { display:block; }
 .pwr.active { background:var(--press); }
 .pwr:active { background:var(--press); }
@@ -607,14 +629,14 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
 @media (hover:hover) { .pwr.on:hover { background:var(--accent); } }
 /* "Aa" display-options menu (text size + theme), pinned to the header's right. */
 .a11y { position:relative; flex:none; }
-.a11y-trigger { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:6px 11px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-size:15px; font-weight:700; letter-spacing:-.5px; cursor:pointer; }
+.a11y-trigger { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:6px 11px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-size:15px; font-weight:700; letter-spacing:-.5px; cursor:pointer; }
 .a11y-trigger:active { background:var(--press); }
 .a11y-menu { position:absolute; top:calc(100% + 6px); right:0; z-index:50; padding:12px; min-width:228px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
 .a11y-menu[hidden] { display:none; }
 .a11y-group + .a11y-group { margin-top:12px; }
 .a11y-glabel { font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px; }
 .a11y-seg { display:flex; gap:6px; }
-.a11y-seg button { flex:1; min-height:44px; padding:8px 6px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-size:13px; line-height:1.15; cursor:pointer; }
+.a11y-seg button { flex:1; min-height:44px; padding:8px 6px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-size:13px; line-height:1.15; cursor:pointer; }
 .a11y-seg button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
 @media (hover:hover) { .a11y-trigger:hover, .a11y-seg button:hover { background:var(--hover); } }
 /* Pull-to-refresh indicator: a home-screen PWA has no browser reload button,
@@ -682,14 +704,9 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
    because it must never lie, and because a stereo pair is a THIRD scope that a
    silent takeover has nowhere to put. */
 .scope { display:flex; gap:6px; margin-bottom:10px; }
-.scope button { flex:1; min-width:0; min-height:44px; padding:6px 4px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.15; cursor:pointer; overflow-wrap:anywhere; }
+.scope button { flex:1; min-width:0; min-height:44px; padding:6px 4px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.15; cursor:pointer; overflow-wrap:anywhere; }
 .scope button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
 .scope[hidden] { display:none; }
-/* Volume in two rows: the rockers get full width so they survive 320px at 1.30x
-   zoom, where a single row collapsed the slider to a couple of thumb widths. */
-.volrock { display:grid; grid-template-columns:auto 1fr 1fr; gap:8px; margin-bottom:8px; }
-.volrock .btn { min-height:52px; font-size:22px; }
-.volrock #volMute { font-size:18px; padding:6px 14px; }
 .volslide { display:flex; align-items:center; gap:12px; }
 .volslide input[type=range] { flex:1 1 auto; min-width:0; accent-color:var(--accent); height:44px; background:transparent; }
 .volslide input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:24px; height:24px; border-radius:50%; background:var(--accent); }
@@ -705,6 +722,23 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 /* - and + beside the start volume slider: a finger hits an exact level with
    them, which the slider alone makes fiddly (idea from a user, 2026-12-21). */
 .volslide .volstep { flex-shrink:0; padding:6px 12px; touch-action:manipulation; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+
+/* Mute, minus, the slider, plus and the number (#2796). In one row on a phone
+   while the slider keeps about 110px; where it would not (a 320px phone, the
+   larger text sizes) and in a wide window the buttons fill a row of their own
+   and the slider the next. The custom properties are the whole
+   difference: do minus and plus grow, how wide is the slider at least, do
+   slider and number come after plus, and the sizes. */
+.volbar { --grow:1; --slide:calc(100% - 60px); --late:1; --pull:-8px; --gap:8px; --mute:54px; --num:40px; flex-wrap:wrap; gap:0 var(--gap); margin-bottom:var(--pull); }
+.volbar .volstep { flex:var(--grow) 0 44px; min-width:44px; min-height:48px; padding:6px 0; font-size:22px; line-height:1; }
+.volbar #volMute { flex:0 0 var(--mute); }
+.volbar #vol { flex:1 1 var(--slide); order:var(--late); }
+.volbar .val { order:var(--late); flex:0 0 var(--num); width:var(--num); min-width:0; }
+@media (min-width:354px) and (max-width:599px) { html:not(.a11y-scale-l):not(.a11y-scale-xl) .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:5px; --mute:44px; --num:34px; } }
+@media (min-width:405px) and (max-width:599px) { html.a11y-scale-l .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:5px; --mute:44px; --num:34px; } }
+@media (min-width:458px) and (max-width:599px) { html.a11y-scale-xl .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:5px; --mute:44px; --num:34px; } }
+/* In two rows the slider's empty lower half reaches into the card's padding
+   (--pull): the control is a finger high and the line in it is not. */
 
 /* A line of state under a heading, so a panel can answer without being opened. */
 .sum { font-size:13px; color:var(--muted); margin:-4px 0 10px; line-height:1.35; }
@@ -747,9 +781,9 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 /* Every control shows its edge at 3:1 against the card (WCAG 2.1 AA, 1.4.11):
    --line was 1.4:1 there. First only on the Find tab (discussion #2476), now
    on every tab (#1587). A pressed, active or armed button keeps its accent
-   edge, so do the buttons drawn in a colour of their own (join, delete, move),
+   edge, so do the buttons drawn in a colour of their own (delete, move),
    and the drag handle, which has no frame, keeps none. */
-button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip):not(.joinbtn):not(.danger):not(.xfgo),
+button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip):not(.danger):not(.xfgo),
 a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-edge); }
 /* A row is the name plus ONE flex item, .sbtns, that holds all its buttons.
    The row wraps: once the name would get narrower than its 5em basis, the
@@ -890,7 +924,7 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 /* The slot picker shows what each key currently holds, so "save" never silently
    overwrites a station someone still wants. */
 .slotpick { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.slotpick button { min-height:56px; text-align:left; padding:8px 10px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.25; cursor:pointer; overflow-wrap:anywhere; }
+.slotpick button { min-height:56px; text-align:left; padding:8px 10px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.25; cursor:pointer; overflow-wrap:anywhere; }
 .slotpick button.saving { background:color-mix(in srgb, var(--accent) 25%, var(--card2)); }
 .slotpick button .sn { display:block; color:var(--muted); font-size:11px; }
 .msg { font-size:13px; line-height:1.4; color:var(--muted); margin-top:8px; }
@@ -989,7 +1023,7 @@ html.ui2 header .devwrap { margin-left:0; flex:1 1 auto; }
    could not be tapped. One row instead, the card's grid wraps the name. */
 html.ui2 header { flex-wrap:nowrap; }
 html.ui2 header .devwrap { order:0; }
-html.ui2 header .dev, html.ui2 header .dev.haspeers { display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:8px; align-items:center; width:100%; min-height:48px; padding:6px 10px; text-align:start; cursor:pointer; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+html.ui2 header .dev, html.ui2 header .dev.haspeers { display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:8px; align-items:center; width:100%; min-height:48px; padding:6px 10px; text-align:start; cursor:pointer; border:1px solid var(--ctl-edge); border-radius:10px; background:var(--card); }
 html.ui2 header .dev .spk { display:inline; grid-column:1; grid-row:1 / span 2; color:var(--accent); }
 html.ui2 header #devName { grid-column:2; grid-row:1; }
 html.ui2 header .dev .u2-status { grid-column:2; grid-row:2; font-size:12px; font-weight:400; color:var(--muted); line-height:1.3; }
@@ -997,6 +1031,15 @@ html.ui2 header .dev .u2-status:empty { display:none; }
 html.ui2 header .dev .chev { display:inline; grid-column:3; grid-row:1 / span 2; font-size:12px; transition:transform .15s; }
 html.ui2 header .dev.u2-open .chev { transform:rotate(180deg); }
 html.ui2 header .dev .cnt { display:none !important; }
+/* "Playing" beside the Wi-Fi mark broke its last letter off on a 320px phone. */
+@media (max-width:340px) { html.ui2 header .dev, html.ui2 header .dev.haspeers { column-gap:4px; padding-inline:7px; } }
+@media (max-width:400px) { html.ui2.a11y-scale-xl header .dev, html.ui2.a11y-scale-xl header .dev.haspeers { column-gap:4px; padding-inline:7px; } html.ui2.a11y-scale-xl header .dev .spk { display:none; } }
+/* Extra large text on a 320px phone: the two icons give their room to the
+   name, which stood there four letters a line, the status one. */
+@media (max-width:360px) {
+  html.ui2.a11y-scale-xl header > img, html.ui2.a11y-scale-xl header .dev .spk { display:none; }
+  html.ui2.a11y-scale-xl header .pwr { margin-right:0; }
+}
 html.ui2 header .dev.u2-off .spk { color:var(--muted); }
 #u2List #peersCard { margin-top:0; margin-bottom:0; border-color:var(--accent); }
 html.ui2 header .dev.u2-open { border-color:var(--accent); }
@@ -1012,10 +1055,6 @@ html.ui2 #lblSupport { font-size:13px; font-weight:400; line-height:1.4; }
 .u2-self .u2-pn { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; }
 .u2-tag, .u2-offword { flex:none; font-size:12px; color:var(--muted); }
 .u2-offword { margin-inline-start:auto; }
-/* An offline speaker is greyed with --muted, never with opacity, so its name
-   keeps its contrast (docs/UI-2.0.md). */
-html.ui2 #statusCard.offline { opacity:1; }
-html.ui2 #statusCard.offline .now { color:var(--muted); }
 .u2-note p { margin:8px 0 0; font-size:13px; line-height:1.4; }
 .u2-btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .u2-btns .btn { flex:1 1 auto; }
@@ -1034,24 +1073,45 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 /* The saved songs (#2686): the thumbs up buttons (a toggle, pressed when the
    song is in the list), the card under Recently played and the drawing of
    the remote whose thumbs up key is highlighted. */
-.ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; filter:grayscale(1); }
+.ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--ctl-edge); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; filter:grayscale(1); }
 .ss-thumb[aria-pressed="true"] { filter:none; border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 22%, var(--card2)); }
 .ss-thumb:disabled { opacity:.5; }
-/* Now playing: what plays on the left, its small buttons beside it, so they
-   take no row of their own (discussion #2796). Only a narrow phone with large
-   text moves them under the title, which would be cut after a few letters. */
-.now-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
-.now-row #status { flex:1 1 110px; min-width:0; }
-/* The cover of the running song (discussion #2796). */
+/* The cover of the running song or the station's logo (discussion #2796). */
 .now-art { flex:0 0 auto; line-height:0; }
-.now-art .art { width:clamp(72px, 22vw, 88px); height:clamp(72px, 22vw, 88px); border-radius:8px; object-fit:cover; background:var(--card2); }
-.now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; margin-inline-start:auto; }
+.now-art .art { width:64px; height:64px; border-radius:8px; object-fit:cover; background:var(--card2); }
+.now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+.now-acts:not(:has(> :not([hidden]))) { display:none; }
 .now-acts .btn.fav-star { width:44px; min-width:44px; min-height:44px; padding:0; font-size:18px; line-height:1; color:var(--accent); }
 .now-acts .btn.fav-star[hidden], #nowFavAsk:empty { display:none; }
 .now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; border-radius:8px; }
+/* Now playing (discussion #2796). On a phone: the picture, the title beside
+   it, and under both one line with the artist or state and the small buttons,
+   the same for a song's cover and a station's logo. #status has no box of its
+   own there, so its title and its lines are placed one by one. In a wide
+   window everything stands in one row. */
+.now-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:6px 10px; }
+.now-main, .now-main #status { display:contents; }
+.now-art { grid-area:1 / 1; }
+.now-row .now { grid-area:1 / 2 / auto / -1; }
+.now-art[hidden] ~ .now-main .now { grid-column:1 / -1; }
+.now-sub { grid-area:2 / 1 / auto / 3; min-width:0; overflow-wrap:anywhere; }
+.now-acts { grid-area:2 / 3; }
+@media (min-width:600px) {
+  .now-row, .now-main { display:flex; }
+  .now-main { flex:1 1 110px; min-width:0; align-items:center; gap:10px; }
+  .now-main #status { display:block; flex:1 1 110px; min-width:0; }
+  .now-art .art { width:88px; height:88px; }
+}
+/* Extra large text on a 320px phone: the picture gives room to the title and
+   the buttons get a line of their own. */
+@media (max-width:360px) {
+  html.a11y-scale-xl .now-art .art { width:48px; height:48px; }
+  html.a11y-scale-xl .now-sub { grid-column:1 / -1; }
+  html.a11y-scale-xl .now-acts { grid-area:3 / 1 / auto / -1; }
+}
 /* The heart that stands for the 👍 while STR's Spotify plays: an outline, and
    filled only while the song is known to be in Liked Songs. */
-.now-acts .ss-thumb.heart { filter:none; border:1px solid var(--line); background:var(--card2); color:var(--accent); }
+.now-acts .ss-thumb.heart { filter:none; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--accent); }
 .ss-thumb.heart svg { display:block; margin:auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
 .ss-thumb.heart[aria-pressed="true"] svg { fill:currentColor; }
 #ssNowNote:empty { display:none; }
@@ -1297,8 +1357,10 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="label" id="lblNow">Now playing</div>
 <div class="now-row">
 <span class="now-art" id="nowArt" hidden></span>
+<div class="now-main">
 <div id="status"><span class="now">Loading&hellip;</span></div>
 <div class="now-acts"><button type="button" class="btn fav-star" id="nowFav" hidden></button><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song">&#128077;</button></span></div>
+</div>
 </div>
 <div class="trackprog" id="trackProg" style="display:none">
 <span class="tt" id="trackEl">0:00</span>
@@ -1324,13 +1386,11 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <button type="button" data-scope="group" aria-pressed="false" id="scopeGroup">Group</button>
 <button type="button" data-scope="pair" aria-pressed="false" id="scopePair" hidden>Pair</button>
 </div>
-<div class="volrock">
+<div class="volslide volbar">
 <button class="btn volstep" id="volMute" onclick="toggleMute()" aria-label="Mute" aria-pressed="false" title="Mute"><svg class="ic-on" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path><path d="M19.3 5.7a9 9 0 0 1 0 12.6"></path></svg><svg class="ic-off" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><line x1="16" y1="9.5" x2="21" y2="14.5"></line><line x1="21" y1="9.5" x2="16" y2="14.5"></line></svg></button>
 <button class="btn volstep" id="volDown" aria-label="Quieter">&minus;</button>
-<button class="btn volstep" id="volUp" aria-label="Louder">+</button>
-</div>
-<div class="volslide">
 <input type="range" id="vol" min="0" max="100" value="0" aria-label="Volume" oninput="onVol(this.value)">
+<button class="btn volstep" id="volUp" aria-label="Louder">+</button>
 <span class="val" id="volval">0</span>
 </div>
 <div class="msg" id="volScopeHint" hidden></div>
@@ -1370,7 +1430,8 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="label" id="lblPresets" style="margin:12px 12px 6px">Keys</div>
 <!-- The tools of the heading line: the 1x/2x switch and, at the end of the
      line, the "More key actions" menu (the "..." the desktop app keeps by its
-     keys, #1587) holding Transfer (copy these keys to other speakers, #1591).
+     keys, #1587) holding Transfer (copy these keys to other speakers, #1591)
+     and the switch for the source names on the keys (#2796).
      Hidden while neither is offered. -->
 <div class="phtools" id="presetTools" hidden>
 <div class="rowsw" id="presetRowSw" role="group" aria-label="Key rows" hidden></div>
@@ -1378,6 +1439,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <button type="button" class="kabtn" id="btnKeyActs" aria-haspopup="menu" aria-expanded="false" aria-controls="keyActsMenu" aria-label="More key actions" title="More key actions"><span class="seg"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></span></button>
 <div class="kalist" id="keyActsMenu" role="menu" aria-labelledby="btnKeyActs" hidden>
 <button type="button" class="kaitem" id="btnXfer" role="menuitem" tabindex="-1" aria-controls="xferCard" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="14" rx="2"></rect><path d="M10 12h11"></path><path d="M17 8l4 4-4 4"></path></svg><span id="btnXferLbl">Transfer</span></button>
+<button type="button" class="kaitem" id="btnKeySrc" role="menuitemcheckbox" aria-checked="true" tabindex="-1" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path class="tick" d="M7.5 12.5l3 3 6-7"></path></svg><span id="btnKeySrcLbl">Show source on keys</span></button>
 </div>
 </div>
 </div>
@@ -1937,6 +1999,8 @@ function pickDict(){
   for (var kM in baseM) out[kM] = (selM[kM] != null ? selM[kM] : baseM[kM]);
   var baseSS = I18NSS.en, selSS = I18NSS[code] || baseSS;
   for (var kSS in baseSS) out[kSS] = (selSS[kSS] != null ? selSS[kSS] : baseSS[kSS]);
+  var baseKS = I18NKS.en, selKS = I18NKS[code] || baseKS;
+  for (var ks in baseKS) out[ks] = (selKS[ks] != null ? selKS[ks] : baseKS[ks]);
   var baseST = I18NST.en, selST = I18NST[code] || baseST;
   for (var kST in baseST) out[kST] = (selST[kST] != null ? selST[kST] : baseST[kST]);
   var baseWF = I18NWF.en, selWF = I18NWF[code] || baseWF;
@@ -2255,6 +2319,32 @@ var I18NSS = {
   fi:{ssNowShow:"Näytä 👍/♥-painike kohdassa ”Nyt soi”",ssLike:"Lisää Tykättyihin kappaleisiin ja tallennettuihin kappaleisiin",ssUnlike:"Tykätyissä kappaleissa. Paina uudelleen poistaaksesi sen sieltä ja tallennetuista kappaleista",ssLiked:"Lisätty Tykättyihin kappaleisiin: {{song}}",ssUnliked:"Poistettu Tykätyistä kappaleista: {{song}}",ssLikeFail:"Spotify ei muuttanut Tykättyjä kappaleitasi",ssTitle:"Tallennetut kappaleet",ssHowtoTitle:"Näin täytät listan",ssHowto:"Kun kappale soi radiosta, musiikkikirjastostasi, Spotifysta, Pandorasta tai iHeartRadiosta, paina 👍 kaiuttimen kaukosäätimestä. Kappale tulee tänne, ja STR:n Spotifyssa myös Tykätyt kappaleet -listaan. 👎 30 sekunnin sisällä poistaa sen.",ssHowtoOld:"Joissakin vanhemmissa kaukosäätimissä ei ole peukalonäppäimiä. Kappaleiden vieressä olevat 👍 painikkeet kohdassa Viimeksi soitetut ja soittimessa tekevät saman.",ssRemoteAlt:"Kaukosäädin, jonka peukku ylös -näppäin on korostettu",ssEmpty:"Ei vielä tallennettuja kappaleita",ssSave:"Tallenna kappale",ssUnsave:"Tallennettu. Paina uudelleen poistaaksesi sen tallennetuista kappaleista",ssSaved:"Tallennettu: {{song}}",ssRemoved:"Poistettu: {{song}}",ssNoInfo:"Tämä asema ei juuri nyt lähetä kappaletietoja, joten tallennettavaa ei ole.",ssUnsupported:"Tämä tulo ei kerro kappaleiden nimiä, joten mitään ei voi tallentaa.",ssSearch:"Hae Spotifysta",ssCopy:"Kopioi",ssCopied:"Kopioitu.",ssRemove:"Poista",ssUndo:"Kumoa",ssPlay:"Toista",ssPlaylist:"Spotify-soittolista palvelussa {{site}}",ssPlaylistHint:"{{count}} kappaletta kopioitu. Liitä ne juuri avautuneen sivun tekstikenttään ja kirjaudu siellä Spotifyyn.",ssNearly:"{{count}}/{{max}} kappaletta tallennettu. Yli {{max}} vanhimmat putoavat pois.",ssFull:"Lista on täynnä ({{max}} kappaletta). Jokainen uusi kappale työntää vanhimman pois.",ssFailed:"Se ei onnistunut: {{error}}",ssShowAll:"Näytä kaikki ({{count}})",ssShowFewer:"Näytä vähemmän"},
   it:{ssNowShow:"Mostra il pulsante 👍 o ♥ in «In riproduzione»",ssLike:"Aggiungi ai Brani che ti piacciono e ai tuoi brani salvati",ssUnlike:"Nei tuoi Brani che ti piacciono. Premi di nuovo per toglierlo da lì e dai tuoi brani salvati",ssLiked:"Aggiunto ai Brani che ti piacciono: {{song}}",ssUnliked:"Tolto dai Brani che ti piacciono: {{song}}",ssLikeFail:"Spotify non ha modificato i tuoi Brani che ti piacciono",ssTitle:"Brani salvati",ssHowtoTitle:"Come riempire questo elenco",ssHowto:"Mentre suona un brano, dalla radio, dalla tua libreria musicale, da Spotify, Pandora o iHeartRadio, premi 👍 sul telecomando dell’altoparlante. Il brano arriva qui e, con lo Spotify di STR, anche nei tuoi Brani che ti piacciono. 👎 entro 30 secondi lo toglie di nuovo.",ssHowtoOld:"Alcuni telecomandi più vecchi non hanno i tasti pollice. I pulsanti 👍 accanto ai brani in Ascoltati di recente e nel lettore fanno la stessa cosa.",ssRemoteAlt:"Telecomando con il tasto pollice in su evidenziato",ssEmpty:"Ancora nessun brano salvato",ssSave:"Salva il brano",ssUnsave:"Salvato. Premi di nuovo per toglierlo dai tuoi brani salvati",ssSaved:"Salvato: {{song}}",ssRemoved:"Rimosso: {{song}}",ssNoInfo:"Questa stazione non invia informazioni sul brano in questo momento, quindi non c’è nulla da salvare.",ssUnsupported:"Questo ingresso non indica i brani, quindi da qui non si può salvare nulla.",ssSearch:"Cerca su Spotify",ssCopy:"Copia",ssCopied:"Copiato.",ssRemove:"Rimuovi",ssUndo:"Annulla",ssPlay:"Riproduci",ssPlaylist:"Playlist Spotify tramite {{site}}",ssPlaylistHint:"{{count}} brani copiati. Incollali nella casella di testo della pagina appena aperta e accedi lì con Spotify.",ssNearly:"{{count}} brani salvati su {{max}}. Oltre {{max}} escono i più vecchi.",ssFull:"L’elenco è pieno ({{max}} brani). Ogni nuovo brano fa uscire il più vecchio.",ssFailed:"Non ha funzionato: {{error}}",ssShowAll:"Mostra tutti ({{count}})",ssShowFewer:"Mostra meno"},
   'zh-Hant':{ssNowShow:"在「正在播放」中顯示 👍 或 ♥ 按鈕",ssLike:"加入「已按讚的歌曲」和收藏的歌曲",ssUnlike:"已在「已按讚的歌曲」中。再按一次即可從那裡和收藏的歌曲中移除",ssLiked:"已加入「已按讚的歌曲」：{{song}}",ssUnliked:"已從「已按讚的歌曲」中移除：{{song}}",ssLikeFail:"Spotify 沒有變更你的「已按讚的歌曲」",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填滿這個清單",ssHowto:"在播放電台、音樂庫、Spotify、Pandora 或 iHeartRadio 的歌曲時，按喇叭遙控器上的 👍。歌曲會出現在這裡，在 STR 的 Spotify 上還會加入你的「已按讚的歌曲」。30 秒內按 👎 可以撤回。",ssHowtoOld:"有些舊遙控器沒有大拇指鍵。最近播放和播放器中歌曲旁的 👍 按鈕也能做到。",ssRemoteAlt:"突顯大拇指向上鍵的遙控器",ssEmpty:"還沒有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次即可從收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"這個電台目前沒有傳送歌曲資訊，所以沒有可收藏的內容。",ssUnsupported:"這個輸入來源不提供歌曲名稱，所以無法收藏。",ssSearch:"在 Spotify 中搜尋",ssCopy:"複製",ssCopied:"已複製。",ssRemove:"移除",ssUndo:"復原",ssPlay:"播放",ssPlaylist:"透過 {{site}} 建立 Spotify 播放清單",ssPlaylistHint:"已複製 {{count}} 首歌曲。請貼到剛開啟的頁面的文字方塊中，並在那裡登入 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超過 {{max}} 首時最舊的會被移除。",ssFull:"清單已滿（{{max}} 首）。每首新歌都會擠掉最舊的一首。",ssFailed:"沒有成功：{{error}}",ssShowAll:"全部顯示（{{count}}）",ssShowFewer:"收起"},
+};
+// Where a key's music comes from (#2796): the word beside its number for radio
+// and for the music library (the desktop app's words), and the switch in the
+// keys' menu. One locale per line; pickDict merges it like the others and
+// every locale carries every key.
+var I18NKS = {
+  en:{srcRadio:"Radio",srcLib:"Library",keySrcShow:"Show source on keys"},
+  de:{srcRadio:"Radio",srcLib:"Mediathek",keySrcShow:"Quelle auf den Tasten anzeigen"},
+  nl:{srcRadio:"Radio",srcLib:"Bibliotheek",keySrcShow:"Bron op de toetsen tonen"},
+  fr:{srcRadio:"Radio",srcLib:"Bibliothèque",keySrcShow:"Afficher la source sur les touches"},
+  es:{srcRadio:"Radio",srcLib:"Biblioteca",keySrcShow:"Mostrar la fuente en las teclas"},
+  pl:{srcRadio:"Radio",srcLib:"Biblioteka",keySrcShow:"Pokazuj źródło na przyciskach"},
+  tr:{srcRadio:"Radyo",srcLib:"Kitaplık",keySrcShow:"Kaynağı tuşlarda göster"},
+  ar:{srcRadio:"راديو",srcLib:"المكتبة",keySrcShow:"إظهار المصدر على الأزرار"},
+  ja:{srcRadio:"ラジオ",srcLib:"ライブラリ",keySrcShow:"キーにソースを表示"},
+  lt:{srcRadio:"Radijas",srcLib:"Biblioteka",keySrcShow:"Rodyti šaltinį ant mygtukų"},
+  lv:{srcRadio:"Radio",srcLib:"Bibliotēka",keySrcShow:"Rādīt avotu uz pogām"},
+  uk:{srcRadio:"Радіо",srcLib:"Бібліотека",keySrcShow:"Показувати джерело на кнопках"},
+  zh:{srcRadio:"电台",srcLib:"媒体库",keySrcShow:"在预设键上显示来源"},
+  pt:{srcRadio:"Rádio",srcLib:"Biblioteca",keySrcShow:"Mostrar a fonte nos botões"},
+  sv:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Visa källan på knapparna"},
+  da:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knapperne"},
+  nb:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knappene"},
+  fi:{srcRadio:"Radio",srcLib:"Kirjasto",keySrcShow:"Näytä lähde painikkeissa"},
+  it:{srcRadio:"Radio",srcLib:"Libreria",keySrcShow:"Mostra la sorgente sui tasti"},
+  'zh-Hant':{srcRadio:"電台",srcLib:"音樂庫",keySrcShow:"在預設鍵上顯示來源"},
 };
 // The stereo pair card on the Speakers tab (#2796), one locale per line;
 // pickDict merges it like the others and every locale carries every key.
@@ -3381,12 +3471,14 @@ if (window.MutationObserver) {
 // away (art null). art is { url, name, spotify }; url may be the healed-by-
 // presetStoredArt kind the speaker reports. The status is read every few
 // seconds, so the picture is only drawn again when it changes. Until it has
-// loaded, or when it does not load, the keys' stand-in shows (presetArtImg).
+// loaded, or when it does not load, the keys' stand-in shows (presetArtImg);
+// a station's logo (art.cands, nowStationArt) shows nothing then, as in the
+// desktop app.
 var nowArtSig = '';
 function paintNowArt(art) {
   var box = document.getElementById('nowArt');
   if (!box) return;
-  var cands = art ? presetStoredArt(art.url || '').map(function (s) { return s.src; }) : [];
+  var cands = art ? art.cands || presetStoredArt(art.url || '').map(function (s) { return s.src; }) : [];
   // A library song without a cover shows none. Spotify always has one, so its
   // sign holds the place while the next song's is not known yet.
   var on = cands.length > 0 || !!(art && art.spotify);
@@ -3395,26 +3487,46 @@ function paintNowArt(art) {
   nowArtSig = sig;
   box.textContent = '';
   box.hidden = !on;
-  if (on) box.appendChild(presetArtImg(cands, art.name || '', art.spotify));
+  if (!on) return;
+  var img = presetArtImg(cands, art.name || '', art.spotify);
+  if (art.cands) {
+    keepKeyArt(img, { stream_url: art.id });
+    var show = function () { if (img.parentNode === box) box.hidden = /^data:/.test(img.getAttribute('src') || ''); };
+    img.addEventListener('load', show);
+    show();
+  }
+  box.appendChild(img);
 }
 // nowArtOf names the cover of what plays, or null: Spotify through STR's own
 // engine (the engine's answer), the running folder's or lone file's cover as
 // the media server names it, and every service client of the speaker that
-// reports its song's cover itself (Spotify, Pandora, Deezer, ...). Radio has
-// none here: what a speaker reports there is the station's logo. boxArt is the
+// reports its song's cover itself (Spotify, Pandora, Deezer, ...). Radio shows
+// the station's logo (#2796); st is the station (nowStationOf). boxArt is the
 // <art> of the speaker's answer.
-function nowArtOf(upSrc, loc, boxArt, queue, title) {
+function nowArtOf(upSrc, loc, boxArt, queue, title, st) {
   if (/\/spotify\/stream/.test(loc)) return { url: engineCover, name: title, spotify: true };
   if (queue) {
     var it = (Array.isArray(queue.items) && typeof queue.pos === 'number') ? queue.items[queue.pos] : null;
     return { url: (it && it.art) || boxArt, name: (it && it.title) || title };
   }
   if (upSrc === 'UPNP') {
-    if (proxiedRadioLoc(loc)) return null;
+    if (proxiedRadioLoc(loc)) return nowStationArt(st, boxArt, title);
     return { url: (loneFilePlays(loneFile, loc) && loneFile.art) || boxArt, name: title };
   }
-  if (['', 'STANDBY', 'INVALID_SOURCE', 'AUX', 'PRODUCT', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) >= 0) return null;
+  if (['LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) >= 0) return nowStationArt(st, boxArt, title);
+  if (['', 'STANDBY', 'INVALID_SOURCE', 'AUX', 'PRODUCT'].indexOf(upSrc) >= 0) return null;
   return { url: boxArt, name: title, spotify: upSrc === 'SPOTIFY' };
+}
+// nowStationArt is the running station's logo: what its key shows, then what
+// the page knows of the station (a search result, Recently played), then the
+// speaker's own picture for it.
+function nowStationArt(st, boxArt, title) {
+  var cands = st && st.key ? presetArtCands(st.key, true) : [];
+  var more = st ? presetArtCands({ type: 'radio', art: st.favicon, homepage: st.homepage, stream_url: st.url_resolved }) : [];
+  more.concat(presetStoredArt(boxArt || '').map(function (s) { return s.src; })).forEach(function (c) {
+    if (cands.indexOf(c) < 0) cands.push(c);
+  });
+  return cands.length ? { cands: cands, id: st ? st.url_resolved : '', name: (st && st.name) || title } : null;
 }
 // nowStationOf is the radio station that plays, in the shape a search result
 // has, or null for everything that cannot be starred as a station: a library
@@ -3442,6 +3554,7 @@ function nowStationOf(upSrc, loc, queue, title) {
     stationuuid: st.stationuuid || card.cardKey || url, name: st.name || card.cardName || key.name || title || '',
     url: st.url || url, url_resolved: url, codec: st.codec || key.codec || '', bitrate: st.bitrate || key.bitrate || 0,
     favicon: st.favicon || art, country: st.country || '', homepage: st.homepage || card.homepage || key.homepage || '',
+    key: key.slot ? key : null,
     // Asked again on the tap: Recently played and the keys may load later.
     again: function () { return nowStationOf(upSrc, loc, queue, title); }
   };
@@ -3510,8 +3623,8 @@ function nowNote(note) {
 function setNow(name, state, art, station, from) {
   paintNowArt(art || null);
   paintNowFav(station || null);
-  document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '') +
-    (from ? '<div class="st src cut1" title="' + escapeHtml(from) + '">' + escapeHtml(from) + '</div>' : '');
+  document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state || from ? '<div class="now-sub">' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '') +
+    (from ? '<div class="st src cut1" title="' + escapeHtml(from) + '">' + escapeHtml(from) + '</div>' : '') + '</div>' : '');
   document.getElementById('statusCard').classList.remove('loading');
 }
 // press gives a momentary tap highlight on a control button.
@@ -4591,11 +4704,19 @@ function keyNumHTML(n) {
   if (n <= 6) return escapeHtml(keyNum(n));
   return '<span aria-hidden="true">' + escapeHtml(keyNum(n)) + '</span><span class="khint" aria-hidden="true">' + escapeHtml(keyHintMark(n)) + '</span><span class="vh">' + escapeHtml(keySR(n) + ',') + '</span>';
 }
-// keyServiceHTML is the word after a key's number that says which streaming
-// service it plays: Spotify, Deezer, iHeartRadio, Pandora (brand names, the
-// same in every language). '' for radio and for music from the home.
-function keyServiceHTML(p) {
-  var s = p.type === 'spotify' ? 'Spotify' : (p.type === 'native' && p.source ? p.source : '');
+// keySource is where a key's music comes from: Spotify, Deezer, iHeartRadio,
+// Pandora (brand names, the same in every language), else the music library (a
+// folder, or a single track, the only radio-shaped key with a source) or radio.
+var KEY_SERVICES = { PANDORA: 'Pandora', IHEART: 'iHeartRadio', IHEARTRADIO: 'iHeartRadio', DEEZER: 'Deezer' };
+function keySource(p) {
+  if (p.type === 'spotify') return 'Spotify';
+  if (p.type === 'native') return p.source || KEY_SERVICES[String((p.native && p.native.source) || '').toUpperCase()] || '';
+  return p.type === 'queue' || p.source ? T.srcLib : T.srcRadio;
+}
+// keySourceHTML is that word after the key's number (#2796). The switch in the
+// keys' menu hides it on all keys (paintKeySrc).
+function keySourceHTML(p) {
+  var s = keySource(p);
   return s ? ' <span class="svc">' + escapeHtml(s) + '</span>' : '';
 }
 function row2Filled(list) { return (list || []).some(function (p) { return p && p.slot > 6 && p.slot <= 12; }); }
@@ -4899,7 +5020,7 @@ function paintKey(div, i, list) {
     div.onclick = () => { if (consumeHold(i)) return; playSlot(i, div, nm); };
     div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
     if (kb) div.dataset.kb = kb.kind; else delete div.dataset.kb;
-    div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keyServiceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
+    div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keySourceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
       '</div>';
     var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');
     keepKeyArt(art, p);
@@ -5039,6 +5160,7 @@ function paintXferBtn(relabel) {
   // The name is the visible word (axe: label-content-name-mismatch); the
   // longer line is the tooltip and the description.
   b.title = T.xfHead;
+  paintKeySrc();
   paintKeyActs();
   paintPresetTools();
   if (relabel && xferOpen && !xferBusy && document.getElementById('xferTarget')) renderXferForm();
@@ -5056,7 +5178,8 @@ function closeXfer() {
 
 /* "More key actions" (#1587): the "..." menu at the end of the keys' heading
    line, the desktop app's key actions menu (views/music/keysmenu.js) on the
-   phone. Transfer is its entry. A menu button (aria-haspopup="menu",
+   phone. Its entries are Transfer and the "Show source on keys" switch
+   (role=menuitemcheckbox, #2796). A menu button (aria-haspopup="menu",
    aria-expanded) opens a role=menu list of role=menuitem entries: Enter,
    Space and Arrow Down open it on the first entry, Arrow Up on the last; in
    it the arrows move (wrapping), Home and End jump, Escape closes it and puts
@@ -5065,7 +5188,7 @@ function closeXfer() {
    one of its entries does. */
 function keyActsItems() {
   var m = document.getElementById('keyActsMenu');
-  return m ? Array.prototype.filter.call(m.querySelectorAll('[role="menuitem"]'), function (e) { return !e.hidden; }) : [];
+  return m ? Array.prototype.filter.call(m.querySelectorAll('[role^="menuitem"]'), function (e) { return !e.hidden; }) : [];
 }
 function keyActsOpen() {
   var btn = document.getElementById('btnKeyActs');
@@ -5109,6 +5232,27 @@ function openKeyActs(where) {
     document.addEventListener('pointerdown', keyActsOutside, true);
   }
 }
+// "Show source on keys" (#2796): on unless this phone turned it off, kept like
+// the page's other display switches. Offered while there is a key to show one on.
+var KEY_SRC_OFF_KEY = 'str.keySrcOff';
+var keySrcOff = false;
+try { keySrcOff = localStorage.getItem(KEY_SRC_OFF_KEY) === '1'; } catch (e) {}
+function paintKeySrc() {
+  var b = document.getElementById('btnKeySrc'), grid = document.getElementById('presets');
+  if (!b || !grid) return;
+  b.hidden = !xferHasKeys();
+  b.setAttribute('aria-checked', String(!keySrcOff));
+  document.getElementById('btnKeySrcLbl').textContent = T.keySrcShow;
+  grid.classList.toggle('no-src', keySrcOff);
+}
+(function wireKeySrc() {
+  var b = document.getElementById('btnKeySrc');
+  if (b) b.addEventListener('click', function () {
+    keySrcOff = !keySrcOff;
+    try { if (keySrcOff) localStorage.setItem(KEY_SRC_OFF_KEY, '1'); else localStorage.removeItem(KEY_SRC_OFF_KEY); } catch (e) {}
+    paintKeySrc();
+  });
+})();
 // paintKeyActs shows the menu while it has an entry, names it in the page's
 // language and marks it while the transfer card it opened is open.
 function paintKeyActs() {
@@ -5159,7 +5303,7 @@ function paintKeyActs() {
   // Capture: the menu closes before the entry's own handler runs, so the
   // entry can move the keyboard on from the menu button.
   menu.addEventListener('click', function (e) {
-    var item = e.target.closest('[role="menuitem"]');
+    var item = e.target.closest('[role^="menuitem"]');
     if (item && menu.contains(item)) closeKeyActs(true);
   }, true);
 })();
@@ -7071,8 +7215,8 @@ async function refreshStatus() {
   const boxArt = decodeEntities((t.match(/<art\b[^>]*>([^<]*)<\/art>/) || [])[1] || '').trim();
   const title = sp ? sp.track : bigName;
   const under = sp ? (playing ? sp.artist : T.paused) : stLine;
-  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title) : null,
-    loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null, sp ? spotifyFrom(sp.context, name, sp.track) : '');
+  const station = loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null;
+  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title, station) : null, station, sp ? spotifyFrom(sp.context, name, sp.track) : '');
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;
@@ -11072,11 +11216,11 @@ function alarmEditorHtml(a) {
   if (!presetRowsOK) alarmPickRow = 1;
   var slots = '';
   rowSlots(alarmPickRow).forEach(function(i) {
-    // An empty key stays pickable but is dimmed and says so (#1897): the
+    // An empty key stays pickable but is greyed and says so (#1897): the
     // save then explains why it does not go through.
     var empty = alarmKeyEmpty(i);
     slots += '<button class="btn' + (Number(a.slot) === i ? ' armed' : '') + '" type="button" data-alarm-slot="' + i + '"' +
-      (empty ? ' style="opacity:.55"' : '') + '>' +
+      (empty ? ' style="color:var(--muted);border-style:dashed"' : '') + '>' +
       escapeHtml(String(i)) + keyHintHTML(i) +
       (empty ? '<span style="font-size:.75em;margin-left:.35em">' + escapeHtml(T.empty) + '</span>' : '') + '</button>';
   });
