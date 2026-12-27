@@ -2681,8 +2681,9 @@ func (s *Server) reattachAfterHardwareSkip(slot int) {
 // net performs the clean slot recall.
 func (s *Server) repushSpotifyStream(why string, requireSlot int) {
 	var boxURL, title, art, mime string
+	var startedAt time.Time
 	if lp := s.play.current(); lp != nil {
-		boxURL, title, art, mime = lp.boxURL, lp.title, lp.art, lp.mime
+		boxURL, title, art, mime, startedAt = lp.boxURL, lp.title, lp.art, lp.mime, lp.ts
 	}
 	if boxURL == "" || !strings.Contains(boxURL, "spotify/stream") {
 		return // playback changed while the flap settled; nothing to re-attach
@@ -2693,6 +2694,13 @@ func (s *Server) repushSpotifyStream(why string, requireSlot int) {
 	}
 	s.boxCmdMu.Lock()
 	defer s.boxCmdMu.Unlock()
+	// A key pressed right after Next holds the lock while it starts. Pushing
+	// what was read before the wait put the speaker back on the OLD key's
+	// stream, name and all, over the new one (live Portable, 2026-12-27).
+	if lp := s.play.current(); lp == nil || lp.boxURL != boxURL || !lp.ts.Equal(startedAt) {
+		s.logger.Info("skip: something newer was started meanwhile, not re-attaching", "why", why, "slot", slot)
+		return
+	}
 	// This push makes the box drop and re-fetch the Ogg stream; announce the
 	// re-attach so the engine's storm damping does not count STR's own work.
 	if s.spotifyExpectReattach != nil {

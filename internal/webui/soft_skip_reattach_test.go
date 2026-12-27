@@ -3,6 +3,9 @@ package webui
 import (
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,5 +73,33 @@ func TestSoftSkipReattachNoRendererNoPanic(t *testing.T) {
 	s.reattachAfterSoftSkip() // renderer nil (tests, degraded startup): no-op
 	if !s.skipRepushArmedAt().IsZero() {
 		t.Fatal("without a renderer there is nothing to push")
+	}
+}
+
+// Next and right after it another key: the re-push waits behind that key's
+// start and must then not put the speaker back on the old key's stream.
+func TestSkipRepushStandsDownForAKeyPressedMeanwhile(t *testing.T) {
+	for _, newKey := range []bool{true, false} {
+		var pushes atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			pushes.Add(1)
+			w.WriteHeader(http.StatusOK)
+		}))
+		s := newReattachServer(true)
+		s.renderer = &upnp.Renderer{ControlURL: srv.URL}
+		s.setLastPlay("http://127.0.0.1:8888/spotify/stream-4.ogg", "four", "", "")
+		s.boxCmdMu.Lock() // the new key's start is under way
+		done := make(chan struct{})
+		go func() { s.repushSpotifyStream("soft skip", 0); close(done) }()
+		time.Sleep(100 * time.Millisecond)
+		if newKey {
+			s.setLastPlay("http://127.0.0.1:8888/spotify/stream-5.ogg", "five", "", "")
+		}
+		s.boxCmdMu.Unlock()
+		<-done
+		srv.Close()
+		if got := pushes.Load() > 0; got == newKey {
+			t.Errorf("new key pressed=%v: pushed=%v", newKey, got)
+		}
 	}
 }
