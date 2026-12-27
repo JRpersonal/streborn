@@ -20,41 +20,36 @@ afterEach(() => setLocale(initial));
 describe('speakerUpdateCopy', () => {
   it('speaks of one speaker when one is behind (classic layout)', () => {
     setLocale('en');
-    const c = speakerUpdateCopy(1, { version: 'v1.17.3' });
+    const c = speakerUpdateCopy(1);
     expect(c.title).toBe('Your speaker still needs an update');
-    expect(c.text).toContain('v1.17.3');
-    expect(c.text).toContain('Your speaker runs its own software');
-    expect(c.text).toContain('restarts the speaker at least once');
+    expect(c.text).toContain('The speaker restarts');
   });
 
   it('names the one speaker in the UI 2.0 title', () => {
     setLocale('en');
-    const c = speakerUpdateCopy(1, { ui2: true, name: 'Kitchen', version: 'v1.17.3' });
+    const c = speakerUpdateCopy(1, { ui2: true, name: 'Kitchen' });
     expect(c.title).toBe('Kitchen needs an update');
-    expect(c.text).toContain('Your speaker runs its own software');
+    expect(c.text).toContain('The speaker restarts');
   });
 
   it('speaks of several speakers when several are behind, in both layouts', () => {
     setLocale('en');
     for (const ui2 of [false, true]) {
-      const c = speakerUpdateCopy(3, { ui2, name: 'Kitchen', version: 'v1.17.3' });
+      const c = speakerUpdateCopy(3, { ui2, name: 'Kitchen' });
       expect(c.title).toBe('Your speakers still need an update');
-      expect(c.text).toContain('v1.17.3');
-      expect(c.text).toContain('Your speakers run their own software');
-      expect(c.text).toContain('restarts each speaker at least once');
-      expect(c.text).not.toContain('Your speaker runs');
+      expect(c.text).toContain('per speaker. Each one restarts');
+      expect(c.text).not.toContain('The speaker restarts');
     }
   });
 
   it('does the same in German', () => {
     setLocale('de');
     expect(speakerUpdateCopy(1).title).toBe('Dein Lautsprecher braucht noch ein Update');
-    expect(speakerUpdateCopy(1).text).toContain('Dein Lautsprecher hat eine eigene Software');
+    expect(speakerUpdateCopy(1).text).toContain('Der Lautsprecher startet dabei neu');
     expect(speakerUpdateCopy(2).title).toBe('Deine Lautsprecher brauchen noch ein Update');
-    const many = speakerUpdateCopy(2, { version: 'v1.17.3' }).text;
-    expect(many).toContain('Deine Lautsprecher haben eine eigene Software');
+    const many = speakerUpdateCopy(2).text;
+    expect(many).toContain('Jeder startet dabei neu');
     expect(many).toContain('vier bis sechs Minuten');
-    expect(many).toContain('v1.17.3');
   });
 });
 
@@ -64,7 +59,6 @@ describe('speaker update strings in every bundle', () => {
       if (!b['speakerUpdate.text']) continue;
       expect(b['speakerUpdate.textMany'], `${lang} speakerUpdate.textMany`).toBeTruthy();
       expect(b['speakerUpdate.titleOne'], `${lang} speakerUpdate.titleOne`).toBeTruthy();
-      expect(b['speakerUpdate.textMany'], `${lang} keeps the version`).toContain('{{version}}');
       expect(b['speakerUpdate.textMany'], `${lang} plural differs from singular`).not.toBe(b['speakerUpdate.text']);
     }
   });

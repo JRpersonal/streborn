@@ -24,7 +24,7 @@ html.ui2 #ui2Banners .speaker-update-card {
   position: relative;
   max-width: none;
   margin: var(--u-space-2) 0 0;
-  padding: 6px var(--u-space-2) 6px var(--u-space-3);
+  padding: var(--u-space-2) var(--u-space-3);
   border: 1px solid color-mix(in srgb, var(--u-accent) 35%, var(--u-tint));
   border-radius: var(--u-radius-card);
   background: var(--u-tint);
@@ -42,7 +42,7 @@ html.ui2 #ui2Banners .speaker-update-card .suc-body {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 0 var(--u-space-3);
+  gap: var(--u-space-1) var(--u-space-3);
   max-width: none;
   margin: 0;
 }
@@ -62,15 +62,15 @@ html.ui2 #ui2Banners .speaker-update-card .suc-title {
   grid-row: 1;
   margin: 0;
   color: var(--u-text);
-  font-size: var(--u-fs-sm);
+  font-size: var(--u-fs-md);
   font-weight: var(--u-fw-bold);
-  line-height: 1.4;
+  line-height: 1.3;
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-text {
   grid-column: 2 / 4;
-  max-width: 90ch;
+  max-width: 130ch;
   color: var(--u-muted);
-  font-size: var(--u-fs-xs);
+  font-size: var(--u-fs-sm);
   line-height: 1.4;
 }
 /* The speakers side by side, not one per line: with five or six speakers
@@ -80,7 +80,7 @@ html.ui2 #ui2Banners .speaker-update-card .suc-list {
   display: flex;
   flex-wrap: wrap;
   grid-column: 2 / 4;
-  gap: 0 var(--u-space-4);
+  gap: var(--u-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -89,18 +89,22 @@ html.ui2 #ui2Banners .speaker-update-card .suc-list {
   line-height: 1.4;
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-list li {
+  padding: 0 var(--u-space-2);
+  border: 1px solid color-mix(in srgb, var(--u-accent) 35%, var(--u-tint));
+  border-radius: var(--u-radius-pill);
   white-space: nowrap;
 }
 html.ui2 #ui2Banners .speaker-update-card #sucGroupNote { grid-column: 2 / 4; }
 html.ui2 #ui2Banners .speaker-update-card .suc-actions {
-  display: flex;
+  display: grid;
   grid-column: 4;
-  flex-direction: column;
+  grid-template-columns: auto auto;
   grid-row: 1 / span 4;
   align-self: center;
-  gap: var(--u-space-1);
+  gap: var(--u-space-1) var(--u-space-2);
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-notes {
+  grid-column: 1 / -1;
   color: var(--u-accent);
   font-size: var(--u-fs-xs);
   text-align: center;

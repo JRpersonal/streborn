@@ -4,8 +4,8 @@
 //  - a playing speaker outside the group shows the classic layout's small
 //    green speaker with sound waves after its name, not the word "Playing";
 //  - the whole card of a group you control wears the green tint of "Playing"
-//    while it plays, and the speaker whose keys you see keeps its accent bar
-//    and aria-current;
+//    while it plays, and the speaker whose keys you see wears it stronger,
+//    with aria-current and without a bar (it read as a scroll bar);
 //  - the same green on the row of a single speaker you control that plays
 //    (after the group was taken apart, 2026-12-09), and no green on a paused
 //    group you control.
@@ -90,7 +90,7 @@ test.describe('UI 2.0 sidebar: a group that plays together', () => {
     await expect(pick(page, HA).locator('[data-chip="update"]')).toBeVisible();
   });
 
-  test('2. is one card in the green tint, not the blue of a key, your row keeps its bar', async ({ app }) => {
+  test('2. is one card in the green tint, not the blue of a key, your row a stronger green', async ({ app }) => {
     const { page } = app;
     await groupShown(page);
     await expect(pinned(page)).toHaveClass(/\bhas-current\b/);
@@ -110,19 +110,20 @@ test.describe('UI 2.0 sidebar: a group that plays together', () => {
       const tint = bg(probe);
       probe.style.background = 'var(--u-selected)';
       const selected = bg(probe);
+      probe.style.background = 'color-mix(in srgb, var(--u-ok) 26%, var(--u-surface))';
+      const yours = bg(probe);
       probe.remove();
-      return { card: bg(card), tint, selected, rows };
+      return { card: bg(card), tint, selected, yours, rows };
     });
     const msg = JSON.stringify(look);
     expect(look.card, `the group's card is not tinted: ${msg}`).toBe(look.tint);
     // Not the blue a playing preset key wears (#1587).
     expect(look.card, `the group's card looks like a playing key: ${msg}`).not.toBe(look.selected);
     for (const r of look.rows) {
-      // Every row is transparent on the tinted card, yours included: the
-      // group reads as one, and your row is told by its bar.
-      expect(r.bg, `a row is not on the card's tint: ${msg}`).toBe('rgba(0, 0, 0, 0)');
-      if (r.current) expect(r.bar, `your row lost its bar: ${msg}`).not.toBe('none');
-      else expect(r.bar, `a member row has a bar: ${msg}`).toBe('none');
+      // The other rows are transparent on the tinted card, yours is a
+      // stronger green; no row has a bar beside the group's frame.
+      expect(r.bg, `a row has the wrong ground: ${msg}`).toBe(r.current ? look.yours : 'rgba(0, 0, 0, 0)');
+      expect(r.bar, `a row has a bar: ${msg}`).toBe('none');
     }
     // The others below are not tinted.
     const other = await pick(page, BR).evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -179,7 +180,8 @@ test.describe('UI 2.0 sidebar: a group that plays together', () => {
           return { cur: s(cur), other: s(other), contrast: document.documentElement.classList.contains('a11y-contrast') };
         });
         const msg = JSON.stringify(look);
-        expect(look.cur.bar, msg).not.toBe('none');
+        if (theme === 'contrast') expect(look.cur.bar, msg).not.toBe('none');
+        else expect(look.cur.bar, msg).toBe('none');
         expect(look.other.bar, msg).toBe('none');
         if (theme === 'contrast') {
           expect(look.contrast, msg).toBe(true);

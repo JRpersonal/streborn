@@ -809,6 +809,11 @@ html.ui2 .ui2-spk-pick {
   text-align: start;
   cursor: pointer;
 }
+/* The main speaker of a group has no + or -: the room of that button stays
+   free, so the Wi-Fi symbols of the group stand under each other. */
+html.ui2 .ui2-spk-pinned.is-group .ui2-spk-row:not(:has(> .ui2-spk-act)) > .ui2-spk-pick {
+  padding-inline-end: calc(var(--u-target) + var(--u-space-2));
+}
 html.ui2 .ui2-spk-pick:hover { background: var(--u-raised); }
 /* In the sidebar a speaker's state is words and a dot beside its name, without
    the pill's outline: eleven outlined pills made the list the loudest thing in
@@ -835,14 +840,17 @@ html.ui2 .ui2-spk-row.is-current.is-playing .ui2-spk-pick { background: color-mi
    that tint, not only your row. The tint is the green of "Playing", not the
    selected blue: in that blue the card looked like a second playing preset
    key next to the real one (discussion #1587, 2026-12-07). The speaker whose
-   keys you see keeps its accent bar (and aria-current) on the card's tint, so
-   it is still clear whose keys they are; the contrast theme outlines that row
-   as well, since there the bar is its only other mark. A paused or stopped
+   keys you see wears the same green a little stronger (and aria-current), so
+   it is still clear whose keys they are. Inside a group's frame it has no
+   accent bar: beside the frame the bar read as a scroll bar (Jens,
+   2026-12-27). The contrast theme keeps the bar and outlines the row, since
+   it has no tints to tell them apart. A paused or stopped
    group you control shows the plain card with your row selected, and a group
    that plays while you control a speaker outside it keeps the plain card
    (speakers.js has-current, is-playing). */
 html.ui2 .ui2-spk-pinned.is-group.has-current.is-playing .ui2-spk-list { background: color-mix(in srgb, var(--u-ok) 14%, var(--u-surface)); }
-html.ui2 .ui2-spk-pinned.is-group.has-current.is-playing .ui2-spk-row.is-current .ui2-spk-pick:not(:hover) { background: transparent; }
+html.ui2 .ui2-spk-pinned.is-group.has-current.is-playing .ui2-spk-row.is-current .ui2-spk-pick:not(:hover) { background: color-mix(in srgb, var(--u-ok) 26%, var(--u-surface)); }
+html.ui2:not(.a11y-contrast) .ui2-spk-pinned.is-group .ui2-spk-row.is-current .ui2-spk-pick::before { content: none; }
 html.ui2 .ui2-spk-pinned.is-group.has-current.is-playing .ui2-spk-fixed { background: linear-gradient(color-mix(in srgb, var(--u-ok) 14%, var(--u-surface)) 50%, var(--u-surface) 50%); }
 html.ui2.a11y-contrast .ui2-spk-pinned.is-group.has-current.is-playing .ui2-spk-row.is-current .ui2-spk-pick {
   outline: 1px solid var(--u-accent);
