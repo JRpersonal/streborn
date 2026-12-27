@@ -2213,9 +2213,6 @@ html.ui2 #view-spotify .sp2-acct-list {
    the red x at the end of the row. */
 html.ui2 #view-spotify .sp2-acct { display: flex; align-items: flex-start; gap: var(--u-space-2); padding: var(--u-space-2) 0; border-top: 1px solid var(--u-hairline); }
 html.ui2 #view-spotify .sp2-acct-main { flex: 1 1 auto; min-width: 0; }
-/* In a wide window the x stays near the account it removes, and everything
-   in the card ends on the same line. */
-html.ui2 #view-spotify #sp2Accounts > * { max-width: 720px; }
 html.ui2 #view-spotify .sp2-acct-head {
   display: flex;
   flex-wrap: wrap;
@@ -2233,6 +2230,7 @@ html.ui2 #view-spotify .sp2-acct-x:hover { background: var(--u-raised); }
 html.ui2 #view-spotify .sp2-acct-ways { display: flex; flex-wrap: wrap; gap: var(--u-space-2); margin: 0; }
 /* The copy, where an account is missing. With nothing to copy only the result
    of a copy just made stays. */
+html.ui2 #view-spotify .sp2-acct-sync > p.muted { max-width: 90ch; }
 html.ui2 #view-spotify .sp2-sync-missing { margin: 0 0 var(--u-space-2); font-size: var(--u-fs-md); font-weight: var(--u-fw-semibold); color: var(--u-text); }
 html.ui2 #view-spotify .sp2-sync-missing:empty { display: none; }
 html.ui2 #view-spotify .sp2-acct-sync.is-done > :not(#spotifySyncStatus) { display: none; }

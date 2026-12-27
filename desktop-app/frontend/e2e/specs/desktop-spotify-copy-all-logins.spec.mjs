@@ -142,4 +142,17 @@ test.describe('UI 2.0 Spotify: every login on every speaker', () => {
     await expect(page.locator('#spotifySyncStatus')).toBeFocused();
     await expect(page.locator('#sp2Accounts .sp2-acct', { hasText: 'Anna' })).toContainText(en('ui2.spotify.acct.onAll'));
   });
+
+  test('4. the card uses its whole width: the check button and the x end at its right edge', async ({ app }) => {
+    const { page } = app;
+    await openSpotify(page);
+    for (const width of [1366, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const gaps = await page.locator('#sp2Accounts').evaluate((card) => {
+        const inner = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+        return ['#sp2AcctRefresh', '.sp2-acct', '.sp2-acct-x'].map((s) => Math.abs(inner - card.querySelector(s).getBoundingClientRect().right));
+      });
+      for (const gap of gaps) expect(gap, `${width} px`).toBeLessThanOrEqual(24);
+    }
+  });
 });
