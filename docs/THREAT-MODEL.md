@@ -402,6 +402,15 @@ What that means for an owner:
   changes hands, use Speaker Settings → **Remove STR** in the desktop app. It
   deletes `/mnt/nv/streborn/` and the boot hook and returns the speaker to
   stock firmware; **True Factory Reset** then clears the Bose side as well.
+  The dialog can also put back the Bose settings from before STR, with the
+  logins they held. That box is unticked and stays so when the speaker goes
+  to somebody else.
+- **The copy of the Bose settings on your computer.** The first install of STR
+  on a speaker keeps a copy of the firmware's own settings folder in the app's
+  config folder (`bose-backups/`, #2829). It holds the logins of the music
+  services, so the file is readable by your user account only, is never part
+  of a diagnostic file and never leaves the computer. The files with the Wi-Fi
+  password are left out. Delete the file to be rid of the copy.
 - **A speaker that came from somebody else.** If it already runs STR, the
   desktop app shows it as an STR speaker. Remove STR and install it fresh, so
   the CA, the stored credential and any SSH marker are your own.

@@ -500,7 +500,7 @@ func TestUninstallSTRRestartsTheSpeakerWhenTheScriptRunIsLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := strings.ReplaceAll(string(b), "\r\n", "\n")
-	fn := src[strings.Index(src, "func (a *App) UninstallSTR(host string)"):]
+	fn := src[strings.Index(src, "func (a *App) uninstallSTR(host string, restoreBose bool)"):]
 	fn = fn[:strings.Index(fn, "\nfunc ")]
 
 	start := strings.Index(fn, "if err != nil && !rep.stickPresent {")
@@ -542,7 +542,7 @@ func TestUninstallSTRMarksStillInstalledAndKeepsThePresetNote(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := strings.ReplaceAll(string(b), "\r\n", "\n")
-	fn := src[strings.Index(src, "func (a *App) UninstallSTR(host string)"):]
+	fn := src[strings.Index(src, "func (a *App) uninstallSTR(host string, restoreBose bool)"):]
 	fn = fn[:strings.Index(fn, "\nfunc ")]
 
 	still := fn[strings.Index(fn, "case uninstallStillInstalled:"):strings.Index(fn, "case uninstallIncomplete:")]
@@ -643,7 +643,7 @@ func TestUninstallSTRNeverReportsALeftoverAsSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := strings.ReplaceAll(string(b), "\r\n", "\n")
-	fn := src[strings.Index(src, "func (a *App) UninstallSTR(host string)"):]
+	fn := src[strings.Index(src, "func (a *App) uninstallSTR(host string, restoreBose bool)"):]
 	fn = fn[:strings.Index(fn, "\nfunc ")]
 
 	still := fn[strings.Index(fn, "case uninstallStillInstalled:"):strings.Index(fn, "case uninstallIncomplete:")]

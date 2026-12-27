@@ -2942,6 +2942,11 @@ img.logo-fit {
 " separators, which HTML collapses into whitespace, so a
    four-speaker prompt arrived as one unbroken wall of text. */
 .warn-body-rich { max-height: 46vh; overflow-y: auto; }
+/* The choice in the Remove STR dialog to put the old Bose settings back. */
+.remove-restore { margin-top: 14px; }
+.remove-restore label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-weight: 600; }
+.remove-restore input { flex: none; }
+.remove-restore .muted { padding-inline-start: 24px; }
 .warn-body-rich p { margin: 0 0 6px 0; font-size: 14px; line-height: 1.45; }
 /* Logical properties, never left/right: the app ships Arabic and sets dir=rtl on
    the document, so a physical padding-left with a left-positioned marker puts

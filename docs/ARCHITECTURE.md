@@ -422,6 +422,7 @@ not take the speaker's radio down with it.
 | **Alarm clock** | `internal/alarm/`, scheduler in `internal/webui/alarms.go` | Agent endpoint `/api/alarms`, edited from the phone web UI | A preset, but timed: at a set time on set weekdays the agent wakes the speaker and recalls one of the twelve presets through the same path as `POST /api/play/<slot>`. The schedule runs on the box, because nothing else is awake at 06:30. The document lives in `/mnt/nv/streborn/alarms.json` (written only on a save) with an IANA zone from the embedded `time/tzdata`; what has already fired is kept in a separate `alarms-state.json` so a fire cannot clobber an edit. Nothing fires on a clock `clocksync` calls implausible, and nothing more than five minutes stale fires at all (see `docs/AUTOMATION.md`). |
 | **Setup wizard** | `sticksetup/`, `cmd/winformat/` (in-app); `setup/` (legacy PowerShell) | Embedded in the desktop app; `winformat.exe` handles FAT32 formatting | Prepares a FAT32 USB stick with Wi-Fi credentials, region, friendly name, language, and the bootstrap shell scripts, then drives the install over SSH. The standalone PowerShell wizard in `setup/` is legacy. |
 | **USB stick filesystem** | `usb-stick/` | Files written to a FAT32 stick by the wizard | Boot-time bootstrap (`rc.local`, `run.sh`, `install.sh`), one-shot config (`wlan.conf`, `name.conf`, `region.conf`, `lang.conf`, `presets.json`), `str-shim.so`, `version.txt`, and the agent binary itself. `run.sh` persists name/region to NAND as `name.txt`/`region.txt`. |
+| **Wi-Fi signal** | `wifilink/` (top level so Wails can import it) | Imported by the desktop app **and by the agent** | Reads the firmware's `/networkInfo` and `/netStats` into signal class and link kind for the symbol in the speaker lists |
 | **mDNS discovery** | `discovery/` (top level on purpose, see `CLAUDE.md`) | Imported by both the agent and the desktop app | Service types `_streborn._tcp.local` **and** the legacy `_soundtouchstick._tcp.local`. TXT keys: `version`, `build`, `deviceID`, `boxDeviceID`, `model`, `friendlyName`, `path=/api`. The announced port is always **8888**, even on chassis where 8888 is not LAN-reachable, which is why every client probes and falls back to `:17008` instead of trusting the record. |
 | **Mobile app (beta)** | separate repo `JRpersonal/streborn-mobile` | Flutter app for iPhone and Android (`de.streborn.app`), in a public beta through TestFlight and a Google Play closed test | Finds STR speakers on its own (mDNS `_streborn._tcp`, the agent's `/api/peers`, a /24 sweep on `:8888` and `:17008`, remembered and typed addresses) and opens the speaker's phone page (`internal/webui/assets/index.html`) in a web view. The page notices it (`STRebornApp/` in the user agent, `html.inapp`) and hides what an app must not show. Installs and updates stay with the desktop app. The desktop app and the phone page invite to the beta only once the website switch says it is open (`mobilebeta/`, see the runtime dependencies below); tester guide [`MOBILE-BETA.md`](MOBILE-BETA.md). |
 | **Website** | separate repo `JRpersonal/streborn-website` | Astro static site, EN and DE | Downloads, FAQ, Verify page with SHA256 and Sigstore click-paths, legal pages. Built on `repository_dispatch` from this repo's release workflow. |
@@ -940,6 +941,15 @@ and are dropped only after 12 hours of silence. A speaker in deep standby
 therefore stays visible as a dimmed tile until it is woken at the device;
 nothing in this subsystem ever wakes or writes to a speaker.
 
+`GET /api/wifi` adds the Wi-Fi signal of this speaker and of the reachable
+ones in the roster (`internal/webui/wifipeers.go`):
+`{"self":{"signal","link"},"peers":{"<ip>":{"signal","link"}}}`, unknown left
+out. It is separate from `/api/peers`, which stays as fast as it was. The agent
+asks the others only when a phone page asks: `:8090/networkInfo`, `/netStats` on
+a coprocessor chassis (`wifilink/`, shared with the desktop app) and the peer
+agent's own `wifiSignal`, kept about five minutes per speaker, one round at a
+time and never an address from the request.
+
 ## External dependencies at runtime
 
 | Service | Used by | Required? |
@@ -1172,7 +1182,8 @@ speaker with nothing cached against it: `desktop-app/uninstall_purge.go`
 (`purgeSpeakerState`) on the Go side, `frontend/src/speakerPurge.js`
 (`purgeSpeakerLocalState`) in the webview. Kept on purpose: the history
 files `ota-history.log` and `str.log`, the DLNA server lists, user
-backups, favourites and preferences. Known gap: records that live off
+backups, the copies of a speaker's Bose settings from before its first
+install (`bose-backups/`, `desktop-app/bose_backup.go`), favourites and preferences. Known gap: records that live off
 this PC are not touched. The removed speaker stays in its former peers'
 sticky roster (`/api/peers/seed` is additive; each agent ages it out on
 its own) and remains a remembered member of a permanent group on its

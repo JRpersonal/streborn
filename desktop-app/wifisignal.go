@@ -37,13 +37,11 @@ package main
 
 import (
 	"context"
-	"encoding/xml"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/JRpersonal/streborn/netstats"
+	"github.com/JRpersonal/streborn/wifilink"
 )
 
 // wifiReadMaxAge is how long one speaker's reading is reused before it is
@@ -74,21 +72,6 @@ type wifiReading struct {
 	agentAt time.Time
 }
 
-// agentWifiUnknown is the agent's "readings, but none I can stand behind".
-const agentWifiUnknown = "UNKNOWN_SIGNAL"
-
-// agentWifiOverride is the class to draw: the agent's where the firmware says
-// the speaker is on Wi-Fi and the agent has one, else the firmware's.
-func agentWifiOverride(firmware, link, agent string) string {
-	if link != "wifi" || agent == "" {
-		return firmware
-	}
-	if agent == agentWifiUnknown {
-		return ""
-	}
-	return agent
-}
-
 // applyAgentWifiLocked notes the agent's class from this cycle's record and
 // applies the one still current to b. Called with a.wifiMu held, after b's
 // firmware reading is set.
@@ -101,81 +84,7 @@ func (a *App) applyAgentWifiLocked(b *BoxInfo, now time.Time) {
 	if r.agent == "" || now.Sub(r.agentAt) >= wifiReadKeep {
 		return
 	}
-	b.WifiSignal = agentWifiOverride(b.WifiSignal, b.WifiLink, r.agent)
-}
-
-// parseWifiLink reads a /networkInfo document into the signal class and the
-// link kind, with the rules of netview.js networkView:
-//
-//   - a connected WIFI_INTERFACE: "wifi" and its signal;
-//   - else a connected ETHERNET_INTERFACE with an address on a speaker that
-//     also lists a WIFI_INTERFACE (a real radio beside the cable): "wired";
-//   - else a connected ETHERNET_INTERFACE alone (a coprocessor's Wi-Fi chip
-//     presented as eth0): "wifi" when it carries a signal; otherwise unknown
-//     here, and coprocIP is its address, so the caller can ask /netStats;
-//   - else unknown.
-func parseWifiLink(body []byte) (signal, link, coprocIP string) {
-	var raw struct {
-		Interfaces []struct {
-			Type   string `xml:"type,attr"`
-			IP     string `xml:"ipAddress,attr"`
-			State  string `xml:"state,attr"`
-			Signal string `xml:"signal,attr"`
-		} `xml:"interfaces>interface"`
-	}
-	if err := xml.Unmarshal(body, &raw); err != nil {
-		return "", "", ""
-	}
-	hasRadio := false
-	for _, i := range raw.Interfaces {
-		if i.Type == "WIFI_INTERFACE" {
-			hasRadio = true
-		}
-	}
-	for _, i := range raw.Interfaces {
-		if i.Type == "WIFI_INTERFACE" && interfaceUp(i.State) {
-			return strings.ToUpper(strings.TrimSpace(i.Signal)), "wifi", ""
-		}
-	}
-	for _, i := range raw.Interfaces {
-		ip := strings.TrimSpace(i.IP)
-		if strings.TrimSpace(i.State) != "NETWORK_ETHERNET_CONNECTED" || ip == "" {
-			continue
-		}
-		if hasRadio {
-			return "", "wired", ""
-		}
-		if sig := strings.ToUpper(strings.TrimSpace(i.Signal)); sig != "" {
-			return sig, "wifi", ""
-		}
-		return "", "", ip
-	}
-	return "", "", ""
-}
-
-// parseNetStatsLink reads a /netStats document for the interface at ip into
-// the signal class and the link kind: "wifi" with its class, "wired", or
-// unknown when the document does not clearly name that interface's link.
-func parseNetStatsLink(body []byte, ip string) (signal, link string) {
-	d, err := netstats.Parse(body)
-	if err != nil {
-		return "", ""
-	}
-	st, ok := d.Pick(ip)
-	if !ok {
-		return "", ""
-	}
-	return st.Signal(), st.Link()
-}
-
-// interfaceUp is netview.js isUp: connected by its state alone, with care for
-// NETWORK_WIFI_DISCONNECTED, which contains "CONNECTED".
-func interfaceUp(state string) bool {
-	s := strings.ToUpper(strings.TrimSpace(state))
-	if strings.Contains(s, "DISCONNECT") || strings.Contains(s, "NOT_CONNECTED") {
-		return false
-	}
-	return strings.HasSuffix(s, "_CONNECTED")
+	b.WifiSignal = wifilink.ApplyAgentClass(b.WifiSignal, b.WifiLink, r.agent)
 }
 
 // fetchBoxDoc reads one small :8090 document ("/networkInfo", "/netStats").
@@ -186,24 +95,13 @@ func (a *App) fetchBoxDoc(ctx context.Context, host, path string) ([]byte, error
 	return httpGetSmall(ctx, fmt.Sprintf("http://%s:8090%s", host, path), wifiReadTimeout, 8192)
 }
 
-// readWifiLink takes one reading of a speaker: /networkInfo, and on the
-// coprocessor shape /netStats after it. An error means no reading this time
-// (the caller keeps the last one for a while); an unknown answer is not one.
+// readWifiLink takes one reading of a speaker (package wifilink, shared with
+// the agent's /api/wifi). An error means no reading this time (the caller keeps
+// the last one for a while); an unknown answer is not one.
 func (a *App) readWifiLink(ctx context.Context, host string) (signal, link string, err error) {
-	body, err := a.fetchBoxDoc(ctx, host, "/networkInfo")
-	if err != nil {
-		return "", "", err
-	}
-	signal, link, coprocIP := parseWifiLink(body)
-	if coprocIP == "" {
-		return signal, link, nil
-	}
-	stats, err := a.fetchBoxDoc(ctx, host, "/netStats")
-	if err != nil {
-		return "", "", err
-	}
-	signal, link = parseNetStatsLink(stats, coprocIP)
-	return signal, link, nil
+	return wifilink.Read(ctx, func(ctx context.Context, path string) ([]byte, error) {
+		return a.fetchBoxDoc(ctx, host, path)
+	})
 }
 
 // annotateWifiSignal sets WifiSignal and WifiLink on the served list, in

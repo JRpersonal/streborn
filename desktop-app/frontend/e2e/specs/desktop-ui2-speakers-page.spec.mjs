@@ -170,6 +170,48 @@ test.describe('UI 2.0 one speaker page', () => {
     expect(await mock.count('RebootBox')).toBe(0);
   });
 
+  // #2829: the Bose settings the install saved can go back with the removal.
+  test.describe('a speaker whose Bose settings were saved before the install', () => {
+    const removed = { step: 'done', ok: true, removedFiles: ['/mnt/nv/streborn'], boseRestore: 'done' };
+    test.use({
+      scenario: mergeScenario(speakersScenario(), {
+        bindings: {
+          BoseBackupFor: { value: { found: true, savedAt: '2026-10-04T10:00:00Z' } },
+          UninstallSTR: { value: { ...removed, boseRestore: '' } },
+          UninstallSTRRestoreBose: { value: removed },
+        },
+      }),
+    });
+
+    test('12. Remove STR offers to put them back, unticked, and does it only when ticked', async ({ app, mock }) => {
+      const { page } = app;
+      await openSpeaker(page, LR.host, LR.friendlyName);
+      await tab(page, 'maintenance').click();
+      await page.locator('#boxRemoveSTRBtn').click();
+      const box = page.locator('#removeSTRRestoreBose');
+      await expect(box).toBeVisible();
+      await expect(box).not.toBeChecked();
+      if (process.env.STR_SHOT) await page.screenshot({ path: process.env.STR_SHOT });
+      await box.check();
+      await page.locator('#warnConfirm').click();
+      await mock.expectCalled('UninstallSTRRestoreBose', { pred: onHost(LR.host) });
+      expect(await mock.count('UninstallSTR')).toBe(0);
+      await expect(page.locator('#settingsRemovedBose')).toContainText('are back on it');
+    });
+
+    test('13. left unticked, the removal is the plain one', async ({ app, mock }) => {
+      const { page } = app;
+      await openSpeaker(page, LR.host, LR.friendlyName);
+      await tab(page, 'maintenance').click();
+      await page.locator('#boxRemoveSTRBtn').click();
+      await expect(page.locator('#removeSTRRestoreBose')).toBeVisible();
+      await page.locator('#warnConfirm').click();
+      await mock.expectCalled('UninstallSTR', { pred: onHost(LR.host) });
+      expect(await mock.count('UninstallSTRRestoreBose')).toBe(0);
+      await expect(page.locator('#settingsRemovedBose')).toHaveCount(0);
+    });
+  });
+
   test.describe('a speaker a full restart can leave dark', () => {
     test.use({
       scenario: mergeScenario(speakersScenario(), {

@@ -170,6 +170,8 @@ export {
   RadioClick,
   TrueFactoryReset,
   UninstallSTR,
+  UninstallSTRRestoreBose,
+  BoseBackupFor,
   ProbeSetupAP,
   PushWLANToBox,
   ListMediaServers,
