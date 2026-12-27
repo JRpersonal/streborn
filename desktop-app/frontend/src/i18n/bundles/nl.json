@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Al met STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Deze speakers draaien al met STR. Er is niets te installeren; updates en instellingen staan op hun eigen pagina.",
   "ui2.setup.wizard.find.useStick": "Instellen met een USB-stick",
+  "ui2.setup.wizard.find.useStickLast": "Werkt geen van beide? Gebruik een USB-stick",
   "ui2.setup.wizard.find.factoryHint": "Zodra de speaker op je wifi is, verschijnt hij in de lijst hierboven.",
   "ui2.setup.wizard.find.chooseHint": "Kies een speaker om verder te gaan.",
   "ui2.setup.wizard.searchAgain": "Opnieuw zoeken",

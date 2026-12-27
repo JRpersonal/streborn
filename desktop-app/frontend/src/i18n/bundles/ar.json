@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "على STR بالفعل ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "هذه السمّاعات تعمل بـ STR بالفعل. لا شيء لتثبيته؛ تحديثاتها وإعداداتها في صفحتها الخاصة.",
   "ui2.setup.wizard.find.useStick": "الإعداد باستخدام ذاكرة USB",
+  "ui2.setup.wizard.find.useStickLast": "لا ينجح أي منهما؟ استخدم ذاكرة USB",
   "ui2.setup.wizard.find.factoryHint": "عندما تصبح السمّاعة على شبكة Wi-Fi لديك تظهر في القائمة أعلاه.",
   "ui2.setup.wizard.find.chooseHint": "اختر سمّاعة للمتابعة.",
   "ui2.setup.wizard.searchAgain": "ابحث مرة أخرى",

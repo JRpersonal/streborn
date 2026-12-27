@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Ya con STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Estos altavoces ya funcionan con STR. No hay nada que instalar; sus actualizaciones y ajustes están en su propia página.",
   "ui2.setup.wizard.find.useStick": "Configurar con una memoria USB",
+  "ui2.setup.wizard.find.useStickLast": "¿No funciona ninguna? Usa una memoria USB",
   "ui2.setup.wizard.find.factoryHint": "Cuando el altavoz esté en tu wifi, aparecerá en la lista de arriba.",
   "ui2.setup.wizard.find.chooseHint": "Elige un altavoz para continuar.",
   "ui2.setup.wizard.searchAgain": "Buscar de nuevo",

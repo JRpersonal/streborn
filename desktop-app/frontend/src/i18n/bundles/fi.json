@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "STR jo käytössä ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Näissä kaiuttimissa on jo STR. Asennettavaa ei ole; niiden päivitykset ja asetukset löytyvät niiden omalta sivulta.",
   "ui2.setup.wizard.find.useStick": "Ota käyttöön USB-tikulla",
+  "ui2.setup.wizard.find.useStickLast": "Eikö kumpikaan toimi? Käytä USB-tikkua",
   "ui2.setup.wizard.find.factoryHint": "Kun kaiutin on Wi-Fi-verkossasi, se näkyy yllä olevassa luettelossa.",
   "ui2.setup.wizard.find.chooseHint": "Valitse kaiutin jatkaaksesi.",
   "ui2.setup.wizard.searchAgain": "Hae uudelleen",

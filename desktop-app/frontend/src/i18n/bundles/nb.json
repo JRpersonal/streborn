@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Har allerede STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Disse høyttalerne kjører allerede STR. Det er ingenting å installere; oppdateringer og innstillinger finner du på siden til hver høyttaler.",
   "ui2.setup.wizard.find.useStick": "Sett opp med en USB-pinne",
+  "ui2.setup.wizard.find.useStickLast": "Virker ingen av delene? Bruk en USB-pinne",
   "ui2.setup.wizard.find.factoryHint": "Når høyttaleren er koblet til Wi-Fi-en din, dukker den opp i listen ovenfor.",
   "ui2.setup.wizard.find.chooseHint": "Velg en høyttaler for å fortsette.",
   "ui2.setup.wizard.searchAgain": "Søk på nytt",

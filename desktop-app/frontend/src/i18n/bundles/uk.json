@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Уже із STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Ці колонки вже працюють зі STR. Встановлювати нічого; оновлення й налаштування є на їхній власній сторінці.",
   "ui2.setup.wizard.find.useStick": "Налаштувати з USB-накопичувачем",
+  "ui2.setup.wizard.find.useStickLast": "Не виходить жодним способом? Використайте USB-накопичувач",
   "ui2.setup.wizard.find.factoryHint": "Щойно колонка буде у твоєму Wi-Fi, вона з’явиться у списку вище.",
   "ui2.setup.wizard.find.chooseHint": "Вибери колонку, щоб продовжити.",
   "ui2.setup.wizard.searchAgain": "Шукати ще раз",

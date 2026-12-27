@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Already on STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "These speakers run STR already. There is nothing to install; their updates and settings are on their own page.",
   "ui2.setup.wizard.find.useStick": "Set up with a USB stick",
+  "ui2.setup.wizard.find.useStickLast": "Neither works? Use a USB stick",
   "ui2.setup.wizard.find.factoryHint": "Once the speaker is on your Wi-Fi, it shows up in the list above.",
   "ui2.setup.wizard.find.chooseHint": "Choose a speaker to go on.",
   "ui2.setup.wizard.searchAgain": "Search again",

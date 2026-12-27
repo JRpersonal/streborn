@@ -117,7 +117,7 @@ export function adaptCheckStep(render) {
   return (container, ctx = {}) => {
     let busy = false;
     const onState = (s) => {
-      if (typeof ctx.onPhase === 'function') ctx.onPhase((s && s.phase) || '');
+      if (typeof ctx.onPhase === 'function') ctx.onPhase((s && s.phase) || '', (s && s.kase) || '');
       const b = !!s && s.phase === 'updating';
       if (b === busy) return;
       busy = b;
@@ -154,6 +154,24 @@ export function lockHintKey(phase) {
   return ['needs-update', 'updating', 'failed'].includes(phase)
     ? 'ui2.setup.wizard.check.lockedUpdate'
     : 'ui2.setup.wizard.check.lockedCheck';
+}
+
+// stickInCheck: the USB stick is the last way, so the check offers it only once
+// it has found something in the way of the network install. Next to a check
+// that passed it read as an equal choice, and newcomers took it (mail,
+// 2026-12-27).
+export function stickInCheck({ busy = false, ready = null, phase = '', kase = '', outcome = '' } = {}) {
+  if (busy || ready) return false;
+  // An update this app does itself (route A) comes first; the stick follows
+  // only if that failed.
+  return outcome === 'failed' || phase === 'failed' || phase === 'unreachable' || (phase === 'needs-update' && kase !== 'routeA');
+}
+
+// stickInInstall: whether the Install step shows the stick section. Closed it
+// still sat under every network install; now it comes with the route, a speaker
+// that is not on the network, or an install that failed or got no answer.
+export function stickInInstall({ route = 'network', factory = false, kind = '', earned = false } = {}) {
+  return route === 'stick' || factory || earned || kind === 'failed' || kind === 'stick';
 }
 
 // checkRoute reads the check's answer: the stick, or the network install.
@@ -212,7 +230,7 @@ const W = {
   installKind: '',
   // phase: the check's last state (check.js onState); ready: its answer once
   // the install may go ahead, until the user presses Install.
-  check: { gen: 0, abort: null, busy: false, phase: '', ready: null },
+  check: { gen: 0, abort: null, busy: false, phase: '', kase: '', ready: null },
   // running: the confirm loop is asking right now (it stops while the user
   // is elsewhere and starts again when the add route opens).
   confirm: { gen: 0, status: '', version: null, running: false },
@@ -445,6 +463,7 @@ function reset() {
   W.outcome = {};
   W.target = null;
   W.route = 'network';
+  W.stickEarned = false;
   W.installKind = '';
   W.confirm.status = '';
   W.confirm.version = null;
@@ -509,9 +528,10 @@ function runCheckStep(box) {
       W.check.busy = !!b;
       paint();
     },
-    onPhase: (ph) => {
-      if (gen !== W.check.gen || W.check.phase === ph) return;
+    onPhase: (ph, kase = '') => {
+      if (gen !== W.check.gen || (W.check.phase === ph && W.check.kase === kase)) return;
       W.check.phase = ph;
+      W.check.kase = kase;
       paint();
     },
   };
@@ -668,6 +688,8 @@ function backToInstall() {
   if (W.target && W.target.kind === 'factory') W.target = { ...W.target, host: '', name: '', model: '' };
   goInstall(W.route, W.outcome.check === 'skipped');
   // The stick is the way past an install that got no answer.
+  W.stickEarned = true;
+  W.root.classList.remove('is-no-stick');
   const details = document.getElementById('setupStickDetails');
   if (details) details.open = true;
 }
@@ -790,6 +812,9 @@ function paint() {
     setHTML('w2InstallNote', installNoteHTML(W.installKind, name));
   }
   W.root.classList.toggle('is-missing', missing);
+  if (W.installKind === 'failed') W.stickEarned = true;
+  W.root.classList.toggle('is-no-stick', W.step === 'install'
+    && !stickInInstall({ route: W.route, factory: !!tg && tg.kind === 'factory', kind: W.installKind, earned: W.stickEarned }));
   // A refusal that is not a failure (setup.css tones the classic red down).
   // The classic words travel along to Confirm and stay calm there too.
   W.root.classList.toggle('is-calm', (W.step === 'install' || W.step === 'confirm') && ['update-finishing', 'str-running'].includes(W.installKind));
@@ -801,6 +826,7 @@ function paint() {
     const cm = {
       status: W.confirm.status, name, version: W.confirm.version, host: (tg && tg.host) || '',
       model: (tg && tg.model) || (tgBox && (tgBox.model || tgBox.type)) || '',
+      stick: W.route === 'stick',
     };
     setHTML('w2ConfirmBody', confirmHTML(cm));
     const live = byId('w2ConfirmLive');
@@ -862,7 +888,7 @@ function paintFoot(name) {
       : footBtn('search', t('ui2.setup.wizard.searchAgain'));
     const tg = W.target;
     if (tg && tg.kind === 'factory') {
-      left += footBtn('stick', t('ui2.setup.wizard.find.useStick'));
+      left += footBtn('stick', t('ui2.setup.wizard.find.useStickLast'));
       right = `<span class="w2-hint">${escapeHtml(t('ui2.setup.wizard.find.factoryHint'))}</span>`;
     } else {
       const model = findModel(state.boxes || [], { label, selected: tg ? tg.host : '' });
@@ -875,7 +901,7 @@ function paintFoot(name) {
     left = footBtn('back', t('ui2.setup.wizard.back'), { disabled: !to });
     // The USB stick stays the fallback during the check: it is the way past
     // a firmware the network install refuses.
-    if (W.step === 'check' && !W.check.busy) left += footBtn('stick', t('ui2.setup.wizard.find.useStick'));
+    if (W.step === 'check' && stickInCheck({ ...W.check, outcome: W.outcome.check })) left += footBtn('stick', t('ui2.setup.wizard.find.useStick'));
     if (W.step === 'check' && to) {
       const ready = !!W.check.ready;
       right = (ready ? '' : `<span class="w2-hint" id="w2InstallHint">${escapeHtml(t(lockHintKey(W.check.phase), { name }))}</span>`)

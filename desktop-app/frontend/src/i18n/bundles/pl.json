@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Już z STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Te głośniki już działają z STR. Nie ma nic do zainstalowania; aktualizacje i ustawienia są na ich własnej stronie.",
   "ui2.setup.wizard.find.useStick": "Skonfiguruj z pendrive'em USB",
+  "ui2.setup.wizard.find.useStickLast": "Żaden sposób nie działa? Użyj pendrive'a USB",
   "ui2.setup.wizard.find.factoryHint": "Gdy głośnik będzie w Twojej sieci Wi-Fi, pojawi się na liście powyżej.",
   "ui2.setup.wizard.find.chooseHint": "Wybierz głośnik, aby kontynuować.",
   "ui2.setup.wizard.searchAgain": "Szukaj ponownie",

@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Schon mit STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Diese Lautsprecher laufen schon mit STR. Hier gibt es nichts zu installieren; Updates und Einstellungen findest du auf ihrer eigenen Seite.",
   "ui2.setup.wizard.find.useStick": "Mit einem USB-Stick einrichten",
+  "ui2.setup.wizard.find.useStickLast": "Klappt beides nicht? Mit USB-Stick einrichten",
   "ui2.setup.wizard.find.factoryHint": "Sobald der Lautsprecher in deinem WLAN ist, erscheint er oben in der Liste.",
   "ui2.setup.wizard.find.chooseHint": "Wähle einen Lautsprecher, um weiterzumachen.",
   "ui2.setup.wizard.searchAgain": "Erneut suchen",

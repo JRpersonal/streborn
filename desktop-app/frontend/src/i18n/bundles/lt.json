@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Jau su STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Šie garsiakalbiai jau veikia su STR. Diegti nieko nereikia; jų atnaujinimai ir nustatymai yra jų pačių puslapyje.",
   "ui2.setup.wizard.find.useStick": "Nustatyti su USB atmintuku",
+  "ui2.setup.wizard.find.useStickLast": "Neveikia nei viena, nei kita? Naudokite USB atmintuką",
   "ui2.setup.wizard.find.factoryHint": "Kai garsiakalbis bus tavo Wi-Fi tinkle, jis atsiras sąraše viršuje.",
   "ui2.setup.wizard.find.chooseHint": "Pasirink garsiakalbį, kad tęstum.",
   "ui2.setup.wizard.searchAgain": "Ieškoti dar kartą",

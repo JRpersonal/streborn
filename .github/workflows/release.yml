@@ -2321,9 +2321,9 @@ jobs:
           | Linux .deb (Raspberry Pi OS, ARM64) | [STR-Linux-arm64.deb](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/STR-Linux-arm64.deb) |
           | Linux .rpm (Fedora, openSUSE, x86_64) | [STR-Linux-x64.rpm](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/STR-Linux-x64.rpm) |
           | Linux .rpm (Fedora, openSUSE, ARM64) | [STR-Linux-arm64.rpm](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/STR-Linux-arm64.rpm) |
-          | Stick agent (ARMv7l, real target) | [streborn-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-armv7l) |
-          | Stick agent (ARM64, reserve) | [streborn-arm64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-arm64) |
-          | Stick agent (amd64, test rig) | [streborn-amd64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-amd64) |
+          | Speaker software (the app installs it for you) | [streborn-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-armv7l) |
+          | Speaker software, ARM64 (reserve) | [streborn-arm64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-arm64) |
+          | Speaker software, amd64 (test rig) | [streborn-amd64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-amd64) |
           | Spotify sidecar (go-librespot, ARMv7l) | [go-librespot-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/go-librespot-armv7l) |
           | Checksums | [SHA256SUMS](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/SHA256SUMS) |
           | Machine-readable | [manifest.json](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/manifest.json) |

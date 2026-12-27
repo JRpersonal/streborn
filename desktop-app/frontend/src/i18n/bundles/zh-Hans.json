@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "已安装 STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "这些音箱已经在运行 STR，无需安装；它们的更新和设置在各自的页面上。",
   "ui2.setup.wizard.find.useStick": "用 U盘设置",
+  "ui2.setup.wizard.find.useStickLast": "两种方法都不行？用 U盘设置",
   "ui2.setup.wizard.find.factoryHint": "音箱连接到你的 Wi-Fi 后，就会出现在上面的列表中。",
   "ui2.setup.wizard.find.chooseHint": "选择一台音箱以继续。",
   "ui2.setup.wizard.searchAgain": "重新搜索",

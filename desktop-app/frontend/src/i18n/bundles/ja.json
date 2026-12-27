@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "STR導入済み（{{count}}）",
   "ui2.setup.wizard.find.onStrHint": "これらのスピーカーはすでにSTRで動作しています。インストールは不要です。更新と設定は各スピーカーのページにあります。",
   "ui2.setup.wizard.find.useStick": "USBメモリで設定",
+  "ui2.setup.wizard.find.useStickLast": "どちらもだめなときはUSBメモリで設定",
   "ui2.setup.wizard.find.factoryHint": "スピーカーがWi-Fiに接続されると、上の一覧に表示されます。",
   "ui2.setup.wizard.find.chooseHint": "続けるにはスピーカーを選んでください。",
   "ui2.setup.wizard.searchAgain": "再検索",

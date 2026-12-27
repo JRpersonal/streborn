@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Già su STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Questi altoparlanti usano già STR. Non c'è nulla da installare; aggiornamenti e impostazioni si trovano nella loro pagina.",
   "ui2.setup.wizard.find.useStick": "Configura con una chiavetta USB",
+  "ui2.setup.wizard.find.useStickLast": "Non funziona nessuno dei due? Usa una chiavetta USB",
   "ui2.setup.wizard.find.factoryHint": "Appena l'altoparlante è collegato al tuo Wi-Fi, compare nell'elenco qui sopra.",
   "ui2.setup.wizard.find.chooseHint": "Scegli un altoparlante per continuare.",
   "ui2.setup.wizard.searchAgain": "Cerca di nuovo",

@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Já com STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Estas caixas de som já rodam o STR. Não há nada para instalar; as atualizações e configurações delas ficam na página de cada uma.",
   "ui2.setup.wizard.find.useStick": "Configurar com um pendrive",
+  "ui2.setup.wizard.find.useStickLast": "Nenhum dos dois funciona? Use um pendrive",
   "ui2.setup.wizard.find.factoryHint": "Quando a caixa de som estiver no seu Wi-Fi, ela aparece na lista acima.",
   "ui2.setup.wizard.find.chooseHint": "Escolha uma caixa de som para continuar.",
   "ui2.setup.wizard.searchAgain": "Procurar de novo",

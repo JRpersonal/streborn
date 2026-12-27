@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Har redan STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "De här högtalarna kör redan STR. Det finns inget att installera; deras uppdateringar och inställningar finns på deras egen sida.",
   "ui2.setup.wizard.find.useStick": "Ställ in med ett USB-minne",
+  "ui2.setup.wizard.find.useStickLast": "Fungerar inget av dem? Använd ett USB-minne",
   "ui2.setup.wizard.find.factoryHint": "När högtalaren är ansluten till ditt Wi-Fi dyker den upp i listan ovan.",
   "ui2.setup.wizard.find.chooseHint": "Välj en högtalare för att fortsätta.",
   "ui2.setup.wizard.searchAgain": "Sök igen",

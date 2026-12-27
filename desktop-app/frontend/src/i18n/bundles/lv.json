@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Jau ar STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Šie skaļruņi jau darbojas ar STR. Nekas nav jāinstalē; to atjauninājumi un iestatījumi ir to pašu lapā.",
   "ui2.setup.wizard.find.useStick": "Iestatīt ar USB zibatmiņu",
+  "ui2.setup.wizard.find.useStickLast": "Neviens variants nedarbojas? Izmanto USB zibatmiņu",
   "ui2.setup.wizard.find.factoryHint": "Kad skaļrunis būs tavā Wi-Fi, tas parādīsies sarakstā augšā.",
   "ui2.setup.wizard.find.chooseHint": "Izvēlies skaļruni, lai turpinātu.",
   "ui2.setup.wizard.searchAgain": "Meklēt vēlreiz",

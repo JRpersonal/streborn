@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Zaten STR'de ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Bu hoparlörler zaten STR ile çalışıyor. Kurulacak bir şey yok; güncellemeleri ve ayarları kendi sayfalarında.",
   "ui2.setup.wizard.find.useStick": "USB bellekle kur",
+  "ui2.setup.wizard.find.useStickLast": "İkisi de olmuyor mu? USB bellek kullan",
   "ui2.setup.wizard.find.factoryHint": "Hoparlör Wi-Fi ağına bağlanınca yukarıdaki listede görünür.",
   "ui2.setup.wizard.find.chooseHint": "Devam etmek için bir hoparlör seç.",
   "ui2.setup.wizard.searchAgain": "Yeniden ara",

@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Kører allerede STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Disse højttalere kører allerede STR. Der er intet at installere; deres opdateringer og indstillinger findes på deres egen side.",
   "ui2.setup.wizard.find.useStick": "Sæt op med et USB-stik",
+  "ui2.setup.wizard.find.useStickLast": "Virker ingen af delene? Brug et USB-stik",
   "ui2.setup.wizard.find.factoryHint": "Når højttaleren er på dit Wi-Fi, dukker den op på listen ovenfor.",
   "ui2.setup.wizard.find.chooseHint": "Vælg en højttaler for at fortsætte.",
   "ui2.setup.wizard.searchAgain": "Søg igen",

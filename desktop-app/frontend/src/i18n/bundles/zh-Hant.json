@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "已安裝 STR（{{count}}）",
   "ui2.setup.wizard.find.onStrHint": "這些喇叭已在執行 STR，不需要安裝；更新與設定都在各自的頁面。",
   "ui2.setup.wizard.find.useStick": "使用 USB 隨身碟設定",
+  "ui2.setup.wizard.find.useStickLast": "兩種方法都不行？使用 USB 隨身碟設定",
   "ui2.setup.wizard.find.factoryHint": "喇叭連上你的 Wi-Fi 後，就會出現在上方清單中。",
   "ui2.setup.wizard.find.chooseHint": "請選擇一台喇叭以繼續。",
   "ui2.setup.wizard.searchAgain": "重新搜尋",

@@ -2964,6 +2964,7 @@
   "ui2.setup.wizard.find.onStrGroup": "Déjà avec STR ({{count}})",
   "ui2.setup.wizard.find.onStrHint": "Ces enceintes tournent déjà avec STR. Rien à installer ; leurs mises à jour et réglages sont sur leur propre page.",
   "ui2.setup.wizard.find.useStick": "Configurer avec une clé USB",
+  "ui2.setup.wizard.find.useStickLast": "Rien ne marche ? Utiliser une clé USB",
   "ui2.setup.wizard.find.factoryHint": "Dès que l'enceinte est sur ton Wi-Fi, elle apparaît dans la liste ci-dessus.",
   "ui2.setup.wizard.find.chooseHint": "Choisis une enceinte pour continuer.",
   "ui2.setup.wizard.searchAgain": "Rechercher à nouveau",
