@@ -22,6 +22,7 @@ import {
   neverReadsStick,
 } from '../../utils.js';
 import { t } from '../../i18n/index.js';
+import { boxIsPi } from '../../boxstate.js';
 import { busyRefusalText } from '../../update/shared.js';
 import { darkChecklistApplies } from '../../darkafterupdate.js';
 import { appendSavedBundlePath, failReportSaveHosts } from '../../failreport.js';
@@ -236,14 +237,20 @@ export async function waitForBoxAfterSetup({ ssid, pass, html, knownBox, wifiFor
     // which uploads the embedded ARM binary over /api/agent/update
     // and waits for the box to come back on the new build.
     state.currentBox = foundBox;
-    render(`<div class="setup-ok">${escapeHtml(t('setup.alreadyInstalled', { ip: foundBox.host }))}</div>` +
-           `<div class="setup-ok-actions">` +
-             `<button id="setupUpdateAgentBtn" class="btn">${escapeHtml(t('setup.alreadyInstalledUpdateBtn'))}</button>` +
-             `<div class="muted small">${escapeHtml(t('setup.alreadyInstalledUpdateHint'))}</div>` +
-           `</div>`);
-    const btn = $('setupUpdateAgentBtn');
-    if (btn) {
-      btn.onclick = () => { deps.doBoxUpdate(); };
+    if (boxIsPi(foundBox)) {
+      // A Pi speaker is updated on the Pi itself; the app offers no push
+      // update button for it.
+      render(`<div class="setup-ok">${escapeHtml(t('setup.piAlreadyInstalled', { ip: foundBox.host }))}</div>`);
+    } else {
+      render(`<div class="setup-ok">${escapeHtml(t('setup.alreadyInstalled', { ip: foundBox.host }))}</div>` +
+             `<div class="setup-ok-actions">` +
+               `<button id="setupUpdateAgentBtn" class="btn">${escapeHtml(t('setup.alreadyInstalledUpdateBtn'))}</button>` +
+               `<div class="muted small">${escapeHtml(t('setup.alreadyInstalledUpdateHint'))}</div>` +
+             `</div>`);
+      const btn = $('setupUpdateAgentBtn');
+      if (btn) {
+        btn.onclick = () => { deps.doBoxUpdate(); };
+      }
     }
     deps.discoverBoxes();
     return;
@@ -536,14 +543,19 @@ async function verifyInstalledState(box, onState) {
     baseHtml = '';
     if (result.code === 'str-running') {
       state.currentBox = foundBox;
-      render(`<div class="setup-ok">${escapeHtml(t('setup.alreadyInstalled', { ip: foundBox.host }))}</div>`
-        + `<div class="muted small">${escapeHtml(t('setup.installRefusedRemoveStick'))}</div>`
-        + `<div class="setup-ok-actions">`
-        + `<button id="setupUpdateAgentBtn" class="btn">${escapeHtml(t('setup.alreadyInstalledUpdateBtn'))}</button>`
-        + `<div class="muted small">${escapeHtml(t('setup.alreadyInstalledUpdateHint'))}</div>`
-        + `</div>`);
-      const upd = $('setupUpdateAgentBtn');
-      if (upd) upd.onclick = () => { deps.doBoxUpdate(); };
+      if (boxIsPi(foundBox)) {
+        render(`<div class="setup-ok">${escapeHtml(t('setup.piAlreadyInstalled', { ip: foundBox.host }))}</div>`
+          + `<div class="muted small">${escapeHtml(t('setup.installRefusedRemoveStick'))}</div>`);
+      } else {
+        render(`<div class="setup-ok">${escapeHtml(t('setup.alreadyInstalled', { ip: foundBox.host }))}</div>`
+          + `<div class="muted small">${escapeHtml(t('setup.installRefusedRemoveStick'))}</div>`
+          + `<div class="setup-ok-actions">`
+          + `<button id="setupUpdateAgentBtn" class="btn">${escapeHtml(t('setup.alreadyInstalledUpdateBtn'))}</button>`
+          + `<div class="muted small">${escapeHtml(t('setup.alreadyInstalledUpdateHint'))}</div>`
+          + `</div>`);
+        const upd = $('setupUpdateAgentBtn');
+        if (upd) upd.onclick = () => { deps.doBoxUpdate(); };
+      }
     } else {
       render(`<div class="setup-warn">${escapeHtml(t('setup.installUpdateFinishing'))}</div>`
         + `<div class="muted small">${escapeHtml(t('setup.installRefusedRemoveStick'))}</div>`);

@@ -1790,6 +1790,7 @@
   "setup.waitForBoxTimeout": "喇叭在 5 分鐘內沒有出現。請確認它已開機、隨身碟有插緊，還有 Wi-Fi 名稱和密碼正確，然後再試一次。",
   "setup.boxFoundOnLAN": "在你的 Wi-Fi 上找到喇叭了（{{ip}}）。正在安裝 STR...",
   "setup.alreadyInstalled": "{{ip}} 上的喇叭已經裝好 STR 而且正在執行，不需要重新安裝。想把它更新到這個 app 的代理程式版本，請用下面的按鈕。",
+  "setup.piAlreadyInstalled": "{{ip}} 上的 Raspberry Pi 喇叭已經安裝 STR。請在 Raspberry Pi 上更新它。",
   "setup.alreadyInstalledUpdateBtn": "把喇叭代理程式更新到這一版",
   "setup.alreadyInstalledUpdateHint": "把這個版本的 app 所附的代理程式推送到喇叭。喇叭的版本比桌面 app 舊的時候就用這個。",
   "setup.installUpdateFinishing": "ST Reborn 不久前更新了這台喇叭，該更新仍在完成中。更新後，喇叭可能需要長達半小時才會重新出現。沒有安裝任何東西，喇叭上也沒有任何變更。請讓它保持開機，並每隔幾分鐘在喇叭清單中按一下「重新整理」；當它再次顯示其 ST Reborn 版本時，更新就完成了。",

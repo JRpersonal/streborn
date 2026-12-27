@@ -132,6 +132,11 @@ type BoxInfo struct {
 	// where this says so. It belongs to the agent build, so it travels with
 	// Version through both merges.
 	PresetRows string `json:"presetRows,omitempty"`
+	// PiSpeaker marks the STR Raspberry Pi speaker (internal/pispeaker): its
+	// agent answers piSpeaker "true" in /api/agent/version. A Pi has no
+	// hardware keys, so the app hides the keys UI for it. It belongs to the
+	// agent build, so it travels with Version through both merges.
+	PiSpeaker bool `json:"piSpeaker,omitempty"`
 	// Offline marks a speaker that was seen earlier but has missed every probe
 	// for longer than its reboot grace window (e.g. it is rebooting for a long
 	// time, powered off, or off the LAN). The tile stays listed greyed out

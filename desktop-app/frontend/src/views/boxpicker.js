@@ -32,6 +32,7 @@ import { playingMarkSVG, speakerIconHTML } from '../speakericon.js';
 import { wifiOf, wifiSymbolHTML } from '../wifisignal.js';
 import { speakerTileState } from '../speakertile.js';
 import { loadLastBox, saveLastBox, state } from '../state.js';
+import { syncPiMode } from '../pimode.js';
 import { nextAutoPick } from '../speakerautopick.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { updateRunningChipHTML } from '../updaterunning.js';
@@ -813,6 +814,7 @@ export function selectBox(box, opts = {}) {
   // blank it on every call.
   const switched = !state.currentBox || state.currentBox.host !== (box && box.host);
   state.currentBox = box;
+  syncPiMode();
   // Stereo balance is per-speaker and only exists on the master of a pair, so
   // it is re-read whenever the selected speaker changes. Not on the status
   // poll: the speaker does not answer this one while it is asleep.

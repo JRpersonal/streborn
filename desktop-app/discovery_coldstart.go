@@ -163,6 +163,9 @@ func (a *App) distributeKnownSpeakers() {
 		// a seed without identity re-created exactly the stale self-entry the
 		// agent had just purged.
 		DeviceID string `json:"deviceID,omitempty"`
+		// PiSpeaker marks a Raspberry Pi speaker so agents do not offer it
+		// for grouping.
+		PiSpeaker bool `json:"piSpeaker,omitempty"`
 	}
 	a.discMu.Lock()
 	var seeds []seed
@@ -189,7 +192,7 @@ func (a *App) distributeKnownSpeakers() {
 		if name == "" {
 			name = b.Name
 		}
-		s := seed{Name: name, Host: b.Host, Port: port, DeviceID: b.DeviceID}
+		s := seed{Name: name, Host: b.Host, Port: port, DeviceID: b.DeviceID, PiSpeaker: b.PiSpeaker}
 		seeds = append(seeds, s)
 		targets = append(targets, s)
 	}

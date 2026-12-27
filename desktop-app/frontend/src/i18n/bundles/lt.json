@@ -1645,6 +1645,7 @@
   "setup.waitForBoxTimeout": "Kolonėlė nepasirodė per 5 minutes. Patikrinkite, ar ji įjungta, ar atmintukas tvirtai įkištas, ir ar Wi-Fi pavadinimas bei slaptažodis teisingi, tada bandykite dar kartą.",
   "setup.boxFoundOnLAN": "Kolonėlė rasta jūsų Wi-Fi tinkle ({{ip}}). Diegiama STR...",
   "setup.alreadyInstalled": "STR jau įdiegtas ir veikia garsiakalbyje adresu {{ip}}. Iš naujo diegti nereikia. Naudokite mygtuką žemiau, kad atnaujintumėte jį iki šios programos agento versijos.",
+  "setup.piAlreadyInstalled": "STR jau įdiegta Raspberry Pi garsiakalbyje adresu {{ip}}. Atnaujinkite ją pačiame Pi.",
   "setup.alreadyInstalledUpdateBtn": "Atnaujinti garsiakalbio agentą iki šios versijos",
   "setup.alreadyInstalledUpdateHint": "Siunčia agentą, einantį su šia programos versija, į garsiakalbį. Naudokite, kai garsiakalbis veikia su senesne versija nei darbalaukio programa.",
   "setup.installUpdateFinishing": "ST Reborn neseniai atnaujino šį garsiakalbį, ir atnaujinimas dar baigiamas. Po atnaujinimo garsiakalbiui sugrįžti gali prireikti iki pusvalandžio. Niekas nebuvo įdiegta ir niekas garsiakalbyje nepakeista. Palik jį įjungtą ir kas kelias minutes garsiakalbių sąraše spausk Atnaujinti; kai jis vėl parodys savo ST Reborn versiją, atnaujinimas baigtas.",

@@ -1822,6 +1822,7 @@
   "setup.waitForBoxTimeout": "Der Lautsprecher ist innerhalb von 5 Minuten nicht aufgetaucht. Prüfe, ob er eingeschaltet ist, der Stick fest steckt und WLAN-Name und Passwort stimmen, und versuch es dann erneut.",
   "setup.boxFoundOnLAN": "Lautsprecher in deinem WLAN gefunden ({{ip}}). Installiere STR...",
   "setup.alreadyInstalled": "STR ist auf dem Lautsprecher unter {{ip}} bereits installiert und läuft. Eine Neuinstallation ist nicht nötig. Um ihn auf die Agent-Version dieser App zu bringen, nutze den Button unten.",
+  "setup.piAlreadyInstalled": "STR ist auf dem Raspberry Pi Lautsprecher unter {{ip}} bereits installiert. Aktualisiere es auf dem Pi selbst.",
   "setup.alreadyInstalledUpdateBtn": "Agent auf diesen Stand aktualisieren",
   "setup.alreadyInstalledUpdateHint": "Schiebt den Agent, der mit dieser App-Version mitgeliefert wird, auf den Lautsprecher. Nutze das, wenn der Lautsprecher auf einem älteren Build läuft als die Desktop-App.",
   "setup.installUpdateFinishing": "ST Reborn hat diesen Lautsprecher vor Kurzem aktualisiert, und das Update läuft noch. Nach einem Update kann es bis zu einer halben Stunde dauern, bis ein Lautsprecher wieder da ist. Es wurde nichts installiert und nichts am Lautsprecher verändert. Lass ihn eingeschaltet und drück alle paar Minuten in der Lautsprecherliste auf Aktualisieren. Sobald er wieder seine ST Reborn-Version zeigt, ist das Update fertig.",

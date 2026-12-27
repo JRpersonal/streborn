@@ -59,6 +59,20 @@ describe('routes', () => {
     expect(speakerTabs(null)).toEqual([...SPEAKER_TABS]);
   });
 
+  it('hides Keys and alarms on a Pi speaker, which has no keys', () => {
+    const pi = speakerTabs({ host: '192.0.2.1', model: 'Raspberry Pi', piSpeaker: true });
+    expect(pi).toEqual(['overview', 'sound', 'display', 'network', 'maintenance']);
+    expect(tabIn('keys', pi)).toBe('overview');
+    // Both limits together on a speaker without a display as well.
+    expect(speakerTabs({ host: '192.0.2.1', model: 'SoundTouch 10', piSpeaker: true }))
+      .toEqual(['overview', 'sound', 'network', 'maintenance']);
+    // The flag decides, not the model name: a SoundTouch with it loses Keys too.
+    expect(speakerTabs({ host: '192.0.2.1', model: 'SoundTouch 20', piSpeaker: true }))
+      .toEqual(['overview', 'sound', 'display', 'network', 'maintenance']);
+    // A model name alone keeps the six tabs.
+    expect(speakerTabs({ host: '192.0.2.1', model: 'Raspberry Pi' })).toEqual([...SPEAKER_TABS]);
+  });
+
   it('opens Sound for Display where the speaker has none, and the tab asked for elsewhere', () => {
     const st10 = speakerTabs({ model: 'SoundTouch 10' });
     expect(TAB_FALLBACK).toEqual({ display: 'sound' });

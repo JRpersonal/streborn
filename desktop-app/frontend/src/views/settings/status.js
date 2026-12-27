@@ -4,6 +4,7 @@
 // feature and sits below the groups rather than buried in one.
 
 import { state } from '../../state.js';
+import { boxIsPi } from '../../boxstate.js';
 import { strBoxes } from '../../boxes.js';
 import { $, escapeHtml, escapeAttr, compareVerBuild } from '../../utils.js';
 import { t } from '../../i18n/index.js';
@@ -172,6 +173,10 @@ export function wireStatusSections(ctx) {
       // is newer than the box. When the box is newer than the app, an OTA would
       // downgrade it, so show "update the app" with no button (#105).
       const cmp = compareVerBuild(appVer, appBuild, boxVer, boxBuild);
+      // The Raspberry Pi speaker (piSpeaker "true") is updated on the Pi
+      // itself, and the app never installs the Spotify engine on it: show its
+      // version and offer no update button, whatever the comparison says.
+      const isPi = boxIsPi(box);
       // Three states, not two. The third is "the update running right now is
       // THIS speaker's": this panel is rendered from an async fetch chain, so it
       // regularly lands seconds after doBoxUpdate has already started, and a
@@ -187,7 +192,10 @@ export function wireStatusSections(ctx) {
       const otaBtn = () => (otaHere || otaElsewhere)
         ? `<button class="btn btn-mini btn-primary" id="stickInfoUpdateBtn" disabled>${escapeHtml(t('update.runningBtn'))}</button>${runsHere ? updateRunningNoticeHTML() : ''}<div class="op-status" id="stickInfoUpdateStatus">${escapeHtml(otaHere ? t('update.uploading') : t('update.otherBoxRunning', { name: state.otaTargetName || '...' }))}</div>`
         : `<button class="btn btn-mini btn-primary" id="stickInfoUpdateBtn">${escapeHtml(t('update.refreshBtn'))}</button><div class="op-status" id="stickInfoUpdateStatus"></div>`;
-      if (cmp === 0) {
+      if (isPi) {
+        const buildSuffix = boxBuild ? ` (Build ${escapeHtml(boxBuild)})` : '';
+        softwareLine = `<span class="fw-ok">&#10003; ${escapeHtml(t('settingsView.swCurrent'))}</span> <span class="muted small">${escapeHtml(boxVer)}${buildSuffix}</span>`;
+      } else if (cmp === 0) {
         const buildSuffix = boxBuild ? ` (Build ${escapeHtml(boxBuild)})` : '';
         if (v.goLibrespot === 'missing') {
           // The agent is current but the Spotify engine sidecar is absent (an

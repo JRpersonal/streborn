@@ -1790,6 +1790,7 @@
   "setup.waitForBoxTimeout": "A caixa de som não apareceu em 5 minutos. Confira se ela está ligada, se o pendrive está bem encaixado e se o nome e a senha do Wi-Fi estão corretos, depois tente de novo.",
   "setup.boxFoundOnLAN": "Encontrei a caixa de som no seu Wi-Fi ({{ip}}). Instalando o STR...",
   "setup.alreadyInstalled": "O STR já está instalado e rodando na caixa de som em {{ip}}. Não é preciso instalar de novo. Para levá-la à versão do agente deste app, use o botão abaixo.",
+  "setup.piAlreadyInstalled": "O STR já está instalado na caixa de som Raspberry Pi em {{ip}}. Atualize-o no próprio Pi.",
   "setup.alreadyInstalledUpdateBtn": "Atualizar o agente da caixa de som para esta versão",
   "setup.alreadyInstalledUpdateHint": "Envia para a caixa de som o agente que vem com esta versão do app. Use isto quando a caixa de som estiver numa versão mais antiga que o app do computador.",
   "setup.installUpdateFinishing": "O ST Reborn atualizou esta caixa de som há pouco tempo, e essa atualização ainda está terminando. Uma caixa de som pode levar até meia hora para voltar depois de uma atualização. Nada foi instalado e nada na caixa de som foi alterado. Deixe-a ligada e aperte Atualizar na lista de caixas de som a cada poucos minutos; quando ela mostrar de novo a versão do ST Reborn, a atualização terminou.",

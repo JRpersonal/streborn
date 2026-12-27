@@ -4,6 +4,7 @@
 // preset, and the experimental cloud-preset restore.
 
 import { state } from '../../state.js';
+import { boxIsPi } from '../../boxstate.js';
 import { $, escapeHtml, escapeAttr, showToast } from '../../utils.js';
 import { t } from '../../i18n/index.js';
 import { INFO_ICON, POWER_ICON_PATHS } from '../../glyphs.js';
@@ -112,7 +113,8 @@ function remoteSvg() {
 // parked and consumed once the key map has been wired and painted.
 let pendingKeyMapOpen = false;
 export function openWebhookKeyMap(box) {
-  if (!box) return;
+  // A Pi speaker has no keys and so no key map: nothing to open.
+  if (!box || boxIsPi(box)) return;
   state.settingsBox = box;
   pendingKeyMapOpen = true;
   deps.switchView('settings');

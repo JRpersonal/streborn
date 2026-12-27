@@ -1645,6 +1645,7 @@
   "setup.waitForBoxTimeout": "Skaļrunis neparādījās 5 minūšu laikā. Pārbaudiet, vai tas ir ieslēgts, vai zibatmiņa ir cieši ievietota un vai Wi-Fi nosaukums un parole ir pareizi, tad mēģiniet vēlreiz.",
   "setup.boxFoundOnLAN": "Skaļrunis atrasts jūsu Wi-Fi tīklā ({{ip}}). Tiek instalēts STR...",
   "setup.alreadyInstalled": "STR jau ir instalēts un darbojas skaļrunī adresē {{ip}}. Atkārtota instalēšana nav nepieciešama. Izmantojiet pogu zemāk, lai atjauninātu to līdz šīs lietotnes aģenta versijai.",
+  "setup.piAlreadyInstalled": "STR jau ir instalēts Raspberry Pi skaļrunī {{ip}}. Atjauniniet to pašā Pi.",
   "setup.alreadyInstalledUpdateBtn": "Atjaunināt skaļruņa aģentu līdz šai versijai",
   "setup.alreadyInstalledUpdateHint": "Nosūta aģentu, kas iet ar šo lietotnes versiju, uz skaļruni. Izmantojiet, kad skaļrunis darbojas ar vecāku versiju nekā darbvirsmas lietotne.",
   "setup.installUpdateFinishing": "ST Reborn nesen atjaunināja šo skaļruni, un atjauninājums vēl tiek pabeigts. Pēc atjauninājuma skaļrunim var būt vajadzīga līdz pusstundai, lai atgrieztos. Nekas netika instalēts un skaļrunī nekas netika mainīts. Atstāj to ieslēgtu un ik pēc dažām minūtēm skaļruņu sarakstā nospied Atsvaidzināt; kad tas atkal parāda savu ST Reborn versiju, atjauninājums ir pabeigts.",

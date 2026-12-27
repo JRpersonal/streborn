@@ -127,6 +127,11 @@ func updateCandidate(b BoxInfo) (ok bool, reason string) {
 		return false, "not answering"
 	case b.OTAPending:
 		return false, "an update is still finishing on this speaker"
+	case b.PiSpeaker:
+		// The STR Raspberry Pi speaker is updated on the Pi itself (its agent
+		// refuses /api/agent/* with 409) and has no Spotify engine: the app
+		// never installs or updates anything on it.
+		return false, "STR runs on the Raspberry Pi itself and is updated there"
 	}
 	return true, ""
 }

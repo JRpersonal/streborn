@@ -1790,6 +1790,7 @@
   "setup.waitForBoxTimeout": "5 分钟内没有发现音箱。请检查音箱是否已开机、U盘是否插牢、Wi-Fi 名称和密码是否正确，然后重试。",
   "setup.boxFoundOnLAN": "已在你的 Wi-Fi 中找到音箱（{{ip}}）。正在安装 STR……",
   "setup.alreadyInstalled": "{{ip}} 上的音箱已经安装并运行了 STR，不需要重新安装。要把它更新到这个软件自带的 agent 版本，请使用下面的按钮。",
+  "setup.piAlreadyInstalled": "{{ip}} 上的 Raspberry Pi 音箱已经安装 STR。请在 Raspberry Pi 上更新它。",
   "setup.alreadyInstalledUpdateBtn": "将音箱上的 agent 更新到此版本",
   "setup.alreadyInstalledUpdateHint": "把这个版本的软件自带的 agent 推送到音箱上。当音箱上的版本比电脑软件旧时使用。",
   "setup.installUpdateFinishing": "ST Reborn 刚刚更新过这台音箱，更新还没有完成。更新后音箱可能需要最多半小时才能恢复。这次没有安装任何东西，音箱上也没有任何改动。请保持开机，每隔几分钟在音箱列表中点一下“刷新”；当它重新显示 ST Reborn 版本时，更新就完成了。",

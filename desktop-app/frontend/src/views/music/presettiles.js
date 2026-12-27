@@ -9,6 +9,7 @@ import { boxKeyService, isNativeServicePreset, keyService, nativeServiceActive }
 import { presetDetails, presetDetailsText } from '../../presetdetails.js';
 import { nativeSpotifySlot, spotifySlotForContext, spotifySlotStillHolds, spotifyKeyGone } from '../../spotifynowplaying.js';
 import { state } from '../../state.js';
+import { syncPiMode } from '../../pimode.js';
 import { presetMayLight } from '../../stoppedstate.js';
 import { retryPending } from '../../stuckbuffering.js';
 import { syncStickerEntry } from '../../stickers/dialog.js';
@@ -116,6 +117,7 @@ export function syncKeyActions() {
 
 export function renderPresets() {
   const grid = $('presets');
+  syncPiMode();
   // The preview keeps the keyboard on the key it was on across the rebuild.
   const keyFocus = keyFocusMark();
   // A Spotify key whose account Spotify blocks on this speaker wears a red
