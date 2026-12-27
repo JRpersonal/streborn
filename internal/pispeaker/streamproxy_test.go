@@ -343,7 +343,11 @@ func TestGuardedPlayerRewritesM3UAndPLS(t *testing.T) {
 			}
 			var uri string
 			if tc.name == "pls" {
-				for _, line := range strings.Split(string(body), "\n") {
+				lines := strings.Split(string(body), "\n")
+				if len(lines) < 4 || lines[0] != "[playlist]" || lines[1] != "NumberOfEntries=1" || lines[3] != "Title1=Station" {
+					t.Errorf("rewritten PLS changed its metadata lines: %q", body)
+				}
+				for _, line := range lines {
 					if v, ok := strings.CutPrefix(strings.TrimSpace(line), "File1="); ok {
 						uri = v
 					}

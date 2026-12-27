@@ -311,10 +311,14 @@ func isPlaylistResponse(resp *http.Response, finalURL *url.URL) bool {
 }
 
 // rewritePlaylist resolves every playlist, segment and key URI against the
-// final upstream URL, then replaces it with a signed local proxy URL.
+// final upstream URL, then replaces it with a signed local proxy URL. In a PLS
+// file only the FileN= entries point at audio; the [playlist] header and the
+// metadata lines (NumberOfEntries=, TitleN=, LengthN=) must stay unchanged or
+// the player will not recognise the list.
 func rewritePlaylist(body []byte, baseURL string, proxyFor func(string) string) []byte {
 	text := strings.TrimPrefix(string(body), "\ufeff")
 	lines := strings.Split(text, "\n")
+	pls := isPLSPlaylist(text)
 	for i, raw := range lines {
 		line := raw
 		cr := ""
@@ -323,19 +327,36 @@ func rewritePlaylist(body []byte, baseURL string, proxyFor func(string) string) 
 			cr = "\r"
 		}
 		trimmed := strings.TrimSpace(line)
+		if pls {
+			if isPLSFileLine(trimmed) {
+				lines[i] = rewritePLSFileLine(line, baseURL, proxyFor) + cr
+			}
+			continue
+		}
 		if trimmed == "" {
 			continue
 		}
 		switch {
 		case strings.HasPrefix(trimmed, "#"):
 			lines[i] = rewriteURIAttributes(line, baseURL, proxyFor) + cr
-		case isPLSFileLine(trimmed):
-			lines[i] = rewritePLSFileLine(line, baseURL, proxyFor) + cr
 		default:
 			lines[i] = proxyFor(resolvePlaylistURL(baseURL, trimmed)) + cr
 		}
 	}
 	return []byte(strings.Join(lines, "\n"))
+}
+
+// isPLSPlaylist reports whether the body is a PLS list, recognised by its
+// [playlist] header on the first non-empty line.
+func isPLSPlaylist(text string) bool {
+	for _, raw := range strings.Split(text, "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
+		}
+		return strings.EqualFold(line, "[playlist]")
+	}
+	return false
 }
 
 func rewriteURIAttributes(line, baseURL string, proxyFor func(string) string) string {
@@ -408,9 +429,6 @@ func isPLSFileLine(trimmed string) bool {
 		return false
 	}
 	key := strings.ToLower(strings.TrimSpace(trimmed[:eq]))
-	if key == "url" {
-		return true
-	}
 	if !strings.HasPrefix(key, "file") || len(key) == len("file") {
 		return false
 	}
