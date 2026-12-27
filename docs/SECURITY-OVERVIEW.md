@@ -4,7 +4,7 @@ The short overview of what STR does and does not do for security, what a Bose fa
 
 # What I do for security
 
-- DNS pinning for the Bose hostnames (`streaming.bose.com`, `content.api.bose.io`, the TuneIn partner subdomain, and the three hosts of the firmware's dead Alexa client) to `127.0.0.1` via an `/etc/hosts` bind-mount. The speaker no longer makes outbound queries for these names. This closes the residual domain-squat risk if Bose lets the DNS lapse and someone re-registers it.
+- DNS pinning for the Bose hostnames (`streaming.bose.com`, `content.api.bose.io`, the TuneIn partner subdomain, the three hosts of the firmware's dead Alexa client, and on `sm2` speakers the dead statistics server `events.api.bosecm.com`) to `127.0.0.1` via an `/etc/hosts` bind-mount. The speaker no longer makes outbound queries for these names. This closes the residual domain-squat risk if Bose lets the DNS lapse and someone re-registers it.
 - Per-box local TLS CA, generated on first boot, stored in `/mnt/nv/streborn/ca/`, installed in the speaker's own trust store. Only valid for the loopback-redirected hostnames; the CA private key never leaves the speaker's NAND. The stand-in listeners themselves are LAN-reachable like the rest of the agent surface.
 
 # What I do not do for security yet

@@ -115,6 +115,10 @@ type Server struct {
 	// BMX service list (see spy.go).
 	registryFetches   int
 	lastRegistryFetch time.Time
+	// statsPosts / lastStatsPost count the firmware's usage statistics, which
+	// are answered but never recorded (stats.go).
+	statsPosts    int
+	lastStatsPost time.Time
 
 	// group holds the stereo-pair (L/R) record the ST10 firmware created "on
 	// marge" via POST /streaming/account/<acct>/group/, the cloud half of the

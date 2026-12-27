@@ -110,6 +110,7 @@ type agent struct {
 	mediaServerStore *mediaservers.Store
 	recentStore      *recent.Store
 	hostsMgr         *hosts.Manager
+	statsHost        statsHostState
 	foreignPresets   *foreignPresetStore
 	regionRes        *strregion.Resolver
 
@@ -637,6 +638,18 @@ func (a *agent) buildMarge() error {
 	webui.RegisterDebugSection("preset_recovery", presetRecoveryStatus)
 	webui.RegisterDebugSection("marge_recent_requests", func() any {
 		return margeSrv.RecentRequestLines(60)
+	})
+	// The firmware's statistics server (#2781, statshost.go): whether this
+	// speaker answers it itself, and how many posts came in. Together with
+	// udp_counters' udpOutDatagrams it shows whether a lookup storm is over.
+	webui.RegisterDebugSection("stats_server", func() any {
+		moduleType, pinned := a.statsHost.get()
+		posts, last := margeSrv.StatsPosts()
+		out := map[string]any{"answeredLocally": pinned, "moduleType": moduleType, "posts": posts}
+		if !last.IsZero() {
+			out["lastPost"] = last.Format(time.RFC3339)
+		}
+		return out
 	})
 	// Whether a Deezer login is kept for the account document, its type and
 	// origin, and the last new login STR handed to the firmware with what the
@@ -2601,6 +2614,16 @@ func (a *agent) startDeferred() error {
 				logger.Warn("hosts file could not be modified", "err", err)
 			} else {
 				logger.Info("hosts redirect applied after marge endpoint ready", "endpoint", waitAddr)
+			}
+			// Without marge-TLS nothing would answer on :443, and a refused
+			// connection is what this name must never get (#302).
+			if a.flags.tlsEnabled {
+				go pinStatsHost(ctx, hostsMgr, func(ctx context.Context) (string, error) {
+					rctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+					defer cancel()
+					info, err := boxapi.New(a.flags.boxHost).GetInfo(rctx)
+					return info.ModuleType, err
+				}, moduleTypePath, statsModuleRetry, &a.statsHost, logger.With("comp", "statshost"))
 			}
 			keepNTPPinned(ctx, hostsMgr, logger.With("comp", "ntphosts"))
 		}()

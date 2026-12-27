@@ -45,7 +45,7 @@ func parseSNMPUdp(s string) map[string]int64 {
 			names = f[1:]
 			continue
 		}
-		want := map[string]bool{"InDatagrams": true, "InErrors": true, "RcvbufErrors": true, "NoPorts": true}
+		want := map[string]bool{"InDatagrams": true, "OutDatagrams": true, "InErrors": true, "RcvbufErrors": true, "NoPorts": true}
 		out := map[string]int64{}
 		for i, v := range f[1:] {
 			if i < len(names) && want[names[i]] {
