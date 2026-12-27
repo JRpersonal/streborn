@@ -1254,7 +1254,7 @@ such outcome per slot, only for outcomes it is certain of:
 | `account-busy-played-other` | the key's account was playing on another device, so the key played with another household account (`busyaccount.go`); `account` and `playsAs` carry both display names |
 | `account-busy-continued-other` | the key's account started playing on another device while the speaker played the key, and the speaker went on with another household account; the note goes to the lowest key holding that context |
 | `key-account-no-login` | the key holds its account's own list (Liked Songs, a collection) and the speaker has no login of that account, so it did not play (`keyaccountnologin.go`); `account` carries its display name |
-| `key-login-missing` | the key's account has no usable login on the speaker, the account logged in played it instead and could not open the key's list (the engine logged a context resolve failure, typically 403 for another account's private playlist), so it did not play; the speaker is stopped instead of the verify's dead re-attach (`keyloginmissing.go`, `ErrKeyLoginMissing`, discussion #1077); `account` carries its display name |
+| `key-login-missing` | the key's account has no usable login on the speaker, the account logged in played it instead and could not open the key's list (the engine logged a context resolve failure, typically 403 for another account's private playlist), so it did not play; the speaker is stopped instead of the verify's dead re-attach (`keyloginmissing.go`, `ErrKeyLoginMissing`, discussion #1077). Also when the account logged in is known to be refused or free and no other stored one works: then nothing is played at all (`keywithoutlogin.go`, #1587); `account` carries its display name |
 
 Nothing is recorded when a newer press or play took over first. The next
 press of the slot clears its outcome. `/api/status` carries the outcomes of
@@ -1759,7 +1759,9 @@ paths in `PlayAccount` and by the plan gate):
 | refused or free/open | does not work | one works | that account (first in name order), switch | `fallback-to-stored-account` |
 | refused or free/open | does not work | none works | its own account, switch as before, notice explains | `no-working-account` |
 | refused or free/open, key holds Liked Songs | any | any | its own account as before | `key-holds-the-accounts-own-list` |
-| no account on the key, or no usable stored login for it | any | any | as before (the logged-in account) | (none) |
+| no account on the key, or no usable stored login for it | any but the next two rows | any | as before (the logged-in account) | (none) |
+| no stored login for it | refused or free/open | one works | that account (first in name order), switch | `no-login-fallback-to-stored-account` |
+| no stored login for it | refused or free/open | none works | nothing: the press asks for the key account's login | `no-login-no-working-account` |
 | no usable stored login for it, key holds Liked Songs or a collection | not the key's | any | nothing: the key does not play, the apps say whose login is missing | `key-account-no-login` |
 
 The last row is `keyaccountnologin.go` (discussion #1077, issue 38): under the
@@ -1779,6 +1781,21 @@ failure, so both recall paths stop the speaker and leave the key note
 `key-login-missing` (`keyloginmissing.go`, discussion #1077). A bare 500
 without the resolve line keeps the verify and retry, since a cold engine
 answers the same way.
+
+The two `no-login-*` rows are `keywithoutlogin.go` (discussion #1587): such a
+key used to be played with an account already known to be refused, three
+tracks were refused, and the message was about that account instead of the
+missing login. With no other working login the press now ends before any play:
+the app gate answers `spotify-key-account-no-login` with
+`"reason":"login-missing"` before the wake, the hardware path and a press that
+got past the gate leave the key note `key-login-missing`. Exceptions, where
+the press goes on as before: the key's own account is on record as refused or
+is on a free plan (the other speakers are asked for it), since signing it in
+would not help; and once a day the logged-in account is tried after all
+(`retestDue`), because only a play shows that Spotify lifted a refusal. A list
+private to the key's account still ends as `key-login-missing` when the other
+stored account cannot open it. The log line carries `next` (what the press
+does), the debug section `keyAccountChoiceNext`.
 
 What counts:
 

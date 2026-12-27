@@ -46,6 +46,31 @@ func TestRecallGateRefusesAnOwnListKeyWithoutItsLogin(t *testing.T) {
 	}
 }
 
+// Discussion #1587: a playlist key whose account has no login while no account
+// here can play it is refused before the wake, ahead of the plan gate, which
+// would speak of the logged-in account.
+func TestRecallGateAsksForTheKeysLogin(t *testing.T) {
+	s, _ := newPlayTestServer(t)
+	s.spotifyPlay = func(context.Context, string, string, bool, bool) error { return nil }
+	s.spotifyCanRecall = func(context.Context) bool { return true }
+	s.spotifyPremiumRequired = func(string, string) (bool, string) { return true, "" }
+	s.spotifyKeyNeedsItsLogin = func(account, _ string) (string, bool) { return "Grace", account == "grace" }
+
+	key := presets.Preset{Slot: 5, Name: "Mix (G)", Type: "spotify", URI: "spotify:playlist:abc", Account: "grace"}
+	ref := s.recallRefusal(5, &key)
+	if ref == nil {
+		t.Fatal("the key was let through")
+	}
+	body, _ := ref.JSON.(map[string]any)
+	if ref.Code != "spotify-key-account-no-login" || body["account"] != "Grace" || body["reason"] != keyLoginMissingReason {
+		t.Fatalf("refusal = %+v", ref)
+	}
+	key.Account = "owner"
+	if ref := s.recallRefusal(5, &key); ref == nil || ref.Code != "spotify-premium-required" {
+		t.Fatalf("another account's key = %+v, want the plan gate's answer", ref)
+	}
+}
+
 // The press that got past the gate ends with a note naming the account, which
 // both apps read from /api/status, and is recognised as no play at all.
 func TestKeyAccountNoLoginOutcome(t *testing.T) {

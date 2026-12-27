@@ -1824,6 +1824,20 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 			return
 		}
 	}
+	// The key's account has no login here, the account logged in is known not
+	// to stream and no other stored one is known to: no play is started, and
+	// the apps ask for the login (spotify keywithoutlogin.go, #1587). Before
+	// the plan gate, which would judge the logged-in account and say nothing
+	// about the key's. Mirror of the app path's gate (webui recallgate.go).
+	if _, missing := h.spotify.KeyNeedsItsLogin(p.Account, p.URI); missing {
+		h.logger.Warn("spotify preset recall: the key's account has no login on this speaker and no account on it can play the key; a tap on the speaker in the Spotify app from the key's account brings it back",
+			"slot", slot, "name", p.Name, "account", anonymise.MaskAccount(p.Account))
+		h.displayMessage(webui.DisplayMsgSpotifyLogin)
+		if h.noteSpotifyKeyOutcome != nil {
+			h.noteSpotifyKeyOutcome(slot, h.spotify.NewKeyLoginMissingError(p.Account, nil), time.Now())
+		}
+		return
+	}
 	// A free/open Spotify account cannot autonomously play a saved context, so a
 	// hardware-button recall would silently produce no audio. Skip it and log the
 	// reason rather than thrashing the box (#45). The desktop app surfaces the
