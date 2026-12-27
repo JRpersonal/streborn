@@ -66,7 +66,7 @@ test.describe('row switch', () => {
     await expect(page.locator('#presets .preset').first().locator('.num .khint')).toHaveText('(1 ×2)');
     await expect(page.locator('#presets .preset[data-slot="9"]')).toContainText('Jazz Lounge');
     await expect(page.locator('#presets .preset[data-slot="10"]')).toHaveClass(/empty/);
-    await expect(page.getByRole('button', { name: /^#7, Key 1 twice, KEXP/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^#7, Key 1 twice, Radio KEXP/ })).toHaveCount(1);
 
     await seg(page, 1).click();
     expect(await tileSlots(page)).toEqual([1, 2, 3, 4, 5, 6]);
@@ -325,7 +325,7 @@ test.describe('an agent without the second row', () => {
     // 12px since the card headings grew (#1587); before that 18px.
     await expect(page.locator('#lblPresets')).toHaveCSS('margin-top', '12px');
     expect(await tileSlots(page)).toEqual([1, 2, 3, 4, 5, 6]);
-    await expect(page.locator('#presets .preset').first().locator('.num')).toHaveText('#1');
+    await expect(page.locator('#presets .preset').first().locator('.num')).toHaveText('#1 Radio');
     await page.locator('#alarmList [data-alarm-edit="0"]').click();
     await expect(page.locator('#alarmRowSw')).toHaveCount(0);
     await expect(page.locator('#alarmSlots button')).toHaveCount(6);

@@ -150,8 +150,13 @@ func TestPhoneRemoteHomepageIconOnlyForKeys(t *testing.T) {
 	if n := strings.Count(indexHTML, "presetArtCands(p, true)"); n != 1 {
 		t.Errorf("%d key calls with the homepage allowed, want exactly the preset grid's", n)
 	}
-	if n := strings.Count(indexHTML, "presetArtCands("); n != 3 {
-		t.Errorf("%d presetArtCands occurrences (definition + calls), want 3: check a new caller's allowHome", n)
+	if n := strings.Count(indexHTML, "presetArtCands("); n != 5 {
+		t.Errorf("%d presetArtCands occurrences (definition + calls), want 5: check a new caller's allowHome", n)
+	}
+	// Now playing (#2796): the homepage only for a station that sits on a key.
+	if !strings.Contains(indexHTML, "st && st.key ? presetArtCands(st.key, true) : []") ||
+		!strings.Contains(indexHTML, "presetArtCands({ type: 'radio', art: st.favicon, homepage: st.homepage, stream_url: st.url_resolved })") {
+		t.Error("Now playing must pass allowHome for a key's station only")
 	}
 	if !strings.Contains(indexHTML, "presetArtCands({ art: st.art || '' })") {
 		t.Error("the favorites list must not pass allowHome")

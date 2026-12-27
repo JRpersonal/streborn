@@ -236,12 +236,14 @@ test.describe('the agent refuses the run', () => {
 
 test.describe('nowhere to copy to', () => {
   test.use({ phoneOverrides: { '/api/peers': { body: [] } } });
-  test('no other speaker: no Transfer and no empty menu', async ({ phone }) => {
+  test('no other speaker: no Transfer, the menu holds only the switch', async ({ phone }) => {
     const { page, handler } = phone;
     await expect(page.locator('#presets .preset.has-art')).toHaveCount(6);
     await expect.poll(() => handler.calls.some((c) => new URL(c.url).pathname === '/api/peers')).toBe(true);
     await expect(page.locator('#btnXfer')).toBeHidden();
-    await expect(page.locator('#keyActs')).toBeHidden();
+    await page.locator('#btnKeyActs').click();
+    await expect(page.locator('#keyActsMenu [role^="menuitem"]:visible')).toHaveCount(1);
+    await expect(page.locator('#btnKeySrc')).toBeVisible();
   });
 });
 
