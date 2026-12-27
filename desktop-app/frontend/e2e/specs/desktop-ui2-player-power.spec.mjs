@@ -202,7 +202,7 @@ test.describe('at a larger text size', () => {
 
   test('the volume takes a row of its own and power ends it, under More', async ({ app }) => {
     const { page } = app;
-    await page.setViewportSize({ width: 1000, height: 600 });
+    await page.setViewportSize({ width: 1000, height: 800 });
     await settle(page, 9_000);
     const box = (sel) => page.locator(sel).boundingBox();
     const power = await box('#ui2Player #powerBtn');
@@ -215,6 +215,26 @@ test.describe('at a larger text size', () => {
     expect(power.x, `power is not after the slider: ${msg}`).toBeGreaterThan(vol.x + vol.width);
     expect(power.x + power.width).toBeLessThanOrEqual(player.x + player.width + 0.5);
     if (SHOTS) await page.locator('#ui2Player').screenshot({ path: `${SHOTS}/ui2-player-power-scale2.png` });
+  });
+
+  // A low window keeps the player to one row: the second one would cost a row
+  // of speakers and keys (shell2.css, the small-window rules).
+  test('in a low window everything stays on one row, power last', async ({ app }) => {
+    const { page } = app;
+    await page.setViewportSize({ width: 1000, height: 600 });
+    await settle(page, 9_000);
+    const box = (sel) => page.locator(sel).boundingBox();
+    const power = await box('#ui2Player #powerBtn');
+    const more = await box('#ui2MoreBtn');
+    const vol = await box('#ui2Player #musicVolume');
+    const player = await box('#ui2Player');
+    const msg = JSON.stringify({ power, more, vol, player });
+    const mid = (b) => b.y + b.height / 2;
+    expect(Math.abs(mid(power) - mid(more)), `power is not on the row of More: ${msg}`).toBeLessThanOrEqual(4);
+    expect(Math.abs(mid(power) - mid(vol)), `power is not on the volume row: ${msg}`).toBeLessThanOrEqual(4);
+    expect(power.x, `power is not after the slider: ${msg}`).toBeGreaterThan(vol.x + vol.width);
+    expect(vol.width, `the slider is too short: ${msg}`).toBeGreaterThanOrEqual(90);
+    expect(power.x + power.width).toBeLessThanOrEqual(player.x + player.width + 0.5);
   });
 });
 
