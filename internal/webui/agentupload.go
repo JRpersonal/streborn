@@ -107,6 +107,10 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 	// A speaker that was playing carries on after the restart; decided here,
 	// from what it reported before it went quiet (resume_update.go).
 	resume := s.planUpdateResume(s.hushForUpload("agent-update"))
+	if resume == nil {
+		// Restarted for memory first: what played before that restart.
+		resume = s.resumeBeforeRestart.Load()
+	}
 	const maxSize = 30 * 1024 * 1024
 	if up.Size > maxSize {
 		return agentInstalled{}, textUploadRefusal(http.StatusRequestEntityTooLarge, errUploadTooBig.Error())

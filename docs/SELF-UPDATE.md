@@ -128,6 +128,15 @@ phone ──POST install──▶  │
   and the new agent fetches it once its network is up (retries for about
   20 minutes). A failed update that had already deleted the engine puts it
   back at once from the same release.
+- **Short of memory: restart first.** On a tight flash the whole update
+  waits in memory while it is copied. If that would leave less than 19 MB,
+  the speaker restarts before it downloads anything and carries on by
+  itself about a minute later; what was playing comes back after the
+  update. Speakers with coprocessor Wi-Fi (`wlan-mode` `bco`) are never
+  restarted for this. The copy to the flash is synced in 1 MB steps.
+- **Interrupted: once more.** A speaker that restarts in the middle of an
+  update and comes back on its old version starts that update over by
+  itself, once, and only within an hour (`selfupdate_again.go`, #2821).
 - **No background traffic.** The speaker talks to GitHub only when the
   owner opens the card or taps a button, plus the engine step that
   finishes an update the owner started.
