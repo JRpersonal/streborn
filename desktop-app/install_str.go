@@ -417,6 +417,17 @@ func (a *App) installPreflight(r *installRun) bool {
 				"host", host, "since", since.Round(time.Second))
 			return true
 		}
+		// On the speaker's own setup Wi-Fi the unlock cannot finish: it restarts
+		// the speaker, which drops this computer off that network. A SoundTouch
+		// 20 that had lost its home Wi-Fi was sent to the USB stick after five
+		// minutes of that (2026-12-27).
+		if a.onSetupWiFi(host) {
+			res.Code = speakerSetupWiFiCode
+			res.Message = withFW("The speaker is not on your home Wi-Fi. It is sending its own setup Wi-Fi, and this computer is connected to that. The install was not started.") +
+				"\n\n" + speakerSetupWiFiAdvice
+			a.logger.Warn("install_str: preflight, the speaker is on its own setup Wi-Fi; not unlocking", "host", host)
+			return true
+		}
 		return a.installUnlockOrAdvise(r)
 	}
 	return false

@@ -415,7 +415,8 @@ test.describe('UI 2.0 setup wizard', () => {
       await expect(check).toHaveAttribute('data-case', 'routeA');
       await expect(foot(page, 'install')).toHaveAttribute('aria-disabled', 'true');
       await expect(page.locator('#w2InstallHint')).toHaveText(W('check.lockedUpdate', { name }));
-      await expect(foot(page, 'stick')).toBeVisible();
+      // The app does this update itself, so the stick is not offered next to it.
+      await expect(foot(page, 'stick')).toHaveCount(0);
       await check.locator('[data-check="flash"]').click();
       await page.locator('#warnConfirm').click();
       await mock.expectCalled('FlashBoseFirmware', { pred: (c) => c.args[0] === KITCHEN.host, times: 1 });
@@ -598,11 +599,12 @@ test.describe('UI 2.0 setup wizard', () => {
       const check = page.locator('#w2CheckBody .u-check');
       await expect(check).toHaveAttribute('data-case', 'loading');
       await expect(page.locator('#w2InstallHint')).toHaveText(W('check.lockedCheck', { name }));
-      await foot(page, 'stick').focus();
+      await expect(foot(page, 'stick')).toHaveCount(0);
+      await foot(page, 'back').focus();
       // The read ends, the hint changes and the footer is drawn anew.
       await expect(check).toHaveAttribute('data-case', 'routeA');
       await expect(page.locator('#w2InstallHint')).toHaveText(W('check.lockedUpdate', { name }));
-      await expect(foot(page, 'stick')).toBeFocused();
+      await expect(foot(page, 'back')).toBeFocused();
       await expect(foot(page, 'install')).toHaveAttribute('aria-describedby', 'w2InstallHint');
       // Waiting on the locked Install: it unlocks under the keyboard.
       await foot(page, 'install').focus();

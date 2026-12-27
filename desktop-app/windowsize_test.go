@@ -51,3 +51,32 @@ func TestWindowSizeNeverBelowTheMinimumOrAbsurd(t *testing.T) {
 		t.Errorf("no config dir: got %+v", got)
 	}
 }
+
+func TestMaximiseOnce(t *testing.T) {
+	def := savedWindow{Width: defaultWindowW, Height: defaultWindowH}
+	for name, c := range map[string]struct {
+		saved            savedWindow
+		w, h             int
+		screenW, screenH int
+		want             bool
+	}{
+		"1080p at 150 %":             {def, 1240, 740, 1280, 720, true},
+		"1080p at 125 %":             {def, 1240, 740, 1536, 864, true},
+		"1366 x 768":                 {def, 1240, 688, 1366, 768, true},
+		"1080p at 100 %":             {def, 1240, 740, 1920, 1080, false},
+		"sized down on purpose":      {def, 1000, 568, 1280, 720, false},
+		"done before":                {savedWindow{AutoMaximised: true}, 1240, 640, 1280, 720, false},
+		"opens maximised by its own": {savedWindow{Maximised: true}, 1240, 640, 1280, 720, false},
+	} {
+		if got := maximiseOnce(c.saved, c.w, c.h, c.screenW, c.screenH, 80); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "window.json")
+	if err := saveWindowState(path, savedWindow{Width: 1240, Height: 640, AutoMaximised: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !loadWindowState(path).AutoMaximised {
+		t.Error("the app would maximise the window again after its owner made it smaller")
+	}
+}

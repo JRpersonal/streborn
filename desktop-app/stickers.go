@@ -138,7 +138,7 @@ func openWithSystemViewer(path string) error {
 	case "darwin":
 		return exec.Command("open", path).Start()
 	case "windows":
-		return exec.Command("explorer", filepath.FromSlash(path)).Start()
+		return shellOpen(filepath.FromSlash(path))
 	default:
 		return exec.Command("xdg-open", path).Start()
 	}

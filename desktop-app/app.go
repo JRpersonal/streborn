@@ -454,6 +454,18 @@ func (a *App) fitWindowToScreen() {
 	// the pinning below is what keeps the title bar reachable.
 	const chrome = 80
 	newW, newH := fitWindowSize(w, h, screenW, screenH, chrome)
+	path := windowStatePath()
+	if saved := loadWindowState(path); maximiseOnce(saved, w, h, screenW, screenH, chrome) {
+		// After the shrink below, so that un-maximising returns to a size that fits.
+		defer func() {
+			runtime.WindowMaximise(a.ctx)
+			saved.Maximised, saved.AutoMaximised = true, true
+			if err := saveWindowState(path, saved); err != nil {
+				a.logger.Warn("could not remember the window size", "err", err)
+			}
+			a.logger.Info("small screen: the window opens maximised", "screenW", screenW, "screenH", screenH)
+		}()
+	}
 	if newW == w && newH == h {
 		// The window already fits. Leave it exactly where the platform put it.
 		//

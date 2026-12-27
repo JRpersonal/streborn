@@ -13,7 +13,7 @@ import { EXTERNAL_FLASH_QUIET_MS, clearFlashMark, flashMark, markFlash } from '.
 import {
   SETUP_PLACES, STATE_LABEL_KEYS, STEP_LABEL_KEYS, WIZARD_STEPS,
   adaptCheckStep, backTarget, checkAborted, checkRoute, checkRunner, checkSkipped,
-  stepperHTML, stepperModel, wizardBusy,
+  stepperHTML, stepperModel, wizardBusy, stickInCheck, stickInInstall,
 } from './wizard.js';
 
 setLocale('en');
@@ -415,5 +415,37 @@ describe('A firmware update outlives a reload', () => {
     } finally {
       globalThis.sessionStorage = prev;
     }
+  });
+});
+
+describe('the USB stick is the last way', () => {
+  it('is offered in the check only when the network install cannot go on', () => {
+    expect(stickInCheck({ phase: 'checking' })).toBe(false);
+    expect(stickInCheck({ phase: 'needs-update', kase: 'routeA' })).toBe(false);
+    expect(stickInCheck({ phase: 'needs-update', kase: 'ladder' })).toBe(true);
+    expect(stickInCheck({ phase: 'needs-update', kase: 'unknown' })).toBe(true);
+    expect(stickInCheck({ phase: 'failed', kase: 'routeA' })).toBe(true);
+    expect(stickInCheck({ phase: 'unreachable' })).toBe(true);
+    expect(stickInCheck({ outcome: 'failed' })).toBe(true);
+    expect(stickInCheck({ phase: 'needs-update', kase: 'ladder', busy: true })).toBe(false);
+    expect(stickInCheck({ phase: 'ok', ready: { ok: true } })).toBe(false);
+  });
+
+  it('shows its section in Install only when it was earned', () => {
+    expect(stickInInstall()).toBe(false);
+    expect(stickInInstall({ kind: 'running' })).toBe(false);
+    expect(stickInInstall({ kind: 'failed' })).toBe(true);
+    expect(stickInInstall({ route: 'stick' })).toBe(true);
+    expect(stickInInstall({ factory: true })).toBe(true);
+    expect(stickInInstall({ earned: true })).toBe(true);
+  });
+
+  it('says to take the stick out once STR runs, and only then', () => {
+    const done = { status: 'done', name: 'Kitchen', version: { version: 'v1', stickRead: 'true', usbStick: 'present' } };
+    expect(confirmHTML(done)).toContain('w2-stick-out');
+    expect(confirmHTML({ ...done, version: { version: 'v1' }, stick: true })).toContain('w2-stick-out');
+    // A stick with music on it stays.
+    expect(confirmHTML({ ...done, version: { version: 'v1', stickRead: 'false', usbStick: 'present' } })).not.toContain('w2-stick-out');
+    expect(confirmLiveText(done)).toContain('Take the stick out now');
   });
 });

@@ -82,12 +82,22 @@ export function confirmLiveText(m) {
   const name = m.name || t('ui2.setup.wizard.newSpeaker');
   if (m.status === 'done') {
     const ver = (m.version && m.version.version) || '';
-    return `${t('ui2.setup.wizard.confirm.doneHead', { name })}. ${t('ui2.setup.wizard.confirm.doneBody', { name, version: ver })}`;
+    return `${t('ui2.setup.wizard.confirm.doneHead', { name })}. ${t('ui2.setup.wizard.confirm.doneBody', { name, version: ver })}`
+      + (stickOut(m) ? ` ${t('setup.awaitStickOnStrTakeOut')}` : '');
   }
   if (m.status === 'waiting') {
     return t(m.host ? 'ui2.setup.wizard.confirm.waitingHead' : 'ui2.setup.wizard.confirm.lookingHead', { name });
   }
   return '';
+}
+
+// stickOut: the speaker was installed from a USB stick, or its agent read one
+// that is still in it. STR runs from the speaker's own memory, and a stick left
+// in brings its old version back at every start, so the last page says to take
+// it out (asked by mail, 2026-12-27).
+export function stickOut(m) {
+  const v = m.version || {};
+  return !!m.stick || (String(v.stickRead) === 'true' && v.usbStick === 'present');
 }
 
 // confirmHTML is the step's body for one state of the check:
@@ -99,6 +109,7 @@ export function confirmHTML(m) {
     return '<div class="w2-done">'
       + `<p class="w2-note-head"><span class="w2-ico w2-ico--ok" aria-hidden="true">&#10003;</span>${escapeHtml(t('ui2.setup.wizard.confirm.doneHead', { name }))}</p>`
       + `<p class="w2-note-text">${escapeHtml(t('ui2.setup.wizard.confirm.doneBody', { name, version: ver }))}</p>`
+      + (stickOut(m) ? `<p class="w2-note-text w2-stick-out">${escapeHtml(t('setup.awaitStickOnStrTakeOut'))}</p>` : '')
       + '<div class="w2-note-acts">'
       + `<button type="button" class="u-btn u-btn--primary w2-act" data-act="openPage" aria-label="${escapeAttr(t('ui2.setup.wizard.confirm.openPageLabel', { name }))}">`
       + `${escapeHtml(t('ui2.setup.wizard.confirm.openPage', { name }))}</button>`

@@ -1,5 +1,7 @@
 # Proposal: first install over the stick boot path instead of app SSH
 
+Install over the network first: the app does it, no stick needed. The stick is the last resort for a speaker the network install cannot reach, and it comes out again once STR runs (STR lives in the speaker's own memory; a stick left in brings its old version back at every start).
+
 Status: Track 1 (gated in-app auto-install) shipped. The stick-free :17000 network install has also shipped and is now the primary first-install channel (see `docs/MODELS.md`); it removes the USB stick, opening SSH by cloud-URL injection over :17000. Track 2 proper (a truly SSH-free first-boot bootstrap) is still open, hardware experiment pending. Tracked in a GitHub issue.
 
 ## Problem

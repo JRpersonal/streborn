@@ -12,7 +12,7 @@ import { PHONE } from '../../testkit/demo-data.mjs';
 
 const SRV = PHONE.LIB_SERVERS[0];
 const INSTALL_STICK = { name: 'USB stick', kind: 'usb', refusal: 'install-stick', speaker: 'Demo Kitchen' };
-const INSTALL_LINE = 'The USB stick in this speaker is an ST Reborn install stick. Use a separate stick for music.';
+const INSTALL_LINE = 'The USB stick in this speaker is an ST Reborn install stick. You can take it out, STR runs without it. Use a separate stick for music.';
 
 const withStick = { body: [{ udn: SRV.udn, name: SRV.friendlyName }, INSTALL_STICK] };
 const withoutStick = { body: [{ udn: SRV.udn, name: SRV.friendlyName }] };

@@ -553,6 +553,8 @@ async function verifyInstalledState(box, onState) {
   }
   if (!result || !result.ok) {
     const msg = (result && result.message) || 'unknown';
+    const resultBox = document.getElementById('setupResult');
+    if (resultBox) resultBox.dataset.code = (result && result.code) || '';
     const help = installHelpHtml(result && result.code, !!knownBox, foundBox);
     // A code with a sentence in the language bundle shows that sentence; the
     // English message then opens the install log, so it is still there to
@@ -991,12 +993,21 @@ async function verifyInstalledState(box, onState) {
     }
     const failDetails = Object.values(failReasons)
       .map(f => `<div class="setup-warn-detail muted small">${escapeHtml(f.label)}: ${escapeHtml(f.reason)}</div>`).join('');
+    // STR read its install stick and it is still in: from now on it only gets in
+    // the way (a stick left in brings its old version back at every start).
+    let stickLine = '';
+    try {
+      const vr = await boxFetch(agentPortBox, '/api/agent/version', {});
+      const v = vr && vr.ok ? await vr.json() : null;
+      if (v && String(v.stickRead) === 'true' && v.usbStick === 'present') stickLine = t('setup.awaitStickOnStrTakeOut');
+    } catch { /* the line is a courtesy, the install is done either way */ }
     // Install is finished: drop the "Installing..." progress lead so the result
     // stands on its own instead of sitting under a stuck progress line (#852).
     baseHtml = '';
     render(`<div class="setup-ok">${escapeHtml(t('setup.installDone'))}</div>` +
            `<div id="pairAfterInstall"></div>` +
            engineNote +
+           (stickLine ? `<div class="setup-unplug setup-stick-out">${escapeHtml(stickLine)}</div>` : '') +
            (unplugLine ? `<div class="setup-unplug">${escapeHtml(unplugLine)}</div>` : '') +
            (provisionFailed ? `<div class="setup-warn">${escapeHtml(t('setup.provisionSomeFailed'))}${failDetails}</div>` : '') +
            `<div class="muted small">${escapeHtml(t('setup.installDoneHint'))}</div>` +

@@ -781,3 +781,19 @@ Tokens, components and states:
 Phone remote:
 
 ![Phone](design/ui-2.0/phone.png)
+
+## Little height (2026-12-27)
+
+A 14-inch laptop at 150 % with Extra large text left no whole speaker and no
+whole key on screen. The frame (`.ui2-shell`, container `ui2shell`, so the text
+size counts in) gets low below 560 px: low tabs, view headings for screen
+readers only, a one-row player, Support STR in one row with all three buttons,
+and in the speakers area the places beside "All speakers". In the setup wizard
+the steps become one low row. At every size the wizard's button row sticks to
+the lower edge of the page. The app window also maximises itself once when it
+covers nearly the whole screen anyway (`windowsize.go`, `maximiseOnce`).
+
+The USB stick is the last way in the wizard: the check offers it only when the
+network install cannot go on, the install step shows its section only after a
+failure (`stickInCheck`, `stickInInstall`), and the last page says to take a
+stick out that STR has read. `desktop-small-window.spec.mjs` covers this.
