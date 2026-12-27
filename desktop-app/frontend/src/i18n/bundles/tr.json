@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Hoparlör değişikliği reddetti",
   "ui2.spotify.noSpeaker": "Hoparlör listesinden bir hoparlör seç. Sonra Spotify'dan çaldığı şeyi altı tuşundan birine kaydedebilirsin.",
   "ui2.spotify.howTitle": "Bir çalma listesi tuşa nasıl kaydedilir",
-  "ui2.spotify.howStart": "Çalma listesini ya da albümü Spotify uygulamasında başlat ve orada \"{{name}} (STR)\" girişini, yani (STR) ile biteni seç.",
+  "ui2.spotify.howStart": "Çalma listesini ya da albümü Spotify uygulamasında başlat ve orada \"{{name}} (STR)\" girişini seç.",
   "ui2.spotify.howHold": "Sonra bir tuşu yaklaşık 3 saniye basılı tut: hoparlörde, kumandasında ya da bu uygulamada \"{{radio}}\" altında.",
   "ui2.spotify.howTwice": "7 ile 12 arası tuşlar için 1 ile 6 arası tuşlardan birine kısaca bas ve hemen ardından basılı tut. Uygulamada \"{{twice}}\" altındalar.",
   "ui2.spotify.howShowKeys": "Tuşları göster",

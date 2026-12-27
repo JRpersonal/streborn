@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Høyttaleren avviste endringen",
   "ui2.spotify.noSpeaker": "Velg en høyttaler i høyttalerlisten. Da kan du lagre det den spiller fra Spotify, på en av de seks knappene.",
   "ui2.spotify.howTitle": "Slik får du en spilleliste på en knapp",
-  "ui2.spotify.howStart": "Start spillelisten eller albumet i Spotify-appen og velg «{{name}} (STR)» der, oppføringen som slutter på (STR).",
+  "ui2.spotify.howStart": "Start spillelisten eller albumet i Spotify-appen og velg «{{name}} (STR)» der.",
   "ui2.spotify.howHold": "Hold deretter inne en knapp i omtrent 3 sekunder: på høyttaleren, på fjernkontrollen eller i denne appen under «{{radio}}».",
   "ui2.spotify.howTwice": "For knappene 7 til 12 trykker du kort på en av knappene 1 til 6 og holder den inne rett etterpå. I appen ligger de under «{{twice}}».",
   "ui2.spotify.howShowKeys": "Vis knappene",

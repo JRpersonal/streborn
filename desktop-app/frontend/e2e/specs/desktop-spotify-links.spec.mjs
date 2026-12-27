@@ -6,6 +6,7 @@
 //   E2E_SHOTS=<dir> also saves the window.
 
 import { test, expect } from '../fixtures.mjs';
+import { settle, runFor } from '../helpers/clock.mjs';
 import { en } from '../helpers/i18n.mjs';
 import { ROSTER } from '../../testkit/demo-data.mjs';
 
@@ -21,19 +22,27 @@ const now = (more = {}) => ({
   premiumRequired: false, audioKeyRefused: false, product: 'premium', ...more,
 });
 
-// playEngine: the speaker plays the engine's stream, as it does for (STR).
+// playEngine: the speaker plays the engine's stream, as it does for (STR), and
+// the app has read it. On the page clock: a quick machine reads the speaker
+// before this sets what plays, and the next read is a poll away.
 async function playEngine(page) {
+  await settle(page, 9_000);
   await page.route('https://img.example.com/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
   await page.evaluate((h) => {
     window.__strMock.state.playing[h] = 'PLAY_STATE';
     window.__strMock.state.item[h] = { source: 'UPNP', location: 'http://127.0.0.1:8888/spotify/stream', name: 'Evening Mix', art: '' };
   }, LR.host);
+  await runFor(page, 16_000);
+}
+async function answer(page, mock, more) {
+  await mock.set('SpotifyNowPlaying', { value: now(more) });
+  await runFor(page, 16_000);
 }
 const opened = async (mock) => (await mock.calls('runtime.BrowserOpenURL')).map((c) => c.args[0]);
 
 for (const ui2 of [true, false]) {
   test.describe(`Spotify links in the now-playing bar, ${ui2 ? 'UI 2.0' : 'classic'}`, () => {
-    test.use({ ui2, scenario: { bindings: { SpotifyNowPlaying: { value: now({ trackUri: TRACK, albumUri: ALBUM }) } } } });
+    test.use({ ui2, fakeClock: true, scenario: { bindings: { SpotifyNowPlaying: { value: now({ trackUri: TRACK, albumUri: ALBUM }) } } } });
 
     test('1. the cover opens the album, the name in the line the playlist, with mouse and keyboard', async ({ app, mock }) => {
       const { page } = app;
@@ -41,7 +50,7 @@ for (const ui2 of [true, false]) {
       await playEngine(page);
       const cover = page.locator('#nowCover');
       const link = page.locator('#statusMain .now-link');
-      await expect(link).toHaveText('"Evening Mix"', { timeout: 15_000 });
+      await expect(link).toHaveText('"Evening Mix"');
       await expect(cover).toBeVisible();
       await expect(page.getByRole('link', { name: en('status.openAlbum') })).toHaveCount(1);
       await expect(cover).toHaveCSS('cursor', 'pointer');
@@ -70,27 +79,27 @@ for (const ui2 of [true, false]) {
       await mock.set('SpotifyNowPlaying', { value: now() });
       await playEngine(page);
       const cover = page.locator('#nowCover');
-      await expect(page.locator('#statusMain .now-link')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('#statusMain .now-link')).toBeVisible();
       await expect(cover).not.toHaveClass(/is-link/);
       await expect(cover).not.toHaveAttribute('tabindex', '0');
-      await mock.set('SpotifyNowPlaying', { value: now({ context: ALBUM }) });
-      await expect(cover).toHaveClass(/is-link/, { timeout: 15_000 });
+      await answer(page, mock, { context: ALBUM });
+      await expect(cover).toHaveClass(/is-link/);
       // The liked songs of an account have no page to open.
-      await mock.set('SpotifyNowPlaying', { value: now({ context: 'spotify:user:someone:collection' }) });
-      await expect(cover).not.toHaveClass(/is-link/, { timeout: 15_000 });
+      await answer(page, mock, { context: 'spotify:user:someone:collection' });
+      await expect(cover).not.toHaveClass(/is-link/);
       await expect(page.locator('#statusMain .now-link')).toHaveCount(0);
     });
   });
 }
 
 test.describe('Spotify links in the player of a small window', () => {
-  test.use({ ui2: true, viewport: { width: 1000, height: 640 }, scenario: { bindings: { SpotifyNowPlaying: { value: now({ trackUri: TRACK, albumUri: ALBUM }) } } } });
+  test.use({ ui2: true, fakeClock: true, viewport: { width: 1000, height: 640 }, scenario: { bindings: { SpotifyNowPlaying: { value: now({ trackUri: TRACK, albumUri: ALBUM }) } } } });
 
   test('3. the link leaves the button under it alone', async ({ app }) => {
     const { page } = app;
     await playEngine(page);
     const link = page.locator('#statusMain .now-link');
-    await expect(link).toBeVisible({ timeout: 15_000 });
+    await expect(link).toBeVisible();
     // Every button of the player answers at its own middle.
     const covered = await page.evaluate(() => [...document.querySelectorAll('#ui2Player button, #ui2Player [role="link"]')].filter((el) => {
       if (!el.checkVisibility()) return false;

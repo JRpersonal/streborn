@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "喇叭拒絕了變更",
   "ui2.spotify.noSpeaker": "從喇叭清單選一個喇叭。然後就能把它從 Spotify 播放的內容存到它的六個預設鍵之一。",
   "ui2.spotify.howTitle": "如何把播放清單存到按鍵上",
-  "ui2.spotify.howStart": "在 Spotify App 中開始播放一個播放清單或專輯，並在那裡選擇「{{name}} (STR)」，也就是以 (STR) 結尾的項目。",
+  "ui2.spotify.howStart": "在 Spotify App 中開始播放一個播放清單或專輯，並在那裡選擇「{{name}} (STR)」。",
   "ui2.spotify.howHold": "然後按住一個按鍵約 3 秒：在喇叭上、遙控器上，或在本應用程式的「{{radio}}」中。",
   "ui2.spotify.howTwice": "要用按鍵 7 到 12，先短按按鍵 1 到 6 中的一個，再馬上按住它。在應用程式中它們位於「{{twice}}」下。",
   "ui2.spotify.howShowKeys": "顯示按鍵",

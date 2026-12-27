@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "L'altoparlante ha rifiutato la modifica",
   "ui2.spotify.noSpeaker": "Scegli un altoparlante nell'elenco degli altoparlanti. Poi potrai salvare ciò che riproduce da Spotify su uno dei suoi sei tasti.",
   "ui2.spotify.howTitle": "Come mettere una playlist su un tasto",
-  "ui2.spotify.howStart": "Avvia la playlist o l'album nell'app Spotify e scegli lì \"{{name}} (STR)\", la voce che termina con (STR).",
+  "ui2.spotify.howStart": "Avvia la playlist o l'album nell'app Spotify e scegli lì \"{{name}} (STR)\".",
   "ui2.spotify.howHold": "Poi tieni premuto un tasto per circa 3 secondi: sull'altoparlante, sul suo telecomando o in questa app sotto \"{{radio}}\".",
   "ui2.spotify.howTwice": "Per i tasti da 7 a 12, premi brevemente uno dei tasti da 1 a 6 e subito dopo tienilo premuto. Nell'app si trovano sotto \"{{twice}}\".",
   "ui2.spotify.howShowKeys": "Mostra i tasti",

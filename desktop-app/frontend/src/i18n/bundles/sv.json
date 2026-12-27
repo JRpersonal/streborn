@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Högtalaren vägrade ändringen",
   "ui2.spotify.noSpeaker": "Välj en högtalare i högtalarlistan. Sedan kan du spara det den spelar från Spotify på en av dess sex knappar.",
   "ui2.spotify.howTitle": "Så hamnar en spellista på en knapp",
-  "ui2.spotify.howStart": "Starta spellistan eller albumet i Spotify-appen och välj ”{{name}} (STR)” där, posten som slutar på (STR).",
+  "ui2.spotify.howStart": "Starta spellistan eller albumet i Spotify-appen och välj ”{{name}} (STR)” där.",
   "ui2.spotify.howHold": "Håll sedan in en knapp i ungefär 3 sekunder: på högtalaren, på fjärrkontrollen eller i den här appen under ”{{radio}}”.",
   "ui2.spotify.howTwice": "För knapparna 7 till 12 trycker du kort på en av knapparna 1 till 6 och håller in den direkt efteråt. I appen finns de under ”{{twice}}”.",
   "ui2.spotify.howShowKeys": "Visa knapparna",

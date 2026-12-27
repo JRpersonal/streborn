@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Der Lautsprecher hat die Änderung abgelehnt",
   "ui2.spotify.noSpeaker": "Wähle in der Lautsprecherliste einen Lautsprecher. Dann kannst du, was er von Spotify spielt, auf einer seiner sechs Tasten speichern.",
   "ui2.spotify.howTitle": "So kommt eine Playlist auf eine Taste",
-  "ui2.spotify.howStart": "Starte die Playlist oder das Album in der Spotify-App und wähle dort „{{name}} (STR)“, den Eintrag mit (STR) am Ende.",
+  "ui2.spotify.howStart": "Starte die Playlist oder das Album in der Spotify-App und wähle dort „{{name}} (STR)“.",
   "ui2.spotify.howHold": "Halte dann eine Taste etwa 3 Sekunden gedrückt: am Lautsprecher, auf seiner Fernbedienung oder in dieser App unter „{{radio}}“.",
   "ui2.spotify.howTwice": "Für die Tasten 7 bis 12 tippst du eine der Tasten 1 bis 6 kurz an und hältst sie gleich danach gedrückt. In der App stehen sie unter „{{twice}}“.",
   "ui2.spotify.howShowKeys": "Tasten zeigen",

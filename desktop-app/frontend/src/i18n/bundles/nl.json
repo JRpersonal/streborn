@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "De speaker heeft de wijziging geweigerd",
   "ui2.spotify.noSpeaker": "Kies een speaker in de speakerlijst. Dan kun je wat hij van Spotify speelt op een van zijn zes toetsen opslaan.",
   "ui2.spotify.howTitle": "Zo komt een playlist op een toets",
-  "ui2.spotify.howStart": "Start de playlist of het album in de Spotify-app en kies daar \"{{name}} (STR)\", de vermelding die eindigt op (STR).",
+  "ui2.spotify.howStart": "Start de playlist of het album in de Spotify-app en kies daar \"{{name}} (STR)\".",
   "ui2.spotify.howHold": "Houd dan een toets ongeveer 3 seconden ingedrukt: op de speaker, op de afstandsbediening of in deze app onder \"{{radio}}\".",
   "ui2.spotify.howTwice": "Voor de toetsen 7 tot en met 12 tik je kort op een van de toetsen 1 tot en met 6 en houd je die meteen daarna ingedrukt. In de app staan ze onder \"{{twice}}\".",
   "ui2.spotify.howShowKeys": "Toetsen tonen",

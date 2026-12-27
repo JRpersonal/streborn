@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Głośnik odrzucił zmianę",
   "ui2.spotify.noSpeaker": "Wybierz głośnik z listy głośników. Potem możesz zapisać to, co odtwarza ze Spotify, na jednym z jego sześciu przycisków.",
   "ui2.spotify.howTitle": "Jak playlista trafia na przycisk",
-  "ui2.spotify.howStart": "Włącz playlistę lub album w aplikacji Spotify i wybierz tam „{{name}} (STR)”, pozycję kończącą się na (STR).",
+  "ui2.spotify.howStart": "Włącz playlistę lub album w aplikacji Spotify i wybierz tam „{{name}} (STR)”.",
   "ui2.spotify.howHold": "Potem przytrzymaj przycisk przez około 3 sekundy: na głośniku, na jego pilocie albo w tej aplikacji w „{{radio}}”.",
   "ui2.spotify.howTwice": "Dla przycisków od 7 do 12 naciśnij krótko jeden z przycisków od 1 do 6 i od razu go przytrzymaj. W aplikacji są pod „{{twice}}”.",
   "ui2.spotify.howShowKeys": "Pokaż przyciski",

@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Skaļrunis noraidīja izmaiņu",
   "ui2.spotify.noSpeaker": "Izvēlies skaļruni skaļruņu sarakstā. Tad to, ko tas atskaņo no Spotify, varēsi saglabāt vienā no tā sešām pogām.",
   "ui2.spotify.howTitle": "Kā atskaņošanas saraksts nonāk uz pogas",
-  "ui2.spotify.howStart": "Sāc atskaņošanas sarakstu vai albumu Spotify lietotnē un izvēlies tur “{{name}} (STR)”, ierakstu, kas beidzas ar (STR).",
+  "ui2.spotify.howStart": "Sāc atskaņošanas sarakstu vai albumu Spotify lietotnē un izvēlies tur “{{name}} (STR)”.",
   "ui2.spotify.howHold": "Pēc tam aptuveni 3 sekundes turi nospiestu pogu: uz skaļruņa, uz tā tālvadības pults vai šajā lietotnē sadaļā “{{radio}}”.",
   "ui2.spotify.howTwice": "Pogām no 7 līdz 12 īsi nospied vienu no pogām no 1 līdz 6 un uzreiz pēc tam turi to nospiestu. Lietotnē tās ir zem “{{twice}}”.",
   "ui2.spotify.howShowKeys": "Rādīt pogas",

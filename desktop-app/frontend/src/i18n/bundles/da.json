@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Højttaleren afviste ændringen",
   "ui2.spotify.noSpeaker": "Vælg en højttaler på højttalerlisten. Så kan du gemme det, den spiller fra Spotify, på en af dens seks knapper.",
   "ui2.spotify.howTitle": "Sådan kommer en playliste på en knap",
-  "ui2.spotify.howStart": "Start playlisten eller albummet i Spotify-appen, og vælg »{{name}} (STR)« der, posten der ender på (STR).",
+  "ui2.spotify.howStart": "Start playlisten eller albummet i Spotify-appen, og vælg »{{name}} (STR)« der.",
   "ui2.spotify.howHold": "Hold derefter en knap nede i cirka 3 sekunder: på højttaleren, på fjernbetjeningen eller i denne app under »{{radio}}«.",
   "ui2.spotify.howTwice": "For knapperne 7 til 12 trykker du kort på en af knapperne 1 til 6 og holder den nede lige efter. I appen findes de under »{{twice}}«.",
   "ui2.spotify.howShowKeys": "Vis knapperne",

@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "音箱拒绝了这次更改",
   "ui2.spotify.noSpeaker": "请在音箱列表中选择一台音箱。然后你就可以把它从 Spotify 播放的内容保存到它的六个预设键之一。",
   "ui2.spotify.howTitle": "如何把播放列表存到按键上",
-  "ui2.spotify.howStart": "在 Spotify App 中开始播放一个播放列表或专辑，并在那里选择“{{name}} (STR)”，也就是以 (STR) 结尾的条目。",
+  "ui2.spotify.howStart": "在 Spotify App 中开始播放一个播放列表或专辑，并在那里选择“{{name}} (STR)”。",
   "ui2.spotify.howHold": "然后按住一个按键约 3 秒：在音箱上、遥控器上，或在本应用的“{{radio}}”中。",
   "ui2.spotify.howTwice": "要用按键 7 到 12，先短按按键 1 到 6 中的一个，然后马上按住它。在应用中它们位于“{{twice}}”下。",
   "ui2.spotify.howShowKeys": "显示按键",

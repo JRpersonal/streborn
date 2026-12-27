@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "A caixa de som recusou a alteração",
   "ui2.spotify.noSpeaker": "Escolha uma caixa de som na lista de caixas de som. Depois você pode salvar o que ela toca do Spotify em um dos seus seis botões.",
   "ui2.spotify.howTitle": "Como uma playlist vai para um botão",
-  "ui2.spotify.howStart": "Inicie a playlist ou o álbum no app do Spotify e escolha lá \"{{name}} (STR)\", a entrada que termina em (STR).",
+  "ui2.spotify.howStart": "Inicie a playlist ou o álbum no app do Spotify e escolha lá \"{{name}} (STR)\".",
   "ui2.spotify.howHold": "Depois mantenha um botão pressionado por cerca de 3 segundos: na caixa de som, no controle remoto dela ou neste app em \"{{radio}}\".",
   "ui2.spotify.howTwice": "Para os botões 7 a 12, toque rapidamente em um dos botões 1 a 6 e logo em seguida mantenha-o pressionado. No app eles ficam em \"{{twice}}\".",
   "ui2.spotify.howShowKeys": "Mostrar os botões",

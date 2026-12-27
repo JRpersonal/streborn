@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "スピーカーが変更を拒否しました",
   "ui2.spotify.noSpeaker": "スピーカーの一覧からスピーカーを選んでください。そのスピーカーがSpotifyで再生しているものを、6つのキーのどれかに保存できます。",
   "ui2.spotify.howTitle": "プレイリストをキーに登録する方法",
-  "ui2.spotify.howStart": "Spotifyアプリでプレイリストかアルバムを再生し、(STR)で終わる項目「{{name}} (STR)」を選んでください。",
+  "ui2.spotify.howStart": "Spotifyアプリでプレイリストかアルバムを再生し、「{{name}} (STR)」を選んでください。",
   "ui2.spotify.howHold": "次に、キーを約3秒間長押しします。スピーカー本体、リモコン、またはこのアプリの「{{radio}}」で行えます。",
   "ui2.spotify.howTwice": "キー7～12には、キー1～6のどれかを短く押し、すぐに続けて長押しします。アプリでは「{{twice}}」にあります。",
   "ui2.spotify.howShowKeys": "キーを表示",

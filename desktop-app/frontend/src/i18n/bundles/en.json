@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "The speaker refused the change",
   "ui2.spotify.noSpeaker": "Choose a speaker in the speaker list. Then you can save what it plays from Spotify to one of its six keys.",
   "ui2.spotify.howTitle": "How a playlist gets onto a key",
-  "ui2.spotify.howStart": "Start the playlist or album in the Spotify app and choose \"{{name}} (STR)\" there, the entry ending in (STR).",
+  "ui2.spotify.howStart": "Start the playlist or album in the Spotify app and choose \"{{name}} (STR)\" there.",
   "ui2.spotify.howHold": "Then hold a key for about 3 seconds: on the speaker, on its remote or in this app under \"{{radio}}\".",
   "ui2.spotify.howTwice": "For keys 7 to 12, tap one of the keys 1 to 6 briefly, then hold it right away. In the app they are under \"{{twice}}\".",
   "ui2.spotify.howShowKeys": "Show the keys",

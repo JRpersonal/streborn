@@ -2172,6 +2172,23 @@ html.ui2 #view-spotify .sp2-title { margin: 0; font-size: var(--u-fs-lg); font-w
    wrapping however long a name or a translation gets. */
 html.ui2 #view-spotify .sp2-text { margin: 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); overflow-wrap: anywhere; }
 html.ui2 #view-spotify .sp2-muted { color: var(--u-muted); }
+/* The folds, the quality and the thumbs keys under the two cards look like
+   them: the same surface, notes in line with their titles, full-size
+   selectors. */
+html.ui2 #view-spotify :is(.sp-details, .sp-tools) { border-color: var(--u-hairline); background: var(--u-surface); }
+html.ui2 #view-spotify .sp-tool > p.muted { padding: 0; color: var(--u-muted); font-size: var(--u-fs-sm); }
+html.ui2 #view-spotify .sp-foot.muted { padding: 0; color: var(--u-muted); font-size: var(--u-fs-sm); }
+html.ui2 #view-spotify #spotifyQualityList .quality-row { font-size: var(--u-fs-md); }
+html.ui2 #view-spotify #spotifyQualityList select {
+  min-height: var(--u-target);
+  padding: 0 var(--u-space-2);
+  border: 1px solid var(--u-border);
+  border-radius: var(--u-radius);
+  background: var(--u-bg);
+  color: var(--u-text);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-md);
+}
 html.ui2 #view-spotify .sp2-steps { margin: 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); }
 
 html.ui2 #view-spotify .sp2-now {
@@ -2183,7 +2200,6 @@ html.ui2 #view-spotify .sp2-now {
   color: var(--u-text);
 }
 html.ui2 #view-spotify .sp2-now-text { min-width: 0; font-size: var(--u-fs-md); overflow-wrap: anywhere; }
-html.ui2 #view-spotify .sp2-now .u-btn { margin-inline-start: auto; }
 
 html.ui2 #view-spotify .sp2-acct-list {
   display: flex;
@@ -2196,6 +2212,9 @@ html.ui2 #view-spotify .sp2-acct-list {
    the red x at the end of the row. */
 html.ui2 #view-spotify .sp2-acct { display: flex; align-items: flex-start; gap: var(--u-space-2); padding: var(--u-space-2) 0; border-top: 1px solid var(--u-hairline); }
 html.ui2 #view-spotify .sp2-acct-main { flex: 1 1 auto; min-width: 0; }
+/* In a wide window the x stays near the account it removes, and everything
+   in the card ends on the same line. */
+html.ui2 #view-spotify #sp2Accounts > * { max-width: 720px; }
 html.ui2 #view-spotify .sp2-acct-head {
   display: flex;
   flex-wrap: wrap;

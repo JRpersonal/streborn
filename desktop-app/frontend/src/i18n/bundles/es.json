@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "El altavoz rechazó el cambio",
   "ui2.spotify.noSpeaker": "Elige un altavoz en la lista de altavoces. Después puedes guardar lo que reproduce de Spotify en una de sus seis teclas.",
   "ui2.spotify.howTitle": "Cómo poner una playlist en una tecla",
-  "ui2.spotify.howStart": "Empieza la playlist o el álbum en la app de Spotify y elige allí \"{{name}} (STR)\", la entrada que termina en (STR).",
+  "ui2.spotify.howStart": "Empieza la playlist o el álbum en la app de Spotify y elige allí \"{{name}} (STR)\".",
   "ui2.spotify.howHold": "Luego mantén presionada una tecla unos 3 segundos: en el altavoz, en su control remoto o en esta app, en \"{{radio}}\".",
   "ui2.spotify.howTwice": "Para las teclas 7 a 12, toca brevemente una de las teclas 1 a 6 y mantenla presionada enseguida. En la app están en \"{{twice}}\".",
   "ui2.spotify.howShowKeys": "Mostrar las teclas",

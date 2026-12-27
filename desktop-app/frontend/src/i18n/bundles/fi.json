@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Kaiutin hylkäsi muutoksen",
   "ui2.spotify.noSpeaker": "Valitse kaiutin kaiutinluettelosta. Sitten voit tallentaa sen Spotifysta soittaman sisällön johonkin sen kuudesta painikkeesta.",
   "ui2.spotify.howTitle": "Näin soittolista tulee painikkeeseen",
-  "ui2.spotify.howStart": "Käynnistä soittolista tai albumi Spotify-sovelluksessa ja valitse siellä ”{{name}} (STR)”, kohta, joka päättyy (STR).",
+  "ui2.spotify.howStart": "Käynnistä soittolista tai albumi Spotify-sovelluksessa ja valitse siellä ”{{name}} (STR)”.",
   "ui2.spotify.howHold": "Paina sitten painiketta noin 3 sekuntia: kaiuttimessa, sen kaukosäätimessä tai tässä sovelluksessa kohdassa ”{{radio}}”.",
   "ui2.spotify.howTwice": "Painikkeita 7-12 varten napauta lyhyesti jotakin painikkeista 1-6 ja paina sitä heti perään pitkään. Sovelluksessa ne ovat kohdassa ”{{twice}}”.",
   "ui2.spotify.howShowKeys": "Näytä painikkeet",

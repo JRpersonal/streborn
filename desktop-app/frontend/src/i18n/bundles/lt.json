@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "Kolonėlė atmetė pakeitimą",
   "ui2.spotify.noSpeaker": "Garsiakalbių sąraše pasirink garsiakalbį. Tada tai, ką jis groja iš Spotify, galėsi išsaugoti viename iš jo šešių mygtukų.",
   "ui2.spotify.howTitle": "Kaip grojaraštis patenka į mygtuką",
-  "ui2.spotify.howStart": "Paleisk grojaraštį ar albumą Spotify programėlėje ir ten pasirink „{{name}} (STR)“, įrašą, kuris baigiasi (STR).",
+  "ui2.spotify.howStart": "Paleisk grojaraštį ar albumą Spotify programėlėje ir ten pasirink „{{name}} (STR)“.",
   "ui2.spotify.howHold": "Tada maždaug 3 sekundes palaikyk mygtuką: ant garsiakalbio, jo pultelyje arba šioje programėlėje skirtuke „{{radio}}“.",
   "ui2.spotify.howTwice": "Mygtukams nuo 7 iki 12 trumpai spustelėk vieną iš mygtukų nuo 1 iki 6 ir iškart jį palaikyk. Programėlėje jie yra ties „{{twice}}“.",
   "ui2.spotify.howShowKeys": "Rodyti mygtukus",

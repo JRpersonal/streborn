@@ -2473,7 +2473,7 @@
   "spotify.qualityFailed": "L'enceinte a refusé le changement",
   "ui2.spotify.noSpeaker": "Choisis une enceinte dans la liste des enceintes. Tu pourras ensuite enregistrer ce qu'elle joue depuis Spotify sur l'une de ses six touches.",
   "ui2.spotify.howTitle": "Comment mettre une playlist sur une touche",
-  "ui2.spotify.howStart": "Lance la playlist ou l'album dans l'app Spotify et choisis-y « {{name}} (STR) », l'entrée qui se termine par (STR).",
+  "ui2.spotify.howStart": "Lance la playlist ou l'album dans l'app Spotify et choisis-y « {{name}} (STR) ».",
   "ui2.spotify.howHold": "Maintiens ensuite une touche environ 3 secondes : sur l'enceinte, sur sa télécommande ou dans cette app sous « {{radio}} ».",
   "ui2.spotify.howTwice": "Pour les touches 7 à 12, appuie brièvement sur une des touches 1 à 6, puis maintiens-la aussitôt. Dans l'app, elles sont sous « {{twice}} ».",
   "ui2.spotify.howShowKeys": "Afficher les touches",
