@@ -2,9 +2,11 @@ package webui
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -178,7 +180,7 @@ func TestSkipRecoveryStandsDownForANewerSkip(t *testing.T) {
 		skipRecoverWaits: [2]time.Duration{50 * time.Millisecond, 50 * time.Millisecond},
 	}
 	s.play.record(&lastPlayInfo{boxURL: boxurl.SpotifySlot(2)})
-	s.spotifyRecoverAfterSkip()
+	s.spotifyRecoverAfterSkip(s.skipOriginNow())
 	s.spotifySkipSeq.Add(1) // the newer press
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) && !strings.Contains(buf.String(), "a newer skip came in") {
@@ -202,7 +204,7 @@ func TestSkipRecoveryLeavesASpeakerInStandbyOff(t *testing.T) {
 		skipRecoverWaits: [2]time.Duration{20 * time.Millisecond, 20 * time.Millisecond},
 	}
 	s.play.record(&lastPlayInfo{boxURL: boxurl.SpotifySlot(2)})
-	s.spotifyRecoverAfterSkip()
+	s.spotifyRecoverAfterSkip(s.skipOriginNow())
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) && !strings.Contains(buf.String(), "leaving it off") {
 		time.Sleep(10 * time.Millisecond)
@@ -222,7 +224,7 @@ func TestSkipRecoveryStandsDownForAStopSinceTheSkip(t *testing.T) {
 		skipRecoverWaits: [2]time.Duration{20 * time.Millisecond, 20 * time.Millisecond},
 	}
 	s.play.record(&lastPlayInfo{boxURL: boxurl.SpotifySlot(2)})
-	s.spotifyRecoverAfterSkip()
+	s.spotifyRecoverAfterSkip(s.skipOriginNow())
 	s.NoteUserStop()
 	time.Sleep(300 * time.Millisecond)
 	if got := buf.String(); strings.Contains(got, "clean slot recall") {
@@ -244,7 +246,7 @@ func TestSkipRecoveryLeavesASpeakerSTRPausedAlone(t *testing.T) {
 		spotifyPauseStands: func() bool { return true },
 	}
 	s.play.record(&lastPlayInfo{boxURL: boxurl.SpotifySlot(2)})
-	s.spotifyRecoverAfterSkip()
+	s.spotifyRecoverAfterSkip(s.skipOriginNow())
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) && !strings.Contains(buf.String(), "leaving it paused") {
 		time.Sleep(10 * time.Millisecond)
@@ -252,5 +254,64 @@ func TestSkipRecoveryLeavesASpeakerSTRPausedAlone(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if got := buf.String(); !strings.Contains(got, "leaving it paused") || strings.Contains(got, "clean slot recall") {
 		t.Fatalf("the recovery did not leave the speaker STR paused alone:\n%s", got)
+	}
+}
+
+// A key pressed right after Next owns the speaker: the recovery of that Next
+// recalled the key that had played before over it (Portable, 2026-12-27). A
+// press counts from its arrival, also before its play is on record.
+func TestSkipRecoveryStandsDownForAKeyPressedMeanwhile(t *testing.T) {
+	for name, press := range map[string]func(*Server){
+		"key still starting": func(s *Server) { s.noteSlotPress() },
+		"new play on record": func(s *Server) { s.setLastPlay(boxurl.SpotifySlot(5), "five", "", "") },
+	} {
+		for _, before := range []bool{true, false} {
+			var buf syncBuffer
+			s := &Server{
+				logger:           slog.New(slog.NewTextHandler(&buf, nil)),
+				renderer:         &upnp.Renderer{},
+				boxNowReadFn:     scriptNowPlaying("INVALID_SOURCE", "", ""),
+				skipRecoverWaits: [2]time.Duration{30 * time.Millisecond, 30 * time.Millisecond},
+			}
+			s.play.record(&lastPlayInfo{boxURL: boxurl.SpotifySlot(4)})
+			origin := s.skipOriginNow()
+			time.Sleep(20 * time.Millisecond) // the Windows clock is coarse
+			if before {
+				press(s)
+			}
+			s.spotifyRecoverAfterSkip(origin)
+			if !before {
+				press(s)
+			}
+			time.Sleep(300 * time.Millisecond)
+			if got := buf.String(); strings.Contains(got, "clean slot recall") || strings.Contains(got, "no slot to recall") {
+				t.Errorf("%s, before the check=%v: the old key was recalled:\n%s", name, before, got)
+			}
+		}
+	}
+}
+
+// A skip still queued when a key is pressed must not skip that key's song.
+func TestQueuedSkipIsDroppedForAKeyPressedMeanwhile(t *testing.T) {
+	var skips atomic.Int32
+	entered, release := make(chan struct{}, 2), make(chan struct{})
+	s := &Server{
+		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		spotifySkip: func(context.Context, bool) error {
+			skips.Add(1)
+			entered <- struct{}{}
+			<-release
+			return nil
+		},
+	}
+	s.enqueueSpotifySkip(spotifySkipReq{forward: true})
+	<-entered
+	s.enqueueSpotifySkip(spotifySkipReq{forward: true})
+	time.Sleep(20 * time.Millisecond)
+	s.noteSlotPress()
+	close(release)
+	time.Sleep(200 * time.Millisecond)
+	if got := skips.Load(); got != 1 {
+		t.Fatalf("%d skips reached the engine, want only the one from before the key", got)
 	}
 }
