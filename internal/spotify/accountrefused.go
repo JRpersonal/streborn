@@ -233,7 +233,9 @@ func (m *Manager) noteKeyRefusalEpisode() {
 	if same {
 		return
 	}
+	m.bg.Add(1)
 	go func() {
+		defer m.bg.Done()
 		user := m.accountOfRun(at)
 		if user == "" {
 			m.logger.Info("spotify: Spotify refused the audio keys, but the engine did not say which account it is logged in as")
@@ -275,7 +277,9 @@ func (m *Manager) noteAccountStreamed() {
 	if !ask {
 		return
 	}
+	m.bg.Add(1)
 	go func() {
+		defer m.bg.Done()
 		defer func() {
 			m.mu.Lock()
 			m.refusedClearBusy = false
