@@ -1790,6 +1790,7 @@
   "setup.waitForBoxTimeout": "L'altoparlante non è comparso entro 5 minuti. Controlla che sia acceso, che la chiavetta sia ben inserita e che nome e password del Wi-Fi siano corretti, poi riprova.",
   "setup.boxFoundOnLAN": "Altoparlante trovato sul tuo Wi-Fi ({{ip}}). Installazione di STR...",
   "setup.alreadyInstalled": "STR è già installato e in esecuzione sull'altoparlante a {{ip}}. Non serve una nuova installazione. Per portarlo alla versione dell'agente di questa app, usa il pulsante qui sotto.",
+  "setup.piAlreadyInstalled": "STR è già installato sull'altoparlante Raspberry Pi all'indirizzo {{ip}}. Aggiornalo direttamente sul Pi.",
   "setup.alreadyInstalledUpdateBtn": "Aggiorna l'agente dell'altoparlante a questa versione",
   "setup.alreadyInstalledUpdateHint": "Invia all'altoparlante l'agente fornito con questa versione dell'app. Usalo quando l'altoparlante ha una versione più vecchia rispetto all'app desktop.",
   "setup.installUpdateFinishing": "ST Reborn ha aggiornato questo altoparlante poco fa e l'aggiornamento è ancora in corso. Un altoparlante può impiegare fino a mezz'ora per tornare dopo un aggiornamento. Non è stato installato nulla e sull'altoparlante non è stato modificato nulla. Lascialo acceso e premi Aggiorna nell'elenco degli altoparlanti ogni pochi minuti; quando mostrerà di nuovo la sua versione di ST Reborn, l'aggiornamento è concluso.",

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { allSource } from './test/source.js';
-import { answersWithoutSTR, displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, folderKeysFromTopState, batteryState, identifyOutcome, arcadeState } from './boxstate.js';
+import { readFileSync } from 'node:fs';
+import { allSource, fileSource, srcOf } from './test/source.js';
+import { answersWithoutSTR, boxIsPi, displayTrackState, displayTrackOnPanel, displayTrackOffered, displayMessagesState, displaySplashState, displayNoticesState, folderKeysFromTopState, batteryState, identifyOutcome, arcadeState } from './boxstate.js';
 
 describe('answersWithoutSTR', () => {
   it('is false for a missing or offline record: nothing answers, that is the dead case', () => {
@@ -180,5 +181,65 @@ describe('identifyOutcome', () => {
     expect(identifyOutcome({ shown: false, reason: 'busy' })).toBe('busy');
     expect(identifyOutcome({ shown: false })).toBe('failed');
     expect(identifyOutcome(null)).toBe('failed');
+  });
+});
+
+describe('boxIsPi', () => {
+  it('is true only for the STR Raspberry Pi speaker record', () => {
+    expect(boxIsPi({ kind: 'str', piSpeaker: true, model: 'Raspberry Pi' })).toBe(true);
+    // The agent answers the flag as the string "true" (discovery_probe.go).
+    expect(boxIsPi({ piSpeaker: 'true' })).toBe(true);
+    expect(boxIsPi({ kind: 'str', model: 'Raspberry Pi' })).toBe(false);
+    expect(boxIsPi({ piSpeaker: false })).toBe(false);
+    expect(boxIsPi({ piSpeaker: 'false' })).toBe(false);
+    expect(boxIsPi(null)).toBe(false);
+    expect(boxIsPi(undefined)).toBe(false);
+  });
+
+  it('hides the Radio key grid, its rows and the "Save to key" buttons', () => {
+    const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+    for (const sel of ['#presets', '#presetRowTabs', '#presetRow2Intro', '.preset-copy-row', '.sticker-hint', '.ui2-st-key', '.lib2-key', '.lib2-key-folder', '.lib-preset-btn', '.lib-ws-preset', '.lib-save-folder-btn', '.rc-pick', '.pandora-pick', '.pick', '#sp2Keys', '#ui2KeyEdit']) {
+      expect(css, sel).toContain(sel);
+    }
+    expect(css).toMatch(/html\.pi-no-keys #view-box :is\([^)]*#presets/);
+    expect(readFileSync(new URL('./views/music/ui2radio.css', import.meta.url), 'utf8')).toMatch(/html\.ui2\.pi-no-keys \.ui2-keys-head \{[^}]*display: none/);
+  });
+
+  it('marks the page from the controlled speaker, wherever the speaker changes', () => {
+    expect(fileSource('pimode.js')).toContain("document.documentElement.classList.toggle('pi-no-keys', boxIsPi(state.currentBox))");
+    expect(srcOf('selectBox')).toContain('syncPiMode();');
+    expect(srcOf('applyBoxList')).toContain('syncPiMode();');
+    expect(srcOf('renderPresets')).toContain('syncPiMode();');
+    // The boot from the cached speaker list sets currentBox without selectBox.
+    expect(allSource()).toContain('state.currentBox = target;\n    syncPiMode();');
+  });
+
+  it('offers no push update button on the already-installed setup screen', () => {
+    const setup = fileSource('views/setup/install.js');
+    expect(setup).toContain("import { boxIsPi } from '../../boxstate.js';");
+    expect(setup.match(/if \(boxIsPi\(foundBox\)\) \{/g)?.length).toBeGreaterThanOrEqual(1);
+    expect(setup).toContain("t('setup.piAlreadyInstalled', { ip: foundBox.host })");
+    // The update button and its hint are only rendered in the non-Pi branch.
+    const firstPi = setup.indexOf('if (boxIsPi(foundBox)) {');
+    const firstUpdate = setup.indexOf("id=\"setupUpdateAgentBtn\"", firstPi);
+    expect(firstUpdate).toBeGreaterThan(firstPi);
+    const afterPi = setup.slice(firstPi, firstUpdate);
+    expect(afterPi).not.toContain('setupUpdateAgentBtn');
+  });
+
+  it('hides the classic key sections and drops them from the UI 2.0 page', () => {
+    const settings = fileSource('views/settings.js');
+    expect(settings).toContain("body.classList.toggle('pi-no-keys', boxIsPi(state.settingsBox));");
+    expect(settings).toMatch(/data-group="\$\{g\.key\}"/);
+    const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+    for (const sec of ['alarms', 'sleepTimer', 'folderKeysFromTop', 'syncKeys', 'keyMap', 'urlPreset', 'voice']) {
+      expect(css, sec).toContain(`[data-ui2-sec="${sec}"]`);
+    }
+    expect(css).toContain('#settingsBody.pi-no-keys > details.settings-group[data-group="alarms"]');
+    const arrange = srcOf('arrangeSpeakerSections');
+    expect(arrange).toContain('const showKeys = !boxIsPi(ctx.box);');
+    expect(arrange).toContain('if (sync && showKeys) {');
+    expect(arrange).toContain("if (own === 'keys' && !tabs.includes('keys')) {");
+    expect(srcOf('openWebhookKeyMap')).toContain('boxIsPi(box)');
   });
 });

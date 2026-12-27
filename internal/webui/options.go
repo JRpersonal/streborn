@@ -249,6 +249,10 @@ type PeerLink struct {
 	// speaker briefly missed by a lossy mDNS round does not vanish and reappear,
 	// #404/#381/#385) but the on-box page renders them dimmed / non-clickable.
 	Reachable bool `json:"reachable"`
+	// PiSpeaker marks the STR Raspberry Pi speaker. The phone page still
+	// lists it (tap to control it) but never offers to group it with this
+	// speaker: a Pi has no multiroom support.
+	PiSpeaker bool `json:"piSpeaker,omitempty"`
 }
 
 // WithPeers registers the resolver that lists the other STR speakers on the
@@ -268,6 +272,9 @@ type PeerSeed struct {
 	// the agent can drop a seed that is really itself at a previous address
 	// (#697). Optional: apps predating it send none.
 	DeviceID string `json:"deviceID,omitempty"`
+	// PiSpeaker marks a Raspberry Pi speaker seed, so the receiving agent
+	// knows not to offer it for grouping.
+	PiSpeaker bool `json:"piSpeaker,omitempty"`
 }
 
 // WithCachedPeers registers a reader of the peer list as the agent already

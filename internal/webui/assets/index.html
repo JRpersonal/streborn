@@ -433,6 +433,35 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
    paintPresetTools). */
 .phead { position:relative; }
 .phead.tools #lblPresets { padding-right:var(--phtools, 120px); overflow-wrap:anywhere; }
+/* The Raspberry Pi speaker (piSpeaker "true" on /api/agent/version) has no
+   hardware keys and keeps no saved songs, so the phone remote shows no keys
+   and no saved-songs controls: the heading, the grid, the row-2 hint, the
+   key-only cards, the key notes, the "Save to key" buttons and the saved
+   songs card and thumbs up buttons are hidden (notePiSpeaker adds
+   html.pi-no-keys). A key or saved-songs control added later belongs in this
+   list. */
+html.pi-no-keys #presetHead,
+html.pi-no-keys #presets,
+html.pi-no-keys #row2Hint,
+html.pi-no-keys #moveCard,
+html.pi-no-keys #holdNote,
+html.pi-no-keys #keyNoteCard,
+html.pi-no-keys #staleKeyCard,
+html.pi-no-keys #xferCard,
+html.pi-no-keys #savedSongsCard,
+html.pi-no-keys #ssNow,
+html.pi-no-keys .ss-thumb,
+html.pi-no-keys .station .btn.fill { display:none !important; }
+/* A Raspberry Pi speaker also takes no Spotify engine and no app update (its
+   agent refuses /api/agent/*), and it is never part of a group or stereo
+   pair: no software-update card, no group controls, no join buttons. */
+html.pi-no-keys #suCard,
+html.pi-no-keys #btnSuEngine,
+html.pi-no-keys #groupCard,
+html.pi-no-keys #scopeGroup,
+html.pi-no-keys #scopePair,
+html.pi-no-keys #rememberCard,
+html.pi-no-keys #savedGroupsCard { display:none !important; }
 .phtools { position:absolute; right:12px; top:50%; transform:translateY(-50%); display:flex; align-items:center; gap:4px; }
 /* Only while the menu is open does the line lie over what follows (its list
    over the keys); closed, the Find link under it keeps its taps. */
@@ -3952,6 +3981,7 @@ async function refreshWedge() {
     const av = await api('/api/agent/version');
     noteAgentIdentity(av);
     notePresetRows(av);
+    notePiSpeaker(av);
     if (av && av.goLibrespot) window.noEngineIs(av.goLibrespot === 'missing');
     const card = document.getElementById('wedgeCard');
     if (!card) return;
@@ -4680,6 +4710,23 @@ function notePresetRows(av) {
   // Repaint only a grid painted from a list; the offline note stays as it is.
   if (lastPresetSig !== null) renderPresetGrid();
   else paintPresetRowSwitch();
+}
+
+// notePiSpeaker reads piSpeaker from /api/agent/version. A Raspberry Pi
+// speaker (internal/pispeaker) has no hardware keys and keeps no saved songs,
+// so html.pi-no-keys hides the keys, the "Save to key" buttons and the
+// saved-songs controls. The same class hides the software-update card (no
+// Spotify engine, no app update on a Pi) and the group controls (a Pi is
+// never grouped or paired with a SoundTouch; its peers carry piSpeaker too).
+function notePiSpeaker(av) {
+  if (!av) return;
+  document.documentElement.classList.toggle('pi-no-keys', String(av.piSpeaker || '') === 'true');
+}
+
+// isPiSpeakerPage is true once notePiSpeaker has marked this page as the one
+// served by a Raspberry Pi speaker.
+function isPiSpeakerPage() {
+  return document.documentElement.classList.contains('pi-no-keys');
 }
 
 /* A Spotify key that stays silent (#2318)
@@ -7290,6 +7337,8 @@ function peerRow(p) {
 //   surprise that costs trust in the control.
 function canJoinPeer(p) {
   if (!p || p.reachable === false || !p.deviceID) return false;
+  // A Raspberry Pi speaker takes no group: never offer to join it.
+  if (p.piSpeaker) return false;
   if (zone.stereo) return false;
   if (zone.grouped && !zone.master) return false;
   return !zoneHasMember(p);
@@ -7340,6 +7389,7 @@ function queueGroupOp(key, fn, btn) {
 }
 
 function joinPeer(p, btn) {
+  if (p && p.piSpeaker) return;
   queueGroupOp(p.deviceID || p.ip, function(){
     setGroupNote(fmt(T.joining || '{{name}} is joining. This takes a few seconds.', { name: p.name || '' }));
     var members = (zone.members || []).filter(function(m){ return !m.isSelf; })
@@ -7641,6 +7691,7 @@ async function loadVersion() {
   const v = await api('/api/agent/version');
   noteAgentIdentity(v);
   notePresetRows(v);
+  notePiSpeaker(v);
   if (v && v.goLibrespot) window.noEngineIs(v.goLibrespot === 'missing');
   if (v && v.version) document.getElementById('ver').textContent = 'ST Reborn ' + v.version;
   if (ui2On && v && v.version) { var u2v = document.getElementById('u2Ver'); if (u2v) u2v.textContent = 'ST Reborn ' + v.version; }
@@ -12353,6 +12404,9 @@ function renderDeezerLink(q, link) {
        on the speaker is untouched by a failed update either way. */
     var engNote = st.engine === 'missing' ? (upd ? fill(T.suEngineByUpd, st.latest) : T.suEngineMissing) : '';
     if (be) be.style.display = (!busy && st.engine === 'missing' && !upd) ? '' : 'none';
+    // A Raspberry Pi speaker takes no Spotify engine and no app update: the
+    // whole card is hidden by CSS; also stand the engine button and note down.
+    if (isPiSpeakerPage()) { engNote = ''; if (be) be.style.display = 'none'; }
     if (stBusy && lostSince) {
       /* The last answer is old: say that, not its percentage. A restart
          only when the speaker said so or the download was through. */
@@ -12868,6 +12922,7 @@ function renderDeezerLink(q, link) {
   if (bo) bo.addEventListener('click', function(){ onlyThis = !onlyThis; render(); if (onlyThis) loadZone().catch(function(){}); });
   b.addEventListener('click', async function(){
     press(b);
+    if (isPiSpeakerPage()) return;
     if (!st || !st.available) { dropFinishedRun(); await check(); return; }
     if (!window.confirm(fill(T.suConfirm, st.latest))) return;
     target = st.latest;
@@ -12880,6 +12935,7 @@ function renderDeezerLink(q, link) {
   });
   if (be) be.addEventListener('click', async function(){
     press(be);
+    if (isPiSpeakerPage()) return;
     var r = await api(SU, 'POST', { action: 'engine' });
     if (r && typeof r === 'object') heardFrom(r);
     render();

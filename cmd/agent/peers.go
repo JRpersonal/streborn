@@ -52,6 +52,9 @@ type peerEntry struct {
 	port        int // last web port that answered (0 = never reached)
 	lastSeen    time.Time
 	reachable   bool // answered a web-port probe on the most recent sweep
+	// pi marks the STR Raspberry Pi speaker (mDNS TXT piSpeaker=true or a
+	// Pi seed). The phone page lists it but never offers to group it.
+	pi bool
 }
 
 // peerRegistry owns the peer roster: the per-IP map, the lock that guards it,
@@ -110,6 +113,7 @@ type peerDiskEntry struct {
 	BoxDeviceID string    `json:"boxDeviceID,omitempty"`
 	Port        int       `json:"port"`
 	LastSeen    time.Time `json:"lastSeen"`
+	PiSpeaker   bool      `json:"piSpeaker,omitempty"`
 }
 
 // adoptPeerEntryLocked returns the roster entry for ip, moving an existing
@@ -142,11 +146,24 @@ func (r *peerRegistry) adoptPeerEntryLocked(ip, deviceID, boxDeviceID string) *p
 		}
 		r.byIP[ip] = e
 	}
+	// A different speaker can take over an old address. The Pi flag belongs
+	// to the speaker, not to the IP, so clear it when the identity changes.
+	// The browse loop then sets it again from the fresh report.
+	identityChanged := false
 	if deviceID != "" {
+		if e.deviceID != "" && !strings.EqualFold(e.deviceID, deviceID) {
+			identityChanged = true
+		}
 		e.deviceID = deviceID
 	}
 	if boxDeviceID != "" {
+		if e.boxDeviceID != "" && !strings.EqualFold(e.boxDeviceID, boxDeviceID) {
+			identityChanged = true
+		}
 		e.boxDeviceID = boxDeviceID
+	}
+	if identityChanged {
+		e.pi = false
 	}
 	return e
 }
@@ -264,7 +281,7 @@ func (r *peerRegistry) loadPersistedPeers(logger *slog.Logger) {
 		if d.IP == "" || now.Sub(d.LastSeen) > peerTTL {
 			continue
 		}
-		r.byIP[d.IP] = &peerEntry{name: d.Name, deviceID: d.DeviceID, boxDeviceID: d.BoxDeviceID, port: d.Port, lastSeen: d.LastSeen}
+		r.byIP[d.IP] = &peerEntry{name: d.Name, deviceID: d.DeviceID, boxDeviceID: d.BoxDeviceID, port: d.Port, lastSeen: d.LastSeen, pi: d.PiSpeaker}
 		n++
 	}
 	r.mu.Unlock()
@@ -281,11 +298,11 @@ func (r *peerRegistry) savePersistedPeersLocked(logger *slog.Logger) {
 	list := make([]peerDiskEntry, 0, len(r.byIP))
 	fp := ""
 	for ip, e := range r.byIP {
-		list = append(list, peerDiskEntry{IP: ip, Name: e.name, DeviceID: e.deviceID, BoxDeviceID: e.boxDeviceID, Port: e.port, LastSeen: e.lastSeen})
+		list = append(list, peerDiskEntry{IP: ip, Name: e.name, DeviceID: e.deviceID, BoxDeviceID: e.boxDeviceID, Port: e.port, LastSeen: e.lastSeen, PiSpeaker: e.pi})
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].IP < list[j].IP })
 	for _, d := range list {
-		fp += d.IP + "|" + d.Name + "|" + d.DeviceID + "|" + d.BoxDeviceID + "|" + strconv.Itoa(d.Port) + ";"
+		fp += d.IP + "|" + d.Name + "|" + d.DeviceID + "|" + d.BoxDeviceID + "|" + strconv.Itoa(d.Port) + "|" + strconv.FormatBool(d.PiSpeaker) + ";"
 	}
 	if fp == r.savedFP && time.Since(r.savedAt) < 6*time.Hour {
 		return
@@ -488,8 +505,14 @@ func (r *peerRegistry) seedPeers(seeds []webui.PeerSeed, logger *slog.Logger) {
 			r.byIP[ip] = e
 			added++
 		}
-		if s.DeviceID != "" && e.deviceID == "" {
-			e.deviceID = s.DeviceID
+		if s.DeviceID != "" {
+			if e.deviceID == "" {
+				e.deviceID = s.DeviceID
+			} else if !strings.EqualFold(e.deviceID, s.DeviceID) {
+				// The address now belongs to another speaker: do not carry
+				// the Pi flag over to it.
+				e.pi = false
+			}
 		}
 		// Same guard as the mDNS merge: a placeholder seed must never clobber a
 		// real name (#494 by the back door).
@@ -498,6 +521,9 @@ func (r *peerRegistry) seedPeers(seeds []webui.PeerSeed, logger *slog.Logger) {
 		}
 		if s.Port != 0 && e.port == 0 {
 			e.port = s.Port
+		}
+		if s.PiSpeaker {
+			e.pi = true
 		}
 		if e.lastSeen.Before(now) {
 			e.lastSeen = now
@@ -643,6 +669,7 @@ func (r *peerRegistry) browsePeers(ctx context.Context, logger *slog.Logger) []w
 		type found struct {
 			ip, name, deviceID, boxDeviceID string
 			port                            int
+			pi                              bool
 		}
 		var fresh []found
 		if err == nil {
@@ -702,7 +729,7 @@ func (r *peerRegistry) browsePeers(ctx context.Context, logger *slog.Logger) []w
 						name = friendly
 					}
 				}
-				fresh = append(fresh, found{ip: ip, name: name, deviceID: inst.DeviceID, boxDeviceID: inst.BoxDeviceID, port: reachableWebPort(ip)})
+				fresh = append(fresh, found{ip: ip, name: name, deviceID: inst.DeviceID, boxDeviceID: inst.BoxDeviceID, port: reachableWebPort(ip), pi: inst.PiSpeaker})
 			}
 		} else {
 			logger.Debug("peers browse failed", "err", err)
@@ -721,6 +748,9 @@ func (r *peerRegistry) browsePeers(ctx context.Context, logger *slog.Logger) []w
 			}
 			e.lastSeen = now
 			e.reachable = f.port != 0
+			// Follow the browse report in both directions: false clears a
+			// flag left on this IP by a speaker that has moved away.
+			e.pi = f.pi
 			if f.port != 0 {
 				e.port = f.port
 			}
@@ -843,6 +873,9 @@ func (r *peerRegistry) cachedPeerLinks() []webui.PeerLink {
 			// A peer confirmed within peerDimAfter is clickable; anything older
 			// stays listed (sticky by design) but dims until it answers again.
 			Reachable: e.reachable && now.Sub(e.lastSeen) <= peerDimAfter,
+			// A Raspberry Pi speaker is listed for switching to it, never for
+			// grouping: the phone page hides its join control on this flag.
+			PiSpeaker: e.pi,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool {

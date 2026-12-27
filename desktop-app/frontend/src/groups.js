@@ -22,12 +22,15 @@
 import { state } from './state.js';
 import { GetZoneState } from './api.js';
 import { isStr, strBoxes, up } from './boxes.js';
+import { boxIsPi } from './boxstate.js';
 
 // zoneBoxes filters a box list down to the STR speakers a zone can contain:
 // live agents with a host and a deviceID (the zoneLive map is keyed by
-// deviceID, so a box without one would collide under `undefined`).
+// deviceID, so a box without one would collide under `undefined`). The STR
+// Raspberry Pi speaker is never part of a group or a stereo pair: it is left
+// out here and in every group helper below.
 export function zoneBoxes(boxes) {
-  return strBoxes(boxes).filter(b => b.host && b.deviceID);
+  return strBoxes(boxes).filter(b => b.host && b.deviceID && !boxIsPi(b));
 }
 
 // masterOf returns the UPPERCASED deviceID of the master the given box
@@ -55,7 +58,7 @@ export function followersOf(deviceID, zoneLive, boxes) {
   const masterUp = String(deviceID || '').toUpperCase();
   if (!masterUp) return [];
   return (boxes || []).filter(b => {
-    if (!b || b.kind === 'stock' || !b.deviceID) return false;
+    if (!b || b.kind === 'stock' || boxIsPi(b) || !b.deviceID) return false;
     if (String(b.deviceID).toUpperCase() === masterUp) return false;
     return masterOf(b.deviceID, zoneLive) === masterUp;
   });
@@ -74,6 +77,7 @@ export function followersOf(deviceID, zoneLive, boxes) {
 export function groupMembersOf(masterBox, zoneLive, boxes) {
   const masterUp = ((masterBox && masterBox.deviceID) || '').toUpperCase();
   if (!masterUp) return [];
+  if (boxIsPi(masterBox)) return [];
   const masterHost = masterBox.host || '';
   const out = [];
   const seenIP = new Set();
@@ -98,8 +102,12 @@ export function groupMembersOf(masterBox, zoneLive, boxes) {
     if (!ip && !idUp) continue;
     // Skip the master's own row in its member list (by IP or by ID).
     if ((ip && ip === masterHost) || (idUp && idUp === masterUp)) continue;
-    const box = (boxes || []).find(b => b && b.kind !== 'stock'
+    const box = (boxes || []).find(b => b && b.kind !== 'stock' && !boxIsPi(b)
       && ((ip && b.host === ip) || (idUp && String(b.deviceID || '').toUpperCase() === idUp))) || null;
+    // A Raspberry Pi speaker named in the master's member list is dropped:
+    // a Pi is never a member of a group.
+    if ((boxes || []).some(b => boxIsPi(b)
+      && ((ip && b.host === ip) || (idUp && String(b.deviceID || '').toUpperCase() === idUp)))) continue;
     add((box && box.deviceID) || (m && m.deviceID), (box && box.host) || ip, box);
   }
   return out;
@@ -125,11 +133,11 @@ export function groupMemberBoxes(masterBox, zoneLive, boxes) {
 // its master, which distributes the audio to the group. Falls back to the
 // given box (standalone, master, or master not discovered).
 export function resolvePlayTarget(box, zoneLive, boxes) {
-  if (!box || !box.deviceID) return box;
+  if (!box || !box.deviceID || boxIsPi(box)) return box;
   const master = masterOf(box.deviceID, zoneLive);
   if (!master || String(box.deviceID).toUpperCase() === master) return box;
   const mb = (boxes || []).find(b =>
-    b && b.kind !== 'stock' && b.deviceID && String(b.deviceID).toUpperCase() === master);
+    b && b.kind !== 'stock' && !boxIsPi(b) && b.deviceID && String(b.deviceID).toUpperCase() === master);
   return mb || box;
 }
 
@@ -507,7 +515,7 @@ export function pairMemberBoxes(pair, boxes) {
   return ordered.map(m => {
     const idUp = String((m && m.deviceID) || '').toUpperCase();
     const ip = (m && m.ip) || '';
-    const box = (boxes || []).find(b => b && b.kind !== 'stock'
+    const box = (boxes || []).find(b => b && b.kind !== 'stock' && !boxIsPi(b)
       && ((idUp && String(b.deviceID || '').toUpperCase() === idUp) || (ip && b.host === ip))) || null;
     return { member: m, box };
   });
@@ -622,10 +630,11 @@ export function pairUnitName(box, zoneLive, boxes, nameOf, labelOf) {
 // of step with its pair (#792). A pair cannot LEAD a group (a zone on a pair
 // master never starts the audio, #792), so a pair half as masterBox offers
 // nothing. The Music view's group chips and the UI 2.0 sidebar both start
-// from it, so the two never offer a different set.
+// from it, so the two never offer a different set. The Raspberry Pi speaker
+// neither leads nor joins a group: it offers nothing and is never offered.
 export function groupCandidates(masterBox, zoneLive, boxes) {
-  if (!masterBox || inAnyStereoPair(masterBox, zoneLive)) return [];
-  return strBoxes(boxes).filter((b) => b.host && b.host !== masterBox.host
+  if (!masterBox || boxIsPi(masterBox) || inAnyStereoPair(masterBox, zoneLive)) return [];
+  return strBoxes(boxes).filter((b) => !boxIsPi(b) && b.host && b.host !== masterBox.host
     && (!inAnyStereoPair(b, zoneLive) || isPairMaster(b, zoneLive, boxes)));
 }
 
@@ -760,7 +769,7 @@ export function zoneOrPairMaster(box, zoneLive, boxes) {
 export function masterBoxForKey(mk, zoneLive, boxes) {
   const key = up(mk);
   if (!key) return null;
-  const strs = strBoxes(boxes);
+  const strs = strBoxes(boxes).filter((b) => !boxIsPi(b));
   const byID = strs.find((b) => (b.deviceID && up(b.deviceID) === key)
     || (b.boxDeviceID && up(b.boxDeviceID) === key));
   if (byID) return byID;
@@ -819,12 +828,12 @@ export function groupColorMap(zoneLive, boxes) {
 export function storedPermanentGroupsOf(zoneLive, boxes) {
   const out = [];
   (boxes || []).forEach((b) => {
-    if (!b || b.kind === 'stock' || !b.deviceID) return;
+    if (!b || b.kind === 'stock' || boxIsPi(b) || !b.deviceID) return;
     const e = zoneLive && zoneLive[b.deviceID];
     if (!e || !e.permanent || (e.members || []).length || !(e.remembered || []).length) return;
     const members = e.remembered.map((m) => {
-      const box = (boxes || []).find((x) => x && x.deviceID && m.deviceID && up(x.deviceID) === up(m.deviceID))
-        || (boxes || []).find((x) => x && x.host && m.ip && x.host === m.ip)
+      const box = (boxes || []).find((x) => x && !boxIsPi(x) && x.deviceID && m.deviceID && up(x.deviceID) === up(m.deviceID))
+        || (boxes || []).find((x) => x && !boxIsPi(x) && x.host && m.ip && x.host === m.ip)
         || null;
       return { box, ip: m.ip || '', name: m.name || '' };
     });
@@ -844,10 +853,10 @@ export function storedPermanentGroupsOf(zoneLive, boxes) {
 export function fixedGroupRoles(zoneLive, boxes, label = (b) => b.friendlyName || b.name || b.host) {
   const out = new Map();
   const list = (boxes || []).filter(Boolean);
-  const boxOf = (m) => list.find((x) => x.deviceID && m.deviceID && up(x.deviceID) === up(m.deviceID))
-    || list.find((x) => x.host && m.ip && x.host === m.ip) || null;
+  const boxOf = (m) => list.find((x) => !boxIsPi(x) && x.deviceID && m.deviceID && up(x.deviceID) === up(m.deviceID))
+    || list.find((x) => !boxIsPi(x) && x.host && m.ip && x.host === m.ip) || null;
   for (const b of list) {
-    if (b.kind === 'stock' || !b.deviceID || !b.host) continue;
+    if (b.kind === 'stock' || boxIsPi(b) || !b.deviceID || !b.host) continue;
     const e = zoneLive && zoneLive[b.deviceID];
     if (!e || !e.permanent) continue;
     // While the group plays, a follower's answer carries the leader's full
@@ -951,7 +960,7 @@ export function pairBlockedHosts(zoneLive, boxes) {
 // Stereo pairs are firmware groups, not zones: masterOf reads the zone field
 // only, so a pair never shows up here. Pure, so groups.test.js covers it.
 export function groupCount(zoneLive, boxes) {
-  const strs = strBoxes(boxes).filter((b) => b.deviceID);
+  const strs = strBoxes(boxes).filter((b) => b.deviceID && !boxIsPi(b));
   const live = new Set();
   for (const b of strs) {
     const m = masterOf(b.deviceID, zoneLive);
@@ -981,7 +990,7 @@ export function groupCount(zoneLive, boxes) {
 // The tab badge counts both and has to know which it is looking at, so its
 // colour can match the state that produced it rather than always being brand.
 export function groupCountSplit(zoneLive, boxes) {
-  const strs = strBoxes(boxes).filter((b) => b.deviceID);
+  const strs = strBoxes(boxes).filter((b) => b.deviceID && !boxIsPi(b));
   const live = new Set();
   for (const b of strs) {
     const m = masterOf(b.deviceID, zoneLive);

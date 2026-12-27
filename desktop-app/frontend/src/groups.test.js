@@ -120,6 +120,8 @@ describe('zoneBoxes', () => {
   it('keeps only STR boxes with host and deviceID', () => {
     const noID = { host: '192.0.2.4', port: 8888, kind: 'str' };
     expect(zoneBoxes([master, stock, noID, null])).toEqual([master]);
+    const pi = { host: '192.0.2.5', port: 8888, deviceID: 'AA11BB22CC05', kind: 'str', piSpeaker: 'true' };
+    expect(zoneBoxes([master, pi, boxA])).toEqual([master, boxA]);
   });
 });
 
@@ -149,6 +151,9 @@ describe('followersOf', () => {
     const zl = liveMap();
     const boxes = [master, boxA, boxB, stock];
     expect(followersOf(master.deviceID, zl, boxes)).toEqual([boxA, boxB]);
+    const pi = { host: '192.0.2.5', port: 8888, deviceID: 'AA11BB22CC05', kind: 'str', piSpeaker: true };
+    const zlPi = { ...zl, [pi.deviceID]: { master: master.deviceID, senderIP: master.host, members: [] } };
+    expect(followersOf(master.deviceID, zlPi, [master, boxA, pi])).toEqual([boxA]);
   });
   it('a follower with a kept last-good entry still counts after a poll gap', () => {
     // boxB's own poll failed but mergeZoneLive kept its entry: membership holds.
@@ -197,6 +202,10 @@ describe('groupMembersOf', () => {
     const got = groupMembersOf(master, zl, [master, boxA, boxB]);
     expect(got.some(m => m.ip === master.host)).toBe(false);
     expect(groupMembersOf({ host: '192.0.2.1' }, zl, [master])).toEqual([]);
+    const pi = { host: '192.0.2.5', port: 8888, deviceID: 'AA11BB22CC05', kind: 'str', piSpeaker: true };
+    expect(groupMembersOf(pi, zl, [pi, master, boxA])).toEqual([]);
+    const zlPiMember = { [master.deviceID]: { master: master.deviceID, senderIP: master.host, members: [{ deviceID: master.deviceID, ip: master.host }, { deviceID: pi.deviceID, ip: pi.host }] } };
+    expect(groupMembersOf(master, zlPiMember, [master, pi]).some(m => m.ip === pi.host)).toBe(false);
   });
 });
 
@@ -209,6 +218,9 @@ describe('resolvePlayTarget', () => {
   it('retargets a follower to its discovered master', () => {
     const zl = liveMap();
     expect(resolvePlayTarget(boxA, zl, [master, boxA, boxB])).toBe(master);
+    const pi = { host: '192.0.2.5', port: 8888, deviceID: 'AA11BB22CC05', kind: 'str', piSpeaker: true };
+    const zlPi = { ...zl, [pi.deviceID]: { master: master.deviceID } };
+    expect(resolvePlayTarget(pi, zlPi, [master, pi])).toBe(pi);
   });
   it('falls back to the follower when the master is not discovered', () => {
     const zl = liveMap();
@@ -1020,6 +1032,9 @@ describe('groupCandidates / inAnyStereoPair', () => {
   it('offers every STR speaker but the master and the stock ones, a pair once as its pair master', () => {
     expect(groupCandidates(M, zl, [M, A, L, R, S]).map((b) => b.host)).toEqual([A.host, L.host]);
     expect(groupCandidates(null, zl, [M, A])).toEqual([]);
+    const PI = { host: '192.0.2.75', port: 8888, deviceID: 'PI75', kind: 'STR', piSpeaker: true };
+    expect(groupCandidates(M, zl, [M, A, PI]).map((b) => b.host)).toEqual([A.host]);
+    expect(groupCandidates(PI, zl, [M, A, PI])).toEqual([]);
   });
 
   // A zone on a pair master never starts the audio (#792).

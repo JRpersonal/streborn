@@ -69,7 +69,11 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 			Model:        inst.Model,
 			Version:      inst.Version,
 			Build:        inst.Build,
-			Kind:         kind,
+			// Announced over mDNS by the STR Raspberry Pi speaker, so a Pi is
+			// known before its agent probe and never offered for grouping or
+			// update.
+			PiSpeaker: inst.PiSpeaker,
+			Kind:      kind,
 		})
 	}
 

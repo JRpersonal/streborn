@@ -25,7 +25,7 @@
 // of a tab row (tabIndexFor) are tabrow.js. The one model fact the tabs need
 // (which speakers have no display) comes from boxstate.js, pure as well.
 
-import { modelWithoutDisplay } from '../../boxstate.js';
+import { boxIsPi, modelWithoutDisplay } from '../../boxstate.js';
 
 export const SPEAKER_ROUTES = Object.freeze(['list', 'speaker', 'groups', 'add']);
 
@@ -133,12 +133,16 @@ export const TAB_FALLBACK = Object.freeze({ display: 'sound' });
 
 // speakerTabs is the tabs box shows, in order: all six, without Display on a
 // model that has no display at all (boxstate.js modelWithoutDisplay: the
-// SoundTouch 10, the Wireless Link Adapter, the SA-4 and SA-5). The Wave keeps
-// it: its segment display shows the clock. No speaker yet: all six (the frame
-// is built before one is chosen).
+// SoundTouch 10, the Wireless Link Adapter, the SA-4 and SA-5), and without
+// Keys and alarms on a Pi speaker (boxstate.js boxIsPi), which has no keys.
+// The Wave keeps Display: its segment display shows the clock. No speaker
+// yet: all six (the frame is built before one is chosen).
 export function speakerTabs(box) {
-  if (!box || !modelWithoutDisplay(box.model)) return SPEAKER_TABS;
-  return SPEAKER_TABS.filter((t) => t !== 'display');
+  if (!box) return SPEAKER_TABS;
+  const off = [];
+  if (modelWithoutDisplay(box.model)) off.push('display');
+  if (boxIsPi(box)) off.push('keys');
+  return off.length ? SPEAKER_TABS.filter((t) => !off.includes(t)) : SPEAKER_TABS;
 }
 
 // tabIn is the tab to open for a tab asked for (a click, a link, the tab

@@ -71,6 +71,12 @@ describe('whether a speaker needs an update', () => {
     const box = { kind: 'str', version: 'v0.9.88', build: '2026-09-26-2022', agentBinarySha256: SHA };
     expect(needsUpdate(app, box)).toBe(false);
   });
+  it('never offers an update for a Raspberry Pi speaker', () => {
+    // A Pi is updated on itself; the app never pushes an agent or an engine.
+    const app = { version: 'v1.0.0', build: '2026-01-01-0000', agentSha256: SHA };
+    expect(needsUpdate(app, { kind: 'str', version: 'v0.9.0', piSpeaker: true })).toBe(false);
+    expect(needsUpdate(app, { kind: 'str', version: 'v0.9.0', piSpeaker: 'true' })).toBe(false);
+  });
   it('never offers a downgrade', () => {
     // The speaker is ahead of the app: that is an app update, not a speaker one.
     const app = { version: 'v0.9.87', build: '2026-09-25-1715', agentSha256: SHA };

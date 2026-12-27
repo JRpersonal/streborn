@@ -180,6 +180,7 @@ export namespace main {
 	    agentBinarySha256?: string;
 	    agentRunningSha256?: string;
 	    presetRows?: string;
+	    piSpeaker?: boolean;
 	    offline?: boolean;
 	    offlineSinceSec?: number;
 	    unreachable?: boolean;
@@ -234,6 +235,7 @@ export namespace main {
 	        this.agentBinarySha256 = source["agentBinarySha256"];
 	        this.agentRunningSha256 = source["agentRunningSha256"];
 	        this.presetRows = source["presetRows"];
+	        this.piSpeaker = source["piSpeaker"];
 	        this.offline = source["offline"];
 	        this.offlineSinceSec = source["offlineSinceSec"];
 	        this.unreachable = source["unreachable"];

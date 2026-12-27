@@ -94,7 +94,7 @@ func TestBoxFieldPolicyCoversEveryField(t *testing.T) {
 // merging a record with itself is the identity for every rule.
 func TestMergeWithSelfIsIdentity(t *testing.T) {
 	full := BoxInfo{Name: "n", Host: "h", Port: 17008, DeviceID: "d", BoxDeviceID: "bd", FriendlyName: "Küche",
-		Model: "SoundTouch 10", Version: "v1", Build: "b", AgentBinarySha256: "s1", AgentRunningSha256: "s2", PresetRows: "2",
+		Model: "SoundTouch 10", Version: "v1", Build: "b", AgentBinarySha256: "s1", AgentRunningSha256: "s2", PresetRows: "2", PiSpeaker: true,
 		Offline: true, OfflineSinceSec: 1, Unreachable: true, STRNotRunning: false, STRSilent: true, OTAPending: true, BoxHealth: "ok",
 		Internet: "ok", InternetReason: "r", ArcadeAt: "1", ConflictingMod: "c", ForeignCloudURL: "f",
 		GroupKeyError: "g", GroupKeyErrorKind: "other", WeakWifiDropout: "POOR_SIGNAL", WeakWifiDropoutAgeSec: 4, AgentWifiSignal: "GOOD_SIGNAL", HoldRefusedSource: "SPOTIFY", HoldRefusedSlot: "3", StaleFolderKeySlot: "1", Storm1036: true, Storm1036SinceSec: 2,
@@ -149,6 +149,9 @@ func TestMergeBoxInfoFieldPins(t *testing.T) {
 		{"PresetRows", str(BoxInfo{Version: "v1.0.21", PresetRows: "2"}), str(BoxInfo{Version: "v1.0.20"}), "", "an older agent's one row is not papered over by a cached second row (#1110)"},
 		{"PresetRows", str(BoxInfo{Version: "v1.0.21", PresetRows: "2"}), str(BoxInfo{}), "2", "a cycle without a version keeps the cached answer with the cached version"},
 		{"PresetRows", str(BoxInfo{Version: "v1.0.20"}), str(BoxInfo{Version: "v1.0.21", PresetRows: "2"}), "2", "an update to a supporting agent shows at once"},
+		{"PiSpeaker", str(BoxInfo{Version: "v1.0.21", PiSpeaker: true}), str(BoxInfo{Version: "v1.0.20"}), false, "an older agent's speaker is not papered over by a cached Pi flag"},
+		{"PiSpeaker", str(BoxInfo{Version: "v1.0.21", PiSpeaker: true}), str(BoxInfo{}), true, "a cycle without a version keeps the cached Pi flag with the cached version"},
+		{"PiSpeaker", str(BoxInfo{Version: "v1.0.20"}), str(BoxInfo{Version: "v1.0.21", PiSpeaker: true}), true, "a live Pi flag comes with its version"},
 
 		{"Offline", str(BoxInfo{Offline: true, OfflineSinceSec: 90}), str(BoxInfo{}), false, "a cached offline marker never survives a sighting"},
 		{"OfflineSinceSec", str(BoxInfo{Offline: true, OfflineSinceSec: 90}), str(BoxInfo{}), 0, "nor does its age"},
@@ -159,6 +162,7 @@ func TestMergeBoxInfoFieldPins(t *testing.T) {
 		{"STRNotRunning", BoxInfo{Kind: "stock", STRNotRunning: true}, BoxInfo{Kind: "stock"}, true, "a plain stock sighting keeps the 'STR not running' memory"},
 		{"STRNotRunning", BoxInfo{Kind: "stock", STRNotRunning: true}, BoxInfo{Kind: "str", Version: "v1.0.17"}, true, "an unverified STR label (a stale announcement) does not lift it"},
 		{"Kind", BoxInfo{Kind: "stock", STRNotRunning: true}, BoxInfo{Kind: "str", Version: "v1.0.17"}, "stock", "and the record is degraded to stock"},
+		{"PiSpeaker", BoxInfo{Kind: "stock", STRNotRunning: true, PiSpeaker: true}, BoxInfo{Kind: "str", Version: "v1.0.17", PiSpeaker: true}, false, "the degraded record drops the Pi flag with the version"},
 		{"Version", BoxInfo{Kind: "stock", STRNotRunning: true}, BoxInfo{Kind: "str", Version: "v1.0.17"}, "", "without the stale version badge"},
 		{"STRNotRunning", BoxInfo{Kind: "stock", STRNotRunning: true}, BoxInfo{Kind: "str", Port: 8888, PortVerified: true}, false, "only a live agent probe lifts it"},
 		{"Kind", BoxInfo{Kind: "stock", STRNotRunning: true}, BoxInfo{Kind: "str", Port: 8888, PortVerified: true}, "str", "and the box is STR again"},
@@ -257,6 +261,8 @@ func TestMergeSameKindFieldPins(t *testing.T) {
 		{"AgentRunningSha256", m(BoxInfo{}), m(BoxInfo{AgentRunningSha256: "x"}), "x", "no probe: whichever has one"},
 		{"PresetRows", m(BoxInfo{Version: "v1.0.21"}), v(BoxInfo{Version: "v1.0.21", PresetRows: "2"}), "2", "the probe's answer travels with its version (#1110)"},
 		{"PresetRows", v(BoxInfo{Version: "v1.0.21", PresetRows: "2"}), m(BoxInfo{Version: "v1.0.21"}), "2", "in either order"},
+		{"PiSpeaker", m(BoxInfo{Version: "v1.0.21"}), v(BoxInfo{Version: "v1.0.21", PiSpeaker: true}), true, "the probe's Pi flag travels with its version"},
+		{"PiSpeaker", v(BoxInfo{Version: "v1.0.21", PiSpeaker: true}), m(BoxInfo{Version: "v1.0.21"}), true, "in either order"},
 
 		{"Offline", m(BoxInfo{Offline: true}), v(BoxInfo{}), true, "per-cycle annotation: the first"},
 		{"OfflineSinceSec", m(BoxInfo{OfflineSinceSec: 9}), v(BoxInfo{}), 9, "the first"},

@@ -1645,6 +1645,7 @@
   "setup.waitForBoxTimeout": "L'enceinte n'est pas apparue dans les 5 minutes. Vérifie qu'elle est allumée, que la clé est bien insérée, et que le nom et le mot de passe du Wi-Fi sont corrects, puis réessaie.",
   "setup.boxFoundOnLAN": "Enceinte trouvée sur ton Wi-Fi ({{ip}}). Installation de STR...",
   "setup.alreadyInstalled": "L'enceinte à {{ip}} utilise déjà STR. Rien à installer.",
+  "setup.piAlreadyInstalled": "STR est déjà installé sur l'enceinte Raspberry Pi à {{ip}}. Mettez-le à jour sur le Pi lui-même.",
   "setup.alreadyInstalledUpdateBtn": "Mettre à jour l'agent vers cette version",
   "setup.alreadyInstalledUpdateHint": "Envoie à l'enceinte l'agent fourni avec cette version de l'application. À utiliser lorsque l'enceinte est sur une version plus ancienne que l'application de bureau.",
   "setup.installUpdateFinishing": "ST Reborn a mis à jour cette enceinte il y a peu, et cette mise à jour est encore en cours. Une enceinte peut mettre jusqu'à une demi-heure à revenir après une mise à jour. Rien n'a été installé et rien n'a été modifié sur l'enceinte. Laisse-la allumée et appuie sur Actualiser dans la liste des enceintes toutes les quelques minutes ; dès qu'elle affiche de nouveau sa version de ST Reborn, la mise à jour est terminée.",

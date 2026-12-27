@@ -240,6 +240,9 @@ var boxFieldPolicy = []fieldPolicy{
 	// row" is never papered over by a cached "2", and an mDNS-only cycle keeps
 	// the cached answer along with the cached version.
 	{"PresetRows", follows("Version"), follows("Version")},
+	// The Pi speaker flag is a property of the agent build as well (the Pi
+	// agent answers piSpeaker "true"), so it travels with Version the same way.
+	{"PiSpeaker", follows("Version"), follows("Version")},
 	// Per-cycle annotations: the caller sets them on the served copy, the
 	// merge never carries them from one record to the other.
 	{"Offline", keepBase, keepBase},
@@ -387,6 +390,7 @@ func degradeToSTRNotRunning(b BoxInfo) BoxInfo {
 	b.Version = ""
 	b.Build = ""
 	b.PresetRows = ""
+	b.PiSpeaker = false
 	b.Port = 8090
 	b.PortVerified = false
 	b.OTAPending = false

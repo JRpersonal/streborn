@@ -27,6 +27,15 @@ export function modelWithoutDisplay(model) {
   return /\b10\b/.test(m) || /wireless\s*link/i.test(m) || /\bSA-?[45]\b/i.test(m);
 }
 
+// boxIsPi reports whether the speaker is the STR Raspberry Pi speaker
+// (internal/pispeaker): its agent answers piSpeaker "true" in
+// /api/agent/version. A Pi has no hardware keys, so the app hides every key
+// control and the Keys and alarms tab for it (pimode.js, shell2/speakers/
+// routes.js, views/settings.js).
+export function boxIsPi(box) {
+  return !!box && (box.piSpeaker === true || box.piSpeaker === 'true');
+}
+
 // displayTrackState reads the agent's /api/box/display-track answer: true or
 // false when the speaker said, null when it did not. A failed read used to come
 // out as false, so a speaker that was restarting showed "Off" while it was on

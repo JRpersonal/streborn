@@ -1645,6 +1645,7 @@
   "setup.waitForBoxTimeout": "Głośnik nie pojawił się w ciągu 5 minut. Sprawdź, czy jest włączony, czy pamięć USB jest dobrze włożona i czy nazwa sieci Wi-Fi oraz hasło są poprawne, a następnie spróbuj ponownie.",
   "setup.boxFoundOnLAN": "Znaleziono głośnik w Twojej sieci Wi-Fi ({{ip}}). Instalowanie STR...",
   "setup.alreadyInstalled": "STR jest już zainstalowane i działa na głośniku pod {{ip}}. Ponowna instalacja nie jest potrzebna. Użyj przycisku poniżej, aby zaktualizować go do wersji agenta tej aplikacji.",
+  "setup.piAlreadyInstalled": "STR jest już zainstalowany na głośniku Raspberry Pi pod adresem {{ip}}. Zaktualizuj go na samym Pi.",
   "setup.alreadyInstalledUpdateBtn": "Zaktualizuj agenta głośnika do tej kompilacji",
   "setup.alreadyInstalledUpdateHint": "Wysyła agenta dołączonego do tej wersji aplikacji do głośnika. Użyj tego, gdy głośnik działa na starszej kompilacji niż aplikacja desktopowa.",
   "setup.installUpdateFinishing": "ST Reborn niedawno zaktualizował ten głośnik i aktualizacja jeszcze się kończy. Po aktualizacji powrót głośnika może potrwać nawet pół godziny. Nic nie zostało zainstalowane i nic w głośniku nie zostało zmienione. Zostaw go włączonego i co kilka minut naciśnij Odśwież na liście głośników; gdy znów pokaże swoją wersję ST Reborn, aktualizacja jest gotowa.",
