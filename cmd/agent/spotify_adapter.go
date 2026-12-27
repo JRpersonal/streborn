@@ -52,6 +52,11 @@ func (e *spotifyEngine) KeyAccountWithoutLogin(account, uri string) (string, boo
 	return e.m.KeyAccountWithoutLogin(account, uri)
 }
 
+// webui.SpotifyKeyAccountLogin
+func (e *spotifyEngine) KeyNeedsItsLogin(account, uri string) (string, bool) {
+	return e.m.KeyNeedsItsLogin(account, uri)
+}
+
 // webui.SpotifyKeySaveCheck
 func (e *spotifyEngine) KeySaveBlock(account, uri string) string {
 	return e.m.KeySaveBlock(account, uri)

@@ -24,6 +24,8 @@ const src = [lift('function fmt('), lift('function playRefusal('), lift('functio
 const T = {
   knNoAcctLoginNamed: 'NAMED {account} {account}',
   knNoAcctLogin: 'UNNAMED',
+  knLoginMissingNamed: 'MISSING {account}',
+  knLoginMissing: 'MISSING',
   spNeedPick: 'pick',
 };
 const { playRefusal, keyNoteWords } = new Function('T', `${src}; return { playRefusal, keyNoteWords };`)(T);
@@ -33,6 +35,12 @@ describe('phone page, a key whose account has no login here', () => {
     expect(playRefusal({ code: 'spotify-key-account-no-login', account: 'Grace' })).toBe('NAMED Grace Grace');
     expect(playRefusal({ code: 'spotify-key-account-no-login' })).toBe('UNNAMED');
     expect(playRefusal({ code: 'spotify-not-logged-in' })).toBe('pick');
+  });
+
+  it('does not call a playlist key the account\'s own list (#1587)', () => {
+    const code = 'spotify-key-account-no-login';
+    expect(playRefusal({ code, reason: 'login-missing', account: 'Grace' })).toBe('MISSING Grace');
+    expect(playRefusal({ code, reason: 'login-missing' })).toBe('MISSING');
   });
 
   it('shows the key note of a hardware press', () => {

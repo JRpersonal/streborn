@@ -317,6 +317,10 @@ type Server struct {
 	// list while the speaker holds no login of that account (the recall gate
 	// refuses it). nil = no such check (engines.go SpotifyKeyAccountLogin).
 	spotifyKeyAccountWithoutLogin func(account, uri string) (name string, missing bool)
+	// spotifyKeyNeedsItsLogin reports a key whose account has no login here
+	// while no account on the speaker is known to play it instead. nil = no
+	// such check (engines.go SpotifyKeyAccountLogin).
+	spotifyKeyNeedsItsLogin func(account, uri string) (name string, missing bool)
 	// spotifyKeyAccountBusySince reports a key press at or after t that played
 	// with another household account because the key's account was playing
 	// elsewhere, with both display names (keyoutcome.go).

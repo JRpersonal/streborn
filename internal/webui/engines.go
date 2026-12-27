@@ -312,6 +312,11 @@ type SpotifyKeyAccountLogin interface {
 	// KeyAccountWithoutLogin (spotifyKeyAccountWithoutLogin): name is the key
 	// account's display name, "" when unknown. Never asks the engine.
 	KeyAccountWithoutLogin(account, uri string) (name string, missing bool)
+	// KeyNeedsItsLogin (spotifyKeyNeedsItsLogin): the key's account has no
+	// login here and no account on the speaker is known to play the key
+	// instead (spotify keywithoutlogin.go). Never asks the engine or Spotify;
+	// it may ask the household's other speakers, for a second at most.
+	KeyNeedsItsLogin(account, uri string) (name string, missing bool)
 }
 
 // SpotifyMetaRetry is Meta plus whether a missing title is worth asking about
@@ -449,6 +454,7 @@ func WithSpotify(e SpotifyEngine) Option {
 		}
 		if l, ok := e.(SpotifyKeyAccountLogin); ok {
 			s.spotifyKeyAccountWithoutLogin = l.KeyAccountWithoutLogin
+			s.spotifyKeyNeedsItsLogin = l.KeyNeedsItsLogin
 		}
 		if r, ok := e.(SpotifyKeyAccountRefusal); ok {
 			s.spotifyKeyAccountRefusedSince = r.KeyAccountRefusedSince

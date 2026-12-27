@@ -15,6 +15,11 @@ import (
 // holding a preset press.
 const spotifyGateTimeout = 4 * time.Second
 
+// keyLoginMissingReason is the reason of a spotify-key-account-no-login
+// refusal whose key does not hold its account's own list. The apps then use
+// the words of the key-login-missing note.
+const keyLoginMissingReason = "login-missing"
+
 // recallRefusedBeforeWake answers every precondition for a preset recall that
 // can be settled without the speaker, writes the refusal itself, and reports
 // whether the caller must stop. It also performs the legacy-preset heal, which
@@ -173,6 +178,27 @@ func (s *Server) spotifyStartRefusal(slot int, p presets.Preset) *playRefusal {
 			body := map[string]any{
 				"error": "This key holds its Spotify account's own list, and that account's login is not on this speaker. Pick this speaker's entry ending in (STR) once in the Spotify app with that account.",
 				"code":  "spotify-key-account-no-login",
+			}
+			if name != "" {
+				body["account"] = name
+			}
+			return jsonRefusal(http.StatusUnprocessableEntity, where(body))
+		}
+	}
+	// Any other list, the same missing login, and no account on the speaker
+	// that is known to play the key instead: starting it would only end in
+	// Spotify's refusal of an account the key has nothing to do with (#1587).
+	// The same code, so every app names the missing account; reason tells the
+	// list is not the point. Before the plan gate, which judges the logged-in
+	// account.
+	if s.spotifyKeyNeedsItsLogin != nil && p.Account != "" {
+		if name, missing := s.spotifyKeyNeedsItsLogin(p.Account, p.URI); missing {
+			s.logger.Info("spotify preset recall (app): the key's account has no login on this speaker and no account on it can play the key, not waking the speaker",
+				"slot", slot, "account", anonymise.MaskAccount(p.Account), "named", name != "")
+			body := map[string]any{
+				"error":  "The Spotify account this was saved with is not signed in on this speaker, and the account that is cannot play it. Pick this speaker's entry ending in (STR) once in the Spotify app with that account.",
+				"code":   "spotify-key-account-no-login",
+				"reason": keyLoginMissingReason,
 			}
 			if name != "" {
 				body["account"] = name
