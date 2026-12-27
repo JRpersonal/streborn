@@ -1042,14 +1042,19 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 .ss-thumb[aria-pressed="true"] { filter:none; border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 22%, var(--card2)); }
 .ss-thumb:disabled { opacity:.5; }
 /* Now playing: what plays on the left, its small buttons beside it, so they
-   take no row of their own (discussion #2796). Only a narrow phone with large
-   text moves them under the title, which would be cut after a few letters. */
-.now-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
-.now-row #status { flex:1 1 110px; min-width:0; }
-/* The cover of the running song (discussion #2796). */
+   take no row of their own (discussion #2796). A station's logo, the star and
+   the 👍 together left the title about ten letters on a phone, so both buttons
+   go under the text there; at large text on a narrow phone the text and its
+   buttons go under the picture. */
+.now-row, .now-main { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+.now-main { flex:1 1 110px; min-width:0; }
+.now-main #status { flex:1 1 110px; min-width:0; }
+.now-main:has(#nowFav:not([hidden])):has(#ssNow:not([hidden])) #status { flex-basis:150px; }
+/* The cover of the running song or the station's logo (discussion #2796). */
 .now-art { flex:0 0 auto; line-height:0; }
 .now-art .art { width:clamp(72px, 22vw, 88px); height:clamp(72px, 22vw, 88px); border-radius:8px; object-fit:cover; background:var(--card2); }
-.now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; margin-inline-start:auto; }
+.now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+.now-acts:not(:has(> :not([hidden]))) { display:none; }
 .now-acts .btn.fav-star { width:44px; min-width:44px; min-height:44px; padding:0; font-size:18px; line-height:1; color:var(--accent); }
 .now-acts .btn.fav-star[hidden], #nowFavAsk:empty { display:none; }
 .now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; border-radius:8px; }
@@ -1301,8 +1306,10 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="label" id="lblNow">Now playing</div>
 <div class="now-row">
 <span class="now-art" id="nowArt" hidden></span>
+<div class="now-main">
 <div id="status"><span class="now">Loading&hellip;</span></div>
 <div class="now-acts"><button type="button" class="btn fav-star" id="nowFav" hidden></button><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song">&#128077;</button></span></div>
+</div>
 </div>
 <div class="trackprog" id="trackProg" style="display:none">
 <span class="tt" id="trackEl">0:00</span>
@@ -3415,12 +3422,14 @@ if (window.MutationObserver) {
 // away (art null). art is { url, name, spotify }; url may be the healed-by-
 // presetStoredArt kind the speaker reports. The status is read every few
 // seconds, so the picture is only drawn again when it changes. Until it has
-// loaded, or when it does not load, the keys' stand-in shows (presetArtImg).
+// loaded, or when it does not load, the keys' stand-in shows (presetArtImg);
+// a station's logo (art.cands, nowStationArt) shows nothing then, as in the
+// desktop app.
 var nowArtSig = '';
 function paintNowArt(art) {
   var box = document.getElementById('nowArt');
   if (!box) return;
-  var cands = art ? presetStoredArt(art.url || '').map(function (s) { return s.src; }) : [];
+  var cands = art ? art.cands || presetStoredArt(art.url || '').map(function (s) { return s.src; }) : [];
   // A library song without a cover shows none. Spotify always has one, so its
   // sign holds the place while the next song's is not known yet.
   var on = cands.length > 0 || !!(art && art.spotify);
@@ -3429,26 +3438,46 @@ function paintNowArt(art) {
   nowArtSig = sig;
   box.textContent = '';
   box.hidden = !on;
-  if (on) box.appendChild(presetArtImg(cands, art.name || '', art.spotify));
+  if (!on) return;
+  var img = presetArtImg(cands, art.name || '', art.spotify);
+  if (art.cands) {
+    keepKeyArt(img, { stream_url: art.id });
+    var show = function () { if (img.parentNode === box) box.hidden = /^data:/.test(img.getAttribute('src') || ''); };
+    img.addEventListener('load', show);
+    show();
+  }
+  box.appendChild(img);
 }
 // nowArtOf names the cover of what plays, or null: Spotify through STR's own
 // engine (the engine's answer), the running folder's or lone file's cover as
 // the media server names it, and every service client of the speaker that
-// reports its song's cover itself (Spotify, Pandora, Deezer, ...). Radio has
-// none here: what a speaker reports there is the station's logo. boxArt is the
+// reports its song's cover itself (Spotify, Pandora, Deezer, ...). Radio shows
+// the station's logo (#2796); st is the station (nowStationOf). boxArt is the
 // <art> of the speaker's answer.
-function nowArtOf(upSrc, loc, boxArt, queue, title) {
+function nowArtOf(upSrc, loc, boxArt, queue, title, st) {
   if (/\/spotify\/stream/.test(loc)) return { url: engineCover, name: title, spotify: true };
   if (queue) {
     var it = (Array.isArray(queue.items) && typeof queue.pos === 'number') ? queue.items[queue.pos] : null;
     return { url: (it && it.art) || boxArt, name: (it && it.title) || title };
   }
   if (upSrc === 'UPNP') {
-    if (proxiedRadioLoc(loc)) return null;
+    if (proxiedRadioLoc(loc)) return nowStationArt(st, boxArt, title);
     return { url: (loneFilePlays(loneFile, loc) && loneFile.art) || boxArt, name: title };
   }
-  if (['', 'STANDBY', 'INVALID_SOURCE', 'AUX', 'PRODUCT', 'LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) >= 0) return null;
+  if (['LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) >= 0) return nowStationArt(st, boxArt, title);
+  if (['', 'STANDBY', 'INVALID_SOURCE', 'AUX', 'PRODUCT'].indexOf(upSrc) >= 0) return null;
   return { url: boxArt, name: title, spotify: upSrc === 'SPOTIFY' };
+}
+// nowStationArt is the running station's logo: what its key shows, then what
+// the page knows of the station (a search result, Recently played), then the
+// speaker's own picture for it.
+function nowStationArt(st, boxArt, title) {
+  var cands = st && st.key ? presetArtCands(st.key, true) : [];
+  var more = st ? presetArtCands({ type: 'radio', art: st.favicon, homepage: st.homepage, stream_url: st.url_resolved }) : [];
+  more.concat(presetStoredArt(boxArt || '').map(function (s) { return s.src; })).forEach(function (c) {
+    if (cands.indexOf(c) < 0) cands.push(c);
+  });
+  return cands.length ? { cands: cands, id: st ? st.url_resolved : '', name: (st && st.name) || title } : null;
 }
 // nowStationOf is the radio station that plays, in the shape a search result
 // has, or null for everything that cannot be starred as a station: a library
@@ -3476,6 +3505,7 @@ function nowStationOf(upSrc, loc, queue, title) {
     stationuuid: st.stationuuid || card.cardKey || url, name: st.name || card.cardName || key.name || title || '',
     url: st.url || url, url_resolved: url, codec: st.codec || key.codec || '', bitrate: st.bitrate || key.bitrate || 0,
     favicon: st.favicon || art, country: st.country || '', homepage: st.homepage || card.homepage || key.homepage || '',
+    key: key.slot ? key : null,
     // Asked again on the tap: Recently played and the keys may load later.
     again: function () { return nowStationOf(upSrc, loc, queue, title); }
   };
@@ -7134,8 +7164,8 @@ async function refreshStatus() {
   const boxArt = decodeEntities((t.match(/<art\b[^>]*>([^<]*)<\/art>/) || [])[1] || '').trim();
   const title = sp ? sp.track : bigName;
   const under = sp ? (playing ? sp.artist : T.paused) : stLine;
-  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title) : null,
-    loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null, sp ? spotifyFrom(sp.context, name, sp.track) : '');
+  const station = loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null;
+  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title, station) : null, station, sp ? spotifyFrom(sp.context, name, sp.track) : '');
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;

@@ -1,5 +1,5 @@
 // Now playing on the phone remote (discussion #2796): the cover of the running
-// song for Spotify and the music library.
+// song for Spotify and the music library, the station's logo for radio.
 //
 //   E2E_PORT=4197 npx playwright test specs/phone-now-playing.spec.mjs
 //   E2E_SHOTS=<dir> adds pictures of the card in light and dark.
@@ -188,11 +188,63 @@ test('a single library file: its cover, but only while it is what plays', async 
   await expect(page.locator('#nowArt')).toBeHidden();
 });
 
-test('a radio station shows no cover, also not the logo the speaker reports', async ({ phone }) => {
-  const { page } = phone;
-  await play(phone, { '/api/status': { body: status('LOCAL_INTERNET_RADIO', 'http://127.0.0.1:8888/stream/2', `<art>${art('rock')}</art>`, 'PLAY_STATE', 'Rock Demo') } });
-  await expect(page.locator('#status')).toContainText('Rock Demo');
-  await expect(page.locator('#nowArt')).toBeHidden();
+// Radio shows the station's logo, as the desktop app does (#2796, issue 10).
+test.describe("a radio station's logo", () => {
+  const radio = (loc, artURL, name = 'Rock Demo') => ({ '/api/status': { body: status('LOCAL_INTERNET_RADIO', loc, artURL ? `<art>${artURL}</art>` : '', 'PLAY_STATE', name) } });
+
+  test("is the one on its key, not the speaker's own picture", async ({ phone }) => {
+    const { page } = phone;
+    await play(phone, radio('http://127.0.0.1:8888/stream/2', art('jazz')));
+    await expect(page.locator('#status')).toContainText('Rock Demo');
+    await expect(cover(page)).toBeVisible();
+    await expect(cover(page)).toHaveAttribute('src', art('rock'));
+  });
+
+  test("of a station on no key is the speaker's picture", async ({ phone }) => {
+    const { page } = phone;
+    await play(phone, radio('http://example.com/other', art('jazz')));
+    await expect(cover(page)).toBeVisible();
+    await expect(cover(page)).toHaveAttribute('src', art('jazz'));
+    await play(phone, { '/api/status': { body: status('STANDBY', '', '', '') } });
+    await expect(page.locator('#nowArt')).toBeHidden();
+  });
+
+  test('that is missing or does not load leaves the place empty', async ({ phone }) => {
+    const { page } = phone;
+    await play(phone, radio('http://example.com/other', ''));
+    await expect(page.locator('#status')).toContainText('Rock Demo');
+    await expect(page.locator('#nowArt')).toBeHidden();
+    const gone = page.waitForEvent('requestfailed', (r) => r.url() === 'https://gone.example/logo.png');
+    await play(phone, radio('http://example.com/other', 'https://gone.example/logo.png'));
+    await gone;
+    await expect(cover(page)).toHaveCount(1);
+    await expect(page.locator('#nowArt')).toBeHidden();
+  });
+
+  for (const width of [320, 360, 390, 1000]) for (const scale of ['1', '3']) {
+    test(`leaves the title readable at ${width}px, text size ${scale}`, async ({ phone }) => {
+      const { page } = phone;
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate((s) => { localStorage.setItem('a11yScale', s); window.a11yApply(); }, scale);
+      await play(phone, { ...radio('http://127.0.0.1:8888/stream/2', '', '- TOP 100 - DJ Charts - / - REMIX DEEJAY RADIO'), '/api/stream/title': { body: { title: 'The Demo Band - Morning Light' } } });
+      await expect(cover(page)).toBeVisible();
+      await expect(page.locator('#nowFav')).toBeVisible();
+      await expect(page.locator('#ssNowBtn')).toBeVisible();
+      const m = await page.evaluate(() => {
+        const r = (s) => document.querySelector(s).getBoundingClientRect();
+        const now = document.querySelector('#status .now');
+        return { zoom: r('#nowFav').width / document.getElementById('nowFav').offsetWidth, letters: now.getBoundingClientRect().width / (parseFloat(getComputedStyle(now).fontSize) * 0.5),
+          text: r('#status').toJSON(), star: r('#nowFav').toJSON(), thumb: r('#ssNowBtn').toJSON(), art: r('#nowArt').toJSON(), wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(m.letters).toBeGreaterThanOrEqual(15);
+      expect(Math.min(m.star.height, m.star.width, m.thumb.height, m.thumb.width)).toBeGreaterThanOrEqual(44);
+      expect(m.wide).toBeLessThanOrEqual(0);
+      // The buttons go under the text only on a phone.
+      if (width < 1000) expect(m.star.top).toBeGreaterThanOrEqual(m.text.bottom);
+      else expect(m.star.left).toBeGreaterThanOrEqual(m.text.right);
+      await shoot(page, `now-radio-${width}-${scale}`);
+    });
+  }
 });
 
 // The star of the running station (#2728).
