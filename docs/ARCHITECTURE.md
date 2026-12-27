@@ -1172,7 +1172,8 @@ speaker with nothing cached against it: `desktop-app/uninstall_purge.go`
 (`purgeSpeakerState`) on the Go side, `frontend/src/speakerPurge.js`
 (`purgeSpeakerLocalState`) in the webview. Kept on purpose: the history
 files `ota-history.log` and `str.log`, the DLNA server lists, user
-backups, favourites and preferences. Known gap: records that live off
+backups, the copies of a speaker's Bose settings from before its first
+install (`bose-backups/`, `desktop-app/bose_backup.go`), favourites and preferences. Known gap: records that live off
 this PC are not touched. The removed speaker stays in its former peers'
 sticky roster (`/api/peers/seed` is additive; each agent ages it out on
 its own) and remains a remembered member of a permanent group on its

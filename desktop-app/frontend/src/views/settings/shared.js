@@ -9,7 +9,7 @@
 import { state } from '../../state.js';
 import { labelOf } from '../../boxes.js';
 import { $, escapeHtml, escapeAttr, showError, showToast, confirmWarn } from '../../utils.js';
-import { t } from '../../i18n/index.js';
+import { t, getLocale } from '../../i18n/index.js';
 import { revealSpeakerTabOf, speakerConfirmTitle } from '../../shell2/speakers/speaker.js';
 import { wireToggleSection } from '../../togglesection.js';
 import {
@@ -239,6 +239,19 @@ export function confirmFor(box, title, body, opts) {
   return confirmWarn(speakerConfirmTitle(title, settingsBoxLabel(box)), body, opts);
 }
 
+// restoreBoseHTML is the choice in the Remove STR dialog to put back the Bose
+// settings saved before the install (bose_backup.go). Nothing without a copy.
+export function restoreBoseHTML(copy) {
+  if (!copy || !copy.found) return '';
+  const d = new Date(copy.savedAt || NaN);
+  let date = '?';
+  if (!isNaN(d)) { try { date = d.toLocaleDateString(getLocale()); } catch { date = d.toLocaleDateString(); } }
+  return `<div class="remove-restore">
+    <label><input type="checkbox" id="removeSTRRestoreBose" aria-describedby="removeSTRRestoreBoseHint"> <span>${escapeHtml(t('settingsView.removeSTRRestoreBose', { date }))}</span></label>
+    <div class="muted small" id="removeSTRRestoreBoseHint">${escapeHtml(t('settingsView.removeSTRRestoreBoseHint'))}</div>
+  </div>`;
+}
+
 // openInstallFor sends the user to Setup with this speaker pinned as the
 // network-install target (the same path the Listen to music card takes for a
 // stock speaker), so the install starts on THIS box on a multi-speaker LAN.
@@ -265,6 +278,10 @@ export function renderSTRRemovedPanel(body, box) {
   const leftover = incomplete
     ? `<div class="empty-state-text" id="settingsRemovedLeftover" role="alert">${escapeHtml(t('settingsView.removeSTRIncomplete', { paths: left.paths }))}</div>`
     : '';
+  const bose = state.strRemovedBose;
+  const boseLine = bose && box && bose.host === box.host
+    ? `<div class="empty-state-text" id="settingsRemovedBose"${bose.ok ? '' : ' role="alert"'}>${escapeHtml(t(bose.ok ? 'settingsView.removeSTRRestoreBoseDone' : 'settingsView.removeSTRRestoreBoseFailed'))}</div>`
+    : '';
   const title = incomplete ? t('settingsView.strRemovedIncompleteTitle') : t('settingsView.strRemovedTitle');
   body.innerHTML = `
     <div class="empty-state">
@@ -272,6 +289,7 @@ export function renderSTRRemovedPanel(body, box) {
       <div class="empty-state-text">
         ${escapeHtml(t('settingsView.strRemovedHelp', { name: settingsBoxLabel(box) }))}
       </div>
+      ${boseLine}
       ${leftover}
       <div class="empty-state-buttons">
         <button class="btn btn-mini" id="settingsInstallAgain">${escapeHtml(t('settingsView.repairSTRBtn'))}</button>

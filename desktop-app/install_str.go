@@ -655,6 +655,8 @@ func (a *App) installHandshake(r *installRun) bool {
 	// And the speaker's own presets, before STR's first start can lose
 	// them to the firmware's first account sync (#2124).
 	a.preserveBoxPresets(host)
+	// And everything else Bose keeps on the speaker (#2829).
+	a.preserveBoseSettings(host)
 	return false
 }
 

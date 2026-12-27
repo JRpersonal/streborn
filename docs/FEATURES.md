@@ -37,6 +37,7 @@ The desktop app finds the speaker on the network, reaches it on its setup port a
 - Spoken announcements: the speaker says a text and then resumes what was playing, from the Speaker settings or from home automation ([`docs/announce-tts.md`](announce-tts.md)).
 - The desktop app updates itself in place on Windows, macOS and Linux, each download checked against the release's SHA256.
 - Wishes tab: every open feature wish with its votes, in the app's language and searchable, with links to vote and to suggest a new one.
+- Before STR goes onto a speaker, the app keeps a copy of its Bose settings on your computer: presets, name and the logins of the music services (without the Wi-Fi password). "Remove STR" can put them back when you tick the box.
 - Diagnostics export (anonymised), true factory reset, and a full "Uninstall STR" that returns the speaker to stock.
 - And one thing that was never in the manual: a game hidden on the display of the SoundTouch 20, 30 and Portable. How to start it is a riddle in the [Arcade](https://github.com/JRpersonal/streborn/discussions/1173), and that is also where the highscores go.
 - And yes, it runs DOOM. That one lives in its own repo, [streborn-doom](https://github.com/JRpersonal/streborn-doom), and STR never installs it.

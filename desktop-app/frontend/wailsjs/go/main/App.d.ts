@@ -21,6 +21,8 @@ export function AppVersion():Promise<string>;
 
 export function ApplyUpdate(arg1:string):Promise<void>;
 
+export function BoseBackupFor(arg1:string):Promise<main.BoseBackupInfo>;
+
 export function BoxAgentVersion(arg1:string,arg2:number):Promise<Record<string, string>>;
 
 export function BoxForeignInfluence(arg1:string,arg2:number):Promise<Record<string, any>>;
@@ -558,6 +560,8 @@ export function USServicesStatus(arg1:string,arg2:number):Promise<Record<string,
 export function UndoForeignFinding(arg1:string,arg2:number,arg3:string):Promise<Record<string, any>>;
 
 export function UninstallSTR(arg1:string):Promise<main.UninstallSTRResult>;
+
+export function UninstallSTRRestoreBose(arg1:string):Promise<main.UninstallSTRResult>;
 
 export function UnlinkMusicService(arg1:string,arg2:number,arg3:string):Promise<void>;
 
