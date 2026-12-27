@@ -27,14 +27,25 @@ function readDots({ row, items }) {
     const r = el.getBoundingClientRect();
     const prev = els[i].getBoundingClientRect();
     const dot = getComputedStyle(el, '::before');
-    const end = span(r)[0] - 3 * zoom;
-    const start = end - parseFloat(dot.width) * zoom;
+    // The dot stands in the middle of its box, which the sidebar makes as
+    // wide as the space it splits.
+    const width = parseFloat(dot.width) * zoom;
+    const boxEnd = span(r)[0] + r.width - parseFloat(dot.insetInlineEnd) * zoom;
+    const half = Math.min(width, 5 * zoom) / 2;
+    const start = boxEnd - width / 2 - half;
+    const end = boxEnd - width / 2 + half;
+    // Space from the arrow's end (or the text before) to the dot, and from
+    // the dot to the first letter.
+    const arrow = getComputedStyle(els[i], '::after');
+    const before = arrow.position === 'absolute' ? span(prev)[1] - parseFloat(arrow.insetInlineEnd) * zoom : null;
+    const letter = span(r)[0] + parseFloat(getComputedStyle(el).paddingInlineStart) * zoom;
     return {
       text: el.textContent,
       isDot: dot.content.startsWith('"\u00b7"') && dot.position === 'absolute' && parseFloat(dot.width) > 0,
       sameLine: r.top < prev.bottom - 2,
       between: start >= span(prev)[1] - 0.5 && start >= edge,
       cut: end <= edge + 0.5,
+      sides: before === null ? null : [start - before, letter - end].map((v) => v / zoom),
     };
   });
 }
@@ -64,6 +75,10 @@ for (const appLocale of ['en', 'de', 'fr', 'fi', 'ar']) {
             await expect(app.page.locator('#ui2AppVer')).toHaveText(/\d/);
             const dots = await app.page.evaluate(readDots, SIDEBAR);
             expectDots(dots);
+            // The same space on both sides, and enough of it (#1587).
+            const [left, right] = dots[0].sides;
+            if (dots[0].sameLine) expect(left).toBeGreaterThanOrEqual(4);
+            if (dots[0].sameLine) expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
             // One line in English, whatever the system font: a second one
             // costs the speakers' list a row. Whether a longer language wraps
             // depends on the font.

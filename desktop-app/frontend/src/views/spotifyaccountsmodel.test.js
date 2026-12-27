@@ -35,6 +35,23 @@ describe('spotifyAccountsModel', () => {
     expect(m.accounts.map((a) => a.id)).toContain(BEN);
   });
 
+  // #1587: "Account 316r7m…" twice, once playing and once blocked.
+  it('tells two accounts without a name apart whose ids start the same', () => {
+    const one = 'samestartaaaaaaaaaaaaaak2';
+    const two = 'samestartbbbbbbbbbbbbbbw7';
+    const m = spotifyAccountsModel([box('Bath', {
+      reply: { account: '', canRecall: true, blockedAccounts: [{ account: two, kind: 'refused', premium: true }] }, held: held(one), presets: [],
+    })], {});
+    expect(m.accounts.map((a) => [a.label.replace(/^\S+ /, ''), a.state])).toEqual([['samest\u2026k2', 'plays'], ['samest\u2026w7', 'no']]);
+  });
+
+  it('lists one account once that the speaker both keeps a login of and calls blocked', () => {
+    const m = model(box('Bath', {
+      reply: { account: '', canRecall: true, blockedAccounts: [{ account: BEN, kind: 'refused', premium: true }] }, held: held(BEN), stored: BEN, presets: [],
+    }));
+    expect(m.accounts.map((a) => [a.label, a.state])).toEqual([['Ben', 'no']]);
+  });
+
   it('names the speakers an account is missing on', () => {
     const m = model(
       box('Bath', { reply: on(ANNA), held: held(ANNA) }),

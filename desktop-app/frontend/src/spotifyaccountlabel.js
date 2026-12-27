@@ -46,6 +46,28 @@ const OPAQUE_MIN_LEN = 16;
 // little to find the profile it belongs to (Jens, 2026-12-16).
 export const ID_PREFIX_LEN = 6;
 
+// Accounts made around the same time can start with the same six characters,
+// and a household often makes its accounts on one day. Two of them read
+// "Account 316r7m…" both, one playing and one blocked, as if one account
+// were listed twice (discussion #1587). Such an account also gets the last
+// characters of its id, as few as tell it apart: "Account 316r7m…k2".
+const ID_TAIL_MIN = 2;
+const ID_TAIL_MAX = 4;
+
+// household holds the opaque ids the speakers have named so far, only to see
+// whether two of them share their start.
+const household = new Set();
+
+// noteSpotifyAccounts takes the account ids the speakers named
+// (views/spotifyaccountsmodel.js), so every place that labels an account
+// afterwards tells two with the same start apart the same way.
+export function noteSpotifyAccounts(ids) {
+  for (const v of ids || []) {
+    const id = String(v || '').trim();
+    if (looksOpaque(id)) household.add(id);
+  }
+}
+
 // looksOpaque reports whether an account string is a machine id rather than a
 // name somebody chose: long, and nothing but lowercase letters and digits. A
 // username with capitals, a dot, a dash, an underscore or an at-sign is a name.
@@ -77,10 +99,17 @@ export function spotifyAccountName(account, names) {
 // spotifyAccountIdPrefix is the start of an opaque account id that may go on
 // screen, ID_PREFIX_LEN characters and an ellipsis ("316r7m…"), or '' for an
 // account that is not an opaque id (a username is a name and shows as such).
+// When another account of the household starts the same, the end of the id
+// follows ("316r7m…k2", noteSpotifyAccounts).
 export function spotifyAccountIdPrefix(account) {
   const id = String(account || '').trim();
   if (!looksOpaque(id)) return '';
-  return `${id.slice(0, ID_PREFIX_LEN)}\u2026`;
+  const start = id.slice(0, ID_PREFIX_LEN);
+  const alike = [...household].filter((o) => o !== id && o.startsWith(start));
+  if (!alike.length) return `${start}\u2026`;
+  let n = ID_TAIL_MIN;
+  while (n < ID_TAIL_MAX && alike.some((o) => o.endsWith(id.slice(-n)))) n++;
+  return `${start}\u2026${id.slice(-n)}`;
 }
 
 // spotifyAccountLabel is what a place that labels a Spotify account prints:

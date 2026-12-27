@@ -1994,7 +1994,7 @@ html.ui2 .ui2-side-update {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 13px;
+  column-gap: 19px;
   padding-inline: 2px;
   /* Runs into the foot's own side padding: with a wide system font (Linux)
      the dot otherwise pushed the logs onto a second line. */
@@ -2026,9 +2026,9 @@ html.ui2 .ui2-side-update button:focus-visible { outline: var(--u-focus-ring); o
 html.ui2 .ui2-side-ver[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
 /* The arrow says that the version opens a page (its release notes); without it
    the version read as part of the logs beside it (discussion #1587). Arrow
-   and dot hang in the gap, which is no wider than they need: a wider line
-   wraps, and the second line costs the speakers' list a row in the default
-   window. */
+   and dot hang in the gap. It has little room to grow: a wider line wraps
+   with a wide system font (Linux), and the second line costs the speakers'
+   list a row in the default window. */
 html.ui2 .ui2-side-ver { position: relative; }
 html.ui2 #ui2AppVer::after {
   content: "\2197" / "";
@@ -2036,7 +2036,9 @@ html.ui2 #ui2AppVer::after {
   inset-inline-end: calc(var(--u-space-1) * -1 - 2px);
   line-height: 1;
 }
-/* The dot between the two, as in the classic footer. It belongs to the logs,
+/* The dot between the two, as in the classic footer, centred in a box from
+   the arrow's end to the first letter of the logs, so both sides have the
+   same space in every font (#1587: it stood close to the arrow). It belongs to the logs,
    so where they wrap it lies outside the row, which clips it: no line starts
    or ends with a dot. */
 html.ui2 .ui2-side-logs { padding-inline-end: 2px; }
@@ -2044,7 +2046,9 @@ html.ui2 .ui2-side-logs::before {
   content: "\00B7";
   content: "\00B7" / "";
   position: absolute;
-  inset-inline-end: calc(100% + 3px);
+  inset-inline-end: calc(100% - 2px);
+  width: 15px;
+  text-align: center;
 }
 html.ui2 .ui2-side-update .ui2-update-line { flex: 1 0 100%; justify-content: flex-start; }
 html.ui2 .ui2-update-line {

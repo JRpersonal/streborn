@@ -9,7 +9,7 @@
 // Accounts are told apart by their id, never by their name: two people can
 // share a name. The id is kept out of anything that lists or prints an entry.
 
-import { spotifyAccountLabel, spotifyAccountIdPrefix } from '../spotifyaccountlabel.js';
+import { noteSpotifyAccounts, spotifyAccountLabel, spotifyAccountIdPrefix } from '../spotifyaccountlabel.js';
 import { accountKeys, blockedReasonsFromReply, refusalFromReply } from '../spotifyrefused.js';
 
 const low = (v) => String(v || '').trim().toLowerCase();
@@ -70,6 +70,13 @@ function planAcross(entries) {
   return active.length ? (all.includes('free') ? 'free' : 'premium') : (all.includes('premium') ? 'premium' : 'free');
 }
 
+// accountIdsOn is every account id a speaker's answers name.
+function accountIdsOn(s) {
+  const np = s.reply || {};
+  const of = (list) => (Array.isArray(list) ? list : []).map((x) => x && x.account);
+  return [s.stored, np.account, ...of(s.held), ...of(np.blockedAccounts)];
+}
+
 const RANK = { plays: 0, unknown: 1, partly: 2, no: 3 };
 
 // spotifyAccountsModel is the card.
@@ -100,6 +107,8 @@ const RANK = { plays: 0, unknown: 1, partly: 2, no: 3 };
 //   copy       'needed' (missingOn), 'maybe' (not known whether one is
 //              missing) or '' (nothing to copy)
 export function spotifyAccountsModel(speakers, names) {
+  // Before the first label: two ids that start the same are told apart.
+  noteSpotifyAccounts((speakers || []).flatMap(accountIdsOn));
   const list = (speakers || []).map((s) => ({ ...readSpeaker(s), offline: !!s.offline }));
   const ids = new Map();
   for (const s of list) {

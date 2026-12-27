@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spotifyAccountName, spotifyAccountIdPrefix, spotifyAccountLabel, looksOpaque, ID_PREFIX_LEN } from './spotifyaccountlabel.js';
+import { noteSpotifyAccounts, spotifyAccountName, spotifyAccountIdPrefix, spotifyAccountLabel, looksOpaque, ID_PREFIX_LEN } from './spotifyaccountlabel.js';
 import en from './i18n/bundles/en.json';
 import { tIn } from './i18n/index.js';
 
@@ -222,5 +222,18 @@ describe('places that label a Spotify account', () => {
     const page = read('..', '..', '..', 'internal', 'webui', 'assets', 'index.html');
     expect(page).toContain("spotifyAccountLabel(e.account, spotifyAccountNames)");
     expect(page).not.toContain("spotifyAccountName(e.account, spotifyAccountNames)");
+  });
+});
+
+// Last in the file: the accounts noted here stay noted.
+describe('two accounts whose ids start the same (#1587)', () => {
+  it('get as much of the end of the id as tells them apart, the others none', () => {
+    const [a, b, c] = ['twinsaaaaaaaaaaaaaaaax1k2', 'twinsaaaaaaaaaaaaaaaay9k2', 'twinsaaaaaaaaaaaaaaaaz4w7'];
+    expect(spotifyAccountIdPrefix(a)).toBe('twinsa\u2026');
+    noteSpotifyAccounts([a, a, OPAQUE_ID, 'twinsa', null]);
+    expect(spotifyAccountIdPrefix(a)).toBe('twinsa\u2026');
+    noteSpotifyAccounts([b, c]);
+    expect([a, b, c].map(spotifyAccountIdPrefix)).toEqual(['twinsa\u20261k2', 'twinsa\u20269k2', 'twinsa\u2026w7']);
+    expect(spotifyAccountIdPrefix(OPAQUE_ID)).toBe('qm4xvp\u2026');
   });
 });
