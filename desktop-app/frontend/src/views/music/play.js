@@ -277,7 +277,9 @@ export async function play(slot) {
     // A Liked Songs key whose account has no login on the speaker: the tile
     // says so in short, the toast says how to bring the login back (#1077).
     if (errStr.toLowerCase().includes('spotify-key-account-no-login')) {
-      showToast(t('keyNote.keyAccountNoLogin'));
+      // With this reason the key holds no list of its account's own, but no
+      // account on the speaker can play it (#1587).
+      showToast(t(/"reason"\s*:\s*"login-missing"/.test(errStr) ? 'keyNote.keyLoginMissing' : 'keyNote.keyAccountNoLogin'));
     }
     // Same for a free Spotify account: the tile only says it needs Premium, the
     // toast says why and how to get the presets playing again (#1636).

@@ -57,7 +57,8 @@ import (
 // (as a live WAV stream) to at most one HTTP consumer (the speaker),
 // plus drives playback through go-librespot's local HTTP API.
 type Manager struct {
-	// bg counts the background plan and name reads PremiumRequired starts, so
+	// bg counts the background plan and name reads PremiumRequired starts
+	// and the background records of a refused or playing account, so
 	// a test can wait for them before its temp dir goes (they persist into
 	// configDir). Production never waits on it.
 	bg sync.WaitGroup
