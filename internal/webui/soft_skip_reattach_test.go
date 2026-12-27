@@ -35,12 +35,12 @@ func (s *Server) skipRepushArmedAt() time.Time {
 
 func TestSoftSkipReattachArmsOncePerBurst(t *testing.T) {
 	s := newReattachServer(true)
-	s.reattachAfterSoftSkip()
+	s.reattachAfterSoftSkip(s.skipOriginNow())
 	first := s.skipRepushArmedAt()
 	if first.IsZero() {
 		t.Fatal("a soft skip on a streaming box must arm the re-push")
 	}
-	s.reattachAfterSoftSkip() // second drain moments later: debounced
+	s.reattachAfterSoftSkip(s.skipOriginNow()) // second drain moments later: debounced
 	if got := s.skipRepushArmedAt(); !got.Equal(first) {
 		t.Fatal("a second drain within the debounce window must not re-push again")
 	}
@@ -48,7 +48,7 @@ func TestSoftSkipReattachArmsOncePerBurst(t *testing.T) {
 
 func TestSoftSkipReattachSkipsPausedPlayback(t *testing.T) {
 	s := newReattachServer(false) // paused/detached: the Ogg sink is gone
-	s.reattachAfterSoftSkip()
+	s.reattachAfterSoftSkip(s.skipOriginNow())
 	if !s.skipRepushArmedAt().IsZero() {
 		t.Fatal("a skip on a paused playlist must not re-push (the push would force Play)")
 	}
@@ -59,7 +59,7 @@ func TestSoftSkipReattachStandsDownForHardwareSkip(t *testing.T) {
 	s.skipRepushMu.Lock()
 	s.hwSkipAt = time.Now() // the hardware flow re-attaches the box itself
 	s.skipRepushMu.Unlock()
-	s.reattachAfterSoftSkip()
+	s.reattachAfterSoftSkip(s.skipOriginNow())
 	if !s.skipRepushArmedAt().IsZero() {
 		t.Fatal("the soft re-push must stand down while the hardware-skip flow re-attaches")
 	}
@@ -70,7 +70,7 @@ func TestSoftSkipReattachNoRendererNoPanic(t *testing.T) {
 		logger:           slog.New(slog.NewTextHandler(io.Discard, nil)),
 		spotifyStreaming: func() bool { return true },
 	}
-	s.reattachAfterSoftSkip() // renderer nil (tests, degraded startup): no-op
+	s.reattachAfterSoftSkip(s.skipOriginNow()) // renderer nil (tests, degraded startup): no-op
 	if !s.skipRepushArmedAt().IsZero() {
 		t.Fatal("without a renderer there is nothing to push")
 	}
@@ -90,7 +90,7 @@ func TestSkipRepushStandsDownForAKeyPressedMeanwhile(t *testing.T) {
 		s.setLastPlay("http://127.0.0.1:8888/spotify/stream-4.ogg", "four", "", "")
 		s.boxCmdMu.Lock() // the new key's start is under way
 		done := make(chan struct{})
-		go func() { s.repushSpotifyStream("soft skip", 0); close(done) }()
+		go func() { s.repushSpotifyStream("soft skip", 0, func() bool { return false }); close(done) }()
 		time.Sleep(100 * time.Millisecond)
 		if newKey {
 			s.setLastPlay("http://127.0.0.1:8888/spotify/stream-5.ogg", "five", "", "")

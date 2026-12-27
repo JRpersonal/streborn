@@ -2246,6 +2246,7 @@ func (s *Server) enqueueSpotifySkip(req spotifySkipReq) {
 		go s.spotifySkipWorker()
 	})
 	s.spotifySkipSeq.Add(1)
+	req.origin = s.skipOriginNow()
 	select {
 	case s.spotifySkipCh <- req:
 	default:
@@ -2256,6 +2257,28 @@ func (s *Server) enqueueSpotifySkip(req spotifySkipReq) {
 // spotifySkipReq is one queued Spotify skip.
 type spotifySkipReq struct {
 	forward bool
+	origin  skipOrigin
+}
+
+// skipOrigin is what a skip was pressed on: the moment, and the play that was
+// running. The skip's follow-ups run for up to twelve seconds after it, and
+// each of them used to act on whatever they found then: a key pressed right
+// after Next was skipped into, re-attached a second time, or replaced by a
+// recovery recall of the key that had played before (live Portable,
+// 2026-12-27, two of four presses).
+type skipOrigin struct {
+	at  time.Time
+	gen uint64
+}
+
+func (s *Server) skipOriginNow() skipOrigin {
+	return skipOrigin{at: time.Now(), gen: s.play.gen()}
+}
+
+// playedOver reports whether a key press or another play came in after the
+// skip. A press counts from the moment it arrives, before it has the speaker.
+func (s *Server) playedOver(o skipOrigin) bool {
+	return s.SlotPressSince(o.at) || s.play.gen() != o.gen
 }
 
 // spotifySkipWorker drains queued skips back-to-back. Each go-librespot call
@@ -2267,6 +2290,10 @@ type spotifySkipReq struct {
 func (s *Server) spotifySkipWorker() {
 	for req := range s.spotifySkipCh {
 		forward := req.forward
+		if s.playedOver(req.origin) {
+			s.logger.Info("spotify skip: something newer was started meanwhile, dropping the skip", "forward", forward)
+			continue
+		}
 		err := s.runSpotifySkip(req)
 		issued := err == nil || isTimeoutErr(err)
 		switch {
@@ -2281,9 +2308,9 @@ func (s *Server) spotifySkipWorker() {
 		}
 		if len(s.spotifySkipCh) == 0 {
 			if issued {
-				s.reattachAfterSoftSkip()
+				s.reattachAfterSoftSkip(req.origin)
 			}
-			s.spotifyRecoverAfterSkip()
+			s.spotifyRecoverAfterSkip(req.origin)
 		}
 	}
 }
@@ -2317,8 +2344,8 @@ func (s *Server) runSpotifySkip(req spotifySkipReq) error {
 // like a playlist switch). One re-push per press burst; the hardware path
 // re-attaches in its own flow (the box tears its source down itself), so a
 // recent hardware skip stands this down.
-func (s *Server) reattachAfterSoftSkip() {
-	if s.renderer == nil || !s.spotifyIsStreaming() {
+func (s *Server) reattachAfterSoftSkip(origin skipOrigin) {
+	if s.renderer == nil || !s.spotifyIsStreaming() || s.playedOver(origin) {
 		// A paused/detached box is deliberately left alone: a re-push sends
 		// Play, and a skip on a paused playlist must not force playback.
 		return
@@ -2385,7 +2412,7 @@ func (s *Server) reattachAfterSoftSkip() {
 		if s.userStoppedRecently() {
 			return
 		}
-		s.repushSpotifyStream("soft skip", 0)
+		s.repushSpotifyStream("soft skip", 0, func() bool { return s.playedOver(origin) })
 	}()
 }
 
@@ -2451,7 +2478,7 @@ func (s *Server) reattachAfterRecall(gen uint64, started time.Time, slot int, ar
 	if recent {
 		return
 	}
-	s.repushSpotifyStream("recall stale buffer", slot)
+	s.repushSpotifyStream("recall stale buffer", slot, func() bool { return s.recallStandDownReason(gen, started) != "" })
 }
 
 // ReattachAfterSpotifyRecall exposes the recall re-push gate to the hardware
@@ -2479,8 +2506,8 @@ func slotFromSpotifyStreamURL(u string) int {
 // re-attaches it. Both paths funnel through the skip worker, which calls this
 // once the queue drains: when the box ends up genuinely playing, stand down;
 // when it does not, recover with the proven clean slot recall.
-func (s *Server) spotifyRecoverAfterSkip() {
-	if s.renderer == nil {
+func (s *Server) spotifyRecoverAfterSkip(origin skipOrigin) {
+	if s.renderer == nil || s.playedOver(origin) {
 		return
 	}
 	boxURL := s.play.currentURL()
@@ -2495,6 +2522,10 @@ func (s *Server) spotifyRecoverAfterSkip() {
 	// (Jens' ST30, 2026-11-21: the check of a Next fired one second into the
 	// Back that followed it). The newer skip schedules a check of its own.
 	superseded := func() bool {
+		if s.playedOver(origin) {
+			s.logger.Info("spotify skip recovery: something newer was started, leaving the speaker to it", "slot", slot)
+			return true
+		}
 		if s.spotifySkipSeq.Load() == seq {
 			return false
 		}
@@ -2642,8 +2673,9 @@ func (s *Server) HardwareSkip(ctx context.Context, forward bool) (string, error)
 	s.skipRepushMu.Lock()
 	s.hwSkipAt = time.Now()
 	s.skipRepushMu.Unlock()
+	origin := s.skipOriginNow()
 	s.enqueueSpotifySkip(spotifySkipReq{forward: forward})
-	go s.reattachAfterHardwareSkip(slot)
+	go s.reattachAfterHardwareSkip(slot, origin)
 	s.logger.Info("hardware skip: engine skip issued, re-attaching the box to the slot stream", "slot", slot, "forward", forward)
 	return "spotify-skip", nil
 }
@@ -2661,14 +2693,14 @@ func (s *Server) hardwareSkipAfter(t time.Time) bool {
 // context (a context reload restarts a resume preset's current track from
 // zero). Best effort: when the push fails or the box does not end up playing,
 // the skip worker's post-drain recovery performs the clean slot recall.
-func (s *Server) reattachAfterHardwareSkip(slot int) {
+func (s *Server) reattachAfterHardwareSkip(slot int, origin skipOrigin) {
 	if s.renderer == nil {
 		return
 	}
 	// Let the box finish its own INVALID_SOURCE bounce first; pushing into the
 	// teardown gets swallowed.
 	time.Sleep(1500 * time.Millisecond)
-	s.repushSpotifyStream("hardware skip", slot)
+	s.repushSpotifyStream("hardware skip", slot, func() bool { return s.playedOver(origin) })
 }
 
 // repushSpotifyStream pushes the Spotify stream the box last played back at
@@ -2679,7 +2711,7 @@ func (s *Server) reattachAfterHardwareSkip(slot int) {
 // is still on that slot's stream; 0 accepts any Spotify stream, the slot-less
 // app-driven one included. Best effort: on failure the skip worker's recovery
 // net performs the clean slot recall.
-func (s *Server) repushSpotifyStream(why string, requireSlot int) {
+func (s *Server) repushSpotifyStream(why string, requireSlot int, superseded func() bool) {
 	var boxURL, title, art, mime string
 	var startedAt time.Time
 	if lp := s.play.current(); lp != nil {
@@ -2697,7 +2729,7 @@ func (s *Server) repushSpotifyStream(why string, requireSlot int) {
 	// A key pressed right after Next holds the lock while it starts. Pushing
 	// what was read before the wait put the speaker back on the OLD key's
 	// stream, name and all, over the new one (live Portable, 2026-12-27).
-	if lp := s.play.current(); lp == nil || lp.boxURL != boxURL || !lp.ts.Equal(startedAt) {
+	if lp := s.play.current(); lp == nil || lp.boxURL != boxURL || !lp.ts.Equal(startedAt) || superseded() {
 		s.logger.Info("skip: something newer was started meanwhile, not re-attaching", "why", why, "slot", slot)
 		return
 	}
