@@ -1,5 +1,7 @@
 # Raspberry Pi as a speaker
 
+**Experimental.** Tested on a Raspberry Pi 5 so far. Internet radio works; Spotify and groups do not.
+
 A Raspberry Pi can be an STR speaker of its own (discussion #1670). It shows up in the ST Reborn desktop app like any other STR speaker, and it plays through its own audio output. Connect the Pi's headphone jack or a USB sound card to the AUX input of a speaker, a soundbar or a home theater, and it works like a Bose Wireless Link Adapter: the app sends the station, the Pi plays it into the AUX input.
 
 No Bose firmware and no stick agent are involved. The Pi runs one small daemon, `streborn-pi`, that answers the part of the agent HTTP API the app uses.
