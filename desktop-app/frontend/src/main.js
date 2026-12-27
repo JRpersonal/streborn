@@ -15,6 +15,7 @@ import { wingetFailureView } from './wingetupdate.js';
 import { boxCannotReachInternet } from './nointernet.js';
 import { onUpdateRunningChange } from './updaterunning.js';
 import { noteStrStarting } from './strstarting.js';
+import { syncPiMode } from './pimode.js';
 import { checkTargets, failingSpeakers, needsAttention, precheckHTML, runSpeakerChecks } from './speakercheck.js';
 import { wantsFastPoll } from './trackprogress.js';
 import { restartPlanFor, unplugNeeded, unplugText, UNPLUG_HINT_MS } from './restartspeaker.js';
@@ -1939,6 +1940,7 @@ function applyBoxList(list) {
       $('presets').innerHTML = '';
     }
   }
+  syncPiMode();
   renderBoxSelect();
   // Refresh the live multiroom zones so the music-tab group frames are current.
   // Debounced (not a tight loop) and best-effort; repaints the selector on result.
@@ -2380,6 +2382,10 @@ function speakerUpdateCardMuted() {
 
 function boxNeedsUpdate(b) {
   if (!b || b.kind === 'stock' || !b.version) return false;
+  // A Raspberry Pi speaker (piSpeaker "true") is updated on the Pi itself.
+  // The app never pushes an agent or the Spotify engine to it; the literal
+  // check keeps this function self-contained for stampskew.test.js.
+  if (b.piSpeaker === true || b.piSpeaker === 'true') return false;
   // Mid-update (post-OTA pin window): the agent restarts and cannot answer its
   // real version, so no update flag. This transient flag replaced the old
   // stamp of the APP version onto the record, which falsified the roster and
@@ -2999,6 +3005,7 @@ renderFooter();
   const target = autoPickSpeaker(cached, lastID, { live: false });
   if (target) {
     state.currentBox = target;
+    syncPiMode();
     renderBoxSelect();
     loadPresets();
     refreshStatus();

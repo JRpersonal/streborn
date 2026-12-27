@@ -133,6 +133,10 @@ type Config struct {
 	FriendlyName string
 	// Model is the Bose model name, e.g. "SoundTouch 10".
 	Model string
+	// PiSpeaker marks the STR Raspberry Pi speaker (internal/pispeaker). It
+	// has no Spotify engine and is never part of a multiroom group or a stereo
+	// pair, so peers announce it and leave it out of their group offers.
+	PiSpeaker bool
 	// Version is the stick agent version.
 	Version string
 	// Build is the agent build stamp (YYYY-MM-DD-HHMM). Announced
@@ -175,7 +179,7 @@ func Announce(logger *slog.Logger, cfg Config) (*Announcer, error) {
 // so a test can read what this speaker publishes without a live registration on
 // the machine's real interfaces. Caller must hold a.mu except on the first call.
 func (a *Announcer) txtRecord() []string {
-	return []string{
+	txt := []string{
 		"version=" + nz(a.cfg.Version, "dev"),
 		"build=" + nz(a.cfg.Build, ""),
 		"deviceID=" + nz(a.cfg.DeviceID, ""),
@@ -187,6 +191,10 @@ func (a *Announcer) txtRecord() []string {
 		"friendlyName=" + nz(a.cfg.FriendlyName, ""),
 		"path=/api",
 	}
+	if a.cfg.PiSpeaker {
+		txt = append(txt, "piSpeaker=true")
+	}
+	return txt
 }
 
 // register builds the TXT record from a.cfg and registers both the
@@ -547,7 +555,10 @@ type Instance struct {
 	FriendlyName string
 	Version      string
 	Build        string
-	Kind         Kind
+	// PiSpeaker is true for the STR Raspberry Pi speaker (TXT key
+	// piSpeaker=true). It is never offered for grouping or pairing.
+	PiSpeaker bool
+	Kind      Kind
 }
 
 // Browse searches the LAN for sticks announcing either the current
@@ -753,6 +764,10 @@ func browse(ctx context.Context, logger *slog.Logger, includeStock bool) (<-chan
 				case "build":
 					if inst.Build == "" {
 						inst.Build = v
+					}
+				case "pispeaker":
+					if strings.EqualFold(v, "true") {
+						inst.PiSpeaker = true
 					}
 				}
 			}

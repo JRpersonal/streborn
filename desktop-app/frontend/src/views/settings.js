@@ -29,7 +29,7 @@ import {
 } from '../utils.js';
 import { t } from '../i18n/index.js';
 import { stereoPairsOf, inStereoPair } from '../groups.js';
-import { answersWithoutSTR } from '../boxstate.js';
+import { answersWithoutSTR, boxIsPi } from '../boxstate.js';
 import { networkView } from '../netview.js';
 import {
   BoxSettings,
@@ -284,6 +284,9 @@ export async function loadBoxSettings() {
   placeSettingsBody();
   renderSettingsBoxSelect();
   const body = $('settingsBody');
+  // A Pi speaker has no keys: hide its key sections (style.css) and, in the
+  // UI 2.0 preview, drop them with the Keys and alarms tab (speaker.js).
+  body.classList.toggle('pi-no-keys', boxIsPi(state.settingsBox));
   if (!state.settingsBox) {
     body.innerHTML = `
       <div class="empty-state">
@@ -587,7 +590,7 @@ function groupSettingsSections(byGroup) {
   return GROUPS.map((g) => {
     const html = (byGroup[g.key] || '').trim();
     if (!html) return '';
-    return `<details class="settings-group"${g.open ? ' open' : ''}><summary class="settings-group-summary">${escapeHtml(g.label)}</summary>
+    return `<details class="settings-group" data-group="${g.key}"${g.open ? ' open' : ''}><summary class="settings-group-summary">${escapeHtml(g.label)}</summary>
 ${html}
 </details>`;
   }).join('');

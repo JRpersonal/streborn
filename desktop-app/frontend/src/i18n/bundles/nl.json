@@ -1645,6 +1645,7 @@
   "setup.waitForBoxTimeout": "De speaker is niet binnen 5 minuten verschenen. Controleer of hij aanstaat, de stick stevig erin zit, en de Wi-Fi-naam en het wachtwoord kloppen, en probeer het dan opnieuw.",
   "setup.boxFoundOnLAN": "Speaker gevonden op je Wi-Fi ({{ip}}). STR wordt geïnstalleerd...",
   "setup.alreadyInstalled": "STR is al op de speaker op {{ip}} geïnstalleerd en draait. Een nieuwe installatie is niet nodig. Gebruik de knop hieronder om hem naar de agent-versie van deze app te brengen.",
+  "setup.piAlreadyInstalled": "STR is al geïnstalleerd op de Raspberry Pi-speaker op {{ip}}. Werk het bij op de Pi zelf.",
   "setup.alreadyInstalledUpdateBtn": "Box-agent naar deze build bijwerken",
   "setup.alreadyInstalledUpdateHint": "Stuurt de agent die met deze app-versie meekomt naar de speaker. Gebruik dit wanneer de speaker op een oudere build draait dan de desktop-app.",
   "setup.installUpdateFinishing": "ST Reborn heeft deze speaker kort geleden bijgewerkt en die update is nog bezig. Na een update kan het tot een halfuur duren voordat een speaker terug is. Er is niets geïnstalleerd en niets op de speaker veranderd. Laat hem aan staan en druk om de paar minuten op Vernieuwen in de speakerlijst; zodra hij weer zijn ST Reborn-versie toont, is de update klaar.",

@@ -94,6 +94,7 @@
 import { t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../../utils.js';
 import { state } from '../../state.js';
+import { boxIsPi } from '../../boxstate.js';
 import { inStereoPair, pairMemberBoxes, stereoPairsOf } from '../../groups.js';
 import { speakerTileState } from '../../speakertile.js';
 import { chipHTML, speakerChipKinds, speakerPillKind, statusPillHTML } from '../pill.js';
@@ -447,6 +448,9 @@ export function arrangeSpeakerSections(ctx = {}) {
   if (!state.ui2Shell || typeof document === 'undefined') return;
   const body = document.getElementById('settingsBody');
   if (!body) return;
+  // A Pi speaker has no hardware keys (boxIsPi): no Keys and alarms card, and
+  // its key sections leave the page with the tab.
+  const showKeys = !boxIsPi(ctx.box);
   const section = (key, inner) => {
     const el = document.createElement('div');
     el.className = 'settings-section sps-own';
@@ -458,7 +462,7 @@ export function arrangeSpeakerSections(ctx = {}) {
   // and all) out of the classic expert section into a card of their own; the
   // emptied expert section goes.
   const sync = body.querySelector('#boxSyncPresetsBtn');
-  if (sync) {
+  if (sync && showKeys) {
     const home = sync.closest('[data-ui2-sec="syncKeys"]');
     const help = body.querySelector('#boxSyncPresetsHelp');
     const card = section('hwKeys', `<h3>${escapeHtml(t('ui2.speakers.speaker.hwKeysHeading'))}</h3><div class="actions-grid"></div>`);
@@ -499,9 +503,15 @@ export function arrangeSpeakerSections(ctx = {}) {
     wraps[tab] = w;
   }
   const tabs = speakerTabs(ctx.box);
-  for (const [key] of SPEAKER_SECTIONS) {
+  for (const [key, own] of SPEAKER_SECTIONS) {
     const el = body.querySelector(`[data-ui2-sec="${key}"]`);
-    if (el) wraps[sectionTab(key, tabs)].appendChild(el);
+    if (!el) continue;
+    // The key sections go with the Keys and alarms tab a Pi speaker lacks.
+    if (own === 'keys' && !tabs.includes('keys')) {
+      el.remove();
+      continue;
+    }
+    wraps[sectionTab(key, tabs)].appendChild(el);
   }
   // A section without a place yet still shows, on Overview.
   body.querySelectorAll('.settings-section').forEach((el) => {

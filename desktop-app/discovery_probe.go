@@ -198,6 +198,7 @@ func strBoxFromVersion(ctx context.Context, ip string, port int, body []byte) Bo
 		AgentBinarySha256:  jsonStringField(s, "agentBinarySha256"),
 		AgentRunningSha256: jsonStringField(s, "agentRunningSha256"),
 		PresetRows:         jsonStringField(s, "presetRows"),
+		PiSpeaker:          jsonStringField(s, "piSpeaker") == "true",
 	}
 	// Best-effort enrichment from the underlying Bose firmware's
 	// /info endpoint. Failure is OK: caller still gets a usable

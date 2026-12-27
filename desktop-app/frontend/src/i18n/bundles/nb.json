@@ -1790,6 +1790,7 @@
   "setup.waitForBoxTimeout": "Høyttaleren dukket ikke opp innen 5 minutter. Sjekk at den er slått på, at pinnen sitter godt, og at Wi-Fi-navn og passord er riktige, og prøv deretter igjen.",
   "setup.boxFoundOnLAN": "Fant høyttaleren på Wi-Fi-en din ({{ip}}). Installerer STR...",
   "setup.alreadyInstalled": "STR er allerede installert og kjører på høyttaleren på {{ip}}. En ny installasjon er ikke nødvendig. Bruk knappen nedenfor for å bringe den til agentversjonen i denne appen.",
+  "setup.piAlreadyInstalled": "STR er allerede installert på Raspberry Pi-høyttaleren på {{ip}}. Oppdater det på selve Pi-en.",
   "setup.alreadyInstalledUpdateBtn": "Oppdater agenten på høyttaleren til denne versjonen",
   "setup.alreadyInstalledUpdateHint": "Sender agenten som følger med denne versjonen av appen, til høyttaleren. Bruk dette når høyttaleren har en eldre versjon enn skrivebordsappen.",
   "setup.installUpdateFinishing": "ST Reborn oppdaterte denne høyttaleren for kort tid siden, og oppdateringen er fortsatt ikke ferdig. Det kan ta opptil en halvtime før en høyttaler er tilbake etter en oppdatering. Ingenting ble installert, og ingenting på høyttaleren ble endret. La den være slått på og oppdater høyttalerlisten med noen minutters mellomrom; når den viser ST Reborn-versjonen sin igjen, er oppdateringen ferdig.",

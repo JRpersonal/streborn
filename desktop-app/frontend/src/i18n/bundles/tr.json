@@ -1645,6 +1645,7 @@
   "setup.waitForBoxTimeout": "Hoparlör 5 dakika içinde görünmedi. Açık olduğunu, belleğin sıkıca takılı olduğunu ve Wi-Fi adı ile parolasının doğru olduğunu kontrol edin, sonra tekrar deneyin.",
   "setup.boxFoundOnLAN": "Hoparlör Wi-Fi'nizde bulundu ({{ip}}). STR kuruluyor...",
   "setup.alreadyInstalled": "STR zaten kurulu ve {{ip}} adresindeki hoparlörde çalışıyor. Yeniden kurulum gerekmez. Onu bu uygulamanın aracı sürümüne güncellemek için aşağıdaki düğmeyi kullanın.",
+  "setup.piAlreadyInstalled": "STR, {{ip}} adresindeki Raspberry Pi hoparlörüne zaten kurulu. Güncellemeyi Raspberry Pi üzerinde yapın.",
   "setup.alreadyInstalledUpdateBtn": "Hoparlör aracısını bu sürüme güncelle",
   "setup.alreadyInstalledUpdateHint": "Bu uygulama sürümüyle gelen aracıyı hoparlöre gönderir. Hoparlör masaüstü uygulamasından daha eski bir sürümle çalışırken kullanın.",
   "setup.installUpdateFinishing": "ST Reborn bu hoparlörü kısa süre önce güncelledi ve bu güncelleme hâlâ tamamlanıyor. Bir hoparlörün güncellemeden sonra geri gelmesi yarım saati bulabilir. Hiçbir şey kurulmadı ve hoparlörde hiçbir şey değiştirilmedi. Hoparlörü açık bırak ve birkaç dakikada bir hoparlör listesinde Yenile'ye bas; yeniden ST Reborn sürümünü gösterdiğinde güncelleme tamamlanmıştır.",

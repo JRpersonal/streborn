@@ -136,3 +136,15 @@ func TestUpdateBoxInfoIsANoOpWhenNothingChanged(t *testing.T) {
 		t.Fatalf("UpdateBoxInfo(unchanged): %v", err)
 	}
 }
+
+// The STR Raspberry Pi speaker announces piSpeaker=true so peers know it takes
+// no Spotify engine and no group; a SoundTouch speaker does not send the key.
+func TestTXTPiSpeakerFlag(t *testing.T) {
+	pi := &Announcer{cfg: Config{PiSpeaker: true}}
+	if got, ok := txtValue(pi.txtRecord(), "piSpeaker"); !ok || got != "true" {
+		t.Errorf("piSpeaker = %q (present=%v), want true", got, ok)
+	}
+	if _, ok := txtValue((&Announcer{cfg: Config{}}).txtRecord(), "piSpeaker"); ok {
+		t.Error("a non-Pi speaker must not announce piSpeaker")
+	}
+}

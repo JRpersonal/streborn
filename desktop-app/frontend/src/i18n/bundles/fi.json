@@ -1790,6 +1790,7 @@
   "setup.waitForBoxTimeout": "Kaiutin ei ilmestynyt 5 minuutin kuluessa. Tarkista, että se on päällä, tikku on tukevasti paikallaan ja Wi-Fi-verkon nimi ja salasana ovat oikein. Yritä sitten uudelleen.",
   "setup.boxFoundOnLAN": "Kaiutin löytyi Wi-Fi-verkostasi ({{ip}}). Asennetaan STR...",
   "setup.alreadyInstalled": "STR on jo asennettu ja käynnissä kaiuttimessa osoitteessa {{ip}}. Uutta asennusta ei tarvita. Päivitä se tämän sovelluksen agenttiversioon alla olevalla painikkeella.",
+  "setup.piAlreadyInstalled": "STR on jo asennettu Raspberry Pi -kaiuttimeen osoitteessa {{ip}}. Päivitä se itse Pi-laitteessa.",
   "setup.alreadyInstalledUpdateBtn": "Päivitä kaiuttimen agentti tähän versioon",
   "setup.alreadyInstalledUpdateHint": "Siirtää tämän sovellusversion mukana tulevan agentin kaiuttimeen. Käytä tätä, kun kaiuttimessa on vanhempi versio kuin työpöytäsovelluksessa.",
   "setup.installUpdateFinishing": "ST Reborn päivitti tämän kaiuttimen hetki sitten, ja päivitys on vielä kesken. Kaiuttimen paluu päivityksen jälkeen voi kestää jopa puoli tuntia. Mitään ei asennettu eikä kaiuttimessa muutettu mitään. Jätä se päälle ja paina Päivitä kaiutinluettelossa muutaman minuutin välein. Kun se näyttää taas ST Reborn -versionsa, päivitys on valmis.",

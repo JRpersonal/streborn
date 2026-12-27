@@ -71,6 +71,11 @@ func (a *App) BoxAgentVersion(host string, port int) (map[string]string, error) 
 // the speaker (#1154). The text is shown to the user as the update failure.
 var errSpeakerNewerThanApp = errors.New("the speaker already runs a newer STR than this app; update the app first")
 
+// errPiSpeakerUpdate is UpdateBoxAgent's refusal for the STR Raspberry Pi
+// speaker: it is updated on the Pi itself, and the desktop app must not push
+// a stick agent, stick refresh, or Spotify engine to it.
+var errPiSpeakerUpdate = errors.New("the speaker is a Raspberry Pi; update STR on the Pi itself")
+
 // agentDowngradeRefused reports whether an OTA from an app at appVer onto a
 // speaker running boxVer must be refused because it would downgrade the
 // speaker. Only the numeric version is compared (an equal version may be
@@ -422,6 +427,14 @@ func (a *App) UpdateBoxAgent(host string, port int) (err error) {
 		return busyErr
 	}
 	defer release()
+	// Check the speaker's version first: a Raspberry Pi speaker takes its
+	// updates on the Pi itself, and must be refused before any stick, sidecar,
+	// or upload work starts (and even when this build has no embedded binary).
+	ver, verr := a.BoxAgentVersion(host, port)
+	if verr == nil && strings.EqualFold(strings.TrimSpace(ver["piSpeaker"]), "true") {
+		a.recordOTA(host, "start: refused, the speaker is a Raspberry Pi; update STR on the Pi itself")
+		return errPiSpeakerUpdate
+	}
 	bin := agentbin.Bytes()
 	if len(bin) == 0 {
 		a.recordOTA(host, "start: aborted, no embedded agent binary in this build")
@@ -434,7 +447,6 @@ func (a *App) UpdateBoxAgent(host string, port int) (err error) {
 	// other path either. Refused before anything touches the speaker. A failed
 	// version read does not block: the guard is defense in depth, and the
 	// pre-v0.9.26 SSH detour below needs the same read anyway.
-	ver, verr := a.BoxAgentVersion(host, port)
 	if verr == nil {
 		if bv := strings.TrimSpace(ver["version"]); agentDowngradeRefused(appVersion, bv) {
 			a.recordOTA(host, "start: refused, speaker runs agent "+bv+", newer than this app's "+appVersion+"; update the app first")
@@ -865,9 +877,10 @@ func (a *App) boxAnswersBoseAPI(host string) bool {
 // version GET and sends zero sidecar bytes.
 func (a *App) pushSidecarIfNeeded(host string, port int) (delivered bool, err error) {
 	delivered, err = a.pushSidecar(host, port)
-	if errors.Is(err, errSidecarUpdateInFlight) {
+	if errors.Is(err, errSidecarUpdateInFlight) || errors.Is(err, errSidecarPiSpeaker) {
 		// Not a failure for these callers: the update that holds the latch
-		// re-delivers the engine once the new version reports itself.
+		// re-delivers the engine once the new version reports itself, and a
+		// Raspberry Pi speaker is never sent an engine at all.
 		return false, nil
 	}
 	return delivered, err
@@ -880,6 +893,12 @@ func (a *App) pushSidecarIfNeeded(host string, port int) (delivered bool, err er
 // EngineDeferredUpdateInFlight); pushSidecarIfNeeded's callers keep reading it
 // as "nothing to do now".
 var errSidecarUpdateInFlight = errors.New("sidecar: the speaker reports an agent update in flight")
+
+// errSidecarPiSpeaker is pushSidecar's answer for the STR Raspberry Pi speaker
+// (piSpeaker "true" on /api/agent/version): it has no Spotify engine and the
+// app never installs one on it. Nothing was sent. ensureSpotifyEngine maps it
+// to engineSkipped; pushSidecarIfNeeded treats it as nothing to do.
+var errSidecarPiSpeaker = errors.New("sidecar: the speaker is a Raspberry Pi and takes no Spotify engine")
 
 // pushSidecar is pushSidecarIfNeeded without the update-in-flight mapping.
 func (a *App) pushSidecar(host string, port int) (delivered bool, err error) {
@@ -896,6 +915,12 @@ func (a *App) pushSidecar(host string, port int) (delivered bool, err error) {
 	// caches the working port for the agent OTA that follows.
 	ver, verErr := a.BoxAgentVersion(host, port)
 	if verErr == nil {
+		if ver["piSpeaker"] == "true" {
+			// The Raspberry Pi speaker has no Spotify engine and is never sent
+			// one: stop before any upload or space pre-flight.
+			a.recordOTA(host, "sidecar: skipped, the speaker is a Raspberry Pi (no Spotify engine)")
+			return false, errSidecarPiSpeaker
+		}
 		if ver["goLibrespot"] == "present" && ver["goLibrespotSha256"] == want {
 			a.recordOTA(host, "sidecar: box already has the current go-librespot, skipping ~10 MB push")
 			return false, nil
@@ -1209,6 +1234,13 @@ func (a *App) ensureSpotifyEngine(host string, port int) (engineResult, error) {
 		return engineNotEmbedded, nil
 	}
 	delivered, err := a.pushSidecar(host, port)
+	if errors.Is(err, errSidecarPiSpeaker) {
+		// The Raspberry Pi speaker takes no Spotify engine. Like the
+		// uninstall skip above: report it as skipped, not as a failure or as
+		// "current".
+		a.logger.Info("ensure spotify engine: speaker is a Raspberry Pi, skipping the engine delivery", "host", host)
+		return engineSkipped, nil
+	}
 	if errors.Is(err, errSidecarUpdateInFlight) {
 		// Nothing was sent and the engine is NOT current. Answering "current"
 		// here, as this used to, told the restore after a failed update that
@@ -1996,6 +2028,11 @@ const sshStopEngineCmd = "killall go-librespot 2>/dev/null; sleep 2; sync;"
 // stamp the content hash. Best-effort: every failure is logged and swallowed.
 func (a *App) pushSidecarViaSSH(host string) {
 	if !agentbin.GoLibrespotAvailable() {
+		return
+	}
+	// The Raspberry Pi speaker takes no Spotify engine; never write one to it.
+	if ver, err := a.BoxAgentVersion(host, 0); err == nil && ver["piSpeaker"] == "true" {
+		a.recordOTA(host, "sidecar: skipped, the speaker is a Raspberry Pi (no Spotify engine)")
 		return
 	}
 	bin := agentbin.GoLibrespotBytes()

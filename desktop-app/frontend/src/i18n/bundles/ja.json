@@ -1645,6 +1645,7 @@
   "setup.waitForBoxTimeout": "スピーカーは5分以内に表示されませんでした。電源が入っているか、メモリがしっかり挿さっているか、Wi-Fi名とパスワードが正しいかを確認して、もう一度お試しください。",
   "setup.boxFoundOnLAN": "Wi-Fi上にスピーカーが見つかりました（{{ip}}）。STRをインストール中...",
   "setup.alreadyInstalled": "{{ip}} のスピーカーはすでにSTRを実行中です。インストールは不要です。",
+  "setup.piAlreadyInstalled": "STR は {{ip}} の Raspberry Pi スピーカーにすでにインストールされています。更新は Raspberry Pi 本体で行ってください。",
   "setup.alreadyInstalledUpdateBtn": "エージェントをこのビルドに更新",
   "setup.alreadyInstalledUpdateHint": "このバージョンのアプリに同梱のエージェントをスピーカーに送ります。スピーカーがデスクトップアプリより古いビルドのときに使います。",
   "setup.installUpdateFinishing": "ST Reborn は少し前にこのスピーカーを更新しました。その更新はまだ完了していません。更新後、スピーカーが戻るまで最大 30 分ほどかかることがあります。何もインストールされておらず、スピーカーも何も変更されていません。電源を入れたままにして、数分おきにスピーカー一覧の「更新」を押してください。ST Reborn のバージョンが再び表示されたら、更新は完了です。",
