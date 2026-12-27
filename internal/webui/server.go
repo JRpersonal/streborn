@@ -45,6 +45,9 @@ type Server struct {
 	standbyClockKeeper *standbyclock.Keeper
 	// selfUpd runs the speaker's own update from GitHub (selfupdate.go).
 	selfUpd selfUpdater
+	// resumeBeforeRestart is what the speaker played before it restarted to
+	// have the memory for an update (selfupdate_again.go).
+	resumeBeforeRestart atomic.Pointer[updateResumeMarker]
 	// fleet is the phone's "update all speakers" plan or run (selfupdate_fleet.go).
 	fleet fleetState
 	// ota is the agent update's state (otarestart.go); nil = processOTAState,

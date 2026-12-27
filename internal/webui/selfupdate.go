@@ -94,6 +94,13 @@ type selfUpdatePending struct {
 	// Fleet is the "update all speakers" run this update was the last step
 	// of, carried across the reboot so the phone gets its summary.
 	Fleet *fleetRun `json:"fleet,omitempty"`
+	// Retried is set once the speaker has started this update over by itself
+	// (selfupdate_again.go). It does that once.
+	Retried bool `json:"retried,omitempty"`
+	// Planned marks a restart the speaker took BEFORE the update, to have the
+	// memory for it, and Resume what it played then.
+	Planned bool                `json:"planned,omitempty"`
+	Resume  *updateResumeMarker `json:"resume,omitempty"`
 }
 
 // selfUpdateResult is what the last update ended with.
@@ -564,6 +571,12 @@ func (s *Server) selfUpdateClient(base string) *http.Client {
 // reboots inside handleAgentUpdate; the engine follows after the reboot.
 func (s *Server) runSelfUpdate() {
 	defer s.selfUpd.release()
+	s.installLatest(nil)
+}
+
+// installLatest is one attempt of runSelfUpdate. again is the marker of the
+// attempt it repeats after a restart in the middle of the update, or nil.
+func (s *Server) installLatest(again *selfUpdatePending) {
 	s.selfUpd.mu.Lock()
 	ix, base, at := s.selfUpd.index, s.selfUpd.base, s.selfUpd.checkedAt
 	s.selfUpd.mu.Unlock()
@@ -597,8 +610,14 @@ func (s *Server) runSelfUpdate() {
 	if s.fleet.running() {
 		p.Fleet = s.fleet.snapshot()
 	}
+	if again != nil {
+		p.Retried, p.Fleet = true, again.Fleet
+	}
 	if err := writeJSONFile(selfUpdatePendingPath, p); err != nil {
 		s.selfUpd.fail(fmt.Errorf("could not prepare the update: %w", err))
+		return
+	}
+	if again == nil && s.restartForMemory(p, agent.Size) {
 		return
 	}
 	enginePresent, _ := goLibrespotStamp()
@@ -669,22 +688,19 @@ func (s *Server) resumeSelfUpdate() {
 	now := agentVersion()
 	if updatesig.VersionLess(now, p.Version) || updatesig.VersionLess(p.Version, now) {
 		// The reboot came back on another version: the new binary did not
-		// take (a stick sync reverting it, a failed swap). Say so plainly.
-		_ = os.Remove(selfUpdatePendingPath)
+		// take (a restart in the middle of the write, a stick sync reverting
+		// it, a failed swap). Once, the speaker tries again by itself.
 		msg := fmt.Sprintf("the speaker restarted on %s instead of %s", now, p.Version)
-		s.logger.Warn("self-update: " + msg)
-		s.selfUpd.fail(errors.New(msg))
-		s.fleetFromPending(p, msg)
-		writeSelfUpdateResult(selfUpdateResult{Version: p.Version, From: p.From, Error: msg, At: time.Now().UTC()})
-		// The update made room before the write by deleting the Spotify
-		// engine, and the reboot took away the run that would have put it
-		// back. Without this the speaker stays on its old version AND
-		// without Spotify until the owner tries again (#1798: an ST20 on a
-		// nearly full NAND, v1.5.4 -> v1.5.5 from the phone).
-		if present, _ := goLibrespotStamp(); !present && p.Engine != nil {
-			s.logger.Info("self-update: the failed update had dropped the Spotify engine, putting it back", "version", p.Version)
-			s.startEngineRestore(p.Base, p.Version, *p.Engine, errors.New(msg))
+		if p.Planned && !p.Retried {
+			s.logger.Info("self-update: restarted to free memory, the update follows", "version", p.Version, "memAvailableKB", s.otaFx().memAvailableKB())
+			msg = "the update did not start after the speaker's restart"
+		} else {
+			s.logger.Warn("self-update: " + msg)
 		}
+		if s.startUpdateAgain(p, now, msg) {
+			return
+		}
+		s.updateCameBackOld(p, msg)
 		return
 	}
 	s.fleetFromPending(p, "")
@@ -718,6 +734,24 @@ func (s *Server) resumeSelfUpdate() {
 		}
 		writeSelfUpdateResult(res)
 	}()
+}
+
+// updateCameBackOld ends an update whose restart did not bring the new
+// version: it says so plainly and puts back what the update took away.
+func (s *Server) updateCameBackOld(p selfUpdatePending, msg string) {
+	_ = os.Remove(selfUpdatePendingPath)
+	s.selfUpd.fail(errors.New(msg))
+	s.fleetFromPending(p, msg)
+	writeSelfUpdateResult(selfUpdateResult{Version: p.Version, From: p.From, Error: msg, At: time.Now().UTC()})
+	// The update made room before the write by deleting the Spotify
+	// engine, and the reboot took away the run that would have put it
+	// back. Without this the speaker stays on its old version AND
+	// without Spotify until the owner tries again (#1798: an ST20 on a
+	// nearly full NAND, v1.5.4 -> v1.5.5 from the phone).
+	if present, _ := goLibrespotStamp(); !present && p.Engine != nil {
+		s.logger.Info("self-update: the failed update had dropped the Spotify engine, putting it back", "version", p.Version)
+		s.startEngineRestore(p.Base, p.Version, *p.Engine, errors.New(msg))
+	}
 }
 
 // startEngineRestore hands an engine restore to the background. A test sets
