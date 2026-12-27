@@ -369,3 +369,47 @@ func TestWarmRecallResumesALatePausedLoad(t *testing.T) {
 	time.Sleep(400 * time.Millisecond)
 	waitPlaying(t, e, 3*time.Second)
 }
+
+// A resume track that left the playlist: the engine says so and loads the
+// first track instead, slowly. The recall lets that load finish; asking again
+// started it over and doubled the wait (ST30 2026-12-27).
+func TestMissingResumeTrackDoesNotRestartTheLoad(t *testing.T) {
+	for _, delay := range []time.Duration{300 * time.Millisecond, 5500 * time.Millisecond} {
+		t.Run(delay.String(), func(t *testing.T) {
+			fastConfirm(t)
+			e := &asyncEngine{loadDelay: delay, track: "Old"}
+			var mu sync.Mutex
+			plays := 0
+			var m *Manager
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/player/play" {
+					mu.Lock()
+					plays++
+					mu.Unlock()
+					// Past the play stamp even on a coarse (Windows) clock.
+					time.Sleep(20 * time.Millisecond)
+					m.noteLibrespotLine(`level=warning msg="failed seeking to track in context spotify:playlist:mix" error="could not find track"`)
+				}
+				e.handler(w, r)
+			}))
+			defer ts.Close()
+			m = newTestManagerAt(t, ts.URL)
+			e.m = m
+			const ctxURI = "spotify:playlist:mix"
+			m.resume.note(ctxURI, "spotify:track:gone")
+			if err := m.Play(context.Background(), ctxURI, PlayOptions{}); err != nil {
+				t.Fatalf("Play: %v", err)
+			}
+			mu.Lock()
+			got := plays
+			mu.Unlock()
+			if got != 1 {
+				t.Errorf("the load was asked for %d times, want once", got)
+			}
+			if left := m.resume.trackFor(ctxURI); left != "" {
+				t.Errorf("stale resume point kept: %q", left)
+			}
+			waitPlaying(t, e, 2*time.Second)
+		})
+	}
+}

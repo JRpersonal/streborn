@@ -278,7 +278,13 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 		m.forgiveRefusedRecall()
 		return NewAudioKeyDeniedError(nil, keyDeniedBackoffHint)
 	}
-	if !loaded && busy && !m.seekFailedSince(playAt) {
+	// A failed seek does not end the load: the engine moves to the context's
+	// first track and loads that. Asking for the top again here threw that load
+	// away and started it over (ST30 2026-12-27: 5 s of an 8 s load, on a mix
+	// Spotify had rebuilt). Only a play that also named a position is asked
+	// again, because that position belongs to the missing track.
+	_, withPosition := playReq["position"]
+	if !loaded && busy && (!withPosition || !m.seekFailedSince(playAt)) {
 		m.logger.Info("spotify: the engine is still loading the recalled track, waiting for it", "uri", uri)
 		loaded, _ = m.waitContextLoaded(ctx, playAt, recallSlowLoadWait)
 	}
@@ -300,7 +306,14 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	// re-issue WITHOUT skip_to_uri so playback starts from the top of the context
 	// instead of stalling. Shuffle recalls never set skip_to_uri, so they are
 	// unaffected.
-	if resumeURI != "" && (!loaded || m.seekFailedSince(playAt)) {
+	//
+	// An engine that logged a committed load after the failed seek is already on
+	// the context's first track, which is what the replay would ask for.
+	seekFailed := resumeURI != "" && m.seekFailedSince(playAt)
+	if seekFailed && loaded && !withPosition && m.loadCommittedSince(playAt) {
+		m.logger.Info("spotify: resume track not found in context, the engine started it from the top", "uri", uri, "resumeTrack", resumeURI)
+		m.resume.forget(uri, resumeURI)
+	} else if resumeURI != "" && (!loaded || seekFailed) {
 		// The point is stale for good (the track left the playlist): forget it,
 		// or every later press pays for the failed seek and the second load
 		// again (#1077: about 2 s on every press). Not when the load only
@@ -919,6 +932,15 @@ func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since 
 	if err := m.Play(pctx, uri, opts); err != nil {
 		m.logger.Warn("spotify: taking the recall back failed", "uri", uri, "err", err)
 	}
+}
+
+// loadCommittedSince reports whether the engine logged a finished track load
+// after t. Engines that do not report buffering answer /status with the
+// previous track, so a loaded track alone does not prove it is the new one.
+func (m *Manager) loadCommittedSince(t time.Time) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lastLoadCommitAt.After(t)
 }
 
 // seekFailedSince reports whether go-librespot logged a resume-seek failure
