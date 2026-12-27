@@ -350,6 +350,8 @@
   "osUpdate.title.linux": "Your system was updated, and since then ST Reborn reaches none of your speakers.",
   "osUpdate.text.linux": "Check that your firewall still lets ST Reborn into your home network, mDNS on UDP port 5353 included. Then quit ST Reborn and open it again.",
   "osUpdate.dismissTitle": "Hide this hint. It comes back only after the next system update.",
+  "crashNote.title": "ST Reborn crashed last time.",
+  "crashNote.text": "Could you save the diagnostic logs and send them to me? Then I can find the cause.",
   "banner.download": "Download",
   "banner.whatsNew": "What's new",
   "banner.installNow": "Install now",

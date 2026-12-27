@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "Sisteminiz güncellendi ve o zamandan beri ST Reborn hoparlörlerinizin hiçbirine ulaşamıyor.",
   "osUpdate.text.linux": "Güvenlik duvarınızın ST Reborn’un ev ağınıza erişmesine hâlâ izin verdiğini kontrol edin, UDP 5353 bağlantı noktasındaki mDNS dahil. Ardından ST Reborn’dan çıkın ve yeniden açın.",
   "osUpdate.dismissTitle": "Bu ipucunu gizle. Yalnızca bir sonraki sistem güncellemesinden sonra yeniden görünür.",
+  "crashNote.title": "ST Reborn geçen sefer çöktü.",
+  "crashNote.text": "Tanılama günlüklerini kaydedip bana gönderir misin? Böylece nedenini bulabilirim.",
   "banner.download": "İndir",
   "banner.whatsNew": "Yenilikler",
   "modal.warnTitle": "Uyarı",

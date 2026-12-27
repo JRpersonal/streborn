@@ -283,13 +283,11 @@ func newFileLogger(level slog.Level) (*slog.Logger, *sessionLog) {
 	return slog.New(slog.NewTextHandler(s, &slog.HandlerOptions{Level: level})), s
 }
 
-// stderrIsConsole reports whether stderr is attached to a terminal. A
-// character device means a real console (wails dev); anything else (a
-// pipe, a closed/!discarded handle in a production GUI build) is not.
+// stderrIsConsole reports whether stderr is attached to a terminal (wails
+// dev). A pipe, a closed handle and the null device are not. The null device
+// matters: macOS hands it to every app opened from the Finder, and so does the
+// app's own relaunch after an update. It is a character device too, and while
+// it passed for a console the runtime's crash traceback went nowhere.
 func stderrIsConsole() bool {
-	fi, err := os.Stderr.Stat()
-	if err != nil {
-		return false
-	}
-	return fi.Mode()&os.ModeCharDevice != 0
+	return isConsole(os.Stderr)
 }

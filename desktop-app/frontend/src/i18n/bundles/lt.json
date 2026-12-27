@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "Jūsų sistema buvo atnaujinta, ir nuo tada ST Reborn nepasiekia nė vieno jūsų garsiakalbio.",
   "osUpdate.text.linux": "Patikrinkite, ar užkarda vis dar įleidžia ST Reborn į jūsų namų tinklą, įskaitant mDNS per UDP prievadą 5353. Tada uždarykite ST Reborn ir atidarykite iš naujo.",
   "osUpdate.dismissTitle": "Slėpti šį patarimą. Jis vėl pasirodys tik po kito sistemos atnaujinimo.",
+  "crashNote.title": "Praėjusį kartą ST Reborn užstrigo ir užsidarė.",
+  "crashNote.text": "Ar gali išsaugoti diagnostikos žurnalus ir atsiųsti juos man? Tada rasiu priežastį.",
   "banner.download": "Atsisiųsti",
   "banner.whatsNew": "Kas naujo",
   "modal.warnTitle": "Įspėjimas",

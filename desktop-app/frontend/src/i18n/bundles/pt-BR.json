@@ -350,6 +350,8 @@
   "osUpdate.title.linux": "Seu sistema foi atualizado e, desde então, o ST Reborn não alcança nenhuma das suas caixas de som.",
   "osUpdate.text.linux": "Confira se o seu firewall ainda deixa o ST Reborn entrar na sua rede de casa, incluindo o mDNS na porta UDP 5353. Depois feche o ST Reborn e abra-o novamente.",
   "osUpdate.dismissTitle": "Ocultar este aviso. Ele só volta depois da próxima atualização do sistema.",
+  "crashNote.title": "O ST Reborn travou e fechou da última vez.",
+  "crashNote.text": "Você pode salvar os logs de diagnóstico e me enviar? Assim eu consigo encontrar a causa.",
   "banner.download": "Baixar",
   "banner.whatsNew": "Novidades",
   "banner.installNow": "Instalar agora",

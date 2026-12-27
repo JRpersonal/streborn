@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "تم تحديث نظامك، ومنذ ذلك الحين لا يصل ST Reborn إلى أي من سماعاتك.",
   "osUpdate.text.linux": "تحقق من أن جدار الحماية ما زال يسمح لـ ST Reborn بالوصول إلى شبكتك المنزلية، بما في ذلك mDNS على منفذ UDP رقم 5353. ثم أغلق ST Reborn وافتحه من جديد.",
   "osUpdate.dismissTitle": "إخفاء هذا التلميح. لن يعود إلا بعد تحديث النظام التالي.",
+  "crashNote.title": "تعطّل ST Reborn في المرة الماضية.",
+  "crashNote.text": "هل يمكنك حفظ سجلات التشخيص وإرسالها إليّ؟ عندها أستطيع معرفة السبب.",
   "banner.download": "تنزيل",
   "banner.whatsNew": "ما الجديد",
   "modal.warnTitle": "تحذير",

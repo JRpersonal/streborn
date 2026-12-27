@@ -213,6 +213,8 @@ export function IsBoseStick(arg1:string):Promise<boolean>;
 
 export function KeepSpeakerWiFiCopy(arg1:string,arg2:number,arg3:string):Promise<main.WiFiCopyResult>;
 
+export function LastCrash():Promise<main.CrashInfo>;
+
 export function LibraryFolder(arg1:string,arg2:string):Promise<main.LibraryContainer>;
 
 export function LibraryRefusedServers():Promise<Array<main.LibraryRefusal>>;
@@ -234,6 +236,8 @@ export function LogClientError(arg1:string):Promise<void>;
 export function LogSetupWifiStep(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
 
 export function LogSpotifySaveGate(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<void>;
+
+export function MarkCrashSeen(arg1:string):Promise<void>;
 
 export function MobileBeta():Promise<Record<string, string>>;
 

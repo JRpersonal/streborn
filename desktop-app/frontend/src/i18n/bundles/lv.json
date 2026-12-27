@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "Jūsu sistēma tika atjaunināta, un kopš tā laika ST Reborn nesasniedz nevienu no jūsu skaļruņiem.",
   "osUpdate.text.linux": "Pārbaudiet, vai ugunsmūris joprojām ielaiž ST Reborn jūsu mājas tīklā, ieskaitot mDNS UDP portā 5353. Pēc tam aizveriet ST Reborn un atveriet to no jauna.",
   "osUpdate.dismissTitle": "Paslēpt šo padomu. Tas atgriezīsies tikai pēc nākamā sistēmas atjauninājuma.",
+  "crashNote.title": "Iepriekšējā reizē ST Reborn avarēja.",
+  "crashNote.text": "Vai vari saglabāt diagnostikas žurnālus un atsūtīt tos man? Tad es atradīšu cēloni.",
   "banner.download": "Lejupielādēt",
   "banner.whatsNew": "Kas jauns",
   "modal.warnTitle": "Brīdinājums",

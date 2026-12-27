@@ -350,6 +350,8 @@
   "osUpdate.title.linux": "Dein System wurde aktualisiert, und seitdem erreicht ST Reborn keinen deiner Lautsprecher.",
   "osUpdate.text.linux": "Prüfe, ob deine Firewall ST Reborn weiter in dein Heimnetz lässt, auch mDNS auf UDP-Port 5353. Beende ST Reborn danach und öffne es neu.",
   "osUpdate.dismissTitle": "Hinweis ausblenden. Er kommt erst nach dem nächsten Systemupdate wieder.",
+  "crashNote.title": "ST Reborn ist beim letzten Mal abgestürzt.",
+  "crashNote.text": "Speicherst du das Diagnose-Log und schickst es mir? Dann finde ich die Ursache.",
   "banner.download": "Download",
   "banner.whatsNew": "Was ist neu",
   "banner.installNow": "Jetzt installieren",

@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "Votre système a été mis à jour et, depuis, ST Reborn n'atteint plus aucune de vos enceintes.",
   "osUpdate.text.linux": "Vérifiez que votre pare-feu laisse toujours ST Reborn accéder à votre réseau local, y compris mDNS sur le port UDP 5353. Quittez ensuite ST Reborn et rouvrez-le.",
   "osUpdate.dismissTitle": "Masquer cet avis. Il ne revient qu'après la prochaine mise à jour du système.",
+  "crashNote.title": "ST Reborn a planté la dernière fois.",
+  "crashNote.text": "Peux-tu enregistrer les journaux de diagnostic et me les envoyer ? Je pourrai alors trouver la cause.",
   "banner.download": "Télécharger",
   "banner.whatsNew": "Nouveautés",
   "modal.warnTitle": "Avertissement",

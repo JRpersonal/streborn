@@ -414,6 +414,10 @@ export function KeepSpeakerWiFiCopy(arg1, arg2, arg3) {
   return window['go']['main']['App']['KeepSpeakerWiFiCopy'](arg1, arg2, arg3);
 }
 
+export function LastCrash() {
+  return window['go']['main']['App']['LastCrash']();
+}
+
 export function LibraryFolder(arg1, arg2) {
   return window['go']['main']['App']['LibraryFolder'](arg1, arg2);
 }
@@ -456,6 +460,10 @@ export function LogSetupWifiStep(arg1, arg2, arg3, arg4) {
 
 export function LogSpotifySaveGate(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['LogSpotifySaveGate'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function MarkCrashSeen(arg1) {
+  return window['go']['main']['App']['MarkCrashSeen'](arg1);
 }
 
 export function MobileBeta() {

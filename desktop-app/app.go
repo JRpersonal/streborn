@@ -24,9 +24,10 @@ import (
 
 // App is the central state struct.
 type App struct {
-	ctx     context.Context
-	logger  *slog.Logger
-	logFile *os.File // kept so ExportDiagnosticLogs can Sync before reading
+	ctx       context.Context
+	logger    *slog.Logger
+	lastCrash crashState // whether the last session crashed (crashdetect.go)
+	logFile   *os.File   // kept so ExportDiagnosticLogs can Sync before reading
 	// logSink holds the session's log lines until startup claims str.log
 	// (logfile.go, sessionLog). nil for strctl and tests.
 	logSink    *sessionLog
@@ -390,6 +391,8 @@ func (a *App) claimSessionLog() {
 	if a.logSink == nil {
 		return
 	}
+	// First, while str.log is still the last session's (crashdetect.go).
+	a.checkLastCrash()
 	if f := a.logSink.claim(); f != nil {
 		a.logFile = f
 	}

@@ -350,6 +350,8 @@
   "osUpdate.title.linux": "Järjestelmäsi on päivitetty, eikä ST Reborn ole sen jälkeen tavoittanut yhtään kaiutintasi.",
   "osUpdate.text.linux": "Tarkista, että palomuuri päästää ST Rebornin yhä kotiverkkoosi, myös mDNS:n UDP-portissa 5353. Sulje sitten ST Reborn ja avaa se uudelleen.",
   "osUpdate.dismissTitle": "Piilota tämä ilmoitus. Se palaa vasta seuraavan järjestelmäpäivityksen jälkeen.",
+  "crashNote.title": "ST Reborn kaatui viime kerralla.",
+  "crashNote.text": "Voisitko tallentaa diagnostiikkalokit ja lähettää ne minulle? Niin löydän syyn.",
   "banner.download": "Lataa",
   "banner.whatsNew": "Mitä uutta",
   "banner.installNow": "Asenna nyt",

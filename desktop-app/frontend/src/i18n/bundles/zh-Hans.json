@@ -350,6 +350,8 @@
   "osUpdate.title.linux": "系统更新后,ST Reborn 再也连不上你的任何音箱。",
   "osUpdate.text.linux": "请检查防火墙是否仍允许 ST Reborn 访问你的家庭网络,包括 UDP 端口 5353 上的 mDNS。然后退出 ST Reborn 并重新打开。",
   "osUpdate.dismissTitle": "隐藏此提示。下次系统更新之后才会再次出现。",
+  "crashNote.title": "ST Reborn 上次崩溃了。",
+  "crashNote.text": "能保存诊断日志并发给我吗？这样我就能找到原因。",
   "banner.download": "下载",
   "banner.whatsNew": "更新内容",
   "banner.installNow": "立即安装",

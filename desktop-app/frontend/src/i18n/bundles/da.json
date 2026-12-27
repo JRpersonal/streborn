@@ -350,6 +350,8 @@
   "osUpdate.title.linux": "Dit system er blevet opdateret, og siden da når ST Reborn ingen af dine højttalere.",
   "osUpdate.text.linux": "Tjek, at din firewall stadig lukker ST Reborn ind på dit hjemmenetværk, også mDNS på UDP-port 5353. Luk derefter ST Reborn, og åbn den igen.",
   "osUpdate.dismissTitle": "Skjul denne besked. Den kommer først igen efter næste systemopdatering.",
+  "crashNote.title": "ST Reborn gik ned sidste gang.",
+  "crashNote.text": "Vil du gemme diagnoseloggen og sende den til mig? Så kan jeg finde årsagen.",
   "banner.download": "Download",
   "banner.whatsNew": "Hvad er nyt",
   "banner.installNow": "Installer nu",

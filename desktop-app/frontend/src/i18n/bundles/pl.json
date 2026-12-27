@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "Twój system został zaktualizowany i od tego czasu ST Reborn nie łączy się z żadnym z Twoich głośników.",
   "osUpdate.text.linux": "Sprawdź, czy zapora nadal wpuszcza ST Reborn do Twojej sieci domowej, także mDNS na porcie UDP 5353. Potem zamknij ST Reborn i otwórz go ponownie.",
   "osUpdate.dismissTitle": "Ukryj tę wskazówkę. Wróci dopiero po następnej aktualizacji systemu.",
+  "crashNote.title": "Ostatnim razem ST Reborn uległ awarii.",
+  "crashNote.text": "Czy możesz zapisać logi diagnostyczne i mi je wysłać? Wtedy znajdę przyczynę.",
   "banner.download": "Pobierz",
   "banner.whatsNew": "Co nowego",
   "modal.warnTitle": "Ostrzeżenie",
