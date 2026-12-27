@@ -980,16 +980,27 @@ the app. The complete picture of what talks to what:
 | Phone remote, via the speaker agent | The station homepage's declared icon (for the stations on your keys only) and `icons.duckduckgo.com` (through the speaker's `/art` proxy); the station's own logo host and homepage `/favicon.ico` (from the phone's browser) | Only a radio station's own public domain, to show the same key logo the desktop app shows. The DuckDuckGo request is made by the speaker, which turns DuckDuckGo's grey "no icon" answer into a miss. LAN hosts are never looked up: IP addresses, single-label names and `.local`/home-network names stay off the request. No user data, no account, no identifier. |
 | Website (`st-reborn.de`) | GoatCounter | Privacy-friendly, cookieless page analytics: no cookies, no cross-site tracking, the visitor IP is not stored. |
 
-Bose's own telemetry endpoint (`events.api.bosecm.com`) and software
-update endpoint (`worldwide.bose.com`) are **not** redirected. They are left
-at real DNS: `worldwide.bose.com` still resolves and its server answers
-`404` (recorded from a Lifestyle 650 console in December 2026, #2091), so a
-request to it gets nothing usable, the same benign failure the post-cloud
-box already tolerates. STR used to black-hole them to `0.0.0.0`, but that
-produced an instant connection reset that the BCO/scm SoundTouch 20's
-NetManager connectivity probe read as a broken link and reacted to by
-re-associating Wi-Fi (fatal on the ethernet-only path, which persists no
-Wi-Fi profile).
+Bose's software update endpoint (`worldwide.bose.com`) is **not**
+redirected. It is left at real DNS, where it still resolves and its server
+answers `404` (recorded from a Lifestyle 650 console in December 2026,
+#2091), so a request to it gets nothing usable, the same benign failure the
+post-cloud box already tolerates.
+
+Bose's statistics server (`events.api.bosecm.com`) is redirected to loopback
+**on `sm2` speakers only** (`cmd/agent/statshost.go`), where marge answers
+its posts with a `200` and throws them away. The name no longer resolves, and
+on one SoundTouch 20 the firmware's lookups for it grew to over a thousand a
+minute, until the household's DNS server refused the speaker's radio stations
+as well (#2781). On `scm` speakers, and on a module type STR does not know,
+the name stays at real DNS: STR used to send both names to `0.0.0.0`
+everywhere, and an `scm` SoundTouch 20 then lost its Wi-Fi. The explanation at
+the time was that the refused connection made NetManager's connectivity probe
+re-associate, which is fatal on the ethernet-only path that persists no Wi-Fi
+profile (#302). The module type is kept in
+`/mnt/nv/streborn/module-type.txt`, so from the second boot on the entry is
+set as soon as marge's TLS listener answers. The `stats_server` diagnostic
+section shows the module type, whether the redirect is on and how many posts
+came in.
 
 **Lifestyle console experiment (#2091, ended).** A Lifestyle console draws
 its TV page with a second computer behind the SoundTouch module, joined to it
@@ -1103,6 +1114,8 @@ picture.
   wlan-creds, wlan-target     SSID and passphrase, IN THE CLEAR, mode 0600
   wpa_supplicant.conf.bak     rollback copy, on NAND because /etc is read-only
   region.txt                  ISO country code from the setup wizard
+  module-type.txt             the firmware's moduleType (sm2, scm), read once from /info;
+                              decides about the statistics server redirect (#2781)
   name.txt                    pending box name; deleted by the agent after it applies
   version.txt                 installed agent version
   agent.log (+ .1)            NAND mirror of the log, capped at 256 KiB

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -64,8 +65,9 @@ func DefaultEntries() []Entry {
 	// NetManager connectivity probe reads as an actively broken link and reacts
 	// to by re-associating the Wi-Fi. On the ethernet-only scm path STR persists
 	// no Wi-Fi profile, so that re-association drops the speaker offline
-	// ("Wi-Fi Not Provided", #302/#303). Left at real DNS these dead hosts just
-	// NXDOMAIN/time out, the benign way the stock post-cloud box already tolerates.
+	// ("Wi-Fi Not Provided", #302/#303). worldwide.bose.com stays at real DNS.
+	// events.api.bosecm.com does too on scm; on sm2 the agent adds it separately
+	// (StatsEntries).
 	//
 	// The firmware's Alexa client (/opt/Bose/IoT) is the exception that is kept
 	// on the box: it registers the speaker at voice.api.bose.io, which Bose's
@@ -100,14 +102,34 @@ func IoTEntries() []Entry {
 	}
 }
 
+// StatsEntries is the firmware's statistics server. Bose switched it off, and
+// BoseApp (StatsDataCaptureTO) still posts every key press and station change
+// to it. On a SoundTouch 20 the failing lookups turned into a storm of over a
+// thousand a minute; the household's DNS server then refused the speaker
+// everything, radio stations included (#2781).
+//
+// Not part of DefaultEntries, because it is not for every chassis: see #302
+// above and statsHostAllowed in cmd/agent. It points at 127.0.0.1, where marge
+// answers with a 200 under a certificate naming the host. In field bundles
+// from sm2 speakers (SoundTouch 10, SoundTouch 20, Wave) whose network already
+// sent this name to the speaker itself, those posts were answered by marge and
+// came once per event, without a loop.
+func StatsEntries() []Entry {
+	return []Entry{{IP: "127.0.0.1", Host: "events.api.bosecm.com"}}
+}
+
 // Manager manages a marked block in /etc/hosts.
 type Manager struct {
 	path   string
 	logger *slog.Logger
 
-	// mu serialises Apply and Restore: the deferred redirect and the NTP
-	// pinning write the same file from their own goroutines.
+	// mu serialises Apply, Extend and Restore: the deferred redirect, the NTP
+	// pinning and the statistics server write the same file from their own
+	// goroutines.
 	mu sync.Mutex
+	// applied is what the last Apply was given, extra what Extend added on
+	// top. Every write carries both, so neither caller drops the other's.
+	applied, extra []Entry
 }
 
 // New creates a Manager. If path is empty, /etc/hosts is used.
@@ -123,7 +145,17 @@ func New(path string, logger *slog.Logger) *Manager {
 func (m *Manager) Apply(entries []Entry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.write(entries)
+	m.applied = slices.Clone(entries)
+	return m.write(slices.Concat(m.applied, m.extra))
+}
+
+// Extend adds entries to the block and keeps them there across every later
+// Apply.
+func (m *Manager) Extend(entries []Entry) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.extra = slices.Concat(m.extra, entries)
+	return m.write(slices.Concat(m.applied, m.extra))
 }
 
 func (m *Manager) write(entries []Entry) error {

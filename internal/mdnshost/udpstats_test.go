@@ -25,14 +25,14 @@ func TestParseSNMPUdp(t *testing.T) {
 		"Udp: InDatagrams NoPorts InErrors OutDatagrams RcvbufErrors SndbufErrors\n" +
 		"Udp: 812345 12 75000 4000 74990 0\n"
 	got := parseSNMPUdp(in)
-	want := map[string]int64{"udpInDatagrams": 812345, "udpNoPorts": 12, "udpInErrors": 75000, "udpRcvbufErrors": 74990}
+	want := map[string]int64{"udpInDatagrams": 812345, "udpOutDatagrams": 4000, "udpNoPorts": 12, "udpInErrors": 75000, "udpRcvbufErrors": 74990}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %d, want %d", k, got[k], v)
 		}
 	}
-	if _, ok := got["udpOutDatagrams"]; ok {
-		t.Error("only the receive side is reported")
+	if _, ok := got["udpSndbufErrors"]; ok {
+		t.Error("a counter nobody asked for is reported")
 	}
 }
 

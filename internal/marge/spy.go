@@ -17,6 +17,11 @@ import (
 // and read by the handler.
 func (s *Server) spyMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isStatsPost(r) {
+			s.noteStatsPost(r)
+			next.ServeHTTP(w, r)
+			return
+		}
 		// Copy the body so downstream can read it.
 		var bodyCopy []byte
 		if r.Body != nil {

@@ -969,6 +969,27 @@ still working: the module talks to iHeart directly. A made-up country answer
 could break native iHeart playback in the countries where it still plays, and
 that cannot be tested from here.
 
+## The statistics server is gone and the firmware keeps posting to it
+
+BoseApp's `StatsDataCaptureTO` posts usage statistics (key presses, station
+and preset changes) to `https://events.api.bosecm.com/v1/scmudc/<deviceID>`.
+The name no longer resolves. The syslog shows curl error 6 with a few retries
+about a second apart, then the next event does the same.
+
+On one SoundTouch 20 (`sm2`) it did not stay at that: a Pi-hole counted over
+1000 lookups of this name a minute and began to refuse the speaker everything,
+so stations failed to start at random (#2781). Its bundles show 117 and 187
+received UDP datagrams per second since boot; the other 142 captures at hand
+stay at 83 or below. What starts the storm is not known, and those bundles
+hold no line about it. With the name blocked in the Pi-hole nothing changed at
+first; after a restart of the speaker the storm was gone.
+
+A local answer works on `sm2`: on a SoundTouch 10, a SoundTouch 20 and a Wave
+whose network answered this name with an address that led back to the speaker,
+marge received the posts, answered `200`, and they came once per event
+without a loop. Hence the redirect in `cmd/agent/statshost.go`. There is no
+such observation for `scm`, which is left out (`docs/ARCHITECTURE.md`).
+
 ## The speaker stores presets itself: hold-to-store and the boot sync
 
 Holding a preset key for about two seconds runs the firmware's OWN store

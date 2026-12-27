@@ -201,3 +201,56 @@ func TestDefaultEntriesKeepIoTLocal(t *testing.T) {
 		}
 	}
 }
+
+// The statistics server is not redirected on every chassis (#302), so it must
+// stay out of the default block.
+func TestDefaultEntriesLeaveStatsServerOut(t *testing.T) {
+	for _, e := range DefaultEntries() {
+		if e.Host == StatsEntries()[0].Host {
+			t.Fatalf("%s is in the default block", e.Host)
+		}
+	}
+}
+
+// Entries added with Extend survive a later Apply (the NTP pinning rewrites the
+// block every few hours), are no foreign redirect, and go with Restore.
+func TestExtendSurvivesApplyAndGoesWithRestore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hosts")
+	if err := os.WriteFile(path, []byte("127.0.0.1\tlocalhost\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := New(path, nil)
+	read := func() string {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	const stats = "127.0.0.1\tevents.api.bosecm.com\n"
+	ntp := Entry{IP: "192.0.2.7", Host: "0.pool.ntp.org"}
+	for _, step := range []func() error{
+		func() error { return m.Apply(DefaultEntries()) },
+		func() error { return m.Extend(StatsEntries()) },
+		func() error { return m.Apply(append(DefaultEntries(), ntp)) },
+	} {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := read()
+	for _, want := range []string{stats, "127.0.0.1\tstreaming.bose.com\n", "192.0.2.7\t0.pool.ntp.org\n"} {
+		if strings.Count(got, want) != 1 {
+			t.Errorf("want %q exactly once in:\n%s", want, got)
+		}
+	}
+	if f := ForeignFiltered(); len(f) != 0 {
+		t.Errorf("own entry counted as foreign: %v", f)
+	}
+	if err := m.Restore(); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); strings.Contains(got, "bosecm") {
+		t.Errorf("entry survived Restore:\n%s", got)
+	}
+}
