@@ -83,7 +83,9 @@ for (const kind of ['visual', 'layout']) {
         await expect(page.locator('#presets .preset')).toHaveCount(6);
         if (row === 2) await page.locator('#presetRowSw button[data-row="2"]').click();
         const more = page.locator(`#presets .preset[data-slot="${slot}"] .ren`);
-        await more.scrollIntoViewIfNeeded();
+        // To the middle: a button that is "in view" may lie under the tab bar,
+        // and the click would scroll the page after before was read.
+        await more.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         const before = await y(page);
         await more.click();
         await expect(page.locator('.renaming .renin')).toBeFocused();
