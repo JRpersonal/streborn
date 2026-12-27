@@ -313,6 +313,9 @@ func TestResumeHandsTheSpeakerTheAudioFromTheJumpOnly(t *testing.T) {
 	}
 
 	box := &fakeSink{}
+	m.mu.Lock()
+	m.sinkHeaders = m.headerPages // ServeOgg sends them ahead of the live pages
+	m.mu.Unlock()
 	attach(m, box)
 	feed(d, after[6:7])
 	got := box.buf.Bytes()

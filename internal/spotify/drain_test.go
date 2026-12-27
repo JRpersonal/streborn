@@ -463,7 +463,7 @@ func TestDrainSeamLateJoinerHeaders(t *testing.T) {
 	fs2 := &fakeSink{}
 	m.mu.Lock()
 	hdr := append([]byte(nil), m.headerPages...)
-	m.sink = fs2
+	m.sink, m.sinkHeaders = fs2, hdr // as ServeOgg records what it sent
 	m.mu.Unlock()
 	feed(d, track[h+8:])
 

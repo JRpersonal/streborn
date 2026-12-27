@@ -30,6 +30,11 @@ type oggDrain struct {
 	// page. paused mirrors the "no consumer, engine paused" state.
 	hdr       []byte
 	capturing bool
+	// liveHdr is the complete header set of the logical stream the live audio
+	// pages belong to, and hdrSink the speaker known to have it
+	// (streamheaders.go).
+	liveHdr []byte
+	hdrSink io.Writer
 	// trackFresh is set at a track boundary and consumed by the first audio
 	// page of that track that is handed to the box (noteDelivered), which
 	// starts the song's heard clock.
@@ -366,7 +371,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 			m.logger.Info("spotify: track boundary (BOS)",
 				"track", d.trackNum+1, "prevTrackKB", d.trackBody/1024,
 				"prevMaxGran", d.maxGran, "forwardedKB", d.forwarded/1024,
-				"boxAttached", attached, "linesHeldBack", held)
+				"boxAttached", attached, "linesHeldBack", held, "serial", oggSerialHex(page))
 		}
 		// App-skip detector: a boundary that cuts the previous track
 		// clearly short, with no STR skip or recall cut armed, came from
@@ -386,6 +391,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		d.granOffset += d.maxGran // finished track extends the continuous timeline
 		d.hdr = append([]byte(nil), page...)
 		d.capturing = true
+		d.liveHdr, d.hdrSink = nil, nil
 		d.trackBody, d.maxGran, d.rateBase, d.lastGran = 0, 0, 0, 0
 		// A real track boundary ends any artificial chain link: the new
 		// track goes out under its own serial, unstamped, and a seam that
@@ -406,6 +412,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		hdrKbps := m.bitrStarted
 		m.mu.Unlock()
 		d.capturing = false
+		d.liveHdr = d.hdr
 		// Real audio from the engine: the account it is logged in as plays,
 		// so a refusal recorded for it no longer stands (accountrefused.go).
 		m.noteAccountStreamed()
@@ -585,6 +592,12 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 			}
 		}
 		now := time.Now()
+		if d.capturing && htype&0x02 == 0 && d.hdrSink != sink {
+			// A speaker that joined after this song's first page: the rest of
+			// the headers is no use to it without the start, it gets the whole
+			// set in front of the first audio page (ensureStreamHeaders).
+			return
+		}
 		// Chain seam, second half: the page before this one was sent with
 		// EOS (cutHere below), so this page opens the next logical stream.
 		// The track's own header pages go out again under a fresh serial
@@ -599,12 +612,18 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 			m.headerPages = link
 			m.sinkSeams++
 			m.mu.Unlock()
+			d.liveHdr, d.hdrSink = link, sink
 			d.pending = append(d.pending, link...)
 			d.pendingSince = now
 			d.forwarded += int64(len(link))
 			if page[5]&0x01 != 0 {
 				m.logger.Warn("spotify: chain seam opened on a continued page (malformed stream), decoder will drop one packet", "flags", page[5])
 			}
+		}
+		if htype&0x02 != 0 {
+			d.hdrSink = sink // it gets this stream from its first page on
+		} else {
+			d.ensureStreamHeaders(sink, now)
 		}
 		// Chain seam, first half: on a long track, end the current logical
 		// stream on this page (EOS flag) so the box frees the buffer it
