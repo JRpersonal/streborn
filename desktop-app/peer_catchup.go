@@ -39,10 +39,14 @@ func (a *App) startPeerCatchup(known []BoxInfo) {
 	if !due {
 		return
 	}
+	probe := a.probeSTRFn
+	if probe == nil {
+		probe = probeSTR
+	}
+	ctx, cancel := context.WithTimeout(a.appCtx(), peerCatchupBudget)
 	go func() {
-		ctx, cancel := context.WithTimeout(a.appCtx(), peerCatchupBudget)
 		defer cancel()
-		if a.joinFound(a.peerCatchup(ctx, known, turn)) > 0 {
+		if a.joinFound(peerCatchup(ctx, known, turn, probe)) > 0 {
 			a.persistKnownSpeakers()
 		}
 	}()
@@ -75,11 +79,7 @@ next:
 
 // peerCatchup returns the STR speakers another speaker lists and known lacks,
 // each confirmed by an answer of its own.
-func (a *App) peerCatchup(ctx context.Context, known []BoxInfo, turn int) []BoxInfo {
-	probe := a.probeSTRFn
-	if probe == nil {
-		probe = probeSTR
-	}
+func peerCatchup(ctx context.Context, known []BoxInfo, turn int, probe func(context.Context, string) (BoxInfo, bool)) []BoxInfo {
 	listed := map[string]bool{}
 	var ask []BoxInfo
 	for _, b := range known {

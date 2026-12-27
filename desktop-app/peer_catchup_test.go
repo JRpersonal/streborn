@@ -48,7 +48,7 @@ func TestRefreshPicksUpASpeakerTheSearchMissed(t *testing.T) {
 		return BoxInfo{}, false
 	}
 	ctx := context.Background()
-	if n := a.joinFound(a.peerCatchup(ctx, []BoxInfo{known}, 0)); n != 1 {
+	if n := a.joinFound(peerCatchup(ctx, []BoxInfo{known}, 0, a.probeSTRFn)); n != 1 {
 		t.Fatalf("joined %d speakers, want the missed one", n)
 	}
 	// Now on the list: a second look adds nothing, and the refresh serves it.
