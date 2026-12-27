@@ -235,6 +235,7 @@ export const state = {
   setupDoneOpen: false,       // the "already set up" group of the target picker is unfolded
   settingsReconnect: null,    // { attempts, max, timer } while Settings waits for a speaker to come back
   strRemovedHost: null,       // host STR was just removed from, until Settings showed the result
+  strRemovedBose: null,       // { host, ok } when that removal was asked to put the Bose settings back
   strRemovedLeftover: null,   // { host, paths } when that removal left files behind on the speaker
 };
 

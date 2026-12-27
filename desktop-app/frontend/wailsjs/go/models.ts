@@ -153,6 +153,20 @@ export namespace main {
 	        this.linuxPackage = source["linuxPackage"];
 	    }
 	}
+	export class BoseBackupInfo {
+	    found: boolean;
+	    savedAt: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BoseBackupInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.found = source["found"];
+	        this.savedAt = source["savedAt"];
+	    }
+	}
 	export class BoxInfo {
 	    name: string;
 	    host: string;
@@ -2029,6 +2043,7 @@ export namespace main {
 	    incomplete: boolean;
 	    leftoverFiles: string[];
 	    stillInstalled: boolean;
+	    boseRestore?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new UninstallSTRResult(source);
@@ -2045,6 +2060,7 @@ export namespace main {
 	        this.incomplete = source["incomplete"];
 	        this.leftoverFiles = source["leftoverFiles"];
 	        this.stillInstalled = source["stillInstalled"];
+	        this.boseRestore = source["boseRestore"];
 	    }
 	}
 	export class UpdateAllPlan {

@@ -16,6 +16,8 @@ import {
   BrowserOpenURL,
   TrueFactoryReset,
   UninstallSTR,
+  UninstallSTRRestoreBose,
+  BoseBackupFor,
   RemoveConflictingMod,
   IdentifyBox,
   CheckSpeaker,
@@ -24,7 +26,7 @@ import {
   isMissingBinding,
 } from '../../api.js';
 import { restartPlanFor, restartConfirmBody, restartSpeaker, restartDoneText, restartAgentOnly, RESTART_HINT_MS } from '../../restartspeaker.js';
-import { deps, renderSTRRemovedPanel, confirmFor, reportError, reportDone, settingsBoxLabel, openSpeakerListAt } from './shared.js';
+import { deps, renderSTRRemovedPanel, restoreBoseHTML, confirmFor, reportError, reportDone, settingsBoxLabel, openSpeakerListAt } from './shared.js';
 import { resetLeftTheList } from '../../speakerremove.js';
 import { busyRefusalText } from '../../update/shared.js';
 import { renderBackupSection, wireBackupSection } from './backup.js';
@@ -284,15 +286,20 @@ export function wireActionSections(ctx) {
   const rmBtn = $('boxRemoveSTRBtn');
   if (rmBtn) {
     rmBtn.onclick = async () => {
-      const ok = await confirmFor(box, 
+      // The copy of the Bose settings the install took from this speaker, if
+      // this computer has one. Offered unticked: it brings old logins back.
+      let copy = null;
+      try { copy = await BoseBackupFor(box.host); } catch { /* the removal works without it */ }
+      const ok = await confirmFor(box,
         t('settingsView.removeSTRConfirmTitle'),
-        t('settingsView.removeSTRConfirmBody', { name: box.friendlyName || box.name || box.host })
+        t('settingsView.removeSTRConfirmBody', { name: box.friendlyName || box.name || box.host }) + restoreBoseHTML(copy)
       );
       if (!ok) return;
+      const restoreBose = !!(copy && copy.found && $('removeSTRRestoreBose')?.checked);
       rmBtn.disabled = true;
       rmBtn.textContent = t('settingsView.removeSTRRunning');
       try {
-        const r = await UninstallSTR(box.host);
+        const r = restoreBose ? await UninstallSTRRestoreBose(box.host) : await UninstallSTR(box.host);
         // incomplete: STR no longer starts and the speaker reboots into plain
         // Bose like after a full removal, but files were left behind. The
         // app follows the speaker (it IS stock now), and says what is left
@@ -301,6 +308,7 @@ export function wireActionSections(ctx) {
           state.strRemovedLeftover = r.incomplete
             ? { host: box.host, paths: (r.leftoverFiles || []).join(', ') }
             : null;
+          state.strRemovedBose = r.boseRestore ? { host: box.host, ok: r.boseRestore === 'done' } : null;
           if (r.incomplete) showToast(t('settingsView.removeSTRIncomplete', { paths: state.strRemovedLeftover.paths }));
           else showToast(t('settingsView.removeSTRDoneToast', { n: (r.removedFiles || []).length }));
           purgeSpeakerLocalState(box, state); // forget every local record of this speaker (speakerPurge.js)

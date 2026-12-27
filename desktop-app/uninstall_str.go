@@ -39,6 +39,10 @@ type UninstallSTRResult struct {
 	// restart that follows. LeftoverFiles lists what is still there. The
 	// frontend has its own translated sentence for it.
 	StillInstalled bool `json:"stillInstalled"`
+	// BoseRestore is "done" or "failed" when the copy of the speaker's Bose
+	// settings was asked back (UninstallSTRRestoreBose), else empty. A failed
+	// one does not change the outcome of the removal.
+	BoseRestore string `json:"boseRestore,omitempty"`
 }
 
 // UninstallSTR removes STR from the speaker and returns it to vanilla
@@ -345,7 +349,15 @@ func uninstallLeftoverMessage(r uninstallReport) string {
 		"install STR on it again from this app and then remove it once more."
 }
 
-func (a *App) UninstallSTR(host string) UninstallSTRResult {
+func (a *App) UninstallSTR(host string) UninstallSTRResult { return a.uninstallSTR(host, false) }
+
+// UninstallSTRRestoreBose is UninstallSTR plus the way back to the Bose
+// settings saved before the install (bose_backup.go).
+func (a *App) UninstallSTRRestoreBose(host string) UninstallSTRResult {
+	return a.uninstallSTR(host, true)
+}
+
+func (a *App) uninstallSTR(host string, restoreBose bool) UninstallSTRResult {
 	res := UninstallSTRResult{Step: "start"}
 	if host == "" {
 		res.Message = "host is required"
@@ -440,6 +452,10 @@ func (a *App) UninstallSTR(host string) UninstallSTRResult {
 	// here, BEFORE purgeSpeakerState drops that memory further down. See
 	// preset_stash.go; the next install from this app puts the keys back.
 	stashed := a.stashPresetsBeforeUninstall(host, 0, a.deviceIDForHost(host))
+	boseID := ""
+	if restoreBose {
+		boseID = a.boseBackupIDForHost(host)
+	}
 
 	// Step 2: the whole uninstall runs as one script. It self-aborts up
 	// front if the stick is still inserted (run.sh / the agent binary on
@@ -537,6 +553,16 @@ func (a *App) UninstallSTR(host string) UninstallSTRResult {
 	// speaker with no STR on it (2026-09-06 report).
 	a.purgeSpeakerState(host, "")
 	a.markHostStock(host)
+
+	// The Bose settings from before the install, when the owner asked for
+	// them. Last thing before the restart: the firmware is frozen from here.
+	if restoreBose {
+		res.BoseRestore = "done"
+		if err := a.restoreBoseSettings(host, boseID); err != nil {
+			res.BoseRestore = "failed"
+			a.logger.Warn("uninstall_str: the Bose settings could not be put back", "host", host, "err", err)
+		}
+	}
 
 	// Step 3: reboot into vanilla Bose. Connection drops mid-command;
 	// fire-and-forget so the drop is not treated as a failure.
