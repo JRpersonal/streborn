@@ -94,6 +94,7 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
     }
     if (p === '/api/stream/title') return json({ title: 'The Demo Band - Morning Light' });
     if (p === '/api/presets') return json(options.row2 ? [...PHONE.PRESETS, ...PHONE.PRESETS_ROW2] : PHONE.PRESETS);
+    if (p === '/api/box/name' && req.method() === 'PUT') return json({ status: 'ok', name: JSON.parse(req.postData()).name.replace('&', '+') });
     if (p === '/api/box/settings') return json(PHONE.SETTINGS);
     if (p === '/api/agent/version') return json(options.presetRows === false ? PHONE.VERSION_ONE_ROW : PHONE.VERSION);
     if (p === '/api/alarms') return json(PHONE.ALARMS);
