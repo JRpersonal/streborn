@@ -104,6 +104,14 @@ type ramFirstState struct {
 // copyStageToNAND copies the complete RAM stage onto the NAND temp file and
 // syncs it. Called through otaEffects.stageToNAND, so a test can make the NAND
 // refuse the copy.
+//
+// The copy is written and synced in steps of nandCopyStep, and the pages of
+// each step are handed back to the kernel. In one go the kernel could collect
+// most of the agent as unwritten pages while a second copy of it already sat
+// in the RAM stage. Two SoundTouch 20 updated from the phone while they played
+// went into the copy with about 16 MB left and restarted in the middle of it,
+// on their old version (#1798, #2821). A speaker with 17.6 MB left took 9.3 s
+// for a copy the others did in 4.5 s.
 func copyStageToNAND(stage, tmp string, buf []byte) error {
 	in, err := os.Open(stage)
 	if err != nil {
@@ -114,16 +122,28 @@ func copyStageToNAND(stage, tmp string, buf []byte) error {
 	if err != nil {
 		return fmt.Errorf("open tmp: %w", err)
 	}
-	_, err = io.CopyBuffer(out, in, buf)
-	if err == nil {
-		// fsync before close, as the streamed write does (#381).
-		err = out.Sync()
+	for err == nil {
+		var n int64
+		// The struct hides ReadFrom, so the bytes go through buf and the step
+		// is really written when it is synced.
+		n, err = io.CopyBuffer(struct{ io.Writer }{out}, io.LimitReader(in, nandCopyStep), buf)
+		if err != nil || n == 0 {
+			break
+		}
+		// The last step's sync is also the fsync before close (#381).
+		if err = out.Sync(); err == nil {
+			dropFileCache(out)
+		}
 	}
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
 	return err
 }
+
+// nandCopyStep is how much of the agent copyStageToNAND writes between two
+// syncs, and so the most it can leave waiting in memory.
+const nandCopyStep = 1 << 20
 
 // newRAMFirstStage returns a fresh stage path for one receive, next to the
 // swap stage swapStage, and registers it as in use.
