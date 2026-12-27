@@ -765,7 +765,11 @@ func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 	// Replay the current track's cached Ogg header pages first so a box that
 	// joins mid-track has the identification/comment/setup headers it needs
 	// to initialise the decoder; the live pages (forwarded by the drain)
-	// then follow and are decodable even though they start mid-track.
+	// then follow and are decodable even though they start mid-track. A song
+	// that starts between this copy and the attach below, or whose own headers
+	// are still coming in, makes this the set of the song BEFORE: the drain
+	// compares sinkHeaders with the live stream and sends the right set first
+	// (streamheaders.go).
 	m.mu.Lock()
 	hdr := append([]byte(nil), m.headerPages...)
 	m.mu.Unlock()
@@ -853,7 +857,7 @@ func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 	// granule-0 headers again. Logged so the restart can be correlated. The
 	// attachment's books were opened with the sink above; this line is only
 	// the record of it (a NAND write, so never in front of them).
-	m.logger.Info("spotify: box attached to Ogg stream", "remote", r.RemoteAddr, "headerBytes", len(hdr), "reattach", reattach)
+	m.logger.Info("spotify: box attached to Ogg stream", "remote", r.RemoteAddr, "headerBytes", len(hdr), "headerSerial", oggSerialHex(hdr), "reattach", reattach)
 
 	// A fresh (non-reattach) attach is a clean recall start, not a storm: clear
 	// any accumulated re-point backoff so the next genuine playlist switch is

@@ -144,6 +144,7 @@ func (d *oggDrain) replaySkipStart(sink io.Writer) {
 		d.pending = append(d.pending, p...)
 		d.forwarded += int64(len(p))
 	}
+	d.hdrSink = sink // the song's headers went ahead of it, here or from ServeOgg
 	if len(d.pending) > 0 {
 		d.flushTo(sink)
 	}
