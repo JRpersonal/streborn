@@ -2112,6 +2112,12 @@ html.a11y-contrast .btn-power.on:hover { background: var(--brand-hover); border-
    there; #333 under white is 12.6:1. */
 html.a11y-contrast .btn-secondary { background: var(--c-surface-2); }
 html.a11y-contrast .btn:hover { background: #333333; }
+/* The border colour is pure white in this theme, so a hover that takes it as
+   its fill put white words on white: the speaker under the cursor lost its
+   name (mail, 2026-12-27). */
+html.a11y-contrast :is(.box-btn:not(.active, .stock), .box-remove, .box-group-x, .btn-source, .btn-power:not(.on)):hover,
+html.a11y-contrast .box-remove:focus-visible,
+html.a11y-contrast .search-filter-btn[aria-expanded="true"] { background: #333333; }
 /* White text stays at 4.5:1 or more across the whole gradient (WCAG AA);
    the old #6bd end measured 2.2:1. Same blue family, a shade deeper. */
 .btn-primary { background: linear-gradient(135deg, #2f6e99 0%, #2b78a8 100%); color: white; border-color: #2b78a8; }
