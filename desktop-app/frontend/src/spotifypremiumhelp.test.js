@@ -52,3 +52,16 @@ describe('Spotify Premium refusal', () => {
     }
   });
 });
+
+describe('Spotify key whose account has no login here', () => {
+  it('asks for the login without calling a playlist the account\'s own list (#1587)', () => {
+    const block = srcBetween("includes('spotify-key-account-no-login')) {", '\n    }');
+    const toast = (errStr) => {
+      let said = '';
+      new Function('errStr', 'showToast', 't', block.slice(block.indexOf('showToast(')).replace(/\}\s*$/, ''))(errStr, (m) => { said = m; }, (k) => k);
+      return said;
+    };
+    expect(toast('status 422: {"code":"spotify-key-account-no-login","reason":"login-missing"}')).toBe('keyNote.keyLoginMissing');
+    expect(toast('status 422: {"code":"spotify-key-account-no-login"}')).toBe('keyNote.keyAccountNoLogin');
+  });
+});

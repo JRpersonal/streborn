@@ -560,8 +560,12 @@ func (m *Manager) PremiumRequiredForKeyWhy(account, uri string) (required bool, 
 	why = fmt.Sprintf("%s (logged in: %s, its plan read in this engine run: %s, free-account log line seen: %t, the key account's remembered plan: %s",
 		reason, orUnknown(anonymise.MaskAccount(active)), orUnknown(fresh), freeLog, orUnknown(keyPlan))
 	if choice.kase != keyAcctOwn {
-		why += fmt.Sprintf(", key account passed over as: %s, account choice: %s, plays as: %s",
-			choice.reason, choice.kase, orUnknown(anonymise.MaskAccount(choice.plays)))
+		passedOver := "key account"
+		if choice.noLogin() {
+			passedOver = "logged-in account"
+		}
+		why += fmt.Sprintf(", %s passed over as: %s, account choice: %s, plays as: %s",
+			passedOver, choice.reason, choice.kase, orUnknown(anonymise.MaskAccount(choice.plays)))
 	}
 	why += ")"
 	return required, why

@@ -1293,6 +1293,9 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	// passedOver is the fallback choice a retry of the key's own account set
 	// aside, the zero value when this press is no retry.
 	var passedOver keyAccountChoice
+	// withoutLogin: the key's account has no login here and the logged-in one
+	// cannot stream (keywithoutlogin.go).
+	withoutLogin := false
 	if account != "" {
 		// The key's own account, unless that account is known not to stream on
 		// (STR) and another one is known to (keyaccount.go). The same choice
@@ -1312,7 +1315,15 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 			return NewKeyAccountNoLoginError(name)
 		}
 		choice = m.chooseKeyAccount(account, uri, active)
+		withoutLogin = choice.noLogin()
+		if choice.kase == keyAcctNoLoginNoneWorks {
+			choice.next = m.nextWithoutLogin(ctx, choice, true)
+		}
 		m.noteKeyAccountChoice(choice)
+		if choice.next == withoutLoginAsk {
+			m.clearSkipCut()
+			return m.NewKeyLoginMissingError(account, nil)
+		}
 		// Once a day the key tries its own account again: a renewed Premium or
 		// a lifted refusal is only ever seen by playing it (keyaccountretest.go).
 		if m.ownAccountRetestDue(choice, time.Now()) {
@@ -1373,6 +1384,9 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		// Spotify still refuses it, and no stored account took the replay:
 		// the press plays the key the way it did before the retry.
 		return m.playWithPassedOverChoice(ctx, uri, passedOver, opts, "audio key still refused")
+	}
+	if withoutLogin && IsAudioKeyDenied(err) && ctx.Err() == nil {
+		return m.refusedWithoutLogin(ctx, account, err)
 	}
 	// The key's account has no login here and the account that played
 	// instead could not open the key's list: said, not retried into a dead

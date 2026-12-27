@@ -754,7 +754,7 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 		return choice
 	}
 	switch choice.kase {
-	case keyAcctOwn, keyAcctUseLoggedIn, keyAcctUseStored:
+	case keyAcctOwn, keyAcctUseLoggedIn, keyAcctUseStored, keyAcctNoLoginUseStored:
 	default:
 		return choice
 	}

@@ -26,6 +26,9 @@ import (
 // it the same). Neither app said a word, and the Music services card named
 // only the account Spotify refuses on (STR), not the one whose login was gone.
 //
+// The press ends the same way, before any play, when the account logged in is
+// already known not to stream (keywithoutlogin.go).
+//
 // Two answers, both read from what the speaker already knows:
 //
 //  1. The press ends with ErrKeyLoginMissing when the key's account has no
@@ -69,6 +72,12 @@ func (e *KeyLoginMissingError) Unwrap() error { return ErrKeyLoginMissing }
 // package: the display name of the key's account.
 func (e *KeyLoginMissingError) KeyLoginMissing() string { return e.Name }
 
+// NewKeyLoginMissingError is the error for a key saved under account, with the
+// name the speaker knows for it. cause is the failed play, nil when none ran.
+func (m *Manager) NewKeyLoginMissingError(account string, cause error) error {
+	return &KeyLoginMissingError{Name: m.AccountNames()[strings.TrimSpace(account)], Cause: cause}
+}
+
 // keyLoginMissingWait is how long a failed play waits for the engine's
 // context resolve line: the line usually lands with the API's 500, a slow
 // pipe gets one more beat (the same beat playDenialHint gives its line).
@@ -91,7 +100,7 @@ func (m *Manager) keyLoginMissing(ctx context.Context, account string, playAt ti
 	}
 	m.logger.Warn("spotify: the key's account has no usable login on this speaker, and the account logged in cannot open the key's list; stopping instead of retrying. One tap on the speaker's (STR) entry in the Spotify app from the key's account brings it back",
 		"keyAccount", anonymise.MaskAccount(account), "loggedIn", anonymise.MaskAccount(m.activeAccount()), "err", err)
-	return &KeyLoginMissingError{Name: m.AccountNames()[account], Cause: err}
+	return m.NewKeyLoginMissingError(account, err)
 }
 
 // ctxResolveFailedSince reports whether the engine logged a context resolve

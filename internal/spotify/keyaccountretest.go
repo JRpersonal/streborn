@@ -54,36 +54,46 @@ var retestPlanWait = 2 * time.Second
 // the key's own account again instead of the fallback, and when it should,
 // marks the retry as made now.
 func (m *Manager) ownAccountRetestDue(c keyAccountChoice, now time.Time) bool {
-	if !c.fallback() || c.key == "" {
+	if !c.fallback() || c.noLogin() || c.key == "" {
 		return false
 	}
+	return m.retestDue(c.key, c.active, c.reason, now, true)
+}
+
+// retestDue reports whether account, passed over for reason, is due for a
+// retry: the evidence is a day old and so is the last retry. claim marks the
+// retry as made now. active is the account logged in now.
+func (m *Manager) retestDue(account, active, reason string, now time.Time, claim bool) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var since time.Time
-	switch c.reason {
+	switch reason {
 	case keyAcctRefused:
 		m.loadRefusedAccountsLocked()
-		since = m.refusedAccounts[c.key]
+		since = m.refusedAccounts[account]
 	case keyAcctFree, keyAcctOpen:
-		if c.key == c.active && ((m.productUser == c.key && m.productType != "") || m.sawFreeAccountLog) {
+		if account == active && ((m.productUser == account && m.productType != "") || m.sawFreeAccountLog) {
 			// Read in this engine run: fresh, nothing to retry.
 			return false
 		}
 		m.loadAccountPlansLocked()
-		since = m.accountPlans[c.key].CheckedAt
+		since = m.accountPlans[account].CheckedAt
 	default:
 		return false
 	}
-	if last := m.ownAccountRetestAt[c.key]; last.After(since) {
+	if last := m.ownAccountRetestAt[account]; last.After(since) {
 		since = last
 	}
 	if now.Sub(since) < ownAccountRetestAfter {
 		return false
 	}
+	if !claim {
+		return true
+	}
 	if m.ownAccountRetestAt == nil {
 		m.ownAccountRetestAt = map[string]time.Time{}
 	}
-	m.ownAccountRetestAt[c.key] = now
+	m.ownAccountRetestAt[account] = now
 	return true
 }
 

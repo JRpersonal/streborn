@@ -46,10 +46,11 @@ import (
 // account to fall back to. The plan of a stored login that never played here is
 // read in the background (accountplanlearn.go), so that does not stay so.
 //
-// Unchanged on purpose: a key without an account, a key whose account has no
-// usable stored login (it already plays with the logged-in account, unless it
-// holds that account's own list: then it does not play, keyaccountnologin.go),
-// and a key
+// A key whose account has no usable stored login plays with the logged-in
+// account, unless that one is known not to work: then with another stored
+// account that is, or not at all (keywithoutlogin.go).
+//
+// Unchanged on purpose: a key without an account, and a key
 // holding the account's OWN list (Liked Songs, the collection), which under
 // another account would play that person's list instead. What a save stores is
 // not touched either: a key keeps the account it was saved under, so the key
@@ -76,6 +77,12 @@ const (
 	// account's own list (Liked Songs), which another account cannot play as
 	// the same list. As before.
 	keyAcctOwnList = "key-holds-the-accounts-own-list"
+	// keyAcctNoLoginUseStored: the key's account has no login here, the
+	// logged-in account cannot play, another stored account can, and the
+	// recall switches to that one (keywithoutlogin.go).
+	keyAcctNoLoginUseStored = "no-login-fallback-to-stored-account"
+	// keyAcctNoLoginNoneWorks: the same with no such stored account.
+	keyAcctNoLoginNoneWorks = "no-login-no-working-account"
 )
 
 // Why an account cannot play, as the choice reports it.
@@ -104,17 +111,27 @@ type keyAccountChoice struct {
 	// kase is one of the keyAcct* cases above.
 	kase string
 	// reason is why the key's account was passed over ("refused", "free",
-	// "open"), "" in the keyAcctOwn case.
+	// "open"), "" in the keyAcctOwn case. In the two no-login cases it is why
+	// the logged-in account was.
 	reason string
+	// next is what a keyAcctNoLoginNoneWorks press does (keywithoutlogin.go),
+	// for the log; "" in every other case.
+	next string
 	// busy is the account that was playing on another device when the key
 	// played with another one instead (busyaccount.go), "" otherwise.
 	busy string
 }
 
 // fallback reports whether the key plays with an account other than its own
-// because its own cannot.
+// because its own cannot, or has no login here while the logged-in one cannot.
 func (c keyAccountChoice) fallback() bool {
-	return c.kase == keyAcctUseLoggedIn || c.kase == keyAcctUseStored
+	return c.kase == keyAcctUseLoggedIn || c.kase == keyAcctUseStored || c.kase == keyAcctNoLoginUseStored
+}
+
+// noLogin reports whether the key's account has no login here and the
+// logged-in account, which would play the key, is known not to work.
+func (c keyAccountChoice) noLogin() bool {
+	return c.kase == keyAcctNoLoginUseStored || c.kase == keyAcctNoLoginNoneWorks
 }
 
 // chooseKeyAccount decides which account a key saved under key plays with,
@@ -131,10 +148,10 @@ func (m *Manager) chooseKeyAccount(key, uri, active string) keyAccountChoice {
 	}
 	if key != active {
 		// No login to switch to: it plays with the logged-in account already
-		// (switchAccountFrom), and there is nothing to fall back from.
+		// (switchAccountFrom), unless that one is known not to work.
 		if _, found, err := m.readAccountCredential(key); !found || err != nil {
 			c.plays = active
-			return c
+			return m.chooseWithoutLogin(c, uri)
 		}
 	}
 	works, why := m.accountWorks(key, active)
@@ -153,22 +170,27 @@ func (m *Manager) chooseKeyAccount(key, uri, active string) keyAccountChoice {
 			return c
 		}
 	}
-	for _, other := range m.storedAccounts() {
-		if other == key || other == active {
-			continue
-		}
-		if ok, _ := m.accountWorks(other, active); !ok {
-			continue
-		}
-		cred, found, err := m.readAccountCredential(other)
-		if !found || err != nil || m.isRejectedCredential(cred) {
-			continue
-		}
+	if other := m.workingStoredAccount(key, active); other != "" {
 		c.kase, c.switchTo, c.plays = keyAcctUseStored, other, other
 		return c
 	}
 	c.kase = keyAcctNoneWorks
 	return c
+}
+
+// workingStoredAccount is the first stored account in name order, other than
+// key and active, that is known to work and has a login a switch can use; ""
+// when there is none.
+func (m *Manager) workingStoredAccount(key, active string) string {
+	for _, other := range m.storedAccounts() {
+		if other == key || other == active {
+			continue
+		}
+		if ok, _ := m.accountWorks(other, active); ok && m.hasUsableAccountCopy(other) {
+			return other
+		}
+	}
+	return ""
 }
 
 // accountWorks reports whether account is known to stream on this engine, and
@@ -288,9 +310,17 @@ func (m *Manager) noteKeyAccountChoice(c keyAccountChoice) {
 		msg += ", and no account the speaker knows to work is stored; switching to it as before"
 	case keyAcctOwnList:
 		msg += ", but the key holds that account's own list; switching to it as before"
+	case keyAcctNoLoginUseStored:
+		msg = "spotify: the key's account has no login on this speaker and the logged-in account cannot stream; switching to another stored account that can"
+	case keyAcctNoLoginNoneWorks:
+		msg = "spotify: the key's account has no login on this speaker, the logged-in account cannot stream, and no account the speaker knows to work is stored"
 	}
-	m.logger.Info(msg, "case", c.kase, "keyAccount", anonymise.MaskAccount(c.key),
-		"playsAs", anonymise.MaskAccount(c.plays), "loggedIn", anonymise.MaskAccount(c.active), "reason", c.reason)
+	attrs := []any{"case", c.kase, "keyAccount", anonymise.MaskAccount(c.key),
+		"playsAs", anonymise.MaskAccount(c.plays), "loggedIn", anonymise.MaskAccount(c.active), "reason", c.reason}
+	if c.next != "" {
+		attrs = append(attrs, "next", c.next)
+	}
+	m.logger.Info(msg, attrs...)
 }
 
 // keyAccountSnapshot is the account-choice part of the spotify_auth debug
@@ -325,6 +355,7 @@ func (m *Manager) keyAccountSnapshot() map[string]any {
 		"keyAccountChoiceKey":     anonymise.MaskAccount(last.key),
 		"keyAccountChoicePlaysAs": anonymise.MaskAccount(last.plays),
 		"keyAccountChoiceReason":  last.reason,
+		"keyAccountChoiceNext":    last.next,
 		"refusedAccounts":         strings.Join(refused, ","),
 		"refusedAccountsSince":    strings.Join(refusedSince, ","),
 		"accountPlans":            strings.Join(plans, ","),
