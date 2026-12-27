@@ -18,7 +18,13 @@ package webui
 //	                                played with the speaker's current account
 //	spotify-refused                 Spotify refuses the account on (STR) (the
 //	                                audio key refusal, the same notice the apps
-//	                                show for accountRefused)
+//	                                show for accountRefused). With KeyFree the
+//	                                refused account is only half of it: the
+//	                                key's own account is on Spotify Free, and
+//	                                the apps say both and what to do instead
+//	                                (spotify keyaccountfree.go, #1077). An app
+//	                                that does not know the mark keeps showing
+//	                                the refusal
 //	account-busy-played-other       the key's account was playing on another
 //	                                device, so the key played with another
 //	                                household account (spotify busyaccount.go)
@@ -131,6 +137,9 @@ type KeyOutcome struct {
 	// PlaysAs is the display name of the account the key played with instead,
 	// for the busy codes; "" when unknown.
 	PlaysAs string `json:"playsAs,omitempty"`
+	// KeyFree marks a spotify-refused press whose key belongs to another
+	// account, one on Spotify Free; Account is then that account's name.
+	KeyFree bool `json:"keyFree,omitempty"`
 }
 
 // keyOutcomes is the per-slot book. Zero value ready to use; its lock is a
@@ -158,18 +167,25 @@ func (s *Server) noteKeyOutcomeNames(slot int, code, account, playsAs string) {
 	if !keyOutcomeNamesAccounts(code) {
 		account, playsAs = "", ""
 	}
-	o := KeyOutcome{Slot: slot, Code: code, At: keyOutcomeClock(), Account: cleanKeyOutcomeName(account),
-		PlaysAs: cleanKeyOutcomeName(playsAs)}
+	s.putKeyOutcome(KeyOutcome{Slot: slot, Code: code, Account: account, PlaysAs: playsAs})
+}
+
+// putKeyOutcome files o as its slot's latest outcome, as of now.
+func (s *Server) putKeyOutcome(o KeyOutcome) {
+	if o.Slot < 1 {
+		return
+	}
+	o.At, o.Account, o.PlaysAs = keyOutcomeClock(), cleanKeyOutcomeName(o.Account), cleanKeyOutcomeName(o.PlaysAs)
 	b := &s.keyOutcomes
 	b.mu.Lock()
 	if b.bySlot == nil {
 		b.bySlot = map[int]KeyOutcome{}
 	}
-	b.bySlot[slot] = o
+	b.bySlot[o.Slot] = o
 	b.mu.Unlock()
 	if s.logger != nil {
 		// The name is not logged: it is the personal part.
-		s.logger.Info("preset press outcome: the app is told", "slot", slot, "code", code, "named", o.Account != "")
+		s.logger.Info("preset press outcome: the app is told", "slot", o.Slot, "code", o.Code, "named", o.Account != "", "keyFree", o.KeyFree)
 	}
 }
 
@@ -198,6 +214,11 @@ func cleanKeyOutcomeName(v string) string {
 // certain outcome and records nothing. The caller has already checked that
 // no newer press or play took over the speaker.
 func (s *Server) NoteSpotifyKeyOutcome(slot int, playErr error, since time.Time) {
+	// First: such an error is a refused audio key as well.
+	if name, ok := keyAccountFreeName(playErr); ok {
+		s.putKeyOutcome(KeyOutcome{Slot: slot, Code: KeyOutcomeSpotifyRefused, Account: name, KeyFree: true})
+		return
+	}
 	switch {
 	case playErr == nil:
 		if s.spotifyKeyAccountRefusedSince != nil {
@@ -290,11 +311,12 @@ func (s *Server) KeyOutcomesSnapshot() any {
 		Named bool      `json:"named,omitempty"`
 		// PlaysAsNamed: the busy codes knew the other account's name.
 		PlaysAsNamed bool `json:"playsAsNamed,omitempty"`
+		KeyFree      bool `json:"keyFree,omitempty"`
 	}
 	all := s.KeyOutcomes()
 	out := make([]row, len(all))
 	for i, o := range all {
-		out[i] = row{Slot: o.Slot, Code: o.Code, At: o.At, Named: o.Account != "", PlaysAsNamed: o.PlaysAs != ""}
+		out[i] = row{Slot: o.Slot, Code: o.Code, At: o.At, Named: o.Account != "", PlaysAsNamed: o.PlaysAs != "", KeyFree: o.KeyFree}
 	}
 	return map[string]any{"last": out}
 }
@@ -349,6 +371,9 @@ func (s *Server) withKeyNotes(body []byte) []byte {
 			b.WriteString(` playsAs="`)
 			writeXMLAttr(&b, o.PlaysAs)
 			b.WriteString(`"`)
+		}
+		if o.KeyFree {
+			b.WriteString(` keyFree="1"`)
 		}
 		b.WriteString(`/>`)
 	}

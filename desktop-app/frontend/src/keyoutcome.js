@@ -17,7 +17,10 @@
 //                                   key played with the speaker's current one
 //   spotify-refused                 Spotify refuses the account on (STR): the
 //                                   same words as the refusal notice
-//                                   (spotifyrefused.js)
+//                                   (spotifyrefused.js). With keyFree="1" the
+//                                   key belongs to another account, one on
+//                                   Spotify Free (account= its name), and the
+//                                   note says both and what helps (#1077)
 //   account-busy-played-other       the key's account was playing on another
 //                                   device, so the key played with another
 //                                   household account (playsAs="Sam")
@@ -120,11 +123,13 @@ export function keyNotesFromStatus(xml) {
     const ageSec = parseInt(attr(tag, 'ageSec'), 10);
     if (!(slot >= 1 && slot <= 12) || !known(code) || !id) continue;
     if (!(ageSec >= 0 && ageSec <= KEY_NOTE_MAX_AGE_SEC)) continue;
-    out.push({
+    const note = {
       slot, code, id, ageSec,
       account: decodeAttr(attr(tag, 'account')).trim(),
       playsAs: decodeAttr(attr(tag, 'playsAs')).trim(),
-    });
+    };
+    if (code === 'spotify-refused' && attr(tag, 'keyFree') === '1') note.keyFree = true;
+    out.push(note);
   }
   return out.sort((a, b) => a.slot - b.slot);
 }
@@ -189,11 +194,28 @@ function pruneSeen(seen) {
 // ctx.engineMissing is the app's own reading of the speaker (enginestate.js):
 // a speaker on an older agent answers a press without the engine with
 // not-reachable, and "press it again" was the wrong advice (#2694).
+// ctx.account is what the app calls the key's account ("Grace", "316r7m…"), for a speaker that knows no name for it.
 export function keyNoteText(note, t, ctx = {}) {
   if (!note || !known(note.code)) return null;
+  // Before the key's own mark: signing a free account in again helps nobody.
+  if (note.keyFree) return keyFreeWords(note, t, ctx.account);
   const own = refusedKeyOwnWords(note, t, ctx.block);
   const code = note.code === 'not-reachable' && ctx.engineMissing === true ? 'engine-missing' : note.code;
   return { key: keyLabel(note.slot, t), text: own || CODES[code](note, t, ctx) };
+}
+
+// keyFreeWords is a keyFree note in the parts it is drawn in: what went wrong
+// as the title, why, and how to fix it. text is all of it in one line, for a
+// place with room for one. The account stands in brackets in every language, so
+// an account nobody has a name for leaves them out instead of standing there
+// empty.
+function keyFreeWords(note, t, account) {
+  const key = keyLabel(note.slot, t);
+  const why = t('keyNote.keyAccountFree', { account: String(note.account || account || '').trim() })
+    .replace(/\s*[(（]\s*[)）]/, '');
+  const fixLabel = t('keyNote.keyFreeFixLabel');
+  const fix = t('keyNote.keyFreeFix');
+  return { key, title: t('keyNote.keyFreeTitle', { key }), why, fixLabel, fix, text: `${why} ${fixLabel} ${fix}` };
 }
 
 // refusedKeyOwnWords is what a refused press says when the key's own mark

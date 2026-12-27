@@ -199,6 +199,7 @@ export const state = {
   nativeSpotifyWarned: undefined, // the warn key the native-Spotify notice was last shown for
   stuckBuf: null,             // tracker of a speaker that hangs in buffering (stuckbuffering.js)
   keyNotes: null,             // { host, notes } what Spotify key presses ended with in the background (keyoutcome.js)
+  keyFreeNote: null,          // { host, note } the last press of a free account's key that Spotify refused (views/music/keynote.js)
   keyNotesSeen: null,         // the "shown once" record of those notes, loaded on first use (views/music/keynote.js)
 
   // -- Volume

@@ -2322,7 +2322,7 @@ html.a11y-light .preset.error .name { color: #991b1b; }
 .loss-notice-dismiss:hover { color: var(--c-text); }
 /* What a Spotify key press ended with in the background (keynote.js, #2318):
    the same amber notice, right under the keys it is about. */
-.key-note { margin: 10px 0 0; }
+.key-note { margin: 10px 0; }
 .key-note .loss-notice { margin: 0 0 8px; }
 .key-note .loss-notice:last-child { margin-bottom: 0; }
 /* There is deliberately no live-track rule for a preset tile. A .preset-track

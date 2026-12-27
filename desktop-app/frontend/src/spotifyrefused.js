@@ -149,16 +149,22 @@ function refusalBodyHTML(ref, t, opts = {}) {
 // refusalHTML is the notice with its why, what-to-do and support step folded
 // away under a short toggle, so the now-playing area stays one line until
 // someone asks. opts.lead overrides the first line (the UI 2.0 accounts row
-// names the account itself, so it uses the unnamed form); opts.fold false
+// names the account itself, so it uses the unnamed form), opts.head the whole markup
+// above the toggle (a key's note, views/music/keynote.js); opts.fold false
 // draws the first line alone, for a row whose speaker's full notice is drawn
 // elsewhere on the page.
 export function refusalHTML(ref, t, opts = {}) {
   if (!ref) return '';
   const lead = opts.lead !== undefined ? opts.lead : refusalText(ref, t);
-  const head = `<span class="spotify-refused-lead">${escapeHtml(lead)}</span>`;
+  const head = opts.head || `<span class="spotify-refused-lead">${escapeHtml(lead)}</span>`;
   if (opts.fold === false) return head;
-  return head
-    + `<details class="spotify-refused-more"><summary>${escapeHtml(t('spotify.refusedMore'))}</summary>`
+  return head + refusalMoreHTML(ref, t);
+}
+
+// refusalMoreHTML is the fold alone, for a key's note that leads with its own
+// words (views/music/keynote.js).
+export function refusalMoreHTML(ref, t) {
+  return `<details class="spotify-refused-more"><summary>${escapeHtml(t('spotify.refusedMore'))}</summary>`
     + refusalBodyHTML(ref, t)
     + '</details>';
 }

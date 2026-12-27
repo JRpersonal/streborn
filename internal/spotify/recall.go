@@ -1259,7 +1259,15 @@ func (m *Manager) CanRecall(ctx context.Context) bool {
 // with the given options (shuffle vs resume). This is the recall entry point
 // used by both the hardware-button and the desktop/API paths, so both honour
 // the preset's shuffle flag and the per-context resume point identically.
+//
+// A refused play of a key whose own account is a free one says so
+// (keyaccountfree.go).
 func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts PlayOptions) error {
+	before := m.activeAccount()
+	return m.keyAccountFree(ctx, account, before, m.playAccount(ctx, uri, account, opts))
+}
+
+func (m *Manager) playAccount(ctx context.Context, uri, account string, opts PlayOptions) error {
 	// ONE /status probe for the whole preamble. The diagnostic log line, the
 	// account switch and the session gate each probed on their own, which on a
 	// slow engine turned the recall preamble into three serial 5s-timeout

@@ -218,7 +218,7 @@ func TestPhoneSpotifySupportForEveryNonFreeRefusal(t *testing.T) {
 		// comes or goes, and left alone (toggle open) otherwise.
 		"var support = spSupportFor(ref);",
 		"[lead].concat(help, [support ? 'support' : '']).join('|')",
-		"if (support) more.appendChild(spSupportBlock());",
+		"if (spSupportFor(ref)) more.appendChild(spSupportBlock(idPrefix));",
 		// The request, the contact page in a new tab, the message to copy.
 		"line.textContent = T.spRefusedSupport;",
 		"var SP_SUPPORT_URL = 'https://support.spotify.com/contact-spotify-support/';",

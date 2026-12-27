@@ -1250,7 +1250,7 @@ such outcome per slot, only for outcomes it is certain of:
 | `no-login` | the play found no login the speaker can use (`ErrNoSpotifySession`, or the hardware path's `CanRecall` gate) |
 | `not-reachable` | a login is there, no session came up in time, also not on the second try (`ErrSpotifyNotReachable`) |
 | `account-refused-played-current` | Spotify refused the key account's login, the previous login went back and the key played with it (`switchrefused.go`, `KeyAccountRefusedSince`), with the account's display name or none, never its id |
-| `spotify-refused` | the audio key was refused (PlayPlay); the apps reuse the refusal notice's first line |
+| `spotify-refused` | the audio key was refused (PlayPlay); the apps reuse the refusal notice's first line. With `keyFree="1"` the key belongs to another account, one on Spotify Free (`account` carries its display name), and the account refused is the Premium one signed in: the apps say both and how to fix it (`keyaccountfree.go`, #1077). A key account without a login on the pressed speaker has no known plan there, so the other speakers are asked (agents from v1.24.0 hand plans out); when none knows it, the plain refusal stands. An app that does not know the mark shows the plain refusal |
 | `account-busy-played-other` | the key's account was playing on another device, so the key played with another household account (`busyaccount.go`); `account` and `playsAs` carry both display names |
 | `account-busy-continued-other` | the key's account started playing on another device while the speaker played the key, and the speaker went on with another household account; the note goes to the lowest key holding that context |
 | `key-account-no-login` | the key holds its account's own list (Liked Songs, a collection) and the speaker has no login of that account, so it did not play (`keyaccountnologin.go`); `account` carries its display name |
@@ -1264,7 +1264,10 @@ phone remote read them from the poll they already run: no new poll, no
 timer, no write. Each app shows a note once (under the keys on the desktop,
 in the notice area on the phone), until it is dismissed or the key is
 pressed again; a note that was on screen does not come back after a
-restart. The `key_outcomes` debug section has every slot's last outcome.
+restart. Before a Spotify key goes to an agent older than v1.22.3, the desktop
+app reads the speaker's version and does not send it when the engine is
+missing: such an agent worked through its retries for about a minute first
+(`enginestate.js` `refuseKeyWithoutEngine`, #2694). The `key_outcomes` debug section has every slot's last outcome.
 
 ### Where the account plan comes from (`accounts.go`, `accountplans.go`)
 
