@@ -12,6 +12,7 @@
 // It serves the placeholder origin http://demobox.local:8888, the
 // radio-browser.info search the page makes from the phone, and a fake art
 // host; every other request is aborted, so nothing leaves the browser.
+// options.wifi replaces PHONE.WIFI, the answer of /api/wifi.
 // overrides maps a path to { status, body } or { abort: true }.
 //
 // The second row of keys (#1110): presetRows (default true) makes the agent
@@ -140,6 +141,7 @@ export function phoneHandler({ indexHTML, iconPNG, view = '', grouped = false, o
       return json({ ok: true, outcome: 'formed', templates: sg.templates });
     }
     if (p === '/api/peers') return json(PHONE.PEERS);
+    if (p === '/api/wifi') return json(options.wifi || PHONE.WIFI);
     if (p === '/api/box/zone' && req.method() === 'DELETE' && options.stereo) return json(options.stereo.undo(u.search));
     if (p === '/api/box/zone/volume' && options.stereo?.zone) return json(options.stereo.zone);
     if (p === '/api/box/zone') return json(PHONE.zoneDoc(options.grouped));

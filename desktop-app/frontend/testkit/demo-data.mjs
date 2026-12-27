@@ -477,6 +477,15 @@ export const PHONE = {
     { name: 'Bedroom', ip: '192.0.2.52', deviceID: 'C1B2C3D4E5F6', url: 'http://192.0.2.52:8888/', reachable: true },
     { name: 'Office', ip: '192.0.2.53', deviceID: 'D1B2C3D4E5F6', url: 'http://192.0.2.53:8888/', reachable: true },
   ],
+  // GET /api/wifi: the Wi-Fi symbol by each speaker's name (#2826).
+  WIFI: {
+    self: { signal: 'EXCELLENT_SIGNAL', link: 'wifi' },
+    peers: {
+      '192.0.2.51': { signal: 'GOOD_SIGNAL', link: 'wifi' },
+      '192.0.2.52': { signal: 'MARGINAL_SIGNAL', link: 'wifi' },
+      '192.0.2.53': { link: 'wired' },
+    },
+  },
   // A group plays only when the handler is told so (this speaker leads,
   // Kitchen follows); otherwise the speaker plays alone.
   GROUP_MEMBERS: PHONE_GROUP_MEMBERS,

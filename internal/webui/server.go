@@ -1103,6 +1103,14 @@ type Server struct {
 	// each with what the speaker was doing then (wifiquality.go). Zero value
 	// ready.
 	wifiQ wifiQuality
+
+	// The last Wi-Fi reading per speaker for GET /api/wifi (wifipeers.go):
+	// wifiPeersMu guards the map, wifiPeersFlight lets one round of reads run
+	// at a time. wifiDocFn replaces the HTTP read of one document in tests.
+	wifiPeersMu     sync.Mutex
+	wifiPeersFlight sync.Mutex
+	wifiPeers       map[string]wifiPeerReading
+	wifiDocFn       func(ctx context.Context, url string) ([]byte, error)
 	// heldRefusalClearFn forgets that refusal once the slot it names has been
 	// stored or deleted through the app, so the banner does not outlive the
 	// save that fixed it (#1217). nil = not wired.
@@ -2316,6 +2324,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/mobile-beta", s.handleMobileBeta)
 	mux.HandleFunc("/icon-large.png", s.handleIconLarge)
 	mux.HandleFunc("/api/peers", s.handlePeers)
+	mux.HandleFunc("/api/wifi", s.handleWifi)
 	mux.HandleFunc("/api/peers/seed", s.handlePeerSeed)
 	mux.HandleFunc("/api/peers/forget", s.handlePeerForget)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {

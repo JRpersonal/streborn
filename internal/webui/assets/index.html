@@ -508,6 +508,33 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .peer.off { color:var(--muted); }
 .peer .dot { width:8px; height:8px; border-radius:50%; background:var(--muted); flex:none; }
 .peer .offword { flex:none; font-size:12px; color:var(--muted); }
+/* The Wi-Fi symbol (wifiPaint, discussion #2826), the desktop app's own: the
+   arcs the signal reaches are thick, the rest a thin line, a plug for a
+   network cable. The colour only repeats the shape (green, amber, red), with
+   the values of the desktop app (shell2.css --u-ok, --u-warn, --u-danger). */
+:root { --kbgreen:#5CC98A; }
+html.a11y-light { --kbgreen:#1A6B3C; }
+html.a11y-contrast { --kbgreen:#7CFFB2; }
+.wifi-sym { display:inline-flex; flex:none; align-items:center; color:var(--muted); }
+.wifi-sym[data-wifi="3"] { color:var(--kbgreen); }
+.wifi-sym[data-wifi="2"] { color:var(--kbamber); }
+.wifi-sym[data-wifi="1"] { color:var(--kbred); }
+.wifi-sym svg { display:block; }
+/* A phone has no tooltip, so a weak speaker says so in words under its name.
+   Only that one: the other levels need no action. */
+.wifi-weak { display:block; font-size:12px; font-weight:400; line-height:1.3; color:var(--muted); }
+#wifiLine { display:flex; align-items:center; gap:8px; }
+#wifiLine[hidden] { display:none; }
+#wifiOwnWeak { margin:0 0 10px; }
+html.ui2 #u2List a.peer .wifi-sym { margin-inline-start:auto; }
+/* The speaker card: under the name, at the end of the status line, so the name
+   keeps its whole width. In the classic pill the symbol takes the place of the
+   drawn speaker on a narrow phone, for the same reason. */
+html.ui2 header .dev.has-wifi #devName { grid-column:2 / span 2; }
+html.ui2 header .dev.has-wifi { grid-template-columns:auto minmax(0,1fr) auto auto; }
+html.ui2 header #devWifi { grid-column:3; grid-row:2; }
+html.ui2 header .dev.has-wifi .chev { grid-column:4; }
+@media (max-width:440px) { html:not(.ui2) header .dev.has-wifi .spk { display:none; } }
 .sponsors { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:340px; margin:0 auto 8px; }
 .sponsors a.btn { min-height:44px; font-size:13px; background:transparent; border-color:var(--line); color:var(--muted); font-weight:500; }
 @media (hover:hover) { .sponsors a.btn:hover { background:var(--card2); color:var(--fg); } }
@@ -1150,7 +1177,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <img src="/icon.png" alt="STR">
 <div class="brand">ST <span>Reborn</span></div>
 <div class="devwrap">
-<button type="button" class="dev" id="dev"><svg class="spk" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path></svg><span id="devName"></span><span class="u2-status ui2-only" id="u2Status"></span><span class="chev" aria-hidden="true">&#9662;</span><span class="cnt" id="devCnt" aria-hidden="true"></span></button>
+<button type="button" class="dev" id="dev"><svg class="spk" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path></svg><span id="devName"></span><span class="u2-status ui2-only" id="u2Status"></span><span id="devWifi" hidden></span><span class="chev" aria-hidden="true">&#9662;</span><span class="cnt" id="devCnt" aria-hidden="true"></span></button><span id="devWifiWords" hidden></span>
 </div>
 <span class="batt" id="batt" role="img" hidden><svg viewBox="0 0 26 14" width="24" height="13" aria-hidden="true"><rect x="1" y="1" width="20" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"></rect><rect x="22.5" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"></rect><rect id="battFill" x="3.5" y="3.5" width="15" height="7" rx="1" fill="currentColor"></rect><path id="battBolt" d="M12.5 2.5 8 7.6h3l-1 4 4.6-5.2h-3z" fill="var(--bg)" stroke="currentColor" stroke-width=".7" hidden></path></svg><span id="battPct"></span></span>
 <button type="button" class="pwr" id="powerBtn" onclick="togglePower()" aria-label="Power" aria-pressed="true" title="Power"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="12"></line><path d="M7.5 6.3a7 7 0 1 0 9 0"></path></svg></button>
@@ -1483,6 +1510,9 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 
 <div class="card" id="peersCard">
 <div class="label" id="lblPeers">Switch to another speaker</div>
+<!-- Classic layout: its list has no row for this speaker, so a weak Wi-Fi
+     signal of its own is said here (wifiPaint). -->
+<div class="msg" id="wifiOwnWeak" hidden></div>
 <div class="row" id="peers"></div>
 <div class="msg" id="lblPeersHint">Tap a speaker to control it.</div>
 </div>
@@ -1557,6 +1587,9 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="sum" id="lblIdentSum">Shows HELLO and the speaker's name on its display for a few seconds.</div>
 <button class="btn" id="btnIdent" style="width:100%"><span id="lblIdentBtn">Say hello</span></button>
 <div class="msg" id="identMsg"></div>
+<!-- This speaker's Wi-Fi signal in words, what the symbol beside its name
+     means (wifiPaint). Hidden while it is not known. -->
+<div class="msg" id="wifiLine" hidden></div>
 </div>
 
 <!-- Restart speaker (#1893): what the desktop app's Restart button does, with
@@ -1872,6 +1905,8 @@ function pickDict(){
   for (var kSS in baseSS) out[kSS] = (selSS[kSS] != null ? selSS[kSS] : baseSS[kSS]);
   var baseST = I18NST.en, selST = I18NST[code] || baseST;
   for (var kST in baseST) out[kST] = (selST[kST] != null ? selST[kST] : baseST[kST]);
+  var baseWF = I18NWF.en, selWF = I18NWF[code] || baseWF;
+  for (var kWF in baseWF) out[kWF] = (selWF[kWF] != null ? selWF[kWF] : baseWF[kWF]);
   return out;
 }
 // A third dictionary with short lines: one locale per line and only a few
@@ -1950,6 +1985,31 @@ var I18N5 = {
   fi:{keyActs:"Lisää painiketoimintoja",xfBtn:"Siirrä",xfHead:"Kopioi painikkeet toiseen kaiuttimeen",xfIntro:"Kopioi tämän kaiuttimen painikkeet toiseen verkkosi kaiuttimeen, joten sinun ei tarvitse määrittää jokaista käsin.",xfTo:"Kopioi kohteeseen",xfAll:"Kaikki muut kaiuttimet ({n})",xfReplRow:"Valitsemassasi kaiuttimessa tässä asetetut painikkeet 1:stä 6:een korvaavat siellä samat painikkeet. Kaikki muut siellä olevat painikkeet pysyvät ennallaan.",xfReplBoth:"Valitsemassasi kaiuttimessa jokainen tässä asetettu painike, sekä yhden että kahden painalluksen, korvaa siellä saman painikkeen. Kaikki muut siellä olevat painikkeet pysyvät ennallaan.",xfSpotify:"Tämän kaiuttimen Spotify-kirjautuminen siirtyy mukana, joten Spotify-painikkeet soivat myös siellä.",xfBusy:"Painikkeita kopioidaan. Tämä kestää muutaman sekunnin kaiutinta kohden.",xfDone:"{name} otti painikkeet vastaan ({n}).",xfAllDone:"Kaikki {n} kaiutinta ottivat painikkeet vastaan.",xfPartial:"{total} kaiuttimesta {done} otti painikkeet vastaan.",xfRow1:"Kaiuttimessa {name} on vain yksi painikerivi, joten kahden painalluksen painikkeita ei kopioitu sinne.",xfConflict:"{station} on jo kaiuttimen {name} painikkeessa {key}. Poista se painike siellä ja siirrä sitten uudelleen.",xfUnreach:"{name} ei vastannut. Tarkista, että se on päällä, ja siirrä sitten uudelleen.",xfFail:"{name} ei ottanut painikkeita vastaan.",xfRunning:"Tässä kaiuttimessa on jo siirto käynnissä. Yritä hetken päästä uudelleen.",xfNoTargets:"Muuta kaiutinta, johon siirtää, ei löytynyt.",xfClose:"Sulje"},
   it:{keyActs:"Altre azioni per i tasti",xfBtn:"Trasferisci",xfHead:"Copia i tasti su un altro altoparlante",xfIntro:"Copia i tasti di questo altoparlante su un altro altoparlante della tua rete, così non devi impostarli uno per uno a mano.",xfTo:"Copia su",xfAll:"Tutti gli altri altoparlanti ({n})",xfReplRow:"Sull’altoparlante che scegli, i tasti da 1 a 6 impostati qui sostituiscono gli stessi tasti. Tutti gli altri tasti restano come sono.",xfReplBoth:"Sull’altoparlante che scegli, ogni tasto impostato qui, premuto una o due volte, sostituisce lo stesso tasto. Tutti gli altri tasti restano come sono.",xfSpotify:"Viene trasferito anche l’accesso Spotify di questo altoparlante, così i tasti Spotify funzionano anche lì.",xfBusy:"Copio i tasti. Ci vogliono alcuni secondi per altoparlante.",xfDone:"{name} ha ricevuto i tasti ({n}).",xfAllDone:"Tutti i {n} altoparlanti hanno ricevuto i tasti.",xfPartial:"{done} altoparlanti su {total} hanno ricevuto i tasti.",xfRow1:"{name} ha una sola fila di tasti, quindi i tasti premuti due volte non sono stati copiati lì.",xfConflict:"{station} è già sul tasto {key} di {name}. Elimina lì quel tasto, poi trasferisci di nuovo.",xfUnreach:"{name} non ha risposto. Controlla che sia acceso, poi trasferisci di nuovo.",xfFail:"{name} non ha accettato i tasti.",xfRunning:"Su questo altoparlante è già in corso un trasferimento. Riprova tra un momento.",xfNoTargets:"Nessun altro altoparlante trovato su cui trasferire.",xfClose:"Chiudi"},
   'zh-Hant':{keyActs:"更多預設鍵動作",xfBtn:"轉移",xfHead:"把預設鍵複製到另一台喇叭",xfIntro:"把這台喇叭的預設鍵複製到你網路中的另一台喇叭，這樣就不用逐台手動設定。",xfTo:"複製到",xfAll:"所有其他喇叭（{n}）",xfReplRow:"在你選的喇叭上，這裡已設定的按鍵 1 到 6 會覆蓋那邊相同的按鍵。那台喇叭的其他按鍵保持不變。",xfReplBoth:"在你選的喇叭上，這裡已設定的每個按一下和按兩下的按鍵，都會覆蓋那邊相同的按鍵。那台喇叭的其他按鍵保持不變。",xfSpotify:"這台喇叭的 Spotify 登入也會一起複製過去，所以 Spotify 預設鍵在那邊也能播放。",xfBusy:"正在複製預設鍵。每台喇叭需要幾秒鐘。",xfDone:"{name} 已接收預設鍵（{n}）。",xfAllDone:"全部 {n} 台喇叭都已接收預設鍵。",xfPartial:"{total} 台喇叭中有 {done} 台已接收預設鍵。",xfRow1:"{name} 只有一排預設鍵，所以按兩下的預設鍵沒有複製過去。",xfConflict:"{station} 已在 {name} 的預設鍵 {key} 上。請先在那邊刪除這個預設鍵，然後重新轉移。",xfUnreach:"{name} 沒有回應。請檢查它是否已開機，然後重新轉移。",xfFail:"{name} 沒有接收預設鍵。",xfRunning:"這台喇叭上已有一個轉移正在進行。請稍後重試。",xfNoTargets:"沒有找到可以轉移到的其他喇叭。",xfClose:"關閉"},
+};
+// The Wi-Fi symbol (#2826), one locale per line like I18N3: the texts of the
+// desktop app's wifi.* keys, word for word. pickDict merges it with the same
+// per-key English fall-through.
+var I18NWF = {
+  en:{wfExcellent:"Wi-Fi signal: excellent",wfGood:"Wi-Fi signal: good",wfFair:"Wi-Fi signal: fair",wfWeak:"Wi-Fi signal: weak",wfWired:"Connected via network cable",wfPair:"Shown for the weaker of the two speakers"},
+  de:{wfExcellent:"WLAN-Signal: sehr gut",wfGood:"WLAN-Signal: gut",wfFair:"WLAN-Signal: ausreichend",wfWeak:"WLAN-Signal: schwach",wfWired:"Über Netzwerkkabel verbunden",wfPair:"Angezeigt für den schwächeren der beiden Lautsprecher"},
+  nl:{wfExcellent:"Wifi-signaal: uitstekend",wfGood:"Wifi-signaal: goed",wfFair:"Wifi-signaal: redelijk",wfWeak:"Wifi-signaal: zwak",wfWired:"Verbonden via netwerkkabel",wfPair:"Weergegeven voor de zwakste van de twee speakers"},
+  fr:{wfExcellent:"Signal Wi-Fi : excellent",wfGood:"Signal Wi-Fi : bon",wfFair:"Signal Wi-Fi : correct",wfWeak:"Signal Wi-Fi : faible",wfWired:"Connecté par câble réseau",wfPair:"Affiché pour la plus faible des deux enceintes"},
+  es:{wfExcellent:"Señal Wi-Fi: excelente",wfGood:"Señal Wi-Fi: buena",wfFair:"Señal Wi-Fi: aceptable",wfWeak:"Señal Wi-Fi: débil",wfWired:"Conectado por cable de red",wfPair:"Se muestra el más débil de los dos altavoces"},
+  pl:{wfExcellent:"Sygnał Wi-Fi: doskonały",wfGood:"Sygnał Wi-Fi: dobry",wfFair:"Sygnał Wi-Fi: wystarczający",wfWeak:"Sygnał Wi-Fi: słaby",wfWired:"Połączono kablem sieciowym",wfPair:"Pokazano słabszy z dwóch głośników"},
+  tr:{wfExcellent:"Wi-Fi sinyali: mükemmel",wfGood:"Wi-Fi sinyali: iyi",wfFair:"Wi-Fi sinyali: yeterli",wfWeak:"Wi-Fi sinyali: zayıf",wfWired:"Ağ kablosuyla bağlı",wfPair:"İki hoparlörden daha zayıf olanı gösteriliyor"},
+  ar:{wfExcellent:"إشارة Wi-Fi: ممتازة",wfGood:"إشارة Wi-Fi: جيدة",wfFair:"إشارة Wi-Fi: مقبولة",wfWeak:"إشارة Wi-Fi: ضعيفة",wfWired:"متصل عبر كابل الشبكة",wfPair:"معروضة لمكبر الصوت الأضعف بين الاثنين"},
+  ja:{wfExcellent:"Wi-Fi 信号: 非常に強い",wfGood:"Wi-Fi 信号: 良好",wfFair:"Wi-Fi 信号: 普通",wfWeak:"Wi-Fi 信号: 弱い",wfWired:"ネットワークケーブルで接続中",wfPair:"2 台のうち弱い方のスピーカーを表示しています"},
+  lt:{wfExcellent:"Wi-Fi signalas: puikus",wfGood:"Wi-Fi signalas: geras",wfFair:"Wi-Fi signalas: pakankamas",wfWeak:"Wi-Fi signalas: silpnas",wfWired:"Prijungta tinklo kabeliu",wfPair:"Rodomas silpnesnis iš dviejų garsiakalbių"},
+  lv:{wfExcellent:"Wi-Fi signāls: lielisks",wfGood:"Wi-Fi signāls: labs",wfFair:"Wi-Fi signāls: pietiekams",wfWeak:"Wi-Fi signāls: vājš",wfWired:"Savienots ar tīkla kabeli",wfPair:"Rādīts vājākajam no abiem skaļruņiem"},
+  uk:{wfExcellent:"Сигнал Wi-Fi: відмінний",wfGood:"Сигнал Wi-Fi: добрий",wfFair:"Сигнал Wi-Fi: достатній",wfWeak:"Сигнал Wi-Fi: слабкий",wfWired:"Підключено мережевим кабелем",wfPair:"Показано слабший із двох динаміків"},
+  zh:{wfExcellent:"Wi-Fi 信号：极好",wfGood:"Wi-Fi 信号：良好",wfFair:"Wi-Fi 信号：一般",wfWeak:"Wi-Fi 信号：较弱",wfWired:"通过网线连接",wfPair:"显示的是两台音箱中较弱的那台"},
+  pt:{wfExcellent:"Sinal Wi-Fi: excelente",wfGood:"Sinal Wi-Fi: bom",wfFair:"Sinal Wi-Fi: razoável",wfWeak:"Sinal Wi-Fi: fraco",wfWired:"Conectada por cabo de rede",wfPair:"Mostrado para a mais fraca das duas caixas de som"},
+  sv:{wfExcellent:"Wi-Fi-signal: utmärkt",wfGood:"Wi-Fi-signal: bra",wfFair:"Wi-Fi-signal: godtagbar",wfWeak:"Wi-Fi-signal: svag",wfWired:"Ansluten via nätverkskabel",wfPair:"Visas för den svagare av de två högtalarna"},
+  da:{wfExcellent:"Wi-Fi-signal: fremragende",wfGood:"Wi-Fi-signal: godt",wfFair:"Wi-Fi-signal: middel",wfWeak:"Wi-Fi-signal: svagt",wfWired:"Forbundet via netværkskabel",wfPair:"Vist for den svageste af de to højttalere"},
+  nb:{wfExcellent:"Wi-Fi-signal: utmerket",wfGood:"Wi-Fi-signal: bra",wfFair:"Wi-Fi-signal: middels",wfWeak:"Wi-Fi-signal: svakt",wfWired:"Tilkoblet med nettverkskabel",wfPair:"Vises for den svakeste av de to høyttalerne"},
+  fi:{wfExcellent:"Wi-Fi-signaali: erinomainen",wfGood:"Wi-Fi-signaali: hyvä",wfFair:"Wi-Fi-signaali: kohtalainen",wfWeak:"Wi-Fi-signaali: heikko",wfWired:"Yhdistetty verkkokaapelilla",wfPair:"Näytetään kahdesta kaiuttimesta heikommalle"},
+  it:{wfExcellent:"Segnale Wi-Fi: ottimo",wfGood:"Segnale Wi-Fi: buono",wfFair:"Segnale Wi-Fi: discreto",wfWeak:"Segnale Wi-Fi: debole",wfWired:"Connesso tramite cavo di rete",wfPair:"Mostrato per il più debole dei due diffusori"},
+  'zh-Hant':{wfExcellent:"Wi-Fi 訊號：極佳",wfGood:"Wi-Fi 訊號：良好",wfFair:"Wi-Fi 訊號：尚可",wfWeak:"Wi-Fi 訊號：弱",wfWired:"以網路線連接",wfPair:"顯示兩台喇叭中較弱的一台"},
 };
 // A sixth dictionary for a music stick in the speaker (#1136), one locale per
 // line like I18N3. pickDict merges it with the same per-key English fall-through.
@@ -2415,6 +2475,7 @@ function fmt(s, vals) {
 // applyStaticI18n fills the fixed labels/buttons from T. The English text stays
 // in the HTML as the no-JS fallback; this overwrites it once on load.
 function applyStaticI18n() {
+  wifiPaint();
   var set = function(id, v){ var el = document.getElementById(id); if (el) el.textContent = v; };
   set('lblNow', T.now); set('lblVol', T.vol); set('lblInput', T.input); set('btnFindSrc', T.findSources);
   set('lblPlayback', T.playback);
@@ -6741,6 +6802,7 @@ async function refreshStatus() {
       var sc = document.getElementById('statusCard');
       if (sc) sc.classList.add('offline');
       if (ui2On) ui2ShowOffline(true);
+      wifiPaint();
     }
     return;
   }
@@ -6753,7 +6815,7 @@ async function refreshStatus() {
      asking about mid-outage is asked about again (#1339). */
   if (window.suResume) window.suResume();
   var sc0 = document.getElementById('statusCard');
-  if (sc0) sc0.classList.remove('offline');
+  if (sc0 && sc0.classList.contains('offline')) { sc0.classList.remove('offline'); wifiPaint(); }
   const nowItem = readNowItem(t);
   const m = t.match(/<itemName>([^<]+)<\/itemName>/) || t.match(/<track>([^<]+)<\/track>/);
   const src = (t.match(/source="([^"]+)"/) || [])[1] || '';
@@ -7233,10 +7295,121 @@ function peerBtn(p) {
   // speaker, whose page would otherwise open in the default one.
   if (online) { if (p.url) a.href = String(p.url).split('#')[0] + '#classic'; }
   else { a.setAttribute('aria-disabled', 'true'); a.classList.add('off'); a.style.pointerEvents = 'none'; a.title = (p.name || p.url); }
-  a.innerHTML = online ? escapeHtml(p.name || p.url)
+  a.innerHTML = online ? '<span class="pname">' + escapeHtml(p.name || p.url) + '</span>'
     : '<span class="dot" aria-hidden="true"></span>' + escapeHtml(p.name || p.url) + '<span class="offword">' + escapeHtml(T.offlineWord) + '</span>';
   if (ui2On) ui2PeerLook(a, p, online);
+  if (online && p.ip) { a.setAttribute('data-wifi-of', p.ip); wifiPaintRow(a); }
   return a;
+}
+
+/* The Wi-Fi signal of each speaker (discussion #2826): the desktop app's
+   symbol (desktop-app/frontend/src/wifisignal.js) with its scale, its drawing
+   and its words. The agent reads it (internal/webui/wifipeers.go) when this
+   page asks, after the speaker list and at most every five minutes, so a page
+   that is not looked at costs the speakers nothing.
+
+   Anything unknown draws nothing, and so does an agent without the endpoint:
+   it answers 404 or, for a path it does not know, this page itself. */
+var WIFI_EVERY_MS = 5 * 60 * 1000;
+var wifiSeen = null, wifiAskedAt = 0, wifiNone = false;
+// From best to worst; arcs is what is drawn, key the words. Excellent and good
+// draw alike and still say what the speaker reports.
+var WIFI_CLASSES = {
+  EXCELLENT_SIGNAL: { rank: 4, arcs: 3, key: 'wfExcellent' },
+  GOOD_SIGNAL: { rank: 3, arcs: 3, key: 'wfGood' },
+  MARGINAL_SIGNAL: { rank: 2, arcs: 2, key: 'wfFair' },
+  POOR_SIGNAL: { rank: 1, arcs: 1, key: 'wfWeak' }
+};
+async function loadWifi() {
+  if (wifiNone || document.visibilityState !== 'visible') return;
+  if (wifiAskedAt && Date.now() - wifiAskedAt < WIFI_EVERY_MS) return;
+  wifiAskedAt = Date.now();
+  try {
+    var r = await fetch('/api/wifi');
+    if (r.status === 404 || (r.ok && (r.headers.get('content-type') || '').indexOf('json') < 0)) { wifiNone = true; return; }
+    if (!r.ok) return;
+    wifiSeen = await r.json();
+  } catch (e) { return; } // the next round asks again
+  wifiPaint();
+}
+// wifiOf reads one speaker ('self' or its address): { arcs, rank, key },
+// { wired }, or null for unknown.
+function wifiOf(who) {
+  var d = wifiSeen && (who === 'self' ? wifiSeen.self : (wifiSeen.peers || {})[who]);
+  if (!d) return null;
+  if (d.link === 'wired') return { wired: true, key: 'wfWired' };
+  return Object.prototype.hasOwnProperty.call(WIFI_CLASSES, d.signal) ? WIFI_CLASSES[d.signal] : null;
+}
+// wifiOwn is what stands by this speaker's own name. A stereo pair plays only
+// as a whole, so there it is the weaker of the two.
+function wifiOwn() {
+  var sc = document.getElementById('statusCard');
+  if (sc && sc.classList.contains('offline')) return null;
+  var own = wifiOf('self');
+  if (!zone.stereo) return own;
+  var all = [own];
+  (zone.members || []).forEach(function(m){ if (!m.isSelf) all.push(wifiOf(m.ip)); });
+  var low = all.filter(function(w){ return w && !w.wired; }).sort(function(a, b){ return a.rank - b.rank; })[0];
+  if (low) return { arcs: low.arcs, key: low.key, pair: all.length > 1 };
+  return all.every(function(w){ return w && w.wired; }) ? own : null;
+}
+function wifiWords(w) { return w ? T[w.key] || '' : ''; }
+function wifiSVG(w) {
+  var open = '<svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round"';
+  if (w.wired) {
+    return open + ' stroke-width="1.4" stroke-linejoin="round"><path d="M5 3h10v7h-2.5v2.5h-5V10H5z"/><path d="M8 3v2.5M10 3v2.5M12 3v2.5"/><path d="M10 12.5V15"/></svg>';
+  }
+  var arcs = ['M6.54 10.94A4.9 4.9 0 0 1 13.46 10.94', 'M3.92 8.32A8.6 8.6 0 0 1 16.08 8.32', 'M1.3 5.7A12.3 12.3 0 0 1 18.7 5.7'];
+  return open + '><circle cx="10" cy="14.4" r="1.6" fill="currentColor" stroke="none"/>' + arcs.map(function(d, i){
+    return '<path d="' + d + '" ' + (i < w.arcs ? 'stroke-width="2.4"' : 'stroke-width="1" data-empty="1"') + '/>';
+  }).join('') + '</svg>';
+}
+// wifiSymbol: named makes it an image with the words as its name; else it is
+// hidden from screen readers, because the words stand beside it.
+function wifiSymbol(w, named) {
+  var words = wifiWords(w);
+  if (!words) return '';
+  return '<span class="wifi-sym" data-wifi="' + (w.wired ? 'wired' : w.arcs) + '" title="' + escapeHtml(words + (w.pair ? '\n' + T.wfPair : '')) + '"'
+    + (named ? ' role="img" aria-label="' + escapeHtml(words) + '"' : ' aria-hidden="true"') + '>' + wifiSVG(w) + '</span>';
+}
+// wifiPaintRow puts the symbol at the end of a speaker's row in the list, and
+// under the name of a weak one the words.
+function wifiPaintRow(row) {
+  var who = row.getAttribute('data-wifi-of'), w = who === 'self' ? wifiOwn() : wifiOf(who);
+  var weak = !!w && w.arcs === 1, html = w ? wifiSymbol(w, !weak) : '';
+  if ((row.wifiDrawn || '') === html) return;
+  row.wifiDrawn = html;
+  Array.prototype.forEach.call(row.querySelectorAll('.wifi-sym, .wifi-weak'), function(el){ el.remove(); });
+  if (!html) return;
+  row.insertAdjacentHTML('beforeend', html);
+  var name = row.querySelector('.pname, .u2-pn');
+  if (weak && name) name.insertAdjacentHTML('beforeend', '<span class="wifi-weak">' + escapeHtml(wifiWords(w)) + '</span>');
+}
+// wifiPaint draws what is known everywhere on the page, in place: a list
+// rebuilt under a finger would take the tap with it.
+function wifiPaint() {
+  var g = function(id){ return document.getElementById(id); };
+  var w = wifiOwn(), words = wifiWords(w), html = w ? wifiSymbol(w, false) : '';
+  var dev = g('dev'), sym = g('devWifi'), said = g('devWifiWords'), line = g('wifiLine');
+  if (dev && sym && said && (sym.wifiDrawn || '') !== html) {
+    sym.wifiDrawn = html;
+    sym.innerHTML = html; sym.hidden = !html;
+    said.textContent = words;
+    dev.classList.toggle('has-wifi', !!html);
+    if (html) dev.setAttribute('aria-describedby', 'devWifiWords'); else dev.removeAttribute('aria-describedby');
+  }
+  if (line && (line.wifiDrawn || '') !== html) {
+    line.wifiDrawn = html;
+    line.innerHTML = html ? html + '<span>' + escapeHtml(words) + (w.pair ? '<br>' + escapeHtml(T.wfPair) : '') + '</span>' : '';
+    line.hidden = !html;
+  }
+  var own = g('wifiOwnWeak');
+  if (own) {
+    var nm = ui2Name(), weak = !ui2On && !!w && w.arcs === 1;
+    own.hidden = !weak;
+    own.textContent = weak ? (nm ? nm + ' · ' : '') + words : '';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-wifi-of]'), wifiPaintRow);
 }
 
 var peersList = [];
@@ -7272,6 +7445,7 @@ async function loadPeers() {
   // UI 2.0 preview: no answer is not "no speakers"; the list stays as it was.
   if (ui2On && list == null) return;
   peersList = list || [];
+  loadWifi(); // not awaited: the list never waits for a signal
   // The group card offers the joinable ones too, so it has to follow a peer
   // appearing or going away.
   try { renderGroupAdd(); } catch (e) {}
@@ -7799,6 +7973,7 @@ function ui2SelfRow(nm) {
   var n = document.createElement('span'); n.className = 'u2-pn'; n.textContent = nm || '';
   var tag = document.createElement('span'); tag.className = 'u2-tag'; tag.textContent = T.scOne;
   row.appendChild(n); row.appendChild(tag);
+  row.setAttribute('data-wifi-of', 'self'); wifiPaintRow(row);
   return row;
 }
 // ui2PaintPeers draws the list under the speaker card: this speaker first,
@@ -8024,7 +8199,7 @@ function updateTopName() {
   var nm = (zone.stereo && zone.pairName) ? zone.pairName : lastBoxName;
   if (!nm) return;
   var dn = document.getElementById('devName');
-  if (dn && dn.textContent !== nm) { dn.textContent = nm; renderDevMenu(); }
+  if (dn && dn.textContent !== nm) { dn.textContent = nm; renderDevMenu(); wifiPaint(); }
   var dev = document.getElementById('dev'); if (dev) dev.title = nm;
   if (ui2On) ui2NameChanged();
 }
@@ -8038,6 +8213,7 @@ var volScopeChosen = false; // the user picked a scope by hand
 var memberDragging = null; // ip whose slider the finger is on right now
 
 function applyScopeUI() {
+  wifiPaint(); // a stereo pair shows its weaker half
   if (ui2On) ui2ZoneChanged();
   var row = document.getElementById('volScope');
   var bG = document.getElementById('scopeGroup'), bP = document.getElementById('scopePair'), bO = document.getElementById('scopeOne');
