@@ -1268,6 +1268,13 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 
 <div class="card" id="keyNoteCard" role="status" style="display:none; border-color:#d97706;"></div>
 
+<!-- The Spotify engine is gone and there are Spotify keys here: said when the
+     page opens, not only on a press or on More (#2837). -->
+<div class="card" id="noEngineCard" role="status" hidden style="border-color:#d97706;">
+<div id="noEngineText" style="font-size:14px; line-height:1.4;"></div>
+<button type="button" class="btn" id="noEngineGo" style="width:100%; margin-top:8px"></button>
+</div>
+
 <div class="card" id="staleKeyCard" style="display:none; border-color:#d97706;">
 <div class="label" id="lblStaleKey"></div>
 <div id="staleKeyText" style="font-size:13px; line-height:1.4;"></div>
@@ -2584,6 +2591,7 @@ function applyStaticI18n() {
   set('lblDisp', T.dsHead); set('lblDispSum', T.dsSum); set('lblDsTrack', T.dsTrack);
   set('lblDsArtist', T.dsArtist); set('lblDsTitle', T.dsTitle); set('lblDsBoth', T.dsBoth); set('lblDsAlways', T.dsAlways); set('lblDsBrief', T.dsBrief); set('lblDsClock', T.dsClock);
   set('lblDsMsg', T.dsMsg); set('lblDsNotices', T.dsNotices); set('lblDsSplash', T.dsSplash);
+  if (window.paintNoEngine) window.paintNoEngine();
   set('lblSu', T.suHead); set('lblSuEngineBtn', T.suEngineBtn); if (window.suRender) window.suRender();
   set('lblDiag', T.diag); set('lblDiagSum', T.diagSum); set('lblDiagBtn', T.diagBtn); set('lblVoteIdeas', T.voteIdeas);
   // Where the diagnostic file goes: in both layouts, so diagSum and diagOk can
@@ -3938,6 +3946,7 @@ async function refreshWedge() {
     const av = await api('/api/agent/version');
     noteAgentIdentity(av);
     notePresetRows(av);
+    if (av && av.goLibrespot) window.noEngineIs(av.goLibrespot === 'missing');
     const card = document.getElementById('wedgeCard');
     if (!card) return;
     const wedged = av && av.boxHealth === 'wedged';
@@ -4444,6 +4453,7 @@ async function loadPresets() {
   }
   lastPresetSig = sig;
   lastPresetList = list;
+  if (window.paintNoEngine) window.paintNoEngine();
   renderPresetGrid();
   paintXferBtn();
   askKeyBlocks(false);
@@ -7574,6 +7584,7 @@ async function loadVersion() {
   const v = await api('/api/agent/version');
   noteAgentIdentity(v);
   notePresetRows(v);
+  if (v && v.goLibrespot) window.noEngineIs(v.goLibrespot === 'missing');
   if (v && v.version) document.getElementById('ver').textContent = 'ST Reborn ' + v.version;
   if (ui2On && v && v.version) { var u2v = document.getElementById('u2Ver'); if (u2v) u2v.textContent = 'ST Reborn ' + v.version; }
 }
@@ -11395,6 +11406,23 @@ function spkNamePaint() {
   document.getElementById('nameCard').hidden = false;
   if (document.activeElement !== i) i.value = lastBoxName;
 }
+// The Spotify engine is gone and a key here plays Spotify (#2837). Comes
+// with the version the page reads anyway (loadVersion); the update card, which
+// asks GitHub, is only read when somebody opens More, and corrects this then.
+(function wireNoEngine(){
+  var gone = false, card = document.getElementById('noEngineCard'), go = document.getElementById('noEngineGo');
+  function paint() {
+    card.hidden = !(gone && (lastPresetList || []).some(function(p){ return p && p.type === 'spotify'; }));
+    document.getElementById('noEngineText').textContent = T.knEngineMissing;
+    go.textContent = T.suHead;
+  }
+  window.paintNoEngine = paint;
+  window.noEngineIs = function(v) { gone = v; paint(); };
+  go.addEventListener('click', function(){
+    document.getElementById('tabMore').click();
+    document.getElementById('suCard').scrollIntoView({ block: 'center' });
+  });
+})();
 (function wireSpkName(){
   var i = document.getElementById('spkName'), b = document.getElementById('btnSpkName'), m = document.getElementById('spkNameMsg');
   async function save() {
@@ -12322,6 +12350,7 @@ function renderDeezerLink(q, link) {
     else if (!onlyThis && planFresh && fleet() && st.fleet.mode === 'plan' && suGroupNoteDue(planRows())) show(T.suGrpAllNote);
     else show('');
     renderFleet();
+    if (st.engine && window.noEngineIs) window.noEngineIs(st.engine === 'missing' && !busy);
   }
   /* A speaker in a live group leaves it while it restarts for the update:
      the firmware drops a member that stops answering, and with one follower
