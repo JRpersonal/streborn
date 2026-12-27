@@ -32,14 +32,23 @@ type fakePlayer struct {
 	pos       time.Duration
 	dur       time.Duration
 	closed    bool
+	playFn    func(ctx context.Context, url string) error
 }
 
-func (f *fakePlayer) Play(_ context.Context, url string) error {
+func (f *fakePlayer) Play(ctx context.Context, url string) error {
+	f.mu.Lock()
+	fn := f.playFn
+	playErr := f.playErr
+	f.mu.Unlock()
+	if fn != nil {
+		if err := fn(ctx, url); err != nil {
+			return err
+		}
+	} else if playErr != nil {
+		return playErr
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.playErr != nil {
-		return f.playErr
-	}
 	f.plays = append(f.plays, url)
 	f.paused = false
 	return nil
@@ -113,6 +122,12 @@ func (f *fakePlayer) playCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.plays)
+}
+
+func (f *fakePlayer) stopCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stops
 }
 
 func newTestSpeaker(t *testing.T) (*Speaker, *fakePlayer) {
@@ -413,6 +428,104 @@ func TestPlaySlotAndResumePowerReportFailures(t *testing.T) {
 	}
 	if got := sp.PlayError(); got != "restart failed" {
 		t.Errorf("PlayError after failed paused resume = %q", got)
+	}
+}
+
+// A slow player open must not hold the state lock: status and version reads
+// answer while the audio player is still opening the stream.
+func TestPlayDoesNotBlockStatusReads(t *testing.T) {
+	sp, fp := newTestSpeaker(t)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	fp.mu.Lock()
+	fp.playFn = func(_ context.Context, _ string) error {
+		close(started)
+		<-release
+		return nil
+	}
+	fp.mu.Unlock()
+
+	done := make(chan error, 1)
+	go func() {
+		done <- sp.Play(context.Background(), Track{URL: streamRock, Title: "Rock Radio"})
+	}()
+	<-started
+
+	h := sp.Handler()
+	for _, path := range []string{"/api/status", "/api/agent/version"} {
+		readDone := make(chan *httptest.ResponseRecorder, 1)
+		go func(p string) { readDone <- doReq(h, http.MethodGet, p, "") }(path)
+		select {
+		case rr := <-readDone:
+			if rr.Code != http.StatusOK {
+				t.Errorf("%s while play opens = %d, want 200", path, rr.Code)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("%s blocked while the player opened the stream", path)
+		}
+	}
+
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatalf("Play: %v", err)
+	}
+	if snap := sp.Snapshot(); snap.PlayStatus != PlayState {
+		t.Errorf("state after play = %+v, want playing", snap)
+	}
+}
+
+// When a new station fails, the old stream may already be gone; the visible
+// state must be stopped, and the player must be stopped too.
+func TestPlayFailureMarksStopped(t *testing.T) {
+	sp, fp := newTestSpeaker(t)
+	if err := sp.Play(context.Background(), Track{URL: streamJazz, Title: "Jazz FM"}); err != nil {
+		t.Fatalf("first Play: %v", err)
+	}
+	fp.mu.Lock()
+	fp.playErr = errors.New("stream down")
+	fp.mu.Unlock()
+	if err := sp.Play(context.Background(), Track{URL: streamRock, Title: "Rock Radio"}); err == nil {
+		t.Fatal("failed Play returned nil")
+	}
+	if snap := sp.Snapshot(); snap.PlayStatus != StopState || snap.Standby {
+		t.Errorf("state after failed Play = %+v, want stopped", snap)
+	}
+	if fp.stopCount() == 0 {
+		t.Error("player was not stopped after a failed Play")
+	}
+	if got := sp.PlayError(); got != "stream down" {
+		t.Errorf("PlayError = %q, want stream down", got)
+	}
+}
+
+// A cancelled open must stop the player as well, even if the player returned
+// before it noticed the cancellation.
+func TestCancelledPlayStopsPlayer(t *testing.T) {
+	sp, fp := newTestSpeaker(t)
+	started := make(chan struct{})
+	fp.mu.Lock()
+	fp.playFn = func(ctx context.Context, _ string) error {
+		close(started)
+		<-ctx.Done()
+		return nil
+	}
+	fp.mu.Unlock()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- sp.Play(ctx, Track{URL: streamRock, Title: "Rock Radio"})
+	}()
+	<-started
+	cancel()
+	if err := <-done; err == nil {
+		t.Fatal("cancelled Play returned nil")
+	}
+	if fp.stopCount() == 0 {
+		t.Error("player was not stopped after a cancelled Play")
+	}
+	if snap := sp.Snapshot(); snap.PlayStatus != StopState || snap.Standby {
+		t.Errorf("state after cancelled Play = %+v, want stopped", snap)
 	}
 }
 

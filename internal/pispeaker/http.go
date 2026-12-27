@@ -831,7 +831,7 @@ func (s *Speaker) handleDebugState(w http.ResponseWriter, _ *http.Request) {
 func (s *Speaker) handleUnsupported(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/agent/") {
 		writeJSON(w, http.StatusConflict, map[string]any{
-			"error": "This speaker runs on a Raspberry Pi: STR is updated on the Pi itself (run the install script again, or: git pull && make build-pi) and restarted there, not pushed from the app.",
+			"error": "This speaker runs on a Raspberry Pi: STR is updated on the Pi itself (git pull && make build-pi) and restarted there, not pushed from the app.",
 			"code":  "update-on-pi",
 		})
 		return

@@ -11,9 +11,9 @@ import (
 // implementation (player_mpv.go); ffplay is the fallback (player_ffplay.go);
 // SilentPlayer is for tests and dry runs.
 //
-// Implementations must be safe to call from the Speaker while it holds its
-// own lock, and must never call OnEnd synchronously from inside a method
-// (dispatch it on a new goroutine instead), or the Speaker would deadlock.
+// Implementations must be safe for concurrent calls from the Speaker and must
+// never call OnEnd synchronously from inside a method (dispatch it on a new
+// goroutine instead).
 type Player interface {
 	// Play starts streaming url, replacing whatever played before.
 	Play(ctx context.Context, url string) error

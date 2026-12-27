@@ -154,6 +154,10 @@ type Speaker struct {
 	recent   *recent.Store
 	player   Player
 
+	// opMu serialises playback control while the player may wait on the
+	// network. The state lock mu is never held across those waits, so status
+	// and version requests stay fast.
+	opMu       sync.Mutex
 	mu         sync.Mutex
 	name       string
 	region     string
@@ -345,13 +349,33 @@ func (s *Speaker) Play(ctx context.Context, t Track) error {
 	if t.Title == "" {
 		t.Title = hostOf(t.URL)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.player.Play(ctx, t.URL); err != nil {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	return s.playLocked(ctx, t)
+}
+
+// playLocked opens t without holding s.mu: opening a stream can wait several
+// seconds for the player, and status reads must not queue behind it. Caller
+// holds s.opMu.
+func (s *Speaker) playLocked(ctx context.Context, t Track) error {
+	err := s.player.Play(ctx, t.URL)
+	if err == nil && ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		if stopErr := s.player.Stop(); stopErr != nil {
+			s.logger.Warn("play: player stop after failed start failed", "err", stopErr)
+		}
+		s.mu.Lock()
 		s.playError = err.Error()
+		// The player may already have dropped the old station before the new
+		// one failed, so the status must say stopped, not playing.
+		s.playStatus = StopState
+		s.mu.Unlock()
 		s.logger.Warn("play: audio player could not start the stream", "url", t.URL, "err", err)
 		return refuse(http.StatusBadGateway, "player-failed", "The audio player on the Raspberry Pi could not start the stream: "+err.Error())
 	}
+	s.mu.Lock()
 	cur := t
 	s.cur = &cur
 	s.standby = false
@@ -360,6 +384,7 @@ func (s *Speaker) Play(ctx context.Context, t Track) error {
 	s.playError = ""
 	s.playStart = time.Now()
 	s.fileRecentLocked(&cur)
+	s.mu.Unlock()
 	s.logger.Info("play: started", "title", cur.Title, "url", cur.URL, "radio", cur.IsRadio)
 	return nil
 }
@@ -411,113 +436,176 @@ func (s *Speaker) PlaySlot(ctx context.Context, slot int) (presets.Preset, error
 // Stop halts playback but keeps the last track, so Resume (or switching the
 // speaker back on) plays it again.
 func (s *Speaker) Stop() error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.standby {
+		s.mu.Unlock()
 		return nil
 	}
+	s.mu.Unlock()
 	if err := s.player.Stop(); err != nil {
 		return refuse(http.StatusBadGateway, "player-failed", "The audio player did not stop: "+err.Error())
 	}
+	s.mu.Lock()
 	if s.cur != nil {
 		s.source = SourceUPNP
 	}
 	s.playStatus = StopState
+	s.mu.Unlock()
 	s.logger.Info("playback stopped")
 	return nil
 }
 
 // Pause pauses a playing stream. On any other state it is a no-op.
 func (s *Speaker) Pause() error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.standby || s.playStatus != PlayState {
+		s.mu.Unlock()
 		return nil
 	}
+	s.mu.Unlock()
 	if err := s.player.Pause(); err != nil {
 		return refuse(http.StatusBadGateway, "player-failed", "The audio player did not pause: "+err.Error())
 	}
-	s.playStatus = PauseState
+	s.mu.Lock()
+	if s.playStatus == PlayState {
+		s.playStatus = PauseState
+	}
+	s.mu.Unlock()
 	s.logger.Info("playback paused")
 	return nil
 }
 
 // Resume continues a paused stream, or restarts the last stopped track.
 func (s *Speaker) Resume(ctx context.Context) error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.standby {
+		s.mu.Unlock()
 		return s.powerLocked(ctx, true)
 	}
 	if s.playStatus == PlayState {
+		s.mu.Unlock()
 		return nil
 	}
 	if s.cur == nil {
+		s.mu.Unlock()
 		return refuse(http.StatusConflict, "nothing-to-resume", "Nothing to resume: no station has played yet.")
 	}
-	if s.playStatus == PauseState {
+	paused := s.playStatus == PauseState
+	cur := *s.cur
+	s.mu.Unlock()
+	if paused {
 		if err := s.player.Resume(); err == nil {
-			s.playStatus = PlayState
-			s.playError = ""
+			s.mu.Lock()
+			if s.playStatus == PauseState {
+				s.playStatus = PlayState
+				s.playError = ""
+			}
+			s.mu.Unlock()
 			return nil
 		}
 		// The player lost the paused stream (an ffplay fallback, or a
 		// recycled engine): start the track again instead of failing.
 	}
-	if err := s.player.Play(ctx, s.cur.URL); err != nil {
+	err := s.player.Play(ctx, cur.URL)
+	if err == nil && ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		if stopErr := s.player.Stop(); stopErr != nil {
+			s.logger.Warn("resume: player stop after failed start failed", "err", stopErr)
+		}
+		s.mu.Lock()
 		s.playError = err.Error()
-		s.logger.Warn("resume: audio player could not start the stream", "url", s.cur.URL, "err", err)
+		s.playStatus = StopState
+		s.mu.Unlock()
+		s.logger.Warn("resume: audio player could not start the stream", "url", cur.URL, "err", err)
 		return refuse(http.StatusBadGateway, "player-failed", "The audio player on the Raspberry Pi could not resume the stream: "+err.Error())
 	}
+	s.mu.Lock()
 	s.source = SourceUPNP
 	s.playStatus = PlayState
 	s.playError = ""
 	s.playStart = time.Now()
-	s.logger.Info("playback resumed", "title", s.cur.Title)
+	s.mu.Unlock()
+	s.logger.Info("playback resumed", "title", cur.Title)
 	return nil
 }
 
 // Power switches the speaker off (standby: the stream stops, the source reads
 // STANDBY) or on (the last track plays again).
 func (s *Speaker) Power(ctx context.Context, on bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
 	return s.powerLocked(ctx, on)
 }
 
+// powerLocked switches standby without holding s.mu across player calls.
+// Caller holds s.opMu.
 func (s *Speaker) powerLocked(ctx context.Context, on bool) error {
 	if !on {
+		s.mu.Lock()
 		if s.standby {
+			s.mu.Unlock()
 			return nil
 		}
-		_ = s.player.Stop()
+		s.mu.Unlock()
+		if err := s.player.Stop(); err != nil {
+			s.logger.Warn("power off: player stop failed", "err", err)
+		}
+		s.mu.Lock()
 		s.standby = true
 		s.source = SourceStandby
 		s.playStatus = StopState
+		s.mu.Unlock()
 		s.logger.Info("standby")
 		return nil
 	}
+	s.mu.Lock()
 	if !s.standby {
+		s.mu.Unlock()
 		return nil
 	}
 	s.standby = false
 	s.source = SourceUPNP
 	s.playStatus = StopState
-	if s.cur == nil {
+	var cur *Track
+	if s.cur != nil {
+		cp := *s.cur
+		cur = &cp
+	}
+	s.mu.Unlock()
+	if cur == nil {
 		return nil
 	}
-	if err := s.player.Play(ctx, s.cur.URL); err != nil {
+	err := s.player.Play(ctx, cur.URL)
+	if err == nil && ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		if stopErr := s.player.Stop(); stopErr != nil {
+			s.logger.Warn("wake: player stop after failed start failed", "err", stopErr)
+		}
+		s.mu.Lock()
 		s.playError = err.Error()
 		s.standby = true
 		s.source = SourceStandby
 		s.playStatus = StopState
-		s.logger.Warn("wake: audio player could not start the stream", "url", s.cur.URL, "err", err)
+		s.mu.Unlock()
+		s.logger.Warn("wake: audio player could not start the stream", "url", cur.URL, "err", err)
 		return refuse(http.StatusBadGateway, "player-failed", "The audio player on the Raspberry Pi could not start the stream: "+err.Error())
 	}
+	s.mu.Lock()
 	s.playStatus = PlayState
 	s.playError = ""
 	s.playStart = time.Now()
-	s.logger.Info("woke from standby", "title", s.cur.Title)
+	s.mu.Unlock()
+	s.logger.Info("woke from standby", "title", cur.Title)
 	return nil
 }
 
@@ -541,22 +629,26 @@ func (s *Speaker) PlayerEnded() {
 // SetVolume sets the player volume (0-100, clamped) and persists it.
 func (s *Speaker) SetVolume(v int) int {
 	v = clampVolume(v)
+	s.opMu.Lock()
 	s.mu.Lock()
 	s.volume = v
-	_ = s.player.SetVolume(v)
 	s.persistLocked()
 	s.mu.Unlock()
+	_ = s.player.SetVolume(v)
+	s.opMu.Unlock()
 	s.logger.Info("volume set", "value", v)
 	return v
 }
 
 // SetMuted mutes or unmutes the player and persists the flag.
 func (s *Speaker) SetMuted(muted bool) error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
 	s.mu.Lock()
 	s.muted = muted
-	err := s.player.SetMuted(muted)
 	s.persistLocked()
 	s.mu.Unlock()
+	err := s.player.SetMuted(muted)
 	if err != nil {
 		return refuse(http.StatusBadGateway, "player-failed", "The audio player did not take the mute change: "+err.Error())
 	}
@@ -633,6 +725,8 @@ func (s *Speaker) PlayError() string {
 // Close flushes the recent ring and stops the audio player. The HTTP handlers
 // must not be used afterwards.
 func (s *Speaker) Close() error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
 	if s.recent != nil {
 		_ = s.recent.Flush()
 	}

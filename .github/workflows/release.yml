@@ -2468,8 +2468,14 @@ jobs:
           | Speaker software (the app installs it for you) | [streborn-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-armv7l) |
           | Speaker software, ARM64 (reserve) | [streborn-arm64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-arm64) |
           | Speaker software, amd64 (test rig) | [streborn-amd64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-amd64) |
-          | Pi speaker agent (ARMv7l, 32-bit Pi OS) | [streborn-pi-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-pi-armv7l) |
-          | Pi speaker agent (ARM64, 64-bit Pi OS) | [streborn-pi-arm64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-pi-arm64) |
+          MD
+            if [ -f streborn-pi-armv7l ]; then
+              echo "| Pi speaker agent (ARMv7l, 32-bit Pi OS) | [streborn-pi-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-pi-armv7l) |"
+            fi
+            if [ -f streborn-pi-arm64 ]; then
+              echo "| Pi speaker agent (ARM64, 64-bit Pi OS) | [streborn-pi-arm64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-pi-arm64) |"
+            fi
+            cat <<MD
           | Spotify sidecar (go-librespot, ARMv7l) | [go-librespot-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/go-librespot-armv7l) |
           | Checksums | [SHA256SUMS](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/SHA256SUMS) |
           | Machine-readable | [manifest.json](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/manifest.json) |
@@ -2647,8 +2653,11 @@ jobs:
 
       - name: Upload Pi binaries to the release (optional)
         # The experimental Pi build may fail without blocking the release.
-        # Upload only the binaries it actually produced.
+        # Upload only the binaries it actually produced. This step runs after
+        # the release is public and before the website is notified, so a failed
+        # upload must not stop the notification below.
         if: github.event.inputs.version != ''
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PUBLISH_PAT || github.token }}
           VERSION: ${{ needs.build-agent.outputs.version }}
