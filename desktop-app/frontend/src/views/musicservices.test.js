@@ -205,7 +205,9 @@ describe('the heading lines', () => {
 
   it('name the Spotify login of the selected speaker', () => {
     expect(spotifyStateLine({ state: 'in', account: 'user@example.com' }, BOX, t)).toBe('Kitchen: Logged in as user@example.com');
-    expect(spotifyStateLine({ state: 'saved', account: '' }, BOX, t)).toBe('Kitchen: Login saved');
+    expect(spotifyStateLine({ state: 'saved', account: '' }, BOX, t)).toBe('Kitchen: Has an account');
+    // A state, not the confirmation of a login just saved (#1587).
+    expect(spotifyStateLine({ state: 'saved', account: 'user@example.com' }, BOX, t)).toBe('Kitchen: user@example.com');
     expect(spotifyStateLine({ state: 'none' }, BOX, t)).toBe('Kitchen: Not logged in');
     expect(spotifyStateLine({ state: 'offline' }, BOX, t)).toBe('Kitchen: Offline');
     expect(spotifyStateLine(null, BOX, t)).toBe('Kitchen did not answer.');
@@ -216,8 +218,8 @@ describe('the heading lines', () => {
   it('name the plan of a login, Premium or Free, the way the accounts list does', () => {
     expect(spotifyStateLine({ state: 'in', account: '', plan: 'premium' }, BOX, t)).toBe('Kitchen: Logged in · Premium');
     expect(spotifyStateLine({ state: 'in', account: 'user@example.com', plan: 'free' }, BOX, t)).toBe('Kitchen: Logged in as user@example.com · Free');
-    expect(spotifyStateLine({ state: 'saved', account: '', plan: 'premium' }, BOX, t)).toBe('Kitchen: Login saved · Premium');
-    expect(spotifyStateLine({ state: 'saved', account: 'user@example.com', plan: 'free' }, BOX, t)).toBe('Kitchen: Login of user@example.com saved · Free');
+    expect(spotifyStateLine({ state: 'saved', account: '', plan: 'premium' }, BOX, t)).toBe('Kitchen: Has an account · Premium');
+    expect(spotifyStateLine({ state: 'saved', account: 'user@example.com', plan: 'free' }, BOX, t)).toBe('Kitchen: user@example.com · Free');
     // Unknown plan: nothing added.
     expect(spotifyStateLine({ state: 'in', account: '', plan: '' }, BOX, t)).toBe('Kitchen: Logged in');
     // No login, no plan, whatever the row carries.

@@ -61,6 +61,10 @@ const SPOTIFY_PLAN = { premium: 'musicServices.spotify.planPremium', free: 'musi
 // the translator. Without a row the speaker did not answer. A login (logged
 // in or saved) carries its plan after a dot when the speaker named it, the
 // way the Spotify accounts list does: "Kitchen: Logged in · Premium".
+//
+// A stored login is named by its account alone, "Kitchen: Anna · Premium". The
+// line stands there on every visit, and "Login of Anna saved" read like the
+// confirmation of something just done that never went away (#1587).
 export function spotifyStateLine(row, box, tr) {
   const none = noSpeakerLine(box);
   if (none) return tr(none[0], none[1]);
@@ -69,7 +73,7 @@ export function spotifyStateLine(row, box, tr) {
   let st;
   switch (r.state) {
     case 'in': st = r.account ? tr('ui2.spotify.acct.inAs', { account: r.account }) : tr('ui2.spotify.acct.pillIn'); break;
-    case 'saved': st = r.account ? tr('musicServices.spotify.savedAs', { account: r.account }) : tr('ui2.spotify.acct.pillSaved'); break;
+    case 'saved': st = r.account || tr('ui2.spotify.acct.pillSaved'); break;
     case 'none': st = tr('ui2.spotify.acct.pillNone'); break;
     case 'offline': st = tr('ui2.spotify.acct.pillOffline'); break;
     default: return tr('ui2.feedback.acctUnknown', { name });

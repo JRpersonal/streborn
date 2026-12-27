@@ -235,10 +235,12 @@ export async function refreshAccounts() {
   boxes.forEach((b, i) => { if (replies[i].status === 'fulfilled') blocked[b.host] = blockedReasonsFromReply(replies[i].value); });
   accounts.blocked = blocked;
   const reply = (i) => (replies[i].status === 'fulfilled' ? replies[i].value : null);
-  accounts.rows = boxes.map((b, i) => accountRow(b, reply(i), names, stored[b.host], keysKnownFor(b)));
   accounts.model = spotifyAccountsModel(boxes.map((b, i) => ({
     host: b.host, port: b.port, name: labelOf(b), offline: b.offline, reply: reply(i), held: held[b.host], stored: stored[b.host], presets: keysKnownFor(b),
   })), names);
+  // After the model, which has seen every account id: the heading, the notice
+  // and the copy choice then label an account as the list does.
+  accounts.rows = boxes.map((b, i) => accountRow(b, reply(i), names, stored[b.host], keysKnownFor(b)));
   accounts.busy = false;
   paintAccounts();
   return accounts.rows;
