@@ -186,7 +186,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
    value per theme so it stays readable on white and in high contrast. */
 .phone-beta-pill { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px; border:1px solid var(--beta); color:var(--beta); font-size:9px; font-weight:700; letter-spacing:.4px; vertical-align:middle; white-space:nowrap; cursor:help; }
 .phone-beta-pill:empty { display:none; }
-.nowcard { padding:12px 16px 14px; background:linear-gradient(180deg,var(--nowgrad1),var(--nowgrad2)); }
+.nowcard { padding:10px 16px; background:linear-gradient(180deg,var(--nowgrad1),var(--nowgrad2)); }
 /* The station or stream name in Now Playing is in the normal text colour, bold:
    the red accent read as an error there (#1587). Red stays for buttons,
    selection and sliders. */
@@ -236,7 +236,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 /* A track the speaker can jump in (a music-library file, discussion #1207):
    the bar is a slider. The 4px line stays what is drawn; the pseudo-element
    makes it big enough for a thumb. Radio never gets this class. */
-.trackprog .tbar.seek { background:var(--ctl-edge); position:relative; overflow:visible; cursor:pointer; touch-action:none; }
+.trackprog .tbar.seek { position:relative; overflow:visible; cursor:pointer; touch-action:none; background:var(--ctl-edge); }
 .trackprog .tbar.seek::before { content:""; position:absolute; left:0; right:0; top:-12px; bottom:-12px; }
 .trackprog .tbar.seek:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
 .trackprog .tbar.seeking .tfill { transition:none; }
@@ -331,7 +331,7 @@ button.btn:active { background:var(--press); }
 /* Nor does the key beside the editor: it keeps its own height (#1587). */
 #presets:has(.renaming) .preset:not(.renaming) { align-self:start; }
 .grid-note { grid-column:1 / -1; color:var(--muted); font-size:13px; padding:2px 2px 4px; }
-.preset { position:relative; background:var(--card2); border:1px solid var(--ctl-edge); border-radius:10px; padding:14px; cursor:pointer; min-height:80px; display:flex; flex-direction:column; justify-content:center; transition:background .15s, transform .15s; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.preset { position:relative; background:var(--card2); border:1px solid var(--ctl-edge); border-radius:10px; padding:10px 14px; cursor:pointer; min-height:80px; display:flex; flex-direction:column; justify-content:center; transition:background .15s, transform .15s; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .preset.holding { transform:scale(.96); }
 /* Holding a key saves what plays onto it: the key fills from the start edge
    and is full in the moment the save goes out (attachHoldSave sets --hold-ms).
@@ -502,7 +502,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .row2hint { margin:-2px 12px 6px; font-size:12px; line-height:16px; color:var(--muted); }
 /* Under the hint the six empty keys are a little shorter, so it costs
    the page no height and the last keys still end above the tab bar. */
-#presets.row2-empty .preset { min-height:68px; }
+#presets.row2-empty .preset { min-height:60px; }
 .row2hint.save { margin:6px 12px 2px; }
 #row2Hint:not([hidden]) { display:flex; align-items:flex-start; gap:8px; }
 #row2Hint .rh-txt { flex:1; min-width:0; }
@@ -703,10 +703,14 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .scope[hidden] { display:none; }
 /* Volume in two rows: the rockers get full width so they survive 320px at 1.30x
    zoom, where a single row collapsed the slider to a couple of thumb widths. */
-.volrock { display:grid; grid-template-columns:auto 1fr 1fr; gap:8px; margin-bottom:8px; }
-.volrock .btn { min-height:52px; font-size:22px; }
+.volrock { display:grid; grid-template-columns:auto 1fr 1fr; gap:8px; }
+.volrock .btn { min-height:48px; font-size:22px; line-height:1; }
 .volrock #volMute { font-size:18px; padding:6px 14px; }
 .volslide { display:flex; align-items:center; gap:12px; }
+/* The slider is a finger high and the line in it is not: the empty half under
+   the line reaches into the card's padding, which keeps the six keys above the
+   tab bar beside a station's logo (#2796, #1371). */
+.volrock + .volslide { margin-bottom:-8px; }
 .volslide input[type=range] { flex:1 1 auto; min-width:0; accent-color:var(--accent); height:44px; background:transparent; }
 .volslide input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:24px; height:24px; border-radius:50%; background:var(--accent); }
 .volslide input[type=range]::-moz-range-thumb { width:24px; height:24px; border:0; border-radius:50%; background:var(--accent); }
@@ -1061,6 +1065,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
    go under the text there; at large text on a narrow phone the text and its
    buttons go under the picture. */
 .now-row, .now-main { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+.now-main { row-gap:4px; }
 .now-main { flex:1 1 110px; min-width:0; }
 .now-main #status { flex:1 1 110px; min-width:0; }
 .now-main:has(#nowFav:not([hidden])):has(#ssNow:not([hidden])) #status { flex-basis:150px; }

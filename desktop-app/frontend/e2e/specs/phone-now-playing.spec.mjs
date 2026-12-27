@@ -242,6 +242,14 @@ test.describe("a radio station's logo", () => {
       // The buttons go under the text only on a phone.
       if (width < 1000) expect(m.star.top).toBeGreaterThanOrEqual(m.text.bottom);
       else expect(m.star.left).toBeGreaterThanOrEqual(m.text.right);
+      // With a name on one line the six keys still end above the tab bar on a
+      // 390x844 phone (#1371).
+      if (width === 390 && scale === '1') {
+        await play(phone, { ...phone.handler.options.overrides, ...radio('http://127.0.0.1:8888/stream/2', '') });
+        await expect(page.locator('#status .now')).toHaveText('Rock Demo');
+        const [keys, bar] = await page.evaluate(() => [document.getElementById('presets').getBoundingClientRect().bottom, document.querySelector('.tabbar').getBoundingClientRect().top]);
+        expect(keys).toBeLessThanOrEqual(bar);
+      }
       await shoot(page, `now-radio-${width}-${scale}`);
     });
   }
