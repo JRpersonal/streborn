@@ -1579,16 +1579,47 @@ function fitSpeakerLists(lists) {
   const section = lists.closest('.ui2-spk');
   if (section && section !== fitWatched && typeof ResizeObserver === 'function') {
     if (fitWatch) fitWatch.disconnect();
+    // Support STR changes the section's own height, so it is fitted in the
+    // next frame: inside the callback the browser would report a loop.
+    let queued = false;
     fitWatch = new ResizeObserver(() => {
       const l = byId('ui2SpkLists');
-      if (l) fitSpeakerLists(l);
+      if (l) fitRows(l);
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const now = byId('ui2SpkLists');
+        if (now) fitSpeakerLists(now);
+      });
     });
     fitWatch.observe(section);
     fitWatched = section;
   }
+  fitSupport(lists);
+  fitRows(lists);
+}
+
+function fitRows(lists) {
   lists.querySelectorAll(SPK_LISTS).forEach(endOnRow);
   alignRowTransport(lists);
   alignRowUpdate(lists);
+}
+
+// fitSupport puts the three Support STR buttons side by side (.is-compact)
+// as soon as the speakers would have to scroll with the buttons one under the
+// other (Jens, 2026-12-27, on his notebook). Always measured against the tall
+// card, so the answer does not depend on the look it has now. While a search
+// narrows the list the card keeps its look, or it would jump with every key.
+function fitSupport(lists) {
+  const card = byId('ui2Support');
+  if (!card || spkQuery) return;
+  const scrollers = [...lists.querySelectorAll(SPK_LISTS), lists.closest('.ui2-spk'), byId('ui2SideBody')].filter(Boolean);
+  const tops = scrollers.map((el) => el.scrollTop);
+  card.classList.remove('is-compact');
+  lists.querySelectorAll(SPK_LISTS).forEach((el) => { el.style.maxHeight = ''; });
+  card.classList.toggle('is-compact', scrollers.some((el) => el.scrollHeight > el.clientHeight + 1));
+  scrollers.forEach((el, i) => { if (el.scrollTop !== tops[i]) el.scrollTop = tops[i]; });
 }
 
 // alignRowUpdate lays each row's "Update" button exactly over the "Update"
