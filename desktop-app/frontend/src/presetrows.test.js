@@ -20,6 +20,8 @@ import {
   nowKeyTag,
   presetsWithin,
   row2Seen,
+  row2TipClosed,
+  closeRow2Tip,
   rowCount,
   rowSlot,
   rowSlots,
@@ -175,6 +177,17 @@ describe('counts and the New marker', () => {
     const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
     expect(row2Seen(broken)).toBe(false);
     expect(() => markRow2Seen(broken)).not.toThrow();
+  });
+
+  it('keeps the closed tip closed and survives storage that throws', () => {
+    const mem = new Map();
+    const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+    expect(row2TipClosed(storage)).toBe(false);
+    closeRow2Tip(storage);
+    expect(row2TipClosed(storage)).toBe(true);
+    const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+    expect(row2TipClosed(broken)).toBe(false);
+    expect(() => closeRow2Tip(broken)).not.toThrow();
   });
 });
 

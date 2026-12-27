@@ -17,11 +17,13 @@ import {
   ROW_SIZE,
   boxPresetRows,
   clampRow,
+  closeRow2Tip,
   keyLabel,
   keyNum,
   keyNumHTML as rowKeyNumHTML,
   markRow2Seen,
   row2Seen,
+  row2TipClosed,
   rowCount,
   rowCountTitle,
   showNewMarker,
@@ -675,7 +677,8 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
     if (playing) more.push(t('preset.row2.tabPlayingName'));
     const visible = t(row === 2 ? 'preset.row2.tabTwice' : 'preset.row2.tabOnce');
     return `<button type="button" role="tab" class="preset-row-tab" id="presetRowTab${row}" data-row="${row}"`
-      + ` aria-selected="${selected ? 'true' : 'false'}" aria-controls="presets" tabindex="${selected ? '0' : '-1'}">`
+      + ` aria-selected="${selected ? 'true' : 'false'}" aria-controls="presets" tabindex="${selected ? '0' : '-1'}"`
+      + `${row === 2 ? ` title="${escapeAttr(`${t('preset.row2.introBody')}\n${t('preset.row2.introSave')}`)}"` : ''}>`
       + `<span class="prt-label">${escapeHtml(visible)}</span>`
       + (count ? ` <span class="prt-count" title="${escapeAttr(rowCountTitle(count, t))}">${count}</span>` : '')
       + (row === 2 && isNew ? ` <span class="prt-new">${escapeHtml(t('preset.row2.new'))}</span>` : '')
@@ -693,14 +696,18 @@ function renderPresetRowChrome(rows, shownRow, playingRows) {
   if (intro) {
     // How the keys work on the speaker itself (double press plays, tap and
     // hold saves) stays on the row, also once keys are in use: people took 7
-    // to 12 for keys of the app only. The way to the search goes with the
-    // first saved key.
-    const showIntro = shownRow === 2;
+    // to 12 for keys of the app only. Who knows it closes it for good; the
+    // tab's tooltip still says it. The way to the search goes with the first
+    // saved key.
+    const showIntro = shownRow === 2 && !row2TipClosed();
     intro.classList.toggle('hidden', !showIntro);
     intro.innerHTML = showIntro
       ? `<p>${escapeHtml(t('preset.row2.introBody'))}<br>${escapeHtml(t('preset.row2.introSave'))}</p>`
         + (count2 === 0 ? `<button type="button" class="btn btn-mini" id="presetRow2SearchBtn">${escapeHtml(t('preset.row2.introSearch'))}</button>` : '')
+        + `<button type="button" class="row2-tip-close" id="presetRow2TipClose" title="${escapeAttr(t('common.close'))}" aria-label="${escapeAttr(t('common.close'))}">&times;</button>`
       : '';
+    const close = $('presetRow2TipClose');
+    if (close) close.onclick = () => { closeRow2Tip(); intro.classList.add('hidden'); intro.innerHTML = ''; $('presetRowTab2')?.focus(); };
     const go = $('presetRow2SearchBtn');
     if (go) go.onclick = goToStationSearch;
   }

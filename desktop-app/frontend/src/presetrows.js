@@ -168,6 +168,26 @@ export function markRow2Seen(storage) {
   } catch { /* private window or blocked storage: the marker just stays */ }
 }
 
+// TIP_KEY remembers that the user closed the tip on how keys 7 to 12 work on
+// the speaker itself. Per app, for good.
+const TIP_KEY = 'str.presetRow2TipClosed';
+
+export function row2TipClosed(storage) {
+  try {
+    const s = storage === undefined ? globalThis.localStorage : storage;
+    return !!(s && s.getItem(TIP_KEY) === '1');
+  } catch {
+    return false;
+  }
+}
+
+export function closeRow2Tip(storage) {
+  try {
+    const s = storage === undefined ? globalThis.localStorage : storage;
+    if (s) s.setItem(TIP_KEY, '1');
+  } catch { /* blocked storage: the tip comes back with the next start */ }
+}
+
 // showNewMarker: the Twice tab wears "New" while the speaker supports row 2,
 // nothing is on it yet, and the user has never opened it.
 export function showNewMarker(rows, row2Count, seen) {

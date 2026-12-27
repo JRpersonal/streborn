@@ -51,6 +51,15 @@ test.describe('row switch', () => {
     await expect(page.locator('#row2Hint')).toContainText('On the speaker: press key 1 to 6 twice quickly.');
     await expect(page.locator('#row2Save')).toContainText('hold it for about 3 seconds');
     await expect(page.locator('#btnRow2Find')).toBeHidden();
+    if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/tip-phone.png` });
+    // Closed once, the tip stays away on both sides of the keys.
+    await page.locator('#btnRow2Tip').click();
+    await expect(page.locator('#row2Hint')).toBeHidden();
+    await expect(page.locator('#row2Save')).toBeHidden();
+    await seg(page, 1).click();
+    await seg(page, 2).click();
+    await expect(page.locator('#row2Hint')).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('str.remote.row2TipClosed'))).toBe('1');
     // Keys are numbered 1 to 12 (#1077): the tile says "#7", with the press
     // on the remote beside it, and a screen reader hears both.
     await expect(page.locator('#presets .preset').first().locator('.num')).toContainText('#7');

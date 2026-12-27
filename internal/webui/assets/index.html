@@ -483,6 +483,10 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
    the page no height and the last keys still end above the tab bar. */
 #presets.row2-empty .preset { min-height:68px; }
 .row2hint.save { margin:6px 12px 2px; }
+#row2Hint:not([hidden]) { display:flex; align-items:flex-start; gap:8px; }
+#row2Hint .rh-txt { flex:1; min-width:0; }
+.row2hint .rh-x { position:relative; flex:none; width:24px; height:16px; margin:0; padding:0; background:none; border:0; color:var(--muted); font-size:20px; line-height:14px; cursor:pointer; }
+.row2hint .rh-x::after { content:""; position:absolute; left:-10px; right:-10px; top:-14px; bottom:-14px; }
 .row2hint .linkbtn { display:inline; position:relative; padding:0; margin:0; background:none; border:0; font:inherit; color:var(--accent); text-decoration:underline; text-underline-offset:2px; cursor:pointer; white-space:nowrap; }
 /* The link is one line of text; its tap area reaches 40px tall without making the line taller. */
 .row2hint .linkbtn::after { content:""; position:absolute; left:-6px; right:-6px; top:-11px; bottom:-11px; }
@@ -1332,7 +1336,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
      replaces there, then the answer per speaker. Filled by renderXfer*. -->
 <div class="card xfercard" id="xferCard" hidden></div>
 <!-- One line over an empty second row: what it is and where to fill it. -->
-<div class="row2hint" id="row2Hint" hidden><span id="row2HintTxt"></span> <button type="button" class="linkbtn" id="btnRow2Find"></button></div>
+<div class="row2hint" id="row2Hint" hidden><div class="rh-txt"><span id="row2HintTxt"></span> <button type="button" class="linkbtn" id="btnRow2Find"></button></div><button type="button" class="rh-x" id="btnRow2Tip">&times;</button></div>
 <div class="grid" id="presets"></div>
 <div class="row2hint save" id="row2Save" hidden></div>
 
@@ -4454,6 +4458,7 @@ var presetRow = 1;
 // right key and never on "the third tile" of the other row.
 var litSlot = 0;
 var ROW2_SEEN_KEY = 'str.remote.row2Seen';
+var ROW2_TIP_KEY = 'str.remote.row2TipClosed';
 
 function slotRow(n) { return Number(n) > 6 ? 2 : 1; }
 function rowSlots(row) { var o = (row === 2) ? 6 : 0; return [1, 2, 3, 4, 5, 6].map(function (i) { return i + o; }); }
@@ -4494,6 +4499,7 @@ function keyServiceHTML(p) {
 }
 function row2Filled(list) { return (list || []).some(function (p) { return p && p.slot > 6 && p.slot <= 12; }); }
 function row2Seen() { try { return localStorage.getItem(ROW2_SEEN_KEY) === '1'; } catch (e) { return true; } }
+function row2TipClosed() { try { return localStorage.getItem(ROW2_TIP_KEY) === '1'; } catch (e) { return false; } }
 function markRow2Seen() { try { localStorage.setItem(ROW2_SEEN_KEY, '1'); } catch (e) {} }
 
 // buildRowSwitch fills `host` with the two segments. opts.row is the row
@@ -4729,17 +4735,22 @@ function renderPresetGrid() {
   grid.innerHTML = '';
   // The second row says how its keys work on the speaker itself: a double
   // press plays, a tap and a hold saves. It stays once keys are in use,
-  // since people kept taking 7 to 12 for keys of the page only. The link to
-  // the Find tab is there while the row is empty.
+  // since people kept taking 7 to 12 for keys of the page only, until
+  // somebody who knows it closes it. The link to the Find tab is there while
+  // the row is empty.
   var hint = document.getElementById('row2Hint');
   if (hint) {
     var empty2 = row === 2 && !row2Filled(list);
-    hint.hidden = row !== 2;
+    var tip = row === 2 && !row2TipClosed();
+    hint.hidden = !tip;
     grid.classList.toggle('row2-empty', empty2);
     document.getElementById('row2HintTxt').textContent = T.row2Empty;
     var save = document.getElementById('row2Save');
     save.textContent = T.row2Save;
-    save.hidden = row !== 2;
+    save.hidden = !tip;
+    var tipX = document.getElementById('btnRow2Tip');
+    tipX.title = T.xfClose;
+    tipX.setAttribute('aria-label', T.xfClose);
     document.getElementById('btnRow2Find').textContent = T.row2Find;
     document.getElementById('btnRow2Find').hidden = !empty2;
   }
@@ -4814,6 +4825,17 @@ function keepKeyArt(img, p) {
     if (!/^data:/.test(src)) keyArtShown[id] = src;
   });
 }
+// The x puts the tip on how keys 7 to 12 work away for good.
+(function wireRow2Tip() {
+  var x = document.getElementById('btnRow2Tip');
+  if (x) x.addEventListener('click', function () {
+    try { localStorage.setItem(ROW2_TIP_KEY, '1'); } catch (e) {}
+    document.getElementById('row2Hint').hidden = true;
+    document.getElementById('row2Save').hidden = true;
+    var b = document.querySelector('#presetRowSw button[data-row="2"]');
+    if (b) b.focus();
+  });
+})();
 // The hint's link opens the Find tab with the search field ready.
 (function wireRow2Find() {
   var go = document.getElementById('btnRow2Find');
