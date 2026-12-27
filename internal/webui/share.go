@@ -48,6 +48,12 @@ func splitShareData(raw []byte) map[string][]byte {
 // handleShare answers GET /share.json?lang=xx with that language's buttons,
 // English when the language is unknown.
 func (s *Server) handleShare(w http.ResponseWriter, r *http.Request) {
+	serveShare(w, r)
+}
+
+// serveShare writes the share buttons for the requested language. The stick
+// agent and the Raspberry Pi speaker (PhoneSite) both serve it.
+func serveShare(w http.ResponseWriter, r *http.Request) {
 	body, ok := shareByLang[strings.ToLower(r.URL.Query().Get("lang"))]
 	if !ok {
 		body, ok = shareByLang["en"]

@@ -25,6 +25,10 @@ STR runs in a residential LAN and consists of:
 2. A cross-platform desktop application that discovers running
    agents via mDNS and offers a web UI.
 3. A static website that hosts downloads and documentation.
+4. An optional, experimental Raspberry Pi speaker daemon (`streborn-pi`,
+   `cmd/pi`, `internal/pispeaker`). It runs as a normal user, not root,
+   with no Bose firmware and no stick agent, and plays radio streams
+   through mpv or ffplay on the Pi's audio output.
 
 The agent emulates a handful of cloud endpoints which the speaker
 reaches via `127.0.0.1`: a small set of Bose hostnames is pinned to
@@ -49,6 +53,19 @@ redirected any more.
   speaker's own trust store.
 - **GitHub repository** and its CI build artifacts.
 - **Website** that hosts download links.
+- **Raspberry Pi speaker daemon and its audio players (experimental).**
+  `streborn-pi` runs with the privileges of the user who starts it, not
+  root, and stores its settings, presets and recently played list under
+  `~/.config/streborn-pi`. It has no agent OTA, no Spotify engine, no
+  groups and no Bose firmware access. It runs `mpv` or `ffplay` from PATH
+  on stream URLs; every stream is validated, preflighted and fetched
+  through a tokenized loopback-only proxy guarded by
+  `netutil.SafeHTTPURL` and `netutil.DialGuardSSRF`. Both listeners (agent
+  API on `:8888`, emulated Bose API on `:8090`) refuse callers outside
+  the home network and requests carrying proxy headers
+  (`isLocalRequest`), and state-changing browser requests pass the
+  cross-origin guard. Like the rest of STR, the LAN API has no client
+  authentication.
 - **Third-party radio catalogue (radio-browser.info).** Station
   entries (name, tags, homepage, favicon URL, stream URL) are
   community-submitted and fully untrusted. They flow into the desktop
@@ -155,6 +172,16 @@ Each boundary is covered in detail in
   through the stream proxy (including HLS playlist segments) is
   restricted to `http`/`https` schemes (`safeHTTPURL`), so `file://`
   and friends never reach the Bose renderer.
+- The experimental Raspberry Pi speaker (`cmd/pi`, `internal/pispeaker`)
+  applies the LAN and cross-origin guards to both its listeners through
+  `webui.GuardHandler`: requests must come directly from the home network
+  (`isLocalRequest`, no proxy headers) and state-changing browser requests
+  must pass the cross-origin guard. Stream URLs are checked with
+  `SafeHTTPURL`, preflighted through `netutil.GuardedClient` and played
+  through a tokenized loopback-only proxy that dials with
+  `DialGuardSSRF`, so the Pi's audio player cannot be pointed at loopback,
+  link-local or cloud-metadata services. Private LAN stream sources stay
+  reachable.
 - State-changing and diagnostic webui endpoints (agent OTA update,
   reboot, WLAN reconfigure, AirPlay toggle, debug state, the webhook
   settings and their test button) only
@@ -457,6 +484,9 @@ those paths require coordinated review per `.github/CODEOWNERS`.
   speaker" above).
 - STR does not sandbox the desktop application. It runs with the
   privileges of the user who launched it.
+- The Raspberry Pi speaker daemon (experimental) does not sandbox mpv or
+  ffplay and does not use root. Its `:8888` and `:8090` listeners are
+  LAN-only and unauthenticated; do not expose them to the internet.
 - STR does not attempt to verify the integrity of the stock speaker
   firmware. If the firmware is compromised, STR cannot detect it.
 

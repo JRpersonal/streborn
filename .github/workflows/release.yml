@@ -2,6 +2,8 @@ name: release
 
 # Triggered by signed tags vX.Y.Z. Produces:
 #   - streborn-armv7l                  (stick agent for the Bose speaker hardware)
+#   - streborn-pi-arm64                (Raspberry Pi speaker agent, 64-bit Pi OS)
+#   - streborn-pi-armv7l               (Raspberry Pi speaker agent, 32-bit Pi OS)
 #   - STR-Windows.exe                  (desktop app, Windows x64)
 #   - STR-macOS.dmg                    (desktop app, universal Mac binary inside a DMG)
 #   - STR-macOS.zip                    (same signed app, for the in-app update's bundle swap)
@@ -446,6 +448,128 @@ jobs:
           path: |
             out/str-shim.so
             out/str-shim.so.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+  # 2a-ter. Build the Raspberry Pi speaker agent (cmd/pi, docs/PI-SPEAKER.md)
+  # for 64-bit Raspberry Pi OS (arm64) and 32-bit Raspberry Pi OS (armv7l).
+  # It is a standalone daemon, not the SoundTouch stick agent: it has no
+  # Spotify engine and no multiroom groups. Experimental: the job may fail on
+  # its own without blocking the release; its binaries and manifest entries
+  # are included only when the build produced them.
+  # GOARM=7 matches the Makefile's build-pi-arm target; the stick agent's
+  # GOARM=5 rule does not apply to Raspberry Pi OS.
+  build-pi:
+    needs: verify-source
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goarch: arm64
+            suffix: arm64
+          - goarch: arm
+            goarm: "7"
+            suffix: armv7l
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "stable"
+          cache: true
+
+      - name: Derive version and build stamp
+        id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          BUILD_STAMP: ${{ needs.verify-source.outputs.build_stamp }}
+        run: |
+          # Same three ways in as build-agent: tag, dispatch input, dev build.
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/}"
+          elif [[ -n "${INPUT_VERSION}" ]]; then
+            VERSION="${INPUT_VERSION}"
+          else
+            VERSION="dev-$(git rev-parse --short HEAD)"
+          fi
+          # Validate any tag- or input-supplied version against a strict
+          # semver pattern, like build-agent.
+          if [[ "${GITHUB_REF}" == refs/tags/* || -n "${INPUT_VERSION}" ]]; then
+            if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::version '$VERSION' does not match vX.Y.Z[-suffix]"
+              exit 1
+            fi
+          fi
+          # From verify-source, so the Pi binaries carry the same stamp as
+          # the stick agent and the desktop apps.
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build_stamp=${BUILD_STAMP}" >> "$GITHUB_OUTPUT"
+
+      - name: Build Pi agent
+        env:
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          CGO_ENABLED: "0"
+          # Keep in sync with the Makefile (AGENT_GOEXPERIMENT), build.yml and
+          # the stick agent build above.
+          GOEXPERIMENT: nojsonv2
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_STAMP: ${{ steps.version.outputs.build_stamp }}
+        run: |
+          mkdir -p out
+          go build \
+            -trimpath \
+            -buildvcs=true \
+            -ldflags="-s -w -X main.version=${VERSION} -X main.buildStamp=${BUILD_STAMP}" \
+            -o "out/streborn-pi-${{ matrix.suffix }}" \
+            ./cmd/pi
+
+      - name: Verify Pi agent version stamp
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_STAMP: ${{ steps.version.outputs.build_stamp }}
+        run: |
+          OUT="out/streborn-pi-${{ matrix.suffix }}"
+          if ! grep -q "${VERSION}" "${OUT}"; then
+            echo "::error::Pi agent binary ${OUT} does not contain version string ${VERSION}; ldflags not applied"
+            exit 1
+          fi
+          if ! grep -q "${BUILD_STAMP}" "${OUT}"; then
+            echo "::error::Pi agent binary ${OUT} does not contain build stamp ${BUILD_STAMP}; ldflags not applied"
+            exit 1
+          fi
+          echo "Pi agent ${OUT} contains version=${VERSION} build=${BUILD_STAMP}"
+
+      - name: SHA256
+        run: |
+          cd out
+          sha256sum "streborn-pi-${{ matrix.suffix }}" > "streborn-pi-${{ matrix.suffix }}.sha256"
+          cat "streborn-pi-${{ matrix.suffix }}.sha256"
+
+      - name: Sigstore attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: out/streborn-pi-${{ matrix.suffix }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pi-agent-${{ matrix.suffix }}
+          path: |
+            out/streborn-pi-${{ matrix.suffix }}
+            out/streborn-pi-${{ matrix.suffix }}.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -1879,6 +2003,7 @@ jobs:
   release:
     needs:
       - build-agent
+      - build-pi
       - build-go-librespot
       - build-desktop-windows
       - build-desktop-linux
@@ -1895,9 +2020,10 @@ jobs:
     # sign-windows is allowed to be SKIPPED, but ONLY on a dry-run: a skipped
     # signing job on a real release means the build would go out unsigned, and
     # the guard step below turns that into a hard failure rather than a quietly
-    # unsigned download. Every build job must still have succeeded; the explicit
-    # result checks are required because a skipped job in `needs` would
-    # otherwise skip this job entirely.
+    # unsigned download. Every required build job must still have succeeded;
+    # the explicit result checks are required because a skipped job in `needs`
+    # would otherwise skip this job entirely. The experimental build-pi job is
+    # allowed to fail (continue-on-error) and is not checked here.
     if: |
       !cancelled() &&
       (github.event_name == 'workflow_dispatch' ||
@@ -2170,6 +2296,24 @@ jobs:
             "verify_with_gh_cli": "gh attestation verify <file> --owner ${GITHUB_REPOSITORY_OWNER}"
           }
           JSON
+          # Pi artifacts are optional (experimental): include each manifest
+          # entry only when its binary exists and has a SHA256SUMS line.
+          for arch in armv7l arm64; do
+            pi_file="streborn-pi-${arch}"
+            case "${arch}" in
+              armv7l) pi_purpose="Raspberry Pi speaker agent (32-bit Raspberry Pi OS)" ;;
+              arm64)  pi_purpose="Raspberry Pi speaker agent (64-bit Raspberry Pi OS)" ;;
+            esac
+            if [ -f "${pi_file}" ] && [ -n "$(sha "${pi_file}")" ]; then
+              jq --arg base "${BASE}" --arg latest "${LATEST_BASE}" \
+                 --arg sha "$(sha "${pi_file}")" --arg arch "${arch}" \
+                 --arg file "${pi_file}" --arg purpose "${pi_purpose}" \
+                 '.artifacts["pi_agent_" + $arch] = {url: ($base + "/" + $file), latest_url: ($latest + "/" + $file), sha256: $sha, platform: "linux", arch: $arch, filename: $file, purpose: $purpose}' \
+                 manifest.json > manifest.tmp && mv manifest.tmp manifest.json
+            else
+              echo "::warning::${pi_file} was not built; manifest has no pi_agent_${arch} entry"
+            fi
+          done
           # Merge the generated change notes ({markdown, items}) under
           # "notes" so the website and the desktop app read the same
           # source of truth. jq is preinstalled on ubuntu runners.
@@ -2324,6 +2468,8 @@ jobs:
           | Speaker software (the app installs it for you) | [streborn-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-armv7l) |
           | Speaker software, ARM64 (reserve) | [streborn-arm64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-arm64) |
           | Speaker software, amd64 (test rig) | [streborn-amd64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-amd64) |
+          | Pi speaker agent (ARMv7l, 32-bit Pi OS) | [streborn-pi-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-pi-armv7l) |
+          | Pi speaker agent (ARM64, 64-bit Pi OS) | [streborn-pi-arm64](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/streborn-pi-arm64) |
           | Spotify sidecar (go-librespot, ARMv7l) | [go-librespot-armv7l](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/go-librespot-armv7l) |
           | Checksums | [SHA256SUMS](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/SHA256SUMS) |
           | Machine-readable | [manifest.json](https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/manifest.json) |
@@ -2498,6 +2644,26 @@ jobs:
           # reads from them) skips pre-releases entirely.
           prerelease: ${{ inputs.preview == true }}
           make_latest: ${{ inputs.preview == true && 'false' || 'legacy' }}
+
+      - name: Upload Pi binaries to the release (optional)
+        # The experimental Pi build may fail without blocking the release.
+        # Upload only the binaries it actually produced.
+        if: github.event.inputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PUBLISH_PAT || github.token }}
+          VERSION: ${{ needs.build-agent.outputs.version }}
+        run: |
+          files=()
+          for f in dist/streborn-pi-armv7l dist/streborn-pi-arm64; do
+            if [ -f "${f}" ]; then
+              files+=("${f}")
+            fi
+          done
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::warning::Pi binaries were not built; the release has no Pi assets"
+            exit 0
+          fi
+          gh release upload "${VERSION}" "${files[@]}" --clobber --repo "${GITHUB_REPOSITORY}"
 
       # Releases created via the default GITHUB_TOKEN deliberately do
       # NOT fire `release: published` workflow triggers downstream — a

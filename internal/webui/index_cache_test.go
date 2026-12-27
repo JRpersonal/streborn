@@ -225,7 +225,7 @@ func TestIndexCacheFollowsASpeakerRename(t *testing.T) {
 	if again.Header().Get("ETag") != first.Header().Get("ETag") {
 		t.Error("the same name produced a different tag on the second open")
 	}
-	if n := len(s.indexPages); n != 1 {
+	if n := len(s.indexPages.pages); n != 1 {
 		t.Errorf("cache holds %d pages after two opens of one name, want 1", n)
 	}
 
@@ -248,7 +248,7 @@ func TestIndexCacheFollowsASpeakerRename(t *testing.T) {
 		name = "Room " + strconv.Itoa(i)
 		getIndex(t, s, nil)
 	}
-	if n := len(s.indexPages); n > indexPageCap {
+	if n := len(s.indexPages.pages); n > indexPageCap {
 		t.Errorf("cache holds %d pages, cap is %d", n, indexPageCap)
 	}
 }

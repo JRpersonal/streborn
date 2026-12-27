@@ -491,22 +491,29 @@ func renderIndexPage(name string) (*indexPage, error) {
 	return p, nil
 }
 
-// indexPageFor returns the rendered page for the speaker's current name,
-// building and remembering it on first use.
-func (s *Server) indexPageFor(name string) (*indexPage, error) {
-	s.indexMu.Lock()
-	defer s.indexMu.Unlock()
-	if p := s.indexPages[name]; p != nil {
+// indexPageCache holds the rendered phone remote pages, one per speaker name.
+// The stick agent and the Raspberry Pi speaker (PhoneSite) each own one.
+type indexPageCache struct {
+	mu    sync.Mutex
+	pages map[string]*indexPage
+}
+
+// get returns the rendered page for name, building and remembering it on first
+// use.
+func (c *indexPageCache) get(name string) (*indexPage, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if p := c.pages[name]; p != nil {
 		return p, nil
 	}
 	p, err := renderIndexPage(name)
 	if err != nil {
 		return nil, err
 	}
-	if s.indexPages == nil || len(s.indexPages) >= indexPageCap {
-		s.indexPages = make(map[string]*indexPage, indexPageCap)
+	if c.pages == nil || len(c.pages) >= indexPageCap {
+		c.pages = make(map[string]*indexPage, indexPageCap)
 	}
-	s.indexPages[name] = p
+	c.pages[name] = p
 	return p, nil
 }
 
@@ -534,12 +541,35 @@ func acceptsGzip(accept string) bool {
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	s.noteStrayBoxRequest(r)
 	s.notePhoneLanguage(r.Header.Get("Accept-Language"))
-	p, err := s.indexPageFor(s.remoteDisplayName())
+	p, err := s.indexPages.get(s.remoteDisplayName())
 	if err != nil {
 		s.logger.Error("webui: embedded phone page unreadable", "err", err)
 		http.Error(w, "phone remote unavailable", http.StatusInternalServerError)
 		return
 	}
+	serveIndexPage(w, r, p)
+}
+
+// serveIndexPage writes the rendered page p for r, gzip-compressed when the
+// client accepts it. The stick agent (Server.handleIndex) and the Raspberry Pi
+// speaker (PhoneSite) both serve the page through it.
+//
+// The page once carried NO caching instruction at all: no Cache-Control, no
+// ETag, no Last-Modified. A browser then applies its own heuristic and may
+// hold the page for a long time, so an agent update that changes the remote
+// stays invisible until someone knows to force a reload. Caught live on
+// 2026-08-06: the box was already serving a corrected page while the browser
+// kept showing the old one. On a page saved to the home screen that is worse,
+// because there is no reload button to reach for.
+//
+// no-cache, not no-store: the browser must revalidate every time, but a
+// speaker that has not changed answers 304 with no body, so the common case
+// stays as cheap as a cache hit. The tag covers the name substitution, since
+// two speakers serve different bytes from the same build, and the encoding,
+// since the compressed and the plain page are different bytes too. Vary is
+// set on every answer, the 304 included, so a cache keys the page on the
+// encoding it asked for and a home-screen app never gets the other one.
+func serveIndexPage(w http.ResponseWriter, r *http.Request, p *indexPage) {
 	etag := p.etagPlain
 	gz := acceptsGzip(r.Header.Get("Accept-Encoding"))
 	if gz {
@@ -547,21 +577,6 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	// The page carried NO caching instruction at all: no Cache-Control, no
-	// ETag, no Last-Modified. A browser then applies its own heuristic and may
-	// hold the page for a long time, so an agent update that changes the remote
-	// stays invisible until someone knows to force a reload. Caught live on
-	// 2026-08-06: the box was already serving a corrected page while the
-	// browser kept showing the old one. On a page saved to the home screen that
-	// is worse, because there is no reload button to reach for.
-	//
-	// no-cache, not no-store: the browser must revalidate every time, but a
-	// speaker that has not changed answers 304 with no body, so the common case
-	// stays as cheap as a cache hit. The tag covers the name substitution, since
-	// two speakers serve different bytes from the same build, and the encoding,
-	// since the compressed and the plain page are different bytes too. Vary is
-	// set on every answer, the 304 included, so a cache keys the page on the
-	// encoding it asked for and a home-screen app never gets the other one.
 	h.Set("ETag", etag)
 	h.Set("Cache-Control", "no-cache")
 	h.Set("Vary", "Accept-Encoding")
@@ -585,13 +600,10 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	zr, err := gzip.NewReader(bytes.NewReader(p.gzipped))
 	if err != nil {
-		s.logger.Error("webui: embedded phone page unreadable", "err", err)
 		http.Error(w, "phone remote unavailable", http.StatusInternalServerError)
 		return
 	}
-	if _, err := io.Copy(w, zr); err != nil {
-		s.logger.Debug("webui: plain phone page write ended early", "err", err)
-	}
+	_, _ = io.Copy(w, zr)
 }
 
 // indexETag is a strong validator for a body: the first 8 bytes of its
@@ -672,9 +684,16 @@ func (s *Server) handlePeerForget(w http.ResponseWriter, r *http.Request) {
 // origin); the generic branding is only the fallback while the box name is
 // unknown. Cache short: a rename should reach the next home-screen save.
 func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
+	serveManifest(w, s.remoteDisplayName())
+}
+
+// serveManifest writes the PWA manifest for the speaker named n (empty when
+// the speaker has no name yet). The stick agent and the Raspberry Pi speaker
+// (PhoneSite) both serve it.
+func serveManifest(w http.ResponseWriter, n string) {
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	name, short := "ST Reborn", "STR"
-	if n := s.remoteDisplayName(); n != "" {
+	if n != "" {
 		name = n
 		// short_name shows under the icon; Android truncates around 12-15
 		// characters itself, but a deliberate cap keeps the label readable.
@@ -718,16 +737,20 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 // the PWA manifest icon). Tiny (a few KB) and cached hard to spare the NAND-bound
 // box repeat reads.
 func (s *Server) handleIcon(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Cache-Control", "public, max-age=604800, immutable")
-	_, _ = w.Write(iconPNG)
+	serveIcon(w, iconPNG)
 }
 
 // handleIconLarge serves the 1024x1024 icon for the PWA manifest's >= 512px slot.
 func (s *Server) handleIconLarge(w http.ResponseWriter, _ *http.Request) {
+	serveIcon(w, iconLargePNG)
+}
+
+// serveIcon writes one embedded PNG icon with a long cache life. Tiny (a few
+// KB) and cached hard to spare the NAND-bound box repeat reads.
+func serveIcon(w http.ResponseWriter, data []byte) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "public, max-age=604800, immutable")
-	_, _ = w.Write(iconLargePNG)
+	_, _ = w.Write(data)
 }
 
 // notePhoneLanguage remembers what the browser asked for, so a diagnostic can
