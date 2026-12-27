@@ -491,7 +491,24 @@ release.
   (set up STR).
 - **One place for updates**, for the app and every speaker, matching the
   speaker self-update from the phone (docs/SELF-UPDATE.md).
-- **Spotify with keys:** put the playlist that is playing on a key directly.
+- **Spotify with keys** (27 December 2026): the Spotify view says in two or
+  three steps how a playlist gets onto a key: start it in the Spotify app on
+  the entry ending in (STR), hold a key, and for keys 7 to 12 tap and hold.
+  While Spotify plays, one line names it, links its page and leads to the keys
+  on Radio. The card used to have a key picker of its own, a second way to do
+  what the keys do (`views/spotifyui2.js`).
+- **Spotify accounts, one row per account** (27 December 2026). Whoever opens
+  the card wants to know which accounts can play and which cannot, not which
+  speaker is "signed in" and which has a "login saved". Each row says the
+  plan, whether the account can play and why not (Free, refused by Spotify,
+  nobody signed in with it), and on which speakers it is missing. The ones
+  that cannot play come last. Accounts are merged by id, never by name, and
+  the id stays off the screen. A speaker that is off or did not answer is
+  "not checked", never "missing". The x removes an account from every speaker
+  that has it, after a question that names them. The copy stands out only
+  while an account is missing somewhere, names those speakers and says what
+  it is good for; with nothing to copy it is not there
+  (`views/spotifyaccountsmodel.js`).
 - **Play/Pause on every playing row of the sidebar** (15 November 2026).
   A single speaker, a group's master and a stereo pair that play (or are
   paused) carry their own round Play/Pause over the speaker's drawing
@@ -531,6 +548,13 @@ release.
   #1587) the title has a line of its own across the Now Playing column, and
   "playing", the key, the bitrate or time and this button share the line
   under it; wider windows keep the one line.
+- **From the player to Spotify** (27 December 2026). While Spotify plays, a
+  click on the cover opens the album's page on open.spotify.com, and the
+  playlist, album or artist in the title is a link to its page. The agent
+  reports `trackUri` and `albumUri` in `/spotify/info`; without them the cover
+  leads to the album being played, else to the song, else nowhere, and only a
+  linked cover has the link cursor, a name and a place in the Tab order
+  (`spotifylinks.js`, `nowcover.js`). The bar is no taller for it.
 - **Assigning keys in one place** (15 November 2026). Keys and alarms opens
   with the speaker's keys (both rows where the speaker keeps a second one)
   next to a source browser: Radio (favourites and a station search), Library

@@ -7,11 +7,10 @@
 // now-playing and the agent's /spotify/info), nothing new is asked.
 
 import { labelOf } from '../boxes.js';
-import { escapeHtml, isLibraryPreset, spotifySaveContextURI } from '../utils.js';
-import { ROW_SIZE, slotRow } from '../presetrows.js';
+import { spotifySaveContextURI } from '../utils.js';
 import { spotifyAccountLabel } from '../spotifyaccountlabel.js';
-import { blockedAccountIds, blockedAccountsFromReply, blockedReasonText, refusalFromReply } from '../spotifyrefused.js';
-import { spotifyKeyHoldsContext } from '../spotifynowplaying.js';
+import { blockedAccountsFromReply, blockedReasonText, refusalFromReply } from '../spotifyrefused.js';
+import { spotifyContextURL } from '../spotifylinks.js';
 
 // A location of this shape is Spotify on the speaker: STR's own engine stream
 // or the speaker's native Spotify entry. The same test savePresetCase makes
@@ -35,78 +34,17 @@ export function spotifyContextKind(uri) {
 // spotifyPlaying reads the selected speaker's now-playing. playing is true
 // while Spotify plays (or is paused) on it; uri is the context a key would get,
 // '' when the speaker has not told it yet (the save path asks the speaker again
-// and says so if it still cannot tell). account is the Spotify account STR's
-// engine plays under, and only while the speaker plays the engine's stream:
-// the speaker's own Spotify entry names no account, and the engine's login
-// says nothing about who plays there ('' then).
+// and says so if it still cannot tell). url is its page on
+// open.spotify.com, '' when it has none the app is sure of (spotifylinks.js).
 export function spotifyPlaying(s) {
   const st = s || {};
   const loc = st.nowLocation || '';
   if (!SPOTIFY_LOCATION.test(loc) || IDLE_STATES.has(st.nowPlayState || '')) {
-    return { playing: false, name: '', uri: '', kind: '', account: '' };
+    return { playing: false, name: '', uri: '', kind: '', url: '' };
   }
   const uri = spotifySaveContextURI(st.nowSource, loc, st.spotifyNow ? st.spotifyNow.context : '');
-  const engine = /\/spotify\/stream/.test(loc);
-  const account = engine && st.spotifyNow ? String(st.spotifyNow.account || '').trim() : '';
-  return { playing: true, name: String(st.nowName || '').trim(), uri, kind: spotifyContextKind(uri), account };
-}
-
-// keySlots is the keys of the selected speaker as the view draws them, in
-// order, an empty key included: six, or twelve on a speaker that keeps the
-// second row (rows 2, #1110: slots 7 to 12 are keys 1 to 6 pressed twice).
-// here is true on the key that already holds the playing context, which the
-// speaker would refuse to store a second time. account is the account that
-// plays ('' when unknown): Liked Songs has one URI for every account, so a key
-// holding another member's Liked Songs is not "here" (#2229,
-// spotifyKeyHoldsContext).
-export function keySlots(presets, uri, rows = 1, account = '') {
-  const list = Array.isArray(presets) ? presets : [];
-  const out = [];
-  const max = (rows >= 2 ? 2 : 1) * ROW_SIZE;
-  for (let slot = 1; slot <= max; slot++) {
-    const p = list.find((x) => x && x.slot === slot) || null;
-    const name = p ? String(p.name || '').trim() : '';
-    out.push({
-      slot,
-      row: slotRow(slot),
-      name,
-      empty: !p || !name,
-      spotify: !!p && p.type === 'spotify',
-      // What a filled key plays, so the view names it the way it names
-      // Spotify (#1587): a music-library track, album or folder, or a station.
-      // A native service key (Pandora and the like) is neither.
-      library: !!p && p.type !== 'spotify' && isLibraryPreset(p),
-      radio: !!p && (!p.type || p.type === 'radio') && !isLibraryPreset(p),
-      here: !!uri && spotifyKeyHoldsContext(p, uri, account),
-    });
-  }
-  return out;
-}
-
-// accountText is the line under a row's pill, '' when there is nothing to add
-// to it: a speaker logged in under an account whose name is not known says
-// "Logged in" in its pill already, and a promise that the name would follow
-// held for nobody whose speaker Spotify kept answering with 429 (discussion
-// #1077).
-export function accountText(r, tr) {
-  switch (r.state) {
-    case 'in': return r.account ? tr('ui2.spotify.acct.inAs', { account: r.account }) : '';
-    case 'saved': return r.account ? tr('ui2.spotify.acct.savedAs', { account: r.account }) : tr('ui2.spotify.acct.saved');
-    case 'none': return tr('ui2.spotify.acct.none', { name: r.name });
-    case 'offline': return tr('ui2.spotify.acct.offline', { name: r.name });
-    // No answer: said plainly, with the speaker's own page as the way on
-    // (acctOpenHTML), never a pointer to settings somewhere else.
-    default: return tr('ui2.feedback.acctUnknown', { name: r.name });
-  }
-}
-
-// accountLineHTML is the line under a row's pill: the account text and the
-// plan after it, the plan alone when there is no text (no leading dot), and
-// nothing at all when both are empty.
-export function accountLineHTML(text, plan, free) {
-  if (!text && !plan) return '';
-  const planHTML = plan ? `<span class="sp2-acct-plan${free ? ' is-free' : ''}">${text ? ' · ' : ''}${escapeHtml(plan)}</span>` : '';
-  return `<p class="sp2-acct-line">${escapeHtml(text)}${planHTML}</p>`;
+  const album = /\/spotify\/stream/.test(loc) && st.spotifyNow ? st.spotifyNow.albumUri : '';
+  return { playing: true, name: String(st.nowName || '').trim(), uri, kind: spotifyContextKind(uri), url: spotifyContextURL(uri, album) };
 }
 
 // accountRow turns one speaker's /spotify/info answer into its row in the
@@ -127,12 +65,10 @@ export function accountLineHTML(text, plan, free) {
 //
 // blocked is every account the speaker knows Spotify blocks, the one logged in
 // now or not (spotifyrefused.js blockedAccountsFromReply), [] on an older
-// agent. An account listed there is left out of others, so no account is
-// named twice.
+// agent.
 //
 // plan is 'premium', 'free' (a key cannot start a playlist then) or '' when the
-// speaker could not find out. others are the other accounts the speaker keeps
-// a login for, by name.
+// speaker could not find out.
 //
 // stored is the id of the account the speaker's stored login belongs to, as
 // the app read it from the speaker (SpotifyStoredLogins), '' when it holds
@@ -145,33 +81,18 @@ export function accountLineHTML(text, plan, free) {
 // keysKnownFor), undefined otherwise: with them, each blocked
 // account also says which keys play with it (blockedAccountsFromReply), so
 // one without a known name is named by its keys.
-//
-// held is every login the speaker keeps, [{account, active, name}], from an
-// agent that can list them (SpotifyStoredLogins' accounts), undefined from an
-// older one. With it, others are exactly the stored logins beside the one the
-// speaker plays with, by name or the start of the id, instead of the accounts
-// the speaker merely learned a name for: after copying two accounts the list
-// named only one (Jens, 2026-12-20).
-export function accountRow(box, reply, names, stored, presets, held) {
-  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', others: [], othersPlay: false, refused: false, refusal: null, blocked: [] };
+export function accountRow(box, reply, names, stored, presets) {
+  const row = { host: box.host, port: box.port, name: labelOf(box), state: 'unknown', account: '', plan: '', refused: false, refusal: null, blocked: [] };
   if (box.offline) return { ...row, state: 'offline' };
   const np = reply || null;
   const canRecall = np && np.canRecall !== null && np.canRecall !== undefined ? !!np.canRecall : undefined;
   const id = np ? String(np.account || '').trim() : '';
   const kept = String(stored || '').trim();
-  const heldNames = {};
-  for (const l of Array.isArray(held) ? held : []) {
-    const n = String((l && l.name) || '').trim();
-    if (l && l.account && n) heldNames[l.account] = n;
-  }
   if (!np || (!id && canRecall === undefined)) {
     if (!kept) return row;
-    const known0 = { ...heldNames, ...(names || {}) };
-    const saved = { ...row, state: 'saved', account: spotifyAccountLabel(kept, known0), others: heldOthers(held, kept, known0, new Set()) };
-    if (Array.isArray(held)) saved.logins = rowLogins(held, kept, saved, null, known0, presets);
-    return saved;
+    return { ...row, state: 'saved', account: spotifyAccountLabel(kept, names || {}) };
   }
-  const known = { ...heldNames, ...(names || {}), ...(np.accountNames || {}) };
+  const known = { ...(names || {}), ...(np.accountNames || {}) };
   if (id) {
     row.state = 'in';
     row.account = spotifyAccountLabel(id, known);
@@ -182,101 +103,10 @@ export function accountRow(box, reply, names, stored, presets, held) {
   row.refusal = refusalFromReply(np);
   row.refused = !!row.refusal;
   row.blocked = blockedAccountsFromReply(np, known, presets);
-  const blockedIds = blockedAccountIds(np);
   const product = String(np.product || '').toLowerCase();
   if (product === 'premium') row.plan = 'premium';
   else if (product === 'free' || product === 'open' || np.premiumRequired) row.plan = 'free';
-  const others = new Set();
-  for (const [k, v] of Object.entries(np.accountNames || {})) {
-    const n = String(v || '').trim();
-    if (k !== id && n && n !== row.account && !blockedIds.has(k)) others.add(n);
-  }
-  row.others = [...others].sort((a, b) => a.localeCompare(b));
-  if (Array.isArray(held)) row.others = heldOthers(held, id || kept, known, blockedIds);
-  row.othersPlay = othersPlay(np.blockedAccounts, held, id || kept, blockedIds, presets);
-  if (Array.isArray(held)) row.logins = rowLogins(held, id || kept, row, np, known, presets);
   return row;
-}
-
-// rowLogins is every login the speaker keeps as the list draws it, one line
-// per account with its x (#2584): the one it is logged in as first, then the
-// others by name. id is what the x hands to the speaker and never goes on
-// screen. blocked is that account's own entry of the speaker's blocked list;
-// the row's list leaves it out then (listed), so no account is named twice.
-function rowLogins(held, current, row, np, known, presets) {
-  const cur = String(current || '').trim();
-  const low = (v) => String(v || '').trim().toLowerCase();
-  const seen = new Set();
-  const out = [];
-  const add = (id, plan) => {
-    if (!id || seen.has(low(id))) return;
-    seen.add(low(id));
-    // The id stays out of anything that lists or prints the row.
-    const l = Object.defineProperty({}, 'id', { value: id });
-    Object.assign(l, { label: spotifyAccountLabel(id, known), current: low(id) === low(cur), plan: '' });
-    if (l.current) l.plan = row.plan;
-    if (!l.plan && plan) l.plan = low(plan) === 'premium' ? 'premium' : 'free';
-    const entry = !l.current && np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts.find((b) => b && b.account === id) : null;
-    if (entry) {
-      [l.blocked] = blockedAccountsFromReply({ ...np, blockedAccounts: [entry] }, known, presets);
-      const twin = l.blocked && row.blocked.find((b) => JSON.stringify(b) === JSON.stringify(l.blocked));
-      if (twin) twin.listed = true;
-    }
-    out.push(l);
-  };
-  add(cur, '');
-  for (const l of held) add(String((l && l.account) || '').trim(), l && l.plan);
-  for (const l of out) {
-    const h = held.find((x) => x && low(x.account) === low(l.id));
-    if (!l.plan && h && h.plan) l.plan = low(h.plan) === 'premium' ? 'premium' : 'free';
-  }
-  return out.sort((a, b) => (b.current - a.current) || a.label.localeCompare(b.label));
-}
-
-// othersPlay says whether a Spotify key on the speaker still plays while the
-// account logged in now cannot (a free one): the speaker says a blocked
-// account's keys play with another account it knows to work (keysPlay in its
-// own blockedAccounts, read raw: the list drawn leaves it off the logged-in
-// account, whose own notice is about what plays now), or
-// another login the speaker holds, which Spotify does not block, has a key
-// of its own here. held is the speaker's logins (an agent that lists them
-// all), presets its keys; without either only the speaker's keysPlay counts. Keys saved with
-// a Premium account that is not signed in on the speaker play with the free
-// one and stay silent, so "Premium keys still play" was wrong there
-// (discussion #2737).
-function othersPlay(blocked, held, current, blockedIds, presets) {
-  if ((Array.isArray(blocked) ? blocked : []).some((b) => b && b.keysPlay)) return true;
-  if (!Array.isArray(held) || !Array.isArray(presets)) return false;
-  const cur = String(current || '').trim().toLowerCase();
-  const keyed = new Set(presets
-    .filter((p) => p && p.type === 'spotify')
-    .map((p) => String(p.account || '').trim().toLowerCase())
-    .filter(Boolean));
-  return held.some((l) => {
-    const acct = String((l && l.account) || '').trim();
-    return !!acct && acct.toLowerCase() !== cur && !(l && l.active) && !blockedIds.has(acct) && keyed.has(acct.toLowerCase());
-  });
-}
-
-// freePlanKey is the i18n key of a Free account row's plan line: keys of
-// another account signed in here still play (othersPlay), or every Spotify
-// key stays silent until a Premium account is signed in on the speaker.
-export function freePlanKey(row) {
-  return row && row.othersPlay ? 'ui2.spotify.acct.freeOthersPlay' : 'ui2.spotify.acct.freeSilent';
-}
-
-// heldOthers are the stored logins of a speaker beside the one it plays with
-// (current), as labels, sorted; an account Spotify blocks is listed with its
-// badge instead (blocked), so it is left out here.
-function heldOthers(held, current, known, blockedIds) {
-  const cur = String(current || '').trim().toLowerCase();
-  const out = new Set();
-  for (const l of Array.isArray(held) ? held : []) {
-    const acct = String((l && l.account) || '').trim();
-    if (!acct || acct.toLowerCase() === cur || (l && l.active) || blockedIds.has(acct)) continue;
-    out.add(spotifyAccountLabel(acct, known));
-  }
-  return [...out].sort((a, b) => a.localeCompare(b));
 }
 
 // syncAllSummary is the line under the copy button after every login was

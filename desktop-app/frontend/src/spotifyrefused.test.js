@@ -190,10 +190,13 @@ describe('UI 2.0 accounts row', () => {
     expect(r.refusal).toEqual({ name: '', free: false, premium: false, sticky: true, speaker: '' });
     const free = accountRow({ host: BOX.host, port: BOX.port, name: 'Kitchen' }, { account: 'id1', accountRefused: true, canRecall: true, product: 'free' }, {});
     expect(free.refusal.free).toBe(true);
-    const paint = srcOf('paintAccounts');
-    expect(paint).toContain("refusalHTML(r.refusal, t, { lead: t(r.refusal.free ? 'spotify.accountRefusedFree' : 'spotify.accountRefused'), fold: !here })");
-    // The selected speaker's notice stands unfolded in the Spotify section.
-    expect(paint).toContain('const here = !!state.currentBox && state.currentBox.host === r.host;');
+    // The selected speaker's notice stands unfolded in the Spotify section, so
+    // its account keeps the reason only (what it says: spotifyaccountsmodel.test.js).
+    const row = srcOf('acctHTML');
+    expect(row).toContain('const saidAbove = !!state.currentBox && a.hosts.includes(state.currentBox.host);');
+    expect(row).toContain('helped.length && !saidAbove');
+    expect(row).toContain('blockedHelpHTML(helped, t)');
+    expect(srcOf('paintAccounts')).toContain('installRefusalSupport()');
     const ok = accountRow({ host: BOX.host, port: BOX.port, name: 'Kitchen' }, { account: 'id1', canRecall: true }, {});
     expect(ok.refused).toBe(false);
   });

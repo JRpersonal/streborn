@@ -129,7 +129,8 @@ describe('every service has a section of its own, in the agreed order', () => {
       expect(play, k).toContain(k);
     }
     const presets = fold('spotifyPresetsFold');
-    expect(presets).toContain(summaryOf('spotify.presetsTitle'));
+    // In UI 2.0 the card at the top says how, and the fold is about Spotify keys.
+    expect(presets).toContain("t(shell2Mounted() ? 'ui2.spotify.keyNotes' : 'spotify.presetsTitle'))}</summary>");
     for (const k of ["t('spotify.presetsIntro')", "t('spotify.presetsNeedTitle')", "t('spotify.presetsStep3')", 'id="spotifyPresetsTwice"',
       "t('spotify.presetsKeeps')", "t('spotify.accountSwitchNote')", "t('spotify.keyDisplayNote')"]) {
       expect(presets, k).toContain(k);

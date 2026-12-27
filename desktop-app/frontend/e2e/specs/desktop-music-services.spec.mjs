@@ -132,7 +132,7 @@ for (const ui2 of [false, true]) {
       const play = page.locator('#spotifyPlayFold');
       const presets = page.locator('#spotifyPresetsFold');
       // Folded under their own headings, the same <details> as What works.
-      for (const [fold, title] of [[play, 'spotify.playTitle'], [presets, 'spotify.presetsTitle']]) {
+      for (const [fold, title] of [[play, 'spotify.playTitle'], [presets, ui2 ? 'ui2.spotify.keyNotes' : 'spotify.presetsTitle']]) {
         await expect(fold).toHaveClass(/\bsp-details\b/);
         await expect(fold.locator(':scope > summary')).toHaveText(en(title));
         await expect(fold).not.toHaveAttribute('open', '');
@@ -146,13 +146,12 @@ for (const ui2 of [false, true]) {
       // The remote's skip keys sit with the thumbs keys.
       await expect(page.locator('#msSpotify .sp-tools #spotifyRemoteSkip')).toHaveText(en('spotify.remoteSkip'));
       // What people act on stays open.
-      await expect(page.locator('#spotifySyncBtn')).toBeVisible();
       await expect(page.locator('#spotifyQualityList')).toBeVisible();
       await expect(page.locator('#msSpotify .sp-tools')).toContainText(en('spotify.thumbsTitle'));
       if (ui2) {
         await expect(page.locator('#sp2Keys')).toBeVisible();
         await expect(page.locator('#sp2Accounts')).toBeVisible();
-      }
+      } else await expect(page.locator('#spotifySyncBtn')).toBeVisible();
 
       // Opens from the keyboard with a visible focus ring, content in reach.
       const summary = presets.locator(':scope > summary');
@@ -162,11 +161,12 @@ for (const ui2 of [false, true]) {
       expect(await summary.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
       await page.keyboard.press('Enter');
       await expect(presets).toHaveAttribute('open', '');
-      // The classic hold-to-save steps; UI 2.0 saves from the card at the top.
+      // The classic hold-to-save steps; UI 2.0 has its own in the card at the top.
       if (ui2) await expect(page.locator('#spotifyPresetsTwice')).toHaveCount(0);
       else await expect(page.locator('#spotifyPresetsTwice')).toBeVisible();
-      await expect(presets).toContainText(en('spotify.presetsNeedTitle'));
+      if (!ui2) await expect(presets).toContainText(en('spotify.presetsNeedTitle'));
       await expect(page.locator('#spotifyKeyNotes li')).toHaveText([
+        ...(ui2 ? [en('spotify.presetsNeedPremium')] : []),
         en('spotify.presetsKeeps'), en('spotify.accountSwitchNote'), en('spotify.keyDisplayNote'),
       ]);
       await page.keyboard.press('Space');

@@ -3,10 +3,10 @@
 // angezeigt, nachdem ich einen der beiden auf alle kopiert habe").
 //
 // With speakers that keep every login, the UI 2.0 Spotify view lists each
-// speaker's stored logins beside the one it plays with, offers no "Account to
-// copy" choice, and its button copies every login to every speaker through
+// account once with the speakers it is missing on, offers no "Account to copy"
+// choice, and its button copies every account to every speaker through
 // SyncAllSpotifyLogins, reporting refusals and older speakers in the line
-// under it.
+// under it. When every speaker has them all, the button is gone.
 //
 //   E2E_PORT=4187 npx playwright test specs/desktop-spotify-copy-all-logins.spec.mjs
 //   E2E_SHOTS=<dir> also saves the list and the result.
@@ -50,42 +50,45 @@ async function openSpotify(page) {
 test.describe('UI 2.0 Spotify: every login on every speaker', () => {
   test.use({ ui2: true, viewport: { width: 1240, height: 1100 }, scenario: scenario([{ account: BEN, active: true }]) });
 
-  test('1. lists the stored logins beside the one each speaker plays with', async ({ app }) => {
+  test('1. lists each account once, with the speakers it is missing on', async ({ app }) => {
     const { page } = app;
     await openSpotify(page);
-    const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
-    const ben = en('spotify.accountIdPrefix', { id: idStart(BEN) });
-    await expect(lr.locator('.sp2-login')).toHaveCount(2);
-    await expect(lr.locator('.sp2-login').nth(0)).toContainText('Anna');
-    await expect(lr.locator('.sp2-login').nth(0)).toContainText(en('ui2.spotify.acct.pillIn'));
-    await expect(lr.locator('.sp2-login').nth(1)).toContainText(ben);
-    await expect(lr.locator('.sp2-login').nth(1)).toContainText(en('ui2.spotify.acct.pillSaved'));
-    // The speaker that keeps one login lists no others.
-    const br = page.locator(`#sp2Accounts .sp2-acct[data-host="${BR.host}"]`);
-    await expect(br.locator('.sp2-login')).toHaveCount(1);
+    const rows = page.locator('#sp2Accounts .sp2-acct');
+    await expect(rows).toHaveCount(2);
+    const anna = rows.filter({ hasText: 'Anna' });
+    await expect(anna).toContainText(en('ui2.spotify.acct.missing', { names: BR.friendlyName }));
+    const ben = rows.filter({ hasText: idStart(BEN) });
+    await expect(ben).toContainText(en('ui2.spotify.acct.onAll'));
+    await expect(ben).toHaveAttribute('data-state', 'plays');
     if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/accounts.png` });
     await expect(page.locator('#sp2Accounts')).not.toContainText(BEN);
   });
 
-  test('1a. the x takes one account off one speaker, after a question', async ({ app, mock }) => {
+  test('1a. the x takes an account off every speaker that has it, after a question that names them', async ({ app, mock }) => {
     const { page } = app;
     await mock.set('ForgetSpotifyLogin', { value: { ok: true, removed: true } });
     await openSpotify(page);
-    const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
-    const words = { account: en('spotify.accountIdPrefix', { id: idStart(BEN) }), name: LR.friendlyName };
-    await lr.getByRole('button', { name: en('ui2.spotify.acct.forgetOne', words) }).click();
-    await expect(page.getByText(en('ui2.spotify.acct.forgetOneTitle', words))).toBeVisible();
-    await page.getByRole('button', { name: en('ui2.spotify.acct.forgetConfirm') }).click();
-    await mock.expectCalled('ForgetSpotifyLogin', { times: 1, pred: (c) => c.args[0] === LR.host && c.args[2] === BEN });
+    const words = { account: en('spotify.accountIdPrefix', { id: idStart(BEN) }), names: `${BR.friendlyName}, ${LR.friendlyName}` };
+    const x = page.getByRole('button', { name: en('ui2.spotify.acct.remove', words) });
+    const size = await x.boundingBox();
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(40);
+    await x.click();
+    await expect(page.getByText(en('ui2.spotify.acct.removeTitle', words))).toBeVisible();
+    await expect(page.getByText(en('ui2.spotify.acct.removeBody', words))).toBeVisible();
+    await page.locator('#warnModal #warnConfirm').click();
+    for (const { host } of [LR, BR]) await mock.expectCalled('ForgetSpotifyLogin', { times: 1, pred: (c) => c.args[0] === host && c.args[2] === BEN });
+    await expect(page.locator('#sp2AcctRefresh')).toBeFocused();
   });
 
   test('2. copies every login without asking which, and says what happened', async ({ app, mock }) => {
     const { page } = app;
     await openSpotify(page);
     const btn = page.locator('#sp2Accounts #spotifySyncBtn');
-    await expect(btn).toHaveText(en('spotify.syncBtnAll'));
+    await expect(btn).toHaveText(en('ui2.spotify.sync.btn'));
+    await expect(btn).toHaveClass(/u-btn--primary/);
+    await expect(page.locator('#sp2Accounts .sp2-sync-missing')).toHaveText(en('ui2.spotify.sync.missing', { names: BR.friendlyName }));
     await expect(page.locator('#sp2Accounts #sp2SyncSource')).toHaveCount(0);
-    await expect(page.locator('#sp2Accounts .sp-tool p.muted')).toHaveText(en('ui2.spotify.sync.descAll'));
+    await expect(page.locator('#sp2Accounts .sp-tool p.muted')).toHaveText(en('ui2.spotify.sync.benefit'));
     await mock.set('SyncAllSpotifyLogins', {
       value: {
         accounts: 2,
@@ -123,5 +126,20 @@ test.describe('UI 2.0 Spotify: every login on every speaker', () => {
     await expect(status).toHaveText(en('spotify.syncAllRefused', { speaker: BR.friendlyName, account: 'Anna' }));
     await expect(status).toHaveClass(/is-warn/);
     if (SHOTS) await page.locator('#sp2Accounts').screenshot({ path: `${SHOTS}/ui2-spotify-every-login-copied.png` });
+  });
+
+  test('3. a copy that left nothing to copy takes its button away, not its answer', async ({ app, mock }) => {
+    const { page } = app;
+    await openSpotify(page);
+    const all = [{ account: 'anna', name: 'Anna' }, { account: BEN }];
+    await mock.set('SpotifyStoredLogins', { value: [LR, BR].map((b) => ({ host: b.host, account: 'anna', all: true, accounts: all })) });
+    await mock.set('SyncAllSpotifyLogins', { value: { accounts: 2, copies: 1, synced: [BR.friendlyName], failed: {}, targets: [] } });
+    const btn = page.locator('#sp2Accounts #spotifySyncBtn');
+    await btn.focus();
+    await page.keyboard.press('Enter');
+    await expect(btn).toBeHidden();
+    await expect(page.locator('#spotifySyncStatus')).toHaveText(en('spotify.syncAllDone', { copies: 1, n: 1 }));
+    await expect(page.locator('#spotifySyncStatus')).toBeFocused();
+    await expect(page.locator('#sp2Accounts .sp2-acct', { hasText: 'Anna' })).toContainText(en('ui2.spotify.acct.onAll'));
   });
 });

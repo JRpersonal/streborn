@@ -168,16 +168,17 @@ for (const ui2 of [false, true]) {
 test.describe('Spotify refused, UI 2.0 accounts card', () => {
   test.use({ ui2: true, fakeClock: true, scenario: { bindings: { SpotifyNowPlaying: { value: REFUSED } } } });
 
-  test('the speaker\'s login row says it too', async ({ app }) => {
+  test('the account\'s row says it too', async ({ app }) => {
     const { page } = app;
     await settle(page, 9_000);
     await page.locator('#ui2Tabs .ui2-nav-item[data-view="spotify"]').click();
     await runFor(page, 2_000);
-    const row = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
-    await expect(row.locator('.sp2-acct-refused .spotify-refused-lead')).toHaveText(en('spotify.accountRefused'));
+    const row = page.locator('#sp2Accounts .sp2-acct').first();
+    await expect(row).toHaveAttribute('data-state', 'no');
+    await expect(row).toContainText(en('spotify.blocked.refused'));
     // The selected speaker's full notice stands unfolded at the top of the
-    // section, so its row keeps the first line only.
-    await expect(row.locator('.sp2-acct-refused summary')).toHaveCount(0);
+    // section, so its account keeps the reason only.
+    await expect(row.locator('summary')).toHaveCount(0);
     const panel = page.locator('#msSpotify #spotifyRefusedPanel');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));

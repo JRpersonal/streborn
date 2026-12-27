@@ -2,8 +2,8 @@
 // The Spotify section of Music services names every blocked account of the
 // selected speaker, not only the one logged in now, each with a badge, and
 // asks its owner to tell Spotify support (the same contact page and message
-// to copy as the refused notice). The UI 2.0 accounts list puts the same
-// names on each speaker's row. The account id is never drawn.
+// to copy as the refused notice). The UI 2.0 accounts list says of each
+// whether it plays. The account id is never drawn.
 //
 //   E2E_PORT=4187 npx playwright test specs/desktop-spotify-blocked.spec.mjs
 //   E2E_SHOTS=<dir> also saves the section in each layout.
@@ -85,13 +85,16 @@ for (const ui2 of [false, true]) {
       expect(text).not.toContain(NONAME);
 
       if (ui2) {
-        // Each row names its speaker's blocked accounts; the Bedroom's own
-        // logged-in account carries the refused notice, not a second entry.
-        const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
-        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-item')).toHaveCount(2);
-        const br = page.locator(`#sp2Accounts .sp2-acct[data-host="${BR.host}"]`);
-        await expect(br.locator('.sp2-acct-refused')).toBeVisible();
-        await expect(br.locator('.sp2-acct-blocked')).toHaveCount(0);
+        // Ben is refused on both speakers: one row, last. The old rejected
+        // login no key uses is not an account of the house.
+        const rows = page.locator('#sp2Accounts .sp2-acct');
+        await expect(rows).toHaveCount(2);
+        await expect(rows.nth(0)).toHaveAttribute('data-state', 'plays');
+        await expect(rows.nth(1)).toContainText('Ben');
+        await expect(rows.nth(1)).toHaveAttribute('data-state', 'no');
+        await expect(rows.nth(1)).toContainText(en('spotify.blocked.refused'));
+        // The help stands unfolded at the top already.
+        await expect(rows.nth(1).locator('details')).toHaveCount(0);
       }
       if (SHOTS) {
         await page.setViewportSize({ width: 1240, height: 1800 });
@@ -184,12 +187,11 @@ for (const ui2 of [false, true]) {
       await expect(item.locator('.spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlayKey', { key: 1 }));
       await expect(panel(page).locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));
       if (ui2) {
-        const lr = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
-        await expect(lr).toBeVisible();
-        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlayKey', { key: 1 }));
+        const row = page.locator('#sp2Accounts .sp2-acct', { hasText: `${GRACE.slice(0, 6)}\u2026` });
+        await expect(row).toContainText(en('spotify.blocked.refused'));
         await page.locator('#sp2AcctRefresh').click();
         await expect(page.locator('#sp2AcctRefresh')).toHaveText(en('ui2.spotify.acct.refresh'));
-        await expect(lr.locator('.sp2-acct-blocked .spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlayKey', { key: 1 }));
+        await expect(row).toContainText(en('spotify.blocked.refused'));
         await expect(panel(page)).toBeVisible();
       }
     });
