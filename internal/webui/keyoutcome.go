@@ -40,7 +40,9 @@ package webui
 //	                                never had one), and the account that
 //	                                played instead could not open the key's
 //	                                list, so it did not play (spotify
-//	                                keyloginmissing.go, discussion #1077)
+//	                                keyloginmissing.go, discussion #1077), or
+//	                                is known not to stream at all
+//	                                (spotify keywithoutlogin.go, #1587)
 //	engine-missing                  the press did not play because the
 //	                                speaker's Spotify engine is not on it
 //	                                (an update that was cut short dropped

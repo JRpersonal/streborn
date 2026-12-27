@@ -6294,6 +6294,8 @@ function playRefusal(detail) {
   // and how to bring it back.
   if (code.indexOf('spotify-key-account-no-login') >= 0) {
     var acct = String((detail && detail.account) || '').trim();
+    // Not the account's own list, but no account here can play it (#1587).
+    if (detail.reason === 'login-missing') return acct ? fmt(T.knLoginMissingNamed, { account: acct }) : T.knLoginMissing;
     return acct ? fmt(T.knNoAcctLoginNamed, { account: acct }) : T.knNoAcctLogin;
   }
   // The Spotify engine is not on the speaker: the update brings it back (#2694).

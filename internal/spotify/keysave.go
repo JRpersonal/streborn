@@ -52,12 +52,12 @@ func (m *Manager) KeySaveBlock(account, uri string) string {
 	}
 	c := m.chooseKeyAccount(account, uri, active)
 	switch c.kase {
-	case keyAcctNoneWorks, keyAcctOwnList:
+	case keyAcctNoneWorks, keyAcctOwnList, keyAcctNoLoginNoneWorks:
 		return c.reason
 	case keyAcctOwn:
-		// A key whose account has no stored login plays with the account
-		// logged in now (switchAccountFrom); when that one is known not to
-		// work, nothing plays the key.
+		// An account's own list whose account has no stored login: when the
+		// account logged in now is known not to work either, its reason is
+		// the answer.
 		if c.plays != "" && c.plays != c.key {
 			if ok, why := m.accountWorks(c.plays, active); !ok && accountBlockedReason(why) {
 				return why
