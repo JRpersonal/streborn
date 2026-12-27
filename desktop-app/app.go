@@ -46,6 +46,11 @@ type App struct {
 	probeSTRFn func(ctx context.Context, host string) (BoxInfo, bool)
 	portOpenFn func(host string, port int, timeoutMs int) bool
 
+	// The look at another speaker's list (peer_catchup.go).
+	peerCatchupMu   sync.Mutex
+	peerCatchupAt   time.Time
+	peerCatchupTurn int
+
 	// Install progress: the current network-install phase and start time, read by
 	// the shared waitForSSHOpen/waitForAgent heartbeat loops so they emit
 	// phase-labeled, elapsed-stamped install:progress events through the long

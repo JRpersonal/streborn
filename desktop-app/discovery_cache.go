@@ -866,6 +866,7 @@ func (a *App) RefreshKnownBoxes() ([]BoxInfo, error) {
 	if len(known) == 0 {
 		return []BoxInfo{}, nil
 	}
+	a.startPeerCatchup(known)
 	ctx, cancel := context.WithTimeout(a.appCtx(), 6*time.Second)
 	defer cancel()
 	// The live probe prefers the port each box was last verified on, so a
