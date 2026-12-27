@@ -22,7 +22,7 @@
    arrow mark it, the title says it. */
 html.ui2 #ui2Banners .speaker-update-card {
   position: relative;
-  max-width: 912px;
+  max-width: none;
   margin: var(--u-space-2) 0 0;
   padding: 6px var(--u-space-2) 6px var(--u-space-3);
   border: 1px solid color-mix(in srgb, var(--u-accent) 35%, var(--u-tint));
@@ -68,6 +68,7 @@ html.ui2 #ui2Banners .speaker-update-card .suc-title {
 }
 html.ui2 #ui2Banners .speaker-update-card .suc-text {
   grid-column: 2 / 4;
+  max-width: 90ch;
   color: var(--u-muted);
   font-size: var(--u-fs-xs);
   line-height: 1.4;
@@ -157,7 +158,7 @@ html.ui2 #ui2Banners #sucLater:focus-visible {
 html.ui2 #ui2Banners .app-update-banner:not(.app-update-quiet),
 html.ui2 #ui2Banners .global-security-banner {
   position: static;
-  max-width: 912px;
+  max-width: none;
   margin: var(--u-space-3) 0 0;
   padding: var(--u-space-3) var(--u-space-4) var(--u-space-3) 20px;
   border: 1px solid var(--u-hairline);
