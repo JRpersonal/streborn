@@ -198,16 +198,6 @@ export function refusalPanelHTML(ref, t) {
 //
 // An older agent sends no list: nothing is drawn, as before.
 
-// blockedAccountIds are the ids of the accounts a /spotify/info reply lists
-// as blocked, which the app draws as blocked (blockedAccountsFromReply), for
-// telling accounts apart only (the accounts row leaves a blocked one out of
-// its "also saved here" line). Never drawn. Every listed account is drawn
-// (#1077), so the speaker's keys no longer take one out.
-export function blockedAccountIds(np) {
-  const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
-  return new Set(list.map((b) => String((b && b.account) || '').trim()).filter(Boolean));
-}
-
 // blockedAccountsFromReply reads the list from one /spotify/info reply:
 // [{ name, short?, kind: 'refused'|'login', free, current, keysPlay? }], [] for none. name is
 // what goes on screen, '' when the speaker knows none; the id stays behind.

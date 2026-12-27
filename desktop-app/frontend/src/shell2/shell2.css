@@ -1462,6 +1462,9 @@ html.ui2 .ui2-now-line { flex: 1 1 auto; min-width: 0; }
    its words and its label. (.ui2-player in the selector outweighs
    .u-btn--secondary and its hover.) */
 html.ui2 .ui2-player .ui2-go-source {
+  /* Over the status bar, which is positioned while it shows a cover and
+     reaches under this line. */
+  position: relative;
   flex: 0 1 auto;
   gap: 2px;
   max-width: 40%;
@@ -1910,6 +1913,12 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
     gap: 0;
   }
   html.ui2 .ui2-player .status-main { display: contents; }
+  /* The link in the title (style.css .now-link) reaches up to the player's
+     edge and ends at the words of the link to the source under it: 40px also
+     with a font whose line is only 15px high (Linux). */
+  html.ui2 .ui2-player .status-bar .now:has(.now-link) { padding-block: 10px 15px; margin-block: -10px -15px; }
+  html.ui2 .ui2-player .now-link:focus-visible { outline-color: transparent !important; box-shadow: none; }
+  html.ui2 .ui2-player .now-link { position: relative; z-index: 1; padding-block: 10px 15px; }
   /* The title, or the one muted word when nothing plays: the whole first line. */
   html.ui2 .ui2-player .status-main > :not(small) { grid-row: 1; grid-column: 1 / -1; }
   /* A word gives way to an ellipsis before the time does: the time's column
@@ -2163,9 +2172,26 @@ html.ui2 #view-spotify .sp2-title { margin: 0; font-size: var(--u-fs-lg); font-w
 /* The card's body size for every line in it (the view's own p is larger),
    wrapping however long a name or a translation gets. */
 html.ui2 #view-spotify .sp2-text { margin: 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); overflow-wrap: anywhere; }
-html.ui2 #view-spotify .sp2-strong { font-weight: var(--u-fw-semibold); }
 html.ui2 #view-spotify .sp2-muted { color: var(--u-muted); }
-html.ui2 #view-spotify .sp2-sub { margin: var(--u-space-2) 0 0; font-size: var(--u-fs-sm); font-weight: var(--u-fw-semibold); color: var(--u-muted); }
+/* The folds, the quality and the thumbs keys under the two cards look like
+   them: the same surface, notes in line with their titles, full-size
+   selectors. */
+html.ui2 #view-spotify .sp-details,
+html.ui2 #view-spotify .sp-tools { border-color: var(--u-hairline); background: var(--u-surface); }
+html.ui2 #view-spotify .sp-tool > p.muted { padding: 0; color: var(--u-muted); font-size: var(--u-fs-sm); }
+html.ui2 #view-spotify .sp-foot.muted { padding: 0; color: var(--u-muted); font-size: var(--u-fs-sm); }
+html.ui2 #view-spotify #spotifyQualityList .quality-row { font-size: var(--u-fs-md); }
+html.ui2 #view-spotify #spotifyQualityList select {
+  min-height: var(--u-target);
+  padding: 0 var(--u-space-2);
+  border: 1px solid var(--u-border);
+  border-radius: var(--u-radius);
+  background: var(--u-bg);
+  color: var(--u-text);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-md);
+}
+html.ui2 #view-spotify .sp2-steps { margin: 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); }
 
 html.ui2 #view-spotify .sp2-now {
   display: flex;
@@ -2175,86 +2201,7 @@ html.ui2 #view-spotify .sp2-now {
   margin: 0;
   color: var(--u-text);
 }
-html.ui2 #view-spotify .sp2-now-text { min-width: 0; overflow-wrap: anywhere; }
-
-/* The six keys, as many per row as fit: three in the default window, fewer
-   with a larger text size. */
-html.ui2 #view-spotify .sp2-keys {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: var(--u-space-2);
-}
-html.ui2 #view-spotify .sp2-key {
-  display: flex;
-  align-items: center;
-  gap: var(--u-space-2);
-  min-height: 56px;
-  min-width: 0;
-  padding: var(--u-space-2) var(--u-space-3);
-  border: 1px solid var(--u-hairline);
-  border-radius: var(--u-radius);
-  background: var(--u-bg);
-  color: var(--u-text);
-  font-family: var(--u-font);
-  font-size: var(--u-fs-md);
-  text-align: start;
-  cursor: pointer;
-}
-html.ui2 #view-spotify .sp2-key:hover { background: var(--u-surface); }
-html.ui2 #view-spotify .sp2-key.is-chosen {
-  background: var(--u-selected);
-  border-color: var(--u-accent);
-  box-shadow: inset 0 0 0 1px var(--u-accent);
-}
-html.ui2 #view-spotify .sp2-key:disabled { cursor: progress; }
-html.ui2 #view-spotify .sp2-key-n {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--u-hairline);
-  border-radius: 6px;
-  font-weight: var(--u-fw-bold);
-}
-/* A key pressed twice (#1587, #1077): its own number ("7") and the quiet
-   "(1 ×2)" after it, so the square widens instead of squeezing the two. */
-html.ui2 #view-spotify .sp2-key-n.is-row2 { width: auto; min-width: 32px; padding: 0 var(--u-space-2); gap: var(--u-space-1); }
-html.ui2 #view-spotify .sp2-key-n.is-row2 .row2-hint { margin: 0; }
-/* The Once | Twice switch sits between the label and the keys. */
-html.ui2 #view-spotify .sp2-rows { margin-top: var(--u-space-1); }
-html.ui2 #view-spotify .sp2-key-text { display: flex; flex-direction: column; min-width: 0; }
-html.ui2 #view-spotify .sp2-key-name {
-  font-weight: var(--u-fw-semibold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-html.ui2 #view-spotify .sp2-key-sub { font-size: var(--u-fs-xs); color: var(--u-muted); }
-html.ui2 #view-spotify .sp2-key.is-chosen .sp2-key-sub { color: var(--u-text); }
-
-html.ui2 #view-spotify .sp2-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--u-space-2) var(--u-space-4);
-  margin-top: var(--u-space-2);
-}
-html.ui2 #view-spotify .sp2-hint { font-size: var(--u-fs-sm); }
-
-/* The outcome of the last save, in the card. Words carry the meaning; the
-   colour and the edge only repeat it. */
-html.ui2 #view-spotify .sp2-result { display: flex; flex-direction: column; gap: var(--u-space-1); margin: 0; }
-html.ui2 #view-spotify .sp2-result:empty { display: none; }
-html.ui2 #view-spotify .sp2-result-line {
-  padding-inline-start: var(--u-space-2);
-  border-inline-start: 4px solid currentcolor;
-  line-height: 1.5;
-}
-html.ui2 #view-spotify .sp2-result-line--ok { color: var(--u-ok); }
-html.ui2 #view-spotify .sp2-result-line--warn { color: var(--u-warn); }
-html.ui2 #view-spotify .sp2-result-line--error { color: var(--u-danger); }
+html.ui2 #view-spotify .sp2-now-text { min-width: 0; font-size: var(--u-fs-md); overflow-wrap: anywhere; }
 
 html.ui2 #view-spotify .sp2-acct-list {
   display: flex;
@@ -2263,37 +2210,32 @@ html.ui2 #view-spotify .sp2-acct-list {
   padding: 0;
   list-style: none;
 }
-html.ui2 #view-spotify .sp2-acct { padding: var(--u-space-2) 0; border-top: 1px solid var(--u-hairline); }
+/* One account: who, the plan and whether it plays, its lines under that, and
+   the red x at the end of the row. */
+html.ui2 #view-spotify .sp2-acct { display: flex; align-items: flex-start; gap: var(--u-space-2); padding: var(--u-space-2) 0; border-top: 1px solid var(--u-hairline); }
+html.ui2 #view-spotify .sp2-acct-main { flex: 1 1 auto; min-width: 0; }
 html.ui2 #view-spotify .sp2-acct-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--u-space-1) var(--u-space-2);
+  min-height: var(--u-target);
 }
 html.ui2 #view-spotify .sp2-acct-name { font-weight: var(--u-fw-bold); color: var(--u-text); overflow-wrap: anywhere; }
-html.ui2 #view-spotify .sp2-acct.is-offline .sp2-acct-name { color: var(--u-muted); font-weight: var(--u-fw-regular); }
-html.ui2 #view-spotify .sp2-acct-line { margin: var(--u-space-1) 0 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); overflow-wrap: anywhere; }
+html.ui2 #view-spotify .sp2-acct-plan { font-size: var(--u-fs-sm); color: var(--u-muted); }
+html.ui2 #view-spotify .sp2-acct-line { margin: 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); overflow-wrap: anywhere; }
 html.ui2 #view-spotify .sp2-acct-line.sp2-muted { color: var(--u-muted); }
-html.ui2 #view-spotify .sp2-acct-plan.is-free { color: var(--u-warn); }
-html.ui2 #view-spotify .sp2-acct-refused { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
-html.ui2 #view-spotify .sp2-acct-blocked { padding-left: var(--u-space-2); border-left: 3px solid var(--u-warn); }
-/* The accounts a speaker holds, one line each: the dot (green on the one it is
-   logged in with), who, the state, and the red x right behind them. */
-html.ui2 #view-spotify .sp2-logins { margin: var(--u-space-1) 0 0; padding: 0; list-style: none; }
-html.ui2 #view-spotify .sp2-login { display: flex; align-items: center; gap: var(--u-space-2); min-height: var(--u-target); }
-html.ui2 #view-spotify .sp2-login-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--u-muted); }
-html.ui2 #view-spotify .sp2-login.is-current .sp2-login-dot { background: var(--u-ok); border-color: var(--u-ok); }
-html.ui2 #view-spotify .sp2-login-who { min-width: 0; }
-html.ui2 #view-spotify .sp2-login-who .sp2-acct-line { margin: 0; font-weight: var(--u-fw-bold); }
-html.ui2 #view-spotify .sp2-login-who .sp2-acct-plan { font-weight: var(--u-fw-regular); }
-html.ui2 #view-spotify .sp2-login-state { flex: 0 0 auto; font-size: var(--u-fs-sm); color: var(--u-muted); }
-html.ui2 #view-spotify .sp2-login.is-current .sp2-login-state { color: var(--u-ok); }
-html.ui2 #view-spotify .sp2-login-x { flex: 0 0 auto; color: var(--u-danger); }
-html.ui2 #view-spotify .sp2-login-x:hover { background: var(--u-raised); }
-/* "Remove Spotify logins" and "Open <speaker>" stand 12px under the row's
-   last line; they sat right on it (discussion #2434). */
-html.ui2 #view-spotify .sp2-acct > .u-btn,
-html.ui2 #view-spotify .sp2-acct-fold > .u-btn { margin-top: var(--u-space-3); }
+html.ui2 #view-spotify .sp2-acct-main summary { padding-block: 10px; font-size: var(--u-fs-md); line-height: 20px; }
+html.ui2 #view-spotify .sp2-acct-x { flex: 0 0 auto; color: var(--u-danger); }
+html.ui2 #view-spotify .sp2-acct-x:hover { background: var(--u-raised); }
+html.ui2 #view-spotify .sp2-acct-ways { display: flex; flex-wrap: wrap; gap: var(--u-space-2); margin: 0; }
+/* The copy, where an account is missing. With nothing to copy only the result
+   of a copy just made stays. */
+html.ui2 #view-spotify .sp2-acct-sync > p.muted { max-width: 90ch; }
+html.ui2 #view-spotify .sp2-sync-missing { margin: 0 0 var(--u-space-2); font-size: var(--u-fs-md); font-weight: var(--u-fw-semibold); color: var(--u-text); }
+html.ui2 #view-spotify .sp2-sync-missing:empty { display: none; }
+html.ui2 #view-spotify .sp2-acct-sync.is-done > :not(#spotifySyncStatus) { display: none; }
+html.ui2 #view-spotify .sp2-acct-sync.is-done:not(:has(#spotifySyncStatus:not(:empty))) { display: none; }
 html.ui2 #view-spotify .spotify-blocked-badge { border-color: var(--u-warn); color: var(--u-text); font-size: var(--u-fs-xs); }
 html.ui2 #view-spotify .spotify-blocked-plays { color: var(--u-ok); font-weight: var(--u-fw-bold); font-size: var(--u-fs-sm); }
 html.ui2 #view-spotify .spotify-blocked-fix { color: var(--u-text); font-size: var(--u-fs-sm); }
@@ -2302,8 +2244,6 @@ html.ui2 #view-spotify .sp2 :focus-visible {
   outline: var(--u-focus-ring);
   outline-offset: var(--u-focus-offset);
 }
-html.ui2 #view-spotify .sp2-result:focus { outline: none; }
-html.ui2 #view-spotify .sp2-result:focus-visible { outline: var(--u-focus-ring); }
 
 /* Music services: the service sections (style.css .ms-*) in the preview's
    type and colours. */

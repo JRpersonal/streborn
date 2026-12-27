@@ -18,8 +18,9 @@
 // applies: the key notes (shuffle and repeat kept, an account switch
 // restarting playback, the display on a hardware press) at the end of the
 // presets how-to, the remote's skip keys with the thumbs keys. In UI 2.0 the
-// presets how-to keeps the prerequisites only: the card at the top saves what
-// plays in one click, and the classic steps name a tab UI 2.0 does not have.
+// presets fold keeps what applies to Spotify keys only: the card at the top
+// says how a playlist gets onto one, and the classic steps name a tab UI 2.0
+// does not have.
 
 import { $, escapeHtml, escapeAttr, friendlyErrorText, showToast, showError } from '../utils.js';
 import { t } from '../i18n/index.js';
@@ -58,7 +59,7 @@ export function renderSpotifyAlpha() {
     // live state, so they refresh on every visit.
     refreshQualityList();
     if (shell2Mounted()) renderSpotifyUi2(ui2Deps());
-    syncButtonUi2();
+    followSpeakersUi2();
     refreshServiceStates();
     return;
   }
@@ -94,9 +95,9 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
         </details>
 
         <details class="sp-details" id="spotifyPresetsFold">
-          <summary>${escapeHtml(t('spotify.presetsTitle'))}</summary>
+          <summary>${escapeHtml(t(shell2Mounted() ? 'ui2.spotify.keyNotes' : 'spotify.presetsTitle'))}</summary>
           <div class="sp-details-body">
-            <p>${escapeHtml(t('spotify.presetsIntro'))}</p>
+${shell2Mounted() ? '' : `            <p>${escapeHtml(t('spotify.presetsIntro'))}</p>
             <div class="sp-prereq">
               <div class="sp-prereq-title">${escapeHtml(t('spotify.presetsNeedTitle'))}</div>
               <ul>
@@ -104,13 +105,14 @@ ${shell2Mounted() ? spotifyUi2Markup() : ''}
                 <li>${escapeHtml(t('spotify.presetsNeedStr'))}</li>
               </ul>
             </div>
-${shell2Mounted() ? '' : `            <ol class="sp-steps">
+            <ol class="sp-steps">
               <li>${escapeHtml(t('spotify.presetsStep1'))}</li>
               <li>${escapeHtml(t('spotify.presetsStep2'))}</li>
               <li>${escapeHtml(t('spotify.presetsStep3'))}</li>
             </ol>
             <p class="sp-twice" id="spotifyPresetsTwice">${escapeHtml(t('spotify.presetsTwice', { twice: t('preset.row2.tabTwice') }))}</p>
 `}            <ul class="sp-notes" id="spotifyKeyNotes">
+              ${shell2Mounted() ? `<li>${escapeHtml(t('spotify.presetsNeedPremium'))}</li>` : ''}
               <li>${escapeHtml(t('spotify.presetsKeeps'))}</li>
               <li>${escapeHtml(t('spotify.accountSwitchNote'))}</li>
               <li>${escapeHtml(t('spotify.keyDisplayNote'))}</li>
@@ -229,7 +231,7 @@ ${shell2Mounted() ? '' : `            <ol class="sp-steps">
   wireStreamServerSetup();
   refreshQualityList();
   if (shell2Mounted()) renderSpotifyUi2(ui2Deps());
-  syncButtonUi2();
+  followSpeakersUi2();
   refreshServiceStates();
 }
 
@@ -361,43 +363,32 @@ function setSyncStatus(text, kind = '') {
   line.textContent = text || '';
 }
 
-// syncButtonUi2 marks the copy-login button in the preview: with fewer than
-// two speakers it is aria-disabled (still focusable) and the reason is
-// visible text right under it, not a toast after the click. It follows the
-// speaker list while the view is open (a second speaker found meanwhile frees
-// the button), through the states' change hook, wired on first use.
+// followSpeakersUi2 reads the accounts again when a speaker was found or went
+// away while the view is open: whether an account is missing somewhere, and
+// with it the copy, depends on which speakers there are. Through the states'
+// change hook, wired on first use.
 let followingSpeakers = false;
-function syncButtonUi2() {
+let speakersRead = -1;
+function followSpeakersUi2() {
   if (!shell2Mounted()) return;
-  if (!followingSpeakers) {
-    followingSpeakers = true;
-    onStatesChange(() => { if (state.view === 'spotify') syncButtonUi2(); });
-  }
-  const btn = $('spotifySyncBtn');
-  if (!btn) return;
-  const boxes = (deps.strBoxes ? deps.strBoxes() : []) || [];
-  const line = syncStatusLine();
-  if (boxes.length < 2) {
-    btn.setAttribute('aria-disabled', 'true');
-    if (line) btn.setAttribute('aria-describedby', line.id);
-    setSyncStatus(t('spotify.syncNeedTwo'));
-    return;
-  }
-  if (btn.getAttribute('aria-busy') === 'true') return;
-  btn.removeAttribute('aria-disabled');
-  btn.removeAttribute('aria-describedby');
-  if (line && line.textContent === t('spotify.syncNeedTwo')) setSyncStatus('');
+  const count = () => ((deps.strBoxes ? deps.strBoxes() : []) || []).length;
+  speakersRead = count();
+  if (followingSpeakers) return;
+  followingSpeakers = true;
+  onStatesChange(() => {
+    if (state.view !== 'spotify' || count() === speakersRead) return;
+    speakersRead = count();
+    refreshAccounts();
+  });
 }
 
 // syncUi2 copies the Spotify login in the preview and reports in the line
 // under the button: the source speaker, how many took it, or why not.
 async function syncUi2(btn) {
   if (btn.getAttribute('aria-busy') === 'true') return;
-  // The speaker list may have changed since the button was last marked.
-  syncButtonUi2();
   if (btn.getAttribute('aria-disabled') === 'true') return;
   const boxes = (deps.strBoxes ? deps.strBoxes() : []) || [];
-  if (boxes.length < 2) { syncButtonUi2(); return; }
+  if (boxes.length < 2) return;
   const orig = btn.textContent;
   btn.setAttribute('aria-disabled', 'true');
   btn.setAttribute('aria-busy', 'true');

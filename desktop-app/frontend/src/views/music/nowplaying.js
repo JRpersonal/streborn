@@ -22,7 +22,8 @@ import { PLAY_ICON } from '../../glyphs.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
 import { applyTrackScroll, marqueeMayRun } from '../../marquee.js';
 import { playButtonOffersPlay } from '../../playbutton.js';
-import { nowCoverCandidates, paintNowCover } from '../../nowcover.js';
+import { linkNowCover, nowCoverCandidates, paintNowCover } from '../../nowcover.js';
+import { spotifyContextURL, spotifyCoverLink } from '../../spotifylinks.js';
 import { queueEndLabelKey } from '../../queueend.js';
 import { titleSwapOffered } from '../../titleswap.js';
 import {
@@ -337,9 +338,21 @@ export function renderNowPlayingBar() {
   const song = state.nowBoxSpotify
     ? spotifySongText(state.nowBoxSpotify)
     : (/\/spotify\/stream/.test(loc) ? spotifySongText(snap) : '');
+  // The playlist or album in the line, and the cover, open their Spotify page
+  // (spotifylinks.js). On the speaker's own Spotify entry its location names
+  // what plays; the engine's snapshot says nothing about that session.
+  let songLineHTML = '';
+  let coverLink = null;
   if (song) {
-    const spotifyCtx = snap ? snap.context : '';
-    displayName = name ? `${t(spotifyContextLabelKey(spotifyCtx || spotifyURIFromContainer(loc)))}: "${name}" · ${song}` : song;
+    const own = state.nowBoxSpotify ? spotifyURIFromContainer(loc) : '';
+    const about = own ? { context: own } : (state.nowBoxSpotify ? {} : (snap || {}));
+    const label = t(spotifyContextLabelKey(own || (snap ? snap.context : '') || spotifyURIFromContainer(loc)));
+    displayName = name ? `${label}: "${name}" · ${song}` : song;
+    const url = name ? spotifyContextURL(about.context, about.albumUri) : '';
+    if (url) {
+      songLineHTML = `${escapeHtml(label)}: <a href="#" class="now-link" data-url="${escapeHtml(url)}" title="${escapeHtml(t('status.openInSpotify'))}">"${escapeHtml(name)}"</a> · ${escapeHtml(song)}`;
+    }
+    coverLink = spotifyCoverLink(about);
   } else if (state.nowBoxSong && !optimistic) {
     // The speaker's own Pandora client names the song in its own answer,
     // under the station ("Shuffle"), the way the phone remote shows it
@@ -463,6 +476,7 @@ export function renderNowPlayingBar() {
     : '';
   bar.className = 'status-bar status-' + stateClass;
   paintNowCover($('nowCover'), nowCoverCandidates({ source: srcU, playState: ps, icon: state.nowIcon, cover: song && !state.nowBoxSpotify && snap ? snap.cover : '' }));
+  linkNowCover($('nowCover'), coverLink ? coverLink.url : '', coverLink ? t(coverLink.labelKey) : '');
   // Glyph reflects the actual transport state so play vs pause is not conveyed
   // by colour alone (accessibility): play arrow normally, pause bars when
   // paused, a stop square when stopped (#1526).
@@ -480,7 +494,7 @@ export function renderNowPlayingBar() {
     // displayName sits in a .track-inner so a too-long "Station: ... · track"
     // marquees inside .now. This bar is the full window wide, which is why it
     // is the one place that carries the running title (report 2026-08-23).
-    statusHTML = `<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">${stateGlyph} ${escapeHtml(displayName)}</span></span>${stateLabel ? ' <small>' + escapeHtml(stateLabel) + '</small>' : ''}${keyTag}${brLabel}`;
+    statusHTML = `<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">${stateGlyph} ${songLineHTML || escapeHtml(displayName)}</span></span>${stateLabel ? ' <small>' + escapeHtml(stateLabel) + '</small>' : ''}${keyTag}${brLabel}`;
   } else if (stateLabel) {
     statusHTML = `<span class="muted">${escapeHtml(stateLabel)}</span>`;
   } else if (state.currentBox && state.currentBox.offline) {
@@ -509,7 +523,13 @@ export function renderNowPlayingBar() {
   if (lineChanged) {
     state.lastStatusHTML = statusHTML;
     const main = $('statusMain');
-    if (main) main.innerHTML = statusHTML;
+    if (main) {
+      // The next song redraws the line: the keyboard stays on its link.
+      const onLink = !!document.activeElement && document.activeElement.matches('#statusMain .now-link');
+      main.innerHTML = statusHTML;
+      const link = onLink ? main.querySelector('.now-link') : null;
+      if (link) link.focus();
+    }
   }
   if (lineChanged || marqueePlays !== lastMarqueePlays) {
     lastMarqueePlays = marqueePlays;

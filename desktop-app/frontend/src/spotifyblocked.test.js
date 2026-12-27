@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  accountKeys, blockedAccountIds, blockedAccountsFromReply, blockedHelpHTML, blockedListHTML, blockedName, blockedOthers, blockedPanelHTML, blockedReason,
+  accountKeys, blockedAccountsFromReply, blockedHelpHTML, blockedListHTML, blockedName, blockedOthers, blockedPanelHTML, blockedReason,
   blockedReasonsFromReply, blockedReasonText, keysPlayText, refusalFromReply,
 } from './spotifyrefused.js';
 import { accountRow, syncOptionLabel, syncSources, syncWarning } from './views/spotifyui2model.js';
@@ -54,7 +54,6 @@ describe('blockedAccountsFromReply', () => {
     ]);
     const json = JSON.stringify(got);
     for (const id of [ANNA, BEN, NONAME]) expect(json).not.toContain(id);
-    expect([...blockedAccountIds(np)]).toEqual([BEN, ANNA, NONAME]);
   });
 
   it('skips entries it cannot read and lists an account once', () => {
@@ -274,14 +273,13 @@ describe('the Spotify section panel', () => {
 describe('UI 2.0 accounts row', () => {
   const box = { host: '192.0.2.50', port: 8888, name: 'Living Room' };
 
-  it('carries the blocked accounts and leaves them out of "also saved here"', () => {
+  it('carries the blocked accounts, never by id', () => {
     const r = accountRow(box, {
       account: ANNA, canRecall: true, product: 'premium',
       accountNames: { [ANNA]: 'Anna', [BEN]: 'Ben', [NONAME]: 'Cleo' },
       blockedAccounts: [{ account: BEN, kind: 'refused' }],
     }, {});
     expect(r.blocked).toEqual([{ name: 'Ben', kind: 'refused', free: false, current: false }]);
-    expect(r.others).toEqual(['Cleo']);
     expect(JSON.stringify(r)).not.toContain(BEN);
   });
 
@@ -290,11 +288,6 @@ describe('UI 2.0 accounts row', () => {
     expect(accountRow({ ...box, offline: true }, null, {}).blocked).toEqual([]);
   });
 
-  it('draws the list in the row and wires the support buttons', () => {
-    const src = srcOf('paintAccounts');
-    expect(src).toContain('blockedListHTML(blocked, t)');
-    expect(src).toContain('r.blocked && r.blocked.length');
-  });
 });
 
 // #2516 (ST10 "Grace left", v1.17.1): Key 1 is saved under an account the
@@ -348,13 +341,6 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
       expect(html).toContain('spotify-refused-support');
     }
     expect(panel(after)).toContain('spotify.blocked.keysPlayKey');
-  });
-
-  it('does not name such an account under "also saved here" as well', () => {
-    const named = { ...field, accountNames: { [KEY1]: 'Grace' } };
-    const row = accountRow(box, named, {}, LOGGED, keys);
-    expect(row.blocked.map((b) => b.name)).toEqual(['Grace']);
-    expect(row.others).toEqual([]);
   });
 
   it('says nothing about keys for an account no key here uses', () => {

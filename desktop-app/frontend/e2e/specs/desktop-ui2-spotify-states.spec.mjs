@@ -1,9 +1,9 @@
 // The UI 2.0 preview's Spotify view, its states and in-place feedback
-// (#1286 phase 5, docs/UI-2.0.md): an account row that did not answer leads
-// to its speaker's page; the quality rows tell a speaker that is not
+// (#1286 phase 5, docs/UI-2.0.md): a speaker whose accounts could not be
+// checked leads to its page; the quality rows tell a speaker that is not
 // reachable apart from one that needs an update, and report a change in the
-// row; the login copy reports under its button and says why it cannot run
-// with fewer than two speakers. The last block checks the current layout.
+// row; the account copy reports under its button and is not there with fewer
+// than two speakers. The last block checks the current layout.
 //
 //   E2E_PORT=4182 npx playwright test specs/desktop-ui2-spotify-states.spec.mjs
 
@@ -104,8 +104,10 @@ test.describe('UI 2.0 Spotify states', () => {
     await expect(page.locator('#toast')).not.toHaveClass(/show/);
   }
 
-  test('3. the login copy reports under its button', async ({ app, mock }) => {
+  test('3. the account copy reports under its button', async ({ app, mock }) => {
     const { page } = app;
+    // Living Room has an account, Hallway has none: there is something to copy.
+    await mock.set('SpotifyNowPlaying', { byHost: { [LR.host]: { value: { account: 'anna', canRecall: true, product: 'premium' } }, [HALL.host]: { value: { account: '', canRecall: false } }, [BR.host]: { error: 'dial tcp: i/o timeout' } } });
     await openSpotify(page);
     await mock.set('SyncSpotifyLogin', { value: { synced: [BR.host, HALL.host], failed: {}, source: LR.friendlyName } });
     const btn = page.locator('#spotifySyncBtn');
@@ -137,12 +139,13 @@ test.describe('UI 2.0 Spotify states', () => {
       },
     });
 
-    test('3b. the copy sits with the logins, a saved login names its account, and the chosen account is the one copied', async ({ app, mock }) => {
+    test('3b. the copy sits with the logins, each account is listed once, and the chosen account is the one copied', async ({ app, mock }) => {
       const { page } = app;
       await openSpotify(page);
-      const row = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
-      await expect(row).toHaveAttribute('data-state', 'saved');
-      await expect(row.locator('.sp2-acct-line').first()).toContainText(en('ui2.spotify.acct.savedAs', { account: 'anna' }));
+      const anna = page.locator('#sp2Accounts .sp2-acct', { hasText: 'anna' });
+      await expect(anna).toHaveCount(1);
+      await expect(anna).toContainText(en('ui2.spotify.acct.missing', { names: KITCHEN.friendlyName }));
+      await expect(page.locator('#sp2Accounts .sp2-sync-missing')).toContainText(KITCHEN.friendlyName);
       // The button lives in the accounts section, under the list.
       const btn = page.locator('#sp2Accounts #spotifySyncBtn');
       await expect(btn).toBeVisible();
@@ -164,14 +167,12 @@ test.describe('UI 2.0 Spotify states', () => {
     });
   });
 
-  test('4. an account row that did not answer offers its speaker\'s page, not settings elsewhere', async ({ app }) => {
+  test('4. a speaker that did not answer is not checked, and leads to its page', async ({ app }) => {
     const { page } = app;
     await openSpotify(page);
-    const row = page.locator(`#sp2Accounts .sp2-acct[data-host="${BR.host}"]`);
-    await expect(row).toHaveAttribute('data-state', 'unknown');
-    await expect(row.locator('.sp2-acct-line')).toHaveText(en('ui2.feedback.acctUnknown', { name: BR.friendlyName }));
-    await expect(row).not.toContainText('Speaker settings');
-    const open = row.locator('.sp2-acct-open');
+    await expect(page.locator('#sp2Accounts #sp2AcctUnchecked')).toContainText(BR.friendlyName);
+    const row = page.locator('#sp2Accounts .sp2-acct-ways');
+    const open = row.locator(`.sp2-acct-open[data-host="${BR.host}"]`);
     await expect(open).toHaveText(en('ui2.feedback.openSpeaker', { name: BR.friendlyName }));
     await open.click();
     await expect(page.locator('#ui2MainInner > #view-spotify')).toBeHidden();
@@ -181,23 +182,12 @@ test.describe('UI 2.0 Spotify states', () => {
   test.describe('with fewer than two speakers', () => {
     test.use({ scenario: { boxes: ['livingRoom', 'kitchen'], bindings: { SpotifyQuality: { value: QUALITY_OK } } } });
 
-    test('5. the copy button says why it cannot run, and does nothing', async ({ app, mock }) => {
+    test('5. there is nothing to copy, and no button for it', async ({ app }) => {
       const { page } = app;
       await openSpotify(page);
-      const btn = page.locator('#spotifySyncBtn');
-      await expect(btn).toHaveAttribute('aria-disabled', 'true');
-      // aria-disabled, not disabled: it keeps the keyboard.
-      expect(await btn.evaluate((el) => el.disabled)).toBe(false);
-      const reason = page.locator('#spotifySyncStatus');
-      await expect(reason).toBeVisible();
-      await expect(reason).toHaveText(en('spotify.syncNeedTwo'));
-      await expect(btn).toHaveAttribute('aria-describedby', 'spotifySyncStatus');
-      await mock.resetCalls();
-      // Playwright will not click an aria-disabled button; Enter does.
-      await btn.focus();
-      await page.keyboard.press('Enter');
-      expect(await mock.count('SyncSpotifyLogin')).toBe(0);
-      await expect(page.locator('#toast')).not.toHaveClass(/show/);
+      await expect(page.locator('#sp2AcctRefresh')).toHaveText(en('ui2.spotify.acct.refresh'));
+      await expect(page.locator('#spotifySyncBtn')).toBeHidden();
+      await expect(page.locator('#sp2Accounts .sp2-acct-sync')).toBeHidden();
     });
   });
 
@@ -209,21 +199,20 @@ test.describe('UI 2.0 Spotify states', () => {
       scenario: {
         boxes: ['livingRoom', 'bedroom'],
         seed: { cachedBoxes: ['livingRoom'] },
-        bindings: { SpotifyQuality: { value: QUALITY_OK }, RefreshKnownBoxes: { value: [LR] }, DiscoverBoxes: { delayMs: 5_000 } },
+        bindings: { SpotifyQuality: { value: QUALITY_OK }, RefreshKnownBoxes: { value: [LR] }, DiscoverBoxes: { delayMs: 5_000 },
+          SpotifyNowPlaying: { byHost: { [LR.host]: { value: { account: 'anna', canRecall: true, product: 'premium' } }, [BR.host]: { value: { account: '', canRecall: false } } } } },
       },
     });
 
-    test('5b. the copy button frees itself and the reason goes, without leaving the view', async ({ app, mock }) => {
+    test('5b. the copy comes up, without leaving the view', async ({ app, mock }) => {
       const { page } = app;
       await settle(page, 100);
       await openSpotify(page);
       const btn = page.locator('#spotifySyncBtn');
-      await expect(btn).toHaveAttribute('aria-disabled', 'true');
-      await expect(page.locator('#spotifySyncStatus')).toHaveText(en('spotify.syncNeedTwo'));
+      await expect(btn).toBeHidden();
       await runFor(page, 6_000);
       await expect(page.locator('#ui2MainInner > #view-spotify')).toBeVisible();
-      await expect(btn).not.toHaveAttribute('aria-disabled', 'true');
-      await expect(page.locator('#spotifySyncStatus')).toHaveText('');
+      await expect(btn).toBeVisible();
       await mock.set('SyncSpotifyLogin', { value: { synced: [BR.host], failed: {}, source: LR.friendlyName } });
       await btn.click();
       await mock.expectCalled('SyncSpotifyLogin', { times: 1 });

@@ -7,9 +7,8 @@
 // and stays silent. And the Music services tab read "Account refused", which
 // sounds like Spotify blocked the account for good, while Premium is the cure.
 //
-// Now the line says the keys stay silent until a Premium account is signed in
-// on the speaker, unless another account signed in on it holds keys of its
-// own, and the tab says "Needs Premium". A Premium account Spotify refuses
+// Now the free account's row says it does not play and that Premium is what it
+// lacks, under the accounts that play, and the tab says "Needs Premium". A Premium account Spotify refuses
 // (docs/streaming/spotify.md, "Known limitation: PlayPlay") keeps "Account
 // refused".
 //
@@ -51,7 +50,7 @@ async function openView(page, ui2) {
   await expect(page.locator('#msTabs')).toBeVisible();
 }
 const tabState = (page) => page.locator('#msTab-spotify .ms-tab-state');
-const plan = (page) => page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"] .sp2-acct-plan`);
+const row = (page, id) => page.locator('#sp2Accounts .sp2-acct', { hasText: `${id.slice(0, 6)}\u2026` });
 
 for (const ui2 of [false, true]) {
   const layout = ui2 ? 'UI 2.0' : 'classic';
@@ -74,11 +73,13 @@ for (const ui2 of [false, true]) {
     });
 
     if (ui2) {
-      test('2. the accounts list says the Spotify keys stay silent', async ({ app }) => {
+      test('2. the accounts list says it plays only with Premium', async ({ app }) => {
         const { page } = app;
         await openView(page, ui2);
-        await expect(plan(page)).toContainText(en('ui2.spotify.acct.freeSilent'));
-        await expect(plan(page)).not.toContainText(en('ui2.spotify.acct.freeOthersPlay'));
+        await expect(row(page, FREE)).toHaveAttribute('data-state', 'no');
+        await expect(row(page, FREE)).toContainText(en('ui2.spotify.acct.freeWhy'));
+        // Keys here were saved with two accounts nobody is logged in with.
+        await expect(row(page, PREM)).toContainText(en('ui2.spotify.acct.signedOut'));
         if (SHOTS) await page.locator('#sp2Accounts').screenshot({ path: `${SHOTS}/spotify-free-silent.png`, animations: 'disabled' });
       });
     }
@@ -90,15 +91,17 @@ for (const ui2 of [false, true]) {
         ui2,
         viewport: { width: 1240, height: 1000 },
         scenario: scenario({
-          held: [{ account: FREE, active: true }, { account: PREM, active: false }],
+          held: [{ account: FREE, active: true }, { account: PREM, active: false, plan: 'premium' }],
           blocked: [{ account: MORE, kind: 'noLogin' }, FREE_BLOCKED],
         }),
       });
 
-      test('3. the accounts list says that account\'s keys still play', async ({ app }) => {
+      test('3. the accounts list puts that account first', async ({ app }) => {
         const { page } = app;
         await openView(page, ui2);
-        await expect(plan(page)).toContainText(en('ui2.spotify.acct.freeOthersPlay'));
+        await expect(row(page, PREM)).toHaveAttribute('data-state', 'plays');
+        await expect(row(page, FREE)).toHaveAttribute('data-state', 'no');
+        await expect(page.locator('#sp2Accounts .sp2-acct').first()).toContainText(PREM.slice(0, 6));
         await expect(tabState(page)).toHaveText(en('musicServices.tab.needsPremium'));
         if (SHOTS) await page.locator('#sp2Accounts').screenshot({ path: `${SHOTS}/spotify-free-others-play.png`, animations: 'disabled' });
       });

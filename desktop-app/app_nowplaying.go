@@ -232,7 +232,12 @@ type SpotifyNow struct {
 	Artist  string `json:"artist"`
 	Cover   string `json:"cover"`
 	Context string `json:"context"` // current playlist/album URI (for a long-press save)
-	Account string `json:"account"` // current go-librespot login
+	// TrackURI and AlbumURI are the spotify: URIs of the song and of the album
+	// (the show for a podcast episode) its cover belongs to, for the links to
+	// Spotify in the player. "" on an older agent or engine.
+	TrackURI string `json:"trackUri,omitempty"`
+	AlbumURI string `json:"albumUri,omitempty"`
+	Account  string `json:"account"` // current go-librespot login
 	// AccountNames maps every account id the speaker has learned a display name
 	// for to that name (internal/spotify/accountnames.go). The app prints a
 	// preset's account and the Spotify view's login list from it, never the id.

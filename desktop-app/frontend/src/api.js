@@ -237,13 +237,6 @@ export function MobileBeta() {
   return callOptionalBinding('MobileBeta', []);
 }
 
-// ForgetSpotifyLogins removes every Spotify login one speaker holds (#2533) and
-// resolves to { accounts } or { tooOld: true } for an agent without the
-// removal. Optional binding, per the note above.
-export function ForgetSpotifyLogins(host, port) {
-  return callOptionalBinding('ForgetSpotifyLogins', [host, port]);
-}
-
 // ForgetSpotifyLogin removes one account's login from a speaker (#2584) and
 // resolves to { removed } or { tooOld: true }. Optional binding, per the note
 // above.

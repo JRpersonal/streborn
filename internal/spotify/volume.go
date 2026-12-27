@@ -358,11 +358,12 @@ func (m *Manager) volumeStream(ctx context.Context, url string) error {
 				Name          string   `json:"name"`
 				ArtistNames   []string `json:"artist_names"`
 				AlbumCoverURL string   `json:"album_cover_url"`
+				AlbumURI      string   `json:"album_uri"`
 			}
 			if err := json.Unmarshal(ev.Data, &md); err != nil {
 				continue
 			}
-			m.applyTrackMetadata(md.URI, md.Name, md.ArtistNames, md.AlbumCoverURL)
+			m.applyTrackMetadata(md.URI, md.Name, md.ArtistNames, md.AlbumCoverURL, md.AlbumURI)
 			// metadata arrives for the track that is actually playing, so it
 			// is the second place a held re-point becomes due. Whichever of
 			// the two events lands first wins; the other finds nothing left.

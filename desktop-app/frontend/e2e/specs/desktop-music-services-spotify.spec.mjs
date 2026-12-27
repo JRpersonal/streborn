@@ -100,10 +100,10 @@ for (const ui2 of [false, true]) {
       await expect(copy).toBeFocused();
 
       if (ui2) {
-        // The selected speaker's row keeps the first line only.
-        const row = page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"]`);
-        await expect(row.locator('.sp2-acct-refused .spotify-refused-lead')).toBeVisible();
-        await expect(row.locator('.sp2-acct-refused summary')).toHaveCount(0);
+        // The refused account's row keeps the reason only.
+        const row = page.locator('#sp2Accounts .sp2-acct[data-state="no"]', { hasText: 'anna' });
+        await expect(row).toContainText(en('spotify.blocked.refused'));
+        await expect(row.locator('summary')).toHaveCount(0);
       }
 
     });
@@ -186,7 +186,7 @@ for (const ui2 of [false, true]) {
     test('7. names the keys, says the login ended or is missing, and gives the tap on the line', async ({ app }) => {
       const { page } = app;
       await openView(page, ui2);
-      const list = ui2 ? page.locator(`#sp2Accounts .sp2-acct[data-host="${LR.host}"] .spotify-blocked-list`) : panel(page).locator('.spotify-blocked-list');
+      const list = panel(page).locator('.spotify-blocked-list');
       await expect(list).toBeVisible();
       await expect(list.locator('.spotify-blocked-name')).toHaveText([
         en('spotify.blocked.idKeys', { id: idStart(OLD), keys: '2, 5' }),
@@ -199,6 +199,11 @@ for (const ui2 of [false, true]) {
         en('spotify.blocked.refused'),
       ]);
       await expect(list.locator('.spotify-blocked-fix')).toHaveText([en('spotify.blocked.loginFix'), en('spotify.blocked.loginFix')]);
+      if (ui2) {
+        for (const id of [OLD, GONE]) {
+          await expect(page.locator('#sp2Accounts .sp2-acct[data-state="no"]', { hasText: idStart(id) })).toContainText(en('ui2.spotify.acct.signedOut'));
+        }
+      }
       const text = await page.locator('#msSpotify').innerText();
       for (const id of [OLD, GONE, OPAQUE]) expect(text).not.toContain(id);
       if (SHOTS) {
