@@ -144,12 +144,14 @@ for (const width of [320, 375, 430]) {
       handler.options.liked = true;
       await play(phone, { '/api/status': { body: status('UPNP', ENGINE) }, '/spotify/info': { body: { track: 'Morning Light', artist: 'The Demo Band', cover: art('rock') } } });
       await expect(page.locator('#ssNowBtn.heart')).toHaveAttribute('aria-pressed', 'true');
-      const c = await cover(page).boundingBox(), b = await page.locator('#ssNowBtn').boundingBox(), t = await page.locator('#status').boundingBox();
-      expect(c.width).toBeGreaterThanOrEqual(72);
+      const c = await cover(page).boundingBox(), b = await page.locator('#ssNowBtn').boundingBox(), t = await page.locator('#status .now').boundingBox(), a = await page.locator('#status .st').first().boundingBox();
+      expect(c.width).toBeGreaterThanOrEqual(64);
       expect(c.width).toBeLessThanOrEqual(88);
-      // Cover, text and button stand side by side.
+      // The title beside the cover, under both the artist and the button.
       expect(t.x).toBeGreaterThanOrEqual(c.x + c.width);
-      expect(b.x).toBeGreaterThanOrEqual(t.x + t.width);
+      expect(a.y).toBeGreaterThanOrEqual(c.y + c.height);
+      expect(b.y).toBeGreaterThanOrEqual(c.y + c.height);
+      expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
       await shoot(page, `now-spotify-${width}`);
       await play(phone, { '/api/status': { body: status('UPNP', ENGINE, '', 'PLAY_STATE', 'Songs for a very long evening at home') }, '/spotify/info': { body: { track: 'A considerably longer song title (Remastered 2011)', artist: 'The Demo Band, Lorem Ipsum Ensemble', cover: art('jazz') } } });
@@ -234,14 +236,25 @@ test.describe("a radio station's logo", () => {
         const r = (s) => document.querySelector(s).getBoundingClientRect();
         const now = document.querySelector('#status .now');
         return { zoom: r('#nowFav').width / document.getElementById('nowFav').offsetWidth, letters: now.getBoundingClientRect().width / (parseFloat(getComputedStyle(now).fontSize) * 0.5),
-          text: r('#status').toJSON(), star: r('#nowFav').toJSON(), thumb: r('#ssNowBtn').toJSON(), art: r('#nowArt').toJSON(), wide: document.documentElement.scrollWidth - innerWidth };
+          title: r('#status .now').toJSON(), text: r('#status .st').toJSON(), star: r('#nowFav').toJSON(), thumb: r('#ssNowBtn').toJSON(), art: r('#nowArt').toJSON(), wide: document.documentElement.scrollWidth - innerWidth };
       });
-      expect(m.letters).toBeGreaterThanOrEqual(15);
+      expect(m.letters).toBeGreaterThanOrEqual(12);
+      expect(m.text.width / m.zoom).toBeGreaterThanOrEqual(120);
       expect(Math.min(m.star.height, m.star.width, m.thumb.height, m.thumb.width)).toBeGreaterThanOrEqual(44);
       expect(m.wide).toBeLessThanOrEqual(0);
-      // The buttons go under the text only on a phone.
-      if (width < 1000) expect(m.star.top).toBeGreaterThanOrEqual(m.text.bottom);
-      else expect(m.star.left).toBeGreaterThanOrEqual(m.text.right);
+      if (width === 1000) {
+        // A wide window keeps everything in one row.
+        expect(m.title.left).toBeGreaterThanOrEqual(m.art.right);
+        expect(m.star.left).toBeGreaterThanOrEqual(m.title.right);
+      } else {
+        // Logo and title, under them the song and the buttons in one line; the
+        // buttons get their own only at extra large text on a 320px phone.
+        expect(m.title.left).toBeGreaterThanOrEqual(m.art.right);
+        expect(m.text.top).toBeGreaterThanOrEqual(m.art.bottom);
+        expect(m.text.left).toBeLessThanOrEqual(m.art.left + 1);
+        if (width <= 360 && scale === '3') expect(m.star.top).toBeGreaterThanOrEqual(m.text.bottom);
+        else expect(m.star.left).toBeGreaterThanOrEqual(m.text.right);
+      }
       // With a name on one line the six keys still end above the tab bar on a
       // 390x844 phone (#1371).
       if (width === 390 && scale === '1') {
@@ -345,7 +358,7 @@ test.describe('on a 320 px wide phone', () => {
       const c = await page.locator('#statusCard').boundingBox();
       const b = await page.locator('#ssNowBtn').boundingBox();
       expect(b.x + b.width).toBeLessThanOrEqual(c.x + c.width);
-      expect((await page.locator('#status').boundingBox()).width).toBeGreaterThan(110);
+      expect((await page.locator('#status .now').boundingBox()).width).toBeGreaterThan(110);
       await shoot(page, `now-320-scale${scale}`);
     }
     await page.evaluate(() => window.a11ySetScale(1));

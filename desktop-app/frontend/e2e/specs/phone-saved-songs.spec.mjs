@@ -92,11 +92,11 @@ test.describe('the 👍 in Now playing', () => {
     const box = await btn.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    // Beside the title, or right under it next to the station's logo.
+    // In the line under the title, or beside it in a wide window.
     await expect(page.locator('#nowArt')).toBeVisible();
-    const under = await btn.boundingBox(), title = await page.locator('#status').boundingBox();
-    expect(under.y - title.y - title.height).toBeGreaterThanOrEqual(0);
-    expect(under.y - title.y - title.height).toBeLessThan(12);
+    const under = await btn.boundingBox(), line = await page.locator('#status .st').first().boundingBox();
+    expect(under.x).toBeGreaterThanOrEqual(line.x + line.width);
+    expect(under.y).toBeLessThan(line.y + line.height);
     await page.setViewportSize({ width: 1000, height: 844 });
     const wide = await btn.boundingBox(), text = await page.locator('#status').boundingBox();
     expect(wide.x).toBeGreaterThanOrEqual(text.x + text.width);

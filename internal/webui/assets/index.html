@@ -313,7 +313,6 @@ button.btn.armed { border-color:var(--accent); color:var(--accent); font-weight:
 #groupAdd:empty { display:none; }
 button.btn:active { background:var(--press); }
 @media (hover:hover) { button.btn:hover, a.btn:hover { background:var(--hover); } .preset:hover { background:var(--hover); } }
-.volrock .volstep { flex-shrink:0; padding:6px 12px; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
 /* All six keys are one size. Grid rows are sized by their content, so a name
    that wraps or a Pandora key's service line made its row taller than the
@@ -701,16 +700,7 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .scope button { flex:1; min-width:0; min-height:44px; padding:6px 4px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.15; cursor:pointer; overflow-wrap:anywhere; }
 .scope button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
 .scope[hidden] { display:none; }
-/* Volume in two rows: the rockers get full width so they survive 320px at 1.30x
-   zoom, where a single row collapsed the slider to a couple of thumb widths. */
-.volrock { display:grid; grid-template-columns:auto 1fr 1fr; gap:8px; }
-.volrock .btn { min-height:48px; font-size:22px; line-height:1; }
-.volrock #volMute { font-size:18px; padding:6px 14px; }
 .volslide { display:flex; align-items:center; gap:12px; }
-/* The slider is a finger high and the line in it is not: the empty half under
-   the line reaches into the card's padding, which keeps the six keys above the
-   tab bar beside a station's logo (#2796, #1371). */
-.volrock + .volslide { margin-bottom:-8px; }
 .volslide input[type=range] { flex:1 1 auto; min-width:0; accent-color:var(--accent); height:44px; background:transparent; }
 .volslide input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:24px; height:24px; border-radius:50%; background:var(--accent); }
 .volslide input[type=range]::-moz-range-thumb { width:24px; height:24px; border:0; border-radius:50%; background:var(--accent); }
@@ -725,6 +715,23 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 /* - and + beside the start volume slider: a finger hits an exact level with
    them, which the slider alone makes fiddly (idea from a user, 2026-12-21). */
 .volslide .volstep { flex-shrink:0; padding:6px 12px; touch-action:manipulation; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+
+/* Mute, minus, the slider, plus and the number (#2796). In one row on a phone
+   while the slider keeps about 110px; where it would not (a 320px phone, the
+   larger text sizes) and in a wide window the buttons fill a row of their own
+   and the slider the next. The custom properties are the whole
+   difference: do minus and plus grow, how wide is the slider at least, do
+   slider and number come after plus, and the sizes. */
+.volbar { --grow:1; --slide:calc(100% - 60px); --late:1; --pull:-8px; --gap:8px; --mute:54px; --num:40px; flex-wrap:wrap; gap:0 var(--gap); margin-bottom:var(--pull); }
+.volbar .volstep { flex:var(--grow) 0 44px; min-width:44px; min-height:48px; padding:6px 0; font-size:22px; line-height:1; }
+.volbar #volMute { flex:0 0 var(--mute); }
+.volbar #vol { flex:1 1 var(--slide); order:var(--late); }
+.volbar .val { order:var(--late); flex:0 0 var(--num); width:var(--num); min-width:0; }
+@media (min-width:354px) and (max-width:599px) { html:not(.a11y-scale-l):not(.a11y-scale-xl) .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:6px; --mute:44px; --num:30px; } }
+@media (min-width:405px) and (max-width:599px) { html.a11y-scale-l .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:6px; --mute:44px; --num:30px; } }
+@media (min-width:458px) and (max-width:599px) { html.a11y-scale-xl .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:6px; --mute:44px; --num:30px; } }
+/* In two rows the slider's empty lower half reaches into the card's padding
+   (--pull): the control is a finger high and the line in it is not. */
 
 /* A line of state under a heading, so a panel can answer without being opened. */
 .sum { font-size:13px; color:var(--muted); margin:-4px 0 10px; line-height:1.35; }
@@ -1059,24 +1066,39 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 .ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--ctl-edge); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; filter:grayscale(1); }
 .ss-thumb[aria-pressed="true"] { filter:none; border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 22%, var(--card2)); }
 .ss-thumb:disabled { opacity:.5; }
-/* Now playing: what plays on the left, its small buttons beside it, so they
-   take no row of their own (discussion #2796). A station's logo, the star and
-   the 👍 together left the title about ten letters on a phone, so both buttons
-   go under the text there; at large text on a narrow phone the text and its
-   buttons go under the picture. */
-.now-row, .now-main { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
-.now-main { row-gap:4px; }
-.now-main { flex:1 1 110px; min-width:0; }
-.now-main #status { flex:1 1 110px; min-width:0; }
-.now-main:has(#nowFav:not([hidden])):has(#ssNow:not([hidden])) #status { flex-basis:150px; }
 /* The cover of the running song or the station's logo (discussion #2796). */
 .now-art { flex:0 0 auto; line-height:0; }
-.now-art .art { width:clamp(72px, 22vw, 88px); height:clamp(72px, 22vw, 88px); border-radius:8px; object-fit:cover; background:var(--card2); }
+.now-art .art { width:64px; height:64px; border-radius:8px; object-fit:cover; background:var(--card2); }
 .now-acts { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
 .now-acts:not(:has(> :not([hidden]))) { display:none; }
 .now-acts .btn.fav-star { width:44px; min-width:44px; min-height:44px; padding:0; font-size:18px; line-height:1; color:var(--accent); }
 .now-acts .btn.fav-star[hidden], #nowFavAsk:empty { display:none; }
 .now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; border-radius:8px; }
+/* Now playing (discussion #2796). On a phone: the picture, the title beside
+   it, and under both one line with the artist or state and the small buttons,
+   the same for a song's cover and a station's logo. #status has no box of its
+   own there, so its title and its lines are placed one by one. In a wide
+   window everything stands in one row. */
+.now-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:6px 10px; }
+.now-main, .now-main #status { display:contents; }
+.now-art { grid-area:1 / 1; }
+.now-row .now { grid-area:1 / 2 / auto / -1; }
+.now-art[hidden] ~ .now-main .now { grid-column:1 / -1; }
+.now-sub { grid-area:2 / 1 / auto / 3; min-width:0; overflow-wrap:anywhere; }
+.now-acts { grid-area:2 / 3; }
+@media (min-width:600px) {
+  .now-row, .now-main { display:flex; }
+  .now-main { flex:1 1 110px; min-width:0; align-items:center; gap:10px; }
+  .now-main #status { display:block; flex:1 1 110px; min-width:0; }
+  .now-art .art { width:88px; height:88px; }
+}
+/* Extra large text on a 320px phone: the picture gives room to the title and
+   the buttons get a line of their own. */
+@media (max-width:360px) {
+  html.a11y-scale-xl .now-art .art { width:48px; height:48px; }
+  html.a11y-scale-xl .now-sub { grid-column:1 / -1; }
+  html.a11y-scale-xl .now-acts { grid-area:3 / 1 / auto / -1; }
+}
 /* The heart that stands for the 👍 while STR's Spotify plays: an outline, and
    filled only while the song is known to be in Liked Songs. */
 .now-acts .ss-thumb.heart { filter:none; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--accent); }
@@ -1354,13 +1376,11 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <button type="button" data-scope="group" aria-pressed="false" id="scopeGroup">Group</button>
 <button type="button" data-scope="pair" aria-pressed="false" id="scopePair" hidden>Pair</button>
 </div>
-<div class="volrock">
+<div class="volslide volbar">
 <button class="btn volstep" id="volMute" onclick="toggleMute()" aria-label="Mute" aria-pressed="false" title="Mute"><svg class="ic-on" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path><path d="M19.3 5.7a9 9 0 0 1 0 12.6"></path></svg><svg class="ic-off" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"></path><line x1="16" y1="9.5" x2="21" y2="14.5"></line><line x1="21" y1="9.5" x2="16" y2="14.5"></line></svg></button>
 <button class="btn volstep" id="volDown" aria-label="Quieter">&minus;</button>
-<button class="btn volstep" id="volUp" aria-label="Louder">+</button>
-</div>
-<div class="volslide">
 <input type="range" id="vol" min="0" max="100" value="0" aria-label="Volume" oninput="onVol(this.value)">
+<button class="btn volstep" id="volUp" aria-label="Louder">+</button>
 <span class="val" id="volval">0</span>
 </div>
 <div class="msg" id="volScopeHint" hidden></div>
@@ -3593,8 +3613,8 @@ function nowNote(note) {
 function setNow(name, state, art, station, from) {
   paintNowArt(art || null);
   paintNowFav(station || null);
-  document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '') +
-    (from ? '<div class="st src cut1" title="' + escapeHtml(from) + '">' + escapeHtml(from) + '</div>' : '');
+  document.getElementById('status').innerHTML = '<span class="now clamp2" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' + (state || from ? '<div class="now-sub">' + (state ? '<div class="st">' + escapeHtml(state) + '</div>' : '') +
+    (from ? '<div class="st src cut1" title="' + escapeHtml(from) + '">' + escapeHtml(from) + '</div>' : '') + '</div>' : '');
   document.getElementById('statusCard').classList.remove('loading');
 }
 // press gives a momentary tap highlight on a control button.
