@@ -553,6 +553,8 @@ async function verifyInstalledState(box, onState) {
   }
   if (!result || !result.ok) {
     const msg = (result && result.message) || 'unknown';
+    const resultBox = document.getElementById('setupResult');
+    if (resultBox) resultBox.dataset.code = (result && result.code) || '';
     const help = installHelpHtml(result && result.code, !!knownBox, foundBox);
     // A code with a sentence in the language bundle shows that sentence; the
     // English message then opens the install log, so it is still there to

@@ -118,6 +118,8 @@ const INSTALL_HELP_STEPS = {
   // across four releases, 2026-11-18 to 11-23). Nothing on the PC changes that,
   // so the steps send the owner to one setup in Bose's own SoundTouch app.
   'speaker-not-set-up': ['boseAppSetup', 'boseAppRetry', 'logs'],
+  // The speaker is on its own setup Wi-Fi: home Wi-Fi first, by Bose's app.
+  'speaker-setup-wifi': ['setupWifi', 'netLogs'],
 };
 
 // INSTALL_HELP_STEPS_NET is the OTA/network-install counterpart of the map
@@ -143,6 +145,7 @@ const INSTALL_HELP_STEPS_NET = {
   'speaker-starting': ['waitRefresh', 'netLogs'],
   'repair-box-restarted': ['repairRestarted', 'netLogs'],
   'speaker-not-set-up': ['boseAppSetup', 'boseAppRetry', 'netLogs'],
+  'speaker-setup-wifi': ['setupWifi', 'netLogs'],
 };
 const NET_HELP_DEFAULT = ['netOnNetwork', 'netWifi', 'netCable', 'netRetry', 'netLogs'];
 
@@ -267,6 +270,7 @@ const INSTALL_FAIL_TEXT = {
   'firmware-too-old': 'setup.fail.firmwareTooOld',
   'speaker-starting': 'setup.fail.speakerStarting',
   'speaker-not-set-up': 'setup.fail.speakerNotSetUp',
+  'speaker-setup-wifi': 'setup.fail.speakerSetupWifi',
 };
 
 // installFailureText is the localized sentence for a failed install's result

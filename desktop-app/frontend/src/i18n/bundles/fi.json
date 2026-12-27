@@ -1861,6 +1861,8 @@
   "setup.help.boseAppRetry": "Paina sitten Asenna uudelleen. Ennen kuin kaiutin on otettu kerran käyttöön, Asenna ei pääse tämän kohdan ohi ja vain käynnistää kaiuttimen uudelleen.",
   "setup.fail.firmwareTooOld": "Kaiuttimessa on Bosen laiteohjelmisto {{version}}, joka on liian vanha verkon kautta asentamiseen. ST Reborn ei ole muuttanut kaiuttimessa mitään.",
   "setup.fail.speakerStarting": "Kaiutin käynnistyy vielä: se vastaa, mutta ei vielä kerro, mikä malli se on tai mikä laiteohjelmisto siinä on. Anna sille kaksi minuuttia, kunnes sen näyttö tai valot kertovat sen olevan valmis, ja paina sitten Asenna uudelleen.",
+  "setup.fail.speakerSetupWifi": "Kaiutin ei ole Wi-Fi-verkossasi. Se lähettää omaa asennusverkkoaan, ja tämä tietokone on yhdistetty siihen. Asennusta ei aloitettu.",
+  "setup.help.setupWifi": "Yhdistä tämä tietokone takaisin omaan Wi-Fi-verkkoosi. Lisää sitten kaiutin verkkoosi Bosen omalla SoundTouch-sovelluksella puhelimessa (App Store tai Google Play). Kun se näkyy täällä, paina Asenna.",
   "setup.fail.speakerNotSetUp": "Kaiutin itse hylkäsi ST Rebornin korvaavan tilin (Bose-virhe 1038). Kaiutin tekee niin, kun se on palautettu eikä sitä ole otettu uudelleen käyttöön. ST Reborn palautti sen alkuperäiset asetukset ja käynnisti sen uudelleen.",
   "setup.help.waitRefresh": "Odota muutama minuutti ja paina sitten Päivitä kaiutinluettelossa. Jos kaiutin näkyy ST Reborn -version kanssa, asennus onnistui eikä muuta tarvitse tehdä.",
   "setup.help.repairRestarted": "Kaiutin käynnistyi itsestään uudelleen kesken asennuksen ja palaa itsestään muutamassa minuutissa. Älä paina Asenna uudelleen nyt: sama asennus pysähtyisi samaan kohtaan. Odota noin viisi minuuttia ja päivitä sitten kaiutinluettelo.",

@@ -59,6 +59,38 @@ const SetupAPHost = "192.168.1.1"
 //     decide whether the post-push "install STR" step is possible
 //     from here, but it is not required for surfacing the box.
 //
+// speakerSetupWiFiCode is the install result for a speaker that is not on the
+// home Wi-Fi but on the setup network it opened itself.
+const speakerSetupWiFiCode = "speaker-setup-wifi"
+
+const speakerSetupWiFiAdvice = "Connect this computer to your home Wi-Fi again. Then add the speaker to your home Wi-Fi with Bose's own SoundTouch app on a phone (App Store or Google Play). When it shows up here, press Install."
+
+// setupAPStateRe matches a /setup answer whose state is an unfinished setup.
+var setupAPStateRe = regexp.MustCompile(`\sstate="SETUP_(AP|WIFI)[^"]*"`)
+
+// onSetupWiFi reports whether host is a speaker on its own setup network. The
+// address alone does not prove it: some routers hand 192.168.1.1 to an ordinary
+// device, so the speaker has to say that it is in setup too.
+func (a *App) onSetupWiFi(host string) bool {
+	return host == SetupAPHost && speakerInAPSetup(a.appCtx(), fmt.Sprintf("http://%s:8090", host))
+}
+
+func speakerInAPSetup(ctx context.Context, base string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/setup", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024))
+	return err == nil && setupAPStateRe.Match(body)
+}
+
 // SetupAPProbe is the answer to "is a speaker sitting on its setup network".
 //
 // ONE struct, because Wails drops a second non-error return value: for an

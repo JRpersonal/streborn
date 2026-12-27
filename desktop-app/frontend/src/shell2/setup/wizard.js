@@ -812,9 +812,11 @@ function paint() {
     setHTML('w2InstallNote', installNoteHTML(W.installKind, name));
   }
   W.root.classList.toggle('is-missing', missing);
-  if (W.installKind === 'failed') W.stickEarned = true;
+  // On its own setup Wi-Fi the speaker needs the home Wi-Fi, not the stick.
+  const setupWifi = W.installKind === 'failed' && (document.getElementById('setupResult') || { dataset: {} }).dataset.code === 'speaker-setup-wifi';
+  if (W.installKind === 'failed' && !setupWifi) W.stickEarned = true;
   W.root.classList.toggle('is-no-stick', W.step === 'install'
-    && !stickInInstall({ route: W.route, factory: !!tg && tg.kind === 'factory', kind: W.installKind, earned: W.stickEarned }));
+    && !stickInInstall({ route: W.route, factory: !!tg && tg.kind === 'factory', kind: setupWifi ? '' : W.installKind, earned: W.stickEarned }));
   // A refusal that is not a failure (setup.css tones the classic red down).
   // The classic words travel along to Confirm and stay calm there too.
   W.root.classList.toggle('is-calm', (W.step === 'install' || W.step === 'confirm') && ['update-finishing', 'str-running'].includes(W.installKind));
