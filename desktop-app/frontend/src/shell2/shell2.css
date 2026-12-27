@@ -1914,10 +1914,11 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
   }
   html.ui2 .ui2-player .status-main { display: contents; }
   /* The link in the title (style.css .now-link) reaches up to the player's
-     edge and ends over the words of the link to the source under it. */
-  html.ui2 .ui2-player .status-bar .now:has(.now-link) { padding-block: 10px 13px; margin-block: -10px -13px; }
+     edge and ends at the words of the link to the source under it: 40px also
+     with a font whose line is only 15px high (Linux). */
+  html.ui2 .ui2-player .status-bar .now:has(.now-link) { padding-block: 10px 15px; margin-block: -10px -15px; }
   html.ui2 .ui2-player .now-link:focus-visible { outline-color: transparent !important; box-shadow: none; }
-  html.ui2 .ui2-player .now-link { position: relative; z-index: 1; padding-block: 10px 13px; }
+  html.ui2 .ui2-player .now-link { position: relative; z-index: 1; padding-block: 10px 15px; }
   /* The title, or the one muted word when nothing plays: the whole first line. */
   html.ui2 .ui2-player .status-main > :not(small) { grid-row: 1; grid-column: 1 / -1; }
   /* A word gives way to an ellipsis before the time does: the time's column

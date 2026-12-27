@@ -2338,10 +2338,10 @@ html.a11y-light .preset.error .name { color: #991b1b; }
 .status-bar .now { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
 /* The playlist or album in the line opens its Spotify page: underlined with
    the arrow every way out has. The line clips at its padding, so a linked line
-   gets 12px above and below, taken back by the margin: the link is 40px high
+   gets 13px above and below, taken back by the margin: the link is 40px high
    to the pointer and the bar stays as tall as it was. */
-.status-bar .now:has(.now-link) { padding-block: 12px; margin-block: -12px; }
-.now-link { padding-block: 12px; color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.status-bar .now:has(.now-link) { padding-block: 13px; margin-block: -13px; }
+.now-link { padding-block: 13px; color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
 .now-link::after {
   content: "\2197";
   content: "\2197" / "";
