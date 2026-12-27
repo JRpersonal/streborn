@@ -309,7 +309,7 @@ button.btn.armed { border-color:var(--accent); color:var(--accent); font-weight:
 /* Inside the group card the button carries the speaker's name, so it needs to
    size to its text instead of the 46px square used next to a peer row. */
 .joinbtn-named { width:auto; padding:0 12px; font-size:14px; height:38px; }
-#groupAdd { gap:8px; flex-wrap:wrap; margin-top:10px; }
+#groupAdd { display:grid; gap:8px; flex-wrap:wrap; margin-top:10px; }
 #groupAdd:empty { display:none; }
 button.btn:active { background:var(--press); }
 @media (hover:hover) { button.btn:hover, a.btn:hover { background:var(--hover); } .preset:hover { background:var(--hover); } }
@@ -472,7 +472,8 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .kaitem[hidden] { display:none; }
 .kaitem[aria-checked="false"] .tick { display:none; }
 .kaitem svg { flex:none; }
-.kaitem:hover, .kaitem:focus-visible { background:var(--card2); outline:none; }
+.kaitem:hover { background:var(--card2); outline:none; }
+.kaitem:focus-visible { background:var(--card2); outline:none; }
 .kaitem:focus-visible { box-shadow:0 0 0 2px var(--accent) inset; }
 .xfercard { margin-top:0; }
 /* Also the two pickers of the alarm editor. */
@@ -581,7 +582,7 @@ html.ui2 header .dev.has-wifi .chev { grid-column:4; }
 .share-gh { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 6px; }
 .share-list { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
 .share-item { display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:100%; }
-.share-btn { min-height:44px; gap:8px; padding:6px 12px 6px 6px; font-size:13px; text-decoration:none; }
+.share-btn { display:flex; min-height:44px; gap:8px; padding:6px 12px 6px 6px; font-size:13px; text-decoration:none; }
 .share-ic { width:28px; height:28px; border-radius:7px; display:grid; place-items:center; color:#fff; background:var(--sb, var(--accent)); flex:none; }
 .share-ic svg { width:16px; height:16px; }
 .share-note { margin:0; font-size:12px; line-height:1.4; color:var(--muted); }
@@ -729,7 +730,7 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
    and the slider the next. The custom properties are the whole
    difference: do minus and plus grow, how wide is the slider at least, do
    slider and number come after plus, and the sizes. */
-.volbar { --grow:1; --slide:calc(100% - 60px); --late:1; --pull:-8px; --gap:8px; --mute:54px; --num:40px; flex-wrap:wrap; gap:0 var(--gap); margin-bottom:var(--pull); }
+.volbar { --grow:1; --slide:calc(100% - 60px); --late:1; --pull:-8px; --gap:8px; --mute:54px; --num:40px; display:flex; flex-wrap:wrap; gap:0 var(--gap); margin-bottom:var(--pull); }
 .volbar .volstep { flex:var(--grow) 0 44px; min-width:44px; min-height:48px; padding:6px 0; font-size:22px; line-height:1; }
 .volbar #volMute { flex:0 0 var(--mute); }
 .volbar #vol { flex:1 1 var(--slide); order:var(--late); }
@@ -1137,7 +1138,176 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 .ss-tools { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
 .ss-status:empty { display:none; }
 .ss-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+/* Old browser engines (#2848): an Android phone whose web view stopped at a
+   Chromium of 2018 to 2020, an iPhone before iOS 14.5. The script under this
+   sheet sets these classes and writes the rules that can be derived from the
+   sheet itself; here is only what has no such equivalent. A current browser
+   gets none of the classes.
+   old-css: no "inset" (Chromium before 87). no-flex-gap: no gap in flex
+   containers (before 84). old-forms: no accent-color (before 93). */
+/* A <button> could not be a grid container (Chromium before 83), so the parts
+   of the speaker card stood one below the other. */
+html.old-css.ui2 header .dev, html.old-css.ui2 header .dev.haspeers { display:block; position:relative; padding:6px 30px 6px 36px; }
+html.old-css.ui2 header .dev #devName, html.old-css.ui2 header .dev .u2-status:not(:empty) { display:block; }
+html.old-css.ui2 header .dev .spk, html.old-css.ui2 header .dev .chev, html.old-css.ui2 header .dev #devWifi { position:absolute; top:50%; }
+html.old-css.ui2 header .dev.has-wifi .u2-status { padding-right:28px; }
+html.old-css.ui2 header .dev .spk { left:10px; margin-top:-8px; }
+html.old-css.ui2 header .dev .chev { right:10px; line-height:16px; margin-top:-8px; }
+html.old-css.ui2 header .dev #devWifi { right:26px; top:auto; bottom:6px; }
+@media (min-width:600px) {
+  html.old-css.ui2 header .dev.has-wifi { padding-right:54px; }
+  html.old-css.ui2 header .dev.has-wifi .u2-status { padding-right:0; }
+  html.old-css.ui2 header .dev #devWifi { top:50%; bottom:auto; transform:translateY(-50%); }
+}
+/* The margins of the card and, at the larger text sizes, of Power outrank the
+   derived space. */
+html.no-flex-gap.ui2 header .devwrap, html.no-flex-gap.ui2 header .pwr { -webkit-margin-start:10px; }
+/* Extra large text: the picture of a key stands above its words there, and the
+   speaker card has no icon. */
+@media (max-width:400px) {
+  html.no-flex-gap.a11y-scale-xl .preset.has-art > .txt { -webkit-margin-start:0; margin-top:10px; }
+  html.old-css.ui2.a11y-scale-xl header .dev, html.old-css.ui2.a11y-scale-xl header .dev.haspeers { padding-left:8px; }
+}
+/* Without :has() the other keys grew to the height of an open key editor. */
+html.old-css #presets { grid-auto-rows:auto; }
+html.old-css .preset:not(.renaming) { min-height:88px; }
+/* Without :has() the words of a key ran under its three dots. */
+html.old-css .preset .num::before { content:""; float:right; width:18px; height:18px; }
+@media (max-width:340px) { html.old-css .preset .num::before { width:22px; } }
+/* Without color-mix() the fill of a held key had no colour. */
+html.old-css .preset.filling::before, html.old-css .preset.saving::before { background:var(--accent); opacity:.4; }
+/* No :focus-visible: the engine draws its own amber ring, also after a tap. */
+html.old-touch :focus { outline:none; }
+html.old-forms .srch input[type=search] { -webkit-appearance:none; appearance:none; }
+html.old-forms input[type=range] { -webkit-appearance:none; appearance:none; background:transparent; }
+html.old-forms input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:var(--muted); }
+html.old-forms input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:24px; height:24px; margin-top:-10px; border:0; border-radius:50%; background:var(--accent); }
+html.old-forms input[type=checkbox] { -webkit-appearance:none; appearance:none; flex:none; box-sizing:border-box; border:2px solid var(--ctl-edge); border-radius:4px; background:var(--card); }
+html.old-forms input[type=checkbox]:checked { border-color:var(--accent); background:var(--accent); }
+html.old-forms input[type=checkbox]:checked::after { content:""; display:block; width:6px; height:11px; margin:1px auto 0; box-sizing:border-box; border:solid var(--bg); border-width:0 2px 2px 0; transform:rotate(45deg); }
 </style>
+<script>
+// What an old browser engine cannot read in the sheet above, written again in
+// words it knows (#2848). It works on the text of the sheet, so a new rule
+// with a gap or an inset is covered without a second copy of it here. A
+// browser that knows accent-color and "inset" (Chromium 93, Safari 15.4)
+// leaves at once. Written in ES5 like the rest of the page.
+(function(){
+  var root=document.documentElement, sheet=document.querySelector('style');
+  function can(p, v) { try { return CSS.supports(p, v); } catch (e) { return false; } }
+  if (!can('accent-color', 'red')) root.classList.add('old-forms');
+  if (can('inset', '0px')) return;
+  root.classList.add('old-css');
+  try { document.querySelector(':focus-visible'); } catch (e) {
+    ['touchstart', 'mousedown'].forEach(function(n){ document.addEventListener(n, function(){ root.classList.add('old-touch'); }, true); });
+    document.addEventListener('keydown', function(){ root.classList.remove('old-touch'); }, true);
+  }
+  // Chromium 84 to 86 has the gap and lacks the inset, so the gap is measured.
+  var box=document.createElement('div');
+  box.style.cssText='position:absolute;display:inline-flex;gap:1px';
+  box.innerHTML='<i></i><i></i>';
+  root.appendChild(box);
+  var noGap=box.offsetWidth < 1;
+  root.removeChild(box);
+  if (noGap) root.classList.add('no-flex-gap');
+
+  var rules=[], bySel={}, open=[], m, part=/([^{}]*)([{}])/g, text=sheet.textContent.replace(/\/\*[\s\S]*?\*\//g, '');
+  while ((m=part.exec(text))) {
+    if (m[2] === '{') { open.push(m[1].trim()); continue; }
+    var sel=open.pop(), at=open[0] || '';
+    if (m[1].trim() && !/^@(keyframes|container)/.test(at)) rules.push({ at: at, sel: sel.split(/\s*,\s*(?![^(]*\))/), css: m[1] });
+  }
+  function get(css, p) {
+    var r=new RegExp('(?:^|[;\\s])' + p + '\\s*:\\s*([^;]+)').exec(css);
+    return r ? r[1].trim() : '';
+  }
+  function words(v) { return (v.match(/(?:[^\s(]|\((?:[^()]|\([^()]*\))*\))+/g) || []).map(function(w){ return w === '0' ? '0px' : w; }); }
+  // How a selector lays out its children; a gap may stand in another rule than
+  // the display, for the same selector or for a class it adds to.
+  rules.forEach(function(r){
+    r.sel.forEach(function(s){
+      var b=bySel[s] || (bySel[s]={});
+      ['display', 'flex-direction', 'flex-wrap', 'gap'].forEach(function(p){ if (get(r.css, p) && !(b[p] && r.at)) b[p]=get(r.css, p); });
+    });
+  });
+  function layout(r, s, p) {
+    var own=get(r.css, p) || (bySel[s] || {})[p];
+    if (own) return own;
+    var last=s.split(/\s+/).pop().match(/^[a-z]+|[.#][\w-]+/g) || [];
+    return last.map(function(k){ return (bySel[k] || {})[p]; }).filter(Boolean)[0] || '';
+  }
+  // Two sheets: "before" loses against the page's own rule of the same weight,
+  // so a margin-left:auto keeps pushing its item to the end; "after" wins.
+  var before='*{--in-e:0px;--in-b:0px;--out-e:0px;--out-b:0px}', after='';
+  function put(late, at, s, css) {
+    css=s + '{' + css + '}';
+    if (at) css=at + '{' + css + '}';
+    if (late) after+=css; else before+=css;
+  }
+  // Items in one line or column: space before every item but the first shown.
+  function space(at, s, col, v) {
+    var p=col ? 'margin-top:' : '-webkit-margin-start:';
+    put(0, at, s + '>*+*', p + v);
+    put(0, at, s + '>[hidden]:first-child+*', p + '0');
+  }
+  // Items that wrap: space after and below every item, taken back at the end
+  // and the bottom of the container. An item can be such a container itself,
+  // so both sums go through custom properties. A container with a line of its
+  // own (a row of a list) keeps its width: there only the last item gives its
+  // space back.
+  function wrap(at, s, css, row, col) {
+    var m4=words(get(css, 'margin')), end=words(get(css, 'margin-right'))[0] || m4[1] || m4[0] || '0px', bot=words(get(css, 'margin-bottom'))[0] || m4[2] || m4[0] || '0px';
+    // A rule that only sets the row-gap leaves the space along the line alone.
+    function sum(e, b) {
+      return (col ? ';-webkit-margin-end:' + (e === 'auto' ? e : 'calc(' + e + ' + var(--in-e) - var(--out-e))') + ' !important' : '') +
+        (row ? ';margin-bottom:calc(' + b + ' + var(--in-b) - var(--out-b)) !important' : '');
+    }
+    var lined=/border/.test(css);
+    put(0, at, s + '>*', (col ? '-webkit-margin-start:0;--in-e:' + col + ';' : '') + '--in-b:' + (row || '0px') + sum('0px', '0px'));
+    if (lined) put(0, at, s + '>:last-child', '--in-e:0px');
+    put(1, at, s, '--out-e:' + (lined || !col ? '0px' : col) + ';--out-b:' + (row || '0px') + sum(end, bot));
+  }
+  var anywhere=can('overflow-wrap', 'anywhere'), gridGap=can('gap', '1px');
+  rules.forEach(function(r){
+    r.sel.forEach(function(s){
+      // A grid that a wider window turns into a flex row keeps its gap.
+      var turned=r.at && /flex/.test(get(r.css, 'display')) && (bySel[s] || {}).gap;
+      var gap=words(get(r.css, 'gap') || turned || ''), row=get(r.css, 'row-gap') || gap[0], col=get(r.css, 'column-gap') || gap[1] || gap[0];
+      var v, side={ start: 'left', end: 'right' };
+      if (row || col) {
+        if (!gridGap) put(1, r.at, s, 'grid-gap:' + (row || '0px') + ' ' + (col || '0px'));
+        if (noGap && /flex/.test(layout(r, s, 'display'))) {
+          var down=/column/.test(layout(r, s, 'flex-direction'));
+          if (/^wrap/.test(layout(r, s, 'flex-wrap'))) wrap(r.at, s, r.css, row, col);
+          else if (down ? row : col) space(r.at, s, down, down ? row : col);
+        }
+      }
+      if ((v=get(r.css, 'inset'))) { v=words(v); put(1, r.at, s, 'top:' + v[0] + ';right:' + (v[1] || v[0]) + ';bottom:' + (v[2] || v[0]) + ';left:' + (v[3] || v[1] || v[0])); }
+      ['start', 'end'].forEach(function(e){
+        if (!(v=get(r.css, 'inset-inline-' + e))) return;
+        put(1, r.at, s, side[e] + ':' + v);
+        put(1, r.at, /^html/.test(s) ? s.replace('html', 'html[dir="rtl"]') : '[dir="rtl"] ' + s, side[e] + ':auto;' + (e === 'end' ? 'left' : 'right') + ':' + v);
+      });
+      ['margin', 'padding'].forEach(function(p){
+        if ((v=get(r.css, p + '-inline'))) put(1, r.at, s, '-webkit-' + p + '-start:' + v + ';-webkit-' + p + '-end:' + v);
+      });
+      if (!anywhere && get(r.css, 'overflow-wrap') === 'anywhere') put(1, r.at, s, 'word-break:break-word');
+    });
+  });
+  // The few flex rows styled in the markup, as written and as the engine
+  // prints them when a script set them.
+  if (noGap) ['2px', '6px', '8px', '10px', '.5em'].forEach(function(v){
+    [':', ': '].forEach(function(c){ space('', '[style*="flex"][style*="gap' + c + v + '"]', false, v); });
+  });
+  function add(css, next) {
+    var s=document.createElement('style');
+    s.textContent=css;
+    sheet.parentNode.insertBefore(s, next);
+  }
+  add(before, sheet);
+  add(after, sheet.nextSibling);
+})();
+</script>
 <script>
 // Display preferences (text size + theme). Applied to <html> here in <head>,
 // before the body paints, so the chosen theme/size is in effect on first paint
@@ -1817,7 +1987,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
      sharing is not tied to donating. Stays hidden until the speaker has
      delivered the buttons (/share.json), then folds open on request. -->
 <div class="card" id="shareCard" hidden>
-<button class="btn" id="shareTrigger" type="button" onclick="toggleShare(this)" aria-expanded="false" aria-controls="shareRow" style="width:100%;gap:6px"><span id="lblShareTrigger"></span> <span id="shareChev" aria-hidden="true">&#9662;</span></button>
+<button class="btn" id="shareTrigger" type="button" onclick="toggleShare(this)" aria-expanded="false" aria-controls="shareRow" style="display:flex;width:100%;gap:6px"><span id="lblShareTrigger"></span> <span id="shareChev" aria-hidden="true">&#9662;</span></button>
 <div id="shareRow" hidden></div>
 </div>
 
@@ -14641,10 +14811,12 @@ function focusTipText(el) {
     tip.style.left = Math.round(Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - 8 - w))) + 'px';
     shownFor = el;
   }
+  // An engine before :focus-visible throws on it (#2848): no tooltip there.
+  function ringed(el) { try { return el.matches(':focus-visible'); } catch (e) { return false; } }
   document.addEventListener('focusin', function (e) {
     hide();
     var el = e.target;
-    if (!el || !el.matches || el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select') || !el.matches(':focus-visible')) return;
+    if (!el || !el.matches || el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select') || !ringed(el)) return;
     show(el);
   });
   document.addEventListener('focusout', hide);
