@@ -117,3 +117,15 @@ test.describe('in every language', () => {
     expect(labels.size).toBe(langs.length);
   });
 });
+
+test.describe('extra large text', () => {
+  test.use({ phoneOverrides: { '/api/presets': { body: KEYS } } });
+  test('the source stays inside its key and the heading on one line at 320px', async ({ phone }) => {
+    const { page } = phone;
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.evaluate(() => { localStorage.setItem('a11yScale', '3'); window.a11yApply(); });
+    await expect(page.locator('#presets .svc')).toHaveCount(6);
+    expect(await words(page, '.svc')).toEqual(WORDS);
+    expect((await page.locator('#lblPresets').boundingBox()).height).toBeLessThan(32);
+  });
+});

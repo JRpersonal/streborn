@@ -403,6 +403,14 @@ button.btn:active { background:var(--press); }
    browser's own image menu, which would cancel the hold. */
 .preset .art { width:40px; height:40px; flex:none; border-radius:6px; object-fit:cover; background:var(--card); pointer-events:none; }
 .preset .txt { min-width:0; overflow-wrap:anywhere; }
+/* Extra large text on a 320px phone left a key's words about three letters
+   beside the picture, and the heading one letter: the picture goes above the
+   words there and the heading gets the room at the line's ends. */
+@media (max-width:360px) {
+  html.a11y-scale-xl .preset.has-art { flex-direction:column; align-items:flex-start; }
+  html.a11y-scale-xl .phead #lblPresets { margin-inline:2px !important; }
+  html.a11y-scale-xl .phtools { right:0; gap:0; }
+}
 .preset.empty { color:var(--muted); border-style:dashed; cursor:default; }
 .preset.active { border-color:transparent; box-shadow:0 0 0 2px var(--accent) inset; }
 .preset.active .num { color:var(--accent); }
@@ -1005,6 +1013,12 @@ html.ui2 header .dev .u2-status:empty { display:none; }
 html.ui2 header .dev .chev { display:inline; grid-column:3; grid-row:1 / span 2; font-size:12px; transition:transform .15s; }
 html.ui2 header .dev.u2-open .chev { transform:rotate(180deg); }
 html.ui2 header .dev .cnt { display:none !important; }
+/* Extra large text on a 320px phone: the two icons give their room to the
+   name, which stood there four letters a line, the status one. */
+@media (max-width:360px) {
+  html.ui2.a11y-scale-xl header > img, html.ui2.a11y-scale-xl header .dev .spk { display:none; }
+  html.ui2.a11y-scale-xl header .pwr { margin-right:0; }
+}
 html.ui2 header .dev.u2-off .spk { color:var(--muted); }
 #u2List #peersCard { margin-top:0; margin-bottom:0; border-color:var(--accent); }
 html.ui2 header .dev.u2-open { border-color:var(--accent); }
