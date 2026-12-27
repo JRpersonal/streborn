@@ -1462,6 +1462,9 @@ html.ui2 .ui2-now-line { flex: 1 1 auto; min-width: 0; }
    its words and its label. (.ui2-player in the selector outweighs
    .u-btn--secondary and its hover.) */
 html.ui2 .ui2-player .ui2-go-source {
+  /* Over the status bar, which is positioned while it shows a cover and
+     reaches under this line. */
+  position: relative;
   flex: 0 1 auto;
   gap: 2px;
   max-width: 40%;
