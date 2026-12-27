@@ -604,6 +604,15 @@ html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark .pal { color: #009CDE; 
   html.ui2 #ui2Sidebar #ui2Support .donate-btn-icon svg { width: 13px; height: 13px; }
   html.ui2 #ui2Sidebar #ui2Support .donate-paypal-wordmark { font-size: var(--u-fs-sm); }
 }
+/* The same look in a taller sidebar whose speakers would have to scroll
+   otherwise (mount.js fitSupport). */
+html.ui2 .ui2-support:where(.is-compact):not(.dc-folded) { padding: 6px var(--u-space-2) var(--u-space-2); }
+html.ui2 .ui2-support:where(.is-compact):not(.dc-folded) .ui2-support-head { flex-direction: row; justify-content: center; gap: 6px; margin-bottom: 6px; font-size: var(--u-fs-xs); text-align: start; }
+html.ui2 .ui2-support:where(.is-compact):not(.dc-folded) .ui2-support-cup { font-size: var(--u-fs-xl); }
+html.ui2 #ui2Sidebar .ui2-support:where(.is-compact):not(.dc-folded) .ui2-donate { display: flex; gap: 5px; }
+html.ui2 #ui2Sidebar #ui2Support:where(.is-compact) .donate-btn { flex: 1 1 auto; gap: var(--u-space-1); width: auto; min-height: 36px; padding: 0 6px; font-size: var(--u-fs-xs); }
+html.ui2 #ui2Sidebar #ui2Support:where(.is-compact) .donate-btn-icon svg { width: 13px; height: 13px; }
+html.ui2 #ui2Sidebar #ui2Support:where(.is-compact) .donate-paypal-wordmark { font-size: var(--u-fs-sm); }
 html.ui2 .ui2-side-bottom {
   display: flex;
   flex: 0 0 auto;

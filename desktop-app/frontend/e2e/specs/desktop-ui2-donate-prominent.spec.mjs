@@ -152,7 +152,8 @@ for (const theme of ['dark', 'light']) {
 }
 
 test.describe('UI 2.0 donate buttons, the default window', () => {
-  test.use({ ui2: true, fakeClock: true, scenario: NET });
+  // Three speakers: with more of them the list needs the room (below).
+  test.use({ ui2: true, fakeClock: true, scenario: { boxes: SPEAKERS3.boxes.slice(0, 3), playing: SPEAKERS3.playing } });
 
   test('stand one under the other as in the classic rail and open their pages', async ({ app, mock }) => {
     const { page } = app;
@@ -173,6 +174,27 @@ test.describe('UI 2.0 donate buttons, the default window', () => {
     }
     // No dialog opened by itself: the buttons are there, nobody is asked.
     await expect(page.locator('#donateModal')).toBeHidden();
+  });
+});
+
+// Jens, 2026-12-27, on his notebook: the list of speakers scrolled while the
+// three buttons still stood one under the other.
+test.describe('UI 2.0 donate buttons, more speakers than fit', () => {
+  test.use({ ui2: true, viewport: { width: 1240, height: 740 }, scenario: NET });
+
+  test('move side by side before the list scrolls, and back in a taller window', async ({ app }) => {
+    const { page } = app;
+    await page.addStyleTag({ content: KILL_ANIM });
+    const rows = () => page.locator('#ui2Support [data-donate]').evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+    await expect.poll(rows).toBe(1);
+    await expectReachable(page, 'side by side', 'dark');
+    const small = await page.locator('#ui2Support').evaluate((el) => el.offsetHeight);
+    await page.setViewportSize({ width: 1240, height: 1300 });
+    await expect.poll(rows).toBe(3);
+    expect(await page.locator('.ui2-spk-scroll').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await page.locator('#ui2Support').evaluate((el) => el.offsetHeight)).toBeGreaterThan(small + 60);
+    await page.setViewportSize({ width: 1240, height: 740 });
+    await expect.poll(rows).toBe(1);
   });
 });
 
