@@ -377,12 +377,15 @@ button.btn:active { background:var(--press); }
    Quiet text in brackets, "#7 (1 ×2)": a second name of the key, so no edge
    that gives it the weight of a control. */
 .khint { margin-inline-start:0.3em; font-weight:400; color:var(--muted); white-space:nowrap; }
-/* The streaming service of a key that is not radio: "#4 Spotify". No colour
-   and no dot, which read like a status. The line ends before the three dots in
-   the corner; a word that does not fit goes under the number. So does the
-   "(5 ×2)" of a second-row key, which ran into the dots on a 320px phone. */
-.preset .num:has(.svc, .khint)::before { content:''; float:right; float:inline-end; width:16px; height:1em; }
+/* Where a key's music comes from: "#4 Spotify", "#1 Radio". No colour and no
+   dot, which read like a status. The line ends before the three dots in
+   the corner, and so does the top of the next one (1.6em); a word that does
+   not fit goes under the number. So does the "(5 ×2)" of a second-row key,
+   which ran into the dots on a 320px phone. */
+.preset .num:has(.svc, .khint)::before { content:''; float:right; float:inline-end; width:16px; height:1.6em; }
 .preset .svc { font-weight:600; white-space:nowrap; }
+/* The switch in the keys' menu is off (#2796). */
+#presets.no-src .svc { display:none; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
 /* On a 320px phone "Deutsch-" is a hair wider than the text beside the logo. */
 @media (max-width:340px) { .preset .name { font-size:14px; } .preset .svc, .preset .khint { font-size:10px; } }
@@ -453,6 +456,8 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .kalist[hidden] { display:none; }
 .kaitem { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; box-sizing:border-box; padding:8px 12px; margin:0; background:none; border:0; border-radius:8px; color:var(--fg); font:inherit; font-size:15px; text-align:start; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .kaitem[hidden] { display:none; }
+.kaitem[aria-checked="false"] .tick { display:none; }
+.kaitem svg { flex:none; }
 .kaitem:hover, .kaitem:focus-visible { background:var(--card2); outline:none; }
 .kaitem:focus-visible { box-shadow:0 0 0 2px var(--accent) inset; }
 .xfercard { margin-top:0; }
@@ -1369,7 +1374,8 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <div class="label" id="lblPresets" style="margin:12px 12px 6px">Keys</div>
 <!-- The tools of the heading line: the 1x/2x switch and, at the end of the
      line, the "More key actions" menu (the "..." the desktop app keeps by its
-     keys, #1587) holding Transfer (copy these keys to other speakers, #1591).
+     keys, #1587) holding Transfer (copy these keys to other speakers, #1591)
+     and the switch for the source names on the keys (#2796).
      Hidden while neither is offered. -->
 <div class="phtools" id="presetTools" hidden>
 <div class="rowsw" id="presetRowSw" role="group" aria-label="Key rows" hidden></div>
@@ -1377,6 +1383,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 <button type="button" class="kabtn" id="btnKeyActs" aria-haspopup="menu" aria-expanded="false" aria-controls="keyActsMenu" aria-label="More key actions" title="More key actions"><span class="seg"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></span></button>
 <div class="kalist" id="keyActsMenu" role="menu" aria-labelledby="btnKeyActs" hidden>
 <button type="button" class="kaitem" id="btnXfer" role="menuitem" tabindex="-1" aria-controls="xferCard" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="14" rx="2"></rect><path d="M10 12h11"></path><path d="M17 8l4 4-4 4"></path></svg><span id="btnXferLbl">Transfer</span></button>
+<button type="button" class="kaitem" id="btnKeySrc" role="menuitemcheckbox" aria-checked="true" tabindex="-1" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path class="tick" d="M7.5 12.5l3 3 6-7"></path></svg><span id="btnKeySrcLbl">Show source on keys</span></button>
 </div>
 </div>
 </div>
@@ -1936,6 +1943,8 @@ function pickDict(){
   for (var kM in baseM) out[kM] = (selM[kM] != null ? selM[kM] : baseM[kM]);
   var baseSS = I18NSS.en, selSS = I18NSS[code] || baseSS;
   for (var kSS in baseSS) out[kSS] = (selSS[kSS] != null ? selSS[kSS] : baseSS[kSS]);
+  var baseKS = I18NKS.en, selKS = I18NKS[code] || baseKS;
+  for (var ks in baseKS) out[ks] = (selKS[ks] != null ? selKS[ks] : baseKS[ks]);
   var baseST = I18NST.en, selST = I18NST[code] || baseST;
   for (var kST in baseST) out[kST] = (selST[kST] != null ? selST[kST] : baseST[kST]);
   var baseWF = I18NWF.en, selWF = I18NWF[code] || baseWF;
@@ -2254,6 +2263,32 @@ var I18NSS = {
   fi:{ssNowShow:"Näytä 👍/♥-painike kohdassa ”Nyt soi”",ssLike:"Lisää Tykättyihin kappaleisiin ja tallennettuihin kappaleisiin",ssUnlike:"Tykätyissä kappaleissa. Paina uudelleen poistaaksesi sen sieltä ja tallennetuista kappaleista",ssLiked:"Lisätty Tykättyihin kappaleisiin: {{song}}",ssUnliked:"Poistettu Tykätyistä kappaleista: {{song}}",ssLikeFail:"Spotify ei muuttanut Tykättyjä kappaleitasi",ssTitle:"Tallennetut kappaleet",ssHowtoTitle:"Näin täytät listan",ssHowto:"Kun kappale soi radiosta, musiikkikirjastostasi, Spotifysta, Pandorasta tai iHeartRadiosta, paina 👍 kaiuttimen kaukosäätimestä. Kappale tulee tänne, ja STR:n Spotifyssa myös Tykätyt kappaleet -listaan. 👎 30 sekunnin sisällä poistaa sen.",ssHowtoOld:"Joissakin vanhemmissa kaukosäätimissä ei ole peukalonäppäimiä. Kappaleiden vieressä olevat 👍 painikkeet kohdassa Viimeksi soitetut ja soittimessa tekevät saman.",ssRemoteAlt:"Kaukosäädin, jonka peukku ylös -näppäin on korostettu",ssEmpty:"Ei vielä tallennettuja kappaleita",ssSave:"Tallenna kappale",ssUnsave:"Tallennettu. Paina uudelleen poistaaksesi sen tallennetuista kappaleista",ssSaved:"Tallennettu: {{song}}",ssRemoved:"Poistettu: {{song}}",ssNoInfo:"Tämä asema ei juuri nyt lähetä kappaletietoja, joten tallennettavaa ei ole.",ssUnsupported:"Tämä tulo ei kerro kappaleiden nimiä, joten mitään ei voi tallentaa.",ssSearch:"Hae Spotifysta",ssCopy:"Kopioi",ssCopied:"Kopioitu.",ssRemove:"Poista",ssUndo:"Kumoa",ssPlay:"Toista",ssPlaylist:"Spotify-soittolista palvelussa {{site}}",ssPlaylistHint:"{{count}} kappaletta kopioitu. Liitä ne juuri avautuneen sivun tekstikenttään ja kirjaudu siellä Spotifyyn.",ssNearly:"{{count}}/{{max}} kappaletta tallennettu. Yli {{max}} vanhimmat putoavat pois.",ssFull:"Lista on täynnä ({{max}} kappaletta). Jokainen uusi kappale työntää vanhimman pois.",ssFailed:"Se ei onnistunut: {{error}}",ssShowAll:"Näytä kaikki ({{count}})",ssShowFewer:"Näytä vähemmän"},
   it:{ssNowShow:"Mostra il pulsante 👍 o ♥ in «In riproduzione»",ssLike:"Aggiungi ai Brani che ti piacciono e ai tuoi brani salvati",ssUnlike:"Nei tuoi Brani che ti piacciono. Premi di nuovo per toglierlo da lì e dai tuoi brani salvati",ssLiked:"Aggiunto ai Brani che ti piacciono: {{song}}",ssUnliked:"Tolto dai Brani che ti piacciono: {{song}}",ssLikeFail:"Spotify non ha modificato i tuoi Brani che ti piacciono",ssTitle:"Brani salvati",ssHowtoTitle:"Come riempire questo elenco",ssHowto:"Mentre suona un brano, dalla radio, dalla tua libreria musicale, da Spotify, Pandora o iHeartRadio, premi 👍 sul telecomando dell’altoparlante. Il brano arriva qui e, con lo Spotify di STR, anche nei tuoi Brani che ti piacciono. 👎 entro 30 secondi lo toglie di nuovo.",ssHowtoOld:"Alcuni telecomandi più vecchi non hanno i tasti pollice. I pulsanti 👍 accanto ai brani in Ascoltati di recente e nel lettore fanno la stessa cosa.",ssRemoteAlt:"Telecomando con il tasto pollice in su evidenziato",ssEmpty:"Ancora nessun brano salvato",ssSave:"Salva il brano",ssUnsave:"Salvato. Premi di nuovo per toglierlo dai tuoi brani salvati",ssSaved:"Salvato: {{song}}",ssRemoved:"Rimosso: {{song}}",ssNoInfo:"Questa stazione non invia informazioni sul brano in questo momento, quindi non c’è nulla da salvare.",ssUnsupported:"Questo ingresso non indica i brani, quindi da qui non si può salvare nulla.",ssSearch:"Cerca su Spotify",ssCopy:"Copia",ssCopied:"Copiato.",ssRemove:"Rimuovi",ssUndo:"Annulla",ssPlay:"Riproduci",ssPlaylist:"Playlist Spotify tramite {{site}}",ssPlaylistHint:"{{count}} brani copiati. Incollali nella casella di testo della pagina appena aperta e accedi lì con Spotify.",ssNearly:"{{count}} brani salvati su {{max}}. Oltre {{max}} escono i più vecchi.",ssFull:"L’elenco è pieno ({{max}} brani). Ogni nuovo brano fa uscire il più vecchio.",ssFailed:"Non ha funzionato: {{error}}",ssShowAll:"Mostra tutti ({{count}})",ssShowFewer:"Mostra meno"},
   'zh-Hant':{ssNowShow:"在「正在播放」中顯示 👍 或 ♥ 按鈕",ssLike:"加入「已按讚的歌曲」和收藏的歌曲",ssUnlike:"已在「已按讚的歌曲」中。再按一次即可從那裡和收藏的歌曲中移除",ssLiked:"已加入「已按讚的歌曲」：{{song}}",ssUnliked:"已從「已按讚的歌曲」中移除：{{song}}",ssLikeFail:"Spotify 沒有變更你的「已按讚的歌曲」",ssTitle:"收藏的歌曲",ssHowtoTitle:"如何填滿這個清單",ssHowto:"在播放電台、音樂庫、Spotify、Pandora 或 iHeartRadio 的歌曲時，按喇叭遙控器上的 👍。歌曲會出現在這裡，在 STR 的 Spotify 上還會加入你的「已按讚的歌曲」。30 秒內按 👎 可以撤回。",ssHowtoOld:"有些舊遙控器沒有大拇指鍵。最近播放和播放器中歌曲旁的 👍 按鈕也能做到。",ssRemoteAlt:"突顯大拇指向上鍵的遙控器",ssEmpty:"還沒有收藏的歌曲",ssSave:"收藏歌曲",ssUnsave:"已收藏。再按一次即可從收藏的歌曲中移除",ssSaved:"已收藏：{{song}}",ssRemoved:"已移除：{{song}}",ssNoInfo:"這個電台目前沒有傳送歌曲資訊，所以沒有可收藏的內容。",ssUnsupported:"這個輸入來源不提供歌曲名稱，所以無法收藏。",ssSearch:"在 Spotify 中搜尋",ssCopy:"複製",ssCopied:"已複製。",ssRemove:"移除",ssUndo:"復原",ssPlay:"播放",ssPlaylist:"透過 {{site}} 建立 Spotify 播放清單",ssPlaylistHint:"已複製 {{count}} 首歌曲。請貼到剛開啟的頁面的文字方塊中，並在那裡登入 Spotify。",ssNearly:"已收藏 {{count}} / {{max}} 首。超過 {{max}} 首時最舊的會被移除。",ssFull:"清單已滿（{{max}} 首）。每首新歌都會擠掉最舊的一首。",ssFailed:"沒有成功：{{error}}",ssShowAll:"全部顯示（{{count}}）",ssShowFewer:"收起"},
+};
+// Where a key's music comes from (#2796): the word beside its number for radio
+// and for the music library (the desktop app's words), and the switch in the
+// keys' menu. One locale per line; pickDict merges it like the others and
+// every locale carries every key.
+var I18NKS = {
+  en:{srcRadio:"Radio",srcLib:"Library",keySrcShow:"Show source on keys"},
+  de:{srcRadio:"Radio",srcLib:"Mediathek",keySrcShow:"Quelle auf den Tasten anzeigen"},
+  nl:{srcRadio:"Radio",srcLib:"Bibliotheek",keySrcShow:"Bron op de toetsen tonen"},
+  fr:{srcRadio:"Radio",srcLib:"Bibliothèque",keySrcShow:"Afficher la source sur les touches"},
+  es:{srcRadio:"Radio",srcLib:"Biblioteca",keySrcShow:"Mostrar la fuente en las teclas"},
+  pl:{srcRadio:"Radio",srcLib:"Biblioteka",keySrcShow:"Pokazuj źródło na przyciskach"},
+  tr:{srcRadio:"Radyo",srcLib:"Kitaplık",keySrcShow:"Kaynağı tuşlarda göster"},
+  ar:{srcRadio:"راديو",srcLib:"المكتبة",keySrcShow:"إظهار المصدر على الأزرار"},
+  ja:{srcRadio:"ラジオ",srcLib:"ライブラリ",keySrcShow:"キーにソースを表示"},
+  lt:{srcRadio:"Radijas",srcLib:"Biblioteka",keySrcShow:"Rodyti šaltinį ant mygtukų"},
+  lv:{srcRadio:"Radio",srcLib:"Bibliotēka",keySrcShow:"Rādīt avotu uz pogām"},
+  uk:{srcRadio:"Радіо",srcLib:"Бібліотека",keySrcShow:"Показувати джерело на кнопках"},
+  zh:{srcRadio:"电台",srcLib:"媒体库",keySrcShow:"在预设键上显示来源"},
+  pt:{srcRadio:"Rádio",srcLib:"Biblioteca",keySrcShow:"Mostrar a fonte nos botões"},
+  sv:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Visa källan på knapparna"},
+  da:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knapperne"},
+  nb:{srcRadio:"Radio",srcLib:"Bibliotek",keySrcShow:"Vis kilden på knappene"},
+  fi:{srcRadio:"Radio",srcLib:"Kirjasto",keySrcShow:"Näytä lähde painikkeissa"},
+  it:{srcRadio:"Radio",srcLib:"Libreria",keySrcShow:"Mostra la sorgente sui tasti"},
+  'zh-Hant':{srcRadio:"電台",srcLib:"音樂庫",keySrcShow:"在預設鍵上顯示來源"},
 };
 // The stereo pair card on the Speakers tab (#2796), one locale per line;
 // pickDict merges it like the others and every locale carries every key.
@@ -4590,11 +4625,19 @@ function keyNumHTML(n) {
   if (n <= 6) return escapeHtml(keyNum(n));
   return '<span aria-hidden="true">' + escapeHtml(keyNum(n)) + '</span><span class="khint" aria-hidden="true">' + escapeHtml(keyHintMark(n)) + '</span><span class="vh">' + escapeHtml(keySR(n) + ',') + '</span>';
 }
-// keyServiceHTML is the word after a key's number that says which streaming
-// service it plays: Spotify, Deezer, iHeartRadio, Pandora (brand names, the
-// same in every language). '' for radio and for music from the home.
-function keyServiceHTML(p) {
-  var s = p.type === 'spotify' ? 'Spotify' : (p.type === 'native' && p.source ? p.source : '');
+// keySource is where a key's music comes from: Spotify, Deezer, iHeartRadio,
+// Pandora (brand names, the same in every language), else the music library (a
+// folder, or a single track, the only radio-shaped key with a source) or radio.
+var KEY_SERVICES = { PANDORA: 'Pandora', IHEART: 'iHeartRadio', IHEARTRADIO: 'iHeartRadio', DEEZER: 'Deezer' };
+function keySource(p) {
+  if (p.type === 'spotify') return 'Spotify';
+  if (p.type === 'native') return p.source || KEY_SERVICES[String((p.native && p.native.source) || '').toUpperCase()] || '';
+  return p.type === 'queue' || p.source ? T.srcLib : T.srcRadio;
+}
+// keySourceHTML is that word after the key's number (#2796). The switch in the
+// keys' menu hides it on all keys (paintKeySrc).
+function keySourceHTML(p) {
+  var s = keySource(p);
   return s ? ' <span class="svc">' + escapeHtml(s) + '</span>' : '';
 }
 function row2Filled(list) { return (list || []).some(function (p) { return p && p.slot > 6 && p.slot <= 12; }); }
@@ -4898,7 +4941,7 @@ function paintKey(div, i, list) {
     div.onclick = () => { if (consumeHold(i)) return; playSlot(i, div, nm); };
     div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playSlot(i, div, nm); } };
     if (kb) div.dataset.kb = kb.kind; else delete div.dataset.kb;
-    div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keyServiceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
+    div.innerHTML = '<div class="txt"><div class="num">' + keyNumHTML(i) + keyBlockMarkHTML(kb) + keySourceHTML(p) + '</div><div class="name clamp2" title="' + escapeHtml(nm) + '">' + escapeHtml(softHyphens(nm)) + '</div>' +
       '</div>';
     var art = presetArtImg(presetArtCands(p, true), p.name, p.type === 'spotify');
     keepKeyArt(art, p);
@@ -5038,6 +5081,7 @@ function paintXferBtn(relabel) {
   // The name is the visible word (axe: label-content-name-mismatch); the
   // longer line is the tooltip and the description.
   b.title = T.xfHead;
+  paintKeySrc();
   paintKeyActs();
   paintPresetTools();
   if (relabel && xferOpen && !xferBusy && document.getElementById('xferTarget')) renderXferForm();
@@ -5055,7 +5099,8 @@ function closeXfer() {
 
 /* "More key actions" (#1587): the "..." menu at the end of the keys' heading
    line, the desktop app's key actions menu (views/music/keysmenu.js) on the
-   phone. Transfer is its entry. A menu button (aria-haspopup="menu",
+   phone. Its entries are Transfer and the "Show source on keys" switch
+   (role=menuitemcheckbox, #2796). A menu button (aria-haspopup="menu",
    aria-expanded) opens a role=menu list of role=menuitem entries: Enter,
    Space and Arrow Down open it on the first entry, Arrow Up on the last; in
    it the arrows move (wrapping), Home and End jump, Escape closes it and puts
@@ -5064,7 +5109,7 @@ function closeXfer() {
    one of its entries does. */
 function keyActsItems() {
   var m = document.getElementById('keyActsMenu');
-  return m ? Array.prototype.filter.call(m.querySelectorAll('[role="menuitem"]'), function (e) { return !e.hidden; }) : [];
+  return m ? Array.prototype.filter.call(m.querySelectorAll('[role^="menuitem"]'), function (e) { return !e.hidden; }) : [];
 }
 function keyActsOpen() {
   var btn = document.getElementById('btnKeyActs');
@@ -5108,6 +5153,27 @@ function openKeyActs(where) {
     document.addEventListener('pointerdown', keyActsOutside, true);
   }
 }
+// "Show source on keys" (#2796): on unless this phone turned it off, kept like
+// the page's other display switches. Offered while there is a key to show one on.
+var KEY_SRC_OFF_KEY = 'str.keySrcOff';
+var keySrcOff = false;
+try { keySrcOff = localStorage.getItem(KEY_SRC_OFF_KEY) === '1'; } catch (e) {}
+function paintKeySrc() {
+  var b = document.getElementById('btnKeySrc'), grid = document.getElementById('presets');
+  if (!b || !grid) return;
+  b.hidden = !xferHasKeys();
+  b.setAttribute('aria-checked', String(!keySrcOff));
+  document.getElementById('btnKeySrcLbl').textContent = T.keySrcShow;
+  grid.classList.toggle('no-src', keySrcOff);
+}
+(function wireKeySrc() {
+  var b = document.getElementById('btnKeySrc');
+  if (b) b.addEventListener('click', function () {
+    keySrcOff = !keySrcOff;
+    try { if (keySrcOff) localStorage.setItem(KEY_SRC_OFF_KEY, '1'); else localStorage.removeItem(KEY_SRC_OFF_KEY); } catch (e) {}
+    paintKeySrc();
+  });
+})();
 // paintKeyActs shows the menu while it has an entry, names it in the page's
 // language and marks it while the transfer card it opened is open.
 function paintKeyActs() {
@@ -5158,7 +5224,7 @@ function paintKeyActs() {
   // Capture: the menu closes before the entry's own handler runs, so the
   // entry can move the keyboard on from the menu button.
   menu.addEventListener('click', function (e) {
-    var item = e.target.closest('[role="menuitem"]');
+    var item = e.target.closest('[role^="menuitem"]');
     if (item && menu.contains(item)) closeKeyActs(true);
   }, true);
 })();
