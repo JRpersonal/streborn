@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Shapes of /networkInfo the speakers answer, reduced to what parseWifiLink
+// Shapes of /networkInfo the speakers answer, reduced to what wifilink
 // reads. Addresses are documentation placeholders.
 const (
 	netInfoWpaWifi = `<networkInfo wifiProfileCount="1"><interfaces>` +
@@ -24,28 +24,6 @@ const (
 		`<interface type="ETHERNET_INTERFACE" name="eth0" macAddress="AABBCCDDEEFF" ipAddress="192.0.2.12" state="NETWORK_ETHERNET_CONNECTED"/>` +
 		`</interfaces></networkInfo>`
 )
-
-func TestParseWifiLink(t *testing.T) {
-	cases := []struct {
-		name, body, signal, link string
-		coprocIP                 string
-	}{
-		{"wpa speaker on Wi-Fi", netInfoWpaWifi, "GOOD_SIGNAL", "wifi", ""},
-		{"wpa speaker on a cable", netInfoWpaCable, "", "wired", ""},
-		// eth0 is the Wi-Fi chip here, or a cable: /networkInfo cannot tell,
-		// so the caller goes on to /netStats for this address.
-		{"coprocessor without a signal", netInfoCoprocessor, "", "", "192.0.2.12"},
-		{"coprocessor with a signal", `<networkInfo><interfaces><interface type="ETHERNET_INTERFACE" ipAddress="192.0.2.12" state="NETWORK_ETHERNET_CONNECTED" signal="poor_signal"/></interfaces></networkInfo>`, "POOR_SIGNAL", "wifi", ""},
-		{"not connected", `<networkInfo><interfaces><interface type="WIFI_INTERFACE" state="NETWORK_WIFI_DISCONNECTED" signal="GOOD_SIGNAL"/></interfaces></networkInfo>`, "", "", ""},
-		{"garbage", `not xml`, "", "", ""},
-	}
-	for _, c := range cases {
-		sig, link, ip := parseWifiLink([]byte(c.body))
-		if sig != c.signal || link != c.link || ip != c.coprocIP {
-			t.Errorf("%s: got (%q, %q, %q), want (%q, %q, %q)", c.name, sig, link, ip, c.signal, c.link, c.coprocIP)
-		}
-	}
-}
 
 // /netStats in the shape an ST30 and two Portables answered (FW 27.0.6).
 func netStatsBody(ip, kind, rssi string) string {
@@ -195,24 +173,6 @@ func TestAnnotateWifiSignalCachesAndSkips(t *testing.T) {
 	a.annotateWifiSignal(context.Background(), fourth)
 	if fourth[0].WifiSignal != "" || fourth[0].WifiLink != "" {
 		t.Fatalf("a reading older than wifiReadKeep survived: (%q, %q)", fourth[0].WifiSignal, fourth[0].WifiLink)
-	}
-}
-
-func TestAgentWifiOverride(t *testing.T) {
-	cases := []struct {
-		firmware, link, agent, want string
-	}{
-		{"POOR_SIGNAL", "wifi", "EXCELLENT_SIGNAL", "EXCELLENT_SIGNAL"}, // #1587: playing ST10
-		{"POOR_SIGNAL", "wifi", "UNKNOWN_SIGNAL", ""},                   // agent cannot tell: draw nothing
-		{"GOOD_SIGNAL", "wifi", "POOR_SIGNAL", "POOR_SIGNAL"},           // weak in standby too
-		{"POOR_SIGNAL", "wifi", "", "POOR_SIGNAL"},                      // older agent: firmware's
-		{"", "wired", "GOOD_SIGNAL", ""},                                // a cable stays a cable
-		{"", "", "GOOD_SIGNAL", ""},                                     // link unknown: nothing
-	}
-	for _, c := range cases {
-		if got := agentWifiOverride(c.firmware, c.link, c.agent); got != c.want {
-			t.Errorf("agentWifiOverride(%q, %q, %q) = %q, want %q", c.firmware, c.link, c.agent, got, c.want)
-		}
 	}
 }
 
