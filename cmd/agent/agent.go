@@ -712,6 +712,7 @@ func (a *agent) buildMarge() error {
 	oled.SetDisplayUp(displayControllerUp)
 	// Read here for the same reason as splashKind: webui.New consumes the marker.
 	afterUpdate := webui.OTARebootPending()
+	musicComesBack := webui.UpdateResumePending()
 	go func() {
 		oled.ShowAtStart(splashKind, logger.With("comp", "oled"), displayControllerUp)
 		if !afterUpdate {
@@ -730,7 +731,18 @@ func (a *agent) buildMarge() error {
 				}
 				return np.IsStandby(), nil
 			},
-			standby:    bc.Standby,
+			standby: bc.Standby,
+			leftIdle: func(ctx context.Context) (bool, error) {
+				if musicComesBack {
+					return false, nil
+				}
+				np, err := bc.NowPlaying(ctx)
+				if err != nil {
+					return false, err
+				}
+				return np.SourceTornDown() && !np.IsBusy(), nil
+			},
+			idleCheck:  20 * time.Second,
 			sleep:      sleepCtx,
 			logger:     logger.With("comp", "standbyclock"),
 			readyWait:  3 * time.Minute,
