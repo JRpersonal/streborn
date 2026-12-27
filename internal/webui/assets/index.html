@@ -352,7 +352,7 @@ button.btn:active { background:var(--press); }
    40px target in the corner a thumb reaches for last, because the big target on
    this tile is the key itself: a mis-tap must play the station, not open an
    editor. */
-.preset .ren { position:absolute; top:0; inset-inline-end:0; width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:none; border:0; border-radius:10px; color:var(--muted); font-size:16px; line-height:1; cursor:pointer; padding:0; }
+.preset .ren { position:absolute; top:0; inset-inline-end:0; width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:none; border:0; border-radius:10px; color:var(--muted); font-size:16px; line-height:1; cursor:pointer; padding:0 0 4px; }
 @media (hover:hover) { .preset .ren:hover { color:var(--fg); background:var(--hover); } }
 .preset.renaming { cursor:default; }
 /* The key inherits user-select:none from the tile above (it exists so a long
@@ -371,18 +371,21 @@ button.btn:active { background:var(--press); }
 .preset .renrow button.btn.danger { color:var(--accent); border-color:var(--accent); }
 .preset:active { background:var(--press); }
 .preset:focus-visible { outline-offset:-2px; }
-.preset .num { font-size:11px; color:var(--muted); }
+.preset .num { font-size:11px; line-height:15px; color:var(--muted); }
 /* The press on the remote beside a second-row key's number (#1077).
    Quiet text in brackets, "#7 (1 ×2)": a second name of the key, so no edge
    that gives it the weight of a control. */
 .khint { margin-inline-start:0.3em; font-weight:400; color:var(--muted); white-space:nowrap; }
 /* Where a key's music comes from: "#4 Spotify", "#1 Radio". No colour and no
    dot, which read like a status. The line ends before the three dots in
-   the corner, and so does the top of the next one (1.6em); a word that does
-   not fit goes under the number. So does the "(5 ×2)" of a second-row key,
-   which ran into the dots on a 320px phone. */
-.preset .num:has(.svc, .khint)::before { content:''; float:right; float:inline-end; width:16px; height:1.6em; }
-.preset .svc { font-weight:600; white-space:nowrap; }
+   the corner; a word that does not fit goes under the number, below the dots.
+   So does the "(5 ×2)" of a second-row key, which ran into the dots on a 320px
+   phone. The room kept free is 18px high and must stay within the number's
+   line and the name's margin (15px + 4px): any higher and it takes 16px from
+   the name's first line. Hence the fixed line height above, which no font
+   changes. */
+.preset .num:has(.svc, .khint)::before { content:''; float:right; float:inline-end; width:18px; height:18px; }
+.preset .svc { font-weight:600; white-space:nowrap; display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:top; }
 /* The switch in the keys' menu is off (#2796). */
 #presets.no-src .svc { display:none; }
 .preset .name { font-size:15px; font-weight:600; margin-top:4px; }
@@ -402,13 +405,17 @@ button.btn:active { background:var(--press); }
    browser's own image menu, which would cancel the hold. */
 .preset .art { width:40px; height:40px; flex:none; border-radius:6px; object-fit:cover; background:var(--card); pointer-events:none; }
 .preset .txt { min-width:0; overflow-wrap:anywhere; }
-/* Extra large text on a 320px phone left a key's words about three letters
+/* A phone with a wide font still gets "iHeartRadio" beside the picture. */
+@media (max-width:340px) { .preset { padding-inline:10px; } .preset.has-art { gap:8px; } .preset .art { width:36px; height:36px; } .preset .num:has(.svc, .khint)::before { width:22px; } }
+/* Extra large text on a phone left a key's words about three letters
    beside the picture, and the heading one letter: the picture goes above the
    words there and the heading gets the room at the line's ends. */
+@media (max-width:400px) { html.a11y-scale-xl .preset.has-art { flex-direction:column; align-items:flex-start; } }
 @media (max-width:360px) {
-  html.a11y-scale-xl .preset.has-art { flex-direction:column; align-items:flex-start; }
   html.a11y-scale-xl .phead #lblPresets { margin-inline:2px !important; }
   html.a11y-scale-xl .phtools { right:0; gap:0; }
+  html.a11y-scale-xl :is(.rowsw button, .kabtn) { min-width:36px; }
+  html.a11y-scale-xl .rowsw button .seg { padding:0 6px; }
 }
 .preset.empty { color:var(--muted); border-style:dashed; cursor:default; }
 .preset.active { border-color:transparent; box-shadow:0 0 0 2px var(--accent) inset; }
@@ -727,9 +734,9 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .volbar #volMute { flex:0 0 var(--mute); }
 .volbar #vol { flex:1 1 var(--slide); order:var(--late); }
 .volbar .val { order:var(--late); flex:0 0 var(--num); width:var(--num); min-width:0; }
-@media (min-width:354px) and (max-width:599px) { html:not(.a11y-scale-l):not(.a11y-scale-xl) .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:6px; --mute:44px; --num:30px; } }
-@media (min-width:405px) and (max-width:599px) { html.a11y-scale-l .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:6px; --mute:44px; --num:30px; } }
-@media (min-width:458px) and (max-width:599px) { html.a11y-scale-xl .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:6px; --mute:44px; --num:30px; } }
+@media (min-width:354px) and (max-width:599px) { html:not(.a11y-scale-l):not(.a11y-scale-xl) .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:5px; --mute:44px; --num:34px; } }
+@media (min-width:405px) and (max-width:599px) { html.a11y-scale-l .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:5px; --mute:44px; --num:34px; } }
+@media (min-width:458px) and (max-width:599px) { html.a11y-scale-xl .volbar { --grow:0; --slide:100px; --late:0; --pull:0; --gap:5px; --mute:44px; --num:34px; } }
 /* In two rows the slider's empty lower half reaches into the card's padding
    (--pull): the control is a finger high and the line in it is not. */
 
@@ -1024,6 +1031,9 @@ html.ui2 header .dev .u2-status:empty { display:none; }
 html.ui2 header .dev .chev { display:inline; grid-column:3; grid-row:1 / span 2; font-size:12px; transition:transform .15s; }
 html.ui2 header .dev.u2-open .chev { transform:rotate(180deg); }
 html.ui2 header .dev .cnt { display:none !important; }
+/* "Playing" beside the Wi-Fi mark broke its last letter off on a 320px phone. */
+@media (max-width:340px) { html.ui2 header .dev, html.ui2 header .dev.haspeers { column-gap:4px; padding-inline:7px; } }
+@media (max-width:400px) { html.ui2.a11y-scale-xl header .dev, html.ui2.a11y-scale-xl header .dev.haspeers { column-gap:4px; padding-inline:7px; } html.ui2.a11y-scale-xl header .dev .spk { display:none; } }
 /* Extra large text on a 320px phone: the two icons give their room to the
    name, which stood there four letters a line, the status one. */
 @media (max-width:360px) {

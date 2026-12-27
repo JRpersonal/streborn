@@ -71,6 +71,11 @@ export const test = base.extend({
   ready: [null, { option: true }],
   preInit: [null, { option: true }],
   phoneLang: ['en', { option: true }],
+  // Another font than the machine's: 'arial' is what CI's Linux shows (lower
+  // lines than Windows' Segoe UI), 'wide' has letters as wide as Verdana's.
+  // E2E_FONT=arial|wide runs every phone spec with it, so a page that is too
+  // tight for CI or for a phone with a wide font shows it on Windows too.
+  phoneFont: [process.env.E2E_FONT || '', { option: true }],
   phoneLayout: ['classic', { option: true }],
   phoneView: ['', { option: true }],
   phoneGrouped: [false, { option: true }],
@@ -114,7 +119,7 @@ export const test = base.extend({
     expect(errors, 'uncaught page errors').toEqual([]);
   },
 
-  phone: async ({ page, netGuard, phoneLang, phoneLayout, phoneView, phoneGrouped, phoneOverrides, phonePresetRows, phoneRow2, phonePlaying }, use) => {
+  phone: async ({ page, netGuard, phoneLang, phoneLayout, phoneView, phoneGrouped, phoneOverrides, phonePresetRows, phoneRow2, phonePlaying, phoneFont }, use) => {
     void netGuard;
     const handler = phoneHandler({
       ...loadPhoneAssets(), view: phoneView, grouped: phoneGrouped, overrides: phoneOverrides,
@@ -128,6 +133,18 @@ export const test = base.extend({
         if (localStorage.getItem('str.ui2Preview') === null) localStorage.setItem('str.ui2Preview', '0');
       } catch (e) {}
     }, [phoneLang, phoneLayout]);
+    if (phoneFont) {
+      await page.addInitScript((kind) => document.addEventListener('DOMContentLoaded', () => {
+        const wide = kind === 'wide';
+        const face = (weight, names) => `@font-face { font-family: TestFont; font-weight: ${weight}; ascent-override: ${wide ? 93 : 91}%; descent-override: ${wide ? 24 : 21}%; line-gap-override: ${wide ? 0 : 3}%; src: ${names.map((n) => `local('${n}')`).join(', ')}; }`;
+        const st = document.createElement('style');
+        st.textContent = (wide
+          ? face(400, ['Verdana', 'DejaVu Sans']) + face(700, ['Verdana Bold', 'DejaVu Sans Bold'])
+          : face(400, ['Arial', 'Liberation Sans']) + face(700, ['Arial Bold', 'Liberation Sans Bold']))
+          + '* { font-family: TestFont, sans-serif !important; }';
+        document.head.appendChild(st);
+      }), phoneFont);
+    }
     // Owns every request: it serves the placeholder origin and aborts the rest.
     await page.route('**/*', handler.handle);
     const errors = [];
