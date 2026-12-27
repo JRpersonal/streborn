@@ -15,17 +15,20 @@
 <style>
 :root {
   color-scheme:dark;
-  --bg:#1a1a1a; --card:#242424; --card2:#2a2a2a; --line:#3a3a3a; --fg:#eee; --muted:#9e9e9e; --accent:#e88; --beta:#ffb74d;
+  --bg:#1a1a1a; --card:#242424; --card2:#2a2a2a; --line:#3a3a3a; --fg:#eee; --muted:#bdbdbd; --accent:#e88; --beta:#ffb74d;
   --hover:#333; --press:#3d3d3d; --nowgrad1:#2c2c2c; --nowgrad2:#242424;
-  --ph:#9e9e9e; --ctl-edge:#7a7a7a;
+  --ph:#9e9e9e; --ctl-edge:#808080;
 }
 /* --ph is the placeholder text of a field, --ctl-edge the border of a control
    (a field, a button, a picker) where its edge is what tells it from the card
    around it (discussion #2476, WCAG 2.1 AA on the Find tab): the placeholder
    reaches 4.5:1 on the field and the edge 3:1 on the card and on the field's
-   own fill in every theme. Dark: placeholder 5.4:1 on #2a2a2a, edge 3.6:1 on
-   the card and 3.3:1 on the fill. --line stays for the dividers, which only
-   decorate. */
+   own fill in every theme. Dark: placeholder 5.4:1 on #2a2a2a, edge 3.9:1 on
+   the card and 3.6:1 on the fill. --line stays for the dividers and the edges
+   of cards, which only decorate.
+   --muted, the secondary text (artist, station song, key number, hints), is
+   7.4:1 or more on every dark surface: at 5.2:1 it met AA and was still hard
+   to read on a phone (discussion #2796). */
 /* Light theme: the greyscale tokens flip to a light palette and the coral
    accent is darkened so it keeps contrast on white. color-scheme:light also
    makes the native volume slider track render light. Muted text and the
@@ -35,7 +38,7 @@ html.a11y-light {
   color-scheme:light;
   --bg:#f4f4f5; --card:#ffffff; --card2:#ececef; --line:#d4d4d8; --fg:#1a1a1a; --muted:#44474d; --accent:#a8321f; --beta:#8a4b00;
   --hover:#e6e6ea; --press:#dadade; --nowgrad1:#ffffff; --nowgrad2:#f0f0f3;
-  --ph:#5f6168; --ctl-edge:#85858b;
+  --ph:#5f6168; --ctl-edge:#808086;
 }
 /* High-contrast theme: black base, pure-white text and borders, a bright
    accent. Also seeded automatically on first run when the OS asks for more
@@ -233,7 +236,7 @@ header .dev.haspeers .cnt:not(:empty) { display:inline-block; min-width:18px; pa
 /* A track the speaker can jump in (a music-library file, discussion #1207):
    the bar is a slider. The 4px line stays what is drawn; the pseudo-element
    makes it big enough for a thumb. Radio never gets this class. */
-.trackprog .tbar.seek { position:relative; overflow:visible; cursor:pointer; touch-action:none; }
+.trackprog .tbar.seek { background:var(--ctl-edge); position:relative; overflow:visible; cursor:pointer; touch-action:none; }
 .trackprog .tbar.seek::before { content:""; position:absolute; left:0; right:0; top:-12px; bottom:-12px; }
 .trackprog .tbar.seek:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
 .trackprog .tbar.seeking .tfill { transition:none; }
@@ -300,9 +303,9 @@ button.btn.armed { border-color:var(--accent); color:var(--accent); font-weight:
 .joinbtn { border-color:var(--accent); color:var(--accent); }
 .leavebtn { width:38px; font-size:20px; color:var(--muted); margin-left:auto; }
 .joinbtn[disabled], .leavebtn[disabled] { opacity:.55; }
-/* The speaker is gone: dim the card so the state is visible at arm's length,
-   not only readable in the line of text. */
-#statusCard.offline { opacity:.6; }
+/* The speaker is gone: its name goes to --muted, never the whole card to an
+   opacity, which left the text at 2.9:1 (docs/UI-2.0.md). */
+#statusCard.offline .now { color:var(--muted); }
 /* Inside the group card the button carries the speaker's name, so it needs to
    size to its text instead of the 46px square used next to a peer row. */
 .joinbtn-named { width:auto; padding:0 12px; font-size:14px; height:38px; }
@@ -328,7 +331,7 @@ button.btn:active { background:var(--press); }
 /* Nor does the key beside the editor: it keeps its own height (#1587). */
 #presets:has(.renaming) .preset:not(.renaming) { align-self:start; }
 .grid-note { grid-column:1 / -1; color:var(--muted); font-size:13px; padding:2px 2px 4px; }
-.preset { position:relative; background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:14px; cursor:pointer; min-height:80px; display:flex; flex-direction:column; justify-content:center; transition:background .15s, transform .15s; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.preset { position:relative; background:var(--card2); border:1px solid var(--ctl-edge); border-radius:10px; padding:14px; cursor:pointer; min-height:80px; display:flex; flex-direction:column; justify-content:center; transition:background .15s, transform .15s; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .preset.holding { transform:scale(.96); }
 /* Holding a key saves what plays onto it: the key fills from the start edge
    and is full in the moment the save goes out (attachHoldSave sets --hold-ms).
@@ -356,7 +359,7 @@ button.btn:active { background:var(--press); }
 /* The key inherits user-select:none from the tile above (it exists so a long
    press does not select the label instead of saving); without this the field
    could not be selected or corrected. */
-.preset .renin { width:100%; box-sizing:border-box; margin-top:4px; min-height:40px; padding:6px 8px; font-size:15px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); -webkit-user-select:text; user-select:text; }
+.preset .renin { width:100%; box-sizing:border-box; margin-top:4px; min-height:40px; padding:6px 8px; font-size:15px; border-radius:8px; border:1px solid var(--ctl-edge); background:var(--card); color:var(--fg); -webkit-user-select:text; user-select:text; }
 .preset .renrow { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .preset .renrow button.btn { flex:1; min-height:40px; padding:6px; font-size:13px; }
 .preset .renclr { width:100%; margin-top:6px; min-height:40px; padding:6px; font-size:13px; }
@@ -442,7 +445,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
    under it, right-aligned, over the keys; Transfer (#1591) is its entry. */
 .kamenu { position:relative; }
 .kabtn { position:relative; min-width:44px; height:44px; padding:0; margin:0; background:none; border:0; color:var(--fg); font:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent; }
-.kabtn .seg { display:flex; align-items:center; justify-content:center; height:26px; min-width:34px; box-sizing:border-box; padding:0 7px; border:1px solid var(--line); border-radius:8px; background:var(--card2); }
+.kabtn .seg { display:flex; align-items:center; justify-content:center; height:26px; min-width:34px; box-sizing:border-box; padding:0 7px; border:1px solid var(--ctl-edge); border-radius:8px; background:var(--card2); }
 .kabtn[aria-expanded="true"] .seg, .kamenu.on .kabtn .seg { background:color-mix(in srgb, var(--accent) 18%, var(--card2)); border-color:var(--accent); }
 .kabtn:focus-visible { outline:none; }
 .kabtn:focus-visible .seg { outline:2px solid var(--accent); outline-offset:1px; }
@@ -454,7 +457,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .kaitem:focus-visible { box-shadow:0 0 0 2px var(--accent) inset; }
 .xfercard { margin-top:0; }
 /* Also the two pickers of the alarm editor. */
-.xfsel { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:4px 0 10px; padding:8px 10px; font:inherit; font-size:15px; border-radius:8px; border:1px solid var(--line); background:var(--card2); color:var(--fg); }
+.xfsel { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:4px 0 10px; padding:8px 10px; font:inherit; font-size:15px; border-radius:8px; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--fg); }
 .xfercard .xfwarn { margin:0 0 10px; padding:6px 10px; border-left:3px solid #d97706; font-size:13px; line-height:1.4; }
 .xfercard .xfnote { margin:0 0 10px; font-size:13px; line-height:1.4; color:var(--muted); }
 .xfercard .xfto { display:block; font-size:13px; color:var(--muted); }
@@ -468,7 +471,7 @@ html.a11y-contrast { --kbred:#FF8A80; --kbamber:#FFD54A; }
 .pickhead > :first-child { flex:1 1 auto; min-width:0; margin:0; }
 .rowsw { display:inline-flex; flex:none; margin-left:auto; }
 .rowsw button { position:relative; min-width:44px; height:44px; padding:0; margin:0; background:none; border:0; color:var(--muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; -webkit-tap-highlight-color:transparent; }
-.rowsw button .seg { display:block; flex:1; min-height:26px; line-height:24px; box-sizing:border-box; padding:0 10px; text-align:center; white-space:nowrap; border:1px solid var(--line); background:var(--card2); }
+.rowsw button .seg { display:block; flex:1; min-height:26px; line-height:24px; box-sizing:border-box; padding:0 10px; text-align:center; white-space:nowrap; border:1px solid var(--ctl-edge); background:var(--card2); }
 .rowsw button:first-child .seg { border-radius:8px 0 0 8px; }
 .rowsw button:last-child .seg { border-radius:0 8px 8px 0; border-left:0; }
 .rowsw button[aria-pressed="true"] { color:var(--fg); }
@@ -549,7 +552,7 @@ html.ui2 header .dev.has-wifi .chev { grid-column:4; }
 }
 @media (max-width:440px) { html:not(.ui2) header .dev.has-wifi .spk { display:none; } }
 .sponsors { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:340px; margin:0 auto 8px; }
-.sponsors a.btn { min-height:44px; font-size:13px; background:transparent; border-color:var(--line); color:var(--muted); font-weight:500; }
+.sponsors a.btn { min-height:44px; font-size:13px; background:transparent; border-color:var(--ctl-edge); color:var(--muted); font-weight:500; }
 @media (hover:hover) { .sponsors a.btn:hover { background:var(--card2); color:var(--fg); } }
 /* Recommend STR: buttons come resolved from /share.json (generated from the
    website registry), so nothing here knows a platform. --sb is the registry
@@ -565,7 +568,7 @@ html.ui2 header .dev.has-wifi .chev { grid-column:4; }
 .share-note { margin:0; font-size:12px; line-height:1.4; color:var(--muted); }
 .share-reset { background:none; border:0; padding:4px 0; color:var(--muted); font:inherit; font-size:12px; text-decoration:underline; cursor:pointer; }
 .share-form { display:flex; flex-direction:column; gap:6px; font-size:13px; width:100%; }
-.share-form input, .share-fallback input { min-height:44px; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:var(--card2); color:var(--fg); font:inherit; width:100%; box-sizing:border-box; }
+.share-form input, .share-fallback input { min-height:44px; padding:6px 10px; border-radius:8px; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--fg); font:inherit; width:100%; box-sizing:border-box; }
 .share-form input[aria-invalid="true"] { border-color:var(--accent); }
 .share-form-btns { display:flex; gap:8px; flex-wrap:wrap; }
 .share-fallback { margin-top:10px; font-size:13px; }
@@ -593,7 +596,7 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
    header controls used to be 36px tall, below what a thumb reliably hits, and
    this one switches the speaker off, so both are now a 44px square. The header
    row was already that tall once the name button grew, so nothing moves. */
-.pwr { display:inline-flex; align-items:center; justify-content:center; flex:none; min-height:44px; min-width:44px; padding:6px 10px; margin-right:8px; background:var(--card2); color:var(--muted); border:1px solid var(--line); border-radius:8px; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
+.pwr { display:inline-flex; align-items:center; justify-content:center; flex:none; min-height:44px; min-width:44px; padding:6px 10px; margin-right:8px; background:var(--card2); color:var(--muted); border:1px solid var(--ctl-edge); border-radius:8px; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
 .pwr svg { display:block; }
 .pwr.active { background:var(--press); }
 .pwr:active { background:var(--press); }
@@ -607,14 +610,14 @@ footer .hint { display:block; margin-top:6px; color:var(--muted); }
 @media (hover:hover) { .pwr.on:hover { background:var(--accent); } }
 /* "Aa" display-options menu (text size + theme), pinned to the header's right. */
 .a11y { position:relative; flex:none; }
-.a11y-trigger { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:6px 11px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-size:15px; font-weight:700; letter-spacing:-.5px; cursor:pointer; }
+.a11y-trigger { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:6px 11px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-size:15px; font-weight:700; letter-spacing:-.5px; cursor:pointer; }
 .a11y-trigger:active { background:var(--press); }
 .a11y-menu { position:absolute; top:calc(100% + 6px); right:0; z-index:50; padding:12px; min-width:228px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
 .a11y-menu[hidden] { display:none; }
 .a11y-group + .a11y-group { margin-top:12px; }
 .a11y-glabel { font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px; }
 .a11y-seg { display:flex; gap:6px; }
-.a11y-seg button { flex:1; min-height:44px; padding:8px 6px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-size:13px; line-height:1.15; cursor:pointer; }
+.a11y-seg button { flex:1; min-height:44px; padding:8px 6px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-size:13px; line-height:1.15; cursor:pointer; }
 .a11y-seg button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
 @media (hover:hover) { .a11y-trigger:hover, .a11y-seg button:hover { background:var(--hover); } }
 /* Pull-to-refresh indicator: a home-screen PWA has no browser reload button,
@@ -682,7 +685,7 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
    because it must never lie, and because a stereo pair is a THIRD scope that a
    silent takeover has nowhere to put. */
 .scope { display:flex; gap:6px; margin-bottom:10px; }
-.scope button { flex:1; min-width:0; min-height:44px; padding:6px 4px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.15; cursor:pointer; overflow-wrap:anywhere; }
+.scope button { flex:1; min-width:0; min-height:44px; padding:6px 4px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.15; cursor:pointer; overflow-wrap:anywhere; }
 .scope button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
 .scope[hidden] { display:none; }
 /* Volume in two rows: the rockers get full width so they survive 320px at 1.30x
@@ -747,9 +750,9 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 /* Every control shows its edge at 3:1 against the card (WCAG 2.1 AA, 1.4.11):
    --line was 1.4:1 there. First only on the Find tab (discussion #2476), now
    on every tab (#1587). A pressed, active or armed button keeps its accent
-   edge, so do the buttons drawn in a colour of their own (join, delete, move),
+   edge, so do the buttons drawn in a colour of their own (delete, move),
    and the drag handle, which has no frame, keeps none. */
-button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip):not(.joinbtn):not(.danger):not(.xfgo),
+button.btn:not([aria-pressed="true"]):not(.active):not(.armed):not(.fav-grip):not(.danger):not(.xfgo),
 a.btn:not(.active), select, .xfsel, .slotpick button { border-color:var(--ctl-edge); }
 /* A row is the name plus ONE flex item, .sbtns, that holds all its buttons.
    The row wraps: once the name would get narrower than its 5em basis, the
@@ -890,7 +893,7 @@ img.art.fit { object-fit:contain; background:#fff; padding:2px; box-sizing:borde
 /* The slot picker shows what each key currently holds, so "save" never silently
    overwrites a station someone still wants. */
 .slotpick { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.slotpick button { min-height:56px; text-align:left; padding:8px 10px; background:var(--card2); color:var(--fg); border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.25; cursor:pointer; overflow-wrap:anywhere; }
+.slotpick button { min-height:56px; text-align:left; padding:8px 10px; background:var(--card2); color:var(--fg); border:1px solid var(--ctl-edge); border-radius:8px; font-family:inherit; font-size:13px; line-height:1.25; cursor:pointer; overflow-wrap:anywhere; }
 .slotpick button.saving { background:color-mix(in srgb, var(--accent) 25%, var(--card2)); }
 .slotpick button .sn { display:block; color:var(--muted); font-size:11px; }
 .msg { font-size:13px; line-height:1.4; color:var(--muted); margin-top:8px; }
@@ -989,7 +992,7 @@ html.ui2 header .devwrap { margin-left:0; flex:1 1 auto; }
    could not be tapped. One row instead, the card's grid wraps the name. */
 html.ui2 header { flex-wrap:nowrap; }
 html.ui2 header .devwrap { order:0; }
-html.ui2 header .dev, html.ui2 header .dev.haspeers { display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:8px; align-items:center; width:100%; min-height:48px; padding:6px 10px; text-align:start; cursor:pointer; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+html.ui2 header .dev, html.ui2 header .dev.haspeers { display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:8px; align-items:center; width:100%; min-height:48px; padding:6px 10px; text-align:start; cursor:pointer; border:1px solid var(--ctl-edge); border-radius:10px; background:var(--card); }
 html.ui2 header .dev .spk { display:inline; grid-column:1; grid-row:1 / span 2; color:var(--accent); }
 html.ui2 header #devName { grid-column:2; grid-row:1; }
 html.ui2 header .dev .u2-status { grid-column:2; grid-row:2; font-size:12px; font-weight:400; color:var(--muted); line-height:1.3; }
@@ -1012,10 +1015,6 @@ html.ui2 #lblSupport { font-size:13px; font-weight:400; line-height:1.4; }
 .u2-self .u2-pn { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; }
 .u2-tag, .u2-offword { flex:none; font-size:12px; color:var(--muted); }
 .u2-offword { margin-inline-start:auto; }
-/* An offline speaker is greyed with --muted, never with opacity, so its name
-   keeps its contrast (docs/UI-2.0.md). */
-html.ui2 #statusCard.offline { opacity:1; }
-html.ui2 #statusCard.offline .now { color:var(--muted); }
 .u2-note p { margin:8px 0 0; font-size:13px; line-height:1.4; }
 .u2-btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .u2-btns .btn { flex:1 1 auto; }
@@ -1034,7 +1033,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 /* The saved songs (#2686): the thumbs up buttons (a toggle, pressed when the
    song is in the list), the card under Recently played and the drawing of
    the remote whose thumbs up key is highlighted. */
-.ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--line); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; filter:grayscale(1); }
+.ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--ctl-edge); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; filter:grayscale(1); }
 .ss-thumb[aria-pressed="true"] { filter:none; border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 22%, var(--card2)); }
 .ss-thumb:disabled { opacity:.5; }
 /* Now playing: what plays on the left, its small buttons beside it, so they
@@ -1051,7 +1050,7 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 .now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; border-radius:8px; }
 /* The heart that stands for the 👍 while STR's Spotify plays: an outline, and
    filled only while the song is known to be in Liked Songs. */
-.now-acts .ss-thumb.heart { filter:none; border:1px solid var(--line); background:var(--card2); color:var(--accent); }
+.now-acts .ss-thumb.heart { filter:none; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--accent); }
 .ss-thumb.heart svg { display:block; margin:auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
 .ss-thumb.heart[aria-pressed="true"] svg { fill:currentColor; }
 #ssNowNote:empty { display:none; }
@@ -11070,11 +11069,11 @@ function alarmEditorHtml(a) {
   if (!presetRowsOK) alarmPickRow = 1;
   var slots = '';
   rowSlots(alarmPickRow).forEach(function(i) {
-    // An empty key stays pickable but is dimmed and says so (#1897): the
+    // An empty key stays pickable but is greyed and says so (#1897): the
     // save then explains why it does not go through.
     var empty = alarmKeyEmpty(i);
     slots += '<button class="btn' + (Number(a.slot) === i ? ' armed' : '') + '" type="button" data-alarm-slot="' + i + '"' +
-      (empty ? ' style="opacity:.55"' : '') + '>' +
+      (empty ? ' style="color:var(--muted);border-style:dashed"' : '') + '>' +
       escapeHtml(String(i)) + keyHintHTML(i) +
       (empty ? '<span style="font-size:.75em;margin-left:.35em">' + escapeHtml(T.empty) + '</span>' : '') + '</button>';
   });

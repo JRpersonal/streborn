@@ -83,7 +83,7 @@ for (const [label, ui2] of LAYOUTS) {
         await expect(page.locator('#dev')).not.toHaveClass(/\bu2-off\b/);
       } else {
         await expect(page.locator('#u2Offline')).toBeHidden();
-        expect(await page.locator('#statusCard').evaluate((e) => getComputedStyle(e).opacity)).toBe('0.6');
+        expect(await page.locator('#statusCard').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
         // The current layout hides the list and the tab on no answer, as before.
         await expect(page.locator('#tabSpeakers')).toBeHidden();
         await expect(page.locator('#peersCard')).toBeHidden();
