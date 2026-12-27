@@ -35,7 +35,7 @@ import { fadeOk, keyHolds, keySavingVerdict, keyVerdict, startingVerdict, verdic
 import { claimPlay, onPlayClaim, ownsPlay, playLine, playLinesToDrop, speakerStopped, stoppedPlayLines } from '../shell2/playclaim.js';
 import { nowPlayingSig, waitForPlayState } from './library.js';
 import { keyNoteForPress, keyNoteText } from '../keyoutcome.js';
-import { engineMissingFor, refreshEngineState } from '../enginestate.js';
+import { engineMissingFor, refreshEngineState, refuseKeyWithoutEngine } from '../enginestate.js';
 import { groupCardsByDay } from './recentdays.js';
 // The preview's look of this view; every rule sits under html.ui2.
 import '../shell2/recent.css';
@@ -800,6 +800,7 @@ function wireCard(c, i) {
       try {
         if (c.source === 'spotify') {
           // Token present (matched a preset slot): recall it, same as a preset.
+          await refuseKeyWithoutEngine(c.box);
           await PlaySlot(c.box.host, c.box.port, c.playSlot);
           if (!busy) showToast(t('recent.playing', { name: c.name || '' }));
           took = true;

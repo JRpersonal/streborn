@@ -686,6 +686,8 @@ export function friendlyErrorText(msg) {
   // whose key holds something else (the agent's replaySlotFolderCard). The
   // raw sentence did not say what to do (discussion #2332).
   if (text.includes('no longer holds this folder')) return t('library.folderKeyGone');
+  // A Spotify card on a speaker without its engine (#2694).
+  if (text.includes('spotify-engine-missing')) return t('keyNote.engineMissing');
   // A file on the speaker's USB stick above 48 kHz (#1136): the agent's code
   // comes first in the reduced "code: message" form, its English sentence after.
   if (text.includes('library-file-hires')) return t('library.usbHiRes');
