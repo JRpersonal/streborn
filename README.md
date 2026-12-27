@@ -32,9 +32,9 @@ The complete list, what is in the works, and more screenshots: [`docs/FEATURES.m
 
 SoundTouch 10, 20, 30 and Portable, the SoundTouch 300 and 520, the Wave SoundTouch III and IV, the SA-4 and SA-5 amplifiers, CineMate 520, 220, 130 and 120, Lifestyle 135, 535, 600 and 650, and the Wireless Link Adapter. Details per model in [`docs/MODELS.md`](./docs/MODELS.md). If yours is not listed, I would like to hear from you.
 
-### Raspberry Pi as a speaker
+### Raspberry Pi as a speaker (experimental)
 
-A Raspberry Pi can also be a speaker of its own ([discussion #1670](https://github.com/JRpersonal/streborn/discussions/1670)): the ST Reborn app finds it on the network, and it plays internet radio and stream URLs through its own audio output. Wire the Pi's headphone jack or a USB sound card to the AUX input of a speaker, a soundbar or a home theater, and it feeds them like the Bose Wireless Link Adapter did. Build it with `make build-pi` (64-bit) or `make build-pi-arm` (32-bit), copy it to the Pi, and follow [`docs/PI-SPEAKER.md`](./docs/PI-SPEAKER.md).
+A Raspberry Pi can also be a speaker of its own ([discussion #1670](https://github.com/JRpersonal/streborn/discussions/1670)): the ST Reborn app finds it on the network, and it plays internet radio and stream URLs through its own audio output. Spotify and groups do not work on it. Wire the Pi's headphone jack or a USB sound card to the AUX input of a speaker, a soundbar or a home theater, and it feeds them like the Bose Wireless Link Adapter did. Build it with `make build-pi` (64-bit) or `make build-pi-arm` (32-bit), copy it to the Pi, and follow [`docs/PI-SPEAKER.md`](./docs/PI-SPEAKER.md).
 
 ## Install
 
