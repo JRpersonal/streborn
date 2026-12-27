@@ -460,6 +460,13 @@ func (s *Server) loadUpdateResume() {
 	s.updResume.mu.Unlock()
 }
 
+// UpdateResumePending reports whether the update left a marker that brings the
+// music back, for callers that run before New() (the standby clock nudge).
+func UpdateResumePending() bool {
+	_, err := os.Stat(defaultUpdateResumePath)
+	return err == nil
+}
+
 // ResumeAfterUpdate starts the resume a marker asks for. Called when the
 // firmware's socket connects, which is the moment the speaker is back. It
 // reports whether there is such a resume, so the ordinary reconnect recovery

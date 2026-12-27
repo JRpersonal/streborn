@@ -19,6 +19,12 @@ package main
 // wake the speaker. The nudge only runs after an update, after the splash has
 // released the panel, on a speaker with a display, and only while it is in
 // standby: a playing speaker is never touched.
+//
+// The one exception is a speaker the update left awake with nothing on it. The
+// transfer stops STR's own playback, and Spotify is not started again after an
+// update, so the speaker stayed on without a source: a dark display and no
+// clock (the same ST30, 2026-12-27). It goes to standby like a speaker that was
+// switched off, unless the update is about to bring the music back.
 
 import (
 	"context"
@@ -38,8 +44,12 @@ type clockNudge struct {
 	hasDisplay   func(ctx context.Context) (has, ok bool)
 	inStandby    func(ctx context.Context) (standby bool, err error)
 	standby      func(ctx context.Context) error
-	sleep        func(ctx context.Context, d time.Duration) bool
-	logger       *slog.Logger
+	// leftIdle reports a speaker that is awake with no source at all. nil
+	// means such a speaker is left alone.
+	leftIdle  func(ctx context.Context) (bool, error)
+	idleCheck time.Duration
+	sleep     func(ctx context.Context, d time.Duration) bool
+	logger    *slog.Logger
 	// readyWait bounds the wait for the firmware's display; settle is the
 	// pause after the splash before the speaker is asked.
 	readyWait time.Duration
@@ -97,6 +107,14 @@ func (n clockNudge) run(ctx context.Context) bool {
 		n.logger.Info("standby clock nudge skipped: the speaker's state stayed unreadable", "tries", n.readTries(), "err", err)
 		return false
 	}
+	if !standby && n.stillIdle(ctx) {
+		if err := n.standby(ctx); err != nil {
+			n.logger.Info("standby clock nudge: the standby request failed", "err", err)
+			return false
+		}
+		n.logger.Info("after the update: the speaker was left on with nothing playing, put it into standby so its display and clock come back")
+		return true
+	}
 	if !standby {
 		n.logger.Info("standby clock nudge skipped: the speaker is not in standby, so it is left alone")
 		return false
@@ -111,6 +129,22 @@ func (n clockNudge) run(ctx context.Context) bool {
 	}
 	n.logger.Info("standby clock nudge: sent the sleeping speaker one standby after the update, so it draws its clock again")
 	return true
+}
+
+// stillIdle asks twice, idleCheck apart: a speaker passes through "no source"
+// for a moment whenever somebody starts something.
+func (n clockNudge) stillIdle(ctx context.Context) bool {
+	if n.leftIdle == nil {
+		return false
+	}
+	if idle, err := n.leftIdle(ctx); err != nil || !idle {
+		return false
+	}
+	if !n.sleep(ctx, n.idleCheck) {
+		return false
+	}
+	idle, err := n.leftIdle(ctx)
+	return err == nil && idle
 }
 
 // darkPanelHooks wires the look at the panel after the track overlay let go

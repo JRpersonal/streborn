@@ -128,3 +128,36 @@ func TestClockExpected(t *testing.T) {
 		}
 	}
 }
+
+// An update stops the music and does not start Spotify again. A speaker left
+// awake with no source goes to standby; one where something starts in between
+// does not.
+func TestClockNudgePutsASpeakerTheUpdateLeftIdleIntoStandby(t *testing.T) {
+	for name, c := range map[string]struct {
+		idle []bool
+		err  error
+		want bool
+	}{
+		"idle and stays idle":     {idle: []bool{true, true}, want: true},
+		"somebody starts a play":  {idle: []bool{true, false}},
+		"playing or music coming": {idle: []bool{false}},
+		"unreadable":              {idle: []bool{true}, err: errors.New("timeout")},
+	} {
+		reads, calls := 0, 0
+		n := clockNudge{
+			displayReady: func() bool { return true },
+			hasDisplay:   func(context.Context) (bool, bool) { return true, true },
+			inStandby:    func(context.Context) (bool, error) { return false, nil },
+			standby:      func(context.Context) error { calls++; return nil },
+			leftIdle: func(context.Context) (bool, error) {
+				reads++
+				return c.idle[reads-1], c.err
+			},
+			sleep:  func(context.Context, time.Duration) bool { return true },
+			logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		}
+		if sent := n.run(context.Background()); sent != c.want || (calls == 1) != c.want {
+			t.Errorf("%s: sent=%v calls=%d, want %v", name, sent, calls, c.want)
+		}
+	}
+}
