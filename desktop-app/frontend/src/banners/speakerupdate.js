@@ -35,13 +35,13 @@ let speakerUpdateCardShown = false;
 // speaker runs its own software") under a plural title, and the classic title
 // was always plural, even with one speaker listed (discussion #1587). UI 2.0
 // names a single speaker in the title (rule 1, the speaker is always named).
-export function speakerUpdateCopy(count, { ui2 = false, name = '', version = '' } = {}) {
+export function speakerUpdateCopy(count, { ui2 = false, name = '' } = {}) {
   const many = count > 1;
   let title;
   if (many) title = t('speakerUpdate.title');
   else if (ui2) title = t('ui2.speakerUpdate.titleOne', { name });
   else title = t('speakerUpdate.titleOne');
-  const text = t(many ? 'speakerUpdate.textMany' : 'speakerUpdate.text', { version });
+  const text = t(many ? 'speakerUpdate.textMany' : 'speakerUpdate.text');
   return { title, text };
 }
 
@@ -70,8 +70,12 @@ export function maybeShowSpeakerUpdateCard() {
   if (speakerUpdateCardShown && !visible) return; // asked once, they said later
   speakerUpdateCardShown = true;
 
+  // The versions stand beside the names only where they differ: the same number
+  // five times said nothing (Jens, 2026-12-27). It is in every tooltip.
+  const mixed = new Set(outdated.map(b => b.version || '')).size > 1;
   const list = outdated
-    .map(b => `<li>${escapeHtml(getBoxLabel(b))} <span class="suc-ver">${escapeHtml(b.version || '')}</span></li>`)
+    .map(b => `<li title="${escapeHtml(b.version || '')}">${escapeHtml(getBoxLabel(b))}`
+      + (mixed || outdated.length === 1 ? ` <span class="suc-ver">${escapeHtml(b.version || '')}</span>` : '') + '</li>')
     .join('');
   const btnLabel = outdated.length > 1
     ? t('speakerUpdate.btnAll', { n: outdated.length })
@@ -79,14 +83,14 @@ export function maybeShowSpeakerUpdateCard() {
   const { title: sucTitle, text: sucText } = speakerUpdateCopy(outdated.length, {
     ui2: state.ui2Shell,
     name: getBoxLabel(outdated[0]),
-    version: state.appInfo.version,
   });
   if (state.ui2Shell) el.setAttribute('aria-label', sucTitle);
   el.innerHTML =
     `<div class="suc-body">` +
       `<div class="suc-title">${escapeHtml(sucTitle)}</div>` +
       `<div class="suc-text">${escapeHtml(sucText)}</div>` +
-      `<ul class="suc-list">${list}</ul>` +
+      // UI 2.0 names a single speaker in the title already.
+      (state.ui2Shell && outdated.length === 1 ? '' : `<ul class="suc-list">${list}</ul>`) +
       // Several speakers at once restart one after the other; any of them in
       // a live group leaves it (#1339). One speaker goes through doBoxUpdate,
       // whose own banner says it for that speaker.

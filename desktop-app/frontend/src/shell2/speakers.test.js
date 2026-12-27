@@ -526,9 +526,11 @@ describe('playing rows and the group as one (discussion #2296)', () => {
     expect(solo).not.toContain('has-current');
     // shell2.css: the card wears the green tint of "Playing", not the
     // selected blue of a playing key (#1587), only while it plays; your row
-    // keeps its bar on it, and the contrast theme outlines it as well.
+    // is a stronger green without the bar, and the contrast theme keeps the
+    // bar and outlines it.
     expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current\.is-playing \.ui2-spk-list \{ background: color-mix\(in srgb, var\(--u-ok\) 14%, var\(--u-surface\)\); \}/);
-    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current\.is-playing \.ui2-spk-row\.is-current \.ui2-spk-pick:not\(:hover\) \{ background: transparent; \}/);
+    expect(css).toMatch(/\.ui2-spk-pinned\.is-group\.has-current\.is-playing \.ui2-spk-row\.is-current \.ui2-spk-pick:not\(:hover\) \{ background: color-mix\(in srgb, var\(--u-ok\) 26%, var\(--u-surface\)\); \}/);
+    expect(css).toMatch(/html\.ui2:not\(\.a11y-contrast\) \.ui2-spk-pinned\.is-group \.ui2-spk-row\.is-current \.ui2-spk-pick::before \{ content: none; \}/);
     expect(css).toMatch(/\.ui2-spk-row\.is-current \.ui2-spk-pick::before \{[^}]*background: var\(--u-accent\)/);
     expect(css).toMatch(/html\.ui2\.a11y-contrast \.ui2-spk-pinned\.is-group\.has-current\.is-playing \.ui2-spk-row\.is-current \.ui2-spk-pick \{[^}]*outline: 1px solid var\(--u-accent\)/);
     expect(css).not.toMatch(/\.ui2-spk-pinned\.is-group\.has-current \.ui2-spk-list \{/);
