@@ -2202,10 +2202,16 @@ html.a11y-contrast .btn-warning:disabled {
 }
 .prt-playing { color: var(--signal-green); font-size: 11px; }
 .preset-row2-intro {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px;
-  margin-bottom: 8px; padding: 10px 12px;
+  position: relative; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px;
+  margin-bottom: 8px; padding: 10px 12px; padding-inline-end: 44px;
   background: var(--brand-bg); border: 1px solid var(--brand-border); border-radius: 6px;
 }
+.row2-tip-close {
+  position: absolute; top: 4px; inset-inline-end: 4px; width: 32px; height: 32px; padding: 0;
+  background: none; border: 0; border-radius: 6px; color: var(--brand-text); font-size: 20px; line-height: 1; cursor: pointer;
+}
+.row2-tip-close:hover { background: var(--brand-border); }
+.row2-tip-close:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .preset-row2-intro p { margin: 0; color: var(--brand-text); font-size: 14px; line-height: 1.4; flex: 1 1 260px; }
 .preset-row2-intro .btn { min-height: 40px; }
 /* On a key pressed twice the hint after the key's own number says which press

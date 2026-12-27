@@ -188,7 +188,17 @@ test.describe('a second row in use', () => {
     const intro = page.locator('#presetRow2Intro');
     await expect(intro).toContainText(en('preset.row2.introBody'));
     await expect(intro).toContainText(en('preset.row2.introSave'));
-    await expect(intro.getByRole('button')).toHaveCount(0);
+    await expect(intro.getByRole('button', { name: en('preset.row2.introSearch') })).toHaveCount(0);
+    if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/tip-desktop.png` });
+    // Closed once, it stays away, also after a restart; the tab's tooltip keeps it.
+    await intro.getByRole('button', { name: en('common.close') }).click();
+    await expect(intro).toBeHidden();
+    await expect(twiceTab(page)).toBeFocused();
+    await expect(twiceTab(page)).toHaveAttribute('title', new RegExp(en('preset.row2.introSave').slice(0, 20)));
+    await page.reload();
+    await twiceTab(page).click();
+    await expect(page.locator('#presets .preset').first()).toBeVisible();
+    await expect(intro).toBeHidden();
   });
 });
 
