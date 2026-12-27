@@ -232,8 +232,19 @@ html.ui2 .w2-foot {
   align-items: center;
   justify-content: space-between;
   gap: var(--u-space-2) var(--u-space-4);
-  margin-top: var(--u-space-5);
+  /* Always in sight at the lower edge of the page: on a small window Next and
+     Install sat below the fold, up to 600px down at Extra large text. */
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: var(--u-space-4) calc(-1 * var(--u-space-5)) calc(-1 * var(--u-space-5));
+  padding: var(--u-space-3) var(--u-space-5);
+  border-top: 1px solid var(--u-hairline);
+  border-radius: 0 0 11px 11px;
+  background: var(--u-surface);
 }
+/* What the keyboard lands on is not left behind the row above. */
+html.ui2 .ui2-main:has(.w2-foot:not(:empty)) { scroll-padding-bottom: 96px; }
 html.ui2 .w2-foot:empty { display: none; }
 html.ui2 .w2-foot-left,
 html.ui2 .w2-foot-right { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u-space-2) var(--u-space-3); }
@@ -248,3 +259,35 @@ html.ui2 .w2 :focus-visible {
 html.ui2 .w2-title:focus { outline: none; }
 html.ui2 .w2-title:focus-visible { outline: var(--u-focus-ring); }
 
+/* The USB stick is the last way: its section shows once the network install
+   could not do it (wizard.js, stickInInstall). */
+html.ui2 .is-no-stick #setupStickDetails { display: none; }
+
+/* Little height (shell2.css has the same block for the frame): the steps become one low row with their
+   names, and the step's own content starts near the top. Number and state of
+   a step stay for a screen reader; the mark and the edge still show them. */
+@container ui2shell (height < 560px) {
+  html.ui2 .w2-crumb,
+  html.ui2 .w2-step-n,
+  html.ui2 .w2-step-state,
+  html.ui2 #w2NextHint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html.ui2 .w2 { padding: var(--u-space-3) var(--u-space-4); }
+  html.ui2 #ui2SetupWizard .w2-title { margin-bottom: var(--u-space-2); font-size: var(--u-fs-xl); }
+  html.ui2 .w2-steps { display: flex; flex-wrap: wrap; gap: var(--u-space-1); margin-bottom: var(--u-space-3); }
+  html.ui2 .w2-step { position: relative; flex: 1 1 auto; align-items: center; gap: var(--u-space-1); min-height: 32px; padding: 2px var(--u-space-2); }
+  html.ui2 .w2-step-mark { width: 18px; height: 18px; }
+  html.ui2 .w2-step-name { font-size: var(--u-fs-md); }
+  html.ui2 .w2-lead { margin-bottom: var(--u-space-2); }
+  html.ui2 .w2-foot {
+    margin: var(--u-space-3) calc(-1 * var(--u-space-4)) calc(-1 * var(--u-space-3));
+    padding: var(--u-space-1) var(--u-space-4);
+  }
+}

@@ -423,7 +423,7 @@ html.ui2 .u-skip {
 html.ui2 .u-skip:focus { top: 8px; }
 
 html.ui2 .ui2-shell {
-  container-type: inline-size;
+  container: ui2shell / size;
   display: grid;
   flex: 1 1 auto;
   height: 100%;
@@ -1857,7 +1857,7 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
    the player puts the volume on a row of its own, More beside the transport,
    and the slider takes that row's width again. A container query, not a
    media query, because the zoom on the body is invisible to the latter. */
-@container (width < 1000px) {
+@container ui2shell ((width < 1000px) and (height >= 560px)) or (width < 760px) {
   html.ui2 .ui2-player { grid-template-columns: minmax(0, 1fr) auto auto; }
   html.ui2 .ui2-player-side { display: contents; }
   html.ui2 .ui2-player-sound { grid-column: 1 / -2; }
@@ -2049,6 +2049,83 @@ html.ui2 .ui2-update-line:hover { background: var(--u-surface); }
    colour (#1077). */
 html.ui2 .row2-hint,
 html.ui2 .key-service { color: var(--u-muted); }
+
+/* ---------- Little height: a small laptop screen, a large text size ---------- */
+
+/* On a 14-inch screen at 150 % with Extra large text the frame took nearly
+   everything: no speaker and no key was whole on screen (mail, 2026-12-27).
+   With little height the frame gets low, and the room goes to the speakers and
+   the keys. Nothing is taken away: every button stays, at 36px or more. The
+   heights are the frame's own CSS pixels, so the text size counts in. */
+@container ui2shell (height < 560px) {
+  /* The open tab names the view already; the heading stays for screen readers. */
+  html.ui2 :is(.ui2-radio-title, #view-library .lib2-title, #view-recent .recent-title):not(:has(button, a, input)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html.ui2 .ui2-main-inner { padding-block: var(--u-space-2); }
+  html.ui2 .ui2-tabs { padding-inline: var(--u-space-1); }
+  html.ui2 .ui2-nav-item { min-height: 38px; padding-inline: 7px; }
+  html.ui2 .ui2-tabs, html.ui2 .ui2-tabs-small { column-gap: 0; }
+
+  /* The player in one row: the slider keeps 90px of travel. */
+  html.ui2 .ui2-player { --u-player-min: 60px; padding-block: 5px; }
+  html.ui2 .ui2-player .title-swap-row { min-height: 26px; }
+
+  html.ui2 .ui2-side-top { padding-top: var(--u-space-1); }
+}
+@container ui2shell (height < 560px) and (760px <= width < 1000px) {
+  html.ui2 .ui2-player { column-gap: var(--u-space-1); padding-inline: var(--u-space-2); }
+  html.ui2 :is(.ui2-player-side, .ui2-player-sound, .ui2-player .controls, .ui2-player .volume-control) { gap: var(--u-space-1); }
+  html.ui2 .ui2-player .volume-control input[type=range] { min-width: 90px; }
+  html.ui2 .ui2-player-groupvol .group-vol-row { min-width: 112px; }
+}
+/* Support STR in one row: the cup and the three buttons, by their names. */
+@container ui2side (height < 460px) {
+  html.ui2 .ui2-support:not(.dc-folded) {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-block: var(--u-space-1) 0;
+    padding: var(--u-space-1) 6px;
+  }
+  html.ui2 .ui2-support:not(.dc-folded) .ui2-support-head { flex: 0 0 auto; margin: 0; }
+  html.ui2 .ui2-support:not(.dc-folded) .ui2-support-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html.ui2 #ui2Sidebar .ui2-support:not(.dc-folded) .ui2-donate { flex: 1 1 auto; min-width: 0; }
+  html.ui2 #ui2Sidebar .ui2-donate .donate-btn .donate-btn-icon { display: none; }
+}
+
+/* The speakers area (speakers.css) with little height: the open tab above
+   names the page already, so the title stays for a screen reader and
+   the places and "All speakers" share one low row. */
+@container ui2shell (height < 560px) {
+  html.ui2 .spa-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html.ui2 .spa-head { flex-wrap: nowrap; gap: var(--u-space-2); }
+  html.ui2 .spa-subnav { order: -1; flex: 1 1 0; }
+  html.ui2 .tabrow .spa-sub { min-height: 36px; padding: var(--u-space-1) var(--u-space-2); }
+  html.ui2 .spa-sub .tabrow-state:not([data-tone="warn"]) { display: none; }
+  html.ui2 .spa-all { flex: 0 1 auto; padding-inline: var(--u-space-2); }
+}
 
 /* ---------- Spotify (phase 2) ----------
 
