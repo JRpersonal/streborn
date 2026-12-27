@@ -2175,7 +2175,8 @@ html.ui2 #view-spotify .sp2-muted { color: var(--u-muted); }
 /* The folds, the quality and the thumbs keys under the two cards look like
    them: the same surface, notes in line with their titles, full-size
    selectors. */
-html.ui2 #view-spotify :is(.sp-details, .sp-tools) { border-color: var(--u-hairline); background: var(--u-surface); }
+html.ui2 #view-spotify .sp-details,
+html.ui2 #view-spotify .sp-tools { border-color: var(--u-hairline); background: var(--u-surface); }
 html.ui2 #view-spotify .sp-tool > p.muted { padding: 0; color: var(--u-muted); font-size: var(--u-fs-sm); }
 html.ui2 #view-spotify .sp-foot.muted { padding: 0; color: var(--u-muted); font-size: var(--u-fs-sm); }
 html.ui2 #view-spotify #spotifyQualityList .quality-row { font-size: var(--u-fs-md); }
