@@ -1680,6 +1680,8 @@ export namespace main {
 	    artist: string;
 	    cover: string;
 	    context: string;
+	    trackUri?: string;
+	    albumUri?: string;
 	    account: string;
 	    accountNames?: Record<string, string>;
 	    premiumRequired: boolean;
@@ -1703,6 +1705,8 @@ export namespace main {
 	        this.artist = source["artist"];
 	        this.cover = source["cover"];
 	        this.context = source["context"];
+	        this.trackUri = source["trackUri"];
+	        this.albumUri = source["albumUri"];
 	        this.account = source["account"];
 	        this.accountNames = source["accountNames"];
 	        this.premiumRequired = source["premiumRequired"];

@@ -1,6 +1,7 @@
 // nowcover.js: the picture beside what plays in the now-playing bar (Jens,
 // 2026-12-26): the album cover of a Spotify or library song, a station's logo.
 
+import { BrowserOpenURL } from './api.js';
 import { appArtFromBoxArt } from './utils.js';
 
 // An input has no picture of its own; what the speaker still reports there is
@@ -14,6 +15,46 @@ export function nowCoverCandidates({ source, playState, icon, cover }) {
   if (NO_COVER.test(String(source || '').toUpperCase()) || playState === 'STANDBY') return [];
   const list = [cover, ...appArtFromBoxArt(icon).split('|')].map((u) => String(u || '').trim());
   return [...new Set(list.filter((u) => /^https?:\/\//i.test(u)))];
+}
+
+// linkNowCover makes the picture a link to url (a Spotify page), named by
+// label, or an ordinary picture again when url is ''. Only a linked cover has
+// the link cursor, a name and a stop on the keyboard's way.
+export function linkNowCover(img, url, label) {
+  if (!img) return;
+  wireLink();
+  const sig = url ? `${url} ${label}` : '';
+  if ((img.dataset.linkSig || '') === sig) return;
+  img.dataset.linkSig = sig;
+  img.dataset.url = url || '';
+  img.classList.toggle('is-link', !!url);
+  img.alt = url ? label : '';
+  if (url) {
+    img.title = label;
+    img.setAttribute('role', 'link');
+    img.tabIndex = 0;
+  } else {
+    for (const a of ['title', 'role', 'tabindex']) img.removeAttribute(a);
+  }
+}
+
+let linkWired = false;
+
+// wireLink opens what the pressed cover or the pressed name in the line beside
+// it stands for (data-url). On the document, like the enlargement: the line is
+// drawn anew with every song.
+function wireLink() {
+  if (linkWired) return;
+  linkWired = true;
+  const open = (e) => {
+    const el = e.target?.closest?.('#nowCover.is-link, .now-link');
+    if (!el) return;
+    e.preventDefault();
+    try { BrowserOpenURL(el.dataset.url); } catch { /* no browser to open it in */ }
+  };
+  document.addEventListener('click', open);
+  // A link of its own (<a>) turns Enter into a click by itself.
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target?.id === 'nowCover') open(e); });
 }
 
 // paintNowCover shows the first candidate that loads and hides the picture

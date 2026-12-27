@@ -472,7 +472,7 @@ export function installDesktopMock({ scenario, demo }) {
     // The Deezer area's list of the home's logins: none to show.
     DeezerHousehold: () => ({ speakers: [], canCopy: 0 }),
     TrackPosition: () => ({ positionSec: 0, durationSec: 0 }),
-    SpotifyNowPlaying: () => ({ bitrate: 0, track: '', artist: '', cover: '', context: '', account: '', premiumRequired: false, audioKeyRefused: false, product: '' }),
+    SpotifyNowPlaying: () => ({ bitrate: 0, track: '', artist: '', cover: '', context: '', account: '', premiumRequired: false, audioKeyRefused: false, product: '', trackUri: '', albumUri: '' }),
     ConsumeWingetUpgradeFailure: () => ({ failed: false, exitCode: '', command: '' }),
     // The remote key map in Speaker settings: AUX snoozes a ringing alarm
     // (#1415), so the app-snooze shot shows the Z marker, and the thumbs keys

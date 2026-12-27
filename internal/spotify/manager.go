@@ -213,6 +213,10 @@ type Manager struct {
 	// captured from go-librespot's /events so the desktop app (and later the
 	// box display) can show the live artist/title/cover during Spotify playback.
 	curName, curArtist, curCover string
+	// curAlbumURI is the spotify:album: URI of the same track (spotify:show: for
+	// a podcast episode), "" when the engine did not name it. Always written
+	// together with curCover, so it never belongs to another song's cover.
+	curAlbumURI string
 	// onTrack fires when the playing Spotify track changes, so the recently-
 	// played ring records each song under the active Spotify card (#135). nil
 	// until wired; lastNotifiedTrack dedups repeated metadata/status updates.

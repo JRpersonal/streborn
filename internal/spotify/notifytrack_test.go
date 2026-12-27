@@ -52,7 +52,7 @@ func TestRecallFilesItsFirstSongEvenWhenTheNameRepeats(t *testing.T) {
 	var got []TrackChange
 	m.SetOnTrack(func(tc TrackChange) { got = append(got, tc) })
 
-	m.applyTrackMetadata("spotify:track:t1", "YOU MEAN MORE", []string{"Artist"}, "")
+	m.applyTrackMetadata("spotify:track:t1", "YOU MEAN MORE", []string{"Artist"}, "", "")
 	if len(got) != 1 {
 		t.Fatalf("first play: want one notification, got %d", len(got))
 	}
@@ -67,13 +67,13 @@ func TestRecallFilesItsFirstSongEvenWhenTheNameRepeats(t *testing.T) {
 	}
 
 	// The engine names the recall's first song, the same one as before.
-	m.applyTrackMetadata("spotify:track:t1", "YOU MEAN MORE", []string{"Artist"}, "")
+	m.applyTrackMetadata("spotify:track:t1", "YOU MEAN MORE", []string{"Artist"}, "", "")
 	if len(got) != 2 || got[1].Track != "YOU MEAN MORE" {
 		t.Fatalf("the recall's first song was not filed: %+v", got)
 	}
 
 	// Further metadata for the same song (pause, resume) still dedups.
-	m.applyTrackMetadata("spotify:track:t1", "YOU MEAN MORE", []string{"Artist"}, "")
+	m.applyTrackMetadata("spotify:track:t1", "YOU MEAN MORE", []string{"Artist"}, "", "")
 	if len(got) != 2 {
 		t.Fatalf("the arm was not consumed: %d notifications", len(got))
 	}

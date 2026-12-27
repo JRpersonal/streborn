@@ -122,3 +122,22 @@ func TestSpotifyNowPlayingCarriesTheKeySaveGate(t *testing.T) {
 		}
 	}
 }
+
+// The song's own page and its album's, for the links in the now-playing bar.
+// An older agent sends neither.
+func TestSpotifyNowPlayingCarriesTheSongsURIs(t *testing.T) {
+	for body, want := range map[string][2]string{
+		`{"track":"A","trackUri":"spotify:track:t","albumUri":"spotify:album:a"}`: {"spotify:track:t", "spotify:album:a"},
+		`{"track":"A"}`: {},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(body))
+		}))
+		np := newPlayModeTestApp().SpotifyNowPlaying("127.0.0.1", listenPort(t, srv))
+		srv.Close()
+		if got := [2]string{np.TrackURI, np.AlbumURI}; got != want {
+			t.Errorf("%s: track and album = %q, want %q", body, got, want)
+		}
+	}
+}

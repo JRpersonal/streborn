@@ -25,6 +25,7 @@ import { stereoPairsOf } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { spotifyAccountLabel } from '../spotifyaccountlabel.js';
 import { recentSpotifySlots } from '../spotifynowplaying.js';
+import { spotifyWebURL } from '../spotifylinks.js';
 import { splitStreamTitle } from '../titleswap.js';
 import { shell2Mounted } from '../shell2/mount.js';
 import { keyButtonHTML } from '../shell2/keybtn.js';
@@ -324,10 +325,7 @@ export function logoImg(c) {
 // search rows. Radio: the station homepage captured at play time. Spotify: the
 // open.spotify.com page derived from the playlist/album URI. Empty -> no link.
 function cardWebURL(c) {
-  if (c.source === 'spotify') {
-    const m = (c.cardKey || '').match(/^spotify:([a-z]+):([A-Za-z0-9]+)/);
-    return m ? `https://open.spotify.com/${m[1]}/${m[2]}` : '';
-  }
+  if (c.source === 'spotify') return spotifyWebURL(c.cardKey);
   const hp = c.homepage || '';
   return /^https?:\/\//i.test(hp) ? hp : '';
 }

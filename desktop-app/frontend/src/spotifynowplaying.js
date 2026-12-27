@@ -83,6 +83,10 @@ export function snapshotFromReply(reply) {
     cover: (reply && reply.cover) || '',
     context: (reply && reply.context) || '',
     account: (reply && reply.account) || '',
+    // The song's own URI and its album's, absent on an older agent or engine
+    // (spotifylinks.js).
+    trackUri: (reply && reply.trackUri) || '',
+    albumUri: (reply && reply.albumUri) || '',
   };
 }
 

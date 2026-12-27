@@ -67,7 +67,9 @@ describe('which /spotify/info reply may paint the line after a preset click', ()
 describe('the snapshot', () => {
   it('keeps one reply together and composes the song from it alone', () => {
     const s = snapshotFromReply({ track: 'Purpose', artist: 'B', cover: 'c', context: WANT, account: 'a' });
-    expect(s).toEqual({ track: 'Purpose', artist: 'B', cover: 'c', context: WANT, account: 'a' });
+    expect(s).toEqual({ track: 'Purpose', artist: 'B', cover: 'c', context: WANT, account: 'a', trackUri: '', albumUri: '' });
+    // What an agent that reports them says about the song's own pages.
+    expect(snapshotFromReply({ trackUri: 'spotify:track:t', albumUri: 'spotify:album:a' })).toMatchObject({ trackUri: 'spotify:track:t', albumUri: 'spotify:album:a' });
     expect(spotifySongText(s)).toBe('B - Purpose');
     expect(spotifySongText({ track: 'Solo', artist: '' })).toBe('Solo');
     expect(spotifySongText(null)).toBe('');

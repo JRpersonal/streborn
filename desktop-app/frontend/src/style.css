@@ -1918,6 +1918,8 @@ details.ms-service { display: block; }
    the flow, so the UI 2.0 player's grid of words keeps its columns. */
 .status-bar:has(.now-cover:not(.hidden)) { position: relative; padding-inline-start: 60px; min-height: 48px; }
 .now-cover { position: absolute; inset-inline-start: 8px; top: 50%; width: 44px; height: 44px; transform: translateY(-50%); border-radius: 4px; object-fit: contain; }
+/* The album cover of a Spotify song opens its page there (nowcover.js). */
+.now-cover.is-link { cursor: pointer; }
 /* The same picture while the pointer rests on it (nowcover.js). */
 .now-cover-zoom { position: fixed; z-index: 90; box-sizing: border-box; border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface); box-shadow: 0 10px 32px rgba(0,0,0,0.45); object-fit: contain; pointer-events: none; }
 .now-cover-zoom[hidden] { display: none; }
@@ -2334,6 +2336,23 @@ html.a11y-light .preset.error .name { color: #991b1b; }
    with the state label + bitrate after it, so it shrinks (not those) and clips
    its overflow. */
 .status-bar .now { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* The playlist or album in the line opens its Spotify page: underlined with
+   the arrow every way out has. The line clips at its padding, so a linked line
+   gets 12px above and below, taken back by the margin: the link is 40px high
+   to the pointer and the bar stays as tall as it was. */
+.status-bar .now:has(.now-link) { padding-block: 12px; margin-block: -12px; }
+.now-link { padding-block: 12px; color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.now-link::after {
+  content: "\2197";
+  content: "\2197" / "";
+  display: inline-block;
+  margin-inline-start: 2px;
+  text-decoration: none;
+}
+.now-link:dir(rtl)::after { transform: scaleX(-1); }
+.now-link:hover { text-decoration-thickness: 2px; }
+/* The line clips a ring around the whole target, so the words are marked. */
+.status-bar .now-link:focus-visible { outline: 2px solid transparent; outline-offset: -2px; border-radius: 3px; background: currentcolor content-box; -webkit-text-fill-color: var(--c-surface); }
 /* Marquee a status line too long for the window: pause at the start, scroll
    left until the end shows, pause, then jump back to the start (the loop wrap).
    The scroll distance and duration are set per line by applyTrackScroll. Lines
@@ -2361,6 +2380,9 @@ html.a11y-light .preset.error .name { color: #991b1b; }
 .track-inner.scrolling {
   animation: track-marquee var(--track-dur, 6s) linear var(--track-delay, 0s) 3;
 }
+/* A link that runs away from the pointer cannot be pressed. */
+.status-bar .now:has(.now-link:hover) .track-inner.scrolling,
+.status-bar .now:has(.now-link:focus-visible) .track-inner.scrolling { animation-play-state: paused; }
 /* Block, not inline-block, so text-overflow cuts the title inside .now. */
 .track-inner.parked {
   display: block;

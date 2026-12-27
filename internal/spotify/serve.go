@@ -376,18 +376,24 @@ const (
 )
 
 func (m *Manager) liveNowPlayingState(ctx context.Context) (track, artist, cover string, state liveTrackState) {
-	track, artist, cover, state, _ = m.liveNowPlayingStatus(ctx)
-	return track, artist, cover, state
+	song, state, _ := m.liveNowPlayingStatus(ctx)
+	return song.track, song.artist, song.cover, state
 }
 
-// liveNowPlayingStatus is liveNowPlayingState plus the playlist's shuffle and
+// liveSong is the loaded track as /status describes it. uri and albumURI are
+// "" when the engine did not name them (an engine older than album_uri).
+type liveSong struct {
+	track, artist, cover, uri, albumURI string
+}
+
+// liveNowPlayingStatus is liveNowPlayingState plus the song's Spotify URIs and the playlist's shuffle and
 // repeat from the same /status answer, so /spotify/info reports them without
 // a second engine read (#2058). modes is nil when the engine did not answer or
 // its answer could not be read.
-func (m *Manager) liveNowPlayingStatus(ctx context.Context) (track, artist, cover string, state liveTrackState, modes *playModes) {
+func (m *Manager) liveNowPlayingStatus(ctx context.Context) (song liveSong, state liveTrackState, modes *playModes) {
 	data, err := m.apiGet(ctx, "/status")
 	if err != nil {
-		return "", "", "", liveStatusUnknown, nil
+		return song, liveStatusUnknown, nil
 	}
 	var st struct {
 		Track *struct {
@@ -395,29 +401,34 @@ func (m *Manager) liveNowPlayingStatus(ctx context.Context) (track, artist, cove
 			Name          string   `json:"name"`
 			ArtistNames   []string `json:"artist_names"`
 			AlbumCoverURL string   `json:"album_cover_url"`
+			AlbumURI      string   `json:"album_uri"`
 		} `json:"track"`
 		playModes
 	}
 	if json.Unmarshal(data, &st) != nil {
-		return "", "", "", liveStatusUnknown, nil
+		return song, liveStatusUnknown, nil
 	}
 	modes = &st.playModes
 	if st.Track == nil || st.Track.Name == "" {
-		return "", "", "", liveStatusNoTrack, modes
+		return song, liveStatusNoTrack, modes
 	}
-	track = st.Track.Name
-	artist = strings.Join(st.Track.ArtistNames, ", ")
-	cover = st.Track.AlbumCoverURL
+	song = liveSong{
+		track:    st.Track.Name,
+		artist:   strings.Join(st.Track.ArtistNames, ", "),
+		cover:    st.Track.AlbumCoverURL,
+		uri:      st.Track.URI,
+		albumURI: st.Track.AlbumURI,
+	}
 	m.mu.Lock()
-	m.curName, m.curArtist, m.curCover = track, artist, cover
+	m.curName, m.curArtist, m.curCover, m.curAlbumURI = song.track, song.artist, song.cover, song.albumURI
 	if st.Track.URI != "" {
 		m.curTrackURI = st.Track.URI
 	}
-	m.noteRecallTrackLocked(st.Track.URI, track, false)
+	m.noteRecallTrackLocked(song.uri, song.track, false)
 	m.mu.Unlock()
 	m.notifyTrack()
 	m.noteResume()
-	return track, artist, cover, liveStatusTrack, modes
+	return song, liveStatusTrack, modes
 }
 
 // TrackChange is what the onTrack hook receives for each new song: the song
@@ -495,11 +506,12 @@ func (m *Manager) notifyTrack() {
 // played notification. The first event after a recall lifts the name dedup
 // once (recallTrackArmed), so the recall's card gets its first song even when
 // that song has the name of the last one recorded.
-func (m *Manager) applyTrackMetadata(uri, name string, artists []string, cover string) {
+func (m *Manager) applyTrackMetadata(uri, name string, artists []string, cover, albumURI string) {
 	m.mu.Lock()
 	m.curName = name
 	m.curArtist = strings.Join(artists, ", ")
 	m.curCover = cover
+	m.curAlbumURI = albumURI
 	if uri != "" {
 		m.curTrackURI = uri
 	}
@@ -518,6 +530,7 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	m.mu.Lock()
 	track, artist, cover, context := m.curName, m.curArtist, m.curCover, m.lastContext
+	trackURI, albumURI := m.curTrackURI, m.curAlbumURI
 	lowDisk, lowDiskFreeKB := m.lowDisk, m.lowDiskFreeKB
 	m.mu.Unlock()
 	// The account is read first because the plan depends on it: with no fresh
@@ -541,10 +554,11 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	refused, refusedName := m.accountRefusedFor(refusedUser)
 	// Prefer the live track from /status over the laggy cached metadata events.
-	lt, la, lc, state, modes := m.liveNowPlayingStatus(r.Context())
+	song, state, modes := m.liveNowPlayingStatus(r.Context())
 	switch state {
 	case liveStatusTrack:
-		track, artist, cover = lt, la, lc
+		track, artist, cover = song.track, song.artist, song.cover
+		trackURI, albumURI = song.uri, song.albumURI
 	case liveStatusNoTrack:
 		// The engine answered and has NOTHING loaded, so the remembered context
 		// is a memory of an older session. lastContext has no clearing site at
@@ -571,6 +585,7 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 	m.mu.Unlock()
 	if recallPending {
 		track, artist, cover = "", "", ""
+		trackURI, albumURI = "", ""
 	}
 	// The same rule for the refusal fields: while a recall is switching
 	// accounts they still describe the account being left (accountswitchinfo.go).
@@ -586,7 +601,13 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		Artist  string `json:"artist"`
 		Cover   string `json:"cover"`
 		Context string `json:"context"` // current playlist/album URI (for saving a Spotify preset)
-		Account string `json:"account"` // current go-librespot login (for the preset)
+		// TrackURI and AlbumURI name the song above and the record its cover
+		// belongs to (the show for a podcast episode), so the apps can open
+		// them in Spotify. Blanked together with the song. AlbumURI is absent
+		// with an engine that does not report it.
+		TrackURI string `json:"trackUri,omitempty"`
+		AlbumURI string `json:"albumUri,omitempty"`
+		Account  string `json:"account"` // current go-librespot login (for the preset)
 		// Playing says that the speaker is being fed the engine's audio right
 		// now, so Account is in use here. The other speakers ask it before they
 		// play a key with that account (householdspeakers.go). An agent older
@@ -688,6 +709,8 @@ func (m *Manager) ServeInfo(w http.ResponseWriter, r *http.Request) {
 		Artist:             artist,
 		Cover:              cover,
 		Context:            context,
+		TrackURI:           trackURI,
+		AlbumURI:           albumURI,
 		Account:            account,
 		Playing:            m.feedingSpeaker(now),
 		AccountNames:       m.AccountNames(),
