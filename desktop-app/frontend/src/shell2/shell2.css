@@ -891,8 +891,12 @@ html.ui2 .ui2-spk-wifi {
   height: 1lh;
   margin-inline-start: auto;
   padding-inline-start: 6px;
+  position: relative;
   color: var(--u-muted);
 }
+/* The words come as a tooltip, and the drawing alone is hard to hit with the
+   mouse (mail, 2026-12-27): the area around it counts too. */
+html.ui2 .ui2-spk-wifi::after { content: ""; position: absolute; inset: -10px -8px; }
 /* Traffic-light colours on top of the arc shape (Jens, 2026-12-06): three
    arcs (excellent or good) green, two (fair) amber, one (weak, POOR only) red.
    The shape still tells the level without the colour; a cable plug stays
