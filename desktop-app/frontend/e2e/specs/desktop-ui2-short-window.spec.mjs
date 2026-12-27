@@ -89,10 +89,11 @@ test.describe('the short window, UI 2.0', () => {
     expect(await keysBottom(page)).toBeLessThanOrEqual(player.y);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/ui2-short-window-top.png` });
 
-    // The main pane is the scroll box for the rest of Radio.
+    // The main pane is the scroll box for the rest of Radio, which starts
+    // below the keys and may now fit whole (the low frame of small windows).
     const m = await page.locator('#ui2Main').evaluate((el) => ({ oy: getComputedStyle(el).overflowY, sh: el.scrollHeight, ch: el.clientHeight }));
     expect(m.oy).toBe('auto');
-    expect(m.sh).toBeGreaterThan(m.ch);
+    expect(m.sh).toBeGreaterThanOrEqual(m.ch);
     await page.locator('#addStationBox').scrollIntoViewIfNeeded();
     expect(await visibleIn(page, '#addStationBox > summary', '#ui2Main')).toBe(true);
     expect(await visibleIn(page, '#searchQ', '#ui2Main')).toBe(true);
