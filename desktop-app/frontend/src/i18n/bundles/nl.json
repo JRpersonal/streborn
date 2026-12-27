@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "Je systeem is bijgewerkt en sindsdien bereikt ST Reborn geen van je speakers meer.",
   "osUpdate.text.linux": "Controleer of je firewall ST Reborn nog in je thuisnetwerk laat, ook mDNS op UDP-poort 5353. Sluit ST Reborn daarna af en open het opnieuw.",
   "osUpdate.dismissTitle": "Verberg deze melding. Hij komt pas terug na de volgende systeemupdate.",
+  "crashNote.title": "ST Reborn is de vorige keer gecrasht.",
+  "crashNote.text": "Wil je de diagnostische logs opslaan en naar mij sturen? Dan kan ik de oorzaak vinden.",
   "banner.download": "Downloaden",
   "banner.whatsNew": "Wat is nieuw",
   "modal.warnTitle": "Waarschuwing",

@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "Tu sistema se actualizó y desde entonces ST Reborn no llega a ninguno de tus altavoces.",
   "osUpdate.text.linux": "Comprueba que tu firewall sigue dejando entrar a ST Reborn en tu red local, incluido mDNS en el puerto UDP 5353. Luego cierra ST Reborn y ábrelo de nuevo.",
   "osUpdate.dismissTitle": "Ocultar este aviso. Solo vuelve tras la próxima actualización del sistema.",
+  "crashNote.title": "ST Reborn se cerró por un error la última vez.",
+  "crashNote.text": "¿Puedes guardar los registros de diagnóstico y enviármelos? Así podré encontrar la causa.",
   "banner.download": "Descargar",
   "banner.whatsNew": "Novedades",
   "modal.warnTitle": "Advertencia",

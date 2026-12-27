@@ -337,6 +337,8 @@
   "osUpdate.title.linux": "システムが更新されてから、ST Reborn がどのスピーカーにも接続できなくなっています。",
   "osUpdate.text.linux": "ファイアウォールが ST Reborn のホームネットワークへの通信(UDP ポート 5353 の mDNS を含む)を引き続き許可しているか確認してください。その後 ST Reborn を終了して開き直してください。",
   "osUpdate.dismissTitle": "このヒントを隠します。次のシステム更新の後まで表示されません。",
+  "crashNote.title": "前回、ST Reborn がクラッシュしました。",
+  "crashNote.text": "診断ログを保存して、私に送ってもらえますか？原因を調べます。",
   "banner.download": "ダウンロード",
   "banner.whatsNew": "新着情報",
   "modal.warnTitle": "警告",

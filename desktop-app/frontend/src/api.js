@@ -354,6 +354,16 @@ export function ResolveOSUpdateHint(reason) {
   return callOptionalBinding('ResolveOSUpdateHint', [reason || '']);
 }
 
+// LastCrash says whether the last session ended in a crash the user has not
+// been told about; MarkCrashSeen ends that note (crashdetect.go). Optional
+// bindings, per the note above.
+export function LastCrash() {
+  return callOptionalBinding('LastCrash', []);
+}
+export function MarkCrashSeen(id) {
+  return callOptionalBinding('MarkCrashSeen', [id || '']);
+}
+
 // The firmware ladder (fwladder.js): the step-by-step update for very old
 // speaker firmware. Optional bindings, per the note above.
 export function GetFirmwareLadder(host) {

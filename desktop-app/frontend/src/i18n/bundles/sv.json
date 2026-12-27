@@ -350,6 +350,8 @@
   "osUpdate.title.linux": "Ditt system har uppdaterats, och sedan dess når ST Reborn ingen av dina högtalare.",
   "osUpdate.text.linux": "Kontrollera att brandväggen fortfarande släpper in ST Reborn i ditt hemnätverk, även mDNS på UDP-port 5353. Avsluta sedan ST Reborn och öppna den igen.",
   "osUpdate.dismissTitle": "Dölj det här meddelandet. Det kommer tillbaka först efter nästa systemuppdatering.",
+  "crashNote.title": "ST Reborn kraschade förra gången.",
+  "crashNote.text": "Kan du spara diagnosloggarna och skicka dem till mig? Då kan jag hitta orsaken.",
   "banner.download": "Ladda ner",
   "banner.whatsNew": "Nyheter",
   "banner.installNow": "Installera nu",

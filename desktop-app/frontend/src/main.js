@@ -9,6 +9,7 @@ import { maybeShowStableNameNotice } from './stablenamenotice.js';
 import { announceHighscores } from './arcadeshare.js';
 import { openHighscorePopup } from './arcadepopup.js';
 import { firewallBannerView, firewallUnblockToast, firewallSuspectGate } from './firewallbanner.js';
+import { mountCrashNote } from './crashnote.js';
 import { OS_UPDATE_WAIT_MS, osUpdateBannerView, osUpdateShouldResolve } from './osupdatebanner.js';
 import { wingetFailureView } from './wingetupdate.js';
 import { boxCannotReachInternet } from './nointernet.js';
@@ -85,6 +86,8 @@ import {
   CheckFirewall,
   AllowThroughFirewall,
   GetOSUpdateHint,
+  LastCrash,
+  MarkCrashSeen,
   ResolveOSUpdateHint,
 } from './api.js';
 import { windowHidden } from './statuspause.js';
@@ -1373,6 +1376,16 @@ async function renderFooter() {
   // the start-up searches had their time.
   loadOSUpdateHint();
   setTimeout(renderOSUpdateBanner, OS_UPDATE_WAIT_MS + 500);
+  // Whether the app crashed last time (crashnote.js).
+  mountCrashNote($('crashBanner'), {
+    lastCrash: LastCrash,
+    markSeen: MarkCrashSeen,
+    saveBundle: () => SaveDiagnosticBundle((state.boxes || []).map((b) => b && b.host).filter(Boolean), true),
+    appInfo: () => state.appInfo,
+    openUrl: (url) => BrowserOpenURL(url),
+    showToast,
+    showError,
+  });
   // An install that waits for the speaker's callback and gets none (setup.js)
   // is the firewall's other footprint: look again once.
   window.addEventListener('str:firewall-suspect', () => {

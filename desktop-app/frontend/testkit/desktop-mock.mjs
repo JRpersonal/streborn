@@ -36,8 +36,8 @@ export const MODELLED_BINDINGS = [
   'CurrentWiFi', 'DeezerHousehold', 'DiscoverBoxes', 'DissolvePairBeforeInstall', 'DissolveZone', 'FavoriteRemovals', 'FormZone',
   'GetAirplayOpt', 'GetAppFlag', 'GetBoxFirmware', 'GetDonateCard', 'GetBoxLanguage', 'GetClockBrightness', 'GetClockDisplay', 'GetClockFormat24',
   'GetDisplayTrack', 'GetFolderKeysFromTop', 'GetGroupKeys', 'GetKeyActions', 'GetOSUpdateHint', 'GetPresets', 'GetQueue', 'GetWebhooks',
-  'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSpeaker', 'KeepSpeakerWiFiCopy', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
-  'LogClientError', 'MobileBeta', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlanUpdateAll', 'PlanUpdateResume', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
+  'GetZoneState', 'InstallFirmwareGate', 'InstallHolds', 'InstallSpeaker', 'KeepSpeakerWiFiCopy', 'LastCrash', 'LibraryFolder', 'LibraryUSBNotices', 'ListDrives', 'ListMediaServers', 'ListWiFiProfiles',
+  'LogClientError', 'MarkCrashSeen', 'MobileBeta', 'MovePreset', 'Next', 'Pause', 'PhoneQR', 'PlanUpdateAll', 'PlanUpdateResume', 'PlaySlot', 'PlayURL', 'Prev', 'PreviewKeyShare', 'PreviewPresetKeyCopy',
   'RadioClick', 'RadioLanguages', 'RadioSearch', 'RadioSearchDetailed', 'RadioTags', 'RadioVote',
   'RecentPlayed', 'RefreshKnownBoxes', 'SavedSongs', 'SaveSong', 'SaveCurrentSong', 'DeleteSavedSong', 'ClearSavedSongs', 'ExportSavedSongsFile', 'ResolveOSUpdateHint', 'ResolveStationLogo', 'Resume', 'ResumeUpdates', 'RunSpeakerUpdate',
   'SaveStickerPDF', 'StickerImage',
@@ -274,6 +274,9 @@ export function installDesktopMock({ scenario, demo }) {
     // No system update since a speaker last answered (osupdatehint.go).
     GetOSUpdateHint: () => ({ pending: false, platform: 'windows' }),
     ResolveOSUpdateHint: () => null,
+    // The last session ended normally (crashdetect.go).
+    LastCrash: () => ({ crashed: false, id: '', when: '', system: '' }),
+    MarkCrashSeen: () => null,
     // Offline speakers come back flagged, like the backend's roster.
     DiscoverBoxes: () => clone(boxes),
     RefreshKnownBoxes: () => clone(boxes),

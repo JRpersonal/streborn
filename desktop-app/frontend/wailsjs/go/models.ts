@@ -373,6 +373,24 @@ export namespace main {
 	        this.name = source["name"];
 	    }
 	}
+	export class CrashInfo {
+	    crashed: boolean;
+	    id: string;
+	    when: string;
+	    system: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CrashInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.crashed = source["crashed"];
+	        this.id = source["id"];
+	        this.when = source["when"];
+	        this.system = source["system"];
+	    }
+	}
 	export class FirewallCheck {
 	    supported: boolean;
 	    checked: boolean;
