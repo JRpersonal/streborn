@@ -264,6 +264,7 @@ export function resetNowPlaying() {
   state.spotifyRecall = null;
   state.spotifyPlayModes = null;
   state.nowBoxSong = null;
+  state.nowServiceArt = [];
   state.spotifyNowGen = (state.spotifyNowGen || 0) + 1;
   state.optimisticUntil = 0;
   state.lastStatusHTML = '';
@@ -480,7 +481,7 @@ export function renderNowPlayingBar() {
     ? ` <small class="now-bitrate" title="${escapeHtml(t('status.bitrateTitle'))}">${state.nowBitrate} kbit/s</small>`
     : '';
   bar.className = 'status-bar status-' + stateClass;
-  paintNowCover($('nowCover'), nowCoverCandidates({ source: srcU, playState: ps, icon: state.nowIcon, cover: song && !state.nowBoxSpotify && snap ? snap.cover : '' }));
+  paintNowCover($('nowCover'), nowCoverCandidates({ source: srcU, playState: ps, icon: state.nowIcon, service: optimistic ? [] : state.nowServiceArt, cover: song && !state.nowBoxSpotify && snap ? snap.cover : '' }));
   linkNowCover($('nowCover'), coverLink ? coverLink.url : '', coverLink ? t(coverLink.labelKey) : '');
   // Glyph reflects the actual transport state so play vs pause is not conveyed
   // by colour alone (accessibility): play arrow normally, pause bars when

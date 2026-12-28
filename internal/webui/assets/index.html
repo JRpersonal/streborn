@@ -3677,7 +3677,7 @@ var nowArtSig = '';
 function paintNowArt(art) {
   var box = document.getElementById('nowArt');
   if (!box) return;
-  var cands = art ? art.cands || presetStoredArt(art.url || '').map(function (s) { return s.src; }) : [];
+  var cands = art ? art.cands || art.tries || presetStoredArt(art.url || '').map(function (s) { return s.src; }) : [];
   // A library song without a cover shows none. Spotify always has one, so its
   // sign holds the place while the next song's is not known yet.
   var on = cands.length > 0 || !!(art && art.spotify);
@@ -3701,8 +3701,8 @@ function paintNowArt(art) {
 // the media server names it, and every service client of the speaker that
 // reports its song's cover itself (Spotify, Pandora, Deezer, ...). Radio shows
 // the station's logo (#2796); st is the station (nowStationOf). boxArt is the
-// <art> of the speaker's answer.
-function nowArtOf(upSrc, loc, boxArt, queue, title, st) {
+// <art> of the speaker's answer, xml that answer itself.
+function nowArtOf(upSrc, loc, boxArt, queue, title, st, xml) {
   if (/\/spotify\/stream/.test(loc)) return { url: engineCover, name: title, spotify: true };
   if (queue) {
     var it = (Array.isArray(queue.items) && typeof queue.pos === 'number') ? queue.items[queue.pos] : null;
@@ -3714,7 +3714,36 @@ function nowArtOf(upSrc, loc, boxArt, queue, title, st) {
   }
   if (['LOCAL_INTERNET_RADIO', 'INTERNET_RADIO', 'TUNEIN', 'RADIO'].indexOf(upSrc) >= 0) return nowStationArt(st, boxArt, title);
   if (['', 'STANDBY', 'INVALID_SOURCE', 'AUX', 'PRODUCT'].indexOf(upSrc) >= 0) return null;
+  if (SERVICE_ART.indexOf(upSrc) >= 0) return { tries: serviceArtCands(xml), name: title };
   return { url: boxArt, name: title, spotify: upSrc === 'SPOTIFY' };
+}
+// The speaker's own service clients: they name each song's cover in <art> and
+// the station's picture in <containerArt>. Same list as the desktop app's
+// nowcover.js.
+var SERVICE_ART = ['PANDORA', 'IHEART', 'SIRIUSXM', 'SIRIUSXM_EVEREST', 'DEEZER', 'AMAZON'];
+// serviceArtCands are the pictures for such a song, best first: its cover, then
+// the station's picture, which goes first while the speaker says it has no
+// cover (artImageStatus). Pandora names its covers with http://, and the phone
+// app may load plain http only from the home network, so the letter tile stood
+// there instead (#2796). The same picture is asked for over https, then through
+// the speaker (its /art proxy), and as named last.
+function serviceArtCands(xml) {
+  var pick = function (re) { return decodeEntities((String(xml || '').match(re) || [])[1] || '').trim(); };
+  var song = pick(/<art\b[^>]*>([^<]*)<\/art>/), status = pick(/<art\b[^>]*\bartImageStatus="([^"]*)"/);
+  var urls = [song, pick(/<containerArt>([^<]*)<\/containerArt>/)];
+  if (status && status !== 'IMAGE_PRESENT') urls.reverse();
+  var out = [];
+  var push = function (c) { if (out.indexOf(c) < 0) out.push(c); };
+  urls.forEach(function (raw) {
+    presetStoredArt(raw).forEach(function (s) {
+      if (s.u.protocol === 'http:' && publicLogoHost(s.u.hostname)) {
+        if (!s.u.port) push(s.src.replace(/^http:/i, 'https:'));
+        push(ddgViaAgent(s.src));
+      }
+      push(s.src);
+    });
+  });
+  return out;
 }
 // nowStationArt is the running station's logo: what its key shows, then what
 // the page knows of the station (a search result, Recently played), then the
@@ -7433,7 +7462,7 @@ async function refreshStatus() {
   const title = sp ? sp.track : bigName;
   const under = sp ? (playing ? sp.artist : T.paused) : stLine;
   const station = loaded ? nowStationOf(upSrc, nowLoc, queue, bigName) : null;
-  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title, station) : null, station, sp ? spotifyFrom(sp.context, name, sp.track) : '');
+  setNow(title, under === title ? '' : under, loaded ? nowArtOf(upSrc, nowLoc, boxArt, queue, title, station, t) : null, station, sp ? spotifyFrom(sp.context, name, sp.track) : '');
   // Keep the Recently-played list current when the song or station changes from
   // ANY source (a hardware button, the desktop app, or an ICY song change), not
   // only after a play from this page (#761). The box records each play itself;

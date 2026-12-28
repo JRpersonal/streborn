@@ -125,3 +125,33 @@ func TestArtProxyBrowserFetchKeepsSpeakerLogSlot(t *testing.T) {
 		t.Errorf("speaker substitution not logged after a phone fetch:\n%s", logBuf.String())
 	}
 }
+
+// The phone page asks the proxy for a service's cover when the phone cannot
+// load it itself (discussion #2796). A 1080 px cover (about 300 kB) is passed
+// on byte for byte, never decoded; a cover address inside the home network is
+// refused by the guarded client.
+func TestArtProxyServesAServiceCover(t *testing.T) {
+	jpg := pad(jpegMagic, 300<<10)
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/jpeg")
+		_, _ = w.Write(jpg)
+	}))
+	defer up.Close()
+	s := &Server{logger: slog.New(slog.DiscardHandler)}
+	get := func() *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		s.handleArt(rec, httptest.NewRequest(http.MethodGet, "/art?u="+
+			base64.RawURLEncoding.EncodeToString([]byte(up.URL+"/images/song/1080W_1080H.jpg"))+"&to=browser", nil))
+		return rec
+	}
+	if rec := get(); rec.Code != http.StatusBadGateway {
+		t.Errorf("a loopback cover answered %d, want it refused", rec.Code)
+	}
+	saved := artFetchClient
+	artFetchClient = up.Client()
+	defer func() { artFetchClient = saved }()
+	rec := get()
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" || !bytes.Equal(rec.Body.Bytes(), jpg) {
+		t.Errorf("cover: status %d, type %q, %d bytes, want the picture unchanged", rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
+	}
+}

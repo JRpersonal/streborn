@@ -41,3 +41,26 @@ for (const ui2 of [true, false]) {
     });
   });
 }
+
+// Pandora names its covers with http://, which macOS does not let the app load
+// (#2796, issue 12).
+const STATION = 'https://content.example.com/images/station/_500W_500H.jpg';
+const pandora = (n) => `<?xml version="1.0" encoding="UTF-8" ?><nowPlaying deviceID="A1B2C3D4E5F6" source="PANDORA" sourceAccount="user@example.com"><ContentItem source="PANDORA" location="111" sourceAccount="user@example.com" isPresetable="true"><itemName>Demo Radio</itemName><containerArt>${STATION}</containerArt></ContentItem><track>Song ${n}</track><artist>The Demo Band</artist><album>Demo Album</album><stationName>Demo Radio</stationName><art artImageStatus="IMAGE_PRESENT">http://covers.example.com/song-${n}/1080W_1080H.jpg</art><time total="195">20</time><playStatus>PLAY_STATE</playStatus></nowPlaying>`;
+for (const ui2 of [true, false]) {
+  test.describe(`Pandora's cover, ${ui2 ? 'UI 2.0' : 'classic'}`, () => {
+    test.use({ ui2, scenario: { bindings: { Status: { value: pandora(1) } } } });
+    test('is shown over https, changes with the song, and the station picture stands in', async ({ app, mock }) => {
+      const { page } = app;
+      await page.route(/(covers|content)\.example\.com/, (r) => (/^https:.*(song-[12]|station)\//.test(r.request().url()) ? r.fulfill({ contentType: 'image/svg+xml', body: SVG }) : r.abort()));
+      await page.reload();
+      const cover = page.locator('#nowCover');
+      await expect(cover).toBeVisible();
+      await expect(cover).toHaveAttribute('src', 'https://covers.example.com/song-1/1080W_1080H.jpg');
+      if (process.env.SHOOT_DIR) await page.screenshot({ path: `${process.env.SHOOT_DIR}/pandora-${ui2 ? 'ui2' : 'classic'}.png` });
+      await mock.set('Status', { value: pandora(2) });
+      await expect(cover).toHaveAttribute('src', 'https://covers.example.com/song-2/1080W_1080H.jpg', { timeout: 15_000 });
+      await mock.set('Status', { value: pandora(3) });
+      await expect(cover).toHaveAttribute('src', STATION, { timeout: 15_000 });
+    });
+  });
+}
