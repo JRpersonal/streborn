@@ -2891,6 +2891,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Pogas no 1 līdz 6 savu webhook var saņemt arī tieši pogu redaktorā augstāk.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Atvērt pogu redaktorā",
   "ui2.speakers.speaker.aboutHeading": "Par šo skaļruni",
+  "ui2.speakers.speaker.techHeading": "Tehniskā informācija",
   "ui2.speakers.speaker.otherHalf": "Atvērt otru pusi: {{name}}",
   "ui2.speakers.groups.nowTitle": "Tagad spēlē kopā",
   "ui2.speakers.groups.pairsTitle": "Stereo pāri",

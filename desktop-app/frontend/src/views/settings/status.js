@@ -370,10 +370,19 @@ export function wireStatusSections(ctx) {
     body.innerHTML = updateBanner + `
       <div class="kv-row"><span class="kv-key">${escapeHtml(t('settingsView.softwareLabel'))}</span>
         <span class="kv-val">${softwareLine}</span></div>
-      <div class="kv-row"><span class="kv-key">${escapeHtml(t('settingsView.usbStickLabel'))}</span>
+      <div class="kv-row" id="stickInfoStickRow"><span class="kv-key">${escapeHtml(t('settingsView.usbStickLabel'))}</span>
         <span class="kv-val">${stickLine}</span></div>
       ${securityWarn}
     `;
+    // UI 2.0: with no stick in the speaker the row is a technical fact and
+    // goes to the fold (speaker.js arrangeSpeakerSections). A stick that is in
+    // stays in sight. The classic layout has no such slot.
+    const stickSlot = $('ui2StickSlot');
+    const stickRow = $('stickInfoStickRow');
+    if (stickSlot && stickRow) {
+      stickSlot.replaceChildren();
+      if (!stickRow.querySelector('.fw-ok, .fw-warn')) stickSlot.appendChild(stickRow);
+    }
     const ub = $('stickInfoUpdateBtn');
     if (ub) {
       // The stick-in confirmation now lives inside doBoxUpdate (the single

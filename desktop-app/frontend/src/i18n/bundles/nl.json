@@ -2891,6 +2891,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Toetsen 1 tot 6 kunnen hun webhook ook direct krijgen in de toetseneditor hierboven.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Openen in de toetseneditor",
   "ui2.speakers.speaker.aboutHeading": "Over deze speaker",
+  "ui2.speakers.speaker.techHeading": "Technische details",
   "ui2.speakers.speaker.otherHalf": "Andere helft openen: {{name}}",
   "ui2.speakers.groups.nowTitle": "Spelen nu samen",
   "ui2.speakers.groups.pairsTitle": "Stereoparen",

@@ -2891,6 +2891,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "預設鍵 1 到 6 的 Webhook 也可以直接在上方的按鍵編輯器裡設定。",
   "ui2.speakers.speaker.keyMapToEditorBtn": "在按鍵編輯器中開啟",
   "ui2.speakers.speaker.aboutHeading": "關於這台喇叭",
+  "ui2.speakers.speaker.techHeading": "技術資訊",
   "ui2.speakers.speaker.otherHalf": "開啟另一半：{{name}}",
   "ui2.speakers.groups.nowTitle": "目前一起播放",
   "ui2.speakers.groups.pairsTitle": "立體聲配對",

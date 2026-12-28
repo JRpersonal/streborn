@@ -2891,6 +2891,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Die Tasten 1 bis 6 bekommen ihren Webhook auch direkt im Tasten-Editor oben.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Im Tasten-Editor öffnen",
   "ui2.speakers.speaker.aboutHeading": "Über diesen Lautsprecher",
+  "ui2.speakers.speaker.techHeading": "Technische Details",
   "ui2.speakers.speaker.otherHalf": "Andere Hälfte öffnen: {{name}}",
   "ui2.speakers.groups.nowTitle": "Spielen gerade zusammen",
   "ui2.speakers.groups.pairsTitle": "Stereo-Paare",

@@ -2891,6 +2891,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Keys 1 to 6 can also get their webhook right in the key editor above.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Open in the key editor",
   "ui2.speakers.speaker.aboutHeading": "About this speaker",
+  "ui2.speakers.speaker.techHeading": "Technical details",
   "ui2.speakers.speaker.otherHalf": "Open the other half: {{name}}",
   "ui2.speakers.groups.nowTitle": "Playing together now",
   "ui2.speakers.groups.pairsTitle": "Stereo pairs",

@@ -5,7 +5,7 @@
 // desktop-ui2-speakers-page.spec.mjs.
 import { describe, it, expect, afterEach } from 'vitest';
 import {
-  ABOUT_SECTIONS, PAGE_SECTIONS, SPEAKER_SECTIONS, bodyUnsorted, networkSummaryHTML, otherPairHalf, networkSummaryRows, sectionTab,
+  ABOUT_SECTIONS, TECH_SECTIONS, PAGE_SECTIONS, SPEAKER_SECTIONS, bodyUnsorted, networkSummaryHTML, otherPairHalf, networkSummaryRows, sectionTab,
   speakerConfirmTitle, speakerStateHTML, speakerStateKind,
 } from './speaker.js';
 import { SPEAKER_TABS, speakerTabs } from './routes.js';
@@ -41,11 +41,12 @@ describe('the classic-section checklist', () => {
     expect([...mapped].sort()).toEqual([...classic, ...PAGE_SECTIONS].sort());
   });
 
-  it('shows Status, Speaker info and the Network summary as one "About this speaker" card', () => {
+  it('shows Status, Name and Language as one "About this speaker" card and folds the technical sections away', () => {
     // The first three sections of Overview, in the checklist's order, so the
     // card is where the three cards were.
     expect(SPEAKER_SECTIONS.slice(0, ABOUT_SECTIONS.length).map(([k]) => k)).toEqual([...ABOUT_SECTIONS]);
-    for (const k of ABOUT_SECTIONS) expect(sectionTab(k), k).toBe('overview');
+    for (const k of [...ABOUT_SECTIONS, ...TECH_SECTIONS]) expect(sectionTab(k), k).toBe('overview');
+    expect(ABOUT_SECTIONS.filter((k) => TECH_SECTIONS.includes(k))).toEqual([]);
     const arrange = srcOf('arrangeSpeakerSections');
     // The sections are moved whole into the card, never copied or rebuilt: the
     // card's own markup is its heading only.

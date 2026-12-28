@@ -2891,6 +2891,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "1 ile 6 arasındaki tuşlar webhook'larını yukarıdaki tuş düzenleyicide de doğrudan alabilir.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Tuş düzenleyicide aç",
   "ui2.speakers.speaker.aboutHeading": "Bu hoparlör hakkında",
+  "ui2.speakers.speaker.techHeading": "Teknik ayrıntılar",
   "ui2.speakers.speaker.otherHalf": "Diğer yarıyı aç: {{name}}",
   "ui2.speakers.groups.nowTitle": "Şu an birlikte çalanlar",
   "ui2.speakers.groups.pairsTitle": "Stereo çiftler",
