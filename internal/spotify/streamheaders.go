@@ -7,16 +7,26 @@
 // that the audio belongs to the headers it has: with the wrong set it plays
 // noise until it fetches the stream again (Portable, 2026-08-26).
 //
-// ServeOgg hands a joining speaker the header set on record, which is replaced
-// only when a song's first audio page comes. A speaker that joined after a
-// song's first page and before its first audio therefore got the set of the
-// song before, then the rest of the new song's headers without their start,
-// then the new song's audio. For a song that starts at a position the engine
-// fetches that place first, and the gap was 311 ms (same bundle, a podcast
-// started at 116 s). A song starting between ServeOgg's copy of the set and
-// its attach did the same. A skip was covered by its kept start
-// (skipstart.go); a session's first song, a recall, a natural song change and
-// a song left within its first seconds were not.
+// Which song a joining speaker will hear is only known once a page of it is
+// here. ServeOgg used to send the set on record at once, which is the song
+// BEFORE whenever a new one is about to start: a speaker joined 7 s ahead of a
+// song, got a podcast's set, then the song's own start and audio on the same
+// connection, and played noise until the user paused it (#2834, SoundTouch
+// 300, 2026-12-28 02:53). The engine gives every stream the serial 0, and a
+// decoder that is set up already takes no second header set within one serial.
+//
+// So a connection starts with nothing, and gets
+//   - the song's own first pages, when a song starts next, or
+//   - the running song's header set, in front of the first page it is given
+//     (ensureStreamHeaders), or
+//   - the set on record when no page comes at all (headerFallback). A Portable
+//     waited 9 s for the first byte and played, and gave the connection up
+//     after 15 s (2026-12-28).
+//
+// A song of another quality that starts on a connection already playing (a
+// playlist that goes from music to a podcast, or a song after the fallback)
+// is given a serial of its own (ownSerial), which makes it a new stream with a
+// new decoder. Speakers play on across such a change (oggchain.go).
 package spotify
 
 import (
@@ -27,9 +37,69 @@ import (
 	"time"
 )
 
+// headerFallbackAfter is how long a connection waits for the first page before
+// it gets the header set on record.
+const headerFallbackAfter = 8 * time.Second
+
+// headerFallback sends sink the header set on record when nothing reached it
+// yet, so the speaker does not give the silent connection up. Not while a song
+// is starting: its own set is moments away. The write happens under the lock,
+// so the drain's first page cannot get ahead of it; a few KB into a connection
+// that has sent nothing do not block.
+func (m *Manager) headerFallback(sink io.Writer) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	hdr := m.headerPages
+	if m.sink != sink || m.sinkHeaders != nil || m.songStarting || len(hdr) == 0 {
+		return
+	}
+	m.sinkHeaders, m.sinkIdent = hdr, bytes.Clone(oggPageBody(hdr))
+	if _, err := sink.Write(hdr); err != nil {
+		return
+	}
+	if f, ok := sink.(interface{ Flush() }); ok {
+		f.Flush()
+	}
+	m.logger.Info("spotify: no page for the speaker yet, sent it the headers on record so it keeps waiting", "headerBytes", len(hdr))
+}
+
+// ownSerial gives a song a stream serial of its own when it starts on a
+// connection that has played one of another quality. Runs on every page before
+// anything else looks at it, so the captured headers carry the serial too.
+func (d *oggDrain) ownSerial(page []byte) {
+	if len(page) < 27 {
+		return
+	}
+	if page[5]&0x02 != 0 {
+		d.serial = 0
+		m := d.m
+		m.mu.Lock()
+		had := m.sinkIdent
+		attached := m.sink != nil
+		m.mu.Unlock()
+		if attached && len(had) > 0 && !bytes.Equal(had, oggPageBody(page)) {
+			d.serial = newSerial(binary.LittleEndian.Uint32(page[14:18]))
+			m.logger.Info("spotify: the next song has another audio quality, starting a stream of its own for it",
+				"serial", fmt.Sprintf("%08x", d.serial))
+		}
+	}
+	if d.serial != 0 {
+		rewriteOggPageIDs(page, d.serial, binary.LittleEndian.Uint32(page[18:22]))
+	}
+}
+
+// oggPageBody is the body of the page b starts with, nil when b is too short.
+func oggPageBody(b []byte) []byte {
+	l := oggPageLen(b)
+	if l <= 27 || l > len(b) {
+		return nil
+	}
+	return b[27+int(b[26]) : l]
+}
+
 // ensureStreamHeaders puts the live stream's header set in front of whatever
 // sink is handed next, unless sink has it already: from the stream's own first
-// page, or from ServeOgg. Runs for every page after a stream's first and
+// page, or from headerFallback. Runs for every page after a stream's first and
 // compares once per speaker and stream.
 func (d *oggDrain) ensureStreamHeaders(sink io.Writer, now time.Time) {
 	if d.hdrSink == sink || len(d.liveHdr) == 0 {
@@ -46,6 +116,7 @@ func (d *oggDrain) ensureStreamHeaders(sink io.Writer, now time.Time) {
 	}
 	had := m.sinkHeaders
 	m.sinkHeaders = d.liveHdr
+	m.sinkIdent = bytes.Clone(oggPageBody(d.liveHdr))
 	m.mu.Unlock()
 	if bytes.Equal(had, d.liveHdr) {
 		return
@@ -66,6 +137,9 @@ func (d *oggDrain) ensureStreamHeaders(sink io.Writer, now time.Time) {
 	}
 	d.pending = append(append(make([]byte, 0, len(d.liveHdr)+len(batch)), d.liveHdr...), batch...)
 	d.forwarded += int64(len(d.liveHdr))
+	if len(had) == 0 {
+		return // an ordinary join mid-song
+	}
 	m.logger.Info("spotify: the speaker joined while a new song was starting and had the headers of another one, sent it the right ones before the audio",
 		"hadBytes", len(had), "hadSerial", oggSerialHex(had), "sentBytes", len(d.liveHdr), "sentSerial", oggSerialHex(d.liveHdr))
 }

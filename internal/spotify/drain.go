@@ -35,6 +35,9 @@ type oggDrain struct {
 	// (streamheaders.go).
 	liveHdr []byte
 	hdrSink io.Writer
+	// serial replaces the engine's stream serial for the running song, 0 to
+	// leave it alone (ownSerial, streamheaders.go).
+	serial uint32
 	// trackFresh is set at a track boundary and consumed by the first audio
 	// page of that track that is handed to the box (noteDelivered), which
 	// starts the song's heard clock.
@@ -334,6 +337,7 @@ func (d *oggDrain) dropStaged(why string) {
 // pacing, batching and the write to the box.
 func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	m := d.m
+	d.ownSerial(page)
 	// Maintain the current track's header pages: a BOS page starts a
 	// track (Vorbis identification header), the following granule<=0
 	// pages carry comment/setup, the first audio page (granule>0) ends
@@ -386,6 +390,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		m.mu.Lock()
 		m.lastEngineActiveAt = time.Now()
 		m.trackSeq++
+		m.songStarting = true
 		m.mu.Unlock()
 		d.trackNum++
 		d.granOffset += d.maxGran // finished track extends the continuous timeline
@@ -402,6 +407,7 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 	case d.capturing && gran > 0: // first audio page
 		m.mu.Lock()
 		m.headerPages = d.hdr
+		m.songStarting = false
 		persist := !m.hdrPersisted && m.hdrPath != ""
 		if persist {
 			m.hdrPersisted = true
@@ -622,6 +628,14 @@ func (d *oggDrain) pageNow(ctx context.Context, page []byte) {
 		}
 		if htype&0x02 != 0 {
 			d.hdrSink = sink // it gets this stream from its first page on
+			m.mu.Lock()
+			if m.sink == sink {
+				m.sinkIdent = bytes.Clone(oggPageBody(page))
+				if m.sinkHeaders == nil {
+					m.sinkHeaders = []byte{} // it has a start: no fallback set
+				}
+			}
+			m.mu.Unlock()
 		} else {
 			d.ensureStreamHeaders(sink, now)
 		}
