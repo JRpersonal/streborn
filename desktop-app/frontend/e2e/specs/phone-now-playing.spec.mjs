@@ -109,6 +109,19 @@ test.describe('the heart', () => {
     expect(handler.options.savedSongs).toHaveLength(0);
   });
 
+  // Discussion #2796: Liked Songs without the saved songs.
+  test('stays when the switch takes the 👍 out of Now playing', async ({ phone }) => {
+    const { page } = phone;
+    await start(phone);
+    await expect(heart(page)).toBeVisible();
+    await page.getByLabel('Show the 👍 button under Now playing').uncheck();
+    await expect(heart(page)).toBeVisible();
+    await play(phone, { '/api/status': { body: status('LOCAL_INTERNET_RADIO', 'http://127.0.0.1:8888/stream/2', '', 'PLAY_STATE', 'Rock Demo') } });
+    await expect(page.locator('#ssNowBtn')).toBeHidden();
+    await start(phone);
+    await expect(heart(page)).toBeVisible();
+  });
+
   test('is filled after a reload when Spotify has the song, and follows the remote', async ({ phone }) => {
     const { page, handler } = phone;
     handler.options.liked = true;
