@@ -30,6 +30,8 @@ func TestWithheldSlotIsRefusedForItsWindowOnly(t *testing.T) {
 	_ = store.SetSlot(presets.Preset{Slot: 4, Name: "Four", StreamURL: up.URL, Type: "radio"})
 	s := New(store, silentLogger())
 	s.client = &http.Client{} // bypass the SSRF guard for loopback
+	var refused atomic.Int32
+	s.SetOnWithheldFetch(func(slot int) { refused.Add(int32(slot)) })
 	mux := http.NewServeMux()
 	s.Register(mux)
 	proxy := httptest.NewServer(mux)
@@ -55,6 +57,9 @@ func TestWithheldSlotIsRefusedForItsWindowOnly(t *testing.T) {
 	if n := upstreamHits.Load(); n != 0 {
 		t.Fatalf("a withheld fetch reached the station (%d upstream requests)", n)
 	}
+	if n := refused.Load(); n != 3 {
+		t.Fatalf("refused fetches reported for slots summing to %d, want slot 3 once", n)
+	}
 	if code := get("4"); code != http.StatusOK {
 		t.Fatalf("another slot answered %d, want 200", code)
 	}
@@ -65,6 +70,9 @@ func TestWithheldSlotIsRefusedForItsWindowOnly(t *testing.T) {
 	s.withheld.mu.Unlock()
 	if code := get("3"); code != http.StatusOK {
 		t.Fatalf("slot after the window answered %d, want 200", code)
+	}
+	if n := refused.Load(); n != 3 {
+		t.Fatal("a fetch that was served was reported as refused")
 	}
 
 	s.WithholdSlot(0) // out of range, ignored

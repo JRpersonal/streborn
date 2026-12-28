@@ -189,6 +189,9 @@ type Server struct {
 	// failure). The play queue ends a track the media server answers 404/410
 	// for at once. Set once at wiring time.
 	onUpstreamFailure func(url string, code int)
+	// onWithheldFetch, if set, is called with the slot of every fetch refused
+	// because of WithholdSlot (withhold.go).
+	onWithheldFetch func(slot int)
 
 	// withheld holds the slots whose fetch the proxy refuses for a moment
 	// because a replace-mode webhook took the key's press over (withhold.go).
@@ -267,6 +270,11 @@ func (s *Server) SetOnDisconnect(fn func(upstreamErr error)) { s.onDisconnect = 
 // broke or stalled mid-stream (see onUpstreamDrop). It must not block: it runs
 // on the stream copy path. Set once at wiring time.
 func (s *Server) SetOnUpstreamDrop(fn func()) { s.onUpstreamDrop = fn }
+
+// SetOnWithheldFetch registers a callback invoked when the proxy refused the
+// speaker's fetch of a slot WithholdSlot took over. It must not block. Set once
+// at wiring time.
+func (s *Server) SetOnWithheldFetch(fn func(slot int)) { s.onWithheldFetch = fn }
 
 // SetQueueLiveURLFn wires the queue-preset live-track resolver (see queueLiveURLFn).
 func (s *Server) SetQueueLiveURLFn(fn func(slot int) (string, bool)) { s.queueLiveURLFn = fn }
@@ -561,6 +569,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		s.logger.Info("stream proxy: the key's webhook runs in replace mode, refusing the speaker's own start of its station", "slot", slot)
 		noteSlotMiss(slot)
 		http.Error(w, "withheld: the key's webhook replaces its station", http.StatusNotFound)
+		if s.onWithheldFetch != nil {
+			s.onWithheldFetch(slot)
+		}
 		return
 	}
 	p, ok := s.store.Get(slot)

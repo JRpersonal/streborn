@@ -2068,7 +2068,13 @@ func (a *agent) buildBoxLink() error {
 	wsClient.SetOnLoginError(webuiSrv.NoteBoxLoginError)
 	// AUDIO_ERROR_BAD_URL ends the queue track the box could not fetch at
 	// once instead of after the watcher's stall timeout (queuebadurl.go).
-	wsClient.SetOnBoxError(webuiSrv.NoteBoxError)
+	// After a refused start of a webhook-only key it is the speaker giving up
+	// (takeoversettle.go).
+	wsClient.SetOnBoxError(func(value, name, detail string) {
+		wsHandler.takeover.boxError(value)
+		webuiSrv.NoteBoxError(value, name, detail)
+	})
+	streamProxySrv.SetOnWithheldFetch(wsHandler.takeover.streamRefused)
 	// The box registering a source is what decides whether presets can be stored
 	// natively, so re-probe the moment it says the list changed instead of waiting
 	// for the cached verdict to expire.
