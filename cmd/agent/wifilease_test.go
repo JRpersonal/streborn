@@ -121,6 +121,38 @@ func TestLeaseRecoveryReassociatesAfterTenMinutesWithoutLease(t *testing.T) {
 	}
 }
 
+// Issue #2879: ticks a few milliseconds short of the five minutes made the
+// first attempt wait for 15 minutes, and the attempt that avoids the silent
+// access point was another half hour away.
+func TestLeaseRecoveryAvoidsTheStuckAccessPointSoonAfterThePlainAttempt(t *testing.T) {
+	h := newLeaseHarness()
+	const early = 5*time.Minute - 5*time.Millisecond
+	h.tick(0, obsNoLease)
+	h.tick(early, obsNoLease)
+	h.tick(early, obsNoLease)
+	if n := h.wpa.count("reassociate"); n != 1 {
+		t.Fatalf("want the first reassociate on the ten minute tick, got %d", n)
+	}
+	h.tick(early, obsNoLease)
+	if n := h.wpa.count("reassociate"); n != 2 {
+		t.Fatalf("want the second reassociate one tick after the first failed, got %d", n)
+	}
+	if n := h.wpa.count("blacklist aa:bb:cc:dd:ee:ff"); n != 1 {
+		t.Fatalf("the second attempt must avoid the access point it is stuck on, calls %v", h.wpa.calls)
+	}
+	// The third one is back on the slow clock.
+	for i := 0; i < 5; i++ {
+		h.tick(early, obsNoLease)
+	}
+	if n := h.wpa.count("reassociate"); n != 2 {
+		t.Fatalf("the third attempt must wait %v, got %d attempts", leaseAttemptGap, n)
+	}
+	h.tick(early, obsNoLease)
+	if n := h.wpa.count("reassociate"); n != 3 {
+		t.Fatalf("want the third attempt after %v, got %d", leaseAttemptGap, n)
+	}
+}
+
 func TestLeaseRecoveryLeavesAHealthyOrBrieflyDisturbedBoxAlone(t *testing.T) {
 	h := newLeaseHarness()
 	for i := 0; i < 20; i++ {
@@ -205,8 +237,12 @@ func TestLeaseRecoveryRateLimitAndBackoff(t *testing.T) {
 	}
 	for i := 1; i < len(attemptTimes); i++ {
 		gap := attemptTimes[i].Sub(attemptTimes[i-1])
-		if gap < leaseAttemptGap {
-			t.Fatalf("attempts %d and %d only %v apart, want >= %v", i, i+1, gap, leaseAttemptGap)
+		want := leaseAttemptGap
+		if i == 1 {
+			want = leaseSecondGap // the one that avoids the stuck access point
+		}
+		if gap < want {
+			t.Fatalf("attempts %d and %d only %v apart, want >= %v", i, i+1, gap, want)
 		}
 		// Attempts 1..3 failed by the time attempt 4 is due: from then on the
 		// gap is the back-off one.
