@@ -2176,6 +2176,8 @@ function phoneDictCode(tag){
 // HTML_LANG is the full tag the page announces for a dictionary whose code is
 // only the language: it picks the Simplified CJK font and Brazilian dates.
 var HTML_LANG = { zh: 'zh-Hans', pt: 'pt-BR' };
+// dictCode is the language pickDict chose, for the parts with words of their own.
+var dictCode = 'en';
 function pickDict(){
   // The SPEAKER's language comes first when it is known. The owner set it in
   // the app, it is the same for everybody in the household, and the phone is
@@ -2213,6 +2215,7 @@ function pickDict(){
     var pri = phoneDictCode(langs[i]);
     if (I18N[pri]) { code = pri; break; }
   }
+  dictCode = code;
   try { document.documentElement.lang = HTML_LANG[code] || code; } catch (e) {}
   var base = I18N.en, sel = I18N[code] || base, out = {};
   for (var k in base) out[k] = (sel[k] != null ? sel[k] : base[k]);
@@ -2953,6 +2956,12 @@ function applyStaticI18n() {
   var bd = document.getElementById('btnDiag'); if (bd) bd.setAttribute('aria-label', T.diagBtn);
   buildShareButtons();
   paintAppBeta();
+  // These three write their words on their own, and the speaker's language or
+  // the picker's choice can arrive after they did.
+  if (a11yRelabel) a11yRelabel();
+  dzLabels();
+  if (svLast >= 0) svPaint(svLast);
+  if (mvLast >= 0) mvShow();
   if (ui2On) ui2ApplyI18n();
 }
 
@@ -8098,6 +8107,7 @@ async function loadVersion() {
 // Wire the "Aa" display-options menu. The preferences are applied instantly by
 // the helpers defined in the <head> (toggling classes on <html>), so there is
 // no reload and no request to the speaker.
+var a11yRelabel = null;
 (function wireA11y() {
   var trigger = document.getElementById('a11yTrigger');
   var menu = document.getElementById('a11yMenu');
@@ -8128,33 +8138,27 @@ async function loadVersion() {
     it:{t:"Visualizzazione e accessibilità",sz:"Dimensione del testo",n:"Normale",l:"Grande",x:"Molto grande",th:"Tema",d:"Scuro",li:"Chiaro",c:"Contrasto elevato",ly:"Layout",lc:"Classico",ln:"Nuovo"},
     'zh-Hant':{t:"顯示與無障礙",sz:"文字大小",n:"正常",l:"大",x:"特大",th:"外觀",d:"深色",li:"淺色",c:"高對比",ly:"版面",lc:"經典",ln:"新版"},
   };
-  // The SPEAKER's language comes first when it is known. The owner set it in
-  // the app, it is the same for everybody in the household, and the phone is
-  // often in another language than the speakers: a German household with an
-  // English phone got an English remote and had no way to change it, because
-  // this page has no language picker (support mail 2026-08-16). The browser's
-  // languages remain the fallback, and are used until the speaker answers.
-  var langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
-  if (boxLang) langs = [boxLang].concat(Array.prototype.slice.call(langs));
-  var code = 'en';
-  for (var i = 0; i < langs.length; i++) {
-    var pri = phoneDictCode(langs[i]);
-    if (A11Y_I18N[pri]) { code = pri; break; }
+  // Painted again by applyStaticI18n: the speaker answers with its language
+  // after this has run, and the picker can change it later.
+  var lyGroup = document.getElementById('a11yLayoutGroup');
+  function relabel() {
+    var code = A11Y_I18N[dictCode] ? dictCode : 'en';
+    var L = A11Y_I18N[code];
+    menu.setAttribute('lang', HTML_LANG[code] || code);
+    if (code === 'ar') menu.setAttribute('dir', 'rtl'); else menu.removeAttribute('dir');
+    trigger.setAttribute('aria-label', L.t); trigger.title = L.t; menu.setAttribute('aria-label', L.t);
+    document.getElementById('a11ySizeLabel').textContent = L.sz;
+    document.getElementById('a11yThemeLabel').textContent = L.th;
+    var setTxt = function(sel, v) { var el = menu.querySelector(sel); if (el) el.textContent = v; };
+    setTxt('button[data-scale="1"]', L.n); setTxt('button[data-scale="2"]', L.l); setTxt('button[data-scale="3"]', L.x);
+    setTxt('button[data-theme="dark"]', L.d); setTxt('button[data-theme="light"]', L.li); setTxt('button[data-theme="contrast"]', L.c);
+    document.getElementById('a11yLayoutLabel').textContent = L.ly;
+    setTxt('button[data-layout="classic"]', L.lc); setTxt('button[data-layout="ui2"]', L.ln);
   }
-  var L = A11Y_I18N[code];
-  menu.setAttribute('lang', HTML_LANG[code] || code);
-  if (code === 'ar') menu.setAttribute('dir', 'rtl');
-  trigger.setAttribute('aria-label', L.t); trigger.title = L.t; menu.setAttribute('aria-label', L.t);
-  document.getElementById('a11ySizeLabel').textContent = L.sz;
-  document.getElementById('a11yThemeLabel').textContent = L.th;
-  var setTxt = function(sel, v) { var el = menu.querySelector(sel); if (el) el.textContent = v; };
-  setTxt('button[data-scale="1"]', L.n); setTxt('button[data-scale="2"]', L.l); setTxt('button[data-scale="3"]', L.x);
-  setTxt('button[data-theme="dark"]', L.d); setTxt('button[data-theme="light"]', L.li); setTxt('button[data-theme="contrast"]', L.c);
+  relabel();
+  a11yRelabel = relabel;
   // Layout: classic or UI 2.0. Hidden on a phone that cannot keep the
   // choice (no storage), since a tap there could never hold.
-  var lyGroup = document.getElementById('a11yLayoutGroup');
-  document.getElementById('a11yLayoutLabel').textContent = L.ly;
-  setTxt('button[data-layout="classic"]', L.lc); setTxt('button[data-layout="ui2"]', L.ln);
   if (lyGroup && !(window.ui2CanKeep && window.ui2CanKeep())) lyGroup.hidden = true;
   function close() { menu.hidden = true; trigger.setAttribute('aria-expanded', 'false'); }
   function open() { menu.hidden = false; trigger.setAttribute('aria-expanded', 'true'); }
@@ -12433,6 +12437,7 @@ function dzSay(text, bad) {
   if (m) { m.className = 'msg' + (bad ? ' bad' : ''); m.textContent = text || ''; }
 }
 function dzPaint(v) {
+  dzLast = v;
   var st = document.getElementById('dzState');
   if (st) st.textContent = dzStateText(v);
   var canDisc = v.state === 'connected' || v.state === 'connecting' || v.state === 'failed' || v.state === 'unavailable';
@@ -12571,13 +12576,21 @@ function dzRefreshSoon() {
   dzTimers.forEach(clearTimeout);
   dzTimers = [6000, 30000, 95000].map(function(ms){ return setTimeout(loadDeezerCard, ms); });
 }
-(function wireDeezerCard(){
+// dzLabels writes the card's fixed words, again whenever the language changes.
+var dzLast = null;
+function dzLabels() {
   var set = function(id, v){ var el = document.getElementById(id); if (el) el.textContent = v; };
   set('lblDzSum', T.dzSum); set('lblDzDiag', T.dzDiag); set('lblDzLinkHint', T.dzLinkHint);
   set('dzStuckLine', T.dzStuck); set('dzRejectedLine', T.dzRejected);
   set('lblDzBeta', T.dzBeta);
   var bp = document.getElementById('lblDzBeta'); if (bp) bp.title = T.dzBetaHint;
   set('lblDzDisconnect', T.dzDisconnect); set('lblDzRefresh', T.dzRefresh);
+  if (dzLast) dzPaint(dzLast);
+  var home = document.getElementById('dzHome');
+  if (home && home.innerHTML) dzLoadHome();
+}
+(function wireDeezerCard(){
+  dzLabels();
   var d = document.getElementById('btnDzDisconnect');
   if (d) d.addEventListener('click', async function(){
     if (!window.confirm(T.dzDiscConfirm)) return;

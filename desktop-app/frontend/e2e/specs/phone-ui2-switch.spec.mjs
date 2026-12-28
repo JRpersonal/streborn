@@ -102,7 +102,8 @@ test('a page opened from a classic speaker list as #classic keeps classic and dr
 });
 
 test.describe('in German', () => {
-  test.use({ locale: 'de-DE' });
+  // The page's own language choice decides, for the Aa menu too.
+  test.use({ locale: 'de-DE', phoneLang: 'de' });
 
   test('the Layout row carries the desktop wording', async ({ phone }) => {
     const { page } = phone;
