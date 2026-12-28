@@ -773,6 +773,7 @@ func (m *Manager) attachSinkLocked(s io.Writer, now time.Time) {
 	m.sinkAttachedAt, m.sinkBytes, m.sinkPages = now, 0, 0
 	m.sinkFirstAudioAt, m.sinkLastPageAt = time.Time{}, time.Time{}
 	m.sinkSeams = 0
+	m.sinkHeaders, m.sinkIdent = nil, nil
 	m.noteStreamAttachedLocked()
 }
 
@@ -785,22 +786,12 @@ func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "close")
 	w.WriteHeader(http.StatusOK)
 
-	// Replay the current track's cached Ogg header pages first so a box that
-	// joins mid-track has the identification/comment/setup headers it needs
-	// to initialise the decoder; the live pages (forwarded by the drain)
-	// then follow and are decodable even though they start mid-track. A song
-	// that starts between this copy and the attach below, or whose own headers
-	// are still coming in, makes this the set of the song BEFORE: the drain
-	// compares sinkHeaders with the live stream and sends the right set first
-	// (streamheaders.go).
-	m.mu.Lock()
-	hdr := append([]byte(nil), m.headerPages...)
-	m.mu.Unlock()
-	if len(hdr) > 0 {
-		if _, err := w.Write(hdr); err != nil {
-			return
-		}
-	}
+	// A box that joins mid-track needs the identification/comment/setup
+	// headers in front of the live pages. They are NOT sent here: which song
+	// comes next is only known at its first page, and the set on record is the
+	// song BEFORE when a new one is about to start. The drain sends the right
+	// set with the first page it has (ensureStreamHeaders), and headerFallback
+	// below the recorded one when no page comes (streamheaders.go).
 	if f, ok := w.(http.Flusher); ok {
 		f.Flush()
 	}
@@ -819,7 +810,7 @@ func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 	// buffer-lag baseline) in one step: the drain may hand this sink audio
 	// the moment the lock drops. See attachSinkLocked.
 	m.attachSinkLocked(cw, time.Now())
-	m.sinkHeaders = hdr
+	hdr := m.headerPages
 	// The speaker fetching the stream again is a new play intent (a resume
 	// or play after the stop); see stopintent.go.
 	m.noteSinkAttachedLocked(time.Now())
@@ -828,6 +819,7 @@ func (m *Manager) ServeOgg(w http.ResponseWriter, r *http.Request) {
 		sinceLast = time.Since(m.lastAttachAt)
 	}
 	m.lastAttachAt = time.Now()
+	defer time.AfterFunc(headerFallbackAfter, func() { m.headerFallback(cw) }).Stop()
 	// A re-attach STR's own re-push announced (ExpectReattach) is deliberate:
 	// consume the one-shot mark and keep it out of the storm accounting.
 	deliberate := time.Now().Before(m.expectReattachUntil)
