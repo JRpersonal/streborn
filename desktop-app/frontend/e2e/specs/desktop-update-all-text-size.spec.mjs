@@ -62,6 +62,8 @@ for (const theme of ['dark', 'light', 'contrast']) {
     test('Update all speakers and its count share one size, before and while an update runs', async ({ app, mock }) => {
       const { page } = app;
       await nav(page, 'speakers').click();
+      // The notice says it first, the button follows after Later.
+      await page.locator('#sucLater').click();
       const btn = page.locator('#ui2SpkArea #ui2SpkUpdAllBtn');
       const act = btn.locator('.ui2-upd-all-act');
       const due = btn.locator('.ui2-upd-all-due');
