@@ -290,3 +290,20 @@ func TestAgentVersionAdvertisesNowPlayingJSON(t *testing.T) {
 		t.Errorf("nowPlayingJSON = %q, want \"true\"", out["nowPlayingJSON"])
 	}
 }
+
+// The answer a SoundTouch 10 gives while Pandora plays (discussion #2796), with
+// placeholder ids: the song's cover is in <art>, the station's picture in
+// <containerArt>, and the cover wins.
+func TestNowPlayingJSONPandoraCover(t *testing.T) {
+	const cover = "http://covers.example.com/images/song/1080W_1080H.jpg"
+	const station = "https://content.example.com/images/station/_500W_500H.jpg"
+	answer := func(art string) *boxapi.NowPlaying {
+		return boxapi.ParseNowPlaying([]byte(`<?xml version="1.0" encoding="UTF-8" ?><nowPlaying deviceID="device-id-here" source="PANDORA" sourceAccount="user@example.com"><ContentItem source="PANDORA" location="111" sourceAccount="user@example.com" isPresetable="true"><itemName>Demo Radio</itemName><containerArt>` + station + `</containerArt></ContentItem><track>Morning Light</track><artist>The Demo Band</artist><album>Demo Album</album><stationName>Demo Radio</stationName>` + art + `<time total="195">0</time><rating>NONE</rating><skipEnabled /><rateEnabled /><playStatus>PLAY_STATE</playStatus></nowPlaying>`))
+	}
+	if got := nowPlayingFrom(answer(`<art artImageStatus="IMAGE_PRESENT">` + cover + `</art>`)).Art; got != cover {
+		t.Errorf("art = %q, want the song's cover", got)
+	}
+	if got := nowPlayingFrom(answer(`<art artImageStatus="SHOW_DEFAULT_IMAGE" />`)).Art; got != station {
+		t.Errorf("art = %q, want the station's picture", got)
+	}
+}

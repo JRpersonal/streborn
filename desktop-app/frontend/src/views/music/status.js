@@ -6,6 +6,7 @@ import { SpotifyNowPlaying, Status } from '../../api.js';
 import { t } from '../../i18n/index.js';
 import { sourceAccountFrom } from '../../nowsourceaccount.js';
 import { boxSongFromStatus } from '../../boxsong.js';
+import { serviceCovers } from '../../nowcover.js';
 import { acceptSpotifyReply, recallSettled, snapshotFromReply } from '../../spotifynowplaying.js';
 import { playModesFromReply } from '../../spotifyplaymode.js';
 import { refusalFromReply } from '../../spotifyrefused.js';
@@ -167,6 +168,7 @@ export async function refreshStatus() {
     // The speaker's own Pandora client names the song in the same answer too,
     // while the station name stays "Shuffle" (discussion #2374, boxsong.js).
     state.nowBoxSong = boxSongFromStatus(xml, src);
+    state.nowServiceArt = serviceCovers(xml, src);
 
     // Piggy-back an SSH status check on the polling we are doing
     // anyway. Toggle the global banner so the user sees it on every

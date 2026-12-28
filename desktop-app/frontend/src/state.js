@@ -189,6 +189,7 @@ export const state = {
   spotifyPlayModePressAt: 0,  // Date.now() of the last shuffle/repeat press on a Spotify playlist
   nowBoxSpotify: undefined,   // the speaker's NATIVE Spotify track, or null
   nowBoxSong: null,           // the song the speaker's own Pandora client names ({ track, artist, album }), or null (#2374)
+  nowServiceArt: [],          // the pictures the speaker's own service client names for the song, best first (nowcover.js serviceCovers)
   nowSpotifySlot: undefined,  // the key the playing Spotify context belongs to, or null
   spotifyAccountNames: undefined, // account id -> display name, merged from the replies
   spotifyKeyUsable: null,     // host -> can this speaker play Spotify keys (cache, created on first use)

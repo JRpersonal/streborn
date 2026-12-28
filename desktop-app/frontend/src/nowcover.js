@@ -2,18 +2,48 @@
 // 2026-12-26): the album cover of a Spotify or library song, a station's logo.
 
 import { BrowserOpenURL } from './api.js';
-import { appArtFromBoxArt } from './utils.js';
+import { appArtFromBoxArt, decodeXmlEntities } from './utils.js';
 
 // An input has no picture of its own; what the speaker still reports there is
 // the one of the music before it.
 const NO_COVER = /^(AUX|LOCAL|PRODUCT|BLUETOOTH|STANDBY|INVALID_SOURCE)?$/;
 
+// The speaker's own service clients: they name each song's cover in <art> and
+// the station's picture in <containerArt>. Same list as the phone page's
+// SERVICE_ART.
+const SERVICE_ART = new Set(['PANDORA', 'IHEART', 'SIRIUSXM', 'SIRIUSXM_EVEREST', 'DEEZER', 'AMAZON']);
+
+// serviceCovers are the pictures for a song of one of these services, best
+// first: its cover, then the station's picture, which goes first while the
+// speaker says it has no cover (artImageStatus). Pandora names its covers with
+// http://, which macOS does not let the app load, so nothing was shown (#2796):
+// a picture on the internet is asked for over https first, and as named after.
+export function serviceCovers(xml, source) {
+  if (!SERVICE_ART.has(String(source || '').toUpperCase())) return [];
+  const pick = (re) => decodeXmlEntities((String(xml || '').match(re) || [])[1] || '').trim();
+  const status = pick(/<art\b[^>]*\bartImageStatus="([^"]*)"/);
+  const urls = [pick(/<art\b[^>]*>([^<]*)<\/art>/), pick(/<containerArt>([^<]*)<\/containerArt>/)];
+  if (status && status !== 'IMAGE_PRESENT') urls.reverse();
+  return [...new Set(urls.filter(Boolean).flatMap((u) => (httpOnInternet(u) ? [u.replace(/^http:/i, 'https:'), u] : [u])))];
+}
+
+// httpOnInternet: a plain http address by name on the usual port. A media
+// server or speaker at home has no https to ask.
+function httpOnInternet(url) {
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  return u.protocol === 'http:' && !u.port && /\.[a-z][a-z0-9-]*$/i.test(u.hostname)
+    && !/\.(local|lan|home|internal|localdomain|home\.arpa|fritz\.box)$/i.test(u.hostname);
+}
+
 // nowCoverCandidates are the pictures to try, best first. cover is the running
 // song's own (STR's Spotify, from the same answer as its title), icon what the
-// speaker or the key says.
-export function nowCoverCandidates({ source, playState, icon, cover }) {
+// speaker or the key says, service what serviceCovers found, which stands for
+// the icon then.
+export function nowCoverCandidates({ source, playState, icon, cover, service }) {
   if (NO_COVER.test(String(source || '').toUpperCase()) || playState === 'STANDBY') return [];
-  const list = [cover, ...appArtFromBoxArt(icon).split('|')].map((u) => String(u || '').trim());
+  const own = appArtFromBoxArt((service || []).join('|')) || appArtFromBoxArt(icon);
+  const list = [cover, ...own.split('|')].map((u) => String(u || '').trim());
   return [...new Set(list.filter((u) => /^https?:\/\//i.test(u)))];
 }
 

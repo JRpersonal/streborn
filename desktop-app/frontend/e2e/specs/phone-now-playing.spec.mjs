@@ -190,6 +190,64 @@ test('a single library file: its cover, but only while it is what plays', async 
   await expect(page.locator('#nowArt')).toBeHidden();
 });
 
+// The speaker's own services name each song's cover, Pandora with an http://
+// address the phone app may not load (#2796, issues 11 to 13).
+test.describe("a service's song", () => {
+  const SVG = (c) => `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="${c}"/><circle cx="150" cy="150" r="90" fill="#f0c040"/></svg>`;
+  const STATION = 'https://content.example.com/images/station/_500W_500H.jpg';
+  const song = (n, scheme = 'https') => `${scheme}://covers.example.com/images/song-${n}/1080W_1080H.jpg`;
+  const proxied = (u) => `/art?u=${Buffer.from(u).toString('base64url')}&to=browser`;
+  const answer = (n, { source = 'PANDORA', status: st = 'IMAGE_PRESENT', art: a = song(n, 'http') } = {}) => ({ '/api/status': { body:
+    `<?xml version="1.0" encoding="UTF-8" ?><nowPlaying deviceID="A1B2C3D4E5F6" source="${source}" sourceAccount="user@example.com"><ContentItem source="${source}" location="111" sourceAccount="user@example.com" isPresetable="true"><itemName>Demo Radio</itemName><containerArt>${STATION}</containerArt></ContentItem><track>Song ${n}</track><artist>The Demo Band</artist><album>Demo Album</album><stationName>Demo Radio</stationName><art artImageStatus="${st}">${a}</art><time total="195">20</time><rating>NONE</rating><skipEnabled /><rateEnabled /><playStatus>PLAY_STATE</playStatus></nowPlaying>` } });
+  // serve answers the pictures that ok() lets through and notes every ask.
+  async function serve(page, ok) {
+    const asked = [];
+    await page.route(/(covers|content)\.example\.com|\/art\?u=/, (r) => {
+      const u = r.request().url();
+      asked.push(u);
+      return ok(u) ? r.fulfill({ contentType: 'image/svg+xml', body: SVG(u.includes('song-2') ? '#205080' : '#b03060') }) : r.abort();
+    });
+    return asked;
+  }
+
+  test('shows its cover over https and changes it with every song', async ({ phone }) => {
+    const { page } = phone;
+    const asked = await serve(page, (u) => u.startsWith('https:'));
+    await play(phone, answer(1));
+    await expect(cover(page)).toHaveAttribute('src', song(1));
+    await shoot(page, 'pandora-cover');
+    await play(phone, answer(2));
+    await expect(cover(page)).toHaveAttribute('src', song(2));
+    expect(asked).toEqual([song(1), song(2)]);
+    await play(phone, answer(1, { source: 'IHEART' }));
+    await expect(cover(page)).toHaveAttribute('src', song(1));
+  });
+
+  test('comes through the speaker, then as named, then as the station picture', async ({ phone }) => {
+    const { page } = phone;
+    let ok = (u) => u.includes('/art?u=');
+    await serve(page, (u) => ok(u));
+    await play(phone, answer(1));
+    await expect(cover(page)).toHaveAttribute('src', proxied(song(1, 'http')));
+    ok = (u) => u.startsWith('http://covers');
+    await play(phone, answer(2));
+    await expect(cover(page)).toHaveAttribute('src', song(2, 'http'));
+    ok = (u) => u === STATION;
+    await play(phone, answer(3));
+    await expect(cover(page)).toHaveAttribute('src', STATION);
+  });
+
+  test('without a cover shows the station picture', async ({ phone }) => {
+    const { page } = phone;
+    const asked = await serve(page, () => true);
+    await play(phone, answer(1, { status: 'SHOW_DEFAULT_IMAGE', art: '' }));
+    await expect(cover(page)).toHaveAttribute('src', STATION);
+    await play(phone, answer(2, { status: 'DOWNLOADING' }));
+    await expect(cover(page)).toHaveAttribute('src', STATION);
+    expect(asked.filter((u) => u.includes('covers.'))).toEqual([]);
+  });
+});
+
 // Radio shows the station's logo, as the desktop app does (#2796, issue 10).
 test.describe("a radio station's logo", () => {
   const radio = (loc, artURL, name = 'Rock Demo') => ({ '/api/status': { body: status('LOCAL_INTERNET_RADIO', loc, artURL ? `<art>${artURL}</art>` : '', 'PLAY_STATE', name) } });
