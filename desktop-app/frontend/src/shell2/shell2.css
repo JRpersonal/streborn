@@ -1792,6 +1792,20 @@ html.ui2 .ui2-player-groupvol .group-vol-label {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The level beside the name, in the same line at the slider's end. */
+html.ui2 .ui2-player-groupvol .group-vol-label { inset-inline-end: 4ch; }
+html.ui2 .ui2-player-groupvol .group-vol-val {
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: 0;
+  padding: 0;
+  line-height: 16px;
+  color: var(--u-text);
+  font-size: var(--u-fs-xs);
+  font-weight: var(--u-fw-semibold);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 /* The sliders take the shell's 40px target as their hit area, like every other
    control in the player; the track keeps its look. */
 html.ui2 .ui2-player-groupvol .group-vol-row input[type=range],

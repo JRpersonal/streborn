@@ -26,6 +26,11 @@ describe('the group volume row', () => {
     expect(html).toContain('aria-label="Group volume"');
   });
 
+  it('has a place for the level beside the name, out of the accessible name', () => {
+    const html = groupVolumeRowHTML(t, true);
+    expect(html).toContain('<span class="group-vol-val muted small" id="groupVolumeVal" aria-hidden="true"></span>');
+  });
+
   it('says on hover that it moves every speaker and keeps their levels', () => {
     expect(groupVolumeTitle(t, false)).toBe(t('group.volumeTitle'));
     expect(groupVolumeRowHTML(t, false)).toContain(`title="${t('group.volumeTitle')}"`);
