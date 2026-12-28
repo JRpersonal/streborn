@@ -1843,6 +1843,8 @@
   "setup.stickLargeFat32": "Det här är ett stort minne (över 32 GB). Stora minnen är ofta formaterade på ett sätt som högtalaren inte kan läsa. Det formateras om till ett kompatibelt FAT32 när det förbereds; all data på minnet försvinner.",
   "setup.installDone": "STR är installerat och körs på högtalaren.",
   "setup.installDoneHint": "Gå till fliken {{musicTab}} för att börja spela.",
+  "setup.boseCopySaved": "Högtalarens Bose-inställningar är sparade på den här datorn. Ta bort STR kan återställa dem.",
+  "setup.boseCopyMissing": "Högtalarens Bose-inställningar kunde inte sparas helt. STR fungerar ändå, men Ta bort STR kan kanske inte återställa dem.",
   "setup.installedEngineMissing": "ST Reborn är installerat och körs. Bara Spotify-komponenten finns inte på högtalaren än: kör högtalaruppdateringen en gång från appen så levereras den.",
   "setup.playHowTitle": "Så spelar du musik",
   "setup.playHowStep1": "Lägg dina radiostationer eller Spotify på knapparna 1 till 6 under fliken {{musicTab}}.",

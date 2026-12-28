@@ -70,6 +70,8 @@ test.describe('phone: the beta open, on an iPhone', () => {
     await note.getByRole('button', { name: T.open }).click();
     const card = page.locator('#appBetaCard');
     await expect(card).toBeVisible();
+    // The oldest iPhone that can join (TestFlight needs iOS 16), #2796.
+    await expect(card).toContainText('iPhone (iOS 16+)');
     await expect(card.getByRole('link', { name: T.ios })).toHaveAttribute('href', BETA.ios);
     await expect(card.getByRole('link', { name: T.testflight })).toHaveAttribute('href', 'https://apps.apple.com/app/testflight/id899247664');
     await expect(card.getByRole('link', { name: T.android })).toHaveCount(0);

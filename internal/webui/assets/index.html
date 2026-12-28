@@ -2679,6 +2679,8 @@ function abGet(k) { var s = abStore(); if (!s) return '1'; try { return s.getIte
 function abSet(k) { var s = abStore(); if (!s) return; try { s.setItem(k, '1'); } catch (e) {} }
 // abWays lists what this device can follow: [{title, steps, stay, links:[{url,label}], soon}].
 // A step whose link is not there yet keeps its place and says it follows shortly.
+// The oldest system each app runs on is in the heading, as in the desktop app
+// (mobileapp.js MIN_IOS, MIN_IOS_BETA for TestFlight, MIN_ANDROID).
 function abWays(c) {
   var plat = abPlatform(), out = [];
   var ios = plat !== 'android', android = plat !== 'ios';
@@ -2687,11 +2689,11 @@ function abWays(c) {
     out.push({ title:title, steps:steps, stay:stay, links:have, soon: have.length < links.length ? (soonText || T.abLinkSoon) : '' });
   }
   if (c.state === 'store') {
-    if (ios) way(T.abIphone, T.abStoreIphone, '', [{ url:c.iosStore, label:T.abAppStoreBtn }]);
-    if (android) way(T.abAndroid, T.abStoreAndroid, '', [{ url:c.androidStore, label:T.abPlayBtn }]);
+    if (ios) way(T.abIphone + ' (iOS 15+)', T.abStoreIphone, '', [{ url:c.iosStore, label:T.abAppStoreBtn }]);
+    if (android) way(T.abAndroid + ' (7+)', T.abStoreAndroid, '', [{ url:c.androidStore, label:T.abPlayBtn }]);
   } else {
-    if (ios) way(T.abIphone, T.abIphoneSteps, '', [{ url:AB_TESTFLIGHT, label:T.abTestflightBtn }, { url:c.ios, label:T.abIphoneBtn }], T.abIphoneSoon);
-    if (android) way(T.abAndroid, T.abAndroidSteps, T.abAndroidStay, [{ url:c.androidGroup, label:T.abGroupBtn }, { url:c.androidOptIn, label:T.abOptInBtn }]);
+    if (ios) way(T.abIphone + ' (iOS 16+)', T.abIphoneSteps, '', [{ url:AB_TESTFLIGHT, label:T.abTestflightBtn }, { url:c.ios, label:T.abIphoneBtn }], T.abIphoneSoon);
+    if (android) way(T.abAndroid + ' (7+)', T.abAndroidSteps, T.abAndroidStay, [{ url:c.androidGroup, label:T.abGroupBtn }, { url:c.androidOptIn, label:T.abOptInBtn }]);
   }
   return out;
 }

@@ -1843,6 +1843,8 @@
   "setup.installBoxBusy": "Lautsprecher ist erreichbar, aber noch mit dem Hochfahren beschäftigt (Systemlast {{load}}). Warte, bis er Kapazität frei hat, dann wird installiert. Notfalls Start in {{secs}} s.",
   "setup.installDone": "STR ist auf dem Lautsprecher installiert und läuft.",
   "setup.installDoneHint": "Wechsle zum Tab {{musicTab}}, um loszulegen.",
+  "setup.boseCopySaved": "Die Bose-Einstellungen des Lautsprechers sind auf diesem Computer gesichert. „STR entfernen“ kann sie zurückspielen.",
+  "setup.boseCopyMissing": "Die Bose-Einstellungen des Lautsprechers ließen sich nicht vollständig sichern. STR läuft trotzdem, aber „STR entfernen“ kann sie vielleicht nicht zurückspielen.",
   "setup.installedEngineMissing": "ST Reborn ist installiert und läuft. Nur die Spotify Komponente liegt noch nicht auf dem Lautsprecher: starte in der App einmal das Lautsprecher-Update, dann wird sie nachgeliefert.",
   "setup.playHowTitle": "So spielst du Musik ab",
   "setup.playHowStep1": "Im Tab {{musicTab}} deine Radiosender oder Spotify auf die Tasten 1 bis 6 legen.",

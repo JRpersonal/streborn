@@ -1843,6 +1843,8 @@
   "setup.stickLargeFat32": "Tämä on iso tikku (yli 32 GB). Isot tikut on usein alustettu tavalla, jota kaiutin ei pysty lukemaan. Se alustetaan valmistelun aikana yhteensopivaan FAT32-muotoon, ja kaikki tikun tiedot häviävät.",
   "setup.installDone": "STR on asennettu ja käynnissä kaiuttimessa.",
   "setup.installDoneHint": "Siirry {{musicTab}} -välilehdelle aloittaaksesi toiston.",
+  "setup.boseCopySaved": "Kaiuttimen Bose-asetukset on tallennettu tälle tietokoneelle. STR:n poisto voi palauttaa ne.",
+  "setup.boseCopyMissing": "Kaiuttimen Bose-asetuksia ei voitu tallentaa kokonaan. STR toimii silti, mutta STR:n poisto ei ehkä pysty palauttamaan niitä.",
   "setup.installedEngineMissing": "ST Reborn on asennettu ja käynnissä. Vain Spotify-osa puuttuu vielä kaiuttimesta: suorita kaiuttimen päivitys kerran sovelluksesta, niin se toimitetaan.",
   "setup.playHowTitle": "Näin toistat musiikkia",
   "setup.playHowStep1": "Laita {{musicTab}} -välilehdellä radioasemasi tai Spotify painikkeisiin 1-6.",

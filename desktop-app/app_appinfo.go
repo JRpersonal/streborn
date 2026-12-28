@@ -208,6 +208,9 @@ func (a *App) CheckAppUpdate() (result map[string]string, err error) {
 	// Only surface the banner when the remote version is strictly newer
 	// than the running one; equal or older (e.g. a dev build ahead of the
 	// published tag) stays silent.
+	if a.logger != nil {
+		a.logger.Info("app update check done", "running", info.Version, "published", rv)
+	}
 	if rv == "" || !versioncmp.Less(info.Version, rv) {
 		return map[string]string{}, nil
 	}

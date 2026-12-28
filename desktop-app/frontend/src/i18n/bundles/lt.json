@@ -1697,6 +1697,8 @@
   "setup.stickLargeFat32": "Tai didelė atmintinė (daugiau nei 32 GB). Didelės atmintinės dažnai suformatuotos taip, kad kolonėlė negali jų nuskaityti. Paruošimo metu ji bus performatuota į suderinamą FAT32; visi atmintinės duomenys bus prarasti.",
   "setup.installDone": "STR įdiegtas ir veikia garsiakalbyje.",
   "setup.installDoneHint": "Norėdami pradėti groti, eikite į skirtuką {{musicTab}}.",
+  "setup.boseCopySaved": "Garsiakalbio „Bose“ nustatymai išsaugoti šiame kompiuteryje. Šalinant STR juos galima grąžinti.",
+  "setup.boseCopyMissing": "Garsiakalbio „Bose“ nustatymų nepavyko išsaugoti iki galo. STR vis tiek veikia, bet šalinant STR jų gali nepavykti grąžinti.",
   "setup.installedEngineMissing": "ST Reborn įdiegtas ir veikia. Tik Spotify komponento garsiakalbyje dar nėra: programėlėje kartą paleiskite garsiakalbio atnaujinimą ir jis bus pristatytas.",
   "setup.playHowTitle": "Kaip groti muziką",
   "setup.playHowStep1": "Skirtuke {{musicTab}} priskirkite radijo stotis arba Spotify mygtukams nuo 1 iki 6.",

@@ -1697,6 +1697,8 @@
   "setup.stickLargeFat32": "Esta memoria es grande (más de 32 GB). Las memorias grandes suelen formatearse de un modo que el altavoz no puede leer. Se reformateará a un FAT32 compatible durante la preparación; se perderán todos los datos de la memoria.",
   "setup.installDone": "STR está instalado y funcionando en el altavoz.",
   "setup.installDoneHint": "Cambia a la pestaña {{musicTab}} para empezar a reproducir.",
+  "setup.boseCopySaved": "Los ajustes de Bose del altavoz están guardados en este ordenador. Eliminar STR puede restaurarlos.",
+  "setup.boseCopyMissing": "No se pudieron guardar por completo los ajustes de Bose del altavoz. STR funciona igualmente, pero puede que Eliminar STR no logre restaurarlos.",
   "setup.installedEngineMissing": "ST Reborn está instalado y funcionando. Solo falta el componente de Spotify en el altavoz: ejecuta una vez la actualización del altavoz desde la aplicación y se instalará.",
   "setup.playHowTitle": "Cómo reproducir música",
   "setup.playHowStep1": "En la pestaña {{musicTab}}, pon tus emisoras de radio o Spotify en los botones 1 a 6.",

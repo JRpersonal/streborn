@@ -1843,6 +1843,8 @@
   "setup.stickLargeFat32": "这是一个大容量 U盘（超过 32 GB）。大容量 U盘的格式往往是音箱无法读取的。准备过程中会把它重新格式化为兼容的 FAT32；U盘上的所有数据都会丢失。",
   "setup.installDone": "STR 已安装并在音箱上运行。",
   "setup.installDoneHint": "切换到“{{musicTab}}”标签页即可开始播放。",
+  "setup.boseCopySaved": "音箱的 Bose 设置已保存在这台电脑上。移除 STR 时可以恢复。",
+  "setup.boseCopyMissing": "未能完整保存音箱的 Bose 设置。STR 仍可正常使用，但移除 STR 时可能无法恢复这些设置。",
   "setup.installedEngineMissing": "ST Reborn 已安装并正在运行。只是 Spotify 组件还没有放到音箱上：在软件里运行一次音箱更新，它就会被传送过去。",
   "setup.playHowTitle": "如何播放音乐",
   "setup.playHowStep1": "在“{{musicTab}}”标签页中，把你的电台或 Spotify 设置到按键 1 到 6 上。",

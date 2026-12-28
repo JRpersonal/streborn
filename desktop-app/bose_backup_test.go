@@ -19,20 +19,34 @@ type fakeBoseSpeaker struct {
 	reply string
 	reads int
 	dir   string
+	// first, when set, answers the first read only.
+	first   string
+	sources string
 }
 
 func newFakeBoseSpeaker(t *testing.T) *fakeBoseSpeaker {
 	t.Helper()
 	f := &fakeBoseSpeaker{id: "AABBCCDDEEFF", dir: filepath.Join(t.TempDir(), "bose-backups")}
 	r, w, d, i := boseBackupSSHRead, boseBackupSSHWrite, boseBackupDirFn, boseBackupIDFn
-	boseBackupSSHRead = func(_, _ string, _ time.Duration) (string, error) { f.reads++; return f.out, nil }
+	src, pause := boseBackupSources, boseBackupPause
+	boseBackupSources, boseBackupPause = func(string) []byte { return []byte(f.sources) }, 0
+	boseBackupSSHRead = func(_, _ string, _ time.Duration) (string, error) {
+		f.reads++
+		if f.reads == 1 && f.first != "" {
+			return f.first, nil
+		}
+		return f.out, nil
+	}
 	boseBackupSSHWrite = func(_, _ string, in io.Reader, _ time.Duration) (string, error) {
 		f.wrote, _ = io.ReadAll(in)
 		return f.reply, nil
 	}
 	boseBackupDirFn = func() (string, error) { return f.dir, nil }
 	boseBackupIDFn = func(string) (string, string, string) { return f.id, "Kitchen", "SoundTouch 10" }
-	t.Cleanup(func() { boseBackupSSHRead, boseBackupSSHWrite, boseBackupDirFn, boseBackupIDFn = r, w, d, i })
+	t.Cleanup(func() {
+		boseBackupSSHRead, boseBackupSSHWrite, boseBackupDirFn, boseBackupIDFn = r, w, d, i
+		boseBackupSources, boseBackupPause = src, pause
+	})
 	return f
 }
 
@@ -193,5 +207,68 @@ func TestBoseBackupScripts(t *testing.T) {
 	}
 	if _, err := boseArchiveFromOutput("x"); err == nil || errors.Is(err, io.EOF) {
 		t.Error("an answer without a copy must be an error")
+	}
+}
+
+const deezerSources = `<sources><sourceItem source="DEEZER" sourceAccount="user@example.com" status="READY"/></sources>`
+
+func TestPreserveBoseSettingsReadsASecondTime(t *testing.T) {
+	f := newFakeBoseSpeaker(t)
+	f.first, f.out = "ssh: connection reset", speakerAnswer(t, boseFiles())
+	if !preinstallTestApp().preserveBoseSettings("192.0.2.1") || f.reads != 2 {
+		t.Fatalf("no copy after a second read (reads=%d)", f.reads)
+	}
+}
+
+// A copy without the file that holds the logins is no complete copy, and a
+// later, better one replaces it as long as STR is not on the speaker (#2829).
+func TestPreserveBoseSettingsReplacesAnIncompleteCopy(t *testing.T) {
+	f := newFakeBoseSpeaker(t)
+	a := preinstallTestApp()
+	f.sources = deezerSources
+	f.out = speakerAnswer(t, map[string][]byte{"1/Presets.xml": []byte("<presets/>")})
+	if a.preserveBoseSettings("192.0.2.1") || f.reads != 2 {
+		t.Fatalf("a copy without the logins counted as complete (reads=%d)", f.reads)
+	}
+	if i := a.BoseBackupFor("192.0.2.1"); !i.Found || !i.Incomplete {
+		t.Errorf("info = %+v, want found and incomplete", i)
+	}
+	archive := filepath.Join(f.dir, "AABBCCDDEEFF.tar.gz")
+	partial, err := os.ReadFile(archive)
+	if err != nil {
+		t.Fatal("the partial copy was not kept")
+	}
+	full := speakerAnswer(t, boseFiles())
+	f.out = "STR_BOSE_COPY_WITH_STR\n" + full
+	if a.preserveBoseSettings("192.0.2.1") {
+		t.Error("a copy taken with STR on the speaker replaced the first one")
+	}
+	if now, _ := os.ReadFile(archive); string(now) != string(partial) {
+		t.Error("the first copy was changed with STR on the speaker")
+	}
+	f.out = full
+	if !a.preserveBoseSettings("192.0.2.1") {
+		t.Fatal("the complete copy was not taken")
+	}
+	b, _ := os.ReadFile(archive)
+	if files, err := readBoseArchive(b); err != nil || !boseHasLogins(files) {
+		t.Errorf("logins missing after the replacement (err=%v)", err)
+	}
+	reads := f.reads
+	if !a.preserveBoseSettings("192.0.2.1") || f.reads != reads {
+		t.Error("a complete copy was read again")
+	}
+}
+
+func TestBoseListsAccounts(t *testing.T) {
+	for in, want := range map[string]bool{
+		deezerSources: true,
+		`<sourceItem source="AUX" sourceAccount="AUX"/>`:                        false,
+		`<sourceItem source="DEEZER" sourceAccount=""/>`:                        false,
+		`<sourceItem source="SPOTIFY" sourceAccount="SpotifyConnectUserName"/>`: false,
+	} {
+		if got := boseListsAccounts([]byte(in)); got != want {
+			t.Errorf("%s: %v", in, got)
+		}
 	}
 }

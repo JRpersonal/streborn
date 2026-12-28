@@ -1843,6 +1843,8 @@
   "setup.stickLargeFat32": "這是大容量隨身碟（超過 32 GB）。大容量隨身碟常常被格式化成喇叭讀不到的形式。準備過程中會把它重新格式化成相容的 FAT32；隨身碟上的資料會全部消失。",
   "setup.installDone": "STR 已安裝在喇叭上並且正在執行。",
   "setup.installDoneHint": "切換到「{{musicTab}}」分頁就可以開始播放。",
+  "setup.boseCopySaved": "喇叭的 Bose 設定已儲存在這台電腦上。移除 STR 時可以還原。",
+  "setup.boseCopyMissing": "無法完整儲存喇叭的 Bose 設定。STR 仍可正常使用，但移除 STR 時可能無法還原這些設定。",
   "setup.installedEngineMissing": "ST Reborn 已安裝並執行中。只有 Spotify 元件還沒放到喇叭上：在應用程式裡執行一次喇叭更新，它就會補上。",
   "setup.playHowTitle": "怎麼播放音樂",
   "setup.playHowStep1": "在「{{musicTab}}」分頁裡，把你的電台或 Spotify 放到 1 到 6 號鍵上。",

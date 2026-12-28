@@ -1843,6 +1843,8 @@
   "setup.stickLargeFat32": "Este é um pendrive grande (mais de 32 GB). Pendrives grandes costumam ser formatados de um jeito que a caixa de som não consegue ler. Ele será reformatado num FAT32 compatível durante a preparação; todos os dados do pendrive serão perdidos.",
   "setup.installDone": "O STR está instalado e rodando na caixa de som.",
   "setup.installDoneHint": "Vá para a aba {{musicTab}} para começar a tocar.",
+  "setup.boseCopySaved": "Os ajustes da Bose da caixa de som estão salvos neste computador. Remover o STR pode restaurá-los.",
+  "setup.boseCopyMissing": "Não foi possível salvar por completo os ajustes da Bose da caixa de som. O STR funciona mesmo assim, mas talvez Remover o STR não consiga restaurá-los.",
   "setup.installedEngineMissing": "O ST Reborn está instalado e rodando. Só o componente do Spotify ainda não está na caixa de som: faça uma vez a atualização da caixa de som pelo app e ele será entregue.",
   "setup.playHowTitle": "Como tocar música",
   "setup.playHowStep1": "Na aba {{musicTab}}, coloque suas estações de rádio ou o Spotify nos botões 1 a 6.",
