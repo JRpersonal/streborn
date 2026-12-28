@@ -90,6 +90,7 @@ var (
 	boseBackupIDFn     = boseBackupDeviceID
 	boseBackupSources  = func(host string) []byte { return readBoxAnswer(host, "/sources", "sources") }
 	boseBackupPause    = 3 * time.Second
+	boseAwaitLimit     = time.Minute
 )
 
 // boseBackupMeta lies next to the archive and says what it is a copy of.
@@ -101,8 +102,8 @@ type boseBackupMeta struct {
 	Files    int       `json:"files"`
 	// WithSTR: STR was already on the speaker when the copy was taken.
 	WithSTR bool `json:"withSTR,omitempty"`
-	// Incomplete: the speaker lists music services with an account, but the
-	// file with their logins was not among what it sent.
+	// Incomplete: the file with the logins of the music services was not among
+	// what the speaker sent, and it lists such a service or did not say.
 	Incomplete bool `json:"incomplete,omitempty"`
 }
 
@@ -255,6 +256,28 @@ func writePrivateFile(p string, b []byte) error {
 	return nil
 }
 
+// awaitBoseService waits until the Bose software says who the speaker is and
+// lists its sources. After a restart SSH is up well before that, and the
+// copies taken before the first write (presets, settings) ask both. A speaker
+// that stays silent costs the install the limit and nothing else.
+func (a *App) awaitBoseService(host string) bool {
+	start := time.Now()
+	for {
+		id, _, _ := boseBackupIDFn(host)
+		if id != "" && len(boseBackupSources(host)) > 0 {
+			if d := time.Since(start); d > boseBackupPause {
+				a.logger.Info("bose-backup: waited for the speaker's Bose software", "host", host, "seconds", int(d.Seconds()))
+			}
+			return true
+		}
+		if time.Since(start) >= boseAwaitLimit {
+			a.logger.Warn("bose-backup: the speaker's Bose software does not answer, going on without it", "host", host, "knowsID", id != "")
+			return false
+		}
+		time.Sleep(boseBackupPause)
+	}
+}
+
 // readBoseSettings reads the settings folder once: its files, and whether STR
 // was on the speaker already.
 func readBoseSettings(host string) (files map[string][]byte, withSTR bool, err error) {
@@ -309,7 +332,10 @@ func (a *App) preserveBoseSettings(host string) bool {
 		a.logger.Warn("bose-backup: no folder for the copy on this computer", "err", err)
 		return false
 	}
-	wantLogins := boseListsAccounts(boseBackupSources(host))
+	// No answer about the sources is no proof that there are no logins: then
+	// the copy has to hold their file as well to count as complete.
+	sources := boseBackupSources(host)
+	wantLogins := len(sources) == 0 || boseListsAccounts(sources)
 	replacing := false
 	if have, err := os.ReadFile(archive); err == nil {
 		old, err := readBoseArchive(have)

@@ -26,7 +26,7 @@ type fakeBoseSpeaker struct {
 
 func newFakeBoseSpeaker(t *testing.T) *fakeBoseSpeaker {
 	t.Helper()
-	f := &fakeBoseSpeaker{id: "AABBCCDDEEFF", dir: filepath.Join(t.TempDir(), "bose-backups")}
+	f := &fakeBoseSpeaker{id: "AABBCCDDEEFF", sources: "<sources/>", dir: filepath.Join(t.TempDir(), "bose-backups")}
 	r, w, d, i := boseBackupSSHRead, boseBackupSSHWrite, boseBackupDirFn, boseBackupIDFn
 	src, pause := boseBackupSources, boseBackupPause
 	boseBackupSources, boseBackupPause = func(string) []byte { return []byte(f.sources) }, 0
@@ -270,5 +270,50 @@ func TestBoseListsAccounts(t *testing.T) {
 		if got := boseListsAccounts([]byte(in)); got != want {
 			t.Errorf("%s: %v", in, got)
 		}
+	}
+}
+
+// After a restart SSH answers before the Bose software does (#2829).
+func TestAwaitBoseService(t *testing.T) {
+	newFakeBoseSpeaker(t)
+	limit := boseAwaitLimit
+	t.Cleanup(func() { boseAwaitLimit = limit })
+	a := preinstallTestApp()
+	asked := 0
+	boseBackupIDFn = func(string) (string, string, string) {
+		asked++
+		if asked < 3 {
+			return "", "", ""
+		}
+		return "AABBCCDDEEFF", "", ""
+	}
+	boseBackupSources = func(string) []byte {
+		if asked < 5 {
+			return nil
+		}
+		return []byte("<sources/>")
+	}
+	if !a.awaitBoseService("192.0.2.1") || asked != 5 {
+		t.Errorf("asked %d times, want it to wait for both answers", asked)
+	}
+	boseAwaitLimit = 0
+	boseBackupSources = func(string) []byte { return nil }
+	if a.awaitBoseService("192.0.2.1") {
+		t.Error("a silent speaker counts as ready")
+	}
+}
+
+func TestPreserveBoseSettingsWithoutAnAnswerAboutTheSources(t *testing.T) {
+	f := newFakeBoseSpeaker(t)
+	f.sources = ""
+	files := boseFiles()
+	delete(files, "1/Sources.xml")
+	f.out = speakerAnswer(t, files)
+	a := preinstallTestApp()
+	if a.preserveBoseSettings("192.0.2.1") {
+		t.Error("a copy without the logins counts as complete although the speaker said nothing about its sources")
+	}
+	if i := a.BoseBackupFor("192.0.2.1"); !i.Found || !i.Incomplete {
+		t.Errorf("info = %+v, want found and incomplete", i)
 	}
 }
