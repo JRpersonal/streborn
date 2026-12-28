@@ -77,15 +77,32 @@ func (s *Speaker) Handler() http.Handler {
 	// The phone page's stream source browsing (docs/STREAM-SOURCE.md): a
 	// SiriusXM server in the home network, the same handlers and contract the
 	// stick agent serves (internal/streamsource). The LAN-only gate is the
-	// GuardHandler around this mux in cmd/pi.
-	mux.HandleFunc("GET /api/streamsource/stations", streamsource.StationsHandler(s.logger))
-	mux.HandleFunc("GET /api/streamsource/playback", streamsource.PlaybackHandler(s.logger))
+	// GuardHandler around this mux in cmd/pi. The client allows a sidecar on
+	// this same machine (its LAN address is one of ours) and follows no
+	// redirects.
+	streamSource := s.streamSourceClient()
+	mux.HandleFunc("GET /api/streamsource/stations", streamsource.StationsHandler(s.logger, streamSource))
+	mux.HandleFunc("GET /api/streamsource/playback", streamsource.PlaybackHandler(s.logger, streamSource))
 
 	// The phone remote: the page at "/", plus its PWA manifest, icons and
 	// share registry, stamped with this speaker's name.
 	webui.NewPhoneSite(s.Name).Register(mux)
 	mux.HandleFunc("/api/", s.handleUnsupported)
 	return mux
+}
+
+// streamSourceClient returns the HTTP client for the phone page's stream
+// source calls: the test client set on the Speaker, or netutil.GuardedClient
+// with no redirect followed. The guard refuses loopback and link-local
+// targets, while the Pi's own LAN address stays allowed because the sidecar
+// may run on this same machine.
+func (s *Speaker) streamSourceClient() *http.Client {
+	if s.streamSourceHTTPClient != nil {
+		return s.streamSourceHTTPClient
+	}
+	c := netutil.GuardedClient(streamsource.ClientTimeout)
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return c
 }
 
 // ---- JSON helpers ----

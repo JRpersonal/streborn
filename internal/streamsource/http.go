@@ -13,6 +13,10 @@ package streamsource
 // Both handlers make the speaker fetch the address the caller names, so they
 // must only be reachable from the home network: the agent wraps them in its
 // LAN-only gate and the Pi's whole handler sits behind webui.GuardHandler.
+// The caller also passes the HTTP client, so each speaker uses its own dial
+// guard: the agent refuses its own addresses (netutil.OutboundClient) and the
+// Pi also allows a sidecar on the same machine (netutil.GuardedClient, since
+// the Pi may host the sidecar itself). Neither follows redirects.
 
 import (
 	"context"
@@ -24,13 +28,13 @@ import (
 	"time"
 )
 
-// requestTimeout bounds one call to the stream server, with the client's own
-// 6 second timeout on each request inside it.
+// requestTimeout bounds one handler call, with the client's own 6 second
+// timeout (ClientTimeout) on each request inside it.
 const requestTimeout = 7 * time.Second
 
 // StationsHandler answers GET /api/streamsource/stations and reads the
-// server's station list.
-func StationsHandler(logger *slog.Logger) http.HandlerFunc {
+// server's station list through client.
+func StationsHandler(logger *slog.Logger, client *http.Client) http.HandlerFunc {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -44,7 +48,7 @@ func StationsHandler(logger *slog.Logger) http.HandlerFunc {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
 		defer cancel()
-		stations, err := Stations(ctx, base)
+		stations, err := Stations(ctx, client, base)
 		if err != nil {
 			logger.Warn("stream source: could not read the station list", "url", base, "err", err)
 			writeError(w, http.StatusBadGateway, "stream-source-failed", err.Error())
@@ -58,11 +62,11 @@ func StationsHandler(logger *slog.Logger) http.HandlerFunc {
 }
 
 // PlaybackHandler answers GET /api/streamsource/playback and resolves how the
-// speaker starts one station. A direct-audio station answers its stream
-// endpoint without a request to the server; a "json" station's metadata
-// endpoint is read here, because the phone's browser cannot read a server in
-// the LAN from the speaker's origin.
-func PlaybackHandler(logger *slog.Logger) http.HandlerFunc {
+// speaker starts one station, with JSON metadata read through client. A
+// direct-audio station answers its stream endpoint without a request to the
+// server; a "json" station's metadata endpoint is read here, because the
+// phone's browser cannot read a server in the LAN from the speaker's origin.
+func PlaybackHandler(logger *slog.Logger, client *http.Client) http.HandlerFunc {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -89,7 +93,7 @@ func PlaybackHandler(logger *slog.Logger) http.HandlerFunc {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
 		defer cancel()
-		playback, err := ResolvePlayback(ctx, base, id, streamType)
+		playback, err := ResolvePlayback(ctx, client, base, id, streamType)
 		if err != nil {
 			logger.Warn("stream source: could not resolve the playback address", "url", base, "id", id, "type", streamType, "err", err)
 			writeError(w, http.StatusBadGateway, "stream-source-failed", err.Error())

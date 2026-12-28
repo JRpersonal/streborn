@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/JRpersonal/streborn/internal/streamsource"
 )
 
 // The phone page's stream source calls (streamsource.go): the station list and
@@ -16,7 +18,12 @@ import (
 
 func newStreamSourceServer(t *testing.T) *Server {
 	t.Helper()
-	return &Server{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	// The stream servers here are httptest servers on loopback, which the
+	// production client refuses (netutil.OutboundClient).
+	return &Server{
+		logger:                 slog.New(slog.NewTextHandler(io.Discard, nil)),
+		streamSourceHTTPClient: &http.Client{Timeout: streamsource.ClientTimeout},
+	}
 }
 
 func fakeStreamServer(t *testing.T) *httptest.Server {
@@ -114,5 +121,29 @@ func TestStreamSourceIsLANOnlyAndValidatesInput(t *testing.T) {
 		if rr.Code != tc.code {
 			t.Errorf("%s: got %d, want %d (body %s)", tc.name, rr.Code, tc.code, rr.Body.String())
 		}
+	}
+}
+
+// The agent's production client is netutil.OutboundClient: it refuses the
+// speaker's own addresses (here a loopback httptest server), so a caller in
+// the network cannot make the speaker call its own services.
+func TestStreamSourceRefusesTheSpeakersOwnAddress(t *testing.T) {
+	s := newStreamSourceServer(t)
+	s.streamSourceHTTPClient = nil
+	up := fakeStreamServer(t)
+	rr := streamSourceReq(t, s, "/api/streamsource/stations?url="+up.URL, "192.168.1.20:5000", nil)
+	if rr.Code != http.StatusBadGateway {
+		t.Fatalf("loopback upstream with the guarded client = %d, want 502 (body %s)", rr.Code, rr.Body.String())
+	}
+	rr = streamSourceReq(t, s, "/api/streamsource/playback?url="+up.URL+"&id=show&type=json", "192.168.1.20:5000", nil)
+	if rr.Code != http.StatusBadGateway {
+		t.Fatalf("loopback playback with the guarded client = %d, want 502 (body %s)", rr.Code, rr.Body.String())
+	}
+	if streamSourceClient.CheckRedirect == nil {
+		t.Fatal("the agent's stream source client must follow no redirects")
+	}
+	req := httptest.NewRequest(http.MethodGet, "http://192.0.2.10:8765/", nil)
+	if err := streamSourceClient.CheckRedirect(req, nil); err != http.ErrUseLastResponse {
+		t.Fatalf("CheckRedirect = %v, want http.ErrUseLastResponse", err)
 	}
 }

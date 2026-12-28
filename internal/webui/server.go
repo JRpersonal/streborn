@@ -1526,6 +1526,11 @@ type Server struct {
 	// tests whose media server is an httptest server on loopback, which the
 	// production guard refuses. nil means the guarded trackProbeClient.
 	trackProbeClient *http.Client
+	// streamSourceHTTPClient replaces the guarded client of the phone page's
+	// stream source calls in tests whose stream server is an httptest server
+	// on loopback, which the production guard refuses. nil means
+	// streamSourceClient (streamsource.go).
+	streamSourceHTTPClient *http.Client
 	// staleKeyNoticeFn replaces the speaker-display notice of a stale folder
 	// key in tests. nil = oled.Show.
 	staleKeyNoticeFn func(slot int)

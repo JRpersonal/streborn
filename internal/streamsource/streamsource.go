@@ -22,6 +22,11 @@ import (
 	"time"
 )
 
+// ClientTimeout bounds one call to the stream server. The caller supplies the
+// HTTP client (StationsHandler and PlaybackHandler take it), so the agent and
+// the Pi each use their dial guard and follow no redirects.
+const ClientTimeout = 6 * time.Second
+
 // Station is the public, provider-neutral station-list item. ID is opaque and
 // is only sent back to the stream source.
 type Station struct {
@@ -61,13 +66,15 @@ func stationStreamURL(root, stationID string) string {
 }
 
 // Stations reads the server's station list from GET {base}/api/stations. The
-// answer is a JSON array or an object with a stations array.
-func Stations(ctx context.Context, baseURL string) ([]Station, error) {
+// answer is a JSON array or an object with a stations array. The client must
+// refuse unsafe targets and redirects (netutil.OutboundClient on the agent,
+// netutil.GuardedClient with CheckRedirect on the Pi).
+func Stations(ctx context.Context, client *http.Client, baseURL string) ([]Station, error) {
 	root, err := Base(baseURL)
 	if err != nil {
 		return nil, err
 	}
-	body, err := get(ctx, root+"/api/stations")
+	body, err := get(ctx, client, root+"/api/stations")
 	if err != nil {
 		return nil, fmt.Errorf("read stream stations: %w", err)
 	}
@@ -103,7 +110,7 @@ func Stations(ctx context.Context, baseURL string) ([]Station, error) {
 // audio stations (stream_type "audio" or empty) resolve to the station's
 // stream endpoint without requesting it; only "json" metadata endpoints are
 // read here.
-func ResolvePlayback(ctx context.Context, baseURL, stationID, streamType string) (Playback, error) {
+func ResolvePlayback(ctx context.Context, client *http.Client, baseURL, stationID, streamType string) (Playback, error) {
 	stationID = strings.TrimSpace(stationID)
 	if stationID == "" {
 		return Playback{}, fmt.Errorf("a station id is required")
@@ -123,7 +130,7 @@ func ResolvePlayback(ctx context.Context, baseURL, stationID, streamType string)
 		return Playback{}, fmt.Errorf("stream server declared unsupported stream_type %q", streamType)
 	}
 
-	body, err := get(ctx, endpoint)
+	body, err := get(ctx, client, endpoint)
 	if err != nil {
 		return Playback{}, fmt.Errorf("read playback metadata: %w", err)
 	}
@@ -151,18 +158,16 @@ func ResolvePlayback(ctx context.Context, baseURL, stationID, streamType string)
 	return Playback{StreamURL: streamURL, Title: title}, nil
 }
 
-// get reads a small JSON reply without following redirects, so a stream
-// server cannot send the speaker somewhere else.
-func get(ctx context.Context, requestURL string) ([]byte, error) {
+// get reads a small JSON reply through the caller's client. The client is
+// responsible for the dial guard, the timeout and for not following redirects,
+// so a stream server cannot send the speaker somewhere else.
+func get(ctx context.Context, client *http.Client, requestURL string) ([]byte, error) {
+	if client == nil {
+		return nil, fmt.Errorf("no HTTP client")
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {
 		return nil, err
-	}
-	client := &http.Client{
-		Timeout: 6 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
 	}
 	resp, err := client.Do(req)
 	if err != nil {

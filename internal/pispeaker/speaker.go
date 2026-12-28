@@ -154,6 +154,12 @@ type Speaker struct {
 	recent   *recent.Store
 	player   Player
 
+	// streamSourceHTTPClient replaces the guarded client of the phone page's
+	// stream source calls in tests whose stream server is an httptest server
+	// on loopback, which the guard refuses. nil means streamSourceClient
+	// (http.go).
+	streamSourceHTTPClient *http.Client
+
 	// opMu serialises playback control while the player may wait on the
 	// network. The state lock mu is never held across those waits, so status
 	// and version requests stay fast.
