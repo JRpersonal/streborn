@@ -925,9 +925,20 @@ func captureFailReason(err error) string {
 	}
 }
 
+// captureQuickTries looks follow an accepted login, captureQuickWait apart.
+// Variables for the tests.
+var (
+	captureQuickTries = 4
+	captureQuickWait  = time.Second
+)
+
 // captureLoop watches the active account and snapshots its credential whenever a
 // new account taps the device (go-librespot rewrites state.json on each tap). Low
 // NAND wear: it only writes on an account change or a missing copy.
+//
+// A login the engine just accepted (captureNow) is looked at right away and
+// again shortly after: the engine reports it a moment before /status names the
+// account and state.json holds it. The ticker stays the safety net.
 func (m *Manager) captureLoop(ctx context.Context) {
 	t := time.NewTicker(15 * time.Second)
 	defer t.Stop()
@@ -935,10 +946,22 @@ func (m *Manager) captureLoop(ctx context.Context) {
 	// The last failure that was logged, so a capture that keeps failing every
 	// 15 s says so once, not every tick.
 	failedUser, failedErr := "", ""
+	soon := time.NewTimer(time.Hour)
+	soon.Stop()
+	defer soon.Stop()
+	quick := 0
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-m.captureNow:
+			quick = captureQuickTries
+			soon.Reset(captureQuickWait)
+			continue
+		case <-soon.C:
+			if quick--; quick > 0 {
+				soon.Reset(captureQuickWait)
+			}
 		case <-t.C:
 		}
 		user := m.currentUsername(ctx)

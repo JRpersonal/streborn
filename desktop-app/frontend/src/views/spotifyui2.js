@@ -80,9 +80,23 @@ export function renderSpotifyUi2(d) {
   startTicker();
 }
 
+// Somebody who connects another account in the Spotify app with this page open
+// saw the old one until the next visit (#1587). So the logins are asked again
+// while the page is open: without the "Checking" state, and only when a repaint
+// takes nothing away from the user (an open fold, the keyboard focus).
+const ASK_AGAIN_S = 15;
+let sinceAsked = 0;
+
+function maySilentlyRefresh() {
+  const root = $('sp2Accounts');
+  return !!root && !accounts.busy && document.visibilityState !== 'hidden'
+    && !root.contains(document.activeElement) && !root.querySelector('details[open]');
+}
+
 // startTicker follows the shared state while the view is open: the status poll
 // keeps what plays current on every view of the shell, and a speaker picked in
-// the sidebar changes whose keys these are. Reads state only, asks no speaker.
+// the sidebar changes whose keys these are. That reads state only; the logins
+// are asked again every ASK_AGAIN_S seconds.
 function startTicker() {
   if (ticker) return;
   ticker = setInterval(() => {
@@ -92,6 +106,7 @@ function startTicker() {
       return;
     }
     paintKeys(false);
+    if (++sinceAsked >= ASK_AGAIN_S && maySilentlyRefresh()) refreshAccounts({ quiet: true });
   }, 1000);
 }
 
@@ -186,14 +201,17 @@ export { keysKnownFor };
 
 // refreshAccounts asks every STR speaker for its Spotify login, all at once,
 // offline ones excepted. The answers also feed the names a preset tile draws.
-export async function refreshAccounts() {
+export async function refreshAccounts({ quiet = false } = {}) {
   const gen = ++accounts.gen;
+  sinceAsked = 0;
   const boxes = ((deps.strBoxes ? deps.strBoxes() : []) || []).map((b) => {
     const live = (state.boxes || []).find((x) => x && x.host === b.host && x.port === b.port);
     return { ...b, offline: !!(live && live.offline) };
   });
-  accounts.busy = true;
-  paintAccounts();
+  if (!quiet) {
+    accounts.busy = true;
+    paintAccounts();
+  }
   // Whose login each speaker keeps, asked alongside: a speaker that is not
   // signed in right now names no account in its own answer. An app without
   // the call, or a failed one, leaves the rows as they were before it.
@@ -235,6 +253,7 @@ export async function refreshAccounts() {
   boxes.forEach((b, i) => { if (replies[i].status === 'fulfilled') blocked[b.host] = blockedReasonsFromReply(replies[i].value); });
   accounts.blocked = blocked;
   const reply = (i) => (replies[i].status === 'fulfilled' ? replies[i].value : null);
+  const before = JSON.stringify(accounts.model);
   accounts.model = spotifyAccountsModel(boxes.map((b, i) => ({
     host: b.host, port: b.port, name: labelOf(b), offline: b.offline, reply: reply(i), held: held[b.host], stored: stored[b.host], presets: keysKnownFor(b),
   })), names);
@@ -242,7 +261,8 @@ export async function refreshAccounts() {
   // and the copy choice then label an account as the list does.
   accounts.rows = boxes.map((b, i) => accountRow(b, reply(i), names, stored[b.host], keysKnownFor(b)));
   accounts.busy = false;
-  paintAccounts();
+  // The user may have opened a fold while the speakers were asked.
+  if (!quiet || (JSON.stringify(accounts.model) !== before && maySilentlyRefresh())) paintAccounts();
   return accounts.rows;
 }
 

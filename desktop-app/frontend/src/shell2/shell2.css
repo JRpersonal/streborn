@@ -2257,6 +2257,7 @@ html.ui2 #view-spotify .sp2-acct-plan { font-size: var(--u-fs-sm); color: var(--
 html.ui2 #view-spotify .sp2-acct-line { margin: 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); overflow-wrap: anywhere; }
 html.ui2 #view-spotify .sp2-acct-line.sp2-muted { color: var(--u-muted); }
 html.ui2 #view-spotify .sp2-acct-main summary { padding-block: 10px; font-size: var(--u-fs-md); line-height: 20px; }
+html.ui2 #view-spotify .sp2-acct-main .spotify-refused-more p { font-size: var(--u-fs-md); line-height: 1.5; }
 html.ui2 #view-spotify .sp2-acct-x { flex: 0 0 auto; color: var(--u-danger); }
 html.ui2 #view-spotify .sp2-acct-x:hover { background: var(--u-raised); }
 html.ui2 #view-spotify .sp2-acct-ways { display: flex; flex-wrap: wrap; gap: var(--u-space-2); margin: 0; }
