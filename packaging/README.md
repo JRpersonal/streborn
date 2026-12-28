@@ -68,9 +68,11 @@ winget only accepts updates for a package that already exists in
 4. Store it in this repository as **`WINGET_TOKEN`**.
 
 From then on each release opens a pull request in `microsoft/winget-pkgs`
-with the new version; the winget maintainers merge it. Our own open pull
-requests for older versions are closed then
-(`.github/scripts/winget-close-superseded.sh`).
+with the new version; the winget maintainers merge it. A package whose earlier
+version is still under review there is left out
+(`.github/scripts/winget-under-review.sh`): closing that pull request for a newer
+one would only restart the wait. The next release after the decision submits
+again, and after 21 days of waiting the job shows a warning.
 
 The second package, **`JRpersonal.strctl`**, needs no prepared folder: the
 release job writes its manifests like the app's and submits them with
