@@ -7,7 +7,8 @@
 // It draws from the shared state the Radio tiles use (state.presets, the
 // speaker's own keys, state.activePresetSlot), so it asks the speaker
 // nothing. That state belongs to the speaker you control: for any other
-// speaker, and for one without keys, the strip stays away.
+// speaker, and for one without keys, the strip stays away. The number in front
+// of a name is drawn by speaker.css: the button's own name says "Key 2".
 
 import { t } from '../../i18n/index.js';
 import { state } from '../../state.js';
@@ -32,7 +33,7 @@ export function keyStripHTML(keys) {
     const label = `${keyLabel(k.slot, t)}: ${what}`;
     return `<button type="button" class="sps-key${k.on ? ' is-on' : ''}${k.name ? '' : ' is-empty'}" data-slot="${k.slot}"`
       + ` aria-label="${escapeAttr(label)}" title="${escapeAttr(what)}"${k.on ? ' aria-current="true"' : ''}>`
-      + `<span class="sps-key-n" aria-hidden="true">${k.slot}</span><span class="sps-key-name" aria-hidden="true">${escapeHtml(what)}</span></button>`;
+      + `<span class="sps-key-name">${escapeHtml(what)}</span></button>`;
   }).join('');
 }
 
