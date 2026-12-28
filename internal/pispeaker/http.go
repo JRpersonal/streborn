@@ -13,6 +13,7 @@ import (
 
 	"github.com/JRpersonal/streborn/internal/netutil"
 	"github.com/JRpersonal/streborn/internal/presets"
+	"github.com/JRpersonal/streborn/internal/streamsource"
 	"github.com/JRpersonal/streborn/internal/webui"
 )
 
@@ -72,6 +73,13 @@ func (s *Speaker) Handler() http.Handler {
 	mux.HandleFunc("GET /api/queue/mode", s.handleQueueMode)
 	mux.HandleFunc("GET /api/stick/status", s.handleStickStatus)
 	mux.HandleFunc("GET /api/debug/state", s.handleDebugState)
+
+	// The phone page's stream source browsing (docs/STREAM-SOURCE.md): a
+	// SiriusXM server in the home network, the same handlers and contract the
+	// stick agent serves (internal/streamsource). The LAN-only gate is the
+	// GuardHandler around this mux in cmd/pi.
+	mux.HandleFunc("GET /api/streamsource/stations", streamsource.StationsHandler(s.logger))
+	mux.HandleFunc("GET /api/streamsource/playback", streamsource.PlaybackHandler(s.logger))
 
 	// The phone remote: the page at "/", plus its PWA manifest, icons and
 	// share registry, stamped with this speaker's name.

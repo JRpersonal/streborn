@@ -2399,6 +2399,10 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/iheart/account", s.handleNativeAccount("IHEART"))
 	mux.HandleFunc("/api/pandora/stations", s.handlePandoraStations)
 	mux.HandleFunc("/api/pandora/play", s.handlePandoraPlay)
+	// The phone page's stream source browsing (streamsource.go): a SiriusXM
+	// server in the home network, the same contract the desktop app reads.
+	mux.HandleFunc("/api/streamsource/stations", s.handleStreamSourceStations)
+	mux.HandleFunc("/api/streamsource/playback", s.handleStreamSourcePlayback)
 	mux.HandleFunc("/api/deezer/account", s.handleDeezerAccount)
 	mux.HandleFunc("/api/deezer/recheck", s.handleDeezerRecheck)
 	mux.HandleFunc("/api/deezer/play", s.handleDeezerPlay)
