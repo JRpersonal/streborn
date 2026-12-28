@@ -42,6 +42,12 @@ test.describe('nothing but the search', () => {
   test('no empty card', async ({ phone }) => {
     const { page } = phone;
     await openFind(page);
-    await expect(page.locator('#panelBrowse .card:visible')).toHaveCount(1);
+    // Two fixed cards stay on the Find tab: the search card and the stream
+    // source fold (a SiriusXM server in the home network, docs/STREAM-SOURCE.md).
+    // The three sections that can be empty (favourites, Pandora, the music
+    // library) show no card at all.
+    await expect(page.locator('#panelBrowse .card:visible')).toHaveCount(2);
+    expect(await cardOf(page, 'streamSourceDetails')).toBe('streamSourceCard');
+    for (const id of ['favCard', 'pandoraCard', 'browseCard']) await expect(page.locator(`#${id}`)).toBeHidden();
   });
 });
