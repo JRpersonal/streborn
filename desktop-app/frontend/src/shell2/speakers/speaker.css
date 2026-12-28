@@ -3,14 +3,23 @@
    which live in #view-settings (#ui2SpkPanels) and hold the classic settings
    body sorted into one wrapper per tab. Under html.ui2 only. */
 
-html.ui2 #ui2SpkPage { margin-top: var(--u-space-4); }
+html.ui2 #ui2SpkPage { margin-top: var(--u-space-2); }
 html.ui2 #ui2SpkPage[hidden] { display: none; }
 html.ui2 #ui2SpkPage .sps-head {
   display: flex;
   align-items: flex-start;
   gap: var(--u-space-2) var(--u-space-4);
 }
-html.ui2 #ui2SpkPage .sps-head-text { flex: 1 1 auto; min-width: 0; }
+/* Name, model and state share one line where they fit. */
+html.ui2 #ui2SpkPage .sps-head-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u-space-1) var(--u-space-3);
+  min-width: 0;
+  min-height: var(--u-target);
+}
 html.ui2 #ui2SpkPage .sps-head-actions { flex: 0 0 auto; display: flex; gap: var(--u-space-2); }
 html.ui2 #ui2SpkPage .sps-name {
   margin: 0;
@@ -22,12 +31,12 @@ html.ui2 #ui2SpkPage .sps-name {
 }
 html.ui2 #ui2SpkPage .sps-meta,
 html.ui2 #ui2SpkPage .sps-none {
-  margin: var(--u-space-1) 0 0;
+  margin: 0;
   color: var(--u-muted);
   font-size: var(--u-fs-md);
 }
 /* Half of a stereo pair: the way to the other half's own page. */
-html.ui2 #ui2SpkPage .sps-half { margin: var(--u-space-2) 0 0; }
+html.ui2 #ui2SpkPage .sps-half { margin: 0; }
 html.ui2 #ui2SpkPage .sps-half[hidden] { display: none; }
 /* The state line: the pill in words, the chips, what the speaker plays. */
 html.ui2 #ui2SpkPage .sps-state {
@@ -35,7 +44,7 @@ html.ui2 #ui2SpkPage .sps-state {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--u-space-1) var(--u-space-2);
-  margin: var(--u-space-2) 0 0;
+  margin: 0;
   color: var(--u-text);
   font-size: var(--u-fs-md);
 }
@@ -52,6 +61,38 @@ html.ui2 #ui2SpkPage #settingsRefreshBtn {
   background: var(--u-raised);
   color: var(--u-text);
 }
+/* The six keys, above the tabs (keystrip.js): quiet tiles in one row, two rows
+   of three in a narrow page. The key that plays is filled and carries its name
+   in semibold, so it never rests on colour alone. */
+html.ui2 #ui2SpkPage .sps-keys {
+  display: grid;
+  /* Under 820px the middle term turns positive and asks for a third. */
+  grid-template-columns: repeat(auto-fit, minmax(max(126px, min(30%, (820px - 100%) * 999)), 1fr));
+  gap: var(--u-space-2);
+  margin-top: var(--u-space-3);
+}
+html.ui2 #ui2SpkPage .sps-key {
+  display: flex;
+  align-items: center;
+  gap: var(--u-space-2);
+  min-width: 0;
+  min-height: var(--u-target);
+  padding: 0 var(--u-space-3);
+  border: 1px solid var(--u-raised-edge);
+  border-radius: var(--u-radius);
+  background: var(--u-surface);
+  color: var(--u-text);
+  font-family: var(--u-font);
+  font-size: var(--u-fs-md);
+  text-align: start;
+  cursor: pointer;
+}
+html.ui2 #ui2SpkPage .sps-key:hover { background: var(--u-raised); }
+html.ui2 #ui2SpkPage .sps-key.is-on { border-color: var(--u-accent); background: var(--u-selected); font-weight: var(--u-fw-semibold); }
+html.ui2 #ui2SpkPage .sps-key.is-empty { border-style: dashed; color: var(--u-muted); }
+html.ui2 #ui2SpkPage .sps-key-n { flex: 0 0 auto; color: var(--u-muted); font-variant-numeric: tabular-nums; }
+html.ui2 #ui2SpkPage .sps-key-name { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+html.ui2 #ui2SpkPage .sps-group { margin: var(--u-space-2) 0 0; color: var(--u-muted); font-size: var(--u-fs-md); }
 /* The tabs: the selected one is underlined in the accent, bold and
    aria-selected, so its state never rests on colour alone. They wrap rather
    than scroll at a larger text size. */
@@ -59,7 +100,7 @@ html.ui2 #ui2SpkPage .sps-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--u-space-2);
-  margin-top: var(--u-space-4);
+  margin-top: var(--u-space-2);
   border-bottom: 1px solid var(--u-hairline);
 }
 html.ui2 #ui2SpkPage .sps-tabs[hidden],
@@ -77,8 +118,9 @@ html.ui2 #ui2SpkPage .sps-tab {
 }
 html.ui2 #ui2SpkPage .sps-tab[aria-selected="true"] {
   border-bottom-color: var(--u-accent);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
+html.ui2 #ui2SpkPage .sps-key:focus-visible,
 html.ui2 #ui2SpkPage .sps-tab:focus-visible,
 html.ui2 #ui2SpkPanels .sps-panel:focus-visible,
 html.ui2 #ui2SpkPage #settingsRefreshBtn:focus-visible {
@@ -137,7 +179,7 @@ html.ui2 #ui2SpkPanels .settings-section > summary {
   margin: 0 0 var(--u-space-2);
   color: var(--u-text);
   font-size: var(--u-fs-md-plus);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 /* "About this speaker" (speaker.js arrangeSpeakerSections): Status, Name and
    Language as one card, and the technical sections in the fold under it.
@@ -324,7 +366,7 @@ html.ui2 #view-settings .reconnect-banner b,
 html.ui2 #view-settings .empty-state-title {
   color: var(--u-text);
   font-size: var(--u-fs-lg);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 html.ui2 #view-settings .reconnect-banner small,
 html.ui2 #view-settings .empty-state-text {
@@ -361,7 +403,7 @@ html.ui2 #ui2SpkPanels .sps-attn-head {
   margin: 0 0 var(--u-space-2);
   color: var(--u-text);
   font-size: var(--u-fs-lg);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 html.ui2 #ui2SpkPanels .sps-attn-list,
 html.ui2 #view-speakers .spl-attn-list {
@@ -417,7 +459,7 @@ html.ui2 #ui2SpkPanels .sps-report .failreport-inner {
 html.ui2 #ui2SpkPanels .sps-report .failreport-title {
   color: var(--u-text);
   font-size: var(--u-fs-lg);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 html.ui2 #ui2SpkPanels .sps-report .muted { color: var(--u-muted); padding: 0; }
 html.ui2 #ui2SpkPanels .sps-report .failreport-text {
@@ -453,7 +495,7 @@ html.ui2 #updateAllOverlay .ua-report .failreport-inner {
 }
 html.ui2 #updateAllOverlay .ua-report .failreport-title {
   color: var(--u-text);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 html.ui2 #updateAllOverlay .ua-report .failreport-title:focus-visible,
 html.ui2 #updateAllOverlay .ua-report .btn:focus-visible,

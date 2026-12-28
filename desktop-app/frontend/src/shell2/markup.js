@@ -90,6 +90,8 @@ export function speakersAreaHTML() {
   return '<div class="spa" id="ui2SpkArea" hidden>'
     + '<div class="spa-head">'
     + `<h2 class="spa-title" id="ui2SpkAreaTitle">${escapeHtml(t('ui2.speakers.title'))}</h2>`
+    // The places beside the title, on its line (discussion #1278).
+    + tabRowHTML({ id: 'ui2SpkSubnav', cls: 'spa-subnav', labelledBy: 'ui2SpkAreaTitle', tabs })
     // Update all speakers, while speakers are due one (updateall.js): the list
     // behind "All speakers" is no longer the page the Speakers tab opens.
     + '<div class="spa-upd" id="ui2SpkUpdAll" hidden>'
@@ -99,7 +101,6 @@ export function speakersAreaHTML() {
     + '<button type="button" class="u-btn u-btn--secondary spa-all" id="ui2SpkAll" data-route="list">'
     + `<span class="spa-all-text">${escapeHtml(t('ui2.speakers.all'))}</span>`
     + '<span class="u-badge" id="ui2SpkAllBadge" hidden></span></button>'
-    + tabRowHTML({ id: 'ui2SpkSubnav', cls: 'spa-subnav', labelledBy: 'ui2SpkAreaTitle', tabs })
     + '</div>'
     + '<div class="sps" id="ui2SpkPage" hidden></div>'
     + '</div>';

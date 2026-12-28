@@ -95,7 +95,7 @@ import { t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../../utils.js';
 import { state } from '../../state.js';
 import { boxIsPi } from '../../boxstate.js';
-import { inStereoPair, pairMemberBoxes, stereoPairsOf } from '../../groups.js';
+import { fixedGroupRoles, inStereoPair, pairMemberBoxes, stereoPairsOf } from '../../groups.js';
 import { speakerTileState } from '../../speakertile.js';
 import { chipHTML, speakerChipKinds, speakerPillKind, statusPillHTML } from '../pill.js';
 import { SPEAKER_TABS, SPEAKER_TAB_LABEL_KEYS, TAB_FALLBACK, normalizeTab, speakerTabs, tabIn } from './routes.js';
@@ -104,6 +104,8 @@ import { connectBusy, listStateNow, noSpeakersState } from '../state.js';
 import { attentionCardHTML, attentionItems, attentionSig, runAttentionAction } from '../attention.js';
 import { openKeyEditorWebhook, paintKeyEditor } from './keyeditor.js';
 import { closeKeyCopyReview } from '../keycopyreview.js';
+import { sameBoxIdentity } from '../../groups.js';
+import { paintKeyStrip } from './keystrip.js';
 import './speaker.css';
 
 const tabId = (tab) => `ui2SpkTab-${tab}`;
@@ -188,6 +190,15 @@ export function speakerHead(box, label) {
   if (!box) return null;
   const name = (typeof label === 'function' ? label(box) : '') || box.friendlyName || box.name || box.host;
   return { name, meta: [box.model, box.host].filter(Boolean).join(' · ') };
+}
+
+// speakerGroupLine says which fixed group the speaker belongs to, in the words
+// of its card on All speakers. '' outside one.
+export function speakerGroupLine(role) {
+  if (!role) return '';
+  return role.role === 'main'
+    ? t('ui2.speakers.list.groupMain', { names: role.members.join(', ') })
+    : t('ui2.speakers.list.groupMember', { name: role.main });
 }
 
 // speakerConfirmTitle is the title of a confirmation that acts on one
@@ -301,6 +312,8 @@ export function speakerFrameHTML(tab = SPEAKER_TABS[0], offered = SPEAKER_TABS) 
     + '</div>'
     + '<div class="sps-head-actions" id="ui2SpkPageActions"></div>'
     + '</div>'
+    + `<div class="sps-keys" role="group" id="ui2SpkKeys" aria-label="${escapeAttr(t('ui2.radio.keysTitle'))}" hidden></div>`
+    + '<p class="sps-group" id="ui2SpkPageGroup" hidden></p>'
     + `<div class="sps-tabs" role="tablist" id="ui2SpkTabs">${tabs}</div>`
     + `<div class="sps-panels" id="ui2SpkPanels">${panels}</div>`;
 }
@@ -339,6 +352,8 @@ let wantedTab = SPEAKER_TABS[0];
 let offeredTabs = SPEAKER_TABS;
 let onTab = null;
 let openFn = null;
+let playKeyFn = null;
+let pageHost = '';
 let hasHead = false;
 let lastState = '';
 let lastHalf = '';
@@ -634,6 +649,17 @@ function wireFrame(root) {
       if (b && typeof openFn === 'function') openFn('speaker', { host: b.dataset.host });
     });
   }
+  const keys = root.querySelector('#ui2SpkKeys');
+  if (keys) {
+    keys.addEventListener('click', (e) => {
+      const b = e.target.closest('.sps-key');
+      if (!b) return;
+      const slot = Number(b.dataset.slot);
+      if (b.classList.contains('is-empty')) {
+        if (typeof openFn === 'function') openFn('speaker', { host: pageHost, key: { slot, mode: 'find' } });
+      } else if (typeof playKeyFn === 'function') playKeyFn(slot);
+    });
+  }
   const tabs = root.querySelector('#ui2SpkTabs');
   if (!tabs) return;
   tabs.addEventListener('click', (e) => {
@@ -727,6 +753,16 @@ export function renderSpeakerPage(root, ctx = {}) {
         : '';
     }
     half.hidden = !other;
+  }
+  playKeyFn = ctx.playKey || null;
+  pageHost = head ? ctx.box.host : '';
+  // The keys belong to the speaker you control, which the page's speaker is.
+  paintKeyStrip(root.querySelector('#ui2SpkKeys'), !!head && !ctx.box.offline && offeredTabs.includes('keys') && sameBoxIdentity(state.currentBox, ctx.box));
+  const group = root.querySelector('#ui2SpkPageGroup');
+  if (group) {
+    const line = head ? speakerGroupLine(fixedGroupRoles(state.zoneLive || {}, state.boxes || [], ctx.label).get(ctx.box.host)) : '';
+    if (group.textContent !== line) group.textContent = line;
+    group.hidden = !line;
   }
   paintSlots(head ? ctx.box : null, ctx.label);
   if (none) {
