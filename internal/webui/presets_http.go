@@ -497,8 +497,20 @@ func (s *Server) handlePresetSlot(w http.ResponseWriter, r *http.Request) {
 			if !dup {
 				continue
 			}
+			// Log what the two sides actually WERE, not just that they clashed.
+			// A user with three Spotify playlists could only keep one and read
+			// the refusal as a cap (#925). The guard compares the playlist URI,
+			// so if it fires the two URIs are identical by construction; what a
+			// bundle could not say is whether the speaker reported the SAME
+			// context for two playlists the user experienced as different. The
+			// incoming name beside the existing one answers exactly that: two
+			// different names on one URI is the speaker reporting a stale
+			// context, and two identical names is a genuine re-save.
 			s.logger.Info("preset save refused: this station is already on another slot",
 				"slot", slot, "existingSlot", other.Slot, "name", other.Name,
+				"incomingName", p.Name, "incomingType", p.Type,
+				"uri", p.URI, "otherURI", other.URI,
+				"streamURL", p.StreamURL, "otherStreamURL", other.StreamURL,
 				"from", r.RemoteAddr, "ua", r.Header.Get("User-Agent"))
 			writeJSON(w, http.StatusConflict, map[string]any{
 				"code": "already-on-slot",

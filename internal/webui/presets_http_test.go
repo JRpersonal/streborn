@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -141,4 +142,36 @@ func TestNonEmptyPresetsReadsStaySilentAfterTheFirstLine(t *testing.T) {
 	if !strings.Contains(buf.String(), "suppressed=29") {
 		t.Fatalf("the warn line must carry the silent non-empty reads:\n%s", buf.String())
 	}
+}
+
+// #925: a user with three Spotify playlists could only keep one, and read the
+// refusal as a cap on Spotify presets.
+//
+// The guard compares the playlist URI, so when it fires on a Spotify preset the
+// two URIs are identical BY CONSTRUCTION. What no bundle could say is whether
+// the speaker reported the same context for two playlists the user experienced
+// as different, which is the difference between a bug in what STR was told and a
+// user re-saving the same thing. The refusal has to carry both names and both
+// URIs or the next report cannot be decided either.
+func TestTheAlreadyOnSlotRefusalRecordsWhatCollided(t *testing.T) {
+	for _, field := range []string{
+		`"incomingName"`, `"incomingType"`, `"uri"`, `"otherURI"`,
+		`"streamURL"`, `"otherStreamURL"`,
+	} {
+		if !strings.Contains(presetsHTTPSource(t), field) {
+			t.Fatalf("the refusal does not log %s, so a bundle cannot say whether two playlists shared one URI", field)
+		}
+	}
+}
+
+// presetsHTTPSource reads this package's own source, which is how the other
+// source-shape assertions in this repo are written: the log line is the
+// deliverable here, and only its text can be asserted.
+func presetsHTTPSource(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("presets_http.go")
+	if err != nil {
+		t.Fatalf("read presets_http.go: %v", err)
+	}
+	return string(b)
 }
