@@ -9,39 +9,92 @@ import (
 	"testing"
 )
 
-// The Find tab's stream source fold (docs/STREAM-SOURCE.md): a SiriusXM server
-// in the home network, like the fold in the desktop radio search. It is a
-// collapsible <details> menu whose server address can be set right in it and
-// kept in the speaker's own storage under the desktop app's key. The phone
-// reads the list and playback address through the speaker
-// (/api/streamsource/stations and .../playback), so the same page works on a
-// SoundTouch agent and on a Pi speaker.
+// The phone page's stream source (docs/STREAM-SOURCE.md): a SiriusXM server
+// in the home network, like the fold in the desktop radio search. The server
+// address is set in a collapsed fold on the More tab and kept in the
+// speaker's own storage under the desktop app's key. The Find tab shows the
+// SiriusXM fold only once an address is saved; it lists the server's stations
+// and starts them through the speaker (/api/streamsource/stations and
+// .../playback), so the same page works on a SoundTouch agent and on a Pi
+// speaker.
 
 func TestPhoneFindStreamSourceFold(t *testing.T) {
 	pb := strings.Index(indexHTML, `id="panelBrowse"`)
 	fold := strings.Index(indexHTML, `<details class="ssfold" id="streamSourceDetails">`)
 	summary := strings.Index(indexHTML, `<summary id="streamSourceSummary">SiriusXM (server in your network)</summary>`)
 	fav := strings.Index(indexHTML, `id="favCard"`)
-	if pb < 0 || fold < 0 || summary < 0 || fav < 0 || pb >= fold || fold >= summary || summary >= fav {
-		t.Fatalf("the stream source fold must sit in the Find tab above the favourites card (panelBrowse %d, details %d, summary %d, favCard %d)", pb, fold, summary, fav)
+	more := strings.Index(indexHTML, `id="panelMore"`)
+	setup := strings.Index(indexHTML, `<details class="ssfold" id="streamSourceSetupDetails">`)
+	setupSummary := strings.Index(indexHTML, `<summary id="streamSourceSetupSummary">SiriusXM (server in your network)</summary>`)
+	if pb < 0 || fold < 0 || summary < 0 || fav < 0 || more < 0 || setup < 0 || setupSummary < 0 {
+		t.Fatal("cannot find the Find tab, its stream source fold, or the setup fold on More")
 	}
+	if pb >= fold || fold >= summary || summary >= fav || fav >= more {
+		t.Fatalf("the stream source fold must sit in the Find tab above the favourites card (panelBrowse %d, details %d, summary %d, favCard %d, panelMore %d)", pb, fold, summary, fav, more)
+	}
+	if more >= setup || setup >= setupSummary {
+		t.Fatalf("the stream source setup fold must sit on the More tab (panelMore %d, details %d, summary %d)", more, setup, setupSummary)
+	}
+
+	// The Find fold is hidden until an address is saved and lists stations
+	// only; the address field lives in the setup fold on More.
+	if !strings.Contains(indexHTML, `<div class="card" id="streamSourceCard" hidden>`) {
+		t.Error("the stream source card on Find must be hidden until an address is saved")
+	}
+	findFold := indexHTML[fold : strings.Index(indexHTML[fold:], "</details>")+fold]
+	for _, want := range []string{
+		`id="streamSourceList"`,
+	} {
+		if !strings.Contains(findFold, want) {
+			t.Errorf("the Find stream source fold is missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{
+		`id="streamSourceURL"`, `id="streamSourceSave"`, `id="streamSourceForget"`,
+		`id="streamSourceHelp"`, `id="streamSourceMsg"`, `placeholder=`,
+	} {
+		if strings.Contains(findFold, unwanted) {
+			t.Errorf("the Find stream source fold must not carry the address field (%s)", unwanted)
+		}
+	}
+
+	// The setup fold on More starts collapsed and carries the address field.
+	setupTag := `<details class="ssfold" id="streamSourceSetupDetails">`
+	if !strings.Contains(indexHTML, setupTag) {
+		t.Fatal("the setup fold must be a collapsed details element")
+	}
+	if strings.Contains(indexHTML, `<details class="ssfold" id="streamSourceSetupDetails" open`) {
+		t.Error("the setup fold on More must start collapsed")
+	}
+	setupFold := indexHTML[setup : strings.Index(indexHTML[setup:], "</details>")+setup]
 	for _, want := range []string{
 		`id="streamSourceURL"`,
 		`id="streamSourceSave"`,
 		`id="streamSourceForget"`,
 		`id="streamSourceHelp"`,
 		`id="streamSourceMsg"`,
-		`id="streamSourceList"`,
 		`placeholder="http://192.0.2.10:8765"`,
+	} {
+		if !strings.Contains(setupFold, want) {
+			t.Errorf("the stream source setup fold on More is missing %q", want)
+		}
+	}
+	if strings.Contains(setupFold, `id="streamSourceList"`) {
+		t.Error("the stream source setup fold on More must not hold the station list")
+	}
+
+	for _, want := range []string{
 		`var SXM_KEY = 'str.streamSourceBaseURL';`,
 		`details.addEventListener('toggle', sxmOpened);`,
 		`'/api/streamsource/stations?url=' + encodeURIComponent(`,
 		`'/api/streamsource/playback?url=' + encodeURIComponent(`,
 		`set('streamSourceSummary', T.sxmTitle);`,
+		`set('streamSourceSetupSummary', T.sxmTitle);`,
 		`set('streamSourceSave', T.sxmSave); set('streamSourceForget', T.sxmRemove);`,
+		`if (card) card.hidden = !url;`,
 	} {
 		if !strings.Contains(indexHTML, want) {
-			t.Errorf("the stream source fold is missing %q", want)
+			t.Errorf("the stream source code is missing %q", want)
 		}
 	}
 	// The settings use the same key the desktop app keeps its server address
@@ -50,8 +103,8 @@ func TestPhoneFindStreamSourceFold(t *testing.T) {
 		t.Error("the stream source key must be named exactly once")
 	}
 	// The old saved-songs dictionary key ssTitle must not be reused for the
-	// stream source fold.
-	if strings.Contains(indexHTML, "streamSourceSummary', T.ssTitle") {
+	// stream source folds.
+	if strings.Contains(indexHTML, "streamSourceSummary', T.ssTitle") || strings.Contains(indexHTML, "streamSourceSetupSummary', T.ssTitle") {
 		t.Error("the stream source fold reuses the saved songs title key")
 	}
 }
@@ -164,6 +217,7 @@ function check(name, got, want) { if (String(got) !== String(want)) fails.push(n
 
 const streamSourceHarness = `
 (async function() {
+  var card = document.getElementById('streamSourceCard');
   var details = document.getElementById('streamSourceDetails');
   var input = document.getElementById('streamSourceURL');
   var save = document.getElementById('streamSourceSave');
@@ -172,39 +226,38 @@ const streamSourceHarness = `
   var list = document.getElementById('streamSourceList');
   var url = 'http://192.0.2.10:8765';
 
-  // 0. A fresh page: no server saved, nothing read, the fold is closed.
+  // 0. A fresh page: no server saved, nothing read. The Find fold is hidden
+  //    (its card) and the More setup field is empty.
+  check('start: find card hidden', card.hidden, true);
   check('start: input empty', input.value, '');
   check('start: remove hidden', forget.hidden, true);
   check('start: no list', list.children.length, 0);
   check('start: no calls', apiCalls.length, 0);
 
-  // 1. Opening the fold with no server saved shows the address field and
-  //    reads nothing.
-  details.open = true; details.fire('toggle');
-  await tick();
-  check('open without server: no calls', apiCalls.length, 0);
-  check('open without server: no list', list.children.length, 0);
-
-  // 2. A wrong address is refused in the phone's language, before any call.
+  // 1. A wrong address is refused in the phone's language, before any call.
   input.value = 'example.com'; save.fire('click'); await tick();
   check('bad address: message', msg.textContent, T.sxmBad);
   check('bad address: marked bad', msg.className.indexOf('bad') >= 0, true);
   check('bad address: nothing saved', localStorage.getItem('str.streamSourceBaseURL'), null);
   check('bad address: no call', apiCalls.length, 0);
+  check('bad address: find card hidden', card.hidden, true);
 
-  // 3. A server that does not answer is not saved, like the desktop app's
-  //    Save and check.
+  // 2. A server that does not answer is not saved, like the desktop app's
+  //    Save and check, and the Find fold stays hidden.
   input.value = url; save.fire('click'); await tick();
   check('checking: line shown', msg.textContent, T.sxmChecking);
   check('checking: stations asked', apiCalls.length === 1 && apiCalls[0].url === '/api/streamsource/stations?url=' + encodeURIComponent(url), true);
   check('checking: address not saved yet', localStorage.getItem('str.streamSourceBaseURL'), null);
+  check('checking: find card hidden', card.hidden, true);
   apiCalls.shift().answer({ ok: false, status: 502, data: { error: 'no answer' } });
   await tick();
   check('failed check: message', msg.textContent, fmt(T.sxmFailed, { url: url }));
   check('failed check: nothing saved', localStorage.getItem('str.streamSourceBaseURL'), null);
+  check('failed check: find card hidden', card.hidden, true);
   check('failed check: no list', list.children.length, 0);
 
-  // 4. A server that answers is saved and its stations listed at once.
+  // 3. A server that answers is saved, the Find fold appears, and its stations
+  //    are listed at once.
   save.fire('click'); await tick();
   apiCalls.shift().answer({ ok: true, status: 200, data: { stations: [
     { id: 'octane', name: 'Octane', stream_type: 'audio' },
@@ -213,11 +266,18 @@ const streamSourceHarness = `
   check('saved: stored', localStorage.getItem('str.streamSourceBaseURL'), url);
   check('saved: remove shown', forget.hidden, false);
   check('saved: no message', msg.textContent, '');
+  check('saved: find card shown', card.hidden, false);
+  check('saved: find fold closed', details.open, false);
   check('saved: two rows', list.children.length, 2);
   var row0 = list.children[0], row1 = list.children[1];
   check('saved: first name', row0.children[0].textContent, 'Octane');
   var play0 = row0.children[1].children[0];
   check('saved: play label', play0.attrs['aria-label'], 'Play: Octane');
+
+  // 4. Opening the Find fold shows the list already read, without a new read.
+  details.open = true; details.fire('toggle'); await tick();
+  check('open after save: no new read', apiCalls.length, 0);
+  check('open after save: rows kept', list.children.length, 2);
 
   // 5. Playing a direct-audio station asks for its address (no type guess)
   //    and starts it through /api/play.
@@ -240,44 +300,50 @@ const streamSourceHarness = `
   check('play json: started on the speaker', postPlays.length === 2
     && postPlays[1].body.url === 'https://radio.example/live' && postPlays[1].body.title === 'Live Show', true);
 
-  // 7. Closing and opening the fold again keeps the list, without a new read.
+  // 7. Closing and opening the Find fold again keeps the list, without a new read.
   details.open = false; details.fire('toggle');
   details.open = true; details.fire('toggle');
   await tick();
   check('reopen: no new read', apiCalls.length, 0);
   check('reopen: rows kept', list.children.length, 2);
 
-  // 8. Remove forgets the server, its list and the field.
+  // 8. Remove (in More) forgets the server, its list and the field, closes the
+  //    Find fold and hides it.
   forget.fire('click'); await tick();
   check('removed: storage cleared', localStorage.getItem('str.streamSourceBaseURL'), null);
   check('removed: input cleared', input.value, '');
   check('removed: remove hidden', forget.hidden, true);
   check('removed: list gone', list.children.length, 0);
+  check('removed: find card hidden', card.hidden, true);
+  check('removed: find fold closed', details.open, false);
 
-  // 9. A saved server is read when the fold opens; a failed read can be
-  //    retried with the button under the message.
+  // 9. A saved server shows the Find fold on load; it is read when the fold
+  //    opens, and a failed read can be retried with the button under the
+  //    message.
   localStorage.setItem('str.streamSourceBaseURL', url);
   sxmState.loadedFor = ''; sxmState.stations = []; sxmState.error = ''; sxmState.loading = false;
-  details.open = false; details.fire('toggle');
   sxmSyncSetup();
   check('saved page: field filled', input.value, url);
   check('saved page: remove shown', forget.hidden, false);
+  check('saved page: find card shown', card.hidden, false);
+  check('saved page: find fold closed', details.open, false);
+  check('saved page: nothing read yet', apiCalls.length, 0);
   details.open = true; details.fire('toggle');
   await tick();
   check('open saved: read', apiCalls.length === 1
     && apiCalls[0].url === '/api/streamsource/stations?url=' + encodeURIComponent(url), true);
   apiCalls.shift().answer({ ok: false, status: 0, data: null });
   await tick();
-  		check('open failed: error line', list.children.length === 2
-	  && list.children[0].textContent === fmt(T.sxmFailed, { url: url }), true);
-	check('open failed: retry button', list.children[1].textContent, T.sxmRetry);
-	list.children[1].fire('click'); await tick();
-	check('retry: read again', apiCalls.length === 1
-	  && apiCalls[0].url === '/api/streamsource/stations?url=' + encodeURIComponent(url), true);
-	apiCalls.shift().answer({ ok: true, status: 200, data: { stations: [{ id: 'one', name: 'One' }] } });
-	await tick();
-	check('retry: station listed', list.children.length === 1 && list.children[0].children[0].textContent === 'One', true);
-	check('retry: error line gone', msg.textContent, '');
+  check('open failed: error line', list.children.length === 2
+    && list.children[0].textContent === fmt(T.sxmFailed, { url: url }), true);
+  check('open failed: retry button', list.children[1].textContent, T.sxmRetry);
+  list.children[1].fire('click'); await tick();
+  check('retry: read again', apiCalls.length === 1
+    && apiCalls[0].url === '/api/streamsource/stations?url=' + encodeURIComponent(url), true);
+  apiCalls.shift().answer({ ok: true, status: 200, data: { stations: [{ id: 'one', name: 'One' }] } });
+  await tick();
+  check('retry: station listed', list.children.length === 1 && list.children[0].children[0].textContent === 'One', true);
+  check('retry: error line gone', msg.textContent, '');
 
   // 10. A station list with no stations says so in words.
   localStorage.setItem('str.streamSourceBaseURL', url);

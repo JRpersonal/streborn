@@ -24,15 +24,18 @@ the server's stations and plays them on the selected speaker. Without a saved
 address the fold is not shown. Removing the address in Music services hides it
 again at once.
 
-The phone page's **Find** tab has the same fold. It sits collapsed under the
-search card and carries the server address itself, because the phone page has
-no Music services view: open it, enter the address and press **Save and
-check**. An address the server does not answer for is not saved, like in the
-desktop app, and the stations then show in the fold with a Play button each.
-The address is kept in the browser's storage for that speaker's page under the
-same key (`str.streamSourceBaseURL`). The phone talks to the speaker, not to
-the server directly: the speaker reads the list and resolves a `json`
-station's playback address for it and then plays the stream through
+The phone page has the same fold on its **Find** tab and the address field
+under **More**, because the phone page has no Music services view. More has a
+collapsed fold named **SiriusXM (server in your network)**: open it, enter
+the server address and press **Save and check**. An address the server does
+not answer for is not saved, like in the desktop app. Once an address is
+saved, the Find tab shows the fold (collapsed, without the address field),
+which lists the stations with a Play button each. Without a saved address
+Find does not show it, and removing the address in More hides it again at
+once. The address is kept in the browser's storage for that speaker's page
+under the same key (`str.streamSourceBaseURL`). The phone talks to the
+speaker, not to the server directly: the speaker reads the list and resolves
+a `json` station's playback address for it and then plays the stream through
 `/api/play`. Both the stick agent and the Raspberry Pi speaker serve these
 calls, so the fold works on both:
 
@@ -42,7 +45,10 @@ calls, so the fold works on both:
   returns `{"streamURL":"...","title":"..."}`.
 
 Both calls make the speaker reach out to the address the caller names, so
-they answer LAN clients only.
+they answer LAN clients only. The speaker also refuses its own addresses
+(loopback, link-local and its own interfaces on the stick agent; loopback and
+link-local on a Pi, where the sidecar may run on the same machine) and
+follows no redirects.
 
 ## API contract
 

@@ -797,9 +797,10 @@ html.a11y-contrast .tabbar button[aria-selected="true"] { outline:2px solid var(
 .grpeach > summary { cursor:pointer; padding:12px 2px; font-size:14px; color:var(--muted); }
 .grpeach[open] > summary { color:var(--fg); }
 .grpeach .member:first-child { border-top:0; padding-top:2px; }
-/* The stream source fold on the Find tab (docs/STREAM-SOURCE.md): a SiriusXM
-   server in the home network, like the fold in the desktop radio search. The
-   server address is set inside the fold, because the phone page has no Music
+/* The stream source folds (docs/STREAM-SOURCE.md): a SiriusXM server in the
+   home network, like the fold in the desktop radio search. The Find tab shows
+   the station list once an address is saved; the server address is set in a
+   collapsed fold on the More tab, because the phone page has no Music
    services view. */
 .ssfold > summary { cursor:pointer; padding:2px 0; font-weight:600; font-size:15px; color:var(--fg); list-style:none; display:flex; align-items:center; gap:8px; }
 .ssfold > summary::-webkit-details-marker { display:none; }
@@ -1767,21 +1768,12 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div id="libResults"></div>
 </div>
 <!-- The LAN stream source (docs/STREAM-SOURCE.md): a SiriusXM server in the
-     home network. A collapsible fold like the desktop radio search's, with
-     the server address set right in it and its stations listed while open. -->
-<div class="card" id="streamSourceCard">
+     home network, like the fold in the desktop radio search. Shown only once
+     an address is saved (set up in the fold on the More tab), then lists the
+     server's stations while open. -->
+<div class="card" id="streamSourceCard" hidden>
 <details class="ssfold" id="streamSourceDetails">
 <summary id="streamSourceSummary">SiriusXM (server in your network)</summary>
-<div class="sx-form">
-<label class="sum" for="streamSourceURL" id="lblStreamSourceURL">Stream server address</label>
-<input type="text" id="streamSourceURL" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" inputmode="url" placeholder="http://192.0.2.10:8765">
-<div class="sx-btns">
-<button class="btn" id="streamSourceSave" type="button">Save and check</button>
-<button class="btn" id="streamSourceForget" type="button" hidden>Remove</button>
-</div>
-<div class="sum sx-help" id="streamSourceHelp">Enter the server's LAN address so your speaker can reach its audio stream. Sign-in and service-specific setup stay on that server.</div>
-<div class="msg" id="streamSourceMsg" role="status" aria-live="polite"></div>
-</div>
 <div id="streamSourceList"></div>
 </details>
 </div>
@@ -2008,6 +2000,26 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <div id="dzHome"></div>
 <div class="sum" id="lblDzLinkHint" style="margin-top:8px"></div>
 <div class="sum" id="lblDzDiag" style="margin-top:8px"></div>
+</div>
+
+<!-- The LAN stream source setup (docs/STREAM-SOURCE.md): the server address
+     of a SiriusXM server in the home network. Collapsed under More; saving an
+     address the server answers for shows the SiriusXM fold on the Find tab,
+     removing the address hides the fold again. -->
+<div class="card" id="streamSourceSetupCard">
+<details class="ssfold" id="streamSourceSetupDetails">
+<summary id="streamSourceSetupSummary">SiriusXM (server in your network)</summary>
+<div class="sx-form">
+<label class="sum" for="streamSourceURL" id="lblStreamSourceURL">Stream server address</label>
+<input type="text" id="streamSourceURL" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" inputmode="url" placeholder="http://192.0.2.10:8765">
+<div class="sx-btns">
+<button class="btn" id="streamSourceSave" type="button">Save and check</button>
+<button class="btn" id="streamSourceForget" type="button" hidden>Remove</button>
+</div>
+<div class="sum sx-help" id="streamSourceHelp">Enter the server's LAN address so your speaker can reach its audio stream. Sign-in and service-specific setup stay on that server.</div>
+<div class="msg" id="streamSourceMsg" role="status" aria-live="polite"></div>
+</div>
+</details>
 </div>
 
 <h2 class="u2-sec ui2-only" id="u2lUpdates">Updates</h2>
@@ -2887,8 +2899,9 @@ function applyStaticI18n() {
   // What a search covers (#1710): both, stations only, or the music library
   // only (#2632).
   set('lblLibIn', T.libIn);
-  // The stream source fold on the Find tab (docs/STREAM-SOURCE.md).
-  set('streamSourceSummary', T.sxmTitle); set('lblStreamSourceURL', T.sxmLabel);
+  // The stream source folds (docs/STREAM-SOURCE.md): the station list on Find
+  // and the server address setup on More.
+  set('streamSourceSummary', T.sxmTitle); set('streamSourceSetupSummary', T.sxmTitle); set('lblStreamSourceURL', T.sxmLabel);
   set('streamSourceSave', T.sxmSave); set('streamSourceForget', T.sxmRemove);
   set('streamSourceHelp', T.sxmHelp);
   var lf = document.getElementById('libField');
@@ -10763,12 +10776,14 @@ async function startPandora(st, btn) {
 
 /* ---- Stream source: a SiriusXM server in the home network ----------------
    docs/STREAM-SOURCE.md. The desktop app has the same fold in its radio
-   search; the phone page sets the server address in the fold itself, because
-   it has no Music services view. The address is kept in this speaker's own
-   storage under the desktop app's key (str.streamSourceBaseURL). The phone
-   cannot read a server in the LAN from the speaker's origin, so the speaker
-   reads the list and resolves a station's playback address for it
-   (/api/streamsource/stations and .../playback). */
+   search; the phone page sets the server address in a collapsed fold on the
+   More tab, because it has no Music services view, and shows the SiriusXM
+   fold on the Find tab only once an address is saved, as the desktop app
+   does. The address is kept in this speaker's own storage under the desktop
+   app's key (str.streamSourceBaseURL). The phone cannot read a server in the
+   LAN from the speaker's origin, so the speaker reads the list and resolves a
+   station's playback address for it (/api/streamsource/stations and
+   .../playback). */
 var SXM_KEY = 'str.streamSourceBaseURL';
 var sxmState = { loadedFor: '', stations: [], loading: false, error: '' };
 
@@ -10792,14 +10807,23 @@ function sxmMsg(text, bad) {
   el.textContent = text || '';
   el.className = 'msg' + (bad ? ' bad' : '');
 }
-// sxmSyncSetup fills the field with the saved address and shows Remove only
-// while one is saved. The field is not overwritten while the user types in it.
+// sxmSyncSetup fills the field with the saved address, shows Remove only
+// while one is saved, and shows the SiriusXM fold on the Find tab only once an
+// address is saved (like the desktop app's radio fold). Without an address
+// the Find fold closes. The field is not overwritten while the user types in
+// it.
 function sxmSyncSetup() {
   var input = document.getElementById('streamSourceURL');
   var forget = document.getElementById('streamSourceForget');
   var url = sxmSavedURL();
   if (input && document.activeElement !== input) input.value = url;
   if (forget) forget.hidden = !url;
+  var card = document.getElementById('streamSourceCard');
+  if (card) card.hidden = !url;
+  if (!url) {
+    var details = document.getElementById('streamSourceDetails');
+    if (details) details.open = false;
+  }
 }
 function sxmRenderList() {
   var box = document.getElementById('streamSourceList');
