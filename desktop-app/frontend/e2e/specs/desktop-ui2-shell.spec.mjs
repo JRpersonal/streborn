@@ -560,8 +560,17 @@ test.describe('UI 2.0 shell', () => {
         const [nameBox, sliderBox] = await Promise.all([gvName.boundingBox(), gv.boundingBox()]);
         expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(sliderBox.y + sliderBox.height / 2);
         expect(nameBox.y).toBeGreaterThanOrEqual(sliderBox.y - 8);
+        // The level stands beside the name and follows the slider.
+        const gvVal = page.locator('#ui2GroupVolSlot .group-vol-val');
+        await expect(gvVal).toBeVisible();
+        await expect(gvVal).toHaveText(await gv.inputValue());
+        const valBox = await gvVal.boundingBox();
+        expect(Math.abs(valBox.y - nameBox.y)).toBeLessThanOrEqual(1);
+        expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(valBox.x + 1);
         await gvName.click();
         await expect(gv).toBeFocused();
+        await gv.press('ArrowRight');
+        await expect(gvVal).toHaveText(await gv.inputValue());
         const levels = page.locator('#ui2LevelsBtn');
         await expect(levels).toBeVisible();
         // Short on the button, so a long word for "more" never cuts the name;

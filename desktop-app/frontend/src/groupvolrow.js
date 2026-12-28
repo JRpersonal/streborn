@@ -19,6 +19,10 @@ import { GROUP_MUTE_ID, groupMuteView, muteButtonHTML } from './groupmute.js';
 // slot is checked for it.
 export const GROUP_VOLUME_ID = 'groupVolume';
 
+// GROUP_VOLUME_VALUE_ID is the number beside the name: the slider's level, the
+// way the speaker's own volume shows its number. group.js keeps it in step.
+export const GROUP_VOLUME_VALUE_ID = 'groupVolumeVal';
+
 // groupVolumeTitle is the slider's tooltip: what it does, and in UI 2.0 also
 // the wheel hint every other slider there carries (sliderwheel.js), which the
 // shell only writes on sliders without a title of their own.
@@ -36,5 +40,6 @@ export function groupVolumeRowHTML(t, ui2) {
   const name = t('group.volumeLabel');
   return `<div class="group-vol-row">${muteButtonHTML(groupMuteView(t, false), 'group-mute', `id="${GROUP_MUTE_ID}"`)}`
     + `<input type="range" id="${GROUP_VOLUME_ID}" min="0" max="100" step="1" aria-label="${escapeAttr(name)}" title="${escapeAttr(groupVolumeTitle(t, ui2))}" />`
-    + `<label class="group-vol-label muted small" for="${GROUP_VOLUME_ID}">${escapeHtml(name)}</label></div>`;
+    + `<label class="group-vol-label muted small" for="${GROUP_VOLUME_ID}">${escapeHtml(name)}</label>`
+    + `<span class="group-vol-val muted small" id="${GROUP_VOLUME_VALUE_ID}" aria-hidden="true"></span></div>`;
 }

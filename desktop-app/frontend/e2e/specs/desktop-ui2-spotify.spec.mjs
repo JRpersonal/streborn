@@ -150,6 +150,33 @@ test.describe('UI 2.0 Spotify', () => {
       await mock.expectCalled('SpotifyNowPlaying', { pred: onHost(LR.host) });
       await expect(acct.locator('#sp2AcctRefresh')).toBeFocused();
     });
+
+    // #1587: another account connected in the Spotify app while the page is open.
+    test('6b. an account connected meanwhile shows up without leaving the page', async ({ app, mock }) => {
+      const { page } = app;
+      await settle(page, 9_000);
+      await openSpotify(page);
+      await tick(page, 1_000);
+      const acct = page.locator('#sp2Accounts');
+      await expect(acct.locator('.sp2-acct')).toHaveCount(1);
+      const free = { account: 'cccccccccccccccccccccc', canRecall: true, product: 'free', premiumRequired: true, accountNames: { cccccccccccccccccccccc: 'Cleo' } };
+      const anna = { account: ANNA_ID, canRecall: true, product: 'premium', accountNames: { [ANNA_ID]: 'Anna' } };
+      await mock.set('SpotifyNowPlaying', { byHost: { [LR.host]: { value: anna }, [BR.host]: { value: free } }, value: { account: '', canRecall: false } });
+      await tick(page, 17_000);
+      const cleo = acct.locator('.sp2-acct', { hasText: 'Cleo' });
+      await expect(cleo).toHaveCount(1);
+
+      // The help under it is as large as the lines above it, and an open fold
+      // stays open while the page asks again.
+      const fold = cleo.locator('details.spotify-refused-more');
+      await fold.locator('summary').click();
+      const size = (l) => l.first().evaluate((e) => getComputedStyle(e).fontSize);
+      expect(await size(fold.locator('p'))).toBe(await size(cleo.locator('.sp2-acct-line')));
+      await acct.locator('.sp2-title').click();
+      await mock.resetCalls();
+      await tick(page, 17_000);
+      await expect(fold).toHaveAttribute('open', '');
+    });
   });
 
   test('7. axe finds nothing in the cards while Spotify plays', async ({ app }) => {

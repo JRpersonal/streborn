@@ -207,6 +207,10 @@ type Manager struct {
 	// up to a minute had no way to say so (see RestartEngineNow). Buffered 1; a
 	// nil channel (a Manager built without New) just never fires.
 	startNow chan struct{}
+	// captureNow wakes captureLoop when the engine has just accepted a login
+	// from the Spotify app, so the speaker names the new account at once
+	// instead of at the loop's next look. Buffered 1; nil never fires.
+	captureNow chan struct{}
 	// actualKbps is the bitrate measured from the live Ogg stream (body bytes
 	// per granule second). 0 until enough of a track has streamed.
 	actualKbps int
@@ -789,6 +793,7 @@ func New(binPath, configDir, fallbackName string, box *boxapi.Client, logger *sl
 		playClient: &http.Client{Timeout: 25 * time.Second},
 		hdrPath:    filepath.Join(configDir, "stream-headers.ogg"),
 		startNow:   make(chan struct{}, 1),
+		captureNow: make(chan struct{}, 1),
 	}
 	// Per-context resume memory lives next to the per-account credential store
 	// on NAND (a sibling of configDir), so it survives reboots and OTA agent

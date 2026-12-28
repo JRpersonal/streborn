@@ -55,7 +55,9 @@ package main
 //   - neither while the speaker is in its own setup (hostapd /
 //     setupAPUpdated / source SETUP) or an STR Wi-Fi change is running;
 //   - only after the lease has been missing for leaseLossThreshold;
-//   - at most once per leaseAttemptGap, and once per leaseBackoffGap after
+//   - the second reassociation, the one that puts the stuck access point on
+//     the ignore list, follows leaseSecondGap after the first one failed;
+//     otherwise at most once per leaseAttemptGap, and once per leaseBackoffGap after
 //     leaseBackoffAfter attempts in a row that did not bring the lease back.
 //
 // Cost: it rides the existing 5-minute network forensics tick. A healthy tick is
@@ -86,6 +88,18 @@ const (
 	leaseLossThreshold = 10 * time.Minute
 	// leaseAttemptGap is the minimum gap between two reassociations.
 	leaseAttemptGap = 30 * time.Minute
+	// leaseSecondGap is the gap between the first reassociation and the
+	// second. The first is plain and can land on the same silent access
+	// point; the second is the one that avoids it, so there is no point in
+	// leaving the speaker offline for leaseAttemptGap before trying it
+	// (SoundTouch 20, agent v1.26.1, bundle 2026-12-28, issue #2879: the
+	// plain one failed after 15 minutes and the owner pulled the plug before
+	// the second was due).
+	leaseSecondGap = 5 * time.Minute
+	// leaseTickSlack is taken off every wait that is a multiple of the tick:
+	// a tick that comes a few milliseconds early would otherwise miss it and
+	// cost a whole leaseCheckEvery more.
+	leaseTickSlack = 30 * time.Second
 	// leaseBackoffAfter attempts in a row without a lease switch the gap to
 	// leaseBackoffGap: whatever is wrong is not something a reassociation
 	// fixes, and the radio should be left alone most of the time.
@@ -358,14 +372,11 @@ func (r *leaseRecovery) step(obs leaseObservation) {
 		r.judgeLast(now, obs)
 	}
 	without := now.Sub(r.noLeaseSince)
-	if without < leaseLossThreshold {
+	if without < leaseLossThreshold-leaseTickSlack {
 		return
 	}
-	gap := leaseAttemptGap
-	if r.failedInARow >= leaseBackoffAfter {
-		gap = leaseBackoffGap
-	}
-	if !r.lastAttempt.IsZero() && now.Sub(r.lastAttempt) < gap {
+	gap := r.nextGap()
+	if !r.lastAttempt.IsZero() && now.Sub(r.lastAttempt) < gap-leaseTickSlack {
 		r.skip("rate limited (next attempt in "+(gap-now.Sub(r.lastAttempt)).Round(time.Minute).String()+")", slog.LevelDebug, obs)
 		return
 	}
@@ -679,12 +690,21 @@ func (r *leaseRecovery) judgeLast(now time.Time, obs leaseObservation) {
 		last.Outcome = "still not associated"
 	}
 	r.failedInARow++
-	next := leaseAttemptGap
-	if r.failedInARow >= leaseBackoffAfter {
-		next = leaseBackoffGap
-	}
 	r.logger.Warn("wifi lease recovery: "+last.Outcome+" after the "+last.Kind,
-		"attempt", r.attempts, "failedInARow", r.failedInARow, "nextGap", next.String())
+		"attempt", r.attempts, "failedInARow", r.failedInARow, "nextGap", r.nextGap().String())
+}
+
+// nextGap is the wait between the last attempt and the next one. Caller holds
+// r.mu.
+func (r *leaseRecovery) nextGap() time.Duration {
+	if r.failedInARow >= leaseBackoffAfter {
+		return leaseBackoffGap
+	}
+	if n := len(r.history); n > 0 && r.failedInARow == 1 &&
+		r.history[n-1].Kind == attemptReassociate && r.history[n-1].CommandOK {
+		return leaseSecondGap
+	}
+	return leaseAttemptGap
 }
 
 // skip records why a due attempt did not happen, logging only on a change of

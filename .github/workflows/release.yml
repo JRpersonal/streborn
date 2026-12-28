@@ -2862,7 +2862,8 @@ jobs:
       # it is gone (2026-12-21). .github/scripts/winget-manifests.sh writes all
       # three manifests of each package (no komac analysis, so nothing in them
       # depends on what the previous version looked like) and `komac submit`
-      # opens one pull request per package. The first strctl submission is a
+      # opens one pull request per package, unless an earlier version of it is
+      # still under review. The first strctl submission is a
       # new package: winget-pkgs moderators review it by hand, and until it is
       # merged `winget install JRpersonal.strctl` finds nothing (the docs fall
       # back to the direct download). A failed strctl submission only warns,
@@ -2899,17 +2900,31 @@ jobs:
             cat "$d"/*.yaml
           done
 
-          "$KOMAC" submit "winget-out/manifests/j/JRpersonal/STReborn/${ver}" --yes
-          if ! "$KOMAC" submit "winget-out/manifests/j/JRpersonal/strctl/${ver}" --yes; then
+          # A package whose earlier version still waits for its review is left
+          # alone: a second pull request, or closing the first, only restarts
+          # the wait. The next release after the decision submits again.
+          waiting() {
+            open=$(GH_TOKEN="$GITHUB_TOKEN" sh .github/scripts/winget-under-review.sh "$1") || return 2
+            [ -n "$open" ] || return 1
+            set -- "$1" $open
+            level=notice
+            [ "$4" -lt 21 ] || level=warning
+            echo "::${level} title=winget review pending::$1 $3 has waited $4 days for its review (microsoft/winget-pkgs#$2), so ${ver} was not submitted."
+          }
+          submit() {
+            rc=0
+            waiting "$1" || rc=$?
+            case "$rc" in
+              0) return 0 ;;
+              1) "$KOMAC" submit "winget-out/manifests/j/JRpersonal/${1#JRpersonal.}/${ver}" --yes ;;
+              *) echo "could not read the open winget pull requests"; return 1 ;;
+            esac
+          }
+
+          submit JRpersonal.STReborn
+          if ! submit JRpersonal.strctl; then
             echo "::warning title=strctl not on winget::komac could not submit JRpersonal.strctl ${ver}. The app's package went out; strctl stays a direct download until this is re-run or submitted by hand (packaging/README.md)."
           fi
-
-      - name: Close the winget pull requests of older versions
-        if: steps.winget.outcome == 'success'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
-        run: sh .github/scripts/winget-close-superseded.sh "${TAG#v}"
 
       - name: Report a failed winget submission
         if: steps.winget.outcome == 'failure'

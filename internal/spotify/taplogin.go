@@ -85,6 +85,10 @@ func (m *Manager) noteTapLoginLine(chunk string, now time.Time) {
 			m.noteTapWithoutLogin(now)
 		case strings.Contains(line, "accepted zeroconf from"):
 			m.noteTapWithLogin(now)
+			select {
+			case m.captureNow <- struct{}{}:
+			default:
+			}
 		default:
 			if g := zeroconfPortRe.FindStringSubmatch(line); g != nil {
 				if p, err := strconv.Atoi(g[1]); err == nil {
