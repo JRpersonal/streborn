@@ -1526,6 +1526,11 @@ type Server struct {
 	// tests whose media server is an httptest server on loopback, which the
 	// production guard refuses. nil means the guarded trackProbeClient.
 	trackProbeClient *http.Client
+	// streamSourceHTTPClient replaces the guarded client of the phone page's
+	// stream source calls in tests whose stream server is an httptest server
+	// on loopback, which the production guard refuses. nil means
+	// streamSourceClient (streamsource.go).
+	streamSourceHTTPClient *http.Client
 	// staleKeyNoticeFn replaces the speaker-display notice of a stale folder
 	// key in tests. nil = oled.Show.
 	staleKeyNoticeFn func(slot int)
@@ -2399,6 +2404,10 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/api/iheart/account", s.handleNativeAccount("IHEART"))
 	mux.HandleFunc("/api/pandora/stations", s.handlePandoraStations)
 	mux.HandleFunc("/api/pandora/play", s.handlePandoraPlay)
+	// The phone page's stream source browsing (streamsource.go): a SiriusXM
+	// server in the home network, the same contract the desktop app reads.
+	mux.HandleFunc("/api/streamsource/stations", s.handleStreamSourceStations)
+	mux.HandleFunc("/api/streamsource/playback", s.handleStreamSourcePlayback)
 	mux.HandleFunc("/api/deezer/account", s.handleDeezerAccount)
 	mux.HandleFunc("/api/deezer/recheck", s.handleDeezerRecheck)
 	mux.HandleFunc("/api/deezer/play", s.handleDeezerPlay)

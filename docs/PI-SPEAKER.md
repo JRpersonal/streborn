@@ -13,7 +13,7 @@ No Bose firmware and no stick agent are involved. The Pi runs one small daemon, 
 - Presets 1-12 through the API. The app reads `piSpeaker` from `/api/agent/version` and hides the key controls for a Pi speaker (the Radio keys, the Save to key buttons and the Keys and alarms tab), because a Pi has no keys on its case.
 - Pause, resume, stop, volume (0-100), mute, power (standby) and rename in the app.
 - Recently played.
-- The phone remote at `http://<pi-ip>:8888/`: the same page a SoundTouch speaker serves, with this Pi's name, now playing, volume, playback, radio search and recently played. The Keys section, the Save to key buttons and the saved songs controls are hidden, because a Pi has no keys and keeps no saved songs. The software-update card (Spotify engine, app update) and the join/group controls are hidden too, because a Pi has no Spotify engine and takes no groups.
+- The phone remote at `http://<pi-ip>:8888/`: the same page a SoundTouch speaker serves, with this Pi's name, now playing, volume, playback, radio search, the **SiriusXM** server folds (a stream server in the home network: the fold on Find and its address field under More, see [`STREAM-SOURCE.md`](STREAM-SOURCE.md)) and recently played. The Keys section, the Save to key buttons and the saved songs controls are hidden, because a Pi has no keys and keeps no saved songs. The software-update card (Spotify engine, app update) and the join/group controls are hidden too, because a Pi has no Spotify engine and takes no groups.
 - The Pi's audio output: HDMI, the 3.5 mm headphone/AUX jack, a USB sound card, a Bluetooth speaker configured on the Pi's desktop, or a HiFiBerry and similar HATs (through ALSA).
 
 ## What does not work
@@ -23,7 +23,7 @@ No Bose firmware and no stick agent are involved. The Pi runs one small daemon, 
 - **Multiroom groups and stereo pairs.** A Pi is never grouped or paired with a SoundTouch: the app leaves it out of the group and stereo-pair lists, and the phone remote offers no join control for a Pi. The Pi announces `piSpeaker=true` over mDNS so peers can leave it out.
 - **Alarms, sleep timer, webhooks and text-to-speech.**
 - **Saved songs.** A Pi keeps no list of saved songs, and its phone remote hides the saved songs card and its Save song buttons.
-- **Parts of the phone remote that need the stick agent:** favourites, alarms, the sleep timer, the diagnostic file and the library search answer with a refusal. The software-update card itself is hidden. The rest of the phone remote works.
+- **Parts of the phone remote that need the stick agent:** favourites, alarms, the sleep timer, the diagnostic file and the library search answer with a refusal. The stream source folds (Find and More) work on a Pi too, because `streborn-pi` serves the same `/api/streamsource/` calls. The software-update card itself is hidden. The rest of the phone remote works.
 - **Updating STR from the app.** The app shows no update button for a Pi and leaves it out of "Update all"; update on the Pi itself (see below).
 - **Bose bass, balance and source switching.** The Pi has no AUX or Bluetooth input of its own; the audio goes *out* of the Pi. The app hides these controls or shows a short message.
 
