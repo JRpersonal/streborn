@@ -58,6 +58,7 @@ Independent community projects that build on STR:
 - [SoundFork](https://github.com/twitnic/SoundFork) for Android 14 and newer, by twitnic, early version without a download yet ([discussion #456](https://github.com/JRpersonal/streborn/discussions/456)).
 - [Ragutis Remote](https://github.com/JRpersonal/streborn/discussions/1738) for Android, by K-Cosmo, in a Google Play closed beta that you join through its tester group ([discussion #1738](https://github.com/JRpersonal/streborn/discussions/1738)).
 - [SoundRebornRemote](https://github.com/ben240374/SoundRebornRemote) for Android 7 and newer, by ben240374: both rows of keys with station logos, groups and permanent groups, alarms and start volume, copying keys to another speaker, Spotify like and dislike, and recording internet radio, in five languages. Signed APK and manuals on GitHub.
+- [ST-Reborn Controller](https://homey.app/en-nl/app/nl.zlimm.streborn/) for the Homey smart home hub, by martijnhuiskens, in the Homey App Store ([discussion #2650](https://github.com/JRpersonal/streborn/discussions/2650)).
 
 ## Help and community
 
