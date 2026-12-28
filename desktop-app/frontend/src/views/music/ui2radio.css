@@ -58,7 +58,7 @@ html.ui2 #view-box .ui2-radio-bar .search-input-row .btn {
   color: var(--u-text);
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   white-space: nowrap;
 }
 /* Outline only until chosen: a grey fill on every button of the row read as
@@ -94,7 +94,7 @@ html.ui2 .ui2-keys-title {
   color: var(--u-text);
   font-family: var(--u-font);
   font-size: var(--u-fs-lg);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 /* The classic row under the keys is not on Radio in the preview: its Transfer
    sits by the keys on Speakers > Keys and alarms (shell2/speakers/keyeditor.js,
@@ -459,7 +459,7 @@ html.ui2 #view-box .search-filter-count {
   background: var(--u-action);
   color: var(--u-on-action);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
   line-height: 18px;
   text-align: center;
 }
@@ -517,7 +517,7 @@ html.ui2 #view-box #streamSourceDetails > summary {
   min-height: var(--u-target);
   padding: var(--u-space-1) var(--u-space-3);
   font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   cursor: pointer;
 }
 html.ui2 #view-box #streamSourceDetails[open] > summary { border-bottom: 1px solid var(--u-hairline); }
@@ -553,7 +553,7 @@ html.ui2 #view-box #searchFilterPanel .ui2-filter-field {
   min-width: 0;
   cursor: default;
 }
-html.ui2 #view-box #searchFilterPanel .ui2-filter-name { color: var(--u-muted); font-size: var(--u-fs-sm); font-weight: var(--u-fw-semibold); }
+html.ui2 #view-box #searchFilterPanel .ui2-filter-name { color: var(--u-muted); font-size: var(--u-fs-sm); font-weight: var(--u-fw-medium); }
 html.ui2 #view-box #searchFilterPanel select {
   width: 100%;
   min-width: 0;
@@ -590,7 +590,7 @@ html.ui2 #view-box #searchFilterReset {
   color: var(--u-text);
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
 }
 /* Nothing to reset: the button stays in the Tab order (aria-disabled) and
    says so by its muted words. */
@@ -848,7 +848,7 @@ html.ui2 #view-box #searchResults .lib2-state--error { border-color: var(--u-dan
 html.ui2 #view-box #searchResults .lib2-state-title {
   margin: 0 0 var(--u-space-2);
   font-size: var(--u-fs-lg-plus);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
   overflow-wrap: anywhere;
 }
 html.ui2 #view-box #searchResults .lib2-state--error .lib2-state-title { color: var(--u-danger); }
@@ -985,7 +985,7 @@ html.ui2 #view-box .ui2-key-edit-head {
 html.ui2 #view-box .ui2-key-edit-title {
   margin: 0;
   font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 html.ui2 #view-box .ui2-key-edit-close { color: var(--u-muted); }
 html.ui2 #view-box .ui2-key-edit-close:hover { color: var(--u-text); }

@@ -146,8 +146,8 @@ describe('UI 2.0 tokens', () => {
     expect(['1', '2', '3', '4', '5', '6'].map((n) => base[`u-space-${n}`])).toEqual(['4px', '8px', '12px', '16px', '24px', '32px']);
     expect(base['u-space-2']).toBe(base['u-space']);
     expect(['xs', 'sm', 'md', 'md-plus', 'lg', 'lg-plus', 'xl', '2xl', '2xl-plus', '3xl'].map((n) => base[`u-fs-${n}`]))
-      .toEqual(['12px', '13px', '14px', '15px', '16px', '17px', '18px', '20px', '22px', '24px']);
-    expect([base['u-fw-regular'], base['u-fw-semibold'], base['u-fw-bold']]).toEqual(['400', '600', '700']);
+      .toEqual(['12px', '13px', '14px', '14px', '16px', '16px', '18px', '18px', '22px', '22px']);
+    expect([base['u-fw-regular'], base['u-fw-medium'], base['u-fw-semibold'], base['u-fw-bold']]).toEqual(['400', '500', '600', '700']);
     expect(base['u-radius-pill']).toBe('12px');
     expect(base['u-focus-ring']).toBe('2px solid var(--u-focus)');
     expect(base['u-focus-offset']).toBe('2px');
@@ -156,7 +156,7 @@ describe('UI 2.0 tokens', () => {
   // The UI 2.0 stylesheets take their sizes from the scales above, so a later
   // redesign changes a size in one place. A literal that equals a step would
   // quietly stay behind when the step moves.
-  const UI2_SHEETS = ['./shell2.css', './banners.css', './library.css', './recent.css', './state.css', './help/help.css',
+  const UI2_SHEETS = ['./shell2.css', './look.css', './banners.css', './library.css', './recent.css', './state.css', './help/help.css',
     './setup/check.css', './setup/setup.css', './speakers/groups.css', './speakers/list.css', './speakers/speaker.css',
     './speakers/speakers.css', './speakers/keyeditor.css', '../views/music/ui2radio.css'];
   const SPACE_STEPS = new Set(['4px', '8px', '12px', '16px', '24px', '32px']);

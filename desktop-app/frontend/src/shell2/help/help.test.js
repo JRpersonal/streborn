@@ -332,7 +332,7 @@ describe('Donate buttons: the sidebar foot and Help and info', () => {
     // In the providers' own colours, the same in every theme (Jens,
     // 2026-12-20): GitHub's white Sponsor button, PayPal gold, Ko-fi coral.
     expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-gh')).toMatch(/background: #FFFFFF; border-color: #BF3989; color: #24292F/);
-    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-paypal')).toMatch(/background: #FFC439; border-color: #8A6508/);
+    expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-paypal')).toMatch(/background: #FFC439; border-color: #92700A/);
     expect(rule('html.ui2 #ui2Sidebar #ui2Support .donate-kofi')).toMatch(/background: #FF5E5B; border-color: #D94845; color: #202020/);
     // No brand glow on any of the three.
     expect(css).not.toMatch(/#ui2Support[^{]*\{[^}]*box-shadow/);

@@ -118,7 +118,7 @@ async function expectReachable(page, what, theme) {
   // and then a light grey glared there), its words readable, every pill's
   // edge visible.
   const look = await cardLook(page);
-  expect(look.bg, what).toBe(theme === 'dark' ? '29,31,36' : '255,255,255');
+  expect(look.bg, what).toBe(theme === 'dark' ? '35,37,43' : '255,255,255');
   expect(look.words, what).toBeGreaterThanOrEqual(4.5);
   for (const e of look.edges) expect(e, what).toBeGreaterThanOrEqual(3);
   // Still a comfortable target: at least 36px high.
