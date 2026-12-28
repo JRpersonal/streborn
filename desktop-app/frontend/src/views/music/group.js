@@ -23,7 +23,7 @@ import { renderShellSpeakers, syncShellGroupPanel } from '../../shell2/mount.js'
 import { deps } from './deps.js';
 // The stored display name of a stereo pair, for its one group chip.
 import { pairDisplayName } from '../../stereoNames.js';
-import { groupVolumeRowHTML } from '../../groupvolrow.js';
+import { groupVolumeRowHTML, GROUP_VOLUME_VALUE_ID } from '../../groupvolrow.js';
 import {
   GROUP_MUTE_ID,
   groupAllMuted,
@@ -102,6 +102,14 @@ function captureGroupBaseline(anchor) {
   groupVol.base = {};
   Object.keys(groupVol.members).forEach(h => { groupVol.base[h] = groupVol.members[h]; });
   groupVol.at = anchor;
+}
+
+// paintGroupVolumeValue writes the group slider's level beside its name. The
+// slider itself is the source, so the number can never disagree with it.
+function paintGroupVolumeValue() {
+  const slider = $('groupVolume');
+  const val = $(GROUP_VOLUME_VALUE_ID);
+  if (slider && val) val.textContent = slider.value;
 }
 
 function setGroupVolume(pct) {
@@ -281,6 +289,7 @@ async function loadGroupMemberVolumes(members) {
   const slider = $('groupVolume');
   if (slider && rep !== null && document.activeElement !== slider) {
     slider.value = String(rep);
+    paintGroupVolumeValue();
     captureGroupBaseline(rep);
   } else {
     captureGroupBaseline(slider ? parseInt(slider.value, 10) : 0);
@@ -804,6 +813,7 @@ export function renderGroupControl() {
   const vol = $('groupVolume');
   const seed = $('musicVolume');
   if (vol && seed && seed.value && !groupPanelBusy()) vol.value = seed.value; // start at the master's level
+  paintGroupVolumeValue();
   if (vol) {
     vol.onpointerdown = () => {
       groupPanelState.dragging = true;
@@ -822,6 +832,7 @@ export function renderGroupControl() {
     vol.addEventListener(WHEEL_END, endDrag);
     vol.oninput = () => {
       noteGroupPanelWrite();
+      paintGroupVolumeValue();
       // Moving a muted group means "I want to hear it", as on the speaker's
       // own slider: the group's mute goes, once per gesture.
       if (groupMutedNow()) setGroupMute(false);
