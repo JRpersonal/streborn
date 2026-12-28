@@ -53,6 +53,8 @@ test.describe('Report a problem, current layout, German', () => {
 // page hands the file to the app's JavaScript channel (STRebornApp) as text
 // and never clicks a download link there.
 test.describe('Report a problem, inside the store app', () => {
+  // Never UTC, so the file name shows which clock it uses.
+  test.use({ timezoneId: 'Asia/Kolkata' });
   test.use({ phoneOverrides: { '/api/debug/state': { body: { agent: { version: '1.3.2' } } } } });
 
   test('the file goes to the app channel, not to a download', async ({ phone }) => {
@@ -71,14 +73,21 @@ test.describe('Report a problem, inside the store app', () => {
     await bootDone(page);
     const ok = await page.evaluate(() => window.T.diagOk);
     await page.locator('#tabMore').click();
+    const before = Date.now();
     await page.locator('#btnDiag').click();
     await expect(page.locator('#diagMsg')).toHaveText(ok);
+    const after = Date.now();
     const sent = await page.evaluate(() => window.appMessagesForTest);
     expect(sent).toHaveLength(1);
     const m = JSON.parse(sent[0]);
     expect(m.type).toBe('save');
     expect(m.mime).toBe('application/json');
     expect(m.name).toMatch(/^str-diagnostic-\d{14}\.json$/);
+    // The phone's local time (UTC+5:30 here), read back as an instant.
+    const [y, mo, d, h, mi, s] = m.name.match(/\d{14}/)[0].match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/).slice(1).map(Number);
+    const saved = Date.UTC(y, mo - 1, d, h, mi, s) - 330 * 60000;
+    expect(saved).toBeGreaterThanOrEqual(before - 1000);
+    expect(saved).toBeLessThanOrEqual(after);
     expect(JSON.parse(m.text)).toEqual({ agent: { version: '1.3.2' } });
     expect(await page.evaluate(() => window.downloadsForTest)).toBe(0);
   });

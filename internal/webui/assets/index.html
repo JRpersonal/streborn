@@ -13338,7 +13338,10 @@ function renderDeezerLink(q, link) {
          public issues: str-diagnostic-Kueche.json and -Esszimmer.json were
          both on GitHub. A timestamp identifies the file well enough, and the
          model is inside it anyway. */
-      var stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+      /* The phone's own time: in UTC the name read like a wrong clock. */
+      var now = new Date();
+      var stamp = String(now.getFullYear()) + [now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()]
+        .map(function(n){ return (n < 10 ? '0' : '') + n; }).join('');
       var name = 'str-diagnostic-' + stamp + '.json';
       /* Inside the ST Reborn store app the web view ignores a blob download.
          The app offers a JavaScript channel (STRebornApp) that takes the file

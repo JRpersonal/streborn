@@ -582,10 +582,15 @@ type Manager struct {
 	// seam's before/after memory readings even after the NAND log ring has
 	// rolled.
 	sinkSeams int
-	// sinkHeaders is the header set ServeOgg sent this attachment before the
-	// live pages (skipstart.go).
+	// sinkHeaders is the header set this attachment was sent, nil until it has
+	// one (streamheaders.go, skipstart.go).
 	sinkHeaders []byte
-	chainSnap   chainSnapshot
+	// sinkIdent is the identification header of the song this attachment got
+	// last, nil until a song reached it (streamheaders.go).
+	sinkIdent []byte
+	// songStarting is true between a song's first page and its first audio.
+	songStarting bool
+	chainSnap    chainSnapshot
 	// lastContext is the Spotify context (playlist/album) URI go-librespot last
 	// announced via will_play. When it changes (the app switched to another
 	// playlist) the box is re-pointed at the stream so it drops its buffer and
