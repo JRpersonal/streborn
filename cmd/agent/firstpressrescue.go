@@ -294,7 +294,7 @@ func (h *presetWsHandler) OnSourceChanged(_ context.Context, from, to string) {
 	trackOnSourceChanged(from, to, h.beginWakeCheck(from, to))
 	// a takeover key's webhook waits for the speaker to give up its own
 	// start of the key (takeoversettle.go)
-	h.takeover.sourceChanged(to)
+	h.takeover.sourceChanged(from, to)
 	// an input STR does not play was chosen: a Spotify key that is about to go
 	// on with another account leaves the speaker alone
 	switch to {

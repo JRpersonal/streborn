@@ -748,12 +748,13 @@ func (h *presetWsHandler) ordinaryPress(ctx context.Context, pressAt time.Time, 
 			// Whatever the webhook starts on this speaker has to come after
 			// the speaker's own start of the key has failed, or that failure
 			// takes it down too (takeoversettle.go).
-			settled := h.takeover.arm()
+			settled := h.takeover.arm(slot, location)
 			go func() {
-				waited, seen := waitTakeoverSettled(settled, ctx.Done())
+				waited, by := h.takeover.waitSettled(settled, ctx.Done())
 				if h.webhooks.FireButton(ctx, id) {
 					h.logger.Info("preset webhook fired", "slot", slot, "replace", true,
-						"waitedMs", waited.Milliseconds(), "speakerGaveUp", seen)
+						"waitedMs", waited.Milliseconds(), "speakerGaveUp", speakerGaveUp(by),
+						"releasedBy", by)
 				}
 			}()
 		} else if fireHook {
