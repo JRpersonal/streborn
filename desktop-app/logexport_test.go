@@ -287,9 +287,13 @@ func TestFilenameToken(t *testing.T) {
 }
 
 func TestDiagnosticDefaultName_FallbackWithoutBoxes(t *testing.T) {
-	now := time.Date(2026, 7, 25, 6, 26, 3, 0, time.UTC)
+	// The name carries the computer's local time, also across midnight.
+	old := time.Local
+	time.Local = time.FixedZone("test", 2*60*60)
+	t.Cleanup(func() { time.Local = old })
+	now := time.Date(2026, 7, 25, 22, 26, 3, 0, time.UTC)
 	got := diagnosticDefaultName(nil, now)
-	want := "str-diagnostic-20260725-062603.zip"
+	want := "str-diagnostic-20260726-002603.zip"
 	if got != want {
 		t.Errorf("diagnosticDefaultName(nil) = %q, want %q", got, want)
 	}

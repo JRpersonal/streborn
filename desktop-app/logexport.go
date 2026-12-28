@@ -1270,7 +1270,8 @@ func diagnosticDefaultName(hosts []string, now time.Time) string {
 	if len(versions) > 0 {
 		parts = append(parts, strings.Join(versions, "+"))
 	}
-	parts = append(parts, now.Format("20060102-150405"))
+	// The computer's own time: in UTC the name read like a wrong clock.
+	parts = append(parts, now.Local().Format("20060102-150405"))
 	return strings.Join(parts, "-") + ".zip"
 }
 
@@ -1279,7 +1280,7 @@ func diagnosticDefaultName(hosts []string, now time.Time) string {
 // writes the zip there. Returns the resulting path or empty string
 // if the user cancelled. Anonymize defaults to true.
 func (a *App) SaveDiagnosticBundle(boxHosts []string, anonymize bool) (LogExportResult, error) {
-	defaultName := diagnosticDefaultName(boxHosts, time.Now().UTC())
+	defaultName := diagnosticDefaultName(boxHosts, time.Now())
 	path, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
 		DefaultFilename: defaultName,
 		Title:           "Save STR diagnostic bundle",
