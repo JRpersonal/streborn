@@ -429,7 +429,11 @@ html.ui2 .ui2-shell {
   height: 100%;
   min-height: 0;
   grid-template-columns: var(--u-sidebar-w) minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* max-content, not auto: this grid is a size container and its items have
+     min-height 0, and the WebKit of Safari 18.4 to 26.0 (the macOS app) then
+     leaves an auto row at its minimum. The tab row was 1px high there and the
+     page lay under the tabs (discussion #2861). */
+  grid-template-rows: max-content max-content minmax(0, 1fr) max-content;
   grid-template-areas:
     "side tabs"
     "side banners"
