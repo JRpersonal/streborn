@@ -1843,6 +1843,8 @@
   "setup.stickLargeFat32": "Dette er en stor pinne (over 32 GB). Store pinner er ofte formatert på en måte høyttaleren ikke kan lese. Den blir formatert på nytt til en kompatibel FAT32 under klargjøringen; alle data på pinnen går tapt.",
   "setup.installDone": "STR er installert og kjører på høyttaleren.",
   "setup.installDoneHint": "Bytt til fanen {{musicTab}} for å begynne å spille.",
+  "setup.boseCopySaved": "Høyttalerens Bose-innstillinger er lagret på denne datamaskinen. Fjern STR kan legge dem tilbake.",
+  "setup.boseCopyMissing": "Høyttalerens Bose-innstillinger kunne ikke lagres helt. STR virker likevel, men Fjern STR kan kanskje ikke legge dem tilbake.",
   "setup.installedEngineMissing": "ST Reborn er installert og kjører. Bare Spotify-komponenten er ikke på høyttaleren ennå: kjør høyttaleroppdateringen én gang fra appen, så blir den levert.",
   "setup.playHowTitle": "Slik spiller du musikk",
   "setup.playHowStep1": "I fanen {{musicTab}} legger du radiostasjonene dine eller Spotify på knappene 1 til 6.",

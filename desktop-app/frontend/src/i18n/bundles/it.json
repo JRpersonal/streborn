@@ -1843,6 +1843,8 @@
   "setup.stickLargeFat32": "Questa è una chiavetta grande (oltre 32 GB). Le chiavette grandi sono spesso formattate in un modo che l'altoparlante non riesce a leggere. Durante la preparazione verrà riformattata in un FAT32 compatibile; tutti i dati sulla chiavetta andranno persi.",
   "setup.installDone": "STR è installato e in esecuzione sull'altoparlante.",
   "setup.installDoneHint": "Passa alla scheda {{musicTab}} per iniziare a riprodurre.",
+  "setup.boseCopySaved": "Le impostazioni Bose dell'altoparlante sono salvate su questo computer. Rimuovi STR può ripristinarle.",
+  "setup.boseCopyMissing": "Non è stato possibile salvare del tutto le impostazioni Bose dell'altoparlante. STR funziona comunque, ma Rimuovi STR potrebbe non riuscire a ripristinarle.",
   "setup.installedEngineMissing": "ST Reborn è installato e in esecuzione. Manca ancora sull'altoparlante solo il componente Spotify: esegui una volta l'aggiornamento dell'altoparlante dall'app e verrà installato.",
   "setup.playHowTitle": "Come riprodurre la musica",
   "setup.playHowStep1": "Nella scheda {{musicTab}}, assegna le tue stazioni radio o Spotify ai pulsanti da 1 a 6.",

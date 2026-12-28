@@ -33,6 +33,7 @@ import {
   InstallSpeaker,
   VerifySpeakerInstall,
   UpdateFailureReport,
+  BoseBackupFor,
   RepairInstallViaSSH,
   ProbeSetupAP,
   DiscoverBoxes,
@@ -1013,6 +1014,13 @@ async function verifyInstalledState(box, onState) {
       const v = vr && vr.ok ? await vr.json() : null;
       if (v && String(v.stickRead) === 'true' && v.usbStick === 'present') stickLine = t('setup.awaitStickOnStrTakeOut');
     } catch { /* the line is a courtesy, the install is done either way */ }
+    // Whether this computer holds the copy of the Bose settings the install
+    // takes before its first write (bose_backup.go, #2829).
+    let copyLine = '';
+    try {
+      const copy = await BoseBackupFor(foundBox.host);
+      if (copy) copyLine = t(copy.found && !copy.incomplete ? 'setup.boseCopySaved' : 'setup.boseCopyMissing');
+    } catch { /* a courtesy too */ }
     // Install is finished: drop the "Installing..." progress lead so the result
     // stands on its own instead of sitting under a stuck progress line (#852).
     baseHtml = '';
@@ -1023,6 +1031,7 @@ async function verifyInstalledState(box, onState) {
            (unplugLine ? `<div class="setup-unplug">${escapeHtml(unplugLine)}</div>` : '') +
            (provisionFailed ? `<div class="setup-warn">${escapeHtml(t('setup.provisionSomeFailed'))}${failDetails}</div>` : '') +
            `<div class="muted small">${escapeHtml(t('setup.installDoneHint'))}</div>` +
+           (copyLine ? `<div class="muted small setup-bose-copy">${escapeHtml(copyLine)}</div>` : '') +
            `<div class="setup-playhow">` +
              `<h3>${escapeHtml(t('setup.playHowTitle'))}</h3>` +
              `<ol>` +

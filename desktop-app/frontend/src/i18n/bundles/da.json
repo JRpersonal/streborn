@@ -1843,6 +1843,8 @@
   "setup.stickLargeFat32": "Dette er et stort stik (over 32 GB). Store stik er ofte formateret på en måde, højttaleren ikke kan læse. Det bliver formateret til et kompatibelt FAT32 under klargøringen; alle data på stikket går tabt.",
   "setup.installDone": "STR er installeret og kører på højttaleren.",
   "setup.installDoneHint": "Skift til fanen {{musicTab}} for at begynde at spille.",
+  "setup.boseCopySaved": "Højttalerens Bose-indstillinger er gemt på denne computer. Fjern STR kan lægge dem tilbage.",
+  "setup.boseCopyMissing": "Højttalerens Bose-indstillinger kunne ikke gemmes helt. STR virker alligevel, men Fjern STR kan måske ikke lægge dem tilbage.",
   "setup.installedEngineMissing": "ST Reborn er installeret og kører. Kun Spotify-komponenten er endnu ikke på højttaleren: kør højttaleropdateringen én gang fra appen, så bliver den leveret.",
   "setup.playHowTitle": "Sådan spiller du musik",
   "setup.playHowStep1": "Læg dine radiostationer eller Spotify på knapperne 1 til 6 under fanen {{musicTab}}.",

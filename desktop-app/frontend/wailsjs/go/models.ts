@@ -156,6 +156,7 @@ export namespace main {
 	export class BoseBackupInfo {
 	    found: boolean;
 	    savedAt: string;
+	    incomplete?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new BoseBackupInfo(source);
@@ -165,6 +166,7 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.found = source["found"];
 	        this.savedAt = source["savedAt"];
+	        this.incomplete = source["incomplete"];
 	    }
 	}
 	export class BoxInfo {

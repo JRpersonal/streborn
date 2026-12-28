@@ -88,6 +88,8 @@ var (
 	boseBackupSSHWrite = boxSSHUploadStdin
 	boseBackupDirFn    = boseBackupDir
 	boseBackupIDFn     = boseBackupDeviceID
+	boseBackupSources  = func(host string) []byte { return readBoxAnswer(host, "/sources", "sources") }
+	boseBackupPause    = 3 * time.Second
 )
 
 // boseBackupMeta lies next to the archive and says what it is a copy of.
@@ -99,12 +101,17 @@ type boseBackupMeta struct {
 	Files    int       `json:"files"`
 	// WithSTR: STR was already on the speaker when the copy was taken.
 	WithSTR bool `json:"withSTR,omitempty"`
+	// Incomplete: the speaker lists music services with an account, but the
+	// file with their logins was not among what it sent.
+	Incomplete bool `json:"incomplete,omitempty"`
 }
 
 // BoseBackupInfo is what the frontend learns about a copy.
 type BoseBackupInfo struct {
 	Found   bool   `json:"found"`
 	SavedAt string `json:"savedAt"` // RFC 3339
+	// Incomplete: the logins of the music services are missing in it.
+	Incomplete bool `json:"incomplete,omitempty"`
 }
 
 // boseBackupDir is where the copies live on this computer.
@@ -248,9 +255,49 @@ func writePrivateFile(p string, b []byte) error {
 	return nil
 }
 
+// readBoseSettings reads the settings folder once: its files, and whether STR
+// was on the speaker already.
+func readBoseSettings(host string) (files map[string][]byte, withSTR bool, err error) {
+	out, sshErr := boseBackupSSHRead(host, boseBackupReadCmd, 40*time.Second)
+	blob, err := boseArchiveFromOutput(out)
+	if err != nil {
+		// Never the output: it is the archive with the logins.
+		return nil, false, fmt.Errorf("%w (ssh error: %v)", err, sshErr != nil)
+	}
+	files, err = readBoseArchive(blob)
+	if err == nil && len(files) == 0 {
+		err = errors.New("the copy is empty")
+	}
+	return files, strings.Contains(out, "STR_BOSE_COPY_WITH_STR"), err
+}
+
+// boseAccountRe finds the music services in a /sources answer.
+var boseAccountRe = regexp.MustCompile(`source="(SPOTIFY|DEEZER|AMAZON|PANDORA|IHEARTRADIO|SIRIUSXM_EVEREST)" sourceAccount="([^"]+)"`)
+
+// boseListsAccounts: the speaker names a music service with an account. The
+// firmware's placeholders ("SpotifyConnectUserName") are none.
+func boseListsAccounts(sources []byte) bool {
+	for _, m := range boseAccountRe.FindAllSubmatch(sources, -1) {
+		if !bytes.HasSuffix(m[2], []byte("UserName")) {
+			return true
+		}
+	}
+	return false
+}
+
+// boseHasLogins: the file that holds the services' logins is in the copy.
+func boseHasLogins(files map[string][]byte) bool {
+	for name, b := range files {
+		if path.Base(name) == "Sources.xml" && len(b) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // preserveBoseSettings is the install's full copy: called once SSH answers
 // and before anything is written to the speaker. It never fails the install.
-// It reports whether this computer holds a copy afterwards.
+// It reports whether this computer holds a complete copy afterwards.
 func (a *App) preserveBoseSettings(host string) bool {
 	id, name, model := boseBackupIDFn(host)
 	if id == "" {
@@ -262,20 +309,34 @@ func (a *App) preserveBoseSettings(host string) bool {
 		a.logger.Warn("bose-backup: no folder for the copy on this computer", "err", err)
 		return false
 	}
-	if _, err := os.Stat(archive); err == nil {
-		a.logger.Info("bose-backup: a copy from an earlier install is there, it stays", "host", host)
-		return true
+	wantLogins := boseListsAccounts(boseBackupSources(host))
+	replacing := false
+	if have, err := os.ReadFile(archive); err == nil {
+		old, err := readBoseArchive(have)
+		if err == nil && len(old) > 0 && (!wantLogins || boseHasLogins(old)) {
+			a.logger.Info("bose-backup: a copy from an earlier install is there, it stays", "host", host)
+			return true
+		}
+		a.logger.Info("bose-backup: the copy from an earlier install is incomplete, reading the speaker again", "host", host, "files", len(old), "err", err)
+		replacing = true
 	}
-	out, err := boseBackupSSHRead(host, boseBackupReadCmd, 40*time.Second)
-	blob, derr := boseArchiveFromOutput(out)
-	if derr != nil {
-		// Never the output: it is the archive with the logins.
-		a.logger.Warn("bose-backup: the speaker's settings could not be read, no copy", "host", host, "err", derr, "sshErr", err != nil)
+	files, withSTR, err := readBoseSettings(host)
+	if err != nil || (wantLogins && !boseHasLogins(files)) {
+		// The speaker may only just have started: once more before giving up.
+		a.logger.Info("bose-backup: the first read was not complete, reading again", "host", host, "files", len(files), "err", err)
+		time.Sleep(boseBackupPause)
+		if f, w, err2 := readBoseSettings(host); err2 == nil {
+			files, withSTR, err = f, w, nil
+		}
+	}
+	if err != nil {
+		a.logger.Warn("bose-backup: the speaker's settings could not be read, no copy", "host", host, "err", err)
 		return false
 	}
-	files, err := readBoseArchive(blob)
-	if err != nil || len(files) == 0 {
-		a.logger.Warn("bose-backup: the speaker's settings came back unreadable or empty, no copy", "host", host, "files", len(files), "err", err)
+	incomplete := wantLogins && !boseHasLogins(files)
+	if replacing && (incomplete || withSTR) {
+		// What STR wrote since is no better than the first, partial copy.
+		a.logger.Warn("bose-backup: no better copy than the incomplete one, it stays", "host", host, "withSTR", withSTR)
 		return false
 	}
 	// Packed again from what was checked, so the file on disk holds nothing
@@ -287,7 +348,7 @@ func (a *App) preserveBoseSettings(host string) bool {
 	}
 	meta, err := json.MarshalIndent(boseBackupMeta{
 		DeviceID: id, Name: name, Model: model, SavedAt: time.Now().UTC(), Files: n,
-		WithSTR: strings.Contains(out, "STR_BOSE_COPY_WITH_STR"),
+		WithSTR: withSTR, Incomplete: incomplete,
 	}, "", "  ")
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(archive), 0o700)
@@ -300,6 +361,10 @@ func (a *App) preserveBoseSettings(host string) bool {
 	}
 	if err != nil {
 		a.logger.Warn("bose-backup: the copy could not be saved on this computer", "host", host, "err", err)
+		return false
+	}
+	if incomplete {
+		a.logger.Warn("bose-backup: the speaker's Bose settings are kept, but without the logins of its music services", "host", host, "files", n)
 		return false
 	}
 	a.logger.Info("bose-backup: the speaker's Bose settings are kept on this computer before the install changes anything",
@@ -332,8 +397,11 @@ func (a *App) BoseBackupFor(host string) BoseBackupInfo {
 	}
 	info := BoseBackupInfo{Found: true}
 	var m boseBackupMeta
-	if b, err := os.ReadFile(metaPath); err == nil && json.Unmarshal(b, &m) == nil && !m.SavedAt.IsZero() {
-		info.SavedAt = m.SavedAt.Format(time.RFC3339)
+	if b, err := os.ReadFile(metaPath); err == nil && json.Unmarshal(b, &m) == nil {
+		info.Incomplete = m.Incomplete
+		if !m.SavedAt.IsZero() {
+			info.SavedAt = m.SavedAt.Format(time.RFC3339)
+		}
 	}
 	return info
 }
