@@ -240,8 +240,9 @@ test.describe('Find, no music server', () => {
     // A station search does not mention the library, not after the answer either (#2632).
     const answered = page.waitForResponse('**/api/library/search**');
     lib.release();
-    await answered;
-    await page.waitForTimeout(200);
+    await (await answered).finished();
+    // Two frames later the page has handled the answer.
+    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
     await expect(page.locator('#lblLibSec')).toBeHidden();
     await expect(page.locator('#libMsg')).toBeHidden();
   });
