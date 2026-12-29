@@ -167,6 +167,41 @@ func TestSpillToRAMStageReassemblesTheWholeUpload(t *testing.T) {
 	}
 }
 
+// The shared stage belongs to one upload at a time: neither a running helper's
+// binary nor another upload's half-written one is truncated or removed.
+func TestSpillLeavesAStageInUseAlone(t *testing.T) {
+	t.Parallel()
+	body := patternBytes(64 << 10)
+	spill := func(s *Server) (receivedAgent, error) {
+		return s.spillToRAMStage("", 0, nil, bytes.NewReader(body), sha256.New(), make([]byte, 4<<10), int64(len(body)), 30<<20, errInsufficientNAND)
+	}
+	for name, take := range map[string]func(*otaState){
+		"swap armed":     func(st *otaState) { st.swapArmed.Store(true) },
+		"another upload": func(st *otaState) { st.claimSwapStage() },
+	} {
+		s := newDeferredRouteServer(t)
+		stage := s.otaEffects.paths.ramStageTarget
+		if err := os.WriteFile(stage, []byte("theirs"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		take(s.ota)
+		if got, err := spill(s); !errors.Is(err, errInsufficientNAND) || got.ramStaged {
+			t.Errorf("%s: got %+v, %v, want the space failure", name, got, err)
+		}
+		if b, _ := os.ReadFile(stage); string(b) != "theirs" {
+			t.Errorf("%s: the stage was touched: %d bytes", name, len(b))
+		}
+	}
+	// A receive that failed gives the stage back.
+	s := newDeferredRouteServer(t)
+	if _, err := s.spillToRAMStage("", 0, nil, bytes.NewReader(body[:10]), sha256.New(), make([]byte, 64), 10, 30<<20, errInsufficientNAND); err == nil {
+		t.Fatal("precondition: a tiny upload must fail")
+	}
+	if got, err := spill(s); err != nil || !got.ramStaged {
+		t.Errorf("the next upload after a failed one: %+v, %v", got, err)
+	}
+}
+
 // The flash verify now compares against the hash taken while streaming.
 func TestVerifyBinaryOnFlashUsesTheStreamedHash(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "streborn-armv7l")

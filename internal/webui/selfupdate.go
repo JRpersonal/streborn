@@ -44,6 +44,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/JRpersonal/streborn/internal/atomicfile"
 	"github.com/JRpersonal/streborn/internal/streamproxy"
 	"github.com/JRpersonal/streborn/updatesig"
 )
@@ -212,6 +213,13 @@ func (u *selfUpdater) failIfRebooting(msg string) {
 		u.state, u.err = "failed", msg
 	}
 	u.mu.Unlock()
+}
+
+// isRebooting reports whether the update is written and waits for its restart.
+func (u *selfUpdater) isRebooting() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.state == "rebooting"
 }
 
 func (u *selfUpdater) claim() bool {
@@ -577,6 +585,14 @@ func (s *Server) runSelfUpdate() {
 // installLatest is one attempt of runSelfUpdate. again is the marker of the
 // attempt it repeats after a restart in the middle of the update, or nil.
 func (s *Server) installLatest(again *selfUpdatePending) {
+	// What played before the update is for this update alone. Kept after one
+	// that did not install, it would switch the music on after the next update
+	// of a speaker that was silent by then.
+	defer func() {
+		if !s.selfUpd.isRebooting() {
+			s.resumeBeforeRestart.Store(nil)
+		}
+	}()
 	s.selfUpd.mu.Lock()
 	ix, base, at := s.selfUpd.index, s.selfUpd.base, s.selfUpd.checkedAt
 	s.selfUpd.mu.Unlock()
@@ -617,8 +633,8 @@ func (s *Server) installLatest(again *selfUpdatePending) {
 		s.selfUpd.fail(fmt.Errorf("could not prepare the update: %w", err))
 		return
 	}
-	if again == nil && s.restartForMemory(p, agent.Size) {
-		return
+	if again == nil {
+		s.restartForMemory(p, agent.Size)
 	}
 	enginePresent, _ := goLibrespotStamp()
 	s.logger.Info("self-update: installing", "from", from, "to", ix.Version, "bytes", agent.Size)
@@ -955,23 +971,15 @@ func equalBytes(a, b []byte) bool {
 	return d == 0
 }
 
+// writeJSONFile replaces path as a whole: the pending marker is rewritten while
+// it is the only thing that says an update is under way, and a power cut in the
+// middle of that must leave the old text or the new one, never an empty file.
 func writeJSONFile(path string, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(b)
-	if serr := f.Sync(); err == nil {
-		err = serr
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	return err
+	return atomicfile.WriteFile(path, b, 0o644)
 }
 
 func writeSelfUpdateResult(r selfUpdateResult) {

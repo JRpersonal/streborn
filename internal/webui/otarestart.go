@@ -49,6 +49,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -68,6 +69,11 @@ import (
 // StartRescueRetry, CleanStaleRAMStages); those and the Server have to read
 // the same state.
 type otaState struct {
+	// writerMu makes "is anybody else writing the agent" and "now I am" one
+	// step for beginUpdate and beginRescueWrite. Whoever loses leaves the NAND
+	// alone: both write the same dst and dst.new, and the rescue agent removes
+	// dst when its write fails.
+	writerMu sync.Mutex
 	// inFlight is set while an agent update is writing the new binary and
 	// heading for its restart. Only beginUpdate and endUpdate write it.
 	//
@@ -105,8 +111,39 @@ func (s *Server) otaSt() *otaState {
 }
 
 // beginUpdate marks an agent update as in flight. From here the engine may be
-// reclaimed at any moment and the process may exit.
-func (st *otaState) beginUpdate() { st.inFlight.Store(true) }
+// reclaimed at any moment and the process may exit. False, and no mark, while
+// the rescue agent writes its own copy or a swap helper is waiting for this
+// process to exit. A second upload is let in on purpose: it is usually the
+// retry of one whose connection stalled.
+func (st *otaState) beginUpdate() bool {
+	st.writerMu.Lock()
+	defer st.writerMu.Unlock()
+	if st.agentWriteTaken() {
+		return false
+	}
+	st.inFlight.Store(true)
+	return true
+}
+
+// agentWriteTaken reports whether something an upload cannot share the agent
+// binary with has it.
+func (st *otaState) agentWriteTaken() bool {
+	return st.rescueWriting.Load() || st.swapArmed.Load()
+}
+
+// beginRescueWrite is beginUpdate for the rescue agent's retry: false while any
+// update is in flight. endRescueWrite takes it back.
+func (st *otaState) beginRescueWrite() bool {
+	st.writerMu.Lock()
+	defer st.writerMu.Unlock()
+	if st.inFlight.Load() || st.agentWriteTaken() {
+		return false
+	}
+	st.rescueWriting.Store(true)
+	return true
+}
+
+func (st *otaState) endRescueWrite() { st.rescueWriting.Store(false) }
 
 // endUpdate takes the mark back. Every path that gives up WITHOUT restarting
 // the speaker calls it, so a failed update does not leave the speaker refusing
@@ -117,8 +154,11 @@ func (st *otaState) beginUpdate() { st.inFlight.Store(true) }
 // ends with the mark set.
 func (st *otaState) endUpdate() { st.inFlight.Store(false) }
 
-// updating reports whether an agent update is in flight.
-func (st *otaState) updating() bool { return st.inFlight.Load() }
+// updating reports whether an agent update is in flight. That includes the
+// rescue agent's own write, which an engine delivered next to it would take the
+// room from, and an armed swap, whose mark an overlapping upload that failed
+// may have taken back.
+func (st *otaState) updating() bool { return st.inFlight.Load() || st.agentWriteTaken() }
 
 // otaRestartOnlyWLANMode is the one wlan-mode whose speakers restart the agent
 // instead of rebooting after an update.
@@ -332,6 +372,12 @@ func (s *Server) otaRestartOnly(dst string) bool {
 	return false
 }
 
+// otaKeepsBoxUp is otaRestartOnly's decision without the log line.
+func (s *Server) otaKeepsBoxUp(dst string) bool {
+	fx := s.otaFx()
+	return selfRestartAfterOTA(fx.wlanMode(), fx.runningBinary(), dst, fx.paths.ramRescueBin)
+}
+
 // handOverDelay is how much longer this agent has to keep running before a
 // hand-over is out of reach of run.sh's boot watchdog.
 func (s *Server) handOverDelay() time.Duration {
@@ -373,9 +419,15 @@ func shQuote(a string) string {
 // An empty or missing file starts the agent regardless, because the slow
 // watchdog stops for good once the file is gone.
 func (p otaPaths) superviseNewAgentLines(bin string, args []string) string {
+	return p.superviseIfOwnedLines(shQuote(bin), args)
+}
+
+// superviseIfOwnedLines is superviseNewAgentLines for a word already quoted for
+// sh.
+func (p otaPaths) superviseIfOwnedLines(binWord string, args []string) string {
 	return fmt.Sprintf(`cur=$(cat %q 2>/dev/null)
 if [ -n "$cur" ] && [ "$cur" != "$$" ]; then exit 0; fi
-`, p.agentPIDFile) + p.superviseAgentLines(shQuote(bin), args)
+`, p.agentPIDFile) + p.superviseAgentLines(binWord, args)
 }
 
 // superviseAgentLines starts the agent named by binWord (a word already quoted
@@ -595,6 +647,9 @@ func (s *Server) abandonOTAHandOver(stopSplash func()) {
 	if stopSplash != nil {
 		stopSplash()
 	}
-	s.selfUpd.failIfRebooting("The update is on the speaker, but the speaker could not restart itself. Unplug it for ten seconds and plug it back in.")
+	const msg = "The update is on the speaker, but the speaker could not restart itself. Unplug it for ten seconds and plug it back in."
+	s.selfUpd.failIfRebooting(msg)
+	s.failFleetSelf(msg)
+	s.resumeBeforeRestart.Store(nil)
 	s.otaSt().endUpdate()
 }

@@ -561,6 +561,28 @@ func (s *Server) finishFleet() {
 	s.logger.Info("self-update fleet: run finished", "done", counts[fleetDone], "failed", counts[fleetFailed], "skipped", counts[fleetSkipped])
 }
 
+// failFleetSelf ends a run whose last step, this speaker's own update, was
+// written but could not restart the speaker. Nothing else would: the run waits
+// for resumeSelfUpdate after a restart that is not coming, and until it ends
+// this speaker refuses every further update. A no-op while the run is still at
+// its peers.
+func (s *Server) failFleetSelf(msg string) {
+	s.fleet.mu.Lock()
+	hit := false
+	if s.fleet.run != nil && s.fleet.run.Mode == "running" {
+		for i := range s.fleet.run.Speakers {
+			if sp := &s.fleet.run.Speakers[i]; sp.Self && sp.State == fleetUpdating {
+				sp.State, sp.Phase, sp.Pct, sp.Reason = fleetFailed, "", 0, msg
+				hit = true
+			}
+		}
+	}
+	s.fleet.mu.Unlock()
+	if hit {
+		s.finishFleet()
+	}
+}
+
 // fleetUpdateSelf runs this speaker's own update as the run's last step. True
 // when the new agent is written and the reboot is under way.
 func (s *Server) fleetUpdateSelf(i int) bool {

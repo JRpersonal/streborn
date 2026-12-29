@@ -96,6 +96,9 @@ func (a agentInstalled) body() map[string]string {
 // reboots (afterAnswer); the rc.local bootstrap starts the new agent. A
 // coprocessor Wi-Fi ST20 restarts only the agent instead (otarestart.go).
 func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) {
+	if s.otaSt().agentWriteTaken() {
+		return agentInstalled{}, s.agentWriteRefusal() // before the music stops for it
+	}
 	// Lifting wireless power-save first makes the transfer ~17x faster on a
 	// box idling in standby (see boostUploadThroughput); the update's reboot
 	// resets the toggle, the deferred restore covers the failure paths.
@@ -155,7 +158,9 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 	// exit. Cleared again only on the paths that give up WITHOUT restarting,
 	// so a failed update does not leave the speaker refusing engine deliveries
 	// until its next reboot.
-	s.otaSt().beginUpdate()
+	if !s.otaSt().beginUpdate() {
+		return agentInstalled{}, s.agentWriteRefusal()
+	}
 	const dst = agentBinNANDPath
 	got, err := s.receiveAgentBinary(dst, br, up.Size, maxSize)
 	memAfter, _ := uploadMemKB()
@@ -203,6 +208,7 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 		if serr != nil {
 			s.otaSt().endUpdate()
 			_ = os.Remove(s.otaFx().paths.ramStageTarget)
+			s.otaSt().releaseSwapStage()
 			s.logger.Warn("RAM-staged swap unavailable, reporting the space failure", "err", serr)
 			return agentInstalled{}, textUploadRefusal(http.StatusInsufficientStorage, errInsufficientNAND.Error()+": "+serr.Error())
 		}
@@ -215,7 +221,7 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 			// Refresh a still-inserted stick BEFORE exiting so the boot sync
 			// cannot revert this update (#381). Delaying our exit is safe: the
 			// swap helper waits for this PID.
-			refreshStickAgentBinary(s.otaFx().paths.ramStageTarget, got.sum, s.logger)
+			refreshStickAgentBinary(s.otaFx().paths.ramStageTarget, got.sum, !restartOnly, s.logger)
 			// Same OTA-reboot marker as the normal reboot path, but fsync'd:
 			// os.Exit skips buffered flushes and the swap helper reboots the
 			// box right after us, so the marker must be on NAND before we go.
@@ -296,7 +302,7 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 		// would silently revert the binary just written to dst (#381). The
 		// desktop app's SSH stick refresh covers this only when SSH is open;
 		// this on-box write needs nothing. The reboot waits for it.
-		refreshStickAgentBinary(dst, got.sum, s.logger)
+		refreshStickAgentBinary(dst, got.sum, !s.otaKeepsBoxUp(dst), s.logger)
 		// Mark this reboot as OUR maintenance OTA so the agent that comes back up
 		// does not immediately blast the room with the automatic power-on resume
 		// (consumed once at the next start, resume_standby.go). A genuine power
@@ -319,6 +325,15 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 		// updates (otarestart.go).
 		s.settleOTAHandOver(s.finishAgentOTA(dst), stopSplash)
 	}}, nil
+}
+
+// agentWriteRefusal answers an upload that arrives while the agent binary is
+// taken (agentWriteTaken). A 5xx because it passes by itself within minutes and
+// the app repeats those.
+func (s *Server) agentWriteRefusal() *uploadRefusal {
+	s.logger.Warn("agent update refused: the speaker is still writing the previous one",
+		"rescueWriting", s.otaSt().rescueWriting.Load(), "swapArmed", s.otaSt().swapArmed.Load())
+	return textUploadRefusal(http.StatusServiceUnavailable, "the speaker is still writing the previous update to its storage; try again in a few minutes")
 }
 
 // installAgentFromDownload is installAgentUpload for the self-update: there

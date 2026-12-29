@@ -180,7 +180,8 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 // bytes of the current read that did not fit, then the rest of src. h has
 // already seen everything read so far and keeps hashing what follows. nandErr
 // is the original no-space error, returned when the stage cannot take the
-// binary either, so the answer still describes the NAND.
+// binary either, so the answer still describes the NAND. The stage is claimed
+// for this receive and stays claimed when the whole upload is in it.
 func (s *Server) spillToRAMStage(tmp string, written int64, pending []byte, src io.Reader, h hash.Hash, buf []byte, need, maxSize int64, nandErr error) (receivedAgent, error) {
 	stage := s.otaFx().paths.ramStageTarget
 	stageDir := filepath.Dir(stage)
@@ -189,13 +190,19 @@ func (s *Server) spillToRAMStage(tmp string, written int64, pending []byte, src 
 			return receivedAgent{}, fmt.Errorf("%w (RAM stage %s too small: need %d, avail %d)", nandErr, stageDir, need, avail)
 		}
 	}
+	ota := s.otaSt()
+	if !ota.claimSwapStage() {
+		return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, errSwapStageBusy)
+	}
 	out, err := os.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if err != nil {
+		ota.releaseSwapStage()
 		return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, err)
 	}
 	fail := func(e error) (receivedAgent, error) {
 		_ = out.Close()
 		_ = os.Remove(stage)
+		ota.releaseSwapStage()
 		return receivedAgent{}, e
 	}
 	var n int64
@@ -241,8 +248,7 @@ func (s *Server) spillToRAMStage(tmp string, written int64, pending []byte, src 
 		return fail(errUploadTooSmall)
 	}
 	if err := out.Close(); err != nil {
-		_ = os.Remove(stage)
-		return receivedAgent{}, fmt.Errorf("%w (RAM stage: %w)", nandErr, err)
+		return fail(fmt.Errorf("%w (RAM stage: %w)", nandErr, err))
 	}
 	return receivedAgent{sum: hex.EncodeToString(h.Sum(nil)), size: n, ramStaged: true}, nil
 }
