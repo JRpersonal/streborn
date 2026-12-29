@@ -2270,7 +2270,8 @@ html.ui2 #view-spotify .sp2-acct-sync.is-done > :not(#spotifySyncStatus) { displ
 html.ui2 #view-spotify .sp2-acct-sync.is-done:not(:has(#spotifySyncStatus:not(:empty))) { display: none; }
 html.ui2 #view-spotify .spotify-blocked-badge { border-color: var(--u-warn); color: var(--u-text); font-size: var(--u-fs-xs); }
 html.ui2 #view-spotify .spotify-blocked-plays { color: var(--u-ok); font-weight: var(--u-fw-bold); font-size: var(--u-fs-sm); }
-html.ui2 #view-spotify .spotify-blocked-fix { color: var(--u-text); font-size: var(--u-fs-sm); }
+html.ui2 #view-spotify .spotify-blocked-fix,
+html.ui2 #view-spotify .spotify-blocked-silent { color: var(--u-text); font-size: var(--u-fs-sm); }
 
 html.ui2 #view-spotify .sp2 :focus-visible {
   outline: var(--u-focus-ring);

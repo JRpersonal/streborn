@@ -26,7 +26,7 @@ import { pairUnitName } from '../groups.js';
 import { pairDisplayName } from '../stereoNames.js';
 import { boxPresetRows } from '../presetrows.js';
 import { accountRow, spotifyPlaying, syncOptionLabel, syncSources, syncWarning } from './spotifyui2model.js';
-import { spotifyAccountsModel } from './spotifyaccountsmodel.js';
+import { accountPill, spotifyAccountsModel } from './spotifyaccountsmodel.js';
 import { noteSpotifyInfo } from './music/keyblocks.js';
 import { loadPresets } from './music/presets.js';
 import { blockedHelpHTML, blockedReasonsFromReply } from '../spotifyrefused.js';
@@ -266,13 +266,6 @@ export async function refreshAccounts({ quiet = false } = {}) {
   return accounts.rows;
 }
 
-// What each state of an account reads as: the pill's tone and its word.
-const PILL = {
-  plays: ['ok', 'ui2.spotify.acct.plays'],
-  partly: ['warn', 'ui2.spotify.acct.playsPartly'],
-  unknown: ['muted', 'ui2.spotify.acct.planUnknown'],
-  no: ['warn', 'ui2.spotify.acct.playsNot'],
-};
 const WHY = { free: 'ui2.spotify.acct.freeWhy', refused: 'spotify.blocked.refused', signedOut: 'ui2.spotify.acct.signedOut' };
 const WHERE = {
   all: 'ui2.spotify.acct.onAll', checked: 'ui2.spotify.acct.onAllChecked', missing: 'ui2.spotify.acct.missing', on: 'ui2.spotify.acct.on',
@@ -284,7 +277,7 @@ const PLAN = { premium: 'musicServices.spotify.planPremium', free: 'musicService
 // the selected speaker says the same: its notice at the top of the section
 // (spotify.js showRefusal) has all of it unfolded then.
 function acctHTML(a, i) {
-  const [tone, pill] = PILL[a.state];
+  const [tone, pill] = accountPill(a);
   const line = (text, cls = '') => `<p class="sp2-acct-line${cls}">${escapeHtml(text)}</p>`;
   const why = a.why.map((w) => (w.names.length ? t('ui2.spotify.acct.at', { names: w.names.join(', '), why: t(WHY[w.reason]) }) : t(WHY[w.reason])));
   const helped = a.why.filter((w) => w.reason !== 'signedOut').map((w) => ({ kind: 'refused', free: w.reason === 'free' }));

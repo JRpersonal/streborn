@@ -2,7 +2,10 @@
 // 2026-12-27): merged by id over every speaker, whether it plays, where it is
 // missing, and what cannot be said.
 import { describe, it, expect } from 'vitest';
-import { spotifyAccountsModel } from './spotifyaccountsmodel.js';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { accountPill, spotifyAccountsModel } from './spotifyaccountsmodel.js';
 
 // Placeholder ids, opaque as Spotify's are.
 const ANNA = 'annaannaannaannaanna1';
@@ -148,8 +151,27 @@ describe('spotifyAccountsModel', () => {
       const alone = model(ended(kind));
       expect(by(alone, 'Anna'), kind).toMatchObject({ state: 'no', why: [{ reason: 'signedOut', names: [] }], where: null, on: [], plan: '' });
     }
+    // Not "Cannot play": nobody knows that of an account without a login (#1077).
+    expect(accountPill(by(model(ended('noLogin')), 'Anna'))).toEqual(['muted', 'ui2.spotify.acct.pillNone']);
     // An old rejected login no key uses is no news.
     expect(model({ ...ended('loginRejected'), presets: [] }).accounts.map((a) => a.label)).toEqual(['Ben']);
+  });
+
+  it('keeps "Cannot play" for an account Spotify blocks, also where another speaker lacks its login', () => {
+    const says = (kind) => ({ reply: on(BEN, { blockedAccounts: [{ account: ANNA, kind }] }), held: held(BEN) });
+    const pill = (...boxes) => accountPill(by(model(...boxes), 'Anna'))[1];
+    expect(pill(box('Bath', says('refused')))).toBe('ui2.spotify.acct.playsNot');
+    expect(pill(box('Bath', says('refused')), box('Kitchen', says('noLogin')))).toBe('ui2.spotify.acct.playsNot');
+    expect(pill(box('Bath', { reply: on(ANNA), held: held({ account: ANNA, plan: 'premium' }) }))).toBe('ui2.spotify.acct.plays');
+  });
+
+  it('says of an account without a login what is true, in every language', () => {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'i18n', 'bundles');
+    for (const f of readdirSync(dir)) {
+      const text = JSON.parse(readFileSync(join(dir, f), 'utf8'))['ui2.spotify.acct.signedOut'];
+      for (const word of ['(STR)', 'Premium', 'Spotify']) expect(text, f).toContain(word);
+      expect(text, f).not.toMatch(/[–—]| - /);
+    }
   });
 
   it('leaves out where an account is with one speaker in the house', () => {

@@ -205,7 +205,7 @@ export function refusalPanelHTML(ref, t) {
 // An older agent sends no list: nothing is drawn, as before.
 
 // blockedAccountsFromReply reads the list from one /spotify/info reply:
-// [{ name, short?, kind: 'refused'|'login', free, current, keysPlay? }], [] for none. name is
+// [{ name, short?, kind: 'refused'|'login', free, current, keysPlay?, silentKeys? }], [] for none. name is
 // what goes on screen, '' when the speaker knows none; the id stays behind.
 // short is then the start of the id ("316r7m…", spotifyAccountIdPrefix), so
 // the line can still tell the account apart (blockedName).
@@ -230,11 +230,13 @@ export function refusalPanelHTML(ref, t) {
 // still refused the account. Spotify's refusal is about the account, so the
 // notice stays for as long as the speaker knows it, and the keys line keeps
 // it from reading as if the keys were silent. Not marked: the account logged
-// in now (its own notice is about what plays now) and an account one of
-// whose keys still gets the badge here (keyBlock, the badge's own rule: a
+// in now (its own notice is about what plays now) and an account all of
+// whose keys still get the badge here (keyBlock, the badge's own rule: a
 // key holding the account's own Liked Songs never plays with another
-// account). Without the speaker's keys at hand keysPlay alone decides, as it
-// does for the badge of a key that holds any other list.
+// account). When only some of them do, silentKeys names those, and the list
+// says of each key what it does (discussion #1077). Without the speaker's
+// keys at hand keysPlay alone decides, as it does for the badge of a key that
+// holds any other list.
 export function blockedAccountsFromReply(np, names, presets) {
   const list = np && Array.isArray(np.blockedAccounts) ? np.blockedAccounts : [];
   if (!list.length) return [];
@@ -255,7 +257,13 @@ export function blockedAccountsFromReply(np, names, presets) {
     if (Array.isArray(presets)) entry.keys = accountKeys(presets, id, current);
     // Said only where there is a key to say it about: an account no key
     // here uses gets no "its keys play anyway".
-    if (keysPlayAnyway(b, current, presets, info) && (!entry.keys || entry.keys.length)) entry.keysPlay = true;
+    if (keysPlayAnyway(b, current)) {
+      const silent = entry.keys ? silentKeysOf(presets, id, info) : [];
+      if (!entry.keys || entry.keys.length > silent.length) {
+        entry.keysPlay = true;
+        if (silent.length) entry.silentKeys = silent;
+      }
+    }
     out.push(entry);
   }
   return out;
@@ -276,14 +284,20 @@ function listKind(b) {
 
 // keysPlayAnyway reports whether b, one entry of a reply's blockedAccounts,
 // is a refused account other than the one logged in now (current) whose keys
-// the speaker plays with another account (keysPlay) and none of whose keys
-// among presets still gets the badge (spotifykeyblock.js keyBlock). info is
-// blockInfoFromReply of the same reply.
-function keysPlayAnyway(b, current, presets, info) {
+// the speaker plays with another account (keysPlay). That holds for every key
+// but the ones of silentKeysOf.
+function keysPlayAnyway(b, current) {
   const id = String((b && b.account) || '').trim();
-  if (!id || b.kind !== 'refused' || id === current || !b.keysPlay) return false;
-  if (!Array.isArray(presets)) return true;
-  return !presets.some((p) => p && p.type === 'spotify' && String(p.account || '').trim() === id && !!keyBlock(p, info));
+  return !!id && b.kind === 'refused' && id !== current && !!b.keysPlay;
+}
+
+// silentKeysOf are the numbers of the keys among presets saved under the
+// account id that still get the badge (spotifykeyblock.js keyBlock), so this
+// list and the key cards always name the same ones. For an account whose keys
+// play anyway that is a key with its own Liked Songs, as in the agent's
+// chooseKeyAccount (keyAcctOwnList). info is blockInfoFromReply of the reply.
+function silentKeysOf(presets, id, info) {
+  return accountKeys(presets.filter((p) => keyBlock(p, info)), id, '');
 }
 
 // accountKeys are the numbers of the Spotify keys among presets that play
@@ -399,24 +413,35 @@ function loginFixInline(b) {
 }
 
 // keysPlayText is the line of an account whose keys play anyway (keysPlay),
-// naming the keys when the speaker's keys are at hand: "Key 1 plays anyway,
-// with another Spotify account this speaker holds."
+// naming the ones that do when the speaker's keys are at hand: "Key 1 plays
+// anyway, with another Spotify account this speaker holds."
 export function keysPlayText(b, t) {
-  const keys = b && Array.isArray(b.keys) ? b.keys : [];
+  const silent = (b && b.silentKeys) || [];
+  const keys = (b && Array.isArray(b.keys) ? b.keys : []).filter((k) => !silent.includes(k));
   if (keys.length === 1) return t('spotify.blocked.keysPlayKey', { key: keys[0] });
   if (keys.length > 1) return t('spotify.blocked.keysPlayKeys', { keys: keys.join(', ') });
   return t('spotify.blocked.keysPlay');
+}
+
+// keysSilentText is the line after it, for the keys of such an account that
+// hold its own Liked Songs and stay silent (silentKeys); '' for none.
+export function keysSilentText(b, t) {
+  const keys = (b && b.silentKeys) || [];
+  if (!keys.length) return '';
+  return keys.length === 1 ? t('spotify.blocked.keysSilentKey', { key: keys[0] }) : t('spotify.blocked.keysSilentKeys', { keys: keys.join(', ') });
 }
 
 // blockedListHTML is one line per blocked account: its name and a badge
 // saying what Spotify does to it. An account whose keys play anyway with
 // another account (keysPlay) leads with a line saying so, in the theme's
 // "fine" green (discussion #1077: the small grey line under the warning badge
-// read as if the keys stayed silent while they played). '' for an empty list.
+// read as if the keys stayed silent while they played), followed by one for
+// those of its keys that do stay silent. '' for an empty list.
 export function blockedListHTML(list, t) {
   if (!list || !list.length) return '';
   return '<ul class="spotify-blocked-list">' + list.map((b) => `<li class="spotify-blocked-item" data-kind="${b.kind}${b.free ? '-free' : ''}">`
     + (b.keysPlay ? `<span class="spotify-blocked-plays">${escapeHtml(keysPlayText(b, t))}</span>` : '')
+    + (b.silentKeys ? `<span class="spotify-blocked-silent">${escapeHtml(keysSilentText(b, t))}</span>` : '')
     + `<span class="spotify-blocked-name">${escapeHtml(blockedName(b, t))}</span> `
     + `<span class="spotify-blocked-badge">${escapeHtml(blockedBadge(b, t))}</span>`
     + (loginFixInline(b) ? `<span class="spotify-blocked-fix">${escapeHtml(t('spotify.blocked.loginFix'))}</span>` : '')
@@ -424,8 +449,9 @@ export function blockedListHTML(list, t) {
 }
 
 // keysMayStaySilent reports whether a listed account is refused for its own
-// sake (not a free one) and may have a key here that stays silent: its keys
-// do not play anyway (keysPlay), and it is not known to have no key here.
+// sake (not a free one) and may have a key here that stays silent without its
+// line saying so: its keys do not play anyway (keysPlay, whose line names the
+// ones that do not), and it is not known to have no key here.
 function keysMayStaySilent(b) {
   if (!b || b.kind !== 'refused' || b.free || b.keysPlay) return false;
   return !(Array.isArray(b.keys) && !b.keys.length);

@@ -255,8 +255,9 @@ re-test a refusal, because the only proof is audio playing under that account.
 The desktop app's list of blocked accounts (Music services and the UI 2.0
 accounts card, `blockedAccountsFromReply`) names every account the speaker
 lists, and marks a refused account other than the one logged in whose keys the
-speaker plays with another account (`keysPlay`, none of its keys getting the
-badge from `keyBlock`) with a line saying its keys play anyway. Discussion
+speaker plays with another account (`keysPlay`) with a line naming the keys that
+play anyway. A key of it that still gets the badge from `keyBlock` (its own
+Liked Songs) is named on a second line as staying silent. Discussion
 #2516 had left such an account out, because the list called the account of a
 key blocked and asked its owner to write to Spotify while the key, with no
 badge, played. That made the notice depend on which account happened to be
