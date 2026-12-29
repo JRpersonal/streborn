@@ -2853,6 +2853,14 @@ jobs:
             exit 1
           fi
           echo "WINGET_TOKEN belongs to ${login}"
+          # komac branches off Microsoft's current master inside the fork. When
+          # Microsoft changed a workflow file since the fork was last synced,
+          # GitHub refuses that branch to a token without the workflow scope
+          # ("correct permissions to execute CreateRef", v1.26.2). A sync first
+          # avoids it, except when the sync itself carries that change.
+          if ! gh api -X POST repos/JRpersonal/winget-pkgs/merge-upstream -f branch=master --silent; then
+            echo "::warning title=winget fork not synced::If the winget step fails with CreateRef, run 'gh repo sync JRpersonal/winget-pkgs --source microsoft/winget-pkgs --branch master' with a login that has the workflow scope, then re-run this job."
+          fi
 
       # Two winget packages, both portable exes straight from the release:
       # JRpersonal.STReborn (STR-Windows.exe, command `streborn`) and
