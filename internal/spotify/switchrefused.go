@@ -16,8 +16,10 @@
 //
 // Two answers, both event-driven, no new timer or poll:
 //
-//  1. The switch keeps the login it replaces and puts it back once the
-//     refusal has been handled, then restarts the engine for it. The key then
+//  1. The switch keeps the login it replaces, and the supervisor puts it back
+//     in the same step that sets the refused one aside, then restarts the
+//     engine for it, also when the refusal comes after the switch stopped
+//     waiting (its press was cancelled, or its 8 s were over). The key then
 //     plays with that account, exactly as a key whose account has no stored
 //     login does, and the key's own account comes back with one tap on the
 //     (STR) entry from that person's phone.
@@ -34,7 +36,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -49,34 +50,101 @@ func (m *Manager) credRefusalHandledSince(t time.Time) bool {
 	return !m.credReject.handledAt.IsZero() && !m.credReject.handledAt.Before(t)
 }
 
-// restoreLoginAfterRefusedSwitch puts prev, the login the engine ran on
-// before the switch to want, back as the active login and restarts the engine
-// for it. It returns the error the switch reports either way: the switch to
-// want did not happen. gen is the login generation the switch began with: a
-// forget since then (ForgetLogins) leaves the speaker without a login.
-func (m *Manager) restoreLoginAfterRefusedSwitch(want string, prev storedCredential, hadPrev bool, gen uint64) error {
-	refused := fmt.Errorf("account switch to %s refused by Spotify", anonymise.MaskAccount(want))
-	if !hadPrev || strings.TrimSpace(prev.Username) == want || m.isRejectedCredential(prev) {
-		m.logger.Warn("spotify: Spotify refused the stored login of the key's account, and the speaker had no other login to go back to; one tap on the speaker in the Spotify app logs it back in",
-			"want", anonymise.MaskAccount(want))
-		return refused
+// pendingLoginSwitch is a key account switch between the moment its login went
+// into state.json and the first proof of what Spotify makes of it: the engine
+// answers as that account (confirmSwitchedLogin), or refuses the login
+// (restoreLoginAfterRefusedSwitchLocked). It lives on the Manager and not in
+// the switch, because the switch waits 8 s at most and ends with its press,
+// while the refusal can come later.
+type pendingLoginSwitch struct {
+	want    string           // the key's account
+	prev    storedCredential // the login it replaced
+	hadPrev bool
+	gen     uint64 // loginGeneration() the switch began with
+}
+
+// stageSwitchLogin makes cred, the stored login of want, the active one and
+// remembers the login it replaces. When that one is itself an earlier switch's
+// that nobody has seen work yet, the login from before that switch is kept.
+func (m *Manager) stageSwitchLogin(want string, cred storedCredential, gen uint64) error {
+	m.credMu.Lock()
+	defer m.credMu.Unlock()
+	if m.loginGeneration() != gen {
+		return errLoginsForgotten
 	}
-	// The set-aside has finished (credRefusalHandledSince), so nothing takes
-	// this write out again.
-	if err := m.writeActiveCredentialFrom(prev, gen); err != nil {
+	p := &pendingLoginSwitch{want: want, gen: gen}
+	p.prev, p.hadPrev = m.startingCredential()
+	m.mu.Lock()
+	if old := m.pendingSwitch; old != nil && old.gen == gen && old.hadPrev && p.hadPrev &&
+		strings.TrimSpace(p.prev.Username) == old.want && strings.TrimSpace(old.prev.Username) != want {
+		p.prev = old.prev
+	}
+	m.mu.Unlock()
+	if err := m.writeActiveCredentialLocked(cred); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.pendingSwitch = p
+	m.mu.Unlock()
+	return nil
+}
+
+// confirmSwitchedLogin ends the pending switch to user: the engine answers as
+// that account, so its login works and the one it replaced is history.
+func (m *Manager) confirmSwitchedLogin(user string) {
+	m.mu.Lock()
+	if m.pendingSwitch != nil && m.pendingSwitch.want == user {
+		m.pendingSwitch = nil
+	}
+	m.mu.Unlock()
+}
+
+// restoreLoginAfterRefusedSwitchLocked puts the login a key's switch replaced
+// back as the active one, once Spotify has refused the switch's login and it
+// has been set aside. refusedUser is the account whose login that was. Whoever
+// ordered the switch may have stopped waiting long ago. It reports whether a
+// login went back; the caller then restarts the engine. At most once per
+// switch, and never after a forget (ForgetLogins). Caller holds credMu.
+func (m *Manager) restoreLoginAfterRefusedSwitchLocked(refusedUser string) bool {
+	m.mu.Lock()
+	p := m.pendingSwitch
+	m.pendingSwitch = nil
+	m.mu.Unlock()
+	if p == nil || strings.TrimSpace(refusedUser) != p.want || m.loginGeneration() != p.gen {
+		return false
+	}
+	if !p.hadPrev || strings.TrimSpace(p.prev.Username) == p.want || m.isRejectedCredential(p.prev) {
+		m.logger.Warn("spotify: Spotify refused the stored login of the key's account, and the speaker had no other login to go back to; one tap on the speaker in the Spotify app logs it back in",
+			"want", anonymise.MaskAccount(p.want))
+		return false
+	}
+	if err := m.writeActiveCredentialLocked(p.prev); err != nil {
 		m.logger.Warn("spotify: Spotify refused the stored login of the key's account, and putting the previous login back failed",
-			"want", anonymise.MaskAccount(want), "back", anonymise.MaskAccount(prev.Username), "err", err)
-		return refused
+			"want", anonymise.MaskAccount(p.want), "back", anonymise.MaskAccount(p.prev.Username), "err", err)
+		return false
 	}
 	m.mu.Lock()
 	now := time.Now()
 	m.recallRestartAt = now // the recall's session check re-verifies after this restart
-	m.keyRefusedSwitch = refusedKeySwitch{at: now, want: want}
+	m.keyRefusedSwitch = refusedKeySwitch{at: now, want: p.want}
 	m.mu.Unlock()
-	m.RestartEngineNow()
 	m.logger.Warn("spotify: Spotify refused the stored login of the key's account; the speaker logs back in with the account it had, which plays the key. One tap on the speaker in the Spotify app from the key's account brings that account back",
-		"want", anonymise.MaskAccount(want), "back", anonymise.MaskAccount(prev.Username))
-	return fmt.Errorf("%w, back on %s", refused, anonymise.MaskAccount(prev.Username))
+		"want", anonymise.MaskAccount(p.want), "back", anonymise.MaskAccount(p.prev.Username))
+	return true
+}
+
+// refusedSwitchError is the error of a switch to want, begun at start, whose
+// login Spotify refused: it did not happen, whether or not the previous login
+// went back.
+func (m *Manager) refusedSwitchError(want string, start time.Time) error {
+	m.mu.Lock()
+	r := m.keyRefusedSwitch
+	m.mu.Unlock()
+	back := ""
+	if r.want == want && !r.at.Before(start) {
+		back = ", back on the previous account"
+	}
+	return fmt.Errorf("account switch to %s refused by Spotify%s", anonymise.MaskAccount(want), back)
 }
 
 // refusedKeySwitch is one key account switch Spotify refused while the login
@@ -104,60 +172,54 @@ func (m *Manager) KeyAccountRefusedSince(t time.Time) (name string, ok bool) {
 
 // stageStoredLoginIfNone makes a stored login copy the active login when the
 // engine has none to start from: state.json holds no login and there is no
-// usable legacy credentials.json. It picks an account known to play (a
-// remembered plan that is not free, no audio refusal) before any other, and
-// the most recently captured copy among equals. An account Spotify refuses
-// audio for is never staged. It reports whether it staged
-// one; the caller then restarts the engine so it reads it.
+// usable legacy credentials.json. bestStoredLogin picks it. It reports whether
+// it staged one; the caller then restarts the engine so it reads it.
 func (m *Manager) stageStoredLoginIfNone() bool {
 	gen := m.loginGeneration()
-	if _, ok := m.readStateCredential(); ok {
+	if m.engineHasLogin() {
 		return false
 	}
-	if usableCredentialFile(m, filepath.Join(m.configDir, "credentials.json")) {
-		return false // the engine falls back to it by itself
-	}
-	type candidate struct {
-		cred  storedCredential
-		works bool
-		at    time.Time
-	}
-	var cands []candidate
-	for _, user := range m.storedAccounts() {
-		cred, found, err := m.readAccountCredential(user)
-		if !found || err != nil || m.isRejectedCredential(cred) {
-			continue
-		}
-		var at time.Time
-		if fi, serr := os.Stat(filepath.Join(m.credStore, sanitizeUser(user)+".json")); serr == nil {
-			at = fi.ModTime()
-		}
-		works, reason := m.accountWorks(user, "")
-		if reason == keyAcctRefused {
-			// Spotify already refuses this account's audio on the speaker.
-			// Staging it turns a rejected login into a speaker that answers
-			// every key with the audio refusal of another account (#2353):
-			// better to stay logged out and ask for a tap in the Spotify app.
-			continue
-		}
-		cands = append(cands, candidate{cred: cred, works: works, at: at})
-	}
-	if len(cands) == 0 {
+	pick, works, ok := m.bestStoredLogin()
+	if !ok {
 		return false
 	}
-	sort.SliceStable(cands, func(i, j int) bool {
-		if cands[i].works != cands[j].works {
-			return cands[i].works
-		}
-		return cands[i].at.After(cands[j].at)
-	})
-	pick := cands[0].cred
 	if err := m.writeActiveCredentialFrom(pick, gen); err != nil {
 		m.logger.Warn("spotify: the engine has no login to start from, and staging a stored one failed",
 			"user", anonymise.MaskAccount(pick.Username), "err", err)
 		return false
 	}
 	m.logger.Info("spotify: the engine had no login to start from; staged a stored login so the restart can log in",
-		"user", anonymise.MaskAccount(pick.Username), "knownToPlay", cands[0].works)
+		"user", anonymise.MaskAccount(pick.Username), "knownToPlay", works)
 	return true
+}
+
+// bestStoredLogin is the stored login a speaker without an active one goes on
+// with: an account known to play before any other, the most recently captured
+// among equals, never one Spotify refuses audio for. works says whether it is
+// known to play, ok whether there is one at all.
+func (m *Manager) bestStoredLogin() (pick storedCredential, works, ok bool) {
+	var pickedAt time.Time
+	for _, user := range m.storedAccounts() {
+		cred, usable := m.usableAccountCredential(user)
+		if !usable {
+			continue
+		}
+		plays, reason := m.accountWorks(user, "")
+		if reason == keyAcctRefused {
+			// Spotify already refuses this account's audio on the speaker.
+			// Going on with it turns a rejected login into a speaker that
+			// answers every key with the audio refusal of another account
+			// (#2353): better to stay logged out and ask for a tap in the
+			// Spotify app.
+			continue
+		}
+		var at time.Time
+		if fi, err := os.Stat(filepath.Join(m.credStore, sanitizeUser(user)+".json")); err == nil {
+			at = fi.ModTime()
+		}
+		if !ok || (plays && !works) || (plays == works && at.After(pickedAt)) {
+			pick, works, pickedAt, ok = cred, plays, at, true
+		}
+	}
+	return pick, works, ok
 }

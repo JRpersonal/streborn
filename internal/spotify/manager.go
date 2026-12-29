@@ -147,6 +147,12 @@ type Manager struct {
 	// the previous login went back in its place; see switchrefused.go.
 	// Guarded by mu.
 	keyRefusedSwitch refusedKeySwitch
+	// pendingSwitch is the key account switch whose login nobody has seen work
+	// yet, with the login it replaced (switchrefused.go); nil when there is
+	// none. runLoginUser is the account of the saved login the current engine
+	// run was started with. Both guarded by mu.
+	pendingSwitch *pendingLoginSwitch
+	runLoginUser  string
 	// stateRepair is the last time a damaged state.json was set aside before an
 	// engine start; see staterepair.go. Guarded by mu.
 	stateRepair stateRepair
@@ -258,13 +264,6 @@ type Manager struct {
 	// grow it instead of asking again the moment the header expires.
 	productQuietFor   time.Duration
 	sawFreeAccountLog bool
-	// productUser is the account the engine was last seen logged in as, the
-	// key the remembered plan is looked up by when productType is empty.
-	// productFreshLogged / productRememberedLogged keep the two "where did the
-	// plan come from" log lines to one each per engine process.
-	productUser             string
-	productFreshLogged      bool
-	productRememberedLogged bool
 	// freeLogSinceLogin says the free-account line came after the engine's
 	// newest login: it is then about that login, also when no /status read has
 	// named the account yet (noteEngineAccount).
@@ -273,6 +272,13 @@ type Manager struct {
 	// account logged in now was first seen: proof that the account streams,
 	// whatever plan is remembered for it (accountPlanLocked).
 	audioThisLogin bool
+	// productUser is the account the engine was last seen logged in as, the
+	// key the remembered plan is looked up by when productType is empty.
+	// productFreshLogged / productRememberedLogged keep the two "where did the
+	// plan come from" log lines to one each per engine process.
+	productUser             string
+	productFreshLogged      bool
+	productRememberedLogged bool
 	// productGen counts engine starts (resetProductStateLocked). A plan read
 	// that began under an older engine process must not write its answer into
 	// the state of the new one.
@@ -292,6 +298,9 @@ type Manager struct {
 	// burst of name tries after the engine had no access token
 	// (accountnameretry.go).
 	nameBurstStarted bool
+	// nameTriesUser is the account the retries and the burst above were spent
+	// on; another account in the same engine process gets its own.
+	nameTriesUser string
 	// engineFeatures is the optional API behaviour the running engine build
 	// reports on GET / (enginefeatures.go); nil until read for this process.
 	// engineFeaturesGen counts engine starts, so a read that began under an
@@ -299,9 +308,6 @@ type Manager struct {
 	engineFeatures    map[string]bool
 	engineFeaturesGen uint64
 	// enginePrevNoSeek is set once the running engine has shown that its
-	// nameTriesUser is the account the retries and the burst above were spent
-	// on; another account in the same engine process gets its own.
-	nameTriesUser string
 	// /player/prev takes allow_seeking (engineHasPrevNoSeek). Guarded by mu.
 	enginePrevNoSeek bool
 	// likedURI, likedState and likedAt are the last song written to Liked

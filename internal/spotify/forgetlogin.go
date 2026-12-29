@@ -49,7 +49,7 @@ func (m *Manager) ForgetLogin(username string) (ForgetLoginResult, error) {
 	m.loginGen++
 	m.mu.Unlock()
 
-	cred, ok := m.readStateCredential()
+	cred, ok := m.startingCredential()
 	active := ok && same(cred.Username)
 	var failed []string
 	if active {
@@ -127,48 +127,37 @@ func (m *Manager) ForgetLogin(username string) (ForgetLoginResult, error) {
 	return res, nil
 }
 
-// replaceActiveLogin puts the first other login the speaker holds in place of
-// the active one, or leaves state.json without a login when there is none.
-// The account that leaves must be gone from the store already. Caller holds
-// credMu.
+// replaceActiveLogin puts the best other login the speaker holds in place of
+// the active one (bestStoredLogin), or leaves state.json without a login when
+// there is none. The account that leaves must be gone from the store already.
+// Caller holds credMu.
 func (m *Manager) replaceActiveLogin() error {
 	path := filepath.Join(m.configDir, "state.json")
 	b, err := os.ReadFile(path)
-	if err != nil {
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		// The login came from the legacy credentials.json.
+	case err != nil:
 		return err
-	}
-	st := map[string]json.RawMessage{}
-	if err := json.Unmarshal(b, &st); err != nil {
-		return err
-	}
-	delete(st, "credentials")
-	out, err := json.Marshal(st)
-	if err != nil {
-		return err
-	}
-	if err := writeFileAtomic(path, out, 0o600); err != nil {
-		return err
-	}
-	// Refused accounts last: they would log in and play nothing.
-	m.mu.Lock()
-	m.loadRefusedAccountsLocked()
-	refused := m.refusedSnapshotLocked()
-	m.mu.Unlock()
-	var next *AccountCredential
-	for _, c := range m.exportAllLocked(true) {
-		_, bad := refused[c.Username]
-		if !bad {
-			next = &c
-			break
+	default:
+		st := map[string]json.RawMessage{}
+		if err := json.Unmarshal(b, &st); err != nil {
+			return err
 		}
-		if next == nil {
-			next = &c
+		delete(st, "credentials")
+		out, err := json.Marshal(st)
+		if err != nil {
+			return err
+		}
+		if err := writeFileAtomic(path, out, 0o600); err != nil {
+			return err
 		}
 	}
-	if next == nil {
+	next, _, ok := m.bestStoredLogin()
+	if !ok {
 		return nil
 	}
-	return m.writeActiveCredentialLocked(storedCredential{Username: next.Username, Data: next.Data})
+	return m.writeActiveCredentialLocked(next)
 }
 
 // forgetAccountFacts drops the name, the plan and the refusal filed under the

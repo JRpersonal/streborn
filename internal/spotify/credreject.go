@@ -120,6 +120,27 @@ func (m *Manager) noteCredentialLine(lc string) {
 	m.mu.Unlock()
 }
 
+// noteRunLogin remembers whose saved login the engine run about to start will
+// read: a refusal is a verdict on that login alone.
+func (m *Manager) noteRunLogin() {
+	cred, _ := m.startingCredential()
+	m.mu.Lock()
+	m.runLoginUser = strings.TrimSpace(cred.Username)
+	m.mu.Unlock()
+}
+
+// newerLoginSaved reports whether the saved login is no longer the one the
+// ended run was started with, but another account's: a newer key press or a
+// login copied here while the engine was still being refused. Caller holds
+// credMu.
+func (m *Manager) newerLoginSaved() bool {
+	m.mu.Lock()
+	ran := m.runLoginUser
+	m.mu.Unlock()
+	cred, ok := m.readStateCredential()
+	return ok && ran != "" && strings.TrimSpace(cred.Username) != ran
+}
+
 // resetCredRejectRun clears the per-run latch before a new engine start.
 func (m *Manager) resetCredRejectRun() {
 	m.mu.Lock()
@@ -148,7 +169,17 @@ func (m *Manager) afterEngineExit() (wait time.Duration, handled bool) {
 	streak := m.credReject.streak
 	m.mu.Unlock()
 
-	moved, err := m.quarantineRejectedCredential()
+	// One step under credMu, so no switch, copy or forget comes between setting
+	// the refused login aside and putting back the one a switch had replaced.
+	m.credMu.Lock()
+	if m.newerLoginSaved() {
+		m.credMu.Unlock()
+		m.logger.Info("spotify: Spotify refused the login of the engine run that just ended, but another account's login has been saved since; starting with that one")
+		return credRejectQuickRestart, true
+	}
+	refused, moved, err := m.quarantineRejectedCredentialLocked()
+	restored := m.restoreLoginAfterRefusedSwitchLocked(refused.Username)
+	m.credMu.Unlock()
 	switch {
 	case err != nil:
 		m.logger.Warn("spotify: Spotify refused the speaker's saved login and it could not be set aside",
@@ -162,6 +193,10 @@ func (m *Manager) afterEngineExit() (wait time.Duration, handled bool) {
 	}
 
 	wait = credRejectBackoff(streak, moved && err == nil)
+	if restored {
+		// A login that worked is back: no reason to hold the engine.
+		wait = credRejectQuickRestart
+	}
 	m.mu.Lock()
 	if moved && err == nil {
 		m.credReject.quarantinedAt = time.Now()
@@ -172,6 +207,9 @@ func (m *Manager) afterEngineExit() (wait time.Duration, handled bool) {
 	m.credReject.retryAt = time.Now().Add(wait)
 	m.credReject.handledAt = time.Now()
 	m.mu.Unlock()
+	if restored {
+		m.RestartEngineNow()
+	}
 	if wait > credRejectQuickRestart {
 		m.logger.Warn("spotify: the saved login keeps being refused, waiting before the next engine start",
 			"retryInS", int(wait.Seconds()), "streak", streak)
@@ -221,9 +259,16 @@ func (m *Manager) quarantineRejectedCredential() (moved bool, err error) {
 	// state.json read before the forget would bring the login back after it.
 	m.credMu.Lock()
 	defer m.credMu.Unlock()
+	_, moved, err = m.quarantineRejectedCredentialLocked()
+	return moved, err
+}
+
+// quarantineRejectedCredentialLocked is quarantineRejectedCredential plus the
+// login it took for the refused one, set also when setting it aside failed.
+// Caller holds credMu.
+func (m *Manager) quarantineRejectedCredentialLocked() (rejected storedCredential, moved bool, err error) {
 	statePath := filepath.Join(m.configDir, "state.json")
 	backupPath := filepath.Join(m.configDir, rejectedCredentialFile)
-	var rejected storedCredential
 
 	if b, rerr := os.ReadFile(statePath); rerr == nil {
 		st := map[string]json.RawMessage{}
@@ -234,15 +279,15 @@ func (m *Manager) quarantineRejectedCredential() (moved bool, err error) {
 					// Backup first: if the rewrite below fails, the engine still
 					// has its credential and nothing is lost.
 					if werr := writeFileAtomic(backupPath, raw, 0o600); werr != nil {
-						return false, fmt.Errorf("backing up the refused login: %w", werr)
+						return rejected, false, fmt.Errorf("backing up the refused login: %w", werr)
 					}
 					delete(st, "credentials")
 					out, merr := json.Marshal(st)
 					if merr != nil {
-						return false, merr
+						return rejected, false, merr
 					}
 					if werr := writeFileAtomic(statePath, out, 0o600); werr != nil {
-						return false, fmt.Errorf("removing the refused login from state.json: %w", werr)
+						return rejected, false, fmt.Errorf("removing the refused login from state.json: %w", werr)
 					}
 					moved = true
 				}
@@ -260,7 +305,7 @@ func (m *Manager) quarantineRejectedCredential() (moved bool, err error) {
 			}
 		}
 		if rerr := os.Rename(legacy, legacy+".rejected"); rerr != nil {
-			return moved, fmt.Errorf("setting aside the legacy credentials.json: %w", rerr)
+			return rejected, moved, fmt.Errorf("setting aside the legacy credentials.json: %w", rerr)
 		}
 		moved = true
 	}
@@ -271,12 +316,12 @@ func (m *Manager) quarantineRejectedCredential() (moved bool, err error) {
 			var c storedCredential
 			if json.Unmarshal(b, &c) == nil && bytes.Equal(c.Data, rejected.Data) {
 				if rerr := os.Rename(copyPath, copyPath+".rejected"); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
-					return moved, fmt.Errorf("setting aside the account copy of the refused login: %w", rerr)
+					return rejected, moved, fmt.Errorf("setting aside the account copy of the refused login: %w", rerr)
 				}
 			}
 		}
 	}
-	return moved, nil
+	return rejected, moved, nil
 }
 
 // errCredentialRejected is returned by ImportCredential for a login Spotify

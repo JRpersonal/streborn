@@ -552,6 +552,7 @@ func (m *Manager) runOnce(ctx context.Context) error {
 	m.resetEngineFeaturesLocked()
 	m.mu.Unlock()
 	m.resetCredRejectRun()
+	m.noteRunLogin()
 	// Settle the streaming quality for this process (explicit choice, else the
 	// plan remembered for the account it will log in as) and log it.
 	m.prepareBitrateForStart()
@@ -707,10 +708,10 @@ func (m *Manager) noteLibrespotLine(line string) {
 	// Logged in: a good moment to learn the other stored accounts' plans,
 	// a while later (accountplanlearn.go).
 	if strings.Contains(lc, `msg="authenticated ap"`) {
-		m.startPlanLearn(planLearnAfterLogin, false)
 		m.mu.Lock()
 		m.freeLogSinceLogin = false
 		m.mu.Unlock()
+		m.startPlanLearn(planLearnAfterLogin, false)
 	}
 	// A tap in the Spotify app that brought no login (taplogin.go).
 	m.noteTapLoginLine(line, time.Now())

@@ -28,8 +28,10 @@ func assertGone(t *testing.T, m *Manager, account string) {
 func TestForgetLoginActiveHandsOverToTheOther(t *testing.T) {
 	m := usableCredManager(t)
 	seedHousehold(t, m)
-	// account-a was refused with this very login; give it a fresh one.
+	// account-a was refused with this very login; give it a fresh one. Nor may
+	// it be on record as refused audio: such an account never takes over.
 	_ = os.Remove(filepath.Join(m.configDir, rejectedCredentialFile))
+	_ = os.Remove(filepath.Join(m.credStore, accountRefusedFile))
 	res, err := m.ForgetLogin("Account-B")
 	if err != nil || !res.Removed {
 		t.Fatalf("ForgetLogin = %+v, %v", res, err)

@@ -534,9 +534,9 @@ func (m *Manager) PremiumRequiredForKeyWhy(account, uri string) (required bool, 
 	case account == active:
 		reason = premiumWhySameAcct
 	default:
-		_, found, err := m.readAccountCredential(account)
+		_, found, _ := m.readAccountCredential(account)
 		switch {
-		case found && err == nil:
+		case m.hasUsableAccountCopy(account):
 			reason = premiumWhySwitches
 		case found:
 			reason = premiumWhyBadCred
@@ -654,6 +654,7 @@ func (m *Manager) engineAccount(ctx context.Context) (user, product string, ok b
 		// A plan without an account to file it under is no plan.
 		return "", "", true
 	}
+	m.confirmSwitchedLogin(st.Username)
 	return st.Username, cleanPlan(st.ProductType), true
 }
 
@@ -816,6 +817,24 @@ func (m *Manager) readStateCredential() (storedCredential, bool) {
 		return storedCredential{}, false
 	}
 	return s.Credentials, true
+}
+
+// startingCredential is the login the engine starts with: state.json's, or,
+// when that names none, the one in the legacy credentials.json.
+func (m *Manager) startingCredential() (storedCredential, bool) {
+	if cred, ok := m.readStateCredential(); ok {
+		return cred, true
+	}
+	return readCredentialFile(filepath.Join(m.configDir, "credentials.json"))
+}
+
+// engineHasLogin reports whether the engine has a login to start with. A
+// legacy file that cannot be read counts (usableCredentialFile).
+func (m *Manager) engineHasLogin() bool {
+	if _, ok := m.readStateCredential(); ok {
+		return true
+	}
+	return usableCredentialFile(m, filepath.Join(m.configDir, "credentials.json"))
 }
 
 // writeActiveCredential makes cred the active account by setting .credentials in
@@ -1047,11 +1066,14 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 		m.logger.Info("spotify: stored credential unreadable, playing with current", "want", anonymise.MaskAccount(username), "err", err)
 		return false, nil
 	}
-	// The login the engine runs on until now. If Spotify refuses the key's
-	// login, this one goes back (switchrefused.go), so a refused switch does
+	if m.isRejectedCredential(cred) {
+		m.logger.Info("spotify: Spotify already rejected the stored credential, playing with current", "want", anonymise.MaskAccount(username))
+		return false, nil
+	}
+	// The login the engine runs on until now is kept. If Spotify refuses the
+	// key's login, it goes back (switchrefused.go), so a refused switch does
 	// not leave the speaker with no login at all (#2318).
-	prev, hadPrev := m.readStateCredential()
-	if err := m.writeActiveCredentialFrom(cred, gen); err != nil {
+	if err := m.stageSwitchLogin(username, cred, gen); err != nil {
 		return false, err
 	}
 	start := time.Now()
@@ -1085,11 +1107,11 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 		// Spotify refused the key's login and the supervisor has set it
 		// aside: no point waiting out the rest of the window.
 		if m.credRefusalHandledSince(start) {
-			return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev, gen)
+			return true, m.refusedSwitchError(username, start)
 		}
 	}
 	if m.credRefusalHandledSince(start) {
-		return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev, gen)
+		return true, m.refusedSwitchError(username, start)
 	}
 	// Masked at the source, not only in the bundle scrubber: this line and
 	// the error it returns reached a public issue with a raw user name on

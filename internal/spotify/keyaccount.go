@@ -149,7 +149,7 @@ func (m *Manager) chooseKeyAccount(key, uri, active string) keyAccountChoice {
 	if key != active {
 		// No login to switch to: it plays with the logged-in account already
 		// (switchAccountFrom), unless that one is known not to work.
-		if _, found, err := m.readAccountCredential(key); !found || err != nil {
+		if !m.hasUsableAccountCopy(key) {
 			c.plays = active
 			return m.chooseWithoutLogin(c, uri)
 		}

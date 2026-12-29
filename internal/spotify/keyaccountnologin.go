@@ -74,6 +74,15 @@ func (m *Manager) keyAccountWithoutLogin(account, uri, active string) (name stri
 // hasUsableAccountCopy reports whether the store holds a login copy of account
 // a switch can use: readable, and not the login Spotify refuses now.
 func (m *Manager) hasUsableAccountCopy(account string) bool {
+	_, ok := m.usableAccountCredential(account)
+	return ok
+}
+
+// usableAccountCredential is hasUsableAccountCopy with the login itself.
+func (m *Manager) usableAccountCredential(account string) (storedCredential, bool) {
 	cred, found, err := m.readAccountCredential(account)
-	return found && err == nil && !m.isRejectedCredential(cred)
+	if !found || err != nil || m.isRejectedCredential(cred) {
+		return storedCredential{}, false
+	}
+	return cred, true
 }

@@ -153,7 +153,8 @@ func TestASwitchUnderWayCannotBringARemovedLoginBack(t *testing.T) {
 		t.Fatal("the removed login is back in state.json")
 	}
 	// The login the switch replaced is not put back either.
-	if err := m.restoreLoginAfterRefusedSwitch("account-a", cred, true, gen); err == nil {
+	m.pendingSwitch = &pendingLoginSwitch{want: "account-a", prev: cred, hadPrev: true, gen: gen}
+	if m.restoreLoginAfterRefusedSwitchLocked("account-a") {
 		t.Fatal("the restore reported success")
 	}
 	if _, ok := m.readStateCredential(); ok {

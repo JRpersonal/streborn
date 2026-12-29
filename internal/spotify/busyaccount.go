@@ -290,8 +290,8 @@ func (m *Manager) storedAccountToken(ctx context.Context, account string) (strin
 	if !m.engineSupports(ctx, engineFeatureTokenForAccount) {
 		return "", busyAnswer{why: whyCannotMint}
 	}
-	cred, found, err := m.readAccountCredential(account)
-	if !found || err != nil || m.isRejectedCredential(cred) {
+	cred, ok := m.usableAccountCredential(account)
+	if !ok {
 		return "", busyAnswer{why: whyNoUsableLogin}
 	}
 	tok, err := m.mintAccountToken(ctx, cred)
@@ -686,7 +686,7 @@ func (m *Manager) freeHouseholdAccount(ctx context.Context, active string, webFa
 		if other == active || excluded(other) {
 			continue
 		}
-		if cred, found, err := m.readAccountCredential(other); !found || err != nil || m.isRejectedCredential(cred) {
+		if !m.hasUsableAccountCopy(other) {
 			p.skip(other, whyNoUsableLogin)
 			continue
 		}

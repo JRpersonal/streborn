@@ -231,7 +231,7 @@ func (m *Manager) accountsWithoutPlan() []string {
 		if _, why := m.accountWorks(account, ""); why != keyAcctPlanUnknown {
 			continue
 		}
-		if cred, found, err := m.readAccountCredential(account); !found || err != nil || m.isRejectedCredential(cred) {
+		if !m.hasUsableAccountCopy(account) {
 			continue
 		}
 		out = append(out, account)

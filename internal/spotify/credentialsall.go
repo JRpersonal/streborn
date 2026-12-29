@@ -85,7 +85,7 @@ func (m *Manager) exportAllLocked(withData bool) []AccountCredential {
 		m.mu.Unlock()
 		out = append(out, ac)
 	}
-	if cred, ok := m.readStateCredential(); ok {
+	if cred, ok := m.startingCredential(); ok {
 		add(cred, true)
 	}
 	entries, _ := os.ReadDir(m.credStore)
@@ -169,7 +169,7 @@ func (m *Manager) ImportStoredCredential(ctx context.Context, data []byte, name 
 }
 
 // storeCopy writes cred into the per-account store, and into state.json when
-// the speaker has no login there. Reports whether the engine must start again
+// the engine has no login to start with. Reports whether the engine must start again
 // to pick up a new active login.
 func (m *Manager) storeCopy(cred storedCredential, res *StoredImportResult) (bool, error) {
 	m.credMu.Lock()
@@ -194,7 +194,7 @@ func (m *Manager) storeCopy(cred storedCredential, res *StoredImportResult) (boo
 			return false, err
 		}
 	}
-	if _, ok := m.readStateCredential(); !ok {
+	if !m.engineHasLogin() {
 		if err := m.writeActiveCredentialLocked(cred); err != nil {
 			return false, err
 		}
