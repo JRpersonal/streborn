@@ -1,6 +1,10 @@
 package main
 
-import "time"
+import (
+	"time"
+
+	"github.com/JRpersonal/streborn/internal/boxapi"
+)
 
 // A Spotify key makes the speaker refuse its own copy of the key (1036) before
 // it opens STR's stream. With a switch of the Spotify account the audio starts
@@ -9,38 +13,52 @@ import "time"
 // started again and the music broke off for two seconds (live Portable,
 // 2026-12-29).
 var (
-	// rejectSettleAudio is how long after the first audio a speaker that is
-	// not playing yet may still be filling its buffer.
+	// rejectSettleAudio is how long after its first audio a stream may still
+	// be filling the speaker's buffer.
 	rejectSettleAudio = 7 * time.Second
-	// rejectSettleMax bounds the wait when no audio has gone out yet.
-	rejectSettleMax  = 5 * time.Second
-	rejectSettlePoll = time.Second
+	rejectSettlePoll  = time.Second
 )
 
-// startsAfterReject waits for a speaker that opened the stream AFTER it refused
-// one at rej, and reports whether it plays. A refusal the speaker did not get
-// past (no stream, or the one from before it) is not waited for: false at once.
-func (h *presetWsHandler) startsAfterReject(rej time.Time, slot int, standDown func() bool) bool {
+type settleResult int
+
+const (
+	settleStuck     settleResult = iota // the verify repairs it, as ever
+	settlePlays                         // it plays
+	settleElsewhere                     // paused, or on a source somebody picked
+)
+
+// settleAfterReject gives a speaker that refused the key until
+// rejectSettleAudio after the first audio of the stream it opened since. No
+// audio, no stream, or a stream from before the newest refusal: not waited for.
+func (h *presetWsHandler) settleAfterReject(slot int, standDown func() bool) settleResult {
 	begin := time.Now()
 	for {
+		noteRecallActivity() // the forced preset re-sync keeps waiting
+		np, read := h.settleRead()
+		switch {
+		case read && np.ReallySpotify():
+			h.logger.Info("spotify recall: the speaker plays, its refusal was older than the stream", "slot", slot,
+				"waitedMs", time.Since(begin).Milliseconds())
+			return settlePlays
+		case read && np.OnSpotifyStream() && np.IsPaused(), read && pickedSource(np.Source):
+			return settleElsewhere
+		}
 		opened, audio, attached := h.sinkFirstAudio()
-		if !attached || !opened.After(rej) {
-			return false
-		}
-		if h.boxReallyOnSpotify() {
-			h.logger.Info("spotify recall: the speaker plays, its refusal came before it opened the stream", "slot", slot,
-				"refusedBeforeOpenMs", opened.Sub(rej).Milliseconds(), "waitedMs", time.Since(begin).Milliseconds())
-			return true
-		}
-		waited := time.Since(begin) >= rejectSettleMax
-		if !audio.IsZero() {
-			waited = time.Since(audio) >= rejectSettleAudio
-		}
-		if waited || time.Since(begin) >= rejectSettleAudio || standDown() {
-			return false
+		if !attached || audio.IsZero() || !opened.After(h.lastSourceRejectTime()) ||
+			time.Since(audio) >= rejectSettleAudio || standDown() {
+			return settleStuck
 		}
 		time.Sleep(rejectSettlePoll)
 	}
+}
+
+// pickedSource reports a source only a person puts the speaker on.
+func pickedSource(source string) bool {
+	switch source {
+	case "AUX", "BLUETOOTH", "AIRPLAY", "PRODUCT", "LOCAL":
+		return true
+	}
+	return false
 }
 
 func (h *presetWsHandler) sinkFirstAudio() (opened, audio time.Time, attached bool) {
@@ -53,9 +71,9 @@ func (h *presetWsHandler) sinkFirstAudio() (opened, audio time.Time, attached bo
 	return h.spotify.SinkFirstAudio()
 }
 
-func (h *presetWsHandler) boxReallyOnSpotify() bool {
-	if h.boxReallyOnSpotifyFn != nil {
-		return h.boxReallyOnSpotifyFn()
+func (h *presetWsHandler) settleRead() (*boxapi.NowPlaying, bool) {
+	if h.settleReadFn != nil {
+		return h.settleReadFn()
 	}
-	return boxReallyPlayingSpotify(h.boxHost)
+	return fetchNowPlaying(h.boxHost)
 }

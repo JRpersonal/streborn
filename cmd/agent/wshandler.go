@@ -270,6 +270,7 @@ type presetWsHandler struct {
 	// display model, standby, something playing, repeat limit). nil = off.
 	showDisplayMessage func(kind webui.DisplayMsgKind)
 	noteBoxHealthy     func()
+	appStoppedSince    func(time.Time) bool // pause or stop in the app or on the phone page
 	// noteSpeakerRefusal counts a Spotify key the speaker refused (1036) and
 	// never played toward the restart hint (webui.NoteSpeakerRefusedStream,
 	// #2451). nil-safe.
@@ -376,8 +377,8 @@ type presetWsHandler struct {
 	// :8090 fetch.
 	boxOnSpotifyFn func() bool
 	// Seams of startsAfterReject (spotifysettle.go); nil in production.
-	sinkFirstAudioFn     func() (opened, audio time.Time, attached bool)
-	boxReallyOnSpotifyFn func() bool
+	sinkFirstAudioFn func() (opened, audio time.Time, attached bool)
+	settleReadFn     func() (*boxapi.NowPlaying, bool)
 
 	// slotPulled reports whether the box is credibly playing THIS slot's
 	// proxied stream for a recall anchored at the given time. It is the recall
@@ -1252,8 +1253,12 @@ func (h *presetWsHandler) OnUserStop(_ context.Context) {
 }
 
 // userStoppedSince reports whether the box reported a deliberate stop (gabbo
-// STOP_STATE -> OnUserStop) after start.
+// STOP_STATE -> OnUserStop) after start, or somebody paused or stopped in the
+// app or on the phone page.
 func (h *presetWsHandler) userStoppedSince(start time.Time) bool {
+	if h.appStoppedSince != nil && h.appStoppedSince(start) {
+		return true
+	}
 	h.lastUserStopMu.Lock()
 	defer h.lastUserStopMu.Unlock()
 	return userStopAbortsVerify(start, h.lastUserStop)
@@ -2424,11 +2429,17 @@ func (h *presetWsHandler) verifySpotifyPlaying(seq, gen uint64, pressAt time.Tim
 			}
 			return
 		}
-		if freshReject && h.startsAfterReject(rej, slot, func() bool { return h.recallStandDown(seq, gen, pressAt) }) {
-			if h.noteBoxHealthy != nil {
-				h.noteBoxHealthy()
+		if freshReject {
+			switch h.settleAfterReject(slot, func() bool { return h.recallStandDown(seq, gen, pressAt) }) {
+			case settlePlays:
+				if h.noteBoxHealthy != nil {
+					h.noteBoxHealthy()
+				}
+				return
+			case settleElsewhere:
+				h.logger.Info("spotify recall: the speaker was paused or put on another source meanwhile, not re-pointing", "slot", slot)
+				return
 			}
-			return
 		}
 		if h.superseded(seq, gen) {
 			h.logger.Info("spotify recall superseded by a newer play, standing down", "slot", slot)

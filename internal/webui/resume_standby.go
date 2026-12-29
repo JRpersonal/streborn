@@ -1131,6 +1131,10 @@ func (s *Server) explicitStopAfter(t time.Time) bool {
 	return !s.lastExplicitStop.IsZero() && s.lastExplicitStop.After(t)
 }
 
+// AppStoppedSince is explicitStopAfter for the hardware recall's checks: the
+// speaker reports such a stop as STR's own command, so they cannot see it.
+func (s *Server) AppStoppedSince(t time.Time) bool { return s.explicitStopAfter(t) }
+
 // ClearUserStop cancels a recorded user-stop so a manual resume re-enables the
 // guarded auto-re-push immediately instead of staying suppressed for the
 // userStopWindow.
