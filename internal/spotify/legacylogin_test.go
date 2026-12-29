@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -110,5 +111,35 @@ func TestARejectedCopyIsNoLoginToSwitchTo(t *testing.T) {
 	defer cancel()
 	if switched, err := m.switchAccountFrom(ctx, loggedIn, keyOwner); switched || err != nil || restarted {
 		t.Errorf("switch = (%v, %v), restarted %v: the rejected login was put in again", switched, err, restarted)
+	}
+}
+
+// A legacy file a power cut left empty or cut off is no login: the copied or
+// stored one has to become active, or no key press can ever log in.
+func TestADamagedLegacyLoginDoesNotBlockAnother(t *testing.T) {
+	for name, body := range map[string]string{"empty": "", "cut off": `{"username":"alice","da`} {
+		t.Run(name, func(t *testing.T) {
+			m, restarted := legacyManager(t)
+			if err := os.WriteFile(filepath.Join(m.configDir, "credentials.json"), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			bob, _ := json.Marshal(storedCredential{Username: "bob", Data: []byte("b-blob")})
+			res, err := m.ImportStoredCredential(context.Background(), bob, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !res.Active || !*restarted || activeUser(m) != "bob" {
+				t.Errorf("copied login: res=%+v restarted=%v active=%q, want bob active", res, *restarted, activeUser(m))
+			}
+
+			m, _ = legacyManager(t)
+			if err := os.WriteFile(filepath.Join(m.configDir, "credentials.json"), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			writeAccountCopy(t, m, "carol", []byte("c-blob"))
+			if !m.stageStoredLoginIfNone() || activeUser(m) != "carol" {
+				t.Errorf("stored login: active=%q, want carol", activeUser(m))
+			}
+		})
 	}
 }

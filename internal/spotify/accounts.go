@@ -833,12 +833,15 @@ func (m *Manager) startingCredential() (storedCredential, bool) {
 }
 
 // engineHasLogin reports whether the engine has a login to start with. A
-// legacy file that cannot be read counts (usableCredentialFile).
+// legacy file that holds none (empty or cut off by a power cut) does not count:
+// the engine cannot log in with it, and a stored or copied login has to be able
+// to take its place.
 func (m *Manager) engineHasLogin() bool {
 	if _, ok := m.readStateCredential(); ok {
 		return true
 	}
-	return usableCredentialFile(m, filepath.Join(m.configDir, "credentials.json"))
+	cred, ok := readCredentialFile(filepath.Join(m.configDir, "credentials.json"))
+	return ok && !m.isRejectedCredential(cred)
 }
 
 // writeActiveCredential makes cred the active account by setting .credentials in

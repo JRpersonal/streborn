@@ -74,3 +74,72 @@ func TestAThrottledPlayerReadGrowsTheQuietWindow(t *testing.T) {
 		t.Fatalf("an answer in between did not end the growth: %v", wait)
 	}
 }
+
+// One hanging player read must leave the caller time for its next question.
+func TestAHangingPlayerReadDoesNotUseUpTheCallersTime(t *testing.T) {
+	hang := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-hang }))
+	defer srv.Close()
+	defer close(hang)
+	oldURL, oldTimeout := spotifyPlayerURL, webPlayerTimeout
+	spotifyPlayerURL, webPlayerTimeout = srv.URL, 50*time.Millisecond
+	defer func() { spotifyPlayerURL, webPlayerTimeout = oldURL, oldTimeout }()
+	m := usableCredManager(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if a := m.webPlayerBusy(ctx, "token", ""); a.verdict != busyUnknown {
+		t.Errorf("answer = %+v, want unknown", a)
+	}
+	if ctx.Err() != nil {
+		t.Error("the call held on until the caller's own deadline")
+	}
+}
+
+// A question gets the time a slow speaker needs and leaves some for the next.
+func TestAPlayerQuestionLeavesTimeForTheNext(t *testing.T) {
+	for _, c := range []struct{ budget, atLeast, atMost time.Duration }{
+		{busyCheckBudget, 4500 * time.Millisecond, busyCheckBudget - webPlayerReserve},
+		{takeoverBudget, webPlayerTimeout, webPlayerTimeout},
+		{2 * time.Second, 900 * time.Millisecond, time.Second},
+	} {
+		ctx, cancel := context.WithTimeout(context.Background(), c.budget)
+		if got := webPlayerLimit(ctx); got < c.atLeast || got > c.atMost {
+			t.Errorf("of %v one question gets %v, want %v to %v", c.budget, got, c.atLeast, c.atMost)
+		}
+		cancel()
+	}
+}
+
+// An answer cut off after its header is not "nothing plays on this account":
+// that would let the speaker take the account from whoever listens with it.
+func TestAPlayerAnswerCutOffAfterTheHeaderIsUnknown(t *testing.T) {
+	hang := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		<-hang
+	}))
+	defer srv.Close()
+	defer close(hang)
+	oldURL, oldTimeout := spotifyPlayerURL, webPlayerTimeout
+	spotifyPlayerURL, webPlayerTimeout = srv.URL, 200*time.Millisecond
+	defer func() { spotifyPlayerURL, webPlayerTimeout = oldURL, oldTimeout }()
+	if a := usableCredManager(t).webPlayerBusy(context.Background(), "token", ""); a.verdict != busyUnknown {
+		t.Errorf("answer = %+v, want unknown", a)
+	}
+}
+
+// A caller with this one question waits for a slow answer.
+func TestAPatientCallerWaitsForASlowPlayerAnswer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"is_playing":true,"device":{"name":"phone","type":"Smartphone"}}`))
+	}))
+	defer srv.Close()
+	oldURL, oldTimeout := spotifyPlayerURL, webPlayerTimeout
+	spotifyPlayerURL, webPlayerTimeout = srv.URL, 50*time.Millisecond
+	defer func() { spotifyPlayerURL, webPlayerTimeout = oldURL, oldTimeout }()
+	if a := usableCredManager(t).webPlayerBusy(patientWebPlayer(context.Background()), "token", ""); a.verdict != busyYes {
+		t.Errorf("answer = %+v, want busy", a)
+	}
+}

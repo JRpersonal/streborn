@@ -95,6 +95,7 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 		return s.receiveRAMFirst(tmp, dst, dir, src, h, buf, need, maxSize)
 	}
 	gate := &engineReclaimGate{s: s, dir: dir, need: need}
+	temp := ota.takeTemp(tmp)
 	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if err != nil && isNoSpaceErr(err) && st.enginePending {
 		gate.run(&st, 0, true)
@@ -114,8 +115,12 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 		if nr > 0 {
 			if n+int64(nr) > maxSize {
 				_ = f.Close()
-				_ = os.Remove(tmp)
+				temp.remove(n)
 				return receivedAgent{size: n + int64(nr)}, errUploadTooBig
+			}
+			if !temp.owned() {
+				_ = f.Close()
+				return receivedAgent{size: n}, uploadReadError{errReceiveSuperseded}
 			}
 			h.Write(buf[:nr])
 			if gate.due(&st, nr) {
@@ -138,10 +143,10 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 				if isNoSpaceErr(werr) {
 					cerr := classifyNANDWriteErr("write tmp", werr, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
 					res, serr := s.spillToRAMStage(tmp, n, buf[nw:nr], src, h, buf, need, maxSize, cerr)
-					_ = os.Remove(tmp)
+					temp.remove(n)
 					return res, serr
 				}
-				_ = os.Remove(tmp)
+				temp.remove(n)
 				return receivedAgent{size: n}, classifyNANDWriteErr("write tmp", werr, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
 			}
 		}
@@ -150,13 +155,13 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 		}
 		if rerr != nil {
 			_ = f.Close()
-			_ = os.Remove(tmp)
+			temp.remove(n)
 			return receivedAgent{size: n}, uploadReadError{rerr}
 		}
 	}
 	if n < 1024 {
 		_ = f.Close()
-		_ = os.Remove(tmp)
+		temp.remove(n)
 		return receivedAgent{size: n}, errUploadTooSmall
 	}
 	// fsync before close: an unsynced write does not survive the reboot that
@@ -166,8 +171,11 @@ func (s *Server) receiveAgentBinary(dst string, src io.Reader, need, maxSize int
 		err = cerr
 	}
 	if err != nil {
-		_ = os.Remove(tmp)
+		temp.remove(n)
 		return receivedAgent{size: n}, classifyNANDWriteErr("write tmp", err, dir, need, st.engineStopped, st.engineReclaim, st.predictedFull)
+	}
+	if !temp.owned() {
+		return receivedAgent{size: n}, uploadReadError{errReceiveSuperseded}
 	}
 	if err := finishBinaryWrite(tmp, dst, dir, need, st); err != nil {
 		return receivedAgent{size: n}, err

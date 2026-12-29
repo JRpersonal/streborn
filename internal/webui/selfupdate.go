@@ -870,6 +870,9 @@ func (s *Server) installDownloaded(url string, want updatesig.File, install func
 	code, text := http.StatusOK, ""
 	if ref := install(upload{Body: body, Size: want.Size, Remote: "127.0.0.1:0"}); ref != nil {
 		code, text = ref.Status, ref.bodyText()
+		if ref.Error != "" {
+			text = ref.Error // the page prints it: the sentence, not its JSON
+		}
 	}
 	if body.err != nil {
 		if stalled.Load() {

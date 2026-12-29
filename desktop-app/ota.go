@@ -163,7 +163,7 @@ const agentUploadAttempts = 3
 func (a *App) uploadAgentWithRetries(host string, port int, bin []byte) (bodySent bool, err error) {
 	for attempt := 1; ; attempt++ {
 		bodySent, err = a.updateAgentViaHTTP(host, port, bin)
-		if err == nil || attempt >= agentUploadAttempts || !isRetryableAgentWriteErr(err) {
+		if err == nil || attempt >= agentUploadAttempts || errors.Is(err, errSpeakerBusy) || !isRetryableAgentWriteErr(err) {
 			return bodySent, err
 		}
 		a.recordOTA(host, fmt.Sprintf("upload attempt %d of %d failed on the box (%v), trying again",
@@ -172,6 +172,126 @@ func (a *App) uploadAgentWithRetries(host string, port int, bin []byte) (bodySen
 			"host", host, "attempt", attempt, "err", err)
 		time.Sleep(time.Duration(attempt) * 4 * time.Second)
 	}
+}
+
+// errSpeakerBusy is what an update ends with when another one is running on the
+// speaker: it is being received or written, took this one's place, or has just
+// restarted the speaker. Nothing more is sent then, and nothing goes over SSH,
+// which can restart the speaker while its storage holds half an agent. The
+// token keeps the window from opening a fault report for it (boxbusy.go).
+var errSpeakerBusy = errors.New(errBoxBusyToken + " another update is running on this speaker. Leave it plugged in, wait a few minutes and look at its version before you start the update again")
+
+// speakerBusyCode is the code in the agent's refusal (internal/webui,
+// agentWriteRefusal).
+const speakerBusyCode = "agent-write-busy"
+
+// How long an update waits for a busy speaker, and how often it asks. Long
+// enough for a copy the speaker is writing (5 to 10 s) and for a dead upload to
+// be given up (uploadStallLimit in the agent, 60 s). Variables for the tests.
+var (
+	speakerBusyWait  = 90 * time.Second
+	speakerBusyEvery = 10 * time.Second
+)
+
+// uploadWaitingForBusy is uploadAgentWithRetries for a speaker that may be busy
+// with an update already. It waits for that a short while and goes on only when
+// the speaker comes out of it as it went in (before is the version answer the
+// update started from, or the first one read here). A speaker that comes back
+// with this very build is done; everything else is errSpeakerBusy. An upload
+// that broke off is not repeated: once the speaker has let go of it, its own
+// error comes back, and the caller can use SSH.
+func (a *App) uploadWaitingForBusy(host string, port int, bin []byte, before map[string]string) (bodySent bool, err error) {
+	// The port the preflight proved: one missed question below drops it from
+	// the cache, and the upload must not go to the record's port then.
+	port = a.agentPortInUse(host, port)
+	var end time.Time // of the wait, once there is one
+	wasBusy := false
+	// Stick, engine and preflight took their time since before was read, and
+	// another update can have come and gone in it.
+	compare := before != nil
+	var dropped error
+	for {
+		// Asked first: a refusal in the middle of the body can reach this side
+		// as a dropped connection instead of an answer.
+		busy, now := a.speakerWritesAgent(host, port, wasBusy)
+		if before == nil {
+			before = now
+		}
+		if !busy {
+			compare = wasBusy || compare && now != nil
+			if compare && runsThisBuild(now, before, bin) {
+				a.recordOTA(host, "the speaker runs this build by now; nothing sent")
+				return true, nil
+			}
+			if compare && !sameAgentAsBefore(before, now) {
+				a.recordOTA(host, "another update came first, the speaker answers as "+describeAgentReading(now)+"; nothing sent")
+				return false, errSpeakerBusy
+			}
+			if dropped != nil {
+				return false, dropped
+			}
+			bodySent, err = a.uploadAgentWithRetries(host, port, bin)
+			if err == nil || bodySent && !errors.Is(err, errSpeakerBusy) {
+				return bodySent, err
+			}
+			if !errors.Is(err, errSpeakerBusy) {
+				if busy, _ = a.speakerWritesAgent(host, port, wasBusy); !busy {
+					return false, err
+				}
+				dropped = err
+			}
+		}
+		if !wasBusy {
+			wasBusy = true
+			end = time.Now().Add(speakerBusyWait)
+			a.recordOTA(host, "the speaker is busy with an update already; waiting for it")
+			a.logger.Info("update agent: the speaker is busy with an update already, waiting", "host", host, "limitSec", int(speakerBusyWait.Seconds()))
+		}
+		if time.Now().Add(speakerBusyEvery).After(end) {
+			return false, errSpeakerBusy
+		}
+		select {
+		case <-a.appCtx().Done():
+			return false, errSpeakerBusy
+		case <-time.After(speakerBusyEvery):
+		}
+	}
+}
+
+// sameAgentAsBefore reports whether now comes from the speaker before came from,
+// on the same agent. The update that was waited for can have restarted it with
+// another one, or another speaker holds the address by now. The failed-swap mark
+// may differ: the agent rewrites it when it has tried again itself.
+func sameAgentAsBefore(before, now map[string]string) bool {
+	if before == nil || now == nil {
+		return false
+	}
+	return !identityFrom(before).contradicts(now) &&
+		now["version"] == before["version"] && now["build"] == before["build"] &&
+		now["agentRunningSha256"] == before["agentRunningSha256"]
+}
+
+// runsThisBuild reports whether the speaker came out of the wait with exactly
+// the agent in bin, on its storage and not only in memory.
+func runsThisBuild(now, before map[string]string, bin []byte) bool {
+	running := now["agentRunningSha256"]
+	if running == "" || running == before["agentRunningSha256"] || swapFailed(now) != "" || identityFrom(before).contradicts(now) {
+		return false
+	}
+	sum := sha256.Sum256(bin)
+	return strings.EqualFold(running, hex.EncodeToString(sum[:]))
+}
+
+// speakerWritesAgent asks the agent whether it, or its swap helper, is writing
+// the agent on its storage right now, and returns the answer it read. An agent
+// that does not know the field is not. silent is the verdict for a speaker that
+// does not reply.
+func (a *App) speakerWritesAgent(host string, port int, silent bool) (bool, map[string]string) {
+	v, err := a.BoxAgentVersion(host, port)
+	if err != nil {
+		return silent, nil
+	}
+	return v["agentWriteBusy"] == "true", v
 }
 
 // agentServerSideErr matches the 5xx status streamPostBinary puts in front of
@@ -474,7 +594,7 @@ func (a *App) UpdateBoxAgent(host string, port int) (err error) {
 	// the real end-to-end verdict via RecordOTAOutcome/ClassifyOTAResult.
 	// p carries the outcome note: what an exit that could not confirm the
 	// upload has to say in place of the default line (agentPush.unconfirmed).
-	p := &agentPush{a: a, host: host, port: port, bin: bin}
+	p := &agentPush{a: a, host: host, port: port, bin: bin, before: ver}
 	defer func() {
 		switch {
 		case err != nil:
@@ -487,8 +607,11 @@ func (a *App) UpdateBoxAgent(host string, port int) (err error) {
 			// The attempt failed before anything landed on the box, so the
 			// post-OTA pin's premise is gone; keeping it would annotate the
 			// box as mid-update for the full grace window (#775).
-			a.clearPostOTA(host)
-			a.forgetOTAVerify(host)
+			// Not when another update is running: its restart is still to come.
+			if !errors.Is(err, errSpeakerBusy) {
+				a.clearPostOTA(host)
+				a.forgetOTAVerify(host)
+			}
 		case p.outcomeNote != "":
 			a.recordOTA(host, "outcome: "+p.outcomeNote)
 		default:
@@ -566,6 +689,8 @@ type agentPush struct {
 	host string
 	port int
 	bin  []byte
+	// before is the version answer the update started from, nil without one.
+	before map[string]string
 	// outcomeNote, when set, is the journal's outcome line for a call that
 	// returns nil without knowing the upload landed.
 	outcomeNote string
@@ -667,7 +792,12 @@ func (p *agentPush) uploadOrSSH() error {
 	// The preflight pinned the port that actually answers; that is the port
 	// the upload goes through and the one the verify must ask first.
 	a.rememberOTAPort(host, a.agentPortInUse(host, port))
-	if bodySent, err := a.uploadAgentWithRetries(host, port, bin); err != nil {
+	if bodySent, err := a.uploadWaitingForBusy(host, port, bin, p.before); err != nil {
+		if errors.Is(err, errSpeakerBusy) {
+			a.recordOTA(host, "not going over SSH, which can restart the speaker while it writes its agent: "+err.Error())
+			a.logger.Warn("update agent: the speaker was writing its agent; no SSH fallback", "host", host, "err", err)
+			return err
+		}
 		// A connection drop AFTER the whole binary reached the box is the
 		// self-replacing agent applying it and rebooting, which severs the reply
 		// before the 200 can arrive. The binary is on the box and the version
@@ -1849,6 +1979,9 @@ func (a *App) streamPostBinary(host string, port int, path string, bin []byte) (
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		if httpReplyMeansNANDFull(resp.StatusCode, string(body)) {
 			return "", finished.Load(), &nandFullError{status: resp.StatusCode, detail: string(body)}
+		}
+		if strings.Contains(string(body), speakerBusyCode) {
+			return "", finished.Load(), fmt.Errorf("%w (status %d)", errSpeakerBusy, resp.StatusCode)
 		}
 		return "", finished.Load(), fmt.Errorf("status %d: %s", resp.StatusCode, string(body))
 	}

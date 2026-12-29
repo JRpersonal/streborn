@@ -369,6 +369,12 @@ func (s *Server) handleAgentVersion(w http.ResponseWriter, _ *http.Request) {
 	if sha := runningBinaryStamp(); sha != "" {
 		out["agentRunningSha256"] = sha
 	}
+	// Only while it is so: an update is being received, written or about to
+	// restart the speaker. Another upload would be refused or push that one
+	// aside, and a restart could leave half an agent on the storage.
+	if st := s.otaSt(); st.updating() || st.agentWriteTaken() || st.swapStageHeld.Load() {
+		out["agentWriteBusy"] = "true"
+	}
 	// The name this speaker answers for itself, so the desktop app can put a
 	// name on the phone-remote QR code rather than an address that changes with
 	// the next DHCP lease. Absent while no responder is running, which is the
@@ -737,7 +743,9 @@ func (s *Server) handleAgentUpdate(w http.ResponseWriter, r *http.Request) {
 		s.refuseNonLAN(w, r, "agent-update")
 		return
 	}
-	res, ref := s.installAgentUpload(upload{Body: r.Body, Size: r.ContentLength, Remote: r.RemoteAddr})
+	body := &stallLimitedBody{r: r.Body, rc: http.NewResponseController(w), idle: uploadStallLimit}
+	defer body.release()
+	res, ref := s.installAgentUpload(upload{Body: body, Size: r.ContentLength, Remote: r.RemoteAddr})
 	if ref != nil {
 		writeUploadRefusal(w, ref)
 		return
@@ -745,6 +753,32 @@ func (s *Server) handleAgentUpdate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res.body())
 	go res.afterAnswer()
 }
+
+// uploadStallLimit ends an agent upload that delivered no byte for this long.
+// The server has no ReadTimeout, so a transfer whose link died would otherwise
+// sit in its read until TCP gives up and keep the swap stage from the retry.
+// The app gives such a transfer up after 30 to 60 s itself.
+const uploadStallLimit = 60 * time.Second
+
+// stallLimitedBody gives every single read of a request body its own deadline.
+// Time spent writing to the NAND between two reads does not count.
+type stallLimitedBody struct {
+	r    io.Reader
+	rc   *http.ResponseController
+	idle time.Duration
+}
+
+func (b *stallLimitedBody) Read(p []byte) (int, error) {
+	_ = b.rc.SetReadDeadline(time.Now().Add(b.idle)) // unsupported in a test recorder: no limit then
+	n, err := b.r.Read(p)
+	if err != nil {
+		b.release()
+	}
+	return n, err
+}
+
+// release lifts the deadline, which belongs to the connection, not to the body.
+func (b *stallLimitedBody) release() { _ = b.rc.SetReadDeadline(time.Time{}) }
 
 // uploadMemKB reports MemAvailable and MemTotal in KB, or -1 each when
 // /proc/meminfo cannot be read. Logged around every upload so a bundle from a

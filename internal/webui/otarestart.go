@@ -91,7 +91,10 @@ type otaState struct {
 	//
 	// Atomic: it is read by requests, by the self-update's goroutines and by
 	// the rescue agent's retry while an upload's own goroutine writes it.
-	inFlight atomic.Bool
+	//
+	// A count, not a flag: a second upload is let in next to a stalled one
+	// (beginUpdate), and the stalled one ends while its retry still receives.
+	inFlight atomic.Int32
 
 	// The receive routes' bookkeeping (ota_ramfirst.go).
 	ramFirstState
@@ -121,7 +124,7 @@ func (st *otaState) beginUpdate() bool {
 	if st.agentWriteTaken() {
 		return false
 	}
-	st.inFlight.Store(true)
+	st.inFlight.Add(1)
 	return true
 }
 
@@ -136,7 +139,7 @@ func (st *otaState) agentWriteTaken() bool {
 func (st *otaState) beginRescueWrite() bool {
 	st.writerMu.Lock()
 	defer st.writerMu.Unlock()
-	if st.inFlight.Load() || st.agentWriteTaken() {
+	if st.inFlight.Load() > 0 || st.agentWriteTaken() {
 		return false
 	}
 	st.rescueWriting.Store(true)
@@ -145,6 +148,16 @@ func (st *otaState) beginRescueWrite() bool {
 
 func (st *otaState) endRescueWrite() { st.rescueWriting.Store(false) }
 
+// waitForRescueWrite waits up to limit for the rescue agent's write to end and
+// reports whether the agent binary is free. An armed swap is not waited for: it
+// ends with this process.
+func (st *otaState) waitForRescueWrite(limit time.Duration) bool {
+	for end := time.Now().Add(limit); st.rescueWriting.Load() && !st.swapArmed.Load() && time.Now().Before(end); {
+		time.Sleep(200 * time.Millisecond)
+	}
+	return !st.agentWriteTaken()
+}
+
 // endUpdate takes the mark back. Every path that gives up WITHOUT restarting
 // the speaker calls it, so a failed update does not leave the speaker refusing
 // engine deliveries and updates until its next reboot: the receive that
@@ -152,13 +165,27 @@ func (st *otaState) endRescueWrite() { st.rescueWriting.Store(false) }
 // did not pass (all installAgentUpload) and the hand-over nothing took
 // (abandonOTAHandOver). A path that does restart never calls it; the process
 // ends with the mark set.
-func (st *otaState) endUpdate() { st.inFlight.Store(false) }
+func (st *otaState) endUpdate() {
+	st.writerMu.Lock()
+	defer st.writerMu.Unlock()
+	if st.inFlight.Load() > 0 {
+		st.inFlight.Add(-1)
+	}
+}
+
+// endAllUpdates takes every mark back. For abandonOTAHandOver: uploads that
+// succeeded next to each other share the one hand-over that failed.
+func (st *otaState) endAllUpdates() {
+	st.writerMu.Lock()
+	defer st.writerMu.Unlock()
+	st.inFlight.Store(0)
+}
 
 // updating reports whether an agent update is in flight. That includes the
 // rescue agent's own write, which an engine delivered next to it would take the
 // room from, and an armed swap, whose mark an overlapping upload that failed
 // may have taken back.
-func (st *otaState) updating() bool { return st.inFlight.Load() || st.agentWriteTaken() }
+func (st *otaState) updating() bool { return st.inFlight.Load() > 0 || st.agentWriteTaken() }
 
 // otaRestartOnlyWLANMode is the one wlan-mode whose speakers restart the agent
 // instead of rebooting after an update.
@@ -651,5 +678,5 @@ func (s *Server) abandonOTAHandOver(stopSplash func()) {
 	s.selfUpd.failIfRebooting(msg)
 	s.failFleetSelf(msg)
 	s.resumeBeforeRestart.Store(nil)
-	s.otaSt().endUpdate()
+	s.otaSt().endAllUpdates()
 }

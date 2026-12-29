@@ -901,7 +901,7 @@ func (m *Manager) recallReclaim(uri string, opts PlayOptions, seq uint64, since 
 			return
 		}
 	} else {
-		ans = m.accountBusyElsewhere(ctx, user, user, true)
+		ans = m.accountBusyElsewhere(patientWebPlayer(ctx), user, user, true)
 	}
 	if !reclaimIsSafe(ans, named) {
 		msg := "spotify: Spotify moved playback to another device that plays it now while this recall started; not taking it back"
