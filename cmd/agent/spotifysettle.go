@@ -19,6 +19,12 @@ var (
 	rejectSettlePoll  = time.Second
 )
 
+// rejectSettleUnread is how many looks in a row may go unanswered before the
+// speaker counts as stuck. A busy speaker sometimes answers nothing for
+// seconds while it plays (live Portable, 2026-12-30), and that used to restart
+// its music.
+const rejectSettleUnread = 3
+
 type settleResult int
 
 const (
@@ -32,9 +38,15 @@ const (
 // audio, no stream, or a stream from before the newest refusal: not waited for.
 func (h *presetWsHandler) settleAfterReject(slot int, standDown func() bool) settleResult {
 	begin := time.Now()
+	unread := 0
 	for {
 		noteRecallActivity() // the forced preset re-sync keeps waiting
 		np, read := h.settleRead()
+		if read {
+			unread = 0
+		} else {
+			unread++
+		}
 		opened, audio, attached := h.sinkFirstAudio()
 		// Without a stream since the refusal the press has not reached the
 		// speaker yet, and its firmware may have gone back to the old source
@@ -48,8 +60,14 @@ func (h *presetWsHandler) settleAfterReject(slot int, standDown func() bool) set
 		case since && read && (np.OnSpotifyStream() && np.IsPaused() || pickedSource(np.Source)):
 			return settleElsewhere
 		}
-		if !attached || audio.IsZero() || !since ||
-			time.Since(audio) >= rejectSettleAudio || standDown() {
+		late := time.Since(audio) >= rejectSettleAudio && (read || unread >= rejectSettleUnread)
+		if !attached || audio.IsZero() || !since || late || standDown() {
+			state := "no answer"
+			if read {
+				state = np.Source + " " + np.Status()
+			}
+			h.logger.Info("spotify recall: the speaker does not play after its refusal", "slot", slot, "speaker", state,
+				"attached", attached, "audio", !audio.IsZero(), "newStream", since, "waitedMs", time.Since(begin).Milliseconds())
 			return settleStuck
 		}
 		time.Sleep(rejectSettlePoll)

@@ -26,6 +26,7 @@ func TestSettleAfterReject(t *testing.T) {
 		name        string
 		reads       []*boxapi.NowPlaying // nil = unreadable; the last one repeats
 		openedAfter time.Duration        // from the refusal
+		audioAgo    time.Duration
 		detached    bool
 		noAudio     bool
 		standDown   bool
@@ -35,6 +36,9 @@ func TestSettleAfterReject(t *testing.T) {
 	}{
 		{name: "plays at the next look", reads: []*boxapi.NowPlaying{buf, play}, openedAfter: time.Second, want: settlePlays, most: 2},
 		{name: "one look fails", reads: []*boxapi.NowPlaying{nil, play}, openedAfter: time.Second, want: settlePlays, most: 2},
+		{name: "no answer until after the wait, but it plays", reads: []*boxapi.NowPlaying{nil, nil, play}, openedAfter: time.Second, audioAgo: time.Second, want: settlePlays, most: 3},
+		{name: "never answers", reads: []*boxapi.NowPlaying{nil}, openedAfter: time.Second, audioAgo: time.Second, want: settleStuck, most: 3},
+		{name: "says it does not play, wait is over", reads: []*boxapi.NowPlaying{buf}, openedAfter: time.Second, audioAgo: time.Second, want: settleStuck, most: 1},
 		{name: "never plays", reads: []*boxapi.NowPlaying{buf}, openedAfter: time.Second, want: settleStuck, most: 1000},
 		{name: "no audio went out", reads: []*boxapi.NowPlaying{buf}, openedAfter: time.Second, noAudio: true, want: settleStuck, most: 1},
 		{name: "stream from before the refusal", reads: []*boxapi.NowPlaying{buf}, openedAfter: -time.Second, want: settleStuck, most: 1},
@@ -53,7 +57,7 @@ func TestSettleAfterReject(t *testing.T) {
 			n := 0
 			h := &presetWsHandler{logger: slog.New(slog.NewTextHandler(io.Discard, nil)), lastSourceReject: rej}
 			h.sinkFirstAudioFn = func() (time.Time, time.Time, bool) {
-				audio := begin
+				audio := begin.Add(-c.audioAgo)
 				if c.noAudio {
 					audio = time.Time{}
 				}
