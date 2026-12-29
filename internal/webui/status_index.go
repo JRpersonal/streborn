@@ -335,6 +335,14 @@ func (s *Server) withStationName(body []byte) []byte {
 	if lp := s.play.current(); lp != nil {
 		url, title = lp.boxURL, lp.title
 	}
+	// A session the Spotify app started is on record under the placeholder
+	// title "Spotify" (NoteSpotifyAppPlay). Filled in first, it took the empty
+	// field and the playlist's real name, known all along, never showed
+	// (#1077). So the context goes first there; the placeholder still fills the
+	// field when nothing names the playlist, because itemName may be the song.
+	if title == spotifyPanelName {
+		body = s.withSpotifyContextName(body)
+	}
 	return s.withSpotifyContextName(annotateStationName(body, url, title))
 }
 
