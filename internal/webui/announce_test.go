@@ -546,9 +546,7 @@ func TestAnnounceLeavesAVolumeItCannotReadAlone(t *testing.T) {
 // webhook key), is no such play.
 func TestAnnounceLeavesANewerPlayAlone(t *testing.T) {
 	t.Parallel()
-	// Windows' clock moves in steps, so without the pause the press can carry
-	// the very time the announcement began at.
-	key := func(s *Server) { time.Sleep(20 * time.Millisecond); s.NoteKeyPress(3); s.NoteUserPlay() }
+	key := func(s *Server) { s.NoteKeyPress(3); s.NoteUserPlay() }
 	cases := []struct {
 		name     string
 		during   func(*Server)
@@ -572,6 +570,9 @@ func TestAnnounceLeavesANewerPlayAlone(t *testing.T) {
 		s.ownSelectionFn = func(int) bool { return c.echo }
 		s.announceSetVolumeFn = func(ctx context.Context, v int) error {
 			if v == 20 && c.during != nil {
+				// Windows' clock moves in steps, so without the pause the play
+				// can carry the very time the announcement began at.
+				time.Sleep(20 * time.Millisecond)
 				c.during(s)
 			}
 			return b.setVolume(ctx, v)
