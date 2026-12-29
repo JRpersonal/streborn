@@ -3,6 +3,8 @@ package webui
 import (
 	"fmt"
 	"regexp"
+
+	"github.com/JRpersonal/streborn/anonymise"
 )
 
 // The speaker's own run.sh log writes the Wi-Fi network name in clear, and that
@@ -29,12 +31,13 @@ import (
 var ssidAssignment = regexp.MustCompile(`(?i)\b(ssid)\s*=\s*('[^']*'|"[^"]*"|[^\s,;)'"]+)`)
 
 // redactNetworkNamesInLog masks the value of every ssid= assignment in a raw
-// log tail, leaving the key and the length behind.
+// log tail, leaving the key and the length behind. The login tokens of music
+// services go too: run.sh copies the raw syslog ring into setup.log (#2895).
 func redactNetworkNamesInLog(s string) string {
 	if s == "" {
 		return s
 	}
-	return ssidAssignment.ReplaceAllStringFunc(s, func(m string) string {
+	return ssidAssignment.ReplaceAllStringFunc(anonymise.MaskServiceSecrets(s), func(m string) string {
 		g := ssidAssignment.FindStringSubmatch(m)
 		if len(g) != 3 {
 			return m
