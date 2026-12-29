@@ -765,6 +765,9 @@ type Manager struct {
 	// a pair has to appear in the Spotify app as one device, the way the Bose
 	// firmware shows it, not as two halves nobody should pick (#976).
 	stereoFn StereoFn
+	// renamedTo is a new speaker name the engine does not advertise yet
+	// (NoteBoxName, rename.go).
+	renamedTo string
 }
 
 // New returns a Manager. binPath is the go-librespot binary, configDir

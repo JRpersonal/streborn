@@ -31,6 +31,9 @@ func (s *Server) SetWifiSignalFn(fn func() string) { s.wifiSignalFn = fn }
 // this after the announcer is up.
 func (s *Server) SetBoxNameFn(fn func() (name, model string)) { s.boxNameFn = fn }
 
+// SetNameSink wires who else has to know the speaker's name after a rename.
+func (s *Server) SetNameSink(fn func(name string)) { s.nameSink = fn }
+
 // SetOnlineFn wires the on-demand internet reachability check the display
 // messages use to tell a dead station from a dead connection.
 func (s *Server) SetOnlineFn(fn func() bool) { s.onlineFn = fn }
