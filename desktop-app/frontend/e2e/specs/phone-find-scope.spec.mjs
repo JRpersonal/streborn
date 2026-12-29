@@ -68,6 +68,17 @@ test.describe('Find, a music server known', () => {
     await expect(page.locator('#libMsg')).toHaveText('Nothing found on your media servers.');
   });
 
+  test('a miss names the servers searched, and the one that was away (#2632)', async ({ phone }) => {
+    const { page } = phone;
+    const lib = await holdLibrary(page, { registered: 2, results: [], searched: ['Living Room NAS'], offline: ['Office PC'] });
+    lib.release();
+    await openFind(page);
+    await page.locator('#q').fill('apple');
+    await page.locator('#btnSearch').click();
+    await expect(page.locator('#libMsg')).toHaveText('Nothing found on your media servers. Searched: Living Room NAS. Media server unavailable: Office PC. Nothing there was searched, which is not the same as an empty library.');
+    if (process.env.E2E_SHOTS) await page.locator('#panelBrowse').screenshot({ path: `${process.env.E2E_SHOTS}/find-miss.png` });
+  });
+
   test('stations only skips the library, and the choice is kept', async ({ phone }) => {
     const { page, handler } = phone;
     const lib = await holdLibrary(page, { registered: 1, results: [SONG] });
@@ -226,7 +237,14 @@ test.describe('Find, no music server', () => {
     await expect(page.locator('#results .station')).toHaveCount(PHONE.STATIONS.length);
     await expect(page.locator('#libFieldRow')).toBeHidden();
     await expect(page.locator('#libMsg')).toBeHidden();
+    // A station search does not mention the library, not after the answer either (#2632).
+    const answered = page.waitForResponse('**/api/library/search**');
     lib.release();
+    await (await answered).finished();
+    // Two frames later the page has handled the answer.
+    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
+    await expect(page.locator('#lblLibSec')).toBeHidden();
+    await expect(page.locator('#libMsg')).toBeHidden();
   });
 });
 
@@ -250,7 +268,8 @@ test.describe('Find, a music server added after the search', () => {
     await page.locator('#q').fill('light');
     await page.locator('#btnSearch').click();
     await expect(page.locator('#results .station')).toHaveCount(PHONE.STATIONS.length);
-    await expect(page.locator('#libMsg')).toHaveText('No media server is set up as a music source yet. Add one in the desktop app.');
+    await expect(page.locator('#lblLibSec')).toBeHidden();
+    await expect(page.locator('#libMsg')).toBeHidden();
     list = server;
     answer = { registered: 1, results: [SONG] };
   }
