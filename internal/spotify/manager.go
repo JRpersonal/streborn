@@ -370,6 +370,11 @@ type Manager struct {
 	// point instead of running out its ten minutes over a track that plays
 	// (discussion #1930). See noteKeyRefusalStreamedLocked in keydenied.go.
 	keyRefusalClearedAt time.Time
+	// refusalHold is the press whose refusal /spotify/info holds back because
+	// another account plays the key, refusalReplayFailedAt when the last such
+	// replay came to nothing (refusalhold.go).
+	refusalHold           *refusalHold
+	refusalReplayFailedAt time.Time
 	// refusedAccounts maps each Spotify account id this engine has been refused
 	// for (a whole run of audio keys, not one track) to when that was first
 	// recorded. Kept on the NAND until the account plays; see accountrefused.go.

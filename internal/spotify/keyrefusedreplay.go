@@ -87,6 +87,7 @@ func (m *Manager) replayKeyAfterOwnAccountRefused(ctx context.Context, uri, key 
 	}
 	m.logger.Info("spotify: Spotify refused the key's own account on this press; playing the key once more with a stored account that can",
 		"keyAccount", anonymise.MaskAccount(key), "playsAs", anonymise.MaskAccount(next.plays))
+	m.noteRefusalReplay()
 	began := time.Now()
 	if _, err := m.switchAccountFrom(ctx, key, next.switchTo); err != nil {
 		m.logger.Warn("spotify: the switch for the replay after the refused key account failed; the press stays refused",
@@ -100,5 +101,6 @@ func (m *Manager) replayKeyAfterOwnAccountRefused(ctx context.Context, uri, key 
 		m.clearSkipCut()
 		return true, err
 	}
+	m.noteRefusalReplay()
 	return true, m.Play(ctx, uri, opts)
 }

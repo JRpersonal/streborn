@@ -1289,7 +1289,7 @@ func (m *Manager) PlayAccount(ctx context.Context, uri, account string, opts Pla
 	return m.keyAccountFree(ctx, account, before, m.playAccount(ctx, uri, account, opts))
 }
 
-func (m *Manager) playAccount(ctx context.Context, uri, account string, opts PlayOptions) error {
+func (m *Manager) playAccount(ctx context.Context, uri, account string, opts PlayOptions) (result error) {
 	// ONE /status probe for the whole preamble. The diagnostic log line, the
 	// account switch and the session gate each probed on their own, which on a
 	// slow engine turned the recall preamble into three serial 5s-timeout
@@ -1307,6 +1307,7 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		"sessionUser", anonymise.MaskAccount(cur), "loggedIn", m.LoggedIn())
 	m.mu.Lock()
 	m.recallTrackArmed = true
+	m.refusalReplayFailedAt = time.Time{} // about an earlier press
 	m.mu.Unlock()
 	// The account choice, kept for the one replay with another account when
 	// Spotify refuses the key's own account on this very press
@@ -1390,6 +1391,12 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		return err
 	}
 	retry := passedOver.kase != ""
+	// Another account plays the key if Spotify refuses this one: the apps
+	// hear of the refusal only when that fails too (refusalhold.go).
+	if retry || m.refusalWouldReplay(account, uri, choice) {
+		hold := m.beginRefusalHold()
+		defer func() { m.endRefusalHold(ctx, hold, result) }()
+	}
 	// A retry whose account the engine now reports as still free goes back to
 	// the account the key used before, without asking Spotify for audio.
 	if retry && (passedOver.reason == keyAcctFree || passedOver.reason == keyAcctOpen) &&

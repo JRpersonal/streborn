@@ -18,6 +18,13 @@ import (
 // newer go-librespot does. It returns the plays, per account they ran under.
 func refusingEngine(t *testing.T, cfg, refused string, mgr *atomic.Pointer[Manager]) (*httptest.Server, func() []string) {
 	t.Helper()
+	return refusingEngineWith(t, cfg, func(u string) bool { return u == refused }, mgr, nil)
+}
+
+// refusingEngineWith is refusingEngine for any set of refused accounts. onPlay
+// runs inside every play, for a refused one right after the engine's report.
+func refusingEngineWith(t *testing.T, cfg string, refused func(user string) bool, mgr *atomic.Pointer[Manager], onPlay func(user string)) (*httptest.Server, func() []string) {
+	t.Helper()
 	var mu sync.Mutex
 	var plays []string
 	user := func() string {
@@ -39,10 +46,14 @@ func refusingEngine(t *testing.T, cfg, refused string, mgr *atomic.Pointer[Manag
 			mu.Lock()
 			plays = append(plays, u)
 			mu.Unlock()
-			if u == refused {
-				if m := mgr.Load(); m != nil {
-					m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
-				}
+			no := refused(u)
+			if m := mgr.Load(); no && m != nil {
+				m.noteEngineKeyDenied("stopping playback: " + engineKeyDeniedSentinel)
+			}
+			if onPlay != nil {
+				onPlay(u)
+			}
+			if no {
 				http.Error(w, "", http.StatusInternalServerError)
 			}
 		}
