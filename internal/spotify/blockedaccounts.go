@@ -150,8 +150,9 @@ func (m *Manager) blockedAccounts(active string) []BlockedAccount {
 // Premium" outcome. The plan is the speaker's own knowledge, so the entry goes
 // by itself the moment Spotify reports Premium for the account.
 //
-// Only the logged-in account: its plan is the one the gate judges, and the
-// one the speaker read in this engine run. Another account's free plan is a
+// Only the logged-in account: its plan is the one the gate judges, read in
+// this engine run or, until then, remembered and not yet disproved by audio
+// (accountPlanLocked). Another account's free plan is a
 // remembered one that may be out of date; a press of its key switches the
 // engine to it, which then either records the refusal in refused.json or
 // makes it the logged-in account this function reads.

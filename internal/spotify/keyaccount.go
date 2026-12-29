@@ -217,7 +217,9 @@ func (m *Manager) accountWorks(account, active string) (bool, string) {
 // accountPlanLocked is the plan the speaker knows for account: for the account
 // logged in now (active), the plan read in this engine process or its
 // free-account log line; otherwise the plan remembered in plans.json. "" when
-// the speaker has never read it. Caller holds m.mu.
+// the speaker has never read it, and when the account is remembered as free but
+// its music plays in this engine run: a free account gets no audio here, so
+// that memory is out of date (a plan upgraded since). Caller holds m.mu.
 func (m *Manager) accountPlanLocked(account, active string) string {
 	plan := ""
 	if account == active && m.productUser == account {
@@ -231,6 +233,9 @@ func (m *Manager) accountPlanLocked(account, active string) string {
 	if plan == "" {
 		m.loadAccountPlansLocked()
 		plan = m.accountPlans[account].Product
+		if planIsFree(plan) && account == active && m.productUser == account && m.audioThisLogin {
+			plan = ""
+		}
 	}
 	return plan
 }

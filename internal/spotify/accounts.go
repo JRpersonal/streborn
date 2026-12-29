@@ -316,6 +316,10 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, kind pla
 			m.nameRetryAt = time.Time{}
 		}
 		m.mu.Unlock()
+		// The tries belong to the account that is logged in now.
+		if after != "" {
+			user = after
+		}
 		if owner == "" && kind != readNameBurst && !m.startNameTokenBurst(user, gen, meURL) {
 			// The answer could not be tied to the account, so nothing was
 			// learned; with the engine's plan in hand nothing else asks again.

@@ -265,6 +265,14 @@ type Manager struct {
 	productUser             string
 	productFreshLogged      bool
 	productRememberedLogged bool
+	// freeLogSinceLogin says the free-account line came after the engine's
+	// newest login: it is then about that login, also when no /status read has
+	// named the account yet (noteEngineAccount).
+	freeLogSinceLogin bool
+	// audioThisLogin is set once the engine has delivered real audio since the
+	// account logged in now was first seen: proof that the account streams,
+	// whatever plan is remembered for it (accountPlanLocked).
+	audioThisLogin bool
 	// productGen counts engine starts (resetProductStateLocked). A plan read
 	// that began under an older engine process must not write its answer into
 	// the state of the new one.
@@ -291,6 +299,9 @@ type Manager struct {
 	engineFeatures    map[string]bool
 	engineFeaturesGen uint64
 	// enginePrevNoSeek is set once the running engine has shown that its
+	// nameTriesUser is the account the retries and the burst above were spent
+	// on; another account in the same engine process gets its own.
+	nameTriesUser string
 	// /player/prev takes allow_seeking (engineHasPrevNoSeek). Guarded by mu.
 	enginePrevNoSeek bool
 	// likedURI, likedState and likedAt are the last song written to Liked

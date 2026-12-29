@@ -708,6 +708,9 @@ func (m *Manager) noteLibrespotLine(line string) {
 	// a while later (accountplanlearn.go).
 	if strings.Contains(lc, `msg="authenticated ap"`) {
 		m.startPlanLearn(planLearnAfterLogin, false)
+		m.mu.Lock()
+		m.freeLogSinceLogin = false
+		m.mu.Unlock()
 	}
 	// A tap in the Spotify app that brought no login (taplogin.go).
 	m.noteTapLoginLine(line, time.Now())
@@ -765,7 +768,7 @@ func (m *Manager) noteLibrespotLine(line string) {
 	if strings.Contains(lc, "free") && (strings.Contains(lc, "not support") || strings.Contains(lc, "premium")) {
 		m.mu.Lock()
 		already := m.sawFreeAccountLog
-		m.sawFreeAccountLog = true
+		m.sawFreeAccountLog, m.freeLogSinceLogin = true, true
 		m.mu.Unlock()
 		if !already {
 			m.logger.Warn("spotify: go-librespot reports a non-Premium account; preset recall needs Premium (#45)", "line", line)

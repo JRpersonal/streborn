@@ -1806,7 +1806,9 @@ What counts:
   first audio that account plays erases.
 - **Free/open**: the plan read in this engine run for the logged-in account
   (or its free-account log line), otherwise the plan remembered in
-  `sp-accounts/plans.json`.
+  `sp-accounts/plans.json`. A remembered free plan does not count against the
+  logged-in account once the engine has delivered its audio: a free account
+  gets none, so the plan has changed since.
 - **Works**: not refused AND a known plan that is not free/open. An account
   whose plan the speaker has never read is neither: its own keys switch to
   it as before, and it is never picked as the fallback. A stored login
