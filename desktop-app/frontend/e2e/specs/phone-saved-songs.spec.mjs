@@ -10,6 +10,15 @@ import { test, expect } from '../fixtures.mjs';
 const SHOTS = process.env.E2E_SHOTS;
 const card = (page) => page.locator('#savedSongsCard');
 const now = Date.now();
+// wholePage takes the full page at a phone's width and in a wide window.
+const wholePage = async (page, name) => {
+  const was = page.viewportSize();
+  for (const [label, width] of [['narrow', 390], ['wide', 1280]]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.screenshot({ path: `${SHOTS}/phone-recent-switch-${name}-${label}.png`, fullPage: true });
+  }
+  await page.setViewportSize(was);
+};
 const SONGS = [
   { id: 'a1', artist: 'Ada Demo Trio', title: 'Late Train', station: 'Jazz24', source: 'radio', ts: now - 60_000 },
   { id: 'a2', artist: 'Dire Straits', title: 'Sultans of Swing', station: 'Best Of Rock.FM', source: 'radio', ts: now - 3_600_000 },
@@ -103,23 +112,39 @@ test.describe('the 👍 in Now playing', () => {
     expect(wide.y).toBeLessThan(text.y + text.height);
   });
 
-  test('the switch hides it on this phone, the saved songs stay', async ({ phone }) => {
+  test('the switch hides it on this phone, in Recently played too, the saved songs stay', async ({ phone }) => {
     const { page, handler } = phone;
     handler.options.savedSongs = SONGS.slice();
     await page.evaluate(() => window.loadSavedSongs());
-    const sw = card(page).getByLabel('Show the 👍/♥ button under Now playing');
+    const sw = card(page).getByLabel('Show 👍/♥ and 🔍 under Now playing and Recently played');
     await expect(sw).toBeChecked();
     await expect(page.locator('#ssNowBtn')).toBeVisible();
+    const row = page.locator('#recentList .station').filter({ hasText: 'Jazz24' });
+    const thumb = row.locator('button.ss-thumb'), search = row.locator('a.rec-spsearch');
+    await expect(thumb).toBeVisible();
+    await expect(search).toBeVisible();
+    if (SHOTS) await wholePage(page, 'on');
     await sw.uncheck();
     await expect(page.locator('#ssNowBtn')).toBeHidden();
     await expect(card(page).locator('.ss-row')).toHaveCount(2);
-    await expect(page.locator('#recentList button.ss-thumb').first()).toBeVisible();
+    // The rows lose the 👍 and the Spotify search, and keep the x. The list of
+    // saved songs keeps its own search.
+    await expect(page.locator('#recentList .ss-thumb:visible, #recentList .rec-spsearch:visible')).toHaveCount(0);
+    await expect(row.locator('.rec-del')).toBeVisible();
+    await expect(card(page).locator('.ss-row a.btn').first()).toBeVisible();
+    if (SHOTS) await wholePage(page, 'off');
     await page.reload();
     await expect(page.locator('#status')).toContainText('Morning Light');
     await expect(card(page).locator('.ss-row')).toHaveCount(2);
     await expect(page.locator('#ssNowBtn')).toBeHidden();
     await expect(sw).not.toBeChecked();
+    // A row drawn anew after the reload stays without them, too.
+    await expect(row.locator('.rec-del')).toBeVisible();
+    await expect(thumb).toBeHidden();
+    await expect(search).toBeHidden();
     await sw.check();
     await expect(page.locator('#ssNowBtn')).toBeVisible();
+    await expect(thumb).toBeVisible();
+    await expect(search).toBeVisible();
   });
 });

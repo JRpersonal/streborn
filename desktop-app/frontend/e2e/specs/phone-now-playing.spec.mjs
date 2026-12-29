@@ -120,7 +120,7 @@ test.describe('the heart', () => {
   test('goes with the 👍 when the switch is off, and knows its song when it is back', async ({ phone }) => {
     const { page, handler } = phone;
     handler.options.liked = true;
-    const sw = page.getByLabel('Show the 👍/♥ button under Now playing');
+    const sw = page.getByLabel('Show 👍/♥ and 🔍 under Now playing and Recently played');
     await start(phone);
     await expect(heart(page)).toBeVisible();
     await sw.uncheck();
