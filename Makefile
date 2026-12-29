@@ -224,7 +224,6 @@ strctl:
 # to what STR trusts is a reviewed edit rather than a silent refresh.
 ca-roots:
 	python internal/tlsgen/extractroots.py
-	$(GO) generate ./internal/tlsgen
 
 # Regenerate the speaker display's font tables (internal/oled/smoothfont_data.go)
 # from the pinned Inter release. The generator is its own module, so its
@@ -239,7 +238,7 @@ display-font:
 # (TestPhonePageGzMatchesTheSource) fail when it was not regenerated, so commit
 # the .gz together with every index.html change.
 phone-page:
-	$(GO) generate ./internal/webui ./internal/tlsgen
+	$(GO) generate ./internal/webui
 
 
 # The app never fetches the share registry at runtime. This refreshes the
@@ -248,7 +247,6 @@ phone-page:
 # the phone remote with this and a rebuild, no code change.
 share-targets:
 	cd desktop-app/frontend && node scripts/sync-share-targets.mjs $(if $(SHARE_TARGETS_FILE),--file $(abspath $(SHARE_TARGETS_FILE)))
-	$(GO) generate ./internal/webui
 
 test:
 	$(GO) test ./...
