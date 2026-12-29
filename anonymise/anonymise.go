@@ -554,6 +554,23 @@ var firmwareEmptyReturns = map[string]bool{"": true, "(null)": true, "null": tru
 // (project_scrub_encoded_json_trap).
 var firmwareLoginPasswordRegex = regexp.MustCompile(`(?i)(\bpwd?\s*[:=]\s*)[^\s"\\][^"\\\n]*`)
 
+// firmwareServiceSecretRegex catches the login token of a music service in the
+// line STSCertified writes for every account it knows,
+//
+//	STSServer::OnMargeSourceList() source:DEEZER name:<id> secret:<token> secretType:token
+//
+// The live syslog sections are masked on the speaker (boxlog.Redact), but
+// run.sh also copies the syslog ring into setup.log as it stands, and that file
+// reached a public bundle on v1.26.2 (#2895). Only a value of eight characters
+// or more goes, so "token: missing" stays readable, and <secret-redacted>
+// starts with a bracket and is left alone.
+var firmwareServiceSecretRegex = regexp.MustCompile(`(?i)((?:\b|\\[nrt])(?:secret|token|access_?token|refresh_?token|arl)\s*[:=]\s*)[A-Za-z0-9+/_.~|%=-]{8,}`)
+
+// MaskServiceSecrets drops the login tokens of music services from a log.
+func MaskServiceSecrets(s string) string {
+	return firmwareServiceSecretRegex.ReplaceAllString(s, "${1}<secret-redacted>")
+}
+
 func scrubFirmwareReturnedAccounts(s string) string {
 	return firmwareReturnedAccountRegex.ReplaceAllStringFunc(s, func(m string) string {
 		sub := firmwareReturnedAccountRegex.FindStringSubmatch(m)
@@ -891,6 +908,7 @@ func scrubAccounts(s string) string {
 	})
 	s = scrubFirmwareReturnedAccounts(s)
 	s = firmwareLoginPasswordRegex.ReplaceAllString(s, "${1}<secret-redacted>")
+	s = MaskServiceSecrets(s)
 	s = boseHostnameRegex.ReplaceAllStringFunc(s, func(m string) string {
 		sub := boseHostnameRegex.FindStringSubmatch(m)
 		return sub[1] + "NAME#" + hashShort(sub[2])

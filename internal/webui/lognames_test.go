@@ -75,3 +75,12 @@ func TestEveryOccurrenceInATailIsMasked(t *testing.T) {
 		t.Errorf("masked %d of 3: %q", n, got)
 	}
 }
+
+// #2895: the raw syslog lines in setup.log carried a Deezer login token.
+func TestAMusicServiceTokenNeverLeavesTheSpeakerInALog(t *testing.T) {
+	const token = "abcDEF0123456789ghiJKL0123456789"
+	got := redactNetworkNamesInLog("OnMargeSourceList() source:DEEZER name:12345 secret:" + token + " secretType:token")
+	if strings.Contains(got, token) || !strings.Contains(got, "source:DEEZER") {
+		t.Errorf("got %q", got)
+	}
+}
