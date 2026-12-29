@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AWAIT_GRACE_MS, stockCandidateVerdict, strRestartingSince } from './awaitverdict.js';
+import { AWAIT_GRACE_MS, onlyStrSpeakers, stockCandidateVerdict, strRestartingSince, timeoutMessageKey } from './awaitverdict.js';
 import { STR_RESTART_BUDGET_MS, newStrRestartTracker, trackStrRestarts } from './strrestart.js';
 
 const HOST = '192.0.2.60';
@@ -75,5 +75,24 @@ describe('stockCandidateVerdict: a genuinely stock speaker is unchanged', () => 
 
   it('is not taken for a restarting STR speaker', () => {
     expect(strRestartingSince({ cand: stock(), tracker: newStrRestartTracker(), firstSeenOnNetwork: 0 })).toBeNull();
+  });
+});
+
+describe('the message once the wait is over (#2734)', () => {
+  const str = { host: '192.0.2.61', kind: 'str' };
+  it('says every speaker already runs STR instead of doubting the Wi-Fi', () => {
+    expect(onlyStrSpeakers([str, { ...str, host: '192.0.2.62' }])).toBe(true);
+    expect(timeoutMessageKey({ lastSeenState: '', onlyStr: true })).toBe('setup.awaitTimeoutOnlyStr');
+  });
+  it('keeps the Wi-Fi checks when no speaker was found, or one without STR', () => {
+    expect(onlyStrSpeakers([])).toBe(null);
+    expect(onlyStrSpeakers(null)).toBe(null);
+    expect(onlyStrSpeakers([str, stock()])).toBe(false);
+    expect(timeoutMessageKey({ lastSeenState: '', onlyStr: false })).toBe('setup.awaitTimeoutNeverSeen');
+  });
+  it('a speaker seen in setup keeps its own message', () => {
+    for (const s of ['no-stick', 'firmware', 'booting', 'silent', 'str-restarting']) {
+      expect(timeoutMessageKey({ lastSeenState: s, onlyStr: true })).toBe('setup.awaitTimeoutWasOnNetwork');
+    }
   });
 });

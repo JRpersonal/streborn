@@ -1900,6 +1900,7 @@
   "setup.awaitChooseDifferent": "Välj en annan högtalare",
   "setup.awaitTimeoutWasOnNetwork": "Jag kunde se din högtalare på ditt Wi-Fi, men den öppnade sig aldrig för konfiguration. Troligen lästes inte minnet vid uppstarten. Stäng av högtalaren helt, tryck in minnet hela vägen, slå på den och sök sedan igen. Om det fortfarande inte fungerar kan högtalaren behöva få sin Bose-programvara uppdaterad först.",
   "setup.awaitTimeoutNeverSeen": "Jag hittade inte din högtalare. Kontrollera att högtalaren är påslagen, att minnet sitter i hela vägen, att högtalaren använder samma Wi-Fi som den här datorn och att Wi-Fi-namnet och lösenordet du angav för minnet är exakt rätt. Stäng sedan av och slå på högtalaren och sök igen.",
+  "setup.awaitTimeoutOnlyStr": "Alla högtalare jag hittade i ditt nätverk kör redan STR. En högtalare läser minnet bara när den startar, så låt minnet sitta i, dra ut högtalarens strömkontakt, sätt i den igen och sök på nytt. Konfigurerar du en ny högtalare? Kontrollera att den är påslagen och använder samma Wi-Fi som den här datorn, och att Wi-Fi-namnet och lösenordet du angav för minnet är exakt rätt.",
   "setup.awaitSearchAgain": "Sök igen",
   "setup.awaitPrecondition": "Låt minnet sitta kvar i högtalaren under konfigurationen och stäng inte av högtalaren när den är redo. Det här fönstret håller koll på högtalaren åt dig och låser upp installationsknappen av sig självt.",
   "setup.awaitConfirmWaiting": "Väntar på högtalaren",

@@ -1754,6 +1754,7 @@
   "setup.awaitChooseDifferent": "Başka bir hoparlör seç",
   "setup.awaitTimeoutWasOnNetwork": "Hoparlörünüzü Wi-Fi'nizde görebiliyordum, ama hiçbir zaman kuruluma açılmadı. Büyük olasılıkla bellek açılışta okunmadı. Hoparlörü tamamen kapatın, belleği sonuna kadar itin, açın, sonra yeniden arayın. Bu yine de işe yaramazsa, önce hoparlörün Bose yazılımının güncellenmesi gerekebilir.",
   "setup.awaitTimeoutNeverSeen": "Hoparlörünüzü bulamadım. Hoparlörün açık olduğunu, belleğin sonuna kadar itilmiş olduğunu ve hoparlörün bu bilgisayarla aynı Wi-Fi'yi kullandığını, ayrıca bellek için girdiğiniz Wi-Fi adı ve parolasının tam olarak doğru olduğunu kontrol edin. Sonra hoparlörü kapatıp açın ve yeniden arayın.",
+  "setup.awaitTimeoutOnlyStr": "Ağınızda bulduğum tüm hoparlörlerde STR zaten çalışıyor. Hoparlör belleği yalnızca açılırken okur; bu yüzden belleği takılı bırakın, hoparlörün fişini çekip yeniden takın ve tekrar arayın. Yeni bir hoparlör mü kuruyorsunuz? Açık olduğunu ve bu bilgisayarla aynı Wi-Fi'yi kullandığını, ayrıca bellek için girdiğiniz Wi-Fi adı ve parolasının tam olarak doğru olduğunu kontrol edin.",
   "setup.awaitSearchAgain": "Yeniden ara",
   "setup.awaitPrecondition": "Kurulum sırasında belleği hoparlörde bırakın ve hazır olduğunda hoparlörü kapatmayın. Bu pencere hoparlörü sizin için izler ve kurulum düğmesini kendiliğinden açar.",
   "setup.awaitConfirmWaiting": "Hoparlör bekleniyor",

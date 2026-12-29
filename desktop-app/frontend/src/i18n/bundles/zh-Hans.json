@@ -1900,6 +1900,7 @@
   "setup.awaitChooseDifferent": "选择其他音箱",
   "setup.awaitTimeoutWasOnNetwork": "我能在你的 Wi-Fi 中看到你的音箱，但它一直没有进入设置状态。最可能的原因是启动时没有读取 U盘。请把音箱完全关机，把 U盘完全插入，再开机，然后重新搜索。如果还是不行，可能需要先更新音箱的 Bose 软件。",
   "setup.awaitTimeoutNeverSeen": "我找不到你的音箱。请检查音箱是否已开机，U盘是否完全插入，音箱和这台电脑是否使用同一个 Wi-Fi，以及你为 U盘输入的 Wi-Fi 名称和密码是否完全正确。然后把音箱关机再开机，重新搜索。",
+  "setup.awaitTimeoutOnlyStr": "我在你的网络中找到的音箱都已经在运行 STR。音箱只在启动时读取 U盘，所以请让 U盘保持插入，拔掉音箱的电源再重新插上，然后重新搜索。正在设置新音箱？请检查它是否已开机并和这台电脑使用同一个 Wi-Fi，以及你为 U盘输入的 Wi-Fi 名称和密码是否完全正确。",
   "setup.awaitSearchAgain": "重新搜索",
   "setup.awaitPrecondition": "设置过程中请让 U盘一直插在音箱上，音箱就绪后不要关机。这个窗口会替你监视音箱，并自动解锁安装按钮。",
   "setup.awaitConfirmWaiting": "正在等待音箱",

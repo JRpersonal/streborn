@@ -1900,6 +1900,7 @@
   "setup.awaitChooseDifferent": "Velg en annen høyttaler",
   "setup.awaitTimeoutWasOnNetwork": "Jeg kunne se høyttaleren din på Wi-Fi-en, men den åpnet seg aldri for oppsett. Mest sannsynlig ble pinnen ikke lest ved oppstart. Slå høyttaleren helt av, skyv pinnen helt inn, slå den på, og søk deretter igjen. Hvis det fortsatt ikke virker, må Bose-programvaren på høyttaleren kanskje oppdateres først.",
   "setup.awaitTimeoutNeverSeen": "Jeg fant ikke høyttaleren din. Sjekk at høyttaleren er slått på, at pinnen er skjøvet helt inn, at høyttaleren bruker samme Wi-Fi som denne datamaskinen, og at Wi-Fi-navnet og passordet du skrev inn for pinnen, er helt riktige. Slå deretter høyttaleren av og på og søk igjen.",
+  "setup.awaitTimeoutOnlyStr": "Alle høyttalerne jeg fant på nettverket ditt, kjører allerede STR. En høyttaler leser pinnen bare når den starter, så la pinnen stå i, trekk ut strømmen til høyttaleren, sett den i igjen, og søk på nytt. Setter du opp en ny høyttaler? Sjekk at den er slått på og bruker samme Wi-Fi som denne datamaskinen, og at Wi-Fi-navnet og passordet du skrev inn for pinnen, er helt riktige.",
   "setup.awaitSearchAgain": "Søk igjen",
   "setup.awaitPrecondition": "La pinnen stå i høyttaleren under oppsettet, og ikke slå av høyttaleren når den er klar. Dette vinduet følger med på høyttaleren for deg og låser opp installasjonsknappen av seg selv.",
   "setup.awaitConfirmWaiting": "Venter på høyttaleren",

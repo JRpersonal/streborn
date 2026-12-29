@@ -1900,6 +1900,7 @@
   "setup.awaitChooseDifferent": "Choose a different speaker",
   "setup.awaitTimeoutWasOnNetwork": "I could see your speaker on your Wi-Fi, but it never opened up for setup. Most likely the stick wasn't read at start-up. Switch the speaker fully off, push the stick all the way in, switch it on, then search again. If that still doesn't work, the speaker may need its Bose software updated first.",
   "setup.awaitTimeoutNeverSeen": "I couldn't find your speaker. Check that the speaker is switched on, the stick is pushed all the way in, and the speaker uses the same Wi-Fi as this computer, and that the Wi-Fi name and password you entered for the stick are exactly right. Then switch the speaker off and on and search again.",
+  "setup.awaitTimeoutOnlyStr": "Every speaker I found on your network already runs STR. A speaker reads the stick only when it starts, so leave the stick in, unplug the speaker from power, plug it back in, then search again. Setting up a new speaker? Check that it is switched on and uses the same Wi-Fi as this computer, and that the Wi-Fi name and password you entered for the stick are exactly right.",
   "setup.awaitSearchAgain": "Search again",
   "setup.awaitPrecondition": "Leave the stick in the speaker during setup and don't switch the speaker off once it's ready. This window watches the speaker for you and unlocks the install button on its own.",
   "setup.awaitConfirmWaiting": "Waiting for the speaker",

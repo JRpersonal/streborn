@@ -1754,6 +1754,7 @@
   "setup.awaitChooseDifferent": "Pasirinkti kitą kolonėlę",
   "setup.awaitTimeoutWasOnNetwork": "Mačiau jūsų kolonėlę jūsų Wi-Fi tinkle, bet ji niekada neatsivėrė sąrankai. Greičiausiai atmintukas nebuvo nuskaitytas įsijungimo metu. Visiškai išjunkite kolonėlę, įkiškite atmintuką iki galo, įjunkite ją, tada ieškokite dar kartą. Jei tai vis tiek nepadeda, kolonėlei gali reikėti pirmiausia atnaujinti Bose programinę įrangą.",
   "setup.awaitTimeoutNeverSeen": "Nepavyko rasti jūsų kolonėlės. Patikrinkite, ar kolonėlė įjungta, ar atmintukas įkištas iki galo, ar kolonėlė naudoja tą patį Wi-Fi kaip šis kompiuteris, ir ar Wi-Fi pavadinimas bei slaptažodis, kuriuos įvedėte atmintukui, yra visiškai teisingi. Tada išjunkite ir įjunkite kolonėlę ir ieškokite dar kartą.",
+  "setup.awaitTimeoutOnlyStr": "Visose jūsų tinkle rastose kolonėlėse jau veikia STR. Kolonėlė atmintuką nuskaito tik įsijungdama, todėl palikite atmintuką įkištą, ištraukite kolonėlės maitinimo kištuką, vėl jį įkiškite ir ieškokite dar kartą. Nustatote naują kolonėlę? Patikrinkite, ar ji įjungta ir naudoja tą patį Wi-Fi kaip šis kompiuteris, ir ar Wi-Fi pavadinimas bei slaptažodis, kuriuos įvedėte atmintukui, yra visiškai teisingi.",
   "setup.awaitSearchAgain": "Ieškoti dar kartą",
   "setup.awaitPrecondition": "Sąrankos metu palikite atmintuką kolonėlėje ir neišjunkite kolonėlės, kai ji bus paruošta. Šis langas stebi kolonėlę už jus ir savaime atrakina diegimo mygtuką.",
   "setup.awaitConfirmWaiting": "Laukiama kolonėlės",
