@@ -1900,6 +1900,7 @@
   "setup.awaitChooseDifferent": "Vælg en anden højttaler",
   "setup.awaitTimeoutWasOnNetwork": "Jeg kunne se din højttaler på dit Wi-Fi, men den åbnede sig aldrig for opsætning. Sandsynligvis blev stikket ikke læst ved opstart. Sluk højttaleren helt, skub stikket helt ind, tænd den, og søg så igen. Virker det stadig ikke, skal højttalerens Bose-software måske opdateres først.",
   "setup.awaitTimeoutNeverSeen": "Jeg kunne ikke finde din højttaler. Tjek, at højttaleren er tændt, at stikket er skubbet helt ind, at højttaleren bruger samme Wi-Fi som denne computer, og at Wi-Fi-navnet og adgangskoden, du indtastede til stikket, er helt korrekte. Sluk og tænd så højttaleren, og søg igen.",
+  "setup.awaitTimeoutOnlyStr": "Alle højttalere, jeg fandt på dit netværk, kører allerede STR. En højttaler læser kun stikket, når den starter, så lad stikket sidde, tag højttalerens strømstik ud, sæt det i igen, og søg så igen. Er du ved at sætte en ny højttaler op? Tjek, at den er tændt og bruger samme Wi-Fi som denne computer, og at Wi-Fi-navnet og adgangskoden, du indtastede til stikket, er helt korrekte.",
   "setup.awaitSearchAgain": "Søg igen",
   "setup.awaitPrecondition": "Lad stikket sidde i højttaleren under opsætningen, og sluk ikke højttaleren, når den er klar. Dette vindue holder øje med højttaleren for dig og låser selv installationsknappen op.",
   "setup.awaitConfirmWaiting": "Venter på højttaleren",

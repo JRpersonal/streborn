@@ -1754,6 +1754,7 @@
   "setup.awaitChooseDifferent": "Izvēlēties citu skaļruni",
   "setup.awaitTimeoutWasOnNetwork": "Es varēju redzēt jūsu skaļruni Wi-Fi tīklā, bet tas tā arī neatvērās iestatīšanai. Visticamāk, zibatmiņa netika nolasīta startēšanas laikā. Pilnīgi izslēdziet skaļruni, ievietojiet zibatmiņu līdz galam, ieslēdziet to un tad meklējiet vēlreiz. Ja tas joprojām nedarbojas, skaļrunim, iespējams, vispirms jāatjaunina Bose programmatūra.",
   "setup.awaitTimeoutNeverSeen": "Es nevarēju atrast jūsu skaļruni. Pārbaudiet, vai skaļrunis ir ieslēgts, vai zibatmiņa ir ievietota līdz galam un vai skaļrunis izmanto to pašu Wi-Fi kā šis dators, kā arī vai Wi-Fi nosaukums un parole, ko ievadījāt zibatmiņai, ir pilnīgi pareizi. Tad izslēdziet un ieslēdziet skaļruni un meklējiet vēlreiz.",
+  "setup.awaitTimeoutOnlyStr": "Visos skaļruņos, ko atradu jūsu tīklā, jau darbojas STR. Skaļrunis nolasa zibatmiņu tikai startējot, tāpēc atstājiet zibatmiņu ievietotu, atvienojiet skaļruni no strāvas, pievienojiet to atpakaļ un meklējiet vēlreiz. Vai iestatāt jaunu skaļruni? Pārbaudiet, vai tas ir ieslēgts un izmanto to pašu Wi-Fi kā šis dators, kā arī vai Wi-Fi nosaukums un parole, ko ievadījāt zibatmiņai, ir pilnīgi pareizi.",
   "setup.awaitSearchAgain": "Meklēt vēlreiz",
   "setup.awaitPrecondition": "Iestatīšanas laikā atstājiet zibatmiņu skaļrunī un neizslēdziet skaļruni, kad tas ir gatavs. Šis logs jūsu vietā novēro skaļruni un pats atbloķē instalēšanas pogu.",
   "setup.awaitConfirmWaiting": "Tiek gaidīts skaļrunis",

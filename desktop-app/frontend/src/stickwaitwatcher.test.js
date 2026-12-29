@@ -9,6 +9,7 @@
 // instruction, firmware too old and booted without the stick, were reachable only
 // by a speaker that WAS answering.
 import { describe, it, expect } from 'vitest';
+import { timeoutMessageKey } from './views/setup/awaitverdict.js';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -52,9 +53,9 @@ describe('the watcher separates being on the network from answering', () => {
   });
 
   it('counts the silent state as having been on the network at timeout', () => {
-    const tail = watcher.slice(watcher.indexOf('const wasOnNetwork'), watcher.indexOf('setup.awaitSearchAgain'));
-    expect(tail).toContain("lastSeenState === 'silent'");
-    expect(tail).toContain("lastSeenState === 'booting'");
+    expect(watcher).toContain('timeoutMessageKey({ lastSeenState');
+    expect(timeoutMessageKey({ lastSeenState: 'silent' })).toBe('setup.awaitTimeoutWasOnNetwork');
+    expect(timeoutMessageKey({ lastSeenState: 'booting' })).toBe('setup.awaitTimeoutWasOnNetwork');
   });
 
   it('leaves the firmware and no-stick verdicts to a speaker that answered', () => {

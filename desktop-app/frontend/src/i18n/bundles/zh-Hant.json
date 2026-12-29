@@ -1900,6 +1900,7 @@
   "setup.awaitChooseDifferent": "選另一台喇叭",
   "setup.awaitTimeoutWasOnNetwork": "我在你的 Wi-Fi 上看得到你的喇叭，但它一直沒有開放設定。最可能的原因是開機時沒讀到隨身碟。把喇叭完全關掉，把隨身碟插到底，開機，然後再搜尋一次。如果還是不行，可能要先更新喇叭上的 Bose 軟體。",
   "setup.awaitTimeoutNeverSeen": "我找不到你的喇叭。請檢查喇叭是否已開機、隨身碟是否插到底、喇叭和這台電腦是不是用同一個 Wi-Fi，還有你為隨身碟輸入的 Wi-Fi 名稱和密碼是否完全正確。然後把喇叭關掉再開機，重新搜尋。",
+  "setup.awaitTimeoutOnlyStr": "我在你的網路上找到的喇叭都已經在執行 STR。喇叭只在開機時讀取隨身碟，所以請讓隨身碟保持插著，拔掉喇叭的電源再重新插上，然後再搜尋一次。正在設定新喇叭？請檢查它是否已開機並和這台電腦使用同一個 Wi-Fi，還有你為隨身碟輸入的 Wi-Fi 名稱和密碼是否完全正確。",
   "setup.awaitSearchAgain": "重新搜尋",
   "setup.awaitPrecondition": "設定期間請讓隨身碟留在喇叭上，喇叭準備好之後也先別關機。這個視窗會替你盯著喇叭，並自動解鎖安裝按鈕。",
   "setup.awaitConfirmWaiting": "等待喇叭",

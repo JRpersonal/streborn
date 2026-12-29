@@ -25,6 +25,25 @@ export function strRestartingSince({ cand, tracker, firstSeenOnNetwork }) {
   return null;
 }
 
+// timeoutMessageKey picks what the wait says once its time is up. onlyStr: the
+// last search that found any speaker found only ones that run STR. Then the
+// network is fine and "I couldn't find your speaker, check the Wi-Fi password"
+// sent an owner looking in the wrong place: the stick was plugged into a
+// running STR speaker, which reads it only when it starts (#2734).
+export function timeoutMessageKey({ lastSeenState, onlyStr }) {
+  if (['no-stick', 'firmware', 'booting', 'silent', 'str-restarting'].includes(lastSeenState)) {
+    return 'setup.awaitTimeoutWasOnNetwork';
+  }
+  return onlyStr ? 'setup.awaitTimeoutOnlyStr' : 'setup.awaitTimeoutNeverSeen';
+}
+
+// onlyStrSpeakers reads one search: true when every speaker in it runs STR,
+// false when one does not, null when it found none (nothing learned).
+export function onlyStrSpeakers(list) {
+  const found = (list || []).filter((b) => b && b.host);
+  return found.length ? found.every((b) => b.kind === 'str') : null;
+}
+
 // stockCandidateVerdict classifies a speaker the wait found on the network:
 //   'ready'          SSH is open, the install can start,
 //   'str-restarting' it runs STR and is restarting, likely reading the stick;

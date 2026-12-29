@@ -15,7 +15,7 @@ import {
   newStrRestartTracker, trackStrRestarts, markStrBackSettled, strRestartDeadline,
   stickOnStrVerdict, stickOnStrMessage, STR_RESTART_BUDGET_MS,
 } from './strrestart.js';
-import { stockCandidateVerdict, strRestartingSince } from './awaitverdict.js';
+import { onlyStrSpeakers, stockCandidateVerdict, strRestartingSince, timeoutMessageKey } from './awaitverdict.js';
 
 // Where an owner gets an older app, to prepare a stick with an older STR.
 const RELEASES_URL = 'https://github.com/JRpersonal/streborn/releases';
@@ -119,6 +119,7 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
   let firstSeenOnNetwork = 0;
   let lastAnsweredBosePort = 0;
   let lastSeenState = '';
+  let onlyStr = false; // the last search with a hit found only STR speakers
   let ready = false;
   let aborted = false; // a link (try-anyway / choose-different) took over
 
@@ -182,6 +183,7 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
     let list = [];
     try { list = (await DiscoverBoxes(4)) || []; } catch {}
     if (!mine()) break;
+    onlyStr = onlyStrSpeakers(list) ?? onlyStr;
 
     // A speaker seen running STR that went away and answers as STR again:
     // most likely the stick went into it (#2096). Its own agent says whether
@@ -342,9 +344,7 @@ async function watchForSpeakerReady({ ssid, pass, html, generation }) {
 
   // Timeout: context-aware recovery based on whether we ever saw it on the network.
   stopTicker();
-  const wasOnNetwork = lastSeenState === 'no-stick' || lastSeenState === 'firmware'
-    || lastSeenState === 'booting' || lastSeenState === 'silent' || lastSeenState === 'str-restarting';
-  setStatus('setup-warn', t(wasOnNetwork ? 'setup.awaitTimeoutWasOnNetwork' : 'setup.awaitTimeoutNeverSeen'));
+  setStatus('setup-warn', t(timeoutMessageKey({ lastSeenState, onlyStr: onlyStr && !wantedHost })));
   btn.textContent = t('setup.awaitSearchAgain');
   btn.disabled = false;
   btn.onclick = () => { showAwaitBoxReadyPanel({ ssid, pass, html }); };

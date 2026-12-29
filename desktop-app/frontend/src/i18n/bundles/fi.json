@@ -1900,6 +1900,7 @@
   "setup.awaitChooseDifferent": "Valitse toinen kaiutin",
   "setup.awaitTimeoutWasOnNetwork": "Näin kaiuttimesi Wi-Fi-verkossasi, mutta se ei koskaan avautunut käyttöönottoa varten. Todennäköisesti tikkua ei luettu käynnistyksen aikana. Sammuta kaiutin kokonaan, paina tikku kokonaan sisään, käynnistä se ja hae sitten uudelleen. Jos sekään ei auta, kaiuttimen Bose-ohjelmisto voi olla ensin päivitettävä.",
   "setup.awaitTimeoutNeverSeen": "En löytänyt kaiutintasi. Tarkista, että kaiutin on päällä, tikku on painettu kokonaan sisään ja kaiutin käyttää samaa Wi-Fi-verkkoa kuin tämä tietokone, ja että tikulle syöttämäsi Wi-Fi-verkon nimi ja salasana ovat täsmälleen oikein. Sammuta ja käynnistä kaiutin sitten ja hae uudelleen.",
+  "setup.awaitTimeoutOnlyStr": "Kaikissa verkostasi löytämissäni kaiuttimissa on jo STR. Kaiutin lukee tikun vain käynnistyessään, joten jätä tikku paikalleen, irrota kaiutin virrasta, kytke se takaisin ja hae uudelleen. Otatko käyttöön uutta kaiutinta? Tarkista, että se on päällä ja käyttää samaa Wi-Fi-verkkoa kuin tämä tietokone, ja että tikulle syöttämäsi Wi-Fi-verkon nimi ja salasana ovat täsmälleen oikein.",
   "setup.awaitSearchAgain": "Hae uudelleen",
   "setup.awaitPrecondition": "Jätä tikku kaiuttimeen käyttöönoton ajaksi äläkä sammuta kaiutinta, kun se on valmis. Tämä ikkuna tarkkailee kaiutinta puolestasi ja avaa asennuspainikkeen itsestään.",
   "setup.awaitConfirmWaiting": "Odotetaan kaiutinta",
