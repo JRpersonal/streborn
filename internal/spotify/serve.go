@@ -347,6 +347,15 @@ func (m *Manager) LastSinkAttach() (at time.Time, attached bool) {
 	return m.sinkAttachedAt, m.sink != nil
 }
 
+// SinkFirstAudio reports when the stream the speaker holds now opened and when
+// its first audio went out; audio is the zero time while none has. attached is
+// false when the speaker holds no stream.
+func (m *Manager) SinkFirstAudio() (opened, audio time.Time, attached bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.sinkAttachedAt, m.sinkFirstAudioAt, m.sink != nil
+}
+
 // liveNowPlaying pulls the current track straight from go-librespot's /status,
 // the authoritative source, and refreshes the cache with it. The cached values
 // come from pushed "metadata" events, which lag (and can be missed entirely):

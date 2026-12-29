@@ -375,6 +375,9 @@ type presetWsHandler struct {
 	// (boxPlayingSpotify) the Spotify wrong-state repair reads. nil = real
 	// :8090 fetch.
 	boxOnSpotifyFn func() bool
+	// Seams of startsAfterReject (spotifysettle.go); nil in production.
+	sinkFirstAudioFn     func() (opened, audio time.Time, attached bool)
+	boxReallyOnSpotifyFn func() bool
 
 	// slotPulled reports whether the box is credibly playing THIS slot's
 	// proxied stream for a recall anchored at the given time. It is the recall
@@ -2419,6 +2422,16 @@ func (h *presetWsHandler) verifySpotifyPlaying(seq, gen uint64, pressAt time.Tim
 			if h.noteBoxHealthy != nil {
 				h.noteBoxHealthy()
 			}
+			return
+		}
+		if freshReject && h.startsAfterReject(rej, slot, func() bool { return h.recallStandDown(seq, gen, pressAt) }) {
+			if h.noteBoxHealthy != nil {
+				h.noteBoxHealthy()
+			}
+			return
+		}
+		if h.superseded(seq, gen) {
+			h.logger.Info("spotify recall superseded by a newer play, standing down", "slot", slot)
 			return
 		}
 		// Stand down if the user powered the box off mid-recall, so the re-point
