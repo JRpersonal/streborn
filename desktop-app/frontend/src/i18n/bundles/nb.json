@@ -2893,6 +2893,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Knapp 1 til 6 kan også få sin webhook direkte i knappeeditoren ovenfor.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Åpne i knappeeditoren",
   "ui2.speakers.speaker.aboutHeading": "Om denne høyttaleren",
+  "ui2.speakers.speaker.techHeading": "Tekniske detaljer",
   "ui2.speakers.speaker.otherHalf": "Åpne den andre halvdelen: {{name}}",
   "ui2.speakers.groups.nowTitle": "Spiller sammen nå",
   "ui2.speakers.groups.pairsTitle": "Stereopar",

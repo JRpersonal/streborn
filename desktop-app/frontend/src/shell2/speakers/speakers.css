@@ -19,19 +19,19 @@ html.ui2 .spa-head {
   align-items: center;
   gap: var(--u-space-2) var(--u-space-4);
 }
+/* The tab above already says Speakers: the title stays for screen readers. */
 html.ui2 .spa-title {
-  display: flex;
-  align-items: center;
-  min-height: var(--u-target);
-  margin: 0;
-  color: var(--u-text);
-  font-size: var(--u-fs-3xl);
-  font-weight: var(--u-fw-bold);
-  line-height: 1.2;
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* The row of places: the tab row Music services has (tabrow.js, the look in
-   style.css .tabrow* and shell2.css), on a line of its own under the title,
-   as wide as the page. The selected place is underlined, bold and
+   style.css .tabrow* and shell2.css), on the title's own line, so the page
+   starts one row higher. The selected place is underlined, bold and
    aria-selected, never marked by colour alone; the tabs wrap at a larger
    text size or a narrow window instead of being cut off. */
 /* "All speakers": the list of every speaker, at the end of the title's line,
@@ -50,10 +50,11 @@ html.ui2 .spa-upd .ui2-upd-all {
   padding: 0 var(--u-space-4);
   font-size: var(--u-fs-md);
 }
-html.ui2 .spa-all[aria-current="page"] { background: var(--u-selected); font-weight: var(--u-fw-bold); }
+html.ui2 .spa-all[aria-current="page"] { background: var(--u-selected); font-weight: var(--u-fw-semibold); }
 html.ui2 .spa-subnav {
-  flex: 1 1 100%;
+  flex: 0 1 auto;
   min-width: 0;
+  border-bottom: 0;
 }
 html.ui2 .spa-sub {
   min-height: var(--u-target);

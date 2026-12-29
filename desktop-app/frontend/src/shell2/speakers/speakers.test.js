@@ -166,12 +166,12 @@ describe('the shell markup', () => {
     expect(html).not.toContain('ui2GroupsBadge');
   });
 
-  it('keeps the list of every speaker one click away, between the title and the tabs', () => {
+  it('keeps the list of every speaker one click away, after the title and the tabs', () => {
     const at = (x) => html.indexOf(x);
     expect(html).toContain('<button type="button" class="u-btn u-btn--secondary spa-all" id="ui2SpkAll" data-route="list">'
       + '<span class="spa-all-text">All speakers</span><span class="u-badge" id="ui2SpkAllBadge" hidden></span></button>');
-    expect(at('id="ui2SpkAreaTitle"')).toBeLessThan(at('id="ui2SpkAll"'));
-    expect(at('id="ui2SpkAll"')).toBeLessThan(at('id="ui2SpkSubnav"'));
+    expect(at('id="ui2SpkAreaTitle"')).toBeLessThan(at('id="ui2SpkSubnav"'));
+    expect(at('id="ui2SpkSubnav"')).toBeLessThan(at('id="ui2SpkAll"'));
   });
 });
 

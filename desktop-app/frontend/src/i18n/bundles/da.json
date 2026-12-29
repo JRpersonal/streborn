@@ -2893,6 +2893,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Knap 1 til 6 kan også få deres webhook direkte i knapeditoren ovenfor.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Åbn i knapeditoren",
   "ui2.speakers.speaker.aboutHeading": "Om denne højttaler",
+  "ui2.speakers.speaker.techHeading": "Tekniske detaljer",
   "ui2.speakers.speaker.otherHalf": "Åbn den anden halvdel: {{name}}",
   "ui2.speakers.groups.nowTitle": "Spiller sammen nu",
   "ui2.speakers.groups.pairsTitle": "Stereopar",

@@ -2893,6 +2893,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "يمكن للأزرار من 1 إلى 6 أيضًا الحصول على Webhook مباشرة في محرر الأزرار في الأعلى.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "فتح في محرر الأزرار",
   "ui2.speakers.speaker.aboutHeading": "حول هذه السمّاعة",
+  "ui2.speakers.speaker.techHeading": "التفاصيل التقنية",
   "ui2.speakers.speaker.otherHalf": "فتح النصف الآخر: {{name}}",
   "ui2.speakers.groups.nowTitle": "تعمل معًا الآن",
   "ui2.speakers.groups.pairsTitle": "أزواج الاستريو",

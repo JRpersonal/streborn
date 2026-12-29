@@ -332,6 +332,8 @@ function paintRoute(route, entry = false) {
       // The music views' save paths the Keys tab's assignment editor reuses,
       // and whether the page was just opened (the editor reads the keys again).
       keyEditor: deps.keyEditor,
+      // A press on one of the keys above the tabs (keystrip.js).
+      playKey: deps.playKey,
       entry,
     });
   } else if (route === 'groups') {

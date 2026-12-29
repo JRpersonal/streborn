@@ -1,0 +1,54 @@
+/* One palette in UI 2.0 (discussion #1278, after DrDBanner's Reborn UI Lab,
+   Apache-2.0). The views inside the shell still read the classic tokens of
+   style.css, which put four near-identical greys and a second green beside the
+   ones of shell2.css. Under html.ui2 every classic colour is the UI 2.0 colour
+   of the same role. :root lifts these over html.a11y-light and
+   html.a11y-contrast, which style.css sets on the same element. */
+html.ui2:root {
+  --brand: var(--u-accent);
+  --brand-hover: var(--u-accent);
+  --brand-bg: var(--u-tint);
+  --brand-bg-soft: var(--u-selected);
+  --brand-border: var(--u-raised-edge);
+  --brand-text: var(--u-text);
+  --brand-text-mid: var(--u-accent);
+  --signal-green: var(--u-ok);
+  --signal-yellow: var(--u-warn);
+  --signal-red: var(--u-danger);
+  --c-bg: var(--u-bg);
+  --c-surface: var(--u-surface);
+  --c-surface-2: var(--u-surface);
+  --c-surface-3: var(--u-raised);
+  --c-border: var(--u-hairline);
+  --c-border-2: var(--u-raised-edge);
+  --c-edge: var(--u-raised-edge);
+  --c-placeholder: var(--u-muted);
+  --c-text: var(--u-text);
+  --c-text-2: var(--u-text);
+  --c-muted: var(--u-muted);
+  --c-faint: var(--u-muted);
+  --c-pill-beta: var(--u-warn);
+  --c-amber-text: var(--u-warn);
+}
+
+/* The classic filled button: flat, in the one action colour. */
+html.ui2 .btn-primary { background: var(--u-action); border-color: var(--u-action); color: var(--u-on-action); }
+html.ui2 .btn-primary:hover { background: color-mix(in srgb, var(--u-action) 90%, var(--u-text)); }
+
+/* Nothing on screen is smaller than the smallest step of the scale. */
+html.ui2 .locale-dd-caret,
+html.ui2 .locale-flag-code,
+html.ui2 .beta-pill,
+html.ui2 .str-badge { font-size: var(--u-fs-xs); }
+html.ui2 #view-box .preset .num { font-size: var(--u-fs-xs); }
+
+/* One notice per update (discussion #1278). While the update card is on
+   screen it is the notice, and the Update chip marks the speaker; the count on
+   the Speakers tab and "Update all speakers" would say the same again. "Later"
+   puts the card away and brings both back. Inside the Speakers area the
+   button carries the count, so the tab and "All speakers" stay quiet there. */
+html.ui2:has(#speakerUpdateCard:not(.hidden)) #ui2SpeakersBadge,
+html.ui2:has(#speakerUpdateCard:not(.hidden)) #ui2SpkUpdAll,
+html.ui2:has(#ui2SpkUpdAll:not([hidden])):has(#ui2SpkArea:not([hidden])) #ui2SpeakersBadge,
+html.ui2 #ui2SpkAllBadge { display: none; }
+html.ui2:has(#speakerUpdateCard:not(.hidden)) #ui2SpkUpdAll + .spa-all { margin-inline-start: auto; }

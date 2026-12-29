@@ -31,7 +31,7 @@ html.ui2 #ui2KeyEditor .kae-sub {
   margin: 0 0 var(--u-space-2);
   color: var(--u-text);
   font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   overflow-wrap: anywhere;
 }
 html.ui2 #ui2KeyEditor .kae-row-label {
@@ -189,7 +189,7 @@ html.ui2 #ui2KeyEditor .kae-tab {
 html.ui2 #ui2KeyEditor .kae-tab[aria-selected="true"] {
   border-bottom-color: var(--u-accent);
   color: var(--u-text);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 html.ui2 #ui2KeyEditor .kae-search { margin-bottom: var(--u-space-3); }
 html.ui2 #ui2KeyEditor .kae-label {
@@ -343,7 +343,7 @@ html.ui2 #ui2KeyEditor :is(.preset-transfer-btn, .kae-sticker-btn) {
   color: var(--u-text);
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
 }
 html.ui2 #ui2KeyEditor .kae-sticker-btn:hover,
 html.ui2 #ui2KeyEditor .preset-transfer-btn:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }

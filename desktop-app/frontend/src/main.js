@@ -3,6 +3,7 @@ import './style.css';
 // only set once the preview shell is mounted, so with the preview off it
 // changes nothing.
 import './shell2/shell2.css';
+import './shell2/look.css';
 import { pinPromptKey, worldMapURL } from './worldmapinvite.js';
 import { installRangeFill } from './rangefill.js';
 import { maybeShowStableNameNotice } from './stablenamenotice.js';
@@ -376,6 +377,7 @@ import {
   openPandoraPick,
   openPick,
   pandoraListOffered,
+  play,
   playStation,
   pollFavRemovalsOnCurrentBox,
   presetMoveOffer,
@@ -1633,6 +1635,8 @@ function safeMountShell2() {
       // The key assignment editor on a speaker's Keys tab: the music views'
       // own save paths, so a key it writes is stored exactly as Radio,
       // Library and Spotify store it.
+      // The keys on a speaker's page play like the Radio tiles.
+      playKey: play,
       keyEditor: {
         putStationOnKey,
         saveCurrentToSlot,

@@ -216,6 +216,17 @@ release.
   three; and the donate buttons at the foot of the sidebar are neutral in
   colour, on screen as before, with the brand colours kept on Help and info.
   No control left and no flow changed.
+- **A calmer Overview** (28 December 2026, discussion #1278). DrDBanner's
+  screenshot showed six cards of equal weight, with ten rows of technical
+  facts first and the two things one changes there, name and language, at the
+  end. Now one card holds the software state (with its update), the name and
+  the language, the phone card stands beside it, and firmware, device ID,
+  network, USB stick and sources are in one closed fold, "Technical details",
+  that says what is inside and stays open once opened. What needs the owner
+  never goes into the fold: outdated Bose firmware with its guide, a stick
+  still in the speaker and the open-SSH advice stay in the card. No control
+  left. Screenshots `screenshots/speaker-overview-calm-ui2-dark.png`,
+  `-light.png` and `-light-open.png`.
 - **Hold a key to change it** (15 November 2026). A short press plays a key,
   as on the speaker. Holding it for about 0.7 s (a bar fills along its foot;
   with less motion asked for it stands full at once) opens the key's choices
@@ -651,26 +662,26 @@ every pairing is checked by `shell2/tokens.test.js`.
 
 | Token | Dark | Light | High contrast |
 |---|---|---|---|
-| `--u-bg` | `#131417` | `#FFFFFF` | `#000000` |
-| `--u-sidebar` | `#17181C` | `#F7F7F9` | `#000000` |
-| `--u-surface` | `#1D1F24` | `#F3F4F6` | `#0A0A0A` |
-| `--u-raised` | `#262930` | `#E8E9ED` | `#1A1A1A` |
-| `--u-raised-edge` | `#262930` | `#E8E9ED` | `#FFFFFF` |
-| `--u-hairline` | `#2E3138` | `#DDDFE4` | `#FFFFFF` |
-| `--u-tint` | `#16222F` | `#E6F0F8` | `#001F3D` |
-| `--u-selected` | `#203955` | `#DCEAF6` | `#003A70` |
-| `--u-action` | `#1F6FB2` | `#1769AA` | `#4FC3FF` |
-| `--u-on-action` | `#FFFFFF` | `#FFFFFF` | `#000000` |
-| `--u-accent` | `#66BBDD` | `#1769AA` | `#7FD8FF` |
-| `--u-text` | `#ECEDF0` | `#16181D` | `#FFFFFF` |
-| `--u-muted` | `#A9ADB6` | `#565B66` | `#E0E0E0` |
-| `--u-border` | `#6E727C` | `#767B85` | `#FFFFFF` |
-| `--u-ok` | `#5CC98A` | `#1A6B3C` | `#7CFFB2` |
-| `--u-warn` | `#E8B84A` | `#8A5A00` | `#FFD54A` |
-| `--u-danger` | `#FF7A6E` | `#B3261E` | `#FF8A80` |
-| `--u-danger-fill` | `#CC3328` | `#B3261E` | `#FF8A80` |
+| `--u-bg` | `#16181C` | `#F5F5F5` | `#000000` |
+| `--u-sidebar` | `#202227` | `#FAFAFA` | `#000000` |
+| `--u-surface` | `#23252B` | `#FFFFFF` | `#0A0A0A` |
+| `--u-raised` | `#2D3038` | `#EEEEEF` | `#1A1A1A` |
+| `--u-raised-edge` | `#757B87` | `#848C96` | `#FFFFFF` |
+| `--u-hairline` | `#35383F` | `#DEDEE1` | `#FFFFFF` |
+| `--u-tint` | `#1F2A38` | `#E8F0FA` | `#001F3D` |
+| `--u-selected` | `#2A3D54` | `#DCE8F6` | `#003A70` |
+| `--u-action` | `#79B8FF` | `#3267A8` | `#4FC3FF` |
+| `--u-on-action` | `#101923` | `#FFFFFF` | `#000000` |
+| `--u-accent` | `#79B8FF` | `#3267A8` | `#7FD8FF` |
+| `--u-text` | `#F0F1F4` | `#202124` | `#FFFFFF` |
+| `--u-muted` | `#A4AAB5` | `#5C5E63` | `#E0E0E0` |
+| `--u-border` | `#7B818D` | `#767B85` | `#FFFFFF` |
+| `--u-ok` | `#68CE9A` | `#1A6B3C` | `#7CFFB2` |
+| `--u-warn` | `#EFBD6E` | `#8A5A00` | `#FFD54A` |
+| `--u-danger` | `#F08D96` | `#B3261E` | `#FF8A80` |
+| `--u-danger-fill` | `#D23A30` | `#B3261E` | `#FF8A80` |
 | `--u-on-danger` | `#FFFFFF` | `#FFFFFF` | `#000000` |
-| `--u-focus` | `#66BBDD` | `#1769AA` | `#FFFFFF` |
+| `--u-focus` | `#79B8FF` | `#3267A8` | `#FFFFFF` |
 
 The neutral surfaces are four layers, each a step apart: the page
 (`--u-bg`), the sidebar and the player (`--u-sidebar`), a card
@@ -726,29 +737,28 @@ Spacing, on a 4 px base with 8 px as the grid:
 
 `--u-space` (8 px) is the grid unit itself and the same as `--u-space-2`.
 
-Type scale. It covers exactly the sizes the preview used when the tokens
-were introduced, so introducing them changed no pixel. The three `-plus`
-steps sit between two main steps and are the ones a later pass can fold
-into a neighbour:
+Type scale. The calm look (2026-12-28) folded it into six sizes; the names
+stayed, so several of them share a value:
 
 | Token | Value |
 |---|---|
 | `--u-fs-xs` | 12 px |
 | `--u-fs-sm` | 13 px |
 | `--u-fs-md` | 14 px (the body size) |
-| `--u-fs-md-plus` | 15 px |
+| `--u-fs-md-plus` | 14 px |
 | `--u-fs-lg` | 16 px |
-| `--u-fs-lg-plus` | 17 px |
+| `--u-fs-lg-plus` | 16 px |
 | `--u-fs-xl` | 18 px |
-| `--u-fs-2xl` | 20 px |
+| `--u-fs-2xl` | 18 px |
 | `--u-fs-2xl-plus` | 22 px |
-| `--u-fs-3xl` | 24 px |
+| `--u-fs-3xl` | 22 px |
 
-Font weights: `--u-fw-regular` (400), `--u-fw-semibold` (600) and
-`--u-fw-bold` (700).
+Font weights: `--u-fw-regular` (400), `--u-fw-medium` (500, buttons, pills and
+chips), `--u-fw-semibold` (600, titles, the active entry, the name a row is
+about) and `--u-fw-bold` (700).
 
 Radii: `--u-radius` (8 px) for buttons, rows and fields,
-`--u-radius-card` (10 px) for cards, key tiles and the inline notice,
+`--u-radius-card` (12 px) for cards, key tiles and the inline notice,
 `--u-radius-pill` (12 px) for the status pill, badges and state chips.
 Round marks and the player's transport buttons use `50%`.
 
@@ -821,3 +831,25 @@ The USB stick is the last way in the wizard: the check offers it only when the
 network install cannot go on, the install step shows its section only after a
 failure (`stickInCheck`, `stickInInstall`), and the last page says to take a
 stick out that STR has read. `desktop-small-window.spec.mjs` covers this.
+
+## The calm look (2026-12-28)
+
+After DrDBanner's Reborn UI Lab (discussion #1278), in three steps:
+
+1. **Look.** The lab's colours, surfaces and spacing, six font sizes, and bold
+   only for titles and the active entry. `shell2/look.css` hands the same
+   tokens to the parts the classic layout shares, so both speak one language.
+   Text stays at 12 px and above, and the support buttons keep their colours.
+2. **One notice per update.** While the banner names the update, the speakers
+   area drops its "Update all speakers" button and every count. After Later
+   the button is back in the speakers area and the count on the Speakers tab.
+   The badge on the speaker's own row stays throughout.
+3. **The speaker page.** The places (Speaker settings, Groups, Add speaker) and
+   "All speakers" share one line; the title "Speakers" is there for screen
+   readers. Below come name, model and state on one line, the six keys
+   (`speakers/keystrip.js`), the fixed group it belongs to, then the tabs. A
+   press on a key plays it, an empty key opens the key editor.
+
+`desktop-ui2-calm-look.spec.mjs` keeps it that way: at most 35 % of the visible
+texts bold and at most eight text colours on every view, the support buttons
+not counted.

@@ -670,6 +670,10 @@ test.describe('UI 2.0 shell', () => {
         const { page } = app;
         await settle(page, 9_000);
         const badge = page.locator('#ui2SpeakersBadge');
+        // While the notice names the update, the tab does not count it too.
+        await expect(page.locator('#speakerUpdateCard')).toBeVisible();
+        await expect(badge).toBeHidden();
+        await page.locator('#sucLater').click();
         await expect(badge).toBeVisible();
         await expect(badge).toHaveText('1');
         await expect(badge).toHaveAttribute('aria-label', en('ui2.nav.updatesCount', { n: 1 }));

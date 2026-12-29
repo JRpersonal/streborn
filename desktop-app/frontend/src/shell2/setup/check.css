@@ -39,7 +39,7 @@ html.ui2 .u-check-mark {
   height: 28px;
   border: 2px solid currentcolor;
   border-radius: 50%;
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
   line-height: 1;
 }
 html.ui2 .u-check-mark--ok,
@@ -65,7 +65,7 @@ html.ui2 .u-check-row-detail {
 }
 html.ui2 .u-check-row-status {
   flex: 0 0 auto;
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   text-align: end;
 }
 
@@ -74,7 +74,7 @@ html.ui2 .u-check-callout { margin-top: var(--u-space-4); }
 html.ui2 .u-check-callout:empty { display: none; }
 html.ui2 .u-check-line { margin: 0 0 var(--u-space-2); line-height: 1.45; }
 html.ui2 .u-check-muted { color: var(--u-muted); }
-html.ui2 .u-check-line--ok { font-weight: var(--u-fw-semibold); }
+html.ui2 .u-check-line--ok { font-weight: var(--u-fw-medium); }
 html.ui2 .u-check-line--ok::before { content: "\2713\00a0"; color: var(--u-ok); }
 html.ui2 .u-check-line--err { color: var(--u-danger); }
 html.ui2 .u-check-line--err::before { content: "\00d7\00a0"; }

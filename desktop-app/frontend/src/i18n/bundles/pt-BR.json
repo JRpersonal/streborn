@@ -2893,6 +2893,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Os botões 1 a 6 também podem receber o webhook direto no editor de botões acima.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Abrir no editor de botões",
   "ui2.speakers.speaker.aboutHeading": "Sobre esta caixa de som",
+  "ui2.speakers.speaker.techHeading": "Detalhes técnicos",
   "ui2.speakers.speaker.otherHalf": "Abrir a outra metade: {{name}}",
   "ui2.speakers.groups.nowTitle": "Tocando juntas agora",
   "ui2.speakers.groups.pairsTitle": "Pares estéreo",

@@ -73,7 +73,7 @@ html.ui2 .w2-step-mark {
   border: 1px solid currentcolor;
   border-radius: 50%;
   font-size: var(--u-fs-sm);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
   line-height: 1;
 }
 html.ui2 .w2-step.is-done .w2-step-mark { color: var(--u-ok); }
@@ -83,7 +83,7 @@ html.ui2 .w2-step.is-waiting .w2-step-mark,
 html.ui2 .w2-step.is-skipped .w2-step-mark { color: var(--u-muted); }
 html.ui2 .w2-step-text { display: flex; flex-direction: column; min-width: 0; }
 html.ui2 .w2-step-n { color: var(--u-muted); font-size: var(--u-fs-xs); }
-html.ui2 .w2-step-name { color: var(--u-text); font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-bold); overflow-wrap: break-word; }
+html.ui2 .w2-step-name { color: var(--u-text); font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); overflow-wrap: break-word; }
 html.ui2 .w2-step-state { color: var(--u-muted); font-size: var(--u-fs-xs); }
 html.ui2 .w2-step.is-failed .w2-step-state { color: var(--u-danger); font-weight: var(--u-fw-semibold); }
 html.ui2 .w2-step.is-done .w2-step-state { color: var(--u-ok); }
@@ -101,7 +101,7 @@ html.ui2 .w2-muted { color: var(--u-muted); font-size: var(--u-fs-md); line-heig
 
 /* Find: one radio per speaker, the whole row is the target. */
 html.ui2 .w2-group { margin: 0; padding: 0; border: 0; min-width: 0; }
-html.ui2 .w2-legend { margin: 0 0 var(--u-space-2); padding: 0; color: var(--u-text); font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-bold); }
+html.ui2 .w2-legend { margin: 0 0 var(--u-space-2); padding: 0; color: var(--u-text); font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); }
 html.ui2 .w2-list { display: flex; flex-direction: column; gap: var(--u-space-2); margin: 0; padding: 0; list-style: none; }
 html.ui2 .w2-row {
   border: 1px solid var(--u-hairline);
@@ -147,7 +147,7 @@ html.ui2 .w2-onstr-sum {
   gap: var(--u-space-2);
   min-height: var(--u-target);
   color: var(--u-text);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   cursor: pointer;
 }
 /* A flex summary loses its marker: draw it, closed and open. */
@@ -188,7 +188,7 @@ html.ui2 .w2-note-head {
   margin: 0 0 var(--u-space-1);
   color: var(--u-text);
   font-size: var(--u-fs-md-plus);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
   overflow-wrap: anywhere;
 }
 html.ui2 .w2-note-text { margin: 0 0 var(--u-space-1); color: var(--u-text); font-size: var(--u-fs-md); line-height: 1.45; }
@@ -204,7 +204,7 @@ html.ui2 .w2-ico {
   border-radius: 50%;
   color: var(--u-accent);
   font-size: var(--u-fs-sm);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 html.ui2 .w2-note--failed .w2-ico { color: var(--u-danger); }
 html.ui2 .w2-ico--ok { color: var(--u-ok); }

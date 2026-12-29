@@ -2893,6 +2893,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Painikkeille 1-6 voi asettaa webhookin myös suoraan yllä olevassa painike-editorissa.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Avaa painike-editorissa",
   "ui2.speakers.speaker.aboutHeading": "Tietoja tästä kaiuttimesta",
+  "ui2.speakers.speaker.techHeading": "Tekniset tiedot",
   "ui2.speakers.speaker.otherHalf": "Avaa toinen puolisko: {{name}}",
   "ui2.speakers.groups.nowTitle": "Soittavat nyt yhdessä",
   "ui2.speakers.groups.pairsTitle": "Stereoparit",

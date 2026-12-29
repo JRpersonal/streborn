@@ -2893,6 +2893,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Les touches 1 à 6 peuvent aussi recevoir leur webhook directement dans l’éditeur de touches ci-dessus.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Ouvrir dans l’éditeur de touches",
   "ui2.speakers.speaker.aboutHeading": "À propos de cette enceinte",
+  "ui2.speakers.speaker.techHeading": "Détails techniques",
   "ui2.speakers.speaker.otherHalf": "Ouvrir l'autre moitié : {{name}}",
   "ui2.speakers.groups.nowTitle": "Jouent ensemble maintenant",
   "ui2.speakers.groups.pairsTitle": "Paires stéréo",

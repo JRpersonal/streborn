@@ -2893,6 +2893,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "Przyciski od 1 do 6 mogą też dostać swój webhook bezpośrednio w edytorze przycisków powyżej.",
   "ui2.speakers.speaker.keyMapToEditorBtn": "Otwórz w edytorze przycisków",
   "ui2.speakers.speaker.aboutHeading": "O tym głośniku",
+  "ui2.speakers.speaker.techHeading": "Szczegóły techniczne",
   "ui2.speakers.speaker.otherHalf": "Otwórz drugą połowę: {{name}}",
   "ui2.speakers.groups.nowTitle": "Grają teraz razem",
   "ui2.speakers.groups.pairsTitle": "Pary stereo",

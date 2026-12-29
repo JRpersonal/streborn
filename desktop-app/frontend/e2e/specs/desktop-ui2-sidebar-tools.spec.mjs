@@ -196,10 +196,14 @@ test.describe('Update all speakers, while speakers are behind', () => {
         const { page } = app;
         await nav(page, 'speakers').click();
         const btn = page.locator('#ui2SpkArea #ui2SpkUpdAllBtn');
+        // The banner above says it first; the button takes over after Later.
+        await expect(page.locator('#speakerUpdateCard')).toBeVisible();
+        await expect(btn).toBeHidden();
+        await page.locator('#sucLater').click();
         await expect(btn).toBeVisible();
         await expect(btn).toHaveAccessibleName(en('ui2.updateAll.label.many', { n: 2 }));
-        const bg = await btn.evaluate((el) => getComputedStyle(el).backgroundImage);
-        expect(bg).toContain('linear-gradient');
+        // The one filled button of the head, flat in the action colour.
+        expect(await btn.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none');
         // On the title's line, before "All speakers".
         const b = await btn.boundingBox();
         const all = await page.locator('#ui2SpkAll').boundingBox();

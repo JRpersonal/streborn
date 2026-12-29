@@ -78,7 +78,7 @@ html.ui2 #view-speakers .spl-halves {
 html.ui2 #view-speakers .spl-busy {
   color: var(--u-muted);
   font-size: var(--u-fs-sm);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
 }
 /* An update running on this speaker (#1764): bold, the accent colour, the
    turning ring, and what it means for the speaker. */

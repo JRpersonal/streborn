@@ -20,26 +20,26 @@ html.ui2 {
      discussion #2278: the fill's own colour left an icon button's edge at
      about 1.2:1), and a step softer than --u-border so a row of buttons does
      not shout. --u-tint is the accent-tinted ground of an inline notice. */
-  --u-bg: #131417;
-  --u-sidebar: #17181C;
-  --u-surface: #1D1F24;
-  --u-raised: #262930;
-  --u-raised-edge: #666B74;
-  --u-hairline: #2E3138;
-  --u-tint: #16222F;
-  --u-selected: #203955;
-  --u-action: #1F6FB2;
-  --u-on-action: #FFFFFF;
-  --u-accent: #66BBDD;
-  --u-text: #ECEDF0;
-  --u-muted: #A9ADB6;
-  --u-border: #6E727C;
-  --u-ok: #5CC98A;
-  --u-warn: #E8B84A;
-  --u-danger: #FF7A6E;
-  --u-danger-fill: #CC3328;
+  --u-bg: #16181C;
+  --u-sidebar: #202227;
+  --u-surface: #23252B;
+  --u-raised: #2D3038;
+  --u-raised-edge: #757B87;
+  --u-hairline: #35383F;
+  --u-tint: #1F2A38;
+  --u-selected: #2A3D54;
+  --u-action: #79B8FF;
+  --u-on-action: #101923;
+  --u-accent: #79B8FF;
+  --u-text: #F0F1F4;
+  --u-muted: #A4AAB5;
+  --u-border: #7B818D;
+  --u-ok: #68CE9A;
+  --u-warn: #EFBD6E;
+  --u-danger: #F08D96;
+  --u-danger-fill: #D23A30;
   --u-on-danger: #FFFFFF;
-  --u-focus: #66BBDD;
+  --u-focus: #79B8FF;
   /* Sizes, the same in every theme. Spacing (padding, margin, gap, inset) on a
      4px base; --u-space is the 8px grid unit itself, the same as --u-space-2.
      One-off values (2px, 6px, borders, widths) stay literal in the rules. */
@@ -56,14 +56,18 @@ html.ui2 {
   --u-fs-xs: 12px;
   --u-fs-sm: 13px;
   --u-fs-md: 14px;
-  --u-fs-md-plus: 15px;
+  --u-fs-md-plus: 14px;
   --u-fs-lg: 16px;
-  --u-fs-lg-plus: 17px;
+  --u-fs-lg-plus: 16px;
   --u-fs-xl: 18px;
-  --u-fs-2xl: 20px;
+  --u-fs-2xl: 18px;
   --u-fs-2xl-plus: 22px;
-  --u-fs-3xl: 24px;
+  --u-fs-3xl: 22px;
   --u-fw-regular: 400;
+  /* Controls, pills and chips: no heavier than the text around them
+     where the system font has no medium cut (Segoe UI). Semibold is for titles,
+     the active entry and the name a row is about. */
+  --u-fw-medium: 500;
   --u-fw-semibold: 600;
   --u-fw-bold: 700;
   --u-target: 40px;
@@ -74,7 +78,7 @@ html.ui2 {
   --u-focus-offset: 2px;
   /* The corner of a card and of a pill-shaped notice, a step rounder than a
      control's. */
-  --u-radius-card: 10px;
+  --u-radius-card: 12px;
   --u-sidebar-w: 256px;
   --u-player-min: 76px;
   /* The sidebar speaker list: one row's height. A pinned group shows every
@@ -84,26 +88,26 @@ html.ui2 {
 }
 
 html.ui2.a11y-light {
-  --u-bg: #FFFFFF;
-  --u-sidebar: #F7F7F9;
-  --u-surface: #F3F4F6;
-  --u-raised: #E8E9ED;
+  --u-bg: #F5F5F5;
+  --u-sidebar: #FAFAFA;
+  --u-surface: #FFFFFF;
+  --u-raised: #EEEEEF;
   --u-raised-edge: #848C96;
-  --u-hairline: #DDDFE4;
-  --u-tint: #E6F0F8;
-  --u-selected: #DCEAF6;
-  --u-action: #1769AA;
+  --u-hairline: #DEDEE1;
+  --u-tint: #E8F0FA;
+  --u-selected: #DCE8F6;
+  --u-action: #3267A8;
   --u-on-action: #FFFFFF;
-  --u-accent: #1769AA;
-  --u-text: #16181D;
-  --u-muted: #565B66;
+  --u-accent: #3267A8;
+  --u-text: #202124;
+  --u-muted: #5C5E63;
   --u-border: #767B85;
   --u-ok: #1A6B3C;
   --u-warn: #8A5A00;
   --u-danger: #B3261E;
   --u-danger-fill: #B3261E;
   --u-on-danger: #FFFFFF;
-  --u-focus: #1769AA;
+  --u-focus: #3267A8;
 }
 
 html.ui2.a11y-contrast {
@@ -144,11 +148,11 @@ html.ui2 .u-btn {
   border-radius: var(--u-radius);
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   line-height: 1.2;
   cursor: pointer;
 }
-html.ui2 .u-btn--primary { background: var(--u-action); color: var(--u-on-action); }
+html.ui2 .u-btn--primary { background: var(--u-action); color: var(--u-on-action); font-weight: var(--u-fw-semibold); }
 /* The quiet button: a fill one step above a card, told by its words, and an
    edge that reaches 3:1 on its own (--u-raised-edge). */
 html.ui2 .u-btn--secondary:hover { background: color-mix(in srgb, var(--u-raised) 94%, var(--u-text)); }
@@ -221,7 +225,7 @@ html.ui2 .u-pill {
   border-radius: var(--u-radius-pill);
   font-family: var(--u-font);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   line-height: 1;
   white-space: nowrap;
 }
@@ -238,7 +242,7 @@ html.ui2 .u-pill--danger { color: var(--u-danger); }
 html.ui2 .u-pill--muted { color: var(--u-muted); }
 html.ui2 .u-pill--accent { color: var(--u-accent); }
 /* A speaker busy with an update (#1764): bolder, and the dot pulses. */
-html.ui2 .u-pill--busy { font-weight: var(--u-fw-bold); border-width: 2px; }
+html.ui2 .u-pill--busy { font-weight: var(--u-fw-semibold); border-width: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   /* pulse is style.css's keyframes: this file holds rules only. */
   html.ui2 .u-pill--busy .u-pill-dot { animation: pulse 1.2s ease-in-out infinite; }
@@ -258,7 +262,7 @@ html.ui2 .u-chip {
   border-radius: 4px;
   font-family: var(--u-font);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   white-space: nowrap;
 }
 html.ui2 .u-chip--action { background: var(--u-action); color: var(--u-on-action); }
@@ -277,7 +281,7 @@ html.ui2 .u-badge {
   background: var(--u-action);
   color: var(--u-on-action);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
 }
 html.ui2 .u-badge[hidden] { display: none; }
 html.ui2 .u-badge--muted { background: transparent; color: var(--u-muted); border: 1px solid var(--u-border); }
@@ -545,7 +549,7 @@ html.ui2 .ui2-support-head {
   margin: 0 0 var(--u-space-2);
   color: var(--u-text);
   font-size: var(--u-fs-sm);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   line-height: 1.3;
 }
 /* The rail's cup, a size smaller. */
@@ -579,7 +583,7 @@ html.ui2 #ui2Sidebar #ui2Support .donate-gh .donate-btn-icon { color: #BF3989; }
 /* PayPal's gold is pale on the white card: a darker gold edge keeps the
    pill's outline visible there; Ko-fi's coral and GitHub's pink frame show
    on white by themselves (3:1 and more). */
-html.ui2 #ui2Sidebar #ui2Support .donate-paypal { background: #FFC439; border-color: #8A6508; }
+html.ui2 #ui2Sidebar #ui2Support .donate-paypal { background: #FFC439; border-color: #92700A; }
 html.ui2 #ui2Sidebar #ui2Support .donate-kofi { background: #FF5E5B; border-color: #D94845; color: #202020; }
 html.ui2 #ui2Sidebar #ui2Support .donate-kofi .donate-btn-icon { color: inherit; }
 /* The icon never shrinks into the label: in the short card's narrow buttons
@@ -694,7 +698,7 @@ html.ui2 .ui2-spk-subhead {
   padding: 2px var(--u-space-3);
   color: var(--u-muted);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -732,7 +736,7 @@ html.ui2 .ui2-spk-fixed {
   background: var(--u-surface);
   color: var(--u-accent);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   line-height: 1;
   transform: translateY(50%);
 }
@@ -939,7 +943,7 @@ html.ui2 .ui2-spk-name {
   flex: 1 1 auto;
   align-items: flex-start;
   min-width: 0;
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-regular);
 }
 html.ui2 .ui2-spk-text {
   display: -webkit-box;
@@ -990,12 +994,13 @@ html.ui2 .ui2-spk-row:has(> .ui2-spk-upd:not([aria-disabled="true"]):hover) .ui2
 }
 /* Offline: greyed by colour, never by opacity, so the words keep their 4.5:1;
    the pill says "Offline" in words. */
+html.ui2 .ui2-spk-row.is-current .ui2-spk-name { font-weight: var(--u-fw-semibold); }
 html.ui2 .ui2-spk-row.is-offline .ui2-spk-name { color: var(--u-muted); font-weight: var(--u-fw-regular); }
 html.ui2 .ui2-spk-act {
   flex: 0 0 auto;
   border: 1px solid var(--u-raised-edge);
   font-size: var(--u-fs-xl);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-regular);
 }
 /* "+" and "-" are quiet: the glyph alone until the pointer or the keyboard is
    on it. The contrast theme keeps the outline. */
@@ -1062,7 +1067,7 @@ html.ui2 .ui2-spk-spin {
 html.ui2 .ui2-spk-busy {
   color: var(--u-accent);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   line-height: 1.35;
 }
 /* Update all speakers (updateall.js), in the Speakers area's head and at the
@@ -1266,12 +1271,12 @@ html.ui2 .ui2-nav-item {
   color: var(--u-text);
   font-family: var(--u-font);
   font-size: var(--u-fs-md);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-regular);
   white-space: nowrap;
   cursor: pointer;
 }
 html.ui2 .ui2-nav-item:hover { background: var(--u-surface); }
-html.ui2 .ui2-nav-item.is-active { font-weight: var(--u-fw-bold); }
+html.ui2 .ui2-nav-item.is-active { font-weight: var(--u-fw-semibold); }
 /* The open tab: a 3px accent line along its foot, on the row's edge. */
 html.ui2 .ui2-nav-item.is-active::after {
   content: '';
@@ -1284,7 +1289,7 @@ html.ui2 .ui2-nav-item.is-active::after {
 }
 html.ui2 .ui2-nav-text { line-height: 1.3; }
 html.ui2 .ui2-nav-item--small { color: var(--u-muted); font-size: var(--u-fs-sm); font-weight: var(--u-fw-regular); }
-html.ui2 .ui2-nav-item--small.is-active { color: var(--u-text); font-weight: var(--u-fw-bold); }
+html.ui2 .ui2-nav-item--small.is-active { color: var(--u-text); font-weight: var(--u-fw-semibold); }
 html.ui2 .ui2-nav-item .nav-newdot { flex: 0 0 auto; margin: 0; }
 
 /* App settings ("Aa" and the language) in one row at the foot of the
@@ -1324,8 +1329,8 @@ html.ui2 .tabrow { border-bottom-color: var(--u-hairline); gap: var(--u-space-1)
 html.ui2 .tabrow .tabrow-tab { min-height: var(--u-target); color: var(--u-text); font-family: var(--u-font); }
 html.ui2 .tabrow .tabrow-tab:hover { background: var(--u-raised); }
 html.ui2 .tabrow .tabrow-tab[aria-selected="true"] { border-bottom-color: var(--u-accent); }
-html.ui2 .tabrow .tabrow-tab[aria-selected="true"] .tabrow-name { font-weight: var(--u-fw-bold); }
-html.ui2 .tabrow .tabrow-name { font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-semibold); }
+html.ui2 .tabrow .tabrow-tab[aria-selected="true"] .tabrow-name { font-weight: var(--u-fw-semibold); }
+html.ui2 .tabrow .tabrow-name { font-size: var(--u-fs-md-plus); font-weight: var(--u-fw-regular); }
 html.ui2 .tabrow .tabrow-state { font-size: var(--u-fs-sm); color: var(--u-muted); }
 html.ui2 .tabrow .tabrow-state[data-tone="ok"] { color: var(--u-ok); }
 html.ui2 .tabrow .tabrow-state[data-tone="warn"] { color: var(--u-warn); }
@@ -1730,7 +1735,7 @@ html.ui2 .ui2-levels-btn {
   padding-block: var(--u-space-1);
   text-align: start;
 }
-html.ui2 .ui2-output-kicker { color: var(--u-muted); font-size: var(--u-fs-xs); font-weight: var(--u-fw-semibold); }
+html.ui2 .ui2-output-kicker { color: var(--u-muted); font-size: var(--u-fs-xs); font-weight: var(--u-fw-medium); }
 html.ui2 .ui2-output-text {
   max-width: 100%;
   overflow: hidden;
@@ -1788,7 +1793,7 @@ html.ui2 .ui2-player-groupvol .group-vol-label {
   overflow: hidden;
   color: var(--u-muted);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1802,7 +1807,7 @@ html.ui2 .ui2-player-groupvol .group-vol-val {
   line-height: 16px;
   color: var(--u-text);
   font-size: var(--u-fs-xs);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -2199,7 +2204,7 @@ html.ui2 #view-spotify .sp2-head {
   justify-content: space-between;
   gap: var(--u-space-2);
 }
-html.ui2 #view-spotify .sp2-title { margin: 0; font-size: var(--u-fs-lg); font-weight: var(--u-fw-bold); color: var(--u-text); }
+html.ui2 #view-spotify .sp2-title { margin: 0; font-size: var(--u-fs-lg); font-weight: var(--u-fw-semibold); color: var(--u-text); }
 /* The card's body size for every line in it (the view's own p is larger),
    wrapping however long a name or a translation gets. */
 html.ui2 #view-spotify .sp2-text { margin: 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); overflow-wrap: anywhere; }
@@ -2252,7 +2257,7 @@ html.ui2 #view-spotify .sp2-acct-head {
   gap: var(--u-space-1) var(--u-space-2);
   min-height: var(--u-target);
 }
-html.ui2 #view-spotify .sp2-acct-name { font-weight: var(--u-fw-bold); color: var(--u-text); overflow-wrap: anywhere; }
+html.ui2 #view-spotify .sp2-acct-name { font-weight: var(--u-fw-semibold); color: var(--u-text); overflow-wrap: anywhere; }
 html.ui2 #view-spotify .sp2-acct-plan { font-size: var(--u-fs-sm); color: var(--u-muted); }
 html.ui2 #view-spotify .sp2-acct-line { margin: 0; font-size: var(--u-fs-md); line-height: 1.5; color: var(--u-text); overflow-wrap: anywhere; }
 html.ui2 #view-spotify .sp2-acct-line.sp2-muted { color: var(--u-muted); }
@@ -2269,7 +2274,7 @@ html.ui2 #view-spotify .sp2-sync-missing:empty { display: none; }
 html.ui2 #view-spotify .sp2-acct-sync.is-done > :not(#spotifySyncStatus) { display: none; }
 html.ui2 #view-spotify .sp2-acct-sync.is-done:not(:has(#spotifySyncStatus:not(:empty))) { display: none; }
 html.ui2 #view-spotify .spotify-blocked-badge { border-color: var(--u-warn); color: var(--u-text); font-size: var(--u-fs-xs); }
-html.ui2 #view-spotify .spotify-blocked-plays { color: var(--u-ok); font-weight: var(--u-fw-bold); font-size: var(--u-fs-sm); }
+html.ui2 #view-spotify .spotify-blocked-plays { color: var(--u-ok); font-weight: var(--u-fw-semibold); font-size: var(--u-fs-sm); }
 html.ui2 #view-spotify .spotify-blocked-fix { color: var(--u-text); font-size: var(--u-fs-sm); }
 
 html.ui2 #view-spotify .sp2 :focus-visible {

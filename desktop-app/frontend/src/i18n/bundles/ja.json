@@ -2893,6 +2893,7 @@
   "ui2.speakers.speaker.keyMapToEditor": "キー 1 から 6 の Webhook は、上のキーエディターでも直接設定できます。",
   "ui2.speakers.speaker.keyMapToEditorBtn": "キーエディターで開く",
   "ui2.speakers.speaker.aboutHeading": "このスピーカーについて",
+  "ui2.speakers.speaker.techHeading": "技術情報",
   "ui2.speakers.speaker.otherHalf": "もう一方を開く: {{name}}",
   "ui2.speakers.groups.nowTitle": "いま一緒に再生中",
   "ui2.speakers.groups.pairsTitle": "ステレオペア",

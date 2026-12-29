@@ -61,7 +61,7 @@ html.ui2 #view-library .lib2-filter-label {
   color: var(--u-muted);
   font-size: var(--u-fs-md);
 }
-html.ui2 #view-library .lib2-filter-label { color: var(--u-text); font-weight: var(--u-fw-semibold); }
+html.ui2 #view-library .lib2-filter-label { color: var(--u-text); font-weight: var(--u-fw-medium); }
 
 /* ---------- Trail: Back and the crumbs ---------- */
 
@@ -214,7 +214,7 @@ html.ui2 #view-library .lib2-none {
 html.ui2 #view-library .lib2-status {
   display: block;
   font-size: var(--u-fs-sm);
-  font-weight: var(--u-fw-semibold);
+  font-weight: var(--u-fw-medium);
   overflow-wrap: anywhere;
 }
 html.ui2 #view-library .lib2-status--busy { color: var(--u-muted); }
@@ -319,7 +319,7 @@ html.ui2 #view-library .lib2-state--error { border-color: var(--u-danger); }
 html.ui2 #view-library .lib2-state-title {
   margin: 0 0 var(--u-space-2);
   font-size: var(--u-fs-lg-plus);
-  font-weight: var(--u-fw-bold);
+  font-weight: var(--u-fw-semibold);
   overflow-wrap: anywhere;
 }
 html.ui2 #view-library .lib2-state--error .lib2-state-title { color: var(--u-danger); }

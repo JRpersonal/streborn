@@ -217,8 +217,8 @@ test.describe('UI 2.0 Speakers area', () => {
     await expect(page.locator('#ui2SpkSubnav [role="tab"][tabindex="0"]')).toHaveCount(1);
     // A visible focus ring on the tab reached with the keyboard.
     expect(await sub(page, 'add').evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
-    // One Tab stop in the row: Shift+Tab leaves it backwards for All speakers.
-    await page.keyboard.press('Shift+Tab');
+    // One Tab stop in the row: Tab leaves it for All speakers.
+    await page.keyboard.press('Tab');
     await expect(allBtn(page)).toBeFocused();
     await page.keyboard.press('Enter');
     expect(await shownViews(page)).toEqual(['view-speakers']);
@@ -455,15 +455,15 @@ test.describe('UI 2.0 Speakers tabs at the smallest window, in German', () => {
     const over = await page.evaluate(() => {
       const head = document.querySelector('#ui2SpkArea .spa-head');
       const r = head.getBoundingClientRect();
-      const cut = [...head.querySelectorAll('.spa-sub, .spa-sub *, #ui2SpkAll, #ui2SpkAll *')].filter((el) => {
+      const cut = [...head.querySelectorAll('.spa-sub, .spa-sub *, #ui2SpkAll, #ui2SpkAll *')].filter((el) => el.checkVisibility()).filter((el) => {
         const b = el.getBoundingClientRect();
         return b.right > r.right + 1 || b.left < r.left - 1 || el.scrollWidth > el.clientWidth + 1;
       });
-      return { doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: cut.length, head: head.scrollWidth - head.clientWidth };
+      return { doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: cut.map((el) => `${el.id || el.className} ${el.scrollWidth}/${el.clientWidth}`), head: head.scrollWidth - head.clientWidth };
     });
     expect(over.doc).toBeLessThanOrEqual(0);
     expect(over.head).toBeLessThanOrEqual(0);
-    expect(over.cut).toBe(0);
+    expect(over.cut).toEqual([]);
   });
 });
 

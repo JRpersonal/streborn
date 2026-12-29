@@ -95,7 +95,7 @@ import { t } from '../../i18n/index.js';
 import { escapeAttr, escapeHtml } from '../../utils.js';
 import { state } from '../../state.js';
 import { boxIsPi } from '../../boxstate.js';
-import { inStereoPair, pairMemberBoxes, stereoPairsOf } from '../../groups.js';
+import { fixedGroupRoles, inStereoPair, pairMemberBoxes, stereoPairsOf } from '../../groups.js';
 import { speakerTileState } from '../../speakertile.js';
 import { chipHTML, speakerChipKinds, speakerPillKind, statusPillHTML } from '../pill.js';
 import { SPEAKER_TABS, SPEAKER_TAB_LABEL_KEYS, TAB_FALLBACK, normalizeTab, speakerTabs, tabIn } from './routes.js';
@@ -104,6 +104,8 @@ import { connectBusy, listStateNow, noSpeakersState } from '../state.js';
 import { attentionCardHTML, attentionItems, attentionSig, runAttentionAction } from '../attention.js';
 import { openKeyEditorWebhook, paintKeyEditor } from './keyeditor.js';
 import { closeKeyCopyReview } from '../keycopyreview.js';
+import { sameBoxIdentity } from '../../groups.js';
+import { paintKeyStrip } from './keystrip.js';
 import './speaker.css';
 
 const tabId = (tab) => `ui2SpkTab-${tab}`;
@@ -117,11 +119,11 @@ const panelId = (tab) => `ui2SpkPanel-${tab}`;
 // about the AirPlay stream, and announce speaks a text.
 export const SPEAKER_SECTIONS = Object.freeze([
   ['status', 'overview'],
-  ['speakerInfo', 'overview'],
-  ['netSummary', 'overview'],
-  ['phone', 'overview'],
   ['name', 'overview'],
   ['language', 'overview'],
+  ['phone', 'overview'],
+  ['speakerInfo', 'overview'],
+  ['netSummary', 'overview'],
   ['sources', 'overview'],
   ['volume', 'sound'],
   ['bass', 'sound'],
@@ -160,7 +162,15 @@ export const PAGE_SECTIONS = Object.freeze(['netSummary', 'hwKeys']);
 
 // The Overview sections that make up the one "About this speaker" card
 // (arrangeSpeakerSections), in the order SPEAKER_SECTIONS lists them.
-export const ABOUT_SECTIONS = Object.freeze(['status', 'speakerInfo', 'netSummary']);
+export const ABOUT_SECTIONS = Object.freeze(['status', 'name', 'language']);
+
+// The Overview sections folded away under "Technical details": facts one
+// looks up now and then, not every day (#1278).
+export const TECH_SECTIONS = Object.freeze(['speakerInfo', 'netSummary', 'sources']);
+
+// Whether the fold is open. Kept here because every reload of the settings
+// builds the page anew, and a fold somebody opened must not shut by itself.
+let techOpen = false;
 
 // sectionTab is the tab a section key lives on when the speaker offers tabs
 // (speakerTabs; all six by default). A section nobody mapped yet (added to
@@ -180,6 +190,15 @@ export function speakerHead(box, label) {
   if (!box) return null;
   const name = (typeof label === 'function' ? label(box) : '') || box.friendlyName || box.name || box.host;
   return { name, meta: [box.model, box.host].filter(Boolean).join(' · ') };
+}
+
+// speakerGroupLine says which fixed group the speaker belongs to, in the words
+// of its card on All speakers. '' outside one.
+export function speakerGroupLine(role) {
+  if (!role) return '';
+  return role.role === 'main'
+    ? t('ui2.speakers.list.groupMain', { names: role.members.join(', ') })
+    : t('ui2.speakers.list.groupMember', { name: role.main });
 }
 
 // speakerConfirmTitle is the title of a confirmation that acts on one
@@ -293,6 +312,8 @@ export function speakerFrameHTML(tab = SPEAKER_TABS[0], offered = SPEAKER_TABS) 
     + '</div>'
     + '<div class="sps-head-actions" id="ui2SpkPageActions"></div>'
     + '</div>'
+    + `<div class="sps-keys" role="group" id="ui2SpkKeys" aria-label="${escapeAttr(t('ui2.radio.keysTitle'))}" hidden></div>`
+    + '<p class="sps-group" id="ui2SpkPageGroup" hidden></p>'
     + `<div class="sps-tabs" role="tablist" id="ui2SpkTabs">${tabs}</div>`
     + `<div class="sps-panels" id="ui2SpkPanels">${panels}</div>`;
 }
@@ -331,6 +352,8 @@ let wantedTab = SPEAKER_TABS[0];
 let offeredTabs = SPEAKER_TABS;
 let onTab = null;
 let openFn = null;
+let playKeyFn = null;
+let pageHost = '';
 let hasHead = false;
 let lastState = '';
 let lastHalf = '';
@@ -517,13 +540,16 @@ export function arrangeSpeakerSections(ctx = {}) {
   body.querySelectorAll('.settings-section').forEach((el) => {
     if (!el.closest('.sps-sec')) wraps[sectionTab(el.dataset.ui2Sec, tabs)].appendChild(el);
   });
-  // Overview: what there is to know about the speaker is one card, "About
-  // this speaker" (its software and update state, its model and firmware, how
-  // it is connected), where there were three. The sections inside are the
-  // same nodes, moved whole (ids, handlers, data-ui2-sec), so everything that
-  // finds, reveals or reports in one of them still does; speaker.css takes
-  // their own card look away inside this one.
-  const facts = [...wraps.overview.children].filter((el) => ABOUT_SECTIONS.includes(el.dataset.ui2Sec));
+  // Overview: what one sees and sets is one card, "About this speaker" (its
+  // software and update state, its name, its language). The sections inside
+  // are the same nodes, moved whole (ids, handlers, data-ui2-sec), so
+  // everything that finds, reveals or reports in one of them still does;
+  // speaker.css takes their own card look away inside this one. Outdated Bose
+  // firmware needs something from the owner, so its section then belongs to
+  // this card and not to the fold below.
+  const needsFirmware = !!wraps.overview.querySelector('#fwUpdateBanner');
+  const inAbout = (key) => ABOUT_SECTIONS.includes(key) || (needsFirmware && key === 'speakerInfo');
+  const facts = [...wraps.overview.children].filter((el) => inAbout(el.dataset.ui2Sec));
   if (facts.length) {
     const about = document.createElement('section');
     about.className = 'sps-about';
@@ -531,6 +557,28 @@ export function arrangeSpeakerSections(ctx = {}) {
     about.innerHTML = `<h3 class="sps-about-title" id="ui2SpkAboutTitle">${escapeHtml(t('ui2.speakers.speaker.aboutHeading'))}</h3>`;
     wraps.overview.insertBefore(about, facts[0]);
     for (const el of facts) about.appendChild(el);
+  }
+  // Overview: the technical facts, closed until asked for. The summary names
+  // what is inside, so nobody has to open it to find out.
+  const tech = [...wraps.overview.children].filter((el) => TECH_SECTIONS.includes(el.dataset.ui2Sec));
+  if (tech.length) {
+    const fold = document.createElement('details');
+    fold.className = 'sps-tech';
+    fold.id = 'ui2SpkTech';
+    fold.open = techOpen;
+    const inside = ['settingsView.firmwareLabel', 'ui2.speakers.tab.network', 'settingsView.sourcesHeading'].map((k) => t(k)).join(' · ');
+    fold.innerHTML = `<summary><span class="sps-tech-title">${escapeHtml(t('ui2.speakers.speaker.techHeading'))}</span>`
+      + ` <span class="sps-tech-inside">${escapeHtml(inside)}</span></summary>`
+      + '<div class="sps-tech-body"></div>';
+    fold.addEventListener('toggle', () => { if (fold.isConnected) techOpen = fold.open; });
+    const inner = fold.querySelector('.sps-tech-body');
+    for (const el of tech) inner.appendChild(el);
+    // The USB stick row joins them while there is nothing to do about it
+    // (views/settings/status.js fills the slot).
+    const stick = document.createElement('div');
+    stick.id = 'ui2StickSlot';
+    (inner.querySelector('[data-ui2-sec="speakerInfo"]') || inner.firstElementChild).appendChild(stick);
+    wraps.overview.appendChild(fold);
   }
   // The accordion groups are empty now; the tabs replace them.
   body.querySelectorAll('details.settings-group').forEach((d) => d.remove());
@@ -599,6 +647,17 @@ function wireFrame(root) {
     half.addEventListener('click', (e) => {
       const b = e.target.closest('.sps-half-btn');
       if (b && typeof openFn === 'function') openFn('speaker', { host: b.dataset.host });
+    });
+  }
+  const keys = root.querySelector('#ui2SpkKeys');
+  if (keys) {
+    keys.addEventListener('click', (e) => {
+      const b = e.target.closest('.sps-key');
+      if (!b) return;
+      const slot = Number(b.dataset.slot);
+      if (b.classList.contains('is-empty')) {
+        if (typeof openFn === 'function') openFn('speaker', { host: pageHost, key: { slot, mode: 'find' } });
+      } else if (typeof playKeyFn === 'function') playKeyFn(slot);
     });
   }
   const tabs = root.querySelector('#ui2SpkTabs');
@@ -694,6 +753,16 @@ export function renderSpeakerPage(root, ctx = {}) {
         : '';
     }
     half.hidden = !other;
+  }
+  playKeyFn = ctx.playKey || null;
+  pageHost = head ? ctx.box.host : '';
+  // The keys belong to the speaker you control, which the page's speaker is.
+  paintKeyStrip(root.querySelector('#ui2SpkKeys'), !!head && !ctx.box.offline && offeredTabs.includes('keys') && sameBoxIdentity(state.currentBox, ctx.box));
+  const group = root.querySelector('#ui2SpkPageGroup');
+  if (group) {
+    const line = head ? speakerGroupLine(fixedGroupRoles(state.zoneLive || {}, state.boxes || [], ctx.label).get(ctx.box.host)) : '';
+    if (group.textContent !== line) group.textContent = line;
+    group.hidden = !line;
   }
   paintSlots(head ? ctx.box : null, ctx.label);
   if (none) {

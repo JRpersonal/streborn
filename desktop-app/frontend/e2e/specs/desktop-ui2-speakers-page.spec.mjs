@@ -13,7 +13,7 @@
 //   E2E_PORT=4183 npx playwright test specs/desktop-ui2-speakers-page.spec.mjs
 
 import { test, expect } from '../fixtures.mjs';
-import { ROSTER } from '../../testkit/demo-data.mjs';
+import { DEMO, ROSTER } from '../../testkit/demo-data.mjs';
 import { mergeScenario, speakersScenario } from '../../testkit/scenario.mjs';
 import { onHost } from '../helpers/mockclient.mjs';
 
@@ -32,8 +32,8 @@ const TAB_NAME = { overview: 'Overview', sound: 'Sound', display: 'Display', net
 const CONTROLS = {
   overview: {
     shown: ['#stickInfoBody', '#boxNameInput', '#boxNameToggle', '#boxNameSave', '#boxLangSelect', '#boxLangSave',
-      '#phoneUrlCopy', '#phoneQrImg', '.sources-grid', '.sps-to-tab'],
-    placed: ['#stickInfoUpdateBtn', '#settingsUpdateAllBtn', '#securityRebootBtn', '#fwUpdateBtn', '#phoneHowto', '#phoneUrlSwap'],
+      '#phoneUrlCopy', '#phoneQrImg', '#ui2SpkTech > summary'],
+    placed: ['.sources-grid', '.sps-to-tab', '#stickInfoStickRow', '#stickInfoUpdateBtn', '#settingsUpdateAllBtn', '#securityRebootBtn', '#fwUpdateBtn', '#phoneHowto', '#phoneUrlSwap'],
   },
   sound: {
     shown: ['#boxVolume', '#boxBass', '#boxBassReset', '#resumeOnPowerOn', '#resumeOnPowerOff'],
@@ -98,9 +98,11 @@ test.describe('UI 2.0 one speaker page', () => {
     const { page } = app;
     await openSpeaker(page, LR.host, LR.friendlyName);
     await expect(page.locator('#ui2SpkPanels .sps-sec')).toHaveCount(6);
-    // Three of them sit one level down, inside the "About this speaker" card.
+    // Three of them sit one level down, inside the "About this speaker" card,
+    // and three in the "Technical details" fold.
     await expect(page.locator('#ui2SpkPanels .sps-sec .settings-section[data-ui2-sec]')).toHaveCount(ALL_SECTIONS);
     await expect(page.locator('#ui2SpkPanels .sps-sec > .sps-about > .settings-section[data-ui2-sec]')).toHaveCount(3);
+    await expect(page.locator('#ui2SpkTech > .sps-tech-body > .settings-section[data-ui2-sec]')).toHaveCount(3);
     // The accordion groups are gone in the preview; the tabs replace them.
     await expect(page.locator('#settingsBody details.settings-group')).toHaveCount(0);
     for (const [key, { shown, placed }] of Object.entries(CONTROLS)) {
@@ -138,10 +140,21 @@ test.describe('UI 2.0 one speaker page', () => {
     await expect(page.locator('#stickInfoBody')).toContainText(OLD.friendlyName);
   });
 
-  test('3. the Network card on Overview leads to the Network tab', async ({ app }) => {
+  test('3. the technical details are folded away; the Network summary in them leads to the Network tab', async ({ app }) => {
     const { page } = app;
     await openSpeaker(page, LR.host, LR.friendlyName);
     const card = page.locator('[data-ui2-sec="netSummary"]');
+    for (const sec of ['speakerInfo', 'netSummary', 'sources']) await expect(page.locator(`[data-ui2-sec="${sec}"]`), sec).toBeHidden();
+    // What one sets on this page is in sight without opening anything.
+    for (const id of ['boxNameInput', 'boxLangSelect']) await expect(page.locator(`#${id}`)).toBeVisible();
+    await page.locator('#ui2SpkTech > summary').click();
+    for (const sec of ['speakerInfo', 'netSummary', 'sources']) await expect(page.locator(`[data-ui2-sec="${sec}"]`), sec).toBeVisible();
+    // A reload of the settings (here: another speaker) leaves the fold open.
+    await pick(page, BR.host).click();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(BR.friendlyName);
+    await expect(card).toBeVisible();
+    await pick(page, LR.host).click();
+    await expect(page.locator('#ui2SpkPageName')).toHaveText(LR.friendlyName);
     await expect(card).toBeVisible();
     await card.getByRole('button', { name: 'Network details' }).click();
     await expect(tab(page, 'network')).toHaveAttribute('aria-selected', 'true');
@@ -168,6 +181,27 @@ test.describe('UI 2.0 one speaker page', () => {
     await page.locator('#warnConfirm').click();
     await mock.expectCalled('RestartSpeaker', { pred: onHost(LR.host) });
     expect(await mock.count('RebootBox')).toBe(0);
+  });
+
+  // The fold must never hide something that needs the owner (#1278).
+  test.describe('a speaker with old Bose firmware and a stick still in it', () => {
+    test.use({
+      scenario: mergeScenario(speakersScenario(), {
+        bindings: { BoxSettings: { byHost: { [LR.host]: { value: { ...DEMO.settings, info: { ...DEMO.settings.info, name: LR.friendlyName, type: 'SoundTouch 20', version: '14.0.33.32614' } } } } } },
+        routes: { '/api/stick/status': { status: 200, body: { mounted: true, version: 'v1.0.19' } } },
+      }),
+    });
+
+    test('14. both stay in sight with the fold closed', async ({ app }) => {
+      const { page } = app;
+      await openSpeaker(page, LR.host, LR.friendlyName);
+      await expect(page.locator('#ui2SpkTech')).not.toHaveAttribute('open');
+      await expect(page.locator('#fwUpdateBanner')).toBeVisible();
+      await expect(page.locator('#fwUpdateBtn')).toBeVisible();
+      await expect(page.locator('#stickInfoStickRow')).toBeVisible();
+      await expect(page.locator('#ui2SpkTech .sources-grid')).toBeHidden();
+      if (process.env.STR_SHOT) await page.screenshot({ path: process.env.STR_SHOT });
+    });
   });
 
   // #2829: the Bose settings the install saved can go back with the removal.
