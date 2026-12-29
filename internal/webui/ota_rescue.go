@@ -60,6 +60,9 @@ type rescueState struct {
 	// NAND (by its retry, or found there already). Atomic: the retry's
 	// goroutine sets it, the reboot guards of cmd/agent read it.
 	nandCopyVerified atomic.Bool
+	// rescueWriting is set while the rescue agent writes its own build onto the
+	// NAND; uploads are refused meanwhile (beginRescueWrite).
+	rescueWriting atomic.Bool
 }
 
 // runRescueShell runs a retry script on a speaker (otaEffects.rescueShell).
@@ -124,10 +127,14 @@ func startRescueRetry(ctx context.Context, st *otaState, fx *otaEffects, logger 
 // rescueRetry writes the running build onto the NAND once, and reports whether
 // it is there afterwards.
 func rescueRetry(ctx context.Context, st *otaState, fx *otaEffects, logger *slog.Logger) bool {
-	if st.updating() || st.swapArmed.Load() {
+	// Held for the whole write, not only asked once: an upload that started a
+	// second later wrote the same dst and dst.new, and a failure here removes
+	// dst, the upload's finished copy included.
+	if !st.beginRescueWrite() {
 		logger.Info("rescue agent: an update is in progress, leaving the write to it")
 		return false
 	}
+	defer st.endRescueWrite()
 	sum := fx.rescueSum()
 	if sum == "" {
 		logger.Warn("rescue agent: cannot hash the running binary, not writing it to storage")

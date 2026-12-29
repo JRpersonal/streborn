@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -78,7 +79,10 @@ func newSwapRig(t *testing.T, shaFails, dfAvailKB int) *swapRig {
 
 	calls := slash(filepath.Join(d, "sha-calls"))
 	fake := map[string]string{
-		"sha256sum": `n=$(cat ` + shQuote(calls) + ` 2>/dev/null || echo 0)
+		// The helper's check of its own stage is always answered truthfully and
+		// not counted.
+		"sha256sum": `if [ "$1" = ` + shQuote(r.stage) + ` ]; then exec ` + shQuote(slash(realSha)) + ` "$@"; fi
+n=$(cat ` + shQuote(calls) + ` 2>/dev/null || echo 0)
 n=$((n+1))
 echo "$n" > ` + shQuote(calls) + `
 if [ "$n" -le ` + strconv.Itoa(shaFails) + ` ]; then echo "0000000000000000000000000000000000000000000000000000000000000000  $1"; exit 0; fi
@@ -124,7 +128,10 @@ func (r *swapRig) helper() swapHelper {
 // run runs script under sh and returns its exit code.
 func (r *swapRig) run(t *testing.T, script string) int {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", script)
+	// From a file: Git Bash cuts a -c text off at 8 KB, a speaker does not.
+	file := filepath.Join(r.dir, "helper.sh")
+	mustWrite(t, file, []byte(script), 0o755)
+	cmd := exec.Command("sh", slash(file))
 	cmd.Env = r.env
 	out := &strings.Builder{}
 	cmd.Stdout, cmd.Stderr = out, out
@@ -240,6 +247,65 @@ func TestSwapHelperInShellCopyErrorKeepsAnAgent(t *testing.T) {
 	r.assertRescued(t)
 }
 
+// A stage that is not the upload any more (truncated, gone) must not cost the
+// speaker the agent it has: the copy frees dst first, so the helper checks the
+// stage before it touches the NAND.
+func TestSwapHelperInShellBadStageKeepsTheOldAgent(t *testing.T) {
+	for name, stage := range map[string][]byte{"truncated": []byte("#!/bin/sh\n"), "gone": nil} {
+		for _, owned := range []bool{true, false} {
+			t.Run(name+map[bool]string{true: ", helper owns the PID file", false: ", watchdog owns it"}[owned], func(t *testing.T) {
+				r := newSwapRig(t, 0, 100)
+				old := []byte("#!/bin/sh\n# old build\necho \"old $*\" > " + shQuote(r.argsOut) + "\n")
+				mustWrite(t, r.dst, old, 0o755)
+				if stage == nil {
+					_ = os.Remove(r.stage)
+				} else {
+					mustWrite(t, r.stage, stage, 0o755)
+				}
+				script := r.helper().script()
+				if owned {
+					script = "echo $$ > " + shQuote(r.pidFile) + "\n" + script
+				} else {
+					mustWrite(t, r.pidFile, []byte("4242\n"), 0o644)
+				}
+				r.run(t, script)
+				if got, _ := os.ReadFile(r.dst); string(got) != string(old) {
+					t.Fatalf("NAND binary = %q, want the old build untouched", got)
+				}
+				if _, err := os.Stat(r.finished); err == nil {
+					t.Error("finish ran after an aborted swap")
+				}
+				if _, err := os.Stat(r.rescue); err == nil {
+					t.Error("the damaged stage was kept as a rescue agent")
+				}
+				if !strings.Contains(readFileTrim(r.marker), "swap aborted") {
+					t.Errorf("marker = %q", readFileTrim(r.marker))
+				}
+				if got := readFileTrim(r.argsOut); (got == "old --listen-webui :8888") != owned {
+					t.Errorf("old agent started: %q, want started only while the helper owns the PID file (%v)", got, owned)
+				}
+			})
+		}
+	}
+}
+
+// The rescue agent has nothing on the NAND to go back to; a bad stage starts
+// it again from its RAM copy.
+func TestSwapHelperInShellBadStageRestartsTheRescueAgent(t *testing.T) {
+	r := newSwapRig(t, 0, 100)
+	_ = os.Remove(r.dst)
+	mustWrite(t, r.stage, []byte("cut"), 0o755)
+	if err := os.MkdirAll(filepath.Dir(r.rescue), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, r.rescue, r.body, 0o755)
+	mustWrite(t, r.pidFile, []byte("4242\n"), 0o644)
+	r.run(t, r.helper().script())
+	if got := readFileTrim(r.argsOut); !strings.HasSuffix(got, " --listen-webui :8888") {
+		t.Fatalf("the rescue agent was not started again: %q", got)
+	}
+}
+
 func (r *swapRig) assertRescued(t *testing.T) {
 	t.Helper()
 	if _, err := os.Stat(r.finished); err == nil {
@@ -331,6 +397,38 @@ func TestRescueRetryStandsBackForAnUpdate(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(r.dst); string(got) == string(r.body) {
 		t.Errorf("retry wrote during an update")
+	}
+}
+
+// And the other way round: while the rescue agent writes, an upload and an
+// engine are sent away instead of writing the same files next to it.
+func TestRescueRetryKeepsUploadsOut(t *testing.T) {
+	r := newSwapRig(t, 0, 100)
+	st, fx := rescueTestSeams(t, r)
+	if err := os.MkdirAll(filepath.Dir(r.rescue), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, r.rescue, r.body, 0o755)
+	s := &Server{logger: discardLogger(), ota: st, otaEffects: fx}
+	shell, asked := fx.rescueShell, false
+	fx.rescueShell = func(ctx context.Context, script string) ([]byte, error) {
+		asked = true
+		if st.beginUpdate() {
+			t.Error("an upload was let in during the rescue agent's write")
+		}
+		if _, ref := s.installAgentUpload(upload{Body: strings.NewReader("x"), Size: 1}); ref == nil || ref.Status != http.StatusServiceUnavailable {
+			t.Errorf("upload answer %+v, want 503", ref)
+		}
+		if s.engineBlockedByUpdate() == nil {
+			t.Error("an engine was let in during the rescue agent's write")
+		}
+		return shell(ctx, script)
+	}
+	if !rescueRetry(t.Context(), st, fx, discardLogger()) || !asked {
+		t.Fatal("retry failed")
+	}
+	if !st.beginUpdate() {
+		t.Error("uploads stay locked out after the retry")
 	}
 }
 

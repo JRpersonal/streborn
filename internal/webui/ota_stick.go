@@ -42,7 +42,11 @@ import (
 // through a small buffer: reading the stick's copy and the new binary whole
 // held two agents in memory at once on a box that had just received a third
 // (#1083).
-func refreshStickAgentBinary(src, wantSum string, logger *slog.Logger) {
+//
+// reboots says a speaker reboot follows. Only then is the stick detached; a
+// speaker that restarts just its agent (otarestart.go) would not see the stick
+// again until somebody pulls it out and puts it back in.
+func refreshStickAgentBinary(src, wantSum string, reboots bool, logger *slog.Logger) {
 	mnt := stickMountDir()
 	if mnt == "" {
 		return
@@ -78,9 +82,11 @@ func refreshStickAgentBinary(src, wantSum string, logger *slog.Logger) {
 	// SCSI SYNCHRONIZE CACHE - exactly what the desktop app's SSH unmountStick
 	// does. Safe here because the running agent executes from the NAND cache, not
 	// the stick, so detaching the stick device does not kill it, and the reboot
-	// follows immediately. Best-effort throughout.
+	// follows immediately. Best-effort throughout. Without a reboot the stick
+	// keeps its power and writes its own cache out by itself, so the sync is
+	// enough and the stick stays mounted.
 	_ = exec.Command("sync").Run()
-	if disk := stickDiskBase(mnt); disk != "" {
+	if disk := stickDiskBase(mnt); reboots && disk != "" {
 		_ = exec.Command("umount", mnt).Run()
 		del := filepath.Join(sysBlockRoot, disk, "device", "delete")
 		if err := os.WriteFile(del, []byte("1\n"), 0o644); err != nil {
