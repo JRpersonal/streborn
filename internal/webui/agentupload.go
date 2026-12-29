@@ -96,7 +96,7 @@ func (a agentInstalled) body() map[string]string {
 // reboots (afterAnswer); the rc.local bootstrap starts the new agent. A
 // coprocessor Wi-Fi ST20 restarts only the agent instead (otarestart.go).
 func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) {
-	if s.otaSt().agentWriteTaken() {
+	if !s.otaSt().waitForRescueWrite(rescueUploadWait) {
 		return agentInstalled{}, s.agentWriteRefusal() // before the music stops for it
 	}
 	// Lifting wireless power-save first makes the transfer ~17x faster on a
@@ -166,6 +166,9 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 	memAfter, _ := uploadMemKB()
 	if err != nil {
 		s.otaSt().endUpdate()
+		if ref := s.agentReceiveRefusal(err); ref != nil {
+			return agentInstalled{}, ref
+		}
 		var rerr uploadReadError
 		switch {
 		case errors.As(err, &rerr):
@@ -327,13 +330,44 @@ func (s *Server) installAgentUpload(up upload) (agentInstalled, *uploadRefusal) 
 	}}, nil
 }
 
-// agentWriteRefusal answers an upload that arrives while the agent binary is
-// taken (agentWriteTaken). A 5xx because it passes by itself within minutes and
-// the app repeats those.
+// rescueUploadWait is how long an upload waits for the rescue agent's own write
+// before it is refused. Apps up to v1.26.2 repeat a 503 for only 12 s and then
+// go over SSH, which can restart the speaker in the middle of that write; one
+// copy usually takes 5 to 10 s, so most of them never see a refusal.
+var rescueUploadWait = 20 * time.Second
+
+// speakerBusyCode is the refusal's code in the 503 body. The app waits on it
+// and never takes the SSH path (desktop-app/ota.go, errSpeakerBusy).
+const speakerBusyCode = "agent-write-busy"
+
+// agentWriteRefusal answers an upload that arrives while the agent binary or
+// the swap stage is taken (agentWriteTaken, errSwapStageBusy). It passes by
+// itself within minutes.
 func (s *Server) agentWriteRefusal() *uploadRefusal {
 	s.logger.Warn("agent update refused: the speaker is still writing the previous one",
-		"rescueWriting", s.otaSt().rescueWriting.Load(), "swapArmed", s.otaSt().swapArmed.Load())
-	return textUploadRefusal(http.StatusServiceUnavailable, "the speaker is still writing the previous update to its storage; try again in a few minutes")
+		"rescueWriting", s.otaSt().rescueWriting.Load(), "swapArmed", s.otaSt().swapArmed.Load(),
+		"swapStageHeld", s.otaSt().swapStageHeld.Load())
+	const msg = "the speaker is still writing the previous update to its storage; try again in a few minutes"
+	return &uploadRefusal{Status: http.StatusServiceUnavailable, Error: msg, JSON: map[string]string{
+		"code":  speakerBusyCode,
+		"error": msg,
+	}}
+}
+
+// agentReceiveRefusal is the busy answer for a receive that ended because of
+// another upload, nil for every other error: that one holds the swap stage, or
+// took this one's temp file. The second case is a 409, because apps up to
+// v1.26.2 repeat a 5xx and would push the newer upload aside in turn.
+func (s *Server) agentReceiveRefusal(err error) *uploadRefusal {
+	superseded := errors.Is(err, errReceiveSuperseded)
+	if !superseded && !errors.Is(err, errSwapStageBusy) {
+		return nil
+	}
+	ref := s.agentWriteRefusal()
+	if superseded {
+		ref.Status = http.StatusConflict
+	}
+	return ref
 }
 
 // installAgentFromDownload is installAgentUpload for the self-update: there

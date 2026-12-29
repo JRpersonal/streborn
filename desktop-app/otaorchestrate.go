@@ -799,7 +799,9 @@ func (u *speakerUpdater) run(attempt int) UpdateOutcome {
 		if !lostReplyErr.MatchString(err.Error()) {
 			base.Outcome = outcomeFailed
 			base.Err = err.Error()
-			base = u.restoreEngineAfterIncompleteUpdate(base)
+			if !errors.Is(err, errSpeakerBusy) { // the other update brings its own engine
+				base = u.restoreEngineAfterIncompleteUpdate(base)
+			}
 			u.phase(updatePhase{Phase: outcomeFailed, Attempt: attempt, Outcome: outcomeFailed, Err: base.Err})
 			return base
 		}

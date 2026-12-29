@@ -410,6 +410,9 @@ func TestRescueRetryKeepsUploadsOut(t *testing.T) {
 	}
 	mustWrite(t, r.rescue, r.body, 0o755)
 	s := &Server{logger: discardLogger(), ota: st, otaEffects: fx}
+	oldWait := rescueUploadWait
+	rescueUploadWait = 0
+	defer func() { rescueUploadWait = oldWait }()
 	shell, asked := fx.rescueShell, false
 	fx.rescueShell = func(ctx context.Context, script string) ([]byte, error) {
 		asked = true

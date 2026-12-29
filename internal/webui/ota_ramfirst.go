@@ -90,6 +90,9 @@ type ramFirstState struct {
 	// process. The shared swap stage is only cleaned up by a receive that is
 	// the only one, since a concurrent spill may be writing it.
 	receivesActive atomic.Int32
+	// tempOwner numbers the receives that write dst.new, which they all share.
+	// The newest one owns the file (takeTemp).
+	tempOwner atomic.Int64
 	// swapArmed is set once a tier-3 swap helper has been started: from then on
 	// the shared swap stage belongs to that helper and this process neither
 	// removes nor replaces it.
@@ -102,6 +105,33 @@ type ramFirstState struct {
 	// takes the deferred route, so the app's retries do not keep running into
 	// the same wall.
 	ramFirstStageFailed atomic.Bool
+}
+
+// errReceiveSuperseded ends a receive whose temp file a later one has taken.
+var errReceiveSuperseded = errors.New("a newer upload of the update has taken over")
+
+// tempFile is one receive's hold on the shared dst.new. An upload that stalled
+// ends (uploadStallLimit) while its own retry, or the app's push over SSH,
+// already writes that file, so it must neither remove nor rename it then.
+type tempFile struct {
+	st   *ramFirstState
+	path string
+	id   int64
+}
+
+func (st *ramFirstState) takeTemp(path string) tempFile {
+	return tempFile{st: st, path: path, id: st.tempOwner.Add(1)}
+}
+
+func (t tempFile) owned() bool { return t.st.tempOwner.Load() == t.id }
+
+// remove deletes the file unless somebody else writes it: a later receive, or,
+// seen by a length other than the written bytes, a push over SSH.
+func (t tempFile) remove(written int64) {
+	if fi, err := os.Stat(t.path); !t.owned() || err != nil || fi.Size() != written {
+		return
+	}
+	_ = os.Remove(t.path)
 }
 
 // errSwapStageBusy answers an upload that needs the shared swap stage while
@@ -352,7 +382,13 @@ func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Has
 	dropMs := time.Since(dropStart).Milliseconds()
 
 	copyStart := time.Now()
+	temp := ota.takeTemp(tmp) // an upload still streaming into the file stops there
 	werr := fx.stageToNAND(stage, tmp, buf)
+	if !temp.owned() {
+		// A newer upload writes the file now: renaming it would install a mix.
+		ota.releaseRAMFirstStage(stage)
+		return receivedAgent{size: n}, uploadReadError{errReceiveSuperseded}
+	}
 	if werr != nil {
 		_ = os.Remove(tmp)
 		werr = classifyNANDWriteErr("copy RAM stage", werr, dir, n, st.engineStopped, st.engineReclaim, st.predictedFull)
@@ -365,7 +401,7 @@ func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Has
 				ota.releaseRAMFirstStage(stage)
 				slog.Warn("OTA write: the NAND refused the copy from the RAM stage and the stage could not be handed to the swap",
 					"bytes", n, "err", werr, "handoffErr", herr)
-				return receivedAgent{size: n}, werr
+				return receivedAgent{size: n}, fmt.Errorf("%w (hand over to the swap: %w)", werr, herr)
 			}
 			// The binary is complete in the stage: the tier-3 swap needs only
 			// a single copy on the NAND.
@@ -402,7 +438,12 @@ func (s *Server) handStageToSwap(stage string) error {
 // first copy failed. The engine is already gone, so no reclaim runs.
 func (s *Server) reinstallFromRAMFirstStage(stage, dst string) error {
 	tmp := dst + ".new"
-	if err := s.otaFx().stageToNAND(stage, tmp, make([]byte, 32*1024)); err != nil {
+	temp := s.otaSt().takeTemp(tmp)
+	err := s.otaFx().stageToNAND(stage, tmp, make([]byte, 32*1024))
+	if !temp.owned() {
+		return errReceiveSuperseded
+	}
+	if err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}

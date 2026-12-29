@@ -40,7 +40,7 @@ import {
 import { updateAllConfirmPlan } from './confirmplan.js';
 import { noteOTAResult, otaStuck } from './otastuck.js';
 import { mayStayDark, stickMounted, weakWifiSignal } from './preflight.js';
-import { BOX_BUSY_TOKEN, UPDATE_STEPS, withStep } from './shared.js';
+import { BOX_BUSY_TOKEN, UPDATE_STEPS, busyRefusalText, withStep } from './shared.js';
 import { knownForeignSoftware } from './single.js';
 import { ustate } from './state.js';
 
@@ -411,6 +411,9 @@ async function runUpdateAllBoxes(onStart, opts) {
         }
         try { console.warn('update all: engine repair failed', b.host, err); } catch {}
       }
+    } else if (outcome === 'failed' && busyRefusalText(err)) {
+      // Another computer or the phone page is updating it: no fault to report.
+      setRow(b.host, { phaseText: busyRefusalText(err, getBoxLabel(b)), barClass: 'ua-defer' });
     } else if (outcome === 'failed') {
       setRow(b.host, { phaseText: t('updateAll.phase.failed'), barClass: 'ua-failed' });
       // Same account of the failure the single update gives, for the
