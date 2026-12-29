@@ -2,8 +2,8 @@ package spotify
 
 import (
 	"context"
-	"errors"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
