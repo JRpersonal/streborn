@@ -46,25 +46,36 @@
   font-size: 15px;
   line-height: 1;
   cursor: pointer;
-  filter: grayscale(1);
   opacity: 0.8;
 }
-.ss-thumb:hover { opacity: 1; filter: none; }
+.ss-thumb:hover { opacity: 1; }
 .ss-thumb[aria-pressed="true"] {
-  filter: none;
   opacity: 1;
   border-width: 2px;
   border-color: var(--u-action, var(--brand, #6bd));
   background: color-mix(in srgb, var(--u-action, var(--brand, #6bd)) 28%, transparent);
 }
 .ss-thumb:disabled { cursor: progress; opacity: 0.5; }
+/* An outline in the text colour, filled in the accent while pressed. */
+.ss-thumb:not(.rc-spsearch) svg {
+  display: block;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ss-thumb[aria-pressed="true"]:not(.rc-spsearch) svg {
+  fill: var(--u-accent, var(--brand, #6bd));
+  stroke: var(--u-accent, var(--brand, #6bd));
+}
 /* The search on Spotify beside a song row's 👍: the same quiet round button,
    with a magnifier in the text colour. */
 .ss-thumb.rc-spsearch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  filter: none;
 }
 .rc-track { display: flex; align-items: center; }
 .rc-track .rc-tr-main { flex: 1 1 auto; min-width: 0; }

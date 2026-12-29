@@ -95,7 +95,8 @@ test.describe('the 👍 in Now playing', () => {
     const { page } = phone;
     const btn = page.locator('#ssNowBtn');
     await expect(btn).toBeVisible();
-    await expect(btn).toHaveText('👍');
+    await expect(btn).toHaveAccessibleName('Save song');
+    await expect(btn.locator('svg')).toBeVisible();
     await expect(btn).toHaveAttribute('aria-label', 'Save song');
     await expect(btn).toHaveAttribute('title', 'Save song');
     const box = await btn.boundingBox();

@@ -10,6 +10,7 @@ import { stickerButtonHTML, stickerHintHTML } from '../../stickers/dialog.js';
 import { keyActionsMenuHTML, transferButtonHTML } from './keysmenu.js';
 import { streamSourcePanelMarkup } from '../streamsource.js';
 import { filterButtonHTML, filterPanelHTML } from './filterpanel.js';
+import { THUMB_GLYPH } from '../../savedsongs/thumb.js';
 
 // ---------- Box steuern View ----------
 
@@ -42,7 +43,7 @@ export function musicViewMarkup() {
       <button class="btn btn-mini hidden" id="trackPrevBtn" title="${escapeAttr(t('controls.prev'))}" aria-label="${escapeAttr(t('controls.prev'))}">&#9198;</button>
       <button class="btn" id="pauseBtn">&#9208; ${escapeHtml(t('controls.pause'))}</button>
       <button class="btn btn-mini hidden" id="trackNextBtn" title="${escapeAttr(t('controls.next'))}" aria-label="${escapeAttr(t('controls.next'))}">&#9197;</button>
-      <button type="button" class="btn btn-mini ss-thumb hidden" id="saveSongBtn" aria-pressed="false" title="${escapeAttr(t('savedSongs.save'))}" aria-label="${escapeAttr(t('savedSongs.save'))}">&#128077;</button>
+      <button type="button" class="btn btn-mini ss-thumb hidden" id="saveSongBtn" aria-pressed="false" title="${escapeAttr(t('savedSongs.save'))}" aria-label="${escapeAttr(t('savedSongs.save'))}">${THUMB_GLYPH}</button>
       <button class="btn" id="stopBtn">&#9209; ${escapeHtml(t('controls.stop'))}</button>
       <div class="queue-controls hidden" id="queueControls">
         <button class="btn btn-mini" id="queuePrevBtn" title="${escapeAttr(t('controls.prev'))}">&#9198; ${escapeHtml(t('controls.prev'))}</button>
