@@ -1913,6 +1913,15 @@ html.ui2 .worldmap-invite { bottom: calc(var(--u-player-min) + 24px); }
   html.ui2 .ui2-player-groupvol .group-vol-row { max-width: none; }
 }
 
+/* In standby the speaker's row in the sidebar says so, and the same word alone
+   down here only repeated it (#2896): while that pill is on screen the word is
+   for screen readers only (the line is the player's live region), and the edge
+   goes with it, or it would mark an empty box. Both keep their place, so
+   nothing moves. No such pill (an update runs, another state shows): the
+   word stands here as before. */
+html.ui2 .ui2-shell:has(.ui2-spk-row.is-current .u-pill[data-kind="standby"]) .ui2-player .status-main > [data-state="standby"] { clip-path: inset(50%); }
+html.ui2 .ui2-shell:has(.ui2-spk-row.is-current .u-pill[data-kind="standby"]) .ui2-player .status-bar:has([data-state="standby"]) { border-left-color: transparent; }
+
 /* The two lines of what plays (see .ui2-now-row above). One grid holds both
    although the title and its words live inside the status bar (a live region
    with the play-state edge, so it keeps its box) and the link outside it: the

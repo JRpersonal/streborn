@@ -11,6 +11,7 @@
 // cannot be put to standby without dissolving the group.
 
 import { PLAY_ICON } from './glyphs.js';
+import { escapeHtml } from './utils.js';
 
 // nowStateLabel picks the state word (an i18n key, '' for none) and the bar's
 // class for a play state and an upper-cased source. An explicit STOP_STATE on a
@@ -26,6 +27,13 @@ export function nowStateLabel(ps, srcU) {
   }
   if (srcU === 'STANDBY') return { key: 'status.standby', cls: 'idle' };
   return { key: '', cls: 'idle' };
+}
+
+// stateLineHTML draws the bar's line when it has only a state word to say, no
+// title. data-state names a standby line, so UI 2.0 can leave the word out of
+// sight while the speaker's row says it already (shell2.css, #2896).
+export function stateLineHTML(words, key) {
+  return `<span class="muted"${key === 'status.standby' ? ' data-state="standby"' : ''}>${escapeHtml(words)}</span>`;
 }
 
 // isAnalogueInput says whether an upper-cased source is an analogue input:
