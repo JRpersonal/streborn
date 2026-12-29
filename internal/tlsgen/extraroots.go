@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+
+	"github.com/JRpersonal/streborn/internal/gzembed"
 )
 
 // Supplemental root certificates, and why the agent carries any.
@@ -35,8 +37,25 @@ import (
 // specific to Go. OpenSSL reads the same variable differently, which is why
 // nothing that is not Go may be pointed at this file.
 
-//go:embed extraroots.pem
-var supplementalRootsPEM []byte
+// Embedded gzip-compressed, the agent has little room on 27 MB NAND speakers.
+// TestExtraRootsGzMatchesTheSource ties the copy to extraroots.pem.
+//
+//go:generate go run ../gzembed/gen extraroots.pem
+//go:embed extraroots.pem.gz
+var supplementalRootsGz []byte
+
+var supplementalRootsPEM = inflateRoots(supplementalRootsGz)
+
+// inflateRoots returns no roots for a damaged file: the speaker then keeps
+// exactly its own store, the same as with the opt-out.
+func inflateRoots(gz []byte) []byte {
+	b, err := gzembed.Inflate(gz)
+	if err != nil {
+		slog.Warn("tlsgen: embedded root certificates unreadable, using only the speaker's own", "err", err)
+		return nil
+	}
+	return b
+}
 
 // composedBundlePath is where the merged bundle lives. tmpfs, so it costs no
 // NAND and is rebuilt from scratch on every boot, which is also how a

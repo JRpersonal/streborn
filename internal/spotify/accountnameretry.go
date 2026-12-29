@@ -123,7 +123,8 @@ func (m *Manager) runNameTokenBurst(user string, gen uint64, meURL string) {
 	for i, wait := range nameTokenBurst {
 		time.Sleep(wait)
 		m.mu.Lock()
-		same := m.productGen == gen
+		// Another account in the same process gets its own tries.
+		same := m.productGen == gen && (m.productUser == "" || m.productUser == user)
 		m.mu.Unlock()
 		if !same || !m.wantsAccountName(user) {
 			return

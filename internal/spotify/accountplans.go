@@ -31,7 +31,9 @@ import (
 // one's plan. A fresh read always wins and refreshes the stored value.
 //
 // Semantics, chosen deliberately: a remembered plan feeds the "product" the
-// apps are told, and nothing else. PremiumRequired, which blocks preset recall,
+// apps are told and the choice of the account a key plays with (keyaccount.go,
+// with a retry a day, and never against an account whose music is playing).
+// PremiumRequired, which blocks preset recall,
 // keeps its conservative contract: true only on a FRESH positive non-Premium
 // signal (a /v1/me answer or an engine-reported product_type from this engine
 // process, or the engine's own free-account log line), never on a value carried over from an earlier
@@ -159,17 +161,28 @@ func (m *Manager) rememberAccountPlan(id, product string) {
 // says nothing about who is logged in. An empty user is a real answer (logged
 // out, credential refused) and clears the account, so no remembered plan
 // applies to a speaker nobody is logged into. Leaving an account also drops the
-// fresh plan read for it: that answer was about the previous login.
+// fresh plan read for it: that answer was about the previous login. So does
+// everything else learned about it: the free-account log line, unless the line
+// came after the newest login and is therefore the new account's own, the proof
+// that it streams, and the tries spent on its display name.
 func (m *Manager) noteEngineAccount(user string) {
 	user = strings.TrimSpace(user)
 	m.mu.Lock()
 	if m.productUser != user {
 		if m.productUser != "" {
 			m.productType, m.productCheckedAt = "", time.Time{}
+			m.audioThisLogin = false
+			if user == "" || !m.freeLogSinceLogin {
+				m.sawFreeAccountLog = false
+			}
 		}
 		m.productUser = user
 		if user != "" {
 			m.bitrLastUser = user
+			if m.nameTriesUser != "" && m.nameTriesUser != user {
+				m.resetNameTriesLocked()
+			}
+			m.nameTriesUser = user
 		}
 		// A different account is a different question: the line saying a
 		// remembered plan was used has to be able to appear for it too.
@@ -189,9 +202,17 @@ func (m *Manager) resetProductStateLocked() {
 	m.productType, m.sawFreeAccountLog, m.productTriedAt = "", false, time.Time{}
 	m.productUser, m.productFreshLogged, m.productRememberedLogged = "", false, false
 	m.productNameAsked = ""
+	m.freeLogSinceLogin, m.audioThisLogin = false, false
+	m.resetNameTriesLocked()
+	m.nameTriesUser = ""
+	m.productGen++
+}
+
+// resetNameTriesLocked gives the display name its full set of tries again
+// (accountnameretry.go). Caller holds m.mu.
+func (m *Manager) resetNameTriesLocked() {
 	m.nameRetryAt, m.nameRetries = time.Time{}, 0
 	m.nameBurstStarted = false
-	m.productGen++
 }
 
 // productPlan returns the plan to act on: the fresh read when there is one,

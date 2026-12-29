@@ -1205,6 +1205,11 @@ func (m *Manager) ensureSessionSince(ctx context.Context, began time.Time) error
 	// does before the restart, and restart even an engine that just started,
 	// since that one came up with nothing to log in with.
 	staged := m.stageStoredLoginIfNone()
+	if !staged && !m.engineHasLogin() {
+		// All that is stored are logins of accounts Spotify refuses here: a
+		// restart would come up logged out.
+		return ErrNoSpotifySession
+	}
 	if started, fresh := m.engineStartedSince(began.Add(-ensureSessionWait)); fresh && !staged {
 		m.logger.Info("spotify: no live session yet, but the engine started moments ago; waiting for it to log in instead of restarting it again",
 			"startedAgoMs", time.Since(started).Milliseconds())

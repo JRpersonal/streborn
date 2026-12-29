@@ -1185,7 +1185,10 @@ legacy `credentials.json` and on an identical per-account copy) and
 restarts the engine with no saved login: a tap in the Spotify app logs it
 back in. If the same refused login keeps coming back, or nothing could be
 moved, consecutive refusals back off 1, 2, 4 ... minutes up to 30.
-`ImportCredential` refuses to stage the refused blob again. The
+`ImportCredential` refuses to stage the refused blob again. When the refused
+login was one a key's account switch had put in, the login it replaced goes
+back in the same step (`switchrefused.go`), also when the switch had stopped
+waiting by then; a login of another account saved since is left alone. The
 `spotify_auth` debug section shows the state (no account names).
 
 ### Removing the Spotify logins from a speaker (`internal/spotify/forgetlogins.go`, #2533)
@@ -1806,7 +1809,9 @@ What counts:
   first audio that account plays erases.
 - **Free/open**: the plan read in this engine run for the logged-in account
   (or its free-account log line), otherwise the plan remembered in
-  `sp-accounts/plans.json`.
+  `sp-accounts/plans.json`. A remembered free plan does not count against the
+  logged-in account once the engine has delivered its audio: a free account
+  gets none, so the plan has changed since.
 - **Works**: not refused AND a known plan that is not free/open. An account
   whose plan the speaker has never read is neither: its own keys switch to
   it as before, and it is never picked as the fallback. A stored login

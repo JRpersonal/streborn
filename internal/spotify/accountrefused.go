@@ -264,6 +264,7 @@ func (m *Manager) noteKeyRefusalEpisode() {
 func (m *Manager) noteAccountStreamed() {
 	m.mu.Lock()
 	noticeCleared := m.noteKeyRefusalStreamedLocked(time.Now())
+	m.audioThisLogin = true
 	m.loadRefusedAccountsLocked()
 	ask := len(m.refusedAccounts) > 0 && !m.refusedClearBusy
 	if ask {

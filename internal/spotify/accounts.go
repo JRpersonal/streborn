@@ -316,6 +316,10 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, kind pla
 			m.nameRetryAt = time.Time{}
 		}
 		m.mu.Unlock()
+		// The tries belong to the account that is logged in now.
+		if after != "" {
+			user = after
+		}
 		if owner == "" && kind != readNameBurst && !m.startNameTokenBurst(user, gen, meURL) {
 			// The answer could not be tied to the account, so nothing was
 			// learned; with the engine's plan in hand nothing else asks again.
@@ -377,7 +381,9 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, kind pla
 }
 
 // notePlanThrottled starts (or grows) the quiet window after Spotify answered a
-// plan read with 429 and asked for the wait after.
+// Web API call with 429 and asked for the wait after. The plan read and the
+// busy check share the client id, and with it the window and its growth. A
+// longer window already running is never cut short.
 func (m *Manager) notePlanThrottled(after time.Duration) {
 	m.mu.Lock()
 	wait := after
@@ -388,9 +394,11 @@ func (m *Manager) notePlanThrottled(after time.Duration) {
 		wait = productRateLimitMax
 	}
 	m.productQuietFor = wait
-	m.productQuietUntil = time.Now().Add(wait)
+	if until := time.Now().Add(wait); until.After(m.productQuietUntil) {
+		m.productQuietUntil = until
+	}
 	m.mu.Unlock()
-	m.logger.Info("spotify: leaving the account plan alone for a while", "wait", wait)
+	m.logger.Info("spotify: leaving Spotify's Web API alone for a while", "wait", wait)
 }
 
 // PremiumRequired reports whether the current Spotify account cannot do the
@@ -530,9 +538,9 @@ func (m *Manager) PremiumRequiredForKeyWhy(account, uri string) (required bool, 
 	case account == active:
 		reason = premiumWhySameAcct
 	default:
-		_, found, err := m.readAccountCredential(account)
+		_, found, _ := m.readAccountCredential(account)
 		switch {
-		case found && err == nil:
+		case m.hasUsableAccountCopy(account):
 			reason = premiumWhySwitches
 		case found:
 			reason = premiumWhyBadCred
@@ -650,6 +658,7 @@ func (m *Manager) engineAccount(ctx context.Context) (user, product string, ok b
 		// A plan without an account to file it under is no plan.
 		return "", "", true
 	}
+	m.confirmSwitchedLogin(st.Username)
 	return st.Username, cleanPlan(st.ProductType), true
 }
 
@@ -812,6 +821,24 @@ func (m *Manager) readStateCredential() (storedCredential, bool) {
 		return storedCredential{}, false
 	}
 	return s.Credentials, true
+}
+
+// startingCredential is the login the engine starts with: state.json's, or,
+// when that names none, the one in the legacy credentials.json.
+func (m *Manager) startingCredential() (storedCredential, bool) {
+	if cred, ok := m.readStateCredential(); ok {
+		return cred, true
+	}
+	return readCredentialFile(filepath.Join(m.configDir, "credentials.json"))
+}
+
+// engineHasLogin reports whether the engine has a login to start with. A
+// legacy file that cannot be read counts (usableCredentialFile).
+func (m *Manager) engineHasLogin() bool {
+	if _, ok := m.readStateCredential(); ok {
+		return true
+	}
+	return usableCredentialFile(m, filepath.Join(m.configDir, "credentials.json"))
 }
 
 // writeActiveCredential makes cred the active account by setting .credentials in
@@ -1043,11 +1070,14 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 		m.logger.Info("spotify: stored credential unreadable, playing with current", "want", anonymise.MaskAccount(username), "err", err)
 		return false, nil
 	}
-	// The login the engine runs on until now. If Spotify refuses the key's
-	// login, this one goes back (switchrefused.go), so a refused switch does
+	if m.isRejectedCredential(cred) {
+		m.logger.Info("spotify: Spotify already rejected the stored credential, playing with current", "want", anonymise.MaskAccount(username))
+		return false, nil
+	}
+	// The login the engine runs on until now is kept. If Spotify refuses the
+	// key's login, it goes back (switchrefused.go), so a refused switch does
 	// not leave the speaker with no login at all (#2318).
-	prev, hadPrev := m.readStateCredential()
-	if err := m.writeActiveCredentialFrom(cred, gen); err != nil {
+	if err := m.stageSwitchLogin(username, cred, gen); err != nil {
 		return false, err
 	}
 	start := time.Now()
@@ -1081,11 +1111,11 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 		// Spotify refused the key's login and the supervisor has set it
 		// aside: no point waiting out the rest of the window.
 		if m.credRefusalHandledSince(start) {
-			return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev, gen)
+			return true, m.refusedSwitchError(username, start)
 		}
 	}
 	if m.credRefusalHandledSince(start) {
-		return true, m.restoreLoginAfterRefusedSwitch(username, prev, hadPrev, gen)
+		return true, m.refusedSwitchError(username, start)
 	}
 	// Masked at the source, not only in the bundle scrubber: this line and
 	// the error it returns reached a public issue with a raw user name on
@@ -1207,6 +1237,16 @@ func (m *Manager) audioKeyRefusedLocked(now time.Time) bool {
 // most), so caching a bearer token on the speaker would add an expiry to get
 // wrong for no measurable saving.
 func (m *Manager) spotifyWebGet(ctx context.Context, url string) ([]byte, error) {
+	token, err := m.engineAccessToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return m.spotifyWebGetWith(ctx, url, token)
+}
+
+// engineAccessToken is the engine's token for its own session. Every error is
+// an engineTokenError.
+func (m *Manager) engineAccessToken(ctx context.Context) (string, error) {
 	// POST, not GET. The engine's own router registers this one as
 	// `POST /token` (daemon/api_gen.go), whatever the read-shaped name
 	// suggests, and a GET comes back 405 with a plain-text body that parses as
@@ -1215,15 +1255,30 @@ func (m *Manager) spotifyWebGet(ctx context.Context, url string) ([]byte, error)
 	// right, which is the sort of thing only a real speaker says out loud.
 	raw, err := m.apiPostJSON(ctx, "/token")
 	if err != nil {
-		return nil, engineTokenError{err: err}
+		return "", engineTokenError{err: err}
 	}
 	var tok struct {
 		Token string `json:"token"`
 	}
 	if err := json.Unmarshal(raw, &tok); err != nil || tok.Token == "" {
-		return nil, engineTokenError{}
+		return "", engineTokenError{}
 	}
-	return m.spotifyWebGetWith(ctx, url, tok.Token)
+	return tok.Token, nil
+}
+
+// webAPITimeout is the backstop on a call to Spotify's servers. The caller's
+// context sets the real budget; the longest one is 20 s, for the TLS handshake
+// on the speaker's slow CPU (PremiumRequired).
+const webAPITimeout = 25 * time.Second
+
+// webAPIDo sends a request to Spotify's servers. Not through m.client: its 5 s
+// are meant for the engine on the speaker itself and would end the call long
+// before the caller's own deadline.
+func (m *Manager) webAPIDo(req *http.Request) (*http.Response, error) {
+	if m.webClient != nil {
+		return m.webClient.Do(req)
+	}
+	return m.client.Do(req)
 }
 
 // spotifyWebGetWith is spotifyWebGet with a token the caller already has: the
@@ -1234,7 +1289,7 @@ func (m *Manager) spotifyWebGetWith(ctx context.Context, url, token string) ([]b
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := m.client.Do(req)
+	resp, err := m.webAPIDo(req)
 	if err != nil {
 		return nil, err
 	}
