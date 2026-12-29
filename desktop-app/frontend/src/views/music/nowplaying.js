@@ -349,10 +349,13 @@ export function renderNowPlayingBar() {
     const own = state.nowBoxSpotify ? spotifyURIFromContainer(loc) : '';
     const about = own ? { context: own } : (state.nowBoxSpotify ? {} : (snap || {}));
     const label = t(spotifyContextLabelKey(own || (snap ? snap.context : '') || spotifyURIFromContainer(loc)));
-    displayName = name ? `${label}: "${name}" · ${song}` : song;
-    const url = name ? spotifyContextURL(about.context, about.albumUri) : '';
+    // "Spotify" is what the speaker says while it knows no playlist name. It
+    // is not one, so the song stands alone then (#1077).
+    const list = name === 'Spotify' ? '' : name;
+    displayName = list ? `${label}: "${list}" · ${song}` : song;
+    const url = list ? spotifyContextURL(about.context, about.albumUri) : '';
     if (url) {
-      songLineHTML = `${escapeHtml(label)}: <a href="#" class="now-link" data-url="${escapeHtml(url)}" title="${escapeHtml(t('status.openInSpotify'))}">"${escapeHtml(name)}"</a> · ${escapeHtml(song)}`;
+      songLineHTML = `${escapeHtml(label)}: <a href="#" class="now-link" data-url="${escapeHtml(url)}" title="${escapeHtml(t('status.openInSpotify'))}">"${escapeHtml(list)}"</a> · ${escapeHtml(song)}`;
     }
     coverLink = spotifyCoverLink(about);
   } else if (state.nowBoxSong && !optimistic) {

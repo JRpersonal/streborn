@@ -37,6 +37,33 @@ func TestStatusNamesTheSpotifyAppContext(t *testing.T) {
 	}
 }
 
+// The agent records an app session as its last play under the title "Spotify"
+// (NoteSpotifyAppPlay). That placeholder must not take the place of the
+// playlist's name (#1077, ST10 on v1.26.1: "Playlist: Spotify" while the key
+// holding the playlist was lit).
+func TestStatusNamesTheSpotifyAppContextOverThePlaceholderOnRecord(t *testing.T) {
+	t.Parallel()
+	const slotless = "http://192.0.2.1:8888/spotify/stream.ogg"
+	s := newConnectRecentServer(&fakeSpotifyMeta{table: map[string][2]string{
+		"spotify:playlist:chill": {"", "Jens Chill"},
+	}})
+	s.play.last = &lastPlayInfo{boxURL: slotless, title: spotifyPanelName, mime: "audio/ogg"}
+
+	// Nothing names the playlist yet, and the speaker's display shows the
+	// song: the placeholder keeps the song from being read as the playlist.
+	onDisplay := strings.Replace(connectSpotifyNowPlaying, "<itemName>Spotify</itemName>", "<itemName>Weightless</itemName>", 1)
+	if got := string(s.withStationName([]byte(onDisplay))); !strings.Contains(got, "<stationName>Spotify</stationName>") {
+		t.Fatalf("placeholder missing while no name is known: %s", got)
+	}
+
+	s.NoteRecentSpotifyTrack(SpotifyNowPlaying{Track: "Weightless", TrackURI: "spotify:track:t1", ContextURI: "spotify:playlist:chill"})
+	for name, body := range map[string]string{"plain": connectSpotifyNowPlaying, "song on the display": onDisplay} {
+		if got := string(s.withStationName([]byte(body))); !strings.Contains(got, "<stationName>Jens Chill</stationName>") {
+			t.Errorf("%s: the playlist is not named: %s", name, got)
+		}
+	}
+}
+
 func TestStatusLeavesSpotifyPlaceholderWhenNothingNamesIt(t *testing.T) {
 	t.Parallel()
 	cases := map[string]func(s *Server){

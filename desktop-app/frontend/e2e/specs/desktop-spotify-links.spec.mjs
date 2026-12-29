@@ -25,13 +25,13 @@ const now = (more = {}) => ({
 // playEngine: the speaker plays the engine's stream, as it does for (STR), and
 // the app has read it. On the page clock: a quick machine reads the speaker
 // before this sets what plays, and the next read is a poll away.
-async function playEngine(page) {
+async function playEngine(page, name = 'Evening Mix') {
   await settle(page, 9_000);
   await page.route('https://img.example.com/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
-  await page.evaluate((h) => {
+  await page.evaluate(([h, n]) => {
     window.__strMock.state.playing[h] = 'PLAY_STATE';
-    window.__strMock.state.item[h] = { source: 'UPNP', location: 'http://127.0.0.1:8888/spotify/stream', name: 'Evening Mix', art: '' };
-  }, LR.host);
+    window.__strMock.state.item[h] = { source: 'UPNP', location: 'http://127.0.0.1:8888/spotify/stream', name: n, art: '' };
+  }, [LR.host, name]);
   await runFor(page, 16_000);
 }
 async function answer(page, mock, more) {
@@ -87,6 +87,15 @@ for (const ui2 of [true, false]) {
       // The liked songs of an account have no page to open.
       await answer(page, mock, { context: 'spotify:user:someone:collection' });
       await expect(cover).not.toHaveClass(/is-link/);
+      await expect(page.locator('#statusMain .now-link')).toHaveCount(0);
+    });
+
+    // "Spotify" is what the speaker says while no name is known (#1077).
+    test('2b. "Spotify" is never shown as the name of a playlist', async ({ app }) => {
+      const { page } = app;
+      await playEngine(page, 'Spotify');
+      await expect(page.locator('#statusMain')).toContainText('Example Band - Purpose');
+      await expect(page.locator('#statusMain')).not.toContainText('"Spotify"');
       await expect(page.locator('#statusMain .now-link')).toHaveCount(0);
     });
   });

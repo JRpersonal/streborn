@@ -37,7 +37,8 @@ test('Spotify on ST Reborn: the cover follows the song and stays while paused', 
   // The song is the title, as in a library folder (discussion #2796).
   await expect(page.locator('#status .now')).toHaveText('Morning Light');
   await expect(page.locator('#status .st').first()).toHaveText('The Demo Band');
-  await expect(page.locator('#status .src')).toHaveText('Spotify · Evening list');
+  await expect(page.locator('#status .list')).toHaveText('Evening list');
+  await expect(page.locator('#status .src')).toHaveText('Spotify');
   await expect(cover(page)).toHaveAttribute('src', art('rock'));
   await play(phone, { '/api/status': { body: status('UPNP', ENGINE) }, '/spotify/info': info('jazz', 'Paper Boats') });
   await expect(cover(page)).toHaveAttribute('src', art('jazz'));
@@ -54,24 +55,29 @@ test("the speaker's own Spotify: the cover it reports", async ({ phone }) => {
     `<track>Morning Light</track><artist>The Demo Band</artist><art artImageStatus="IMAGE_PRESENT">${art('classic')}</art>`) } });
   await expect(cover(phone.page)).toHaveAttribute('src', art('classic'));
   await expect(phone.page.locator('#status .now')).toHaveText('Morning Light');
-  await expect(phone.page.locator('#status .src')).toHaveText('Spotify · Evening list');
+  await expect(phone.page.locator('#status .list')).toHaveText('Evening list');
+  await expect(phone.page.locator('#status .src')).toHaveText('Spotify');
   // Not STR's engine, so the press only reaches the saved songs.
   await expect(phone.page.locator('#ssNowBtn')).toHaveText('👍');
 });
 
-test('the small Spotify line: only a playlist whose name is known', async ({ phone }) => {
+test('the small Spotify lines: the playlist only when its name is known', async ({ phone }) => {
   const { page } = phone;
   const src = page.locator('#status .src');
+  const list = page.locator('#status .list');
   const run = (name, info) => play(phone, { '/api/status': { body: status('UPNP', ENGINE, '', 'PLAY_STATE', name) }, '/spotify/info': { body: info } });
   const song = { track: 'Morning Light', artist: 'The Demo Band' };
   await run('Spotify', song);
   await expect(src).toHaveText('Spotify');
+  await expect(list).toHaveCount(0);
   await run('Morning Light', song);
   await expect(src).toHaveText('Spotify');
+  await expect(list).toHaveCount(0);
   const key = { slot: 5, name: 'Dinner list', type: 'spotify', uri: 'spotify:playlist:demo0000000000000000001' };
   await page.evaluate((k) => { window.lastPresetList = [k]; }, key);
   await run('Spotify', { ...song, context: key.uri });
-  await expect(src).toHaveText(`Spotify · ${key.name}`);
+  await expect(list).toHaveText(key.name);
+  await expect(src).toHaveText('Spotify');
   // While the engine names no song yet, the playlist is the title.
   await run('Evening list', {});
   await expect(page.locator('#status .now')).toHaveText('Evening list');
