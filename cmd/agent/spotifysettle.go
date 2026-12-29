@@ -35,16 +35,20 @@ func (h *presetWsHandler) settleAfterReject(slot int, standDown func() bool) set
 	for {
 		noteRecallActivity() // the forced preset re-sync keeps waiting
 		np, read := h.settleRead()
+		opened, audio, attached := h.sinkFirstAudio()
+		// Without a stream since the refusal the press has not reached the
+		// speaker yet, and its firmware may have gone back to the old source
+		// by itself (firstpressrescue.go): that is for the verify to repair.
+		since := opened.After(h.lastSourceRejectTime())
 		switch {
 		case read && np.ReallySpotify():
 			h.logger.Info("spotify recall: the speaker plays, its refusal was older than the stream", "slot", slot,
 				"waitedMs", time.Since(begin).Milliseconds())
 			return settlePlays
-		case read && np.OnSpotifyStream() && np.IsPaused(), read && pickedSource(np.Source):
+		case since && read && (np.OnSpotifyStream() && np.IsPaused() || pickedSource(np.Source)):
 			return settleElsewhere
 		}
-		opened, audio, attached := h.sinkFirstAudio()
-		if !attached || audio.IsZero() || !opened.After(h.lastSourceRejectTime()) ||
+		if !attached || audio.IsZero() || !since ||
 			time.Since(audio) >= rejectSettleAudio || standDown() {
 			return settleStuck
 		}
@@ -52,7 +56,8 @@ func (h *presetWsHandler) settleAfterReject(slot int, standDown func() bool) set
 	}
 }
 
-// pickedSource reports a source only a person puts the speaker on.
+// pickedSource reports a source the speaker is on because somebody picked it,
+// once the press has opened a stream.
 func pickedSource(source string) bool {
 	switch source {
 	case "AUX", "BLUETOOTH", "AIRPLAY", "PRODUCT", "LOCAL":

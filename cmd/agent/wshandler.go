@@ -2440,6 +2440,9 @@ func (h *presetWsHandler) verifySpotifyPlaying(seq, gen uint64, pressAt time.Tim
 				h.logger.Info("spotify recall: the speaker was paused or put on another source meanwhile, not re-pointing", "slot", slot)
 				return
 			}
+			// A refusal that came during the wait is answered by the
+			// re-point below, not once more on the next round.
+			lastRejectSeen = h.lastSourceRejectTime()
 		}
 		if h.superseded(seq, gen) {
 			h.logger.Info("spotify recall superseded by a newer play, standing down", "slot", slot)

@@ -42,6 +42,8 @@ func TestSettleAfterReject(t *testing.T) {
 		{name: "no stream", reads: []*boxapi.NowPlaying{buf}, openedAfter: time.Second, detached: true, want: settleStuck, most: 1},
 		{name: "newer press or stop", reads: []*boxapi.NowPlaying{buf}, openedAfter: time.Second, standDown: true, want: settleStuck, most: 1},
 		{name: "paused meanwhile", reads: []*boxapi.NowPlaying{buf, on("UPNP", "PAUSE_STATE")}, openedAfter: time.Second, want: settleElsewhere, most: 2},
+		{name: "back on Bluetooth by itself, no stream yet", reads: []*boxapi.NowPlaying{on("BLUETOOTH", "PLAY_STATE")}, openedAfter: -time.Second, detached: true, want: settleStuck, most: 1},
+		{name: "old stream paused, no new one yet", reads: []*boxapi.NowPlaying{on("UPNP", "PAUSE_STATE")}, openedAfter: -time.Second, detached: true, want: settleStuck, most: 1},
 		{name: "AUX picked meanwhile", reads: []*boxapi.NowPlaying{buf, on("AUX", "PLAY_STATE")}, openedAfter: time.Second, want: settleElsewhere, most: 2},
 	}
 	for _, c := range cases {
