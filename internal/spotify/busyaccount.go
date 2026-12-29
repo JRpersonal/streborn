@@ -111,6 +111,9 @@ var (
 	// has neither a cluster nor a token until that is through.
 	takeoverAskWindow = 10 * time.Second
 	takeoverAskEvery  = time.Second
+	// takeoverAfterWeb: how long the engine is still asked after a Web API
+	// question that ran out.
+	takeoverAfterWeb = 3 * time.Second
 	// takeoverClusterTries is how many more times the engine's cluster is asked
 	// after the Web API said that nothing plays. A renewed login has a token
 	// before it has its cluster, and the Web API trails a playback that just
@@ -383,10 +386,45 @@ func (m *Manager) webAPIQuiet() bool {
 	return time.Now().Before(m.productQuietUntil)
 }
 
+// webPlayerTimeout bounds one "does this account play somewhere" question:
+// long enough for the TLS handshake on a slow speaker. A variable for the tests.
+var webPlayerTimeout = 12 * time.Second
+
+// webPlayerReserve is what one question leaves of the caller's time for the
+// next: another account on a key press, whose token may have to be fetched
+// first, or the engine's cluster after a takeover.
+const webPlayerReserve = 3 * time.Second
+
+// webPlayerLimit is how long one question may take under ctx.
+func webPlayerLimit(ctx context.Context) time.Duration {
+	limit := webPlayerTimeout
+	if end, ok := ctx.Deadline(); ok {
+		left := time.Until(end)
+		limit = min(limit, max(left-webPlayerReserve, left/2))
+	}
+	return limit
+}
+
+type patientWebPlayerKey struct{}
+
+// patientWebPlayer lifts webPlayerTimeout for a caller that puts no further
+// question without this answer and acts on "unknown" as if nobody played: a slow answer is
+// worth waiting for there, up to the caller's own deadline.
+func patientWebPlayer(ctx context.Context) context.Context {
+	return context.WithValue(ctx, patientWebPlayerKey{}, true)
+}
+
 // askWebPlayer is the call of webPlayerBusy.
 func (m *Manager) askWebPlayer(ctx context.Context, token, self string) busyAnswer {
 	if m.webAPIQuiet() {
 		return busyAnswer{why: whyWebQuiet}
+	}
+	// Its own limit: most callers have further questions to put within a few
+	// seconds, and one hanging call must not use up their time.
+	if patient, _ := ctx.Value(patientWebPlayerKey{}).(bool); !patient {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, webPlayerLimit(ctx))
+		defer cancel()
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, spotifyPlayerURL, nil)
 	if err != nil {
@@ -427,7 +465,12 @@ func (m *Manager) askWebPlayer(ctx context.Context, token, self string) busyAnsw
 			URI string `json:"uri"`
 		} `json:"item"`
 	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		// Cut off after the header: not an empty answer, which means "nothing
+		// plays" and would let the speaker take the account.
+		return busyAnswer{why: "web-api: " + err.Error()}
+	}
 	if len(bytes.TrimSpace(body)) == 0 {
 		return busyAnswer{verdict: busyNo}
 	}
@@ -747,7 +790,8 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 	defer cancel()
 	target := choice.plays
 	speakers := m.newSpeakersLook(speakersPressTimeout)
-	ans := m.accountBusyElsewhere(bctx, target, choice.active, false)
+	// Patient: without an answer here there is no next question.
+	ans := m.accountBusyElsewhere(patientWebPlayer(bctx), target, choice.active, false)
 	if ans.verdict == busyUnknown && target != choice.active && speakers.get(bctx).playing[accountKey(target)] {
 		// Spotify could not be asked, but the speaker in the other room says it
 		// plays this account. Only for an account that needs a switch: a press
@@ -959,14 +1003,22 @@ func (m *Manager) onTransferredAway(at time.Time, snap takeoverSnapshot) {
 // meanwhile, or the session moved once more: nothing is left to decide.
 func (m *Manager) whoTookTheSession(ctx context.Context, snap takeoverSnapshot) (ans busyAnswer, ok bool) {
 	deadline := time.Now().Add(takeoverAskWindow)
-	// The last question may still finish.
-	ctx, cancel := context.WithDeadline(ctx, deadline.Add(5*time.Second))
+	// The last question may still finish, a slow Web API one included.
+	ctx, cancel := context.WithDeadline(ctx, deadline.Add(webPlayerTimeout+takeoverAfterWeb+webPlayerReserve))
 	defer cancel()
 	web, webWhy := true, ""
 	var webFree *busyAnswer // the Web API's "nothing plays", until the cluster confirms or corrects it
 	webFreeTry := 0
 	for try := 1; ; try++ {
+		asked := time.Now()
 		ans = m.accountBusyElsewhere(ctx, snap.account, snap.account, web)
+		if web && ans.verdict == busyUnknown && time.Since(asked) > takeoverAskEvery {
+			// The one Web API question took its time and brought nothing. The
+			// engine may have its cluster by now, so it is asked again.
+			if later := time.Now().Add(takeoverAfterWeb); later.After(deadline) {
+				deadline = later
+			}
+		}
 		if m.takeoverOverrun(snap) {
 			m.noteBusyDecision("takeover-superseded", "")
 			m.logger.Info("spotify: the speaker was stopped or told to play something else while STR asked who took the session; leaving it at that",
