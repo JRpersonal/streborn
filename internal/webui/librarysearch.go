@@ -102,13 +102,19 @@ func (s *Server) handleLibrarySearch(w http.ResponseWriter, r *http.Request) {
 	// it is in no store and answers no discovery, and before this the search
 	// never looked at it (discussion #1136).
 	results, stick, partial := s.searchUSBStick(ctx, r.Host, q, field)
+	// searched names the servers that were really asked, for the page's line
+	// under an empty answer (#2632).
+	var searched []string
+	if stick {
+		searched = append(searched, s.usbFriendlyName())
+	}
 	if len(registered) == 0 {
 		// The stick only: no discovery round to pay for.
 		if results == nil {
 			results = []librarySearchResult{}
 		}
 		sort.SliceStable(results, func(i, j int) bool { return results[i].Title < results[j].Title })
-		writeJSON(w, http.StatusOK, map[string]any{"results": results, "registered": boolCount(stick), "partial": partial})
+		writeJSON(w, http.StatusOK, map[string]any{"results": results, "registered": boolCount(stick), "searched": searched, "partial": partial})
 		return
 	}
 
@@ -160,6 +166,7 @@ func (s *Server) handleLibrarySearch(w http.ResponseWriter, r *http.Request) {
 		if name == "" {
 			name = reg.Name
 		}
+		searched = append(searched, name)
 		// A key saved from these hits carries each track's object id (#919).
 		s.noteLibraryItems(reg.ID, items)
 		for _, it := range items {
@@ -193,6 +200,7 @@ func (s *Server) handleLibrarySearch(w http.ResponseWriter, r *http.Request) {
 		"results":    results,
 		"registered": len(registered) + boolCount(stick),
 		"offline":    missing,
+		"searched":   searched,
 		// partial says the search did NOT cover everything it was asked to.
 		// The page needs it to keep an empty answer honest: "we searched a
 		// corner of your library and found nothing there" is a different

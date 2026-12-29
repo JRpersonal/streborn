@@ -148,7 +148,7 @@ var localStorage = {
   setItem: function(k, v) { store[k] = String(v); }
 };
 var T = { libSec: 'From your music library', libSearching: 'Searching your music library…',
-  libNone: 'Nothing found', libNonePartial: 'Nothing found in the searched part', libNoServers: 'No server', libOffline: 'off {name}', libPartial: 'partial',
+  libNone: 'Nothing found', libNonePartial: 'Nothing found in the searched part', libSearched: 'Searched {name}', libOffline: 'off {name}', libPartial: 'partial',
   searching: 'Searching…', noRes: 'No stations', netFail: 'net', play: 'Play', saveKey: 'Save', favAdd: 'Add',
   libFail: 'No answer', libPlayFrom: 'Play {title} from {server}' };
 function fmt(s, v) { return String(s).replace(/\{(\w+)\}/g, function(_, k) { return v[k]; }); }
@@ -177,7 +177,7 @@ const findHarness = `
   check('hidden picker searches both', findScope(), 'any');
 
   // 1. No music server known: both searches run, the library says nothing
-  // until it answers, then the no-server note as before.
+  // until it answers, and nothing after it either (#2632).
   reset(); q.value = 'jazz';
   await searchStations();
   check('no server: radio searched', fetches, 1);
@@ -186,7 +186,8 @@ const findHarness = `
   check('no server: no searching line', msg.hidden, true);
   apiCalls[0].answer({ registered: 0, results: [] });
   await tick();
-  check('no server: note after the answer', msg.textContent, T.libNoServers);
+  check('no server: no note after the answer', msg.hidden, true);
+  check('no server: no library heading', head.hidden, true);
   check('no server: picker stays hidden', row.hidden, true);
 
   // 2. A server is known: the picker shows, the section is there at once
@@ -216,6 +217,29 @@ const findHarness = `
   await tick();
   check('miss: nothing-found note', msg.textContent, T.libNone);
   check('miss: note shown', msg.hidden, false);
+
+  // 3b. The servers searched are named, with one of them away too (#2632).
+  reset(); await searchStations();
+  apiCalls[0].answer({ registered: 2, results: [], searched: ['A', 'B'] });
+  await tick();
+  check('miss: names the servers', msg.textContent, 'Nothing found Searched A, B');
+  reset(); await searchStations();
+  apiCalls[0].answer({ registered: 2, results: [], searched: ['A'], offline: ['B'] });
+  await tick();
+  check('one away: the other had no match', msg.textContent, 'Nothing found Searched A off B');
+  reset(); await searchStations();
+  apiCalls[0].answer({ registered: 1, results: [], offline: ['B'] });
+  await tick();
+  check('all away: no miss claimed', msg.textContent, 'off B');
+
+  // 3c. One station listed twice by the directory is one row; another
+  // server, quality or name stays its own row.
+  var twin = function(id, url, rate, name) { return { stationuuid: id, name: name || 'Radio M', country: 'Poland', codec: 'AAC+', bitrate: rate || 104, url: url }; };
+  var one = twin('a', 'http://192.0.2.7:7780/');
+  check('twins fold', rbMerge([], [one, twin('b', 'http://192.0.2.7:7780/stream')]).length, 1);
+  check('other quality stays', rbMerge([], [one, twin('b', 'http://192.0.2.7:7780/hi', 320)]).length, 2);
+  check('other server stays', rbMerge([], [one, twin('b', 'http://192.0.2.8:7780/')]).length, 2);
+  check('other name stays', rbMerge([], [one, twin('b', 'http://192.0.2.7:7780/2', 104, 'Radio N')]).length, 2);
 
   // 4. Stations only: no library search, the section goes away.
   sel.value = 'stations'; reset();
