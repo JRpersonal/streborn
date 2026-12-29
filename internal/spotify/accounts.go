@@ -381,7 +381,9 @@ func (m *Manager) accountProductRead(ctx context.Context, meURL string, kind pla
 }
 
 // notePlanThrottled starts (or grows) the quiet window after Spotify answered a
-// plan read with 429 and asked for the wait after.
+// Web API call with 429 and asked for the wait after. The plan read and the
+// busy check share the client id, and with it the window and its growth. A
+// longer window already running is never cut short.
 func (m *Manager) notePlanThrottled(after time.Duration) {
 	m.mu.Lock()
 	wait := after
@@ -392,9 +394,11 @@ func (m *Manager) notePlanThrottled(after time.Duration) {
 		wait = productRateLimitMax
 	}
 	m.productQuietFor = wait
-	m.productQuietUntil = time.Now().Add(wait)
+	if until := time.Now().Add(wait); until.After(m.productQuietUntil) {
+		m.productQuietUntil = until
+	}
 	m.mu.Unlock()
-	m.logger.Info("spotify: leaving the account plan alone for a while", "wait", wait)
+	m.logger.Info("spotify: leaving Spotify's Web API alone for a while", "wait", wait)
 }
 
 // PremiumRequired reports whether the current Spotify account cannot do the
@@ -1233,6 +1237,16 @@ func (m *Manager) audioKeyRefusedLocked(now time.Time) bool {
 // most), so caching a bearer token on the speaker would add an expiry to get
 // wrong for no measurable saving.
 func (m *Manager) spotifyWebGet(ctx context.Context, url string) ([]byte, error) {
+	token, err := m.engineAccessToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return m.spotifyWebGetWith(ctx, url, token)
+}
+
+// engineAccessToken is the engine's token for its own session. Every error is
+// an engineTokenError.
+func (m *Manager) engineAccessToken(ctx context.Context) (string, error) {
 	// POST, not GET. The engine's own router registers this one as
 	// `POST /token` (daemon/api_gen.go), whatever the read-shaped name
 	// suggests, and a GET comes back 405 with a plain-text body that parses as
@@ -1241,15 +1255,30 @@ func (m *Manager) spotifyWebGet(ctx context.Context, url string) ([]byte, error)
 	// right, which is the sort of thing only a real speaker says out loud.
 	raw, err := m.apiPostJSON(ctx, "/token")
 	if err != nil {
-		return nil, engineTokenError{err: err}
+		return "", engineTokenError{err: err}
 	}
 	var tok struct {
 		Token string `json:"token"`
 	}
 	if err := json.Unmarshal(raw, &tok); err != nil || tok.Token == "" {
-		return nil, engineTokenError{}
+		return "", engineTokenError{}
 	}
-	return m.spotifyWebGetWith(ctx, url, tok.Token)
+	return tok.Token, nil
+}
+
+// webAPITimeout is the backstop on a call to Spotify's servers. The caller's
+// context sets the real budget; the longest one is 20 s, for the TLS handshake
+// on the speaker's slow CPU (PremiumRequired).
+const webAPITimeout = 25 * time.Second
+
+// webAPIDo sends a request to Spotify's servers. Not through m.client: its 5 s
+// are meant for the engine on the speaker itself and would end the call long
+// before the caller's own deadline.
+func (m *Manager) webAPIDo(req *http.Request) (*http.Response, error) {
+	if m.webClient != nil {
+		return m.webClient.Do(req)
+	}
+	return m.client.Do(req)
 }
 
 // spotifyWebGetWith is spotifyWebGet with a token the caller already has: the
@@ -1260,7 +1289,7 @@ func (m *Manager) spotifyWebGetWith(ctx context.Context, url, token string) ([]b
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := m.client.Do(req)
+	resp, err := m.webAPIDo(req)
 	if err != nil {
 		return nil, err
 	}

@@ -97,6 +97,7 @@ type Manager struct {
 	// about to be unlinked.
 	stoppedForUpdate bool
 	client           *http.Client   // short ops: pause/resume/volume/info
+	webClient        *http.Client   // Spotify's own servers (webAPIDo); client is for the engine next door
 	playClient       *http.Client   // /player/play: a cold playlist load can take >5s
 	box              *boxapi.Client // box REST: friendly name (device_name) + volume bridge
 
@@ -815,6 +816,7 @@ func New(binPath, configDir, fallbackName string, box *boxapi.Client, logger *sl
 		logger:     logger,
 		bitrChoice: loadBitrateChoice(configDir),
 		client:     &http.Client{Timeout: 5 * time.Second},
+		webClient:  &http.Client{Timeout: webAPITimeout},
 		playClient: &http.Client{Timeout: 25 * time.Second},
 		hdrPath:    filepath.Join(configDir, "stream-headers.ogg"),
 		startNow:   make(chan struct{}, 1),

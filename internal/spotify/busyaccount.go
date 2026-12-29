@@ -393,23 +393,23 @@ func (m *Manager) askWebPlayer(ctx context.Context, token, self string) busyAnsw
 		return busyAnswer{why: err.Error()}
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := m.client.Do(req)
+	resp, err := m.webAPIDo(req)
 	if err != nil {
 		return busyAnswer{why: "web-api: " + err.Error()}
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNoContent {
+		m.mu.Lock()
+		m.productQuietFor = 0 // the Web API answered
+		m.mu.Unlock()
+	}
 	switch resp.StatusCode {
 	case http.StatusNoContent:
 		return busyAnswer{verdict: busyNo}
 	case http.StatusOK:
 	case http.StatusTooManyRequests:
 		// The same client id the plan read uses: its quiet window is this one.
-		wait := parseRetryAfter(resp.Header.Get("Retry-After"))
-		m.mu.Lock()
-		if t := time.Now().Add(wait); t.After(m.productQuietUntil) {
-			m.productQuietUntil = t
-		}
-		m.mu.Unlock()
+		m.notePlanThrottled(parseRetryAfter(resp.Header.Get("Retry-After")))
 		return busyAnswer{why: whyWeb429}
 	default:
 		return busyAnswer{why: fmt.Sprintf("web-api-%d", resp.StatusCode)}
@@ -451,21 +451,6 @@ func (m *Manager) askWebPlayer(ctx context.Context, token, self string) busyAnsw
 		a.trackURI = p.Item.URI
 	}
 	return a
-}
-
-// engineAccessToken is the engine's token for its own session (POST /token).
-func (m *Manager) engineAccessToken(ctx context.Context) (string, error) {
-	raw, err := m.apiPostJSON(ctx, "/token")
-	if err != nil {
-		return "", err
-	}
-	var tok struct {
-		Token string `json:"token"`
-	}
-	if json.Unmarshal(raw, &tok) != nil || tok.Token == "" {
-		return "", errors.New("the engine returned no usable access token")
-	}
-	return tok.Token, nil
 }
 
 // mintAccountToken asks the engine for an access token of cred's account
