@@ -1119,9 +1119,12 @@ html.ui2 #tabSpeakers[hidden] { display:flex !important; }
 /* The saved songs (#2686): the thumbs up buttons (a toggle, pressed when the
    song is in the list), the card under Recently played and the drawing of
    the remote whose thumbs up key is highlighted. */
-.ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--ctl-edge); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; filter:grayscale(1); }
-.ss-thumb[aria-pressed="true"] { filter:none; border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 22%, var(--card2)); }
+.ss-thumb { min-width:40px; min-height:36px; padding:0 8px; border:1px solid var(--ctl-edge); border-radius:999px; background:var(--card2); color:var(--fg); font:inherit; font-size:16px; line-height:1; cursor:pointer; }
+.ss-thumb[aria-pressed="true"] { border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 22%, var(--card2)); }
 .ss-thumb:disabled { opacity:.5; }
+/* Outlines in the text colour, filled in the accent while pressed. */
+.ss-thumb svg { display:block; margin:auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.ss-thumb[aria-pressed="true"] svg { fill:var(--accent); stroke:var(--accent); }
 /* The switch in the Saved songs card is off: no 👍 and no Spotify search on
    the Recently played rows either (discussion #2796). */
 html.ss-off #recentList .ss-thumb, html.ss-off #recentList .rec-spsearch { display:none; }
@@ -1132,6 +1135,7 @@ html.ss-off #recentList .ss-thumb, html.ss-off #recentList .rec-spsearch { displ
 .now-acts:not(:has(> :not([hidden]))) { display:none; }
 .now-acts .btn.fav-star { width:44px; min-width:44px; min-height:44px; padding:0; font-size:18px; line-height:1; color:var(--accent); }
 .now-acts .btn.fav-star[hidden], #nowFavAsk:empty { display:none; }
+#ssNow:not([hidden]) { display:flex; }
 .now-acts .ss-thumb { width:44px; height:44px; min-width:44px; padding:0; border-radius:8px; }
 /* Now playing (discussion #2796). On a phone: the picture, the title beside
    it, and under both one line with the artist or state and the small buttons,
@@ -1160,9 +1164,7 @@ html.ss-off #recentList .ss-thumb, html.ss-off #recentList .rec-spsearch { displ
 }
 /* The heart that stands for the 👍 while STR's Spotify plays: an outline, and
    filled only while the song is known to be in Liked Songs. */
-.now-acts .ss-thumb.heart { filter:none; border:1px solid var(--ctl-edge); background:var(--card2); color:var(--accent); }
-.ss-thumb.heart svg { display:block; margin:auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
-.ss-thumb.heart[aria-pressed="true"] svg { fill:currentColor; }
+.now-acts .ss-thumb.heart { border:1px solid var(--ctl-edge); background:var(--card2); color:var(--accent); }
 #ssNowNote:empty { display:none; }
 .ss-note { color:var(--muted); font-size:13px; margin:6px 0 0; }
 .ss-howto { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
@@ -1577,7 +1579,7 @@ html.old-forms input[type=checkbox]:checked::after { content:""; display:block; 
 <span class="now-art" id="nowArt" hidden></span>
 <div class="now-main">
 <div id="status"><span class="now">Loading&hellip;</span></div>
-<div class="now-acts"><button type="button" class="btn fav-star" id="nowFav" hidden></button><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song">&#128077;</button></span></div>
+<div class="now-acts"><button type="button" class="btn fav-star" id="nowFav" hidden></button><span id="ssNow" hidden><button type="button" class="ss-thumb" id="ssNowBtn" aria-pressed="false" aria-label="Save song" title="Save song"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M7 10.5l4.1-7.3c1.7 0 2.8 1.3 2.5 3l-.6 3.3h5.4a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.6a2.4 2.4 0 0 1-2.4 2H5a2 2 0 0 1-2-2v-6.2a2 2 0 0 1 2-2h2v10.2"/></svg></button></span></div>
 </div>
 </div>
 <div class="trackprog" id="trackProg" style="display:none">
@@ -14136,8 +14138,11 @@ async function ssLikeToggle(btn, song) {
   ssPaintNow(ssNowSong);
   return ok ? fmt(want ? T.ssLiked : T.ssUnliked, { song: ssLabel(song) }) : T.ssLikeFail;
 }
+// Drawn, not the emoji: that one looks different on every phone and brings its
+// own colours.
+var SS_THUMB = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M7 10.5l4.1-7.3c1.7 0 2.8 1.3 2.5 3l-.6 3.3h5.4a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.6a2.4 2.4 0 0 1-2.4 2H5a2 2 0 0 1-2-2v-6.2a2 2 0 0 1 2-2h2v10.2"/></svg>';
 function ssThumbHTML(pressed, extra) {
-  return '<button type="button" class="ss-thumb"' + (extra || '') + ' aria-pressed="' + (pressed ? 'true' : 'false') + '" aria-label="' + escapeHtml(T.ssSave) + '" title="' + escapeHtml(pressed ? T.ssUnsave : T.ssSave) + '">&#128077;</button>';
+  return '<button type="button" class="ss-thumb"' + (extra || '') + ' aria-pressed="' + (pressed ? 'true' : 'false') + '" aria-label="' + escapeHtml(T.ssSave) + '" title="' + escapeHtml(pressed ? T.ssUnsave : T.ssSave) + '">' + SS_THUMB + '</button>';
 }
 function ssSetPressed(btn, on) {
   if (!btn) return;
@@ -14194,7 +14199,7 @@ function ssPaintNow(song) {
   if (!song) return;
   if (heart !== btn.classList.contains('heart')) {
     btn.classList.toggle('heart', heart);
-    if (heart) btn.innerHTML = SS_HEART; else btn.textContent = '\ud83d\udc4d';
+    btn.innerHTML = heart ? SS_HEART : SS_THUMB;
   }
   if (heart) {
     if (engineNow.liked === null) btn.removeAttribute('aria-pressed');

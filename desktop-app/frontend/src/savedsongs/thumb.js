@@ -12,7 +12,9 @@ import { splitStreamTitle } from '../titleswap.js';
 import { saved, saveSong, saveCurrentSong, unsaveSong } from './store.js';
 import { isSongSaved, exportLine } from './model.js';
 
-export const THUMB_GLYPH = '&#128077;';
+// Drawn, not the emoji: that one looks different on every system and brings its
+// own colours. The speaker's phone page draws the same one.
+export const THUMB_GLYPH = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M7 10.5l4.1-7.3c1.7 0 2.8 1.3 2.5 3l-.6 3.3h5.4a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.6a2.4 2.4 0 0 1-2.4 2H5a2 2 0 0 1-2-2v-6.2a2 2 0 0 1 2-2h2v10.2"/></svg>';
 
 // thumbButtonHTML is one 👍 button; extra is more attributes (data-*).
 export function thumbButtonHTML(pressed, extra = '', cls = '') {

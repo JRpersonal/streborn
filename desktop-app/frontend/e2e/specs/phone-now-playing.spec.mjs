@@ -58,7 +58,8 @@ test("the speaker's own Spotify: the cover it reports", async ({ phone }) => {
   await expect(phone.page.locator('#status .list')).toHaveText('Evening list');
   await expect(phone.page.locator('#status .src')).toHaveText('Spotify');
   // Not STR's engine, so the press only reaches the saved songs.
-  await expect(phone.page.locator('#ssNowBtn')).toHaveText('👍');
+  await expect(phone.page.locator('#ssNowBtn')).toHaveAccessibleName('Save song');
+    await expect(phone.page.locator('#ssNowBtn').locator('svg')).toBeVisible();
 });
 
 test('the small Spotify lines: the playlist only when its name is known', async ({ phone }) => {
@@ -156,7 +157,8 @@ test.describe('the heart', () => {
     await expect(heart(page)).not.toHaveAttribute('aria-pressed');
     // Radio gets its 👍 back.
     await play(phone, { '/api/status': { body: status('LOCAL_INTERNET_RADIO', 'http://127.0.0.1:8888/stream/2', '', 'PLAY_STATE', 'Rock Demo') } });
-    await expect(page.locator('#ssNowBtn')).toHaveText('👍');
+    await expect(page.locator('#ssNowBtn')).toHaveAccessibleName('Save song');
+    await expect(page.locator('#ssNowBtn').locator('svg')).toBeVisible();
     await expect(page.locator('#ssNowBtn')).toHaveAttribute('aria-pressed', /true|false/);
   });
 });
