@@ -14,7 +14,7 @@ import "time"
 // that was about to play had that notice over it for the length of the switch
 // (discussion #1947: the engine sat on a lapsed free account).
 //
-// No new state is kept for this. Two things the manager already tracks say a
+// The switch itself needs no state of its own. Two things the manager already tracks say a
 // switch is under way:
 //
 //   - recallRestartAt, the restart a cross-account recall just made
@@ -30,13 +30,26 @@ import "time"
 //     that takes longer to come back than the restart window.
 //
 // A recall on the account that stays logged in changes nothing here: its
-// refusal notice is about the account that plays, and stays up.
+// refusal notice is about the account that plays, and stays up. Unless the
+// refusal is answered with another account in the same press: refusalhold.go.
 
 // refusalOfDepartingAccount reports whether the refusal fields of a
 // /spotify/info reply would describe an account a recall is switching away
 // from. displayPending is recallDisplayPendingLocked's answer, premiumRequired
 // is PremiumRequired's; both are passed in because the reply needs them anyway.
 func (m *Manager) refusalOfDepartingAccount(now time.Time, displayPending, premiumRequired bool) bool {
+	m.mu.Lock()
+	held := m.refusalHeldLocked(now)
+	failed := m.refusalReplayFailedAt.After(m.recallRestartAt)
+	m.mu.Unlock()
+	if held {
+		return true
+	}
+	if failed {
+		// The switch was the replay's and nothing plays: the refusal is the
+		// answer to the press, at once and not after the restart window.
+		return false
+	}
 	if m.recallRestartedRecently() {
 		return true
 	}

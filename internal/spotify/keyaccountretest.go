@@ -137,6 +137,7 @@ func (m *Manager) retestPlanStillFree(ctx context.Context, account string) bool 
 func (m *Manager) playWithPassedOverChoice(ctx context.Context, uri string, c keyAccountChoice, opts PlayOptions, why string) error {
 	m.logger.Info("spotify: the key's own account still cannot stream on this speaker's engine; playing the key with the account it used before",
 		"keyAccount", anonymise.MaskAccount(c.key), "playsAs", anonymise.MaskAccount(c.plays), "why", why)
+	m.noteRefusalReplay()
 	began := time.Now()
 	cur := m.currentUsername(ctx)
 	if _, err := m.switchAccountFrom(ctx, cur, c.plays); err != nil {
@@ -147,5 +148,6 @@ func (m *Manager) playWithPassedOverChoice(ctx context.Context, uri string, c ke
 		m.clearSkipCut()
 		return err
 	}
+	m.noteRefusalReplay()
 	return m.Play(ctx, uri, opts)
 }
