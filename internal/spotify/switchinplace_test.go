@@ -84,6 +84,7 @@ func TestSwitchInPlace(t *testing.T) {
 			m.noteEngineAccount("user-a")
 			at := m.engineRunNow()
 
+			began := time.Now()
 			if switched, err := m.switchAccountFrom(context.Background(), "user-a", "user-b"); !switched || err != nil {
 				t.Fatalf("switchAccountFrom = (%v, %v), want (true, nil)", switched, err)
 			}
@@ -94,8 +95,17 @@ func TestSwitchInPlace(t *testing.T) {
 			if active, ok := m.readStateCredential(); !ok || active.Username != "user-b" {
 				t.Errorf("the saved login is %q, want user-b's", active.Username)
 			}
+			m.mu.Lock()
+			restartedAt, startedAt := m.recallRestartAt, m.engineStartedAt
+			m.mu.Unlock()
 			if c.restarts > 0 {
+				if waited := min(c.delay, switchInPlaceTimeout); restartedAt.Sub(began) < waited {
+					t.Errorf("the restart is stamped %s after the press, before the running engine had its %s", restartedAt.Sub(began), waited)
+				}
 				return
+			}
+			if startedAt.Before(began) {
+				t.Error("the new session does not count as just started")
 			}
 			if got := m.engineRunNow(); got.user != "user-b" || got.run == at.run {
 				t.Errorf("engine run after the switch = %+v, before %+v: want user-b in a run of its own", got, at)

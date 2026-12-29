@@ -56,7 +56,8 @@ func (m *Manager) switchInPlace(ctx context.Context, username string, cred store
 
 	// What an engine start resets for the next login.
 	m.mu.Lock()
-	m.engineRun++ // events of the login before belong to that one (accountOfRun)
+	m.engineRun++                  // events of the login before belong to that one (accountOfRun)
+	m.engineStartedAt = time.Now() // a session that is still settling is waited for, not restarted (engineStartedSince)
 	m.runLoginUser = username
 	m.mu.Unlock()
 	m.noteEngineAccount(username)

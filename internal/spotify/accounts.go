@@ -1085,12 +1085,18 @@ func (m *Manager) switchAccountFrom(ctx context.Context, cur, username string) (
 	}
 	start := time.Now()
 	m.mu.Lock()
-	restart := m.runCancel
 	m.recallRestartAt = start // mark the restart so ServeOgg resumes this cross-account recall on re-attach
 	m.mu.Unlock()
 	if m.switchInPlace(ctx, username, cred, gen) {
 		return true, nil
 	}
+	// The windows that follow a restart count from the restart, not from the
+	// try before it (recallRestartedRecently).
+	start = time.Now()
+	m.mu.Lock()
+	restart := m.runCancel
+	m.recallRestartAt = start
+	m.mu.Unlock()
 	if restart != nil {
 		restart() // supervise loop relaunches go-librespot, which reads the swapped credential
 	}
