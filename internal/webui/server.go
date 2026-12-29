@@ -653,6 +653,9 @@ type Server struct {
 	// the cross-LAN /info probe is slow right after an OTA restart (#108).
 	// nil until wired by cmd/agent.
 	boxNameFn func() (name, model string)
+	// nameSink hears every name the speaker is known to store, so the Spotify
+	// entry follows a rename (Ideas #2894). nil without the engine.
+	nameSink func(name string)
 
 	// speakerName tracks whether the speaker's stored name breaks the
 	// firmware's UPnP renderer (speakername.go, #1582). Zero value is ready.

@@ -93,6 +93,9 @@ func (s *Server) NoteBoxName(name string, notUTF8 bool) {
 		s.logger.Warn("speaker name contains a character the speaker's firmware cannot handle: Spotify and the music library cannot play on it until it is renamed and restarted",
 			"name", name, "notUTF8", notUTF8, "suggested", speakername.Sanitise(name))
 	}
+	if !bad && s.nameSink != nil {
+		s.nameSink(name)
+	}
 }
 
 // SpeakerNameIssue reports whether the stored name breaks the renderer, and

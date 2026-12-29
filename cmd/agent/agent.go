@@ -1284,6 +1284,8 @@ func (a *agent) buildWebui() error {
 	// a reporter's speaker lost the Wi-Fi for two seconds at half past one in
 	// the morning and stayed silent until he pressed a button.
 	spotifyMgr.SetOnSinkDetach(webuiSrv.HandleSpotifyStreamDetach)
+	// A rename in STR reaches the Spotify entry too (Ideas #2894).
+	webuiSrv.SetNameSink(spotifyMgr.NoteBoxName)
 	// The engine's verdict that the speaker takes no audio however often it is
 	// switched over counts toward the speaker's restart hint (#2451).
 	spotifyMgr.SetOnSpeakerRefusing(func() { webuiSrv.NoteSpeakerRefusedStream(webui.RefusalKindSpotifyGuard) })

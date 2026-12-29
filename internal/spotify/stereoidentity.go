@@ -123,6 +123,7 @@ func (m *Manager) watchStereoIdentity(ctx context.Context) {
 		}
 		role, name := m.stereoIdentity()
 		if role == last && name == lastName {
+			m.applyRename()
 			continue
 		}
 		// Never mid-track. A rename is a restart, and a pair that forms while
