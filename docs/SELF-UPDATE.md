@@ -162,7 +162,13 @@ go run ./cmd/updatesign keygen
 # public key   -> releaseKey1 in updatesig/updatesig.go
 ```
 
-Keep an offline copy of the seed. Rotating the key works through a
+Keep an offline copy of the seed. `releaseKey2` is a spare whose seed is
+kept offline and never signs while key 1 is in use. If the Actions secret
+is ever lost, put the spare seed into `STR_UPDATE_SIGNING_KEY`: every
+speaker on a release that already trusts `releaseKey2` keeps updating.
+Speakers on an older release then update once from the desktop app.
+
+Rotating the key works through a
 release: sign it with the old key and ship an agent that already trusts
 the new one (`PublicKeys` holds more than one).
 

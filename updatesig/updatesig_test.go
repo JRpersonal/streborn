@@ -53,6 +53,25 @@ func TestVerifyRejectsTamperingAndForeignKeys(t *testing.T) {
 	}
 }
 
+// Verify skips a key that does not decode, so a typo in a compiled-in key would
+// go unnoticed until the day that key is needed.
+func TestCompiledInKeysAreValidAndDistinct(t *testing.T) {
+	if len(PublicKeys) < 2 {
+		t.Fatal("no spare release key is trusted")
+	}
+	seen := map[string]bool{}
+	for i, k := range PublicKeys {
+		raw, err := base64.StdEncoding.DecodeString(k)
+		if err != nil || len(raw) != ed25519.PublicKeySize {
+			t.Errorf("key %d is not a base64 Ed25519 public key", i+1)
+		}
+		if seen[k] {
+			t.Errorf("key %d is listed twice", i+1)
+		}
+		seen[k] = true
+	}
+}
+
 func TestParseRejectsBadIndexes(t *testing.T) {
 	for name, body := range map[string]string{
 		"no version tag": strings.Replace(goodIndex, "v1.2.3", "latest", 1),

@@ -50,11 +50,17 @@ const (
 // old key ships an agent that already trusts the new one.
 var PublicKeys = []string{
 	releaseKey1,
+	releaseKey2,
 }
 
 // releaseKey1 is the first release signing key (2026-10-14). Its private half
 // is the STR_UPDATE_SIGNING_KEY Actions secret.
 const releaseKey1 = "xGh/Jl/719PSDFwu8gpBmvfsfxkbn8DPPqFeTK8VDWU="
+
+// releaseKey2 is the spare (2026-12-29). It signs nothing while key 1 is in
+// use: its private half is kept offline by the maintainer, so losing the
+// Actions secret does not cut speakers off from further updates.
+const releaseKey2 = "gxP4Fq47506V7WEW5lpoHo6SCZPw6dY1q6npJ1R9zWw="
 
 // File is one installable release file.
 type File struct {
