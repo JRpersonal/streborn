@@ -2,6 +2,7 @@ package spotify
 
 import (
 	"context"
+	"errors"
 	"encoding/json"
 	"path/filepath"
 	"testing"
@@ -81,6 +82,14 @@ func TestForgetLoginNeverHandsOverToARefusedAccount(t *testing.T) {
 	}
 	if got := activeUser(m); got != "" {
 		t.Fatalf("active login = %q, an account Spotify refuses", got)
+	}
+	// A key press then asks for the tap at once; no restart can log this in.
+	restarted := false
+	m.runCancel = func() { restarted = true }
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if err := m.ensureSessionSince(ctx, time.Now()); !errors.Is(err, ErrNoSpotifySession) || restarted {
+		t.Errorf("ensureSessionSince = %v, restarted %v, want ErrNoSpotifySession and no restart", err, restarted)
 	}
 }
 
