@@ -91,7 +91,9 @@ for (const vp of [{ width: 1240, height: 740 }, { width: 1000, height: 600 }]) {
       await page.addStyleTag({ content: KILL_ANIM });
       const cardEl = page.locator('#ui2Banners #speakerUpdateCard');
       await expect(cardEl).toBeVisible();
-      await expect(cardEl.locator('.suc-list li')).toHaveCount(6);
+      // The names are in the sidebar, not a second time in here (#1587).
+      await expect(cardEl.locator('.suc-list')).toHaveCount(0);
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${page.viewportSize().width}.png` });
       const region = await page.locator('#ui2Banners').evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
       expect(region.scroll).toBeLessThanOrEqual(region.client + 1);
       await expect(cardEl.locator('#sucUpdate')).toBeInViewport();

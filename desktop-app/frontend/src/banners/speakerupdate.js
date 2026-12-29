@@ -89,8 +89,9 @@ export function maybeShowSpeakerUpdateCard() {
     `<div class="suc-body">` +
       `<div class="suc-title">${escapeHtml(sucTitle)}</div>` +
       `<div class="suc-text">${escapeHtml(sucText)}</div>` +
-      // UI 2.0 names a single speaker in the title already.
-      (state.ui2Shell && outdated.length === 1 ? '' : `<ul class="suc-list">${list}</ul>`) +
+      // UI 2.0 names a single speaker in the title, and several stand in the
+      // sidebar, each with its own Update button (discussion #1587).
+      (state.ui2Shell ? '' : `<ul class="suc-list">${list}</ul>`) +
       // Several speakers at once restart one after the other; any of them in
       // a live group leaves it (#1339). One speaker goes through doBoxUpdate,
       // whose own banner says it for that speaker.
