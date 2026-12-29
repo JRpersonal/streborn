@@ -146,7 +146,9 @@ func (a *App) ensureSSHOpen(host, model string, o sshUnlockOptions) (opened bool
 	// live local-IP, from the bootstrap) injection URL into the box config;
 	// restore stock URLs and reboot so the box is never left marge-checking a
 	// dead/reassignable host. Best-effort.
-	a.restoreStockBoseURLsAndReboot(host)
+	if a.restoreStockBoseURLsAndReboot(host) {
+		return true, note, nil
+	}
 	// Only a restart that actually went out is remembered and logged as one.
 	// Both feed advice that is true only after a restart (the preflight's
 	// "still starting up", and the failure report's hours without power): an
