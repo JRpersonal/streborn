@@ -1,17 +1,34 @@
 package webui
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/JRpersonal/streborn/internal/gzembed"
 )
 
 // The phone remote's share card is drawn from /share.json, which is generated
 // from the website registry (docs/social-share.md). These tests pin the parts a
 // markup or data change could silently break.
+
+// The agent serves the packed copy, the sync script and the vitest suite know
+// assets/share.json.
+func TestShareGzMatchesTheSource(t *testing.T) {
+	src, err := os.ReadFile("assets/share.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := gzembed.Inflate(shareJSONGz)
+	if err != nil || !bytes.Equal(got, src) {
+		t.Fatalf("assets/share.json.gz is out of date with assets/share.json (err %v): run `go generate ./internal/webui` and commit the .gz", err)
+	}
+}
 
 func TestShareJSONServesEveryRemoteLanguage(t *testing.T) {
 	page := readIndexHTML(t)

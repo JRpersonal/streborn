@@ -87,7 +87,8 @@ The phone remote served by the agent (`internal/webui/assets/index.html`) has
 no list of its own either. The sync script also writes
 `internal/webui/assets/share.json`: the buttons already resolved per remote
 language, with the same `resolveShareTargets` and the app texts, plus the
-glyphs in use. The agent embeds that file and serves one language at a time
+glyphs in use. The agent embeds the packed copy
+`share.json.gz` (`make share-targets` writes both) and serves one language at a time
 on `GET /share.json?lang=xx`; the page only draws what it gets, in its own
 "Recommend STR" card (collapsed, separate from the donate card). Links open in
 a new tab, copy falls back to a selectable field (the remote runs on plain

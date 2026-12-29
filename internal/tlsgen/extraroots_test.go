@@ -177,3 +177,18 @@ func readAll(t *testing.T, path string) string {
 	}
 	return string(b)
 }
+
+// People review and regenerate extraroots.pem, the agent carries the packed
+// copy: both have to hold the same roots.
+func TestExtraRootsGzMatchesTheSource(t *testing.T) {
+	src, err := os.ReadFile("extraroots.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(supplementalRootsPEM) != string(src) {
+		t.Fatal("extraroots.pem.gz is out of date with extraroots.pem: run `go generate ./internal/tlsgen` and commit the .gz")
+	}
+	if inflateRoots([]byte("damaged")) != nil {
+		t.Error("a damaged file must yield no roots")
+	}
+}
