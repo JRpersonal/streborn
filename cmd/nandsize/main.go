@@ -5,6 +5,7 @@
 //
 // It deflates block by block. UBIFS uses LZO, which packs less tightly, so the
 // result compares two builds with each other and is not the exact footprint.
+// It also moves a little with the Go version: compare builds with one toolchain.
 //
 //	go run ./cmd/nandsize [-max bytes] file
 package main

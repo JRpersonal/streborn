@@ -6,32 +6,23 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-
-	"github.com/JRpersonal/streborn/internal/gzembed"
 )
 
-// shareJSONGz is the phone remote's "Recommend STR" buttons, already resolved per
+// shareJSON is the phone remote's "Recommend STR" buttons, already resolved per
 // remote language. It is generated from the website's share registry and the
 // desktop app's texts by desktop-app/frontend/scripts/sync-share-targets.mjs
 // (`make share-targets`), so the remote has no list of share targets of its
-// own. See docs/social-share.md. Embedded gzip-compressed (12 KB instead of
-// 70); TestShareGzMatchesTheSource fails when the two files disagree.
+// own. See docs/social-share.md.
 //
-//go:generate go run ../gzembed/gen assets/share.json
-//go:embed assets/share.json.gz
-var shareJSONGz []byte
+//go:embed assets/share.json
+var shareJSON []byte
 
 // shareByLang holds one ready response per language: the glyphs plus that
 // language's texts and groups. The page asks only when the user opens the
 // share card, so the remote itself stays as small as it was.
-var shareByLang = splitShareData(shareJSONGz)
+var shareByLang = splitShareData(shareJSON)
 
-func splitShareData(gz []byte) map[string][]byte {
-	raw, err := gzembed.Inflate(gz)
-	if err != nil {
-		slog.Warn("webui: embedded share.json.gz unreadable, share card disabled", "err", err)
-		return nil
-	}
+func splitShareData(raw []byte) map[string][]byte {
 	var data struct {
 		Icons json.RawMessage            `json:"icons"`
 		Langs map[string]json.RawMessage `json:"langs"`
