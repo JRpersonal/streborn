@@ -790,6 +790,14 @@ jobs:
             -clean \
             -nopackage
 
+      # Started from a NAS or a USB stick, Windows otherwise reads the program
+      # piece by piece from there while it runs and the app dies when the
+      # connection hiccups. Before signing: the signature covers these bits.
+      - name: Load the app whole when it starts from a network share
+        working-directory: desktop-app
+        shell: bash
+        run: go run ./cmd/peswaprun "build/bin/ST Reborn.exe"
+
       # strctl, the command-line tool for AI agents and scripts: the same
       # package built with -tags strctl, no cgo, the app's version stamp. It
       # embeds no speaker software (it downloads and verifies its own

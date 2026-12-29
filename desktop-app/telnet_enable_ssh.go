@@ -181,6 +181,17 @@ func sendAndLog(t *tapConn, log *strings.Builder, cmd string) error {
 	return err
 }
 
+// unlockExtraWait is what the unlock waits beyond an ordinary restart. SSH only
+// opens once the speaker's own marge check has run the injection, some time
+// after its ports answer again. A CineMate 220 answered on :8090 after 70 s, had
+// no SSH when the 180 s were up, and had it open seconds later, just as STR
+// restarted it and took it away again (eight attempts, 2026-12-27 to 12-29).
+const unlockExtraWait = 60 * time.Second
+
+// lateSSHWait is how long the failing unlock looks for SSH once more after the
+// stock addresses are back and before the restart that would close it.
+const lateSSHWait = 15 * time.Second
+
 // waitForSSHOpen polls TCP :22 until it accepts a connection or budget elapses.
 // Shared by both unlock paths.
 func (a *App) waitForSSHOpen(host string, budget time.Duration) bool {
@@ -252,7 +263,7 @@ func (a *App) enableSSHViaTelnet(host, model string) (bool, string) {
 	boxSSHClients.invalidateHost(host)
 	a.logger.Info("telnet-enable: injection written and sys reboot sent; polling for SSH", "host", host, "model", model)
 
-	opened := a.waitForSSHOpen(host, agentWaitBudget(model))
+	opened := a.waitForSSHOpen(host, agentWaitBudget(model)+unlockExtraWait)
 	// Prove whether the account seed actually took. The injection rides on the
 	// box's periodic marge check, which a box with an empty margeAccountUUID
 	// never runs, and the seed (`envswitch accountid set`) is meant to populate
@@ -336,10 +347,18 @@ func (a *App) resetBoseURLsViaTelnet(host string) error {
 // bootstrap path) would marge-check a now-dead responder forever and defeat
 // STR's later streaming.bose.com interception. Errors are logged, not returned -
 // this runs on an already-failing path.
-func (a *App) restoreStockBoseURLsAndReboot(host string) {
+//
+// Reports true when SSH turned out to be open after all: the stock addresses are
+// back, the restart is left out, and the caller carries on as if the unlock had
+// opened it in time.
+func (a *App) restoreStockBoseURLsAndReboot(host string) (sshOpen bool) {
 	if err := a.resetBoseURLsViaTelnet(host); err != nil {
 		a.logger.Warn("telnet-enable: failed to restore stock boseurls on the recovery path; box may keep dialing the unlock URL until a manual factory reset", "host", host, "err", err)
-		return
+		return false
+	}
+	if a.waitForSSHOpen(host, lateSSHWait) {
+		a.logger.Info("telnet-enable: SSH opened late, right after the wait for it ended; keeping it and not restarting the speaker", "host", host)
+		return true
 	}
 	if t, err := dialTAP(host, 5*time.Second); err == nil {
 		sendTAPReboot(t, host)
@@ -347,4 +366,5 @@ func (a *App) restoreStockBoseURLsAndReboot(host string) {
 		boxSSHClients.invalidateHost(host)
 		a.logger.Info("telnet-enable: restored stock boseurls and rebooted after a failed unlock", "host", host)
 	}
+	return false
 }

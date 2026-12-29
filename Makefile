@@ -206,6 +206,7 @@ wails-build: winformat-embed agent-embed winres
 		-trimpath \
 		-clean \
 		-nopackage
+	cd desktop-app && if [ -f "build/bin/ST Reborn.exe" ]; then $(GO) run ./cmd/peswaprun "build/bin/ST Reborn.exe"; fi
 
 # strctl, the command-line tool for AI agents and scripts (docs/AUTOMATION.md):
 # the desktop app's package built with -tags strctl, so it runs the very Go code
