@@ -80,6 +80,8 @@ for (const ui2 of [false, true]) {
         await expect(row(page, FREE)).toContainText(en('ui2.spotify.acct.freeWhy'));
         // Keys here were saved with two accounts nobody is logged in with.
         await expect(row(page, PREM)).toContainText(en('ui2.spotify.acct.signedOut'));
+        await expect(row(page, PREM).locator('.u-pill')).toHaveText(en('ui2.spotify.acct.pillNone'));
+        await expect(row(page, FREE).locator('.u-pill')).toHaveText(en('ui2.spotify.acct.playsNot'));
         if (SHOTS) await page.locator('#sp2Accounts').screenshot({ path: `${SHOTS}/spotify-free-silent.png`, animations: 'disabled' });
       });
     }

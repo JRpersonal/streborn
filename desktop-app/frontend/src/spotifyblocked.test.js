@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   accountKeys, blockedAccountsFromReply, blockedHelpHTML, blockedListHTML, blockedName, blockedOthers, blockedPanelHTML, blockedReason,
-  blockedReasonsFromReply, blockedReasonText, keysPlayText, refusalFromReply,
+  blockedReasonsFromReply, blockedReasonText, keysPlayText, keysSilentText, refusalFromReply,
 } from './spotifyrefused.js';
 import { accountRow, syncOptionLabel, syncSources, syncWarning } from './views/spotifyui2model.js';
 import { blockInfoFromReply, keyBlock } from './spotifykeyblock.js';
@@ -348,13 +348,35 @@ describe('a refused account whose keys play anyway (#2516, #1077)', () => {
     expect(none).toEqual([{ name: '', short: 'a6873e\u2026', kind: 'refused', free: false, premium: true, current: false, keys: [] }]);
   });
 
-  it('marks no keys line on an account one of whose keys still gets the badge: its own Liked Songs', () => {
+  // Discussion #1077: one Liked Songs key took the "plays anyway" line off the
+  // whole account, so the list read as if its other keys were blocked too,
+  // while their cards carried no badge.
+  it('names the keys that play and the Liked Songs key that stays silent, as the badges do', () => {
     const liked = [sp(1, KEY1), sp(4, KEY1, 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ')];
     const info = blockInfoFromReply(field);
     expect(keyBlock(liked[1], info)).toEqual({ kind: 'refused', premium: true });
     expect(blockedAccountsFromReply(field, {}, liked)).toEqual([
-      { name: '', short: 'a6873e\u2026', kind: 'refused', free: false, premium: true, current: false, keys: [1, 4] },
+      { name: '', short: 'a6873e\u2026', kind: 'refused', free: false, premium: true, current: false, keys: [1, 4], keysPlay: true, silentKeys: [4] },
     ]);
+    const html = blockedListHTML(blockedAccountsFromReply(field, {}, liked), t);
+    expect(html).toContain('<span class="spotify-blocked-plays">spotify.blocked.keysPlayKey|{&quot;key&quot;:1}</span>'
+      + '<span class="spotify-blocked-silent">spotify.blocked.keysSilentKey|{&quot;key&quot;:4}</span>');
+    // The general "they stay silent" would contradict the keys that play.
+    expect(blockedHelpHTML(blockedAccountsFromReply(field, {}, liked), t)).not.toContain('spotify.refusedTry');
+    // Several of each, whatever order the speaker lists them in.
+    const many = [sp(8, KEY1, 'spotify:user:x:collection'), sp(7, KEY1), sp(4, KEY1, liked[1].uri), sp(2, KEY1), sp(3, LOGGED)];
+    const [b] = blockedAccountsFromReply(field, {}, many);
+    expect(keysPlayText(b, t)).toBe('spotify.blocked.keysPlayKeys|{"keys":"2, 7"}');
+    expect(keysSilentText(b, t)).toBe('spotify.blocked.keysSilentKeys|{"keys":"4, 8"}');
+    expect(b.silentKeys).toEqual(many.filter((p) => keyBlock(p, info)).map((p) => p.slot).sort());
+  });
+
+  it('marks no keys line on an account whose only key here is its Liked Songs', () => {
+    const only = blockedAccountsFromReply(field, {}, [sp(4, KEY1, 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ')]);
+    expect(only).toEqual([
+      { name: '', short: 'a6873e\u2026', kind: 'refused', free: false, premium: true, current: false, keys: [4] },
+    ]);
+    expect(blockedHelpHTML(only, t)).toContain('spotify.refusedTry');
   });
 
   it('marks no keys line on a refused account whose keys stay silent, nor on the account logged in now', () => {
@@ -469,6 +491,9 @@ describe('the words, in every language', () => {
       const b = bundle(l);
       expect(b['spotify.blocked.keysPlayKey'], l).toContain('{{key}}');
       expect(b['spotify.blocked.keysPlayKeys'], l).toContain('{{keys}}');
+      expect(b['spotify.blocked.keysSilentKey'], l).toContain('{{key}}');
+      expect(b['spotify.blocked.keysSilentKeys'], l).toContain('{{keys}}');
+      for (const k of ['keysSilentKey', 'keysSilentKeys']) expect(b[`spotify.blocked.${k}`], `${l} ${k}`).not.toMatch(/[–—]| - /);
     }
     expect(bundle('en')['spotify.blocked.keysPlayKey']).toBe('Key {{key}} plays anyway, with another Spotify account this speaker holds.');
     expect(bundle('de')['spotify.blocked.keysPlayKeys']).toBe('Tasten {{keys}} spielen trotzdem, mit einem anderen Spotify-Konto dieses Lautsprechers.');

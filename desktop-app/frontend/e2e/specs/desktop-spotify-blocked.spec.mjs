@@ -172,11 +172,12 @@ for (const ui2 of [false, true]) {
     test.use({
       ui2, viewport: { width: 1240, height: 900 },
       scenario: mergeScenario(scenario([{ account: GRACE, kind: 'refused', premium: true, keysPlay: true }]), {
-        presets: { livingRoom: [{ slot: 1, name: 'Eclectic mix2', type: 'spotify', stream_url: '', uri: 'spotify:playlist:7kHQB3AmJfrtQhXIICdJzX', account: GRACE }] },
+        presets: { livingRoom: [{ slot: 1, name: 'Eclectic mix2', type: 'spotify', stream_url: '', uri: 'spotify:playlist:7kHQB3AmJfrtQhXIICdJzX', account: GRACE },
+          { slot: 4, name: 'Liked Songs', type: 'spotify', stream_url: '', uri: 'spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ', account: GRACE }] },
       }),
     });
 
-    test('4. keeps naming the account, and says its keys play', async ({ app }) => {
+    test('4. keeps naming the account, and says which of its keys play', async ({ app }) => {
       const { page } = app;
       await openView(page, ui2);
       await expect(page.locator('#msSpotifyState')).toContainText('anna');
@@ -185,6 +186,8 @@ for (const ui2 of [false, true]) {
       await expect(item).toHaveCount(1);
       await expect(item.locator('.spotify-blocked-badge')).toHaveText(en('spotify.blocked.refused'));
       await expect(item.locator('.spotify-blocked-plays')).toHaveText(en('spotify.blocked.keysPlayKey', { key: 1 }));
+      await expect(item.locator('.spotify-blocked-silent')).toHaveText(en('spotify.blocked.keysSilentKey', { key: 4 }));
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/spotify-keys-split-${ui2 ? 'ui2' : 'classic'}.png`, animations: 'disabled', fullPage: true });
       await expect(panel(page).locator('.spotify-refused-support')).toHaveText(en('spotify.refusedSupport'));
       if (ui2) {
         const row = page.locator('#sp2Accounts .sp2-acct', { hasText: `${GRACE.slice(0, 6)}\u2026` });

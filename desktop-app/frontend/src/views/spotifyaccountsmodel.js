@@ -77,6 +77,23 @@ function accountIdsOn(s) {
   return [s.stored, np.account, ...of(s.held), ...of(np.blockedAccounts)];
 }
 
+// What each state of an account reads as: the pill's tone and its word.
+const PILL = {
+  plays: ['ok', 'ui2.spotify.acct.plays'],
+  partly: ['warn', 'ui2.spotify.acct.playsPartly'],
+  unknown: ['muted', 'ui2.spotify.acct.planUnknown'],
+  no: ['warn', 'ui2.spotify.acct.playsNot'],
+};
+
+// accountPill is the pill of one account of the model. An account that is only
+// known from a key saved with it, with a login on no speaker, is not logged
+// in: whether it could play nobody knows, and "Cannot play" read like a block
+// (discussion #1077).
+export function accountPill(a) {
+  const signedOut = a.state === 'no' && a.why.every((w) => w.reason === 'signedOut');
+  return signedOut ? ['muted', 'ui2.spotify.acct.pillNone'] : PILL[a.state];
+}
+
 const RANK = { plays: 0, unknown: 1, partly: 2, no: 3 };
 
 // spotifyAccountsModel is the card.
