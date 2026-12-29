@@ -5,7 +5,7 @@
 // the two-second resume and a lit preset key. It is "stopped".
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { isAnalogueInput, keepsLiveTitle, nowStateGlyph, nowStateLabel, presetMayLight, pressConfirmed } from './stoppedstate.js';
+import { isAnalogueInput, keepsLiveTitle, nowStateGlyph, nowStateLabel, presetMayLight, pressConfirmed, stateLineHTML } from './stoppedstate.js';
 import { PLAY_ICON } from './glyphs.js';
 import { titleSwapOffered } from './titleswap.js';
 import { srcOf } from './test/source.js';
@@ -111,11 +111,33 @@ describe('presetMayLight', () => {
   });
 });
 
+// Discussion #2896: UI 2.0 said "Standby" in the speaker's row and once more,
+// alone, in the player. The line names itself so the layout can tell it apart.
+describe('stateLineHTML', () => {
+  it('marks a standby line and no other', () => {
+    expect(stateLineHTML('Standby', 'status.standby')).toBe('<span class="muted" data-state="standby">Standby</span>');
+    expect(stateLineHTML('stopped', 'status.stopped')).toBe('<span class="muted">stopped</span>');
+    expect(stateLineHTML('Server <off>', 'library.serverOff')).toBe('<span class="muted">Server &lt;off&gt;</span>');
+  });
+
+  it('the word is only ever hidden in UI 2.0, and only next to the standby pill of the row you control', () => {
+    const css = readFileSync(new URL('./shell2/shell2.css', import.meta.url), 'utf8');
+    const rules = css.split('\n').filter((l) => l.includes('[data-state="standby"]'));
+    expect(rules).toHaveLength(2);
+    for (const r of rules) {
+      expect(r).toContain('html.ui2 .ui2-shell:has(.ui2-spk-row.is-current .u-pill[data-kind="standby"]) .ui2-player');
+    }
+    expect(readFileSync(new URL('./style.css', import.meta.url), 'utf8')).not.toContain('data-state="standby"');
+  });
+});
+
 describe('wiring', () => {
   it('the now-playing bar takes its word and glyph from these helpers', () => {
     const bar = srcOf('renderNowPlayingBar');
     expect(bar).toContain('nowStateLabel(ps, srcU)');
     expect(bar).toContain('nowStateGlyph(ps, srcU)');
+    // A folder whose server went away says that, never a standby line.
+    expect(bar).toContain('stateLineHTML(stateLabel, endKey || label.key)');
     // The Play/Pause button still treats stopped like paused: Play resumes.
     // (playbutton.js, which also offers Play on a speaker with nothing loaded).
     expect(bar).toContain('playButtonOffersPlay(ps, src)');

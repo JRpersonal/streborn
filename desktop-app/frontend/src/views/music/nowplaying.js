@@ -17,7 +17,7 @@ import { isPlaying } from '../../boxes.js';
 import { nowLine, playingLibraryURLs, queueNowItem } from '../../librarynow.js';
 import { formatClock } from '../../format.js';
 import { reportHook } from '../../shell2/state.js';
-import { nowStateGlyph, nowStateLabel } from '../../stoppedstate.js';
+import { nowStateGlyph, nowStateLabel, stateLineHTML } from '../../stoppedstate.js';
 import { PLAY_ICON } from '../../glyphs.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
 import { applyTrackScroll, marqueeMayRun } from '../../marquee.js';
@@ -505,7 +505,7 @@ export function renderNowPlayingBar() {
     // is the one place that carries the running title (report 2026-08-23).
     statusHTML = `<span class="now" title="${escapeHtml(displayName)}"><span class="track-inner">${stateGlyph} ${songLineHTML || escapeHtml(displayName)}</span></span>${stateLabel ? ' <small>' + escapeHtml(stateLabel) + '</small>' : ''}${keyTag}${brLabel}`;
   } else if (stateLabel) {
-    statusHTML = `<span class="muted">${escapeHtml(stateLabel)}</span>`;
+    statusHTML = stateLineHTML(stateLabel, endKey || label.key);
   } else if (state.currentBox && state.currentBox.offline) {
     // Not "stopped". A failed poll deliberately keeps the last known
     // now-playing rather than blanking the bar, and with nothing playing
