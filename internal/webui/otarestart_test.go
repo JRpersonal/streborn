@@ -358,6 +358,27 @@ func TestOTAHandOverThatCannotRestartPutsTheAgentBackIntoService(t *testing.T) {
 	}
 }
 
+// The same dead end as the last step of an "update all" run ends the run too.
+// Before, it stayed "running" and every later update was refused. A run still
+// at its peers is not touched by a desktop push that failed here.
+func TestOTAHandOverThatCannotRestartEndsTheFleetRun(t *testing.T) {
+	for state, want := range map[string]string{fleetUpdating: "finished", fleetWaiting: "running"} {
+		_, s := newOTASeamServer(t, "wlan0", testAgentBin)
+		installOTAAbandonSeams(t, s)
+		s.fleet.run = &fleetRun{Mode: "running", Speakers: []fleetSpeaker{
+			{Name: "Kitchen", State: fleetDone}, {Name: "Driver", Self: true, State: state},
+		}}
+		s.settleOTAHandOver(otaHandOverFailed, nil)
+		run := s.fleet.snapshot()
+		if run.Mode != want {
+			t.Errorf("own row %s: run %s, want %s", state, run.Mode, want)
+		}
+		if self := run.Speakers[1]; want == "finished" && (self.State != fleetFailed || self.Reason == "") {
+			t.Errorf("own row %+v", self)
+		}
+	}
+}
+
 // An accepted reboot normally ends the process inside the grace. An agent
 // that outlives it falls back to the self-restart, and stays in flight
 // because it is on its way out.

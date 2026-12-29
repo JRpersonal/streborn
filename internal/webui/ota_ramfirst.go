@@ -94,12 +94,29 @@ type ramFirstState struct {
 	// the shared swap stage belongs to that helper and this process neither
 	// removes nor replaces it.
 	swapArmed atomic.Bool
+	// swapStageHeld is set while one receive writes the shared swap stage or
+	// has its complete binary there on the way to the swap (claimSwapStage).
+	swapStageHeld atomic.Bool
 	// ramFirstStageFailed is set when writing a RAM-first stage failed on the
 	// speaker's side (a full tmpfs, typically). The rest of this agent's life
 	// takes the deferred route, so the app's retries do not keep running into
 	// the same wall.
 	ramFirstStageFailed atomic.Bool
 }
+
+// errSwapStageBusy answers an upload that needs the shared swap stage while
+// another one has it.
+var errSwapStageBusy = errors.New("another update is already waiting in this speaker's memory")
+
+// claimSwapStage takes the shared swap stage for one receive. False while
+// another receive has it or an armed helper is about to copy from it: opening
+// it then would truncate the binary that replaces the agent on the NAND.
+func (st *ramFirstState) claimSwapStage() bool {
+	return !st.swapArmed.Load() && st.swapStageHeld.CompareAndSwap(false, true)
+}
+
+// releaseSwapStage gives the stage back after the holder removed it.
+func (st *ramFirstState) releaseSwapStage() { st.swapStageHeld.Store(false) }
 
 // copyStageToNAND copies the complete RAM stage onto the NAND temp file and
 // syncs it. Called through otaEffects.stageToNAND, so a test can make the NAND
@@ -270,7 +287,7 @@ func (s *Server) ramFirstRoute(need int64) bool {
 	// this is) is kept, and the shared swap stage is only removed when no other
 	// receive is running and no swap is armed.
 	st.removeStaleRAMFirstStages(stageDir)
-	if st.receivesActive.Load() <= 1 && !st.swapArmed.Load() {
+	if st.receivesActive.Load() <= 1 && !st.swapArmed.Load() && !st.swapStageHeld.Load() {
 		_ = os.Remove(fx.paths.ramStageTarget)
 	}
 	stageAvail, stageOK := fx.ramStageAvail(stageDir)
@@ -365,14 +382,15 @@ func (s *Server) receiveRAMFirst(tmp, dst, dir string, src io.Reader, h hash.Has
 }
 
 // handStageToSwap moves a complete RAM-first stage onto the shared swap path
-// that armRAMStagedSwap and its helper read. It refuses while a swap is armed:
-// that stage belongs to the running helper.
+// that armRAMStagedSwap and its helper read, and claims it. It refuses while
+// another receive or a running helper has that stage.
 func (s *Server) handStageToSwap(stage string) error {
 	ota := s.otaSt()
-	if ota.swapArmed.Load() {
-		return errors.New("a RAM-staged swap is already armed")
+	if !ota.claimSwapStage() {
+		return errSwapStageBusy
 	}
 	if err := os.Rename(stage, s.otaFx().paths.ramStageTarget); err != nil {
+		ota.releaseSwapStage()
 		return err
 	}
 	ota.forgetRAMFirstStage(stage)

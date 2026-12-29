@@ -166,6 +166,7 @@ if [ -d /proc/%[1]d ]; then
   exit 1
 fi
 %[5]s
+%[8]s
 killall -9 streborn-armv7l 2>/dev/null
 ok=0
 if place_binary; then
@@ -188,7 +189,44 @@ sleep 1
 		h.agentPID, h.waitSec, h.paths.swapFailMarker, h.stage,
 		placeBinaryLines(h.stage, h.dst, h.size, h.sha),
 		h.paths.rescueLines(h.stage, h.dst, h.rescueBin, h.args, swapFailedWhy),
-		h.finish)
+		h.finish, h.stageCheckLines())
+}
+
+// swapStageBadWhy is the marker text of a swap whose stage was not the upload.
+const swapStageBadWhy = "swap aborted: the update waiting in memory was damaged or gone; the speaker's storage was not touched and it keeps running the previous version"
+
+// stageCheckLines prove the RAM stage before anything touches dst: the copy
+// frees dst first, so a truncated or missing stage found out only afterwards
+// would leave the speaker with neither build. A bad stage ends the swap with
+// dst as it was and starts the agent that was running before, dst or, when that
+// agent was itself a rescue agent with nothing on the NAND, its RAM copy.
+//
+// It is started here only while the helper holds run.sh's PID file (a
+// restart-only speaker, or the rescue agent, which run.sh could not start
+// again); elsewhere run.sh's watchdog respawns dst by itself.
+// cmp has nothing to compare the stage with, so without sha256sum its size
+// decides.
+func (h swapHelper) stageCheckLines() string {
+	return fmt.Sprintf(`stage_ok() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    [ "$(sha256sum %[1]q 2>/dev/null | cut -d' ' -f1)" = "%[2]s" ]
+  else
+    [ "$(wc -c < %[1]q 2>/dev/null | tr -d ' ')" = "%[3]d" ]
+  fi
+}
+if ! stage_ok; then
+  { echo %[4]q > %[5]q; } 2>/dev/null
+  rm -f %[1]q
+  sync
+  run=%[6]q
+  if [ ! -s %[6]q ] && [ -s %[7]q ]; then
+    run=%[7]q
+    { echo "$$" > %[8]q; } 2>/dev/null
+  fi
+%[9]s
+  exit 1
+fi`, h.stage, h.sha, h.size, swapStageBadWhy, h.paths.swapFailMarker, h.dst, h.rescueBin, h.paths.agentPIDFile,
+		h.paths.superviseIfOwnedLines(`"$run"`, h.args))
 }
 
 // placeBinaryLines defines the two sh functions every copy of a RAM-staged
@@ -289,8 +327,14 @@ const swapHelperWaitSec = 90
 // of rebooting (otarestart.go); the caller then hands run.sh's PID file to
 // helperPID before it exits, so the watchdog neither respawns the old binary
 // during the copy nor starts a second agent after it.
+//
+// The caller holds the stage (claimSwapStage), so no second helper can be
+// started on it.
 func (s *Server) armRAMStagedSwap(dst string, size int64, sum string) (helperPID int, restartOnly bool, err error) {
 	fx := s.otaFx()
+	if s.otaSt().swapArmed.Load() {
+		return 0, false, errSwapStageBusy
+	}
 	fi, err := os.Stat(fx.paths.ramStageTarget)
 	if err != nil {
 		return 0, false, fmt.Errorf("RAM stage %s: %w", fx.paths.ramStageTarget, err)

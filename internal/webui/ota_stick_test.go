@@ -48,55 +48,67 @@ func TestRefreshStickAgentBinary(t *testing.T) {
 		sysBlockRoot, mediaRoot = sysRoot, medRoot
 		t.Cleanup(func() { sysBlockRoot, mediaRoot = oldSys, oldMed })
 
-		refreshStickAgentBinary(src, sum, logger) // must not panic or create files
+		refreshStickAgentBinary(src, sum, true, logger) // must not panic or create files
 		entries, err := os.ReadDir(medRoot)
 		if err != nil || len(entries) != 0 {
 			t.Fatalf("stickless refresh must write nothing, got entries=%v err=%v", entries, err)
 		}
 	})
 
-	t.Run("stale stick binary is replaced and the USB cache is committed", func(t *testing.T) {
-		sysRoot, medRoot := t.TempDir(), t.TempDir()
-		oldSys, oldMed := sysBlockRoot, mediaRoot
-		sysBlockRoot, mediaRoot = sysRoot, medRoot
-		t.Cleanup(func() { sysBlockRoot, mediaRoot = oldSys, oldMed })
+	for _, c := range []struct {
+		name    string
+		reboots bool
+	}{{"USB cache committed for the reboot", true}, {"stick stays for an agent-only restart", false}} {
+		t.Run("stale stick binary is replaced, "+c.name, func(t *testing.T) {
+			sysRoot, medRoot := t.TempDir(), t.TempDir()
+			oldSys, oldMed := sysBlockRoot, mediaRoot
+			sysBlockRoot, mediaRoot = sysRoot, medRoot
+			t.Cleanup(func() { sysBlockRoot, mediaRoot = oldSys, oldMed })
 
-		mkDisk(t, sysRoot, "sda", "1")
-		mnt := filepath.Join(medRoot, "sda1")
-		if err := os.MkdirAll(mnt, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		dst := filepath.Join(mnt, "streborn-armv7l")
-		if err := os.WriteFile(dst, []byte("OLD-AGENT-BINARY"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		// A writable delete node stands in for /sys/block/sda/device/delete so the
-		// durable-commit write (#381) can be observed without touching real sysfs.
-		delDir := filepath.Join(sysRoot, "sda", "device")
-		if err := os.MkdirAll(delDir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		del := filepath.Join(delDir, "delete")
-		if err := os.WriteFile(del, nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
+			mkDisk(t, sysRoot, "sda", "1")
+			mnt := filepath.Join(medRoot, "sda1")
+			if err := os.MkdirAll(mnt, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			dst := filepath.Join(mnt, "streborn-armv7l")
+			if err := os.WriteFile(dst, []byte("OLD-AGENT-BINARY"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			// A writable delete node stands in for /sys/block/sda/device/delete so the
+			// durable-commit write (#381) can be observed without touching real sysfs.
+			delDir := filepath.Join(sysRoot, "sda", "device")
+			if err := os.MkdirAll(delDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			del := filepath.Join(delDir, "delete")
+			if err := os.WriteFile(del, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
 
-		refreshStickAgentBinary(src, sum, logger)
+			refreshStickAgentBinary(src, sum, c.reboots, logger)
 
-		got, err := os.ReadFile(dst)
-		if err != nil || string(got) != string(newBin) {
-			t.Fatalf("stick binary not replaced: got %q err=%v", got, err)
-		}
-		if _, err := os.Stat(dst + ".new"); !os.IsNotExist(err) {
-			t.Fatalf("temp file left behind on the stick: %v", err)
-		}
-		// The load-bearing #381 fix: a bare sync leaves the write in the USB
-		// controller cache and the reboot reverts it. The device/delete write must
-		// have fired to force the SCSI cache commit.
-		if b, err := os.ReadFile(del); err != nil || strings.TrimSpace(string(b)) != "1" {
-			t.Fatalf("device/delete not written to commit the USB cache (#381): got %q err=%v", b, err)
-		}
-	})
+			got, err := os.ReadFile(dst)
+			if err != nil || string(got) != string(newBin) {
+				t.Fatalf("stick binary not replaced: got %q err=%v", got, err)
+			}
+			if _, err := os.Stat(dst + ".new"); !os.IsNotExist(err) {
+				t.Fatalf("temp file left behind on the stick: %v", err)
+			}
+			if b, _ := os.ReadFile(del); !c.reboots {
+				// Only the agent restarts: a detached stick would stay invisible.
+				if len(b) != 0 {
+					t.Fatalf("the stick was detached although no reboot follows: %q", b)
+				}
+				return
+			}
+			// The load-bearing #381 fix: a bare sync leaves the write in the USB
+			// controller cache and the reboot reverts it. The device/delete write must
+			// have fired to force the SCSI cache commit.
+			if b, err := os.ReadFile(del); err != nil || strings.TrimSpace(string(b)) != "1" {
+				t.Fatalf("device/delete not written to commit the USB cache (#381): got %q err=%v", b, err)
+			}
+		})
+	}
 
 	t.Run("identical stick binary is left untouched", func(t *testing.T) {
 		sysRoot, medRoot := t.TempDir(), t.TempDir()
@@ -120,7 +132,7 @@ func TestRefreshStickAgentBinary(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		refreshStickAgentBinary(src, sum, logger)
+		refreshStickAgentBinary(src, sum, true, logger)
 
 		after, err := os.Stat(dst)
 		if err != nil {

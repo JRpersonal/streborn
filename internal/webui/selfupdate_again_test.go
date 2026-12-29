@@ -154,6 +154,7 @@ func TestUpdateRestartsFirstWhenMemoryIsShort(t *testing.T) {
 		memKB   int64
 		room    bool
 		wlan    string
+		rescue  bool
 		restart bool
 	}{
 		"short":                    {memKB: short, restart: true},
@@ -161,6 +162,7 @@ func TestUpdateRestartsFirstWhenMemoryIsShort(t *testing.T) {
 		"unknown memory":           {memKB: -1},
 		"room for it on the flash": {memKB: short, room: true},
 		"coprocessor Wi-Fi":        {memKB: short, wlan: otaRestartOnlyWLANMode},
+		"agent only in memory":     {memKB: short, rescue: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -174,29 +176,142 @@ func TestUpdateRestartsFirstWhenMemoryIsShort(t *testing.T) {
 			fx.nandHasRoom = func(string, int64) bool { return c.room }
 			fx.wlanMode = func() string { return c.wlan }
 			fx.sleep = func(time.Duration) {}
-			fx.reboot = func() error { reboots++; return nil }
+			if c.rescue {
+				fx.runningBinary = func() string { return fx.paths.ramRescueBin }
+			}
+			var p selfUpdatePending
+			fx.reboot = func() error { // what the speaker goes down with
+				reboots++
+				if st := s.selfUpdateStatus(); st.State != "rebooting" {
+					t.Errorf("the phone sees %+v", st)
+				}
+				if _, err := os.Stat(otaRebootMarkerPath); err != nil {
+					t.Error("nothing keeps the power-on resume from switching the music on")
+				}
+				b, _ := os.ReadFile(selfUpdatePendingPath)
+				if json.Unmarshal(b, &p) != nil || !p.Planned || p.Retried {
+					t.Errorf("marker %s", b)
+				}
+				return nil
+			}
 			s.otaEffects = &fx
-			if got := s.restartForMemory(pendingOf(time.Now()), size); got != c.restart || (reboots == 1) != c.restart {
-				t.Fatalf("restart %v, reboots %d, want %v", got, reboots, c.restart)
+			s.restartForMemory(pendingOf(time.Now()), size)
+			if (reboots == 1) != c.restart {
+				t.Fatalf("reboots %d, want restart %v", reboots, c.restart)
 			}
 			if !c.restart {
 				return
-			}
-			if st := s.selfUpdateStatus(); st.State != "rebooting" {
-				t.Errorf("the phone sees %+v", st)
-			}
-			if _, err := os.Stat(otaRebootMarkerPath); err != nil {
-				t.Error("nothing keeps the power-on resume from switching the music on")
-			}
-			var p selfUpdatePending
-			b, _ := os.ReadFile(selfUpdatePendingPath)
-			if json.Unmarshal(b, &p) != nil || !p.Planned || p.Retried {
-				t.Errorf("marker %s", b)
 			}
 			if !s.startUpdateAgain(p, "v1.0.12", "x") {
 				t.Error("the update does not carry on after the restart")
 			}
 			waitUpdaterFree(t, s)
 		})
+	}
+}
+
+// A restart the speaker accepts and then does not do must not leave the update
+// standing there: it goes on without, with nothing of the plan left behind.
+func TestUpdateGoesOnWhenTheRestartNeverComes(t *testing.T) {
+	const size = 18 << 20
+	s, _, _ := againRig(t, pendingOf(time.Now()))
+	marker := otaRebootMarkerPath
+	t.Cleanup(func() { otaRebootMarkerPath = marker })
+	otaRebootMarkerPath = filepath.Join(t.TempDir(), "ota-reboot")
+	fx := *s.otaEffects
+	fx.memAvailableKB = func() int64 { return (updateRoomyRAM + size) / 1024 / 2 }
+	fx.nandHasRoom = func(string, int64) bool { return false }
+	fx.wlanMode = func() string { return "wlan0" }
+	var slept time.Duration
+	fx.sleep = func(d time.Duration) { slept += d }
+	fx.reboot = func() error { return nil }
+	s.otaEffects = &fx
+	s.restartForMemory(pendingOf(time.Now()), size)
+	if slept < otaRebootGrace {
+		t.Errorf("gave the restart %v, want at least %v", slept, otaRebootGrace)
+	}
+	if st := s.selfUpdateStatus(); st.State != "downloading" {
+		t.Errorf("the phone sees %+v", st)
+	}
+	if _, err := os.Stat(otaRebootMarkerPath); err == nil {
+		t.Error("the marker of a restart that never came is still there")
+	}
+	var p selfUpdatePending
+	b, _ := os.ReadFile(selfUpdatePendingPath)
+	if json.Unmarshal(b, &p) != nil || p.Planned || p.Version != "v1.0.13" {
+		t.Errorf("marker %s", b)
+	}
+}
+
+// What played before an update that then failed is forgotten with it. Kept, the
+// next update of a speaker that is silent by then would switch the music on.
+func TestFailedSecondAttemptForgetsWhatPlayed(t *testing.T) {
+	for name, offline := range map[string]bool{"install fails": false, "no network": true} {
+		t.Run(name, func(t *testing.T) {
+			p := pendingOf(time.Now())
+			p.Resume = &updateResumeMarker{At: time.Now()}
+			s, _, _ := againRig(t, p)
+			var during *updateResumeMarker
+			fleetReleaseReachable = func(context.Context) bool {
+				during = s.resumeBeforeRestart.Load()
+				return !offline
+			}
+			s.resumeSelfUpdate()
+			waitUpdaterFree(t, s)
+			if during == nil {
+				t.Fatal("precondition: the second attempt does not know what played")
+			}
+			if s.resumeBeforeRestart.Load() != nil {
+				t.Error("still remembered after the update failed")
+			}
+		})
+	}
+}
+
+// The network can be there before the clock is. The age of the update is judged
+// only once the clock has left 2015.
+func TestSecondAttemptWaitsForTheClock(t *testing.T) {
+	s, log, _ := againRig(t, pendingOf(time.Now()))
+	now, asked := updateAgainNow, 0
+	t.Cleanup(func() { updateAgainNow = now })
+	updateAgainNow = func() time.Time {
+		if asked++; asked < 4 {
+			return time.Date(2015, 1, 1, 0, 1, 0, 0, time.UTC)
+		}
+		return time.Now()
+	}
+	s.resumeSelfUpdate()
+	waitUpdaterFree(t, s)
+	if !strings.Contains(log.String(), "self-update: installing") {
+		t.Fatalf("the update was given up because of the clock:\n%s", log)
+	}
+
+	s, log, _ = againRig(t, pendingOf(time.Now()))
+	_ = os.Remove(selfUpdateResultPath)
+	updateAgainNow = func() time.Time { return time.Date(2015, 1, 1, 0, 1, 0, 0, time.UTC) }
+	s.resumeSelfUpdate()
+	waitUpdaterFree(t, s)
+	if strings.Contains(log.String(), "self-update: installing") {
+		t.Fatal("started over with a clock that was never set")
+	}
+}
+
+// A marker that cannot be replaced as a whole stays as it was.
+func TestWriteJSONFileNeverLeavesHalfAFile(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "pending.json")
+	if err := writeJSONFile(path, pendingOf(time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(path)
+	// A directory in the temp file's place makes the write fail before the swap.
+	if err := os.MkdirAll(filepath.Join(path+".tmp", "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeJSONFile(path, selfUpdatePending{Version: "v9"}); err == nil {
+		t.Fatal("the file was written in place")
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+		t.Errorf("the marker changed: %s", after)
 	}
 }

@@ -4,7 +4,8 @@ package webui
 // generated in Go and run by the speaker's BusyBox sh. Nothing reviews them
 // once they are out, so a change to the generated text must be a decision, not
 // a side effect of a refactoring: these tests compare the scripts for the
-// production paths byte for byte against the text that shipped in v1.5.5.
+// production paths byte for byte against the text that shipped in v1.5.5, plus the stage check
+// in front of the swap (goldenStageCheck).
 
 import "testing"
 
@@ -83,6 +84,47 @@ echo "[up=$(awk '{print int($1)}' /proc/uptime 2>/dev/null)s] $(date): agent EXI
   echo ""
 } >> "/mnt/nv/streborn/logs/agent-crash.log" 2>/dev/null`
 
+// The stage is proven before anything touches the NAND.
+const goldenStageCheck = `
+stage_ok() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    [ "$(sha256sum "/dev/shm/streborn-ota.stage" 2>/dev/null | cut -d' ' -f1)" = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" ]
+  else
+    [ "$(wc -c < "/dev/shm/streborn-ota.stage" 2>/dev/null | tr -d ' ')" = "18123456" ]
+  fi
+}
+if ! stage_ok; then
+  { echo "swap aborted: the update waiting in memory was damaged or gone; the speaker's storage was not touched and it keeps running the previous version" > "/mnt/nv/streborn/ota-swap-failed"; } 2>/dev/null
+  rm -f "/dev/shm/streborn-ota.stage"
+  sync
+  run="/mnt/nv/streborn/bin/streborn-armv7l"
+  if [ ! -s "/mnt/nv/streborn/bin/streborn-armv7l" ] && [ -s "/dev/shm/streborn-rescue/streborn-armv7l" ]; then
+    run="/dev/shm/streborn-rescue/streborn-armv7l"
+    { echo "$$" > "/mnt/nv/streborn/agent.pid"; } 2>/dev/null
+  fi
+cur=$(cat "/mnt/nv/streborn/agent.pid" 2>/dev/null)
+if [ -n "$cur" ] && [ "$cur" != "$$" ]; then exit 0; fi
+rm -f "/tmp/streborn-agent-handover"
+"$run" '--listen-webui' ':8888' '--name' 'it'\''s' >> "/tmp/streborn-agent.log" 2>&1 &
+bpid=$!
+echo "$bpid" > "/mnt/nv/streborn/agent.pid"
+wait "$bpid"
+ec=$?
+if [ "$(cat "/tmp/streborn-agent-handover" 2>/dev/null)" = "$bpid" ]; then rm -f "/tmp/streborn-agent-handover"; exit 0; fi
+case "$ec" in
+  0) why="clean exit (unexpected for a daemon)" ;;
+  12[89]|1[3-9][0-9]) why="killed by signal $((ec-128))" ;;
+  *) why="exit status $ec" ;;
+esac
+echo "[up=$(awk '{print int($1)}' /proc/uptime 2>/dev/null)s] $(date): agent EXITED (started by the update restart helper, pid=$bpid): code=$ec, $why" >> "/mnt/nv/streborn/setup.log" 2>/dev/null
+{
+  echo "==== agent exit (update restart helper) pid=$bpid code=$ec ($why) $(date) ===="
+  tail -n 40 "/tmp/streborn-agent.log" 2>/dev/null
+  echo ""
+} >> "/mnt/nv/streborn/logs/agent-crash.log" 2>/dev/null
+  exit 1
+fi`
+
 const goldenSwapReboot = `i=0
 while [ -d /proc/4242 ] && [ "$i" -lt 90 ]; do sleep 1; i=$((i+1)); done
 if [ -d /proc/4242 ]; then kill -9 4242 2>/dev/null; sleep 3; fi
@@ -117,7 +159,7 @@ place_binary() {
   cp "/dev/shm/streborn-ota.stage" "/mnt/nv/streborn/bin/streborn-armv7l" || return 1
   chmod 755 "/mnt/nv/streborn/bin/streborn-armv7l" 2>/dev/null
   verify_flash "/mnt/nv/streborn/bin/streborn-armv7l"
-}
+}` + goldenStageCheck + `
 killall -9 streborn-armv7l 2>/dev/null
 ok=0
 if place_binary; then
@@ -197,7 +239,7 @@ place_binary() {
   cp "/dev/shm/streborn-ota.stage" "/mnt/nv/streborn/bin/streborn-armv7l" || return 1
   chmod 755 "/mnt/nv/streborn/bin/streborn-armv7l" 2>/dev/null
   verify_flash "/mnt/nv/streborn/bin/streborn-armv7l"
-}
+}` + goldenStageCheck + `
 killall -9 streborn-armv7l 2>/dev/null
 ok=0
 if place_binary; then

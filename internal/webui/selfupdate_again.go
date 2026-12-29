@@ -24,6 +24,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/JRpersonal/streborn/internal/clocksync"
 )
 
 var (
@@ -42,30 +44,43 @@ var (
 	// updateAgainMaxAge is how old the update may be. A speaker unplugged in
 	// the middle of one and switched on days later does not start updating.
 	updateAgainMaxAge = time.Hour
+	// updateAgainNow is the wall clock the age is judged by.
+	updateAgainNow = time.Now
 )
 
 // restartForMemory restarts the speaker when the update of size bytes, waiting
-// in memory, would leave it short, and reports whether it did. The marker p
-// makes it carry on after the restart. A coprocessor Wi-Fi speaker is never
-// restarted for this: it may stay dark until it is unplugged (otarestart.go).
-func (s *Server) restartForMemory(p selfUpdatePending, size int64) bool {
+// in memory, would leave it short. The restart ends this process, so when it
+// returns the update goes on without one. The marker p makes the speaker carry
+// on after the restart. A coprocessor Wi-Fi speaker is never restarted for
+// this: it may stay dark until it is unplugged (otarestart.go). Neither is one
+// whose agent exists only in memory (ota_rescue.go): this update is what puts
+// it on the storage.
+func (s *Server) restartForMemory(p selfUpdatePending, size int64) {
 	fx := s.otaFx()
+	planned := p
 	memKB := fx.memAvailableKB()
 	if memKB < 0 || memKB*1024-size >= updateRoomyRAM {
-		return false
+		return
 	}
 	if fx.nandHasRoom(filepath.Dir(agentBinNANDPath), size) {
-		return false // the update goes straight to the flash
+		return // the update goes straight to the flash
+	}
+	if why := rebootUnsafe(s.otaSt(), fx); why != "" {
+		s.logger.Warn("self-update: short of memory, but this speaker is not restarted for it", "memAvailableKB", memKB, "why", why)
+		return
 	}
 	if mode := fx.wlanMode(); mode == otaRestartOnlyWLANMode {
 		s.logger.Info("self-update: short of memory, but this speaker is not restarted for it", "memAvailableKB", memKB, "wlanMode", mode)
-		return false
+		return
 	}
-	p.Planned = true
-	p.Resume = s.planUpdateResume(s.hushForUpload("agent-update"))
-	if err := writeJSONFile(selfUpdatePendingPath, p); err != nil {
+	planned.Planned = true
+	planned.Resume = s.planUpdateResume(s.hushForUpload("agent-update"))
+	// Without the restart the update itself finds the speaker already quiet and
+	// takes what played from here (installAgentUpload).
+	s.resumeBeforeRestart.Store(planned.Resume)
+	if err := writeJSONFile(selfUpdatePendingPath, planned); err != nil {
 		s.logger.Warn("self-update: could not prepare the restart, updating without it", "err", err)
-		return false
+		return
 	}
 	// This restart must not switch the music on (resume_standby.go).
 	if err := os.WriteFile(otaRebootMarkerPath, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
@@ -74,13 +89,17 @@ func (s *Server) restartForMemory(p selfUpdatePending, size int64) bool {
 	s.logger.Info("self-update: short of memory for this update, restarting the speaker first", "memAvailableKB", memKB, "bytes", size)
 	s.selfUpd.set("rebooting", "")
 	fx.sleep(4 * time.Second) // lets the phone read "rebooting" and the marker reach the flash
-	if err := fx.reboot(); err != nil {
-		s.logger.Warn("self-update: the speaker did not restart, updating without it", "err", err)
-		_ = os.Remove(otaRebootMarkerPath)
-		s.selfUpd.set("downloading", "agent")
-		return false
+	err := fx.reboot()
+	if err == nil {
+		// Accepted is not restarted (settleOTAHandOver waits the same way).
+		fx.sleep(otaRebootGrace)
 	}
-	return true
+	s.logger.Warn("self-update: the speaker did not restart, updating without it", "err", err)
+	_ = os.Remove(otaRebootMarkerPath)
+	if err := writeJSONFile(selfUpdatePendingPath, p); err != nil {
+		s.logger.Warn("self-update: could not take the planned restart back out of the marker", "err", err)
+	}
+	s.selfUpd.set("downloading", "agent")
 }
 
 // startUpdateAgain starts the update p over in the background and reports
@@ -92,7 +111,6 @@ func (s *Server) startUpdateAgain(p selfUpdatePending, now, msg string) bool {
 		return false
 	}
 	p.Retried = true
-	s.resumeBeforeRestart.Store(p.Resume)
 	// Written before anything else: a restart from here on must not find a
 	// marker that allows yet another attempt.
 	if err := writeJSONFile(selfUpdatePendingPath, p); err != nil {
@@ -102,6 +120,7 @@ func (s *Server) startUpdateAgain(p selfUpdatePending, now, msg string) bool {
 	if !s.selfUpd.claim() {
 		return false
 	}
+	s.resumeBeforeRestart.Store(p.Resume)
 	s.selfUpd.set("downloading", "agent") // the phone keeps following it
 	s.logger.Info("self-update: starting the update over once", "version", p.Version, "waitSec", int(updateAgainSettle/time.Second))
 	go s.updateAgain(p, msg)
@@ -120,23 +139,33 @@ func (s *Server) updateAgain(p selfUpdatePending, msg string) {
 		}
 		msg = failed
 	}
+	s.resumeBeforeRestart.Store(nil)
 	s.updateCameBackOld(p, msg)
 }
 
 // waitToUpdateAgain waits until the speaker has settled and reaches the
 // release host. False when it does not in time, or when the update is too old.
-// The age is read last: the speaker has no clock of its own and starts in 2015.
+// The speaker has no clock of its own and starts in 2015, and the network can be
+// there before the clock is set, so the age waits for a clock that makes sense.
 func (s *Server) waitToUpdateAgain(started time.Time) bool {
 	ctx := context.Background()
 	sleepCtx(ctx, updateAgainSettle)
-	for until := time.Now().Add(updateAgainWaitFor); !fleetReleaseReachable(ctx); {
+	until := time.Now().Add(updateAgainWaitFor)
+	for !fleetReleaseReachable(ctx) {
 		if time.Now().After(until) {
 			s.logger.Warn("self-update: no network for the second attempt, leaving it")
 			return false
 		}
 		sleepCtx(ctx, updateAgainProbeEvery)
 	}
-	if age := time.Since(started); age < 0 || age > updateAgainMaxAge {
+	for clocksync.Implausible(updateAgainNow()) {
+		if time.Now().After(until) {
+			s.logger.Warn("self-update: the clock was not set in time for the second attempt, leaving it")
+			return false
+		}
+		sleepCtx(ctx, updateAgainProbeEvery)
+	}
+	if age := updateAgainNow().Sub(started); age < 0 || age > updateAgainMaxAge {
 		s.logger.Info("self-update: the interrupted update is too old to start over", "ageMin", int(age/time.Minute))
 		return false
 	}
