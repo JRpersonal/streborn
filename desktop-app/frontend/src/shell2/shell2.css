@@ -1988,12 +1988,17 @@ html.ui2 .ui2-shell:has(.ui2-spk-row.is-current .u-pill[data-kind="standby"]) .u
    paused or buffering speaker keeps its word), and the time's bar gets
    shorter. */
 html.ui2 .ui2-player-now { container: ui2np / inline-size; }
-/* Above that the bitrate is measured (shell2/bitratefit.js): whole, or
-   not there. Where it would be cut ("156 kbit/…") it steps aside (#2513). */
+/* Above that the bitrate and the state word are measured
+   (shell2/bitratefit.js): whole, or not there. Where the bitrate would be cut
+   ("156 kbit/…") it steps aside (#2513), then "playing" ("pla…", #1587),
+   or the key where the word is news, such as "stream starting". A screen reader
+   still gets a hidden word: the line is the player's live region. */
 html.ui2 .ui2-player .status-main > small.now-bitrate { white-space: nowrap; }
-html.ui2 .ui2-player .status-main > small.now-bitrate.is-cut { display: none; }
-/* For one measure, never painted: the bitrate at the width of its words. */
-html.ui2 .ui2-player .status-main > small.now-bitrate.is-measuring { width: max-content; min-width: max-content; max-width: none; }
+html.ui2 .ui2-player .status-main > small:is(.now-bitrate, .now-key).is-cut { display: none; }
+html.ui2 .ui2-player .status-main > small.now-state.is-cut { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+html.ui2 .ui2-player .status-main > small.now-state.is-cut + small { margin-left: var(--u-space-1); }
+/* For one measure, never painted: a piece at the width of its words. */
+html.ui2 .ui2-player .status-main > small.is-measuring { width: max-content; min-width: max-content; max-width: none; }
 html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-start: 58px; min-height: 48px; }
 /* In the smallest window the words need the room more. */
 @container ui2np (width < 320px) {
@@ -2002,7 +2007,8 @@ html.ui2 .ui2-player .status-bar:has(.now-cover:not(.hidden)) { padding-inline-s
 }
 @container ui2np (width < 380px) {
   html.ui2 .ui2-player .status-main > small.now-bitrate { display: none; }
-  html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > .now + small:not(.now-key, .now-bitrate) { display: none; }
+  html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > small.now-state { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  html.ui2 .ui2-player .status-play:has(.track-bar:not(.hidden)) .status-main > small.now-state + small { margin-left: var(--u-space-1); }
   html.ui2 .ui2-player .track-progress .track-bar { flex-basis: 40px; width: 40px; }
   /* The link's words give way before the key's: it takes what the line
      leaves, never less than its arrow and 40px target. */

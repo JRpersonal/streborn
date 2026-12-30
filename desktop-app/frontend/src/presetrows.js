@@ -92,12 +92,14 @@ export function keyNumHTML(slot, t, esc) {
     + `<span class="visually-hidden">${esc(keyLabel(slot, t))}</span>`;
 }
 
-// nowKeyTag is the key the now-playing line names: "Key 2" or "Key 7 (1 ×2)"
-// for a lit STR key, '' when no key of the store plays.
+// nowKeyTag is the key the now-playing line names: "Key 2" or "Key 7" for a lit
+// STR key, '' when no key of the store plays. Without the press on the remote
+// ("(1 ×2)"): the line is short on room (#1587), the tooltip (nowKeyTitle) and
+// the key itself say it.
 export function nowKeyTag(activeSlot, t) {
   const n = Number(activeSlot);
   if (!Number.isInteger(n) || n < 1 || n > 2 * ROW_SIZE) return '';
-  return keyLabel(n, t);
+  return t('preset.key', { n });
 }
 
 // nowKeyTitle is that tag's tooltip in plain words: "Playing from key 2 on

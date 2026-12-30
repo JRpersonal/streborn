@@ -78,11 +78,11 @@ test.describe('a speaker with the second row of keys', () => {
     expect((await mock.last('PlaySlot')).args).toEqual([LIVING, 8888, 7]);
     await expect(page.locator('#presets .preset.playing')).toHaveCount(1);
     await expect(page.locator('#presets .preset.playing')).toContainText(PRESETS_ROW2[0].name);
-    await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.row2.key', { num: 7, n: 1 }));
+    await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.key', { n: 7 }));
     // Back on Once, the Twice tab carries the playing marker, in words too.
     await onceTab(page).click();
     await expect(page.locator('#presets .preset.playing')).toHaveCount(0);
-    await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.row2.key', { num: 7, n: 1 }));
+    await expect(page.locator('#statusMain .now-key')).toHaveText(en('preset.key', { n: 7 }));
     await expect(twiceTab(page).locator('.prt-playing')).toBeVisible();
     await expect(twiceTab(page)).toHaveAccessibleName(new RegExp(en('preset.row2.tabPlayingName')));
   });
