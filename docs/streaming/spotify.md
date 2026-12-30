@@ -1920,6 +1920,31 @@ the playing device by type only (`smartphone`), never by name; when no account
 qualifies (`no-free-account`) the line and the debug section say for each one
 why it was passed over (`skipped`).
 
+**A start that names no account** (`avoidBusyLoggedIn`). `POST /api/spotify/play`
+(an app, Home Assistant, a card of Recently played) and a key saved without an
+account play with whoever is logged in, and until 2026-12-30 skipped the check:
+a playlist started that way ended a podcast on the owner's phone. The logged-in
+account now stands in for the key's. The question is put after the engine has
+its session, costs one local call when nothing plays elsewhere, and ends the
+same three ways: another household account plays, the account is taken because
+the list is its own or nobody else is free (somebody pressed Play), or nothing
+is known and it plays as before. `GET /api/spotify/play` carries the result as
+`note`. After such a switch the other account stays logged in, as after a key.
+
+Which start asks:
+
+| Start | Asks |
+|---|---|
+| a key on the speaker or the remote, in the app, on the phone page, over the API | yes |
+| an alarm, a snooze, the repeat of a key that fell silent, a re-push after a dropped stream | yes, each is a key's start (`recallSlotClean`) |
+| `POST /api/spotify/play`, a key without an account | yes (`avoidBusyLoggedIn`) |
+| Play after a pause, the engine's resume when the speaker attaches | no, and it cannot take a session: once another device of the account plays, the engine has dropped its song and `/player/resume` has nothing to start |
+| forming a group | no Spotify start of its own: the main speaker plays on |
+| a pick in the Spotify app | no, the person moves the music there |
+
+`GET /api/spotify/elsewhere` (LAN only, `elsewhere.go`) answers the question
+without starting anything.
+
 **Learning a copied login's plan (`accountplanlearn.go`).** "Known to work"
 needs a plan, and the plan of an account used to be read only while the engine
 was logged in as it. A login copied from another speaker that never played here

@@ -18,6 +18,10 @@
 // 429, a timeout) is taken before the one that is KNOWN to be playing: the
 // first may disturb nobody, the second certainly does.
 //
+// A start that names no account (POST /api/spotify/play, a key saved without
+// one) asks the same for the account the engine is logged in as
+// (avoidBusyLoggedIn): that one would be taken away from its owner just as well.
+//
 // Reverse (the session moves away): when Spotify takes the session off the
 // speaker because another device of the same account started playing (the
 // owner's phone, a laptop, a car), and the speaker was playing a key, the
@@ -188,6 +192,11 @@ type busyState struct {
 	// account, for the apps' key note (KeyAccountBusySince).
 	keyChoice   keyAccountChoice
 	keyChoiceAt time.Time
+	// tookOverAt / tookOverWhy: the last forward decision that started with an
+	// account although it was playing on another device, and why
+	// (AccountTakenOverSince).
+	tookOverAt  time.Time
+	tookOverWhy string
 	// continued is the last reverse decision that went on with another account.
 	continuedAt                 time.Time
 	continuedBusy, continuedAs  string
@@ -805,11 +814,17 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 		}
 		return choice
 	}
+	// What the log calls the account and what is started.
+	whose, what := "the key's account", "the key"
+	if choice.key == "" {
+		whose, what = "the logged-in account", "the start"
+	}
 	base := []any{"account", anonymise.MaskAccount(target), "keyAccount", anonymise.MaskAccount(choice.key),
 		"otherDevice", ans.deviceType, "source", ans.source, "uri", uri}
 	if ok, why := m.contextPlaysForAnyone(bctx, uri); !ok {
 		m.noteBusyDecision("key-own-list", why)
-		m.logger.Info("spotify: the key's account is playing on another device, but the key holds a list only that account can play; switching to it as before",
+		m.noteTookOver(TookOverOwnList)
+		m.logger.Info("spotify: "+whose+" is playing on another device, but "+what+" holds a list only that account can play; playing with it as before",
 			append(base, "why", why)...)
 		return choice
 	}
@@ -820,7 +835,8 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 	}
 	if other == "" {
 		m.noteBusyDecision("no-free-account", pick.skippedText())
-		m.logger.Info("spotify: the key's account is playing on another device, and no other household account is free to play the key; switching to it as before",
+		m.noteTookOver(TookOverNoFreeAccount)
+		m.logger.Info("spotify: "+whose+" is playing on another device, and no other household account is free for "+what+"; playing with it as before",
 			append(base, "skipped", pick.skippedText())...)
 		return choice
 	}
@@ -830,10 +846,10 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 	if other == choice.active {
 		c.kase, c.switchTo = keyAcctBusyUseLoggedIn, ""
 	}
-	msg := "spotify: the key's account is playing on another device; the key plays with another household account so that device keeps playing"
+	msg := "spotify: " + whose + " is playing on another device; " + what + " plays with another household account so that device keeps playing"
 	if pick.free == "" {
 		c.kase = keyAcctBusyUseUnread
-		msg = "spotify: the key's account is playing on another device; no other household account is confirmed free, so the key plays with one whose state could not be read"
+		msg = "spotify: " + whose + " is playing on another device; no other household account is confirmed free, so " + what + " plays with one whose state could not be read"
 		base = append(base, "why", why, "skipped", pick.skippedText())
 	}
 	m.mu.Lock()
@@ -845,8 +861,58 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 	return c
 }
 
-// KeyAccountBusySince reports whether a key press at or after t played with
-// another household account because the key's account was playing elsewhere.
+// avoidBusyLoggedIn is avoidBusyKeyAccount for a start that names no account:
+// the account logged in now stands in for the key's. It runs once the engine
+// has a session, because only then is there an account (and its cluster) to ask
+// about, and switches the engine when another household account is to play. cur
+// is the account the start's first /status named. Costs one local call when
+// nothing plays elsewhere. The error is that of a switch that left the engine
+// without a session.
+func (m *Manager) avoidBusyLoggedIn(ctx context.Context, cur, uri string) error {
+	active := cur
+	if active == "" {
+		active = m.activeAccount()
+	}
+	choice := m.avoidBusyKeyAccount(ctx, m.chooseKeyAccount("", uri, active), uri)
+	if choice.switchTo == "" {
+		return nil
+	}
+	began := time.Now()
+	if _, err := m.switchAccountFrom(ctx, active, choice.switchTo); err != nil {
+		m.logger.Warn("spotify: account switch failed, playing with current account", "account", anonymise.MaskAccount(choice.switchTo), "err", err)
+		m.forgetBusyKeyChoice()
+	}
+	return m.ensureSessionWith(ctx, choice.switchTo, began)
+}
+
+// Why a start took an account that was playing on another device.
+const (
+	TookOverOwnList       = "own-list"        // only that account can play the list, as far as can be confirmed
+	TookOverNoFreeAccount = "no-free-account" // no other household account qualified
+)
+
+// noteTookOver keeps that a start goes on with the busy account, for
+// AccountTakenOverSince.
+func (m *Manager) noteTookOver(why string) {
+	m.mu.Lock()
+	m.busy.tookOverAt, m.busy.tookOverWhy = time.Now(), why
+	m.mu.Unlock()
+}
+
+// AccountTakenOverSince reports whether a start at or after t played with an
+// account that was playing on another device, and why no other one did.
+func (m *Manager) AccountTakenOverSince(t time.Time) (why string, ok bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.busy.tookOverAt.IsZero() || m.busy.tookOverAt.Before(t) {
+		return "", false
+	}
+	return m.busy.tookOverWhy, true
+}
+
+// KeyAccountBusySince reports whether a key press, or a start that named no
+// account, at or after t played with another household account because the
+// account it would have used was playing elsewhere.
 // busyName and playsName are what the two accounts are called (accountnames.go),
 // "" when unknown; account ids never leave the package this way.
 func (m *Manager) KeyAccountBusySince(t time.Time) (busyName, playsName string, ok bool) {

@@ -21,7 +21,8 @@ package webui
 // the playlist in the background, the way a key does, because a cold engine
 // can take more than ten seconds. How that ended is answered by GET
 // /api/spotify/play, so an app that wants to know can ask once a few seconds
-// later.
+// later. The same answer says what was done when the account was playing on
+// another device ("note", noteElsewhere).
 //
 // An agent that has this reports "spotifyContextPlay":"true" in
 // /api/agent/version.
@@ -81,6 +82,41 @@ type spotifyAPIPlayState struct {
 	code   string
 	detail string
 	at     time.Time
+	// note is what the start did about an account that was playing on another
+	// device: a key note's code or spotifyStartTookOver, "" for nothing.
+	note, noteWhy, account, playsAs string
+}
+
+// spotifyStartTookOver is the note of a start that played with the account
+// although it was playing on another device.
+const spotifyStartTookOver = "account-busy-taken-over"
+
+// noteElsewhere files what start seq, begun at since, did about an account that
+// was playing on another device: it played with another household account
+// (the code and the two display names of the key note), or it took the account
+// because nothing else could play the list.
+func (s *Server) noteElsewhere(seq uint64, since time.Time) {
+	var note, why, account, playsAs string
+	if s.spotifyKeyAccountBusySince != nil {
+		if busy, plays, ok := s.spotifyKeyAccountBusySince(since); ok {
+			note, account, playsAs = KeyOutcomeAccountBusyPlayedOther, cleanKeyOutcomeName(busy), cleanKeyOutcomeName(plays)
+		}
+	}
+	if note == "" && s.spotifyAccountTakenOverSince != nil {
+		if w, ok := s.spotifyAccountTakenOverSince(since); ok {
+			note, why = spotifyStartTookOver, w
+		}
+	}
+	if note == "" {
+		return
+	}
+	st := &s.spotifyAPIPlay
+	st.mu.Lock()
+	if seq == st.seq {
+		st.note, st.noteWhy, st.account, st.playsAs = note, why, account, playsAs
+	}
+	st.mu.Unlock()
+	s.logger.Info("control API: the Spotify account was playing on another device", "note", note, "why", why)
 }
 
 func (st *spotifyAPIPlayState) begin(uri, name string) uint64 {
@@ -88,6 +124,7 @@ func (st *spotifyAPIPlayState) begin(uri, name string) uint64 {
 	defer st.mu.Unlock()
 	st.seq++
 	st.uri, st.name, st.state, st.code, st.detail, st.at = uri, name, "starting", "", "", time.Now()
+	st.note, st.noteWhy, st.account, st.playsAs = "", "", "", ""
 	return st.seq
 }
 
@@ -116,6 +153,11 @@ func (st *spotifyAPIPlayState) answer() map[string]any {
 	}
 	if st.detail != "" {
 		out["detail"] = st.detail
+	}
+	for k, v := range map[string]string{"note": st.note, "noteWhy": st.noteWhy, "account": st.account, "playsAs": st.playsAs} {
+		if v != "" {
+			out[k] = v
+		}
 	}
 	return out
 }
@@ -261,6 +303,9 @@ func (s *Server) startSpotifyForAPI(ctx context.Context, uri, name, art string, 
 		shuffle: shuffle, repeat: repeat,
 		outcome: func(playErr error, superseded bool) {
 			state, code, detail := spotifyPlayOutcome(playErr, superseded)
+			if state == "started" {
+				s.noteElsewhere(seq, recallStart)
+			}
 			s.spotifyAPIPlay.finish(seq, state, code, detail)
 			s.logger.Info("control API: Spotify start ended", "uri", uri, "state", state, "code", code)
 		},

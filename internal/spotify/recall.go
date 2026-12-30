@@ -1395,6 +1395,14 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		m.clearSkipCut()
 		return err
 	}
+	if account == "" {
+		// A start that names no account (an app's, a key saved without one)
+		// asks the same question for the account logged in now.
+		if err := m.avoidBusyLoggedIn(ctx, cur, uri); err != nil {
+			m.clearSkipCut()
+			return err
+		}
+	}
 	retry := passedOver.kase != ""
 	// Another account plays the key if Spotify refuses this one: the apps
 	// hear of the refusal only when that fails too (refusalhold.go).

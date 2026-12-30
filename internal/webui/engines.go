@@ -344,6 +344,18 @@ type SpotifyKeyAccountBusy interface {
 	SetBusyCheckEnabled(on bool) error
 }
 
+// SpotifyAccountElsewhere tells what a start did about an account that was
+// playing on another device, and whether it is playing there now
+// (spotifyelsewhere_http.go). Without it GET /api/spotify/elsewhere answers 409.
+type SpotifyAccountElsewhere interface {
+	// AccountTakenOverSince (spotifyAccountTakenOverSince): a start at or
+	// after t played with an account that was playing on another device; why
+	// is "own-list" or "no-free-account".
+	AccountTakenOverSince(t time.Time) (why string, ok bool)
+	// Elsewhere (spotifyElsewhere): reads only.
+	Elsewhere(ctx context.Context) SpotifyElsewhere
+}
+
 // SpotifyAttachClock says when the speaker attached the Spotify stream.
 // Without it the early signal of a pair master waiting for its partner
 // (spotify_pair_wait.go) stays off.
@@ -463,6 +475,10 @@ func WithSpotify(e SpotifyEngine) Option {
 			s.spotifyKeyAccountBusySince = b.KeyAccountBusySince
 			s.spotifyBusyCheckEnabled = b.BusyCheckEnabled
 			s.spotifySetBusyCheck = b.SetBusyCheckEnabled
+		}
+		if b, ok := e.(SpotifyAccountElsewhere); ok {
+			s.spotifyAccountTakenOverSince = b.AccountTakenOverSince
+			s.spotifyElsewhere = b.Elsewhere
 		}
 		if p, ok := e.(SpotifyPauseKeeper); ok {
 			s.spotifyPauseForUser = p.PauseForUser
