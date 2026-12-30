@@ -340,6 +340,34 @@ func TestAMuteLeftBehindIsTakenBackAtTheNextPowerOn(t *testing.T) {
 			time.Sleep(time.Second)
 			clip(0)
 		}, 4},
+		{"an alarm that leaves the level alone", func(_ *testing.T, s *Server, _ *joinLevelBox) {
+			s.ring.mu.Lock()
+			s.ring.active, s.ring.since = true, time.Now()
+			s.ring.mu.Unlock()
+		}, 4},
+		{"an alarm with a level sets it itself", func(_ *testing.T, s *Server, _ *joinLevelBox) {
+			s.ring.mu.Lock()
+			s.ring.active, s.ring.since = true, time.Now()
+			s.ring.alarm.Volume = 30
+			s.ring.mu.Unlock()
+		}, 0}, // its own write is not simulated: the look must stay out of it
+		{"after an announcement the look ran into", func(t *testing.T, s *Server, b *joinLevelBox) {
+			clip := func(n int) {
+				s.clipKick.mu.Lock()
+				s.clipKick.woken = n
+				s.clipKick.mu.Unlock()
+			}
+			clip(1)
+			b.powerOnTo("UPNP", -1)
+			time.Sleep(2 * time.Second)
+			wantLevel(t, b, 4, "while the announcement without a level plays")
+			b.set(15)
+			time.Sleep(3 * time.Second)
+			b.set(0) // the level it read before the clip
+			b.power(false, 0)
+			time.Sleep(time.Second)
+			clip(0)
+		}, 4},
 		{"a client set 0 meanwhile", func(t *testing.T, s *Server, b *joinLevelBox) { putBoxVolume(t, s, 0) }, 0},
 		{"a person turned it down to 0 on an earlier power-on", func(_ *testing.T, _ *Server, b *joinLevelBox) {
 			b.power(true, 10)

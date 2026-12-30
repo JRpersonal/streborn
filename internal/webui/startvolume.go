@@ -597,6 +597,17 @@ func (s *Server) startVolumeConsoleWake(now time.Time, read bool) bool {
 	return true
 }
 
+// alarmLeavesLevel reports whether why (ownWakeForPlay) is an alarm that has no
+// level of its own.
+func (s *Server) alarmLeavesLevel(why string) bool {
+	s.ring.mu.Lock()
+	defer s.ring.mu.Unlock()
+	return why == wakeByAlarm && s.ring.alarm.Volume <= 0
+}
+
+// wakeByAlarm is ownWakeForPlay's answer for an alarm.
+const wakeByAlarm = "alarm"
+
 // ownWakeForPlay names the wake when the speaker is coming out of standby
 // because STR woke it for something the user started, "" when it is not:
 //
@@ -619,7 +630,7 @@ func (s *Server) ownWakeForPlay() string {
 	alarm := s.ring.active && time.Since(s.ring.since) < stationVolumeAlarmStart
 	s.ring.mu.Unlock()
 	if alarm {
-		return "alarm"
+		return wakeByAlarm
 	}
 	return ""
 }

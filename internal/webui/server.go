@@ -2261,7 +2261,7 @@ func (s *Server) unmuteAfterSwitchOff() {
 	}
 	in.forGroup = false // no longer a wake for the group
 	time.AfterFunc(offMutedLook, func() {
-		if s.groupWake.mustStayMuted() || s.ownWakeForPlay() != "" {
+		if why := s.ownWakeForPlay(); s.groupWake.mustStayMuted() || (why != "" && !s.alarmLeavesLevel(why)) {
 			return // a wake of STR's own or an alarm sets the level
 		}
 		ctx, cancel := quietWakeStepCtx()
@@ -2269,7 +2269,15 @@ func (s *Server) unmuteAfterSwitchOff() {
 		if quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
 			return // off again: the next power-on looks
 		}
-		if v, err := s.ownVolume(ctx); err == nil && v.Actual == 0 && s.groupWake.forgetMuteLeft() {
+		if v, err := s.ownVolume(ctx); err != nil || v.Actual != 0 {
+			return
+		}
+		_, _, left := s.groupWake.muteLeftBehind()
+		if !s.wokenForClip() {
+			// A clip puts back the 0 it found: the next power-on looks again.
+			left = s.groupWake.forgetMuteLeft()
+		}
+		if left {
 			s.restoreWokenLevel("quiet wake", "switched off and on again", in, powerOn)
 		}
 	})
