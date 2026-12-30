@@ -19,6 +19,7 @@ package webui
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
@@ -376,7 +377,9 @@ func (s *Server) zoneVolumeSet(w http.ResponseWriter, r *http.Request) {
 				failed = append(failed, m.Name)
 				mu.Unlock()
 				s.logger.Info("group volume: member did not take the change", "member", m.Name, "ip", m.IP, "err", err)
+				return
 			}
+			s.noteSingleLevel(m.IP, req.Value)
 		}(m)
 	}
 	wg.Wait()
@@ -560,6 +563,38 @@ func (s *Server) liveGroupView(ctx context.Context) ([]zoneMemberVolume, bool, o
 // few seconds after the last step; after that the members are read afresh.
 const groupStepBaseTTL = 4 * time.Second
 
+// groupStepLevels returns the levels the last group step left, and whether it
+// is recent enough for them to count.
+func (s *Server) groupStepLevels() (bool, map[string]int) {
+	s.groupBaseMu.Lock()
+	defer s.groupBaseMu.Unlock()
+	return time.Since(s.groupStepAt) < groupStepBaseTTL, maps.Clone(s.groupStepBase)
+}
+
+// noteGroupStep keeps the levels a group step wrote. keep holds on to those of
+// members it did not reach.
+func (s *Server) noteGroupStep(levels map[string]int, keep bool) {
+	s.groupBaseMu.Lock()
+	defer s.groupBaseMu.Unlock()
+	if s.groupStepBase == nil || !keep {
+		s.groupStepBase = map[string]int{}
+	}
+	maps.Copy(s.groupStepBase, levels)
+	s.groupStepAt = time.Now()
+}
+
+// noteSingleLevel tells the group step that one speaker was set on its own
+// since: the next step within groupStepBaseTTL starts from this level. It used
+// to start from the one before, so turning a speaker down and then moving the
+// group by one brought that speaker back to its old level (#2929).
+func (s *Server) noteSingleLevel(ip string, level int) {
+	s.groupBaseMu.Lock()
+	defer s.groupBaseMu.Unlock()
+	if _, ok := s.groupStepBase[ip]; ok {
+		s.groupStepBase[ip] = level
+	}
+}
+
 // zoneVolumeStep moves every member of the group by delta, from the levels
 // the members are at (or were just sent). One request per step, serialised,
 // and the reply carries the levels that were written, so the page can draw
@@ -582,7 +617,7 @@ func (s *Server) zoneVolumeStep(w http.ResponseWriter, r *http.Request, delta in
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 8*time.Second)
 	defer cancel()
 
-	fresh := time.Since(s.groupStepAt) < groupStepBaseTTL
+	fresh, lastStep := s.groupStepLevels()
 	// Base per member: the level the previous step wrote when that was
 	// moments ago, otherwise the level the member reports now.
 	var wg sync.WaitGroup
@@ -590,7 +625,7 @@ func (s *Server) zoneVolumeStep(w http.ResponseWriter, r *http.Request, delta in
 	for i := range members {
 		base[i] = -1
 		if fresh {
-			if v, ok := s.groupStepBase[members[i].IP]; ok {
+			if v, ok := lastStep[members[i].IP]; ok {
 				base[i] = v
 				continue
 			}
@@ -636,13 +671,7 @@ func (s *Server) zoneVolumeStep(w http.ResponseWriter, r *http.Request, delta in
 		}(members[i], want)
 	}
 	wg.Wait()
-	if s.groupStepBase == nil || !fresh {
-		s.groupStepBase = map[string]int{}
-	}
-	for ip, v := range next {
-		s.groupStepBase[ip] = v
-	}
-	s.groupStepAt = time.Now()
+	s.noteGroupStep(next, fresh)
 
 	loudest, sum, n := -1, 0, 0
 	for _, m := range members {

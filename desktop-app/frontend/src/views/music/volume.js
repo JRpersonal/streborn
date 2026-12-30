@@ -1,14 +1,13 @@
 // views/music/volume.js: the volume slider of the Music view with its +/- buttons,
 // wheel, mute, the stereo-pair scope and the sync from the speaker.
 
-import { BoxSettings, setBoxMute, SetBoxVolume } from '../../api.js';
+import { BoxSettings, setBoxMute } from '../../api.js';
 import { sameBoxIdentity } from '../../groups.js';
 import { t } from '../../i18n/index.js';
 import { muteAfterPress, muteView } from '../../mutebutton.js';
 import { mainMuteIsGroups, pressGroupMute, setMainMutePainter } from './mainmute.js';
 import {
   createPairVolume,
-  makePerHostThrottle,
   notePairRead,
   pairAnchored,
   pairLevelsFor,
@@ -20,7 +19,7 @@ import { pairDisplayName } from '../../stereoNames.js';
 import { WHEEL_END, WHEEL_MIN_STEP_MS, WHEEL_START, steppedValue } from '../../sliderwheel.js';
 import { $ } from '../../utils.js';
 import { setHTMLIfChanged } from '../../domwrite.js';
-import { throttledSetVolume } from '../settings.js';
+import { setSpeakerVolume } from '../../speakervolume.js';
 import { showVolumeValue, stepNeedsFreshRead } from './volumestep.js';
 import { scheduleWakeVolumeRereads } from './wakevolume.js';
 
@@ -51,9 +50,8 @@ let musicVolSyncedAt = 0;
 // buttons or the wheel (sendMusicVolume). The re-reads after a wake leave a
 // level the user set since alone (rereadMusicVolumeAfterWake).
 let musicVolUserAt = 0;
-// Per-speaker throttle: the shared throttledSetVolume holds one pending call,
-// and two halves fed through it in turn would lose one half's level.
-export const pairSetVolume = makePerHostThrottle(SetBoxVolume);
+// The halves of a pair go through the same per-speaker throttle.
+export const pairSetVolume = setSpeakerVolume;
 state.desiredPairLevels = null;
 
 export function currentPairTarget() {
@@ -106,7 +104,7 @@ function sendMusicVolume(box, pct) {
     syncMusicTabVolumeFromBox();
   }
   state.desiredPairLevels = null;
-  throttledSetVolume(box.host, box.port, pct);
+  setSpeakerVolume(box.host, box.port, pct);
 }
 
 // readMusicVolume reads what the slider should show for box: its own settings,
@@ -217,6 +215,11 @@ export async function syncMusicTabVolumeFromBox() {
   if (!playerOnScreen({ view: state.view, persistentPlayer: !!state.ui2Shell, otaInProgress: !!state.otaInProgress })) return;
   if (state.musicVolBusy) return;
   if (Date.now() < (state.musicVolUntil || 0)) return;
+  // A speaker that takes seconds to answer still reports the level from before
+  // the write, and painting it sent the thumb back to a level the drag had
+  // only passed through (#2929).
+  const askedAt = Date.now();
+  if (setSpeakerVolume.touchedSince(askedAt - 1200)) return;
   try {
     // On a stereo pair this reads both halves (readMusicVolume).
     const r = await readMusicVolume(box);
@@ -234,6 +237,7 @@ export async function syncMusicTabVolumeFromBox() {
     // The user may have started dragging during the round trip; re-check the
     // drag guards so the reply cannot yank the thumb from under them.
     if (state.musicVolBusy || Date.now() < (state.musicVolUntil || 0)) return;
+    if (setSpeakerVolume.touchedSince(askedAt)) return;
     const vol = musicVolumeLevel(r);
     if (typeof vol !== 'number') return;
     musicVolSyncedAt = Date.now();
@@ -387,13 +391,17 @@ export function mountVolume() {
         stepPending += delta;
         return;
       }
-      if (stepNeedsFreshRead(Date.now(), musicVolSyncedAt)) {
+      // While a level is on its way the slider is ahead of the speaker, and a
+      // read would step from the level before it: one press of "-" after a drag
+      // from 60 down to 20 sent 59 (#2929).
+      const askedAt = Date.now();
+      if (!setSpeakerVolume.touchedSince(askedAt - 1200) && stepNeedsFreshRead(askedAt, musicVolSyncedAt)) {
         stepReading = true;
         stepPending = delta;
         try {
           const r = await readMusicVolume(box);
           const vol = sameBoxIdentity(state.currentBox, box) ? musicVolumeLevel(r) : null;
-          if (typeof vol === 'number') {
+          if (typeof vol === 'number' && !setSpeakerVolume.touchedSince(askedAt)) {
             musicVolEl.value = String(vol);
             showVolumeValue(musicVolValEl, String(vol), t);
             musicVolSyncedAt = Date.now();

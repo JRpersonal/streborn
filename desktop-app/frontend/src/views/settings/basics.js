@@ -31,6 +31,7 @@ import {
   readBoxBalanceInfo,
   writeBoxBalance,
 } from '../../api.js';
+import { setSpeakerVolume } from '../../speakervolume.js';
 import { deps, withButtonPending, wireCombobox, formatRel, reportError, reportDone, reportWarn, settingsBoxLabel } from './shared.js';
 import { saveBoxLanguage } from '../../boxlanguage.js';
 import { sanitizeSpeakerName } from '../../speakername.js';
@@ -354,7 +355,7 @@ function makeOneInFlightThrottle(fn) {
 // settings sliders use them here, and the music view imports them from this
 // module (the volume controls there share the exact same throttle). Exported so
 // main.js's music view can reuse the single shared instance.
-export const throttledSetVolume = makeOneInFlightThrottle(SetBoxVolume);
+export const throttledSetVolume = setSpeakerVolume;
 export const throttledSetBass = makeOneInFlightThrottle(SetBoxBass);
 
 const debouncedSetVolume = debounce(async (box) => {

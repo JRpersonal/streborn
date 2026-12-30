@@ -125,17 +125,27 @@ export function pairLevelsFor(st, key, hosts, pct) {
 // it two halves in turn would drop whichever half was queued first and leave it
 // behind. Here each host collapses its own burst to its latest level, and the
 // two halves never wait for each other.
-export function makePerHostThrottle(fn) {
+//
+// touchedSince(at) says whether a write is still out or waiting, or was sent or
+// answered at or after that time: a level read from a speaker since then may be
+// one the user has already moved past.
+//
+// note(host, level) hears every level as it is asked for, and null when the
+// newest one for that speaker was not taken: its level is then unknown.
+export function makePerHostThrottle(fn, note = () => {}) {
   const slots = new Map();
+  let lastAt = 0;
   const fire = async (host, args) => {
     const slot = slots.get(host);
     slot.inFlight = true;
     try {
       await fn(...args);
     } catch (e) {
-      console.warn('pair volume update failed', e);
+      console.warn('volume update failed', e);
+      if (!slot.pending) note(host, null);
     } finally {
       slot.inFlight = false;
+      lastAt = Date.now();
       if (slot.pending) {
         const next = slot.pending;
         slot.pending = null;
@@ -143,11 +153,15 @@ export function makePerHostThrottle(fn) {
       }
     }
   };
-  return (...args) => {
+  const send = (...args) => {
     const host = args[0];
+    lastAt = Date.now();
+    note(host, args[2]);
     if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null });
     const slot = slots.get(host);
     if (slot.inFlight) { slot.pending = args; return; }
     fire(host, args);
   };
+  send.touchedSince = (at) => lastAt >= at || [...slots.values()].some((slot) => slot.inFlight);
+  return send;
 }

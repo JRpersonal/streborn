@@ -96,9 +96,10 @@ type Server struct {
 	// (internal/region); nil on builds that do not wire it.
 	regionRes *region.Resolver
 	// Group volume step bookkeeping (zoneVolumeStep): the levels the last
-	// step wrote per member IP, and when. Guarded by groupStepMu, which also
-	// serialises the steps themselves.
+	// step wrote per member IP, and when, guarded by groupBaseMu.
+	// groupStepMu serialises the steps themselves.
 	groupStepMu   sync.Mutex
+	groupBaseMu   sync.Mutex
 	groupStepBase map[string]int
 	groupStepAt   time.Time
 	// groupWake is the quiet-wake bookkeeping: the level a member wake for a

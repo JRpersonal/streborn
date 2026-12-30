@@ -195,7 +195,7 @@ func TestPhoneRemoteGroupVolumeHoldsSentValue(t *testing.T) {
 	// The group slider sends a STEP and lets the agent compute every member's
 	// level from what the members report (#726: six releases of a page-side
 	// baseline that sprang back or moved two steps for one press).
-	if !strings.Contains(indexHTML, "{ delta: delta }") {
+	if !strings.Contains(jsFunc(t, "groupStep"), "volCall('/api/box/zone/volume', 'POST', { delta: w.delta })") {
 		t.Error("the group slider no longer sends a delta step to the agent")
 	}
 	if strings.Contains(indexHTML, "captureGroupBaseline") {

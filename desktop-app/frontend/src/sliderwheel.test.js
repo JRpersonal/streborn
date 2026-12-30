@@ -318,7 +318,7 @@ describe('who uses it', () => {
 
   it('the group sliders hold the poll off and take their baseline as for a drag', () => {
     const group = fileSource('views/music/group.js');
-    expect(group).toMatch(/vol\.addEventListener\(WHEEL_START, \(\) => \{\s*groupPanelState\.dragging = true;\s*captureGroupBaseline/);
-    expect(group).toContain('el.addEventListener(WHEEL_END, endMemberDrag)');
+    expect(group).toMatch(/vol\.addEventListener\(WHEEL_START, \(\) => \{\s*beginGroupDrag\(vol\);\s*captureGroupBaseline/);
+    expect(group).toContain('el.addEventListener(WHEEL_END, () => endGroupDrag(el))');
   });
 });
