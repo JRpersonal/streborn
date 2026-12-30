@@ -414,7 +414,7 @@ func TestTheMainSpeakerLeavesASwitchedOffMemberOut(t *testing.T) {
 			}
 			return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(""))}, nil
 		})}
-		join := wakeMemberAgentAt(context.Background(), client, "192.0.2.2", slog.New(slog.DiscardHandler), memberWakePath)
+		join := (&Server{}).wakeMemberAgentAt(context.Background(), client, "192.0.2.2", slog.New(slog.DiscardHandler), memberWakePath)
 		if join != tc.join || asks != tc.asks {
 			t.Errorf("status %d, error %v: join = %v after %d request(s), want %v after %d", tc.status, tc.err, join, asks, tc.join, tc.asks)
 		}

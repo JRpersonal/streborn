@@ -267,7 +267,7 @@ func (s *Server) purgePeerZones(self boxapi.ZoneMember, members []boxapi.ZoneMem
 			// :17008 is the externally reachable agent entry on every chassis
 			// (see mirrorStreamPort); plain :8888 covers agents where the
 			// REDIRECT is not in place.
-			for _, port := range []string{"17008", "8888"} {
+			for _, port := range s.agentPorts(ip) {
 				req, rerr := http.NewRequestWithContext(ctx, http.MethodPost,
 					"http://"+net.JoinHostPort(ip, port)+"/api/box/zone/purge", strings.NewReader(string(body)))
 				if rerr != nil {
@@ -280,6 +280,7 @@ func (s *Server) purgePeerZones(self boxapi.ZoneMember, members []boxapi.ZoneMem
 				}
 				resp.Body.Close()
 				if resp.StatusCode == http.StatusOK {
+					s.noteAgentPort(ip, port)
 					s.logger.Info("zone: peer's persisted zone purged", "peer", ip)
 					return
 				}

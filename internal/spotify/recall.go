@@ -1594,15 +1594,6 @@ func (m *Manager) recallRestartedRecently() bool {
 // SetOnActivate wires the callback that points the box at the Spotify stream
 // when the user starts playback from the Spotify app while the box is on
 // another source (#14).
-// SetGroupSlaveIPsFn wires a provider for the LAN IPs of the multiroom
-// followers this box leads, so a Spotify Connect volume change is mirrored to
-// the whole group, not just the master.
-func (m *Manager) SetGroupSlaveIPsFn(fn func() []string) {
-	m.mu.Lock()
-	m.groupSlaveIPsFn = fn
-	m.mu.Unlock()
-}
-
 func (m *Manager) SetOnActivate(f func(context.Context)) {
 	m.mu.Lock()
 	m.onActivate = f

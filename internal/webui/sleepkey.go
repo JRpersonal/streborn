@@ -178,7 +178,7 @@ func (s *Server) sleepPushPeer(ctx context.Context, ip string, msg sleepPeerMsg)
 	}
 	body, _ := json.Marshal(msg)
 	var lastErr error
-	for _, port := range []string{"17008", "8888"} {
+	for _, port := range s.agentPorts(ip) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 			"http://"+net.JoinHostPort(ip, port)+"/api/display/sleep", bytes.NewReader(body))
 		if err != nil {
@@ -193,6 +193,7 @@ func (s *Server) sleepPushPeer(ctx context.Context, ip string, msg sleepPeerMsg)
 		_, _ = io.Copy(io.Discard, resp.Body)
 		_ = resp.Body.Close()
 		if resp.StatusCode < 300 {
+			s.noteAgentPort(ip, port)
 			return nil
 		}
 		lastErr = fmt.Errorf("port %s: status %d", port, resp.StatusCode)

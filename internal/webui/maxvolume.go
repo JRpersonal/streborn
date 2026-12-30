@@ -17,6 +17,10 @@
 //     of a second the round trip takes; nothing on the agent side can stop a
 //     key press inside the firmware before it acts.
 //
+// While a wake of STR's own holds the speaker muted, the second layer keeps it
+// muted instead of writing the ceiling: the ceiling is a level too, and it made
+// the speaker audible in the middle of a quiet wake for its group.
+//
 // A STOCK speaker (or one whose agent is down) has no ceiling at all. The
 // limit lives with the agent, which is also why it is per speaker.
 
@@ -29,6 +33,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -114,15 +119,16 @@ func (s *Server) turnDownToMax(level, limit int) {
 		recheck = maxVolumeRecheck
 	}
 	for round := 0; round < maxVolumeRounds; round++ {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		err := s.setOwnLevel(ctx, limit)
-		cancel()
+		to, done, err := s.turnDownOnce(limit)
+		if done {
+			return
+		}
 		if err != nil {
 			s.logger.Warn("max volume: could not turn the speaker back down", "err", err, "level", level, "max", limit)
 			return
 		}
 		if round == 0 {
-			s.logger.Info("max volume: turned the speaker back down", "from", level, "to", limit)
+			s.logger.Info("max volume: turned the speaker back down", "from", level, "to", to)
 		}
 		time.Sleep(recheck)
 		s.maxVolumeMu.Lock()
@@ -134,6 +140,63 @@ func (s *Server) turnDownToMax(level, limit int) {
 		level = last
 	}
 	s.logger.Warn("max volume: the speaker kept going above the ceiling", "level", level, "max", limit, "rounds", maxVolumeRounds)
+}
+
+// turnLock is a mutex held across a write to the speaker. A channel rather than
+// a sync.Mutex so a fake-time test (testing/synctest) can wait on it.
+type turnLock struct {
+	once sync.Once
+	ch   chan struct{}
+}
+
+func (l *turnLock) lock() {
+	l.once.Do(func() { l.ch = make(chan struct{}, 1) })
+	l.ch <- struct{}{}
+}
+
+func (l *turnLock) unlock() { <-l.ch }
+
+// turnDownOnce is one write of the turn-down loop. It shares wokenLevelTurn with
+// the restore of a muted wake, so the two never write over each other: done is
+// true when the restore brought the level under the ceiling meanwhile.
+func (s *Server) turnDownOnce(limit int) (to int, done bool, err error) {
+	s.wokenLevelTurn.lock()
+	defer s.wokenLevelTurn.unlock()
+	s.maxVolumeMu.Lock()
+	last := s.maxVolumeLast
+	s.maxVolumeMu.Unlock()
+	if last <= limit {
+		return 0, true, nil
+	}
+	to = limit
+	if s.groupWake.mustStayMuted() {
+		to = s.heldTurnDownLevel(limit)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return to, false, s.setOwnLevel(ctx, to)
+}
+
+// heldTurnDownLevel is where a level above the ceiling goes while a wake holds
+// the speaker: back to the level a client set meanwhile, to the ceiling when a
+// person turned it up, and back to the mute when nobody did.
+func (s *Server) heldTurnDownLevel(limit int) int {
+	since := s.groupWake.heldSince()
+	if v := s.newPlayLevel.clientLevelSince(since); v > 0 {
+		return min(v, limit)
+	}
+	if s.newPlayLevel.userChangedSince(since) || s.groupWake.levelAskedFor() {
+		return limit
+	}
+	return 0
+}
+
+// noteLevelUnderCeiling tells the turn-down loop the level STR just wrote,
+// ahead of the speaker's own frame for it.
+func (s *Server) noteLevelUnderCeiling(level int) {
+	s.maxVolumeMu.Lock()
+	s.maxVolumeLast = level
+	s.maxVolumeMu.Unlock()
 }
 
 // handleMaxVolume reads or sets the per-box ceiling.

@@ -101,7 +101,7 @@ func (s *Server) sendMemberStarted(ctx context.Context, ip string, body []byte) 
 	if !isLANPeer(ip) {
 		return false, false
 	}
-	for _, port := range []string{"17008", "8888"} {
+	for _, port := range s.agentPorts(ip) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 			"http://"+net.JoinHostPort(ip, port)+"/api/group/member-started", strings.NewReader(string(body)))
 		if err != nil {
@@ -120,6 +120,7 @@ func (s *Server) sendMemberStarted(ctx context.Context, ip string, body []byte) 
 		if resp.StatusCode != http.StatusOK {
 			continue // an older agent without the endpoint answers 404
 		}
+		s.noteAgentPort(ip, port)
 		return derr == nil && out.Member, true
 	}
 	return false, false
