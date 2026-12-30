@@ -139,7 +139,8 @@ func (e *busyEngine) snapshot() (plays []map[string]any, mints []string) {
 }
 
 // busyWorld wires a manager to the three fakes. players maps an account to its
-// Web API answer ("" = 204, nothing plays, "429" = Spotify's rate limit), me an
+// Web API answer ("" = 204, nothing plays, "429" = Spotify's rate limit,
+// "hang" = no answer), me an
 // account to the plan /v1/me answers for it ("" = 404, "429" as above), state the
 // same for the client endpoint's product state, where "403" is that status.
 type busyWorld struct {
@@ -172,6 +173,13 @@ func newBusyWorld(t *testing.T, w busyWorld) (*Manager, *busyEngine, *syncBuf) {
 	web := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		acct := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer tok-")
 		body := w.players[acct]
+		if body == "hang" {
+			select {
+			case <-r.Context().Done():
+			case <-time.After(5 * time.Second):
+			}
+			return
+		}
 		if r.URL.Path == "/v1/me" || r.URL.Path == "/state" {
 			body = w.me[acct]
 			if r.URL.Path == "/state" {

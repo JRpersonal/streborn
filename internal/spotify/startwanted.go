@@ -2,6 +2,7 @@ package spotify
 
 import (
 	"context"
+	"time"
 
 	"github.com/JRpersonal/streborn/anonymise"
 )
@@ -36,18 +37,21 @@ func (startSupersededError) StartSuperseded() bool { return true }
 
 type startWantedKey struct{}
 
+// startMark is what the counters said when a start began.
+type startMark struct{ asked, starts uint64 }
+
 // withStartWanted marks ctx with what was asked for last, now.
 func (m *Manager) withStartWanted(ctx context.Context) context.Context {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return context.WithValue(ctx, startWantedKey{}, m.busy.asked)
+	return context.WithValue(ctx, startWantedKey{}, startMark{m.busy.asked, m.busy.starts})
 }
 
 // startOfLocked is the start ctx belongs to, the newest one for a ctx without a
 // mark. Caller holds m.mu.
 func (m *Manager) startOfLocked(ctx context.Context) uint64 {
-	if n, ok := ctx.Value(startWantedKey{}).(uint64); ok {
-		return n
+	if at, ok := ctx.Value(startWantedKey{}).(startMark); ok {
+		return at.asked
 	}
 	return m.busy.asked
 }
@@ -59,8 +63,15 @@ func (m *Manager) startOvertaken(ctx context.Context) bool {
 	return m.startOfLocked(ctx) != m.busy.asked
 }
 
-// standDown logs that the start of uri ends here.
-func (m *Manager) standDown(uri string) error {
+// standDown ends the start of uri here. The cut it armed (ArmRecallCut) waits
+// for a song that will not come and goes with it, unless a newer start is under
+// way: then the cut is that one's.
+func (m *Manager) standDown(ctx context.Context, uri string) error {
+	m.mu.Lock()
+	if at, ok := ctx.Value(startWantedKey{}).(startMark); ok && at.starts == m.busy.starts {
+		m.skipCutUntil = time.Time{}
+	}
+	m.mu.Unlock()
 	m.logger.Info("spotify: something newer was asked for while this start was still checking its account; not loading it", "uri", uri,
 		"loggedIn", anonymise.MaskAccount(m.activeAccount()))
 	return ErrStartSuperseded
@@ -69,7 +80,7 @@ func (m *Manager) standDown(uri string) error {
 // playIfWanted is Play for a start that may have been overtaken by now.
 func (m *Manager) playIfWanted(ctx context.Context, uri string, opts PlayOptions) error {
 	if m.startOvertaken(ctx) {
-		return m.standDown(uri)
+		return m.standDown(ctx, uri)
 	}
 	return m.Play(ctx, uri, opts)
 }

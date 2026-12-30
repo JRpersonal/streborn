@@ -1884,6 +1884,14 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 	// in the same breath: the fresh attachment must never be fed the OLD
 	// track's audio while the new context loads (the 20+s same-preset
 	// re-press, live Portable 2026-08-21).
+	//
+	// Not for a press a newer one has replaced: the first half of a double
+	// press would count as asked for after row 2's start, and that one would
+	// stand down for it.
+	if h.pressSeq.Load() != seq {
+		h.logger.Info("spotify recall superseded before it began, standing down", "slot", slot)
+		return
+	}
 	h.spotify.SetRecalling()
 	h.spotify.ArmRecallCut()
 	armedAt := time.Now()

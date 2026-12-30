@@ -1373,7 +1373,7 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 			passedOver = keyAccountChoice{} // not played with its own account: no retry
 		}
 		if m.startOvertaken(ctx) {
-			return m.standDown(uri)
+			return m.standDown(ctx, uri)
 		}
 		if choice.switchTo != "" {
 			if choice.busy != "" {
@@ -1504,6 +1504,7 @@ func (m *Manager) setRecalling(asked bool) {
 	m.mu.Lock()
 	if asked {
 		m.busy.asked++
+		m.busy.starts++
 	}
 	// A recall is a new play intent: an earlier user stop no longer stands.
 	m.clearUserStopLocked()

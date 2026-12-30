@@ -107,6 +107,10 @@ var (
 	// asideCheckBudget bounds what a start asks before the speaker goes back
 	// to the account set aside.
 	asideCheckBudget = 4 * time.Second
+	// listCheckBudget bounds the question whether anyone can play the list,
+	// which such a start asks first and apart from asideCheckBudget: a Web API
+	// that hangs must not make a public playlist look private.
+	listCheckBudget = 3 * time.Second
 	// takeoverSettle is how long the reverse path waits after the engine
 	// reported the transfer before it reads who took the session: long enough
 	// for the cluster update to land and for a running recall's own check
@@ -206,6 +210,8 @@ type busyState struct {
 	// asked counts what somebody asked the speaker for (startwanted.go);
 	// keyChoiceFor / tookOverFor are the start those notes belong to.
 	asked, keyChoiceFor, tookOverFor uint64
+	// starts is asked for Spotify starts alone (standDown).
+	starts uint64
 	// aside is the account another one stands in for (accountaside.go), read
 	// from its file once.
 	aside       accountAside
@@ -891,16 +897,21 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 // only then is there an account (and its cluster) to ask about, and switches the
 // engine when another account is to play. cur is the account the start's first
 // /status named. Costs one local call when nothing plays elsewhere and no
-// account is set aside. The error is ErrStartSuperseded, or that of a switch
-// that left the engine without a session.
+// account is set aside. The error is ErrStartSuperseded, that of a switch that
+// left the engine without a session, or that of an own list (Liked Songs) whose
+// account cannot be logged in: under another one it would be another list.
 func (m *Manager) avoidBusyLoggedIn(ctx context.Context, cur, uri string) error {
 	active := cur
 	if active == "" {
 		active = m.activeAccount()
 	}
+	owner, err := m.ownListAside(uri, active)
+	if err != nil {
+		return err
+	}
 	choice := m.chooseLoggedIn(ctx, uri, active)
 	if m.startOvertaken(ctx) {
-		return m.standDown(uri)
+		return m.standDown(ctx, uri)
 	}
 	if choice.switchTo == "" {
 		return nil
@@ -917,6 +928,14 @@ func (m *Manager) avoidBusyLoggedIn(ctx context.Context, cur, uri string) error 
 	}
 	if serr := m.ensureSessionWith(ctx, choice.switchTo, began); serr != nil {
 		return serr
+	}
+	if owner != "" {
+		if m.startOvertaken(ctx) {
+			return m.standDown(ctx, uri)
+		}
+		if err := m.ownListReady(ctx, owner, uri); err != nil {
+			return err
+		}
 	}
 	switch {
 	case choice.busy == "" && err == nil && switched:

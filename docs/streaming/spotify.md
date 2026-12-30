@@ -1936,14 +1936,23 @@ After such a switch the other account stays logged in. So that the next start
 without an account does not run as the wrong person, the speaker remembers whom
 it set aside (`accountaside.go`, file `sp-accounts/account-set-aside`) and goes
 back to that account when the list is its own or not confirmed public, or once
-it is confirmed not playing. A pick in the Spotify app, and a key that plays
-with its own account, end the memory. While an account is set aside such a start
-asks Spotify about it, at most 4 s.
+it is confirmed not playing. A pick in the Spotify app, a key that plays
+with its own account, and a login copied here from another speaker end the
+memory. A pick that arrives while a start is still loading does not: it looks
+like that start's own echo, so only the next pick counts. While an account is
+set aside such a start asks first whether anyone can play the list (at most 3 s,
+once per playlist), then Spotify about the account (at most 4 s).
+
+Liked Songs never play as the stand-in in that state, they would be the
+stand-in's. When the account set aside cannot be logged in here (no usable login,
+refused, free), the start ends with `spotify-not-logged-in`; when the switch back
+fails, with `spotify-not-reachable`.
 
 **A start that is no longer wanted** (`startwanted.go`). The checks and a switch
 can take seconds. When another start, a stop or another source comes in that
 time, the older start ends without switching, loading or leaving a note
-(`ErrStartSuperseded`); this holds for keys too.
+(`ErrStartSuperseded`); this holds for keys too. It also takes back the cut it
+armed for its first song, unless a newer start is under way.
 
 Which start asks:
 

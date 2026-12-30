@@ -1191,6 +1191,7 @@ func (m *Manager) ImportCredential(ctx context.Context, data []byte) error {
 	} else if err := writeFileAtomic(filepath.Join(m.configDir, "credentials.json"), data, 0o600); err != nil {
 		return err
 	}
+	m.dropAccountAside("a login was copied here from another speaker")
 	m.logger.Info("spotify: imported credential from another speaker, restarting go-librespot")
 	m.mu.Lock()
 	restart := m.runCancel

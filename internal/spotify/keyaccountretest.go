@@ -138,7 +138,7 @@ func (m *Manager) playWithPassedOverChoice(ctx context.Context, uri string, c ke
 	m.logger.Info("spotify: the key's own account still cannot stream on this speaker's engine; playing the key with the account it used before",
 		"keyAccount", anonymise.MaskAccount(c.key), "playsAs", anonymise.MaskAccount(c.plays), "why", why)
 	if m.startOvertaken(ctx) {
-		return m.standDown(uri)
+		return m.standDown(ctx, uri)
 	}
 	m.noteRefusalReplay()
 	began := time.Now()

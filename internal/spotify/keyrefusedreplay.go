@@ -83,7 +83,7 @@ func (m *Manager) replayKeyAfterOwnAccountRefused(ctx context.Context, uri, key 
 	m.noteKeyAccountChoice(next)
 	next = m.avoidBusyKeyAccount(ctx, next, uri)
 	if m.startOvertaken(ctx) {
-		return true, m.standDown(uri)
+		return true, m.standDown(ctx, uri)
 	}
 	if next.switchTo == "" || next.switchTo == key {
 		return false, nil

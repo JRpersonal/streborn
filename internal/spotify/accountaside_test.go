@@ -103,6 +103,11 @@ func TestAccountSetAsideIsForgotten(t *testing.T) {
 		"a tap in the Spotify app": func(t *testing.T, m *Manager) {
 			m.noteTapLoginLine(`level=info msg="accepted zeroconf from Phone"`, time.Now())
 		},
+		"a login copied from another speaker": func(t *testing.T, m *Manager) {
+			if err := m.ImportCredential(context.Background(), []byte(`{"username":"`+busyThirdAcct+`","data":"bG9naW4="}`)); err != nil {
+				t.Fatal(err)
+			}
+		},
 		"a key of the stand-in": func(t *testing.T, m *Manager) { startNow(t, m, publicList, busyOtherAcct) },
 		"the login was removed": func(t *testing.T, m *Manager) {
 			if _, err := m.ForgetLogin(busyKeyAcct); err != nil {
@@ -182,10 +187,11 @@ func TestAccountSetAsideChain(t *testing.T) {
 // start neither switches nor loads, and its note does not land on the newer one.
 func TestStartStandsDownWhenOvertaken(t *testing.T) {
 	const newer = "spotify:album:0albumalbumalbumalbum1"
+	newerStart := func(m *Manager) { m.SetRecalling(); m.ArmRecallCut() }
 	overtake := map[string]func(m *Manager){
 		"another source": func(m *Manager) { m.SwitchedAway(context.Background()) },
 		"a stop":         func(m *Manager) { m.UserStopped(context.Background(), "stop") },
-		"a newer start":  func(m *Manager) { m.SetRecalling() },
+		"a newer start":  newerStart,
 	}
 	for _, account := range []string{"", busyKeyAcct} {
 		for name, during := range overtake {
@@ -200,7 +206,7 @@ func TestStartStandsDownWhenOvertaken(t *testing.T) {
 					return SpeakerAccounts{}
 				})
 				at := time.Now()
-				m.SetRecalling()
+				newerStart(m)
 				err := m.PlayAccount(context.Background(), publicList, account, PlayOptions{})
 				if !errors.Is(err, ErrStartSuperseded) {
 					t.Fatalf("err = %v, want ErrStartSuperseded", err)
@@ -210,6 +216,10 @@ func TestStartStandsDownWhenOvertaken(t *testing.T) {
 				}
 				if _, _, ok := m.KeyAccountBusySince(at); ok {
 					t.Fatal("its note counts for the newer one")
+				}
+				// Its cut waits for a song that never comes; a newer start's is its own.
+				if armed := m.skipCutArmed(); armed != (name == "a newer start") {
+					t.Fatalf("the skip cut is armed: %v", armed)
 				}
 			})
 		}
@@ -284,5 +294,55 @@ func TestHangingEngineDelaysAStartBriefly(t *testing.T) {
 	c := m.avoidBusyKeyAccount(context.Background(), m.chooseKeyAccount("", publicList, busyKeyAcct), publicList)
 	if took := time.Since(began); took > time.Second || c.switchTo != "" {
 		t.Fatalf("took %v, choice %+v", took, c)
+	}
+}
+
+// A Web API that hangs says nothing about the list: a public playlist the
+// speaker has not seen before stays with the stand-in.
+func TestHangingWebAPIKeepsThePublicPlaylistWithTheStandIn(t *testing.T) {
+	old := asideCheckBudget
+	asideCheckBudget = 300 * time.Millisecond
+	t.Cleanup(func() { asideCheckBudget = old })
+	m, e, players := asideWorld(t)
+	startNow(t, m, "spotify:album:0albumalbumalbumalbum1", "")
+	players[busyKeyAcct] = "hang"
+	startNow(t, m, publicList, "")
+	if e.user() != busyOtherAcct {
+		t.Fatalf("the busy account was taken back: %q", e.user())
+	}
+}
+
+// Liked Songs of the account set aside never play as the stand-in, whose Liked
+// Songs those would be.
+func TestLikedSongsNeverPlayAsTheStandIn(t *testing.T) {
+	cases := map[string]struct {
+		broken func(m *Manager, e *busyEngine)
+		want   error
+	}{
+		"the switch back fails": {func(_ *Manager, e *busyEngine) { e.stuck = busyOtherAcct }, ErrSpotifyNotReachable},
+		"its login is unusable": {func(m *Manager, _ *busyEngine) { _ = os.Remove(filepath.Join(m.credStore, busyKeyAcct+".json")) }, ErrKeyAccountNoLogin},
+		"it is free by now": {func(m *Manager, _ *busyEngine) {
+			m.mu.Lock()
+			m.accountPlans[busyKeyAcct] = rememberedPlan{Product: "free"}
+			m.mu.Unlock()
+		}, ErrKeyAccountNoLogin},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			m, e, _ := asideWorld(t)
+			startNow(t, m, publicList, "")
+			tc.broken(m, e)
+			m.SetRecalling()
+			m.ArmRecallCut()
+			if err := m.PlayAccount(context.Background(), likedAlias, "", PlayOptions{}); !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+			if plays, _ := e.snapshot(); len(plays) != 1 {
+				t.Fatalf("it played as %q: %v", e.user(), plays)
+			}
+			if m.skipCutArmed() {
+				t.Fatal("the skip cut is still armed")
+			}
+		})
 	}
 }

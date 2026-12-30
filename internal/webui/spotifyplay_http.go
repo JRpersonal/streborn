@@ -172,6 +172,8 @@ func spotifyPlayOutcome(playErr error, superseded bool) (state, code, detail str
 		return "started", "", ""
 	case isNoSpotifySession(playErr):
 		return "failed", "spotify-not-logged-in", "the speaker has no Spotify login it can use"
+	case isKeyAccountNoLogin(playErr):
+		return "failed", "spotify-not-logged-in", "the speaker has no login it can use of the account this list belongs to"
 	case isSpotifyNotReachable(playErr):
 		return "failed", "spotify-not-reachable", "the speaker has a login but did not reach Spotify in time"
 	case isSpotifyKeyDenied(playErr):
