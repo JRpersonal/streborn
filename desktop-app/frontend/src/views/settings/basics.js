@@ -345,10 +345,13 @@ function makeOneInFlightThrottle(fn) {
       }
     }
   };
-  return (...args) => {
+  const send = (...args) => {
     if (inFlight) { pending = args; return; }
     fire(args);
   };
+  // busy() says whether a write is still out (makePerHostThrottle has the same).
+  send.busy = () => inFlight;
+  return send;
 }
 // throttledSetVolume/throttledSetBass are the app-wide volume plumbing: the
 // settings sliders use them here, and the music view imports them from this

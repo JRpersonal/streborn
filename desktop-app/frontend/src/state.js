@@ -206,6 +206,7 @@ export const state = {
   // -- Volume
   desiredVolume: null,        // the level the user last set, re-applied after a wake
   desiredPairLevels: null,    // { key, levels } the pair slider last gave the two halves
+  groupVolBusy: '',           // id of the group or per-speaker slider being dragged, '' without one
   muteUntil: 0,               // timestamp until which the mute button trusts the click over the speaker
 
   // -- Search

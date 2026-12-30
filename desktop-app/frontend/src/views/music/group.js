@@ -14,6 +14,7 @@ import {
   resolvePlayTarget,
 } from '../../groups.js';
 import { t } from '../../i18n/index.js';
+import { makePerHostThrottle } from '../../pairVolume.js';
 import { state } from '../../state.js';
 import { WHEEL_END, WHEEL_START } from '../../sliderwheel.js';
 import { $, escapeAttr, escapeHtml, getBoxLabel, showError, showToast } from '../../utils.js';
@@ -81,9 +82,17 @@ function groupControlBox() {
   return resolvePlayTarget(state.currentBox, state.zoneLive, state.boxes) || state.currentBox;
 }
 
-let _groupVolTimer = null;
+// groupSetVolume is the one write path of the group slider and the per-speaker
+// sliders: one write at a time per speaker, then the newest level. Without it
+// a drag had dozens of writes open at once, a slow speaker took them in any
+// order, and it ended on a level the slider had only passed through (#2929).
+const groupSetVolume = makePerHostThrottle((...args) => SetBoxVolume(...args));
+
 // setGroupVolume moves the master AND every follower to pct, so the slider
-// controls the whole group. Debounced so a slider drag does not flood the boxes.
+// controls the whole group. Sent while the slider moves, like the speaker's
+// own slider: it used to wait for a pause of 120 ms, so the group stood still
+// during a drag and then jumped to wherever the hand happened to rest.
+//
 // groupVol holds the per-member levels the user set, plus the group slider
 // position they were captured at.
 //
@@ -115,26 +124,23 @@ function paintGroupVolumeValue() {
 }
 
 function setGroupVolume(pct) {
-  if (_groupVolTimer) clearTimeout(_groupVolTimer);
-  _groupVolTimer = setTimeout(() => {
-    const box = groupControlBox();
-    if (!box) return;
-    const all = [box, ...currentGroupSlaves()];
-    if (groupVol.at === null) captureGroupBaseline(pct);
-    const delta = pct - groupVol.at;
-    all.forEach(b => {
-      const base = typeof groupVol.base[b.host] === 'number' ? groupVol.base[b.host] : pct;
-      const v = Math.max(0, Math.min(100, Math.round(base + delta)));
-      groupVol.members[b.host] = v;
-      SetBoxVolume(b.host, b.port, v).catch(() => {});
-      const el = document.getElementById('memberVol-' + cssId(b.host));
-      if (el && document.activeElement !== el) {
-        el.value = String(v);
-        const lbl = document.getElementById('memberVolVal-' + cssId(b.host));
-        if (lbl) lbl.textContent = String(v);
-      }
-    });
-  }, 120);
+  const box = groupControlBox();
+  if (!box) return;
+  const all = [box, ...currentGroupSlaves()];
+  if (groupVol.at === null) captureGroupBaseline(pct);
+  const delta = pct - groupVol.at;
+  all.forEach(b => {
+    const base = typeof groupVol.base[b.host] === 'number' ? groupVol.base[b.host] : pct;
+    const v = Math.max(0, Math.min(100, Math.round(base + delta)));
+    groupVol.members[b.host] = v;
+    groupSetVolume(b.host, b.port, v);
+    const el = document.getElementById('memberVol-' + cssId(b.host));
+    if (el && document.activeElement !== el) {
+      el.value = String(v);
+      const lbl = document.getElementById('memberVolVal-' + cssId(b.host));
+      if (lbl) lbl.textContent = String(v);
+    }
+  });
 }
 
 // setMemberVolume sets ONE speaker in the group and makes that the new balance:
@@ -144,7 +150,7 @@ function setMemberVolume(host, port, pct) {
   groupVol.members[host] = pct;
   const slider = $('groupVolume');
   captureGroupBaseline(slider ? parseInt(slider.value, 10) : pct);
-  SetBoxVolume(host, port, pct).catch(() => {});
+  groupSetVolume(host, port, pct);
 }
 
 // ---- Group mute (#2113) ----
@@ -258,6 +264,7 @@ function cssId(host) { return String(host).replace(/[^a-zA-Z0-9]/g, '_'); }
 // loadGroupMemberVolumes reads each member's current level so the per-speaker
 // sliders start where the speakers actually are, not at a guess.
 async function loadGroupMemberVolumes(members) {
+  const askedAt = Date.now();
   await Promise.all(members.map(async b => {
     try {
       const data = await BoxSettings(b.host, b.port);
@@ -265,6 +272,9 @@ async function loadGroupMemberVolumes(members) {
       if (typeof mu === 'boolean' && Date.now() >= groupMuteUntil) groupVol.muted[b.host] = mu;
       const v = data && data.volume && data.volume.actual;
       if (typeof v !== 'number') return;
+      // Asked before the user moved a slider: the next move would start from
+      // a level the speaker has left (#2929).
+      if (groupSetVolume.busy() || groupPanelState.wroteAt >= askedAt) return;
       groupVol.members[b.host] = v;
       const el = document.getElementById('memberVol-' + cssId(b.host));
       if (el && document.activeElement !== el) {
@@ -740,19 +750,38 @@ async function runGroupMemberToggle(edits, masterHost, report) {
 // our in-flight writes have already moved. Dragging to 53 across five speakers
 // arrived at 39. The phone got these guards on 2026-08-15; this is the same
 // treatment for the desktop.
-const groupPanelState = { signature: '', dragging: false, wroteAt: 0 };
+const groupPanelState = { signature: '', wroteAt: 0, heldBack: false };
+// state.groupVolBusy is the id of the group or per-speaker slider under the
+// pointer, '' without one. The id and not a flag: pressing one slider takes
+// the focus from another, and that one's blur must not end the new drag.
 const GROUP_PANEL_SETTLE_MS = 1500;
 
 // groupPanelBusy reports whether a rebuild would land on top of the user. A
 // drag in progress is obvious; the settle window covers the moment between our
-// write and the poll that reflects it.
+// write and the poll that reflects it, however long a slow speaker takes.
 function groupPanelBusy() {
-  return groupPanelState.dragging || (Date.now() - groupPanelState.wroteAt < GROUP_PANEL_SETTLE_MS);
+  return !!state.groupVolBusy || groupSetVolume.busy() || (Date.now() - groupPanelState.wroteAt < GROUP_PANEL_SETTLE_MS);
 }
 
 // noteGroupPanelWrite marks the moment a volume left the app, so the next poll
 // does not overrule it.
 function noteGroupPanelWrite() { groupPanelState.wroteAt = Date.now(); }
+
+// beginGroupDrag is a press on the group slider or a speaker's own.
+function beginGroupDrag(el) { state.groupVolBusy = el.id; }
+
+// endGroupDrag is its release: a repaint that came in during the drag happens
+// now.
+function endGroupDrag(el) {
+  if (state.groupVolBusy !== el.id) return;
+  state.groupVolBusy = '';
+  noteGroupPanelWrite();
+  // The sidebar and the player's Levels button waited too (shell2/mount.js).
+  renderShellSpeakers();
+  if (!groupPanelState.heldBack) return;
+  groupPanelState.heldBack = false;
+  renderGroupControl();
+}
 
 // renderGroupControl paints the group chips + (when a group is active) the group
 // volume slider into #groupControl, based on the selected box.
@@ -766,6 +795,13 @@ export function renderGroupControl() {
   const cont = $('groupControl');
   if (!cont) return;
   const slot = $('ui2GroupVolSlot');
+  // Nothing moves while a slider is being dragged. One zone answer without the
+  // group in it used to take the group look off the player mid-drag: the
+  // sliders moved under the pointer, which then stood at 0 or 100 (#2929).
+  if (state.groupVolBusy && cont.querySelector('.group-chips')) {
+    groupPanelState.heldBack = true;
+    return;
+  }
   const sel = state.currentBox;
   if (!sel || sel.kind === 'stock') { clearGroupControl(cont, slot); return; }
   // Manage the group through its master: when the selected speaker is a zone
@@ -871,17 +907,17 @@ export function renderGroupControl() {
   paintGroupVolumeValue();
   if (vol) {
     vol.onpointerdown = () => {
-      groupPanelState.dragging = true;
+      beginGroupDrag(vol);
       captureGroupBaseline(parseInt(vol.value, 10));
     };
-    const endDrag = () => { groupPanelState.dragging = false; noteGroupPanelWrite(); };
+    const endDrag = () => endGroupDrag(vol);
     vol.onpointerup = endDrag;
     vol.onpointercancel = endDrag;
     vol.onblur = endDrag;
     // A wheel or touchpad gesture in UI 2.0 (sliderwheel.js) is a drag too:
     // the baseline is the level it starts from, and the poll waits for it.
     vol.addEventListener(WHEEL_START, () => {
-      groupPanelState.dragging = true;
+      beginGroupDrag(vol);
       captureGroupBaseline(parseInt(vol.value, 10));
     });
     vol.addEventListener(WHEEL_END, endDrag);
@@ -900,13 +936,12 @@ export function renderGroupControl() {
     el.onclick = () => setMemberMute(el.dataset.host, parseInt(el.dataset.port, 10), groupVol.muted[el.dataset.host] !== true);
   });
   cont.querySelectorAll('.group-member-vol input[type=range]').forEach(el => {
-    el.onpointerdown = () => { groupPanelState.dragging = true; };
-    const endMemberDrag = () => { groupPanelState.dragging = false; noteGroupPanelWrite(); };
-    el.onpointerup = endMemberDrag;
-    el.onpointercancel = endMemberDrag;
-    el.onblur = endMemberDrag;
-    el.addEventListener(WHEEL_START, () => { groupPanelState.dragging = true; });
-    el.addEventListener(WHEEL_END, endMemberDrag);
+    el.onpointerdown = () => beginGroupDrag(el);
+    el.onpointerup = () => endGroupDrag(el);
+    el.onpointercancel = () => endGroupDrag(el);
+    el.onblur = () => endGroupDrag(el);
+    el.addEventListener(WHEEL_START, () => beginGroupDrag(el));
+    el.addEventListener(WHEEL_END, () => endGroupDrag(el));
     el.oninput = () => {
       noteGroupPanelWrite();
       const lbl = document.getElementById('memberVolVal-' + cssId(el.dataset.host));

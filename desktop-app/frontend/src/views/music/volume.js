@@ -56,6 +56,12 @@ let musicVolUserAt = 0;
 export const pairSetVolume = makePerHostThrottle(SetBoxVolume);
 state.desiredPairLevels = null;
 
+// musicVolumeWriting reports whether a level this slider sent is still on its
+// way to a speaker.
+function musicVolumeWriting() {
+  return throttledSetVolume.busy() || pairSetVolume.busy();
+}
+
 export function currentPairTarget() {
   return pairVolumeTarget(state.currentBox, state.zoneLive, state.boxes);
 }
@@ -217,6 +223,11 @@ export async function syncMusicTabVolumeFromBox() {
   if (!playerOnScreen({ view: state.view, persistentPlayer: !!state.ui2Shell, otaInProgress: !!state.otaInProgress })) return;
   if (state.musicVolBusy) return;
   if (Date.now() < (state.musicVolUntil || 0)) return;
+  // A speaker that takes seconds to answer still reports the level from before
+  // the write, and painting it sent the thumb back to a level the drag had
+  // only passed through (#2929).
+  if (musicVolumeWriting()) return;
+  const askedAt = Date.now();
   try {
     // On a stereo pair this reads both halves (readMusicVolume).
     const r = await readMusicVolume(box);
@@ -234,6 +245,7 @@ export async function syncMusicTabVolumeFromBox() {
     // The user may have started dragging during the round trip; re-check the
     // drag guards so the reply cannot yank the thumb from under them.
     if (state.musicVolBusy || Date.now() < (state.musicVolUntil || 0)) return;
+    if (musicVolumeWriting() || musicVolUserAt >= askedAt) return;
     const vol = musicVolumeLevel(r);
     if (typeof vol !== 'number') return;
     musicVolSyncedAt = Date.now();

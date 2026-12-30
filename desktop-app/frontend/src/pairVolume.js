@@ -124,7 +124,11 @@ export function pairLevelsFor(st, key, hosts, pct) {
 // per speaker. The shared app-wide throttle holds ONE pending call, so feeding
 // it two halves in turn would drop whichever half was queued first and leave it
 // behind. Here each host collapses its own burst to its latest level, and the
-// two halves never wait for each other.
+// two halves never wait for each other. The group and per-speaker sliders
+// (views/music/group.js) write through one of these too.
+//
+// busy() says whether any write is still out or waiting: a level read from a
+// speaker meanwhile is one the user has already moved past.
 export function makePerHostThrottle(fn) {
   const slots = new Map();
   const fire = async (host, args) => {
@@ -133,7 +137,7 @@ export function makePerHostThrottle(fn) {
     try {
       await fn(...args);
     } catch (e) {
-      console.warn('pair volume update failed', e);
+      console.warn('volume update failed', e);
     } finally {
       slot.inFlight = false;
       if (slot.pending) {
@@ -143,11 +147,13 @@ export function makePerHostThrottle(fn) {
       }
     }
   };
-  return (...args) => {
+  const send = (...args) => {
     const host = args[0];
     if (!slots.has(host)) slots.set(host, { inFlight: false, pending: null });
     const slot = slots.get(host);
     if (slot.inFlight) { slot.pending = args; return; }
     fire(host, args);
   };
+  send.busy = () => [...slots.values()].some((slot) => slot.inFlight);
+  return send;
 }

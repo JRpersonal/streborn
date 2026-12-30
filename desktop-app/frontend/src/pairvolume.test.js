@@ -1,6 +1,6 @@
 // One volume control for a stereo pair (idea #1093): which speakers the slider
 // moves, what it reads, and how a move keeps the halves' spacing.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   pairVolumeTarget,
   pairShownLevel,
@@ -138,5 +138,21 @@ describe('makePerHostThrottle', () => {
     await new Promise(r => setTimeout(r, 0));
     // Each host sends only its latest queued level, and neither is lost.
     expect(calls).toEqual([['a', 10], ['b', 10], ['a', 12], ['b', 11]]);
+  });
+
+  it('is busy until the last level is written, also after a write that failed', async () => {
+    const gates = [];
+    const send = makePerHostThrottle(() => new Promise((resolve, reject) => { gates.push({ resolve, reject }); }));
+    const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(send.busy()).toBe(false);
+    send('a', 1, 10);
+    send('a', 1, 11);
+    gates.shift().reject(new Error('timeout'));
+    await new Promise(r => setTimeout(r, 0));
+    expect(send.busy()).toBe(true);
+    gates.shift().resolve();
+    await new Promise(r => setTimeout(r, 0));
+    expect(send.busy()).toBe(false);
+    quiet.mockRestore();
   });
 });
