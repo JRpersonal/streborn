@@ -103,6 +103,7 @@ func followServer(t *testing.T, z zones.Zone) (*Server, *followFleet) {
 			keyWait:      80 * time.Millisecond,
 			memberBudget: 2 * time.Second,
 			lagRetry:     30 * time.Millisecond,
+			slowRead:     time.Minute,
 		},
 	}
 	s.rejoinSelfDeviceIDFn = func(context.Context) string {
@@ -270,7 +271,7 @@ func TestGroupSliderWriteToAnotherMemberIsNotMarked(t *testing.T) {
 	s, _ := followServer(t, followGroup(true, false))
 	s.noteGroupSliderWrite(zoneMemberVolume{IP: followKitchen}, 40)
 	s.groupFollow.mu.Lock()
-	n := len(s.groupFollow.ownWrites)
+	n := len(s.groupFollow.writes)
 	s.groupFollow.mu.Unlock()
 	if n != 0 {
 		t.Fatalf("a write to another speaker marked %d own writes", n)

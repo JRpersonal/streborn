@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
@@ -197,27 +198,131 @@ func TestKeyAfterALateFrameOfASpotifyDrag(t *testing.T) {
 }
 
 // A speaker that joins while the members are being looked up has the main
-// speaker's level of that moment, and the steps before it are not its own.
+// speaker's level of that moment, and the steps before it are not its own. The
+// same goes for a member somebody turned up by hand meanwhile.
 func TestJoinerDuringTheLookUpIsNotRaisedTwice(t *testing.T) {
 	s, fl := followServer(t, followGroup(false, false))
-	release := blockReads(s)
+	zone := s.rejoinLiveZoneFn
+	s.rejoinLiveZoneFn = func(ctx context.Context, host string) (boxapi.Zone, error) {
+		time.Sleep(80 * time.Millisecond)
+		return zone(ctx, host)
+	}
 	s.SpotifyVolumeStep(20, 40)
-	time.Sleep(30 * time.Millisecond)
-	s.noteMemberJoined(netip.MustParseAddr(followKitchen))
+	time.Sleep(40 * time.Millisecond)
 	fl.person(followKitchen, 40)
-	release()
 	fl.wantLevels(t, 40, 50)
 
+	// Read too late to know what is in the level already.
 	s, fl = followServer(t, followGroup(false, false))
-	release = blockReads(s)
+	s.groupFollowT.slowRead = 20 * time.Millisecond
+	release := blockReads(s)
 	s.SpotifyVolumeStep(20, 40)
-	time.Sleep(30 * time.Millisecond)
-	s.noteZoneChanged() // joined from somewhere else: nobody knows who is new
+	time.Sleep(60 * time.Millisecond)
 	fl.person(followKitchen, 40)
 	release()
 	fl.wantLevels(t, 40, 30)
 	s.SpotifyVolumeStep(40, 41)
 	fl.wantLevels(t, 41, 31)
+
+	// A follower the stored group does not know is only found with the zone.
+	z := followGroup(false, false)
+	z.Slaves = z.Slaves[:1]
+	s, fl = followServer(t, z)
+	s.SpotifyVolumeStep(20, 40)
+	fl.wantLevels(t, 30, 30)
+	s.SpotifyVolumeStep(40, 41)
+	fl.wantLevels(t, 31, 31)
+}
+
+// STR writes the level the speaker already has, and only one frame comes for
+// several writes. A key press later counts from the level the speaker is at.
+func TestKeyAfterFramesOfADragWentMissing(t *testing.T) {
+	for _, drag := range [][]int{{30, 30, 30}, {30, 31, 30}} {
+		s, fl := followServer(t, followGroup(true, false))
+		fl.person(followBath, 40)
+		s.NoteBoxVolumeLevel(20)
+		for _, v := range drag {
+			s.NoteOwnVolumeWrite(v)
+		}
+		s.NoteBoxVolumeLevel(30)
+		s.groupFollow.mu.Lock()
+		for i := range s.groupFollow.writes {
+			s.groupFollow.writes[i].at = time.Now().Add(-4 * time.Second)
+		}
+		s.groupFollow.mu.Unlock()
+		s.NoteBoxVolumeLevel(29)
+		fl.wantLevels(t, 9, 39)
+	}
+}
+
+// A key press from before Spotify's 0, reported after it, does not end the
+// silence. One after it does.
+func TestLateKeyFrameDoesNotEndTheSilence(t *testing.T) {
+	s, fl := followServer(t, followGroup(true, false))
+	s.NoteBoxVolumeLevel(20)
+	s.NoteOwnVolumeWrite(0)
+	s.SpotifyVolumeStep(20, 0)
+	s.NoteBoxVolumeLevel(21)
+	s.NoteBoxVolumeLevel(0)
+	fl.wantLevels(t, 0, 0)
+	s.NoteBoxVolumeLevel(1) // still too soon to tell
+	fl.wantLevels(t, 0, 0)
+	s.groupFollow.mu.Lock()
+	s.groupFollow.zeroAt = time.Now().Add(-4 * time.Second)
+	s.groupFollow.mu.Unlock()
+	s.NoteBoxVolumeLevel(2)
+	fl.wantLevels(t, 0, 12)
+}
+
+// After 0 the main speaker is turned up in STR, which moves it alone. The next
+// step of the Spotify app brings the members back to their distance; a step
+// down does not.
+func TestDistancesReturnAfterZeroAndASliderInSTR(t *testing.T) {
+	s, fl := followServer(t, followGroup(false, false))
+	s.NoteBoxVolumeLevel(20)
+	s.SpotifyVolumeStep(20, 0)
+	fl.wantLevels(t, 0, 0)
+	s.noteOwnVolumeWrite(20)
+	s.NoteBoxVolumeLevel(20)
+	fl.wantLevels(t, 0, 0)
+	s.SpotifyVolumeStep(20, 19)
+	fl.wantLevels(t, 0, 0)
+	s.SpotifyVolumeStep(19, 22)
+	fl.wantLevels(t, 12, 32)
+}
+
+// The same when the 0 arrives while STR holds the speaker for a wake.
+func TestDistancesReturnAfterZeroDuringAMutedWake(t *testing.T) {
+	s, fl := followServer(t, followGroup(false, false))
+	s.NoteBoxVolumeLevel(20)
+	s.groupWake.begin()
+	s.noteOwnVolumeWrite(0)
+	s.NoteBoxVolumeLevel(0)
+	s.SpotifyVolumeStep(-1, 0)
+	fl.wantLevels(t, 0, 0)
+	s.groupWake.end()
+	s.noteOwnVolumeWrite(20)
+	s.NoteBoxVolumeLevel(20)
+	s.SpotifyVolumeStep(20, 22)
+	fl.wantLevels(t, 12, 32)
+}
+
+// A zone read that hangs costs its own time and not the whole gesture, and the
+// members are then asked whom they follow.
+func TestZeroReachesTheMembersWhenTheZoneReadHangs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, fl := followServer(t, followGroup(false, false))
+		s.groupFollowT = nil // the real waits
+		s.rejoinLiveZoneFn = func(ctx context.Context, _ string) (boxapi.Zone, error) {
+			<-ctx.Done()
+			return boxapi.Zone{}, ctx.Err()
+		}
+		s.SpotifyVolumeStep(20, 0)
+		time.Sleep(15 * time.Second)
+		if k, b := fl.level(followKitchen), fl.level(followBath); k != 0 || b != 0 {
+			t.Fatalf("members at %d and %d, want silence", k, b)
+		}
+	})
 }
 
 // 0 without a known level of the main speaker silences everybody. On the way
@@ -371,6 +476,7 @@ func TestSpotifyVolumeWhenTheZoneCannotBeRead(t *testing.T) {
 
 	s, fl = followServer(t, followGroup(false, false))
 	fl.liveErr = errors.New("no answer")
+	s.rejoinReadZoneMasterFn = func(context.Context, string) string { return "" }
 	s.SpotifyVolumeStep(20, 90)
 	fl.wantLevels(t, 10, 30)
 }

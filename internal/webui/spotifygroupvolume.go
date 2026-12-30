@@ -28,6 +28,7 @@ import (
 	"context"
 	"net/netip"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/JRpersonal/streborn/internal/zones"
@@ -56,30 +57,30 @@ func (s *Server) SpotifyVolumeStep(from, to int) int {
 	f := &s.groupFollow
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	g := f.gesture
-	if g == nil && now.Sub(f.noFollowersAt) < noFollowersFor &&
+	if f.gesture == nil && now.Sub(f.noFollowersAt) < noFollowersFor &&
 		!s.groupWake.lastZoneChange().After(f.noFollowersAt) {
 		return 0
 	}
-	if g != nil && from >= 0 && from != g.level {
+	flat := false
+	if from < 0 {
+		// Held for a wake: the level before it is what the distances are
+		// measured from. Without one there are none to remember.
+		if from, flat = f.steady, !f.steadyKnown; flat {
+			from = 0
+		}
+	}
+	if g := f.gesture; g != nil && from != g.level {
 		// The main speaker was moved by other means since the last step. That
 		// is not the Spotify app's to pass on.
 		g.level, g.ended = from, true
 	}
-	step := to - from
-	if from < 0 {
-		step = 0
-	}
-	start := s.acceptStepLocked(step, to, true, "the Spotify app's volume", now)
-	g = f.gesture
-	if from < 0 {
-		// Silence without a known distance: from here on everybody counts
-		// from 0, like the main speaker.
-		g.flat = true
-		g.appSteps, g.keySteps = 0, 0
-		for _, m := range g.members {
-			m.base, m.start, m.mainAt, m.sentOff, m.triedOff = 0, 0, 0, 0, 0
-		}
+	start := s.acceptStepLocked(to-from, to, true, "the Spotify app's volume", now)
+	g := f.gesture
+	if flat {
+		// Nobody comes out of this silence before the next gesture, and that
+		// one counts everybody from 0.
+		g.flat, g.ended = true, true
+		f.quiet = nil
 	}
 	if start != nil {
 		go s.groupFollowLoad(start)
@@ -90,26 +91,12 @@ func (s *Server) SpotifyVolumeStep(from, to int) int {
 	return len(g.members)
 }
 
-// resumeFromSilence returns the level each member of the gesture before would
-// have with the main speaker at 0, not clamped, for a gesture that starts
-// there after the Spotify app had turned the group to 0.
-func resumeFromSilence(old *groupFollowGesture, from int) map[netip.Addr]int {
-	if from != 0 || old == nil || !old.silent || old.equal {
-		return nil
-	}
-	out := make(map[netip.Addr]int, len(old.members))
-	for _, m := range old.members {
-		out[m.addr] = m.base + old.off(m)
-	}
-	return out
-}
-
 // liveFollowers returns the speakers that follow this one RIGHT NOW. The
 // stored group is only the cheap precondition: it outlives the firmware's zone
 // on purpose (a member leaves to play on its own, a reboot drops the zone) and
 // its addresses are stale DHCP hints, so writing to it raw moved speakers that
 // had left the group long ago.
-func (s *Server) liveFollowers(ctx context.Context) (out []followLiveMember, stereo bool, err error) {
+func (s *Server) liveFollowers() (out []followLiveMember, stereo bool, err error) {
 	if s.zones == nil {
 		return nil, false, nil
 	}
@@ -117,6 +104,8 @@ func (s *Server) liveFollowers(ctx context.Context) (out []followLiveMember, ste
 	if !ok || len(z.Slaves) == 0 {
 		return nil, false, nil
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), groupFollowLookBudget)
+	defer cancel()
 	live, err := s.rejoinLiveZone(ctx, s.boxHost)
 	if err != nil {
 		return nil, z.Stereo, err
@@ -135,4 +124,34 @@ func (s *Server) liveFollowers(ctx context.Context) (out []followLiveMember, ste
 		out = append(out, followLiveMember{name: s.peerName(zones.Member{IP: m.IP}), addr: addr})
 	}
 	return out, z.Stereo, nil
+}
+
+// followersByAsking is liveFollowers for a speaker that does not say who
+// follows it: the stored members are asked whom they follow.
+func (s *Server) followersByAsking(z zones.Zone) []followLiveMember {
+	ctx, cancel := context.WithTimeout(context.Background(), groupFollowLookBudget)
+	defer cancel()
+	found := make([]*followLiveMember, len(z.Slaves))
+	var wg sync.WaitGroup
+	for i, m := range z.Slaves {
+		addr, ok := lanPeerAddr(m.IP)
+		if !ok {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if strings.EqualFold(strings.TrimSpace(s.rejoinReadZoneMaster(ctx, addr.String())), z.Master) {
+				found[i] = &followLiveMember{name: s.memberLogName(m), addr: addr}
+			}
+		}()
+	}
+	wg.Wait()
+	var out []followLiveMember
+	for _, m := range found {
+		if m != nil {
+			out = append(out, *m)
+		}
+	}
+	return out
 }

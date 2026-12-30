@@ -290,19 +290,6 @@ func joinTargetLevel(want, cur int, curKnown bool) int {
 	return joinVolumeRaiseCeiling
 }
 
-// noteMemberJoined remembers that a joining speaker is given the main
-// speaker's level now, for a volume change that is under way
-// (groupFollowLoad).
-func (s *Server) noteMemberJoined(addr netip.Addr) {
-	f := &s.groupFollow
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.joinedAt == nil {
-		f.joinedAt = map[netip.Addr]time.Time{}
-	}
-	f.joinedAt[addr] = time.Now()
-}
-
 // matchNewMembersToMasterVolume gives every freshly joined member the group's
 // current level. Detached by its callers (it settles for a couple of seconds)
 // and bounded: one write, one confirming read, at most one correction.
@@ -382,7 +369,6 @@ func (s *Server) matchNewMembersToMasterVolume(members []boxapi.ZoneMember, seq 
 		wg.Add(1)
 		go func(tg target) {
 			defer wg.Done()
-			s.noteMemberJoined(tg.addr)
 			if err := s.setMemberVolume(ctx, tg.addr, tg.level); err != nil {
 				s.logger.Warn("zone: could not set a joining member's volume", "ip", tg.addr.String(), "err", err)
 			}
