@@ -467,8 +467,7 @@ permanent one behave as before.
 Only a key press on the main speaker counts. A level that arrives any other
 way stays with the main speaker and changes the balance: `PUT /api/box/volume`
 (the app's and the phone page's slider for that speaker), the group volume
-routes above (they write every member themselves), the Spotify app's volume
-(the engine already mirrors it to the members), an alarm, the start volume, the
+routes above (they write every member themselves), an alarm, the start volume, the
 volume ceiling and STR's own muted wakes. A member's own keys stay local too,
 and so does mute.
 
@@ -483,6 +482,12 @@ the Bose port moves the group like the key does. Home automation that should
 move only the main speaker uses `PUT /api/box/volume`, on every model. The
 `group_volume_follow` section of the diagnostic bundle says which of the two a
 speaker decides by.
+
+The Spotify app's volume moves the members too, in every group and not only a
+permanent one: by the number of steps the main speaker moved, never to its
+level. 0 silences the whole group, and the distances return when the slider
+goes up again. A member somebody moves on its own meanwhile goes on from the
+level they chose.
 
 A member is written through its own STR agent, which applies that speaker's
 volume ceiling; a member without STR is written on its Bose port. A stored

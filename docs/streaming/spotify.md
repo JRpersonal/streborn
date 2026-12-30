@@ -1118,20 +1118,47 @@ the engine with `/player/volume`, waiting out a key burst first. Every value
 STR sends either way is remembered for 3 s and its echo is dropped by value,
 so nothing bounces.
 
-go-librespot announces a new device at volume 100 % whatever
+In a group the engine runs only on the main speaker, so STR moves the members
+(`internal/webui/spotifygroupvolume.go`): by the number of steps the main
+speaker moved, like the group slider, and never to its level. The step is
+counted from the speaker's own level, read at the start of a drag. Values that
+are skipped during a drag cost no distance, because each write is worked out
+from the level the member had when the drag began. A member that reached 0 or
+100 gets its distance back within the drag, 0 silences the whole group until
+the slider goes up again (each member's distance is kept as long as it is
+silent, less what the main speaker was turned up on its own meanwhile above its
+old level; a volume key in the first 3 s ends the silence only once they are
+over, because its frame can be from before the 0), the other half of a stereo pair gets the main
+speaker's level, and a level somebody gives a member meanwhile is where that
+member goes on from. When the main speaker's level is not known, or STR is
+holding it for a muted wake, the members keep theirs; only 0 is always passed
+on. The volume keys and the Spotify app share one gesture, so a member has one
+writer. As a safety net a member never rises by more than the main speaker
+rose since the gesture took it, and never when that one fell. A line `held a
+member back` at WARN with all inputs says when it bit.
+
+An older go-librespot announces a new device at volume 100 % whatever
 `initial_volume` says: under `external_volume` `daemon/player.go` skips its
 `initialVolumeOnce` block and `initState` (`daemon/player_state.go`) hard-codes
 `player.MaxStateVolume`. That is why the app's slider sat at max and the first
 touch sent max to the speaker. STR therefore seeds the speaker's level at the
 engine's `playback_ready` event (the session has just registered the device),
 again when its events socket connects, and on `active` only if the engine
-does not hold the level yet. The fork fix that removes the window entirely:
-let `initState` start `device.Volume` at
-`InitialVolume * MaxStateVolume / VolumeSteps` (or the last volume unless
-`ignore_last_volume`) for every volume mode, so the very first `NEW_DEVICE`
-PutState carries it. Until that ships, a narrow guard holds a Spotify volume
-of 100 that would raise the speaker by 25 points or more for 1.2 s and drops
-it if another level follows (logged `ignored a jump to full volume`). The
+does not hold the level yet. The current fork starts a session at the last
+volume set in this process, else at `initial_volume` (`sessionVolume` in
+`daemon/controls.go`). STR writes `initial_volume` before the speaker answers,
+so the value for "not known yet" is a quiet one and not 100. A narrow guard
+stays: a Spotify volume of 100 that would raise the speaker by 25 points or
+more, or that arrives while the speaker's level is not known, is held for 1.2 s
+and dropped if another level follows (logged `ignored a jump to full volume`).
+
+`volume mirrored to box` is the line to read when a speaker "jumped by
+itself": `from` and `pct` are the old and the new level (`from=-1` not known),
+`sliderWas` is the Connect volume before it, `sameValuePushedAgoMs` how long
+ago STR itself last put that value into the engine (a little over 3000 means an
+echo that came back too late, -1 never) and `groupMembers` how many members
+moved with it (-1 while they are still being looked up). One line every 2 s at
+most, but every rise of 25 or more is logged. The
 `spotify_volume` debug section shows both sides and the engine's live Connect
 volume.
 
@@ -1453,12 +1480,13 @@ the desktop app and rolled out to every speaker on the LAN.
 
 ## The constraint (why the old path is dead)
 
-The SoundTouch firmware's built-in Spotify Connect hung off Bose-issued
-Spotify partner credentials baked into the cloud. With the cloud gone and
-the OEM agreement ended, the speaker's native Spotify source no longer
-authenticates and cannot be revived. Playback therefore has to come from
-a Spotify Connect implementation STR controls, not the speaker's dead
-built-in source. See #78 for the longer history.
+Dead is the account-linked path only: the Bose cloud brokered the login and
+kept the account on the speaker, and Spotify presets hung off that account.
+The speaker's native Spotify Connect entry itself still works over zeroconf,
+see "Why native Spotify works without the Bose cloud". (This section used to
+call the native source dead as a whole; that was wrong.) STR cannot start
+playback or fill a preset key through the native entry, so those features need
+a Spotify Connect implementation STR controls. See #78 for the longer history.
 
 ## How Spotify Connect actually works
 
@@ -2064,8 +2092,9 @@ PC-on caveat for B).
 
 ## Falsified / non-options
 
-- Reviving the speaker's native Spotify source: impossible without Bose
-  partner credentials.
+- Reviving the account-linked login of the native Spotify source (a stored
+  account and presets on it): impossible without Bose's cloud broker. The
+  native Connect entry works without it.
 - 30-second Web API previews: useless for real playback.
 - Importing go-librespot into STR's Go modules: license-incompatible
   (GPL-3.0 vs Apache-2.0). Sidecar only.

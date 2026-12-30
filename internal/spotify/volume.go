@@ -1,20 +1,14 @@
 // volume.go: the volume and events plane — the go-librespot /events
-// WebSocket (volume mirroring, Connect-intent hooks, activation events)
-// and the multiroom group volume fan-out.
+// WebSocket (volume mirroring, Connect-intent hooks, activation events).
 
 package spotify
 
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/gorilla/websocket"
 )
 
@@ -389,121 +383,9 @@ func (m *Manager) volumeStream(ctx context.Context, url string) error {
 			if err := json.Unmarshal(ev.Data, &vd); err != nil {
 				continue
 			}
-			// Echo filter, box write, max-jump guard and group fan-out live in
+			// Echo filter, box write, max-jump guard and the group step live in
 			// volumesync.go.
 			m.handleEngineVolumeEvent(vd.Value, vd.Max)
 		}
 	}
-}
-
-// requestGroupVolume hands a group volume fan-out to the dedicated worker with
-// latest-value coalescing: a slider-drag burst collapses to the final level,
-// and the go-librespot event loop never blocks on follower HTTP calls.
-func (m *Manager) requestGroupVolume(pct int) {
-	m.mu.Lock()
-	if m.volFanCh == nil {
-		m.volFanCh = make(chan int, 1)
-		go m.volumeFanWorker(m.volFanCh)
-	}
-	ch := m.volFanCh
-	m.mu.Unlock()
-	for {
-		select {
-		case ch <- pct:
-			return
-		default:
-			// Worker busy and a value queued: drop the superseded one.
-			select {
-			case <-ch:
-			default:
-			}
-		}
-	}
-}
-
-// volumeFanWorker serially applies queued group fan-outs. Serial on purpose:
-// each fan-out is itself parallel across followers, and running two fan-outs
-// concurrently could deliver an old level after a newer one.
-func (m *Manager) volumeFanWorker(ch chan int) {
-	for pct := range ch {
-		m.mirrorVolumeToGroup(context.Background(), pct)
-	}
-}
-
-// mirrorVolumeToGroup pushes pct onto every multiroom follower this box leads,
-// in parallel and best-effort, so a Spotify Connect volume change applies to the
-// whole group (go-librespot runs only on the master, so without this only the
-// master's volume moves). The follower list provider live-verifies the zone,
-// so a speaker that left the group is never touched.
-func (m *Manager) mirrorVolumeToGroup(ctx context.Context, pct int) {
-	m.mu.Lock()
-	fn := m.groupSlaveIPsFn
-	set := m.groupVolumeSetFn
-	m.mu.Unlock()
-	if fn == nil {
-		return
-	}
-	if set == nil {
-		set = m.setFollowerVolume
-	}
-	ips := fn()
-	if len(ips) == 0 {
-		return
-	}
-	var wg sync.WaitGroup
-	for _, ip := range ips {
-		if ip == "" {
-			continue
-		}
-		wg.Add(1)
-		go func(ip string) {
-			defer wg.Done()
-			sctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			defer cancel()
-			if err := set(sctx, ip, pct); err != nil {
-				m.logger.Debug("spotify: group follower SetVolume failed", "ip", ip, "err", err, "pct", pct)
-			}
-		}(ip)
-	}
-	wg.Wait()
-	m.logger.Info("spotify: volume mirrored to group followers", "count", len(ips), "pct", pct)
-}
-
-// setFollowerVolume sets one follower's volume, preferring the follower's STR
-// agent (which serializes box commands behind its own lock - a raw :8090
-// volume PUT can land mid play-start and kill it, a documented firmware
-// flaw) and falling back to the Bose port when the agent is unreachable.
-func (m *Manager) setFollowerVolume(ctx context.Context, ip string, pct int) error {
-	body := fmt.Sprintf(`{"value":%d}`, pct)
-	var lastErr error
-	for _, port := range []string{"17008", "8888"} {
-		rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		req, err := http.NewRequestWithContext(rctx, http.MethodPut,
-			"http://"+ip+":"+port+"/api/box/volume", strings.NewReader(body))
-		if err != nil {
-			cancel()
-			return err
-		}
-		req.Header.Set("Content-Type", "application/json")
-		// A group's level, not a person's correction of the follower's
-		// station (internal/webui/stationvolume.go).
-		req.Header.Set("X-STR-Peer", "spotify-group")
-		resp, err := http.DefaultClient.Do(req)
-		cancel()
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		_, _ = io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
-		if resp.StatusCode < 300 {
-			return nil
-		}
-		lastErr = fmt.Errorf("agent volume PUT %s: status %d", port, resp.StatusCode)
-	}
-	// No reachable STR agent on the follower: drive the Bose port directly.
-	if err := boxapi.New(ip).SetVolume(ctx, pct); err != nil {
-		return fmt.Errorf("%w (agent fallback: %w)", err, lastErr)
-	}
-	return nil
 }

@@ -57,6 +57,9 @@ func TestHandleEnterStandby_UserPlayDuringClearAbortsClearURI(t *testing.T) {
 		t.Fatal("the clear goroutine never issued its Stop")
 	}
 	// The user presses a preset while the Stop is still blocking.
+	// Windows' clock moves in steps, so without the pause the press can carry
+	// the very time the clear was armed at.
+	time.Sleep(20 * time.Millisecond)
 	s.NoteUserPlay()
 	close(release)
 

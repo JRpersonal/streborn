@@ -131,7 +131,7 @@ func (s *Server) rejoinWakeMember(ctx context.Context, ip string, logger *slog.L
 		s.rejoinWakeMemberFn(ctx, ip, logger)
 		return true
 	}
-	return wakeMemberAgentAt(ctx, wakeMemberClient, ip, logger, memberWakePath)
+	return s.wakeMemberAgentAt(ctx, wakeMemberClient, ip, logger, memberWakePath)
 }
 
 // wakeForRejoin wakes a sleeping member and says what to do with it then.
@@ -153,7 +153,7 @@ func (s *Server) mirrorWakeMember(ctx context.Context, ip string, logger *slog.L
 		s.rejoinWakeMemberFn(ctx, ip, logger)
 		return
 	}
-	wakeMemberAgentAt(ctx, wakeMemberClient, ip, logger, memberWakePathNoJoin)
+	s.wakeMemberAgentAt(ctx, wakeMemberClient, ip, logger, memberWakePathNoJoin)
 }
 
 // rejoinLiveZone reads the master's live /getZone.
@@ -172,7 +172,7 @@ func (s *Server) rejoinReadAgentUptime(ctx context.Context, ip string) int {
 	if s.rejoinReadAgentUptimeFn != nil {
 		return s.rejoinReadAgentUptimeFn(ctx, ip)
 	}
-	return readAgentUptime(ctx, ip)
+	return s.readAgentUptime(ctx, ip)
 }
 
 // rejoinSetZone drives the master's /setZone with the given members.
@@ -205,9 +205,9 @@ func (s *Server) rejoinSelfDeviceID(ctx context.Context) string {
 // timeout once the request went out: it leads to the same agent, and a second
 // request would be a new wake. A port that never took the connection (a
 // SoundTouch 10 may drop :17008) was not asked, so the other one still is.
-func wakeMemberAgentAt(ctx context.Context, client *http.Client, ip string, logger *slog.Logger, path string) bool {
+func (s *Server) wakeMemberAgentAt(ctx context.Context, client *http.Client, ip string, logger *slog.Logger, path string) bool {
 	start := time.Now()
-	for _, port := range []string{"17008", "8888"} {
+	for _, port := range s.agentPorts(ip) {
 		// quietifasleep=1: the member mutes itself for the wake and stops what
 		// its firmware resumes, so the room does not get every member's own
 		// last station for a few seconds before the zone takes over - but only
@@ -232,6 +232,7 @@ func wakeMemberAgentAt(ctx context.Context, client *http.Client, ip string, logg
 		}
 		resp.Body.Close()
 		if resp.StatusCode == http.StatusOK {
+			s.noteAgentPort(ip, port)
 			logger.Info("default group: member woken for the group", "ip", ip, "port", port,
 				"tookMs", time.Since(start).Milliseconds())
 			return true
@@ -596,8 +597,8 @@ func (s *Server) groupFormHushed() bool {
 }
 
 // readAgentUptime asks a member's agent for its uptime on either agent port.
-func readAgentUptime(ctx context.Context, ip string) int {
-	for _, port := range []string{"17008", "8888"} {
+func (s *Server) readAgentUptime(ctx context.Context, ip string) int {
+	for _, port := range s.agentPorts(ip) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(ip, port)+"/api/agent/version", nil)
 		if err != nil {
 			continue
@@ -615,6 +616,7 @@ func readAgentUptime(ctx context.Context, ip string) int {
 			continue
 		}
 		if n, err := strconv.Atoi(v.UptimeSec); err == nil {
+			s.noteAgentPort(ip, port)
 			return n
 		}
 	}

@@ -597,27 +597,40 @@ func (s *Server) startVolumeConsoleWake(now time.Time, read bool) bool {
 	return true
 }
 
+// alarmLeavesLevel reports whether why (ownWakeForPlay) is an alarm that has no
+// level of its own.
+func (s *Server) alarmLeavesLevel(why string) bool {
+	s.ring.mu.Lock()
+	defer s.ring.mu.Unlock()
+	return why == wakeByAlarm && s.ring.alarm.Volume <= 0
+}
+
+// wakeByAlarm is ownWakeForPlay's answer for an alarm.
+const wakeByAlarm = "alarm"
+
 // ownWakeForPlay names the wake when the speaker is coming out of standby
 // because STR woke it for something the user started, "" when it is not:
 //
 //   - a muted wake for a new play (newplaywake.go) whose level restore has not
 //     finished: a preset, a station, a library item picked in the app;
 //   - the settling window of a quiet wake for a group join or a silent wake
-//     for a play (a Spotify hand-over), which both stamp groupWake's episode;
+//     for a play (a Spotify hand-over), which both stamp groupWake's episode,
+//     unless the speaker was switched off during that wake's mute: the next
+//     power-on is a person's then, or an announcement's;
 //   - an alarm that started moments ago: it wakes the speaker at its own
 //     level (wakeForAlarm), and the start level must not land on top of it.
 func (s *Server) ownWakeForPlay() string {
 	if s.newPlayLevel.inEpisode() {
 		return "new play"
 	}
-	if s.groupWake.episodeActive() {
+	if s.groupWake.episodeActive() && (!s.groupWake.switchedOffInEpisode() || s.wokenForClip()) {
 		return "group or silent wake"
 	}
 	s.ring.mu.Lock()
 	alarm := s.ring.active && time.Since(s.ring.since) < stationVolumeAlarmStart
 	s.ring.mu.Unlock()
 	if alarm {
-		return "alarm"
+		return wakeByAlarm
 	}
 	return ""
 }
