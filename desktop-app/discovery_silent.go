@@ -13,7 +13,7 @@ package main
 // Such a speaker is listed as not reachable (BoxInfo.Offline), which every
 // view already shows without an install. A speaker that is only starting up
 // looks the same for a minute. Nothing new polls for it: the refreshes that
-// already run (RefreshKnownBoxes, every 45 s while a Bose original is listed)
+// already run (RefreshKnownBoxes, once a minute)
 // ask its ports, and the first answer makes it an ordinary entry.
 
 import (

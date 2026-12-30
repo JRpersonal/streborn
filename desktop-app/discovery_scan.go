@@ -51,6 +51,7 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 	// directly and in parallel with the whole discovery. A speaker at its
 	// last-known IP then appears on the very first scan even when mDNS is
 	// blind on this host and the subnet sweep runs out of budget.
+	a.loadRememberedSpeakers()
 	knownHits := make(chan BoxInfo, maxKnownSpeakers)
 	go probeKnownSpeakers(ctx, a.logger, knownHits)
 
@@ -244,7 +245,9 @@ func (a *App) DiscoverBoxes(timeoutSec int) ([]BoxInfo, error) {
 			presenceOnly[key] = true
 		}
 	}
-	a.noteSilentAnnouncements(time.Now(), seen, silent)
+	now := time.Now()
+	a.noteSilentAnnouncements(now, seen, silent)
+	a.joinRememberedSpeakers(now, seen)
 	a.mergeDiscoveryCacheWith(seen, presenceOnly)
 
 	// Collapse any same-device duplicate that survived the IP-keyed upsert and the

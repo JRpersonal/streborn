@@ -36,15 +36,24 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"time"
 )
 
-// knownSpeaker is one persisted speaker from a previous discovery: just
-// enough to re-probe it instantly on the next app start. No names or other
-// metadata - the live probe re-fetches those.
+// knownSpeaker is one persisted speaker from a previous discovery: enough to
+// re-probe it instantly on the next app start, and to list it as not reachable
+// when it does not answer then (discovery_remembered.go).
 type knownSpeaker struct {
-	Host     string `json:"host"`
-	DeviceID string `json:"deviceID,omitempty"`
-	Kind     string `json:"kind,omitempty"`
+	Host        string `json:"host"`
+	DeviceID    string `json:"deviceID,omitempty"`
+	Kind        string `json:"kind,omitempty"`
+	BoxDeviceID string `json:"boxDeviceID,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Model       string `json:"model,omitempty"`
+	Port        int    `json:"port,omitempty"`
+	PiSpeaker   bool   `json:"piSpeaker,omitempty"`
+	// MissingSince is when its current run of missed probes began, nil while
+	// it answers.
+	MissingSince *time.Time `json:"missingSince,omitempty"`
 }
 
 // maxKnownSpeakers caps the persisted list; nobody has 16 SoundTouch
@@ -108,13 +117,26 @@ func (a *App) persistKnownSpeakers() {
 // file, so its stale line stayed forever. force=true (purgeSpeakerState)
 // writes the snapshot as it is, including an empty list.
 func (a *App) persistKnownSpeakersWith(force bool) {
+	if a.writeKnownSpeakers(force) {
+		// The speaker set changed: distribute it to the fleet so every speaker's
+		// on-box picker knows the whole set (sticky picker, 2026-07-26).
+		a.distributeKnownSpeakers()
+	}
+}
+
+// writeKnownSpeakers is the file half of persistKnownSpeakersWith. It reports
+// whether the set of speakers changed. One write at a time: the search, the
+// refresh and the look at the other speakers' lists can end together.
+func (a *App) writeKnownSpeakers(force bool) (changed bool) {
+	a.knownSpeakersMu.Lock()
+	defer a.knownSpeakersMu.Unlock()
 	a.discMu.Lock()
 	list := make([]knownSpeaker, 0, len(a.discCache))
 	for _, e := range a.discCache {
 		if e.box.Host == "" {
 			continue
 		}
-		list = append(list, knownSpeaker{Host: e.box.Host, DeviceID: e.box.DeviceID, Kind: e.box.Kind})
+		list = append(list, rememberSpeaker(e))
 	}
 	a.discMu.Unlock()
 	sort.Slice(list, func(i, j int) bool { return list[i].Host < list[j].Host })
@@ -125,24 +147,23 @@ func (a *App) persistKnownSpeakersWith(force bool) {
 		// distribution below, even though the host set is identical.
 		fingerprint += k.Host + "|" + k.Kind + ";"
 	}
-	a.knownSpeakersMu.Lock()
-	changed := fingerprint != a.knownSpeakersWritten
+	changed = fingerprint != a.knownSpeakersWritten
 	a.knownSpeakersWritten = fingerprint
-	a.knownSpeakersMu.Unlock()
-	if !force && (!changed || len(list) == 0) {
-		return
+	content, err := json.Marshal(list)
+	if err != nil {
+		return changed
 	}
+	if !force && (string(content) == a.knownSpeakersSaved || len(list) == 0) {
+		return changed && len(list) > 0
+	}
+	a.knownSpeakersSaved = string(content)
 	path, err := knownSpeakersPath()
 	if err == nil {
 		if err := saveKnownSpeakersTo(path, list); err != nil {
 			a.logger.Warn("discovery: persist known speakers failed", "err", err)
 		}
 	}
-	// The speaker set changed: distribute it to the fleet so every speaker's
-	// on-box picker knows the whole set (sticky picker, 2026-07-26).
-	if changed {
-		a.distributeKnownSpeakers()
-	}
+	return changed
 }
 
 // distributeKnownSpeakers pushes the currently known STR speaker set to every

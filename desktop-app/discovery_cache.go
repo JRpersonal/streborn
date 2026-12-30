@@ -286,16 +286,17 @@ func (a *App) readdOrEvictLocked(now time.Time, seen map[string]BoxInfo, freshDe
 			movedAway[key] = true
 			continue
 		}
+		if !e.restarting && a.restartExpectedLocked(key) {
+			e.restarting = true
+			a.discCache[key] = e
+		}
 		ttl := discoveryStickyTTL
-		if e.box.Kind == "str" {
-			// A known STR box gets a longer grace so a post-OTA reboot does not
-			// evict it and let a transient stock sighting relabel it as "needs
-			// install" (#108).
-			ttl = discoverySTRStickyTTL
+		if e.restarting {
+			ttl = discoveryRestartGrace
 		}
 		if e.neverAnswered && now.Sub(e.firstMiss) <= discoveryOfflineRetention {
-			// Announced, but it has not answered once: not reachable from the
-			// start. No "last seen" age, it was heard a moment ago.
+			// Announced or remembered, but it has not answered once: not
+			// reachable from the start, and without a "last seen" age.
 			b := servedUnreachable(e.box)
 			b.Offline = true
 			seen[key] = b
@@ -325,6 +326,17 @@ func (a *App) readdOrEvictLocked(now time.Time, seen map[string]BoxInfo, freshDe
 		}
 	}
 	return movedAway
+}
+
+// restartExpectedLocked reports whether this app knows why the speaker at host
+// is silent: an install or update restarted it (the pin counts until it is
+// dropped), one is writing to it, or it accepted a restart a moment ago. Caller
+// holds discMu.
+func (a *App) restartExpectedLocked(host string) bool {
+	if _, pinned := a.otaPinned[host]; pinned {
+		return true
+	}
+	return writesInFlight.isBusy(host) || !a.restartRequestedAt(host).IsZero()
 }
 
 // applyOTAPinsLocked is phase 3 of the cache merge: the post-OTA pins. Caller
@@ -782,7 +794,7 @@ func boxKeyReachable(b BoxInfo) bool {
 // return to stock firmware (an in-app uninstall) reclassifies it as stock instead
 // of lingering as STR — both the deviceID identity memory (strKnownTTL) and the
 // per-IP sticky cache entry (whose STR record would otherwise re-promote a stock
-// sighting via mergeBoxInfo for discoverySTRStickyTTL). Resolves the deviceID from
+// sighting via mergeBoxInfo). Resolves the deviceID from
 // the cache for this host and also drops any state still pointing at this host in
 // case the box had moved IPs. See strKnown and mergeDiscoveryCache.
 func (a *App) forgetSTRDeviceByHost(host string) {
@@ -795,6 +807,7 @@ func (a *App) forgetSTRDeviceByHost(host string) {
 		delete(a.strKnown, e.box.DeviceID)
 	}
 	delete(a.discCache, host)
+	a.dropRememberedLocked(func(k knownSpeaker) bool { return k.Host == host })
 	for id, e := range a.strKnown {
 		if e.box.Host == host {
 			delete(a.strKnown, id)
@@ -1011,6 +1024,7 @@ func (a *App) RefreshKnownBoxes() ([]BoxInfo, error) {
 			out = append(out, servedUnreachable(b))
 		}
 	}
+	a.persistAfterRefresh()
 	// The Wi-Fi symbol's reading, at most every wifiReadMaxAge per speaker.
 	a.annotateWifiSignal(a.appCtx(), out)
 	a.logger.Info("refresh known boxes done",

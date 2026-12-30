@@ -160,9 +160,16 @@ type App struct {
 	discMu    sync.Mutex
 	discCache map[string]discEntry
 	// knownSpeakersWritten fingerprints the last-persisted known-speakers
-	// set so unchanged discovery cycles skip the file write.
+	// set, so unchanged discovery cycles do not send it to the speakers again;
+	// knownSpeakersSaved fingerprints the whole file, so they skip the write.
 	knownSpeakersMu      sync.Mutex
 	knownSpeakersWritten string
+	knownSpeakersSaved   string
+	// remembered is known-speakers.json as the app found it at its start, until
+	// a search tells which of its speakers are missing
+	// (discovery_remembered.go). Guarded by discMu.
+	remembered       []knownSpeaker
+	rememberedLoaded bool
 
 	// otaPinned maps a speaker IP to the time STR last initiated an agent OTA
 	// on it. During the post-OTA reboot the agent is down while the box's stock
