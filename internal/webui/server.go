@@ -368,6 +368,7 @@ type Server struct {
 	// agentPort and peerVolumeHTTP: see agentport.go.
 	agentPort               agentPortMemory
 	peerVolumeHTTP          *http.Client
+	writeBosePortFn         func(ctx context.Context, ip string, level int) error // zonevolume.go
 	memberNowPlayingFn      func(ctx context.Context, host string) nowPlayingSnapshot
 	groupWakeNowPlayingFn   func(ctx context.Context, host string) nowPlayingSnapshot
 	groupWakeStopFn         func(ctx context.Context, host string) error
@@ -1950,6 +1951,12 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.
 	// Always armed, whatever is known: the speaker was muted above, and a
 	// hold that is not armed is one nothing ever releases.
 	s.armQuietWakeRestore(in)
+	if s.groupWake.dropIfWentOff() {
+		s.logger.Info("wake: the speaker was switched off right after the quiet wake, not holding its level")
+		if !quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost)) {
+			s.unmuteAfterSwitchOff() // and on again already
+		}
+	}
 	s.logger.Info("wake: quiet wake done", "zoneJoinFollows", joinFollows,
 		"wakeMs", wakeTook.Milliseconds(), "resumeWatchMs", time.Since(watchStart).Milliseconds(),
 		"totalMs", time.Since(start).Milliseconds())
@@ -2229,6 +2236,34 @@ func (s *Server) restoreQuietWakeVolume(why string) {
 		s.stopSelfResumeBeforeRestore()
 	}
 	s.restoreWokenLevel("quiet wake", why, in, powerOn)
+}
+
+// offMutedLook is how long after the power-on the level is looked at
+// (unmuteAfterSwitchOff): the firmware sets its own about half a second in.
+const offMutedLook = time.Second
+
+// unmuteAfterSwitchOff looks once at the level of a speaker that was switched
+// off while a quiet wake held it muted and is now switched on again. The
+// firmware normally brings its own level; one that came up at the mute gets
+// its level back, and a configured start volume is set here, because the start
+// volume's own watch stands down this soon after a group wake. Nothing is
+// written while the speaker sleeps: on some chassis that wakes it.
+func (s *Server) unmuteAfterSwitchOff() {
+	in, powerOn, ok := s.groupWake.takeOffMuted()
+	if !ok || s.boxHost == "" || s.newPlayLevel.inEpisode() {
+		return
+	}
+	time.AfterFunc(offMutedLook, func() {
+		if s.groupWake.mustStayMuted() || s.newPlayLevel.inEpisode() {
+			return // a wake of STR's own has taken over
+		}
+		ctx, cancel := quietWakeStepCtx()
+		off := quietWakeNeeded(s.quietWakeNowPlaying(ctx, s.boxHost))
+		cancel()
+		if !off {
+			s.restoreWokenLevel("quiet wake", "switched off and on again", in, powerOn)
+		}
+	})
 }
 
 // stopSelfResumeBeforeRestore stops the firmware's own power-on resume when a

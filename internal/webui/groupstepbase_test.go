@@ -30,7 +30,7 @@ func TestGroupStepStartsFromALevelSetSince(t *testing.T) {
 // Both ways a single level reaches a speaker report it.
 func TestSingleLevelWritersReportToTheGroupStep(t *testing.T) {
 	for file, call := range map[string]string{
-		"zonevolume.go":       "s.noteSingleLevel(m.IP, req.Value)",
+		"zonevolume.go":       "s.noteSingleLevel(m.IP, took)",
 		"boxsettings_http.go": "s.noteSingleLevel(s.boxHost, req.Value)",
 	} {
 		src, err := readSourceFile(file)

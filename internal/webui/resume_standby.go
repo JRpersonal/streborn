@@ -1056,7 +1056,7 @@ func (s *Server) NoteBoxZoneState(master string) {
 	s.noteGroupAudioZone(master)
 	if strings.TrimSpace(master) != "" {
 		// Joined a zone: a level muted for a quiet group wake comes back now.
-		s.restoreQuietWakeVolume("zone joined")
+		s.restoreQuietWakeVolume(zoneJoined)
 		// A member switches to the master's item about two seconds from now;
 		// when the master reports that item as a woken stop, the member's
 		// mark follows it there (#1629). On the master the item does not

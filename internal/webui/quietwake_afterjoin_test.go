@@ -1,0 +1,266 @@
+package webui
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/JRpersonal/streborn/internal/boxapi"
+	"github.com/JRpersonal/streborn/internal/zones"
+)
+
+// joinedAt wakes the member for its group and joins it, and returns once the
+// level from before standby is back.
+func joinedAt(t *testing.T, b *joinLevelBox, want int) {
+	t.Helper()
+	b.wakeForGroup(t)
+	b.join()
+	time.Sleep(3 * time.Second)
+	if lvl, writes, _ := b.now(); lvl != want {
+		t.Fatalf("level %d after the join, want %d (writes %v)", lvl, want, writes)
+	}
+}
+
+func wantLevel(t *testing.T, b *joinLevelBox, want int, when string) {
+	t.Helper()
+	if lvl, writes, _ := b.now(); lvl != want {
+		t.Fatalf("%s: level %d, want %d (writes %v)", when, lvl, want, writes)
+	}
+}
+
+// One step of a volume key onto the power-on level, by a key no trace names.
+func TestAKeyStepOntoThePowerOnLevelAfterTheJoinStays(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		s.noteAwakeLevel(9)
+		joinedAt(t, b, 9)
+		b.set(10)
+		time.Sleep(20 * time.Second)
+		wantLevel(t, b, 10, "one step from 9")
+	})
+}
+
+// The phone page of the main speaker moves a member to the power-on level
+// right after the join, or during the hold. The member's agent has to hear of
+// it as a client's level; its Bose port tells it nothing.
+func TestGroupSliderOntoThePowerOnLevelStays(t *testing.T) {
+	// Link-local: only a LAN address is written through its agent.
+	const memberIP, mainIP = "169.254.1.20", "192.0.2.10"
+	for _, tc := range []struct {
+		name, body string
+		held       bool
+	}{
+		{"the member's slider after the join", `{"ip":"169.254.1.20","value":10}`, false},
+		{"the group slider after the join", `{"delta":6}`, false},
+		{"the member's slider during the hold", `{"ip":"169.254.1.20","value":10}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				member, b := newJoinLevelBox(t, "")
+				main := quietServer(mainIP)
+				st, err := zones.Load(filepath.Join(t.TempDir(), "zones.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := st.Set(zones.Zone{Master: "DEV-MAIN", MasterIP: mainIP,
+					Slaves: []zones.Member{{DeviceID: "DEV-MEMBER", IP: memberIP}}}); err != nil {
+					t.Fatal(err)
+				}
+				main.zones = st
+				withSpeakers(main, map[string]boxapi.Zone{mainIP: {Master: "DEV-MAIN",
+					Members: []boxapi.ZoneMember{{DeviceID: "DEV-MEMBER", IP: memberIP}}}}, map[string]string{mainIP: "DEV-MAIN"})
+				main.cachedPeersFn = func() []PeerLink { return []PeerLink{{URL: "http://" + memberIP + ":8888/"}} }
+				main.peerVolumeHTTP = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+					rec := httptest.NewRecorder()
+					member.handleBoxVolume(rec, r)
+					return rec.Result(), nil
+				})}
+				main.ownLevelSetFn = func(context.Context, int) error { return nil }
+				main.writeBosePortFn = func(_ context.Context, _ string, v int) error { b.set(v); return nil }
+				main.noteGroupStep(map[string]int{mainIP: 4, memberIP: 4}, false)
+
+				slide := func() {
+					main.noteGroupStep(nil, true) // the levels are fresh
+					rec := httptest.NewRecorder()
+					main.zoneVolumeSet(rec, httptest.NewRequest(http.MethodPost, "/api/box/zone/volume", strings.NewReader(tc.body)))
+					if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"failed":null`) {
+						t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+					}
+				}
+				if tc.held {
+					b.wakeForGroup(t)
+					slide()
+					b.join()
+				} else {
+					joinedAt(t, b, 4)
+					slide()
+				}
+				time.Sleep(20 * time.Second)
+				wantLevel(t, b, 10, "after the slider")
+			})
+		})
+	}
+}
+
+// A speaker without STR is written on its Bose port right away.
+func TestGroupSliderWritesASpeakerWithoutSTRDirectly(t *testing.T) {
+	s := quietServer("192.0.2.10")
+	s.peerVolumeHTTP = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		t.Error("asked for an agent on a speaker that is not known to run one")
+		return nil, io.EOF
+	})}
+	got := 0
+	s.writeBosePortFn = func(_ context.Context, _ string, v int) error { got = v; return nil }
+	if took, err := s.writeGroupSlider(context.Background(), zoneMemberVolume{IP: "192.0.2.30"}, 12); err != nil || took != 12 || got != 12 {
+		t.Fatalf("took %d, wrote %d, err %v", took, got, err)
+	}
+}
+
+// Without a zone join nothing makes the firmware set its power-on level again:
+// a stereo half's level is left when the hold runs out, and nothing watches it.
+func TestAHoldWithoutAJoinLeavesThePowerOnLevel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, b := newJoinLevelBox(t, "")
+		b.wakeForGroup(t)
+		b.set(10) // the partner of the pair was set to 10
+		time.Sleep(25 * time.Second)
+		wantLevel(t, b, 10, "after the hold ran out")
+	})
+	synctest.Test(t, func(t *testing.T) {
+		_, b := newJoinLevelBox(t, "")
+		b.wakeForGroup(t)
+		time.Sleep(25 * time.Second)
+		wantLevel(t, b, 4, "after the hold ran out")
+		b.set(10)
+		time.Sleep(5 * time.Second)
+		wantLevel(t, b, 10, "set after the hold ran out")
+	})
+}
+
+func (b *joinLevelBox) power(on bool, level int) {
+	from, to := "INVALID_SOURCE", "STANDBY"
+	if on {
+		from, to = to, from
+	}
+	b.mu.Lock()
+	b.awake = on
+	b.mu.Unlock()
+	b.loop <- func() { b.s.NoteBoxSourceChanged(from, to) }
+	if on {
+		time.Sleep(400 * time.Millisecond)
+		if level >= 0 {
+			b.set(level)
+		}
+	}
+}
+
+// Switched off and on again during the hold: the speaker is its user's again.
+func TestSwitchingOffEndsTheHold(t *testing.T) {
+	for _, tc := range []struct {
+		name, maxVol, startVol string
+		powerOn, want          int
+	}{
+		{"with a volume ceiling", "5", "", 10, 5},
+		{"without one", "", "", 10, 10},
+		{"with a start volume", "", "20", 10, 20},
+		{"a speaker that comes up at the mute", "", "", -1, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, b := newJoinLevelBox(t, tc.maxVol)
+				if tc.startVol != "" {
+					writeStartVolume(t, s, tc.startVol)
+				}
+				b.wakeForGroup(t)
+				_, before, _ := b.now()
+				b.power(false, 0)
+				time.Sleep(2 * time.Second)
+				if s.quietWakeActive() {
+					t.Fatal("the hold survived the standby")
+				}
+				if _, writes, _ := b.now(); len(writes) != len(before) {
+					t.Fatalf("wrote %v into a sleeping speaker", writes[len(before):])
+				}
+				b.power(true, tc.powerOn)
+				time.Sleep(2 * time.Second)
+				wantLevel(t, b, tc.want, "2 s after the power-on")
+				time.Sleep(25 * time.Second)
+				wantLevel(t, b, tc.want, "after the old hold's deadline")
+			})
+		})
+	}
+}
+
+// Switched off while the wake still watches for the firmware's resume, before
+// the hold is armed.
+func TestSwitchingOffBeforeTheHoldIsArmedLeavesNoHold(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "")
+		read := s.quietWakeNowPlayingFn
+		var once sync.Once
+		s.quietWakeNowPlayingFn = func(ctx context.Context, host string) nowPlayingSnapshot {
+			s.groupWake.mu.Lock()
+			over := s.groupWake.phaseOver
+			s.groupWake.mu.Unlock()
+			if over {
+				once.Do(func() { b.power(false, 0); time.Sleep(50 * time.Millisecond) })
+			}
+			return read(ctx, host)
+		}
+		if err := s.quietWakeFor(context.Background(), true, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		if s.quietWakeActive() {
+			t.Fatal("a hold was armed on a speaker that is off")
+		}
+	})
+}
+
+// The turn-down's mute is still queued behind the release when the watch
+// starts: it must not end it, or the ceiling catches the next 10 and leaves 5.
+func TestAQueuedMuteDoesNotEndTheWatchAfterTheRelease(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, b := newJoinLevelBox(t, "5")
+		b.wakeForGroup(t)
+		b.mu.Lock()
+		b.latency = 700 * time.Millisecond
+		b.mu.Unlock()
+		b.loop <- func() { s.NoteBoxZoneState(groupWakeMaster) }
+		b.set(0)
+		b.set(10)
+		time.Sleep(20 * time.Second)
+		lvl, writes, _ := b.now()
+		if lvl != 4 {
+			t.Fatalf("level %d, want 4 (writes %v)", lvl, writes)
+		}
+	})
+}
+
+// A key that moves the level while the wake still watches for the firmware's
+// resume is a person's, one in the wake phase cannot be told from the firmware.
+func TestStepsDuringTheResumeWatchCount(t *testing.T) {
+	var q quietWakeState
+	q.begin()
+	q.beginMuting()
+	q.noteLevel(10, false)
+	q.noteLevel(12, false)
+	if q.levelAskedFor() {
+		t.Fatal("a level of the wake phase counted as asked for")
+	}
+	q.endMuting()
+	q.noteLevel(10, false)
+	if q.levelAskedFor() {
+		t.Fatal("the power-on level counted as asked for")
+	}
+	q.noteLevel(2, false)
+	if !q.levelAskedFor() {
+		t.Fatal("a step during the resume watch did not count")
+	}
+}

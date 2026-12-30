@@ -210,6 +210,9 @@ type newPlayLevelState struct {
 	echoFirmware int
 	echoPrev     int
 	echoFixes    int
+	// echoSeen: a frame showed the restored level. Until then a 0 is the
+	// frame of a mute from before the restore, still queued behind it.
+	echoSeen bool
 	// echoSettleUntil is the start of that watch in which ANY level that is
 	// not STR's own write counts as the speaker's, unless a person was seen
 	// changing the volume (userAt): a speaker switched on with a preset key
@@ -267,6 +270,7 @@ func (l *newPlayLevelState) armEcho(restored, firmware int, window, settle time.
 	}
 	l.echoArmedAt = now
 	l.echoRestored, l.echoFirmware, l.echoPrev, l.echoFixes = restored, firmware, restored, 0
+	l.echoSeen = false
 	return l.echoGen
 }
 
@@ -274,7 +278,8 @@ func (l *newPlayLevelState) armEcho(restored, firmware int, window, settle time.
 // own over the restore, and the level to set again when it is. own says the
 // level is one STR itself wrote. In the settle part of the watch that is any
 // other level, while no person was seen changing the volume; after it, only a
-// jump straight back to the level the speaker woke at. Any other change of
+// jump straight back to the level the speaker woke at, and only one too wide
+// for a volume key (keyFrameSteps). Any other change of
 // the level ends the watch: from then on it is a person's.
 func (l *newPlayLevelState) echoOf(level int, own bool) (bool, int) {
 	l.mu.Lock()
@@ -287,17 +292,21 @@ func (l *newPlayLevelState) echoOf(level int, own bool) (bool, int) {
 		l.echoUntil, l.echoSettleUntil = time.Time{}, time.Time{}
 		return false, 0
 	}
+	if level == 0 && !l.echoSeen {
+		return false, 0
+	}
 	prev := l.echoPrev
 	l.echoPrev = level
 	switch {
 	case level == l.echoRestored:
+		l.echoSeen = true
 		return false, 0
 	case own || level == 0:
 		// STR's own write (a mute, a group's level, a station's offset):
 		// the level is STR's business from here, not this watch's.
 	case l.echoFixes >= newPlayMaxEchoFixes:
 	case now.Before(l.echoSettleUntil),
-		level == l.echoFirmware && prev == l.echoRestored:
+		level == l.echoFirmware && prev == l.echoRestored && max(level-prev, prev-level) > keyFrameSteps:
 		l.echoFixes++
 		l.echoPrev = l.echoRestored
 		return true, l.echoRestored
@@ -347,6 +356,14 @@ func (l *newPlayLevelState) userChangedSince(t time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return !l.userAt.IsZero() && !l.userAt.Before(t)
+}
+
+// noteClientLevel records a level a client writes through STR.
+func (l *newPlayLevelState) noteClientLevel(level int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	l.userAt, l.writtenLevel, l.writtenAt = now, level, now
 }
 
 // clientLevelSince returns the level a client wrote through STR's volume API
@@ -478,11 +495,15 @@ func (s *Server) NoteBoxSourceChanged(from, to string) {
 		}
 		// Nothing a restore put back is to be held on a speaker that is off.
 		s.newPlayLevel.endEcho()
+		if s.groupWake.noteStandby() {
+			s.logger.Info("wake: the speaker was switched off, no longer holding its level for a group")
+		}
 	} else {
 		if from == "STANDBY" {
 			// Switched on: the start level is written on this edge when
 			// the speaker came back playing by itself (startvolume.go).
 			s.startVolumeOnWakeEdge(to)
+			s.unmuteAfterSwitchOff()
 		}
 		// A power-on watch looks again at once instead of at its next poll.
 		s.kickStartVolumeWatch()

@@ -99,6 +99,9 @@ type wakeLevelInputs struct {
 	forGroup bool
 }
 
+// zoneJoined is the reason of a release by the zone join.
+const zoneJoined = "zone joined"
+
 // defaultWakeRestoreLevel is the level a speaker STR muted for a wake comes
 // back to when nothing at all is known about its own level and no start
 // volume is configured. 15 of 100 is a quiet but clearly audible level on
@@ -204,9 +207,9 @@ func (s *Server) wakeRestoreTarget(in wakeLevelInputs, powerOn int) (vol int, fr
 // The exception is a group wake: with a start volume
 // (groupWakeStartsAtStartVolume) a level nobody was seen setting is the
 // firmware's and the start volume replaces it, without one the power-on level
-// nobody asked for goes back to the remembered level (nobodyAskedFor). A level that cannot be
-// read is treated as still muted, so a failed read never leaves the speaker
-// at 0.
+// nobody asked for goes back to the remembered level when the zone join
+// released it (nobodyAskedFor). A level that cannot be read is treated as
+// still muted, so a failed read never leaves the speaker at 0.
 func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn int) {
 	// The volume ceiling's turn-down writes under the same lock, so its mute
 	// never lands behind the level put back here (turnDownOnce).
@@ -218,6 +221,9 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	vol, from := s.wakeRestoreTarget(in, powerOn)
 	startOnPowerOn := s.groupWakeStartsAtStartVolume(in)
 	forGroup := in.forGroup && !in.forPlay
+	// Only the zone join makes the firmware set its power-on level again. A
+	// stereo half never sees one, and its partner may move its level.
+	joined := forGroup && why == zoneJoined
 	firmware := powerOn
 	since := s.groupWake.heldSince()
 	v, err := s.ownVolume(ctx)
@@ -236,12 +242,12 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 			replace = v.Actual == powerOn && v.Actual != vol
 		case startOnPowerOn:
 			replace = !s.newPlayLevel.userChangedSince(since)
-		case forGroup:
+		case joined:
 			replace = v.Actual != vol && s.nobodyAskedFor(v.Actual, powerOn, since)
 		}
 		if !replace {
 			s.leaveWokenLevel(ctx, kind, why, v.Actual)
-			if client > 0 && v.Actual == vol {
+			if joined && client > 0 && v.Actual == vol {
 				// The zone join's own level can still land on top of it.
 				s.newPlayLevel.armEcho(vol, firmware, s.newPlayRestoreTimes().echo, 0)
 			}
@@ -260,13 +266,15 @@ func (s *Server) restoreWokenLevel(kind, why string, in wakeLevelInputs, powerOn
 	// the wake, not a station (stationvolume.go).
 	s.stationVolumeListenerLevelSet("the level came from a wake restore")
 	s.noteAwakeLevel(vol)
-	if forGroup {
+	if joined || startOnPowerOn {
 		// The zone join's own level may also land a moment after this write:
 		// the watch the new play arms undoes a level the speaker sets of its
-		// own in the first seconds, and stands down the moment a person
-		// changes the volume (the group volume included, it reaches a member
-		// through its volume API). Without a start volume, and for a level a
-		// client set, only the jump back to the power-on level is undone.
+		// own in the first seconds. It ends when a person is seen changing the
+		// volume: a traced key, or a write through this agent, which is also
+		// how the volume keys, the Spotify app and the phone page of another
+		// speaker in the group reach it (writeGroupSlider). Without a start
+		// volume, and for a level a client set, only a jump back to the
+		// power-on level that is too wide for a volume key is undone.
 		t := s.newPlayRestoreTimes()
 		settle := time.Duration(0)
 		if startOnPowerOn && client == 0 {

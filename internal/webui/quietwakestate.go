@@ -48,6 +48,16 @@ type quietWakeState struct {
 	// nothing may mute the speaker for it any more. Both guarded by mu.
 	askedFor bool
 	restored bool
+	// phaseOver: a quiet wake's wake phase ended in this hold, so a level that
+	// moves from here on is not the firmware coming up (noteLevel). A silent
+	// wake for a play has no such phase. Guarded by mu.
+	phaseOver bool
+	// wentOff: the speaker went to standby while a wake was still running, after
+	// its wake phase: there is nothing left to hold (dropIfWentOff). offMuted:
+	// it was switched off with the hold's mute in it, and the next power-on
+	// looks once whether it came up at 0 (takeOffMuted). Guarded by mu.
+	wentOff  bool
+	offMuted bool
 	// episodeUntil is how long this speaker counts as "STR woke me for
 	// a group operation", independently of the mute. until answers a
 	// different question (is the level still held down) and the zone join
@@ -99,6 +109,7 @@ func (q *quietWakeState) endMuting() {
 	defer q.mu.Unlock()
 	if q.muting > 0 {
 		q.muting--
+		q.phaseOver = true
 	}
 }
 
@@ -170,8 +181,10 @@ func (q *quietWakeState) begin() {
 		q.powerOn = 0
 		q.since = time.Now()
 		q.askedFor = false
+		q.phaseOver = false
 	}
 	q.restored = false
+	q.wentOff, q.offMuted = false, false
 	q.waking++
 }
 
@@ -198,11 +211,13 @@ func (q *quietWakeState) noteLevel(level int, asked bool) (held bool) {
 	if level <= 0 {
 		return true
 	}
-	if q.waking > 0 {
-		if q.powerOn == 0 && !asked {
-			q.powerOn = level
-		}
-	} else if asked || level != q.powerOn {
+	if q.waking > 0 && q.powerOn == 0 && !asked {
+		q.powerOn = level
+		return true
+	}
+	// After the wake phase only: during it the firmware is still coming up.
+	settled := q.waking == 0 || (q.phaseOver && q.muting == 0)
+	if settled && (asked || level != q.powerOn) {
 		q.askedFor = true
 	}
 	return true
@@ -228,7 +243,51 @@ func (q *quietWakeState) noteRestored() {
 func (q *quietWakeState) mustStayMuted() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.holdingLocked() && !q.restored
+	return q.holdingLocked() && !q.restored && !q.wentOff
+}
+
+// noteStandby ends the hold of a speaker that went to standby: whoever switches
+// it on next is not waiting for a zone join. Not in the wake phase, where
+// STANDBY is where the speaker comes from. It reports whether a hold ended.
+func (q *quietWakeState) noteStandby() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.muting > 0 {
+		return false
+	}
+	if q.waking > 0 {
+		q.wentOff = q.phaseOver
+		return false
+	}
+	return q.dropLocked()
+}
+
+// dropIfWentOff is noteStandby for a hold armed after the speaker had already
+// gone to standby.
+func (q *quietWakeState) dropIfWentOff() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.wentOff && q.dropLocked()
+}
+
+func (q *quietWakeState) dropLocked() bool {
+	if q.until.IsZero() {
+		return false
+	}
+	q.until = time.Time{}
+	q.offMuted = true
+	return true
+}
+
+// takeOffMuted reports, once, that the speaker coming on now was switched off
+// with a hold's mute in it, and what that hold knew. A wake of STR's own sets
+// the level itself.
+func (q *quietWakeState) takeOffMuted() (in wakeLevelInputs, powerOn int, ok bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	ok = q.offMuted && q.waking == 0
+	q.offMuted = false
+	return q.in, q.powerOn, ok
 }
 
 // heldPowerOn returns the power-on level noteLevel kept, 0 when none.
