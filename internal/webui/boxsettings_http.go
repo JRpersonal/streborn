@@ -991,6 +991,7 @@ func (s *Server) boxStandby(r *http.Request, route string) string {
 	}
 	s.logger.Info("standby requested by the app or phone", "route", route, "remote", from, "userAgent", ua)
 	s.NoteUserStop()
+	s.standbyStop.noteSwitchedOff(time.Now())
 	s.tellSpotifyUserStopped("standby")
 	client := &http.Client{Timeout: 6 * time.Second}
 	resp, err := client.Get(fmt.Sprintf("http://%s:8090/standby", s.boxHost))

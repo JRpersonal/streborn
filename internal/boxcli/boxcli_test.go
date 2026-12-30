@@ -150,7 +150,7 @@ func TestWakeAndWaitRequestedTogglesWithoutTheGrace(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	start := time.Now()
-	if err := WakeAndWaitRequested(ctx, "127.0.0.1", 8*time.Second, nil); err != nil {
+	if err := WakeAndWaitRequested(ctx, "127.0.0.1", 8*time.Second, nil, nil); err != nil {
 		t.Fatalf("WakeAndWaitRequested returned error on an asleep box: %v", err)
 	}
 	if n := b.powerCmd.Load(); n != 1 {
@@ -176,7 +176,7 @@ func TestWakeAndWaitRequestedStillReadsBeforeTheToggle(t *testing.T) {
 	stampBefore := LastWakeToggle()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := WakeAndWaitRequested(ctx, "127.0.0.1", 8*time.Second, nil); err != nil {
+	if err := WakeAndWaitRequested(ctx, "127.0.0.1", 8*time.Second, nil, nil); err != nil {
 		t.Fatalf("WakeAndWaitRequested returned error on an awake box: %v", err)
 	}
 	if !LastWakeToggle().Equal(stampBefore) {
@@ -188,7 +188,7 @@ func TestWakeAndWaitRequestedStillReadsBeforeTheToggle(t *testing.T) {
 
 	b.selfWoke.Store(false)
 	b.frozen.Store(true)
-	if err := WakeAndWaitRequested(ctx, "127.0.0.1", 4*time.Second, nil); err == nil {
+	if err := WakeAndWaitRequested(ctx, "127.0.0.1", 4*time.Second, nil, nil); err == nil {
 		t.Fatal("WakeAndWaitRequested reported success against a frozen :8090; want an unreadable-state error")
 	}
 	if n := b.powerCmd.Load(); n != 0 {
@@ -270,5 +270,23 @@ func TestAddPresetDoesNotDiscardTheReply(t *testing.T) {
 	}
 	if !strings.Contains(body, "nativeAddRejected(") {
 		t.Error("the reply must be checked for a firmware refusal")
+	}
+}
+
+// A wake whose reason is gone by the time the toggle is due sends none: the
+// user switched the speaker off while it was being woken for a group.
+func TestWakeStandsDownBeforeTheToggle(t *testing.T) {
+	b := startFakeBox(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	abort := func() bool { return true }
+	if err := WakeAndWaitRequested(ctx, "127.0.0.1", 4*time.Second, nil, abort); err != nil {
+		t.Fatalf("WakeAndWaitRequested: %v", err)
+	}
+	if err := WakeAndWaitAbort(ctx, "127.0.0.1", 4*time.Second, nil, abort); err != nil {
+		t.Fatalf("WakeAndWaitAbort: %v", err)
+	}
+	if n := b.powerCmd.Load(); n != 0 {
+		t.Fatalf("sent %d `sys power` toggle(s) after the wake was called off; want 0", n)
 	}
 }

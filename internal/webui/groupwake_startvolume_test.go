@@ -33,7 +33,7 @@ func fieldMemberBox(t *testing.T) (*wakeLevelBox, *Server) {
 // zone join follows at once.
 func memberWokenForGroup(t *testing.T, s *Server) {
 	t.Helper()
-	if err := s.quietWakeFor(context.Background(), true); err != nil {
+	if err := s.quietWakeFor(context.Background(), true, time.Time{}); err != nil {
 		t.Fatalf("quiet wake for the group: %v", err)
 	}
 }
@@ -185,7 +185,7 @@ func TestFailedGroupWakeDoesNotSetTheStartVolume(t *testing.T) {
 	b, s := fieldMemberBox(t)
 	writeStartVolume(t, s, "35")
 	s.quietWakeWakeFn = func(context.Context, bool) error { return context.DeadlineExceeded }
-	if err := s.quietWakeFor(context.Background(), true); err == nil {
+	if err := s.quietWakeFor(context.Background(), true, time.Time{}); err == nil {
 		t.Fatal("the failed wake was reported as a success")
 	}
 	time.Sleep(30 * time.Millisecond)

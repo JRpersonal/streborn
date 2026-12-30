@@ -1499,6 +1499,11 @@ func (s *Server) HandleEnterStandby() {
 	// user just powered off. Refreshed on every flip so a rapid second press keeps
 	// the window alive (the reporter's "needs multiple presses").
 	s.noteStandbyStop()
+	if keyAdjacentToFlip {
+		// The power key. Stamped with the time of the press, so a remote key
+		// that STARTED a group form never reads as one that ended it.
+		s.standbyStop.noteSwitchedOff(lastKey)
+	}
 
 	if s.boxInZone() {
 		// One line per power-off episode (the flap can re-fire within a second):

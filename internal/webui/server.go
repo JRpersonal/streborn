@@ -1721,12 +1721,20 @@ func (s *Server) handleBoxWake(w http.ResponseWriter, r *http.Request) {
 	// mute first, wake, stop whatever the firmware resumed, answer. The level
 	// comes back the moment the speaker joins a zone (NoteBoxZoneState) or
 	// after a bounded wait.
+	// Switched off while the wake runs: it stays off, and the caller is told so
+	// (409) instead of getting a wake it did not have.
+	since := time.Now()
 	quiet := wakeQuietRequested(r.URL.Query())
 	var err error
 	if quiet {
-		err = s.quietWakeFor(ctx, wakeJoinFollows(r.URL.Query()))
+		err = s.quietWakeFor(ctx, wakeJoinFollows(r.URL.Query()), since)
 	} else {
-		err = boxcli.WakeAndWait(ctx, s.boxHost, 8*time.Second, s.logger)
+		err = boxcli.WakeAndWaitAbort(ctx, s.boxHost, 8*time.Second, s.logger, func() bool { return s.switchedOffSince(since) })
+	}
+	if s.switchedOffSince(since) {
+		s.logger.Info("wake: the speaker was switched off while it was being woken, leaving it off", "quiet", quiet)
+		http.Error(w, "wake stopped: "+errSwitchedOff.Error(), http.StatusConflict)
+		return
 	}
 	if err != nil {
 		http.Error(w, "wake failed: "+err.Error(), http.StatusBadGateway)
@@ -1813,9 +1821,10 @@ func (s *Server) quietWakeNowPlaying(ctx context.Context, host string) nowPlayin
 // wake (/api/box/wake?quiet=1) and by the zone form for a sleeping master,
 // which otherwise started its last station in every room the moment the
 // group was created (Jens, 2026-09-06). A speaker that is not in standby is
-// left exactly as it is.
-func (s *Server) quietWake(ctx context.Context) error {
-	return s.quietWakeFor(ctx, false)
+// left exactly as it is, and so is one the user switched off after since, the
+// start of the group operation (errSwitchedOff; a zero since never matches).
+func (s *Server) quietWake(ctx context.Context, since time.Time) error {
+	return s.quietWakeFor(ctx, false, since)
 }
 
 // quietWakeFor is quietWake, told whether a zone join follows the moment it
@@ -1828,7 +1837,10 @@ func (s *Server) quietWake(ctx context.Context) error {
 // (stopSelfResumeBeforeRestore). Measured on a SoundTouch 10 member
 // (2026-11-26): 2.7 s of grace and 4.4 s of three STOPs the speaker ignored
 // while its station sat in BUFFERING_STATE, of a 9.7 s join.
-func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool) error {
+func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool, since time.Time) error {
+	if s.switchedOffSince(since) {
+		return errSwitchedOff
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), quietWakeBudget)
 	defer cancel()
 	// Only a sleeping speaker gets the quiet treatment (quietWakeNeeded). The
@@ -1872,7 +1884,12 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool) error {
 	s.groupWake.beginMuting()
 	wakeCtx, wakeCancel := context.WithTimeout(ctx, quietWakeWakeBudget)
 	muteDone := s.setVolumeOnFirstLife(wakeCtx, 0)
-	err := s.quietWakeWake(wakeCtx, joinFollows)
+	err := s.quietWakeWake(wakeCtx, joinFollows, since)
+	if s.switchedOffSince(since) {
+		// The wake stood down before its toggle (no error then), or the
+		// speaker is on its way back to standby. Nothing below applies to it.
+		err = errSwitchedOff
+	}
 	wakeCancel()
 	<-muteDone
 	wakeTook := time.Since(start)
@@ -1921,15 +1938,17 @@ func (s *Server) quietWakeFor(ctx context.Context, joinFollows bool) error {
 
 // quietWakeWake is the standby wake of a quiet wake, seamed for the tests.
 // joinFollows skips the self-wake grace: the main speaker of the group asked
-// for this wake, so no button press on this speaker is behind it.
-func (s *Server) quietWakeWake(ctx context.Context, joinFollows bool) error {
+// for this wake, so no button press on this speaker is behind it. A switch-off
+// after since keeps the wake from toggling the speaker back on.
+func (s *Server) quietWakeWake(ctx context.Context, joinFollows bool, since time.Time) error {
 	if s.quietWakeWakeFn != nil {
 		return s.quietWakeWakeFn(ctx, joinFollows)
 	}
+	abort := func() bool { return s.switchedOffSince(since) }
 	if joinFollows {
-		return boxcli.WakeAndWaitRequested(ctx, s.boxHost, quietWakeWakeBudget-2*time.Second, s.logger)
+		return boxcli.WakeAndWaitRequested(ctx, s.boxHost, quietWakeWakeBudget-2*time.Second, s.logger, abort)
 	}
-	return boxcli.WakeAndWait(ctx, s.boxHost, quietWakeWakeBudget-2*time.Second, s.logger)
+	return boxcli.WakeAndWaitAbort(ctx, s.boxHost, quietWakeWakeBudget-2*time.Second, s.logger, abort)
 }
 
 // quietWakeBudget bounds a whole quiet wake: the wake itself plus the mute and
@@ -2232,13 +2251,18 @@ func (s *Server) stopSelfResumeBeforeRestore() {
 		"source", np.Source, "playStatus", np.PlayStatus)
 }
 
-func (s *Server) ensureBoxReady(ctx context.Context) { _ = s.ensureBoxReadyErr(ctx) }
+func (s *Server) ensureBoxReady(ctx context.Context) { _ = s.ensureBoxReadyErr(ctx, time.Time{}) }
 
 // ensureBoxReadyErr is ensureBoxReady for the callers that must know whether
 // the box actually came back, rather than driving on into a speaker that is not
 // answering. Forming a group is the case that pays for this: the wake failing
-// is the earliest honest sign that the rest of the drive will fail too.
-func (s *Server) ensureBoxReadyErr(ctx context.Context) error {
+// is the earliest honest sign that the rest of the drive will fail too. since
+// is when that group operation began: a speaker the user switched off after it
+// is not woken (errSwitchedOff). Zero for a play, which always wakes.
+func (s *Server) ensureBoxReadyErr(ctx context.Context, since time.Time) error {
+	if s.switchedOffSince(since) {
+		return errSwitchedOff
+	}
 	var wakeErr error
 	if s.boxHost != "" {
 		// Detach from the caller's request context: a slow wake must not be
@@ -2249,7 +2273,9 @@ func (s *Server) ensureBoxReadyErr(ctx context.Context) error {
 		// already-cancelled context and failed instantly with "context
 		// cancelled" - every preset recall dead on ST20/ST30 (bernd, #252).
 		wakeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
-		wake := func(ctx context.Context) error { return boxcli.WakeAndWait(ctx, s.boxHost, 6*time.Second, s.logger) }
+		wake := func(ctx context.Context) error {
+			return boxcli.WakeAndWaitAbort(ctx, s.boxHost, 6*time.Second, s.logger, func() bool { return s.switchedOffSince(since) })
+		}
 		if s.plainWakeFn != nil {
 			wake = s.plainWakeFn
 		}

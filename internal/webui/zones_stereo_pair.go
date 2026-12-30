@@ -124,17 +124,19 @@ func (s *Server) storedGroupBlocksPair() (bool, zones.Zone) {
 // It is the service behind POST /api/box/zone with "stereo" set: plain
 // arguments in, the answer out, and handleZoneForm renders that answer with
 // writeZoneFormAnswer. woken holds the member addresses the app woke out of
-// standby for this pairing (wokenMemberSet).
+// standby for this pairing (wokenMemberSet), startedAt is when the request
+// arrived (switchoffabort.go).
 //
 // The phases, top to bottom, each one finishing the pairing with an answer
 // or handing over to the next. The order of the calls to the two speakers is
 // the order they had when this was one function; the phase bodies are that
 // function's body, moved.
-func (s *Server) formStereoPair(ctx context.Context, c *boxapi.Client, master boxapi.ZoneMember, slaves []boxapi.ZoneMember, name string, woken map[string]bool) *zoneFormAnswer {
+func (s *Server) formStereoPair(ctx context.Context, c *boxapi.Client, master boxapi.ZoneMember, slaves []boxapi.ZoneMember, name string, woken map[string]bool, startedAt time.Time) *zoneFormAnswer {
 	run, ans := s.stereoPairStart(ctx, c, master, slaves, name, woken)
 	if ans != nil {
 		return ans
 	}
+	run.startedAt = startedAt
 	s.stereoPairResolvePartner(run)
 	if ans := s.stereoPairGuards(run); ans != nil {
 		return ans
@@ -186,6 +188,10 @@ type stereoPairRun struct {
 	// woken are the member addresses the app woke out of standby for this
 	// pairing.
 	woken map[string]bool
+	// startedAt is when the request arrived; a switch-off newer than this ends
+	// the pairing. persisted is set once the pair document is stored.
+	startedAt time.Time
+	persisted bool
 
 	// pairStart is when the capture began; afterSilentPair measures from it.
 	pairStart time.Time
@@ -397,13 +403,22 @@ func (s *Server) stereoPairWake(run *stereoPairRun) *zoneFormAnswer {
 	// costs nothing: the pair still restarts what the user was listening to.
 	if np := s.readBoxSnapshot(ctx); np.Source == "STANDBY" {
 		run.masterWasAsleep = true
-		if err := s.quietWake(ctx); err != nil {
+		if err := s.quietWake(ctx, run.startedAt); errors.Is(err, errSwitchedOff) {
+			// answered below, before the plain wake
+		} else if err != nil {
 			s.logger.Warn("stereo: quiet wake of the sleeping master failed, trying the plain wake", "err", err)
 		} else {
 			s.logger.Info("stereo: woke the sleeping master quietly so pairing does not start its last source")
 		}
 	}
-	if err := s.ensureBoxReadyErr(ctx); err != nil {
+	if ans := s.stereoPairSwitchedOff(run, "before the wake"); ans != nil {
+		return ans
+	}
+	err := s.ensureBoxReadyErr(ctx, run.startedAt)
+	if ans := s.stereoPairSwitchedOff(run, "during the wake"); ans != nil {
+		return ans
+	}
+	if err != nil {
 		perr := s.speakerStaysSilent(ctx, c)
 		if perr != nil {
 			s.logger.Warn("stereo: the speaker is not answering at all, not sending addGroup",
@@ -442,6 +457,7 @@ func (s *Server) stereoPairPersist(run *stereoPairRun) {
 		if err := s.zones.Set(z); err != nil {
 			s.logger.Warn("stereo: persist failed", "err", err)
 		}
+		run.persisted = true
 		s.forgetZoneDocDoubt()
 	}
 
@@ -486,6 +502,10 @@ func (s *Server) stereoPairAddGroup(run *stereoPairRun) *zoneFormAnswer {
 			// The box re-onboards with marge in the seconds AFTER the POST
 			// answers; give that a moment so the retry meets a live session.
 			time.Sleep(8 * time.Second)
+			if ans := s.stereoPairSwitchedOff(run, "before the second addGroup"); ans != nil {
+				fcancel()
+				return ans
+			}
 			err = c.AddGroup(fctx, name, master.DeviceID, members)
 			fcancel()
 		}
@@ -546,7 +566,7 @@ func (s *Server) stereoPairUnread(run *stereoPairRun, err error) *zoneFormAnswer
 	// Same restart as on the confirmed path below: a failed read-back
 	// still very likely paired (that is why this path answers ok).
 	if resume != nil {
-		go s.resumeAfterZoneForm(zoneResume{push: *resume, ref: masterRef, survivorReachesMembers: true})
+		go s.resumeAfterZoneForm(zoneResume{push: *resume, ref: masterRef, survivorReachesMembers: true, since: run.startedAt})
 	} else {
 		s.scheduleLateSelfResumeCheck("after pairing")
 	}
@@ -627,7 +647,7 @@ func (s *Server) stereoPairConfirm(run *stereoPairRun, g boxapi.Group) *zoneForm
 	// therefore keeps its survived-stream skip here and only pushes when the
 	// pair sits silent, which is exactly the #705 failure.
 	if resume != nil {
-		go s.resumeAfterZoneForm(zoneResume{push: *resume, ref: masterRef, survivorReachesMembers: true})
+		go s.resumeAfterZoneForm(zoneResume{push: *resume, ref: masterRef, survivorReachesMembers: true, since: run.startedAt})
 	} else {
 		// A pair formed silent gets the same one late look as a silent group:
 		// the firmware's resume can start after the pair formed. And a pair

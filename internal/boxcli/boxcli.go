@@ -209,8 +209,10 @@ func WakeAndWaitAbort(ctx context.Context, host string, maxWait time.Duration, l
 // button in the second or two before the toggle goes out. The toggle then
 // cancels that wake, and the re-toggle after toggleEvery brings the box up
 // anyway, inside the same minWakeBudget.
-func WakeAndWaitRequested(ctx context.Context, host string, maxWait time.Duration, logger *slog.Logger) error {
-	return wakeAndWait(ctx, host, maxWait, logger, nil, 0)
+//
+// abort is WakeAndWaitAbort's predicate, nil for never.
+func WakeAndWaitRequested(ctx context.Context, host string, maxWait time.Duration, logger *slog.Logger, abort func() bool) error {
+	return wakeAndWait(ctx, host, maxWait, logger, abort, 0)
 }
 
 // wakeAndWait is the wake behind every exported variant. grace is how long it

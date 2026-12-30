@@ -187,7 +187,7 @@ func TestStereoPairNeverCarriesAGroupWakeResume(t *testing.T) {
 	body := stereoPairSource(t, src)
 	before := strings.Index(body, `s.masterPlaysUsersMusic(ctx, "before pairing"`)
 	capture := strings.Index(body, "masterResumeForZone(np, masterRef)")
-	wake := strings.Index(body, "s.quietWake(ctx)")
+	wake := strings.Index(body, "s.quietWake(ctx, run.startedAt)")
 	after := strings.Index(body, `s.stopGroupWakeSelfResume(ctx, "after the wake")`)
 	hold := strings.Index(body, `s.holdSpotifyAutoAttach(stereoPairAutoAttachHold, "before addGroup")`)
 	addGroup := strings.Index(body, "c.AddGroup(")

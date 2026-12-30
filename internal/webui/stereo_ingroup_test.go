@@ -20,6 +20,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/JRpersonal/streborn/internal/boxapi"
 	"github.com/JRpersonal/streborn/internal/zones"
@@ -119,7 +120,7 @@ func TestPairRefusalAnswersTheAppWithTheReason(t *testing.T) {
 
 	ans := s.formStereoPair(context.Background(), boxapi.New(pairSelfHost),
 		boxapi.ZoneMember{DeviceID: "AABBCCDDEEFF", IP: pairSelfHost},
-		[]boxapi.ZoneMember{{DeviceID: "112233445566"}}, "Living room", nil)
+		[]boxapi.ZoneMember{{DeviceID: "112233445566"}}, "Living room", nil, time.Time{})
 
 	if ans.Status != 200 {
 		t.Fatalf("the app must get a 200 it can read, got %d", ans.Status)
@@ -179,7 +180,7 @@ func TestPairRefusedWhenAGroupIsStoredButNotLive(t *testing.T) {
 
 	ans := s.formStereoPair(context.Background(), boxapi.New(pairSelfHost),
 		boxapi.ZoneMember{DeviceID: "AABBCCDDEEFF", IP: pairSelfHost},
-		[]boxapi.ZoneMember{{DeviceID: "999999999999"}}, "Living room", nil)
+		[]boxapi.ZoneMember{{DeviceID: "999999999999"}}, "Living room", nil, time.Time{})
 
 	if ans.Status != 200 {
 		t.Fatalf("the app must get a 200 it can read, got %d", ans.Status)

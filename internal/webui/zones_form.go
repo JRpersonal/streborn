@@ -126,7 +126,7 @@ func (s *Server) formZone(parent context.Context, req zoneFormReq) *zoneFormAnsw
 	// actually pairs, but every model lists /addGroup, so we let the firmware
 	// be the authority and surface its real response to the app.
 	if run.req.Stereo {
-		return s.formStereoPair(ctx, run.c, run.master, run.slaves, req.Name, wokenMemberSet(req.WokenFromStandby))
+		return s.formStereoPair(ctx, run.c, run.master, run.slaves, req.Name, wokenMemberSet(req.WokenFromStandby), run.startedAt)
 	}
 	return s.zoneFormDrive(run)
 }
@@ -165,6 +165,10 @@ func writeZoneFormAnswer(w http.ResponseWriter, a *zoneFormAnswer) {
 // are handleZoneForm's former body, moved; each starts by naming the fields
 // it reads the way that body did.
 type zoneFormRun struct {
+	// startedAt is when the request arrived. A switch-off newer than this ends
+	// the form (switchoffabort.go).
+	startedAt time.Time
+
 	req    zoneFormReq
 	mode   string
 	master boxapi.ZoneMember
@@ -243,7 +247,7 @@ func (s *Server) zoneFormStart(req zoneFormReq) (*zoneFormRun, *zoneFormAnswer) 
 	s.logger.Info("zone: forming (beta)", "mode", mode, "master", master.DeviceID, "masterIP", master.IP,
 		"slaves", len(slaves), "slaveList", strings.Join(slaveIDs, ","), "stereo", req.Stereo, "name", req.Name,
 		"from", req.from, "ua", req.ua)
-	return &zoneFormRun{req: req, mode: mode, master: master, slaves: slaves}, nil
+	return &zoneFormRun{startedAt: time.Now(), req: req, mode: mode, master: master, slaves: slaves}, nil
 }
 
 // zoneFormResolveMembers replaces the deviceIDs the caller supplied with the
@@ -384,6 +388,9 @@ func (s *Server) zoneFormDrive(run *zoneFormRun) *zoneFormAnswer {
 	s.zoneFormBeforePicture(run)
 	s.zoneFormPersist(run)
 	if ans := s.zoneFormDeferPermanent(run); ans != nil {
+		return ans
+	}
+	if ans := s.zoneFormSwitchedOff(run, "before the group is started"); ans != nil {
 		return ans
 	}
 	if ans := s.zoneFormMirror(run); ans != nil {

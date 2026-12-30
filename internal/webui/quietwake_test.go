@@ -46,7 +46,7 @@ func TestQuietWakeLeavesAnAwakeSpeakerUntouched(t *testing.T) {
 		return nowPlayingSnapshot{Source: "LOCAL_INTERNET_RADIO", PlayStatus: "PLAY_STATE"}
 	}
 	start := time.Now()
-	if err := s.quietWake(context.Background()); err != nil {
+	if err := s.quietWake(context.Background(), time.Time{}); err != nil {
 		t.Fatalf("quietWake on an awake speaker: %v", err)
 	}
 	if el := time.Since(start); el > 2*time.Second {

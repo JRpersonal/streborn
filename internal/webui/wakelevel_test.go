@@ -142,7 +142,7 @@ func waitLevel(t *testing.T, b *wakeLevelBox, want int, step string) {
 
 func quietWakeOrFail(t *testing.T, s *Server, step string) {
 	t.Helper()
-	if err := s.quietWake(context.Background()); err != nil {
+	if err := s.quietWake(context.Background(), time.Time{}); err != nil {
 		t.Fatalf("%s: quiet wake: %v", step, err)
 	}
 }
@@ -303,7 +303,7 @@ func TestQuietWakeThatFailsDoesNotLeaveTheSpeakerMuted(t *testing.T) {
 		time.Sleep(300 * time.Millisecond) // the first-life watcher mutes
 		return errors.New("did not settle")
 	}
-	if err := s.quietWake(context.Background()); err == nil {
+	if err := s.quietWake(context.Background(), time.Time{}); err == nil {
 		t.Fatal("the failed wake was reported as a success")
 	}
 	waitLevel(t, b, 16, "failed wake")
