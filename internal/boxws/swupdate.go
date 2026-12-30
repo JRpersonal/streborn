@@ -36,6 +36,9 @@ type SoftwareUpdateEvent struct {
 	SourceFrom          string `json:"sourceFrom,omitempty"`
 	SourceTo            string `json:"sourceTo,omitempty"`
 	SinceSourceChangeMs int64  `json:"sinceSourceChangeMs,omitempty"`
+	// How long before the frame the last zoneUpdated came. A CineMate that
+	// joins a group fails its update about a second later (#2755).
+	SinceZoneChangeMs int64 `json:"sinceZoneChangeMs,omitempty"`
 }
 
 // SoftwareUpdateEvents is the debug-state view: the ring plus totals since the
@@ -55,6 +58,13 @@ const maxSoftwareUpdateEvents = 12
 func (c *Client) noteSourceChange(from, to string, at time.Time) {
 	c.mu.Lock()
 	c.lastSourceFrom, c.lastSourceTo, c.lastSourceAt = from, to, at
+	c.mu.Unlock()
+}
+
+// noteZoneUpdate records when the speaker last reported its zone.
+func (c *Client) noteZoneUpdate(at time.Time) {
+	c.mu.Lock()
+	c.lastZoneAt = at
 	c.mu.Unlock()
 }
 
@@ -88,6 +98,9 @@ func (c *Client) noteSoftwareUpdateStatus(s string) {
 	if !c.lastSourceAt.IsZero() {
 		ev.SourceFrom, ev.SourceTo = c.lastSourceFrom, c.lastSourceTo
 		ev.SinceSourceChangeMs = now.Sub(c.lastSourceAt).Milliseconds()
+	}
+	if !c.lastZoneAt.IsZero() {
+		ev.SinceZoneChangeMs = now.Sub(c.lastZoneAt).Milliseconds()
 	}
 	c.swUpdates = append(c.swUpdates, ev)
 	if len(c.swUpdates) > maxSoftwareUpdateEvents {

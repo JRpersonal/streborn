@@ -85,7 +85,7 @@ type Client struct {
 	boxErrors []BoxErrorNote
 	// The speaker's own software-update failures (swupdate.go): a ring, the
 	// totals since start, which failures were logged once at Info, and the
-	// last source change to pair each with. Guarded by mu.
+	// last source change and zone update to pair each with. Guarded by mu.
 	swUpdates        []SoftwareUpdateEvent
 	swUpdateFrames   int
 	swUpdateFailures int
@@ -93,6 +93,7 @@ type Client struct {
 	lastSourceFrom   string
 	lastSourceTo     string
 	lastSourceAt     time.Time
+	lastZoneAt       time.Time
 	// lastSelectionLoc / lastSelectionAt are the location and moment of the
 	// last preset the box selected, used to attribute an error to a press.
 	lastSelectionLoc string
