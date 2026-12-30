@@ -108,7 +108,7 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 	if r.nativePlay.since.IsZero() || reonboardNow().Sub(r.nativePlay.since) < nativePlaySteadyFor {
 		return false
 	}
-	if since := r.sinceLastUserPlay(); since >= 0 && since < nativePlaySteadyFor {
+	if r.userPlayIsFresh() {
 		return false
 	}
 	sent, pending := r.reassertDropPending()
@@ -130,6 +130,11 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 		r.dropSettled = sent
 		return false
 	}
+	if r.forceKeysDead && len(missing) < len(keys) {
+		// The held pass has evidence of dead keys the list still shows. These
+		// writes would leave those alone and use the evidence up.
+		return false
+	}
 	// A dead-key ask that arrived during the hold is answered by these writes,
 	// as at the ceiling. Taken now, so one that arrives while they run stays.
 	if len(missing) == len(keys) && r.asks.keysDead.Load() && r.asks.ask.CompareAndSwap(true, false) {
@@ -149,9 +154,18 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 		if loc == "" {
 			return false
 		}
-		if !r.stillOnNativePlay() {
-			r.logger.Info("preset reconcile: the station the dropped keys were written into no longer plays, the rest waits",
+		if r.userPlayIsFresh() {
+			r.logger.Info("preset reconcile: something else was started while the dropped keys were written, the rest waits",
 				"written", i, "missing", missing)
+			return false
+		}
+		if !r.stillOnNativePlay() {
+			disturbed := i > 0 && r.writesDisturbedStation()
+			if disturbed {
+				r.dropSettled = sent
+			}
+			r.logger.Info("preset reconcile: the station the dropped keys were written into no longer plays, the rest waits",
+				"written", i, "missing", missing, "earlyWritesOver", disturbed)
 			return false
 		}
 		boxwrites.NoteN("addpreset", src, 1)
@@ -181,6 +195,27 @@ func (r *reconciler) writeDroppedKeys(src string) bool {
 	r.logger.Info("preset reconcile: wrote the keys STR's account re-assert had dropped back into the running station",
 		"slots", missing, "playingFor", reonboardNow().Sub(r.nativePlay.since).Round(time.Second).String())
 	return true
+}
+
+// userPlayIsFresh reports whether somebody started a play a moment ago. The
+// writes begin only when it is false, so between two of them it means a play
+// that was started since.
+func (r *reconciler) userPlayIsFresh() bool {
+	since := r.sinceLastUserPlay()
+	return since >= 0 && since < nativePlaySteadyFor
+}
+
+// disturbedCheckDelay lets now_playing catch up with a power-off whose source
+// frame arrived first.
+const disturbedCheckDelay = 2 * time.Second
+
+// writesDisturbedStation tells, once the station is gone after at least one
+// key write, whether the writes have to be taken for the cause. A speaker that
+// was switched off or given another play was not disturbed by them. Anything
+// else might have been, and then the early writes must not come round again.
+func (r *reconciler) writesDisturbedStation() bool {
+	r.sleep(disturbedCheckDelay)
+	return r.nowPlayingSource(r.boxHost) != "STANDBY" && !r.userPlayIsFresh()
 }
 
 // nativeKeySpecs returns the store's keys when every one of them is a radio

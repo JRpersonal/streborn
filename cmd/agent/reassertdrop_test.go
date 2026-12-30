@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,6 +35,7 @@ type dropSpeaker struct {
 	presetsDown      bool
 	listReads, reads int
 	onRead           func(n int) // called with the 1-based /now_playing count, under mu
+	onWrite          func()      // called after each key write, under mu
 }
 
 func newDropSpeaker(t *testing.T) *dropSpeaker {
@@ -128,6 +130,9 @@ func (s *dropSpeaker) serveCLI(c net.Conn) {
 	}
 	if reply == "OK" {
 		s.source = f[2]
+	}
+	if s.onWrite != nil {
+		s.onWrite()
 	}
 	fmt.Fprintln(c, reply)
 }
@@ -288,6 +293,78 @@ func TestDroppedKeysStopWhenTheSpeakerIsSwitchedOff(t *testing.T) {
 			d.steps(2)
 			d.expect(t, 6, 0)
 		})
+	}
+}
+
+// A speaker whose station each write does disturb gets one key, not one a
+// minute: the early writes are over for this re-assert.
+func TestDroppedKeysDisturbedStationIsNotTriedAgain(t *testing.T) {
+	d := newDropRig(t)
+	d.box.play("/station?data=a")
+	d.box.set(func() { d.box.onWrite = d.r.asks.noteSourceChange }) // away and back
+	d.steps(10)
+	d.expect(t, 1, 0)
+	if !d.r.forceHeld || !d.r.dropSettled.Equal(d.g.sent) {
+		t.Error("want the ordinary hold and the early writes over")
+	}
+}
+
+// A power-off whose source frame comes before now_playing says STANDBY is
+// still a power-off: the next wake writes the rest.
+func TestDroppedKeysPowerOffFrameFirstIsNoDisturbance(t *testing.T) {
+	d := newDropRig(t)
+	d.box.play("/station?data=a")
+	d.box.set(func() { d.box.onWrite = d.r.asks.noteSourceChange })
+	sleep := d.r.sleep
+	d.r.sleep = func(dt time.Duration) {
+		sleep(dt)
+		if dt == disturbedCheckDelay {
+			d.box.set(func() { d.box.source = "STANDBY" })
+		}
+	}
+	d.steps(3)
+	d.expect(t, 1, 0)
+	d.box.set(func() { d.box.onWrite = nil })
+	d.box.play("/station?data=a")
+	d.steps(2)
+	d.expect(t, 6, 0)
+}
+
+// Somebody starts another station while the keys are written: stop, and write
+// the rest once that one has settled.
+func TestDroppedKeysStopForANewPlay(t *testing.T) {
+	d := newDropRig(t)
+	d.box.play("/station?data=a")
+	var fresh atomic.Bool
+	d.r.setLastUserPlayStart(func() time.Time {
+		if fresh.Load() {
+			return time.Now()
+		}
+		return time.Time{}
+	})
+	d.box.set(func() { d.box.onWrite = func() { fresh.Store(d.box.native == 2) } })
+	d.steps(2)
+	d.expect(t, 2, 0)
+	if !d.r.dropSettled.IsZero() {
+		t.Error("a new play is no disturbed station")
+	}
+	fresh.Store(false)
+	d.box.play("/station?data=b")
+	d.steps(2)
+	d.expect(t, 6, 0)
+}
+
+// Evidence of dead keys the list still shows is not used up by writing only
+// the missing ones.
+func TestDroppedKeysKeepDeadKeyEvidence(t *testing.T) {
+	d := newDropRig(t)
+	d.box.play("/station?data=a")
+	d.box.set(func() { d.box.keys[1] = "/station?data=x" })
+	d.r.forceKeysDead = true
+	d.steps(4)
+	d.expect(t, 0, 0)
+	if !d.r.forceKeysDead || !d.r.forceHeld {
+		t.Error("the held pass and its evidence must stay")
 	}
 }
 
