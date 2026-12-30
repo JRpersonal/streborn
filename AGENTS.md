@@ -27,7 +27,8 @@ opens the app.
      from the [latest release](https://github.com/JRpersonal/streborn/releases/latest).
    - macOS: `brew install --cask jrpersonal/tap/st-reborn` (links `strctl` onto the PATH).
    - Linux: the `.deb` or `.rpm` from the latest release (`/usr/bin/strctl`), or
-     `strctl-linux-amd64` / `strctl-linux-arm64` on its own.
+     `strctl-linux-amd64` / `strctl-linux-arm64` / `strctl-linux-armv6` (32-bit
+     Raspberry Pi OS, no `.deb` there) on its own.
 2. `strctl discover` lists the speakers in this computer's network.
 3. `strctl plan install` (or `plan update`, `plan firmware`) shows what would
    happen. Nothing is changed.
