@@ -98,8 +98,24 @@ func saveKnownSpeakersTo(path string, list []knownSpeaker) error {
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	// Windows refuses to replace a file while somebody has it open, a virus
+	// scanner for example. That is over in a moment.
+	for try := 1; ; try++ {
+		err = renameKnownSpeakersFn(tmp, path)
+		if err == nil || try == knownSpeakersRenameTries {
+			return err
+		}
+		time.Sleep(knownSpeakersRenameWait)
+	}
 }
+
+const (
+	knownSpeakersRenameTries = 8
+	knownSpeakersRenameWait  = 40 * time.Millisecond
+)
+
+// renameKnownSpeakersFn is a variable so the tests can refuse the rename.
+var renameKnownSpeakersFn = os.Rename
 
 // persistKnownSpeakers snapshots the discovery cache into known-speakers.json,
 // skipping the write when the host set is unchanged since the last write.
@@ -156,13 +172,17 @@ func (a *App) writeKnownSpeakers(force bool) (changed bool) {
 	if !force && (string(content) == a.knownSpeakersSaved || len(list) == 0) {
 		return changed && len(list) > 0
 	}
-	a.knownSpeakersSaved = string(content)
 	path, err := knownSpeakersPath()
 	if err == nil {
-		if err := saveKnownSpeakersTo(path, list); err != nil {
-			a.logger.Warn("discovery: persist known speakers failed", "err", err)
-		}
+		err = saveKnownSpeakersTo(path, list)
 	}
+	if err != nil {
+		// Not marked as saved: the next search or refresh writes it again.
+		a.knownSpeakersSaved = ""
+		a.logger.Warn("discovery: persist known speakers failed", "err", err)
+		return changed
+	}
+	a.knownSpeakersSaved = string(content)
 	return changed
 }
 

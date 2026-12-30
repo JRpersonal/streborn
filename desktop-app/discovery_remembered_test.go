@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"os"
 	"testing"
 	"time"
 
@@ -297,5 +298,54 @@ func TestSearchAndRefreshKeepTheRememberedList(t *testing.T) {
 	}
 	if !missingInFile(t, homeBID, false) {
 		t.Error("the refresh did not write down that the speaker is back")
+	}
+}
+
+// Windows refuses to replace a file somebody reads. A short refusal is waited
+// out, and after a long one the next write brings the content, though nothing
+// changed in between.
+func TestRefusedRenameLosesNoSave(t *testing.T) {
+	isolateConfigDir(t)
+	refuse := 0
+	renameKnownSpeakersFn = func(from, to string) error {
+		if refuse > 0 {
+			refuse--
+			return os.ErrPermission
+		}
+		return os.Rename(from, to)
+	}
+	t.Cleanup(func() { renameKnownSpeakersFn = os.Rename })
+	for name, c := range map[string]struct {
+		refusals int
+		first    bool
+	}{
+		"short": {knownSpeakersRenameTries - 1, true},
+		"long":  {knownSpeakersRenameTries, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			isolateConfigDir(t)
+			a := moveTestApp()
+			a.discCache[homeA] = discEntry{box: strAt(homeA, homeAID, "Kitchen"), seen: time.Now()}
+			refuse = c.refusals
+			a.writeKnownSpeakers(false)
+			if _, ok := readKnownSpeakersFile(t); ok != c.first {
+				t.Fatalf("written by the first save = %v, want %v", ok, c.first)
+			}
+			a.writeKnownSpeakers(false)
+			if list, ok := readKnownSpeakersFile(t); !ok || len(list) != 1 {
+				t.Errorf("after the second save: %v (present %v)", list, ok)
+			}
+		})
+	}
+}
+
+// An uninstall forgets the speaker by its id too, at whatever address it was
+// remembered.
+func TestSpeakerForgottenByIDIsNotRemembered(t *testing.T) {
+	rememberedHousehold(t)
+	a := restarted()
+	a.forgetSTRDevice(homeBID)
+	if got := search(a, time.Now(), strAt(homeA, homeAID, "Kitchen")); len(got) != 1 {
+		t.Errorf("list = %+v", got)
 	}
 }
