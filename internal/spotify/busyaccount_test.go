@@ -48,9 +48,16 @@ type busyEngine struct {
 	relogin int
 	// mintCode, when set for an account, is what /token/account answers for it.
 	mintCode map[string]int
+	// hang delays every /connect/devices answer; stuck, when set, is the
+	// account the engine stays on whatever login it is given.
+	hang  time.Duration
+	stuck string
 }
 
 func (e *busyEngine) user() string {
+	if e.stuck != "" {
+		return e.stuck
+	}
 	cred, ok := e.m.readStateCredential()
 	if !ok {
 		return ""
@@ -59,6 +66,9 @@ func (e *busyEngine) user() string {
 }
 
 func (e *busyEngine) handler(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/connect/devices" && e.hang > 0 {
+		time.Sleep(e.hang)
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	user := e.user()

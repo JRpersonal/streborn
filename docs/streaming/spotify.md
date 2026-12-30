@@ -1929,7 +1929,21 @@ its session, costs one local call when nothing plays elsewhere, and ends the
 same three ways: another household account plays, the account is taken because
 the list is its own or nobody else is free (somebody pressed Play), or nothing
 is known and it plays as before. `GET /api/spotify/play` carries the result as
-`note`. After such a switch the other account stays logged in, as after a key.
+`note` (`account-busy-taken-over` with `own-list`, `no-free-account` or
+`switch-failed` when the account was taken).
+
+After such a switch the other account stays logged in. So that the next start
+without an account does not run as the wrong person, the speaker remembers whom
+it set aside (`accountaside.go`, file `sp-accounts/account-set-aside`) and goes
+back to that account when the list is its own or not confirmed public, or once
+it is confirmed not playing. A pick in the Spotify app, and a key that plays
+with its own account, end the memory. While an account is set aside such a start
+asks Spotify about it, at most 4 s.
+
+**A start that is no longer wanted** (`startwanted.go`). The checks and a switch
+can take seconds. When another start, a stop or another source comes in that
+time, the older start ends without switching, loading or leaving a note
+(`ErrStartSuperseded`); this holds for keys too.
 
 Which start asks:
 
@@ -1938,8 +1952,8 @@ Which start asks:
 | a key on the speaker or the remote, in the app, on the phone page, over the API | yes |
 | an alarm, a snooze, the repeat of a key that fell silent, a re-push after a dropped stream | yes, each is a key's start (`recallSlotClean`) |
 | `POST /api/spotify/play`, a key without an account | yes (`avoidBusyLoggedIn`) |
-| Play after a pause, the engine's resume when the speaker attaches | no, and it cannot take a session: once another device of the account plays, the engine has dropped its song and `/player/resume` has nothing to start |
-| forming a group | no Spotify start of its own: the main speaker plays on |
+| Play after a pause, the engine's resume when the speaker attaches | the resume itself no, and it cannot take a session: once another device of the account plays, the engine has dropped its song and `/player/resume` has nothing to start. When the speaker does not hold the play, the repair (`watchResume`, `repairResume`) recalls the key that played, which is a key's start and asks |
+| forming a group | no: at most the main speaker is pointed at the Spotify stream again (`zones_afterform.go`), which loads nothing in the engine |
 | a pick in the Spotify app | no, the person moves the music there |
 
 `GET /api/spotify/elsewhere` (LAN only, `elsewhere.go`) answers the question

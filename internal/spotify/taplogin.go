@@ -85,6 +85,7 @@ func (m *Manager) noteTapLoginLine(chunk string, now time.Time) {
 			m.noteTapWithoutLogin(now)
 		case strings.Contains(line, "accepted zeroconf from"):
 			m.noteTapWithLogin(now)
+			m.dropAccountAside("somebody picked the speaker in the Spotify app")
 			select {
 			case m.captureNow <- struct{}{}:
 			default:

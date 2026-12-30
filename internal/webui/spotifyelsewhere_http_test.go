@@ -86,3 +86,50 @@ func TestSpotifyPlayAPISaysWhatWasDoneAboutABusyAccount(t *testing.T) {
 		})
 	}
 }
+
+type supersededStart struct{}
+
+func (supersededStart) Error() string         { return "something newer was asked for" }
+func (supersededStart) StartSuperseded() bool { return true }
+
+// A start the engine side ended for something newer is neither a failure nor
+// repeated, and carries no note.
+func TestSpotifyPlayAPISupersededStartIsNoFailure(t *testing.T) {
+	s, _, calls := newSpotifyAPIServer(t, supersededStart{})
+	s.spotifyKeyAccountBusySince = func(time.Time) (string, string, bool) { return "Alex", "Sam", true }
+	if code, out := postSpotifyPlay(t, s, `{"uri":"`+testPlaylistURI+`"}`); code != http.StatusOK {
+		t.Fatalf("answer %d %v", code, out)
+	}
+	if st := spotifyPlayState(t, s, "superseded"); st["state"] != "superseded" || st["note"] != nil || st["code"] != nil {
+		t.Fatalf("GET answered %v", st)
+	}
+	if n := len(calls); n != 1 {
+		t.Fatalf("%d plays, want the one", n)
+	}
+}
+
+// Something else was played while a cold engine started: the playlist is not
+// loaded over it any more.
+func TestSpotifyStartStandsDownAfterAColdEngine(t *testing.T) {
+	s, _, calls := newSpotifyAPIServer(t)
+	ready := make(chan struct{})
+	s.spotifyReady = func() bool {
+		select {
+		case <-ready:
+			return true
+		default:
+			return false
+		}
+	}
+	if code, out := postSpotifyPlay(t, s, `{"uri":"`+testPlaylistURI+`"}`); code != http.StatusOK {
+		t.Fatalf("answer %d %v", code, out)
+	}
+	s.setLastPlay("http://127.0.0.1:8888/stream/3", "Radio", "", "audio/mpeg")
+	close(ready)
+	if st := spotifyPlayState(t, s, "superseded"); st["state"] != "superseded" {
+		t.Fatalf("GET answered %v", st)
+	}
+	if n := len(calls); n != 0 {
+		t.Fatalf("%d plays, want none", n)
+	}
+}

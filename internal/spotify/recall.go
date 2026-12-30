@@ -88,7 +88,7 @@ func (m *Manager) Play(ctx context.Context, uri string, opts PlayOptions) error 
 	}
 	// Mark a recall in progress so ServeOgg does not resume the OLD (mid) track
 	// when the box attaches; this path drives the chosen track from its start.
-	m.SetRecalling()
+	m.setRecalling(false)
 	// Every Play is a new recall: a background resume check of an older one
 	// stands down (confirmRecallPlaying).
 	m.mu.Lock()
@@ -1018,6 +1018,7 @@ func (m *Manager) SwitchedAway(ctx context.Context) {
 	m.mu.Lock()
 	m.suppressActivateUntil = at.Add(10 * time.Second)
 	m.noteUserIntentLocked()
+	m.busy.asked++
 	running := m.sink != nil || m.cmd != nil
 	// Whether the box was being fed audio right up to now: the engine played,
 	// so the pause below is STR's and not the listener's (switchAwayPausedAt).
@@ -1301,6 +1302,7 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	// windows before /player/play was even sent (part of the 20+s same-preset
 	// re-press, live Portable 2026-08-21).
 	began := time.Now()
+	ctx = m.withStartWanted(ctx)
 	cur := m.currentUsername(ctx)
 	// Diagnostic: log the live session state at the recall boundary so a bundle
 	// disambiguates "never logged in" vs "dead session" vs "playing fine" without
@@ -1324,6 +1326,8 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	// withoutLogin: the key's account has no login here and the logged-in one
 	// cannot stream (keywithoutlogin.go).
 	withoutLogin := false
+	// busySwitchFailed: the switch away from a busy account did not go through.
+	busySwitchFailed := false
 	if account != "" {
 		// The key's own account, unless that account is known not to stream on
 		// (STR) and another one is known to (keyaccount.go). The same choice
@@ -1368,13 +1372,21 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		if choice.plays != account {
 			passedOver = keyAccountChoice{} // not played with its own account: no retry
 		}
+		if m.startOvertaken(ctx) {
+			return m.standDown(uri)
+		}
 		if choice.switchTo != "" {
-			if _, err := m.switchAccountFrom(ctx, cur, choice.switchTo); err != nil {
+			if choice.busy != "" {
+				m.setAccountAside(choice.busy, choice.switchTo, false)
+			}
+			switched, err := m.switchAccountFrom(ctx, cur, choice.switchTo)
+			if err != nil {
 				m.logger.Warn("spotify: account switch failed, playing with current account", "account", anonymise.MaskAccount(choice.switchTo), "err", err)
-				if choice.busy != "" {
-					// The note "played with <other account>" would be wrong.
-					m.forgetBusyKeyChoice()
-				}
+			}
+			busySwitchFailed = choice.busy != "" && (err != nil || !switched)
+			if choice.busy == "" && err == nil && (switched || choice.plays == account) {
+				// The key's account is the one logged in now, by choice.
+				m.dropAccountAside("a key switched the account")
 			}
 		}
 	}
@@ -1395,11 +1407,16 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 		m.clearSkipCut()
 		return err
 	}
+	if busySwitchFailed {
+		m.settleFailedBusySwitch(ctx, choice)
+	}
 	if account == "" {
 		// A start that names no account (an app's, a key saved without one)
 		// asks the same question for the account logged in now.
 		if err := m.avoidBusyLoggedIn(ctx, cur, uri); err != nil {
-			m.clearSkipCut()
+			if !errors.Is(err, ErrStartSuperseded) {
+				m.clearSkipCut() // not the newer start's cut
+			}
 			return err
 		}
 	}
@@ -1418,7 +1435,10 @@ func (m *Manager) playAccount(ctx context.Context, uri, account string, opts Pla
 	}
 	run := m.engineRunNow()
 	playAt := time.Now()
-	err := m.Play(ctx, uri, opts)
+	err := m.playIfWanted(ctx, uri, opts)
+	if errors.Is(err, ErrStartSuperseded) {
+		return err
+	}
 	if replayed, rerr := m.replayKeyAfterOwnAccountRefused(ctx, uri, account, choice, run, opts, err); replayed {
 		return rerr
 	}
@@ -1476,8 +1496,15 @@ func (m *Manager) noteResume() {
 // ServeOgg does not resume the old (mid-position) track when the box attaches;
 // Play drives the new track from its start instead. Called at the very start of
 // a recall, before the box attaches.
-func (m *Manager) SetRecalling() {
+func (m *Manager) SetRecalling() { m.setRecalling(true) }
+
+// setRecalling is SetRecalling; asked is false for Play's own mark, which is
+// part of a start already asked for (startwanted.go).
+func (m *Manager) setRecalling(asked bool) {
 	m.mu.Lock()
+	if asked {
+		m.busy.asked++
+	}
 	// A recall is a new play intent: an earlier user stop no longer stands.
 	m.clearUserStopLocked()
 	m.noteUserIntentLocked()

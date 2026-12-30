@@ -1949,6 +1949,10 @@ func (h *presetWsHandler) playSpotifyPreset(ctx context.Context, seq uint64, pre
 		err = h.spotify.PlayAccount(retryCtx, p.URI, p.Account, spotify.PlayOptions{Shuffle: p.Shuffle, Repeat: p.Repeat})
 		retryCancel()
 	}
+	if errors.Is(err, spotify.ErrStartSuperseded) {
+		h.logger.Info("spotify recall: something newer was asked for before the context load, standing down", "slot", slot)
+		return
+	}
 	if err != nil {
 		if notReachable := errors.Is(err, spotify.ErrSpotifyNotReachable); notReachable || errors.Is(err, spotify.ErrNoSpotifySession) ||
 			errors.Is(err, spotify.ErrKeyAccountNoLogin) || errors.Is(err, spotify.ErrKeyLoginMissing) {

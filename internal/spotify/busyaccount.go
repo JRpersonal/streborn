@@ -101,6 +101,12 @@ var (
 	// check of the key's account, the list check and the candidates. Past it
 	// the key switches to its own account as before.
 	busyCheckBudget = 8 * time.Second
+	// clusterStartTimeout bounds the one local question of a start, which
+	// normally takes milliseconds.
+	clusterStartTimeout = 1500 * time.Millisecond
+	// asideCheckBudget bounds what a start asks before the speaker goes back
+	// to the account set aside.
+	asideCheckBudget = 4 * time.Second
 	// takeoverSettle is how long the reverse path waits after the engine
 	// reported the transfer before it reads who took the session: long enough
 	// for the cluster update to land and for a running recall's own check
@@ -197,6 +203,13 @@ type busyState struct {
 	// (AccountTakenOverSince).
 	tookOverAt  time.Time
 	tookOverWhy string
+	// asked counts what somebody asked the speaker for (startwanted.go);
+	// keyChoiceFor / tookOverFor are the start those notes belong to.
+	asked, keyChoiceFor, tookOverFor uint64
+	// aside is the account another one stands in for (accountaside.go), read
+	// from its file once.
+	aside       accountAside
+	asideLoaded bool
 	// continued is the last reverse decision that went on with another account.
 	continuedAt                 time.Time
 	continuedBusy, continuedAs  string
@@ -268,7 +281,14 @@ func (m *Manager) accountBusyElsewhere(ctx context.Context, account, active stri
 		return busyAnswer{why: "no-account"}
 	}
 	if account == active {
-		if a, ok := m.clusterBusy(ctx); ok {
+		cctx, cancel := ctx, context.CancelFunc(func() {})
+		if !webFallback {
+			// Somebody waits for the music: an engine that hangs says nothing.
+			cctx, cancel = context.WithTimeout(ctx, clusterStartTimeout)
+		}
+		a, ok := m.clusterBusy(cctx)
+		cancel()
+		if ok {
 			return a
 		}
 		if !webFallback {
@@ -278,7 +298,7 @@ func (m *Manager) accountBusyElsewhere(ctx context.Context, account, active stri
 		if err != nil {
 			return busyAnswer{why: whyNoEngineToken, unread: true}
 		}
-		a := m.webPlayerBusy(ctx, tok, m.deviceName())
+		a = m.webPlayerBusy(ctx, tok, m.deviceName())
 		a.source = "web-api"
 		return a
 	}
@@ -807,6 +827,7 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 		// under the logged-in one must not wait for anybody.
 		ans = busyOnSpeaker
 	}
+	choice.verdict = ans.verdict
 	if ans.verdict != busyYes {
 		if ans.verdict == busyUnknown {
 			m.logger.Debug("spotify: could not tell whether the key's account plays elsewhere; playing it as before",
@@ -818,12 +839,15 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 	whose, what := "the key's account", "the key"
 	if choice.key == "" {
 		whose, what = "the logged-in account", "the start"
+		if target != choice.active {
+			whose = "the account this speaker is usually logged in as"
+		}
 	}
 	base := []any{"account", anonymise.MaskAccount(target), "keyAccount", anonymise.MaskAccount(choice.key),
 		"otherDevice", ans.deviceType, "source", ans.source, "uri", uri}
 	if ok, why := m.contextPlaysForAnyone(bctx, uri); !ok {
 		m.noteBusyDecision("key-own-list", why)
-		m.noteTookOver(TookOverOwnList)
+		m.noteTookOver(ctx, TookOverOwnList)
 		m.logger.Info("spotify: "+whose+" is playing on another device, but "+what+" holds a list only that account can play; playing with it as before",
 			append(base, "why", why)...)
 		return choice
@@ -835,7 +859,7 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 	}
 	if other == "" {
 		m.noteBusyDecision("no-free-account", pick.skippedText())
-		m.noteTookOver(TookOverNoFreeAccount)
+		m.noteTookOver(ctx, TookOverNoFreeAccount)
 		m.logger.Info("spotify: "+whose+" is playing on another device, and no other household account is free for "+what+"; playing with it as before",
 			append(base, "skipped", pick.skippedText())...)
 		return choice
@@ -853,7 +877,7 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 		base = append(base, "why", why, "skipped", pick.skippedText())
 	}
 	m.mu.Lock()
-	m.busy.keyChoice, m.busy.keyChoiceAt = c, time.Now()
+	m.busy.keyChoice, m.busy.keyChoiceAt, m.busy.keyChoiceFor = c, time.Now(), m.startOfLocked(ctx)
 	m.mu.Unlock()
 	m.noteBusyDecision(c.kase, why)
 	m.logger.Info(msg,
@@ -862,40 +886,74 @@ func (m *Manager) avoidBusyKeyAccount(ctx context.Context, choice keyAccountChoi
 }
 
 // avoidBusyLoggedIn is avoidBusyKeyAccount for a start that names no account:
-// the account logged in now stands in for the key's. It runs once the engine
-// has a session, because only then is there an account (and its cluster) to ask
-// about, and switches the engine when another household account is to play. cur
-// is the account the start's first /status named. Costs one local call when
-// nothing plays elsewhere. The error is that of a switch that left the engine
-// without a session.
+// the account logged in now stands in for the key's, or the one that was set
+// aside for it (accountaside.go). It runs once the engine has a session, because
+// only then is there an account (and its cluster) to ask about, and switches the
+// engine when another account is to play. cur is the account the start's first
+// /status named. Costs one local call when nothing plays elsewhere and no
+// account is set aside. The error is ErrStartSuperseded, or that of a switch
+// that left the engine without a session.
 func (m *Manager) avoidBusyLoggedIn(ctx context.Context, cur, uri string) error {
 	active := cur
 	if active == "" {
 		active = m.activeAccount()
 	}
-	choice := m.avoidBusyKeyAccount(ctx, m.chooseKeyAccount("", uri, active), uri)
+	choice := m.chooseLoggedIn(ctx, uri, active)
+	if m.startOvertaken(ctx) {
+		return m.standDown(uri)
+	}
 	if choice.switchTo == "" {
 		return nil
 	}
-	began := time.Now()
-	if _, err := m.switchAccountFrom(ctx, active, choice.switchTo); err != nil {
-		m.logger.Warn("spotify: account switch failed, playing with current account", "account", anonymise.MaskAccount(choice.switchTo), "err", err)
-		m.forgetBusyKeyChoice()
+	if choice.busy != "" {
+		// Before the switch: an engine that ends up on the other account
+		// after all must not make that one the speaker's own.
+		m.setAccountAside(choice.busy, choice.switchTo, true)
 	}
-	return m.ensureSessionWith(ctx, choice.switchTo, began)
+	began := time.Now()
+	switched, err := m.switchAccountFrom(ctx, active, choice.switchTo)
+	if err != nil {
+		m.logger.Warn("spotify: account switch failed, playing with current account", "account", anonymise.MaskAccount(choice.switchTo), "err", err)
+	}
+	if serr := m.ensureSessionWith(ctx, choice.switchTo, began); serr != nil {
+		return serr
+	}
+	switch {
+	case choice.busy == "" && err == nil && switched:
+		m.dropAccountAside("the speaker is back on it")
+	case choice.busy != "" && (err != nil || !switched):
+		m.settleFailedBusySwitch(ctx, choice)
+	}
+	return nil
+}
+
+// settleFailedBusySwitch corrects the note after the switch away from a busy
+// account did not go through: "played with <other account>" would be wrong, and
+// when the engine is still on the busy account, that device loses it.
+func (m *Manager) settleFailedBusySwitch(ctx context.Context, choice keyAccountChoice) {
+	user := m.currentUsername(ctx)
+	if user == choice.switchTo {
+		return // it got there late
+	}
+	m.forgetBusyKeyChoice()
+	if user == choice.busy {
+		m.dropAccountAside("the switch away from it failed")
+		m.noteTookOver(ctx, TookOverSwitchFailed)
+	}
 }
 
 // Why a start took an account that was playing on another device.
 const (
 	TookOverOwnList       = "own-list"        // only that account can play the list, as far as can be confirmed
 	TookOverNoFreeAccount = "no-free-account" // no other household account qualified
+	TookOverSwitchFailed  = "switch-failed"   // another account was free, but the speaker could not switch to it
 )
 
 // noteTookOver keeps that a start goes on with the busy account, for
 // AccountTakenOverSince.
-func (m *Manager) noteTookOver(why string) {
+func (m *Manager) noteTookOver(ctx context.Context, why string) {
 	m.mu.Lock()
-	m.busy.tookOverAt, m.busy.tookOverWhy = time.Now(), why
+	m.busy.tookOverAt, m.busy.tookOverWhy, m.busy.tookOverFor = time.Now(), why, m.startOfLocked(ctx)
 	m.mu.Unlock()
 }
 
@@ -904,7 +962,7 @@ func (m *Manager) noteTookOver(why string) {
 func (m *Manager) AccountTakenOverSince(t time.Time) (why string, ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.busy.tookOverAt.IsZero() || m.busy.tookOverAt.Before(t) {
+	if m.busy.tookOverAt.IsZero() || m.busy.tookOverAt.Before(t) || m.busy.tookOverFor != m.busy.asked {
 		return "", false
 	}
 	return m.busy.tookOverWhy, true
@@ -918,8 +976,10 @@ func (m *Manager) AccountTakenOverSince(t time.Time) (why string, ok bool) {
 func (m *Manager) KeyAccountBusySince(t time.Time) (busyName, playsName string, ok bool) {
 	m.mu.Lock()
 	c, at := m.busy.keyChoice, m.busy.keyChoiceAt
+	// A note of a start something newer has replaced is not that newer one's.
+	replaced := m.busy.keyChoiceFor != m.busy.asked
 	m.mu.Unlock()
-	if at.IsZero() || at.Before(t) {
+	if at.IsZero() || at.Before(t) || replaced {
 		return "", "", false
 	}
 	names := m.AccountNames()
@@ -1193,6 +1253,7 @@ func (m *Manager) continueWithOtherAccount(ctx context.Context, snap takeoverSna
 	m.busy.continuedAt, m.busy.continuedBusy, m.busy.continuedAs, m.busy.continuedURI = time.Now(), snap.account, other, snap.uri
 	fn := m.busy.onContinued
 	m.mu.Unlock()
+	m.setAccountAside(snap.account, other, true)
 	began := time.Now()
 	if _, err := m.switchAccountFrom(ctx, snap.account, other); err != nil {
 		m.logger.Warn("spotify: switching to the other household account failed; the speaker stays stopped",
